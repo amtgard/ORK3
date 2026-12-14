@@ -58,7 +58,10 @@
             problemsEl.textContent = '';
             var items = [];
             (r.problems || []).forEach(function (p) { items.push({ field: p.field, message: p.message }); });
-            Object.keys(r.errors || {}).forEach(function (k) { items.push({ field: k, message: r.errors[k] }); });
+            Object.keys(r.errors || {}).forEach(function (k) {
+                var label = C && C.fieldLabel ? C.fieldLabel(k) : '';
+                items.push({ field: k, message: (label ? label + ': ' : '') + r.errors[k] });
+            });
             items.forEach(function (it) {
                 var li = document.createElement('li');
                 var a = document.createElement('a');
@@ -114,7 +117,7 @@
                 post('share_link', { id: game.id, mode: turningOn ? 'on' : 'off' }).then(function (r) {
                     linkOn.disabled = false;
                     if (r.status === 0) { showProblems({}); showLink(r.share_url); setStatus(turningOn ? 'Link is on.' : 'Link is off.'); return; }
-                    showLink(share.share_url_now || (turningOn ? '' : linkUrl.value));
+                    showLink(turningOn ? '' : linkUrl.value);
                     linkOn.checked = !turningOn;
                     refused(r);
                 });

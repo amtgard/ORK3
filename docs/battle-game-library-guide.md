@@ -13,7 +13,7 @@ Any save is a draft. A title alone is enough to save, and drafts are private. Co
 any time; the editor warns you before you leave with unsaved changes.
 
 To share above private, a game needs: a title, a summary, at least one mode, the smallest player count, the
-team structure, how lives work, and what brings a player back (or "none"). If something is missing the share
+team structure, how lives work, what brings a player back (or "none"), and at least one objective. If something is missing the share
 panel on the game page lists it, and each line links straight to the part of the editor that needs it.
 Shared games are also checked for language that does not belong in a public library.
 
@@ -22,7 +22,7 @@ Shared games are also checked for language that does not belong in a public libr
 | Level | Who can open it |
 |---|---|
 | Private | Only you |
-| Park | Players whose home park is yours, plus the park's officers |
+| Park | Players whose home park is yours, plus the park's officers and the officers of its kingdom |
 | Kingdom | Players in your kingdom (including its parks and principalities), plus kingdom officers |
 | Public | Anyone, signed in or not |
 | Share link | Anyone who has the link, whatever the level. Turn it off, or make a new link, and the old one stops working |

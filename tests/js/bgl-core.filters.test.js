@@ -21,6 +21,12 @@ test('filtersToQuery encodes values', () => {
   assert.equal(C.filtersToQuery({ q: 'a b&c=d' }), 'q=a%20b%26c%3Dd');
 });
 
+test('constraintsFromQuery survives a malformed percent escape', () => {
+  assert.deepEqual(C.constraintsFromQuery('?q=100%&no_siege=1'), { no_siege: true });
+  assert.deepEqual(C.constraintsFromQuery('?no_siege=1&q=%E0%A4%A'), { no_siege: true });
+  assert.deepEqual(C.constraintsFromQuery('?%E0%A4%A=1&youth=on'), { youth: true });
+});
+
 test('constraintsFromQuery reads only the constraint switches, with or without ?', () => {
   assert.deepEqual(C.constraintsFromQuery('?no_archery=1&q=x&youth=on&include_unset=1&players=8'), { no_archery: true, youth: true });
   assert.deepEqual(C.constraintsFromQuery('newcomer=true&no_siege=0'), { newcomer: true });

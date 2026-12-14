@@ -192,6 +192,17 @@ final class BattleGameShareTest extends TestCase
         $this->assertSame([3, $msg], [$r['Status'], $r['Error']]);
     }
 
+    public function testHeldGameGetCarriesAHoldKeyForTheOwnerOnly(): void
+    {
+        $id = $this->completeGame($this->o['owner']);
+        $this->assertNull($this->bg()->get($id, $this->o['owner'])['Game']['hold'], 'no hold, no key value');
+        $this->bg()->setVisibility($id, $this->o['owner'], 'park');
+        $this->pdo->exec("UPDATE ork_battlegame SET hold_by = {$this->o['parkOfficer']}, hold_at = NOW(), hold_level = 'park' WHERE battlegame_id = $id");
+        $this->assertNotNull($this->bg()->get($id, $this->o['owner'])['Game']['hold']);
+        $r = $this->bg()->get($id, $this->o['outsider']);
+        $this->assertSame([1, 'Battle game not found.'], [$r['Status'], $r['Error']], 'others still see nothing');
+    }
+
     public function testProfanityBlocksSharing(): void
     {
         $id = $this->completeGame($this->o['owner']);
@@ -238,6 +249,14 @@ final class BattleGameShareTest extends TestCase
         $this->assertSame(['link_on', 'link_regen', 'link_off'], $this->pdo->query("SELECT action FROM ork_battlegame_activity WHERE subject_id = $id ORDER BY activity_id")->fetchAll(PDO::FETCH_COLUMN));
         $this->assertSame(0, $this->bg()->setShareLink($id, $this->o['owner'], 'off')['Status']);
         $this->assertSame(3, (int) $this->scalar("SELECT COUNT(*) FROM ork_battlegame_activity WHERE subject_id = $id"), 'off again is a no-op');
+    }
+
+    public function testRegenerateWithNoLinkIsLoggedAsLinkOn(): void
+    {
+        $id = $this->completeGame($this->o['owner']);
+        $this->assertSame(0, $this->bg()->setShareLink($id, $this->o['owner'], 'regenerate')['Status']);
+        $actions = $this->pdo->query("SELECT action FROM ork_battlegame_activity WHERE subject_type = 'game' AND subject_id = $id AND action LIKE 'link%'")->fetchAll(PDO::FETCH_COLUMN);
+        $this->assertSame(['link_on'], $actions);
     }
 
     public function testLinkNeedsTheShareCheckAndAnOwner(): void

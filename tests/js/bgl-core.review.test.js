@@ -49,3 +49,13 @@ test('partitionErrors splits visible from hidden targets', () => {
   assert.deepEqual(p.hidden, ['core.respawn_seconds_max']);
   assert.deepEqual(C.partitionErrors({}, () => false), { visible: [], hidden: [] });
 });
+
+// Phase 2 review N8: a refusal names the field it is about.
+test('fieldLabel turns server error paths into short names', () => {
+  assert.equal(C.fieldLabel('core.title'), 'Title');
+  assert.equal(C.fieldLabel('core.rules_md'), 'Rules');
+  assert.equal(C.fieldLabel('tags.1'), 'Tag 2');
+  assert.equal(C.fieldLabel('teams.0.name'), 'Team 1 name');
+  assert.equal(C.fieldLabel('credits.2.person_name'), 'Credit 3 person name');
+  assert.equal(C.fieldLabel(''), '');
+});

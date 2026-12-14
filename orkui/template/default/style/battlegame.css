@@ -144,6 +144,7 @@ html[data-theme="dark"] .bgl-status.bgl-status-err { color: #ff8a80; }
 .bgl-fieldset legend { padding: 0 6px; font-weight: var(--ork-font-weight-semibold); }
 .bgl-use-constraints { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 6px 0 10px; }
 .bgl-count { color: var(--ork-text-secondary); margin: 12px 0 0; }
+.bgl-capnote { display: block; font-size: 0.9em; }
 .bgl-tier { display: inline-block; margin-left: 8px; padding: 1px 8px; border-radius: 999px; font-size: var(--ork-font-size-sm); font-weight: var(--ork-font-weight-semibold); border: 1px solid var(--ork-border-dark); color: var(--ork-text); background: var(--ork-bg-tertiary); }
 .bgl-tier-great { border-color: #027a48; color: #027a48; }
 html[data-theme="dark"] .bgl-tier-great { border-color: #6ce9a6; color: #6ce9a6; }

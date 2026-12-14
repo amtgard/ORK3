@@ -241,7 +241,7 @@ final class BattleGameSuggest
             $row['tier']  = $tier;
             $row['score'] = self::TIER_SCORE[$tier] + $score;
             $row['why']   = $why;
-            $row['note']  = $notes ? implode(' ', $notes) : null;
+            $row['note']  = $notes ? implode('; ', $notes) : null;
             $out[$tier][] = $row;
         }
         foreach (['great', 'fits', 'stretch'] as $t) {

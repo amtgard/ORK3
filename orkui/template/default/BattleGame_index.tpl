@@ -76,6 +76,8 @@ foreach (['purpose', 'mode', 'mode_group', 'objective', 'tag'] as $k) {
 foreach (array_merge(array_keys($singles), ['complexity_max', 'intensity_max', 'reeves', 'max_minutes', 'class_id', 'credit']) as $k) {
 	$moreOpen = $moreOpen || ($f[$k] !== null && $f[$k] !== '');
 }
+// Neutral wording: a kingdom officer reading someone else's park game is not in "My park".
+$visLabel  = ['park' => 'Park', 'kingdom' => 'Kingdom', 'private' => 'Private'];
 $tierLabel = ['great' => 'Great fit', 'fits' => 'Fits', 'stretch' => 'A stretch'];
 ?>
 	<header class="bgl-header">
@@ -228,6 +230,9 @@ $tierLabel = ['great' => 'Great fit', 'fits' => 'Fits', 'stretch' => 'A stretch'
 <?php if (!empty($unset)) : ?>
 		<a class="bgl-linkbtn" href="<?= $h($link(['include_unset' => true, 'page' => 1])) ?>">Include games that don't say (<?= (int) $unset ?>)</a>
 <?php endif; ?>
+<?php if (!empty($Result['Capped'])) : ?>
+		<span class="bgl-capnote"><?= $h('Showing the best of the most recently changed games. Add filters to narrow it.') ?></span>
+<?php endif; ?>
 	</p>
 
 <?php if (!$rows) : ?>
@@ -260,7 +265,7 @@ $tierLabel = ['great' => 'Great fit', 'fits' => 'Fits', 'stretch' => 'A stretch'
 <?php 		endif; ?>
 			<p class="bgl-card-meta">
 <?php 		if (!empty($card['is_mine'])) : ?>Yours &middot; <?php elseif ($card['owner']['persona'] !== '') : ?>By <?= $h($card['owner']['persona']) ?> &middot; <?php endif; ?>
-<?php 		if ($card['visibility'] !== 'public') : ?><?= $h($lab('VISIBILITIES', $card['visibility'])) ?> &middot; <?php endif; ?>
+<?php 		if ($card['visibility'] !== 'public') : ?><?= $h($visLabel[$card['visibility']] ?? '') ?> &middot; <?php endif; ?>
 				Updated <?= $h(date('j M Y', strtotime((string) $card['updated_at']))) ?>
 			</p>
 		</li>

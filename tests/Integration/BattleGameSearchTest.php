@@ -332,6 +332,34 @@ final class BattleGameSearchTest extends TestCase
         $this->assertSame(['Flag Rush', 'Ring the Bell'], $this->names($r));
     }
 
+    public function testFitSortTotalIsTheListedCountAndEveryPageHasRows(): void
+    {
+        // Passes the SQL players filter but is "too few for even teams" at 8: ranked as a stretch and never listed.
+        $this->mk('perteam', 'Per Team Skirmish', [
+            'total_min' => 4, 'total_max' => 40, 'players_min' => 6, 'count_basis' => 'per_team', 'team_structure' => 'two_team',
+        ], ['modes' => ['ditch']]);
+        $viewer = $this->bg()->viewer($this->o['outsider']);
+        foreach ([[], ['include_unset' => '1']] as $extra) {
+            $base = ['sort' => 'fit', 'players' => '8', 'per_page' => 1] + $extra;
+            $all  = $this->bg()->search($viewer, ['per_page' => 100] + $base);
+            $this->assertSame(0, $all['Status']);
+            $this->assertSame(count($all['Rows']), $all['Total'], 'Total is the number of listed games');
+            $this->assertFalse($all['Capped']);
+            for ($p = 1; $p <= $all['Total']; $p++) {
+                $r = $this->bg()->search($viewer, ['page' => $p] + $base);
+                $this->assertCount(1, $r['Rows'], 'page ' . $p . ' is not empty');
+            }
+            $past = $this->bg()->search($viewer, ['page' => $all['Total'] + 1] + $base);
+            $this->assertCount(0, $past['Rows']);
+        }
+    }
+
+    public function testNonFitSortsAreNeverCapped(): void
+    {
+        $r = $this->find('outsider', ['players' => '8']);
+        $this->assertFalse($r['Capped']);
+    }
+
     public function testFitSortWithoutPlayersIsRecent(): void
     {
         $r = $this->find('outsider', ['sort' => 'fit']);

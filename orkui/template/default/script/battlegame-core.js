@@ -447,11 +447,15 @@
     function constraintsFromQuery(search) {
         var out = {};
         if (typeof search !== 'string') return out;
+        // A hand-edited or shared link may hold a bad escape; a throw here would stop the whole index script.
+        function dec(t) {
+            try { return decodeURIComponent(t.replace(/\+/g, ' ')); } catch (e) { return ''; }
+        }
         search.replace(/^\?/, '').split('&').forEach(function (pair) {
             if (!pair) return;
             var i = pair.indexOf('=');
-            var k = decodeURIComponent((i < 0 ? pair : pair.slice(0, i)).replace(/\+/g, ' '));
-            var v = i < 0 ? '' : decodeURIComponent(pair.slice(i + 1).replace(/\+/g, ' '));
+            var k = dec(i < 0 ? pair : pair.slice(0, i));
+            var v = i < 0 ? '' : dec(pair.slice(i + 1));
             if (CONSTRAINT_SWITCHES.indexOf(k) >= 0 && isOn(v)) out[k] = true;
         });
         return out;
@@ -490,8 +494,30 @@
         return null;
     }
 
+    var LIST_NOUNS = {
+        teams: 'Team', roles: 'Role', objectives: 'Objective', restrictions: 'Restriction', props: 'Prop', variants: 'Variant',
+        credits: 'Credit', objects: 'Object', zones: 'Zone', staff: 'Staff', tags: 'Tag', modes: 'Mode', purposes: 'Purpose'
+    };
+
+    // A short human name for a server error path: 'core.title' is 'Title', 'tags.1' 'Tag 2', 'teams.0.name' 'Team 1 name'.
+    function fieldLabel(path) {
+        if (typeof path !== 'string' || !path) return '';
+        var parts = path.split('.');
+        function words(w) { return String(w).replace(/_md$/, '').replace(/_/g, ' '); }
+        if (parts[0] === 'core') {
+            var t = words(parts[1] || '');
+            return t ? t.charAt(0).toUpperCase() + t.slice(1) : 'Game';
+        }
+        var noun = LIST_NOUNS[parts[0]] || words(parts[0]);
+        var out = noun;
+        if (parts.length > 1 && /^\d+$/.test(parts[1])) out += ' ' + (parseInt(parts[1], 10) + 1);
+        if (parts.length > 2) out += ' ' + words(parts[2]);
+        return out;
+    }
+
     return {
         UNSET: UNSET,
+        fieldLabel: fieldLabel,
         undoableFields: undoableFields,
         editTracker: editTracker,
         saveOutcome: saveOutcome,

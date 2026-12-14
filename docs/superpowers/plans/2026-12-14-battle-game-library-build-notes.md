@@ -90,3 +90,18 @@ Commits: pure helpers, sharing, `visibleWhere`, ranking (`BattleGameSuggest`), s
 
 - Officer unshare is phase 4 (the guide says "coming").
 - Tag autocomplete only matches prefixes of two characters or more.
+
+### Review fixes (phase 2 review, commit "Battle games: review fixes (phase 2)")
+
+Regression tests came first for every behavioural fix.
+
+- **I1** `search()` with `sort=fit` now sets `Total` to the number of listed (great and fits) games and adds `Capped` (true when the candidate cap was reached) to the envelope; `Capped` is false for every other sort. The index page shows "Showing the best of the most recently changed games. Add filters to narrow it." when capped (the 500 is not named in the text). Test: a per-team stretch game that passes the SQL players filter, `Total` equals the listed count and every page `1..Total` is non-empty, with and without `include_unset`. The cap itself (500 rows) is not exercised by a test.
+- **M1** `fitPage()` selects only the columns `rank()` reads (and `title` for the tie-break), then loads `g.*` for the page's ids only.
+- **M2** `get()` now returns `hold` for an editor: `null`, or `['reason' => null]` while `hold_by` is set. Phase 4 replaces it with the full structure.
+- **M3** `constraintsFromQuery` decodes through a guard (a bad `%` escape reads as an empty string).
+- **M4** The debounced search sets `sessionStorage['bgl-refocus']` and the next load refocuses `#bgl-q` with the caret at the end. Browser behaviour not run here.
+- **M5** Option (a): the tier note and the arithmetic note are both shown, joined by `"; "`. The phase 2 note above ("the arithmetic note beats the tier note") applies only when the arithmetic is "not ok".
+- **N1, N2, N4, N5, N8** fixed (N2 labels are Park / Kingdom / Private; N8 adds `BglCore.fieldLabel` and prefixes error items, not share-check problems, which are already worded as sentences).
+- **N3 skipped:** whether a per-team role such as a captain counts toward a fixed team size is a rules question, not clearly a bug (the captain may be one of the k players). Left for phase 8, which owns the ranking inputs.
+- **N6 not changed:** `BglCore.filtersToQuery` stays exported and tested; the server builds every link on the index page, so it is unused at runtime.
+- **N7 carried forward:** the odd-number penalty applies to `count_basis = total` games too. Phase 8's builder must keep this or change it together with `BattleGameSuggestTest`.

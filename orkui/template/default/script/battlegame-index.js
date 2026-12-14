@@ -29,7 +29,22 @@
     }
 
     var q = document.getElementById('bgl-q');
-    if (q) q.addEventListener('input', function () { clearTimeout(timer); timer = setTimeout(submit, 400); });
+    var REFOCUS = 'bgl-refocus';
+    if (q) q.addEventListener('input', function () {
+        clearTimeout(timer);
+        timer = setTimeout(function () {
+            // The submit reloads the page; remember to put the caret back in the search box afterwards.
+            try { window.sessionStorage.setItem(REFOCUS, '1'); } catch (e) { /* storage may be blocked */ }
+            submit();
+        }, 400);
+    });
+    try {
+        if (q && window.sessionStorage.getItem(REFOCUS)) {
+            window.sessionStorage.removeItem(REFOCUS);
+            q.focus();
+            q.setSelectionRange(q.value.length, q.value.length);
+        }
+    } catch (e) { /* storage may be blocked */ }
     form.addEventListener('change', function (e) {
         if (e.target && e.target.getAttribute('list')) return; // a tag being typed; the blur submits
         submit();

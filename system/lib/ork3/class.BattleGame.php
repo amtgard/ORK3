@@ -853,8 +853,11 @@ class BattleGame
             'can_save'     => false,
             'saved'        => false,
             'can_moderate' => false,
+            'hold'         => null,
         ];
         if ($canEdit) {
+            // Only the owner learns of a hold on the edit path; phase 4 fills the details.
+            $game['hold'] = $row['hold_by'] === null ? null : ['reason' => null];
             // Only the owner learns the slug (the controller turns it into share_url).
             $game['share_slug'] = $row['share_slug'] === null ? null : (string) $row['share_slug'];
         }
@@ -1512,6 +1515,9 @@ class BattleGame
             return $this->fail('Pick on, off or a new link.');
         }
         $current = $row['share_slug'] === null ? null : (string) $row['share_slug'];
+        if ($mode === 'regenerate' && $current === null) {
+            $mode = 'on'; // nothing to replace: this is turning the link on
+        }
         if ($mode === 'off' && $current === null) {
             return $this->ok(['Slug' => null]);
         }
@@ -1712,7 +1718,7 @@ class BattleGame
      * The library query. $filters are raw or clean (normalizeFilters runs again, idempotently). When the
      * filters carry `page` or `per_page` those win; otherwise $offset and $limit are used.
      *
-     * @return array Status, Rows (README 5.6 cards), Total, UnsetCount (int|null), Page, PerPage
+     * @return array Status, Rows (README 5.6 cards), Total, UnsetCount (int|null), Page, PerPage, Capped (bool: fit sort hit the candidate cap)
      */
     public function search(array $viewer, array $filters, int $offset = 0, int $limit = 25): array
     {
@@ -1741,8 +1747,12 @@ class BattleGame
             $unset = max(0, $with - $total);
         }
 
+        $capped = false;
         if ($f['sort'] === 'fit') {
             $rows = $this->fitPage($viewer, $f, $where, $offset, $limit);
+            // Only great and fits games are listed, so the count (and the pager) is the listed count.
+            $total  = $rows['listed'];
+            $capped = $rows['capped'];
         } else {
             $order = $f['sort'] === 'title' ? 'g.title ASC, g.battlegame_id ASC' : 'g.updated_at DESC, g.battlegame_id DESC';
             $rows  = $this->fetchAll('SELECT g.*' . $from . $where . ' ORDER BY ' . $order . ' LIMIT ' . $offset . ', ' . $limit);
@@ -1753,7 +1763,7 @@ class BattleGame
                 $cards[$i] += $rows['rank'][$c['id']];
             }
         }
-        return $this->ok(['Rows' => $cards, 'Total' => $total, 'UnsetCount' => $unset, 'Page' => $f['page'], 'PerPage' => $limit]);
+        return $this->ok(['Rows' => $cards, 'Total' => $total, 'UnsetCount' => $unset, 'Page' => $f['page'], 'PerPage' => $limit, 'Capped' => $capped]);
     }
 
     /**
@@ -1764,29 +1774,44 @@ class BattleGame
     private function fitPage(array $viewer, array $f, string $where, int $offset, int $limit): array
     {
         $cap  = (int) (BattleGameCatalog::LIMITS['suggest_candidates'] ?? 500);
-        $rows = $this->fetchAll('SELECT g.* FROM ' . DB_PREFIX . 'battlegame g WHERE ' . $where . ' ORDER BY g.updated_at DESC, g.battlegame_id DESC LIMIT ' . $cap);
+        // Only the columns rank() reads; the full rows (eight Markdown columns) are loaded for the page alone.
+        $rows = $this->fetchAll(
+            'SELECT g.battlegame_id, g.title, g.total_min, g.total_max, g.players_min, g.players_ideal_min, g.players_ideal_max, g.count_basis,
+                    g.team_structure, g.team_count_min, g.team_count_max, g.team_size_fixed, g.uneven_ok, g.reeves_min, g.duration_min,
+                    g.setup_minutes, g.complexity, g.intensity, g.updated_at
+             FROM ' . DB_PREFIX . 'battlegame g WHERE ' . $where . ' ORDER BY g.updated_at DESC, g.battlegame_id DESC LIMIT ' . $cap
+        );
+        $capped = count($rows) >= $cap;
         if (!$rows) {
-            return ['rows' => [], 'rank' => []];
+            return ['rows' => [], 'rank' => [], 'listed' => 0, 'capped' => false];
         }
         $ids   = array_map(static fn($r) => (int) $r['battlegame_id'], $rows);
         $roles = [];
         foreach ($this->fetchAll('SELECT battlegame_id, count_mode, count_value, filled_by FROM ' . DB_PREFIX . 'battlegame_role WHERE battlegame_id IN (' . implode(',', $ids) . ')') as $r) {
             $roles[(int) $r['battlegame_id']][] = ['count_mode' => (string) $r['count_mode'], 'count_value' => $r['count_value'], 'filled_by' => (string) $r['filled_by']];
         }
-        $byId  = [];
         $input = [];
         foreach ($rows as $r) {
-            $id        = (int) $r['battlegame_id'];
-            $byId[$id] = $r;
-            $input[]   = $r + ['id' => $id, 'roles' => $roles[$id] ?? []];
+            $id      = (int) $r['battlegame_id'];
+            $input[] = $r + ['id' => $id, 'roles' => $roles[$id] ?? []];
         }
         $ranked = BattleGameSuggest::rank($input, (int) $f['players'], []);
         $order  = array_merge($ranked['great'], $ranked['fits']);
         $page   = array_slice($order, $offset, $limit);
-        $out    = ['rows' => [], 'rank' => []];
-        foreach ($page as $r) {
-            $out['rows'][]          = $byId[(int) $r['id']];
-            $out['rank'][(int) $r['id']] = ['tier' => $r['tier'], 'why' => $r['why'], 'note' => $r['note']];
+        $out    = ['rows' => [], 'rank' => [], 'listed' => count($order), 'capped' => $capped];
+        if ($page) {
+            $full = [];
+            $pageIds = array_map(static fn($r) => (int) $r['id'], $page);
+            foreach ($this->fetchAll('SELECT g.* FROM ' . DB_PREFIX . 'battlegame g WHERE g.battlegame_id IN (' . implode(',', $pageIds) . ')') as $r) {
+                $full[(int) $r['battlegame_id']] = $r;
+            }
+            foreach ($page as $r) {
+                $id = (int) $r['id'];
+                if (isset($full[$id])) {
+                    $out['rows'][]  = $full[$id];
+                    $out['rank'][$id] = ['tier' => $r['tier'], 'why' => $r['why'], 'note' => $r['note']];
+                }
+            }
         }
         return $out;
     }

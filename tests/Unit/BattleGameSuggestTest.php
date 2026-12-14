@@ -28,6 +28,14 @@ final class BattleGameSuggestTest extends TestCase
         $this->assertSame(15, BattleGameSuggest::stretchMargin(100));
     }
 
+    public function testTierNoteAndArithmeticNoteAreBothShownJoinedBySemicolon(): void
+    {
+        $r = BattleGameSuggest::rank([self::g(['total_min' => 6, 'total_max' => 20])], 5);
+        $this->assertSame('A stretch at 5: needs 6+; Odd number: one side will be short.', $r['stretch'][0]['note']);
+        $r = BattleGameSuggest::rank([self::g(['total_min' => 6, 'total_max' => 20])], 23);
+        $this->assertSame('A stretch at 23: plays best up to 20; Odd number: one side will be short.', $r['stretch'][0]['note']);
+    }
+
     // ------------------------------------------------------------ tier
 
     public function testSixPlayersNeverGetsATwentyMinimumGame(): void
