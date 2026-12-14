@@ -128,7 +128,7 @@ final class BattleGameSearchPureTest extends TestCase
         foreach (['all', 'mine', 'park', 'kingdom', 'public'] as $s) {
             $this->assertSame($s, self::nf(['scope' => $s])['scope']);
         }
-        $this->assertSame('all', self::nf(['scope' => 'saved'])['scope']);
+        $this->assertSame('saved', self::nf(['scope' => 'saved'])['scope'], 'phase 3 adds the Saved tab');
         $this->assertSame('all', self::nf(['scope' => 'bogus'])['scope']);
         $this->assertSame(5, self::nf(['scope_park_id' => '5'])['scope_park_id']);
         $this->assertSame(0, self::nf(['scope_park_id' => '-5'])['scope_park_id']);
@@ -214,7 +214,9 @@ final class BattleGameSearchPureTest extends TestCase
         $this->assertSame('recent', self::nf(['sort' => 'bogus'])['sort']);
         $this->assertSame('recent', self::nf(['sort' => 'fit'])['sort'], 'fit needs players');
         $this->assertSame('fit', self::nf(['sort' => 'fit', 'players' => '8'])['sort']);
-        $this->assertSame('recent', self::nf(['sort' => 'copies'])['sort'], 'phase 3 adds copies and saves');
+        $this->assertSame('copies', self::nf(['sort' => 'copies'])['sort']);
+        $this->assertSame('saves', self::nf(['sort' => 'saves'])['sort']);
+        $this->assertSame('recent', self::nf(['sort' => 'popular'])['sort']);
         $this->assertSame(100, self::nf(['per_page' => '500'])['per_page']);
         $this->assertSame(25, self::nf(['per_page' => '0'])['per_page']);
         $this->assertSame(1, self::nf(['page' => '0'])['page']);

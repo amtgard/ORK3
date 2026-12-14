@@ -440,7 +440,7 @@ final class BattleGameTest extends TestCase
         $this->assertCount(1, $res['Rows']);
         $card = $res['Rows'][0];
         $keys = ['id', 'title', 'summary', 'summary_line', 'total_min', 'total_max', 'team_structure', 'modes', 'purposes', 'tags',
-            'duration_min', 'complexity', 'intensity', 'visibility', 'owner', 'updated_at', 'copy_count', 'save_count', 'layout_count', 'is_mine', 'url'];
+            'duration_min', 'complexity', 'intensity', 'visibility', 'owner', 'updated_at', 'copy_count', 'save_count', 'layout_count', 'is_mine', 'saved', 'url'];
         $this->assertSame($keys, array_keys($card));
         $this->assertSame($a['Id'], $card['id']);
         $this->assertSame('6 or more players', $card['summary_line']);

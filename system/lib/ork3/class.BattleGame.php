@@ -547,7 +547,7 @@ class BattleGame
         $f['q'] = trim(mb_substr($q, 0, (int) $L['q_chars']));
 
         $scope = (string) ($raw['scope'] ?? 'all');
-        $f['scope'] = in_array($scope, ['all', 'mine', 'park', 'kingdom', 'public'], true) ? $scope : 'all';
+        $f['scope'] = in_array($scope, ['all', 'mine', 'saved', 'park', 'kingdom', 'public'], true) ? $scope : 'all';
         $f['scope_park_id']    = (int) (self::intIn($raw['scope_park_id'] ?? null, 1, PHP_INT_MAX >> 32) ?? 0);
         $f['scope_kingdom_id'] = (int) (self::intIn($raw['scope_kingdom_id'] ?? null, 1, PHP_INT_MAX >> 32) ?? 0);
 
@@ -582,7 +582,7 @@ class BattleGame
         $f['max_minutes'] = self::intIn($raw['max_minutes'] ?? null, 1, (int) $L['minutes_max']);
 
         $sort = (string) ($raw['sort'] ?? 'recent');
-        if (!in_array($sort, ['recent', 'title', 'fit'], true) || ($sort === 'fit' && $f['players'] === null)) {
+        if (!in_array($sort, ['recent', 'title', 'fit', 'copies', 'saves'], true) || ($sort === 'fit' && $f['players'] === null)) {
             $sort = 'recent';
         }
         $f['sort'] = $sort;
@@ -927,6 +927,12 @@ class BattleGame
             $objectives[(int) $r['battlegame_id']][] = ['type' => (string) $r['type'], 'role' => (string) $r['role'], 'label' => (string) $r['label'], 'params' => is_array($p) ? $p : []];
         }
         $personas = $this->personas(array_map(static fn($r) => (int) $r['owner_mundane_id'], $rows));
+        $saved = [];
+        if ($uid > 0) {
+            foreach ($this->fetchAll('SELECT battlegame_id FROM ' . DB_PREFIX . 'battlegame_save WHERE mundane_id = ' . (int) $uid . ' AND battlegame_id IN (' . $in . ')') as $r) {
+                $saved[(int) $r['battlegame_id']] = true;
+            }
+        }
         $out = [];
         foreach ($rows as $r) {
             $id    = (int) $r['battlegame_id'];
@@ -954,6 +960,7 @@ class BattleGame
                 'save_count'   => (int) $r['save_count'],
                 'layout_count' => (int) $r['layout_count'],
                 'is_mine'      => $uid > 0 && $owner === $uid,
+                'saved'        => isset($saved[$id]),
                 'url'          => 'index.php?Route=BattleGame/game/' . $id,
             ];
         }
@@ -1532,6 +1539,90 @@ class BattleGame
     }
 
     // -----------------------------------------------------------------------
+    // Saves (phase 3)
+    // -----------------------------------------------------------------------
+
+    /** save_count := the number of save rows. Recounted, never incremented. Runs inside the caller's transaction. */
+    private function recountSaves(int $gameId): bool
+    {
+        $g = (int) $gameId;
+        return $this->exec(
+            'UPDATE ' . DB_PREFIX . 'battlegame SET save_count = (SELECT COUNT(*) FROM ' . DB_PREFIX . 'battlegame_save WHERE battlegame_id = ' . $g . ') WHERE battlegame_id = ' . $g
+        );
+    }
+
+    private function saveCount(int $gameId): int
+    {
+        return (int) ($this->fetchRow('SELECT save_count FROM ' . DB_PREFIX . 'battlegame WHERE battlegame_id = ' . (int) $gameId)['save_count'] ?? 0);
+    }
+
+    /**
+     * Bookmark a game the caller can see (not their own). Saving twice is a no-op.
+     *
+     * @return array Status, Saved (true), SaveCount
+     */
+    public function save(int $gameId, int $uid, ?string $slug = null): array
+    {
+        if (!self::enabled()) {
+            return $this->fail('Not available.');
+        }
+        if ($uid <= 0) {
+            return $this->denied('Sign in to save battle games.');
+        }
+        $viewer = $this->viewer($uid, $slug);
+        if ($viewer['read_only']) {
+            return $this->denied("Your account can't save battle games right now.");
+        }
+        $row = $this->getRow($gameId);
+        if ($row === null || $row['status'] !== 'active' || !self::canView($row, $viewer)) {
+            return $this->notFound();
+        }
+        if (self::isOwnerOf($row, $viewer)) {
+            return $this->fail("This is your own game; it's already in Mine.");
+        }
+        if (!$this->exec('START TRANSACTION')) {
+            return $this->fail('Could not save the game.');
+        }
+        if (!$this->exec('INSERT IGNORE INTO ' . DB_PREFIX . 'battlegame_save (mundane_id, battlegame_id, saved_at) VALUES (' . (int) $uid . ', ' . (int) $gameId . ', ' . self::nowSql() . ')')
+            || !$this->recountSaves($gameId)
+            || !$this->exec('COMMIT')) {
+            return $this->abort('Could not save the game.');
+        }
+        return $this->ok(['Saved' => true, 'SaveCount' => $this->saveCount($gameId)]);
+    }
+
+    /**
+     * Drop the caller's own bookmark. No visibility check (a player may always remove their own
+     * bookmark, even of a game that is no longer visible) and answers Status 0 whether or not one existed.
+     *
+     * @return array Status, Saved (false), SaveCount
+     */
+    public function unsave(int $gameId, int $uid): array
+    {
+        if (!self::enabled()) {
+            return $this->fail('Not available.');
+        }
+        if ($uid <= 0) {
+            return $this->denied('Sign in to save battle games.');
+        }
+        if (!$this->exec('START TRANSACTION')) {
+            return $this->fail('Could not update your saved games.');
+        }
+        $had = $this->fetchRow('SELECT 1 AS x FROM ' . DB_PREFIX . 'battlegame_save WHERE mundane_id = ' . (int) $uid . ' AND battlegame_id = ' . (int) $gameId . ' FOR UPDATE') !== null;
+        if ($had && (!$this->exec('DELETE FROM ' . DB_PREFIX . 'battlegame_save WHERE mundane_id = ' . (int) $uid . ' AND battlegame_id = ' . (int) $gameId)
+            || !$this->recountSaves($gameId))) {
+            return $this->abort('Could not update your saved games.');
+        }
+        if (!$this->exec('COMMIT')) {
+            return $this->abort('Could not update your saved games.');
+        }
+        // The count of a game the caller can no longer see is not theirs to learn: report it only while visible.
+        $row = $this->getRow($gameId);
+        $visible = $row !== null && $row['status'] === 'active' && self::canView($row, $this->viewer($uid));
+        return $this->ok(['Saved' => false, 'SaveCount' => $visible ? (int) $row['save_count'] : 0]);
+    }
+
+    // -----------------------------------------------------------------------
     // Sharing (phase 2): visibility, share link, slug access
     // -----------------------------------------------------------------------
 
@@ -1829,6 +1920,12 @@ class BattleGame
             case 'mine':
                 $w[] = $uid > 0 ? 'g.owner_mundane_id = ' . $uid : '0 = 1';
                 break;
+            case 'saved':
+                // Bookmarks of games the viewer can still see; the save row stays while a game is hidden.
+                $w[] = $uid > 0
+                    ? 'EXISTS (SELECT 1 FROM ' . $p . 'battlegame_save sv WHERE sv.battlegame_id = g.battlegame_id AND sv.mundane_id = ' . $uid . ')'
+                    : '0 = 1';
+                break;
             case 'park':
                 $park = $f['scope_park_id'] ?: (int) ($viewer['park_id'] ?? 0);
                 $w[]  = $park > 0 ? 'g.scope_park_id = ' . $park . ' AND g.visibility <> \'private\'' : '0 = 1';
@@ -1944,7 +2041,12 @@ class BattleGame
             $total  = $rows['listed'];
             $capped = $rows['capped'];
         } else {
-            $order = $f['sort'] === 'title' ? 'g.title ASC, g.battlegame_id ASC' : 'g.updated_at DESC, g.battlegame_id DESC';
+            $orders = [
+                'title'  => 'g.title ASC, g.battlegame_id ASC',
+                'copies' => 'g.copy_count DESC, g.updated_at DESC, g.battlegame_id DESC',
+                'saves'  => 'g.save_count DESC, g.updated_at DESC, g.battlegame_id DESC',
+            ];
+            $order = $orders[$f['sort']] ?? 'g.updated_at DESC, g.battlegame_id DESC';
             $rows  = $this->fetchAll('SELECT g.*' . $from . $where . ' ORDER BY ' . $order . ' LIMIT ' . $offset . ', ' . $limit);
         }
         $cards = $this->decorateCards($this->cards($rows['rows'] ?? $rows, $uid));
