@@ -414,18 +414,21 @@ final class BattleGameModerationTest extends TestCase
 
     // ------------------------------------------------------------------ subject, flags
 
-    public function testOnlyTheGameSubjectIsAvailableForNow(): void
+    public function testUnknownSubjectsAreNotAvailableAndAFieldIdIsNotAGameId(): void
     {
         $id = $this->shared();
         foreach ([
-            $this->bg()->unshare($id, $this->o['parkOfficer'], 'Reason', 'field'),
-            $this->bg()->release($id, $this->o['parkOfficer'], 'field'),
-            $this->bg()->remove($id, $this->o['admin'], 'Reason', 'field'),
-            $this->bg()->restore($id, $this->o['admin'], 'field'),
             $this->bg()->unshare($id, $this->o['parkOfficer'], 'Reason', 'bogus'),
+            $this->bg()->release($id, $this->o['parkOfficer'], 'bogus'),
+            $this->bg()->remove($id, $this->o['admin'], 'Reason', 'bogus'),
+            $this->bg()->restore($id, $this->o['admin'], 'bogus'),
+            $this->bg()->activity($id, $this->o['admin'], 'bogus'),
         ] as $r) {
             $this->assertSame([1, 'Not available.'], [$r['Status'], $r['Error']]);
         }
+        // Phase 5 answers the field subject from the field table: a game's id finds no field here.
+        $r = $this->bg()->unshare($id, $this->o['parkOfficer'], 'Reason', 'field');
+        $this->assertSame([1, 'Field not found.'], [$r['Status'], $r['Error']]);
         $this->assertNull($this->gameRow($id)['hold_by']);
     }
 

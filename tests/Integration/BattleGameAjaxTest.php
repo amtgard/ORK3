@@ -258,9 +258,9 @@ final class BattleGameAjaxTest extends TestCase
         $this->assertSame(0, $this->body('activityBody', ['id' => $id], $off, true)['status']);
 
         // subject: bogus is a bad request (the request ends in the real controller; here the helper is read directly),
-        // field reaches the domain, which says not available.
+        // field reaches the field domain, where a game's id names no field (phase 5).
         $r = $this->body('releaseBody', ['id' => $id, 'subject' => 'field'], $off, true);
-        $this->assertSame([1, 'Not available.'], [$r['status'], $r['error']]);
+        $this->assertSame([1, 'Field not found.'], [$r['status'], $r['error']]);
         $r = $this->body('releaseBody', ['id' => $id], $off, true);
         $this->assertSame(['status' => 0, 'visibility' => 'private', 'game_status' => 'active'], $r);
 

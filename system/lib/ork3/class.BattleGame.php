@@ -802,7 +802,7 @@ class BattleGame
      * holds, through officer rights only. An ORK admin reads a game held at admin level (D21), and no
      * other private game through this path: their authority alone never makes a private game readable.
      */
-    private function mayReadHeld(array $row, array $viewer): bool
+    public static function mayReadHeld(array $row, array $viewer): bool
     {
         if ($row['status'] !== 'active' || $row['hold_by'] === null) {
             return false;
@@ -819,7 +819,7 @@ class BattleGame
     }
 
     /** {level, reason, at, by_persona, scope_label} for a held row. */
-    private function holdPayload(array $row): array
+    public function holdPayload(array $row): array
     {
         $level = (string) $row['hold_level'];
         $label = '';
@@ -1831,8 +1831,11 @@ class BattleGame
      */
     public function unshare(int $gameId, int $uid, string $reason, string $subject = 'game'): array
     {
-        if (!self::enabled() || $subject !== 'game') {
+        if (!self::enabled() || !in_array($subject, ['game', 'field'], true)) {
             return $this->fail('Not available.');
+        }
+        if ($subject === 'field') {
+            return (new BattleGameField())->unshare($gameId, $uid, $reason);
         }
         $viewer = $this->viewer($uid);
         $row    = $this->getRow($gameId);
@@ -1885,8 +1888,11 @@ class BattleGame
      */
     public function release(int $gameId, int $uid, string $subject = 'game'): array
     {
-        if (!self::enabled() || $subject !== 'game') {
+        if (!self::enabled() || !in_array($subject, ['game', 'field'], true)) {
             return $this->fail('Not available.');
+        }
+        if ($subject === 'field') {
+            return (new BattleGameField())->release($gameId, $uid);
         }
         $viewer = $this->viewer($uid);
         $row    = $this->getRow($gameId);
@@ -1916,8 +1922,11 @@ class BattleGame
      */
     public function remove(int $gameId, int $uid, string $reason, string $subject = 'game'): array
     {
-        if (!self::enabled() || $subject !== 'game') {
+        if (!self::enabled() || !in_array($subject, ['game', 'field'], true)) {
             return $this->fail('Not available.');
+        }
+        if ($subject === 'field') {
+            return (new BattleGameField())->remove($gameId, $uid, $reason);
         }
         $viewer = $this->viewer($uid);
         $row    = $this->getRow($gameId);
@@ -1958,8 +1967,11 @@ class BattleGame
      */
     public function restore(int $gameId, int $uid, string $subject = 'game'): array
     {
-        if (!self::enabled() || $subject !== 'game') {
+        if (!self::enabled() || !in_array($subject, ['game', 'field'], true)) {
             return $this->fail('Not available.');
+        }
+        if ($subject === 'field') {
+            return (new BattleGameField())->restore($gameId, $uid);
         }
         $viewer = $this->viewer($uid);
         $row    = $this->getRow($gameId);
@@ -1995,10 +2007,13 @@ class BattleGame
      *
      * @return array Status, Rows [{action, detail, at, by: {id, persona}}]
      */
-    public function activity(int $gameId, int $uid): array
+    public function activity(int $gameId, int $uid, string $subject = 'game'): array
     {
-        if (!self::enabled()) {
+        if (!self::enabled() || !in_array($subject, ['game', 'field'], true)) {
             return $this->fail('Not available.');
+        }
+        if ($subject === 'field') {
+            return (new BattleGameField())->activity($gameId, $uid);
         }
         $viewer = $this->viewer($uid);
         $row    = $this->getRow($gameId);
