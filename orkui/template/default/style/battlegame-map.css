@@ -1,0 +1,91 @@
+/* Battle game map: the drawn field (renderer) and the editor. Every class is prefixed bgm-. */
+
+/* ---- The drawing. Colours are variables, so the dark theme only swaps a block. ---- */
+.bgm-svg {
+	--bgm-context: #ece9df; --bgm-playable: #f6faee; --bgm-playable-line: #2f5d1c;
+	--bgm-grid-minor: rgba(60, 80, 50, 0.16); --bgm-grid-major: rgba(60, 80, 50, 0.38);
+	--bgm-nogo-line: #b3261e; --bgm-nogo-bg: #fbe3e0; --bgm-label: #1a1a1a; --bgm-halo: #ffffff;
+	--bgm-select: #1d6fe0; --bgm-ghost-add: rgba(29, 111, 224, 0.35); --bgm-ghost-erase: rgba(179, 38, 30, 0.35);
+	display: block; width: 100%; height: 100%; touch-action: none; user-select: none; -webkit-user-select: none;
+	font-family: var(--ork-font-body, sans-serif);
+}
+html[data-theme="dark"] .bgm-svg {
+	--bgm-context: #232a31; --bgm-playable: #2f3b2b; --bgm-playable-line: #86c46a;
+	--bgm-grid-minor: rgba(220, 235, 210, 0.12); --bgm-grid-major: rgba(220, 235, 210, 0.3);
+	--bgm-nogo-line: #ff8a80; --bgm-nogo-bg: #4a2522; --bgm-label: #f1f1f1; --bgm-halo: #11161a;
+	--bgm-select: #6aa9ff; --bgm-ghost-add: rgba(106, 169, 255, 0.4); --bgm-ghost-erase: rgba(255, 138, 128, 0.4);
+}
+.bgm-context { fill: var(--bgm-context); }
+.bgm-playable { fill: var(--bgm-playable); stroke: var(--bgm-playable-line); stroke-width: 2; }
+.bgm-grid { stroke-linecap: butt; }
+.bgm-grid-minor { stroke: var(--bgm-grid-minor); stroke-width: 0.5; }
+.bgm-grid-major { stroke: var(--bgm-grid-major); stroke-width: 0.8; }
+.bgm-label { fill: var(--bgm-label); stroke: var(--bgm-halo); stroke-width: 0.22; paint-order: stroke; stroke-linejoin: round; font-weight: 600; cursor: default; }
+.bgm-label.is-selected { fill: var(--bgm-select); }
+.bgm-leader, .bgm-scale-line { stroke: var(--bgm-label); stroke-width: 1; }
+.bgm-scale-text, .bgm-north-text { fill: var(--bgm-label); }
+.bgm-arrow-head, .bgm-north-arrow { fill: var(--bgm-label); stroke: var(--bgm-label); }
+.bgm-nogo-area { stroke: var(--bgm-nogo-line); stroke-width: 2; }
+.bgm-nogo-name { fill: var(--bgm-nogo-line); stroke: var(--bgm-halo); stroke-width: 0.2; paint-order: stroke; font-weight: 700; }
+.bgm-nogo-zone.is-selected .bgm-nogo-area { stroke: var(--bgm-select); }
+
+/* Patterns (inside <defs>, so each terrain is told apart by shape, never by colour alone). */
+.bgm-pb-rough { fill: #e7dcc4; } .bgm-pi-rough { fill: #8a6f3c; stroke: none; }
+.bgm-pb-water { fill: #cfe6f5; } .bgm-pi-water { stroke: #2a74a8; fill: none; }
+.bgm-pb-woods { fill: #d4e8c8; } .bgm-pi-woods { stroke: #2f6b2a; fill: none; }
+.bgm-pb-hill { fill: #e8dfb8; } .bgm-pi-hill { stroke: #8a7a2c; fill: none; }
+.bgm-pb-mud { fill: #e0cdb4; } .bgm-pi-mud { stroke: #6e4a24; fill: none; }
+.bgm-pb-sand { fill: #f3e6bf; } .bgm-pi-sand { fill: #b08a2a; stroke: none; }
+.bgm-pb-pavement { fill: #dcdcdc; } .bgm-pi-pavement { stroke: #6b6b6b; fill: none; }
+.bgm-pb-nogo { fill: var(--bgm-nogo-bg); } .bgm-pi-nogo { stroke: var(--bgm-nogo-line); fill: none; }
+.bgm-pb-oob { fill: #e9e9e9; } .bgm-pi-oob { stroke: #aaaaaa; fill: none; }
+html[data-theme="dark"] .bgm-pb-rough { fill: #4a4130; } html[data-theme="dark"] .bgm-pi-rough { fill: #cdb27a; }
+html[data-theme="dark"] .bgm-pb-water { fill: #1f3a4d; } html[data-theme="dark"] .bgm-pi-water { stroke: #6cb8ea; }
+html[data-theme="dark"] .bgm-pb-woods { fill: #23382a; } html[data-theme="dark"] .bgm-pi-woods { stroke: #7fcf7a; }
+html[data-theme="dark"] .bgm-pb-hill { fill: #43402a; } html[data-theme="dark"] .bgm-pi-hill { stroke: #d4c466; }
+html[data-theme="dark"] .bgm-pb-mud { fill: #43342a; } html[data-theme="dark"] .bgm-pi-mud { stroke: #c9996a; }
+html[data-theme="dark"] .bgm-pb-sand { fill: #4d452c; } html[data-theme="dark"] .bgm-pi-sand { fill: #e6c566; }
+html[data-theme="dark"] .bgm-pb-pavement { fill: #3a3d40; } html[data-theme="dark"] .bgm-pi-pavement { stroke: #9aa0a6; }
+
+/* Elements: the outline of an area, the stroke of a line, the glyph of a point. */
+.bgm-el { stroke: rgba(60, 60, 60, 0.7); stroke-width: 1; cursor: pointer; }
+.bgm-el.is-selected { stroke: var(--bgm-select); stroke-width: 2; }
+.bgm-layer-terrain .bgm-el { stroke: rgba(70, 70, 70, 0.55); }
+.bgm-t-structure { fill: #c9b8a6; stroke: #4a3a2a; } .bgm-t-road.bgm-el { fill: #c4c4c4; }
+.bgm-t-hazard { fill: #f5d6d0; stroke: #b3261e; } .bgm-t-context_area { fill: #e2e2e2; stroke: #888; } .bgm-t-other { fill: #e3dff0; }
+path.bgm-t-wall, path.bgm-t-fence, path.bgm-t-path, path.bgm-t-road, path.bgm-t-bench, path.bgm-t-gate, path.bgm-t-other { fill: none; }
+path.bgm-t-wall { stroke: #333; stroke-width: 4; } path.bgm-t-fence { stroke: #4a4a4a; stroke-width: 1.6; stroke-dasharray: 6 4; }
+path.bgm-t-path { stroke: #8a6a3a; stroke-width: 2; stroke-dasharray: 2 4; } path.bgm-t-road { stroke: #777; stroke-width: 6; }
+path.bgm-t-bench { stroke: #6b4a2a; stroke-width: 3; } path.bgm-t-gate { stroke: #1f5fa8; stroke-width: 3; stroke-dasharray: 4 2; }
+html[data-theme="dark"] .bgm-t-structure { fill: #5a4d40; stroke: #cdb89c; } html[data-theme="dark"] .bgm-t-hazard { fill: #4a2522; stroke: #ff8a80; }
+html[data-theme="dark"] .bgm-t-context_area { fill: #3a3d40; stroke: #9aa0a6; } html[data-theme="dark"] .bgm-t-other { fill: #3b3753; }
+html[data-theme="dark"] path.bgm-t-wall { stroke: #d0d0d0; } html[data-theme="dark"] path.bgm-t-fence { stroke: #c9c9c9; }
+html[data-theme="dark"] path.bgm-t-path { stroke: #cfa874; } html[data-theme="dark"] path.bgm-t-road { stroke: #9a9a9a; }
+html[data-theme="dark"] path.bgm-t-bench { stroke: #d4a76a; } html[data-theme="dark"] path.bgm-t-gate { stroke: #6aa9ff; }
+.bgm-glyph { stroke-width: 1.2; }
+.bgm-gl-tree { fill: #fff; stroke: #2f6b2a; } .bgm-gl-bench { fill: #fff; stroke: #6b4a2a; } .bgm-gl-gate { fill: none; stroke: #1f5fa8; }
+.bgm-gl-hazard { fill: #fff; stroke: #b3261e; } .bgm-gl-other { fill: #fff; stroke: #444; }
+html[data-theme="dark"] .bgm-gl-tree { fill: #16301a; stroke: #7fcf7a; } html[data-theme="dark"] .bgm-gl-bench { fill: #2b2118; stroke: #d4a76a; }
+html[data-theme="dark"] .bgm-gl-gate { stroke: #6aa9ff; } html[data-theme="dark"] .bgm-gl-hazard { fill: #3a1f1d; stroke: #ff8a80; }
+html[data-theme="dark"] .bgm-gl-other { fill: #2a2a2a; stroke: #d0d0d0; }
+
+/* Editor overlays */
+.bgm-selframe { stroke: var(--bgm-select); stroke-width: 1.5; stroke-dasharray: 5 3; }
+.bgm-handle { fill: #fff; stroke: var(--bgm-select); stroke-width: 2; cursor: grab; }
+.bgm-handle-draft { fill: var(--bgm-select); }
+.bgm-ghost-add { fill: var(--bgm-ghost-add); stroke: var(--bgm-select); stroke-width: 1; }
+.bgm-ghost-erase { fill: var(--bgm-ghost-erase); stroke: var(--bgm-nogo-line); stroke-width: 1; }
+.bgm-ghost-add.is-blocked { fill: var(--bgm-ghost-erase); }
+.bgm-ghost-line { stroke: var(--bgm-select); stroke-width: 2; stroke-dasharray: 6 3; }
+.bgm-marquee { fill: var(--bgm-ghost-add); stroke: var(--bgm-select); stroke-width: 1; stroke-dasharray: 4 3; }
+.bgm-cursor { stroke: var(--bgm-select); stroke-width: 2; }
+.bgm-ring { stroke: var(--bgm-select); stroke-width: 2; stroke-dasharray: 6 4; }
+.bgm-ring-text, .bgm-measure-text { fill: var(--bgm-label); stroke: var(--bgm-halo); stroke-width: 0.2; paint-order: stroke; font-weight: 700; }
+.bgm-measure { stroke: var(--bgm-select); stroke-width: 2; }
+.bgm-svg .bgm-ui { pointer-events: none; }
+.bgm-svg .bgm-ui .bgm-handle { pointer-events: all; }
+
+/* Print: the exported tree carries its own colours; this only sizes the sheet. */
+@media print {
+	.bgm-print-only { display: block !important; }
+}

@@ -1067,7 +1067,7 @@
     }
 
     return {
-        configure: configure,
+        configure: configure, catalog: cat,
         // sets
         makeSet: makeSet, runsToSet: runsToSet, toRuns: toRuns, setCount: setCount, setUnion: setUnion,
         setSubtract: setSubtract, setIntersects: setIntersects, components: components,
