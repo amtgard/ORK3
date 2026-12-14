@@ -1,0 +1,1112 @@
+# Battle Game Library: plan index and shared conventions
+
+Date: 2026-12-14. Branch: `feature/battle-game-library`.
+Spec: `docs/superpowers/specs/2026-12-14-battle-game-library-design.md` (called "the spec").
+Research: `docs/superpowers/research/2026-12-14-amtgard-battlegame-structure.md` (called "the research").
+
+**This file is authoritative.** Where a phase plan and this README disagree, this README wins;
+where this README and the spec disagree, this README wins and the difference is listed in
+§8 "Spec deviations". Every phase plan (1 to 10) follows the conventions here. If a later
+phase needs a convention changed, it changes it here first, in its own commit, and says so.
+
+> **For agentic workers:** each phase plan is written for a builder with no other context.
+> Read this README in full, then the phase plan, then the spec sections the plan names.
+> Steps use checkbox (`- [ ]`) syntax.
+
+---
+
+## 1. Plan files and phase order
+
+| Phase | Plan file | What ships | Depends on |
+|---|---|---|---|
+| 1 | `2026-12-14-battle-game-library-phase-1-write-and-keep.md` | migration, `BattleGameCatalog`, owner create / edit / view / delete, the form, read view, "Mine" list, nav entry | — |
+| 2 | `2026-12-14-battle-game-library-phase-2-share-and-browse.md` | visibility, `visibleWhere`, share check, share link and `BattleGame/s/{slug}`, library tabs, search and filters, `BattleGameSuggest` (pure ranking), profanity, `noindex`, guide doc. **Release point.** | 1 |
+| 3 | `2026-12-14-battle-game-library-phase-3-copy-and-save.md` | copy with lineage and credit, saves and the Saved tab, sort by copies and saves, park and kingdom links and scope routes, print stylesheet | 2 |
+| 4 | `2026-12-14-battle-game-library-phase-4-moderation.md` | officer unshare and release, admin remove and restore, hold banner, activity history, admin "Removed" tab | 2 (3 recommended first) |
+| 5 to 10 | written by the second planner, same naming (`…-phase-N-<slug>.md`) | fields and map editor (5), layouts (6), use at my field (7), suggestions and play log (8), creative additions (9, 10) | 5 needs 4; 6 needs 5; 7 needs 6; 8 needs 2; 9 needs 1 to 8 as each addition says |
+
+Phases run in order 1, 2, 3, 4. Each phase leaves the site working and its tests green. Do
+not start a phase until the previous phase's acceptance criteria all hold.
+
+## 2. Environment and commands (verified in this container on 2026-12-14)
+
+The container has PHP 8.3.6 (`pdo_mysql`, `mbstring`, `intl`), Node 22, no Docker daemon and
+no web server. The repo's `composer.lock` wants PHP 8.4 for some dev tools, and the PHPUnit
+bootstrap (`tests/bootstrap.php` → `startup.php`) **opens a DB connection even for the unit
+suite**, so without a database nothing in PHPUnit runs. The recipe below was run end to end
+by the planner; `tests/Integration/SurveyTest.php` passed (25 tests) on the result.
+
+### 2.1 One-time setup (skip any step that is already done; check with the commands shown)
+
+```bash
+cd /home/user/ORK3
+# PHP deps (vendor/ is git-ignored). Check: ls vendor/bin/phpunit
+composer install --no-interaction --ignore-platform-reqs
+
+# Local MariaDB 10.11 on port 19307 (the port config.test.php expects). Check: mariadb -uroot -e 'SELECT 1'
+sudo -n true 2>/dev/null; apt-get install -y mariadb-server     # only if `which mariadbd` prints nothing
+mkdir -p /run/mysqld && chown mysql:mysql /run/mysqld
+(mariadbd --user=mysql --port=19307 --bind-address=127.0.0.1 > "$SCRATCH/mariadb.log" 2>&1 &)
+sleep 4
+mariadb -uroot -e "CREATE DATABASE IF NOT EXISTS ork_test CHARACTER SET utf8mb4;
+  CREATE USER IF NOT EXISTS 'ork'@'127.0.0.1' IDENTIFIED BY 'secret';
+  CREATE USER IF NOT EXISTS 'ork'@'localhost' IDENTIFIED BY 'secret';
+  GRANT ALL ON ork_test.* TO 'ork'@'127.0.0.1'; GRANT ALL ON ork_test.* TO 'ork'@'localhost';"
+```
+
+`$SCRATCH` is your session's scratchpad directory. Never write these helper files into the repo.
+
+**Schema for integration tests.** `bin/ork-db render` refuses to run here ("this host is
+classified as production"): do **not** try to get around that tier check. Instead compose the
+schema section only (the same order `tools/ork-db/Render.php::sectionSchema()` uses) with a
+throwaway script in your scratchpad, `$SCRATCH/schema-only.php`:
+
+```php
+<?php
+// php schema-only.php /home/user/ORK3 out.sql : writes a file, touches no database.
+declare(strict_types=1);
+[$_, $repo, $out] = $argv;
+$tool = $repo . '/tools/ork-db';
+require $tool . '/lib/ValidationException.php';
+require $tool . '/lib/Json5.php';
+require $tool . '/lib/MigrationClassifier.php';
+$c = new OrkDb\MigrationClassifier($repo, $tool);
+$l = ['SET FOREIGN_KEY_CHECKS=0;', 'DROP DATABASE IF EXISTS ork_test;', 'CREATE DATABASE ork_test;', 'USE ork_test;'];
+$l[] = file_get_contents($repo . '/ork.sql');
+$l[] = file_get_contents($tool . '/templates/schema/baseline-gaps.sql');
+foreach ($c->renderSources() as $s) { $l[] = $c->sanitizeMigrationSql((string) file_get_contents($s['path'])); }
+$l[] = file_get_contents($tool . '/templates/schema/post-schema-indexes.sql');
+$l[] = file_get_contents($tool . '/templates/schema/supplements.sql');
+file_put_contents($out, implode("\n", $l) . "\nSET FOREIGN_KEY_CHECKS=1;\n");
+```
+
+```bash
+php "$SCRATCH/schema-only.php" /home/user/ORK3 "$SCRATCH/schema.sql"
+mariadb -uroot --force < "$SCRATCH/schema.sql" 2> "$SCRATCH/schema.err" > /dev/null   # 4 known errors, see below
+mariadb -uroot -e "GRANT ALL ON ork_test.* TO 'ork'@'127.0.0.1'; GRANT ALL ON ork_test.* TO 'ork'@'localhost';"
+```
+
+Four statements fail on this composed schema and are harmless for this feature (two
+`information_schema.STATISTICS` guards, an ambiguous `park_id` in an online-attendance
+backfill, one config seed). The schema has no seed data: integration tests must create every
+row they use (the fixtures in this feature do).
+
+Because the migration list is classified, a new migration only reaches this schema once it
+has its entry in `tools/ork-db/manifests/migration-classification.json5`. During a phase,
+apply the feature's own migration directly: `mariadb -uroot ork_test < db-migrations/<file>.sql`.
+
+### 2.2 Commands
+
+| What | Command (run from `/home/user/ORK3`) |
+|---|---|
+| One PHP test file | `ENVIRONMENT=TEST php vendor/bin/phpunit -c phpunit.xml.dist --no-coverage --cache-directory="$SCRATCH/phpcache" tests/Unit/BattleGameCatalogTest.php` |
+| PHP unit suite | `ENVIRONMENT=TEST php vendor/bin/phpunit -c phpunit.xml.dist --no-coverage --cache-directory="$SCRATCH/phpcache" --testsuite unit` |
+| PHP integration suite | same with `--testsuite integration` (slow; prefer the feature's own files) |
+| Filter by name | add `--filter BattleGame` (**pass a file path too**; a bare `--filter` with no path ran nothing here) |
+| PHP lint | `php -l <file>` |
+| JS unit tests | `npm run test:js` (`node --no-maglev --test "tests/js/**/*.test.js"`, no npm install needed) |
+| Playwright | `npx playwright test tests/e2e/battle-game-library.spec.ts` (**cannot run in this container**: needs the docker stack at `127.0.0.1:19080` and the local mirror accounts; write the spec, run it where the stack exists, and say in the final report that it was not run) |
+| Read-only SQL | `mariadb -uroot ork_test -e "<query>"` |
+
+Pre-existing noise you can ignore: the PHPUnit warning "No code coverage driver available"
+and the deprecation count. Do not run `bin/run-unit-tests.sh`, `bin/run-ork-db-checks.sh` or
+`bin/ork-db deploy-sandbox` (they need Docker and the tier check).
+
+## 3. Git rules (every phase)
+
+- Work on `feature/battle-game-library` only. Never push anything except that branch
+  (`git push origin feature/battle-game-library`), never open a pull request, never merge,
+  never rebase shared history, never force-push.
+- Stage explicit paths only (never `git add -A` or `git add .`). Run `git diff --cached --stat`
+  before every commit. Never stage `system/lib/ork3/class.Authorization.php`.
+- One commit per task (the plans say which). Subject starts `Battle games: `. End every
+  message with the attribution lines your own session's system reminder gives you.
+- The repo's pre-commit hook (`.githooks/pre-commit`, active only when
+  `git config core.hooksPath` is `.githooks`) reformats staged PHP to PSR-12 and runs
+  `npm run test:js` when `tests/js/` is staged. If it is active and reformats a file,
+  re-run the tests before the next task. Do not activate or change hooks.
+- Do not edit files outside the paths a plan lists, except to fix a test the plan's change
+  broke (say so in the commit message).
+
+## 4. Architecture and layering (verified in the codebase)
+
+- **SQL only in `system/lib/ork3/`.** Controllers never touch the DB. `orkui/model/` is the only
+  way from `orkui/` to the domain. Reference module: `class.Survey.php` →
+  `orkui/model/model.Survey.php` → `controller.Survey.php` (pages) + `controller.SurveyAjax.php`
+  (JSON) → `orkui/template/default/Survey_*.tpl`.
+- **`startup.php` instantiates every `system/lib/ork3/class.X.php` with `new X()` at boot**
+  (and requires the file to define class `X`). So every new domain class must have a public
+  no-argument constructor that does no I/O beyond `global $DB` (see the note at the top of
+  `class.SurveyTypes.php`). Pure catalogue classes are `final class` with static methods and
+  the default constructor.
+- **`Model::__construct` auto-creates `$this->BattleGame = new APIModel('BattleGame')`** because
+  `class.BattleGame.php` exists, and `Model::__call` forwards unknown methods to it. Never rely on
+  that: call only the explicit snake_case delegates you write in `Model_BattleGame`.
+- **`Controller::__construct` auto-loads the model named after the controller**
+  (`Controller_BattleGame` gets `$this->BattleGame`). `Controller_BattleGameAjax` must call
+  `$this->load_model('BattleGame')` itself, as `Controller_SurveyAjax` does.
+- **Never name a controller action `view`.** `Controller::view()` is the renderer that
+  `orkui/index.php` calls after the action; overriding it breaks every page. The game page is
+  `BattleGame/game/{id}` (see §8, D1). Also avoid `load_model`, `index` (except as the list
+  page), `__call`, `controller_class`, `require_login`, `no_authorization`.
+- Routes: `index.php?Route=Controller/action/rest` → `$C->action('rest')` (everything after the
+  second slash is one string). Query parameters come from `$_GET`.
+- The legacy `class.Game.php` and `ork_game*` tables are a different, old feature. Do not touch,
+  extend or reuse them. Grep with care: `ork_battlegame_team` vs `ork_game_team`.
+- None of the `BattleGame*` classes is ever added to the `JsonServer` list in
+  `orkservice/Json/index.php` (their methods trust a `$uid` argument).
+
+## 5. Shared conventions
+
+### 5.1 Names
+
+| Thing | Convention |
+|---|---|
+| Feature name in UI | "Battle Game Library"; nav label "Battle Games" |
+| Domain classes | `BattleGame`, `BattleGameCatalog`, `BattleGameSuggest` (phases 1 to 4); later `BattleGameMap`, `BattleGameField`, `BattleGameLayout`, `BattleGameFit`, `BattleGameFeatures` |
+| Tables | `ork_battlegame` and `ork_battlegame_<thing>` (always `DB_PREFIX . 'battlegame…'` in PHP) |
+| Migrations | `db-migrations/2026-12-14-battle-game-library.sql` (phases 1 to 4, all tables). Later phases: `db-migrations/YYYY-MM-DD[b|c]-battle-game-<name>.sql`, dated the day written, `b`/`c` suffix for a second or third file the same day. Each gets a `migration-classification.json5` entry `{ "class": "S", "render": "full", "notes": "…" }` |
+| Model | `orkui/model/model.BattleGame.php`, `class Model_BattleGame extends Model`, snake_case one-line delegates |
+| Controllers | `orkui/controller/controller.BattleGame.php` (pages), `controller.BattleGameAjax.php` (JSON) |
+| Templates | `orkui/template/default/BattleGame_<action>.tpl` (`BattleGame_index.tpl`, `BattleGame_game.tpl`, `BattleGame_edit.tpl`) |
+| CSS | `orkui/template/default/style/battlegame.css`; every class prefixed `bgl-`; map editor (phase 5) `bgm-` in `battlegame-map.css` |
+| Page JS | `orkui/template/default/script/battlegame-index.js`, `battlegame-edit.js`, `battlegame-view.js`: one IIFE each, configured by `window.BglConfig` |
+| Testable JS | `orkui/template/default/script/battlegame-core.js`, UMD, no DOM, `module.exports` in node and `window.BglCore` in the browser; tests `tests/js/bgl-core.<topic>.test.js` |
+| PHP tests | `tests/Unit/BattleGame<Topic>Test.php`, `tests/Integration/BattleGame<Topic>Test.php`, fixture trait `tests/Support/BattleGameFixture.php` (required from `tests/bootstrap.php`) |
+| JSON fixtures | `tests/fixtures/battlegames/*.json` (shared by PHP and JS tests) |
+| e2e | `tests/e2e/battle-game-library.spec.ts`; `package.json` script `"test:e2e:battlegames"` |
+| Session key | `battlegame_csrf` |
+| Kill switch | `BGL_ENABLED` (§5.10) |
+
+### 5.2 DB access (copy from `class.Survey.php`)
+
+Copy these private helpers verbatim from the bottom of `class.Survey.php` into every DB class:
+`fetchAll`, `fetchRow`, `exec` (with the `START TRANSACTION` / `COMMIT` / `ROLLBACK` switch onto
+`BeginTrans` / `CommitTrans` / `RollbackTrans`), `execAll`, `abort`, `lastInsertId`, `ok`, `fail`,
+`denied`, `esc`, and `nowSql()` (PHP clock, never SQL `NOW()`). Rules:
+
+- `$this->db->Clear()` before every statement (the helpers do it). After any
+  `HasAuthority` call the global DB handle carries ORM state: always go through the helpers.
+- Writes through `exec()` (which uses `ExecuteChecked`) and check its bool. `Execute()` reports
+  nothing.
+- Every multi-statement write is one transaction: `exec('START TRANSACTION')` … `exec('COMMIT')`,
+  and `return $this->abort('…')` on any failed statement.
+- Integers are cast `(int)` and placed bare; strings go through `esc()` inside single quotes;
+  catalogue keys are checked against the catalogue before use and then still pass through
+  `esc()`; `LIKE` input also escapes `%`, `_` and `\` (`addcslashes($s, '%_\\')` before `esc`).
+- Row-locking for stale checks: `SELECT … FOR UPDATE` after `START TRANSACTION`.
+- Dates stored are PHP-clock `'Y-m-d H:i:s'` strings from `nowSql()`.
+
+### 5.3 Domain envelope (PHP)
+
+Every public domain method that can fail returns
+`['Status' => 0, 'Error' => ''] + payload` (PascalCase payload keys), or `['Status' => 1,
+'Error' => '…']` (bad request, validation, **and not found**), with `'Errors' => [key => message]`
+for per-field validation, `'Stale' => true` for a stale save, `'Problems' => [..]` for a refused
+share; or `['Status' => 3, 'Error' => '…']` (not authorized, used only where the row is already
+known to be viewable by the caller, e.g. a park-mate trying to edit). A row the caller may not
+view is always answered exactly as a missing row: `Status 1`, `Error 'Battle game not found.'`.
+
+`$uid` is the session user, passed down by the controller; `0` means signed out.
+
+### 5.4 Wire contract (JSON, `Controller_BattleGameAjax`)
+
+- URL `index.php?Route=BattleGameAjax/<action>`, method POST, form-encoded fields, response
+  `Content-Type: application/json` through a private `jsonOut()` that `exit`s.
+- Bodies: `{status:0, …}` success; `{status:1, error, errors?, stale?, problems?}` bad request,
+  validation or not found; `{status:3, error, csrf?:true}` not authorized or bad CSRF token;
+  `{status:5, error:'Not logged in.'}` login required. Keys are lower snake_case.
+- Structured bodies (`game`, later `doc`) are one form field holding a JSON string, length-capped
+  **before** `json_decode` (copy `SurveyAjax::jsonField`): `game` ≤ `LIMITS['game_json_bytes']`.
+- `CSRF_EXEMPT` (a `private const` list) holds exactly the read-only actions; every other action
+  needs header `X-CSRF-Token` equal to the session token. A signed-out caller of a non-exempt
+  action skips the CSRF check and gets `status:5` from `requireLogin()`. A unit test pins the list.
+- Error-key format in `errors`: `core.<column>`, `<list>.<index>.<field>`,
+  `<list>.<index>.params.<key>`, `<list>` (row cap), where `<index>` is the 0-based position in
+  the posted array.
+
+### 5.5 The game document (what `create` / `update` take and `get` returns)
+
+```json
+{
+  "rev": 3,
+  "core": { "title": "Capture the Flag", "summary": "…", "players_min": 4, "…": "every column in CORE_FIELDS" },
+  "modes":        [ { "mode": "ditch", "fit": "designed", "rule_note": "", "respawn_seconds": 30 } ],
+  "purposes":     [ "casual", "competitive" ],
+  "tags":         [ "flag", "classic" ],
+  "teams":        [ { "id": 301, "name": "Red", "color": "red", "side": "team", "size_mode": "even" },
+                    { "key": "n1", "name": "Blue", "color": "blue" } ],
+  "roles":        [ { "key": "n2", "name": "Captain", "team_id": "n1", "count_mode": "per_team", "count_value": 1 } ],
+  "objectives":   [ { "id": 912, "type": "capture_flag", "role": "win", "team_id": null, "label": "",
+                      "params": { "flags_per_team": 1, "captures_to_win": 3 } } ],
+  "restrictions": [], "props": [], "variants": [], "credits": [], "objects": [], "zones": [], "staff": []
+}
+```
+
+- Every child row carries either `id` (an existing row of **this** game) or `key` (a new row:
+  `[a-z0-9_-]{1,12}`, unique within the document). A posted row with an `id` that is not a row of
+  this game is a validation error, never an insert.
+- A reference field (`team_id` on roles, objectives, restrictions, zones) is `null`, an existing
+  team id of this game, or the `key` of a team in the same document.
+- Row order in the array is the stored `sort` (0..n-1). `sort` is never posted.
+- On save, rows with `id` are updated, rows with `key` inserted, existing rows missing from the
+  document deleted, all in one transaction (spec §6.2). `modes`, `purposes` and `tags` are
+  replaced wholesale.
+- `update` responses carry `ids: {teams: {"n1": 302}, roles: {"n2": 77}, …}` (new keys to ids),
+  the new `rev`, `updated_at`, and `layout_refs_cleared` (0 until phase 6).
+- Derived and protected columns are never taken from the document: `total_min`, `total_max`,
+  `anchored_props`, `visibility`, `scope_*`, `share_slug`, `owner_mundane_id`, `parent_id`,
+  `root_id`, `*_count`, `status`, `hold_*`, `rev`, timestamps.
+- **Stale check:** the client sends the `rev` it loaded; a save against a different `rev` is
+  refused with `Stale => true` (§8, D4).
+
+`get` returns the same document plus read-only extras (phase by phase):
+`{id, rev, core, …lists, html: {flavor, description, setup, rules, win, reeve, safety, balance,
+variants: {<variant_id>: html}}, summary_line, totals: {min, max}, owner: {id, persona},
+visibility, scope_label, status, created_at, updated_at, can_edit, can_copy, can_save, saved,
+can_moderate, share_url (only when can_edit), credit (phase 3), hold (phase 4)}`.
+Markdown source (`*_md` in `core`, `description_md` in variants) is included only when
+`can_edit`; everyone else gets `html` only.
+
+### 5.6 The card (list and search rows)
+
+`search` rows, the library page, and phase 8 suggestions all use one shape:
+
+```json
+{ "id": 17, "title": "Capture the Flag", "summary": "Capture the opposing flag",
+  "summary_line": "8 to 20 players · 2 even teams · ditch / militia · …",
+  "total_min": 8, "total_max": 20, "team_structure": "two_team",
+  "modes": ["ditch", "militia"], "purposes": ["casual"], "tags": ["flag"],
+  "duration_min": 20, "complexity": 2, "intensity": 3,
+  "visibility": "park", "owner": { "id": 5, "persona": "Dex" },
+  "updated_at": "2026-12-14 10:00:00", "copy_count": 0, "save_count": 0, "layout_count": 0,
+  "is_mine": false, "url": "index.php?Route=BattleGame/game/17" }
+```
+
+Ranking adds `tier`, `score`, `why[]`, `note`. Phase 6 adds `site_rules[]` through
+`BattleGame::decorateCards()` (a phase 2 method that returns its rows unchanged until then).
+`summary_line` is computed in PHP by `BattleGameCatalog::summaryLine()` from the stored row and
+its modes, teams and first win objective.
+
+### 5.7 Authorization
+
+- **ORK admin**: `Ork3::$Lib->authorization->HasAuthority($uid, AUTH_ADMIN, 0, AUTH_ADMIN)`.
+- **Officer of a park / kingdom**: `HasAuthority($uid, AUTH_PARK|AUTH_KINGDOM, $id, AUTH_CREATE)`
+  (it walks park → kingdom and principality → parent, and refuses a penalty-boxed player).
+  Constants are defined at the top of `system/lib/ork3/class.Authorization.php`.
+- **Read-only player**: `ork_mundane.suspended = 1` or `penalty_box = 1`. They may read but not
+  create, edit, copy, save, or share.
+- **The viewer array.** `BattleGame::viewer(int $uid, ?string $slug = null): array`, computed once
+  per instance and cached by `$uid`:
+
+```php
+[
+  'uid'                 => 0,      // 0 = signed out
+  'park_id'             => 0,      // ork_mundane.park_id
+  'kingdom_id'          => 0,      // ork_mundane.kingdom_id
+  'parent_kingdom_id'   => 0,      // ork_kingdom.parent_kingdom_id of kingdom_id
+  'kingdom_match_ids'   => [],     // kingdom_id, parent_kingdom_id (if > 0), and every kingdom whose
+                                   // parent_kingdom_id = kingdom_id (its principalities); ints > 0, unique
+  'officer_park_ids'    => [],     // parks held directly with AUTH_CREATE (each confirmed by HasAuthority)
+  'officer_kingdom_ids' => [],     // kingdoms held with AUTH_CREATE plus their principalities at any depth
+                                   // (each confirmed by HasAuthority), built as Survey::manageableScopes does
+  'is_admin'            => false,
+  'read_only'           => false,  // suspended or penalty-boxed
+  'via_slug'            => null,   // the slug presented on this request, or null
+]
+```
+
+- **`canView(array $row, array $viewer): bool`** (pure, static) is
+  `canViewRow($row, $viewer, $isOwner)` with `$isOwner = $viewer['uid'] > 0 &&
+  (int) $row['owner_mundane_id'] === $viewer['uid']`. `canViewRow` applies, in order:
+  1. `status !== 'active'` → `is_admin`.
+  2. `$isOwner` → true.
+  3. `via_slug` non-null, `share_slug` non-null and `hash_equals(share_slug, via_slug)` → true.
+  4. `visibility === 'public'` → true.
+  5. signed in, `visibility === 'kingdom'`, `scope_kingdom_id` in `kingdom_match_ids` → true.
+  6. signed in, `visibility IN (park, kingdom)`, `scope_park_id > 0` and equal to `park_id` → true.
+  7. signed in and `officerOfScope($row, $viewer)` → true.
+  8. false.
+
+  `officerOfScope`: `visibility === 'park'` → `scope_park_id` in `officer_park_ids` or
+  `scope_kingdom_id` in `officer_kingdom_ids`; `visibility === 'kingdom'` → `scope_kingdom_id` in
+  `officer_kingdom_ids`; otherwise false.
+- **`visibleWhere(array $viewer, string $alias = 'g', bool $includeInactive = false, ?string $ownerSql = null): string`**
+  (phase 2) is the same rules as one SQL boolean, rule for rule, with empty `IN` lists omitted.
+  `$ownerSql` defaults to `"{$alias}.owner_mundane_id = {uid}"`; phase 5 passes its own owner
+  predicate so field bases reuse the rule (spec §6.4). `$includeInactive` adds rule 1's admin
+  branch; library lists pass false. An integration test asserts SQL and PHP agree for every
+  fixture viewer and row.
+- **`canEdit(row, viewer)`** (pure): owner, `status === 'active'`, not `read_only`.
+- **`canModerate(uid, row)`** (phase 4): ORK admin, or `officerOfScope` for a park- or
+  kingdom-visible row.
+- Not-found and not-allowed look the same to anyone who cannot view the row (§5.3).
+
+### 5.8 Escaping and rendering
+
+- Every template echo: `htmlspecialchars((string) $x, ENT_QUOTES, 'UTF-8')`. Define once at the
+  top of each template: `$h = static fn($v) => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8');`.
+- JSON in a page: `json_encode($x, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT)`.
+- `page_title` is echoed unescaped and `ucwords`-ed by `default.theme` (line 29): the page
+  controller sets it only through `setPageTitle(string $t)` which stores
+  `htmlspecialchars($t, ENT_QUOTES, 'UTF-8')` and sets `$this->data['page_title_verbatim'] = true`
+  (so a game title is not re-cased).
+- Client rendering: `textContent` and `createElement` only. The one exception is server-rendered
+  Markdown HTML, which the client passes through `DOMPurify.sanitize()` before `innerHTML`.
+- **Markdown**: `BattleGame::renderMarkdown(?string $md): string`, Parsedown (`system/lib/Parsedown.php`,
+  1.8.0) subclass with `setSafeMode(true)`, `setBreaksEnabled(true)`, `$safeLinksWhitelist =
+  ['http://', 'https://', 'mailto:']`, every image replaced by its escaped alt text (override
+  `inlineImage` as `Survey::renderMarkdown` does, but never allowing any source), and
+  `rel="noopener nofollow ugc"` added to every link (override `inlineLink`, `inlineUrl` and
+  `inlineUrlTag`: call the parent, then set `['element']['attributes']['rel']`).
+- `noindex`: `$this->data['no_index'] = true` on every page except the library index and the
+  page of a game that is `public` and `active` and opened by id (not by slug).
+
+### 5.9 UI rules
+
+- No native `alert`, `confirm` or `prompt`. Use `orkConfirm({title, body, confirmLabel, danger})`
+  (returns a Promise<boolean>) and `orkAlert(…)` from `orkui.js` (loaded on every page).
+- Tooltips use `data-tip="…"` (the site-wide `[data-tip]` rule), never `title`.
+- Dark mode: every colour comes from `--ork-*` variables (`style/tokens.css`, `orkui.css`), or has
+  an `html[data-theme="dark"] .bgl-…` counterpart.
+- Dates shown human-readable ("14 Dec 2026"), never raw `Y-m-d H:i:s`.
+- Lengths shown in feet. Player counts are never shown as "0".
+- Include page CSS and JS with `?v=<?= filemtime(__DIR__ . '/style/battlegame.css') ?>` as
+  `Survey_build.tpl` does. Third-party JS (DOMPurify) loads from cdnjs at the exact pinned version
+  and SRI hash `Survey_build.tpl` already uses:
+  `https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.1.6/purify.min.js`
+  (integrity `sha512-jB0TkTBeQC9ZSkBqDhdmfTv1qdfbWpGE72yJ/01Srq6hEzZIz2xkz1e57p9ai7IeHMwEG7HpzG6NdptChif5Pg==`).
+- 390 px wide viewport without horizontal overflow; both themes checked.
+
+### 5.10 Kill switch
+
+`BattleGame::enabled(): bool` returns `!defined('BGL_ENABLED') || (bool) constant('BGL_ENABLED')`.
+Undefined means on. When off, every `BattleGame` page shows "The battle game library is not
+available." and every `BattleGameAjax` action answers `{status:1, error:'Not available.'}`, and
+the nav entry is hidden. Phase 1 adds `define('BGL_ENABLED', true);` with a comment to
+`config.dist.php` only. Creative additions (phase 9) have their own flags on top of this.
+
+### 5.11 Activity log
+
+`ork_battlegame_activity` records sharing and moderation events only, never content edits.
+`action` values: `create`, `copy`, `delete`, `visibility`, `link_on`, `link_off`, `link_regen`,
+`unshare`, `release`, `remove`, `restore` (phase 5 adds field actions with `subject_type =
+'field'`). `detail` is plain text ≤ 300 characters (`"private -> park"`, the moderator's
+reason). Writing an activity row is part of the same transaction as the change it records.
+Helper: `private function logActivity(string $subjectType, int $subjectId, int $uid, string $action, ?string $detail): bool`.
+
+### 5.12 Seams later phases fill (phases 1 to 4 leave them in place, doing nothing)
+
+| Seam | Defined in | Behaviour until filled | Filled by |
+|---|---|---|---|
+| `BattleGame::layoutRefsCleared(int $gameId, array $teamIds, array $objectiveIds, array $zoneIds): int` | phase 1, called inside `update()`'s transaction after child deletions | returns 0 | phase 6 (`BattleGameLayout::onGameRowsDeleted`) |
+| `BattleGame::copyLayouts(int $fromId, int $toId, array $teamMap, array $objectiveMap, array $zoneMap): bool` | phase 3, called inside `copy()`'s transaction | returns true | phase 6 |
+| `BattleGame::decorateCards(array $rows): array` | phase 2, applied to every card list | returns `$rows` | phase 6 (site-rule badges) |
+| `BattleGame::visibleWhere(…, ?string $ownerSql)` and `canViewRow(…, bool $isOwner)` | phases 1 and 2 | — | phase 5 reuses them for fields |
+| `subject` parameter on `unshare` / `release` / `remove` / `restore` | phase 4 | `'field'` answers `{status:1, error:'Not available.'}` | phase 5 |
+| `BattleGameSuggest::rank($games, $n, $ctx)` context keys `recent`, `boost` | phase 2, implemented and tested | callers pass none | phase 8 supplies data |
+| Template slots (`bgl_slot`) | not in phases 1 to 4 | — | phase 9 adds the function and the calls |
+| Empty `<div class="bgl-layouts" id="bgl-layouts"></div>` on the game page, below variants | phase 1 | renders nothing | phase 6 |
+
+## 6. The game rules that every phase shares
+
+- Draft = any saved game (only a title is required). Share = visibility above private or a link
+  on. The share check (`BattleGame::shareProblems(array $doc): array`, phase 2) requires: title;
+  summary (the objective line); at least one mode; `players_min`; `team_structure` not unset;
+  `lives_mode` not unset; `respawn_trigger` not unset; at least one objective. Each problem is
+  `{field: 'core.summary', message: 'Add the objective in one line.'}`.
+- `ProfanityFilter` (`(new ProfanityFilter())->firstMatch($text)`, message
+  `ProfanityFilter::ERROR_MESSAGE`) runs on shared short text: core `title`, `aliases`, `summary`,
+  `origin_text`, `tie_breaker`, `out_term`, `alive_call`; every tag; team, role, object and zone
+  names; objective labels; prop labels; variant titles; credit `person_name`, `person_title`,
+  `group_text`. It runs when visibility is raised, when a link is switched on, and on every
+  `update` of a game that is shared. Never on Markdown.
+- Limits (`BattleGameCatalog::LIMITS`): 300 active games per owner; 30 creates plus copies per
+  rolling 24 hours per owner (counted from `created_at`, any status); row caps per list in
+  `CHILD_LISTS`; text caps per field in `CORE_FIELDS` / `CHILD_LISTS`; 20,000 characters per
+  Markdown field, 5,000 per variant; the posted `game` JSON at most 512 KB.
+- `total_min` / `total_max` are derived on every save by `BattleGameCatalog::deriveTotals()`
+  (phase 1 plan, Task 2). `anchored_props` is derived from props (`1` if any prop is anchored,
+  `0` if there are props and none is, `NULL` with no props).
+- Soft delete: `status = 'deleted'`. Rows are never physically deleted by the app.
+
+## 7. BattleGameCatalog: the shared vocabulary (copy verbatim)
+
+File `system/lib/ork3/class.BattleGameCatalog.php`. Phase 1 creates it with **exactly these
+constants** (plus the methods its plan specifies). Every key fits its column (a unit test
+checks `strlen(key) <= COLUMN_WIDTHS[...]`). Labels are sentence case. Keys are never renamed
+once phase 1 ships; later phases may only add keys (and must add a test). `'unset'` is not a
+catalogue key: it is accepted, as "the write-up does not say", by every enum field whose
+`CORE_FIELDS` entry says so.
+
+```php
+<?php
+
+/**
+ * BattleGameCatalog — the battle game library's single vocabulary (spec §6.3).
+ *
+ * Pure: no DB, no globals. The form, the filters, validation and the read view
+ * all read these constants, so they cannot disagree. Keys follow the research
+ * reference's revised taxonomy (§9); objective parameters are the spec's own.
+ *
+ * NOTE: startup.php instantiates every class in system/lib/ork3, so the
+ * constructor must stay public/default even though every method is static.
+ */
+final class BattleGameCatalog
+{
+    /** One map cell is always 5 ft (spec call 18). */
+    public const CELL_FT = 5;
+
+    /** "The write-up does not say." Never a catalogue key. */
+    public const UNSET = 'unset';
+
+    // ----- Modes (ork_battlegame_mode) -------------------------------------
+    public const MODES = [
+        'ditch'               => 'Ditch',
+        'militia'             => 'Militia',
+        'full_class_no_magic' => 'Full class, no magic',
+        'full_class'          => 'Full class',
+        'scenario'            => 'Scenario',
+        'team_quest'          => 'Team quest',
+        'adventure_quest'     => 'Adventure quest',
+        'sandbox_roleplay'    => 'Sandbox roleplay',
+        'tournament_duel'     => 'Duels and tournaments',
+        'sport_league'        => 'Sport or league',
+        'other'               => 'Other',
+    ];
+    /** What the form's "All" button ticks (the taxonomy's `all`, never stored). */
+    public const MODE_ALL = ['ditch', 'militia', 'full_class_no_magic', 'full_class'];
+    /** Filter groups derived from modes, never stored. */
+    public const MODE_GROUPS = [
+        'classless'          => ['label' => 'No classes (Ditch or Militia)', 'modes' => ['ditch', 'militia']],
+        'classes_no_casters' => ['label' => 'Classes, no casters',           'modes' => ['full_class_no_magic']],
+        'full_magic'         => ['label' => 'Full magic',                    'modes' => ['full_class', 'scenario', 'team_quest', 'adventure_quest']],
+    ];
+    public const MODE_FITS = ['designed' => 'Designed for', 'works' => 'Also works as'];
+    /** Switches a mode implies (spec §12.1). See applyModeDefaults() for the merge rule. */
+    public const MODE_DEFAULTS = [
+        'ditch'               => ['magic' => 'none', 'projectiles' => 'none', 'spell_balls' => 'none', 'siege' => 'none',
+                                  'armor' => 'none', 'shields' => 'unbreakable', 'classes_mode' => 'none'],
+        'militia'             => ['magic' => 'none', 'spell_balls' => 'none', 'classes_mode' => 'none', 'projectiles' => 'allowed'],
+        'full_class_no_magic' => ['magic' => 'none', 'spell_balls' => 'none'],
+        'full_class'          => ['magic' => 'allowed', 'spell_balls' => 'allowed'],
+    ];
+
+    // ----- Identity ---------------------------------------------------------
+    public const PURPOSES = [
+        'practice' => 'Practice', 'teaching_drill' => 'Teaching drill', 'warm_up' => 'Warm-up',
+        'casual' => 'Casual', 'competitive' => 'Competitive', 'league' => 'League',
+        'tournament' => 'Tournament', 'quest' => 'Quest', 'war_event' => 'War or event',
+        'campaign_meta' => 'Campaign', 'novelty' => 'Novelty', 'filler' => 'Filler',
+    ];
+    public const ORIGIN_KINDS = [
+        'amtgard_standard' => 'Amtgard standard', 'person' => 'A person', 'park' => 'A park',
+        'kingdom' => 'A kingdom', 'other_larp' => 'Another LARP', 'media' => 'A film, book or sport',
+        'internet_unknown' => 'The internet', 'original' => 'My own design', 'unknown' => 'Unknown',
+    ];
+    public const RULES_VERSIONS = [
+        'v6' => 'Rules of Play 6', 'v7' => 'Rules of Play 7', 'v8' => 'Rules of Play 8',
+        'v8_6' => 'Rules of Play 8.6', 'v9_playtest' => 'V9 playtest', 'system_agnostic' => 'Any rules version',
+    ];
+
+    // ----- Players and teams -----------------------------------------------
+    public const COUNT_BASIS = ['total' => 'In total', 'per_team' => 'Per team', 'per_role' => 'Per role'];
+    public const TEAM_STRUCTURES = [
+        'free_for_all' => 'Free for all', 'two_team' => 'Two teams', 'multi_team' => 'Three or more teams',
+        'many_small_teams' => 'Many small teams', 'asymmetric_attack_defense' => 'Attack and defend',
+        'vip' => 'Protect the VIP', 'predator_prey' => 'Predator and prey', 'pve_roles' => 'Players against NPCs',
+        'dynamic_switching' => 'Switching sides', 'cooperative' => 'Cooperative',
+    ];
+    public const TEAM_FORMATIONS = [
+        'reeve_balanced' => 'Reeve balances the teams', 'squads_balanced' => 'Balanced squads',
+        'quick_assignment' => 'Quick assignment', 'captains_traditional' => 'Captains pick (traditional)',
+        'captains_backwards' => 'Captains pick (backwards)', 'captains_to_and_fro' => 'Captains pick (to and fro)',
+        'cup_of_unbalancing' => 'Cup of Unbalancing', 'zack_morris' => 'One splits, the other chooses',
+        'fixed_by_scenario' => 'Set by the scenario', 'by_company' => 'By company or household', 'random' => 'Random',
+    ];
+    public const TEAM_SWITCHING = [
+        'none' => 'No switching', 'on_death_to_killer' => "Join your killer's side",
+        'on_code_word' => 'Switch on a code word', 'winner_first_dead' => "Winners' first dead switch sides",
+        'converted_on_death' => 'Converted on death', 'winner_vip_swaps' => 'Winning VIP changes sides',
+    ];
+    public const ROLE_ROTATION = [
+        'none' => 'No rotation', 'per_round' => 'Each round', 'per_timed_period' => 'Each timed period',
+        'on_score' => 'When a side scores',
+    ];
+    public const TEAM_SIDES = ['team' => 'Team', 'attackers' => 'Attackers', 'defenders' => 'Defenders', 'npc' => 'NPCs', 'neutral' => 'Neutral'];
+    public const TEAM_SIZE_MODES = ['even' => 'Even split', 'fixed' => 'Fixed size', 'ratio' => 'Ratio', 'remainder' => 'Everyone else'];
+    public const ROLE_FILLED_BY = ['player' => 'A player', 'reeve' => 'A reeve', 'npc_volunteer' => 'An NPC volunteer', 'non_combatant' => 'A non-combatant'];
+    public const ROLE_COUNT_MODES = ['per_team' => 'Per team', 'total' => 'In total', 'per_n_players' => 'One per N players'];
+    /** Eight colour-blind-separable team colours (Okabe-Ito based), each with a shape so colour is never the only signal. */
+    public const TEAM_COLORS = [
+        'red'    => ['label' => 'Red',    'light' => '#D55E00', 'dark' => '#FF8A4C', 'shape' => 'circle'],
+        'blue'   => ['label' => 'Blue',   'light' => '#0072B2', 'dark' => '#56A8E0', 'shape' => 'square'],
+        'green'  => ['label' => 'Green',  'light' => '#009E73', 'dark' => '#3CCB9E', 'shape' => 'triangle'],
+        'yellow' => ['label' => 'Yellow', 'light' => '#B89B00', 'dark' => '#F0E442', 'shape' => 'diamond'],
+        'orange' => ['label' => 'Orange', 'light' => '#E69F00', 'dark' => '#FFBF40', 'shape' => 'pentagon'],
+        'sky'    => ['label' => 'Sky',    'light' => '#3A9AD9', 'dark' => '#8CCBF2', 'shape' => 'hexagon'],
+        'purple' => ['label' => 'Purple', 'light' => '#CC79A7', 'dark' => '#E6A8CC', 'shape' => 'star'],
+        'black'  => ['label' => 'Black',  'light' => '#222222', 'dark' => '#DDDDDD', 'shape' => 'cross'],
+    ];
+
+    // ----- Winning and time -------------------------------------------------
+    public const WIN_METRICS = [
+        'points' => 'First to a score', 'points_time_limit' => 'Most points at the time limit',
+        'hold_time' => 'Longest hold', 'defense_time' => 'Longest defense', 'kills' => 'Most kills',
+        'survivors' => 'Most survivors', 'last_standing' => 'Last one standing', 'distance' => 'Farthest distance',
+        'tokens' => 'Most tokens', 'objectives_completed' => 'Most objectives completed', 'none' => 'No winner',
+    ];
+    /** Metrics that show the target and margin fields (spec §8.3). */
+    public const WIN_TARGET_METRICS = ['points', 'points_time_limit', 'kills', 'tokens'];
+    public const ROUND_STRUCTURES = [
+        'single_continuous' => 'One continuous game', 'rounds_until_elimination' => 'Rounds until a side is out',
+        'timed_rounds' => 'Timed rounds', 'halves' => 'Halves', 'role_rotation' => 'Rounds that rotate roles',
+        'best_of_n' => 'Best of N', 'repeat_as_necessary' => 'Repeat as needed', 'campaign' => 'Campaign',
+    ];
+    public const ROUND_RESETS = [
+        'none' => 'No reset', 'positions_reset_only' => 'Positions reset (not a Refresh)',
+        'positions_and_refresh' => 'Positions reset with a Refresh', 'full_reset' => 'Full reset',
+        'hold_called' => 'A reeve calls a Hold',
+    ];
+    public const SETUP_EFFORT = ['none' => 'None', 'minimal' => 'Minimal', 'moderate' => 'Moderate', 'heavy' => 'Heavy'];
+
+    // ----- Lives, respawn, refresh -----------------------------------------
+    public const LIVES_MODES = [
+        'unlimited' => 'Unlimited', 'single' => 'One life', 'single_per_round' => 'One life a round',
+        'fixed_per_player' => 'A fixed number each', 'team_pool' => 'Team life pool', 'role_specific' => 'Depends on role',
+        'per_class_cycle' => 'Lives per class (EPIC)', 'as_desired' => 'As desired', 'custom' => 'Custom',
+    ];
+    public const RESPAWN_TRIGGERS = [
+        'instant' => 'Instant', 'count' => 'After a count', 'count_by_hit_severity' => 'Count depends on the hit',
+        'next_round' => 'Next round', 'on_reset' => 'On a reset', 'group_size' => 'When enough dead gather',
+        'timed_wave' => 'In timed waves', 'killer_killed' => 'When your killer dies', 'leader_event' => "On a leader's call",
+        'objective_event' => 'On an objective', 'prison_rescue' => 'When rescued from jail', 'none' => 'No respawn',
+    ];
+    public const RESPAWN_LOCATIONS = [
+        'base' => 'At base', 'respawn_zone' => 'At a respawn zone', 'where_died' => 'Where you died',
+        'behind_goal' => 'Behind your goal', 'on_vip' => 'At the VIP', 'nirvana_then_base' => 'Nirvana, then base',
+        'jail' => 'From jail', 'start_line' => 'At the start line',
+    ];
+    public const RESPAWN_STARTS = ['at_death' => 'At death', 'on_arrival_at_nirvana' => 'On reaching Nirvana', 'after_last_party_death' => "After the party's last death"];
+    public const DEAD_ZONES = ['nirvana' => 'Nirvana', 'dead_zone' => 'A dead zone', 'in_place' => 'Stay where you fell', 'jail' => 'Jail', 'separate_area_in_base' => 'An area in base'];
+    public const REFRESH_TRIGGERS = [
+        'none' => 'No Refresh', 'optional' => 'Optional', 'standard_rules' => 'Standard Refresh rules',
+        'reeve_discretion' => "The reeve's call", 'interval_minutes' => 'Every N minutes', 'half_time' => 'At half time',
+        'per_point_scored' => 'After each point', 'every_n_points' => 'Every N points',
+        'catch_up_losing_team' => 'The losing team catches up', 'per_role_change' => 'On each role change',
+        'count_interval' => 'After every N count', 'on_special_event' => 'On a special event', 'vouchers' => 'Vouchers',
+    ];
+    /** Triggers that show refresh_value, and what the number means. */
+    public const REFRESH_VALUE_UNITS = ['interval_minutes' => 'minutes', 'every_n_points' => 'points', 'count_interval' => 'count'];
+    public const REFRESH_SCOPES = ['all' => 'Everyone', 'scoring_team' => 'The scoring team', 'losing_team' => 'The losing team', 'per_team_threshold' => 'Each team at its threshold'];
+    public const HEALING = [
+        'rules_default' => 'Rules default', 'none' => 'No healing', 'ground_weapon_count' => 'Ground your weapon for a count',
+        'healer_corridor' => 'Healer corridor', 'class_only' => 'Class abilities only', 'custom' => 'Custom',
+    ];
+
+    // ----- Suitability (spec §12.1) ----------------------------------------
+    public const CLASSES_MODES = [
+        'none' => 'No classes', 'all' => 'All classes', 'restricted' => 'Some classes',
+        'forced_single' => 'Everyone plays one class', 'per_role' => 'Depends on role', 'monster_allowed' => 'Monster classes allowed',
+    ];
+    public const TRISTATE = ['required' => 'Required', 'allowed' => 'Optional', 'none' => 'Not used'];
+    /** Merge order for mode defaults: the most permissive value wins. */
+    public const TRISTATE_ORDER = ['none' => 0, 'allowed' => 1, 'required' => 2];
+    public const TRISTATE_FIELDS = [
+        'magic' => 'Spellcasting', 'projectiles' => 'Archery and thrown weapons', 'spell_balls' => 'Thrown magic balls',
+        'siege' => 'Siege weapons', 'monsters' => 'Monsters', 'magic_items' => 'Magic items',
+    ];
+    public const ARMOR = ['rules_default' => 'Rules default', 'none' => 'No armor', 'capped' => 'Capped'];
+    public const SHIELDS = ['rules_default' => 'Rules default', 'breakable' => 'Breakable', 'unbreakable' => 'Unbreakable', 'banned' => 'No shields'];
+    public const WEAPON_RULES = [
+        'any' => 'Any', 'any_melee' => 'Any melee', 'single_short' => 'Single short', 'short_only' => 'Short weapons only',
+        'fixed_loadout' => 'A fixed loadout', 'positional_loadout' => 'Loadout by position', 'improvised' => 'Improvised items',
+    ];
+
+    // ----- Feel and field ---------------------------------------------------
+    public const BATTLE_CATEGORIES = [
+        'open_field' => 'Open field', 'woods' => 'Woods', 'bridge_pass' => 'Bridge or pass',
+        'castle_structure' => 'Castle or structure', 'water_feature' => 'Water feature', 'sport_pitch' => 'Sport pitch',
+        'indoor' => 'Indoor', 'mixed' => 'Mixed',
+    ];
+    public const ROLEPLAY = ['none' => 'None', 'light' => 'Light', 'expected' => 'Expected', 'heavy' => 'Heavy'];
+    public const AUDIENCES = [
+        'newcomer' => 'Newcomers', 'youth' => 'Youth', 'all_ages' => 'All ages', 'veteran' => 'Veterans',
+        'competitive' => 'Competitive players', 'teaching' => 'Teaching',
+    ];
+
+    // ----- Objectives -------------------------------------------------------
+    public const OBJECTIVE_ROLES = ['win' => 'Wins the game', 'secondary' => 'Secondary', 'bonus' => 'Bonus', 'end' => 'Ends the game'];
+    /**
+     * type => [label, map (default layout marker, spec §7.6), summary [param, text, min] or null,
+     *          params: key => [type int|bool|text|enum, label, min/max or max length or options, default]].
+     * Parameter rules: see validateObjective().
+     */
+    public const OBJECTIVE_TYPES = [
+        'elimination' => ['label' => 'Eliminate the other side', 'map' => 'objective', 'summary' => null, 'params' => [
+            'scope' => ['type' => 'enum', 'label' => 'Who must be eliminated', 'options' => ['team' => 'The other team', 'all_others' => 'Everyone else'], 'default' => 'team'],
+        ]],
+        'last_player_standing' => ['label' => 'Last player standing', 'map' => 'objective', 'summary' => null, 'params' => []],
+        'kill_count' => ['label' => 'Kill count', 'map' => 'objective', 'summary' => ['target', '({n} kills)', 1], 'params' => [
+            'target'         => ['type' => 'int', 'label' => 'Kills to win', 'min' => 1, 'max' => 9999, 'default' => null],
+            'points_by_role' => ['type' => 'bool', 'label' => "Score by each role's point value", 'default' => false],
+        ]],
+        'vip_assassination' => ['label' => 'Kill the VIP', 'map' => 'objective', 'summary' => null, 'params' => [
+            'vip_role'  => ['type' => 'text', 'label' => 'The VIP role', 'max' => 60, 'default' => 'Captain'],
+            'ends_when' => ['type' => 'enum', 'label' => 'The game ends when', 'options' => ['vip_out_of_lives' => 'The VIP runs out of lives', 'vip_killed_once' => 'The VIP is killed once'], 'default' => 'vip_out_of_lives'],
+        ]],
+        'capture_flag' => ['label' => 'Capture the flag', 'map' => 'flag', 'summary' => ['captures_to_win', '({n} to win)', 1], 'params' => [
+            'flags_per_team'  => ['type' => 'int', 'label' => 'Flags per team', 'min' => 1, 'max' => 10, 'default' => 1],
+            'captures_to_win' => ['type' => 'int', 'label' => 'Captures to win', 'min' => 1, 'max' => 50, 'default' => null],
+            'own_flag_home'   => ['type' => 'bool', 'label' => 'Your own flag must be home to score', 'default' => true],
+            'carrier_rule'    => ['type' => 'text', 'label' => 'Carrier rule', 'max' => 120, 'default' => ''],
+        ]],
+        'plant_deliver' => ['label' => 'Plant or deliver an object', 'map' => 'objective', 'summary' => ['deliveries_to_win', '({n} to win)', 2], 'params' => [
+            'object'            => ['type' => 'text', 'label' => 'Object', 'max' => 60, 'default' => ''],
+            'deliveries_to_win' => ['type' => 'int', 'label' => 'Deliveries to win', 'min' => 1, 'max' => 50, 'default' => 1],
+            'hold_seconds'      => ['type' => 'int', 'label' => 'Hold for (seconds)', 'min' => 0, 'max' => 600, 'default' => null],
+        ]],
+        'payload_distance' => ['label' => 'Move the payload', 'map' => 'objective', 'summary' => null, 'params' => [
+            'object'  => ['type' => 'text', 'label' => 'Payload', 'max' => 60, 'default' => ''],
+            'measure' => ['type' => 'enum', 'label' => 'Won by', 'options' => ['furthest' => 'Moving it farthest', 'reach_line' => 'Reaching the line'], 'default' => 'furthest'],
+        ]],
+        'strike_target' => ['label' => 'Strike a target', 'map' => 'objective', 'summary' => ['strikes_to_win', '({n} to win)', 1], 'params' => [
+            'target'         => ['type' => 'text', 'label' => 'Target', 'max' => 60, 'default' => 'bell'],
+            'strikes_to_win' => ['type' => 'int', 'label' => 'Strikes to win', 'min' => 1, 'max' => 50, 'default' => null],
+            'striker_rule'   => ['type' => 'text', 'label' => 'Who or what may strike it', 'max' => 120, 'default' => ''],
+        ]],
+        'control_points' => ['label' => 'Control points', 'map' => 'capture_point', 'summary' => ['points', '({n} points)', 1], 'params' => [
+            'points'                     => ['type' => 'int', 'label' => 'Number of points', 'min' => 1, 'max' => 12, 'default' => null],
+            'capture_by'                 => ['type' => 'text', 'label' => 'How a point is captured (chant or count)', 'max' => 120, 'default' => ''],
+            'all_held_countdown_seconds' => ['type' => 'int', 'label' => 'Countdown when all are held (seconds)', 'min' => 1, 'max' => 600, 'default' => null],
+            'scoring'                    => ['type' => 'enum', 'label' => 'Scoring', 'options' => ['hold_all' => 'Hold them all', 'ticks' => 'Points over time', 'most_at_end' => 'Most held at the end'], 'default' => 'ticks'],
+        ]],
+        'timed_hold' => ['label' => 'Hold a zone for time', 'map' => 'capture_point', 'summary' => ['zones', '({n} zones)', 2], 'params' => [
+            'zones'                => ['type' => 'int', 'label' => 'Zones', 'min' => 1, 'max' => 12, 'default' => 1],
+            'credit_after_seconds' => ['type' => 'int', 'label' => 'Credit after (seconds)', 'min' => 0, 'max' => 600, 'default' => null],
+            'scoring'              => ['type' => 'enum', 'label' => 'Scoring', 'options' => ['most_total_time' => 'Most total time', 'points_per_interval' => 'Points per interval', 'continuous_hold' => 'One continuous hold'], 'default' => 'most_total_time'],
+            'interval_seconds'     => ['type' => 'int', 'label' => 'Interval (seconds)', 'min' => 1, 'max' => 600, 'default' => null],
+        ]],
+        'defend_structure' => ['label' => 'Defend a structure', 'map' => 'objective', 'summary' => null, 'params' => [
+            'scoring' => ['type' => 'enum', 'label' => 'Scoring', 'options' => ['longest_defense' => 'Longest defense wins', 'survive_clock' => 'Survive the clock'], 'default' => 'longest_defense'],
+            'minutes' => ['type' => 'int', 'label' => 'Minutes', 'min' => 1, 'max' => 600, 'default' => null],
+        ]],
+        'collect_tokens' => ['label' => 'Collect tokens', 'map' => 'objective', 'summary' => null, 'params' => [
+            'token' => ['type' => 'text', 'label' => 'Token', 'max' => 60, 'default' => ''],
+            'count' => ['type' => 'int', 'label' => 'How many', 'min' => 1, 'max' => 500, 'default' => null],
+        ]],
+        'capture_players_jail' => ['label' => 'Capture players (jail)', 'map' => 'objective', 'summary' => null, 'params' => [
+            'rescue_rule' => ['type' => 'text', 'label' => 'How prisoners are rescued', 'max' => 120, 'default' => ''],
+        ]],
+        'ball_sport' => ['label' => 'Ball sport', 'map' => 'objective', 'summary' => ['points_to_win', '(first to {n})', 1], 'params' => [
+            'score_by'      => ['type' => 'text', 'label' => 'How you score', 'max' => 120, 'default' => ''],
+            'points_to_win' => ['type' => 'int', 'label' => 'Points to win', 'min' => 1, 'max' => 999, 'default' => null],
+            'win_margin'    => ['type' => 'int', 'label' => 'Win by', 'min' => 1, 'max' => 10, 'default' => null],
+        ]],
+        'escape_extraction' => ['label' => 'Escape or extract', 'map' => 'objective', 'summary' => null, 'params' => [
+            'who'   => ['type' => 'text', 'label' => 'Who or what gets out', 'max' => 60, 'default' => ''],
+            'count' => ['type' => 'int', 'label' => 'How many', 'min' => 1, 'max' => 200, 'default' => null],
+        ]],
+        'crossing_survival' => ['label' => 'Cross and survive', 'map' => 'objective', 'summary' => null, 'params' => [
+            'crossings' => ['type' => 'int', 'label' => 'Crossings', 'min' => 1, 'max' => 50, 'default' => null],
+        ]],
+        'pve_rescue' => ['label' => 'Rescue (players against NPCs)', 'map' => 'objective', 'summary' => null, 'params' => [
+            'rescue' => ['type' => 'text', 'label' => 'Who is rescued', 'max' => 60, 'default' => ''],
+            'count'  => ['type' => 'int', 'label' => 'How many', 'min' => 1, 'max' => 200, 'default' => null],
+        ]],
+        'infection_conversion' => ['label' => 'Infection', 'map' => 'objective', 'summary' => null, 'params' => [
+            'starting_infected' => ['type' => 'int', 'label' => 'Infected at the start', 'min' => 1, 'max' => 50, 'default' => 1],
+            'ends_when'         => ['type' => 'enum', 'label' => 'The game ends when', 'options' => ['one_left' => 'One survivor is left', 'all_converted' => 'Everyone is converted', 'clock' => 'The clock runs out'], 'default' => 'one_left'],
+        ]],
+        'skill_drill' => ['label' => 'Skill drill', 'map' => 'objective', 'summary' => null, 'params' => [
+            'skill' => ['type' => 'text', 'label' => 'Skill practised', 'max' => 80, 'default' => ''],
+        ]],
+        'territory_campaign' => ['label' => 'Territory campaign', 'map' => 'objective', 'summary' => null, 'params' => [
+            'description' => ['type' => 'text', 'label' => 'How territory is won', 'max' => 300, 'default' => ''],
+        ]],
+        'storyline_quest' => ['label' => 'Storyline quest', 'map' => 'objective', 'summary' => null, 'params' => [
+            'steps' => ['type' => 'text', 'label' => 'Steps', 'max' => 500, 'default' => ''],
+        ]],
+        'brawl' => ['label' => 'Brawl', 'map' => 'objective', 'summary' => null, 'params' => [
+            'description' => ['type' => 'text', 'label' => 'How it works', 'max' => 300, 'default' => ''],
+        ]],
+        'no_winner_practice' => ['label' => 'Practice, no winner', 'map' => 'objective', 'summary' => null, 'params' => []],
+        'custom' => ['label' => 'Custom', 'map' => 'objective', 'summary' => null, 'params' => [
+            'description' => ['type' => 'text', 'label' => 'Describe the objective', 'max' => 300, 'default' => ''],
+        ]],
+    ];
+
+    // ----- Restrictions, props, objects, zones, staff, credits -------------
+    public const RESTRICTION_KINDS = [
+        'class' => 'Class', 'ability' => 'Ability', 'granted_ability' => 'Ability the game grants',
+        'equipment' => 'Equipment', 'enchantment' => 'Enchantment', 'monster' => 'Monster', 'magic_item' => 'Magic item',
+    ];
+    public const RESTRICTION_RULES = ['allowed' => 'Allowed', 'banned' => 'Banned', 'limited' => 'Limited', 'required' => 'Required'];
+    public const PER = ['game' => 'a game', 'team' => 'a team', 'player' => 'a player'];
+    public const PROP_KINDS = [
+        'bell' => 'Bell', 'flag' => 'Flag', 'base_marker' => 'Base marker', 'boundary' => 'Boundary (cones, ribbon, rope)',
+        'carried_object' => 'Carried object', 'ball' => 'Ball', 'goal' => 'Goal', 'structure' => 'Structure',
+        'team_marker' => 'Team marker (sashes, tabards)', 'token' => 'Tokens', 'timer' => 'Timer', 'costume' => 'Costume',
+        'map' => 'Map', 'improvised' => 'Improvised items', 'other' => 'Other',
+    ];
+    public const ZONE_KINDS = [
+        'base' => 'Base', 'nirvana' => 'Nirvana', 'jail' => 'Jail', 'castle' => 'Castle', 'holy_ground' => 'Holy ground',
+        'swamp' => 'Swamp', 'water' => 'Water', 'bridge' => 'Bridge', 'crease' => 'Crease', 'village' => 'Village',
+        'scoring_zone' => 'Scoring zone', 'control_point' => 'Control point', 'other' => 'Other',
+    ];
+    public const STAFF_ROLES = [
+        'head_reeve' => 'Head reeve', 'field_reeve' => 'Field reeve', 'base_reeve' => 'Base reeve',
+        'scoring_reeve' => 'Scoring reeve', 'caller_reeve' => 'Caller reeve', 'control_point_reeve' => 'Control point reeve',
+        'timekeeper_counter' => 'Timekeeper or counter', 'npc_reeve' => 'Reeve playing an NPC', 'quest_master' => 'Quest master',
+        'non_combatant_helper' => 'Non-combatant helper', 'game_support' => 'Game support',
+    ];
+    public const CREDIT_ROLES = [
+        'original_author' => 'Original author', 'adapter' => 'Adapted by', 'modifier' => 'Modified by',
+        'variant_author' => 'Variant by', 'introduced_by' => 'Introduced by', 'inspired_by' => 'Inspired by', 'editor' => 'Edited by',
+    ];
+
+    // ----- Sharing ----------------------------------------------------------
+    public const VISIBILITIES = ['private' => 'Only me', 'park' => 'My park', 'kingdom' => 'My kingdom', 'public' => 'Everyone'];
+    public const VISIBILITY_RANK = ['private' => 0, 'park' => 1, 'kingdom' => 2, 'public' => 3];
+
+    // ----- Sites and maps (data for phases 5 and 6; no validators here) -----
+    /** rule => [label, level hard|soft|info, value none|int|text, checks (game facts compared, spec §12.2)]. */
+    public const SITE_RULES = [
+        'no_projectiles'  => ['label' => 'No bows, arrows or thrown weapons', 'level' => 'hard', 'value' => 'none', 'checks' => ['projectiles']],
+        'no_thrown'       => ['label' => 'Nothing thrown at all',             'level' => 'hard', 'value' => 'none', 'checks' => ['projectiles', 'spell_balls']],
+        'no_siege'        => ['label' => 'No siege engines',                  'level' => 'hard', 'value' => 'none', 'checks' => ['siege']],
+        'no_stakes'       => ['label' => 'Nothing staked in the ground',      'level' => 'hard', 'value' => 'none', 'checks' => ['anchored_props']],
+        'no_structures'   => ['label' => 'No built structures',               'level' => 'hard', 'value' => 'none', 'checks' => ['prop:structure']],
+        'max_players'     => ['label' => 'Capacity',                          'level' => 'hard', 'value' => 'int',  'checks' => ['total_min', 'total_max']],
+        'hard_surface'    => ['label' => 'Hard surface',                      'level' => 'soft', 'value' => 'none', 'checks' => ['running_heavy', 'intensity']],
+        'shared_space'    => ['label' => 'The public walks through',          'level' => 'soft', 'value' => 'none', 'checks' => ['running_heavy', 'intensity']],
+        'no_fire'         => ['label' => 'No flame or pyrotechnics',          'level' => 'info', 'value' => 'none', 'checks' => []],
+        'no_alcohol'      => ['label' => 'No alcohol',                        'level' => 'info', 'value' => 'none', 'checks' => []],
+        'quiet_hours'     => ['label' => 'Quiet hours',                       'level' => 'info', 'value' => 'text', 'checks' => []],
+        'time_window'     => ['label' => 'When the site may be used',         'level' => 'info', 'value' => 'text', 'checks' => []],
+        'permit_required' => ['label' => 'A permit or booking is needed',     'level' => 'info', 'value' => 'none', 'checks' => []],
+        'no_night_play'   => ['label' => 'Closes at dusk',                    'level' => 'info', 'value' => 'none', 'checks' => []],
+        'other'           => ['label' => 'Other',                             'level' => 'info', 'value' => 'text', 'checks' => []],
+    ];
+    /** Field document layers (spec §7.4): layer => type => allowed shape kinds. */
+    public const FIELD_ELEMENT_TYPES = [
+        'terrain'  => [
+            'rough' => ['cells', 'rect', 'polygon'], 'water' => ['cells', 'rect', 'polygon'], 'woods' => ['cells', 'rect', 'polygon'],
+            'hill' => ['cells', 'rect', 'polygon'], 'mud' => ['cells', 'rect', 'polygon'], 'sand' => ['cells', 'rect', 'polygon'],
+            'pavement' => ['cells', 'rect', 'polygon'],
+        ],
+        'features' => [
+            'tree' => ['point'], 'wall' => ['line'], 'fence' => ['line'], 'structure' => ['cells', 'rect', 'polygon'],
+            'path' => ['line'], 'road' => ['line', 'cells', 'rect'], 'hazard' => ['point', 'cells', 'rect', 'polygon'],
+            'bench' => ['point'], 'gate' => ['point', 'line'], 'context_area' => ['cells', 'rect', 'polygon'],
+            'other' => ['point', 'line', 'cells', 'rect', 'polygon'],
+        ],
+    ];
+    /** Layout document layers (spec §7.5): layer => type => [shapes, refs it may carry]. */
+    public const LAYOUT_ELEMENT_TYPES = [
+        'zones' => [
+            'out_of_bounds' => ['shapes' => ['cells', 'rect', 'polygon'], 'refs' => ['zone_id']],
+            'safe_zone'     => ['shapes' => ['cells', 'rect', 'polygon'], 'refs' => ['zone_id', 'team_id']],
+            'dead_zone'     => ['shapes' => ['cells', 'rect', 'polygon'], 'refs' => ['zone_id', 'team_id']],
+            'rough'         => ['shapes' => ['cells', 'rect', 'polygon'], 'refs' => ['zone_id']],
+            'water'         => ['shapes' => ['cells', 'rect', 'polygon'], 'refs' => ['zone_id']],
+            'woods'         => ['shapes' => ['cells', 'rect', 'polygon'], 'refs' => ['zone_id']],
+            'hill'          => ['shapes' => ['cells', 'rect', 'polygon'], 'refs' => ['zone_id']],
+        ],
+        'structures' => [
+            'wall'      => ['shapes' => ['line'], 'refs' => []],
+            'boundary'  => ['shapes' => ['line', 'polygon'], 'refs' => []],
+            'gate'      => ['shapes' => ['point', 'line'], 'refs' => []],
+            'barricade' => ['shapes' => ['line', 'rect'], 'refs' => []],
+        ],
+        'markers' => [
+            'team_start'    => ['shapes' => ['point'], 'refs' => ['team_id']],
+            'spawn'         => ['shapes' => ['point'], 'refs' => ['team_id']],
+            'respawn'       => ['shapes' => ['point'], 'refs' => ['team_id']],
+            'base'          => ['shapes' => ['point', 'rect'], 'refs' => ['team_id', 'zone_id']],
+            'flag'          => ['shapes' => ['point'], 'refs' => ['objective_id', 'team_id']],
+            'capture_point' => ['shapes' => ['point', 'rect'], 'refs' => ['objective_id', 'team_id']],
+            'objective'     => ['shapes' => ['point', 'rect'], 'refs' => ['objective_id', 'team_id']],
+            'item'          => ['shapes' => ['point'], 'refs' => []],
+            'reeve'         => ['shapes' => ['point'], 'refs' => []],
+            'monster_start' => ['shapes' => ['point'], 'refs' => []],
+        ],
+    ];
+
+    // ----- Limits and thresholds (one place; PHP and JS read the same numbers) --
+    public const LIMITS = [
+        'games_per_owner' => 300, 'creates_per_day' => 30,
+        'md_chars' => 20000, 'variant_md_chars' => 5000, 'game_json_bytes' => 524288,
+        'players_max' => 2000, 'minutes_max' => 1440, 'lives_max' => 999,
+        'page_size' => 25, 'page_size_max' => 100, 'tag_suggest' => 10, 'tag_chars' => 30,
+        'q_chars' => 100, 'reason_chars' => 300,
+        // Phases 5 and 6 (maps).
+        'map_json_bytes' => 262144, 'map_json_depth' => 8, 'fields_per_player' => 50, 'fields_per_org' => 100,
+        'layouts_per_game' => 6, 'site_rules_per_field' => 20, 'grid_min' => 4, 'grid_max' => 120,
+        'map_elements' => 400, 'map_labels' => 100, 'map_nogo' => 30, 'map_annotations' => 20,
+        'map_runs' => 4000, 'map_points' => 50, 'map_label_margin' => 10,
+        'warn_spawn_gap_ft' => 50, 'warn_spawn_start_ft' => 20, 'warn_start_imbalance' => 0.2, 'warn_density_sqft' => 100,
+        'fit_changes_ratio' => 0.7,
+        // Phases 2 and 8 (ranking).
+        'suggest_stretch_min' => 2, 'suggest_stretch_ratio' => 0.15,
+        'suggest_recent_strong_days' => 14, 'suggest_recent_mild_days' => 42, 'suggest_candidates' => 500,
+    ];
+
+    /**
+     * Writable ork_battlegame columns, in form order (spec §6.1, §8.2).
+     * [type, ...]: text max | url max | md max | int min max | flag (0/1, NOT NULL) |
+     * bool (NULL/0/1) | enum CONST allowsUnset. 'required' => true only on title.
+     */
+    public const CORE_FIELDS = [
+        // 1 Basics, 13 Credits and origin
+        'title'               => ['text', 120, 'required' => true],
+        'summary'             => ['text', 300],
+        'aliases'             => ['text', 200],
+        'is_modifier'         => ['flag'],
+        'origin_kind'         => ['enum', 'ORIGIN_KINDS', true],
+        'origin_text'         => ['text', 120],
+        'rules_version'       => ['enum', 'RULES_VERSIONS', true],
+        'rules_url'           => ['url', 300],
+        'rules_maintainer'    => ['text', 80],
+        // 2 Players and staff
+        'players_min'         => ['int', 1, 2000],
+        'players_max'         => ['int', 1, 2000],
+        'players_ideal_min'   => ['int', 1, 2000],
+        'players_ideal_max'   => ['int', 1, 2000],
+        'count_basis'         => ['enum', 'COUNT_BASIS', false],
+        'alternates'          => ['int', 0, 50],
+        'players_note'        => ['text', 120],
+        'reeves_min'          => ['int', 0, 50],
+        'reeves_ideal'        => ['int', 0, 50],
+        // 3 Teams and roles
+        'team_structure'      => ['enum', 'TEAM_STRUCTURES', true],
+        'team_count_min'      => ['int', 0, 50],
+        'team_count_max'      => ['int', 0, 50],
+        'team_size_fixed'     => ['int', 1, 50],
+        'team_formation'      => ['enum', 'TEAM_FORMATIONS', true],
+        'team_switching'      => ['enum', 'TEAM_SWITCHING', false],
+        'role_rotation'       => ['enum', 'ROLE_ROTATION', false],
+        'uneven_ok'           => ['bool'],
+        'teams_note'          => ['text', 120],
+        // 4 Lives, respawn, refresh
+        'lives_mode'          => ['enum', 'LIVES_MODES', true],
+        'lives_count'         => ['int', 1, 999],
+        'lives_formula'       => ['text', 60],
+        'out_term'            => ['text', 30],
+        'out_fallback'        => ['text', 120],
+        'lives_note'          => ['text', 120],
+        'respawn_trigger'     => ['enum', 'RESPAWN_TRIGGERS', true],
+        'respawn_location'    => ['enum', 'RESPAWN_LOCATIONS', true],
+        'respawn_seconds'     => ['int', 0, 3600],
+        'respawn_seconds_max' => ['int', 0, 3600],
+        'respawn_start'       => ['enum', 'RESPAWN_STARTS', true],
+        'respawn_group'       => ['int', 1, 50],
+        'respawn_delay_ok'    => ['bool'],
+        'alive_call'          => ['text', 30],
+        'dead_zone'           => ['enum', 'DEAD_ZONES', true],
+        'respawn_note'        => ['text', 120],
+        'refresh_trigger'     => ['enum', 'REFRESH_TRIGGERS', true],
+        'refresh_value'       => ['int', 1, 999],
+        'refresh_scope'       => ['enum', 'REFRESH_SCOPES', true],
+        'refresh_note'        => ['text', 120],
+        'healing'             => ['enum', 'HEALING', true],
+        // 5 Objectives and winning
+        'win_metric'          => ['enum', 'WIN_METRICS', true],
+        'win_score_target'    => ['int', 1, 9999],
+        'win_margin'          => ['int', 1, 50],
+        'tie_breaker'         => ['text', 200],
+        // 6 Rounds and time
+        'round_structure'     => ['enum', 'ROUND_STRUCTURES', true],
+        'rounds_count'        => ['int', 1, 99],
+        'round_minutes_min'   => ['int', 1, 1440],
+        'round_minutes_max'   => ['int', 1, 1440],
+        'round_reset'         => ['enum', 'ROUND_RESETS', true],
+        'time_limit'          => ['int', 1, 1440],
+        'time_limit_max'      => ['int', 1, 1440],
+        'duration_min'        => ['int', 1, 1440],
+        'duration_max'        => ['int', 1, 1440],
+        'setup_minutes'       => ['int', 0, 1440],
+        'setup_effort'        => ['enum', 'SETUP_EFFORT', true],
+        'briefing_minutes'    => ['int', 0, 60],
+        'secret_timing'       => ['text', 120],
+        'timing_note'         => ['text', 120],
+        // 7 Classes and equipment
+        'classes_mode'        => ['enum', 'CLASSES_MODES', true],
+        'magic'               => ['enum', 'TRISTATE', true],
+        'projectiles'         => ['enum', 'TRISTATE', true],
+        'spell_balls'         => ['enum', 'TRISTATE', true],
+        'siege'               => ['enum', 'TRISTATE', true],
+        'monsters'            => ['enum', 'TRISTATE', true],
+        'magic_items'         => ['enum', 'TRISTATE', true],
+        'armor'               => ['enum', 'ARMOR', true],
+        'armor_cap'           => ['int', 1, 12],
+        'shields'             => ['enum', 'SHIELDS', true],
+        'weapon_rule'         => ['enum', 'WEAPON_RULES', true],
+        'weapon_note'         => ['text', 200],
+        // 9 Field
+        'battle_category'     => ['enum', 'BATTLE_CATEGORIES', true],
+        'field_w_ft'          => ['int', 5, 3000],
+        'field_h_ft'          => ['int', 5, 3000],
+        'field_needs'         => ['text', 200],
+        // 10 Rules text
+        'flavor_md'           => ['md', 20000],
+        'description_md'      => ['md', 20000],
+        'setup_md'            => ['md', 20000],
+        'rules_md'            => ['md', 20000],
+        'win_md'              => ['md', 20000],
+        // 11 Notes and feel
+        'reeve_md'            => ['md', 20000],
+        'safety_md'           => ['md', 20000],
+        'balance_md'          => ['md', 20000],
+        'complexity'          => ['int', 1, 5],
+        'intensity'           => ['int', 1, 5],
+        'running_heavy'       => ['bool'],
+        'roleplay'            => ['enum', 'ROLEPLAY', true],
+        'audience'            => ['enum', 'AUDIENCES', true],
+    ];
+    /** Pairs where the second must be >= the first when both are set. */
+    public const CORE_ORDERED_PAIRS = [
+        ['players_min', 'players_max'], ['players_ideal_min', 'players_ideal_max'], ['team_count_min', 'team_count_max'],
+        ['reeves_min', 'reeves_ideal'], ['round_minutes_min', 'round_minutes_max'], ['time_limit', 'time_limit_max'],
+        ['duration_min', 'duration_max'], ['respawn_seconds', 'respawn_seconds_max'],
+    ];
+
+    /**
+     * Child lists of the game document (spec §6.2): list => [table, id column, max rows, fields].
+     * Field types as CORE_FIELDS plus: ref (a team id or key), params (objective parameters, validated by type),
+     * class (ork_class.class_id, checked by BattleGame against active rows), player/park/kingdom (an existing id).
+     * Enum fields here are [enum, CONST, nullable]: nullable true means NULL (= the game's default) is allowed.
+     */
+    public const CHILD_LISTS = [
+        'teams' => ['table' => 'battlegame_team', 'id' => 'team_id', 'max' => 12, 'fields' => [
+            'name' => ['text', 40, 'required' => true], 'color' => ['enum', 'TEAM_COLORS', true],
+            'side' => ['enum', 'TEAM_SIDES', false], 'size_mode' => ['enum', 'TEAM_SIZE_MODES', false],
+            'size_min' => ['int', 1, 2000], 'size_max' => ['int', 1, 2000], 'size_ratio' => ['int', 1, 20],
+            'lives_mode' => ['enum', 'LIVES_MODES', true], 'lives_count' => ['int', 1, 999], 'lives_formula' => ['text', 60],
+            'respawn_trigger' => ['enum', 'RESPAWN_TRIGGERS', true], 'respawn_seconds' => ['int', 0, 3600],
+            'respawn_group' => ['int', 1, 50], 'note' => ['text', 300],
+        ]],
+        'roles' => ['table' => 'battlegame_role', 'id' => 'role_id', 'max' => 12, 'fields' => [
+            'name' => ['text', 40, 'required' => true], 'team_id' => ['ref'],
+            'filled_by' => ['enum', 'ROLE_FILLED_BY', false], 'count_mode' => ['enum', 'ROLE_COUNT_MODES', false],
+            'count_value' => ['int', 1, 2000], 'count_note' => ['text', 80], 'point_value' => ['int', -999, 9999],
+            'class_rule' => ['text', 80], 'weapon_rule' => ['text', 80],
+            'lives_mode' => ['enum', 'LIVES_MODES', true], 'lives_count' => ['int', 1, 999],
+            'respawn_trigger' => ['enum', 'RESPAWN_TRIGGERS', true], 'respawn_seconds' => ['int', 0, 3600], 'note' => ['text', 300],
+        ]],
+        'objectives' => ['table' => 'battlegame_objective', 'id' => 'objective_id', 'max' => 12, 'fields' => [
+            'type' => ['enum', 'OBJECTIVE_TYPES', false, 'required' => true], 'role' => ['enum', 'OBJECTIVE_ROLES', false],
+            'team_id' => ['ref'], 'label' => ['text', 80], 'points' => ['int', 0, 9999], 'params' => ['params'], 'note' => ['text', 300],
+        ]],
+        'restrictions' => ['table' => 'battlegame_restriction', 'id' => 'restriction_id', 'max' => 40, 'fields' => [
+            'team_id' => ['ref'], 'kind' => ['enum', 'RESTRICTION_KINDS', false, 'required' => true], 'class_id' => ['class'],
+            'subject' => ['text', 60], 'rule' => ['enum', 'RESTRICTION_RULES', false, 'required' => true],
+            'limit_count' => ['int', 1, 999], 'limit_per' => ['enum', 'PER', true], 'max_level' => ['int', 1, 6],
+            'holder' => ['text', 60], 'uses' => ['int', 1, 99], 'note' => ['text', 200],
+        ]],
+        'props' => ['table' => 'battlegame_prop', 'id' => 'prop_id', 'max' => 30, 'fields' => [
+            'kind' => ['enum', 'PROP_KINDS', false, 'required' => true], 'label' => ['text', 60, 'required' => true],
+            'anchored' => ['flag'], 'quantity' => ['int', 1, 9999], 'quantity_per' => ['enum', 'PER', false],
+            'quantity_note' => ['text', 60], 'substitute' => ['text', 120], 'required' => ['flag', 'default' => 1], 'note' => ['text', 200],
+        ]],
+        'variants' => ['table' => 'battlegame_variant', 'id' => 'variant_id', 'max' => 10, 'fields' => [
+            'title' => ['text', 80, 'required' => true], 'credit' => ['text', 120],
+            'players_min' => ['int', 1, 2000], 'players_max' => ['int', 1, 2000], 'description_md' => ['md', 5000],
+        ]],
+        'credits' => ['table' => 'battlegame_credit', 'id' => 'credit_id', 'max' => 10, 'fields' => [
+            'role' => ['enum', 'CREDIT_ROLES', false, 'required' => true], 'person_name' => ['text', 80],
+            'person_title' => ['text', 80], 'mundane_id' => ['player'], 'kingdom_id' => ['kingdom'], 'park_id' => ['park'],
+            'group_text' => ['text', 80],
+        ]],
+        'objects' => ['table' => 'battlegame_object', 'id' => 'object_id', 'max' => 12, 'fields' => [
+            'name' => ['text', 60, 'required' => true], 'quantity' => ['int', 1, 9999], 'indestructible' => ['bool'],
+            'heavy' => ['bool'], 'who_can_touch' => ['text', 80], 'drop_rule' => ['text', 120], 'note' => ['text', 200],
+        ]],
+        'zones' => ['table' => 'battlegame_zone', 'id' => 'zone_id', 'max' => 12, 'fields' => [
+            'kind' => ['enum', 'ZONE_KINDS', false, 'required' => true], 'name' => ['text', 60, 'required' => true],
+            'team_id' => ['ref'], 'effect' => ['text', 200], 'size_note' => ['text', 80],
+        ]],
+        'staff' => ['table' => 'battlegame_staff', 'id' => 'staff_id', 'max' => 10, 'fields' => [
+            'role' => ['enum', 'STAFF_ROLES', false, 'required' => true], 'quantity' => ['int', 1, 50, 'default' => 1],
+            'note' => ['text', 120],
+        ]],
+    ];
+    /** Set lists (no ids; replaced wholesale). */
+    public const SET_LISTS = [
+        'modes'    => ['table' => 'battlegame_mode',    'max' => 11, 'fields' => [
+            'mode' => ['enum', 'MODES', false, 'required' => true], 'fit' => ['enum', 'MODE_FITS', false],
+            'rule_note' => ['text', 200], 'respawn_seconds' => ['int', 0, 3600],
+        ]],
+        'purposes' => ['table' => 'battlegame_purpose', 'max' => 6],
+        'tags'     => ['table' => 'battlegame_tag',     'max' => 8],
+    ];
+}
+```
+
+Column widths for the width test (`COLUMN_WIDTHS`, kept in the test, not the class):
+`origin_kind 20, rules_version 16, count_basis 10, team_structure 28, team_formation 24,
+team_switching 20, role_rotation 18, win_metric 20, round_structure 24, round_reset 24,
+setup_effort 10, lives_mode 20, respawn_trigger 24, respawn_location 20, respawn_start 24,
+dead_zone 24, refresh_trigger 24, refresh_scope 20, healing 20, classes_mode 16, tristate 10,
+armor 14, shields 14, weapon_rule 20, battle_category 18, roleplay 10, audience 12, team.color 12,
+team.side 12, team.size_mode 12, role.filled_by 16, role.count_mode 16, objective.type 24,
+objective.role 12, restriction.kind 16, restriction.rule 12, per 8, prop.kind 16, zone.kind 16,
+staff.role 20, credit.role 16, mode 20, purpose 24, activity.action 16`.
+
+## 8. Spec deviations (all phases 1 to 4)
+
+| # | Spec says | Plans do | Why |
+|---|---|---|---|
+| D1 | Read view route `BattleGame/view/{id}` | `BattleGame/game/{id}`, template `BattleGame_game.tpl` | A controller method named `view` overrides `Controller::view()`, the page renderer; every page would break. |
+| D2 | `team_structure VARCHAR(20)`, `armor VARCHAR(10)`, `ork_battlegame_role.count_mode VARCHAR(12)`, `ork_battlegame_role.respawn_trigger VARCHAR(20)` | `VARCHAR(28)`, `VARCHAR(14)`, `VARCHAR(16)`, `VARCHAR(24)` | Catalogue keys `asymmetric_attack_defense` (25), `rules_default` (13), `per_n_players` (13), `count_by_hit_severity` (21) do not fit. |
+| D3 | §6.2 prose adds `quantity_note`, `substitute` (props), `credit` (variants), `max_level`, `holder`, `uses` (restrictions), but the SQL omits them | Columns are in the migration | Prose and SQL disagreed. |
+| D4 | Stale check by posted `updated_at` | `rev INT UNSIGNED` on `ork_battlegame`, bumped on every content save, checked under `SELECT … FOR UPDATE` | `updated_at` has one-second resolution; two saves in a second would pass the check. Matches the layouts' `rev` (§7.2). |
+| D5 | Research reconciliation "must happen in phase 1" | Done in this README: added `is_modifier`, `respawn_delay_ok`, `alive_call` (game), `person_title` (credit), origin kind `unknown`; `sort` on restrictions and staff | Research §9.1 to §9.4 name these facts; the spec's tables lacked them. Chants stay in object notes, zone effects and `rules_md`; sources stay in `description_md`; variant `changed_fields` is not stored (spec Q11). |
+| D6 | Officer "unshare" with a hold; who releases is unspecified | `hold_level` column (`park` \| `kingdom` \| `admin`): the level the hold was placed at. Release needs an officer of that level's scope, or an admin; an `admin` hold only an admin | Otherwise a park officer could release a kingdom officer's hold. |
+| D7 | Unshare drops visibility to private | Unshare also switches the share link off, and while a hold is set the owner cannot switch a link on | A link shows the game to anyone; a held game should not stay reachable. |
+| D8 | `page_title` escaped | Also `page_title_verbatim = true` | `default.theme` `ucwords()`es titles otherwise. |
+| D9 | "a failed canView renders the standard not-found page" | There is no standard not-found page: the page sets `$this->data['Error'] = 'Battle game not found.'` and the template renders it (Survey pattern) | Verified: no 404 template exists. |
+| D10 | Links in Parknew / Kingdomnew "where Manage Surveys sits" | A "Battle Games" group in the **Reports** tab grid (visible to everyone), not the officer-only Admin tab | Manage Surveys sits in an officer-only block. |
+| D11 | `onGameRowsDeleted(gameId, teamIds, objectiveIds)` | The seam passes zone ids too | Layout zones reference zone rows (§7.5). |
+| D12 | Filter `reeves` excludes NULL | `reeves_min IS NULL OR reeves_min <= N` | Most write-ups do not state reeves; excluding them would empty the list. `complexity_max`, `intensity_max` and `max_minutes` still exclude NULL as the spec says. |
+| D13 | Search `q` operators stripped, `*` per word | Also drops words shorter than 3 characters and InnoDB's default stopwords | Verified on MariaDB 10.11: `+the* +bell*` matched rows without "bell", `+win* +by*` matched nothing. |
+| D14 | What's New entry "at release" (phase 2) | Phase 2 writes the guide and the proposed What's New text into the guide's front matter for the owner; it does not edit `orkui/whats_new_content.php` | Bumping `WHATS_NEW_VERSION` / `ORK_VERSION` is a release decision for the owner. |
+| D15 | Library page fetches results by JSON | The library is server-rendered from `$_GET` filters (one SQL path, works without JS, indexable); JS only enhances (debounce, remembered constraints). The `search` action still exists for other callers | Simpler and testable; same `search()` method underneath. |
+| D16 | No core flag | Kill switch `BGL_ENABLED`, undefined = on (§5.10) | Phase 8's "if the library is switched off" needs one; undefined-means-on keeps the spec's "no flag" default. |
+| D17 | CSRF token minted for every page view | Only for signed-in visitors | Signed-out visitors cannot mutate; avoids a session per crawler. |
+| D18 | `kingdom` visibility "or the reverse" | `kingdom_match_ids` (own kingdom, its parent, its direct principalities) used by both PHP and SQL | One list makes the two implementations agree trivially. |
+| D19 | `preview_md` needs login, no CSRF | Same, and capped at `md_chars` | — |
+| D20 | Activity actions `link_on`, `link_off` | Adds `link_regen` | Regenerating is a distinct, auditable event. |
+
+## 9. Definition of done (each phase)
+
+A phase is done when all of these hold:
+
+1. Every task's checklist is ticked and each task is its own commit on
+   `feature/battle-game-library` (pushed only to that branch, no pull request).
+2. `php -l` passes on every PHP file the phase touched.
+3. The phase's own PHPUnit files pass, and the whole unit suite passes
+   (`--testsuite unit`). The integration files the phase added pass against the local DB (§2).
+   Any test the phase could not run is named in the final report with the reason.
+4. `npm run test:js` passes.
+5. The Playwright spec for the phase exists and type-checks (`npx tsc --noEmit -p .` is not
+   configured; instead `node -e "require('fs').readFileSync('tests/e2e/battle-game-library.spec.ts')"`
+   and a careful read). It was not run in this container; say so.
+6. No `alert(`, `confirm(`, `prompt(` (without the `ork` prefix) or `title="` tooltip in new
+   files: `grep -nE "(^|[^a-zA-Z])(alert|confirm|prompt)\(|title=\"" <new files>` finds nothing
+   that is not `orkConfirm` / `orkAlert` / a `<title>`.
+7. Every echo in new templates is escaped (`grep -n "<?=" <tpl>` reviewed line by line).
+8. No new class is on the `JsonServer` list; `class.Authorization.php` is not staged.
+9. The acceptance criteria in the phase plan all hold, each checked by a named test or a
+   described manual check.
+10. A final report lists: commits, tests run and their counts, tests not run and why, spec
+    deviations added (with their D-number added to §8 of this README in the same branch), and
+    anything to verify at runtime on the docker stack.
+
+## 10. Things only the docker stack can verify (collect them in each final report)
+
+- The migration applied to `ork` and `ork_test` via `docker exec` and `docker restart ork3-php8-app`.
+- Pages render inside `default.theme` without PHP warnings (`curl … | grep -ci 'warning\|fatal'`).
+- The Playwright specs, with the local mirror accounts (`Emily_BH`, `Dex_FF`, `Carter_EtH`,
+  `loulee`, `admin`, password `password`, local only).
+- Dark theme and 390 px layout by eye.
