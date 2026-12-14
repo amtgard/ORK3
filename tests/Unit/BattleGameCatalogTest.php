@@ -568,4 +568,11 @@ final class BattleGameCatalogTest extends TestCase
         $this->assertStringContainsString('"unset":"Not stated"', $json);
         $this->assertStringNotContainsString('CHILD_ENUM_DEFAULTS', $json);
     }
+
+    /** The JS tests read this file; a catalogue change without regenerating it must fail here. */
+    public function testClientFixtureCurrent(): void
+    {
+        $fresh = json_encode(BattleGameCatalog::forClient(), JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE);
+        $this->assertSame($fresh, (string) file_get_contents(self::FIXTURES . 'catalog.json'), 'Regenerate tests/fixtures/battlegames/catalog.json (see the phase 1 plan, Task 7 Step 2).');
+    }
 }

@@ -1,0 +1,1989 @@
+{
+    "unset": "Not stated",
+    "UNSET": "unset",
+    "MODES": {
+        "ditch": "Ditch",
+        "militia": "Militia",
+        "full_class_no_magic": "Full class, no magic",
+        "full_class": "Full class",
+        "scenario": "Scenario",
+        "team_quest": "Team quest",
+        "adventure_quest": "Adventure quest",
+        "sandbox_roleplay": "Sandbox roleplay",
+        "tournament_duel": "Duels and tournaments",
+        "sport_league": "Sport or league",
+        "other": "Other"
+    },
+    "MODE_ALL": [
+        "ditch",
+        "militia",
+        "full_class_no_magic",
+        "full_class"
+    ],
+    "MODE_GROUPS": {
+        "classless": {
+            "label": "No classes (Ditch or Militia)",
+            "modes": [
+                "ditch",
+                "militia"
+            ]
+        },
+        "classes_no_casters": {
+            "label": "Classes, no casters",
+            "modes": [
+                "full_class_no_magic"
+            ]
+        },
+        "full_magic": {
+            "label": "Full magic",
+            "modes": [
+                "full_class",
+                "scenario",
+                "team_quest",
+                "adventure_quest"
+            ]
+        }
+    },
+    "MODE_FITS": {
+        "designed": "Designed for",
+        "works": "Also works as"
+    },
+    "MODE_DEFAULTS": {
+        "ditch": {
+            "magic": "none",
+            "projectiles": "none",
+            "spell_balls": "none",
+            "siege": "none",
+            "armor": "none",
+            "shields": "unbreakable",
+            "classes_mode": "none"
+        },
+        "militia": {
+            "magic": "none",
+            "spell_balls": "none",
+            "classes_mode": "none",
+            "projectiles": "allowed"
+        },
+        "full_class_no_magic": {
+            "magic": "none",
+            "spell_balls": "none"
+        },
+        "full_class": {
+            "magic": "allowed",
+            "spell_balls": "allowed"
+        }
+    },
+    "PURPOSES": {
+        "practice": "Practice",
+        "teaching_drill": "Teaching drill",
+        "warm_up": "Warm-up",
+        "casual": "Casual",
+        "competitive": "Competitive",
+        "league": "League",
+        "tournament": "Tournament",
+        "quest": "Quest",
+        "war_event": "War or event",
+        "campaign_meta": "Campaign",
+        "novelty": "Novelty",
+        "filler": "Filler"
+    },
+    "ORIGIN_KINDS": {
+        "amtgard_standard": "Amtgard standard",
+        "person": "A person",
+        "park": "A park",
+        "kingdom": "A kingdom",
+        "other_larp": "Another LARP",
+        "media": "A film, book or sport",
+        "internet_unknown": "The internet",
+        "original": "My own design",
+        "unknown": "Unknown"
+    },
+    "RULES_VERSIONS": {
+        "v6": "Rules of Play 6",
+        "v7": "Rules of Play 7",
+        "v8": "Rules of Play 8",
+        "v8_6": "Rules of Play 8.6",
+        "v9_playtest": "V9 playtest",
+        "system_agnostic": "Any rules version"
+    },
+    "COUNT_BASIS": {
+        "total": "In total",
+        "per_team": "Per team",
+        "per_role": "Per role"
+    },
+    "TEAM_STRUCTURES": {
+        "free_for_all": "Free for all",
+        "two_team": "Two teams",
+        "multi_team": "Three or more teams",
+        "many_small_teams": "Many small teams",
+        "asymmetric_attack_defense": "Attack and defend",
+        "vip": "Protect the VIP",
+        "predator_prey": "Predator and prey",
+        "pve_roles": "Players against NPCs",
+        "dynamic_switching": "Switching sides",
+        "cooperative": "Cooperative"
+    },
+    "TEAM_FORMATIONS": {
+        "reeve_balanced": "Reeve balances the teams",
+        "squads_balanced": "Balanced squads",
+        "quick_assignment": "Quick assignment",
+        "captains_traditional": "Captains pick (traditional)",
+        "captains_backwards": "Captains pick (backwards)",
+        "captains_to_and_fro": "Captains pick (to and fro)",
+        "cup_of_unbalancing": "Cup of Unbalancing",
+        "zack_morris": "One splits, the other chooses",
+        "fixed_by_scenario": "Set by the scenario",
+        "by_company": "By company or household",
+        "random": "Random"
+    },
+    "TEAM_SWITCHING": {
+        "none": "No switching",
+        "on_death_to_killer": "Join your killer's side",
+        "on_code_word": "Switch on a code word",
+        "winner_first_dead": "Winners' first dead switch sides",
+        "converted_on_death": "Converted on death",
+        "winner_vip_swaps": "Winning VIP changes sides"
+    },
+    "ROLE_ROTATION": {
+        "none": "No rotation",
+        "per_round": "Each round",
+        "per_timed_period": "Each timed period",
+        "on_score": "When a side scores"
+    },
+    "TEAM_SIDES": {
+        "team": "Team",
+        "attackers": "Attackers",
+        "defenders": "Defenders",
+        "npc": "NPCs",
+        "neutral": "Neutral"
+    },
+    "TEAM_SIZE_MODES": {
+        "even": "Even split",
+        "fixed": "Fixed size",
+        "ratio": "Ratio",
+        "remainder": "Everyone else"
+    },
+    "ROLE_FILLED_BY": {
+        "player": "A player",
+        "reeve": "A reeve",
+        "npc_volunteer": "An NPC volunteer",
+        "non_combatant": "A non-combatant"
+    },
+    "ROLE_COUNT_MODES": {
+        "per_team": "Per team",
+        "total": "In total",
+        "per_n_players": "One per N players"
+    },
+    "TEAM_COLORS": {
+        "red": {
+            "label": "Red",
+            "light": "#D55E00",
+            "dark": "#FF8A4C",
+            "shape": "circle"
+        },
+        "blue": {
+            "label": "Blue",
+            "light": "#0072B2",
+            "dark": "#56A8E0",
+            "shape": "square"
+        },
+        "green": {
+            "label": "Green",
+            "light": "#009E73",
+            "dark": "#3CCB9E",
+            "shape": "triangle"
+        },
+        "yellow": {
+            "label": "Yellow",
+            "light": "#B89B00",
+            "dark": "#F0E442",
+            "shape": "diamond"
+        },
+        "orange": {
+            "label": "Orange",
+            "light": "#E69F00",
+            "dark": "#FFBF40",
+            "shape": "pentagon"
+        },
+        "sky": {
+            "label": "Sky",
+            "light": "#3A9AD9",
+            "dark": "#8CCBF2",
+            "shape": "hexagon"
+        },
+        "purple": {
+            "label": "Purple",
+            "light": "#CC79A7",
+            "dark": "#E6A8CC",
+            "shape": "star"
+        },
+        "black": {
+            "label": "Black",
+            "light": "#222222",
+            "dark": "#DDDDDD",
+            "shape": "cross"
+        }
+    },
+    "WIN_METRICS": {
+        "points": "First to a score",
+        "points_time_limit": "Most points at the time limit",
+        "hold_time": "Longest hold",
+        "defense_time": "Longest defense",
+        "kills": "Most kills",
+        "survivors": "Most survivors",
+        "last_standing": "Last one standing",
+        "distance": "Farthest distance",
+        "tokens": "Most tokens",
+        "objectives_completed": "Most objectives completed",
+        "none": "No winner"
+    },
+    "WIN_TARGET_METRICS": [
+        "points",
+        "points_time_limit",
+        "kills",
+        "tokens"
+    ],
+    "ROUND_STRUCTURES": {
+        "single_continuous": "One continuous game",
+        "rounds_until_elimination": "Rounds until a side is out",
+        "timed_rounds": "Timed rounds",
+        "halves": "Halves",
+        "role_rotation": "Rounds that rotate roles",
+        "best_of_n": "Best of N",
+        "repeat_as_necessary": "Repeat as needed",
+        "campaign": "Campaign"
+    },
+    "ROUND_RESETS": {
+        "none": "No reset",
+        "positions_reset_only": "Positions reset (not a Refresh)",
+        "positions_and_refresh": "Positions reset with a Refresh",
+        "full_reset": "Full reset",
+        "hold_called": "A reeve calls a Hold"
+    },
+    "SETUP_EFFORT": {
+        "none": "None",
+        "minimal": "Minimal",
+        "moderate": "Moderate",
+        "heavy": "Heavy"
+    },
+    "LIVES_MODES": {
+        "unlimited": "Unlimited",
+        "single": "One life",
+        "single_per_round": "One life a round",
+        "fixed_per_player": "A fixed number each",
+        "team_pool": "Team life pool",
+        "role_specific": "Depends on role",
+        "per_class_cycle": "Lives per class (EPIC)",
+        "as_desired": "As desired",
+        "custom": "Custom"
+    },
+    "RESPAWN_TRIGGERS": {
+        "instant": "Instant",
+        "count": "After a count",
+        "count_by_hit_severity": "Count depends on the hit",
+        "next_round": "Next round",
+        "on_reset": "On a reset",
+        "group_size": "When enough dead gather",
+        "timed_wave": "In timed waves",
+        "killer_killed": "When your killer dies",
+        "leader_event": "On a leader's call",
+        "objective_event": "On an objective",
+        "prison_rescue": "When rescued from jail",
+        "none": "No respawn"
+    },
+    "RESPAWN_LOCATIONS": {
+        "base": "At base",
+        "respawn_zone": "At a respawn zone",
+        "where_died": "Where you died",
+        "behind_goal": "Behind your goal",
+        "on_vip": "At the VIP",
+        "nirvana_then_base": "Nirvana, then base",
+        "jail": "From jail",
+        "start_line": "At the start line"
+    },
+    "RESPAWN_STARTS": {
+        "at_death": "At death",
+        "on_arrival_at_nirvana": "On reaching Nirvana",
+        "after_last_party_death": "After the party's last death"
+    },
+    "DEAD_ZONES": {
+        "nirvana": "Nirvana",
+        "dead_zone": "A dead zone",
+        "in_place": "Stay where you fell",
+        "jail": "Jail",
+        "separate_area_in_base": "An area in base"
+    },
+    "REFRESH_TRIGGERS": {
+        "none": "No Refresh",
+        "optional": "Optional",
+        "standard_rules": "Standard Refresh rules",
+        "reeve_discretion": "The reeve's call",
+        "interval_minutes": "Every N minutes",
+        "half_time": "At half time",
+        "per_point_scored": "After each point",
+        "every_n_points": "Every N points",
+        "catch_up_losing_team": "The losing team catches up",
+        "per_role_change": "On each role change",
+        "count_interval": "After every N count",
+        "on_special_event": "On a special event",
+        "vouchers": "Vouchers"
+    },
+    "REFRESH_VALUE_UNITS": {
+        "interval_minutes": "minutes",
+        "every_n_points": "points",
+        "count_interval": "count"
+    },
+    "REFRESH_SCOPES": {
+        "all": "Everyone",
+        "scoring_team": "The scoring team",
+        "losing_team": "The losing team",
+        "per_team_threshold": "Each team at its threshold"
+    },
+    "HEALING": {
+        "rules_default": "Rules default",
+        "none": "No healing",
+        "ground_weapon_count": "Ground your weapon for a count",
+        "healer_corridor": "Healer corridor",
+        "class_only": "Class abilities only",
+        "custom": "Custom"
+    },
+    "CLASSES_MODES": {
+        "none": "No classes",
+        "all": "All classes",
+        "restricted": "Some classes",
+        "forced_single": "Everyone plays one class",
+        "per_role": "Depends on role",
+        "monster_allowed": "Monster classes allowed"
+    },
+    "TRISTATE": {
+        "required": "Required",
+        "allowed": "Optional",
+        "none": "Not used"
+    },
+    "TRISTATE_ORDER": {
+        "none": 0,
+        "allowed": 1,
+        "required": 2
+    },
+    "TRISTATE_FIELDS": {
+        "magic": "Spellcasting",
+        "projectiles": "Archery and thrown weapons",
+        "spell_balls": "Thrown magic balls",
+        "siege": "Siege weapons",
+        "monsters": "Monsters",
+        "magic_items": "Magic items"
+    },
+    "ARMOR": {
+        "rules_default": "Rules default",
+        "none": "No armor",
+        "capped": "Capped"
+    },
+    "SHIELDS": {
+        "rules_default": "Rules default",
+        "breakable": "Breakable",
+        "unbreakable": "Unbreakable",
+        "banned": "No shields"
+    },
+    "WEAPON_RULES": {
+        "any": "Any",
+        "any_melee": "Any melee",
+        "single_short": "Single short",
+        "short_only": "Short weapons only",
+        "fixed_loadout": "A fixed loadout",
+        "positional_loadout": "Loadout by position",
+        "improvised": "Improvised items"
+    },
+    "BATTLE_CATEGORIES": {
+        "open_field": "Open field",
+        "woods": "Woods",
+        "bridge_pass": "Bridge or pass",
+        "castle_structure": "Castle or structure",
+        "water_feature": "Water feature",
+        "sport_pitch": "Sport pitch",
+        "indoor": "Indoor",
+        "mixed": "Mixed"
+    },
+    "ROLEPLAY": {
+        "none": "None",
+        "light": "Light",
+        "expected": "Expected",
+        "heavy": "Heavy"
+    },
+    "AUDIENCES": {
+        "newcomer": "Newcomers",
+        "youth": "Youth",
+        "all_ages": "All ages",
+        "veteran": "Veterans",
+        "competitive": "Competitive players",
+        "teaching": "Teaching"
+    },
+    "OBJECTIVE_ROLES": {
+        "win": "Wins the game",
+        "secondary": "Secondary",
+        "bonus": "Bonus",
+        "end": "Ends the game"
+    },
+    "OBJECTIVE_TYPES": {
+        "elimination": {
+            "label": "Eliminate the other side",
+            "map": "objective",
+            "summary": null,
+            "params": {
+                "scope": {
+                    "type": "enum",
+                    "label": "Who must be eliminated",
+                    "options": {
+                        "team": "The other team",
+                        "all_others": "Everyone else"
+                    },
+                    "default": "team"
+                }
+            }
+        },
+        "last_player_standing": {
+            "label": "Last player standing",
+            "map": "objective",
+            "summary": null,
+            "params": []
+        },
+        "kill_count": {
+            "label": "Kill count",
+            "map": "objective",
+            "summary": [
+                "target",
+                "({n} kills)",
+                1
+            ],
+            "params": {
+                "target": {
+                    "type": "int",
+                    "label": "Kills to win",
+                    "min": 1,
+                    "max": 9999,
+                    "default": null
+                },
+                "points_by_role": {
+                    "type": "bool",
+                    "label": "Score by each role's point value",
+                    "default": false
+                }
+            }
+        },
+        "vip_assassination": {
+            "label": "Kill the VIP",
+            "map": "objective",
+            "summary": null,
+            "params": {
+                "vip_role": {
+                    "type": "text",
+                    "label": "The VIP role",
+                    "max": 60,
+                    "default": "Captain"
+                },
+                "ends_when": {
+                    "type": "enum",
+                    "label": "The game ends when",
+                    "options": {
+                        "vip_out_of_lives": "The VIP runs out of lives",
+                        "vip_killed_once": "The VIP is killed once"
+                    },
+                    "default": "vip_out_of_lives"
+                }
+            }
+        },
+        "capture_flag": {
+            "label": "Capture the flag",
+            "map": "flag",
+            "summary": [
+                "captures_to_win",
+                "({n} to win)",
+                1
+            ],
+            "params": {
+                "flags_per_team": {
+                    "type": "int",
+                    "label": "Flags per team",
+                    "min": 1,
+                    "max": 10,
+                    "default": 1
+                },
+                "captures_to_win": {
+                    "type": "int",
+                    "label": "Captures to win",
+                    "min": 1,
+                    "max": 50,
+                    "default": null
+                },
+                "own_flag_home": {
+                    "type": "bool",
+                    "label": "Your own flag must be home to score",
+                    "default": true
+                },
+                "carrier_rule": {
+                    "type": "text",
+                    "label": "Carrier rule",
+                    "max": 120,
+                    "default": ""
+                }
+            }
+        },
+        "plant_deliver": {
+            "label": "Plant or deliver an object",
+            "map": "objective",
+            "summary": [
+                "deliveries_to_win",
+                "({n} to win)",
+                2
+            ],
+            "params": {
+                "object": {
+                    "type": "text",
+                    "label": "Object",
+                    "max": 60,
+                    "default": ""
+                },
+                "deliveries_to_win": {
+                    "type": "int",
+                    "label": "Deliveries to win",
+                    "min": 1,
+                    "max": 50,
+                    "default": 1
+                },
+                "hold_seconds": {
+                    "type": "int",
+                    "label": "Hold for (seconds)",
+                    "min": 0,
+                    "max": 600,
+                    "default": null
+                }
+            }
+        },
+        "payload_distance": {
+            "label": "Move the payload",
+            "map": "objective",
+            "summary": null,
+            "params": {
+                "object": {
+                    "type": "text",
+                    "label": "Payload",
+                    "max": 60,
+                    "default": ""
+                },
+                "measure": {
+                    "type": "enum",
+                    "label": "Won by",
+                    "options": {
+                        "furthest": "Moving it farthest",
+                        "reach_line": "Reaching the line"
+                    },
+                    "default": "furthest"
+                }
+            }
+        },
+        "strike_target": {
+            "label": "Strike a target",
+            "map": "objective",
+            "summary": [
+                "strikes_to_win",
+                "({n} to win)",
+                1
+            ],
+            "params": {
+                "target": {
+                    "type": "text",
+                    "label": "Target",
+                    "max": 60,
+                    "default": "bell"
+                },
+                "strikes_to_win": {
+                    "type": "int",
+                    "label": "Strikes to win",
+                    "min": 1,
+                    "max": 50,
+                    "default": null
+                },
+                "striker_rule": {
+                    "type": "text",
+                    "label": "Who or what may strike it",
+                    "max": 120,
+                    "default": ""
+                }
+            }
+        },
+        "control_points": {
+            "label": "Control points",
+            "map": "capture_point",
+            "summary": [
+                "points",
+                "({n} points)",
+                1
+            ],
+            "params": {
+                "points": {
+                    "type": "int",
+                    "label": "Number of points",
+                    "min": 1,
+                    "max": 12,
+                    "default": null
+                },
+                "capture_by": {
+                    "type": "text",
+                    "label": "How a point is captured (chant or count)",
+                    "max": 120,
+                    "default": ""
+                },
+                "all_held_countdown_seconds": {
+                    "type": "int",
+                    "label": "Countdown when all are held (seconds)",
+                    "min": 1,
+                    "max": 600,
+                    "default": null
+                },
+                "scoring": {
+                    "type": "enum",
+                    "label": "Scoring",
+                    "options": {
+                        "hold_all": "Hold them all",
+                        "ticks": "Points over time",
+                        "most_at_end": "Most held at the end"
+                    },
+                    "default": "ticks"
+                }
+            }
+        },
+        "timed_hold": {
+            "label": "Hold a zone for time",
+            "map": "capture_point",
+            "summary": [
+                "zones",
+                "({n} zones)",
+                2
+            ],
+            "params": {
+                "zones": {
+                    "type": "int",
+                    "label": "Zones",
+                    "min": 1,
+                    "max": 12,
+                    "default": 1
+                },
+                "credit_after_seconds": {
+                    "type": "int",
+                    "label": "Credit after (seconds)",
+                    "min": 0,
+                    "max": 600,
+                    "default": null
+                },
+                "scoring": {
+                    "type": "enum",
+                    "label": "Scoring",
+                    "options": {
+                        "most_total_time": "Most total time",
+                        "points_per_interval": "Points per interval",
+                        "continuous_hold": "One continuous hold"
+                    },
+                    "default": "most_total_time"
+                },
+                "interval_seconds": {
+                    "type": "int",
+                    "label": "Interval (seconds)",
+                    "min": 1,
+                    "max": 600,
+                    "default": null
+                }
+            }
+        },
+        "defend_structure": {
+            "label": "Defend a structure",
+            "map": "objective",
+            "summary": null,
+            "params": {
+                "scoring": {
+                    "type": "enum",
+                    "label": "Scoring",
+                    "options": {
+                        "longest_defense": "Longest defense wins",
+                        "survive_clock": "Survive the clock"
+                    },
+                    "default": "longest_defense"
+                },
+                "minutes": {
+                    "type": "int",
+                    "label": "Minutes",
+                    "min": 1,
+                    "max": 600,
+                    "default": null
+                }
+            }
+        },
+        "collect_tokens": {
+            "label": "Collect tokens",
+            "map": "objective",
+            "summary": null,
+            "params": {
+                "token": {
+                    "type": "text",
+                    "label": "Token",
+                    "max": 60,
+                    "default": ""
+                },
+                "count": {
+                    "type": "int",
+                    "label": "How many",
+                    "min": 1,
+                    "max": 500,
+                    "default": null
+                }
+            }
+        },
+        "capture_players_jail": {
+            "label": "Capture players (jail)",
+            "map": "objective",
+            "summary": null,
+            "params": {
+                "rescue_rule": {
+                    "type": "text",
+                    "label": "How prisoners are rescued",
+                    "max": 120,
+                    "default": ""
+                }
+            }
+        },
+        "ball_sport": {
+            "label": "Ball sport",
+            "map": "objective",
+            "summary": [
+                "points_to_win",
+                "(first to {n})",
+                1
+            ],
+            "params": {
+                "score_by": {
+                    "type": "text",
+                    "label": "How you score",
+                    "max": 120,
+                    "default": ""
+                },
+                "points_to_win": {
+                    "type": "int",
+                    "label": "Points to win",
+                    "min": 1,
+                    "max": 999,
+                    "default": null
+                },
+                "win_margin": {
+                    "type": "int",
+                    "label": "Win by",
+                    "min": 1,
+                    "max": 10,
+                    "default": null
+                }
+            }
+        },
+        "escape_extraction": {
+            "label": "Escape or extract",
+            "map": "objective",
+            "summary": null,
+            "params": {
+                "who": {
+                    "type": "text",
+                    "label": "Who or what gets out",
+                    "max": 60,
+                    "default": ""
+                },
+                "count": {
+                    "type": "int",
+                    "label": "How many",
+                    "min": 1,
+                    "max": 200,
+                    "default": null
+                }
+            }
+        },
+        "crossing_survival": {
+            "label": "Cross and survive",
+            "map": "objective",
+            "summary": null,
+            "params": {
+                "crossings": {
+                    "type": "int",
+                    "label": "Crossings",
+                    "min": 1,
+                    "max": 50,
+                    "default": null
+                }
+            }
+        },
+        "pve_rescue": {
+            "label": "Rescue (players against NPCs)",
+            "map": "objective",
+            "summary": null,
+            "params": {
+                "rescue": {
+                    "type": "text",
+                    "label": "Who is rescued",
+                    "max": 60,
+                    "default": ""
+                },
+                "count": {
+                    "type": "int",
+                    "label": "How many",
+                    "min": 1,
+                    "max": 200,
+                    "default": null
+                }
+            }
+        },
+        "infection_conversion": {
+            "label": "Infection",
+            "map": "objective",
+            "summary": null,
+            "params": {
+                "starting_infected": {
+                    "type": "int",
+                    "label": "Infected at the start",
+                    "min": 1,
+                    "max": 50,
+                    "default": 1
+                },
+                "ends_when": {
+                    "type": "enum",
+                    "label": "The game ends when",
+                    "options": {
+                        "one_left": "One survivor is left",
+                        "all_converted": "Everyone is converted",
+                        "clock": "The clock runs out"
+                    },
+                    "default": "one_left"
+                }
+            }
+        },
+        "skill_drill": {
+            "label": "Skill drill",
+            "map": "objective",
+            "summary": null,
+            "params": {
+                "skill": {
+                    "type": "text",
+                    "label": "Skill practised",
+                    "max": 80,
+                    "default": ""
+                }
+            }
+        },
+        "territory_campaign": {
+            "label": "Territory campaign",
+            "map": "objective",
+            "summary": null,
+            "params": {
+                "description": {
+                    "type": "text",
+                    "label": "How territory is won",
+                    "max": 300,
+                    "default": ""
+                }
+            }
+        },
+        "storyline_quest": {
+            "label": "Storyline quest",
+            "map": "objective",
+            "summary": null,
+            "params": {
+                "steps": {
+                    "type": "text",
+                    "label": "Steps",
+                    "max": 500,
+                    "default": ""
+                }
+            }
+        },
+        "brawl": {
+            "label": "Brawl",
+            "map": "objective",
+            "summary": null,
+            "params": {
+                "description": {
+                    "type": "text",
+                    "label": "How it works",
+                    "max": 300,
+                    "default": ""
+                }
+            }
+        },
+        "no_winner_practice": {
+            "label": "Practice, no winner",
+            "map": "objective",
+            "summary": null,
+            "params": []
+        },
+        "custom": {
+            "label": "Custom",
+            "map": "objective",
+            "summary": null,
+            "params": {
+                "description": {
+                    "type": "text",
+                    "label": "Describe the objective",
+                    "max": 300,
+                    "default": ""
+                }
+            }
+        }
+    },
+    "RESTRICTION_KINDS": {
+        "class": "Class",
+        "ability": "Ability",
+        "granted_ability": "Ability the game grants",
+        "equipment": "Equipment",
+        "enchantment": "Enchantment",
+        "monster": "Monster",
+        "magic_item": "Magic item"
+    },
+    "RESTRICTION_RULES": {
+        "allowed": "Allowed",
+        "banned": "Banned",
+        "limited": "Limited",
+        "required": "Required"
+    },
+    "PER": {
+        "game": "a game",
+        "team": "a team",
+        "player": "a player"
+    },
+    "PROP_KINDS": {
+        "bell": "Bell",
+        "flag": "Flag",
+        "base_marker": "Base marker",
+        "boundary": "Boundary (cones, ribbon, rope)",
+        "carried_object": "Carried object",
+        "ball": "Ball",
+        "goal": "Goal",
+        "structure": "Structure",
+        "team_marker": "Team marker (sashes, tabards)",
+        "token": "Tokens",
+        "timer": "Timer",
+        "costume": "Costume",
+        "map": "Map",
+        "improvised": "Improvised items",
+        "other": "Other"
+    },
+    "ZONE_KINDS": {
+        "base": "Base",
+        "nirvana": "Nirvana",
+        "jail": "Jail",
+        "castle": "Castle",
+        "holy_ground": "Holy ground",
+        "swamp": "Swamp",
+        "water": "Water",
+        "bridge": "Bridge",
+        "crease": "Crease",
+        "village": "Village",
+        "scoring_zone": "Scoring zone",
+        "control_point": "Control point",
+        "other": "Other"
+    },
+    "STAFF_ROLES": {
+        "head_reeve": "Head reeve",
+        "field_reeve": "Field reeve",
+        "base_reeve": "Base reeve",
+        "scoring_reeve": "Scoring reeve",
+        "caller_reeve": "Caller reeve",
+        "control_point_reeve": "Control point reeve",
+        "timekeeper_counter": "Timekeeper or counter",
+        "npc_reeve": "Reeve playing an NPC",
+        "quest_master": "Quest master",
+        "non_combatant_helper": "Non-combatant helper",
+        "game_support": "Game support"
+    },
+    "CREDIT_ROLES": {
+        "original_author": "Original author",
+        "adapter": "Adapted by",
+        "modifier": "Modified by",
+        "variant_author": "Variant by",
+        "introduced_by": "Introduced by",
+        "inspired_by": "Inspired by",
+        "editor": "Edited by"
+    },
+    "VISIBILITIES": {
+        "private": "Only me",
+        "park": "My park",
+        "kingdom": "My kingdom",
+        "public": "Everyone"
+    },
+    "VISIBILITY_RANK": {
+        "private": 0,
+        "park": 1,
+        "kingdom": 2,
+        "public": 3
+    },
+    "LIMITS": {
+        "games_per_owner": 300,
+        "creates_per_day": 30,
+        "md_chars": 20000,
+        "variant_md_chars": 5000,
+        "game_json_bytes": 524288,
+        "players_max": 2000,
+        "minutes_max": 1440,
+        "lives_max": 999,
+        "page_size": 25,
+        "page_size_max": 100,
+        "tag_suggest": 10,
+        "tag_chars": 30,
+        "q_chars": 100,
+        "reason_chars": 300,
+        "suggest_stretch_pct": 15,
+        "suggest_stretch_min": 2
+    },
+    "CORE_FIELDS": {
+        "title": {
+            "0": "text",
+            "1": 120,
+            "required": true
+        },
+        "summary": [
+            "text",
+            300
+        ],
+        "aliases": [
+            "text",
+            200
+        ],
+        "is_modifier": [
+            "flag"
+        ],
+        "origin_kind": [
+            "enum",
+            "ORIGIN_KINDS",
+            true
+        ],
+        "origin_text": [
+            "text",
+            120
+        ],
+        "rules_version": [
+            "enum",
+            "RULES_VERSIONS",
+            true
+        ],
+        "rules_url": [
+            "url",
+            300
+        ],
+        "rules_maintainer": [
+            "text",
+            80
+        ],
+        "players_min": [
+            "int",
+            1,
+            2000
+        ],
+        "players_max": [
+            "int",
+            1,
+            2000
+        ],
+        "players_ideal_min": [
+            "int",
+            1,
+            2000
+        ],
+        "players_ideal_max": [
+            "int",
+            1,
+            2000
+        ],
+        "count_basis": [
+            "enum",
+            "COUNT_BASIS",
+            false
+        ],
+        "alternates": [
+            "int",
+            0,
+            50
+        ],
+        "players_note": [
+            "text",
+            120
+        ],
+        "reeves_min": [
+            "int",
+            0,
+            50
+        ],
+        "reeves_ideal": [
+            "int",
+            0,
+            50
+        ],
+        "team_structure": [
+            "enum",
+            "TEAM_STRUCTURES",
+            true
+        ],
+        "team_count_min": [
+            "int",
+            0,
+            50
+        ],
+        "team_count_max": [
+            "int",
+            0,
+            50
+        ],
+        "team_size_fixed": [
+            "int",
+            1,
+            50
+        ],
+        "team_formation": [
+            "enum",
+            "TEAM_FORMATIONS",
+            true
+        ],
+        "team_switching": [
+            "enum",
+            "TEAM_SWITCHING",
+            false
+        ],
+        "role_rotation": [
+            "enum",
+            "ROLE_ROTATION",
+            false
+        ],
+        "uneven_ok": [
+            "bool"
+        ],
+        "teams_note": [
+            "text",
+            120
+        ],
+        "lives_mode": [
+            "enum",
+            "LIVES_MODES",
+            true
+        ],
+        "lives_count": [
+            "int",
+            1,
+            999
+        ],
+        "lives_formula": [
+            "text",
+            60
+        ],
+        "out_term": [
+            "text",
+            30
+        ],
+        "out_fallback": [
+            "text",
+            120
+        ],
+        "lives_note": [
+            "text",
+            120
+        ],
+        "respawn_trigger": [
+            "enum",
+            "RESPAWN_TRIGGERS",
+            true
+        ],
+        "respawn_location": [
+            "enum",
+            "RESPAWN_LOCATIONS",
+            true
+        ],
+        "respawn_seconds": [
+            "int",
+            0,
+            3600
+        ],
+        "respawn_seconds_max": [
+            "int",
+            0,
+            3600
+        ],
+        "respawn_start": [
+            "enum",
+            "RESPAWN_STARTS",
+            true
+        ],
+        "respawn_group": [
+            "int",
+            1,
+            50
+        ],
+        "respawn_delay_ok": [
+            "bool"
+        ],
+        "alive_call": [
+            "text",
+            30
+        ],
+        "dead_zone": [
+            "enum",
+            "DEAD_ZONES",
+            true
+        ],
+        "respawn_note": [
+            "text",
+            120
+        ],
+        "refresh_trigger": [
+            "enum",
+            "REFRESH_TRIGGERS",
+            true
+        ],
+        "refresh_value": [
+            "int",
+            1,
+            999
+        ],
+        "refresh_scope": [
+            "enum",
+            "REFRESH_SCOPES",
+            true
+        ],
+        "refresh_note": [
+            "text",
+            120
+        ],
+        "healing": [
+            "enum",
+            "HEALING",
+            true
+        ],
+        "win_metric": [
+            "enum",
+            "WIN_METRICS",
+            true
+        ],
+        "win_score_target": [
+            "int",
+            1,
+            9999
+        ],
+        "win_margin": [
+            "int",
+            1,
+            50
+        ],
+        "tie_breaker": [
+            "text",
+            200
+        ],
+        "round_structure": [
+            "enum",
+            "ROUND_STRUCTURES",
+            true
+        ],
+        "rounds_count": [
+            "int",
+            1,
+            99
+        ],
+        "round_minutes_min": [
+            "int",
+            1,
+            1440
+        ],
+        "round_minutes_max": [
+            "int",
+            1,
+            1440
+        ],
+        "round_reset": [
+            "enum",
+            "ROUND_RESETS",
+            true
+        ],
+        "time_limit": [
+            "int",
+            1,
+            1440
+        ],
+        "time_limit_max": [
+            "int",
+            1,
+            1440
+        ],
+        "duration_min": [
+            "int",
+            1,
+            1440
+        ],
+        "duration_max": [
+            "int",
+            1,
+            1440
+        ],
+        "setup_minutes": [
+            "int",
+            0,
+            1440
+        ],
+        "setup_effort": [
+            "enum",
+            "SETUP_EFFORT",
+            true
+        ],
+        "briefing_minutes": [
+            "int",
+            0,
+            60
+        ],
+        "secret_timing": [
+            "text",
+            120
+        ],
+        "timing_note": [
+            "text",
+            120
+        ],
+        "classes_mode": [
+            "enum",
+            "CLASSES_MODES",
+            true
+        ],
+        "magic": [
+            "enum",
+            "TRISTATE",
+            true
+        ],
+        "projectiles": [
+            "enum",
+            "TRISTATE",
+            true
+        ],
+        "spell_balls": [
+            "enum",
+            "TRISTATE",
+            true
+        ],
+        "siege": [
+            "enum",
+            "TRISTATE",
+            true
+        ],
+        "monsters": [
+            "enum",
+            "TRISTATE",
+            true
+        ],
+        "magic_items": [
+            "enum",
+            "TRISTATE",
+            true
+        ],
+        "armor": [
+            "enum",
+            "ARMOR",
+            true
+        ],
+        "armor_cap": [
+            "int",
+            1,
+            12
+        ],
+        "shields": [
+            "enum",
+            "SHIELDS",
+            true
+        ],
+        "weapon_rule": [
+            "enum",
+            "WEAPON_RULES",
+            true
+        ],
+        "weapon_note": [
+            "text",
+            200
+        ],
+        "battle_category": [
+            "enum",
+            "BATTLE_CATEGORIES",
+            true
+        ],
+        "field_w_ft": [
+            "int",
+            5,
+            3000
+        ],
+        "field_h_ft": [
+            "int",
+            5,
+            3000
+        ],
+        "field_needs": [
+            "text",
+            200
+        ],
+        "flavor_md": [
+            "md",
+            20000
+        ],
+        "description_md": [
+            "md",
+            20000
+        ],
+        "setup_md": [
+            "md",
+            20000
+        ],
+        "rules_md": [
+            "md",
+            20000
+        ],
+        "win_md": [
+            "md",
+            20000
+        ],
+        "reeve_md": [
+            "md",
+            20000
+        ],
+        "safety_md": [
+            "md",
+            20000
+        ],
+        "balance_md": [
+            "md",
+            20000
+        ],
+        "complexity": [
+            "int",
+            1,
+            5
+        ],
+        "intensity": [
+            "int",
+            1,
+            5
+        ],
+        "running_heavy": [
+            "bool"
+        ],
+        "roleplay": [
+            "enum",
+            "ROLEPLAY",
+            true
+        ],
+        "audience": [
+            "enum",
+            "AUDIENCES",
+            true
+        ]
+    },
+    "CORE_ORDERED_PAIRS": [
+        [
+            "players_min",
+            "players_max"
+        ],
+        [
+            "players_ideal_min",
+            "players_ideal_max"
+        ],
+        [
+            "team_count_min",
+            "team_count_max"
+        ],
+        [
+            "reeves_min",
+            "reeves_ideal"
+        ],
+        [
+            "round_minutes_min",
+            "round_minutes_max"
+        ],
+        [
+            "time_limit",
+            "time_limit_max"
+        ],
+        [
+            "duration_min",
+            "duration_max"
+        ],
+        [
+            "respawn_seconds",
+            "respawn_seconds_max"
+        ]
+    ],
+    "CHILD_LISTS": {
+        "teams": {
+            "table": "battlegame_team",
+            "id": "team_id",
+            "max": 12,
+            "fields": {
+                "name": {
+                    "0": "text",
+                    "1": 40,
+                    "required": true
+                },
+                "color": [
+                    "enum",
+                    "TEAM_COLORS",
+                    true
+                ],
+                "side": [
+                    "enum",
+                    "TEAM_SIDES",
+                    false
+                ],
+                "size_mode": [
+                    "enum",
+                    "TEAM_SIZE_MODES",
+                    false
+                ],
+                "size_min": [
+                    "int",
+                    1,
+                    2000
+                ],
+                "size_max": [
+                    "int",
+                    1,
+                    2000
+                ],
+                "size_ratio": [
+                    "int",
+                    1,
+                    20
+                ],
+                "lives_mode": [
+                    "enum",
+                    "LIVES_MODES",
+                    true
+                ],
+                "lives_count": [
+                    "int",
+                    1,
+                    999
+                ],
+                "lives_formula": [
+                    "text",
+                    60
+                ],
+                "respawn_trigger": [
+                    "enum",
+                    "RESPAWN_TRIGGERS",
+                    true
+                ],
+                "respawn_seconds": [
+                    "int",
+                    0,
+                    3600
+                ],
+                "respawn_group": [
+                    "int",
+                    1,
+                    50
+                ],
+                "note": [
+                    "text",
+                    300
+                ]
+            }
+        },
+        "roles": {
+            "table": "battlegame_role",
+            "id": "role_id",
+            "max": 12,
+            "fields": {
+                "name": {
+                    "0": "text",
+                    "1": 40,
+                    "required": true
+                },
+                "team_id": [
+                    "ref"
+                ],
+                "filled_by": [
+                    "enum",
+                    "ROLE_FILLED_BY",
+                    false
+                ],
+                "count_mode": [
+                    "enum",
+                    "ROLE_COUNT_MODES",
+                    false
+                ],
+                "count_value": [
+                    "int",
+                    1,
+                    2000
+                ],
+                "count_note": [
+                    "text",
+                    80
+                ],
+                "point_value": [
+                    "int",
+                    -999,
+                    9999
+                ],
+                "class_rule": [
+                    "text",
+                    80
+                ],
+                "weapon_rule": [
+                    "text",
+                    80
+                ],
+                "lives_mode": [
+                    "enum",
+                    "LIVES_MODES",
+                    true
+                ],
+                "lives_count": [
+                    "int",
+                    1,
+                    999
+                ],
+                "respawn_trigger": [
+                    "enum",
+                    "RESPAWN_TRIGGERS",
+                    true
+                ],
+                "respawn_seconds": [
+                    "int",
+                    0,
+                    3600
+                ],
+                "note": [
+                    "text",
+                    300
+                ]
+            }
+        },
+        "objectives": {
+            "table": "battlegame_objective",
+            "id": "objective_id",
+            "max": 12,
+            "fields": {
+                "type": {
+                    "0": "enum",
+                    "1": "OBJECTIVE_TYPES",
+                    "2": false,
+                    "required": true
+                },
+                "role": [
+                    "enum",
+                    "OBJECTIVE_ROLES",
+                    false
+                ],
+                "team_id": [
+                    "ref"
+                ],
+                "label": [
+                    "text",
+                    80
+                ],
+                "points": [
+                    "int",
+                    0,
+                    9999
+                ],
+                "params": [
+                    "params"
+                ],
+                "note": [
+                    "text",
+                    300
+                ]
+            }
+        },
+        "restrictions": {
+            "table": "battlegame_restriction",
+            "id": "restriction_id",
+            "max": 40,
+            "fields": {
+                "team_id": [
+                    "ref"
+                ],
+                "kind": {
+                    "0": "enum",
+                    "1": "RESTRICTION_KINDS",
+                    "2": false,
+                    "required": true
+                },
+                "class_id": [
+                    "class"
+                ],
+                "subject": [
+                    "text",
+                    60
+                ],
+                "rule": {
+                    "0": "enum",
+                    "1": "RESTRICTION_RULES",
+                    "2": false,
+                    "required": true
+                },
+                "limit_count": [
+                    "int",
+                    1,
+                    999
+                ],
+                "limit_per": [
+                    "enum",
+                    "PER",
+                    true
+                ],
+                "max_level": [
+                    "int",
+                    1,
+                    6
+                ],
+                "holder": [
+                    "text",
+                    60
+                ],
+                "uses": [
+                    "int",
+                    1,
+                    99
+                ],
+                "note": [
+                    "text",
+                    200
+                ]
+            }
+        },
+        "props": {
+            "table": "battlegame_prop",
+            "id": "prop_id",
+            "max": 30,
+            "fields": {
+                "kind": {
+                    "0": "enum",
+                    "1": "PROP_KINDS",
+                    "2": false,
+                    "required": true
+                },
+                "label": {
+                    "0": "text",
+                    "1": 60,
+                    "required": true
+                },
+                "anchored": [
+                    "flag"
+                ],
+                "quantity": [
+                    "int",
+                    1,
+                    9999
+                ],
+                "quantity_per": [
+                    "enum",
+                    "PER",
+                    false
+                ],
+                "quantity_note": [
+                    "text",
+                    60
+                ],
+                "substitute": [
+                    "text",
+                    120
+                ],
+                "required": {
+                    "0": "flag",
+                    "default": 1
+                },
+                "note": [
+                    "text",
+                    200
+                ]
+            }
+        },
+        "variants": {
+            "table": "battlegame_variant",
+            "id": "variant_id",
+            "max": 10,
+            "fields": {
+                "title": {
+                    "0": "text",
+                    "1": 80,
+                    "required": true
+                },
+                "credit": [
+                    "text",
+                    120
+                ],
+                "players_min": [
+                    "int",
+                    1,
+                    2000
+                ],
+                "players_max": [
+                    "int",
+                    1,
+                    2000
+                ],
+                "description_md": [
+                    "md",
+                    5000
+                ]
+            }
+        },
+        "credits": {
+            "table": "battlegame_credit",
+            "id": "credit_id",
+            "max": 10,
+            "fields": {
+                "role": {
+                    "0": "enum",
+                    "1": "CREDIT_ROLES",
+                    "2": false,
+                    "required": true
+                },
+                "person_name": [
+                    "text",
+                    80
+                ],
+                "person_title": [
+                    "text",
+                    80
+                ],
+                "mundane_id": [
+                    "player"
+                ],
+                "kingdom_id": [
+                    "kingdom"
+                ],
+                "park_id": [
+                    "park"
+                ],
+                "group_text": [
+                    "text",
+                    80
+                ]
+            }
+        },
+        "objects": {
+            "table": "battlegame_object",
+            "id": "object_id",
+            "max": 12,
+            "fields": {
+                "name": {
+                    "0": "text",
+                    "1": 60,
+                    "required": true
+                },
+                "quantity": [
+                    "int",
+                    1,
+                    9999
+                ],
+                "indestructible": [
+                    "bool"
+                ],
+                "heavy": [
+                    "bool"
+                ],
+                "who_can_touch": [
+                    "text",
+                    80
+                ],
+                "drop_rule": [
+                    "text",
+                    120
+                ],
+                "note": [
+                    "text",
+                    200
+                ]
+            }
+        },
+        "zones": {
+            "table": "battlegame_zone",
+            "id": "zone_id",
+            "max": 12,
+            "fields": {
+                "kind": {
+                    "0": "enum",
+                    "1": "ZONE_KINDS",
+                    "2": false,
+                    "required": true
+                },
+                "name": {
+                    "0": "text",
+                    "1": 60,
+                    "required": true
+                },
+                "team_id": [
+                    "ref"
+                ],
+                "effect": [
+                    "text",
+                    200
+                ],
+                "size_note": [
+                    "text",
+                    80
+                ]
+            }
+        },
+        "staff": {
+            "table": "battlegame_staff",
+            "id": "staff_id",
+            "max": 10,
+            "fields": {
+                "role": {
+                    "0": "enum",
+                    "1": "STAFF_ROLES",
+                    "2": false,
+                    "required": true
+                },
+                "quantity": {
+                    "0": "int",
+                    "1": 1,
+                    "2": 50,
+                    "default": 1
+                },
+                "note": [
+                    "text",
+                    120
+                ]
+            }
+        }
+    },
+    "SET_LISTS": {
+        "modes": {
+            "table": "battlegame_mode",
+            "max": 11,
+            "fields": {
+                "mode": {
+                    "0": "enum",
+                    "1": "MODES",
+                    "2": false,
+                    "required": true
+                },
+                "fit": [
+                    "enum",
+                    "MODE_FITS",
+                    false
+                ],
+                "rule_note": [
+                    "text",
+                    200
+                ],
+                "respawn_seconds": [
+                    "int",
+                    0,
+                    3600
+                ]
+            }
+        },
+        "purposes": {
+            "table": "battlegame_purpose",
+            "max": 6
+        },
+        "tags": {
+            "table": "battlegame_tag",
+            "max": 8
+        }
+    }
+}

@@ -40,14 +40,23 @@
 .bgl-shape-hexagon { clip-path: polygon(25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%); }
 .bgl-shape-star { clip-path: polygon(50% 0, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%); }
 .bgl-shape-cross { clip-path: polygon(35% 0, 65% 0, 65% 35%, 100% 35%, 100% 65%, 65% 65%, 65% 100%, 35% 100%, 35% 65%, 0 65%, 0 35%, 35% 35%); }
-.bgl-swatch[data-color="red"] { --bgl-sw: #D55E00; } .bgl-swatch[data-color="blue"] { --bgl-sw: #0072B2; }
-.bgl-swatch[data-color="green"] { --bgl-sw: #009E73; } .bgl-swatch[data-color="yellow"] { --bgl-sw: #C9A400; }
-.bgl-swatch[data-color="purple"] { --bgl-sw: #8E5BA8; } .bgl-swatch[data-color="orange"] { --bgl-sw: #E69F00; }
-.bgl-swatch[data-color="black"] { --bgl-sw: #222; } .bgl-swatch[data-color="white"] { --bgl-sw: #eee; outline: 1px solid var(--ork-border-dark); }
-html[data-theme="dark"] .bgl-swatch[data-color="red"] { --bgl-sw: #FF8A4C; } html[data-theme="dark"] .bgl-swatch[data-color="blue"] { --bgl-sw: #56B4E9; }
-html[data-theme="dark"] .bgl-swatch[data-color="green"] { --bgl-sw: #4CD6A8; } html[data-theme="dark"] .bgl-swatch[data-color="yellow"] { --bgl-sw: #F0D24A; }
-html[data-theme="dark"] .bgl-swatch[data-color="purple"] { --bgl-sw: #C79BE0; } html[data-theme="dark"] .bgl-swatch[data-color="orange"] { --bgl-sw: #FFC24D; }
-html[data-theme="dark"] .bgl-swatch[data-color="black"] { --bgl-sw: #555; } html[data-theme="dark"] .bgl-swatch[data-color="white"] { --bgl-sw: #f5f5f5; }
+/* Team colours: from BattleGameCatalog::TEAM_COLORS (light, dark). */
+.bgl-swatch[data-color="red"] { --bgl-sw: #D55E00; }
+.bgl-swatch[data-color="blue"] { --bgl-sw: #0072B2; }
+.bgl-swatch[data-color="green"] { --bgl-sw: #009E73; }
+.bgl-swatch[data-color="yellow"] { --bgl-sw: #B89B00; }
+.bgl-swatch[data-color="orange"] { --bgl-sw: #E69F00; }
+.bgl-swatch[data-color="sky"] { --bgl-sw: #3A9AD9; }
+.bgl-swatch[data-color="purple"] { --bgl-sw: #CC79A7; }
+.bgl-swatch[data-color="black"] { --bgl-sw: #222222; }
+html[data-theme="dark"] .bgl-swatch[data-color="red"] { --bgl-sw: #FF8A4C; }
+html[data-theme="dark"] .bgl-swatch[data-color="blue"] { --bgl-sw: #56A8E0; }
+html[data-theme="dark"] .bgl-swatch[data-color="green"] { --bgl-sw: #3CCB9E; }
+html[data-theme="dark"] .bgl-swatch[data-color="yellow"] { --bgl-sw: #F0E442; }
+html[data-theme="dark"] .bgl-swatch[data-color="orange"] { --bgl-sw: #FFBF40; }
+html[data-theme="dark"] .bgl-swatch[data-color="sky"] { --bgl-sw: #8CCBF2; }
+html[data-theme="dark"] .bgl-swatch[data-color="purple"] { --bgl-sw: #E6A8CC; }
+html[data-theme="dark"] .bgl-swatch[data-color="black"] { --bgl-sw: #DDDDDD; }
 html[data-theme="dark"] .bgl-btn-danger { color: #ff8a80; border-color: #ff8a80; }
 html[data-theme="dark"] .bgl-line, html[data-theme="dark"] .bgl-fact { background: var(--ork-bg-secondary); }
 
@@ -100,3 +109,22 @@ html[data-theme="dark"] .bgl-err { color: #ff8a80; }
 .bgl-pager-status { align-self: center; color: var(--ork-text-muted); }
 .bgl-credit { margin-left: 10px; }
 .bgl-layouts:empty { display: none; }
+
+/* Form widgets */
+.bgl-chipbar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 4px 0; }
+.bgl-chipbtn { min-height: 44px; padding: 0 14px; border: 1px solid var(--ork-border-dark); border-radius: 999px; background: var(--ork-card-bg); color: var(--ork-text); font: inherit; cursor: pointer; }
+.bgl-chipbtn.is-on { background: var(--ork-link); border-color: var(--ork-link); color: #fff; }
+.bgl-chipbtn:focus-visible, .bgl-linkbtn:focus-visible { outline: 2px solid var(--ork-link); outline-offset: 2px; }
+.bgl-linkbtn { background: none; border: 0; color: var(--ork-link); text-decoration: underline; cursor: pointer; font: inherit; min-height: 44px; padding: 0 6px; }
+.bgl-checks { display: flex; flex-wrap: wrap; gap: 4px 16px; }
+.bgl-check, .bgl-radio { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; font-weight: normal; }
+.bgl-radios { display: flex; flex-wrap: wrap; gap: 4px 16px; }
+.bgl-radio input { width: 22px; height: 22px; }
+.bgl-preview { border: 1px dashed var(--ork-border-dark); border-radius: var(--ork-radius-sm); padding: 8px 12px; }
+.bgl-override { border-left: 3px solid var(--ork-border-dark); padding-left: 12px; margin-top: 6px; }
+.bgl-list { margin: 16px 0; }
+.bgl-list > h3 { display: inline-block; margin: 0 8px 0 0; font-size: 1.05rem; }
+.bgl-kept { font-style: italic; }
+.bgl-params-box { margin-top: 6px; }
+.bgl-retype { min-height: 1.2em; }
+[hidden] { display: none !important; }
