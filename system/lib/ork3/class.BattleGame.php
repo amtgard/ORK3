@@ -830,6 +830,22 @@ class BattleGame
             $children['teams'],
             $children['objectives']
         );
+        $active  = $row['status'] === 'active';
+        $canCopy = $active && $viewer['uid'] > 0 && !$viewer['read_only'];
+        $isOwner = self::isOwnerOf($row, $viewer);
+        $credit  = null;
+        if ($row['parent_id'] !== null) {
+            $parent = $this->getRow((int) $row['parent_id']);
+            if ($parent !== null) {
+                $parent['persona'] = $this->personas([(int) $parent['owner_mundane_id']])[(int) $parent['owner_mundane_id']] ?? '';
+            }
+            // Parent hidden from this viewer, deleted outright, or removed: never named.
+            $credit = self::creditLine($parent, $parent !== null && self::canView($parent, $viewer));
+        }
+        $saved = false;
+        if ($viewer['uid'] > 0 && !$isOwner) {
+            $saved = $this->fetchRow('SELECT 1 AS x FROM ' . DB_PREFIX . 'battlegame_save WHERE mundane_id = ' . (int) $viewer['uid'] . ' AND battlegame_id = ' . (int) $gameId) !== null;
+        }
         $game = [
             'id'           => (int) $row['battlegame_id'],
             'rev'          => (int) $row['rev'],
@@ -849,9 +865,10 @@ class BattleGame
             'created_at'   => (string) $row['created_at'],
             'updated_at'   => (string) $row['updated_at'],
             'can_edit'     => $canEdit,
-            'can_copy'     => false,
-            'can_save'     => false,
-            'saved'        => false,
+            'can_copy'     => $canCopy,
+            'can_save'     => $canCopy && !$isOwner,
+            'saved'        => $saved,
+            'credit'       => $credit,
             'can_moderate' => false,
             'hold'         => null,
         ];
@@ -1165,6 +1182,22 @@ class BattleGame
         return $doc;
     }
 
+    /** The per-owner limits a create or a copy must respect (README 6), or null when there is room. */
+    private function createLimitRefusal(int $uid): ?array
+    {
+        $lim = BattleGameCatalog::LIMITS;
+        $n   = $this->fetchRow('SELECT COUNT(*) AS n FROM ' . DB_PREFIX . 'battlegame WHERE owner_mundane_id = ' . (int) $uid . ' AND status = \'active\'');
+        if ((int) ($n['n'] ?? 0) >= $lim['games_per_owner']) {
+            return $this->fail('You have reached the limit of ' . $lim['games_per_owner'] . ' battle games. Delete one to add another.');
+        }
+        $since = date('Y-m-d H:i:s', time() - 86400);
+        $n = $this->fetchRow('SELECT COUNT(*) AS n FROM ' . DB_PREFIX . 'battlegame WHERE owner_mundane_id = ' . (int) $uid . ' AND created_at >= \'' . $since . '\'');
+        if ((int) ($n['n'] ?? 0) >= $lim['creates_per_day']) {
+            return $this->fail("You've added " . $lim['creates_per_day'] . ' battle games today. Try again tomorrow.');
+        }
+        return null;
+    }
+
     /**
      * Create a private draft. Only a title is required. Status 3 for a read-only account.
      *
@@ -1182,15 +1215,8 @@ class BattleGame
         if ($viewer['read_only']) {
             return $this->denied("Your account can't create battle games right now.");
         }
-        $lim = BattleGameCatalog::LIMITS;
-        $n   = $this->fetchRow('SELECT COUNT(*) AS n FROM ' . DB_PREFIX . 'battlegame WHERE owner_mundane_id = ' . (int) $uid . ' AND status = \'active\'');
-        if ((int) ($n['n'] ?? 0) >= $lim['games_per_owner']) {
-            return $this->fail('You have reached the limit of ' . $lim['games_per_owner'] . ' battle games. Delete one to add another.');
-        }
-        $since = date('Y-m-d H:i:s', time() - 86400);
-        $n = $this->fetchRow('SELECT COUNT(*) AS n FROM ' . DB_PREFIX . 'battlegame WHERE owner_mundane_id = ' . (int) $uid . ' AND created_at >= \'' . $since . '\'');
-        if ((int) ($n['n'] ?? 0) >= $lim['creates_per_day']) {
-            return $this->fail("You've added " . $lim['creates_per_day'] . ' battle games today. Try again tomorrow.');
+        if (($refusal = $this->createLimitRefusal($uid)) !== null) {
+            return $refusal;
         }
         $v      = BattleGameCatalog::validateDocument($this->withDefaultCredit($doc, $uid), []);
         $errors = $v['errors'] + $this->checkReferences($v['doc']);
@@ -1339,6 +1365,170 @@ class BattleGame
             return $this->abort('Could not delete the game.');
         }
         return $this->ok();
+    }
+
+    // -----------------------------------------------------------------------
+    // Copy (phase 3)
+    // -----------------------------------------------------------------------
+
+    /**
+     * Seam (README 5.12): phase 6 copies a game's layouts. Runs inside the caller's transaction; never
+     * begins or commits. A false return rolls the whole copy back.
+     *
+     * @param array{team: array<int,int>, objective: array<int,int>, zone: array<int,int>} $maps old id => new id
+     */
+    public function copyLayouts(int $fromId, int $toId, array $maps): bool
+    {
+        return true;
+    }
+
+    /**
+     * Pure. null when the game has no parent. $parent is the parent row plus its owner's `persona`.
+     * A viewable parent is named and linked; a hidden or gone one is never named.
+     *
+     * @return array{text: string, game_id: ?int}|null
+     */
+    public static function creditLine(?array $parent, bool $parentVisible): ?array
+    {
+        if ($parent === null) {
+            return null;
+        }
+        if (!$parentVisible) {
+            return ['text' => 'Copied from another game', 'game_id' => null];
+        }
+        $by = trim((string) ($parent['persona'] ?? ''));
+        return [
+            'text'    => 'Copied from “' . (string) ($parent['title'] ?? '') . '”' . ($by !== '' ? ' by ' . $by : ''),
+            'game_id' => (int) ($parent['battlegame_id'] ?? 0),
+        ];
+    }
+
+    /**
+     * Set a lineage root's copy_count to its live descendants (every game naming it as root that is
+     * not removed). Recounts rather than adds, so it stays exact. Runs inside the caller's transaction.
+     */
+    private function recountCopies(int $rootId): bool
+    {
+        $r = (int) $rootId;
+        return $this->exec(
+            'UPDATE ' . DB_PREFIX . 'battlegame SET copy_count = (SELECT n FROM (SELECT COUNT(*) AS n FROM ' . DB_PREFIX . 'battlegame
+             WHERE root_id = ' . $r . ' AND status <> \'removed\') x) WHERE battlegame_id = ' . $r
+        );
+    }
+
+    /**
+     * Copy a game the caller can see into a private game of their own: every field and child row, with
+     * references remapped to the copy's own rows, lineage (parent and root), the original credits, and
+     * the root's copy_count. One transaction.
+     *
+     * @return array Status, Id | Status 1 not found or a limit | Status 3 read-only or signed out
+     */
+    public function copy(int $gameId, int $uid, ?string $slug = null): array
+    {
+        if (!self::enabled()) {
+            return $this->fail('Not available.');
+        }
+        if ($uid <= 0) {
+            return $this->denied('Sign in to copy battle games.');
+        }
+        $viewer = $this->viewer($uid, $slug);
+        if ($viewer['read_only']) {
+            return $this->denied("Your account can't copy battle games right now.");
+        }
+        $src = $this->getRow($gameId);
+        if ($src === null || $src['status'] !== 'active' || !self::canView($src, $viewer)) {
+            return $this->notFound();
+        }
+        if (($refusal = $this->createLimitRefusal($uid)) !== null) {
+            return $refusal;
+        }
+        if (!$this->exec('START TRANSACTION')) {
+            return $this->fail('Could not copy the game.');
+        }
+        // Re-read under a lock: the source may have been unshared or removed since the first look.
+        $locked = $this->fetchRow('SELECT * FROM ' . DB_PREFIX . 'battlegame WHERE battlegame_id = ' . (int) $gameId . ' FOR UPDATE');
+        if ($locked === null || $locked['status'] !== 'active' || !self::canView($locked, $viewer)) {
+            return $this->abortWith($this->notFound());
+        }
+        $root = $locked['root_id'] !== null ? (int) $locked['root_id'] : (int) $locked['battlegame_id'];
+        $now  = self::nowSql();
+
+        $copied = array_merge(array_keys(BattleGameCatalog::CORE_FIELDS), ['total_min', 'total_max', 'anchored_props']);
+        $names  = implode(', ', array_map(static fn($c) => '`' . $c . '`', $copied));
+        if (!$this->exec(
+            'INSERT INTO ' . DB_PREFIX . 'battlegame (' . $names . ', owner_mundane_id, visibility, scope_park_id, scope_kingdom_id, share_slug,
+                 parent_id, root_id, copy_count, save_count, layout_count, status, rev, created_at, updated_at, published_at)
+             SELECT ' . $names . ', ' . (int) $uid . ', \'private\', 0, 0, NULL, ' . (int) $gameId . ', ' . $root . ', 0, 0, 0, \'active\', 1, ' . $now . ', ' . $now . ', NULL
+             FROM ' . DB_PREFIX . 'battlegame WHERE battlegame_id = ' . (int) $gameId
+        )) {
+            return $this->abort('Could not copy the game.');
+        }
+        $newId = $this->lastInsertId();
+        if ($newId <= 0) {
+            return $this->abort('Could not copy the game.');
+        }
+
+        $maps   = ['team' => [], 'objective' => [], 'zone' => []];
+        $mapKey = ['teams' => 'team', 'objectives' => 'objective', 'zones' => 'zone'];
+        $teamMap = [];
+        foreach (self::WRITE_ORDER as $list) {
+            $def   = BattleGameCatalog::CHILD_LISTS[$list];
+            $table = DB_PREFIX . $def['table'];
+            $cols  = array_merge(['sort'], array_keys($def['fields']));
+            $names = implode(', ', array_map(static fn($c) => '`' . $c . '`', $cols));
+            $hasTeamRef = isset($def['fields']['team_id']);
+            // fetchAll() cannot tell a failed read from an empty one; a COUNT that fails returns null.
+            $expect = $this->fetchRow('SELECT COUNT(*) AS n FROM ' . $table . ' WHERE battlegame_id = ' . (int) $gameId);
+            if ($expect === null) {
+                return $this->abort('Could not copy the game.');
+            }
+            $done = 0;
+            foreach ($this->fetchAll('SELECT ' . $def['id'] . ' AS id, ' . ($hasTeamRef ? 'team_id' : 'NULL') . ' AS team_ref FROM ' . $table
+                . ' WHERE battlegame_id = ' . (int) $gameId . ' ORDER BY sort, ' . $def['id']) as $old) {
+                $exprs = [];
+                foreach ($cols as $c) {
+                    if ($c === 'team_id' && $hasTeamRef) {
+                        $ref     = $old['team_ref'] === null ? null : (int) $old['team_ref'];
+                        $exprs[] = $ref !== null && isset($teamMap[$ref]) ? (string) (int) $teamMap[$ref] : 'NULL';
+                    } else {
+                        $exprs[] = '`' . $c . '`';
+                    }
+                }
+                if (!$this->exec(
+                    'INSERT INTO ' . $table . ' (battlegame_id, ' . $names . ') SELECT ' . (int) $newId . ', ' . implode(', ', $exprs)
+                    . ' FROM ' . $table . ' WHERE ' . $def['id'] . ' = ' . (int) $old['id'] . ' AND battlegame_id = ' . (int) $gameId
+                )) {
+                    return $this->abort('Could not copy the game.');
+                }
+                $nid = $this->lastInsertId();
+                if ($nid <= 0) {
+                    return $this->abort('Could not copy the game.');
+                }
+                $done++;
+                if ($list === 'teams') {
+                    $teamMap[(int) $old['id']] = $nid;
+                }
+                if (isset($mapKey[$list])) {
+                    $maps[$mapKey[$list]][(int) $old['id']] = $nid;
+                }
+            }
+            if ($done !== (int) $expect['n']) {
+                return $this->abort('Could not copy the game.');
+            }
+        }
+        $p = DB_PREFIX;
+        foreach ([['battlegame_mode', 'mode, fit, rule_note, respawn_seconds'], ['battlegame_purpose', 'purpose'], ['battlegame_tag', 'tag']] as [$t, $cols]) {
+            if (!$this->exec('INSERT INTO ' . $p . $t . ' (battlegame_id, ' . $cols . ') SELECT ' . (int) $newId . ', ' . $cols . ' FROM ' . $p . $t . ' WHERE battlegame_id = ' . (int) $gameId)) {
+                return $this->abort('Could not copy the game.');
+            }
+        }
+        if (!$this->copyLayouts((int) $gameId, $newId, $maps)
+            || !$this->recountCopies($root)
+            || !$this->logActivity('game', $newId, $uid, 'copy', 'from #' . (int) $gameId)
+            || !$this->exec('COMMIT')) {
+            return $this->abort('Could not copy the game.');
+        }
+        return $this->ok(['Id' => $newId]);
     }
 
     // -----------------------------------------------------------------------

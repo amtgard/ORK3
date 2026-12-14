@@ -319,4 +319,16 @@ final class BattleGamePureTest extends TestCase
         sort($public);
         $this->assertSame(['__construct', 'create', 'delete', 'get', 'preview_md', 'search', 'set_visibility', 'share_link', 'tags', 'update'], $public);
     }
+
+    public function testCreditLine(): void
+    {
+        $this->assertNull(BattleGame::creditLine(null, true));
+        $this->assertNull(BattleGame::creditLine(null, false));
+        $parent = ['battlegame_id' => 12, 'title' => 'Capture the Flag', 'persona' => 'Dex'];
+        $this->assertSame(['text' => 'Copied from “Capture the Flag” by Dex', 'game_id' => 12], BattleGame::creditLine($parent, true));
+        $this->assertSame(['text' => 'Copied from “Capture the Flag”', 'game_id' => 12], BattleGame::creditLine(['persona' => ''] + $parent, true));
+        $hidden = BattleGame::creditLine($parent, false);
+        $this->assertSame(['text' => 'Copied from another game', 'game_id' => null], $hidden);
+        $this->assertStringNotContainsString('Capture', json_encode($hidden));
+    }
 }
