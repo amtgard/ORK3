@@ -4623,6 +4623,7 @@ var PnConfig = {
 	showRecsTab:    <?= !empty($ShowRecsTab) ? 'true' : 'false' ?>,
 	plannedCourtLines: <?= json_encode(array_values($_pnPlannedForJs)) ?>,
 	recsHiddenNotice: <?= json_encode(htmlspecialchars(ork_recs_hidden_notice(isset($this->__session->user_id)))) ?>,
+	awardPhotoCsrf: <?= json_encode((!empty($this->__session->user_id) && class_exists('AwardPhoto')) ? (string) AwardPhoto::csrfToken($this->__session) : '') ?>,
 	loggedInUserId: <?= isset($this->__session->user_id) ? (int)$this->__session->user_id : 0 ?>,
 	aboutPersona:   <?= json_encode($Player['AboutPersona'] ?? '') ?>,
 	aboutStory:     <?= json_encode($Player['AboutStory'] ?? '') ?>,
@@ -8524,6 +8525,15 @@ $(function() {
 					reasonCell += '</div>';
 				}
 
+				// Award photos: thumbnails (SmallUrl) under the reason, "Add photo" for the
+				// author while under the cap. Missing Photos (older cached rows) means none.
+				var recPhotos = Array.isArray(rec.Photos) ? rec.Photos : [];
+				if (window.ornAwardPhotos && (recPhotos.length || (rec.ViewerCanAddPhoto && PnConfig.awardPhotoCsrf))) {
+					reasonCell += '<div class="pn-rec-photos">'
+						+ window.ornAwardPhotos.thumbs(recPhotos, 'prec-' + recId, false)
+						+ (rec.ViewerCanAddPhoto && PnConfig.awardPhotoCsrf ? '<button type="button" class="pn-ai-photo-add pn-rec-photo-add" data-rec="' + recId + '"><i class="fas fa-camera"></i> Add photo</button>' : '')
+						+ '</div>';
+				}
 				html += '<tr data-rec-id="' + recId + '">'
 					+ '<td>' + esc(rec.AwardName) + plannedIcon(rec) + (window.orkMonarchyOnlyBadge ? orkMonarchyOnlyBadge(rec.MonarchyOnlyLevel) : '') + '</td>'
 					+ '<td class="pn-col-numeric">' + rank + '</td>'
@@ -8552,6 +8562,20 @@ $(function() {
 			pnInitDataTable('#pn-rec-table', { order: [[2, 'desc']], filename: 'Recommendations' });
 		}).fail(function() { body.innerHTML = '<div class="pn-empty">Unable to load recommendations.</div>'; });
 	}
+
+	// Recs-tab "Add photo": same pipeline as the award modal (ornAwardPhotos reads the
+	// CSRF token from the modal overlay, which carries the same session token).
+	document.addEventListener('click', function(e) {
+		var b = e.target.closest ? e.target.closest('.pn-rec-photo-add') : null;
+		if (!b || !window.ornAwardPhotos) return;
+		b.disabled = true;
+		window.addEventListener('focus', function f() { window.removeEventListener('focus', f); setTimeout(function() { b.disabled = false; }, 600); });
+		window.ornAwardPhotos.pickAndUpload('rec', b.getAttribute('data-rec'), function(err) {
+			b.disabled = false;
+			if (err) { alert(err); return; }
+			window.pnReloadRecs();
+		});
+	});
 
 	// Allow OrkRsCfg.reload (set above) to force a recs reload after seconds actions.
 	window.pnReloadRecs = function() { pnRecsLoaded = false; pnLoadRecs(); };

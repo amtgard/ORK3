@@ -16,10 +16,14 @@ if (!empty($GLOBALS['ornAwardInfoModalRendered'])) {
 }
 $GLOBALS['ornAwardInfoModalRendered'] = true;
 $aiRm = ($aiShell ?? '') === 'rm';
+// Photo upload/delete controls render only for a logged-in viewer; anonymous gets an
+// empty token and the script draws no controls (the endpoints refuse them anyway).
+$aiUid  = (int) ($this->__session->user_id ?? 0);
+$aiCsrf = ($aiUid > 0 && class_exists('AwardPhoto')) ? (string) AwardPhoto::csrfToken($this->__session) : '';
 ?>
 <link rel="stylesheet" href="<?= HTTP_TEMPLATE ?>revised-frontend/style/award-info.css?v=<?= filemtime(DIR_TEMPLATE . 'revised-frontend/style/award-info.css') ?>">
 <?php if ($aiRm) { ?>
-<div class="rm-modal-overlay rm-ai-overlay" id="pn-award-info-overlay" role="dialog" aria-modal="true" aria-labelledby="pn-award-info-title" aria-hidden="true" data-uir="<?= htmlspecialchars(UIR, ENT_QUOTES) ?>" data-ai-toggle-hidden="1" hidden>
+<div class="rm-modal-overlay rm-ai-overlay" id="pn-award-info-overlay" role="dialog" aria-modal="true" aria-labelledby="pn-award-info-title" aria-hidden="true" data-uir="<?= htmlspecialchars(UIR, ENT_QUOTES) ?>" data-csrf="<?= htmlspecialchars($aiCsrf, ENT_QUOTES) ?>" data-uid="<?= $aiUid ?>" data-ai-toggle-hidden="1" hidden>
 	<div class="rm-modal pn-ai-box">
 		<div class="rm-ai-head">
 			<h2 class="rm-modal-title" id="pn-award-info-title"><span id="pn-award-info-name">Award Details</span></h2>
@@ -34,7 +38,7 @@ $aiRm = ($aiShell ?? '') === 'rm';
 	</div>
 </div>
 <?php } else { ?>
-<div class="pn-overlay" id="pn-award-info-overlay" role="dialog" aria-modal="true" aria-labelledby="pn-award-info-title" aria-hidden="true" data-uir="<?= htmlspecialchars(UIR, ENT_QUOTES) ?>">
+<div class="pn-overlay" id="pn-award-info-overlay" role="dialog" aria-modal="true" aria-labelledby="pn-award-info-title" aria-hidden="true" data-uir="<?= htmlspecialchars(UIR, ENT_QUOTES) ?>" data-csrf="<?= htmlspecialchars($aiCsrf, ENT_QUOTES) ?>" data-uid="<?= $aiUid ?>">
 	<div class="pn-modal-box pn-ai-box">
 		<div class="pn-modal-header">
 			<h3 class="pn-modal-title" id="pn-award-info-title"><i class="fas fa-info-circle pn-modal-title-icon"></i><span id="pn-award-info-name">Award Details</span></h3>
@@ -53,4 +57,5 @@ $aiRm = ($aiShell ?? '') === 'rm';
 	</div>
 </div>
 <?php } ?>
+<script src="<?= HTTP_TEMPLATE ?>revised-frontend/script/award-photo-lightbox.js?v=<?= filemtime(DIR_TEMPLATE . 'revised-frontend/script/award-photo-lightbox.js') ?>"></script>
 <script src="<?= HTTP_TEMPLATE ?>revised-frontend/script/award-info-modal.js?v=<?= filemtime(DIR_TEMPLATE . 'revised-frontend/script/award-info-modal.js') ?>"></script>

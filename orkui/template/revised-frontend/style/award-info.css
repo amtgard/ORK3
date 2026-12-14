@@ -51,3 +51,44 @@ html[data-theme="dark"] .pn-ai-internal-note { background:rgba(250,204,21,.07); 
     .pn-ai-rows { grid-template-columns:1fr; gap:0; }
     .pn-ai-label { margin-top:8px; font-size:11px; text-transform:uppercase; letter-spacing:.03em; }
 }
+
+/* Photos (scroll / award photos). Thumbnails sit under a recommendation or in the
+   award's own Photos section; the lightbox is appended to <body> by
+   script/award-photo-lightbox.js. */
+.pn-ai-photos { display:flex; flex-wrap:wrap; gap:8px; margin-top:8px; }
+.pn-ai-photo { position:relative; margin:0; width:96px; }
+.pn-ai-photo-thumb { display:block; width:96px; height:96px; border:1px solid var(--ork-border); border-radius:6px; overflow:hidden; background:var(--ork-bg-inset); }
+.pn-ai-photo-thumb img { display:block; width:100%; height:100%; object-fit:cover; }
+.pn-ai-photo-cap { margin-top:2px; font-size:11px; line-height:1.3; color:var(--ork-text-muted); overflow-wrap:anywhere; max-height:3.9em; overflow:hidden; }
+.pn-ai-photo-del {
+    position:absolute; top:2px; right:2px; width:20px; height:20px; padding:0; line-height:18px; text-align:center;
+    border:none; border-radius:50%; background:rgba(0,0,0,.65); color:#fff; font-size:14px; cursor:pointer;
+}
+.pn-ai-photo-del:hover { background:#c53030; }
+.pn-ai-photo-actions { margin-top:8px; }
+.pn-ai-photo-add {
+    display:inline-flex; align-items:center; gap:6px; padding:4px 10px; font-size:12px; cursor:pointer;
+    border:1px solid var(--ork-border-dark, var(--ork-border)); border-radius:6px; background:var(--ork-bg-inset); color:var(--ork-text);
+}
+.pn-ai-photo-add:hover { border-color:var(--ork-link); color:var(--ork-link); }
+.pn-ai-photo-add:disabled { opacity:.5; cursor:default; }
+.pn-ai-lightbox {
+    position:fixed; inset:0; z-index:100000; display:flex; align-items:center; justify-content:center; gap:12px;
+    background:rgba(0,0,0,.85); padding:16px;
+}
+.pn-ai-lightbox[hidden] { display:none; }
+.pn-ai-lb-fig { margin:0; max-width:calc(100vw - 140px); max-height:100%; display:flex; flex-direction:column; align-items:center; gap:8px; }
+.pn-ai-lb-img { max-width:100%; max-height:calc(100vh - 100px); object-fit:contain; border-radius:4px; background:#111; }
+.pn-ai-lb-cap { color:#fff; font-size:14px; text-align:center; overflow-wrap:anywhere; max-width:80ch; }
+.pn-ai-lb-close, .pn-ai-lb-nav {
+    border:none; background:rgba(255,255,255,.15); color:#fff; cursor:pointer; border-radius:50%;
+    width:40px; height:40px; font-size:26px; line-height:38px; padding:0; flex:0 0 auto;
+}
+.pn-ai-lb-close { position:absolute; top:12px; right:12px; }
+.pn-ai-lb-close:hover, .pn-ai-lb-nav:hover { background:rgba(255,255,255,.3); }
+/* Recommendations tab on the player profile */
+.pn-rec-photos .pn-ai-photos { margin-top:6px; }
+.pn-rec-photos .pn-ai-photo { width:56px; }
+.pn-rec-photos .pn-ai-photo-thumb { width:56px; height:56px; }
+.pn-rec-photos .pn-ai-photo-cap { display:none; }
+@media (max-width: 600px) { .pn-ai-lb-fig { max-width:calc(100vw - 32px); } .pn-ai-lb-nav { position:absolute; bottom:12px; } .pn-ai-lb-prev { left:12px; } .pn-ai-lb-next { right:12px; } }
