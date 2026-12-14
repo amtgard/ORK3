@@ -56,4 +56,61 @@ final class HttpRouteHardeningTest extends TestCase
         $this->assertStringContainsString("header('Location: ' . UIR)", $snippet);
         $this->assertStringNotContainsString('http_response_code(400)', $snippet);
     }
+
+    public function testAwardPhotoActionsAcceptNoPathSegment(): void
+    {
+        require_once DIR_UI . 'controller/controller.PlayerAjax.php';
+
+        foreach (['award_photo_upload', 'award_photo_delete'] as $name) {
+            $this->assertTrue(method_exists(Controller_PlayerAjax::class, $name));
+            $method = new ReflectionMethod(Controller_PlayerAjax::class, $name);
+            $this->assertTrue($method->isPublic());
+            // Bare PlayerAjax/award_photo_* must not trip required_parameter_count -> 500.
+            $this->assertSame(0, $method->getNumberOfRequiredParameters());
+        }
+    }
+
+    public function testAwardPhotoEndpointsRequirePostLoginAndCsrf(): void
+    {
+        $source = file_get_contents(DIR_UI . 'controller/controller.PlayerAjax.php');
+        $this->assertNotFalse($source);
+        $start = strpos($source, 'function award_photo_upload');
+        $this->assertNotFalse($start);
+        $snippet = substr($source, $start);
+
+        $this->assertStringContainsString("REQUEST_METHOD'] ?? '') !== 'POST'", $snippet);
+        $this->assertStringContainsString("'status' => 5, 'error' => 'Not logged in'", $snippet);
+        $this->assertStringContainsString('HTTP_X_CSRF_TOKEN', $snippet);
+        $this->assertStringContainsString('AwardPhoto::csrfValid', $snippet);
+        $this->assertStringContainsString("'status' => 3", $snippet);
+
+        // Both endpoints run the gate before touching the model.
+        foreach (['award_photo_upload', 'award_photo_delete'] as $name) {
+            $body = substr($snippet, (int) strpos($snippet, 'function ' . $name));
+            $gate = strpos($body, 'awardPhotoGate()');
+            $model = strpos($body, '$this->Award->');
+            $this->assertNotFalse($gate, $name);
+            $this->assertNotFalse($model, $name);
+            $this->assertLessThan($model, $gate, $name . ' must gate before calling the model');
+        }
+    }
+
+    public function testAwardPhotoServiceNoAuthorizationIsNotReportedAsLoggedOut(): void
+    {
+        $source = file_get_contents(DIR_UI . 'controller/controller.PlayerAjax.php');
+        $this->assertNotFalse($source);
+        $start = strpos($source, 'function awardPhotoReply');
+        $this->assertNotFalse($start);
+        $snippet = substr($source, $start, 1500);
+        // Service Status 5 (no authorization) must be remapped: status 5 on this
+        // endpoint means "not logged in" and sends the user to the login page.
+        $this->assertMatchesRegularExpression('/\$status === 5\)\s*\{\s*\$status = 4;/', $snippet);
+    }
+
+    public function testAwardPhotoIsNotExposedThroughTheJsonServiceWhitelist(): void
+    {
+        $source = file_get_contents(ORK3_ROOT . '/orkservice/Json/index.php');
+        $this->assertNotFalse($source);
+        $this->assertStringNotContainsStringIgnoringCase('awardphoto', $source);
+    }
 }

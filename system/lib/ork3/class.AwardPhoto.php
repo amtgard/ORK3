@@ -111,7 +111,7 @@ class AwardPhoto extends Ork3
     {
         // Scrub invalid UTF-8 first so the /u pattern below cannot fail.
         $caption = mb_convert_encoding($caption, 'UTF-8', 'UTF-8');
-        $caption = trim((string) preg_replace('/[\x00-\x1F\x7F]+/u', ' ', $caption));
+        $caption = trim((string) preg_replace('/[\x00-\x1F\x7F\s]+/u', ' ', $caption));
 
         return trim(mb_substr($caption, 0, self::CAPTION_MAX, 'UTF-8'));
     }

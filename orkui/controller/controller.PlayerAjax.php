@@ -1315,6 +1315,11 @@ class Controller_PlayerAjax extends Controller
             $status = (int)$status;
             $err    = (string)($r['error'] ?? ($r['Error'] ?? ($r['Detail'] ?? '')));
         }
+        // The service uses 5 for "no authorization"; on this endpoint 5 means "not
+        // logged in" (the gate handles that earlier), so keep the two distinct.
+        if ($status === 5) {
+            $status = 4;
+        }
         $out = ['status' => $status, 'error' => $status === 0 ? '' : trim($err)];
         $photo = $r['photo'] ?? ($r['Photo'] ?? ($r['Detail'] ?? null));
         if ($status === 0 && is_array($photo)) {
