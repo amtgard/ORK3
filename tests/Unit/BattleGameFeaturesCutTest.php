@@ -74,6 +74,11 @@ final class BattleGameFeaturesCutTest extends TestCase
             'orkui/template/default/script/battlegame-x-feedback.js', 'orkui/template/default/style/battlegame-x-feedback.css',
             'tests/Unit/BattleGameXFeedbackTest.php', 'tests/Integration/BattleGameXFeedbackTest.php', 'tests/js/battlegame-x-feedback.test.js',
         ], 'symbols' => ['BattleGameFeedback', 'BattleGameFeedbackSlots', 'battlegame_play_feedback', 'feedback_save', 'feedback_mine', 'feedback_summary', 'bgx-fb']],
+        'hints' => ['id' => 'CA-08', 'files' => [
+            'system/lib/ork3/class.BattleGameHints.php', 'system/lib/ork3/class.BattleGameHintsSlots.php',
+            'orkui/template/default/script/battlegame-x-hints.js', 'orkui/template/default/style/battlegame-x-hints.css',
+            'tests/Unit/BattleGameXHintsTest.php', 'tests/Integration/BattleGameXHintsTest.php', 'tests/js/battlegame-x-hints.test.js',
+        ], 'symbols' => ['BattleGameHints', 'BattleGameHintsSlots', 'bgx-hints']],
     ];
 
     private static function root(): string

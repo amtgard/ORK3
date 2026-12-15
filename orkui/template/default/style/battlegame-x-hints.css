@@ -1,0 +1,7 @@
+/* CA-08 design hints. Colours come from the --ork-* theme variables. */
+.bgx-hints-side { border: 1px solid var(--ork-border, #ccc); border-radius: 8px; padding: 10px; margin: 12px 0; background: var(--ork-card-bg, transparent); }
+.bgx-hints-side h2, .bgx-hints h2 { margin: 0 0 6px; }
+.bgx-hints-list { margin: 0; padding-left: 1.2em; }
+.bgx-hints-list li { margin: 4px 0; }
+@media (min-width: 900px) { .bgx-hints-side { position: sticky; top: 8px; } }
+@media print { .bgx-hints-side { display: none !important; } }

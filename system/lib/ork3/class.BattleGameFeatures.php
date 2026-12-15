@@ -114,6 +114,12 @@ class BattleGameFeatures
             $s['game_view_stats'][] = [BattleGameFeedbackSlots::class, 'stats'];
         }
         // ---- end CA-07 ----
+        // ---- CA-08 hints ----
+        if (self::on('hints')) {
+            $s['game_view_notes'][] = [BattleGameHintsSlots::class, 'notes'];
+            $s['game_edit_side'][]  = [BattleGameHintsSlots::class, 'side'];
+        }
+        // ---- end CA-08 ----
         return $s;
     }
 
@@ -166,6 +172,11 @@ class BattleGameFeatures
             }
         }
         // ---- end CA-07 ----
+        // ---- CA-08 hints ----
+        if (self::on('hints')) {
+            $a['game_edit'][] = self::script('hints', 'battlegame-x-hints.js', 'battlegame-x-hints.css');
+        }
+        // ---- end CA-08 ----
         return array_values(array_filter($a[$page] ?? []));
     }
 

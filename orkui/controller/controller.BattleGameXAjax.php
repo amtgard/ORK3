@@ -34,6 +34,9 @@ class Controller_BattleGameXAjax extends Controller
         // ---- CA-07 feedback ----
         'feedback_save' => 'feedback', 'feedback_mine' => 'feedback', 'feedback_summary' => 'feedback',
         // ---- end CA-07 ----
+        // ---- CA-08 hints ----
+        'hints' => 'hints',
+        // ---- end CA-08 ----
     ];
 
     /** Read-only actions, exempt from the CSRF check. BattleGameFeaturesTest pins this list. */
@@ -53,6 +56,9 @@ class Controller_BattleGameXAjax extends Controller
         // ---- CA-07 feedback ----
         'feedback_mine', 'feedback_summary',
         // ---- end CA-07 ----
+        // ---- CA-08 hints ----
+        'hints',
+        // ---- end CA-08 ----
     ];
 
     public function __construct($call = null, $id = null)
@@ -343,4 +349,13 @@ class Controller_BattleGameXAjax extends Controller
         $this->jsonOut($this->wireFromDomain($this->BattleGameX->feedback_summary($this->sessionUid(), (int) ($_POST['id'] ?? 0), is_string($slug) && $slug !== '' ? $slug : null)));
     }
     // ---- end CA-07 ----
+
+    // ---- CA-08 hints ----
+    /** POST game (JSON, the form's current document, at most 512 KB). Read-only, signed in: advisory hints, nothing is stored. */
+    public function hints($p = null)
+    {
+        $this->requireLogin();
+        $this->jsonOut(['status' => 0, 'hints' => $this->BattleGameX->hints($this->jsonField('game', 524288))]);
+    }
+    // ---- end CA-08 ----
 }

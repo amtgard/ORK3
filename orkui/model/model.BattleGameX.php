@@ -157,4 +157,12 @@ class Model_BattleGameX extends Model
         return (new BattleGameFeedback())->summaryFor($gameId, $uid, $slug);
     }
     // ---- end CA-07 ----
+
+    // ---- CA-08 hints ----
+    /** @return list<array{code: string, text: string}> */
+    public function hints(array $game): array
+    {
+        return BattleGameHints::for($game);
+    }
+    // ---- end CA-08 ----
 }
