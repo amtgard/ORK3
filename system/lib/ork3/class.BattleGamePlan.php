@@ -193,7 +193,7 @@ class BattleGamePlan
         if ($bad !== null) {
             return $bad;
         }
-        $clean = $this->cleanFields($title, $parkId, $date, $shared);
+        $clean = $this->cleanFields($uid, $title, $parkId, $date, $shared, []);
         if (isset($clean['Status'])) {
             return $clean;
         }
@@ -217,7 +217,7 @@ class BattleGamePlan
         if (isset($row['Status'])) {
             return $row;
         }
-        $clean = $this->cleanFields($title, $parkId, $date, $shared);
+        $clean = $this->cleanFields($uid, $title, $parkId, $date, $shared, $shared ? $this->storedNotes($planId) : []);
         if (isset($clean['Status'])) {
             return $clean;
         }
@@ -278,6 +278,9 @@ class BattleGamePlan
                 return $this->fail('Bad request.');
             }
             $clean[] = ['game_id' => $gid, 'minutes' => $min, 'note' => $note, 'sort' => $i];
+        }
+        if ((int) $row['shared_with_park'] === 1 && ($p = $this->profanity((string) $row['title'], array_column($clean, 'note'))) !== null) {
+            return $this->fail($p);
         }
         $fresh = array_values(array_unique(array_filter(array_map(static fn($c) => $c['game_id'], $clean), static fn($g) => !isset($existing[$g]))));
         if ($fresh) {
@@ -360,7 +363,7 @@ class BattleGamePlan
     }
 
     /** @return array{title: string, park_id: int, date: ?string, shared: bool}|array error envelope */
-    private function cleanFields(string $title, int $parkId, ?string $date, bool $shared): array
+    private function cleanFields(int $uid, string $title, int $parkId, ?string $date, bool $shared, array $notes): array
     {
         $title = trim((string) preg_replace('/[\x00-\x1F\x7F]/u', '', $title));
         if ($title === '' || mb_strlen($title) > self::MAX_TITLE) {
@@ -379,7 +382,32 @@ class BattleGamePlan
         if ($shared && $parkId <= 0) {
             return $this->fail('Pick a park to share the plan with.');
         }
+        if ($shared && !$this->playsAt($uid, $parkId)) {
+            return $this->fail('You can only share a plan with a park you play at.');
+        }
+        if ($shared && ($p = $this->profanity($title, $notes)) !== null) {
+            return $this->fail($p);
+        }
         return ['title' => $title, 'park_id' => $parkId, 'date' => $day, 'shared' => $shared];
+    }
+
+    /** True when the player's home park is $parkId or they may log plays there (park or kingdom officer, admin). Only a shared plan needs it. */
+    private function playsAt(int $uid, int $parkId): bool
+    {
+        return (int) ($this->game()->viewer($uid)['park_id'] ?? 0) === $parkId || (new BattleGamePlay())->mayLogAt($uid, $parkId);
+    }
+
+    /** The profanity message for the text a park's officers would read (title and every item note), or null. Same filter as a game's title. */
+    private function profanity(string $title, array $notes): ?string
+    {
+        $e = BattleGame::profanityErrors(['core' => ['title' => $title, 'summary' => implode("\n", $notes)]]);
+        return $e ? (string) reset($e) : null;
+    }
+
+    /** @return list<string> the notes stored on a plan's items */
+    private function storedNotes(int $planId): array
+    {
+        return array_values(array_filter(array_map(static fn($r) => (string) $r['note'], $this->fetchAll('SELECT note FROM ' . DB_PREFIX . 'battlegame_plan_item WHERE plan_id = ' . (int) $planId)), static fn($n) => $n !== ''));
     }
 
     /**

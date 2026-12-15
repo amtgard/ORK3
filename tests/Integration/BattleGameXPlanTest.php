@@ -171,4 +171,36 @@ final class BattleGameXPlanTest extends TestCase
         $this->assertStringContainsString('id="bgx-plan-add" data-game="5"', $html);
         $this->assertSame('', BattleGameFeatures::render('game_view_actions', ['game' => ['id' => 5], 'uid' => 0, 'slug' => null]), 'signed out: no button');
     }
+
+    /** Review I2: a plan is shared only with a park its owner plays at (home park, or one they may log plays at). */
+    public function testAPlanIsSharedOnlyWithAParkTheOwnerPlaysAt(): void
+    {
+        $x = new Model_BattleGameX();
+        $msg = 'You can only share a plan with a park you play at.';
+        $r = $x->plan_create($this->o['outsider'], 'Spam', $this->o['A'], null, true);
+        $this->assertSame(1, $r['Status']);
+        $this->assertSame($msg, $r['Error']);
+        $this->assertSame(0, $x->plan_create($this->o['outsider'], 'Mine', $this->o['A'], null, false)['Status'], 'an unshared plan may name any park');
+        $this->assertSame(0, $x->plan_create($this->o['aMate'], 'Home', $this->o['A'], null, true)['Status'], 'the home park');
+        $this->assertSame(0, $x->plan_create($this->o['parkOfficer'], 'Officer', $this->o['A'], null, true)['Status'], 'a park the player may log plays at');
+        $mine = $this->mkPlan($this->o['outsider'], ['park' => $this->o['A']]);
+        $up = $x->plan_update($this->o['outsider'], $mine, 'Mine', $this->o['A'], null, true);
+        $this->assertSame($msg, $up['Error'], 'raising sharing is refused the same way');
+    }
+
+    /** Review I2: shared plan text is profanity-checked: title, notes, and when sharing is raised. */
+    public function testSharedPlanTextIsCheckedForProfanityButAPrivatePlanIsNot(): void
+    {
+        $x = new Model_BattleGameX();
+        $bad = ProfanityFilter::ERROR_MESSAGE;
+        $this->assertSame($bad, $x->plan_create($this->o['aMate'], 'BGLTEST spam fuck', $this->o['A'], null, true)['Error']);
+        $this->assertSame(0, $x->plan_create($this->o['aMate'], 'BGLTEST spam fuck', $this->o['A'], null, false)['Status'], 'private text is the owner\'s own');
+        $g = $this->pub();
+        $plan = $this->mkPlan($this->o['aMate'], ['park' => $this->o['A'], 'shared' => true]);
+        $this->assertSame($bad, $x->plan_items_save($this->o['aMate'], $plan, [['game_id' => $g, 'note' => 'what the fuck']])['Error']);
+        $private = $this->mkPlan($this->o['aMate'], ['park' => $this->o['A']]);
+        $this->assertSame(0, $x->plan_items_save($this->o['aMate'], $private, [['game_id' => $g, 'note' => 'what the fuck']])['Status']);
+        $this->assertSame($bad, $x->plan_update($this->o['aMate'], $private, 'Fine', $this->o['A'], null, true)['Error'], 'raising sharing checks the stored notes');
+        $this->assertSame($bad, $x->plan_update($this->o['aMate'], $plan, 'BGLTEST fuck', $this->o['A'], null, true)['Error'], 'and the new title');
+    }
 }
