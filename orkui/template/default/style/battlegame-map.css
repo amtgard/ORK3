@@ -195,3 +195,28 @@ html[data-theme="dark"] .bgm-sw { background: #232a31; } html[data-theme="dark"]
 	html.bgm-printing .bgm-print-sheet svg { width: 100%; height: auto; max-height: 96vh; }
 	html.bgm-printing body { background: #fff !important; margin: 0 !important; }
 }
+
+/* ---- The read-only field page ---- */
+.bgm-viewer { margin: 0 0 16px; }
+.bgm-viewbar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 4px; background: var(--ork-bg-secondary); border: 1px solid var(--ork-border); border-bottom: 0; border-radius: var(--ork-radius-md) var(--ork-radius-md) 0 0; }
+.bgm-viewcanvas { position: relative; height: min(68vh, 640px); min-height: 280px; border: 1px solid var(--ork-border-dark); border-radius: 0 0 var(--ork-radius-md) var(--ork-radius-md); overflow: hidden; background: var(--ork-card-bg); touch-action: none; }
+.bgm-viewcanvas:focus-visible { outline: 3px solid var(--ork-link); outline-offset: 2px; }
+.bgm-viewcanvas > svg { position: absolute; inset: 0; cursor: grab; }
+.bgm-viewcanvas > svg:active { cursor: grabbing; }
+.bgm-popup { margin-top: 6px; padding: 8px 12px; border: 1px solid var(--ork-border); border-radius: var(--ork-radius-md); background: var(--ork-card-bg); }
+.bgm-popup p { margin: 4px 0 0; }
+.bgm-legend-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 6px 14px; }
+.bgm-legend-item { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.bgm-legend-note { color: var(--ork-text-secondary); flex-basis: 100%; margin-left: 36px; }
+.bgm-legend-sw { width: 28px; height: 20px; border: 1px solid var(--ork-border-dark); border-radius: 3px; background: var(--ork-bg-secondary); flex: 0 0 28px; }
+.bgm-legend-playable { background: #f6faee; border-color: #2f5d1c; } .bgm-legend-nogo { background: repeating-linear-gradient(45deg, #fbe3e0, #fbe3e0 3px, #b3261e 3px, #b3261e 4px); border-color: #b3261e; }
+.bgm-legend-terrain.bgm-sw-rough { background: #e7dcc4; } .bgm-legend-terrain.bgm-sw-water { background: #cfe6f5; } .bgm-legend-terrain.bgm-sw-woods { background: #d4e8c8; }
+.bgm-legend-terrain.bgm-sw-hill { background: #e8dfb8; } .bgm-legend-terrain.bgm-sw-mud { background: #e0cdb4; } .bgm-legend-terrain.bgm-sw-sand { background: #f3e6bf; } .bgm-legend-terrain.bgm-sw-pavement { background: #dcdcdc; }
+.bgm-legend-feature { background: var(--ork-card-bg); }
+.bgm-rules { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.bgm-notes { white-space: normal; color: var(--ork-text-secondary); }
+.bgm-linkrow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0; }
+.bgm-linkrow input { flex: 1 1 220px; min-height: 44px; font-size: 16px; padding: 4px 8px; }
+.bgm-transfer { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; margin: 10px 0; }
+.bgm-fieldpage .bgm-tool-text { display: inline; }
+@media (max-width: 767px) { .bgm-viewcanvas { height: 55vh; } .bgm-viewbar .bgm-tool-text { display: inline; } }

@@ -355,7 +355,9 @@ class Controller_BattleGame extends Controller
             return;
         }
         $uid = $this->uid();
-        $r   = $this->BattleGame->field_get($id, $uid, $slug);
+        // An older version is read by its managers only (the domain says not found to anyone else).
+        $version = isset($_GET['version']) && ctype_digit((string) $_GET['version']) && strlen((string) $_GET['version']) < 9 ? (int) $_GET['version'] : null;
+        $r   = $this->BattleGame->field_get($id, $uid, $slug, $version);
         if ((int) $r['Status'] !== 0) {
             $this->data['Error'] = 'Field not found.';
             return;

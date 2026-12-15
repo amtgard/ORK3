@@ -281,18 +281,18 @@
         return n('g', { 'class': 'bgm-gridgroup' }, [n('path', minorAttrs), n('path', majorAttrs)]);
     }
 
-    function scaleBar(w, h, print) {
-        var y = h + 3, ink = print ? { stroke: PRINT.scale, fill: PRINT.scale } : {};
+    function scaleBar(x0, y, print) {
+        var ink = print ? { stroke: PRINT.scale, fill: PRINT.scale } : {};
         var line = function (d) { var a = { d: d, fill: 'none', 'vector-effect': 'non-scaling-stroke', 'class': 'bgm-scale-line' }; if (print) { a.stroke = ink.stroke; a['stroke-width'] = 1.5; } return n('path', a); };
         var txt = function (x, t) { var a = { x: x, y: y + 1.3, 'font-size': 0.9, 'text-anchor': 'middle', 'class': 'bgm-scale-text' }; if (print) a.fill = ink.fill; return n('text', a, [], t); };
         return n('g', { 'class': 'bgm-scalebar', role: 'img', 'aria-label': 'Scale bar: 20 feet and 50 feet' }, [
-            line('M0 ' + y + 'H10M0 ' + (y - 0.4) + 'V' + (y + 0.4) + 'M4 ' + (y - 0.4) + 'V' + (y + 0.4) + 'M10 ' + (y - 0.4) + 'V' + (y + 0.4)),
-            txt(4, '20 ft'), txt(10, '50 ft')
+            line('M' + x0 + ' ' + y + 'H' + (x0 + 10) + 'M' + x0 + ' ' + (y - 0.4) + 'V' + (y + 0.4) + 'M' + (x0 + 4) + ' ' + (y - 0.4) + 'V' + (y + 0.4) + 'M' + (x0 + 10) + ' ' + (y - 0.4) + 'V' + (y + 0.4)),
+            txt(x0 + 4, '20 ft'), txt(x0 + 10, '50 ft')
         ]);
     }
 
-    function northArrow(w, north, print) {
-        var attrs = { 'class': 'bgm-north', role: 'img', 'aria-label': 'North arrow', transform: 'translate(' + (w + 4) + ' -4) rotate(' + num(north) + ')' };
+    function northArrow(x, y, north, print) {
+        var attrs = { 'class': 'bgm-north', role: 'img', 'aria-label': 'North arrow', transform: 'translate(' + r3(x) + ' ' + r3(y) + ') rotate(' + num(north) + ')' };
         var arrow = { d: 'M0 -1.6L0.9 1.1L0 0.6L-0.9 1.1Z', 'class': 'bgm-north-arrow', 'vector-effect': 'non-scaling-stroke' };
         var letter = { x: 0, y: 3, 'font-size': 1.2, 'text-anchor': 'middle', 'class': 'bgm-north-text' };
         if (print) { arrow.fill = PRINT.scale; arrow.stroke = PRINT.scale; letter.fill = PRINT.scale; }
@@ -387,7 +387,7 @@
         if (!isFinite(b[0])) b = [0, 0, doc.grid.w, doc.grid.h];
         pad = pad || 0;
         // Room for the scale bar below and the north arrow beside it.
-        return [Math.max(-10, b[0] - pad), Math.max(-10, b[1] - pad), Math.min(doc.grid.w + 10, Math.max(b[2] + pad, 12)), Math.min(doc.grid.h + 10, Math.max(b[3] + pad, 0) + 3)];
+        return [Math.max(-10, b[0] - pad), Math.max(-10, b[1] - pad), Math.min(doc.grid.w + 10, Math.max(b[2] + pad, 12)), Math.min(doc.grid.h + 10, Math.max(b[3] + pad, 0) + 3.5)];
     }
 
     /**
@@ -437,8 +437,14 @@
             kids.push(n('g', { 'class': 'bgm-labels', 'data-kind': 'layer' }, labels));
         }
         if (o.scaleBar) {
-            kids.push(scaleBar(w, h, print));
-            kids.push(northArrow(w, doc.north || 0, print));
+            // The whole canvas: the bar sits under it and the arrow beside it. Cropped: both sit inside the frame's corners.
+            if (o.crop) {
+                kids.push(scaleBar(vb[0] + 1, vb[1] + vb[3] - 1.6, print));
+                kids.push(northArrow(vb[0] + vb[2] - 2.5, vb[1] + 2.5, doc.north || 0, print));
+            } else {
+                kids.push(scaleBar(0, h + 3, print));
+                kids.push(northArrow(w + 4, -4, doc.north || 0, print));
+            }
         }
         if (!o.omitUi) {
             var ui = uiNodes(doc, o);

@@ -25,6 +25,7 @@ $v = static fn(string $rel) => HTTP_TEMPLATE . 'default/' . $rel . '?v=' . filem
 <script src="<?= $v('script/battlegame-map/bgm-core.js') ?>"></script>
 <script src="<?= $v('script/battlegame-map/bgm-render.js') ?>"></script>
 <script src="<?= $v('script/battlegame-map/bgm-store.js') ?>"></script>
+<script src="<?= $v('script/battlegame-map/bgm-dialog.js') ?>"></script>
 <script src="<?= $v('script/battlegame-map/bgm-tools.js') ?>"></script>
 <script src="<?= $v('script/battlegame-map/bgm-export.js') ?>"></script>
 <script src="<?= $v('script/battlegame-map/bgm-editor.js') ?>"></script>
