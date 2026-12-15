@@ -188,6 +188,50 @@
         });
     }
 
+    // ---------------------------------------------------------------- "We played this" (people who can sign players in)
+
+    var playBox = document.getElementById('bgl-play');
+    if (playBox && cfg.csrf) {
+        post('play_parks', {}).then(function (r) {
+            if (!r || r.status !== 0 || !(r.parks || []).length) return;
+            var parks = r.parks;
+            playBox.hidden = false;
+            playBox.appendChild(el('span', 'bgl-play-label', 'We played this at'));
+            var sel = document.createElement('select');
+            sel.id = 'bgl-play-park';
+            sel.setAttribute('aria-label', 'Park');
+            parks.forEach(function (p) { var o = document.createElement('option'); o.value = String(p.id); o.textContent = p.name; sel.appendChild(o); });
+            var day = document.createElement('input');
+            day.type = 'date';
+            day.id = 'bgl-play-date';
+            day.setAttribute('aria-label', 'Day');
+            var now = new Date();
+            var pad = function (n) { return (n < 10 ? '0' : '') + n; };
+            var today = now.getFullYear() + '-' + pad(now.getMonth() + 1) + '-' + pad(now.getDate());
+            day.value = today; day.max = today;
+            var go = document.createElement('button');
+            go.type = 'button'; go.className = 'bgl-btn'; go.id = 'bgl-play-go'; go.textContent = 'Log it';
+            var msg = el('span', 'bgl-play-msg');
+            msg.setAttribute('role', 'status');
+            playBox.appendChild(sel); playBox.appendChild(day); playBox.appendChild(go); playBox.appendChild(msg);
+            go.addEventListener('click', function () {
+                go.disabled = true;
+                var f = { id: game.id, park_id: sel.value, date: day.value };
+                if (game.slug) f.slug = game.slug;
+                post('play_log', f).then(function (res) {
+                    go.disabled = false;
+                    if (res.status === 0) {
+                        msg.textContent = res.existing ? 'Already logged for that day.' : 'Logged.';
+                    } else if (res.csrf) {
+                        msg.textContent = 'Your session expired. Reload the page and try again.';
+                    } else {
+                        msg.textContent = res.error || 'Could not log it. Try again.';
+                    }
+                });
+            });
+        });
+    }
+
     // ---------------------------------------------------------------- moderation and history
 
     function el(tag, cls, text) {

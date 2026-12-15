@@ -186,6 +186,18 @@ Open any game you can see that has a map and press **Use at my field**. You must
    A site conflict never stops you adopting. The layout is marked **Needs review** until each conflict is fixed or ticked.
 5. **The tray.** Items that did not fit are not lost. The editor opens with a **To place** panel listing them: click one, then click the map, or drag it onto the map; it is refused with a reason if the spot is in a no-go zone or off the field. Anything the server had to leave out after your check (for example because the field was saved again) lands in the tray too, and a note lists labels that were left out. Press **Escape**, pick something from the palette or choose a tool to put an armed tray item down. **Discard the rest** empties the tray. The tray lives only in your browser tab: if you leave the page it is gone, and the layout is still valid without it.
 
+## Suggestions at sign-in
+
+On a park's attendance page, above the sign-in list, a closed panel called "Battle games for today's turnout" ranks games for the people signed in that day. Nothing is loaded until you open it, so signing people in is exactly as fast as before.
+
+- **The count.** It counts distinct players signed in at that park on that date. Event sign-ins, online sign-ins and rows without a player are left out. Type a number in "Playing" to override it (your override is remembered in this browser for that park and day); "Use the sign-in count" clears it. The panel re-reads the count when you come back to the tab, at most once every 10 seconds, and has a Refresh button. It never polls on a timer.
+- **Great fit, Fits, A stretch.** A game that states how many players it needs is checked against the count, including teams and odd numbers. Stretches are listed apart and labelled with why. Games that do not state a count are not guessed at: a "Doesn't say" link leads to the library.
+- **Filters.** The park's saved field rules (for example "No projectiles") start switched on and can be switched off. Pick a field if the park has several. Also: class mix (the panel says how many signed in as a class with spells), youth are playing, minutes left, props you have, and what kind of game.
+- **Recently played.** Games logged at this park in the last 14 days rank lower (and say so); 15 to 42 days ranks slightly lower. Games shared with the park, then its kingdom, and games with a map for the park's field rank a little higher.
+- **We played this.** People who can sign players in at the park (park and kingdom officers, admins) get a button on each game that logs it for that park and day, and an Undo on the same day. A game page has the same thing with a park and day picker. The log records the game, park, day, optional player count and the person who logged it. It never changes attendance. Only those officers can read the log, and a game they cannot see is listed as "A game you cannot see".
+
+Suggestions only read: they show counts and class names, never who signed in.
+
 ## Proposed What's New entry (for the maintainer)
 
 Not added to `orkui/whats_new_content.php` on purpose. Suggested text:

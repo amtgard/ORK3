@@ -198,7 +198,7 @@ class Controller_BattleGameAjax extends Controller
     public function play_parks($p = null)
     {
         $uid = $this->requireLogin();
-        $this->jsonOut($this->wireFromDomain($this->BattleGame->play_parks($uid)));
+        $this->jsonOut($this->wireFromDomain(['Status' => 0, 'Error' => '', 'Parks' => $this->BattleGame->play_parks($uid)]));
     }
 
     /** POST id, park_id, date, count?, layout_id?, slug?. Logs "we played this" (officers of the park). */

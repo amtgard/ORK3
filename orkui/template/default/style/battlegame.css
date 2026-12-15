@@ -295,3 +295,7 @@ html[data-theme="dark"] .bgl-btn-danger { color: #fda29b; border-color: #fda29b;
 	.bgl-suggest-actions .bgl-btn { flex: 1 1 100%; }
 }
 .bgl-btn-quiet { background: transparent; }
+.bgl-play { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 10px 0 0; }
+.bgl-play[hidden] { display: none; }
+.bgl-play select, .bgl-play input[type="date"] { min-height: 44px; padding: 6px 10px; border: 1px solid var(--ork-border-dark); border-radius: var(--ork-radius-md); background: var(--ork-card-bg); color: var(--ork-text); font: inherit; }
+.bgl-play-label { font-weight: var(--ork-font-weight-semibold); }

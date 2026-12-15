@@ -209,6 +209,10 @@ if ($hold !== null) :
 <?php endif; ?>
 				<button type="button" class="bgl-btn" id="bgl-print"><i class="fas fa-print" aria-hidden="true"></i> Print</button>
 			</div>
+<?php if ((int) ($g['play_count'] ?? 0) > 0) : ?>
+			<p class="bgl-hint" id="bgl-play-count">Played <?= (int) $g['play_count'] === 1 ? 'once' : (int) $g['play_count'] . ' times' ?> at parks.</p>
+<?php endif; ?>
+			<div class="bgl-play" id="bgl-play" hidden></div>
 		</header>
 
 <?php if (!empty($g['can_edit']) && !empty($BglConfig['share'])) :
