@@ -154,6 +154,7 @@ class BattleGamePlay
         if (!$this->exec('DELETE FROM ' . DB_PREFIX . 'battlegame_play WHERE play_id = ' . (int) $playId . ' AND logged_by = ' . (int) $uid)) {
             return $this->fail('Could not take that back.');
         }
+        class_exists('BattleGameFeatures', false) && BattleGameFeatures::fire('play_undone', ['play_id' => (int) $playId]);   // the one seam to the additions (hook)
         return $this->ok();
     }
 

@@ -123,7 +123,7 @@ final class BattleGameXFeedbackTest extends TestCase
         $this->assertSame(1, $x->feedback_summary(0, 999999999, null)['Status']);
     }
 
-    public function testATakenBackPlayLeavesAnOrphanThatTheSummaryIgnoresAndPlayUndoIsUnchanged(): void
+    public function testATakenBackPlayTakesItsFeedbackRowWithIt(): void
     {
         $x = new Model_BattleGameX();
         $g = $this->pub();
@@ -136,8 +136,12 @@ final class BattleGameXFeedbackTest extends TestCase
         // The library's own undo (today's plays only; the first row is today's).
         $this->assertSame(0, (new BattleGamePlay())->undo($this->o['parkOfficer'], $ids[0])['Status']);
         $orphan = (int) $this->pdo->query('SELECT COUNT(*) FROM ' . DB_PREFIX . 'battlegame_play_feedback WHERE play_id = ' . $ids[0])->fetchColumn();
-        $this->assertSame(1, $orphan, 'the orphan row is left (play_undo is not modified)');
-        $this->assertSame([], $x->feedback_summary(0, $g, null)['Summary'], 'now only two plays: too few, and the orphan is not counted');
+        $this->assertSame(0, $orphan, 'the play_undone hook deleted the entry (review m-2)');
+        $this->assertSame(2, (int) $this->pdo->query('SELECT COUNT(*) FROM ' . DB_PREFIX . 'battlegame_play_feedback WHERE play_id IN (' . implode(',', $ids) . ')')->fetchColumn(), 'the other two entries stay');
+        $this->assertSame([], $x->feedback_summary(0, $g, null)['Summary'], 'now only two plays: too few');
+        // An older orphan row (from before the hook) is still ignored by the reads.
+        $this->pdo->exec('INSERT INTO ' . DB_PREFIX . "battlegame_play_feedback (play_id, verdict, balanced, minutes, note, created_at, updated_at) VALUES ({$ids[0]}, 'worked', 'yes', 10, '', NOW(), NOW())");
+        $this->assertSame([], $x->feedback_summary(0, $g, null)['Summary'], 'an orphan is not counted');
         $this->assertSame(1, $x->feedback_mine($this->o['parkOfficer'], $ids[0])['Status'], 'the play is gone');
     }
 

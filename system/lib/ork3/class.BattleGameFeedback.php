@@ -2,8 +2,8 @@
 
 /**
  * BattleGameFeedback — CA-07: structured after-game feedback on a logged play (ork_battlegame_play_feedback, db-migrations/2026-12-15g).
- * READS ork_battlegame_play, never alters it; a deleted play (the library's play_undo) leaves an orphan row that every read here ignores
- * (it joins on the play). Cuttable with CA-07. Envelope as README 5.3: Status 0 ok; 1 bad request or not found; 3 not allowed.
+ * READS ork_battlegame_play, never alters it; when a play is taken back (the library's play_undo) the `play_undone` hook
+ * (BattleGameFeatures::fire) deletes its entry here, and any older orphan row is ignored by every read (they join on the play). Cuttable with CA-07. Envelope as README 5.3: Status 0 ok; 1 bad request or not found; 3 not allowed.
  *
  * Privacy: only the person who logged a play writes or reads its entry (`mine`, note included). Everyone who may see the game gets
  * aggregates only (`summary`), and only from 3 plays with feedback up; a note never leaves `mine`.
@@ -30,6 +30,18 @@ class BattleGameFeedback
     private function game(): BattleGame
     {
         return $this->game ??= new BattleGame();
+    }
+
+    /**
+     * Hook `play_undone` (BattleGameFeatures::hooks): the play is gone, so its entry goes too and a reused play id can never pick it up.
+     * Runs whether or not the addition is switched on; a database without the CA-07 table just fails the statement quietly.
+     */
+    public static function onPlayUndone(array $ctx): void
+    {
+        $playId = (int) ($ctx['play_id'] ?? 0);
+        if ($playId > 0) {
+            (new self())->exec('DELETE FROM ' . DB_PREFIX . 'battlegame_play_feedback WHERE play_id = ' . $playId);
+        }
     }
 
     // -----------------------------------------------------------------------

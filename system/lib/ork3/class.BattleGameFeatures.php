@@ -134,6 +134,33 @@ class BattleGameFeatures
     }
 
     /**
+     * Server hooks of the additions: hook => list<callable(array $ctx): void>. A hook is data hygiene, not display, so it is registered
+     * whether or not the addition's flag is on (an off addition can still hold rows). One delimited block per addition.
+     *
+     * @return array<string, list<callable>>
+     */
+    public static function hooks(): array
+    {
+        $h = [];
+        // ---- CA-07 feedback ----
+        $h['play_undone'][] = [BattleGameFeedback::class, 'onPlayUndone'];
+        // ---- end CA-07 ----
+        return $h;
+    }
+
+    /** Run every handler of a hook; a handler that throws is skipped (an addition must never break a core action). */
+    public static function fire(string $hook, array $ctx): void
+    {
+        foreach (self::hooks()[$hook] ?? [] as $fn) {
+            try {
+                $fn($ctx);
+            } catch (Throwable $e) {
+                // ignored on purpose
+            }
+        }
+    }
+
+    /**
      * Enabled additions' client scripts for a page (`game_view`, `game_edit`, `library` or `suggest`): list<{name, src, css?}>. The
      * addresses are absolute on this site (HTTP_TEMPLATE) and cache-busted with the file's mtime.
      *

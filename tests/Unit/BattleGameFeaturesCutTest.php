@@ -175,12 +175,18 @@ final class BattleGameFeaturesCutTest extends TestCase
                 continue;
             }
             $src = (string) file_get_contents(self::root() . $rel);
-            // Comments may explain the seam; code may not use it, except the two named seams below.
+            // Comments may explain the seam; code may not use it, except the named seams below.
             $code = preg_replace('~^\s*(//|\*|/\*).*$~m', '', $src);
             if ($rel === 'system/lib/ork3/class.BattleGame.php') {
                 $lines = array_filter(explode("\n", $code), static fn($l) => preg_match('/BattleGameFeatures|BattleGameX|BGL_CA_/', $l) === 1);
                 $this->assertCount(1, $lines, 'the one seam in the core domain: addonScripts()');
                 $this->assertStringContainsString("class_exists('BattleGameFeatures', false) ? BattleGameFeatures::clientAddons(\$page) : []", $code);
+                continue;
+            }
+            if ($rel === 'system/lib/ork3/class.BattleGamePlay.php') {
+                $lines = array_filter(explode("\n", $code), static fn($l) => preg_match('/BattleGameFeatures|BattleGameX|BGL_CA_/', $l) === 1);
+                $this->assertCount(1, $lines, 'the one seam in the play log: the play_undone hook');
+                $this->assertStringContainsString("class_exists('BattleGameFeatures', false) && BattleGameFeatures::fire('play_undone'", $code);
                 continue;
             }
             if (preg_match('#^config\.#', $rel) || preg_match('#^docs/#', $rel)) {

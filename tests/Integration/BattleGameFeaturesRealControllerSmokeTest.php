@@ -58,6 +58,8 @@ final class BattleGameFeaturesRealControllerSmokeTest extends TestCase
             $this->pdo->exec("DELETE i FROM {$p}battlegame_collection_item i JOIN {$p}battlegame_collection c ON c.collection_id = i.collection_id WHERE c.owner_mundane_id IN ($owners)");
             $this->pdo->exec("DELETE FROM {$p}battlegame_collection WHERE owner_mundane_id IN ($owners)");
             $this->pdo->exec("DELETE f FROM {$p}battlegame_play_feedback f JOIN {$p}battlegame_play pl ON pl.play_id = f.play_id WHERE pl.logged_by IN ($owners)");
+            // Feedback rows made through the actions (note 'BGLTEST ...') whose play the destructive wave already undid, plus any older orphan.
+            $this->pdo->exec("DELETE FROM {$p}battlegame_play_feedback WHERE note LIKE 'BGLTEST%' OR play_id NOT IN (SELECT play_id FROM {$p}battlegame_play)");
             $this->pdo->exec("DELETE FROM {$p}battlegame_play WHERE logged_by IN ($owners)");
             $this->pdo->exec("DELETE FROM {$p}battlegame_park_kit WHERE updated_by IN ($owners)");
             $this->pdo->exec("DELETE FROM {$p}battlegame_pitch WHERE updated_by IN ($owners)");
