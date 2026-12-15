@@ -1,0 +1,130 @@
+# Battle Game Library: hand-off
+
+For the owner, on return. Branch `feature/battle-game-library`. Nothing here is deployed, no PR is open, and no production config was touched.
+
+## 1. In one minute
+
+- The library is built through phase 9 (wave A of the creative additions). Phase 10 is only an outline and was not built.
+- The core library (phases 1 to 8) is on whenever `BGL_ENABLED` is on. The ten creative additions (CA-01 to CA-10) ship **off** in `config.dist.php`; switch each on by editing its `BGL_CA_*` line in `config.php`.
+- A late review found one blocker: every creative Ajax action fataled on a real server because a controller never loaded its model. It is fixed, and a new test now runs every battle game route and action through the real constructors in child processes. That test found nothing else wrong in phases 1 to 9.
+- Not verified by me, because they need the docker stack, production data or your eyes: the Playwright specs, the real DOMPurify CDN load, the production `EXPLAIN`, the migrations on the docker databases, caster class names against real `ork_class` rows, dark theme and 390px by eye, toolbar icons with Font Awesome.
+
+## 2. What is built, per phase
+
+Base is `c43192f` (merge-base with `origin/master`); the branch has 109 commits since. Commit boundaries below are first to last commit of each phase (`git log <first>^..<last>`).
+
+| Phase | What it gives you | Commits |
+|---|---|---|
+| 1 Write and keep | Create, edit, view, delete a battle game as a private draft: a structured form (core fields, teams, roles, objectives, props, restrictions, variants, credits, modes, purposes, tags), a read view, "My games", nav entry, kill switch `BGL_ENABLED`. | `10da2b2` to `4f94b18` |
+| 2 Share and browse | Visibility (private, park, kingdom, public, share link), the library page with tabs, search and filters, "best fit for N players", profanity check, `noindex`, the guide. **First release point.** | `4f321c5` to `5df52a5` |
+| 3 Copy and save | Copy with lineage and credit, saves and the Saved tab, sort by copies and saves, print. | `5275afb` to `8057021` |
+| 4 Moderation | Officer unshare and release, admin remove and restore, hold banner, activity history. | `c497482` to `013f840` |
+| 5 Field bases | Drawn field bases (a map editor on a grid: bounds, no-go areas, features), versions, sharing, clone, transfer, SVG/PNG/print export. | `4e33938` to `1f3ebb5` |
+| 6 Layouts | A game's layout drawn on a field base, pinned to a base version, site rules and conflicts, true-scale print. | `c634e92` to `b692f34` |
+| 7 Use at my field | Fit check of a game's layouts against one of your fields, and adopt a layout onto it. | `14c6e91` to `7945bbd` |
+| 8 Suggestions | "Battle games for today" panel on the attendance page (headcount, class mix, recency), the play log ("We played this"). | `0693047` to `0f729a0` |
+| 9 Creative wave A | The frame (flags, slots, shared controllers) and CA-01 card, CA-02 pitch, CA-03 surprise me, CA-04 runner, CA-05 game-day plan, CA-06 collections, CA-07 feedback, CA-08 design hints, CA-09 park prop kit, CA-10 export. | `9420ada` to `c8162b6` |
+| Final pass | Review blocker B1, the real-constructor smoke harness, and the fixes in section 8. | `dda4d2b` to HEAD |
+
+Per-phase review findings and what was done about them are in `...-review-phase-*.md` and `...-build-notes.md`. Every deviation from the spec has a row (D1 to D84) in the README.
+
+## 3. Run it locally
+
+1. MariaDB on `127.0.0.1:19307` (login `ork`/`secret`, test DB `ork_test`). If it is down: `mariadbd --user=mysql --port=19307 --bind-address=127.0.0.1 &`, then `OPTIMIZE TABLE ork_battlegame; OPTIMIZE TABLE ork_battlegame_field;`.
+2. Apply the migrations (section 4) to `ork_test`.
+3. Unit: `ENVIRONMENT=TEST php vendor/bin/phpunit -c phpunit.xml.dist --no-coverage --filter 'BattleGame|AttendanceParkLazy' tests/Unit`
+4. Integration, additions on and off: the same command on `tests/Integration`, and again with `BGL_CA_OFF=1` in front. Run `tests/Unit` and `tests/Integration` in separate processes (some class names exist in both).
+5. JS: `npm run test:js`.
+6. The smoke test alone: `... --filter BattleGameFeaturesRealControllerSmokeTest tests/Integration` (about a minute; `BGL_SMOKE_DUMP=/some/file` writes one line per request).
+7. Playwright (needs the docker stack at `127.0.0.1:19080` and the seeded local accounts): `tests/e2e/battle-game-library.spec.ts`. Never run by me.
+
+## 4. Migrations, in order
+
+All are idempotent DDL (`CREATE TABLE IF NOT EXISTS` / `ADD COLUMN IF NOT EXISTS`), classified **S, render full** in `tools/ork-db/manifests/migration-classification.json5`. Each has a DROP block at the end for a rollback.
+
+| # | File | Adds | Needed by |
+|---|---|---|---|
+| 1 | `2026-12-14-battle-game-library.sql` | 16 tables: games and child rows, saves, activity | Phases 1 to 4 (the library) |
+| 2 | `2026-12-14b-battle-game-fields.sql` | field, field version, field rule tables | Phase 5 |
+| 3 | `2026-12-15-battle-game-field-rev.sql` | `ork_battlegame_field.rev` | Phase 5 |
+| 4 | `2026-12-15b-battle-game-layouts.sql` | layouts and the site-rule roll-up | Phase 6 |
+| 5 | `2026-12-15c-battle-game-plays.sql` | play log | Phase 8 |
+| 6 | `2026-12-15d-battle-game-ca-narrate.sql` | pitch table | CA-02 |
+| 7 | `2026-12-15e-battle-game-ca-plan.sql` | plan and plan item | CA-05 |
+| 8 | `2026-12-15f-battle-game-ca-collections.sql` | collection and collection item | CA-06 |
+| 9 | `2026-12-15g-battle-game-ca-feedback.sql` | play feedback | CA-07 |
+| 10 | `2026-12-15h-battle-game-ca-kit.sql` | park prop kit | CA-09 |
+
+CA-01, 03, 04, 08 and 10 have no tables. Apply 1 to 5 before the library is used; 6 to 10 can run ahead of their switches.
+
+## 5. Config flags and what ships off
+
+In `config.dist.php`:
+
+- `BGL_ENABLED` is **true** (the whole library). An install whose `config.php` predates it keeps the feature on. Set it false to hide everything (the nav entry, pages and endpoints).
+- `BGL_CA_CARD`, `_NARRATE`, `_RANDOM`, `_RUNNER`, `_PLAN`, `_COLLECTIONS`, `_FEEDBACK`, `_HINTS`, `_KIT`, `_EXPORT` are all **false**. They are on in `config.dev.php` and `config.test.php` (and `BGL_CA_OFF=1` turns them off there for the test runs). An addition that is off is invisible: pages "Not found.", endpoints "Not available.", no script loads. With all off the core pages are byte-identical to the pre-phase-9 tree.
+- To switch one on: change its line in `config.php`, restart `ork3-php8-app`, open the page it adds. To switch off, set false and restart.
+- To remove one for good, follow README section 5.15.
+
+## 6. Deployment checklist
+
+1. Apply migrations 1 to 5 (and 6 to 10 for any addition you will switch on) to the docker `ork` and `ork_test` databases (`docker exec ... mariadb ... < db-migrations/<file>.sql`), then `docker restart ork3-php8-app` so PHP picks up new classes and config.
+2. FULLTEXT: library search uses a FULLTEXT index on the game table. Check `innodb_ft_min_token_size` and the stopword list on the docker server (short words like "ring" may not match as expected). `OPTIMIZE TABLE ork_battlegame` after a bulk load rebuilds it.
+3. **Production `EXPLAIN`** of the attendance headcount query (`BattleGame::headcountSql`, public so you can print it). It must use `(date, park_id, ...)` on `ork_attendance`. Locally it does; run it on production-sized data.
+4. **Caster class names.** The class-mix line counts `BattleGameCatalog::CASTER_CLASS_NAMES = Bard, Druid, Healer, Wizard` against `ork_class.name` (lower-cased). The local `ork_class` table is empty, so this was never checked against real rows. Compare with `SELECT name FROM ork_class WHERE active = 1`.
+5. **DOMPurify.** The pitch (CA-02) is shown through DOMPurify loaded from a CDN; with no DOMPurify the pitch HTML is not inserted (it fails closed). Load it once on the real network, or self-host it.
+6. Run the Playwright specs against the docker stack with the seeded accounts (`Emily_BH`, `Dex_FF`, `Carter_EtH`, `loulee`, `admin`, password `password`, local only).
+7. Look at the pages by eye: dark theme and 390px wide (library, game page, edit form, map editor, card, runner, plans, kit). Headless checks cover markup and overflow, not colour.
+8. Check the toolbar icons render with the real Font Awesome (the map editor and several buttons use `fas fa-*` names I could not see drawn).
+9. Smoke the live site after deploy with the harness idea in mind: load `BattleGame/index`, a game, `BattleGame/fields`, and, with additions on, `BattleGameX/card/<id>`, and `grep -ci 'warning\|fatal'` the output.
+10. Optionally add the What's New entry proposed at the end of `docs/battle-game-library-guide.md` (not added on purpose).
+
+## 7. Assumptions to confirm
+
+The spec's open questions (Q1 to Q37) were answered with defaults so the build could proceed. The ones that matter most, and the default taken:
+
+| Q | Default taken | Confirm |
+|---|---|---|
+| Q2 | Every logged-in, non-suspended player may create games. | Or officers only? |
+| Q3 | **A game belongs to a person.** Field bases may be owned by a person, park or kingdom. | Large to change later: officers cannot edit a member's game; there is no hand-over story. |
+| Q4 | "Share with my park or kingdom" means the owner's home park and kingdom, snapshotted when shared. | |
+| Q5 | Public and link games are readable signed out; park and kingdom games need a login. | |
+| Q6, Q7, Q8 | No moderation beyond admins and officers' unshare; no report button; copies cannot be forbidden and are not kept in sync. | |
+| Q12 | "Officer" means `AUTH_CREATE` on the park or kingdom (as surveys do). | |
+| Q13 | Maximum field 120 x 120 cells (600 x 600 ft). | |
+| Q18, Q28, Q32 | Thresholds are guesses in one constants block (`BattleGameCatalog::LIMITS`): 50 ft spawn spacing, 20% imbalance, 100 sq ft a player, 70% fit, stretch `max(2, 15%)`, recently played 14 and 42 days. A reeve should look at them. | |
+| Q23 | ORK admins do **not** read private games or fields through the UI. | A privacy decision. |
+| Q24 | An unset suitability switch counts as unknown, not "probably fine". | |
+| Q31 | The headcount is distinct players signed in at that park that day (not online, not at an event); reeves counted unless unticked. | |
+| Q33 | That park's officers see that it played a game; everyone else sees a bare count. | |
+| Q34 | "Youth present" is a manual toggle (ORK has no dependable age field). | |
+| Q36 | Wave A additions ship off until you switch them on. | |
+| Q37 | The suggestions panel is on `Attendance/park` only, not the newer park profile page. | |
+
+Other defaults chosen during the build (see the D rows): plan items and collection limits (50 plans, 20 games a plan, 50 collections, 100 games each, notes 200 characters), feedback shows only after 3 plays with a tap, runner state lives in the browser only, pitch text 5000 characters.
+
+## 8. Known gaps and deferred work
+
+**From the final pass (details in build-notes "Final pass"):**
+
+- Spec 17.3 wave A items not built: the card's "In short" pitch (it would couple CA-01 to CA-02), the runner's "Shattered" pool state and Domination countdown, a plan run sheet that concatenates the cards (it links them).
+- A private game's pitch text is word-checked when saved shared or linked, not when the game is later made public (the core publish path has no hook). The same is true of layout text (carried from phase 6).
+- Held games read slightly differently for the holding officer across pitch/card (visible) and feedback/export (not found) (N1, left alone on purpose).
+- Addon script URLs must be on the page's own origin (N6); this breaks only if `HTTP_TEMPLATE` points at another host.
+- Plan changeover check treats game 1 as having no setup (N5).
+
+**Earlier deferrals still open:** phase 8 "recently played" list and kingdom-officer park pick (D59); map editor gaps (red drop ghost, `snapToElements`, canvas and mask controls on free-grid layouts, bell glyph, rebase not drawn); Phase 10 not built.
+
+**Phase 10 (not built):** `...-phase-10-creative-wave-b.md` is an outline of CA-11 to CA-23, each its own small build behind its own flag: team maker (11), secret-assignment dealer (12), featured shelf (13), report a game (14), lineage tree (15), designer stats (16), change history and revert (17), follow a game (18), modifier games (19), glossary pop-ups (20), import (21), class-mix warnings (22), rotation scheduler (23). The outline suggests starting with 13 and 14, then 11 and 12. CA-17 and CA-18 need a server-side `game_saved` hook point that the frame does not have yet. Nothing in it is marked must or should, so none was built. Ideas that stay ideas are CA-24 to CA-31 (league mode, quest-night planner, campaign planner, free-text reviews, kingdom review queue, localised strings, seasonal tags, live scoreboard).
+
+## 9. The unit-suite baseline
+
+`--testsuite unit` shows **6 errors and 23 failures** in the last run on this branch (2456 tests, 14 skipped), **none of them battle game tests** (the failing classes are `PlayerScrollRecipientsTest`, `SessionCapTest`, `ModelEventMergeSeamTest`, `AwardOptionGroupsTest`, `AuthorizeClientLabelTest`, `AuthorizationWhoAmITest`, `EventEmbedTest`, `AttendanceDatesTest`, `SurveyResultsPairwiseTableCssTest`, `ScrolleryPrintDecisionTest`, `ScrollExcludedAwardsTest`). Earlier in the build the same suite showed 6 errors and 34 failures; the build-notes ("Unit suite drift") compare the whole unit suite against the base commit `33714e6` in a scratch worktree on the same local database: the base had 6 errors and 35 failures and this branch's failing names were a subset of the base's. They fail for lack of seed data in the schema-only local database (no class rows, no award catalogue, no login accounts) and one file-mtime test, so the count moves with what the local database holds. The battle game filter (`--filter 'BattleGame|AttendanceParkLazy'`) is clean in both directories, with the additions on and off.
+
+## 10. Test counts at hand-off
+
+- Unit, `--filter 'BattleGame|AttendanceParkLazy'`: 833 tests, OK, with the additions on and with `BGL_CA_OFF=1`.
+- Integration, same filter: 421 tests, OK, on and off (15 more than before the final pass: the smoke class has 8 tests, the other 8 are regression tests).
+- `npm run test:js`: 692 pass, 0 fail.
+- `--testsuite unit`: 2456 tests, 6 errors, 23 failures, none battle game (section 9).
+- Headless Chrome (Chrome with Playwright against `php -S` serving the repo with `ENVIRONMENT=TEST`): the card "Played as" and "Layout" forms and the runner "Mode" form were submitted and each landed back on its own page with the chosen option in the query string.

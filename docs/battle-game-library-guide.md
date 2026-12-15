@@ -223,6 +223,10 @@ Ten optional additions sit on top of the library. Each has its own switch in `co
 3. Restart the app container (`ork3-php8-app`) so PHP reads the new config.
 4. Open the page the addition adds and check it. To turn it off, set the line back to `false` and restart; nothing needs to be dropped.
 
+### Removing an addition for good
+
+Turning one off is enough for most people. To delete one from the code (its files, its blocks in the four shared files, its entry in the cut test's manifest, its flag line, and its migration and classification line), follow the checklist in `docs/superpowers/plans/2026-12-14-battle-game-library-README.md`, section 5.15. The tests in `BattleGameFeaturesCutTest` fail if anything left behind still names the removed addition.
+
 Order does not matter: each addition works on its own. Collections, the kit and export read what a signed-in or signed-out visitor could already see and add no new way to reach a hidden game.
 
 ## Proposed What's New entry (for the maintainer)

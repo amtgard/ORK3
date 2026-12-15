@@ -460,3 +460,52 @@ Known gaps:
 - Phase 10 is an outline table with no must or should marks, so nothing from it was built.
 
 Opus reviewer: removal cleanliness (cut test plus one hand cut), flag-off byte identity of the three core pages, hidden-equals-missing for collections members and for export, collections owner-save keeping unseen members, feedback privacy (notes only for the author, summary hidden below three plays, a taken-back play drops out), kit authorisation (`mayLogAt`, signed-in reads) and the 60-row limit, export stripping (owner, slug, counts, private base names) and headers (`attachment`, `noindex`, no-store), and XSS (all client strings via `textContent`, template JSON with the `JSON_HEX_*` flags).
+
+## Final pass (after the phase 9 review)
+
+Commits are prefixed `Battle games:`; see `git log c77ad17..HEAD`. README rows D80 to D84 and section 5.15 (cut checklist) record the deviations.
+
+### What was found and fixed
+
+- **B1 (blocker).** `Controller_BattleGameXAjax` never loaded `Model_BattleGameX`, so every action fataled on a real server. Fixed in the constructor.
+- **The smoke harness.** `tests/Support/bgl_controller_driver.php` plus `tests/Integration/BattleGameFeaturesRealControllerSmokeTest.php` (the `Features` name keeps the cut scan treating it as frame-level). Child process per request, dispatched like `orkui/index.php` with the real constructor, the real action and the real `view()`. It runs every public page route and Ajax action of `BattleGame`, `BattleGameAjax`, `BattleGameX` and `BattleGameXAjax`, for signed-out, player, owner, officer and admin viewers, with the additions on and with `BGL_CA_OFF=1`, plus parameterless, array-valued, over-long and token-less variants. It checks exit code, fatals, uncaught throwables, PHP warnings and notices (any file), diagnostic text in output, a JSON envelope with status 0, 1, 3 or 5 (Ajax) or HTTP 200/302/404 (pages), that every `BattleGame*.tpl` rendered, and that the attendance page carries its panel. `BGL_SMOKE_DUMP=/path` writes one line per request. With the B1 fix reverted it reports 222 of 587 requests not sane, so it does detect the class of bug.
+- **Result of the harness over phases 1 to 9: B1 was the only real-server fatal.** No other fatal, uncaught throwable or PHP warning from battle game code in any phase, with the additions on or off. (Earlier phases' tests did build `Controller_BattleGame` and `Controller_BattleGameAjax` through their constructors or reflection; the harness now covers all four the same way.) Not covered: a real web server and session cookie, `HEAD` requests, the real theme assets and anything that needs the browser.
+- **I1.** The card "Played as" and "Layout" forms and the runner "Mode" form dropped `Route` (a GET submit replaces the query string). Each now has a hidden `Route` and an action without a query string. Verified by a test that reads each form from the real rendered page, builds what a browser would request and dispatches it (it lands on the same template); also submitted in headless Chrome against `php -S` (see "Headless Chrome check" below).
+- **I2.** A plan is shared only with the owner's home park or a park they may log plays at; shared titles and every item note are profanity-checked (create, update raising sharing, items save).
+- **I3.** Runner undo reverses counters only (`countersOf`, `undoTo`); only counter changes enter the history, so a pause or a phase change is not an undo step.
+- **I4.** `restore` checks the type of every field; the UI forgets an unreadable stored run and starts fresh with a note.
+- **M1 to M3.** Profanity checks on shared pitch and teach text, shared collection item notes (save, raising sharing, making a link) and kit notes.
+- **M4.** The feedback threshold counts only entries with a tap.
+- **M5.** `export` is in `ROUTES` inside a CA-10 block.
+- **M6.** The game page calls the `play_logged` slot from `battlegame-view.js`; the `fetch` wrap and `isPlayLog` are gone (D80). The one core edit is a no-op without a registry.
+- **M7.** The runner saves on actions, phase changes, alerts and when the page is hidden (not on idle ticks) and follows another tab through the `storage` event.
+- **M8.** Library random reads a random window of 100 rows across the whole result when there are more than 100.
+- **M9, M10.** Guide corrected (QR, teach text, pool hint, and the changed plan, runner and random behaviour); README 5.15 is the cut checklist (files, delimited blocks, the manifest in `BattleGameFeaturesCutTest`, the `FLAGS` row, the migration and its classification line, config flags); the plan's card link needs the `card` route as well as the flag.
+- **Nits fixed:** N2 (feedback refused on a game the logger can no longer see), N4 (collection members are read with the viewer's own rules), N7 (export drops a credit's kingdom and park ids; team and objective ids stay because rows refer to them).
+
+### Headless Chrome check (I1)
+
+Fixture data was made in `ork_test`, the repo was served with `php -S 127.0.0.1:18777 -t .` (`ENVIRONMENT=TEST`, the Memcached stub preloaded), and Chrome (Playwright, 390px) selected the last option in each form and pressed the submit button: the card "Played as" form went to `index.php?Route=BattleGameX%2Fcard%2F<id>&mode=ditch&layout=<id>`, the card "Layout" form to `...&layout=<id>`, the runner "Mode" form to `index.php?Route=BattleGameX%2Frun%2F<id>&mode=ditch`; each page rendered again. Fixture rows and the server were removed afterwards.
+
+### Verification at the end of the pass
+
+- Unit `--filter 'BattleGame|AttendanceParkLazy'`: 833 OK on and off (`BGL_CA_OFF=1`). Integration, same filter: 421 OK on and off (the smoke class takes about a minute of that). `npm run test:js`: 692 pass. `--testsuite unit`: 2456 tests, 6 errors, 23 failures, none battle game (the baseline; see the handoff, section 9).
+- A leak found on the way: a test whose `setUp` throws never runs `tearDown`, so the org rows of a failing fixture stayed in `ork_test`. The smoke class now cleans up before rethrowing; the 11 leaked sets from my own failed runs were removed by `BGLTEST` prefix.
+
+### Nits skipped, with reasons
+
+- **N1** (held games: pitch and card use `mayReadHeld`, feedback summary and export use `canView`): the only person affected is the holding officer, and widening the other two would widen what "hidden equals missing" means. Left as is; a deliberate rule is for the owner to pick.
+- **N3** (`pitch_get` returns the raw pitch to every viewer): a test pins it, and the rendered text is already public to the same viewers, so nothing is disclosed.
+- **N5** (plan check does not list the first game's props as setup): whether game 1 counts as a changeover is a product question, not a clear bug.
+- **N6** (`safeSrc` accepts addon URLs only on the page origin): `HTTP_TEMPLATE` pointing at another host cannot be checked here; it would need the config value passed to the script.
+
+### Spec 17.3 wave A gaps (deferred, not built)
+
+- the card has no CA-02 "In short" pitch: a card that reads CA-02 would couple two additions and break the one-way rule (a card server slot would be the way);
+- the runner has no "Shattered" pool state and no Domination "all points held" countdown;
+- the plan run sheet lists links instead of concatenating the cards.
+
+### Gaps that remain
+
+- A private game's pitch text is checked when it is saved shared or linked, not when the game is later made public (the core `setVisibility` has no hook; the same holds for layout text, as before).
+- Playwright specs, the real DOMPurify CDN load, production `EXPLAIN` of the headcount query, the migrations on the docker databases and the caster class names against real `ork_class` rows are still unverified (they need the docker stack or production).
