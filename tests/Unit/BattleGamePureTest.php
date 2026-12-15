@@ -283,7 +283,7 @@ final class BattleGamePureTest extends TestCase
             $this->assertNull($this->callPrivate('decideCsrf', [$act, 5, $token, $token]), $act . ' with the token');
         }
         // Every layout action that changes state needs the token (phase 6).
-        foreach (['layout_create', 'layout_save', 'layout_rebase', 'layout_dismiss_rebase', 'layout_rename', 'layout_reorder', 'layout_delete', 'layout_ack'] as $act) {
+        foreach (['layout_create', 'layout_save', 'layout_rebase', 'layout_dismiss_rebase', 'layout_rename', 'layout_reorder', 'layout_delete', 'layout_ack', 'layout_adopt'] as $act) {
             $this->assertSame(3, $this->callPrivate('decideCsrf', [$act, 5, null, $token])['status'], $act);
             $this->assertNull($this->callPrivate('decideCsrf', [$act, 5, $token, $token]), $act . ' with the token');
         }
@@ -334,7 +334,7 @@ final class BattleGamePureTest extends TestCase
             array_filter((new ReflectionClass($this->ajax()))->getMethods(ReflectionMethod::IS_PUBLIC), static fn($m) => $m->getDeclaringClass()->getName() === Controller_BattleGameAjax::class)
         );
         sort($public);
-        $this->assertSame(['__construct', 'activity', 'copy', 'create', 'delete', 'field_clone', 'field_create', 'field_delete', 'field_get', 'field_list', 'field_meta', 'field_owners', 'field_rules', 'field_save', 'field_share_link', 'field_transfer', 'field_visibility', 'get', 'layout_ack', 'layout_create', 'layout_delete', 'layout_dismiss_rebase', 'layout_list', 'layout_rebase', 'layout_rebase_preview', 'layout_rename', 'layout_reorder', 'layout_save', 'preview_md', 'release', 'remove', 'restore', 'save', 'search', 'set_visibility', 'share_link', 'tags', 'unsave', 'unshare', 'update'], $public);
+        $this->assertSame(['__construct', 'activity', 'copy', 'create', 'delete', 'field_clone', 'field_create', 'field_delete', 'field_get', 'field_list', 'field_meta', 'field_owners', 'field_rules', 'field_save', 'field_share_link', 'field_transfer', 'field_visibility', 'get', 'layout_ack', 'layout_adopt', 'layout_create', 'layout_delete', 'layout_dismiss_rebase', 'layout_list', 'layout_rebase', 'layout_rebase_preview', 'layout_rename', 'layout_reorder', 'layout_save', 'preview_md', 'release', 'remove', 'restore', 'save', 'search', 'set_visibility', 'share_link', 'tags', 'unsave', 'unshare', 'update'], $public);
     }
 
     public function testCreditLine(): void

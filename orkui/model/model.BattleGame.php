@@ -223,6 +223,11 @@ class Model_BattleGame extends Model
         return $this->layouts()->create($gameId, $uid, $name, $kind, $baseFieldId, $grid, $variantId);
     }
 
+    public function layout_adopt(int $gameId, int $layoutId, int $uid, int $fieldId, array $t, array $tray, ?string $slug, array $acks): array
+    {
+        return $this->layouts()->adopt($gameId, $layoutId, $uid, $fieldId, $t, $tray, $slug, $acks);
+    }
+
     public function layout_save(int $id, int $uid, string $rawDoc, int $loadedRev): array
     {
         return $this->layouts()->saveDoc($id, $uid, $rawDoc, $loadedRev);

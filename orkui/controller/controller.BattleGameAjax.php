@@ -226,6 +226,7 @@ class Controller_BattleGameAjax extends Controller
     private function copyBody(int $uid): array
     {
         $body = $this->wireFromDomain($this->BattleGame->copy((int) ($_POST['id'] ?? 0), $uid, $this->slugField()));
+        unset($body['maps']);   // the id maps are for adopt; a plain copy does not publish them
         if (($body['status'] ?? 1) === 0) {
             $body['url'] = (defined('UIR') ? UIR : 'index.php?Route=') . 'BattleGame/edit/' . (int) $body['id'];
         }
@@ -661,6 +662,38 @@ class Controller_BattleGameAjax extends Controller
         $name    = is_string($_POST['name'] ?? null) ? $_POST['name'] : '';
         $kind    = is_string($_POST['kind'] ?? null) ? $_POST['kind'] : 'site';
         return $this->wireFromDomain($this->BattleGame->layout_create((int) ($_POST['game_id'] ?? 0), $uid, $name, $kind, $base, $grid ?: null, $variant));
+    }
+
+    /**
+     * POST game_id, layout_id, slug?, field_id, transform (JSON {rot, mirror, dx, dy}), tray (JSON list of element ids), acks (JSON list of rule keys).
+     * Uses a layout at one of the caller's fields: the caller's own game gains a layout, anyone else's game is copied with just that layout.
+     */
+    public function layout_adopt($p = null)
+    {
+        $this->jsonOut($this->layoutAdoptBody($this->requireLogin()));
+    }
+
+    private function layoutAdoptBody(int $uid): array
+    {
+        [$t, $bad] = $this->jsonListOrError('transform', 512);
+        if ($bad !== null) {
+            return $bad;
+        }
+        [$tray, $bad] = $this->jsonListOrError('tray', 8192);
+        if ($bad !== null) {
+            return $bad;
+        }
+        [$acks, $bad] = $this->jsonListOrError('acks', 2048);
+        if ($bad !== null) {
+            return $bad;
+        }
+        $r = $this->BattleGame->layout_adopt((int) ($_POST['game_id'] ?? 0), (int) ($_POST['layout_id'] ?? 0), $uid, (int) ($_POST['field_id'] ?? 0), $t, array_values($tray), $this->slugField(), array_values($acks));
+        $body = $this->wireFromDomain($r);
+        if (isset($body['maps']) && is_array($body['maps'])) {
+            // id => id maps must stay JSON objects even when empty.
+            $body['maps'] = array_map(static fn($m) => (object) $m, $body['maps']);
+        }
+        return $body;
     }
 
     /** POST id, rev, doc (JSON string). */

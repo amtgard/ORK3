@@ -1565,10 +1565,16 @@ class BattleGame
      * references remapped to the copy's own rows, lineage (parent and root), the original credits, and
      * the root's copy_count. One transaction.
      *
-     * @return array Status, Id | Status 1 not found or a limit | Status 3 read-only or signed out
+     * $opts (phase 7): `with_layouts` (default true) false copies no site layouts, and `in_transaction` true lets the caller own the
+     * transaction (copy neither starts nor commits one; every failure still returns a refusal and the caller must roll back).
+     * `Maps` is the old to new id map of teams, objectives and zones.
+     *
+     * @return array Status, Id, Maps | Status 1 not found or a limit | Status 3 read-only or signed out
      */
-    public function copy(int $gameId, int $uid, ?string $slug = null): array
+    public function copy(int $gameId, int $uid, ?string $slug = null, array $opts = []): array
     {
+        $withLayouts = !array_key_exists('with_layouts', $opts) || (bool) $opts['with_layouts'];
+        $inTx        = !empty($opts['in_transaction']);
         if (!self::enabled()) {
             return $this->fail('Not available.');
         }
@@ -1590,7 +1596,7 @@ class BattleGame
         if (($refusal = $this->createLimitRefusal($uid)) !== null) {
             return $refusal;
         }
-        if (!$this->exec('START TRANSACTION')) {
+        if (!$inTx && !$this->exec('START TRANSACTION')) {
             return $this->fail('Could not copy the game.');
         }
         // Lock order, here and in save/unsave/remove/restore: the lineage root first, then the row itself.
@@ -1682,13 +1688,13 @@ class BattleGame
                 return $this->abort('Could not copy the game.');
             }
         }
-        if (!$this->copyLayouts((int) $gameId, $newId, $maps)
+        if (($withLayouts && !$this->copyLayouts((int) $gameId, $newId, $maps))
             || !$this->recountCopies($root)
             || !$this->logActivity('game', $newId, $uid, 'copy', 'from #' . (int) $gameId)
-            || !$this->exec('COMMIT')) {
+            || (!$inTx && !$this->exec('COMMIT'))) {
             return $this->abort('Could not copy the game.');
         }
-        return $this->ok(['Id' => $newId]);
+        return $this->ok(['Id' => $newId, 'Maps' => $maps]);
     }
 
     // -----------------------------------------------------------------------

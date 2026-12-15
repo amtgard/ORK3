@@ -259,6 +259,218 @@ class BattleGameLayout
         return $this->ok(['Id' => $id, 'Rev' => 1, 'Conflicts' => $conflicts]);
     }
 
+    // -----------------------------------------------------------------------
+    // Adopt (phase 7): lay a game's layout onto one of the caller's own field bases
+    // -----------------------------------------------------------------------
+
+    private const ADOPT_NOT_FOUND = 'Not found.';
+
+    /**
+     * Use a layout the caller can see at a field the caller can see: place it rigidly ($t) onto the field's current version, and
+     * store the result as a site layout of a game the caller owns. The caller's own game gets one more layout; anyone else's game
+     * is copied first (private, without its other layouts, so the copy keeps the 6-layout cap and carries no other author's
+     * acknowledgements). Copy and layout are ONE transaction. A held game cannot be copied (the copy refusal, Status 3).
+     *
+     * `$t` = ['rot' => 0|90|180|270, 'mirror' => bool, 'dx' => int, 'dy' => int]. `$tray` = element ids the caller will place by
+     * hand: left out. Elements that cannot stand on the field (no-go, off the playable area) are dropped and listed. Site conflicts
+     * never block; the layout is flagged for review unless every conflict is in `$acks` (rule keys the caller says they have
+     * permission for; only current conflicts count). Acks are never carried from the source.
+     *
+     * @return array Status, GameId, LayoutId, Copied, Dropped, Maps, Conflicts | Status 1 "Not found." | Status 3 held or read-only
+     */
+    public function adopt(int $gameId, int $layoutId, int $uid, int $fieldId, array $t, array $tray, ?string $slug, array $acks): array
+    {
+        if (!BattleGame::enabled()) {
+            return $this->fail('Not available.');
+        }
+        if ($uid <= 0) {
+            return $this->denied('Sign in to use a game at your field.');
+        }
+        $viewer = $this->game()->viewer($uid, $slug);
+        if (!empty($viewer['read_only'])) {
+            return $this->denied("Your account can't change games right now.");
+        }
+        $g = $this->game()->getRow($gameId);
+        $mine = $g !== null && (int) $g['owner_mundane_id'] === $uid;
+        if ($g === null || $g['status'] !== 'active' || !(BattleGame::canView($g, $viewer) || BattleGame::mayReadHeld($g, $viewer))) {
+            return $this->fail(self::ADOPT_NOT_FOUND);
+        }
+        $lr = $this->getRow($layoutId);
+        if ($lr === null || (int) $lr['battlegame_id'] !== $gameId) {
+            return $this->fail(self::ADOPT_NOT_FOUND);
+        }
+        $fr = $this->field()->getRow($fieldId);
+        if ($fr === null || $fr['status'] !== 'active' || !BattleGameField::canViewField($fr, $viewer, $this->field()->administers($viewer, $fr))) {
+            return $this->fail(self::ADOPT_NOT_FOUND);
+        }
+        $src = json_decode((string) $lr['doc'], true);
+        if (!is_array($src)) {
+            return $this->fail(self::ADOPT_NOT_FOUND);
+        }
+        $rot = $t['rot'] ?? null;
+        if (!in_array($rot, [0, 90, 180, 270], true) || !is_bool($t['mirror'] ?? null) || !is_int($t['dx'] ?? null) || !is_int($t['dy'] ?? null)) {
+            return $this->fail('That placement is not valid.');
+        }
+        $t = ['rot' => $rot, 'mirror' => $t['mirror'], 'dx' => $t['dx'], 'dy' => $t['dy']];
+        $ids = [];
+        foreach ($src['layers'] ?? [] as $layer) {
+            foreach ($layer['elements'] ?? [] as $el) {
+                $ids[(string) $el['id']] = true;
+            }
+        }
+        $trayIds = [];
+        foreach ($tray as $id) {
+            if (is_string($id) && isset($ids[$id])) {
+                $trayIds[$id] = true;
+            }
+        }
+        $ackKeys = [];
+        foreach ($acks as $k) {
+            if (is_string($k)) {
+                $ackKeys[$k] = true;
+            }
+        }
+
+        if (!$this->exec('START TRANSACTION')) {
+            return $this->fail('Could not use this game at your field.');
+        }
+        $copied = false;
+        if ($mine) {
+            $tg = $this->lockGame($gameId, $uid);
+            if ($tg === null) {
+                return $this->abortWith($this->fail(self::ADOPT_NOT_FOUND));
+            }
+            $count = (int) ($this->fetchRow('SELECT COUNT(*) AS n FROM ' . DB_PREFIX . 'battlegame_layout WHERE battlegame_id = ' . (int) $gameId)['n'] ?? 0);
+            if ($count >= (int) BattleGameCatalog::LIMITS['layouts_per_game']) {
+                return $this->abortWith($this->fail('This game already has ' . (int) BattleGameCatalog::LIMITS['layouts_per_game'] . ' layouts.'));
+            }
+            $targetId = $gameId;
+            $ctx      = $this->gameContext($targetId);
+            $maps     = ['team' => array_combine($ctx['refs']['team'], $ctx['refs']['team']), 'objective' => array_combine($ctx['refs']['objective'], $ctx['refs']['objective']),
+                'zone' => array_combine($ctx['refs']['zone'], $ctx['refs']['zone'])];
+        } else {
+            $c = $this->game()->copy($gameId, $uid, $slug, ['with_layouts' => false, 'in_transaction' => true]);
+            if ((int) ($c['Status'] ?? 1) !== 0) {
+                return $this->abortWith($c);
+            }
+            $copied   = true;
+            $targetId = (int) $c['Id'];
+            $maps     = $c['Maps'];
+            $tg       = $this->game()->getRow($targetId);
+            $count    = 0;
+            $ctx      = $this->gameContext($targetId);
+        }
+        $ver  = (int) $fr['current_version'];
+        $base = $this->versionDoc($fieldId, $ver, true);
+        if ($base === null) {
+            return $this->abortWith($this->fail(self::ADOPT_NOT_FOUND));
+        }
+        $placed = BattleGameMap::place($src, $t, $base['grid'], ['field_id' => $fieldId, 'version' => $ver]);
+        if ($placed === null) {
+            return $this->abortWith($this->fail('That placement does not fit on the field.'));
+        }
+        [$doc, $refsDropped] = BattleGameMap::remapRefs($placed['doc'], $maps);
+        $dropped = $placed['dropped'];
+        $doc = self::stripElements($doc, array_keys($trayIds));
+        $roles = BattleGameMap::layoutRoles($doc, $base);
+        $bad = [];
+        foreach ($doc['layers'] as $layer) {
+            foreach ($layer['elements'] as $el) {
+                if (BattleGameMap::containmentProblem($el['shape'], $layer['id'], (int) $roles['w'], (int) $roles['h'], $roles['playable'], $roles['nogo']) !== null) {
+                    $bad[] = (string) $el['id'];
+                }
+            }
+        }
+        if ($bad) {
+            $doc = self::stripElements($doc, $bad);
+            $dropped = array_merge($dropped, $bad);
+        }
+        $name = mb_substr($this->cleanName((string) $fr['name']), 0, (int) BattleGameCatalog::LIMITS['layout_name']);
+        if ($name === '') {
+            $name = 'Layout';
+        }
+        $made = $this->createWithDoc($targetId, $uid, $tg ?? [], $name, $fieldId, $ver, $base, $doc, $ctx, $count, $ackKeys, $dropped !== [] || $refsDropped > 0);
+        if ((int) $made['Status'] !== 0) {
+            return $this->abortWith($made);
+        }
+        if (!$this->exec('COMMIT')) {
+            return $this->abort('Could not use this game at your field.');
+        }
+        return $this->ok(['GameId' => $targetId, 'LayoutId' => $made['Id'], 'Copied' => $copied, 'Dropped' => array_values(array_unique($dropped)), 'Maps' => $maps, 'Conflicts' => $made['Conflicts']]);
+    }
+
+    /** Remove elements by id, the labels attached to them, and leaders pointing at them. */
+    private static function stripElements(array $doc, array $ids): array
+    {
+        if (!$ids) {
+            return $doc;
+        }
+        $gone = array_flip(array_map('strval', $ids));
+        foreach ($doc['layers'] as $li => $layer) {
+            $doc['layers'][$li]['elements'] = array_values(array_filter($layer['elements'], static fn($e) => !isset($gone[(string) $e['id']])));
+        }
+        $labels = [];
+        foreach ($doc['labels'] as $lab) {
+            if (isset($lab['attach']) && isset($gone[(string) $lab['attach']])) {
+                continue;
+            }
+            if (isset($lab['leader']['to_element']) && isset($gone[(string) $lab['leader']['to_element']])) {
+                unset($lab['leader']);
+            }
+            $labels[] = $lab;
+        }
+        $doc['labels'] = $labels;
+        return $doc;
+    }
+
+    /**
+     * Insert a site layout from a finished drawing. Runs inside the caller's transaction, which already holds the game row; it never
+     * starts, commits or rolls back (the caller aborts on a non-zero Status). Same checks as `create` and `writeDoc`: the layout cap,
+     * full validation against the pinned base, profanity (shared games), and the site conflicts.
+     */
+    private function createWithDoc(int $gameId, int $uid, array $gameRow, string $name, int $fieldId, int $version, array $base, array $doc, array $ctx, int $count, array $ackKeys, bool $review): array
+    {
+        if ($count >= (int) BattleGameCatalog::LIMITS['layouts_per_game']) {
+            return $this->fail('A game can have at most ' . (int) BattleGameCatalog::LIMITS['layouts_per_game'] . ' layouts.');
+        }
+        [$clean, $errors, , $summary] = BattleGameMap::validateLayout($doc, $base, $ctx['refs']);
+        if ($errors) {
+            return $this->docRefusal($errors);
+        }
+        if (($bad = $this->profanityRefusal($gameRow, ['name' => $name], $clean)) !== null) {
+            return $bad;
+        }
+        $rules     = $this->rulesOf($fieldId);
+        $conflicts = BattleGameFit::siteConflicts($ctx['fit'], $rules, $this->siteOf($fieldId, $base, true));
+        $acks      = [];
+        $bySig     = [];
+        foreach ($rules as $r) {
+            $bySig[$r['rule']] = $r;
+        }
+        foreach ($conflicts as $c) {
+            if ($c['level'] === 'conflict' && isset($ackKeys[$c['rule']]) && isset($bySig[$c['rule']]) && !in_array($c['rule'], array_column($acks, 'rule'), true)) {
+                $acks[] = ['rule' => $c['rule'], 'sig' => BattleGameFit::ruleSignature($bySig[$c['rule']]), 'by' => $uid, 'at' => date('Y-m-d H:i:s')];
+            }
+        }
+        if (BattleGameFit::unackedConflicts($conflicts, $acks) !== []) {
+            $review = true;
+        }
+        $now = self::nowSql();
+        if (!$this->exec(
+            'INSERT INTO ' . DB_PREFIX . 'battlegame_layout (battlegame_id, sort, name, kind, variant_id, base_field_id, base_version, grid_w, grid_h, doc, doc_schema, element_count, needs_review, site_rules, acks, rev, created_at, updated_at) VALUES ('
+            . (int) $gameId . ', ' . (int) $count . ', \'' . $this->esc($name) . '\', \'site\', NULL, ' . (int) $fieldId . ', ' . (int) $version . ', ' . (int) $clean['grid']['w'] . ', ' . (int) $clean['grid']['h'] . ', \''
+            . $this->esc(json_encode($clean, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)) . '\', 1, ' . (int) $summary['element_count'] . ', ' . ($review ? 1 : 0) . ', \''
+            . $this->esc(BattleGameFit::layoutSiteRules($rules)) . '\', \'' . $this->esc(json_encode($acks)) . '\', 1, ' . $now . ', ' . $now . ')'
+        )) {
+            return $this->fail('Could not create the layout.');
+        }
+        $id = $this->lastInsertId();
+        if ($id <= 0 || !$this->recountLayouts($gameId) || !$this->recomputeRollUp($gameId)) {
+            return $this->fail('Could not create the layout.');
+        }
+        return $this->ok(['Id' => $id, 'Conflicts' => $conflicts]);
+    }
+
     /**
      * Save the drawing. `$loadedRev` is the rev the editor last saw; it must equal the stored one under the lock.
      *
