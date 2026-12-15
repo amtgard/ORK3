@@ -9,6 +9,7 @@
 $h = static fn($v) => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8');
 ?>
 <link rel="stylesheet" href="<?= HTTP_TEMPLATE ?>default/style/battlegame.css?v=<?= filemtime(__DIR__ . '/style/battlegame.css') ?>">
+<link rel="stylesheet" media="print" href="<?= HTTP_TEMPLATE ?>default/style/battlegame-print.css?v=<?= filemtime(__DIR__ . '/style/battlegame-print.css') ?>">
 <div class="bgl-root">
 <?php if (!empty($Error)) : ?>
 	<div class="bgl-error" role="alert"><?= $h($Error) ?></div>
@@ -193,7 +194,7 @@ if ($hold !== null) :
 				<button type="button" class="bgl-btn" id="bgl-save" aria-pressed="<?= !empty($g['saved']) ? 'true' : 'false' ?>"><i class="<?= !empty($g['saved']) ? 'fas' : 'far' ?> fa-bookmark" aria-hidden="true"></i> <span class="bgl-save-label"><?= !empty($g['saved']) ? 'Saved' : 'Save' ?></span> <span class="bgl-save-count" id="bgl-save-count"><?= (int) $g['save_count'] > 0 ? (int) $g['save_count'] : '' ?></span></button>
 <?php endif; ?>
 <?php if (!empty($g['layouts_summary']) && (!empty($g['can_copy']) || !empty($g['can_edit']))) : ?>
-				<a class="bgl-btn" id="bgl-fit" href="<?= UIR ?>BattleGame/fit/<?= (int) $g['id'] ?><?= !empty($BglConfig['game']['slug']) ? '?slug=' . $h($BglConfig['game']['slug']) : '' ?>"><i class="fas fa-ruler-combined" aria-hidden="true"></i> Use at my field</a>
+				<a class="bgl-btn" id="bgl-fit" href="<?= UIR ?>BattleGame/fit/<?= (int) $g['id'] ?><?= !empty($BglConfig['game']['slug']) ? '&slug=' . $h($BglConfig['game']['slug']) : '' ?>"><i class="fas fa-ruler-combined" aria-hidden="true"></i> Use at my field</a>
 <?php endif; ?>
 <?php if (!empty($g['can_copy'])) : ?>
 				<button type="button" class="bgl-btn" id="bgl-copy"><i class="fas fa-copy" aria-hidden="true"></i> Copy to my games</button>

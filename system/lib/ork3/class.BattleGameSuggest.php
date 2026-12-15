@@ -260,7 +260,7 @@ final class BattleGameSuggest
                 $why[] = 'Shared with this park';
             } elseif ($kingId > 0 && $vis === 'kingdom' && (int) ($g['scope_kingdom_id'] ?? 0) === $kingId) {
                 $score += 8;
-                $why[] = 'Shared in your kingdom';
+                $why[] = 'Shared in this kingdom';
             }
             if ($parkId > 0 && !empty($g['on_park_field'])) {
                 $score += 5;

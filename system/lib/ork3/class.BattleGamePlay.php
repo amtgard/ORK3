@@ -112,6 +112,15 @@ class BattleGamePlay
             . ($layoutId === null ? 'NULL' : (int) $layoutId) . ', ' . (int) $uid . ', ' . self::nowSql() . ')'
         );
         $row = $this->fetchRow('SELECT play_id FROM ' . DB_PREFIX . 'battlegame_play WHERE ' . $once);
+        if ($row === null && !$ok) {
+            // The unique key refused our insert and the winner's row was undone before we read it: try once more (review phase 8 N8).
+            $ok  = $this->exec(
+                'INSERT INTO ' . DB_PREFIX . 'battlegame_play (battlegame_id, park_id, played_on, event_calendardetail_id, player_count, layout_id, logged_by, created_at) VALUES ('
+                . (int) $gameId . ', ' . (int) $parkId . ', \'' . $date . '\', 0, ' . ($playerCount === null ? 'NULL' : (int) $playerCount) . ', '
+                . ($layoutId === null ? 'NULL' : (int) $layoutId) . ', ' . (int) $uid . ', ' . self::nowSql() . ')'
+            );
+            $row = $this->fetchRow('SELECT play_id FROM ' . DB_PREFIX . 'battlegame_play WHERE ' . $once);
+        }
         if ($row === null) {
             return $this->fail('Could not log this game.');
         }
@@ -131,6 +140,9 @@ class BattleGamePlay
         }
         if ($uid <= 0) {
             return $this->denied('Sign in to change the log.');
+        }
+        if (!empty($this->game()->viewer($uid)['read_only'])) {
+            return $this->denied("Your account can't change games right now.");
         }
         $r = $this->fetchRow('SELECT play_id, logged_by, created_at FROM ' . DB_PREFIX . 'battlegame_play WHERE play_id = ' . (int) $playId);
         if ($r === null) {

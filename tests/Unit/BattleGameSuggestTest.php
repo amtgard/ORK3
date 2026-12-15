@@ -328,7 +328,7 @@ final class BattleGameSuggestTest extends TestCase
         $this->assertSame(75, $by['Z park']['score']);
         $this->assertContains('Shared with this park', $by['Z park']['why']);
         $this->assertSame(68, $by['Y kingdom']['score']);
-        $this->assertContains('Shared in your kingdom', $by['Y kingdom']['why']);
+        $this->assertContains('Shared in this kingdom', $by['Y kingdom']['why']);
         $this->assertSame(65, $by['X field']['score']);
         $this->assertContains("Has a map for this park's field", $by['X field']['why']);
         $this->assertSame(60, $by['A public']['score']);

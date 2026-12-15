@@ -583,7 +583,7 @@ html[data-theme="dark"] .att-qa-empty { color: var(--ork-text-muted); }
 <?php if ((int)$Id > 0 && (!defined('BGL_ENABLED') || BGL_ENABLED)) : ?>
 			<?php /* Battle game suggestions: closed and empty until opened. Nothing is fetched, parsed or queried before then. */ ?>
 			<details class="bgl-suggest" id="bgl-suggest" data-park="<?=(int)$Id?>" data-date="<?=htmlspecialchars($AttendanceDate)?>" data-listed="<?=(int)$total?>" data-base="<?=UIR?>">
-				<summary class="bgl-suggest-summary"><i class="fas fa-chess-knight"></i> Battle games for today's turnout</summary>
+				<summary class="bgl-suggest-summary"><i class="fas fa-chess-knight"></i> Battle games for today<span class="bgl-suggest-n"></span></summary>
 				<div class="bgl-suggest-body" id="bgl-suggest-body" aria-live="polite"></div>
 			</details>
 			<script>
@@ -591,6 +591,8 @@ html[data-theme="dark"] .att-qa-empty { color: var(--ork-text-muted); }
 				var d = document.getElementById('bgl-suggest');
 				if (!d) return;
 				var loaded = false;
+				var listed = parseInt(d.getAttribute('data-listed'), 10), sn = d.querySelector('.bgl-suggest-n');
+				if (sn && listed > 0) sn.textContent = ' (' + listed + ' signed in)';
 				d.addEventListener('toggle', function () {
 					if (!d.open || loaded) return;
 					loaded = true;

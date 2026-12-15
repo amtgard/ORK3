@@ -160,6 +160,28 @@ final class BattleGameSuggestAttendanceTest extends TestCase
         $this->assertGreaterThan(25, $r['Tiers']['totals']['great'] + $r['Tiers']['totals']['fits']);
     }
 
+    public function testTheCapKeepsTheBestFitsNotTheNewestEdits(): void
+    {
+        // Review 8 I1: one older park-shared game ideal for 8, plus 510 newer wide public games; the park's own game must stay in "great".
+        $park = $this->game($this->o['owner'], ['total_min' => 6, 'total_max' => 10, 'players_ideal_min' => 8, 'players_ideal_max' => 8, 'summary' => 'x'],
+            ['title' => 'BGLTEST ParkGreat', 'visibility' => 'park', 'scope_park_id' => $this->o['A'], 'scope_kingdom_id' => $this->o['K']]);
+        $this->pdo->exec('UPDATE ' . DB_PREFIX . "battlegame SET updated_at = '2025-01-01 00:00:00' WHERE battlegame_id = $park");
+        $now  = date('Y-m-d H:i:s');
+        $rows = [];
+        for ($i = 0; $i < 510; $i++) {
+            $rows[] = '(' . $this->o['owner'] . ", 'BGLTEST wide $i', 'public', 'active', 1, 2, 100, '$now', '$now')";
+        }
+        $this->pdo->exec('INSERT INTO ' . DB_PREFIX . 'battlegame (owner_mundane_id, title, visibility, status, rev, total_min, total_max, created_at, updated_at) VALUES ' . implode(',', $rows));
+        foreach ($this->pdo->query("SELECT battlegame_id FROM " . DB_PREFIX . "battlegame WHERE title LIKE 'BGLTEST wide %'")->fetchAll(PDO::FETCH_COLUMN) as $id) {
+            $this->trackGame((int) $id);
+        }
+        $r = $this->suggest($this->o['aMate'], ['n' => 8]);
+        $this->assertTrue($r['Capped']);
+        $this->assertContains('ParkGreat', $this->titles($r['Tiers']['great']));
+        // A signed-out viewer cannot see the park game; the cap still holds.
+        $this->assertNotContains('ParkGreat', $this->titles($this->suggest(0, ['n' => 8])['Tiers']['great']));
+    }
+
     public function testSiteRulesComeFromTheParksOwnFieldsAndFilterByDefault(): void
     {
         $archer  = $this->pub('Archers', 4, 20, [], []);

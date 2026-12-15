@@ -10,6 +10,7 @@ $h = static fn($v) => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8');
 $v = static fn(string $rel) => HTTP_TEMPLATE . 'default/' . $rel . '?v=' . filemtime(__DIR__ . '/' . $rel);
 ?>
 <link rel="stylesheet" href="<?= $v('style/battlegame.css') ?>">
+<link rel="stylesheet" media="print" href="<?= HTTP_TEMPLATE ?>default/style/battlegame-print.css?v=<?= filemtime(__DIR__ . '/style/battlegame-print.css') ?>">
 <link rel="stylesheet" href="<?= $v('style/battlegame-map.css') ?>">
 <div class="bgl-root bgm-viewpage">
 <?php if (!empty($Error)) : ?>

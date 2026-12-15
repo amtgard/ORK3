@@ -263,6 +263,8 @@ class Controller_BattleGame extends Controller
             ],
             'mapCatalog'    => $this->BattleGame->catalog()['map'],
             'layoutsOwner'  => !empty($game['can_edit']),
+            // The server's today (its own timezone): the "We played this" date picker and the server judge the same day (review phase 8 M2).
+            'today'         => date('Y-m-d'),
         ];
         if (!empty($game['can_edit'])) {
             $slugOut = $game['share_slug'] ?? null;
@@ -519,7 +521,15 @@ class Controller_BattleGame extends Controller
         }
         $id   = self::idParam($p);
         $slug = is_string($_GET['slug'] ?? null) && preg_match('/^[a-z0-9]{16}$/', $_GET['slug']) ? $_GET['slug'] : null;
-        if (!$this->require_login('BattleGame/fit/' . $id . ($slug !== null ? '?slug=' . $slug : ''))) {
+        // The login redirect is UIR . location, so extra parameters ride on '&' (a '?' would end up inside the Route value) and the
+        // chosen field and layout survive it (review phase 8 M6).
+        $back = 'BattleGame/fit/' . $id . ($slug !== null ? '&slug=' . $slug : '');
+        foreach (['layout', 'field'] as $k) {
+            if ((int) ($_GET[$k] ?? 0) > 0) {
+                $back .= '&' . $k . '=' . (int) $_GET[$k];
+            }
+        }
+        if (!$this->require_login($back)) {
             return;
         }
         $uid = $this->uid();

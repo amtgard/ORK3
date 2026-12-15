@@ -112,8 +112,53 @@ test.describe('people who can sign players in', () => {
       testInfo.skip(true, 'No games to log (or this account cannot sign players in at the park)');
     }
     await first.click();
-    await expect(page.locator('.bgl-suggest-done').first()).toHaveText('Logged for today.', { timeout: 15_000 });
+    await expect(page.locator('.bgl-suggest-done').first()).toHaveText(/^Logged for \d{1,2} [A-Z][a-z]{2} \d{4}\.$/, { timeout: 15_000 });
     await page.getByRole('button', { name: 'Undo' }).first().click();
     await expect(page.locator('.bgl-suggest-done')).toHaveCount(0, { timeout: 15_000 });
+  });
+
+  // The plan's scenario (review phase 8 M3): a 2-to-10 game is listed and a 20+ game is not at 2 players; at 12 the 2-to-10 game
+  // moves to "A stretch" and the 20+ game is still absent. The games are public, made through the JSON endpoints and soft-deleted after.
+  test('suggestions follow the headcount: listed, absent, then a stretch', async ({ page }) => {
+    const stamp = Date.now();
+    const small = `E2E Small ${stamp}`;
+    const big = `E2E Big ${stamp}`;
+    const made: number[] = [];
+    const doc = (title: string, min: number, max: number | null) => ({
+      core: { title, summary: 'E2E objective game', players_min: min, players_max: max, team_structure: 'two_team', lives_mode: 'single', respawn_trigger: 'none' },
+      modes: [{ mode: 'ditch', fit: 'designed' }],
+      objectives: [{ key: 'o1', type: 'strike_target', role: 'win', params: {} }],
+    });
+    const api = (action: string, data: Record<string, string>) =>
+      page.evaluate(async ([a, d]) => {
+        const cfg = (window as any).BglConfig;
+        const fd = new FormData();
+        Object.keys(d as any).forEach((k) => fd.append(k, (d as any)[k]));
+        const r = await fetch(cfg.uir + 'BattleGameAjax/' + a, { method: 'POST', body: fd, credentials: 'same-origin', headers: { 'X-CSRF-Token': cfg.csrf } });
+        return r.json();
+      }, [action, data] as [string, Record<string, string>]);
+    try {
+      await page.goto('./index.php?Route=BattleGame/create');
+      for (const [t, lo, hi] of [[small, 2, 10], [big, 20, null]] as [string, number, number | null][]) {
+        const r = await api('create', { game: JSON.stringify(doc(t, lo, hi)) });
+        expect(r.status).toBe(0);
+        made.push(r.id);
+        expect((await api('set_visibility', { id: String(r.id), visibility: 'public' })).status).toBe(0);
+      }
+      await page.goto(`./index.php?Route=Attendance/park/${PARK}`);
+      await page.locator('details#bgl-suggest > summary').click();
+      const n = page.locator('#bgl-suggest-n');
+      await expect(n).toBeVisible({ timeout: 15_000 });
+      await n.fill('2');
+      await expect(page.locator('.bgl-suggest-signed')).toContainText('you set 2', { timeout: 15_000 });
+      await expect(page.locator('.bgl-suggest-tier-great, .bgl-suggest-tier-fits').getByText(small)).toBeVisible({ timeout: 15_000 });
+      await expect(page.getByText(big)).toHaveCount(0);
+      await n.fill('12');
+      await expect(page.locator('.bgl-suggest-signed')).toContainText('you set 12', { timeout: 15_000 });
+      await expect(page.locator('.bgl-suggest-tier-stretch').getByText(small)).toHaveCount(1, { timeout: 15_000 });
+      await expect(page.getByText(big)).toHaveCount(0);
+    } finally {
+      for (const id of made) await api('delete', { id: String(id) });
+    }
   });
 });

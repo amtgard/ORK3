@@ -52,12 +52,125 @@ test('the panel lists only filter keys the catalogue knows (the server drops the
   for (const k of keys('var PURPOSES')) assert.ok(k in catalog.PURPOSES, 'purpose ' + k);
 });
 
-test('BglSlots: a broken add-on never stops the others', () => {
+test('BglSlots: a broken add-on never stops the others; render(name, ctx, el) hands fn(ctx, el)', () => {
   S.BglSlots._reset();
   const seen = [];
   S.BglSlots.register('x', () => { throw new Error('boom'); });
-  S.BglSlots.register('x', (host, ctx) => seen.push([host, ctx.v]));
-  S.BglSlots.render('x', 'H', { v: 1 });
-  assert.deepEqual(seen, [['H', 1]]);
-  S.BglSlots.render('nothing', 'H');
+  S.BglSlots.register('x', (ctx, el) => seen.push([el, ctx.v]));
+  S.BglSlots.render('x', { v: 1 }, 'EL');
+  assert.deepEqual(seen, [['EL', 1]]);
+  S.BglSlots.render('nothing', {}, 'EL');
+  S.BglSlots.render('nothing');
+});
+
+test('remembered filters: round trip, sanitising, and the all-defaults state stores nothing', () => {
+  assert.equal(S.filterKey('41x'), 'bgl-suggest-f:41');
+  const st = { rulesTouched: true, rules: ['no_thrown'], modeGroups: ['classless'], props: ['bell'], purpose: [], youth: true, includeUnset: false };
+  const back = S.mergeFilters(S.packFilters(st));
+  assert.deepEqual(back, { rulesTouched: true, rules: ['no_thrown'], modeGroups: ['classless'], props: ['bell'], purpose: [], youth: true, includeUnset: false });
+  // An untick of every default-on rule survives: touched with an empty list.
+  assert.equal(S.mergeFilters(S.packFilters({ rulesTouched: true, rules: [], modeGroups: [], props: [], purpose: [], youth: false, includeUnset: false })).rulesTouched, true);
+  assert.equal(S.packFilters({ rulesTouched: false, rules: [], modeGroups: [], props: [], purpose: [], youth: false, includeUnset: false }), null);
+  for (const bad of ['not json', '[]', '{"props":"bell"}', '{"props":[1,"<b>","Bell x"],"youth":"yes"}']) {
+    const m = S.mergeFilters(bad);
+    assert.deepEqual(m.props, [], bad);
+    assert.equal(m.youth, false, bad);
+  }
+  // rules are ignored unless touched
+  assert.deepEqual(S.mergeFilters('{"rules":["no_thrown"]}').rules, []);
+});
+
+test('safeAddonSrc refuses schemes, protocol-relative addresses and odd characters', () => {
+  assert.equal(S.safeAddonSrc('/orkui/template/default/script/battlegame-x-random.js?v=1'), true);
+  assert.equal(S.safeAddonSrc('orkui/x.js'), true);
+  for (const bad of ['javascript:alert(1)', 'data:text/javascript,1', 'https://evil.example/x.js', '//evil.example/x.js', '/a b.js', '/a"b.js', '', null, 5]) {
+    assert.equal(S.safeAddonSrc(bad), false, String(bad));
+  }
+});
+
+// A just-enough fake DOM to drive init() without a browser.
+function fakeDom() {
+  class El {
+    constructor(tag) { this.tagName = tag; this.children = []; this.attrs = {}; this.listeners = {}; this._text = ''; this.className = ''; this.hidden = false; }
+    appendChild(c) { this.children.push(c); c.parent = this; return c; }
+    setAttribute(k, v) { this.attrs[k] = String(v); }
+    getAttribute(k) { return k in this.attrs ? this.attrs[k] : null; }
+    addEventListener(t, f) { (this.listeners[t] = this.listeners[t] || []).push(f); }
+    set textContent(v) { this._text = String(v); this.children = []; }
+    get textContent() { return this._text + this.children.map((c) => c.textContent).join(''); }
+  }
+  const byId = {};
+  const doc = {
+    visibilityState: 'visible', activeElement: null, head: new El('head'), documentElement: new El('html'),
+    createElement: (t) => new El(t), createTextNode: (t) => { const e = new El('#text'); e._text = t; return e; },
+    getElementById: (id) => byId[id] || null, querySelector: () => null, addEventListener() {},
+  };
+  const details = new El('details');
+  details.ownerDocument = doc;
+  details.attrs = { 'data-park': '5', 'data-date': '2026-12-15', 'data-base': 'index.php?Route=' };
+  details.open = true;
+  const body = new El('div'); byId['bgl-suggest-body'] = body;
+  return { doc, details, body, El };
+}
+
+function walk(e, fn) { fn(e); (e.children || []).forEach((c) => walk(c, fn)); }
+
+test('the panel renders slots on the one shared registry, with the planned context keys', async () => {
+  const saved = { BglSlots: globalThis.BglSlots, fetch: globalThis.fetch, addEventListener: globalThis.addEventListener };
+  try {
+    const path = require.resolve('../../orkui/template/default/script/battlegame-suggest.js');
+    delete require.cache[path];
+    // Another script defined the registry first.
+    const calls = [];
+    const pre = { register(n, f) { (calls[n] = calls[n] || []).push(f); }, render(n, ctx, el) { (calls[n] || []).forEach((f) => f(ctx, el)); } };
+    globalThis.BglSlots = pre;
+    globalThis.addEventListener = () => {};
+    const row = { id: 9, title: 'Ring', url: 'u', why: [], layout_count: 0 };
+    globalThis.fetch = async () => ({ json: async () => ({
+      status: 0, csrf: 't', count: { signed_in: 7, used: 7 }, park_rules: [], fields: [], class_hint: null, class_tallies: [{ name: 'Wizard', n: 1 }],
+      tiers: { great: [Object.assign({ tier: 'great' }, row)], fits: [], stretch: [], unknown_count: 0, totals: { great: 1, fits: 0, stretch: 0 } },
+      addons: [], can_log: true,
+    }) });
+    const P = require(path);
+    assert.equal(P.BglSlots, pre, 'the panel uses the registry that already exists');
+    const seen = {};
+    ['suggest_filters', 'suggest_row_actions', 'suggest_row_notes', 'play_logged'].forEach((n) => pre.register(n, (ctx, el) => { seen[n] = ctx; seen[n + ':el'] = el; }));
+    const { details, body } = fakeDom();
+    const h = P.init(details);
+    assert.ok(h);
+    await new Promise((r) => setTimeout(r, 20));
+    assert.equal(seen.suggest_filters.park_id, 5);
+    assert.equal(seen.suggest_filters.date, '2026-12-15');
+    assert.equal(seen.suggest_filters.n, 7);
+    assert.ok(seen.suggest_filters.state && seen.suggest_filters.data);
+    assert.equal(seen.suggest_row_actions.game.id, 9);
+    assert.equal(seen.suggest_row_actions.park_id, 5);
+    assert.equal(seen.suggest_row_actions.n, 7);
+    assert.equal(seen.suggest_row_actions.tier, 'great');
+    assert.equal(seen.suggest_row_notes.game.id, 9);
+    assert.deepEqual(seen.suggest_row_notes.class_tallies, [{ name: 'Wizard', n: 1 }]);
+    assert.ok(seen['suggest_row_actions:el'], 'the host element is the third argument');
+    // "We played this" fires play_logged with the planned keys.
+    let btn = null;
+    walk(body, (e) => { if (e.tagName === 'button' && e.textContent === 'We played this') btn = e; });
+    assert.ok(btn, 'the log button is there for a signed-in officer');
+    globalThis.fetch = async () => ({ json: async () => ({ status: 0, play_id: 44 }) });
+    btn.listeners.click[0]();
+    await new Promise((r) => setTimeout(r, 20));
+    assert.deepEqual(Object.assign({}, seen.play_logged, { game: undefined }), { play_id: 44, game: undefined, park_id: 5, date: '2026-12-15' });
+    assert.equal(seen.play_logged.game.id, 9);
+  } finally {
+    globalThis.BglSlots = saved.BglSlots; globalThis.fetch = saved.fetch; globalThis.addEventListener = saved.addEventListener;
+    delete require.cache[require.resolve('../../orkui/template/default/script/battlegame-suggest.js')];
+  }
+});
+
+test('loadAddons loads each address once and calls back when the new ones are done', () => {
+  const made = [];
+  const doc = { head: { appendChild(s) { made.push(s); setTimeout(() => s.onload(), 0); } }, createElement: (t) => ({ tag: t }) };
+  let done = 0;
+  const n = S.loadAddons(doc, [{ name: 'a', src: '/a.js' }, { name: 'bad', src: 'javascript:1' }, { name: 'a2', src: '/a.js' }], () => done++);
+  assert.equal(n, 1);
+  assert.equal(S.loadAddons(doc, [{ src: '/a.js' }], () => done++), 0, 'already loaded');
+  return new Promise((r) => setTimeout(r, 10)).then(() => { assert.equal(done, 1); assert.equal(made.length, 1); });
 });

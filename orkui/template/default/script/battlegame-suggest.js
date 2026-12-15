@@ -48,6 +48,45 @@
         return { n: n, reeves: reeves, used: n !== null ? n : signedIn, overridden: n !== null };
     }
 
+    /** localStorage key of the remembered filters of one park (filters outlive the day; the headcount override does not). */
+    function filterKey(park) {
+        return 'bgl-suggest-f:' + parseInt(park, 10);
+    }
+
+    var LIST_KEYS = ['rules', 'modeGroups', 'props', 'purpose'];
+
+    /**
+     * The remembered filters, sanitised: only known keys, lists of short [a-z0-9_] strings (at most 20), booleans for the rest.
+     * Anything unreadable gives the defaults. `rules` only matters with `rulesTouched` (an untick of a default-on rule survives a reload).
+     */
+    function mergeFilters(stored) {
+        var o = null;
+        try { o = stored ? JSON.parse(stored) : null; } catch (e) { o = null; }
+        var out = { rulesTouched: false, rules: [], modeGroups: [], props: [], purpose: [], youth: false, includeUnset: false };
+        if (!o || typeof o !== 'object' || Array.isArray(o)) return out;
+        LIST_KEYS.forEach(function (k) {
+            if (!Array.isArray(o[k])) return;
+            o[k].forEach(function (v) {
+                if (typeof v === 'string' && /^[a-z0-9_]{1,40}$/.test(v) && out[k].length < 20 && out[k].indexOf(v) < 0) out[k].push(v);
+            });
+        });
+        out.rulesTouched = o.rulesTouched === true;
+        out.youth = o.youth === true;
+        out.includeUnset = o.includeUnset === true;
+        if (!out.rulesTouched) out.rules = [];
+        return out;
+    }
+
+    /** What to remember of a state (the inverse of mergeFilters); null when it is all defaults. */
+    function packFilters(state) {
+        var o = mergeFilters(JSON.stringify({
+            rulesTouched: !!state.rulesTouched, rules: state.rules, modeGroups: state.modeGroups, props: state.props,
+            purpose: state.purpose, youth: !!state.youth, includeUnset: !!state.includeUnset
+        }));
+        var plain = !o.rulesTouched && !o.youth && !o.includeUnset && !o.modeGroups.length && !o.props.length && !o.purpose.length;
+        return plain ? null : JSON.stringify(o);
+    }
+
     /** The "why" chips of a row: server chips first, then the note, then the map chip once. No duplicates. */
     function chipsFor(row) {
         var out = [];
@@ -88,15 +127,53 @@
 
     // ---------------------------------------------------------------- slots (extension points)
 
-    var slots = {};
-    var BglSlots = {
-        register: function (name, fn) { (slots[name] = slots[name] || []).push(fn); },
-        render: function (name, host, ctx) {
-            (slots[name] || []).forEach(function (fn) { try { fn(host, ctx || {}); } catch (e) { /* a broken add-on must not break the panel */ } });
-        },
-        _reset: function () { slots = {}; }
-    };
-    if (root && !root.BglSlots) root.BglSlots = BglSlots;
+    /**
+     * The one shared registry (README D61). `register(name, fn)`, `render(name, ctx, el)`; callbacks get `fn(ctx, el)`.
+     * An add-on script may define window.BglSlots before or after this file loads: the panel uses whichever registry exists
+     * and publishes its own only when there is none. A broken callback never breaks the panel.
+     */
+    function makeSlots() {
+        var slots = {};
+        return {
+            register: function (name, fn) { (slots[name] = slots[name] || []).push(fn); },
+            render: function (name, ctx, el) {
+                (slots[name] || []).forEach(function (fn) { try { fn(ctx || {}, el); } catch (e) { /* a broken add-on must not break the panel */ } });
+            },
+            _reset: function () { slots = {}; }
+        };
+    }
+    var BglSlots = root && root.BglSlots && typeof root.BglSlots.register === 'function' && typeof root.BglSlots.render === 'function' ? root.BglSlots : makeSlots();
+    if (root && root.BglSlots !== BglSlots) root.BglSlots = BglSlots;
+
+    /** A script address the panel may load: a path or a same-site relative address, never a scheme or protocol-relative. */
+    function safeAddonSrc(src) {
+        return typeof src === 'string' && src.length > 0 && src.length < 300 && !/^[a-z][a-z0-9+.-]*:/i.test(src) && src.indexOf('//') !== 0 && !/[\s"'<>\\]/.test(src);
+    }
+
+    var addonLoaded = {};
+    /** Load each add-on script once (by address); `done` runs when every new one has loaded or failed. Returns how many were started. */
+    function loadAddons(doc, list, done) {
+        var seen = {};
+        var todo = (Array.isArray(list) ? list : []).filter(function (a) {
+            if (!a || !safeAddonSrc(a.src) || addonLoaded[a.src] || seen[a.src]) return false;
+            seen[a.src] = true;
+            return true;
+        });
+        var left = todo.length;
+        todo.forEach(function (a) {
+            addonLoaded[a.src] = true;
+            var sc = doc.createElement('script');
+            sc.src = a.src;
+            sc.async = true;
+            function fin() { left--; if (left === 0 && done) done(); }
+            sc.onload = fin; sc.onerror = fin;
+            (doc.head || doc.documentElement).appendChild(sc);
+            if (a.css && safeAddonSrc(a.css)) {
+                var l = doc.createElement('link'); l.rel = 'stylesheet'; l.href = a.css; (doc.head || doc.documentElement).appendChild(l);
+            }
+        });
+        return todo.length;
+    }
 
     // ---------------------------------------------------------------- DOM
 
@@ -121,6 +198,21 @@
             var m = mergeOverride(raw, 0);
             st.n = m.n; st.reeves = m.reeves;
         }());
+        (function loadFilters() {
+            var s = store(), raw = null;
+            try { raw = s ? s.getItem(filterKey(st.park)) : null; } catch (e) { raw = null; }
+            var m = mergeFilters(raw);
+            LIST_KEYS.forEach(function (k) { st[k] = m[k]; });
+            st.rulesTouched = m.rulesTouched; st.youth = m.youth; st.includeUnset = m.includeUnset;
+        }());
+        function saveFilters() {
+            var s = store();
+            try {
+                if (!s) return;
+                var v = packFilters(st);
+                if (v === null) s.removeItem(filterKey(st.park)); else s.setItem(filterKey(st.park), v);
+            } catch (e) { /* storage may be blocked */ }
+        }
         function saveOverride() {
             var s = store();
             try {
@@ -247,7 +339,7 @@
             filters.appendChild(pu);
             var slotHost = el('div', 'bgl-suggest-slot');
             filters.appendChild(slotHost);
-            BglSlots.render('suggest_filters', slotHost, { state: st, data: data });
+            BglSlots.render('suggest_filters', { park_id: st.park, date: st.date, n: usedCount(), state: st, data: data, refresh: fetchNow }, slotHost);
         }
         function toggle(list, v, on) {
             var i = list.indexOf(v);
@@ -270,17 +362,17 @@
                 li.appendChild(ul);
             }
             var notes = el('div', 'bgl-suggest-notes'); li.appendChild(notes);
-            BglSlots.render('suggest_row_notes', notes, { row: row, tier: tier, data: data });
+            BglSlots.render('suggest_row_notes', { game: row, class_tallies: (data && data.class_tallies) || [], tier: tier }, notes);
             var acts = el('div', 'bgl-suggest-actions');
-            if (row.layout_count > 0 && data && data.fields && data.fields.length) {
-                var m = el('a', 'bgl-btn bgl-btn-quiet', 'See the map');
+            if (row.layout_count > 0 && data && data.fields && data.fields.length && csrf) {
+                var m = el('a', 'bgl-btn bgl-btn-quiet', 'Check it on our field');
                 m.href = base + 'BattleGame/fit/' + row.id + '&field=' + (st.fieldId || data.fields[0].id);
                 acts.appendChild(m);
             }
             if (data && data.can_log) acts.appendChild(playButton(row, li));
             li.appendChild(acts);
             var slot = el('div', 'bgl-suggest-slot'); li.appendChild(slot);
-            BglSlots.render('suggest_row_actions', slot, { row: row, tier: tier, data: data });
+            BglSlots.render('suggest_row_actions', { game: row, park_id: st.park, date: st.date, n: usedCount(), tier: tier, data: data }, slot);
             return li;
         }
 
@@ -297,13 +389,13 @@
                 wrap.textContent = '';
                 var played = logged[row.id];
                 if (played) {
-                    wrap.appendChild(el('span', 'bgl-suggest-done', 'Logged for today.'));
+                    wrap.appendChild(el('span', 'bgl-suggest-done', 'Logged for ' + nice(st.date) + '.'));
                     wrap.appendChild(btn('Undo', 'bgl-btn-quiet', function () {
                         post('play_undo', [['play_id', played]]).then(function (r) {
                             if (r && r.status === 0) { delete logged[row.id]; idle(); } else say((r && r.error) || FAIL);
                         }).catch(function () { say(FAIL); });
                     }));
-                    BglSlots.render('play_logged', wrap, { row: row, playId: played });
+                    BglSlots.render('play_logged', { play_id: played, game: row, park_id: st.park, date: st.date }, wrap);
                 } else {
                     wrap.appendChild(btn('We played this', '', function () {
                         var f = [['id', row.id], ['park_id', st.park], ['date', st.date]];
@@ -320,6 +412,12 @@
         }
 
         function say(msg) { status.textContent = msg || ''; }
+        function usedCount() { return data && data.count ? data.count.used : null; }
+        function nice(date) {
+            var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date || '');
+            if (!m) return date;
+            return parseInt(m[3], 10) + ' ' + ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][parseInt(m[2], 10) - 1] + ' ' + m[1];
+        }
 
         function renderResults() {
             results.textContent = '';
@@ -351,7 +449,7 @@
             if (t.unknown_count > 0) {
                 var p = el('p', 'bgl-suggest-hint');
                 var link = el('a', '', "Doesn't say (" + t.unknown_count + ')');
-                link.href = base + 'BattleGame/index&include_unset=1';
+                link.href = base + 'BattleGame/index&include_unset=1&sort=fit&players=' + encodeURIComponent(usedCount() || '');
                 p.appendChild(link);
                 p.appendChild(doc.createTextNode(' - games that do not state how many people they need.'));
                 results.appendChild(p);
@@ -359,13 +457,20 @@
             if (d.unset_count > 0 && !st.includeUnset) {
                 results.appendChild(el('p', 'bgl-suggest-hint', d.unset_count + ' more would show if games that do not say were included.'));
             }
-            if (d.capped) results.appendChild(el('p', 'bgl-suggest-hint', 'There are a lot of games; this is the best of the most recent ones. Narrow the list with the filters.'));
-            if (!firstTwo && !(t.stretch || []).length && !d.message) results.appendChild(el('p', 'bgl-suggest-hint', 'No games match these filters for this many people.'));
+            if (d.capped) results.appendChild(el('p', 'bgl-suggest-hint', 'There are a lot of games; this shows the best matches of many. Narrow the list with the filters.'));
+            if (!firstTwo && !(t.stretch || []).length && !d.message) {
+                var none = el('p', 'bgl-suggest-hint', 'No games match these filters for this many people. ');
+                var browse = el('a', '', 'Browse the library');
+                browse.href = base + 'BattleGame/index&sort=fit&players=' + encodeURIComponent(usedCount() || '');
+                none.appendChild(browse);
+                results.appendChild(none);
+            }
         }
 
         function fetchNow() {
             clearTimeout(timer);
             var my = ++seq;
+            saveFilters();
             busy = true;
             say('Looking for games...');
             return post('suggest', buildRequest(st)).then(function (r) {
@@ -377,6 +482,9 @@
                 var c = r.count || {};
                 signedNote.textContent = c.signed_in + ' signed in' + (st.n !== null ? ' (you set ' + st.n + ')' : '');
                 reset.hidden = st.n === null;
+                var sn = doc.querySelector('.bgl-suggest-n');
+                if (sn && c.signed_in !== undefined) sn.textContent = ' (' + c.signed_in + ' signed in)';
+                loadAddons(doc, r.addons, function () { if (data === r) { renderFilters(); renderResults(); } });
                 if (st.n === null && doc.activeElement !== num) num.value = c.signed_in ? String(c.signed_in) : '';
                 renderFilters();
                 renderResults();
@@ -400,5 +508,9 @@
         return { refresh: fetchNow, state: st };
     }
 
-    return { init: init, storageKey: storageKey, mergeOverride: mergeOverride, chipsFor: chipsFor, shouldRefetch: shouldRefetch, buildRequest: buildRequest, BglSlots: BglSlots, FAIL: FAIL };
+    return {
+        init: init, storageKey: storageKey, mergeOverride: mergeOverride, chipsFor: chipsFor, shouldRefetch: shouldRefetch, buildRequest: buildRequest,
+        filterKey: filterKey, mergeFilters: mergeFilters, packFilters: packFilters, safeAddonSrc: safeAddonSrc, loadAddons: loadAddons, makeSlots: makeSlots,
+        BglSlots: BglSlots, FAIL: FAIL
+    };
 }));

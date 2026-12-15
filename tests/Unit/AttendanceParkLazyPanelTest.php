@@ -60,4 +60,16 @@ final class AttendanceParkLazyPanelTest extends TestCase
         $this->assertDoesNotMatchRegularExpression('/<script[^>]+battlegame-suggest\.js/', $t);
         $this->assertDoesNotMatchRegularExpression('/<link[^>]+battlegame\.css/', $t);
     }
+
+    public function testTheWrapperLineIsExactlyTheKillSwitchGuard(): void
+    {
+        // Review phase 8 N7: nothing else may be evaluated in the line that wraps the panel (a PHP call there would run on every sign-in page).
+        $t = $this->src('orkui/template/default/Attendance_park.tpl');
+        $a = strpos($t, '<details class="bgl-suggest"');
+        $before = substr($t, 0, (int) $a);
+        $lines = array_values(array_filter(array_map('trim', explode("\n", $before)), static fn($l) => strpos($l, 'BGL_ENABLED') !== false));
+        $this->assertSame(['<?php if ((int)$Id > 0 && (!defined(\'BGL_ENABLED\') || BGL_ENABLED)) : ?>'], $lines);
+        $after = substr($t, (int) strpos($t, '</script>', (int) $a));
+        $this->assertSame("</script>\n<?php endif; ?>", substr($after, 0, strlen("</script>\n<?php endif; ?>")));
+    }
 }

@@ -2680,6 +2680,11 @@ class BattleGame
      */
     public static function headcountSql(int $parkId, string $date): string
     {
+        $valid = BattleGamePlay::validDate($date);
+        if ($valid === null) {
+            throw new InvalidArgumentException('headcountSql needs a real Y-m-d date.');
+        }
+        $date  = $valid;
         $names = implode(', ', array_map(static fn($n) => '\'' . str_replace(["'", '\\'], ["''", '\\\\'], strtolower($n)) . '\'', BattleGameCatalog::CASTER_CLASS_NAMES));
         return 'SELECT COUNT(DISTINCT a.mundane_id) AS n, COUNT(DISTINCT CASE WHEN LOWER(c.name) IN (' . $names . ') THEN a.mundane_id END) AS casters'
             . ' FROM ' . DB_PREFIX . 'attendance a LEFT JOIN ' . DB_PREFIX . 'class c ON c.class_id = a.class_id'
@@ -2692,13 +2697,24 @@ class BattleGame
      */
     public function headcount(int $parkId, string $date): array
     {
+        if (BattleGamePlay::validDate($date) === null) {
+            return ['signed_in' => 0, 'casters' => 0];
+        }
         $r = $this->fetchRow(self::headcountSql($parkId, $date));
         return ['signed_in' => (int) ($r['n'] ?? 0), 'casters' => (int) ($r['casters'] ?? 0)];
     }
 
-    /** Players per class signed in (park days only): [{name, n}], biggest first. Names of classes, never of people. */
+    /**
+     * Players per class signed in (park days only): [{name, n}], biggest first. Names of classes, never of people. A player who signed in
+     * under two classes is counted under each, so the sum can exceed `signed_in`; "casters" in headcount() counts a player once if any of
+     * their rows is a caster class. Both are hints, not an audit (review phase 8 N3).
+     */
     public function classTallies(int $parkId, string $date): array
     {
+        $date = BattleGamePlay::validDate($date);
+        if ($date === null) {
+            return [];
+        }
         $out = [];
         foreach ($this->fetchAll(
             'SELECT c.name, COUNT(DISTINCT a.mundane_id) AS n FROM ' . DB_PREFIX . 'attendance a JOIN ' . DB_PREFIX . 'class c ON c.class_id = a.class_id'
@@ -2795,12 +2811,13 @@ class BattleGame
 
     /**
      * Candidate games for a headcount: games the viewer may see that could plausibly fit $n (inside the stretch margin, plus one of slack
-     * so float rounding never drops a borderline row), through the same filter SQL as the library, newest edit first, at most
-     * LIMITS['suggest_candidates']. With $reevesIn the headcount drops by each game's own reeves_min, so the high side of the window is
-     * per row. Returns ['rows' => raw rows with the columns rank() reads, 'unknown' => games that do not state a player count,
+     * so float rounding never drops a borderline row), through the same filter SQL as the library, best fits first, at most
+     * LIMITS['suggest_candidates']. The cap cuts the weakest rows, not the oldest: the order is this park's own games, this kingdom's own,
+     * games whose range holds $n, games whose ideal range holds $n, then recency (review phase 8 I1).
+     * With $reevesIn the headcount drops by each game's own reeves_min, so the high side of the window is per row. Returns ['rows' => raw rows with the columns rank() reads, 'unknown' => games that do not state a player count,
      * 'unset' => games a rule switch left out only because they do not say (null when no rule switch is on)].
      */
-    public function suggestCandidates(array $viewer, int $n, array $f, bool $reevesIn): array
+    public function suggestCandidates(array $viewer, int $n, array $f, bool $reevesIn, int $parkId = 0, int $kingdomId = 0): array
     {
         $cap   = (int) (BattleGameCatalog::LIMITS['suggest_candidates'] ?? 500);
         $pct   = (int) BattleGameCatalog::LIMITS['suggest_stretch_pct'];
@@ -2814,13 +2831,23 @@ class BattleGame
             // Only games whose required props are all of the kinds the park has.
             $propSql = ' AND NOT EXISTS (SELECT 1 FROM ' . DB_PREFIX . 'battlegame_prop pr WHERE pr.battlegame_id = g.battlegame_id AND pr.required = 1 AND pr.kind NOT IN (' . $this->inList($f['props']) . '))';
         }
+        $fitOrder = '';
+        if ($parkId > 0) {
+            $fitOrder .= '(g.visibility = \'park\' AND g.scope_park_id = ' . $parkId . ') DESC, ';
+        }
+        if ($kingdomId > 0) {
+            $fitOrder .= '(g.visibility = \'kingdom\' AND g.scope_kingdom_id = ' . $kingdomId . ') DESC, ';
+        }
+        $fitOrder .= '((g.total_min IS NULL OR g.total_min <= ' . (int) $n . ') AND (g.total_max IS NULL OR g.total_max >= ' . (int) $n . ')) DESC, '
+            . '((g.players_ideal_min IS NOT NULL OR g.players_ideal_max IS NOT NULL) AND COALESCE(g.players_ideal_min, 0) <= ' . (int) $n
+            . ' AND COALESCE(g.players_ideal_max, 65535) >= ' . (int) $n . ') DESC, ';
         $from  = ' FROM ' . DB_PREFIX . 'battlegame g WHERE ';
         $base  = $this->searchWhere($viewer, $f, !empty($f['include_unset']));
         $rows  = $this->fetchAll(
             'SELECT g.battlegame_id, g.title, g.total_min, g.total_max, g.players_min, g.players_ideal_min, g.players_ideal_max, g.count_basis,
                     g.team_structure, g.team_count_min, g.team_count_max, g.team_size_fixed, g.uneven_ok, g.reeves_min, g.duration_min,
                     g.setup_minutes, g.visibility, g.scope_park_id, g.scope_kingdom_id, g.updated_at' . $from . $base . ' AND ' . $window . $propSql
-            . ' ORDER BY g.updated_at DESC, g.battlegame_id DESC LIMIT ' . $cap
+            . ' ORDER BY ' . $fitOrder . 'g.updated_at DESC, g.battlegame_id DESC LIMIT ' . $cap
         );
         $unknown = (int) ($this->fetchRow('SELECT COUNT(*) AS n' . $from . $base . ' AND g.total_min IS NULL AND g.total_max IS NULL' . $propSql)['n'] ?? 0);
         $unset = null;
@@ -2866,6 +2893,8 @@ class BattleGame
             'ParkRules' => $site['rules'], 'Fields' => $site['fields'], 'ClassHint' => $hint, 'ClassTallies' => $this->classTallies($parkId, $date),
             'Tiers' => ['great' => [], 'fits' => [], 'stretch' => [], 'unknown_count' => 0, 'totals' => ['great' => 0, 'fits' => 0, 'stretch' => 0]],
             'UnsetCount' => null, 'Capped' => false, 'CanLog' => false, 'Message' => null,
+            // Seam for creative additions (README D61): the scripts the panel loads, filled by BattleGameFeatures when it exists.
+            'Addons' => [],
         ];
         if ($uid > 0 && empty($viewer['read_only'])) {
             $out['CanLog'] = (new BattleGamePlay())->mayLogAt($uid, $parkId);
@@ -2885,7 +2914,7 @@ class BattleGame
         }
         $f = self::normalizeFilters($raw);
         $f['props'] = $req['props'];
-        $cand = $this->suggestCandidates($viewer, $used, $f, $req['reeves_in_count']);
+        $cand = $this->suggestCandidates($viewer, $used, $f, $req['reeves_in_count'], $parkId, (int) $park['kingdom_id']);
         $out['Capped']     = $cand['capped'];
         $out['UnsetCount'] = $cand['unset'];
 

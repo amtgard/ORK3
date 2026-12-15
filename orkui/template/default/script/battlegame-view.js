@@ -207,8 +207,12 @@
             day.setAttribute('aria-label', 'Day');
             var now = new Date();
             var pad = function (n) { return (n < 10 ? '0' : '') + n; };
-            var today = now.getFullYear() + '-' + pad(now.getMonth() + 1) + '-' + pad(now.getDate());
+            // The server's today and its 30-day window decide what is accepted, so they also bound the picker.
+            var today = /^\d{4}-\d{2}-\d{2}$/.test(cfg.today || '') ? cfg.today : now.getFullYear() + '-' + pad(now.getMonth() + 1) + '-' + pad(now.getDate());
+            var from = new Date(today + 'T12:00:00Z');
+            from.setUTCDate(from.getUTCDate() - 30);
             day.value = today; day.max = today;
+            day.min = from.getUTCFullYear() + '-' + pad(from.getUTCMonth() + 1) + '-' + pad(from.getUTCDate());
             var go = document.createElement('button');
             go.type = 'button'; go.className = 'bgl-btn'; go.id = 'bgl-play-go'; go.textContent = 'Log it';
             var msg = el('span', 'bgl-play-msg');
@@ -227,6 +231,9 @@
                     } else {
                         msg.textContent = res.error || 'Could not log it. Try again.';
                     }
+                }).catch(function () {
+                    go.disabled = false;
+                    msg.textContent = 'Could not log it. Try again.';
                 });
             });
         });
