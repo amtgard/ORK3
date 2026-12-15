@@ -121,4 +121,19 @@ final class BattleGameConcurrencyTest extends TestCase
         $this->assertSame([1, 11], [$ok, $fail], 'one save of the shared revision wins, every other is stale: ' . json_encode($res));
         $this->assertSame('2', (string) $this->scalar("SELECT rev FROM ork_battlegame_field WHERE field_id = $id"));
     }
+
+    /** Phase 6: the same race on a layout (game row locked first, then the layout row, rev checked under the lock). */
+    public function testOnlyOneOfSeveralSavesOfTheSameLayoutRevisionWins(): void
+    {
+        $game = $this->completeGame($this->o['parkOfficer']);
+        $made = (new BattleGameLayout())->create($game, $this->o['parkOfficer'], 'BGLTEST race', 'site', null, ['w' => 10, 'h' => 8], null);
+        $this->assertSame(0, $made['Status'], json_encode($made));
+        $jobs = [];
+        for ($i = 0; $i < 4; $i++) {
+            $jobs[] = ['layout_save', $this->o['parkOfficer'], [$made['Id']], 3, 1];
+        }
+        $res = $this->race($jobs);
+        $this->assertSame([1, 11], [array_sum(array_column($res, 'ok')), array_sum(array_column($res, 'fail'))], json_encode($res));
+        $this->assertSame('2', (string) $this->scalar('SELECT rev FROM ork_battlegame_layout WHERE layout_id = ' . (int) $made['Id']));
+    }
 }

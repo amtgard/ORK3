@@ -235,6 +235,51 @@ Migration `db-migrations/2026-12-15-battle-game-field-rev.sql` (classified, appl
 
 Not caused by this branch. Compared against base commit 33714e6 in a scratch git worktree (vendor symlinked, removed afterwards) on the same local `ork_test`: base 1,623 tests, 6 errors and 35 failures; this branch 2,267 tests, 6 errors and 34 failures. The failing test names on the branch are a subset of the base's (the one extra on base is `ScrollInkExtentsTest::testManifestIsNotOlderThanTheArt`, which compares two file mtimes that git checkout sets a second apart). The rest fail for lack of seed data in the schema-only local database (no class rows, no award catalogue, no login accounts, empty player rows), not because of code. The old "23" was most likely a different state of the local database. No battle game test is among them.
 
+## Phase 6 (game layouts on field bases)
+
+Commits (all prefixed "Battle games:"): layout tables and layout catalogue; layout validation, warnings, reference rewriting; layout rules in the client, site conflicts; layouts: storage, pinning, site rules; layouts follow game edits, copies and search; layout JSON actions and page; map editor, layout mode; layouts on the game page, true-scale print; layouts in the form and the library; tidy the phase 6 library e2e block; layout guide. Migration `db-migrations/2026-12-15b-battle-game-layouts.sql` (classified, applied to the local `ork_test`).
+
+### What exists
+
+- **Documents and rules.** `BattleGameMap::validateLayout($doc, $baseDoc, $refs)` (envelope, grid, `base` pin, `playable` only on a free grid, three fixed layers, per-type refs, containment, labels, annotations), `layoutRoles`, `layoutWarnings`, `clearRefs`, `remapRefs`, `transform` (mirror x / y, 180). `cleanLabels` and a type-table argument on `cleanElement` were extracted so fields and layouts share one code path (PHP and JS). JS twin in `bgm-core.js`; shared fixtures `layout-*.json` (34) and `site-conflicts.json`. Containment follows the phase 5 geometry definitions: a wall along the playable / no-go boundary is valid.
+- **`BattleGameFit`** (pure, PHP and the JS twin): `siteConflicts` in `SITE_RULES` order with the spec 12.3 wording and the site's name when known, `layoutSiteRules`, `rollUp`, `validAcks`, `unackedConflicts`, `ruleSignature`. An ack records `{rule, sig, by, at}` and dies when the rule's value changes.
+- **`BattleGameLayout`** (all layout SQL): `listForGame`, `create`, `saveDoc`, `rebase`, `previewRebase`, `dismissRebase`, `ack`, `rename`, `reorder`, `delete`, `editorContext`, `siteNotesForGame`, and the hooks run inside a caller's transaction: `onGameRowsDeleted`, `onGameSuitabilityChanged`, `copyForGame`, `recomputeForField`, `recomputeRollUp`, `recountLayouts`. Lock order is game row, then layout row; `recomputeForField` locks the affected game rows ascending first; `recomputeRollUp` upserts and deletes only the obsolete rules (no delete-all). Saves check `rev` under the lock like fields do. The field stubs are replaced: `pinnedVersions()` is the set of pinned `base_version`s, `onRulesChanged()` calls `recomputeForField`, and a failure (-1) aborts `setRules`. `get()`'s `pinned_by` is a real count.
+- **Core seams filled** (no new call sites): `BattleGame::layoutRefsCleared` and `copyLayouts` delegate; `update` returns `LayoutRefsCleared` and `LayoutsNeedingReview` (names the layouts, only when a suitability column or the structure props changed); `copy` sets the copy's `layout_count`; `get` carries `layouts_summary` and (owner only) `site_notes`; cards carry `site_rules`; `has_layout` and `site_rule[]` filters.
+- **Wire.** `layout_list` and `layout_rebase_preview` are CSRF-exempt, the other eight layout actions need the token. `field_rules` now reports real `layouts_affected` and `new_conflicts` (the latter counts layouts in unacknowledged conflict after the change). Page `BattleGame/layout/{layoutId}`: owner only, anyone else gets "Layout not found.".
+- **Editor.** `BgmCore.setMode('layout')` switches the type table the shared editing functions read (`typesOf`), `newProblems` validates a layout against its pinned base and the game's refs (so every commit is gated by `validateLayout`), `hitTest` looks at markers, structures, zones. `BgmRender.render({layout, base, game})` draws the base dimmed (no ids, so it cannot be hit) with no-go zones at full strength, then the layout. Palette built from the game, ref pickers, Mirror for the other team, whole-layout mirror, Checks panel with conflicts and per-conflict "I have permission" tick (calls `layout_ack`), site-rules strip, density read-out, rebase notice with Review / Use the new version / Keep as is, export (SVG, PNG, print, true scale).
+- **Pages.** Game page and share link: `battlegame-layouts.js` (lazy, read-only, pan / zoom, layer toggles, legend, site badges, "by permission" notes, owner notices and checklist, export). Edit form: section 15 and the section 7 notes in `battlegame-edit-layouts.js`, plus a `bgl:saved` event from `battlegame-edit.js` for "N map markers lost their team or objective". Library: card badges, "Has a layout", "Has a layout for ..." filters, "Match my field".
+- **True-scale print.** `BgmExport.tiles(gridW, gridH, ftPerInch, page, overlapIn)` (pure, tested) and `printTrueScale`.
+
+### Verification
+
+- `ENVIRONMENT=TEST vendor/bin/phpunit --filter BattleGame tests`: 991 tests, 5666 assertions, OK (6 deprecations that were there before). `npm run test:js`: 596 pass. `BattleGameConcurrencyTest`: five tests, three runs in a row green (a new one races four saves of the same layout `rev`: exactly one wins).
+- Driven in headless Chrome (`/usr/bin/google-chrome`, Playwright, stubbed endpoints; screenshots in the session scratchpad and looked at): the layout editor opening on a pinned L-shaped base, placing a Red spawn on playable ground, a drop in the no-go zone and one outside the playable area refused with a reason, a click on the base's tree selecting nothing, Mirror for the other team, undo and redo, the saves posting `rev`, a site conflict with the permission tick posting `layout_ack`, the rebase notice with Keep as is, the game page layouts section, form section 15 and the section 7 notes, and "Match my field" logic. `tests/e2e/*.spec.ts` additions exist but could not be run here (they need the docker stack).
+
+### Deviations (README D38 to D43)
+
+See the README rows. In short: the plan's tile count was wrong for its own page size; variant links are not copied; the layout filters are not in `FILTER_SWITCHES`; team colour pairs are theme pairs; a list of editor niceties was not built (below).
+
+### Known gaps
+
+- Editor: no red drop ghost (a refused drop says why instead); rings are added with a button on a selected marker, not shift-click; measures cannot be pinned; `snapToElements` is implemented and tested but not wired to the drag; free-grid layouts have no canvas-size or playable-mask controls (they are created at a size and keep it); strike targets have no bell glyph; the selection panel mirrors a selection only "for the other team", the whole-layout mirror is in the empty panel; the rebase Review lists findings from `layout_rebase_preview` but does not draw the new base.
+- Pages: the layouts section of the game page has no tap-for-details popover; the soft checklist shows only the "team has no start / objective not on the map" items.
+- Field versions that no layout pins any more are not deleted lazily (spec 7.3 says "may").
+- `onGameSuitabilityChanged` also watches `field_w_ft`, `field_h_ft` and `battle_category` (the drawing checks read them), which goes a little beyond the plan's list.
+- A copy by someone who cannot see a layout's base field keeps the pin and can render the pinned drawing (as the plan says) but not the field's name.
+- No migration to remove unreferenced pinned field versions, and no UI for the field owner to see which layouts pin a version beyond the `pinned_by` count.
+
+### For the Opus reviewer: scrutinise
+
+1. `BattleGameLayout::writeDoc`: lock order (game then layout), the stale check, that `base` cannot change outside `rebase`, and that unacked conflicts refuse a save only for based layouts.
+2. The hooks' transaction rule: `onGameRowsDeleted`, `onGameSuitabilityChanged`, `copyForGame`, `recomputeForField`, `recomputeRollUp` never start or end a transaction; failures return -1 / false and the caller aborts. `testACopyThatCannotCopyItsLayoutsRollsBack` forces one by renaming the roll-up table.
+3. `recomputeForField` locks game rows ascending, then layout rows in batches; check for deadlocks against `BattleGame::update` (game row, then layouts `FOR UPDATE`).
+4. PHP / JS parity: `validateLayoutAll` against `validateLayout` in `bgm-core.js`, `layoutWarnings`, `transform` (floats in label and annotation positions), and `siteConflicts` wording.
+5. Containment rules (`containmentProblem`): zones refuse only no-go; markers and structures need playable; outline samples "inside" versus "hit".
+6. Visibility: `listForGame` returns the pinned base drawing to every viewer of the game but the base's name only when `canViewField`; `acks` and `site_rules` are public to the game's viewers; `siteNotesForGame` and `editorContext` are owner-only.
+7. The editor's `Core.setMode` is module-global state: fine for one editor per page, but check nothing else on a page that loads `bgm-core.js` assumes field mode (the game page loads the core but never calls `setMode`).
+8. XSS: team names and objective labels reach the SVG only as text nodes; team colours only from the catalogue by key (`bgm-render.layout.test.js` covers a hostile name and colour).
+9. `battlegame-layouts.js` sets `style` properties from legend swatch colours that come from the catalogue only.
+
 ## For later phases (5 to 10)
 
 - The phase 5 to 10 plans still carry the README section 11 corrections that were not applied to them; re-read README section 11 before each phase.
