@@ -1,7 +1,7 @@
 /*
  * Battle game form. Reads window.BglConfig ({uir, csrf, catalog, game, classes, persona, uid, limits}),
  * draws every field from the catalogue, and saves through BattleGameAjax. All DOM is built with
- * createElement/textContent; the only innerHTML is the DOMPurify-sanitized Markdown preview.
+ * createElement/textContent; the only innerHTML is the DOMPurify-sanitized Markdown preview (BglSafe rebuilds it from an allowlist when DOMPurify is missing).
  */
 (function () {
     'use strict';
@@ -143,7 +143,7 @@
                 post('preview_md', { md: input.value }).then(function (r) {
                     tgl.disabled = false;
                     if (r.status !== 0) { setStatus(r.error || 'Could not preview.', true); return; }
-                    pv.innerHTML = window.DOMPurify ? window.DOMPurify.sanitize(r.html || '') : '';
+                    if (window.BglSafe) window.BglSafe.fill(pv, r.html || ''); else pv.textContent = input.value;
                     pv.hidden = false; input.hidden = true; tgl.textContent = 'Edit';
                 });
             } });

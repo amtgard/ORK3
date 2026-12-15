@@ -44,6 +44,7 @@ $sections = ['basics' => 'Basics', 'players' => 'Players and staff', 'teams' => 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.1.6/purify.min.js"
 	integrity="sha512-jB0TkTBeQC9ZSkBqDhdmfTv1qdfbWpGE72yJ/01Srq6hEzZIz2xkz1e57p9ai7IeHMwEG7HpzG6NdptChif5Pg=="
 	crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+<script src="<?= HTTP_TEMPLATE ?>default/script/battlegame-safe.js?v=<?= filemtime(__DIR__ . '/script/battlegame-safe.js') ?>"></script>
 <script src="<?= HTTP_TEMPLATE ?>default/script/battlegame-core.js?v=<?= filemtime(__DIR__ . '/script/battlegame-core.js') ?>"></script>
 <script src="<?= HTTP_TEMPLATE ?>default/script/battlegame-edit.js?v=<?= filemtime(__DIR__ . '/script/battlegame-edit.js') ?>"></script>
 <?php if (!empty($BglConfig['game'])) : ?>

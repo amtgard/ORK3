@@ -1,6 +1,7 @@
 /*
  * Battle game read view. Fills the empty Markdown containers from BglConfig.game.html through
- * DOMPurify (the server already rendered it safely; this is the second guard), and wires Delete and Print.
+ * BglSafe: DOMPurify when it loaded, otherwise an allowlist rebuild (text and basic formatting), so the rules stay readable
+ * when the CDN does not load. Also wires Delete and Print.
  */
 (function () {
     'use strict';
@@ -8,17 +9,18 @@
     var game = cfg.game;
     if (!game) return;
 
-    function clean(html) {
-        return window.DOMPurify ? window.DOMPurify.sanitize(String(html || '')) : '';
+    function fill(el, html) {
+        if (window.BglSafe) window.BglSafe.fill(el, html);
+        else el.textContent = String(html || '').replace(/<[^>]*>/g, ' ');   // safe script missing: plain text, never markup
     }
 
     var html = game.html || {};
     document.querySelectorAll('.bgl-md[data-md]').forEach(function (el) {
-        el.innerHTML = clean(html[el.getAttribute('data-md')]);
+        fill(el, html[el.getAttribute('data-md')]);
     });
     var variants = html.variants || {};
     document.querySelectorAll('.bgl-md[data-md-variant]').forEach(function (el) {
-        el.innerHTML = clean(variants[el.getAttribute('data-md-variant')]);
+        fill(el, variants[el.getAttribute('data-md-variant')]);
     });
 
     // ---------------------------------------------------------------- share panel (owner only)

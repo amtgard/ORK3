@@ -4,7 +4,7 @@
  *
  * Vars from Controller_BattleGame::game(): $Error, $Game (BattleGame::get payload), $Catalog
  * (BattleGameCatalog::forClient()), $BglConfig. Markdown HTML is never echoed here: the containers
- * stay empty and battlegame-view.js inserts it after DOMPurify.sanitize().
+ * stay empty and battlegame-view.js inserts it through BglSafe (DOMPurify.sanitize(), or an allowlist rebuild when DOMPurify did not load).
  */
 $h = static fn($v) => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8');
 ?>
@@ -447,6 +447,7 @@ if ($hold !== null) :
 <script src="https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.1.6/purify.min.js"
 	integrity="sha512-jB0TkTBeQC9ZSkBqDhdmfTv1qdfbWpGE72yJ/01Srq6hEzZIz2xkz1e57p9ai7IeHMwEG7HpzG6NdptChif5Pg=="
 	crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+<script src="<?= HTTP_TEMPLATE ?>default/script/battlegame-safe.js?v=<?= filemtime(__DIR__ . '/script/battlegame-safe.js') ?>"></script>
 <script src="<?= HTTP_TEMPLATE ?>default/script/battlegame-core.js?v=<?= filemtime(__DIR__ . '/script/battlegame-core.js') ?>"></script>
 <script src="<?= HTTP_TEMPLATE ?>default/script/battlegame-view.js?v=<?= filemtime(__DIR__ . '/script/battlegame-view.js') ?>"></script>
 <?php if (!empty($g['layouts_summary'])) : ?>
