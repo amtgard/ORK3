@@ -163,4 +163,25 @@ final class BattleGameXFeedbackTest extends TestCase
         BattleGameFeatures::allOff();
         $this->assertSame('', BattleGameFeatures::render('game_view_stats', ['game' => ['id' => $g], 'uid' => 0]));
     }
+
+    /** Review M4: three note-only entries are not "feedback from 3 plays"; only entries with at least one tap count toward the threshold. */
+    public function testNoteOnlyEntriesDoNotCountTowardTheThreshold(): void
+    {
+        $x = new Model_BattleGameX();
+        $g = $this->pub();
+        foreach ([0, 1, 2] as $i) {
+            $p = $this->play($g, $this->o['parkOfficer'], 12, $i);
+            $this->assertSame(0, $x->feedback_save($this->o['parkOfficer'], $p, ['note' => 'only a note ' . $i])['Status']);
+        }
+        $this->assertSame([], $x->feedback_summary($this->o['aMate'], $g, null)['Summary'], 'three note-only entries say nothing');
+        $p = $this->play($g, $this->o['parkOfficer'], 12, 3);
+        $x->feedback_save($this->o['parkOfficer'], $p, ['verdict' => 'worked']);
+        $this->assertSame([], $x->feedback_summary($this->o['aMate'], $g, null)['Summary'], 'one tapped entry is still below three');
+        foreach ([4, 5] as $i) {
+            $p = $this->play($g, $this->o['parkOfficer'], 12, $i);
+            $x->feedback_save($this->o['parkOfficer'], $p, ['balanced' => 'yes']);
+        }
+        $s = $x->feedback_summary($this->o['aMate'], $g, null)['Summary'];
+        $this->assertSame(3, $s['plays']);
+    }
 }

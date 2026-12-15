@@ -195,7 +195,9 @@ class BattleGameFeedback
     public function summary(int $gameId): array
     {
         $rows = $this->fetchAll('SELECT f.verdict, f.balanced, f.minutes, p.player_count FROM ' . DB_PREFIX . 'battlegame_play_feedback f JOIN ' . DB_PREFIX
-            . 'battlegame_play p ON p.play_id = f.play_id WHERE p.battlegame_id = ' . (int) $gameId);
+            . 'battlegame_play p ON p.play_id = f.play_id WHERE p.battlegame_id = ' . (int) $gameId
+            // An entry with only a note says nothing about the game and is not counted toward the threshold (review M4).
+            . ' AND (f.verdict IS NOT NULL OR f.balanced IS NOT NULL OR f.minutes IS NOT NULL)');
         if (count($rows) < self::MIN_PLAYS) {
             return [];
         }
