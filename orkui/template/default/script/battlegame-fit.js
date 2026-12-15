@@ -35,6 +35,7 @@
     }
     function alertOr(title, body) {
         if (window.orkAlert) window.orkAlert({ title: title, body: body });
+        else if (window.console) window.console.error(title + ': ' + body);
     }
     function byId(list, id) { return (list || []).filter(function (x) { return x.id === id; })[0] || null; }
 
@@ -86,7 +87,7 @@
         if (rep.verdict === 'fits') return 'Fits. All ' + rep.total + ' items land on your field' + (rep.transform && (rep.transform.rot || rep.transform.mirror) ? ' (turned' + (rep.transform.mirror ? ' and flipped' : '') + ')' : '') + '.';
         if (rep.verdict === 'fits_with_changes') return 'Fits with changes: ' + (rep.total - rep.inside) + ' of ' + rep.total + ' items need placing by hand.';
         if (rep.needs && rep.have && rep.skipped && rep.skipped.length === 8) {
-            return 'Does not fit: needs about ' + rep.needs.w_ft + ' x ' + rep.needs.h_ft + ' ft; your field is ' + rep.have.w_ft + ' x ' + rep.have.h_ft + ' ft.';
+            return 'Does not fit: needs about ' + rep.needs.w_ft + ' x ' + rep.needs.h_ft + ' ft; the map of your field is ' + rep.have.w_ft + ' x ' + rep.have.h_ft + ' ft.';
         }
         return 'Does not fit well: only ' + rep.inside + ' of ' + rep.total + ' items land on your field.' + (cf ? '' : '');
     }
@@ -236,7 +237,7 @@
                 lab.appendChild(r);
                 var txt = el('span', 'bgf-field-text');
                 txt.appendChild(el('strong', '', row.name));
-                txt.appendChild(el('span', 'bgl-muted', ' ' + (row.grid.w * 5) + ' x ' + (row.grid.h * 5) + ' ft' + (row.owner_label ? ', ' + row.owner_label : '')));
+                txt.appendChild(el('span', 'bgl-muted', ' ' + (row.grid.w * cellFt()) + ' x ' + (row.grid.h * cellFt()) + ' ft' + (row.owner_label ? ', ' + row.owner_label : '')));
                 lab.appendChild(txt);
                 ui.fieldList.appendChild(lab);
             });
@@ -252,6 +253,11 @@
         }
     }
 
+    function cellFt() {
+        var c = Core.catalog && Core.catalog();
+        return c && c.cell_ft ? c.cell_ft : 5;
+    }
+
     function loadFields() {
         var seen = {}, groups = [], todo = [];
         var add = function (title, scope, extra) {
@@ -263,15 +269,23 @@
         };
         if (cfg.park_id > 0) add("My park's fields", 'park', { park_id: cfg.park_id });
         add('My fields', 'mine');
+        add('Other fields you can see', 'all');   // the park's fields come first, then mine, then the rest; a field is listed once
         Promise.all(todo).then(function (gs) {
-            // A game's own owner order: park, then mine, then the rest is the shape the plan names. The park list may repeat mine.
             S.groups = gs;
             S.fieldsLoaded = true;
             paintFields();
             var pre = cfg.preselect && cfg.preselect.field_id;
             if (pre && !S.fieldRow) {
                 gs.forEach(function (g) { g.rows.forEach(function (row) { if (row.id === pre && !S.fieldRow) selectField(row); }); });
-                paintFields();
+                if (S.fieldRow || !(pre > 0)) { paintFields(); return; }
+                // A link from elsewhere (another park's panel, a club field) can name any field the viewer may see: ask for it directly.
+                post('field_get', { id: pre }).then(function (r) {
+                    if (r.status !== 0 || !r.field || S.fieldRow) return;
+                    var f = r.field, row = { id: f.id, name: f.meta && f.meta.name ? f.meta.name : 'Linked field', grid: f.doc.grid, owner_label: '' };
+                    S.groups.unshift({ title: 'Linked field', rows: [row] });
+                    selectField(row);
+                    paintFields();
+                });
             }
         });
     }
@@ -332,6 +346,10 @@
         });
     }
 
+    function droppedNote(n) {
+        return n + (n === 1 ? ' label or measurement' : ' labels or measurements') + ' did not fit on your field and ' + (n === 1 ? 'was' : 'were') + ' left out.';
+    }
+
     function paintReport() {
         var rep = S.report;
         clear(ui.report);
@@ -352,6 +370,7 @@
         list('Site rules', rep.conflicts.filter(function (c) { return c.level === 'conflict' || c.level === 'adjust' || c.level === 'warn'; }).map(function (c) { return c.message; })
             .concat(rep.rule_diff.map(function (d) { return ruleDiffText(d, srcName); })));
         list('Worth a look', rep.warnings.map(function (w) { return WARN[w.code] || 'Something on the map needs a look.'; }));
+        if (rep.dropped && rep.dropped.length) ui.report.appendChild(el('p', 'bgl-muted', droppedNote(rep.dropped.length)));
         if (rep.distances_preserved && rep.transform) ui.report.appendChild(el('p', 'bgl-muted', 'Distances between items are unchanged. Nothing is scaled.'));
         if (rep.skipped && rep.skipped.length && rep.skipped.length < 8) ui.report.appendChild(el('p', 'bgl-muted', 'Some turns of the map are bigger than your field and were not tried.'));
         // Preview of the target with the placed map on top and the items that do not fit outlined in red.
@@ -437,7 +456,16 @@
                 else alertOr('Could not adopt this map', r.error || 'Try again.');
                 return;
             }
-            storeTray(r, rep, tray);
+            // What the server left out beyond what this page already sent to the tray (the field changed since the check, or the two containment
+            // checks differ) goes to the tray too, and labels or annotations that did not stand are counted in a note for the editor.
+            var elIds = {}, trayHas = {}, extra = [], lost = 0;
+            rep.doc.layers.forEach(function (layer) { layer.elements.forEach(function (e) { elIds[String(e.id)] = true; }); });
+            tray.forEach(function (id) { trayHas[String(id)] = true; });
+            (r.dropped || []).forEach(function (id) {
+                id = String(id);
+                if (elIds[id]) { if (!trayHas[id]) { trayHas[id] = true; extra.push(id); } } else { lost++; }
+            });
+            storeTray(r, rep, tray.concat(extra), lost > 0 ? [droppedNote(lost)] : []);
             if (adjust) window.location.href = cfg.uir + 'BattleGame/edit/' + r.game_id + '#bgl-sec-classes';
             else window.location.href = cfg.uir + 'BattleGame/layout/' + r.layout_id;
         });
@@ -449,8 +477,9 @@
     }
 
     /** The misfits wait in this browser tab for the editor: elements as placed, references pointed at the copy's own rows. */
-    function storeTray(r, rep, ids) {
-        if (!ids.length) return;
+    function storeTray(r, rep, ids, notes) {
+        notes = notes || [];
+        if (!ids.length && !notes.length) return;
         var maps = r.maps || {}, want = {};
         ids.forEach(function (id) { want[id] = true; });
         var items = [];
@@ -467,7 +496,7 @@
                 items.push({ layer: layer.id, el: c, labels: labels });
             });
         });
-        try { window.sessionStorage.setItem('bgm-tray-' + r.layout_id, JSON.stringify({ v: 1, items: items })); } catch (e) { /* storage may be off: the layout is valid without the tray */ }
+        try { window.sessionStorage.setItem('bgm-tray-' + r.layout_id, JSON.stringify({ v: 1, items: items, notes: notes })); } catch (e) { /* storage may be off: the layout is valid without the tray */ }
     }
 
     function continueWithout() {

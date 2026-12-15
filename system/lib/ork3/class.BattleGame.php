@@ -2205,7 +2205,8 @@ class BattleGame
         if ($bad) {
             return $this->fail(ProfanityFilter::ERROR_MESSAGE) + ['Errors' => $bad];
         }
-        return null;
+        // Layout text (names, labels, element names and notes) was not checked while the game was a private draft.
+        return (new BattleGameLayout())->textsRefusal($gameId);
     }
 
     /**

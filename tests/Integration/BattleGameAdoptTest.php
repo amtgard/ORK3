@@ -179,6 +179,22 @@ final class BattleGameAdoptTest extends TestCase
         $this->assertSame([$s['team'] => $s['team']], $r['Maps']['team']);
     }
 
+    /** Review phase 7 M6: the layout's own name is public with a shared game, so it must not carry a private field's name. */
+    public function testTheAutomaticLayoutNameNeverLeaksAPrivateFieldsName(): void
+    {
+        $s = $this->source();
+        $private = $this->fieldRowInsert($this->o['owner'], ['name' => 'BGLTEST 14 Oak Street backyard', 'visibility' => 'private'], 'field-valid-rect');
+        $r = $this->adopt($s, $this->o['owner'], $private, $this->t(4, 4));
+        $this->assertSame(0, $r['Status'], json_encode($r));
+        $name = $this->row($r['LayoutId'])['name'];
+        $this->assertStringNotContainsString('Oak Street', $name);
+        $this->assertSame('At my field', $name);
+        $public = $this->fieldRowInsert($this->o['owner'], ['name' => 'BGLTEST Mill Park meadow', 'visibility' => 'public'], 'field-valid-rect');
+        $r2 = $this->adopt($s, $this->o['owner'], $public, $this->t(4, 4));
+        $this->assertSame(0, $r2['Status'], json_encode($r2));
+        $this->assertSame('BGLTEST Mill Park meadow', $this->row($r2['LayoutId'])['name'], 'a shared field keeps its name on the layout');
+    }
+
     public function testNotFoundForWhatTheCallerCannotSee(): void
     {
         $private = $this->source(['visibility' => 'private']);

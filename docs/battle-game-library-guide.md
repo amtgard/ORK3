@@ -172,19 +172,19 @@ A layout is a diagram of one game: where each team starts, where players respawn
 Open any game you can see that has a map and press **Use at my field**. You must be signed in.
 
 1. **The original map.** Pick which of the game's maps to use. A generic map is listed first. A map drawn for a site you cannot see is shown without the site's name.
-2. **Pick one of your fields.** Your park's fields come first, then yours. If you have none yet, the page offers to draw one.
+2. **Pick one of your fields.** Your park's fields come first, then yours, then any other field you can see. If you have none yet, the page offers to draw one. A link from another page can name a field you can see and it is picked for you.
 3. **The report.** The map is turned and slid across your field to find the best spot. It tries the four quarter turns, each also mirrored, and it never scales anything, so distances between items stay exactly as the author drew them. The report says, in words:
    - **Fits**, **Fits with changes** (at least 70 percent of the items land on your field and every team still has a start), or **Does not fit** (with the size it needs against the size you have when the map is simply too big);
    - what does not fit and why ("Blue respawn falls in the no-go zone Parking lot", "Capture point (Hill) is outside the playable area of your field");
    - terrain notes ("Red start lands in water (Creek)"), the usual map warnings, and site-rule conflicts and differences ("This game needs archery. Mill Park does not allow projectiles");
    - a preview of your field with the map on it and the items that do not fit outlined in red.
-   Nothing is placed in a no-go zone. The check only reads the field and rules you can already see; the original site's name and rule text appear only if you could see that site.
+   Labels or measurements that would fall off the map are left out and counted. Nothing is placed in a no-go zone. The check only reads the field and rules you can already see; the original site's name and rule text appear only if you could see that site.
 4. **Choose.**
-   - **Adopt onto my field** puts the map on your field and opens it in the layout editor. If the game is yours it gains one more layout (a game holds six). If it is someone else's, you get your own private copy of the game with just that one layout; their other maps and their permission ticks are not copied, and the original is untouched.
+   - **Adopt onto my field** puts the map on your field and opens it in the layout editor. The layout is named after your field, or "At my field" when the field is private, so a private field's name never shows on a shared game; rename it any time. If the game is yours it gains one more layout (a game holds six). If it is someone else's, you get your own private copy of the game with just that one layout; their other maps and their permission ticks are not copied, and the original is untouched.
    - **Adopt and adjust the game** is the same, for when the report shows a site-rule conflict: tick **I have permission** for the ones you have cleared with the site, then the game form opens so you can change the game instead.
    - **Continue without a map** makes a copy of the game with no layouts (or, for your own game, takes you back to it). This is the default when the map does not fit.
    A site conflict never stops you adopting. The layout is marked **Needs review** until each conflict is fixed or ticked.
-5. **The tray.** Items that did not fit are not lost. The editor opens with a **To place** panel listing them: click one, then click the map, or drag it onto the map; it is refused with a reason if the spot is in a no-go zone or off the field. **Discard the rest** empties the tray. The tray lives only in your browser tab: if you leave the page it is gone, and the layout is still valid without it.
+5. **The tray.** Items that did not fit are not lost. The editor opens with a **To place** panel listing them: click one, then click the map, or drag it onto the map; it is refused with a reason if the spot is in a no-go zone or off the field. Anything the server had to leave out after your check (for example because the field was saved again) lands in the tray too, and a note lists labels that were left out. Press **Escape**, pick something from the palette or choose a tool to put an armed tray item down. **Discard the rest** empties the tray. The tray lives only in your browser tab: if you leave the page it is gone, and the layout is still valid without it.
 
 ## Proposed What's New entry (for the maintainer)
 

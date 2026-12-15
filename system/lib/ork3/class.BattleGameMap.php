@@ -1649,6 +1649,7 @@ final class BattleGameMap
             return null;
         }
         $gw = (int) $grid['w'];
+        $lm = (int) BattleGameCatalog::LIMITS['label_margin'];
         $gh = (int) $grid['h'];
         $box = self::footprintBox($doc) ?? ['x' => 0, 'y' => 0, 'w' => 0, 'h' => 0];
         $bw = $box['w'];
@@ -1737,7 +1738,7 @@ final class BattleGameMap
             if (isset($lab['at'])) {
                 [$ax, $ay] = $pt($lab['at'][0], $lab['at'][1], true);
                 $lab['at'] = [$r1($ax), $r1($ay)];
-                $keep = $lab['at'][0] >= -10 && $lab['at'][0] <= $gw + 10 && $lab['at'][1] >= -10 && $lab['at'][1] <= $gh + 10;
+                $keep = $lab['at'][0] >= -$lm && $lab['at'][0] <= $gw + $lm && $lab['at'][1] >= -$lm && $lab['at'][1] <= $gh + $lm;
             }
             if (isset($lab['offset'])) {
                 [$ox, $oy] = $vec($lab['offset'][0], $lab['offset'][1]);
@@ -1746,7 +1747,7 @@ final class BattleGameMap
             if (isset($lab['leader']['to'])) {
                 [$lx, $ly] = $pt($lab['leader']['to'][0], $lab['leader']['to'][1], true);
                 $lab['leader']['to'] = [$r1($lx), $r1($ly)];
-                $keep = $keep && $lab['leader']['to'][0] >= -10 && $lab['leader']['to'][0] <= $gw + 10 && $lab['leader']['to'][1] >= -10 && $lab['leader']['to'][1] <= $gh + 10;
+                $keep = $keep && $lab['leader']['to'][0] >= -$lm && $lab['leader']['to'][0] <= $gw + $lm && $lab['leader']['to'][1] >= -$lm && $lab['leader']['to'][1] <= $gh + $lm;
             }
             if ($keep) {
                 $labels[] = $lab;

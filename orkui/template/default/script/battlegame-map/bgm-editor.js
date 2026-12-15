@@ -88,7 +88,7 @@
             locked: { labels: false, features: false, terrain: false, nogo: false, playable: false, markers: false, structures: false, zones: false },
             hidden: { labels: false, features: false, terrain: false, nogo: false, playable: false, markers: false, structures: false, zones: false, annotations: false },
             showGrid: true, selection: new Set(), vb: [0, 0, 10, 10], toolGhost: null, hover: null, cursor: null, cursorDown: false,
-            spaceDown: false, clip: null, tray: [], trayArmed: null, field: LAYOUT ? { id: cfg.layout.id, version: 1, meta: { name: cfg.layout.name }, rules: [] } : cfg.field, rules: (cfg.field && cfg.field.rules) || [], status: '', problems: []
+            spaceDown: false, clip: null, tray: [], trayNotes: [], trayArmed: null, field: LAYOUT ? { id: cfg.layout.id, version: 1, meta: { name: cfg.layout.name }, rules: [] } : cfg.field, rules: (cfg.field && cfg.field.rules) || [], status: '', problems: []
         };
         api.state = S;
         var store = null;
@@ -430,7 +430,14 @@
         }
 
         // ---- tools ----
+        /** An armed tray item must not outlive a change of mind: Escape, a palette choice or a tool button drops it. */
+        function disarmTray() {
+            if (S.trayArmed === null || S.trayArmed === undefined) return;
+            S.trayArmed = null;
+            renderTray();
+        }
         function selectTool(name) {
+            disarmTray();
             if (tools[S.tool] && S.tool !== name) tools[S.tool].cancel();
             S.tool = name;
             S.toolGhost = null; S.hover = null;
@@ -477,6 +484,7 @@
             var data = null;
             try { data = JSON.parse(raw); } catch (e2) { return out; }
             if (!data || data.v !== 1 || !Array.isArray(data.items)) return out;
+            S.trayNotes = Array.isArray(data.notes) ? data.notes.filter(function (n) { return typeof n === 'string' && n; }).map(function (n) { return n.slice(0, 200); }).slice(0, 5) : [];
             var ok = { team_id: refs.team, objective_id: refs.objective, zone_id: refs.zone };
             data.items.forEach(function (it) {
                 if (!it || !it.el || !it.el.shape || ['zones', 'structures', 'markers'].indexOf(it.layer) < 0) return;
@@ -521,10 +529,13 @@
             if (!LAYOUT || !ui.palette) return;
             if (ui.tray && ui.tray.parentNode) ui.tray.parentNode.removeChild(ui.tray);
             ui.tray = null;
-            if (!S.tray || !S.tray.length) { if (svgWrap) svgWrap.classList.remove('bgm-tray-armed'); return; }
-            var box = el('div', { 'class': 'bgm-palgroup bgm-tray', role: 'group', 'aria-label': 'To place' });
-            box.appendChild(el('h2', { 'class': 'bgm-palhead', text: 'To place (' + S.tray.length + ')' }));
-            box.appendChild(el('p', { 'class': 'bgm-hinttext', text: 'These did not fit your field. Click one, then click the map, or drag it onto the map. The tray is temporary: it is gone if you leave this page.' }));
+            var hasTray = !!(S.tray && S.tray.length), notes = S.trayNotes || [];
+            if (!hasTray && !notes.length) { if (svgWrap) svgWrap.classList.remove('bgm-tray-armed'); return; }
+            var box = el('div', { 'class': 'bgm-palgroup bgm-tray', role: 'group', 'aria-label': hasTray ? 'To place' : 'Left out' });
+            box.appendChild(el('h2', { 'class': 'bgm-palhead', text: hasTray ? 'To place (' + S.tray.length + ')' : 'Left out' }));
+            if (hasTray) box.appendChild(el('p', { 'class': 'bgm-hinttext', text: 'These did not fit your field. Click one, then click the map, or drag it onto the map. The tray is temporary: it is gone if you leave this page.' }));
+            notes.forEach(function (n) { box.appendChild(el('p', { 'class': 'bgm-hinttext bgm-traynote', text: n })); });
+            if (!hasTray) { ui.palette.insertBefore(box, ui.palette.firstChild); ui.tray = box; return; }
             S.tray.forEach(function (it, i) {
                 var b = el('button', { type: 'button', 'class': 'bgm-palitem bgm-trayitem', draggable: 'true', 'aria-pressed': S.trayArmed === i ? 'true' : 'false', 'data-tray': String(i),
                     'aria-label': 'Place ' + trayName(it), text: trayName(it),
@@ -546,6 +557,7 @@
             // A click on the map while an item is armed places it instead of running the current tool.
             svgWrap.addEventListener('pointerdown', function (e) {
                 if (S.trayArmed === null || S.trayArmed === undefined) return;
+                if (S.spaceDown || e.button !== 0) return;   // pan gestures pass through
                 e.stopPropagation(); e.preventDefault();
                 placeFromTray(S.trayArmed, Core.pointerCell(svg.getBoundingClientRect(), S.vb, e.clientX, e.clientY));
             }, true);
@@ -597,6 +609,7 @@
             });
         }
         function arm(a) {
+            disarmTray();
             S.armed = a;
             if (a.kind === 'type') {
                 var shapes = Core.typesOf(a.layer)[a.type].shapes;
@@ -1258,7 +1271,7 @@
             if (low === 'g') { S.showGrid = !S.showGrid; redraw(); syncToolbar(); return; }
             if (k === '?') { e.preventDefault(); shortcuts(); return; }
             if (k === 'Delete' || (k === 'Backspace' && S.selection.size && !tools[S.tool].key({ key: k }))) { e.preventDefault(); deleteSelection(); return; }
-            if (k === 'Escape') { tools[S.tool].cancel(); S.cursorDown = false; if (S.selection.size) { S.selection = new Set(); onSelection(); } return; }
+            if (k === 'Escape') { disarmTray(); tools[S.tool].cancel(); S.cursorDown = false; if (S.selection.size) { S.selection = new Set(); onSelection(); } return; }
             if (k === 'Enter' && tools[S.tool].key({ key: 'Enter' })) { e.preventDefault(); return; }
             if (k.indexOf('Arrow') === 0 && S.selection.size && document.activeElement !== svgWrap) {
                 e.preventDefault();
@@ -1319,7 +1332,7 @@
                 else { S.cursorDown = false; tool.up(cursorPoint()); }
                 return;
             }
-            if (k === 'Escape') { tool.cancel(); S.cursorDown = false; }
+            if (k === 'Escape') { disarmTray(); tool.cancel(); S.cursorDown = false; }
         }
         function onCanvasKeyUp() {}
         function keepCursorVisible() {

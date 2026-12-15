@@ -328,6 +328,34 @@ final class BattleGameLayoutTest extends TestCase
         $this->assertSame([], $leaks($this->l()->previewRebase($lid, $this->o['outsider'], 1)), 'preview');
     }
 
+    /** Phase 7 review M7: the pinned drawing of a field the viewer cannot see ships without its notes (names and labels are drawn, so they stay). */
+    public function testTheListStripsNotesFromABaseDrawingTheViewerCannotSee(): void
+    {
+        $g = $this->myGame(['visibility' => 'public']);
+        $f = $this->fieldRowInsert($this->o['owner'], ['name' => 'BGLTEST SecretName', 'grid_w' => 24, 'grid_h' => 16], 'field-valid-l-shape');
+        $doc = json_decode((string) $this->pdo->query('SELECT doc FROM ' . DB_PREFIX . 'battlegame_field_version WHERE field_id = ' . $f . ' AND version = 1')->fetchColumn(), true);
+        $doc['layers'][1]['elements'][0]['note'] = 'Lockbox code 9911';
+        $this->pdo->prepare('UPDATE ' . DB_PREFIX . 'battlegame_field_version SET doc = ? WHERE field_id = ? AND version = 1')->execute([json_encode($doc), $f]);
+        $this->layout($g, $f);
+        $notes = ['Cars. Stay out.', 'Lockbox code 9911'];
+        $out = $this->l()->listForGame($g, $this->viewerOf($this->o['outsider']));
+        $this->assertSame(0, $out['Status'], json_encode($out));
+        $base = $out['Layouts'][0]['base'];
+        $this->assertFalse($base['can_view']);
+        $json = json_encode($base);
+        foreach ($notes as $n) {
+            $this->assertStringNotContainsString($n, $json, 'note shipped to a viewer who cannot see the field');
+        }
+        $this->assertStringNotContainsString('SecretName', $json);
+        $this->assertSame('Parking lot', $base['doc']['nogo'][0]['name'], 'drawn names stay');
+        $this->assertSame('Chain fence', $base['doc']['layers'][1]['elements'][1]['name']);
+        // The field's manager still gets the notes.
+        $own = json_encode($this->l()->listForGame($g, $this->viewerOf($this->o['owner']))['Layouts'][0]['base']);
+        foreach ($notes as $n) {
+            $this->assertStringContainsString($n, $own);
+        }
+    }
+
     /** Phase 6 review M3: layout text of a shared game goes through the profanity filter (name, labels, element names, notes, rename). */
     public function testLayoutTextOfASharedGameIsCheckedForProfanity(): void
     {
@@ -365,6 +393,32 @@ final class BattleGameLayoutTest extends TestCase
         $this->assertSame('BGLTEST layout', $this->row($id)['name']);
         $pl = $this->layout($priv, null);
         $this->assertSame(0, $this->l()->rename($pl, $this->o['owner'], 'Fuck layout')['Status'], 'private games are not checked');
+    }
+
+    /** Phase 7 review M8: a private game's layout text gets the profanity check when the game is later shared (visibility or link). */
+    public function testSharingAPrivateGameChecksItsLayoutText(): void
+    {
+        $bad = 'Fuck pit';
+        $g = $this->myGame();
+        $id = $this->layout($g, null);
+        $d = $this->docOf($id);
+        $d['labels'] = [['id' => 'l1', 'text' => $bad, 'at' => [2.5, 2.5], 'size' => 'm', 'rot' => 0]];
+        $this->assertSame(0, $this->l()->saveDoc($id, $this->o['owner'], json_encode($d), 1)['Status'], 'a private draft may hold anything');
+        $bg = new BattleGame();
+        $r = $bg->setVisibility($g, $this->o['owner'], 'public');
+        $this->assertSame([1, ProfanityFilter::ERROR_MESSAGE], [$r['Status'], $r['Error']], json_encode($r));
+        $this->assertSame('private', $this->gameRow($g)['visibility']);
+        $r = $bg->setShareLink($g, $this->o['owner'], 'on');
+        $this->assertSame([1, ProfanityFilter::ERROR_MESSAGE], [$r['Status'], $r['Error']], json_encode($r));
+        $this->assertNull($this->gameRow($g)['share_slug']);
+        // The layout's own name counts too.
+        $d['labels'] = [];
+        $this->assertSame(0, $this->l()->saveDoc($id, $this->o['owner'], json_encode($d), 2)['Status']);
+        $this->assertSame(0, $this->l()->rename($id, $this->o['owner'], 'Fuck layout')['Status']);
+        $this->assertSame(1, $bg->setVisibility($g, $this->o['owner'], 'public')['Status']);
+        $this->assertSame(0, $this->l()->rename($id, $this->o['owner'], 'Fine layout')['Status']);
+        $ok = $bg->setVisibility($g, $this->o['owner'], 'public');
+        $this->assertSame(0, $ok['Status'], json_encode($ok));
     }
 
     public function testAHiddenGameListsNothing(): void

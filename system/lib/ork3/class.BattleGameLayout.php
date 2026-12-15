@@ -78,8 +78,12 @@ class BattleGameLayout
                 $vr  = $this->fetchRow('SELECT doc FROM ' . DB_PREFIX . 'battlegame_field_version WHERE field_id = ' . $fid . ' AND version = ' . $ver);
                 $fr  = $this->field()->getRow($fid);
                 $can = $fr !== null && BattleGameField::canViewField($fr, $viewer, $this->field()->administers($viewer, $fr)) && $fr['status'] === 'active';
+                $bdoc = $vr === null ? null : json_decode((string) $vr['doc'], true);
+                if (!$can && is_array($bdoc)) {
+                    $bdoc = self::withoutNotes($bdoc);   // notes are never drawn; the drawn names and labels stay (phase 7 review M7)
+                }
                 $base = [
-                    'field_id' => $fid, 'version' => $ver, 'doc' => $vr === null ? null : json_decode((string) $vr['doc'], true),
+                    'field_id' => $fid, 'version' => $ver, 'doc' => $bdoc,
                     'grid' => ['w' => (int) $r['grid_w'], 'h' => (int) $r['grid_h']], 'can_view' => $can,
                 ];
                 if ($can) {
@@ -102,6 +106,24 @@ class BattleGameLayout
             ];
         }
         return $this->ok(['Layouts' => $out]);
+    }
+
+    /** A field drawing without the free-text notes of its no-go zones and elements (the drawn names and labels stay). */
+    private static function withoutNotes(array $doc): array
+    {
+        foreach ($doc['nogo'] ?? [] as $i => $z) {
+            if (is_array($z)) {
+                $doc['nogo'][$i]['note'] = '';
+            }
+        }
+        foreach ($doc['layers'] ?? [] as $li => $layer) {
+            foreach ($layer['elements'] ?? [] as $ei => $el) {
+                if (is_array($el)) {
+                    unset($doc['layers'][$li]['elements'][$ei]['note']);
+                }
+            }
+        }
+        return $doc;
     }
 
     /**
@@ -385,7 +407,9 @@ class BattleGameLayout
             $doc = self::stripElements($doc, $bad);
             $dropped = array_merge($dropped, $bad);
         }
-        $name = mb_substr($this->cleanName((string) $fr['name']), 0, (int) BattleGameCatalog::LIMITS['layout_name']);
+        // The layout's name shows to everyone who can see the game, and the game may be shared later: a private field's name (often a street
+        // or a backyard) never goes into it. The owner can rename the layout.
+        $name = $fr['visibility'] === 'private' ? 'At my field' : mb_substr($this->cleanName((string) $fr['name']), 0, (int) BattleGameCatalog::LIMITS['layout_name']);
         if ($name === '') {
             $name = 'Layout';
         }
@@ -1182,6 +1206,25 @@ class BattleGameLayout
         foreach (BattleGameField::documentTexts($meta, $doc ?? []) as $path => $text) {
             if ($text !== '' && $pf->containsProfanity($text)) {
                 return $this->fail(ProfanityFilter::ERROR_MESSAGE) + ['Errors' => [$path => ProfanityFilter::ERROR_MESSAGE]];
+            }
+        }
+        return null;
+    }
+
+    /**
+     * The profanity check over every layout of a game (name, label texts, element names and notes), for the moment a private game
+     * is shared (visibility above private, or a share link on): `profanityRefusal` only runs on saves once the game is shared
+     * (phase 7 review M8). Returns the refusal envelope, or null.
+     */
+    public function textsRefusal(int $gameId): ?array
+    {
+        $pf = new ProfanityFilter();
+        foreach ($this->fetchAll('SELECT layout_id, name, doc FROM ' . DB_PREFIX . 'battlegame_layout WHERE battlegame_id = ' . (int) $gameId . ' ORDER BY sort, layout_id') as $r) {
+            $doc = json_decode((string) $r['doc'], true);
+            foreach (BattleGameField::documentTexts(['name' => (string) $r['name']], is_array($doc) ? $doc : []) as $path => $text) {
+                if ($text !== '' && $pf->containsProfanity($text)) {
+                    return $this->fail(ProfanityFilter::ERROR_MESSAGE) + ['Errors' => ['layouts.' . (int) $r['layout_id'] . '.' . $path => ProfanityFilter::ERROR_MESSAGE]];
+                }
             }
         }
         return null;

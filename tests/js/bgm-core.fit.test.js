@@ -30,7 +30,7 @@ function assertNoGoClean(fx, rep) {
 }
 
 test('the fixture set is the one the plan names', () => {
-  assert.deepEqual(NAMES.sort(), ['fit-as-drawn', 'fit-nogo-blocks-centre', 'fit-only-mirrored', 'fit-only-rotated', 'fit-team-start-out', 'fit-too-large', 'fit-two-out']);
+  assert.deepEqual(NAMES.sort(), ['fit-as-drawn', 'fit-cut-keeps-orientation-best', 'fit-early-stop-zone', 'fit-nogo-blocks-centre', 'fit-only-mirrored', 'fit-only-rotated', 'fit-team-start-out', 'fit-too-large', 'fit-two-out']);
 });
 
 NAMES.forEach((name) => {
@@ -45,6 +45,27 @@ NAMES.forEach((name) => {
     assert.equal(rep.distances_preserved, true);
     assertNoGoClean(fx, rep);
   });
+});
+
+test('distances are preserved for rect markers under a turn (review M2)', () => {
+  const fx = fit('fit-only-rotated');
+  const m3 = fx.layout.layers.find((l) => l.id === 'markers').elements.find((e) => e.id === 'm3');
+  m3.shape = { kind: 'rect', x: 18, y: 12, w: 5, h: 2 };
+  const rep = C.fitCheck(input(fx));
+  assert.equal(rep.transform.rot % 180, 90, 'the layout still has to be turned');
+  assert.equal(rep.distances_preserved, true);
+});
+
+test('terrain under a rect marker is found on any of its cells (review M2)', () => {
+  const fx = fit('fit-as-drawn');
+  const markers = fx.layout.layers.find((l) => l.id === 'markers').elements;
+  const cp = markers.find((e) => e.type === 'capture_point');
+  cp.shape = { kind: 'rect', x: cp.shape.x, y: cp.shape.y, w: 3, h: 3 };
+  const cx = cp.shape.x + 2, cy = cp.shape.y + 2; // the rect's far corner cell, not its top-left
+  fx.target.layers.find((l) => l.id === 'terrain').elements.push({ id: 'twater', type: 'water', name: 'Pond', note: '', shape: { kind: 'rect', x: cx, y: cy, w: 1, h: 1 } });
+  const rep = C.fitCheck(input(fx));
+  assert.equal(rep.verdict, 'fits');
+  assert.ok(rep.terrain.some((t) => t.terrain.id === 'twater' && t.id === String(cp.id)), JSON.stringify(rep.terrain));
 });
 
 test('a misfit names its team and objective and the reason', () => {

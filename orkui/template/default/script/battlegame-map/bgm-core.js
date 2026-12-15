@@ -1095,7 +1095,7 @@
             });
         });
         if (bad) return null;
-        var dropped = [], inMargin = function (p) { return p[0] >= -10 && p[0] <= gw + 10 && p[1] >= -10 && p[1] <= gh + 10; };
+        var dropped = [], lm = lim('label_margin'), inMargin = function (p) { return p[0] >= -lm && p[0] <= gw + lm && p[1] >= -lm && p[1] <= gh + lm; };
         out.labels = out.labels.filter(function (lab) {
             var keep = true, q;
             if (lab.at) { q = P.pt(lab.at[0], lab.at[1], true); lab.at = [r1(q[0]), r1(q[1])]; keep = inMargin(lab.at); }
@@ -1241,9 +1241,20 @@
         });
         var msCells = [];
         for (var c = 0; c < fms.length; c++) if (fms[c]) msCells.push([c % sw, Math.floor(c / sw)]);
-        var fmsCount = msCells.length;
+        // Zone cells: a zone may lie on unplayable ground but never on no-go, so stage 1 subtracts the zone cells that land on no-go.
+        var zset = makeSet(sw, sh0);
+        items.forEach(function (it) {
+            if (it.layer !== 'zones') return;
+            var s = requirementCells(it.el, it.layer, sw, sh0);
+            for (var i = 0; i < s.length; i++) if (s[i]) zset[i] = 1;
+        });
+        var zCells = [];
+        for (var zc = 0; zc < zset.length; zc++) if (zset[zc]) zCells.push([zc % sw, Math.floor(zc / sw)]);
+        var nogoAll = makeSet(gw, gh);
+        for (var ng = 0; ng < nogoAll.length; ng++) nogoAll[ng] = roles.nogo[ng] ? 1 : 0;
+        var fmsCount = 0; // cells of the as-drawn (orientation 0) footprint that lie inside its box: what stage 1 can count
 
-        var tw = (gw + 31) >> 5, U = bitRows(usable, gw, gh);
+        var tw = (gw + 31) >> 5, U = bitRows(usable, gw, gh), NG = bitRows(nogoAll, gw, gh);
         var origin2 = [2 * box.x + box.w, 2 * box.y + box.h];
 
         var orients = [];
@@ -1252,16 +1263,22 @@
         orients.forEach(function (o, oi) {
             var P = placer(box, { rot: o.rot, mirror: o.mirror, dx: 0, dy: 0 });
             if (P.w > gw || P.h > gh) { report.skipped.push({ rot: o.rot, mirror: o.mirror }); return; }
-            var cells = [];
+            var cells = [], zcells = [];
             msCells.forEach(function (cell) {
                 var p = P.pt(cell[0], cell[1], false);
                 if (p[0] >= 0 && p[1] >= 0 && p[0] < P.w && p[1] < P.h) cells.push(p);
             });
-            plans.push({ o: o, oi: oi, pw: P.w, ph: P.h, rows: shiftedRows(cells, P.w) });
+            zCells.forEach(function (cell) {
+                var p = P.pt(cell[0], cell[1], false);
+                if (p[0] >= 0 && p[1] >= 0 && p[0] < P.w && p[1] < P.h) zcells.push(p);
+            });
+            if (oi === 0) fmsCount = cells.length;
+            plans.push({ o: o, oi: oi, pw: P.w, ph: P.h, rows: shiftedRows(cells, P.w), zrows: shiftedRows(zcells, P.w) });
             estimate += (gw - P.w + 1) * (gh - P.h + 1);
         });
-        var stageTotal = estimate + keep;
-        var done = 0, kept = [];
+        var perOrient = Math.max(1, Math.ceil(keep / 8));
+        var stageTotal = estimate + keep + plans.length * perOrient;
+        var done = 0;
         var better = function (a, b) { // true when a ranks before b (stage 1)
             if (a.cells !== b.cells) return a.cells > b.cells;
             if (a.dist !== b.dist) return a.dist < b.dist;
@@ -1269,55 +1286,94 @@
             if (a.dy !== b.dy) return a.dy < b.dy;
             return a.dx < b.dx;
         };
-        var sortKept = function () { kept.sort(function (a, b) { return a === b ? 0 : (better(a, b) ? -1 : 1); }); };
-        var stop = false, pi, rows, nw, x, y;
+        // A bounded "best N" list: candidates are batched and trimmed to the best `cap` when the batch reaches 2 * cap; once trimmed, anything not better than the cut is skipped.
+        function topList(cap) { return { cap: cap, items: [], cut: null }; }
+        function topAdd(list, cand) {
+            if (list.cut && !better(cand, list.cut)) return;
+            list.items.push(cand);
+            if (list.items.length >= list.cap * 2) topTrim(list);
+        }
+        function topTrim(list) {
+            list.items.sort(function (a, b) { return a === b ? 0 : (better(a, b) ? -1 : 1); });
+            if (list.items.length > list.cap) list.items.length = list.cap;
+            list.cut = list.items.length >= list.cap ? list.items[list.cap - 1] : null;
+        }
+        var keptAll = topList(keep), keptOri = plans.map(function () { return topList(perOrient); });
+
+        // Stage 2 for one candidate: place exactly and count the whole elements that are inside.
+        var nogoSets = (tgt.nogo || []).map(function (z) { return { id: z.id, name: z.name || '', set: runsToSet(z.runs || [], gw, gh) }; });
+        function scoreCandidate(cd) {
+            var t = { rot: cd.o.rot, mirror: cd.o.mirror, dx: cd.dx, dy: cd.dy };
+            var placed = place(layout, t, { w: gw, h: gh }, base);
+            if (!placed) return null;
+            var pitems = listElements(placed.doc), bad = [], inside = 0;
+            pitems.forEach(function (it, idx) {
+                var prob = containmentProblem(it.el.shape, it.layer, gw, gh, roles.playable, roles.nogo);
+                if (prob) bad.push({ idx: idx, problem: prob }); else inside++;
+            });
+            return { cd: cd, t: t, placed: placed, pitems: pitems, bad: bad, inside: inside };
+        }
+        var betterRes = function (res, cur) { // stage 2 order: more whole elements, then the stage 1 order
+            if (!cur) return true;
+            if (res.inside !== cur.inside) return res.inside > cur.inside;
+            return better(res.cd, cur.cd);
+        };
+
+        var stop = false, stopRes = null, pi, rows, zrows, x, y;
         for (pi = 0; pi < plans.length && !stop; pi++) {
-            var pl = plans[pi]; rows = pl.rows;
+            var pl = plans[pi]; rows = pl.rows; zrows = pl.zrows;
             var x0 = 0, x1 = gw - pl.pw, y0 = 0, y1 = gh - pl.ph, sinceYield = 0;
             for (y = y0; y <= y1 && !stop; y++) {
                 for (x = x0; x <= x1; x++) {
-                    var wo = x >> 5, s = x & 31, n = 0;
-                    for (var r = 0; r < rows.length; r++) {
-                        var words = rows[r].shifts[s], bi = (y + rows[r].v) * tw + wo;
-                        for (var k = 0; k < words.length; k++) {
+                    var wo = x >> 5, s = x & 31, n = 0, zbad = 0, r, words, bi, k;
+                    for (r = 0; r < rows.length; r++) {
+                        words = rows[r].shifts[s]; bi = (y + rows[r].v) * tw + wo;
+                        for (k = 0; k < words.length; k++) {
                             if (wo + k >= tw) break;
                             if (words[k]) n += popcount32((words[k] & U[bi + k]) >>> 0);
                         }
                     }
+                    for (r = 0; r < zrows.length; r++) {
+                        words = zrows[r].shifts[s]; bi = (y + zrows[r].v) * tw + wo;
+                        for (k = 0; k < words.length; k++) {
+                            if (wo + k >= tw) break;
+                            if (words[k]) zbad += popcount32((words[k] & NG[bi + k]) >>> 0);
+                        }
+                    }
                     var ddx = 2 * x + pl.pw - origin2[0], ddy = 2 * y + pl.ph - origin2[1];
-                    var cand = { cells: n, dist: ddx * ddx + ddy * ddy, oi: pl.oi, dx: x, dy: y, o: pl.o };
-                    if (kept.length < keep * 2 || better(cand, kept[keep - 1])) kept.push(cand);
-                    if (kept.length >= keep * 2) { sortKept(); kept.length = keep; }
-                    if (n === fmsCount && cand.dist === 0 && pl.oi === 0) { stop = true; break; }
+                    var cand = { cells: n - zbad, dist: ddx * ddx + ddy * ddy, oi: pl.oi, dx: x, dy: y, o: pl.o };
+                    topAdd(keptAll, cand);
+                    topAdd(keptOri[pi], cand);
+                    // Stop only when the as-drawn placement passes stage 2 in full (zones and walls can still fail there).
+                    if (n === fmsCount && zbad === 0 && cand.dist === 0 && pl.oi === 0) {
+                        var sres = scoreCandidate(cand);
+                        if (sres && sres.inside === total) { stop = true; stopRes = sres; break; }
+                    }
                 }
                 done += x1 - x0 + 1;
                 if (++sinceYield >= 24) { sinceYield = 0; yield { done: Math.min(done, stageTotal), total: stageTotal }; }
             }
             yield { done: Math.min(done, stageTotal), total: stageTotal };
         }
-        sortKept();
-        if (kept.length > keep) kept.length = keep;
+        topTrim(keptAll);
+        // The union of the best overall and the best of every orientation (a placement with few cells in an orientation can still hold more whole elements).
+        var seen = {}, kept = [];
+        keptAll.items.concat.apply(keptAll.items, keptOri.map(function (l) { topTrim(l); return l.items; })).forEach(function (cd) {
+            var key = cd.oi + ',' + cd.dx + ',' + cd.dy;
+            if (!seen[key]) { seen[key] = 1; kept.push(cd); }
+        });
+        kept.sort(function (a, b) { return a === b ? 0 : (better(a, b) ? -1 : 1); });
         done = estimate;
 
         // Stage 2: exact scoring.
-        var nogoSets = (tgt.nogo || []).map(function (z) { return { id: z.id, name: z.name || '', set: runsToSet(z.runs || [], gw, gh) }; });
-        var best = null;
-        for (var ci = 0; ci < kept.length; ci++) {
-            var cd = kept[ci], t = { rot: cd.o.rot, mirror: cd.o.mirror, dx: cd.dx, dy: cd.dy };
-            var placed = place(layout, t, { w: gw, h: gh }, base);
-            if (placed) {
-                var pitems = listElements(placed.doc), bad = [], inside = 0;
-                pitems.forEach(function (it, idx) {
-                    var prob = containmentProblem(it.el.shape, it.layer, gw, gh, roles.playable, roles.nogo);
-                    if (prob) bad.push({ idx: idx, problem: prob }); else inside++;
-                });
-                var res = { cd: cd, t: t, placed: placed, pitems: pitems, bad: bad, inside: inside };
-                if (!best || inside > best.inside || (inside === best.inside && (cd.cells > best.cd.cells ||
-                    (cd.cells === best.cd.cells && (cd.dist < best.cd.dist || (cd.dist === best.cd.dist && (cd.oi < best.cd.oi ||
-                    (cd.oi === best.cd.oi && (cd.dy < best.cd.dy || (cd.dy === best.cd.dy && cd.dx < best.cd.dx)))))))))) best = res;
+        var best = stopRes;
+        if (!best) {
+            for (var ci = 0; ci < kept.length; ci++) {
+                var res = scoreCandidate(kept[ci]);
+                if (res && betterRes(res, best)) best = res;
+                done++;
+                yield { done: Math.min(estimate + ci + 1, stageTotal), total: stageTotal };
             }
-            done++;
-            yield { done: Math.min(estimate + ci + 1, stageTotal), total: stageTotal };
         }
         if (!best) {
             // Nothing larger than the playable area fits at all.
@@ -1354,8 +1410,12 @@
         });
         best.pitems.forEach(function (it, idx) {
             if (badIdx[idx] || it.layer !== 'markers') return;
+            var msh = it.el.shape, mset = msh.kind === 'point' ? null : rasterizeArea(msh, gw, gh);
             tset.forEach(function (ts) {
-                if (ts.set[it.el.shape.y * gw + it.el.shape.x]) {
+                var hit = false;
+                if (!mset) hit = !!ts.set[msh.y * gw + msh.x];
+                else for (var mi = 0; mi < mset.length && !hit; mi++) if (mset[mi] && ts.set[mi]) hit = true;
+                if (hit) {
                     var row = { id: String(it.el.id), type: it.el.type, terrain: { id: ts.id, type: ts.type, name: ts.name } };
                     if (has(it.el, 'team_id') && it.el.team_id !== null) row.team_id = it.el.team_id;
                     if (has(it.el, 'objective_id') && it.el.objective_id !== null) row.objective_id = it.el.objective_id;
@@ -1364,13 +1424,15 @@
             });
         });
         report.warnings = layoutWarnings(report.doc, roles, input.game || { teams: [], objective_ids: [], players_max: null });
+        function centre2(sh) { return [2 * sh.x + (sh.w || 1), 2 * sh.y + (sh.h || 1)]; }
         // Rigid placement keeps distances; verify on the markers anyway (the report states it).
         var srcPts = items.filter(function (it) { return it.layer === 'markers'; }).slice(0, 60);
         var dstPts = best.pitems.filter(function (it) { return it.layer === 'markers'; }).slice(0, 60);
         for (var a = 0; a < srcPts.length && report.distances_preserved; a++) {
             for (var b2 = a + 1; b2 < srcPts.length; b2++) {
-                var s1 = srcPts[a].el.shape, s2 = srcPts[b2].el.shape, d1 = dstPts[a].el.shape, d2 = dstPts[b2].el.shape;
-                if ((s1.x - s2.x) * (s1.x - s2.x) + (s1.y - s2.y) * (s1.y - s2.y) !== (d1.x - d2.x) * (d1.x - d2.x) + (d1.y - d2.y) * (d1.y - d2.y)) {
+                // Compare centres (doubled, to stay whole numbers): a rect marker's x, y is its top-left corner, which a turn moves differently.
+                var s1 = centre2(srcPts[a].el.shape), s2 = centre2(srcPts[b2].el.shape), d1 = centre2(dstPts[a].el.shape), d2 = centre2(dstPts[b2].el.shape);
+                if ((s1[0] - s2[0]) * (s1[0] - s2[0]) + (s1[1] - s2[1]) * (s1[1] - s2[1]) !== (d1[0] - d2[0]) * (d1[0] - d2[0]) + (d1[1] - d2[1]) * (d1[1] - d2[1])) {
                     report.distances_preserved = false; break;
                 }
             }
@@ -1385,10 +1447,6 @@
         if (best.inside === total) report.verdict = 'fits';
         else if (best.inside * 100 >= okPct * total && startsOk) report.verdict = 'fits_with_changes';
         else report.verdict = 'does_not_fit';
-        if (report.verdict === 'does_not_fit' && report.skipped.length === orients.length) {
-            report.needs = { w_ft: box.w * cf, h_ft: box.h * cf };
-            report.have = { w_ft: gw * cf, h_ft: gh * cf };
-        }
         return report;
     }
 
