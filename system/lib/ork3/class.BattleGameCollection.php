@@ -229,7 +229,7 @@ class BattleGameCollection
         if (is_string($clean)) {
             return $this->fail($clean);
         }
-        if ($this->isShared($row) && ($p = $this->profanity($clean['title'], $clean['description'])) !== null) {
+        if ($this->isShared($row) && ($p = $this->profanity($clean['title'], $clean['description'], $this->storedNotes($id))) !== null) {
             return $this->fail($p);
         }
         return $this->exec('UPDATE ' . DB_PREFIX . 'battlegame_collection SET title = ' . $this->val($clean['title']) . ', description = ' . $this->val($clean['description'])
@@ -254,7 +254,7 @@ class BattleGameCollection
         if ($visibility === 'kingdom' && $viewer['kingdom_id'] <= 0) {
             return $this->fail('You need a home kingdom to share with your kingdom.');
         }
-        if ($raising && ($p = $this->profanity((string) $row['title'], (string) $row['description'])) !== null) {
+        if ($raising && ($p = $this->profanity((string) $row['title'], (string) $row['description'], $this->storedNotes($id))) !== null) {
             return $this->fail($p);
         }
         $set = ['visibility = \'' . $visibility . '\''];
@@ -287,7 +287,7 @@ class BattleGameCollection
         if ($mode === 'on' && $current !== null) {
             return $this->ok(['Slug' => $current]);
         }
-        if (($p = $this->profanity((string) $row['title'], (string) $row['description'])) !== null) {
+        if (($p = $this->profanity((string) $row['title'], (string) $row['description'], $this->storedNotes($id))) !== null) {
             return $this->fail($p);
         }
         for ($i = 0; $i < 5; $i++) {
@@ -315,6 +315,9 @@ class BattleGameCollection
         $clean = self::cleanItems($items);
         if (is_string($clean)) {
             return $this->fail($clean);
+        }
+        if ($this->isShared($row) && ($p = $this->profanity((string) $row['title'], (string) $row['description'], array_column($clean, 'note'))) !== null) {
+            return $this->fail($p);
         }
         $viewer = $this->game()->viewer($uid);
         $existing = [];
@@ -456,10 +459,16 @@ class BattleGameCollection
     }
 
     /** The profanity message for the shared short text, or null. Same filter and words as a game's title and summary. */
-    private function profanity(string $title, string $description): ?string
+    private function profanity(string $title, string $description, array $notes = []): ?string
     {
-        $e = BattleGame::profanityErrors(['core' => ['title' => $title, 'summary' => $description]]);
+        $e = BattleGame::profanityErrors(['core' => ['title' => $title, 'summary' => trim($description . "\n" . implode("\n", $notes))]]);
         return $e ? (string) reset($e) : null;
+    }
+
+    /** @return list<string> the notes stored on a collection's items (review M2: they are shared text too) */
+    private function storedNotes(int $id): array
+    {
+        return array_values(array_filter(array_map(static fn($r) => (string) $r['note'], $this->fetchAll('SELECT note FROM ' . DB_PREFIX . 'battlegame_collection_item WHERE collection_id = ' . (int) $id)), static fn($n) => $n !== ''));
     }
 
     private function row(int $id): ?array

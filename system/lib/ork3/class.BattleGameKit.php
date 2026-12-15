@@ -181,7 +181,10 @@ class BattleGameKit
         if (is_string($clean)) {
             return $this->fail($clean);
         }
-        $bad = BattleGame::profanityErrors(['props' => array_map(static fn($r) => ['label' => $r['label']], $clean)]);
+        $bad = BattleGame::profanityErrors([
+            'props' => array_map(static fn($r) => ['label' => $r['label']], $clean),
+            'core'  => ['summary' => implode("\n", array_column($clean, 'note'))],   // every signed-in user reads the notes too (review M3)
+        ]);
         if ($bad) {
             return $this->fail((string) reset($bad));
         }

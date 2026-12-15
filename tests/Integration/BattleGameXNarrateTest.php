@@ -124,4 +124,20 @@ final class BattleGameXNarrateTest extends TestCase
         $this->assertContains('pitch_get', Controller_BattleGameXAjax::CSRF_EXEMPT);
         $this->assertNotContains('pitch_save', Controller_BattleGameXAjax::CSRF_EXEMPT);
     }
+
+    /** Review M1: pitch and teach text sits at the top of a shared game page, so it gets the same word check as the summary. */
+    public function testSharedPitchTextIsCheckedForProfanityButAPrivateGamesIsNot(): void
+    {
+        $x = new Model_BattleGameX();
+        $bad = ProfanityFilter::ERROR_MESSAGE;
+        $shared = $this->full($this->o['owner'], ['visibility' => 'public']);
+        $this->assertSame($bad, $x->pitch_save($this->o['owner'], $shared, 'Run, you fuck', '', false)['Error']);
+        $this->assertSame($bad, $x->pitch_save($this->o['owner'], $shared, 'Fine', 'teach: what the fuck', false)['Error']);
+        $this->assertSame(0, $x->pitch_save($this->o['owner'], $shared, 'Run and have fun', 'Teach it slowly', false)['Status']);
+        $linked = $this->full($this->o['owner'], ['visibility' => 'private']);
+        $this->pdo->exec('UPDATE ' . DB_PREFIX . "battlegame SET share_slug = 'bgltestlink00001' WHERE battlegame_id = " . (int) $linked);
+        $this->assertSame($bad, $x->pitch_save($this->o['owner'], $linked, 'you fuck', '', false)['Error'], 'a game with a share link is shared');
+        $private = $this->full($this->o['owner'], ['visibility' => 'private']);
+        $this->assertSame(0, $x->pitch_save($this->o['owner'], $private, 'you fuck', '', false)['Status'], 'a private draft is the owner\'s own');
+    }
 }

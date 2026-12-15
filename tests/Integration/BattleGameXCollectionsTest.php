@@ -304,4 +304,19 @@ final class BattleGameXCollectionsTest extends TestCase
         $this->assertStringContainsString('Add to collection', BattleGameFeatures::render('game_view_actions', ['game' => ['id' => $g], 'uid' => $this->o['aMate']]));
         $this->assertSame('', BattleGameFeatures::render('game_view_actions', ['game' => ['id' => $g], 'uid' => 0]));
     }
+
+    /** Review M2: item notes are text others read on a shared collection: checked on save, and when sharing is raised or a link is made. */
+    public function testItemNotesAreCheckedForProfanityOnASharedCollection(): void
+    {
+        $x = new Model_BattleGameX();
+        $bad = ProfanityFilter::ERROR_MESSAGE;
+        $g = $this->pub();
+        $shared = $this->mk($this->o['aMate'], 'BGLTEST fine');
+        $this->assertSame(0, $x->collection_visibility($this->o['aMate'], $shared, 'public')['Status']);
+        $this->assertSame($bad, $x->collection_items_save($this->o['aMate'], $shared, [['game_id' => $g, 'note' => 'what the fuck']])['Error']);
+        $private = $this->mk($this->o['aMate'], 'BGLTEST mine');
+        $this->assertSame(0, $x->collection_items_save($this->o['aMate'], $private, [['game_id' => $g, 'note' => 'what the fuck']])['Status'], 'private notes are the owner\'s own');
+        $this->assertSame($bad, $x->collection_visibility($this->o['aMate'], $private, 'public')['Error'], 'raising checks the stored notes');
+        $this->assertSame($bad, $x->collection_share_link($this->o['aMate'], $private, 'on')['Error'], 'so does a share link');
+    }
 }

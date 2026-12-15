@@ -80,6 +80,13 @@ class BattleGamePitch
         if (mb_strlen($pitchMd) > self::MAX_CHARS || mb_strlen($teachMd) > self::MAX_CHARS) {
             return $this->fail('Keep each text under ' . self::MAX_CHARS . ' characters.');
         }
+        // The text sits at the top of the page everyone the game is shared with reads: same word check as the summary (review M1).
+        if (($row['visibility'] ?? 'private') !== 'private' || !empty($row['share_slug'])) {
+            $bad = BattleGame::profanityErrors(['core' => ['summary' => $pitchMd . "\n" . $teachMd]]);
+            if ($bad) {
+                return $this->fail((string) reset($bad));
+            }
+        }
         $g = (int) $gameId;
         if ($reset || ($pitchMd === '' && $teachMd === '')) {
             $this->exec('DELETE FROM ' . DB_PREFIX . 'battlegame_pitch WHERE battlegame_id = ' . $g);

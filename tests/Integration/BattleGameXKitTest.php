@@ -147,4 +147,13 @@ final class BattleGameXKitTest extends TestCase
         BattleGameFeatures::allOff();
         $this->assertSame('BattleGameX_notfound.tpl', $this->page((string) $this->o['A'], $this->o['aMate'])[1]['template']);
     }
+
+    /** Review M3: every signed-in user reads every park's kit, so a note gets the same word check as a label. */
+    public function testAKitNoteIsCheckedForProfanity(): void
+    {
+        $r = $this->saveKit($this->o['parkOfficer'], $this->o['A'], [['kind' => 'flag', 'label' => 'Red flag', 'note' => 'what the fuck']]);
+        $this->assertSame(1, $r['Status']);
+        $this->assertSame(ProfanityFilter::ERROR_MESSAGE, $r['Error']);
+        $this->assertSame(0, $this->saveKit($this->o['parkOfficer'], $this->o['A'], [['kind' => 'flag', 'label' => 'Red flag', 'note' => 'in the shed']])['Status']);
+    }
 }
