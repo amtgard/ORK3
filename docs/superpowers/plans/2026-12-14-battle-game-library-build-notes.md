@@ -359,6 +359,48 @@ Commit "Battle games: review fixes (phase 7)". Regression tests came first for e
 - N7 correction: `adopt` takes the game row lock, then the version row share lock; the source layout is read unlocked before the transaction (not a layout row lock as an earlier note said).
 - **Open item "`on_park_field` and `play_log` layout-belongs-to-game"**: closed in phase 8 (below): the `on_park_field` query joins layouts on `l.battlegame_id = g.battlegame_id`, and `play_log` refuses a `layout_id` that is not a layout of the game (tests in `BattleGamePlayTest` and `BattleGameSuggestTest`).
 
+## Phase 8: attendance-aware suggestions
+
+### What exists
+- `db-migrations/2026-12-15c-battle-game-plays.sql`: `ork_battlegame_play` (game, park, day, optional count and layout, who logged it, unique per game, park, day and logger). Classified in `tools/ork-db/manifests/migration-classification.json5`.
+- `BattleGamePlay` (`class.BattleGamePlay.php`): `log` (signed in, not read-only, `HasAuthority(AUTH_PARK, AUTH_EDIT)` at the park, game viewable, date not in the future and within 30 days, count 1 to 2000, the layout must belong to the game, idempotent), `undo` (the logger, the same day), `listForPark` (officers only; unviewable game titles hidden), `lastPlayedDays`, `countForGame`, `parksFor`, `mayLogAt`.
+- `BattleGame`: `headcountSql` (public static so a test can EXPLAIN exactly it), `headcount`, `classTallies`, `parkSiteRules`, `normalizeSuggest`, `suggestCandidates`, `suggest`; `get()` gains `play_count`.
+- `BattleGameSuggest::rank`: recency and park boosts (D56).
+- Ajax actions: `suggest`, `plays`, `play_parks` (read-only, CSRF-exempt, pinned in `BattleGamePureTest`), `play_log`, `play_undo` (CSRF). `suggest` hands a signed-in caller the CSRF token for the log button.
+- `Attendance_park.tpl`: a closed `<details id="bgl-suggest">` plus a ten-line loader. The script and CSS are added on the first open only.
+- `script/battlegame-suggest.js` (UMD; pure helpers tested with node), CSS `bgl-suggest*`, "We played this" on the game page (`BattleGame_game.tpl`, `battlegame-view.js`), guide section "Suggestions at sign-in".
+- Slots: `BglSlots` with `suggest_filters`, `suggest_row_actions`, `suggest_row_notes`, `play_logged`.
+
+### Verification
+- `ENVIRONMENT=TEST vendor/bin/phpunit --filter BattleGame tests/Unit` and `tests/Integration` (counts in the final report); new tests: `BattleGameSuggestTest` (13), `BattleGamePlayTest` (10), `AttendanceParkLazyPanelTest` (3), recency and boost tests in the unit `BattleGameSuggestTest`, `normalizeSuggest` and CSRF pin in `BattleGamePureTest`.
+- `npm run test:js` (`tests/js/battlegame-suggest.test.js`, 7 tests).
+- The panel was driven in headless Chrome with stubbed endpoints on the real template block (`<details>` markup and loader copied out of `Attendance_park.tpl`): nothing fetched before open, one request on open, typed override sent as `n` and stored under `bgl-suggest:<park>:<date>`, revisit within 10 s does not refetch, We played this sends the CSRF header, Undo, rule toggle sends `rules_touched` with the remaining rules, titles containing markup render as text (no element, no script run). Screenshots read: light 1100 px, dark 390 px (no horizontal overflow); failure and nobody-signed-in states show their messages.
+- The headcount query was EXPLAINed by a test: it must use an index on `ork_attendance` (the local test table is InnoDB with `idx_attendance_park_date_mundane`; production is MyISAM and the same `(park_id, date, mundane_id)` index serves it; run the EXPLAIN there before release).
+- Static check of the Attendance controller, AttendanceAjax, `class.Attendance.php` and `model.Attendance.php`: none mentions battle games.
+- Playwright specs of phases 6 to 8 type-check clean with `tsc --noEmit --strict` (mapping `@playwright/test` to the global `playwright/test`; there is no repo tsconfig). Every `#id` and `.class` selector in `battle-game-map.spec.ts`, `battle-game-library.spec.ts` and `battle-game-suggest.spec.ts` was matched against the templates and scripts: those not found literally are built at run time (`bgl-f-<name>`, `bgl-<list><i>-<name>`, `bgl-o<i>-<param>`, `bgf-verdict-<verdict>`) or live in layout files outside the battle game templates (`wn-overlay`, `nav-avatar-btn`, `pk-tab-reports`). Quoted texts were matched against the source too.
+
+### Not verifiable here
+- The three Playwright specs need the docker stack and seeded accounts (Dex_FF, Emily_BH, Loulee, an officer for the logging test); they were type-checked and read, not run.
+- The play log migration on the docker databases; production MyISAM EXPLAIN; class names of casters (`BattleGameCatalog::CASTER_CLASS_NAMES = Bard, Druid, Healer, Wizard`) against the real `ork_class` rows (the local table is empty).
+
+### Deviations
+D53 to D60 in the README.
+
+### Known gaps
+- The panel is not shown to people who cannot see any game; it still opens and says there is nothing for this many players.
+- The library's "recently played" favourites list was not built (the log feeds ranking and the game page count only).
+- A kingdom officer cannot pick a park they do not belong to on the game page (D59); the attendance page button works for them.
+- Headcount is read at request time; two people signing in at once can race the count, which the Refresh button and the focus re-read cover.
+
+### For the Opus reviewer: scrutinise
+1. `BattleGame::headcountSql`: distinct players, `event_id = 0 AND online = 0 AND mundane_id > 0`, the LEFT JOIN to `ork_class` for the caster tally (no row multiplication: one class per row), date as a validated literal.
+2. Attendance privacy: the suggest response must hold counts and class names only; public viewers get the same response shape as officers except `can_log` and the CSRF token. Check `plays` for officers only and title hiding.
+3. Ranking: `BattleGameSuggest::rank` windows and chips, and `suggestCandidates` window SQL (additions only, `GREATEST`/`CEIL`, one slack unit, the 500 cap ordering by most recent edit rather than by fit).
+4. Sign-in performance: the only change on the attendance page is the closed details block and 15 lines of script; no PHP query was added. Confirm nothing else reads the battle game tables on that page.
+5. XSS: the panel writes with `textContent` and `href` only; row `url` comes from the server (`index.php?Route=BattleGame/game/<id>`).
+6. `play_log`: authority bar equals the sign-in page's, layout-belongs-to-game, idempotency under a double click, undo window.
+7. `normalizeSuggest` whitelisting (`rules` limited to the four mapped keys; `field_id` only effective when it is one of the viewer-visible park fields).
+
 ## For later phases (5 to 10)
 
 - The phase 5 to 10 plans still carry the README section 11 corrections that were not applied to them; re-read README section 11 before each phase.
