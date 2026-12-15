@@ -69,7 +69,8 @@ class Controller_BattleGameXAjax extends Controller
 
     public function __construct($call = null, $id = null)
     {
-        parent::__construct($call, $id);   // loads Model_BattleGameX as $this->BattleGameX
+        parent::__construct($call, $id);   // loads model.BattleGameXAjax.php, which does not exist, so load the real ones explicitly
+        $this->load_model('BattleGameX');
         $this->load_model('BattleGame');
         $body = $this->gate(strtolower((string) $this->method), $this->sessionUid(), $_SERVER['HTTP_X_CSRF_TOKEN'] ?? null, $this->BattleGame->csrf_current());
         if ($body !== null) {
