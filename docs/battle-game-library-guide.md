@@ -141,6 +141,30 @@ exactly as for games, with the same reasons, holds and release.
 one page. The file carries the scale bar, the legend and the no-go zones with their safety notes, and is named
 `field-<id>-v<version>`.
 
+## Layouts: drawing a game on a field
+
+A layout is a diagram of one game: where each team starts, where players respawn, where the flags and capture points are, where the walls and boundaries run. A game can have up to six. Open **Edit** on your game and use the **Field layouts** section at the bottom (section 15), then **Add a layout**.
+
+**Where a layout sits.** Pick one of the fields you can see and the layout is drawn on top of it. The field is pinned: the layout keeps showing the version you chose even if the field's owner redraws it later. Or pick **a free grid** and give a size in feet; it has its own playable area (the whole grid unless you paint one). One layout per game may be **generic**, a picture of the idea with no field behind it.
+
+**The editor.** The field appears dimmed and locked underneath, with its no-go zones at full strength. The palette on the left is built from your game: each team has a start, spawn, respawn and base marker in its colour with the first letter of its name; each objective has a marker; each zone you listed can be drawn as an area; below those are walls, boundaries, gates, barricades, items, reeve positions, out of bounds, safe, dead and terrain areas. Pick something and click to place it, drag a rectangle for an area, use the Line tool for a wall. Select a marker to set its team, objective, zone or number, add a 20 or 50 ft range ring, or **Mirror for the other team**: it copies the selection, mirrors it across the playable area and gives the copy the other team's colour. With nothing selected the panel can mirror or turn the whole layout.
+
+**What is refused.** Markers and walls must stay inside the field's playable area and never in a no-go zone; a drop that breaks this does nothing and says why. A wall may run along the edge of a no-go zone. Areas may cover the ground around the field.
+
+**Checks.** The Checks panel lists, in this order, site conflicts, problems, then gentle warnings: spawns of different teams within 50 ft, a spawn beside an enemy start, an objective much nearer one team than another, a team with no start, an objective not on the map, a marker with no team or objective chosen, two markers on one square, and very little room per player. Warnings never stop a save. Click one to select the thing it names.
+
+**Site rules and "I have permission".** A field can list rules (no archery, nothing thrown, no siege weapons, nothing staked, no structures, a player limit, hard surface, shared space, and some information-only notes). When your game needs something the site forbids, for example archery on a no-archery site, the layout shows a **site conflict** and will not save until you either change the game or tick **I have permission for this at this site**. The tick is recorded with your name, shows on the layout ("Archery used here by permission") and is cleared if the field's rule changes. A game that only allows archery, or does not say, gets a softer note. Changing a game later so that it conflicts does not fail the save: the affected layouts are marked **Needs review** and the save tells you which.
+
+**When the field changes.** If the field's owner saves a new version you see "This field has changed (v1 to v3)". **Review** shows what would no longer fit; **Use the new version** moves the layout once nothing is in the way, and **Keep as is** hides the notice until the field changes again. A new version with a different grid size cannot be adopted: draw the layout again on it.
+
+**Teams, objectives and zones that go away.** If you delete a team, objective or zone from the game, markers that used it stay where they are but lose the link, and their layouts are marked for review.
+
+**Copies.** Copying a game copies its layouts onto the same pinned fields with the links remapped to the copy's own teams and objectives. Permissions are not copied; the new owner ticks them again.
+
+**Showing and sharing.** The game page and share link show the layouts read-only with pan and zoom, a legend, and badges such as "Drawn for a no-archery site". The field's name appears only to people who can see that field. The library shows "Has a layout for a no-archery site" on cards, filters by **Has a layout** and by site rule, and **Match my field** switches on the "My constraints" your chosen field's rules imply.
+
+**Printing.** Export gives SVG, PNG or print. **Print true scale** cuts the map into pages at 1 inch = 10, 20 or 40 feet, with a quarter inch of overlap, corner marks and "Page 2, 1 of 2 x 1" on each sheet, so a large field can be taped together at real size.
+
 ## Proposed What's New entry (for the maintainer)
 
 Not added to `orkui/whats_new_content.php` on purpose. Suggested text:
