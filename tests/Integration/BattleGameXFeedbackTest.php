@@ -1,0 +1,166 @@
+<?php
+
+declare(strict_types=1);
+
+use PHPUnit\Framework\TestCase;
+
+require_once DIR_UI . 'controller/controller.BattleGame.php';
+require_once DIR_UI . 'controller/controller.BattleGameX.php';
+require_once DIR_UI . 'controller/controller.BattleGameXAjax.php';
+require_once DIR_UI . 'model/model.BattleGame.php';
+require_once DIR_UI . 'model/model.BattleGameX.php';
+
+/** CA-07: who may write, notes stay private, aggregates from three plays, a taken-back play is ignored, the library is untouched. */
+final class BattleGameXFeedbackTest extends TestCase
+{
+    use BattleGameFieldFixture;
+
+    /** @var array<string, int> */
+    private array $o;
+    /** @var list<int> */
+    private array $plays = [];
+
+    protected function setUp(): void
+    {
+        $this->setUpBattleGameFieldFixture();
+        $this->o = $this->shareOrg();
+        BattleGameFeatures::override(['feedback' => true] + array_fill_keys(array_keys(BattleGameFeatures::FLAGS), false));
+    }
+
+    protected function tearDown(): void
+    {
+        BattleGameFeatures::override(null);
+        if ($this->plays) {
+            $in = implode(',', $this->plays);
+            $this->pdo->exec('DELETE FROM ' . DB_PREFIX . 'battlegame_play_feedback WHERE play_id IN (' . $in . ')');
+            $this->pdo->exec('DELETE FROM ' . DB_PREFIX . 'battlegame_play WHERE play_id IN (' . $in . ')');
+        }
+        $this->tearDownBattleGameFieldFixture();
+    }
+
+    private function pub(int $owner = 0): int
+    {
+        return $this->completeGame($owner ?: $this->o['owner'], [], ['visibility' => 'public']);
+    }
+
+    /** A logged play (through the library's own insert shape), by $by on day $n back. */
+    private function play(int $game, int $by, ?int $count = null, int $daysBack = 0): int
+    {
+        $this->pdo->exec('INSERT INTO ' . DB_PREFIX . 'battlegame_play (battlegame_id, park_id, played_on, event_calendardetail_id, player_count, layout_id, logged_by, created_at) VALUES ('
+            . $game . ', ' . $this->o['A'] . ", '" . date('Y-m-d', strtotime("-$daysBack days")) . "', 0, " . ($count ?? 'NULL') . ', NULL, ' . $by . ", '" . date('Y-m-d H:i:s') . "')");
+        $id = (int) $this->pdo->lastInsertId();
+        $this->plays[] = $id;
+        return $id;
+    }
+
+    public function testOnlyTheLoggerSavesAndReadsAnEntry(): void
+    {
+        $x = new Model_BattleGameX();
+        $g = $this->pub();
+        $p = $this->play($g, $this->o['parkOfficer'], 14);
+        $this->assertSame(0, $x->feedback_save($this->o['parkOfficer'], $p, ['verdict' => 'worked', 'balanced' => 'yes', 'minutes' => '25', 'note' => 'Great <b>fun</b>'])['Status']);
+        $mine = $x->feedback_mine($this->o['parkOfficer'], $p);
+        $this->assertSame(['verdict' => 'worked', 'balanced' => 'yes', 'minutes' => 25, 'note' => 'Great <b>fun</b>'], $mine['Feedback']);
+        foreach (['kingOfficer', 'owner', 'admin'] as $who) {
+            $this->assertSame(1, $x->feedback_save($this->o[$who], $p, ['verdict' => 'fine'])['Status'], "$who cannot save on my play");
+            $this->assertSame(1, $x->feedback_mine($this->o[$who], $p)['Status'], "$who cannot read my entry");
+        }
+        $this->assertSame(3, $x->feedback_save(0, $p, ['verdict' => 'fine'])['Status']);
+        $this->assertSame(1, $x->feedback_save($this->o['parkOfficer'], 99999999, ['verdict' => 'fine'])['Status']);
+        $this->assertSame('worked', $x->feedback_mine($this->o['parkOfficer'], $p)['Feedback']['verdict'], 'nothing was overwritten');
+    }
+
+    public function testFieldsAreValidatedAndAnEmptyEntryDeletesTheRow(): void
+    {
+        $x = new Model_BattleGameX();
+        $p = $this->play($this->pub(), $this->o['parkOfficer']);
+        $u = $this->o['parkOfficer'];
+        $this->assertSame(1, $x->feedback_save($u, $p, ['verdict' => 'great'])['Status']);
+        $this->assertSame(1, $x->feedback_save($u, $p, ['balanced' => 'maybe'])['Status']);
+        $this->assertSame(1, $x->feedback_save($u, $p, ['minutes' => '0'])['Status']);
+        $this->assertSame(1, $x->feedback_save($u, $p, ['minutes' => '601'])['Status']);
+        $this->assertSame(1, $x->feedback_save($u, $p, ['minutes' => '-5'])['Status']);
+        $this->assertSame(1, $x->feedback_save($u, $p, ['minutes' => '1e3'])['Status']);
+        $this->assertSame(1, $x->feedback_save($u, $p, ['note' => str_repeat('x', 201)])['Status']);
+        $this->assertNull($x->feedback_mine($u, $p)['Feedback'], 'a refused save stores nothing');
+        $this->assertSame(0, $x->feedback_save($u, $p, ['minutes' => '600', 'note' => str_repeat('x', 200)])['Status']);
+        $this->assertSame(0, $x->feedback_save($u, $p, ['verdict' => '', 'balanced' => '', 'minutes' => '', 'note' => '  '])['Status']);
+        $this->assertNull($x->feedback_mine($u, $p)['Feedback'], 'saving nothing stores nothing');
+        $n = (int) $this->pdo->query('SELECT COUNT(*) FROM ' . DB_PREFIX . 'battlegame_play_feedback WHERE play_id = ' . $p)->fetchColumn();
+        $this->assertSame(0, $n);
+    }
+
+    public function testTheSummaryIsEmptyBelowThreePlaysAndNeverHoldsANote(): void
+    {
+        $x = new Model_BattleGameX();
+        $g = $this->pub();
+        $secret = 'SECRETNOTE';
+        foreach ([12, 14, 16, 18] as $i => $n) {
+            $p = $this->play($g, $this->o['parkOfficer'], $n, $i);
+            $this->assertSame(0, $x->feedback_save($this->o['parkOfficer'], $p, ['verdict' => 'worked', 'balanced' => 'yes', 'minutes' => 20 + $i, 'note' => $secret . $i])['Status']);
+            $r = $x->feedback_summary($this->o['aMate'], $g, null);
+            $this->assertSame(0, $r['Status']);
+            if ($i < 2) {
+                $this->assertSame([], $r['Summary'], 'fewer than three plays');
+            }
+            $this->assertStringNotContainsString($secret, json_encode($r));
+        }
+        $s = $x->feedback_summary(0, $g, null)['Summary'];
+        $this->assertSame(4, $s['plays']);
+        $this->assertSame([12, 16, 4], [$s['best_min'], $s['best_max'], $s['best_from']]);
+        $this->assertSame(22, $s['typical_minutes'], 'median of 20 21 22 23 is 21.5, rounded half up');
+        $this->assertStringContainsString('Feedback from 4 plays', $s['line']);
+        $this->assertStringNotContainsString($secret, json_encode($s));
+        $this->assertArrayNotHasKey('note', $s);
+    }
+
+    public function testASummaryOfAGameTheViewerCannotSeeIsNotFound(): void
+    {
+        $g = $this->completeGame($this->o['owner']);
+        $x = new Model_BattleGameX();
+        $this->assertSame(1, $x->feedback_summary($this->o['aMate'], $g, null)['Status']);
+        $this->assertSame(0, $x->feedback_summary($this->o['owner'], $g, null)['Status']);
+        $this->assertSame(1, $x->feedback_summary(0, 999999999, null)['Status']);
+    }
+
+    public function testATakenBackPlayLeavesAnOrphanThatTheSummaryIgnoresAndPlayUndoIsUnchanged(): void
+    {
+        $x = new Model_BattleGameX();
+        $g = $this->pub();
+        $ids = [];
+        foreach ([1, 2, 3] as $i => $d) {
+            $ids[] = $p = $this->play($g, $this->o['parkOfficer'], 10 + $i, $i);
+            $x->feedback_save($this->o['parkOfficer'], $p, ['verdict' => 'worked']);
+        }
+        $this->assertSame(3, $x->feedback_summary(0, $g, null)['Summary']['plays']);
+        // The library's own undo (today's plays only; the first row is today's).
+        $this->assertSame(0, (new BattleGamePlay())->undo($this->o['parkOfficer'], $ids[0])['Status']);
+        $orphan = (int) $this->pdo->query('SELECT COUNT(*) FROM ' . DB_PREFIX . 'battlegame_play_feedback WHERE play_id = ' . $ids[0])->fetchColumn();
+        $this->assertSame(1, $orphan, 'the orphan row is left (play_undo is not modified)');
+        $this->assertSame([], $x->feedback_summary(0, $g, null)['Summary'], 'now only two plays: too few, and the orphan is not counted');
+        $this->assertSame(1, $x->feedback_mine($this->o['parkOfficer'], $ids[0])['Status'], 'the play is gone');
+    }
+
+    public function testNothingTouchesThePlayTable(): void
+    {
+        $src = (string) file_get_contents(DIR_LIB . 'ork3/class.BattleGameFeedback.php');
+        $this->assertDoesNotMatchRegularExpression('/(INSERT\s+INTO|UPDATE|DELETE\s+FROM)\s+\'?\s*\' \. DB_PREFIX \. \'battlegame_play\b(?!_feedback)/', $src);
+        preg_match_all("/(?:INSERT INTO|UPDATE|DELETE FROM) ' \. DB_PREFIX \. '(\w+)/", $src, $m);
+        $this->assertSame(['battlegame_play_feedback'], array_values(array_unique($m[1])), 'the only table written');
+    }
+
+    public function testTheSlotPrintsAnEscapedLineFromThreePlaysAndNothingWhenOff(): void
+    {
+        $x = new Model_BattleGameX();
+        $g = $this->pub();
+        $this->assertSame('', BattleGameFeatures::render('game_view_stats', ['game' => ['id' => $g], 'uid' => 0]));
+        foreach ([1, 2, 3] as $i => $d) {
+            $p = $this->play($g, $this->o['parkOfficer'], 12, $i);
+            $x->feedback_save($this->o['parkOfficer'], $p, ['verdict' => 'worked']);
+        }
+        $html = BattleGameFeatures::render('game_view_stats', ['game' => ['id' => $g], 'uid' => 0]);
+        $this->assertStringContainsString('Feedback from 3 plays', $html);
+        BattleGameFeatures::allOff();
+        $this->assertSame('', BattleGameFeatures::render('game_view_stats', ['game' => ['id' => $g], 'uid' => 0]));
+    }
+}

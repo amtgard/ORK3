@@ -68,6 +68,12 @@ final class BattleGameFeaturesCutTest extends TestCase
             'orkui/template/default/script/battlegame-x-collections.js', 'orkui/template/default/style/battlegame-x-collections.css',
             'tests/Unit/BattleGameXCollectionsTest.php', 'tests/Integration/BattleGameXCollectionsTest.php', 'tests/js/battlegame-x-collections.test.js',
         ], 'symbols' => ['BattleGameCollection', 'BattleGameCollectionSlots', 'BattleGameX_collection', 'BattleGameX_collections', 'battlegame_collection', 'bgx-col']],
+        'feedback' => ['id' => 'CA-07', 'files' => [
+            'db-migrations/2026-12-15g-battle-game-ca-feedback.sql',
+            'system/lib/ork3/class.BattleGameFeedback.php', 'system/lib/ork3/class.BattleGameFeedbackSlots.php',
+            'orkui/template/default/script/battlegame-x-feedback.js', 'orkui/template/default/style/battlegame-x-feedback.css',
+            'tests/Unit/BattleGameXFeedbackTest.php', 'tests/Integration/BattleGameXFeedbackTest.php', 'tests/js/battlegame-x-feedback.test.js',
+        ], 'symbols' => ['BattleGameFeedback', 'BattleGameFeedbackSlots', 'battlegame_play_feedback', 'feedback_save', 'feedback_mine', 'feedback_summary', 'bgx-fb']],
     ];
 
     private static function root(): string

@@ -109,6 +109,11 @@ class BattleGameFeatures
             $s['game_view_actions'][]  = [BattleGameCollectionSlots::class, 'actions'];
         }
         // ---- end CA-06 ----
+        // ---- CA-07 feedback ----
+        if (self::on('feedback')) {
+            $s['game_view_stats'][] = [BattleGameFeedbackSlots::class, 'stats'];
+        }
+        // ---- end CA-07 ----
         return $s;
     }
 
@@ -154,6 +159,13 @@ class BattleGameFeatures
             $a['game_view'][] = self::script('collections', 'battlegame-x-collections.js', 'battlegame-x-collections.css');
         }
         // ---- end CA-06 ----
+        // ---- CA-07 feedback ----
+        if (self::on('feedback')) {
+            foreach (['game_view', 'suggest'] as $pg) {
+                $a[$pg][] = self::script('feedback', 'battlegame-x-feedback.js', 'battlegame-x-feedback.css');
+            }
+        }
+        // ---- end CA-07 ----
         return array_values(array_filter($a[$page] ?? []));
     }
 

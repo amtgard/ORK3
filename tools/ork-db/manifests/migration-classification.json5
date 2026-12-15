@@ -138,6 +138,7 @@
     "2026-12-15c-battle-game-plays.sql": { "class": "S", "render": "full", "notes": "Battle game play log; CREATE TABLE IF NOT EXISTS, DDL only, idempotent" },
     "2026-12-15d-battle-game-ca-narrate.sql": { "class": "S", "render": "full", "notes": "Battle game CA-02 pitch table; CREATE TABLE IF NOT EXISTS, DDL only, idempotent" },
     "2026-12-15e-battle-game-ca-plan.sql": { "class": "S", "render": "full", "notes": "Battle game CA-05 plan and plan item tables; CREATE TABLE IF NOT EXISTS, DDL only, idempotent" },
-    "2026-12-15f-battle-game-ca-collections.sql": { "class": "S", "render": "full", "notes": "Battle game CA-06 collection and collection item tables; CREATE TABLE IF NOT EXISTS, DDL only, idempotent" }
+    "2026-12-15f-battle-game-ca-collections.sql": { "class": "S", "render": "full", "notes": "Battle game CA-06 collection and collection item tables; CREATE TABLE IF NOT EXISTS, DDL only, idempotent" },
+    "2026-12-15g-battle-game-ca-feedback.sql": { "class": "S", "render": "full", "notes": "Battle game CA-07 play feedback table; CREATE TABLE IF NOT EXISTS, DDL only, idempotent" }
   }
 }

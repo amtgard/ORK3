@@ -31,6 +31,9 @@ class Controller_BattleGameXAjax extends Controller
         'collection_visibility' => 'collections', 'collection_share_link' => 'collections', 'collection_items_save' => 'collections',
         'collection_add' => 'collections', 'collection_delete' => 'collections', 'collection_remove' => 'collections',
         // ---- end CA-06 ----
+        // ---- CA-07 feedback ----
+        'feedback_save' => 'feedback', 'feedback_mine' => 'feedback', 'feedback_summary' => 'feedback',
+        // ---- end CA-07 ----
     ];
 
     /** Read-only actions, exempt from the CSRF check. BattleGameFeaturesTest pins this list. */
@@ -47,6 +50,9 @@ class Controller_BattleGameXAjax extends Controller
         // ---- CA-06 collections ----
         'collection_list', 'collection_get',
         // ---- end CA-06 ----
+        // ---- CA-07 feedback ----
+        'feedback_mine', 'feedback_summary',
+        // ---- end CA-07 ----
     ];
 
     public function __construct($call = null, $id = null)
@@ -312,4 +318,29 @@ class Controller_BattleGameXAjax extends Controller
         $this->jsonOut($this->wireFromDomain($this->BattleGameX->collection_remove($uid, (int) ($_POST['id'] ?? 0))));
     }
     // ---- end CA-06 ----
+
+    // ---- CA-07 feedback ----
+    /** POST play_id, verdict?, balanced?, minutes?, note?. Only the person who logged the play; the whole entry is replaced. */
+    public function feedback_save($p = null)
+    {
+        $uid = $this->requireLogin();
+        $this->jsonOut($this->wireFromDomain($this->BattleGameX->feedback_save($uid, (int) ($_POST['play_id'] ?? 0), [
+            'verdict' => $this->textField('verdict', 12), 'balanced' => $this->textField('balanced', 12),
+            'minutes' => $this->textField('minutes', 6), 'note' => $this->textField('note', 400),
+        ])));
+    }
+
+    /** POST play_id. Read-only: the logger's own entry, note included. */
+    public function feedback_mine($p = null)
+    {
+        $this->jsonOut($this->wireFromDomain($this->BattleGameX->feedback_mine($this->requireLogin(), (int) ($_POST['play_id'] ?? 0))));
+    }
+
+    /** POST id, slug?. Read-only: aggregates for a game the caller may see ({} below 3 plays); never a note. */
+    public function feedback_summary($p = null)
+    {
+        $slug = $_POST['slug'] ?? null;
+        $this->jsonOut($this->wireFromDomain($this->BattleGameX->feedback_summary($this->sessionUid(), (int) ($_POST['id'] ?? 0), is_string($slug) && $slug !== '' ? $slug : null)));
+    }
+    // ---- end CA-07 ----
 }

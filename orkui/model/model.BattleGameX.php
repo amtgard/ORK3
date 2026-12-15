@@ -140,4 +140,21 @@ class Model_BattleGameX extends Model
         return (new BattleGameCollection())->remove($uid, $id);
     }
     // ---- end CA-06 ----
+
+    // ---- CA-07 feedback ----
+    public function feedback_save(int $uid, int $playId, array $f): array
+    {
+        return (new BattleGameFeedback())->save($uid, $playId, $f);
+    }
+
+    public function feedback_mine(int $uid, int $playId): array
+    {
+        return (new BattleGameFeedback())->mine($uid, $playId);
+    }
+
+    public function feedback_summary(int $uid, int $gameId, ?string $slug): array
+    {
+        return (new BattleGameFeedback())->summaryFor($gameId, $uid, $slug);
+    }
+    // ---- end CA-07 ----
 }
