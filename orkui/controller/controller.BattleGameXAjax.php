@@ -23,6 +23,8 @@ class Controller_BattleGameXAjax extends Controller
         // ---- CA-04 runner ----
         // ---- end CA-04 ----
         // ---- CA-05 plan ----
+        'plan_list' => 'plan', 'plan_get' => 'plan', 'plan_fill' => 'plan', 'plan_create' => 'plan', 'plan_update' => 'plan',
+        'plan_delete' => 'plan', 'plan_items_save' => 'plan',
         // ---- end CA-05 ----
     ];
 
@@ -35,6 +37,7 @@ class Controller_BattleGameXAjax extends Controller
         'random',
         // ---- end CA-03 ----
         // ---- CA-05 plan ----
+        'plan_list', 'plan_get', 'plan_fill',
         // ---- end CA-05 ----
     ];
 
@@ -169,5 +172,64 @@ class Controller_BattleGameXAjax extends Controller
     // ---- end CA-04 ----
 
     // ---- CA-05 plan ----
+    /** POST. The caller's plans and those shared with their parks. */
+    public function plan_list($p = null)
+    {
+        $this->jsonOut($this->wireFromDomain($this->BattleGameX->plan_list($this->requireLogin())));
+    }
+
+    /** POST id. One plan (own, or a park-shared one for an officer) with its analysis. */
+    public function plan_get($p = null)
+    {
+        $this->jsonOut($this->wireFromDomain($this->BattleGameX->plan_get($this->requireLogin(), (int) ($_POST['id'] ?? 0))));
+    }
+
+    /** POST n, park_id?, date?, plan_id?. Read-only: proposals, nothing is added. */
+    public function plan_fill($p = null)
+    {
+        $date = is_string($_POST['date'] ?? null) && $_POST['date'] !== '' ? $_POST['date'] : null;
+        $this->jsonOut($this->wireFromDomain($this->BattleGameX->plan_fill(
+            $this->requireLogin(), (int) ($_POST['n'] ?? 0), (int) ($_POST['park_id'] ?? 0), $date, (int) ($_POST['plan_id'] ?? 0)
+        )));
+    }
+
+    /** POST title, plan_date?, park_id?, shared_with_park?. */
+    public function plan_create($p = null)
+    {
+        $uid = $this->requireLogin();
+        $this->jsonOut($this->wireFromDomain($this->BattleGameX->plan_create(
+            $uid, $this->textField('title', 300), (int) ($_POST['park_id'] ?? 0), $this->dateField(), !empty($_POST['shared_with_park'])
+        )));
+    }
+
+    /** POST id, title, plan_date?, park_id?, shared_with_park?. Owner only. */
+    public function plan_update($p = null)
+    {
+        $uid = $this->requireLogin();
+        $this->jsonOut($this->wireFromDomain($this->BattleGameX->plan_update(
+            $uid, (int) ($_POST['id'] ?? 0), $this->textField('title', 300), (int) ($_POST['park_id'] ?? 0), $this->dateField(), !empty($_POST['shared_with_park'])
+        )));
+    }
+
+    /** POST id. Owner only. */
+    public function plan_delete($p = null)
+    {
+        $uid = $this->requireLogin();
+        $this->jsonOut($this->wireFromDomain($this->BattleGameX->plan_delete($uid, (int) ($_POST['id'] ?? 0))));
+    }
+
+    /** POST id, items (JSON list of {game_id, minutes?, note?}). Owner only; replaces the whole list. */
+    public function plan_items_save($p = null)
+    {
+        $uid   = $this->requireLogin();
+        $items = $this->jsonField('items', 20000);
+        $this->jsonOut($this->wireFromDomain($this->BattleGameX->plan_items_save($uid, (int) ($_POST['id'] ?? 0), $items)));
+    }
+
+    private function dateField(): ?string
+    {
+        $d = $_POST['plan_date'] ?? '';
+        return is_string($d) && $d !== '' ? mb_substr($d, 0, 20) : null;
+    }
     // ---- end CA-05 ----
 }

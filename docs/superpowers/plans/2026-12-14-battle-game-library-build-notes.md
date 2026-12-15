@@ -422,3 +422,19 @@ Commit "Battle games: review fixes (phase 8)". Regression tests first for the be
 - The phase 5 to 10 plans still carry the README section 11 corrections that were not applied to them; re-read README section 11 before each phase.
 - Honor: the `copyLayouts` map shape, the `layoutRefsCleared` seam, `recountCopies` / `recountSaves`, `holdLevelFor` / `canRelease`, the `subject` param convention, and scope-route `RoutePath`.
 
+
+## Phase 9 part 1 (frame and CA-01 to CA-05)
+
+Commits: `Battle games: creative additions frame` (9420ada), CA-01 card (d7ccd10), CA-02 narrate (cd6505a), CA-03 random (e621446), CA-04 runner (cb211ed), CA-05 plan (see git log). Each addition is one commit, with its own flag (`BGL_CA_*`, off in `config.dist.php`, on in dev and test unless `BGL_CA_OFF=1`), its own files, a cut-test manifest entry and, where it has tables, its own migration.
+
+Deviations: README D67 to D74. In short: the frame seams, `BattleGameX_*` template names, QR via phpqrcode, card text from rendered html, migration letters d and e, narrate via fetch plus DOMPurify, random library mode with filters JSON, wall-clock runner counts, plan hidden-game rows.
+
+Known gaps:
+- The Playwright specs were not run (no docker stack); every page was driven in headless Chrome at 390px with a harness (static HTML, stubbed `fetch`, no real theme, so dark mode and the real `--ork-*` values are unchecked).
+- DOMPurify from the CDN was not exercised in a real page (narrate, card).
+- Runner: Web Audio, wake lock and vibration are unverified on real devices; run state lives in localStorage only.
+- Plan editor: saving drops rows for games the owner can no longer see (they have no id on the client); the analysis updates after a save, not while editing.
+- The two new migrations were applied only to the local test DB, not to the docker databases.
+- `CASTER_CLASS_NAMES` against real class names and a production `EXPLAIN` for the suggest queries are still open (phase 8).
+
+Opus reviewer: check removal cleanliness of each addition (cut test plus a hand cut of one), flag behaviour (off pages byte-identical), QR and print of the card, runner state bugs (double tap guard, restore, undo), XSS (every client write is `textContent`; markdown only through DOMPurify), and authz (owner-only writes, hidden games in plans, park-officer read of shared plans, private fields stripped from card and runner payloads).

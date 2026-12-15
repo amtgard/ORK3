@@ -136,6 +136,7 @@
     "2026-12-15-battle-game-field-rev.sql": { "class": "S", "render": "full", "notes": "Battle game field bases: ork_battlegame_field.rev revision counter for the drawing stale check; ADD COLUMN IF NOT EXISTS, DDL only, idempotent" },
     "2026-12-15b-battle-game-layouts.sql": { "class": "S", "render": "full", "notes": "Battle game layouts on field bases and the per-game site-rule roll-up; CREATE TABLE IF NOT EXISTS, DDL only, idempotent" },
     "2026-12-15c-battle-game-plays.sql": { "class": "S", "render": "full", "notes": "Battle game play log; CREATE TABLE IF NOT EXISTS, DDL only, idempotent" },
-    "2026-12-15d-battle-game-ca-narrate.sql": { "class": "S", "render": "full", "notes": "Battle game CA-02 pitch table; CREATE TABLE IF NOT EXISTS, DDL only, idempotent" }
+    "2026-12-15d-battle-game-ca-narrate.sql": { "class": "S", "render": "full", "notes": "Battle game CA-02 pitch table; CREATE TABLE IF NOT EXISTS, DDL only, idempotent" },
+    "2026-12-15e-battle-game-ca-plan.sql": { "class": "S", "render": "full", "notes": "Battle game CA-05 plan and plan item tables; CREATE TABLE IF NOT EXISTS, DDL only, idempotent" }
   }
 }

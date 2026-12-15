@@ -19,6 +19,7 @@ class Controller_BattleGameX extends Controller
         'run' => 'runner',
         // ---- end CA-04 ----
         // ---- CA-05 plan ----
+        'plans' => 'plan', 'plan' => 'plan',
         // ---- end CA-05 ----
     ];
 
@@ -153,5 +154,49 @@ class Controller_BattleGameX extends Controller
     // ---- end CA-04 ----
 
     // ---- CA-05 plan ----
+    /** Route=BattleGameX/plans. The caller's game-day plans (signed in only). */
+    public function plans($p = null)
+    {
+        if (!$this->requireFeature('plan') || !$this->planLogin('BattleGameX/plans')) {
+            return;
+        }
+        $uid = $this->uid();
+        $r   = $this->BattleGameX->plan_list($uid);
+        $this->template         = 'BattleGameX_plans.tpl';
+        $this->data['no_index'] = true;
+        $this->data['PlanConfig'] = [
+            'uir' => UIR, 'csrf' => $this->data['BattleGameCsrf'] ?? '', 'today' => date('Y-m-d'), 'parks' => $this->BattleGameX->plan_parks($uid),
+            'initial' => ['plans' => (int) $r['Status'] === 0 ? $r['Plans'] : []], 'cards' => $this->BattleGameX->on('card'),
+        ];
+        $this->setPageTitle('Game-day plans');
+    }
+
+    /** Route=BattleGameX/plan/{id}. One plan; officers of the park may read a shared one. */
+    public function plan($p = null)
+    {
+        $id = self::idParam($p);
+        if (!$this->requireFeature('plan') || !$this->planLogin('BattleGameX/plan/' . $id)) {
+            return;
+        }
+        $uid = $this->uid();
+        $r   = $this->BattleGameX->plan_get($uid, $id);
+        if ((int) $r['Status'] !== 0) {
+            $this->notFound();
+            return;
+        }
+        $this->template         = 'BattleGameX_plan.tpl';
+        $this->data['no_index'] = true;
+        $this->data['PlanConfig'] = [
+            'uir' => UIR, 'csrf' => $this->data['BattleGameCsrf'] ?? '', 'today' => date('Y-m-d'), 'parks' => $this->BattleGameX->plan_parks($uid),
+            'initial' => ['plan' => $r['Plan'], 'items' => $r['Items'], 'analysis' => $r['Analysis']], 'cards' => $this->BattleGameX->on('card'),
+        ];
+        $this->setPageTitle((string) $r['Plan']['title']);
+    }
+
+    /** Sign-in gate for the plan pages: sends a visitor to log in and back. */
+    private function planLogin(string $back): bool
+    {
+        return (bool) $this->require_login($back);
+    }
     // ---- end CA-05 ----
 }

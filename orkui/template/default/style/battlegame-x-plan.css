@@ -1,0 +1,28 @@
+/* CA-05 game-day plans. Colours come from the --ork-* theme variables. */
+.bgx-planpage { max-width: 760px; margin: 0 auto; padding: 8px; }
+.bgx-planpage h1, .bgx-planpage h2 { margin: 0 0 8px; }
+.bgx-box { border: 1px solid var(--ork-border, #ccc); border-radius: 8px; padding: 12px; margin: 0 0 12px; background: var(--ork-card-bg, transparent); }
+.bgx-input { display: block; width: 100%; box-sizing: border-box; min-height: 44px; margin: 6px 0; padding: 6px 8px; font-size: 16px; color: inherit; background: var(--ork-input-bg, transparent); border: 1px solid var(--ork-border, #ccc); border-radius: 6px; }
+.bgx-input.bgx-num { display: inline-block; width: 6em; }
+.bgx-big { min-height: 44px; }
+.bgx-row { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
+.bgx-muted { color: var(--ork-text-muted, #666); }
+.bgx-msg { min-height: 1.2em; }
+.bgx-bad { color: var(--ork-danger, #b00020); }
+.bgx-danger { border-color: var(--ork-danger, #b00020); }
+.bgx-plans, .bgx-items, .bgx-results { list-style: none; margin: 0; padding: 0; }
+.bgx-items { list-style: decimal; padding-left: 1.4em; }
+.bgx-plan-row, .bgx-result { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 0; border-top: 1px solid var(--ork-border, #ddd); }
+.bgx-item { padding: 8px 0; border-top: 1px solid var(--ork-border, #ddd); }
+.bgx-item-head { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+.bgx-carry { margin: 4px 0; font-style: italic; }
+.bgx-total { font-size: 1.3em; font-weight: bold; }
+.bgx-warn { margin: 4px 0; font-weight: bold; }
+.bgx-addbox { margin: 8px 0; padding: 8px; border: 1px solid var(--ork-border, #ccc); border-radius: 8px; }
+.bgx-addbox button { display: block; width: 100%; margin: 4px 0; }
+@media print {
+    .no-print, .bgx-planpage > p, details { display: none !important; }
+    .bgx-box { border: 0; padding: 0; }
+    .bgx-input { border: 0; padding: 0; min-height: 0; }
+    .bgx-item { break-inside: avoid; }
+}

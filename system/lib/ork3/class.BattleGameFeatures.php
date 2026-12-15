@@ -99,6 +99,9 @@ class BattleGameFeatures
         }
         // ---- end CA-04 ----
         // ---- CA-05 plan ----
+        if (self::on('plan')) {
+            $s['game_view_actions'][] = [BattleGamePlanSlots::class, 'actions'];
+        }
         // ---- end CA-05 ----
         return $s;
     }
@@ -134,6 +137,11 @@ class BattleGameFeatures
         // ---- CA-04 runner ----
         // ---- end CA-04 ----
         // ---- CA-05 plan ----
+        if (self::on('plan')) {
+            foreach (['game_view', 'suggest'] as $pg) {
+                $a[$pg][] = self::script('plan', 'battlegame-x-plan.js', 'battlegame-x-plan.css');
+            }
+        }
         // ---- end CA-05 ----
         return array_values(array_filter($a[$page] ?? []));
     }

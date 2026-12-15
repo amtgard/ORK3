@@ -47,5 +47,45 @@ class Model_BattleGameX extends Model
     // ---- end CA-04 ----
 
     // ---- CA-05 plan ----
+    public function plan_list(int $uid): array
+    {
+        return (new BattleGamePlan())->listFor($uid);
+    }
+
+    public function plan_get(int $uid, int $planId): array
+    {
+        return (new BattleGamePlan())->get($planId, $uid);
+    }
+
+    public function plan_fill(int $uid, int $n, int $parkId, ?string $date, int $planId): array
+    {
+        return (new BattleGamePlan())->fill($uid, $n, $parkId, $date, $planId);
+    }
+
+    public function plan_create(int $uid, string $title, int $parkId, ?string $date, bool $shared): array
+    {
+        return (new BattleGamePlan())->create($uid, $title, $parkId, $date, $shared);
+    }
+
+    public function plan_update(int $uid, int $planId, string $title, int $parkId, ?string $date, bool $shared): array
+    {
+        return (new BattleGamePlan())->update($uid, $planId, $title, $parkId, $date, $shared);
+    }
+
+    public function plan_delete(int $uid, int $planId): array
+    {
+        return (new BattleGamePlan())->delete($uid, $planId);
+    }
+
+    public function plan_items_save(int $uid, int $planId, array $items): array
+    {
+        return (new BattleGamePlan())->itemsSave($uid, $planId, $items);
+    }
+
+    /** The plan page's server-side data: the caller's parks, and the plan (or list) payload. */
+    public function plan_parks(int $uid): array
+    {
+        return (new BattleGamePlay())->parksFor($uid);
+    }
     // ---- end CA-05 ----
 }
