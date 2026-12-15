@@ -2,16 +2,23 @@
 
 For the owner, on return. Branch `feature/battle-game-library`. Nothing here is deployed, no PR is open, and no production config was touched.
 
+> **LAUNCH WARNING: merging this branch turns the library ON in production.** `config.dist.php` defines `BGL_ENABLED` as `true`, and production's `config.php` has no `BGL_ENABLED` line, so an absent constant means on (`BattleGame::enabled()`). The nav entry, the Reports links and the attendance panel appear and every endpoint answers as soon as the code is deployed, whether or not the tables exist. Safe options, pick one before merging:
+>
+> 1. Apply migrations 1 to 5 (section 4) to the production database first, then merge; or
+> 2. Add `define('BGL_ENABLED', false);` to production `config.php` before or with the merge (the library stays hidden until you flip it, with no restart-order risk), and apply the migrations before you flip it.
+>
+> I did **not** change the `BGL_ENABLED` default in `config.dist.php`: that is an owner decision (a default of `false` would also be reasonable). The creative additions (CA-01 to CA-10) are off in `config.dist.php` and need no action.
+
 ## 1. In one minute
 
 - The library is built through phase 9 (wave A of the creative additions). Phase 10 is only an outline and was not built.
-- The core library (phases 1 to 8) is on whenever `BGL_ENABLED` is on. The ten creative additions (CA-01 to CA-10) ship **off** in `config.dist.php`; switch each on by editing its `BGL_CA_*` line in `config.php`.
-- A late review found one blocker: every creative Ajax action fataled on a real server because a controller never loaded its model. It is fixed, and a new test now runs every battle game route and action through the real constructors in child processes. That test found nothing else wrong in phases 1 to 9.
-- Not verified by me, because they need the docker stack, production data or your eyes: the Playwright specs, the real DOMPurify CDN load, the production `EXPLAIN`, the migrations on the docker databases, caster class names against real `ork_class` rows, dark theme and 390px by eye, toolbar icons with Font Awesome.
+- The core library (phases 1 to 8) is on whenever `BGL_ENABLED` is on. The ten creative additions (CA-01 to CA-10) ship **off** in `config.dist.php`; switch each on by adding its `define('BGL_CA_X', true);` line to `config.php`.
+- A late review found one blocker: every creative Ajax action fataled on a real server because a controller never loaded its model. It is fixed, and a new test now runs every battle game route and action through the real constructors in child processes, with a real `ork_session` token for signed-in viewers, authorization checks per action (signed out 5, no or wrong token 3, read-only actions write nothing) and a run with the library off (`BGL_LIB_OFF=1`). The whole-feature review (`...-review-final.md`) found no blocker; its two important findings are fixed.
+- Not verified by me, because they need the docker stack, production data or your eyes: the Playwright specs (three of them), a real `php8.1` run (production is PHP 8.1, tests ran on 8.3; a scan for 8.2+ only constructs passes), the DOMPurify CDN load (the game page now reads fine without it, see section 6.5), the production `EXPLAIN`, the migrations on the docker databases, caster class names against real `ork_class` rows, dark theme and 390px by eye, toolbar icons with Font Awesome.
 
 ## 2. What is built, per phase
 
-Base is `c43192f` (merge-base with `origin/master`); the branch has 110 commits since (14 of them are this final pass, `c77ad17..HEAD`). Commit boundaries below are first to last commit of each phase (`git log <first>^..<last>`).
+Base is `c43192f` (merge-base with `origin/master`); the branch has 118 commits since (`c43192f..HEAD`; 22 are the final pass and the last pass, `dda4d2b^..HEAD`). Commit boundaries below are first to last commit of each phase (`git log <first>^..<last>`).
 
 | Phase | What it gives you | Commits |
 |---|---|---|
@@ -24,7 +31,7 @@ Base is `c43192f` (merge-base with `origin/master`); the branch has 110 commits 
 | 7 Use at my field | Fit check of a game's layouts against one of your fields, and adopt a layout onto it. | `14c6e91` to `7945bbd` |
 | 8 Suggestions | "Battle games for today" panel on the attendance page (headcount, class mix, recency), the play log ("We played this"). | `0693047` to `0f729a0` |
 | 9 Creative wave A | The frame (flags, slots, shared controllers) and CA-01 card, CA-02 pitch, CA-03 surprise me, CA-04 runner, CA-05 game-day plan, CA-06 collections, CA-07 feedback, CA-08 design hints, CA-09 park prop kit, CA-10 export. | `9420ada` to `c8162b6` |
-| Final pass | Review blocker B1, the real-constructor smoke harness, and the fixes in section 8. | `dda4d2b` to HEAD |
+| Final pass and last pass | Review blocker B1, the real-constructor smoke harness, the fixes in section 8, and the whole-feature review's fixes (I-A, I-B, m-1 to m-5, nits; build-notes "Last pass"). | `dda4d2b` to HEAD |
 
 Per-phase review findings and what was done about them are in `...-review-phase-*.md` and `...-build-notes.md`. Every deviation from the spec has a row (D1 to D84) in the README.
 
@@ -36,7 +43,8 @@ Per-phase review findings and what was done about them are in `...-review-phase-
 4. Integration, additions on and off: the same command on `tests/Integration`, and again with `BGL_CA_OFF=1` in front. Run `tests/Unit` and `tests/Integration` in separate processes (some class names exist in both).
 5. JS: `npm run test:js`.
 6. The smoke test alone: `... --filter BattleGameFeaturesRealControllerSmokeTest tests/Integration` (about a minute; `BGL_SMOKE_DUMP=/some/file` writes one line per request).
-7. Playwright (needs the docker stack at `127.0.0.1:19080` and the seeded local accounts): `tests/e2e/battle-game-library.spec.ts`. Never run by me.
+7. Playwright (needs the docker stack at `127.0.0.1:19080` and the seeded local accounts): three specs, `npm run test:e2e:battlegames`, `test:e2e:battlemap` and `test:e2e:battlesuggest` (`tests/e2e/battle-game-library.spec.ts`, `battle-game-map.spec.ts`, `battle-game-suggest.spec.ts`). Never run by me.
+8. Library off: `BGL_LIB_OFF=1` in front of any phpunit command (test and dev config only).
 
 ## 4. Migrations, in order
 
@@ -61,18 +69,18 @@ CA-01, 03, 04, 08 and 10 have no tables. Apply 1 to 5 before the library is used
 
 In `config.dist.php`:
 
-- `BGL_ENABLED` is **true** (the whole library). An install whose `config.php` predates it keeps the feature on. Set it false to hide everything (the nav entry, pages and endpoints).
+- `BGL_ENABLED` is **true** (the whole library). An install whose `config.php` predates it has the feature on: see the launch warning at the top. Set it false to hide everything (the nav entry, pages and endpoints).
 - `BGL_CA_CARD`, `_NARRATE`, `_RANDOM`, `_RUNNER`, `_PLAN`, `_COLLECTIONS`, `_FEEDBACK`, `_HINTS`, `_KIT`, `_EXPORT` are all **false**. They are on in `config.dev.php` and `config.test.php` (and `BGL_CA_OFF=1` turns them off there for the test runs). An addition that is off is invisible: pages "Not found.", endpoints "Not available.", no script loads. With all off the core pages are byte-identical to the pre-phase-9 tree.
-- To switch one on: change its line in `config.php`, restart `ork3-php8-app`, open the page it adds. To switch off, set false and restart.
+- To switch one on: add `define('BGL_CA_X', true);` to `config.php` (an install whose `config.php` predates the feature has no such line to change), restart `ork3-php8-app`, open the page it adds. To switch off, set false and restart.
 - To remove one for good, follow README section 5.15.
 
 ## 6. Deployment checklist
 
-1. Apply migrations 1 to 5 (and 6 to 10 for any addition you will switch on) to the docker `ork` and `ork_test` databases (`docker exec ... mariadb ... < db-migrations/<file>.sql`), then `docker restart ork3-php8-app` so PHP picks up new classes and config.
+1. Apply migrations 1 to 5 (and 6 to 10 for any addition you will switch on) to the docker `ork` and `ork_test` databases (`docker exec ... mariadb ... < db-migrations/<file>.sql`; for `ork_test` on the docker stack `bin/ork-db deploy-sandbox --force-refresh` also renders them, they are classified `full`), then `docker restart ork3-php8-app` so PHP picks up new classes and config. Decide the launch mode first (warning at the top).
 2. FULLTEXT: library search uses a FULLTEXT index on the game table. Check `innodb_ft_min_token_size` and the stopword list on the docker server (short words like "ring" may not match as expected). `OPTIMIZE TABLE ork_battlegame` after a bulk load rebuilds it.
-3. **Production `EXPLAIN`** of the attendance headcount query (`BattleGame::headcountSql`, public so you can print it). It must use `(date, park_id, ...)` on `ork_attendance`. Locally it does; run it on production-sized data.
+3. **Production `EXPLAIN`** of the attendance headcount query (`BattleGame::headcountSql`, public so you can print it). It should use an index that starts with `date` or `(date, park_id, ...)` on `ork_attendance`. I could not reproduce a particular index choice locally (an empty table picks the single-column `date` index), so this has not been checked on realistic data: run it on production-sized data.
 4. **Caster class names.** The class-mix line counts `BattleGameCatalog::CASTER_CLASS_NAMES = Bard, Druid, Healer, Wizard` against `ork_class.name` (lower-cased). The local `ork_class` table is empty, so this was never checked against real rows. Compare with `SELECT name FROM ork_class WHERE active = 1`.
-5. **DOMPurify.** The pitch (CA-02) is shown through DOMPurify loaded from a CDN; with no DOMPurify the pitch HTML is not inserted (it fails closed). Load it once on the real network, or self-host it.
+5. **DOMPurify.** DOMPurify (cdnjs, pinned, with SRI) is used by the game page (`battlegame-view.js`), the edit preview (`battlegame-edit.js`) and the CA-02 pitch. Without it the game page's rules, setup, scoring and variants are rebuilt from an allowlist by `battlegame-safe.js` (readable, nothing unsanitised runs), the edit preview shows the source text, and only the CA-02 pitch stays hidden (it fails closed). Load it once on the real network to confirm the normal path, or self-host it.
 6. Run the Playwright specs against the docker stack with the seeded accounts (`Emily_BH`, `Dex_FF`, `Carter_EtH`, `loulee`, `admin`, password `password`, local only).
 7. Look at the pages by eye: dark theme and 390px wide (library, game page, edit form, map editor, card, runner, plans, kit). Headless checks cover markup and overflow, not colour.
 8. Check the toolbar icons render with the real Font Awesome (the map editor and several buttons use `fas fa-*` names I could not see drawn).
@@ -119,12 +127,31 @@ Other defaults chosen during the build (see the D rows): plan items and collecti
 
 ## 9. The unit-suite baseline
 
-`--testsuite unit` shows **6 errors and 23 failures** in the last run on this branch (2456 tests, 14 skipped), **none of them battle game tests** (the failing classes are `PlayerScrollRecipientsTest`, `SessionCapTest`, `ModelEventMergeSeamTest`, `AwardOptionGroupsTest`, `AuthorizeClientLabelTest`, `AuthorizationWhoAmITest`, `EventEmbedTest`, `AttendanceDatesTest`, `SurveyResultsPairwiseTableCssTest`, `ScrolleryPrintDecisionTest`, `ScrollExcludedAwardsTest`). Earlier in the build the same suite showed 6 errors and 34 failures; the build-notes ("Unit suite drift") compare the whole unit suite against the base commit `33714e6` in a scratch worktree on the same local database: the base had 6 errors and 35 failures and this branch's failing names were a subset of the base's. They fail for lack of seed data in the schema-only local database (no class rows, no award catalogue, no login accounts) and one file-mtime test, so the count moves with what the local database holds. The battle game filter (`--filter 'BattleGame|AttendanceParkLazy'`) is clean in both directories, with the additions on and off.
+`--testsuite unit` shows **6 errors and 34 failures** in the last run on this branch (2458 tests, 14 skipped), identical to the base commit `33714e6` on the same database, and **none of them battle game tests**. The failure count depends on the seed data of the local database (an earlier run on a differently seeded database showed 23 failures, and the build-notes recorded 35 at base); state it as "identical to base", not as a fixed number. The classes in the last run: (`AbbreviationUniqueTest`, `AdminDashboardTrendStatsTest`, `AttendanceDatesTest`, `AuthorizationWhoAmITest`, `AuthorizeClientLabelTest`, `AwardOptionGroupsTest`, `EventEmbedTest`, `ModelEventMergeSeamTest`, `ModelPlayerCacheTest`, `PlayerScrollRecipientsTest`, `QualTestScoreTest`, `ScrollExcludedAwardsTest`, `ScrolleryPrintDecisionTest`, `ServerHealthStatsTest`, `SessionCapTest`, `SurveyResultsPairwiseTableCssTest`). The build-notes ("Unit suite drift") compare the whole unit suite against the base commit `33714e6` in a scratch worktree on the same local database: the base had 6 errors and 35 failures and this branch's failing names were a subset of the base's. They fail for lack of seed data in the schema-only local database (no class rows, no award catalogue, no login accounts) and one file-mtime test, so the count moves with what the local database holds. The battle game filter (`--filter 'BattleGame|AttendanceParkLazy'`) is clean in both directories, with the additions on and off.
 
 ## 10. Test counts at hand-off
 
-- Unit, `--filter 'BattleGame|AttendanceParkLazy'`: 833 tests, OK, with the additions on and with `BGL_CA_OFF=1`.
-- Integration, same filter: 421 tests, OK, on and off (15 more than before the final pass: the smoke class has 8 tests, the other 8 are regression tests).
-- `npm run test:js`: 692 pass, 0 fail.
-- `--testsuite unit`: 2456 tests, 6 errors, 23 failures, none battle game (section 9).
+- Unit, `--filter 'BattleGame|AttendanceParkLazy'`: 835 tests, OK, with the additions on and with `BGL_CA_OFF=1`.
+- Integration, same filter: 428 tests, OK, on and off (the smoke class has 13 tests and takes about two minutes per run; run the on and off passes one after the other, not at the same time, because they share `ork_test`).
+- `npm run test:js`: 694 pass, 0 fail (two of them drive headless Chrome with the CDN blocked; they are skipped when Chrome is not installed).
+- `--testsuite unit`: 2458 tests, 6 errors, 34 failures, 14 skipped, identical to base and none battle game (section 9).
 - Headless Chrome (Chrome with Playwright against `php -S` serving the repo with `ENVIRONMENT=TEST`): the card "Played as" and "Layout" forms and the runner "Mode" form were submitted and each landed back on its own page with the chosen option in the query string.
+- Not run by me: the three Playwright specs, anything on the real network (DOMPurify CDN, Font Awesome), PHP 8.1 (production; the 8.2+ scan test passes but a real `php8.1 -l` and a smoke pass inside the `ork3-php8-app` container are still to do), dark mode by eye.
+- The smoke harness now renders the real theme with a real `ork_session` token, but only checks markup.
+
+## 11. How to split this into reviewable PRs
+
+The branch is one stack of 118 commits (310 files, about +68,600 lines against `33714e6`: about 33,500 are tests, 16,000 of those JSON fixtures; about 31,800 product code). Do not hand-review the generated JSON fixtures (`catalog.json` is produced by `tools/battlegame/dump-map-catalog.php`). The reviewer's suggestion, as stacked PRs, each branched from the previous one (ranges are `git log <first>^..<last>` and include the review-fix commits between them):
+
+| PR | Contents | Commits |
+|---|---|---|
+| 0 (optional) | Research and design docs only | `c43192f..10da2b2^` (7) |
+| 1 | Phases 1 to 4: the library (write, share, copy, moderation), its guide and migration 1 | `10da2b2^..013f840` (29) |
+| 2 | Phases 5 to 7: field bases, layouts, fit, and the map editor (the riskiest UI), migrations 2 to 4 | `4e33938^..7945bbd` (36) |
+| 3 | Phase 8: suggestions panel on attendance and the play log, migration 5 | `0693047^..0f729a0` (11) |
+| 4 | Wave A (CA-01 to CA-10), all off by default, migrations 6 to 10. Bring it back addition by addition if you prefer: start with the card (CA-01) and export (CA-10), which have no tables | `9420ada^..c8162b6` (12) |
+| 5 | Final pass and last pass: B1, the smoke harness, review fixes, hand-off. Fixes in it touch earlier phases, so either squash them into the PR they belong to, or land them with PR 4 | `dda4d2b^..HEAD` (22) |
+
+A few review-document commits sit between the ranges. The phase boundaries are the ones in section 2. Phase 10 is an outline only and can stay out. I have not split the branch; this is a suggestion.
+
+**I did NOT change the `BGL_ENABLED` default.** `config.dist.php` still has `define('BGL_ENABLED', true);`; with production's `config.php` having no such line, merging PR 1 (or the whole branch) switches the library on. See the launch warning at the top and decide before merging anything.

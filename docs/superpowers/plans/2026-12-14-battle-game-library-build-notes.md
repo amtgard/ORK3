@@ -509,3 +509,28 @@ Fixture data was made in `ork_test`, the repo was served with `php -S 127.0.0.1:
 
 - A private game's pitch text is checked when it is saved shared or linked, not when the game is later made public (the core `setVisibility` has no hook; the same holds for layout text, as before).
 - Playwright specs, the real DOMPurify CDN load, production `EXPLAIN` of the headcount query, the migrations on the docker databases and the caster class names against real `ork_class` rows are still unverified (they need the docker stack or production).
+
+## Last pass (after the whole-feature review)
+
+Commits are prefixed `Battle games:`; the review is `...-review-final.md`. README rows D85 to D88 record the decisions.
+
+### Fixed
+
+- **I-A.** The game page's rules, setup, scoring and variants text no longer depends on DOMPurify. New `battlegame-safe.js` (`BglSafe`) sanitises through DOMPurify when it loaded, and otherwise rebuilds the server's HTML from an allowlist with `createElement` (D85). The edit preview shows the source text. The CA-02 pitch stays hidden without DOMPurify (it fails closed, as before). Every other DOMPurify use in the feature was checked (`battlegame-edit.js`, `battlegame-x-narrate.js`); the survey and player pages are not battle game code and were left alone. Test: `tests/js/battlegame-safe-chrome.test.js` runs the real scripts in headless Chrome against a hostile fixture, with no DOMPurify and with a failing CDN request, and checks the text is there and nothing ran (skipped when Chrome is not installed).
+- **I-B.** The smoke harness now gives every signed-in viewer the token of a real `ork_session` row (inserted with the database clock: the test config sets PHP to America/Chicago, the database is UTC), so the base Controller's per-request check, the theme's logged-in menu, the "Battle Games" nav entry and the logged-in Reports links run. New tests: nav and Reports links for a real session on Attendance, Park, Kingdom, Player and library pages (and absent signed out); stale, expired, unknown and another user's token are redirected on pages and Ajax.
+- **m-1.** Surprise me is uniform over the whole library (D86). A test draws 300 games x 30,000 times with a seeded source; the old code gave the newest game 1 hit (the test fails on it).
+- **m-2.** Undoing a play deletes its feedback row (D87). The smoke test's tearDown also removes `BGLTEST` feedback and orphans; the 15 leaked rows were deleted from `ork_test`.
+- **m-3.** The smoke test asserts authorization per action: signed out answers 5, no token or a wrong token answers 3 and writes nothing, and every CSRF-exempt action writes no battle game table for any viewer (CHECKSUM TABLE over all 29). **Break test:** in a scratch worktree (removed afterwards) I added `probe_anon_write` (no `requireLogin()`, answers 0) and `probe_exempt_write` (in the exempt list, writes a row); both tests failed. Nothing of that is in the repo.
+- **m-4.** `BGL_LIB_OFF=1` (D88) runs every Ajax action (all viewers, plus the hostile variants) and every page route with the library off: every answer is "Not available.", no page loads a battle game script or `BglConfig`, and the Attendance, Park, Kingdom and Player pages carry no trace of the library (the avatar menu still renders, without the nav entry).
+- **m-5.** `tests/Unit/BattleGamePhp81CompatTest.php` parses every battle game PHP and template file with php-parser and fails on PHP 8.2+ constructs and functions (list in the test). None found. No PHP 8.1 interpreter is installable here (`apt` has no `php8.1-cli`), so a real `php8.1 -l` and a smoke pass inside the `ork3-php8-app` container are still to do.
+- **n-1** (`pageParam`/`idParam` private), **n-2** (concurrency workers inherit `ORK3_TEST_DB_*`), **n-3** (outsider viewer in the matrix), **n-4** (park and kingdom library tabs, `fieldedit/new`, `field/{id}?version=`, the two Reports-tab `fields` links), **n-5** (a guide line about a moved home park).
+
+### Skipped, with reasons
+
+- **m-6** (31 more classes instantiated per request by `startup.php`): optional and a site-wide change to `startup.php` or to class layout; needs a production opcache check first. Left for the owner.
+- The review's "self-host `purify.min.js`" option: not done, because the fallback makes the page readable and a vendored copy of a third-party file is the owner's call.
+- The `EXPLAIN`, `ork_class` names, FULLTEXT settings, Playwright specs and docker migrations: still need the docker stack or production (unchanged).
+
+### Test numbers
+
+See the hand-off, section 10.
