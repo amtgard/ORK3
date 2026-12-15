@@ -61,6 +61,13 @@ final class BattleGameFeaturesCutTest extends TestCase
             'orkui/template/default/script/battlegame-x-plan.js', 'orkui/template/default/style/battlegame-x-plan.css',
             'tests/Unit/BattleGameXPlanTest.php', 'tests/Integration/BattleGameXPlanTest.php', 'tests/js/battlegame-x-plan.test.js',
         ], 'symbols' => ['BattleGamePlan', 'BattleGamePlanCheck', 'BattleGamePlanSlots', 'BattleGameX_plan', 'battlegame_plan', 'bgx-plan']],
+        'collections' => ['id' => 'CA-06', 'files' => [
+            'db-migrations/2026-12-15f-battle-game-ca-collections.sql',
+            'system/lib/ork3/class.BattleGameCollection.php', 'system/lib/ork3/class.BattleGameCollectionSlots.php',
+            'orkui/template/default/BattleGameX_collections.tpl', 'orkui/template/default/BattleGameX_collection.tpl',
+            'orkui/template/default/script/battlegame-x-collections.js', 'orkui/template/default/style/battlegame-x-collections.css',
+            'tests/Unit/BattleGameXCollectionsTest.php', 'tests/Integration/BattleGameXCollectionsTest.php', 'tests/js/battlegame-x-collections.test.js',
+        ], 'symbols' => ['BattleGameCollection', 'BattleGameCollectionSlots', 'BattleGameX_collection', 'BattleGameX_collections', 'battlegame_collection', 'bgx-col']],
     ];
 
     private static function root(): string

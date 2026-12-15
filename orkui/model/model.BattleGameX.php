@@ -88,4 +88,56 @@ class Model_BattleGameX extends Model
         return (new BattleGamePlay())->parksFor($uid);
     }
     // ---- end CA-05 ----
+
+    // ---- CA-06 collections ----
+    public function collection_list(int $uid, string $tab, int $offset): array
+    {
+        return (new BattleGameCollection())->listFor($uid, $tab, $offset);
+    }
+
+    public function collection_get(int $uid, int $id, ?string $slug): array
+    {
+        return (new BattleGameCollection())->get($id, $uid, $slug);
+    }
+
+    public function collection_create(int $uid, string $title, string $description): array
+    {
+        return (new BattleGameCollection())->create($uid, $title, $description);
+    }
+
+    public function collection_update(int $uid, int $id, string $title, string $description): array
+    {
+        return (new BattleGameCollection())->update($uid, $id, $title, $description);
+    }
+
+    public function collection_visibility(int $uid, int $id, string $visibility): array
+    {
+        return (new BattleGameCollection())->setVisibility($uid, $id, $visibility);
+    }
+
+    public function collection_share_link(int $uid, int $id, string $mode): array
+    {
+        return (new BattleGameCollection())->setShareLink($uid, $id, $mode);
+    }
+
+    public function collection_items_save(int $uid, int $id, array $items): array
+    {
+        return (new BattleGameCollection())->itemsSave($uid, $id, $items);
+    }
+
+    public function collection_add(int $uid, int $id, int $gameId): array
+    {
+        return (new BattleGameCollection())->add($uid, $id, $gameId);
+    }
+
+    public function collection_delete(int $uid, int $id): array
+    {
+        return (new BattleGameCollection())->delete($uid, $id);
+    }
+
+    public function collection_remove(int $uid, int $id): array
+    {
+        return (new BattleGameCollection())->remove($uid, $id);
+    }
+    // ---- end CA-06 ----
 }

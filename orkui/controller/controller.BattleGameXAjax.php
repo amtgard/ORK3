@@ -26,6 +26,11 @@ class Controller_BattleGameXAjax extends Controller
         'plan_list' => 'plan', 'plan_get' => 'plan', 'plan_fill' => 'plan', 'plan_create' => 'plan', 'plan_update' => 'plan',
         'plan_delete' => 'plan', 'plan_items_save' => 'plan',
         // ---- end CA-05 ----
+        // ---- CA-06 collections ----
+        'collection_list' => 'collections', 'collection_get' => 'collections', 'collection_create' => 'collections', 'collection_update' => 'collections',
+        'collection_visibility' => 'collections', 'collection_share_link' => 'collections', 'collection_items_save' => 'collections',
+        'collection_add' => 'collections', 'collection_delete' => 'collections', 'collection_remove' => 'collections',
+        // ---- end CA-06 ----
     ];
 
     /** Read-only actions, exempt from the CSRF check. BattleGameFeaturesTest pins this list. */
@@ -39,6 +44,9 @@ class Controller_BattleGameXAjax extends Controller
         // ---- CA-05 plan ----
         'plan_list', 'plan_get', 'plan_fill',
         // ---- end CA-05 ----
+        // ---- CA-06 collections ----
+        'collection_list', 'collection_get',
+        // ---- end CA-06 ----
     ];
 
     public function __construct($call = null, $id = null)
@@ -232,4 +240,76 @@ class Controller_BattleGameXAjax extends Controller
         return is_string($d) && $d !== '' ? mb_substr($d, 0, 20) : null;
     }
     // ---- end CA-05 ----
+
+    // ---- CA-06 collections ----
+    /** POST tab (mine|park|kingdom|public), offset?. Read-only. */
+    public function collection_list($p = null)
+    {
+        $this->jsonOut($this->wireFromDomain($this->BattleGameX->collection_list($this->sessionUid(), $this->textField('tab', 12), (int) ($_POST['offset'] ?? 0))));
+    }
+
+    /** POST id, or slug. Read-only: the collection with the members the caller may see. */
+    public function collection_get($p = null)
+    {
+        $slug = $_POST['slug'] ?? null;
+        $this->jsonOut($this->wireFromDomain($this->BattleGameX->collection_get($this->sessionUid(), (int) ($_POST['id'] ?? 0), is_string($slug) && $slug !== '' ? $slug : null)));
+    }
+
+    /** POST title, description?. */
+    public function collection_create($p = null)
+    {
+        $uid = $this->requireLogin();
+        $this->jsonOut($this->wireFromDomain($this->BattleGameX->collection_create($uid, $this->textField('title', 300), $this->textField('description', 1500))));
+    }
+
+    /** POST id, title, description?. Owner only. */
+    public function collection_update($p = null)
+    {
+        $uid = $this->requireLogin();
+        $this->jsonOut($this->wireFromDomain($this->BattleGameX->collection_update($uid, (int) ($_POST['id'] ?? 0), $this->textField('title', 300), $this->textField('description', 1500))));
+    }
+
+    /** POST id, visibility. Owner only. */
+    public function collection_visibility($p = null)
+    {
+        $uid = $this->requireLogin();
+        $this->jsonOut($this->wireFromDomain($this->BattleGameX->collection_visibility($uid, (int) ($_POST['id'] ?? 0), $this->textField('visibility', 12))));
+    }
+
+    /** POST id, mode (on|off|regenerate). Owner only. */
+    public function collection_share_link($p = null)
+    {
+        $uid = $this->requireLogin();
+        $this->jsonOut($this->wireFromDomain($this->BattleGameX->collection_share_link($uid, (int) ($_POST['id'] ?? 0), $this->textField('mode', 12))));
+    }
+
+    /** POST id, items (JSON list of {game_id, note?}). Owner only; replaces the visible list. */
+    public function collection_items_save($p = null)
+    {
+        $uid   = $this->requireLogin();
+        $items = $this->jsonField('items', 40000);
+        $this->jsonOut($this->wireFromDomain($this->BattleGameX->collection_items_save($uid, (int) ($_POST['id'] ?? 0), $items)));
+    }
+
+    /** POST id, game_id. Owner only: one game, from the game page. */
+    public function collection_add($p = null)
+    {
+        $uid = $this->requireLogin();
+        $this->jsonOut($this->wireFromDomain($this->BattleGameX->collection_add($uid, (int) ($_POST['id'] ?? 0), (int) ($_POST['game_id'] ?? 0))));
+    }
+
+    /** POST id. Owner only. */
+    public function collection_delete($p = null)
+    {
+        $uid = $this->requireLogin();
+        $this->jsonOut($this->wireFromDomain($this->BattleGameX->collection_delete($uid, (int) ($_POST['id'] ?? 0))));
+    }
+
+    /** POST id. ORK admins only. */
+    public function collection_remove($p = null)
+    {
+        $uid = $this->requireLogin();
+        $this->jsonOut($this->wireFromDomain($this->BattleGameX->collection_remove($uid, (int) ($_POST['id'] ?? 0))));
+    }
+    // ---- end CA-06 ----
 }

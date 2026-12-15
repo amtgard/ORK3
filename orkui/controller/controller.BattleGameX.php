@@ -21,6 +21,9 @@ class Controller_BattleGameX extends Controller
         // ---- CA-05 plan ----
         'plans' => 'plan', 'plan' => 'plan',
         // ---- end CA-05 ----
+        // ---- CA-06 collections ----
+        'collections' => 'collections', 'collection' => 'collections', 'c' => 'collections',
+        // ---- end CA-06 ----
     ];
 
     public function __construct($call = null, $id = null)
@@ -199,4 +202,67 @@ class Controller_BattleGameX extends Controller
         return (bool) $this->require_login($back);
     }
     // ---- end CA-05 ----
+
+    // ---- CA-06 collections ----
+    /** Route=BattleGameX/collections. Collections by tab (mine, park, kingdom, public); the public tab is open to everyone. */
+    public function collections($p = null)
+    {
+        if (!$this->requireFeature('collections')) {
+            return;
+        }
+        $uid = $this->uid();
+        $tab = isset($_GET['tab']) && is_string($_GET['tab']) ? $_GET['tab'] : ($uid > 0 ? 'mine' : 'public');
+        if (!in_array($tab, BattleGameCollection::TABS, true)) {
+            $tab = $uid > 0 ? 'mine' : 'public';
+        }
+        $r = $this->BattleGameX->collection_list($uid, $tab, 0);
+        if ($tab !== 'public' && $uid <= 0) {
+            $tab = 'public';
+            $r   = $this->BattleGameX->collection_list($uid, $tab, 0);
+        }
+        $this->template         = 'BattleGameX_collections.tpl';
+        $this->data['no_index'] = true;
+        $this->data['ColConfig'] = [
+            'uir' => UIR, 'csrf' => $uid > 0 ? ($this->data['BattleGameCsrf'] ?? '') : '', 'signedIn' => $uid > 0, 'tab' => $tab,
+            'initial' => ['collections' => (int) $r['Status'] === 0 ? $r['Collections'] : [], 'has_more' => (int) $r['Status'] === 0 && !empty($r['HasMore'])],
+        ];
+        $this->setPageTitle('Collections');
+    }
+
+    /** Route=BattleGameX/collection/{id}. */
+    public function collection($p = null)
+    {
+        $this->collectionPage(self::idParam($p), null);
+    }
+
+    /** Route=BattleGameX/c/{slug}. A collection by its share link; not indexed. */
+    public function c($p = null)
+    {
+        $slug = trim((string) strtok((string) $p, '/'));
+        $this->collectionPage(0, preg_match('/^[a-z0-9]{16}$/', $slug) ? $slug : '');
+    }
+
+    private function collectionPage(int $id, ?string $slug): void
+    {
+        if (!$this->requireFeature('collections')) {
+            return;
+        }
+        $uid = $this->uid();
+        $r   = $slug === '' ? ['Status' => 1] : $this->BattleGameX->collection_get($uid, $id, $slug);
+        if ((int) $r['Status'] !== 0) {
+            $this->notFound('Collection not found.');
+            return;
+        }
+        $this->template = 'BattleGameX_collection.tpl';
+        // Only a public collection opened by its own address is indexed.
+        if ($slug !== null || $r['Collection']['visibility'] !== 'public') {
+            $this->data['no_index'] = true;
+        }
+        $this->data['ColConfig'] = [
+            'uir' => UIR, 'csrf' => $uid > 0 ? ($this->data['BattleGameCsrf'] ?? '') : '', 'signedIn' => $uid > 0, 'isAdmin' => !empty($r['Collection']['can_remove']),
+            'initial' => ['collection' => $r['Collection'], 'items' => $r['Items']],
+        ];
+        $this->setPageTitle((string) $r['Collection']['title']);
+    }
+    // ---- end CA-06 ----
 }

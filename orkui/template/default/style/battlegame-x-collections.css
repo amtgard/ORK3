@@ -1,0 +1,20 @@
+/* CA-06 collections. Colours come from the --ork-* theme variables. */
+.bgx-col-page { max-width: 760px; margin: 0 auto; padding: 8px; }
+.bgx-col-page h1, .bgx-col-page h2 { margin: 0 0 8px; }
+.bgx-col-box { border: 1px solid var(--ork-border, #ccc); border-radius: 8px; padding: 12px; margin: 0 0 12px; background: var(--ork-card-bg, transparent); }
+.bgx-col-input { display: block; width: 100%; box-sizing: border-box; min-height: 44px; margin: 6px 0; padding: 6px 8px; font-size: 16px; color: inherit; background: var(--ork-input-bg, transparent); border: 1px solid var(--ork-border, #ccc); border-radius: 6px; }
+.bgx-col-big { min-height: 44px; }
+.bgx-col-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 12px; }
+.bgx-col-tabs button[aria-pressed="true"] { font-weight: bold; text-decoration: underline; }
+.bgx-col-muted { color: var(--ork-text-muted, #666); }
+.bgx-col-msg { min-height: 1.2em; }
+.bgx-col-bad { color: var(--ork-danger, #b00020); }
+.bgx-col-rows, .bgx-col-members { list-style: none; margin: 0; padding: 0; }
+.bgx-col-row, .bgx-col-member { padding: 8px 0; border-top: 1px solid var(--ork-border, #ddd); }
+.bgx-col-row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; }
+.bgx-col-member-head { display: flex; flex-wrap: wrap; gap: 8px; align-items: baseline; }
+.bgx-col-actions { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
+.bgx-col-share { word-break: break-all; }
+.bgx-col-pick { margin: 8px 0; padding: 8px; border: 1px solid var(--ork-border, #ccc); border-radius: 8px; }
+.bgx-col-pick button { display: block; width: 100%; margin: 4px 0; }
+@media print { .no-print, .bgx-col-edit { display: none !important; } .bgx-col-box { border: 0; padding: 0; } }
