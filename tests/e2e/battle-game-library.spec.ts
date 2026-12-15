@@ -473,44 +473,45 @@ test.describe('phase 4: moderation', () => {
 // Phase 6: layouts on the game page, the form and the library. NOT RUN in the build container (needs the docker stack);
 // the layouts section, the form section and "Match my field" were driven in headless Chrome against stubbed endpoints.
 test.describe('phase 6: layouts in the library', () => {
-  let carter: { ctx: BrowserContext; page: Page };
-  let fieldId = 0, gameId = 0;
-  const slug = { value: '' };
+  let emily: { ctx: BrowserContext; page: Page };
+  let fieldId = 0, gameId = 0, slug = '';
 
   test.beforeAll(async ({ browser }) => {
-    carter = await loginAs(browser, CARTER);
+    emily = await loginAs(browser, EMILY);
   });
   test.afterAll(async () => {
-    await carter?.ctx.close();
+    await emily?.ctx.close();
   });
 
-  test('a signed-out visitor opens the share link of a game with a layout on a private field and sees the map but not the field name', async ({ browser }) => {
-    const page = (await loginAs(browser, EMILY)).page;
-    await page.goto('./index.php?Route=BattleGame/fieldedit/new');
-    const f = await api(page, 'field_create', { owner_type: 'player', owner_id: '0', meta: JSON.stringify({ name: 'BGLTEST private park ' + STAMP }), doc: '{}' });
-    void f; // the map editor's own create dialog is covered in battle-game-map.spec.ts; here the field comes from the list
+  test('set up: a game, one of Emily\'s fields with a no-projectiles rule, and a layout on it', async () => {
+    const page = emily.page;
+    await page.goto('./index.php?Route=BattleGame/fields');
     const list = await api(page, 'field_list', { scope: 'mine' });
-    fieldId = list.rows.length ? list.rows[0].id : 0;
-    test.skip(!fieldId, 'needs one of Emily\'s fields');
-    const g = await makeGame(page, completeDoc('E2E Layout ' + STAMP));
-    gameId = g.id;
+    test.skip(!list.rows.length, 'needs one field owned by Emily');
+    fieldId = list.rows[0].id;
+    expect((await api(page, 'field_rules', { id: String(fieldId), rules: JSON.stringify([{ rule: 'no_projectiles' }]) })).status).toBe(0);
+    gameId = (await makeGame(page, completeDoc('E2E Layout ' + STAMP))).id;
     const l = await api(page, 'layout_create', { game_id: String(gameId), name: 'Main', kind: 'site', base_field_id: String(fieldId) });
     expect(l.status).toBe(0);
-    await api(page, 'field_rules', { id: String(fieldId), rules: JSON.stringify([{ rule: 'no_projectiles' }]) });
     const link = await api(page, 'share_link', { id: String(gameId), mode: 'on' });
-    slug.value = String(link.share_url).split('/').pop() as string;
+    expect(link.status).toBe(0);
+    slug = String(link.share_url).split('/').pop() as string;
+  });
+
+  test('a signed-out visitor opens the share link and sees the map and legend but not the private field\'s name', async ({ browser }) => {
+    test.skip(!slug, 'needs the set-up test');
     const visitor = await browser.newPage();
-    await visitor.goto('./index.php?Route=BattleGame/s/' + slug.value);
+    await visitor.goto('./index.php?Route=BattleGame/s/' + slug);
     await expect(visitor.locator('.bgl-layout-svg')).toBeVisible({ timeout: 15_000 });
     await expect(visitor.locator('.bgl-layout-legend')).toBeVisible();
     await expect(visitor.locator('.bgl-layout-head')).toContainText('Drawn for a no-archery site');
-    await expect(visitor.locator('.bgl-layout-head')).not.toContainText('BGLTEST private park');
+    await expect(visitor.locator('.bgl-layout-head')).not.toContainText(/on [A-Z]/);
     await visitor.close();
   });
 
   test('the form shows section 15 and Add a layout creates a free-grid layout', async () => {
-    test.skip(!gameId, 'needs the previous test');
-    const page = (await loginAs(await (async () => (await import('@playwright/test')).chromium.launch())() as any, EMILY)).page;
+    test.skip(!gameId, 'needs the set-up test');
+    const page = emily.page;
     await page.goto('./index.php?Route=BattleGame/edit/' + gameId);
     await expect(page.locator('#bgl-sec-layouts')).toBeVisible();
     await page.click('text=Add a layout');
@@ -519,11 +520,14 @@ test.describe('phase 6: layouts in the library', () => {
     await expect(page).toHaveURL(/BattleGame\/layout\/\d+/);
   });
 
-  test('the library card shows the site badge, and "Match my field" switches on "Works without archery"', async () => {
-    test.skip(!gameId, 'needs the first test');
-    const page = carter.page;
-    await page.goto('./index.php?Route=BattleGame/index&q=E2E+Layout+' + STAMP + '&site_rule=no_projectiles');
-    // Carter cannot see a private game; the owner's own library is used for the badge check.
-    void page;
+  test('the library card shows the site badge and "Match my field" switches on "Works without archery"', async () => {
+    test.skip(!gameId, 'needs the set-up test');
+    const page = emily.page;
+    await page.goto('./index.php?Route=BattleGame/index&scope=mine&site_rule=no_projectiles&q=E2E+Layout+' + STAMP);
+    await expect(page.locator('.bgl-site-badges')).toContainText('Has a layout for a no-archery site');
+    await page.goto('./index.php?Route=BattleGame/index&scope=mine');
+    await page.click('#bgl-layout-filters summary');
+    await page.selectOption('#bgl-match-select', String(fieldId));
+    await expect(page.locator('#bgl-match-note')).toContainText('No archery or thrown weapons');
   });
 });
