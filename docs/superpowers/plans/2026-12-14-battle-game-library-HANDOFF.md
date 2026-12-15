@@ -11,7 +11,7 @@ For the owner, on return. Branch `feature/battle-game-library`. Nothing here is 
 
 ## 2. What is built, per phase
 
-Base is `c43192f` (merge-base with `origin/master`); the branch has 109 commits since. Commit boundaries below are first to last commit of each phase (`git log <first>^..<last>`).
+Base is `c43192f` (merge-base with `origin/master`); the branch has 110 commits since (14 of them are this final pass, `c77ad17..HEAD`). Commit boundaries below are first to last commit of each phase (`git log <first>^..<last>`).
 
 | Phase | What it gives you | Commits |
 |---|---|---|
