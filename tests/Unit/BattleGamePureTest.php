@@ -217,30 +217,36 @@ final class BattleGamePureTest extends TestCase
         return Controller_BattleGame::class;
     }
 
+    /** The two private static helpers of the page controller (private so the router cannot reach them, review n-1). */
+    private static function param(string $name, $value): int
+    {
+        return (new ReflectionMethod(Controller_BattleGame::class, $name))->invoke(null, $value);
+    }
+
     /** Review M7: a huge page parameter must stay an int (it overflowed into a float and a TypeError). */
     public function testPageParamIsClamped(): void
     {
         $c = $this->pageCtl();
-        $this->assertSame(1, $c::pageParam(null));
-        $this->assertSame(1, $c::pageParam('abc'));
-        $this->assertSame(1, $c::pageParam('-5'));
-        $this->assertSame(1, $c::pageParam(['x']) );
-        $this->assertSame(7, $c::pageParam('7'));
-        $this->assertSame(100000, $c::pageParam('9999999999999999999'));
-        $this->assertSame(100000, $c::pageParam('100001'));
-        $this->assertIsInt(($c::pageParam('9999999999999999999') - 1) * 25);
+        $this->assertSame(1, self::param('pageParam', null));
+        $this->assertSame(1, self::param('pageParam', 'abc'));
+        $this->assertSame(1, self::param('pageParam', '-5'));
+        $this->assertSame(1, self::param('pageParam', ['x']) );
+        $this->assertSame(7, self::param('pageParam', '7'));
+        $this->assertSame(100000, self::param('pageParam', '9999999999999999999'));
+        $this->assertSame(100000, self::param('pageParam', '100001'));
+        $this->assertIsInt((self::param('pageParam', '9999999999999999999') - 1) * 25);
     }
 
     /** Review N5: BattleGame/game/12/34 is game 12, not game 1234. */
     public function testIdParamTakesTheFirstSegment(): void
     {
         $c = $this->pageCtl();
-        $this->assertSame(12, $c::idParam('12'));
-        $this->assertSame(12, $c::idParam('12/34'));
-        $this->assertSame(12, $c::idParam('12abc'));
-        $this->assertSame(0, $c::idParam('abc'));
-        $this->assertSame(0, $c::idParam(null));
-        $this->assertSame(0, $c::idParam(''));
+        $this->assertSame(12, self::param('idParam', '12'));
+        $this->assertSame(12, self::param('idParam', '12/34'));
+        $this->assertSame(12, self::param('idParam', '12abc'));
+        $this->assertSame(0, self::param('idParam', 'abc'));
+        $this->assertSame(0, self::param('idParam', null));
+        $this->assertSame(0, self::param('idParam', ''));
     }
 
     // ---------------------------------------------------------------- ajax

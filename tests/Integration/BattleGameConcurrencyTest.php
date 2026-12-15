@@ -28,6 +28,18 @@ final class BattleGameConcurrencyTest extends TestCase
         $this->tearDownBattleGameFieldFixture();
     }
 
+    /** The worker's environment: the test environment, plus a database host or port override when the suite was started with one (review n-2). */
+    private function workerEnv(): array
+    {
+        $env = ['ENVIRONMENT' => 'TEST', 'PATH' => (string) getenv('PATH')];
+        foreach (['ORK3_TEST_DB_HOST', 'ORK3_TEST_DB_PORT'] as $k) {
+            if (getenv($k) !== false) {
+                $env[$k] = (string) getenv($k);
+            }
+        }
+        return $env;
+    }
+
     /** @return list<array{ok:int, fail:int, errors:list<string>}> one result per worker */
     private function race(array $jobs): array
     {
@@ -36,7 +48,7 @@ final class BattleGameConcurrencyTest extends TestCase
         foreach ($jobs as $i => $job) {
             [$action, $uid, $ids, $repeat] = $job;
             $cmd = [PHP_BINARY, __DIR__ . '/../Support/bgl-concurrency-worker.php', $action, (string) $uid, sprintf('%.4f', $barrier), implode(',', $ids), (string) $repeat, (string) ($job[4] ?? 1)];
-            $p   = proc_open($cmd, [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes, null, ['ENVIRONMENT' => 'TEST', 'PATH' => (string) getenv('PATH')]);
+            $p   = proc_open($cmd, [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes, null, $this->workerEnv());
             $this->assertIsResource($p);
             $procs[$i] = [$p, $pipes];
         }
@@ -153,7 +165,7 @@ final class BattleGameConcurrencyTest extends TestCase
             $this->bglInsert('battlegame_layout', ['battlegame_id' => $game, 'sort' => 0, 'name' => 'BGLTEST pin', 'kind' => 'site', 'base_field_id' => $f, 'base_version' => 1,
                 'grid_w' => 20, 'grid_h' => 14, 'doc' => '{}', 'doc_schema' => 1, 'element_count' => 0, 'needs_review' => 0, 'site_rules' => '', 'acks' => '[]', 'rev' => 1, 'created_at' => $now, 'updated_at' => $now]);
             $cmd = [PHP_BINARY, __DIR__ . '/../Support/bgl-concurrency-worker.php', 'field_save', (string) $this->o['owner'], sprintf('%.4f', microtime(true)), (string) $f, '1', '1'];
-            $p = proc_open($cmd, [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes, null, ['ENVIRONMENT' => 'TEST', 'PATH' => (string) getenv('PATH')]);
+            $p = proc_open($cmd, [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes, null, $this->workerEnv());
             $this->assertIsResource($p);
             usleep(2500000);
             $this->assertTrue(proc_get_status($p)['running'], 'the field save waits for the pin to commit');

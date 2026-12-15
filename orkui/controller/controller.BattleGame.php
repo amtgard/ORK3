@@ -41,14 +41,14 @@ class Controller_BattleGame extends Controller
         $this->data['page_title_verbatim'] = true;
     }
 
-    /** The `page` query parameter as a safe page number: 1 to 100000 (a huge value once overflowed into a float). */
-    public static function pageParam($raw): int
+    /** The `page` query parameter as a safe page number (private: a public static would be a routable page method, review n-1): 1 to 100000 (a huge value once overflowed into a float). */
+    private static function pageParam($raw): int
     {
         return max(1, min(100000, is_scalar($raw) ? (int) $raw : 1));
     }
 
     /** The id in `BattleGame/game/12` or `BattleGame/edit/12/anything`: the leading digits only, else 0. */
-    public static function idParam($p): int
+    private static function idParam($p): int
     {
         return (int) strtok((string) $p, '/');
     }
