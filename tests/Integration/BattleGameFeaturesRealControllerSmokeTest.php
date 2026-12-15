@@ -22,7 +22,7 @@ require_once DIR_UI . 'controller/controller.BattleGameXAjax.php';
  * BattleGame*.tpl was rendered with real controller data, and that the attendance page's battle game panel renders without warnings.
  * Adding a route or an action without a smoke argument here fails the "covered" tests on purpose.
  */
-final class BattleGameRealControllerSmokeTest extends TestCase
+final class BattleGameFeaturesRealControllerSmokeTest extends TestCase
 {
     use BattleGameFieldFixture;
 
