@@ -1,0 +1,54 @@
+/* CA-04 game runner: phone first, big targets, readable outdoors. Colours from the --ork-* variables so dark mode works. */
+.bgx-runner { max-width: 640px; margin: 0 auto; padding: 8px; box-sizing: border-box; }
+.bgx-head { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 8px; }
+.bgx-head h1 { flex: 1 1 100%; font-size: 1.4rem; margin: 0; overflow-wrap: anywhere; }
+.bgx-modeform { display: flex; gap: 6px; align-items: center; }
+.bgx-box { background: var(--ork-card-bg); color: var(--ork-text); border: 1px solid var(--ork-border-dark); border-radius: var(--ork-radius-md); padding: 12px; margin: 10px 0; box-sizing: border-box; }
+.bgx-box h2 { font-size: 1.1rem; margin: 0 0 8px; }
+.bgx-muted { color: var(--ork-text-muted, #666); margin: 4px 0; }
+.bgx-foot { font-size: 0.85rem; text-align: center; }
+.bgx-big { min-height: 56px; min-width: 56px; font-size: 1.15rem; touch-action: manipulation; -webkit-tap-highlight-color: transparent; user-select: none; }
+.bgx-start { width: 100%; min-height: 72px; font-size: 1.4rem; margin-top: 12px; }
+.bgx-row { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 0; }
+.bgx-row .bgl-btn { flex: 1 1 120px; }
+.bgx-label { display: block; font-weight: 600; margin: 8px 0 4px; }
+.bgx-input { width: 100%; min-height: 48px; font-size: 1.1rem; padding: 8px; box-sizing: border-box; border: 1px solid var(--ork-border-dark); border-radius: var(--ork-radius-md); background: var(--ork-card-bg); color: var(--ork-text); margin: 4px 0; }
+.bgx-facts { margin: 8px 0; padding-left: 20px; font-size: 1.05rem; line-height: 1.5; }
+.bgx-clock { text-align: center; }
+.bgx-phase { font-weight: 700; margin: 0; }
+.bgx-time { font-size: 4.2rem; line-height: 1.05; font-weight: 800; margin: 4px 0; font-variant-numeric: tabular-nums; }
+.bgx-teams { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+.bgx-team { display: flex; flex-direction: column; gap: 6px; text-align: center; }
+.bgx-team-name { font-weight: 700; font-size: 1.1rem; overflow-wrap: anywhere; border-bottom: 4px solid var(--ork-border-dark); padding-bottom: 2px; }
+.bgx-team-name[data-color="red"] { border-color: #D55E00; } .bgx-team-name[data-color="blue"] { border-color: #0072B2; }
+.bgx-team-name[data-color="green"] { border-color: #009E73; } .bgx-team-name[data-color="yellow"] { border-color: #B89B00; }
+.bgx-team-name[data-color="orange"] { border-color: #E69F00; } .bgx-team-name[data-color="sky"] { border-color: #3A9AD9; }
+.bgx-team-name[data-color="purple"] { border-color: #CC79A7; } .bgx-team-name[data-color="black"] { border-color: #222; }
+.bgx-score { font-size: 3.4rem; line-height: 1; font-weight: 800; margin: 2px 0; font-variant-numeric: tabular-nums; }
+.bgx-winning { text-decoration: underline; text-decoration-thickness: 4px; }
+.bgx-target { font-weight: 700; margin: 8px 0 0; }
+.bgx-counts { list-style: none; padding: 0; margin: 8px 0 0; }
+.bgx-count { display: flex; align-items: center; gap: 10px; padding: 4px 0; }
+.bgx-count-time { font-size: 1.8rem; font-weight: 800; font-variant-numeric: tabular-nums; min-width: 4.5rem; }
+.bgx-count .bgl-btn { margin-left: auto; min-height: 48px; }
+.bgx-pool { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 6px 0; }
+.bgx-pool-label { flex: 1 1 100px; font-weight: 600; overflow-wrap: anywhere; }
+.bgx-pool-n { font-size: 2rem; font-weight: 800; min-width: 3rem; text-align: center; }
+.bgx-pool .bgx-row { margin: 0; flex: 1 1 100%; }
+.bgx-sum { cursor: pointer; min-height: 48px; display: flex; align-items: center; font-weight: 600; }
+.bgx-footer { margin-bottom: 40px; }
+.bgx-danger { border-color: #b3261e; color: #b3261e; }
+.bgx-minus { color: var(--ork-text); }
+.bgx-final-line { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.bgx-alerts { position: sticky; top: 0; z-index: 20; display: flex; flex-direction: column; gap: 8px; }
+.bgx-alert { background: #b3261e; color: #fff; border-radius: var(--ork-radius-md); padding: 12px; box-shadow: 0 2px 10px rgba(0, 0, 0, 0.35); }
+.bgx-alert .bgl-btn { width: 100%; background: #fff; color: #222; border-color: #fff; }
+.bgx-alert-text { margin: 0 0 8px; font-size: 1.5rem; font-weight: 800; }
+.bgx-alert-secret { background: #111; border: 3px solid #fff; }
+.bgx-alert-secret .bgx-alert-text { font-size: 2.6rem; text-align: center; }
+.bgx-alert-count { background: #0b6b3a; }
+.bgx-alert-refresh { background: #0072B2; }
+@media (prefers-reduced-motion: no-preference) { .bgx-alert { animation: bgx-pulse 1s ease-in-out 3; } }
+@keyframes bgx-pulse { 50% { transform: scale(1.02); } }
+@media (max-width: 400px) { .bgx-time { font-size: 3.6rem; } .bgx-score { font-size: 3rem; } }
+@media print { .bgx-runner { display: none; } }

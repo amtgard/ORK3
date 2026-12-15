@@ -48,6 +48,12 @@ final class BattleGameFeaturesCutTest extends TestCase
             'orkui/template/default/script/battlegame-x-random.js', 'orkui/template/default/style/battlegame-x-random.css',
             'tests/Unit/BattleGameXRandomTest.php', 'tests/Integration/BattleGameXRandomTest.php', 'tests/js/battlegame-x-random.test.js',
         ], 'symbols' => ['BattleGameRandom', 'BattleGameRandomSlots', 'bgx-random']],
+        'runner' => ['id' => 'CA-04', 'files' => [
+            'system/lib/ork3/class.BattleGameRunner.php', 'system/lib/ork3/class.BattleGameRunnerSlots.php',
+            'orkui/template/default/BattleGameX_run.tpl', 'orkui/template/default/script/battlegame-x-runner-core.js', 'orkui/template/default/script/battlegame-x-runner.js',
+            'orkui/template/default/style/battlegame-x-runner.css',
+            'tests/Unit/BattleGameXRunnerTest.php', 'tests/Integration/BattleGameXRunnerTest.php', 'tests/js/battlegame-x-runner-core.test.js',
+        ], 'symbols' => ['BattleGameRunner', 'BattleGameRunnerSlots', 'BattleGameX_run', 'BglRunnerCore', 'bgl-run']],
     ];
 
     private static function root(): string

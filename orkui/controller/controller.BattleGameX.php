@@ -16,6 +16,7 @@ class Controller_BattleGameX extends Controller
         'card' => 'card',
         // ---- end CA-01 ----
         // ---- CA-04 runner ----
+        'run' => 'runner',
         // ---- end CA-04 ----
         // ---- CA-05 plan ----
         // ---- end CA-05 ----
@@ -115,6 +116,40 @@ class Controller_BattleGameX extends Controller
     // ---- end CA-01 ----
 
     // ---- CA-04 runner ----
+    /** Route=BattleGameX/run/{id} or run/s/{slug}; ?mode=<mode key>. The game runner (CA-04): no server writes, the run lives in the browser. */
+    public function run($p = null)
+    {
+        if (!$this->requireFeature('runner')) {
+            return;
+        }
+        $slug = self::slugParam($p);
+        if ($slug !== null) {
+            $row = $this->BattleGame->get_by_slug($slug);
+            $id  = $row === null ? 0 : (int) $row['battlegame_id'];
+        } else {
+            $id = self::idParam($p);
+        }
+        $uid = $this->uid();
+        $r   = $this->BattleGame->get($id, $uid, $slug);
+        if ((int) $r['Status'] !== 0) {
+            $this->notFound();
+            return;
+        }
+        $game   = $r['Game'];
+        $labels = BattleGameRunner::modeLabels($game);
+        $mode   = isset($_GET['mode']) && is_string($_GET['mode']) && isset($labels[$_GET['mode']]) ? $_GET['mode'] : '';
+        $this->template         = 'BattleGameX_run.tpl';
+        $this->data['no_index'] = true;
+        $this->data['Run'] = [
+            'title' => (string) $game['core']['title'], 'mode' => $mode, 'modes' => $labels,
+            'back'  => UIR . 'BattleGame/' . ($slug !== null ? 's/' . rawurlencode($slug) : 'game/' . (int) $game['id']),
+        ];
+        $this->data['RunConfig'] = [
+            'uir' => UIR, 'csrf' => $uid > 0 ? ($this->data['BattleGameCsrf'] ?? '') : '', 'gameId' => (int) $game['id'], 'slug' => $slug,
+            'mode' => $mode, 'today' => date('Y-m-d'), 'game' => BattleGameRunner::payload($game),
+        ];
+        $this->setPageTitle((string) $game['core']['title'] . ' runner');
+    }
     // ---- end CA-04 ----
 
     // ---- CA-05 plan ----

@@ -94,6 +94,9 @@ class BattleGameFeatures
         }
         // ---- end CA-03 ----
         // ---- CA-04 runner ----
+        if (self::on('runner')) {
+            $s['game_view_actions'][] = [BattleGameRunnerSlots::class, 'actions'];
+        }
         // ---- end CA-04 ----
         // ---- CA-05 plan ----
         // ---- end CA-05 ----
