@@ -174,8 +174,9 @@
         gl('gate', [{ tag: 'path', attrs: { d: 'M-0.4 0.4V-0.4M0.4 0.4V-0.4M-0.4 0H0.4' } }]);
         gl('hazard', [{ tag: 'path', attrs: { d: 'M0 -0.42L0.42 0.34H-0.42Z' } }, { tag: 'path', attrs: { d: 'M0 -0.12V0.12M0 0.2V0.22' }, solid: true }]);
         gl('other', [{ tag: 'path', attrs: { d: 'M0 -0.4L0.4 0L0 0.4L-0.4 0Z' } }]);
-        defs.push(n('marker', { id: 'bgm-arrow', markerWidth: 6, markerHeight: 6, refX: 5, refY: 3, orient: 'auto', markerUnits: 'userSpaceOnUse' },
-            [n('path', { d: 'M0 0L6 3L0 6Z', 'class': 'bgm-arrow-head', fill: print ? PRINT.label : 'currentColor', stroke: 'none' })]));
+        // The marker lives in cell units (userSpaceOnUse): a 0.9 cell head.
+        defs.push(n('marker', { id: 'bgm-arrow', markerWidth: 1, markerHeight: 1, refX: 0.85, refY: 0.45, orient: 'auto', markerUnits: 'userSpaceOnUse' },
+            [n('path', { d: 'M0 0L0.9 0.45L0 0.9Z', 'class': 'bgm-arrow-head', fill: print ? PRINT.label : 'currentColor', stroke: 'none' })]));
         return n('defs', {}, defs);
     }
 
@@ -400,7 +401,7 @@
         var o = {
             mode: opts.mode || 'view', layersHidden: opts.layersHidden || new Set(), selection: opts.selection || new Set(),
             showGrid: opts.showGrid !== false, showLabels: opts.showLabels !== false, palette: opts.palette === 'print' ? 'print' : 'screen',
-            ui: opts.ui || {}, crop: !!opts.crop, scaleBar: opts.scaleBar !== false
+            ui: opts.ui || {}, crop: !!opts.crop, scaleBar: opts.scaleBar !== false, omitUi: !!opts.omitUi
         };
         var print = o.palette === 'print';
         var hidden = function (k) { return o.layersHidden && o.layersHidden.has && o.layersHidden.has(k); };
@@ -439,8 +440,10 @@
             kids.push(scaleBar(w, h, print));
             kids.push(northArrow(w, doc.north || 0, print));
         }
-        var ui = uiNodes(doc, o);
-        if (ui.length) kids.push(n('g', { 'class': 'bgm-ui' }, ui));
+        if (!o.omitUi) {
+            var ui = uiNodes(doc, o);
+            if (ui.length) kids.push(n('g', { 'class': 'bgm-ui' }, ui));
+        }
 
         var rootAttrs = {
             viewBox: r3(vb[0]) + ' ' + r3(vb[1]) + ' ' + r3(vb[2]) + ' ' + r3(vb[3]), preserveAspectRatio: 'xMidYMid meet',
@@ -448,6 +451,13 @@
             'aria-label': 'Field map, ' + w * 5 + ' by ' + h * 5 + ' feet'
         };
         return n('svg', rootAttrs, kids);
+    }
+
+    /** Only the editor overlay (selection frames, handles, ghosts) as a <g>, so a pointer move does not redraw the map. */
+    function renderUi(input, opts) {
+        opts = opts || {};
+        var o = { mode: opts.mode || 'edit', selection: opts.selection || new Set(), ui: opts.ui || {} };
+        return n('g', { 'class': 'bgm-ui' }, uiNodes(input.field, o));
     }
 
     // ------------------------------------------------------------------ legend
@@ -507,7 +517,7 @@
     function walk(v, fn) { fn(v); (v.children || []).forEach(function (c) { walk(c, fn); }); }
 
     return {
-        render: render, mount: mount, patch: patch, legend: legend, outlinePath: outlinePath, walk: walk,
+        render: render, renderUi: renderUi, mount: mount, patch: patch, legend: legend, outlinePath: outlinePath, walk: walk,
         viewBoxFor: viewBoxFor, contentBounds: contentBounds,
         ATTRS: ATTRS, TAGS: TAGS, PRINT: PRINT, SVG_NS: SVG_NS, HREF_RE: HREF_RE
     };

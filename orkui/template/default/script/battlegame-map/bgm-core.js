@@ -1037,6 +1037,63 @@
     /** "240 x 160 ft" style size text of a grid. */
     function sizeText(doc) { return doc.grid.w * cat().cell_ft + ' × ' + doc.grid.h * cat().cell_ft + ' ft'; }
 
+    // ------------------------------------------------------------------ view maths (the editor's pan and zoom)
+
+    /** Pixels per cell for an svg of the given size showing viewBox vb (preserveAspectRatio meet). */
+    function scaleOf(rect, vb) { return Math.min(rect.width / vb[2], rect.height / vb[3]); }
+
+    /** Screen point (client px) to document coordinates in cell units (fractional), for an svg at `rect` showing `vb`. */
+    function screenToDoc(rect, vb, clientX, clientY) {
+        var s = scaleOf(rect, vb);
+        var offX = (rect.width - vb[2] * s) / 2, offY = (rect.height - vb[3] * s) / 2;
+        return [vb[0] + (clientX - rect.left - offX) / s, vb[1] + (clientY - rect.top - offY) / s];
+    }
+
+    /** What a pointer is over: fractional position, the cell, the nearest grid corner, in cell units. */
+    function pointerCell(rect, vb, clientX, clientY) {
+        var d = screenToDoc(rect, vb, clientX, clientY);
+        return { x: d[0], y: d[1], cx: Math.floor(d[0]), cy: Math.floor(d[1]), kx: Math.round(d[0]), ky: Math.round(d[1]) };
+    }
+
+    /** Zoom the view by `factor` (> 1 zooms in) keeping the document point under the pointer fixed. */
+    function zoomView(rect, vb, factor, clientX, clientY, minScale, maxScale) {
+        var s = scaleOf(rect, vb);
+        var ns = Math.min(maxScale, Math.max(minScale, s * factor));
+        if (ns === s) return vb.slice();
+        var anchor = screenToDoc(rect, vb, clientX, clientY);
+        var nw = rect.width / ns, nh = rect.height / ns;
+        // Keep the anchor at the same screen position inside the (letterboxed) frame.
+        var fx = (clientX - rect.left) / rect.width, fy = (clientY - rect.top) / rect.height;
+        return [anchor[0] - fx * nw, anchor[1] - fy * nh, nw, nh];
+    }
+
+    /** Pan the view by a screen delta in px. */
+    function panView(rect, vb, dxPx, dyPx) {
+        var s = scaleOf(rect, vb);
+        return [vb[0] - dxPx / s, vb[1] - dyPx / s, vb[2], vb[3]];
+    }
+
+    /** A viewBox that frames the box [x0, y0, x1, y1] in an svg of this size, with `pad` cells around it. */
+    function fitView(rect, box, pad) {
+        var w = box[2] - box[0] + 2 * pad, h = box[3] - box[1] + 2 * pad;
+        var s = Math.min(rect.width / w, rect.height / h);
+        var vw = rect.width / s, vh = rect.height / s;
+        return [(box[0] + box[2]) / 2 - vw / 2, (box[1] + box[3]) / 2 - vh / 2, vw, vh];
+    }
+
+    /** Cells along a line from (x0, y0) to (x1, y1), inclusive (Bresenham), so a fast stroke leaves no gaps. */
+    function cellsOnLine(x0, y0, x1, y1) {
+        var out = [], dx = Math.abs(x1 - x0), dy = -Math.abs(y1 - y0), sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1, err = dx + dy;
+        for (;;) {
+            out.push([x0, y0]);
+            if (x0 === x1 && y0 === y1) break;
+            var e2 = 2 * err;
+            if (e2 >= dy) { err += dy; x0 += sx; }
+            if (e2 <= dx) { err += dx; y0 += sy; }
+        }
+        return out;
+    }
+
     // ------------------------------------------------------------------ undo history
 
     /** A bounded undo/redo stack of document JSON strings. */
@@ -1085,6 +1142,8 @@
         // queries
         hitTest: hitTest, idsInRect: idsInRect, labelPosition: labelPosition, labelBox: labelBox,
         playableSqFt: playableSqFt, sizeText: sizeText,
+        // view maths
+        scaleOf: scaleOf, screenToDoc: screenToDoc, pointerCell: pointerCell, zoomView: zoomView, panView: panView, fitView: fitView, cellsOnLine: cellsOnLine,
         // history
         createHistory: createHistory
     };
