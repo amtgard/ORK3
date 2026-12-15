@@ -89,6 +89,9 @@ class BattleGameFeatures
         }
         // ---- end CA-02 ----
         // ---- CA-03 random ----
+        if (self::on('random')) {
+            $s['library_toolbar'][] = [BattleGameRandomSlots::class, 'toolbar'];
+        }
         // ---- end CA-03 ----
         // ---- CA-04 runner ----
         // ---- end CA-04 ----
@@ -119,6 +122,11 @@ class BattleGameFeatures
         }
         // ---- end CA-02 ----
         // ---- CA-03 random ----
+        if (self::on('random')) {
+            foreach (['library', 'suggest'] as $pg) {
+                $a[$pg][] = self::script('random', 'battlegame-x-random.js', 'battlegame-x-random.css');
+            }
+        }
         // ---- end CA-03 ----
         // ---- CA-04 runner ----
         // ---- end CA-04 ----

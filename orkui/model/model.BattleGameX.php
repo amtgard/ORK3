@@ -37,6 +37,10 @@ class Model_BattleGameX extends Model
     // ---- end CA-02 ----
 
     // ---- CA-03 random ----
+    public function random(array $viewer, string $mode, array $input, array $exclude): array
+    {
+        return BattleGameRandom::draw($viewer, $mode, $input, $exclude, static fn(int $max): int => random_int(0, $max - 1));
+    }
     // ---- end CA-03 ----
 
     // ---- CA-04 runner ----

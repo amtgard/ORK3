@@ -17,6 +17,9 @@ class Controller_BattleGameXAjax extends Controller
         // ---- CA-02 narrate ----
         'pitch_get' => 'narrate', 'pitch_save' => 'narrate',
         // ---- end CA-02 ----
+        // ---- CA-03 random ----
+        'random' => 'random',
+        // ---- end CA-03 ----
         // ---- CA-04 runner ----
         // ---- end CA-04 ----
         // ---- CA-05 plan ----
@@ -28,6 +31,9 @@ class Controller_BattleGameXAjax extends Controller
         // ---- CA-02 narrate ----
         'pitch_get',
         // ---- end CA-02 ----
+        // ---- CA-03 random ----
+        'random',
+        // ---- end CA-03 ----
         // ---- CA-05 plan ----
         // ---- end CA-05 ----
     ];
@@ -143,6 +149,21 @@ class Controller_BattleGameXAjax extends Controller
         )));
     }
     // ---- end CA-02 ----
+
+    // ---- CA-03 random ----
+    /**
+     * POST mode (library|suggest), filters (JSON, library mode), the suggestion request fields (suggest mode), exclude[] (ids already shown).
+     * Read-only: one game the caller may see, or null.
+     */
+    public function random($p = null)
+    {
+        $mode    = is_string($_POST['mode'] ?? null) ? $_POST['mode'] : '';
+        $filters = $mode === 'library' ? $this->jsonField('filters', 4000) : $_POST;
+        $this->jsonOut($this->wireFromDomain($this->BattleGameX->random(
+            $this->BattleGame->viewer($this->sessionUid()), $mode, $filters, BattleGameRandom::cleanExclude($_POST['exclude'] ?? [])
+        )));
+    }
+    // ---- end CA-03 ----
 
     // ---- CA-04 runner ----
     // ---- end CA-04 ----

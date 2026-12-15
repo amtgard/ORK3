@@ -78,8 +78,9 @@ final class BattleGameReview8Test extends TestCase
         $bg = new BattleGame();
         $r = $bg->suggest($bg->viewer(0), BattleGame::normalizeSuggest(['park_id' => $this->o['A'], 'date' => date('Y-m-d')]));
         $this->assertSame(0, $r['Status']);
+        // The list is whatever the enabled additions publish (the frame tests pin it empty with every addition off).
         $this->assertArrayHasKey('Addons', $r);
-        $this->assertSame([], $r['Addons']);
+        $this->assertIsArray($r['Addons']);
     }
 
     public function testASuspendedLoggerCannotUndoAPlay(): void
