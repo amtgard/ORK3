@@ -254,3 +254,101 @@ test.describe('field pages and sharing', () => {
     expect(svg).not.toContain('<script');
   });
 });
+
+// ---------------------------------------------------------------------------------------------------------------
+// Phase 6: the editor in layout mode. NOT RUN in the build container (needs the docker stack); the same steps were
+// driven in headless Chrome against stubbed endpoints (see the build notes).
+// ---------------------------------------------------------------------------------------------------------------
+
+async function ajax(page: Page, action: string, data: Record<string, string>) {
+  return page.evaluate(async ([a, d]) => {
+    const cfg = (window as any).BglConfig;
+    const body = new URLSearchParams(d as any);
+    const r = await fetch(cfg.uir + 'BattleGameAjax/' + a, { method: 'POST', body, credentials: 'same-origin', headers: { 'X-CSRF-Token': cfg.csrf, 'Content-Type': 'application/x-www-form-urlencoded' } });
+    return r.json();
+  }, [action, data] as [string, Record<string, string>]);
+}
+
+test.describe('layout mode', () => {
+  let fieldId = 0, gameId = 0, layoutId = 0;
+  const markers = async (page: Page) => (await doc(page)).layers[2].elements.map((e: any) => [e.type, e.team_id || null, e.shape.x, e.shape.y]);
+
+  test('set up: a field with a no-go zone, a game with two teams and a flag, and a layout on the field', async () => {
+    const { page } = sessions.emily;
+    fieldId = await newField(page, 'BGLTEST layout base ' + STAMP, { start: 'l' });
+    await waitSaved(page);
+    await page.goto('./index.php?Route=BattleGame/create');
+    const g = await ajax(page, 'create', { game: JSON.stringify({ core: { title: 'BGLTEST layout game ' + STAMP }, teams: [{ key: 'r', name: 'Red', color: 'red' }, { key: 'b', name: 'Blue', color: 'blue' }], objectives: [{ key: 'o', type: 'capture_flag', label: 'Flag' }] }) });
+    expect(g.status).toBe(0);
+    gameId = g.id;
+    const l = await ajax(page, 'layout_create', { game_id: String(gameId), name: 'Main', kind: 'site', base_field_id: String(fieldId) });
+    expect(l.status).toBe(0);
+    layoutId = l.id;
+    await page.goto('./index.php?Route=BattleGame/layout/' + layoutId);
+    await expect(page.locator('.bgm-app')).toBeVisible();
+    await expect(page.locator('.bgm-sitestrip')).toBeVisible();
+  });
+
+  test('base elements are not selectable; a Red start drops on playable and survives a reload; a no-go drop does nothing', async () => {
+    const { page } = sessions.emily;
+    await page.click('.bgm-palitem:has-text("Red start")');
+    const at = await cellPx(page, 6, 6);
+    await page.mouse.click(at.x, at.y);
+    await waitSaved(page);
+    expect((await markers(page)).filter((m: any[]) => m[0] === 'team_start').length).toBe(1);
+    const before = JSON.stringify(await doc(page));
+    const nogo = await cellPx(page, 2, 14);
+    await page.mouse.click(nogo.x, nogo.y);
+    expect(JSON.stringify(await doc(page))).toBe(before);
+    await page.reload();
+    await expect(page.locator('.bgm-app')).toBeVisible();
+    expect((await markers(page)).filter((m: any[]) => m[0] === 'team_start').length).toBe(1);
+    await page.click('[data-tool="select"]');
+    const tree = await cellPx(page, 12, 3);
+    await page.mouse.click(tree.x, tree.y);
+    expect(await page.evaluate(() => Array.from((window as any).BgmEditor.state.selection))).toEqual([]);
+  });
+
+  test('Mirror for the other team makes a Blue start; undo and redo', async () => {
+    const { page } = sessions.emily;
+    await page.click('[data-tool="select"]');
+    const red = (await markers(page)).find((m: any[]) => m[0] === 'team_start');
+    const at = await cellPx(page, red[2], red[3]);
+    await page.mouse.click(at.x, at.y);
+    await page.selectOption('select[aria-label="Mirror for team"]', { label: 'Blue' });
+    await page.click('[data-mirror="mirror_x"]');
+    await expect.poll(async () => (await markers(page)).filter((m: any[]) => m[0] === 'team_start').length).toBe(2);
+    await page.keyboard.press('Control+z');
+    await expect.poll(async () => (await markers(page)).filter((m: any[]) => m[0] === 'team_start').length).toBe(1);
+    await page.keyboard.press('Control+Shift+z');
+    await expect.poll(async () => (await markers(page)).filter((m: any[]) => m[0] === 'team_start').length).toBe(2);
+    await waitSaved(page);
+  });
+
+  test('a no-projectiles field with an archery game shows a conflict and blocks saving until "I have permission"', async () => {
+    const { page } = sessions.emily;
+    await page.goto('./index.php?Route=BattleGame/fieldedit/' + fieldId);
+    expect((await ajax(page, 'field_rules', { id: String(fieldId), rules: JSON.stringify([{ rule: 'no_projectiles' }]) })).status).toBe(0);
+    const g = await ajax(page, 'get', { id: String(gameId) });
+    const game = g.game;
+    game.core.projectiles = 'required';
+    const up = await ajax(page, 'update', { id: String(gameId), rev: String(game.rev), game: JSON.stringify({ core: game.core, teams: game.teams, objectives: game.objectives }) });
+    expect(up.status).toBe(0);
+    await page.goto('./index.php?Route=BattleGame/layout/' + layoutId);
+    await expect(page.locator('[data-conflict="no_projectiles"]')).toBeVisible();
+    await page.click('.bgm-palitem:has-text("Reeve")');
+    const at = await cellPx(page, 9, 8);
+    await page.mouse.click(at.x, at.y);
+    await expect(page.locator('.bgm-savestate')).not.toHaveText('Saved', { timeout: 5_000 });
+    await page.check('[data-conflict="no_projectiles"] input[type="checkbox"]');
+    await waitSaved(page);
+  });
+
+  test('clean up', async () => {
+    const { page } = sessions.emily;
+    await page.goto('./index.php?Route=BattleGame/layout/' + layoutId);
+    await ajax(page, 'layout_delete', { id: String(layoutId) });
+    await ajax(page, 'delete', { id: String(gameId) });
+    made.push(fieldId);
+  });
+});

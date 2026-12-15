@@ -22,6 +22,7 @@
         ['rect', 'Rectangle', 'R', 'fa-vector-square'], ['line', 'Line', 'L', 'fa-minus'], ['polygon', 'Polygon', 'P', 'fa-draw-polygon'],
         ['label', 'Label', 'T', 'fa-font'], ['measure', 'Measure', 'M', 'fa-ruler']
     ];
+    var LAYOUT_LAYER_ROWS = [['labels', 'Labels'], ['markers', 'Markers'], ['structures', 'Walls and boundaries'], ['zones', 'Zones'], ['annotations', 'Rings and measures']];
     var LAYER_ROWS = [['labels', 'Labels'], ['features', 'Features'], ['terrain', 'Terrain'], ['nogo', 'No-go zones'], ['playable', 'Playable area']];
     var CHECK_TEXT = {
         playable_empty: 'Paint the playable area. A field needs at least one playable cell.',
@@ -32,7 +33,13 @@
         too_many_elements: 'Too many shapes on this field.', too_many_labels: 'Too many labels on this field.',
         too_many_nogo: 'Too many no-go zones on this field.', too_many_runs: 'The drawing is too detailed. Use simpler shapes.',
         text_too_long: 'A name or note is too long.', label_empty: 'A label has no text.', bad_polygon: 'A polygon crosses itself.',
-        out_of_grid: 'Something sits outside the canvas.', bad_attach: 'A label points at a shape that is gone.'
+        out_of_grid: 'Something sits outside the canvas.', bad_attach: 'A label points at a shape that is gone.',
+        in_nogo: 'This sits in a no-go zone of the field.', outside_playable: 'This sits outside the playable area.',
+        bad_team_ref: 'A team on this layout is gone.', bad_objective_ref: 'An objective on this layout is gone.', bad_zone_ref: 'A zone on this layout is gone.',
+        spawns_close: 'Spawn points of different teams are very close together.', spawn_near_enemy_start: 'A spawn is right beside an enemy start.',
+        start_imbalance: 'This objective is much nearer one team start than another.', team_missing_start: 'A team has no start or respawn point.',
+        objective_missing: 'An objective is not on the map.', marker_unassigned: 'A marker has no team or objective chosen.',
+        markers_stacked: 'Two markers sit on the same square.', density_low: 'Very little room per player.'
     };
     var ROT_STEPS = [];
     for (var rr = 0; rr < 360; rr += 15) ROT_STEPS.push(rr);
@@ -70,12 +77,17 @@
     function mount(rootEl, cfg) {
         var cat = cfg.catalog.map;
         Core.configure(cat);
+        var LAYOUT = cfg.mode === 'layout';
+        if (LAYOUT) Core.setMode('layout');
+        var GAME = cfg.game || null, BASE = LAYOUT && cfg.layout && cfg.layout.base ? cfg.layout.base.doc : null;
+        var CONFLICTS = LAYOUT ? (cfg.conflicts || []) : [];
+        var ACKS = LAYOUT ? (cfg.layout.acks || []).map(function (a) { return a.rule; }) : [];
         var S = {
             tool: 'select', armed: null, erase: false, brush: 1, ring: 20,
-            locked: { labels: false, features: false, terrain: false, nogo: false, playable: false },
-            hidden: { labels: false, features: false, terrain: false, nogo: false, playable: false },
+            locked: { labels: false, features: false, terrain: false, nogo: false, playable: false, markers: false, structures: false, zones: false },
+            hidden: { labels: false, features: false, terrain: false, nogo: false, playable: false, markers: false, structures: false, zones: false, annotations: false },
             showGrid: true, selection: new Set(), vb: [0, 0, 10, 10], toolGhost: null, hover: null, cursor: null, cursorDown: false,
-            spaceDown: false, clip: null, field: cfg.field, rules: (cfg.field && cfg.field.rules) || [], status: '', problems: []
+            spaceDown: false, clip: null, field: LAYOUT ? { id: cfg.layout.id, version: 1, meta: { name: cfg.layout.name }, rules: [] } : cfg.field, rules: (cfg.field && cfg.field.rules) || [], status: '', problems: []
         };
         api.state = S;
         var store = null;
@@ -98,6 +110,14 @@
             });
         }
         function send(json, rev) {
+            if (LAYOUT) {
+                return post('layout_save', { id: cfg.layout.id, rev: rev, doc: json }).then(function (j) {
+                    if (j.status === 1 && j.conflicts) { CONFLICTS = j.conflicts; renderChecks(); flash('Tick "I have permission" for each site conflict to save.'); }
+                    else if (j.status === 0 && j.conflicts) { CONFLICTS = j.conflicts; }
+                    S.serverWarnings = j.warnings || [];
+                    return { status: j.status, rev: j.rev, warnings: j.warnings, stale: j.stale, error: j.error, errors: j.errors };
+                });
+            }
             return post('field_save', { id: S.field.id, rev: rev, doc: json, note: '' }).then(function (j) {
                 if (j.status === 0 && typeof j.version === 'number') S.field.version = j.version;   // shown in exports
                 return { status: j.status, rev: j.rev, version: j.version, created: j.created, warnings: j.warnings, stale: j.stale, error: j.error, errors: j.errors };
@@ -105,7 +125,13 @@
         }
 
         // ---- start: a new field asks a few questions first ----
-        if (!cfg.field) { startNew(); } else { begin(cfg.field.doc, cfg.field.rev); }
+        if (LAYOUT) {
+            var ld = JSON.parse(JSON.stringify(cfg.layout.doc));
+            ld.nogo = [];   // the editing functions expect the list; the server drops it again
+            var refs = { team: GAME.teams.map(function (t) { return t.id; }), objective: GAME.objectives.map(function (o) { return o.id; }), zone: GAME.zones.map(function (z) { return z.id; }) };
+            Core.setLayoutContext(BASE, refs);
+            begin(ld, cfg.layout.rev);
+        } else if (!cfg.field) { startNew(); } else { begin(cfg.field.doc, cfg.field.rev); }
 
         function startNew() {
             var owners = cfg.owners || [{ type: 'player', id: cfg.uid, label: 'Me' }];
@@ -199,10 +225,10 @@
             // top bar
             ui.saveState = el('span', { 'class': 'bgm-savestate', role: 'status', 'aria-live': 'polite' });
             ui.retry = el('button', { type: 'button', 'class': 'bgl-btn bgm-retry', text: 'Retry', hidden: true, onclick: function () { store.retry(); } });
-            ui.title = el('h1', { 'class': 'bgm-title', text: (S.field && S.field.meta && S.field.meta.name) || 'Field' });
+            ui.title = el('h1', { 'class': 'bgm-title', text: LAYOUT ? (cfg.layout.name + ' (' + GAME.title + ')') : ((S.field && S.field.meta && S.field.meta.name) || 'Field') });
             var done = el('button', { type: 'button', 'class': 'bgl-btn bgl-btn-primary', text: 'Done', onclick: finish });
             var top = el('div', { 'class': 'bgm-topbar' }, [
-                el('a', { 'class': 'bgl-btn', href: cfg.uir + 'BattleGame/fields' }, [icon('fa-arrow-left'), ' Fields']),
+                el('a', { 'class': 'bgl-btn', href: LAYOUT ? cfg.uir + 'BattleGame/edit/' + GAME.id : cfg.uir + 'BattleGame/fields' }, [icon('fa-arrow-left'), LAYOUT ? ' Game' : ' Fields']),
                 ui.title, ui.saveState, ui.retry, done]);
             // toolbar
             ui.toolbar = el('div', { 'class': 'bgm-toolbar', role: 'toolbar', 'aria-label': 'Drawing tools' });
@@ -236,6 +262,8 @@
 
             // options bar
             ui.options = el('div', { 'class': 'bgm-options', 'aria-label': 'Tool options' });
+            ui.siteStrip = el('div', { 'class': 'bgm-sitestrip', 'aria-label': 'Site rules', hidden: true });
+            ui.rebase = el('div', { 'class': 'bgm-rebasenotice', role: 'status', hidden: true });
 
             // palette
             ui.palette = el('aside', { 'class': 'bgm-palette', 'aria-label': 'What to draw' });
@@ -260,11 +288,13 @@
             var statusbar = el('div', { 'class': 'bgm-statusbar' }, [ui.statusPlay, ui.statusPos, ui.statusMsg]);
 
             ui.main = el('div', { 'class': 'bgm-main' }, [ui.palette, svgWrap, ui.panel]);
-            ui.app.appendChild(top); ui.app.appendChild(ui.toolbar); ui.app.appendChild(ui.options); ui.app.appendChild(ui.main); ui.app.appendChild(statusbar);
+            ui.app.appendChild(top); ui.app.appendChild(ui.toolbar); ui.app.appendChild(ui.options);
+            if (LAYOUT) { ui.app.appendChild(ui.siteStrip); ui.app.appendChild(ui.rebase); renderSiteStrip(); renderRebaseNotice(); }
+            ui.app.appendChild(ui.main); ui.app.appendChild(statusbar);
             rootEl.appendChild(ui.app);
 
             // the drawing
-            var rendered = R.render({ field: store.doc() }, renderOpts());
+            var rendered = R.render(renderInput(), renderOpts());
             svg = R.mount(rendered, document);
             svg.setAttribute('tabindex', '-1');
             svgWrap.insertBefore(svg, ui.hint);
@@ -312,16 +342,25 @@
         }
 
         // ---- rendering ----
+        function gameLookup() {
+            var teams = {}, objectives = {};
+            GAME.teams.forEach(function (t) { teams[t.id] = t; });
+            GAME.objectives.forEach(function (o) { objectives[o.id] = o; });
+            return { teams: teams, objectives: objectives };
+        }
+        function renderInput() {
+            return LAYOUT ? { layout: store.doc(), base: BASE, game: gameLookup() } : { field: store.doc() };
+        }
         function renderOpts() {
             var lh = new Set();
             Object.keys(S.hidden).forEach(function (k) { if (S.hidden[k]) lh.add(k); });
-            return { mode: 'edit', layersHidden: lh, showGrid: S.showGrid, omitUi: true, selection: S.selection };
+            return { mode: 'edit', layersHidden: lh, showGrid: S.showGrid, omitUi: true, selection: S.selection, showRings: !S.hidden.annotations };
         }
         function redraw() {
             if (pendingRedraw) return;
             pendingRedraw = requestAnimationFrame(function () {
                 pendingRedraw = 0;
-                var v = R.render({ field: store.doc() }, renderOpts());
+                var v = R.render(renderInput(), renderOpts());
                 var vbAttr = svg.getAttribute('viewBox');
                 R.patch(svg, v);
                 if (vbAttr) svg.setAttribute('viewBox', vbAttr);
@@ -379,6 +418,7 @@
             var d = store.doc();
             var cells = Core.setCount(Core.cellRoles(d).playable);
             ui.statusPlay.textContent = 'Playable ' + (cells * 25).toLocaleString() + ' sq ft (' + Core.sizeText(d) + ' canvas)';
+            if (LAYOUT && GAME.players_max) ui.statusPlay.textContent = 'Playable ' + (cells * 25).toLocaleString() + ' sq ft · ' + GAME.players_max + ' players = ' + Math.round(cells * 25 / GAME.players_max).toLocaleString() + ' sq ft each';
             ui.empty.hidden = cells > 0;
         }
         function flash(msg) {
@@ -426,8 +466,9 @@
         }
 
         // ---- palette ----
-        function armedKey(a) { return a.kind === 'role' ? 'role:' + a.role : 'type:' + a.layer + ':' + a.type; }
+        function armedKey(a) { return a.kind === 'role' ? 'role:' + a.role : 'type:' + a.layer + ':' + a.type + (a.extra ? ':' + ['team_id', 'objective_id', 'zone_id'].map(function (k) { return a.extra[k] || ''; }).join('-') : ''); }
         function buildPalette() {
+            if (LAYOUT) { buildLayoutPalette(); return; }
             clear(ui.palette);
             var group = function (title, items) {
                 var g = el('div', { 'class': 'bgm-palgroup', role: 'group', 'aria-label': title }, [el('h2', { 'class': 'bgm-palhead', text: title })]);
@@ -463,13 +504,13 @@
         function arm(a) {
             S.armed = a;
             if (a.kind === 'type') {
-                var shapes = cat.field_types[a.layer][a.type].shapes;
+                var shapes = Core.typesOf(a.layer)[a.type].shapes;
                 var onlyLine = shapes.indexOf('line') >= 0 && shapes.indexOf('cells') < 0 && shapes.indexOf('point') < 0;
                 if (onlyLine) selectTool('line');
                 else if (['select', 'label', 'measure', 'line'].indexOf(S.tool) >= 0) selectTool('paint');
             } else if (['select', 'label', 'measure', 'line'].indexOf(S.tool) >= 0) selectTool('paint');
             syncToolbar();
-            var name = a.kind === 'role' ? (a.role === 'nogo' ? 'No-go zone' : 'Playable area') : cat.field_types[a.layer][a.type].label;
+            var name = a.kind === 'role' ? (a.role === 'nogo' ? 'No-go zone' : 'Playable area') : (a.label || Core.typesOf(a.layer)[a.type].label);
             flash('Drawing: ' + name + '. ' + tools[S.tool].hint());
         }
 
@@ -477,7 +518,7 @@
         function buildPanelShell() {
             clear(ui.panel);
             ui.sections = {};
-            [['selection', 'Selection'], ['layers', 'Layers'], ['checks', 'Checks'], ['rules', 'Site rules'], ['canvas', 'Canvas size'], ['details', 'Field details']].forEach(function (s) {
+            [['selection', 'Selection'], ['layers', 'Layers'], ['checks', 'Checks'], ['rules', 'Site rules'], ['canvas', 'Canvas size'], ['details', 'Field details']].filter(function (s) { return !LAYOUT || ['selection', 'layers', 'checks'].indexOf(s[0]) >= 0; }).forEach(function (s) {
                 var d = el('details', { 'class': 'bgm-section', 'data-section': s[0] }, [el('summary', { text: s[1] })]);
                 var body = el('div', { 'class': 'bgm-sectionbody' });
                 d.appendChild(body);
@@ -486,6 +527,7 @@
                 ui.panel.appendChild(d);
             });
             buildLayers();
+            if (LAYOUT) return;
             buildRules();
             buildCanvasPanel();
             buildDetails();
@@ -495,7 +537,7 @@
         function buildLayers() {
             var b = ui.sections.layers.body;
             clear(b);
-            LAYER_ROWS.forEach(function (r) {
+            (LAYOUT ? LAYOUT_LAYER_ROWS : LAYER_ROWS).forEach(function (r) {
                 var show = el('input', { type: 'checkbox', checked: !S.hidden[r[0]], 'aria-label': 'Show ' + r[1], onchange: function (e) { S.hidden[r[0]] = !e.target.checked; redraw(); } });
                 var lock = el('input', { type: 'checkbox', checked: S.locked[r[0]], 'aria-label': 'Lock ' + r[1], onchange: function (e) { S.locked[r[0]] = e.target.checked; flash(r[1] + (S.locked[r[0]] ? ' locked' : ' unlocked')); } });
                 b.appendChild(el('div', { 'class': 'bgm-layerrow' }, [el('span', { 'class': 'bgm-layername', text: r[1] }), el('label', { 'class': 'bgm-mini' }, [show, ' Show']), el('label', { 'class': 'bgm-mini' }, [lock, ' Lock'])]));
@@ -507,7 +549,11 @@
             var b = ui.sections.selection.body, d = store.doc(), sel = Array.from(S.selection);
             clear(b);
             ui.sections.selection.summary.textContent = sel.length ? 'Selection (' + sel.length + ')' : 'Selection';
-            if (!sel.length) { b.appendChild(el('p', { 'class': 'bgm-muted', text: 'Nothing selected. Click a shape, or drag a box around several.' })); return; }
+            if (!sel.length) {
+                b.appendChild(el('p', { 'class': 'bgm-muted', text: 'Nothing selected. Click a shape, or drag a box around several.' }));
+                if (LAYOUT) layoutWholeTools(b);
+                return;
+            }
             // An edit made in this panel must not rebuild the panel (that would drop the keyboard focus mid-typing).
             var commit = function (next, label) {
                 var problems = Core.newProblems(store.doc(), next);
@@ -525,7 +571,7 @@
             }
             var id = sel[0], f = Core.findElement(d, id), z = Core.findNogo(d, id), l = Core.findLabel(d, id);
             if (f) {
-                var types = cat.field_types[f.layer.id];
+                var types = Core.typesOf(f.layer.id);
                 var typeSel = el('select', { 'class': 'bgm-input', 'aria-label': 'Type' }, Object.keys(types).filter(function (k) { return types[k].shapes.indexOf(f.el.shape.kind) >= 0; }).map(function (k) { return el('option', { value: k, text: types[k].label, selected: k === f.el.type }); }));
                 typeSel.addEventListener('change', function () { commit(Core.updateElement(store.doc(), id, { type: typeSel.value }), 'Change the type'); });
                 var name = el('input', { type: 'text', 'class': 'bgm-input', maxlength: cat.limits.text_name, value: f.el.name || '', 'data-focus-name': '1' });
@@ -534,6 +580,7 @@
                 note.addEventListener('change', function () { commit(Core.updateElement(store.doc(), id, { note: Core.stripText(note.value) }), 'Edit the note'); });
                 b.appendChild(el('p', { 'class': 'bgm-muted', text: shapeSummary(f.el.shape) }));
                 b.appendChild(field('Type', typeSel)); b.appendChild(field('Name', name)); b.appendChild(field('Note', note));
+                if (LAYOUT) layoutRefFields(b, f, id, commit, field);
                 if (f.el.shape.kind === 'polygon') {
                     var fill = el('input', { type: 'checkbox', checked: f.el.shape.fill !== false });
                     fill.addEventListener('change', function () { var sh = JSON.parse(JSON.stringify(f.el.shape)); sh.fill = fill.checked; commit(Core.updateElement(store.doc(), id, { shape: sh }), 'Change the fill'); });
@@ -634,6 +681,7 @@
         }
         function renderChecks() {
             if (!ui.sections) return;
+            if (LAYOUT) { renderLayoutChecks(); return; }
             var b = ui.sections.checks.body, d = store.doc(), r = Core.validateField(d);
             clear(b);
             var items = [];
@@ -652,6 +700,227 @@
                 ul.appendChild(li);
             });
             b.appendChild(ul);
+        }
+
+        // ---- layout mode (phase 6) ----
+        function teamName(id) { var t = GAME.teams.filter(function (x) { return x.id === id; })[0]; return t ? t.name : 'Team ' + id; }
+        function objectiveName(id) {
+            var o = GAME.objectives.filter(function (x) { return x.id === id; })[0];
+            return o ? (GAME.objectives.indexOf(o) + 1) + '. ' + (o.label || (cat.objective_types && cat.objective_types[o.type]) || o.type) : 'Objective ' + id;
+        }
+        function paletteSwatch(fill, stroke, text) {
+            var sv = document.createElementNS(R.SVG_NS, 'svg');
+            sv.setAttribute('viewBox', '0 0 4 4'); sv.setAttribute('class', 'bgm-sw'); sv.setAttribute('aria-hidden', 'true');
+            var c = document.createElementNS(R.SVG_NS, 'circle');
+            [['cx', 2], ['cy', 2], ['r', 1.7], ['fill', fill], ['stroke', stroke], ['stroke-width', 0.3]].forEach(function (kv) { c.setAttribute(kv[0], kv[1]); });
+            sv.appendChild(c);
+            var t = document.createElementNS(R.SVG_NS, 'text');
+            [['x', 2], ['y', 2], ['font-size', 2], ['text-anchor', 'middle'], ['dominant-baseline', 'central'], ['font-weight', 'bold'], ['fill', '#111']].forEach(function (kv) { t.setAttribute(kv[0], kv[1]); });
+            t.textContent = text;
+            sv.appendChild(t);
+            return sv;
+        }
+        function buildLayoutPalette() {
+            clear(ui.palette);
+            var group = function (title, items) {
+                var g = el('div', { 'class': 'bgm-palgroup', role: 'group', 'aria-label': title }, [el('h2', { 'class': 'bgm-palhead', text: title })]);
+                items.forEach(function (it) { g.appendChild(it); });
+                if (items.length) ui.palette.appendChild(g);
+            };
+            var item = function (armed, label, swatch) {
+                return el('button', { type: 'button', 'class': 'bgm-palitem', 'data-armed': armedKey(armed), 'aria-pressed': 'false', onclick: function () { arm(armed); } }, [swatch, el('span', { text: label })]);
+            };
+            var MARK = { team_start: 'S', spawn: '+', respawn: 'R', base: 'B', flag: 'F', capture_point: 'C', objective: 'O', item: 'I', reeve: 'V', monster_start: 'M' };
+            var colorsOf = function (key) { var c = cat.team_colors && cat.team_colors[key]; return c ? [c.light, '#222222'] : ['#e0e0e0', '#222222']; };
+            GAME.teams.slice().sort(function (a, b) { return a.sort - b.sort; }).forEach(function (t) {
+                var col = colorsOf(t.color), initial = String(t.name || '?').charAt(0).toUpperCase();
+                group(t.name, [['team_start', 'start'], ['spawn', 'spawn'], ['respawn', 'respawn'], ['base', 'base']].map(function (m) {
+                    return item({ kind: 'type', layer: 'markers', type: m[0], extra: { team_id: t.id }, label: t.name + ' ' + m[1] }, t.name + ' ' + m[1], paletteSwatch(col[0], col[1], m[0] === 'team_start' ? initial : MARK[m[0]]));
+                }));
+            });
+            group('Objectives', GAME.objectives.slice().sort(function (a, b) { return a.sort - b.sort; }).map(function (o, i) {
+                var type = cat.objective_marker[o.type] || 'objective';
+                var col = o.team_id ? colorsOf((GAME.teams.filter(function (t) { return t.id === o.team_id; })[0] || {}).color) : ['#ffffff', '#333333'];
+                return item({ kind: 'type', layer: 'markers', type: type, extra: { objective_id: o.id, team_id: o.team_id || null }, label: objectiveName(o.id) }, objectiveName(o.id), paletteSwatch(col[0], col[1], String(i + 1)));
+            }));
+            var zitems = [];
+            GAME.zones.forEach(function (z) {
+                var type = cat.zone_layout_type[z.kind] || 'game_zone';
+                zitems.push(item({ kind: 'type', layer: 'zones', type: type, extra: { zone_id: z.id, team_id: z.team_id || null }, label: z.name }, z.name, paletteSwatch('#cfe3fa', '#555555', 'Z')));
+                if (z.kind === 'base') zitems.push(item({ kind: 'type', layer: 'markers', type: 'base', extra: { zone_id: z.id, team_id: z.team_id || null }, label: z.name + ' (marker)' }, z.name + ' marker', paletteSwatch('#ffffff', '#333333', 'B')));
+            });
+            group('Zones', zitems);
+            var generic = function (layer, types) {
+                return types.map(function (t) { return item({ kind: 'type', layer: layer, type: t }, cat.layout_types[layer][t].label, paletteSwatch('#ffffff', '#333333', MARK[t] || t.charAt(0).toUpperCase())); });
+            };
+            group('Walls and boundaries', generic('structures', ['wall', 'boundary', 'gate', 'barricade']));
+            group('Other markers', generic('markers', ['item', 'reeve', 'monster_start']));
+            group('Areas', generic('zones', ['out_of_bounds', 'safe_zone', 'dead_zone', 'rough', 'water', 'woods', 'hill']));
+        }
+
+        function layoutRefFields(b, f, id, commit, field) {
+            var refs = cat.layout_types[f.layer.id][f.el.type].refs;
+            var pick = function (label, key, list, nameOf) {
+                var sel = el('select', { 'class': 'bgm-input', 'aria-label': label }, [el('option', { value: '', text: 'None' })].concat(list.map(function (x) {
+                    return el('option', { value: String(x.id), text: nameOf(x), selected: f.el[key] === x.id });
+                })));
+                sel.addEventListener('change', function () { var patch = {}; patch[key] = sel.value === '' ? null : Number(sel.value); commit(Core.updateElement(store.doc(), id, patch), 'Change the ' + label.toLowerCase()); });
+                b.appendChild(field(label, sel));
+            };
+            if (refs.indexOf('team') >= 0) pick('Team', 'team_id', GAME.teams, function (t) { return t.name; });
+            if (refs.indexOf('objective') >= 0) pick('Objective', 'objective_id', GAME.objectives, function (o) { return objectiveName(o.id); });
+            if (refs.indexOf('zone') >= 0) pick('Zone', 'zone_id', GAME.zones, function (z) { return z.name; });
+            if (refs.indexOf('seq') >= 0) {
+                var seq = el('input', { type: 'number', 'class': 'bgm-input bgm-small', min: 1, max: cat.limits.seq_max, value: f.el.seq || '', 'aria-label': 'Number' });
+                seq.addEventListener('change', function () { commit(Core.updateElement(store.doc(), id, { seq: seq.value === '' ? null : parseInt(seq.value, 10) }), 'Number the marker'); });
+                b.appendChild(field('Number', seq));
+            }
+            if (f.layer.id === 'markers') {
+                var ring = function (ft) {
+                    return el('button', { type: 'button', 'class': 'bgl-btn', text: ft + ' ft ring', onclick: function () {
+                        var d = JSON.parse(JSON.stringify(store.doc())), s = f.el.shape, aid = Core.nextId(d, 'a');
+                        d.annotations = d.annotations || [];
+                        d.annotations.push({ id: aid, type: 'range_ring', at: [s.x, s.y], radius_ft: ft });
+                        commit(d, 'Add a ' + ft + ' ft ring');
+                    } });
+                };
+                b.appendChild(el('div', { 'class': 'bgm-row' }, [ring(20), ring(50)]));
+            }
+            if (GAME.teams.length > 1) {
+                var from = f.el.team_id || GAME.teams[0].id;
+                var other = el('select', { 'class': 'bgm-input', 'aria-label': 'Mirror for team' }, GAME.teams.filter(function (t) { return t.id !== from; }).map(function (t) { return el('option', { value: String(t.id), text: t.name }); }));
+                var mirrorBtn = function (op, text) {
+                    return el('button', { type: 'button', 'class': 'bgl-btn', 'data-mirror': op, text: text, onclick: function () {
+                        var r = Core.mirrorForTeam(store.doc(), [id], op, from, Number(other.value), Core.cellRoles(store.doc()));
+                        if (refuse(r.doc)) return;
+                        store.apply(r.doc, 'Mirror for the other team');
+                        S.selection = new Set(r.ids);
+                        onSelection();
+                    } });
+                };
+                b.appendChild(field('Mirror for the other team', other));
+                b.appendChild(el('div', { 'class': 'bgm-row' }, [mirrorBtn('mirror_x', 'Mirror ↔'), mirrorBtn('mirror_y', 'Mirror ↕'), mirrorBtn('rot180', 'Turn 180°')]));
+            }
+        }
+
+        function layoutWholeTools(b) {
+            var op = function (name, text) {
+                return el('button', { type: 'button', 'class': 'bgl-btn', 'data-transform': name, text: text, onclick: function () {
+                    var next = Core.transform(store.doc(), name, Core.cellRoles(store.doc()));
+                    if (refuse(next)) return;
+                    store.apply(next, 'Mirror the layout');
+                } });
+            };
+            b.appendChild(el('p', { 'class': 'bgm-muted', text: 'Mirror the whole layout about the playable area:' }));
+            b.appendChild(el('div', { 'class': 'bgm-row' }, [op('mirror_x', 'Mirror ↔'), op('mirror_y', 'Mirror ↕'), op('rot180', 'Turn 180°')]));
+        }
+
+        function layoutGameCtx() { return { teams: GAME.teams.map(function (t) { return { id: t.id }; }), objective_ids: GAME.objectives.map(function (o) { return o.id; }), players_max: GAME.players_max }; }
+
+        function checkText(code, path) {
+            var m = /^teams\.(\d+)$/.exec(path), o = /^objectives\.(\d+)$/.exec(path);
+            if (code === 'team_missing_start' && m) return teamName(Number(m[1])) + ' has no start or respawn point.';
+            if (code === 'objective_missing' && o) return objectiveName(Number(o[1])) + ' is not on the map.';
+            return CHECK_TEXT[code] || (code + ' ' + path);
+        }
+
+        function renderSiteStrip() {
+            if (!ui.siteStrip) return;
+            clear(ui.siteStrip);
+            var base = cfg.layout.base;
+            if (!base) { ui.siteStrip.hidden = true; return; }
+            ui.siteStrip.hidden = false;
+            var rules = (cfg.site && cfg.site.rules) || [];
+            ui.siteStrip.appendChild(el('strong', { text: (cfg.site && cfg.site.name ? cfg.site.name : 'Field base') + ': ' }));
+            if (!rules.length) ui.siteStrip.appendChild(document.createTextNode('no site rules'));
+            rules.forEach(function (r) {
+                var info = cat.site_rules[r.rule];
+                ui.siteStrip.appendChild(el('span', { 'class': 'bgm-badge bgm-badge-' + info.level, text: info.label + (r.value_int ? ' ' + r.value_int : '') + (r.value_text ? ': ' + r.value_text : '') }));
+            });
+        }
+
+        function renderLayoutChecks() {
+            var b = ui.sections.checks.body, d = store.doc();
+            clear(b);
+            var items = [], roles = Core.cellRoles(d);
+            var r = Core.validateLayout(d, BASE, Core.layoutContext().refs);
+            r.errors.forEach(function (e) { items.push({ kind: 'error', e: e }); });
+            if (!r.errors.length) Core.layoutWarnings(r.clean, roles, layoutGameCtx()).forEach(function (e) { items.push({ kind: 'warning', e: e }); });
+            S.problems = items;
+            var conflicts = CONFLICTS.filter(function (c) { return c.level === 'conflict'; });
+            var open = conflicts.filter(function (c) { return ACKS.indexOf(c.rule) < 0; }).length;
+            ui.sections.checks.summary.textContent = (items.length + open) ? 'Checks (' + (items.length + open) + ')' : 'Checks';
+            if (CONFLICTS.length) {
+                var ul0 = el('ul', { 'class': 'bgm-checks bgm-siteconflicts' });
+                CONFLICTS.forEach(function (c) {
+                    var li = el('li', { 'class': 'bgm-check bgm-check-' + (c.level === 'conflict' ? 'error' : 'warning'), 'data-conflict': c.rule }, [el('span', { text: (c.level === 'conflict' ? 'Site conflict: ' : c.level === 'adjust' ? 'Adjust: ' : c.level === 'ask' ? 'Check: ' : c.level === 'warn' ? 'Note: ' : '') + c.message })]);
+                    if (c.level === 'conflict') {
+                        var cb = el('input', { type: 'checkbox', checked: ACKS.indexOf(c.rule) >= 0, 'aria-label': 'I have permission for this at this site' });
+                        cb.addEventListener('change', function () {
+                            post('layout_ack', { id: cfg.layout.id, rule: c.rule, ack: cb.checked ? 1 : 0 }).then(function (j) {
+                                if (j.status !== 0) { flash(j.error || 'Could not save that.'); cb.checked = !cb.checked; return; }
+                                ACKS = (j.acks || []).map(function (a) { return a.rule; });
+                                renderChecks();
+                                if (store.status().state === 'error') store.retry();
+                            });
+                        });
+                        li.appendChild(el('label', { 'class': 'bgm-mini' }, [cb, ' I have permission for this at this site']));
+                    }
+                    ul0.appendChild(li);
+                });
+                b.appendChild(ul0);
+            }
+            if (!items.length) { if (!CONFLICTS.length) b.appendChild(el('p', { 'class': 'bgm-ok', text: 'No problems found.' })); return; }
+            var ul = el('ul', { 'class': 'bgm-checks' });
+            items.forEach(function (it) {
+                var target = targetOf(it.e.path, d);
+                var text = (it.kind === 'error' ? 'Problem: ' : 'Note: ') + checkText(it.e.code, it.e.path);
+                var li = el('li', { 'class': 'bgm-check bgm-check-' + it.kind });
+                if (target) li.appendChild(el('button', { type: 'button', 'class': 'bgm-linkbtn', text: text, onclick: function () { S.selection = new Set([target]); onSelection(); openPanel('selection'); } }));
+                else li.appendChild(document.createTextNode(text));
+                ul.appendChild(li);
+            });
+            b.appendChild(ul);
+        }
+
+        function renderRebaseNotice() {
+            if (!ui.rebase) return;
+            clear(ui.rebase);
+            var l = cfg.layout;
+            if (!l.base_newer || !l.base) { ui.rebase.hidden = true; return; }
+            ui.rebase.hidden = false;
+            ui.rebase.appendChild(el('span', { text: 'This field has changed (v' + l.base.version + ' to v' + l.base.current_version + '). ' }));
+            ui.rebase.appendChild(el('button', { type: 'button', 'class': 'bgl-btn', 'data-rebase': 'review', text: 'Review', onclick: reviewRebase }));
+            ui.rebase.appendChild(el('button', { type: 'button', 'class': 'bgl-btn', 'data-rebase': 'keep', text: 'Keep as is', onclick: function () {
+                post('layout_dismiss_rebase', { id: l.id }).then(function (j) { if (j.status === 0) { l.base_newer = false; renderRebaseNotice(); } else flash(j.error || 'Could not save that.'); });
+            } }));
+        }
+        function reviewRebase() {
+            var l = cfg.layout, to = l.base.current_version;
+            post('layout_rebase_preview', { id: l.id, version: to }).then(function (j) {
+                if (j.status !== 0) { flash(j.error || 'Could not check the new version.'); return; }
+                var body = el('div', {}, []);
+                var list = function (title, arr) {
+                    if (!arr || !arr.length) return;
+                    body.appendChild(el('h3', { text: title }));
+                    body.appendChild(el('ul', {}, arr.map(function (x) { return el('li', { text: typeof x === 'string' ? (CHECK_TEXT[x.split(' ')[0]] ? CHECK_TEXT[x.split(' ')[0]] + ' (' + x + ')' : x) : x.message }); })));
+                };
+                list('Problems to fix first', j.errors);
+                list('Notes', j.warnings);
+                list('Site rules', (j.conflicts || []).filter(function (c) { return c.level === 'conflict'; }));
+                if (!(j.errors || []).length && !(j.warnings || []).length) body.appendChild(el('p', { text: 'Everything on this layout fits the new version.' }));
+                modal({ title: 'The field changed', body: body, cancelValue: null, buttons: (j.errors || []).length ? [{ label: 'Close', value: null }] : [{ label: 'Use the new version', value: 'use' }, { label: 'Close', value: null }] }).then(function (v) {
+                    if (v !== 'use') return;
+                    store.flush().then(function () {
+                        var d = JSON.parse(JSON.stringify(store.doc()));
+                        d.base = { field_id: l.base.field_id, version: to };
+                        post('layout_rebase', { id: l.id, version: to, rev: store.rev(), doc: JSON.stringify(d) }).then(function (r) {
+                            if (r.status === 0) { store.adopt(store.doc(), r.rev); window.location.reload(); }
+                            else flash((r.errors && r.errors[0]) || r.error || 'Could not use the new version.');
+                        });
+                    });
+                });
+            });
         }
 
         // ---- site rules ----
@@ -730,7 +999,7 @@
                 var d = store.doc();
                 var names = res.dropped.map(function (id) {
                     var f = Core.findElement(d, id), z = Core.findNogo(d, id), l = Core.findLabel(d, id);
-                    return f ? (f.el.name || cat.field_types[f.layer.id][f.el.type].label) : z ? 'No-go: ' + z.name : l ? 'Label: ' + l.text : id;
+                    return f ? (f.el.name || Core.typesOf(f.layer.id)[f.el.type].label) : z ? 'No-go: ' + z.name : l ? 'Label: ' + l.text : id;
                 });
                 confirmDialog({ title: 'Trim the canvas?', body: 'This removes ' + names.length + ' thing' + (names.length === 1 ? '' : 's') + ' that no longer fit: ' + names.join(', ') + '. You can undo it.', confirmLabel: 'Trim', danger: true }).then(function (ok) { if (ok) go(); });
             } }));
@@ -775,9 +1044,9 @@
         function finish() {
             store.flush().then(function () {
                 var st = store.status();
-                if (st.state === 'saved') { window.location.href = cfg.uir + 'BattleGame/field/' + S.field.id; return; }
+                if (st.state === 'saved') { window.location.href = LAYOUT ? cfg.uir + 'BattleGame/game/' + GAME.id : cfg.uir + 'BattleGame/field/' + S.field.id; return; }
                 confirmDialog({ title: 'Not saved yet', body: (st.message || 'The field could not be saved.') + ' Leave anyway? Your latest changes would be lost.', confirmLabel: 'Leave', danger: true }).then(function (ok) {
-                    if (ok) { store.adopt(store.doc(), store.rev()); window.location.href = cfg.uir + 'BattleGame/field/' + S.field.id; }
+                    if (ok) { store.adopt(store.doc(), store.rev()); window.location.href = LAYOUT ? cfg.uir + 'BattleGame/game/' + GAME.id : cfg.uir + 'BattleGame/field/' + S.field.id; }
                 });
             });
         }
@@ -786,7 +1055,8 @@
         function exportMenu() {
             if (!Exporter) { flash('Export is not available.'); return; }
             var d = store.doc();
-            var input = { field: d, id: S.field.id, version: S.field.version, name: (S.field.meta && S.field.meta.name) || 'field' };
+            var input = LAYOUT ? { layout: d, base: BASE, game: gameLookup(), id: cfg.layout.id, name: cfg.layout.name + ' (' + GAME.title + ')' }
+                : { field: d, id: S.field.id, version: S.field.version, name: (S.field.meta && S.field.meta.name) || 'field' };
             var body = el('div', { 'class': 'bgm-exportlist' }, [
                 el('button', { type: 'button', 'class': 'bgl-btn', text: 'Download SVG', onclick: function () { Exporter.downloadSvg(input); } }),
                 el('button', { type: 'button', 'class': 'bgl-btn', text: 'Download PNG', onclick: function () { Exporter.downloadPng(input).catch(function () { flash('Could not make the PNG.'); }); } }),
@@ -889,7 +1159,7 @@
                 S.selection = new Set([next]);
                 onSelection();
                 var f = Core.findElement(d, next), z2 = Core.findNogo(d, next), l2 = Core.findLabel(d, next);
-                flash('Selected ' + (f ? (f.el.name || cat.field_types[f.layer.id][f.el.type].label) : z2 ? 'no-go zone ' + z2.name : 'label ' + l2.text) + '.');
+                flash('Selected ' + (f ? (f.el.name || Core.typesOf(f.layer.id)[f.el.type].label) : z2 ? 'no-go zone ' + z2.name : 'label ' + l2.text) + '.');
                 return;
             }
             if (k === ' ' || k === 'Enter') {

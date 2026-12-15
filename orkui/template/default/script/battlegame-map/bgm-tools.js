@@ -32,18 +32,19 @@
         function H() { return doc().grid.h; }
         function shapesOf(armed) {
             if (!armed || armed.kind !== 'type') return [];
-            var t = Core.catalog().field_types[armed.layer][armed.type];
+            var t = Core.typesOf(armed.layer)[armed.type];
             return t ? t.shapes : [];
         }
-        function typeLabel(armed) { return Core.catalog().field_types[armed.layer][armed.type].label; }
+        function typeLabel(armed) { return Core.typesOf(armed.layer)[armed.type].label; }
+        function extra(armed, el) { var x = armed.extra || {}; Object.keys(x).forEach(function (k) { if (x[k] !== null && x[k] !== undefined) el[k] = x[k]; }); return el; }
         function inGrid(cx, cy) { return cx >= 0 && cy >= 0 && cx < W() && cy < H(); }
         function blocked() {
             var b = {}, l = ctx.locked ? ctx.locked() : {}, hid = ctx.hidden ? ctx.hidden() : {};
-            ['playable', 'nogo', 'terrain', 'features', 'labels'].forEach(function (k) { b[k] = !!(l[k] || hid[k]); });
+            ['playable', 'nogo', 'terrain', 'features', 'labels', 'zones', 'structures', 'markers'].forEach(function (k) { b[k] = !!(l[k] || hid[k]); });
             return b;
         }
         function layerKey(armed) { return armed.kind === 'role' ? armed.role : armed.layer; }
-        function layerName(k) { return { playable: 'Playable', nogo: 'No-go', terrain: 'Terrain', features: 'Features', labels: 'Labels' }[k]; }
+        function layerName(k) { return { playable: 'Playable', nogo: 'No-go', terrain: 'Terrain', features: 'Features', labels: 'Labels', zones: 'Zones', structures: 'Structures', markers: 'Markers' }[k]; }
 
         /** Apply `next` as one undo step unless it breaks a rule the drawing did not already break. */
         function commit(next, label) {
@@ -151,7 +152,7 @@
             });
             if (target) return commit(Core.paintCells(d, { element: target }, set, 'add'), 'Paint ' + typeLabel(armed).toLowerCase());
             var runs = Core.toRuns(set, W(), H());
-            var added = Core.addElement(d, armed.layer, { type: armed.type, shape: { kind: 'cells', runs: runs } });
+            var added = Core.addElement(d, armed.layer, extra(armed, { type: armed.type, shape: { kind: 'cells', runs: runs } }));
             if (!commit(added.doc, 'Paint ' + typeLabel(armed).toLowerCase())) return false;
             ctx.setSelection([added.id]);
             return true;
@@ -161,13 +162,13 @@
             var d = doc(), next = d, n = 0;
             var seen = {};
             d.layers.forEach(function (l) {
-                l.elements.forEach(function (e) { if (e.shape.kind === 'point' && e.type === armed.type) seen[e.shape.x + ',' + e.shape.y] = true; });
+                l.elements.forEach(function (e) { if (e.shape.kind === 'point' && e.type === armed.type && (e.team_id || null) === ((armed.extra && armed.extra.team_id) || null)) seen[e.shape.x + ',' + e.shape.y] = true; });
             });
             var lastId = null;
             cells.forEach(function (c) {
                 if (seen[c[0] + ',' + c[1]]) return;
                 seen[c[0] + ',' + c[1]] = true;
-                var r = Core.addElement(next, armed.layer, { type: armed.type, shape: { kind: 'point', x: c[0], y: c[1] } });
+                var r = Core.addElement(next, armed.layer, extra(armed, { type: armed.type, shape: { kind: 'point', x: c[0], y: c[1] } }));
                 next = r.doc; lastId = r.id; n++;
             });
             if (!n) { ctx.status('There is already one there.'); return false; }
@@ -275,7 +276,7 @@
                     var shapes = shapesOf(armed), bl = blocked();
                     if (bl[layerKey(armed)]) { ctx.status(layerName(layerKey(armed)) + ' is locked or hidden. Unlock or show it first.'); return; }
                     if (armed.kind === 'type' && !erase && shapes.indexOf('rect') >= 0) {
-                        var r = Core.addElement(doc(), armed.layer, { type: armed.type, shape: { kind: 'rect', x: b.x, y: b.y, w: b.w, h: b.h } });
+                        var r = Core.addElement(doc(), armed.layer, extra(armed, { type: armed.type, shape: { kind: 'rect', x: b.x, y: b.y, w: b.w, h: b.h } }));
                         if (commit(r.doc, 'Draw a ' + typeLabel(armed).toLowerCase())) ctx.setSelection([r.id]);
                         return;
                     }
@@ -314,7 +315,7 @@
                 var shapes = shapesOf(armed), bl = blocked();
                 if (bl[layerKey(armed)]) { ctx.status(layerName(layerKey(armed)) + ' is locked or hidden. Unlock or show it first.'); return false; }
                 if (armed.kind === 'type' && !erase && shapes.indexOf('polygon') >= 0) {
-                    var r = Core.addElement(doc(), armed.layer, { type: armed.type, shape: { kind: 'polygon', points: points, fill: true } });
+                    var r = Core.addElement(doc(), armed.layer, extra(armed, { type: armed.type, shape: { kind: 'polygon', points: points, fill: true } }));
                     if (commit(r.doc, 'Draw a ' + typeLabel(armed).toLowerCase())) ctx.setSelection([r.id]);
                     return true;
                 }
@@ -377,7 +378,7 @@
                 }
                 var bl = blocked();
                 if (bl[armed.layer]) { ctx.status(layerName(armed.layer) + ' is locked or hidden. Unlock or show it first.'); return false; }
-                var r = Core.addElement(doc(), armed.layer, { type: armed.type, shape: { kind: 'line', points: points } });
+                var r = Core.addElement(doc(), armed.layer, extra(armed, { type: armed.type, shape: { kind: 'line', points: points } }));
                 if (commit(r.doc, 'Draw a ' + typeLabel(armed).toLowerCase())) ctx.setSelection([r.id]);
                 return true;
             }
@@ -489,7 +490,7 @@
             var mode = null, start = null, base = null, handle = null, moved = false;
             function lockedForHit() {
                 var b = blocked();
-                return { labels: b.labels, features: b.features, terrain: b.terrain, nogo: b.nogo };
+                return { labels: b.labels, features: b.features, terrain: b.terrain, nogo: b.nogo, markers: b.markers, structures: b.structures, zones: b.zones };
             }
             function movable(ids) {
                 var d = doc(), b = blocked(), out = [];

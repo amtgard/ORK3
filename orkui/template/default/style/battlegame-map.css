@@ -220,3 +220,11 @@ html[data-theme="dark"] .bgm-sw { background: #232a31; } html[data-theme="dark"]
 .bgm-transfer { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; margin: 10px 0; }
 .bgm-fieldpage .bgm-tool-text { display: inline; }
 @media (max-width: 767px) { .bgm-viewcanvas { height: 55vh; } .bgm-viewbar .bgm-tool-text { display: inline; } }
+
+/* ---- layout mode (phase 6) ---- */
+.bgm-sitestrip { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 6px 12px; background: var(--bgl-surface-2, #f3f1ea); border-bottom: 1px solid var(--bgl-border, #d8d4c8); font-size: 0.9em; }
+.bgm-sitestrip[hidden], .bgm-rebasenotice[hidden] { display: none; }
+.bgm-rebasenotice { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 12px; background: #fff4d6; border-bottom: 1px solid #e0c36a; }
+.bgm-siteconflicts { margin-bottom: 8px; }
+.bgm-base-dim { pointer-events: none; }
+.bgm-mark-text { pointer-events: none; user-select: none; }

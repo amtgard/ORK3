@@ -53,9 +53,11 @@
     /** The map plus a title row and a legend, as one vnode ready to serialise. */
     function exportVnode(input) {
         var doc = input.field;
-        var map = R.render({ field: doc }, { mode: 'export', palette: 'print', showGrid: true, crop: true, scaleBar: true, omitUi: true });
+        var isLayout = !!input.layout;
+        var map = R.render(isLayout ? { layout: input.layout, base: input.base || null, game: input.game || {} } : { field: doc },
+            { mode: 'export', palette: 'print', showGrid: true, crop: true, scaleBar: true, omitUi: true });
         var vb = map.attrs.viewBox.split(' ').map(Number);
-        var legend = R.legend({ field: doc });
+        var legend = isLayout ? R.layoutLegend({ layout: input.layout, game: input.game || {} }) : R.legend({ field: doc });
         var P = R.PRINT;
         var title = input.name ? String(input.name) : '';
         var titleH = title ? 3 : 0;
@@ -63,7 +65,16 @@
         legend.forEach(function (e) {
             var sw = e.swatch, sx = vb[0] + 0.5;
             var swatch;
-            if (sw.type === 'playable') swatch = n('rect', { x: sx, y: y - 0.9, width: 1.2, height: 1.2, fill: P.playable, stroke: P.playableStroke, 'stroke-width': 1.5, 'vector-effect': 'non-scaling-stroke' });
+            if (sw.type === 'color') {
+                if (sw.shape === 'line') {
+                    var qa = { d: 'M' + sx + ' ' + (y + 0.1) + 'L' + (sx + 1.2) + ' ' + (y - 0.9), fill: 'none', stroke: sw.stroke, 'stroke-width': sw.width, 'vector-effect': 'non-scaling-stroke' };
+                    if (sw.dash) qa['stroke-dasharray'] = sw.dash;
+                    swatch = n('path', qa);
+                } else if (sw.shape === 'marker') {
+                    swatch = n('g', {}, [n('circle', { cx: sx + 0.6, cy: y - 0.3, r: 0.6, fill: sw.fill, stroke: sw.stroke, 'stroke-width': 1.5, 'vector-effect': 'non-scaling-stroke' }),
+                        n('text', { x: sx + 0.6, y: y - 0.3, 'font-size': 0.8, 'text-anchor': 'middle', 'dominant-baseline': 'central', fill: '#111111', 'font-weight': 'bold' }, [], String(sw.text || ''))]);
+                } else swatch = n('rect', { x: sx, y: y - 0.9, width: 1.2, height: 1.2, fill: sw.fill, stroke: sw.stroke, 'stroke-width': 1, 'vector-effect': 'non-scaling-stroke' });
+            } else if (sw.type === 'playable') swatch = n('rect', { x: sx, y: y - 0.9, width: 1.2, height: 1.2, fill: P.playable, stroke: P.playableStroke, 'stroke-width': 1.5, 'vector-effect': 'non-scaling-stroke' });
             else if (sw.type === 'nogo') swatch = n('rect', { x: sx, y: y - 0.9, width: 1.2, height: 1.2, fill: 'url(#bgm-pat-nogo)', stroke: P.nogoStroke, 'stroke-width': 1.5, 'vector-effect': 'non-scaling-stroke' });
             else if (sw.type === 'terrain') swatch = n('rect', { x: sx, y: y - 0.9, width: 1.2, height: 1.2, fill: 'url(#bgm-pat-' + sw.key + ')', stroke: (P.terrain[sw.key] || P.terrain.rough).ink, 'stroke-width': 1, 'vector-effect': 'non-scaling-stroke' });
             else if (sw.shape === 'point') swatch = n('use', { href: '#bgm-g-' + (['tree', 'bench', 'gate', 'hazard', 'other'].indexOf(sw.key) >= 0 ? sw.key : 'other'), transform: 'translate(' + (sx + 0.6) + ' ' + (y - 0.3) + ') scale(1.4)' });
@@ -101,6 +112,7 @@
     }
 
     function fileName(input, ext) {
+        if (input.layout) return 'layout-' + (parseInt(input.id, 10) || 0) + '.' + ext;
         return 'field-' + (parseInt(input.id, 10) || 0) + '-v' + (parseInt(input.version, 10) || 1) + '.' + ext;
     }
 

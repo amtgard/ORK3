@@ -25,6 +25,15 @@
     }
     function lim(k) { return cat().limits[k]; }
 
+    // Layout mode (phase 6): the editor works on a layout document; the same editing functions read the type table
+    // for the current mode, and `newProblems` judges a layout against its pinned base and the game's references.
+    var MODE = 'field', LAYOUT_CTX = { base: null, refs: { team: [], objective: [], zone: [] } };
+    function setMode(m) { MODE = m === 'layout' ? 'layout' : 'field'; }
+    function setLayoutContext(base, refs) { LAYOUT_CTX = { base: base || null, refs: refs || { team: [], objective: [], zone: [] } }; }
+    function layoutContext() { return LAYOUT_CTX; }
+    /** type => {label, shapes, ...} of a layer in the current mode. */
+    function typesOf(layer) { return MODE === 'layout' ? cat().layout_types[layer] : cat().field_types[layer]; }
+
     // ------------------------------------------------------------------ small helpers
 
     function isInt(v) { return typeof v === 'number' && Number.isSafeInteger(v); }
@@ -375,7 +384,7 @@
     }
 
     function cleanElement(el, layer, path, w, h, errs, typeTable) {
-        var types = typeTable || cat().field_types[layer];
+        var types = typeTable || typesOf(layer);
         var type = el.type;
         if (typeof type !== 'string' || !has(types, type)) { errs.push({ code: 'bad_type', path: path + '.type' }); return null; }
         var name = cleanText(el.name, lim('text_name'), path + '.name', errs);
@@ -1129,6 +1138,7 @@
 
     /** Byte sets of a (clean or well-formed) document: {w, h, playable, nogo}. */
     function cellRoles(doc) {
+        if (doc.kind === 'layout') return layoutRoles(doc, LAYOUT_CTX.base);
         var w = doc.grid.w, h = doc.grid.h, nogo = makeSet(w, h);
         (doc.nogo || []).forEach(function (z) { nogo = setUnion(nogo, runsToSet(z.runs || [], w, h)); });
         return { w: w, h: h, playable: runsToSet(doc.playable || [], w, h), nogo: nogo };
@@ -1140,8 +1150,11 @@
      */
     function newProblems(beforeDoc, afterDoc) {
         var before = {}, seen = {};
-        validateField(beforeDoc).errors.forEach(function (e) { before[e.code] = (before[e.code] || 0) + 1; });
-        return validateField(afterDoc).errors.filter(function (e) {
+        var check = function (d) {
+            return d && d.kind === 'layout' ? validateLayout(d, LAYOUT_CTX.base, LAYOUT_CTX.refs) : validateField(d);
+        };
+        check(beforeDoc).errors.forEach(function (e) { before[e.code] = (before[e.code] || 0) + 1; });
+        return check(afterDoc).errors.filter(function (e) {
             seen[e.code] = (seen[e.code] || 0) + 1;
             return seen[e.code] > (before[e.code] || 0);
         }).map(function (e) { return (e.code + ' ' + e.path).trim(); });
@@ -1154,6 +1167,7 @@
         (doc.nogo || []).forEach(function (z) { out[z.id] = true; });
         doc.layers.forEach(function (l) { l.elements.forEach(function (e) { out[e.id] = true; }); });
         (doc.labels || []).forEach(function (l) { out[l.id] = true; });
+        (doc.annotations || []).forEach(function (a) { out[a.id] = true; });
         return out;
     }
     function nextId(doc, prefix) {
@@ -1554,7 +1568,7 @@
                 if (px >= b[0] && px <= b[2] && py >= b[1] && py <= b[3]) return { kind: 'label', id: doc.labels[i].id };
             }
         }
-        var order = ['features', 'nogo', 'terrain'];
+        var order = MODE === 'layout' ? ['markers', 'structures', 'zones'] : ['features', 'nogo', 'terrain'];
         for (var o = 0; o < order.length; o++) {
             var name = order[o];
             if (locked[name]) continue;
@@ -1694,6 +1708,7 @@
         rasterizeArea: rasterizeArea, edgeSamples: edgeSamples, isSimplePolygon: isSimplePolygon,
         distanceFt: distanceFt, ringCells: ringCells, shapeBounds: shapeBounds, translateShape: translateShape,
         // validation
+        setMode: setMode, setLayoutContext: setLayoutContext, layoutContext: layoutContext, typesOf: typesOf,
         decode: decode, capErrors: capErrors, validateField: validateField, validateLayout: validateLayout, layoutRoles: layoutRoles,
         layoutWarnings: layoutWarnings, clearRefs: clearRefs, remapRefs: remapRefs, transform: transform,
         siteConflicts: siteConflicts, ruleSignature: ruleSignature, validAcks: validAcks, unackedConflicts: unackedConflicts,

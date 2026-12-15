@@ -58,7 +58,7 @@
     function safeId(id) { return ID_RE.test(String(id)) ? String(id) : null; }
     function typeLabel(layer, type) {
         var cat = Core.catalog();
-        var t = cat.field_types && cat.field_types[layer] && cat.field_types[layer][type];
+        var t = (cat.layout_types && cat.layout_types[layer] && cat.layout_types[layer][type]) || (cat.field_types && cat.field_types[layer] && cat.field_types[layer][type]);
         return t ? t.label : String(type);
     }
 
@@ -390,12 +390,157 @@
         return [Math.max(-10, b[0] - pad), Math.max(-10, b[1] - pad), Math.min(doc.grid.w + 10, Math.max(b[2] + pad, 12)), Math.min(doc.grid.h + 10, Math.max(b[3] + pad, 0) + 3.5)];
     }
 
+    // ------------------------------------------------------------------ drawing a layout (phase 6)
+
+    var HEX_RE = /^#[0-9a-fA-F]{3,8}$/;
+    var ZONE_FILL = { safe_zone: '#9fd8a2', dead_zone: '#b9b9b9', game_zone: '#a9c8ee', out_of_bounds: 'url(#bgm-pat-oob)', rough: 'url(#bgm-pat-rough)', water: 'url(#bgm-pat-water)', woods: 'url(#bgm-pat-woods)', hill: 'url(#bgm-pat-hill)' };
+    var STRUCT_STROKE = { wall: ['#333333', 3.5, null], boundary: ['#b3261e', 2.2, '8 5'], gate: ['#1f5fa8', 3, '5 3'], barricade: ['#6b4a2a', 3, '2 3'] };
+    var MARK_LETTER = { team_start: 'S', spawn: '+', respawn: 'R', base: 'B', flag: 'F', capture_point: 'C', objective: 'O', item: 'I', reeve: 'V', monster_start: 'M' };
+
+    /** The colour pair a game team draws in: from the catalogue by key, else a neutral grey. Never from the layout document. */
+    function teamColors(opts, teamId) {
+        var t = opts.game && opts.game.teams && opts.game.teams[teamId];
+        var c = t && Core.catalog().team_colors && Core.catalog().team_colors[t.color];
+        // The catalogue's light / dark are the colours for a light / dark page; a map sits on a light sheet, so fill with `light` and outline in ink.
+        var light = c && HEX_RE.test(c.light) ? c.light : '#e0e0e0', dark = '#222222';
+        return { light: light, dark: dark, name: t ? String(t.name) : '' };
+    }
+
+    function layoutElementNodes(doc, layerId, el, opts) {
+        var id = safeId(el.id), s = el.shape, type = safeKey(el.type), sel = opts.selection && opts.selection.has && opts.selection.has(el.id);
+        var label = (el.name && String(el.name)) || typeLabel(layerId, el.type);
+        var cls = 'bgm-el bgm-lt-' + type + (sel ? ' is-selected' : '');
+        var common = { 'class': cls, role: 'img', 'aria-label': label, 'data-kind': 'element' };
+        if (id) common['data-id'] = id;
+        var w = doc.grid.w, h = doc.grid.h, k, tc = el.team_id !== undefined && el.team_id !== null ? teamColors(opts, el.team_id) : null;
+        if (layerId === 'markers') {
+            var cx = s.kind === 'point' ? num(s.x) + 0.5 : num(s.x) + num(s.w) / 2, cy = s.kind === 'point' ? num(s.y) + 0.5 : num(s.y) + num(s.h) / 2;
+            var kids = [];
+            if (s.kind === 'rect') kids.push(n('rect', { x: num(s.x), y: num(s.y), width: num(s.w), height: num(s.h), fill: tc ? tc.light : '#ffffff', 'fill-rule': 'evenodd', stroke: tc ? tc.dark : '#333333', 'stroke-width': 2, 'vector-effect': 'non-scaling-stroke', opacity: 0.55 }));
+            kids.push(n('circle', { cx: r3(cx), cy: r3(cy), r: 0.42, fill: tc ? tc.light : '#ffffff', stroke: tc ? tc.dark : '#333333', 'stroke-width': 2, 'vector-effect': 'non-scaling-stroke' }));
+            var txt = el.seq ? String(el.seq) : (tc && tc.name && el.type === 'team_start' ? tc.name.charAt(0).toUpperCase() : (MARK_LETTER[type] || '?'));
+            kids.push(n('text', { x: r3(cx), y: r3(cy), 'font-size': 0.6, 'text-anchor': 'middle', 'dominant-baseline': 'central', fill: '#111111', 'font-weight': 'bold', stroke: 'none', 'class': 'bgm-mark-text' }, [], txt));
+            for (k in common) common[k] = common[k];
+            return n('g', common, kids);
+        }
+        if (s.kind === 'line') {
+            var st = STRUCT_STROKE[type] || STRUCT_STROKE.wall;
+            var la = { d: linePath(s.points), fill: 'none', stroke: st[0], 'stroke-width': st[1], 'vector-effect': 'non-scaling-stroke', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' };
+            if (st[2]) la['stroke-dasharray'] = st[2];
+            for (k in common) la[k] = common[k];
+            return n('path', la);
+        }
+        var base = { 'vector-effect': 'non-scaling-stroke', 'fill-rule': 'evenodd', 'stroke-width': 1.5 };
+        if (layerId === 'structures') { base.fill = 'none'; base.stroke = (STRUCT_STROKE[type] || STRUCT_STROKE.boundary)[0]; if ((STRUCT_STROKE[type] || [])[2]) base['stroke-dasharray'] = STRUCT_STROKE[type][2]; }
+        else {
+            base.fill = ZONE_FILL[type] || '#dddddd';
+            base.stroke = tc ? tc.dark : '#555555';
+            base.opacity = 0.6;
+        }
+        for (k in common) base[k] = common[k];
+        if (s.kind === 'rect') { base.x = num(s.x); base.y = num(s.y); base.width = num(s.w); base.height = num(s.h); return n('rect', base); }
+        if (s.kind === 'polygon') { base.points = s.points.map(function (p) { return num(p[0]) + ',' + num(p[1]); }).join(' '); return n('polygon', base); }
+        base.d = outlinePath(Core.rasterizeArea(s, w, h), w, h);
+        return n('path', base);
+    }
+
+    function annotationNodes(doc, opts) {
+        var out = [], cf = Core.catalog().cell_ft;
+        (doc.annotations || []).forEach(function (a) {
+            var id = safeId(a.id), at = { 'data-kind': 'annotation' };
+            if (id) at['data-id'] = id;
+            if (a.type === 'range_ring') {
+                out.push(n('circle', { cx: num(a.at[0]) + 0.5, cy: num(a.at[1]) + 0.5, r: num(a.radius_ft) / cf, fill: 'none', 'class': 'bgm-ring', 'vector-effect': 'non-scaling-stroke', 'data-kind': 'annotation' }));
+                out.push(n('text', { x: num(a.at[0]) + 0.5, y: num(a.at[1]) + 0.5 - num(a.radius_ft) / cf - 0.3, 'font-size': 0.9, 'text-anchor': 'middle', 'class': 'bgm-ring-text' }, [], num(a.radius_ft) + ' ft'));
+            } else if (a.type === 'measure') {
+                var dx = num(a.to[0]) - num(a.from[0]), dy = num(a.to[1]) - num(a.from[1]);
+                out.push(n('path', { d: 'M' + num(a.from[0]) + ' ' + num(a.from[1]) + 'L' + num(a.to[0]) + ' ' + num(a.to[1]), fill: 'none', 'class': 'bgm-measure', 'vector-effect': 'non-scaling-stroke', 'data-kind': 'annotation' }));
+                out.push(n('text', { x: (num(a.from[0]) + num(a.to[0])) / 2, y: (num(a.from[1]) + num(a.to[1])) / 2 - 0.4, 'font-size': 1, 'text-anchor': 'middle', 'class': 'bgm-measure-text' }, [], Math.round(Math.sqrt(dx * dx + dy * dy) * cf) + ' ft'));
+            }
+        });
+        return out;
+    }
+
+    /**
+     * A layout: the pinned base drawn dimmed first (never given ids, so nothing in it can be hit), the base's no-go zones at full
+     * strength, then the layout's zones, structures, markers, labels and annotations. input = {layout, base|null, game}.
+     */
+    function renderLayout(input, opts) {
+        var L = input.layout, base = input.base || null;
+        var w = L.grid.w, h = L.grid.h;
+        var shim = Core.layoutRoles(L, base);
+        var field = base || { schema: 1, kind: 'field', grid: L.grid, north: 0, playable: L.playable === null || L.playable === undefined ? [[0, 0, w - 1]].concat([]) : L.playable, nogo: [], layers: [], labels: [] };
+        if (!base && (L.playable === null || L.playable === undefined)) {
+            var rows = [];
+            for (var y = 0; y < h; y++) rows.push([y, 0, w - 1]);
+            field = { schema: 1, kind: 'field', grid: L.grid, north: 0, playable: rows, nogo: [], layers: [], labels: [] };
+        }
+        void shim;
+        var o = {
+            mode: opts.mode || 'view', layersHidden: opts.layersHidden || new Set(), selection: opts.selection || new Set(), showGrid: opts.showGrid !== false,
+            showLabels: opts.showLabels !== false, showRings: opts.showRings !== false, palette: opts.palette === 'print' ? 'print' : 'screen', ui: opts.ui || {},
+            crop: !!opts.crop, scaleBar: opts.scaleBar !== false, omitUi: !!opts.omitUi, game: opts.game || input.game || {}
+        };
+        var print = o.palette === 'print';
+        var hidden = function (k) { return o.layersHidden && o.layersHidden.has && o.layersHidden.has(k); };
+        var vb = viewBoxFor(field, o);
+        var kids = [patternDefs(o.palette)];
+        var bg = { x: r3(vb[0]), y: r3(vb[1]), width: r3(vb[2]), height: r3(vb[3]), 'class': 'bgm-context' };
+        if (print) bg.fill = PRINT.context;
+        kids.push(n('rect', bg));
+        var pa = { d: outlinePath(Core.runsToSet(field.playable, w, h), w, h), 'class': 'bgm-playable', 'fill-rule': 'evenodd', 'vector-effect': 'non-scaling-stroke' };
+        if (print) { pa.fill = PRINT.playable; pa.stroke = PRINT.playableStroke; pa['stroke-width'] = 2; }
+        kids.push(n('path', pa));
+        if (o.showGrid) kids.push(gridNodes(w, h, print));
+        if (base) {
+            var dim = [];
+            base.layers.forEach(function (layer) {
+                dim.push(n('g', { 'class': 'bgm-layer bgm-layer-' + safeKey(layer.id) }, layer.elements.map(function (e) {
+                    var node = elementNodes(base, layer.id, e, { mode: 'view', selection: new Set() }, print);
+                    delete node.attrs['data-id']; delete node.attrs['data-kind'];
+                    return node;
+                })));
+            });
+            base.labels.forEach(function (l) { var ln = labelNode(base, l, { selection: new Set() }, print); delete ln.attrs['data-id']; delete ln.attrs['data-kind']; dim.push(ln); });
+            kids.push(n('g', { 'class': 'bgm-base-dim', opacity: 0.45 }, dim));
+            kids.push(n('g', { 'class': 'bgm-nogo' }, base.nogo.map(function (z) { var nn = nogoNodes(base, z, { mode: 'view', selection: new Set() }, print); if (nn.attrs) { delete nn.attrs['data-id']; delete nn.attrs['data-kind']; } return nn; })));
+        }
+        L.layers.forEach(function (layer) {
+            if (hidden(layer.id)) return;
+            kids.push(n('g', { 'class': 'bgm-layer bgm-layer-' + safeKey(layer.id), 'data-kind': 'layer' }, layer.elements.map(function (e) { return layoutElementNodes(L, layer.id, e, o); })));
+        });
+        if (o.showLabels && !hidden('labels')) {
+            var leaders = [], labels = [];
+            L.labels.forEach(function (l) {
+                var ln = leaderNode(L, l, print);
+                if (ln) leaders.push(ln);
+                labels.push(labelNode(L, l, o, print));
+            });
+            kids.push(n('g', { 'class': 'bgm-leaders' }, leaders));
+            kids.push(n('g', { 'class': 'bgm-labels', 'data-kind': 'layer' }, labels));
+        }
+        if (o.showRings && !hidden('annotations')) kids.push(n('g', { 'class': 'bgm-annotations' }, annotationNodes(L, o)));
+        if (o.scaleBar) {
+            if (o.crop) { kids.push(scaleBar(vb[0] + 1, vb[1] + vb[3] - 1.6, print)); kids.push(northArrow(vb[0] + vb[2] - 2.5, vb[1] + 2.5, field.north || 0, print)); }
+            else { kids.push(scaleBar(0, h + 3, print)); kids.push(northArrow(w + 4, -4, field.north || 0, print)); }
+        }
+        if (!o.omitUi) {
+            var ui = uiNodes(L, o);
+            if (ui.length) kids.push(n('g', { 'class': 'bgm-ui' }, ui));
+        }
+        return n('svg', {
+            viewBox: r3(vb[0]) + ' ' + r3(vb[1]) + ' ' + r3(vb[2]) + ' ' + r3(vb[3]), preserveAspectRatio: 'xMidYMid meet',
+            'class': 'bgm-svg bgm-layout bgm-mode-' + o.mode + (print ? ' bgm-print' : ''), role: 'img', 'aria-label': 'Layout map, ' + w * 5 + ' by ' + h * 5 + ' feet'
+        }, kids);
+    }
+
     /**
      * render({field}, opts) -> vnode. opts: {mode: 'view'|'edit'|'export', layersHidden: Set, selection: Set,
      * showGrid, showLabels, showRings, palette: 'screen'|'print', dimBase, crop, ui: {ghost: [...]}}
      */
     function render(input, opts) {
         opts = opts || {};
+        if (input.layout) return renderLayout(input, opts);
         var doc = input.field;
         var w = doc.grid.w, h = doc.grid.h;
         var o = {
@@ -487,6 +632,28 @@
         return out;
     }
 
+    /** Legend of a layout: one row per marker (by team), zone and structure type in use, with literal colours for the export. */
+    function layoutLegend(input) {
+        var L = input.layout, opts = { game: input.game || {} }, out = [], seen = {};
+        var cat = Core.catalog();
+        L.layers.forEach(function (layer) {
+            layer.elements.forEach(function (e) {
+                var tc = e.team_id !== undefined && e.team_id !== null ? teamColors(opts, e.team_id) : null;
+                var key = layer.id + ':' + e.type + ':' + (e.team_id || '');
+                if (seen[key]) return;
+                seen[key] = true;
+                var label = typeLabel(layer.id, e.type);
+                if (tc && tc.name) label = tc.name + ': ' + label;
+                var t = safeKey(e.type);
+                if (layer.id === 'markers') out.push({ key: key, label: label, swatch: { type: 'color', shape: 'marker', fill: tc ? tc.light : '#ffffff', stroke: tc ? tc.dark : '#333333', text: MARK_LETTER[t] || '?' } });
+                else if (layer.id === 'structures') { var st = STRUCT_STROKE[t] || STRUCT_STROKE.wall; out.push({ key: key, label: label, swatch: { type: 'color', shape: 'line', stroke: st[0], width: st[1], dash: st[2] } }); }
+                else out.push({ key: key, label: label, swatch: { type: 'color', shape: 'area', fill: ZONE_FILL[t] || '#dddddd', stroke: tc ? tc.dark : '#555555' } });
+            });
+        });
+        void cat;
+        return out;
+    }
+
     // ------------------------------------------------------------------ mounting
 
     /** Turn a vnode tree into SVG nodes in `doc` (a Document). Only whitelisted tags and attributes get through. */
@@ -523,7 +690,7 @@
     function walk(v, fn) { fn(v); (v.children || []).forEach(function (c) { walk(c, fn); }); }
 
     return {
-        render: render, renderUi: renderUi, mount: mount, patch: patch, legend: legend, outlinePath: outlinePath, walk: walk,
+        render: render, renderUi: renderUi, mount: mount, patch: patch, legend: legend, layoutLegend: layoutLegend, outlinePath: outlinePath, walk: walk,
         viewBoxFor: viewBoxFor, contentBounds: contentBounds,
         ATTRS: ATTRS, TAGS: TAGS, PRINT: PRINT, SVG_NS: SVG_NS, HREF_RE: HREF_RE
     };
