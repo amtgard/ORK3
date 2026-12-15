@@ -125,6 +125,11 @@ class BattleGameFeatures
             $s['game_view_props'][] = [BattleGameKitSlots::class, 'props'];
         }
         // ---- end CA-09 ----
+        // ---- CA-10 export ----
+        if (self::on('export')) {
+            $s['game_view_actions'][] = [BattleGameExportSlots::class, 'actions'];
+        }
+        // ---- end CA-10 ----
         return $s;
     }
 
@@ -187,6 +192,11 @@ class BattleGameFeatures
             $a['suggest'][] = self::script('kit', 'battlegame-x-kit.js', 'battlegame-x-kit.css');
         }
         // ---- end CA-09 ----
+        // ---- CA-10 export ----
+        if (self::on('export')) {
+            $a['game_view'][] = self::script('export', 'battlegame-x-export.js', 'battlegame-x-export.css');
+        }
+        // ---- end CA-10 ----
         return array_values(array_filter($a[$page] ?? []));
     }
 

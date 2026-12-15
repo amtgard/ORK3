@@ -177,4 +177,11 @@ class Model_BattleGameX extends Model
         return (new BattleGameKit())->save($uid, $parkId, $items);
     }
     // ---- end CA-09 ----
+
+    // ---- CA-10 export ----
+    public function export_get(int $gameId, int $uid, ?string $slug, string $format): array
+    {
+        return BattleGameExport::build($gameId, $uid, $slug, $format);
+    }
+    // ---- end CA-10 ----
 }

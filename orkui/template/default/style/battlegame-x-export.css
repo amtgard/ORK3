@@ -1,0 +1,8 @@
+/* CA-10 export menu */
+.bgx-export { display: inline-block; position: relative; }
+.bgx-export > summary { list-style: none; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+.bgx-export > summary::-webkit-details-marker { display: none; }
+.bgx-export-list { position: absolute; z-index: 20; left: 0; margin: 4px 0 0; padding: 6px 0; list-style: none; min-width: 12em; background: var(--bgl-surface, #fff); color: var(--bgl-text, #1f2933); border: 1px solid var(--bgl-line, #c9d1d9); border-radius: 6px; box-shadow: 0 4px 12px rgba(0, 0, 0, .15); }
+.bgx-export-list a { display: block; padding: 10px 14px; color: inherit; text-decoration: none; min-height: 24px; }
+.bgx-export-list a:hover, .bgx-export-list a:focus { background: rgba(0, 0, 0, .06); }
+@media print { .bgx-export { display: none; } }

@@ -293,4 +293,39 @@ class Controller_BattleGameX extends Controller
         $this->setPageTitle((string) $r['Park']['name'] . ' prop kit');
     }
     // ---- end CA-09 ----
+
+    // ---- CA-10 export ----
+    /** Route=BattleGameX/export/{id}/{md|json|easygard} or export/s/{slug}/{format}. A download: reads only, writes nothing. */
+    public function export($p = null)
+    {
+        if (!$this->requireFeature('export')) {
+            return;
+        }
+        $parts  = explode('/', trim((string) $p, '/'));
+        $slug   = null;
+        if (($parts[0] ?? '') === 's') {
+            $slug = isset($parts[1]) && preg_match('/^[a-z0-9]{16}$/', $parts[1]) ? $parts[1] : '';
+            $id   = 0;
+            if ($slug !== '') {
+                $row = $this->BattleGame->get_by_slug($slug);
+                $id  = $row === null ? 0 : (int) $row['battlegame_id'];
+            }
+            $format = (string) ($parts[2] ?? '');
+        } else {
+            $id     = (int) ($parts[0] ?? 0);
+            $format = (string) ($parts[1] ?? '');
+        }
+        $r = $this->BattleGameX->export_get($id, $this->uid(), $slug, $format);
+        if ((int) $r['Status'] !== 0) {
+            $this->notFound();
+            return;
+        }
+        header('Content-Type: ' . $r['Type']);
+        header('Content-Disposition: attachment; filename="' . $r['File'] . '"');
+        header('X-Robots-Tag: noindex');
+        header('Cache-Control: private, no-store');
+        echo $r['Body'];
+        exit;
+    }
+    // ---- end CA-10 ----
 }

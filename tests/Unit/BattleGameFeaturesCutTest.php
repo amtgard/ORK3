@@ -86,6 +86,11 @@ final class BattleGameFeaturesCutTest extends TestCase
             'orkui/template/default/script/battlegame-x-kit.js', 'orkui/template/default/style/battlegame-x-kit.css',
             'tests/Unit/BattleGameXKitTest.php', 'tests/Integration/BattleGameXKitTest.php', 'tests/js/battlegame-x-kit.test.js',
         ], 'symbols' => ['BattleGameKit', 'BattleGameKitSlots', 'battlegame_park_kit', 'kit_get', 'kit_save', 'BattleGameX_kit', 'bgx-kit']],
+        'export' => ['id' => 'CA-10', 'files' => [
+            'system/lib/ork3/class.BattleGameExport.php', 'system/lib/ork3/class.BattleGameExportSlots.php',
+            'orkui/template/default/script/battlegame-x-export.js', 'orkui/template/default/style/battlegame-x-export.css',
+            'tests/Unit/BattleGameXExportTest.php', 'tests/Integration/BattleGameXExportTest.php', 'tests/js/battlegame-x-export.test.js',
+        ], 'symbols' => ['BattleGameExport', 'BattleGameExportSlots', 'export_get', 'bgx-export']],
     ];
 
     private static function root(): string
