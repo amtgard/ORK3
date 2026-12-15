@@ -6698,6 +6698,14 @@ table.dataTable.pk-recs-table { width: 100% !important; }
 .pk-rec-snooze-btn[data-snoozed="1"] { background: #fefcbf; border-color: #ecc94b; color: #744210; }
 .pk-rec-snooze-btn[data-snoozed="1"]:hover { background: #fffbeb; border-color: #d69e2e; color: #744210; }
 .pk-rec-row[data-snoozed="1"] { opacity: 0.55; }
+/* "snoozed" pill in the Award cell. Rendered for officers on every row and shown
+   by CSS only while the row is data-snoozed="1", so the snooze/unsnooze buttons
+   (which toggle that attribute) keep it live without extra JS. */
+.pk-rec-snoozed { display: none; margin-left: 6px; font-size: 11px; color: #975a16; border: 1px solid rgba(214,158,46,.55); background: #fefcbf; border-radius: 3px; padding: 0 5px; white-space: nowrap; }
+.pk-rec-row[data-snoozed="1"] .pk-rec-snoozed { display: inline-block; }
+html[data-theme="dark"] .pk-rec-snoozed { color: #f6e05e; background: rgba(214,158,46,.18); border-color: rgba(246,224,94,.45); }
+.pk-rec-snoozed[data-tip] { position: relative; }
+.pk-rec-snoozed[data-tip]:hover::after { content: attr(data-tip); position: absolute; left: 0; top: calc(100% + 4px); white-space: normal; width: 240px; background: #1a202c; color: #fff; font-size: 11px; padding: 6px 8px; border-radius: 4px; z-index: 50; }
 .kn-rec-header-row { display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; margin-bottom:10px; }
 .kn-rec-header-left { display:flex; align-items:center; gap:6px; flex-wrap:wrap; }
 .kn-rec-header-action { flex-shrink:0; }

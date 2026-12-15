@@ -1789,7 +1789,9 @@
 					<?php if (!empty($ViewerHasCircle)): ?>
 					<button class="kn-rec-filter-btn" data-filter="mycircles"><i class="fas fa-users"></i> My Circles</button>
 					<?php endif; ?>
+					<?php if (!empty($CanAdminPark) || !empty($CallerIsOrkAdmin)): ?>
 					<button class="kn-rec-filter-btn" data-filter="snoozed">Snoozed</button>
+					<?php endif; ?>
 					<?php if (!empty($CanAdminPark)) { /* officers only; the partial also hides itself when no ladder recs */
 						$rkfRecs = $AwardRecommendations; $rkfTable = 'pk-rec-table'; $rkfCol = 2; $rkfManage = '.pk-manage-recs';
 						include __DIR__ . '/_recs_rank_filter.tpl';
@@ -1836,14 +1838,18 @@
 							</tr>
 						</thead>
 						<tbody id="pk-recs-tbody">
+						<?php /* Snooze is officer triage: only viewers who can act on it get the
+						   data-snoozed state (the fade, the pill, the Snoozed filter). Everyone
+						   else sees a plain row rather than an unexplained faded one. */
+						$pkRecMgr = !empty($CanAdminPark) || !empty($CallerIsOrkAdmin); ?>
 						<?php foreach ($AwardRecommendations as $rec): ?>
 						<tr class="pk-rec-row"
 							data-rec-id="<?= (int)$rec['RecommendationsId'] ?>" data-award-id="<?= (int)$rec['AwardId'] ?>"
-							data-snoozed="<?= !empty($rec['IsSnoozed']) ? '1' : '0' ?>"
+							<?php if ($pkRecMgr): ?>data-snoozed="<?= !empty($rec['IsSnoozed']) ? '1' : '0' ?>"<?php endif; ?>
 							data-passlocal="<?= !empty($rec['PassedToLocal']) ? '1' : '0' ?>"
 							data-filter="<?= !empty($rec['AlreadyHas']) ? 'already' : ((array_key_exists('IsLadder', $rec) ? !empty($rec['IsLadder']) : (int)$rec['Rank'] > 0) ? 'below' : 'nonladder') ?>">
 							<td><a href="<?= UIR ?>Player/profile/<?= (int)$rec['MundaneId'] ?>"><?= htmlspecialchars($rec['Persona']) ?></a></td>
-							<td><?= htmlspecialchars(preg_replace('/^Order of(?:\\s+the)?\\s+/i', '', $rec['AwardName'])) ?><?php /* officers only: a monarchy decision about a pending award */ if (!empty($rec['PassedToLocal']) && (!empty($CanAdminPark) || !empty($CallerIsOrkAdmin))): ?> <span class="pk-rec-passlocal" data-tip="The kingdom delegated this to the local park to award."><i class="fas fa-arrow-down"></i> passed to local</span><?php endif; ?><?= ork_monarchy_only_badge((int)($rec['MonarchyOnlyLevel'] ?? 0)) ?></td>
+							<td><?= htmlspecialchars(preg_replace('/^Order of(?:\\s+the)?\\s+/i', '', $rec['AwardName'])) ?><?php /* officers only: a monarchy decision about a pending award */ if (!empty($rec['PassedToLocal']) && (!empty($CanAdminPark) || !empty($CallerIsOrkAdmin))): ?> <span class="pk-rec-passlocal" data-tip="The kingdom delegated this to the local park to award."><i class="fas fa-arrow-down"></i> passed to local</span><?php endif; ?><?php if ($pkRecMgr): ?> <span class="pk-rec-snoozed" data-tip="Snoozed: an officer set this aside. It stays out of the open list until the Monarch or Regent seat changes, then returns on its own. Not a dismissal."><i class="far fa-clock"></i> snoozed</span><?php endif; ?><?= ork_monarchy_only_badge((int)($rec['MonarchyOnlyLevel'] ?? 0)) ?></td>
 							<td style="white-space:nowrap" data-order="<?= !empty($rec['IsMaster']) ? 11 : max(0, (int)$rec['Rank']) ?>" data-ladder="<?= (array_key_exists('IsLadder', $rec) ? !empty($rec['IsLadder']) : (int)$rec['Rank'] > 0) ? '1' : '0' ?>" data-master="<?= !empty($rec['IsMaster']) ? '1' : '0' ?>">
 								<?php if (!empty($rec['IsMaster'])): ?><span class="ladder-rank ladder-rank-master" title="Master award">M</span><?php elseif ((int)$rec['Rank'] > 0): ?><span class="ladder-rank" data-lvl="<?= min((int)$rec['Rank'], 10) ?>"><?= (int)$rec['Rank'] ?></span><?php else: ?>&mdash;<?php endif; ?>
 								<?php if (!empty($rec['AlreadyHas'])): ?>
@@ -3863,6 +3869,10 @@ $.fn.dataTable.ext.search.push(function(settings, data, dataIndex) {
 	if (filter === 'all') return true;
 	var row = settings.aoData[dataIndex].nTr;
 	var rowFilter = row ? row.getAttribute('data-filter') : '';
+	// Snoozed (officers only see the attribute): its own bucket, excluded from the rest.
+	var snoozed = row && row.getAttribute('data-snoozed') === '1';
+	if (filter === 'snoozed') return snoozed;
+	if (snoozed) return false;
 	if (filter === 'open') return rowFilter !== 'already';
 	if (filter === 'mycircles') {
 		if (rowFilter === 'already') return false;
