@@ -83,6 +83,9 @@ test('remembered filters: round trip, sanitising, and the all-defaults state sto
 test('safeAddonSrc refuses schemes, protocol-relative addresses and odd characters', () => {
   assert.equal(S.safeAddonSrc('/orkui/template/default/script/battlegame-x-random.js?v=1'), true);
   assert.equal(S.safeAddonSrc('orkui/x.js'), true);
+  assert.equal(S.safeAddonSrc('http://ork.test/orkui/template/default/script/x.js?v=1', 'http://ork.test'), true, 'absolute on our own origin');
+  assert.equal(S.safeAddonSrc('http://ork.test.evil.example/x.js', 'http://ork.test'), false);
+  assert.equal(S.safeAddonSrc('http://ork.test/x.js', undefined), false);
   for (const bad of ['javascript:alert(1)', 'data:text/javascript,1', 'https://evil.example/x.js', '//evil.example/x.js', '/a b.js', '/a"b.js', '', null, 5]) {
     assert.equal(S.safeAddonSrc(bad), false, String(bad));
   }

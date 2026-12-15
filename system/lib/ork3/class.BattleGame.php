@@ -2859,6 +2859,12 @@ class BattleGame
         return ['rows' => $rows, 'unknown' => $unknown, 'unset' => $unset, 'capped' => count($rows) >= $cap];
     }
 
+    /** The creative additions' client scripts for a page; [] when none is on or the frame is not there (README D61, D67). */
+    private static function addonScripts(string $page): array
+    {
+        return class_exists('BattleGameFeatures', false) ? BattleGameFeatures::clientAddons($page) : [];
+    }
+
     /**
      * Games ranked for today's headcount at a park. Read-only and permission-true: only games the viewer may view, only counts and
      * class names from attendance, never a person. $req is normalizeSuggest()'s output.
@@ -2894,7 +2900,7 @@ class BattleGame
             'Tiers' => ['great' => [], 'fits' => [], 'stretch' => [], 'unknown_count' => 0, 'totals' => ['great' => 0, 'fits' => 0, 'stretch' => 0]],
             'UnsetCount' => null, 'Capped' => false, 'CanLog' => false, 'Message' => null,
             // Seam for creative additions (README D61): the scripts the panel loads, filled by BattleGameFeatures when it exists.
-            'Addons' => [],
+            'Addons' => self::addonScripts('suggest'),
         ];
         if ($uid > 0 && empty($viewer['read_only'])) {
             $out['CanLog'] = (new BattleGamePlay())->mayLogAt($uid, $parkId);

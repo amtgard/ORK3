@@ -1,0 +1,176 @@
+<?php
+
+/**
+ * BattleGameFeatures — the shared frame of the battle game library's creative additions (phase 9, spec 17.1).
+ *
+ * One flag per addition (BGL_CA_<NAME>, defined false in config.dist.php). This class is the ONLY reader of those flags, and the only
+ * place the core pages learn that an addition exists: a core template calls bgl_slot('<slot>', $ctx) or bgl_addons('<page>'), and a
+ * slot with no enabled renderer prints nothing, so with every flag off a page is byte-for-byte the page without this file.
+ *
+ * To CUT an addition: delete its own files (tests/Unit/BattleGameFeaturesCutTest.php lists them), its delimited block in this file
+ * ("---- CA-nn ... ---- end CA-nn ----"), its delimited method groups in controller.BattleGameX.php, controller.BattleGameXAjax.php and
+ * model.BattleGameX.php, and drop its tables (the migration ends with the DROP statements). Nothing else refers to it.
+ *
+ * NOTE: startup.php instantiates every class in system/lib/ork3 with `new X()`, so the constructor stays public and default.
+ * Slot renderers return already-escaped HTML.
+ */
+class BattleGameFeatures
+{
+    /** name => constant */
+    public const FLAGS = [
+        'card' => 'BGL_CA_CARD', 'narrate' => 'BGL_CA_NARRATE', 'random' => 'BGL_CA_RANDOM', 'runner' => 'BGL_CA_RUNNER', 'plan' => 'BGL_CA_PLAN',
+        'collections' => 'BGL_CA_COLLECTIONS', 'feedback' => 'BGL_CA_FEEDBACK', 'hints' => 'BGL_CA_HINTS', 'kit' => 'BGL_CA_KIT', 'export' => 'BGL_CA_EXPORT',
+    ];
+
+    /** Slot names the core exposes: server (template) slots first, then the client slots of the suggestions panel. */
+    public const SLOTS = [
+        'game_view_top', 'game_view_actions', 'game_view_notes', 'game_view_stats', 'game_view_props', 'game_view_credit',
+        'game_edit_extra', 'game_edit_side', 'library_toolbar', 'library_tabs', 'library_scope_top',
+        'suggest_filters', 'suggest_row_actions', 'suggest_row_notes', 'play_logged',
+    ];
+
+    /** Pages that can load addon scripts. */
+    public const PAGES = ['game_view', 'game_edit', 'library', 'suggest'];
+
+    /** @var array<string, bool>|null tests only: name => on, winning over the constants */
+    private static ?array $override = null;
+
+    /** True when the addition's constant is defined and exactly true (an install whose config.php predates it has it off). */
+    public static function on(string $name): bool
+    {
+        if (self::$override !== null && array_key_exists($name, self::$override)) {
+            return self::$override[$name] === true;
+        }
+        $const = static::flagConstant($name);
+        return $const !== null && defined($const) && constant($const) === true;
+    }
+
+    /** The config constant of an addition (a seam: a test subclass can map a name to an undefined constant). */
+    protected static function flagConstant(string $name): ?string
+    {
+        return self::FLAGS[$name] ?? null;
+    }
+
+    /** Tests only. `override(['card' => false])` forces those names; `override(null)` goes back to the config. */
+    public static function override(?array $map): void
+    {
+        self::$override = $map;
+    }
+
+    /** Tests only: every addition off, as if no flag were set. */
+    public static function allOff(): void
+    {
+        self::$override = array_fill_keys(array_keys(self::FLAGS), false);
+    }
+
+    /** Names of the additions that are on. */
+    public static function enabled(): array
+    {
+        return array_values(array_filter(array_keys(self::FLAGS), static fn($n) => self::on($n)));
+    }
+
+    /**
+     * Enabled additions' server slot renderers: slot => list<callable(array $ctx): string>. One delimited block per addition.
+     *
+     * @return array<string, list<callable>>
+     */
+    public static function slots(): array
+    {
+        $s = [];
+        // ---- CA-01 card ----
+        // ---- end CA-01 ----
+        // ---- CA-02 narrate ----
+        // ---- end CA-02 ----
+        // ---- CA-03 random ----
+        // ---- end CA-03 ----
+        // ---- CA-04 runner ----
+        // ---- end CA-04 ----
+        // ---- CA-05 plan ----
+        // ---- end CA-05 ----
+        return $s;
+    }
+
+    /**
+     * Enabled additions' client scripts for a page (`game_view`, `game_edit`, `library` or `suggest`): list<{name, src, css?}>. The
+     * addresses are absolute on this site (HTTP_TEMPLATE) and cache-busted with the file's mtime.
+     *
+     * @return list<array{name: string, src: string, css?: string}>
+     */
+    public static function clientAddons(string $page): array
+    {
+        if (!in_array($page, self::PAGES, true)) {
+            return [];
+        }
+        $a = [];
+        // ---- CA-01 card ----
+        // ---- end CA-01 ----
+        // ---- CA-02 narrate ----
+        // ---- end CA-02 ----
+        // ---- CA-03 random ----
+        // ---- end CA-03 ----
+        // ---- CA-04 runner ----
+        // ---- end CA-04 ----
+        // ---- CA-05 plan ----
+        // ---- end CA-05 ----
+        return $a[$page] ?? [];
+    }
+
+    /** One client script entry: the file under script/ and, optionally, one under style/. Null when the file is missing. */
+    public static function script(string $name, string $file, ?string $css = null): ?array
+    {
+        $dir = DIR_UI . 'template/default/';
+        if (!is_file($dir . 'script/' . $file)) {
+            return null;
+        }
+        $out = ['name' => $name, 'src' => HTTP_TEMPLATE . 'default/script/' . $file . '?v=' . filemtime($dir . 'script/' . $file)];
+        if ($css !== null && is_file($dir . 'style/' . $css)) {
+            $out['css'] = HTTP_TEMPLATE . 'default/style/' . $css . '?v=' . filemtime($dir . 'style/' . $css);
+        }
+        return $out;
+    }
+
+    /** The concatenated output of every enabled renderer of a slot ('' for an unknown or empty slot). A renderer that throws is skipped. */
+    public static function render(string $slot, array $ctx): string
+    {
+        if (!in_array($slot, self::SLOTS, true)) {
+            return '';
+        }
+        $out = '';
+        foreach (self::slots()[$slot] ?? [] as $fn) {
+            try {
+                $out .= (string) $fn($ctx);
+            } catch (Throwable $e) {
+                // An addition must never take a core page down.
+            }
+        }
+        return $out;
+    }
+
+    /**
+     * The script tags a core page prints for its addons: the list as `window.BglAddons`, then battlegame-x-slots.js, which loads each.
+     * '' when no addon is enabled for the page.
+     */
+    public static function addonsHtml(string $page): string
+    {
+        $list = self::clientAddons($page);
+        if (!$list) {
+            return '';
+        }
+        $slots = self::script('slots', 'battlegame-x-slots.js');
+        $json  = json_encode($list, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
+        return '<script>window.BglAddons = ' . $json . ';</script>' . "\n"
+            . ($slots !== null ? '<script src="' . htmlspecialchars($slots['src'], ENT_QUOTES, 'UTF-8') . '"></script>' . "\n" : '');
+    }
+}
+
+/** Template helper: echoes nothing when the slot has no enabled renderer. */
+function bgl_slot(string $slot, array $ctx = []): void
+{
+    echo BattleGameFeatures::render($slot, $ctx);
+}
+
+/** Template helper: the page's addon scripts, or nothing. */
+function bgl_addons(string $page): void
+{
+    echo BattleGameFeatures::addonsHtml($page);
+}

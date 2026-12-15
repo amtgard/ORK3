@@ -87,6 +87,7 @@ foreach (array_merge(array_keys($singles), ['complexity_max', 'intensity_max', '
 	$moreOpen = $moreOpen || ($f[$k] !== null && $f[$k] !== '');
 }
 // Neutral wording: a kingdom officer reading someone else's park game is not in "My park".
+$bglCtx = ['scope' => $f['scope'], 'filters' => $f, 'uid' => (int) ($BglUid ?? 0), 'route' => $RoutePath ?? null];
 $visLabel  = ['park' => 'Park', 'kingdom' => 'Kingdom', 'private' => 'Private'];
 $tierLabel = ['great' => 'Great fit', 'fits' => 'Fits', 'stretch' => 'A stretch'];
 ?>
@@ -97,7 +98,9 @@ $tierLabel = ['great' => 'Great fit', 'fits' => 'Fits', 'stretch' => 'A stretch'
 <?php elseif (empty($SignedIn)) : ?>
 		<a class="bgl-btn" href="<?= UIR ?>Login/login">Sign in to write your own</a>
 <?php endif; ?>
+<?php bgl_slot('library_toolbar', $bglCtx) ?>
 	</header>
+<?php bgl_slot('library_scope_top', $bglCtx) ?>
 
 <?php if (!empty($Tabs)) : ?>
 	<nav class="bgl-tabs" aria-label="Library sections">
@@ -109,6 +112,7 @@ $tierLabel = ['great' => 'Great fit', 'fits' => 'Fits', 'stretch' => 'A stretch'
 <?php else : ?>
 	<p class="bgl-hint"><a href="<?= UIR ?>BattleGame/index">Back to the whole library</a></p>
 <?php endif; ?>
+<?php bgl_slot('library_tabs', $bglCtx) ?>
 
 	<form class="bgl-filters" id="bgl-filter-form" method="get" action="<?= $h($formAction) ?>">
 		<input type="hidden" name="Route" value="<?= $h($routePath) ?>">
@@ -329,3 +333,4 @@ $tierLabel = ['great' => 'Great fit', 'fits' => 'Fits', 'stretch' => 'A stretch'
 <script>window.BglConfig = <?= json_encode(($BglConfig ?? []) + ['constraints' => array_keys($switches)], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;</script>
 <script src="<?= HTTP_TEMPLATE ?>default/script/battlegame-core.js?v=<?= filemtime(__DIR__ . '/script/battlegame-core.js') ?>"></script>
 <script src="<?= HTTP_TEMPLATE ?>default/script/battlegame-index.js?v=<?= filemtime(__DIR__ . '/script/battlegame-index.js') ?>"></script>
+<?php bgl_addons('library') ?>

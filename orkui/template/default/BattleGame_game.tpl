@@ -149,6 +149,7 @@ $paramText = static function (array $objective) use ($cat) {
 	}
 	return $out;
 };
+$bglCtx = ['game' => $g, 'uid' => (int) ($BglUid ?? 0), 'slug' => $BglConfig['game']['slug'] ?? null];
 $sections = ['flavor' => 'Flavor', 'description' => 'Overview', 'setup' => 'Setup', 'rules' => 'Rules', 'win' => 'Winning', 'reeve' => 'For the reeve', 'safety' => 'Safety', 'balance' => 'Balance'];
 ?>
 	<article class="bgl-game">
@@ -208,11 +209,13 @@ if ($hold !== null) :
 <?php if (!empty($g['can_restore'])) : ?>
 				<button type="button" class="bgl-btn" id="bgl-restore"><i class="fas fa-undo" aria-hidden="true"></i> Restore</button>
 <?php endif; ?>
+<?php bgl_slot('game_view_actions', $bglCtx) ?>
 				<button type="button" class="bgl-btn" id="bgl-print"><i class="fas fa-print" aria-hidden="true"></i> Print</button>
 			</div>
 <?php if ((int) ($g['play_count'] ?? 0) > 0) : ?>
 			<p class="bgl-hint" id="bgl-play-count">Played <?= (int) $g['play_count'] === 1 ? 'once' : (int) $g['play_count'] . ' times' ?> at parks.</p>
 <?php endif; ?>
+<?php bgl_slot('game_view_stats', $bglCtx) ?>
 			<div class="bgl-play" id="bgl-play" hidden></div>
 		</header>
 
@@ -271,6 +274,7 @@ if ($hold !== null) :
 			<span class="bgl-credit"><?= $h($lab('CREDIT_ROLES', $c['role'])) ?>: <?= $h($who) ?></span>
 <?php endforeach; ?>
 		</p>
+<?php bgl_slot('game_view_credit', $bglCtx) ?>
 
 <?php if ($modeLabels || $purposeLabels || $g['tags']) : ?>
 		<ul class="bgl-chips">
@@ -280,6 +284,7 @@ if ($hold !== null) :
 		</ul>
 <?php endif; ?>
 
+<?php bgl_slot('game_view_top', $bglCtx) ?>
 <?php if (preg_match('#^https?://#i', (string) $core['rules_url'])) : ?>
 		<p class="bgl-rules-link">Rules: <a class="bgl-ext" href="<?= $h($core['rules_url']) ?>" rel="noopener nofollow ugc"><?= $h($core['rules_url']) ?></a></p>
 <?php endif; ?>
@@ -368,6 +373,7 @@ if ($hold !== null) :
 		</section>
 <?php endif; ?>
 
+<?php bgl_slot('game_view_props', $bglCtx) ?>
 <?php if ($g['objects']) : ?>
 		<section class="bgl-section"><h2>Game objects</h2>
 			<ul class="bgl-rows">
@@ -424,6 +430,7 @@ if ($hold !== null) :
 		</section>
 <?php endif; ?>
 
+<?php bgl_slot('game_view_notes', $bglCtx) ?>
 		<div class="bgl-layouts" id="bgl-layouts"></div>
 
 <?php if (!empty($g['can_edit']) || !empty($g['can_moderate']) || !empty($g['can_release']) || !empty($g['can_remove']) || !empty($g['can_restore'])) : ?>
@@ -449,3 +456,4 @@ if ($hold !== null) :
 <?php endforeach; ?>
 <script src="<?= HTTP_TEMPLATE ?>default/script/battlegame-layouts.js?v=<?= filemtime(__DIR__ . '/script/battlegame-layouts.js') ?>"></script>
 <?php endif; ?>
+<?php bgl_addons('game_view') ?>

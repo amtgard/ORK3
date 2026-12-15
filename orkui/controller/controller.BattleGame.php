@@ -24,6 +24,7 @@ class Controller_BattleGame extends Controller
         parent::__construct($call, $id);
         $this->load_model('BattleGame');
         $this->data['BglEnabled'] = $this->BattleGame->enabled();
+        $this->data['BglUid']     = $this->uid();   // for the creative-addition slots (README D67)
         // Only signed-in visitors can mutate, so only they get a token (and a session).
         if ($this->uid() > 0) {
             $this->data['BattleGameCsrf'] = $this->BattleGame->csrf_token();

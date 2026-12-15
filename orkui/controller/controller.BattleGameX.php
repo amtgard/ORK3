@@ -1,0 +1,93 @@
+<?php
+
+/**
+ * Controller_BattleGameX — the creative additions' pages (phase 9, spec 17).
+ *
+ * Route=BattleGameX/<route>/...  Each route belongs to one addition (ROUTES) and starts with requireFeature('<name>'): with the
+ * addition off, or the library off, the page is "Not found." and never indexed (README 11.2: there is no standard not-found page).
+ * One delimited method group per addition ("---- CA-nn ... ---- end CA-nn ----"); cutting an addition deletes its group and its
+ * ROUTES line. Never name a route `view` (it would override Controller::view(), the page renderer).
+ */
+class Controller_BattleGameX extends Controller
+{
+    /** route => feature */
+    public const ROUTES = [
+        // ---- CA-01 card ----
+        // ---- end CA-01 ----
+        // ---- CA-04 runner ----
+        // ---- end CA-04 ----
+        // ---- CA-05 plan ----
+        // ---- end CA-05 ----
+    ];
+
+    public function __construct($call = null, $id = null)
+    {
+        parent::__construct($call, $id);   // loads Model_BattleGameX as $this->BattleGameX
+        $this->load_model('BattleGame');
+        $this->data['BglEnabled'] = $this->BattleGame->enabled();
+        $this->data['BglUid']     = $this->uid();
+        if ($this->uid() > 0) {
+            $this->data['BattleGameCsrf'] = $this->BattleGame->csrf_token();
+        }
+    }
+
+    // -----------------------------------------------------------------------
+    // Helpers (private: Controller::__call swallows a route to any of them)
+    // -----------------------------------------------------------------------
+
+    private function uid(): int
+    {
+        return isset($this->session->user_id) ? (int) $this->session->user_id : 0;
+    }
+
+    /** The theme echoes page_title unescaped and ucwords()es it; a game title is user input (README 5.8). */
+    private function setPageTitle(string $title): void
+    {
+        $this->data['page_title']          = htmlspecialchars($title, ENT_QUOTES, 'UTF-8');
+        $this->data['page_title_verbatim'] = true;
+    }
+
+    /** True when the addition and the library are on. Otherwise the page becomes "Not found." and false is returned. */
+    private function requireFeature(string $feature): bool
+    {
+        if ($this->BattleGame->enabled() && $this->BattleGameX->on($feature)) {
+            return true;
+        }
+        $this->template         = 'BattleGameX_notfound.tpl';
+        $this->data['Error']    = 'Not found.';
+        $this->data['no_index'] = true;
+        $this->setPageTitle('Not found');
+        return false;
+    }
+
+    /** A game the viewer cannot see is answered exactly as a missing one. */
+    private function notFound(string $what = 'Battle game not found.'): void
+    {
+        $this->template         = 'BattleGameX_notfound.tpl';
+        $this->data['Error']    = $what;
+        $this->data['no_index'] = true;
+        $this->setPageTitle('Not found');
+    }
+
+    /** The leading digits of `12` or `12/anything`; 0 when there are none. */
+    private static function idParam($p): int
+    {
+        return (int) strtok((string) $p, '/');
+    }
+
+    /** `s/{slug}` -> the 16-character share slug, else null. */
+    private static function slugParam($p): ?string
+    {
+        $parts = explode('/', trim((string) $p, '/'));
+        return count($parts) === 2 && $parts[0] === 's' && preg_match('/^[a-z0-9]{16}$/', $parts[1]) ? $parts[1] : null;
+    }
+
+    // ---- CA-01 card ----
+    // ---- end CA-01 ----
+
+    // ---- CA-04 runner ----
+    // ---- end CA-04 ----
+
+    // ---- CA-05 plan ----
+    // ---- end CA-05 ----
+}

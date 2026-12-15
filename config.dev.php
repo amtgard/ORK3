@@ -191,3 +191,17 @@ define('IDP_CLIENT_SECRET', 'tt8TTMfSkVUf9fwCdmi8b6G6BCnwVUgB');
 
 // Survey edit links (see config.dist.php). Dev-only value.
 define('SURVEY_EDIT_SECRET', getenv('SURVEY_EDIT_SECRET') ?: 'dev-only-survey-edit-secret-0123456789abcdef');
+
+// Battle game library creative additions (see config.dist.php): on here so they can be built and tested. Set the environment
+// variable BGL_CA_OFF=1 to run the same code with every one of them off (the suites are run both ways).
+$bglCaOn = getenv('BGL_CA_OFF') !== '1';
+define('BGL_CA_CARD', $bglCaOn);
+define('BGL_CA_NARRATE', $bglCaOn);
+define('BGL_CA_RANDOM', $bglCaOn);
+define('BGL_CA_RUNNER', $bglCaOn);
+define('BGL_CA_PLAN', $bglCaOn);
+define('BGL_CA_COLLECTIONS', $bglCaOn);
+define('BGL_CA_FEEDBACK', $bglCaOn);
+define('BGL_CA_HINTS', $bglCaOn);
+define('BGL_CA_KIT', $bglCaOn);
+define('BGL_CA_EXPORT', $bglCaOn);

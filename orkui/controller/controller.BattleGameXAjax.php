@@ -1,0 +1,128 @@
+<?php
+
+/**
+ * Controller_BattleGameXAjax — JSON endpoints of the creative additions (phase 9). Same contract as BattleGameAjax
+ * (README 5.4): {status:0, ...} success, {status:1, error} bad request or not available, {status:3, error, csrf?} bad token,
+ * {status:5, error} login required; keys lower snake_case.
+ *
+ * An action that is not in ACTIONS, or whose addition is off, or while the library is off, answers {status:1, error:'Not available.'}
+ * before anything else runs. Every action but the read-only ones (CSRF_EXEMPT) needs the session token in X-CSRF-Token; the domain
+ * methods trust the uid they are given, so this controller passes the SESSION user, never one from the request.
+ * One delimited method group per addition; cutting one deletes its group and its ACTIONS lines.
+ */
+class Controller_BattleGameXAjax extends Controller
+{
+    /** action => feature. Anything not listed answers 'Not available.' */
+    public const ACTIONS = [
+        // ---- CA-04 runner ----
+        // ---- end CA-04 ----
+        // ---- CA-05 plan ----
+        // ---- end CA-05 ----
+    ];
+
+    /** Read-only actions, exempt from the CSRF check. BattleGameFeaturesTest pins this list. */
+    public const CSRF_EXEMPT = [
+        // ---- CA-05 plan ----
+        // ---- end CA-05 ----
+    ];
+
+    public function __construct($call = null, $id = null)
+    {
+        parent::__construct($call, $id);   // loads Model_BattleGameX as $this->BattleGameX
+        $this->load_model('BattleGame');
+        $body = $this->gate(strtolower((string) $this->method), $this->sessionUid(), $_SERVER['HTTP_X_CSRF_TOKEN'] ?? null, $this->BattleGame->csrf_current());
+        if ($body !== null) {
+            $this->jsonOut($body);
+        }
+    }
+
+    // -----------------------------------------------------------------------
+    // Helpers (private: Controller::__call swallows a route to any of them)
+    // -----------------------------------------------------------------------
+
+    private function jsonOut($data)
+    {
+        header('Content-Type: application/json');
+        echo json_encode($data);
+        exit;
+    }
+
+    private function sessionUid(): int
+    {
+        return isset($this->session->user_id) ? max(0, (int) $this->session->user_id) : 0;
+    }
+
+    private function requireLogin(): int
+    {
+        $uid = $this->sessionUid();
+        if ($uid <= 0) {
+            $this->jsonOut(['status' => 5, 'error' => 'Not logged in.']);
+        }
+        return $uid;
+    }
+
+    /**
+     * The gate as plain values: null means carry on, an array is the body to send. Off or unknown is "Not available."; then the CSRF
+     * decision exactly as BattleGameAjax makes it (a signed-out caller of a non-exempt action passes and gets status 5 from requireLogin()).
+     */
+    private function gate(string $action, int $uid, ?string $header, string $token): ?array
+    {
+        $feature = self::ACTIONS[$action] ?? null;
+        if ($feature === null || !$this->BattleGame->enabled() || !$this->BattleGameX->on($feature)) {
+            return ['status' => 1, 'error' => 'Not available.'];
+        }
+        if (in_array($action, self::CSRF_EXEMPT, true) || $uid <= 0) {
+            return null;
+        }
+        if ($token !== '' && is_string($header) && hash_equals($token, $header)) {
+            return null;
+        }
+        return ['status' => 3, 'csrf' => true, 'error' => 'Your security token expired. Reload the page and try again.'];
+    }
+
+    /** A domain envelope as the wire body: Status and Error first, every other top-level key snake_cased. */
+    private function wireFromDomain(array $r): array
+    {
+        $status = (int) ($r['Status'] ?? 1);
+        $out    = ['status' => $status];
+        if ($status !== 0) {
+            $out['error'] = (string) ($r['Error'] ?? 'Request failed.');
+        }
+        foreach ($r as $k => $v) {
+            if ($k === 'Status' || $k === 'Error') {
+                continue;
+            }
+            $out[strtolower((string) preg_replace('/(?<!^)[A-Z]/', '_$0', (string) $k))] = $v;
+        }
+        return $out;
+    }
+
+    /** A posted JSON string as an array, capped before json_decode. Over the cap or not JSON ends the request. */
+    private function jsonField(string $key, int $maxBytes): array
+    {
+        $raw = $_POST[$key] ?? null;
+        if ($raw === null || $raw === '') {
+            return [];
+        }
+        if (!is_string($raw) || strlen($raw) > $maxBytes) {
+            $this->jsonOut(['status' => 1, 'error' => 'Bad request.']);
+        }
+        $decoded = json_decode($raw, true, 12);
+        if (!is_array($decoded)) {
+            $this->jsonOut(['status' => 1, 'error' => 'Bad request.']);
+        }
+        return $decoded;
+    }
+
+    private function textField(string $name, int $max = 2000): string
+    {
+        $raw = $_POST[$name] ?? '';
+        return is_string($raw) ? mb_substr($raw, 0, $max) : '';
+    }
+
+    // ---- CA-04 runner ----
+    // ---- end CA-04 ----
+
+    // ---- CA-05 plan ----
+    // ---- end CA-05 ----
+}

@@ -1,0 +1,184 @@
+<?php
+
+declare(strict_types=1);
+
+use PHPUnit\Framework\TestCase;
+
+/**
+ * Phase 9: every creative addition can be cut. This is the cut-test scaffold: a manifest per addition (its own files and the
+ * names that must not leak), a one-way dependency scan over the whole tree, and a simulated cut (the delimited blocks of the shared
+ * files removed, every shared PHP file still lints). Each CA task adds its entry to ADDITIONS in the same commit.
+ *
+ * The files of this test and of the other frame tests are exempt from the scan (they name the additions on purpose).
+ */
+final class BattleGameFeaturesCutTest extends TestCase
+{
+    /** The shared frame: its files may name every addition (each only inside that addition's delimited block). */
+    private const SHARED = [
+        'system/lib/ork3/class.BattleGameFeatures.php',
+        'orkui/controller/controller.BattleGameX.php',
+        'orkui/controller/controller.BattleGameXAjax.php',
+        'orkui/model/model.BattleGameX.php',
+    ];
+
+    /** Frame-only files that may mention the frame by name without being an addition. */
+    private const FRAME_FILES = [
+        'orkui/template/default/BattleGameX_notfound.tpl',
+        'orkui/template/default/script/battlegame-x-slots.js',
+    ];
+
+    /**
+     * name => id, own files (relative to the repo, glob allowed), and symbols that must appear nowhere outside those files and the
+     * addition's own delimited blocks in the shared files.
+     */
+    private const ADDITIONS = [
+    ];
+
+    private static function root(): string
+    {
+        return dirname(__DIR__, 2) . '/';
+    }
+
+    /** @return list<string> every source file the scan covers, relative to the root */
+    private static function sources(): array
+    {
+        $out = [];
+        foreach (['system/lib/ork3', 'orkui', 'tests/Unit', 'tests/Integration', 'tests/js', 'tests/Support', 'tests/e2e'] as $dir) {
+            if (!is_dir(self::root() . $dir)) {
+                continue;
+            }
+            $it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator(self::root() . $dir, FilesystemIterator::SKIP_DOTS));
+            foreach ($it as $f) {
+                if ($f->isFile() && preg_match('/\.(php|tpl|js|css|ts)$/', $f->getFilename())) {
+                    $out[] = substr($f->getPathname(), strlen(self::root()));
+                }
+            }
+        }
+        sort($out);
+        return $out;
+    }
+
+    private static function expand(array $patterns): array
+    {
+        $files = [];
+        foreach ($patterns as $p) {
+            foreach (glob(self::root() . $p) ?: [] as $f) {
+                $files[] = substr($f, strlen(self::root()));
+            }
+        }
+        return $files;
+    }
+
+    /** The shared file with one addition's delimited blocks removed. */
+    private static function withoutBlock(string $src, string $id): string
+    {
+        return (string) preg_replace('~[ \t]*// ---- ' . preg_quote($id, '~') . ' [^\n]*\n.*?[ \t]*// ---- end ' . preg_quote($id, '~') . ' ----\n~s', '', $src);
+    }
+
+    private static function lints(string $code): bool
+    {
+        $p = proc_open([PHP_BINARY, '-l'], [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
+        fwrite($pipes[0], $code);
+        fclose($pipes[0]);
+        stream_get_contents($pipes[1]);
+        stream_get_contents($pipes[2]);
+        fclose($pipes[1]);
+        fclose($pipes[2]);
+        return proc_close($p) === 0;
+    }
+
+    private function exempt(string $rel): bool
+    {
+        return in_array($rel, self::SHARED, true) || in_array($rel, self::FRAME_FILES, true)
+            || preg_match('#^tests/(Unit|Integration)/BattleGameFeatures[A-Za-z]*Test\.php$#', $rel)
+            || preg_match('#^tests/(Unit|Integration)/BattleGameX[A-Za-z]+Test\.php$#', $rel)
+            || preg_match('#^tests/js/battlegame-x-[a-z-]+\.test\.js$#', $rel);
+    }
+
+    public function testTheSharedFilesHaveBalancedDelimitedBlocks(): void
+    {
+        foreach (self::SHARED as $rel) {
+            $src = (string) file_get_contents(self::root() . $rel);
+            preg_match_all('~// ---- (CA-\d\d) [a-z]+ ----~', $src, $open);
+            preg_match_all('~// ---- end (CA-\d\d) ----~', $src, $close);
+            $this->assertSame($open[1], $close[1], "$rel: every block opens and closes in the same order");
+        }
+    }
+
+    public function testNothingOutsideTheFrameAndAnAdditionsOwnFilesNamesTheFrame(): void
+    {
+        $own = [];
+        foreach (self::ADDITIONS as $a) {
+            $own = array_merge($own, self::expand($a['files']));
+        }
+        foreach (self::sources() as $rel) {
+            if ($this->exempt($rel) || in_array($rel, $own, true)) {
+                continue;
+            }
+            $src = (string) file_get_contents(self::root() . $rel);
+            // Comments may explain the seam; code may not use it, except the two named seams below.
+            $code = preg_replace('~^\s*(//|\*|/\*).*$~m', '', $src);
+            if ($rel === 'system/lib/ork3/class.BattleGame.php') {
+                $lines = array_filter(explode("\n", $code), static fn($l) => preg_match('/BattleGameFeatures|BattleGameX|BGL_CA_/', $l) === 1);
+                $this->assertCount(1, $lines, 'the one seam in the core domain: addonScripts()');
+                $this->assertStringContainsString("class_exists('BattleGameFeatures', false) ? BattleGameFeatures::clientAddons(\$page) : []", $code);
+                continue;
+            }
+            if (preg_match('#^config\.#', $rel) || preg_match('#^docs/#', $rel)) {
+                continue;
+            }
+            // Core templates: only the two helper calls.
+            if (preg_match('#^orkui/template/default/BattleGame_[a-z]+\.tpl$#', $rel)) {
+                $stripped = preg_replace('/<\?php bgl_(slot|addons)\([^\n]*\) \?>\n/', '', $code);
+                $this->assertDoesNotMatchRegularExpression('/BattleGameX|BGL_CA_|BattleGameFeatures|bgl_slot|bgl_addons/', $stripped, $rel);
+                continue;
+            }
+            $this->assertDoesNotMatchRegularExpression('/BattleGameX|BGL_CA_|BattleGameFeatures|bgl_slot|bgl_addons/', $code, "$rel names the creative frame");
+        }
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('additions')]
+    public function testAnAdditionCanBeCut(string $name): void
+    {
+        if ($name === '') {
+            $this->markTestSkipped('No addition registered yet.');
+        }
+        $a = self::ADDITIONS[$name];
+        foreach (self::expand($a['files']) as $f) {
+            $this->assertFileExists(self::root() . $f);
+        }
+        $this->assertNotSame([], self::expand($a['files']), "$name has files");
+        $own = self::expand($a['files']);
+        // 1. Cutting its blocks leaves every shared PHP file valid.
+        foreach (self::SHARED as $rel) {
+            if (substr($rel, -4) !== '.php') {
+                continue;
+            }
+            $cut = self::withoutBlock((string) file_get_contents(self::root() . $rel), $a['id']);
+            $this->assertTrue(self::lints($cut), "$rel still lints with {$a['id']} cut");
+        }
+        // 2. After the cut, nothing that stays names the addition.
+        $pattern = '/\b(' . implode('|', array_map('preg_quote', $a['symbols'])) . ')\b/';
+        foreach (self::sources() as $rel) {
+            if (in_array($rel, $own, true) || preg_match('#^tests/(Unit|Integration)/BattleGameFeatures[A-Za-z]*Test\.php$#', $rel)) {
+                continue;
+            }
+            $src = (string) file_get_contents(self::root() . $rel);
+            if (in_array($rel, self::SHARED, true)) {
+                $src = self::withoutBlock($src, $a['id']);
+            }
+            $this->assertDoesNotMatchRegularExpression($pattern, $src, "$rel still names {$a['id']} after the cut");
+        }
+        // 3. Its own tests are in its own files (so deleting it deletes them).
+        $this->assertNotSame([], array_filter($own, static fn($f) => str_starts_with($f, 'tests/')), "$name has its own tests");
+    }
+
+    public static function additions(): array
+    {
+        $out = [];
+        foreach (array_keys(self::ADDITIONS) as $n) {
+            $out[$n] = [$n];
+        }
+        return $out ?: ['none yet' => ['']];
+    }
+}

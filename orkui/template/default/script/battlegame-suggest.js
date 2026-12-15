@@ -145,17 +145,25 @@
     var BglSlots = root && root.BglSlots && typeof root.BglSlots.register === 'function' && typeof root.BglSlots.render === 'function' ? root.BglSlots : makeSlots();
     if (root && root.BglSlots !== BglSlots) root.BglSlots = BglSlots;
 
-    /** A script address the panel may load: a path or a same-site relative address, never a scheme or protocol-relative. */
-    function safeAddonSrc(src) {
-        return typeof src === 'string' && src.length > 0 && src.length < 300 && !/^[a-z][a-z0-9+.-]*:/i.test(src) && src.indexOf('//') !== 0 && !/[\s"'<>\\]/.test(src);
+    /**
+     * A script address the panel may load: a path, a relative address, or an absolute address on this site's own origin
+     * (HTTP_TEMPLATE is absolute). Never another origin, a protocol-relative address, or a javascript:/data: scheme.
+     */
+    function safeAddonSrc(src, origin) {
+        if (typeof src !== 'string' || src.length === 0 || src.length > 300 || /[\s"'<>\\]/.test(src) || src.indexOf('//') === 0) return false;
+        if (/^[a-z][a-z0-9+.-]*:/i.test(src)) {
+            return typeof origin === 'string' && /^https?:\/\//i.test(origin) && src.indexOf(origin + '/') === 0;
+        }
+        return true;
     }
 
     var addonLoaded = {};
     /** Load each add-on script once (by address); `done` runs when every new one has loaded or failed. Returns how many were started. */
     function loadAddons(doc, list, done) {
         var seen = {};
+        var origin = root && root.location && root.location.origin;
         var todo = (Array.isArray(list) ? list : []).filter(function (a) {
-            if (!a || !safeAddonSrc(a.src) || addonLoaded[a.src] || seen[a.src]) return false;
+            if (!a || !safeAddonSrc(a.src, origin) || addonLoaded[a.src] || seen[a.src]) return false;
             seen[a.src] = true;
             return true;
         });
@@ -168,7 +176,7 @@
             function fin() { left--; if (left === 0 && done) done(); }
             sc.onload = fin; sc.onerror = fin;
             (doc.head || doc.documentElement).appendChild(sc);
-            if (a.css && safeAddonSrc(a.css)) {
+            if (a.css && safeAddonSrc(a.css, origin)) {
                 var l = doc.createElement('link'); l.rel = 'stylesheet'; l.href = a.css; (doc.head || doc.documentElement).appendChild(l);
             }
         });
