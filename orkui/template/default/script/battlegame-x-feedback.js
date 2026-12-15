@@ -2,8 +2,8 @@
  * CA-07 after-game feedback: four optional taps right after "We played this" (worked well / fine / not again, balanced / one-sided,
  * about how many minutes, a private note). Two places:
  *   - the suggestions panel: the client slot play_logged (ctx.play_id), with the csrf token the panel already holds;
- *   - the game page, which has no such slot: this script notices a successful BattleGameAjax/play_log answer on the page's own fetch
- *     and draws the taps under the "We played this" bar (the wire answer carries play_id).
+ *   - the game page: battlegame-view.js calls the same slot after its play_log succeeds, with ctx.uir and ctx.csrf, and the taps are
+ *     drawn under the "We played this" bar. (There used to be a wrap of window.fetch here; the slot replaced it, review M6.)
  * Every tap saves the whole entry to BattleGameXAjax/feedback_save; the note is private (only its writer ever reads it back).
  * Every server string goes in with textContent. Pure helpers are exported for node tests.
  */
@@ -39,9 +39,6 @@
         var m = String(state.minutes || '').replace(/[^0-9]/g, '');
         return { play_id: playId, verdict: state.verdict, balanced: state.balanced, minutes: m, note: String(state.note || '').slice(0, 200) };
     }
-    /** True when a fetch URL is the library's play_log call. */
-    function isPlayLog(url) { return typeof url === 'string' && /BattleGameAjax\/play_log(\?|$)/.test(url); }
-
     // ------------------------------------------------------------------ plumbing
 
     function el(doc, tag, cls, text) {
@@ -112,38 +109,22 @@
     // ------------------------------------------------------------------ wiring
 
     function start(win) {
-        var doc = win.document;
-        // The suggestions panel: the slot, with the token the panel last held.
+        // The suggestions panel offers the token in its filter and row slots; the game page passes ctx.uir and ctx.csrf itself.
         var csrf = '';
         if (win.BglSlots && typeof win.BglSlots.register === 'function') {
             var keep = function (ctx) { if (ctx && ctx.data && ctx.data.csrf) csrf = ctx.data.csrf; };
             win.BglSlots.register('suggest_filters', keep);
             win.BglSlots.register('suggest_row_actions', keep);
             win.BglSlots.register('play_logged', function (ctx, host) {
-                if (!ctx || !ctx.play_id || !csrf) return;
+                if (!ctx || !ctx.play_id || !host) return;
+                var token = ctx.csrf || csrf;
+                if (!token) return;
                 var panel = host.closest ? host.closest('[data-base]') : null;
-                renderTaps(win, { uir: panel ? panel.getAttribute('data-base') : '', csrf: csrf }, ctx.play_id, host);
+                var uir = ctx.uir || (panel ? panel.getAttribute('data-base') : '');
+                renderTaps(win, { uir: uir, csrf: token }, ctx.play_id, host);
             });
-        }
-        // The game page: watch the page's own play_log call.
-        var cfg = win.BglConfig || {};
-        var bar = doc.getElementById('bgl-play');
-        if (bar && cfg.uir && typeof win.fetch === 'function') {
-            var orig = win.fetch;
-            win.fetch = function (input) {
-                var url = typeof input === 'string' ? input : (input && input.url);
-                var p = orig.apply(this, arguments);
-                if (isPlayLog(url)) {
-                    p.then(function (resp) {
-                        return resp.clone().json().then(function (j) {
-                            if (j && j.status === 0 && j.play_id) renderTaps(win, { uir: cfg.uir, csrf: cfg.csrf }, j.play_id, bar);
-                        });
-                    }).catch(function () { /* the page's own handler deals with a failure */ });
-                }
-                return p;
-            };
         }
     }
 
-    return { blank: blank, toggle: toggle, fromServer: fromServer, payload: payload, isPlayLog: isPlayLog, start: start };
+    return { blank: blank, toggle: toggle, fromServer: fromServer, payload: payload, start: start };
 }));

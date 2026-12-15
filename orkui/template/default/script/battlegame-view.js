@@ -226,6 +226,10 @@
                     go.disabled = false;
                     if (res.status === 0) {
                         msg.textContent = res.existing ? 'Already logged for that day.' : 'Logged.';
+                        // The slot is a no-op unless an addition registered for it (no registry, no addition: nothing happens).
+                        if (res.play_id && window.BglSlots && typeof window.BglSlots.render === 'function') {
+                            window.BglSlots.render('play_logged', { play_id: res.play_id, game: game, park_id: sel.value, date: day.value, uir: cfg.uir, csrf: cfg.csrf || '' }, playBox);
+                        }
                     } else if (res.csrf) {
                         msg.textContent = 'Your session expired. Reload the page and try again.';
                     } else {

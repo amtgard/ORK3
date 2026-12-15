@@ -29,10 +29,18 @@ test('fromServer fills a blank entry and tolerates null', () => {
     assert.deepStrictEqual(F.fromServer({ verdict: 'fine', balanced: null, minutes: 30, note: 'n' }), { verdict: 'fine', balanced: '', minutes: '30', note: 'n' });
 });
 
-test('isPlayLog matches only the library play_log call', () => {
-    assert.ok(F.isPlayLog('/ork/BattleGameAjax/play_log'));
-    assert.ok(F.isPlayLog('/ork/index.php?Route=BattleGameAjax/play_log'));
-    assert.strictEqual(F.isPlayLog('/ork/BattleGameAjax/play_undo'), false);
-    assert.strictEqual(F.isPlayLog('/ork/BattleGameXAjax/play_log'), false);
-    assert.strictEqual(F.isPlayLog(undefined), false);
+test('the game page uses the play_logged slot and nothing wraps fetch (review M6)', () => {
+    const handlers = {};
+    const fetchBefore = () => 'original';
+    const win = { document: {}, fetch: fetchBefore, BglConfig: { uir: '/ork/', csrf: 't' }, BglSlots: { register: (n, fn) => { handlers[n] = fn; } } };
+    F.start(win);
+    assert.strictEqual(win.fetch, fetchBefore, 'window.fetch is left alone');
+    assert.strictEqual(typeof handlers.play_logged, 'function');
+    assert.strictEqual(F.isPlayLog, undefined);
+    let touched = 0;
+    const host = { appendChild() { touched++; }, querySelector() { return null; } };
+    handlers.play_logged({ play_id: 4 }, host);
+    handlers.play_logged({ csrf: 't' }, host);
+    assert.strictEqual(touched, 0, 'no token or no play id: nothing is drawn');
 });
+
