@@ -7,7 +7,7 @@
  * a label of "<script>alert(1)</script>" comes out as &lt;script&gt;. No foreignObject, no scripts, no
  * external references (href only to #bgm- ids the renderer defines).
  *
- * Files are named field-<id>-v<version>.svg|png. True-scale tiled print is phase 6; this prints to fit one page.
+ * Files are named field-<id>-v<version>.svg|png (layout-<id>.svg|png for a layout). print() fits one page; printTrueScale() tiles at 1 in = N ft.
  */
 (function (root, factory) {
     if (typeof module === 'object' && module.exports) module.exports = factory(require('./bgm-core.js'), require('./bgm-render.js'));
@@ -178,5 +178,81 @@
         window.print();
     }
 
-    return { toSvgString: toSvgString, exportVnode: exportVnode, svgString: svgString, svgBlob: svgBlob, pngBlob: pngBlob, pngSize: pngSize, downloadSvg: downloadSvg, downloadPng: downloadPng, print: print, fileName: fileName, esc: esc, MAX_SIDE: MAX_SIDE, MAX_AREA: MAX_AREA };
+    // ------------------------------------------------------------------ true-scale tiled print (phase 6)
+
+    var PAGE = { w: 7.5, h: 10 };   // printable inches of a Letter or A4 sheet with margins
+
+    /**
+     * Cut a grid of gridW x gridH cells into page-sized tiles at ftPerInch. Pure. A page shows pageIn * ftPerInch / cell_ft cells
+     * each way; neighbouring tiles overlap by overlapIn inches so the sheets can be lined up and taped.
+     * Returns [{col, row, x, y, w, h}] in cell units (w and h are cut short at the grid edge), row by row.
+     */
+    function tiles(gridW, gridH, ftPerInch, page, overlapIn) {
+        page = page || PAGE;
+        overlapIn = overlapIn === undefined ? 0.25 : overlapIn;
+        var cell = Core.catalog().cell_ft;
+        var pw = page.w * ftPerInch / cell, ph = page.h * ftPerInch / cell, ov = overlapIn * ftPerInch / cell;
+        var sw = Math.max(pw - ov, 0.5), sh = Math.max(ph - ov, 0.5);
+        var cols = gridW <= pw + 1e-9 ? 1 : 1 + Math.ceil((gridW - pw) / sw - 1e-9);
+        var rows = gridH <= ph + 1e-9 ? 1 : 1 + Math.ceil((gridH - ph) / sh - 1e-9);
+        var out = [];
+        for (var r = 0; r < rows; r++) {
+            for (var c = 0; c < cols; c++) {
+                var x = c * sw, y = r * sh;
+                out.push({ col: c, row: r, x: round4(x), y: round4(y), w: round4(Math.min(pw, gridW - x)), h: round4(Math.min(ph, gridH - y)) });
+            }
+        }
+        return out;
+    }
+    function round4(v) { return Math.round(v * 10000) / 10000; }
+
+    /** One vnode per sheet: the map cut to its tile, sized in inches, with corner marks and a "page c, r of C x R" caption. */
+    function tileVnodes(input, ftPerInch, page, overlapIn) {
+        var isLayout = !!input.layout;
+        var doc = isLayout ? input.layout : input.field;
+        var list = tiles(doc.grid.w, doc.grid.h, ftPerInch, page, overlapIn);
+        var cols = list.reduce(function (m, t) { return Math.max(m, t.col + 1); }, 0), rows = list.reduce(function (m, t) { return Math.max(m, t.row + 1); }, 0);
+        var cell = Core.catalog().cell_ft;
+        return list.map(function (t) {
+            var map = R.render(isLayout ? { layout: doc, base: input.base || null, game: input.game || {} } : { field: doc },
+                { mode: 'export', palette: 'print', showGrid: true, crop: false, scaleBar: false, omitUi: true });
+            var kids = map.children.slice();
+            var m = 0.4;
+            [[t.x, t.y, 1, 1], [t.x + t.w, t.y, -1, 1], [t.x, t.y + t.h, 1, -1], [t.x + t.w, t.y + t.h, -1, -1]].forEach(function (c) {
+                kids.push(n('path', { d: 'M' + (c[0] + c[2] * m) + ' ' + c[1] + 'L' + c[0] + ' ' + c[1] + 'L' + c[0] + ' ' + (c[1] + c[3] * m), fill: 'none', stroke: '#000000', 'stroke-width': 1, 'vector-effect': 'non-scaling-stroke' }));
+            });
+            kids.push(n('text', { x: t.x + 0.4, y: t.y + t.h - 0.5, 'font-size': 0.7, fill: '#000000' }, [], 'Page ' + (t.col + 1) + ', ' + (t.row + 1) + ' of ' + cols + ' x ' + rows + '. 1 in = ' + ftPerInch + ' ft'));
+            return n('svg', {
+                viewBox: t.x + ' ' + t.y + ' ' + t.w + ' ' + t.h, preserveAspectRatio: 'xMinYMin meet', 'class': 'bgm-svg bgm-print', role: 'img',
+                'font-family': 'Helvetica, Arial, sans-serif', 'aria-label': 'Page ' + (t.col + 1) + ', ' + (t.row + 1) + ' of ' + cols + ' x ' + rows,
+                'data-inches-w': round4(t.w * cell / ftPerInch), 'data-inches-h': round4(t.h * cell / ftPerInch)
+            }, kids);
+        });
+    }
+
+    /** Print the map one sheet per tile at 1 in = ftPerInch ft (the page.css makes every sheet its own printed page). */
+    function printTrueScale(input, ftPerInch) {
+        var holder = document.createElement('div');
+        holder.className = 'bgm-print-sheet bgm-print-tiles';
+        tileVnodes(input, ftPerInch).forEach(function (v) {
+            var sheet = document.createElement('div');
+            sheet.className = 'bgm-print-page';
+            var svg = R.mount(v, document);
+            svg.setAttribute('width', v.attrs['data-inches-w'] + 'in');
+            svg.setAttribute('height', v.attrs['data-inches-h'] + 'in');
+            sheet.appendChild(svg);
+            holder.appendChild(sheet);
+        });
+        document.body.appendChild(holder);
+        document.documentElement.classList.add('bgm-printing');
+        var done = function () {
+            window.removeEventListener('afterprint', done);
+            document.documentElement.classList.remove('bgm-printing');
+            if (holder.parentNode) holder.parentNode.removeChild(holder);
+        };
+        window.addEventListener('afterprint', done);
+        window.print();
+    }
+
+    return { tiles: tiles, tileVnodes: tileVnodes, printTrueScale: printTrueScale, PAGE: PAGE, toSvgString: toSvgString, exportVnode: exportVnode, svgString: svgString, svgBlob: svgBlob, pngBlob: pngBlob, pngSize: pngSize, downloadSvg: downloadSvg, downloadPng: downloadPng, print: print, fileName: fileName, esc: esc, MAX_SIDE: MAX_SIDE, MAX_AREA: MAX_AREA };
 });

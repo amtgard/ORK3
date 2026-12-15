@@ -194,6 +194,8 @@ html[data-theme="dark"] .bgm-sw { background: #232a31; } html[data-theme="dark"]
 	html.bgm-printing .bgm-print-sheet { display: block !important; padding: 0; }
 	html.bgm-printing .bgm-print-sheet svg { width: 100%; height: auto; max-height: 96vh; }
 	html.bgm-printing body { background: #fff !important; margin: 0 !important; }
+	html.bgm-printing .bgm-print-tiles .bgm-print-page { page-break-after: always; break-after: page; }
+	html.bgm-printing .bgm-print-tiles .bgm-print-page svg { width: auto; height: auto; max-height: none; }
 }
 
 /* ---- The read-only field page ---- */
@@ -228,3 +230,11 @@ html[data-theme="dark"] .bgm-sw { background: #232a31; } html[data-theme="dark"]
 .bgm-siteconflicts { margin-bottom: 8px; }
 .bgm-base-dim { pointer-events: none; }
 .bgm-mark-text { pointer-events: none; user-select: none; }
+/* The element rule above beats presentation attributes, so a layout's walls carry their look as classes too (exports use the attributes). */
+.bgm-el.bgm-lt-wall { stroke: #333333; stroke-width: 3.5; }
+.bgm-el.bgm-lt-boundary { stroke: #b3261e; stroke-width: 2.2; stroke-dasharray: 8 5; }
+.bgm-el.bgm-lt-gate { stroke: #1f5fa8; stroke-width: 3; stroke-dasharray: 5 3; }
+.bgm-el.bgm-lt-barricade { stroke: #6b4a2a; stroke-width: 3; stroke-dasharray: 2 3; }
+.bgm-layer-zones .bgm-el { stroke-width: 1.5; }
+.bgm-layer-markers rect.bgm-el { stroke-width: 2; }
+.bgm-el.is-selected { stroke: var(--bgm-select); }

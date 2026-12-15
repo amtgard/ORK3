@@ -434,3 +434,10 @@ if ($hold !== null) :
 	crossorigin="anonymous" referrerpolicy="no-referrer"></script>
 <script src="<?= HTTP_TEMPLATE ?>default/script/battlegame-core.js?v=<?= filemtime(__DIR__ . '/script/battlegame-core.js') ?>"></script>
 <script src="<?= HTTP_TEMPLATE ?>default/script/battlegame-view.js?v=<?= filemtime(__DIR__ . '/script/battlegame-view.js') ?>"></script>
+<?php if (!empty($g['layouts_summary'])) : ?>
+<link rel="stylesheet" href="<?= HTTP_TEMPLATE ?>default/style/battlegame-map.css?v=<?= filemtime(__DIR__ . '/style/battlegame-map.css') ?>">
+<?php foreach (['bgm-core', 'bgm-render', 'bgm-export'] as $bgmScript) : ?>
+<script src="<?= HTTP_TEMPLATE ?>default/script/battlegame-map/<?= $bgmScript ?>.js?v=<?= filemtime(__DIR__ . '/script/battlegame-map/' . $bgmScript . '.js') ?>"></script>
+<?php endforeach; ?>
+<script src="<?= HTTP_TEMPLATE ?>default/script/battlegame-layouts.js?v=<?= filemtime(__DIR__ . '/script/battlegame-layouts.js') ?>"></script>
+<?php endif; ?>

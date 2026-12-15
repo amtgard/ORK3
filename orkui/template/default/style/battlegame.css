@@ -208,3 +208,17 @@ html[data-theme="dark"] .bgl-btn-danger { color: #fda29b; border-color: #fda29b;
 	.bgl-filter-buttons { width: 100%; }
 	.bgl-filter-buttons .bgl-btn { flex: 1; }
 }
+
+/* ---- layouts on the game page (phase 6) ---- */
+.bgl-layout-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.bgl-layout-tab[aria-selected="true"] { background: var(--bgl-accent, #2f5d1c); color: #fff; }
+.bgl-layout-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.bgl-layout-head h3 { margin: 0; }
+.bgl-badge-site { background: #e6efe0; color: #2f5d1c; border-radius: 10px; padding: 2px 8px; font-size: 0.85em; }
+.bgl-ack-note { margin: 4px 0; font-style: italic; }
+.bgl-layout-map { border: 1px solid var(--bgl-border, #d8d4c8); border-radius: 6px; margin: 8px 0; max-height: 70vh; overflow: hidden; background: #ece9de; }
+.bgl-layout-svg { display: block; width: 100%; height: auto; max-height: 70vh; }
+.bgl-layout-tools, .bgl-layout-export { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 6px 0; }
+.bgl-layout-legend { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 16px; }
+.bgl-swatch { display: inline-block; width: 14px; height: 14px; border: 2px solid #333; vertical-align: middle; }
+.bgl-layout-checks li { color: #8a5a00; }

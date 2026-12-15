@@ -1060,7 +1060,8 @@
             var body = el('div', { 'class': 'bgm-exportlist' }, [
                 el('button', { type: 'button', 'class': 'bgl-btn', text: 'Download SVG', onclick: function () { Exporter.downloadSvg(input); } }),
                 el('button', { type: 'button', 'class': 'bgl-btn', text: 'Download PNG', onclick: function () { Exporter.downloadPng(input).catch(function () { flash('Could not make the PNG.'); }); } }),
-                el('button', { type: 'button', 'class': 'bgl-btn', text: 'Print', onclick: function () { Exporter.print(input); } })]);
+                el('button', { type: 'button', 'class': 'bgl-btn', text: 'Print, fit to one page', onclick: function () { Exporter.print(input); } })]
+                .concat([10, 20, 40].map(function (f) { return el('button', { type: 'button', 'class': 'bgl-btn', 'data-truescale': f, text: 'Print true scale, 1 in = ' + f + ' ft', onclick: function () { Exporter.printTrueScale(input, f); } }); })));
             modal({ title: 'Export the field', body: body, cancelValue: null, buttons: [{ label: 'Close', value: null }] });
         }
 

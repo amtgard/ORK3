@@ -254,7 +254,13 @@ class Controller_BattleGame extends Controller
                 'can_copy' => $game['can_copy'], 'can_save' => $game['can_save'], 'saved' => $game['saved'], 'save_count' => $game['save_count'],
                 // The slug the visitor already presented, so copy and save can send it back. Never a stored slug.
                 'slug' => !empty($game['via_slug']) ? $slug : null,
+                'layout_count' => count($game['layouts_summary']),
+                'players_max' => $game['totals']['max'],
+                'teams' => array_map(static fn($i, $t) => ['id' => $t['id'], 'name' => $t['name'], 'color' => $t['color'] ?? '', 'sort' => $i], array_keys($game['teams']), $game['teams']),
+                'objectives' => array_map(static fn($o) => ['id' => $o['id'], 'label' => (string) ($o['label'] ?? '')], $game['objectives']),
             ],
+            'mapCatalog'    => $this->BattleGame->catalog()['map'],
+            'layoutsOwner'  => !empty($game['can_edit']),
         ];
         if (!empty($game['can_edit'])) {
             $slugOut = $game['share_slug'] ?? null;
