@@ -25,6 +25,15 @@ class Model_BattleGameX extends Model
     // ---- end CA-01 ----
 
     // ---- CA-02 narrate ----
+    public function pitch_get(int $uid, int $gameId, ?string $slug): array
+    {
+        return (new BattleGamePitch())->get($gameId, $uid, $slug);
+    }
+
+    public function pitch_save(int $uid, int $gameId, string $pitchMd, string $teachMd, bool $reset): array
+    {
+        return (new BattleGamePitch())->save($uid, $gameId, $pitchMd, $teachMd, $reset);
+    }
     // ---- end CA-02 ----
 
     // ---- CA-03 random ----

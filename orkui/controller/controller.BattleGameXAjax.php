@@ -14,6 +14,9 @@ class Controller_BattleGameXAjax extends Controller
 {
     /** action => feature. Anything not listed answers 'Not available.' */
     public const ACTIONS = [
+        // ---- CA-02 narrate ----
+        'pitch_get' => 'narrate', 'pitch_save' => 'narrate',
+        // ---- end CA-02 ----
         // ---- CA-04 runner ----
         // ---- end CA-04 ----
         // ---- CA-05 plan ----
@@ -22,6 +25,9 @@ class Controller_BattleGameXAjax extends Controller
 
     /** Read-only actions, exempt from the CSRF check. BattleGameFeaturesTest pins this list. */
     public const CSRF_EXEMPT = [
+        // ---- CA-02 narrate ----
+        'pitch_get',
+        // ---- end CA-02 ----
         // ---- CA-05 plan ----
         // ---- end CA-05 ----
     ];
@@ -119,6 +125,24 @@ class Controller_BattleGameXAjax extends Controller
         $raw = $_POST[$name] ?? '';
         return is_string($raw) ? mb_substr($raw, 0, $max) : '';
     }
+
+    // ---- CA-02 narrate ----
+    /** POST id, slug?. Read-only: the automatic summary, the author's pitch and teaching tips (anyone who may see the game). */
+    public function pitch_get($p = null)
+    {
+        $slug = $_POST['slug'] ?? null;
+        $this->jsonOut($this->wireFromDomain($this->BattleGameX->pitch_get($this->sessionUid(), (int) ($_POST['id'] ?? 0), is_string($slug) ? $slug : null)));
+    }
+
+    /** POST id, pitch_md, teach_md, reset?. The game's owner only. */
+    public function pitch_save($p = null)
+    {
+        $uid = $this->requireLogin();
+        $this->jsonOut($this->wireFromDomain($this->BattleGameX->pitch_save(
+            $uid, (int) ($_POST['id'] ?? 0), $this->textField('pitch_md', 6000), $this->textField('teach_md', 6000), !empty($_POST['reset'])
+        )));
+    }
+    // ---- end CA-02 ----
 
     // ---- CA-04 runner ----
     // ---- end CA-04 ----

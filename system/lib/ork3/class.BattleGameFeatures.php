@@ -83,6 +83,10 @@ class BattleGameFeatures
         }
         // ---- end CA-01 ----
         // ---- CA-02 narrate ----
+        if (self::on('narrate')) {
+            $s['game_view_top'][]   = [BattleGameNarrateSlots::class, 'top'];
+            $s['game_edit_extra'][] = [BattleGameNarrateSlots::class, 'edit'];
+        }
         // ---- end CA-02 ----
         // ---- CA-03 random ----
         // ---- end CA-03 ----
@@ -108,6 +112,11 @@ class BattleGameFeatures
         // ---- CA-01 card ----
         // ---- end CA-01 ----
         // ---- CA-02 narrate ----
+        if (self::on('narrate')) {
+            foreach (['game_view', 'game_edit'] as $pg) {
+                $a[$pg][] = self::script('narrate', 'battlegame-x-narrate.js', 'battlegame-x-narrate.css');
+            }
+        }
         // ---- end CA-02 ----
         // ---- CA-03 random ----
         // ---- end CA-03 ----
@@ -115,7 +124,7 @@ class BattleGameFeatures
         // ---- end CA-04 ----
         // ---- CA-05 plan ----
         // ---- end CA-05 ----
-        return $a[$page] ?? [];
+        return array_values(array_filter($a[$page] ?? []));
     }
 
     /** One client script entry: the file under script/ and, optionally, one under style/. Null when the file is missing. */

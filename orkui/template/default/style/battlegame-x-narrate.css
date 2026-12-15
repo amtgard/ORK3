@@ -1,0 +1,10 @@
+/* CA-02: the "In short" box on the game page and the author's editor. */
+.bgx-pitch-text { font-size: 1.1rem; line-height: 1.5; margin: 4px 0; }
+.bgx-pitch-auto { font-size: 0.85rem; margin: 2px 0 6px; }
+.bgx-pitch-md { line-height: 1.5; overflow-wrap: anywhere; }
+.bgx-teach { margin-top: 8px; }
+.bgx-teach summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; font-weight: 600; }
+.bgx-pitch-edit textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 8px; border: 1px solid var(--ork-border-dark); border-radius: var(--ork-radius-md); background: var(--ork-card-bg); color: var(--ork-text); }
+.bgx-pitch-edit label { display: block; font-weight: 600; margin: 10px 0 4px; }
+.bgx-pitch-buttons { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 10px; }
+@media print { .bgx-pitch-edit { display: none; } }

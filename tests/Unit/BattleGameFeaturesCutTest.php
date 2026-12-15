@@ -37,6 +37,12 @@ final class BattleGameFeaturesCutTest extends TestCase
             'orkui/template/default/BattleGameX_card.tpl', 'orkui/template/default/script/battlegame-x-card.js', 'orkui/template/default/style/battlegame-x-card.css',
             'tests/Unit/BattleGameXCardTest.php', 'tests/Integration/BattleGameXCardTest.php',
         ], 'symbols' => ['BattleGameCard', 'BattleGameCardSlots', 'BattleGameX_card', 'bgx-card', 'card_page']],
+        'narrate' => ['id' => 'CA-02', 'files' => [
+            'db-migrations/2026-12-15d-battle-game-ca-narrate.sql',
+            'system/lib/ork3/class.BattleGameNarrator.php', 'system/lib/ork3/class.BattleGamePitch.php', 'system/lib/ork3/class.BattleGameNarrateSlots.php',
+            'orkui/template/default/script/battlegame-x-narrate.js', 'orkui/template/default/style/battlegame-x-narrate.css',
+            'tests/Unit/BattleGameXNarrateTest.php', 'tests/Integration/BattleGameXNarrateTest.php', 'tests/js/battlegame-x-narrate.test.js',
+        ], 'symbols' => ['BattleGameNarrator', 'BattleGamePitch', 'BattleGameNarrateSlots', 'battlegame_pitch', 'pitch_get', 'pitch_save', 'bgx-pitch']],
     ];
 
     private static function root(): string
