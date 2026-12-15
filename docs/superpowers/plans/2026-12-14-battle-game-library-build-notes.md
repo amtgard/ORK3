@@ -170,6 +170,51 @@ Commit "Battle games: review fixes (phases 3-4)". Regression tests came first fo
 - **N2 skipped:** the phase 4 plan explicitly says not found, and the review calls the change optional.
 - **N7 skipped:** whether officers should be anonymous to owners is a product decision (the plan asks for the persona); left for the owner.
 
+## Phase 5 (field bases and the map editor)
+
+Commits (each "Battle games: ..."): field tables and map catalogue; field document validator and shared fixtures;
+map core; field bases: storage, versions, sharing, clone, transfer; field JSON actions and pages; map renderer; map editor store; map
+editor base mode; map export; field list and field pages; editor polish; guide and e2e script.
+
+### Deviations (README D28 to D36 hold the table rows)
+
+- Environment: README section 2 instead of the plan's Docker runbook. The migration was applied to the local `ork_test` only.
+- The README section 11 corrections and the phase 3-4 review adaptations were applied: `viewer()` officer lists instead of `HasAuthority` loops, `holdLevelFor` / `canRelease` / `mayReadHeld` reused with the field's own `scope_*` and `hold_level` columns, `subject` on the moderation actions and on `activity`, a field clone refuses a held field (D23), admin holds only on non-private fields (D21).
+- Test fixture: `BattleGameFieldFixture` uses `BattleGameFixture`; tests call `setUpBattleGameFieldFixture()` / `tearDownBattleGameFieldFixture()`.
+- `canViewField` has three arguments (D29). `BattleGameField` is not `final`: phase 6 overrides `pinnedVersions()` and `onRulesChanged()` (protected stubs; the field tests override the first in an anonymous subclass).
+- Added `bgm-dialog.js` (themed dialogs shared by the editor and the field page; `orkConfirm` is used when the page has it).
+- The editor's blank start (D32), the field list rendered by PHP (D33), rules edited in the editor (D34), the attribute whitelist (D35), moving no-go zones (D36).
+- JSON depth is `map_depth + 1` for PHP (D31). The fixtures include `field-err-too-deep`.
+- The map catalogue gained `FIELD_SURFACES` and `FIELD_ENVIRONMENTS` (the plan had a "surface key" without a list) and `LIMITS['field_change_note']`. `forClient()` carries `map` (the `mapCatalog()`), and `tests/fixtures/battlegames/catalog.json` was regenerated.
+- A cells element that ends up empty is removed with its attached labels; `paintCells` on a no-go zone that ends up empty removes the zone.
+- Field actions answer `Field not found.`; the shared moderation actions with `subject=field` answer the same for a game id (each subject reads only its own table).
+- `activity` rows for fields use `copy` (clone) and `transfer`.
+
+### Tests
+
+- PHP: `BattleGameMapTest` (48, runs every shared fixture), `BattleGameFieldPureTest`, `BattleGameFieldTest` (26), `BattleGameFieldAjaxTest`, `BattleGameFieldPagesTest` (renders the real controller and templates with hostile text), catalogue and CSRF pin updates.
+- JS (`npm run test:js`): `bgm-core.fixtures` (the same fixture files as PHP, so a verdict drift fails one side), `bgm-core.geometry`, `bgm-core.edit`, `bgm-core.view`, `bgm-render` (vnode tree checked against the whitelist and for escaping), `bgm-store` (mocked timers), `bgm-tools` (every tool through a fake context plus the pointer plumbing), `bgm-export` (a strict reader of the SVG text).
+- Headless Chrome with stubbed endpoints (not in the repo; the scripts lived in the scratchpad): the new-field dialog, painting a no-go zone, trees, polygon, line, labels with hostile text, undo and redo, saving, selecting, moving, marquee, layers, keyboard drawing, zoom, canvas resize with the drop list, site rules, modal focus, a refused save, a 390 px touch screen (tap, drag, two-finger pinch), the dark theme, SVG and PNG downloads, and the field view page (the PHP-rendered page with hostile text, tapping a zone, pan, the share panel, history, export, clone, a park-mate's view).
+
+### Runtime-only (not run here)
+
+- `tests/e2e/battle-game-map.spec.ts` (type-checks; needs the docker stack). `npm run test:e2e:battlemap`.
+- The migration on the docker `ork` and `ork_test`, then a restart of `ork3-php8-app`.
+- The real site theme and Font Awesome: the screenshots were taken with the repo's `tokens.css` and `orkui.css` only, so tool icons did not load (the buttons also carry text labels on wide screens and `aria-label`s everywhere). Check the toolbar icons by eye.
+- Print preview (`window.print()` with the print sheet), the PNG download in other browsers, Safari touch behaviour, dark theme on the real pages.
+- A real print of the map: fit to one page only (true-scale tiling is phase 6).
+
+### Known gaps
+
+- `pinnedVersions()` returns nothing and `onRulesChanged()` reports 0, so "Used by N layouts" is always 0 and a saved drawing always overwrites the current version until phase 6.
+- A clone copies the current version only; version history is not copied.
+- Legend of the editor's palette uses the page's own pattern definitions (it needs the map's `<defs>`, which always exist after the first draw).
+- No server-side search by tag or size; the list filters are scope, name or address, and park.
+- The measure tool's rings and distances are temporary (not saved), as the plan says.
+- The editor does not rotate shapes, and does not snap labels to a leader target; label rotation is in 15 degree steps.
+- After the local MariaDB was killed during the build, the FULLTEXT index of `ork_battlegame` had to be rebuilt (`OPTIMIZE TABLE`) before the search tests passed again. This is a local-environment effect, not a code issue.
+- `class.Authorization.php` line 1024 raises "Undefined variable $sufficient" for admin rows (older code, untouched); the page tests ignore that one notice.
+
 ## For later phases (5 to 10)
 
 - The phase 5 to 10 plans still carry the README section 11 corrections that were not applied to them; re-read README section 11 before each phase.

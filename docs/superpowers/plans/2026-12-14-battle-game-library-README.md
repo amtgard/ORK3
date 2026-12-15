@@ -393,8 +393,8 @@ the nav entry is hidden. Phase 1 adds `define('BGL_ENABLED', true);` with a comm
 
 `ork_battlegame_activity` records sharing and moderation events only, never content edits.
 `action` values: `create`, `copy`, `delete`, `visibility`, `link_on`, `link_off`, `link_regen`,
-`unshare`, `release`, `remove`, `restore` (phase 5 adds field actions with `subject_type =
-'field'`). `detail` is plain text ≤ 300 characters (`"private -> park"`, the moderator's
+`unshare`, `release`, `remove`, `restore` (phase 5 writes the same actions with `subject_type =
+'field'`, where `copy` means a clone, and adds `transfer`; `action` is `VARCHAR(16)`). `detail` is plain text ≤ 300 characters (`"private -> park"`, the moderator's
 reason). Writing an activity row is part of the same transaction as the change it records.
 Helper: `private function logActivity(string $subjectType, int $subjectId, int $uid, string $action, ?string $detail): bool`.
 
@@ -1092,6 +1092,15 @@ staff.role 20, credit.role 16, mode 20, purpose 24, activity.action 16`.
 | D25 | Saving a game opened by its link is allowed | Refused ("Games opened by a link can't be saved. Copy it to keep it."), and `can_save` is false then. The Saved tab lists what the player may see without a link | A bookmark that never shows in the Saved tab still counted toward `save_count`. Review M4 |
 | D26 | Admin list of holds | The `held` library scope (an admin-only Held tab) lists games held at admin level | Review I2 |
 | D27 | Credit line "Adapted from another game" (spec rule 8) | "Copied from ..." (the phase 3 plan's wording), kept | Review N4 |
+| D28 | Phase 5 migration (`ork_battlegame_field`) has no hold level | Adds `hold_level VARCHAR(8) NULL` | Fields reuse `holdLevelFor` / `canRelease` / `mayReadHeld` (README 11.7, review phase 3-4), which read `hold_level` |
+| D29 | Field visibility with a `LEFT JOIN ork_kingdom` and `HasAuthority` loops; `canViewField(row, viewer, manages, officerOfScope)` | `canViewField(row, viewer, manages)` is `BattleGame::canViewRow` with "manages" as the owner test; `BattleGameField::visibleWhere` is `BattleGame::visibleWhere(..., $ownerSql)` with a field owner predicate; officer lists come from the viewer (`officer_park_ids` plus every active park of an officer kingdom, `officer_kingdom_ids`) | README 11.7; one rule, one SQL, one agreement test |
+| D30 | Moderation of fields "if phase 4 only implemented games, extend those actions" | `BattleGame::unshare / release / remove / restore / activity` take `subject` ('game' or 'field') and call `BattleGameField`. `activity` gains the `subject` argument and Ajax parameter. The D21 admin-hold rules apply to fields (an admin holds only non-private fields; `scope=held` and `scope=removed` for admins in the field list) | Review phase 3-4, phase 5 adaptations. A game id is never a field id: each subject reads only its own table |
+| D31 | Posted drawings decoded with `json_decode($raw, true, 8)` | `json_decode($raw, true, map_depth + 1)`: PHP counts the innermost scalar as a level, so depth 8 would refuse a `cells` shape (eight containers deep). JS measures container nesting | Verified in PHP 8.3 |
+| D32 | `newField(..., 'blank')` paints nothing; a drawing with no playable cell is saved by the editor | A blank start has a 2 x 2 starter, because the server refuses a drawing with no playable cells (`playable_empty`). A cells shape, a no-go zone and a cells element are never empty: erasing the last cell removes it | The first save of a blank field would otherwise fail |
+| D33 | Field list loaded by `battlegame-fields.js` through `field_list` | Server-rendered from the query string like the library (D15); `field_list` still exists | One SQL path, works without JS |
+| D34 | Site rules editor on the field page | The field page has a link to the editor's Site rules panel (`fieldedit/{id}#rules`); the page itself shows the rules as badges | One editor for the rules instead of two |
+| D35 | Renderer `ATTRS` whitelist as listed | Adds `fill-rule`, `paint-order`, `stroke-linecap`, `stroke-linejoin`, `font-family`, `font-weight`, `aria-labelledby` and the marker attributes (`markerWidth`, `markerHeight`, `refX`, `refY`, `orient`, `markerUnits`) | Needed for outlines with holes, text halos, the arrow marker and the export font; still a closed list checked by tests |
+| D36 | Moving a no-go zone is not described | Moving or painting a no-go zone removes the playable cells under it (the document may not have both) | Keeps every edit valid |
 
 
 ## 9. Definition of done (each phase)

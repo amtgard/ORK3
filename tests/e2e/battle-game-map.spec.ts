@@ -1,0 +1,256 @@
+/**
+ * Battle game library, phase 5 (field bases and the map editor), end to end. Local docker mirror only.
+ * NOT RUN in the build container (it needs the docker stack at 127.0.0.1:19080 and the local mirror accounts);
+ * the editor and the field pages were driven in headless Chrome against stubbed endpoints instead.
+ *
+ * Accounts (local password "password"): Emily_BH draws personal fields; loulee is a park 277 officer;
+ * Dex_FF shares Emily's kingdom; Carter_EtH is elsewhere. Never sign in as admin or heraldsbridge.
+ *
+ * Run:  npm run test:e2e:battlemap
+ * Every test deletes the fields it makes (through the endpoint with the page's own token).
+ */
+import { test, expect, Browser, BrowserContext, Page } from '@playwright/test';
+import * as fs from 'fs';
+import * as path from 'path';
+
+test.describe.configure({ mode: 'serial' });
+test.setTimeout(120_000);
+
+const SHOTS = process.env.ORK3_E2E_SHOTS || path.join(__dirname, '..', '..', 'tmp-shots');
+fs.mkdirSync(SHOTS, { recursive: true });
+
+const STAMP = new Date().toISOString().slice(5, 19).replace(/[-T:]/g, '');
+const PASS = 'password';
+const EMILY = { u: 'Emily_BH' };
+const LOULEE = { u: 'loulee' };
+const DEX = { u: 'Dex_FF' };
+const CARTER = { u: 'Carter_EtH' };
+
+const made: number[] = [];
+let sessions: Record<string, { ctx: BrowserContext; page: Page }> = {};
+
+async function loginAs(browser: Browser, who: { u: string }, viewport = { width: 1280, height: 900 }, touch = false) {
+  const ctx = await browser.newContext({ viewport, hasTouch: touch, isMobile: touch });
+  const page = await ctx.newPage();
+  await page.goto('./index.php?Route=Login');
+  await page.fill('input[name="username"]', who.u);
+  await page.fill('input[name="password"]', PASS);
+  await page.click('button[type="submit"], input[type="submit"]');
+  await page.waitForURL(/Route=Player\/profile\/\d+/, { timeout: 20_000 });
+  await dismissWhatsNew(page);
+  return { ctx, page };
+}
+
+async function dismissWhatsNew(page: Page) {
+  const overlay = page.locator('#wn-overlay.wn-open');
+  if (await overlay.count()) {
+    const done = page.waitForResponse((r) => r.url().includes('WnAjax/dismiss'), { timeout: 10_000 }).catch(() => null);
+    await page.evaluate(() => { const w = window as any; if (typeof w.wnDismiss === 'function') { w.wnDismiss(); } });
+    await done;
+    await expect(overlay).toHaveCount(0);
+  }
+}
+
+/** Client coordinates of the middle of a cell in the editor's current view. */
+async function cellPx(page: Page, x: number, y: number) {
+  return page.evaluate(([cx, cy]) => {
+    const svg = document.querySelector('.bgm-canvas svg') as SVGSVGElement;
+    const r = svg.getBoundingClientRect();
+    const vb = (window as any).BgmEditor.state.vb as number[];
+    const s = Math.min(r.width / vb[2], r.height / vb[3]);
+    const ox = (r.width - vb[2] * s) / 2, oy = (r.height - vb[3] * s) / 2;
+    return { x: r.left + ox + (cx + 0.5 - vb[0]) * s, y: r.top + oy + (cy + 0.5 - vb[1]) * s };
+  }, [x, y]);
+}
+const doc = (page: Page) => page.evaluate(() => JSON.parse(JSON.stringify((window as any).BgmEditor.store.doc())));
+
+/** Walk the new-field dialog; lands in the editor with the field created. Returns the field id. */
+async function newField(page: Page, name: string, opts: { start?: string; owner?: string } = {}): Promise<number> {
+  await page.goto('./index.php?Route=BattleGame/fieldedit/new');
+  await expect(page.locator('.bgm-modal')).toBeVisible();
+  await page.fill('.bgm-modal input[aria-label="Field name"]', name);
+  if (opts.owner) await page.selectOption('.bgm-modal select', { label: opts.owner });
+  await page.check(`input[name="bgm-start"][value="${opts.start || 'l'}"]`);
+  await page.click('.bgm-modal .bgl-btn-primary');
+  await expect(page.locator('.bgm-app')).toBeVisible();
+  await expect(page).toHaveURL(/BattleGame\/fieldedit\/\d+/);
+  const id = parseInt(page.url().match(/fieldedit\/(\d+)/)![1], 10);
+  made.push(id);
+  return id;
+}
+
+async function waitSaved(page: Page) {
+  await expect(page.locator('.bgm-savestate')).toHaveText('Saved', { timeout: 15_000 });
+}
+
+async function deleteViaApi(page: Page, id: number) {
+  await page.goto('./index.php?Route=BattleGame/field/' + id);
+  await page.evaluate(async (fid) => {
+    const cfg = (window as any).BglConfig;
+    if (!cfg) return;
+    const fd = new FormData();
+    fd.append('id', String(fid));
+    await fetch(cfg.uir + 'BattleGameAjax/field_delete', { method: 'POST', body: fd, credentials: 'same-origin', headers: { 'X-CSRF-Token': cfg.csrf } });
+  }, id);
+}
+
+test.beforeAll(async ({ browser }) => {
+  sessions.emily = await loginAs(browser, EMILY);
+  sessions.loulee = await loginAs(browser, LOULEE);
+  sessions.dex = await loginAs(browser, DEX);
+  sessions.carter = await loginAs(browser, CARTER);
+});
+
+test.afterAll(async () => {
+  for (const id of made) {
+    for (const s of [sessions.emily, sessions.loulee]) {
+      try { await deleteViaApi(s.page, id); } catch (e) { /* already gone or not theirs */ }
+    }
+  }
+  for (const s of Object.values(sessions)) await s.ctx.close();
+});
+
+test.describe('the map editor', () => {
+  test('draw an L-shaped field with a no-go zone and a tree, save, reload, and everything is back', async () => {
+    const page = sessions.emily.page;
+    await newField(page, 'Map Field ' + STAMP, { start: 'l' });
+
+    await page.click('[data-armed="role:nogo"]');
+    const a = await cellPx(page, 8, 30), b = await cellPx(page, 14, 31);
+    await page.mouse.move(a.x, a.y); await page.mouse.down(); await page.mouse.move(b.x, b.y, { steps: 6 }); await page.mouse.up();
+    const name = page.locator('[data-focus-name]');
+    await name.fill('Parking lot');
+    await name.press('Tab');
+    await page.locator('.bgm-section[data-section="selection"] textarea').fill('Cars');
+    await page.locator('.bgm-section[data-section="selection"] textarea').press('Tab');
+
+    await page.click('[data-armed="type:features:tree"]');
+    const t = await cellPx(page, 20, 10);
+    await page.mouse.click(t.x, t.y);
+    await waitSaved(page);
+    await page.screenshot({ path: path.join(SHOTS, 'map-editor-desktop.png') });
+
+    await page.reload();
+    await expect(page.locator('.bgm-app')).toBeVisible();
+    const d = await doc(page);
+    expect(d.nogo[0].name).toBe('Parking lot');
+    expect(d.nogo[0].note).toBe('Cars');
+    expect(d.layers[1].elements.some((e: any) => e.type === 'tree')).toBe(true);
+  });
+
+  test('undo and redo walk back through a whole gesture', async () => {
+    const page = sessions.emily.page;
+    const before = (await doc(page)).layers[1].elements.length;
+    await page.click('[data-armed="type:features:tree"]');
+    const t = await cellPx(page, 24, 12);
+    await page.mouse.click(t.x, t.y);
+    expect((await doc(page)).layers[1].elements.length).toBe(before + 1);
+    await page.keyboard.press('Control+z');
+    expect((await doc(page)).layers[1].elements.length).toBe(before);
+    await page.keyboard.press('Control+Shift+z');
+    expect((await doc(page)).layers[1].elements.length).toBe(before + 1);
+    await waitSaved(page);
+  });
+
+  test('a polygon of woods and a line of fence', async () => {
+    const page = sessions.emily.page;
+    await page.click('[data-armed="type:terrain:woods"]');
+    await page.keyboard.press('p');
+    for (const [x, y] of [[30, 8], [40, 8], [40, 16], [34, 16]]) {
+      const c = await cellPx(page, x - 0.5, y - 0.5);
+      await page.mouse.click(c.x, c.y);
+    }
+    await page.keyboard.press('Enter');
+    const d = await doc(page);
+    expect(d.layers[0].elements.some((e: any) => e.type === 'woods' && e.shape.kind === 'polygon')).toBe(true);
+    await waitSaved(page);
+  });
+
+  test('on a phone-sized touch screen a tap places a tree and the page does not scroll sideways', async ({ browser }) => {
+    const s = await loginAs(browser, EMILY, { width: 390, height: 844 }, true);
+    try {
+      const id = await newField(s.page, 'Touch Field ' + STAMP, { start: 'rect' });
+      expect(await s.page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(1);
+      await s.page.click('button[aria-label="Palette"]');
+      await s.page.click('[data-armed="type:features:tree"]');
+      await s.page.click('button[aria-label="Palette"]');
+      const c = await cellPx(s.page, 16, 12);
+      await s.page.touchscreen.tap(c.x, c.y);
+      await expect.poll(async () => (await doc(s.page)).layers[1].elements.length).toBe(1);
+      await waitSaved(s.page);
+      await s.page.screenshot({ path: path.join(SHOTS, 'map-editor-phone.png') });
+      expect(id).toBeGreaterThan(0);
+    } finally {
+      await s.ctx.close();
+    }
+  });
+});
+
+test.describe('field pages and sharing', () => {
+  let parkFieldId = 0;
+
+  test('a park officer makes a park-owned field, adds site rules and shares it with the park', async () => {
+    const page = sessions.loulee.page;
+    parkFieldId = await newField(page, 'Park Field ' + STAMP, { start: 'rect', owner: 'Park' });
+    await page.click('.bgm-section[data-section="rules"] summary');
+    await page.check('input[aria-label="No projectiles"]');
+    await page.fill('input[aria-label="No projectiles note"]', 'City ordinance');
+    await page.check('input[aria-label="Capacity"]');
+    await page.fill('input[aria-label="Capacity number"]', '40');
+    await page.click('.bgm-section[data-section="rules"] .bgl-btn-primary');
+    await expect(page.locator('.bgm-section[data-section="rules"]')).toContainText('Site rules saved');
+    await waitSaved(page);
+    await page.click('text=Done');
+    await expect(page).toHaveURL(new RegExp('BattleGame/field/' + parkFieldId));
+    await page.selectOption('#bgm-visibility', 'park');
+    await expect(page.locator('#bgm-share-status')).toHaveText('Saved.');
+    await expect(page.locator('.bgm-rules')).toContainText('No projectiles');
+    await expect(page.locator('.bgm-rules')).toContainText('Capacity 40');
+    await page.screenshot({ path: path.join(SHOTS, 'map-field-view.png'), fullPage: true });
+  });
+
+  test('a player of that park finds it under My park, another kingdom gets the not-found page', async () => {
+    const dex = sessions.dex.page;
+    await dex.goto('./index.php?Route=BattleGame/fields&scope=park');
+    await expect(dex.locator('.bgl-card-title a', { hasText: 'Park Field ' + STAMP })).toBeVisible();
+    const carter = sessions.carter.page;
+    await carter.goto('./index.php?Route=BattleGame/field/' + parkFieldId);
+    await expect(carter.locator('.bgl-error')).toHaveText('Field not found.');
+  });
+
+  test('the share link opens signed out, and a clone lands under Mine as a private copy', async ({ browser }) => {
+    const page = sessions.loulee.page;
+    await page.goto('./index.php?Route=BattleGame/field/' + parkFieldId);
+    await page.selectOption('#bgm-visibility', 'private');
+    await page.click('#bgm-link-on');
+    await expect(page.locator('#bgm-link')).toHaveValue(/BattleGame\/f\//);
+    const link = await page.locator('#bgm-link').inputValue();
+    const anon = await browser.newContext();
+    const ap = await anon.newPage();
+    await ap.goto(link);
+    await expect(ap.locator('.bgl-title')).toContainText('Park Field ' + STAMP);
+    await ap.close();
+    await anon.close();
+
+    const emily = sessions.emily.page;
+    await emily.goto(link);
+    await emily.click('#bgm-clone');
+    await emily.click('.bgm-modal .bgl-btn-primary');
+    await expect(emily).toHaveURL(/BattleGame\/field\/\d+/);
+    made.push(parseInt(emily.url().match(/field\/(\d+)/)![1], 10));
+    await expect(emily.locator('.bgl-lineage')).toContainText('Copied from');
+    await emily.goto('./index.php?Route=BattleGame/fields&scope=mine');
+    await expect(emily.locator('.bgl-card-title a', { hasText: 'Park Field ' + STAMP })).toBeVisible();
+  });
+
+  test('the field exports to SVG with the no-go zone named in it', async () => {
+    const page = sessions.emily.page;
+    await page.goto('./index.php?Route=BattleGame/field/' + made[0]);
+    await page.click('#bgm-export');
+    const [download] = await Promise.all([page.waitForEvent('download'), page.click('.bgm-modal >> text=Download SVG')]);
+    expect(download.suggestedFilename()).toMatch(/^field-\d+-v\d+\.svg$/);
+    const svg = fs.readFileSync(await download.path(), 'utf8');
+    expect(svg).toContain('Parking lot');
+    expect(svg).not.toContain('<script');
+  });
+});

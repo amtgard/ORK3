@@ -89,6 +89,58 @@ be restored. Two extra tabs in the library are for admins: **Removed** lists rem
 games held at admin level, so they can be opened and released. An admin's authority never opens somebody's
 private game: only games the admin held themselves, and removed games, can be opened.
 
+## Fields: drawing a playing site once
+
+A **field** is a playing site drawn once on a grid and kept. Open **Battle Game Fields** from the library
+(or from a park's or kingdom's Reports tab) and choose **New field**. Every square on the grid is 5 ft, and every
+length on the screen is in feet.
+
+**Starting.** Give the field a name, pick who owns it (you, or a park or kingdom you are an officer of), its size
+in feet, and a start: a rectangle, an L-shape, or blank (a small square you paint outward from). Everything after
+that is drawing.
+
+**Drawing.** Pick what to draw in the palette, then pick a tool.
+
+- **Areas:** *Playable* is where the game is played. *No-go* marks cells nobody may enter (a parking lot, a pond).
+  Painting a no-go zone over playable cells takes them out of play, and playable cells can never sit under a
+  no-go zone. Every no-go zone needs a name and should have a safety note ("Cars. Stay out.").
+- **Terrain and features:** rough ground, water, woods, hills, mud, sand and pavement; trees, walls, fences,
+  paths, roads, benches, gates, structures, hazards and "context areas" (things next to the field that matter,
+  such as a road). Each terrain has its own pattern, so a map still reads in black and white.
+- **Tools:** Select (click, drag to move, drag a corner to reshape, a box to pick several), Paint and Erase (a
+  brush of 5, 10 or 20 ft), Rectangle, Line (drag for a straight one, click points and double-click for a bent
+  one), Polygon (click corners; Enter or the first corner closes it) and Label. Rectangle and Polygon can
+  subtract as well as add, so an L-shape or any other outline is just a polygon. Measure shows the distance
+  between two cells in feet, and a shift-click draws a 20 or 50 ft ring.
+- **Labels** can sit anywhere, or be attached to a shape so they move with it. Names and notes on shapes are
+  plain text.
+- **Undo and redo** (Ctrl+Z and Ctrl+Shift+Z) step through whole gestures. **Copy, paste and duplicate** work on
+  shapes. The editor saves by itself a moment after each change and shows "Saved".
+- **On a phone or tablet** the palette and the side panel open as sheets, one finger draws, and two fingers pan and
+  pinch to zoom. With a keyboard, Tab to the map, move a cursor with the arrow keys and press Space or Enter to
+  draw; press the **?** key for the full list.
+
+**Checks.** The side panel lists problems the field must fix before it can be saved (a no-go zone without a
+name, a polygon crossing itself) and notes that are only worth a look (playable cells touching the edge of the
+canvas, a playable area in two pieces).
+
+**Site rules.** Mark what the site demands: no projectiles, nothing thrown, no siege, nothing staked in the
+ground, no structures, a capacity, a hard surface, shared public space, quiet hours, usable hours, a permit,
+and so on. Each rule can carry a note ("City ordinance"). The rules are shown on the field page as badges, and later
+additions (layouts) will use them to warn about games that do not fit the site.
+
+**Versions, sharing and copying.** Saving overwrites the current version until a layout uses it; after that a
+save makes a new version, and the field page lists them. Share a field like a game: only you, your park, your
+kingdom, or everyone, with a link you can turn on, off, or replace. A park's or kingdom's officers manage the
+fields the park or kingdom owns. **Clone** copies a field you can see (a link counts) into a private field of
+your own with its site rules, and names the original while you can see it. A player's field can be **moved** to a
+park or kingdom they officer. Officers can unshare a field that breaks the rules and admins can remove one,
+exactly as for games, with the same reasons, holds and release.
+
+**Export.** From the field page or the editor you can download the map as **SVG** or **PNG**, or **print** it to
+one page. The file carries the scale bar, the legend and the no-go zones with their safety notes, and is named
+`field-<id>-v<version>`.
+
 ## Proposed What's New entry (for the maintainer)
 
 Not added to `orkui/whats_new_content.php` on purpose. Suggested text:
