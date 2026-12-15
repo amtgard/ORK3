@@ -601,8 +601,52 @@ final class BattleGameMap
         }
 
         // 9 and 10. Labels.
+        $cleanLabels = self::cleanLabels($lists['labels'], $elementIds, $w, $h, $okId, $v);
+
+        if ($v->errors) {
+            return [null, $v->errors, [], []];
+        }
+
+        // Warnings (never block) and the summary.
+        $warnings = [];
+        if ($playableSet !== null) {
+            if (self::countComponents($playableSet, $w, $h) > 1) {
+                $warnings[] = self::err('playable_disconnected', 'playable');
+            }
+            foreach ($cleanPlayable as [$ry, $rx0, $rx1]) {
+                if ($ry === 0 || $ry === $h - 1 || $rx0 === 0 || $rx1 === $w - 1) {
+                    $warnings[] = self::err('playable_on_edge', 'playable');
+                    break;
+                }
+            }
+        }
+        $summary = [
+            'grid_w' => $w, 'grid_h' => $h,
+            'playable_cells' => self::setCount((string) $playableSet),
+            'nogo_cells' => self::setCount($nogoSet),
+            'element_count' => $elementCount,
+            'label_count' => count($cleanLabels),
+        ];
+        $clean = [
+            'schema' => 1, 'kind' => 'field', 'cell_ft' => BattleGameCatalog::CELL_FT,
+            'grid' => ['w' => $w, 'h' => $h], 'north' => $north,
+            'playable' => $cleanPlayable, 'nogo' => $cleanNogo, 'layers' => $cleanLayers, 'labels' => $cleanLabels,
+        ];
+        return [$clean, [], $warnings, $summary];
+    }
+
+    /**
+     * Labels (field and layout documents alike): free (`at`) or attached to an element id, size, rotation and an
+     * optional leader. Returns the clean list; problems go to $v.
+     *
+     * @param list<mixed> $labels
+     * @param array<string, true> $elementIds ids a label may attach to
+     */
+    private static function cleanLabels(array $labels, array $elementIds, int $w, int $h, callable $okId, object $v): array
+    {
+        $L = BattleGameCatalog::LIMITS;
         $cleanLabels = [];
-        foreach ($lists['labels'] as $i => $lab) {
+        foreach ($labels as $i => $lab) {
             $path = 'labels[' . $i . ']';
             if (!self::isObj($lab)) {
                 $v->e('bad_value', $path);
@@ -685,37 +729,7 @@ final class BattleGameMap
             }
             $cleanLabels[] = $c;
         }
-
-        if ($v->errors) {
-            return [null, $v->errors, [], []];
-        }
-
-        // Warnings (never block) and the summary.
-        $warnings = [];
-        if ($playableSet !== null) {
-            if (self::countComponents($playableSet, $w, $h) > 1) {
-                $warnings[] = self::err('playable_disconnected', 'playable');
-            }
-            foreach ($cleanPlayable as [$ry, $rx0, $rx1]) {
-                if ($ry === 0 || $ry === $h - 1 || $rx0 === 0 || $rx1 === $w - 1) {
-                    $warnings[] = self::err('playable_on_edge', 'playable');
-                    break;
-                }
-            }
-        }
-        $summary = [
-            'grid_w' => $w, 'grid_h' => $h,
-            'playable_cells' => self::setCount((string) $playableSet),
-            'nogo_cells' => self::setCount($nogoSet),
-            'element_count' => $elementCount,
-            'label_count' => count($cleanLabels),
-        ];
-        $clean = [
-            'schema' => 1, 'kind' => 'field', 'cell_ft' => BattleGameCatalog::CELL_FT,
-            'grid' => ['w' => $w, 'h' => $h], 'north' => $north,
-            'playable' => $cleanPlayable, 'nogo' => $cleanNogo, 'layers' => $cleanLayers, 'labels' => $cleanLabels,
-        ];
-        return [$clean, [], $warnings, $summary];
+        return $cleanLabels;
     }
 
     /** Strip, trim and measure a text value; over the cap is text_too_long at $path (the text is cut so callers stay safe). */
@@ -785,10 +799,10 @@ final class BattleGameMap
     }
 
     /** One element of a layer, or null (after reporting) when it has an error. The caller sets the id. */
-    private static function cleanElement(array $el, string $layer, string $path, int $w, int $h, object $v): ?array
+    private static function cleanElement(array $el, string $layer, string $path, int $w, int $h, object $v, ?array $types = null): ?array
     {
         $L     = BattleGameCatalog::LIMITS;
-        $types = BattleGameCatalog::FIELD_ELEMENT_TYPES[$layer];
+        $types ??= BattleGameCatalog::FIELD_ELEMENT_TYPES[$layer];
         $type  = $el['type'] ?? null;
         if (!is_string($type) || !isset($types[$type])) {
             $v->e('bad_type', $path . '.type');
@@ -904,6 +918,632 @@ final class BattleGameMap
             $out[] = [$x, $y];
         }
         return $out;
+    }
+
+    // -----------------------------------------------------------------------
+    // Layouts (phase 6, spec 7.5)
+    // -----------------------------------------------------------------------
+
+    /**
+     * Validate a decoded layout document against the pinned base document (null for a free grid) and the
+     * game's reference ids ($refs = ['team' => int[], 'objective' => int[], 'zone' => int[]]).
+     * Same shape as validateField: [clean ?array, errors, warnings (always empty: see layoutWarnings), summary].
+     *
+     * @return array{0: ?array, 1: list<array{code: string, path: string}>, 2: list<array{code: string, path: string}>, 3: array}
+     */
+    public static function validateLayout(array $doc, ?array $baseDoc, array $refs): array
+    {
+        $r = self::validateLayoutAll($doc, $baseDoc, $refs);
+        $r[1] = self::capErrors($r[1]);
+        return $r;
+    }
+
+    private static function newCollector(): object
+    {
+        return new class () {
+            /** @var list<array{code: string, path: string}> */
+            public array $errors = [];
+            public function e(string $code, string $path): void
+            {
+                $this->errors[] = ['code' => $code, 'path' => $path];
+            }
+        };
+    }
+
+    private static function validateLayoutAll(array $doc, ?array $baseDoc, array $refs): array
+    {
+        $v = self::newCollector();
+        $L = BattleGameCatalog::LIMITS;
+
+        // 1. Envelope.
+        if (!(self::isInt($doc['schema'] ?? null) && (int) $doc['schema'] === 1)) {
+            $v->e('bad_schema', 'schema');
+        }
+        if (($doc['kind'] ?? null) !== 'layout') {
+            $v->e('bad_kind', 'kind');
+        }
+        if (!(self::isInt($doc['cell_ft'] ?? null) && (int) $doc['cell_ft'] === BattleGameCatalog::CELL_FT)) {
+            $v->e('bad_cell_ft', 'cell_ft');
+        }
+        if ($v->errors) {
+            return [null, $v->errors, [], []];
+        }
+
+        // 2. Grid.
+        $g = $doc['grid'] ?? null;
+        if (!self::isObj($g) || !self::isInt($g['w'] ?? null) || !self::isInt($g['h'] ?? null)
+            || (int) $g['w'] < (int) $L['grid_min'] || (int) $g['w'] > (int) $L['grid_max']
+            || (int) $g['h'] < (int) $L['grid_min'] || (int) $g['h'] > (int) $L['grid_max']) {
+            return [null, [self::err('bad_grid', 'grid')], [], []];
+        }
+        $w = (int) $g['w'];
+        $h = (int) $g['h'];
+
+        // 3. Base and playable.
+        $base = null;
+        if (array_key_exists('base', $doc) && $doc['base'] !== null) {
+            $b = $doc['base'];
+            if (!self::isObj($b) || !self::isInt($b['field_id'] ?? null) || (int) $b['field_id'] < 1 || !self::isInt($b['version'] ?? null) || (int) $b['version'] < 1 || $baseDoc === null) {
+                return [null, [self::err('bad_base', 'base')], [], []];
+            }
+            $base = ['field_id' => (int) $b['field_id'], 'version' => (int) $b['version']];
+            if ((int) ($baseDoc['grid']['w'] ?? 0) !== $w || (int) ($baseDoc['grid']['h'] ?? 0) !== $h) {
+                return [null, [self::err('grid_mismatch', 'grid')], [], []];
+            }
+            if (array_key_exists('playable', $doc) && $doc['playable'] !== null) {
+                $v->e('playable_not_allowed', 'playable');
+            }
+        }
+        $cleanPlayable = null;
+        $zero = str_repeat("\0", $w * $h);
+        if ($base !== null) {
+            $roles = self::cellRoles($baseDoc);
+        } else {
+            $playableSet = str_repeat("\1", $w * $h);
+            if (array_key_exists('playable', $doc) && $doc['playable'] !== null) {
+                if (!self::isList($doc['playable'])) {
+                    $v->e('bad_value', 'playable');
+                    $playableSet = null;
+                } else {
+                    $cleanPlayable = self::cleanRuns($doc['playable'], 'playable', $w, $h, $v);
+                    $playableSet = $cleanPlayable !== null ? self::runsToSet($cleanPlayable, $w, $h) : null;
+                    if ($cleanPlayable === []) {
+                        $v->e('playable_empty', 'playable');
+                    }
+                }
+            }
+            $roles = ['w' => $w, 'h' => $h, 'playable' => $playableSet, 'nogo' => $zero];
+        }
+
+        // 4. Counts, before walking anything.
+        $lists = [];
+        foreach (['layers', 'labels', 'annotations'] as $key) {
+            $val = $doc[$key] ?? [];
+            if (!self::isList($val)) {
+                $v->e('bad_value', $key);
+                $val = [];
+            }
+            $lists[$key] = $val;
+        }
+        if (in_array('bad_value', array_column($v->errors, 'code'), true)) {
+            return [null, $v->errors, [], []];
+        }
+        $elementCount = 0;
+        $runCount     = $cleanPlayable !== null ? count($cleanPlayable) : 0;
+        foreach ($lists['layers'] as $layer) {
+            $els = is_array($layer) ? ($layer['elements'] ?? []) : [];
+            if (!self::isList($els)) {
+                $els = [];
+            }
+            $elementCount += count($els);
+            foreach ($els as $el) {
+                if (is_array($el) && is_array($el['shape'] ?? null) && ($el['shape']['kind'] ?? '') === 'cells' && self::isList($el['shape']['runs'] ?? [])) {
+                    $runCount += count($el['shape']['runs'] ?? []);
+                }
+            }
+        }
+        if ($elementCount > (int) $L['map_elements']) {
+            $v->e('too_many_elements', 'layers');
+        }
+        if (count($lists['labels']) > (int) $L['map_labels']) {
+            $v->e('too_many_labels', 'labels');
+        }
+        if (count($lists['annotations']) > (int) $L['map_annotations']) {
+            $v->e('too_many_annotations', 'annotations');
+        }
+        if ($runCount > (int) $L['map_runs']) {
+            $v->e('too_many_runs', '');
+        }
+        if (array_intersect(array_column($v->errors, 'code'), ['too_many_elements', 'too_many_labels', 'too_many_annotations', 'too_many_runs'])) {
+            return [null, $v->errors, [], []];
+        }
+
+        // Layers: zones, structures, markers, each at most once; missing ones are empty.
+        $layerEls  = ['zones' => [], 'structures' => [], 'markers' => []];
+        $seenLayer = [];
+        foreach ($lists['layers'] as $li => $layer) {
+            $lid = is_array($layer) && is_string($layer['id'] ?? null) ? $layer['id'] : '';
+            if (!isset($layerEls[$lid]) || isset($seenLayer[$lid])) {
+                $v->e('bad_layer', 'layers[' . $li . ']');
+                continue;
+            }
+            $seenLayer[$lid] = $li;
+            $els = $layer['elements'] ?? [];
+            if (!self::isList($els)) {
+                $v->e('bad_value', 'layers[' . $li . '].elements');
+                continue;
+            }
+            $layerEls[$lid] = ['index' => $li, 'elements' => $els];
+        }
+
+        // 5. Ids, unique across elements, labels and annotations.
+        $ids  = [];
+        $okId = static function (string $path, $id) use ($v, &$ids): ?string {
+            if (!is_string($id) || !preg_match('/^[a-z][0-9]{1,5}$/', $id)) {
+                $v->e('bad_id', $path);
+                return null;
+            }
+            if (isset($ids[$id])) {
+                $v->e('dup_id', $path);
+                return null;
+            }
+            $ids[$id] = true;
+            return $id;
+        };
+
+        // 6. Elements.
+        $elementIds  = [];
+        $cleanLayers = [];
+        foreach (['zones', 'structures', 'markers'] as $layerId) {
+            $out   = [];
+            $info  = $layerEls[$layerId];
+            $types = BattleGameCatalog::LAYOUT_ELEMENT_TYPES[$layerId];
+            foreach (($info['elements'] ?? []) as $ei => $el) {
+                $path = 'layers[' . $info['index'] . '].elements[' . $ei . ']';
+                if (!self::isObj($el)) {
+                    $v->e('bad_value', $path);
+                    continue;
+                }
+                $id = $okId($path . '.id', $el['id'] ?? null);
+                if ($id !== null) {
+                    $elementIds[$id] = true;
+                }
+                $c = self::cleanElement($el, $layerId, $path, $w, $h, $v, $types);
+                if ($c === null) {
+                    continue;
+                }
+                $c['id'] = $id;
+                $refKinds = $types[$c['type']][2];
+                foreach (['team' => 'team_id', 'objective' => 'objective_id', 'zone' => 'zone_id'] as $kind => $key) {
+                    if (!in_array($kind, $refKinds, true) || !array_key_exists($key, $el) || $el[$key] === null) {
+                        continue;
+                    }
+                    if (!self::isInt($el[$key])) {
+                        $v->e('bad_value', $path . '.' . $key);
+                    } elseif (!in_array((int) $el[$key], array_map('intval', $refs[$kind] ?? []), true)) {
+                        $v->e('bad_' . $kind . '_ref', $path . '.' . $key);
+                    } else {
+                        $c[$key] = (int) $el[$key];
+                    }
+                }
+                if (in_array('seq', $refKinds, true) && array_key_exists('seq', $el) && $el['seq'] !== null) {
+                    if (!self::isInt($el['seq']) || (int) $el['seq'] < 1 || (int) $el['seq'] > (int) $L['seq_max']) {
+                        $v->e('bad_seq', $path . '.seq');
+                    } else {
+                        $c['seq'] = (int) $el['seq'];
+                    }
+                }
+                if ($roles['playable'] !== null && ($why = self::containmentProblem($c['shape'], $layerId, $w, $h, $roles['playable'], $roles['nogo'])) !== null) {
+                    $v->e($why, $path . '.shape');
+                }
+                $out[] = $c;
+            }
+            $cleanLayers[] = ['id' => $layerId, 'elements' => $out];
+        }
+
+        // 7. Labels.
+        $cleanLabels = self::cleanLabels($lists['labels'], $elementIds, $w, $h, $okId, $v);
+
+        // 8. Annotations.
+        $cleanAnn = [];
+        foreach ($lists['annotations'] as $i => $a) {
+            $path = 'annotations[' . $i . ']';
+            if (!self::isObj($a)) {
+                $v->e('bad_value', $path);
+                continue;
+            }
+            $aid = $okId($path . '.id', $a['id'] ?? null);
+            if ($aid !== null && $aid[0] !== 'a') {
+                $v->e('bad_id', $path . '.id');
+            }
+            $type = $a['type'] ?? null;
+            if ($type === 'range_ring') {
+                $at = $a['at'] ?? null;
+                $rf = $a['radius_ft'] ?? null;
+                if (!self::isList($at) || count($at) !== 2 || !self::isInt($at[0]) || !self::isInt($at[1])
+                    || (int) $at[0] < 0 || (int) $at[0] >= $w || (int) $at[1] < 0 || (int) $at[1] >= $h
+                    || !self::isInt($rf) || (int) $rf < 5 || (int) $rf > (int) $L['ring_ft_max'] || (int) $rf % 5 !== 0) {
+                    $v->e('bad_annotation', $path);
+                } else {
+                    $cleanAnn[] = ['id' => $aid, 'type' => 'range_ring', 'at' => [(int) $at[0], (int) $at[1]], 'radius_ft' => (int) $rf];
+                }
+            } elseif ($type === 'measure') {
+                $from = self::cleanPos($a['from'] ?? null, 0, $w, 0, $h);
+                $to   = self::cleanPos($a['to'] ?? null, 0, $w, 0, $h);
+                if ($from === null || $to === null) {
+                    $v->e('bad_annotation', $path);
+                } else {
+                    $cleanAnn[] = ['id' => $aid, 'type' => 'measure', 'from' => $from, 'to' => $to];
+                }
+            } else {
+                $v->e('bad_annotation', $path);
+            }
+        }
+
+        if ($v->errors) {
+            return [null, $v->errors, [], []];
+        }
+        $summary = ['element_count' => $elementCount, 'label_count' => count($cleanLabels), 'annotation_count' => count($cleanAnn)];
+        $clean = [
+            'schema' => 1, 'kind' => 'layout', 'cell_ft' => BattleGameCatalog::CELL_FT, 'grid' => ['w' => $w, 'h' => $h],
+            'base' => $base, 'playable' => $base === null ? $cleanPlayable : null,
+            'layers' => $cleanLayers, 'labels' => $cleanLabels, 'annotations' => $cleanAnn,
+        ];
+        return [$clean, [], [], $summary];
+    }
+
+    /**
+     * Why a clean element shape may not sit where it is: 'in_nogo' (any covered cell, or any edge sample lying wholly in a
+     * no-go cell) wins over 'outside_playable' (a marker or structure cell, or an edge sample, outside the playable area).
+     * Zones only refuse no-go; they may cover context. Null when the shape is fine.
+     */
+    private static function containmentProblem(array $shape, string $layer, int $w, int $h, string $playable, string $nogo): ?string
+    {
+        $zero = str_repeat("\0", $w * $h);
+        $kind = $shape['kind'];
+        $outline = $layer === 'structures' && ($kind === 'line' || $kind === 'polygon');
+        if ($outline) {
+            $samples = self::edgeSamples($shape['points'], $kind === 'polygon', $w, $h);
+            $outside = false;
+            foreach ($samples as $cells) {
+                $inside = false;
+                $hits   = $cells !== [];
+                foreach ($cells as [$x, $y]) {
+                    $i = $y * $w + $x;
+                    if ($playable[$i] !== "\0") {
+                        $inside = true;
+                    }
+                    if ($nogo[$i] === "\0") {
+                        $hits = false;
+                    }
+                }
+                if ($hits) {
+                    return 'in_nogo';
+                }
+                if (!$inside) {
+                    $outside = true;
+                }
+            }
+            return $outside ? 'outside_playable' : null;
+        }
+        $set = $kind === 'point'
+            ? (static function () use ($shape, $w, $h) {
+                $s = str_repeat("\0", $w * $h);
+                $s[(int) $shape['y'] * $w + (int) $shape['x']] = "\1";
+                return $s;
+            })()
+            : self::rasterizeArea($shape, $w, $h);
+        if (($set & $nogo) !== $zero) {
+            return 'in_nogo';
+        }
+        if ($layer !== 'zones' && ($set & ~$playable) !== $zero) {
+            return 'outside_playable';
+        }
+        return null;
+    }
+
+    /** The cell roles of a clean layout: the base's when it has one, else its own mask (or the whole grid). */
+    public static function layoutRoles(array $layoutDoc, ?array $baseDoc): array
+    {
+        $w = (int) $layoutDoc['grid']['w'];
+        $h = (int) $layoutDoc['grid']['h'];
+        if (($layoutDoc['base'] ?? null) !== null && $baseDoc !== null) {
+            return self::cellRoles($baseDoc);
+        }
+        $playable = ($layoutDoc['playable'] ?? null) === null ? str_repeat("\1", $w * $h) : self::runsToSet($layoutDoc['playable'], $w, $h);
+        return ['w' => $w, 'h' => $h, 'playable' => $playable, 'nogo' => str_repeat("\0", $w * $h)];
+    }
+
+    /** The cell a marker stands on (a rect: its top-left cell). */
+    private static function markerCell(array $shape): array
+    {
+        return [(int) $shape['x'], (int) $shape['y']];
+    }
+
+    /** Squared distance between two cells, in cells squared. Integer, so PHP and JS agree to the bit. */
+    private static function d2(array $a, array $b): int
+    {
+        return ($a[0] - $b[0]) * ($a[0] - $b[0]) + ($a[1] - $b[1]) * ($a[1] - $b[1]);
+    }
+
+    /** Is the cell distance strictly less than $ft feet (a cell is 5 ft)? */
+    private static function closerThanFt(array $a, array $b, int $ft): bool
+    {
+        $cf = BattleGameCatalog::CELL_FT;
+        return self::d2($a, $b) * $cf * $cf < $ft * $ft;
+    }
+
+    /**
+     * Soft checks on a clean layout (never block). $game = ['teams' => [{id, name}], 'objective_ids' => int[], 'players_max' => ?int].
+     *
+     * @return list<array{code: string, path: string}>
+     */
+    public static function layoutWarnings(array $doc, array $roles, array $game): array
+    {
+        $L   = BattleGameCatalog::LIMITS;
+        $out = [];
+        $markers = [];   // [path, type, team_id, objective_id, cell]
+        foreach ($doc['layers'] as $li => $layer) {
+            if ($layer['id'] !== 'markers') {
+                continue;
+            }
+            foreach ($layer['elements'] as $ei => $e) {
+                $markers[] = ['path' => 'layers[' . $li . '].elements[' . $ei . ']', 'type' => $e['type'], 'team' => $e['team_id'] ?? null,
+                    'objective' => $e['objective_id'] ?? null, 'cell' => self::markerCell($e['shape'])];
+            }
+        }
+        $spawnTypes = ['spawn', 'respawn'];
+        // spawns_close: spawn or respawn markers of two different teams closer than warn_spawn_ft.
+        foreach ($markers as $i => $m) {
+            if (!in_array($m['type'], $spawnTypes, true) || $m['team'] === null) {
+                continue;
+            }
+            for ($j = 0; $j < $i; $j++) {
+                $o = $markers[$j];
+                if (in_array($o['type'], $spawnTypes, true) && $o['team'] !== null && $o['team'] !== $m['team'] && self::closerThanFt($m['cell'], $o['cell'], (int) $L['warn_spawn_ft'])) {
+                    $out[] = self::err('spawns_close', $m['path']);
+                    break;
+                }
+            }
+        }
+        // spawn_near_enemy_start.
+        foreach ($markers as $m) {
+            if (!in_array($m['type'], $spawnTypes, true) || $m['team'] === null) {
+                continue;
+            }
+            foreach ($markers as $o) {
+                if ($o['type'] === 'team_start' && $o['team'] !== null && $o['team'] !== $m['team'] && self::closerThanFt($m['cell'], $o['cell'], (int) $L['warn_spawn_enemy_ft'])) {
+                    $out[] = self::err('spawn_near_enemy_start', $m['path']);
+                    break;
+                }
+            }
+        }
+        // start_imbalance: an unowned objective marker much nearer one team's start than another's.
+        $starts = [];
+        foreach ($markers as $m) {
+            if ($m['type'] === 'team_start' && $m['team'] !== null) {
+                $starts[$m['team']][] = $m['cell'];
+            }
+        }
+        if (count($starts) >= 2) {
+            foreach ($markers as $m) {
+                if (!in_array($m['type'], ['flag', 'capture_point', 'objective'], true) || $m['team'] !== null) {
+                    continue;
+                }
+                $ds = [];
+                foreach ($starts as $cells) {
+                    $best = null;
+                    foreach ($cells as $c) {
+                        $d = sqrt((float) self::d2($m['cell'], $c)) * BattleGameCatalog::CELL_FT;
+                        $best = $best === null ? $d : min($best, $d);
+                    }
+                    $ds[] = $best;
+                }
+                $max = max($ds);
+                $min = min($ds);
+                if ($max > 0 && ($max - $min) * 100 > (int) $L['warn_imbalance_pct'] * $max) {
+                    $out[] = self::err('start_imbalance', $m['path']);
+                }
+            }
+        }
+        // team_missing_start.
+        foreach ($game['teams'] ?? [] as $t) {
+            $has = false;
+            foreach ($markers as $m) {
+                if (($m['type'] === 'team_start' || $m['type'] === 'respawn') && $m['team'] === (int) $t['id']) {
+                    $has = true;
+                    break;
+                }
+            }
+            if (!$has) {
+                $out[] = self::err('team_missing_start', 'teams.' . (int) $t['id']);
+            }
+        }
+        // objective_missing.
+        foreach ($game['objective_ids'] ?? [] as $oid) {
+            $has = false;
+            foreach ($markers as $m) {
+                if ($m['objective'] === (int) $oid) {
+                    $has = true;
+                    break;
+                }
+            }
+            if (!$has) {
+                $out[] = self::err('objective_missing', 'objectives.' . (int) $oid);
+            }
+        }
+        // marker_unassigned: a team marker with no team, an objective marker with no objective.
+        foreach ($markers as $m) {
+            $refs = BattleGameCatalog::LAYOUT_ELEMENT_TYPES['markers'][$m['type']][2];
+            if (in_array('objective', $refs, true)) {
+                $missing = $m['objective'] === null;
+            } elseif (in_array('team', $refs, true)) {
+                $missing = $m['team'] === null;
+            } else {
+                $missing = false;
+            }
+            if ($missing) {
+                $out[] = self::err('marker_unassigned', $m['path']);
+            }
+        }
+        // markers_stacked.
+        $seen = [];
+        foreach ($markers as $m) {
+            $key = $m['cell'][0] . ',' . $m['cell'][1];
+            if (isset($seen[$key])) {
+                $out[] = self::err('markers_stacked', $m['path']);
+            }
+            $seen[$key] = true;
+        }
+        // density_low.
+        $pm = $game['players_max'] ?? null;
+        if ($pm !== null && (int) $pm > 0 && self::setCount((string) $roles['playable']) * BattleGameCatalog::CELL_FT * BattleGameCatalog::CELL_FT < (int) $L['warn_density_sqft'] * (int) $pm) {
+            $out[] = self::err('density_low', 'playable');
+        }
+        return $out;
+    }
+
+    private const REF_KEYS = ['team' => 'team_id', 'objective' => 'objective_id', 'zone' => 'zone_id'];
+
+    /**
+     * Drop references to rows that no longer exist. $gone = ['team' => int[], 'objective' => int[], 'zone' => int[]].
+     * The key is removed (the marker stays, unassigned). Returns [doc, how many references were cleared].
+     *
+     * @return array{0: array, 1: int}
+     */
+    public static function clearRefs(array $doc, array $gone): array
+    {
+        $n = 0;
+        foreach ($doc['layers'] ?? [] as $li => $layer) {
+            foreach ($layer['elements'] as $ei => $el) {
+                foreach (self::REF_KEYS as $kind => $key) {
+                    if (isset($el[$key]) && in_array((int) $el[$key], array_map('intval', $gone[$kind] ?? []), true)) {
+                        unset($doc['layers'][$li]['elements'][$ei][$key]);
+                        $n++;
+                    }
+                }
+            }
+        }
+        return [$doc, $n];
+    }
+
+    /**
+     * Rewrite references through old-id => new-id maps (a game copy). A reference with no mapping is removed and counted.
+     * $maps = ['team' => [old => new], 'objective' => [...], 'zone' => [...]].
+     *
+     * @return array{0: array, 1: int}
+     */
+    public static function remapRefs(array $doc, array $maps): array
+    {
+        $dropped = 0;
+        foreach ($doc['layers'] ?? [] as $li => $layer) {
+            foreach ($layer['elements'] as $ei => $el) {
+                foreach (self::REF_KEYS as $kind => $key) {
+                    if (!array_key_exists($key, $el)) {
+                        continue;
+                    }
+                    $map = $maps[$kind] ?? [];
+                    $old = (int) $el[$key];
+                    if (isset($map[$old])) {
+                        $doc['layers'][$li]['elements'][$ei][$key] = (int) $map[$old];
+                    } else {
+                        unset($doc['layers'][$li]['elements'][$ei][$key]);
+                        $dropped++;
+                    }
+                }
+            }
+        }
+        return [$doc, $dropped];
+    }
+
+    /**
+     * Mirror or turn a clean layout about the bounding box of its playable cells ('mirror_x', 'mirror_y', 'rot180'), so the
+     * playable area maps onto itself as far as it is symmetric. Elements, labels and annotations move; ids and refs stay.
+     * Returns the transformed document (callers re-validate it: a lopsided base can push things out of the area).
+     */
+    public static function transform(array $doc, string $op, array $roles): array
+    {
+        $w = (int) $doc['grid']['w'];
+        $h = (int) $doc['grid']['h'];
+        $minX = $w;
+        $maxX = -1;
+        $minY = $h;
+        $maxY = -1;
+        for ($i = 0, $n = $w * $h; $i < $n; $i++) {
+            if ($roles['playable'][$i] !== "\0") {
+                $x = $i % $w;
+                $y = intdiv($i, $w);
+                $minX = min($minX, $x);
+                $maxX = max($maxX, $x);
+                $minY = min($minY, $y);
+                $maxY = max($maxY, $y);
+            }
+        }
+        if ($maxX < 0) {
+            return $doc;
+        }
+        $fx = $op === 'mirror_x' || $op === 'rot180';
+        $fy = $op === 'mirror_y' || $op === 'rot180';
+        $sx = $minX + $maxX;
+        $sy = $minY + $maxY;
+        // Cell index flip, and corner (grid line) flip.
+        $cx = static fn(int $x): int => $fx ? $sx - $x : $x;
+        $cy = static fn(int $y): int => $fy ? $sy - $y : $y;
+        $px = static fn($x) => $fx ? $sx + 1 - $x : $x;
+        $py = static fn($y) => $fy ? $sy + 1 - $y : $y;
+        $pts = static function (array $points) use ($px, $py): array {
+            return array_map(static fn($p) => [$px($p[0]), $py($p[1])], $points);
+        };
+        foreach ($doc['layers'] as $li => $layer) {
+            foreach ($layer['elements'] as $ei => $el) {
+                $sh = $el['shape'];
+                switch ($sh['kind']) {
+                    case 'point':
+                        $sh['x'] = $cx($sh['x']);
+                        $sh['y'] = $cy($sh['y']);
+                        break;
+                    case 'rect':
+                        $sh['x'] = $fx ? $sx - ($sh['x'] + $sh['w'] - 1) : $sh['x'];
+                        $sh['y'] = $fy ? $sy - ($sh['y'] + $sh['h'] - 1) : $sh['y'];
+                        break;
+                    case 'cells':
+                        $set = self::runsToSet($sh['runs'], $w, $h);
+                        $out = str_repeat("\0", $w * $h);
+                        for ($i = 0, $n = $w * $h; $i < $n; $i++) {
+                            if ($set[$i] !== "\0") {
+                                $out[$cy(intdiv($i, $w)) * $w + $cx($i % $w)] = "\1";
+                            }
+                        }
+                        $sh['runs'] = self::toRuns($out, $w, $h);
+                        break;
+                    default:
+                        $sh['points'] = $pts($sh['points']);
+                }
+                $doc['layers'][$li]['elements'][$ei]['shape'] = $sh;
+            }
+        }
+        $flipRot = static fn(int $r): int => $op === 'rot180' ? ($r + 180) % 360 : (360 - $r) % 360;
+        foreach ($doc['labels'] as $i => $lab) {
+            if (isset($lab['at'])) {
+                $doc['labels'][$i]['at'] = [$px($lab['at'][0]), $py($lab['at'][1])];
+            }
+            if (isset($lab['offset'])) {
+                $doc['labels'][$i]['offset'] = [$fx ? -$lab['offset'][0] : $lab['offset'][0], $fy ? -$lab['offset'][1] : $lab['offset'][1]];
+            }
+            if (isset($lab['leader']['to'])) {
+                $doc['labels'][$i]['leader']['to'] = [$px($lab['leader']['to'][0]), $py($lab['leader']['to'][1])];
+            }
+            $doc['labels'][$i]['rot'] = $flipRot((int) ($lab['rot'] ?? 0));
+        }
+        foreach ($doc['annotations'] as $i => $a) {
+            if ($a['type'] === 'range_ring') {
+                $doc['annotations'][$i]['at'] = [$cx($a['at'][0]), $cy($a['at'][1])];
+            } else {
+                $doc['annotations'][$i]['from'] = [$px($a['from'][0]), $py($a['from'][1])];
+                $doc['annotations'][$i]['to']   = [$px($a['to'][0]), $py($a['to'][1])];
+            }
+        }
+        return $doc;
     }
 
     // -----------------------------------------------------------------------

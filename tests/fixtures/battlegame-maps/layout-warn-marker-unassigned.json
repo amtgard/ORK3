@@ -1,0 +1,80 @@
+{
+  "name": "A flag with no objective",
+  "kind": "layout",
+  "expect": {
+    "errors": [],
+    "warnings": [
+      "marker_unassigned layers[2].elements[0]",
+      "team_missing_start teams.1",
+      "team_missing_start teams.2",
+      "objective_missing objectives.10"
+    ]
+  },
+  "refs": {
+    "team": [
+      1,
+      2
+    ],
+    "objective": [
+      10
+    ],
+    "zone": [
+      5
+    ]
+  },
+  "base": "field-valid-l-shape",
+  "game": {
+    "teams": [
+      {
+        "id": 1
+      },
+      {
+        "id": 2
+      }
+    ],
+    "objective_ids": [
+      10
+    ],
+    "players_max": null
+  },
+  "doc": {
+    "schema": 1,
+    "kind": "layout",
+    "cell_ft": 5,
+    "grid": {
+      "w": 24,
+      "h": 16
+    },
+    "base": {
+      "field_id": 1,
+      "version": 1
+    },
+    "playable": null,
+    "layers": [
+      {
+        "id": "zones",
+        "elements": []
+      },
+      {
+        "id": "structures",
+        "elements": []
+      },
+      {
+        "id": "markers",
+        "elements": [
+          {
+            "id": "m1",
+            "type": "flag",
+            "shape": {
+              "kind": "point",
+              "x": 3,
+              "y": 3
+            }
+          }
+        ]
+      }
+    ],
+    "labels": [],
+    "annotations": []
+  }
+}

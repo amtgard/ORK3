@@ -1,0 +1,50 @@
+{
+  "name": "Free grid with an empty playable list",
+  "kind": "layout",
+  "expect": {
+    "errors": [
+      "playable_empty playable"
+    ],
+    "warnings": []
+  },
+  "refs": {
+    "team": [
+      1,
+      2
+    ],
+    "objective": [
+      10
+    ],
+    "zone": [
+      5
+    ]
+  },
+  "base": null,
+  "doc": {
+    "schema": 1,
+    "kind": "layout",
+    "cell_ft": 5,
+    "grid": {
+      "w": 8,
+      "h": 6
+    },
+    "base": null,
+    "playable": [],
+    "layers": [
+      {
+        "id": "zones",
+        "elements": []
+      },
+      {
+        "id": "structures",
+        "elements": []
+      },
+      {
+        "id": "markers",
+        "elements": []
+      }
+    ],
+    "labels": [],
+    "annotations": []
+  }
+}

@@ -1,0 +1,70 @@
+{
+  "name": "A ref the type does not allow is dropped silently",
+  "kind": "layout",
+  "expect": {
+    "errors": [],
+    "warnings": []
+  },
+  "refs": {
+    "team": [
+      1,
+      2
+    ],
+    "objective": [
+      10
+    ],
+    "zone": [
+      5
+    ]
+  },
+  "base": "field-valid-l-shape",
+  "doc": {
+    "schema": 1,
+    "kind": "layout",
+    "cell_ft": 5,
+    "grid": {
+      "w": 24,
+      "h": 16
+    },
+    "base": {
+      "field_id": 1,
+      "version": 1
+    },
+    "playable": null,
+    "layers": [
+      {
+        "id": "zones",
+        "elements": []
+      },
+      {
+        "id": "structures",
+        "elements": [
+          {
+            "id": "s1",
+            "type": "wall",
+            "team_id": 1,
+            "shape": {
+              "kind": "line",
+              "points": [
+                [
+                  10,
+                  2
+                ],
+                [
+                  10,
+                  6
+                ]
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "id": "markers",
+        "elements": []
+      }
+    ],
+    "labels": [],
+    "annotations": []
+  }
+}

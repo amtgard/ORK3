@@ -17,11 +17,29 @@ final class BattleGameMapTest extends TestCase
             }
             $fx = json_decode((string) file_get_contents($f), true);
             if (($fx['kind'] ?? '') !== 'field') {
-                continue; // phase 6 adds layout fixtures
+                continue; // layout fixtures run in testLayoutFixture
             }
             $out[basename($f, '.json')] = [$fx];
         }
         return $out;
+    }
+
+    public static function layoutFixtures(): array
+    {
+        $out = [];
+        foreach (glob(ORK3_ROOT . '/tests/fixtures/battlegame-maps/layout-*.json') as $f) {
+            $out[basename($f, '.json')] = [json_decode((string) file_get_contents($f), true)];
+        }
+        return $out;
+    }
+
+    private static function baseDoc(?string $name): ?array
+    {
+        if ($name === null) {
+            return null;
+        }
+        $d = json_decode((string) file_get_contents(ORK3_ROOT . '/tests/fixtures/battlegame-maps/' . $name . '.json'), true)['doc'];
+        return BattleGameMap::validateField($d)[0];
     }
 
     private static function raw(array $fx): string
@@ -67,6 +85,110 @@ final class BattleGameMapTest extends TestCase
         } else {
             $this->assertNull($clean);
         }
+    }
+
+    public function testThereAreLayoutFixtures(): void
+    {
+        $this->assertGreaterThanOrEqual(30, count(self::layoutFixtures()));
+    }
+
+    #[DataProvider('layoutFixtures')]
+    public function testLayoutFixture(array $fx): void
+    {
+        $want = $fx['expect']['errors'];
+        sort($want);
+        $d = BattleGameMap::decode(self::raw($fx));
+        $this->assertTrue($d['ok'], $fx['name']);
+        $base = self::baseDoc($fx['base'] ?? null);
+        [$clean, $errors, , $summary] = BattleGameMap::validateLayout($d['doc'], $base, $fx['refs']);
+        $this->assertSame($want, self::fmt($errors), $fx['name']);
+        if ($errors) {
+            $this->assertNull($clean);
+            return;
+        }
+        $this->assertNotNull($clean);
+        foreach ($fx['expect']['summary'] ?? [] as $k => $v) {
+            $this->assertSame($v, $summary[$k], "$k in {$fx['name']}");
+        }
+        // Idempotent: the clean document validates again to itself.
+        [$again, $e2] = BattleGameMap::validateLayout(json_decode(json_encode($clean), true), $base, $fx['refs']);
+        $this->assertSame([], $e2);
+        $this->assertSame($clean, $again, $fx['name']);
+        if (isset($fx['game'])) {
+            $wantW = $fx['expect']['warnings'];
+            sort($wantW);
+            $roles = BattleGameMap::layoutRoles($clean, $base);
+            $this->assertSame($wantW, self::fmt(BattleGameMap::layoutWarnings($clean, $roles, $fx['game'])), $fx['name']);
+        }
+    }
+
+    private static function ctfLayout(): array
+    {
+        $fx = json_decode((string) file_get_contents(ORK3_ROOT . '/tests/fixtures/battlegame-maps/layout-valid-ctf-on-base.json'), true);
+        return [BattleGameMap::validateLayout($fx['doc'], self::baseDoc($fx['base']), $fx['refs'])[0], self::baseDoc($fx['base']), $fx['refs']];
+    }
+
+    public function testClearRefsRemovesOnlyGoneIds(): void
+    {
+        [$doc] = self::ctfLayout();
+        [$out, $n] = BattleGameMap::clearRefs($doc, ['team' => [2], 'objective' => [], 'zone' => [5]]);
+        // team 2 on m2 and m5, zone 5 on z1.
+        $this->assertSame(3, $n);
+        $json = json_encode($out);
+        $this->assertStringNotContainsString('"zone_id"', $json);
+        $this->assertSame(4, substr_count($json, '"team_id":1'));
+        $this->assertStringNotContainsString('"team_id":2', $json);
+        $this->assertSame(0, BattleGameMap::clearRefs($out, ['team' => [2]])[1]);
+    }
+
+    public function testRemapRefsRewritesAndDropsUnmapped(): void
+    {
+        [$doc] = self::ctfLayout();
+        [$out, $dropped] = BattleGameMap::remapRefs($doc, ['team' => [1 => 11, 2 => 12], 'objective' => [10 => 30], 'zone' => []]);
+        $this->assertSame(1, $dropped); // zone 5 has no mapping
+        $json = json_encode($out);
+        $this->assertStringContainsString('"team_id":11', $json);
+        $this->assertStringContainsString('"team_id":12', $json);
+        $this->assertStringContainsString('"objective_id":30', $json);
+        $this->assertStringNotContainsString('"zone_id"', $json);
+        [$clean, $errors] = BattleGameMap::validateLayout($out, self::baseDoc('field-valid-l-shape'), ['team' => [11, 12], 'objective' => [30], 'zone' => []]);
+        $this->assertSame([], $errors);
+        $this->assertNotNull($clean);
+    }
+
+    public function testTransformTwiceIsTheIdentityAndStaysValidOnASymmetricBase(): void
+    {
+        $fx = json_decode((string) file_get_contents(ORK3_ROOT . '/tests/fixtures/battlegame-maps/field-valid-rect.json'), true);
+        $base = BattleGameMap::validateField($fx['doc'])[0];
+        $doc = [
+            'schema' => 1, 'kind' => 'layout', 'cell_ft' => 5, 'grid' => ['w' => 20, 'h' => 14], 'base' => ['field_id' => 1, 'version' => 1], 'playable' => null,
+            'layers' => [
+                ['id' => 'zones', 'elements' => [
+                    ['id' => 'z1', 'type' => 'game_zone', 'shape' => ['kind' => 'rect', 'x' => 2, 'y' => 2, 'w' => 3, 'h' => 2]],
+                    ['id' => 'z2', 'type' => 'woods', 'shape' => ['kind' => 'cells', 'runs' => [[5, 3, 6], [6, 3, 3]]]],
+                ]],
+                ['id' => 'structures', 'elements' => [['id' => 's1', 'type' => 'wall', 'shape' => ['kind' => 'line', 'points' => [[4, 4], [9, 4], [9, 8]]]]]],
+                ['id' => 'markers', 'elements' => [['id' => 'm1', 'type' => 'reeve', 'shape' => ['kind' => 'point', 'x' => 3, 'y' => 3]]]],
+            ],
+            'labels' => [['id' => 'l1', 'text' => 'Hi', 'at' => [3.5, 2.5], 'size' => 'm', 'rot' => 30]],
+            'annotations' => [['id' => 'a1', 'type' => 'range_ring', 'at' => [3, 3], 'radius_ft' => 20], ['id' => 'a2', 'type' => 'measure', 'from' => [2.5, 2.5], 'to' => [6.0, 9.5]]],
+        ];
+        $refs = ['team' => [], 'objective' => [], 'zone' => []];
+        [$clean, $errors] = BattleGameMap::validateLayout($doc, $base, $refs);
+        $this->assertSame([], $errors);
+        $roles = BattleGameMap::layoutRoles($clean, $base);
+        foreach (['mirror_x', 'mirror_y', 'rot180'] as $op) {
+            $once = BattleGameMap::transform($clean, $op, $roles);
+            $this->assertNotEquals($clean, $once, $op);
+            [$v, $e] = BattleGameMap::validateLayout(json_decode(json_encode($once), true), $base, $refs);
+            $this->assertSame([], $e, $op);
+            $twice = BattleGameMap::transform($once, $op, $roles);
+            $this->assertEquals($clean, $twice, $op);
+        }
+        $mx = BattleGameMap::transform($clean, 'mirror_x', $roles);
+        $this->assertSame(['kind' => 'point', 'x' => 16, 'y' => 3], $mx['layers'][2]['elements'][0]['shape']);
+        $this->assertSame(['kind' => 'rect', 'x' => 15, 'y' => 2, 'w' => 3, 'h' => 2], $mx['layers'][0]['elements'][0]['shape']);
+        $this->assertSame(330, $mx['labels'][0]['rot']);
     }
 
     public function testCleanDropsUnknownKeys(): void

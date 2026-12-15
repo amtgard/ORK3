@@ -1,0 +1,84 @@
+{
+  "name": "Free grid layout with its own playable runs",
+  "kind": "layout",
+  "expect": {
+    "errors": [],
+    "warnings": [],
+    "summary": {
+      "element_count": 1,
+      "label_count": 0,
+      "annotation_count": 0
+    }
+  },
+  "refs": {
+    "team": [
+      1,
+      2
+    ],
+    "objective": [
+      10
+    ],
+    "zone": [
+      5
+    ]
+  },
+  "base": null,
+  "doc": {
+    "schema": 1,
+    "kind": "layout",
+    "cell_ft": 5,
+    "grid": {
+      "w": 12,
+      "h": 8
+    },
+    "base": null,
+    "playable": [
+      [
+        1,
+        1,
+        10
+      ],
+      [
+        2,
+        1,
+        10
+      ],
+      [
+        3,
+        1,
+        10
+      ],
+      [
+        4,
+        1,
+        10
+      ]
+    ],
+    "layers": [
+      {
+        "id": "zones",
+        "elements": []
+      },
+      {
+        "id": "structures",
+        "elements": []
+      },
+      {
+        "id": "markers",
+        "elements": [
+          {
+            "id": "m1",
+            "type": "reeve",
+            "shape": {
+              "kind": "point",
+              "x": 2,
+              "y": 2
+            }
+          }
+        ]
+      }
+    ],
+    "labels": [],
+    "annotations": []
+  }
+}
