@@ -1120,6 +1120,315 @@
         return { doc: out, dropped: dropped, box: { x: dx, y: dy, w: P.w, h: P.h } };
     }
 
+    // ------------------------------------------------------------------ fit check (phase 7)
+
+    function popcount32(v) {
+        v = v - ((v >>> 1) & 0x55555555);
+        v = (v & 0x33333333) + ((v >>> 2) & 0x33333333);
+        return (((v + (v >>> 4)) & 0x0F0F0F0F) * 0x01010101) >>> 24;
+    }
+
+    function fitLimit(key, dflt) {
+        var l = cat().limits;
+        return l && has(l, key) ? l[key] : dflt;
+    }
+
+    /** Row bitsets (Uint32Array, h * ceil(w/32) words) of a byte set. */
+    function bitRows(set, w, h) {
+        var W = (w + 31) >> 5, out = new Uint32Array(h * W);
+        for (var y = 0; y < h; y++) {
+            for (var x = 0; x < w; x++) if (set[y * w + x]) out[y * W + (x >> 5)] |= (1 << (x & 31));
+        }
+        return out;
+    }
+
+    /** The cells (as a byte set) a layout element must have to be drawn faithfully: its area, or the cells its line passes. */
+    function requirementCells(el, layerId, w, h) {
+        var sh = el.shape, set, i;
+        if (sh.kind === 'point') { set = makeSet(w, h); set[sh.y * w + sh.x] = 1; return set; }
+        if (layerId === 'structures' && (sh.kind === 'line' || sh.kind === 'polygon')) {
+            set = makeSet(w, h);
+            edgeSamples(sh.points, sh.kind === 'polygon', w, h).forEach(function (cells) {
+                for (i = 0; i < cells.length; i++) set[cells[i][1] * w + cells[i][0]] = 1;
+            });
+            return set;
+        }
+        return rasterizeArea(sh, w, h);
+    }
+
+    /** The oriented footprint's rows for every sub-word shift: [{v, shifts: [Uint32Array x 32]}]. */
+    function shiftedRows(cells, pw) {
+        var nw = ((pw + 31) >> 5) + 1, byRow = {};
+        cells.forEach(function (c) { (byRow[c[1]] = byRow[c[1]] || []).push(c[0]); });
+        return Object.keys(byRow).map(Number).sort(function (a, b) { return a - b; }).map(function (v) {
+            var shifts = [];
+            for (var s = 0; s < 32; s++) {
+                var words = new Uint32Array(nw);
+                byRow[v].forEach(function (u) { var b = u + s; words[b >> 5] |= (1 << (b & 31)); });
+                shifts.push(words);
+            }
+            return { v: v, shifts: shifts };
+        });
+    }
+
+    function listElements(doc) {
+        var out = [];
+        doc.layers.forEach(function (layer) {
+            layer.elements.forEach(function (el) { out.push({ el: el, layer: layer.id }); });
+        });
+        return out;
+    }
+
+    /** Which (id, name) of the target's no-go zones the element's cells touch, or null. */
+    function nogoZoneOf(item, sets, w, h) {
+        var cells = requirementCells(item.el, item.layer, w, h);
+        for (var z = 0; z < sets.length; z++) {
+            for (var i = 0; i < cells.length; i++) if (cells[i] && sets[z].set[i]) return { id: sets[z].id, name: sets[z].name };
+        }
+        return null;
+    }
+
+    function ruleDiff(sourceRules, targetRules) {
+        if (!Array.isArray(sourceRules) || !Array.isArray(targetRules)) return [];
+        var s = {}, t = {}, out = [];
+        sourceRules.forEach(function (r) { s[r.rule] = r; });
+        targetRules.forEach(function (r) { t[r.rule] = r; });
+        Object.keys(cat().site_rules || {}).forEach(function (key) {
+            var a = has(s, key) ? s[key] : null, b = has(t, key) ? t[key] : null;
+            if (!a && !b) return;
+            var kind;
+            if (a && !b) kind = 'only_source';
+            else if (!a && b) kind = 'only_target';
+            else if (ruleSignature(a) !== ruleSignature(b)) kind = 'differs';
+            else return;
+            out.push({ rule: key, kind: kind, source: a ? { value_int: a.value_int === undefined ? null : a.value_int, value_text: a.value_text || '' } : null,
+                target: b ? { value_int: b.value_int === undefined ? null : b.value_int, value_text: b.value_text || '' } : null });
+        });
+        return out;
+    }
+
+    /**
+     * The fit search as a generator: yields {done, total} progress, and returns the report. input:
+     *   layout (clean layout doc), source_base (clean field doc or null), target (clean field doc), target_site ({name, has_water, playable_box}),
+     *   target_rules, source_rules (rule rows, or null when the source site is not visible), game ({teams, objective_ids, players_max, ...siteConflicts game}).
+     * Eight orientations, sliding placement, no scaling. Stage 1 ranks every placement whose oriented footprint box lies inside the target grid (parts may hang over unplayable cells; those become misfits) by
+     * bitset cell count and keeps the best fit_keep; stage 2 places the layout exactly for each and scores whole elements.
+     * See the report shape in the phase 7 plan. Pure; no DOM.
+     */
+    function* fitCheckSteps(input) {
+        var layout = input.layout, tgt = input.target, gw = tgt.grid.w, gh = tgt.grid.h;
+        var keep = fitLimit('fit_keep', 64), okPct = fitLimit('fit_ok_pct', 70), cf = cat().cell_ft;
+        var items = listElements(layout), total = items.length;
+        var roles = cellRoles(tgt);
+        var usable = makeSet(gw, gh);
+        for (var q = 0; q < usable.length; q++) usable[q] = roles.playable[q] && !roles.nogo[q] ? 1 : 0;
+        var base = { field_id: input.target_field_id !== undefined ? input.target_field_id : (layout.base ? layout.base.field_id : 0),
+            version: input.target_version !== undefined ? input.target_version : (layout.base ? layout.base.version : 1) };
+        var box = footprintBox(layout);
+        var report = {
+            verdict: 'fits', transform: { rot: 0, mirror: false, dx: 0, dy: 0 }, inside: 0, total: total, misfits: [], terrain: [], warnings: [],
+            conflicts: [], rule_diff: ruleDiff(input.source_rules, input.target_rules), distances_preserved: true, skipped: [], grid: { w: gw, h: gh }, doc: null
+        };
+        report.conflicts = siteConflicts(input.game || {}, input.target_rules || [], input.target_site || {});
+        if (!box) { report.doc = place(layout, report.transform, { w: gw, h: gh }, base).doc; return report; }
+
+        // Requirements, in source cell coordinates.
+        var sw = layout.grid.w, sh0 = layout.grid.h, fms = makeSet(sw, sh0);
+        items.forEach(function (it) {
+            if (it.layer === 'zones') return;
+            var s = requirementCells(it.el, it.layer, sw, sh0);
+            for (var i = 0; i < s.length; i++) if (s[i]) fms[i] = 1;
+        });
+        var msCells = [];
+        for (var c = 0; c < fms.length; c++) if (fms[c]) msCells.push([c % sw, Math.floor(c / sw)]);
+        var fmsCount = msCells.length;
+
+        var tw = (gw + 31) >> 5, U = bitRows(usable, gw, gh);
+        var origin2 = [2 * box.x + box.w, 2 * box.y + box.h];
+
+        var orients = [];
+        [0, 90, 180, 270].forEach(function (rot) { [false, true].forEach(function (mirror) { orients.push({ rot: rot, mirror: mirror }); }); });
+        var plans = [], estimate = 0;
+        orients.forEach(function (o, oi) {
+            var P = placer(box, { rot: o.rot, mirror: o.mirror, dx: 0, dy: 0 });
+            if (P.w > gw || P.h > gh) { report.skipped.push({ rot: o.rot, mirror: o.mirror }); return; }
+            var cells = [];
+            msCells.forEach(function (cell) {
+                var p = P.pt(cell[0], cell[1], false);
+                if (p[0] >= 0 && p[1] >= 0 && p[0] < P.w && p[1] < P.h) cells.push(p);
+            });
+            plans.push({ o: o, oi: oi, pw: P.w, ph: P.h, rows: shiftedRows(cells, P.w) });
+            estimate += (gw - P.w + 1) * (gh - P.h + 1);
+        });
+        var stageTotal = estimate + keep;
+        var done = 0, kept = [];
+        var better = function (a, b) { // true when a ranks before b (stage 1)
+            if (a.cells !== b.cells) return a.cells > b.cells;
+            if (a.dist !== b.dist) return a.dist < b.dist;
+            if (a.oi !== b.oi) return a.oi < b.oi;
+            if (a.dy !== b.dy) return a.dy < b.dy;
+            return a.dx < b.dx;
+        };
+        var sortKept = function () { kept.sort(function (a, b) { return a === b ? 0 : (better(a, b) ? -1 : 1); }); };
+        var stop = false, pi, rows, nw, x, y;
+        for (pi = 0; pi < plans.length && !stop; pi++) {
+            var pl = plans[pi]; rows = pl.rows;
+            var x0 = 0, x1 = gw - pl.pw, y0 = 0, y1 = gh - pl.ph, sinceYield = 0;
+            for (y = y0; y <= y1 && !stop; y++) {
+                for (x = x0; x <= x1; x++) {
+                    var wo = x >> 5, s = x & 31, n = 0;
+                    for (var r = 0; r < rows.length; r++) {
+                        var words = rows[r].shifts[s], bi = (y + rows[r].v) * tw + wo;
+                        for (var k = 0; k < words.length; k++) {
+                            if (wo + k >= tw) break;
+                            if (words[k]) n += popcount32((words[k] & U[bi + k]) >>> 0);
+                        }
+                    }
+                    var ddx = 2 * x + pl.pw - origin2[0], ddy = 2 * y + pl.ph - origin2[1];
+                    var cand = { cells: n, dist: ddx * ddx + ddy * ddy, oi: pl.oi, dx: x, dy: y, o: pl.o };
+                    if (kept.length < keep * 2 || better(cand, kept[keep - 1])) kept.push(cand);
+                    if (kept.length >= keep * 2) { sortKept(); kept.length = keep; }
+                    if (n === fmsCount && cand.dist === 0 && pl.oi === 0) { stop = true; break; }
+                }
+                done += x1 - x0 + 1;
+                if (++sinceYield >= 24) { sinceYield = 0; yield { done: Math.min(done, stageTotal), total: stageTotal }; }
+            }
+            yield { done: Math.min(done, stageTotal), total: stageTotal };
+        }
+        sortKept();
+        if (kept.length > keep) kept.length = keep;
+        done = estimate;
+
+        // Stage 2: exact scoring.
+        var nogoSets = (tgt.nogo || []).map(function (z) { return { id: z.id, name: z.name || '', set: runsToSet(z.runs || [], gw, gh) }; });
+        var best = null;
+        for (var ci = 0; ci < kept.length; ci++) {
+            var cd = kept[ci], t = { rot: cd.o.rot, mirror: cd.o.mirror, dx: cd.dx, dy: cd.dy };
+            var placed = place(layout, t, { w: gw, h: gh }, base);
+            if (placed) {
+                var pitems = listElements(placed.doc), bad = [], inside = 0;
+                pitems.forEach(function (it, idx) {
+                    var prob = containmentProblem(it.el.shape, it.layer, gw, gh, roles.playable, roles.nogo);
+                    if (prob) bad.push({ idx: idx, problem: prob }); else inside++;
+                });
+                var res = { cd: cd, t: t, placed: placed, pitems: pitems, bad: bad, inside: inside };
+                if (!best || inside > best.inside || (inside === best.inside && (cd.cells > best.cd.cells ||
+                    (cd.cells === best.cd.cells && (cd.dist < best.cd.dist || (cd.dist === best.cd.dist && (cd.oi < best.cd.oi ||
+                    (cd.oi === best.cd.oi && (cd.dy < best.cd.dy || (cd.dy === best.cd.dy && cd.dx < best.cd.dx)))))))))) best = res;
+            }
+            done++;
+            yield { done: Math.min(estimate + ci + 1, stageTotal), total: stageTotal };
+        }
+        if (!best) {
+            // Nothing larger than the playable area fits at all.
+            report.verdict = 'does_not_fit';
+            report.transform = null;
+            report.inside = 0;
+            report.misfits = items.map(function (it) { return misfitRow(it, 'too_large', null); });
+            report.needs = { w_ft: box.w * cf, h_ft: box.h * cf };
+            report.have = { w_ft: gw * cf, h_ft: gh * cf };
+            return report;
+        }
+        function misfitRow(it, reason, zone) {
+            var row = { id: String(it.el.id), type: it.el.type, layer: it.layer, reason: reason };
+            if (has(it.el, 'team_id') && it.el.team_id !== null) row.team_id = it.el.team_id;
+            if (has(it.el, 'objective_id') && it.el.objective_id !== null) row.objective_id = it.el.objective_id;
+            if (zone) row.zone = zone;
+            return row;
+        }
+        report.transform = best.t;
+        report.inside = best.inside;
+        report.doc = best.placed.doc;
+        report.dropped = best.placed.dropped;
+        var badIdx = {};
+        best.bad.forEach(function (b) {
+            var it = best.pitems[b.idx];
+            badIdx[b.idx] = true;
+            report.misfits.push(misfitRow(it, b.problem, b.problem === 'in_nogo' ? nogoZoneOf(it, nogoSets, gw, gh) : null));
+        });
+        // Terrain under placed markers (water, woods and the like drawn on the target).
+        var tset = [];
+        (tgt.layers || []).forEach(function (layer) {
+            if (layer.id !== 'terrain') return;
+            layer.elements.forEach(function (te) { tset.push({ id: te.id, type: te.type, name: te.name || '', set: rasterizeArea(te.shape, gw, gh) }); });
+        });
+        best.pitems.forEach(function (it, idx) {
+            if (badIdx[idx] || it.layer !== 'markers') return;
+            tset.forEach(function (ts) {
+                if (ts.set[it.el.shape.y * gw + it.el.shape.x]) {
+                    var row = { id: String(it.el.id), type: it.el.type, terrain: { id: ts.id, type: ts.type, name: ts.name } };
+                    if (has(it.el, 'team_id') && it.el.team_id !== null) row.team_id = it.el.team_id;
+                    if (has(it.el, 'objective_id') && it.el.objective_id !== null) row.objective_id = it.el.objective_id;
+                    report.terrain.push(row);
+                }
+            });
+        });
+        report.warnings = layoutWarnings(report.doc, roles, input.game || { teams: [], objective_ids: [], players_max: null });
+        // Rigid placement keeps distances; verify on the markers anyway (the report states it).
+        var srcPts = items.filter(function (it) { return it.layer === 'markers'; }).slice(0, 60);
+        var dstPts = best.pitems.filter(function (it) { return it.layer === 'markers'; }).slice(0, 60);
+        for (var a = 0; a < srcPts.length && report.distances_preserved; a++) {
+            for (var b2 = a + 1; b2 < srcPts.length; b2++) {
+                var s1 = srcPts[a].el.shape, s2 = srcPts[b2].el.shape, d1 = dstPts[a].el.shape, d2 = dstPts[b2].el.shape;
+                if ((s1.x - s2.x) * (s1.x - s2.x) + (s1.y - s2.y) * (s1.y - s2.y) !== (d1.x - d2.x) * (d1.x - d2.x) + (d1.y - d2.y) * (d1.y - d2.y)) {
+                    report.distances_preserved = false; break;
+                }
+            }
+        }
+        // Verdict.
+        var startTeams = {}, startsIn = {};
+        items.forEach(function (it) { if (it.el.type === 'team_start' && it.el.team_id !== null && it.el.team_id !== undefined) startTeams[it.el.team_id] = true; });
+        best.pitems.forEach(function (it, idx) {
+            if (it.el.type === 'team_start' && !badIdx[idx] && it.el.team_id !== null && it.el.team_id !== undefined) startsIn[it.el.team_id] = true;
+        });
+        var startsOk = Object.keys(startTeams).every(function (tid) { return startsIn[tid]; });
+        if (best.inside === total) report.verdict = 'fits';
+        else if (best.inside * 100 >= okPct * total && startsOk) report.verdict = 'fits_with_changes';
+        else report.verdict = 'does_not_fit';
+        if (report.verdict === 'does_not_fit' && report.skipped.length === orients.length) {
+            report.needs = { w_ft: box.w * cf, h_ft: box.h * cf };
+            report.have = { w_ft: gw * cf, h_ft: gh * cf };
+        }
+        return report;
+    }
+
+    /** The whole search at once (tests, small inputs). */
+    function fitCheck(input) {
+        var g = fitCheckSteps(input), r = g.next();
+        while (!r.done) r = g.next();
+        return r.value;
+    }
+
+    /**
+     * Run the search in time slices so the page stays responsive. Returns {promise, cancel()}; the promise resolves with the report,
+     * or with {cancelled: true} after cancel().
+     */
+    function runFitCheck(input, opts) {
+        opts = opts || {};
+        var sliceMs = opts.sliceMs === undefined ? 12 : opts.sliceMs, gen = fitCheckSteps(input), cancelled = false, timer = null, finish;
+        var promise = new Promise(function (resolve) { finish = resolve; });
+        function slice() {
+            timer = null;
+            if (cancelled) { finish({ cancelled: true }); return; }
+            var start = Date.now(), r;
+            do {
+                r = gen.next();
+                if (r.done) { finish(r.value); return; }
+                if (opts.onProgress) opts.onProgress(r.value);
+            } while (!cancelled && Date.now() - start < sliceMs);
+            if (cancelled) { finish({ cancelled: true }); return; }
+            timer = setTimeout(slice, 0);
+        }
+        timer = setTimeout(slice, 0);
+        return {
+            promise: promise,
+            cancel: function () {
+                cancelled = true;
+                if (timer !== null) { clearTimeout(timer); timer = null; finish({ cancelled: true }); }
+            }
+        };
+    }
+
     /**
      * Duplicate the selected elements, mirror the copies about the playable box, and re-point team_id fromTeam to toTeam.
      * The input is not changed. Returns {doc, ids} (the new ids), or null when a copy would leave the grid (transform_off_grid). Labels attached to copied elements are copied too.
@@ -1849,7 +2158,7 @@
         setMode: setMode, setLayoutContext: setLayoutContext, layoutContext: layoutContext, typesOf: typesOf,
         decode: decode, capErrors: capErrors, validateField: validateField, validateLayout: validateLayout, layoutRoles: layoutRoles,
         layoutWarnings: layoutWarnings, clearRefs: clearRefs, remapRefs: remapRefs, transform: transform,
-        footprintBox: footprintBox, place: place, placer: placer, containmentProblem: containmentProblem,
+        footprintBox: footprintBox, place: place, fitCheck: fitCheck, fitCheckSteps: fitCheckSteps, runFitCheck: runFitCheck, ruleDiff: ruleDiff, placer: placer, containmentProblem: containmentProblem,
         siteConflicts: siteConflicts, ruleSignature: ruleSignature, validAcks: validAcks, unackedConflicts: unackedConflicts,
         mirrorForTeam: mirrorForTeam, snapToElements: snapToElements, cellRoles: cellRoles, stripText: stripText, newProblems: newProblems,
         // editing

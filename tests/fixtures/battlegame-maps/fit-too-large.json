@@ -1,0 +1,189 @@
+{
+ "name": "A field smaller than the layout in every orientation",
+ "game": {
+  "teams": [
+   {
+    "id": 1
+   },
+   {
+    "id": 2
+   }
+  ],
+  "objective_ids": [
+   1,
+   2,
+   3,
+   4,
+   5
+  ],
+  "players_max": null
+ },
+ "source_base": null,
+ "source_rules": null,
+ "target_rules": [],
+ "layout": {
+  "schema": 1,
+  "kind": "layout",
+  "cell_ft": 5,
+  "grid": {
+   "w": 30,
+   "h": 20
+  },
+  "base": {
+   "field_id": 1,
+   "version": 1
+  },
+  "playable": null,
+  "layers": [
+   {
+    "id": "zones",
+    "elements": []
+   },
+   {
+    "id": "structures",
+    "elements": [
+     {
+      "id": "s1",
+      "type": "wall",
+      "shape": {
+       "kind": "line",
+       "points": [
+        [
+         3,
+         10
+        ],
+        [
+         12,
+         10
+        ]
+       ]
+      }
+     }
+    ]
+   },
+   {
+    "id": "markers",
+    "elements": [
+     {
+      "id": "m1",
+      "type": "team_start",
+      "shape": {
+       "kind": "point",
+       "x": 3,
+       "y": 3
+      },
+      "team_id": 1
+     },
+     {
+      "id": "m2",
+      "type": "team_start",
+      "shape": {
+       "kind": "point",
+       "x": 24,
+       "y": 3
+      },
+      "team_id": 2
+     },
+     {
+      "id": "m3",
+      "type": "capture_point",
+      "shape": {
+       "kind": "point",
+       "x": 14,
+       "y": 16
+      },
+      "objective_id": 1
+     }
+    ]
+   }
+  ],
+  "labels": [],
+  "annotations": []
+ },
+ "target": {
+  "schema": 1,
+  "kind": "field",
+  "cell_ft": 5,
+  "grid": {
+   "w": 10,
+   "h": 10
+  },
+  "north": 0,
+  "playable": [
+   [
+    0,
+    0,
+    9
+   ],
+   [
+    1,
+    0,
+    9
+   ],
+   [
+    2,
+    0,
+    9
+   ],
+   [
+    3,
+    0,
+    9
+   ],
+   [
+    4,
+    0,
+    9
+   ],
+   [
+    5,
+    0,
+    9
+   ],
+   [
+    6,
+    0,
+    9
+   ],
+   [
+    7,
+    0,
+    9
+   ],
+   [
+    8,
+    0,
+    9
+   ],
+   [
+    9,
+    0,
+    9
+   ]
+  ],
+  "nogo": [],
+  "layers": [
+   {
+    "id": "terrain",
+    "elements": []
+   },
+   {
+    "id": "features",
+    "elements": []
+   }
+  ],
+  "labels": [],
+  "annotations": []
+ },
+ "expect": {
+  "verdict": "does_not_fit",
+  "needs": {
+   "w_ft": 110,
+   "h_ft": 70
+  },
+  "have": {
+   "w_ft": 50,
+   "h_ft": 50
+  }
+ }
+}

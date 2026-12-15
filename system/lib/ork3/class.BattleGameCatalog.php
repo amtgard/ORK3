@@ -345,7 +345,7 @@ final class BattleGameCatalog
         // Review m2 (phase 5): a refusal lists at most this many problems, then one `too_many_errors`.
         'map_errors_max' => 50,
         // Phase 6 (layouts).
-        'layouts_per_game' => 6, 'warn_spawn_ft' => 50, 'warn_spawn_enemy_ft' => 20, 'warn_imbalance_pct' => 20,
+        'layouts_per_game' => 6, 'fit_ok_pct' => 70, 'fit_keep' => 64, 'warn_spawn_ft' => 50, 'warn_spawn_enemy_ft' => 20, 'warn_imbalance_pct' => 20,
         'warn_density_sqft' => 100, 'ring_ft_max' => 300, 'seq_max' => 99, 'field_rule_batch' => 500,
         'layout_name' => 80,
     ];
@@ -1620,7 +1620,7 @@ final class BattleGameCatalog
         }
         $limitKeys = ['map_doc_bytes', 'map_depth', 'grid_min', 'grid_max', 'map_elements', 'map_labels', 'map_nogo',
             'map_annotations', 'map_runs', 'map_points', 'label_margin', 'text_name', 'text_note', 'text_label', 'map_errors_max',
-            'layouts_per_game', 'warn_spawn_ft', 'warn_spawn_enemy_ft', 'warn_imbalance_pct', 'warn_density_sqft', 'ring_ft_max', 'seq_max', 'layout_name'];
+            'layouts_per_game', 'fit_ok_pct', 'fit_keep', 'warn_spawn_ft', 'warn_spawn_enemy_ft', 'warn_imbalance_pct', 'warn_density_sqft', 'ring_ft_max', 'seq_max', 'layout_name'];
         $limits = [];
         foreach ($limitKeys as $k) {
             $limits[$k] = self::LIMITS[$k];

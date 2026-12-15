@@ -237,6 +237,8 @@
         "text_label": 80,
         "map_errors_max": 50,
         "layouts_per_game": 6,
+        "fit_ok_pct": 70,
+        "fit_keep": 64,
         "warn_spawn_ft": 50,
         "warn_spawn_enemy_ft": 20,
         "warn_imbalance_pct": 20,
