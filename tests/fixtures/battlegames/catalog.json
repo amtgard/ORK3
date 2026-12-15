@@ -1056,7 +1056,8 @@
         "rule_value_text": 120,
         "rule_note": 200,
         "max_players_cap": 2000,
-        "field_change_note": 200
+        "field_change_note": 200,
+        "map_errors_max": 50
     },
     "CELL_FT": 5,
     "MAP_SHAPES_AREA": [
@@ -2485,7 +2486,8 @@
             "label_margin": 10,
             "text_name": 40,
             "text_note": 120,
-            "text_label": 80
+            "text_label": 80,
+            "map_errors_max": 50
         }
     }
 }

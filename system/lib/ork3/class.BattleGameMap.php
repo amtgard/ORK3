@@ -10,11 +10,15 @@
  *
  * NOTE: startup.php instantiates every class in system/lib/ork3, so the constructor stays public and default.
  *
- * Known, harmless difference from the JS twin: PHP decodes `{}` and `[]` alike, so an empty object
- * where a list is expected is read as an empty list here, while the JS validator rejects it.
+ * `{}` and `[]` stay different (review m3): decode() reads objects as stdClass first and tags every PHP array that
+ * stands for a JSON object but would look like a list (empty, or keys 0..n-1) with OBJ_MARK, so isList() and
+ * isObj() agree with the JS twin. The mark is an unknown key and never reaches a clean document.
  */
 final class BattleGameMap
 {
+    /** Key added to an array that came from a JSON object but would otherwise read as a list. */
+    private const OBJ_MARK = "\0obj";
+
     // -----------------------------------------------------------------------
     // Decoding
     // -----------------------------------------------------------------------
@@ -35,15 +39,35 @@ final class BattleGameMap
             return ['ok' => false, 'doc' => null, 'errors' => [self::err('bad_json', '')]];
         }
         // PHP counts the innermost scalar as a level too, so `map_depth` nested containers need map_depth + 1.
-        $doc = json_decode($raw, true, (int) $L['map_depth'] + 1);
-        if ($doc === null) {
-            $code = json_last_error() === JSON_ERROR_DEPTH ? 'too_deep' : 'bad_json';
+        $obj = json_decode($raw, false, (int) $L['map_depth'] + 1);
+        if ($obj === null) {
+            $why  = json_last_error();
+            $code = $why === JSON_ERROR_DEPTH ? 'too_deep' : ($why === JSON_ERROR_UTF16 ? 'bad_text' : 'bad_json');
             return ['ok' => false, 'doc' => null, 'errors' => [self::err($code, '')]];
         }
-        if (!is_array($doc)) {
+        if (!($obj instanceof stdClass)) {
             return ['ok' => false, 'doc' => null, 'errors' => [self::err('bad_json', '')]];
         }
-        return ['ok' => true, 'doc' => $doc, 'errors' => []];
+        return ['ok' => true, 'doc' => self::fromJson($obj), 'errors' => []];
+    }
+
+    /** stdClass tree to arrays; an object that would read as a list gets OBJ_MARK. */
+    private static function fromJson($v)
+    {
+        if ($v instanceof stdClass) {
+            $out = [];
+            foreach ((array) $v as $k => $x) {
+                $out[$k] = self::fromJson($x);
+            }
+            if ($out === [] || array_is_list($out)) {
+                $out[self::OBJ_MARK] = true;
+            }
+            return $out;
+        }
+        if (is_array($v)) {
+            return array_map([self::class, 'fromJson'], $v);
+        }
+        return $v;
     }
 
     private static function err(string $code, string $path): array
@@ -77,12 +101,24 @@ final class BattleGameMap
 
     private static function isList($v): bool
     {
-        return is_array($v) && ($v === [] || array_is_list($v));
+        return is_array($v) && array_is_list($v);
     }
 
     private static function isObj($v): bool
     {
-        return is_array($v) && ($v === [] || !array_is_list($v));
+        return is_array($v) && !array_is_list($v);
+    }
+
+    /** At most `map_errors_max` problems, then one `too_many_errors` (review m2: a refusal must stay small). */
+    public static function capErrors(array $errors): array
+    {
+        $max = (int) BattleGameCatalog::LIMITS['map_errors_max'];
+        if (count($errors) <= $max) {
+            return $errors;
+        }
+        $out = array_slice($errors, 0, $max);
+        $out[] = self::err('too_many_errors', '');
+        return $out;
     }
 
     /** Strip control characters silently, then trim (Unicode separators included). */
@@ -370,6 +406,13 @@ final class BattleGameMap
      * @return array{0: ?array, 1: list<array{code: string, path: string}>, 2: list<array{code: string, path: string}>, 3: array}
      */
     public static function validateField(array $doc): array
+    {
+        $r = self::validateFieldAll($doc);
+        $r[1] = self::capErrors($r[1]);
+        return $r;
+    }
+
+    private static function validateFieldAll(array $doc): array
     {
         $v = new class () {
             /** @var list<array{code: string, path: string}> */

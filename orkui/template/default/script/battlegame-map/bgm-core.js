@@ -52,15 +52,34 @@
         }
         return n;
     }
-    function depthOf(v) {
+    /** Nesting depth of containers, counted iteratively and abandoned past `cap` (review n1: no stack overflow on hostile input). */
+    function depthOf(v, cap) {
         if (v === null || typeof v !== 'object') return 0;
-        var max = 0;
-        var kids = Array.isArray(v) ? v : Object.keys(v).map(function (k) { return v[k]; });
-        for (var i = 0; i < kids.length; i++) {
-            var d = depthOf(kids[i]);
+        var max = 0, stack = [[v, 1]];
+        while (stack.length) {
+            var top = stack.pop(), node = top[0], d = top[1];
             if (d > max) max = d;
+            if (cap !== undefined && max > cap) return max;
+            var kids = Array.isArray(node) ? node : Object.keys(node).map(function (k) { return node[k]; });
+            for (var i = 0; i < kids.length; i++) {
+                if (kids[i] !== null && typeof kids[i] === 'object') stack.push([kids[i], d + 1]);
+            }
         }
-        return max + 1;
+        return max;
+    }
+    var LONE_SURROGATE = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?:^|[^\uD800-\uDBFF])[\uDC00-\uDFFF]/;
+    /** True when any string or key in the tree holds a half of a surrogate pair (PHP's json_decode refuses those: review m4). */
+    function hasLoneSurrogate(v) {
+        var stack = [v];
+        while (stack.length) {
+            var x = stack.pop();
+            if (typeof x === 'string') { if (LONE_SURROGATE.test(x)) return true; continue; }
+            if (x === null || typeof x !== 'object') continue;
+            if (Array.isArray(x)) { for (var i = 0; i < x.length; i++) stack.push(x[i]); continue; }
+            var keys = Object.keys(x);
+            for (var j = 0; j < keys.length; j++) { if (LONE_SURROGATE.test(keys[j])) return true; stack.push(x[keys[j]]); }
+        }
+        return false;
     }
 
     // ------------------------------------------------------------------ cell sets (Uint8Array, index y*w + x)
@@ -283,7 +302,8 @@
         var doc;
         try { doc = JSON.parse(raw); } catch (e) { return fail('bad_json'); }
         if (!isObj(doc)) return fail('bad_json');
-        if (depthOf(doc) > lim('map_depth')) return fail('too_deep');
+        if (depthOf(doc, lim('map_depth')) > lim('map_depth')) return fail('too_deep');
+        if (hasLoneSurrogate(doc)) return fail('bad_text');
         return { ok: true, doc: doc, errors: [] };
     }
 
@@ -293,6 +313,11 @@
             return '';
         }
         var s = stripText(raw);
+        if (LONE_SURROGATE.test(s)) {
+            errs.push({ code: 'bad_text', path: path });
+            return s.replace(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g, '\uFFFD').slice(0, max);   // keeps one error, not a second "empty"
+
+        }
         if (cpLen(s) > max) {
             errs.push({ code: 'text_too_long', path: path });
             return Array.from(s).slice(0, max).join('');
@@ -392,8 +417,21 @@
         return { id: null, type: type, shape: s, name: name, note: note };
     }
 
+    /** At most `map_errors_max` problems, then one `too_many_errors` (review m2), exactly as BattleGameMap::capErrors. */
+    function capErrors(errs) {
+        var max = lim('map_errors_max');
+        if (errs.length <= max) return errs;
+        return errs.slice(0, max).concat([{ code: 'too_many_errors', path: '' }]);
+    }
+
     /** Same verdict as BattleGameMap::validateField: {clean, errors, warnings, summary}. */
     function validateField(doc) {
+        var r = validateFieldAll(doc);
+        r.errors = capErrors(r.errors);
+        return r;
+    }
+
+    function validateFieldAll(doc) {
         var errs = [];
         var fin = function (c, w, s) { return { clean: errs.length ? null : c, errors: errs, warnings: errs.length ? [] : w, summary: errs.length ? {} : s }; };
         if (!isObj(doc)) return { clean: null, errors: [{ code: 'bad_json', path: '' }], warnings: [], summary: {} };
@@ -592,12 +630,17 @@
         return { w: w, h: h, playable: runsToSet(doc.playable || [], w, h), nogo: nogo };
     }
 
-    /** "code path" strings in errors but not in a baseline: the problems an edit introduced. */
+    /**
+     * "code path" strings for the errors an edit added. Counts per code, not paths: deleting an early item
+     * shifts the indices of later ones, and a second error of a kind already present must still count (review m6).
+     */
     function newProblems(beforeDoc, afterDoc) {
-        var fmt = function (e) { return e.code + ' ' + e.path; };
-        var before = {};
-        validateField(beforeDoc).errors.forEach(function (e) { before[e.code] = true; });
-        return validateField(afterDoc).errors.filter(function (e) { return !before[e.code]; }).map(fmt);
+        var before = {}, seen = {};
+        validateField(beforeDoc).errors.forEach(function (e) { before[e.code] = (before[e.code] || 0) + 1; });
+        return validateField(afterDoc).errors.filter(function (e) {
+            seen[e.code] = (seen[e.code] || 0) + 1;
+            return seen[e.code] > (before[e.code] || 0);
+        }).map(function (e) { return (e.code + ' ' + e.path).trim(); });
     }
 
     // ------------------------------------------------------------------ editing (pure: returns new documents)
@@ -824,6 +867,7 @@
         d.nogo.forEach(function (z) { if (want[z.id]) narrow(shapeBounds({ kind: 'cells', runs: z.runs }), 0, 0, w, h); });
         d.labels.forEach(function (l) {
             if (want[l.id] && l.at) narrow([l.at[0], l.at[1], l.at[0], l.at[1]], -margin, -margin, w + margin, h + margin);
+            if (want[l.id] && l.leader && l.leader.to) narrow([l.leader.to[0], l.leader.to[1], l.leader.to[0], l.leader.to[1]], -margin, -margin, w + margin, h + margin);
         });
         var ox = Math.min(Math.max(dx, loX), hiX), oy = Math.min(Math.max(dy, loY), hiY);
         if (!isFinite(ox)) ox = 0;
@@ -884,6 +928,7 @@
             });
         });
         d.grid = { w: w, h: h };
+        if (!d.playable.length) throw new RangeError('playable');   // review m5: a crop may not leave nothing to play on
         var keep = [];
         d.labels.forEach(function (l) {
             if (l.attach && goneEls.indexOf(l.attach) >= 0) { dropped.push(l.id); return; }
@@ -940,7 +985,10 @@
             var l = clone(l0);
             l.id = nextId(d, 'l');
             l.attach = map[l0.attach];
-            if (l.leader && l.leader.to_element) l.leader.to_element = map[l.leader.to_element] || l.leader.to_element;
+            if (l.leader && l.leader.to_element) {
+                if (map[l.leader.to_element]) l.leader.to_element = map[l.leader.to_element];
+                else delete l.leader;   // review n3: the target was not copied, so the copy must not point at the original
+            }
             d.labels.push(l);
         });
         return { doc: d, ids: ids };
@@ -1142,7 +1190,7 @@
         rasterizeArea: rasterizeArea, edgeSamples: edgeSamples, isSimplePolygon: isSimplePolygon,
         distanceFt: distanceFt, ringCells: ringCells, shapeBounds: shapeBounds, translateShape: translateShape,
         // validation
-        decode: decode, validateField: validateField, cellRoles: cellRoles, stripText: stripText, newProblems: newProblems,
+        decode: decode, capErrors: capErrors, validateField: validateField, cellRoles: cellRoles, stripText: stripText, newProblems: newProblems,
         // editing
         newField: newField, paintCells: paintCells, addElement: addElement, updateElement: updateElement,
         removeElements: removeElements, addNogo: addNogo, updateNogo: updateNogo, removeNogo: removeNogo,

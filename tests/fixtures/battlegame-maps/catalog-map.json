@@ -234,6 +234,7 @@
         "label_margin": 10,
         "text_name": 40,
         "text_note": 120,
-        "text_label": 80
+        "text_label": 80,
+        "map_errors_max": 50
     }
 }

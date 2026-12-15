@@ -342,6 +342,8 @@ final class BattleGameCatalog
         'field_notes' => 1000, 'field_name' => 120, 'field_address' => 200,
         'rule_value_text' => 120, 'rule_note' => 200, 'max_players_cap' => 2000,
         'field_change_note' => 200,
+        // Review m2 (phase 5): a refusal lists at most this many problems, then one `too_many_errors`.
+        'map_errors_max' => 50,
     ];
 
     // ----- Field bases and the map editor (phase 5) --------------------------
@@ -1571,7 +1573,7 @@ final class BattleGameCatalog
             $rules[$key] = ['label' => $label, 'level' => $level, 'value' => $value];
         }
         $limitKeys = ['map_doc_bytes', 'map_depth', 'grid_min', 'grid_max', 'map_elements', 'map_labels', 'map_nogo',
-            'map_annotations', 'map_runs', 'map_points', 'label_margin', 'text_name', 'text_note', 'text_label'];
+            'map_annotations', 'map_runs', 'map_points', 'label_margin', 'text_name', 'text_note', 'text_label', 'map_errors_max'];
         $limits = [];
         foreach ($limitKeys as $k) {
             $limits[$k] = self::LIMITS[$k];

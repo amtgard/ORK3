@@ -1101,6 +1101,7 @@ staff.role 20, credit.role 16, mode 20, purpose 24, activity.action 16`.
 | D34 | Site rules editor on the field page | The field page has a link to the editor's Site rules panel (`fieldedit/{id}#rules`); the page itself shows the rules as badges | One editor for the rules instead of two |
 | D35 | Renderer `ATTRS` whitelist as listed | Adds `fill-rule`, `paint-order`, `stroke-linecap`, `stroke-linejoin`, `font-family`, `font-weight`, `aria-labelledby` and the marker attributes (`markerWidth`, `markerHeight`, `refX`, `refY`, `orient`, `markerUnits`) | Needed for outlines with holes, text halos, the arrow marker and the export font; still a closed list checked by tests |
 | D36 | Moving a no-go zone is not described | Moving or painting a no-go zone removes the playable cells under it (the document may not have both) | Keeps every edit valid |
+| D37 | Field drawing saves are stale-checked by the posted `current_version` (phase 5 plan) | `ork_battlegame_field.rev` (migration `2026-12-15-battle-game-field-rev.sql`): `saveDoc` takes the loaded `rev`, compares it under `FOR UPDATE` and adds 1; `get` returns `Field.rev`; `field_save` posts `rev`; layouts' own `rev` (phase 6) works the same way | `current_version` only moves when a pinned version is replaced, so two managers overwrote each other (phase 5 review I1) |
 
 
 ## 9. Definition of done (each phase)

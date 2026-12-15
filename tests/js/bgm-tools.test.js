@@ -405,6 +405,24 @@ test('attach: one finger drives the tool, two fingers pan and pinch, a lifted fi
   assert.deepEqual(pans[pans.length - 1], [10, 4]);
 });
 
+test('attach: a pointer that is lost without pointerup ends its gesture and leaves no ghost finger (review n4)', () => {
+  const svg = fakeSvg();
+  const log = [];
+  const tool = { down: () => log.push('down'), move: () => log.push('move'), up: () => log.push('up'), cancel: () => log.push('cancel') };
+  const pans = [];
+  Tools.attach(svg, { getTool: () => tool, toPoint: (x, y) => ({ x, y }), panBy: (dx, dy) => pans.push([dx, dy]), zoomAt() {}, isPanKey: () => false });
+  assert.equal(typeof svg.listeners.lostpointercapture, 'function');
+  svg.listeners.pointerdown(ev({ pointerId: 1, clientX: 10, clientY: 10 }));
+  svg.listeners.lostpointercapture(ev({ pointerId: 1 }));
+  assert.deepEqual(log, ['down', 'cancel']);
+  log.length = 0;
+  svg.listeners.pointerdown(ev({ pointerId: 2, clientX: 50, clientY: 50 }));
+  assert.deepEqual(log, ['down'], 'the next single touch draws; it is not read as a two-finger pan');
+  svg.listeners.pointerup(ev({ pointerId: 2 }));
+  svg.listeners.lostpointercapture(ev({ pointerId: 2 }));   // the browser fires this after every normal release too
+  assert.deepEqual(log, ['down', 'up'], 'and a normal release followed by its lostpointercapture does nothing extra');
+});
+
 test('attach: wheel zooms about the pointer, the right mouse button does nothing', () => {
   const svg = fakeSvg();
   const zooms = [];

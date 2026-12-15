@@ -97,14 +97,15 @@
                 return j;
             });
         }
-        function send(json, version) {
-            return post('field_save', { id: S.field.id, version: version, doc: json, note: '' }).then(function (j) {
-                return { status: j.status, version: j.version, created: j.created, warnings: j.warnings, stale: j.stale, error: j.error, errors: j.errors };
+        function send(json, rev) {
+            return post('field_save', { id: S.field.id, rev: rev, doc: json, note: '' }).then(function (j) {
+                if (j.status === 0 && typeof j.version === 'number') S.field.version = j.version;   // shown in exports
+                return { status: j.status, rev: j.rev, version: j.version, created: j.created, warnings: j.warnings, stale: j.stale, error: j.error, errors: j.errors };
             });
         }
 
         // ---- start: a new field asks a few questions first ----
-        if (!cfg.field) { startNew(); } else { begin(cfg.field.doc, cfg.field.version); }
+        if (!cfg.field) { startNew(); } else { begin(cfg.field.doc, cfg.field.rev); }
 
         function startNew() {
             var owners = cfg.owners || [{ type: 'player', id: cfg.uid, label: 'Me' }];
@@ -158,8 +159,8 @@
         }
 
         // ---- build the screen ----
-        function begin(doc, version) {
-            store = Store.create({ doc: doc, version: version, send: send, core: Core });
+        function begin(doc, rev) {
+            store = Store.create({ doc: doc, rev: rev, send: send, core: Core });
             api.store = store;
             if (S.field && !S.field.id && cfg.field) S.field = cfg.field;
             tools = Tools.createHandlers(toolCtx());
@@ -571,6 +572,13 @@
         }
 
         // ---- selection commands ----
+        /** True (after saying why) when `next` would add a problem the current document does not have. */
+        function refuse(next) {
+            var problems = Core.newProblems(store.doc(), next);
+            if (!problems.length) return false;
+            flash('Not done: ' + (CHECK_TEXT[problems[0].split(' ')[0]] || problems[0]));
+            return true;
+        }
         function deleteSelection() {
             var d = store.doc(), ids = Array.from(S.selection);
             if (!ids.length) return;
@@ -578,6 +586,7 @@
             var next = Core.removeElements(d, els);
             ids.forEach(function (i) { if (Core.findNogo(next, i)) next = Core.removeNogo(next, i); });
             next = Core.removeLabels(next, ids.filter(function (i) { return !!Core.findLabel(d, i); }));
+            if (refuse(next)) return;   // review m5: the same guard as every other commit
             store.apply(next, 'Delete');
             S.selection = new Set();
             onSelection();
@@ -706,7 +715,11 @@
                 Object.keys(inputs).forEach(function (k) { sides[k] = parseInt(inputs[k].value, 10) || 0; });
                 if (!sides.top && !sides.left && !sides.right && !sides.bottom) { flash('Enter how many squares to add or trim.'); return; }
                 var res;
-                try { res = Core.resizeCanvas(store.doc(), sides); } catch (e) { flash('The canvas must stay between ' + cat.limits.grid_min + ' and ' + cat.limits.grid_max + ' squares each way.'); return; }
+                try { res = Core.resizeCanvas(store.doc(), sides); } catch (e) {
+                    flash(e && e.message === 'playable' ? 'Not done: that would leave no playable ground.' : 'The canvas must stay between ' + cat.limits.grid_min + ' and ' + cat.limits.grid_max + ' squares each way.');
+                    return;
+                }
+                if (refuse(res.doc)) return;
                 var go = function () {
                     store.apply(res.doc, 'Resize the canvas');
                     Object.keys(inputs).forEach(function (k) { inputs[k].value = 0; });
@@ -764,7 +777,7 @@
                 var st = store.status();
                 if (st.state === 'saved') { window.location.href = cfg.uir + 'BattleGame/field/' + S.field.id; return; }
                 confirmDialog({ title: 'Not saved yet', body: (st.message || 'The field could not be saved.') + ' Leave anyway? Your latest changes would be lost.', confirmLabel: 'Leave', danger: true }).then(function (ok) {
-                    if (ok) { store.adopt(store.doc(), store.version()); window.location.href = cfg.uir + 'BattleGame/field/' + S.field.id; }
+                    if (ok) { store.adopt(store.doc(), store.rev()); window.location.href = cfg.uir + 'BattleGame/field/' + S.field.id; }
                 });
             });
         }
@@ -773,7 +786,7 @@
         function exportMenu() {
             if (!Exporter) { flash('Export is not available.'); return; }
             var d = store.doc();
-            var input = { field: d, id: S.field.id, version: store.version(), name: (S.field.meta && S.field.meta.name) || 'field' };
+            var input = { field: d, id: S.field.id, version: S.field.version, name: (S.field.meta && S.field.meta.name) || 'field' };
             var body = el('div', { 'class': 'bgm-exportlist' }, [
                 el('button', { type: 'button', 'class': 'bgl-btn', text: 'Download SVG', onclick: function () { Exporter.downloadSvg(input); } }),
                 el('button', { type: 'button', 'class': 'bgl-btn', text: 'Download PNG', onclick: function () { Exporter.downloadPng(input).catch(function () { flash('Could not make the PNG.'); }); } }),

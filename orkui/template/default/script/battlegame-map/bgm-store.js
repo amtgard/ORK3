@@ -3,7 +3,7 @@
  *
  * Rules (spec 10 and the phase 5 plan, Task 7):
  *  - one request in flight at a time; edits made while a save is out are sent right after it, with the
- *    version that save returned;
+ *    revision (`rev`) that save returned;
  *  - a refused save (status 1 with errors) sets state 'error' with the server's first message, keeps the
  *    local document and does not retry by itself (the next edit tries again);
  *  - stale:true sets state 'stale' and stops all saving until the page is reloaded;
@@ -21,7 +21,7 @@
         var send = opts.send;
         var debounceMs = opts.debounceMs === undefined ? 800 : opts.debounceMs;
         var doc = opts.doc;
-        var version = opts.version;
+        var rev = opts.rev;            // the server's revision counter for this document (review I1)
         var history = core.createHistory();
         var timer = null;
         var inflight = null;           // the promise of the request in flight
@@ -38,7 +38,7 @@
             message = msg || '';
             emit('status', status());
         }
-        function status() { return { state: state, message: message, warnings: warnings.slice(), version: version }; }
+        function status() { return { state: state, message: message, warnings: warnings.slice(), rev: rev }; }
 
         function schedule() {
             if (stale) return;
@@ -51,10 +51,10 @@
             var json = JSON.stringify(doc);
             if (json === savedJson && state !== 'error') { if (state !== 'saved') setState('saved'); return Promise.resolve(); }
             setState('saving');
-            var sentVersion = version;
+            var sentRev = rev;
             var request;
             try {
-                request = Promise.resolve(send(json, sentVersion));
+                request = Promise.resolve(send(json, sentRev));
             } catch (e) {
                 request = Promise.reject(e);
             }
@@ -69,7 +69,7 @@
                 }
                 if (res.status === 0) {
                     savedJson = json;
-                    if (typeof res.version === 'number') version = res.version;
+                    if (typeof res.rev === 'number') rev = res.rev;
                     warnings = res.warnings || [];
                     if (JSON.stringify(doc) !== json) { setState('dirty'); return save(); }   // edited while the request was out
                     setState('saved');
@@ -93,7 +93,7 @@
 
         return {
             doc: function () { return doc; },
-            version: function () { return version; },
+            rev: function () { return rev; },
             apply: function (next, label) {
                 var before = JSON.stringify(doc), after = JSON.stringify(next);
                 if (before === after) return false;
@@ -139,10 +139,10 @@
                 return save();
             },
             /** Replace the document without touching history or marking it dirty (after a server round trip). */
-            adopt: function (next, newVersion) {
+            adopt: function (next, newRev) {
                 doc = next;
                 savedJson = JSON.stringify(next);
-                if (typeof newVersion === 'number') version = newVersion;
+                if (typeof newRev === 'number') rev = newRev;
                 setState('saved');
                 emit('change', doc);
             },

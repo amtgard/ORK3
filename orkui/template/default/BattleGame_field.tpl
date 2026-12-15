@@ -153,6 +153,7 @@ if ($hold !== null) :
 				<label class="bgl-field"><span class="bgl-label">Visibility</span>
 					<select id="bgm-visibility">
 <?php foreach ($visLabel as $key => $label) : ?>
+<?php if ($key === 'park' && $f['owner']['type'] === 'kingdom' && $f['visibility'] !== 'park') { continue; } /* review n5: a kingdom's field has no park to share with */ ?>
 						<option value="<?= $h($key) ?>"<?= $f['visibility'] === $key ? ' selected' : '' ?>><?= $h($label) ?></option>
 <?php endforeach; ?>
 					</select></label>

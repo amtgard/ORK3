@@ -209,12 +209,38 @@ final class BattleGameFieldTest extends TestCase
         $this->assertSame(1, $this->f()->saveDoc($id, $this->o['owner'], str_repeat('x', 300000), 1)['Status']);
     }
 
-    public function testConcurrentStaleCheckHoldsUnderTheRowLock(): void
+    /** Review I1: two managers load the same field and both save; the second must be told, not overwrite. */
+    public function testTwoManagersWhoLoadedTheSameRevisionCannotBothSave(): void
+    {
+        $id = $this->make($this->o['parkOfficer'], 'park', $this->o['A']);
+        $a = $this->f()->get($id, $this->o['parkOfficer']);
+        $b = $this->f()->get($id, $this->o['kingOfficer']);
+        $this->assertSame([0, 0, 1, 1], [$a['Status'], $b['Status'], $a['Field']['rev'], $b['Field']['rev']], 'get returns the revision');
+        $first = $this->f()->saveDoc($id, $this->o['parkOfficer'], $this->mapRaw('field-valid-l-shape'), $a['Field']['rev']);
+        $this->assertSame([0, 2], [$first['Status'], $first['Rev']], json_encode($first));
+        $second = $this->f()->saveDoc($id, $this->o['kingOfficer'], $this->mapRaw('field-valid-rect'), $b['Field']['rev']);
+        $this->assertSame([1, true], [$second['Status'], $second['Stale']], 'the second save carries the old revision: ' . json_encode($second));
+        $this->assertSame('24', (string) $this->scalar("SELECT JSON_EXTRACT(doc, '$.grid.w') FROM ork_battlegame_field_version WHERE field_id = $id AND version = 1"), 'the first save survived');
+        // Reloading gives the new revision, and the same manager can then save again.
+        $b2 = $this->f()->get($id, $this->o['kingOfficer']);
+        $this->assertSame(2, $b2['Field']['rev']);
+        $this->assertSame(0, $this->f()->saveDoc($id, $this->o['kingOfficer'], $this->mapRaw('field-valid-rect'), $b2['Field']['rev'])['Status']);
+        $this->assertSame('3', (string) $this->fieldRow($id)['rev']);
+    }
+
+    public function testRevCountsEveryDrawingSaveButNotMetaOrRules(): void
     {
         $id = $this->make($this->o['owner']);
+        $this->assertSame('1', (string) $this->fieldRow($id)['rev']);
+        $this->assertSame(0, $this->f()->updateMeta($id, $this->o['owner'], array_merge($this->fieldMeta(), ['name' => 'BGLTEST rev']))['Status']);
+        $this->assertSame(0, $this->f()->setRules($id, $this->o['owner'], [])['Status']);
+        $this->assertSame('1', (string) $this->fieldRow($id)['rev']);
         $this->assertSame(0, $this->f()->saveDoc($id, $this->o['owner'], $this->mapRaw(), 1)['Status']);
-        $this->pdo->exec("UPDATE ork_battlegame_field SET current_version = 5 WHERE field_id = $id");
-        $this->assertTrue($this->f()->saveDoc($id, $this->o['owner'], $this->mapRaw(), 1)['Stale']);
+        $this->assertSame(0, $this->f()->saveDoc($id, $this->o['owner'], $this->mapRaw(), 2)['Status']);
+        $this->assertSame('3', (string) $this->fieldRow($id)['rev']);
+        // A refused (invalid) drawing does not move it.
+        $this->assertSame(1, $this->f()->saveDoc($id, $this->o['owner'], $this->mapRaw('field-err-out-of-grid'), 3)['Status']);
+        $this->assertSame('3', (string) $this->fieldRow($id)['rev']);
     }
 
     // ------------------------------------------------------------------ rules
@@ -272,6 +298,53 @@ final class BattleGameFieldTest extends TestCase
         $this->assertArrayHasKey('nogo.0.name', $r['Errors']);
         $this->assertSame('private', $this->fieldRow($d)['visibility']);
         $this->assertSame(1, $this->f()->setShareLink($d, $this->o['owner'], 'on')['Status'], 'and so does the link');
+    }
+
+    /** Review m7: address, notes and site-rule texts are shared text too. */
+    public function testSharingChecksAddressNotesAndRuleTextAndSetRulesChecksSharedFields(): void
+    {
+        $dirty = 'Fuck lane';
+        $ok = array_merge($this->fieldMeta(), ['address' => '1 Main St']);
+        foreach (['address' => ['address' => $dirty], 'notes' => ['notes' => $dirty]] as $key => $over) {
+            $id = $this->make($this->o['owner']);
+            $this->assertSame(0, $this->f()->updateMeta($id, $this->o['owner'], array_merge($ok, $over))['Status'], 'a private draft may say anything');
+            $r = $this->f()->setVisibility($id, $this->o['owner'], 'public');
+            $this->assertSame([1, ProfanityFilter::ERROR_MESSAGE], [$r['Status'], $r['Error']], $key . ' ' . json_encode($r));
+            $this->assertArrayHasKey($key, $r['Errors']);
+            $this->assertSame(1, $this->f()->setShareLink($id, $this->o['owner'], 'on')['Status'], $key . ' blocks the link too');
+            $this->assertSame('private', $this->fieldRow($id)['visibility']);
+        }
+        $id = $this->make($this->o['owner']);
+        $this->assertSame(0, $this->f()->setRules($id, $this->o['owner'], [['rule' => 'no_projectiles', 'note' => $dirty]])['Status'], 'a private field may say anything in a rule note');
+        $r = $this->f()->setVisibility($id, $this->o['owner'], 'public');
+        $this->assertSame([1, ProfanityFilter::ERROR_MESSAGE], [$r['Status'], $r['Error']], json_encode($r));
+        $this->assertArrayHasKey('rules.0.note', $r['Errors']);
+        $this->assertSame(1, $this->f()->setShareLink($id, $this->o['owner'], 'on')['Status']);
+        $this->assertSame(0, $this->f()->setRules($id, $this->o['owner'], [['rule' => 'no_projectiles', 'note' => 'Archery is on the other field']])['Status']);
+        $this->assertSame(0, $this->f()->setVisibility($id, $this->o['owner'], 'public')['Status']);
+        // Once shared, setRules checks the new text too, and a refusal changes nothing.
+        $r = $this->f()->setRules($id, $this->o['owner'], [['rule' => 'no_projectiles', 'note' => 'Fine'], ['rule' => 'max_players', 'value_int' => 20, 'note' => $dirty]]);
+        $this->assertSame([1, ProfanityFilter::ERROR_MESSAGE], [$r['Status'], $r['Error']], json_encode($r));
+        $this->assertArrayHasKey('rules.1.note', $r['Errors']);
+        $this->assertSame(['no_projectiles'], array_column($this->f()->get($id, $this->o['owner'])['Field']['rules'], 'rule'));
+        $r = $this->f()->setRules($id, $this->o['owner'], [['rule' => 'other', 'value_text' => $dirty]]);
+        $this->assertSame([1, ProfanityFilter::ERROR_MESSAGE], [$r['Status'], $r['Error']], json_encode($r));
+        $this->assertArrayHasKey('rules.0.value_text', $r['Errors']);
+    }
+
+    /** Review n6: a retired park's fields stay manageable by its kingdom's officers (and so stay in their "mine" list). */
+    public function testKingdomOfficersKeepManagingFieldsOfRetiredParks(): void
+    {
+        $id = $this->fieldRowInsert($this->o['owner'], ['owner_type' => 'park', 'owner_id' => $this->o['A2']]);
+        $this->pdo->exec("UPDATE ork_park SET active = 'Retired' WHERE park_id = {$this->o['A2']}");
+        $viewer = (new BattleGame())->viewer($this->o['kingOfficer']);
+        $row = $this->f()->getRow($id);
+        $this->assertTrue($this->f()->administers($viewer, $row), 'the kingdom officer still manages it');
+        $mine = $this->f()->listFor($viewer, ['scope' => 'mine'], 0, 50);
+        $this->assertContains($id, array_column($mine['Rows'], 'id'), 'and the SQL side agrees');
+        $this->assertSame(0, $this->f()->setRules($id, $this->o['kingOfficer'], [])['Status']);
+        // It is not offered as a place to make new fields.
+        $this->assertNotContains($this->o['A2'], array_column(array_filter($this->f()->ownersFor($this->o['kingOfficer']), static fn($o) => $o['type'] === 'park'), 'id'));
     }
 
     public function testListAgreesWithTheViewRule(): void
@@ -467,7 +540,7 @@ final class BattleGameFieldTest extends TestCase
         $this->assertSame(3, $this->f()->cloneField($id, $this->o['parkOfficer'], 'player', $this->o['parkOfficer'])['Status']);
         // Release: only an officer of that level or above.
         $this->notFound($bg()->release($id, $this->o['a2Officer'], 'field'));
-        $this->notFound($bg()->release($id, $this->o['owner'], 'field'));
+        $this->assertSame(3, $bg()->release($id, $this->o['owner'], 'field')['Status'], 'the owner can see the held field, so this is "not allowed", not "missing" (review m1)');
         $this->assertSame(0, $bg()->release($id, $this->o['kingOfficer'], 'field')['Status']);
         $this->assertNull($this->fieldRow($id)['hold_by']);
         $this->assertSame(0, $this->f()->setVisibility($id, $this->o['owner'], 'park')['Status']);
@@ -476,6 +549,25 @@ final class BattleGameFieldTest extends TestCase
         $act = $bg()->activity($id, $this->o['parkOfficer'], 'field');
         $this->assertSame(['visibility', 'release', 'unshare'], array_slice(array_column($act['Rows'], 'action'), 0, 3));
         $this->notFound($bg()->activity($id, $this->o['aMate'], 'field'));
+    }
+
+    /** Review m1: a park officer who can read a field held at kingdom level is refused, not told it is missing. */
+    public function testReleaseTellsAVisibleManagerWhyNotAndStaysNotFoundForOthers(): void
+    {
+        $id = $this->fieldRowInsert($this->o['parkOfficer'], ['owner_type' => 'park', 'owner_id' => $this->o['A'], 'visibility' => 'park', 'scope_park_id' => $this->o['A'], 'scope_kingdom_id' => $this->o['K']]);
+        $bg = new BattleGame();
+        $this->assertSame(0, $bg->unshare($id, $this->o['kingOfficer'], 'Kingdom policy', 'field')['Status']);
+        $this->assertSame('kingdom', $this->fieldRow($id)['hold_level']);
+        $this->assertSame(0, $this->f()->get($id, $this->o['parkOfficer'])['Status'], 'the park officer manages it');
+        $r = $bg->release($id, $this->o['parkOfficer'], 'field');
+        $this->assertSame(3, $r['Status'], json_encode($r));
+        $this->assertStringContainsString('kingdom officer', $r['Error']);
+        $this->notFound($bg->release($id, $this->o['outsider'], 'field'));
+        $this->notFound($bg->release($id, $this->o['a2Officer'], 'field'));
+        $this->assertNotNull($this->fieldRow($id)['hold_by'], 'nothing changed');
+        // A visible field that is not held at all.
+        $plain = $this->fieldRowInsert($this->o['owner']);
+        $this->assertSame(1, $bg->release($plain, $this->o['owner'], 'field')['Status']);
     }
 
     public function testAdminHoldOnAPublicFieldHasAReleasePath(): void

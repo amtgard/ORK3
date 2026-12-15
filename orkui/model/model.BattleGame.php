@@ -242,9 +242,9 @@ class Model_BattleGame extends Model
         return $this->fields()->create($uid, $ownerType, $ownerId, $meta, $rawDoc);
     }
 
-    public function field_save(int $id, int $uid, string $rawDoc, int $loadedVersion, string $note): array
+    public function field_save(int $id, int $uid, string $rawDoc, int $loadedRev, string $note): array
     {
-        return $this->fields()->saveDoc($id, $uid, $rawDoc, $loadedVersion, $note);
+        return $this->fields()->saveDoc($id, $uid, $rawDoc, $loadedRev, $note);
     }
 
     public function field_meta(int $id, int $uid, array $meta): array

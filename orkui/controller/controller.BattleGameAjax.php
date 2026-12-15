@@ -522,7 +522,7 @@ class Controller_BattleGameAjax extends Controller
         return $this->wireFromDomain($this->BattleGame->field_create($uid, $this->ownerTypeField(), (int) ($_POST['owner_id'] ?? 0), $meta, $doc));
     }
 
-    /** POST id, version (the one loaded), doc (JSON string), note. */
+    /** POST id, rev (the revision the editor loaded or last saved), doc (JSON string), note. */
     public function field_save($p = null)
     {
         $uid = $this->requireLogin();
@@ -536,7 +536,7 @@ class Controller_BattleGameAjax extends Controller
             return $bad;
         }
         $note = is_string($_POST['note'] ?? null) ? $_POST['note'] : '';
-        return $this->wireFromDomain($this->BattleGame->field_save((int) ($_POST['id'] ?? 0), $uid, $doc, (int) ($_POST['version'] ?? 0), $note));
+        return $this->wireFromDomain($this->BattleGame->field_save((int) ($_POST['id'] ?? 0), $uid, $doc, (int) ($_POST['rev'] ?? 0), $note));
     }
 
     /** POST id, meta (JSON). */

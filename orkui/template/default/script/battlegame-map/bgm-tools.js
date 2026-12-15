@@ -710,6 +710,7 @@
         svg.addEventListener('pointermove', function (e) { if (pointers.size) move(e); else hoverMove(e); });
         svg.addEventListener('pointerup', up);
         svg.addEventListener('pointercancel', cancel);
+        svg.addEventListener('lostpointercapture', cancel);   // review n4: capture lost without a pointerup
         svg.addEventListener('wheel', wheel, { passive: false });
         svg.addEventListener('contextmenu', function (e) { e.preventDefault(); });
         return { detach: function () { /* the page owns the svg; listeners go with it */ } };

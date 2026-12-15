@@ -97,15 +97,17 @@ final class BattleGameFieldAjaxTest extends TestCase
         $id = $this->create($this->o['owner']);
         $before = $this->fieldRow($id);
         $over = '{"schema":1,"pad":"' . str_repeat('x', 262200) . '"}';
-        $b = $this->body('fieldSaveBody', ['id' => (string) $id, 'version' => '1', 'doc' => $over, 'note' => ''], $this->o['owner'], true);
+        $b = $this->body('fieldSaveBody', ['id' => (string) $id, 'rev' => '1', 'doc' => $over, 'note' => ''], $this->o['owner'], true);
         $this->assertSame([1, 'That drawing is too large to save.'], [$b['status'], $b['error']]);
         $this->assertSame($before, $this->fieldRow($id), 'the domain was not reached');
         // Within the cap, a refusal lists the problems; a stale save says so.
-        $bad = $this->body('fieldSaveBody', ['id' => (string) $id, 'version' => '1', 'doc' => $this->mapRaw('field-err-bad-grid'), 'note' => ''], $this->o['owner'], true);
+        $bad = $this->body('fieldSaveBody', ['id' => (string) $id, 'rev' => '1', 'doc' => $this->mapRaw('field-err-bad-grid'), 'note' => ''], $this->o['owner'], true);
         $this->assertSame([1, ['bad_grid grid']], [$bad['status'], $bad['errors']]);
-        $ok = $this->body('fieldSaveBody', ['id' => (string) $id, 'version' => '1', 'doc' => $this->mapRaw('field-valid-l-shape'), 'note' => 'L'], $this->o['owner'], true);
-        $this->assertSame([0, 1, false, []], [$ok['status'], $ok['version'], $ok['created'], $ok['warnings']], json_encode($ok));
-        $stale = $this->body('fieldSaveBody', ['id' => (string) $id, 'version' => '7', 'doc' => $this->mapRaw(), 'note' => ''], $this->o['owner'], true);
+        $ok = $this->body('fieldSaveBody', ['id' => (string) $id, 'rev' => '1', 'doc' => $this->mapRaw('field-valid-l-shape'), 'note' => 'L'], $this->o['owner'], true);
+        $this->assertSame([0, 1, 2, false, []], [$ok['status'], $ok['version'], $ok['rev'], $ok['created'], $ok['warnings']], json_encode($ok));
+        $again = $this->body('fieldSaveBody', ['id' => (string) $id, 'rev' => '1', 'doc' => $this->mapRaw(), 'note' => ''], $this->o['owner'], true);
+        $this->assertSame([1, true], [$again['status'], $again['stale']], 'posting the revision that was already used is stale');
+        $stale = $this->body('fieldSaveBody', ['id' => (string) $id, 'rev' => '7', 'doc' => $this->mapRaw(), 'note' => ''], $this->o['owner'], true);
         $this->assertSame([1, true], [$stale['status'], $stale['stale']]);
     }
 

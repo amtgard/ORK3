@@ -12,20 +12,20 @@ use PHPUnit\Framework\TestCase;
  */
 final class BattleGameConcurrencyTest extends TestCase
 {
-    use BattleGameFixture;
+    use BattleGameFieldFixture;
 
     /** @var array<string, int> */
     private array $o;
 
     protected function setUp(): void
     {
-        $this->setUpBattleGameFixture();
+        $this->setUpBattleGameFieldFixture();
         $this->o = $this->shareOrg();
     }
 
     protected function tearDown(): void
     {
-        $this->tearDownBattleGameFixture();
+        $this->tearDownBattleGameFieldFixture();
     }
 
     /** @return list<array{ok:int, fail:int, errors:list<string>}> one result per worker */
@@ -33,8 +33,9 @@ final class BattleGameConcurrencyTest extends TestCase
     {
         $barrier = microtime(true) + 1.5;
         $procs   = [];
-        foreach ($jobs as $i => [$action, $uid, $ids, $repeat]) {
-            $cmd = [PHP_BINARY, __DIR__ . '/../Support/bgl-concurrency-worker.php', $action, (string) $uid, sprintf('%.4f', $barrier), implode(',', $ids), (string) $repeat];
+        foreach ($jobs as $i => $job) {
+            [$action, $uid, $ids, $repeat] = $job;
+            $cmd = [PHP_BINARY, __DIR__ . '/../Support/bgl-concurrency-worker.php', $action, (string) $uid, sprintf('%.4f', $barrier), implode(',', $ids), (string) $repeat, (string) ($job[4] ?? 1)];
             $p   = proc_open($cmd, [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes, null, ['ENVIRONMENT' => 'TEST', 'PATH' => (string) getenv('PATH')]);
             $this->assertIsResource($p);
             $procs[$i] = [$p, $pipes];
@@ -101,5 +102,23 @@ final class BattleGameConcurrencyTest extends TestCase
         $this->assertSame([12, 0, []], [$b['ok'], $b['fail'], $b['errors']], 'worker 2');
         // 2 pre-built children + 24 copies, all rooted at $root.
         $this->assertSame('26', (string) $this->gameRow($root)['copy_count']);
+    }
+
+    /** Review I1: N managers who all loaded revision 1 race to save; exactly one wins. */
+    public function testOnlyOneOfSeveralManagersPostingTheSameRevisionSaves(): void
+    {
+        $r = (new BattleGameField())->create($this->o['parkOfficer'], 'park', $this->o['A'], $this->fieldMeta(), $this->mapRaw());
+        $this->assertSame(0, $r['Status'], json_encode($r));
+        $id = $r['Id'];
+        $this->trackField($id);
+        $jobs = [];
+        for ($i = 0; $i < 4; $i++) {
+            $jobs[] = ['field_save', $this->o['parkOfficer'], [$id], 3, 1];
+        }
+        $res = $this->race($jobs);
+        $ok = array_sum(array_column($res, 'ok'));
+        $fail = array_sum(array_column($res, 'fail'));
+        $this->assertSame([1, 11], [$ok, $fail], 'one save of the shared revision wins, every other is stale: ' . json_encode($res));
+        $this->assertSame('2', (string) $this->scalar("SELECT rev FROM ork_battlegame_field WHERE field_id = $id"));
     }
 }

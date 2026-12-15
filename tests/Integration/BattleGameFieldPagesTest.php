@@ -155,6 +155,21 @@ final class BattleGameFieldPagesTest extends TestCase
         $this->assertStringNotContainsString('You are looking at version', $this->page('field', (string) $id, $this->o['parkOfficer'], ['version' => '1; DROP'])[0], 'a bad version parameter means the current one');
     }
 
+    /** Review n5 (and I1): the visibility list fits the owner; the editor gets the revision to post. */
+    public function testKingdomFieldDoesNotOfferParkVisibilityAndEditorCarriesRev(): void
+    {
+        $king = $this->fieldRowInsert($this->o['kingOfficer'], ['owner_type' => 'kingdom', 'owner_id' => $this->o['K']]);
+        [$html] = $this->page('field', (string) $king, $this->o['kingOfficer']);
+        $this->assertStringContainsString('<option value="kingdom"', $html);
+        $this->assertStringNotContainsString('<option value="park"', $html);
+        $parkOwned = $this->fieldRowInsert($this->o['parkOfficer'], ['owner_type' => 'park', 'owner_id' => $this->o['A']]);
+        $this->assertStringContainsString('<option value="park"', $this->page('field', (string) $parkOwned, $this->o['parkOfficer'])[0]);
+        $this->pdo->exec("UPDATE ork_battlegame_field SET rev = 7 WHERE field_id = $king");
+        [$editor, $data] = $this->page('fieldedit', (string) $king, $this->o['kingOfficer']);
+        $this->assertSame(7, $data['BglConfig']['field']['rev']);
+        $this->assertStringContainsString('"rev":7', $editor);
+    }
+
     public function testEditorPageNeedsManagementAndEmbedsTheDocumentSafely(): void
     {
         $id = $this->hostileField();

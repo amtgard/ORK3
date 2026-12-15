@@ -257,15 +257,20 @@ class BattleGameField
         return false;
     }
 
-    /** Parks the viewer holds directly, plus every active park of a kingdom they hold (principalities included). */
-    private function officerParkIds(array $viewer): array
+    /**
+     * Parks the viewer holds directly, plus every park of a kingdom they hold (principalities included).
+     * Retired parks count for managing what they already own (review n6); `$activeOnly` drops them, for the
+     * places a new field may be made.
+     */
+    private function officerParkIds(array $viewer, bool $activeOnly = false): array
     {
         $uid = (int) ($viewer['uid'] ?? 0);
         if ($uid <= 0) {
             return [];
         }
-        if (isset($this->ownersCache[$uid]['parks'])) {
-            return $this->ownersCache[$uid]['parks'];
+        $cacheKey = $activeOnly ? 'parks_active' : 'parks';
+        if (isset($this->ownersCache[$uid][$cacheKey])) {
+            return $this->ownersCache[$uid][$cacheKey];
         }
         $ids = [];
         foreach ((array) ($viewer['officer_park_ids'] ?? []) as $p) {
@@ -275,11 +280,18 @@ class BattleGameField
         }
         $kingdoms = array_values(array_filter(array_map('intval', (array) ($viewer['officer_kingdom_ids'] ?? [])), static fn($k) => $k > 0));
         if ($kingdoms) {
-            foreach ($this->fetchAll('SELECT park_id FROM ' . DB_PREFIX . 'park WHERE active = \'Active\' AND kingdom_id IN (' . implode(',', $kingdoms) . ')') as $r) {
+            foreach ($this->fetchAll('SELECT park_id FROM ' . DB_PREFIX . 'park WHERE kingdom_id IN (' . implode(',', $kingdoms) . ')') as $r) {
                 $ids[(int) $r['park_id']] = true;
             }
         }
-        return $this->ownersCache[$uid]['parks'] = array_keys($ids);
+        if ($activeOnly && $ids) {
+            $ids = [];
+            // Re-read which of the candidates are active (a directly held park may be retired too).
+            foreach ($this->fetchAll('SELECT park_id FROM ' . DB_PREFIX . 'park WHERE active = \'Active\' AND park_id IN (' . implode(',', $this->officerParkIds($viewer)) . ')') as $r) {
+                $ids[(int) $r['park_id']] = true;
+            }
+        }
+        return $this->ownersCache[$uid][$cacheKey] = array_keys($ids);
     }
 
     /** May this user change this field? Read-only players (suspended or penalty-boxed) never may. */
@@ -300,7 +312,7 @@ class BattleGameField
             return [];
         }
         $out = [['type' => 'player', 'id' => $uid, 'label' => 'Me']];
-        $parkIds = $this->officerParkIds($viewer);
+        $parkIds = $this->officerParkIds($viewer, true);
         if ($parkIds) {
             foreach ($this->fetchAll('SELECT park_id, name FROM ' . DB_PREFIX . 'park WHERE park_id IN (' . implode(',', $parkIds) . ') ORDER BY name') as $r) {
                 $out[] = ['type' => 'park', 'id' => (int) $r['park_id'], 'label' => (string) $r['name']];
@@ -465,6 +477,7 @@ class BattleGameField
             'scope_label'     => $this->game()->scopeLabel($row),
             'status'          => (string) $row['status'],
             'version'         => $want,
+            'rev'             => (int) $row['rev'],
             'current_version' => $current,
             'versions'        => $versions,
             'doc'             => $doc,
@@ -721,11 +734,13 @@ class BattleGameField
 
     /**
      * Save the drawing. An unpinned version is overwritten; a pinned one (a layout uses it) gets a new
-     * version. The posted `loadedVersion` must be the current one (else Stale).
+     * version. The posted `loadedRev` is the `rev` the editor last saw; it must equal the stored one under
+     * the row lock (else Stale), and every successful save adds 1 (review I1: current_version alone cannot
+     * tell two managers apart while saves overwrite in place).
      *
-     * @return array Status, Version, Created (bool), Warnings | Status 1 with Stale
+     * @return array Status, Version, Rev, Created (bool), Warnings | Status 1 with Stale
      */
-    public function saveDoc(int $id, int $uid, string $rawDoc, int $loadedVersion, string $note = ''): array
+    public function saveDoc(int $id, int $uid, string $rawDoc, int $loadedRev, string $note = ''): array
     {
         if (!BattleGame::enabled()) {
             return $this->fail('Not available.');
@@ -745,17 +760,21 @@ class BattleGameField
         if (!$this->exec('START TRANSACTION')) {
             return $this->fail('Could not save the field.');
         }
-        $locked = $this->fetchRow('SELECT status, current_version, visibility FROM ' . DB_PREFIX . 'battlegame_field WHERE field_id = ' . (int) $id . ' FOR UPDATE');
+        $locked = $this->fetchRow('SELECT * FROM ' . DB_PREFIX . 'battlegame_field WHERE field_id = ' . (int) $id . ' FOR UPDATE');
         if ($locked === null || $locked['status'] !== 'active') {
             return $this->abortWith($this->notFound());
         }
+        if (!$this->administers($this->game()->viewer($uid), $locked)) {   // review n7: re-check on the locked row
+            return $this->abortWith($this->denied("You can't change this field."));
+        }
         $current = (int) $locked['current_version'];
-        if ($current !== $loadedVersion) {
+        $rev = (int) $locked['rev'];
+        if ($rev !== $loadedRev) {
             return $this->abortWith($this->fail('This field was changed elsewhere. Reload to see it.') + ['Stale' => true]);
         }
         $created = in_array($current, array_map('intval', $this->pinnedVersions($id)), true);
         $version = $created ? $current + 1 : $current;
-        if ($locked['visibility'] !== 'private' && ($bad = $this->profanityRefusal($row['name'], $clean)) !== null) {
+        if ($locked['visibility'] !== 'private' && ($bad = $this->profanityRefusal($row, $clean)) !== null) {
             return $this->abortWith($bad);
         }
         $json = $this->esc(json_encode($clean, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
@@ -764,13 +783,13 @@ class BattleGameField
             : $this->exec('UPDATE ' . DB_PREFIX . 'battlegame_field_version SET doc = \'' . $json . '\', change_note = \'' . $this->esc($note) . '\', created_by = ' . (int) $uid
                 . ', created_at = ' . self::nowSql() . ' WHERE field_id = ' . (int) $id . ' AND version = ' . (int) $current);
         if (!$ok || !$this->exec(
-            'UPDATE ' . DB_PREFIX . 'battlegame_field SET current_version = ' . (int) $version . ', grid_w = ' . (int) $summary['grid_w'] . ', grid_h = ' . (int) $summary['grid_h']
+            'UPDATE ' . DB_PREFIX . 'battlegame_field SET rev = rev + 1, current_version = ' . (int) $version . ', grid_w = ' . (int) $summary['grid_w'] . ', grid_h = ' . (int) $summary['grid_h']
             . ', playable_cells = ' . (int) $summary['playable_cells'] . ', nogo_cells = ' . (int) $summary['nogo_cells'] . ', updated_at = ' . self::nowSql() . ' WHERE field_id = ' . (int) $id
         ) || !$this->exec('COMMIT')) {
             return $this->abort('Could not save the field.');
         }
         return $this->ok([
-            'Version' => $version, 'Created' => $created,
+            'Version' => $version, 'Rev' => $rev + 1, 'Created' => $created,
             'Warnings' => array_map(static fn($e) => trim($e['code'] . ' ' . $e['path']), $warnings),
         ]);
     }
@@ -780,6 +799,23 @@ class BattleGameField
     {
         $this->exec('ROLLBACK');
         return $envelope;
+    }
+
+    /**
+     * Inside an open transaction: lock the row and check, on the locked row, that it is still active and the
+     * caller still manages it (a concurrent transfer may have changed the owner since manageable(); review n7).
+     * Returns [locked row, null] or [null, envelope] with the transaction already rolled back.
+     */
+    private function lockManaged(int $id, int $uid): array
+    {
+        $locked = $this->fetchRow('SELECT * FROM ' . DB_PREFIX . 'battlegame_field WHERE field_id = ' . (int) $id . ' FOR UPDATE');
+        if ($locked === null || $locked['status'] !== 'active') {
+            return [null, $this->abortWith($this->notFound())];
+        }
+        if (!$this->administers($this->game()->viewer($uid), $locked)) {
+            return [null, $this->abortWith($this->denied("You can't change this field."))];
+        }
+        return [$locked, null];
     }
 
     /** Name, address, notes, surface, environment and park. Never touches versions. */
@@ -807,12 +843,19 @@ class BattleGameField
                 }
             }
         }
+        if (!$this->exec('START TRANSACTION')) {
+            return $this->fail('Could not save the field.');
+        }
+        [$locked, $refusal] = $this->lockManaged($id, $uid);
+        if ($refusal !== null) {
+            return $refusal;
+        }
         if (!$this->exec(
             'UPDATE ' . DB_PREFIX . 'battlegame_field SET name = \'' . $this->esc($m['name']) . '\', address = \'' . $this->esc($m['address']) . '\', notes = \'' . $this->esc($m['notes'])
             . '\', surface = \'' . $this->esc($m['surface']) . '\', environment = \'' . $this->esc($m['environment']) . '\', park_id = ' . (int) $m['park_id']
             . ', updated_at = ' . self::nowSql() . ' WHERE field_id = ' . (int) $id . ' AND status = \'active\''
-        )) {
-            return $this->fail('Could not save the field.');
+        ) || !$this->exec('COMMIT')) {
+            return $this->abort('Could not save the field.');
         }
         return $this->ok();
     }
@@ -835,11 +878,17 @@ class BattleGameField
         if ($errors) {
             return $this->fail('Please fix the highlighted fields.') + ['Errors' => $errors];
         }
+        if ($row['visibility'] !== 'private' && ($bad = $this->firstProfane($this->ruleTexts($clean))) !== null) {
+            return $bad;
+        }
         if (!$this->exec('START TRANSACTION')) {
             return $this->fail('Could not save the site rules.');
         }
-        if ($this->fetchRow('SELECT status FROM ' . DB_PREFIX . 'battlegame_field WHERE field_id = ' . (int) $id . ' FOR UPDATE') === null
-            || !$this->exec('DELETE FROM ' . DB_PREFIX . 'battlegame_field_rule WHERE field_id = ' . (int) $id)) {
+        [$locked, $refusal] = $this->lockManaged($id, $uid);
+        if ($refusal !== null) {
+            return $refusal;
+        }
+        if (!$this->exec('DELETE FROM ' . DB_PREFIX . 'battlegame_field_rule WHERE field_id = ' . (int) $id)) {
             return $this->abort('Could not save the site rules.');
         }
         foreach ($clean as $r) {
@@ -857,11 +906,34 @@ class BattleGameField
         return $this->ok(['Rules' => $clean, 'LayoutsAffected' => (int) ($effects['layouts'] ?? 0), 'NewConflicts' => (int) ($effects['conflicts'] ?? 0)]);
     }
 
-    /** Profanity over the name, no-go names and notes, element names and label texts; null when clean. */
-    private function profanityRefusal(string $name, array $doc): ?array
+    /**
+     * Profanity over the name, address, notes, no-go names and notes, element names, label texts and every rule
+     * note and value text (review m7); null when clean. `$row` carries the stored name, address and notes,
+     * `$rules` defaults to the stored site rules.
+     */
+    private function profanityRefusal(array $row, array $doc, ?array $rules = null): ?array
+    {
+        $texts = self::documentTexts(['name' => (string) $row['name']], $doc);
+        $texts['address'] = (string) ($row['address'] ?? '');
+        $texts['notes'] = (string) ($row['notes'] ?? '');
+        return $this->firstProfane($texts + $this->ruleTexts($rules ?? $this->rulesOf((int) $row['field_id'])));
+    }
+
+    /** @return array<string, string> rules.<i>.note / rules.<i>.value_text => text */
+    private function ruleTexts(array $rules): array
+    {
+        $t = [];
+        foreach (array_values($rules) as $i => $r) {
+            $t['rules.' . $i . '.note'] = (string) ($r['note'] ?? '');
+            $t['rules.' . $i . '.value_text'] = (string) ($r['value_text'] ?? '');
+        }
+        return $t;
+    }
+
+    private function firstProfane(array $texts): ?array
     {
         $pf = new ProfanityFilter();
-        foreach (self::documentTexts(['name' => $name], $doc) as $path => $text) {
+        foreach ($texts as $path => $text) {
             if ($text !== '' && $pf->containsProfanity($text)) {
                 return $this->fail(ProfanityFilter::ERROR_MESSAGE) + ['Errors' => [$path => ProfanityFilter::ERROR_MESSAGE]];
             }
@@ -935,7 +1007,7 @@ class BattleGameField
             if ($doc === null) {
                 return $this->fail('This field could not be read.');
             }
-            if (($bad = $this->profanityRefusal((string) $row['name'], $doc)) !== null) {
+            if (($bad = $this->profanityRefusal($row, $doc)) !== null) {
                 return $bad;
             }
             $scope = self::scopeFor($ownerType, (int) $row['owner_id'], $parkId, $kingdomId, $visibility);
@@ -1008,7 +1080,7 @@ class BattleGameField
             if ($doc === null) {
                 return $this->fail('This field could not be read.');
             }
-            if (($bad = $this->profanityRefusal((string) $row['name'], $doc)) !== null) {
+            if (($bad = $this->profanityRefusal($row, $doc)) !== null) {
                 return $bad;
             }
         }
@@ -1253,8 +1325,19 @@ class BattleGameField
         }
         $viewer = $this->game()->viewer($uid);
         $row = $this->getRow($id);
-        if ($uid <= 0 || $row === null || $row['status'] !== 'active' || !BattleGame::canRelease($row, $viewer)) {
+        if ($uid <= 0 || $row === null || $row['status'] !== 'active') {
             return $this->notFound();
+        }
+        if (!BattleGame::canRelease($row, $viewer)) {
+            // Review m1: someone who can read the row is told why not; everyone else sees it as missing.
+            if (!(self::canViewField($row, $viewer, $this->administers($viewer, $row)) || BattleGame::mayReadHeld($row, $viewer))) {
+                return $this->notFound();
+            }
+            if ($row['hold_by'] === null) {
+                return $this->fail('This field is not on hold.');
+            }
+            $who = ['park' => 'an officer of the park or its kingdom', 'kingdom' => 'a kingdom officer', 'parent' => 'an officer of the parent kingdom', 'admin' => 'an ORK admin'][(string) $row['hold_level']] ?? 'an officer of the level that placed it';
+            return $this->denied('Only ' . $who . ' can release this hold.');
         }
         if (!$this->exec('START TRANSACTION')) {
             return $this->fail('Could not release the field.');
