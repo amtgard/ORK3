@@ -567,6 +567,9 @@ class BattleGame
             $f[$key] = (is_string($v) && isset(constant('BattleGameCatalog::' . $const)[$v])) ? $v : null;
         }
 
+        $hl = $raw['has_layout'] ?? false;
+        $f['has_layout'] = $hl === true || $hl === 1 || $hl === '1' || $hl === 'on' || $hl === 'true';
+        $f['site_rule']  = self::keyList($raw['site_rule'] ?? [], BattleGameCatalog::SITE_RULES);
         $f['mode']       = self::keyList($raw['mode'] ?? [], BattleGameCatalog::MODES);
         $f['mode_group'] = self::keyList($raw['mode_group'] ?? [], BattleGameCatalog::MODE_GROUPS);
         foreach (self::FILTER_SWITCHES as $name) {
@@ -931,6 +934,8 @@ class BattleGame
             'credit'       => $credit,
             'save_count'   => (int) $row['save_count'],
             'copy_count'   => (int) $row['copy_count'],
+            'layouts_summary' => $this->layoutsSummary($gameId),
+            'site_notes'   => $canEdit ? (new BattleGameLayout())->siteNotesForGame($gameId) : [],
             'can_moderate' => false,
             'can_unshare'  => false,
             'can_release'  => false,
@@ -1368,6 +1373,7 @@ class BattleGame
         if ((int) $locked['rev'] !== $loadedRev) {
             return $this->abortWith($this->fail('This game was changed somewhere else. Reload to get the latest version, then make your change again.') + ['Stale' => true]);
         }
+        $sigBefore = $this->suitabilitySignature($gameId);
         $existing = $this->existingChildIds($gameId);
         $v        = BattleGameCatalog::validateDocument($doc, $existing);
         $errors   = $v['errors'] + $this->checkReferences($v['doc']);
@@ -1403,15 +1409,51 @@ class BattleGame
             return $this->abort('Could not save the game.');
         }
         $cleared = $this->layoutRefsCleared($gameId, $written['gone']);
-        if ($cleared < 0 || !$this->exec('COMMIT')) {
+        if ($cleared < 0) {
+            return $this->abort('Could not save the game.');
+        }
+        $review = [];
+        if ($this->suitabilitySignature($gameId) !== $sigBefore) {
+            $layouts = new BattleGameLayout();
+            $ids = $layouts->onGameSuitabilityChanged($gameId);
+            if ($ids) {
+                foreach ($this->fetchAll('SELECT layout_id, name FROM ' . DB_PREFIX . 'battlegame_layout WHERE layout_id IN (' . implode(',', array_map('intval', $ids)) . ') ORDER BY sort, layout_id') as $r) {
+                    $review[] = ['id' => (int) $r['layout_id'], 'name' => (string) $r['name']];
+                }
+            }
+        }
+        if (!$this->exec('COMMIT')) {
             return $this->abort('Could not save the game.');
         }
         return $this->ok([
+            'LayoutsNeedingReview' => $review,
             'Rev'               => $loadedRev + 1,
             'UpdatedAt'         => trim($now, '\''),
             'Ids'               => $written['ids'],
             'LayoutRefsCleared' => $cleared,
         ]);
+    }
+
+    /** Layout names and kinds for the game page; full documents come from BattleGameLayout::listForGame. */
+    private function layoutsSummary(int $gameId): array
+    {
+        $out = [];
+        foreach ($this->fetchAll('SELECT layout_id, name, kind, site_rules FROM ' . DB_PREFIX . 'battlegame_layout WHERE battlegame_id = ' . (int) $gameId . ' ORDER BY sort, layout_id') as $r) {
+            $out[] = ['id' => (int) $r['layout_id'], 'name' => (string) $r['name'], 'kind' => (string) $r['kind'], 'site_rules' => $r['site_rules'] === '' ? [] : explode(',', (string) $r['site_rules'])];
+        }
+        return $out;
+    }
+
+    /** What the layouts' site checks read: the game's suitability switches and its structure props, as one comparable string. */
+    private function suitabilitySignature(int $gameId): string
+    {
+        $cols = ['projectiles', 'spell_balls', 'siege', 'magic', 'monsters', 'magic_items', 'anchored_props', 'running_heavy', 'intensity', 'total_min', 'total_max', 'field_w_ft', 'field_h_ft', 'battle_category'];
+        $row  = $this->fetchRow('SELECT ' . implode(', ', $cols) . ' FROM ' . DB_PREFIX . 'battlegame WHERE battlegame_id = ' . (int) $gameId) ?? [];
+        $structs = [];
+        foreach ($this->fetchAll('SELECT required FROM ' . DB_PREFIX . 'battlegame_prop WHERE battlegame_id = ' . (int) $gameId . ' AND kind = \'structure\' ORDER BY required, prop_id') as $r) {
+            $structs[] = (int) $r['required'];
+        }
+        return json_encode([$row, $structs]);
     }
 
     /** ROLLBACK and return an envelope that carries extra keys. */
@@ -2306,9 +2348,19 @@ class BattleGame
     // Library search (phase 2)
     // -----------------------------------------------------------------------
 
-    /** Seam (README 5.12): phase 6 adds site-rule badges to cards. Returns the rows unchanged until then. */
+    /** Adds `site_rules` [{rule, layouts}] to each card: one query for the page's ids (spec 12.4 rule 3). */
     public function decorateCards(array $rows): array
     {
+        $ids = array_values(array_filter(array_map(static fn($r) => (int) ($r['id'] ?? 0), $rows)));
+        $by  = [];
+        if ($ids) {
+            foreach ($this->fetchAll('SELECT battlegame_id, rule, layouts FROM ' . DB_PREFIX . 'battlegame_site_rule WHERE battlegame_id IN (' . implode(',', $ids) . ') ORDER BY rule') as $r) {
+                $by[(int) $r['battlegame_id']][] = ['rule' => (string) $r['rule'], 'layouts' => (int) $r['layouts']];
+            }
+        }
+        foreach ($rows as $i => $r) {
+            $rows[$i]['site_rules'] = $by[(int) ($r['id'] ?? 0)] ?? [];
+        }
         return $rows;
     }
 
@@ -2459,6 +2511,12 @@ class BattleGame
         }
         if ($f['objective']) {
             $w[] = 'EXISTS (SELECT 1 FROM ' . $p . 'battlegame_objective x WHERE x.battlegame_id = g.battlegame_id AND x.type IN (' . $this->inList($f['objective']) . '))';
+        }
+        if ($f['has_layout']) {
+            $w[] = 'g.layout_count > 0';
+        }
+        if ($f['site_rule']) {
+            $w[] = 'EXISTS (SELECT 1 FROM ' . $p . 'battlegame_site_rule sr WHERE sr.battlegame_id = g.battlegame_id AND sr.rule IN (' . $this->inList($f['site_rule']) . '))';
         }
         if ($f['class_id'] !== null) {
             $rule = $f['class_rule'] !== null ? ' AND x.rule = \'' . $this->esc($f['class_rule']) . '\'' : '';

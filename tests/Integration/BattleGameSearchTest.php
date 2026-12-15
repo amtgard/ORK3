@@ -393,10 +393,10 @@ final class BattleGameSearchTest extends TestCase
         $this->assertSame(['bell', 'flag'], $c['tags']);
     }
 
-    public function testDecorateCardsIsAnIdentitySeam(): void
+    public function testDecorateCardsAddsEmptySiteRulesToACardWithoutLayouts(): void
     {
-        $rows = [['id' => 1]];
-        $this->assertSame($rows, $this->bg()->decorateCards($rows));
+        $this->assertSame([['id' => 1, 'site_rules' => []]], $this->bg()->decorateCards([['id' => 1]]));
+        $this->assertSame([], $this->bg()->decorateCards([]));
     }
 
     // ------------------------------------------------------------------ tag suggestions

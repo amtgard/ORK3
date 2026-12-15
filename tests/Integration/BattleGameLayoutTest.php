@@ -470,4 +470,156 @@ final class BattleGameLayoutTest extends TestCase
         $this->assertTrue($this->l()->recomputeRollUp($g));
         $this->assertSame(['no_projectiles' => 1], array_map('intval', $this->rollUp($g)));
     }
+
+    // ------------------------------------------------------------------ core integration (Task 5)
+
+    private function bg(): BattleGame
+    {
+        return new BattleGame();
+    }
+
+    /** The shape update() takes, from a get() payload. */
+    private function docFor(int $gameId): array
+    {
+        $g = $this->bg()->get($gameId, $this->o['owner'])['Game'];
+        $doc = ['core' => $g['core']];
+        foreach (['modes', 'purposes', 'tags', 'teams', 'roles', 'objectives', 'restrictions', 'props', 'variants', 'credits', 'objects', 'zones', 'staff'] as $l) {
+            $doc[$l] = $g[$l];
+        }
+        return $doc;
+    }
+
+    public function testUpdateDeletingATeamClearsReferencesInEveryLayout(): void
+    {
+        $g = $this->myGame();
+        $t1 = $this->child('teams', $g, ['name' => 'BGLTEST one']);
+        $t2 = $this->child('teams', $g, ['name' => 'BGLTEST two', 'sort' => 1]);
+        $f = $this->base();
+        $a = $this->layout($g, $f);
+        $b = $this->layout($g, null);
+        $d = $this->docOf($a);
+        $d['layers'][2]['elements'] = [$this->marker(3, 4, 'spawn', ['team_id' => $t1]), ['id' => 'm2', 'type' => 'spawn', 'team_id' => $t1, 'shape' => ['kind' => 'point', 'x' => 5, 'y' => 4]]];
+        $this->assertSame(0, $this->l()->saveDoc($a, $this->o['owner'], json_encode($d), 1)['Status']);
+        $d = $this->docOf($b);
+        $d['layers'][2]['elements'] = [['id' => 'm1', 'type' => 'team_start', 'team_id' => $t1, 'shape' => ['kind' => 'point', 'x' => 1, 'y' => 1]], ['id' => 'm2', 'type' => 'team_start', 'team_id' => $t2, 'shape' => ['kind' => 'point', 'x' => 2, 'y' => 2]]];
+        $this->assertSame(0, $this->l()->saveDoc($b, $this->o['owner'], json_encode($d), 1)['Status']);
+
+        // Renaming a team clears nothing.
+        $doc = $this->docFor($g);
+        $doc['teams'][0]['name'] = 'BGLTEST renamed';
+        $r = $this->bg()->update($g, $this->o['owner'], $doc, 1);
+        $this->assertSame([0, 0], [$r['Status'], $r['LayoutRefsCleared']], json_encode($r));
+        $this->assertSame('0', $this->row($a)['needs_review']);
+
+        // Deleting team one clears three references and keeps the positions.
+        $doc = $this->docFor($g);
+        $doc['teams'] = [$doc['teams'][1]];
+        $r = $this->bg()->update($g, $this->o['owner'], $doc, 2);
+        $this->assertSame([0, 3, []], [$r['Status'], $r['LayoutRefsCleared'], $r['LayoutsNeedingReview']], json_encode($r));
+        foreach ([$a, $b] as $id) {
+            $this->assertSame('1', $this->row($id)['needs_review']);
+        }
+        $after = $this->docOf($a)['layers'][2]['elements'];
+        $this->assertSame([[3, 4], [5, 4]], array_map(static fn($e) => [$e['shape']['x'], $e['shape']['y']], $after));
+        $this->assertStringNotContainsString('team_id', $this->row($a)['doc']);
+        $this->assertStringContainsString('"team_id":' . $t2, $this->row($b)['doc']);
+    }
+
+    public function testUpdateChangingSuitabilityNamesTheLayoutsToReview(): void
+    {
+        $g = $this->myGame(['siege' => 'none']);
+        $f = $this->base();
+        $this->assertSame(0, $this->f()->setRules($f, $this->o['owner'], [['rule' => 'no_siege']])['Status']);
+        $id = $this->layout($g, $f);
+        $doc = $this->docFor($g);
+        $doc['core']['summary'] = 'BGLTEST changed words only';
+        $r = $this->bg()->update($g, $this->o['owner'], $doc, 1);
+        $this->assertSame([0, []], [$r['Status'], $r['LayoutsNeedingReview']]);
+        $doc = $this->docFor($g);
+        $doc['core']['siege'] = 'required';
+        $r = $this->bg()->update($g, $this->o['owner'], $doc, 2);
+        $this->assertSame(0, $r['Status'], json_encode($r));
+        $this->assertSame([['id' => $id, 'name' => 'BGLTEST layout']], $r['LayoutsNeedingReview']);
+        $this->assertSame('1', $this->row($id)['needs_review']);
+    }
+
+    public function testCopyRemapsReferencesKeepsPinsAndSetsLayoutCount(): void
+    {
+        $g = $this->myGame(['visibility' => 'public']);
+        $t1 = $this->child('teams', $g, ['name' => 'BGLTEST one']);
+        $f = $this->base();
+        $id = $this->layout($g, $f);
+        $d = $this->docOf($id);
+        $d['layers'][2]['elements'] = [$this->marker(3, 4, 'spawn', ['team_id' => $t1])];
+        $this->assertSame(0, $this->l()->saveDoc($id, $this->o['owner'], json_encode($d), 1)['Status']);
+        $r = $this->bg()->copy($g, $this->o['owner']);
+        $this->assertSame(0, $r['Status'], json_encode($r));
+        $this->trackGame($r['Id']);
+        $copy = $r['Id'];
+        $newTeam = (int) $this->pdo->query('SELECT team_id FROM ' . DB_PREFIX . 'battlegame_team WHERE battlegame_id = ' . $copy)->fetchColumn();
+        $this->assertNotSame($t1, $newTeam);
+        $row = $this->pdo->query('SELECT * FROM ' . DB_PREFIX . 'battlegame_layout WHERE battlegame_id = ' . $copy)->fetch(PDO::FETCH_ASSOC);
+        $this->assertSame([$f, 1], [(int) $row['base_field_id'], (int) $row['base_version']]);
+        $this->assertStringContainsString('"team_id":' . $newTeam, $row['doc']);
+        $this->assertStringNotContainsString('"team_id":' . $t1, $row['doc']);
+        $this->assertSame(1, $this->layoutCount($copy));
+    }
+
+    public function testACopyThatCannotCopyItsLayoutsRollsBack(): void
+    {
+        $g = $this->myGame(['visibility' => 'public']);
+        $this->layout($g, null);
+        $p = DB_PREFIX;
+        $before = (int) $this->pdo->query("SELECT COUNT(*) FROM {$p}battlegame WHERE owner_mundane_id = " . $this->o['owner'])->fetchColumn();
+        $this->pdo->exec("RENAME TABLE {$p}battlegame_site_rule TO {$p}battlegame_site_rule_away");
+        try {
+            $r = $this->bg()->copy($g, $this->o['owner']);
+        } finally {
+            $this->pdo->exec("RENAME TABLE {$p}battlegame_site_rule_away TO {$p}battlegame_site_rule");
+        }
+        $this->assertNotSame(0, $r['Status']);
+        $this->assertSame($before, (int) $this->pdo->query("SELECT COUNT(*) FROM {$p}battlegame WHERE owner_mundane_id = " . $this->o['owner'])->fetchColumn());
+    }
+
+    public function testGetCarriesTheLayoutSummaryAndSiteNotes(): void
+    {
+        $g = $this->myGame();
+        $f = $this->base();
+        $this->noArchery($f);
+        $id = $this->layout($g, $f);
+        $game = $this->bg()->get($g, $this->o['owner'])['Game'];
+        $this->assertSame([['id' => $id, 'name' => 'BGLTEST layout', 'kind' => 'site', 'site_rules' => ['no_projectiles']]], $game['layouts_summary']);
+        $this->assertSame(['projectiles' => 1], $game['site_notes']);
+    }
+
+    public function testSearchFiltersByLayoutAndSiteRuleAndCardsCarryBadges(): void
+    {
+        $with = $this->myGame(['title' => 'BGLTEST with layout', 'visibility' => 'public']);
+        $plain = $this->myGame(['title' => 'BGLTEST plain', 'visibility' => 'public']);
+        $free = $this->myGame(['title' => 'BGLTEST free grid', 'visibility' => 'public']);
+        $f = $this->base();
+        $this->noArchery($f);
+        $this->layout($with, $f);
+        $this->layout($free, null);
+        $viewer = $this->viewerOf($this->o['outsider']);
+        $names = function (array $filters) use ($viewer): array {
+            $r = $this->bg()->search($viewer, $filters + ['q' => 'BGLTEST']);
+            $this->assertSame(0, $r['Status']);
+            $n = array_column($r['Rows'], 'title');
+            sort($n);
+            $this->assertSame(count($n), $r['Total']);
+            return $n;
+        };
+        $this->assertSame(['BGLTEST free grid', 'BGLTEST plain', 'BGLTEST with layout'], $names([]));
+        $this->assertSame(['BGLTEST free grid', 'BGLTEST with layout'], $names(['has_layout' => '1']));
+        $this->assertSame(['BGLTEST with layout'], $names(['site_rule' => ['no_projectiles']]));
+        $this->assertSame(['BGLTEST with layout'], $names(['has_layout' => '1', 'site_rule' => ['no_projectiles', 'not_a_rule']]));
+        $r = $this->bg()->search($viewer, ['q' => 'BGLTEST']);
+        $byTitle = array_column($r['Rows'], null, 'title');
+        $this->assertSame([['rule' => 'no_projectiles', 'layouts' => 1]], $byTitle['BGLTEST with layout']['site_rules']);
+        $this->assertSame([], $byTitle['BGLTEST plain']['site_rules']);
+        // Normalising twice gives the same filters.
+        $n = BattleGame::normalizeFilters(['has_layout' => 'on', 'site_rule' => ['no_projectiles']]);
+        $this->assertSame($n, BattleGame::normalizeFilters($n));
+    }
 }
