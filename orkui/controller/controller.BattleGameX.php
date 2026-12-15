@@ -165,6 +165,12 @@ class Controller_BattleGameX extends Controller
     // ---- end CA-04 ----
 
     // ---- CA-05 plan ----
+    /** Whether a plan may link to the cards: the card addition is on AND its route still exists (it does not after CA-01 is cut). */
+    private function cardLinks(): bool
+    {
+        return isset(self::ROUTES['card']) && $this->BattleGameX->on('card');
+    }
+
     /** Route=BattleGameX/plans. The caller's game-day plans (signed in only). */
     public function plans($p = null)
     {
@@ -177,7 +183,7 @@ class Controller_BattleGameX extends Controller
         $this->data['no_index'] = true;
         $this->data['PlanConfig'] = [
             'uir' => UIR, 'csrf' => $this->data['BattleGameCsrf'] ?? '', 'today' => date('Y-m-d'), 'parks' => $this->BattleGameX->plan_parks($uid),
-            'initial' => ['plans' => (int) $r['Status'] === 0 ? $r['Plans'] : []], 'cards' => $this->BattleGameX->on('card'),
+            'initial' => ['plans' => (int) $r['Status'] === 0 ? $r['Plans'] : []], 'cards' => $this->cardLinks(),
         ];
         $this->setPageTitle('Game-day plans');
     }
@@ -199,7 +205,7 @@ class Controller_BattleGameX extends Controller
         $this->data['no_index'] = true;
         $this->data['PlanConfig'] = [
             'uir' => UIR, 'csrf' => $this->data['BattleGameCsrf'] ?? '', 'today' => date('Y-m-d'), 'parks' => $this->BattleGameX->plan_parks($uid),
-            'initial' => ['plan' => $r['Plan'], 'items' => $r['Items'], 'analysis' => $r['Analysis']], 'cards' => $this->BattleGameX->on('card'),
+            'initial' => ['plan' => $r['Plan'], 'items' => $r['Items'], 'analysis' => $r['Analysis']], 'cards' => $this->cardLinks(),
         ];
         $this->setPageTitle((string) $r['Plan']['title']);
     }
