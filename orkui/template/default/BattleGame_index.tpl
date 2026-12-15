@@ -56,6 +56,10 @@ $switches = [
 	'youth'          => 'Suitable for youth',
 	'newcomer'       => 'Suitable for newcomers',
 ];
+// What a layout's site rule is called on a card and in the filter ("Has a layout for a no-archery site").
+$siteBadge = ['no_projectiles' => 'a no-archery site', 'no_thrown' => 'a site where nothing is thrown', 'no_siege' => 'a site with no siege weapons',
+	'no_stakes' => 'a site where nothing is staked', 'no_structures' => 'a site with no structures', 'max_players' => 'a site with a player limit',
+	'hard_surface' => 'a hard surface', 'shared_space' => 'a shared public space'];
 $anyConstraint = false;
 foreach ($switches as $k => $_) {
 	$anyConstraint = $anyConstraint || !empty($f[$k]);
@@ -149,6 +153,23 @@ $tierLabel = ['great' => 'Great fit', 'fits' => 'Fits', 'stretch' => 'A stretch'
 				<button type="button" class="bgl-linkbtn" id="bgl-forget-constraints">Forget them</button>
 				<span class="bgl-hint">The ones you used last time: <span id="bgl-use-constraints-list"></span></span>
 			</div>
+		</details>
+
+		<details class="bgl-filter-group" id="bgl-layout-filters"<?= !empty($f['has_layout']) || !empty($f['site_rule']) ? ' open' : '' ?>>
+			<summary>Layouts and sites</summary>
+			<div class="bgl-checks">
+				<label class="bgl-check"><input type="checkbox" name="has_layout" value="1"<?= $checked(!empty($f['has_layout'])) ?>> Has a layout</label>
+<?php foreach ($siteBadge as $rule => $label) : ?>
+				<label class="bgl-check"><input type="checkbox" name="site_rule[]" value="<?= $h($rule) ?>"<?= $checked(in_array($rule, (array) ($f['site_rule'] ?? []), true)) ?>> Has a layout for <?= $h($label) ?></label>
+<?php endforeach; ?>
+			</div>
+<?php if (!empty($SignedIn)) : ?>
+			<div class="bgl-field" id="bgl-match-field" hidden>
+				<label for="bgl-match-select">Match my field</label>
+				<select id="bgl-match-select"><option value="">Pick a field</option></select>
+				<p class="bgl-hint" id="bgl-match-note" role="status" aria-live="polite"></p>
+			</div>
+<?php endif; ?>
 		</details>
 
 		<details class="bgl-filter-group" id="bgl-more"<?= $moreOpen ? ' open' : '' ?>>
@@ -269,6 +290,11 @@ $tierLabel = ['great' => 'Great fit', 'fits' => 'Fits', 'stretch' => 'A stretch'
 <?php 		endif; ?>
 <?php 		if ($card['summary_line'] !== '') : ?>
 			<p class="bgl-card-line"><?= $h($card['summary_line']) ?></p>
+<?php 		endif; ?>
+<?php 		if (!empty($card['site_rules'])) : ?>
+			<ul class="bgl-chips bgl-site-badges">
+<?php 			foreach ($card['site_rules'] as $sr) : if (isset($siteBadge[$sr['rule']])) : ?><li class="bgl-chip bgl-chip-site">Has a layout for <?= $h($siteBadge[$sr['rule']]) ?><?= (int) $sr['layouts'] > 1 ? ' (' . (int) $sr['layouts'] . ')' : '' ?></li><?php endif; endforeach; ?>
+			</ul>
 <?php 		endif; ?>
 <?php 		if (!empty($card['why']) || !empty($card['note'])) : ?>
 			<ul class="bgl-chips">

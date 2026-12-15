@@ -922,6 +922,7 @@
                 if (isNew) { state.id = r.id; }
                 state.rev = r.rev;
                 adoptIds(r.ids);
+                try { document.dispatchEvent(new CustomEvent('bgl:saved', { detail: r })); } catch (e) { /* old browsers: the layout notes just do not appear */ }
                 Object.keys(cat.CHILD_LISTS).forEach(renderList);
                 // Edits made while the request was in flight were not sent: stay dirty for them.
                 state.dirty = !edits.settled(seq);

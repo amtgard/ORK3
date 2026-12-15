@@ -43,3 +43,6 @@ $sections = ['basics' => 'Basics', 'players' => 'Players and staff', 'teams' => 
 	crossorigin="anonymous" referrerpolicy="no-referrer"></script>
 <script src="<?= HTTP_TEMPLATE ?>default/script/battlegame-core.js?v=<?= filemtime(__DIR__ . '/script/battlegame-core.js') ?>"></script>
 <script src="<?= HTTP_TEMPLATE ?>default/script/battlegame-edit.js?v=<?= filemtime(__DIR__ . '/script/battlegame-edit.js') ?>"></script>
+<?php if (!empty($BglConfig['game'])) : ?>
+<script src="<?= HTTP_TEMPLATE ?>default/script/battlegame-edit-layouts.js?v=<?= filemtime(__DIR__ . '/script/battlegame-edit-layouts.js') ?>"></script>
+<?php endif; ?>

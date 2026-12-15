@@ -112,4 +112,44 @@
             }, 250);
         });
     }
+
+    // ---------------------------------------------------------------- Match my field (phase 6)
+    // Picking a field switches on the "My constraints" its hard site rules imply, says which, and applies them. Nothing else changes.
+    (function matchMyField() {
+        var wrap = document.getElementById('bgl-match-field');
+        var select = document.getElementById('bgl-match-select');
+        var note = document.getElementById('bgl-match-note');
+        if (!wrap || !select) return;
+        var MAP = { no_projectiles: 'no_archery', no_thrown: 'nothing_thrown', no_siege: 'no_siege', no_stakes: 'nothing_staked' };
+        var LABEL = { no_archery: 'No archery or thrown weapons', nothing_thrown: 'Nothing thrown', no_siege: 'No siege weapons', nothing_staked: 'Nothing staked in the ground' };
+        function post(action, data) {
+            var fd = new FormData();
+            Object.keys(data).forEach(function (k) { fd.append(k, data[k]); });
+            return fetch(cfg.uir + 'BattleGameAjax/' + action, { method: 'POST', body: fd, credentials: 'same-origin' }).then(function (r) { return r.json(); }).catch(function () { return { status: 1 }; });
+        }
+        post('field_list', { scope: 'all' }).then(function (r) {
+            if (r.status !== 0 || !(r.rows || []).length) return;
+            r.rows.forEach(function (f) {
+                var o = document.createElement('option');
+                o.value = f.id;
+                o.textContent = f.name;
+                select.appendChild(o);
+            });
+            wrap.hidden = false;
+        });
+        select.addEventListener('change', function () {
+            if (!select.value) { note.textContent = ''; return; }
+            post('field_get', { id: select.value }).then(function (r) {
+                if (r.status !== 0) { note.textContent = 'Could not read that field.'; return; }
+                var on = [];
+                (r.field.rules || []).forEach(function (rule) {
+                    var name = MAP[rule.rule], cb = name && form.elements[name];
+                    if (cb) { cb.checked = true; on.push(LABEL[name]); }
+                    if (rule.rule === 'max_players' && rule.value_int && form.elements.players) { form.elements.players.value = rule.value_int; on.push('Fits ' + rule.value_int + ' players'); }
+                });
+                note.textContent = on.length ? 'Switched on: ' + on.join(', ') + '.' : 'This field has no rules that limit a game, so nothing was switched on.';
+                if (on.length) submit();
+            });
+        });
+    })();
 })();
