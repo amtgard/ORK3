@@ -301,6 +301,47 @@ Commit "Battle games: review fixes (phase 6)". Regression tests came first for e
 - Raising a private game to shared does not run the profanity check over its layout text (only saves and renames of layouts on an already shared game do).
 - The rebase red outline on a point marker is thin; the error list below it names the problem too.
 
+## Phase 7 (use at my field)
+
+Commits (prefix "Battle games:"): `rigid placement transform`, `fit check`, `adopt a layout onto my field`, `use a game at my field`, `fit and adopt guide`.
+
+### What exists
+
+- **Placement** `BattleGameMap::footprintBox` / `place` and the JS twins; shared `transforms.json` (hand-computed cases, `kind: transform`), identity round trips. README D45, D46.
+- **Fit check** (`bgm-core.js`) `fitCheck`, `fitCheckSteps` (generator, yields `{done, total}` at least once per orientation) and `runFitCheck(input, {onProgress, sliceMs = 12})` returning `{promise, cancel()}` (a cancelled run resolves `{cancelled: true}`). Limits `fit_ok_pct` 70 and `fit_keep` 64 in `BattleGameCatalog::LIMITS` and the map catalogue (fixtures regenerated). Report: `{verdict, transform, inside, total, misfits[], terrain[], warnings, conflicts, rule_diff, distances_preserved, skipped, needs?, have?, doc, grid}`. README D47.
+- **Adopt** `BattleGameLayout::adopt` (rules in its docblock), `BattleGame::copy($id, $uid, $slug, $opts)` (D48), model `layout_adopt`, Ajax `layout_adopt` (login and CSRF; `maps` cast to objects), Ajax `copy` accepts `no_layouts`.
+- **Page** `BattleGame/fit/{id}?slug&layout&field`, `BattleGame_fit.tpl`, `battlegame-fit.js`; "Use at my field" on the game page; the editor "To place" tray (`readTray`, `placeFromTray`, `renderTray`, `wireTray` in `bgm-editor.js`).
+- **Guide** "Using a game at your field" and the starter-games note for admins.
+
+### Verification
+
+- `--filter BattleGame tests`: 1020 tests, 5921 assertions, OK (6 pre-existing deprecations). `npm run test:js`: 616 pass, 0 fail.
+- New: `BattleGameAdoptTest` (15: placed copy, refs remapped, own game, not-found cases, forged no-go and dx, 6-layout cap with no copy left, `with_layouts`, held game Status 3, acks never carried, own acks stored, tray, Ajax body, page config), `bgm-core.fit.test.js` (7 fixtures, a seeded property test over 200 random layouts, worst case, generator, `runFitCheck` with `mock.timers`), `bgm-core.transform.test.js`, `BattleGameMapTest` placement tests.
+- **Worst case** (120 x 120 target with a 30 x 30 footprint of 400 markers, a grid of no-go blocks): 487 to 508 ms synchronously in node (bound 3000 ms). In the browser the search runs in 12 ms slices, a step yielding every 24 rows of offsets and per candidate in stage 2.
+- Headless Chrome (stubbed endpoints, screenshots in the scratchpad `shots/`): the fit page for fits, fits with changes (a team start outside), does not fit and too large; the conflict list with the "I have permission" tick, the adopt request body and the stored tray (references re-pointed to the copy's ids); 390 px width and dark theme; the editor tray: a refused spot keeps the item, click-then-click and drag-and-drop place it, the tray key is removed on read. No native dialog opened; texts with `<b>` render as text.
+- **Not run:** the Playwright specs added to `battle-game-map.spec.ts` (they need the docker stack; the file type-checks with `tsc`). Dark mode, the 390 px layout and the real site chrome were only checked in the harness, not on the real site.
+
+### Deviations (README D45 to D50)
+
+See the README rows. Smaller: the verdict `does_not_fit` still allows "Adopt anyway" (the misfits go to the tray); when every turn of the map is bigger than the grid the misfit list is not printed (the verdict line says it once).
+
+### Known gaps
+
+- A layout with only zones (no markers or structures) has no cell requirements in stage 1, so every offset ties and the placement is simply the one nearest the original position; stage 2 still reports what lands off the field.
+- Stage 1 keeps the best 64 by cells; a placement with fewer cells but more whole elements outside those 64 is missed (the plan's accepted risk; `fit_keep` is the knob).
+- `adopt` accepts any valid transform, not only the best one the client found (the server cannot re-run the search cheaply and a valid placement is all it needs).
+- The fit runs against the field's current version when the page loads; if the field is saved again before Adopt, the server places the transform on the newer version and drops what no longer stands.
+- The tray holds the misfits as placed by the search, so an item can start off the field; placing it is refused until the spot is valid.
+- The primary button colour in dark mode (existing `.bgl-btn-primary`) is a pale blue with white text; not changed here.
+
+### For the Opus reviewer: scrutinise
+
+- **Fit correctness** (`fitCheckSteps`): the bit-row shifting (`shiftedRows`, the `wo + k >= tw` guard, `popcount32` on a signed `&`), the offset range (box inside the grid, not the playable box: D47), the ranking and tie breaks, the early stop, the verdict (70 percent and every team with a start keeps one), `misfit` reasons and the nearest-no-go zone lookup. Compare `place` in PHP and JS on every shape kind, especially lines on a grid edge and the corner formulas with rot 90 and 270 plus mirror.
+- **Performance:** the 500 ms worst case is one orientation set on one fast machine; a 120 x 120 grid with a 1 x 1 footprint has about 115,000 offsets per orientation (not benchmarked; each offset is a handful of word operations).
+- **Adopt permissions and leakage:** the not-found cases never say which of game, layout or field was missing; the held-game refusal comes from `copy`; the target field is judged with `canViewField` for the caller; the layout name is the field's name (visible to the caller); `base_rules` and field names reach the fit page only for viewable fields; `acks` are removed from the page config; no private rule text is in the report. Check `adopt` takes the locks in the documented order (game, then layout rows, then the version row share lock) and that a copy that fails after the first insert leaves nothing (the whole thing is one transaction; `copy` aborts the caller's transaction on its own failures).
+- **Transform bugs:** `place` clipping of cells that leave the grid (`bad`), labels at the margin, rings at the grid edge, `remapRefs` after the placement, label and leader removal for tray ids (`stripElements`).
+- **UI states:** no field, a failed `field_get`, cancel then change field mid-run (a stale run must not paint), double-clicking Adopt (`S.busy`), a lost CSRF token, a share-slug game, sessionStorage unavailable, an empty tray after discarding, the tray armed while a tool is active (the capture-phase `pointerdown` swallows the click).
+
 ## For later phases (5 to 10)
 
 - The phase 5 to 10 plans still carry the README section 11 corrections that were not applied to them; re-read README section 11 before each phase.
