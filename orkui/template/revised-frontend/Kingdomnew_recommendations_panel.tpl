@@ -44,6 +44,9 @@ include_once __DIR__ . '/_monarchy_only_badge.tpl'; ?>
 				<?php if (!empty($ViewerHasCircle)): ?>
 				<button class="kn-rec-filter-btn" data-filter="mycircles"><i class="fas fa-users"></i> My Circles</button>
 				<?php endif; ?>
+				<?php if ($CanManageKingdom ?? false): ?>
+				<button class="kn-rec-filter-btn" data-filter="snoozed">Snoozed</button>
+				<?php endif; ?>
 				<?php if ($CanManageKingdom ?? false) { /* officers only; the partial also hides itself when no ladder recs */
 					$rkfRecs = $AwardRecommendations; $rkfTable = 'kn-rec-table'; $rkfCol = 3; $rkfManage = '.kn-manage-recs';
 					include __DIR__ . '/_recs_rank_filter.tpl';
@@ -63,6 +66,10 @@ include_once __DIR__ . '/_monarchy_only_badge.tpl'; ?>
 							<dd>Players who already hold this award at or above the recommended rank. The rec has been fulfilled &mdash; Dismiss these to keep the list tidy.</dd>
 							<dt>All</dt>
 							<dd>Every recommendation regardless of status. Use for a full audit.</dd>
+							<?php if ($CanManageKingdom ?? false): ?>
+							<dt>Snoozed</dt>
+							<dd>Set aside by an officer. Hidden from the other views until the Monarch or Regent seat changes, then they return on their own. Not a dismissal.</dd>
+							<?php endif; ?>
 							<?php if (!empty($ViewerHasCircle)): ?>
 							<dt>My Circles</dt>
 							<dd>Open recommendations your peerage circle votes on &mdash; all knighthood recs (knights vote as a group) plus recs for each Paragon you hold.</dd>
@@ -94,10 +101,11 @@ include_once __DIR__ . '/_monarchy_only_badge.tpl'; ?>
 					<?php foreach ($AwardRecommendations as $rec): ?>
 					<tr class="pk-rec-row"
 						data-rec-id="<?= (int)$rec['RecommendationsId'] ?>" data-award-id="<?= (int)$rec['AwardId'] ?>"
+						<?php /* Officer triage state, officers only (see Parknew_index.tpl). */ if ($CanManageKingdom ?? false): ?>data-snoozed="<?= !empty($rec['IsSnoozed']) ? '1' : '0' ?>"<?php endif; ?>
 						data-filter="<?= !empty($rec['AlreadyHas']) ? 'already' : ((array_key_exists('IsLadder', $rec) ? !empty($rec['IsLadder']) : (int)$rec['Rank'] > 0) ? 'below' : 'nonladder') ?>">
 						<td><a href="<?= UIR ?>Player/profile/<?= (int)$rec['MundaneId'] ?>"><?= htmlspecialchars($rec['Persona']) ?></a></td>
 						<td><?php if (!empty($rec['ParkId'])): ?><a href="<?= UIR ?>Park/profile/<?= (int)$rec['ParkId'] ?>"><?= htmlspecialchars($rec['ParkName']) ?></a><?php else: ?>&mdash;<?php endif; ?></td>
-						<td><?= htmlspecialchars($rec['AwardName']) ?><?php /* officers only: $PassLocalParks is null for kingdom managers (all), else the park set they may see */ if (!empty($rec['PassedToLocal']) && (!isset($PassLocalParks) || !empty($PassLocalParks[(int)($rec['ParkId'] ?? 0)]))): ?> <span class="rm-inline-passlocal" data-tip="The kingdom delegated this to the local park to award."><i class="fas fa-arrow-down"></i> passed to local</span><?php endif; ?><?= ork_monarchy_only_badge((int)($rec['MonarchyOnlyLevel'] ?? 0)) ?></td>
+						<td><?= htmlspecialchars($rec['AwardName']) ?><?php /* officers only: $PassLocalParks is null for kingdom managers (all), else the park set they may see */ if (!empty($rec['PassedToLocal']) && (!isset($PassLocalParks) || !empty($PassLocalParks[(int)($rec['ParkId'] ?? 0)]))): ?> <span class="rm-inline-passlocal" data-tip="The kingdom delegated this to the local park to award."><i class="fas fa-arrow-down"></i> passed to local</span><?php endif; ?><?php if ($CanManageKingdom ?? false): ?> <span class="pk-rec-snoozed" data-tip="Snoozed: an officer set this aside. It stays out of the open list until the Monarch or Regent seat changes, then returns on its own. Not a dismissal."><i class="far fa-clock"></i> snoozed</span><?php endif; ?><?= ork_monarchy_only_badge((int)($rec['MonarchyOnlyLevel'] ?? 0)) ?></td>
 						<td style="white-space:nowrap" data-order="<?= !empty($rec['IsMaster']) ? 11 : max(0, (int)$rec['Rank']) ?>" data-ladder="<?= (array_key_exists('IsLadder', $rec) ? !empty($rec['IsLadder']) : (int)$rec['Rank'] > 0) ? '1' : '0' ?>" data-master="<?= !empty($rec['IsMaster']) ? '1' : '0' ?>">
 							<?php if (!empty($rec['IsMaster'])): ?><span class="ladder-rank ladder-rank-master" data-tip="Master award">M</span><?php elseif ((int)$rec['Rank'] > 0): ?><span class="ladder-rank" data-lvl="<?= min((int)$rec['Rank'], 10) ?>"><?= (int)$rec['Rank'] ?></span><?php else: ?>&mdash;<?php endif; ?>
 							<?php if (!empty($rec['AlreadyHas'])): ?>
