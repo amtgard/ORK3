@@ -27,6 +27,9 @@ class Controller_BattleGameX extends Controller
         // ---- CA-09 kit ----
         'kit' => 'kit',
         // ---- end CA-09 ----
+        // ---- CA-10 export ----
+        'export' => 'export',
+        // ---- end CA-10 ----
     ];
 
     public function __construct($call = null, $id = null)
