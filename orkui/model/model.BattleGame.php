@@ -263,9 +263,9 @@ class Model_BattleGame extends Model
         return $this->layouts()->ack($id, $uid, $rule, $on);
     }
 
-    public function layout_context(int $id): ?array
+    public function layout_context(int $id, int $uid): ?array
     {
-        return $this->layouts()->editorContext($id);
+        return $this->layouts()->editorContext($id, $uid);
     }
 
     public function layout_row(int $id): ?array

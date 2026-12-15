@@ -82,3 +82,18 @@ test('snapToElements pulls a move onto a nearby edge or centre, by at most one c
   // Nothing within a cell: unchanged.
   assert.deepEqual(C.snapToElements(doc, ['z2'], 0, 0).dx <= 1, true);
 });
+
+test('transform refuses to push cells off the grid, as PHP does (shared fixture)', () => {
+  const fx = load('transform-off-grid');
+  const clean = C.validateLayout(fx.doc, null, fx.refs).clean;
+  assert.ok(clean);
+  const roles = C.layoutRoles(clean, null);
+  for (const c of fx.cases) {
+    const out = C.transform(clean, c.op, roles);
+    if (c.off_grid) { assert.equal(out, null, c.op); continue; }
+    assert.deepEqual(out.layers[0].elements[0].shape.runs, c.zone_runs, c.op);
+    assert.deepEqual(out.layers[2].elements[0].shape, c.marker, c.op);
+  }
+  // mirrorForTeam refuses too, instead of placing copies on another row.
+  assert.equal(C.mirrorForTeam(clean, ['z1'], 'mirror_x', 1, 2, roles), null);
+});

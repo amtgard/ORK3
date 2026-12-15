@@ -136,4 +136,40 @@ final class BattleGameConcurrencyTest extends TestCase
         $this->assertSame([1, 11], [array_sum(array_column($res, 'ok')), array_sum(array_column($res, 'fail'))], json_encode($res));
         $this->assertSame('2', (string) $this->scalar('SELECT rev FROM ork_battlegame_layout WHERE layout_id = ' . (int) $made['Id']));
     }
+
+    /**
+     * Phase 6 review M1: a layout that is being pinned to a field version (version row share-locked, pin row not yet
+     * committed) holds back a field save, which then sees the pin and makes a new version instead of overwriting.
+     */
+    public function testAFieldSaveWaitsForAPinInProgressAndThenKeepsThePinnedVersion(): void
+    {
+        $f = $this->fieldRowInsert($this->o['owner']);
+        $game = $this->completeGame($this->o['owner']);
+        $before = (string) $this->scalar("SELECT doc FROM ork_battlegame_field_version WHERE field_id = $f AND version = 1");
+        $this->pdo->beginTransaction();
+        try {
+            $this->pdo->query("SELECT version FROM ork_battlegame_field_version WHERE field_id = $f AND version = 1 LOCK IN SHARE MODE")->fetchAll();
+            $now = date('Y-m-d H:i:s');
+            $this->bglInsert('battlegame_layout', ['battlegame_id' => $game, 'sort' => 0, 'name' => 'BGLTEST pin', 'kind' => 'site', 'base_field_id' => $f, 'base_version' => 1,
+                'grid_w' => 20, 'grid_h' => 14, 'doc' => '{}', 'doc_schema' => 1, 'element_count' => 0, 'needs_review' => 0, 'site_rules' => '', 'acks' => '[]', 'rev' => 1, 'created_at' => $now, 'updated_at' => $now]);
+            $cmd = [PHP_BINARY, __DIR__ . '/../Support/bgl-concurrency-worker.php', 'field_save', (string) $this->o['owner'], sprintf('%.4f', microtime(true)), (string) $f, '1', '1'];
+            $p = proc_open($cmd, [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes, null, ['ENVIRONMENT' => 'TEST', 'PATH' => (string) getenv('PATH')]);
+            $this->assertIsResource($p);
+            usleep(2500000);
+            $this->assertTrue(proc_get_status($p)['running'], 'the field save waits for the pin to commit');
+            $this->assertSame($before, (string) $this->scalar("SELECT doc FROM ork_battlegame_field_version WHERE field_id = $f AND version = 1"), 'v1 untouched while waiting');
+            $this->pdo->commit();
+        } catch (Throwable $e) {
+            if ($this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $e;
+        }
+        $out = stream_get_contents($pipes[1]);
+        stream_get_contents($pipes[2]);
+        proc_close($p);
+        $this->assertSame(1, json_decode(trim((string) $out), true)["ok"] ?? null, $out);
+        $this->assertSame(2, (int) $this->scalar("SELECT COUNT(*) FROM ork_battlegame_field_version WHERE field_id = $f"), 'a new version was made');
+        $this->assertSame($before, (string) $this->scalar("SELECT doc FROM ork_battlegame_field_version WHERE field_id = $f AND version = 1"), 'the pinned version keeps its drawing');
+    }
 }

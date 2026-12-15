@@ -944,7 +944,11 @@
         return { doc: d, dropped: dropped };
     }
 
-    /** Mirror or turn about the bounding box of the playable cells ('mirror_x', 'mirror_y', 'rot180'). Same result as BattleGameMap::transform. */
+    /**
+     * Mirror or turn about the bounding box of the playable cells ('mirror_x', 'mirror_y', 'rot180'). Same result as
+     * BattleGameMap::transform: null when a cell, a corner or a ring centre would land off the grid (problem code
+     * `transform_off_grid`), never a wrapped or dropped cell.
+     */
     function transform(doc, op, roles) {
         var d = clone(doc), w = d.grid.w, h = d.grid.h;
         var minX = w, maxX = -1, minY = h, maxY = -1, i;
@@ -959,16 +963,30 @@
         var sx = minX + maxX, sy = minY + maxY;
         var cx = function (v) { return fx ? sx - v : v; }, cy = function (v) { return fy ? sy - v : v; };
         var px = function (v) { return fx ? sx + 1 - v : v; }, py = function (v) { return fy ? sy + 1 - v : v; };
+        var cellOk = function (a, b) { return a >= 0 && a < w && b >= 0 && b < h; };
+        var cornerOk = function (a, b) { return a >= 0 && a <= w && b >= 0 && b <= h; };
+        var off = false;
         d.layers.forEach(function (layer) {
             layer.elements.forEach(function (el) {
                 var sh = el.shape;
-                if (sh.kind === 'point') { sh.x = cx(sh.x); sh.y = cy(sh.y); }
-                else if (sh.kind === 'rect') { if (fx) sh.x = sx - (sh.x + sh.w - 1); if (fy) sh.y = sy - (sh.y + sh.h - 1); }
-                else if (sh.kind === 'cells') {
+                if (sh.kind === 'point') { sh.x = cx(sh.x); sh.y = cy(sh.y); if (!cellOk(sh.x, sh.y)) off = true; }
+                else if (sh.kind === 'rect') {
+                    if (fx) sh.x = sx - (sh.x + sh.w - 1);
+                    if (fy) sh.y = sy - (sh.y + sh.h - 1);
+                    if (!cellOk(sh.x, sh.y) || !cellOk(sh.x + sh.w - 1, sh.y + sh.h - 1)) off = true;
+                } else if (sh.kind === 'cells') {
                     var set = runsToSet(sh.runs, w, h), out = makeSet(w, h);
-                    for (var k = 0; k < w * h; k++) if (set[k]) out[cy(Math.floor(k / w)) * w + cx(k % w)] = 1;
+                    for (var k = 0; k < w * h; k++) {
+                        if (!set[k]) continue;
+                        var nx = cx(k % w), ny = cy(Math.floor(k / w));
+                        if (!cellOk(nx, ny)) { off = true; continue; }
+                        out[ny * w + nx] = 1;
+                    }
                     sh.runs = toRuns(out, w, h);
-                } else sh.points = sh.points.map(function (p) { return [px(p[0]), py(p[1])]; });
+                } else {
+                    sh.points = sh.points.map(function (p) { return [px(p[0]), py(p[1])]; });
+                    sh.points.forEach(function (p) { if (!cornerOk(p[0], p[1])) off = true; });
+                }
             });
         });
         d.labels.forEach(function (lab) {
@@ -979,23 +997,24 @@
             lab.rot = op === 'rot180' ? (r + 180) % 360 : (360 - r) % 360;
         });
         d.annotations.forEach(function (a) {
-            if (a.type === 'range_ring') a.at = [cx(a.at[0]), cy(a.at[1])];
+            if (a.type === 'range_ring') { a.at = [cx(a.at[0]), cy(a.at[1])]; if (!cellOk(Math.trunc(a.at[0]), Math.trunc(a.at[1]))) off = true; }
             else { a.from = [px(a.from[0]), py(a.from[1])]; a.to = [px(a.to[0]), py(a.to[1])]; }
         });
-        return d;
+        return off ? null : d;
     }
 
     /**
      * Duplicate the selected elements, mirror the copies about the playable box, and re-point team_id fromTeam to toTeam.
-     * The input is not changed. Returns {doc, ids} (the new ids). Labels attached to copied elements are copied too.
+     * The input is not changed. Returns {doc, ids} (the new ids), or null when a copy would leave the grid (transform_off_grid). Labels attached to copied elements are copied too.
      */
     function mirrorForTeam(doc, ids, axis, fromTeamId, toTeamId, roles) {
         var clip = copyElements(doc, ids);
-        var d = clone(doc), map = {}, newIds = [];
+        var d = clone(doc), map = {}, newIds = [], off = false;
         // Mirror the copies in isolation, then add them with fresh ids.
         clip.elements.forEach(function (c) {
             var one = { grid: doc.grid, layers: [{ id: c.layer, elements: [clone(c.el)] }], labels: [], annotations: [] };
             var m = transform(one, axis, roles);
+            if (!m) { off = true; return; }
             var e = m.layers[0].elements[0];
             if (e.team_id === fromTeamId) e.team_id = toTeamId;
             var nid = nextId(d, c.layer === 'markers' ? 'm' : c.layer === 'structures' ? 's' : 'z');
@@ -1006,13 +1025,15 @@
         });
         clip.labels.forEach(function (l0) {
             var one = { grid: doc.grid, layers: [], labels: [clone(l0)], annotations: [] };
-            var l = transform(one, axis, roles).labels[0];
+            var ml = transform(one, axis, roles);
+            if (!ml) { off = true; return; }
+            var l = ml.labels[0];
             l.id = nextId(d, 'l');
             l.attach = map[l0.attach];
             if (l.leader && l.leader.to_element) { if (map[l.leader.to_element]) l.leader.to_element = map[l.leader.to_element]; else delete l.leader; }
             d.labels.push(l);
         });
-        return { doc: d, ids: newIds };
+        return off ? null : { doc: d, ids: newIds };
     }
 
     /**

@@ -280,6 +280,27 @@ See the README rows. In short: the plan's tile count was wrong for its own page 
 8. XSS: team names and objective labels reach the SVG only as text nodes; team colours only from the catalogue by key (`bgm-render.layout.test.js` covers a hostile name and colour).
 9. `battlegame-layouts.js` sets `style` properties from legend swatch colours that come from the catalogue only.
 
+## Review fixes (6)
+
+Commit "Battle games: review fixes (phase 6)". Regression tests came first for every behavioural fix.
+
+- **I1 (private field leak)** `BattleGameLayout::siteVisibleTo($fieldId, $uid)` (field active and `canViewField`, the test `listForGame` uses). `editorContext($layoutId, $uid)`, `writeDoc` and `create` conflicts go through it: a site the viewer cannot see has `name = null`, rules without `note` / `value_text` (keys and numbers stay so conflicts still compute; acks are judged on the real rules), and `siteConflicts` falls back to "this site". `previewRebase` already requires a viewable field. Test `testACopiedLayoutOnAPrivateFieldHidesTheFieldNameAndRuleTexts` (outsider copies a public game whose layout sits on a private field with notes; editor context, conflicts, `saveDoc` and the preview contain no name or note text). The controller passes the viewer; `BglConfig.site` is the redacted one.
+- **I2 (transform off the grid)** PHP and JS refuse: `transform` returns `null` when any cell, rect, polyline corner or ring centre would leave the grid (nothing wraps or drops); `mirrorForTeam` returns `null`; the editor flashes "Mirroring would push something off the canvas". Shared fixture `tests/fixtures/battlegame-maps/transform-off-grid.json` (kind `transform`, ignored by the field and layout runners), asserted by `BattleGameMapTest` and `bgm-core.layout.test.js`. README D44.
+- **M1 (pinned version overwritten)** Pin creators (`create`, `writeDoc` for any based layout, including rebase) read the pinned version row with `LOCK IN SHARE MODE` (`versionDoc($f, $v, true)`; MariaDB 10.11 here does not accept `FOR SHARE`) after the game lock. `BattleGameField::saveDoc` locks the current version row `FOR UPDATE` after the field row and `pinnedVersions` is a locking (share) read, so a pin in progress is waited for and then seen. Lock order game, layout, version (pin side) and field, version (save side) has no cycle. Test `testAFieldSaveWaitsForAPinInProgressAndThenKeepsThePinnedVersion` (a raw transaction holds the share lock and an uncommitted pin; a real worker process saving the field stays blocked, then makes version 2 and leaves version 1 as it was). Before the fix the worker did not make a new version. No separate rebase race test: it takes the same lock through the same helper.
+- **M2** `onGameSuitabilityChanged` returns `null` on a failed UPDATE and `BattleGame::update` aborts ("Could not save the game."). Test with a signalling `BEFORE UPDATE` trigger (created and dropped inside the test, `ork_test` only).
+- **M3** Layout name (create, rename), label texts, element names and notes are checked with the profanity filter when the game is shared (visibility above private, or a share link on); `BattleGameField::documentTexts` is reused. Not run when a private draft is later shared (the game's own share check does not look at layout text): a gap, see below.
+- **M4** Both missing tests added: a failing layout ref rewrite rolls the game `update` back (trigger), and `setRules` aborts with the roll-up table renamed away.
+- **M5** `layout-err-wall-crosses-nogo.json` (wall through the parking-lot no-go zone on the L-shaped base, `in_nogo`), run by both suites.
+- **N1** `rename` and `dismissRebase` run in a transaction under the game lock. **N2** the last acknowledgement clears `needs_review` unless a marker is still unassigned. **N3** done with M2. **N4** comment added at the roll-up call. **N5** the game page offers true scale at 10 / 20 / 40 ft. **N6** the badge reads "Site capacity 16" (`base.capacity`, only when the field is viewable). **N7** unknown rule keys render no badge.
+- **N8 skipped:** only matters on tiny tables, the review measured matched-row locking with 600 games. **N9 skipped:** a product question (officer releasing a held game sees no layouts), left for phase 8.
+- **Known gap fixed: tap for details.** On the game page a tap (not a drag) on a marker, wall or zone shows its name, type, team, objective, zone and note in a popover under the map (text only). `setMode('layout')` is called there so `hitTest` reads the layout layers. Driven in headless Chrome (screenshot kept in the scratchpad); a note with `<b>` renders as text.
+- **Known gap fixed: rebase Review.** `layout_rebase_preview` returns `new_base`; the Review dialog shows the layout drawn on the current base or the new one (toggle, new by default), a count of squares that became no-go / lost / gained, and outlines in red the elements the preview's errors point at. Driven in headless Chrome against stubbed endpoints.
+
+### Known gaps after this round
+
+- Raising a private game to shared does not run the profanity check over its layout text (only saves and renames of layouts on an already shared game do).
+- The rebase red outline on a point marker is thin; the error list below it names the problem too.
+
 ## For later phases (5 to 10)
 
 - The phase 5 to 10 plans still carry the README section 11 corrections that were not applied to them; re-read README section 11 before each phase.

@@ -235,6 +235,9 @@ final class BattleGameLayoutTest extends TestCase
         $p = $this->l()->previewRebase($id, $this->o['owner'], 2);
         $this->assertSame(0, $p['Status'], json_encode($p));
         $this->assertContains('outside_playable layers[2].elements[0].shape', $p['Errors']);
+        // The review draws the new base next to the old one, so the preview carries the new version's drawing.
+        $this->assertSame($doc['playable'], $p['NewBase']['playable']);
+        $this->assertSame($this->mapDoc()['grid'], $p['NewBase']['grid']);
         $after = $this->row($id);
         $this->assertSame([$before['rev'], $before['updated_at'], $before['base_version'], $before['doc']], [$after['rev'], $after['updated_at'], $after['base_version'], $after['doc']]);
     }
@@ -283,6 +286,87 @@ final class BattleGameLayoutTest extends TestCase
         $this->assertNotNull($b['doc']);
     }
 
+    /** Phase 6 review I1: a copied layout pinned to somebody else's private field leaks neither its name nor its rule texts. */
+    public function testACopiedLayoutOnAPrivateFieldHidesTheFieldNameAndRuleTexts(): void
+    {
+        $g = $this->myGame(['visibility' => 'public', 'projectiles' => 'required']);
+        $f = $this->fieldRowInsert($this->o['owner'], ['name' => 'BGLTEST SecretName']);
+        $r = $this->f()->setRules($f, $this->o['owner'], [
+            ['rule' => 'no_projectiles', 'note' => 'gate code 4321'], ['rule' => 'other', 'value_text' => 'secret lot B'], ['rule' => 'max_players', 'value_int' => 40],
+        ]);
+        $this->assertSame(0, $r['Status'], json_encode($r));
+        $this->layout($g, $f);
+        $copy = $this->bg()->copy($g, $this->o['outsider']);
+        $this->assertSame(0, $copy['Status'], json_encode($copy));
+        $this->trackGame($copy['Id']);
+        $lid = (int) $this->pdo->query('SELECT layout_id FROM ' . DB_PREFIX . 'battlegame_layout WHERE battlegame_id = ' . $copy['Id'])->fetchColumn();
+        $this->assertGreaterThan(0, $lid);
+        $secrets = ['SecretName', 'gate code', '4321', 'secret lot'];
+        $leaks = static function ($v) use ($secrets): array {
+            $json = json_encode($v);
+            return array_values(array_filter($secrets, static fn($s) => stripos($json, $s) !== false));
+        };
+        $ctx = $this->l()->editorContext($lid, $this->o['outsider']);
+        $this->assertSame([], $leaks($ctx), 'editorContext');
+        $this->assertNull($ctx['site']['name']);
+        $this->assertSame(['max_players', 'no_projectiles', 'other'], array_column($ctx['site']['rules'], 'rule'), 'keys and values still reach the editor');
+        $this->assertSame(40, $ctx['site']['rules'][0]['value_int']);
+        $this->assertNotEmpty($ctx['conflicts']);
+        $this->assertSame([], $leaks($ctx['conflicts']), 'conflicts');
+        // The owner of the field still sees everything.
+        $own = $this->l()->editorContext($this->layout($g, $f), $this->o['owner']);
+        $this->assertSame('BGLTEST SecretName', $own['site']['name']);
+        $this->assertSame('gate code 4321', $own['site']['rules'][1]['note']);
+        // A save blocked by the conflict names no field either.
+        $d = $this->docOf($lid);
+        $d['layers'][2]['elements'][] = $this->marker(3, 4);
+        $save = $this->l()->saveDoc($lid, $this->o['outsider'], json_encode($d), 1);
+        $this->assertSame(1, $save['Status'], json_encode($save));
+        $this->assertNotEmpty($save['Conflicts']);
+        $this->assertSame([], $leaks($save), 'layout_save');
+        // And so does a rebase preview (which refuses outright).
+        $this->assertSame([], $leaks($this->l()->previewRebase($lid, $this->o['outsider'], 1)), 'preview');
+    }
+
+    /** Phase 6 review M3: layout text of a shared game goes through the profanity filter (name, labels, element names, notes, rename). */
+    public function testLayoutTextOfASharedGameIsCheckedForProfanity(): void
+    {
+        $bad = 'Fuck pit';
+        $priv = $this->myGame();
+        $pub = $this->myGame(['visibility' => 'public']);
+        $linked = $this->myGame(['share_slug' => 'bgltest' . substr(md5((string) $priv), 0, 9)]);
+        // Private drafts are not checked.
+        $this->assertSame(0, $this->l()->create($priv, $this->o['owner'], $bad, 'site', null, ['w' => 12, 'h' => 8], null)['Status']);
+        // Create.
+        $r = $this->l()->create($pub, $this->o['owner'], $bad, 'site', null, ['w' => 12, 'h' => 8], null);
+        $this->assertSame([1, ProfanityFilter::ERROR_MESSAGE], [$r['Status'], $r['Error']]);
+        $this->assertSame(0, $this->layoutCount($pub));
+        $r = $this->l()->create($linked, $this->o['owner'], $bad, 'site', null, ['w' => 12, 'h' => 8], null);
+        $this->assertSame([1, ProfanityFilter::ERROR_MESSAGE], [$r['Status'], $r['Error']], 'a game with a share link counts as shared');
+        // Save: label text, element name and note.
+        $id = $this->layout($pub, null);
+        $d = $this->docOf($id);
+        $variants = [
+            function (array $d) use ($bad) { $d['labels'] = [['id' => 'l1', 'text' => $bad, 'at' => [2.5, 2.5], 'size' => 'm', 'rot' => 0]]; return $d; },
+            function (array $d) use ($bad) { $d['layers'][2]['elements'][] = $this->marker(3, 4) + ['name' => $bad]; return $d; },
+            function (array $d) use ($bad) { $d['layers'][2]['elements'][] = $this->marker(3, 4) + ['note' => $bad]; return $d; },
+        ];
+        foreach ($variants as $i => $mk) {
+            $r = $this->l()->saveDoc($id, $this->o['owner'], json_encode($mk($d)), 1);
+            $this->assertSame([1, ProfanityFilter::ERROR_MESSAGE], [$r['Status'], $r['Error']], 'variant ' . $i . ' ' . json_encode($r));
+            $this->assertSame('1', $this->row($id)['rev']);
+        }
+        $ok = $d;
+        $ok['layers'][2]['elements'][] = $this->marker(3, 4) + ['name' => 'Fine pit'];
+        $this->assertSame(0, $this->l()->saveDoc($id, $this->o['owner'], json_encode($ok), 1)['Status']);
+        // Rename.
+        $r = $this->l()->rename($id, $this->o['owner'], 'Fuck layout');
+        $this->assertSame([1, ProfanityFilter::ERROR_MESSAGE], [$r['Status'], $r['Error']]);
+        $this->assertSame('BGLTEST layout', $this->row($id)['name']);
+        $pl = $this->layout($priv, null);
+        $this->assertSame(0, $this->l()->rename($pl, $this->o['owner'], 'Fuck layout')['Status'], 'private games are not checked');
+    }
+
     public function testAHiddenGameListsNothing(): void
     {
         $g = $this->myGame();
@@ -324,6 +408,25 @@ final class BattleGameLayoutTest extends TestCase
         $this->noArchery($f, []);
         $this->assertSame('no_projectiles', json_decode($this->row($id)['acks'], true)[0]['rule']);
         $this->assertSame('0', $this->row($id)['needs_review']);
+    }
+
+    /** Phase 6 review N2: the last acknowledgement clears "needs review" (unless a marker is still unassigned). */
+    public function testTheLastAcknowledgementClearsNeedsReview(): void
+    {
+        $g = $this->myGame(['projectiles' => 'required']);
+        $f = $this->base();
+        $this->noArchery($f);
+        $id = $this->layout($g, $f);
+        $this->pdo->exec('UPDATE ' . DB_PREFIX . "battlegame_layout SET needs_review = 1 WHERE layout_id = $id");
+        $this->assertSame(0, $this->l()->ack($id, $this->o['owner'], 'no_projectiles', true)['Status']);
+        $this->assertSame('0', $this->row($id)['needs_review']);
+        // An unassigned spawn keeps it flagged.
+        $this->assertSame(0, $this->l()->ack($id, $this->o['owner'], 'no_projectiles', false)['Status']);
+        $d = $this->docOf($id);
+        $d['layers'][2]['elements'][] = $this->marker(3, 4, 'spawn');
+        $this->pdo->prepare('UPDATE ' . DB_PREFIX . 'battlegame_layout SET needs_review = 1, doc = ? WHERE layout_id = ' . $id)->execute([json_encode($d)]);
+        $this->assertSame(0, $this->l()->ack($id, $this->o['owner'], 'no_projectiles', true)['Status']);
+        $this->assertSame('1', $this->row($id)['needs_review']);
     }
 
     public function testAckOnlyForARealConflictAndOwnerOnly(): void
@@ -390,7 +493,7 @@ final class BattleGameLayoutTest extends TestCase
         $this->pdo->exec('UPDATE ' . DB_PREFIX . "battlegame SET projectiles = 'required' WHERE battlegame_id = $g");
         $this->assertSame([$id], $this->l()->onGameSuitabilityChanged($g));
         $this->assertSame('1', $this->row($id)['needs_review']);
-        $this->assertSame([], $this->l()->onGameSuitabilityChanged($g), 'already marked');
+        $this->assertSame([$id], $this->l()->onGameSuitabilityChanged($g), 'already marked layouts in conflict are still named (review N3)');
     }
 
     // ------------------------------------------------------------------ delete, rename, reorder
@@ -541,6 +644,89 @@ final class BattleGameLayoutTest extends TestCase
         $this->assertSame(0, $r['Status'], json_encode($r));
         $this->assertSame([['id' => $id, 'name' => 'BGLTEST layout']], $r['LayoutsNeedingReview']);
         $this->assertSame('1', $this->row($id)['needs_review']);
+    }
+
+    /** Runs $fn with a trigger that makes every UPDATE of a layout row that sets needs_review = 1 fail. Always removes it. */
+    private function withFailingReviewMark(callable $fn)
+    {
+        $p = DB_PREFIX;
+        $this->pdo->exec("DROP TRIGGER IF EXISTS bgltest_no_review");
+        $this->pdo->exec("CREATE TRIGGER bgltest_no_review BEFORE UPDATE ON {$p}battlegame_layout FOR EACH ROW BEGIN IF NEW.needs_review = 1 AND OLD.needs_review = 0 THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'bgltest'; END IF; END");
+        try {
+            return $fn();
+        } finally {
+            $this->pdo->exec("DROP TRIGGER IF EXISTS bgltest_no_review");
+        }
+    }
+
+    /** Phase 6 review M2: a failed needs_review UPDATE aborts the game save instead of being skipped. */
+    public function testAFailedReviewMarkAbortsTheGameUpdate(): void
+    {
+        $g = $this->myGame(['siege' => 'none']);
+        $f = $this->base();
+        $this->assertSame(0, $this->f()->setRules($f, $this->o['owner'], [['rule' => 'no_siege']])['Status']);
+        $id = $this->layout($g, $f);
+        $doc = $this->docFor($g);
+        $doc['core']['siege'] = 'required';
+        $r = $this->withFailingReviewMark(fn() => $this->bg()->update($g, $this->o['owner'], $doc, 1));
+        $this->assertSame(1, $r['Status'], json_encode($r));
+        $this->assertSame('Could not save the game.', $r['Error']);
+        $this->assertSame('none', $this->gameRow($g)['siege'], 'the game save rolled back');
+        $this->assertSame('0', $this->row($id)['needs_review']);
+        // Without the fault the same save goes through and names the layout.
+        $r = $this->bg()->update($g, $this->o['owner'], $doc, 1);
+        $this->assertSame([0, [['id' => $id, 'name' => 'BGLTEST layout']]], [$r['Status'], $r['LayoutsNeedingReview']]);
+    }
+
+    /** Phase 6 review N3: layouts already flagged are still named when they are in conflict. */
+    public function testAlreadyFlaggedLayoutsInConflictAreStillNamed(): void
+    {
+        $g = $this->myGame(['siege' => 'none']);
+        $f = $this->base();
+        $this->assertSame(0, $this->f()->setRules($f, $this->o['owner'], [['rule' => 'no_siege']])['Status']);
+        $id = $this->layout($g, $f);
+        $this->pdo->exec('UPDATE ' . DB_PREFIX . "battlegame_layout SET needs_review = 1 WHERE layout_id = $id");
+        $doc = $this->docFor($g);
+        $doc['core']['siege'] = 'required';
+        $r = $this->bg()->update($g, $this->o['owner'], $doc, 1);
+        $this->assertSame([['id' => $id, 'name' => 'BGLTEST layout']], $r['LayoutsNeedingReview']);
+    }
+
+    /** Phase 6 review M4(a): when the layout reference rewrite fails, the game update's child rows roll back with it. */
+    public function testAFailingLayoutRefRewriteRollsBackTheGameUpdate(): void
+    {
+        $g = $this->myGame();
+        $t1 = $this->child('teams', $g, ['name' => 'BGLTEST one']);
+        $t2 = $this->child('teams', $g, ['name' => 'BGLTEST two']);
+        $id = $this->layout($g, null);
+        $d = $this->docOf($id);
+        $d['layers'][2]['elements'] = [$this->marker(3, 4, 'spawn', ['team_id' => $t1])];
+        $this->assertSame(0, $this->l()->saveDoc($id, $this->o['owner'], json_encode($d), 1)['Status']);
+        $doc = $this->docFor($g);
+        $doc['teams'] = [$doc['teams'][1]];
+        $r = $this->withFailingReviewMark(fn() => $this->bg()->update($g, $this->o['owner'], $doc, 1));
+        $this->assertSame(1, $r['Status'], json_encode($r));
+        $this->assertSame(2, (int) $this->scalar('SELECT COUNT(*) FROM ' . DB_PREFIX . 'battlegame_team WHERE battlegame_id = ' . $g), 'both teams survive');
+        $this->assertSame(1, (int) $this->gameRow($g)['rev']);
+        $this->assertStringContainsString('"team_id":' . $t1, $this->row($id)['doc']);
+    }
+
+    /** Phase 6 review M4(b): setRules aborts, and the rules stay as they were, when the roll-up cannot be rebuilt. */
+    public function testSetRulesAbortsWhenTheRollUpFails(): void
+    {
+        $g = $this->myGame();
+        $f = $this->base();
+        $this->noArchery($f);
+        $this->layout($g, $f);
+        $p = DB_PREFIX;
+        $this->pdo->exec("RENAME TABLE {$p}battlegame_site_rule TO {$p}battlegame_site_rule_away");
+        try {
+            $r = $this->f()->setRules($f, $this->o['owner'], [['rule' => 'no_thrown']]);
+        } finally {
+            $this->pdo->exec("RENAME TABLE {$p}battlegame_site_rule_away TO {$p}battlegame_site_rule");
+        }
+        $this->assertSame(1, $r['Status'], json_encode($r));
+        $this->assertSame(['no_projectiles'], $this->pdo->query("SELECT rule FROM {$p}battlegame_field_rule WHERE field_id = $f")->fetchAll(PDO::FETCH_COLUMN));
     }
 
     public function testCopyRemapsReferencesKeepsPinsAndSetsLayoutCount(): void

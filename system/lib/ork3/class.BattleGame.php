@@ -1416,6 +1416,9 @@ class BattleGame
         if ($this->suitabilitySignature($gameId) !== $sigBefore) {
             $layouts = new BattleGameLayout();
             $ids = $layouts->onGameSuitabilityChanged($gameId);
+            if ($ids === null) {
+                return $this->abort('Could not save the game.');
+            }
             if ($ids) {
                 foreach ($this->fetchAll('SELECT layout_id, name FROM ' . DB_PREFIX . 'battlegame_layout WHERE layout_id IN (' . implode(',', array_map('intval', $ids)) . ') ORDER BY sort, layout_id') as $r) {
                     $review[] = ['id' => (int) $r['layout_id'], 'name' => (string) $r['name']];

@@ -368,12 +368,16 @@ class BattleGameField
         return $this->game()->visibleWhere($viewer, $alias, false, $ownerSql);
     }
 
-    /** Versions of the field that a layout pins; saving over one makes a new version instead. */
+    /**
+     * Versions of the field that a layout pins; saving over one makes a new version instead. A locking read (share mode): it
+     * must see a pin another transaction has just committed, and `saveDoc` holds the version row first so a pin in progress
+     * is waited for (phase 6 review M1).
+     */
     protected function pinnedVersions(int $fieldId): array
     {
         return array_map(
             static fn($r) => (int) $r['base_version'],
-            $this->fetchAll('SELECT DISTINCT base_version FROM ' . DB_PREFIX . 'battlegame_layout WHERE base_field_id = ' . (int) $fieldId)
+            $this->fetchAll('SELECT DISTINCT base_version FROM ' . DB_PREFIX . 'battlegame_layout WHERE base_field_id = ' . (int) $fieldId . ' LOCK IN SHARE MODE')
         );
     }
 
@@ -775,6 +779,9 @@ class BattleGameField
         if ($rev !== $loadedRev) {
             return $this->abortWith($this->fail('This field was changed elsewhere. Reload to see it.') + ['Stale' => true]);
         }
+        // Lock the current version row before asking who pins it: a layout being pinned to it holds this row (share) until its
+        // transaction ends, so we wait for it and then see its pin (phase 6 review M1). Lock order: field row, version row.
+        $this->fetchRow('SELECT version FROM ' . DB_PREFIX . 'battlegame_field_version WHERE field_id = ' . (int) $id . ' AND version = ' . $current . ' FOR UPDATE');
         $created = in_array($current, array_map('intval', $this->pinnedVersions($id)), true);
         $version = $created ? $current + 1 : $current;
         if ($locked['visibility'] !== 'private' && ($bad = $this->profanityRefusal($row, $clean)) !== null) {

@@ -238,3 +238,8 @@ html[data-theme="dark"] .bgm-sw { background: #232a31; } html[data-theme="dark"]
 .bgm-layer-zones .bgm-el { stroke-width: 1.5; }
 .bgm-layer-markers rect.bgm-el { stroke-width: 2; }
 .bgm-el.is-selected { stroke: var(--bgm-select); }
+.bgm-modal:has(.bgm-rebase-compare) { width: min(760px, 100%); }
+.bgm-rebase-map { border: 1px solid var(--ork-border); border-radius: var(--ork-radius-md); overflow: hidden; background: #ece9de; }
+.bgm-rebase-svg { display: block; width: 100%; height: auto; max-height: 50vh; }
+.bgm-rebase-map .bgm-el.is-selected { stroke: #c0392b; stroke-width: 3; }
+.bgm-rebase-compare [aria-pressed="true"] { font-weight: 700; outline: 2px solid var(--ork-link, #2563eb); }

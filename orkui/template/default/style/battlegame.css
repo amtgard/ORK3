@@ -223,3 +223,5 @@ html[data-theme="dark"] .bgl-btn-danger { color: #fda29b; border-color: #fda29b;
 .bgl-swatch { display: inline-block; width: 14px; height: 14px; border: 2px solid #333; vertical-align: middle; }
 .bgl-layout-checks li { color: #8a5a00; }
 .bgl-chip-site { background: #e6efe0; color: #2f5d1c; }
+.bgl-layout-popup { margin: 6px 0; padding: 8px 12px; border: 1px solid var(--ork-border, #d8d4c8); border-radius: var(--ork-radius-md, 6px); background: var(--ork-card-bg, #fff); }
+.bgl-layout-popup p { margin: 4px 0 0; }

@@ -85,6 +85,11 @@ class BattleGameLayout
                 if ($can) {
                     $base['name'] = (string) $fr['name'];
                     $base['current_version'] = (int) $fr['current_version'];
+                    foreach ($this->rulesOf($fid) as $rule) {
+                        if ($rule['rule'] === 'max_players' && $rule['value_int'] !== null) {
+                            $base['capacity'] = (int) $rule['value_int'];   // "Site capacity 16" on the game page (review N6)
+                        }
+                    }
                     $newer = (int) $fr['current_version'] > $ver && (int) ($r['dismissed_version'] ?? 0) < (int) $fr['current_version'];
                 }
             }
@@ -102,22 +107,24 @@ class BattleGameLayout
     /**
      * What the layout editor needs besides the layout itself: the game's suitability switches and props, the site's name and
      * rules, the current conflicts and the acks still valid. Owner only (the caller checks); null when the layout is missing.
+     * When `$uid` cannot view the base field (a copied layout keeps the pin of somebody else's private field) the name is null
+     * and the rules lose their `note` and `value_text`; keys and numbers stay so the conflicts still compute (review I1).
      *
      * @return array{suitability: array, props: array, players_max: ?int, site: array{name: ?string, rules: array}, conflicts: array, acks: array}|null
      */
-    public function editorContext(int $layoutId): ?array
+    public function editorContext(int $layoutId, int $uid): ?array
     {
         $row = $this->getRow($layoutId);
         if ($row === null) {
             return null;
         }
         $ctx = $this->gameContext((int) $row['battlegame_id']);
-        $ev  = $this->evaluate($row, $ctx);
+        $ev  = $this->evaluate($row, $ctx, $uid);
         $fit = $ctx['fit'];
         $props = $fit['props'];
         unset($fit['props']);
         $name = null;
-        if ($row['base_field_id'] !== null) {
+        if ($row['base_field_id'] !== null && $this->siteVisibleTo((int) $row['base_field_id'], $uid)) {
             $fr = $this->field()->getRow((int) $row['base_field_id']);
             $name = $fr === null ? null : (string) $fr['name'];
         }
@@ -170,6 +177,9 @@ class BattleGameLayout
         if (!in_array($kind, ['site', 'generic'], true)) {
             return $this->fail('Unknown layout kind.');
         }
+        if (($bad = $this->profanityRefusal($g, ['name' => $name], null)) !== null) {
+            return $bad;
+        }
         if ($kind === 'generic' && $baseFieldId !== null) {
             return $this->fail('A generic layout has no field base.');
         }
@@ -203,6 +213,15 @@ class BattleGameLayout
         if ($locked === null) {
             return $this->abortWith($this->fail('Game not found.'));
         }
+        if ($baseFieldId !== null) {
+            // Pin under a share lock of the version row (review M1), and take the grid from the locked read.
+            $baseDoc = $this->versionDoc($baseFieldId, $version, true);
+            if ($baseDoc === null) {
+                return $this->abortWith($this->fail('Field not found.'));
+            }
+            $w = (int) $baseDoc['grid']['w'];
+            $h = (int) $baseDoc['grid']['h'];
+        }
         $count = (int) ($this->fetchRow('SELECT COUNT(*) AS n FROM ' . DB_PREFIX . 'battlegame_layout WHERE battlegame_id = ' . (int) $gameId)['n'] ?? 0);
         if ($count >= (int) BattleGameCatalog::LIMITS['layouts_per_game']) {
             return $this->abortWith($this->fail('A game can have at most ' . (int) BattleGameCatalog::LIMITS['layouts_per_game'] . ' layouts.'));
@@ -235,7 +254,7 @@ class BattleGameLayout
         }
         $conflicts = [];
         if ($baseFieldId !== null) {
-            $conflicts = $this->evaluate($this->getRow($id) ?? [], $this->gameContext($gameId))['conflicts'];
+            $conflicts = $this->evaluate($this->getRow($id) ?? [], $this->gameContext($gameId), $uid)['conflicts'];
         }
         return $this->ok(['Id' => $id, 'Rev' => 1, 'Conflicts' => $conflicts]);
     }
@@ -288,7 +307,8 @@ class BattleGameLayout
         if (!$this->exec('START TRANSACTION')) {
             return $this->fail('Could not save the layout.');
         }
-        if ($this->lockGame((int) $row['battlegame_id'], $uid) === null) {
+        $lockedGame = $this->lockGame((int) $row['battlegame_id'], $uid);
+        if ($lockedGame === null) {
             return $this->abortWith($this->fail('Game not found.'));
         }
         $locked = $this->fetchRow('SELECT * FROM ' . DB_PREFIX . 'battlegame_layout WHERE layout_id = ' . (int) $layoutId . ' FOR UPDATE');
@@ -303,7 +323,7 @@ class BattleGameLayout
         $ver    = $locked['base_version'] === null ? null : (int) ($toVersion ?? $locked['base_version']);
         $baseDoc = null;
         if ($baseId !== null) {
-            $baseDoc = $this->versionDoc($baseId, $ver);
+            $baseDoc = $this->versionDoc($baseId, $ver, true);   // share-locked until commit (review M1)
             $posted  = $d['doc']['base'] ?? null;
             if ($baseDoc === null || !is_array($posted) || (int) ($posted['field_id'] ?? 0) !== $baseId || (int) ($posted['version'] ?? 0) !== $ver) {
                 return $this->abortWith($this->fail('The field base of a layout cannot be changed here.') + ['Errors' => ['bad_base base']]);
@@ -315,6 +335,9 @@ class BattleGameLayout
         if ($errors) {
             return $this->abortWith($this->docRefusal($errors));
         }
+        if (($bad = $this->profanityRefusal($lockedGame, ['name' => (string) $locked['name']], $clean)) !== null) {
+            return $this->abortWith($bad);
+        }
         if ((int) $clean['grid']['w'] !== (int) $locked['grid_w'] || (int) $clean['grid']['h'] !== (int) $locked['grid_h']) {
             return $this->abortWith($this->fail('The grid of a layout cannot be changed.') + ['Errors' => ['grid_mismatch grid']]);
         }
@@ -323,7 +346,8 @@ class BattleGameLayout
         $conflicts = [];
         $unacked   = [];
         if ($baseId !== null) {
-            $conflicts = BattleGameFit::siteConflicts($ctx['fit'], $rules, $this->siteOf($baseId, $baseDoc));
+            $show      = $this->siteVisibleTo($baseId, $uid);
+            $conflicts = BattleGameFit::siteConflicts($ctx['fit'], $show ? $rules : self::redactRules($rules), $this->siteOf($baseId, $baseDoc, $show));
             $unacked   = BattleGameFit::unackedConflicts($conflicts, $acks);
         }
         if ($unacked) {
@@ -345,6 +369,8 @@ class BattleGameLayout
         )) {
             return $this->abort('Could not save the layout.');
         }
+        // Only a rebase can change the base's rules (the roll-up reads the field's rules, which a plain save leaves as they were),
+        // so only a rebase rebuilds the roll-up here. If a save ever changes the base, rebuild it for that case too (review N4).
         if ($toVersion !== null && !$this->recomputeRollUp((int) $locked['battlegame_id'])) {
             return $this->abort('Could not save the layout.');
         }
@@ -384,10 +410,10 @@ class BattleGameLayout
         $ctx = $this->gameContext((int) $row['battlegame_id']);
         [$clean, $errors] = BattleGameMap::validateLayout($doc, $newBase, $ctx['refs']);
         $rules = $this->rulesOf($fid);
-        $conflicts = BattleGameFit::siteConflicts($ctx['fit'], $rules, $this->siteOf($fid, $newBase));
+        $conflicts = BattleGameFit::siteConflicts($ctx['fit'], $rules, $this->siteOf($fid, $newBase));   // the field is viewable here (checked above)
         $warnings = $clean === null ? [] : BattleGameMap::layoutWarnings($clean, BattleGameMap::layoutRoles($clean, $newBase), $ctx['game']);
         $fmt = static fn(array $l) => array_map(static fn($e) => trim($e['code'] . ' ' . $e['path']), $l);
-        return $this->ok(['Errors' => $fmt($errors), 'Warnings' => $fmt($warnings), 'Conflicts' => $conflicts]);
+        return $this->ok(['Errors' => $fmt($errors), 'Warnings' => $fmt($warnings), 'Conflicts' => $conflicts, 'NewBase' => $newBase]);
     }
 
     /** Hide the "a newer version of the field exists" notice until the field changes again. */
@@ -404,8 +430,15 @@ class BattleGameLayout
         if ($fr === null || !BattleGameField::canViewField($fr, $viewer, $this->field()->administers($viewer, $fr))) {
             return $this->fail('Field not found.');
         }
-        if (!$this->exec('UPDATE ' . DB_PREFIX . 'battlegame_layout SET dismissed_version = ' . (int) $fr['current_version'] . ' WHERE layout_id = ' . (int) $layoutId)) {
+        if (!$this->exec('START TRANSACTION')) {
             return $this->fail('Could not save that.');
+        }
+        if ($this->lockGame((int) $row['battlegame_id'], $uid) === null) {
+            return $this->abortWith($this->fail('Game not found.'));
+        }
+        if (!$this->exec('UPDATE ' . DB_PREFIX . 'battlegame_layout SET dismissed_version = ' . (int) $fr['current_version'] . ' WHERE layout_id = ' . (int) $layoutId)
+            || !$this->exec('COMMIT')) {
+            return $this->abort('Could not save that.');
         }
         return $this->ok(['Dismissed' => (int) $fr['current_version']]);
     }
@@ -436,7 +469,7 @@ class BattleGameLayout
         $fid   = (int) $locked['base_field_id'];
         $rules = $this->rulesOf($fid);
         $acks  = BattleGameFit::validAcks($this->acksOf($locked), $rules);
-        $ev    = $this->evaluate($locked, $this->gameContext((int) $locked['battlegame_id']));
+        $ev    = $this->evaluate($locked, $this->gameContext((int) $locked['battlegame_id']), $uid);
         $acks  = array_values(array_filter($acks, static fn($a) => $a['rule'] !== $rule));
         if ($on) {
             $cur = null;
@@ -456,7 +489,22 @@ class BattleGameLayout
             }
             $acks[] = ['rule' => $rule, 'sig' => BattleGameFit::ruleSignature($cur), 'by' => $uid, 'at' => date('Y-m-d H:i:s')];
         }
-        if (!$this->exec('UPDATE ' . DB_PREFIX . 'battlegame_layout SET acks = \'' . $this->esc(json_encode($acks)) . '\', updated_at = ' . self::nowSql() . ' WHERE layout_id = ' . (int) $layoutId)
+        // Review N2: once the last unacknowledged conflict is acknowledged the "needs review" flag goes, unless the drawing itself
+        // still has a marker with no team or objective (the other reason a layout is flagged).
+        $clear = '';
+        if ($on && (int) $locked['needs_review'] === 1 && BattleGameFit::unackedConflicts($ev['conflicts'], $acks) === []) {
+            $doc = json_decode((string) $locked['doc'], true);
+            $base = $this->versionDoc($fid, (int) $locked['base_version']);
+            $open = false;
+            if (is_array($doc) && $base !== null) {
+                $roles = BattleGameMap::layoutRoles($doc, $base);
+                foreach (BattleGameMap::layoutWarnings($doc, $roles, $this->gameContext((int) $locked['battlegame_id'])['game']) as $wn) {
+                    $open = $open || $wn['code'] === 'marker_unassigned';
+                }
+            }
+            $clear = $open ? '' : ', needs_review = 0';
+        }
+        if (!$this->exec('UPDATE ' . DB_PREFIX . 'battlegame_layout SET acks = \'' . $this->esc(json_encode($acks)) . '\'' . $clear . ', updated_at = ' . self::nowSql() . ' WHERE layout_id = ' . (int) $layoutId)
             || !$this->exec('COMMIT')) {
             return $this->abort('Could not save that.');
         }
@@ -476,8 +524,19 @@ class BattleGameLayout
         if ($name === '' || mb_strlen($name) > (int) BattleGameCatalog::LIMITS['layout_name']) {
             return $this->fail('Use 1 to ' . (int) BattleGameCatalog::LIMITS['layout_name'] . ' characters for the name.') + ['Errors' => ['name' => 'Invalid.']];
         }
-        if (!$this->exec('UPDATE ' . DB_PREFIX . 'battlegame_layout SET name = \'' . $this->esc($name) . '\', updated_at = ' . self::nowSql() . ' WHERE layout_id = ' . (int) $layoutId)) {
+        if (!$this->exec('START TRANSACTION')) {
             return $this->fail('Could not rename the layout.');
+        }
+        $lockedGame = $this->lockGame((int) $row['battlegame_id'], $uid);
+        if ($lockedGame === null) {
+            return $this->abortWith($this->fail('Game not found.'));
+        }
+        if (($bad = $this->profanityRefusal($lockedGame, ['name' => $name], null)) !== null) {
+            return $this->abortWith($bad);
+        }
+        if (!$this->exec('UPDATE ' . DB_PREFIX . 'battlegame_layout SET name = \'' . $this->esc($name) . '\', updated_at = ' . self::nowSql() . ' WHERE layout_id = ' . (int) $layoutId)
+            || !$this->exec('COMMIT')) {
+            return $this->abort('Could not rename the layout.');
         }
         return $this->ok(['Name' => $name]);
     }
@@ -579,21 +638,23 @@ class BattleGameLayout
 
     /**
      * The game's suitability switches changed: any based layout now in unacknowledged conflict with its site gets needs_review.
-     * Returns the ids newly marked. Runs inside the caller's transaction.
+     * Returns the ids of every layout in unacknowledged conflict (those already flagged included, so the user is told about
+     * them all), or null when a statement failed so the caller aborts. Runs inside the caller's transaction.
      *
-     * @return int[]
+     * @return int[]|null
      */
-    public function onGameSuitabilityChanged(int $gameId): array
+    public function onGameSuitabilityChanged(int $gameId): ?array
     {
         $ctx = $this->gameContext($gameId);
         $ids = [];
         foreach ($this->fetchAll('SELECT * FROM ' . DB_PREFIX . 'battlegame_layout WHERE battlegame_id = ' . (int) $gameId . ' AND base_field_id IS NOT NULL ORDER BY layout_id FOR UPDATE') as $r) {
-            if ($this->evaluate($r, $ctx)['unacked'] === [] || (int) $r['needs_review'] === 1) {
+            if ($this->evaluate($r, $ctx)['unacked'] === []) {
                 continue;
             }
-            if ($this->exec('UPDATE ' . DB_PREFIX . 'battlegame_layout SET needs_review = 1 WHERE layout_id = ' . (int) $r['layout_id'])) {
-                $ids[] = (int) $r['layout_id'];
+            if ((int) $r['needs_review'] !== 1 && !$this->exec('UPDATE ' . DB_PREFIX . 'battlegame_layout SET needs_review = 1 WHERE layout_id = ' . (int) $r['layout_id'])) {
+                return null;
             }
+            $ids[] = (int) $r['layout_id'];
         }
         return $ids;
     }
@@ -800,22 +861,26 @@ class BattleGameLayout
         return $out;
     }
 
-    /** The stored (clean) drawing of a field version, or null. */
-    private function versionDoc(int $fieldId, ?int $version): ?array
+    /**
+     * The stored (clean) drawing of a field version, or null. `$share` takes a share lock on the version row and reads its latest
+     * committed state: inside a transaction that is about to pin or validate against the version, so a concurrent field save cannot
+     * overwrite it in place until we commit (phase 6 review M1; the field save locks the same row first).
+     */
+    private function versionDoc(int $fieldId, ?int $version, bool $share = false): ?array
     {
         if ($version === null) {
             return null;
         }
-        $r = $this->fetchRow('SELECT doc FROM ' . DB_PREFIX . 'battlegame_field_version WHERE field_id = ' . (int) $fieldId . ' AND version = ' . (int) $version);
+        $r = $this->fetchRow('SELECT doc FROM ' . DB_PREFIX . 'battlegame_field_version WHERE field_id = ' . (int) $fieldId . ' AND version = ' . (int) $version . ($share ? ' LOCK IN SHARE MODE' : ''));
         $d = $r === null ? null : json_decode((string) $r['doc'], true);
         return is_array($d) ? $d : null;
     }
 
     /** ['name' => ?string, 'playable_box' => ?[wFt, hFt], 'has_water' => bool] for a field version. */
-    private function siteOf(int $fieldId, ?array $baseDoc): array
+    private function siteOf(int $fieldId, ?array $baseDoc, bool $showName = true): array
     {
         $fr = $this->field()->getRow($fieldId);
-        $site = ['name' => $fr === null ? null : (string) $fr['name'], 'playable_box' => null, 'has_water' => false];
+        $site = ['name' => $fr === null || !$showName ? null : (string) $fr['name'], 'playable_box' => null, 'has_water' => false];
         if ($baseDoc === null) {
             return $site;
         }
@@ -847,7 +912,7 @@ class BattleGameLayout
      *
      * @return array{conflicts: list<array>, unacked: list<array>, rules: array, acks: array}
      */
-    private function evaluate(array $layout, array $ctx): array
+    private function evaluate(array $layout, array $ctx, ?int $viewerUid = null): array
     {
         if (empty($layout['base_field_id'])) {
             return ['conflicts' => [], 'unacked' => [], 'rules' => [], 'acks' => []];
@@ -855,8 +920,28 @@ class BattleGameLayout
         $fid   = (int) $layout['base_field_id'];
         $rules = $this->rulesOf($fid);
         $acks  = BattleGameFit::validAcks($this->acksOf($layout), $rules);
-        $conf  = BattleGameFit::siteConflicts($ctx['fit'], $rules, $this->siteOf($fid, $this->versionDoc($fid, (int) $layout['base_version'])));
-        return ['conflicts' => $conf, 'unacked' => BattleGameFit::unackedConflicts($conf, $acks), 'rules' => $rules, 'acks' => $acks];
+        // With a viewer: a site they cannot see gets no name and no free text (review I1). Acks are judged on the real rules above.
+        $show  = $viewerUid === null || $this->siteVisibleTo($fid, $viewerUid);
+        $shown = $show ? $rules : self::redactRules($rules);
+        $conf  = BattleGameFit::siteConflicts($ctx['fit'], $shown, $this->siteOf($fid, $this->versionDoc($fid, (int) $layout['base_version']), $show));
+        return ['conflicts' => $conf, 'unacked' => BattleGameFit::unackedConflicts($conf, $acks), 'rules' => $shown, 'acks' => $acks];
+    }
+
+    /** Whether `$uid` may see the field named by a layout's pin: it is active and `canViewField` says so (the test `listForGame` uses). */
+    private function siteVisibleTo(int $fieldId, int $uid): bool
+    {
+        $fr = $this->field()->getRow($fieldId);
+        if ($fr === null || $fr['status'] !== 'active') {
+            return false;
+        }
+        $viewer = $this->game()->viewer($uid);
+        return BattleGameField::canViewField($fr, $viewer, $this->field()->administers($viewer, $fr));
+    }
+
+    /** The rules with their free text blanked (keys and numbers stay, so conflicts still compute). */
+    private static function redactRules(array $rules): array
+    {
+        return array_map(static fn($r) => array_merge($r, ['value_text' => '', 'note' => '']), $rules);
     }
 
     private function acksOf(array $row): array
@@ -869,6 +954,25 @@ class BattleGameLayout
     {
         $s = preg_replace('/[\x00-\x1F\x7F]+/u', ' ', $s) ?? '';
         return trim(preg_replace('/\s+/u', ' ', $s) ?? '');
+    }
+
+    /**
+     * Profanity over the layout's name and, when given, the cleaned drawing's label texts, element names and notes. Only for a
+     * game that is shared (visibility above private, or a share link on), as game and field texts are (review M3).
+     * Returns the refusal envelope, or null.
+     */
+    private function profanityRefusal(array $gameRow, array $meta, ?array $doc): ?array
+    {
+        if (($gameRow['visibility'] ?? 'private') === 'private' && empty($gameRow['share_slug'])) {
+            return null;
+        }
+        $pf = new ProfanityFilter();
+        foreach (BattleGameField::documentTexts($meta, $doc ?? []) as $path => $text) {
+            if ($text !== '' && $pf->containsProfanity($text)) {
+                return $this->fail(ProfanityFilter::ERROR_MESSAGE) + ['Errors' => [$path => ProfanityFilter::ERROR_MESSAGE]];
+            }
+        }
+        return null;
     }
 
     /** @param list<array{code: string, path: string}> $errors */

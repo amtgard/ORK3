@@ -244,6 +244,7 @@ class Controller_BattleGame extends Controller
             unset($this->data['no_index']);
         }
         $this->setPageTitle((string) $game['core']['title']);
+        $objectiveTypes = $this->BattleGame->catalog()['OBJECTIVE_TYPES'] ?? [];
         $config = [
             'uir'  => UIR,
             'csrf' => $this->data['BattleGameCsrf'] ?? '',
@@ -257,7 +258,8 @@ class Controller_BattleGame extends Controller
                 'layout_count' => count($game['layouts_summary']),
                 'players_max' => $game['totals']['max'],
                 'teams' => array_map(static fn($i, $t) => ['id' => $t['id'], 'name' => $t['name'], 'color' => $t['color'] ?? '', 'sort' => $i], array_keys($game['teams']), $game['teams']),
-                'objectives' => array_map(static fn($o) => ['id' => $o['id'], 'label' => (string) ($o['label'] ?? '')], $game['objectives']),
+                'objectives' => array_map(static fn($o) => ['id' => $o['id'], 'label' => (string) ($o['label'] ?? ''), 'name' => (string) (($o['label'] ?? '') !== '' ? $o['label'] : ($objectiveTypes[$o['type']]['label'] ?? 'Objective'))], $game['objectives']),
+                'zones' => array_map(static fn($z) => ['id' => $z['id'], 'name' => (string) ($z['name'] ?? '')], $game['zones'] ?? []),
             ],
             'mapCatalog'    => $this->BattleGame->catalog()['map'],
             'layoutsOwner'  => !empty($game['can_edit']),
@@ -470,7 +472,7 @@ class Controller_BattleGame extends Controller
                 $entry = $l;
             }
         }
-        $ctx = $this->BattleGame->layout_context($id);
+        $ctx = $this->BattleGame->layout_context($id, $uid);
         if ($entry === null || $ctx === null) {
             $this->data['Error'] = 'Layout not found.';
             return;

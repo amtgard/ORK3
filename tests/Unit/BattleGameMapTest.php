@@ -191,6 +191,24 @@ final class BattleGameMapTest extends TestCase
         $this->assertSame(330, $mx['labels'][0]['rot']);
     }
 
+    public function testTransformRefusesToPushCellsOffTheGrid(): void
+    {
+        $fx = json_decode((string) file_get_contents(ORK3_ROOT . '/tests/fixtures/battlegame-maps/transform-off-grid.json'), true);
+        [$clean, $errors] = BattleGameMap::validateLayout($fx['doc'], null, $fx['refs']);
+        $this->assertSame([], $errors);
+        $roles = BattleGameMap::layoutRoles($clean, null);
+        foreach ($fx['cases'] as $c) {
+            $out = BattleGameMap::transform($clean, $c['op'], $roles);
+            if ($c['off_grid']) {
+                $this->assertNull($out, $c['op']);
+                continue;
+            }
+            $this->assertNotNull($out, $c['op']);
+            $this->assertSame($c['zone_runs'], $out['layers'][0]['elements'][0]['shape']['runs'], $c['op']);
+            $this->assertSame($c['marker'], $out['layers'][2]['elements'][0]['shape'], $c['op']);
+        }
+    }
+
     public function testCleanDropsUnknownKeys(): void
     {
         $fx = json_decode((string) file_get_contents(ORK3_ROOT . '/tests/fixtures/battlegame-maps/field-clean-drops-unknown.json'), true);

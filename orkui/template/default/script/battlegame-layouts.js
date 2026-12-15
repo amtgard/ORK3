@@ -25,9 +25,10 @@
         shared_space: 'Drawn for a shared public space'
     };
     function badgeText(rule, layout) {
-        if (rule === 'max_players') return 'Site capacity noted';
+        if (rule === 'max_players') return layout.base && layout.base.capacity ? 'Site capacity ' + layout.base.capacity : 'Site capacity noted';
         var info = cfg.mapCatalog.site_rules[rule];
-        return RULE_BADGE[rule] || (info ? info.label : rule);
+        if (RULE_BADGE[rule]) return RULE_BADGE[rule];
+        return info ? info.label : null;   // an unknown key from the server is skipped, never shown as an object (review N7)
     }
 
     function gameLookup() {
@@ -35,6 +36,7 @@
         (game.teams || []).forEach(function (t) { teams[t.id] = t; });
         return { teams: teams, objectives: {} };
     }
+    function byId(list, id) { return (list || []).filter(function (x) { return x.id === id; })[0] || null; }
 
     function load() {
         var fd = new FormData();
@@ -73,6 +75,40 @@
         pick(0);
     }
 
+    /** The details of the tapped element: label, type, team, objective, zone, note (all as text). */
+    function showDetails(popup, doc, hit) {
+        popup.textContent = '';
+        if (!hit) { popup.hidden = true; return; }
+        var title, kind, note = '', parts = [];
+        if (hit.kind === 'label') {
+            var lab = Core.findLabel(doc, hit.id);
+            if (!lab) { popup.hidden = true; return; }
+            title = lab.text; kind = 'Label';
+        } else {
+            var f = Core.findElement(doc, hit.id);
+            if (!f) { popup.hidden = true; return; }
+            var info = ((cfg.mapCatalog.layout_types || {})[f.layer.id] || {})[f.el.type];
+            kind = info ? info.label : f.el.type;
+            title = f.el.name || kind;
+            note = f.el.note || '';
+            var team = byId(game.teams, f.el.team_id), obj = byId(game.objectives, f.el.objective_id), zone = byId(game.zones, f.el.zone_id);
+            if (team) parts.push('Team: ' + team.name);
+            if (obj) parts.push('Objective: ' + (obj.name || obj.label));
+            if (zone && zone.name) parts.push('Zone: ' + zone.name);
+            if (f.el.seq) parts.push('Number ' + f.el.seq);
+        }
+        var strong = document.createElement('strong');
+        strong.textContent = title;
+        popup.appendChild(strong);
+        var k = document.createElement('span');
+        k.className = 'bgl-muted';
+        k.textContent = ' (' + kind + ')';
+        popup.appendChild(k);
+        if (parts.length) { var pl = document.createElement('p'); pl.textContent = parts.join(' · '); popup.appendChild(pl); }
+        if (note) { var pn = document.createElement('p'); pn.textContent = note; popup.appendChild(pn); }
+        popup.hidden = false;
+    }
+
     function draw(body, l) {
         body.textContent = '';
         var doc = l.doc, base = l.base && l.base.doc ? l.base.doc : null;
@@ -82,7 +118,7 @@
         if (l.kind === 'generic') head.appendChild(el('span', 'bgl-badge', 'Generic'));
         if (l.base && l.base.name) head.appendChild(el('span', 'bgl-muted', 'on ' + l.base.name));
         else if (!l.base) head.appendChild(el('span', 'bgl-muted', 'Free grid'));
-        (l.site_rules || []).forEach(function (r) { head.appendChild(el('span', 'bgl-badge bgl-badge-site', badgeText(r, l))); });
+        (l.site_rules || []).forEach(function (r) { var t = badgeText(r, l); if (t) head.appendChild(el('span', 'bgl-badge bgl-badge-site', t)); });
         body.appendChild(head);
         (l.acks || []).forEach(function (a) {
             var what = { no_projectiles: 'Archery', no_thrown: 'Thrown items', no_siege: 'Siege weapons', no_stakes: 'Staked props', no_structures: 'Structures', max_players: 'This many players' }[a.rule] || 'This';
@@ -108,6 +144,25 @@
         }
         redraw();
         body.appendChild(view);
+
+        // Tap an element for its name, note and what it is for (the notes were never visible before). A drag does not count.
+        var popup = el('div', 'bgl-layout-popup');
+        popup.hidden = true;
+        popup.setAttribute('role', 'status');
+        var down = null;
+        view.addEventListener('pointerdown', function (e) { down = { x: e.clientX, y: e.clientY, t: Date.now() }; });
+        view.addEventListener('pointerup', function (e) {
+            if (!down || !svg) return;
+            var moved = Math.hypot(e.clientX - down.x, e.clientY - down.y), quick = Date.now() - down.t < 700;
+            down = null;
+            if (moved > 6 || !quick) return;
+            var rect = svg.getBoundingClientRect(), p = Core.pointerCell(rect, vb.split(' ').map(Number), e.clientX, e.clientY);
+            var locked = {};
+            state.hidden.forEach(function (k) { locked[k] = true; });
+            Core.setMode('layout');   // this page draws only layouts, so the editor's mode is the right one for hit tests
+            showDetails(popup, doc, Core.hitTest(doc, p.x, p.y, { locked: locked, tolerance: 12 / Math.max(1, rect.width / (vb.split(' ').map(Number)[2] || 1)) }));
+        });
+        body.appendChild(popup);
 
         var tools = el('div', 'bgl-layout-tools');
         var zoom = function (f) {
@@ -173,7 +228,8 @@
             var ex = el('div', 'bgl-layout-export');
             var input = { layout: doc, base: base, game: game2, id: l.id, name: l.name };
             [['Download SVG', function () { X.downloadSvg(input); }], ['Download PNG', function () { X.downloadPng(input); }], ['Print, fit to one page', function () { X.print(input); }],
-                ['Print true scale, 1 in = 20 ft', function () { X.printTrueScale(input, 20); }]].forEach(function (b) {
+                ['Print true scale, 1 in = 10 ft', function () { X.printTrueScale(input, 10); }], ['Print true scale, 1 in = 20 ft', function () { X.printTrueScale(input, 20); }],
+                ['Print true scale, 1 in = 40 ft', function () { X.printTrueScale(input, 40); }]].forEach(function (b) {
                 var btn = el('button', 'bgl-btn', b[0]);
                 btn.type = 'button';
                 btn.addEventListener('click', b[1]);

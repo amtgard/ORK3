@@ -39,7 +39,8 @@
         spawns_close: 'Spawn points of different teams are very close together.', spawn_near_enemy_start: 'A spawn is right beside an enemy start.',
         start_imbalance: 'This objective is much nearer one team start than another.', team_missing_start: 'A team has no start or respawn point.',
         objective_missing: 'An objective is not on the map.', marker_unassigned: 'A marker has no team or objective chosen.',
-        markers_stacked: 'Two markers sit on the same square.', density_low: 'Very little room per player.'
+        markers_stacked: 'Two markers sit on the same square.', density_low: 'Very little room per player.',
+        transform_off_grid: 'Mirroring would push something off the canvas. Move it closer to the playable area first.'
     };
     var ROT_STEPS = [];
     for (var rr = 0; rr < 360; rr += 15) ROT_STEPS.push(rr);
@@ -792,6 +793,7 @@
                 var mirrorBtn = function (op, text) {
                     return el('button', { type: 'button', 'class': 'bgl-btn', 'data-mirror': op, text: text, onclick: function () {
                         var r = Core.mirrorForTeam(store.doc(), [id], op, from, Number(other.value), Core.cellRoles(store.doc()));
+                        if (!r) { flash('Not done: ' + CHECK_TEXT.transform_off_grid); return; }
                         if (refuse(r.doc)) return;
                         store.apply(r.doc, 'Mirror for the other team');
                         S.selection = new Set(r.ids);
@@ -807,6 +809,7 @@
             var op = function (name, text) {
                 return el('button', { type: 'button', 'class': 'bgl-btn', 'data-transform': name, text: text, onclick: function () {
                     var next = Core.transform(store.doc(), name, Core.cellRoles(store.doc()));
+                    if (!next) { flash('Not done: ' + CHECK_TEXT.transform_off_grid); return; }
                     if (refuse(next)) return;
                     store.apply(next, 'Mirror the layout');
                 } });
@@ -895,11 +898,60 @@
                 post('layout_dismiss_rebase', { id: l.id }).then(function (j) { if (j.status === 0) { l.base_newer = false; renderRebaseNotice(); } else flash(j.error || 'Could not save that.'); });
             } }));
         }
+        /** Counts of cells that changed between two versions of the base: [no-go now, not playable now, playable now]. */
+        function baseChange(oldBase, newBase) {
+            var a = Core.cellRoles(oldBase), b = Core.cellRoles(newBase), nogo = 0, lost = 0, gained = 0;
+            for (var i = 0; i < a.w * a.h; i++) {
+                if (b.nogo[i] && !a.nogo[i]) nogo++;
+                if (a.playable[i] && !b.playable[i]) lost++;
+                if (!a.playable[i] && b.playable[i]) gained++;
+            }
+            return [nogo, lost, gained];
+        }
+        /** Ids of the layout elements that a preview error ("code layers[1].elements[0].shape") points at. */
+        function problemIds(errors) {
+            var d = store.doc(), out = new Set();
+            (errors || []).forEach(function (x) {
+                var m = /layers\[(\d+)\]\.elements\[(\d+)\]/.exec(String(x));
+                var layer = m && d.layers[Number(m[1])], e = layer && layer.elements[Number(m[2])];
+                if (e) out.add(e.id);
+            });
+            return out;
+        }
+        /** The layout drawn over the base it sits on now and over the new one, one at a time, with the elements that break shown in red. */
+        function rebaseCompare(j, bad) {
+            var l = cfg.layout, wrap = el('div', { 'class': 'bgm-rebase-compare' });
+            var host = el('div', { 'class': 'bgm-rebase-map', 'data-rebase-map': 'new' });
+            var show = function (which) {
+                clear(host);
+                var base = which === 'new' ? j.new_base : BASE;
+                var v = R.render({ layout: store.doc(), base: base, game: gameLookup() }, { mode: 'view', selection: which === 'new' ? bad : new Set(), showRings: true });
+                var node = R.mount(v, document);
+                node.setAttribute('class', (node.getAttribute('class') || '') + ' bgm-rebase-svg');
+                host.setAttribute('data-rebase-map', which);
+                host.appendChild(node);
+                Array.prototype.forEach.call(tabs.children, function (b) { b.setAttribute('aria-pressed', b.getAttribute('data-which') === which ? 'true' : 'false'); });
+            };
+            var tabs = el('div', { 'class': 'bgm-row' }, [
+                el('button', { type: 'button', 'class': 'bgl-btn', 'data-which': 'old', 'aria-pressed': 'false', text: 'Now (v' + l.base.version + ')', onclick: function () { show('old'); } }),
+                el('button', { type: 'button', 'class': 'bgl-btn', 'data-which': 'new', 'aria-pressed': 'true', text: 'New (v' + l.base.current_version + ')', onclick: function () { show('new'); } })
+            ]);
+            wrap.appendChild(tabs);
+            wrap.appendChild(host);
+            var ch = baseChange(BASE, j.new_base), parts = [];
+            if (ch[0]) parts.push(ch[0] + ' squares are now no-go');
+            if (ch[1]) parts.push(ch[1] + ' squares are no longer playable');
+            if (ch[2]) parts.push(ch[2] + ' squares are newly playable');
+            wrap.appendChild(el('p', { 'class': 'bgm-muted', text: parts.length ? 'What changed: ' + parts.join(', ') + '. Items that no longer fit are outlined in red on the new version.' : 'The playable area and the no-go zones are the same; only other details of the field changed.' }));
+            show('new');
+            return wrap;
+        }
         function reviewRebase() {
             var l = cfg.layout, to = l.base.current_version;
             post('layout_rebase_preview', { id: l.id, version: to }).then(function (j) {
                 if (j.status !== 0) { flash(j.error || 'Could not check the new version.'); return; }
                 var body = el('div', {}, []);
+                if (j.new_base && BASE) body.appendChild(rebaseCompare(j, problemIds(j.errors)));
                 var list = function (title, arr) {
                     if (!arr || !arr.length) return;
                     body.appendChild(el('h3', { text: title }));

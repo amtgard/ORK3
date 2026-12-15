@@ -1459,9 +1459,11 @@ final class BattleGameMap
     /**
      * Mirror or turn a clean layout about the bounding box of its playable cells ('mirror_x', 'mirror_y', 'rot180'), so the
      * playable area maps onto itself as far as it is symmetric. Elements, labels and annotations move; ids and refs stay.
-     * Returns the transformed document (callers re-validate it: a lopsided base can push things out of the area).
+     * Returns the transformed document (callers re-validate it: a lopsided base can push things out of the area), or null
+     * when the mirror would put a cell, a corner or a ring centre off the grid (problem code `transform_off_grid`): nothing
+     * is wrapped onto another row and nothing is dropped. The JS twin is BgmCore.transform and returns null the same way.
      */
-    public static function transform(array $doc, string $op, array $roles): array
+    public static function transform(array $doc, string $op, array $roles): ?array
     {
         $w = (int) $doc['grid']['w'];
         $h = (int) $doc['grid']['h'];
@@ -1491,9 +1493,8 @@ final class BattleGameMap
         $cy = static fn(int $y): int => $fy ? $sy - $y : $y;
         $px = static fn($x) => $fx ? $sx + 1 - $x : $x;
         $py = static fn($y) => $fy ? $sy + 1 - $y : $y;
-        $pts = static function (array $points) use ($px, $py): array {
-            return array_map(static fn($p) => [$px($p[0]), $py($p[1])], $points);
-        };
+        $cellOk   = static fn(int $x, int $y): bool => $x >= 0 && $x < $w && $y >= 0 && $y < $h;
+        $cornerOk = static fn($x, $y): bool => $x >= 0 && $x <= $w && $y >= 0 && $y <= $h;
         foreach ($doc['layers'] as $li => $layer) {
             foreach ($layer['elements'] as $ei => $el) {
                 $sh = $el['shape'];
@@ -1501,23 +1502,39 @@ final class BattleGameMap
                     case 'point':
                         $sh['x'] = $cx($sh['x']);
                         $sh['y'] = $cy($sh['y']);
+                        if (!$cellOk($sh['x'], $sh['y'])) {
+                            return null;
+                        }
                         break;
                     case 'rect':
                         $sh['x'] = $fx ? $sx - ($sh['x'] + $sh['w'] - 1) : $sh['x'];
                         $sh['y'] = $fy ? $sy - ($sh['y'] + $sh['h'] - 1) : $sh['y'];
+                        if (!$cellOk($sh['x'], $sh['y']) || !$cellOk($sh['x'] + $sh['w'] - 1, $sh['y'] + $sh['h'] - 1)) {
+                            return null;
+                        }
                         break;
                     case 'cells':
                         $set = self::runsToSet($sh['runs'], $w, $h);
                         $out = str_repeat("\0", $w * $h);
                         for ($i = 0, $n = $w * $h; $i < $n; $i++) {
                             if ($set[$i] !== "\0") {
-                                $out[$cy(intdiv($i, $w)) * $w + $cx($i % $w)] = "\1";
+                                $nx = $cx($i % $w);
+                                $ny = $cy(intdiv($i, $w));
+                                if (!$cellOk($nx, $ny)) {
+                                    return null;
+                                }
+                                $out[$ny * $w + $nx] = "\1";
                             }
                         }
                         $sh['runs'] = self::toRuns($out, $w, $h);
                         break;
                     default:
-                        $sh['points'] = $pts($sh['points']);
+                        $sh['points'] = array_map(static fn($p) => [$px($p[0]), $py($p[1])], $sh['points']);
+                        foreach ($sh['points'] as $p) {
+                            if (!$cornerOk($p[0], $p[1])) {
+                                return null;
+                            }
+                        }
                 }
                 $doc['layers'][$li]['elements'][$ei]['shape'] = $sh;
             }
@@ -1538,6 +1555,9 @@ final class BattleGameMap
         foreach ($doc['annotations'] as $i => $a) {
             if ($a['type'] === 'range_ring') {
                 $doc['annotations'][$i]['at'] = [$cx($a['at'][0]), $cy($a['at'][1])];
+                if (!$cellOk((int) $doc['annotations'][$i]['at'][0], (int) $doc['annotations'][$i]['at'][1])) {
+                    return null;
+                }
             } else {
                 $doc['annotations'][$i]['from'] = [$px($a['from'][0]), $py($a['from'][1])];
                 $doc['annotations'][$i]['to']   = [$px($a['to'][0]), $py($a['to'][1])];
