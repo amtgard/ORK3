@@ -1,7 +1,7 @@
 /*
  * CA-04 game runner, the phone UI. Draws the state of BglRunnerCore (battlegame-x-runner-core.js) and feeds it taps and ticks.
  *
- * The run lives in this browser only: localStorage['bgl-run:<game id>'], saved after every action. Nothing is sent to the server
+ * The run lives in this browser only: localStorage['bgl-run:<game id>'], saved when something changes (an action, a phase change, an alert), not on idle ticks. Nothing is sent to the server
  * unless the person presses "Log this play" at the end (the library's own play_log). Every string from the server goes in with
  * textContent. Big targets (56px), a 300 ms guard on every button so a double tap counts once, the screen is kept awake while a game
  * runs, alerts are shown, beeped (Web Audio) and buzzed (vibrate).
@@ -68,8 +68,12 @@
     function dispatch(action) {
         var next = Core.reduce(state, action, now(), Math.random);
         if (next === state) return;
-        history.push(Core.serialize(state));
-        if (history.length > 30) history.shift();
+        // "Undo last" reverses what people typed in (counters), so only a counter change is history; a pause or a phase change is not.
+        var counters = Core.countersOf(state);
+        if (counters !== Core.countersOf(next)) {
+            history.push(counters);
+            if (history.length > 30) history.shift();
+        }
         state = next;
         if (action.type === 'start' || action.type === 'resume') keepAwake();
         if (action.type === 'pause' || action.type === 'finish') releaseWake();
@@ -78,8 +82,9 @@
     function undo() {
         var prev = history.pop();
         if (!prev) return;
-        var s = Core.restore(prev, config);
-        if (s) { state = s; afterChange(); }
+        // Counters only: the clocks, the running flag and the alerts that already fired stay as they are (review I3).
+        state = Core.undoTo(state, prev);
+        afterChange();
     }
     function afterChange() { save(); render(); }
 
@@ -388,16 +393,41 @@
         var phaseChanged = r.state.phase !== state.phase || r.state.running !== state.running || r.state.counts.length !== state.counts.length;
         state = r.state;
         if (r.alerts.length) raise(r.alerts);
-        if (r.alerts.length || phaseChanged) { save(); render(); } else { updateClocks(); save(); }
+        // An idle tick changes nothing that needs keeping: the saved lastAt and phase time still give the same clock on reload.
+        if (r.alerts.length || phaseChanged) { save(); render(); } else { updateClocks(); }
     }
+
+    var note = h('p', 'bgx-muted bgx-note');
+    note.setAttribute('role', 'status');
 
     state = load();
     host.textContent = '';
+    host.appendChild(note);
     host.appendChild(alertBox);
     host.appendChild(body);
-    render();
+    try {
+        render();
+    } catch (e) {
+        // A stored run that cannot be drawn must not brick the page on every reload (review I4): forget it and start fresh.
+        forgetRun();
+        history = [];
+        state = Core.initialState(config, now());
+        note.textContent = 'The saved run could not be read, so a new run was started.';
+        render();
+    }
+    // Another tab of this game wrote the run: take its state instead of overwriting it on our next save (review M7).
+    window.addEventListener('storage', function (e) {
+        if (e.storageArea !== window.localStorage || (e.key !== null && e.key !== KEY)) return;
+        var s = null;
+        try { s = e.newValue ? Core.restore(e.newValue, config) : null; } catch (err) { s = null; }
+        if (!s) return;
+        state = s; lastSaved = e.newValue; history = [];
+        note.textContent = 'This run was changed in another tab. Showing that one.';
+        render();
+    });
     if (state.running) keepAwake();
     timer = window.setInterval(step, 250);
     window.addEventListener('pagehide', save);
+    document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') save(); });
     window.BglRunner = { state: function () { return state; } };
 })();

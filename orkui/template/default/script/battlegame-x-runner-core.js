@@ -386,17 +386,72 @@
         var o;
         try { o = JSON.parse(json); } catch (e) { return null; }
         if (!o || typeof o !== 'object' || o.v !== VERSION || o.gameKey !== config.title + '|' + config.mode) return null;
-        var base = initialState(config, num(o.createdAt) || 0);
-        var keys = ['started', 'running', 'finished', 'phase', 'phaseMs', 'lastAt', 'totalMs', 'players', 'nextCount', 'refreshN', 'pointsFired', 'secretNext', 'secretN', 'winner'];
-        keys.forEach(function (k) { if (k in o) base[k] = o[k]; });
+        var created = num(o.createdAt);
+        var base = initialState(config, created !== null && created >= 0 ? created : 0);
+        // Every field is checked for its type; one bad value must not make the page throw on every reload (review I4).
+        ['started', 'running', 'finished'].forEach(function (k) { if (o[k] === true) base[k] = true; });
+        ['phaseMs', 'totalMs'].forEach(function (k) { var n = num(o[k]); if (n !== null && n >= 0) base[k] = n; });
+        var la = num(o.lastAt); if (la !== null) base.lastAt = la;
+        var sn = num(o.secretNext); if (sn !== null) base.secretNext = sn;
+        ['refreshN', 'pointsFired', 'secretN', 'players'].forEach(function (k) { var n = posInt(o[k]); if (n !== null) base[k] = n; });
+        var nc = posInt(o.nextCount); if (nc !== null && nc >= 1) base.nextCount = nc;
+        if (base.running && (!base.started || base.lastAt === null)) base.running = false;
+        if (!base.running) base.lastAt = null;
         // Counters only for the teams and pools this config has, and only whole numbers.
         ['scores', 'vouchers', 'pools'].forEach(function (k) {
             if (o[k] && typeof o[k] === 'object') Object.keys(base[k]).forEach(function (id) { var n = posInt(o[k][id]); if (n !== null) base[k][id] = n; });
         });
+        base.winner = winnerOf(config, o.winner);
         if (o.fired && typeof o.fired === 'object') Object.keys(o.fired).slice(0, 400).forEach(function (id) { if (o.fired[id] === true && /^[a-z_]+:?[0-9a-z]*$/.test(id)) base.fired[id] = true; });
-        base.counts = Array.isArray(o.counts) ? o.counts.filter(function (c) { return c && typeof c.at === 'number' && posInt(c.sec) !== null; }).slice(0, 20) : [];
-        if (!(base.phase >= 0 && base.phase < config.phases.length)) base.phase = 0;
+        base.counts = cleanCounts(o.counts);
+        if (!(Number.isInteger(o.phase) && o.phase >= 0 && o.phase < config.phases.length)) base.phase = 0; else base.phase = o.phase;
         return base;
+    }
+
+    /** The team id (as the config has it) a stored winner names, or null. */
+    function winnerOf(config, v) {
+        if (v === null || v === undefined || (typeof v !== 'string' && typeof v !== 'number')) return null;
+        var t = config.teams.filter(function (x) { return String(x.id) === String(v); })[0];
+        return t ? t.id : null;
+    }
+
+    /** Stored countdowns, each with a string id and label; an entry of the wrong shape is dropped. */
+    function cleanCounts(list) {
+        var out = [];
+        (Array.isArray(list) ? list : []).slice(0, 20).forEach(function (c) {
+            if (!c || typeof c !== 'object' || num(c.at) === null || posInt(c.sec) === null || (typeof c.id !== 'string' && typeof c.id !== 'number')) return;
+            out.push({ id: String(c.id), at: c.at, sec: c.sec, label: typeof c.label === 'string' ? c.label.slice(0, 40) : '' });
+        });
+        return out;
+    }
+
+    var COUNTER_KEYS = ['scores', 'vouchers', 'pools', 'players', 'winner', 'counts', 'nextCount'];
+
+    /** The part of the state "Undo" reverses (what people typed in), as a string; the clocks and the alerts that fired are not in it. */
+    function countersOf(state) {
+        var o = {};
+        COUNTER_KEYS.forEach(function (k) { o[k] = state[k]; });
+        return JSON.stringify(o);
+    }
+
+    /**
+     * The state with its counters put back from a `countersOf` string. Clocks, phase, running, fired alerts and their counters are the
+     * current ones: undoing a score must not re-fire a refresh alert or turn a pause into played time (review I3). A countdown that has
+     * already fired is not revived, and a finished game keeps its (cleared) countdowns.
+     */
+    function undoTo(state, json) {
+        var o;
+        try { o = JSON.parse(json); } catch (e) { return state; }
+        if (!o || typeof o !== 'object') return state;
+        var s = copyState(state);
+        ['scores', 'vouchers', 'pools'].forEach(function (k) {
+            if (o[k] && typeof o[k] === 'object') Object.keys(s[k]).forEach(function (id) { var n = posInt(o[k][id]); if (n !== null) s[k][id] = n; });
+        });
+        var pl = posInt(o.players); if (pl !== null) s.players = pl;
+        s.winner = winnerOf(s.config, o.winner);
+        var nc = posInt(o.nextCount); if (nc !== null && nc > s.nextCount) s.nextCount = nc;
+        if (!s.finished) s.counts = cleanCounts(o.counts).filter(function (c) { return !s.fired['count:' + c.id]; });
+        return s;
     }
 
     function formatClock(ms) {
@@ -407,7 +462,7 @@
 
     return {
         VERSION: VERSION, configFrom: configFrom, initialState: initialState, reduce: reduce, tick: tick, clocks: clocks, countsLeft: countsLeft,
-        serialize: serialize, restore: restore, formatClock: formatClock, parseSecretTiming: parseSecretTiming, parseLivesFormula: parseLivesFormula,
+        serialize: serialize, restore: restore, countersOf: countersOf, undoTo: undoTo, formatClock: formatClock, parseSecretTiming: parseSecretTiming, parseLivesFormula: parseLivesFormula,
         poolInitial: poolInitial
     };
 }));

@@ -240,3 +240,75 @@ test('a run that timed out cannot be resumed', () => {
 test('formatClock rounds up so a clock never shows 0:00 early', () => {
   assert.equal(R.formatClock(59001), '1:00'); assert.equal(R.formatClock(0), '0:00'); assert.equal(R.formatClock(600000), '10:00');
 });
+
+// ---- final pass: review I3 (undo reverses counters only) and I4 (restore checks types) ----
+
+test('undo reverses the counters and keeps the clocks and every alert that already fired (review I3)', () => {
+  const g = game({ round_structure: 'halves', time_limit: 40, refresh_trigger: 'interval_minutes', refresh_value: 5 });
+  const { s: s0 } = run(g);
+  let s = act(s0, { type: 'start' }, T0);
+  s = R.tick(s, T0 + 4 * MIN).state;
+  s = act(s, { type: 'score', team: 1, delta: 1 }, T0 + 4 * MIN);
+  const before = R.countersOf(s);
+  s = act(s, { type: 'score', team: 2, delta: 3 }, T0 + 4 * MIN + 1000);
+  let r = R.tick(s, T0 + 6 * MIN); s = r.state;
+  assert.deepEqual(kinds(r), ['refresh']);
+  const undone = R.undoTo(s, before);
+  assert.deepEqual([undone.scores[1], undone.scores[2]], [1, 0], 'the score is back');
+  r = R.tick(undone, T0 + 6 * MIN + 1000);
+  assert.deepEqual(kinds(r), [], 'the alert that fired does not fire again');
+  assert.equal(undone.running, true);
+  assert.equal(undone.refreshN, s.refreshN);
+});
+
+test('undoing a score does not bring a paused clock back to running (review I3)', () => {
+  const { s: s0 } = run(game({ time_limit: 30 }));
+  let s = act(s0, { type: 'start' }, T0);
+  s = act(s, { type: 'pause' }, T0 + MIN);
+  const before = R.countersOf(s);
+  s = act(s, { type: 'score', team: 1, delta: 2 }, T0 + MIN + 1000);
+  const undone = R.undoTo(s, before);
+  assert.equal(undone.running, false);
+  assert.equal(undone.scores[1], 0);
+  assert.equal(R.clocks(undone, T0 + 6 * MIN).playedMs, MIN, 'the five paused minutes are not played');
+});
+
+test('only counter changes are history: a pause or a phase change leaves the counters key alone (review I3)', () => {
+  const { s: s0 } = run(game({ round_structure: 'halves', time_limit: 40 }));
+  let s = act(s0, { type: 'start' }, T0);
+  const k = R.countersOf(s);
+  assert.equal(R.countersOf(act(s, { type: 'pause' }, T0 + 1000)), k);
+  assert.equal(R.countersOf(act(s, { type: 'round_next' }, T0 + 1000)), k);
+  assert.notEqual(R.countersOf(act(s, { type: 'score', team: 1, delta: 1 }, T0 + 1000)), k);
+});
+
+test('undoing a count that already finished does not bring it back, nor into a finished game (review I3)', () => {
+  const { s: s0 } = run(game({ respawn_trigger: 'count', respawn_seconds: 30 }));
+  let s = act(s0, { type: 'start' }, T0);
+  const empty = R.countersOf(s);
+  s = act(s, { type: 'count_start' }, T0 + 1000);
+  const withCount = R.countersOf(s);
+  s = R.tick(s, T0 + 40000).state;
+  assert.equal(s.counts.length, 0);
+  assert.equal(R.undoTo(s, withCount).counts.length, 0, 'a count that has fired is not revived');
+  s = act(s, { type: 'finish' }, T0 + 50000);
+  assert.equal(R.undoTo(s, empty).finished, true);
+});
+
+test('restore checks the type of every field and falls back per field (review I4)', () => {
+  const { cfg, s } = run(game({ round_structure: 'halves', time_limit: 40 }));
+  const stored = JSON.parse(R.serialize(act(s, { type: 'start' }, T0)));
+  const bad = Object.assign({}, stored, { phase: 0.5, phaseMs: -4, totalMs: 'x', lastAt: 'now', started: 'yes', running: 1, finished: {}, players: 2.5, winner: 99,
+    secretNext: 'a', refreshN: 1.5, pointsFired: -1, secretN: null, nextCount: 'z', createdAt: 'q',
+    counts: [{ id: { a: 1 }, at: 5, sec: 30, label: { x: 1 } }, { id: 7, at: 5, sec: 30, label: 'ok' }] });
+  const r = R.restore(JSON.stringify(bad), cfg);
+  assert.ok(r, 'a record with bad fields is still read');
+  assert.equal(r.phase, 0); assert.equal(r.phaseMs, 0); assert.equal(r.totalMs, 0); assert.equal(r.lastAt, null);
+  assert.equal(r.started, false); assert.equal(r.running, false); assert.equal(r.finished, false);
+  assert.equal(r.players, 0); assert.equal(r.winner, null); assert.equal(r.refreshN, 0); assert.equal(r.pointsFired, 0); assert.equal(r.nextCount, 1);
+  r.counts.forEach((c) => { assert.equal(typeof c.id, 'string'); assert.equal(typeof c.label, 'string'); });
+  assert.doesNotThrow(() => R.clocks(r, T0 + 1000));
+  assert.doesNotThrow(() => R.tick(r, T0 + 1000));
+  const win = R.restore(JSON.stringify(Object.assign({}, stored, { winner: 2 })), cfg);
+  assert.equal(win.winner, 2, 'a real team id is kept');
+});
