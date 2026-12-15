@@ -102,14 +102,26 @@ final class BattleGameRandom
             if ((int) ($r['Status'] ?? 1) !== 0) {
                 return ['Status' => 1, 'Error' => (string) ($r['Error'] ?? 'Not available.')];
             }
-            // A library bigger than the pool: read a random window of POOL rows across the whole result, so no game is out of reach (review M8).
+            // A library bigger than the pool: pick a uniform row of the whole result and read the POOL-sized page it sits in, so every game
+            // is equally likely (a window at a uniform offset under-samples both ends, review m-1). A page with nothing left after the
+            // exclude list moves on to the next page, wrapping round.
             $total = (int) ($r['Total'] ?? 0);
             if ($total > self::POOL) {
-                $offset = max(0, min($total - self::POOL, (int) $rand($total - self::POOL + 1)));
-                if ($offset > 0) {
-                    $r = $bg->search($viewer, $input, $offset, self::POOL);
-                    if ((int) ($r['Status'] ?? 1) !== 0) {
-                        return ['Status' => 1, 'Error' => (string) ($r['Error'] ?? 'Not available.')];
+                $pages = intdiv($total + self::POOL - 1, self::POOL);
+                $first = intdiv(max(0, min($total - 1, (int) $rand($total))), self::POOL);
+                $skip  = array_flip($exclude);
+                for ($k = 0; $k < $pages; $k++) {
+                    $page = ($first + $k) % $pages;
+                    if ($page > 0 || $k > 0) {
+                        $r = $bg->search($viewer, $input, $page * self::POOL, self::POOL);
+                        if ((int) ($r['Status'] ?? 1) !== 0) {
+                            return ['Status' => 1, 'Error' => (string) ($r['Error'] ?? 'Not available.')];
+                        }
+                    }
+                    foreach ((array) ($r['Rows'] ?? []) as $x) {
+                        if (!isset($skip[(int) ($x['id'] ?? 0)])) {
+                            break 2;
+                        }
                     }
                 }
             }
