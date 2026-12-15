@@ -84,6 +84,7 @@ final class BattleGameRealControllerSmokeTest extends TestCase
         $this->pdo->exec("UPDATE {$p}battlegame_field SET share_slug = '{$d['fieldSlug']}' WHERE field_id = " . (int) $d['field']);
         $lay = (new BattleGameLayout())->create($d['game'], $owner, 'BGLTEST layout', 'site', null, ['w' => 12, 'h' => 8], null);
         $d['layout'] = (int) ($lay['Id'] ?? 0);
+        (new BattleGameLayout())->create($d['game'], $owner, 'BGLTEST layout two', 'site', null, ['w' => 10, 'h' => 6], null);
         $this->assertGreaterThan(0, $d['layout'], 'fixture layout');
         $this->pdo->exec("INSERT INTO {$p}battlegame_pitch (battlegame_id, pitch_md, teach_md, updated_by, updated_at) VALUES ({$d['game']}, 'BGLTEST pitch', 'BGLTEST teach', $owner, '$now')");
         $this->pdo->exec("INSERT INTO {$p}battlegame_plan (owner_mundane_id, park_id, plan_date, title, shared_with_park, created_at, updated_at) VALUES ($owner, {$this->o['A']}, '2027-03-06', 'BGLTEST plan', 1, '$now', '$now')");
@@ -492,5 +493,48 @@ final class BattleGameRealControllerSmokeTest extends TestCase
         $this->assertSame(3, json_decode((string) $on[1]['body'], true)['status'], 'a write without the token is refused');
         $off = $this->runCases([$read], true);
         $this->assertSame(['status' => 1, 'error' => 'Not available.'], json_decode((string) $off[0]['body'], true));
+    }
+
+    /**
+     * Review I1: the "Played as", "Layout" and runner "Mode" forms are GET forms, and a GET submit replaces the query string, so each
+     * needs the Route as a hidden input (and an action without a query string). Each form is read from the real page, submitted by
+     * building the URL a browser builds (action + the form's fields), and the request is dispatched: it must land on the same page.
+     */
+    public function testTheCardAndRunnerFormsKeepTheirRouteWhenSubmitted(): void
+    {
+        $owner = $this->o['owner'];
+        $g = (string) $this->ids['game'];
+        foreach ([['BattleGameX/card/' . $g, 'BattleGameX_card.tpl', 2], ['BattleGameX/card/s/' . $this->ids['slug'], 'BattleGameX_card.tpl', 2], ['BattleGameX/run/' . $g, 'BattleGameX_run.tpl', 1], ['BattleGameX/run/s/' . $this->ids['slug'], 'BattleGameX_run.tpl', 1]] as [$route, $tpl, $forms]) {
+            $page = $this->runCases([['label' => $route, 'route' => $route, 'uid' => $owner, 'view' => true]], false)[0];
+            libxml_use_internal_errors(true);
+            $dom = new DOMDocument();
+            @$dom->loadHTML((string) $page['body']);
+            $found = 0;
+            foreach ((new DOMXPath($dom))->query('//form[contains(@class,"bgx-modeform")]') as $form) {
+                $found++;
+                $this->assertStringNotContainsString('?', $form->getAttribute('action'), "$route: the action has no query string a GET submit would drop");
+                $fields = [];
+                foreach ((new DOMXPath($dom))->query('.//input|.//select', $form) as $el) {
+                    $name = $el->getAttribute('name');
+                    if ($name === '') {
+                        continue;
+                    }
+                    if ($el->nodeName === 'select') {
+                        $opts = (new DOMXPath($dom))->query('.//option[@value!=""]', $el);
+                        $fields[$name] = $opts->length ? $opts->item($opts->length - 1)->getAttribute('value') : '';
+                    } else {
+                        $fields[$name] = $el->getAttribute('value');
+                    }
+                }
+                $this->assertArrayHasKey('Route', $fields, "$route: the form carries its Route");
+                $this->assertSame($route, $fields['Route'], "$route: the Route is this page");
+                // What the browser requests: the dispatch of the submitted query must land on the same template.
+                $get = $fields;
+                unset($get['Route']);
+                $again = $this->runCases([['label' => 'submitted', 'route' => $fields['Route'], 'uid' => $owner, 'get' => $get, 'view' => true]], false)[0];
+                $this->assertSame($tpl, $again['template'], "$route: submitting the form shows the page again");
+            }
+            $this->assertSame($forms, $found, "$route: forms on the page");
+        }
     }
 }

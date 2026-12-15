@@ -2,7 +2,7 @@
 /**
  * BattleGameX_card.tpl — CA-01, the game card and briefing sheet: a printable front (what to say) and back (what to set up and
  * write down). Vars from Controller_BattleGameX::card(): $Card (BattleGameCard::forPage: Game, Card, Layout, Layouts, Qr,
- * ShareSlug), $CardMapCatalog, $CardBack (the game page address). Every value is echoed through $h; the only raw values are
+ * ShareSlug), $CardMapCatalog, $CardBack (the game page address), $CardRoute (this page's route, for the GET forms). Every value is echoed through $h; the only raw values are
  * the QR data URI (built from a PNG we drew, base64) and JSON for the script, encoded with the JSON_HEX flags. The map is drawn by
  * battlegame-x-card.js from the layout JSON with textContent/vnodes, never from markup.
  */
@@ -15,6 +15,7 @@ $layout = $Card['Layout'];
 $modes  = $g['modes'] ?? [];
 $modeNames = BattleGameCatalog::MODES;
 $grid   = $back['score_grid'];
+$formAction = strpos(UIR, '?') !== false ? substr(UIR, 0, strpos(UIR, '?')) : UIR;   // a GET submit replaces the query string: the Route goes in a hidden input
 $facts  = [];
 foreach ([['Lives', $front['lives']], ['Respawn', $front['respawn']], ['Refresh', $front['refresh']], ['Winning', $front['win']]] as $f) {
 	if ($f[1] !== '') {
@@ -35,7 +36,8 @@ $cardCfg = [
 	<div class="bgx-toolbar no-print">
 		<a class="bgl-btn" href="<?= $h($CardBack) ?>"><i class="fas fa-arrow-left" aria-hidden="true"></i> Back to the game</a>
 <?php if ($modes) : ?>
-		<form method="get" class="bgx-modeform" action="">
+		<form method="get" class="bgx-modeform" action="<?= $h($formAction) ?>">
+			<input type="hidden" name="Route" value="<?= $h($CardRoute) ?>">
 			<label for="bgx-mode">Played as</label>
 			<select id="bgx-mode" name="mode">
 				<option value="">Any mode</option>
@@ -50,7 +52,8 @@ $cardCfg = [
 		</form>
 <?php endif; ?>
 <?php if (count($Card['Layouts']) > 1) : ?>
-		<form method="get" class="bgx-modeform" action="">
+		<form method="get" class="bgx-modeform" action="<?= $h($formAction) ?>">
+			<input type="hidden" name="Route" value="<?= $h($CardRoute) ?>">
 			<label for="bgx-layout">Layout</label>
 			<select id="bgx-layout" name="layout">
 <?php foreach ($Card['Layouts'] as $l) : ?>

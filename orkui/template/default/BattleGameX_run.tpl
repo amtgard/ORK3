@@ -6,6 +6,7 @@
  * the script reads its data from the JSON below, encoded with the JSON_HEX flags, and draws with textContent only.
  */
 $h = static fn($v) => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8');
+$formAction = strpos(UIR, '?') !== false ? substr(UIR, 0, strpos(UIR, '?')) : UIR;   // a GET submit replaces the query string: the Route goes in a hidden input
 ?>
 <link rel="stylesheet" href="<?= HTTP_TEMPLATE ?>default/style/battlegame.css?v=<?= filemtime(__DIR__ . '/style/battlegame.css') ?>">
 <link rel="stylesheet" href="<?= HTTP_TEMPLATE ?>default/style/battlegame-x-runner.css?v=<?= filemtime(__DIR__ . '/style/battlegame-x-runner.css') ?>">
@@ -14,7 +15,8 @@ $h = static fn($v) => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8');
 		<h1><?= $h($Run['title']) ?></h1>
 		<a class="bgl-btn" href="<?= $h($Run['back']) ?>"><i class="fas fa-arrow-left" aria-hidden="true"></i> Back to the game</a>
 <?php if ($Run['modes']) : ?>
-		<form method="get" class="bgx-modeform" action="">
+		<form method="get" class="bgx-modeform" action="<?= $h($formAction) ?>">
+			<input type="hidden" name="Route" value="<?= $h($Run['route']) ?>">
 			<label for="bgx-mode">Played as</label>
 			<select id="bgx-mode" name="mode">
 				<option value="">Any mode</option>

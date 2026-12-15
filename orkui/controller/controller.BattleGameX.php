@@ -117,6 +117,7 @@ class Controller_BattleGameX extends Controller
         $this->data['no_index']    = true;
         $this->data['Card']        = $r;
         $this->data['CardMapCatalog'] = $this->BattleGame->catalog()['map'];
+        $this->data['CardRoute']   = 'BattleGameX/card/' . ($slug !== null ? 's/' . rawurlencode($slug) : (int) $r['Game']['id']);
         $this->data['CardBack']    = UIR . 'BattleGame/' . ($slug !== null ? 's/' . rawurlencode($slug) : 'game/' . (int) $r['Game']['id']);
         $this->setPageTitle((string) $r['Game']['core']['title'] . ' card');
     }
@@ -150,6 +151,7 @@ class Controller_BattleGameX extends Controller
         $this->data['Run'] = [
             'title' => (string) $game['core']['title'], 'mode' => $mode, 'modes' => $labels,
             'back'  => UIR . 'BattleGame/' . ($slug !== null ? 's/' . rawurlencode($slug) : 'game/' . (int) $game['id']),
+            'route' => 'BattleGameX/run/' . ($slug !== null ? 's/' . rawurlencode($slug) : (int) $game['id']),
         ];
         $this->data['RunConfig'] = [
             'uir' => UIR, 'csrf' => $uid > 0 ? ($this->data['BattleGameCsrf'] ?? '') : '', 'gameId' => (int) $game['id'], 'slug' => $slug,
