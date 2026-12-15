@@ -24,6 +24,9 @@ class Controller_BattleGameX extends Controller
         // ---- CA-06 collections ----
         'collections' => 'collections', 'collection' => 'collections', 'c' => 'collections',
         // ---- end CA-06 ----
+        // ---- CA-09 kit ----
+        'kit' => 'kit',
+        // ---- end CA-09 ----
     ];
 
     public function __construct($call = null, $id = null)
@@ -265,4 +268,29 @@ class Controller_BattleGameX extends Controller
         $this->setPageTitle((string) $r['Collection']['title']);
     }
     // ---- end CA-06 ----
+
+    // ---- CA-09 kit ----
+    /** Route=BattleGameX/kit/{park_id}. A park's prop kit: everyone signed in reads it, officers of the park edit it. */
+    public function kit($p = null)
+    {
+        $id = self::idParam($p);
+        if (!$this->requireFeature('kit') || !$this->require_login('BattleGameX/kit/' . $id)) {
+            return;
+        }
+        $uid = $this->uid();
+        $r   = $this->BattleGameX->kit_get($uid, $id);
+        if ((int) $r['Status'] !== 0) {
+            $this->notFound('Park not found.');
+            return;
+        }
+        $this->template         = 'BattleGameX_kit.tpl';
+        $this->data['no_index'] = true;
+        $this->data['KitConfig'] = [
+            'uir' => UIR, 'csrf' => $this->data['BattleGameCsrf'] ?? '', 'park' => $r['Park'], 'canEdit' => $r['CanEdit'], 'items' => $r['Items'],
+            'kinds' => array_map(static fn($k, $v) => [$k, $v], array_keys(BattleGameCatalog::PROP_KINDS), array_values(BattleGameCatalog::PROP_KINDS)),
+            'max' => BattleGameKit::MAX_ROWS,
+        ];
+        $this->setPageTitle((string) $r['Park']['name'] . ' prop kit');
+    }
+    // ---- end CA-09 ----
 }

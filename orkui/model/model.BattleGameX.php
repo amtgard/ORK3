@@ -165,4 +165,16 @@ class Model_BattleGameX extends Model
         return BattleGameHints::for($game);
     }
     // ---- end CA-08 ----
+
+    // ---- CA-09 kit ----
+    public function kit_get(int $uid, int $parkId): array
+    {
+        return (new BattleGameKit())->get($uid, $parkId);
+    }
+
+    public function kit_save(int $uid, int $parkId, array $items): array
+    {
+        return (new BattleGameKit())->save($uid, $parkId, $items);
+    }
+    // ---- end CA-09 ----
 }

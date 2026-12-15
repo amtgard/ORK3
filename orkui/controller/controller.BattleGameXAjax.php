@@ -37,6 +37,9 @@ class Controller_BattleGameXAjax extends Controller
         // ---- CA-08 hints ----
         'hints' => 'hints',
         // ---- end CA-08 ----
+        // ---- CA-09 kit ----
+        'kit_get' => 'kit', 'kit_save' => 'kit',
+        // ---- end CA-09 ----
     ];
 
     /** Read-only actions, exempt from the CSRF check. BattleGameFeaturesTest pins this list. */
@@ -59,6 +62,9 @@ class Controller_BattleGameXAjax extends Controller
         // ---- CA-08 hints ----
         'hints',
         // ---- end CA-08 ----
+        // ---- CA-09 kit ----
+        'kit_get',
+        // ---- end CA-09 ----
     ];
 
     public function __construct($call = null, $id = null)
@@ -358,4 +364,20 @@ class Controller_BattleGameXAjax extends Controller
         $this->jsonOut(['status' => 0, 'hints' => $this->BattleGameX->hints($this->jsonField('game', 524288))]);
     }
     // ---- end CA-08 ----
+
+    // ---- CA-09 kit ----
+    /** POST park_id. Read-only, signed in: the park's kit and whether the caller may edit it. */
+    public function kit_get($p = null)
+    {
+        $this->jsonOut($this->wireFromDomain($this->BattleGameX->kit_get($this->requireLogin(), (int) ($_POST['park_id'] ?? 0))));
+    }
+
+    /** POST park_id, items (JSON list of {kind, label, quantity?, note?}). Officers who may sign players in at the park; replaces the list. */
+    public function kit_save($p = null)
+    {
+        $uid   = $this->requireLogin();
+        $items = $this->jsonField('items', 40000);
+        $this->jsonOut($this->wireFromDomain($this->BattleGameX->kit_save($uid, (int) ($_POST['park_id'] ?? 0), $items)));
+    }
+    // ---- end CA-09 ----
 }

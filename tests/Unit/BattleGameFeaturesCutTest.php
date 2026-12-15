@@ -79,6 +79,13 @@ final class BattleGameFeaturesCutTest extends TestCase
             'orkui/template/default/script/battlegame-x-hints.js', 'orkui/template/default/style/battlegame-x-hints.css',
             'tests/Unit/BattleGameXHintsTest.php', 'tests/Integration/BattleGameXHintsTest.php', 'tests/js/battlegame-x-hints.test.js',
         ], 'symbols' => ['BattleGameHints', 'BattleGameHintsSlots', 'bgx-hints']],
+        'kit' => ['id' => 'CA-09', 'files' => [
+            'db-migrations/2026-12-15h-battle-game-ca-kit.sql',
+            'system/lib/ork3/class.BattleGameKit.php', 'system/lib/ork3/class.BattleGameKitSlots.php',
+            'orkui/template/default/BattleGameX_kit.tpl',
+            'orkui/template/default/script/battlegame-x-kit.js', 'orkui/template/default/style/battlegame-x-kit.css',
+            'tests/Unit/BattleGameXKitTest.php', 'tests/Integration/BattleGameXKitTest.php', 'tests/js/battlegame-x-kit.test.js',
+        ], 'symbols' => ['BattleGameKit', 'BattleGameKitSlots', 'battlegame_park_kit', 'kit_get', 'kit_save', 'BattleGameX_kit', 'bgx-kit']],
     ];
 
     private static function root(): string

@@ -1,0 +1,13 @@
+/* CA-09 park prop kit. Colours come from the --ork-* theme variables. */
+.bgx-kit-page { max-width: 760px; margin: 0 auto; padding: 8px; }
+.bgx-kit-rows { list-style: none; margin: 0; padding: 0; }
+.bgx-kit-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 8px 0; border-top: 1px solid var(--ork-border, #ddd); }
+.bgx-kit-input { flex: 1 1 100%; box-sizing: border-box; min-height: 44px; padding: 6px 8px; font-size: 16px; color: inherit; background: var(--ork-input-bg, transparent); border: 1px solid var(--ork-border, #ccc); border-radius: 6px; }
+.bgx-kit-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+.bgx-kit-muted { color: var(--ork-text-muted, #666); }
+.bgx-kit-msg { min-height: 1.2em; }
+.bgx-kit-bad { color: var(--ork-danger, #b00020); }
+.bgx-kit-check { margin: 8px 0; }
+.bgx-kit-bring { color: var(--ork-danger, #b00020); }
+@media (min-width: 700px) { .bgx-kit-input { flex: 1 1 12em; } .bgx-kit-qty { flex: 0 1 9em; } }
+@media print { .bgx-kit-actions, .no-print { display: none !important; } }
