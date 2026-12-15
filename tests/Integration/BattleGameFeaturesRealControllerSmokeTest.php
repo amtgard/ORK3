@@ -40,7 +40,12 @@ final class BattleGameFeaturesRealControllerSmokeTest extends TestCase
     {
         $this->setUpBattleGameFieldFixture();
         $this->o = $this->shareOrg();
-        $this->ids = $this->makeData();
+        try {
+            $this->ids = $this->makeData();
+        } catch (Throwable $e) {
+            $this->tearDown();   // PHPUnit does not call tearDown() when setUp() throws: do not leak the org rows
+            throw $e;
+        }
     }
 
     protected function tearDown(): void
