@@ -1197,7 +1197,7 @@ final class BattleGameMap
      * no-go cell) wins over 'outside_playable' (a marker or structure cell, or an edge sample, outside the playable area).
      * Zones only refuse no-go; they may cover context. Null when the shape is fine.
      */
-    private static function containmentProblem(array $shape, string $layer, int $w, int $h, string $playable, string $nogo): ?string
+    public static function containmentProblem(array $shape, string $layer, int $w, int $h, string $playable, string $nogo): ?string
     {
         $zero = str_repeat("\0", $w * $h);
         $kind = $shape['kind'];
@@ -1564,6 +1564,221 @@ final class BattleGameMap
             }
         }
         return $doc;
+    }
+
+    // -----------------------------------------------------------------------
+    // Rigid placement onto another field (phase 7). JS twin: BgmCore.footprintBox / BgmCore.place.
+    // -----------------------------------------------------------------------
+
+    /**
+     * The footprint box of a clean layout: the bounding box, in cells, of everything its elements cover. Points, rects and
+     * cell runs count their cells; a line or polygon counts the cells its corners span (per axis [min, max - 1], or the two
+     * cells either side of a line that lies along one grid line), so every corner lies on the box's edge or inside it. Labels
+     * and annotations do not count. Null when the layout has no element.
+     *
+     * @return array{x: int, y: int, w: int, h: int}|null
+     */
+    public static function footprintBox(array $doc): ?array
+    {
+        $w = (int) $doc['grid']['w'];
+        $h = (int) $doc['grid']['h'];
+        $x0 = PHP_INT_MAX;
+        $y0 = PHP_INT_MAX;
+        $x1 = -1;
+        $y1 = -1;
+        $add = static function (int $xa, int $ya, int $xb, int $yb) use (&$x0, &$y0, &$x1, &$y1, $w, $h): void {
+            $xa = max(0, $xa);
+            $ya = max(0, $ya);
+            $xb = min($w - 1, $xb);
+            $yb = min($h - 1, $yb);
+            if ($xa > $xb || $ya > $yb) {
+                return;
+            }
+            $x0 = min($x0, $xa);
+            $y0 = min($y0, $ya);
+            $x1 = max($x1, $xb);
+            $y1 = max($y1, $yb);
+        };
+        foreach ($doc['layers'] ?? [] as $layer) {
+            foreach ($layer['elements'] ?? [] as $el) {
+                $sh = $el['shape'];
+                switch ($sh['kind']) {
+                    case 'point':
+                        $add((int) $sh['x'], (int) $sh['y'], (int) $sh['x'], (int) $sh['y']);
+                        break;
+                    case 'rect':
+                        $add((int) $sh['x'], (int) $sh['y'], (int) $sh['x'] + (int) $sh['w'] - 1, (int) $sh['y'] + (int) $sh['h'] - 1);
+                        break;
+                    case 'cells':
+                        foreach ($sh['runs'] as [$ry, $rx0, $rx1]) {
+                            $add((int) $rx0, (int) $ry, (int) $rx1, (int) $ry);
+                        }
+                        break;
+                    default:
+                        $xs = array_map(static fn($p) => (int) $p[0], $sh['points']);
+                        $ys = array_map(static fn($p) => (int) $p[1], $sh['points']);
+                        $ax = min($xs);
+                        $bx = max($xs);
+                        $ay = min($ys);
+                        $by = max($ys);
+                        $add($ax === $bx ? $ax - 1 : $ax, $ay === $by ? $ay - 1 : $ay, $ax === $bx ? $ax : $bx - 1, $ay === $by ? $ay : $by - 1);
+                }
+            }
+        }
+        return $x1 < 0 ? null : ['x' => $x0, 'y' => $y0, 'w' => $x1 - $x0 + 1, 'h' => $y1 - $y0 + 1];
+    }
+
+    /**
+     * Rigidly move a clean layout onto another grid: mirror (about the footprint box), turn clockwise by 90 degrees
+     * `rot` times, then slide so the turned box's top-left cell is `(dx, dy)`. Nothing is scaled. `$t` = ['rot' => 0|90|180|270,
+     * 'mirror' => bool, 'dx' => int, 'dy' => int]. Labels keep their `rot` (text stays upright); an `offset` turns as a vector.
+     * Labels and annotations that leave the label margin (or the grid, for rings and measures) are dropped and listed.
+     * Returns null when the turned box does not lie inside the target grid. `base` becomes `$base`, `playable` null.
+     *
+     * @param array{w: int, h: int} $grid
+     * @param ?array{field_id: int, version: int} $base
+     * @return array{doc: array, dropped: list<string>, box: array{x: int, y: int, w: int, h: int}}|null
+     */
+    public static function place(array $doc, array $t, array $grid, ?array $base): ?array
+    {
+        $rot = (int) ($t['rot'] ?? 0);
+        $mirror = !empty($t['mirror']);
+        $dx = (int) ($t['dx'] ?? 0);
+        $dy = (int) ($t['dy'] ?? 0);
+        if (!in_array($rot, [0, 90, 180, 270], true)) {
+            return null;
+        }
+        $gw = (int) $grid['w'];
+        $gh = (int) $grid['h'];
+        $box = self::footprintBox($doc) ?? ['x' => 0, 'y' => 0, 'w' => 0, 'h' => 0];
+        $bw = $box['w'];
+        $bh = $box['h'];
+        $nw = $rot === 90 || $rot === 270 ? $bh : $bw;
+        $nh = $rot === 90 || $rot === 270 ? $bw : $bh;
+        if ($dx < 0 || $dy < 0 || $dx + $nw > $gw || $dy + $nh > $gh) {
+            return null;
+        }
+        // Cells (corner = false) and corners (corner = true) as [x, y]; floats pass through for labels and measures.
+        $pt = static function ($x, $y, bool $corner) use ($rot, $mirror, $dx, $dy, $box, $bw, $bh) {
+            $u = $x - $box['x'];
+            $v = $y - $box['y'];
+            if ($mirror) {
+                $u = ($corner ? $bw : $bw - 1) - $u;
+            }
+            $k = $corner ? 0 : 1;
+            switch ($rot) {
+                case 90:
+                    [$u, $v] = [$bh - $k - $v, $u];
+                    break;
+                case 180:
+                    [$u, $v] = [$bw - $k - $u, $bh - $k - $v];
+                    break;
+                case 270:
+                    [$u, $v] = [$v, $bw - $k - $u];
+                    break;
+            }
+            return [$dx + $u, $dy + $v];
+        };
+        $vec = static function ($a, $b) use ($rot, $mirror) {
+            if ($mirror) {
+                $a = -$a;
+            }
+            switch ($rot) {
+                case 90:
+                    return [-$b, $a];
+                case 180:
+                    return [-$a, -$b];
+                case 270:
+                    return [$b, -$a];
+            }
+            return [$a, $b];
+        };
+        $r1 = static fn($v) => (float) (round($v * 10) / 10) + 0.0;
+        $out = $doc;
+        $out['grid'] = ['w' => $gw, 'h' => $gh];
+        $out['base'] = $base;
+        $out['playable'] = null;
+        foreach ($out['layers'] as $li => $layer) {
+            foreach ($layer['elements'] as $ei => $el) {
+                $sh = $el['shape'];
+                switch ($sh['kind']) {
+                    case 'point':
+                        [$sh['x'], $sh['y']] = $pt((int) $sh['x'], (int) $sh['y'], false);
+                        break;
+                    case 'rect':
+                        [$ax, $ay] = $pt((int) $sh['x'], (int) $sh['y'], true);
+                        [$bx, $by] = $pt((int) $sh['x'] + (int) $sh['w'], (int) $sh['y'] + (int) $sh['h'], true);
+                        $sh = ['kind' => 'rect', 'x' => min($ax, $bx), 'y' => min($ay, $by), 'w' => abs($bx - $ax), 'h' => abs($by - $ay)];
+                        break;
+                    case 'cells':
+                        $set = self::runsToSet($sh['runs'], (int) $doc['grid']['w'], (int) $doc['grid']['h']);
+                        $res = str_repeat("\0", $gw * $gh);
+                        for ($i = 0, $n = strlen($set); $i < $n; $i++) {
+                            if ($set[$i] !== "\0") {
+                                [$cx, $cy] = $pt($i % (int) $doc['grid']['w'], intdiv($i, (int) $doc['grid']['w']), false);
+                                if ($cx < 0 || $cy < 0 || $cx >= $gw || $cy >= $gh) {
+                                    return null;
+                                }
+                                $res[$cy * $gw + $cx] = "\1";
+                            }
+                        }
+                        $sh['runs'] = self::toRuns($res, $gw, $gh);
+                        break;
+                    default:
+                        $sh['points'] = array_map(static fn($p) => $pt((int) $p[0], (int) $p[1], true), $sh['points']);
+                }
+                $out['layers'][$li]['elements'][$ei]['shape'] = $sh;
+            }
+        }
+        $dropped = [];
+        $labels = [];
+        foreach ($doc['labels'] as $lab) {
+            $keep = true;
+            if (isset($lab['at'])) {
+                [$ax, $ay] = $pt($lab['at'][0], $lab['at'][1], true);
+                $lab['at'] = [$r1($ax), $r1($ay)];
+                $keep = $lab['at'][0] >= -10 && $lab['at'][0] <= $gw + 10 && $lab['at'][1] >= -10 && $lab['at'][1] <= $gh + 10;
+            }
+            if (isset($lab['offset'])) {
+                [$ox, $oy] = $vec($lab['offset'][0], $lab['offset'][1]);
+                $lab['offset'] = [$r1($ox), $r1($oy)];
+            }
+            if (isset($lab['leader']['to'])) {
+                [$lx, $ly] = $pt($lab['leader']['to'][0], $lab['leader']['to'][1], true);
+                $lab['leader']['to'] = [$r1($lx), $r1($ly)];
+                $keep = $keep && $lab['leader']['to'][0] >= -10 && $lab['leader']['to'][0] <= $gw + 10 && $lab['leader']['to'][1] >= -10 && $lab['leader']['to'][1] <= $gh + 10;
+            }
+            if ($keep) {
+                $labels[] = $lab;
+            } else {
+                $dropped[] = (string) $lab['id'];
+            }
+        }
+        $out['labels'] = $labels;
+        $anns = [];
+        foreach ($doc['annotations'] as $a) {
+            if ($a['type'] === 'range_ring') {
+                [$rx, $ry] = $pt((int) $a['at'][0], (int) $a['at'][1], false);
+                $a['at'] = [$rx, $ry];
+                $keep = $rx >= 0 && $rx < $gw && $ry >= 0 && $ry < $gh;
+            } else {
+                [$fx, $fy] = $pt($a['from'][0], $a['from'][1], true);
+                [$tx, $ty] = $pt($a['to'][0], $a['to'][1], true);
+                $a['from'] = [$r1($fx), $r1($fy)];
+                $a['to'] = [$r1($tx), $r1($ty)];
+                $keep = true;
+                foreach ([$a['from'], $a['to']] as [$mx, $my]) {
+                    $keep = $keep && $mx >= 0 && $mx <= $gw && $my >= 0 && $my <= $gh;
+                }
+            }
+            if ($keep) {
+                $anns[] = $a;
+            } else {
+                $dropped[] = (string) $a['id'];
+            }
+        }
+        $out['annotations'] = $anns;
+        return ['doc' => $out, 'dropped' => $dropped, 'box' => ['x' => $dx, 'y' => $dy, 'w' => $nw, 'h' => $nh]];
     }
 
     // -----------------------------------------------------------------------

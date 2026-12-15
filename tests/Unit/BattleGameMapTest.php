@@ -209,6 +209,63 @@ final class BattleGameMapTest extends TestCase
         }
     }
 
+    /** Phase 7 Task 1: the hand-computed placement cases (shared with the JS suite), the footprint box, and the round trips. */
+    public function testPlaceMatchesTheHandComputedCases(): void
+    {
+        $fx = json_decode((string) file_get_contents(ORK3_ROOT . '/tests/fixtures/battlegame-maps/transforms.json'), true);
+        $clean = $fx['layout']; // used as written: the fixture is the hand-computed shape, without cleaner defaults
+        $this->assertSame($fx['box'], BattleGameMap::footprintBox($clean));
+        foreach ($fx['cases'] as $c) {
+            $r = BattleGameMap::place($clean, $c['t'], $fx['target_grid'], $fx['target_base']);
+            if ($c['expect_doc'] === null) {
+                $this->assertNull($r, $c['name']);
+                continue;
+            }
+            $this->assertNotNull($r, $c['name']);
+            $this->assertEquals($c['expect_doc'], $r['doc'], $c['name']);
+            $this->assertSame($c['expect_dropped'], $r['dropped'], $c['name']);
+            $this->assertSame($c['expect_box'], $r['box'], $c['name']);
+        }
+    }
+
+    public function testPlaceFourQuarterTurnsAndTwoMirrorsAreTheIdentity(): void
+    {
+        $fx = json_decode((string) file_get_contents(ORK3_ROOT . '/tests/fixtures/battlegame-maps/transforms.json'), true);
+        $doc = $fx['layout'];
+        $doc['labels'] = [$doc['labels'][0], $doc['labels'][2]];
+        $doc['annotations'] = array_slice($doc['annotations'], 0, 2);
+        [$clean] = BattleGameMap::validateLayout($doc, null, ['team' => [], 'objective' => [], 'zone' => []]);
+        $grid = $fx['target_grid'];
+        $cur = $clean;
+        for ($i = 0; $i < 4; $i++) {
+            $box = BattleGameMap::footprintBox($cur);
+            $r = BattleGameMap::place($cur, ['rot' => 90, 'mirror' => false, 'dx' => 3, 'dy' => 2], $grid, null);
+            $this->assertNotNull($r);
+            $cur = $r['doc'];
+            $this->assertSame([], $r['dropped']);
+            $nb = BattleGameMap::footprintBox($cur);
+            $this->assertSame([$box['h'], $box['w']], [$nb['w'], $nb['h']], 'the box turns');
+        }
+        $this->assertEquals(BattleGameMap::place($clean, ['rot' => 0, 'mirror' => false, 'dx' => 3, 'dy' => 2], $grid, null)['doc'], $cur);
+        $once = BattleGameMap::place($clean, ['rot' => 0, 'mirror' => true, 'dx' => 3, 'dy' => 2], $grid, null)['doc'];
+        $box = BattleGameMap::footprintBox($once);
+        $twice = BattleGameMap::place($once, ['rot' => 0, 'mirror' => true, 'dx' => 3, 'dy' => 2], $grid, null)['doc'];
+        $this->assertEquals(BattleGameMap::place($clean, ['rot' => 0, 'mirror' => false, 'dx' => 3, 'dy' => 2], $grid, null)['doc'], $twice);
+        $this->assertSame($box['w'], BattleGameMap::footprintBox($clean)['w']);
+    }
+
+    public function testFootprintBoxOfCornersAndRuns(): void
+    {
+        $doc = ['grid' => ['w' => 10, 'h' => 8], 'layers' => [
+            ['id' => 'zones', 'elements' => [['id' => 'z1', 'type' => 'woods', 'shape' => ['kind' => 'cells', 'runs' => [[5, 3, 6], [6, 4, 4]]]]]],
+            ['id' => 'structures', 'elements' => [['id' => 's1', 'type' => 'wall', 'shape' => ['kind' => 'line', 'points' => [[8, 1], [8, 3]]]]]],
+            ['id' => 'markers', 'elements' => []],
+        ], 'labels' => [], 'annotations' => []];
+        // The vertical wall on grid line x = 8 counts the cells either side (7 and 8); the zone gives x 3..6, y 5..6.
+        $this->assertSame(['x' => 3, 'y' => 1, 'w' => 6, 'h' => 6], BattleGameMap::footprintBox($doc));
+        $this->assertNull(BattleGameMap::footprintBox(['grid' => ['w' => 4, 'h' => 4], 'layers' => [['id' => 'zones', 'elements' => []]], 'labels' => [], 'annotations' => []]));
+    }
+
     public function testCleanDropsUnknownKeys(): void
     {
         $fx = json_decode((string) file_get_contents(ORK3_ROOT . '/tests/fixtures/battlegame-maps/field-clean-drops-unknown.json'), true);

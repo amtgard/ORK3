@@ -1003,6 +1003,123 @@
         return off ? null : d;
     }
 
+    // ------------------------------------------------------------------ rigid placement onto another field (phase 7)
+
+    /**
+     * The footprint box of a clean layout (same as BattleGameMap::footprintBox): the bounding box, in cells, of everything its
+     * elements cover. A line or polygon counts the cells its corners span, so every corner lies on the box's edge or inside it.
+     * Labels and annotations do not count. null when the layout has no element.
+     */
+    function footprintBox(doc) {
+        var w = doc.grid.w, h = doc.grid.h, x0 = Infinity, y0 = Infinity, x1 = -1, y1 = -1;
+        function add(xa, ya, xb, yb) {
+            xa = Math.max(0, xa); ya = Math.max(0, ya); xb = Math.min(w - 1, xb); yb = Math.min(h - 1, yb);
+            if (xa > xb || ya > yb) return;
+            x0 = Math.min(x0, xa); y0 = Math.min(y0, ya); x1 = Math.max(x1, xb); y1 = Math.max(y1, yb);
+        }
+        doc.layers.forEach(function (layer) {
+            layer.elements.forEach(function (el) {
+                var sh = el.shape;
+                if (sh.kind === 'point') add(sh.x, sh.y, sh.x, sh.y);
+                else if (sh.kind === 'rect') add(sh.x, sh.y, sh.x + sh.w - 1, sh.y + sh.h - 1);
+                else if (sh.kind === 'cells') sh.runs.forEach(function (r) { add(r[1], r[0], r[2], r[0]); });
+                else {
+                    var xs = sh.points.map(function (p) { return p[0]; }), ys = sh.points.map(function (p) { return p[1]; });
+                    var ax = Math.min.apply(null, xs), bx = Math.max.apply(null, xs), ay = Math.min.apply(null, ys), by = Math.max.apply(null, ys);
+                    add(ax === bx ? ax - 1 : ax, ay === by ? ay - 1 : ay, ax === bx ? ax : bx - 1, ay === by ? ay : by - 1);
+                }
+            });
+        });
+        return x1 < 0 ? null : { x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1 };
+    }
+
+    /** The placement maths shared by place() and the fit search: returns a function (x, y, corner) => [x', y'] and the turned box size. */
+    function placer(box, t) {
+        var bw = box.w, bh = box.h, rot = t.rot, mirror = !!t.mirror;
+        var turned = rot === 90 || rot === 270;
+        return {
+            w: turned ? bh : bw, h: turned ? bw : bh,
+            pt: function (x, y, corner) {
+                var u = x - box.x, v = y - box.y, k = corner ? 0 : 1, a;
+                if (mirror) u = (corner ? bw : bw - 1) - u;
+                if (rot === 90) { a = bh - k - v; v = u; u = a; }
+                else if (rot === 180) { u = bw - k - u; v = bh - k - v; }
+                else if (rot === 270) { a = v; v = bw - k - u; u = a; }
+                return [t.dx + u, t.dy + v];
+            },
+            vec: function (a, b) {
+                if (mirror) a = -a;
+                if (rot === 90) return [-b, a];
+                if (rot === 180) return [-a, -b];
+                if (rot === 270) return [b, -a];
+                return [a, b];
+            }
+        };
+    }
+
+    /**
+     * Rigidly move a clean layout onto another grid (same as BattleGameMap::place): mirror about the footprint box, turn clockwise
+     * `rot` degrees, slide so the turned box's top-left cell is (dx, dy). Nothing is scaled. Labels keep their `rot`; an offset turns
+     * as a vector; labels and annotations that leave the margin are dropped and listed. null when the turned box is not inside the
+     * target grid. Returns {doc, dropped, box}.
+     */
+    function place(doc, t, grid, base) {
+        var rot = t.rot, dx = t.dx, dy = t.dy;
+        if ([0, 90, 180, 270].indexOf(rot) < 0) return null;
+        var box = footprintBox(doc) || { x: 0, y: 0, w: 0, h: 0 };
+        var P = placer(box, { rot: rot, mirror: !!t.mirror, dx: dx, dy: dy });
+        if (dx < 0 || dy < 0 || dx + P.w > grid.w || dy + P.h > grid.h) return null;
+        var out = clone(doc), gw = grid.w, gh = grid.h, sw = doc.grid.w, sh0 = doc.grid.h;
+        var r1 = function (v) { return Math.round(v * 10) / 10 + 0; };
+        out.grid = { w: gw, h: gh };
+        out.base = base || null;
+        out.playable = null;
+        var bad = false;
+        out.layers.forEach(function (layer) {
+            layer.elements.forEach(function (el) {
+                var sh = el.shape, a, b;
+                if (sh.kind === 'point') { a = P.pt(sh.x, sh.y, false); sh.x = a[0]; sh.y = a[1]; }
+                else if (sh.kind === 'rect') {
+                    a = P.pt(sh.x, sh.y, true); b = P.pt(sh.x + sh.w, sh.y + sh.h, true);
+                    el.shape = { kind: 'rect', x: Math.min(a[0], b[0]), y: Math.min(a[1], b[1]), w: Math.abs(b[0] - a[0]), h: Math.abs(b[1] - a[1]) };
+                } else if (sh.kind === 'cells') {
+                    var set = runsToSet(sh.runs, sw, sh0), res = makeSet(gw, gh);
+                    for (var i = 0; i < set.length; i++) {
+                        if (!set[i]) continue;
+                        var c = P.pt(i % sw, Math.floor(i / sw), false);
+                        if (c[0] < 0 || c[1] < 0 || c[0] >= gw || c[1] >= gh) { bad = true; continue; }
+                        res[c[1] * gw + c[0]] = 1;
+                    }
+                    sh.runs = toRuns(res, gw, gh);
+                } else sh.points = sh.points.map(function (p) { return P.pt(p[0], p[1], true); });
+            });
+        });
+        if (bad) return null;
+        var dropped = [], inMargin = function (p) { return p[0] >= -10 && p[0] <= gw + 10 && p[1] >= -10 && p[1] <= gh + 10; };
+        out.labels = out.labels.filter(function (lab) {
+            var keep = true, q;
+            if (lab.at) { q = P.pt(lab.at[0], lab.at[1], true); lab.at = [r1(q[0]), r1(q[1])]; keep = inMargin(lab.at); }
+            if (lab.offset) { q = P.vec(lab.offset[0], lab.offset[1]); lab.offset = [r1(q[0]), r1(q[1])]; }
+            if (lab.leader && lab.leader.to) { q = P.pt(lab.leader.to[0], lab.leader.to[1], true); lab.leader.to = [r1(q[0]), r1(q[1])]; keep = keep && inMargin(lab.leader.to); }
+            if (!keep) dropped.push(String(lab.id));
+            return keep;
+        });
+        out.annotations = out.annotations.filter(function (an) {
+            var keep, q, q2;
+            if (an.type === 'range_ring') {
+                q = P.pt(an.at[0], an.at[1], false); an.at = [q[0], q[1]];
+                keep = q[0] >= 0 && q[0] < gw && q[1] >= 0 && q[1] < gh;
+            } else {
+                q = P.pt(an.from[0], an.from[1], true); q2 = P.pt(an.to[0], an.to[1], true);
+                an.from = [r1(q[0]), r1(q[1])]; an.to = [r1(q2[0]), r1(q2[1])];
+                keep = [an.from, an.to].every(function (p) { return p[0] >= 0 && p[0] <= gw && p[1] >= 0 && p[1] <= gh; });
+            }
+            if (!keep) dropped.push(String(an.id));
+            return keep;
+        });
+        return { doc: out, dropped: dropped, box: { x: dx, y: dy, w: P.w, h: P.h } };
+    }
+
     /**
      * Duplicate the selected elements, mirror the copies about the playable box, and re-point team_id fromTeam to toTeam.
      * The input is not changed. Returns {doc, ids} (the new ids), or null when a copy would leave the grid (transform_off_grid). Labels attached to copied elements are copied too.
@@ -1732,6 +1849,7 @@
         setMode: setMode, setLayoutContext: setLayoutContext, layoutContext: layoutContext, typesOf: typesOf,
         decode: decode, capErrors: capErrors, validateField: validateField, validateLayout: validateLayout, layoutRoles: layoutRoles,
         layoutWarnings: layoutWarnings, clearRefs: clearRefs, remapRefs: remapRefs, transform: transform,
+        footprintBox: footprintBox, place: place, placer: placer, containmentProblem: containmentProblem,
         siteConflicts: siteConflicts, ruleSignature: ruleSignature, validAcks: validAcks, unackedConflicts: unackedConflicts,
         mirrorForTeam: mirrorForTeam, snapToElements: snapToElements, cellRoles: cellRoles, stripText: stripText, newProblems: newProblems,
         // editing
