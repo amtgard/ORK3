@@ -186,3 +186,12 @@ html[data-theme="dark"] .bgm-sw { background: #232a31; } html[data-theme="dark"]
 	.bgm-status-pos { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { .bgm-app * { transition: none !important; } }
+
+/* Printing a map: only the sheet, fitted to one page. */
+.bgm-print-sheet { display: none; }
+@media print {
+	html.bgm-printing body > *:not(.bgm-print-sheet) { display: none !important; }
+	html.bgm-printing .bgm-print-sheet { display: block !important; padding: 0; }
+	html.bgm-printing .bgm-print-sheet svg { width: 100%; height: auto; max-height: 96vh; }
+	html.bgm-printing body { background: #fff !important; margin: 0 !important; }
+}

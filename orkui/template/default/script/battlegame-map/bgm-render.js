@@ -22,7 +22,7 @@
     var ATTRS = ['x', 'y', 'width', 'height', 'd', 'points', 'cx', 'cy', 'r', 'x1', 'y1', 'x2', 'y2', 'transform', 'class', 'id', 'viewBox',
         'preserveAspectRatio', 'fill', 'stroke', 'stroke-width', 'stroke-dasharray', 'opacity', 'patternUnits', 'text-anchor', 'dominant-baseline',
         'font-size', 'marker-end', 'vector-effect', 'role', 'aria-label', 'aria-labelledby', 'tabindex', 'data-id', 'data-kind', 'href',
-        'fill-rule', 'paint-order', 'stroke-linecap', 'stroke-linejoin', 'markerWidth', 'markerHeight', 'refX', 'refY', 'orient', 'markerUnits'];
+        'fill-rule', 'paint-order', 'stroke-linecap', 'stroke-linejoin', 'font-family', 'font-weight', 'markerWidth', 'markerHeight', 'refX', 'refY', 'orient', 'markerUnits'];
     var ID_RE = /^[a-z][0-9]{1,5}$/;
     var HREF_RE = /^#bgm-[a-z0-9-]+$/;
 
