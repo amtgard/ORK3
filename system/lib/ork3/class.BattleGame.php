@@ -1144,14 +1144,14 @@ class BattleGame
     }
 
     /**
-     * Seam (README 5.12): layouts reference teams, objectives and zones. Phase 6 fills this in.
+     * Seam (README 5.12): layouts reference teams, objectives and zones; BattleGameLayout clears them.
      * Runs inside the caller's transaction; never begins or commits. A negative return aborts the save.
      *
      * @param array{team: int[], objective: int[], zone: int[]} $gone ids of child rows this save deleted
      */
     public function layoutRefsCleared(int $gameId, array $gone): int
     {
-        return 0;
+        return (new BattleGameLayout())->onGameRowsDeleted($gameId, $gone);
     }
 
     /**
@@ -1452,14 +1452,14 @@ class BattleGame
     // -----------------------------------------------------------------------
 
     /**
-     * Seam (README 5.12): phase 6 copies a game's layouts. Runs inside the caller's transaction; never
+     * Seam (README 5.12): BattleGameLayout copies a game's layouts. Runs inside the caller's transaction; never
      * begins or commits. A false return rolls the whole copy back.
      *
      * @param array{team: array<int,int>, objective: array<int,int>, zone: array<int,int>} $maps old id => new id
      */
     public function copyLayouts(int $fromId, int $toId, array $maps): bool
     {
-        return true;
+        return (new BattleGameLayout())->copyForGame($fromId, $toId, $maps);
     }
 
     /**

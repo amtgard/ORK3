@@ -1,0 +1,473 @@
+<?php
+
+declare(strict_types=1);
+
+use PHPUnit\Framework\TestCase;
+
+/** Phase 6, Task 4: layout storage, pinning, site rules, roll-up and the hooks other classes call. */
+final class BattleGameLayoutTest extends TestCase
+{
+    use BattleGameFieldFixture;
+
+    /** @var array<string, int> */
+    private array $o;
+
+    protected function setUp(): void
+    {
+        $this->setUpBattleGameFieldFixture();
+        $this->o = $this->shareOrg();
+    }
+
+    protected function tearDown(): void
+    {
+        $this->tearDownBattleGameFieldFixture();
+    }
+
+    private function l(): BattleGameLayout
+    {
+        return new BattleGameLayout();
+    }
+
+    private function f(): BattleGameField
+    {
+        return new BattleGameField();
+    }
+
+    private function viewerOf(int $uid): array
+    {
+        return (new BattleGame())->viewer($uid);
+    }
+
+    private function myGame(array $core = []): int
+    {
+        return $this->completeGame($this->o['owner'], $core);
+    }
+
+    private function base(string $doc = 'field-valid-rect', array $set = []): int
+    {
+        return $this->fieldRowInsert($this->o['owner'], $set, $doc);
+    }
+
+    private function layout(int $gameId, ?int $fieldId, string $kind = 'site'): int
+    {
+        $r = $this->l()->create($gameId, $this->o['owner'], 'BGLTEST layout', $kind, $fieldId, $fieldId === null ? ['w' => 12, 'h' => 8] : null, null);
+        $this->assertSame(0, $r['Status'], json_encode($r));
+        return $r['Id'];
+    }
+
+    private function row(int $id): array
+    {
+        $st = $this->pdo->prepare('SELECT * FROM ' . DB_PREFIX . 'battlegame_layout WHERE layout_id = ?');
+        $st->execute([$id]);
+        return array_map(static fn($v) => $v === null ? null : (string) $v, $st->fetch(PDO::FETCH_ASSOC) ?: []);
+    }
+
+    private function docOf(int $id): array
+    {
+        return json_decode($this->row($id)['doc'], true);
+    }
+
+    /** The stored document with one marker added. */
+    private function withMarker(int $id, array $marker): string
+    {
+        $d = $this->docOf($id);
+        $d['layers'][2]['elements'][] = $marker;
+        return json_encode($d);
+    }
+
+    private function marker(int $x, int $y, string $type = 'reeve', array $extra = []): array
+    {
+        return ['id' => 'm1', 'type' => $type, 'shape' => ['kind' => 'point', 'x' => $x, 'y' => $y]] + $extra;
+    }
+
+    private function rollUp(int $gameId): array
+    {
+        $st = $this->pdo->prepare('SELECT rule, layouts FROM ' . DB_PREFIX . 'battlegame_site_rule WHERE battlegame_id = ? ORDER BY rule');
+        $st->execute([$gameId]);
+        return $st->fetchAll(PDO::FETCH_KEY_PAIR);
+    }
+
+    private function layoutCount(int $gameId): int
+    {
+        return (int) $this->pdo->query('SELECT layout_count FROM ' . DB_PREFIX . 'battlegame WHERE battlegame_id = ' . $gameId)->fetchColumn();
+    }
+
+    // ------------------------------------------------------------------ create
+
+    public function testCreateOnAViewableBasePinsItsCurrentVersion(): void
+    {
+        $g = $this->myGame();
+        $f = $this->base();
+        $id = $this->layout($g, $f);
+        $row = $this->row($id);
+        $this->assertSame([(string) $f, '1', '20', '14', '1', 'site', '1'], [$row['base_field_id'], $row['base_version'], $row['grid_w'], $row['grid_h'], $row['rev'], $row['kind'], (string) $this->layoutCount($g)]);
+        $this->assertSame(['field_id' => $f, 'version' => 1], $this->docOf($id)['base']);
+    }
+
+    public function testCreateOnAHiddenBaseIsNotFound(): void
+    {
+        $g = $this->myGame();
+        $theirs = $this->fieldRowInsert($this->o['outsider']);
+        $r = $this->l()->create($g, $this->o['owner'], 'BGLTEST x', 'site', $theirs, null, null);
+        $this->assertSame([1, 'Field not found.'], [$r['Status'], $r['Error']]);
+    }
+
+    public function testOnlyTheOwnerCreatesAndStrangersSeeNothing(): void
+    {
+        $g = $this->myGame();
+        $r = $this->l()->create($g, $this->o['outsider'], 'BGLTEST x', 'site', null, ['w' => 10, 'h' => 10], null);
+        $this->assertSame([1, 'Game not found.'], [$r['Status'], $r['Error']]);
+        $this->pdo->exec('UPDATE ' . DB_PREFIX . "battlegame SET visibility = 'public' WHERE battlegame_id = $g");
+        $r = $this->l()->create($g, $this->o['outsider'], 'BGLTEST x', 'site', null, ['w' => 10, 'h' => 10], null);
+        $this->assertSame(3, $r['Status']);
+    }
+
+    public function testASeventhLayoutAndASecondGenericAreRefused(): void
+    {
+        $g = $this->myGame();
+        $this->layout($g, null, 'generic');
+        $r = $this->l()->create($g, $this->o['owner'], 'BGLTEST again', 'generic', null, ['w' => 10, 'h' => 10], null);
+        $this->assertSame(1, $r['Status']);
+        $this->assertStringContainsString('generic', $r['Error']);
+        for ($i = 0; $i < 5; $i++) {
+            $this->layout($g, null);
+        }
+        $r = $this->l()->create($g, $this->o['owner'], 'BGLTEST seventh', 'site', null, ['w' => 10, 'h' => 10], null);
+        $this->assertSame(1, $r['Status']);
+        $this->assertSame(6, $this->layoutCount($g));
+    }
+
+    public function testFreeGridNeedsAGridInRange(): void
+    {
+        $g = $this->myGame();
+        $r = $this->l()->create($g, $this->o['owner'], 'BGLTEST x', 'site', null, ['w' => 3, 'h' => 10], null);
+        $this->assertSame(1, $r['Status']);
+        $this->assertSame(0, $this->layoutCount($g));
+    }
+
+    // ------------------------------------------------------------------ save
+
+    public function testSaveRefusesAMarkerInANoGoZoneAndStoresAGoodOne(): void
+    {
+        $g = $this->myGame();
+        $f = $this->base('field-valid-l-shape');
+        $id = $this->layout($g, $f);
+        $bad = $this->l()->saveDoc($id, $this->o['owner'], $this->withMarker($id, $this->marker(3, 14)), 1);
+        $this->assertSame(1, $bad['Status']);
+        $this->assertContains('in_nogo layers[2].elements[0].shape', $bad['Errors']);
+        $this->assertSame('1', $this->row($id)['rev']);
+        $ok = $this->l()->saveDoc($id, $this->o['owner'], $this->withMarker($id, $this->marker(3, 4)), 1);
+        $this->assertSame(0, $ok['Status'], json_encode($ok));
+        $this->assertSame(2, $ok['Rev']);
+        $this->assertSame('1', $this->row($id)['element_count']);
+    }
+
+    public function testStaleRevIsRefusedAndNothingIsWritten(): void
+    {
+        $g = $this->myGame();
+        $id = $this->layout($g, $this->base());
+        $raw = $this->withMarker($id, $this->marker(3, 4));
+        $this->assertSame(0, $this->l()->saveDoc($id, $this->o['owner'], $raw, 1)['Status']);
+        $before = $this->row($id)['doc'];
+        $r = $this->l()->saveDoc($id, $this->o['owner'], $this->withMarker($id, $this->marker(5, 5, 'item')), 1);
+        $this->assertSame([1, true], [$r['Status'], $r['Stale']]);
+        $this->assertSame($before, $this->row($id)['doc']);
+    }
+
+    public function testBadReferencesAreRefused(): void
+    {
+        $g = $this->myGame();
+        $id = $this->layout($g, $this->base());
+        $r = $this->l()->saveDoc($id, $this->o['owner'], $this->withMarker($id, $this->marker(3, 4, 'spawn', ['team_id' => 999999])), 1);
+        $this->assertContains('bad_team_ref layers[2].elements[0].team_id', $r['Errors']);
+        $team = $this->child('teams', $g, ['name' => 'BGLTEST red']);
+        $r = $this->l()->saveDoc($id, $this->o['owner'], $this->withMarker($id, $this->marker(3, 4, 'spawn', ['team_id' => $team])), 1);
+        $this->assertSame(0, $r['Status'], json_encode($r));
+    }
+
+    public function testTheBaseCannotBeChangedBySave(): void
+    {
+        $g = $this->myGame();
+        $id = $this->layout($g, $this->base());
+        $d = $this->docOf($id);
+        $d['base']['version'] = 5;
+        $r = $this->l()->saveDoc($id, $this->o['owner'], json_encode($d), 1);
+        $this->assertSame(1, $r['Status']);
+        $this->assertContains('bad_base base', $r['Errors']);
+    }
+
+    // ------------------------------------------------------------------ versions and rebase
+
+    public function testFieldSavePinnedByALayoutMakesANewVersionAndTheLayoutKeepsV1(): void
+    {
+        $g = $this->myGame();
+        $f = $this->base();
+        $id = $this->layout($g, $f);
+        $this->pdo->exec('UPDATE ' . DB_PREFIX . "battlegame_field SET rev = 1 WHERE field_id = $f");
+        $doc = $this->mapDoc();
+        $doc['playable'] = array_slice($doc['playable'], 0, 5);
+        $r = $this->f()->saveDoc($f, $this->o['owner'], json_encode($doc), 1);
+        $this->assertSame([0, 2, true], [$r['Status'], $r['Version'], $r['Created']], json_encode($r));
+        $list = $this->l()->listForGame($g, $this->viewerOf($this->o['owner']));
+        $lay = $list['Layouts'][0];
+        $this->assertSame(1, $lay['base']['version']);
+        $this->assertSame($this->mapDoc()['playable'], $lay['base']['doc']['playable'], 'the layout still renders v1');
+        $this->assertTrue($lay['base_newer']);
+        $this->assertSame(2, $lay['base']['current_version']);
+        $this->assertSame(1, $this->f()->get($f, $this->o['owner'])['Field']['pinned_by']);
+
+        // Dismissing hides the notice.
+        $this->assertSame(0, $this->l()->dismissRebase($id, $this->o['owner'])['Status']);
+        $lay = $this->l()->listForGame($g, $this->viewerOf($this->o['owner']))['Layouts'][0];
+        $this->assertFalse($lay['base_newer']);
+    }
+
+    public function testPreviewRebaseWritesNothing(): void
+    {
+        $g = $this->myGame();
+        $f = $this->base();
+        $id = $this->layout($g, $f);
+        $this->assertSame(0, $this->l()->saveDoc($id, $this->o['owner'], $this->withMarker($id, $this->marker(15, 10)), 1)['Status']);
+        $doc = $this->mapDoc();
+        $doc['playable'] = array_map(static fn($r) => [$r[0], $r[1], 9], $doc['playable']);   // the right half goes
+        $this->assertSame(0, $this->f()->saveDoc($f, $this->o['owner'], json_encode($doc), 1)['Status']);
+        $before = $this->row($id);
+        $p = $this->l()->previewRebase($id, $this->o['owner'], 2);
+        $this->assertSame(0, $p['Status'], json_encode($p));
+        $this->assertContains('outside_playable layers[2].elements[0].shape', $p['Errors']);
+        $after = $this->row($id);
+        $this->assertSame([$before['rev'], $before['updated_at'], $before['base_version'], $before['doc']], [$after['rev'], $after['updated_at'], $after['base_version'], $after['doc']]);
+    }
+
+    public function testRebaseMovesThePinAndRefusesADifferentGrid(): void
+    {
+        $g = $this->myGame();
+        $f = $this->base();
+        $id = $this->layout($g, $f);
+        $this->assertSame(0, $this->f()->saveDoc($f, $this->o['owner'], $this->mapRaw(), 1)['Status']);
+        $d = $this->docOf($id);
+        $d['base']['version'] = 2;
+        $r = $this->l()->rebase($id, $this->o['owner'], 2, json_encode($d), 1);
+        $this->assertSame(0, $r['Status'], json_encode($r));
+        $this->assertSame('2', $this->row($id)['base_version']);
+        $this->assertSame('2', $this->row($id)['rev']);
+        // A bigger drawing on v3 has another grid.
+        $big = $this->mapDoc('field-valid-l-shape');
+        $this->assertSame(0, $this->f()->saveDoc($f, $this->o['owner'], json_encode($big), 2)['Status']);
+        $r = $this->l()->rebase($id, $this->o['owner'], 3, json_encode($d), 2);
+        $this->assertSame(1, $r['Status']);
+        $this->assertContains('grid_mismatch grid', $r['Errors']);
+    }
+
+    // ------------------------------------------------------------------ visibility of the base
+
+    public function testAViewerGetsTheBaseDrawingButNotItsNameWhenTheFieldIsPrivate(): void
+    {
+        $g = $this->myGame(['visibility' => 'public']);
+        $f = $this->base();
+        $this->layout($g, $f);
+        $out = $this->l()->listForGame($g, $this->viewerOf($this->o['outsider']));
+        $this->assertSame(0, $out['Status']);
+        $b = $out['Layouts'][0]['base'];
+        $this->assertFalse($b['can_view']);
+        $this->assertArrayNotHasKey('name', $b);
+        $this->assertNotNull($b['doc']);
+        // The owner sees the name.
+        $b = $this->l()->listForGame($g, $this->viewerOf($this->o['owner']))['Layouts'][0]['base'];
+        $this->assertTrue($b['can_view']);
+        $this->assertArrayHasKey('name', $b);
+        // A deleted field reads the same for the viewer.
+        $this->assertSame(0, $this->f()->delete($f, $this->o['owner'])['Status']);
+        $b = $this->l()->listForGame($g, $this->viewerOf($this->o['owner']))['Layouts'][0]['base'];
+        $this->assertFalse($b['can_view']);
+        $this->assertNotNull($b['doc']);
+    }
+
+    public function testAHiddenGameListsNothing(): void
+    {
+        $g = $this->myGame();
+        $r = $this->l()->listForGame($g, $this->viewerOf($this->o['outsider']));
+        $this->assertSame([1, 'Game not found.'], [$r['Status'], $r['Error']]);
+    }
+
+    // ------------------------------------------------------------------ site rules
+
+    private function noArchery(int $f, array $more = []): void
+    {
+        $r = $this->f()->setRules($f, $this->o['owner'], array_merge([['rule' => 'no_projectiles']], $more));
+        $this->assertSame(0, $r['Status'], json_encode($r));
+    }
+
+    public function testASiteConflictBlocksSaveUntilAcknowledged(): void
+    {
+        $g = $this->myGame(['projectiles' => 'required']);
+        $f = $this->base();
+        $this->noArchery($f);
+        $created = $this->l()->create($g, $this->o['owner'], 'BGLTEST site', 'site', $f, null, null);
+        $this->assertSame(0, $created['Status']);
+        $id = $created['Id'];
+        $this->assertSame('conflict', $created['Conflicts'][0]['level']);
+        $this->assertSame('no_projectiles', $this->row($id)['site_rules']);
+        $this->assertSame(['no_projectiles' => 1], array_map('intval', $this->rollUp($g)));
+        $raw = $this->withMarker($id, $this->marker(3, 4));
+        $r = $this->l()->saveDoc($id, $this->o['owner'], $raw, 1);
+        $this->assertSame(1, $r['Status']);
+        $this->assertSame('no_projectiles', $r['Conflicts'][0]['rule']);
+        $this->assertSame('1', $this->row($id)['rev']);
+
+        $a = $this->l()->ack($id, $this->o['owner'], 'no_projectiles', true);
+        $this->assertSame(0, $a['Status'], json_encode($a));
+        $this->assertSame('no_projectiles', $a['Acks'][0]['rule']);
+        $this->assertSame(0, $this->l()->saveDoc($id, $this->o['owner'], $raw, 1)['Status']);
+
+        // Changing only the note keeps the ack; the layout does not need review.
+        $this->noArchery($f, []);
+        $this->assertSame('no_projectiles', json_decode($this->row($id)['acks'], true)[0]['rule']);
+        $this->assertSame('0', $this->row($id)['needs_review']);
+    }
+
+    public function testAckOnlyForARealConflictAndOwnerOnly(): void
+    {
+        $g = $this->myGame(['projectiles' => 'none']);
+        $f = $this->base();
+        $this->noArchery($f);
+        $id = $this->layout($g, $f);
+        $r = $this->l()->ack($id, $this->o['owner'], 'no_projectiles', true);
+        $this->assertSame(1, $r['Status']);
+        $r = $this->l()->ack($id, $this->o['outsider'], 'no_projectiles', true);
+        $this->assertNotSame(0, $r['Status']);
+    }
+
+    public function testChangingMaxPlayersDropsItsAck(): void
+    {
+        $g = $this->myGame(['total_min' => 20, 'total_max' => 30]);
+        $f = $this->base();
+        $this->assertSame(0, $this->f()->setRules($f, $this->o['owner'], [['rule' => 'max_players', 'value_int' => 16]])['Status']);
+        $id = $this->layout($g, $f);
+        $this->assertSame(0, $this->l()->ack($id, $this->o['owner'], 'max_players', true)['Status']);
+        $this->assertCount(1, json_decode($this->row($id)['acks'], true));
+        $this->assertSame(0, $this->f()->setRules($f, $this->o['owner'], [['rule' => 'max_players', 'value_int' => 20]])['Status']);
+        $this->assertSame([], json_decode($this->row($id)['acks'], true));
+        // total_min 20 is not above 20, so no conflict now; the adjust note remains.
+        $this->assertSame('0', $this->row($id)['needs_review']);
+    }
+
+    public function testSetRulesRefreshesSnapshotsRollUpAndReview(): void
+    {
+        $g = $this->myGame(['projectiles' => 'required']);
+        $f = $this->base();
+        $id = $this->layout($g, $f);
+        $this->assertSame('', $this->row($id)['site_rules']);
+        $this->assertSame([], $this->rollUp($g));
+        $r = $this->f()->setRules($f, $this->o['owner'], [['rule' => 'no_projectiles'], ['rule' => 'quiet_hours', 'value_text' => 'after 9']]);
+        $this->assertSame([0, 1, 1], [$r['Status'], $r['LayoutsAffected'], $r['NewConflicts']], json_encode($r));
+        $row = $this->row($id);
+        $this->assertSame(['no_projectiles,quiet_hours', '1'], [$row['site_rules'], $row['needs_review']]);
+        $this->assertSame(['no_projectiles' => 1, 'quiet_hours' => 1], array_map('intval', $this->rollUp($g)));
+        $this->assertSame(0, $this->f()->setRules($f, $this->o['owner'], [])['Status']);
+        $this->assertSame([], $this->rollUp($g));
+        $this->assertSame('', $this->row($id)['site_rules']);
+    }
+
+    public function testSiteNotesCountLayoutsPerRestrictedSwitch(): void
+    {
+        $g = $this->myGame();
+        $f = $this->base();
+        $this->noArchery($f);
+        $this->layout($g, $f);
+        $this->layout($g, $f);
+        $this->layout($g, null);
+        $this->assertSame(['projectiles' => 2], $this->l()->siteNotesForGame($g));
+    }
+
+    public function testSuitabilityChangeMarksConflictingLayouts(): void
+    {
+        $g = $this->myGame(['projectiles' => 'none']);
+        $f = $this->base();
+        $this->noArchery($f);
+        $id = $this->layout($g, $f);
+        $this->assertSame([], $this->l()->onGameSuitabilityChanged($g));
+        $this->pdo->exec('UPDATE ' . DB_PREFIX . "battlegame SET projectiles = 'required' WHERE battlegame_id = $g");
+        $this->assertSame([$id], $this->l()->onGameSuitabilityChanged($g));
+        $this->assertSame('1', $this->row($id)['needs_review']);
+        $this->assertSame([], $this->l()->onGameSuitabilityChanged($g), 'already marked');
+    }
+
+    // ------------------------------------------------------------------ delete, rename, reorder
+
+    public function testDeleteUpdatesCountAndRollUp(): void
+    {
+        $g = $this->myGame();
+        $f = $this->base();
+        $this->noArchery($f);
+        $a = $this->layout($g, $f);
+        $b = $this->layout($g, null);
+        $this->assertSame([2, ['no_projectiles' => 1]], [$this->layoutCount($g), array_map('intval', $this->rollUp($g))]);
+        $this->assertSame(0, $this->l()->delete($a, $this->o['owner'])['Status']);
+        $this->assertSame([1, []], [$this->layoutCount($g), $this->rollUp($g)]);
+        $this->assertNull($this->l()->getRow($a));
+        $this->assertNotNull($this->l()->getRow($b));
+    }
+
+    public function testRenameAndReorder(): void
+    {
+        $g = $this->myGame();
+        $a = $this->layout($g, null);
+        $b = $this->layout($g, null);
+        $this->assertSame(0, $this->l()->rename($a, $this->o['owner'], "  Big\tmap  ")['Status']);
+        $this->assertSame('Big map', $this->row($a)['name']);
+        $this->assertSame(1, $this->l()->rename($a, $this->o['owner'], '   ')['Status']);
+        $this->assertSame(1, $this->l()->reorder($g, $this->o['owner'], [$a])['Status']);
+        $this->assertSame(0, $this->l()->reorder($g, $this->o['owner'], [$b, $a])['Status']);
+        $ids = array_column($this->l()->listForGame($g, $this->viewerOf($this->o['owner']))['Layouts'], 'id');
+        $this->assertSame([$b, $a], $ids);
+    }
+
+    // ------------------------------------------------------------------ hooks
+
+    public function testGameRowsDeletedClearReferencesAndBumpRev(): void
+    {
+        $g = $this->myGame();
+        $team = $this->child('teams', $g, ['name' => 'BGLTEST red']);
+        $id = $this->layout($g, $this->base());
+        $this->assertSame(0, $this->l()->saveDoc($id, $this->o['owner'], $this->withMarker($id, $this->marker(3, 4, 'spawn', ['team_id' => $team])), 1)['Status']);
+        $this->assertSame(0, $this->l()->onGameRowsDeleted($g, []));
+        $this->assertSame(1, $this->l()->onGameRowsDeleted($g, ['team' => [$team], 'objective' => [], 'zone' => []]));
+        $row = $this->row($id);
+        $this->assertSame(['1', '3'], [$row['needs_review'], $row['rev']]);
+        $this->assertStringNotContainsString('team_id', $row['doc']);
+    }
+
+    public function testCopyForGameKeepsPinsDropsAcksAndRemapsRefs(): void
+    {
+        $g = $this->myGame(['projectiles' => 'required']);
+        $team = $this->child('teams', $g, ['name' => 'BGLTEST red']);
+        $f = $this->base();
+        $this->noArchery($f);
+        $id = $this->layout($g, $f);
+        $this->l()->ack($id, $this->o['owner'], 'no_projectiles', true);
+        $this->assertSame(0, $this->l()->saveDoc($id, $this->o['owner'], $this->withMarker($id, $this->marker(3, 4, 'spawn', ['team_id' => $team])), 1)['Status']);
+        $copy = $this->myGame(['projectiles' => 'required']);
+        $newTeam = $this->child('teams', $copy, ['name' => 'BGLTEST red']);
+        $this->assertTrue($this->l()->copyForGame($g, $copy, ['team' => [$team => $newTeam], 'objective' => [], 'zone' => []]));
+        $rows = array_map(static fn($r) => array_map(static fn($v) => $v === null ? null : (string) $v, $r), $this->pdo->query('SELECT * FROM ' . DB_PREFIX . 'battlegame_layout WHERE battlegame_id = ' . $copy)->fetchAll(PDO::FETCH_ASSOC));
+        $this->assertCount(1, $rows);
+        $r = $rows[0];
+        $this->assertSame([(string) $f, '1', 'no_projectiles', '[]', '1'], [$r['base_field_id'], $r['base_version'], $r['site_rules'], $r['acks'], $r['rev']]);
+        $this->assertSame('1', $r['needs_review'], 'the ack was not carried, so the conflict needs a look');
+        $this->assertStringContainsString('"team_id":' . $newTeam, $r['doc']);
+        $this->assertSame(1, $this->layoutCount($copy));
+        $this->assertSame(['no_projectiles' => 1], array_map('intval', $this->rollUp($copy)));
+    }
+
+    public function testRecomputeRollUpIsAnUpsertNotADeleteAll(): void
+    {
+        $g = $this->myGame();
+        $f = $this->base();
+        $this->noArchery($f);
+        $this->layout($g, $f);
+        $this->pdo->exec('INSERT INTO ' . DB_PREFIX . "battlegame_site_rule (battlegame_id, rule, layouts) VALUES ($g, 'no_siege', 3)");
+        $this->assertTrue($this->l()->recomputeRollUp($g));
+        $this->assertSame(['no_projectiles' => 1], array_map('intval', $this->rollUp($g)));
+    }
+}

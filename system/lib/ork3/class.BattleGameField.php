@@ -10,7 +10,7 @@
  * columns. Envelope as README 5.3: Status 0 ok; 1 bad request, validation and not found ("Field not
  * found." for a missing, hidden or deleted row alike); 3 not allowed for a row the caller can see.
  *
- * Phase 6 overrides pinnedVersions() and onRulesChanged() (stubs here); they run inside the caller's
+ * pinnedVersions() and onRulesChanged() are filled by phase 6 (BattleGameLayout); they run inside the caller's
  * transaction when called from a write and never begin or commit.
  *
  * NOTE: startup.php instantiates every class in system/lib/ork3 with no arguments: public no-arg
@@ -368,16 +368,19 @@ class BattleGameField
         return $this->game()->visibleWhere($viewer, $alias, false, $ownerSql);
     }
 
-    /** Versions that something outside the field pins. Phase 6 returns the layouts' pins; phase 5 has none. */
+    /** Versions of the field that a layout pins; saving over one makes a new version instead. */
     protected function pinnedVersions(int $fieldId): array
     {
-        return [];
+        return array_map(
+            static fn($r) => (int) $r['base_version'],
+            $this->fetchAll('SELECT DISTINCT base_version FROM ' . DB_PREFIX . 'battlegame_layout WHERE base_field_id = ' . (int) $fieldId)
+        );
     }
 
-    /** Called after the site rules change. Phase 6 recomputes layout conflicts; Runs inside the caller's transaction. */
+    /** Called after the site rules change: layouts on this field refresh their snapshot and conflicts. Runs inside the caller's transaction. */
     protected function onRulesChanged(int $fieldId): array
     {
-        return ['layouts' => 0, 'conflicts' => 0];
+        return (new BattleGameLayout())->recomputeForField($fieldId);
     }
 
     private function notFound(): array
@@ -495,7 +498,7 @@ class BattleGameField
             'can_moderate'    => false,
             'can_remove'      => !empty($viewer['is_admin']) && $active,
             'can_restore'     => !empty($viewer['is_admin']) && $row['status'] === 'removed',
-            'pinned_by'       => 0,
+            'pinned_by'       => (int) ($this->fetchRow('SELECT COUNT(*) AS n FROM ' . DB_PREFIX . 'battlegame_layout WHERE base_field_id = ' . (int) $id)['n'] ?? 0),
             'parent'          => $parent,
             'via_slug'        => $slug !== null && $slug !== '' && $row['share_slug'] !== null && hash_equals((string) $row['share_slug'], $slug),
             'hold'            => null,
@@ -900,6 +903,9 @@ class BattleGameField
             }
         }
         $effects = $this->onRulesChanged($id);
+        if ((int) ($effects['layouts'] ?? 0) < 0) {
+            return $this->abort('Could not save the site rules.');
+        }
         if (!$this->exec('UPDATE ' . DB_PREFIX . 'battlegame_field SET updated_at = ' . self::nowSql() . ' WHERE field_id = ' . (int) $id) || !$this->exec('COMMIT')) {
             return $this->abort('Could not save the site rules.');
         }
