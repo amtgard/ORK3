@@ -113,4 +113,44 @@ final class BattleGameXRandomTest extends TestCase
             $this->assertSame(['random'], $names, $page);
         }
     }
+
+    /** Review M8: a library larger than the pool is drawn from a random window of the whole result, not always the first rows. */
+    public function testALibraryLargerThanThePoolIsDrawnFromAWindowAcrossAllRows(): void
+    {
+        $bg = new class () extends BattleGame {
+            /** 250 matching games, ids 1..250 in search order; remembers the offsets asked for. */
+            public array $asked = [];
+            public function search(array $viewer, array $filters, int $offset = 0, int $limit = 25): array
+            {
+                $this->asked[] = [$offset, $limit];
+                $rows = [];
+                for ($i = $offset + 1; $i <= min(250, $offset + $limit); $i++) {
+                    $rows[] = ['id' => $i, 'title' => 'G' . $i];
+                }
+                return ['Status' => 0, 'Rows' => $rows, 'Total' => 250];
+            }
+        };
+        $calls = [];
+        $rand = function (int $max) use (&$calls): int {
+            $calls[] = $max;
+            return $max - 1;   // the last window (150), then the last pick inside it
+        };
+        $r = BattleGameRandom::draw(['uid' => 1], 'library', [], [], $rand, $bg);
+        $this->assertSame(0, $r['Status']);
+        $this->assertGreaterThan(100, $r['Game']['id'], 'a game beyond the first hundred can come up');
+        $this->assertSame([150, 100], end($bg->asked), 'the last read is the drawn window');
+        $this->assertSame(151, $calls[0], 'the window start is drawn from 0..150');
+        // A small library is read once, from the start.
+        $small = new class () extends BattleGame {
+            public int $n = 0;
+            public function search(array $viewer, array $filters, int $offset = 0, int $limit = 25): array
+            {
+                $this->n++;
+                return ['Status' => 0, 'Rows' => [['id' => 7, 'title' => 'Only']], 'Total' => 1];
+            }
+        };
+        $r = BattleGameRandom::draw(['uid' => 1], 'library', [], [], static fn(int $m): int => 0, $small);
+        $this->assertSame(7, $r['Game']['id']);
+        $this->assertSame(1, $small->n);
+    }
 }

@@ -16,7 +16,7 @@ final class BattleGameRandom
     public const RECENT_DAYS = 14;
     /** Longest exclude list the action accepts. */
     public const EXCLUDE_MAX = 50;
-    /** Rows read from the library to choose among. */
+    /** Rows read from the library to choose among: a window of this many, at a random place when the library has more. */
     public const POOL = 100;
 
     /** The weight of one row. */
@@ -101,6 +101,17 @@ final class BattleGameRandom
             $r = $bg->search($viewer, $input, 0, self::POOL);
             if ((int) ($r['Status'] ?? 1) !== 0) {
                 return ['Status' => 1, 'Error' => (string) ($r['Error'] ?? 'Not available.')];
+            }
+            // A library bigger than the pool: read a random window of POOL rows across the whole result, so no game is out of reach (review M8).
+            $total = (int) ($r['Total'] ?? 0);
+            if ($total > self::POOL) {
+                $offset = max(0, min($total - self::POOL, (int) $rand($total - self::POOL + 1)));
+                if ($offset > 0) {
+                    $r = $bg->search($viewer, $input, $offset, self::POOL);
+                    if ((int) ($r['Status'] ?? 1) !== 0) {
+                        return ['Status' => 1, 'Error' => (string) ($r['Error'] ?? 'Not available.')];
+                    }
+                }
             }
             $rows = (array) ($r['Rows'] ?? []);
         } else {
