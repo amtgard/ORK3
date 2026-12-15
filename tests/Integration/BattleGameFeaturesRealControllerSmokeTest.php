@@ -35,6 +35,10 @@ final class BattleGameFeaturesRealControllerSmokeTest extends TestCase
     private array $o;
     /** @var array<string, mixed> */
     private array $ids = [];
+    /** @var array<int, string> uid => the token of a real ork_session row (review I-B) */
+    private array $tokens = [];
+    /** @var list<string> every token this test inserted, for tearDown */
+    private array $madeTokens = [];
 
     protected function setUp(): void
     {
@@ -42,15 +46,33 @@ final class BattleGameFeaturesRealControllerSmokeTest extends TestCase
         $this->o = $this->shareOrg();
         try {
             $this->ids = $this->makeData();
+            foreach ($this->viewers() as $uid) {
+                if ($uid > 0) {
+                    $this->tokens[$uid] = $this->makeSession($uid, 3600);
+                }
+            }
         } catch (Throwable $e) {
             $this->tearDown();   // PHPUnit does not call tearDown() when setUp() throws: do not leak the org rows
             throw $e;
         }
     }
 
+    /** A real ork_session row (what Login writes): the token the base Controller validates on every request. Times come from the database clock. */
+    private function makeSession(int $uid, int $secondsToExpiry): string
+    {
+        $token = md5('bgltest' . $uid . $secondsToExpiry . microtime(true) . random_int(0, PHP_INT_MAX));
+        $this->pdo->exec('INSERT INTO ' . DB_PREFIX . "session (mundane_id, token, created, last_seen, expires, user_agent, ip) VALUES ($uid, '$token', NOW(), NOW(), NOW() + INTERVAL $secondsToExpiry SECOND, 'BGLTEST', '127.0.0.1')");
+        $this->madeTokens[] = $token;
+        return $token;
+    }
+
     protected function tearDown(): void
     {
         $p = DB_PREFIX;
+        if ($this->madeTokens) {
+            $this->pdo->exec("DELETE FROM {$p}session WHERE token IN ('" . implode("','", $this->madeTokens) . "')");
+            $this->madeTokens = [];
+        }
         $owners = implode(',', array_map('intval', array_filter($this->fx['mundane'])));
         if ($owners !== '') {
             $this->pdo->exec("DELETE i FROM {$p}battlegame_plan_item i JOIN {$p}battlegame_plan pl ON pl.plan_id = i.plan_id WHERE pl.owner_mundane_id IN ($owners)");
@@ -111,7 +133,7 @@ final class BattleGameFeaturesRealControllerSmokeTest extends TestCase
     /** @return array<string, int> label => uid */
     private function viewers(): array
     {
-        return ['signed out' => 0, 'player' => $this->o['aMate'], 'owner' => $this->o['owner'], 'officer' => $this->o['parkOfficer'], 'admin' => $this->o['admin']];
+        return ['signed out' => 0, 'player' => $this->o['aMate'], 'owner' => $this->o['owner'], 'officer' => $this->o['parkOfficer'], 'admin' => $this->o['admin'], 'outsider' => $this->o['outsider']];
     }
 
     // -----------------------------------------------------------------------
@@ -124,10 +146,10 @@ final class BattleGameFeaturesRealControllerSmokeTest extends TestCase
      * @param list<array<string, mixed>> $cases
      * @return list<array<string, mixed>> one result per case: the driver's JSON plus exit, stderr, label
      */
-    private function runCases(array $cases, bool $off): array
+    private function runCases(array $cases, bool $off, array $extraEnv = []): array
     {
         $driver = ORK3_ROOT . '/tests/Support/bgl_controller_driver.php';
-        $env = array_merge(getenv(), ['ENVIRONMENT' => 'TEST', 'BGL_CA_OFF' => $off ? '1' : '0']);
+        $env = array_merge(getenv(), ['ENVIRONMENT' => 'TEST', 'BGL_CA_OFF' => $off ? '1' : '0', 'BGL_LIB_OFF' => '0'], $extraEnv);
         $results = [];
         $running = [];
         $i = 0;
@@ -136,7 +158,9 @@ final class BattleGameFeaturesRealControllerSmokeTest extends TestCase
             while ($i < $n && count($running) < 4) {
                 $c = $cases[$i];
                 $in = ['route' => $c['route'], 'uid' => $c['uid'], 'csrf' => $c['uid'] > 0 ? self::CSRF : '', 'header' => $c['header'] ?? ($c['uid'] > 0 ? self::CSRF : null),
-                    'post' => $c['post'] ?? [], 'get' => $c['get'] ?? [], 'view' => $c['view'] ?? false];
+                    'post' => $c['post'] ?? [], 'get' => $c['get'] ?? [], 'view' => $c['view'] ?? false,
+                    // A signed-in viewer carries the token of a real ork_session row, as a browser does (review I-B); a case can override it.
+                    'session' => $c['session'] ?? ($c['uid'] > 0 ? ['token' => $this->tokens[$c['uid']] ?? '', 'user_name' => 'BGLTEST persona'] : [])];
                 $proc = proc_open([PHP_BINARY, '-d', 'display_errors=0', $driver], [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes, ORK3_ROOT, $env);
                 fwrite($pipes[0], (string) json_encode($in));
                 fclose($pipes[0]);
@@ -304,6 +328,11 @@ final class BattleGameFeaturesRealControllerSmokeTest extends TestCase
                 ['BattleGameX/plans', ['park' => (string) $this->o['A']]],
                 ['BattleGameX/export/' . $g . '/json', []], ['BattleGameX/export/' . $g . '/easygard', []], ['BattleGameX/export/s/' . $this->ids['slug'] . '/md', []],
                 ['BattleGame/fit/' . $g, ['field' => (string) $this->ids['field'], 'layout' => (string) $this->ids['layout']]],
+                // Sub-routes: the park and kingdom library tabs, a new field, a field at a version, and the Reports-tab links.
+                ['BattleGame/index/Park/' . $this->o['A'], []], ['BattleGame/index/Kingdom/' . $this->o['K'], []],
+                ['BattleGame/fieldedit/new', []], ['BattleGame/field/' . $this->ids['field'], ['version' => '1']],
+                ['BattleGame/fields', ['scope' => 'all', 'park_id' => (string) $this->o['A']]],
+                ['BattleGame/fields', ['scope' => 'kingdom', 'scope_kingdom_id' => (string) $this->o['K']]],
             ] as [$r, $get]) {
                 $cases[] = ['label' => "uid $uid GET $r ?" . http_build_query($get), 'route' => $r, 'uid' => $uid, 'get' => $get, 'view' => true];
             }
@@ -312,6 +341,7 @@ final class BattleGameFeaturesRealControllerSmokeTest extends TestCase
         foreach ($this->viewers() as $vl => $uid) {
             $cases[] = ['label' => "$vl GET Attendance/park/{$this->o['A']}", 'route' => 'Attendance/park/' . $this->o['A'], 'uid' => $uid, 'view' => true];
             $cases[] = ['label' => "$vl GET Park/profile/{$this->o['A']}", 'route' => 'Park/profile/' . $this->o['A'], 'uid' => $uid, 'view' => true];
+            $cases[] = ['label' => "$vl GET Kingdom/profile/{$this->o['K']}", 'route' => 'Kingdom/profile/' . $this->o['K'], 'uid' => $uid, 'view' => true];
         }
         return $cases;
     }
@@ -375,7 +405,7 @@ final class BattleGameFeaturesRealControllerSmokeTest extends TestCase
             $actions[] = ['BattleGameXAjax', $a];
         }
         $cases = [];
-        $order = $destructive ? ['signed out' => 0, 'player' => $this->o['aMate'], 'officer' => $this->o['parkOfficer'], 'admin' => $this->o['admin'], 'owner' => $this->o['owner']] : $this->viewers();
+        $order = $destructive ? ['signed out' => 0, 'player' => $this->o['aMate'], 'outsider' => $this->o['outsider'], 'officer' => $this->o['parkOfficer'], 'admin' => $this->o['admin'], 'owner' => $this->o['owner']] : $this->viewers();
         foreach ($order as $vl => $uid) {
             foreach ($actions as [$ctl, $a]) {
                 if (in_array($a, self::DESTRUCTIVE, true) !== $destructive) {
@@ -486,6 +516,252 @@ final class BattleGameFeaturesRealControllerSmokeTest extends TestCase
                 $this->assertSame('BattleGameX_notfound.tpl', $r['template'] ?? ($r['http'] === 302 ? 'BattleGameX_notfound.tpl' : null), $r['label']);
             }
         }
+    }
+
+    /** Assert a page contains a string; the failure shows the message and a short excerpt, never the whole page. */
+    private function has(string $needle, string $hay, string $msg): void
+    {
+        $this->assertTrue(str_contains($hay, $needle), $msg . ': missing ' . json_encode($needle) . ' in a ' . strlen($hay) . ' byte body');
+    }
+
+    /** The opposite: the string is absent (optionally ignoring case). */
+    private function lacks(bool $ignoreCase, string $needle, string $hay, string $msg): void
+    {
+        $at = $ignoreCase ? stripos($hay, $needle) : strpos($hay, $needle);
+        $this->assertFalse($at !== false, $msg . ': found ' . json_encode($needle) . ($at !== false ? ' near ' . json_encode(substr($hay, max(0, $at - 60), 140)) : ''));
+    }
+
+    // -----------------------------------------------------------------------
+    // Real logged-in session (review I-B)
+    // -----------------------------------------------------------------------
+
+    /** The headers of a driver result as "Name: value" lines (the CLI keeps none, so a redirect shows as http 302 and an empty body). */
+    private function redirected(array $r): bool
+    {
+        return $r['http'] === 302 && $r['body_len'] === 0 && !empty($r['exited']);
+    }
+
+    /**
+     * A signed-in request carries the token of a real ork_session row, so the base Controller's per-request check and the theme's
+     * logged-in branch (avatar menu, "Battle Games" entry) run for real, as do the logged-in Reports links of the park and kingdom pages.
+     */
+    public function testALoggedInViewerWithARealSessionGetsTheMenuTheNavEntryAndTheReportsLinks(): void
+    {
+        $A = (int) $this->o['A'];
+        $K = (int) $this->o['K'];
+        $routes = ['BattleGame/index', 'BattleGame/create', 'Attendance/park/' . $A, 'Park/profile/' . $A, 'Kingdom/profile/' . $K, 'Player/profile/' . $this->o['owner']];
+        $cases = [];
+        foreach (['signed out' => 0, 'owner' => $this->o['owner'], 'outsider' => $this->o['outsider']] as $vl => $uid) {
+            foreach ($routes as $r) {
+                $cases[] = ['label' => "$vl GET $r", 'route' => $r, 'uid' => $uid, 'view' => true];
+            }
+        }
+        $results = $this->runCases($cases, false);
+        // The Player page prints the word "Notice:" in its own copy, so the page-text diagnostic scan skips it; PHP warnings still count.
+        $this->assertAllSane(array_values(array_filter($results, static fn($r) => !str_contains($r['label'], 'Player/profile'))), 'page');
+        foreach ($results as $r) {
+            if (str_contains($r['label'], 'Player/profile')) {
+                $this->assertSame([], $r['warnings'], $r['label']);
+                $this->assertNull($r['fatal'], $r['label']);
+            }
+        }
+        $navEntry = "<i class='fas fa-chess-knight'></i> Battle Games";
+        $by = [];
+        foreach ($results as $r) {
+            $by[$r['label']] = $r;
+        }
+        foreach ($routes as $route) {
+            $out = (string) $by["signed out GET $route"]['body'];
+            if (!str_starts_with($route, 'BattleGame/create')) {   // the create page asks a signed-out viewer to log in instead
+                $this->has('nav-login-btn', $out, "signed out $route shows Login");
+            }
+            $this->lacks(false, 'nav-avatar-btn', $out, "signed out $route");
+            $this->lacks(false, $navEntry, $out, "signed out $route has no avatar menu");
+            foreach (['owner', 'outsider'] as $vl) {
+                $in = (string) $by["$vl GET $route"]['body'];
+                $this->has('nav-avatar-btn', $in, "$vl $route renders the logged-in theme (the real session validated)");
+                $this->has($navEntry, $in, "$vl $route has the Battle Games nav entry");
+                $this->has('BattleGame/index\'>', $in, "$vl $route links the library");
+            }
+        }
+        // Reports tab: the park and kingdom links appear for a signed-in viewer only; the library link is for everyone.
+        $park = (string) $by["owner GET Park/profile/$A"]['body'];
+        $this->has("BattleGame/index/Park/$A", $park, 'park page: park games link');
+        $this->has("BattleGame/fields&amp;scope=all&amp;park_id=$A", $park, 'park page: park fields link');
+        $kingdom = (string) $by["owner GET Kingdom/profile/$K"]['body'];
+        $this->has("BattleGame/index/Kingdom/$K", $kingdom, 'kingdom page: games link');
+        $this->has("BattleGame/fields&amp;scope=kingdom&amp;scope_kingdom_id=$K", $kingdom, 'kingdom page: fields link');
+        foreach ([["Park/profile/$A", "BattleGame/index/Park/$A"], ["Kingdom/profile/$K", "BattleGame/index/Kingdom/$K"]] as [$route, $link]) {
+            $out = (string) $by["signed out GET $route"]['body'];
+            $this->has('Battle Game Library', $out, "$route: the library link is public");
+            $this->lacks(false, $link, $out, "$route: the park/kingdom links need a login");
+        }
+        // The attendance panel is there for every viewer, and the links it loads come from the page, not from the session.
+        foreach (['signed out', 'owner', 'outsider'] as $vl) {
+            $this->has('bgl-suggest', (string) $by["$vl GET Attendance/park/$A"]['body'], "$vl attendance panel");
+        }
+    }
+
+    /** The base Controller's per-request check: a token that is unknown, expired or another user's ends the session with a redirect. */
+    public function testAStaleUnknownOrForeignSessionTokenIsRedirectedToLoginOnPagesAndAjax(): void
+    {
+        $owner = (int) $this->o['owner'];
+        $expired = $this->makeSession($owner, -60);
+        $foreign = $this->tokens[(int) $this->o['aMate']];
+        $unknown = md5('no such session');
+        $cases = [];
+        foreach (['expired' => $expired, 'unknown' => $unknown, 'another user' => $foreign, 'empty' => ''] as $label => $tok) {
+            foreach (['BattleGame/index' => true, 'BattleGameAjax/search' => false, 'BattleGameAjax/create' => false, 'BattleGameXAjax/hints' => false] as $route => $view) {
+                $cases[] = ['label' => "$label token $route", 'route' => $route, 'uid' => $owner, 'view' => $view, 'post' => $view ? [] : ['id' => $this->ids['game']],
+                    'session' => ['token' => $tok, 'user_name' => 'BGLTEST persona']];
+            }
+        }
+        $cases[] = ['label' => 'good token BattleGame/index', 'route' => 'BattleGame/index', 'uid' => $owner, 'view' => true];
+        $cases[] = ['label' => 'good token BattleGameAjax/search', 'route' => 'BattleGameAjax/search', 'uid' => $owner, 'post' => ['q' => 'x']];
+        foreach ($this->runCases($cases, false) as $r) {
+            if (str_starts_with($r['label'], 'good token')) {
+                $this->assertFalse($this->redirected($r), $r['label']);
+                continue;
+            }
+            $this->assertTrue($this->redirected($r), $r['label'] . ' ends the session with a redirect (http ' . $r['http'] . ', body ' . $r['body_len'] . ' bytes)');
+            $this->assertNull($r['fatal'], $r['label']);
+        }
+    }
+
+    // -----------------------------------------------------------------------
+    // Authorization expectations per action (review m-3)
+    // -----------------------------------------------------------------------
+
+    /** @return array{0: list<string>, 1: list<string>} the exempt (read-only) and the protected actions as "Controller/action" */
+    private function actionSplit(): array
+    {
+        $oldExempt = (new ReflectionClassConstant(Controller_BattleGameAjax::class, 'CSRF_EXEMPT'))->getValue();
+        $exempt = [];
+        $guarded = [];
+        foreach ($this->publicMethods(Controller_BattleGameAjax::class) as $a) {
+            if (in_array($a, $oldExempt, true)) {
+                $exempt[] = 'BattleGameAjax/' . $a;
+            } else {
+                $guarded[] = 'BattleGameAjax/' . $a;
+            }
+        }
+        foreach (array_keys(Controller_BattleGameXAjax::ACTIONS) as $a) {
+            if (in_array($a, Controller_BattleGameXAjax::CSRF_EXEMPT, true)) {
+                $exempt[] = 'BattleGameXAjax/' . $a;
+            } else {
+                $guarded[] = 'BattleGameXAjax/' . $a;
+            }
+        }
+        return [$exempt, $guarded];
+    }
+
+    /** @return array<string, string> table => CHECKSUM of every battle game table */
+    private function bglChecksums(): array
+    {
+        $out = [];
+        foreach ($this->pdo->query("SHOW TABLES LIKE '" . DB_PREFIX . "battlegame%'")->fetchAll(PDO::FETCH_COLUMN) as $t) {
+            $out[$t] = (string) $this->pdo->query("CHECKSUM TABLE `$t`")->fetch(PDO::FETCH_NUM)[1];
+        }
+        ksort($out);
+        return $out;
+    }
+
+    /**
+     * Signed out, a protected action answers status 5; signed in with no token or a wrong one it answers 3 (and changes nothing). A new
+     * action that skips requireLogin() or the CSRF gate fails here.
+     */
+    public function testEveryProtectedActionAnswersSignedOutWith5AndATokenlessOrWrongTokenCallWith3(): void
+    {
+        [, $guarded] = $this->actionSplit();
+        $this->assertGreaterThan(40, count($guarded));
+        $owner = (int) $this->o['owner'];
+        $cases = [];
+        foreach ($guarded as $route) {
+            [$ctl, $a] = explode('/', $route);
+            $cases[] = ['label' => "signed out $route", 'route' => $route, 'uid' => 0, 'post' => $this->postFor($ctl, $a, 0), 'header' => ''];
+            $cases[] = ['label' => "signed out with a token $route", 'route' => $route, 'uid' => 0, 'post' => $this->postFor($ctl, $a, 0), 'header' => self::CSRF];
+            $cases[] = ['label' => "no token $route", 'route' => $route, 'uid' => $owner, 'post' => $this->postFor($ctl, $a, $owner), 'header' => ''];
+            $cases[] = ['label' => "wrong token $route", 'route' => $route, 'uid' => $owner, 'post' => $this->postFor($ctl, $a, $owner), 'header' => str_repeat('d', 64)];
+        }
+        $before = $this->bglChecksums();
+        $results = $this->runCases($cases, false);
+        $this->assertSame($before, $this->bglChecksums(), 'a refused call writes nothing');
+        $want = ['signed out ' => 5, 'no token ' => 3, 'wrong token ' => 3];
+        foreach ($results as $r) {
+            $j = json_decode((string) $r['body'], true);
+            $status = str_starts_with($r['label'], 'signed out with a token ') ? 5 : null;
+            foreach ($want as $prefix => $w) {
+                if ($status === null && str_starts_with($r['label'], $prefix)) {
+                    $status = $w;
+                }
+            }
+            $this->assertSame($status, $j['status'] ?? null, $r['label'] . ' ' . substr((string) $r['body'], 0, 120));
+        }
+    }
+
+    /** A read-only (CSRF-exempt) action needs no token, and still writes no battle game table, for any viewer. */
+    public function testEveryReadOnlyActionWritesNoTableForAnyViewerWithOrWithoutAToken(): void
+    {
+        [$exempt] = $this->actionSplit();
+        $this->assertGreaterThan(15, count($exempt));
+        $cases = [];
+        foreach (['signed out' => 0, 'player' => $this->o['aMate'], 'owner' => $this->o['owner'], 'outsider' => $this->o['outsider']] as $vl => $uid) {
+            foreach ($exempt as $route) {
+                [$ctl, $a] = explode('/', $route);
+                $cases[] = ['label' => "$vl $route", 'route' => $route, 'uid' => $uid, 'post' => $this->postFor($ctl, $a, $uid), 'header' => ''];
+            }
+        }
+        $before = $this->bglChecksums();
+        $results = $this->runCases($cases, false);
+        $this->assertSame($before, $this->bglChecksums(), 'a read-only action changed a battle game table');
+        $this->assertAllSane($results, 'ajax');
+        foreach ($results as $r) {
+            $j = json_decode((string) $r['body'], true);
+            $this->assertNotSame(true, $j["csrf"] ?? false, $r['label'] . ': no token needed');
+        }
+    }
+
+    // -----------------------------------------------------------------------
+    // The kill switch (review m-4)
+    // -----------------------------------------------------------------------
+
+    /** BGL_ENABLED false (BGL_LIB_OFF=1; every addition still on): no action answers, no page shows the library, no other page mentions it. */
+    public function testWithTheLibraryOffNothingIsReachableAndNoOtherPageMentionsIt(): void
+    {
+        $env = ['BGL_LIB_OFF' => '1'];
+        $results = array_merge($this->runCases($this->ajaxCases(false), false, $env), $this->runCases($this->ajaxCases(true), false, $env));
+        $this->assertGreaterThan(400, count($results));
+        $this->assertAllSane($results, 'ajax');
+        foreach ($results as $r) {
+            if (preg_match('/^(owner|signed out|admin|player|outsider|officer) (BattleGame(X?)Ajax\/\w+)$/', $r['label'])) {
+                $this->assertSame(['status' => 1, 'error' => 'Not available.'], json_decode((string) $r['body'], true), $r['label']);
+            }
+        }
+        foreach ($results as $r) {
+            $this->assertSame(['status' => 1, 'error' => 'Not available.'], json_decode((string) $r['body'], true), $r['label'] . ': every variant, token or not');
+        }
+
+        $pages = $this->runCases($this->pageCases(), false, $env);
+        $this->assertAllSane($pages, 'page');
+        $this->assertGreaterThan(200, count($pages));
+        foreach ($pages as $r) {
+            $body = (string) $r['body'];
+            if (preg_match('#GET (missing )?BattleGame(X)?/#', $r['label'])) {
+                $this->lacks(false, 'BglConfig', $body, $r['label']);
+                $this->assertSame(0, preg_match('#<script[^>]*battlegame#i', $body), $r['label'] . ' loads no battle game script');
+                $this->assertTrue($r['body_len'] === 0 || preg_match('/not available|not found/i', $body) === 1, $r['label'] . ' says the library is not available');
+            } else {
+                // Attendance, Park, Kingdom: not a trace of the library in the page.
+                foreach (['BattleGame/', 'bgl-suggest', 'battlegame', 'Battle Game'] as $needle) {
+                    $this->lacks(true, $needle, $body, $r['label'] . ' mentions ' . $needle);
+                }
+            }
+        }
+        // The logged-in menu still renders (the real session), without the nav entry.
+        $A = (int) $this->o['A'];
+        $nav = $this->runCases([['label' => 'owner nav off', 'route' => 'Player/profile/' . $this->o['owner'], 'uid' => $this->o['owner'], 'view' => true]], false, $env)[0];
+        $this->has('nav-avatar-btn', (string) $nav['body'], 'logged-in menu with the library off');
+        $this->lacks(false, 'Battle Games', (string) $nav['body'], 'no nav entry with the library off');
     }
 
     /** The three checks of review blocker B1, through the real constructor. */
