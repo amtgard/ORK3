@@ -88,7 +88,7 @@ final class BattleGameCatalogTest extends TestCase
     public function testEveryLabelNonEmpty(): void
     {
         foreach (BattleGameCatalog::forClient() as $name => $value) {
-            if ($name === 'unset' || !is_array($value) || in_array($name, ['MODE_ALL', 'LIMITS', 'CORE_FIELDS', 'CORE_ORDERED_PAIRS', 'CHILD_LISTS', 'SET_LISTS', 'MODE_DEFAULTS', 'MODE_GROUPS', 'TRISTATE_ORDER', 'REFRESH_VALUE_UNITS', 'VISIBILITY_RANK', 'WIN_TARGET_METRICS', 'OBJECTIVE_TYPES', 'TEAM_COLORS', 'FIELD_ELEMENT_TYPES', 'SITE_RULES', 'MAP_SHAPES_AREA', 'map'], true)) {
+            if ($name === 'unset' || !is_array($value) || in_array($name, ['MODE_ALL', 'LIMITS', 'CORE_FIELDS', 'CORE_ORDERED_PAIRS', 'CHILD_LISTS', 'SET_LISTS', 'MODE_DEFAULTS', 'MODE_GROUPS', 'TRISTATE_ORDER', 'REFRESH_VALUE_UNITS', 'VISIBILITY_RANK', 'WIN_TARGET_METRICS', 'OBJECTIVE_TYPES', 'TEAM_COLORS', 'FIELD_ELEMENT_TYPES', 'LAYOUT_ELEMENT_TYPES', 'OBJECTIVE_MARKER', 'ZONE_LAYOUT_TYPE', 'SITE_RULE_CHECKS', 'SITE_RULES', 'MAP_SHAPES_AREA', 'map'], true)) {
                 continue;
             }
             foreach ($value as $k => $label) {
@@ -604,6 +604,76 @@ final class BattleGameCatalogTest extends TestCase
             json_encode(BattleGameCatalog::mapCatalog()),
             'Regenerate with php tools/battlegame/dump-map-catalog.php > tests/fixtures/battlegame-maps/catalog-map.json'
         );
+    }
+
+    // ----- Phase 6: layouts -----------------------------------------------------------------------
+
+    public function testLayoutTypesKeysShapesAndReferencesAreKnown(): void
+    {
+        $this->assertSame(['zones', 'structures', 'markers'], array_keys(BattleGameCatalog::LAYOUT_ELEMENT_TYPES));
+        foreach (BattleGameCatalog::LAYOUT_ELEMENT_TYPES as $layer => $types) {
+            foreach ($types as $key => [$label, $shapes, $refs]) {
+                $this->assertLessThanOrEqual(24, strlen($key), $key);
+                $this->assertNotSame('', $label);
+                $this->assertNotSame([], $shapes, $key);
+                foreach ($shapes as $s) {
+                    $this->assertContains($s, ['cells', 'rect', 'line', 'polygon', 'point'], $key);
+                }
+                foreach ($refs as $r) {
+                    $this->assertContains($r, ['team', 'objective', 'zone', 'seq'], $key);
+                }
+                if ($layer === 'zones') {
+                    $this->assertSame([], array_diff($shapes, BattleGameCatalog::MAP_SHAPES_AREA), 'zones are areas');
+                }
+            }
+        }
+    }
+
+    public function testObjectiveMarkerAndZoneLayoutTypeResolve(): void
+    {
+        foreach (BattleGameCatalog::OBJECTIVE_MARKER as $objective => $marker) {
+            $this->assertArrayHasKey($objective, BattleGameCatalog::OBJECTIVE_TYPES);
+            $this->assertArrayHasKey($marker, BattleGameCatalog::LAYOUT_ELEMENT_TYPES['markers']);
+        }
+        foreach (BattleGameCatalog::OBJECTIVE_TYPES as $key => $def) {
+            // The objective's own default map marker (README 7) is one a layout can hold.
+            $this->assertArrayHasKey(BattleGameCatalog::OBJECTIVE_MARKER[$key] ?? 'objective', BattleGameCatalog::LAYOUT_ELEMENT_TYPES['markers'], $key);
+        }
+        foreach (BattleGameCatalog::ZONE_LAYOUT_TYPE as $kind => $type) {
+            $this->assertArrayHasKey($kind, BattleGameCatalog::ZONE_KINDS);
+            $this->assertTrue(isset(BattleGameCatalog::LAYOUT_ELEMENT_TYPES['zones'][$type]) || isset(BattleGameCatalog::LAYOUT_ELEMENT_TYPES['markers'][$type]), $type);
+        }
+    }
+
+    public function testTeamColoursKeepPhaseOnesKeysAndCarryAGlyph(): void
+    {
+        $this->assertSame(['red', 'blue', 'green', 'yellow', 'orange', 'sky', 'purple', 'black'], array_keys(BattleGameCatalog::TEAM_COLORS));
+        $glyphs = [];
+        foreach (BattleGameCatalog::TEAM_COLORS as $key => $c) {
+            $this->assertMatchesRegularExpression('/^#[0-9A-F]{6}$/', $c['light'], $key);
+            $this->assertMatchesRegularExpression('/^#[0-9A-F]{6}$/', $c['dark'], $key);
+            $this->assertContains($c['shape'], ['circle', 'square', 'triangle', 'diamond', 'pentagon', 'hexagon', 'star', 'cross'], $key);
+            $glyphs[$c['shape']] = true;
+        }
+        $this->assertCount(8, $glyphs, 'colour is never the only signal');
+        $map = BattleGameCatalog::mapCatalog();
+        $this->assertSame(array_keys(BattleGameCatalog::TEAM_COLORS), array_keys($map['team_colors']));
+    }
+
+    public function testSiteRuleChecksUseKnownRulesAndLayoutLimitsExist(): void
+    {
+        foreach (BattleGameCatalog::SITE_RULE_CHECKS as $rule => $switches) {
+            $this->assertArrayHasKey($rule, BattleGameCatalog::SITE_RULES);
+            $this->assertNotSame([], $switches);
+        }
+        foreach (['layouts_per_game', 'warn_spawn_ft', 'warn_spawn_enemy_ft', 'warn_imbalance_pct', 'warn_density_sqft', 'ring_ft_max', 'seq_max', 'field_rule_batch', 'layout_name'] as $k) {
+            $this->assertGreaterThan(0, BattleGameCatalog::LIMITS[$k], $k);
+        }
+        $this->assertSame(6, BattleGameCatalog::LIMITS['layouts_per_game']);
+        $map = BattleGameCatalog::mapCatalog();
+        foreach (['layout_types', 'objective_marker', 'zone_layout_type', 'team_colors', 'site_rule_checks'] as $k) {
+            $this->assertArrayHasKey($k, $map);
+        }
     }
 
     public function testSiteRuleKeysFitColumn(): void

@@ -344,6 +344,10 @@ final class BattleGameCatalog
         'field_change_note' => 200,
         // Review m2 (phase 5): a refusal lists at most this many problems, then one `too_many_errors`.
         'map_errors_max' => 50,
+        // Phase 6 (layouts).
+        'layouts_per_game' => 6, 'warn_spawn_ft' => 50, 'warn_spawn_enemy_ft' => 20, 'warn_imbalance_pct' => 20,
+        'warn_density_sqft' => 100, 'ring_ft_max' => 300, 'seq_max' => 99, 'field_rule_batch' => 500,
+        'layout_name' => 80,
     ];
 
     // ----- Field bases and the map editor (phase 5) --------------------------
@@ -377,6 +381,48 @@ final class BattleGameCatalog
             'context_area' => ['Context area',  ['cells', 'rect', 'polygon']],
             'other'        => ['Other',         ['point', 'line', 'cells', 'rect', 'polygon']],
         ],
+    ];
+
+    /** Layout document layers => type => [label, allowed shape kinds, references: subset of team|objective|zone|seq]. */
+    public const LAYOUT_ELEMENT_TYPES = [
+        'zones' => [
+            'out_of_bounds' => ['Out of bounds', ['cells', 'rect', 'polygon'], ['zone']],
+            'safe_zone'     => ['Safe zone', ['cells', 'rect', 'polygon'], ['zone', 'team']],
+            'dead_zone'     => ['Dead zone / Nirvana', ['cells', 'rect', 'polygon'], ['zone', 'team']],
+            'game_zone'     => ['Game zone', ['cells', 'rect', 'polygon'], ['zone', 'team']],
+            'rough'         => ['Rough ground', ['cells', 'rect', 'polygon'], ['zone']],
+            'water'         => ['Water', ['cells', 'rect', 'polygon'], ['zone']],
+            'woods'         => ['Woods', ['cells', 'rect', 'polygon'], ['zone']],
+            'hill'          => ['Hill', ['cells', 'rect', 'polygon'], ['zone']],
+        ],
+        'structures' => [
+            'wall'      => ['Wall', ['line'], []],
+            'boundary'  => ['Boundary', ['line', 'polygon'], []],
+            'gate'      => ['Gate', ['point', 'line'], []],
+            'barricade' => ['Barricade', ['line'], []],
+        ],
+        'markers' => [
+            'team_start'    => ['Team start', ['point'], ['team', 'seq']],
+            'spawn'         => ['Spawn', ['point'], ['team', 'seq']],
+            'respawn'       => ['Respawn', ['point'], ['team', 'seq']],
+            'base'          => ['Base', ['point', 'rect'], ['team', 'zone', 'seq']],
+            'flag'          => ['Flag', ['point'], ['objective', 'team', 'seq']],
+            'capture_point' => ['Capture point', ['point', 'rect'], ['objective', 'team', 'seq']],
+            'objective'     => ['Objective', ['point', 'rect'], ['objective', 'team', 'seq']],
+            'item'          => ['Item', ['point'], ['objective', 'seq']],
+            'reeve'         => ['Reeve', ['point'], ['seq']],
+            'monster_start' => ['Monster start', ['point'], ['team', 'seq']],
+        ],
+    ];
+    /** Objective type => the marker the palette offers (spec 7.6). Types not listed use 'objective'. */
+    public const OBJECTIVE_MARKER = ['capture_flag' => 'flag', 'control_points' => 'capture_point', 'timed_hold' => 'capture_point', 'strike_target' => 'objective'];
+    /** Zone row kind => the zones-layer type the palette offers; every other kind is 'game_zone' (the 'base' kind also offers the base marker). */
+    public const ZONE_LAYOUT_TYPE = ['base' => 'base', 'nirvana' => 'dead_zone', 'jail' => 'dead_zone', 'holy_ground' => 'safe_zone', 'swamp' => 'rough', 'water' => 'water'];
+    /** Site rule => the game switches it is checked against (spec 12.3). `props.structure` is the structure props. */
+    public const SITE_RULE_CHECKS = [
+        'no_projectiles' => ['projectiles'], 'no_thrown' => ['spell_balls', 'projectiles'], 'no_siege' => ['siege'],
+        'no_stakes' => ['anchored_props'], 'no_structures' => ['props.structure'], 'max_players' => ['total_min', 'total_max'],
+        'hard_surface' => ['running_heavy', 'intensity'], 'shared_space' => ['running_heavy', 'intensity'],
     ];
 
     /** Site rules (spec 12.2): key => [label, level: hard|soft|info, value: none|int|text]. */
@@ -1573,12 +1619,27 @@ final class BattleGameCatalog
             $rules[$key] = ['label' => $label, 'level' => $level, 'value' => $value];
         }
         $limitKeys = ['map_doc_bytes', 'map_depth', 'grid_min', 'grid_max', 'map_elements', 'map_labels', 'map_nogo',
-            'map_annotations', 'map_runs', 'map_points', 'label_margin', 'text_name', 'text_note', 'text_label', 'map_errors_max'];
+            'map_annotations', 'map_runs', 'map_points', 'label_margin', 'text_name', 'text_note', 'text_label', 'map_errors_max',
+            'layouts_per_game', 'warn_spawn_ft', 'warn_spawn_enemy_ft', 'warn_imbalance_pct', 'warn_density_sqft', 'ring_ft_max', 'seq_max', 'layout_name'];
         $limits = [];
         foreach ($limitKeys as $k) {
             $limits[$k] = self::LIMITS[$k];
         }
-        return ['cell_ft' => self::CELL_FT, 'field_types' => $types, 'site_rules' => $rules, 'limits' => $limits];
+        $layoutTypes = [];
+        foreach (self::LAYOUT_ELEMENT_TYPES as $layer => $list) {
+            foreach ($list as $key => [$label, $shapes, $refs]) {
+                $layoutTypes[$layer][$key] = ['label' => $label, 'shapes' => $shapes, 'refs' => $refs];
+            }
+        }
+        $colors = [];
+        foreach (self::TEAM_COLORS as $key => $c) {
+            $colors[$key] = ['label' => $c['label'], 'light' => $c['light'], 'dark' => $c['dark'], 'shape' => $c['shape']];
+        }
+        return [
+            'cell_ft' => self::CELL_FT, 'field_types' => $types, 'site_rules' => $rules, 'limits' => $limits,
+            'layout_types' => $layoutTypes, 'objective_marker' => self::OBJECTIVE_MARKER, 'zone_layout_type' => self::ZONE_LAYOUT_TYPE,
+            'team_colors' => $colors, 'site_rule_checks' => self::SITE_RULE_CHECKS,
+        ];
     }
 
     /** What BglConfig.catalog gets: every constant as plain arrays, plus 'unset' => 'Not stated' and the 'map' catalogue. */

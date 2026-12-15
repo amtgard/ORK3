@@ -133,6 +133,7 @@
     "2026-11-30-court-note-people.sql": { "class": "S", "render": "full", "notes": "ork_court_note_person: the players a court note is about (court_note_id, mundane_id, sort_order); CREATE TABLE IF NOT EXISTS, DDL only, idempotent" },
     "2026-12-14-battle-game-library.sql": { "class": "S", "render": "full", "notes": "Battle game library: 16 new tables (games, child rows, saves, activity). CREATE TABLE IF NOT EXISTS; idempotent." },
     "2026-12-14b-battle-game-fields.sql": { "class": "S", "render": "full", "notes": "Battle game field bases: ork_battlegame_field, _field_version, _field_rule; CREATE TABLE IF NOT EXISTS, DDL only, idempotent" },
-    "2026-12-15-battle-game-field-rev.sql": { "class": "S", "render": "full", "notes": "Battle game field bases: ork_battlegame_field.rev revision counter for the drawing stale check; ADD COLUMN IF NOT EXISTS, DDL only, idempotent" }
+    "2026-12-15-battle-game-field-rev.sql": { "class": "S", "render": "full", "notes": "Battle game field bases: ork_battlegame_field.rev revision counter for the drawing stale check; ADD COLUMN IF NOT EXISTS, DDL only, idempotent" },
+    "2026-12-15b-battle-game-layouts.sql": { "class": "S", "render": "full", "notes": "Battle game layouts on field bases and the per-game site-rule roll-up; CREATE TABLE IF NOT EXISTS, DDL only, idempotent" }
   }
 }
