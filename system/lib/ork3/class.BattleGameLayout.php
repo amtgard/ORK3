@@ -99,6 +99,34 @@ class BattleGameLayout
         return $this->ok(['Layouts' => $out]);
     }
 
+    /**
+     * What the layout editor needs besides the layout itself: the game's suitability switches and props, the site's name and
+     * rules, the current conflicts and the acks still valid. Owner only (the caller checks); null when the layout is missing.
+     *
+     * @return array{suitability: array, props: array, players_max: ?int, site: array{name: ?string, rules: array}, conflicts: array, acks: array}|null
+     */
+    public function editorContext(int $layoutId): ?array
+    {
+        $row = $this->getRow($layoutId);
+        if ($row === null) {
+            return null;
+        }
+        $ctx = $this->gameContext((int) $row['battlegame_id']);
+        $ev  = $this->evaluate($row, $ctx);
+        $fit = $ctx['fit'];
+        $props = $fit['props'];
+        unset($fit['props']);
+        $name = null;
+        if ($row['base_field_id'] !== null) {
+            $fr = $this->field()->getRow((int) $row['base_field_id']);
+            $name = $fr === null ? null : (string) $fr['name'];
+        }
+        return [
+            'suitability' => $fit, 'props' => $props, 'players_max' => $ctx['game']['players_max'],
+            'site' => ['name' => $name, 'rules' => $ev['rules']], 'conflicts' => $ev['conflicts'], 'acks' => $ev['acks'],
+        ];
+    }
+
     /** [switch => number of layouts on sites whose rules restrict it] for the game form's side notes (spec 12.3). */
     public function siteNotesForGame(int $gameId): array
     {

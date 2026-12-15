@@ -201,10 +201,76 @@ class Model_BattleGame extends Model
     // -----------------------------------------------------------------------
 
     private ?BattleGameField $fieldDomain = null;
+    private ?BattleGameLayout $layoutDomain = null;
 
     private function fields(): BattleGameField
     {
         return $this->fieldDomain ??= new BattleGameField();
+    }
+
+    private function layouts(): BattleGameLayout
+    {
+        return $this->layoutDomain ??= new BattleGameLayout();
+    }
+
+    public function layout_list(int $gameId, int $uid, ?string $slug = null): array
+    {
+        return $this->layouts()->listForGame($gameId, $this->viewer($uid, $slug));
+    }
+
+    public function layout_create(int $gameId, int $uid, string $name, string $kind, ?int $baseFieldId, ?array $grid, ?int $variantId): array
+    {
+        return $this->layouts()->create($gameId, $uid, $name, $kind, $baseFieldId, $grid, $variantId);
+    }
+
+    public function layout_save(int $id, int $uid, string $rawDoc, int $loadedRev): array
+    {
+        return $this->layouts()->saveDoc($id, $uid, $rawDoc, $loadedRev);
+    }
+
+    public function layout_rebase_preview(int $id, int $uid, int $version): array
+    {
+        return $this->layouts()->previewRebase($id, $uid, $version);
+    }
+
+    public function layout_rebase(int $id, int $uid, int $version, string $rawDoc, int $loadedRev): array
+    {
+        return $this->layouts()->rebase($id, $uid, $version, $rawDoc, $loadedRev);
+    }
+
+    public function layout_dismiss_rebase(int $id, int $uid): array
+    {
+        return $this->layouts()->dismissRebase($id, $uid);
+    }
+
+    public function layout_rename(int $id, int $uid, string $name): array
+    {
+        return $this->layouts()->rename($id, $uid, $name);
+    }
+
+    public function layout_reorder(int $gameId, int $uid, array $ids): array
+    {
+        return $this->layouts()->reorder($gameId, $uid, $ids);
+    }
+
+    public function layout_delete(int $id, int $uid): array
+    {
+        return $this->layouts()->delete($id, $uid);
+    }
+
+    public function layout_ack(int $id, int $uid, string $rule, bool $on): array
+    {
+        return $this->layouts()->ack($id, $uid, $rule, $on);
+    }
+
+    public function layout_context(int $id): ?array
+    {
+        return $this->layouts()->editorContext($id);
+    }
+
+    public function layout_row(int $id): ?array
+    {
+        return $this->layouts()->getRow($id);
     }
 
     public function field_get_row(int $id): ?array

@@ -432,6 +432,67 @@ class Controller_BattleGame extends Controller
         $this->data['BglConfig'] = $config;
     }
 
+    // -----------------------------------------------------------------------
+    // Layouts (phase 6)
+    // -----------------------------------------------------------------------
+
+    /** BattleGame/layout/{layoutId}: the layout editor. The game's owner only; anyone else gets the same "not found". */
+    public function layout($p = null)
+    {
+        $this->template = 'BattleGame_map.tpl';
+        $this->data['no_index'] = true;
+        $this->setPageTitle('Layout Editor');
+        if ($this->disabled()) {
+            return;
+        }
+        $id = self::idParam($p);
+        if (!$this->require_login('BattleGame/layout/' . $id)) {
+            return;
+        }
+        $uid = $this->uid();
+        $row = $this->BattleGame->layout_row($id);
+        $r   = $row === null ? ['Status' => 1] : $this->BattleGame->get((int) $row['battlegame_id'], $uid);
+        if ($row === null || (int) $r['Status'] !== 0 || empty($r['Game']['can_edit'])) {
+            $this->data['Error'] = 'Layout not found.';
+            return;
+        }
+        $game = $r['Game'];
+        $list = $this->BattleGame->layout_list((int) $row['battlegame_id'], $uid);
+        $entry = null;
+        foreach ($list['Layouts'] ?? [] as $l) {
+            if ($l['id'] === $id) {
+                $entry = $l;
+            }
+        }
+        $ctx = $this->BattleGame->layout_context($id);
+        if ($entry === null || $ctx === null) {
+            $this->data['Error'] = 'Layout not found.';
+            return;
+        }
+        $teams = [];
+        foreach ($game['teams'] as $i => $t) {
+            $teams[] = ['id' => $t['id'], 'name' => $t['name'], 'color' => $t['color'] ?? '', 'sort' => $i];
+        }
+        $objectives = [];
+        foreach ($game['objectives'] as $i => $o) {
+            $objectives[] = ['id' => $o['id'], 'type' => $o['type'], 'label' => $o['label'] ?? '', 'sort' => $i, 'team_id' => $o['team_id'] ?? null];
+        }
+        $zones = [];
+        foreach ($game['zones'] as $z) {
+            $zones[] = ['id' => $z['id'], 'kind' => $z['kind'], 'name' => $z['name'], 'team_id' => $z['team_id'] ?? null];
+        }
+        $this->setPageTitle('Layout: ' . (string) $entry['name']);
+        $this->data['BglConfig'] = [
+            'uir' => UIR, 'csrf' => $this->data['BattleGameCsrf'] ?? '', 'catalog' => $this->BattleGame->catalog(),
+            'mode' => 'layout', 'layout' => $entry,
+            'game' => [
+                'id' => $game['id'], 'title' => (string) $game['core']['title'], 'teams' => $teams, 'objectives' => $objectives, 'zones' => $zones,
+                'players_max' => $ctx['players_max'], 'suitability' => $ctx['suitability'], 'props' => $ctx['props'],
+            ],
+            'site' => $ctx['site'], 'conflicts' => $ctx['conflicts'], 'persona' => $this->BattleGame->persona($uid), 'uid' => $uid,
+        ];
+    }
+
     /** The window.BglConfig of the form page. */
     private function formConfig(int $uid, ?array $game): array
     {

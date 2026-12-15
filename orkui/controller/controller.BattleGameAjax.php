@@ -15,7 +15,7 @@
 class Controller_BattleGameAjax extends Controller
 {
     /** Read-only actions, exempt from the CSRF check. BattleGamePureTest pins this list. */
-    private const CSRF_EXEMPT = ['get', 'preview_md', 'search', 'tags', 'activity', 'field_list', 'field_get', 'field_owners'];
+    private const CSRF_EXEMPT = ['get', 'preview_md', 'search', 'tags', 'activity', 'field_list', 'field_get', 'field_owners', 'layout_list', 'layout_rebase_preview'];
 
     public function __construct($call = null, $id = null)
     {
@@ -615,5 +615,145 @@ class Controller_BattleGameAjax extends Controller
     {
         $uid = $this->requireLogin();
         $this->jsonOut($this->wireFromDomain($this->BattleGame->field_delete((int) ($_POST['id'] ?? 0), $uid)));
+    }
+
+    // -----------------------------------------------------------------------
+    // Layouts (phase 6)
+    // -----------------------------------------------------------------------
+
+    /** POST game_id or slug. Read-only: the layouts of a game the caller may view (a slug opens it through its share link). */
+    public function layout_list($p = null)
+    {
+        $this->jsonOut($this->layoutListBody());
+    }
+
+    private function layoutListBody(): array
+    {
+        $id   = (int) ($_POST['game_id'] ?? 0);
+        $slug = null;
+        $raw  = $_POST['slug'] ?? null;
+        if (is_string($raw) && $raw !== '') {
+            $row = $this->BattleGame->get_by_slug($raw);
+            if ($row === null) {
+                return ['status' => 1, 'error' => 'Game not found.'];
+            }
+            $id   = (int) $row['battlegame_id'];
+            $slug = $raw;
+        }
+        return $this->wireFromDomain($this->BattleGame->layout_list($id, $this->sessionUid(), $slug));
+    }
+
+    /** POST game_id, name, kind, base_field_id?, grid? (JSON {w, h}), variant_id?. */
+    public function layout_create($p = null)
+    {
+        $uid = $this->requireLogin();
+        $this->jsonOut($this->layoutCreateBody($uid));
+    }
+
+    private function layoutCreateBody(int $uid): array
+    {
+        [$grid, $bad] = $this->jsonListOrError('grid', 256);
+        if ($bad !== null) {
+            return $bad;
+        }
+        $base    = isset($_POST['base_field_id']) && $_POST['base_field_id'] !== '' ? (int) $_POST['base_field_id'] : null;
+        $variant = isset($_POST['variant_id']) && $_POST['variant_id'] !== '' ? (int) $_POST['variant_id'] : null;
+        $name    = is_string($_POST['name'] ?? null) ? $_POST['name'] : '';
+        $kind    = is_string($_POST['kind'] ?? null) ? $_POST['kind'] : 'site';
+        return $this->wireFromDomain($this->BattleGame->layout_create((int) ($_POST['game_id'] ?? 0), $uid, $name, $kind, $base, $grid ?: null, $variant));
+    }
+
+    /** POST id, rev, doc (JSON string). */
+    public function layout_save($p = null)
+    {
+        $this->jsonOut($this->layoutSaveBody($this->requireLogin()));
+    }
+
+    private function layoutSaveBody(int $uid): array
+    {
+        [$doc, $bad] = $this->docOrError();
+        return $bad ?? $this->wireFromDomain($this->BattleGame->layout_save((int) ($_POST['id'] ?? 0), $uid, $doc, (int) ($_POST['rev'] ?? 0)));
+    }
+
+    /** POST id, version. Writes nothing; no CSRF token needed. */
+    public function layout_rebase_preview($p = null)
+    {
+        $this->jsonOut($this->layoutRebasePreviewBody($this->requireLogin()));
+    }
+
+    private function layoutRebasePreviewBody(int $uid): array
+    {
+        return $this->wireFromDomain($this->BattleGame->layout_rebase_preview((int) ($_POST['id'] ?? 0), $uid, (int) ($_POST['version'] ?? 0)));
+    }
+
+    /** POST id, version, rev, doc (JSON string). */
+    public function layout_rebase($p = null)
+    {
+        $this->jsonOut($this->layoutRebaseBody($this->requireLogin()));
+    }
+
+    private function layoutRebaseBody(int $uid): array
+    {
+        [$doc, $bad] = $this->docOrError();
+        return $bad ?? $this->wireFromDomain($this->BattleGame->layout_rebase((int) ($_POST['id'] ?? 0), $uid, (int) ($_POST['version'] ?? 0), $doc, (int) ($_POST['rev'] ?? 0)));
+    }
+
+    /** POST id. */
+    public function layout_dismiss_rebase($p = null)
+    {
+        $this->jsonOut($this->layoutDismissRebaseBody($this->requireLogin()));
+    }
+
+    private function layoutDismissRebaseBody(int $uid): array
+    {
+        return $this->wireFromDomain($this->BattleGame->layout_dismiss_rebase((int) ($_POST['id'] ?? 0), $uid));
+    }
+
+    /** POST id, name. */
+    public function layout_rename($p = null)
+    {
+        $this->jsonOut($this->layoutRenameBody($this->requireLogin()));
+    }
+
+    private function layoutRenameBody(int $uid): array
+    {
+        $name = is_string($_POST['name'] ?? null) ? $_POST['name'] : '';
+        return $this->wireFromDomain($this->BattleGame->layout_rename((int) ($_POST['id'] ?? 0), $uid, $name));
+    }
+
+    /** POST game_id, ids (JSON list of layout ids). */
+    public function layout_reorder($p = null)
+    {
+        $this->jsonOut($this->layoutReorderBody($this->requireLogin()));
+    }
+
+    private function layoutReorderBody(int $uid): array
+    {
+        [$ids, $bad] = $this->jsonListOrError('ids', 1024);
+        return $bad ?? $this->wireFromDomain($this->BattleGame->layout_reorder((int) ($_POST['game_id'] ?? 0), $uid, $ids));
+    }
+
+    /** POST id. */
+    public function layout_delete($p = null)
+    {
+        $this->jsonOut($this->layoutDeleteBody($this->requireLogin()));
+    }
+
+    private function layoutDeleteBody(int $uid): array
+    {
+        return $this->wireFromDomain($this->BattleGame->layout_delete((int) ($_POST['id'] ?? 0), $uid));
+    }
+
+    /** POST id, rule, ack (0|1). */
+    public function layout_ack($p = null)
+    {
+        $this->jsonOut($this->layoutAckBody($this->requireLogin()));
+    }
+
+    private function layoutAckBody(int $uid): array
+    {
+        $rule = is_string($_POST['rule'] ?? null) ? $_POST['rule'] : '';
+        $on   = ($_POST['ack'] ?? '0') === '1' || ($_POST['ack'] ?? false) === 1;
+        return $this->wireFromDomain($this->BattleGame->layout_ack((int) ($_POST['id'] ?? 0), $uid, $rule, $on));
     }
 }
