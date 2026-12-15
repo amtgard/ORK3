@@ -36,6 +36,32 @@ for (const f of files) {
   });
 }
 
+let usedLayouts = 0;
+const baseOf = (name) => (name ? C.validateField(JSON.parse(fs.readFileSync(path.join(dir, name + '.json'), 'utf8')).doc).clean : null);
+for (const f of files) {
+  const fx = JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8'));
+  if (fx.kind !== 'layout') continue;
+  usedLayouts++;
+  test('layout fixture ' + f.replace('.json', ''), () => {
+    const want = fx.expect.errors.slice().sort();
+    const d = C.decode(raw(fx));
+    assert.ok(d.ok, fx.name);
+    const base = baseOf(fx.base);
+    const r = C.validateLayout(d.doc, base, fx.refs);
+    assert.deepEqual(fmt(r.errors), want, fx.name);
+    if (r.errors.length) { assert.equal(r.clean, null); return; }
+    for (const [k, v] of Object.entries(fx.expect.summary || {})) assert.equal(r.summary[k], v, k + ' in ' + fx.name);
+    const again = C.validateLayout(JSON.parse(JSON.stringify(r.clean)), base, fx.refs);
+    assert.deepEqual(again.errors, []);
+    assert.deepEqual(again.clean, r.clean);
+    if (fx.game) {
+      const roles = C.layoutRoles(r.clean, base);
+      assert.deepEqual(fmt(C.layoutWarnings(r.clean, roles, fx.game)), fx.expect.warnings.slice().sort(), fx.name);
+    }
+  });
+}
+test('there are at least 30 layout fixtures', () => assert.ok(usedLayouts >= 30, 'found ' + usedLayouts));
+
 test('there are at least 24 field fixtures', () => assert.ok(used >= 24, 'found ' + used));
 
 test('clean drops unknown keys and is idempotent', () => {

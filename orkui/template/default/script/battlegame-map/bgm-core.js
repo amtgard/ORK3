@@ -374,8 +374,8 @@
         return out;
     }
 
-    function cleanElement(el, layer, path, w, h, errs) {
-        var types = cat().field_types[layer];
+    function cleanElement(el, layer, path, w, h, errs, typeTable) {
+        var types = typeTable || cat().field_types[layer];
         var type = el.type;
         if (typeof type !== 'string' || !has(types, type)) { errs.push({ code: 'bad_type', path: path + '.type' }); return null; }
         var name = cleanText(el.name, lim('text_name'), path + '.name', errs);
@@ -415,6 +415,63 @@
             s.runs = runs;
         }
         return { id: null, type: type, shape: s, name: name, note: note };
+    }
+
+    /** The labels of a document (field or layout): same rules, same error codes as BattleGameMap::cleanLabels. */
+    function cleanLabels(labels, elementIds, w, h, okId, errs) {
+        var cleanLabels = [];
+        labels.forEach(function (lab, i2) {
+            var path = 'labels[' + i2 + ']';
+            if (!isObj(lab)) { errs.push({ code: 'bad_value', path: path }); return; }
+            var id = okId(path + '.id', lab.id);
+            var text = cleanText(lab.text, lim('text_label'), path + '.text', errs);
+            if (text === '') errs.push({ code: 'label_empty', path: path + '.text' });
+            var c = { id: id, text: text };
+            var hasAt = has(lab, 'at'), hasAttach = has(lab, 'attach');
+            if (hasAt === hasAttach) {
+                errs.push({ code: 'bad_label_pos', path: path });
+            } else if (hasAt) {
+                var at = cleanPos(lab.at, -lim('label_margin'), w + lim('label_margin'), -lim('label_margin'), h + lim('label_margin'));
+                if (at === null) errs.push({ code: 'bad_label_pos', path: path + '.at' }); else c.at = at;
+            } else {
+                if (typeof lab.attach !== 'string' || !has(elementIds, lab.attach)) errs.push({ code: 'bad_attach', path: path + '.attach' });
+                else c.attach = lab.attach;
+                if (has(lab, 'offset')) {
+                    var off = cleanPos(lab.offset, -20, 20, -20, 20);
+                    if (off === null) errs.push({ code: 'bad_label_pos', path: path + '.offset' }); else c.offset = off;
+                }
+            }
+            var size = dflt(lab.size, 'm');
+            if (typeof size !== 'string' || ['s', 'm', 'l'].indexOf(size) < 0) { errs.push({ code: 'bad_size', path: path + '.size' }); size = 'm'; }
+            c.size = size;
+            var rot = dflt(lab.rot, 0);
+            if (!isInt(rot) || rot < 0 || rot > 345 || rot % 15 !== 0) { errs.push({ code: 'bad_rot', path: path + '.rot' }); rot = 0; }
+            c.rot = rot;
+            if (has(lab, 'leader')) {
+                var ld = lab.leader;
+                if (!isObj(ld)) {
+                    errs.push({ code: 'bad_value', path: path + '.leader' });
+                } else {
+                    var hasTo = has(ld, 'to'), hasToEl = has(ld, 'to_element'), leader = {};
+                    if (hasTo === hasToEl) {
+                        errs.push({ code: 'bad_label_pos', path: path + '.leader' });
+                    } else if (hasTo) {
+                        var to = cleanPos(ld.to, -lim('label_margin'), w + lim('label_margin'), -lim('label_margin'), h + lim('label_margin'));
+                        if (to === null) errs.push({ code: 'bad_label_pos', path: path + '.leader.to' }); else leader.to = to;
+                    } else if (typeof ld.to_element !== 'string' || !has(elementIds, ld.to_element)) {
+                        errs.push({ code: 'bad_attach', path: path + '.leader.to_element' });
+                    } else {
+                        leader.to_element = ld.to_element;
+                    }
+                    var arrow = dflt(ld.arrow, false);
+                    if (typeof arrow !== 'boolean') { errs.push({ code: 'bad_value', path: path + '.leader.arrow' }); arrow = false; }
+                    leader.arrow = arrow;
+                    c.leader = leader;
+                }
+            }
+            cleanLabels.push(c);
+        });
+        return cleanLabels;
     }
 
     /** At most `map_errors_max` problems, then one `too_many_errors` (review m2), exactly as BattleGameMap::capErrors. */
@@ -549,58 +606,7 @@
         });
 
         // 9 and 10. Labels
-        var cleanLabels = [];
-        lists.labels.forEach(function (lab, i2) {
-            var path = 'labels[' + i2 + ']';
-            if (!isObj(lab)) { errs.push({ code: 'bad_value', path: path }); return; }
-            var id = okId(path + '.id', lab.id);
-            var text = cleanText(lab.text, lim('text_label'), path + '.text', errs);
-            if (text === '') errs.push({ code: 'label_empty', path: path + '.text' });
-            var c = { id: id, text: text };
-            var hasAt = has(lab, 'at'), hasAttach = has(lab, 'attach');
-            if (hasAt === hasAttach) {
-                errs.push({ code: 'bad_label_pos', path: path });
-            } else if (hasAt) {
-                var at = cleanPos(lab.at, -lim('label_margin'), w + lim('label_margin'), -lim('label_margin'), h + lim('label_margin'));
-                if (at === null) errs.push({ code: 'bad_label_pos', path: path + '.at' }); else c.at = at;
-            } else {
-                if (typeof lab.attach !== 'string' || !has(elementIds, lab.attach)) errs.push({ code: 'bad_attach', path: path + '.attach' });
-                else c.attach = lab.attach;
-                if (has(lab, 'offset')) {
-                    var off = cleanPos(lab.offset, -20, 20, -20, 20);
-                    if (off === null) errs.push({ code: 'bad_label_pos', path: path + '.offset' }); else c.offset = off;
-                }
-            }
-            var size = dflt(lab.size, 'm');
-            if (typeof size !== 'string' || ['s', 'm', 'l'].indexOf(size) < 0) { errs.push({ code: 'bad_size', path: path + '.size' }); size = 'm'; }
-            c.size = size;
-            var rot = dflt(lab.rot, 0);
-            if (!isInt(rot) || rot < 0 || rot > 345 || rot % 15 !== 0) { errs.push({ code: 'bad_rot', path: path + '.rot' }); rot = 0; }
-            c.rot = rot;
-            if (has(lab, 'leader')) {
-                var ld = lab.leader;
-                if (!isObj(ld)) {
-                    errs.push({ code: 'bad_value', path: path + '.leader' });
-                } else {
-                    var hasTo = has(ld, 'to'), hasToEl = has(ld, 'to_element'), leader = {};
-                    if (hasTo === hasToEl) {
-                        errs.push({ code: 'bad_label_pos', path: path + '.leader' });
-                    } else if (hasTo) {
-                        var to = cleanPos(ld.to, -lim('label_margin'), w + lim('label_margin'), -lim('label_margin'), h + lim('label_margin'));
-                        if (to === null) errs.push({ code: 'bad_label_pos', path: path + '.leader.to' }); else leader.to = to;
-                    } else if (typeof ld.to_element !== 'string' || !has(elementIds, ld.to_element)) {
-                        errs.push({ code: 'bad_attach', path: path + '.leader.to_element' });
-                    } else {
-                        leader.to_element = ld.to_element;
-                    }
-                    var arrow = dflt(ld.arrow, false);
-                    if (typeof arrow !== 'boolean') { errs.push({ code: 'bad_value', path: path + '.leader.arrow' }); arrow = false; }
-                    leader.arrow = arrow;
-                    c.leader = leader;
-                }
-            }
-            cleanLabels.push(c);
-        });
+        var cleanLabelList = cleanLabels(lists.labels, elementIds, w, h, okId, errs);
 
         if (errs.length) return fin(null, [], {});
 
@@ -614,13 +620,511 @@
         }
         var summary = {
             grid_w: w, grid_h: h, playable_cells: setCount(playableSet), nogo_cells: setCount(nogoSet),
-            element_count: elementCount, label_count: cleanLabels.length
+            element_count: elementCount, label_count: cleanLabelList.length
         };
         var clean = {
             schema: 1, kind: 'field', cell_ft: cat().cell_ft, grid: { w: w, h: h }, north: north,
-            playable: cleanPlayable, nogo: cleanNogo, layers: cleanLayers, labels: cleanLabels
+            playable: cleanPlayable, nogo: cleanNogo, layers: cleanLayers, labels: cleanLabelList
         };
         return fin(clean, warnings, summary);
+    }
+
+    // ------------------------------------------------------------------ layouts (mirror BattleGameMap::validateLayout and friends)
+
+    /** Same verdict as BattleGameMap::validateLayout: {clean, errors, warnings: [], summary}. baseDoc is a clean field document or null. */
+    function validateLayout(doc, baseDoc, refs) {
+        var r = validateLayoutAll(doc, baseDoc, refs || {});
+        r.errors = capErrors(r.errors);
+        return r;
+    }
+
+    function containmentProblem(shape, layer, w, h, playable, nogo) {
+        var kind = shape.kind, i;
+        if (layer === 'structures' && (kind === 'line' || kind === 'polygon')) {
+            var samples = edgeSamples(shape.points, kind === 'polygon', w, h), outside = false;
+            for (i = 0; i < samples.length; i++) {
+                var cells = samples[i], inside = false, hits = cells.length > 0;
+                for (var j = 0; j < cells.length; j++) {
+                    var k = cells[j][1] * w + cells[j][0];
+                    if (playable[k]) inside = true;
+                    if (!nogo[k]) hits = false;
+                }
+                if (hits) return 'in_nogo';
+                if (!inside) outside = true;
+            }
+            return outside ? 'outside_playable' : null;
+        }
+        var set;
+        if (kind === 'point') { set = makeSet(w, h); set[shape.y * w + shape.x] = 1; } else set = rasterizeArea(shape, w, h);
+        var n = w * h, hitNogo = false, offPlay = false;
+        for (i = 0; i < n; i++) {
+            if (!set[i]) continue;
+            if (nogo[i]) hitNogo = true;
+            if (!playable[i]) offPlay = true;
+        }
+        if (hitNogo) return 'in_nogo';
+        if (layer !== 'zones' && offPlay) return 'outside_playable';
+        return null;
+    }
+
+    function validateLayoutAll(doc, baseDoc, refs) {
+        var errs = [], L = cat().limits;
+        var fin = function (c, s) { return { clean: errs.length ? null : c, errors: errs, warnings: [], summary: errs.length ? {} : s }; };
+        if (!isObj(doc)) return { clean: null, errors: [{ code: 'bad_json', path: '' }], warnings: [], summary: {} };
+        var i, key;
+
+        if (!(isInt(doc.schema) && doc.schema === 1)) errs.push({ code: 'bad_schema', path: 'schema' });
+        if (doc.kind !== 'layout') errs.push({ code: 'bad_kind', path: 'kind' });
+        if (!(isInt(doc.cell_ft) && doc.cell_ft === cat().cell_ft)) errs.push({ code: 'bad_cell_ft', path: 'cell_ft' });
+        if (errs.length) return fin(null, {});
+
+        var g = doc.grid;
+        if (!isObj(g) || !isInt(g.w) || !isInt(g.h) || g.w < L.grid_min || g.w > L.grid_max || g.h < L.grid_min || g.h > L.grid_max) {
+            errs.push({ code: 'bad_grid', path: 'grid' });
+            return fin(null, {});
+        }
+        var w = g.w, h = g.h, base = null, cleanPlayable = null, roles;
+
+        if (has(doc, 'base') && doc.base !== null) {
+            var b = doc.base;
+            if (!isObj(b) || !isInt(b.field_id) || b.field_id < 1 || !isInt(b.version) || b.version < 1 || !baseDoc) {
+                errs.push({ code: 'bad_base', path: 'base' });
+                return fin(null, {});
+            }
+            base = { field_id: b.field_id, version: b.version };
+            if (baseDoc.grid.w !== w || baseDoc.grid.h !== h) { errs.push({ code: 'grid_mismatch', path: 'grid' }); return fin(null, {}); }
+            if (has(doc, 'playable') && doc.playable !== null) errs.push({ code: 'playable_not_allowed', path: 'playable' });
+            roles = cellRoles(baseDoc);
+        } else {
+            var playableSet = makeSet(w, h);
+            playableSet.fill(1);
+            if (has(doc, 'playable') && doc.playable !== null) {
+                if (!Array.isArray(doc.playable)) {
+                    errs.push({ code: 'bad_value', path: 'playable' });
+                    playableSet = null;
+                } else {
+                    cleanPlayable = cleanRuns(doc.playable, 'playable', w, h, errs);
+                    playableSet = cleanPlayable !== null ? runsToSet(cleanPlayable, w, h) : null;
+                    if (cleanPlayable !== null && cleanPlayable.length === 0) errs.push({ code: 'playable_empty', path: 'playable' });
+                }
+            }
+            roles = { w: w, h: h, playable: playableSet, nogo: makeSet(w, h) };
+        }
+
+        var lists = {};
+        ['layers', 'labels', 'annotations'].forEach(function (k) {
+            var val = dflt(doc[k], []);
+            if (!Array.isArray(val)) { errs.push({ code: 'bad_value', path: k }); val = []; }
+            lists[k] = val;
+        });
+        if (errs.some(function (e) { return e.code === 'bad_value'; })) return fin(null, {});
+        var elementCount = 0, runCount = cleanPlayable ? cleanPlayable.length : 0;
+        var isAny = function (v) { return v !== null && typeof v === 'object'; };
+        lists.layers.forEach(function (layer) {
+            var els = isAny(layer) ? dflt(layer.elements, []) : [];
+            if (!Array.isArray(els)) els = [];
+            elementCount += els.length;
+            els.forEach(function (el) {
+                if (isAny(el) && isAny(el.shape) && el.shape.kind === 'cells' && Array.isArray(el.shape.runs)) runCount += el.shape.runs.length;
+            });
+        });
+        if (elementCount > L.map_elements) errs.push({ code: 'too_many_elements', path: 'layers' });
+        if (lists.labels.length > L.map_labels) errs.push({ code: 'too_many_labels', path: 'labels' });
+        if (lists.annotations.length > L.map_annotations) errs.push({ code: 'too_many_annotations', path: 'annotations' });
+        if (runCount > L.map_runs) errs.push({ code: 'too_many_runs', path: '' });
+        if (errs.some(function (e) { return /^too_many_/.test(e.code); })) return fin(null, {});
+
+        var layerEls = { zones: null, structures: null, markers: null }, seenLayer = {};
+        lists.layers.forEach(function (layer, li) {
+            var lid = isObj(layer) && typeof layer.id === 'string' ? layer.id : '';
+            if (!has(layerEls, lid) || has(seenLayer, lid)) { errs.push({ code: 'bad_layer', path: 'layers[' + li + ']' }); return; }
+            seenLayer[lid] = li;
+            var els = dflt(layer.elements, []);
+            if (!Array.isArray(els)) { errs.push({ code: 'bad_value', path: 'layers[' + li + '].elements' }); return; }
+            layerEls[lid] = { index: li, elements: els };
+        });
+
+        var ids = {};
+        var okId = function (path, id) {
+            if (typeof id !== 'string' || !/^[a-z][0-9]{1,5}$/.test(id)) { errs.push({ code: 'bad_id', path: path }); return null; }
+            if (has(ids, id)) { errs.push({ code: 'dup_id', path: path }); return null; }
+            ids[id] = true;
+            return id;
+        };
+
+        var REFK = [['team', 'team_id'], ['objective', 'objective_id'], ['zone', 'zone_id']];
+        var elementIds = {}, cleanLayers = [];
+        ['zones', 'structures', 'markers'].forEach(function (layerId) {
+            var out = [], info = layerEls[layerId], types = cat().layout_types[layerId];
+            ((info && info.elements) || []).forEach(function (el, ei) {
+                var path = 'layers[' + info.index + '].elements[' + ei + ']';
+                if (!isObj(el)) { errs.push({ code: 'bad_value', path: path }); return; }
+                var id = okId(path + '.id', el.id);
+                if (id !== null) elementIds[id] = true;
+                var c = cleanElement(el, layerId, path, w, h, errs, types);
+                if (c === null) return;
+                c.id = id;
+                var refKinds = types[c.type].refs;
+                REFK.forEach(function (kk) {
+                    var kind = kk[0], k = kk[1];
+                    if (refKinds.indexOf(kind) < 0 || !has(el, k) || el[k] === null) return;
+                    if (!isInt(el[k])) errs.push({ code: 'bad_value', path: path + '.' + k });
+                    else if ((refs[kind] || []).map(Number).indexOf(el[k]) < 0) errs.push({ code: 'bad_' + kind + '_ref', path: path + '.' + k });
+                    else c[k] = el[k];
+                });
+                if (refKinds.indexOf('seq') >= 0 && has(el, 'seq') && el.seq !== null) {
+                    if (!isInt(el.seq) || el.seq < 1 || el.seq > L.seq_max) errs.push({ code: 'bad_seq', path: path + '.seq' });
+                    else c.seq = el.seq;
+                }
+                if (roles.playable !== null) {
+                    var why = containmentProblem(c.shape, layerId, w, h, roles.playable, roles.nogo);
+                    if (why !== null) errs.push({ code: why, path: path + '.shape' });
+                }
+                out.push(c);
+            });
+            cleanLayers.push({ id: layerId, elements: out });
+        });
+
+        var cleanLabelList = cleanLabels(lists.labels, elementIds, w, h, okId, errs);
+
+        var cleanAnn = [];
+        lists.annotations.forEach(function (a, ai) {
+            var path = 'annotations[' + ai + ']';
+            if (!isObj(a)) { errs.push({ code: 'bad_value', path: path }); return; }
+            var aid = okId(path + '.id', a.id);
+            if (aid !== null && aid.charAt(0) !== 'a') errs.push({ code: 'bad_id', path: path + '.id' });
+            if (a.type === 'range_ring') {
+                var at = a.at, rf = a.radius_ft;
+                if (!Array.isArray(at) || at.length !== 2 || !isInt(at[0]) || !isInt(at[1]) || at[0] < 0 || at[0] >= w || at[1] < 0 || at[1] >= h ||
+                    !isInt(rf) || rf < 5 || rf > L.ring_ft_max || rf % 5 !== 0) errs.push({ code: 'bad_annotation', path: path });
+                else cleanAnn.push({ id: aid, type: 'range_ring', at: [at[0], at[1]], radius_ft: rf });
+            } else if (a.type === 'measure') {
+                var from = cleanPos(a.from, 0, w, 0, h), to = cleanPos(a.to, 0, w, 0, h);
+                if (from === null || to === null) errs.push({ code: 'bad_annotation', path: path });
+                else cleanAnn.push({ id: aid, type: 'measure', from: from, to: to });
+            } else {
+                errs.push({ code: 'bad_annotation', path: path });
+            }
+        });
+
+        if (errs.length) return fin(null, {});
+        var clean = {
+            schema: 1, kind: 'layout', cell_ft: cat().cell_ft, grid: { w: w, h: h },
+            base: base, playable: base === null ? cleanPlayable : null,
+            layers: cleanLayers, labels: cleanLabelList, annotations: cleanAnn
+        };
+        return fin(clean, { element_count: elementCount, label_count: cleanLabelList.length, annotation_count: cleanAnn.length });
+    }
+
+    /** The cell roles of a clean layout: the base's, or its own mask (whole grid when null). */
+    function layoutRoles(doc, baseDoc) {
+        var w = doc.grid.w, h = doc.grid.h;
+        if (doc.base && baseDoc) return cellRoles(baseDoc);
+        var p;
+        if (doc.playable === null || doc.playable === undefined) { p = makeSet(w, h); p.fill(1); } else p = runsToSet(doc.playable, w, h);
+        return { w: w, h: h, playable: p, nogo: makeSet(w, h) };
+    }
+
+    function closerThanFt(a, b, ft) {
+        var dx = a[0] - b[0], dy = a[1] - b[1], cf = cat().cell_ft;
+        return (dx * dx + dy * dy) * cf * cf < ft * ft;
+    }
+
+    /** Soft checks, same list and order as BattleGameMap::layoutWarnings. game: {teams: [{id}], objective_ids, players_max}. */
+    function layoutWarnings(doc, roles, game) {
+        var L = cat().limits, out = [], markers = [], cf = cat().cell_ft;
+        var mtypes = cat().layout_types.markers;
+        doc.layers.forEach(function (layer, li) {
+            if (layer.id !== 'markers') return;
+            layer.elements.forEach(function (e, ei) {
+                markers.push({
+                    path: 'layers[' + li + '].elements[' + ei + ']', type: e.type, team: has(e, 'team_id') ? e.team_id : null,
+                    objective: has(e, 'objective_id') ? e.objective_id : null, cell: [e.shape.x, e.shape.y]
+                });
+            });
+        });
+        var isSpawn = function (m) { return m.type === 'spawn' || m.type === 'respawn'; };
+        markers.forEach(function (m, i) {
+            if (!isSpawn(m) || m.team === null) return;
+            for (var j = 0; j < i; j++) {
+                var o = markers[j];
+                if (isSpawn(o) && o.team !== null && o.team !== m.team && closerThanFt(m.cell, o.cell, L.warn_spawn_ft)) { out.push({ code: 'spawns_close', path: m.path }); break; }
+            }
+        });
+        markers.forEach(function (m) {
+            if (!isSpawn(m) || m.team === null) return;
+            for (var j = 0; j < markers.length; j++) {
+                var o = markers[j];
+                if (o.type === 'team_start' && o.team !== null && o.team !== m.team && closerThanFt(m.cell, o.cell, L.warn_spawn_enemy_ft)) { out.push({ code: 'spawn_near_enemy_start', path: m.path }); break; }
+            }
+        });
+        var starts = {}, startTeams = 0;
+        markers.forEach(function (m) {
+            if (m.type === 'team_start' && m.team !== null) {
+                if (!starts[m.team]) { starts[m.team] = []; startTeams++; }
+                starts[m.team].push(m.cell);
+            }
+        });
+        if (startTeams >= 2) {
+            markers.forEach(function (m) {
+                if (['flag', 'capture_point', 'objective'].indexOf(m.type) < 0 || m.team !== null) return;
+                var ds = [];
+                Object.keys(starts).forEach(function (t) {
+                    var best = null;
+                    starts[t].forEach(function (c) {
+                        var dx = m.cell[0] - c[0], dy = m.cell[1] - c[1], d = Math.sqrt(dx * dx + dy * dy) * cf;
+                        best = best === null ? d : Math.min(best, d);
+                    });
+                    ds.push(best);
+                });
+                var mx = Math.max.apply(null, ds), mn = Math.min.apply(null, ds);
+                if (mx > 0 && (mx - mn) * 100 > L.warn_imbalance_pct * mx) out.push({ code: 'start_imbalance', path: m.path });
+            });
+        }
+        (game.teams || []).forEach(function (t) {
+            var ok = markers.some(function (m) { return (m.type === 'team_start' || m.type === 'respawn') && m.team === t.id; });
+            if (!ok) out.push({ code: 'team_missing_start', path: 'teams.' + t.id });
+        });
+        (game.objective_ids || []).forEach(function (oid) {
+            if (!markers.some(function (m) { return m.objective === oid; })) out.push({ code: 'objective_missing', path: 'objectives.' + oid });
+        });
+        markers.forEach(function (m) {
+            var refs = mtypes[m.type].refs, missing = false;
+            if (refs.indexOf('objective') >= 0) missing = m.objective === null;
+            else if (refs.indexOf('team') >= 0) missing = m.team === null;
+            if (missing) out.push({ code: 'marker_unassigned', path: m.path });
+        });
+        var seen = {};
+        markers.forEach(function (m) {
+            var k = m.cell[0] + ',' + m.cell[1];
+            if (seen[k]) out.push({ code: 'markers_stacked', path: m.path });
+            seen[k] = true;
+        });
+        var pm = game.players_max;
+        if (pm !== null && pm !== undefined && pm > 0 && setCount(roles.playable) * cf * cf < L.warn_density_sqft * pm) out.push({ code: 'density_low', path: 'playable' });
+        return out;
+    }
+
+    var REF_KEYS = [['team', 'team_id'], ['objective', 'objective_id'], ['zone', 'zone_id']];
+
+    /** Drop references to deleted rows. gone = {team: [], objective: [], zone: []}. Returns {doc, cleared}. */
+    function clearRefs(doc, gone) {
+        var d = clone(doc), n = 0;
+        d.layers.forEach(function (layer) {
+            layer.elements.forEach(function (el) {
+                REF_KEYS.forEach(function (kk) {
+                    if (el[kk[1]] !== undefined && el[kk[1]] !== null && (gone[kk[0]] || []).map(Number).indexOf(el[kk[1]]) >= 0) { delete el[kk[1]]; n++; }
+                });
+            });
+        });
+        return { doc: d, cleared: n };
+    }
+
+    /** Rewrite refs through old => new maps; unmapped refs are removed and counted. Returns {doc, dropped}. */
+    function remapRefs(doc, maps) {
+        var d = clone(doc), dropped = 0;
+        d.layers.forEach(function (layer) {
+            layer.elements.forEach(function (el) {
+                REF_KEYS.forEach(function (kk) {
+                    if (!has(el, kk[1])) return;
+                    var map = maps[kk[0]] || {}, old = el[kk[1]];
+                    if (has(map, old)) el[kk[1]] = map[old]; else { delete el[kk[1]]; dropped++; }
+                });
+            });
+        });
+        return { doc: d, dropped: dropped };
+    }
+
+    /** Mirror or turn about the bounding box of the playable cells ('mirror_x', 'mirror_y', 'rot180'). Same result as BattleGameMap::transform. */
+    function transform(doc, op, roles) {
+        var d = clone(doc), w = d.grid.w, h = d.grid.h;
+        var minX = w, maxX = -1, minY = h, maxY = -1, i;
+        for (i = 0; i < w * h; i++) {
+            if (roles.playable[i]) {
+                var x = i % w, y = Math.floor(i / w);
+                minX = Math.min(minX, x); maxX = Math.max(maxX, x); minY = Math.min(minY, y); maxY = Math.max(maxY, y);
+            }
+        }
+        if (maxX < 0) return d;
+        var fx = op === 'mirror_x' || op === 'rot180', fy = op === 'mirror_y' || op === 'rot180';
+        var sx = minX + maxX, sy = minY + maxY;
+        var cx = function (v) { return fx ? sx - v : v; }, cy = function (v) { return fy ? sy - v : v; };
+        var px = function (v) { return fx ? sx + 1 - v : v; }, py = function (v) { return fy ? sy + 1 - v : v; };
+        d.layers.forEach(function (layer) {
+            layer.elements.forEach(function (el) {
+                var sh = el.shape;
+                if (sh.kind === 'point') { sh.x = cx(sh.x); sh.y = cy(sh.y); }
+                else if (sh.kind === 'rect') { if (fx) sh.x = sx - (sh.x + sh.w - 1); if (fy) sh.y = sy - (sh.y + sh.h - 1); }
+                else if (sh.kind === 'cells') {
+                    var set = runsToSet(sh.runs, w, h), out = makeSet(w, h);
+                    for (var k = 0; k < w * h; k++) if (set[k]) out[cy(Math.floor(k / w)) * w + cx(k % w)] = 1;
+                    sh.runs = toRuns(out, w, h);
+                } else sh.points = sh.points.map(function (p) { return [px(p[0]), py(p[1])]; });
+            });
+        });
+        d.labels.forEach(function (lab) {
+            if (lab.at) lab.at = [px(lab.at[0]), py(lab.at[1])];
+            if (lab.offset) lab.offset = [fx ? -lab.offset[0] : lab.offset[0], fy ? -lab.offset[1] : lab.offset[1]];
+            if (lab.leader && lab.leader.to) lab.leader.to = [px(lab.leader.to[0]), py(lab.leader.to[1])];
+            var r = lab.rot || 0;
+            lab.rot = op === 'rot180' ? (r + 180) % 360 : (360 - r) % 360;
+        });
+        d.annotations.forEach(function (a) {
+            if (a.type === 'range_ring') a.at = [cx(a.at[0]), cy(a.at[1])];
+            else { a.from = [px(a.from[0]), py(a.from[1])]; a.to = [px(a.to[0]), py(a.to[1])]; }
+        });
+        return d;
+    }
+
+    /**
+     * Duplicate the selected elements, mirror the copies about the playable box, and re-point team_id fromTeam to toTeam.
+     * The input is not changed. Returns {doc, ids} (the new ids). Labels attached to copied elements are copied too.
+     */
+    function mirrorForTeam(doc, ids, axis, fromTeamId, toTeamId, roles) {
+        var clip = copyElements(doc, ids);
+        var d = clone(doc), map = {}, newIds = [];
+        // Mirror the copies in isolation, then add them with fresh ids.
+        clip.elements.forEach(function (c) {
+            var one = { grid: doc.grid, layers: [{ id: c.layer, elements: [clone(c.el)] }], labels: [], annotations: [] };
+            var m = transform(one, axis, roles);
+            var e = m.layers[0].elements[0];
+            if (e.team_id === fromTeamId) e.team_id = toTeamId;
+            var nid = nextId(d, c.layer === 'markers' ? 'm' : c.layer === 'structures' ? 's' : 'z');
+            map[c.el.id] = nid;
+            e.id = nid;
+            layerOf(d, c.layer).elements.push(e);
+            newIds.push(nid);
+        });
+        clip.labels.forEach(function (l0) {
+            var one = { grid: doc.grid, layers: [], labels: [clone(l0)], annotations: [] };
+            var l = transform(one, axis, roles).labels[0];
+            l.id = nextId(d, 'l');
+            l.attach = map[l0.attach];
+            if (l.leader && l.leader.to_element) { if (map[l.leader.to_element]) l.leader.to_element = map[l.leader.to_element]; else delete l.leader; }
+            d.labels.push(l);
+        });
+        return { doc: d, ids: newIds };
+    }
+
+    /**
+     * Adjust a move of the given elements by at most one cell so a moved element's edge or centre lines up with another
+     * element's edge or centre, per axis. Returns {dx, dy}. Pure; positions are in cell corner coordinates.
+     */
+    function snapToElements(doc, movingIds, dx, dy) {
+        var want = {}, mov = [], fixed = [];
+        movingIds.forEach(function (i) { want[i] = true; });
+        doc.layers.forEach(function (l) {
+            l.elements.forEach(function (e) { (want[e.id] ? mov : fixed).push(shapeBounds(e.shape)); });
+        });
+        var lines = function (b, axis) { return axis === 0 ? [b[0], (b[0] + b[2]) / 2, b[2]] : [b[1], (b[1] + b[3]) / 2, b[3]]; };
+        var best = function (axis, d) {
+            var pick = d, bestGap = Infinity, exact = false;
+            mov.forEach(function (m) {
+                lines(m, axis).forEach(function (ml) {
+                    fixed.forEach(function (f) {
+                        lines(f, axis).forEach(function (fl) {
+                            var gap = Math.abs(ml + d - fl);
+                            if (gap < 1e-9) exact = true;
+                            else if (gap <= 1 && gap < bestGap) { bestGap = gap; pick = fl - ml; }
+                        });
+                    });
+                });
+            });
+            return exact ? d : pick;
+        };
+        return { dx: best(0, dx), dy: best(1, dy) };
+    }
+
+    // ------------------------------------------------------------------ site rules (mirror BattleGameFit)
+
+    var FIT_NOUN = { projectiles: 'archery', spell_balls: 'thrown spell balls', siege: 'siege weapons', anchored_props: 'staked props', 'props.structure': 'structures' };
+    var FIT_FORBIDS = { no_projectiles: 'projectiles', no_thrown: 'thrown items', no_siege: 'siege weapons', no_stakes: 'staking things in the ground', no_structures: 'structures' };
+
+    function switchLevel(game, sw) {
+        var v;
+        if (sw === 'anchored_props') {
+            v = game.anchored_props;
+            return v === null || v === undefined ? 'unset' : (Number(v) === 1 ? 'required' : 'none');
+        }
+        if (sw === 'props.structure') {
+            var any = false;
+            for (var i = 0; i < (game.props || []).length; i++) {
+                var p = game.props[i];
+                if (p.kind !== 'structure') continue;
+                if (Number(p.required) === 1) return 'required';
+                any = true;
+            }
+            return any ? 'allowed' : 'none';
+        }
+        v = game[sw] === undefined || game[sw] === null ? 'unset' : String(game[sw]);
+        return ['required', 'allowed', 'none'].indexOf(v) >= 0 ? v : 'unset';
+    }
+
+    /** Same list, order and wording as BattleGameFit::siteConflicts. The catalogue's site_rules gives the order and kinds. */
+    function siteConflicts(game, rules, site) {
+        site = site || {};
+        var by = {}, out = [], checks = cat().site_rule_checks;
+        rules.forEach(function (r) { by[r.rule] = r; });
+        var name = site.name ? String(site.name) : null, it = name || 'this site', It = name || 'This site';
+        var add = function (rule, level, field, message) { out.push({ rule: rule, level: level, field: field, message: message }); };
+        var cap1 = function (s) { return s.charAt(0).toUpperCase() + s.slice(1); };
+        Object.keys(cat().site_rules).forEach(function (key) {
+            if (!has(by, key)) return;
+            var r = by[key], def = cat().site_rules[key];
+            if (has(FIT_FORBIDS, key)) {
+                checks[key].forEach(function (sw) {
+                    var noun = FIT_NOUN[sw], v = switchLevel(game, sw);
+                    if (v === 'required') add(key, 'conflict', sw, 'This game needs ' + noun + '. ' + It + ' does not allow ' + FIT_FORBIDS[key] + '.');
+                    else if (v === 'allowed') add(key, 'adjust', sw, cap1(noun) + " is optional in this game and not allowed here. This layout will be marked 'no " + noun + " at this site'.");
+                    else if (v === 'none') add(key, 'fits', sw, 'No ' + noun + ' needed. Fits ' + it + "'s rule.");
+                    else add(key, 'ask', sw, 'Does this game use ' + noun + '? ' + It + ' does not allow ' + FIT_FORBIDS[key] + '.');
+                });
+            } else if (key === 'max_players') {
+                if (r.value_int === null || r.value_int === undefined) return;
+                var cap = Number(r.value_int), mn = game.total_min, mx = game.total_max;
+                if (mn !== null && mn !== undefined && Number(mn) > cap) add(key, 'conflict', 'total_min', 'Needs at least ' + Number(mn) + ' players. ' + It + ' holds ' + cap + '.');
+                else if (mx === null || mx === undefined || Number(mx) > cap) add(key, 'adjust', 'total_max', 'Cap this layout at ' + cap + ' players.');
+                else add(key, 'fits', 'total_max', 'Fits the ' + cap + ' player limit.');
+            } else if (def.level === 'soft') {
+                var heavy = Number(game.running_heavy || 0) === 1;
+                var hard = game.intensity !== null && game.intensity !== undefined && Number(game.intensity) >= 4;
+                if (heavy || hard) {
+                    var why = key === 'hard_surface' ? It + ' has a hard surface.' : It + ' is shared with the public.';
+                    add(key, 'warn', heavy ? 'running_heavy' : 'intensity', 'This game has heavy running or high intensity. ' + why);
+                }
+            } else {
+                var msg = def.label;
+                if (r.value_text) msg += ': ' + r.value_text;
+                else if (r.value_int !== null && r.value_int !== undefined) msg += ': ' + Number(r.value_int);
+                add(key, 'info', '', msg);
+            }
+        });
+        var fw = game.field_w_ft, fh = game.field_h_ft, box = site.playable_box;
+        if (fw !== null && fw !== undefined && fh !== null && fh !== undefined && Array.isArray(box)) {
+            var bw = Number(box[0]), bh = Number(box[1]);
+            fw = Number(fw); fh = Number(fh);
+            if (!((fw <= bw && fh <= bh) || (fw <= bh && fh <= bw))) add('drawing', 'warn', 'field_w_ft', 'This game wants a field of ' + fw + ' x ' + fh + ' ft. ' + It + ' has about ' + bw + ' x ' + bh + ' ft playable.');
+        }
+        if (game.battle_category === 'water_feature' && !site.has_water) add('drawing', 'warn', 'battle_category', 'This game is a water-feature battle and ' + it + ' has no water drawn.');
+        return out;
+    }
+
+    /** "<value_int>|<value_text>" */
+    function ruleSignature(rule) {
+        var i = rule.value_int === null || rule.value_int === undefined ? '' : String(Math.trunc(Number(rule.value_int)));
+        return i + '|' + (rule.value_text || '');
+    }
+
+    function validAcks(acks, rules) {
+        var sig = {};
+        rules.forEach(function (r) { sig[r.rule] = ruleSignature(r); });
+        return acks.filter(function (a) { return has(sig, a.rule) && sig[a.rule] === a.sig; });
+    }
+
+    function unackedConflicts(conflicts, acks) {
+        var ok = {};
+        acks.forEach(function (a) { ok[a.rule] = true; });
+        return conflicts.filter(function (c) { return c.level === 'conflict' && !ok[c.rule]; });
     }
 
     /** Byte sets of a (clean or well-formed) document: {w, h, playable, nogo}. */
@@ -1190,7 +1694,10 @@
         rasterizeArea: rasterizeArea, edgeSamples: edgeSamples, isSimplePolygon: isSimplePolygon,
         distanceFt: distanceFt, ringCells: ringCells, shapeBounds: shapeBounds, translateShape: translateShape,
         // validation
-        decode: decode, capErrors: capErrors, validateField: validateField, cellRoles: cellRoles, stripText: stripText, newProblems: newProblems,
+        decode: decode, capErrors: capErrors, validateField: validateField, validateLayout: validateLayout, layoutRoles: layoutRoles,
+        layoutWarnings: layoutWarnings, clearRefs: clearRefs, remapRefs: remapRefs, transform: transform,
+        siteConflicts: siteConflicts, ruleSignature: ruleSignature, validAcks: validAcks, unackedConflicts: unackedConflicts,
+        mirrorForTeam: mirrorForTeam, snapToElements: snapToElements, cellRoles: cellRoles, stripText: stripText, newProblems: newProblems,
         // editing
         newField: newField, paintCells: paintCells, addElement: addElement, updateElement: updateElement,
         removeElements: removeElements, addNogo: addNogo, updateNogo: updateNogo, removeNogo: removeNogo,
