@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 use PHPUnit\Framework\TestCase;
 
-/** Phase 2, Task 4: BattleGameSuggest, the pure "For N players" ranking (spec 14.3, tier and arithmetic only). */
+/** BattleGameSuggest, the pure ranking (spec 14.3): phase 2 tier and arithmetic, phase 8 recency, park boosts and the caster constants. */
 final class BattleGameSuggestTest extends TestCase
 {
     /** A game row with every input the ranking reads. */
@@ -264,5 +264,94 @@ final class BattleGameSuggestTest extends TestCase
     public function testRankWithNothing(): void
     {
         $this->assertSame(['great' => [], 'fits' => [], 'stretch' => [], 'unknown_count' => 0], BattleGameSuggest::rank([], 8));
+    }
+
+    // ------------------------------------------------------------ phase 8: recency, park boosts
+
+    private static function ffa(array $over = []): array
+    {
+        return self::g($over + ['team_structure' => 'free_for_all', 'total_min' => 4, 'total_max' => 40]);
+    }
+
+    public function testRecentlyPlayedHereCostsFortyAndSaysSoButNeverHides(): void
+    {
+        $fresh  = self::ffa(['title' => 'Fresh']);
+        $played = self::ffa(['title' => 'Aaa Played', 'last_played_days' => 3]);
+        $r = BattleGameSuggest::rank([$played, $fresh], 12, ['park_id' => 5, 'kingdom_id' => 1]);
+        $this->assertSame(['Fresh', 'Aaa Played'], array_column($r['fits'], 'title'), 'the played game sorts below an equal one even though it sorts first by title');
+        $row = $r['fits'][1];
+        $this->assertSame(20, $row['score']);
+        $this->assertContains('Played here last week', $row['why']);
+        $this->assertSame(3, $row['last_played']);
+        $this->assertNull($r['fits'][0]['last_played']);
+    }
+
+    public function testRecencyWindows(): void
+    {
+        $score = static function (?int $days): array {
+            $g = self::ffa(['last_played_days' => $days]);
+            $row = BattleGameSuggest::rank([$g], 12, [])['fits'][0];
+            return [$row['score'], array_values(array_filter($row['why'], static fn($w) => str_starts_with($w, 'Played here')))];
+        };
+        $this->assertSame([60, []], $score(null));
+        $this->assertSame([20, ['Played here today']], $score(0));
+        $this->assertSame([20, ['Played here last week']], $score(7));
+        $this->assertSame([20, ['Played here in the last two weeks']], $score(14));
+        $this->assertSame([50, ['Played here recently']], $score(15));
+        $this->assertSame([50, ['Played here recently']], $score(42));
+        $this->assertSame([60, []], $score(43));
+        $this->assertSame(14, BattleGameCatalog::LIMITS['suggest_recent_days']);
+        $this->assertSame(42, BattleGameCatalog::LIMITS['suggest_recent_mild_days']);
+        $this->assertSame(500, BattleGameCatalog::LIMITS['suggest_candidates']);
+    }
+
+    public function testRecencyDoesNotChangeTheTier(): void
+    {
+        $g = self::ffa(['players_ideal_min' => 8, 'players_ideal_max' => 14, 'last_played_days' => 1]);
+        $r = BattleGameSuggest::rank([$g], 10, []);
+        $this->assertCount(1, $r['great']);
+        $this->assertSame(60, $r['great'][0]['score']);
+    }
+
+    public function testThisParksOwnGamesRankUpAndSayWhy(): void
+    {
+        $pub   = self::ffa(['title' => 'A public', 'visibility' => 'public']);
+        $park  = self::ffa(['title' => 'Z park', 'visibility' => 'park', 'scope_park_id' => 5, 'scope_kingdom_id' => 1]);
+        $king  = self::ffa(['title' => 'Y kingdom', 'visibility' => 'kingdom', 'scope_park_id' => 0, 'scope_kingdom_id' => 1]);
+        $field = self::ffa(['title' => 'X field', 'visibility' => 'public', 'on_park_field' => true]);
+        $other = self::ffa(['title' => 'W other park', 'visibility' => 'park', 'scope_park_id' => 6, 'scope_kingdom_id' => 1]);
+        $otherK = self::ffa(['title' => 'V other kingdom', 'visibility' => 'kingdom', 'scope_kingdom_id' => 2]);
+        $r = BattleGameSuggest::rank([$pub, $field, $king, $park, $other, $otherK], 12, ['park_id' => 5, 'kingdom_id' => 1]);
+        $titles = array_column($r['fits'], 'title');
+        $this->assertSame(['Z park', 'Y kingdom', 'X field'], array_slice($titles, 0, 3));
+        $by = array_column($r['fits'], null, 'title');
+        $this->assertSame(75, $by['Z park']['score']);
+        $this->assertContains('Shared with this park', $by['Z park']['why']);
+        $this->assertSame(68, $by['Y kingdom']['score']);
+        $this->assertContains('Shared in your kingdom', $by['Y kingdom']['why']);
+        $this->assertSame(65, $by['X field']['score']);
+        $this->assertContains("Has a map for this park's field", $by['X field']['why']);
+        $this->assertSame(60, $by['A public']['score']);
+        $this->assertSame(60, $by['W other park']['score'], 'shared with another park: no boost');
+        $this->assertSame(60, $by['V other kingdom']['score']);
+    }
+
+    public function testNoParkContextMeansNoBoosts(): void
+    {
+        $park = self::ffa(['visibility' => 'park', 'scope_park_id' => 5, 'scope_kingdom_id' => 1, 'on_park_field' => true]);
+        $this->assertSame(60, BattleGameSuggest::rank([$park], 12, [])['fits'][0]['score'], 'a library search passes no park');
+    }
+
+    public function testTeamArithmeticNotesAndOddNumbersStillApplyToTotalBasisGames(): void
+    {
+        // Carried from phase 2 (review N7): the odd-number penalty also applies to count_basis = total two-team games.
+        $r = BattleGameSuggest::rank([self::g(['title' => 'Two', 'total_min' => 4, 'total_max' => 40])], 11, []);
+        $this->assertSame('Odd number: one side will be short.', $r['fits'][0]['note']);
+        $this->assertSame(55, $r['fits'][0]['score']);
+    }
+
+    public function testCasterClassNamesAreInTheCatalogue(): void
+    {
+        $this->assertSame(['Bard', 'Druid', 'Healer', 'Wizard'], BattleGameCatalog::CASTER_CLASS_NAMES);
     }
 }

@@ -1033,6 +1033,9 @@
         "reason_chars": 300,
         "suggest_stretch_pct": 15,
         "suggest_stretch_min": 2,
+        "suggest_recent_days": 14,
+        "suggest_recent_mild_days": 42,
+        "suggest_candidates": 500,
         "map_doc_bytes": 262144,
         "map_depth": 8,
         "grid_min": 4,
@@ -1070,6 +1073,12 @@
         "field_rule_batch": 500,
         "layout_name": 80
     },
+    "CASTER_CLASS_NAMES": [
+        "Bard",
+        "Druid",
+        "Healer",
+        "Wizard"
+    ],
     "CELL_FT": 5,
     "MAP_SHAPES_AREA": [
         "cells",

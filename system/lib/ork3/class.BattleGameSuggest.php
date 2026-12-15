@@ -5,7 +5,7 @@
  *
  * No DB and no globals: the library's search loads candidate rows and hands them here. Phase 2
  * implements the tier, team-arithmetic, reeve and time rules; phase 8 adds recency and park boosts
- * on top, keeping these tests green.
+ * on top (the odd-number penalty still applies to count_basis = total games, a phase 2 deviation phase 8 keeps).
  *
  * NOTE: startup.php instantiates every class in system/lib/ork3, so the constructor stays default.
  *
@@ -182,9 +182,12 @@ final class BattleGameSuggest
     }
 
     /**
-     * Rank candidate games for headcount $n. $ctx: ['reeves_in_count' => bool, 'minutes' => ?int].
+     * Rank candidate games for headcount $n. $ctx: ['reeves_in_count' => bool, 'minutes' => ?int, 'park_id' => int, 'kingdom_id' => int]
+     * (the last two switch on the park boosts; a library search passes neither). Per-game inputs read besides the phase 2 ones:
+     * `last_played_days` (days since the latest play logged at this park, or null), `on_park_field` (a layout on one of this park's
+     * fields), `visibility`, `scope_park_id`, `scope_kingdom_id`.
      * Returns ['great' => [], 'fits' => [], 'stretch' => [], 'unknown_count' => int]; each row is the
-     * input row plus tier, score, why (chips) and note. Hidden and unknown games are dropped (unknown counted).
+     * input row plus tier, score, why (chips), note and last_played. Hidden and unknown games are dropped (unknown counted).
      */
     public static function rank(array $games, int $n, array $ctx = []): array
     {
@@ -237,11 +240,38 @@ final class BattleGameSuggest
             if ($tier === 'great') {
                 $why[] = 'Ideal for ' . $headcount;
             }
+            // Recently played at this park (a play log row): down-ranked, never hidden. Wording by the day count.
+            $days = isset($g['last_played_days']) && $g['last_played_days'] !== '' ? max(0, (int) $g['last_played_days']) : null;
+            if ($days !== null) {
+                if ($days <= (int) BattleGameCatalog::LIMITS['suggest_recent_days']) {
+                    $score -= 40;
+                    $why[] = $days === 0 ? 'Played here today' : ($days <= 7 ? 'Played here last week' : 'Played here in the last two weeks');
+                } elseif ($days <= (int) BattleGameCatalog::LIMITS['suggest_recent_mild_days']) {
+                    $score -= 10;
+                    $why[] = 'Played here recently';
+                }
+            }
+            // This park's own games rank up, in this order: shared with the park, shared in its kingdom, mapped for its field.
+            $parkId = (int) ($ctx['park_id'] ?? 0);
+            $kingId = (int) ($ctx['kingdom_id'] ?? 0);
+            $vis    = (string) ($g['visibility'] ?? '');
+            if ($parkId > 0 && $vis === 'park' && (int) ($g['scope_park_id'] ?? 0) === $parkId) {
+                $score += 15;
+                $why[] = 'Shared with this park';
+            } elseif ($kingId > 0 && $vis === 'kingdom' && (int) ($g['scope_kingdom_id'] ?? 0) === $kingId) {
+                $score += 8;
+                $why[] = 'Shared in your kingdom';
+            }
+            if ($parkId > 0 && !empty($g['on_park_field'])) {
+                $score += 5;
+                $why[] = "Has a map for this park's field";
+            }
             $row = $g + [];
-            $row['tier']  = $tier;
-            $row['score'] = self::TIER_SCORE[$tier] + $score;
-            $row['why']   = $why;
-            $row['note']  = $notes ? implode('; ', $notes) : null;
+            $row['tier']        = $tier;
+            $row['score']       = self::TIER_SCORE[$tier] + $score;
+            $row['why']         = $why;
+            $row['note']        = $notes ? implode('; ', $notes) : null;
+            $row['last_played'] = $days;
             $out[$tier][] = $row;
         }
         foreach (['great', 'fits', 'stretch'] as $t) {

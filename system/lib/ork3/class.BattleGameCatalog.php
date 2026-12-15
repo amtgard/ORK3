@@ -331,8 +331,11 @@ final class BattleGameCatalog
         'players_max' => 2000, 'minutes_max' => 1440, 'lives_max' => 999,
         'page_size' => 25, 'page_size_max' => 100, 'tag_suggest' => 10, 'tag_chars' => 30,
         'q_chars' => 100, 'reason_chars' => 300,
-        // Phase 2 (BattleGameSuggest). Phase 8 adds its own keys; phases 5 and 6 add the map keys.
+        // Phase 2 (BattleGameSuggest). Phase 8 adds its own keys below; phases 5 and 6 add the map keys.
         'suggest_stretch_pct' => 15, 'suggest_stretch_min' => 2,
+        // Phase 8: a play at this park within `suggest_recent_days` ranks a game down hard, within `suggest_recent_mild_days` mildly;
+        // `suggest_candidates` caps the rows the suggestions rank in PHP.
+        'suggest_recent_days' => 14, 'suggest_recent_mild_days' => 42, 'suggest_candidates' => 500,
         // Phase 5 (field bases and the map editor). Phase 6 adds the layout keys.
         'map_doc_bytes' => 262144, 'map_depth' => 8, 'grid_min' => 4, 'grid_max' => 120,
         'map_elements' => 400, 'map_labels' => 100, 'map_nogo' => 30, 'map_annotations' => 20,
@@ -349,6 +352,12 @@ final class BattleGameCatalog
         'warn_density_sqft' => 100, 'ring_ft_max' => 300, 'seq_max' => 99, 'field_rule_batch' => 500,
         'layout_name' => 80,
     ];
+
+    /**
+     * Phase 8: class names (ork_class.name, matched case-insensitively) counted as "a class with spells" for the suggestion
+     * panel's mode-mix hint. Only a hint: installs name their classes differently, and the hint says how many signed in as one.
+     */
+    public const CASTER_CLASS_NAMES = ['Bard', 'Druid', 'Healer', 'Wizard'];
 
     // ----- Field bases and the map editor (phase 5) --------------------------
     /** One grid cell is 5 ft. */
