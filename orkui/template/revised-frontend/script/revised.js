@@ -6042,19 +6042,25 @@ $(document).ready(function() {
 
             container.appendChild(row);
 
-            // Autocomplete (kingdom-scoped search)
+            // Autocomplete: the kingdom AND its principalities (scope=own walks the
+            // family), matching what Kingdom::SetOfficer accepts. The legacy
+            // Search/Player service filtered on the player's own kingdom only, so a
+            // principality member could never be found here.
             (function(ni, hi, vb) {
                 $(ni).autocomplete({
                     source: function(req, res) {
-                        $.getJSON(SEARCH_URL, { Action: 'Search/Player', type: 'all', search: req.term, kingdom_id: KnConfig.kingdomId, limit: 12 },
+                        $.getJSON(KnConfig.uir + 'KingdomAjax/playersearch/' + KnConfig.kingdomId, { scope: 'own', q: req.term },
                             function(data) {
-                                res($.map(data || [], function(v) { return { label: v.Persona, value: v.MundaneId }; }));
+                                res($.map(data || [], function(v) {
+                                    var where = (v.KAbbr || v.PAbbr) ? ' (' + (v.KAbbr || '') + ':' + (v.PAbbr || '') + ')' : '';
+                                    return { label: v.Persona + where, value: v.MundaneId, persona: v.Persona };
+                                }));
                             }
                         );
                     },
-                    focus:  function(e, ui) { $(ni).val(ui.item.label); return false; },
+                    focus:  function(e, ui) { $(ni).val(ui.item.persona); return false; },
                     select: function(e, ui) {
-                        $(ni).val(ui.item.label);
+                        $(ni).val(ui.item.persona);
                         hi.value          = ui.item.value;
                         vb.style.display  = '';
                         return false;
