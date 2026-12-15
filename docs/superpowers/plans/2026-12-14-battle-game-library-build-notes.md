@@ -438,3 +438,25 @@ Known gaps:
 - `CASTER_CLASS_NAMES` against real class names and a production `EXPLAIN` for the suggest queries are still open (phase 8).
 
 Opus reviewer: check removal cleanliness of each addition (cut test plus a hand cut of one), flag behaviour (off pages byte-identical), QR and print of the card, runner state bugs (double tap guard, restore, undo), XSS (every client write is `textContent`; markdown only through DOMPurify), and authz (owner-only writes, hidden games in plans, park-officer read of shared plans, private fields stripped from card and runner payloads).
+
+
+## Phase 9 part 2 (CA-06 to CA-10, the cut test and the guide)
+
+Commits: CA-06 collections (ab87f8b), CA-07 feedback (1852977), CA-08 hints (8c44141), CA-09 kit (6ec8035), CA-10 export (96bcf0f), then the guide and these notes. Migrations: `2026-12-15f` collections, `g` feedback, `h` kit (hints and export have no tables). Each has a classification entry and was applied to the local test DB only.
+
+Deviations: README D75 to D79. In short: collections reuse `canView` and `visibleWhere` directly and an owner's save keeps members they can no longer see; feedback has no `play_logged` slot on the game page, so the page script wraps `window.fetch` and the panel uses the panel's own `play_logged` slot (wire names `play_log` and `play_undo`); hints cannot reach the edit form's state, so the script reads the form's controls and posts to a read-only action; the kit saves with `mayLogAt` and pre-ticks the panel through the shared suggest slot; export has one reading static method and the Markdown source comes from `getRow` after `canView`.
+
+Verification (all with flags on and with `BGL_CA_OFF=1`):
+- `ENVIRONMENT=TEST vendor/bin/phpunit --no-coverage --filter 'BattleGame|AttendanceParkLazy' tests/Unit`: 833 tests OK. `tests/Integration`: 405 tests OK. `npm run test:js`: 687 pass.
+- Hand cut of each of the ten additions in a throwaway detached worktree under the scratchpad (its files deleted, its delimited blocks stripped from the three shared BattleGameX files and `class.BattleGameFeatures.php`, its manifest entries removed): `php -l` on the shared files clean, both PHP suites OK, `battlegame-*` JS tests OK, every time. Test counts fall by the cut addition's own tests only. The worktrees were removed; no branch was created.
+- Every new UI was driven in headless Chrome at 390px and 1100px (stubbed endpoints, no overflow, server strings shown as text).
+
+Known gaps:
+- Playwright specs not run (no docker stack). DOMPurify from the CDN not exercised. The harness has no real theme, so dark mode is unchecked.
+- Migrations applied only to the local test DB.
+- Feedback on the game page depends on wrapping `fetch` (it needs the core play log to answer with a `play_id`); hints on the edit page depend on the form's control ids. A core change to either would need the addition updated.
+- The kit check uses the viewer's home park only. Collections cap at 50 per player and 100 games each.
+- Unit and integration test classes for one addition share a class name (as for CA-01 to CA-05); they only collide if both directories are run in one PHPUnit process.
+- Phase 10 is an outline table with no must or should marks, so nothing from it was built.
+
+Opus reviewer: removal cleanliness (cut test plus one hand cut), flag-off byte identity of the three core pages, hidden-equals-missing for collections members and for export, collections owner-save keeping unseen members, feedback privacy (notes only for the author, summary hidden below three plays, a taken-back play drops out), kit authorisation (`mayLogAt`, signed-in reads) and the 60-row limit, export stripping (owner, slug, counts, private base names) and headers (`attachment`, `noindex`, no-store), and XSS (all client strings via `textContent`, template JSON with the `JSON_HEX_*` flags).

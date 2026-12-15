@@ -199,6 +199,32 @@ On a park's attendance page, above the sign-in list, a closed panel called "Batt
 
 Suggestions only read: they show counts and class names, never who signed in.
 
+## Creative additions
+
+Ten optional additions sit on top of the library. Each has its own switch in `config.php`, its own files, and (where it keeps data) its own tables. They ship OFF in `config.dist.php`. An addition that is off is invisible: its pages answer "not found", its endpoints answer "Not available.", and none of its scripts load. Turn one off again and the library goes back to exactly what it was, with the addition's data left in its tables.
+
+| Flag | Addition | What it does |
+| --- | --- | --- |
+| `BGL_CA_CARD` | Game card (CA-01) | A one-page card and briefing sheet for a game, with a QR code to the game. Print it, or use the browser's "Save as PDF" for a PDF. |
+| `BGL_CA_NARRATE` | Auto-written summary (CA-02) | A plain-English pitch and a "how to teach it" text written from the game's fields. The author can edit and pin their own. |
+| `BGL_CA_RANDOM` | Surprise me (CA-03) | A button on the library that draws a game that fits the filters you set. |
+| `BGL_CA_RUNNER` | Game runner (CA-04) | A phone-friendly helper for running a game: timers, respawn counts and alerts (sound and buzz). The run lives in the browser only; "Log this play" at the end is the library's own play log. |
+| `BGL_CA_PLAN` | Game-day plan (CA-05) | A run sheet: an ordered list of games for a day, with a check for props, players and time. Plans are private to the maker, with an optional share with the park's officers (read only). |
+| `BGL_CA_COLLECTIONS` | Collections (CA-06) | Named groups of games ("Kids' day", "Reeve training"), private, park, kingdom or public, with an optional link. People only ever see the members they could see anyway. |
+| `BGL_CA_FEEDBACK` | After-game feedback (CA-07) | After logging a play, the logger can tap how long it ran, how it felt and whether to run it again. Everyone sees a summary line once three plays have feedback; notes stay with whoever wrote them. |
+| `BGL_CA_HINTS` | Sit-out estimates and design hints (CA-08) | A "Design notes" box on the game page and a live panel on the edit page that flag long sit-outs, one-life games with a long wait, pools larger than the player count, and similar. Hints never block a save. |
+| `BGL_CA_KIT` | Park prop kit (CA-09) | A park keeps a list of the props it owns. Game pages say "Your park can run this" or what to bring, and the suggestion panel ticks the props filter from the kit. Officers who can sign players in edit the kit. |
+| `BGL_CA_EXPORT` | Export (CA-10) | An Export menu on the game page: Markdown, JSON and plain text downloads. Private details (owner, share link, counts, a private field's name) are never written. |
+
+### Turning one on in production
+
+1. Apply the addition's migration if it has one (the ones with tables are CA-02, CA-05, CA-06, CA-07 and CA-09; the files are `db-migrations/2026-12-15d` to `h` and the letter says which). They only create new tables, so they can run ahead of the switch.
+2. In `config.php`, change the line to `define('BGL_CA_KIT', true);` (use the flag name from the table). Leave the others as they are.
+3. Restart the app container (`ork3-php8-app`) so PHP reads the new config.
+4. Open the page the addition adds and check it. To turn it off, set the line back to `false` and restart; nothing needs to be dropped.
+
+Order does not matter: each addition works on its own. Collections, the kit and export read what a signed-in or signed-out visitor could already see and add no new way to reach a hidden game.
+
 ## Proposed What's New entry (for the maintainer)
 
 Not added to `orkui/whats_new_content.php` on purpose. Suggested text:
