@@ -172,6 +172,7 @@
             renderChecks();
             renderSaveState(store.status());
             selectTool('select');
+            if (window.location.hash === '#rules') openPanel('rules');
             window.addEventListener('beforeunload', function (e) {
                 if (store.hasUnsaved()) { e.preventDefault(); e.returnValue = ''; return ''; }
                 return undefined;
@@ -305,7 +306,8 @@
         function fit() {
             var d = store.doc(), r = svg.getBoundingClientRect();
             if (!r.width || !r.height) { S.vb = [-3, -3, d.grid.w + 6, d.grid.h + 6]; setView(S.vb); return; }
-            setView(Core.fitView(r, [0, 0, d.grid.w, d.grid.h], 3));
+            // The grid plus the north arrow above its right corner and the scale bar below it.
+            setView(Core.fitView(r, [-1, -5.5, d.grid.w + 6, d.grid.h + 5.5], 0.5));
         }
 
         // ---- rendering ----
@@ -366,7 +368,7 @@
             S.selection.forEach(function (id) { if (Core.findElement(d, id) || Core.findNogo(d, id) || Core.findLabel(d, id)) keep.add(id); });
             S.selection = keep;
             redraw();
-            renderPanel();
+            if (!S.skipPanel) renderPanel();
             scheduleChecks();
             syncToolbar();
         }
@@ -505,7 +507,13 @@
             clear(b);
             ui.sections.selection.summary.textContent = sel.length ? 'Selection (' + sel.length + ')' : 'Selection';
             if (!sel.length) { b.appendChild(el('p', { 'class': 'bgm-muted', text: 'Nothing selected. Click a shape, or drag a box around several.' })); return; }
-            var commit = function (next, label) { var problems = Core.newProblems(store.doc(), next); if (problems.length) { flash('Not done: ' + problems[0]); renderPanel(); return; } store.apply(next, label); };
+            // An edit made in this panel must not rebuild the panel (that would drop the keyboard focus mid-typing).
+            var commit = function (next, label) {
+                var problems = Core.newProblems(store.doc(), next);
+                if (problems.length) { flash('Not done: ' + problems[0]); renderPanel(); return; }
+                S.skipPanel = true;
+                try { store.apply(next, label); } finally { S.skipPanel = false; }
+            };
             var field = function (label, input) { return el('label', { 'class': 'bgm-field' }, [el('span', { text: label }), input]); };
             if (sel.length > 1) {
                 b.appendChild(el('p', { text: sel.length + ' things selected. Drag to move them together.' }));
@@ -789,6 +797,7 @@
         function shortcuts() {
             var rows = [['V B E R L P T M', 'Select, Paint, Erase, Rectangle, Line, Polygon, Label, Measure'], ['Ctrl+Z, Ctrl+Shift+Z', 'Undo, redo'], ['Ctrl+C, Ctrl+V, Ctrl+D', 'Copy, paste, duplicate shapes'],
                 ['Delete', 'Delete the selection'], ['Arrow keys', 'Nudge the selection one square; on the canvas with nothing selected they move the keyboard cursor'],
+                ['[ and ] (on the canvas)', 'Select the previous or next shape, zone or label'],
                 ['Space or Enter (on the canvas)', 'Draw with the current tool at the cursor. For drag tools, press once to start and again to finish'],
                 ['Enter, Backspace, Esc', 'Finish a line or polygon, remove its last point, cancel'], ['+ and -', 'Zoom'], ['0', 'Fit the field'], ['G', 'Grid on or off'],
                 ['Hold Space and drag', 'Pan'], ['Two fingers', 'Pan and pinch to zoom'], ['?', 'This list']];
@@ -852,6 +861,22 @@
                 ui.statusPos.textContent = (S.cursor.x * 5) + ', ' + (S.cursor.y * 5) + ' ft';
                 keepCursorVisible();
                 drawOverlay();
+                return;
+            }
+            if (k === '[' || k === ']') {
+                // Walk through the shapes, zones and labels without a pointer.
+                e.preventDefault();
+                var ids = [];
+                d.nogo.forEach(function (z) { ids.push(z.id); });
+                d.layers.forEach(function (l) { l.elements.forEach(function (x) { ids.push(x.id); }); });
+                d.labels.forEach(function (l) { ids.push(l.id); });
+                if (!ids.length) { flash('There is nothing to select yet.'); return; }
+                var cur = S.selection.size === 1 ? ids.indexOf(S.selection.values().next().value) : -1;
+                var next = ids[(cur + (k === ']' ? 1 : ids.length - 1) + (cur < 0 && k === '[' ? 1 : 0)) % ids.length];
+                S.selection = new Set([next]);
+                onSelection();
+                var f = Core.findElement(d, next), z2 = Core.findNogo(d, next), l2 = Core.findLabel(d, next);
+                flash('Selected ' + (f ? (f.el.name || cat.field_types[f.layer.id][f.el.type].label) : z2 ? 'no-go zone ' + z2.name : 'label ' + l2.text) + '.');
                 return;
             }
             if (k === ' ' || k === 'Enter') {

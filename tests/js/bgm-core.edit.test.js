@@ -216,3 +216,15 @@ test('size helpers', () => {
   assert.equal(C.playableSqFt(d), 1200 * 25);
   assert.equal(C.sizeText(d), '260 × 210 ft');
 });
+
+test('paste keeps the group on the canvas by reducing the offset', () => {
+  let d = C.newField(100, 100, 'rect');           // 32 x 32
+  const a = C.addElement(d, 'features', { type: 'structure', shape: { kind: 'rect', x: 28, y: 28, w: 3, h: 3 } });
+  const clip = C.copyElements(a.doc, [a.id]);
+  const p = C.pasteElements(a.doc, clip, 5, 5);
+  const shape = C.findElement(p.doc, p.ids[0]).el.shape;
+  assert.deepEqual([shape.x, shape.y], [29, 29], 'moved only as far as the edge allows');
+  assert.deepEqual(C.validateField(p.doc).errors, []);
+  const q = C.pasteElements(a.doc, clip, -50, 0);
+  assert.equal(C.findElement(q.doc, q.ids[0]).el.shape.x, 0);
+});

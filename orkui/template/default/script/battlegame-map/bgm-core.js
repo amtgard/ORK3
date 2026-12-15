@@ -916,6 +916,16 @@
     /** Paste a clip offset by (dx, dy), with fresh ids; attached labels are re-pointed. Returns {doc, ids}. */
     function pasteElements(doc, clip, dx, dy) {
         var d = clone(doc), map = {}, ids = [];
+        // Keep the pasted group on the canvas: the offset is reduced until it fits.
+        var minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+        clip.elements.forEach(function (c) {
+            var b = shapeBounds(c.el.shape);
+            minX = Math.min(minX, b[0]); minY = Math.min(minY, b[1]); maxX = Math.max(maxX, b[2]); maxY = Math.max(maxY, b[3]);
+        });
+        if (isFinite(minX)) {
+            dx = Math.min(Math.max(dx, -minX), d.grid.w - maxX);
+            dy = Math.min(Math.max(dy, -minY), d.grid.h - maxY);
+        }
         clip.elements.forEach(function (c) {
             var e = clone(c.el);
             var nid = nextId(d, 'e');
