@@ -168,9 +168,10 @@ class BattleGameCollection
         }
         $owner   = (int) $row['owner_mundane_id'] === $uid && $uid > 0;
         $canEdit = $owner && $row['status'] === 'active' && empty($viewer['read_only']);
+        $members = $slug !== null ? $this->game()->viewer($uid) : $viewer;   // the collection's own slug is not a game's share slug (review N4)
         $items   = [];
         foreach ($this->fetchAll('SELECT g.battlegame_id, g.title, g.summary, g.total_min, g.total_max, g.duration_min, g.intensity, i.note FROM ' . DB_PREFIX . 'battlegame_collection_item i JOIN '
-            . DB_PREFIX . 'battlegame g ON g.battlegame_id = i.battlegame_id WHERE i.collection_id = ' . (int) $row['collection_id'] . ' AND ' . $this->game()->visibleWhere($viewer, 'g')
+            . DB_PREFIX . 'battlegame g ON g.battlegame_id = i.battlegame_id WHERE i.collection_id = ' . (int) $row['collection_id'] . ' AND ' . $this->game()->visibleWhere($members, 'g')
             . ' ORDER BY i.sort, g.battlegame_id') as $r) {
             $items[] = [
                 'id' => (int) $r['battlegame_id'], 'title' => (string) $r['title'], 'summary' => (string) ($r['summary'] ?? ''),

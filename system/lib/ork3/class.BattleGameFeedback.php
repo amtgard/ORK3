@@ -228,8 +228,13 @@ class BattleGameFeedback
         if (!empty($this->game()->viewer($uid)['read_only'])) {
             return $this->denied('Your account cannot change games right now.');
         }
-        $r = $playId > 0 ? $this->fetchRow('SELECT play_id, logged_by FROM ' . DB_PREFIX . 'battlegame_play WHERE play_id = ' . (int) $playId) : null;
+        $r = $playId > 0 ? $this->fetchRow('SELECT play_id, battlegame_id, logged_by FROM ' . DB_PREFIX . 'battlegame_play WHERE play_id = ' . (int) $playId) : null;
         if ($r === null || (int) $r['logged_by'] !== $uid) {
+            return $this->fail('That play is not in your log.');
+        }
+        // A game that has since gone private (or been removed) is not one the logger can see any more: no feedback on it (review N2).
+        $game = $this->game()->getRow((int) $r['battlegame_id']);
+        if ($game === null || !BattleGame::canView($game, $this->game()->viewer($uid))) {
             return $this->fail('That play is not in your log.');
         }
         return $r;

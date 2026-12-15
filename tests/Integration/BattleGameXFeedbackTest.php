@@ -184,4 +184,17 @@ final class BattleGameXFeedbackTest extends TestCase
         $s = $x->feedback_summary($this->o['aMate'], $g, null)['Summary'];
         $this->assertSame(3, $s['plays']);
     }
+
+    /** Review N2: a logger cannot save feedback on a game that has since gone private. */
+    public function testFeedbackOnAGameThatWentPrivateIsRefused(): void
+    {
+        $x = new Model_BattleGameX();
+        $g = $this->pub();
+        $p = $this->play($g, $this->o['parkOfficer'], 12);
+        $this->assertSame(0, $x->feedback_save($this->o['parkOfficer'], $p, ['verdict' => 'worked'])['Status']);
+        $this->pdo->exec('UPDATE ' . DB_PREFIX . "battlegame SET visibility = 'private' WHERE battlegame_id = " . (int) $g);
+        $r = $x->feedback_save($this->o['parkOfficer'], $p, ['verdict' => 'fine']);
+        $this->assertSame(1, $r['Status']);
+        $this->assertSame('That play is not in your log.', $r['Error']);
+    }
 }

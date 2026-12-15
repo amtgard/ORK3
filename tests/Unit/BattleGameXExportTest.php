@@ -13,6 +13,8 @@ final class BattleGameXExportTest extends TestCase
         $doc  = $all[0]['doc'];
         $game = ['core' => $doc['core'], 'summary_line' => '2 or more players'] + array_diff_key($doc, ['core' => 1]);
         $game['credits'][0]['mundane_id'] = 4242;
+        $game['credits'][0]['kingdom_id'] = 31337;
+        $game['credits'][0]['park_id'] = 27182;
         $game['teams'][0]['mundane_id'] = 7;
         return $game;
     }
@@ -42,7 +44,7 @@ final class BattleGameXExportTest extends TestCase
         $this->assertSame('Ring the Bell', $d['game']['core']['title']);
         $this->assertSame('**bold**', $d['game']['core']['rules_md'], 'Markdown is the source text');
         $this->assertCount(2, $d['game']['teams']);
-        foreach (['owner_mundane_id', 'share_slug', 'mundane_id', 'hold', 'save_count', 'copy_count', 'play_count', 'scope_label', 'persona', 'Secret Park Field', 'field_id', 'can_edit', '4242', 'visibility'] as $needle) {
+        foreach (['owner_mundane_id', 'share_slug', 'mundane_id', 'hold', 'save_count', 'copy_count', 'play_count', 'scope_label', 'persona', 'Secret Park Field', 'field_id', 'can_edit', '4242', 'visibility', '31337', '27182', 'kingdom_id'] as $needle) {
             $this->assertStringNotContainsString($needle, $json, $needle);
         }
         $this->assertSame([['name' => 'Field', 'kind' => 'field', 'doc' => ['els' => []], 'base' => ['grid' => ['w' => 4, 'h' => 5], 'doc' => ['els' => [1]]]]], $d['layouts']);

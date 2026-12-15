@@ -137,6 +137,12 @@ final class BattleGameExport
         foreach (['modes', 'purposes', 'tags'] as $list) {
             $doc['game'][$list] = self::scrub($game[$list] ?? []);
         }
+        // A credit's kingdom and park ids mean nothing outside this ORK (review N7); the credit text and group name stay.
+        foreach ((array) ($doc['game']['credits'] ?? []) as $i => $c) {
+            if (is_array($c)) {
+                unset($doc['game']['credits'][$i]['kingdom_id'], $doc['game']['credits'][$i]['park_id']);
+            }
+        }
         return (string) json_encode($doc, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PARTIAL_OUTPUT_ON_ERROR);
     }
 
