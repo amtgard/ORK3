@@ -5,7 +5,7 @@ declare(strict_types=1);
 use PHPUnit\Framework\TestCase;
 
 /** Phase 8: attendance-aware suggestions (headcount, tiers, visibility, park rules, recency, EXPLAIN). */
-final class BattleGameSuggestTest extends TestCase
+final class BattleGameSuggestAttendanceTest extends TestCase
 {
     use BattleGameFieldFixture;
     use BattleGameAttendanceFixture;
