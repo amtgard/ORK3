@@ -32,6 +32,11 @@ final class BattleGameFeaturesCutTest extends TestCase
      * addition's own delimited blocks in the shared files.
      */
     private const ADDITIONS = [
+        'card' => ['id' => 'CA-01', 'files' => [
+            'system/lib/ork3/class.BattleGameCard.php', 'system/lib/ork3/class.BattleGameCardSlots.php',
+            'orkui/template/default/BattleGameX_card.tpl', 'orkui/template/default/script/battlegame-x-card.js', 'orkui/template/default/style/battlegame-x-card.css',
+            'tests/Unit/BattleGameXCardTest.php', 'tests/Integration/BattleGameXCardTest.php',
+        ], 'symbols' => ['BattleGameCard', 'BattleGameCardSlots', 'BattleGameX_card', 'bgx-card', 'card_page']],
     ];
 
     private static function root(): string

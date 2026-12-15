@@ -78,6 +78,9 @@ class BattleGameFeatures
     {
         $s = [];
         // ---- CA-01 card ----
+        if (self::on('card')) {
+            $s['game_view_actions'][] = [BattleGameCardSlots::class, 'actions'];
+        }
         // ---- end CA-01 ----
         // ---- CA-02 narrate ----
         // ---- end CA-02 ----

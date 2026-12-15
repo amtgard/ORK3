@@ -17,6 +17,11 @@ class Model_BattleGameX extends Model
     }
 
     // ---- CA-01 card ----
+    /** The card page's data (BattleGameCard::forPage); a QR of the share link is drawn only for a link holder or the owner. */
+    public function card_page(int $id, int $uid, ?string $slug, string $mode, int $layoutId): array
+    {
+        return BattleGameCard::forPage($id, $uid, $slug, $mode, $layoutId, UIR);
+    }
     // ---- end CA-01 ----
 
     // ---- CA-02 narrate ----

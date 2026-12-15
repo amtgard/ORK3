@@ -13,6 +13,7 @@ class Controller_BattleGameX extends Controller
     /** route => feature */
     public const ROUTES = [
         // ---- CA-01 card ----
+        'card' => 'card',
         // ---- end CA-01 ----
         // ---- CA-04 runner ----
         // ---- end CA-04 ----
@@ -83,6 +84,34 @@ class Controller_BattleGameX extends Controller
     }
 
     // ---- CA-01 card ----
+    /** Route=BattleGameX/card/{id} or card/s/{slug}; ?mode=<mode key>&layout=<layout id>. The game card and briefing sheet (CA-01). */
+    public function card($p = null)
+    {
+        if (!$this->requireFeature('card')) {
+            return;
+        }
+        $slug = self::slugParam($p);
+        $id   = 0;
+        if ($slug !== null) {
+            $row = $this->BattleGame->get_by_slug($slug);
+            $id  = $row === null ? 0 : (int) $row['battlegame_id'];
+        } else {
+            $id = self::idParam($p);
+        }
+        $mode   = isset($_GET['mode']) && is_string($_GET['mode']) ? $_GET['mode'] : '';
+        $layout = isset($_GET['layout']) ? (int) $_GET['layout'] : 0;
+        $r = $this->BattleGameX->card_page($id, $this->uid(), $slug, $mode, $layout);
+        if ((int) $r['Status'] !== 0) {
+            $this->notFound();
+            return;
+        }
+        $this->template            = 'BattleGameX_card.tpl';
+        $this->data['no_index']    = true;
+        $this->data['Card']        = $r;
+        $this->data['CardMapCatalog'] = $this->BattleGame->catalog()['map'];
+        $this->data['CardBack']    = UIR . 'BattleGame/' . ($slug !== null ? 's/' . rawurlencode($slug) : 'game/' . (int) $r['Game']['id']);
+        $this->setPageTitle((string) $r['Game']['core']['title'] . ' card');
+    }
     // ---- end CA-01 ----
 
     // ---- CA-04 runner ----
