@@ -2841,7 +2841,7 @@ html[data-theme="dark"] .kn-events-loadmore .kn-events-loadmore-link:hover {
 }
 .kn-player-card-hbg > * { position: relative; }
 .kn-player-card-top,
-.pk-player-card-top { display: flex; align-items: flex-start; gap: 8px; }
+.pk-player-card-top { display: flex; align-items: center; gap: 8px; }
 .kn-player-avatar {
     width: 34px; height: 34px;
     border-radius: 50%;
@@ -9692,7 +9692,10 @@ html[data-theme="dark"] .pk-officer-only { background: rgba(128, 90, 213, 0.18);
     display: inline-flex; align-items: center; justify-content: center;
     background: rgba(128, 90, 213, 0.13); color: #6b46c1;
     padding: 1px 5px; border-radius: 4px; font-size: 10px;
-    margin-right: 5px; vertical-align: middle;
+    /* margin-top: 0 cancels the 2px the earlier shared rule adds; with it the pill
+       sat ~2px below the name's text in both the list rows and the cards. */
+    margin-right: 5px; margin-top: 0; vertical-align: middle;
+    position: relative; top: -1px; /* optical centre on the 13px name text */
 }
 html[data-theme="dark"] .kn-officer-pill,
 html[data-theme="dark"] .pk-officer-pill { background: rgba(128, 90, 213, 0.32); color: #d6bcfa; }
