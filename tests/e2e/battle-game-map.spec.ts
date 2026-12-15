@@ -352,3 +352,110 @@ test.describe('layout mode', () => {
     made.push(fieldId);
   });
 });
+
+// ---------------------------------------------------------------------------------------------------------------
+// Phase 7: "Use at my field" (fit check, adopt, continue without a map). NOT RUN in the build container (needs the docker
+// stack); the fit page and the editor tray were driven in headless Chrome against stubbed endpoints (see the build notes).
+// Emily publishes a game with a layout on an L-shaped field; Dex (same kingdom) uses it at his own fields.
+// ---------------------------------------------------------------------------------------------------------------
+
+test.describe('use at my field', () => {
+  let srcField = 0, srcGame = 0, srcLayout = 0;
+  const dexFields: number[] = [];
+  const dexGames: number[] = [];
+
+  test('set up: Emily shares a game with a layout of a Red start, a Blue start and a flag on her L-shaped field', async () => {
+    const { page } = sessions.emily;
+    srcField = await newField(page, 'BGLTEST fit source ' + STAMP, { start: 'l' });
+    await waitSaved(page);
+    await ajax(page, 'field_visibility', { id: String(srcField), visibility: 'public' });
+    await page.goto('./index.php?Route=BattleGame/create');
+    const g = await ajax(page, 'create', { game: JSON.stringify({ core: { title: 'BGLTEST fit game ' + STAMP }, teams: [{ key: 'r', name: 'Red', color: 'red' }, { key: 'b', name: 'Blue', color: 'blue' }], objectives: [{ key: 'o', type: 'capture_flag', label: 'Flag' }] }) });
+    expect(g.status).toBe(0);
+    srcGame = g.id;
+    const l = await ajax(page, 'layout_create', { game_id: String(srcGame), name: 'Main', kind: 'site', base_field_id: String(srcField) });
+    expect(l.status).toBe(0);
+    srcLayout = l.id;
+    await page.goto('./index.php?Route=BattleGame/layout/' + srcLayout);
+    for (const [label, x, y] of [['Red start', 6, 6], ['Blue start', 12, 6], ['Flag', 9, 8]] as [string, number, number][]) {
+      await page.click(`.bgm-palitem:has-text("${label}")`);
+      const at = await cellPx(page, x, y);
+      await page.mouse.click(at.x, at.y);
+    }
+    await waitSaved(page);
+    expect((await ajax(page, 'set_visibility', { id: String(srcGame), visibility: 'public' })).status).toBe(0);
+  });
+
+  test('a signed-in reader sees "Use at my field" on the game page; the fit page lists their fields', async () => {
+    const { page } = sessions.dex;
+    await page.goto('./index.php?Route=BattleGame/game/' + srcGame);
+    await page.click('#bgl-fit');
+    await expect(page).toHaveURL(/BattleGame\/fit\/\d+/);
+    await expect(page.locator('#bgf-root h1')).toHaveText('Use at my field');
+    await expect(page.locator('.bgl-layout-tab[aria-selected="true"]')).toBeVisible();
+  });
+
+  test('a field the same size as the original: "Fits", and Adopt lands in the editor of a new private copy with every marker placed', async () => {
+    const { page } = sessions.dex;
+    const f = await newField(page, 'BGLTEST fit same ' + STAMP, { start: 'l' });
+    dexFields.push(f);
+    await waitSaved(page);
+    await page.goto('./index.php?Route=BattleGame/fit/' + srcGame);
+    await page.click('label.bgf-field:has-text("BGLTEST fit same")');
+    await expect(page.locator('.bgf-verdict')).toContainText('Fits', { timeout: 20_000 });
+    await page.click('text=Adopt onto my field');
+    await expect(page).toHaveURL(/BattleGame\/layout\/\d+/);
+    await expect(page.locator('.bgm-app')).toBeVisible();
+    const placed = await page.evaluate(() => (window as any).BgmEditor.store.doc().layers[2].elements.length);
+    expect(placed).toBe(3);
+    const gid = await page.evaluate(() => (window as any).BglConfig.game.id);
+    expect(gid).not.toBe(srcGame);
+    dexGames.push(gid);
+  });
+
+  test('a smaller field: "Fits with changes" lists what does not fit; Adopt puts it in the tray; placing one removes it from the tray', async () => {
+    const { page } = sessions.dex;
+    const f = await newField(page, 'BGLTEST fit small ' + STAMP, { start: 'rect' });
+    dexFields.push(f);
+    await waitSaved(page);
+    await page.goto('./index.php?Route=BattleGame/fit/' + srcGame + '?field=' + f);
+    await expect(page.locator('.bgf-verdict')).toContainText(/Fits with changes|Does not fit/, { timeout: 20_000 });
+    if (await page.locator('.bgf-verdict-fits_with_changes').count()) {
+      await expect(page.locator('.bgf-report li').first()).toBeVisible();
+      await page.click('text=Adopt onto my field');
+      await expect(page.locator('.bgm-tray')).toBeVisible();
+      const before = await page.locator('.bgm-trayitem').count();
+      await page.click('.bgm-trayitem >> nth=0');
+      const at = await cellPx(page, 6, 6);
+      await page.mouse.click(at.x, at.y);
+      await expect(page.locator('.bgm-trayitem')).toHaveCount(before - 1);
+      dexGames.push(await page.evaluate(() => (window as any).BglConfig.game.id));
+    }
+  });
+
+  test('a tiny field: "Does not fit", "Continue without a map" is the default button and makes a copy with no layouts', async () => {
+    const { page } = sessions.dex;
+    const f = await newField(page, 'BGLTEST fit tiny ' + STAMP, { start: 'rect' });
+    dexFields.push(f);
+    await waitSaved(page);
+    await ajax(page, 'field_save', { id: String(f), rev: '1', doc: JSON.stringify({ schema: 1, kind: 'field', cell_ft: 5, grid: { w: 6, h: 6 }, north: 0, playable: [[1, 1, 4], [2, 1, 4], [3, 1, 4]], nogo: [], layers: [{ id: 'terrain', elements: [] }, { id: 'features', elements: [] }], labels: [] }), note: '' }).catch(() => null);
+    await page.goto('./index.php?Route=BattleGame/fit/' + srcGame + '?field=' + f);
+    await expect(page.locator('.bgf-verdict')).toContainText('Does not fit', { timeout: 20_000 });
+    await expect(page.locator('#bgf-continue')).toHaveClass(/bgl-btn-primary/);
+    await page.click('#bgf-continue');
+    await expect(page).toHaveURL(/BattleGame\/edit\/\d+/);
+    const id = parseInt(page.url().match(/edit\/(\d+)/)![1], 10);
+    dexGames.push(id);
+    const list = await ajax(page, 'layout_list', { game_id: String(id) });
+    expect(list.layouts.length).toBe(0);
+  });
+
+  test('clean up', async () => {
+    const dex = sessions.dex.page, emily = sessions.emily.page;
+    for (const id of dexGames) await ajax(dex, 'delete', { id: String(id) }).catch(() => null);
+    for (const id of dexFields) await ajax(dex, 'field_delete', { id: String(id) }).catch(() => null);
+    await ajax(emily, 'layout_delete', { id: String(srcLayout) }).catch(() => null);
+    await ajax(emily, 'delete', { id: String(srcGame) }).catch(() => null);
+    made.push(srcField);
+  });
+});

@@ -225,3 +225,34 @@ html[data-theme="dark"] .bgl-btn-danger { color: #fda29b; border-color: #fda29b;
 .bgl-chip-site { background: #e6efe0; color: #2f5d1c; }
 .bgl-layout-popup { margin: 6px 0; padding: 8px 12px; border: 1px solid var(--ork-border, #d8d4c8); border-radius: var(--ork-radius-md, 6px); background: var(--ork-card-bg, #fff); }
 .bgl-layout-popup p { margin: 4px 0 0; }
+
+/* ---- use a game at my field (phase 7) ---- */
+.bgf-section { margin: 0 0 20px; }
+.bgf-note { margin: 4px 0 8px; }
+.bgf-map { border: 1px solid var(--ork-border); border-radius: var(--ork-radius-md); margin: 8px 0; max-height: 60vh; overflow: hidden; background: var(--ork-bg-secondary); }
+.bgf-map .bgm-svg { display: block; width: 100%; height: auto; max-height: 60vh; }
+.bgf-search { width: 100%; max-width: 420px; min-height: 44px; padding: 8px 12px; border: 1px solid var(--ork-border-dark); border-radius: var(--ork-radius-md); background: var(--ork-card-bg); color: var(--ork-text); font: inherit; box-sizing: border-box; }
+.bgf-fields { margin-top: 8px; }
+.bgf-group { margin: 12px 0 4px; font-size: var(--ork-font-size-sm); color: var(--ork-text-muted); text-transform: uppercase; letter-spacing: .04em; }
+.bgf-field { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 6px 10px; border: 1px solid var(--ork-border); border-radius: var(--ork-radius-md); background: var(--ork-card-bg); margin: 0 0 6px; cursor: pointer; }
+.bgf-field:hover { background: var(--ork-surface-hover); }
+.bgf-field input { width: 20px; height: 20px; flex: none; }
+.bgf-field-text { overflow-wrap: anywhere; }
+.bgf-verdict { margin: 0 0 8px; padding: 10px 14px; border-radius: var(--ork-radius-md); border: 1px solid var(--ork-border); background: var(--ork-card-bg); font-weight: var(--ork-font-weight-semibold); }
+.bgf-verdict-fits { border-color: #2f7d32; }
+.bgf-verdict-fits_with_changes { border-color: #b7791f; }
+.bgf-verdict-does_not_fit { border-color: #b42318; }
+.bgf-h3 { margin: 14px 0 4px; font-size: 1rem; }
+.bgf-list { margin: 0 0 8px; padding-left: 20px; }
+.bgf-list li { margin: 2px 0; overflow-wrap: anywhere; }
+.bgf-progress { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.bgf-bar { flex: 1 1 200px; min-width: 160px; height: 14px; }
+.bgf-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+.bgf-ask { margin-top: 12px; padding: 10px 14px; border: 1px solid var(--ork-alert-warning-border); border-radius: var(--ork-radius-md); background: var(--ork-card-bg); }
+.bgf-conflict { display: flex; align-items: flex-start; gap: 8px; margin: 6px 0; }
+.bgf-conflict input { margin-top: 4px; width: 20px; height: 20px; flex: none; }
+.bgf-actions.is-busy { opacity: .6; }
+.bgf-misfit-box { stroke: #d92d20; stroke-width: 2px; }
+@media (max-width: 640px) {
+	.bgf-buttons .bgl-btn { flex: 1 1 100%; }
+}

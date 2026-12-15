@@ -243,3 +243,11 @@ html[data-theme="dark"] .bgm-sw { background: #232a31; } html[data-theme="dark"]
 .bgm-rebase-svg { display: block; width: 100%; height: auto; max-height: 50vh; }
 .bgm-rebase-map .bgm-el.is-selected { stroke: #c0392b; stroke-width: 3; }
 .bgm-rebase-compare [aria-pressed="true"] { font-weight: 700; outline: 2px solid var(--ork-link, #2563eb); }
+
+/* ---- the tray of items to place by hand (phase 7) ---- */
+.bgm-tray { border: 1px solid var(--ork-alert-warning-border); border-radius: var(--ork-radius-md); padding: 6px; margin-bottom: 10px; }
+.bgm-tray .bgm-hinttext { display: block; margin: 2px 0 6px; font-size: var(--ork-font-size-sm); color: var(--ork-text-muted); }
+.bgm-trayitem { cursor: grab; }
+.bgm-trayitem[aria-pressed="true"] { outline: 2px solid var(--ork-link); }
+.bgm-tray-discard { margin-top: 6px; }
+.bgm-canvas.bgm-tray-armed { cursor: copy; outline: 2px dashed var(--ork-link); outline-offset: -2px; }

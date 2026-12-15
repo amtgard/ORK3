@@ -225,7 +225,7 @@ class Controller_BattleGameAjax extends Controller
 
     private function copyBody(int $uid): array
     {
-        $body = $this->wireFromDomain($this->BattleGame->copy((int) ($_POST['id'] ?? 0), $uid, $this->slugField()));
+        $body = $this->wireFromDomain($this->BattleGame->copy((int) ($_POST['id'] ?? 0), $uid, $this->slugField(), !empty($_POST['no_layouts']) ? ['with_layouts' => false] : []));
         unset($body['maps']);   // the id maps are for adopt; a plain copy does not publish them
         if (($body['status'] ?? 1) === 0) {
             $body['url'] = (defined('UIR') ? UIR : 'index.php?Route=') . 'BattleGame/edit/' . (int) $body['id'];

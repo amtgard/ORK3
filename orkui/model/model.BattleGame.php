@@ -89,9 +89,9 @@ class Model_BattleGame extends Model
         return BattleGame::normalizeFilters($raw);
     }
 
-    public function copy(int $id, int $uid, ?string $slug = null): array
+    public function copy(int $id, int $uid, ?string $slug = null, array $opts = []): array
     {
-        return $this->game()->copy($id, $uid, $slug);
+        return $this->game()->copy($id, $uid, $slug, $opts);
     }
 
     public function save(int $id, int $uid, ?string $slug = null): array

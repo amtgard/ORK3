@@ -88,7 +88,7 @@
             locked: { labels: false, features: false, terrain: false, nogo: false, playable: false, markers: false, structures: false, zones: false },
             hidden: { labels: false, features: false, terrain: false, nogo: false, playable: false, markers: false, structures: false, zones: false, annotations: false },
             showGrid: true, selection: new Set(), vb: [0, 0, 10, 10], toolGhost: null, hover: null, cursor: null, cursorDown: false,
-            spaceDown: false, clip: null, field: LAYOUT ? { id: cfg.layout.id, version: 1, meta: { name: cfg.layout.name }, rules: [] } : cfg.field, rules: (cfg.field && cfg.field.rules) || [], status: '', problems: []
+            spaceDown: false, clip: null, tray: [], trayArmed: null, field: LAYOUT ? { id: cfg.layout.id, version: 1, meta: { name: cfg.layout.name }, rules: [] } : cfg.field, rules: (cfg.field && cfg.field.rules) || [], status: '', problems: []
         };
         api.state = S;
         var store = null;
@@ -131,6 +131,7 @@
             ld.nogo = [];   // the editing functions expect the list; the server drops it again
             var refs = { team: GAME.teams.map(function (t) { return t.id; }), objective: GAME.objectives.map(function (o) { return o.id; }), zone: GAME.zones.map(function (z) { return z.id; }) };
             Core.setLayoutContext(BASE, refs);
+            S.tray = readTray(cfg.layout.id, refs);
             begin(ld, cfg.layout.rev);
         } else if (!cfg.field) { startNew(); } else { begin(cfg.field.doc, cfg.field.rev); }
 
@@ -308,6 +309,7 @@
                 onMove: onHover
             });
             svg.addEventListener('pointerleave', function () { S.hover = null; drawOverlay(); });
+            wireTray();
             svgWrap.addEventListener('keydown', onCanvasKey);
             svgWrap.addEventListener('keyup', onCanvasKeyUp);
             svgWrap.addEventListener('focus', function () { if (!S.cursor) S.cursor = { x: Math.floor(store.doc().grid.w / 2), y: Math.floor(store.doc().grid.h / 2) }; drawOverlay(); });
@@ -466,10 +468,102 @@
             ui.hint.textContent = tools[t].hint();
         }
 
+        // ---- the tray: items from "Use at my field" that did not fit, waiting to be placed by hand (phase 7) ----
+        // Kept in sessionStorage by the fit page; read and removed once, here. Nothing is stored on the server until placed.
+        function readTray(layoutId, refs) {
+            var key = 'bgm-tray-' + layoutId, raw = null, out = [];
+            try { raw = window.sessionStorage.getItem(key); window.sessionStorage.removeItem(key); } catch (e) { return out; }
+            if (!raw) return out;
+            var data = null;
+            try { data = JSON.parse(raw); } catch (e2) { return out; }
+            if (!data || data.v !== 1 || !Array.isArray(data.items)) return out;
+            var ok = { team_id: refs.team, objective_id: refs.objective, zone_id: refs.zone };
+            data.items.forEach(function (it) {
+                if (!it || !it.el || !it.el.shape || ['zones', 'structures', 'markers'].indexOf(it.layer) < 0) return;
+                var t = Core.typesOf(it.layer)[it.el.type];
+                if (!t) return;
+                Object.keys(ok).forEach(function (k) { if (it.el[k] !== undefined && ok[k].indexOf(it.el[k]) < 0) delete it.el[k]; });
+                out.push({ layer: it.layer, el: it.el, labels: Array.isArray(it.labels) ? it.labels.filter(function (l) { return l && typeof l === 'object'; }) : [] });
+            });
+            return out;
+        }
+        function trayName(it) {
+            var t = Core.typesOf(it.layer)[it.el.type], s = t ? t.label : it.el.type;
+            var team = it.el.team_id !== undefined ? GAME.teams.filter(function (x) { return x.id === it.el.team_id; })[0] : null;
+            var obj = it.el.objective_id !== undefined ? GAME.objectives.filter(function (x) { return x.id === it.el.objective_id; })[0] : null;
+            if (team) s = team.name + ' ' + s.toLowerCase();
+            if (obj) s += ' (' + objectiveName(obj.id) + ')';
+            return s;
+        }
+        function placeFromTray(index, cell) {
+            var it = S.tray[index];
+            if (!it) return false;
+            var b = Core.shapeBounds(it.el.shape);
+            var clip = { elements: [{ layer: it.layer, el: it.el }], labels: it.labels };
+            var r = Core.pasteElements(store.doc(), clip, Math.floor(cell.cx) - Math.floor(b[0]), Math.floor(cell.cy) - Math.floor(b[1]));
+            var probs = Core.newProblems(store.doc(), r.doc);
+            if (probs.length) {
+                var code = probs[0].split(' ')[0];
+                flash('Not placed: ' + (CHECK_TEXT[code] || 'that spot does not work.') + ' Try another spot.');
+                return false;
+            }
+            var moved = Core.moveElements(r.doc, r.ids, 0, 0);
+            store.apply(moved.doc, 'Place from tray');
+            S.selection = new Set(r.ids);
+            S.tray.splice(index, 1);
+            S.trayArmed = null;
+            onSelection();
+            renderTray();
+            flash(S.tray.length ? 'Placed. ' + S.tray.length + ' left in the tray.' : 'Placed. The tray is empty.');
+            return true;
+        }
+        function renderTray() {
+            if (!LAYOUT || !ui.palette) return;
+            if (ui.tray && ui.tray.parentNode) ui.tray.parentNode.removeChild(ui.tray);
+            ui.tray = null;
+            if (!S.tray || !S.tray.length) { if (svgWrap) svgWrap.classList.remove('bgm-tray-armed'); return; }
+            var box = el('div', { 'class': 'bgm-palgroup bgm-tray', role: 'group', 'aria-label': 'To place' });
+            box.appendChild(el('h2', { 'class': 'bgm-palhead', text: 'To place (' + S.tray.length + ')' }));
+            box.appendChild(el('p', { 'class': 'bgm-hinttext', text: 'These did not fit your field. Click one, then click the map, or drag it onto the map. The tray is temporary: it is gone if you leave this page.' }));
+            S.tray.forEach(function (it, i) {
+                var b = el('button', { type: 'button', 'class': 'bgm-palitem bgm-trayitem', draggable: 'true', 'aria-pressed': S.trayArmed === i ? 'true' : 'false', 'data-tray': String(i),
+                    'aria-label': 'Place ' + trayName(it), text: trayName(it),
+                    onclick: function () { S.trayArmed = S.trayArmed === i ? null : i; svgWrap.classList.toggle('bgm-tray-armed', S.trayArmed !== null); flash(S.trayArmed === null ? '' : 'Click the map where "' + trayName(it) + '" goes.'); renderTray(); } });
+                b.addEventListener('dragstart', function (e) { if (e.dataTransfer) { e.dataTransfer.setData('text/plain', 'bgm-tray:' + i); e.dataTransfer.effectAllowed = 'copy'; } });
+                box.appendChild(b);
+            });
+            box.appendChild(el('button', { type: 'button', 'class': 'bgm-chip bgm-tray-discard', text: 'Discard the rest', onclick: function () {
+                var go = function () { S.tray = []; S.trayArmed = null; renderTray(); flash('Tray emptied.'); };
+                if (window.orkConfirm) window.orkConfirm({ title: 'Discard the rest?', body: 'These items will not be placed. You can still add them from the palette.', confirmLabel: 'Discard' }).then(function (ok) { if (ok) go(); });
+                else go();
+            } }));
+            ui.palette.insertBefore(box, ui.palette.firstChild);
+            ui.tray = box;
+            if (svgWrap) svgWrap.classList.toggle('bgm-tray-armed', S.trayArmed !== null && S.trayArmed !== undefined);
+        }
+        function wireTray() {
+            if (!LAYOUT) return;
+            // A click on the map while an item is armed places it instead of running the current tool.
+            svgWrap.addEventListener('pointerdown', function (e) {
+                if (S.trayArmed === null || S.trayArmed === undefined) return;
+                e.stopPropagation(); e.preventDefault();
+                placeFromTray(S.trayArmed, Core.pointerCell(svg.getBoundingClientRect(), S.vb, e.clientX, e.clientY));
+            }, true);
+            svgWrap.addEventListener('dragover', function (e) { if (S.tray && S.tray.length) { e.preventDefault(); if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy'; } });
+            svgWrap.addEventListener('drop', function (e) {
+                var t = e.dataTransfer ? e.dataTransfer.getData('text/plain') : '';
+                var m = /^bgm-tray:(\d+)$/.exec(t);
+                if (!m) return;
+                e.preventDefault();
+                placeFromTray(Number(m[1]), Core.pointerCell(svg.getBoundingClientRect(), S.vb, e.clientX, e.clientY));
+            });
+            renderTray();
+        }
+
         // ---- palette ----
         function armedKey(a) { return a.kind === 'role' ? 'role:' + a.role : 'type:' + a.layer + ':' + a.type + (a.extra ? ':' + ['team_id', 'objective_id', 'zone_id'].map(function (k) { return a.extra[k] || ''; }).join('-') : ''); }
         function buildPalette() {
-            if (LAYOUT) { buildLayoutPalette(); return; }
+            if (LAYOUT) { buildLayoutPalette(); renderTray(); return; }
             clear(ui.palette);
             var group = function (title, items) {
                 var g = el('div', { 'class': 'bgm-palgroup', role: 'group', 'aria-label': title }, [el('h2', { 'class': 'bgm-palhead', text: title })]);

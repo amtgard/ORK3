@@ -501,6 +501,82 @@ class Controller_BattleGame extends Controller
         ];
     }
 
+    // -----------------------------------------------------------------------
+    // Use a game at my field (phase 7)
+    // -----------------------------------------------------------------------
+
+    /**
+     * BattleGame/fit/{gameId}?slug=&layout=&field=: check a game's maps against one of the caller's fields, then adopt one or
+     * continue without a map. Signed in; the game must be viewable (a share slug is honoured); never indexed.
+     */
+    public function fit($p = null)
+    {
+        $this->template = 'BattleGame_fit.tpl';
+        $this->data['no_index'] = true;
+        $this->setPageTitle('Use at my field');
+        if ($this->disabled()) {
+            return;
+        }
+        $id   = self::idParam($p);
+        $slug = is_string($_GET['slug'] ?? null) && preg_match('/^[a-z0-9]{16}$/', $_GET['slug']) ? $_GET['slug'] : null;
+        if (!$this->require_login('BattleGame/fit/' . $id . ($slug !== null ? '?slug=' . $slug : ''))) {
+            return;
+        }
+        $uid = $this->uid();
+        $r   = $this->BattleGame->get($id, $uid, $slug);
+        if ((int) $r['Status'] !== 0) {
+            $this->data['Error'] = 'Battle game not found.';
+            return;
+        }
+        $game = $r['Game'];
+        $list = $this->BattleGame->layout_list($id, $uid, $slug);
+        $layouts = [];
+        foreach ($list['Layouts'] ?? [] as $l) {
+            $rules = null;
+            if (!empty($l['base']['can_view'])) {
+                $fr = $this->BattleGame->field_get((int) $l['base']['field_id'], $uid);
+                if ((int) $fr['Status'] === 0) {
+                    $rules = array_map(static fn($x) => ['rule' => $x['rule'], 'value_int' => $x['value_int'], 'value_text' => $x['value_text']], $fr['Field']['rules']);
+                }
+            }
+            $l['base_rules'] = $rules;
+            unset($l['acks']);   // another author's acknowledgements are never sent to a reader
+            $layouts[] = $l;
+        }
+        if (!$layouts) {
+            $this->data['Error'] = 'This game has no maps to check. You can copy it from its page.';
+            return;
+        }
+        $objectiveTypes = $this->BattleGame->catalog()['OBJECTIVE_TYPES'] ?? [];
+        $core = $game['core'];
+        $props = array_map(static fn($pr) => ['kind' => (string) $pr['kind'], 'required' => (int) ($pr['required'] ?? 0)], $game['props'] ?? []);
+        $fitGame = ['props' => $props, 'total_min' => $game['totals']['min'], 'total_max' => $game['totals']['max'], 'players_max' => $game['totals']['max'],
+            'anchored_props' => BattleGameCatalog::deriveAnchored($game['props'] ?? [])];
+        foreach (['projectiles', 'spell_balls', 'siege', 'running_heavy', 'intensity', 'field_w_ft', 'field_h_ft', 'battle_category'] as $k) {
+            $fitGame[$k] = $core[$k] ?? null;
+        }
+        $teams = array_map(static fn($i, $t) => ['id' => $t['id'], 'name' => (string) $t['name'], 'color' => $t['color'] ?? '', 'sort' => $i], array_keys($game['teams']), $game['teams']);
+        $objectives = array_map(static fn($o) => ['id' => $o['id'], 'name' => (string) (($o['label'] ?? '') !== '' ? $o['label'] : ($objectiveTypes[$o['type']]['label'] ?? 'Objective'))], $game['objectives']);
+        $fitGame['teams'] = array_map(static fn($t) => ['id' => $t['id']], $teams);
+        $fitGame['objective_ids'] = array_map(static fn($o) => $o['id'], $objectives);
+        $viewer = $this->BattleGame->viewer($uid);
+        $this->setPageTitle('Use at my field: ' . (string) $core['title']);
+        $this->data['BglConfig'] = [
+            'uir' => UIR, 'csrf' => $this->data['BattleGameCsrf'] ?? '', 'catalog' => $this->BattleGame->catalog()['map'],
+            'game' => [
+                'id' => $game['id'], 'title' => (string) $core['title'], 'slug' => !empty($game['via_slug']) ? $slug : null,
+                'can_edit' => !empty($game['can_edit']), 'can_copy' => !empty($game['can_copy']),
+                'teams' => $teams, 'objectives' => $objectives,
+                'zones' => array_map(static fn($z) => ['id' => $z['id'], 'name' => (string) ($z['name'] ?? '')], $game['zones'] ?? []),
+                'fit' => $fitGame,
+            ],
+            'layouts' => $layouts,
+            'preselect' => ['layout_id' => (int) ($_GET['layout'] ?? 0), 'field_id' => (int) ($_GET['field'] ?? 0)],
+            'park_id' => (int) $viewer['park_id'],
+            'uid' => $uid,
+        ];
+    }
+
     /** The window.BglConfig of the form page. */
     private function formConfig(int $uid, ?array $game): array
     {

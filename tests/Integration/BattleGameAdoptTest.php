@@ -5,6 +5,7 @@ declare(strict_types=1);
 use PHPUnit\Framework\TestCase;
 
 require_once DIR_UI . 'controller/controller.BattleGameAjax.php';
+require_once DIR_UI . 'controller/controller.BattleGame.php';
 require_once DIR_UI . 'model/model.BattleGame.php';
 
 /** Phase 7, Task 3: adopting a layout onto the caller's own field (BattleGameLayout::adopt) and the copy options it needs. */
@@ -347,5 +348,61 @@ final class BattleGameAdoptTest extends TestCase
         $this->assertSame(1, $bad['status']);
         $dec = $call(['transform' => json_encode(['rot' => 0, 'mirror' => false, 'dx' => '4', 'dy' => 4])] + $post, $this->o['aMate']);
         $this->assertSame(1, $dec['status'], 'numbers must be numbers');
+    }
+
+    private function fitPage(int $gameId, int $uid, array $get = []): array
+    {
+        $ctl = (new ReflectionClass(Controller_BattleGame::class))->newInstanceWithoutConstructor();
+        $ctl->BattleGame = new Model_BattleGame();
+        $ctl->session = (object) ($uid > 0 ? ['user_id' => $uid] : []);
+        $ctl->data = ['BattleGameCsrf' => str_repeat('c', 64), 'BglEnabled' => true];
+        $ctl->template = '';
+        $saved = $_GET;
+        $_GET = $get;
+        try {
+            $ctl->fit((string) $gameId);
+        } finally {
+            $_GET = $saved;
+        }
+        $data = $ctl->data;
+        extract($data);
+        ob_start();
+        include DIR_UI . 'template/default/' . $ctl->template;
+        return [(string) ob_get_clean(), $data];
+    }
+
+    public function testTheFitPageCarriesTheMapsTheGameAndNothingPrivate(): void
+    {
+        $s = $this->source();
+        $this->pdo->exec("UPDATE " . DB_PREFIX . "battlegame SET title = 'BGLTEST <b>bold</b>' WHERE battlegame_id = " . $s['game']);
+        $this->pdo->exec("UPDATE " . DB_PREFIX . "battlegame_layout SET acks = '[{\"rule\":\"no_siege\",\"sig\":\"|\",\"by\":1,\"at\":\"x\"}]' WHERE layout_id = " . $s['layout']);
+        $this->assertSame(0, (new BattleGameField())->setRules($s['field'], $this->o['owner'], [['rule' => 'no_siege']])['Status']);
+        $this->pdo->exec("UPDATE " . DB_PREFIX . "battlegame_field SET visibility = 'public' WHERE field_id = " . $s['field']);
+        [$html, $data] = $this->fitPage($s['game'], $this->o['aMate'], ['field' => '12']);
+        $this->assertStringContainsString('id="bgf-root"', $html);
+        $this->assertStringContainsString('battlegame-fit.js', $html);
+        $this->assertStringNotContainsString('<b>bold</b>', $html, 'the title is escaped inside the JSON');
+        $c = $data['BglConfig'];
+        $this->assertSame($s['game'], $c['game']['id']);
+        $this->assertSame([$s['layout']], array_column($c['layouts'], 'id'));
+        $this->assertArrayNotHasKey('acks', $c['layouts'][0], 'another author\'s acknowledgements are not sent');
+        $this->assertSame('no_siege', $c['layouts'][0]['base_rules'][0]['rule']);
+        $this->assertSame([$s['team']], array_column($c['game']['teams'], 'id'));
+        $this->assertSame(12, $c['preselect']['field_id']);
+        $this->assertTrue($data['no_index']);
+        $this->assertArrayHasKey('props', $c['game']['fit']);
+    }
+
+    public function testTheFitPageHidesABaseTheViewerCannotSeeAndRefusesWhatItShould(): void
+    {
+        $s = $this->source();
+        [, $data] = $this->fitPage($s['game'], $this->o['aMate']);
+        $l = $data['BglConfig']['layouts'][0];
+        $this->assertNull($l['base_rules']);
+        $this->assertArrayNotHasKey('name', $l['base']);
+        $private = $this->source(['visibility' => 'private']);
+        $this->assertStringContainsString('Battle game not found.', $this->fitPage($private['game'], $this->o['aMate'])[0]);
+        $none = $this->completeGame($this->o['owner'], ['visibility' => 'public']);
+        $this->assertStringContainsString('no maps to check', $this->fitPage($none, $this->o['aMate'])[0]);
     }
 }
