@@ -262,7 +262,7 @@ final class BattleGamePureTest extends TestCase
 
     public function testCsrfExemptPinned(): void
     {
-        $this->assertSame(['get', 'preview_md', 'search', 'tags', 'activity', 'field_list', 'field_get', 'field_owners', 'layout_list', 'layout_rebase_preview'], (new ReflectionClass($this->ajax()))->getConstant('CSRF_EXEMPT'));
+        $this->assertSame(['get', 'preview_md', 'search', 'tags', 'activity', 'field_list', 'field_get', 'field_owners', 'layout_list', 'layout_rebase_preview', 'suggest', 'plays', 'play_parks'], (new ReflectionClass($this->ajax()))->getConstant('CSRF_EXEMPT'));
     }
 
     public function testDecideCsrf(): void
@@ -334,7 +334,7 @@ final class BattleGamePureTest extends TestCase
             array_filter((new ReflectionClass($this->ajax()))->getMethods(ReflectionMethod::IS_PUBLIC), static fn($m) => $m->getDeclaringClass()->getName() === Controller_BattleGameAjax::class)
         );
         sort($public);
-        $this->assertSame(['__construct', 'activity', 'copy', 'create', 'delete', 'field_clone', 'field_create', 'field_delete', 'field_get', 'field_list', 'field_meta', 'field_owners', 'field_rules', 'field_save', 'field_share_link', 'field_transfer', 'field_visibility', 'get', 'layout_ack', 'layout_adopt', 'layout_create', 'layout_delete', 'layout_dismiss_rebase', 'layout_list', 'layout_rebase', 'layout_rebase_preview', 'layout_rename', 'layout_reorder', 'layout_save', 'preview_md', 'release', 'remove', 'restore', 'save', 'search', 'set_visibility', 'share_link', 'tags', 'unsave', 'unshare', 'update'], $public);
+        $this->assertSame(['__construct', 'activity', 'copy', 'create', 'delete', 'field_clone', 'field_create', 'field_delete', 'field_get', 'field_list', 'field_meta', 'field_owners', 'field_rules', 'field_save', 'field_share_link', 'field_transfer', 'field_visibility', 'get', 'layout_ack', 'layout_adopt', 'layout_create', 'layout_delete', 'layout_dismiss_rebase', 'layout_list', 'layout_rebase', 'layout_rebase_preview', 'layout_rename', 'layout_reorder', 'layout_save', 'play_log', 'play_parks', 'play_undo', 'plays', 'preview_md', 'release', 'remove', 'restore', 'save', 'search', 'set_visibility', 'share_link', 'suggest', 'tags', 'unsave', 'unshare', 'update'], $public);
     }
 
     public function testCreditLine(): void
@@ -425,5 +425,23 @@ final class BattleGamePureTest extends TestCase
         $this->assertFalse(BattleGame::canRelease(self::modRow('private'), $admin), 'nothing held, nothing to release');
         $this->assertFalse(BattleGame::canRelease($held('bogus'), $parkOff), 'an unknown level releases for admins only');
         $this->assertTrue(BattleGame::canRelease($held('bogus'), $admin));
+    }
+
+    public function testSuggestRequestsAreNormalisedAndWhitelisted(): void
+    {
+        $n = BattleGame::normalizeSuggest([
+            'park_id' => '12', 'date' => '2026-02-30', 'n' => '0', 'youth' => 'on', 'rules' => ['no_projectiles', 'hard_surface', 'bogus'],
+            'modes' => 'ditch,nope', 'minutes' => '45', 'evil' => 'x', 'props' => ['nonsense'],
+        ]);
+        $this->assertSame(12, $n['park_id']);
+        $this->assertNull($n['date']);
+        $this->assertNull($n['n']);
+        $this->assertTrue($n['youth']);
+        $this->assertSame(['no_projectiles'], $n['rules']);
+        $this->assertSame(45, $n['minutes']);
+        $this->assertSame([], $n['props']);
+        $this->assertArrayNotHasKey('evil', $n);
+        $this->assertSame('2026-12-15', BattleGame::normalizeSuggest(['date' => '2026-12-15'])['date']);
+        $this->assertSame(0, BattleGame::normalizeSuggest([])['park_id']);
     }
 }

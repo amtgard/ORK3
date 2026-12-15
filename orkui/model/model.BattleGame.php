@@ -78,6 +78,32 @@ class Model_BattleGame extends Model
         return $this->game()->search($viewer, $filters, $offset, $limit);
     }
 
+    /** Attendance-aware suggestions for a park and day. Read-only; $req is the raw request array (normalised in the domain). */
+    public function suggest(array $viewer, array $req): array
+    {
+        return $this->game()->suggest($viewer, BattleGame::normalizeSuggest($req));
+    }
+
+    public function play_log(int $uid, int $gameId, int $parkId, string $playedOn, ?int $playerCount, ?int $layoutId, ?string $slug = null): array
+    {
+        return (new BattleGamePlay())->log($uid, $gameId, $parkId, $playedOn, $playerCount, $layoutId, $slug);
+    }
+
+    public function play_undo(int $uid, int $playId): array
+    {
+        return (new BattleGamePlay())->undo($uid, $playId);
+    }
+
+    public function plays(int $uid, int $parkId, ?string $from, ?string $to): array
+    {
+        return (new BattleGamePlay())->listForPark($uid, $parkId, $from, $to);
+    }
+
+    public function play_parks(int $uid): array
+    {
+        return (new BattleGamePlay())->parksFor($uid);
+    }
+
     public function tag_suggest(array $viewer, string $prefix): array
     {
         return $this->game()->tagSuggest($viewer, $prefix);

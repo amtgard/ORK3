@@ -15,7 +15,7 @@
 class Controller_BattleGameAjax extends Controller
 {
     /** Read-only actions, exempt from the CSRF check. BattleGamePureTest pins this list. */
-    private const CSRF_EXEMPT = ['get', 'preview_md', 'search', 'tags', 'activity', 'field_list', 'field_get', 'field_owners', 'layout_list', 'layout_rebase_preview'];
+    private const CSRF_EXEMPT = ['get', 'preview_md', 'search', 'tags', 'activity', 'field_list', 'field_get', 'field_owners', 'layout_list', 'layout_rebase_preview', 'suggest', 'plays', 'play_parks'];
 
     public function __construct($call = null, $id = null)
     {
@@ -169,6 +169,56 @@ class Controller_BattleGameAjax extends Controller
     {
         $viewer = $this->BattleGame->viewer($this->sessionUid());
         return $this->wireFromDomain($this->BattleGame->search($viewer, $_POST));
+    }
+
+    /**
+     * POST park_id, date, n?, ... Read-only: ranked games for today's headcount at a park. Never writes, never names a player.
+     * A signed-in caller also gets the CSRF token for the "We played this" button.
+     */
+    public function suggest($p = null)
+    {
+        $uid  = $this->sessionUid();
+        $body = $this->wireFromDomain($this->BattleGame->suggest($this->BattleGame->viewer($uid), $_POST));
+        if ($uid > 0 && ($body['status'] ?? 1) === 0) {
+            $body['csrf'] = $this->BattleGame->csrf_token();
+        }
+        $this->jsonOut($body);
+    }
+
+    /** POST park_id, from?, to?. Officers of the park only: the plays logged there. */
+    public function plays($p = null)
+    {
+        $uid = $this->requireLogin();
+        $from = is_string($_POST['from'] ?? null) ? $_POST['from'] : null;
+        $to   = is_string($_POST['to'] ?? null) ? $_POST['to'] : null;
+        $this->jsonOut($this->wireFromDomain($this->BattleGame->plays($uid, (int) ($_POST['park_id'] ?? 0), $from, $to)));
+    }
+
+    /** POST. The parks the caller may log a play at. */
+    public function play_parks($p = null)
+    {
+        $uid = $this->requireLogin();
+        $this->jsonOut($this->wireFromDomain($this->BattleGame->play_parks($uid)));
+    }
+
+    /** POST id, park_id, date, count?, layout_id?, slug?. Logs "we played this" (officers of the park). */
+    public function play_log($p = null)
+    {
+        $uid = $this->requireLogin();
+        $n   = $_POST['count'] ?? null;
+        $lid = $_POST['layout_id'] ?? null;
+        $slug = $_POST['slug'] ?? null;
+        $this->jsonOut($this->wireFromDomain($this->BattleGame->play_log(
+            $uid, (int) ($_POST['id'] ?? 0), (int) ($_POST['park_id'] ?? 0), is_string($_POST['date'] ?? null) ? $_POST['date'] : '',
+            is_scalar($n) && (int) $n > 0 ? (int) $n : null, is_scalar($lid) && (int) $lid > 0 ? (int) $lid : null, is_string($slug) ? $slug : null
+        )));
+    }
+
+    /** POST play_id. The logger, the same day. */
+    public function play_undo($p = null)
+    {
+        $uid = $this->requireLogin();
+        $this->jsonOut($this->wireFromDomain($this->BattleGame->play_undo($uid, (int) ($_POST['play_id'] ?? 0))));
     }
 
     /** POST prefix. Read-only: tags of games the caller can see. */

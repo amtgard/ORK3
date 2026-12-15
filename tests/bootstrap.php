@@ -108,6 +108,7 @@ require_once __DIR__ . '/Support/InfrastructureFixture.php';
 require_once __DIR__ . '/Support/SurveyOrgFixture.php';
 require_once __DIR__ . '/Support/BattleGameFixture.php';
 require_once __DIR__ . '/Support/BattleGameFieldFixture.php';
+require_once __DIR__ . '/Support/BattleGameAttendanceFixture.php';
 require_once __DIR__ . '/Support/CourtFixture.php';
 require_once DIR_UI . 'model/model.Event.php';
 require_once DIR_UI . 'model/model.Attendance.php';

@@ -71,6 +71,7 @@ trait BattleGameFixture
         foreach (self::BGL_CHILD_TABLES as $t) {
             $this->pdo->exec("DELETE FROM {$p}{$t} WHERE battlegame_id IN ($in)");
         }
+        $this->pdo->exec("DELETE FROM {$p}battlegame_play WHERE battlegame_id IN ($in)");
         $this->pdo->exec("DELETE FROM {$p}battlegame_layout WHERE battlegame_id IN ($in)");
         $this->pdo->exec("DELETE FROM {$p}battlegame_site_rule WHERE battlegame_id IN ($in)");
         $this->pdo->exec("DELETE FROM {$p}battlegame_activity WHERE subject_type = 'game' AND subject_id IN ($in)");

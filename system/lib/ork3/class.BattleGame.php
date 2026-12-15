@@ -934,6 +934,7 @@ class BattleGame
             'credit'       => $credit,
             'save_count'   => (int) $row['save_count'],
             'copy_count'   => (int) $row['copy_count'],
+            'play_count'   => (new BattleGamePlay())->countForGame($gameId),
             'layouts_summary' => $this->layoutsSummary($gameId),
             'site_notes'   => $canEdit ? (new BattleGameLayout())->siteNotesForGame($gameId) : [],
             'can_moderate' => false,
@@ -2662,6 +2663,290 @@ class BattleGame
             $out[] = ['tag' => (string) $r['tag'], 'count' => (int) $r['n']];
         }
         return $this->ok(['Tags' => $out]);
+    }
+
+    // -----------------------------------------------------------------------
+    // Attendance-aware suggestions (phase 8, spec 14)
+    // -----------------------------------------------------------------------
+
+    /** Site rule => the "My constraints" switch it implies (the rules a library search can check; "Match my field" uses the same map). */
+    private const RULE_TO_SWITCH = ['no_projectiles' => 'no_archery', 'no_thrown' => 'nothing_thrown', 'no_siege' => 'no_siege', 'no_stakes' => 'nothing_staked'];
+
+    /**
+     * The headcount query, as written: distinct players signed in at this park on this day, not counting event sign-ins (event_id),
+     * online sign-ins (online) or rows without a player. `casters` is the same set restricted to the classes in
+     * BattleGameCatalog::CASTER_CLASS_NAMES. Public so a test can EXPLAIN exactly what runs: ork_attendance is large, and the
+     * (park_id, date, mundane_id) index must serve it.
+     */
+    public static function headcountSql(int $parkId, string $date): string
+    {
+        $names = implode(', ', array_map(static fn($n) => '\'' . str_replace(["'", '\\'], ["''", '\\\\'], strtolower($n)) . '\'', BattleGameCatalog::CASTER_CLASS_NAMES));
+        return 'SELECT COUNT(DISTINCT a.mundane_id) AS n, COUNT(DISTINCT CASE WHEN LOWER(c.name) IN (' . $names . ') THEN a.mundane_id END) AS casters'
+            . ' FROM ' . DB_PREFIX . 'attendance a LEFT JOIN ' . DB_PREFIX . 'class c ON c.class_id = a.class_id'
+            . ' WHERE a.park_id = ' . (int) $parkId . ' AND a.date = \'' . $date . '\' AND a.event_id = 0 AND a.online = 0 AND a.mundane_id > 0';
+    }
+
+    /**
+     * Today's headcount at a park: ['signed_in' => players, 'casters' => of them signed in as a class with spells]. Read-only; a count,
+     * never a name. $date must be a valid Y-m-d.
+     */
+    public function headcount(int $parkId, string $date): array
+    {
+        $r = $this->fetchRow(self::headcountSql($parkId, $date));
+        return ['signed_in' => (int) ($r['n'] ?? 0), 'casters' => (int) ($r['casters'] ?? 0)];
+    }
+
+    /** Players per class signed in (park days only): [{name, n}], biggest first. Names of classes, never of people. */
+    public function classTallies(int $parkId, string $date): array
+    {
+        $out = [];
+        foreach ($this->fetchAll(
+            'SELECT c.name, COUNT(DISTINCT a.mundane_id) AS n FROM ' . DB_PREFIX . 'attendance a JOIN ' . DB_PREFIX . 'class c ON c.class_id = a.class_id'
+            . ' WHERE a.park_id = ' . (int) $parkId . ' AND a.date = \'' . $date . '\' AND a.event_id = 0 AND a.online = 0 AND a.mundane_id > 0'
+            . ' GROUP BY a.class_id, c.name ORDER BY n DESC, c.name ASC'
+        ) as $r) {
+            $out[] = ['name' => (string) $r['name'], 'n' => (int) $r['n']];
+        }
+        return $out;
+    }
+
+    /**
+     * The park's saved site rules, from the fields the viewer may see that are linked to the park (the field's park, or park-owned).
+     * ['fields' => [{id, name}], 'rules' => [{rule, filter, label, on, source}]]. A hard rule is `on` when every such field has it;
+     * `source` is "all of this park's fields" or the field's name when there is one. A rule on some fields only is listed with
+     * on = false. With $fieldId (one of those fields) that field's rules are on and `source` is its name.
+     */
+    public function parkSiteRules(int $parkId, array $viewer, ?int $fieldId = null): array
+    {
+        $fields = [];
+        foreach ($this->fetchAll(
+            'SELECT f.field_id, f.name FROM ' . DB_PREFIX . 'battlegame_field f WHERE f.status = \'active\' AND (f.park_id = ' . (int) $parkId
+            . ' OR (f.owner_type = \'park\' AND f.owner_id = ' . (int) $parkId . ')) AND ' . (new BattleGameField())->visibleWhere($viewer, 'f') . ' ORDER BY f.name, f.field_id'
+        ) as $r) {
+            $fields[(int) $r['field_id']] = (string) $r['name'];
+        }
+        if (!$fields) {
+            return ['fields' => [], 'rules' => []];
+        }
+        $has = [];
+        foreach ($this->fetchAll(
+            'SELECT field_id, rule FROM ' . DB_PREFIX . 'battlegame_field_rule WHERE field_id IN (' . implode(',', array_keys($fields)) . ') AND rule IN ('
+            . implode(',', array_map(static fn($k) => '\'' . $k . '\'', array_keys(self::RULE_TO_SWITCH))) . ')'
+        ) as $r) {
+            $has[(string) $r['rule']][(int) $r['field_id']] = true;
+        }
+        $pick = $fieldId !== null && isset($fields[$fieldId]) ? $fieldId : null;
+        $rules = [];
+        foreach (self::RULE_TO_SWITCH as $rule => $switch) {
+            if (empty($has[$rule])) {
+                continue;
+            }
+            if ($pick !== null) {
+                $on     = isset($has[$rule][$pick]);
+                $source = $fields[$pick];
+            } elseif (count($has[$rule]) === count($fields)) {
+                $on     = true;
+                $source = count($fields) === 1 ? (string) reset($fields) : "all of this park's fields";
+            } else {
+                $on     = false;
+                $source = 'some of this park\'s fields';
+            }
+            $rules[] = ['rule' => $rule, 'filter' => $switch, 'label' => BattleGameCatalog::SITE_RULES[$rule][0], 'on' => $on, 'source' => $source];
+        }
+        $list = [];
+        foreach ($fields as $id => $name) {
+            $list[] = ['id' => $id, 'name' => $name];
+        }
+        return ['fields' => $list, 'rules' => $rules];
+    }
+
+    /**
+     * Whitelist and type the suggestion request (the Ajax layer passes $_POST). Unknown keys go; bad values take their default.
+     *
+     * @return array{park_id: int, date: ?string, n: ?int, reeves_in_count: bool, minutes: ?int, youth: bool, include_unset: bool, field_id: ?int,
+     *               rules: list<string>, rules_touched: bool, modes: list<string>, mode_groups: list<string>, props: list<string>, purpose: list<string>}
+     */
+    public static function normalizeSuggest(array $raw): array
+    {
+        $flag = static fn($v): bool => $v === true || $v === 1 || $v === '1' || $v === 'on' || $v === 'true';
+        $rules = [];
+        foreach (self::keyList($raw['rules'] ?? [], BattleGameCatalog::SITE_RULES) as $k) {
+            if (isset(self::RULE_TO_SWITCH[$k])) {
+                $rules[] = $k;
+            }
+        }
+        return [
+            'park_id'         => (int) (self::intIn($raw['park_id'] ?? null, 1, PHP_INT_MAX >> 32) ?? 0),
+            'date'            => BattleGamePlay::validDate($raw['date'] ?? null),
+            'n'               => self::intIn($raw['n'] ?? null, 1, (int) BattleGameCatalog::LIMITS['players_max']),
+            'reeves_in_count' => $flag($raw['reeves_in_count'] ?? false),
+            'minutes'         => self::intIn($raw['minutes'] ?? null, 1, (int) BattleGameCatalog::LIMITS['minutes_max']),
+            'youth'           => $flag($raw['youth'] ?? false),
+            'include_unset'   => $flag($raw['include_unset'] ?? false),
+            'field_id'        => self::intIn($raw['field_id'] ?? null, 1, PHP_INT_MAX >> 32),
+            'rules'           => $rules,
+            'rules_touched'   => $flag($raw['rules_touched'] ?? false),
+            'modes'           => self::keyList($raw['modes'] ?? [], BattleGameCatalog::MODES),
+            'mode_groups'     => self::keyList($raw['mode_groups'] ?? [], BattleGameCatalog::MODE_GROUPS),
+            'props'           => self::keyList($raw['props'] ?? [], BattleGameCatalog::PROP_KINDS),
+            'purpose'         => self::keyList($raw['purpose'] ?? [], BattleGameCatalog::PURPOSES),
+        ];
+    }
+
+    /**
+     * Candidate games for a headcount: games the viewer may see that could plausibly fit $n (inside the stretch margin, plus one of slack
+     * so float rounding never drops a borderline row), through the same filter SQL as the library, newest edit first, at most
+     * LIMITS['suggest_candidates']. With $reevesIn the headcount drops by each game's own reeves_min, so the high side of the window is
+     * per row. Returns ['rows' => raw rows with the columns rank() reads, 'unknown' => games that do not state a player count,
+     * 'unset' => games a rule switch left out only because they do not say (null when no rule switch is on)].
+     */
+    public function suggestCandidates(array $viewer, int $n, array $f, bool $reevesIn): array
+    {
+        $cap   = (int) (BattleGameCatalog::LIMITS['suggest_candidates'] ?? 500);
+        $pct   = (int) BattleGameCatalog::LIMITS['suggest_stretch_pct'];
+        $min   = (int) BattleGameCatalog::LIMITS['suggest_stretch_min'];
+        $slack = static fn(string $col): string => '(GREATEST(' . $min . ', CEIL(' . $col . ' * ' . $pct . ' / 100)) + 1)';
+        $window = '(g.total_min IS NOT NULL OR g.total_max IS NOT NULL)'
+            . ' AND (g.total_min IS NULL OR g.total_min <= ' . (int) $n . ' + ' . $slack('g.total_min') . ')'
+            . ' AND (g.total_max IS NULL OR g.total_max + ' . $slack('g.total_max') . ($reevesIn ? ' + COALESCE(g.reeves_min, 0)' : '') . ' >= ' . (int) $n . ')';
+        $propSql = '';
+        if (!empty($f['props'])) {
+            // Only games whose required props are all of the kinds the park has.
+            $propSql = ' AND NOT EXISTS (SELECT 1 FROM ' . DB_PREFIX . 'battlegame_prop pr WHERE pr.battlegame_id = g.battlegame_id AND pr.required = 1 AND pr.kind NOT IN (' . $this->inList($f['props']) . '))';
+        }
+        $from  = ' FROM ' . DB_PREFIX . 'battlegame g WHERE ';
+        $base  = $this->searchWhere($viewer, $f, !empty($f['include_unset']));
+        $rows  = $this->fetchAll(
+            'SELECT g.battlegame_id, g.title, g.total_min, g.total_max, g.players_min, g.players_ideal_min, g.players_ideal_max, g.count_basis,
+                    g.team_structure, g.team_count_min, g.team_count_max, g.team_size_fixed, g.uneven_ok, g.reeves_min, g.duration_min,
+                    g.setup_minutes, g.visibility, g.scope_park_id, g.scope_kingdom_id, g.updated_at' . $from . $base . ' AND ' . $window . $propSql
+            . ' ORDER BY g.updated_at DESC, g.battlegame_id DESC LIMIT ' . $cap
+        );
+        $unknown = (int) ($this->fetchRow('SELECT COUNT(*) AS n' . $from . $base . ' AND g.total_min IS NULL AND g.total_max IS NULL' . $propSql)['n'] ?? 0);
+        $unset = null;
+        if (self::anySwitch($f) && empty($f['include_unset'])) {
+            $with  = (int) ($this->fetchRow('SELECT COUNT(*) AS n' . $from . $this->searchWhere($viewer, $f, true) . ' AND ' . $window . $propSql)['n'] ?? 0);
+            $got   = (int) ($this->fetchRow('SELECT COUNT(*) AS n' . $from . $base . ' AND ' . $window . $propSql)['n'] ?? 0);
+            $unset = max(0, $with - $got);
+        }
+        return ['rows' => $rows, 'unknown' => $unknown, 'unset' => $unset, 'capped' => count($rows) >= $cap];
+    }
+
+    /**
+     * Games ranked for today's headcount at a park. Read-only and permission-true: only games the viewer may view, only counts and
+     * class names from attendance, never a person. $req is normalizeSuggest()'s output.
+     *
+     * @return array Status, Park, Count {signed_in, used}, ParkRules, Fields, ClassHint, ClassTallies, Tiers {great, fits, stretch, unknown_count, totals},
+     *               UnsetCount, Capped, CanLog, Message | Status 1 (bad park or date)
+     */
+    public function suggest(array $viewer, array $req): array
+    {
+        if (!self::enabled()) {
+            return $this->fail('Not available.');
+        }
+        $parkId = (int) $req['park_id'];
+        $park   = $parkId > 0 ? $this->fetchRow('SELECT park_id, kingdom_id, name FROM ' . DB_PREFIX . 'park WHERE park_id = ' . $parkId) : null;
+        if ($park === null) {
+            return $this->fail('Park not found.');
+        }
+        $date = $req['date'];
+        if ($date === null) {
+            return $this->fail('Pick a valid date.');
+        }
+        $uid = (int) ($viewer['uid'] ?? 0);
+        $hc  = $this->headcount($parkId, $date);
+        $used = $req['n'] ?? $hc['signed_in'];
+        $site = $this->parkSiteRules($parkId, $viewer, $req['field_id']);
+        $hint = null;
+        if ($hc['signed_in'] > 0 && $hc['casters'] > 0) {
+            $hint = ['casters' => $hc['casters'], 'total' => $hc['signed_in']];
+        }
+        $out = [
+            'Park' => ['id' => $parkId, 'name' => (string) $park['name']], 'Count' => ['signed_in' => $hc['signed_in'], 'used' => $used],
+            'ParkRules' => $site['rules'], 'Fields' => $site['fields'], 'ClassHint' => $hint, 'ClassTallies' => $this->classTallies($parkId, $date),
+            'Tiers' => ['great' => [], 'fits' => [], 'stretch' => [], 'unknown_count' => 0, 'totals' => ['great' => 0, 'fits' => 0, 'stretch' => 0]],
+            'UnsetCount' => null, 'Capped' => false, 'CanLog' => false, 'Message' => null,
+        ];
+        if ($uid > 0 && empty($viewer['read_only'])) {
+            $out['CanLog'] = (new BattleGamePlay())->mayLogAt($uid, $parkId);
+        }
+        if ($used < 1) {
+            $out['Message'] = 'Nobody is signed in yet. Enter how many are playing.';
+            return $this->ok($out);
+        }
+
+        // Filters: the park's rules (the user's own choice once touched, else the defaults that are on), youth, modes, purposes.
+        $chosen = $req['rules_touched'] ? $req['rules'] : array_values(array_map(static fn($r) => $r['rule'], array_filter($site['rules'], static fn($r) => $r['on'])));
+        $raw = ['mode' => $req['modes'], 'mode_group' => $req['mode_groups'], 'purpose' => $req['purpose'], 'youth' => $req['youth'], 'include_unset' => $req['include_unset']];
+        foreach ($chosen as $rule) {
+            if (isset(self::RULE_TO_SWITCH[$rule])) {
+                $raw[self::RULE_TO_SWITCH[$rule]] = true;
+            }
+        }
+        $f = self::normalizeFilters($raw);
+        $f['props'] = $req['props'];
+        $cand = $this->suggestCandidates($viewer, $used, $f, $req['reeves_in_count']);
+        $out['Capped']     = $cand['capped'];
+        $out['UnsetCount'] = $cand['unset'];
+
+        $rows = [];
+        if ($cand['rows']) {
+            $ids = array_map(static fn($r) => (int) $r['battlegame_id'], $cand['rows']);
+            $in  = implode(',', $ids);
+            $roles = [];
+            foreach ($this->fetchAll('SELECT battlegame_id, count_mode, count_value, filled_by FROM ' . DB_PREFIX . 'battlegame_role WHERE battlegame_id IN (' . $in . ')') as $r) {
+                $roles[(int) $r['battlegame_id']][] = ['count_mode' => (string) $r['count_mode'], 'count_value' => $r['count_value'], 'filled_by' => (string) $r['filled_by']];
+            }
+            $last = (new BattleGamePlay())->lastPlayedDays($parkId, $ids, $date);
+            // A layout on one of this park's fields the viewer may see; the layout must be a layout of the candidate game itself.
+            $onField = [];
+            foreach ($this->fetchAll(
+                'SELECT DISTINCT l.battlegame_id FROM ' . DB_PREFIX . 'battlegame_layout l JOIN ' . DB_PREFIX . 'battlegame_field f ON f.field_id = l.base_field_id'
+                . ' WHERE l.battlegame_id IN (' . $in . ') AND f.status = \'active\' AND (f.park_id = ' . $parkId . ' OR (f.owner_type = \'park\' AND f.owner_id = ' . $parkId . '))'
+                . ' AND ' . (new BattleGameField())->visibleWhere($viewer, 'f')
+            ) as $r) {
+                $onField[(int) $r['battlegame_id']] = true;
+            }
+            foreach ($cand['rows'] as $r) {
+                $id = (int) $r['battlegame_id'];
+                $rows[] = $r + ['id' => $id, 'roles' => $roles[$id] ?? [], 'last_played_days' => $last[$id] ?? null, 'on_park_field' => isset($onField[$id])];
+            }
+        }
+        $ranked = BattleGameSuggest::rank($rows, $used, [
+            'park_id' => $parkId, 'kingdom_id' => (int) $park['kingdom_id'], 'reeves_in_count' => $req['reeves_in_count'], 'minutes' => $req['minutes'],
+        ]);
+        $show = (int) BattleGameCatalog::LIMITS['page_size'];
+        $page = [];
+        foreach (['great', 'fits', 'stretch'] as $tier) {
+            $out['Tiers']['totals'][$tier] = count($ranked[$tier]);
+            foreach (array_slice($ranked[$tier], 0, $show) as $r) {
+                $page[(int) $r['id']] = $r;
+            }
+        }
+        $full = [];
+        if ($page) {
+            foreach ($this->fetchAll('SELECT g.* FROM ' . DB_PREFIX . 'battlegame g WHERE g.battlegame_id IN (' . implode(',', array_keys($page)) . ')') as $r) {
+                $full[(int) $r['battlegame_id']] = $r;
+            }
+        }
+        $cards = [];
+        foreach ($this->decorateCards($this->cards(array_values($full), $uid)) as $c) {
+            $cards[$c['id']] = $c;
+        }
+        foreach (['great', 'fits', 'stretch'] as $tier) {
+            foreach (array_slice($ranked[$tier], 0, $show) as $r) {
+                $id = (int) $r['id'];
+                if (!isset($cards[$id])) {
+                    continue;
+                }
+                $out['Tiers'][$tier][] = $cards[$id] + [
+                    'tier' => $tier, 'why' => $r['why'], 'note' => $r['note'], 'score' => $r['score'], 'last_played' => $r['last_played'],
+                    'on_park_field' => (bool) $r['on_park_field'],
+                ];
+            }
+        }
+        $out['Tiers']['unknown_count'] = $cand['unknown'];
+        return $this->ok($out);
     }
 
     // -----------------------------------------------------------------------
