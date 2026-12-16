@@ -1458,6 +1458,21 @@ html[data-theme="dark"] .pna-notif-clearall { color: #718096; }
 				<span class="pn-detail-value"><?= $Player['LastSignInDate'] ? htmlspecialchars($Player['LastSignInDate']) : 'N/A' ?></span>
 			</div>
 			<?php endif; ?>
+			<?php if ($canIssueRecovery):
+				// Account Helper lives in the Update Account footer, where nobody
+				// looks for it. Surface it here, where an officer already sees the
+				// username, an empty email or an expired password.
+				$pnRecoveryWhy = empty($Player['Email']) ? 'No email on file, so the forgot-password email cannot reach them.'
+					: ($passwordExpired ? 'Their password has expired.' : '');
+			?>
+			<div class="pn-detail-row pn-recovery-row"<?= $pnRecoveryWhy !== '' ? ' style="background:var(--ork-alert-info-bg,#ebf8ff);border-left:3px solid var(--ork-alert-info-border,#63b3ed);padding-left:6px;margin-left:-6px;"' : '' ?>>
+				<span class="pn-detail-label">Can't sign in?</span>
+				<span class="pn-detail-value"><a href="#" onclick="pnOpenRecoveryModal();return false;" title="Show a QR code the player scans to set a new password and email"><i class="fas fa-qrcode" style="margin-right:4px"></i>Reset with QR code</a></span>
+			</div>
+			<?php if ($pnRecoveryWhy !== ''): ?>
+			<div style="font-size:12px;color:#718096;margin:-4px 0 6px;line-height:1.4"><?= htmlspecialchars($pnRecoveryWhy) ?> Scanning the code lets them set a new password and email in person.</div>
+			<?php endif; ?>
+			<?php endif; ?>
 		</div>
 
 		<!-- Heraldry -->
