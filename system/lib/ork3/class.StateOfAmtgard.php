@@ -1682,10 +1682,45 @@ class StateOfAmtgard
      * @param list<int> $kingdomIds
      * @return array<string, mixed>|null
      */
-    public function DispatchChartSection(string $section, string $start, string $end, array $kingdomIds, string $attendanceType = 'all'): ?array
+    /**
+     * The same dates one year earlier, for the "compare to last year" toggle.
+     * A season compares with the same season, not with the months just before
+     * it. Feb 29 falls back to Feb 28 so the window never slides into March.
+     *
+     * @return array{start: string, end: string}
+     */
+    public static function CompareWindow(string $start, string $end): array
+    {
+        $back = static function (string $ymd): string {
+            [$y, $m, $d] = array_map('intval', explode('-', $ymd));
+            $y--;
+            $d = min($d, (int)date('t', mktime(0, 0, 0, $m, 1, $y)));
+            return sprintf('%04d-%02d-%02d', $y, $m, $d);
+        };
+        return ['start' => $back($start), 'end' => $back($end)];
+    }
+
+    /** Sections cheap enough to run twice when the compare toggle is on. */
+    public const COMPARE_SECTIONS = ['kingdoms', 'classes', 'longevity', 'awards', 'players'];
+
+    public function DispatchChartSection(string $section, string $start, string $end, array $kingdomIds, string $attendanceType = 'all', bool $compare = false): ?array
     {
         $type = Attendance::NormalizeType($attendanceType);
-        switch (trim($section)) {
+        $section = trim($section);
+        $payload = $this->sectionPayload($section, $start, $end, $kingdomIds, $type);
+        if ($payload === null) {
+            return null;
+        }
+        if ($compare && in_array($section, self::COMPARE_SECTIONS, true)) {
+            $win = self::CompareWindow($start, $end);
+            $payload['compare'] = $win + ($this->sectionPayload($section, $win['start'], $win['end'], $kingdomIds, $type) ?? []);
+        }
+        return $payload;
+    }
+
+    private function sectionPayload(string $section, string $start, string $end, array $kingdomIds, string $type): ?array
+    {
+        switch ($section) {
             case 'kingdoms':
                 return ['kingdoms' => $this->getKingdomSignIns($start, $end, $kingdomIds, $type)];
             case 'classes':
