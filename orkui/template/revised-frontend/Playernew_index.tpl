@@ -1466,7 +1466,7 @@ html[data-theme="dark"] .pna-notif-clearall { color: #718096; }
 					: ($passwordExpired ? 'Their password has expired.' : '');
 			?>
 			<div class="pn-detail-row pn-recovery-row"<?= $pnRecoveryWhy !== '' ? ' style="background:var(--ork-alert-info-bg,#ebf8ff);border-left:3px solid var(--ork-alert-info-border,#63b3ed);padding-left:6px;margin-left:-6px;"' : '' ?>>
-				<span class="pn-detail-label">Can't sign in?</span>
+				<span class="pn-detail-label">Can't log in?</span>
 				<span class="pn-detail-value"><a href="#" onclick="pnOpenRecoveryModal();return false;" title="Show a QR code the player scans to set a new password and email"><i class="fas fa-qrcode" style="margin-right:4px"></i>Reset with QR code</a></span>
 			</div>
 			<?php if ($pnRecoveryWhy !== ''): ?>
