@@ -9194,7 +9194,7 @@ class Report extends Ork3
         $featRecovery = array(
             'key'         => 'account_helper',
             'title'       => 'Account Helper',
-            'description' => 'In-person account recovery, added December 16. An officer who can edit a player shows a QR code from their profile; the player scans it and sets a new password, username and email on their phone, no email on file needed.',
+            'description' => 'In-person account recovery, added December 16, 2026. An officer who can edit a player shows a QR code from their profile; the player scans it and sets a new password, username and email on their phone, no email on file needed.',
             'kpis' => array(
                 $this->_rfuKpi('Accounts recovered', $acrRedeems, null, null, 'codes scanned and saved, from the permanent audit log'),
                 $this->_rfuKpi('Players recovered', $acrPlayers, $denom, $pct($acrPlayers), 'distinct players who got back into the ORK this way'),
