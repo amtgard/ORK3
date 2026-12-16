@@ -119,6 +119,8 @@
 	// Moving a player is a park CREATE power, not EDIT -- see Admin_permissions.tpl
 	// and Player::MovePlayer, which checks AUTH_CREATE over either end.
 	$canMovePlayer = !empty($canMovePlayer);
+	// Account Helper (in-person QR recovery): set by Controller_Player::profile
+	$canIssueRecovery = !empty($canIssueRecovery);
 	$pnCanManageBanner = !empty($pnCanManageBanner);
 	$canManageAwards = !empty($canManageAwards);
 	// Add Award stays on $canManageAwards; changing an award already given also needs this.
@@ -3232,7 +3234,12 @@ html[data-theme="dark"] .pna-notif-clearall { color: #718096; }
 		</div>
 
 		<div class="pn-modal-footer">
-			<?php if ($canMovePlayer): ?><button class="pn-btn pn-btn-ghost" id="pn-acct-move-player-btn" style="margin-right:auto;color:#c53030;border-color:#feb2b2;"><i class="fas fa-arrows-alt"></i> Move Player</button><?php endif; ?>
+			<?php if ($canIssueRecovery || $canMovePlayer): ?>
+			<div class="pn-acct-footer-left">
+				<?php if ($canIssueRecovery): ?><button class="pn-btn pn-btn-ghost" id="pn-acct-recovery-btn"><i class="fas fa-qrcode"></i> Account Helper</button><?php endif; ?>
+				<?php if ($canMovePlayer): ?><button class="pn-btn pn-btn-ghost" id="pn-acct-move-player-btn" style="color:#c53030;border-color:#feb2b2;"><i class="fas fa-arrows-alt"></i> Move Player</button><?php endif; ?>
+			</div>
+			<?php endif; ?>
 			<button class="pn-btn pn-btn-secondary" id="pn-acct-cancel">Cancel</button>
 			<button class="pn-btn pn-btn-primary" id="pn-acct-save"><i class="fas fa-save"></i> Save Changes</button>
 		</div>
@@ -4562,6 +4569,7 @@ var PnConfig = {
 	uir:            '<?= UIR ?>',
 	httpService:    '<?= HTTP_SERVICE ?>',
 	playerId:       <?= (int)($Player['MundaneId'] ?? 0) ?>,
+	canIssueRecovery: <?= $canIssueRecovery ? 'true' : 'false' ?>,
 	parkId:         <?= (int)($Player['ParkId'] ?? 0) ?>,
 	parkName:       <?= json_encode($this->__session->park_name ?? '') ?>,
 	kingdomId:      <?= (int)($KingdomId ?? 0) ?>,
@@ -7819,6 +7827,37 @@ function pnOpenTestChooser() {
 		<div class="pn-modal-footer">
 			<button class="pn-btn pn-btn-secondary" id="pn-att-edit-cancel">Cancel</button>
 			<button class="pn-btn pn-btn-primary" id="pn-att-edit-submit"><i class="fas fa-save"></i> Save</button>
+		</div>
+	</div>
+</div>
+<?php endif; ?>
+
+<?php if ($canIssueRecovery): ?>
+<!-- Account Helper (recovery code) Modal -->
+<div class="pn-overlay" id="pn-recovery-overlay">
+	<div class="pn-modal-box pn-recovery-box">
+		<div class="pn-modal-header">
+			<h3 class="pn-modal-title"><i class="fas fa-qrcode pn-modal-title-icon"></i>Account Helper</h3>
+			<button class="pn-modal-close-btn" id="pn-recovery-close-btn" aria-label="Close">&times;</button>
+		</div>
+		<div class="pn-modal-body pn-recovery-body">
+			<p class="pn-recovery-intro">Have the player scan this with their phone to reset their password, username and email. It works once and expires in 15 minutes.</p>
+			<div class="pn-recovery-error" id="pn-recovery-error" role="alert" style="display:none"></div>
+			<div class="pn-recovery-stage" id="pn-recovery-live" style="display:none">
+				<div class="pn-recovery-qr"><img id="pn-recovery-img" alt="Account recovery QR code" width="240" height="240" /></div>
+				<div class="pn-recovery-timer">Expires in <strong id="pn-recovery-countdown">15:00</strong></div>
+				<button type="button" class="pn-btn pn-btn-ghost" id="pn-recovery-regen"><i class="fas fa-sync-alt"></i> Generate new code</button>
+				<div class="pn-recovery-note">Generating a new code stops the previous one from working.</div>
+			</div>
+			<div class="pn-recovery-stage pn-recovery-expired" id="pn-recovery-expired" style="display:none">
+				<div class="pn-recovery-expired-icon"><i class="fas fa-hourglass-end"></i></div>
+				<div class="pn-recovery-expired-text" id="pn-recovery-expired-text">Code expired</div>
+				<button type="button" class="pn-btn pn-btn-primary" id="pn-recovery-regen2">Generate a new code</button>
+			</div>
+			<div class="pn-recovery-loading" id="pn-recovery-loading"><i class="fas fa-spinner fa-spin"></i> Generating code&hellip;</div>
+		</div>
+		<div class="pn-modal-footer">
+			<button class="pn-btn pn-btn-secondary" id="pn-recovery-close">Close</button>
 		</div>
 	</div>
 </div>
