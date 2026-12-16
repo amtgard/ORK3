@@ -245,6 +245,67 @@ final class AttendanceFixture
     }
 
     /**
+     * A published event whose calendar detail carries the given start/end,
+     * including the zero datetime an event saved without a date gets.
+     *
+     * @return array{event_id: int, detail_id: int, name: string, park_id: int, kingdom_id: int}
+     */
+    public function createPublishedEventAt(int $parkId, string $start, string $end, string $suffix = 'ev-at'): array
+    {
+        $kingdomId = $this->kingdomIdForPark($parkId);
+        $owner = $this->createPlayer($parkId, $suffix . '-owner');
+        $name = self::MARKER . ' Event ' . $suffix;
+        $stmt = $this->pdo->prepare(
+            'INSERT INTO ' . DB_PREFIX . 'event
+             (kingdom_id, park_id, mundane_id, unit_id, name, status)
+             VALUES (?, ?, ?, 0, ?, ?)'
+        );
+        $stmt->execute([$kingdomId, $parkId, $owner['mundane_id'], $name, 'published']);
+        $eventId = (int) $this->pdo->lastInsertId();
+        $this->eventIds[] = $eventId;
+
+        $detailId = $this->insertDetail($eventId, $start, $end);
+
+        return [
+            'event_id' => $eventId,
+            'detail_id' => $detailId,
+            'name' => $name,
+            'park_id' => $parkId,
+            'kingdom_id' => $kingdomId,
+        ];
+    }
+
+    /**
+     * @return array{mundane_id: int, token: string, park_id: int, kingdom_id: int}
+     */
+    public function createEventOfficer(int $parkId, int $eventId, string $suffix = 'ev-officer'): array
+    {
+        $kingdomId = $this->kingdomIdForPark($parkId);
+        $token = md5(self::MARKER . $suffix . bin2hex(random_bytes(8)));
+        $mundaneId = $this->insertMundane($suffix, $parkId, $kingdomId, $token);
+        $this->insertAuthorization($mundaneId, AUTH_EVENT, $eventId, AUTH_EDIT);
+
+        return [
+            'mundane_id' => $mundaneId,
+            'token' => $token,
+            'park_id' => $parkId,
+            'kingdom_id' => $kingdomId,
+        ];
+    }
+
+    /** @return array{date: string, date_year: int}|null */
+    public function fetchDate(int $attendanceId): ?array
+    {
+        $stmt = $this->pdo->prepare(
+            'SELECT date, date_year FROM ' . DB_PREFIX . 'attendance WHERE attendance_id = ?'
+        );
+        $stmt->execute([$attendanceId]);
+        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+
+        return $row ? ['date' => (string) $row['date'], 'date_year' => (int) $row['date_year']] : null;
+    }
+
+    /**
      * @return array{token: string, link_id: int}
      */
     public function insertParkLink(int $parkId, int $kingdomId, int $byWhomId, ?string $expiresAt = null, int $online = 0): array
