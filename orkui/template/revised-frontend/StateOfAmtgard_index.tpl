@@ -1,9 +1,9 @@
 <?php
 // Pre-process: kingdoms list for filter, default dates
 $kingdoms     = is_array($Kingdoms ?? null) ? $Kingdoms : [];
-$prevYear     = (int)date('Y') - 1;
-$defaultStart = $prevYear . '-01-01';
-$defaultEnd   = $prevYear . '-12-31';
+// Default to the current year so far; the compare toggle then reads against the same dates last year.
+$defaultStart = date('Y') . '-01-01';
+$defaultEnd   = date('Y-m-d');
 $minDate      = (string)($MinDate ?? '');  // earliest attendance date (for "All Time")
 $maxDate      = (string)($MaxDate ?? '');  // latest attendance date
 $rangeLimitMonths = (int)($RangeLimitMonths ?? 0);  // 12 in production, 0 = unlimited (local/dev)
