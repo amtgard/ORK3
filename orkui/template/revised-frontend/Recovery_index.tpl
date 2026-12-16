@@ -6,7 +6,6 @@
 	$dead_code         = $dead_code         ?? '';
 	$saved             = $saved             ?? null;
 	$persona           = $persona           ?? '';
-	$real_name         = $real_name         ?? '';
 	$current_username  = $current_username  ?? '';
 	$seconds_remaining = (int)($seconds_remaining ?? 0);
 	$form              = $form              ?? [];
@@ -55,7 +54,7 @@
 
 <?php else: ?>
 		<p class="acr-tied">
-			This recovery tool is tied to <strong><?= htmlspecialchars($persona) ?></strong><?php if ($real_name !== ''): ?> (<?= htmlspecialchars($real_name) ?>)<?php endif; ?>. If that isn't you, please tell the officer that gave you this code.
+			This recovery tool is tied to <strong><?= htmlspecialchars($persona) ?></strong>. If that isn't you, please tell the officer that gave you this code.
 		</p>
 
 		<div class="acr-timer" id="acr-timer" aria-live="polite">Time remaining: <span id="acr-timer-value">--:--</span></div>

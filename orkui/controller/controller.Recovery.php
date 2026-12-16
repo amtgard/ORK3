@@ -133,7 +133,6 @@ class Controller_Recovery extends Controller
         $this->session->recovery_nonce = $nonce;
         $this->data['nonce']             = $nonce;
         $this->data['persona']           = (string) $code['Persona'];
-        $this->data['real_name']         = (string) $code['RealName'];
         $this->data['current_username']  = (string) $code['UserName'];
         $this->data['seconds_remaining'] = (int) $code['SecondsRemaining'];
         $this->data['form']              = $form;

@@ -37,7 +37,7 @@ class AccountRecovery
     public const TOKEN_LENGTH = 48;
 
     public const NOT_AUTHORIZED = 'You are not allowed to issue an account recovery code for this player.';
-    public const INVALID = 'This account recovery code is not valid. Please ask the officer for a new code.';
+    public const INVALID = 'This account recovery code is no longer valid. Please ask the officer for a new code.';
     public const EXPIRED = 'This account recovery code has expired. Please ask the officer for a new code.';
     public const USED = 'This account recovery code has already been used. Please ask the officer for a new code.';
     public const REVOKED = 'This account recovery code is no longer valid. Please ask the officer for a new code.';
