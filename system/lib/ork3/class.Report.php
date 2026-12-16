@@ -8467,6 +8467,7 @@ class Report extends Ork3
                 $featFees,
                 $featFeast,
                 $featSignin,
+                $this->_rfuAccountHelperFeature($denom, $pct, $share, $activeKingdoms, $kPct),
                 $featBanners,
                 $featCalendar,
                 $featEventType,
@@ -9131,6 +9132,28 @@ class Report extends Ork3
             ),
         );
 
+        return array(
+            'version' => '3.5.8',
+            'name'    => 'Dragon II',
+            'date'    => '2026-12-03',
+            'blurb'   => 'The Scrollery: award certificates printed from the ORK record by players, officers and whole courts, with custom scrolls, a new typesetting engine and a deeper Court Planner behind them.',
+            'features' => array(
+                $featPrints,
+                $featCourts,
+                $featDesign,
+            ),
+        );
+    }
+
+    /**
+     * Account Helper (in-person QR account recovery, shipped 2026-12-16). Listed
+     * with Rose's day-of sign-in and self-registration card: it is the third QR
+     * tool an officer uses at the field, so readers find the family together.
+     */
+    private function _rfuAccountHelperFeature($denom, $pct, $share, $activeKingdoms, $kPct)
+    {
+        $p = DB_PREFIX;
+
         // --- Account Helper (in-person QR account recovery, 2026-12-16) ----------
         // Codes live in ork_account_recovery, which prunes itself: issuing a new
         // code deletes the player's open one, and their spent or expired codes go a
@@ -9202,18 +9225,7 @@ class Report extends Ork3
             ),
         );
 
-        return array(
-            'version' => '3.5.8',
-            'name'    => 'Dragon II',
-            'date'    => '2026-12-03',
-            'blurb'   => 'The Scrollery: award certificates printed from the ORK record by players, officers and whole courts, with custom scrolls, a new typesetting engine and a deeper Court Planner behind them. Account Helper, in-person QR account recovery, followed on December 16.',
-            'features' => array(
-                $featPrints,
-                $featCourts,
-                $featDesign,
-                $featRecovery,
-            ),
-        );
+        return $featRecovery;
     }
 
     /**
