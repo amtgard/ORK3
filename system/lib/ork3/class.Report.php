@@ -9131,15 +9131,87 @@ class Report extends Ork3
             ),
         );
 
+        // --- Account Helper (in-person QR account recovery, 2026-12-16) ----------
+        // Codes live in ork_account_recovery, which prunes itself: issuing a new
+        // code deletes the player's open one, and their spent or expired codes go a
+        // day later. Redeems are permanent in ork_danger_audit, so every "recovered"
+        // figure reads from there and only the code counts are a floor.
+        $acrIssued  = $this->_rfuScalar("SELECT COUNT(*) AS c FROM `{$p}account_recovery`");
+        $acrOpen    = $this->_rfuScalar("SELECT COUNT(*) AS c FROM `{$p}account_recovery` WHERE used_at IS NULL AND expires_at > NOW()");
+        $acrExpired = $this->_rfuScalar("SELECT COUNT(*) AS c FROM `{$p}account_recovery` WHERE used_at IS NULL AND expires_at <= NOW()");
+        $acrIssuers = $this->_rfuScalar("SELECT COUNT(DISTINCT created_by) AS c FROM `{$p}account_recovery`");
+        $acrAudit   = "`{$p}danger_audit` da WHERE da.method_call = 'AccountRecovery::Redeem'";
+        $acrRedeems = $this->_rfuScalar("SELECT COUNT(*) AS c FROM {$acrAudit}");
+        $acrPlayers = $this->_rfuScalar("SELECT COUNT(DISTINCT da.entity_id) AS c FROM {$acrAudit}");
+        $acrOfficers = $this->_rfuScalar("SELECT COUNT(DISTINCT da.by_whom_id) AS c FROM {$acrAudit} AND da.by_whom_id > 0");
+        $acrGainedEmail = $this->_rfuScalar(
+            "SELECT COUNT(*) AS c FROM {$acrAudit}
+                AND JSON_VALUE(da.parameters, '$.EmailChanged') = '1'
+                AND COALESCE(JSON_VALUE(da.prior_state, '$.Email'), '') = ''"
+        );
+        $acrNewUsername = $this->_rfuScalar(
+            "SELECT COUNT(*) AS c FROM {$acrAudit} AND JSON_VALUE(da.parameters, '$.UsernameChanged') = '1'"
+        );
+        $acrSignedIn = $this->_rfuScalar(
+            "SELECT COUNT(*) AS c FROM {$acrAudit} AND JSON_VALUE(da.parameters, '$.LoggedIn') = '1'"
+        );
+        $acrKingdoms = $this->_rfuScalar(
+            "SELECT COUNT(DISTINCT m.kingdom_id) AS c
+               FROM `{$p}danger_audit` da
+               JOIN `{$p}mundane` m ON m.mundane_id = da.entity_id
+               JOIN `{$p}kingdom` k ON k.kingdom_id = m.kingdom_id AND k.active = 'Active'
+              WHERE da.method_call = 'AccountRecovery::Redeem'"
+        );
+        $acrMonthBreak = $this->_rfuBreakdown(
+            "SELECT DATE_FORMAT(MIN(da.modified_at), '%b %Y') AS k, COUNT(*) AS c
+               FROM {$acrAudit}
+                AND da.modified_at >= DATE_SUB(CURDATE(), INTERVAL 12 MONTH)
+              GROUP BY DATE_FORMAT(da.modified_at, '%Y-%m') ORDER BY MIN(da.modified_at) ASC"
+        );
+        $featRecovery = array(
+            'key'         => 'account_helper',
+            'title'       => 'Account Helper',
+            'description' => 'In-person account recovery, added December 16. An officer who can edit a player shows a QR code from their profile; the player scans it and sets a new password, username and email on their phone, no email on file needed.',
+            'kpis' => array(
+                $this->_rfuKpi('Accounts recovered', $acrRedeems, null, null, 'codes scanned and saved, from the permanent audit log'),
+                $this->_rfuKpi('Players recovered', $acrPlayers, $denom, $pct($acrPlayers), 'distinct players who got back into the ORK this way'),
+                $this->_rfuKpi('Gained an email address', $acrGainedEmail, $acrRedeems, $share($acrGainedEmail, $acrRedeems), 'recoveries where the account had no email before, so the forgot-password email could not have reached them', null, null, 'of recoveries'),
+                $this->_rfuKpi('Picked a new username', $acrNewUsername, $acrRedeems, $share($acrNewUsername, $acrRedeems), 'recoveries where the player changed their username as well', null, null, 'of recoveries'),
+                $this->_rfuKpi('Signed in on the spot', $acrSignedIn, $acrRedeems, $share($acrSignedIn, $acrRedeems), 'recoveries that ended with the phone signed in; the rest were suspended or penalty-box players who got credentials only', null, null, 'of recoveries'),
+                $this->_rfuKpi('Officers who have recovered someone', $acrOfficers, null, null, 'distinct officers credited with a completed recovery'),
+                $this->_rfuKpi('Kingdoms where it has been used', $acrKingdoms, $activeKingdoms, $kPct($acrKingdoms), 'by the recovered player\'s current kingdom', null, null, 'of active kingdoms'),
+                $this->_rfuKpi('Codes issued', $acrIssued, null, null, 'a floor: a replaced code is deleted at once and a spent or expired one a day after that player\'s next code'),
+                $this->_rfuKpi('Codes that expired unscanned', $acrExpired, null, null, 'issued but never used within 15 minutes, as far as the table still shows; ' . number_format($acrOpen) . ' open right now'),
+                $this->_rfuKpi('Officers who have issued a code', $acrIssuers, null, null, 'distinct officers with a code still on record, including tries that were never scanned'),
+            ),
+            'charts' => array(
+                $this->_rfuChartFromBreakdown('rfu-acr-month', 'column', 'Accounts recovered by month (last 12 months)', $acrMonthBreak, 'Recoveries'),
+            ),
+            'links' => array(
+                $this->_rfuKingdomTileFromSql(
+                    'Kingdoms using Account Helper',
+                    "SELECT k.kingdom_id, k.name, COUNT(*) AS c
+                       FROM `{$p}danger_audit` da
+                       JOIN `{$p}mundane` m ON m.mundane_id = da.entity_id
+                       JOIN `{$p}kingdom` k ON k.kingdom_id = m.kingdom_id AND k.active = 'Active'
+                      WHERE da.method_call = 'AccountRecovery::Redeem'
+                      GROUP BY k.kingdom_id, k.name ORDER BY c DESC, k.name ASC",
+                    'recovery',
+                    'recoveries'
+                ),
+            ),
+        );
+
         return array(
             'version' => '3.5.8',
             'name'    => 'Dragon II',
             'date'    => '2026-12-03',
-            'blurb'   => 'The Scrollery: award certificates printed from the ORK record by players, officers and whole courts, with custom scrolls, a new typesetting engine and a deeper Court Planner behind them.',
+            'blurb'   => 'The Scrollery: award certificates printed from the ORK record by players, officers and whole courts, with custom scrolls, a new typesetting engine and a deeper Court Planner behind them. Account Helper, in-person QR account recovery, followed on December 16.',
             'features' => array(
                 $featPrints,
                 $featCourts,
                 $featDesign,
+                $featRecovery,
             ),
         );
     }
