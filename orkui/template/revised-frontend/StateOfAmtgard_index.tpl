@@ -803,11 +803,17 @@ html[data-theme="dark"] .sor-cmp-sub { color: #a0aec0; }
 
 /* Setting custom backgrounds on <option> disables the browser's native
    selection highlight, so we paint it ourselves. The linear-gradient hack
-   wins over the option's flat background-color in Chromium/WebKit. */
+   wins over the option's flat background-color in Chromium/WebKit.
+   While the list box has focus, Chromium's own stylesheet forces the selected
+   text colour (black in light, dark grey in dark) with a priority that beats
+   any author `color`, so the rows went black-on-red after a click. The
+   text-fill-color property is not touched by that rule and paints the glyphs,
+   so it keeps the text white whether or not the box is focused. */
 .sor-filter-kingdoms select option:checked,
 .sor-filter-kingdoms select option:checked:hover {
   background: linear-gradient(0deg, #c0392b 0%, #c0392b 100%) !important;
   color: #fff !important;
+  -webkit-text-fill-color: #fff !important;
   font-weight: 600;
 }
 
@@ -2317,6 +2323,49 @@ html[data-theme="dark"] .sor-ret-sub { color:var(--ork-text,#e2e8f0); }
   .sor-kpi-card,
   .sor-players-card { page-break-inside: avoid; break-inside: avoid; }
 
+  /* Keep each figure title on the same page as its chart, and keep the
+     page-sized charts (parks, funnel, awards) whole. The tall kingdom and
+     class charts are deliberately left out: see the note above. */
+  .sor-chart-title,
+  .sor-players-chart-title,
+  .sor-parks-chart-title,
+  .sor-awards-chart-title,
+  .sor-awards-table-title,
+  .sor-table-label { page-break-after: avoid; break-after: avoid; }
+  .sor-parks-chart-section,
+  .sor-players-funnel-wrap,
+  .sor-awards-chart-card,
+  .sor-awards-trend-card { page-break-inside: avoid; break-inside: avoid; }
+
+  /* The chart export (hamburger) button is a screen control. This page runs
+     Highcharts 3.0.7, where the button is a .highcharts-button group; the
+     other two names cover a future upgrade. */
+  .highcharts-button,
+  .highcharts-contextbutton,
+  .highcharts-exporting-group { display: none !important; }
+
+  /* A printed page is narrower than the 900px breakpoint, which collapsed the
+     award KPI row and pie grid to one column and left each pie on a page of
+     its own. Keep the screen layout. */
+  .sor-awards-kpi-row    { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; }
+  .sor-awards-charts-row { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+  .sor-awards-pie        { height: 260px !important; }
+
+  /* Seven scorecard cards: six fit a printed row and the seventh sat alone.
+     Four per row gives a 4 + 3 split. */
+  #sor-scorecard .sor-kpi-card { flex: 0 0 calc(25% - 9px) !important; min-width: 0 !important; box-sizing: border-box !important; }
+
+  /* Class table and chart: stack full width instead of the side-by-side flex
+     row, which printed the chart in a narrow column. */
+  .sor-dual-layout { display: block !important; }
+  #sor-classes-content .sor-table-wrap,
+  #sor-classes-content .sor-chart-wrap { width: 100% !important; max-width: none !important; flex: none !important; }
+  #sor-classes-content .sor-chart-wrap { page-break-inside: avoid; break-inside: avoid; }
+
+  /* Figure 5c: no sideways scroll on paper */
+  .sor-parks-chart-outer { overflow: visible !important; }
+  #sor-parks-chart-container { min-width: 0 !important; }
+
   /* Repeat table headers on each printed page */
   thead { display: table-header-group; }
   tfoot { display: table-footer-group; }
@@ -2371,6 +2420,7 @@ html[data-theme="dark"] .sor-filter-kingdoms select option:checked,
 html[data-theme="dark"] .sor-filter-kingdoms select option:checked:hover {
   background: linear-gradient(0deg, #e74c3c 0%, #e74c3c 100%) !important;
   color: #fff !important;
+  -webkit-text-fill-color: #fff !important;
 }
 html[data-theme="dark"] .sor-btn-sm {
   background: var(--ork-bg-tertiary);
@@ -3264,7 +3314,7 @@ html[data-theme="dark"] .sor-awards-skeleton-pie {
               style: {
                 fontSize:   '11px',
                 fontWeight: '600',
-                color:      '#4a5568',
+                color:      window.sorThemeColor('--ork-text-secondary', '#4a5568'),
                 textShadow: 'none'
               }
             },
@@ -3554,28 +3604,33 @@ html[data-theme="dark"] .sor-awards-skeleton-pie {
       title: { text: null },
       credits: { enabled: false },
       legend: { enabled: !!cmpById, align: "center", verticalAlign: "bottom",
-                itemStyle: { fontWeight: "600", fontSize: "12px", color: "#2d3748" } },
+                itemStyle: { fontWeight: "600", fontSize: "12px", color: window.sorThemeColor('--ork-text', '#2d3748') } },
       xAxis: {
         categories: chartCategories,
-        labels: { style: { fontSize: "11px", color: "#333" } },
-        lineColor: "#ddd",
-        tickColor: "#ddd"
+        labels: { style: { fontSize: "11px", color: window.sorThemeColor('--ork-text', '#333') } },
+        lineColor: window.sorThemeColor('--ork-border', '#ddd'),
+        tickColor: window.sorThemeColor('--ork-border', '#ddd')
       },
       yAxis: {
-        title: { text: "% of Sign-Ins", style: { fontSize: "11px", color: "#777" } },
-        gridLineColor: "#f0f0f0",
+        title: { text: "% of Sign-Ins", style: { fontSize: "11px", color: window.sorThemeColor('--ork-text-muted', '#777') } },
+        gridLineColor: window.sorThemeColor('--ork-border', '#f0f0f0'),
         labels: { formatter: function () { return this.value + "%"; },
-                  style: { fontSize: "10px", color: "#777" } },
-        min: 0
+                  style: { fontSize: "10px", color: window.sorThemeColor('--ork-text-muted', '#777') } },
+        min: 0,
+        maxPadding: 0.12 // headroom so the longest bar's outside label is not clipped
       },
       tooltip: {
         backgroundColor: "#1a1a2e",
         borderColor: "#c0392b",
         style: { color: "#fff" },
+        // Highcharts 3.0.7 draws the tooltip inside the chart box, so keep the
+        // text short enough to fit beside the shortest bar (the full prior-year
+        // series name with its date range was clipped at the left edge).
         formatter: function () {
           var note = this.point.borderWidth > 0
             ? '<br/><span style="color:#e67e22">&#9888; May be inflated</span>' : "";
-          return "<b>" + this.x + "</b><br/>" + (cmpById ? this.series.name + ": " : "") + this.y.toFixed(1) + "% of sign-ins" + note;
+          var who = cmpById ? ((this.series.index === 1 ? "Last year" : "This period") + ": ") : "";
+          return "<b>" + this.x + "</b><br/>" + who + this.y.toFixed(1) + "% of sign-ins" + note;
         }
       },
       plotOptions: {
@@ -3586,17 +3641,19 @@ html[data-theme="dark"] .sor-awards-skeleton-pie {
           dataLabels: {
             enabled: true,
             formatter: function () { return this.y.toFixed(1) + "%"; },
-            align: "right",
+            // Sit the value just past the bar end (like the kingdom chart) so it
+            // reads on every bar colour in both themes; align:right pulled it
+            // inside the bar, where it vanished on the dark classes in dark mode.
             inside: false,
             style: { fontSize: "10px", fontWeight: "600",
-                     color: "#444", textShadow: "none" }
+                     color: window.sorThemeColor('--ork-text-secondary', '#444'), textShadow: "none" }
           }
         }
       },
       series: cmpById
         ? [{ name: "Sign-In %", data: chartData },
            { name: "Same period last year (" + data.compare.start + " to " + data.compare.end + ")", data: chartPrior,
-             color: "#b8c2cc", dataLabels: { style: { color: "#718096", fontWeight: "400" } } }]
+             color: "#b8c2cc", dataLabels: { style: { color: window.sorThemeColor('--ork-text-muted', '#718096'), fontWeight: "400" } } }]
         : [{ name: "Sign-In %", data: chartData }]
     });
     } // end Highcharts guard
@@ -3924,9 +3981,21 @@ html[data-theme="dark"] .sor-awards-skeleton-pie {
     var activeData  = sorted.map(function (r) { return +(r.active_parks  || 0); });
     var retiredData = sorted.map(function (r) { return +(r.retired_parks || 0); });
 
-    /* Dynamically widen container if many kingdoms */
-    var minWidth = Math.max(600, categories.length * 60);
-    container.style.width = minWidth + 'px';
+    /* The box used to be forced to 60px per kingdom (1500px for all of them)
+       and scrolled sideways. The fixed width survived into print, where the
+       page is narrower, and the right-hand kingdoms were cut off. Let the
+       chart fill the card instead; the 45° labels cope with the density, and
+       the CSS min-width keeps a scrollbar only on narrow screens. */
+    container.style.width = '';
+
+    /* The labels are rotated 45°, so the room they need grows with the longest
+       kingdom name ("The Principality of the Crimson Sands"). A fixed 90px
+       bottom margin in a fixed 350px box cut the names off at the bottom. */
+    var longest = categories.reduce(function (m, c) { return Math.max(m, c.length); }, 0);
+    var labelH  = Math.ceil(longest * 5.4 * 0.7071) + 30; // ~5.4px per char at 11px, projected at 45°
+    var legendH = 36;                                        // bottom legend row under the labels
+    var chartH  = 280 + labelH + legendH;
+    container.style.height = chartH + 'px';
 
     window.sorDestroyChart('sor-parks-chart-container');
     new Highcharts.Chart({
@@ -3934,18 +4003,22 @@ html[data-theme="dark"] .sor-awards-skeleton-pie {
       chart: {
         renderTo: 'sor-parks-chart-container',
         type: 'column',
-        height: 350,
+        height: chartH,
         backgroundColor: 'transparent',
         style: { fontFamily: 'inherit' },
-        marginBottom: 90
+        marginBottom: labelH + legendH,
+        spacingLeft: 36 // the first rotated name overhangs the plot's left edge
       },
       title:    { text: null },
       subtitle: { text: null },
       credits:  { enabled: false },
       legend: {
+        // Bottom centre, under the rotated labels (marginBottom leaves room).
+        // Top-right collided with the export button, and in Highcharts 3.0.7 a
+        // top-left legend pushed the whole plot right by its own width.
         enabled: true,
-        align: 'right',
-        verticalAlign: 'top',
+        align: 'center',
+        verticalAlign: 'bottom',
         itemStyle: { fontWeight: '600', fontSize: '12px' }
       },
       xAxis: {
@@ -4051,7 +4124,7 @@ html[data-theme="dark"] .sor-awards-skeleton-pie {
       chart: { renderTo: 'sor-parks-health-chart', type: 'bar', height: Math.max(320, cats.length * 22 + 100),
                backgroundColor: 'transparent', style: { fontFamily: 'inherit' } },
       title: { text: null }, credits: { enabled: false },
-      legend: { enabled: true, align: 'right', verticalAlign: 'top' },
+      legend: { enabled: true, align: 'center', verticalAlign: 'bottom' }, // top-right collided with the export button and clipped in print
       xAxis: { categories: cats, labels: { style: { fontSize: '11px' } } },
       yAxis: { min: 0, allowDecimals: false, title: { text: 'Total Parks' } },
       tooltip: { shared: true, backgroundColor: '#1a1a2e', borderColor: '#c0392b',
@@ -4411,7 +4484,8 @@ html[data-theme="dark"] .sor-awards-skeleton-pie {
       title: { text: null }, credits: { enabled: false }, legend: { enabled: false },
       xAxis: { categories: funnelData.map(function (d) { return d.name; }),
                labels: { style: { fontSize: '11px', fontWeight: '600' } } },
-      yAxis: { min: 0, max: maxV, visible: false },
+      yAxis: { min: 0, max: maxV, visible: false, title: { text: null }, labels: { enabled: false },
+               gridLineWidth: 0, lineWidth: 0, tickLength: 0 },
       tooltip: { backgroundColor: '#1a1a2e', borderColor: '#c0392b', style: { color: '#fff' },
                  formatter: function () {
                    var pct = maxV > 0 ? ((this.y / maxV) * 100).toFixed(1) : '0';
@@ -4574,8 +4648,11 @@ html[data-theme="dark"] .sor-awards-skeleton-pie {
   // (`--ork-text*`, `--ork-border`) so chart axes/labels/legend render correctly
   // in both light mode and `html[data-theme="dark"]`. Each chart sets
   // `backgroundColor: 'transparent'` so it inherits the surrounding card surface.
-  // The report is fully re-generated on click, so reading vars once at setOptions
-  // time is sufficient — no live-toggle re-render needed.
+  // Chart colours are baked into the SVG at render time, so when the theme flips
+  // after a report was generated (header toggle, or the OS switching while in
+  // "auto") the charts kept the old theme's text and grid colours on the new
+  // card surface. sorApplyChartTheme() re-reads the vars and the data-theme
+  // observer below re-renders every section from its cached payload.
   window.sorThemeColor = function (varName, fallback) {
     try {
       var v = getComputedStyle(document.documentElement).getPropertyValue(varName).trim();
@@ -4593,7 +4670,8 @@ html[data-theme="dark"] .sor-awards-skeleton-pie {
       .replace(/>/g, '&gt;')
       .replace(/"/g, '&quot;');
   }
-  if (typeof Highcharts !== 'undefined' && !window._sorChartThemeApplied) {
+  window.sorApplyChartTheme = function () {
+    if (typeof Highcharts === 'undefined') return;
     var _axis   = window.sorThemeColor('--ork-text-secondary', '#4a5568');
     var _label  = window.sorThemeColor('--ork-text-muted',     '#718096');
     var _border = window.sorThemeColor('--ork-border',         '#e2e8f0');
@@ -4606,8 +4684,8 @@ html[data-theme="dark"] .sor-awards-skeleton-pie {
       legend: { itemStyle:      { color: _axis },
                 itemHoverStyle: { color: window.sorThemeColor('--ork-text', '#2d3748') } }
     });
-    window._sorChartThemeApplied = true;
-  }
+  };
+  window.sorApplyChartTheme();
 
   var SOR_BASE_URL = '<?= UIR ?>AdminAjax/stateofamtgard/';
 
@@ -4699,6 +4777,48 @@ html[data-theme="dark"] .sor-awards-skeleton-pie {
   var _sorTimeoutHandle = null; // FIX G: cancelable timeout for hung fetches
   var _sorRunSeq = 0; // bumped per sorGenerate; responses from an older run are dropped
   window._sorPayloads = {}; var _sorPayloads = window._sorPayloads;
+
+  // Re-draw a generated report when the page theme changes. Every theme path
+  // (header toggle, OS auto-switch) sets or removes data-theme on <html>, so an
+  // attribute observer catches them all. Each section re-renders from its
+  // cached payload — no refetch — and the scorecard is rebuilt last.
+  var _sorThemeTimer = null;
+  function sorRerenderForTheme() {
+    _sorThemeTimer = null;
+    var renderers = {
+      classes:   window.renderSorClasses,   kingdoms:  window.renderSorKingdoms,
+      cohorts:   window.renderSorCohorts,   parks:     window.renderSorParks,
+      longevity: window.renderSorLongevity, retention: window.renderSorRetention,
+      players:   window.renderSorPlayers,   awards:    window.renderSorAwards
+    };
+    var any = false;
+    try { window.sorApplyChartTheme(); } catch (e) { /* keep going */ }
+    for (var section in renderers) {
+      if (!_sorPayloads[section] || typeof renderers[section] !== 'function') continue;
+      any = true;
+      try { renderers[section](_sorPayloads[section]); } catch (e) { /* section keeps its old drawing */ }
+    }
+    if (any) { try { sorRenderScorecard(); } catch (e) { /* swallow */ } }
+  }
+  if (window.MutationObserver) {
+    new MutationObserver(function () {
+      if (_sorThemeTimer) clearTimeout(_sorThemeTimer);
+      _sorThemeTimer = setTimeout(sorRerenderForTheme, 50);
+    }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+  }
+
+  // Print / Save as PDF: the print stylesheet changes container widths, but a
+  // Highcharts SVG keeps the size it was drawn at until the chart reflows.
+  function sorReflowCharts() {
+    if (typeof Highcharts === 'undefined' || !Highcharts.charts) return;
+    for (var i = 0; i < Highcharts.charts.length; i++) {
+      var c = Highcharts.charts[i];
+      if (c && c.reflow) { try { c.reflow(); } catch (e) { /* chart may be mid-destroy */ } }
+    }
+  }
+  window.sorReflowCharts = sorReflowCharts;
+  window.addEventListener('beforeprint', sorReflowCharts);
+  window.addEventListener('afterprint', sorReflowCharts);
 
   function sorSetStatus(msg, cls) {
     var el = document.getElementById('sor-status');
