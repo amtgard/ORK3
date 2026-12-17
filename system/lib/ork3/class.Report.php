@@ -7669,16 +7669,26 @@ class Report extends Ork3
         $rsCompletionRate = ($rsStarts > 0) ? min(100.0, round(100.0 * $rsCompletions / $rsStarts, 1)) : null;
         $rsInProgress  = $this->_rfuScalar("SELECT COUNT(*) AS c FROM `{$p}survey_draft`");
         // Duration is stored only for fully linked responses (partial responses
-        // have it stripped by design), so this is the average over those.
-        $rsAvgMinutes = 0;
+        // have it stripped by design). It runs from opening the runner to
+        // submitting, so a tab left open for days counts as days: a plain
+        // average sat at 166 minutes while the median was just over one. The
+        // card shows the median, with the 95th percentile for the long tail.
+        $rsDurations = array();
         $this->db->Clear();
         $r = $this->db->query(
-            "SELECT AVG(duration_seconds) AS a FROM `{$p}survey_response`
+            "SELECT duration_seconds AS d FROM `{$p}survey_response`
               WHERE is_test = 0 AND duration_seconds IS NOT NULL AND duration_seconds > 0"
         );
-        if ($r !== false && $r->next() && $r->a !== null) {
-            $rsAvgMinutes = round(((float)$r->a) / 60, 1);
+        if ($r !== false) {
+            while ($r->next()) {
+                $rsDurations[] = (int)$r->d;
+            }
         }
+        $rsMedianSec = self::DurationQuantile($rsDurations, 0.5);
+        $rsP95Sec    = self::DurationQuantile($rsDurations, 0.95);
+        $rsMedianMinutes = ($rsMedianSec === null) ? '—' : round($rsMedianSec / 60, 1);
+        $rsP95Minutes    = ($rsP95Sec === null) ? '—' : round($rsP95Sec / 60, 1);
+        $rsDurationSfx   = ($rsMedianSec === null) ? null : ' min';
         $rsConsent = array('full' => 0, 'partial' => 0, 'anonymous' => 0);
         foreach ($this->_rfuBreakdown("SELECT consent AS k, COUNT(*) AS c FROM `{$p}survey_response` WHERE is_test = 0 GROUP BY consent") as $row) {
             $rsConsent[$row['k']] = $row['c'];
@@ -7736,7 +7746,8 @@ class Report extends Ork3
                 $this->_rfuKpi('Active players who have answered a survey', $rsActiveRespondents, $denom, $pct($rsActiveRespondents), 'distinct respondents who also attended in the past 2 years — the active-player share that has taken part', null, null, 'of active players'),
                 $this->_rfuKpi('Completion rate', $rsCompletionRate, null, null, 'players who finished a survey ÷ players who opened it to answer', null, null, null, '%', 1),
                 $this->_rfuKpi('Surveys in progress', $rsInProgress, null, null, 'saved drafts — a player part-way through a survey they can resume'),
-                $this->_rfuKpi('Average time to complete', $rsAvgMinutes, null, null, 'minutes, across responses that carry a duration (only fully linked responses do — it is withheld from the others to protect identity)', null, null, null, ' min', 1),
+                $this->_rfuKpi('Typical time to complete', $rsMedianMinutes, null, null, 'median minutes from opening a survey to submitting it, so half of respondents were quicker. Only fully linked responses carry a duration (it is withheld from the others to protect identity). A plain average is not shown: a few tabs left open for days dragged it to hours.', null, null, null, $rsDurationSfx, 1),
+                $this->_rfuKpi('95% finish within', $rsP95Minutes, null, null, 'the 95th percentile of the same durations — the long tail, not counting the rare response left open for days', null, null, null, $rsDurationSfx, 1),
                 $this->_rfuKpi('Responses linked to a profile', $rsConsent['full'], $rsTotal, $rsLinkedPct, 'respondents who chose the full-identity option on the data gate', null, null, 'of responses'),
             ),
             'charts' => array(
@@ -9344,6 +9355,28 @@ class Report extends Ork3
      * @param string|null $delta    Preformatted signed percent string (e.g. '+37%'); null when N/A.
      * @param string|null $deltaDir 'up' | 'down' | 'flat' — drives the colored delta pill.
      */
+    /**
+     * Quantile of a list of durations (seconds), linear interpolation between
+     * the two nearest ranks. $q = 0.5 is the median. Null for an empty list.
+     * Non-positive values are ignored, matching the query that feeds it.
+     *
+     * @param int[]|float[] $seconds
+     */
+    public static function DurationQuantile(array $seconds, float $q): ?float
+    {
+        $v = array_values(array_filter(array_map('floatval', $seconds), fn ($x) => $x > 0));
+        $n = count($v);
+        if ($n === 0) {
+            return null;
+        }
+        sort($v);
+        $q = max(0.0, min(1.0, $q));
+        $pos = $q * ($n - 1);
+        $lo = (int)floor($pos);
+        $hi = (int)ceil($pos);
+        return $v[$lo] + ($v[$hi] - $v[$lo]) * ($pos - $lo);
+    }
+
     private function _rfuKpi($label, $value, $denom, $pct, $hint, $delta = null, $deltaDir = null, $pctLabel = null, $suffix = null, $decimals = 0)
     {
         $kpi = array(
