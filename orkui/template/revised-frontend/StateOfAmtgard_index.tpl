@@ -3386,7 +3386,17 @@ html[data-theme="dark"] .sor-awards-skeleton-pie {
       if (thD) { thD.querySelector('span').innerHTML = 'vs LY &Delta;'; thD.title = lyTitle; }
       if (thP) { thP.querySelector('span').innerHTML = 'vs LY %'; thP.title = lyTitle; }
     } else {
-      var ppTitle = 'Change against the same number of days immediately before the start date';
+      var pw = data.prior_window || null;
+      var ppTitle;
+      if (pw && pw.available === false) {
+        ppTitle = 'No prior period: the same number of days before the start date would begin'
+          + (pw.start ? ' on ' + pw.start + ',' : '') + ' before the earliest attendance record'
+          + (pw.first_date ? ' (' + pw.first_date + ')' : '') + '.';
+      } else {
+        ppTitle = 'Change against the same number of days immediately before the start date'
+          + (pw && pw.start ? ' (' + pw.start + ' to ' + pw.end + ')' : '')
+          + '. No percentage when the prior period has fewer than ' + ((pw && pw.pct_min) || 10) + ' sign-ins.';
+      }
       if (thD) { thD.querySelector('span').innerHTML = 'Prior &Delta;'; thD.title = ppTitle; }
       if (thP) { thP.querySelector('span').innerHTML = 'Prior %'; thP.title = ppTitle; }
     }
