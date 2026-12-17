@@ -40,10 +40,13 @@ class StateOfAmtgard
         global $DB;
 
         $type = Attendance::NormalizeType($attendanceType);
-        // 30-min cache: deterministic on (start, end, kingdom_ids, type)
+        // 30-min cache: deterministic on (start, end, kingdom_ids, type).
+        // The name carries a version: the prior-period columns changed shape
+        // (nulls when there is no prior period), so entries cached by the old
+        // code must not be served.
         sort($kingdom_ids);
         $cacheKey = self::sectionCacheKey($start . '|' . $end . '|' . implode(',', $kingdom_ids), $type);
-        $cached = Ork3::$Lib->ghettocache->get('StateOfAmtgard.getKingdomSignIns', $cacheKey, 1800);
+        $cached = Ork3::$Lib->ghettocache->get('StateOfAmtgard.getKingdomSignIns.v2', $cacheKey, 1800);
         if ($cached !== false && $cached !== null) {
             return $cached;
         }
@@ -137,7 +140,7 @@ class StateOfAmtgard
             $result[]                   = $row;
         }
 
-        Ork3::$Lib->ghettocache->cache('StateOfAmtgard.getKingdomSignIns', $cacheKey, $result);
+        Ork3::$Lib->ghettocache->cache('StateOfAmtgard.getKingdomSignIns.v2', $cacheKey, $result);
         return $result;
     }
 
