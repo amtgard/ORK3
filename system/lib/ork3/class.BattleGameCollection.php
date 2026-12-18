@@ -118,7 +118,7 @@ class BattleGameCollection
             return $this->denied('Sign in to see these collections.');
         }
         $viewer = $this->game()->viewer($uid);
-        $where  = [$this->game()->visibleWhere($viewer, 'c')];
+        $where  = [$this->game()->visibleWhere($viewer, 'c', false, 'c.owner_mundane_id = ' . (int) ($viewer['uid'] ?? 0))];
         if ($tab === 'mine') {
             $where[] = 'c.owner_mundane_id = ' . (int) $uid;
         } elseif ($tab === 'park') {

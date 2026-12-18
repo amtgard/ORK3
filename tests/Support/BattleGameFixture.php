@@ -169,7 +169,8 @@ trait BattleGameFixture
     private function game(int $ownerUid, array $core = [], array $sqlSet = []): int
     {
         $now  = date('Y-m-d H:i:s');
-        $cols = ['owner_mundane_id' => $ownerUid, 'title' => 'BGLTEST ' . (++$this->bglSeq), 'visibility' => 'private',
+        // owner_type / owner_id default to the author as the player-owner (phase 11, D95); $core or $sqlSet may override them.
+        $cols = ['owner_mundane_id' => $ownerUid, 'owner_type' => 'player', 'owner_id' => $ownerUid, 'title' => 'BGLTEST ' . (++$this->bglSeq), 'visibility' => 'private',
                  'status' => 'active', 'rev' => 1, 'created_at' => $now, 'updated_at' => $now];
         $cols = array_merge($cols, $core, $sqlSet);
         return $this->fx['game'][] = $this->bglInsert('battlegame', $cols);
@@ -258,6 +259,26 @@ trait BattleGameFixture
         $this->bglInsert('battlegame_mode', ['battlegame_id' => $id, 'mode' => 'ditch', 'fit' => 'designed', 'rule_note' => '']);
         $this->child('objectives', $id, ['type' => 'strike_target']);
         return $id;
+    }
+
+    // ---- Phase 11 helpers (games kept by a park or kingdom) ----
+
+    /** A game kept by a park or kingdom; the author is $authorUid (owner_mundane_id). */
+    private function orgGame(string $ownerType, int $orgId, int $authorUid, array $core = [], array $sqlSet = []): int
+    {
+        return $this->game($authorUid, $core, ['owner_type' => $ownerType, 'owner_id' => $orgId] + $sqlSet);
+    }
+
+    /** completeGame() for an org owner (passes the share check). */
+    private function completeOrgGame(string $ownerType, int $orgId, int $authorUid, array $core = [], array $sqlSet = []): int
+    {
+        return $this->completeGame($authorUid, $core, ['owner_type' => $ownerType, 'owner_id' => $orgId] + $sqlSet);
+    }
+
+    /** A row as written by pre-phase-11 code: owner_id 0. */
+    private function legacyGame(int $authorUid, array $core = [], array $sqlSet = []): int
+    {
+        return $this->game($authorUid, $core, ['owner_id' => 0] + $sqlSet);
     }
 
     /** Remember a game a test created through the domain class so teardown removes it. */

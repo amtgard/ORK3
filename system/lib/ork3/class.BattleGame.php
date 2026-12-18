@@ -478,7 +478,7 @@ class BattleGame
         };
         $or = [];
         if ($uid > 0) {
-            $or[] = $ownerSql ?? ($a . '.owner_mundane_id = ' . $uid);
+            $or[] = $ownerSql ?? $this->ownerSql($viewer, $a);
         }
         $via = $viewer['via_slug'] ?? null;
         if (is_string($via) && preg_match('/^[a-z0-9]{16}$/', $via)) {
@@ -512,6 +512,70 @@ class BattleGame
             $sql = '(' . $sql . ' OR ' . $a . '.status <> \'active\')';
         }
         return $sql;
+    }
+
+    /** The alias rule every SQL builder here shares. */
+    private function checkAlias(string $alias): void
+    {
+        if (!preg_match('/^[a-z][a-z0-9_]{0,15}$/', $alias)) {
+            throw new InvalidArgumentException('Bad table alias.');
+        }
+    }
+
+    /**
+     * The player-owner test as SQL, with the legacy rule (D90: a player row whose owner_id is 0 is its author's).
+     * '0 = 1' when $uid <= 0.
+     */
+    public function personalOwnerSql(int $uid, string $alias = 'g'): string
+    {
+        $this->checkAlias($alias);
+        if ($uid <= 0) {
+            return '0 = 1';
+        }
+        $a = $alias;
+        return '(' . $a . '.owner_type = \'player\' AND (' . $a . '.owner_id = ' . $uid . ' OR (' . $a . '.owner_id = 0 AND ' . $a . '.owner_mundane_id = ' . $uid . ')))';   // legacy owner
+    }
+
+    /** The org part of manages() as SQL, or null when the viewer manages no park and no kingdom. */
+    public function orgOwnerSql(array $viewer, string $alias = 'g'): ?string
+    {
+        $this->checkAlias($alias);
+        if ((int) ($viewer['uid'] ?? 0) <= 0) {
+            return null;
+        }
+        $ids = static function (array ...$lists): string {
+            $out = [];
+            foreach ($lists as $list) {
+                foreach ($list as $v) {
+                    if ((int) $v > 0) {
+                        $out[(int) $v] = (int) $v;
+                    }
+                }
+            }
+            return implode(',', $out);
+        };
+        $parks    = $ids((array) ($viewer['officer_park_ids'] ?? []), (array) ($viewer['manage_park_ids'] ?? []));
+        $kingdoms = $ids((array) ($viewer['officer_kingdom_ids'] ?? []));
+        $or = [];
+        if ($parks !== '') {
+            $or[] = '(' . $alias . '.owner_type = \'park\' AND ' . $alias . '.owner_id IN (' . $parks . '))';
+        }
+        if ($kingdoms !== '') {
+            $or[] = '(' . $alias . '.owner_type = \'kingdom\' AND ' . $alias . '.owner_id IN (' . $kingdoms . '))';
+        }
+        return $or ? '(' . implode(' OR ', $or) . ')' : null;
+    }
+
+    /** manages() as SQL: personal OR org. '0 = 1' when signed out. */
+    public function ownerSql(array $viewer, string $alias = 'g'): string
+    {
+        $this->checkAlias($alias);
+        $uid = (int) ($viewer['uid'] ?? 0);
+        if ($uid <= 0) {
+            return '0 = 1';
+        }
+        $org = $this->orgOwnerSql($viewer, $alias);
+        return $org === null ? $this->personalOwnerSql($uid, $alias) : '(' . $this->personalOwnerSql($uid, $alias) . ' OR ' . $org . ')';
     }
 
     // -----------------------------------------------------------------------

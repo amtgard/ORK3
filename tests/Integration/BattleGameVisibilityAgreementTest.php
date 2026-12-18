@@ -44,6 +44,11 @@ final class BattleGameVisibilityAgreementTest extends TestCase
         $mk($o['owner'], 'private', 0, 0, 'active', self::SLUG);
         $mk($o['owner'], 'park', $o['A'], $o['K'], 'active', 'zyxwvutsrq543210');
         $mk($o['outsider'], 'private', 0, 0, 'deleted', 'qqqqwwwweeeerrrr');
+        // Phase 11: games kept by a park / kingdom, authored by the plain `owner` (who does not manage them).
+        $this->ids[] = $this->orgGame('park', $o['A'], $o['owner'], [], ['visibility' => 'private']);
+        $this->ids[] = $this->orgGame('park', $o['A'], $o['owner'], [], ['visibility' => 'park', 'scope_park_id' => $o['A'], 'scope_kingdom_id' => $o['K']]);
+        $this->ids[] = $this->orgGame('kingdom', $o['K'], $o['owner'], [], ['visibility' => 'kingdom', 'scope_kingdom_id' => $o['K']]);
+        $this->ids[] = $this->orgGame('kingdom', $o['K'], $o['owner'], [], ['visibility' => 'private']);
     }
 
     protected function tearDown(): void
