@@ -90,7 +90,7 @@ class BattleGame
         }
         $type = (string) $row['owner_type'];
         $id   = (int) ($row['owner_id'] ?? 0);
-        if ($type === 'player' && $id <= 0) {
+        if ($type === 'player' && $id === 0) {
             $id = (int) ($row['owner_mundane_id'] ?? 0);                // legacy owner
         }
         return isset(BattleGameCatalog::OWNER_TYPES[$type]) ? [$type, $id] : ['none', 0];

@@ -23,6 +23,7 @@ final class BattleGameOwnershipPureTest extends TestCase
     {
         $this->assertSame(['player', 5], BattleGame::ownerRef(['owner_mundane_id' => 5]));
         $this->assertSame(['player', 5], BattleGame::ownerRef(['owner_type' => 'player', 'owner_id' => 0, 'owner_mundane_id' => 5]));
+        $this->assertSame(['player', -1], BattleGame::ownerRef(['owner_type' => 'player', 'owner_id' => -1, 'owner_mundane_id' => 5]), 'only 0 means legacy, as personalOwnerSql reads it (review 11, n-1)');
         $this->assertSame(['player', 7], BattleGame::ownerRef(['owner_type' => 'player', 'owner_id' => 7, 'owner_mundane_id' => 5]));
         $this->assertSame(['park', 10], BattleGame::ownerRef(['owner_type' => 'park', 'owner_id' => 10, 'owner_mundane_id' => 5]));
         $this->assertSame(['kingdom', 20], BattleGame::ownerRef(['owner_type' => 'kingdom', 'owner_id' => 20, 'owner_mundane_id' => 5]));
