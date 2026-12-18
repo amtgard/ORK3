@@ -155,7 +155,14 @@
     if (copyBtn && game.can_copy) {
         copyBtn.addEventListener('click', function () {
             copyBtn.disabled = true;
-            post('copy', game.slug ? { id: game.id, slug: game.slug } : { id: game.id }).then(function (r) {
+            var copyData = game.slug ? { id: game.id, slug: game.slug } : { id: game.id };
+            var ownerSel = document.getElementById('bgl-copy-owner');
+            if (ownerSel && window.BglCore) {
+                var ow = window.BglCore.parseOwnerKey(ownerSel.value);
+                copyData.owner_type = ow.type;
+                copyData.owner_id = ow.id;
+            }
+            post('copy', copyData).then(function (r) {
                 if (r.status === 0 && r.url) { window.location.href = r.url; return; }
                 copyBtn.disabled = false;
                 if (r.csrf && window.orkAlert) {
@@ -350,6 +357,7 @@
     function visWord(k) { return VIS_WORDS[k] || k; }
     function historyLine(row) {
         var words = ACTION_WORDS[row.action] || row.action;
+        if (row.action === 'transfer' && window.BglCore) words = window.BglCore.historyWords(row);
         var d = row.detail || '';
         if (row.action === 'copy') words = d !== '' ? 'Copied ' + d : 'Copied from another game';
         else if (row.action === 'visibility' && /^(\w+) -> (\w+)$/.test(d)) words = 'Shared with ' + visWord(d.split(' -> ')[0]) + ' \u2192 ' + visWord(d.split(' -> ')[1]);
@@ -380,11 +388,47 @@
     var printBtn = document.getElementById('bgl-print');
     if (printBtn) printBtn.addEventListener('click', function () { window.print(); });
 
+    // ---------------------------------------------------------------- move to another keeper (phase 11)
+
+    var moveBtn = document.getElementById('bgl-transfer-go');
+    var moveSel = document.getElementById('bgl-transfer-to');
+    if (moveBtn && moveSel && game.can_transfer && window.BglCore) {
+        var moveStatus = document.getElementById('bgl-transfer-status');
+        moveBtn.addEventListener('click', function () {
+            var to = window.BglCore.parseOwnerKey(moveSel.value);
+            var toLabel = moveSel.options[moveSel.selectedIndex] ? moveSel.options[moveSel.selectedIndex].textContent : 'the new keeper';
+            if (!window.orkConfirm) return;
+            var toPlayer = to.type === 'player';
+            window.orkConfirm({
+                title: 'Move this game to ' + toLabel + '?',
+                body: toPlayer
+                    ? 'It becomes a personal game of yours: only you can edit it, and the officers who could edit it lose that. Its sharing is checked again.'
+                    : 'The officers of ' + toLabel + ' will be able to edit it, and you will no longer manage it unless you are one of them. Its sharing is checked again.',
+                confirmLabel: 'Move it', danger: false
+            }).then(function (ok) {
+                if (!ok) return;
+                moveBtn.disabled = true;
+                if (moveStatus) moveStatus.textContent = 'Moving...';
+                post('transfer', { id: game.id, owner_type: to.type, owner_id: to.id }).then(function (r) {
+                    if (r.status === 0) { window.location.reload(); return; }
+                    moveBtn.disabled = false;
+                    if (moveStatus) moveStatus.textContent = '';
+                    if (r.csrf && window.orkAlert) {
+                        window.orkAlert({ title: 'Session expired', body: r.error || 'Reload the page and try again.', confirmLabel: 'Reload' }).then(function () { window.location.reload(); });
+                    } else if (window.orkAlert) {
+                        window.orkAlert({ title: 'Could not move it', body: r.error || 'Try again.' });
+                    }
+                });
+            });
+        });
+    }
+
     var delBtn = document.getElementById('bgl-delete');
     if (delBtn && game.can_edit) {
         delBtn.addEventListener('click', function () {
             if (!window.orkConfirm) return;
-            window.orkConfirm({ title: 'Delete this game?', body: 'It will be removed from your games.', confirmLabel: 'Delete', danger: true }).then(function (ok) {
+            var org = game.owner && game.owner.type !== 'player' && window.BglCore ? window.BglCore.ownerBadge(game.owner) : '';
+            window.orkConfirm({ title: 'Delete this game?', body: org ? 'It will be removed for every officer of ' + org + '. This cannot be undone.' : 'It will be removed from your games.', confirmLabel: 'Delete', danger: true }).then(function (ok) {
                 if (!ok) return;
                 delBtn.disabled = true;
                 var fd = new FormData();

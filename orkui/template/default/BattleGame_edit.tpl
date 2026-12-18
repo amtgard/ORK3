@@ -21,6 +21,7 @@ $sections = ['basics' => 'Basics', 'players' => 'Players and staff', 'teams' => 
 	<header class="bgl-header">
 		<h1 class="bgl-title"><?= empty($BglConfig['game']) ? 'New battle game' : 'Edit battle game' ?></h1>
 	</header>
+	<div class="bgl-owner-slot" id="bgl-owner-slot"></div>
 	<div class="bgl-summary-strip" id="bgl-summary-strip" aria-live="polite"></div>
 	<div class="bgl-edit-layout">
 		<nav class="bgl-sections" aria-label="Form sections">

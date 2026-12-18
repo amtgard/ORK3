@@ -31,6 +31,11 @@ $formAction = strpos(UIR, '?') !== false ? substr(UIR, 0, strpos(UIR, '?')) : UI
 $query = static function (array $over = []) use ($f, $Defaults, $RoutePath): string {
 	$vals = $over + $f;
 	$out  = [];
+	// The owner filter travels as owner=park:12 (the form of the URL), not as the two normalized keys.
+	if (!empty($vals['owner_type']) && (int) ($vals['owner_id'] ?? 0) > 0) {
+		$out['owner'] = $vals['owner_type'] . ':' . (int) $vals['owner_id'];
+	}
+	unset($vals['owner_type'], $vals['owner_id']);
 	foreach ($vals as $k => $v) {
 		if (!empty($RoutePath) && in_array($k, ['scope', 'scope_park_id', 'scope_kingdom_id'], true)) {
 			continue; // fixed by the route
@@ -89,6 +94,7 @@ foreach (array_merge(array_keys($singles), ['complexity_max', 'intensity_max', '
 // Neutral wording: a kingdom officer reading someone else's park game is not in "My park".
 $bglCtx = ['scope' => $f['scope'], 'filters' => $f, 'uid' => (int) ($BglUid ?? 0), 'route' => $RoutePath ?? null];
 $visLabel  = ['park' => 'Park', 'kingdom' => 'Kingdom', 'private' => 'Private'];
+$orgOwners = $OrgOwners ?? [];
 $tierLabel = ['great' => 'Great fit', 'fits' => 'Fits', 'stretch' => 'A stretch'];
 ?>
 	<header class="bgl-header">
@@ -112,12 +118,25 @@ $tierLabel = ['great' => 'Great fit', 'fits' => 'Fits', 'stretch' => 'A stretch'
 <?php else : ?>
 	<p class="bgl-hint"><a href="<?= UIR ?>BattleGame/index">Back to the whole library</a></p>
 <?php endif; ?>
+<?php if ($f['scope'] === 'ours' && !empty($CanCreate) && $orgOwners) : ?>
+	<p class="bgl-owner-new">
+<?php 	foreach ($orgOwners as $oo) : ?>
+		<a class="bgl-btn bgl-owner-new-link" href="<?= UIR ?>BattleGame/create&amp;owner=<?= $h($oo['type'] . ':' . (int) $oo['id']) ?>"><i class="fas fa-plus" aria-hidden="true"></i> New game for <?= $h($oo['label']) ?></a>
+<?php 	endforeach; ?>
+	</p>
+<?php endif; ?>
+<?php if (!empty($f['owner_type']) && (int) $f['owner_id'] > 0) : ?>
+	<p class="bgl-hint bgl-owner-filter">Showing games kept by one <?= $h($f['owner_type']) ?>. <a href="<?= $h($link(['owner_type' => null, 'owner_id' => 0, 'page' => 1])) ?>">Show all</a></p>
+<?php endif; ?>
 <?php bgl_slot('library_tabs', $bglCtx) ?>
 
 	<form class="bgl-filters" id="bgl-filter-form" method="get" action="<?= $h($formAction) ?>">
 		<input type="hidden" name="Route" value="<?= $h($routePath) ?>">
 <?php if (empty($RoutePath)) : ?>
 		<input type="hidden" name="scope" value="<?= $h($f['scope']) ?>">
+<?php endif; ?>
+<?php if (!empty($f['owner_type']) && (int) $f['owner_id'] > 0) : ?>
+		<input type="hidden" name="owner" value="<?= $h($f['owner_type'] . ':' . (int) $f['owner_id']) ?>">
 <?php endif; ?>
 		<div class="bgl-filter-main">
 			<div class="bgl-field bgl-grow">
@@ -277,7 +296,10 @@ $tierLabel = ['great' => 'Great fit', 'fits' => 'Fits', 'stretch' => 'A stretch'
 <?php if (!$rows) : ?>
 	<div class="bgl-empty">
 		<p>No battle games match. Try fewer filters.</p>
-<?php 	if ($f['scope'] === 'mine' && !empty($CanCreate)) : ?>
+<?php 	if ($f['scope'] === 'ours') : ?>
+		<p class="bgl-hint">Nothing here yet. Games you make for your park or kingdom, or move to it, appear here for all its officers.</p>
+<?php 	endif; ?>
+<?php 	if (($f['scope'] === 'mine' || $f['scope'] === 'ours') && !empty($CanCreate)) : ?>
 		<a class="bgl-btn bgl-btn-primary" href="<?= UIR ?>BattleGame/create"><i class="fas fa-plus" aria-hidden="true"></i> New battle game</a>
 <?php 	endif; ?>
 	</div>
@@ -308,7 +330,8 @@ $tierLabel = ['great' => 'Great fit', 'fits' => 'Fits', 'stretch' => 'A stretch'
 			</ul>
 <?php 		endif; ?>
 			<p class="bgl-card-meta">
-<?php 		if (!empty($card['is_mine'])) : ?>Yours &middot; <?php elseif ($card['owner']['persona'] !== '') : ?>By <?= $h($card['owner']['persona']) ?> &middot; <?php endif; ?>
+<?php 		$ownType = (string) ($card['owner']['type'] ?? 'player'); ?>
+<?php 		if ($ownType === 'park' || $ownType === 'kingdom') : ?><span class="bgl-owner-badge bgl-owner-<?= $h($ownType) ?>"><?= $h(($card['owner']['label'] ?? '') !== '' ? $card['owner']['label'] : 'A ' . $ownType) ?> (<?= $h($ownType) ?>)</span> &middot; <?php elseif (!empty($card['is_mine'])) : ?>Yours &middot; <?php elseif ($card['owner']['persona'] !== '') : ?>By <?= $h($card['owner']['persona']) ?> &middot; <?php endif; ?>
 <?php 		if ($f['scope'] === 'removed') : ?><strong>Removed</strong> &middot; <?php endif; ?>
 <?php 		if ($f['scope'] === 'held') : ?><strong>Held</strong> &middot; <?php endif; ?>
 <?php 		if ($card['visibility'] !== 'public') : ?><?= $h($visLabel[$card['visibility']] ?? '') ?> &middot; <?php endif; ?>

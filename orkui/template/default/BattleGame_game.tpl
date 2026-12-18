@@ -197,8 +197,19 @@ if ($hold !== null) :
 <?php if (!empty($g['layouts_summary']) && (!empty($g['can_copy']) || !empty($g['can_edit']))) : ?>
 				<a class="bgl-btn" id="bgl-fit" href="<?= UIR ?>BattleGame/fit/<?= (int) $g['id'] ?><?= !empty($BglConfig['game']['slug']) ? '&slug=' . $h($BglConfig['game']['slug']) : '' ?>"><i class="fas fa-ruler-combined" aria-hidden="true"></i> Use at my field</a>
 <?php endif; ?>
-<?php if (!empty($g['can_copy'])) : ?>
-				<button type="button" class="bgl-btn" id="bgl-copy"><i class="fas fa-copy" aria-hidden="true"></i> Copy to my games</button>
+<?php if (!empty($g['can_copy'])) :
+	$copyOwners = $BglConfig['copy_owners'] ?? []; ?>
+<?php 	if (count($copyOwners) > 1) : ?>
+				<label class="bgl-copy-to"><span class="bgl-sr">Copy to</span>
+					<select id="bgl-copy-owner" class="bgl-owner-select">
+<?php 		foreach ($copyOwners as $co) :
+			$ck = $co['type'] === 'player' ? 'player:0' : $co['type'] . ':' . (int) $co['id']; ?>
+						<option value="<?= $h($ck) ?>"><?= $h($co['type'] === 'player' ? 'My games' : $co['label'] . ' (' . $co['type'] . ')') ?></option>
+<?php 		endforeach; ?>
+					</select>
+				</label>
+<?php 	endif; ?>
+				<button type="button" class="bgl-btn" id="bgl-copy"><i class="fas fa-copy" aria-hidden="true"></i> <?= count($copyOwners) > 1 ? 'Copy' : 'Copy to my games' ?></button>
 <?php endif; ?>
 <?php if (!empty($g['can_unshare'])) : ?>
 				<button type="button" class="bgl-btn" id="bgl-unshare"><i class="fas fa-eye-slash" aria-hidden="true"></i> Unshare</button>
@@ -222,12 +233,11 @@ if ($hold !== null) :
 <?php if (!empty($g['can_edit']) && !empty($BglConfig['share'])) :
 	$sh = $BglConfig['share'];
 	$held = !empty($sh['hold']);
-	$visOptions = [
-		'private' => ['Only me', true],
-		'park'    => ['My park' . ($sh['park_name'] !== '' ? ' (' . $sh['park_name'] . ')' : ''), !empty($sh['has_park'])],
-		'kingdom' => ['My kingdom' . ($sh['kingdom_name'] !== '' ? ' (' . $sh['kingdom_name'] . ')' : ''), !empty($sh['has_kingdom'])],
-		'public'  => ['Everyone', true],
-	]; ?>
+	$visOptions = [];
+	foreach ($sh['options'] as $opt) {
+		$visOptions[$opt['key']] = [$opt['label'], !empty($opt['enabled'])];
+	}
+	$isOrgGame = ($g['owner']['type'] ?? 'player') !== 'player'; ?>
 		<section class="bgl-share" id="bgl-share" aria-labelledby="bgl-share-h">
 			<h2 id="bgl-share-h">Who can see this game</h2>
 <?php 	if ($held) : ?>
@@ -240,7 +250,9 @@ if ($hold !== null) :
 					<label class="bgl-radio"><input type="radio" name="bgl-visibility" value="<?= $h($key) ?>"<?= $g['visibility'] === $key ? ' checked' : '' ?><?= $enabled ? '' : ' disabled' ?>> <?= $h($label) ?></label>
 <?php 	endforeach; ?>
 				</div>
-<?php 	if (empty($sh['has_park']) || empty($sh['has_kingdom'])) : ?>
+<?php 	if ($isOrgGame) : ?>
+				<p class="bgl-hint">Officers of <?= $h($g['owner']['label']) ?> can always see and edit this game.</p>
+<?php 	elseif (empty($sh['has_park']) || empty($sh['has_kingdom'])) : ?>
 				<p class="bgl-hint">Set your home park in your profile to share with your park or kingdom.</p>
 <?php 	endif; ?>
 				<div class="bgl-share-row">
@@ -260,6 +272,30 @@ if ($hold !== null) :
 			</fieldset>
 		</section>
 <?php endif; ?>
+<?php if (!empty($g['can_transfer']) && !empty($BglConfig['transfer']['owners'])) :
+	$here = ($g['owner']['type'] ?? 'player') . ':' . (int) ($g['owner']['id'] ?? 0);
+	$targets = array_values(array_filter($BglConfig['transfer']['owners'], static fn($o) => $o['type'] . ':' . ($o['type'] === 'player' ? (int) $g['owner']['id'] : (int) $o['id']) !== $here));
+	if (($g['owner']['type'] ?? '') === 'player') {
+		$targets = array_values(array_filter($targets, static fn($o) => $o['type'] !== 'player'));
+	} ?>
+<?php 	if ($targets) : ?>
+		<section class="bgl-transfer" id="bgl-transfer" aria-labelledby="bgl-transfer-h">
+			<h2 id="bgl-transfer-h">Move this game</h2>
+			<p class="bgl-hint">Hand it to <?= ($g['owner']['type'] ?? '') === 'player' ? 'a park or kingdom you are an officer of' : 'yourself or another park or kingdom you keep games for' ?>. Its history and credits stay with it.</p>
+			<div class="bgl-transfer-row">
+				<label for="bgl-transfer-to" class="bgl-sr">Move to</label>
+				<select id="bgl-transfer-to" class="bgl-owner-select">
+<?php 		foreach ($targets as $t) :
+			$tk = $t['type'] === 'player' ? 'player:0' : $t['type'] . ':' . (int) $t['id']; ?>
+					<option value="<?= $h($tk) ?>"><?= $h($t['type'] === 'player' ? 'Me (a personal game)' : $t['label'] . ' (' . $t['type'] . ')') ?></option>
+<?php 		endforeach; ?>
+				</select>
+				<button type="button" class="bgl-btn" id="bgl-transfer-go">Move</button>
+				<span class="bgl-status" id="bgl-transfer-status" role="status" aria-live="polite"></span>
+			</div>
+		</section>
+<?php 	endif; ?>
+<?php endif; ?>
 <?php if (!empty($g['via_slug']) && empty($g['can_edit'])) : ?>
 		<p class="bgl-linknote" role="note">You're viewing this by a shared link.</p>
 <?php endif; ?>
@@ -267,7 +303,13 @@ if ($hold !== null) :
 <?php if ($g['summary_line'] !== '') : ?>
 		<p class="bgl-line"><?= $h($g['summary_line']) ?></p>
 <?php endif; ?>
-		<p class="bgl-byline">Entered by <?= $h($g['owner']['persona']) ?>
+<?php if (($g['owner']['type'] ?? 'player') !== 'player') : ?>
+		<p class="bgl-owner-line"><span class="bgl-owner-badge bgl-owner-<?= $h($g['owner']['type']) ?>"><?= $h($g['owner']['label'] !== '' ? $g['owner']['label'] : 'A ' . $g['owner']['type']) ?> (<?= $h($g['owner']['type']) ?>)</span> keeps this game.</p>
+<?php endif; ?>
+		<p class="bgl-byline"><?= ($g['owner']['type'] ?? 'player') === 'player' ? 'Entered by ' . $h($g['owner']['persona']) : 'Entered by ' . $h($g['author']['persona'] ?? '') ?>
+<?php if (!empty($g['last_edited']['persona']) && ($g['last_edited']['id'] ?? 0) !== ($g['author']['id'] ?? 0)) : ?>
+			<span class="bgl-credit">Last edited by <?= $h($g['last_edited']['persona']) ?></span>
+<?php endif; ?>
 <?php foreach ($g['credits'] as $c) :
 	$who = trim($c['person_name'] . ($c['person_title'] !== '' ? ', ' . $c['person_title'] : '') . ($c['group_text'] !== '' ? ' (' . $c['group_text'] . ')' : ''));
 	if ($who === '') { continue; } ?>

@@ -35,6 +35,39 @@
         return typeof v === 'object' && v !== null ? String(v.label || '') : String(v);
     }
 
+    // ------------------------------------------------------------------ owners (phase 11)
+
+    // "park:12", "kingdom:3", "player:0": the one string an owner select, a link and a form field carry.
+    function ownerKey(type, id) {
+        type = String(type == null ? '' : type);
+        if (type === 'park' || type === 'kingdom') return type + ':' + (intOrNull(id) || 0);
+        return 'player:0';
+    }
+
+    // The inverse. Anything else (a typo, a negative id, a made-up type) is the player's own: never an org.
+    function parseOwnerKey(key) {
+        var m = /^(park|kingdom):([1-9][0-9]{0,9})$/.exec(String(key == null ? '' : key));
+        return m ? { type: m[1], id: parseInt(m[2], 10) } : { type: 'player', id: 0 };
+    }
+
+    // Text for the owner badge: who keeps the game. A park's or kingdom's game says so; a player's names the player.
+    function ownerBadge(owner) {
+        if (!owner) return '';
+        var label = String(owner.label || owner.persona || '');
+        if (owner.type === 'park') return (label || 'A park') + ' (park)';
+        if (owner.type === 'kingdom') return (label || 'A kingdom') + ' (kingdom)';
+        return label;
+    }
+
+    // One history row's words. A move names where the game went; everything else keeps its stored action.
+    function historyWords(row) {
+        row = row || {};
+        if (row.action === 'transfer') {
+            return 'Moved to ' + (row.to_label ? String(row.to_label) : 'a new keeper');
+        }
+        return String(row.action || '');
+    }
+
     // ------------------------------------------------------------------ totals
 
     function deriveTotals(core, teams, roles, catalog) {
@@ -538,6 +571,10 @@
         constraintsFromQuery: constraintsFromQuery,
         storedConstraints: storedConstraints,
         storeConstraints: storeConstraints,
-        sectionOfField: sectionOfField
+        sectionOfField: sectionOfField,
+        ownerKey: ownerKey,
+        parseOwnerKey: parseOwnerKey,
+        ownerBadge: ownerBadge,
+        historyWords: historyWords
     };
 });

@@ -100,6 +100,49 @@
         return e;
     }
 
+    // ----------------------------------------------------------------- owner (phase 11)
+
+    // Who keeps a NEW game: me, or a park or kingdom I am an officer of. Only drawn when there is a choice. An existing game
+    // shows who keeps it; moving it is the game page's "Move this game" (the form never changes the owner).
+    var ownerKey = C.ownerKey('player', 0);
+    function renderOwner() {
+        var slot = document.getElementById('bgl-owner-slot');
+        if (!slot) return;
+        slot.textContent = '';
+        if (game) {
+            if (game.owner && game.owner.type !== 'player') {
+                slot.appendChild(mk('p', { class: 'bgl-owner-line' }, [
+                    mk('span', { class: 'bgl-owner-badge bgl-owner-' + game.owner.type, text: C.ownerBadge(game.owner) }),
+                    ' keeps this game. Officers can edit it. To move it, open the game page.'
+                ]));
+            }
+            return;
+        }
+        var owners = (cfg.owners || []).filter(function (o) { return o && o.type; });
+        if (owners.length < 2) return;
+        var pre = cfg.preset_owner;
+        if (pre && pre.type) ownerKey = C.ownerKey(pre.type, pre.id);
+        var sel = mk('select', { id: 'bgl-owner-select', 'aria-describedby': 'bgl-owner-hint' });
+        owners.forEach(function (o) {
+            var key = C.ownerKey(o.type, o.id);
+            var opt = mk('option', { value: key, text: o.type === 'player' ? 'Me (a personal game)' : C.ownerBadge(o) });
+            if (key === ownerKey) opt.selected = true;
+            sel.appendChild(opt);
+        });
+        sel.addEventListener('change', function () {
+            ownerKey = sel.value;
+            hint.textContent = ownerHint();
+            state.dirty = true;
+        });
+        var hint = mk('p', { class: 'bgl-hint', id: 'bgl-owner-hint', text: ownerHint() });
+        slot.appendChild(mk('div', { class: 'bgl-field bgl-owner-field' }, [mk('label', { for: 'bgl-owner-select', text: 'Who keeps this game?' }), sel, hint]));
+    }
+    function ownerHint() {
+        var o = C.parseOwnerKey(ownerKey);
+        return o.type === 'player' ? 'Only you can edit it, and you can move it to a park or kingdom later.'
+            : 'The officers of that ' + o.type + ' can all edit it. It starts private to them.';
+    }
+
     function dirty() { state.dirty = true; edits.touch(); scheduleSummary(); }
     function setStatus(msg, isErr) {
         statusEl.textContent = msg || '';
@@ -913,6 +956,7 @@
         var isNew = state.id == null;
         var data = { game: JSON.stringify(buildDoc()) };
         if (!isNew) { data.id = state.id; data.rev = state.rev; }
+        else { var ow = C.parseOwnerKey(ownerKey); data.owner_type = ow.type; data.owner_id = ow.id; }
         var seq = edits.mark();
         post(isNew ? 'create' : 'update', data).then(function (r) {
             state.saving = false; saveBtn.disabled = false;
@@ -983,8 +1027,10 @@
             });
         }, { rootMargin: '-20% 0px -70% 0px' });
         buildForm();
+        renderOwner();
         Object.keys(sectionEls).forEach(function (k) { io.observe(sectionEls[k]); });
     } else {
         buildForm();
+        renderOwner();
     }
 })();

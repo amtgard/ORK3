@@ -531,3 +531,49 @@ test.describe('phase 6: layouts in the library', () => {
     await expect(page.locator('#bgl-match-note')).toContainText('No archery or thrown weapons');
   });
 });
+
+// Phase 11: games kept by a park or kingdom. Written against the local docker mirror but NOT run in the build session
+// (no docker there); it needs an account that is an officer of at least one park. Every case skips itself when the
+// signed-in account has no org to keep games for.
+test.describe('phase 11: games kept by a park or kingdom', () => {
+  let orgGame = 0;
+
+  test.afterAll(async () => {
+    if (orgGame && dex) {
+      await dex.page.goto('./index.php?Route=BattleGame/create');
+      await api(dex.page, 'delete', { id: String(orgGame) });
+    }
+  });
+
+  test('the form offers the parks and kingdoms the account keeps games for, and the game shows its badge', async () => {
+    const p = dex.page;
+    await p.goto('./index.php?Route=BattleGame/create');
+    const picker = p.locator('#bgl-owner-select');
+    test.skip((await picker.count()) === 0, 'the account is no officer of a park or kingdom');
+    const orgKey = await picker.locator('option:not([value="player:0"])').first().getAttribute('value');
+    await picker.selectOption(orgKey!);
+    await p.fill('#bgl-title, input[name="title"]', `E2E Org ${STAMP}`);
+    orgGame = await save(p);
+    await p.goto(`./index.php?Route=BattleGame/game/${orgGame}`);
+    await expect(p.locator('.bgl-owner-badge').first()).toBeVisible();
+    await expect(p.locator('#bgl-transfer')).toBeVisible();
+  });
+
+  test('Our games lists it, and a 390px viewport does not scroll sideways', async () => {
+    test.skip(!orgGame, 'needs the case above');
+    const p = dex.page;
+    await p.setViewportSize({ width: 390, height: 800 });
+    await p.goto('./index.php?Route=BattleGame/index&scope=ours');
+    await expect(p.locator('.bgl-card-title')).toContainText(`E2E Org ${STAMP}`);
+    const wide = await p.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
+    expect(wide).toBe(false);
+    await p.setViewportSize({ width: 1280, height: 900 });
+  });
+
+  test('another player sees "Battle game not found." for it', async () => {
+    test.skip(!orgGame, 'needs the case above');
+    const p = emily.page;
+    await p.goto(`./index.php?Route=BattleGame/game/${orgGame}`);
+    await expect(p.locator('.bgl-error')).toContainText('Battle game not found.');
+  });
+});

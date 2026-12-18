@@ -285,3 +285,23 @@ html[data-theme="dark"] .bgl-btn-danger { color: #fda29b; border-color: #fda29b;
 .bgl-play[hidden] { display: none; }
 .bgl-play select, .bgl-play input[type="date"] { min-height: 44px; padding: 6px 10px; border: 1px solid var(--ork-border-dark); border-radius: var(--ork-radius-md); background: var(--ork-card-bg); color: var(--ork-text); font: inherit; }
 .bgl-play-label { font-weight: var(--ork-font-weight-semibold); }
+
+/* Phase 11: games kept by a park or a kingdom. */
+.bgl-owner-badge { display: inline-block; padding: 2px 10px; border-radius: 999px; border: 1px solid var(--ork-border-dark); background: var(--ork-bg-tertiary); color: var(--ork-text); font-size: var(--ork-font-size-sm); font-weight: var(--ork-font-weight-semibold); }
+.bgl-owner-park { background: #e6efe0; border-color: #9bb88a; color: #2f5d1c; }
+.bgl-owner-kingdom { background: #e4ebf5; border-color: #8fa6c8; color: #24427a; }
+html[data-theme="dark"] .bgl-owner-park { background: #24391a; border-color: #4d7a39; color: #b9dba6; }
+html[data-theme="dark"] .bgl-owner-kingdom { background: #1c2c47; border-color: #4a6ba3; color: #b3c8ea; }
+.bgl-owner-line { margin: 4px 0 10px; }
+.bgl-owner-field { max-width: 520px; margin: 0 0 12px; }
+.bgl-owner-new { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; }
+.bgl-owner-filter { margin: 0 0 10px; }
+.bgl-copy-to { display: inline-flex; }
+.bgl-owner-select, .bgl-owner-field select { min-height: 44px; font-size: 16px; padding: 6px 10px; max-width: 100%; background: var(--ork-input-bg); color: var(--ork-text); border: 1px solid var(--ork-input-border); border-radius: var(--ork-radius-sm); }
+.bgl-transfer { background: var(--ork-card-bg); border: 1px solid var(--ork-border); border-radius: var(--ork-radius-md); padding: 4px 14px 12px; margin: 0 0 14px; }
+.bgl-transfer h2 { font-size: 1.1rem; }
+.bgl-transfer-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+@media (max-width: 640px) {
+	.bgl-transfer-row, .bgl-owner-new { flex-direction: column; align-items: stretch; }
+	.bgl-owner-select, .bgl-owner-field select, .bgl-copy-to, .bgl-owner-new-link { width: 100%; box-sizing: border-box; }
+}
