@@ -2088,8 +2088,13 @@ class BattleGame
             return $this->fail('Could not save the game.');
         }
         // Lock the game row before the save row so concurrent saves queue up (review M2).
-        if ($this->fetchRow('SELECT battlegame_id FROM ' . DB_PREFIX . 'battlegame WHERE battlegame_id = ' . (int) $gameId . ' FOR UPDATE') === null) {
+        $locked = $this->fetchRow('SELECT * FROM ' . DB_PREFIX . 'battlegame WHERE battlegame_id = ' . (int) $gameId . ' FOR UPDATE');
+        if ($locked === null || $locked['status'] !== 'active' || !self::canView($locked, $viewer)) {
             return $this->abortWith($this->notFound());
+        }
+        // A transfer to this player may have committed between the first read and the lock: decide again on the locked row (review 11, m-2).
+        if (self::isPersonalOwner($locked, $viewer)) {
+            return $this->abortWith($this->fail("This is your own game; it's already in Mine."));
         }
         if (!$this->exec('INSERT IGNORE INTO ' . DB_PREFIX . 'battlegame_save (mundane_id, battlegame_id, saved_at) VALUES (' . (int) $uid . ', ' . (int) $gameId . ', ' . self::nowSql() . ')')
             || !$this->recountSaves($gameId)

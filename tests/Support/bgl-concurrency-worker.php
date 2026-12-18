@@ -7,7 +7,7 @@ declare(strict_types=1);
  * at a shared wall-clock barrier so two workers really overlap. Prints one JSON line:
  * {"ok": n, "fail": n, "errors": [..distinct messages..]}.
  *
- * Usage: php bgl-concurrency-worker.php <save|copy|unsave_save|field_save|layout_save> <uid> <barrier-float> <id,id,...> [repeat] [rev, field_save and layout_save only]
+ * Usage: php bgl-concurrency-worker.php <save|copy|unsave_save|transfer_self|field_save|layout_save> <uid> <barrier-float> <id,id,...> [repeat] [rev, field_save and layout_save only]
  */
 
 [$_, $action, $uid, $barrier, $ids] = $argv;
@@ -41,6 +41,8 @@ for ($r = 0; $r < $repeat; $r++) {
             }
         } elseif ($action === 'save') {
             $res = $bg->save($id, (int) $uid);
+        } elseif ($action === 'transfer_self') {
+            $res = $bg->transfer($id, (int) $uid, 'player', (int) $uid);
         } elseif ($action === 'copy') {
             $res = $bg->copy($id, (int) $uid);
         } else {

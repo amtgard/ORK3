@@ -80,6 +80,62 @@ final class BattleGameConcurrencyTest extends TestCase
         }
     }
 
+    /**
+     * Review 11, m-2: a save racing a transfer to the saver used to leave the new keeper a bookmark of their own game
+     * (save() checked isPersonalOwner on its unlocked read only). It now decides again on the locked row.
+     */
+    public function testASaveRacingAMoveToTheSaverLeavesNoBookmarkOfTheirOwnGame(): void
+    {
+        if (!BattleGame::orgGamesEnabled()) {
+            $this->markTestSkipped('BGL_ORG_OFF: no transfers.');
+        }
+        $uid = $this->o['kingOfficer'];
+        $ids = [];
+        for ($i = 0; $i < 120; $i++) {
+            $ids[] = $this->orgGame('park', $this->o['A'], $this->o['owner']);
+        }
+        [$saver, $mover] = $this->race([['save', $uid, $ids, 1], ['transfer_self', $uid, $ids, 1]]);
+        $this->assertSame(120, $mover['ok'], 'every move to the officer works: ' . json_encode($mover));
+        foreach ($ids as $id) {
+            $row = $this->gameRow($id);
+            $this->assertSame(['player', $uid], [$row['owner_type'], (int) $row['owner_id']]);
+            $this->assertSame(0, (int) $this->scalar("SELECT COUNT(*) FROM ork_battlegame_save WHERE battlegame_id = $id AND mundane_id = $uid"), "game $id: no bookmark of your own game");
+            $this->assertSame('0', (string) $row['save_count'], "game $id: save_count matches the save rows");
+        }
+    }
+
+    /** The same race, made deterministic: the save has passed its unlocked checks and waits on the row lock while the game changes hands. */
+    public function testASaveWaitingOnTheRowLockSeesTheMoveToTheSaver(): void
+    {
+        $uid = $this->o['kingOfficer'];
+        $id  = $this->orgGame('park', $this->o['A'], $this->o['owner']);
+        $this->pdo->beginTransaction();
+        try {
+            $this->pdo->query("SELECT battlegame_id FROM ork_battlegame WHERE battlegame_id = $id FOR UPDATE")->fetchAll();
+            $cmd = [PHP_BINARY, __DIR__ . '/../Support/bgl-concurrency-worker.php', 'save', (string) $uid, sprintf('%.4f', microtime(true)), (string) $id, '1'];
+            $p = proc_open($cmd, [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes, null, $this->workerEnv());
+            $this->assertIsResource($p);
+            usleep(2500000);
+            $this->assertTrue(proc_get_status($p)['running'], 'the save waits for the game row');
+            // What a committed transfer to the saver leaves behind.
+            $this->pdo->exec("UPDATE ork_battlegame SET owner_type = 'player', owner_id = $uid WHERE battlegame_id = $id");
+            $this->pdo->commit();
+        } catch (Throwable $e) {
+            if ($this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $e;
+        }
+        $out = stream_get_contents($pipes[1]);
+        stream_get_contents($pipes[2]);
+        proc_close($p);
+        $res = json_decode(trim((string) $out), true);
+        $this->assertSame([0, 1], [$res['ok'] ?? null, $res['fail'] ?? null], $out);
+        $this->assertSame(["This is your own game; it's already in Mine."], $res['errors']);
+        $this->assertSame(0, (int) $this->scalar("SELECT COUNT(*) FROM ork_battlegame_save WHERE battlegame_id = $id AND mundane_id = $uid"));
+        $this->assertSame('0', (string) $this->gameRow($id)['save_count']);
+    }
+
     public function testConcurrentUnsaveAndSaveAllSucceed(): void
     {
         $ids = [];
