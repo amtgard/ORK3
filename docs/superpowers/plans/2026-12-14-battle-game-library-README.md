@@ -23,6 +23,7 @@ phase needs a convention changed, it changes it here first, in its own commit, a
 | 2 | `2026-12-14-battle-game-library-phase-2-share-and-browse.md` | visibility, `visibleWhere`, share check, share link and `BattleGame/s/{slug}`, library tabs, search and filters, `BattleGameSuggest` (pure ranking), profanity, `noindex`, guide doc. **Release point.** | 1 |
 | 3 | `2026-12-14-battle-game-library-phase-3-copy-and-save.md` | copy with lineage and credit, saves and the Saved tab, sort by copies and saves, park and kingdom links and scope routes, print stylesheet | 2 |
 | 4 | `2026-12-14-battle-game-library-phase-4-moderation.md` | officer unshare and release, admin remove and restore, hold banner, activity history, admin "Removed" tab | 2 (3 recommended first) |
+| 11 | `2026-12-14-battle-game-library-phase-11-org-owned-games.md` | games kept by a park or kingdom (owner picker, officer edit, transfer, "Our games"), vendored DOMPurify | 1 to 8 |
 | 5 to 10 | written by the second planner, same naming (`…-phase-N-<slug>.md`) | fields and map editor (5), layouts (6), use at my field (7), suggestions and play log (8), creative additions (9, 10) | 5 needs 4; 6 needs 5; 7 needs 6; 8 needs 2; 9 needs 1 to 8 as each addition says |
 
 Phases run in order 1, 2, 3, 4. Each phase leaves the site working and its tests green. Do
@@ -160,6 +161,8 @@ and the deprecation count. Do not run `bin/run-unit-tests.sh`, `bin/run-ork-db-c
 
 ### 5.1 Names
 
+Phase 11: migration `2026-12-18-battle-game-org-owned-games.sql` (columns `owner_type`, `owner_id`, `updated_by`, an index, an idempotent backfill; run it again after the deploy). `owner_mundane_id` now means the AUTHOR (D90).
+
 | Thing | Convention |
 |---|---|
 | Feature name in UI | "Battle Game Library"; nav label "Battle Games" |
@@ -228,6 +231,8 @@ view is always answered exactly as a missing row: `Status 1`, `Error 'Battle gam
 
 ### 5.5 The game document (what `create` / `update` take and `get` returns)
 
+Phase 11: `owner_type`, `owner_id`, `updated_by`, `owner_mundane_id` are protected columns: never in a document, never written by `update`.
+
 ```json
 {
   "rev": 3,
@@ -271,6 +276,8 @@ Markdown source (`*_md` in `core`, `description_md` in variants) is included onl
 
 ### 5.6 The card (list and search rows)
 
+Phase 11: a card's `owner` is `{id, persona, type, label}`; cards also carry `can_manage`; `is_mine` means personal owner.
+
 `search` rows, the library page, and phase 8 suggestions all use one shape:
 
 ```json
@@ -290,6 +297,8 @@ Ranking adds `tier`, `score`, `why[]`, `note`. Phase 6 adds `site_rules[]` throu
 its modes, teams and first win objective.
 
 ### 5.7 Authorization
+
+Phase 11: the viewer carries `manage_park_ids`; rule 2 reads "the viewer manages the row" (`BattleGame::manages`); `canEdit` is manages, active, not read-only; `visibleWhere`'s default owner predicate is `ownerSql`; authority flows down only (D24).
 
 - **ORK admin**: `Ork3::$Lib->authorization->HasAuthority($uid, AUTH_ADMIN, 0, AUTH_ADMIN)`.
 - **Officer of a park / kingdom**: `HasAuthority($uid, AUTH_PARK|AUTH_KINGDOM, $id, AUTH_CREATE)`
@@ -367,6 +376,8 @@ its modes, teams and first win objective.
 
 ### 5.9 UI rules
 
+Phase 11: DOMPurify 3.5.1 is vendored in `orkui/template/default/script/js/dompurify/` with SRI (D96), replacing the cdnjs tag on the battle game pages.
+
 - No native `alert`, `confirm` or `prompt`. Use `orkConfirm({title, body, confirmLabel, danger})`
   (returns a Promise<boolean>) and `orkAlert(…)` from `orkui.js` (loaded on every page).
 - Tooltips use `data-tip="…"` (the site-wide `[data-tip]` rule), never `title`.
@@ -383,6 +394,8 @@ its modes, teams and first win objective.
 
 ### 5.10 Kill switch
 
+Phase 11: `BGL_ORG_GAMES` (undefined = on) gates org creates, copies, transfers and their UI, never reading or managing (D97); tests use `BGL_ORG_OFF=1`.
+
 `BattleGame::enabled(): bool` returns `!defined('BGL_ENABLED') || (bool) constant('BGL_ENABLED')`.
 Undefined means on. When off, every `BattleGame` page shows "The battle game library is not
 available." and every `BattleGameAjax` action answers `{status:1, error:'Not available.'}`, and
@@ -390,6 +403,8 @@ the nav entry is hidden. Phase 1 adds `define('BGL_ENABLED', true);` with a comm
 `config.dist.php` only. Creative additions (phase 9) have their own flags on top of this.
 
 ### 5.11 Activity log
+
+Phase 11: games write `transfer` (`player #12 -> park #34`) and an org create writes `for park #N` (D100).
 
 `ork_battlegame_activity` records sharing and moderation events only, never content edits.
 `action` values: `create`, `copy`, `delete`, `visibility`, `link_on`, `link_off`, `link_regen`,
@@ -399,6 +414,8 @@ reason). Writing an activity row is part of the same transaction as the change i
 Helper: `private function logActivity(string $subjectType, int $subjectId, int $uid, string $action, ?string $detail): bool`.
 
 ### 5.12 Seams later phases fill (phases 1 to 4 leave them in place, doing nothing)
+
+Phase 11 signatures: `BattleGame::ownerRef`, `manages`, `isPersonalOwner`, `holdAllowedFor`, `visibilityOptions`, `orgGamesEnabled`; instance `ownerSql`, `personalOwnerSql`, `orgOwnerSql`, `ownersFor`, `shareOptions`, `transfer($id, $uid, $type, $ownerId)`; `create($uid, $doc, $ownerType = 'player', $ownerId = 0)`; `copy` takes `owner_type` / `owner_id` in its options.
 
 | Seam | Defined in | Behaviour until filled | Filled by |
 |---|---|---|---|
@@ -440,6 +457,8 @@ public static function enabled(): bool;                                     // �
 ```
 
 ### 5.13 Shared test fixture
+
+Phase 11: `orgGame`, `completeOrgGame` and `legacyGame` helpers; `game()` defaults `owner_type` / `owner_id` (D95).
 
 `tests/Support/BattleGameFixture.php`, trait `BattleGameFixture` (phase 1 creates it; later
 phases add methods, never change existing ones; `tests/bootstrap.php` gains its `require_once`).
@@ -1170,6 +1189,26 @@ staff.role 20, credit.role 16, mode 20, purpose 24, activity.action 16`.
 | D86 | Random pick (review m-1) | A library bigger than the pool: one uniform row of the whole result is drawn and the 100-row page holding it is read, so every game is equally likely; a page emptied by the exclude list moves on to the next, wrapping. |
 | D87 | Undo removes feedback (review m-2) | `BattleGamePlay::undo` fires `BattleGameFeatures::fire('play_undone')` through one guarded seam (named in the cut test). The CA-07 block of `BattleGameFeatures::hooks()` registers `BattleGameFeedback::onPlayUndone`, which deletes the entry whether or not the addition is on. Older orphans are still ignored by every read. |
 | D88 | Test config switch for the library | `config.test.php` and `config.dev.php` define `BGL_ENABLED` from `BGL_LIB_OFF=1` (default on) so the kill switch can be tested in a child process. `config.dist.php` is unchanged: its default stays `true` (owner decision, see the hand-off launch warning). |
+| D89 | Q3 and call 24: a game belongs to a person; only fields may be org-owned | Games may be kept by a player, a park or a kingdom (`owner_type` `player|park|kingdom`, the field ENUM; "person" in the brief is `player`) | Owner decision on return (Q3: "Let park/kingdom own games too", "Build it now") |
+| D90 | Owner column `owner_mundane_id` | `owner_type` + `owner_id` are the owner; `owner_mundane_id` keeps its name and means the author; a `player` row with `owner_id = 0` belongs to its `owner_mundane_id` (legacy rule, PHP and SQL); rows without `owner_type` (collections) are their `owner_mundane_id`'s | No rename across 14 code sites and two other tables; the legacy rule makes the deploy window and direct inserts safe |
+| D91 | §11.1 "View private: owner only" | Private on an org game means its managers (officers of the org and of the kingdoms above it), read-only ones included for reading; admins still read no private game (Q23) | One rule for games and fields (§6.4 "for an org-owned field, owner means an officer of that org") |
+| D92 | Holds: any officer of the scope; fields allow transfer while held | No hold at or below the owning org's level (`holdAllowedFor`); a held game cannot be transferred | Its own officers would hold and release their own game; a transfer could otherwise move a held game out of its holder's reach |
+| D93 | Field transfer: player to org only | Games: player → org, org → the acting officer, org → org within the actor's `ownersFor`; never player → player | Hand-over both ways without moving a game to someone who did not ask for it |
+| D94 | Save: "not their own" | Only a player-owner is refused; officers may save their org's games | An org game is not "theirs" in the Saved/Mine sense |
+| D95 | README §5.13: fixture methods never change | `game()` gains default `owner_type`/`owner_id` (overridable) | Every existing test implied them; new helpers `orgGame`, `completeOrgGame`, `legacyGame` |
+| D96 | README §5.9: DOMPurify 3.1.6 from cdnjs with SRI | DOMPurify 3.5.1 vendored in `orkui/template/default/script/js/dompurify/` (not `script/vendor/`: `.gitignore` ignores every `vendor` directory), same-origin with SRI; survey and revised-frontend pages unchanged | Owner decision ("Vendor it into the repo"); newer release with security fixes |
+| D97 | — | `BGL_ORG_GAMES` (undefined = on) gates org creates, copies, transfers and the UI, never the read or manage rules | Launch control without handing games to authors |
+| D98 | `visibleWhere` default owner test `owner_mundane_id = uid` | Default is `ownerSql` (games); collections pass their own | The default must be the game rule; a forgotten caller fails loudly |
+| D99 | Library scopes `all/mine/saved/park/kingdom/public` | Adds `ours` (games the viewer manages through an org) and an `owner=park:N` / `kingdom:N` filter; `park`/`kingdom` scopes and scope routes also list that org's own games (private ones only to its managers) | "My games" vs "Our park's games" |
+| D100 | README §5.11: games never log `transfer` | Games log `transfer` (`player #12 -> park #34`); `activity()` adds `to_label`; an org create logs `for park #N` | Hand-over must be auditable |
+| D101 | — | `updated_by` column; the page shows "Last edited by" | Several officers edit one game |
+| D102 | D65 candidate order and phase 8 ranking | A park's (kingdom's) own games come first and rank +15 (+8) with "This park's own game" | The park's own library is the best first suggestion |
+| D103 | Plan Task 2 and 4 order | The migration, `BGL_ORG_GAMES` constants and the `save()` / copy-limit split landed in Tasks 2, 4 and 6 (earlier than the plan's Task 1/7 slots) | The code under test needed them first; nothing was skipped |
+| D104 | Plan 'Scan test is skipped until Task 7' | `BattleGameAuthorColumnScanTest` is live from Task 7: every non-comment line naming `owner_mundane_id` in `class.BattleGame.php` / `class.BattleGameLayout.php` carries `// author` or `// legacy owner` on the same line (a marker inside a multi-line SQL string would break the SQL, so those strings are split onto PHP lines) | The top risk of the phase is author-vs-owner confusion; the scan keeps it visible |
+| D105 | Addition tests live in `BattleGameFeatures*Test` | The card, export, runner, collection, plan and pitch tests for org games are in `BattleGameFeaturesOrgOwnedTest` | `BattleGameFeaturesCutTest` fails any other file that names an addition's symbols |
+| D106 | `BGL_ORG_OFF=1` test runs | `BattleGameOrgOwnedTest` skips itself except `testSwitchedOffRefusesOrgWritesButKeepsTheRules`; the Ajax and smoke classes skip the org write tests; `BGL_LIB_OFF=1` is not a whole-suite switch (it turns the whole library off, so only the smoke class's child processes use it) | An off switch is tested by what it refuses, not by running the on tests with it off |
+| D107 | Pitch refusal text | `BattleGamePitch::save` says "Only the game's keepers can change this." for an org game, "owner" for a player's | Officers are not owners |
+| D108 | Game page share panel | The radio list comes from `BattleGame::shareOptions` (the owner's own park and kingdom names for an org game, the caller's home for a player's) through `BattleGame::visibilityOptions` | One list for server and page |
 
 ## 9. Definition of done (each phase)
 

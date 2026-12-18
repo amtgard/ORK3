@@ -238,3 +238,15 @@ Not added to `orkui/whats_new_content.php` on purpose. Suggested text:
 ['icon' => 'fas fa-filter', 'title' => 'Find a Game That Fits', 'body' => 'Search the library by words, mode, class, rules or tags, set "no archery" style constraints, or enter how many players you have and sort by the best fit.'],
 ['icon' => 'fas fa-link', 'title' => 'Share by Link', 'body' => 'Turn on a share link to send one game to anyone, signed in or not. Turn it off or make a new link and the old one stops working.'],
 ```
+
+## Games your park or kingdom keeps
+
+A game can belong to you, to your park or to your kingdom.
+
+- **Who can make one.** If you are an officer of a park or kingdom, the new-game form asks "Who keeps this game?". Pick the park or kingdom, and it starts private to its officers. The "Our games" tab on the library lists everything your parks and kingdoms keep, with "New game for ..." buttons.
+- **Who can edit.** Every officer of that park can edit and share it, and so can the officers of the kingdom above it. The person who first wrote it keeps credit ("Entered by") but no say once it is the park's.
+- **Who sees it.** "Private" means the officers. You can also share it with the park, the kingdom or everyone. Members of the park do not see a private park game.
+- **Moving a game.** On the game page, "Move this game" hands it to yourself or to another park or kingdom you are an officer of. A personal game can be given to your park. The history lists each move, and credits and copies stay with the game.
+- **When you step down.** Games your park keeps stay with the park. Move one to yourself first if you want to keep it.
+- **Copying.** "Copy" can put the copy in your own games or in a park or kingdom you keep games for.
+

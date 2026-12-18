@@ -534,3 +534,16 @@ Commits are prefixed `Battle games:`; the review is `...-review-final.md`. READM
 ### Test numbers
 
 See the hand-off, section 10.
+
+## Phase 11: games kept by a park or kingdom
+
+Built in eleven tasks, one commit each (subject prefix `Battle games: org-owned games - ...`), plus the DOMPurify commit and a small test fix.
+
+- **What**: `owner_type` / `owner_id` / `updated_by` columns and an idempotent migration (backfill tested twice); `BattleGame::manages`, `ownerSql` and friends as the one rule (PHP and SQL, held equal by `BattleGameOwnershipAgreementTest`: a fixture matrix, 300 seeded random rows, hidden equals missing); create for an org, org limits, author and last edited; sharing and holds for org games; `transfer` (player to org, org to the acting officer, org to org); library `ours` scope, `owner=park:N` filter and org games in park and kingdom routes; suggestion order and +15 / +8 rank; layouts, adopt, pitch, card, export, runner, plans, collections follow the org owner; Ajax `transfer`, create and copy with an owner; owner picker, badges, share options, move block, copy-to select, "Our games" tab, "New game for X" links (`&owner=park:12`, D66).
+- **Top risk, `owner_mundane_id` is now the AUTHOR**: `BattleGameAuthorColumnScanTest` (every use is marked `// author` or `// legacy owner`), the agreement fuzz, and smoke tests with the author as a viewer (they get "Battle game not found." for a private park game, identical to a missing id).
+- **Counts**: unit filter 907 OK; integration filter 487 OK on, with `BGL_CA_OFF=1`, and with `BGL_ORG_OFF=1` (32 skipped there on purpose); `npm run test:js` 704 pass; `--testsuite unit` 6 errors and 34 failures, none battle game (as at base).
+- **Driven in headless Chrome** (real controller HTML, stubbed Ajax, 390px and 1280px, light and dark): create with the owner preset, edit, game page for a park game, a personal game and a kingdom game, library "Our games" with and without results, transfer (confirm text, payload, error alert), copy-to select (payload carries `owner_type` and `owner_id`). No horizontal overflow at 390px. Screenshots were kept only in the session scratchpad.
+- **Not run**: the Playwright e2e addition (written, no docker here); `BGL_LIB_OFF=1` as a whole-suite environment (it turns the library off, so only the smoke class's child processes use it); PHP 8.1 itself (the 8.2+ scan test passes).
+- **Deviations**: README D103 to D108.
+- **Other CDN DOMPurify references left alone on purpose**: `Survey_build.tpl:212`, `Survey_take.tpl:98` (cdnjs 3.1.6) and `revised-frontend/Playernew_index.tpl:4665` (jsdelivr `@3`).
+- **DOMPurify**: vendored 3.5.1; tarball sha256, npm integrity, file sha256 and SRI all matched the pinned values.
