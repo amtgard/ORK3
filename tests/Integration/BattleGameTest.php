@@ -440,12 +440,12 @@ final class BattleGameTest extends TestCase
         $this->assertCount(1, $res['Rows']);
         $card = $res['Rows'][0];
         $keys = ['id', 'title', 'summary', 'summary_line', 'total_min', 'total_max', 'team_structure', 'modes', 'purposes', 'tags',
-            'duration_min', 'complexity', 'intensity', 'visibility', 'owner', 'updated_at', 'copy_count', 'save_count', 'layout_count', 'is_mine', 'saved', 'url'];
+            'duration_min', 'complexity', 'intensity', 'visibility', 'owner', 'updated_at', 'copy_count', 'save_count', 'layout_count', 'is_mine', 'can_manage', 'saved', 'url'];
         $this->assertSame($keys, array_keys($card));
         $this->assertSame($a['Id'], $card['id']);
         $this->assertSame('6 or more players', $card['summary_line']);
         $this->assertTrue($card['is_mine']);
-        $this->assertSame(['id' => $this->owner, 'persona' => 'BGLTEST owner'], $card['owner']);
+        $this->assertSame(['id' => $this->owner, 'persona' => 'BGLTEST owner', 'type' => 'player', 'label' => 'BGLTEST owner'], $card['owner']);
         $this->assertSame('index.php?Route=BattleGame/game/' . $a['Id'], $card['url']);
         $this->assertSame(3, $this->bg()->listMine(0)['Status']);
     }
@@ -469,5 +469,20 @@ final class BattleGameTest extends TestCase
         $ids = array_column($this->bg()->activeClasses(), 'id');
         $this->assertContains($active, $ids);
         $this->assertNotContains($inactive, $ids);
+    }
+
+    public function testLegacyRowsStillBelongToTheirAuthor(): void
+    {
+        // A row written by pre-phase-11 code: owner_id 0 (D90). The author still owns, lists and is limited by it.
+        $id = $this->legacyGame($this->owner, ['title' => 'BGLTEST legacy mine']);
+        $this->assertSame(0, (int) $this->gameRow($id)['owner_id']);
+        $this->assertSame(0, $this->bg()->get($id, $this->owner)['Status']);
+        $this->assertTrue($this->bg()->get($id, $this->owner)['Game']['can_edit']);
+        $this->assertSame(1, $this->bg()->get($id, $this->other)['Status']);
+        $res = $this->bg()->listMine($this->owner);
+        $this->assertContains($id, array_column($res['Rows'], 'id'));
+        $this->assertSame(0, $this->bg()->update($id, $this->owner, ['core' => ['title' => 'BGLTEST legacy edited']], 1)['Status']);
+        $this->assertSame($this->owner, (int) $this->gameRow($id)['updated_by']);
+        $this->assertSame(1, $this->bg()->update($id, $this->other, ['core' => ['title' => 'x']], 2)['Status']);
     }
 }

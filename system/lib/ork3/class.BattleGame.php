@@ -850,6 +850,77 @@ class BattleGame
         return $this->personas([$uid])[$uid] ?? '';
     }
 
+    /**
+     * Where this user may create, copy or move a game: themselves, each park they officer (directly or through a kingdom)
+     * and each kingdom they officer. The same list as fields (BattleGameField::ownersFor); only 'Me' when org games are
+     * switched off. [{type, id, label}]
+     */
+    public function ownersFor(int $uid): array
+    {
+        $all = (new BattleGameField())->ownersFor($uid);
+        if (self::orgGamesEnabled()) {
+            return $all;
+        }
+        return array_values(array_filter($all, static fn($o) => $o['type'] === 'player'));
+    }
+
+    private function ownerAllowed(int $uid, string $type, int $id): bool
+    {
+        foreach ($this->ownersFor($uid) as $o) {
+            if ($o['type'] === $type && (int) $o['id'] === $id) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** The owner's name: a persona, a park name or a kingdom name ('' when it is gone). */
+    public function ownerLabel(array $row): string
+    {
+        [$type, $id] = self::ownerRef($row);
+        switch ($type) {
+            case 'park':
+                return (string) ($this->parkName($id) ?? '');
+            case 'kingdom':
+                return (string) ($this->kingdomName($id) ?? '');
+            case 'player':
+                return $this->persona($id);
+        }
+        return '';
+    }
+
+    /** {type, id, label, persona} of a row's owner (persona is the label, kept for old consumers). */
+    public function ownerPayload(array $row): array
+    {
+        [$type, $id] = self::ownerRef($row);
+        $label = $this->ownerLabel($row);
+        return ['type' => $type, 'id' => $id, 'label' => $label, 'persona' => $label];
+    }
+
+    /** Park and kingdom names for many ids, one query each: [parks => [id => name], kingdoms => [id => name]]. */
+    private function orgNames(array $rows): array
+    {
+        $ids = ['park' => [], 'kingdom' => []];
+        foreach ($rows as $r) {
+            [$type, $id] = self::ownerRef($r);
+            if (isset($ids[$type]) && $id > 0) {
+                $ids[$type][$id] = $id;
+            }
+        }
+        $out = ['park' => [], 'kingdom' => []];
+        if ($ids['park']) {
+            foreach ($this->fetchAll('SELECT park_id, name FROM ' . DB_PREFIX . 'park WHERE park_id IN (' . implode(',', $ids['park']) . ')') as $r) {
+                $out['park'][(int) $r['park_id']] = (string) $r['name'];
+            }
+        }
+        if ($ids['kingdom']) {
+            foreach ($this->fetchAll('SELECT kingdom_id, name FROM ' . DB_PREFIX . 'kingdom WHERE kingdom_id IN (' . implode(',', $ids['kingdom']) . ')') as $r) {
+                $out['kingdom'][(int) $r['kingdom_id']] = (string) $r['name'];
+            }
+        }
+        return $out;
+    }
+
     /** The raw ork_battlegame row, or null. No visibility check. */
     public function getRow(int $gameId): ?array
     {
@@ -1046,7 +1117,9 @@ class BattleGame
                 unset($core[$col]);
             }
         }
-        $persona = $this->personas([(int) $row['owner_mundane_id']]);
+        $authorId = (int) $row['owner_mundane_id'];   // author
+        $editorId = $row['updated_by'] === null ? 0 : (int) $row['updated_by'];
+        $persona = $this->personas([$authorId, $editorId]);   // author
         $line    = BattleGameCatalog::summaryLine(
             $this->typedCore($row) + ['total_min' => $row['total_min'], 'total_max' => $row['total_max']],
             $children['modes'],
@@ -1060,19 +1133,20 @@ class BattleGame
         $viewable = self::canView($row, $viewer);
         $canCopy  = $viewable && $active && !$held && $viewer['uid'] > 0 && !$viewer['read_only'];
         $isOwner  = self::isOwnerOf($row, $viewer);
-        // Saving needs the game to be visible without the link (review M4).
-        $saveable = $canCopy && !$isOwner && ($slug === null || $slug === '' || self::canView($row, $this->viewer($uid)));
+        $isPersonal = self::isPersonalOwner($row, $viewer);
+        // Saving needs the game to be visible without the link (review M4). An org's officers may save its games (D94).
+        $saveable = $canCopy && !$isPersonal && ($slug === null || $slug === '' || self::canView($row, $this->viewer($uid)));
         $credit  = null;
         if ($row['parent_id'] !== null) {
             $parent = $this->getRow((int) $row['parent_id']);
             if ($parent !== null) {
-                $parent['persona'] = $this->personas([(int) $parent['owner_mundane_id']])[(int) $parent['owner_mundane_id']] ?? '';
+                $parent['persona'] = $this->ownerLabel($parent);
             }
             // Parent hidden from this viewer, deleted outright, or removed: never named.
             $credit = self::creditLine($parent, $parent !== null && self::canView($parent, $viewer));
         }
         $saved = false;
-        if ($viewer['uid'] > 0 && !$isOwner) {
+        if ($viewer['uid'] > 0 && !$isPersonal) {
             $saved = $this->fetchRow('SELECT 1 AS x FROM ' . DB_PREFIX . 'battlegame_save WHERE mundane_id = ' . (int) $viewer['uid'] . ' AND battlegame_id = ' . (int) $gameId) !== null;
         }
         $game = [
@@ -1086,7 +1160,11 @@ class BattleGame
                 'min' => $row['total_min'] === null ? null : (int) $row['total_min'],
                 'max' => $row['total_max'] === null ? null : (int) $row['total_max'],
             ],
-            'owner'        => ['id' => (int) $row['owner_mundane_id'], 'persona' => $persona[(int) $row['owner_mundane_id']] ?? ''],
+            'owner'        => $this->ownerPayload($row),
+            'author'       => ['id' => $authorId, 'persona' => $persona[$authorId] ?? ''],   // author
+            'last_edited'  => $editorId > 0 ? ['id' => $editorId, 'persona' => $persona[$editorId] ?? '', 'at' => (string) $row['updated_at']] : null,
+            'is_personal_owner' => $isPersonal,
+            'can_transfer' => $canEdit && self::orgGamesEnabled() && !$held,
             'visibility'   => (string) $row['visibility'],
             'scope_label'  => $this->scopeLabel($row),
             'via_slug'     => $slug !== null && $slug !== '' && $row['share_slug'] !== null && hash_equals((string) $row['share_slug'], $slug),
@@ -1134,11 +1212,11 @@ class BattleGame
         }
         $limit  = max(1, min($limit, BattleGameCatalog::LIMITS['page_size_max']));
         $offset = max(0, $offset);
-        $where  = 'owner_mundane_id = ' . (int) $uid . ' AND status = \'active\'';
-        $total  = $this->fetchRow('SELECT COUNT(*) AS n FROM ' . DB_PREFIX . 'battlegame WHERE ' . $where);
+        $where  = $this->personalOwnerSql($uid, 'g') . ' AND g.status = \'active\'';
+        $total  = $this->fetchRow('SELECT COUNT(*) AS n FROM ' . DB_PREFIX . 'battlegame g WHERE ' . $where);
         $rows   = $this->fetchAll(
-            'SELECT * FROM ' . DB_PREFIX . 'battlegame WHERE ' . $where
-            . ' ORDER BY updated_at DESC, battlegame_id DESC LIMIT ' . $offset . ', ' . $limit
+            'SELECT g.* FROM ' . DB_PREFIX . 'battlegame g WHERE ' . $where
+            . ' ORDER BY g.updated_at DESC, g.battlegame_id DESC LIMIT ' . $offset . ', ' . $limit
         );
         return $this->ok(['Rows' => $this->cards($rows, $uid), 'Total' => (int) ($total['n'] ?? 0)]);
     }
@@ -1171,7 +1249,9 @@ class BattleGame
             $p = json_decode((string) $r['params'], true);
             $objectives[(int) $r['battlegame_id']][] = ['type' => (string) $r['type'], 'role' => (string) $r['role'], 'label' => (string) $r['label'], 'params' => is_array($p) ? $p : []];
         }
-        $personas = $this->personas(array_map(static fn($r) => (int) $r['owner_mundane_id'], $rows));
+        $viewer   = $this->viewer($uid);
+        $personas = $this->personas(array_map(static fn($r) => self::ownerRef($r)[0] === 'player' ? self::ownerRef($r)[1] : 0, $rows));
+        $orgNames = $this->orgNames($rows);
         $saved = [];
         if ($uid > 0) {
             foreach ($this->fetchAll('SELECT battlegame_id FROM ' . DB_PREFIX . 'battlegame_save WHERE mundane_id = ' . (int) $uid . ' AND battlegame_id IN (' . $in . ')') as $r) {
@@ -1181,7 +1261,8 @@ class BattleGame
         $out = [];
         foreach ($rows as $r) {
             $id    = (int) $r['battlegame_id'];
-            $owner = (int) $r['owner_mundane_id'];
+            [$ownerType, $owner] = self::ownerRef($r);
+            $ownerLabel = $ownerType === 'player' ? ($personas[$owner] ?? '') : (string) ($orgNames[$ownerType][$owner] ?? '');
             $gm    = $this->sortModes($modes[$id] ?? []);
             $core  = $this->typedCore($r) + ['total_min' => $r['total_min'], 'total_max' => $r['total_max']];
             $out[] = [
@@ -1199,12 +1280,13 @@ class BattleGame
                 'complexity'   => $r['complexity'] === null ? null : (int) $r['complexity'],
                 'intensity'    => $r['intensity'] === null ? null : (int) $r['intensity'],
                 'visibility'   => (string) $r['visibility'],
-                'owner'        => ['id' => $owner, 'persona' => $personas[$owner] ?? ''],
+                'owner'        => ['id' => $owner, 'persona' => $ownerLabel, 'type' => $ownerType, 'label' => $ownerLabel],
                 'updated_at'   => (string) $r['updated_at'],
                 'copy_count'   => (int) $r['copy_count'],
                 'save_count'   => (int) $r['save_count'],
                 'layout_count' => (int) $r['layout_count'],
-                'is_mine'      => $uid > 0 && $owner === $uid,
+                'is_mine'      => self::isPersonalOwner($r, $viewer),
+                'can_manage'   => self::manages($r, $viewer),
                 'saved'        => isset($saved[$id]),
                 'url'          => 'index.php?Route=BattleGame/game/' . $id,
             ];
@@ -1425,25 +1507,49 @@ class BattleGame
     }
 
     /** Add the default credit (the author) when the document names none. */
-    private function withDefaultCredit(array $doc, int $uid): array
+    private function withDefaultCredit(array $doc, int $uid, string $ownerType = 'player', int $ownerId = 0): array
     {
         if (empty($doc['credits'])) {
             $persona = $this->personas([$uid])[$uid] ?? '';
-            $doc['credits'] = [['key' => 'c0', 'role' => 'original_author', 'mundane_id' => $uid, 'person_name' => mb_substr($persona, 0, 80)]];
+            $credit  = ['key' => 'c0', 'role' => 'original_author', 'mundane_id' => $uid, 'person_name' => mb_substr($persona, 0, 80)];
+            // A park's or kingdom's game reads "Original author: Dex (Rivermoor)".
+            if ($ownerType === 'park' && $ownerId > 0) {
+                $credit['park_id'] = $ownerId;
+            } elseif ($ownerType === 'kingdom' && $ownerId > 0) {
+                $credit['kingdom_id'] = $ownerId;
+            }
+            $doc['credits'] = [$credit];
         }
         return $doc;
     }
 
-    /** The per-owner limits a create or a copy must respect (README 6), or null when there is room. */
-    private function createLimitRefusal(int $uid): ?array
+    /**
+     * The owner's cap: active games kept by a player (legacy rows included) or by a park or kingdom, or null when there is room.
+     * Transfer calls this alone; create and copy call it with dailyLimitRefusal().
+     */
+    private function ownerLimitRefusal(string $type, int $id): ?array
     {
         $lim = BattleGameCatalog::LIMITS;
-        $n   = $this->fetchRow('SELECT COUNT(*) AS n FROM ' . DB_PREFIX . 'battlegame WHERE owner_mundane_id = ' . (int) $uid . ' AND status = \'active\'');
-        if ((int) ($n['n'] ?? 0) >= $lim['games_per_owner']) {
-            return $this->fail('You have reached the limit of ' . $lim['games_per_owner'] . ' battle games. Delete one to add another.');
+        if ($type === 'player') {
+            $n = $this->fetchRow('SELECT COUNT(*) AS n FROM ' . DB_PREFIX . 'battlegame g WHERE ' . $this->personalOwnerSql($id, 'g') . ' AND g.status = \'active\'');
+            if ((int) ($n['n'] ?? 0) >= $lim['games_per_owner']) {
+                return $this->fail('You have reached the limit of ' . $lim['games_per_owner'] . ' battle games. Delete one to add another.');
+            }
+            return null;
         }
+        $n = $this->fetchRow('SELECT COUNT(*) AS n FROM ' . DB_PREFIX . 'battlegame WHERE owner_type = \'' . ($type === 'kingdom' ? 'kingdom' : 'park') . '\' AND owner_id = ' . (int) $id . ' AND status = \'active\'');
+        if ((int) ($n['n'] ?? 0) >= $lim['games_per_org']) {
+            return $this->fail('That ' . ($type === 'kingdom' ? 'kingdom' : 'park') . ' has ' . $lim['games_per_org'] . ' battle games already. Delete one to add another.');
+        }
+        return null;
+    }
+
+    /** At most creates_per_day creates plus copies by one AUTHOR in a rolling 24 hours (any status), or null. */
+    private function dailyLimitRefusal(int $uid): ?array
+    {
+        $lim   = BattleGameCatalog::LIMITS;
         $since = date('Y-m-d H:i:s', time() - 86400);
-        $n = $this->fetchRow('SELECT COUNT(*) AS n FROM ' . DB_PREFIX . 'battlegame WHERE owner_mundane_id = ' . (int) $uid . ' AND created_at >= \'' . $since . '\'');
+        $n = $this->fetchRow('SELECT COUNT(*) AS n FROM ' . DB_PREFIX . 'battlegame WHERE owner_mundane_id = ' . (int) $uid . ' AND created_at >= \'' . $since . '\'');   // author
         if ((int) ($n['n'] ?? 0) >= $lim['creates_per_day']) {
             return $this->fail("You've added " . $lim['creates_per_day'] . ' battle games today. Try again tomorrow.');
         }
@@ -1451,11 +1557,40 @@ class BattleGame
     }
 
     /**
+     * Where a create or a copy may put a game (S9): the type is known, org types need the switch, a player owner must be the
+     * caller and an org must be one the caller may keep games for. Returns [type, id] or a refusal.
+     *
+     * @return array{0: string, 1: int}|array refusal envelope (has 'Status')
+     */
+    private function resolveOwner(int $uid, string $type, int $id): array
+    {
+        if (!isset(BattleGameCatalog::OWNER_TYPES[$type])) {
+            return $this->fail('Pick who should keep this game.');
+        }
+        if ($type === 'player') {
+            if ($id !== 0 && $id !== $uid) {
+                return $this->denied("You can't make games for someone else.");
+            }
+            return ['player', $uid];
+        }
+        if (!self::orgGamesEnabled()) {
+            return $this->fail('Games for a park or kingdom are switched off.');
+        }
+        if (!$this->ownerAllowed($uid, $type, $id)) {
+            return $this->denied("You can't make games for that " . $type . '.');
+        }
+        return [$type, $id];
+    }
+
+    /**
      * Create a private draft. Only a title is required. Status 3 for a read-only account.
+     *
+     * $ownerType / $ownerId say who keeps it: the caller (the default), or a park or kingdom they officer (phase 11, S9).
+     * The caller is the game's author either way (owner_mundane_id).
      *
      * @return array Status, Id, Rev, Ids | Errors
      */
-    public function create(int $uid, array $doc): array
+    public function create(int $uid, array $doc, string $ownerType = 'player', int $ownerId = 0): array
     {
         if (!self::enabled()) {
             return $this->fail('Not available.');
@@ -1467,10 +1602,18 @@ class BattleGame
         if ($viewer['read_only']) {
             return $this->denied("Your account can't create battle games right now.");
         }
-        if (($refusal = $this->createLimitRefusal($uid)) !== null) {
+        $owner = $this->resolveOwner($uid, $ownerType, $ownerId);
+        if (isset($owner['Status'])) {
+            return $owner;
+        }
+        [$ownerType, $ownerId] = $owner;
+        if (($refusal = $this->ownerLimitRefusal($ownerType, $ownerId)) !== null) {
             return $refusal;
         }
-        $v      = BattleGameCatalog::validateDocument($this->withDefaultCredit($doc, $uid), []);
+        if (($refusal = $this->dailyLimitRefusal($uid)) !== null) {
+            return $refusal;
+        }
+        $v      = BattleGameCatalog::validateDocument($this->withDefaultCredit($doc, $uid, $ownerType, $ownerId), []);
         $errors = $v['errors'] + $this->checkReferences($v['doc']);
         if ($errors) {
             return $this->formErrors($errors);
@@ -1483,7 +1626,10 @@ class BattleGame
             return $this->fail('Could not save the game.');
         }
         $cols = $this->coreAssignments($clean['core']) + [
-            'owner_mundane_id' => (string) (int) $uid,
+            'owner_mundane_id' => (string) (int) $uid,   // author
+            'owner_type'       => '\'' . $ownerType . '\'',
+            'owner_id'         => (string) (int) $ownerId,
+            'updated_by'       => (string) (int) $uid,
             'total_min'        => $this->sqlValue($tmin),
             'total_max'        => $this->sqlValue($tmax),
             'anchored_props'   => $this->sqlValue($anchored),
@@ -1501,7 +1647,7 @@ class BattleGame
             return $this->abort('Could not save the game.');
         }
         $written = $this->writeChildren($id, $clean, []);
-        if ($written === null || !$this->logActivity('game', $id, $uid, 'create', null)) {
+        if ($written === null || !$this->logActivity('game', $id, $uid, 'create', $ownerType === 'player' ? null : 'for ' . $ownerType . ' #' . $ownerId)) {
             return $this->abort('Could not save the game.');
         }
         if (!$this->exec('COMMIT')) {
@@ -1533,9 +1679,13 @@ class BattleGame
         if (!$this->exec('START TRANSACTION')) {
             return $this->fail('Could not save the game.');
         }
-        $locked = $this->fetchRow('SELECT rev, status, visibility, share_slug FROM ' . DB_PREFIX . 'battlegame WHERE battlegame_id = ' . (int) $gameId . ' FOR UPDATE');
+        $locked = $this->fetchRow('SELECT rev, status, visibility, share_slug, owner_type, owner_id, owner_mundane_id FROM ' . DB_PREFIX . 'battlegame WHERE battlegame_id = ' . (int) $gameId . ' FOR UPDATE');   // legacy owner: the manages() re-check below
         if ($locked === null || $locked['status'] !== 'active') {
             return $this->abortWith($this->notFound());
+        }
+        // A transfer may have run between the first read and this lock: the viewer must still manage the game as it is now.
+        if (!self::manages($locked, $viewer)) {
+            return $this->abortWith(self::canView($locked + $row, $viewer) ? $this->denied("You can't edit this game.") : $this->notFound());
         }
         if ((int) $locked['rev'] !== $loadedRev) {
             return $this->abortWith($this->fail('This game was changed somewhere else. Reload to get the latest version, then make your change again.') + ['Stale' => true]);
@@ -1568,6 +1718,7 @@ class BattleGame
         $set[] = 'anchored_props = ' . $this->sqlValue($anchored);
         $set[] = 'rev = rev + 1';
         $set[] = 'updated_at = ' . $now;
+        $set[] = 'updated_by = ' . (int) $uid;
         if (!$this->exec('UPDATE ' . DB_PREFIX . 'battlegame SET ' . implode(', ', $set) . ' WHERE battlegame_id = ' . (int) $gameId)) {
             return $this->abort('Could not save the game.');
         }
@@ -1649,6 +1800,10 @@ class BattleGame
         }
         if (!$this->exec('START TRANSACTION')) {
             return $this->fail('Could not delete the game.');
+        }
+        $locked = $this->fetchRow('SELECT owner_type, owner_id, owner_mundane_id, status FROM ' . DB_PREFIX . 'battlegame WHERE battlegame_id = ' . (int) $gameId . ' FOR UPDATE');   // legacy owner: the manages() re-check below
+        if ($locked === null || $locked['status'] !== 'active' || !self::manages($locked, $viewer)) {
+            return $this->abortWith($locked === null || !self::canView($locked + $row, $viewer) ? $this->notFound() : $this->denied("You can't delete this game."));
         }
         if (!$this->exec('UPDATE ' . DB_PREFIX . 'battlegame SET status = \'deleted\', updated_at = ' . self::nowSql()
             . ' WHERE battlegame_id = ' . (int) $gameId . ' AND status = \'active\'')
@@ -1760,7 +1915,10 @@ class BattleGame
         if ($src['hold_by'] !== null) {
             return $this->denied(self::HOLD_COPY_MESSAGE);
         }
-        if (($refusal = $this->createLimitRefusal($uid)) !== null) {
+        if (($refusal = $this->ownerLimitRefusal('player', $uid)) !== null) {
+            return $refusal;
+        }
+        if (($refusal = $this->dailyLimitRefusal($uid)) !== null) {
             return $refusal;
         }
         if (!$inTx && !$this->exec('START TRANSACTION')) {
@@ -1789,9 +1947,10 @@ class BattleGame
         $copied = array_merge(array_keys(BattleGameCatalog::CORE_FIELDS), ['total_min', 'total_max', 'anchored_props']);
         $names  = implode(', ', array_map(static fn($c) => '`' . $c . '`', $copied));
         if (!$this->exec(
-            'INSERT INTO ' . DB_PREFIX . 'battlegame (' . $names . ', owner_mundane_id, visibility, scope_park_id, scope_kingdom_id, share_slug,
+            'INSERT INTO ' . DB_PREFIX . 'battlegame (' . $names . ', owner_mundane_id, '   // author
+            . 'owner_type, owner_id, updated_by, visibility, scope_park_id, scope_kingdom_id, share_slug,
                  parent_id, root_id, copy_count, save_count, layout_count, status, rev, created_at, updated_at, published_at)
-             SELECT ' . $names . ', ' . (int) $uid . ', \'private\', 0, 0, NULL, ' . (int) $gameId . ', ' . $root . ', 0, 0, 0, \'active\', 1, ' . $now . ', ' . $now . ', NULL
+             SELECT ' . $names . ', ' . (int) $uid . ', \'player\', ' . (int) $uid . ', ' . (int) $uid . ', \'private\', 0, 0, NULL, ' . (int) $gameId . ', ' . $root . ', 0, 0, 0, \'active\', 1, ' . $now . ', ' . $now . ', NULL
              FROM ' . DB_PREFIX . 'battlegame WHERE battlegame_id = ' . (int) $gameId
         )) {
             return $this->abort('Could not copy the game.');
