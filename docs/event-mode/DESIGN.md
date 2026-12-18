@@ -912,7 +912,7 @@ BEM, matching `ev-hero-content` etc. State via attributes where an attribute exi
 | Class | Element |
 |---|---|
 | `evm-body` | `<body>` of `eventmode.theme` |
-| `evm-appbar`, `evm-appbar-exit`, `evm-appbar-title`, `evm-appbar-name`, `evm-appbar-sub`, `evm-appbar-menu` | App bar |
+| `evm-appbar`, `evm-appbar-back` (labelled "‹ ORK", links to the ORK home), `evm-masthead` (event banner, or heraldry nameplate when no banner; scrolls away with the page), `evm-appbar-title`, `evm-appbar-name`, `evm-appbar-sub`, `evm-appbar-menu` | App bar |
 | `evm-pill`, `evm-pill-live`, `evm-pill-upcoming`, `evm-pill-ended`, `evm-live-dot` | State pill |
 | `evm-status` (+ `evm-is-offline`, `evm-is-error`, `evm-is-auth`, `evm-is-draft`) | Status line |
 | `evm-main`, `evm-section`, `evm-section-title` | Content |

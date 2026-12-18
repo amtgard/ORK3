@@ -111,10 +111,10 @@ test.describe('signed-in Event Mode', () => {
     await expect(counts).not.toHaveText(before);
   });
 
-  test('Exit returns to Event/detail', async ({ page }) => {
+  test('Back to the ORK leaves Event Mode for the ORK home', async ({ page }) => {
     await page.goto(modeRoute);
-    await page.locator('.evm-appbar-exit').click();
-    await expect(page).toHaveURL(new RegExp(`Event/detail/${eventId}`));
+    await page.locator('.evm-appbar-back').click();
+    await expect(page).not.toHaveURL(/EventMode/);
   });
 
   test('offline shows the Offline line and tabs still switch', async ({ page, context }) => {

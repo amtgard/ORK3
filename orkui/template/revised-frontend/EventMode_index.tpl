@@ -54,9 +54,14 @@ $meals = array_values(array_filter($sched, function ($it) {
 	return trim((string)$it['Menu']) !== '' || $it['Category'] === 'Feast and Food' || $it['SecondaryCategory'] === 'Feast and Food';
 }));
 ?>
+<?php
+$hasBanner = !empty($ev['BannerUrl']);
+$hasMast   = $hasBanner || !empty($ev['HeraldryUrl']);
+$mastDates = evm_day($ev['Start'] ?? '') . ' ' . evm_time($ev['Start'] ?? '') . ' – ' . evm_day($ev['End'] ?? '') . ' ' . evm_time($ev['End'] ?? '');
+?>
 <header class="evm-appbar">
 	<div class="evm-appbar-inner">
-		<a class="evm-appbar-exit" href="<?= evm_h($exitUrl) ?>" aria-label="Exit Event Mode"><i class="fas fa-xmark" aria-hidden="true"></i></a>
+		<a class="evm-appbar-back" href="<?= evm_h(UIR) ?>" aria-label="Back to the ORK"><i class="fas fa-chevron-left" aria-hidden="true"></i><span>ORK</span></a>
 		<div class="evm-appbar-title">
 			<span class="evm-appbar-name"><?= evm_h($ev['Name'] ?? '') ?></span>
 			<span class="evm-appbar-sub"><?= evm_h($sub) ?></span>
@@ -70,14 +75,27 @@ $meals = array_values(array_filter($sched, function ($it) {
 
 <main id="evm-main" class="evm-main" data-uir="<?= evm_h(UIR) ?>" data-detail="<?= $detailKey ?>"<?= !empty($EventModeWelcome) ? ' data-welcome="1"' : '' ?>>
 
+	<?php if ($hasMast) : ?>
+	<div class="evm-masthead <?= $hasBanner ? 'evm-masthead-banner' : 'evm-masthead-plate' ?>"<?php if ($hasBanner) : ?> style="background-image:url('<?= evm_h($ev['BannerUrl']) ?>');background-position:<?= (int)($ev['BannerOffsetX'] ?? 50) ?>% <?= (int)($ev['BannerOffsetY'] ?? 50) ?>%"<?php endif; ?>>
+		<?php if (!empty($ev['HeraldryUrl'])) : ?><img class="evm-masthead-heraldry" src="<?= evm_h($ev['HeraldryUrl']) ?>" alt="" width="72" height="72"><?php endif; ?>
+		<div class="evm-masthead-text">
+			<div class="evm-masthead-name"><?= evm_h($ev['Name'] ?? '') ?></div>
+			<div class="evm-masthead-meta"><?= evm_h($mastDates) ?></div>
+		</div>
+	</div>
+	<?php endif; ?>
+
 	<section id="evm-sec-today" class="evm-section" aria-labelledby="evm-h-today">
 		<h2 id="evm-h-today" class="evm-section-title" tabindex="-1">Today</h2>
 		<div class="evm-body-today">
+			<?php if (!$hasMast) : ?>
 			<div class="evm-hero"<?php if (!empty($ev['BannerUrl'])) : ?> style="background-image:url('<?= evm_h($ev['BannerUrl']) ?>');background-position:<?= (int)$ev['BannerOffsetX'] ?>% <?= (int)$ev['BannerOffsetY'] ?>%"<?php endif; ?>>
 				<?php if (!empty($ev['HeraldryUrl'])) : ?><img class="evm-hero-heraldry" src="<?= evm_h($ev['HeraldryUrl']) ?>" alt="" width="64" height="64"><?php endif; ?>
 				<div class="evm-hero-name"><?= evm_h($ev['Name'] ?? '') ?></div>
 				<div class="evm-hero-meta"><?= evm_h(evm_day($ev['Start'] ?? '') . ' ' . evm_time($ev['Start'] ?? '') . ' – ' . evm_day($ev['End'] ?? '') . ' ' . evm_time($ev['End'] ?? '')) ?></div>
 			</div>
+			<?php endif; ?>
+
 			<div class="evm-card evm-status-card">
 				<?php if (!empty($me['SignedIn'])) : ?>
 					<div class="evm-status-row">Signed in<?= !empty($me['ClassName']) ? ' as ' . evm_h($me['ClassName']) : '' ?></div>

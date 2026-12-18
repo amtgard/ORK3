@@ -360,7 +360,8 @@
         var b = bodyOf('today');
         if (!b) return;
         var p = S.payload, e = p.Event, me = p.Me, st = state(), now = nowN();
-        // hero
+        // hero: only when there is no masthead (banner or heraldry) already at the top
+        if (!e.BannerUrl && !e.HeraldryUrl) {
         var hero = el('div', 'evm-hero');
         if (e.BannerUrl) {
             var img = el('img', 'evm-hero-img');
@@ -376,6 +377,7 @@
         hero.appendChild(el('div', 'evm-hero-name', e.Name));
         hero.appendChild(el('div', 'evm-hero-meta', dateRange() + (e.EventType ? ' · ' + e.EventType : '')));
         b.appendChild(hero);
+        }
 
         if (st === 'ended') {
             var endC = card('This event has ended.');

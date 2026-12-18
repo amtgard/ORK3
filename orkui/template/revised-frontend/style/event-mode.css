@@ -53,6 +53,7 @@ html[data-theme="dark"] body.evm-body {
 /* ---- Base ---- */
 body.evm-body {
 	margin: 0;
+	padding-top: 0; /* orkui.css reserves 48px for the site navbar; Event Mode has none */
 	background: var(--evm-ground);
 	color: var(--evm-text);
 	font-family: "Open Sans", var(--ork-font-body), sans-serif;
@@ -99,6 +100,12 @@ body.evm-body .evm-appbar > div,
 body.evm-body .evm-appbar-inner {
 	display: flex; align-items: center; gap: 4px; width: 100%; max-width: var(--evm-maxw); padding: 0 4px;
 }
+body.evm-body .evm-appbar-back {
+	flex: 0 0 auto; min-height: var(--evm-tap); padding: 0 10px 0 8px; gap: 4px;
+	display: inline-flex; align-items: center; border-radius: var(--evm-radius-sm);
+	color: var(--evm-bar-text); text-decoration: none; font-weight: 700; font-size: 0.9375rem;
+}
+body.evm-body .evm-appbar-back:active { background: rgba(255,255,255,0.12); }
 body.evm-body .evm-appbar-exit,
 body.evm-body .evm-appbar-menu {
 	flex: 0 0 auto; width: var(--evm-tap); height: var(--evm-tap); min-width: var(--evm-tap);
@@ -392,3 +399,32 @@ body.evm-body .evm-toast {
 	body.evm-body .evm-main { padding-left: 12px; padding-right: 12px; }
 	body.evm-body .evm-pill { padding: 3px 8px; }
 }
+
+/* ---- Masthead: event banner, or a heraldry nameplate when there is no banner.
+   Lives at the top of <main>, edge to edge under the fixed app bar, and scrolls
+   away with the page (it returns when the page is back at the top). ---- */
+body.evm-body .evm-masthead {
+	margin: -16px calc(-1 * var(--ork-space-card, 16px)) 16px;
+	position: relative; color: var(--evm-bar-text); background-color: var(--evm-bar-bg);
+	display: flex; align-items: flex-end; gap: 12px;
+}
+body.evm-body .evm-masthead-banner {
+	min-height: 150px; padding: 16px; background-size: cover; background-repeat: no-repeat;
+}
+body.evm-body .evm-masthead-banner::before {
+	content: ""; position: absolute; inset: 0;
+	background: linear-gradient(to top, rgba(0,0,0,0.72) 0%, rgba(0,0,0,0.25) 55%, rgba(0,0,0,0) 100%);
+}
+body.evm-body .evm-masthead-banner > * { position: relative; }
+body.evm-body .evm-masthead-banner .evm-masthead-heraldry {
+	width: 56px; height: 56px; border-radius: var(--evm-radius-sm); background: rgba(255,255,255,0.9); padding: 4px;
+}
+body.evm-body .evm-masthead-plate {
+	flex-direction: column; align-items: center; text-align: center; padding: 20px 16px 18px;
+	border-bottom: 3px solid var(--evm-accent);
+}
+body.evm-body .evm-masthead-plate .evm-masthead-heraldry { width: 84px; height: 84px; }
+body.evm-body .evm-masthead-heraldry { flex: 0 0 auto; object-fit: contain; display: block; }
+body.evm-body .evm-masthead-text { min-width: 0; }
+body.evm-body .evm-masthead-name { font-size: 1.25rem; font-weight: 700; line-height: 1.25; text-shadow: 0 1px 3px rgba(0,0,0,0.4); }
+body.evm-body .evm-masthead-meta { font-size: 0.8125rem; opacity: 0.92; margin-top: 2px; }
