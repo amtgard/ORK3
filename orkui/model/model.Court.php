@@ -168,6 +168,11 @@ class Model_Court extends Model
         return $this->_court()->removeAward($court_award_id);
     }
 
+    public function move_award($court_award_id, $target_court_id)
+    {
+        return $this->_court()->moveAward($court_award_id, $target_court_id);
+    }
+
     public function reorder_awards($court_id, $order)
     {
         return $this->_court()->reorderAwards($court_id, $order);
