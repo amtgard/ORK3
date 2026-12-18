@@ -1016,9 +1016,15 @@
         "kingdom": 2,
         "public": 3
     },
+    "OWNER_TYPES": {
+        "player": "A player",
+        "park": "A park",
+        "kingdom": "A kingdom"
+    },
     "LIMITS": {
         "games_per_owner": 300,
         "creates_per_day": 30,
+        "games_per_org": 500,
         "md_chars": 20000,
         "variant_md_chars": 5000,
         "game_json_bytes": 524288,

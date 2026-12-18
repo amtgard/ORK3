@@ -324,9 +324,12 @@ final class BattleGameCatalog
     public const VISIBILITIES = ['private' => 'Only me', 'park' => 'My park', 'kingdom' => 'My kingdom', 'public' => 'Everyone'];
     public const VISIBILITY_RANK = ['private' => 0, 'park' => 1, 'kingdom' => 2, 'public' => 3];
 
+    // ----- Ownership (phase 11) ---------------------------------------------
+    public const OWNER_TYPES = ['player' => 'A player', 'park' => 'A park', 'kingdom' => 'A kingdom'];
+
     // ----- Limits and thresholds (one place; PHP and JS read the same numbers) --
     public const LIMITS = [
-        'games_per_owner' => 300, 'creates_per_day' => 30,
+        'games_per_owner' => 300, 'creates_per_day' => 30, 'games_per_org' => 500,
         'md_chars' => 20000, 'variant_md_chars' => 5000, 'game_json_bytes' => 524288,
         'players_max' => 2000, 'minutes_max' => 1440, 'lives_max' => 999,
         'page_size' => 25, 'page_size_max' => 100, 'tag_suggest' => 10, 'tag_chars' => 30,

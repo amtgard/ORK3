@@ -140,6 +140,7 @@
     "2026-12-15e-battle-game-ca-plan.sql": { "class": "S", "render": "full", "notes": "Battle game CA-05 plan and plan item tables; CREATE TABLE IF NOT EXISTS, DDL only, idempotent" },
     "2026-12-15f-battle-game-ca-collections.sql": { "class": "S", "render": "full", "notes": "Battle game CA-06 collection and collection item tables; CREATE TABLE IF NOT EXISTS, DDL only, idempotent" },
     "2026-12-15g-battle-game-ca-feedback.sql": { "class": "S", "render": "full", "notes": "Battle game CA-07 play feedback table; CREATE TABLE IF NOT EXISTS, DDL only, idempotent" },
-    "2026-12-15h-battle-game-ca-kit.sql": { "class": "S", "render": "full", "notes": "Battle game CA-09 park prop kit table; CREATE TABLE IF NOT EXISTS, DDL only, idempotent" }
+    "2026-12-15h-battle-game-ca-kit.sql": { "class": "S", "render": "full", "notes": "Battle game CA-09 park prop kit table; CREATE TABLE IF NOT EXISTS, DDL only, idempotent" },
+    "2026-12-18-battle-game-org-owned-games.sql": { "class": "S", "render": "full", "notes": "Battle game org ownership: owner_type, owner_id, updated_by and idx_owner_org on ork_battlegame; ADD COLUMN/INDEX IF NOT EXISTS plus an idempotent backfill of the feature's own new column (a no-op on an empty table); safe to re-run" }
   }
 }

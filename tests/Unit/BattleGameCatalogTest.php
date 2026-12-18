@@ -718,4 +718,19 @@ final class BattleGameCatalogTest extends TestCase
         $this->assertSame(262144, $c['map']['limits']['map_doc_bytes']);
         $this->assertArrayHasKey('FIELD_ELEMENT_TYPES', $c);
     }
+
+    public function testOwnerTypesMatchTheMigrationEnum(): void
+    {
+        $sql = (string) file_get_contents(__DIR__ . '/../../db-migrations/2026-12-18-battle-game-org-owned-games.sql');
+        $this->assertSame(1, preg_match("/owner_type ENUM\\(([^)]*)\\)/", $sql, $m));
+        $values = array_map(static fn(string $v): string => trim($v, " '"), explode(',', $m[1]));
+        $this->assertSame($values, array_keys(BattleGameCatalog::OWNER_TYPES));
+    }
+
+    public function testGamesPerOrgLimit(): void
+    {
+        $this->assertArrayHasKey('games_per_org', BattleGameCatalog::LIMITS);
+        $this->assertSame(500, BattleGameCatalog::LIMITS['games_per_org']);
+        $this->assertSame(300, BattleGameCatalog::LIMITS['games_per_owner']);
+    }
 }
