@@ -42,9 +42,8 @@ $sections = ['basics' => 'Basics', 'players' => 'Players and staff', 'teams' => 
 	</div>
 </div>
 <script>window.BglConfig = <?= json_encode($BglConfig, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;</script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.1.6/purify.min.js"
-	integrity="sha512-jB0TkTBeQC9ZSkBqDhdmfTv1qdfbWpGE72yJ/01Srq6hEzZIz2xkz1e57p9ai7IeHMwEG7HpzG6NdptChif5Pg=="
-	crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+<script src="<?= HTTP_TEMPLATE ?>default/script/js/dompurify/purify.min.js?v=<?= filemtime(__DIR__ . '/script/js/dompurify/purify.min.js') ?>"
+	integrity="sha384-0wW2WsM7JTc/TTsxe+kNSzU+dvZH64ADzDeTAofsegjyZ0zHFqR13c2PNlRYidAV"></script>
 <script src="<?= HTTP_TEMPLATE ?>default/script/battlegame-safe.js?v=<?= filemtime(__DIR__ . '/script/battlegame-safe.js') ?>"></script>
 <script src="<?= HTTP_TEMPLATE ?>default/script/battlegame-core.js?v=<?= filemtime(__DIR__ . '/script/battlegame-core.js') ?>"></script>
 <script src="<?= HTTP_TEMPLATE ?>default/script/battlegame-edit.js?v=<?= filemtime(__DIR__ . '/script/battlegame-edit.js') ?>"></script>

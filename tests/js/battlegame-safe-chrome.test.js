@@ -16,12 +16,13 @@ const HOSTILE = '<p>Rules: <strong>hold the line</strong> and <em>smile</em></p>
   + '<p onclick="document.title=\'pwned-click\'">click <a href="javascript:document.title=\'pwned-js\'" onmouseover="1">bad link</a> '
   + '<a href="https://example.org/ok">good link</a></p><iframe src="https://example.org/x"></iframe><style>body{display:none}</style>';
 
-function page(withBlockedCdn) {
+function page(withBlockedCdn, withVendored) {
   const cfg = { game: { id: 1, html: { rules: HOSTILE, variants: { 5: '<p>Variant <b>text</b></p>' } } } };
   return '<!doctype html><html><head><meta charset="utf-8"><title>fixture</title></head><body>'
     + '<div class="bgl-md" data-md="rules"></div><div class="bgl-md" data-md-variant="5"></div>'
     + '<script>window.BglConfig = ' + JSON.stringify(cfg).replace(/</g, '\\u003c') + ';</script>'
     + (withBlockedCdn ? '<script src="http://127.0.0.1:9/purify.min.js"></script>' : '')
+    + (withVendored ? '<script src="file://' + SCRIPTS + '/js/dompurify/purify.min.js"></script>' : '')
     + '<script src="file://' + SCRIPTS + '/battlegame-safe.js"></script>'
     + '<script src="file://' + SCRIPTS + '/battlegame-view.js"></script></body></html>';
 }
@@ -53,3 +54,14 @@ for (const blocked of [false, true]) {
     assert.doesNotMatch(out, /<script>document\.title|onerror|onclick|onmouseover|javascript:|<iframe|<img|<style>body/);
   });
 }
+
+// Phase 11: with the vendored DOMPurify 3.5.1 loaded for real, the same hostile markup is cleaned and the text stays readable.
+test('vendored DOMPurify loaded: rules stay readable and no raw HTML runs', { skip: !CHROME && 'Chrome not installed' }, () => {
+  const full = dom(page(false, true));
+  const out = full.slice(0, full.indexOf('<script>window.BglConfig'));
+  assert.match(out, /Rules: <strong>hold the line<\/strong> and <em>smile<\/em>/);
+  assert.match(out, /<li>item one<\/li>/);
+  assert.match(out, /good link/);
+  assert.match(full, /<title>fixture<\/title>/, 'no injected script, handler or javascript: link ran');
+  assert.doesNotMatch(out, /<script>document\.title|onerror|onclick|onmouseover|javascript:|<iframe/);   // DOMPurify keeps an inert img and style; it drops handlers, scripts, iframes and javascript: links
+});

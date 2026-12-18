@@ -1,8 +1,8 @@
 /*
  * BglSafe (window.BglSafe): puts the server's already-safe Markdown HTML into an element.
  *
- * With DOMPurify (loaded from a CDN) the HTML goes through DOMPurify.sanitize() as before. When DOMPurify did not load (blocker,
- * CDN outage, CSP) the page must still be readable, and nothing unsanitised may run, so the HTML is parsed inertly (DOMParser: no
+ * With DOMPurify (vendored in script/js/dompurify/) the HTML goes through DOMPurify.sanitize() as before. When DOMPurify did not load (blocker,
+ * a missing file, CSP) the page must still be readable, and nothing unsanitised may run, so the HTML is parsed inertly (DOMParser: no
  * script runs, no image loads) and rebuilt with createElement/createTextNode from a small allowlist: text and basic formatting
  * tags only, no attributes except an http, https or mailto link target. Anything else (script, style, iframe, an unknown tag) is
  * dropped or flattened to its text.
