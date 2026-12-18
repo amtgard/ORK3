@@ -4,8 +4,8 @@ For the owner, on return. Branch `feature/battle-game-library`. Nothing here is 
 
 > **LAUNCH WARNING: merging this branch turns the library ON in production.** `config.dist.php` defines `BGL_ENABLED` as `true`, and production's `config.php` has no `BGL_ENABLED` line, so an absent constant means on (`BattleGame::enabled()`). The nav entry, the Reports links and the attendance panel appear and every endpoint answers as soon as the code is deployed, whether or not the tables exist. Safe options, pick one before merging:
 >
-> 1. Apply migrations 1 to 5 (section 4) to the production database first, then merge; or
-> 2. Add `define('BGL_ENABLED', false);` to production `config.php` before or with the merge (the library stays hidden until you flip it, with no restart-order risk), and apply the migrations before you flip it.
+> 1. Apply **all 11 migrations** (section 4) to the production database first, then merge. Migration 11 is required by the phase 11 code for every library query (list, search, game page, create), so it must be applied **before** the code is deployed, and **run again after the deploy** (its data backfill catches games written by a not-yet-updated server in between). Migrations 6 to 10 only add tables for the creative additions, which ship off, but apply them too so nothing is missed. Or
+> 2. Add `define('BGL_ENABLED', false);` to production `config.php` before or with the merge (the library stays hidden until you flip it, with no restart-order risk), and apply **all 11 migrations before you flip it** (migration 11 first of all, and again after the deploy).
 >
 > I did **not** change the `BGL_ENABLED` default in `config.dist.php`: that is an owner decision (a default of `false` would also be reasonable). The creative additions (CA-01 to CA-10) are off in `config.dist.php` and need no action.
 
@@ -57,7 +57,7 @@ Per-phase review findings and what was done about them are in `...-review-phase-
 
 ## 4. Migrations, in order
 
-All are idempotent DDL (`CREATE TABLE IF NOT EXISTS` / `ADD COLUMN IF NOT EXISTS`), classified **S, render full** in `tools/ork-db/manifests/migration-classification.json5`. Each has a DROP block at the end for a rollback.
+Migrations 1 to 10 are idempotent DDL (`CREATE TABLE IF NOT EXISTS` / `ADD COLUMN IF NOT EXISTS`). Migration 11 is idempotent DDL **plus an idempotent data backfill** (`UPDATE ... SET owner_id = owner_mundane_id`), so it is safe to run twice but is not DDL only. All are classified **S, render full** in `tools/ork-db/manifests/migration-classification.json5`. Each has a DROP block at the end for a rollback.
 
 | # | File | Adds | Needed by |
 |---|---|---|---|
@@ -71,9 +71,9 @@ All are idempotent DDL (`CREATE TABLE IF NOT EXISTS` / `ADD COLUMN IF NOT EXISTS
 | 8 | `2026-12-15f-battle-game-ca-collections.sql` | collection and collection item | CA-06 |
 | 9 | `2026-12-15g-battle-game-ca-feedback.sql` | play feedback | CA-07 |
 | 10 | `2026-12-15h-battle-game-ca-kit.sql` | park prop kit | CA-09 |
-| 11 | `2026-12-18-battle-game-org-owned-games.sql` | `owner_type`, `owner_id`, `updated_by` on `ork_battlegame`, an index, and a backfill (`owner_id = owner_mundane_id` for player rows). **Run it again right after the deploy**: it is idempotent, and it catches any game a not-yet-updated server wrote between the first run and the switch. Until then the code treats a player row with `owner_id` 0 as its author's | Phase 11 (apply with 1 to 5 if you merge the whole branch) |
+| 11 | `2026-12-18-battle-game-org-owned-games.sql` | `owner_type`, `owner_id`, `updated_by` on `ork_battlegame`, an index, and a backfill (`owner_id = owner_mundane_id` for player rows). **Run it again right after the deploy**: it is idempotent, and it catches any game a not-yet-updated server wrote between the first run and the switch. Until then the code treats a player row with `owner_id` 0 as its author's | Phase 11. **Required by the core library code** (every query reads `owner_type`) whenever phase 11 (PR 6) is merged: apply it before the deploy and again after it |
 
-CA-01, 03, 04, 08 and 10 have no tables. Apply 1 to 5 before the library is used; 6 to 10 can run ahead of their switches.
+CA-01, 03, 04, 08 and 10 have no tables. Apply **all 11** before the deploy (1 to 5 and 11 are needed as soon as the library is on; 6 to 10 only back their additions, which ship off, but run them with the rest), then run 11 once more right after the deploy.
 
 ## 5. Config flags and what ships off
 
@@ -87,7 +87,7 @@ In `config.dist.php`:
 
 ## 6. Deployment checklist
 
-1. Apply migrations 1 to 5 (and 6 to 10 for any addition you will switch on) to the docker `ork` and `ork_test` databases (`docker exec ... mariadb ... < db-migrations/<file>.sql`; for `ork_test` on the docker stack `bin/ork-db deploy-sandbox --force-refresh` also renders them, they are classified `full`), then `docker restart ork3-php8-app` so PHP picks up new classes and config. Decide the launch mode first (warning at the top).
+1. Apply **all 11 migrations** (1 to 5 and 11 are needed by the library itself, 6 to 10 by the additions you will switch on; run them all) to the docker `ork` and `ork_test` databases (`docker exec ... mariadb ... < db-migrations/<file>.sql`; for `ork_test` on the docker stack `bin/ork-db deploy-sandbox --force-refresh` also renders them, they are classified `full`), then `docker restart ork3-php8-app` so PHP picks up new classes and config. Decide the launch mode first (warning at the top).
 2. FULLTEXT: library search uses a FULLTEXT index on the game table. Check `innodb_ft_min_token_size` and the stopword list on the docker server (short words like "ring" may not match as expected). `OPTIMIZE TABLE ork_battlegame` after a bulk load rebuilds it.
 3. **Production `EXPLAIN`** of the attendance headcount query (`BattleGame::headcountSql`, public so you can print it). It should use an index that starts with `date` or `(date, park_id, ...)` on `ork_attendance`. I could not reproduce a particular index choice locally (an empty table picks the single-column `date` index), so this has not been checked on realistic data: run it on production-sized data.
 4. **Caster class names.** The class-mix line counts `BattleGameCatalog::CASTER_CLASS_NAMES = Bard, Druid, Healer, Wizard` against `ork_class.name` (lower-cased). The local `ork_class` table is empty, so this was never checked against real rows. Compare with `SELECT name FROM ork_class WHERE active = 1`.
@@ -95,7 +95,7 @@ In `config.dist.php`:
 6. Run the Playwright specs against the docker stack with the seeded accounts (`Emily_BH`, `Dex_FF`, `Carter_EtH`, `loulee`, `admin`, password `password`, local only).
 7. Look at the pages by eye: dark theme and 390px wide (library, game page, edit form, map editor, card, runner, plans, kit). Headless checks cover markup and overflow, not colour.
 8. Check the toolbar icons render with the real Font Awesome (the map editor and several buttons use `fas fa-*` names I could not see drawn).
-9. Smoke the live site after deploy with the harness idea in mind: load `BattleGame/index`, a game, `BattleGame/fields`, and, with additions on, `BattleGameX/card/<id>`, and `grep -ci 'warning\|fatal'` the output.
+9. **Right after the deploy, run migration 11 again** (`2026-12-18-battle-game-org-owned-games.sql`): it backfills `owner_id` for any player game a not-yet-updated server wrote between the first run and the switch. Then smoke the live site with the harness idea in mind: load `BattleGame/index`, a game, `BattleGame/fields`, and, with additions on, `BattleGameX/card/<id>`, and `grep -ci 'warning\|fatal'` the output.
 10. Optionally add the What's New entry proposed at the end of `docs/battle-game-library-guide.md` (not added on purpose).
 
 ## 7. Assumptions to confirm
