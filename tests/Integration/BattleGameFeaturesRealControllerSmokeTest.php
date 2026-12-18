@@ -823,6 +823,51 @@ final class BattleGameFeaturesRealControllerSmokeTest extends TestCase
         $this->assertSame((string) $o['kingOfficer'], $this->scalarStr("SELECT owner_id FROM ork_battlegame WHERE battlegame_id = $pg"));
     }
 
+    /**
+     * Review 11, m-3: who may WRITE, through the real controllers. A public game kept by the park is readable by everyone, so a
+     * refused write is "not allowed" (3), never "not found". Skipping an owner check in the model (transfer, layouts, pitch,
+     * update, delete, visibility, share link) turns one of these 3s into a 0 and fails here, not only in the domain suites.
+     */
+    public function testNonManagersAreRefusedEveryWriteThroughTheRealControllers(): void
+    {
+        $o  = $this->o;
+        $id = $this->completeOrgGame('park', $o['A'], $o['owner'], ['title' => 'BGLTEST smoke public park game'], ['visibility' => 'public', 'scope_park_id' => $o['A'], 'scope_kingdom_id' => $o['K']]);
+        $before = $this->pdo->query("SELECT title, owner_type, owner_id, visibility, share_slug, status, rev FROM ork_battlegame WHERE battlegame_id = $id")->fetch(PDO::FETCH_ASSOC);
+        $writes = [
+            'update'         => ['BattleGameAjax/update', ['id' => $id, 'rev' => (int) $before['rev'], 'game' => json_encode(['core' => ['title' => 'BGLTEST hijacked']])]],
+            'delete'         => ['BattleGameAjax/delete', ['id' => $id]],
+            'set_visibility' => ['BattleGameAjax/set_visibility', ['id' => $id, 'visibility' => 'private']],
+            'share_link'     => ['BattleGameAjax/share_link', ['id' => $id, 'mode' => 'on']],
+            'layout_create'  => ['BattleGameAjax/layout_create', ['game_id' => $id, 'name' => 'BGLTEST sneaky', 'kind' => 'site', 'grid' => json_encode(['w' => 10, 'h' => 8])]],
+            'pitch_save'     => ['BattleGameXAjax/pitch_save', ['id' => $id, 'pitch_md' => 'BGLTEST sneaky pitch', 'teach_md' => '']],
+        ];
+        if (BattleGame::orgGamesEnabled()) {
+            $writes['transfer to me'] = ['BattleGameAjax/transfer', ['id' => $id, 'owner_type' => 'player', 'owner_id' => 0]];
+            $writes['transfer to my uid'] = ['BattleGameAjax/transfer', ['id' => $id, 'owner_type' => 'player', 'owner_id' => $o['aMate']]];
+        }
+        // Everyone below can read the game and keeps nothing: the author (an ex-keeper), a park member, an outsider, an admin.
+        foreach (['aMate' => $o['aMate'], 'outsider' => $o['outsider'], 'author' => $o['owner'], 'admin' => $o['admin']] as $who => $uid) {
+            foreach ($writes as $name => [$route, $post]) {
+                if ($name === 'transfer to my uid') {
+                    $post['owner_id'] = $uid;
+                }
+                $r = $this->one("$who $name", $route, $uid, $post);
+                $this->assertSame(3, $this->wire($r), "$who $name must be refused as not allowed: " . $r['body']);
+            }
+        }
+        $after = $this->pdo->query("SELECT title, owner_type, owner_id, visibility, share_slug, status, rev FROM ork_battlegame WHERE battlegame_id = $id")->fetch(PDO::FETCH_ASSOC);
+        $this->assertSame($before, $after, 'every refused write left the game as it was');
+        $this->assertSame(0, (int) $this->scalarStr("SELECT COUNT(*) FROM ork_battlegame_layout WHERE battlegame_id = $id"));
+        $this->assertSame(0, (int) $this->scalarStr("SELECT COUNT(*) FROM ork_battlegame_pitch WHERE battlegame_id = $id"));
+        // The same calls by the park's officer are the control: they are allowed, so the 3s above are the owner checks and nothing else.
+        $off = $o['parkOfficer'];
+        $this->assertSame(0, $this->wire($this->one('officer layout_create', 'BattleGameAjax/layout_create', $off, $writes['layout_create'][1])));
+        $this->assertSame(0, $this->wire($this->one('officer pitch_save', 'BattleGameXAjax/pitch_save', $off, $writes['pitch_save'][1])));
+        $this->assertSame(0, $this->wire($this->one('officer update', 'BattleGameAjax/update', $off, $writes['update'][1])));
+        $this->assertSame(0, $this->wire($this->one('officer set_visibility', 'BattleGameAjax/set_visibility', $off, $writes['set_visibility'][1])));
+        $this->assertSame(0, $this->wire($this->one('officer delete', 'BattleGameAjax/delete', $off, $writes['delete'][1])));
+    }
+
     public function testOrgGamesSwitchedOffThroughTheRealControllers(): void
     {
         $o = $this->o;
