@@ -38,6 +38,15 @@ class BattleGame
         return !defined('BGL_ENABLED') || (bool) constant('BGL_ENABLED');
     }
 
+    /**
+     * Games kept by a park or kingdom (phase 11, D97). Undefined means on. Off stops new org games, copies to an
+     * org and transfers; it never stops the read or manage rules (an existing org game stays with its org).
+     */
+    public static function orgGamesEnabled(): bool
+    {
+        return !defined('BGL_ORG_GAMES') || (bool) constant('BGL_ORG_GAMES');
+    }
+
     // -----------------------------------------------------------------------
     // Visibility (README 5.7): pure
     // -----------------------------------------------------------------------
@@ -55,16 +64,83 @@ class BattleGame
             'officer_kingdom_ids' => [],
             // Kingdoms the viewer reaches only as an ancestor's officer (a principality under a kingdom they hold).
             'officer_via_parent_kingdom_ids' => [],
+            // officer_park_ids plus every park (any status) whose kingdom is in officer_kingdom_ids: the parks the viewer manages (phase 11).
+            'manage_park_ids'     => [],
             'is_admin'            => false,
             'read_only'           => false,
             'via_slug'            => null,
         ];
     }
 
+    /** Does the viewer manage the row (README 5.7 rule 2, phase 11)? See manages(). */
     private static function isOwnerOf(array $row, array $viewer): bool
     {
-        return (int) ($viewer['uid'] ?? 0) > 0
-            && (int) ($row['owner_mundane_id'] ?? 0) === (int) $viewer['uid'];
+        return self::manages($row, $viewer);
+    }
+
+    /**
+     * [type, id] of the row's owner (README D90). A row with no owner_type key (a collection row, a test row) is a player's,
+     * owned by owner_mundane_id. A player row whose owner_id is 0 (written before the phase 11 backfill) is its
+     * owner_mundane_id's. An unknown type owns nothing: ['none', 0].
+     */
+    public static function ownerRef(array $row): array
+    {
+        if (!array_key_exists('owner_type', $row)) {
+            return ['player', (int) ($row['owner_mundane_id'] ?? 0)];   // legacy owner
+        }
+        $type = (string) $row['owner_type'];
+        $id   = (int) ($row['owner_id'] ?? 0);
+        if ($type === 'player' && $id <= 0) {
+            $id = (int) ($row['owner_mundane_id'] ?? 0);                // legacy owner
+        }
+        return isset(BattleGameCatalog::OWNER_TYPES[$type]) ? [$type, $id] : ['none', 0];
+    }
+
+    /**
+     * Does the viewer manage this row (README 5.7 rule 2)? Its player-owner, or an officer of the owning park (directly, or
+     * through the park's kingdom or a kingdom above it) or of the owning kingdom (or a kingdom above it). Ignores read_only: it
+     * decides what a viewer reads; canEdit adds read_only.
+     */
+    public static function manages(array $row, array $viewer): bool
+    {
+        $uid = (int) ($viewer['uid'] ?? 0);
+        [$type, $id] = self::ownerRef($row);
+        if ($uid <= 0 || $id <= 0) {
+            return false;
+        }
+        $ints = static fn($l): array => array_map('intval', (array) $l);
+        switch ($type) {
+            case 'player':
+                return $id === $uid;
+            case 'park':
+                return in_array($id, $ints($viewer['officer_park_ids'] ?? []), true) || in_array($id, $ints($viewer['manage_park_ids'] ?? []), true);
+            case 'kingdom':
+                return in_array($id, $ints($viewer['officer_kingdom_ids'] ?? []), true);
+        }
+        return false;
+    }
+
+    /** The viewer is this row's player-owner (not an officer of an owning org). "Mine", "Yours", the save refusal. */
+    public static function isPersonalOwner(array $row, array $viewer): bool
+    {
+        [$type, $id] = self::ownerRef($row);
+        return $type === 'player' && $id > 0 && $id === (int) ($viewer['uid'] ?? 0);
+    }
+
+    /**
+     * May a hold be placed on this row at this level? Not at or below the owning org's own level: its officers manage the game and
+     * would simply change who sees it (and could lift their own hold). Player rows: any level (unchanged).
+     */
+    public static function holdAllowedFor(array $row, string $level): bool
+    {
+        [$type] = self::ownerRef($row);
+        if ($type === 'park') {
+            return $level !== 'park';
+        }
+        if ($type === 'kingdom') {
+            return $level === 'parent' || $level === 'admin';
+        }
+        return true;
     }
 
     /** May this viewer read this row? The row needs owner_mundane_id, visibility, scope ids, share_slug, status. */
@@ -132,7 +208,7 @@ class BattleGame
         return false;
     }
 
-    /** Owner, active, not read-only. */
+    /** Manages the row (owner, or officer of the owning org), active, not read-only. */
     public static function canEdit(array $row, array $viewer): bool
     {
         return self::isOwnerOf($row, $viewer)
@@ -182,9 +258,35 @@ class BattleGame
                 $v['kingdom_match_ids'] = $this->kingdomMatchIds($v['kingdom_id'], $v['parent_kingdom_id']);
                 $v['is_admin']          = $this->isOrkAdmin($uid);
                 [$v['officer_park_ids'], $v['officer_kingdom_ids'], $v['officer_via_parent_kingdom_ids']] = $this->officerScopes($uid);
+                $v['manage_park_ids']   = $this->managedParkIds($v['officer_park_ids'], $v['officer_kingdom_ids']);
             }
         }
         return $this->viewerCache[$ck] = $v;
+    }
+
+    /**
+     * The parks a viewer manages: the ones they hold plus every park (any status, as BattleGameField::officerParkIds: an
+     * officer keeps managing what a retired park already owns) whose kingdom they hold. Ints > 0, unique, ascending.
+     */
+    private function managedParkIds(array $parkIds, array $kingdomIds): array
+    {
+        $ids = [];
+        foreach ($parkIds as $p) {
+            if ((int) $p > 0) {
+                $ids[(int) $p] = true;
+            }
+        }
+        $kingdoms = array_values(array_filter(array_map('intval', $kingdomIds), static fn($k) => $k > 0));
+        if ($kingdoms) {
+            foreach ($this->fetchAll('SELECT park_id FROM ' . DB_PREFIX . 'park WHERE kingdom_id IN (' . implode(',', $kingdoms) . ')') as $r) {
+                if ((int) $r['park_id'] > 0) {
+                    $ids[(int) $r['park_id']] = true;
+                }
+            }
+        }
+        $out = array_keys($ids);
+        sort($out);
+        return $out;
     }
 
     /** The kingdom, its parent, and every kingdom that names it as parent. */
@@ -1801,7 +1903,8 @@ class BattleGame
      * Decided from the row's scope snapshot (never the owner's current home): an officer of the park
      * a game is shared with holds at 'park', an officer of its kingdom at 'kingdom' (at 'parent' when they
      * reach that kingdom only as an officer of its parent kingdom), an ORK admin at 'admin' (public rows
-     * only: an admin's authority alone never opens a private game). Only active rows.
+     * only: an admin's authority alone never opens a private game). Only active rows. A game kept by a park or kingdom is never
+     * held at or below its keeper's own level (holdAllowedFor), so the next level that fits is returned, if any.
      */
     public static function holdLevelFor(array $row, array $viewer): ?string
     {
@@ -1813,16 +1916,27 @@ class BattleGame
         $scopeKingdom = (int) ($row['scope_kingdom_id'] ?? 0);
         $parks        = array_map('intval', $viewer['officer_park_ids'] ?? []);
         $kingdoms     = array_map('intval', $viewer['officer_kingdom_ids'] ?? []);
+        // Candidate levels in the order they are tried; the first one the owner type allows wins (D92: a game's own
+        // officers never hold at or below their own level).
+        $levels = [];
         if ($visibility === 'park' && $scopePark > 0 && in_array($scopePark, $parks, true)) {
-            return 'park';
+            $levels[] = 'park';
         }
         if (($visibility === 'park' || $visibility === 'kingdom') && $scopeKingdom > 0 && in_array($scopeKingdom, $kingdoms, true)) {
             // An officer who reaches this kingdom only through a parent kingdom holds at 'parent', so the
             // principality's own officers cannot lift it (review M3, the D6 rule one level up).
-            return in_array($scopeKingdom, array_map('intval', $viewer['officer_via_parent_kingdom_ids'] ?? []), true) ? 'parent' : 'kingdom';
+            $levels[] = in_array($scopeKingdom, array_map('intval', $viewer['officer_via_parent_kingdom_ids'] ?? []), true) ? 'parent' : 'kingdom';
         }
         // An admin reaches public rows only: a private game is never opened by a hold (review I2, D21).
-        return !empty($viewer['is_admin']) && $visibility !== 'private' ? 'admin' : null;
+        if (!empty($viewer['is_admin']) && $visibility !== 'private') {
+            $levels[] = 'admin';
+        }
+        foreach ($levels as $level) {
+            if (self::holdAllowedFor($row, $level)) {
+                return $level;
+            }
+        }
+        return null;
     }
 
     /**

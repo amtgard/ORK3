@@ -136,6 +136,7 @@ define('SURVEY_EDIT_SECRET', '');
 // Battle game library kill switch. Set to false to hide the nav entry and make every
 // BattleGame page and endpoint answer "not available". Absent means enabled.
 define('BGL_ENABLED', true);
+define('BGL_ORG_GAMES', true);   // games kept by a park or kingdom (phase 11)
 
 // Battle game library creative additions (spec 17.1). One switch each; they ship OFF. An addition that is off is invisible:
 // its routes answer "not found", its endpoints "Not available.", its slots print nothing and none of its scripts load.
