@@ -15658,6 +15658,28 @@ function setupPronounPicker(cfg) {
             }
             typeEl.addEventListener('change', syncDp);
             syncDp();
+            // Utilization, loaded the first time the panel opens.
+            var statsLoaded = false, statsHdr = gid('pk-admin-hdr-duespay');
+            if (statsHdr) statsHdr.addEventListener('click', function() {
+                if (statsLoaded) return;
+                statsLoaded = true;
+                var box = gid('pk-duespay-stats');
+                fetch(AJAX_BASE + 'duespaystats?days=90')
+                .then(function(r) { return r.json(); })
+                .then(function(d) {
+                    if (d.status !== 0 || !d.stats) return;
+                    var st = d.stats, w = st.WindowDays;
+                    function esc(n) { return String(parseInt(n, 10) || 0); }
+                    var rate = st.Players > 0 ? Math.round(st.Converted * 100 / st.Players) + '%' : '&mdash;';
+                    box.innerHTML = '<strong>Last ' + esc(st.Days) + ' days</strong><br>'
+                        + esc(st.Opens) + ' opened the dues modal &middot; ' + esc(st.ButtonPresses) + ' pressed the payment button ('
+                        + esc(st.Players) + ' members)<br>'
+                        + '<strong>' + esc(st.Converted) + '</strong> had dues recorded within ' + esc(w) + ' days of pressing it (' + rate + ')'
+                        + (st.Pending > 0 ? '<br><span style="opacity:.75">' + esc(st.Pending) + ' pressed it in the last ' + esc(w) + ' days and are still in the window.</span>' : '');
+                    box.style.display = '';
+                })
+                .catch(function() {});
+            });
             saveDp.addEventListener('click', function() {
                 pkClearFeedback('pk-admin-duespay-feedback');
                 saveDp.disabled = true;

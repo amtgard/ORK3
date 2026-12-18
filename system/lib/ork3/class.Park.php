@@ -691,6 +691,104 @@ class Park extends Ork3
         return Success(['Type' => $n['Type'], 'Value' => $n['Value'], 'Instructions' => $n['Instructions']]);
     }
 
+    /**
+     * Record that the signed-in member opened the dues-payment modal ('open') or
+     * pressed its payment button ('cta'). The park is the member's home park,
+     * read here, never taken from the client. Request: Token, Event, Source.
+     */
+    public function LogDuesPayClick($request)
+    {
+        $mundane_id = Ork3::$Lib->authorization->IsAuthorized($request['Token'] ?? '');
+        $event  = (string) ($request['Event'] ?? '');
+        $source = (string) ($request['Source'] ?? '');
+        if ($mundane_id <= 0) {
+            return NoAuthorization();
+        }
+        if (!in_array($event, ['open', 'cta'], true) || !in_array($source, ['banner', 'profile'], true)) {
+            return InvalidParameter('Bad event.');
+        }
+        global $DB;
+        $DB->Clear();
+        $rs = $DB->DataSet('SELECT park_id FROM ' . DB_PREFIX . 'mundane WHERE mundane_id = ' . (int) $mundane_id);
+        if (!$rs || !$rs->Next() || !valid_id((int) $rs->park_id)) {
+            return Success();
+        }
+        $park_id = (int) $rs->park_id;
+        $dp = $this->GetParkDuesPayment(['ParkId' => $park_id]);
+        if (empty($dp['Presented']['Configured'])) {
+            return Success();  // nothing was offered, nothing to measure
+        }
+        // Ignore a double fire of the same event within 10 seconds.
+        $DB->Clear();
+        $dupe = $DB->DataSet(
+            'SELECT click_id FROM ' . DB_PREFIX . "dues_pay_click WHERE mundane_id = " . (int) $mundane_id
+            . " AND event = '" . $event . "' AND clicked_at >= '" . date('Y-m-d H:i:s', time() - 10) . "' LIMIT 1"
+        );
+        if ($dupe && $dupe->Next()) {
+            return Success();
+        }
+        $DB->Clear();
+        $DB->Execute(
+            'INSERT INTO ' . DB_PREFIX . 'dues_pay_click (mundane_id, park_id, event, source, cta_type, clicked_at) VALUES ('
+            . (int) $mundane_id . ', ' . $park_id . ", '" . $event . "', '" . $source . "', '"
+            . mysql_real_escape_string($dp['Type']) . "', '" . date('Y-m-d H:i:s') . "')"
+        );
+        return Success();
+    }
+
+    /**
+     * Utilization of the dues-payment helper for a park over the last Days days
+     * (default 90). Opens and button presses are counted as events; conversion
+     * is by player: a player converts when a non-revoked dues row was entered
+     * for them within DuesPayment::CONVERSION_DAYS days of a button press.
+     * Players whose latest press is still inside that window with no dues yet are
+     * reported as Pending, so a fresh press is not read as a failure.
+     * Request: Token, ParkId, Days. Needs edit authority on the park.
+     */
+    public function GetDuesPayStats($request)
+    {
+        $park_id = (int) ($request['ParkId'] ?? 0);
+        $mundane_id = Ork3::$Lib->authorization->IsAuthorized($request['Token'] ?? '');
+        if (!valid_id($park_id) || $mundane_id <= 0
+            || !Ork3::$Lib->authorization->HasAuthority($mundane_id, AUTH_PARK, $park_id, AUTH_EDIT)) {
+            return NoAuthorization();
+        }
+        $days  = max(1, min(365, (int) ($request['Days'] ?? 90)));
+        $since = date('Y-m-d H:i:s', strtotime('-' . $days . ' days'));
+        $win   = (int) DuesPayment::CONVERSION_DAYS;
+        $t     = DB_PREFIX . 'dues_pay_click';
+        $base  = ' FROM ' . $t . ' c WHERE c.park_id = ' . $park_id . " AND c.clicked_at >= '" . $since . "'";
+        $match = ' FROM ' . DB_PREFIX . 'dues d WHERE d.mundane_id = c.mundane_id AND d.revoked = 0'
+            . ' AND d.created_on >= DATE(c.clicked_at) AND d.created_on <= DATE_ADD(DATE(c.clicked_at), INTERVAL ' . $win . ' DAY)';
+
+        global $DB;
+        $one = function (string $sql) use ($DB): int {
+            $DB->Clear();
+            $rs = $DB->DataSet($sql);
+            return ($rs && $rs->Next()) ? (int) $rs->n : 0;
+        };
+        $opens     = $one('SELECT COUNT(*) AS n' . $base . " AND c.event = 'open'");
+        $presses   = $one('SELECT COUNT(*) AS n' . $base . " AND c.event = 'cta'");
+        $players   = $one('SELECT COUNT(DISTINCT c.mundane_id) AS n' . $base . " AND c.event = 'cta'");
+        $converted = $one('SELECT COUNT(DISTINCT c.mundane_id) AS n' . $base . " AND c.event = 'cta' AND EXISTS (SELECT 1" . $match . ')');
+        // Pending: pressed inside the window, no dues yet, and no earlier press that already converted.
+        $pending   = $one(
+            'SELECT COUNT(DISTINCT c.mundane_id) AS n' . $base . " AND c.event = 'cta'"
+            . " AND c.clicked_at >= '" . date('Y-m-d H:i:s', strtotime('-' . $win . ' days')) . "'"
+            . ' AND NOT EXISTS (SELECT 1' . $match . ')'
+        );
+
+        return Success([
+            'Days'           => $days,
+            'WindowDays'     => $win,
+            'Opens'          => $opens,
+            'ButtonPresses'  => $presses,
+            'Players'        => $players,
+            'Converted'      => $converted,
+            'Pending'        => $pending,
+        ]);
+    }
+
     public function GetParkConfiguration($request)
     {
         return Common::get_configs($request[ 'ParkId' ], CFG_PARK);

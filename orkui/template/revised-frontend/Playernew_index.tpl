@@ -1587,7 +1587,7 @@ html[data-theme="dark"] .pna-notif-clearall { color: #718096; }
 				<div class="pn-empty">No dues records</div>
 			<?php endif; ?>
 			<?php if ($isOwnProfile && !empty($DuesPay['Presented']['Configured'])): ?>
-				<div style="margin-top:10px"><button type="button" class="pn-btn pn-btn-sm pn-btn-primary" style="width:100%" onclick="orkDuesPayOpen();return false;"><i class="fas fa-credit-card"></i> <?= $DuesPay['Presented']['Type'] === 'PrimeMinister' ? 'How to pay dues' : 'Pay dues' ?></button></div>
+				<div style="margin-top:10px"><button type="button" class="pn-btn pn-btn-sm pn-btn-primary" style="width:100%" onclick="orkDuesPayOpen('profile');return false;"><i class="fas fa-credit-card"></i> <?= $DuesPay['Presented']['Type'] === 'PrimeMinister' ? 'How to pay dues' : 'Pay dues' ?></button></div>
 			<?php endif; ?>
 		</div>
 		<?php endif; // !$isLegend ?>

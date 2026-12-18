@@ -132,6 +132,7 @@
     "2026-11-22-survey-allow-edit.sql": { "class": "S", "render": "full", "notes": "Survey Update My Answers: ork_survey.allow_edit (TINYINT NOT NULL DEFAULT 0); ork_survey_response.edit_key CHAR(64) (unique uq_edit_key), edit_answers_json MEDIUMTEXT, all nullable and wiped at close; DDL only, no data; idempotent" },
     "2026-11-30-court-note-people.sql": { "class": "S", "render": "full", "notes": "ork_court_note_person: the players a court note is about (court_note_id, mundane_id, sort_order); CREATE TABLE IF NOT EXISTS, DDL only, idempotent" },
     "2026-12-05-account-recovery.sql": { "class": "S", "render": "full", "notes": "Account Helper: ork_account_recovery (recovery_id, mundane_id, token_hash CHAR(64) unique, created_by, created_at, expires_at, used_at) for in-person QR account recovery codes; CREATE TABLE IF NOT EXISTS, DDL only, idempotent" },
-    "2026-12-18-park-dues-payment.sql": { "class": "S", "render": "full", "notes": "Dues pay helper: ork_park.dues_instructions (TEXT, nullable), dues_cta_type (ENUM None/PayPal/Zelle/CashApp/Venmo/PrimeMinister, default None), dues_cta_url (VARCHAR 500); ADD COLUMN IF NOT EXISTS, DDL only, idempotent" }
+    "2026-12-18-park-dues-payment.sql": { "class": "S", "render": "full", "notes": "Dues pay helper: ork_park.dues_instructions (TEXT, nullable), dues_cta_type (ENUM None/PayPal/Zelle/CashApp/Venmo/PrimeMinister, default None), dues_cta_url (VARCHAR 500); ADD COLUMN IF NOT EXISTS, DDL only, idempotent" },
+    "2026-12-18b-dues-pay-click.sql": { "class": "S", "render": "full", "notes": "Dues pay helper utilization: ork_dues_pay_click (mundane_id, park_id, event open/cta, source banner/profile, cta_type, clicked_at); CREATE TABLE IF NOT EXISTS, DDL only, idempotent" }
   }
 }

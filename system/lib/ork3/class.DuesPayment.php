@@ -17,6 +17,9 @@ class DuesPayment
     public const MAX_INSTRUCTIONS = 2000;
     public const MAX_VALUE        = 500;
 
+    /** A payment button press counts as converted when dues are recorded within this many days of it. */
+    public const CONVERSION_DAYS  = 7;
+
     /** Label for the admin dropdown. */
     public static function typeLabel(string $type): string
     {

@@ -3672,6 +3672,7 @@ html[data-theme="dark"] #pk-addday-startdate { color-scheme:dark; }
 					<button class="kn-admin-save-btn" id="pk-admin-duespay-save">
 						<i class="fas fa-save"></i> Save Dues Payment
 					</button>
+					<div id="pk-duespay-stats" style="margin-top:14px;padding-top:12px;border-top:1px solid var(--ork-divider, #e2e8f0);font-size:13px;display:none"></div>
 				</div>
 			</div>
 
