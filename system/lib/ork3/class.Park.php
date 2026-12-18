@@ -604,6 +604,93 @@ class Park extends Ork3
         return $response;
     }
 
+    /**
+     * A park's dues-payment helper settings plus its Prime Minister, for the
+     * member-facing modal. Public data: it is what any member of the park sees.
+     * Response: Type, Value (stored link / Zelle address), Instructions,
+     * PmId, PmName (0 / '' when the seat is empty), and Presented (see
+     * DuesPayment::present).
+     */
+    public function GetParkDuesPayment($request)
+    {
+        $park_id = (int) ($request['ParkId'] ?? 0);
+        $none    = DuesPayment::present('None', '', '');
+        if (!valid_id($park_id)) {
+            return ['Status' => InvalidParameter(), 'Type' => 'None', 'Value' => '', 'Instructions' => '', 'PmId' => 0, 'PmName' => '', 'Presented' => $none];
+        }
+        global $DB;
+        $DB->Clear();
+        $rs = $DB->DataSet('SELECT dues_cta_type, dues_cta_url, dues_instructions FROM ' . DB_PREFIX . 'park WHERE park_id = ' . $park_id);
+        if (!$rs || !$rs->Next()) {
+            return ['Status' => InvalidParameter(), 'Type' => 'None', 'Value' => '', 'Instructions' => '', 'PmId' => 0, 'PmName' => '', 'Presented' => $none];
+        }
+        $type  = (string) $rs->dues_cta_type;
+        $value = (string) $rs->dues_cta_url;
+        $text  = (string) $rs->dues_instructions;
+
+        $pmId = 0;
+        $pmName = '';
+        if (DuesPayment::isConfigured($type)) {
+            $DB->Clear();
+            $pm = $DB->DataSet(
+                'SELECT m.mundane_id, m.persona FROM ' . DB_PREFIX . 'officer o'
+                . ' INNER JOIN ' . DB_PREFIX . 'mundane m ON m.mundane_id = o.mundane_id'
+                . ' WHERE o.park_id = ' . $park_id . " AND o.kingdom_id > 0 AND o.role = 'Prime Minister' AND o.mundane_id > 0 LIMIT 1"
+            );
+            if ($pm && $pm->Next()) {
+                $pmId   = (int) $pm->mundane_id;
+                $pmName = trim((string) $pm->persona);
+            }
+        }
+
+        return [
+            'Status'       => Success(),
+            'Type'         => $type,
+            'Value'        => $value,
+            'Instructions' => $text,
+            'PmId'         => $pmId,
+            'PmName'       => $pmName,
+            'Presented'    => DuesPayment::present($type, $value, $text, $pmName),
+        ];
+    }
+
+    /**
+     * Park officers who may edit the park set how members pay dues online.
+     * Request: Token, ParkId, Type (DuesPayment::TYPES), Value, Instructions.
+     */
+    public function SetParkDuesPayment($request)
+    {
+        $park_id = (int) ($request['ParkId'] ?? 0);
+        if (!valid_id($park_id)) {
+            return InvalidParameter('Invalid park.');
+        }
+        $mundane_id = Ork3::$Lib->authorization->IsAuthorized($request['Token'] ?? '');
+        if ($mundane_id <= 0 || !Ork3::$Lib->authorization->HasAuthority($mundane_id, AUTH_PARK, $park_id, AUTH_EDIT)) {
+            return NoAuthorization();
+        }
+        $n = DuesPayment::normalize($request['Type'] ?? '', $request['Value'] ?? '', $request['Instructions'] ?? '');
+        if (!$n['Ok']) {
+            return InvalidParameter($n['Error']);
+        }
+        global $DB;
+        $DB->Clear();
+        $exists = $DB->DataSet('SELECT park_id FROM ' . DB_PREFIX . 'park WHERE park_id = ' . $park_id);
+        if (!$exists || !$exists->Next()) {
+            return InvalidParameter('Invalid park.');
+        }
+        $this->log->Write('Park', $mundane_id, LOG_EDIT, [
+            'ParkId' => $park_id, 'DuesCtaType' => $n['Type'], 'DuesCtaUrl' => $n['Value'], 'DuesInstructions' => $n['Instructions'],
+        ]);
+        $DB->Clear();
+        $DB->Execute(
+            'UPDATE ' . DB_PREFIX . 'park SET dues_cta_type = \'' . mysql_real_escape_string($n['Type']) . '\','
+            . ' dues_cta_url = \'' . mysql_real_escape_string($n['Value']) . '\','
+            . ' dues_instructions = ' . ($n['Instructions'] === '' ? 'NULL' : '\'' . mysql_real_escape_string($n['Instructions']) . '\'')
+            . ' WHERE park_id = ' . $park_id
+        );
+        return Success(['Type' => $n['Type'], 'Value' => $n['Value'], 'Instructions' => $n['Instructions']]);
+    }
+
     public function GetParkConfiguration($request)
     {
         return Common::get_configs($request[ 'ParkId' ], CFG_PARK);

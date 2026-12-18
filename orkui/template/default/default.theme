@@ -99,6 +99,27 @@ if (($_SERVER['HTTP_HOST'] ?? '') === 'staging.amtgard.com') {
 	.ork-dues-banner-link:hover { color:inherit; }
 	.ork-dues-banner-close { background:none; border:0; color:inherit; font-size:1.3rem; line-height:1; cursor:pointer; padding:0 4px; opacity:0.7; flex:0 0 auto; }
 	.ork-dues-banner-close:hover { opacity:1; }
+	.ork-dues-banner-pay { background:none; border:0; padding:0; font:inherit; cursor:pointer; }
+	/* Dues pay helper modal (Controller::$data['DuesPay'], class.DuesPayment.php) */
+	.ork-duespay-overlay { display:none; position:fixed; inset:0; z-index:100000; background:rgba(0,0,0,0.55); align-items:center; justify-content:center; padding:16px; }
+	.ork-duespay-overlay.ork-duespay-open { display:flex; }
+	.ork-duespay-box { background:#fff; color:#2d3748; border-radius:10px; width:460px; max-width:100%; max-height:calc(100vh - 32px); overflow:auto; box-shadow:0 12px 40px rgba(0,0,0,0.3); }
+	.ork-duespay-head { display:flex; align-items:center; gap:10px; padding:14px 18px; border-bottom:1px solid #e2e8f0; }
+	.ork-duespay-head h3 { margin:0; font-size:1.05rem; flex:1 1 auto; }
+	.ork-duespay-close { background:none; border:0; font-size:1.5rem; line-height:1; cursor:pointer; color:inherit; opacity:0.6; }
+	.ork-duespay-close:hover { opacity:1; }
+	.ork-duespay-body { padding:16px 18px 20px; font-size:0.92rem; line-height:1.5; }
+	.ork-duespay-text { margin:0 0 16px; white-space:pre-line; overflow-wrap:anywhere; }
+	.ork-duespay-cta { display:block; width:100%; box-sizing:border-box; text-align:center; padding:11px 16px; border-radius:7px; border:0; font:inherit; font-weight:600; background:#2b6cb0; color:#fff; cursor:pointer; text-decoration:none; }
+	.ork-duespay-cta:hover { background:#2c5282; color:#fff; }
+	.ork-duespay-cta[disabled], .ork-duespay-cta[aria-disabled="true"] { background:#cbd5e0; color:#4a5568; cursor:not-allowed; }
+	.ork-duespay-zelle { margin-top:10px; padding:8px 10px; background:#edf2f7; border-radius:6px; font-size:0.88rem; overflow-wrap:anywhere; }
+	.ork-duespay-pm { margin-top:12px; font-size:0.85rem; color:#4a5568; }
+	html[data-theme="dark"] .ork-duespay-box { background:#2d3748; color:#e2e8f0; }
+	html[data-theme="dark"] .ork-duespay-head { border-bottom-color:#4a5568; }
+	html[data-theme="dark"] .ork-duespay-zelle { background:#1a202c; }
+	html[data-theme="dark"] .ork-duespay-pm { color:#a0aec0; }
+	html[data-theme="dark"] .ork-duespay-cta[disabled] { background:#4a5568; color:#cbd5e0; }
 	html[data-theme="dark"] .ork-dues-banner { background:#744210; color:#fbd38d; border-bottom-color:#975a16; }
 	html[data-theme="dark"] .ork-dues-banner-lapsed { background:#742a2a; color:#feb2b2; border-bottom-color:#9b2c2c; }
 
@@ -659,7 +680,10 @@ $__dn = $this->__data['DuesNotice'] ?? null;
 if (is_array($__dn) && empty($this->__data['DuesNoticeDismissed'])): ?>
 	<div id="ork-dues-banner" class="ork-dues-banner<?= $__dn['State'] === 'lapsed' ? ' ork-dues-banner-lapsed' : '' ?>" role="status">
 		<i class="fas <?= $__dn['State'] === 'lapsed' ? 'fa-exclamation-circle' : 'fa-receipt' ?>"></i>
-		<span class="ork-dues-banner-text"><strong><?= htmlspecialchars($__dn['Message']) ?></strong> See your Prime Minister to renew.</span>
+		<span class="ork-dues-banner-text"><strong><?= htmlspecialchars($__dn['Message']) ?></strong><?= empty($this->__data['DuesPay']) ? ' See your Prime Minister to renew.' : '' ?></span>
+<?php if (!empty($this->__data['DuesPay'])): ?>
+		<button type="button" class="ork-dues-banner-link ork-dues-banner-pay" onclick="orkDuesPayOpen()"><?= $this->__data['DuesPay']['Presented']['Type'] === 'PrimeMinister' ? 'How to renew' : 'Pay dues' ?></button>
+<?php endif; ?>
 		<a class="ork-dues-banner-link" href="<?= UIR ?>Player/profile/<?= (int)$this->__session->user_id ?>">View my dues</a>
 		<button type="button" class="ork-dues-banner-close" aria-label="Dismiss dues notice" onclick="orkDuesBannerDismiss(this)" data-key="<?= htmlspecialchars($__dn['Key']) ?>">&times;</button>
 	</div>
@@ -671,6 +695,56 @@ if (is_array($__dn) && empty($this->__data['DuesNoticeDismissed'])): ?>
 		fd.append('key', btn.getAttribute('data-key') || '');
 		fetch('<?= UIR ?>DuesAjax/dismiss', { method: 'POST', body: fd, credentials: 'same-origin' }).catch(function(){});
 	}
+	</script>
+<?php endif; ?>
+<?php
+// --- Dues pay helper modal ---
+// The viewer's home park's Dues Payment settings (Park Administration). Opened from the
+// dues banner above and from the Dues card on the player's own profile.
+$__dp = $this->__data['DuesPay'] ?? null;
+if (is_array($__dp) && !empty($__dp['Presented']['Configured'])):
+	$__dpp = $__dp['Presented']; ?>
+	<div id="ork-duespay-overlay" class="ork-duespay-overlay" onclick="if(event.target===this)orkDuesPayClose()">
+		<div class="ork-duespay-box" role="dialog" aria-modal="true" aria-labelledby="ork-duespay-title">
+			<div class="ork-duespay-head">
+				<i class="fas fa-receipt"></i>
+				<h3 id="ork-duespay-title">Pay dues &mdash; <?= htmlspecialchars($__dp['ParkName']) ?></h3>
+				<button type="button" class="ork-duespay-close" aria-label="Close" onclick="orkDuesPayClose()">&times;</button>
+			</div>
+			<div class="ork-duespay-body">
+<?php if ($__dpp['Instructions'] !== ''): ?>
+				<p class="ork-duespay-text"><?= htmlspecialchars($__dpp['Instructions']) ?></p>
+<?php endif; ?>
+<?php if ($__dpp['Mode'] === 'link' && !$__dpp['Disabled']): ?>
+				<a class="ork-duespay-cta" href="<?= htmlspecialchars($__dpp['Href']) ?>" target="_blank" rel="noopener noreferrer"><?= htmlspecialchars($__dpp['Label']) ?> <i class="fas fa-external-link-alt"></i></a>
+<?php elseif ($__dpp['Mode'] === 'copy' && !$__dpp['Disabled']): ?>
+				<button type="button" class="ork-duespay-cta" id="ork-duespay-copy" data-copy="<?= htmlspecialchars($__dpp['Copy']) ?>" onclick="orkDuesPayCopy(this)"><?= htmlspecialchars($__dpp['Label']) ?> &mdash; copy address</button>
+				<div class="ork-duespay-zelle">Send your Zelle payment to <strong><?= htmlspecialchars($__dpp['Copy']) ?></strong></div>
+<?php else: ?>
+				<button type="button" class="ork-duespay-cta" disabled><?= htmlspecialchars($__dpp['Label']) ?></button>
+<?php endif; ?>
+<?php if ($__dpp['Type'] === 'PrimeMinister' && (int)$__dp['PmId'] > 0): ?>
+				<div class="ork-duespay-pm"><a href="<?= UIR ?>Player/profile/<?= (int)$__dp['PmId'] ?>">View <?= htmlspecialchars($__dpp['PmName']) ?>'s profile</a></div>
+<?php endif; ?>
+			</div>
+		</div>
+	</div>
+	<script>
+	function orkDuesPayOpen() {
+		var o = document.getElementById('ork-duespay-overlay');
+		if (o) { o.classList.add('ork-duespay-open'); var c = o.querySelector('.ork-duespay-cta:not([disabled])') || o.querySelector('.ork-duespay-close'); if (c) c.focus(); }
+	}
+	function orkDuesPayClose() {
+		var o = document.getElementById('ork-duespay-overlay');
+		if (o) o.classList.remove('ork-duespay-open');
+	}
+	function orkDuesPayCopy(btn) {
+		var v = btn.getAttribute('data-copy') || '', orig = btn.innerHTML;
+		function done() { btn.textContent = 'Copied ' + v; setTimeout(function() { btn.innerHTML = orig; }, 2500); }
+		if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(v).then(done, function() {});
+		else { var t = document.createElement('textarea'); t.value = v; document.body.appendChild(t); t.select(); try { document.execCommand('copy'); done(); } catch (e) {} document.body.removeChild(t); }
+	}
+	document.addEventListener('keydown', function(e) { if (e.key === 'Escape') orkDuesPayClose(); });
 	</script>
 <?php endif; ?>
 

@@ -597,6 +597,11 @@ class Model_Player extends Model
         return $this->_player()->GetDuesStanding($mundane_id);
     }
 
+    public function get_dues_payment_info(int $mundane_id): ?array
+    {
+        return $this->_player()->GetDuesPaymentInfo($mundane_id);
+    }
+
     /** @return array{KingdomId: int, ParentKingdomId: int} */
     public function get_home_kingdom(int $mundane_id): array
     {

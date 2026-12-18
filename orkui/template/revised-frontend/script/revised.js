@@ -15630,6 +15630,62 @@ function setupPronounPicker(cfg) {
             });
         }
 
+        // Dues Payment (dues pay helper)
+        wireToggle('pk-admin-hdr-duespay', 'pk-admin-body-duespay', 'pk-admin-chev-duespay');
+        (function() {
+            var typeEl = gid('pk-duespay-type'), valEl = gid('pk-duespay-value'), txtEl = gid('pk-duespay-instructions');
+            var saveDp = gid('pk-admin-duespay-save');
+            if (!typeEl || !valEl || !txtEl || !saveDp) return;
+            var cfg = PkConfig.duesPay || {};
+            typeEl.value = cfg.Type || 'None';
+            valEl.value  = cfg.Value || '';
+            txtEl.value  = cfg.Instructions || '';
+            var meta = {
+                PayPal:  { label: 'PayPal link or handle',   ph: 'https://paypal.me/yourpark',     hint: 'A PayPal.Me link, any PayPal payment link, or just the handle.' },
+                Zelle:   { label: 'Zelle email or phone',    ph: 'treasurer@example.com',          hint: 'Zelle has no payment link, so members get a button that copies this.' },
+                CashApp: { label: 'Cash App link or $cashtag', ph: '$yourpark',                    hint: 'Your $cashtag or cash.app link.' },
+                Venmo:   { label: 'Venmo link or @username', ph: '@yourpark',                      hint: 'Your @username or venmo.com link.' }
+            };
+            function syncDp() {
+                var t = typeEl.value, m = meta[t];
+                gid('pk-duespay-value-row').style.display = m ? '' : 'none';
+                gid('pk-duespay-instructions-row').style.display = t === 'None' ? 'none' : '';
+                if (m) {
+                    gid('pk-duespay-value-label').textContent = m.label;
+                    valEl.placeholder = m.ph;
+                    gid('pk-duespay-value-hint').textContent = m.hint;
+                }
+            }
+            typeEl.addEventListener('change', syncDp);
+            syncDp();
+            saveDp.addEventListener('click', function() {
+                pkClearFeedback('pk-admin-duespay-feedback');
+                saveDp.disabled = true;
+                var body = 'Type=' + encodeURIComponent(typeEl.value)
+                    + '&Value=' + encodeURIComponent(valEl.value)
+                    + '&Instructions=' + encodeURIComponent(txtEl.value);
+                fetch(AJAX_BASE + 'setduespay', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                    body: body,
+                })
+                .then(function(r) { return r.json(); })
+                .then(function(data) {
+                    saveDp.disabled = false;
+                    if (data.status === 0) {
+                        valEl.value = data.value || '';  // show the normalized link
+                        pkFeedback('pk-admin-duespay-feedback', 'Dues payment saved!', true);
+                    } else {
+                        pkFeedback('pk-admin-duespay-feedback', data.error || 'Error saving dues payment.', false);
+                    }
+                })
+                .catch(function() {
+                    saveDp.disabled = false;
+                    pkFeedback('pk-admin-duespay-feedback', 'Request failed.', false);
+                });
+            });
+        })();
+
         // Reset Waivers
         var resetBtn = gid('pk-admin-reset-waivers-btn');
         if (resetBtn) {

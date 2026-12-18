@@ -1983,6 +1983,7 @@ var PkConfig = {
 	officerList:     <?= json_encode(!empty($CanAdminPark) ? array_map(function($o) {
 		return ['OfficerRole' => $o['OfficerRole'], 'MundaneId' => (int)$o['MundaneId'], 'Persona' => $o['Persona']];
 	}, $officerList) : [], JSON_HEX_TAG | JSON_HEX_AMP) ?>,
+	duesPay: <?= json_encode($DuesPaySettings ?? ['Type' => 'None', 'Value' => '', 'Instructions' => ''], JSON_HEX_TAG | JSON_HEX_AMP) ?>,
 	parkDetails: {
 		url:         <?= json_encode($parkInfo['Url']         ?? '') ?>,
 		address:     <?= json_encode($parkInfo['Address']     ?? '') ?>,
@@ -3638,6 +3639,38 @@ html[data-theme="dark"] #pk-addday-startdate { color-scheme:dark; }
 					</div>
 					<button class="kn-admin-save-btn" id="pk-admin-details-save">
 						<i class="fas fa-save"></i> Save Details
+					</button>
+				</div>
+			</div>
+
+			<!-- ── Panel: Dues Payment ── -->
+			<div class="kn-admin-panel">
+				<button class="kn-admin-panel-hdr" id="pk-admin-hdr-duespay" aria-expanded="false">
+					<span><i class="fas fa-receipt" style="margin-right:6px;color:#a0aec0"></i>Dues Payment</span>
+					<i class="fas fa-chevron-down kn-admin-chevron" id="pk-admin-chev-duespay"></i>
+				</button>
+				<div class="kn-admin-panel-body" id="pk-admin-body-duespay" style="display:none">
+					<div id="pk-admin-duespay-feedback" class="kn-admin-feedback" style="display:none"></div>
+					<p class="pk-editoff-hint" style="margin:0 0 10px">Members of this park see this when they open their Dues card on their profile and in the dues-expiring notice. Pick how they can pay and tell them what to do.</p>
+					<div class="kn-admin-field">
+						<label for="pk-duespay-type">Payment method</label>
+						<select id="pk-duespay-type">
+<?php foreach (DuesPayment::TYPES as $__dpt): ?>
+							<option value="<?= htmlspecialchars($__dpt) ?>"><?= htmlspecialchars(DuesPayment::typeLabel($__dpt)) ?></option>
+<?php endforeach; ?>
+						</select>
+					</div>
+					<div class="kn-admin-field" id="pk-duespay-value-row">
+						<label for="pk-duespay-value" id="pk-duespay-value-label">Payment link</label>
+						<input type="text" id="pk-duespay-value" maxlength="500" autocomplete="off" />
+						<span class="kn-admin-hint-inline" id="pk-duespay-value-hint"></span>
+					</div>
+					<div class="kn-admin-field" id="pk-duespay-instructions-row">
+						<label for="pk-duespay-instructions">Instructions <span class="kn-admin-hint-inline">(plain text, shown above the button)</span></label>
+						<textarea id="pk-duespay-instructions" rows="5" maxlength="2000" placeholder="Dues are $__ for __ months. Put your persona and the word &quot;dues&quot; in the payment note so your Prime Minister can credit you."></textarea>
+					</div>
+					<button class="kn-admin-save-btn" id="pk-admin-duespay-save">
+						<i class="fas fa-save"></i> Save Dues Payment
 					</button>
 				</div>
 			</div>
