@@ -639,6 +639,22 @@ final class BattleGameOrgOwnedTest extends TestCase
         $this->assertSame(3, $this->transfer($id2, $o['OK'], 'park', $o['R'])['Status']);
     }
 
+    public function testTransferToMeWithIdZeroResolvesToTheCaller(): void
+    {
+        // The page posts owner_id 0 for "Me" (battlegame-view.js), as create and copy accept (review 11, I-1).
+        $o = $this->o;
+        $id = $this->gameOf($this->make($o['OA'], 'park', $o['A']));
+        $r = $this->transfer($id, $o['OK'], 'player', 0);
+        $this->assertSame(0, $r['Status'], json_encode($r));
+        $row = $this->gameRow($id);
+        $this->assertSame(['player', $o['OK']], [$row['owner_type'], (int) $row['owner_id']]);
+        $this->assertSame($o['OA'], (int) $row['owner_mundane_id'], 'the author never changes');
+        // Still refused for another person, and a game you already keep says so.
+        $id2 = $this->gameOf($this->make($o['OA'], 'park', $o['A']));
+        $this->assertSame([3, 'You can only take a game over yourself.'], array_values(array_intersect_key($this->transfer($id2, $o['OK'], 'player', $o['Mem']), ['Status' => 1, 'Error' => 1])));
+        $this->assertSame([1, 'It already belongs there.'], array_values(array_intersect_key($this->transfer($id, $o['OK'], 'player', 0), ['Status' => 1, 'Error' => 1])));
+    }
+
     public function testTransferRefusals(): void
     {
         $o = $this->o;

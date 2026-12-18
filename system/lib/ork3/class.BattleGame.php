@@ -2860,6 +2860,9 @@ class BattleGame
             return $this->fail('Pick who should keep this game.');
         }
         if ($ownerType === 'player') {
+            if ($ownerId === 0) {
+                $ownerId = $uid;   // "Me": the page posts 0, as create and copy accept (resolveOwner), review 11 I-1
+            }
             if ($ownerId !== $uid) {
                 return $this->denied('You can only take a game over yourself.');
             }

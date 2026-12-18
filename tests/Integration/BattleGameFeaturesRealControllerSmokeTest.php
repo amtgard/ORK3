@@ -815,7 +815,12 @@ final class BattleGameFeaturesRealControllerSmokeTest extends TestCase
         $back = $this->one('kingdom officer to park', 'BattleGameAjax/transfer', $o['kingOfficer'], ['id' => $pg, 'owner_type' => 'park', 'owner_id' => $o['A']]);
         $this->assertSame(0, $this->wire($back), (string) $back['body']);
         $self = $this->one('kingdom officer to self', 'BattleGameAjax/transfer', $o['kingOfficer'], ['id' => $kg, 'owner_type' => 'player', 'owner_id' => $o['kingOfficer']]);
-        $this->assertContains($this->wire($self), [0, 1, 3], (string) $self['body']);
+        $this->assertSame(0, $this->wire($self), (string) $self['body']);
+        // What the page itself posts for "Me (a personal game)" is owner_id 0 (battlegame-view.js), not the uid (review 11, I-1).
+        $pagePost = $this->one('page payload: move to me', 'BattleGameAjax/transfer', $o['kingOfficer'], ['id' => $pg, 'owner_type' => 'player', 'owner_id' => 0]);
+        $this->assertSame(0, $this->wire($pagePost), (string) $pagePost['body']);
+        $this->assertSame('player', $this->scalarStr("SELECT owner_type FROM ork_battlegame WHERE battlegame_id = $pg"));
+        $this->assertSame((string) $o['kingOfficer'], $this->scalarStr("SELECT owner_id FROM ork_battlegame WHERE battlegame_id = $pg"));
     }
 
     public function testOrgGamesSwitchedOffThroughTheRealControllers(): void

@@ -570,6 +570,20 @@ test.describe('phase 11: games kept by a park or kingdom', () => {
     await p.setViewportSize({ width: 1280, height: 900 });
   });
 
+  // Review 11, I-1: "Me (a personal game)" posts owner_id 0; it must move the game to the officer, not fail.
+  test('Move to "Me (a personal game)" takes the game over', async () => {
+    test.skip(!orgGame, 'needs the case above');
+    const p = dex.page;
+    await p.goto(`./index.php?Route=BattleGame/game/${orgGame}`);
+    await p.selectOption('#bgl-transfer-to', 'player:0');
+    await p.click('#bgl-transfer-go');
+    await p.click('.ork-dialog-ok');   // "Move it"
+    await p.waitForURL(/BattleGame\/game\/\d+/);
+    await p.waitForLoadState('load');
+    await expect(p.locator('.bgl-owner-badge')).toHaveCount(0);
+    await expect(p.locator('.bgl-error')).toHaveCount(0);
+  });
+
   test('another player sees "Battle game not found." for it', async () => {
     test.skip(!orgGame, 'needs the case above');
     const p = emily.page;
