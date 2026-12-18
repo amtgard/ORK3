@@ -331,4 +331,182 @@ final class BattleGameOrgOwnedTest extends TestCase
         $this->assertEqualsCanonicalizing([$mine, $leg], $ids);
         $this->assertSame(2, $res['Total']);
     }
+
+    // ------------------------------------------------------------------ Task 5: sharing
+
+    private function share(int $id, int $uid, string $vis): array
+    {
+        return $this->bg()->setVisibility($id, $uid, $vis);
+    }
+
+    public function testOrgShareSnapshotsTheOrgNotTheActor(): void
+    {
+        $o = $this->o;
+        $id = $this->completeOrgGame('park', $o['A'], $o['OA']);
+        $this->assertSame(0, $this->share($id, $o['OK'], 'park')['Status']);   // OK lives in a park of another kingdom
+        $row = $this->gameRow($id);
+        $this->assertSame([$o['A'], $o['K']], [(int) $row['scope_park_id'], (int) $row['scope_kingdom_id']]);
+        $this->assertSame(0, $this->share($id, $o['OK'], 'kingdom')['Status']);
+        $row = $this->gameRow($id);
+        $this->assertSame([$o['A'], $o['K']], [(int) $row['scope_park_id'], (int) $row['scope_kingdom_id']]);
+        $this->assertSame(0, $this->share($id, $o['OK'], 'public')['Status']);
+        $row = $this->gameRow($id);
+        $this->assertSame([$o['A'], $o['K']], [(int) $row['scope_park_id'], (int) $row['scope_kingdom_id']]);
+
+        // Who reads it at each level.
+        $mate2 = $this->player('a2mate', $o['A2'], $o['K']);
+        $xmate = $this->player('xmate', $o['XP'], $o['X']);
+        $this->share($id, $o['OA'], 'park');
+        $this->assertSame(0, $this->bg()->get($id, $o['Mem'])['Status']);
+        $this->assertSame(1, $this->bg()->get($id, $mate2)['Status'], 'a member of another park of K does not see a park share');
+        $this->assertSame(1, $this->bg()->get($id, $xmate)['Status']);
+        $this->share($id, $o['OA'], 'kingdom');
+        $this->assertSame(0, $this->bg()->get($id, $mate2)['Status']);
+        $this->assertSame(1, $this->bg()->get($id, $xmate)['Status']);
+        $this->assertSame('Shared in ' . $this->scalar("SELECT name FROM ork_kingdom WHERE kingdom_id = {$o['K']}"), $this->bg()->get($id, $o['Mem'])['Game']['scope_label']);
+
+        // A kingdom's game.
+        $k = $this->completeOrgGame('kingdom', $o['K'], $o['OK']);
+        $r = $this->share($k, $o['OK'], 'park');
+        $this->assertSame([1, "A kingdom's game can be shared with the kingdom or everyone."], [$r['Status'], $r['Error']]);
+        $this->assertSame(0, $this->share($k, $o['OK'], 'kingdom')['Status']);
+        $row = $this->gameRow($k);
+        $this->assertSame([0, $o['K']], [(int) $row['scope_park_id'], (int) $row['scope_kingdom_id']]);
+        $this->assertSame(0, $this->bg()->get($k, $mate2)['Status']);
+        $this->assertSame(1, $this->bg()->get($k, $xmate)['Status']);
+        // Sharing needs a manager and the README 6 items.
+        $this->assertSame(3, $this->share($k, $o['Mem'], 'public')['Status'], 'a member reads the kingdom share but is not a keeper');
+    }
+
+    public function testShareRefusals(): void
+    {
+        $o = $this->o;
+        $id = $this->completeOrgGame('park', $o['A'], $o['OA']);
+        foreach (['Mem', 'Au', 'Adm', 'OB', 'OX'] as $who) {
+            $this->assertSame(['Status' => 1, 'Error' => 'Battle game not found.'], $this->share($id, $o[$who], 'public'), $who);
+            $this->assertSame(['Status' => 1, 'Error' => 'Battle game not found.'], $this->bg()->setShareLink($id, $o[$who], 'on'), $who);
+        }
+        $this->assertSame(3, $this->share($id, $o['RO'], 'public')['Status'], 'a read-only officer');
+        $this->assertSame("Only the game's keepers can change who sees it.", $this->share($id, $o['RO'], 'public')['Error']);
+        $this->assertSame(0, $this->share($id, $o['OK'], 'park')['Status']);
+        $this->assertSame(3, $this->share($id, $o['Mem'], 'public')['Status'], 'a member of a park-shared game may read but not share it');
+    }
+
+    public function testSharingAGameOfAParkThatNoLongerExists(): void
+    {
+        $o = $this->o;
+        $gone = $this->park($o['K'], 'GONE');
+        $go = $this->player('gone', $gone, $o['K']);
+        $this->officer($go, 'park', $gone);
+        $id = $this->completeOrgGame('park', $gone, $go);
+        $this->pdo->exec("DELETE FROM ork_park WHERE park_id = $gone");
+        $r = $this->bg()->setVisibility($id, $go, 'park');
+        $this->assertSame([1, 'This park could not be found.'], [$r['Status'], $r['Error']]);
+        $r = $this->bg()->setVisibility($id, $go, 'kingdom');
+        $this->assertSame([1, 'This park could not be found.'], [$r['Status'], $r['Error']]);
+        $this->assertSame('private', $this->gameRow($id)['visibility']);
+    }
+
+    public function testPlayerOwnerMessageUnchanged(): void
+    {
+        $o = $this->o;
+        $id = $this->completeGame($o['Au'], [], ['visibility' => 'public']);
+        $r = $this->share($id, $o['Mem'], 'private');
+        $this->assertSame([3, 'Only the owner can change who sees this game.'], [$r['Status'], $r['Error']]);
+    }
+
+    public function testShareLinkByOfficers(): void
+    {
+        $o = $this->o;
+        $id = $this->completeOrgGame('park', $o['A'], $o['Au']);
+        $r = $this->bg()->setShareLink($id, $o['OA'], 'on');
+        $this->assertSame(0, $r['Status'], json_encode($r));
+        $this->assertNotNull($r['Slug']);
+        $this->assertSame(0, $this->bg()->get($id, 0, $r['Slug'])['Status'], 'signed out with the link');
+        $this->assertSame(0, $this->bg()->setShareLink($id, $o['OK'], 'regenerate')['Status']);
+        $this->assertSame(0, $this->bg()->setShareLink($id, $o['OK'], 'off')['Status']);
+        $this->assertNull($this->gameRow($id)['share_slug']);
+    }
+
+    public function testHoldOnAnOrgGame(): void
+    {
+        $o = $this->o;
+        $id = $this->completeOrgGame('park', $o['A'], $o['Au']);
+        $this->assertSame(0, $this->share($id, $o['OA'], 'park')['Status']);
+        $g = $this->bg()->get($id, $o['OA'])['Game'];
+        $this->assertFalse($g['can_unshare'], 'the keeping park\'s own officer cannot hold');
+        $r = $this->bg()->unshare($id, $o['OA'], 'because');
+        $this->assertSame([3, "You can't unshare this game."], [$r['Status'], $r['Error']]);
+        $this->assertTrue($this->bg()->get($id, $o['OK'])['Game']['can_unshare']);
+        $this->assertSame(0, $this->bg()->unshare($id, $o['OK'], 'BGLTEST reason')['Status']);
+        $row = $this->gameRow($id);
+        $this->assertSame('kingdom', $row['hold_level']);
+        $this->assertSame('private', $row['visibility']);
+        // The park's officer cannot raise the visibility or lift the kingdom's hold.
+        $r = $this->share($id, $o['OA'], 'park');
+        $this->assertSame(3, $r['Status']);
+        $this->assertSame(1, $this->bg()->release($id, $o['OA'])['Status']);
+        $this->assertNotNull($this->gameRow($id)['hold_by']);
+        $this->assertFalse($this->bg()->get($id, $o['OA'])['Game']['can_release']);
+        $this->assertTrue($this->bg()->get($id, $o['OK'])['Game']['can_release']);
+        $this->assertSame(0, $this->bg()->release($id, $o['OK'])['Status']);
+        $this->assertSame(0, $this->share($id, $o['OA'], 'park')['Status']);
+
+        // A kingdom's own game: its officers cannot hold, the parent kingdom's can.
+        $k = $this->completeOrgGame('kingdom', $o['P'], $o['Au']);
+        $this->assertSame(0, $this->share($k, $o['OP'], 'kingdom')['Status']);
+        $this->assertFalse($this->bg()->get($k, $o['OP'])['Game']['can_unshare']);
+        $this->assertSame(3, $this->bg()->unshare($k, $o['OP'], 'x')['Status']);
+        $this->assertTrue($this->bg()->get($k, $o['OK'])['Game']['can_unshare']);
+        $this->assertSame(0, $this->bg()->unshare($k, $o['OK'], 'BGLTEST reason')['Status']);
+        $this->assertSame('parent', $this->gameRow($k)['hold_level']);
+        $this->assertFalse($this->bg()->get($k, $o['OP'])['Game']['can_release']);
+        $this->assertSame(1, $this->bg()->release($k, $o['OP'])['Status']);
+        $this->assertSame(0, $this->bg()->release($k, $o['OK'])['Status']);
+        // A held private game is never opened to an admin by holding it.
+        $this->assertSame(1, $this->bg()->get($k, $o['Adm'])['Status']);
+    }
+
+    public function testSetVisibilityRechecksTheOwnerUnderTheLock(): void
+    {
+        $o = $this->o;
+        $id = $this->completeOrgGame('park', $o['A'], $o['OA']);
+        $bg = $this->bg();
+        $this->assertSame(0, $bg->get($id, $o['OA'])['Status']);
+        // The game moves to park B between the first read and the lock: simulated by moving it before a call on a warmed instance.
+        $this->pdo->exec("UPDATE ork_battlegame SET owner_id = {$o['B']} WHERE battlegame_id = $id");
+        $r = $this->bg()->setVisibility($id, $o['OA'], 'public');
+        $this->assertSame(['Status' => 1, 'Error' => 'Battle game not found.'], $r, 'moved away and private: gone for the old keeper');
+        $this->assertSame('private', $this->gameRow($id)['visibility']);
+    }
+
+    public function testVisibilityOptions(): void
+    {
+        $p = BattleGame::visibilityOptions('player', 'Dex', 'Rivermoor', 'Kingdom of K', true, false);
+        $this->assertSame(['private', 'park', 'kingdom', 'public'], array_column($p, 'key'));
+        $this->assertSame(['Only me', 'My park (Rivermoor)', 'My kingdom (Kingdom of K)', 'Everyone'], array_column($p, 'label'));
+        $this->assertSame([true, true, false, true], array_column($p, 'enabled'));
+        $pk = BattleGame::visibilityOptions('park', 'Rivermoor', 'Rivermoor', 'Kingdom of K', true, true);
+        $this->assertSame(['private', 'park', 'kingdom', 'public'], array_column($pk, 'key'));
+        $this->assertSame(['Officers of Rivermoor', 'Rivermoor', 'Kingdom of K', 'Everyone'], array_column($pk, 'label'));
+        $k = BattleGame::visibilityOptions('kingdom', 'Kingdom of K', '', 'Kingdom of K', false, true);
+        $this->assertSame(['private', 'kingdom', 'public'], array_column($k, 'key'), 'a kingdom has no park option');
+        $this->assertSame(['Officers of Kingdom of K', 'Kingdom of K', 'Everyone'], array_column($k, 'label'));
+        $this->assertSame([true, true, true], array_column($k, 'enabled'));
+        $this->assertSame('Only me', BattleGame::visibilityOptions('player', '', '', '', false, false)[0]['label']);
+        $this->assertSame('My park', BattleGame::visibilityOptions('player', '', '', '', false, false)[1]['label']);
+    }
+
+    public function testScopeLabelForPrivateRows(): void
+    {
+        $o = $this->o;
+        $parkName = (string) $this->scalar("SELECT name FROM ork_park WHERE park_id = {$o['A']}");
+        $kName = (string) $this->scalar("SELECT name FROM ork_kingdom WHERE kingdom_id = {$o['K']}");
+        $bg = $this->bg();
+        $this->assertSame('Only officers of ' . $parkName, $bg->scopeLabel(['visibility' => 'private', 'owner_type' => 'park', 'owner_id' => $o['A'], 'owner_mundane_id' => $o['Au']]));
+        $this->assertSame('Only officers of ' . $kName, $bg->scopeLabel(['visibility' => 'private', 'owner_type' => 'kingdom', 'owner_id' => $o['K'], 'owner_mundane_id' => $o['Au']]));
+        $this->assertSame('Only you', $bg->scopeLabel(['visibility' => 'private', 'owner_type' => 'player', 'owner_id' => $o['Au'], 'owner_mundane_id' => $o['Au']]));
+        $this->assertSame('Only you', $bg->scopeLabel(['visibility' => 'private']));
+        $this->assertSame('Everyone', $bg->scopeLabel(['visibility' => 'public', 'owner_type' => 'park', 'owner_id' => $o['A']]));
+    }
 }

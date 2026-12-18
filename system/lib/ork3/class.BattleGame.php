@@ -2517,8 +2517,52 @@ class BattleGame
                 $r = $this->fetchRow('SELECT name FROM ' . DB_PREFIX . 'kingdom WHERE kingdom_id = ' . (int) $row['scope_kingdom_id']);
                 return 'Shared in ' . ($r !== null && (string) $r['name'] !== '' ? (string) $r['name'] : 'a kingdom');
             default:
+                [$type] = self::ownerRef($row);
+                if ($type === 'park' || $type === 'kingdom') {
+                    $name = $this->ownerLabel($row);
+                    return 'Only officers of ' . ($name !== '' ? $name : 'the ' . $type);
+                }
                 return 'Only you';
         }
+    }
+
+    /**
+     * Pure: the share panel's radio buttons for an owner type, in VISIBILITIES order (S7). A kingdom's game has no "park"
+     * option. `enabled` says whether the choice can be made now (a player needs a home park or kingdom; an org's names must exist).
+     *
+     * @return list<array{key: string, label: string, enabled: bool}>
+     */
+    public static function visibilityOptions(string $ownerType, string $ownerLabel, string $parkName, string $kingdomName, bool $hasPark, bool $hasKingdom): array
+    {
+        $paren = static fn(string $n): string => $n !== '' ? ' (' . $n . ')' : '';
+        if ($ownerType === 'park') {
+            return [
+                ['key' => 'private', 'label' => 'Officers of ' . ($ownerLabel !== '' ? $ownerLabel : 'this park'), 'enabled' => true],
+                ['key' => 'park', 'label' => $ownerLabel !== '' ? $ownerLabel : 'This park', 'enabled' => $hasPark],
+                ['key' => 'kingdom', 'label' => $kingdomName !== '' ? $kingdomName : 'The kingdom', 'enabled' => $hasKingdom],
+                ['key' => 'public', 'label' => 'Everyone', 'enabled' => true],
+            ];
+        }
+        if ($ownerType === 'kingdom') {
+            return [
+                ['key' => 'private', 'label' => 'Officers of ' . ($ownerLabel !== '' ? $ownerLabel : 'this kingdom'), 'enabled' => true],
+                ['key' => 'kingdom', 'label' => $ownerLabel !== '' ? $ownerLabel : 'This kingdom', 'enabled' => $hasKingdom],
+                ['key' => 'public', 'label' => 'Everyone', 'enabled' => true],
+            ];
+        }
+        return [
+            ['key' => 'private', 'label' => 'Only me', 'enabled' => true],
+            ['key' => 'park', 'label' => 'My park' . $paren($parkName), 'enabled' => $hasPark],
+            ['key' => 'kingdom', 'label' => 'My kingdom' . $paren($kingdomName), 'enabled' => $hasKingdom],
+            ['key' => 'public', 'label' => 'Everyone', 'enabled' => true],
+        ];
+    }
+
+    /** The kingdom a park belongs to now (0 when the park is gone or has none). */
+    private function parkKingdom(int $parkId): int
+    {
+        $r = $this->fetchRow('SELECT kingdom_id FROM ' . DB_PREFIX . 'park WHERE park_id = ' . (int) $parkId);
+        return $r === null ? 0 : (int) $r['kingdom_id'];
     }
 
     /** The game as the share and profanity checks read it: core and every list, typed. */
@@ -2558,9 +2602,42 @@ class BattleGame
             return [null, null, $this->notFound()];
         }
         if (!self::canEdit($row, $viewer)) {
-            return [null, null, $this->denied('Only the owner can change who sees this game.')];
+            return [null, null, $this->denied(self::ownerRef($row)[0] === 'player' ? 'Only the owner can change who sees this game.' : "Only the game's keepers can change who sees it.")];
         }
         return [$row, $viewer, null];
+    }
+
+    /**
+     * [scope_park_id, scope_kingdom_id] for sharing this owner's game at this level, or a refusal envelope (S7). A player's game
+     * takes the acting viewer's home (the viewer is the owner); a park's game its park and that park's kingdom now; a kingdom's
+     * game only the kingdom, and a kingdom cannot share with "a park".
+     *
+     * @return array{0: int, 1: int}|array
+     */
+    private function shareScope(string $ownerType, int $ownerId, array $viewer, string $visibility): array
+    {
+        if ($ownerType === 'kingdom') {
+            if ($visibility === 'park') {
+                return $this->fail("A kingdom's game can be shared with the kingdom or everyone.");
+            }
+            if ($this->kingdomName($ownerId) === null && $visibility === 'kingdom') {
+                return $this->fail('This kingdom could not be found.');
+            }
+            return BattleGameField::scopeFor('kingdom', $ownerId, 0, 0, $visibility);
+        }
+        if ($ownerType === 'park') {
+            if (($visibility === 'park' || $visibility === 'kingdom') && $this->parkName($ownerId) === null) {
+                return $this->fail('This park could not be found.');
+            }
+            return BattleGameField::scopeFor('park', $ownerId, $ownerId, $this->parkKingdom($ownerId), $visibility);
+        }
+        if ($visibility === 'park' && (int) $viewer['park_id'] <= 0) {
+            return $this->fail('You need a home park to share with your park.');
+        }
+        if ($visibility === 'kingdom' && (int) $viewer['kingdom_id'] <= 0) {
+            return $this->fail('You need a home kingdom to share with your kingdom.');
+        }
+        return BattleGameField::scopeFor('player', $ownerId, (int) $viewer['park_id'], (int) $viewer['kingdom_id'], $visibility);
     }
 
     /**
@@ -2589,11 +2666,14 @@ class BattleGame
         if ($raising && $row['hold_by'] !== null) {
             return $this->denied(self::HOLD_MESSAGE);
         }
-        if ($visibility === 'park' && $viewer['park_id'] <= 0) {
-            return $this->fail('You need a home park to share with your park.');
-        }
-        if ($visibility === 'kingdom' && $viewer['kingdom_id'] <= 0) {
-            return $this->fail('You need a home kingdom to share with your kingdom.');
+        [$ownerType, $ownerId] = self::ownerRef($row);
+        $scope = [0, 0];
+        if ($raising) {
+            // The scope is the keeper's, not the actor's: a park's game is shared with that park, a player's with their home (S7).
+            $scope = $this->shareScope($ownerType, $ownerId, $viewer, $visibility);
+            if (isset($scope['Status'])) {
+                return $scope;
+            }
         }
         if ($raising && ($refusal = $this->shareRefusal($gameId)) !== null) {
             return $refusal;
@@ -2601,17 +2681,21 @@ class BattleGame
         if (!$this->exec('START TRANSACTION')) {
             return $this->fail('Could not change who can see this game.');
         }
-        $locked = $this->fetchRow('SELECT status, hold_by FROM ' . DB_PREFIX . 'battlegame WHERE battlegame_id = ' . (int) $gameId . ' FOR UPDATE');
+        $locked = $this->fetchRow('SELECT status, hold_by, owner_type, owner_id, owner_mundane_id FROM ' . DB_PREFIX . 'battlegame WHERE battlegame_id = ' . (int) $gameId . ' FOR UPDATE');   // legacy owner: the manages() re-check below
         if ($locked === null || $locked['status'] !== 'active') {
             return $this->abortWith($this->notFound());
+        }
+        // A transfer may have run since the first read: decide again on the locked owner.
+        if (self::ownerRef($locked) !== [$ownerType, $ownerId] || !self::manages($locked, $viewer)) {
+            return $this->abortWith(self::canView($locked + $row, $viewer) ? $this->fail('This game changed. Reload and try again.') : $this->notFound());
         }
         if ($raising && $locked['hold_by'] !== null) {
             return $this->abortWith($this->denied(self::HOLD_MESSAGE));
         }
         $set = ['visibility = \'' . $this->esc($visibility) . '\''];
         if ($raising) {
-            $set[] = 'scope_park_id = ' . (int) $viewer['park_id'];
-            $set[] = 'scope_kingdom_id = ' . (int) $viewer['kingdom_id'];
+            $set[] = 'scope_park_id = ' . (int) $scope[0];
+            $set[] = 'scope_kingdom_id = ' . (int) $scope[1];
             $set[] = 'published_at = COALESCE(published_at, ' . self::nowSql() . ')';
         }
         // updated_at is left alone: sharing is not a content edit.
@@ -2633,7 +2717,7 @@ class BattleGame
         if (!self::enabled()) {
             return $this->fail('Not available.');
         }
-        [$row, , $refused] = $this->ownedForSharing($gameId, $uid);
+        [$row, $viewer, $refused] = $this->ownedForSharing($gameId, $uid);
         if ($refused !== null) {
             return $refused;
         }
@@ -2664,9 +2748,12 @@ class BattleGame
         if (!$this->exec('START TRANSACTION')) {
             return $this->fail('Could not change the share link.');
         }
-        $locked = $this->fetchRow('SELECT status, hold_by FROM ' . DB_PREFIX . 'battlegame WHERE battlegame_id = ' . (int) $gameId . ' FOR UPDATE');
+        $locked = $this->fetchRow('SELECT status, hold_by, owner_type, owner_id, owner_mundane_id FROM ' . DB_PREFIX . 'battlegame WHERE battlegame_id = ' . (int) $gameId . ' FOR UPDATE');   // legacy owner: the manages() re-check below
         if ($locked === null || $locked['status'] !== 'active') {
             return $this->abortWith($this->notFound());
+        }
+        if (!self::manages($locked, $viewer)) {
+            return $this->abortWith(self::canView($locked + $row, $viewer) ? $this->denied("Only the game's keepers can change who sees it.") : $this->notFound());
         }
         if ($mode !== 'off' && $locked['hold_by'] !== null) {
             return $this->abortWith($this->denied(self::HOLD_MESSAGE));
