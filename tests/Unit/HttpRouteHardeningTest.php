@@ -111,4 +111,31 @@ final class HttpRouteHardeningTest extends TestCase
         $this->assertNotFalse($source);
         $this->assertStringNotContainsStringIgnoringCase('awardphoto', $source);
     }
+
+    public function testRecommendFormPhotoIsWiredEndToEnd(): void
+    {
+        $ctl = file_get_contents(DIR_UI . 'controller/controller.Player.php');
+        $tpl = file_get_contents(DIR_UI . 'template/revised-frontend/Playernew_index.tpl');
+        $js  = file_get_contents(DIR_UI . 'template/revised-frontend/script/revised.js');
+        $svc = file_get_contents(ORK3_ROOT . '/system/lib/ork3/class.Player.php');
+        $this->assertNotFalse($ctl);
+        $this->assertNotFalse($tpl);
+        $this->assertNotFalse($js);
+        $this->assertNotFalse($svc);
+
+        $this->assertMatchesRegularExpression('/id="pn-recommend-form".{0,300}?enctype="multipart\/form-data"/', $tpl);
+        $this->assertMatchesRegularExpression('/type="file"\s+name="Photo"/', $tpl);
+        $this->assertMatchesRegularExpression('/name="PhotoCaption"\s+id="[^"]+"\s+maxlength="140"/', $tpl);
+        $this->assertMatchesRegularExpression('/resizeImageToLimit\s*\(\s*photo\s*,\s*950000/', $js);
+
+        $start = strrpos($ctl, "case 'addrecommendation'");
+        $this->assertNotFalse($start);
+        $body = substr($ctl, $start, 3500);
+        $this->assertMatchesRegularExpression("/Award\\s*->\\s*award_photo_upload/", $body);
+        $this->assertMatchesRegularExpression('/Recommendation saved, but the photo could not be added/', $body);
+        // Viewer comes from the session token, never from the request.
+        $this->assertDoesNotMatchRegularExpression('/RequestedBy/', substr($body, 0, (int) strpos($body, "case 'deleterecommendation'") ?: 3500));
+
+        $this->assertMatchesRegularExpression("/\\\$added\\[\\s*'RecommendationsId'\\s*\\]/", $svc);
+    }
 }

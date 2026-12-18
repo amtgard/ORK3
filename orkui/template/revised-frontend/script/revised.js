@@ -1425,8 +1425,36 @@ if (PnConfig.recError) {
         }
         // Title duplicates: warning is informational, submission proceeds.
 
-        $('#pn-rec-submit').prop('disabled', true).text('Submitting…');
-        $('#pn-recommend-form').submit();
+        var $btn = $('#pn-rec-submit');
+        var finish = function() {
+            $btn.prop('disabled', true).text('Submitting…');
+            $('#pn-recommend-form').submit();
+        };
+        // nginx caps request bodies near 1 MB: shrink a chosen photo first and
+        // swap the result back into the file input before the plain POST.
+        var photoInput = document.getElementById('pn-rec-photo');
+        var photo = photoInput && photoInput.files && photoInput.files[0];
+        if (!photo) { finish(); return; }
+        var fail = function(m) {
+            $('#pn-rec-error').text(m || 'Could not process that image.').show();
+            $btn.prop('disabled', false).html('<i class="fas fa-paper-plane"></i> Submit Recommendation');
+        };
+        var attach = function(blob) {
+            try {
+                var dt = new DataTransfer();
+                dt.items.add(new File([blob], photo.name.replace(/\.[^.]*$/, '') + (blob.type === 'image/png' ? '.png' : '.jpg'), { type: blob.type || photo.type }));
+                photoInput.files = dt.files;
+            } catch (e) { fail('Your browser could not prepare that image.'); return; }
+            finish();
+        };
+        $btn.prop('disabled', true).text('Preparing photo…');
+        if (typeof window.resizeImageToLimit === 'function') {
+            window.resizeImageToLimit(photo, 950000, attach, function(m) { fail(m || 'Could not resize image.'); });
+        } else if (photo.size > 950000) {
+            fail('That image is too large (limit about 1 MB).');
+        } else {
+            finish();
+        }
     });
 
     // Character counter

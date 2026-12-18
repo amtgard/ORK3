@@ -396,6 +396,32 @@ class Controller_Player extends Controller
                         ]);
                         $this->request->clear('Player_profile');
                         if ($r['Status'] == 0) {
+                            // Optional photo. The recommendation is already saved, so a
+                            // photo failure is reported without undoing it. Viewer comes
+                            // from the session token inside the service; authz (author
+                            // only) is enforced there. Like the rest of this form, this
+                            // plain POST carries no CSRF token (the AJAX photo endpoints do).
+                            $photoErr = '';
+                            $upload = (isset($_FILES['Photo']) && is_array($_FILES['Photo'])) ? $_FILES['Photo'] : null;
+                            if ($upload !== null && ($upload['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE) {
+                                $recId = (int)($r['RecommendationsId'] ?? 0);
+                                if ($recId <= 0) {
+                                    $photoErr = 'could not find the new recommendation';
+                                } else {
+                                    $pr = $this->Award->award_photo_upload([
+                                        'Kind'    => 'rec',
+                                        'Id'      => $recId,
+                                        'Caption' => (string)($_POST['PhotoCaption'] ?? ''),
+                                    ], $upload, $this->session->token ?? '');
+                                    if ((int)($pr['Status'] ?? 1) !== 0) {
+                                        $photoErr = rtrim((string)($pr['Error'] ?? 'unknown error'), '.');
+                                    }
+                                }
+                            }
+                            if ($photoErr !== '') {
+                                header('Location: ' . UIR . "Player/profile/{$id}&rec_error=" . urlencode('Recommendation saved, but the photo could not be added: ' . $photoErr));
+                                exit;
+                            }
                             header('Location: ' . UIR . "Player/profile/{$id}");
                             exit;
                         } elseif ($r['Status'] == 5) {

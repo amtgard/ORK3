@@ -4792,7 +4792,11 @@ class Player extends Ork3
             $awardRec->monarchy_only = $monarchyOnly;
             $awardRec->save();
             $this->bust_player_award_recs_cache($request['MundaneId']);
-            return Success('Recommendation Added!');
+            // Additive key: existing consumers read Status/Error/Detail only.
+            // Lets the profile form attach an optional photo to the new row.
+            $added = Success('Recommendation Added!');
+            $added['RecommendationsId'] = (int)$awardRec->recommendations_id;
+            return $added;
         } else {
             return NoAuthorization();
         }

@@ -4306,7 +4306,7 @@ html[data-theme="dark"] #pn-qual-overlay input[type="date"] { accent-color: #63b
 		</div>
 		<div class="pn-modal-body">
 			<div class="pn-form-error" id="pn-rec-error"><?= $recError ?></div>
-			<form id="pn-recommend-form" method="post" action="<?= UIR ?>Player/profile/<?= $Player['MundaneId'] ?>/addrecommendation">
+			<form id="pn-recommend-form" method="post" action="<?= UIR ?>Player/profile/<?= $Player['MundaneId'] ?>/addrecommendation" enctype="multipart/form-data">
 				<div class="pn-rec-field">
 					<label for="pn-rec-award">Award <span class="required-indicator">*</span></label>
 					<select name="KingdomAwardId" id="pn-rec-award">
@@ -4333,6 +4333,12 @@ html[data-theme="dark"] #pn-qual-overlay input[type="date"] { accent-color: #63b
 					<label for="pn-rec-reason">Reason <span class="required-indicator">*</span></label>
 					<input type="text" name="Reason" id="pn-rec-reason" maxlength="400" placeholder="Why should this player receive this award?" />
 					<span class="pn-char-count" id="pn-rec-char-count">400 characters remaining</span>
+				</div>
+				<div class="pn-rec-field">
+					<label for="pn-rec-photo">Photo <span style="color:#a0aec0;font-weight:400">(optional)</span></label>
+					<input type="file" name="Photo" id="pn-rec-photo" accept="image/jpeg,image/png" />
+					<input type="text" name="PhotoCaption" id="pn-rec-photo-caption" maxlength="140" placeholder="Photo caption (optional)" style="margin-top:6px" />
+					<div class="mo-check-hint" style="padding-left:0">For example, a scroll or other work you are recommending them for. JPEG or PNG; large images are shrunk automatically.</div>
 				</div>
 				<div style="margin-top:12px">
 					<label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-weight:normal">
