@@ -23,7 +23,7 @@ phase needs a convention changed, it changes it here first, in its own commit, a
 | 2 | `2026-12-14-battle-game-library-phase-2-share-and-browse.md` | visibility, `visibleWhere`, share check, share link and `BattleGame/s/{slug}`, library tabs, search and filters, `BattleGameSuggest` (pure ranking), profanity, `noindex`, guide doc. **Release point.** | 1 |
 | 3 | `2026-12-14-battle-game-library-phase-3-copy-and-save.md` | copy with lineage and credit, saves and the Saved tab, sort by copies and saves, park and kingdom links and scope routes, print stylesheet | 2 |
 | 4 | `2026-12-14-battle-game-library-phase-4-moderation.md` | officer unshare and release, admin remove and restore, hold banner, activity history, admin "Removed" tab | 2 (3 recommended first) |
-| 11 | `2026-12-14-battle-game-library-phase-11-org-owned-games.md` | games kept by a park or kingdom (owner picker, officer edit, transfer, "Our games"), vendored DOMPurify | 1 to 8 |
+| 11 | `2026-12-14-battle-game-library-phase-11-org-owned-games.md` | games kept by a park or kingdom (owner picker, officer edit, transfer, "Our games"), vendored DOMPurify | 1 to 9 and the final pass (it edits files that phase 9 and the final pass create) |
 | 5 to 10 | written by the second planner, same naming (`…-phase-N-<slug>.md`) | fields and map editor (5), layouts (6), use at my field (7), suggestions and play log (8), creative additions (9, 10) | 5 needs 4; 6 needs 5; 7 needs 6; 8 needs 2; 9 needs 1 to 8 as each addition says |
 
 Phases run in order 1, 2, 3, 4. Each phase leaves the site working and its tests green. Do
@@ -1210,6 +1210,10 @@ staff.role 20, credit.role 16, mode 20, purpose 24, activity.action 16`.
 | D107 | Pitch refusal text | `BattleGamePitch::save` says "Only the game's keepers can change this." for an org game, "owner" for a player's | Officers are not owners |
 | D108 | Game page share panel | The radio list comes from `BattleGame::shareOptions` (the owner's own park and kingdom names for an org game, the caller's home for a player's) through `BattleGame::visibilityOptions` | One list for server and page |
 | D109 | Holds on park- and kingdom-kept fields | `holdLevelFor` is shared by games and fields, so D92 applies to fields too: a park officer cannot hold their own park's field at `park`, a kingdom officer not their own kingdom's at `kingdom`; the kingdom above (or `parent`, `admin`) still can. Player-kept fields keep every level. Found in review 11 (m-1): phase 11 changed this by side effect; it is kept on purpose and pinned by `BattleGameFieldTest::testOrgFieldOfficersCannotHoldTheirOwnField` | Same reasoning as D92: its own officers would hold and release their own base, and they already manage who sees it |
+| D110 | Transfer to "Me" | `transfer()` reads `player` with `owner_id` 0 as the caller, as create and copy already do (`resolveOwner`); any other player id is still refused | The page posts 0 for "Me (a personal game)"; requiring the uid made "take it back" fail from the page (review 11, I-1) |
+| D111 | Save under the lock | `save()` reads the whole game row `FOR UPDATE` and re-checks `status`, `canView` and `isPersonalOwner` on it before the INSERT | A transfer to the saver could commit between the first read and the lock and leave the new keeper a bookmark of their own game (review 11, m-2) |
+| D112 | Owner filter control | "Our games" draws a "Kept by" select (`name="owner"`, value `type:id`) when the viewer keeps games for more than one park or kingdom; with one org, or off the tab, only the hidden input of an already-set filter remains | Nothing on any page produced `owner=park:N` before (review 11, m-5; plan Task 9) |
+| D113 | `ownerRef` and legacy rows | A player row is "legacy" (owner is the author) only when `owner_id` is exactly 0, as `personalOwnerSql` reads it | The PHP and SQL rules disagreed on a negative id (review 11, n-1) |
 
 ## 9. Definition of done (each phase)
 
