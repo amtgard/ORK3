@@ -135,7 +135,18 @@ $tierLabel = ['great' => 'Great fit', 'fits' => 'Fits', 'stretch' => 'A stretch'
 <?php if (empty($RoutePath)) : ?>
 		<input type="hidden" name="scope" value="<?= $h($f['scope']) ?>">
 <?php endif; ?>
-<?php if (!empty($f['owner_type']) && (int) $f['owner_id'] > 0) : ?>
+<?php if ($f['scope'] === 'ours' && count($orgOwners) > 1) : ?>
+		<div class="bgl-field">
+			<label for="bgl-owner-filter">Kept by</label>
+			<select id="bgl-owner-filter" class="bgl-owner-select" name="owner">
+				<option value="">All my parks and kingdoms</option>
+<?php 	foreach ($orgOwners as $oo) :
+		$key = $oo['type'] . ':' . (int) $oo['id']; ?>
+				<option value="<?= $h($key) ?>"<?= $selected(!empty($f['owner_type']) ? $f['owner_type'] . ':' . (int) $f['owner_id'] : '', $key) ?>><?= $h($oo['label']) ?> (<?= $h($oo['type']) ?>)</option>
+<?php 	endforeach; ?>
+			</select>
+		</div>
+<?php elseif (!empty($f['owner_type']) && (int) $f['owner_id'] > 0) : ?>
 		<input type="hidden" name="owner" value="<?= $h($f['owner_type'] . ':' . (int) $f['owner_id']) ?>">
 <?php endif; ?>
 		<div class="bgl-filter-main">

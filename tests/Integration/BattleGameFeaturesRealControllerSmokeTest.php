@@ -868,6 +868,36 @@ final class BattleGameFeaturesRealControllerSmokeTest extends TestCase
         $this->assertSame(0, $this->wire($this->one('officer delete', 'BattleGameAjax/delete', $off, $writes['delete'][1])));
     }
 
+    /** Review 11, m-5: "Our games" has an owner select when the viewer keeps games for more than one park or kingdom. */
+    public function testOurGamesOffersAnOwnerSelectForSeveralOrgs(): void
+    {
+        if (!BattleGame::orgGamesEnabled()) {
+            $this->markTestSkipped('BGL_ORG_OFF: no Our games tab.');
+        }
+        $o = $this->o;
+        $two = $this->player('twoparks', $o['XP'], $o['X']);
+        $this->officer($two, 'park', $o['A']);
+        $this->officer($two, 'park', $o['A2']);
+        $this->tokens[$two] = $this->makeSession($two, 3600);
+        $r = $this->runCases([['label' => 'two orgs ours', 'route' => 'BattleGame/index', 'uid' => $two, 'get' => ['scope' => 'ours'], 'view' => true]], false)[0];
+        $this->assertSame('', $this->problems($r, 'page'), 'two orgs ours');
+        $this->assertMatchesRegularExpression('/<select id="bgl-owner-filter"[^>]*name="owner"/', (string) $r['body']);
+        $this->assertStringContainsString('<option value="">All my parks and kingdoms</option>', (string) $r['body']);
+        $this->assertStringContainsString('<option value="park:' . $o['A'] . '">', (string) $r['body']);
+        $this->assertStringContainsString('<option value="park:' . $o['A2'] . '">', (string) $r['body']);
+        // A chosen org is preselected, and no hidden duplicate of the filter is drawn.
+        $f = $this->runCases([['label' => 'two orgs filtered', 'route' => 'BattleGame/index', 'uid' => $two, 'get' => ['scope' => 'ours', 'owner' => 'park:' . $o['A2']], 'view' => true]], false)[0];
+        $this->assertStringContainsString('<option value="park:' . $o['A2'] . '" selected>', (string) $f['body']);
+        $this->assertStringNotContainsString('<input type="hidden" name="owner"', (string) $f['body']);
+        $all = $this->runCases([['label' => 'two orgs all', 'route' => 'BattleGame/index', 'uid' => $two, 'get' => ['scope' => 'ours', 'owner' => ''], 'view' => true]], false)[0];
+        $this->assertSame('', $this->problems($all, 'page'), 'the empty choice (what the select submits) is the whole tab');
+        $this->assertStringContainsString('id="bgl-owner-filter"', (string) $all['body']);
+        // One org only: no select (nothing to choose between).
+        $one = $this->runCases([['label' => 'one org ours', 'route' => 'BattleGame/index', 'uid' => $o['parkOfficer'], 'get' => ['scope' => 'ours'], 'view' => true]], false)[0];
+        $this->assertSame('', $this->problems($one, 'page'), 'one org ours');
+        $this->assertStringNotContainsString('id="bgl-owner-filter"', (string) $one['body']);
+    }
+
     public function testOrgGamesSwitchedOffThroughTheRealControllers(): void
     {
         $o = $this->o;
