@@ -15,7 +15,7 @@ For the owner, on return. Branch `feature/battle-game-library`. Nothing here is 
 - First merge: the core library plus CA-01 card, CA-02 rules summary, CA-10 export, CA-04 runner and CA-05 game-day plan. All ten additions still ship off in `config.dist.php`; the first merge decides which you switch on.
 - Thresholds (70% fit, stretch `max(2, 15%)`, 14 and 42 day windows, 50 ft spawn spacing) are kept; tune after real use.
 - Phase 10 later ideas (CA-11 to CA-31) are left unbuilt. The AmtWiki research is left as it is. No pull request is open.
-- Games may be kept by a player, a park or a kingdom (officer edit, transfer): **phase 11, built** (README D89 to D108).
+- Games may be kept by a player, a park or a kingdom (officer edit, transfer): **phase 11, built** (README D89 to D113).
 - DOMPurify is **vendored** (3.5.1, `orkui/template/default/script/js/dompurify/`, verified against the npm hashes).
 
 ## 1. In one minute
@@ -23,11 +23,11 @@ For the owner, on return. Branch `feature/battle-game-library`. Nothing here is 
 - The library is built through phase 9 (wave A of the creative additions) plus phase 11 (games kept by a park or kingdom). Phase 10 is only an outline and was not built.
 - The core library (phases 1 to 8) is on whenever `BGL_ENABLED` is on. The ten creative additions (CA-01 to CA-10) ship **off** in `config.dist.php`; switch each on by adding its `define('BGL_CA_X', true);` line to `config.php`.
 - A late review found one blocker: every creative Ajax action fataled on a real server because a controller never loaded its model. It is fixed, and a new test now runs every battle game route and action through the real constructors in child processes, with a real `ork_session` token for signed-in viewers, authorization checks per action (signed out 5, no or wrong token 3, read-only actions write nothing) and a run with the library off (`BGL_LIB_OFF=1`). The whole-feature review (`...-review-final.md`) found no blocker; its two important findings are fixed.
-- Not verified by me, because they need the docker stack, production data or your eyes: the Playwright specs (three of them), a real `php8.1` run (production is PHP 8.1, tests ran on 8.3; a scan for 8.2+ only constructs passes), the DOMPurify CDN load (the game page now reads fine without it, see section 6.5), the production `EXPLAIN`, the migrations on the docker databases, caster class names against real `ork_class` rows, dark theme and 390px by eye, toolbar icons with Font Awesome.
+- Not verified by me, because they need the docker stack, production data or your eyes: the Playwright specs (three of them), a real `php8.1` run (production is PHP 8.1, tests ran on 8.3; a scan for 8.2+ only constructs passes), the production `EXPLAIN`, the migrations on the docker databases, caster class names against real `ork_class` rows, dark theme and 390px by eye, toolbar icons with Font Awesome.
 
 ## 2. What is built, per phase
 
-Base is `c43192f` (merge-base with `origin/master`); the branch has 118 commits since (`c43192f..HEAD`; 22 are the final pass and the last pass, `dda4d2b^..HEAD`). Commit boundaries below are first to last commit of each phase (`git log <first>^..<last>`).
+Base is `c43192f` (merge-base with `origin/master`); the branch has 142 commits since (`c43192f..HEAD`; 24 are the final pass and the last pass, `dda4d2b^..598f3c88^`, and 22 are phase 11 with its review and review fixes, `598f3c88^..HEAD`). Commit boundaries below are first to last commit of each phase (`git log <first>^..<last>`).
 
 | Phase | What it gives you | Commits |
 |---|---|---|
@@ -40,9 +40,10 @@ Base is `c43192f` (merge-base with `origin/master`); the branch has 118 commits 
 | 7 Use at my field | Fit check of a game's layouts against one of your fields, and adopt a layout onto it. | `14c6e91` to `7945bbd` |
 | 8 Suggestions | "Battle games for today" panel on the attendance page (headcount, class mix, recency), the play log ("We played this"). | `0693047` to `0f729a0` |
 | 9 Creative wave A | The frame (flags, slots, shared controllers) and CA-01 card, CA-02 pitch, CA-03 surprise me, CA-04 runner, CA-05 game-day plan, CA-06 collections, CA-07 feedback, CA-08 design hints, CA-09 park prop kit, CA-10 export. | `9420ada` to `c8162b6` |
-| Final pass and last pass | Review blocker B1, the real-constructor smoke harness, the fixes in section 8, and the whole-feature review's fixes (I-A, I-B, m-1 to m-5, nits; build-notes "Last pass"). | `dda4d2b` to HEAD |
+| Final pass and last pass | Review blocker B1, the real-constructor smoke harness, the fixes in section 8, and the whole-feature review's fixes (I-A, I-B, m-1 to m-5, nits; build-notes "Last pass"). | `dda4d2b^..598f3c88^` (24) |
+| 11 Org-owned games | Games kept by a park or kingdom: owner picker, officer edit, transfer (including back to yourself), \"Our games\" with an owner filter, hold rules, vendored DOMPurify, migration 11. Reviewed twice (review 11 and its fixes). | `598f3c88^..HEAD` (22, with the review and its fixes) |
 
-Per-phase review findings and what was done about them are in `...-review-phase-*.md` and `...-build-notes.md`. Every deviation from the spec has a row (D1 to D84) in the README.
+Per-phase review findings and what was done about them are in `...-review-phase-*.md` and `...-build-notes.md`. Every deviation from the spec has a row (D1 to D113) in the README.
 
 ## 3. Run it locally
 
@@ -140,12 +141,12 @@ Other defaults chosen during the build (see the D rows): plan items and collecti
 
 ## 9. The unit-suite baseline
 
-`--testsuite unit` shows **6 errors and 34 failures** in the last run on this branch (2530 tests, 14 skipped), identical to the base commit `33714e6` on the same database, and **none of them battle game tests**. The failure count depends on the seed data of the local database (an earlier run on a differently seeded database showed 23 failures, and the build-notes recorded 35 at base); state it as "identical to base", not as a fixed number. The classes in the last run: (`AbbreviationUniqueTest`, `AdminDashboardTrendStatsTest`, `AttendanceDatesTest`, `AuthorizationWhoAmITest`, `AuthorizeClientLabelTest`, `AwardOptionGroupsTest`, `EventEmbedTest`, `ModelEventMergeSeamTest`, `ModelPlayerCacheTest`, `PlayerScrollRecipientsTest`, `QualTestScoreTest`, `ScrollExcludedAwardsTest`, `ScrolleryPrintDecisionTest`, `ServerHealthStatsTest`, `SessionCapTest`, `SurveyResultsPairwiseTableCssTest`). The build-notes ("Unit suite drift") compare the whole unit suite against the base commit `33714e6` in a scratch worktree on the same local database: the base had 6 errors and 35 failures and this branch's failing names were a subset of the base's. They fail for lack of seed data in the schema-only local database (no class rows, no award catalogue, no login accounts) and one file-mtime test, so the count moves with what the local database holds. The battle game filter (`--filter 'BattleGame|AttendanceParkLazy'`) is clean in both directories, with the additions on and off.
+`--testsuite unit` is a **known baseline of 6 errors and 34 failures** (2530 tests, 14 skipped). It is the same after the review 11 fixes as before them, matches the base commit `33714e6` on the same database, and **none of the failures is a battle game test**. The failure count depends on the seed data of the local database (an earlier run on a differently seeded database showed 23 failures, and the build-notes recorded 35 at base); state it as "identical to base", not as a fixed number. The classes in the last run: (`AbbreviationUniqueTest`, `AdminDashboardTrendStatsTest`, `AttendanceDatesTest`, `AuthorizationWhoAmITest`, `AuthorizeClientLabelTest`, `AwardOptionGroupsTest`, `EventEmbedTest`, `ModelEventMergeSeamTest`, `ModelPlayerCacheTest`, `PlayerScrollRecipientsTest`, `QualTestScoreTest`, `ScrollExcludedAwardsTest`, `ScrolleryPrintDecisionTest`, `ServerHealthStatsTest`, `SessionCapTest`, `SurveyResultsPairwiseTableCssTest`). The build-notes ("Unit suite drift") compare the whole unit suite against the base commit `33714e6` in a scratch worktree on the same local database: the base had 6 errors and 35 failures and this branch's failing names were a subset of the base's. They fail for lack of seed data in the schema-only local database (no class rows, no award catalogue, no login accounts) and one file-mtime test, so the count moves with what the local database holds. The battle game filter (`--filter 'BattleGame|AttendanceParkLazy'`) is clean in both directories, with the additions on and off.
 
 ## 10. Test counts at hand-off
 
-- Unit, `--filter 'BattleGame|AttendanceParkLazy'`: 907 tests, OK (the same with `BGL_CA_OFF=1` and `BGL_ORG_OFF=1`).
-- Integration, same filter: 487 tests, OK with the additions on, with `BGL_CA_OFF=1` and with `BGL_ORG_OFF=1` (32 org write tests skip themselves there) (the smoke class has 13 tests and takes about two minutes per run; run the on and off passes one after the other, not at the same time, because they share `ork_test`).
+- Unit, `--filter 'BattleGame|AttendanceParkLazy'`: 907 tests, OK (the same with `BGL_CA_OFF=1` and `BGL_ORG_OFF=1`; the review 11 fixes added unit assertions to existing tests, not new tests).
+- Integration, same filter: 493 tests, OK with the additions on (1 skipped), with `BGL_CA_OFF=1` (1 skipped) and with `BGL_ORG_OFF=1` (36 skipped: the org write tests skip themselves there) (the smoke class has 18 tests and takes about two minutes per run; run the on and off passes one after the other, not at the same time, because they share `ork_test`).
 - `npm run test:js`: 704 pass, 0 fail (two of them drive headless Chrome with the CDN blocked; they are skipped when Chrome is not installed).
 - `--testsuite unit`: 2530 tests, 6 errors, 34 failures, 14 skipped, identical to base and none battle game (section 9).
 - Headless Chrome (Chrome with Playwright against `php -S` serving the repo with `ENVIRONMENT=TEST`): the card "Played as" and "Layout" forms and the runner "Mode" form were submitted and each landed back on its own page with the chosen option in the query string.
@@ -154,7 +155,7 @@ Other defaults chosen during the build (see the D rows): plan items and collecti
 
 ## 11. How to split this into reviewable PRs
 
-The branch is one stack of 118 commits (310 files, about +68,600 lines against `33714e6`: about 33,500 are tests, 16,000 of those JSON fixtures; about 31,800 product code). Do not hand-review the generated JSON fixtures (`catalog.json` is produced by `tools/battlegame/dump-map-catalog.php`). The reviewer's suggestion, as stacked PRs, each branched from the previous one (ranges are `git log <first>^..<last>` and include the review-fix commits between them):
+The branch is one stack of 142 commits (330 files, about +75,300 lines against `33714e6`: about 36,400 are in `tests/`, 16,000 of those JSON fixtures; the rest is product code, templates, scripts and documents). Do not hand-review the generated JSON fixtures (`catalog.json` is produced by `tools/battlegame/dump-map-catalog.php`). The reviewer's suggestion, as stacked PRs, each branched from the previous one (ranges are `git log <first>^..<last>` and include the review-fix commits between them):
 
 | PR | Contents | Commits |
 |---|---|---|
@@ -163,9 +164,9 @@ The branch is one stack of 118 commits (310 files, about +68,600 lines against `
 | 2 | Phases 5 to 7: field bases, layouts, fit, and the map editor (the riskiest UI), migrations 2 to 4 | `4e33938^..7945bbd` (36) |
 | 3 | Phase 8: suggestions panel on attendance and the play log, migration 5 | `0693047^..0f729a0` (11) |
 | 4 | Wave A (CA-01 to CA-10), all off by default, migrations 6 to 10. Bring it back addition by addition if you prefer: start with the card (CA-01) and export (CA-10), which have no tables | `9420ada^..c8162b6` (12) |
-| 6 | Phase 11: games kept by a park or kingdom (migration 11, transfer, "Our games"), vendored DOMPurify, documents. Touches the game class, both controllers and the game templates, so land it after PR 1 and 2 (or squash it into the PRs it touches) | `ceaf8199^..HEAD` and the five phase 11 commits before it (`598f3c88` first) |
-| 5 | Final pass and last pass: B1, the smoke harness, review fixes, hand-off. Fixes in it touch earlier phases, so either squash them into the PR they belong to, or land them with PR 4 | `dda4d2b^..HEAD` (22) |
+| 5 | Final pass and last pass: B1, the smoke harness, review fixes, hand-off. Fixes in it touch earlier phases, so either squash them into the PR they belong to, or land them with PR 4. **Depends on PR 4** (it fixes code PR 4 adds) | `dda4d2b^..598f3c88^` (24) |
+| 6 | Phase 11: games kept by a park or kingdom (migration 11, transfer, "Our games"), vendored DOMPurify, documents, its review and review fixes. It edits files that PR 4 and PR 5 create (`BattleGameFeaturesRealControllerSmokeTest.php` from PR 5; `class.BattleGameCollection.php`, `class.BattleGamePitch.php` and the `BattleGameFeatures*` tests from PR 4), so it **lands after PR 4 and PR 5** (or squash it into the PRs it touches). It needs migration 11 before the deploy (section 4) | `598f3c88^..HEAD` (22) |
 
-**First merge (owner decision):** PRs 1 to 3, then from PR 4 only CA-01 (card), CA-02 (rules summary), CA-10 (export), CA-04 (runner) and CA-05 (game-day plan), with PR 6. Keep every addition off in `config.dist.php` until you switch it on. A few review-document commits sit between the ranges. The phase boundaries are the ones in section 2. Phase 10 is an outline only and can stay out. I have not split the branch; this is a suggestion.
+**First merge (owner decision):** PRs 1 to 3, then from PR 4 only CA-01 (card), CA-02 (rules summary), CA-10 (export), CA-04 (runner) and CA-05 (game-day plan), with PR 5 (the blocker fix and the smoke harness) and PR 6 (in that order: 4, 5, 6). Keep every addition off in `config.dist.php` until you switch it on. A few review-document commits sit between the ranges (for example `c77ad174`, between PR 4 and PR 5). PR 5 ends at `598f3c88^` and PR 6 starts after it, so the ranges do not overlap. The phase boundaries are the ones in section 2. Phase 10 is an outline only and can stay out. I have not split the branch; this is a suggestion.
 
 **I did NOT change the `BGL_ENABLED` default.** `config.dist.php` still has `define('BGL_ENABLED', true);`; with production's `config.php` having no such line, merging PR 1 (or the whole branch) switches the library on. See the launch warning at the top and decide before merging anything.
