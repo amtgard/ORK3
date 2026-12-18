@@ -551,6 +551,28 @@ final class BattleGameFieldTest extends TestCase
         $this->notFound($bg()->activity($id, $this->o['aMate'], 'field'));
     }
 
+    /** Review 11, m-1 / README D109: holds on org-kept fields follow D92, as holds on games do. */
+    public function testOrgFieldOfficersCannotHoldTheirOwnField(): void
+    {
+        $bg = new BattleGame();
+        $o  = $this->o;
+        // A park-kept field shared with the park: its own officer is refused (they manage it, they simply change who sees it).
+        $pf = $this->fieldRowInsert($o['parkOfficer'], ['owner_type' => 'park', 'owner_id' => $o['A'], 'visibility' => 'park', 'scope_park_id' => $o['A'], 'scope_kingdom_id' => $o['K']]);
+        $this->assertSame(3, $bg->unshare($pf, $o['parkOfficer'], 'Own park', 'field')['Status']);
+        $this->assertFalse($this->f()->get($pf, $o['parkOfficer'])['Field']['can_unshare']);
+        $this->assertNull($this->fieldRow($pf)['hold_by'], 'nothing changed');
+        // The kingdom above may hold it, at kingdom level.
+        $this->assertTrue($this->f()->get($pf, $o['kingOfficer'])['Field']['can_unshare']);
+        $this->assertSame(0, $bg->unshare($pf, $o['kingOfficer'], 'Kingdom policy', 'field')['Status']);
+        $this->assertSame('kingdom', $this->fieldRow($pf)['hold_level']);
+        // A kingdom-kept field shared with the kingdom: its kingdom officer is refused too.
+        $kf = $this->fieldRowInsert($o['kingOfficer'], ['owner_type' => 'kingdom', 'owner_id' => $o['K'], 'visibility' => 'kingdom', 'scope_park_id' => 0, 'scope_kingdom_id' => $o['K']]);
+        $this->assertSame(3, $bg->unshare($kf, $o['kingOfficer'], 'Own kingdom', 'field')['Status']);
+        $this->assertNull($this->fieldRow($kf)['hold_by']);
+        // A player-kept field keeps every level (unchanged).
+        $this->assertSame(0, $bg->unshare($this->shared(), $o['parkOfficer'], 'Not for the park', 'field')['Status']);
+    }
+
     /** Review m1: a park officer who can read a field held at kingdom level is refused, not told it is missing. */
     public function testReleaseTellsAVisibleManagerWhyNotAndStaysNotFoundForOthers(): void
     {

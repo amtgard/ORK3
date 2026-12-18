@@ -1209,6 +1209,7 @@ staff.role 20, credit.role 16, mode 20, purpose 24, activity.action 16`.
 | D106 | `BGL_ORG_OFF=1` test runs | `BattleGameOrgOwnedTest` skips itself except `testSwitchedOffRefusesOrgWritesButKeepsTheRules`; the Ajax and smoke classes skip the org write tests; `BGL_LIB_OFF=1` is not a whole-suite switch (it turns the whole library off, so only the smoke class's child processes use it) | An off switch is tested by what it refuses, not by running the on tests with it off |
 | D107 | Pitch refusal text | `BattleGamePitch::save` says "Only the game's keepers can change this." for an org game, "owner" for a player's | Officers are not owners |
 | D108 | Game page share panel | The radio list comes from `BattleGame::shareOptions` (the owner's own park and kingdom names for an org game, the caller's home for a player's) through `BattleGame::visibilityOptions` | One list for server and page |
+| D109 | Holds on park- and kingdom-kept fields | `holdLevelFor` is shared by games and fields, so D92 applies to fields too: a park officer cannot hold their own park's field at `park`, a kingdom officer not their own kingdom's at `kingdom`; the kingdom above (or `parent`, `admin`) still can. Player-kept fields keep every level. Found in review 11 (m-1): phase 11 changed this by side effect; it is kept on purpose and pinned by `BattleGameFieldTest::testOrgFieldOfficersCannotHoldTheirOwnField` | Same reasoning as D92: its own officers would hold and release their own base, and they already manage who sees it |
 
 ## 9. Definition of done (each phase)
 
