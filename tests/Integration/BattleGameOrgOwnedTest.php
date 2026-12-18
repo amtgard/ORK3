@@ -509,4 +509,233 @@ final class BattleGameOrgOwnedTest extends TestCase
         $this->assertSame('Only you', $bg->scopeLabel(['visibility' => 'private']));
         $this->assertSame('Everyone', $bg->scopeLabel(['visibility' => 'public', 'owner_type' => 'park', 'owner_id' => $o['A']]));
     }
+
+    // ------------------------------------------------------------------ Task 6: transfer
+
+    private function transfer(int $id, int $uid, string $type, int $ownerId): array
+    {
+        return $this->bg()->transfer($id, $uid, $type, $ownerId);
+    }
+
+    private function logCount(int $id, string $action): int
+    {
+        return (int) $this->scalar("SELECT COUNT(*) FROM ork_battlegame_activity WHERE subject_type = 'game' AND subject_id = $id AND action = '$action'");
+    }
+
+    public function testTransferPlayerToParkAndTheAuthorLosesAccessWithTheOffice(): void
+    {
+        $o = $this->o;
+        $id = $this->gameOf($this->make($o['OA'], 'player', 0));
+        $r = $this->transfer($id, $o['OA'], 'park', $o['A']);
+        $this->assertSame(0, $r['Status'], json_encode($r));
+        $this->assertSame('park', $r['Owner']['type']);
+        $row = $this->gameRow($id);
+        $this->assertSame(['park', $o['A']], [$row['owner_type'], (int) $row['owner_id']]);
+        $this->assertSame($o['OA'], (int) $row['owner_mundane_id'], 'the author never changes');
+        $this->assertSame("player #{$o['OA']} -> park #{$o['A']}", $this->scalar("SELECT detail FROM ork_battlegame_activity WHERE subject_id = $id AND action = 'transfer'"));
+        $this->assertSame(0, $this->bg()->get($id, $o['OA'])['Status'], 'still an officer: still manages');
+        $this->assertSame(0, $this->bg()->get($id, $o['OK'])['Status']);
+        // The author steps down: a fresh viewer, no office.
+        $this->pdo->exec("DELETE FROM ork_authorization WHERE mundane_id = {$o['OA']}");
+        $bg = $this->bg();
+        $this->assertSame(['Status' => 1, 'Error' => 'Battle game not found.'], $bg->get($id, $o['OA']));
+        $this->assertSame(['Status' => 1, 'Error' => 'Battle game not found.'], $bg->update($id, $o['OA'], ['core' => ['title' => 'x']], 1));
+        $this->assertSame(['Status' => 1, 'Error' => 'Battle game not found.'], $bg->setVisibility($id, $o['OA'], 'public'));
+        $this->assertSame(['Status' => 1, 'Error' => 'Battle game not found.'], $bg->transfer($id, $o['OA'], 'player', $o['OA']));
+        $this->assertSame(['Status' => 1, 'Error' => 'Battle game not found.'], $bg->delete($id, $o['OA']));
+        $this->assertNotContains($id, array_column($bg->listMine($o['OA'])['Rows'], 'id'));
+        $this->assertSame(0, $this->bg()->get($id, $o['OK'])['Status']);
+    }
+
+    public function testTransferParkToPlayerTakesTheGameOverAndDropsTheSave(): void
+    {
+        $o = $this->o;
+        $id = $this->completeOrgGame('park', $o['A'], $o['Au'], [], ['visibility' => 'public', 'scope_park_id' => $o['A'], 'scope_kingdom_id' => $o['K']]);
+        $this->assertSame(0, $this->bg()->save($id, $o['OK'])['Status'], 'officers may save their org\'s games (D94)');
+        $this->assertSame(0, $this->bg()->save($id, $o['Mem'])['Status']);
+        $this->assertSame(2, (int) $this->gameRow($id)['save_count']);
+        $r = $this->transfer($id, $o['OK'], 'player', $o['OK']);
+        $this->assertSame(0, $r['Status'], json_encode($r));
+        $row = $this->gameRow($id);
+        $this->assertSame(['player', $o['OK']], [$row['owner_type'], (int) $row['owner_id']]);
+        $this->assertSame($o['Au'], (int) $row['owner_mundane_id']);
+        $this->assertSame(1, (int) $row['save_count'], 'the new keeper\'s own bookmark is gone');
+        $this->assertSame(0, (int) $this->scalar("SELECT COUNT(*) FROM ork_battlegame_save WHERE battlegame_id = $id AND mundane_id = {$o['OK']}"));
+        // A shared (public) game takes the new owner's home as scope: OK lives in XP / X.
+        $this->assertSame([$o['XP'], $o['X']], [(int) $row['scope_park_id'], (int) $row['scope_kingdom_id']]);
+        $this->assertTrue($this->bg()->get($id, $o['OK'])['Game']['can_edit']);
+        // Officers of the park no longer manage it; it is public so they still read it.
+        $this->assertFalse($this->bg()->get($id, $o['OA'])['Game']['can_edit']);
+        $this->assertSame(3, $this->bg()->update($id, $o['OA'], ['core' => ['title' => 'x']], 1)['Status']);
+    }
+
+    public function testTransferParkToKingdomForcesAKingdomShare(): void
+    {
+        $o = $this->o;
+        $id = $this->completeOrgGame('park', $o['A'], $o['Au'], [], ['visibility' => 'park', 'scope_park_id' => $o['A'], 'scope_kingdom_id' => $o['K']]);
+        $r = $this->transfer($id, $o['OK'], 'kingdom', $o['K']);
+        $this->assertSame(0, $r['Status'], json_encode($r));
+        $this->assertSame('kingdom', $r['Visibility']);
+        $row = $this->gameRow($id);
+        $this->assertSame(['kingdom', $o['K'], 'kingdom', 0, $o['K']], [$row['owner_type'], (int) $row['owner_id'], $row['visibility'], (int) $row['scope_park_id'], (int) $row['scope_kingdom_id']]);
+        $this->assertSame(1, $this->logCount($id, 'transfer'));
+        $this->assertSame('park -> kingdom', $this->scalar("SELECT detail FROM ork_battlegame_activity WHERE subject_id = $id AND action = 'visibility'"));
+        // OA (park officer) no longer manages it.
+        $this->assertFalse($this->bg()->get($id, $o['OA'])['Game']['can_edit']);
+    }
+
+    public function testTransferParkToParkAndWhatTheActorMayDo(): void
+    {
+        $o = $this->o;
+        $id = $this->gameOf($this->make($o['OA'], 'park', $o['A']));
+        $this->assertSame(0, $this->transfer($id, $o['OK'], 'park', $o['A2'])['Status']);
+        $row = $this->gameRow($id);
+        $this->assertSame([$o['A2'], 'private', 0], [(int) $row['owner_id'], $row['visibility'], (int) $row['scope_park_id']]);
+        // OA no longer sees it at all (private, moved to a park they do not manage).
+        $this->assertSame(1, $this->bg()->get($id, $o['OA'])['Status']);
+        // OA cannot move a park game to the kingdom (not a target), nor to another park.
+        $id2 = $this->gameOf($this->make($o['OA'], 'park', $o['A']));
+        $r = $this->transfer($id2, $o['OA'], 'kingdom', $o['K']);
+        $this->assertSame([3, "You can't move games to that kingdom."], [$r['Status'], $r['Error']]);
+        $r = $this->transfer($id2, $o['OA'], 'park', $o['A2']);
+        $this->assertSame([3, "You can't move games to that park."], [$r['Status'], $r['Error']]);
+        // No hand-over to someone else.
+        $r = $this->transfer($id2, $o['OA'], 'player', $o['Mem']);
+        $this->assertSame([3, 'You can only take a game over yourself.'], [$r['Status'], $r['Error']]);
+        // Player to another player: never.
+        $pid = $this->gameOf($this->make($o['Au'], 'player', 0));
+        $r = $this->transfer($pid, $o['Au'], 'player', $o['Mem']);
+        $this->assertSame(3, $r['Status']);
+        // Same owner, bad type.
+        $r = $this->transfer($id2, $o['OA'], 'park', $o['A']);
+        $this->assertSame([1, 'It already belongs there.'], [$r['Status'], $r['Error']]);
+        $r = $this->transfer($pid, $o['Au'], 'player', $o['Au']);
+        $this->assertSame([1, 'It already belongs there.'], [$r['Status'], $r['Error']]);
+        $r = $this->transfer($id2, $o['OA'], 'planet', 1);
+        $this->assertSame([1, 'Pick who should keep this game.'], [$r['Status'], $r['Error']]);
+        // A retired park is not a target.
+        $this->assertSame(3, $this->transfer($id2, $o['OK'], 'park', $o['R'])['Status']);
+    }
+
+    public function testTransferRefusals(): void
+    {
+        $o = $this->o;
+        $id = $this->completeOrgGame('park', $o['A'], $o['Au'], [], ['visibility' => 'park', 'scope_park_id' => $o['A'], 'scope_kingdom_id' => $o['K']]);
+        // Not viewable: not found. Viewable but not a manager: 3. Read-only manager: 3.
+        $this->assertSame(['Status' => 1, 'Error' => 'Battle game not found.'], $this->transfer($id, $o['OX'], 'player', $o['OX']));
+        $this->assertSame(['Status' => 1, 'Error' => 'Battle game not found.'], $this->transfer($id, 0, 'player', 0));
+        $r = $this->transfer($id, $o['Mem'], 'player', $o['Mem']);
+        $this->assertSame([3, "You can't move this game."], [$r['Status'], $r['Error']]);
+        $r = $this->transfer($id, $o['RO'], 'player', $o['RO']);
+        $this->assertSame([3, "You can't move this game."], [$r['Status'], $r['Error']]);
+        $this->assertSame(1, $this->transfer(999999999, $o['OK'], 'player', $o['OK'])['Status']);
+        // A held game cannot change hands.
+        $this->assertSame(0, $this->bg()->unshare($id, $o['OK'], 'BGLTEST reason')['Status']);
+        $r = $this->transfer($id, $o['OK'], 'player', $o['OK']);
+        $this->assertSame([3, "This game is on hold. It can't change hands until the hold is released."], [$r['Status'], $r['Error']]);
+        $this->assertSame('park', $this->gameRow($id)['owner_type']);
+        // Deleted games: an admin may read them, nobody moves them.
+        $d = $this->orgGame('park', $o['A'], $o['Au'], [], ['status' => 'deleted']);
+        $this->assertSame(3, $this->transfer($d, $o['Adm'], 'player', $o['Adm'])['Status']);
+    }
+
+    public function testTransferTargetOverItsCap(): void
+    {
+        $o = $this->o;
+        $old = date('Y-m-d H:i:s', time() - 90000);
+        $this->pdo->exec(
+            "INSERT INTO ork_battlegame (owner_mundane_id, owner_type, owner_id, title, created_at, updated_at)
+             SELECT {$o['Au']}, 'park', {$o['A2']}, CONCAT('BGLTEST bulk ', seq), '$old', '$old' FROM seq_1_to_500"
+        );
+        $id = $this->gameOf($this->make($o['OK'], 'park', $o['A']));
+        $r = $this->transfer($id, $o['OK'], 'park', $o['A2']);
+        $this->assertSame([1, 'That park has 500 battle games already. Delete one to add another.'], [$r['Status'], $r['Error']]);
+        $this->assertSame($o['A'], (int) $this->gameRow($id)['owner_id']);
+        $this->pdo->exec("INSERT INTO ork_battlegame (owner_mundane_id, owner_type, owner_id, title, created_at, updated_at)
+             SELECT {$o['OK']}, 'player', {$o['OK']}, CONCAT('BGLTEST own ', seq), '$old', '$old' FROM seq_1_to_300");
+        $r = $this->transfer($id, $o['OK'], 'player', $o['OK']);
+        $this->assertSame([1, 'You have reached the limit of 300 battle games. Delete one to add another.'], [$r['Status'], $r['Error']]);
+    }
+
+    public function testTransferToAPlayerNeedsTheHomeTheVisibilityNeeds(): void
+    {
+        $o = $this->o;
+        $homeless = $this->player('homeless', 0, 0);
+        $this->officer($homeless, 'park', $o['A']);
+        $id = $this->completeOrgGame('park', $o['A'], $o['Au'], [], ['visibility' => 'park', 'scope_park_id' => $o['A'], 'scope_kingdom_id' => $o['K']]);
+        $r = $this->transfer($id, $homeless, 'player', $homeless);
+        $this->assertSame([1, 'You need a home park to keep this game shared with a park. Change who can see it first.'], [$r['Status'], $r['Error']]);
+        $this->assertSame('park', $this->gameRow($id)['owner_type']);
+        // A private one needs no home.
+        $p = $this->gameOf($this->make($homeless, 'park', $o['A']));
+        $this->assertSame(0, $this->transfer($p, $homeless, 'player', $homeless)['Status']);
+        $this->assertSame([0, 0], [(int) $this->gameRow($p)['scope_park_id'], (int) $this->gameRow($p)['scope_kingdom_id']]);
+    }
+
+    public function testTransferKeepsLineageCreditsLinkAndCounts(): void
+    {
+        $o = $this->o;
+        $src = $this->completeOrgGame('park', $o['A'], $o['OA'], ['title' => 'BGLTEST lineage'], ['visibility' => 'public']);
+        $this->assertSame(0, $this->bg()->setShareLink($src, $o['OA'], 'on')['Status']);
+        $copy = $this->bg()->copy($src, $o['Mem']);
+        $this->assertSame(0, $copy['Status'], json_encode($copy));
+        $this->trackGame($copy['Id']);
+        $this->child('credits', $src, ['role' => 'editor', 'person_name' => 'BGLTEST credit']);
+        $before = $this->gameRow($src);
+        $this->assertSame(0, $this->transfer($src, $o['OK'], 'kingdom', $o['K'])['Status']);
+        $after = $this->gameRow($src);
+        foreach (['parent_id', 'root_id', 'copy_count', 'save_count', 'share_slug', 'published_at', 'updated_at', 'created_at', 'rev', 'owner_mundane_id', 'updated_by'] as $col) {
+            $this->assertSame($before[$col], $after[$col], $col);
+        }
+        $this->assertSame(1, (int) $after['copy_count']);
+        $this->assertSame(1, (int) $this->scalar("SELECT COUNT(*) FROM ork_battlegame_credit WHERE battlegame_id = $src"));
+        $kName = (string) $this->scalar("SELECT name FROM ork_kingdom WHERE kingdom_id = {$o['K']}");
+        $g = $this->bg()->get($copy['Id'], $o['Mem'])['Game'];
+        $this->assertSame('Copied from “BGLTEST lineage” by ' . $kName, $g['credit']['text']);
+        // The copy's own owner and a layout move with the game: a layout row of the source stays linked to it.
+        $this->assertSame($o['Mem'], (int) $this->gameRow($copy['Id'])['owner_id']);
+    }
+
+    public function testTransferHistoryHasToLabel(): void
+    {
+        $o = $this->o;
+        $id = $this->gameOf($this->make($o['OK'], 'park', $o['A']));
+        $this->assertSame(0, $this->transfer($id, $o['OK'], 'kingdom', $o['K'])['Status']);
+        $rows = $this->bg()->activity($id, $o['OK'])['Rows'];
+        $kName = (string) $this->scalar("SELECT name FROM ork_kingdom WHERE kingdom_id = {$o['K']}");
+        $t = null;
+        foreach ($rows as $r) {
+            if ($r['action'] === 'transfer') {
+                $t = $r;
+            }
+        }
+        $this->assertNotNull($t);
+        $this->assertSame($kName, $t['to_label']);
+        $this->assertArrayNotHasKey('to_label', array_values(array_filter($rows, static fn($r) => $r['action'] === 'create'))[0]);
+        // A keeper that no longer exists reads null.
+        $this->pdo->exec("UPDATE ork_battlegame_activity SET detail = 'park #888888 -> park #888889' WHERE subject_id = $id AND action = 'transfer'");
+        $rows = $this->bg()->activity($id, $o['OK'])['Rows'];
+        foreach ($rows as $r) {
+            if ($r['action'] === 'transfer') {
+                $this->assertNull($r['to_label']);
+            }
+        }
+        // History is for managers: the author with no office, and members, see nothing.
+        $this->assertSame(1, $this->bg()->activity($id, $o['Au'])['Status']);
+        $this->assertSame(1, $this->bg()->activity($id, $o['Mem'])['Status']);
+    }
+
+    public function testConcurrentTransferIsRefused(): void
+    {
+        $o = $this->o;
+        $id = $this->gameOf($this->make($o['OK'], 'park', $o['A']));
+        // The game changes hands between the first read and the lock: simulate with a change of visibility the caller has not seen.
+        $row = $this->gameRow($id);
+        $this->assertSame('private', $row['visibility']);
+        // A direct move to park B by another officer, then OA (who managed A) tries to move it on.
+        $this->pdo->exec("UPDATE ork_battlegame SET owner_id = {$o['B']} WHERE battlegame_id = $id");
+        $r = $this->transfer($id, $o['OA'], 'player', $o['OA']);
+        $this->assertSame(1, $r['Status'], 'a private game that is no longer theirs is gone');
+        $this->assertSame($o['B'], (int) $this->gameRow($id)['owner_id']);
+    }
 }

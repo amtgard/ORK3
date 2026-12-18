@@ -2062,7 +2062,7 @@ class BattleGame
         if ($row === null || $row['status'] !== 'active' || !self::canView($row, $viewer)) {
             return $this->notFound();
         }
-        if (self::isOwnerOf($row, $viewer)) {
+        if (self::isPersonalOwner($row, $viewer)) {
             return $this->fail("This is your own game; it's already in Mine.");
         }
         // A bookmark must be reachable from the Saved tab, which lists what the player may see without the link (review M4).
@@ -2429,12 +2429,22 @@ class BattleGame
                     $detail = null;
                 }
             }
-            $out[] = [
+            $entry = [
                 'action' => (string) $r['action'],
                 'detail' => $detail,
                 'at'     => (string) $r['created_at'],
                 'by'     => ['id' => (int) $r['mundane_id'], 'persona' => (string) ($r['persona'] ?? '')],
             ];
+            if ($r['action'] === 'transfer') {
+                // The new keeper's current name, read now ("Moved to Rivermoor"); null when they are gone.
+                $label = null;
+                if ($detail !== null && preg_match('/-> (player|park|kingdom) #(\d+)$/', $detail, $m)) {
+                    $name = $this->ownerLabel(['owner_type' => $m[1], 'owner_id' => (int) $m[2], 'owner_mundane_id' => 0]);
+                    $label = $name !== '' ? $name : null;
+                }
+                $entry['to_label'] = $label;
+            }
+            $out[] = $entry;
         }
         return $this->ok(['Rows' => $out]);
     }
@@ -2444,6 +2454,7 @@ class BattleGame
     // -----------------------------------------------------------------------
 
     private const HOLD_COPY_MESSAGE = "This game is on hold. It can't be copied until the hold is released.";
+    private const HOLD_TRANSFER_MESSAGE = "This game is on hold. It can't change hands until the hold is released.";
     private const HOLD_MESSAGE = "An officer has unshared this game. It can't be shared again until they release it.";
 
     /** 16 random lowercase letters and digits. */
@@ -2777,6 +2788,117 @@ class BattleGame
             return $this->abort('Could not change the share link.');
         }
         return $this->ok(['Slug' => $slug]);
+    }
+
+    // -----------------------------------------------------------------------
+    // Transfer (phase 11, S8)
+    // -----------------------------------------------------------------------
+
+    /**
+     * Hand a game to another keeper: a player to a park or kingdom they officer (the hand-over), an org game to the acting
+     * officer themselves (never to someone else: they have not agreed), or an org game to another org within the actor's
+     * authority. Never player to player (one owner; others copy). A held game cannot move. Lineage, credits, the link, counts and
+     * updated_at are untouched; the author never changes. One transaction.
+     *
+     * @return array Status, Owner {type, id, label, persona}, Visibility
+     */
+    public function transfer(int $gameId, int $uid, string $ownerType, int $ownerId): array
+    {
+        if (!self::enabled() || !self::orgGamesEnabled()) {
+            return $this->fail('Not available.');
+        }
+        $viewer = $this->viewer($uid);
+        $row    = $this->getRow($gameId);
+        if ($uid <= 0 || $row === null || !self::canView($row, $viewer)) {
+            return $this->notFound();
+        }
+        if (!self::canEdit($row, $viewer)) {
+            return $this->denied("You can't move this game.");
+        }
+        if ($row['hold_by'] !== null) {
+            return $this->denied(self::HOLD_TRANSFER_MESSAGE);
+        }
+        if (!isset(BattleGameCatalog::OWNER_TYPES[$ownerType])) {
+            return $this->fail('Pick who should keep this game.');
+        }
+        if ($ownerType === 'player') {
+            if ($ownerId !== $uid) {
+                return $this->denied('You can only take a game over yourself.');
+            }
+        } elseif (!$this->ownerAllowed($uid, $ownerType, $ownerId)) {
+            return $this->denied("You can't move games to that " . $ownerType . '.');
+        }
+        $current = self::ownerRef($row);
+        if ($current === [$ownerType, $ownerId]) {
+            return $this->fail('It already belongs there.');
+        }
+        if ($current[0] === 'player' && $ownerType === 'player') {
+            return $this->denied('A game has one keeper. Others can copy it.');
+        }
+        if (($refusal = $this->ownerLimitRefusal($ownerType, $ownerId)) !== null) {
+            return $refusal;
+        }
+        $visibility = (string) $row['visibility'];
+        $scope      = [0, 0];
+        if ($visibility !== 'private') {
+            if ($ownerType === 'kingdom' && $visibility === 'park') {
+                $visibility = 'kingdom';   // a kingdom cannot share with "a park"
+            }
+            if ($ownerType === 'player') {
+                if ($visibility === 'park' && (int) $viewer['park_id'] <= 0) {
+                    return $this->fail('You need a home park to keep this game shared with a park. Change who can see it first.');
+                }
+                if (($visibility === 'kingdom') && (int) $viewer['kingdom_id'] <= 0) {
+                    return $this->fail('You need a home kingdom to keep this game shared with a kingdom. Change who can see it first.');
+                }
+            }
+            $scope = $this->shareScope($ownerType, $ownerId, $viewer, $visibility);
+            if (isset($scope['Status'])) {
+                return $scope;
+            }
+        }
+        if (!$this->exec('START TRANSACTION')) {
+            return $this->fail('Could not move the game.');
+        }
+        $locked = $this->fetchRow('SELECT * FROM ' . DB_PREFIX . 'battlegame WHERE battlegame_id = ' . (int) $gameId . ' FOR UPDATE');
+        if ($locked === null || $locked['status'] !== 'active') {
+            return $this->abortWith($this->notFound());
+        }
+        // The game may have moved, been shared differently or been held since the first look: decide again on the locked row.
+        if (!self::manages($locked, $viewer)) {
+            return $this->abortWith(self::canView($locked, $viewer) ? $this->denied("You can't move this game.") : $this->notFound());
+        }
+        if ($locked['hold_by'] !== null) {
+            return $this->abortWith($this->denied(self::HOLD_TRANSFER_MESSAGE));
+        }
+        if (self::ownerRef($locked) !== $current || (string) $locked['visibility'] !== (string) $row['visibility']) {
+            return $this->abortWith($this->fail('This game changed. Reload and try again.'));
+        }
+        $set = ['owner_type = \'' . $this->esc($ownerType) . '\'', 'owner_id = ' . (int) $ownerId];
+        $forced = $visibility !== (string) $row['visibility'];
+        if ($forced) {
+            $set[] = 'visibility = \'' . $this->esc($visibility) . '\'';
+        }
+        if ($visibility !== 'private') {
+            $set[] = 'scope_park_id = ' . (int) $scope[0];
+            $set[] = 'scope_kingdom_id = ' . (int) $scope[1];
+        }
+        // updated_at, share_slug and published_at stay: a transfer is not a content edit.
+        $ok = $this->exec('UPDATE ' . DB_PREFIX . 'battlegame SET ' . implode(', ', $set) . ' WHERE battlegame_id = ' . (int) $gameId);
+        if ($ok && $ownerType === 'player') {
+            // The new keeper's own bookmark of it is meaningless now (a player-owner cannot save their own game).
+            $ok = $this->exec('DELETE FROM ' . DB_PREFIX . 'battlegame_save WHERE mundane_id = ' . (int) $ownerId . ' AND battlegame_id = ' . (int) $gameId)
+                && $this->recountSaves($gameId);
+        }
+        $ok = $ok
+            && $this->logActivity('game', $gameId, $uid, 'transfer', $current[0] . ' #' . $current[1] . ' -> ' . $ownerType . ' #' . $ownerId)
+            && (!$forced || $this->logActivity('game', $gameId, $uid, 'visibility', (string) $row['visibility'] . ' -> ' . $visibility))
+            && $this->exec('COMMIT');
+        if (!$ok) {
+            return $this->abort('Could not move the game.');
+        }
+        $fresh = $this->getRow($gameId) ?? $row;
+        return $this->ok(['Owner' => $this->ownerPayload($fresh), 'Visibility' => (string) $fresh['visibility']]);
     }
 
     // -----------------------------------------------------------------------
