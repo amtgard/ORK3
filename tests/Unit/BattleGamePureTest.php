@@ -340,7 +340,7 @@ final class BattleGamePureTest extends TestCase
             array_filter((new ReflectionClass($this->ajax()))->getMethods(ReflectionMethod::IS_PUBLIC), static fn($m) => $m->getDeclaringClass()->getName() === Controller_BattleGameAjax::class)
         );
         sort($public);
-        $this->assertSame(['__construct', 'activity', 'copy', 'create', 'delete', 'field_clone', 'field_create', 'field_delete', 'field_get', 'field_list', 'field_meta', 'field_owners', 'field_rules', 'field_save', 'field_share_link', 'field_transfer', 'field_visibility', 'get', 'layout_ack', 'layout_adopt', 'layout_create', 'layout_delete', 'layout_dismiss_rebase', 'layout_list', 'layout_rebase', 'layout_rebase_preview', 'layout_rename', 'layout_reorder', 'layout_save', 'play_log', 'play_parks', 'play_undo', 'plays', 'preview_md', 'release', 'remove', 'restore', 'save', 'search', 'set_visibility', 'share_link', 'suggest', 'tags', 'unsave', 'unshare', 'update'], $public);
+        $this->assertSame(['__construct', 'activity', 'copy', 'create', 'delete', 'field_clone', 'field_create', 'field_delete', 'field_get', 'field_list', 'field_meta', 'field_owners', 'field_rules', 'field_save', 'field_share_link', 'field_transfer', 'field_visibility', 'get', 'layout_ack', 'layout_adopt', 'layout_create', 'layout_delete', 'layout_dismiss_rebase', 'layout_list', 'layout_rebase', 'layout_rebase_preview', 'layout_rename', 'layout_reorder', 'layout_save', 'play_log', 'play_parks', 'play_undo', 'plays', 'preview_md', 'release', 'remove', 'restore', 'save', 'search', 'set_visibility', 'share_link', 'suggest', 'tags', 'transfer', 'unsave', 'unshare', 'update'], $public);
     }
 
     public function testCreditLine(): void
