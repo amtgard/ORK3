@@ -38,9 +38,38 @@ class Model_BattleGame extends Model
         return $this->game()->getRow($id);
     }
 
-    public function create(int $uid, array $doc): array
+    public function create(int $uid, array $doc, string $ownerType = 'player', int $ownerId = 0): array
     {
-        return $this->game()->create($uid, $doc);
+        return $this->game()->create($uid, $doc, $ownerType, $ownerId);
+    }
+
+    /** Move a game to a player, park or kingdom (the caller must keep it and be allowed at the target). */
+    public function transfer(int $id, int $uid, string $ownerType, int $ownerId): array
+    {
+        return $this->game()->transfer($id, $uid, $ownerType, $ownerId);
+    }
+
+    /** The owners this player may create or transfer games for: [{type, id, label}]. */
+    public function owners_for(int $uid): array
+    {
+        return $this->game()->ownersFor($uid);
+    }
+
+    public function org_games_enabled(): bool
+    {
+        return BattleGame::orgGamesEnabled();
+    }
+
+    /** The share panel choices for a game the caller keeps ($owner is get()'s owner payload). */
+    public function share_options(array $owner, int $uid): array
+    {
+        return $this->game()->shareOptions($owner, $uid);
+    }
+
+    /** Pure: the visibility choices for an owner (see BattleGame::visibilityOptions). */
+    public function visibility_options(string $ownerType, string $ownerLabel, string $parkName, string $kingdomName, bool $hasPark, bool $hasKingdom): array
+    {
+        return BattleGame::visibilityOptions($ownerType, $ownerLabel, $parkName, $kingdomName, $hasPark, $hasKingdom);
     }
 
     public function update(int $id, int $uid, array $doc, int $rev): array

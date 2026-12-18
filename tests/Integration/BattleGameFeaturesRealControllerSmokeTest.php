@@ -46,7 +46,8 @@ final class BattleGameFeaturesRealControllerSmokeTest extends TestCase
         $this->o = $this->shareOrg();
         try {
             $this->ids = $this->makeData();
-            foreach ($this->viewers() as $uid) {
+            // The kingdom officer is no sweep viewer; the org-owned tests sign them in by hand.
+            foreach (array_merge($this->viewers(), ['kingOfficer' => $this->o['kingOfficer']]) as $uid) {
                 if ($uid > 0) {
                     $this->tokens[$uid] = $this->makeSession($uid, 3600);
                 }
@@ -108,6 +109,9 @@ final class BattleGameFeaturesRealControllerSmokeTest extends TestCase
         $d['game'] = $this->completeGame($owner, [], ['visibility' => 'public', 'share_slug' => $d['slug']]);
         $d['other'] = $this->completeGame($owner, [], ['visibility' => 'public']);
         $d['private'] = $this->completeGame($owner, [], ['visibility' => 'private']);
+        // Phase 11: games kept by the park and by the kingdom, authored by $owner (who keeps neither).
+        $d['parkGame'] = $this->completeOrgGame('park', $this->o['A'], $owner, ['title' => 'BGLTEST smoke park game'], ['visibility' => 'private']);
+        $d['kingdomGame'] = $this->completeOrgGame('kingdom', $this->o['K'], $owner, ['title' => 'BGLTEST smoke kingdom game'], ['visibility' => 'private']);
         $d['field'] = $this->fieldRowInsert($owner, ['visibility' => 'public']);
         $d['fieldSlug'] = 'bgltestfield0001';
         $this->pdo->exec("UPDATE {$p}battlegame_field SET share_slug = '{$d['fieldSlug']}' WHERE field_id = " . (int) $d['field']);
@@ -348,7 +352,7 @@ final class BattleGameFeaturesRealControllerSmokeTest extends TestCase
 
     /** Destructive actions run in a second wave, so the first wave sees the fixture whole. */
     private const DESTRUCTIVE = ['delete', 'remove', 'release', 'unshare', 'field_delete', 'plan_delete', 'collection_delete', 'collection_remove',
-        'layout_delete', 'field_transfer', 'play_undo', 'restore', 'field_clone'];
+        'layout_delete', 'field_transfer', 'play_undo', 'restore', 'field_clone', 'transfer'];
 
     /** @return array<string, array<string, mixed>> action => post (viewer independent) */
     private function postFor(string $controller, string $action, int $uid): array
@@ -719,6 +723,121 @@ final class BattleGameFeaturesRealControllerSmokeTest extends TestCase
             $j = json_decode((string) $r['body'], true);
             $this->assertNotSame(true, $j["csrf"] ?? false, $r['label'] . ': no token needed');
         }
+    }
+
+    // -----------------------------------------------------------------------
+    // Phase 11: games kept by a park or a kingdom, through the real controllers
+    // -----------------------------------------------------------------------
+
+    /** A response body with what differs per request removed (tokens, timestamps, ids), so two "not found" pages compare equal. */
+    private function plain(array $r): string
+    {
+        $b = (string) ($r['body'] ?? '');
+        $b = str_replace(self::CSRF, 'CSRF', $b);
+        return (string) preg_replace('/\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2}|\b\d{6,}\b/', 'N', $b);
+    }
+
+    /** @param array<string, mixed> $post */
+    private function one(string $label, string $route, int $uid, array $post = [], ?string $header = null, array $env = [], bool $view = false): array
+    {
+        $case = ['label' => $label, 'route' => $route, 'uid' => $uid, 'post' => $post, 'view' => $view];
+        if ($header !== null) {
+            $case['header'] = $header;
+        }
+        $r = $this->runCases([$case], false, $env)[0];
+        $this->assertSame('', $this->problems($r, $view ? 'page' : 'ajax'), $label);
+        return $r;
+    }
+
+    private function wire(array $r): int
+    {
+        return (int) (json_decode((string) $r['body'], true)['status'] ?? -1);
+    }
+
+    public function testOrgOwnedGamesThroughTheRealControllers(): void
+    {
+        $o = $this->o;
+        $pg = (int) $this->ids['parkGame'];
+        $missing = $this->one('missing game ajax', 'BattleGameAjax/get', $o['aMate'], ['id' => 999999999]);
+        $this->assertSame(1, $this->wire($missing));
+        foreach (['parkOfficer' => true, 'kingOfficer' => true, 'aMate' => false, 'owner' => false, 'admin' => false, 'outsider' => false, 'signed out' => false] as $who => $sees) {
+            $uid = $who === 'signed out' ? 0 : $o[$who];
+            $r = $this->one("$who get park game", 'BattleGameAjax/get', $uid, ['id' => $pg], '');
+            $page = $this->one("$who park game page", 'BattleGame/game/' . $pg, $uid, [], null, [], true);
+            $nf = $this->one("$who missing page", 'BattleGame/game/999999999', $uid, [], null, [], true);
+            $edit = $this->one("$who park game edit", 'BattleGame/edit/' . $pg, $uid, [], null, [], true);
+            $card = $this->one("$who park game card", 'BattleGameX/card/' . $pg, $uid, [], null, [], true);
+            $run = $this->one("$who park game run", 'BattleGameX/run/' . $pg, $uid, [], null, [], true);
+            if ($sees) {
+                $this->assertSame(0, $this->wire($r), "$who reads the park's private game");
+                $this->assertStringContainsString('BGLTEST smoke park game', (string) $page['body'], "$who page");
+                $this->assertStringNotContainsString('Battle game not found.', (string) $edit['body'], "$who may edit it");
+                $this->assertStringContainsString('BGLTEST smoke park game', (string) $card['body'], "$who card");
+                $this->assertStringContainsString('BGLTEST smoke park game', (string) $run['body'], "$who runner");
+            } else {
+                $this->assertSame(1, $this->wire($r), "$who is told it is not found");
+                $this->assertSame($this->plain($missing), $this->plain($r), "$who gets the missing-game envelope");
+                $this->assertSame((string) json_decode((string) $missing['body'], true)['error'], (string) json_decode((string) $r['body'], true)['error'], "$who error text is the missing-game text");
+                $this->assertStringNotContainsString('BGLTEST smoke park game', (string) $page['body'] . $edit['body'] . $card['body'] . $run['body'], "$who never sees the title");
+                $this->assertSame($this->plain($nf), $this->plain($page), "$who park game page equals the missing page");
+            }
+        }
+        // The author keeps nothing: the game they made for the park does not appear in their own list.
+        $mine = json_decode((string) $this->one('author list', 'BattleGameAjax/search', $o['owner'], ['scope' => 'mine'])['body'], true);
+        $this->assertNotContains($pg, array_map(static fn($c) => (int) $c['id'], $mine['rows'] ?? []));
+    }
+
+    public function testTransferThroughTheRealControllers(): void
+    {
+        if (!BattleGame::orgGamesEnabled()) {
+            $this->markTestSkipped('BGL_ORG_OFF: testOrgGamesSwitchedOffThroughTheRealControllers covers moves with the switch off.');
+        }
+        $o = $this->o;
+        $pg = (int) $this->ids['parkGame'];
+        $kg = (int) $this->ids['kingdomGame'];
+        $post = ['id' => $pg, 'owner_type' => 'kingdom', 'owner_id' => $o['K']];
+        $this->assertSame(5, $this->wire($this->one('signed out transfer', 'BattleGameAjax/transfer', 0, $post, '')));
+        $this->assertSame(3, $this->wire($this->one('no token transfer', 'BattleGameAjax/transfer', $o['kingOfficer'], $post, '')));
+        $this->assertSame(3, $this->wire($this->one('wrong token transfer', 'BattleGameAjax/transfer', $o['kingOfficer'], $post, str_repeat('d', 64))));
+        $this->assertSame('park', $this->scalarStr("SELECT owner_type FROM ork_battlegame WHERE battlegame_id = $pg"), 'a refused call moves nothing');
+        $gone = $this->wire($this->one('member transfer', 'BattleGameAjax/transfer', $o['aMate'], $post));
+        $this->assertSame(1, $gone, 'a member cannot see the game, so it is not found');
+        $this->assertSame(1, $this->wire($this->one('author transfer', 'BattleGameAjax/transfer', $o['owner'], $post)));
+        $this->assertSame(1, $this->wire($this->one('admin transfer', 'BattleGameAjax/transfer', $o['admin'], $post)));
+        // The park's officer may not hand it to the kingdom (authority flows down), the kingdom's officer may.
+        $deny = $this->one('park officer to kingdom', 'BattleGameAjax/transfer', $o['parkOfficer'], $post);
+        $this->assertSame(3, $this->wire($deny), (string) $deny['body']);
+        $ok = $this->one('kingdom officer to kingdom', 'BattleGameAjax/transfer', $o['kingOfficer'], $post);
+        $this->assertSame(0, $this->wire($ok), (string) $ok['body']);
+        $this->assertSame('kingdom', $this->scalarStr("SELECT owner_type FROM ork_battlegame WHERE battlegame_id = $pg"));
+        $this->assertSame((string) $o['owner'], $this->scalarStr("SELECT owner_mundane_id FROM ork_battlegame WHERE battlegame_id = $pg"), 'the author never changes');
+        // Back to a park the kingdom officer keeps games for, and a transfer to oneself.
+        $back = $this->one('kingdom officer to park', 'BattleGameAjax/transfer', $o['kingOfficer'], ['id' => $pg, 'owner_type' => 'park', 'owner_id' => $o['A']]);
+        $this->assertSame(0, $this->wire($back), (string) $back['body']);
+        $self = $this->one('kingdom officer to self', 'BattleGameAjax/transfer', $o['kingOfficer'], ['id' => $kg, 'owner_type' => 'player', 'owner_id' => $o['kingOfficer']]);
+        $this->assertContains($this->wire($self), [0, 1, 3], (string) $self['body']);
+    }
+
+    public function testOrgGamesSwitchedOffThroughTheRealControllers(): void
+    {
+        $o = $this->o;
+        $pg = (int) $this->ids['parkGame'];
+        $env = ['BGL_ORG_OFF' => '1'];
+        // Reading and editing what the park keeps still work; moving and making games for an org do not.
+        $this->assertSame(0, $this->wire($this->one('off: officer reads', 'BattleGameAjax/get', $o['parkOfficer'], ['id' => $pg], '', $env)));
+        $t = $this->one('off: transfer', 'BattleGameAjax/transfer', $o['kingOfficer'], ['id' => $pg, 'owner_type' => 'kingdom', 'owner_id' => $o['K']], null, $env);
+        $this->assertSame(1, $this->wire($t), (string) $t['body']);
+        $c = $this->one('off: create for the park', 'BattleGameAjax/create', $o['parkOfficer'], ['game' => json_encode(['core' => ['title' => 'BGLTEST off park']]), 'owner_type' => 'park', 'owner_id' => $o['A']], null, $env);
+        $this->assertSame(1, $this->wire($c), (string) $c['body']);
+        $this->assertSame('park', $this->scalarStr("SELECT owner_type FROM ork_battlegame WHERE battlegame_id = $pg"));
+        $page = $this->one('off: create page', 'BattleGame/create', $o['parkOfficer'], [], null, $env, true);
+        $this->assertSame(200, $page['http']);
+    }
+
+    /** The first column of a one-row query as a string. */
+    private function scalarStr(string $sql): string
+    {
+        return (string) $this->pdo->query($sql)->fetchColumn();
     }
 
     // -----------------------------------------------------------------------

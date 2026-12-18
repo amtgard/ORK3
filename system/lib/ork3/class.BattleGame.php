@@ -2584,6 +2584,29 @@ class BattleGame
         ];
     }
 
+    /**
+     * The share panel's choices for a game the caller keeps: the owner's own names for a park or kingdom, the caller's home for a
+     * player's game. $owner is get()'s `owner` payload {type, id, label}.
+     *
+     * @return list<array{key: string, label: string, enabled: bool}>
+     */
+    public function shareOptions(array $owner, int $uid): array
+    {
+        $type  = (string) ($owner['type'] ?? 'player');
+        $id    = (int) ($owner['id'] ?? 0);
+        $label = (string) ($owner['label'] ?? '');
+        if ($type === 'park') {
+            $kid = $this->parkKingdom($id);
+            return self::visibilityOptions('park', $label, $label, (string) ($this->kingdomName($kid) ?? ''), $this->parkName($id) !== null, $kid > 0);
+        }
+        if ($type === 'kingdom') {
+            return self::visibilityOptions('kingdom', $label, '', $label, false, $this->kingdomName($id) !== null);
+        }
+        $viewer = $this->viewer($uid);
+        $names  = $this->homeNames($uid);
+        return self::visibilityOptions('player', $label, $names['park'], $names['kingdom'], $viewer['park_id'] > 0, $viewer['kingdom_id'] > 0);
+    }
+
     /** The kingdom a park belongs to now (0 when the park is gone or has none). */
     private function parkKingdom(int $parkId): int
     {

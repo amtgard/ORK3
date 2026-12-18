@@ -116,6 +116,11 @@ class Controller_BattleGame extends Controller
         if ($uid > 0 && $viewer['kingdom_id'] > 0) {
             $tabs[] = ['scope' => 'kingdom', 'label' => 'My kingdom'];
         }
+        // Our games: only for someone who keeps games for a park or kingdom (phase 11). One org names the tab.
+        $orgOwners = $uid > 0 ? $this->orgOwners($uid) : [];
+        if ($orgOwners) {
+            $tabs[] = ['scope' => 'ours', 'label' => count($orgOwners) === 1 ? $orgOwners[0]['label'] . "'s games" : 'Our games'];
+        }
         if ($uid > 0) {
             $tabs[] = ['scope' => 'mine', 'label' => 'Mine'];
             $tabs[] = ['scope' => 'saved', 'label' => 'Saved'];
@@ -151,6 +156,7 @@ class Controller_BattleGame extends Controller
         $this->data['Filters']   = $f;
         $this->data['Defaults']  = $defaults;
         $this->data['Tabs']      = $tabs;
+        $this->data['OrgOwners'] = $orgOwners;
         $result = $this->BattleGame->search($viewer, $f);
         $this->data['Result']    = (int) $result['Status'] === 0 ? $result : ['Rows' => [], 'Total' => 0, 'UnsetCount' => null, 'Page' => 1, 'PerPage' => $f['per_page']];
         $this->data['Catalog']   = $this->BattleGame->catalog();
@@ -177,7 +183,19 @@ class Controller_BattleGame extends Controller
             $this->data['Error'] = "Your account can't create battle games right now.";
             return;
         }
-        $this->data['BglConfig'] = $this->formConfig($uid, null);
+        $config = $this->formConfig($uid, null);
+        // "New game for <park>" links carry owner=park:12; only an owner the caller may keep games for is taken.
+        $preset = null;
+        $want   = is_string($_GET['owner'] ?? null) ? $_GET['owner'] : '';
+        if (preg_match('/^(park|kingdom):([1-9][0-9]{0,9})$/', $want, $m)) {
+            foreach ($config['owners'] as $o) {
+                if ($o['type'] === $m[1] && (int) $o['id'] === (int) $m[2]) {
+                    $preset = ['type' => $o['type'], 'id' => (int) $o['id']];
+                }
+            }
+        }
+        $config['preset_owner'] = $preset;
+        $this->data['BglConfig'] = $config;
     }
 
     // -----------------------------------------------------------------------
@@ -282,7 +300,18 @@ class Controller_BattleGame extends Controller
                 'has_park'      => $viewer['park_id'] > 0,
                 'has_kingdom'   => $viewer['kingdom_id'] > 0,
                 'hold'          => $game['hold'] ?? null,
+                'options'       => $this->BattleGame->share_options($game['owner'], $uid),
             ];
+            $config['game']['owner']        = $game['owner'];
+            $config['game']['can_transfer'] = !empty($game['can_transfer']);
+            if (!empty($game['can_transfer'])) {
+                $config['transfer'] = ['owners' => $this->BattleGame->owners_for($uid)];
+            }
+        }
+        $config['game']['owner']             = $game['owner'];
+        $config['game']['is_personal_owner'] = !empty($game['is_personal_owner']);
+        if ($uid > 0 && !empty($game['can_copy'])) {
+            $config['copy_owners'] = $this->BattleGame->owners_for($uid);
         }
         $this->data['Game']      = $game;
         $this->data['Catalog']   = $this->BattleGame->catalog();
@@ -600,6 +629,15 @@ class Controller_BattleGame extends Controller
             'persona' => $this->BattleGame->persona($uid),
             'uid'     => $uid,
             'limits'  => $this->BattleGame->limits(),
+            // Who may keep the game: the caller, and each park or kingdom they are an officer of (only 'Me' while org games are off).
+            'owners'  => $this->BattleGame->owners_for($uid),
+            'owner'   => $game['owner'] ?? null,
         ];
+    }
+
+    /** The parks and kingdoms the caller keeps games for ("Our games"); [] while org games are off. */
+    private function orgOwners(int $uid): array
+    {
+        return array_values(array_filter($this->BattleGame->owners_for($uid), static fn($o) => $o['type'] !== 'player'));
     }
 }

@@ -296,9 +296,56 @@ final class BattleGameAjaxTest extends TestCase
 
     public function testModelDelegatesAreExplicit(): void
     {
-        foreach (['enabled', 'viewer', 'get', 'get_row', 'create', 'update', 'delete', 'list_mine', 'render_markdown', 'active_classes', 'catalog', 'can_view', 'can_edit', 'csrf_token', 'csrf_valid', 'set_visibility', 'set_share_link', 'get_by_slug', 'search', 'tag_suggest', 'scope_label', 'share_url', 'copy', 'save', 'unsave', 'park_name', 'kingdom_name', 'can_moderate', 'unshare', 'release', 'remove', 'restore', 'activity'] as $name) {
+        foreach (['enabled', 'viewer', 'get', 'get_row', 'create', 'update', 'delete', 'list_mine', 'render_markdown', 'active_classes', 'catalog', 'can_view', 'can_edit', 'csrf_token', 'csrf_valid', 'set_visibility', 'set_share_link', 'get_by_slug', 'search', 'tag_suggest', 'scope_label', 'share_url', 'copy', 'save', 'unsave', 'park_name', 'kingdom_name', 'can_moderate', 'unshare', 'release', 'remove', 'restore', 'activity', 'transfer', 'owners_for', 'org_games_enabled', 'visibility_options', 'share_options'] as $name) {
             $this->assertTrue(method_exists(Model_BattleGame::class, $name), $name);
         }
         $this->assertArrayHasKey('OBJECTIVE_TYPES', $this->model()->catalog());
+    }
+
+    // ------------------------------------------------------------------ phase 11
+
+    public function testCreateAndTransferWireBodiesForAPark(): void
+    {
+        if (!BattleGame::orgGamesEnabled()) {
+            $this->markTestSkipped('BGL_ORG_OFF');
+        }
+        $k = (int) $this->pdo->query('SELECT kingdom_id FROM ork_mundane WHERE mundane_id = ' . $this->owner)->fetchColumn();
+        $parkId = (int) $this->pdo->query('SELECT park_id FROM ork_mundane WHERE mundane_id = ' . $this->owner)->fetchColumn();
+        $this->officer($this->owner, 'park', $parkId);
+        $body = $this->wire($this->model()->create($this->owner, ['core' => ['title' => 'BGLTEST Park wire']], 'park', $parkId));
+        $this->assertSame(0, $body['status'], json_encode($body));
+        $this->trackGame($body['id']);
+        $this->assertSame('park', $this->gameRow($body['id'])['owner_type']);
+        $refused = $this->wire($this->model()->transfer($body['id'], $this->owner, 'kingdom', $k));
+        $this->assertSame(3, $refused['status'], 'a park officer may not hand a game to the kingdom above');
+        $this->assertArrayHasKey('error', $refused);
+        $moved = $this->wire($this->model()->transfer($body['id'], $this->owner, 'player', $this->owner));
+        $this->assertSame(0, $moved['status'], json_encode($moved));
+        $this->assertSame('player', $this->gameRow($body['id'])['owner_type']);
+        $types = array_column($this->model()->owners_for($this->owner), 'type');
+        $this->assertSame(['player', 'park'], array_slice($types, 0, 2));
+    }
+
+    public function testCopyBodyTakesAnOwner(): void
+    {
+        if (!BattleGame::orgGamesEnabled()) {
+            $this->markTestSkipped('BGL_ORG_OFF');
+        }
+        $parkId = (int) $this->pdo->query('SELECT park_id FROM ork_mundane WHERE mundane_id = ' . $this->owner)->fetchColumn();
+        $this->officer($this->other, 'park', $parkId);
+        $src = $this->completeGame($this->owner, ['visibility' => 'public']);
+        $r = $this->body('copyBody', ['id' => (string) $src, 'owner_type' => 'park', 'owner_id' => (string) $parkId], $this->other, true);
+        if ($r['status'] === 0) {
+            $this->trackGame((int) $r['id']);
+        }
+        $this->assertSame(0, $r['status'], json_encode($r));
+        $this->assertSame(['park', $parkId], [$this->gameRow($r['id'])['owner_type'], (int) $this->gameRow($r['id'])['owner_id']]);
+        $bad = $this->body('copyBody', ['id' => (string) $src, 'owner_type' => 'park', 'owner_id' => '999999'], $this->other, true);
+        $this->assertSame(3, $bad['status']);
+        $mine = $this->body('copyBody', ['id' => (string) $src], $this->other, true);
+        if ($mine['status'] === 0) {
+            $this->trackGame((int) $mine['id']);
+        }
+        $this->assertSame('player', $this->gameRow($mine['id'])['owner_type'], 'no owner posted means a personal copy');
     }
 }

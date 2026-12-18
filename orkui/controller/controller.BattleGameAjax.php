@@ -275,7 +275,13 @@ class Controller_BattleGameAjax extends Controller
 
     private function copyBody(int $uid): array
     {
-        $body = $this->wireFromDomain($this->BattleGame->copy((int) ($_POST['id'] ?? 0), $uid, $this->slugField(), !empty($_POST['no_layouts']) ? ['with_layouts' => false] : []));
+        $opts = !empty($_POST['no_layouts']) ? ['with_layouts' => false] : [];
+        if (isset($_POST['owner_type'])) {
+            // Where the copy goes (phase 11): a player, or a park or kingdom the caller keeps games for. The domain checks it.
+            $opts['owner_type'] = $this->ownerTypeField();
+            $opts['owner_id']   = (int) ($_POST['owner_id'] ?? 0);
+        }
+        $body = $this->wireFromDomain($this->BattleGame->copy((int) ($_POST['id'] ?? 0), $uid, $this->slugField(), $opts));
         unset($body['maps']);   // the id maps are for adopt; a plain copy does not publish them
         if (($body['status'] ?? 1) === 0) {
             $body['url'] = (defined('UIR') ? UIR : 'index.php?Route=') . 'BattleGame/edit/' . (int) $body['id'];
@@ -419,7 +425,14 @@ class Controller_BattleGameAjax extends Controller
     public function create($p = null)
     {
         $uid = $this->requireLogin();
-        $this->jsonOut($this->wireFromDomain($this->BattleGame->create($uid, $this->gameField())));
+        $this->jsonOut($this->wireFromDomain($this->BattleGame->create($uid, $this->gameField(), $this->ownerTypeField(), (int) ($_POST['owner_id'] ?? 0))));
+    }
+
+    /** POST id, owner_type, owner_id. Moves a game the caller keeps to a player, park or kingdom. CSRF required. */
+    public function transfer($p = null)
+    {
+        $uid = $this->requireLogin();
+        $this->jsonOut($this->wireFromDomain($this->BattleGame->transfer((int) ($_POST['id'] ?? 0), $uid, $this->ownerTypeField(), (int) ($_POST['owner_id'] ?? 0))));
     }
 
     /** POST id, rev, game (JSON string). */
