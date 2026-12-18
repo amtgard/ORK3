@@ -50,6 +50,39 @@ class Controller
         return $s;
     }
 
+    /** Drop the memoised Event Mode prompt so the next page load recomputes it. */
+    protected function bust_event_mode_prompt_cache(): void
+    {
+        unset($this->session->{EventMode::PROMPT_CACHE_KEY});
+    }
+
+    /**
+     * Event Mode prompt (architecture §2.3) or null. Candidates are memoised in the
+     * session for EventMode::PROMPT_TTL seconds; the model loads only on a miss.
+     * The dismissed list is applied on every request (it is not part of the cache).
+     */
+    protected function event_mode_prompt(int $uid): ?array
+    {
+        $now = date('Y-m-d H:i');
+        $memo = EventMode::MemoPrompt(
+            $this->session->{EventMode::PROMPT_CACHE_KEY},
+            $uid,
+            time(),
+            function () use ($uid) {
+                $this->load_model('EventMode');
+                return $this->EventMode->prompt_candidates($uid);
+            }
+        );
+        if (!$memo['hit']) {
+            $this->session->{EventMode::PROMPT_CACHE_KEY} = $memo['cache'];
+        }
+        $dismissed = $this->session->{EventMode::PROMPT_DISMISSED_KEY};
+        if (!is_array($dismissed)) {
+            $dismissed = [];
+        }
+        return EventMode::BuildPrompt($memo['entry'], $now, $dismissed);
+    }
+
     // Status 5 is NoAuthorization -- "you are not allowed to do that". It is NOT
     // "your session expired". Controllers uniformly mapped it to a redirect to
     // Login/login/..., so a still-logged-in officer who hit a permission boundary
@@ -169,6 +202,8 @@ class Controller
             'Controller_WnAjax',
             'Controller_ScrolleryAjax',
             'Controller_DuesAjax',
+            // Checks the session itself and answers JSON status 5 (EventModeAjax::session_ok).
+            'Controller_EventModeAjax',
             // Public Account Helper page: a stale session must not bounce the
             // phone to Login (leaking the code in the return URL); on success
             // the page replaces the session itself.
@@ -253,6 +288,16 @@ class Controller
             $_surveys = $this->survey_surfaces($_uid);
             $this->data['SurveyBanner'] = $_surveys['banner'];
             $this->data['SurveyAvailable'] = $_surveys['available'];
+        }
+
+        // Event Mode prompt strip (default.theme). Not on Ajax controllers or on
+        // Event Mode itself. When it shows, the survey banner steps aside (D7).
+        $this->data['EventModePrompt'] = null;
+        if ($_uid > 0 && substr(get_class($this), -4) !== 'Ajax' && !in_array(get_class($this), ['Controller_EventMode'], true)) {
+            $this->data['EventModePrompt'] = $this->event_mode_prompt($_uid);
+            if ($this->data['EventModePrompt'] !== null) {
+                $this->data['SurveyBanner'] = null;
+            }
         }
 
         $this->data[ 'controller_title' ] = get_class($this);

@@ -1209,3 +1209,16 @@ class shortScale
         return trim($pre . $post);
     }
 }
+
+/**
+ * Organiser markdown to safe HTML: Parsedown safe mode, line breaks on, images
+ * stripped, every <a> gets target="_blank" rel="noopener noreferrer". Same output as
+ * Eventnew_index.tpl's ev_markdown().
+ */
+function ork_markdown_safe(string $text): string
+{
+    require_once(DIR_LIB . 'Parsedown.php');
+    $html = (new Parsedown())->setSafeMode(true)->setBreaksEnabled(true)->text($text);
+    $html = preg_replace('/<img[^>]*>/i', '', $html);
+    return preg_replace('/<a\s+href=/i', '<a target="_blank" rel="noopener noreferrer" href=', $html);
+}

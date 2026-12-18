@@ -34,6 +34,16 @@ class Controller_Event extends Controller
         }
     }
 
+    /** Entry alias: Event/mode/{e}[/{d}] -> EventMode/index/{e}[/{d}]. */
+    public function mode($p = null)
+    {
+        $parts = explode('/', (string)$p);
+        $e = preg_replace('/\D/', '', $parts[0] ?? '');
+        $d = preg_replace('/\D/', '', $parts[1] ?? '');
+        header('Location: ' . UIR . 'EventMode/index/' . $e . ($d !== '' ? '/' . $d : ''));
+        exit;
+    }
+
     public function index($event_id = null)
     {
         $event_id = (int) $event_id;

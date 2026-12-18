@@ -847,6 +847,9 @@ html[data-theme="dark"] .ev-ds-action-btn:hover{background:rgba(72,187,120,.2)}
 				</button>
 			</form>
 			<?php endif; ?>
+			<?php if ($loggedIn && $detailId > 0 && EventMode::IsRunning($cd['EventStart'] ?? null, $cd['EventEnd'] ?? null, date('Y-m-d H:i'))): ?>
+			<a class="ev-btn ev-btn-white" href="<?= UIR ?>EventMode/index/<?= (int)$eventId ?>/<?= $detailId ?>"><i class="fas fa-mobile-screen"></i> Enter Event Mode</a>
+			<?php endif; ?>
 
 		</div>
 

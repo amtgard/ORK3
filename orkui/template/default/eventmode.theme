@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+	<head>
+		<script>
+		(function(){var t=null;try{t=localStorage.getItem('ork_theme');}catch(e){}if(t==='dark'){document.documentElement.setAttribute('data-theme','dark');}else if(t==='light'){document.documentElement.setAttribute('data-theme','light');}else if(window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches){document.documentElement.setAttribute('data-theme','dark');}})();
+		</script>
+		<!-- Google Tag Manager -->
+		<script>(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':
+		new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],
+		j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
+		'https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);
+		})(window,document,'script','dataLayer','GTM-5HZHGSLT');</script>
+		<!-- End Google Tag Manager -->
+<?php
+// Non-prod indicator (title prefix + banner below the nav). PROD renders
+// nothing; the staging host gets STAGING, everything else DEV/TEST — so a
+// prod tab and a staging tab are never mistaken for each other.
+// Fail-closed opt-in: prod fpm workers run with ENVIRONMENT unset (config
+// selection falls through to config.php), so "not PROD" is NOT a safe test —
+// only an explicit DEV/TEST env or the staging host shows the banner.
+$ork_env_label = '';
+$_ork_env = getenv('ENVIRONMENT');
+if (($_SERVER['HTTP_HOST'] ?? '') === 'staging.amtgard.com') {
+	$ork_env_label = 'STAGING';
+} elseif ($_ork_env === 'DEV' || $_ork_env === 'TEST') {
+	$ork_env_label = $_ork_env;
+}
+?>
+		<title><?php echo ($ork_env_label !== '' ? "[{$ork_env_label}] " : '').'ORK 3: '.(!empty($page_title_verbatim) ? $page_title : ucwords($page_title)); ?> &mdash; Event Mode</title>
+		<link rel="icon" type="image/png" sizes="32x32" href="<?= HTTP_ASSETS ?>images/favicon-32x32.png">
+		<link rel="icon" type="image/png" sizes="16x16" href="<?= HTTP_ASSETS ?>images/favicon-16x16.png">
+		<link rel="apple-touch-icon" sizes="180x180" href="<?= HTTP_ASSETS ?>images/favicon-180x180.png">
+		<link rel="manifest" href="/assets/site.webmanifest">
+		<meta name="robots" content="noindex">
+		<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+		<meta name="theme-color" content="#2d3748">
+<?= ork_og_meta_tags(isset($og) ? $og : array()) ?>
+		<link type="text/css" href="<?=HTTP_TEMPLATE;?>default/style/tokens.css?v=<?=filemtime(DIR_TEMPLATE.'default/style/tokens.css')?>" rel="stylesheet" />
+		<link type="text/css" href="<?=HTTP_TEMPLATE;?>default/style/orkui.css?v=<?=filemtime(DIR_TEMPLATE.'default/style/orkui.css')?>" rel="stylesheet" />
+		<link rel="preconnect" href="https://fonts.googleapis.com">
+		<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+		<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;600;700&display=swap">
+		<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/7.0.1/css/all.min.css" integrity="sha512-2SwdPD6INVrV/lHTZbO2nodKhrnDdJK9/kg2XD1r9uGqPo1cUbujc+IYdlYdEErWNu69gVcYgdxlmVmzTWnetw==" crossorigin="anonymous" referrerpolicy="no-referrer">
+<?php if (!empty($ViewerDyslexiaFonts)) : ?>
+		<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lexend:wght@300;400;500;600;700&display=swap">
+<?php endif; ?>
+		<link type="text/css" href="<?=HTTP_TEMPLATE;?>revised-frontend/style/event-mode.css?v=<?=filemtime(DIR_TEMPLATE.'revised-frontend/style/event-mode.css')?>" rel="stylesheet" />
+		<!-- Google tag (gtag.js) -->
+		<script async src="https://www.googletagmanager.com/gtag/js?id=G-PVQCKENY0M"></script>
+		<script>
+		window.dataLayer = window.dataLayer || [];
+		function gtag(){dataLayer.push(arguments);}
+		gtag('js', new Date());
+		gtag('config', 'G-PVQCKENY0M');
+		</script>
+<!-- Cloudflare Web Analytics --><script defer src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "b2fb40110e5740e2ac1aeffe77a18936"}'></script><!-- End Cloudflare Web Analytics -->
+	</head>
+	<body class="evm-body<?= !empty($ViewerDyslexiaFonts) ? ' ork-dyslexia-font' : '' ?>">
+		<!-- Google Tag Manager (noscript) -->
+		<noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-5HZHGSLT"
+		height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
+		<!-- End Google Tag Manager (noscript) -->
+<?php if ($ork_env_label !== '') : ?>
+		<div class="evm-env evm-env-<?= $ork_env_label === 'STAGING' ? 'staging' : 'dev' ?>"><i class="fas fa-flask" aria-hidden="true"></i> <?= $ork_env_label ?> &mdash; test copy of the ORK; nothing here affects the real site</div>
+<?php endif; ?>
+<?= $CONTROLLER_CONTENTS ?>
+	</body>
+</html>

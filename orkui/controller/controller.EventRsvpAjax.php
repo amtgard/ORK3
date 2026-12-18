@@ -36,6 +36,7 @@ class Controller_EventRsvpAjax extends Controller
             exit;
         }
 
+        $this->bust_event_mode_prompt_cache();
         echo json_encode([
             'status'           => 0,
             'my_status'        => (string)($r['MyStatus'] ?? ''),
@@ -70,6 +71,7 @@ class Controller_EventRsvpAjax extends Controller
             exit;
         }
 
+        $this->bust_event_mode_prompt_cache();
         echo json_encode([
             'status'           => 0,
             'my_status'        => '',

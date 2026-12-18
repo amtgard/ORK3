@@ -71,7 +71,14 @@ class Controller_SignIn extends Controller
                 $success_msg = '';
             }
             if ($r['Status'] == 0) {
-                header('Location: ' . UIR . 'Player/profile/' . (int)$this->session->user_id);
+                $this->bust_event_mode_prompt_cache();
+                if (($link['ScopeType'] ?? '') === 'event'
+                    && valid_id($link['EventId'] ?? 0)
+                    && valid_id($link['EventCalendarDetailId'] ?? 0)) {
+                    header('Location: ' . UIR . 'EventMode/index/' . (int)$link['EventId'] . '/' . (int)$link['EventCalendarDetailId'] . '&welcome=1#today');
+                } else {
+                    header('Location: ' . UIR . 'Player/profile/' . (int)$this->session->user_id);
+                }
                 exit;
             } else {
                 $this->data['error'] = $r['Detail'] ?? $r['Error'] ?? 'Could not record attendance.';

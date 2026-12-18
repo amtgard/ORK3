@@ -232,6 +232,12 @@ $downtime_note  = 'ORK Down Briefly for an update';
 		</div>
 <?php endif; ?>
 <?php
+	$EventModePrompt = $this->__data['EventModePrompt'] ?? null;
+	$EventModeSuppressDetailId = (($this->__data['path'][0] ?? '') === 'Controller_Event')
+		? (int) ($this->__data['EventDetail']['EventCalendarDetailId'] ?? 0) : 0;
+	include DIR_TEMPLATE . 'revised-frontend/_event_mode_prompt.tpl';
+?>
+<?php
 	// No banner on the runner (Survey/take, Survey/s) for the very survey it promotes.
 	$_svbPath = $this->__data['path'] ?? [];
 	$_svbOnRunner = !empty($SurveyBanner)
@@ -239,7 +245,7 @@ $downtime_note  = 'ORK Down Briefly for an update';
 		&& in_array($_svbPath[1] ?? '', ['take', 's'], true)
 		&& (int) ($this->__data['SurveyId'] ?? 0) === (int) $SurveyBanner['survey_id'];
 ?>
-<?php if (!empty($SurveyBanner) && !$_svbOnRunner): ?>
+<?php if (!empty($SurveyBanner) && !$_svbOnRunner && empty($EventModePrompt)): ?>
 		<div id="ork-survey-banner" data-survey-id="<?= (int)$SurveyBanner['survey_id'] ?>">
 			<i class="fas fa-poll svb-icon" aria-hidden="true"></i>
 			<span class="svb-text"><span class="svb-title"><?= htmlspecialchars($SurveyBanner['title']) ?></span><?php if (!empty($SurveyBanner['description'])): ?> <span class="svb-desc">&mdash; <?= htmlspecialchars($SurveyBanner['description']) ?></span><?php endif; ?></span>
