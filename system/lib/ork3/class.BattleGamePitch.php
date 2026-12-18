@@ -73,7 +73,7 @@ class BattleGamePitch
             return $this->fail('Battle game not found.');
         }
         if (!BattleGame::canEdit($row, $viewer)) {
-            return $this->denied('Only the game\'s owner can change this.');
+            return $this->denied(BattleGame::ownerRef($row)[0] === 'player' ? 'Only the game\'s owner can change this.' : 'Only the game\'s keepers can change this.');
         }
         $pitchMd = trim($pitchMd);
         $teachMd = trim($teachMd);

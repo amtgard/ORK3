@@ -19,6 +19,9 @@ final class BattleGameOrgOwnedTest extends TestCase
 
     protected function setUp(): void
     {
+        if (!BattleGame::orgGamesEnabled() && $this->name() !== 'testSwitchedOffRefusesOrgWritesButKeepsTheRules') {
+            $this->markTestSkipped('BGL_ORG_OFF: the org write paths are off; testSwitchedOffRefusesOrgWritesButKeepsTheRules covers this run.');
+        }
         $this->setUpBattleGameFixture();
         $o = &$this->o;
         $o['K']  = $this->kingdom('K');
@@ -83,6 +86,25 @@ final class BattleGameOrgOwnedTest extends TestCase
             $doc[$l] = $game[$l];
         }
         return $doc;
+    }
+
+    /** With BGL_ORG_OFF=1 the write paths for org games refuse, while reading and managing existing org games still work. */
+    public function testSwitchedOffRefusesOrgWritesButKeepsTheRules(): void
+    {
+        if (BattleGame::orgGamesEnabled()) {
+            $this->markTestSkipped('Runs only with BGL_ORG_OFF=1.');
+        }
+        $o = $this->o;
+        $existing = $this->completeOrgGame('park', $o['A'], $o['Au'], ['title' => 'BGLTEST off existing']);
+        $r = $this->make($o['OA'], 'park', $o['A']);
+        $this->assertSame(1, $r['Status'], json_encode($r));
+        $this->assertSame('Games for a park or kingdom are switched off.', $r['Error']);
+        $this->assertSame(0, $this->bg()->get($existing, $o['OA'])['Status'], 'officers still read what the park keeps');
+        $this->assertSame(1, $this->bg()->get($existing, $o['Mem'])['Status']);
+        $t = $this->bg()->transfer($existing, $o['OA'], 'kingdom', $o['K']);
+        $this->assertSame(1, $t['Status'], json_encode($t));
+        $this->assertSame('Not available.', $t['Error']);
+        $this->assertSame('park', $this->gameRow($existing)['owner_type']);
     }
 
     // ------------------------------------------------------------------ Task 4: create

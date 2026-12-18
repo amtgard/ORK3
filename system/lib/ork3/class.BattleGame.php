@@ -720,7 +720,14 @@ class BattleGame
         $f['q'] = trim(mb_substr($q, 0, (int) $L['q_chars']));
 
         $scope = (string) ($raw['scope'] ?? 'all');
-        $f['scope'] = in_array($scope, ['all', 'mine', 'saved', 'park', 'kingdom', 'public', 'removed', 'held'], true) ? $scope : 'all';
+        $f['scope'] = in_array($scope, ['all', 'mine', 'ours', 'saved', 'park', 'kingdom', 'public', 'removed', 'held'], true) ? $scope : 'all';
+        // owner=park:12 or owner=kingdom:3 (phase 11): only the games that park or kingdom keeps. Not a "My constraints" switch (D41).
+        $f['owner_type'] = null;
+        $f['owner_id']   = 0;
+        if (is_string($raw['owner'] ?? null) && preg_match('/^(park|kingdom):([1-9][0-9]{0,9})$/', $raw['owner'], $om)) {
+            $f['owner_type'] = $om[1];
+            $f['owner_id']   = (int) $om[2];
+        }
         $f['scope_park_id']    = (int) (self::intIn($raw['scope_park_id'] ?? null, 1, PHP_INT_MAX >> 32) ?? 0);
         $f['scope_kingdom_id'] = (int) (self::intIn($raw['scope_kingdom_id'] ?? null, 1, PHP_INT_MAX >> 32) ?? 0);
 
@@ -1887,6 +1894,8 @@ class BattleGame
      * references remapped to the copy's own rows, lineage (parent and root), the original credits, and
      * the root's copy_count. One transaction.
      *
+     * $opts (phase 11): `owner_type` / `owner_id` name who keeps the copy (default the caller; a park or kingdom needs officer
+     * rights there, as create). The copier is the copy's author either way.
      * $opts (phase 7): `with_layouts` (default true) false copies no site layouts, and `in_transaction` true lets the caller own the
      * transaction (copy neither starts nor commits one; every failure still returns a refusal and the caller must roll back).
      * `Maps` is the old to new id map of teams, objectives and zones.
@@ -1915,7 +1924,13 @@ class BattleGame
         if ($src['hold_by'] !== null) {
             return $this->denied(self::HOLD_COPY_MESSAGE);
         }
-        if (($refusal = $this->ownerLimitRefusal('player', $uid)) !== null) {
+        // Who keeps the copy: the caller (default), or a park or kingdom they officer (opts owner_type / owner_id, as create).
+        $owner = $this->resolveOwner($uid, (string) ($opts['owner_type'] ?? 'player'), (int) ($opts['owner_id'] ?? 0));
+        if (isset($owner['Status'])) {
+            return $owner;
+        }
+        [$ownerType, $ownerId] = $owner;
+        if (($refusal = $this->ownerLimitRefusal($ownerType, $ownerId)) !== null) {
             return $refusal;
         }
         if (($refusal = $this->dailyLimitRefusal($uid)) !== null) {
@@ -1950,7 +1965,7 @@ class BattleGame
             'INSERT INTO ' . DB_PREFIX . 'battlegame (' . $names . ', owner_mundane_id, '   // author
             . 'owner_type, owner_id, updated_by, visibility, scope_park_id, scope_kingdom_id, share_slug,
                  parent_id, root_id, copy_count, save_count, layout_count, status, rev, created_at, updated_at, published_at)
-             SELECT ' . $names . ', ' . (int) $uid . ', \'player\', ' . (int) $uid . ', ' . (int) $uid . ', \'private\', 0, 0, NULL, ' . (int) $gameId . ', ' . $root . ', 0, 0, 0, \'active\', 1, ' . $now . ', ' . $now . ', NULL
+             SELECT ' . $names . ', ' . (int) $uid . ', \'' . $ownerType . '\', ' . (int) $ownerId . ', ' . (int) $uid . ', \'private\', 0, 0, NULL, ' . (int) $gameId . ', ' . $root . ', 0, 0, 0, \'active\', 1, ' . $now . ', ' . $now . ', NULL
              FROM ' . DB_PREFIX . 'battlegame WHERE battlegame_id = ' . (int) $gameId
         )) {
             return $this->abort('Could not copy the game.');
@@ -2439,7 +2454,7 @@ class BattleGame
                 // The new keeper's current name, read now ("Moved to Rivermoor"); null when they are gone.
                 $label = null;
                 if ($detail !== null && preg_match('/-> (player|park|kingdom) #(\d+)$/', $detail, $m)) {
-                    $name = $this->ownerLabel(['owner_type' => $m[1], 'owner_id' => (int) $m[2], 'owner_mundane_id' => 0]);
+                    $name = $this->ownerLabel(['owner_type' => $m[1], 'owner_id' => (int) $m[2], 'owner_mundane_id' => 0]);   // legacy owner (a dummy author for the label)
                     $label = $name !== '' ? $name : null;
                 }
                 $entry['to_label'] = $label;
@@ -2993,7 +3008,11 @@ class BattleGame
 
         switch ($f['scope']) {
             case 'mine':
-                $w[] = $uid > 0 ? 'g.owner_mundane_id = ' . $uid : '0 = 1';
+                $w[] = $this->personalOwnerSql($uid, 'g');
+                break;
+            case 'ours':
+                // Games kept by a park or kingdom the viewer manages (the viewer's own player games are "mine").
+                $w[] = $this->orgOwnerSql($viewer, 'g') ?? '0 = 1';
                 break;
             case 'saved':
                 // Bookmarks of games the viewer can still see; the save row stays while a game is hidden.
@@ -3003,17 +3022,21 @@ class BattleGame
                 break;
             case 'park':
                 $park = $f['scope_park_id'] ?: (int) ($viewer['park_id'] ?? 0);
-                $w[]  = $park > 0 ? 'g.scope_park_id = ' . $park . ' AND g.visibility <> \'private\'' : '0 = 1';
+                // Shared with the park, or kept by it (its private games reach only the people visibleWhere lets through).
+                $w[]  = $park > 0 ? '((g.scope_park_id = ' . $park . ' AND g.visibility <> \'private\') OR (g.owner_type = \'park\' AND g.owner_id = ' . $park . '))' : '0 = 1';
                 break;
             case 'kingdom':
                 $ks = $f['scope_kingdom_id'] ? array_merge([$f['scope_kingdom_id']], $this->principalitiesOf((int) $f['scope_kingdom_id'])) : array_values(array_filter(array_map('intval', $viewer['kingdom_match_ids'] ?? []), static fn($i) => $i > 0));
-                $w[] = $ks ? 'g.scope_kingdom_id IN (' . implode(',', $ks) . ') AND g.visibility <> \'private\'' : '0 = 1';
+                $w[] = $ks ? '((g.scope_kingdom_id IN (' . implode(',', $ks) . ') AND g.visibility <> \'private\') OR (g.owner_type = \'kingdom\' AND g.owner_id IN (' . implode(',', $ks) . ')))' : '0 = 1';
                 break;
             case 'public':
                 $w[] = 'g.visibility = \'public\'';
                 break;
         }
 
+        if ($f['owner_type'] !== null) {
+            $w[] = 'g.owner_type = \'' . ($f['owner_type'] === 'kingdom' ? 'kingdom' : 'park') . '\' AND g.owner_id = ' . (int) $f['owner_id'];
+        }
         if ($f['q'] !== '') {
             $ft = self::fulltextQuery($f['q']);
             $w[] = $ft !== null
@@ -3378,6 +3401,13 @@ class BattleGame
             $propSql = ' AND NOT EXISTS (SELECT 1 FROM ' . DB_PREFIX . 'battlegame_prop pr WHERE pr.battlegame_id = g.battlegame_id AND pr.required = 1 AND pr.kind NOT IN (' . $this->inList($f['props']) . '))';
         }
         $fitOrder = '';
+        // The park's (kingdom's) own games come first (D102), then what is shared with them.
+        if ($parkId > 0) {
+            $fitOrder .= '(g.owner_type = \'park\' AND g.owner_id = ' . $parkId . ') DESC, ';
+        }
+        if ($kingdomId > 0) {
+            $fitOrder .= '(g.owner_type = \'kingdom\' AND g.owner_id = ' . $kingdomId . ') DESC, ';
+        }
         if ($parkId > 0) {
             $fitOrder .= '(g.visibility = \'park\' AND g.scope_park_id = ' . $parkId . ') DESC, ';
         }
@@ -3392,7 +3422,7 @@ class BattleGame
         $rows  = $this->fetchAll(
             'SELECT g.battlegame_id, g.title, g.total_min, g.total_max, g.players_min, g.players_ideal_min, g.players_ideal_max, g.count_basis,
                     g.team_structure, g.team_count_min, g.team_count_max, g.team_size_fixed, g.uneven_ok, g.reeves_min, g.duration_min,
-                    g.setup_minutes, g.visibility, g.scope_park_id, g.scope_kingdom_id, g.updated_at' . $from . $base . ' AND ' . $window . $propSql
+                    g.setup_minutes, g.visibility, g.scope_park_id, g.scope_kingdom_id, g.owner_type, g.owner_id, g.updated_at' . $from . $base . ' AND ' . $window . $propSql
             . ' ORDER BY ' . $fitOrder . 'g.updated_at DESC, g.battlegame_id DESC LIMIT ' . $cap
         );
         $unknown = (int) ($this->fetchRow('SELECT COUNT(*) AS n' . $from . $base . ' AND g.total_min IS NULL AND g.total_max IS NULL' . $propSql)['n'] ?? 0);

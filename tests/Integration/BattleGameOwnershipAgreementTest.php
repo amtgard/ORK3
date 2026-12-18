@@ -191,6 +191,39 @@ final class BattleGameOwnershipAgreementTest extends TestCase
         $this->assertGreaterThan(30, count($this->ids));
     }
 
+    /** The library's "ours" scope is exactly the active rows the viewer manages without being their personal owner. */
+    public function testOursScopeAgreesWithTheRules(): void
+    {
+        $bg = new BattleGame();
+        $rows = [];
+        foreach ($this->ids as $id) {
+            $rows[$id] = $bg->getRow($id);
+        }
+        foreach ($this->viewers() as $label => $viewer) {
+            $expect = [];
+            foreach ($rows as $id => $row) {
+                if ($row['status'] === 'active' && BattleGame::manages($row, $viewer) && !BattleGame::isPersonalOwner($row, $viewer)) {
+                    $expect[] = $id;
+                }
+            }
+            sort($expect);
+            $got = [];
+            for ($page = 1; $page <= 5; $page++) {
+                $r = $bg->search($viewer, ['scope' => 'ours', 'page' => $page, 'per_page' => 100]);
+                $this->assertSame(0, $r['Status'], $label);
+                foreach ($r['Rows'] as $c) {
+                    $got[] = (int) $c['id'];
+                }
+                if (count($r['Rows']) < 100) {
+                    break;
+                }
+            }
+            $got = array_values(array_intersect($got, $this->ids));
+            sort($got);
+            $this->assertSame($expect, $got, "ours scope $label");
+        }
+    }
+
     public function testTheMatrixIsNotVacuous(): void
     {
         $bg = new BattleGame();

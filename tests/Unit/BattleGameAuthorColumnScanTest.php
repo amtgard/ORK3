@@ -40,7 +40,6 @@ final class BattleGameAuthorColumnScanTest extends TestCase
 
     public function testNoUnmarkedAuthorColumnInGameCode(): void
     {
-        $this->markTestSkipped('until Task 7');
         $this->assertSame([], self::offenders(dirname(__DIR__, 2) . '/system/lib/ork3'), "owner_mundane_id is the AUTHOR; mark the line `// author` or `// legacy owner`, or use manages()/ownerSql()");
     }
 

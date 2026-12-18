@@ -251,11 +251,19 @@ final class BattleGameSuggest
                     $why[] = 'Played here recently';
                 }
             }
-            // This park's own games rank up, in this order: shared with the park, shared in its kingdom, mapped for its field.
+            // This park's own games rank up, in this order: kept by the park or kingdom, shared with the park, shared in its kingdom, mapped for its field.
             $parkId = (int) ($ctx['park_id'] ?? 0);
             $kingId = (int) ($ctx['kingdom_id'] ?? 0);
             $vis    = (string) ($g['visibility'] ?? '');
-            if ($parkId > 0 && $vis === 'park' && (int) ($g['scope_park_id'] ?? 0) === $parkId) {
+            $ownerType = (string) ($g['owner_type'] ?? '');
+            $ownerId   = (int) ($g['owner_id'] ?? 0);
+            if ($parkId > 0 && $ownerType === 'park' && $ownerId === $parkId) {
+                $score += 15;
+                $why[] = "This park's own game";
+            } elseif ($kingId > 0 && $ownerType === 'kingdom' && $ownerId === $kingId) {
+                $score += 8;
+                $why[] = "This kingdom's own game";
+            } elseif ($parkId > 0 && $vis === 'park' && (int) ($g['scope_park_id'] ?? 0) === $parkId) {
                 $score += 15;
                 $why[] = 'Shared with this park';
             } elseif ($kingId > 0 && $vis === 'kingdom' && (int) ($g['scope_kingdom_id'] ?? 0) === $kingId) {

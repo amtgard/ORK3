@@ -313,7 +313,8 @@ class BattleGameLayout
             return $this->denied("Your account can't change games right now.");
         }
         $g = $this->game()->getRow($gameId);
-        $mine = $g !== null && (int) $g['owner_mundane_id'] === $uid;
+        // Whoever may edit the game (its keeper, or an officer of the park or kingdom that keeps it) adds the layout to it; anyone else gets a copy.
+        $mine = $g !== null && BattleGame::canEdit($g, $viewer);
         if ($g === null || $g['status'] !== 'active' || !(BattleGame::canView($g, $viewer) || BattleGame::mayReadHeld($g, $viewer))) {
             return $this->fail(self::ADOPT_NOT_FOUND);
         }
@@ -1044,11 +1045,11 @@ class BattleGameLayout
         return [$row, $g, $viewer, null];
     }
 
-    /** Inside a transaction: lock the game row and re-check it is still active and owned by the caller. Null when not. */
+    /** Inside a transaction: lock the game row and re-check it is still active and that the caller still manages it (phase 11). Null when not. */
     private function lockGame(int $gameId, int $uid): ?array
     {
         $g = $this->fetchRow('SELECT * FROM ' . DB_PREFIX . 'battlegame WHERE battlegame_id = ' . (int) $gameId . ' FOR UPDATE');
-        if ($g === null || $g['status'] !== 'active' || (int) $g['owner_mundane_id'] !== $uid) {
+        if ($g === null || $g['status'] !== 'active' || !BattleGame::canEdit($g, $this->game()->viewer($uid))) {
             return null;
         }
         return $g;
