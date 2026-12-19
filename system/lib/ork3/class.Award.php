@@ -202,8 +202,8 @@ class Award extends Ork3
 			WHERE officer_role = 'none'
 			  AND name <> 'Custom Title'
 			  AND name <> 'Custom Award'
-			  AND (peerage IN ('Page','Lords-Page','Squire','Man-At-Arms','Master','Knight') OR is_title = 1)
-			ORDER BY FIELD(peerage,'Knight','Master','Squire','Man-At-Arms','Lords-Page','Page') DESC, is_title DESC, name ASC";
+			  AND (peerage IN ('Page','Lords-Page','Squire','Man-At-Arms','Master','Knight','Apprentice') OR is_title = 1)
+			ORDER BY FIELD(peerage,'Knight','Master','Squire','Man-At-Arms','Lords-Page','Page','Apprentice') DESC, is_title DESC, name ASC";
         $r = $this->db->query($sql);
         $peerage = [];
         $titles = [];
@@ -214,7 +214,7 @@ class Award extends Ork3
                     'Name'    => $r->name,
                     'Peerage' => $r->peerage,
                 ];
-                if (in_array($r->peerage, ['Page','Lords-Page','Squire','Man-At-Arms','Master','Knight'], true)) {
+                if (in_array($r->peerage, ['Page','Lords-Page','Squire','Man-At-Arms','Master','Knight','Apprentice'], true)) {
                     $peerage[] = $row;
                 } elseif ((int)$r->is_title === 1) {
                     $titles[] = $row;
@@ -300,6 +300,7 @@ class Award extends Ork3
         $this->create_award('Man-at-Arms', 0, 1, 5, 'Man-at-Arms');
         $this->create_award('Page', 0, 1, 5, 'Page');
         $this->create_award('Squire', 0, 1, 15, 'Squire');
+        $this->create_award('Apprentice', 0, 1, 15, 'Apprentice');
 
         $this->create_award('Knight of the Flame', 0, 1, 20, 'Knight');
         $this->create_award('Knight of the Crown', 0, 1, 20, 'Knight');
@@ -450,7 +451,7 @@ class Award extends Ork3
             || (!empty($award['IsTitle']) && ($award['TitleClass'] ?? 0) == 10)) {
             return 'Masterhoods';
         }
-        if (in_array($award['Peerage'] ?? '', ['Squire', 'Man-At-Arms', 'Page', 'Lords-Page'], true)
+        if (in_array($award['Peerage'] ?? '', self::ProtegePeerages(), true)
             || $sysName === 'Apprentice') {
             return 'Associate Titles';
         }
