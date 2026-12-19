@@ -43,6 +43,11 @@ if (($_SERVER['HTTP_HOST'] ?? '') === 'staging.amtgard.com') {
 		<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/7.0.1/css/all.min.css" integrity="sha512-2SwdPD6INVrV/lHTZbO2nodKhrnDdJK9/kg2XD1r9uGqPo1cUbujc+IYdlYdEErWNu69gVcYgdxlmVmzTWnetw==" crossorigin="anonymous" referrerpolicy="no-referrer">
 <?php if (!empty($ViewerDyslexiaFonts)) : ?>
 		<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lexend:wght@300;400;500;600;700&display=swap">
+		<style>
+		/* The viewer's dyslexia-font opt-in (same rule as default.theme); icons keep FontAwesome. */
+		body.ork-dyslexia-font,
+		body.ork-dyslexia-font *:not(i):not([class*="fa-"]) { font-family: 'Lexend', sans-serif !important; }
+		</style>
 <?php endif; ?>
 		<link type="text/css" href="<?=HTTP_TEMPLATE;?>revised-frontend/style/event-mode.css?v=<?=filemtime(DIR_TEMPLATE.'revised-frontend/style/event-mode.css')?>" rel="stylesheet" />
 		<!-- Google tag (gtag.js) -->
@@ -55,7 +60,7 @@ if (($_SERVER['HTTP_HOST'] ?? '') === 'staging.amtgard.com') {
 		</script>
 <!-- Cloudflare Web Analytics --><script defer src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "b2fb40110e5740e2ac1aeffe77a18936"}'></script><!-- End Cloudflare Web Analytics -->
 	</head>
-	<body class="evm-body<?= !empty($ViewerDyslexiaFonts) ? ' ork-dyslexia-font' : '' ?>">
+	<body class="evm-body<?= $ork_env_label !== '' ? ' evm-has-env' : '' ?><?= !empty($ViewerDyslexiaFonts) ? ' ork-dyslexia-font' : '' ?>">
 		<!-- Google Tag Manager (noscript) -->
 		<noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-5HZHGSLT"
 		height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>

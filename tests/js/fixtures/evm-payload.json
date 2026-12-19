@@ -24,6 +24,8 @@
       "Id": 41,
       "Name": "Mystic Valley"
     },
+    "HostName": "Mystic Valley",
+    "HostHeraldryUrl": "https://ork.amtgard.com/assets/heraldry/park/00041.png?v=1734000000",
     "DetailUrl": "https://ork.amtgard.com/orkui/index.php?Route=Event/detail/812/1934",
     "ModeUrl": "https://ork.amtgard.com/orkui/index.php?Route=EventMode/index/812/1934"
   },

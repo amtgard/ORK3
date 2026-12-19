@@ -1000,3 +1000,86 @@ DOM ids the JS relies on: `evm-data` (inline JSON), `evm-main`, `evm-status`,
 | share.copied | Link copied |
 | sheet.removed | That item was removed. |
 | welcome | You're signed in as {Class}. Welcome to {Event}! |
+
+---
+
+## 15. Wide screens and foldables
+
+(Numbered 15 so the long-standing references to §13 Accessibility and §14 Inventory stay valid.)
+
+**Trigger.** One query, `(min-width: 720px) and (min-height: 480px)` (`EvmCore.WIDE_MQ`; JS
+`isWide()` listens for its change; hook `body.evm-is-wide`). Unfolded Fold inner screen
+(~840x760), tablets in both orientations and desktop browsers match. Portrait phones, the
+folded cover screen and landscape phones (915x412: too short for two panes) do not: every
+wide rule lives inside that query, so the phone layout is untouched.
+
+**Shell.** The bottom tab bar becomes a left navigation rail (`--evm-rail-w` 84px, same
+`.evm-tabbar` markup): fixed under the app chrome, five 64px cells (icon over 12px label),
+the sliding indicator is a pill behind the icon that moves vertically (`placeTabInk` →
+`EvmCore.tabInkBox(true, …)`), translucency, the Agenda live dot and safe-area insets kept.
+Content sits right of the rail, centred at `--evm-wide-max` (1120px) with `--evm-gutter`
+24px; the app bar's contents align to the same width. No bottom bar, so nothing reserves
+its height. Tab entrance slides vertically (from the rail's direction), 170ms.
+
+**Per tab** (JS adds `.evm-two-col` and the column wrappers only while wide; DOM order is
+the phone's reading order).
+
+| Tab | Left column | Right column (`--evm-side-w`) |
+|---|---|---|
+| Today | masthead (spans both), Happening now, Up next | status card / quiet line, You're leading, Pinned, Next meal, counts |
+| Agenda | master: sticky header + list (`--evm-master-w` 340–420px) | detail pane (sticky, own scroll) |
+| Feast | meals by day | your dietary needs, "Feast run by" once, allergen note (sticky) |
+| People | "Signed in (N)": search, filters, counts line (no repeated N), roster | "Staff (N)" |
+| Info | About, When, Where | Admission, Links, Hosted by, help |
+
+People has no Signed in | Staff switch in wide mode; `#people/staff` focuses the Staff pane.
+
+**Agenda master–detail.** A row tap selects (no sheet); the pane shows `S.agSel`.
+- Default (nothing selected, Agenda showing): `EvmCore.agendaDefaultSel`. On today's list:
+  the item happening now (one you lead or pinned first, then the earliest-ending), else the
+  next to start; otherwise the first row. On first entry, if its row is off-screen, it is
+  centred in the band under the sticky header (only then, never on re-render).
+- Kept across ticks, polls and filter changes (re-applied by id after the FLIP rebuild). A
+  filtered-out selection stays in the pane, unhighlighted; a deleted one falls to the next
+  row by time (`agendaSelResolve`) with the toast "That item was removed."
+- Day switch: kept when the item is on the new day or a search is on, else re-defaulted for
+  that day (`agendaKeepSelOnDay`) and centred if off-screen.
+- URL `#agenda/item-N` via `replaceState` (Back leaves the tab); a deep link selects the item,
+  shows its day and centres its row. Previous / Next in the pane bar and ArrowUp / ArrowDown
+  on a focused row step through the shown list; focus stays where it was.
+- Fold to phone: the selection is kept, no sheet opens; unfold with an item sheet open: the
+  sheet closes and its item becomes the selection.
+
+**Dialogs.** Menu, share, switch event and the item sheet opened outside Agenda are centred
+dialogs (`--evm-dialog-w` 480px, all corners rounded, no grabber, no drag-to-dismiss); Esc,
+backdrop and Close dismiss; focus trap, inert background and focus return unchanged. The
+toast and the Now pill centre on the content area (the pill on the list column).
+
+**Input.** Touch first; `(hover: hover)` adds hover washes to rail cells, rows, chips,
+segment options, pane and dialog buttons (never required). Every control has a visible
+`:focus-visible` ring (inset where a group clips). Tab order: app bar → rail → content
+(left column, then right) → dialogs. Rail arrow keys are not needed.
+
+**Foldables: viewport segments** (progressive enhancement, inside the wide query).
+- Book posture, `(horizontal-viewport-segments: 2)`: segment 0 = rail + every left column;
+  segment 1 = every right column, the state pill and menu button, the toast and the
+  dialogs. Edges from `env(viewport-segment-right 0 0)` / `env(viewport-segment-left 1 0)` /
+  `env(viewport-segment-width 1 0)` (fallback: a centre fold). Column gap = hinge width
+  (`calc(seg1-left - seg0-right)`, 0 on a Fold) + `--evm-hinge-pad` (16px) each side, so no
+  text or control straddles the fold. Sections drop the max-width; the Today masthead heads
+  the left column; the Agenda header and chip scroller stop at the hinge; the status line and
+  env banner centre their text in segment 0.
+- Flex mode / tabletop, `(vertical-viewport-segments: 2)`: the wide layout stays (content
+  scrolls across the fold as on any page). Dialogs centre in the top segment (scrolling
+  inside it); the rail's destinations start under the hinge (the touch half); the Agenda
+  pane's actions sit at the pane's foot. App bar, status line and sticky headers are at the
+  top; toast and Now pill at the bottom.
+- One segment (every normal window): no rule applies; the wide layout is pixel-identical.
+
+**Verified vs not.** Postures were emulated in headless Chromium 151 with CDP
+`Emulation.setDeviceMetricsOverride { displayFeature: { orientation, offset, maskLength } }`
+(the media features, `env(viewport-segment-*)` and `window.viewport.segments` respond;
+`Emulation.setDisplayFeaturesOverride` alone did not, and Playwright's `page.screenshot`
+re-sends the metrics and clears the feature, so captures go through `Page.captureScreenshot`).
+Not tested on a real Fold: touch gestures, Samsung Internet, real fold/unfold and posture
+events, S Pen hover, TalkBack.

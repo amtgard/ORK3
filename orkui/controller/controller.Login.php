@@ -26,6 +26,7 @@ class Controller_Login extends Controller
     public function logout($userid = null)
     {
         $this->session->location = null;
+        $this->clear_event_mode_prompt_state();
         $this->Login->logout($userid);
         header('Location: ' . UIR);
         exit;
@@ -36,6 +37,7 @@ class Controller_Login extends Controller
     public function logout_all($userid = null)
     {
         $this->session->location = null;
+        $this->clear_event_mode_prompt_state();
         $this->Login->logout_all($userid);
         header('Location: ' . UIR);
         exit;
@@ -58,6 +60,7 @@ class Controller_Login extends Controller
         }
 
         if ((strlen($this->request->username) > 0 && strlen($this->request->password) > 0) && ($r = $this->Login->login($this->request->username, $this->request->password)) === true) {
+            $this->clear_event_mode_prompt_state();
             if ($this->session->location == null) {
                 $uid = (int)$this->session->user_id;
                 header('Location: ' . UIR . ($uid > 0 ? 'Player/profile/' . $uid : ''));
@@ -144,6 +147,7 @@ class Controller_Login extends Controller
             $this->session->user_name = $result['UserName'];
             $this->session->token = $result['Token'];
             $this->session->timeout = $result['Timeout'];
+            $this->clear_event_mode_prompt_state();
             if (!empty($this->session->location)) {
                 $_dest = $this->session->location;
                 header('Location: ' . UIR . $_dest);

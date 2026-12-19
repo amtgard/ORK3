@@ -7,22 +7,13 @@
  */
 class Controller_EventModeAjax extends Controller
 {
-    /** user_id set and the session token still belongs to that user. */
-    private function session_ok(): bool
-    {
-        if (!isset($this->session->user_id) || !isset($this->session->token)) {
-            return false;
-        }
-        $owner = Ork3::$Lib->authorization->ValidateSessionByToken((string)$this->session->token);
-        return $owner !== 0 && (int)$owner === (int)$this->session->user_id;
-    }
-
-    // GET EventModeAjax/snapshot/{event}/{detail}&rev={Rev}
+    // GET EventModeAjax/snapshot/{event}/{detail}&rev={Rev}&rrev={RosterRev}
+    // Contract: EventMode::GetSnapshot.
     public function snapshot($p = null)
     {
         header('Content-Type: application/json');
         header('Cache-Control: no-store');
-        if (!$this->session_ok()) {
+        if (!$this->session_token_owner_ok()) {
             echo json_encode(['status' => 5, 'error' => 'Not logged in']);
             exit;
         }
@@ -39,45 +30,95 @@ class Controller_EventModeAjax extends Controller
         }
 
         $this->load_model('EventMode');
-        $shared = $this->EventMode->get_shared($eventId, $detailId, $token);
-        if (($shared['Result'] ?? '') !== 'ok') {
+        $snap = $this->EventMode->get_snapshot($eventId, $detailId, $uid, $token, self::rev_param('rev'), self::rev_param('rrev'));
+        if ($snap['Result'] !== 'ok') {
             echo json_encode(['status' => 3, 'error' => 'Not available']);
             exit;
         }
-        unset($shared['Result']);
-        $personal = $this->EventMode->get_personal($eventId, $detailId, $uid, $token, $shared);
-
-        $rev = (string)($_GET['rev'] ?? '');
-        if ($rev !== '' && $rev === (string)$shared['Rev']) {
-            echo json_encode([
-                'status' => 0, 'Full' => false, 'Rev' => $shared['Rev'],
-                'Counts' => $shared['Counts'], 'Me' => $personal['Me'], 'Others' => $personal['Others'],
-            ]);
-        } else {
-            echo json_encode([
-                'status' => 0, 'Full' => true, 'Rev' => $shared['Rev'],
-                'Payload' => $shared + $personal,
-            ]);
-        }
+        unset($snap['Result']);
+        echo json_encode(['status' => 0] + $snap);
         exit;
     }
 
-    // POST EventModeAjax/dismiss  (Key = "{detailId}:{Y-m-d}")
+    /** A Rev/RosterRev query value: hex only, at most 40 chars ('' when absent). */
+    private static function rev_param(string $name): string
+    {
+        $v = $_GET[$name] ?? '';
+        return is_string($v) ? substr(preg_replace('/[^a-f0-9]/', '', $v), 0, 40) : '';
+    }
+
+    // POST EventModeAjax/dismiss  (Key = "{detailId}:{board day Y-m-d}")
+    // Same-origin POST with X-Requested-With only (a cross-site form cannot set the
+    // header). The key must name one of the viewer's current prompt candidates. Stored
+    // in the PHP session under the viewer's uid; cleared on login and logout.
     public function dismiss($p = null)
     {
         header('Content-Type: application/json');
-        if (!$this->session_ok()) {
+        if (!$this->session_token_owner_ok()) {
             echo json_encode(['status' => 5, 'error' => 'Not logged in']);
             exit;
         }
+        if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
+            echo json_encode(['status' => 1, 'error' => 'This request must be a POST.']);
+            exit;
+        }
+        if (!$this->same_origin($_SERVER) || trim((string)($_SERVER['HTTP_X_REQUESTED_WITH'] ?? '')) === '') {
+            echo json_encode(['status' => 3, 'error' => 'This request came from another site.']);
+            exit;
+        }
+        $uid = (int)$this->session->user_id;
         $key = (string)($_POST['Key'] ?? '');
-        if (!EventMode::IsValidPromptKey($key)) {
+        $candidates = EventMode::IsValidPromptKey($key) ? $this->event_mode_prompt_candidates($uid) : null;
+        if ($candidates === null || !EventMode::IsDismissableKey($key, $candidates, date('Y-m-d H:i'))) {
             echo json_encode(['status' => 1, 'error' => 'Invalid parameters']);
             exit;
         }
-        $list = $this->session->{EventMode::PROMPT_DISMISSED_KEY} ?? [];
-        $this->session->{EventMode::PROMPT_DISMISSED_KEY} = EventMode::AddDismissedKey(is_array($list) ? $list : [], $key);
+        $this->session->{EventMode::PROMPT_DISMISSED_KEY} = EventMode::StoreDismissed($this->session->{EventMode::PROMPT_DISMISSED_KEY}, $uid, $key);
         echo json_encode(['status' => 0]);
         exit;
+    }
+
+    // POST EventModeAjax/clear
+    // "Clear saved event data": empty the viewer's dismissed-banner list and the prompt
+    // memo so the banner can return. Same guards as dismiss (POST, same-origin, header).
+    public function clear($p = null)
+    {
+        header('Content-Type: application/json');
+        if (!$this->session_token_owner_ok()) {
+            echo json_encode(['status' => 5, 'error' => 'Not logged in']);
+            exit;
+        }
+        if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
+            echo json_encode(['status' => 1, 'error' => 'This request must be a POST.']);
+            exit;
+        }
+        if (!$this->same_origin($_SERVER) || trim((string)($_SERVER['HTTP_X_REQUESTED_WITH'] ?? '')) === '') {
+            echo json_encode(['status' => 3, 'error' => 'This request came from another site.']);
+            exit;
+        }
+        $this->clear_event_mode_prompt_state();
+        echo json_encode(['status' => 0]);
+        exit;
+    }
+
+    /**
+     * Refuse a browser request that says it is cross-site (Sec-Fetch-Site) or whose
+     * Origin host differs from Host. Same rule as ScrolleryAjax / Population Explorer.
+     */
+    private function same_origin(array $server): bool
+    {
+        if (strtolower(trim((string)($server['HTTP_SEC_FETCH_SITE'] ?? ''))) === 'cross-site') {
+            return false;
+        }
+        $origin = trim((string)($server['HTTP_ORIGIN'] ?? ''));
+        if ($origin === '') {
+            return true;
+        }
+        $host = parse_url($origin, PHP_URL_HOST);
+        if (!is_string($host) || $host === '') {
+            return false;
+        }
+        $port = parse_url($origin, PHP_URL_PORT);
+        return strtolower($host . ($port ? ':' . $port : '')) === strtolower(trim((string)($server['HTTP_HOST'] ?? '')));
     }
 }

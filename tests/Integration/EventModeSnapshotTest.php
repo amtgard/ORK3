@@ -57,6 +57,52 @@ final class EventModeSnapshotTest extends TestCase
         }
     }
 
+    /** Delta: Roster only when rrev is not the viewer's current RosterRev (review #24). */
+    public function testDeltaCarriesRosterOnlyWhenRosterRevMoved(): void
+    {
+        $ctx = $this->fixture->createPublishedEventOn('evm-snap4', date('Y-m-d'));
+        $v = $this->fixture->createGrantorWithoutAuth('evm-snap4-v');
+        $this->fixture->insertRsvp($ctx['detail_id'], $v['mundane_id'], 'going');
+        $full = $this->model->get_snapshot($ctx['event_id'], $ctx['detail_id'], $v['mundane_id'], $v['token'], '');
+        $this->assertTrue($full['Full']);
+        $this->assertSame($full['RosterRev'], $full['Payload']['RosterRev']);
+        $rev = $full['Rev'];
+        $rrev = $full['RosterRev'];
+
+        $d = $this->model->get_snapshot($ctx['event_id'], $ctx['detail_id'], $v['mundane_id'], $v['token'], $rev, $rrev);
+        $this->assertFalse($d['Full']);
+        $this->assertSame(['Result', 'Full', 'Rev', 'RosterRev', 'Counts', 'Me', 'Others'], array_keys($d));
+
+        $this->fixture->insertEventAttendance($ctx['event_id'], $ctx['detail_id'], $this->fixture->createPlayer('evm-snap4-p'), date('Y-m-d'), 0, 0);
+        $d = $this->model->get_snapshot($ctx['event_id'], $ctx['detail_id'], $v['mundane_id'], $v['token'], $rev, $rrev);
+        $this->assertFalse($d['Full'], 'a sign-in does not move Rev');
+        $this->assertNotSame($rrev, $d['RosterRev']);
+        $this->assertSame(['Result', 'Full', 'Rev', 'RosterRev', 'Counts', 'Me', 'Others', 'Roster', 'RosterHidden'], array_keys($d));
+        $this->assertCount(1, $d['Roster']);
+        $this->assertFalse($d['RosterHidden']);
+        $this->assertSame(1, $d['Counts']['Here']);
+
+        $f = $this->model->get_snapshot($ctx['event_id'], $ctx['detail_id'], $v['mundane_id'], $v['token'], 'stale', $d['RosterRev']);
+        $this->assertTrue($f['Full']);
+        $this->assertCount(1, $f['Payload']['Roster'], 'a full payload always carries the roster');
+    }
+
+    public function testDeltaForHiddenViewerNeverCarriesRows(): void
+    {
+        $ctx = $this->fixture->createPublishedEventOn('evm-snap5', date('Y-m-d'));
+        $v = $this->fixture->createGrantorWithoutAuth('evm-snap5-v');
+        $this->fixture->insertEventAttendance($ctx['event_id'], $ctx['detail_id'], $this->fixture->createPlayer('evm-snap5-p'), date('Y-m-d'), 0, 0);
+        $full = $this->model->get_snapshot($ctx['event_id'], $ctx['detail_id'], $v['mundane_id'], $v['token'], '');
+        $this->assertSame('', $full['RosterRev']);
+        $this->assertSame([], $full['Payload']['Roster']);
+        $this->assertTrue($full['Payload']['RosterHidden']);
+        $d = $this->model->get_snapshot($ctx['event_id'], $ctx['detail_id'], $v['mundane_id'], $v['token'], $full['Rev'], 'somethingelse');
+        $this->assertSame([], $d['Roster']);
+        $this->assertTrue($d['RosterHidden']);
+        $d = $this->model->get_snapshot($ctx['event_id'], $ctx['detail_id'], $v['mundane_id'], $v['token'], $full['Rev'], '');
+        $this->assertArrayNotHasKey('Roster', $d);
+    }
+
     public function testDraftIsRefusedForStranger(): void
     {
         $ctx = $this->fixture->createPublishedEvent('evm-snap3');

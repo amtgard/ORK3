@@ -17,7 +17,6 @@ class Controller_EventMode extends Controller
     public function index($p = null)
     {
         $this->load_model('Event');
-        $this->load_model('Attendance');
         $this->load_model('EventMode');
 
         $params   = explode('/', (string)($p ?? ''));
@@ -29,8 +28,8 @@ class Controller_EventMode extends Controller
             exit;
         }
 
-        // Logged out: the link's own face (rendered in the default theme, because
-        // theme_template is only switched below, after login succeeds).
+        // Logged out: the link's own face (rendered in the default theme, because the
+        // Event Mode theme is only switched in below, after login succeeds).
         $return = 'EventMode/index/' . $eventId . ($detailId > 0 ? '/' . $detailId : '');
         if (!$this->require_login($return, function () use ($eventId, $detailId) {
             $d = $detailId > 0 ? $detailId : (int)$this->Event->get_default_occurrence_id($eventId);
@@ -39,9 +38,12 @@ class Controller_EventMode extends Controller
             return;
         }
 
-        // Missing or foreign detail id: canonical URL (same rule as Event/detail).
-        $cd = $detailId > 0 ? $this->Attendance->get_eventdetail_info($detailId) : null;
-        if ($detailId <= 0 || !is_array($cd) || (int)($cd['EventId'] ?? 0) !== $eventId) {
+        $uid   = (int)$this->session->user_id;
+        $token = (string)($this->session->token ?? '');
+        $r = $this->EventMode->get_payload($eventId, $detailId, $uid, $token);
+        $result = (string)($r['Result'] ?? '');
+        if ($result === 'wrong_detail') {
+            // Missing or foreign detail id: canonical URL (same rule as Event/detail).
             $picked = (int)$this->Event->get_default_occurrence_id($eventId);
             if ($picked > 0) {
                 header('Location: ' . UIR . 'EventMode/index/' . $eventId . '/' . $picked);
@@ -50,13 +52,8 @@ class Controller_EventMode extends Controller
             }
             exit;
         }
-
-        $uid   = (int)$this->session->user_id;
-        $token = (string)($this->session->token ?? '');
-        $r = $this->EventMode->get_payload($eventId, $detailId, $uid, $token);
-        if (($r['Result'] ?? '') !== 'ok' || !is_array($r['Payload'] ?? null)) {
-            $unknown = ($r['Result'] ?? '') === 'not_found' && empty($this->Attendance->get_event_info($eventId, true)[0]['EventId']);
-            header('Location: ' . ($unknown ? UIR : UIR . 'Event/detail/' . $eventId . '/' . $detailId));
+        if ($result !== 'ok' || !is_array($r['Payload'] ?? null)) {
+            header('Location: ' . ($result === 'unknown_event' ? UIR : UIR . 'Event/detail/' . $eventId . '/' . $detailId));
             exit;
         }
 

@@ -71,11 +71,24 @@ class Controller_SignIn extends Controller
                 $success_msg = '';
             }
             if ($r['Status'] == 0) {
-                $this->bust_event_mode_prompt_cache();
+                $this->bust_event_mode_prompt_cache((int)($link['EventCalendarDetailId'] ?? 0));
                 if (($link['ScopeType'] ?? '') === 'event'
                     && valid_id($link['EventId'] ?? 0)
                     && valid_id($link['EventCalendarDetailId'] ?? 0)) {
-                    header('Location: ' . UIR . 'EventMode/index/' . (int)$link['EventId'] . '/' . (int)$link['EventCalendarDetailId'] . '&welcome=1#today');
+                    // welcome=1 only when this sign-in left a row on today's board day
+                    // (an event link dates its row to the event start, so a day-2 first
+                    // sign-in does not); welcome=class when an existing row only had its
+                    // class changed; no toast otherwise.
+                    $welcome = '';
+                    if ($existing) {
+                        $welcome = 'class';
+                    } else {
+                        $this->load_model('EventMode');
+                        if ($this->EventMode->signed_in_on((int)$this->session->user_id, (int)$link['EventCalendarDetailId'], EventMode::BoardDay(date('Y-m-d H:i')))) {
+                            $welcome = '1';
+                        }
+                    }
+                    header('Location: ' . UIR . 'EventMode/index/' . (int)$link['EventId'] . '/' . (int)$link['EventCalendarDetailId'] . ($welcome !== '' ? '&welcome=' . $welcome : '') . '#today');
                 } else {
                     header('Location: ' . UIR . 'Player/profile/' . (int)$this->session->user_id);
                 }

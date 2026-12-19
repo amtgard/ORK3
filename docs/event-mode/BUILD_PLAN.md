@@ -711,7 +711,7 @@ protected function event_mode_prompt(int $uid): ?array
   `$this->session->{EventMode::PROMPT_DISMISSED_KEY}` (non-array → `[]`).
 - When the prompt is non-null, set `$this->data['SurveyBanner'] = null` (D7).
 - Add `'Controller_EventModeAjax'` to `$_skipTokenCheck` with a comment: "checks the
-  session itself and answers JSON status 5 (EventModeAjax::session_ok)" (DESIGN §0 C6).
+  session itself and answers JSON status 5 (EventModeAjax::session_token_owner_ok)" (DESIGN §0 C6).
 - Lazy model load: do **not** call `load_model('EventMode')` on a cache hit.
 
 `_event_mode_prompt.tpl`: DESIGN §4.3 markup + §4.4 `<style>` + §4.5 inline script
@@ -769,24 +769,24 @@ class Controller_EventModeAjax extends Controller
 {
     public function snapshot($p = null);   // GET, §2.2
     public function dismiss($p = null);    // POST Key
-    private function session_ok(): bool;   // user_id set && ValidateSessionByToken(token) === user_id
+    private function session_token_owner_ok(): bool;   // user_id set && ValidateSessionByToken(token) === user_id
 }
 ```
 
-`snapshot`: JSON header; `session_ok()` else `{status:5}`; **then**
+`snapshot`: JSON header; `session_token_owner_ok()` else `{status:5}`; **then**
 `session_write_close()`; parse `{e}/{d}` digits; `load_model('EventMode')`;
 `get_shared` (refused/not_found → `{status:3}`); `get_personal`; if
 `$_GET['rev'] === $shared['Rev']` → short form else full. `Cache-Control: no-store`.
 `exit`.
 
-`dismiss`: JSON header; `session_ok()` else status 5; `Key` from `$_POST['Key']`;
+`dismiss`: JSON header; `session_token_owner_ok()` else status 5; `Key` from `$_POST['Key']`;
 `EventMode::IsValidPromptKey` else status 1; `$this->session->{EventMode::PROMPT_DISMISSED_KEY} = EventMode::AddDismissedKey($list, $key)`;
 `{status:0}`; `exit`. (Do not `session_write_close` before writing.) The cached prompt
 entry holds candidates, not visibility, so no cache bust is needed — `BuildPrompt` reads
 the dismissed list each request.
 
 **Tests:** `EventModeAjaxRouteTest` — both actions 0 required params; source contains
-`session_write_close()` after `session_ok()` in `snapshot` and not in `dismiss`; source
+`session_write_close()` after `session_token_owner_ok()` in `snapshot` and not in `dismiss`; source
 contains `load_model('EventMode')`. `EventModeSnapshotTest` (integration, against
 `Model_EventMode` + the pure helpers, since actions `exit`): matching rev → short form
 keys `status, Full, Rev, Counts, Me, Others`; stale rev → full; draft as stranger → refused.

@@ -55,69 +55,82 @@ $meals = array_values(array_filter($sched, function ($it) {
 }));
 ?>
 <?php
+// Compact masthead (dates + place + host): the banner when the event has one, else the
+// event's own heraldry or the host park/kingdom heraldry, unframed. Same rules as masthead()
+// in evm-app.js.
 $hasBanner = !empty($ev['BannerUrl']);
-$hasMast   = $hasBanner || !empty($ev['HeraldryUrl']);
-$mastDates = evm_day($ev['Start'] ?? '') . ' ' . evm_time($ev['Start'] ?? '') . ' – ' . evm_day($ev['End'] ?? '') . ' ' . evm_time($ev['End'] ?? '');
+$mastArt   = $hasBanner ? (string)($ev['HeraldryUrl'] ?? '') : (string)(($ev['HeraldryUrl'] ?? '') !== '' ? $ev['HeraldryUrl'] : ($ev['HostHeraldryUrl'] ?? ''));
+$mastS     = evm_ts($ev['Start'] ?? '');
+$mastE     = evm_ts($ev['End'] ?? '');
+$mastDates = $mastS ? (date('Y-m-d', $mastS) === date('Y-m-d', $mastE ?: $mastS) ? date('D j M', $mastS) : date('D j M', $mastS) . ' – ' . date('D j M', $mastE)) : '';
+$mastHost  = (string)($ev['HostName'] ?? '');
+$mastWhere = implode(' · ', array_filter([implode(', ', array_filter([(string)($venue['City'] ?? ''), (string)($venue['Province'] ?? '')])), $mastHost]));
+// Signed in for today's board day: no RSVP block, one quiet line (DESIGN wave 2 rule).
+$boardDay  = EventMode::BoardDay(date('Y-m-d H:i'));
+$inToday   = in_array($boardDay, (array)($me['SignedInDates'] ?? []), true);
 ?>
 <header class="evm-appbar">
 	<div class="evm-appbar-inner">
-		<a class="evm-appbar-back" href="<?= evm_h(UIR) ?>" aria-label="Back to the ORK"><i class="fas fa-chevron-left" aria-hidden="true"></i><span>ORK</span></a>
+		<a class="evm-appbar-back" href="<?= evm_h(UIR) ?>" aria-label="Back to the ORK"><i class="fas fa-chevron-left" aria-hidden="true"></i><span class="evm-appbar-back-label">ORK</span></a>
 		<div class="evm-appbar-title">
 			<span class="evm-appbar-name"><?= evm_h($ev['Name'] ?? '') ?></span>
-			<span class="evm-appbar-sub"><?= evm_h($sub) ?></span>
+			<span class="evm-appbar-sub"><?php if ($state === 'live') : ?><span class="evm-live-dot" aria-hidden="true"></span><span class="evm-sr">Live now: </span><?php endif; ?><?= evm_h($sub) ?></span>
 		</div>
-		<span class="evm-pill evm-pill-<?= evm_h($state) ?>"><?php if ($state === 'live') : ?><span class="evm-live-dot" aria-hidden="true"></span><?php endif; ?><?= evm_h($pillText) ?></span>
+		<span class="evm-pill evm-pill-<?= evm_h($state) ?>"<?= $state === 'live' ? ' hidden' : '' ?>><?= evm_h($pillText) ?></span>
 		<button type="button" class="evm-appbar-menu" aria-haspopup="menu" aria-expanded="false" aria-label="Event Mode menu"><i class="fas fa-ellipsis-vertical" aria-hidden="true"></i></button>
 	</div>
 </header>
 
 <div id="evm-status" class="evm-status<?= $isDraft ? ' evm-is-draft' : '' ?>" role="status" aria-live="polite"><?php if ($isDraft) : ?>Draft &mdash; only staff can see this event<?php endif; ?></div>
 
-<main id="evm-main" class="evm-main" data-uir="<?= evm_h(UIR) ?>" data-detail="<?= $detailKey ?>"<?= !empty($EventModeWelcome) ? ' data-welcome="1"' : '' ?>>
-
-	<?php if ($hasMast) : ?>
-	<div class="evm-masthead <?= $hasBanner ? 'evm-masthead-banner' : 'evm-masthead-plate' ?>"<?php if ($hasBanner) : ?> style="background-image:url('<?= evm_h($ev['BannerUrl']) ?>');background-position:<?= (int)($ev['BannerOffsetX'] ?? 50) ?>% <?= (int)($ev['BannerOffsetY'] ?? 50) ?>%"<?php endif; ?>>
-		<?php if (!empty($ev['HeraldryUrl'])) : ?><img class="evm-masthead-heraldry" src="<?= evm_h($ev['HeraldryUrl']) ?>" alt="" width="72" height="72"><?php endif; ?>
-		<div class="evm-masthead-text">
-			<div class="evm-masthead-name"><?= evm_h($ev['Name'] ?? '') ?></div>
-			<div class="evm-masthead-meta"><?= evm_h($mastDates) ?></div>
-		</div>
-	</div>
-	<?php endif; ?>
+<main id="evm-main" class="evm-main" data-uir="<?= evm_h(UIR) ?>" data-uid="<?= (int)($me['MundaneId'] ?? 0) ?>" data-detail="<?= $detailKey ?>"<?= !empty($EventModeWelcome) ? ' data-welcome="1"' : '' ?>>
 
 	<section id="evm-sec-today" class="evm-section" aria-labelledby="evm-h-today">
-		<h2 id="evm-h-today" class="evm-section-title" tabindex="-1">Today</h2>
+		<h2 id="evm-h-today" class="evm-section-title evm-sr" tabindex="-1">Today</h2>
 		<div class="evm-body-today">
-			<?php if (!$hasMast) : ?>
-			<div class="evm-hero"<?php if (!empty($ev['BannerUrl'])) : ?> style="background-image:url('<?= evm_h($ev['BannerUrl']) ?>');background-position:<?= (int)$ev['BannerOffsetX'] ?>% <?= (int)$ev['BannerOffsetY'] ?>%"<?php endif; ?>>
-				<?php if (!empty($ev['HeraldryUrl'])) : ?><img class="evm-hero-heraldry" src="<?= evm_h($ev['HeraldryUrl']) ?>" alt="" width="64" height="64"><?php endif; ?>
-				<div class="evm-hero-name"><?= evm_h($ev['Name'] ?? '') ?></div>
-				<div class="evm-hero-meta"><?= evm_h(evm_day($ev['Start'] ?? '') . ' ' . evm_time($ev['Start'] ?? '') . ' – ' . evm_day($ev['End'] ?? '') . ' ' . evm_time($ev['End'] ?? '')) ?></div>
+			<div class="evm-masthead <?= $hasBanner ? 'evm-masthead-banner' : 'evm-masthead-plate' ?>"<?php if ($hasBanner) : ?> style="background-image:url('<?= evm_h($ev['BannerUrl']) ?>');background-position:<?= (int)($ev['BannerOffsetX'] ?? 50) ?>% <?= (int)($ev['BannerOffsetY'] ?? 50) ?>%"<?php endif; ?>>
+				<?php if ($mastArt !== '') : ?><img class="evm-masthead-heraldry" src="<?= evm_h($mastArt) ?>" alt="" width="56" height="56"><?php endif; ?>
+				<div class="evm-masthead-text">
+					<div class="evm-masthead-dates"><?= evm_h($mastDates) ?></div>
+					<?php if ($mastWhere !== '') : ?><div class="evm-masthead-meta"><?= evm_h($mastWhere) ?></div><?php endif; ?>
+				</div>
+			</div>
+
+			<?php
+			$needRows = [];
+			if (empty($me['SignedIn']) && $state === 'live') { $needRows[] = ['Not signed in yet', 'Scan the sign-in code at gate, or ask a staffer.']; }
+			elseif (!empty($me['SignedIn']) && !$inToday && $state === 'live') { $needRows[] = ['Signed in earlier &middot; not counted today', 'Scan at the gate or ask a staffer to sign in for today.']; }
+			if (empty($me['Waivered'])) { $needRows[] = ['No waiver on file &mdash; ask at gate', '']; }
+			$showRsvp = !$inToday && $state !== 'ended';
+			?>
+			<?php if ($needRows || $showRsvp) : ?>
+			<div class="evm-status-card">
+				<?php foreach ($needRows as $nr) : ?>
+					<div class="evm-status-row evm-has-icon evm-is-warn"><i class="fas fa-triangle-exclamation evm-state-icon" aria-hidden="true"></i><div><?= $nr[0] ?><?php if ($nr[1] !== '') : ?><div class="evm-item-meta"><?= $nr[1] ?></div><?php endif; ?></div></div>
+				<?php endforeach; ?>
+				<?php if ($showRsvp) : ?>
+				<div class="evm-rsvp-wrap">
+					<div class="evm-rsvp-label" id="evm-rsvp-label">RSVP</div>
+					<div class="evm-seg evm-rsvp" role="group" aria-labelledby="evm-rsvp-label">
+						<?php foreach (['going' => 'Going', 'interested' => 'Interested', '' => 'Not going'] as $k => $label) : ?>
+							<button type="button" class="evm-seg-opt evm-rsvp-opt" disabled aria-pressed="<?= ($me['Rsvp'] ?? '') === (string)$k ? 'true' : 'false' ?>"><?= evm_h($label) ?></button>
+						<?php endforeach; ?>
+					</div>
+					<noscript><div class="evm-item-meta">Turn on JavaScript to change your RSVP &mdash; or use the <a href="<?= evm_h($exitUrl) ?>">event page</a>.</div></noscript>
+				</div>
+				<?php endif; ?>
 			</div>
 			<?php endif; ?>
-
-			<div class="evm-card evm-status-card">
-				<?php if (!empty($me['SignedIn'])) : ?>
-					<div class="evm-status-row">Signed in<?= !empty($me['ClassName']) ? ' as ' . evm_h($me['ClassName']) : '' ?></div>
-				<?php else : ?>
-					<div class="evm-status-row">Not signed in yet</div>
-					<div class="evm-empty-text">Scan the sign-in code at gate, or ask a staffer.</div>
-				<?php endif; ?>
-				<?php if (empty($me['Waivered'])) : ?><div class="evm-status-row">No waiver on file &mdash; ask at gate</div><?php endif; ?>
-				<?php if (!empty($me['IsStaff'])) : ?><div class="evm-status-row">You&rsquo;re staff: <?= evm_h($me['StaffRole']) ?></div><?php endif; ?>
-				<div class="evm-rsvp">
-					<?php foreach (['going' => 'Going', 'interested' => 'Interested', '' => 'Not going'] as $k => $label) : ?>
-						<button type="button" class="evm-rsvp-opt" disabled aria-pressed="<?= ($me['Rsvp'] ?? '') === (string)$k ? 'true' : 'false' ?>"><?= evm_h($label) ?></button>
-					<?php endforeach; ?>
-				</div>
-				<noscript><div class="evm-empty-text">Turn on JavaScript to change your RSVP &mdash; or use the <a href="<?= evm_h($exitUrl) ?>">event page</a>.</div></noscript>
+			<div class="evm-quiet-group">
+				<?php if ($inToday || (!empty($me['SignedIn']) && $state !== 'live')) : ?><div class="evm-quiet evm-quiet-ok"><i class="fas fa-circle-check evm-quiet-icon" aria-hidden="true"></i><span>Signed in<?= $inToday ? ' today' : '' ?><?= !empty($me['ClassName']) ? ' as ' . evm_h($me['ClassName']) : '' ?></span></div><?php endif; ?>
+				<?php if (!empty($me['IsStaff'])) : ?><div class="evm-quiet"><i class="fas fa-id-badge evm-quiet-icon" aria-hidden="true"></i><span>You&rsquo;re staff: <?= evm_h($me['StaffRole']) ?></span></div><?php endif; ?>
 			</div>
-			<div class="evm-counts"><span><?= (int)$counts['Going'] ?> going</span> &middot; <span><?= (int)$counts['Interested'] ?> interested</span> &middot; <span><?= (int)$counts['Here'] ?> here</span></div>
+			<a class="evm-counts" href="#people"><i class="fas fa-users evm-counts-icon" aria-hidden="true"></i><span class="evm-counts-line"><span class="evm-count"><strong class="evm-count-n"><?= (int)$counts['Here'] ?></strong> <span class="evm-count-label">here</span></span><span class="evm-count-sep" aria-hidden="true">&middot;</span><span class="evm-count"><strong class="evm-count-n"><?= (int)$counts['Going'] ?></strong> <span class="evm-count-label">going</span></span><span class="evm-count-sep" aria-hidden="true">&middot;</span><span class="evm-count"><strong class="evm-count-n"><?= (int)$counts['Interested'] ?></strong> <span class="evm-count-label">interested</span></span></span></a>
 		</div>
 	</section>
 
 	<section id="evm-sec-agenda" class="evm-section" aria-labelledby="evm-h-agenda">
-		<h2 id="evm-h-agenda" class="evm-section-title" tabindex="-1">Agenda</h2>
+		<h2 id="evm-h-agenda" class="evm-section-title evm-sr" tabindex="-1">Agenda</h2>
 		<div class="evm-body-agenda">
 			<?php if (!$sched) : evm_empty('fa-calendar', 'The schedule hasn\'t been posted yet.', 'Organisers add it on the event page. Check back soon.'); endif; ?>
 			<?php foreach ($byDay as $day => $items) : ?>
@@ -140,6 +153,13 @@ $mastDates = evm_day($ev['Start'] ?? '') . ' ' . evm_time($ev['Start'] ?? '') . 
 	<section id="evm-sec-feast" class="evm-section" aria-labelledby="evm-h-feast">
 		<h2 id="evm-h-feast" class="evm-section-title" tabindex="-1">Feast</h2>
 		<div class="evm-body-feast">
+			<?php $labels = $me['Dietary']['Labels'] ?? []; ?>
+			<div class="evm-card evm-diet">
+				<h3 class="evm-card-title">Your dietary profile</h3>
+				<?php if ($labels) : ?><div><?= evm_h(implode(' · ', $labels)) ?></div>
+				<?php else : ?><div>You haven&rsquo;t set dietary preferences.</div><?php endif; ?>
+				<a href="<?= evm_h(UIR . 'Player/profile/' . (int)($me['MundaneId'] ?? 0)) ?>">Edit on your profile</a>
+			</div>
 			<?php if (!$meals) : evm_empty('fa-utensils', 'No meals posted for this event.'); endif; ?>
 			<?php foreach ($meals as $m) : ?>
 				<div class="evm-card evm-meal"<?= evm_cat_style($cats, 'Feast and Food') ?>>
@@ -151,21 +171,15 @@ $mastDates = evm_day($ev['Start'] ?? '') . ' ' . evm_time($ev['Start'] ?? '') . 
 				</div>
 			<?php endforeach; ?>
 			<?php if ($meals) : ?><p class="evm-empty-text">Allergen notes come from the feast staff. If in doubt, ask them before you eat.</p><?php endif; ?>
-			<?php $labels = $me['Dietary']['Labels'] ?? []; ?>
-			<div class="evm-card evm-diet">
-				<h3 class="evm-card-title">Your dietary profile</h3>
-				<?php if ($labels) : ?><div><?= evm_h(implode(' · ', $labels)) ?></div>
-				<?php else : ?><div>You haven&rsquo;t set dietary preferences.</div><?php endif; ?>
-				<a href="<?= evm_h(UIR . 'Player/profile/' . (int)($me['MundaneId'] ?? 0)) ?>">Edit on your profile</a>
-			</div>
 		</div>
 	</section>
 
 	<section id="evm-sec-people" class="evm-section" aria-labelledby="evm-h-people">
 		<h2 id="evm-h-people" class="evm-section-title" tabindex="-1">People</h2>
 		<div class="evm-body-people">
-			<h3 class="evm-card-title">Who&rsquo;s here (<?= count($roster) ?>)</h3>
-			<?php if (!$roster) : evm_empty('fa-users', 'No one\'s signed in yet.'); endif; ?>
+			<?php $rosterHidden = !empty($P['RosterHidden']); ?>
+			<h3 class="evm-card-title"><?= $rosterHidden ? 'Who&rsquo;s here' : 'Signed in so far (' . count($roster) . ')' ?></h3>
+			<?php if ($rosterHidden) : evm_empty('fa-users', 'RSVP or sign in to see who\'s here.'); elseif (!$roster) : evm_empty('fa-users', 'No one\'s signed in yet.'); endif; ?>
 			<?php foreach ($roster as $r) : ?>
 				<div class="evm-person">
 					<span class="evm-person-name"><?= evm_h($r['Persona']) ?></span>
@@ -173,7 +187,7 @@ $mastDates = evm_day($ev['Start'] ?? '') . ' ' . evm_time($ev['Start'] ?? '') . 
 					<?php if (!empty($r['IsStaff'])) : ?><span class="evm-badge evm-badge-staff">STAFF</span><?php endif; ?>
 				</div>
 			<?php endforeach; ?>
-			<p class="evm-empty-text">Only players signed in to this event are listed. Visible to logged-in ORK players.</p>
+			<p class="evm-empty-text"><?= $rosterHidden ? 'The list is visible to players who RSVP&rsquo;d, signed in, or are on staff.' : 'Only players signed in to this event are listed. Visible to players who RSVP&rsquo;d, signed in, or are on staff.' ?></p>
 			<h3 class="evm-card-title">Staff</h3>
 			<?php if (!$staff) : evm_empty('fa-user-shield', 'No staff listed.'); endif; ?>
 			<?php foreach ($staff as $s) : ?>
@@ -191,13 +205,17 @@ $mastDates = evm_day($ev['Start'] ?? '') . ' ' . evm_time($ev['Start'] ?? '') . 
 			<div class="evm-card evm-info-when"><h3 class="evm-card-title">When</h3>
 				<div><?= evm_h(evm_day($ev['Start'] ?? '') . ' ' . evm_time($ev['Start'] ?? '') . ' – ' . evm_day($ev['End'] ?? '') . ' ' . evm_time($ev['End'] ?? '')) ?></div></div>
 			<?php
-			$addr = trim(implode(', ', array_filter([$venue['Address'] ?? '', $venue['City'] ?? '', trim(($venue['Province'] ?? '') . ' ' . ($venue['PostalCode'] ?? ''))])));
+			// Address once: it usually already carries the city (same rule as EvmCore.venueLine).
+			$vAddr = trim((string)($venue['Address'] ?? ''));
+			$vCity = trim((string)($venue['City'] ?? ''));
+			$addr = ($vAddr !== '' && $vCity !== '' && stripos($vAddr, $vCity) !== false) ? $vAddr
+				: trim(implode(', ', array_filter([$vAddr, $vCity, trim(($venue['Province'] ?? '') . ' ' . ($venue['PostalCode'] ?? ''))])));
 			$mapHref = !empty($venue['MapLink']) ? $venue['MapLink'] : ($addr !== '' ? 'https://maps.google.com/maps?q=' . rawurlencode($addr) : '');
 			?>
 			<div class="evm-card evm-info-where"><h3 class="evm-card-title">Where</h3>
 				<?php if (($venue['AtParkName'] ?? '') === '' && $addr === '') : ?><div>Location not posted.</div><?php else : ?>
-					<?php if (($venue['AtParkName'] ?? '') !== '') : ?><strong><?= evm_h($venue['AtParkName']) ?></strong><br><?php endif; ?>
-					<?= evm_h($addr) ?>
+					<?php if (($venue['AtParkName'] ?? '') !== '') : ?><p class="evm-venue-name"><?= evm_h($venue['AtParkName']) ?></p><?php endif; ?>
+					<?php if ($addr !== '') : ?><p class="evm-venue-addr"><?= evm_h($addr) ?></p><?php endif; ?>
 				<?php endif; ?>
 				<div class="evm-sheet-actions">
 					<?php if ($mapHref !== '') : ?><a class="evm-btn" href="<?= evm_h($mapHref) ?>" target="_blank" rel="noopener">Open in Maps</a><?php endif; ?>
@@ -211,10 +229,13 @@ $mastDates = evm_day($ev['Start'] ?? '') . ' ' . evm_time($ev['Start'] ?? '') . 
 				</div>
 			<?php endif; ?>
 			<?php if ($links || !empty($ev['Url'])) : ?>
-				<div class="evm-card evm-info-links"><h3 class="evm-card-title">Links</h3>
-					<?php if (!empty($ev['Url'])) : ?><a href="<?= evm_h($ev['Url']) ?>" target="_blank" rel="noopener noreferrer"><i class="fas fa-link" aria-hidden="true"></i> <?= evm_h($ev['UrlName'] !== '' ? $ev['UrlName'] : 'Event website') ?></a><br><?php endif; ?>
-					<?php foreach ($links as $l) : ?><a href="<?= evm_h($l['Url']) ?>" target="_blank" rel="noopener noreferrer" aria-label="<?= evm_h($l['Title']) ?> (opens in a new tab)"><i class="fas <?= evm_h($l['Icon']) ?>" aria-hidden="true"></i> <?= evm_h($l['Title']) ?></a><br><?php endforeach; ?>
-				</div>
+				<?php
+				$allLinks = $links;
+				if (!empty($ev['Url'])) { array_unshift($allLinks, ['Title' => ($ev['UrlName'] ?? '') !== '' ? $ev['UrlName'] : 'Event website', 'Url' => $ev['Url'], 'Icon' => 'fa-globe']); }
+				?>
+				<section class="evm-tgroup"><h3 class="evm-tgroup-title">Links</h3><div class="evm-tgroup-list">
+					<?php foreach ($allLinks as $l) : ?><a class="evm-irow" href="<?= evm_h($l['Url']) ?>" target="_blank" rel="noopener noreferrer" aria-label="<?= evm_h($l['Title']) ?> (opens in a new tab)"><span class="evm-irow-ico"><i class="fas <?= evm_h(($l['Icon'] ?? '') !== '' ? $l['Icon'] : 'fa-link') ?>" aria-hidden="true"></i></span><span class="evm-irow-body"><span class="evm-irow-label"><?= evm_h($l['Title']) ?></span></span><i class="fas fa-arrow-up-right-from-square evm-irow-trail" aria-hidden="true"></i></a><?php endforeach; ?>
+				</div></section>
 			<?php endif; ?>
 			<div class="evm-card evm-info-host"><h3 class="evm-card-title">Hosted by</h3>
 				<?php if (!empty($ev['Kingdom']['Id'])) : ?><a href="<?= evm_h(UIR . 'Kingdom/profile/' . (int)$ev['Kingdom']['Id']) ?>"><?= evm_h($ev['Kingdom']['Name']) ?></a><?php endif; ?>
@@ -226,9 +247,11 @@ $mastDates = evm_day($ev['Start'] ?? '') . ' ' . evm_time($ev['Start'] ?? '') . 
 </main>
 
 <div id="evm-sheet" class="evm-sheet" hidden></div>
-<div id="evm-toast" class="evm-toast" role="status" aria-live="polite"></div>
+<div id="evm-toast" class="evm-toast" hidden></div>
+<div id="evm-announce" class="evm-sr" role="status" aria-live="polite"></div>
 
 <nav class="evm-tabbar" aria-label="Event Mode sections">
+	<span class="evm-tab-ink" aria-hidden="true"></span>
 	<a class="evm-tab" href="#today" aria-current="page"><i class="fas fa-house evm-tab-icon" aria-hidden="true"></i><span class="evm-tab-label">Today</span></a>
 	<a class="evm-tab" href="#agenda"><i class="fas fa-calendar-days evm-tab-icon" aria-hidden="true"></i><span class="evm-tab-label">Agenda</span></a>
 	<a class="evm-tab" href="#feast"><i class="fas fa-utensils evm-tab-icon" aria-hidden="true"></i><span class="evm-tab-label">Feast</span></a>

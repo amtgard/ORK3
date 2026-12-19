@@ -795,6 +795,33 @@ class Common
         return $cropped;
     }
 
+    /** Google Maps link from an event's stored geocode JSON (first point), or ''. */
+    public static function event_map_link(?string $locationJson): string
+    {
+        if (empty($locationJson)) {
+            return '';
+        }
+        $loc = json_decode(stripslashes($locationJson));
+        if (!$loc) {
+            return '';
+        }
+        $pt = isset($loc->location) ? $loc->location : ($loc->bounds->northeast ?? null);
+        if (!$pt || !isset($pt->lat, $pt->lng) || !is_numeric($pt->lat) || !is_numeric($pt->lng)) {
+            return '';
+        }
+        return 'https://maps.google.com/maps?q=@' . $pt->lat . ',' . $pt->lng;
+    }
+
+    /** Cache-busted URL of an event image (heraldry or banner) by id, or '' when no file exists. */
+    public static function event_image_url(string $dirBase, string $httpBase, int $eventId): string
+    {
+        $file = self::resolve_image_ext($dirBase, sprintf('%05d', $eventId));
+        if ($file === '' || !file_exists($dirBase . $file)) {
+            return '';
+        }
+        return $httpBase . $file . '?v=' . filemtime($dirBase . $file);
+    }
+
     public static function resolve_image_ext($dir_base, $name)
     {
         if (file_exists($dir_base . $name . '.png')) {
