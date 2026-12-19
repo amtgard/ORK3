@@ -1,3 +1,52 @@
+/* Standard save-button "Saved!" confirmation (.kn-admin-save-btn).
+   Gray = nothing to save, green (.kn-save-dirty) = unsaved changes. On a
+   successful save call knSaveDone(btn[, msg]): the icon morphs into a check and
+   the label reads "Saved!" for 3 seconds, then the button returns to normal.
+   During those 3 seconds the button is aria-disabled and swallows clicks, and
+   one shared polite live region announces msg (default: the button label with
+   its leading "Save" turned into "… saved", e.g. "Dues Payment saved"). */
+window.knSaveDone = function(btn, msg) {
+    if (!btn) return;
+    if (btn._knDoneTimer) clearTimeout(btn._knDoneTimer); else btn._knOrigHtml = btn.innerHTML;
+    if (!btn._knDoneGuard) {
+        // Capture phase on the target runs before its own (bubble) click
+        // handlers, so a second press inside the Saved! window does nothing.
+        btn._knDoneGuard = true;
+        btn.addEventListener('click', function(e) {
+            if (btn.classList.contains('kn-save-done')) { e.preventDefault(); e.stopImmediatePropagation(); }
+        }, true);
+    }
+    if (!msg) {
+        var tmp = document.createElement('div');
+        tmp.innerHTML = btn._knOrigHtml;
+        var label = (tmp.textContent || '').replace(/\s+/g, ' ').trim();
+        msg = /^save\s+\S/i.test(label) ? label.replace(/^save\s+/i, '') + ' saved' : 'Saved';
+    }
+    btn.classList.remove('kn-save-dirty');
+    btn.classList.add('kn-save-done');
+    btn.setAttribute('aria-disabled', 'true');
+    btn.innerHTML = '<i class="fas fa-check kn-save-icon-pop" aria-hidden="true"></i> Saved!';
+    var live = document.getElementById('kn-save-status');
+    if (!live) {
+        live = document.createElement('div');
+        live.id = 'kn-save-status';
+        live.className = 'kn-sr-status';
+        live.setAttribute('role', 'status');
+        live.setAttribute('aria-live', 'polite');
+        document.body.appendChild(live);
+    }
+    // Clear first so repeating the same message is announced again.
+    live.textContent = '';
+    clearTimeout(live._knTimer);
+    live._knTimer = setTimeout(function() { live.textContent = msg; }, 60);
+    btn._knDoneTimer = setTimeout(function() {
+        btn._knDoneTimer = null;
+        btn.classList.remove('kn-save-done');
+        btn.removeAttribute('aria-disabled');
+        btn.innerHTML = btn._knOrigHtml;
+    }, 3000);
+};
+
 /* ============================================================
    Rank pill painter — shared by every "add award" / "recommend"
    surface (player / kingdom / park). Given the player's held rank
@@ -6171,11 +6220,11 @@ $(document).ready(function() {
         var btn = btnId && gid(btnId);
         if (btn) btn.classList.add('kn-save-dirty');
     }
-    function knClearPending(panelId) {
+    function knClearPending(panelId, saved) {
         _knPending.delete(panelId);
         var btnId = _knPanelSaveBtn[panelId];
         var btn = btnId && gid(btnId);
-        if (btn) btn.classList.remove('kn-save-dirty');
+        if (btn) { btn.classList.remove('kn-save-dirty'); if (saved) knSaveDone(btn); }
     }
 
     function knWirePendingPanel(panelId) {
@@ -6307,8 +6356,8 @@ $(document).ready(function() {
                 success: function(r) {
                     btn.disabled = false;
                     if (r && r.status === 0) {
-                        feedback('kn-admin-details-feedback', 'Details saved!', true);
-                        knClearPending('kn-admin-body-details');
+                        clearFeedback('kn-admin-details-feedback');
+                        knClearPending('kn-admin-body-details', true);
                         gid('kn-admin-body-details').querySelectorAll('[data-original]').forEach(function(el) {
                             el.dataset.original = el.value;
                         });
@@ -6499,7 +6548,7 @@ $(document).ready(function() {
                     if (r && r.status === 0) {
                         saveRecs(function(ok, err) {
                             btn.disabled = false;
-                            if (ok) { knClearPending('kn-admin-body-config'); feedback('kn-admin-config-feedback', 'Configuration saved!', true); }
+                            if (ok) { knClearPending('kn-admin-body-config', true); clearFeedback('kn-admin-config-feedback'); }
                             else feedback('kn-admin-config-feedback', err, false);
                         });
                     } else {
@@ -6510,7 +6559,7 @@ $(document).ready(function() {
             } else {
                 saveRecs(function(ok, err) {
                     btn.disabled = false;
-                    if (ok) { knClearPending('kn-admin-body-config'); feedback('kn-admin-config-feedback', 'Configuration saved!', true); }
+                    if (ok) { knClearPending('kn-admin-body-config', true); clearFeedback('kn-admin-config-feedback'); }
                     else feedback('kn-admin-config-feedback', err, false);
                 });
             }
@@ -6616,8 +6665,8 @@ $(document).ready(function() {
             $.post(BASE_URL + 'setparktitles', data, function(r) {
                 btn.disabled = false;
                 if (r && r.status === 0) {
-                    knClearPending('kn-admin-body-titles');
-                    feedback('kn-admin-titles-feedback', 'Park titles saved!', true);
+                    knClearPending('kn-admin-body-titles', true);
+                    clearFeedback('kn-admin-titles-feedback');
                     _knDirty = true;
                     document.querySelectorAll('#kn-admin-titles-table tfoot [data-field]').forEach(function(inp) {
                         inp.value = (inp.dataset.field === 'Length') ? '1' : (inp.type === 'number' ? '0' : '');
@@ -7282,8 +7331,8 @@ $(document).ready(function() {
                 success: function(r) {
                     btn.disabled = false;
                     if (r && r.status === 0) {
-                        knClearPending('kn-admin-body-parks');
-                        feedback('kn-admin-parks-feedback', 'Parks saved!', true);
+                        knClearPending('kn-admin-body-parks', true);
+                        clearFeedback('kn-admin-parks-feedback');
                         _knDirty = true;
                     } else {
                         feedback('kn-admin-parks-feedback', (r && r.error) ? r.error : 'Save failed.', false);
@@ -15503,14 +15552,23 @@ function setupPronounPicker(cfg) {
         var el = gid(id); if (el) { el.style.display = 'none'; el.textContent = ''; }
     }
 
+    // Collapse guards: bodyId -> function(collapseFn) returning true when it
+    // took over (unsaved changes) and will call collapseFn itself if allowed.
+    var _pkCollapseGuards = {};
+
     function wireToggle(hdrId, bodyId, chevId) {
         var hdr  = gid(hdrId), body = gid(bodyId), chev = gid(chevId);
         if (!hdr || !body) return;
+        function setOpen(open) {
+            body.style.display = open ? '' : 'none';
+            if (chev) chev.classList.toggle('kn-admin-chevron-open', open);
+            hdr.setAttribute('aria-expanded', String(open));
+        }
+        hdr._pkSetOpen = setOpen;
         hdr.addEventListener('click', function() {
             var open = body.style.display !== 'none';
-            body.style.display = open ? 'none' : '';
-            if (chev) chev.classList.toggle('kn-admin-chevron-open', !open);
-            hdr.setAttribute('aria-expanded', String(!open));
+            if (open && _pkCollapseGuards[bodyId] && _pkCollapseGuards[bodyId](function() { setOpen(false); })) return;
+            setOpen(!open);
         });
     }
 
@@ -15523,10 +15581,50 @@ function setupPronounPicker(cfg) {
         if (btn) btn.classList.add('kn-save-dirty');
     }
 
-    function pkClearDetailsDirty() {
+    function pkClearDetailsDirty(saved) {
         _pkDetailsPending = false;
         var btn = gid('pk-admin-details-save');
-        if (btn) btn.classList.remove('kn-save-dirty');
+        if (btn) { btn.classList.remove('kn-save-dirty'); if (saved) knSaveDone(btn); }
+    }
+
+    // ── Unsaved-changes guard ─────────────────────────────────
+    // Panels with a standard save button register here; closing the modal or
+    // collapsing a dirty panel shows the in-page notice bar instead of a
+    // native/overlay confirm. Each panel: { name, hdrId, isDirty(), save() ->
+    // Promise<bool>, discard() }.
+    var _pkPanels = {};
+    var _pkUnsaved = null;   // { panels: [...], after: fn }
+
+    function pkExpandPanel(p) {
+        var hdr = gid(p.hdrId);
+        if (hdr && hdr._pkSetOpen) hdr._pkSetOpen(true);
+    }
+    function pkDirtyPanels() {
+        return Object.keys(_pkPanels).map(function(k) { return _pkPanels[k]; }).filter(function(p) { return p.isDirty(); });
+    }
+    function pkHideUnsaved() {
+        var bar = gid('pk-admin-unsaved-bar');
+        if (bar) bar.hidden = true;
+        _pkUnsaved = null;
+        ['pk-admin-unsaved-save', 'pk-admin-unsaved-discard', 'pk-admin-unsaved-keep'].forEach(function(id) { var b = gid(id); if (b) b.disabled = false; });
+    }
+    function pkShowUnsaved(panels, after) {
+        var bar = gid('pk-admin-unsaved-bar');
+        if (!bar) { after(); return; }
+        _pkUnsaved = { panels: panels, after: after };
+        var names = panels.map(function(p) { return p.name; });
+        gid('pk-admin-unsaved-msg').textContent = 'You have unsaved changes in ' + names.join(' and ') + '.';
+        bar.hidden = false;
+        var save = gid('pk-admin-unsaved-save');
+        if (save) save.focus();
+    }
+    function pkGuardPanel(key, bodyId) {
+        _pkCollapseGuards[bodyId] = function(collapse) {
+            var p = _pkPanels[key];
+            if (!p || !p.isDirty()) return false;
+            pkShowUnsaved([p], collapse);
+            return true;
+        };
     }
 
     window.pkOpenAdminModal = function() {
@@ -15545,6 +15643,7 @@ function setupPronounPicker(cfg) {
             var el = gid(id); if (el) el.value = fields[id];
         });
         pkClearDetailsDirty();
+        pkHideUnsaved();
         pkClearFeedback('pk-admin-details-feedback');
         pkClearFeedback('pk-admin-ops-feedback');
         var overlay = gid('pk-admin-overlay');
@@ -15553,17 +15652,17 @@ function setupPronounPicker(cfg) {
     };
 
     function pkActuallyClose() {
+        pkHideUnsaved();
         var overlay = gid('pk-admin-overlay');
         if (overlay) { overlay.classList.remove('pk-admin-open'); document.body.style.overflow = ''; }
         if (_pkDirty) { _pkDirty = false; setTimeout(function() { location.reload(); }, 0); }
     }
 
     function pkCloseAdminModal() {
-        if (_pkDetailsPending) {
-            knConfirm('You have unsaved changes in Details. Close anyway?', function() {
-                pkClearDetailsDirty();
-                pkActuallyClose();
-            }, 'Unsaved Changes');
+        var dirty = pkDirtyPanels();
+        if (dirty.length) {
+            dirty.forEach(pkExpandPanel);
+            pkShowUnsaved(dirty, pkActuallyClose);
             return;
         }
         pkActuallyClose();
@@ -15586,48 +15685,93 @@ function setupPronounPicker(cfg) {
             }
         });
 
+        // Unsaved-changes bar actions
+        var ubSave = gid('pk-admin-unsaved-save'), ubDiscard = gid('pk-admin-unsaved-discard'), ubKeep = gid('pk-admin-unsaved-keep');
+        if (ubSave) ubSave.addEventListener('click', function() {
+            var u = _pkUnsaved; if (!u) return;
+            [ubSave, ubDiscard, ubKeep].forEach(function(b) { if (b) b.disabled = true; });
+            Promise.all(u.panels.map(function(p) { return p.save(); })).then(function(results) {
+                var failed = u.panels.filter(function(p, i) { return !results[i]; });
+                pkHideUnsaved();
+                if (failed.length) { failed.forEach(pkExpandPanel); return; }  // error banners show in each panel
+                u.after();
+            });
+        });
+        if (ubDiscard) ubDiscard.addEventListener('click', function() {
+            var u = _pkUnsaved; if (!u) return;
+            u.panels.forEach(function(p) { p.discard(); });
+            pkHideUnsaved();
+            u.after();
+        });
+        if (ubKeep) ubKeep.addEventListener('click', function() {
+            var u = _pkUnsaved; pkHideUnsaved();
+            if (u && u.panels[0]) {
+                var b = gid(u.panels[0].saveBtnId); if (b) b.focus();
+            }
+        });
+
         // Dirty tracking on Details fields
-        ['pk-editdetails-url', 'pk-editdetails-address', 'pk-editdetails-city',
+        var detailIds = ['pk-editdetails-url', 'pk-editdetails-address', 'pk-editdetails-city',
          'pk-editdetails-province', 'pk-editdetails-postalcode', 'pk-editdetails-mapurl',
-         'pk-editdetails-description', 'pk-editdetails-directions'].forEach(function(id) {
+         'pk-editdetails-description', 'pk-editdetails-directions'];
+        var detailKeys = ['url', 'address', 'city', 'province', 'postalCode', 'mapUrl', 'description', 'directions'];
+        detailIds.forEach(function(id) {
             var el = gid(id); if (el) el.addEventListener('input', pkMarkDetailsDirty);
         });
 
         // Save Details
         var saveBtn = gid('pk-admin-details-save');
-        if (saveBtn) {
-            saveBtn.addEventListener('click', function() {
-                pkClearFeedback('pk-admin-details-feedback');
-                saveBtn.disabled = true;
-                var body = 'Url='         + encodeURIComponent((gid('pk-editdetails-url')         || {}).value || '')
-                    + '&Address='     + encodeURIComponent((gid('pk-editdetails-address')     || {}).value || '')
-                    + '&City='        + encodeURIComponent((gid('pk-editdetails-city')        || {}).value || '')
-                    + '&Province='    + encodeURIComponent((gid('pk-editdetails-province')    || {}).value || '')
-                    + '&PostalCode='  + encodeURIComponent((gid('pk-editdetails-postalcode')  || {}).value || '')
-                    + '&MapUrl='      + encodeURIComponent((gid('pk-editdetails-mapurl')      || {}).value || '')
-                    + '&Description=' + encodeURIComponent((gid('pk-editdetails-description') || {}).value || '')
-                    + '&Directions='  + encodeURIComponent((gid('pk-editdetails-directions')  || {}).value || '');
-                fetch(AJAX_BASE + 'setdetails', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-                    body: body,
-                })
-                .then(function(r) { return r.json(); })
-                .then(function(data) {
-                    saveBtn.disabled = false;
-                    if (data.status === 0) {
-                        pkFeedback('pk-admin-details-feedback', 'Details saved!', true);
-                        pkClearDetailsDirty();
-                        _pkDirty = true;
-                    } else {
-                        pkFeedback('pk-admin-details-feedback', data.error || 'Error saving details.', false);
-                    }
-                })
-                .catch(function() {
-                    saveBtn.disabled = false;
-                    pkFeedback('pk-admin-details-feedback', 'Request failed.', false);
-                });
+        function pkSaveDetails() {
+            pkClearFeedback('pk-admin-details-feedback');
+            saveBtn.disabled = true;
+            var vals = detailIds.map(function(id) { return (gid(id) || {}).value || ''; });
+            var body = 'Url='         + encodeURIComponent(vals[0])
+                + '&Address='     + encodeURIComponent(vals[1])
+                + '&City='        + encodeURIComponent(vals[2])
+                + '&Province='    + encodeURIComponent(vals[3])
+                + '&PostalCode='  + encodeURIComponent(vals[4])
+                + '&MapUrl='      + encodeURIComponent(vals[5])
+                + '&Description=' + encodeURIComponent(vals[6])
+                + '&Directions='  + encodeURIComponent(vals[7]);
+            return fetch(AJAX_BASE + 'setdetails', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                body: body,
+            })
+            .then(function(r) { return r.json(); })
+            .then(function(data) {
+                saveBtn.disabled = false;
+                if (data.status === 0) {
+                    // The button's Saved! state is the confirmation; no banner.
+                    var d = PkConfig.parkDetails = PkConfig.parkDetails || {};
+                    detailKeys.forEach(function(k, i) { d[k] = vals[i]; });
+                    pkClearDetailsDirty(true);
+                    _pkDirty = true;
+                    return true;
+                }
+                pkFeedback('pk-admin-details-feedback', data.error || 'Error saving details.', false);
+                return false;
+            })
+            .catch(function() {
+                saveBtn.disabled = false;
+                pkFeedback('pk-admin-details-feedback', 'Request failed.', false);
+                return false;
             });
+        }
+        if (saveBtn) {
+            saveBtn.addEventListener('click', function() { pkSaveDetails(); });
+            _pkPanels.details = {
+                name: 'Park Details', hdrId: 'pk-admin-hdr-details', saveBtnId: 'pk-admin-details-save',
+                isDirty: function() { return _pkDetailsPending; },
+                save: pkSaveDetails,
+                discard: function() {
+                    var d = PkConfig.parkDetails || {};
+                    detailIds.forEach(function(id, i) { var el = gid(id); if (el) el.value = d[detailKeys[i]] || ''; });
+                    pkClearFeedback('pk-admin-details-feedback');
+                    pkClearDetailsDirty();
+                }
+            };
+            pkGuardPanel('details', 'pk-admin-body-details');
         }
 
         // Dues Payment (dues pay helper)
@@ -15636,16 +15780,192 @@ function setupPronounPicker(cfg) {
             var typeEl = gid('pk-duespay-type'), valEl = gid('pk-duespay-value'), txtEl = gid('pk-duespay-instructions');
             var saveDp = gid('pk-admin-duespay-save');
             if (!typeEl || !valEl || !txtEl || !saveDp) return;
+            var testBtn = gid('pk-duespay-test'), errEl = gid('pk-duespay-value-err'), savedAsEl = gid('pk-duespay-savedas');
+            var noteEl = gid('pk-duespay-type-note'), pvBody = gid('pk-duespay-preview-body');
+            var valCount = gid('pk-duespay-value-count'), txtCount = gid('pk-duespay-instructions-count');
             var cfg = PkConfig.duesPay || {};
+
+            // Clearer option text than the server's typeLabel() for the two
+            // non-payment choices.
+            var DP_OPTION_TEXT = {
+                None:          'Off \u2014 don\u2019t show a Pay dues button',
+                PrimeMinister: 'Prime Minister \u2014 collected in person'
+            };
+            Array.prototype.forEach.call(typeEl.options, function(o) {
+                if (DP_OPTION_TEXT[o.value]) o.textContent = DP_OPTION_TEXT[o.value];
+            });
+            var DP_TYPE_NOTE = {
+                None:          'Members will see \u2018See your Prime Minister to renew.\u2019 in their dues notice.',
+                PrimeMinister: 'Members are told to talk to your Prime Minister; no payment button is shown.'
+            };
+
+            // Mirrors DuesPayment::present() / typeLabel() (system/lib/ork3/class.DuesPayment.php).
+            var DP_LABEL = { PayPal: 'PayPal', Zelle: 'Zelle', CashApp: 'Cash App', Venmo: 'Venmo', Other: 'Other website' };
+            var DP_ICON  = { PayPal: 'fa-brands fa-paypal', CashApp: 'fa-brands fa-cash-app', Other: 'fa-solid fa-globe', Zelle: 'fa-solid fa-copy' };
+            var DP_LINK_TYPES = { PayPal: 1, CashApp: 1, Venmo: 1, Other: 1 };
+            // Official hosts for the named services (server is the authority;
+            // this only drives the Test link button, blur hint and preview).
+            var DP_HOSTS = {
+                PayPal:  ['paypal.me', 'www.paypal.me', 'paypal.com', 'www.paypal.com'],
+                CashApp: ['cash.app', 'www.cash.app'],
+                Venmo:   ['venmo.com', 'www.venmo.com', 'account.venmo.com']
+            };
+            function dpNormalizeUrl(type, value) {
+                value = String(value || '').trim();
+                if (!value || /\s/.test(value)) return null;
+                var url, h;
+                if (/^[a-z][a-z0-9+.\-]*:/i.test(value)) {
+                    if (!/^https?:\/\//i.test(value)) return null;
+                    url = value;
+                } else if (/^[a-z0-9\-]+(\.[a-z0-9\-]+)+(\/|$)/i.test(value)) {
+                    url = 'https://' + value;
+                } else {
+                    switch (type) {
+                    case 'PayPal':
+                        h = value.replace(/^@+/, '');
+                        if (!/^[A-Za-z0-9._\-]{1,60}$/.test(h)) return null;
+                        url = 'https://www.paypal.me/' + h; break;
+                    case 'CashApp':
+                        h = value.replace(/^\$+/, '');
+                        if (!/^[A-Za-z0-9_]{1,40}$/.test(h)) return null;
+                        url = 'https://cash.app/$' + h; break;
+                    case 'Venmo':
+                        h = value.replace(/^@+/, '');
+                        if (!/^[A-Za-z0-9_\-]{1,40}$/.test(h)) return null;
+                        url = 'https://venmo.com/u/' + h; break;
+                    default:
+                        return null;
+                    }
+                }
+                var u;
+                try { u = new URL(url); } catch (e) { return null; }
+                if (u.username || u.password || u.port) return null;
+                var host = u.hostname.toLowerCase();
+                if (type === 'Other') {
+                    if (u.protocol !== 'https:' || host.indexOf('.') < 1) return null;
+                    return url;
+                }
+                if ((u.protocol !== 'https:' && u.protocol !== 'http:') || (DP_HOSTS[type] || []).indexOf(host) < 0) return null;
+                return url.replace(/^http:\/\//i, 'https://');
+            }
+            function dpZelleKind(v) {
+                v = String(v || '').trim();
+                if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) return 'email';
+                if (/^\+?[0-9][0-9 ().\-]{6,19}$/.test(v)) return 'phone';
+                return null;
+            }
+            // Returns the error text for the value field, or '' when it looks fine.
+            function dpValueError() {
+                var t = typeEl.value, v = valEl.value.trim();
+                if (!meta[t]) return '';
+                if (v === '') {
+                    if (t === 'Zelle') return 'Enter the email address or phone number members send Zelle payments to.';
+                    if (t === 'Other') return 'Enter the https:// link to your dues payment website.';
+                    return 'Enter your ' + DP_LABEL[t] + ' payment link or handle.';
+                }
+                if (t === 'Zelle') return dpZelleKind(v) ? '' : 'Zelle needs an email address or a phone number.';
+                if (dpNormalizeUrl(t, v)) return '';
+                if (t === 'Other') return 'Use a full https:// link to a website (no port or login in the address), for example https://pay.example.com/dues.';
+                return 'That does not look like a ' + DP_LABEL[t] + ' link. Paste the full https:// link or just your handle.';
+            }
+            var dpErrShown = false;
+            function dpShowError(msg) {
+                dpErrShown = !!msg;
+                errEl.textContent = msg || '';
+                errEl.hidden = !msg;
+                if (msg) valEl.setAttribute('aria-invalid', 'true'); else valEl.removeAttribute('aria-invalid');
+            }
+
             typeEl.value = cfg.Type || 'None';
             valEl.value  = cfg.Value || '';
             txtEl.value  = cfg.Instructions || '';
             var meta = {
-                PayPal:  { label: 'PayPal link or handle',   ph: 'https://paypal.me/yourpark',     hint: 'A PayPal.Me link, any PayPal payment link, or just the handle.' },
-                Zelle:   { label: 'Zelle email or phone',    ph: 'treasurer@example.com',          hint: 'Zelle has no payment link, so members get a button that copies this.' },
+                PayPal:  { label: 'PayPal link or handle',     ph: 'https://paypal.me/yourpark',   hint: 'A PayPal.Me link, any PayPal payment link, or just the handle.' },
+                Zelle:   { label: 'Zelle email or phone',      ph: 'treasurer@example.com',        hint: 'Zelle has no payment link, so members get a button that copies this.' },
                 CashApp: { label: 'Cash App link or $cashtag', ph: '$yourpark',                    hint: 'Your $cashtag or cash.app link.' },
-                Venmo:   { label: 'Venmo link or @username', ph: '@yourpark',                      hint: 'Your @username or venmo.com link.' }
+                Venmo:   { label: 'Venmo link or @username',   ph: '@yourpark',                    hint: 'Your @username or venmo.com link.' },
+                Other:   { label: 'Payment website link',      ph: 'https://pay.example.com/dues', hint: 'Any website where members can pay dues. Must be an https link.' }
             };
+
+            function dpPmName() {
+                var list = PkConfig.officerList || [];
+                for (var i = 0; i < list.length; i++) {
+                    if (list[i] && list[i].OfficerRole === 'Prime Minister' && list[i].Persona) return String(list[i].Persona).trim();
+                }
+                return '';
+            }
+            function mk(tag, cls, text) {
+                var e = document.createElement(tag);
+                if (cls) e.className = cls;
+                if (text != null) e.textContent = text;
+                return e;
+            }
+            function icon(cls) { var i = mk('i', cls); i.setAttribute('aria-hidden', 'true'); return i; }
+            // Plain text with http(s) URLs shown link-styled but inert (no <a>).
+            function appendLinkified(parent, text) {
+                var re = /https?:\/\/[^\s<>"']+/g, last = 0, m;
+                while ((m = re.exec(text))) {
+                    var url = m[0].replace(/[.,;:!?)\]]+$/, '');
+                    if (m.index > last) parent.appendChild(document.createTextNode(text.slice(last, m.index)));
+                    parent.appendChild(mk('span', 'pk-duespay-pv-link', url));
+                    last = m.index + url.length;
+                    re.lastIndex = last;
+                }
+                if (last < text.length) parent.appendChild(document.createTextNode(text.slice(last)));
+            }
+            function dpRenderPreview() {
+                if (!pvBody) return;
+                var t = typeEl.value, v = valEl.value.trim(), ins = txtEl.value.trim();
+                var park = PkConfig.parkName || 'your park';
+                pvBody.textContent = '';
+                if (t === 'None') {
+                    pvBody.appendChild(mk('p', 'pk-duespay-pv-text', 'See your Prime Minister to renew.'));
+                    pvBody.appendChild(mk('p', 'pk-duespay-pv-note', 'Off: no Pay dues button is shown.'));
+                    return;
+                }
+                pvBody.appendChild(mk('div', 'pk-duespay-pv-title', (t === 'PrimeMinister' ? 'How to renew dues \u2014 ' : 'Pay dues \u2014 ') + park));
+                var p = mk('p', 'pk-duespay-pv-text' + (ins ? '' : ' pk-duespay-pv-empty'));
+                if (ins) appendLinkified(p, ins); else p.textContent = 'No instructions yet.';
+                pvBody.appendChild(p);
+
+                var label, off = false, ext = false, note = '', href = null;
+                if (t === 'PrimeMinister') {
+                    var pm = dpPmName();
+                    label = 'Reach out to your local Prime Minister' + (pm ? ', ' + pm : '');
+                    off = true;
+                    note = 'Not a button members can press; it just points them to your Prime Minister.';
+                } else if (t === 'Zelle') {
+                    if (v) pvBody.appendChild(mk('p', 'pk-duespay-pv-recipient', 'Send Zelle payments to: ' + v));
+                    label = dpZelleKind(v) === 'phone' ? 'Copy phone number' : 'Copy email';
+                    off = v === '';
+                    if (off) note = 'The button stays disabled until you enter an email or phone number.';
+                } else {
+                    href = dpNormalizeUrl(t, v);
+                    label = t === 'Other' ? 'Open Dues Payment Site' : 'Pay via ' + DP_LABEL[t];
+                    ext = true;
+                    off = !href;
+                    if (!href) note = 'The button stays disabled until the link is valid.';
+                    else if (t === 'Other') note = 'This will open ' + href + ' in a new tab';
+                }
+                var btn = mk('span', 'pk-duespay-pv-btn' + (off ? ' pk-duespay-pv-btn-off' : ''));
+                if (DP_ICON[t]) btn.appendChild(icon(DP_ICON[t]));
+                btn.appendChild(document.createTextNode(label));
+                if (ext) btn.appendChild(icon('fa-solid fa-arrow-up-right-from-square'));
+                pvBody.appendChild(btn);
+                if (note) pvBody.appendChild(mk('p', 'pk-duespay-pv-note', note));
+            }
+            function dpCount(el, out, max) {
+                if (!out) return;
+                var n = el.value.length;
+                out.textContent = n + ' / ' + max;
+                out.classList.toggle('pk-duespay-count-full', n >= max);
+            }
+            function dpSyncTest() {
+                if (!testBtn) return;
+                var t = typeEl.value;
+                testBtn.hidden = !DP_LINK_TYPES[t];
+                testBtn.disabled = !dpNormalizeUrl(t, valEl.value);
+            }
             function syncDp() {
                 var t = typeEl.value, m = meta[t];
                 gid('pk-duespay-value-row').style.display = m ? '' : 'none';
@@ -15655,38 +15975,110 @@ function setupPronounPicker(cfg) {
                     valEl.placeholder = m.ph;
                     gid('pk-duespay-value-hint').textContent = m.hint;
                 }
+                if (noteEl) { noteEl.textContent = DP_TYPE_NOTE[t] || ''; noteEl.hidden = !DP_TYPE_NOTE[t]; }
+                dpSyncTest();
             }
-            typeEl.addEventListener('change', syncDp);
+            function dpAll() {
+                dpCount(valEl, valCount, 500);
+                dpCount(txtEl, txtCount, 2000);
+                dpSyncTest();
+                dpRenderPreview();
+            }
+            typeEl.addEventListener('change', function() {
+                syncDp(); dpShowError('');
+                if (savedAsEl) savedAsEl.hidden = true;
+            });
+            valEl.addEventListener('input', function() {
+                if (savedAsEl) savedAsEl.hidden = true;
+                if (dpErrShown) dpShowError(dpValueError());
+            });
+            valEl.addEventListener('blur', function() { dpShowError(dpValueError()); });
+            if (testBtn) testBtn.addEventListener('click', function() {
+                var href = dpNormalizeUrl(typeEl.value, valEl.value);
+                if (!href) return;
+                var w = window.open(href, '_blank', 'noopener,noreferrer');
+                if (w) w.opener = null;
+            });
             syncDp();
-            // Utilization, loaded the first time the panel opens.
-            var statsLoaded = false, statsHdr = gid('pk-admin-hdr-duespay');
-            if (statsHdr) statsHdr.addEventListener('click', function() {
-                if (statsLoaded) return;
-                statsLoaded = true;
-                var box = gid('pk-duespay-stats');
-                fetch(AJAX_BASE + 'duespaystats?days=90')
+
+            // Standard save button: green while the form differs from what was last saved.
+            var dpSaved = { t: typeEl.value, v: valEl.value, i: txtEl.value };
+            function dpIsDirty() { return typeEl.value !== dpSaved.t || valEl.value !== dpSaved.v || txtEl.value !== dpSaved.i; }
+            function dpRefresh() { saveDp.classList.toggle('kn-save-dirty', dpIsDirty()); }
+            ['change', 'input'].forEach(function(ev) {
+                [typeEl, valEl, txtEl].forEach(function(el) {
+                    el.addEventListener(ev, dpRefresh);
+                    el.addEventListener(ev, dpAll);
+                });
+            });
+            dpAll();
+
+            // Usage stats: loaded the first time the panel opens and after each save.
+            var statsBox = gid('pk-duespay-stats'), statsSeq = 0, statsLoaded = false;
+            function dpStatsNote(text) {
+                statsBox.textContent = '';
+                statsBox.appendChild(mk('p', 'pk-duespay-stats-note', text));
+                statsBox.hidden = false;
+            }
+            function dpLoadStats() {
+                if (!statsBox) return;
+                var seq = ++statsSeq;
+                if (dpSaved.t === 'None' || dpSaved.t === 'PrimeMinister') {
+                    dpStatsNote('Button tracking applies to online payment methods only.');
+                    return;
+                }
+                fetch(AJAX_BASE + 'duespaystats&days=90')
                 .then(function(r) { return r.json(); })
                 .then(function(d) {
-                    if (d.status !== 0 || !d.stats) return;
-                    var st = d.stats, w = st.WindowDays;
-                    function esc(n) { return String(parseInt(n, 10) || 0); }
-                    var rate = st.Players > 0 ? Math.round(st.Converted * 100 / st.Players) + '%' : '&mdash;';
-                    box.innerHTML = '<strong>Last ' + esc(st.Days) + ' days</strong><br>'
-                        + esc(st.Opens) + ' opened the dues modal &middot; ' + esc(st.ButtonPresses) + ' pressed the payment button ('
-                        + esc(st.Players) + ' members)<br>'
-                        + '<strong>' + esc(st.Converted) + '</strong> had dues recorded within ' + esc(w) + ' days of pressing it (' + rate + ')'
-                        + (st.Pending > 0 ? '<br><span style="opacity:.75">' + esc(st.Pending) + ' pressed it in the last ' + esc(w) + ' days and are still in the window.</span>' : '');
-                    box.style.display = '';
+                    if (seq !== statsSeq) return;
+                    if (!d || d.status !== 0 || !d.stats) throw new Error('stats');
+                    var st = d.stats;
+                    function n(x) { return Math.max(0, parseInt(x, 10) || 0); }
+                    var days = n(st.Days), w = n(st.WindowDays), opens = n(st.Opens), presses = n(st.ButtonPresses);
+                    var players = n(st.Players), conv = n(st.Converted), pending = n(st.Pending);
+                    var eligible = Math.max(0, players - pending);
+                    function pl(c, one, many) { return c + ' ' + (c === 1 ? one : many); }
+                    var rows = [
+                        ['Viewed instructions', pl(opens, 'time', 'times')],
+                        ['Pressed the payment button', pl(players, 'member', 'members') + ' (' + pl(presses, 'press', 'presses') + ')'],
+                        ['Paid within ' + w + ' days', eligible > 0 ? conv + ' of ' + eligible + ' (' + Math.round(conv * 100 / eligible) + '%)' : '\u2014'],
+                        ['Still within the ' + w + '-day window', String(pending)]
+                    ];
+                    statsBox.textContent = '';
+                    statsBox.appendChild(mk('p', 'pk-duespay-stats-head', 'Last ' + days + ' days'));
+                    var ul = mk('ul', 'pk-duespay-stats-list');
+                    rows.forEach(function(r) {
+                        var li = mk('li');
+                        li.appendChild(mk('span', 'pk-duespay-stats-k', r[0] + ':'));
+                        li.appendChild(mk('span', 'pk-duespay-stats-v', r[1]));
+                        ul.appendChild(li);
+                    });
+                    statsBox.appendChild(ul);
+                    statsBox.hidden = false;
                 })
-                .catch(function() {});
+                .catch(function() {
+                    if (seq !== statsSeq) return;
+                    dpStatsNote('Couldn\u2019t load usage stats.');
+                });
+            }
+            var statsHdr = gid('pk-admin-hdr-duespay'), dpBody = gid('pk-admin-body-duespay');
+            // Registered after wireToggle's listener, so the body is already toggled here.
+            if (statsHdr) statsHdr.addEventListener('click', function() {
+                if (statsLoaded || !dpBody || dpBody.style.display === 'none') return;
+                statsLoaded = true;
+                dpLoadStats();
             });
-            saveDp.addEventListener('click', function() {
+
+            function dpSave() {
                 pkClearFeedback('pk-admin-duespay-feedback');
                 saveDp.disabled = true;
+                var typed = valEl.value.trim();
+                // Value is always sent: the server keeps it even when the type
+                // is None/PrimeMinister, so switching back restores it.
                 var body = 'Type=' + encodeURIComponent(typeEl.value)
                     + '&Value=' + encodeURIComponent(valEl.value)
                     + '&Instructions=' + encodeURIComponent(txtEl.value);
-                fetch(AJAX_BASE + 'setduespay', {
+                return fetch(AJAX_BASE + 'setduespay', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
                     body: body,
@@ -15695,17 +16087,45 @@ function setupPronounPicker(cfg) {
                 .then(function(data) {
                     saveDp.disabled = false;
                     if (data.status === 0) {
-                        valEl.value = data.value || '';  // show the normalized link
-                        pkFeedback('pk-admin-duespay-feedback', 'Dues payment saved!', true);
-                    } else {
-                        pkFeedback('pk-admin-duespay-feedback', data.error || 'Error saving dues payment.', false);
+                        var t = typeEl.value, sv = typeof data.value === 'string' ? data.value : '';
+                        if (meta[t] && sv !== '') {
+                            valEl.value = sv;  // show the normalized link
+                            if (savedAsEl && sv !== typed) { savedAsEl.textContent = 'Saved as ' + sv; savedAsEl.hidden = false; }
+                        }
+                        dpShowError('');
+                        dpSaved = { t: typeEl.value, v: valEl.value, i: txtEl.value };
+                        dpRefresh();
+                        dpAll();
+                        knSaveDone(saveDp);
+                        cfg.Type = dpSaved.t; cfg.Value = dpSaved.v; cfg.Instructions = dpSaved.i;
+                        statsLoaded = true;
+                        dpLoadStats();
+                        return true;
                     }
+                    pkFeedback('pk-admin-duespay-feedback', data.error || 'Error saving dues payment.', false);
+                    return false;
                 })
                 .catch(function() {
                     saveDp.disabled = false;
                     pkFeedback('pk-admin-duespay-feedback', 'Request failed.', false);
+                    return false;
                 });
-            });
+            }
+            saveDp.addEventListener('click', function() { dpSave(); });
+
+            _pkPanels.duespay = {
+                name: 'Dues Payment', hdrId: 'pk-admin-hdr-duespay', saveBtnId: 'pk-admin-duespay-save',
+                isDirty: dpIsDirty,
+                save: dpSave,
+                discard: function() {
+                    typeEl.value = dpSaved.t; valEl.value = dpSaved.v; txtEl.value = dpSaved.i;
+                    pkClearFeedback('pk-admin-duespay-feedback');
+                    dpShowError('');
+                    if (savedAsEl) savedAsEl.hidden = true;
+                    syncDp(); dpRefresh(); dpAll();
+                }
+            };
+            pkGuardPanel('duespay', 'pk-admin-body-duespay');
         })();
 
         // Reset Waivers

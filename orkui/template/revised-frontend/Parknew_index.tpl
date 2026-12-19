@@ -3587,6 +3587,16 @@ html[data-theme="dark"] #pk-addday-startdate { color-scheme:dark; }
 
 		<div class="kn-modal-body">
 
+			<!-- Unsaved-changes notice (in-page; shown by revised.js when closing/collapsing with unsaved edits) -->
+			<div class="pk-admin-unsaved-bar" id="pk-admin-unsaved-bar" role="alert" hidden>
+				<span class="pk-admin-unsaved-msg" id="pk-admin-unsaved-msg">You have unsaved changes.</span>
+				<span class="pk-admin-unsaved-actions">
+					<button type="button" class="pk-admin-unsaved-btn pk-admin-unsaved-save" id="pk-admin-unsaved-save">Save</button>
+					<button type="button" class="pk-admin-unsaved-btn pk-admin-unsaved-discard" id="pk-admin-unsaved-discard">Discard</button>
+					<button type="button" class="pk-admin-unsaved-btn pk-admin-unsaved-keep" id="pk-admin-unsaved-keep">Keep editing</button>
+				</span>
+			</div>
+
 			<!-- ── Panel: Park Details ── -->
 			<div class="kn-admin-panel">
 				<button class="kn-admin-panel-hdr" id="pk-admin-hdr-details" aria-expanded="true">
@@ -3651,28 +3661,44 @@ html[data-theme="dark"] #pk-addday-startdate { color-scheme:dark; }
 				</button>
 				<div class="kn-admin-panel-body" id="pk-admin-body-duespay" style="display:none">
 					<div id="pk-admin-duespay-feedback" class="kn-admin-feedback" style="display:none"></div>
-					<p class="pk-editoff-hint" style="margin:0 0 10px">Members of this park see this when they open their Dues card on their profile and in the dues-expiring notice. Pick how they can pay and tell them what to do.</p>
+					<p class="pk-editoff-hint pk-duespay-intro">Members of this park see this when they open their Dues card on their profile and in the dues-expiring notice. Pick how they can pay and tell them what to do.</p>
 					<div class="kn-admin-field">
 						<label for="pk-duespay-type">Payment method</label>
-						<select id="pk-duespay-type">
+						<select id="pk-duespay-type" aria-describedby="pk-duespay-type-note">
 <?php foreach (DuesPayment::TYPES as $__dpt): ?>
 							<option value="<?= htmlspecialchars($__dpt) ?>"><?= htmlspecialchars(DuesPayment::typeLabel($__dpt)) ?></option>
 <?php endforeach; ?>
 						</select>
+						<p class="pk-duespay-type-note" id="pk-duespay-type-note" hidden></p>
 					</div>
 					<div class="kn-admin-field" id="pk-duespay-value-row">
 						<label for="pk-duespay-value" id="pk-duespay-value-label">Payment link</label>
-						<input type="text" id="pk-duespay-value" maxlength="500" autocomplete="off" />
-						<span class="kn-admin-hint-inline" id="pk-duespay-value-hint"></span>
+						<div class="pk-duespay-link-row">
+							<input type="text" id="pk-duespay-value" maxlength="500" autocomplete="off" aria-describedby="pk-duespay-value-hint pk-duespay-value-err" />
+							<button type="button" class="pk-duespay-test-btn" id="pk-duespay-test" data-tip="Open this link in a new tab to check it"><i class="fas fa-external-link-alt" aria-hidden="true"></i> Test link</button>
+						</div>
+						<div class="pk-duespay-meta">
+							<span class="kn-admin-hint-inline" id="pk-duespay-value-hint"></span>
+							<span class="pk-duespay-count" id="pk-duespay-value-count" aria-live="off">0 / 500</span>
+						</div>
+						<span class="pk-duespay-err" id="pk-duespay-value-err" hidden></span>
+						<span class="pk-duespay-savedas" id="pk-duespay-savedas" hidden></span>
 					</div>
 					<div class="kn-admin-field" id="pk-duespay-instructions-row">
-						<label for="pk-duespay-instructions">Instructions <span class="kn-admin-hint-inline">(plain text, shown above the button)</span></label>
-						<textarea id="pk-duespay-instructions" rows="5" maxlength="2000" placeholder="Dues are $__ for __ months. Put your persona and the word &quot;dues&quot; in the payment note so your Prime Minister can credit you."></textarea>
+						<label for="pk-duespay-instructions">Instructions <span class="kn-admin-hint-inline">(plain text; web links become clickable)</span></label>
+						<textarea id="pk-duespay-instructions" rows="5" maxlength="2000" aria-describedby="pk-duespay-instructions-count" placeholder="Dues are $12 for 6 months. Put your persona and the word &quot;dues&quot; in the payment note so your Prime Minister can credit you."></textarea>
+						<div class="pk-duespay-meta">
+							<span class="pk-duespay-count" id="pk-duespay-instructions-count">0 / 2000</span>
+						</div>
+					</div>
+					<div class="pk-duespay-preview" id="pk-duespay-preview" role="group" aria-label="Preview: what members will see">
+						<span class="pk-duespay-preview-label" aria-hidden="true"><i class="fas fa-eye" aria-hidden="true"></i> Members will see (preview)</span>
+						<div id="pk-duespay-preview-body"></div>
 					</div>
 					<button class="kn-admin-save-btn" id="pk-admin-duespay-save">
 						<i class="fas fa-save"></i> Save Dues Payment
 					</button>
-					<div id="pk-duespay-stats" style="margin-top:14px;padding-top:12px;border-top:1px solid var(--ork-divider, #e2e8f0);font-size:13px;display:none"></div>
+					<div id="pk-duespay-stats" class="pk-duespay-stats" aria-live="polite" hidden></div>
 				</div>
 			</div>
 

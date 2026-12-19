@@ -82,7 +82,7 @@ class Model_Park extends Model
 
     public function get_dues_payment($park_id)
     {
-        return $this->Park->GetParkDuesPayment(array('ParkId' => (int)$park_id));
+        return $this->Park->GetParkDuesPayment((int)$park_id);
     }
 
     public function log_dues_pay_click($request)

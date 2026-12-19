@@ -606,23 +606,30 @@ class Park extends Ork3
 
     /**
      * A park's dues-payment helper settings plus its Prime Minister, for the
-     * member-facing modal. Public data: it is what any member of the park sees.
-     * Response: Type, Value (stored link / Zelle address), Instructions,
+     * member-facing modal and the Park Administration form.
+     *
+     * Internal helper, NOT a JSON service method: the first parameter is a
+     * positional park id, not $request, so JsonServer::IsExposed() refuses it.
+     * The stored Value can be a Zelle email/phone, so anonymous callers must
+     * never reach it; the orkui callers (Park profile admin panel, the owner's
+     * Player profile, the site-wide banner) decide who sees what.
+     *
+     * Response: Status, Type, Value (stored link / Zelle address), Instructions,
      * PmId, PmName (0 / '' when the seat is empty), and Presented (see
      * DuesPayment::present).
      */
-    public function GetParkDuesPayment($request)
+    public function GetParkDuesPayment(int $parkId): array
     {
-        $park_id = (int) ($request['ParkId'] ?? 0);
-        $none    = DuesPayment::present('None', '', '');
-        if (!valid_id($park_id)) {
-            return ['Status' => InvalidParameter(), 'Type' => 'None', 'Value' => '', 'Instructions' => '', 'PmId' => 0, 'PmName' => '', 'Presented' => $none];
+        $none = DuesPayment::present('None', '', '');
+        $bad  = ['Status' => InvalidParameter(), 'Type' => 'None', 'Value' => '', 'Instructions' => '', 'PmId' => 0, 'PmName' => '', 'Presented' => $none];
+        if (!valid_id($parkId)) {
+            return $bad;
         }
         global $DB;
         $DB->Clear();
-        $rs = $DB->DataSet('SELECT dues_cta_type, dues_cta_url, dues_instructions FROM ' . DB_PREFIX . 'park WHERE park_id = ' . $park_id);
+        $rs = $DB->DataSet('SELECT dues_cta_type, dues_cta_url, dues_instructions FROM ' . DB_PREFIX . 'park WHERE park_id = ' . (int) $parkId);
         if (!$rs || !$rs->Next()) {
-            return ['Status' => InvalidParameter(), 'Type' => 'None', 'Value' => '', 'Instructions' => '', 'PmId' => 0, 'PmName' => '', 'Presented' => $none];
+            return $bad;
         }
         $type  = (string) $rs->dues_cta_type;
         $value = (string) $rs->dues_cta_url;
@@ -635,7 +642,7 @@ class Park extends Ork3
             $pm = $DB->DataSet(
                 'SELECT m.mundane_id, m.persona FROM ' . DB_PREFIX . 'officer o'
                 . ' INNER JOIN ' . DB_PREFIX . 'mundane m ON m.mundane_id = o.mundane_id'
-                . ' WHERE o.park_id = ' . $park_id . " AND o.kingdom_id > 0 AND o.role = 'Prime Minister' AND o.mundane_id > 0 LIMIT 1"
+                . ' WHERE o.park_id = ' . (int) $parkId . " AND o.kingdom_id > 0 AND o.role = 'Prime Minister' AND o.mundane_id > 0 LIMIT 1"
             );
             if ($pm && $pm->Next()) {
                 $pmId   = (int) $pm->mundane_id;
@@ -650,13 +657,16 @@ class Park extends Ork3
             'Instructions' => $text,
             'PmId'         => $pmId,
             'PmName'       => $pmName,
-            'Presented'    => DuesPayment::present($type, $value, $text, $pmName),
+            'Presented'    => DuesPayment::present($type, $value, $text, $pmName, $pmId),
         ];
     }
 
     /**
      * Park officers who may edit the park set how members pay dues online.
      * Request: Token, ParkId, Type (DuesPayment::TYPES), Value, Instructions.
+     * Switching to None / PrimeMinister without a Value keeps the stored link.
+     * Every value reaches SQL as a bound parameter. The audit-log entry is
+     * written only after the UPDATE succeeds.
      */
     public function SetParkDuesPayment($request)
     {
@@ -674,31 +684,41 @@ class Park extends Ork3
         }
         global $DB;
         $DB->Clear();
-        $exists = $DB->DataSet('SELECT park_id FROM ' . DB_PREFIX . 'park WHERE park_id = ' . $park_id);
-        if (!$exists || !$exists->Next()) {
+        $current = $DB->DataSet('SELECT dues_cta_url FROM ' . DB_PREFIX . 'park WHERE park_id = ' . $park_id);
+        if (!$current || !$current->Next()) {
             return InvalidParameter('Invalid park.');
         }
-        $this->log->Write('Park', $mundane_id, LOG_EDIT, [
-            'ParkId' => $park_id, 'DuesCtaType' => $n['Type'], 'DuesCtaUrl' => $n['Value'], 'DuesInstructions' => $n['Instructions'],
-        ]);
+        $value = $n['KeepValue'] ? (string) $current->dues_cta_url : $n['Value'];
+
         $DB->Clear();
-        $DB->Execute(
-            'UPDATE ' . DB_PREFIX . 'park SET dues_cta_type = \'' . mysql_real_escape_string($n['Type']) . '\','
-            . ' dues_cta_url = \'' . mysql_real_escape_string($n['Value']) . '\','
-            . ' dues_instructions = ' . ($n['Instructions'] === '' ? 'NULL' : '\'' . mysql_real_escape_string($n['Instructions']) . '\'')
+        $DB->dues_cta_type     = $n['Type'];
+        $DB->dues_cta_url      = $value;
+        $DB->dues_instructions = $n['Instructions'];
+        $ok = $DB->ExecuteChecked(
+            'UPDATE ' . DB_PREFIX . 'park SET dues_cta_type = :dues_cta_type, dues_cta_url = :dues_cta_url,'
+            . " dues_instructions = NULLIF(:dues_instructions, '')"
             . ' WHERE park_id = ' . $park_id
         );
-        return Success(['Type' => $n['Type'], 'Value' => $n['Value'], 'Instructions' => $n['Instructions']]);
+        $DB->Clear();
+        if (!$ok) {
+            return ProcessingError('The dues payment settings could not be saved.');
+        }
+        $this->log->Write('Park', $mundane_id, LOG_EDIT, [
+            'ParkId' => $park_id, 'DuesCtaType' => $n['Type'], 'DuesCtaUrl' => $value, 'DuesInstructions' => $n['Instructions'],
+        ]);
+        return Success(['Type' => $n['Type'], 'Value' => $value, 'Instructions' => $n['Instructions']]);
     }
 
     /**
      * Record that the signed-in member opened the dues-payment modal ('open') or
      * pressed its payment button ('cta'). The park is the member's home park,
      * read here, never taken from the client. Request: Token, Event, Source.
+     * Returns Success when nothing needed recording (no park, helper off,
+     * double fire) and ProcessingError when the INSERT failed.
      */
     public function LogDuesPayClick($request)
     {
-        $mundane_id = Ork3::$Lib->authorization->IsAuthorized($request['Token'] ?? '');
+        $mundane_id = (int) Ork3::$Lib->authorization->IsAuthorized($request['Token'] ?? '');
         $event  = (string) ($request['Event'] ?? '');
         $source = (string) ($request['Source'] ?? '');
         if ($mundane_id <= 0) {
@@ -709,40 +729,48 @@ class Park extends Ork3
         }
         global $DB;
         $DB->Clear();
-        $rs = $DB->DataSet('SELECT park_id FROM ' . DB_PREFIX . 'mundane WHERE mundane_id = ' . (int) $mundane_id);
+        $rs = $DB->DataSet('SELECT park_id FROM ' . DB_PREFIX . 'mundane WHERE mundane_id = ' . $mundane_id);
         if (!$rs || !$rs->Next() || !valid_id((int) $rs->park_id)) {
             return Success();
         }
         $park_id = (int) $rs->park_id;
-        $dp = $this->GetParkDuesPayment(['ParkId' => $park_id]);
+        $dp = $this->GetParkDuesPayment($park_id);
         if (empty($dp['Presented']['Configured'])) {
             return Success();  // nothing was offered, nothing to measure
         }
         // Ignore a double fire of the same event within 10 seconds.
         $DB->Clear();
+        $DB->event = $event;
         $dupe = $DB->DataSet(
-            'SELECT click_id FROM ' . DB_PREFIX . "dues_pay_click WHERE mundane_id = " . (int) $mundane_id
-            . " AND event = '" . $event . "' AND clicked_at >= '" . date('Y-m-d H:i:s', time() - 10) . "' LIMIT 1"
+            'SELECT click_id FROM ' . DB_PREFIX . 'dues_pay_click WHERE mundane_id = ' . $mundane_id
+            . ' AND event = :event AND clicked_at >= DATE_SUB(NOW(), INTERVAL 10 SECOND) LIMIT 1'
         );
         if ($dupe && $dupe->Next()) {
+            $DB->Clear();
             return Success();
         }
         $DB->Clear();
-        $DB->Execute(
-            'INSERT INTO ' . DB_PREFIX . 'dues_pay_click (mundane_id, park_id, event, source, cta_type, clicked_at) VALUES ('
-            . (int) $mundane_id . ', ' . $park_id . ", '" . $event . "', '" . $source . "', '"
-            . mysql_real_escape_string($dp['Type']) . "', '" . date('Y-m-d H:i:s') . "')"
+        $DB->event    = $event;
+        $DB->source   = $source;
+        $DB->cta_type = (string) $dp['Type'];
+        $ok = $DB->ExecuteChecked(
+            'INSERT INTO ' . DB_PREFIX . 'dues_pay_click (mundane_id, park_id, event, source, cta_type, clicked_at)'
+            . ' VALUES (' . $mundane_id . ', ' . $park_id . ', :event, :source, :cta_type, NOW())'
         );
-        return Success();
+        $DB->Clear();
+        return $ok ? Success() : ProcessingError('The dues payment click could not be recorded.');
     }
 
     /**
      * Utilization of the dues-payment helper for a park over the last Days days
-     * (default 90). Opens and button presses are counted as events; conversion
-     * is by player: a player converts when a non-revoked dues row was entered
-     * for them within DuesPayment::CONVERSION_DAYS days of a button press.
-     * Players whose latest press is still inside that window with no dues yet are
-     * reported as Pending, so a fresh press is not read as a failure.
+     * (default 90). Opens and button presses are counted as events; the rest is
+     * by player (distinct members who pressed the button in the period):
+     *  - Converted: a non-revoked dues row was entered for them within
+     *    DuesPayment::CONVERSION_DAYS days after ANY of their presses.
+     *  - Pending: not Converted, and their latest press is still inside that
+     *    window, so a fresh press is not read as a failure.
+     *  - Unconverted (additive): Players - Converted - Pending.
+     * Converted and Pending are disjoint, so Converted + Pending <= Players.
      * Request: Token, ParkId, Days. Needs edit authority on the park.
      */
     public function GetDuesPayStats($request)
@@ -753,13 +781,22 @@ class Park extends Ork3
             || !Ork3::$Lib->authorization->HasAuthority($mundane_id, AUTH_PARK, $park_id, AUTH_EDIT)) {
             return NoAuthorization();
         }
-        $days  = max(1, min(365, (int) ($request['Days'] ?? 90)));
-        $since = date('Y-m-d H:i:s', strtotime('-' . $days . ' days'));
-        $win   = (int) DuesPayment::CONVERSION_DAYS;
-        $t     = DB_PREFIX . 'dues_pay_click';
-        $base  = ' FROM ' . $t . ' c WHERE c.park_id = ' . $park_id . " AND c.clicked_at >= '" . $since . "'";
-        $match = ' FROM ' . DB_PREFIX . 'dues d WHERE d.mundane_id = c.mundane_id AND d.revoked = 0'
-            . ' AND d.created_on >= DATE(c.clicked_at) AND d.created_on <= DATE_ADD(DATE(c.clicked_at), INTERVAL ' . $win . ' DAY)';
+        $days   = max(1, min(365, (int) ($request['Days'] ?? 90)));
+        $win    = (int) DuesPayment::CONVERSION_DAYS;
+        $since  = "'" . date('Y-m-d H:i:s', strtotime('-' . $days . ' days')) . "'";
+        $recent = "'" . date('Y-m-d H:i:s', strtotime('-' . $win . ' days')) . "'";
+        $t      = DB_PREFIX . 'dues_pay_click';
+        $presses = function (string $alias) use ($t, $park_id, $since): string {
+            return ' FROM ' . $t . ' ' . $alias . ' WHERE ' . $alias . '.park_id = ' . $park_id
+                . ' AND ' . $alias . '.clicked_at >= ' . $since . ' AND ' . $alias . ".event = 'cta'";
+        };
+        $paidAfter = function (string $alias) use ($win): string {
+            return 'EXISTS (SELECT 1 FROM ' . DB_PREFIX . 'dues d WHERE d.mundane_id = ' . $alias . '.mundane_id AND d.revoked = 0'
+                . ' AND d.created_on >= DATE(' . $alias . '.clicked_at)'
+                . ' AND d.created_on <= DATE_ADD(DATE(' . $alias . '.clicked_at), INTERVAL ' . $win . ' DAY))';
+        };
+        // Players who converted on any press in the period.
+        $convertedIds = 'SELECT DISTINCT cv.mundane_id' . $presses('cv') . ' AND ' . $paidAfter('cv');
 
         global $DB;
         $one = function (string $sql) use ($DB): int {
@@ -767,25 +804,25 @@ class Park extends Ork3
             $rs = $DB->DataSet($sql);
             return ($rs && $rs->Next()) ? (int) $rs->n : 0;
         };
-        $opens     = $one('SELECT COUNT(*) AS n' . $base . " AND c.event = 'open'");
-        $presses   = $one('SELECT COUNT(*) AS n' . $base . " AND c.event = 'cta'");
-        $players   = $one('SELECT COUNT(DISTINCT c.mundane_id) AS n' . $base . " AND c.event = 'cta'");
-        $converted = $one('SELECT COUNT(DISTINCT c.mundane_id) AS n' . $base . " AND c.event = 'cta' AND EXISTS (SELECT 1" . $match . ')');
-        // Pending: pressed inside the window, no dues yet, and no earlier press that already converted.
+        $opens     = $one('SELECT COUNT(*) AS n FROM ' . $t . ' c WHERE c.park_id = ' . $park_id . ' AND c.clicked_at >= ' . $since . " AND c.event = 'open'");
+        $pressCnt  = $one('SELECT COUNT(*) AS n' . $presses('c'));
+        $players   = $one('SELECT COUNT(DISTINCT c.mundane_id) AS n' . $presses('c'));
+        $converted = $one('SELECT COUNT(*) AS n FROM (' . $convertedIds . ') x');
         $pending   = $one(
-            'SELECT COUNT(DISTINCT c.mundane_id) AS n' . $base . " AND c.event = 'cta'"
-            . " AND c.clicked_at >= '" . date('Y-m-d H:i:s', strtotime('-' . $win . ' days')) . "'"
-            . ' AND NOT EXISTS (SELECT 1' . $match . ')'
+            'SELECT COUNT(DISTINCT c.mundane_id) AS n' . $presses('c')
+            . ' AND c.clicked_at >= ' . $recent
+            . ' AND c.mundane_id NOT IN (' . $convertedIds . ')'
         );
 
         return Success([
             'Days'           => $days,
             'WindowDays'     => $win,
             'Opens'          => $opens,
-            'ButtonPresses'  => $presses,
+            'ButtonPresses'  => $pressCnt,
             'Players'        => $players,
             'Converted'      => $converted,
             'Pending'        => $pending,
+            'Unconverted'    => max(0, $players - $converted - $pending),
         ]);
     }
 

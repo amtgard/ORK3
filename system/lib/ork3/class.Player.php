@@ -6252,7 +6252,7 @@ class Player extends Ork3
         }
         $parkId   = (int) $rs->park_id;
         $parkName = (string) $rs->name;
-        $dp = (new Park())->GetParkDuesPayment(['ParkId' => $parkId]);
+        $dp = (new Park())->GetParkDuesPayment($parkId);
         if (empty($dp['Presented']['Configured'])) {
             return null;
         }

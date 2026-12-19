@@ -6036,12 +6036,23 @@ html:not([data-theme="dark"]) #kn-addpark-overlay .kn-acct-field select:focus { 
 .kn-admin-field-row .kn-admin-field { flex:1; }
 .kn-admin-field-grow { flex:1; min-width:0; }
 .kn-admin-field-center { align-items:center; }
-.kn-admin-hint-inline { font-size:10px; font-weight:400; color:#a0aec0; text-transform:none; letter-spacing:0; }
-.kn-admin-save-btn { padding:7px 16px; background:#a0aec0; color:#fff; border:none; border-radius:6px; font-size:13px; font-weight:600; cursor:pointer; margin-top:4px; transition:background 0.2s, box-shadow 0.2s; }
-.kn-admin-save-btn:hover { background:#718096; }
+.kn-admin-hint-inline { font-size:12px; font-weight:400; color:#4a5568; text-transform:none; letter-spacing:0; }
+/* Idle gray #4a5568 carries white text at 7.5:1 (the old #a0aec0 was 2.1:1). */
+.kn-admin-save-btn { padding:7px 16px; background:#4a5568; color:#fff; border:none; border-radius:6px; font-size:13px; font-weight:600; cursor:pointer; margin-top:4px; transition:background 0.2s, box-shadow 0.2s; }
+.kn-admin-save-btn:hover { background:#2d3748; }
 .kn-admin-save-btn:disabled { opacity:0.5; cursor:default; }
-.kn-admin-save-btn.kn-save-dirty { background:var(--kn-accent-mid, #276749); box-shadow:0 0 0 3px rgba(43,108,176,0.25); }
-.kn-admin-save-btn.kn-save-dirty:hover { background:#2c5282; }
+/* Fixed greens, not the dynamic --kn-accent-mid: a light hero colour made that
+   accent pale cyan (#89dae6), leaving the white label at 1.6:1. #276749 = 6.7:1,
+   hover #22543d = 8.7:1 (darker green, not blue). */
+.kn-admin-save-btn.kn-save-dirty { background:#276749; box-shadow:0 0 0 3px rgba(39,103,73,0.28); }
+.kn-admin-save-btn.kn-save-dirty:hover { background:#22543d; }
+.kn-admin-save-btn.kn-save-done, .kn-admin-save-btn.kn-save-done:hover { background:#276749; box-shadow:0 0 0 3px rgba(39,103,73,0.25); cursor:default; }
+.kn-admin-save-btn[aria-disabled="true"] { cursor:default; }
+.kn-save-icon-pop { display:inline-block; animation:kn-save-icon-pop 0.45s cubic-bezier(.2,1.6,.4,1); }
+@keyframes kn-save-icon-pop { 0% { transform:scale(0) rotate(-90deg); opacity:0; } 100% { transform:scale(1) rotate(0); opacity:1; } }
+@media (prefers-reduced-motion: reduce) { .kn-save-icon-pop { animation:none; } .kn-admin-save-btn { transition:none; } }
+/* Shared visually-hidden live region knSaveDone() announces "… saved" into. */
+.kn-sr-status { position:absolute !important; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip:rect(0,0,0,0); clip-path:inset(50%); white-space:nowrap; border:0; }
 .kn-admin-add-btn { padding:6px 14px; background:none; border:1px dashed #cbd5e0; color:var(--ork-text-muted); border-radius:6px; font-size:12px; cursor:pointer; margin-top:10px; }
 .kn-admin-add-btn:hover { background:#f7fafc; border-color:#a0aec0; }
 .kn-admin-table { width:100%; border-collapse:collapse; font-size:13px; margin-bottom:10px; }
@@ -6317,7 +6328,7 @@ html[data-theme="dark"] #pn-award-info-print:hover { color:#fff !important; }
 #pk-editoff-overlay .pk-modal-close-btn { background:none; border:none; font-size:22px; color:var(--ork-text-lighter, #a0aec0); cursor:pointer; line-height:1; padding:0 4px; }
 #pk-editoff-overlay .pk-modal-close-btn:hover { color:var(--ork-text, #4a5568); }
 #pk-editoff-overlay .pk-modal-body { padding:20px; overflow-y:auto; flex:1; }
-.pk-editoff-hint { font-size:12px; color:#718096; margin:0 0 14px; line-height:1.5; }
+.pk-editoff-hint { font-size:12px; color:#4a5568; margin:0 0 14px; line-height:1.5; }
 .pk-editoff-ok  { background:#f0fff4; border:1px solid #c6f6d5; color:#276749; }
 .pk-editoff-err { background:#fff5f5; border:1px solid #fed7d7; color:#c53030; }
 .pk-editoff-row { display:flex; align-items:center; gap:10px; padding:9px 0; border-bottom:1px solid #f0f4f8; }
@@ -6403,6 +6414,58 @@ html[data-theme="dark"] #pn-award-info-print:hover { color:#fff !important; }
 #pk-admin-overlay .kn-modal-close-btn:hover { color:var(--ork-text); }
 #pk-admin-overlay .kn-modal-body { padding:16px 20px; overflow-y:auto; flex:1; }
 #pk-admin-overlay .kn-modal-footer { padding:14px 20px; border-top:1px solid var(--ork-divider); display:flex; align-items:center; justify-content:flex-end; flex-shrink:0; }
+
+/* ---- Park admin: unsaved-changes notice bar (in-page; no native confirm) ---- */
+.pk-admin-unsaved-bar { position:sticky; top:0; z-index:3; display:flex; flex-wrap:wrap; align-items:center; gap:8px; padding:10px 12px; margin:0 0 12px; background:#fffaf0; border:1px solid #fbd38d; border-radius:8px; color:#744210; font-size:13px; box-shadow:0 2px 8px rgba(0,0,0,0.08); }
+.pk-admin-unsaved-bar[hidden] { display:none; }
+.pk-admin-unsaved-msg { flex:1 1 220px; min-width:0; font-weight:600; }
+.pk-admin-unsaved-actions { display:flex; flex-wrap:wrap; gap:6px; }
+.pk-admin-unsaved-btn { padding:5px 12px; border-radius:6px; font-size:12px; font-weight:600; border:1px solid transparent; cursor:pointer; background:transparent; line-height:1.4; }
+.pk-admin-unsaved-btn:disabled { opacity:0.6; cursor:default; }
+.pk-admin-unsaved-save { background:#276749; border-color:#276749; color:#fff; }
+.pk-admin-unsaved-save:hover { background:#22543d; }
+.pk-admin-unsaved-discard { background:#fff; border-color:#feb2b2; color:#9b2c2c; }
+.pk-admin-unsaved-discard:hover { background:#fff5f5; }
+.pk-admin-unsaved-keep { border-color:#fbd38d; color:#744210; }
+.pk-admin-unsaved-keep:hover { background:#fefcbf; }
+
+/* ---- Park admin: Dues Payment panel ---- */
+.pk-duespay-intro { margin:0 0 10px; }
+.pk-duespay-type-note { margin:2px 0 0; padding:6px 10px; font-size:12px; line-height:1.45; color:#4a5568; background:var(--ork-bg-secondary, #f3f5f8); border-left:3px solid #a0aec0; border-radius:4px; }
+.pk-duespay-link-row { display:flex; gap:8px; align-items:stretch; }
+.pk-duespay-link-row input { flex:1; min-width:0; }
+.pk-duespay-test-btn { flex-shrink:0; display:inline-flex; align-items:center; gap:5px; padding:0 12px; border:1.5px solid var(--ork-input-border, #cbd5e0); border-radius:6px; background:var(--ork-card-bg, #fff); color:#2b6cb0; font-size:12px; font-weight:600; white-space:nowrap; cursor:pointer; }
+.pk-duespay-test-btn:hover:not(:disabled) { background:#ebf8ff; border-color:#90cdf4; }
+.pk-duespay-test-btn:disabled { opacity:0.5; cursor:default; }
+.pk-duespay-test-btn[hidden] { display:none; }
+.pk-duespay-meta { display:flex; align-items:flex-start; gap:10px; }
+.pk-duespay-meta .kn-admin-hint-inline { flex:1; min-width:0; }
+.pk-duespay-count { margin-left:auto; flex-shrink:0; font-size:12px; color:#4a5568; font-variant-numeric:tabular-nums; }
+.pk-duespay-count.pk-duespay-count-full { color:#c53030; font-weight:600; }
+.pk-duespay-err { font-size:12px; color:#c53030; }
+.pk-duespay-err[hidden], .pk-duespay-savedas[hidden], .pk-duespay-type-note[hidden], .pk-duespay-pv-note[hidden] { display:none; }
+.pk-duespay-savedas { font-size:12px; color:#276749; overflow-wrap:anywhere; }
+.kn-admin-field input[aria-invalid="true"] { border-color:#e53e3e; }
+/* "Members will see" preview: inert mock of the member dues modal. */
+.pk-duespay-preview { margin:4px 0 12px; padding:12px 14px; border:1px dashed #cbd5e0; border-radius:8px; background:var(--ork-bg-secondary, #f3f5f8); }
+.pk-duespay-preview-label { display:block; margin:0 0 6px; font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:0.04em; color:#4a5568; }
+.pk-duespay-pv-title { margin:0 0 8px; font-size:15px; font-weight:700; color:var(--ork-text, #2d3748); overflow-wrap:anywhere; }
+.pk-duespay-pv-text { margin:0 0 10px; font-size:13px; line-height:1.5; color:var(--ork-text, #2d3748); white-space:pre-wrap; overflow-wrap:anywhere; }
+.pk-duespay-pv-text.pk-duespay-pv-empty { font-style:italic; color:#4a5568; }
+.pk-duespay-pv-link { color:#2b6cb0; text-decoration:underline; }
+.pk-duespay-pv-recipient { margin:0 0 8px; font-size:13px; font-weight:600; color:var(--ork-text, #2d3748); overflow-wrap:anywhere; }
+.pk-duespay-pv-btn { display:inline-flex; align-items:center; gap:6px; padding:8px 16px; border-radius:6px; background:#2b6cb0; color:#fff; font-size:13px; font-weight:600; cursor:default; user-select:none; }
+.pk-duespay-pv-btn.pk-duespay-pv-btn-off { background:#e2e8f0; color:#4a5568; }
+.pk-duespay-pv-note { margin:6px 0 0; font-size:12px; color:#4a5568; overflow-wrap:anywhere; }
+/* Usage stats */
+.pk-duespay-stats { margin-top:14px; padding-top:12px; border-top:1px solid var(--ork-divider, #e2e8f0); font-size:13px; color:var(--ork-text, #2d3748); }
+.pk-duespay-stats[hidden] { display:none; }
+.pk-duespay-stats-head { margin:0 0 6px; font-size:12px; font-weight:700; color:var(--ork-text-secondary, #4a5568); }
+.pk-duespay-stats-list { list-style:none; margin:0; padding:0; display:grid; gap:4px; }
+.pk-duespay-stats-list li { display:flex; justify-content:space-between; gap:12px; margin:0; padding:0; }
+.pk-duespay-stats-k { color:var(--ork-text-secondary, #4a5568); }
+.pk-duespay-stats-v { font-weight:600; text-align:right; font-variant-numeric:tabular-nums; }
+.pk-duespay-stats-note { margin:0; color:var(--ork-text-secondary, #4a5568); }
 #kn-moveplayer-overlay .kn-modal-box,
 #kn-claimpark-overlay .kn-modal-box,
 #kn-mergeplayer-overlay .kn-modal-box { background:var(--ork-card-bg); border-radius:12px; box-shadow:0 20px 60px rgba(0,0,0,0.3); max-height:90vh; max-height:90dvh; display:flex; flex-direction:column; overflow-y:auto; }
@@ -8510,8 +8573,39 @@ html[data-theme="dark"] .kn-admin-field label {
   color: var(--ork-text-secondary);
 }
 html[data-theme="dark"] .kn-admin-hint-inline {
+  color: var(--ork-text-muted);  /* #a0aec0 on #2d3748 = 5.3:1 */
+}
+html[data-theme="dark"] .pk-editoff-hint {
   color: var(--ork-text-muted);
 }
+/* Park admin: unsaved bar + Dues Payment panel (all pairs >= 4.5:1 on #2d3748 / #374151) */
+html[data-theme="dark"] .pk-admin-unsaved-bar { background:#3b3524; border-color:#975a16; color:#fbd38d; box-shadow:0 2px 8px rgba(0,0,0,0.35); }
+html[data-theme="dark"] .pk-admin-unsaved-discard { background:transparent; border-color:#9b2c2c; color:#feb2b2; }
+html[data-theme="dark"] .pk-admin-unsaved-discard:hover { background:rgba(254,178,178,0.08); }
+html[data-theme="dark"] .pk-admin-unsaved-keep { border-color:#975a16; color:#fbd38d; }
+html[data-theme="dark"] .pk-admin-unsaved-keep:hover { background:rgba(251,211,141,0.08); }
+html[data-theme="dark"] .kn-admin-save-btn:hover:not(.kn-save-dirty):not(.kn-save-done) { background:#5a6577; }
+html[data-theme="dark"] .pk-duespay-type-note { color:var(--ork-text-secondary); background:var(--ork-bg-tertiary, #374151); border-left-color:#718096; }
+html[data-theme="dark"] .pk-duespay-test-btn { background:var(--ork-input-bg, #374151); color:#90cdf4; border-color:var(--ork-input-border, #4a5568); }
+html[data-theme="dark"] .pk-duespay-test-btn:hover:not(:disabled) { background:#2a4365; border-color:#63b3ed; }
+html[data-theme="dark"] .pk-duespay-count { color:var(--ork-text-muted); }
+html[data-theme="dark"] .pk-duespay-count.pk-duespay-count-full,
+html[data-theme="dark"] .pk-duespay-err { color:#feb2b2; }
+html[data-theme="dark"] .pk-duespay-savedas { color:#9ae6b4; }
+html[data-theme="dark"] .kn-admin-field input[aria-invalid="true"] { border-color:#fc8181; }
+html[data-theme="dark"] .pk-duespay-preview { background:var(--ork-bg-secondary, #2d3748); border-color:#4a5568; }
+html[data-theme="dark"] .pk-duespay-preview-label,
+html[data-theme="dark"] .pk-duespay-pv-text.pk-duespay-pv-empty,
+html[data-theme="dark"] .pk-duespay-pv-note { color:var(--ork-text-muted); }
+html[data-theme="dark"] .pk-duespay-pv-title,
+html[data-theme="dark"] .pk-duespay-pv-text,
+html[data-theme="dark"] .pk-duespay-pv-recipient { color:var(--ork-text); }
+html[data-theme="dark"] .pk-duespay-pv-link { color:#90cdf4; }
+html[data-theme="dark"] .pk-duespay-pv-btn.pk-duespay-pv-btn-off { background:#4a5568; color:#e2e8f0; }
+html[data-theme="dark"] .pk-duespay-stats { color:var(--ork-text); border-top-color:var(--ork-divider); }
+html[data-theme="dark"] .pk-duespay-stats-head,
+html[data-theme="dark"] .pk-duespay-stats-k,
+html[data-theme="dark"] .pk-duespay-stats-note { color:var(--ork-text-secondary); }
 html[data-theme="dark"] .kn-admin-chevron {
   color: var(--ork-text-muted);
 }
