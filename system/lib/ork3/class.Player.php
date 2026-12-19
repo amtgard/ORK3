@@ -1698,7 +1698,7 @@ class Player extends Ork3
             if ($isTitle === 1 && in_array($officerRole, ['none', null], true)
                 && !in_array($aid, $paragonIds, true)
                 && !in_array($aid, $knightIds, true)
-                && !in_array($aliasPeerage, ['Page', 'Lords-Page', 'Squire', 'Man-At-Arms'], true)
+                && !in_array($aliasPeerage, Award::ProtegePeerages(), true)
             ) {
                 $milestones[] = [
                     'type' => 'title',
@@ -1723,6 +1723,7 @@ class Player extends Ork3
             'Man-At-Arms' => 'Person-at-Arms',
             'Lords-Page' => "Lord's Page",
             'Page' => 'Page',
+            'Apprentice' => 'Apprentice',
         ];
         foreach ($peers as $bp) {
             if (!is_array($bp)) {
@@ -1778,7 +1779,7 @@ class Player extends Ork3
                 $masterMsNames[] = strtolower(preg_replace('/^Earned (?:Master )?/', '', $m['description']));
             }
         }
-        $peerageTerms = ['squire', 'man-at-arms', 'person-at-arms', "lord's page", 'page'];
+        $peerageTerms = ['squire', 'man-at-arms', 'person-at-arms', "lord's page", 'page', 'apprentice'];
         $milestones = array_values(array_filter($milestones, function ($m) use ($masterMsNames, $peerageTerms) {
             if (($m['type'] ?? '') !== 'title') {
                 return true;
