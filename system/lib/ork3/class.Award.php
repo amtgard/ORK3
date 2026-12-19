@@ -94,6 +94,22 @@ class Award extends Ork3
         return array_values(array_unique(array_map('intval', array_values(self::GetClassParagonMap()))));
     }
 
+    /**
+     * Canonical, display-ordered list of protégé/association peerage ranks
+     * surfaced in the player-profile "My Peers" / "My Associates" cards and the
+     * award modals. Single source of truth: consumed by Player::GetBeltlineForPlayer()
+     * and Award::OptionGroupLabelFor().
+     *
+     * NOTE: the Beltline Explorer (Report::BeltlineData) intentionally uses a
+     * narrower classic-only list and does NOT include 'Apprentice' (yet).
+     *
+     * @return list<string>
+     */
+    public static function ProtegePeerages(): array
+    {
+        return ['Squire', 'Man-At-Arms', 'Lords-Page', 'Page', 'Apprentice'];
+    }
+
     public function LookupAward($request)
     {
         if (valid_id($request['KingdomId']) && valid_id($request['AwardId'])) {

@@ -145,10 +145,16 @@ class Player extends Ork3
         if (!valid_id($viewerMundaneId)) {
             $viewerMundaneId = (int) Ork3::$Lib->authorization->IsAuthorized($request['Token'] ?? '');
         }
-        $peerOrder = "ORDER BY CASE COALESCE(alias.peerage, a.peerage)
-            WHEN 'Squire' THEN 1 WHEN 'Man-At-Arms' THEN 2
-            WHEN 'Lords-Page' THEN 3 WHEN 'Page' THEN 4 ELSE 5 END, m.persona ASC";
-        $peerFilter = "(COALESCE(alias.peerage, a.peerage) IN ('Squire','Man-At-Arms','Page','Lords-Page')
+        // Protégé ranks (filter + display order) come from Award::ProtegePeerages(),
+        // which includes Apprentice (Paragon -> Apprentice chain). Literal constants only.
+        $protegeRanks = Award::ProtegePeerages();
+        $peerCase = '';
+        foreach ($protegeRanks as $i => $rank) {
+            $peerCase .= "WHEN '" . $rank . "' THEN " . ($i + 1) . ' ';
+        }
+        $peerOrder = 'ORDER BY CASE COALESCE(alias.peerage, a.peerage)
+            ' . $peerCase . 'ELSE ' . (count($protegeRanks) + 1) . ' END, m.persona ASC';
+        $peerFilter = "(COALESCE(alias.peerage, a.peerage) IN ('" . implode("','", $protegeRanks) . "')
             OR LOWER(COALESCE(NULLIF(ma.custom_name,''), ka.name, a.name)) LIKE '%woman%at%arms%')";
 
         $this->db->Clear();
