@@ -459,7 +459,6 @@ if (!in_array($_pnNameFont, $_pnFontAllowed)) $_pnNameFont = '';
 /* Inline danger buttons — light default, dark override below */
 .btn-danger-confirm { background: #c53030; color: #fff; border: none; cursor: pointer; }
 
-
 /* ============================================================
    html[data-theme="dark"] overrides
    ============================================================ */
@@ -1186,7 +1185,7 @@ html[data-theme="dark"] .dp-no-restrict-row:hover{background:var(--ork-border)}
 .pna-notif-icon { color: #b7791f; flex-shrink: 0; }
 .pna-notif-actionable { background: #fffaf0; box-shadow: inset 3px 0 0 #b7791f; }
 .pna-notif-actions { flex-basis: 100%; display: flex; gap: 6px; flex-wrap: wrap; padding-left: 24px; }
-.pna-notif-result { flex-basis: 100%; padding-left: 24px; font-size: 12px; color: #718096; font-style: italic; }
+.pna-notif-result { flex-basis: 100%; padding-left: 24px; font-size: 12px; color: var(--ork-text-muted); font-style: italic; }
 .pna-notif-msg { flex: 1; color: #2d3748; text-decoration: none; }
 a.pna-notif-msg:hover { text-decoration: underline; }
 .pna-notif-time { color: #a0aec0; font-size: 11px; white-space: nowrap; }
@@ -1198,7 +1197,6 @@ html[data-theme="dark"] .pna-notif-title { color: #e2e8f0; }
 html[data-theme="dark"] .pna-notif-item { border-color: #1f2733; }
 html[data-theme="dark"] .pna-notif-unread { background: #1a2740; box-shadow: inset 3px 0 0 #2b6cb0; }
 html[data-theme="dark"] .pna-notif-actionable { background: rgba(183, 121, 31, .15); box-shadow: inset 3px 0 0 #b7791f; }
-html[data-theme="dark"] .pna-notif-result { color: var(--ork-text-muted); }
 html[data-theme="dark"] .pna-notif-msg { color: #e2e8f0; }
 html[data-theme="dark"] .pna-notif-clearall { color: #718096; }
 </style>
@@ -8626,7 +8624,6 @@ $(function() {
 	});
 });
 initEmailSpellCheck('pn-acct-email', 'pn-acct-email-suggestion');
-
 // Username availability check on the Update Account modal. currentValue
 // prevents the player's existing username from being flagged as "taken"
 // against their own row.

@@ -1,4 +1,9 @@
 <?php if (empty($isOwnProfile)) return; ?>
+<?php
+$_blNameMin = (int)($BeltlineRules['CustomNameMin'] ?? 0);
+$_blNameMax = (int)($BeltlineRules['CustomNameMax'] ?? 0);
+$_blNoteMax = (int)($BeltlineRules['NoteMax'] ?? 0);
+?>
 <!-- =============================================
      My Beltline modals: Add (both directions) + Relinquish/Release
      ============================================= -->
@@ -36,11 +41,11 @@
 					</label>
 					<div class="pn-bl-writein-fields" id="pn-bl-writein-fields" hidden>
 						<label for="pn-bl-custom-name" class="pn-bl-sublabel">Your title <span class="required-indicator">*</span></label>
-						<input type="text" id="pn-bl-custom-name" class="pn-bl-input" maxlength="60" autocomplete="off" placeholder="e.g. Valkyrie-at-Arms" aria-describedby="pn-bl-custom-help pn-bl-custom-count">
-						<span class="pn-bl-note-count" id="pn-bl-custom-count" aria-hidden="true">0 / 60</span>
+						<input type="text" id="pn-bl-custom-name" class="pn-bl-input" maxlength="<?= $_blNameMax ?>" autocomplete="off" placeholder="e.g. Valkyrie-at-Arms" aria-describedby="pn-bl-custom-help pn-bl-custom-count">
+						<span class="pn-bl-note-count" id="pn-bl-custom-count" aria-hidden="true">0 / <?= $_blNameMax ?></span>
 						<label for="pn-bl-custom-rank" class="pn-bl-sublabel">Counts as</label>
 						<select id="pn-bl-custom-rank" class="pn-bl-input" aria-describedby="pn-bl-custom-help"></select>
-						<p class="pn-bl-hint" id="pn-bl-custom-help">Counts as: pick the rank this title is equivalent to. Letters, numbers, spaces and - ' . , &amp; only (3 to 60 characters).</p>
+						<p class="pn-bl-hint" id="pn-bl-custom-help">Counts as: pick the rank this title is equivalent to. Letters, numbers, spaces and - ' . , &amp; only (<?= $_blNameMin ?> to <?= $_blNameMax ?> characters).</p>
 					</div>
 				</div>
 			</div>
@@ -52,8 +57,8 @@
 
 			<div class="pn-bl-field">
 				<label for="pn-bl-note">Note <span class="pn-bl-optional">(optional)</span></label>
-				<textarea id="pn-bl-note" class="pn-bl-input" maxlength="400" placeholder="Optional short note about this association"></textarea>
-				<span class="pn-bl-note-count" id="pn-bl-note-count" aria-hidden="true">0 / 400</span>
+				<textarea id="pn-bl-note" class="pn-bl-input" maxlength="<?= $_blNoteMax ?>" placeholder="Optional short note about this association"></textarea>
+				<span class="pn-bl-note-count" id="pn-bl-note-count" aria-hidden="true">0 / <?= $_blNoteMax ?></span>
 			</div>
 
 			<p class="pn-bl-consent" id="pn-bl-add-consent">They will be asked to confirm. Nothing shows on either profile until they do.</p>

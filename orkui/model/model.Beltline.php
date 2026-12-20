@@ -61,6 +61,17 @@ class Model_Beltline extends Model
         return Beltline::sponsorRanks($mundaneId);
     }
 
+    /** The Add modal's input limits, so the form mirrors the domain's own checks. */
+    public function rules(): array
+    {
+        return [
+            'MinDate'       => Beltline::MIN_DATE,
+            'NoteMax'       => Beltline::MAX_NOTE_CHARS,
+            'CustomNameMin' => Beltline::CUSTOM_NAME_MIN,
+            'CustomNameMax' => Beltline::CUSTOM_NAME_MAX,
+        ];
+    }
+
     public function guidance(): string
     {
         return Beltline::KINGDOM_GUIDANCE;

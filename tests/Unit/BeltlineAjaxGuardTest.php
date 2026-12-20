@@ -92,7 +92,7 @@ final class BeltlineAjaxGuardTest extends TestCase
             }
         }
         sort($names);
-        $want = ['for_player', 'pending_for', 'options', 'request', 'confirm', 'decline', 'withdraw', 'end', 'holds_peerage', 'sponsor_ranks', 'guidance', 'labels', 'peerages'];
+        $want = ['for_player', 'pending_for', 'options', 'request', 'confirm', 'decline', 'withdraw', 'end', 'holds_peerage', 'sponsor_ranks', 'rules', 'guidance', 'labels', 'peerages'];
         sort($want);
         $this->assertSame($want, $names);
         $this->assertSame(Beltline::KINGDOM_GUIDANCE, $rc->newInstanceWithoutConstructor()->guidance());

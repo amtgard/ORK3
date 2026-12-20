@@ -629,7 +629,7 @@ document.addEventListener('keydown', function (e) {
 						<?php endif; ?>
 					</span>
 <?php if ($__navAttention > 0): ?>
-					<span class='nav-attention-dot' aria-hidden='true'></span><span class='nav-sr-only'><?= (int)$__navAttention ?> waiting on My Amtgard</span>
+					<span class='nav-attention-dot' aria-hidden='true'></span><span class='ork-sr-only'><?= (int)$__navAttention ?> waiting on My Amtgard</span>
 <?php endif; ?>
 					<span class='nav-username'><?=htmlspecialchars($__navPersona)?></span>
 					<i class='fas fa-chevron-down nav-chevron'></i>

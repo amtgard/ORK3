@@ -429,7 +429,7 @@ if ($kingdom_id && !empty($knights)) {
 	function peerage_to_class(rel) {
 		var map = {
 			'Apprentice':    'be-badge-apprentice',
-				'Squire':        'be-badge-squire',
+			'Squire':        'be-badge-squire',
 			'Man-At-Arms':   'be-badge-manatarms',
 			'Woman-At-Arms': 'be-badge-womanatarms',
 			'Page':          'be-badge-page',

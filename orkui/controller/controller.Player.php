@@ -624,6 +624,7 @@ class Controller_Player extends Controller
         $this->data['BeltlineLabels']   = $this->Beltline->labels();
         $this->data['ProtegePeerages']  = $this->Beltline->peerages();
         $this->data['BeltlineGuidance'] = $this->Beltline->guidance();
+        $this->data['BeltlineRules']    = $this->Beltline->rules();
         $this->data['MyBeltline']       = ['Peers' => [], 'Associates' => []];
         $this->data['BeltlineMyRanks']  = [];
         if ($uid > 0 && $uid === (int)$id) {

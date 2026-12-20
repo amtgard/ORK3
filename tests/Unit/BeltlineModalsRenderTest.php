@@ -12,6 +12,8 @@ final class BeltlineModalsRenderTest extends TestCase
         $BeltlineLabels = Award::ProtegePeerageLabels();
         $ProtegePeerages = Award::ProtegePeerages();
         $BeltlineMyRanks = ['Squire', 'Man-At-Arms', 'Page'];
+        require_once DIR_UI . 'model/model.Beltline.php';
+        $BeltlineRules = (new ReflectionClass(Model_Beltline::class))->newInstanceWithoutConstructor()->rules();
         $Player = ['MundaneId' => 5, 'ParkId' => 1, 'Persona' => 'Tester'];
         ob_start();
         include ORK3_ROOT . '/orkui/template/revised-frontend/_beltline_modals.tpl';

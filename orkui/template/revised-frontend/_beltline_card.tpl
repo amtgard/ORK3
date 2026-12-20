@@ -121,5 +121,5 @@ $_blCols = [
 		</div>
 	<?php endforeach; ?>
 	</div>
-	<div id="pn-bl-live" class="pn-bl-sr" aria-live="polite"></div>
+	<div id="pn-bl-live" class="ork-sr-only" aria-live="polite"></div>
 </section>
