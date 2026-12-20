@@ -182,7 +182,7 @@ class PopulationExplorer extends Ork3
             'masterhood'            => $this->_crit('Masterhood', 'Peerage', 'peerage_set', ['peerage' => ['Master'], 'neg_note' => self::NOTE_NONE_HELD]),
             'paragon'               => $this->_crit('Paragon', 'Peerage', 'peerage_set', ['peerage' => ['Paragon'], 'neg_note' => self::NOTE_NONE_HELD]),
             // Exactly these three (spec §4): Lords-Page and Apprentice are not included, hence the explicit label.
-            'lesser_peerage'        => $this->_crit('Squire / Page / Man-At-Arms held', 'Peerage', 'peerage_set', ['peerage' => ['Squire', 'Page', 'Man-At-Arms'], 'neg_note' => self::NOTE_NONE_HELD]),
+            'lesser_peerage'        => $this->_crit('Squire / Page / Man-At-Arms / Apprentice held', 'Peerage', 'peerage_set', ['peerage' => ['Squire', 'Page', 'Man-At-Arms', 'Apprentice'], 'neg_note' => self::NOTE_NONE_HELD]),
             'has_award'             => $this->_crit('Has award', 'Awards', 'enum_set', ['set' => 'award', 'neg_note' => 'Players with no awards at all also match.']),
             'award_count'           => $this->_crit('Award count', 'Awards', 'number'),
             'award_date_any'        => $this->_crit('Any award received date', 'Awards', 'date', [
@@ -1923,7 +1923,7 @@ class PopulationExplorer extends Ork3
             $options['class'][] = [(int)$r->class_id, (string)$r->name];
         }
 
-        $orderPeerage = ['Knight', 'Master', 'Paragon', 'Squire', 'Page', 'Man-At-Arms'];
+        $orderPeerage = ['Knight', 'Master', 'Paragon', 'Squire', 'Page', 'Man-At-Arms', 'Apprentice'];
         foreach ($orderPeerage as $pe) {
             $options['order'][$pe] = [];
         }

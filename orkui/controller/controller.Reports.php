@@ -1244,8 +1244,21 @@ class Controller_Reports extends Controller
 
     public function beltline_explorer($params = null)
     {
+        $this->beltline_explorer_page('Knight');
+    }
+
+    public function paragon_beltline_explorer($params = null)
+    {
+        $this->beltline_explorer_page('Paragon');
+    }
+
+    // Shared by the Knight and Paragon Beltline Explorers: same template, same
+    // data shape, different line (Knights + belt ranks vs Paragons + Apprentices).
+    private function beltline_explorer_page($mode)
+    {
         $this->template = 'Reports_beltlineexplorer.tpl';
-        $this->data['page_title'] = 'Beltline Explorer';
+        $this->data['be_mode'] = $mode;
+        $this->data['page_title'] = $mode === 'Paragon' ? 'Paragon Beltline Explorer' : 'Knight Beltline Explorer';
 
         $kingdom_id = null;
         if (isset($this->request->KingdomId) && valid_id($this->request->KingdomId)) {
@@ -1263,7 +1276,7 @@ class Controller_Reports extends Controller
 
         $this->data['menu']['reports']['url'] = UIR . 'Kingdom/profile/' . $kingdom_id . '&tab=reports';
 
-        $result = $this->Reports->beltline_data(array('KingdomId' => $kingdom_id));
+        $result = $this->Reports->beltline_data(array('KingdomId' => $kingdom_id, 'Mode' => $mode));
         $this->data['BeltlineRelationships'] = $result['Relationships'];
         $this->data['Knights'] = $result['Knights'];
         $this->data['AllKnightIds'] = $result['AllKnightIds'] ?? array();

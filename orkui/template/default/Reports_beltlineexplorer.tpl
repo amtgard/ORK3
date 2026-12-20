@@ -1,6 +1,12 @@
 <?php
 /* ── Pre-compute scope ────────────────────────────────────── */
 $kingdom_id    = $kingdom_id ?? null;
+// One template, two lines: Knights + belt ranks, or Paragons + Apprentices.
+$be_is_paragon = (($be_mode ?? 'Knight') === 'Paragon');
+$be_title      = $be_is_paragon ? 'Paragon Beltline Explorer' : 'Knight Beltline Explorer';
+$be_noun       = $be_is_paragon ? 'paragon' : 'knight';
+$be_noun_cap   = $be_is_paragon ? 'Paragon' : 'Knight';
+$be_icon       = $be_is_paragon ? 'fa-star' : 'fa-chess-king';
 $knights       = is_array($Knights)       ? $Knights       : array();
 $relationships = is_array($BeltlineRelationships) ? $BeltlineRelationships : array();
 // Strip magic_quotes-era backslash escapes from persona fields
@@ -213,6 +219,7 @@ if ($kingdom_id && !empty($knights)) {
 .be-badge-page      { background: #d4edda; color: #155724; border: 1px solid #5cb85c; }
 .be-badge-lordspage  { background: #d1ecf1; color: #0c5460; border: 1px solid #5bc0de; }
 .be-badge-womanatarms { background: #f3e8ff; color: #5b2d8e; border: 1px solid #c084fc; }
+.be-badge-apprentice { background: #ffedd5; color: #9a3412; border: 1px solid #fb923c; }
 
 .be-date {
 	font-size: 11px;
@@ -244,7 +251,7 @@ if ($kingdom_id && !empty($knights)) {
 		<div class="rp-header-left">
 			<div class="rp-header-icon-title">
 				<i class="fas fa-sitemap rp-header-icon"></i>
-				<h1 class="rp-header-title">Beltline Explorer</h1>
+				<h1 class="rp-header-title"><?=$be_title?></h1>
 			</div>
 <?php if (isset($this->__session->kingdom_id)) : ?>
 			<div class="rp-header-scope">
@@ -260,8 +267,13 @@ if ($kingdom_id && !empty($knights)) {
 	<div class="rp-context">
 		<i class="fas fa-info-circle rp-context-icon"></i>
 		<div>
+			<?php if ($be_is_paragon) : ?>
+			<span>Select a paragon to explore their apprentices and their full lineage going both up and down the chain.</span>
+			<p style="margin: 8px 0 0;">Please note, paragon beltline data is based on the presence of the Apprentice title being present in the titles list of the given player with a proper assignment of &ldquo;Given By&rdquo; indicating the Paragon who took them on as an apprentice. If the data in this report looks incorrect or data is missing, please review the player profiles involved and ask your local officers to help correct any missing or incomplete data.</p>
+			<?php else : ?>
 			<span>Select a knight to explore their beltline family — squires, persons-at-arms, pages, and their full lineage going both up and down the chain.</span>
 			<p style="margin: 8px 0 0;">Please note, beltline data is based on the presence of associate titles (Page, Squire, Man-at-Arms, Woman-at-Arms, Noble&#39;s Page) being present in the titles list of the given player with a proper assignment of &ldquo;Given By&rdquo; indicating the individual who took them on as an associate. If the data in this report looks incorrect or data is missing, please review the player profiles involved and ask your local officers to help correct any missing or incomplete data.</p>
+			<?php endif; ?>
 		</div>
 	</div>
 
@@ -276,9 +288,9 @@ if ($kingdom_id && !empty($knights)) {
 	<!-- ── Stats row ──────────────────────────────────────── -->
 	<div class="rp-stats-row">
 		<div class="rp-stat-card">
-			<div class="rp-stat-icon"><i class="fas fa-chess-king"></i></div>
+			<div class="rp-stat-icon"><i class="fas <?=$be_icon?>"></i></div>
 			<div class="rp-stat-number"><?=$knight_count?></div>
-			<div class="rp-stat-label">Knights</div>
+			<div class="rp-stat-label"><?=$be_is_paragon ? 'Paragons' : 'Knights'?></div>
 		</div>
 		<div class="rp-stat-card">
 			<div class="rp-stat-icon"><i class="fas fa-shield-alt"></i></div>
@@ -289,9 +301,9 @@ if ($kingdom_id && !empty($knights)) {
 
 	<!-- ── Knight selector ───────────────────────────────── -->
 	<div class="be-selector-bar">
-		<label for="be-knight-select"><i class="fas fa-chess-king"></i> Select Knight:</label>
+		<label for="be-knight-select"><i class="fas <?=$be_icon?>"></i> Select <?=$be_noun_cap?>:</label>
 		<select id="be-knight-select">
-			<option value="">— Choose a knight —</option>
+			<option value="">— Choose a <?=$be_noun?> —</option>
 <?php foreach ($knights as $k) : ?>
 			<option value="<?=(int)$k['MundaneId']?>"><?=htmlspecialchars($k['Persona'])?></option>
 <?php endforeach; ?>
@@ -306,7 +318,7 @@ if ($kingdom_id && !empty($knights)) {
 	<div id="be-tree-view">
 		<div class="be-empty-state" id="be-tree-empty">
 			<i class="fas fa-sitemap"></i>
-			<h3>Select a knight above</h3>
+			<h3>Select a <?=$be_noun?> above</h3>
 			<p>The beltline tree will appear here.</p>
 		</div>
 		<div class="be-tree-wrap" id="be-tree-container" style="display:none;">
@@ -319,7 +331,7 @@ if ($kingdom_id && !empty($knights)) {
 	<div id="be-table-view" style="display:none;">
 		<div class="be-empty-state" id="be-table-empty">
 			<i class="fas fa-list"></i>
-			<h3>Select a knight above</h3>
+			<h3>Select a <?=$be_noun?> above</h3>
 			<p>The beltline members list will appear here.</p>
 		</div>
 		<div class="be-table-wrap" id="be-table-container" style="display:none;">
@@ -359,9 +371,9 @@ if ($kingdom_id && !empty($knights)) {
 	// childrenBest[giver_id][recipient_id] = most-recent rel (deduplicated before building childrenMap)
 	var childrenBest = {};
 	// beltlineParentMap[recipient_id] = highest-priority beltline parent record
-	// Priority: Squire(4) > Man-At-Arms(3) > Lords-Page(2) > Page(1)
+	// Priority: Squire/Apprentice(4) > Man-At-Arms(3) > Lords-Page(2) > Page(1)
 	var beltlineParentMap = {};
-	var PEERAGE_PRIORITY = { 'Squire': 4, 'Man-At-Arms': 3, 'Woman-At-Arms': 3, 'Lords-Page': 2, 'Page': 1 };
+	var PEERAGE_PRIORITY = { 'Squire': 4, 'Apprentice': 4, 'Man-At-Arms': 3, 'Woman-At-Arms': 3, 'Lords-Page': 2, 'Page': 1 };
 	function effectivePeerage(rel) {
 		if (rel.Peerage && PEERAGE_PRIORITY[rel.Peerage]) return rel.Peerage;
 		if (rel.TitleName && /woman.{0,3}at.{0,3}arms/i.test(rel.TitleName)) return 'Woman-At-Arms';
@@ -416,7 +428,8 @@ if ($kingdom_id && !empty($knights)) {
 
 	function peerage_to_class(rel) {
 		var map = {
-			'Squire':        'be-badge-squire',
+			'Apprentice':    'be-badge-apprentice',
+				'Squire':        'be-badge-squire',
 			'Man-At-Arms':   'be-badge-manatarms',
 			'Woman-At-Arms': 'be-badge-womanatarms',
 			'Page':          'be-badge-page',

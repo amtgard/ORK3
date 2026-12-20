@@ -4632,13 +4632,32 @@ class Report extends Ork3
         return Ork3::$Lib->ghettocache->cache(__CLASS__ . '.' . __FUNCTION__, $key, $response);
     }
 
+    /**
+     * Beltline Explorer data. Two lines share the report:
+     *   Mode 'Knight'  (default) -- Knights and their Squires / Men-at-Arms / Pages
+     *                              (classic belt ranks, incl. Woman-at-Arms by name).
+     *   Mode 'Paragon'           -- Paragons and their Apprentices.
+     * The mode is matched against a fixed list and only the literal from that
+     * list reaches SQL. Response keys stay Knights / AllKnightIds / KnightTypes
+     * in both modes: they hold the root-peerage holders (Knights or Paragons).
+     */
     public function BeltlineData($request)
     {
+        $mode = (isset($request['Mode']) && $request['Mode'] === 'Paragon') ? 'Paragon' : 'Knight';
+        $rootPeerage = $mode === 'Paragon' ? 'Paragon' : 'Knight';
+        if ($mode === 'Paragon') {
+            $beltWhere = "COALESCE(alias.peerage, a.peerage) = 'Apprentice'";
+        } else {
+            $beltWhere = "(COALESCE(alias.peerage, a.peerage) IN ('Squire', 'Man-At-Arms', 'Page', 'Lords-Page')
+					OR LOWER(COALESCE(NULLIF(ma.custom_name,''), ka.name, a.name)) LIKE '%woman%at%arms%')";
+        }
         $kingdom_id = intval($request['KingdomId']);
         if (!valid_id($kingdom_id)) {
             return array('Status' => InvalidParameter('KingdomId required'), 'Relationships' => array(), 'Knights' => array());
         }
 
+        // Knight mode lists the classic belt ranks only; Apprentice belongs to the
+        // Paragon line (Mode 'Paragon'), so the Knight explorer never shows it.
         $sql = "SELECT
 				ma.mundane_id AS recipient_id,
 				m.persona AS recipient_persona,
@@ -4653,8 +4672,7 @@ class Report extends Ork3
 				LEFT JOIN " . DB_PREFIX . "kingdomaward ka ON ka.kingdomaward_id = ma.kingdomaward_id
 				JOIN " . DB_PREFIX . "mundane m ON m.mundane_id = ma.mundane_id
 				LEFT JOIN " . DB_PREFIX . "mundane giver ON giver.mundane_id = ma.given_by_id
-			WHERE (COALESCE(alias.peerage, a.peerage) IN ('Squire', 'Man-At-Arms', 'Page', 'Lords-Page')
-					OR LOWER(COALESCE(NULLIF(ma.custom_name,''), ka.name, a.name)) LIKE '%woman%at%arms%')
+			WHERE " . $beltWhere . "
 				AND (ma.revoked = 0 OR ma.revoked IS NULL)
 			ORDER BY m.persona";
 
@@ -4662,7 +4680,7 @@ class Report extends Ork3
         $r = $this->db->query($sql);
         $relationships = array();
         if ($r !== false && $r->size() > 0) {
-            do {
+            while ($r->next()) {
                 $relationships[] = array(
                     'RecipientId'      => $r->recipient_id,
                     'RecipientPersona' => $r->recipient_persona,
@@ -4672,7 +4690,7 @@ class Report extends Ork3
                     'Peerage'          => $r->peerage,
                     'Date'             => $r->date,
                 );
-            } while ($r->next());
+            }
         }
 
         // Knights for the dropdown — kingdom-scoped so the selector stays useful.
@@ -4684,7 +4702,7 @@ class Report extends Ork3
 				JOIN " . DB_PREFIX . "award a ON a.award_id = ma.award_id
 				LEFT JOIN " . DB_PREFIX . "award alias ON alias.award_id = ma.alias_award_id
 				JOIN " . DB_PREFIX . "mundane m ON m.mundane_id = ma.mundane_id
-			WHERE COALESCE(alias.peerage, a.peerage) = 'Knight'
+			WHERE COALESCE(alias.peerage, a.peerage) = '" . $rootPeerage . "'
 				AND m.kingdom_id IN ($kidList)
 				AND (ma.revoked = 0 OR ma.revoked IS NULL)
 			ORDER BY m.persona";
@@ -4693,12 +4711,12 @@ class Report extends Ork3
         $kr = $this->db->query($knights_sql);
         $knights = array();
         if ($kr !== false && $kr->size() > 0) {
-            do {
+            while ($kr->next()) {
                 $knights[] = array(
                     'MundaneId' => $kr->mundane_id,
                     'Persona'   => $kr->persona,
                 );
-            } while ($kr->next());
+            }
         }
 
         // All knight awards globally — IDs for the crown icon + type names for display.
@@ -4707,31 +4725,32 @@ class Report extends Ork3
 				JOIN " . DB_PREFIX . "award a ON a.award_id = ma.award_id
 				LEFT JOIN " . DB_PREFIX . "award alias ON alias.award_id = ma.alias_award_id
 				LEFT JOIN " . DB_PREFIX . "kingdomaward ka ON ka.kingdomaward_id = ma.kingdomaward_id
-			WHERE COALESCE(alias.peerage, a.peerage) = 'Knight'
+			WHERE COALESCE(alias.peerage, a.peerage) = '" . $rootPeerage . "'
 				AND (ma.revoked = 0 OR ma.revoked IS NULL)";
 
         $akr = $this->db->query($all_knights_sql);
         $all_knight_ids = array();
         $knight_types   = array(); // mundane_id => [type, ...]
         if ($akr !== false && $akr->size() > 0) {
-            do {
+            while ($akr->next()) {
                 $mid  = (int)$akr->mundane_id;
                 $name = $akr->knight_name;
-                // Strip common "Knight of (the) " prefixes to get just the type
-                $type = preg_replace('/^knight(?:hood)? of (?:the )?/i', '', $name);
-                if (strcasecmp($type, $name) === 0) {
+                // Strip common "Knight of (the) " / "Paragon " prefixes to get just the type
+                $type = preg_replace($mode === 'Paragon' ? '/^paragon(?: of (?:the )?)? ?/i' : '/^knight(?:hood)? of (?:the )?/i', '', $name);
+                if ($type === '' || strcasecmp($type, $name) === 0) {
                     $type = $name;
                 } // no prefix matched, use as-is
                 $all_knight_ids[] = $mid;
                 if (!in_array($type, $knight_types[$mid] ?? array())) {
                     $knight_types[$mid][] = $type;
                 }
-            } while ($akr->next());
+            }
             $all_knight_ids = array_unique($all_knight_ids);
         }
 
         return array(
             'Status'        => Success(),
+            'Mode'          => $mode,
             'Relationships' => $relationships,
             'Knights'       => $knights,
             'AllKnightIds'  => array_values($all_knight_ids),
