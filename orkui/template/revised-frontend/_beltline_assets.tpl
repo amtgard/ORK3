@@ -306,6 +306,7 @@ window.PnBeltline = {
 		nm.appendChild(ic);
 		nm.appendChild(document.createTextNode(' ' + r.OtherPersona));
 		main.appendChild(nm);
+		if (r.TitleName) main.appendChild(mk('span', 'pn-bl-title', r.TitleName));
 		main.appendChild(mk('span', 'pn-bl-since', 'Awaiting their confirmation \u00b7 sent just now'));
 		li.appendChild(main);
 		var b = mk('button', 'pn-bl-btn pn-bl-btn-withdraw', 'Withdraw');
@@ -434,7 +435,7 @@ window.PnBeltline = {
 	}
 	var wi = gid('pn-bl-writein'), wiRadio = gid('pn-bl-writein-radio'), wiFields = gid('pn-bl-writein-fields');
 	var wiName = gid('pn-bl-custom-name'), wiCount = gid('pn-bl-custom-count'), wiRank = gid('pn-bl-custom-rank'), wiHelp = gid('pn-bl-custom-help');
-	var wiMin = 3, wiMax = 60, wiRe = /^[A-Za-z0-9 \-'\u2019.,&]+$/, wiHelpDefault = wiHelp ? wiHelp.textContent : '';
+	var wiMin = 3, wiMax = 60, wiRe = /^[\p{L}\p{M}0-9 \-'\u2019.,&]+$/u, wiHelpDefault = wiHelp ? wiHelp.textContent : '';
 	function chosenTitle() { return addOverlay.querySelector('input[name="pn-bl-title"]:checked'); }
 	function customMode() { var t = chosenTitle(); return !!(t && t.value === '__custom'); }
 	function customValid() {

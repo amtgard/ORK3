@@ -108,6 +108,7 @@ $_blCols = [
 					<li class="pn-bl-row pn-bl-row-pending" data-request-id="<?= (int)$_r['RequestId'] ?>">
 						<div class="pn-bl-row-main">
 							<span class="pn-bl-name"><i class="fas fa-hourglass-half" aria-hidden="true"></i> <?= htmlspecialchars((string)$_r['OtherPersona']) ?></span>
+							<?php if (trim((string)($_r['TitleName'] ?? '')) !== '') : ?><span class="pn-bl-title"><?= htmlspecialchars((string)$_r['TitleName']) ?></span><?php endif; ?>
 							<span class="pn-bl-since">Awaiting their confirmation<?= $_blRel !== '' ? ' &middot; sent ' . $_blRel : '' ?></span>
 						</div>
 						<button type="button" class="pn-bl-btn pn-bl-btn-withdraw" data-bl-action="withdraw" data-request-id="<?= (int)$_r['RequestId'] ?>" aria-label="Withdraw your request to <?= htmlspecialchars((string)$_r['OtherPersona']) ?>">Withdraw</button>
