@@ -6,7 +6,8 @@
 .pn-bl-sr { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
 .pn-bl-card { padding: 0; }
 .pn-bl-card-head { padding: 14px 16px 8px; border-bottom: 1px solid #e2e8f0; }
-.pn-bl-card .pn-bl-card-title { font-size: 15px; font-weight: 600; color: #2d3748; margin: 0; display: flex; align-items: center; gap: 8px; line-height: 1.3; }
+.pn-bl-card .pn-bl-card-title { font-size: 15px; font-weight: 600; color: #2d3748; margin: 0; display: flex; align-items: center; gap: 8px; line-height: 1.3;
+	background: transparent; border: none; padding: 0; border-radius: 0; text-shadow: none; }
 .pn-bl-card .pn-bl-card-title i { color: #805ad5; }
 
 .pn-bl-incoming { padding: 12px 16px; border-bottom: 1px solid #e2e8f0; background: #fffaf0; box-shadow: inset 3px 0 0 #b7791f; }
