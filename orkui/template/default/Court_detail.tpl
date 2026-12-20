@@ -3854,7 +3854,7 @@ window.CP_TRACK_DEF = <?= json_encode(cp_track_def(), JSON_HEX_TAG | JSON_HEX_AM
         if (peerage === 'Knight')  return 'Knighthoods';
         if (peerage === 'Paragon') return 'Paragons';
         if (peerage === 'Master' || (aw.IsTitle && (parseInt(aw.TitleClass, 10) || 0) === 10)) return 'Masterhoods';
-        if (['Squire', 'Man-At-Arms', 'Page', 'Lords-Page'].indexOf(peerage) !== -1) return 'Associate Titles';
+        if (['Squire', 'Man-At-Arms', 'Page', 'Lords-Page', 'Apprentice'].indexOf(peerage) !== -1) return 'Associate Titles';
         if (aw.IsTitle) return 'Noble Titles';
         return 'Other';
     }

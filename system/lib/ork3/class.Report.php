@@ -4645,12 +4645,8 @@ class Report extends Ork3
     {
         $mode = (isset($request['Mode']) && $request['Mode'] === 'Paragon') ? 'Paragon' : 'Knight';
         $rootPeerage = $mode === 'Paragon' ? 'Paragon' : 'Knight';
-        if ($mode === 'Paragon') {
-            $beltWhere = "COALESCE(alias.peerage, a.peerage) = 'Apprentice'";
-        } else {
-            $beltWhere = "(COALESCE(alias.peerage, a.peerage) IN ('Squire', 'Man-At-Arms', 'Page', 'Lords-Page')
-					OR LOWER(COALESCE(NULLIF(ma.custom_name,''), ka.name, a.name)) LIKE '%woman%at%arms%')";
-        }
+        $ranks = $mode === 'Paragon' ? ['Apprentice'] : ['Squire', 'Man-At-Arms', 'Page', 'Lords-Page'];
+        $beltWhere = Award::sqlProtegePredicate('ma', 'a', 'alias', 'ka', $ranks);
         $kingdom_id = intval($request['KingdomId']);
         if (!valid_id($kingdom_id)) {
             return array('Status' => InvalidParameter('KingdomId required'), 'Relationships' => array(), 'Knights' => array());
@@ -4664,7 +4660,7 @@ class Report extends Ork3
 				ma.given_by_id AS giver_id,
 				giver.persona AS giver_persona,
 				COALESCE(NULLIF(ma.custom_name,''), ka.name, a.name) AS title_name,
-				COALESCE(alias.peerage, a.peerage) AS peerage,
+				" . Award::sqlProtegePeerage('ma', 'a', 'alias', 'ka', $ranks) . " AS peerage,
 				ma.date
 			FROM " . DB_PREFIX . "awards ma
 				JOIN " . DB_PREFIX . "award a ON a.award_id = ma.award_id

@@ -100,6 +100,10 @@ class Award extends Ork3
      * award modals. Single source of truth: consumed by Player::GetBeltlineForPlayer()
      * and Award::OptionGroupLabelFor().
      *
+     * Companion helpers: ProtegePeerageLabels() (display text), sqlProtegePredicate()/
+     * sqlProtegePeerage()/sqlProtegeOrder() (shared SQL), and the self-service sponsor
+     * matrix (BeltlineSponsorMatrix() and friends).
+     *
      * NOTE: Report::BeltlineData splits this list by line: the Knight Beltline
      * Explorer uses the classic ranks only; the Paragon Beltline Explorer uses 'Apprentice'.
      *
@@ -108,6 +112,151 @@ class Award extends Ork3
     public static function ProtegePeerages(): array
     {
         return ['Squire', 'Man-At-Arms', 'Lords-Page', 'Page', 'Apprentice'];
+    }
+
+    /** @return array<string, array{one: string, many: string, to: string}> keyed by ProtegePeerages() order */
+    public static function ProtegePeerageLabels(): array
+    {
+        return [
+            'Squire'      => ['one' => 'Squire',         'many' => 'Squires',        'to' => 'Squire to'],
+            'Man-At-Arms' => ['one' => 'Person-at-Arms', 'many' => 'People-at-Arms', 'to' => 'Person-at-Arms to'],
+            'Lords-Page'  => ['one' => "Lord's Page",    'many' => 'Lords-Pages',    'to' => "Lord's Page to"],
+            'Page'        => ['one' => 'Page',           'many' => 'Pages',          'to' => 'Page to'],
+            'Apprentice'  => ['one' => 'Apprentice',     'many' => 'Apprentices',    'to' => 'Apprentice to'],
+        ];
+    }
+
+    /**
+     * null = full ProtegePeerages(); otherwise the intersection, keeping canonical order.
+     * @return list<string>
+     */
+    private static function protegeList(?array $peerages): array
+    {
+        if ($peerages === null) {
+            return self::ProtegePeerages();
+        }
+        return array_values(array_filter(self::ProtegePeerages(), fn ($p) => in_array($p, $peerages, true)));
+    }
+
+    private static function assertSqlAlias(string ...$aliases): void
+    {
+        foreach ($aliases as $al) {
+            if (!preg_match('/^[a-z_][a-z0-9_]*$/i', $al)) {
+                throw new InvalidArgumentException('Bad SQL alias');
+            }
+        }
+    }
+
+    /** @param list<string> $list */
+    private static function protegeInList(array $list): string
+    {
+        return "'" . implode("','", $list) . "'";
+    }
+
+    private static function protegeWaa(string $ma, string $a, string $ka): string
+    {
+        return "LOWER(COALESCE(NULLIF({$ma}.custom_name,''), {$ka}.name, {$a}.name)) LIKE '%woman%at%arms%'";
+    }
+
+    /**
+     * SQL predicate: the row is a protégé/association award. See spec §7.
+     * Literals come only from ProtegePeerages(); aliases are regex-validated.
+     */
+    public static function sqlProtegePredicate(string $ma = 'ma', string $a = 'a', string $alias = 'alias', string $ka = 'ka', ?array $peerages = null): string
+    {
+        self::assertSqlAlias($ma, $a, $alias, $ka);
+        $list = self::protegeList($peerages);
+        if ($list === []) {
+            return '(1 = 0)';
+        }
+        $eff = "COALESCE({$alias}.peerage, {$a}.peerage)";
+        $in  = self::protegeInList($list);
+        $sql = "({$eff} IN ({$in}) AND ({$ka}.kingdomaward_id IS NULL OR {$ka}.is_title = 1 OR {$alias}.award_id IS NOT NULL))";
+        if (in_array('Man-At-Arms', $list, true)) {
+            $sql .= ' OR ' . self::protegeWaa($ma, $a, $ka);
+        }
+        return '(' . $sql . ')';
+    }
+
+    /** SQL expression: the effective peerage, legacy Woman-at-Arms rows folded under Man-At-Arms. */
+    public static function sqlProtegePeerage(string $ma = 'ma', string $a = 'a', string $alias = 'alias', string $ka = 'ka', ?array $peerages = null): string
+    {
+        self::assertSqlAlias($ma, $a, $alias, $ka);
+        $list = self::protegeList($peerages);
+        if ($list === []) {
+            return 'NULL';
+        }
+        $eff = "COALESCE({$alias}.peerage, {$a}.peerage)";
+        $in  = self::protegeInList($list);
+        $sql = "(CASE WHEN {$eff} IN ({$in}) THEN {$eff}";
+        if (in_array('Man-At-Arms', $list, true)) {
+            $sql .= ' WHEN ' . self::protegeWaa($ma, $a, $ka) . " THEN 'Man-At-Arms'";
+        }
+        return $sql . " ELSE {$eff} END)";
+    }
+
+    /** SQL expression: sort key following the (intersected) list order. */
+    public static function sqlProtegeOrder(string $ma = 'ma', string $a = 'a', string $alias = 'alias', string $ka = 'ka', ?array $peerages = null): string
+    {
+        $list = self::protegeList($peerages);
+        if ($list === []) {
+            self::assertSqlAlias($ma, $a, $alias, $ka);
+            return '1';
+        }
+        $sql = '(CASE ' . self::sqlProtegePeerage($ma, $a, $alias, $ka, $peerages);
+        foreach ($list as $i => $p) {
+            $sql .= " WHEN '{$p}' THEN " . ($i + 1);
+        }
+        return $sql . ' ELSE ' . (count($list) + 1) . ' END)';
+    }
+
+    /**
+     * Self-service beltline pathways: recipient rank => peerages the SPONSOR must
+     * currently hold (any one). Lord's Page and every Master/noble path are
+     * deliberately absent. Officers recording through the award modal are not bound by this.
+     * @return array<string, list<string>>
+     */
+    public static function BeltlineSponsorMatrix(): array
+    {
+        return [
+            'Squire'      => ['Knight'],
+            'Man-At-Arms' => ['Knight', 'Squire'],
+            'Page'        => ['Knight', 'Squire', 'Man-At-Arms'],
+            'Apprentice'  => ['Paragon'],
+        ];
+    }
+
+    /** @return list<string> ['Squire', 'Man-At-Arms', 'Page', 'Apprentice'] */
+    public static function BeltlineSelfServiceRanks(): array
+    {
+        return array_keys(self::BeltlineSponsorMatrix());
+    }
+
+    /**
+     * Pure: which self-service ranks a sponsor holding $held peerages may give, in matrix order.
+     * @param list<string> $held
+     * @return list<string>
+     */
+    public static function BeltlineSponsorRanksFor(array $held): array
+    {
+        $matrix = self::BeltlineSponsorMatrix();
+        return array_values(array_filter(self::BeltlineSelfServiceRanks(), fn ($r) => array_intersect($matrix[$r], $held) !== []));
+    }
+
+    /** Plain-language refusal for a rank the sponsor can't give. */
+    public static function BeltlineSponsorIneligibleText(string $rank, string $sponsorPersona): string
+    {
+        $matrix = self::BeltlineSponsorMatrix();
+        if (!isset($matrix[$rank])) {
+            return "That title can't be used for this association.";
+        }
+        $names = ['Knight' => 'Knight', 'Squire' => 'Squire', 'Man-At-Arms' => 'Person-at-Arms', 'Paragon' => 'Paragon'];
+        $holders = array_map(fn ($h) => $names[$h], $matrix[$rank]);
+        $last = array_pop($holders);
+        $joined = $holders === [] ? $last : implode(', ', $holders) . ' or ' . $last;
+        $one = self::ProtegePeerageLabels()[$rank]['one'];
+        $art = preg_match('/^[aeiou]/i', $one) ? 'An' : 'A';
+        return "{$art} {$one} is taken by a {$joined}. No such award is on record for {$sponsorPersona}, so they can't take one here. A kingdom officer can record it.";
     }
 
     public function LookupAward($request)
