@@ -19,6 +19,13 @@ if (!defined('ORK_VERSION')) {
 // An array of releases, each with a version, date, and array of items. Each item has an icon (Font Awesome class), title, and body. Make sure the latest
 // version matches the ORK_VERSION above, and that the date is in YYYY-MM-DD format and matches the WHATS_NEW_VERSION above.
 $WHATS_NEW_ITEMS = [
+    // TODO(release): Beltline self-service has no release block yet (3.5.8 Dragon II
+    // is already dated 2026-12-03). When the next release is named, create its entry
+    // and move these items into it, then bump WHATS_NEW_VERSION and ORK_VERSION.
+    //
+    // ['icon' => 'fas fa-link', 'title' => 'Manage your beltline', 'body' => 'Add your peers and associates from My Amtgard, or relinquish or release one later. The other person confirms from their My Amtgard notification before anything shows on a profile, and a dot on your avatar tells you when a request is waiting. Knights take Squires, Men-at-Arms and Pages; Squires take Men-at-Arms and Pages; Men-at-Arms take Pages; Paragons take Apprentices. Kingdoms keep different traditions, so the ORK offers only these common pathways. Either of you can end an association later; it is kept as a revocation an officer can restore.'],
+    // ['icon' => 'fas fa-compass', 'title' => 'Beltline Explorers for Knights and Paragons', 'body' => 'The Knight Beltline Explorer and the new Paragon Beltline Explorer show who took whom, and a Paragon\'s Apprentices now appear alongside Squires, Men-at-Arms and Pages.'],
+
     // The 3.5.8 date also lives in WHATS_NEW_VERSION above and in
     // Report::_rfuDragonIIRelease(); keep the three in step.
     ['version' => '3.5.8 Dragon II', 'date' => '2026-12-03', 'items' => [
