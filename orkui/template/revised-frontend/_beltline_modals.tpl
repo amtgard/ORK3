@@ -29,6 +29,20 @@
 				<div class="pn-bl-titles" id="pn-bl-titles" role="radiogroup" aria-labelledby="pn-bl-titles-label">
 					<p class="pn-bl-hint">Pick a person to see the titles available.</p>
 				</div>
+				<div class="pn-bl-writein" id="pn-bl-writein" hidden>
+					<label class="pn-bl-title-option pn-bl-writein-opt" for="pn-bl-writein-radio">
+						<input type="radio" name="pn-bl-title" id="pn-bl-writein-radio" value="__custom">
+						<span><strong>Not listed?</strong> Write in your own title</span>
+					</label>
+					<div class="pn-bl-writein-fields" id="pn-bl-writein-fields" hidden>
+						<label for="pn-bl-custom-name" class="pn-bl-sublabel">Your title <span class="required-indicator">*</span></label>
+						<input type="text" id="pn-bl-custom-name" class="pn-bl-input" maxlength="60" autocomplete="off" placeholder="e.g. Valkyrie-at-Arms" aria-describedby="pn-bl-custom-help pn-bl-custom-count">
+						<span class="pn-bl-note-count" id="pn-bl-custom-count" aria-hidden="true">0 / 60</span>
+						<label for="pn-bl-custom-rank" class="pn-bl-sublabel">Counts as</label>
+						<select id="pn-bl-custom-rank" class="pn-bl-input" aria-describedby="pn-bl-custom-help"></select>
+						<p class="pn-bl-hint" id="pn-bl-custom-help">Counts as: pick the rank this title is equivalent to. Letters, numbers, spaces and - ' . , &amp; only (3 to 60 characters).</p>
+					</div>
+				</div>
 			</div>
 
 			<div class="pn-bl-field">

@@ -39,6 +39,23 @@ final class BeltlineModalsRenderTest extends TestCase
         $this->assertStringNotContainsString('data-tip', $tag);
     }
 
+    public function testWriteInOptionMarkupPresentBelowTitlesAndInSameRadioGroup(): void
+    {
+        $html = $this->render();
+        $this->assertMatchesRegularExpression('/<input type="radio" name="pn-bl-title" id="pn-bl-writein-radio" value="__custom">/', $html);
+        $this->assertStringContainsString('Write in your own title', $html);
+        $this->assertMatchesRegularExpression('/<input type="text" id="pn-bl-custom-name"[^>]*maxlength="60"[^>]*aria-describedby="pn-bl-custom-help pn-bl-custom-count"/', $html);
+        $this->assertStringContainsString('<label for="pn-bl-custom-name"', $html);
+        $this->assertMatchesRegularExpression('/<select id="pn-bl-custom-rank"[^>]*aria-describedby="pn-bl-custom-help"/', $html);
+        $this->assertStringContainsString('id="pn-bl-custom-help"', $html);
+        $this->assertStringContainsString('0 / 60', $html);
+        $titles = strpos($html, 'id="pn-bl-titles"');
+        $writein = strpos($html, 'id="pn-bl-writein"');
+        $submit = strpos($html, 'id="pn-bl-add-submit"');
+        $this->assertTrue($titles < $writein && $writein < $submit, 'write-in sits after the kingdom titles, before submit');
+        $this->assertMatchesRegularExpression('/id="pn-bl-writein" hidden/', $html, 'hidden until options say available');
+    }
+
     public function testNotOwnProfileRendersNothing(): void
     {
         $isOwnProfile = false;
