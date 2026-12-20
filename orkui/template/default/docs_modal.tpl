@@ -1,329 +1,332 @@
 <!-- ORK Documentation Modal -->
 <style>
-/* ========== ORK Documentation Modal ========== */
+/* ========== ORK Documentation Modal ==========
+   Colors come from the --ork-* tokens (tokens.css, orkui.css), which flip under
+   html[data-theme="dark"], so few rules need a dark override. Every selector is
+   scoped under .orkdoc-overlay so it outranks the orkui.css element rules,
+   including html[data-theme="dark"] h1-h6 / a (specificity 0,1,2). */
 .orkdoc-overlay {
+	--orkdoc-surface: var(--ork-card-bg);
+	--orkdoc-rail: var(--ork-bg-secondary);
+	--orkdoc-header: var(--ork-bg-dark);
+	--orkdoc-code: #b83280;
 	display: none;
 	position: fixed;
 	inset: 0;
-	background: rgba(0,0,0,0.6);
+	background: var(--ork-overlay);
 	z-index: 11000;
 }
-.orkdoc-overlay.orkdoc-open {
-	display: flex;
+html[data-theme="dark"] .orkdoc-overlay {
+	--orkdoc-surface: var(--ork-bg);
+	--orkdoc-rail: var(--ork-bg);
+	--orkdoc-header: #171923;
+	--orkdoc-code: #f687b3;
 }
-
-.orkdoc-container {
+.orkdoc-overlay.orkdoc-open { display: flex; }
+.orkdoc-overlay .orkdoc-container {
 	display: flex;
 	flex-direction: column;
 	width: 100%;
 	height: 100%;
-	background: #fff;
+	position: relative;
+	background: var(--orkdoc-surface);
+	color: var(--ork-text);
+}
+.orkdoc-overlay :focus-visible { outline: 2px solid var(--ork-link-bright); outline-offset: 2px; }
+.orkdoc-overlay .orkdoc-sr {
+	position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+	overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0;
 }
 
-/* --- Header --- */
-.orkdoc-header {
+/* Reset the orkui.css global h1-h6 band (gray fill, border, text-shadow) in both
+   themes: (0,2,1) beats html[data-theme="dark"] h1 (0,1,2). Headings that carry
+   a class are written hN.class below so they keep the same specificity. */
+.orkdoc-overlay .orkdoc-container :is(h1, h2, h3, h4, h5, h6) {
+	background: transparent;
+	border: 0;
+	border-radius: 0;
+	padding: 0;
+	text-shadow: none;
+	color: var(--ork-text);
+	font-family: inherit;
+}
+/* orkui.css justifies every <p>; docs read better ragged-right. */
+.orkdoc-overlay p { text-align: left; }
+
+/* --- Header (dark slate in both themes) --- */
+.orkdoc-overlay .orkdoc-header {
 	display: flex;
 	align-items: center;
 	justify-content: space-between;
-	padding: 14px 24px;
-	background: #2d3748;
-	color: #fff;
+	gap: 12px;
+	padding: 6px 12px 6px 24px;
+	background: var(--orkdoc-header);
+	color: var(--ork-text-light);
 	flex-shrink: 0;
 	min-height: 56px;
 	box-sizing: border-box;
 }
-.orkdoc-header-left {
-	display: flex;
+.orkdoc-overlay .orkdoc-header-left { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.orkdoc-overlay .orkdoc-header-icon { font-size: 22px; color: #63b3ed; } /* fixed: header never flips */
+.orkdoc-overlay .orkdoc-header-title { font-size: 18px; font-weight: 700; color: var(--ork-text-light); }
+.orkdoc-overlay .orkdoc-header-close,
+.orkdoc-overlay .orkdoc-mobile-toggle {
+	display: inline-flex;
 	align-items: center;
-	gap: 12px;
-}
-.orkdoc-header-icon {
-	font-size: 22px;
-	color: #63b3ed;
-}
-.orkdoc-header-title {
-	font-size: 18px;
-	font-weight: 700;
-	color: #fff;
-	background: transparent;
-	border: none;
+	justify-content: center;
+	width: 44px;
+	height: 44px;
 	padding: 0;
-	border-radius: 0;
-	text-shadow: none;
-}
-.orkdoc-header-close {
 	background: none;
 	border: none;
-	color: #a0aec0;
-	font-size: 22px;
-	cursor: pointer;
-	padding: 4px 8px;
-	border-radius: 4px;
-	transition: color 0.15s, background 0.15s;
-	line-height: 1;
-}
-.orkdoc-header-close:hover {
-	color: #fff;
-	background: rgba(255,255,255,0.1);
-}
-.orkdoc-mobile-toggle {
-	display: none;
-	background: none;
-	border: none;
-	color: #a0aec0;
+	border-radius: 6px;
+	color: var(--ork-text-hint);
 	font-size: 20px;
+	line-height: 1;
 	cursor: pointer;
-	padding: 4px 8px;
-	border-radius: 4px;
-	margin-right: 8px;
+	transition: color 0.15s, background 0.15s;
 }
-.orkdoc-mobile-toggle:hover {
-	color: #fff;
-	background: rgba(255,255,255,0.1);
-}
+.orkdoc-overlay .orkdoc-header-close:hover,
+.orkdoc-overlay .orkdoc-mobile-toggle:hover { color: #fff; background: rgba(255,255,255,0.1); }
+.orkdoc-overlay .orkdoc-header :focus-visible { outline-color: #90cdf4; }
+.orkdoc-overlay .orkdoc-mobile-toggle { display: none; }
 
 /* --- Body layout --- */
-.orkdoc-body {
-	display: flex;
-	flex: 1;
-	min-height: 0;
-	overflow: hidden;
-}
+.orkdoc-overlay .orkdoc-body { display: flex; flex: 1; min-height: 0; overflow: hidden; position: relative; }
+.orkdoc-overlay .orkdoc-scrim { display: none; }
 
 /* --- Sidebar --- */
-.orkdoc-sidebar {
+.orkdoc-overlay .orkdoc-sidebar {
 	width: 280px;
 	min-width: 280px;
-	background: #f7fafc;
-	border-right: 1px solid #e2e8f0;
+	background: var(--orkdoc-rail);
+	border-right: 1px solid var(--ork-divider);
 	display: flex;
 	flex-direction: column;
 	overflow: hidden;
 	flex-shrink: 0;
 }
-.orkdoc-search-wrap {
-	padding: 16px;
-	border-bottom: 1px solid #e2e8f0;
-	flex-shrink: 0;
-}
-.orkdoc-search {
+.orkdoc-overlay .orkdoc-search-wrap { position: relative; padding: 16px 16px 10px; flex-shrink: 0; }
+.orkdoc-overlay .orkdoc-search {
 	width: 100%;
+	height: 38px;
 	padding: 8px 12px 8px 34px;
-	border: 1px solid #e2e8f0;
+	border: 1px solid var(--ork-input-border);
 	border-radius: 6px;
-	font-size: 13px;
-	color: #2d3748;
-	background: #fff;
+	font-size: 14px;
+	font-family: inherit;
+	color: var(--ork-text);
+	background: var(--ork-card-bg);
 	outline: none;
 	box-sizing: border-box;
-	font-family: inherit;
-	transition: border-color 0.15s;
+	transition: border-color 0.15s, box-shadow 0.15s;
 }
-.orkdoc-search:focus {
-	border-color: #4299e1;
-	box-shadow: 0 0 0 3px rgba(66,153,225,0.15);
-}
-.orkdoc-search-wrap {
-	position: relative;
-}
-.orkdoc-search-icon {
+.orkdoc-overlay .orkdoc-search::placeholder { color: var(--ork-text-muted); }
+.orkdoc-overlay .orkdoc-search:focus { border-color: var(--ork-blue-link); box-shadow: 0 0 0 3px rgba(49,130,206,0.25); }
+.orkdoc-overlay .orkdoc-search-icon {
 	position: absolute;
 	left: 28px;
-	top: 50%;
+	top: 35px;
 	transform: translateY(-50%);
-	color: #a0aec0;
+	color: var(--ork-text-muted);
 	font-size: 13px;
 	pointer-events: none;
 }
-.orkdoc-nav {
-	flex: 1;
-	overflow-y: auto;
-	padding: 8px 0;
+
+/* Audience filter chips */
+.orkdoc-overlay .orkdoc-filter {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+	padding: 0 16px 12px;
+	border-bottom: 1px solid var(--ork-divider);
+	flex-shrink: 0;
 }
+.orkdoc-overlay .orkdoc-filter-label {
+	width: 100%;
+	font-size: 12px;
+	font-weight: 700;
+	letter-spacing: 0.04em;
+	text-transform: uppercase;
+	color: var(--ork-text-muted);
+}
+.orkdoc-overlay .orkdoc-chip-btn {
+	display: inline-flex;
+	align-items: center;
+	min-height: 28px;
+	padding: 3px 11px;
+	border: 1px solid var(--ork-border);
+	border-radius: 20px;
+	background: transparent;
+	color: var(--ork-text-secondary);
+	font-family: inherit;
+	font-size: 12px;
+	font-weight: 600;
+	line-height: 1.2;
+	cursor: pointer;
+}
+.orkdoc-overlay .orkdoc-chip-btn:hover { background: var(--ork-bg-tertiary); color: var(--ork-text); }
+.orkdoc-overlay .orkdoc-chip-btn[aria-pressed="true"] { background: var(--ork-link); border-color: var(--ork-link); color: var(--ork-card-bg); }
+
+.orkdoc-overlay .orkdoc-nav { flex: 1; overflow-y: auto; padding: 8px 0; }
 
 /* --- Section accordion --- */
-.orkdoc-section {
-	margin: 0;
-}
-.orkdoc-section-btn {
+.orkdoc-overlay .orkdoc-section { margin: 0; }
+.orkdoc-overlay .orkdoc-section-btn {
 	display: flex;
 	align-items: center;
 	gap: 10px;
 	width: 100%;
-	padding: 10px 16px;
+	min-height: 38px;
+	padding: 8px 16px;
 	background: none;
 	border: none;
 	cursor: pointer;
+	font-family: inherit;
 	font-size: 13px;
 	font-weight: 600;
-	color: #2d3748;
+	color: var(--ork-text);
 	text-align: left;
-	font-family: inherit;
 	transition: background 0.12s;
 }
-.orkdoc-section-btn:hover {
-	background: #edf2f7;
-}
-.orkdoc-section-btn.orkdoc-section-active {
-	color: #4299e1;
-}
-.orkdoc-section-icon {
-	width: 18px;
-	text-align: center;
-	color: #718096;
-	font-size: 13px;
-	flex-shrink: 0;
-}
-.orkdoc-section-btn.orkdoc-section-active .orkdoc-section-icon {
-	color: #4299e1;
-}
-.orkdoc-section-chevron {
-	margin-left: auto;
-	font-size: 10px;
-	color: #a0aec0;
-	transition: transform 0.2s;
-	flex-shrink: 0;
-}
-.orkdoc-section-btn.orkdoc-section-expanded .orkdoc-section-chevron {
-	transform: rotate(90deg);
-}
-.orkdoc-article-list {
-	display: none;
-	padding: 0;
-	margin: 0;
-	list-style: none;
-}
-.orkdoc-article-list.orkdoc-articles-open {
-	display: block;
-}
-.orkdoc-article-link {
+.orkdoc-overlay .orkdoc-section-btn:hover { background: var(--ork-bg-tertiary); }
+.orkdoc-overlay .orkdoc-section-btn.orkdoc-section-active,
+.orkdoc-overlay .orkdoc-section-btn.orkdoc-section-active .orkdoc-section-icon { color: var(--ork-link); }
+.orkdoc-overlay .orkdoc-section-icon { width: 18px; text-align: center; color: var(--ork-text-muted); font-size: 13px; flex-shrink: 0; }
+.orkdoc-overlay .orkdoc-section-label { flex: 1 1 auto; min-width: 0; }
+.orkdoc-overlay .orkdoc-section-chevron { font-size: 10px; color: var(--ork-text-lighter); transition: transform 0.2s; flex-shrink: 0; }
+.orkdoc-overlay .orkdoc-section-btn[aria-expanded="true"] .orkdoc-section-chevron { transform: rotate(90deg); }
+.orkdoc-overlay .orkdoc-admin-group { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--ork-divider); }
+.orkdoc-overlay .orkdoc-admin-toggle { font-size: 12px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--ork-text-muted); }
+.orkdoc-overlay .orkdoc-article-list { padding: 0; margin: 0; list-style: none; }
+.orkdoc-overlay .orkdoc-article-list[hidden],
+.orkdoc-overlay [hidden] { display: none; }
+.orkdoc-overlay .orkdoc-article-link {
 	display: flex;
 	align-items: center;
 	gap: 8px;
-	padding: 7px 16px 7px 44px;
+	min-height: 34px;
+	box-sizing: border-box;
+	padding: 6px 16px 6px 44px;
 	font-size: 13px;
-	color: #4a5568;
-	cursor: pointer;
+	color: var(--ork-text-secondary);
 	text-decoration: none;
-	transition: background 0.12s, color 0.12s;
+	cursor: pointer;
 	border-left: 3px solid transparent;
+	transition: background 0.12s, color 0.12s;
 }
-.orkdoc-article-link:hover {
-	background: #edf2f7;
-	color: #2d3748;
-}
-.orkdoc-article-link.orkdoc-article-active {
-	background: #ebf8ff;
-	color: #4299e1;
-	border-left-color: #4299e1;
+.orkdoc-overlay .orkdoc-article-link:hover { background: var(--ork-bg-tertiary); color: var(--ork-text); text-decoration: none; }
+.orkdoc-overlay .orkdoc-article-link.orkdoc-article-active {
+	background: var(--ork-alert-info-bg);
+	color: var(--ork-link);
+	border-left-color: var(--ork-link);
 	font-weight: 600;
 }
-.orkdoc-no-results {
-	padding: 20px 16px;
-	font-size: 13px;
-	color: #a0aec0;
-	text-align: center;
-	font-style: italic;
-}
+.orkdoc-overlay .orkdoc-article-label { flex: 1 1 auto; min-width: 0; }
+.orkdoc-overlay .orkdoc-aud-icon { color: inherit; font-size: 11px; flex-shrink: 0; }
+.orkdoc-overlay .orkdoc-no-results { padding: 20px 16px; font-size: 13px; color: var(--ork-text-muted); text-align: center; }
 
-/* --- Main content area --- */
-.orkdoc-main {
+/* --- Main pane --- */
+.orkdoc-overlay .orkdoc-main {
 	flex: 1;
 	display: flex;
 	flex-direction: column;
 	overflow-y: auto;
 	min-width: 0;
-	background: #fff;
+	background: var(--orkdoc-surface);
 }
-.orkdoc-breadcrumb {
-	padding: 14px 32px;
-	font-size: 12px;
-	color: #718096;
-	border-bottom: 1px solid #e2e8f0;
-	flex-shrink: 0;
+.orkdoc-overlay .orkdoc-view { flex: 1; display: flex; flex-direction: column; }
+.orkdoc-overlay .orkdoc-msearch { display: none; }
+.orkdoc-overlay .orkdoc-breadcrumb {
 	display: flex;
 	align-items: center;
-	gap: 6px;
 	flex-wrap: wrap;
-}
-.orkdoc-breadcrumb-link {
-	color: #4299e1;
-	cursor: pointer;
-	text-decoration: none;
-}
-.orkdoc-breadcrumb-link:hover {
-	text-decoration: underline;
-}
-.orkdoc-breadcrumb-sep {
-	color: #cbd5e0;
-}
-.orkdoc-breadcrumb-current {
-	color: #2d3748;
-	font-weight: 600;
-}
-.orkdoc-content {
-	flex: 1;
-	padding: 32px;
-	max-width: 800px;
-	width: 100%;
+	gap: 6px;
+	min-height: 48px;
 	box-sizing: border-box;
+	padding: 6px 16px 6px 32px;
+	font-size: 12px;
+	color: var(--ork-text-muted);
+	border-bottom: 1px solid var(--ork-divider);
+	flex-shrink: 0;
 }
-.orkdoc-article-title {
+.orkdoc-overlay .orkdoc-breadcrumb-link { color: var(--ork-link); text-decoration: none; cursor: pointer; }
+.orkdoc-overlay .orkdoc-breadcrumb-link:hover { text-decoration: underline; }
+.orkdoc-overlay .orkdoc-breadcrumb-sep { color: var(--ork-text-lighter); font-size: 10px; }
+.orkdoc-overlay .orkdoc-breadcrumb-current { color: var(--ork-text); font-weight: 600; }
+.orkdoc-overlay .orkdoc-actions { margin-left: auto; display: flex; gap: 2px; }
+.orkdoc-overlay .orkdoc-action {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 36px;
+	height: 36px;
+	padding: 0;
+	border: none;
+	border-radius: 6px;
+	background: none;
+	color: var(--ork-text-muted);
+	font-size: 14px;
+	cursor: pointer;
+}
+.orkdoc-overlay .orkdoc-action:hover { background: var(--ork-bg-tertiary); color: var(--ork-text); }
+
+/* --- Article --- */
+.orkdoc-overlay .orkdoc-content { flex: 1; padding: 32px; max-width: 800px; width: 100%; box-sizing: border-box; }
+.orkdoc-overlay h1.orkdoc-article-title {
 	font-size: 26px;
 	font-weight: 700;
-	color: #2d3748;
-	margin: 0 0 24px 0;
-	padding-bottom: 16px;
-	border-bottom: 2px solid #e2e8f0;
-	background: transparent;
-	border-top: none;
-	border-left: none;
-	border-right: none;
-	border-radius: 0;
-	text-shadow: none;
+	line-height: 1.25;
+	margin: 0 0 12px;
+	padding-bottom: 14px;
+	border-bottom: 2px solid var(--ork-divider);
 }
-.orkdoc-article-body {
-	font-size: 15px;
-	color: #4a5568;
-	line-height: 1.7;
+/* Headings receive programmatic focus on navigation (screen readers announce them); no ring. */
+.orkdoc-overlay [tabindex="-1"]:focus { outline: none; }
+.orkdoc-overlay .orkdoc-meta { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 22px; }
+.orkdoc-overlay .orkdoc-chip {
+	display: inline-flex;
+	align-items: center;
+	gap: 5px;
+	padding: 3px 10px;
+	border-radius: 12px;
+	font-size: 12px;
+	font-weight: 600;
+	line-height: 1.4;
+	white-space: nowrap;
+	background: var(--ork-badge-blue-bg);
+	color: var(--ork-badge-blue-text);
 }
+.orkdoc-overlay .orkdoc-chip--officer { background: var(--ork-badge-gold-bg); color: var(--ork-badge-gold-text); }
+.orkdoc-overlay .orkdoc-chip--admin { background: var(--ork-badge-purple-bg); color: var(--ork-badge-purple-text); }
+.orkdoc-overlay .orkdoc-chip--since { background: var(--ork-badge-green-bg); color: var(--ork-badge-green-text); }
 
-/* Reset global h1-h6 gray box styles inside doc content */
-.orkdoc-article-body h1,
-.orkdoc-article-body h2,
-.orkdoc-article-body h3,
-.orkdoc-article-body h4,
-.orkdoc-article-body h5,
-.orkdoc-article-body h6 {
-	background: transparent;
-	border: none;
-	padding: 0;
-	border-radius: 0;
-	text-shadow: none;
-}
-.orkdoc-article-body h1 { font-size: 24px; font-weight: 700; color: #2d3748; margin: 32px 0 12px; }
-.orkdoc-article-body h2 { font-size: 20px; font-weight: 700; color: #2d3748; margin: 28px 0 10px; }
-.orkdoc-article-body h3 { font-size: 17px; font-weight: 600; color: #2d3748; margin: 24px 0 8px; }
-.orkdoc-article-body h4 { font-size: 15px; font-weight: 600; color: #4a5568; margin: 20px 0 8px; }
-.orkdoc-article-body h5 { font-size: 14px; font-weight: 600; color: #4a5568; margin: 16px 0 6px; }
-.orkdoc-article-body h6 { font-size: 13px; font-weight: 600; color: #718096; margin: 16px 0 6px; }
-.orkdoc-article-body p { margin: 0 0 16px; }
-.orkdoc-article-body ul,
-.orkdoc-article-body ol { margin: 0 0 16px; padding-left: 24px; }
-.orkdoc-article-body li { margin-bottom: 6px; }
-.orkdoc-article-body a { color: #4299e1; text-decoration: none; }
-.orkdoc-article-body a:hover { text-decoration: underline; }
-.orkdoc-article-body code {
-	background: #f1f5f9;
+.orkdoc-overlay .orkdoc-article-body { font-size: 15px; line-height: 1.7; color: var(--ork-text-secondary); }
+.orkdoc-overlay .orkdoc-article-body h1 { font-size: 24px; font-weight: 700; margin: 32px 0 12px; }
+.orkdoc-overlay .orkdoc-article-body h2 { font-size: 20px; font-weight: 700; margin: 28px 0 10px; }
+.orkdoc-overlay .orkdoc-article-body h3 { font-size: 17px; font-weight: 600; margin: 24px 0 8px; scroll-margin-top: 16px; }
+.orkdoc-overlay .orkdoc-article-body h4 { font-size: 15px; font-weight: 600; margin: 20px 0 8px; color: var(--ork-text-secondary); }
+.orkdoc-overlay .orkdoc-article-body h5 { font-size: 14px; font-weight: 600; margin: 16px 0 6px; color: var(--ork-text-secondary); }
+.orkdoc-overlay .orkdoc-article-body h6 { font-size: 13px; font-weight: 600; margin: 16px 0 6px; color: var(--ork-text-muted); }
+.orkdoc-overlay .orkdoc-article-body .orkdoc-dup-title { display: none; }
+.orkdoc-overlay .orkdoc-article-body .orkdoc-dup-title + * { margin-top: 0; }
+.orkdoc-overlay .orkdoc-article-body p { margin: 0 0 16px; }
+.orkdoc-overlay .orkdoc-article-body ul,
+.orkdoc-overlay .orkdoc-article-body ol { margin: 0 0 16px; padding-left: 24px; }
+.orkdoc-overlay .orkdoc-article-body li { margin-bottom: 6px; }
+.orkdoc-overlay .orkdoc-article-body a { color: var(--ork-link); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 2px; }
+.orkdoc-overlay .orkdoc-article-body a:hover { text-decoration-thickness: 2px; }
+.orkdoc-overlay .orkdoc-article-body code {
+	background: var(--ork-bg-secondary);
+	color: var(--orkdoc-code);
 	padding: 2px 6px;
 	border-radius: 4px;
 	font-size: 13px;
-	color: #d53f8c;
 	font-family: 'SF Mono', Consolas, 'Liberation Mono', Menlo, monospace;
 }
-.orkdoc-article-body pre {
-	background: #2d3748;
-	color: #e2e8f0;
+.orkdoc-overlay .orkdoc-article-body pre {
+	background: var(--ork-bg-dark);
+	color: var(--ork-text-light);
 	padding: 16px;
 	border-radius: 6px;
 	overflow-x: auto;
@@ -331,167 +334,374 @@
 	font-size: 13px;
 	line-height: 1.5;
 }
-.orkdoc-article-body pre code {
-	background: none;
-	color: inherit;
-	padding: 0;
-	border-radius: 0;
-}
-.orkdoc-article-body blockquote {
-	border-left: 4px solid #4299e1;
+.orkdoc-overlay .orkdoc-article-body pre code { background: none; color: inherit; padding: 0; border-radius: 0; }
+/* Legacy plain <blockquote> */
+.orkdoc-overlay .orkdoc-article-body blockquote {
 	margin: 0 0 16px;
 	padding: 12px 16px;
-	background: #ebf8ff;
-	color: #2d3748;
+	border-left: 4px solid var(--ork-link-bright);
 	border-radius: 0 6px 6px 0;
+	background: var(--ork-alert-info-bg);
+	color: var(--ork-text);
 }
-.orkdoc-article-body table {
-	width: 100%;
-	border-collapse: collapse;
-	margin: 0 0 16px;
+.orkdoc-overlay .orkdoc-article-body blockquote > :last-child { margin-bottom: 0; }
+/* Callouts: icon (JS-inserted) + authored text label */
+.orkdoc-overlay .orkdoc-article-body blockquote.orkdoc-callout { position: relative; padding-left: 44px; }
+.orkdoc-overlay .orkdoc-callout-icon { position: absolute; left: 16px; top: 17px; font-size: 15px; width: 16px; text-align: center; }
+.orkdoc-overlay .orkdoc-callout--note { border-left-color: var(--ork-link-bright); }
+.orkdoc-overlay .orkdoc-callout--note .orkdoc-callout-icon,
+.orkdoc-overlay .orkdoc-callout--note .orkdoc-callout-label { color: var(--ork-link); }
+.orkdoc-overlay .orkdoc-article-body .orkdoc-callout--tip {
+	background: var(--ork-bg-secondary);
+	background: color-mix(in srgb, var(--ork-badge-green-bg) 40%, var(--orkdoc-surface));
+	border-left-color: var(--ork-badge-green-text);
 }
-.orkdoc-article-body th,
-.orkdoc-article-body td {
-	padding: 8px 12px;
-	border: 1px solid #e2e8f0;
-	text-align: left;
+.orkdoc-overlay .orkdoc-callout--tip .orkdoc-callout-icon,
+.orkdoc-overlay .orkdoc-callout--tip .orkdoc-callout-label { color: var(--ork-badge-green-text); }
+.orkdoc-overlay .orkdoc-article-body .orkdoc-callout--warning {
+	background: var(--ork-alert-warning-bg);
+	background: color-mix(in srgb, var(--ork-badge-orange-bg) 45%, var(--orkdoc-surface));
+	border-left-color: var(--ork-badge-orange-text);
 }
-.orkdoc-article-body th {
-	background: #f7fafc;
-	font-weight: 600;
-	color: #2d3748;
+.orkdoc-overlay .orkdoc-callout--warning .orkdoc-callout-icon,
+.orkdoc-overlay .orkdoc-callout--warning .orkdoc-callout-label { color: var(--ork-badge-orange-text); }
+.orkdoc-overlay .orkdoc-article-body .orkdoc-callout--officer {
+	background: var(--ork-bg-secondary);
+	background: color-mix(in srgb, var(--ork-badge-gold-bg) 45%, var(--orkdoc-surface));
+	border-left-color: #d69e2e; /* gold edge reads in both themes */
 }
-.orkdoc-article-body img {
-	max-width: 100%;
-	height: auto;
-	border-radius: 6px;
-}
+.orkdoc-overlay .orkdoc-callout--officer .orkdoc-callout-icon,
+.orkdoc-overlay .orkdoc-callout--officer .orkdoc-callout-label { color: var(--ork-badge-gold-text); }
+.orkdoc-overlay .orkdoc-article-body table { width: 100%; border-collapse: collapse; margin: 0 0 16px; }
+.orkdoc-overlay .orkdoc-article-body th,
+.orkdoc-overlay .orkdoc-article-body td { padding: 8px 12px; border: 1px solid var(--ork-divider); text-align: left; }
+.orkdoc-overlay .orkdoc-article-body th { background: var(--ork-bg-secondary); font-weight: 600; color: var(--ork-text); }
+.orkdoc-overlay .orkdoc-article-body img { max-width: 100%; height: auto; border-radius: 6px; }
+.orkdoc-overlay mark.orkdoc-mark { background: var(--ork-badge-gold-bg); color: var(--ork-badge-gold-text); padding: 0 1px; border-radius: 2px; }
 
-/* --- Welcome/landing state --- */
-.orkdoc-welcome {
+/* On this page (>= 5 h3s) */
+.orkdoc-overlay .orkdoc-toc {
+	margin: 0 0 24px;
+	padding: 12px 16px;
+	background: var(--ork-bg-secondary);
+	border: 1px solid var(--ork-divider);
+	border-radius: 8px;
+}
+.orkdoc-overlay h2.orkdoc-toc-title,
+.orkdoc-overlay h2.orkdoc-related-title,
+.orkdoc-overlay h2.orkdoc-wsec-title {
+	font-size: 12px;
+	font-weight: 700;
+	letter-spacing: 0.05em;
+	text-transform: uppercase;
+	color: var(--ork-text-muted);
+	margin: 0 0 6px;
+}
+.orkdoc-overlay .orkdoc-toc ol { margin: 0; padding: 0 0 0 20px; columns: 2 220px; column-gap: 24px; font-size: 14px; color: var(--ork-text-muted); }
+.orkdoc-overlay .orkdoc-toc li { break-inside: avoid; }
+.orkdoc-overlay .orkdoc-toc a { display: inline-block; padding: 3px 0; color: var(--ork-link); text-decoration: none; }
+.orkdoc-overlay .orkdoc-toc a:hover { text-decoration: underline; }
+
+/* Link lists: related, role paths, tasks, browse */
+.orkdoc-overlay .orkdoc-linklist { list-style: none; margin: 0; padding: 0; }
+.orkdoc-overlay .orkdoc-linklist a {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 4px 8px;
+	min-height: 32px;
+	padding: 4px 0;
+	box-sizing: border-box;
+	font-size: 14px;
+	color: var(--ork-link);
+	text-decoration: none;
+}
+.orkdoc-overlay .orkdoc-linklist a:hover .orkdoc-ll-label { text-decoration: underline; }
+.orkdoc-overlay .orkdoc-ll-sec { font-size: 12px; color: var(--ork-text-muted); }
+.orkdoc-overlay .orkdoc-related { margin-top: 32px; padding-top: 16px; border-top: 1px solid var(--ork-divider); }
+.orkdoc-overlay .orkdoc-pager { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 28px; }
+.orkdoc-overlay .orkdoc-pager a {
 	display: flex;
 	flex-direction: column;
-	align-items: center;
-	justify-content: center;
-	text-align: center;
-	padding: 60px 32px;
-	flex: 1;
+	gap: 2px;
+	min-height: 44px;
+	padding: 10px 14px;
+	box-sizing: border-box;
+	border: 1px solid var(--ork-border);
+	border-radius: 8px;
+	text-decoration: none;
 }
-.orkdoc-welcome-icon {
-	font-size: 48px;
-	color: #cbd5e0;
-	margin-bottom: 16px;
-}
-.orkdoc-welcome-title {
-	font-size: 22px;
-	font-weight: 700;
-	color: #2d3748;
-	margin-bottom: 8px;
-	background: transparent;
-	border: none;
-	padding: 0;
-	border-radius: 0;
-	text-shadow: none;
-}
-.orkdoc-welcome-sub {
+.orkdoc-overlay .orkdoc-pager a:hover { background: var(--ork-bg-tertiary); }
+.orkdoc-overlay .orkdoc-pager-next { grid-column: 2; text-align: right; }
+.orkdoc-overlay .orkdoc-pager-dir { font-size: 12px; font-weight: 600; color: var(--ork-text-muted); }
+.orkdoc-overlay .orkdoc-pager-title { font-size: 14px; font-weight: 600; color: var(--ork-link); }
+
+/* --- Welcome --- */
+.orkdoc-overlay .orkdoc-welcome { padding: 32px; max-width: 960px; width: 100%; box-sizing: border-box; }
+.orkdoc-overlay .orkdoc-welcome-head { display: flex; gap: 16px; align-items: flex-start; margin-bottom: 24px; }
+.orkdoc-overlay .orkdoc-welcome-icon { font-size: 30px; line-height: 1; margin-top: 2px; color: var(--ork-link); }
+.orkdoc-overlay h1.orkdoc-welcome-title { font-size: 24px; font-weight: 700; margin: 0 0 4px; }
+.orkdoc-overlay .orkdoc-welcome-sub { font-size: 14px; color: var(--ork-text-muted); margin: 0; max-width: 560px; }
+.orkdoc-overlay .orkdoc-notice {
+	margin: 0 0 20px;
+	padding: 10px 14px;
+	border: 1px solid var(--ork-alert-warning-border);
+	border-radius: 6px;
+	background: var(--ork-alert-warning-bg);
+	color: var(--ork-alert-warning-text);
 	font-size: 14px;
-	color: #718096;
-	max-width: 400px;
+}
+.orkdoc-overlay .orkdoc-wsec { margin: 0 0 28px; }
+.orkdoc-overlay h2.orkdoc-wsec-title { margin-bottom: 10px; padding-bottom: 6px; border-bottom: 1px solid var(--ork-divider); }
+.orkdoc-overlay .orkdoc-paths { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 14px; }
+.orkdoc-overlay .orkdoc-path {
+	display: flex;
+	flex-direction: column;
+	padding: 14px 16px;
+	background: var(--ork-bg-secondary);
+	border: 1px solid var(--ork-border);
+	border-radius: 8px;
+}
+.orkdoc-overlay h3.orkdoc-path-title { display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 700; margin: 0 0 2px; }
+.orkdoc-overlay .orkdoc-path-title i { width: 18px; text-align: center; color: var(--ork-link); }
+.orkdoc-overlay .orkdoc-path-desc { font-size: 13px; color: var(--ork-text-muted); margin: 0 0 8px; }
+.orkdoc-overlay .orkdoc-path-more {
+	align-self: flex-start;
+	margin-top: auto;
+	padding: 8px 0 0;
+	min-height: 32px;
+	border: none;
+	background: none;
+	color: var(--ork-link);
+	font-family: inherit;
+	font-size: 13px;
+	font-weight: 600;
+	cursor: pointer;
+}
+.orkdoc-overlay .orkdoc-path-more:hover { text-decoration: underline; }
+.orkdoc-overlay .orkdoc-tasks { columns: 2 260px; column-gap: 28px; }
+.orkdoc-overlay .orkdoc-tasks li { break-inside: avoid; }
+.orkdoc-overlay .orkdoc-recent { display: flex; flex-wrap: wrap; gap: 8px; list-style: none; margin: 0; padding: 0; }
+.orkdoc-overlay .orkdoc-recent a {
+	display: inline-flex;
+	align-items: center;
+	min-height: 32px;
+	padding: 4px 12px;
+	box-sizing: border-box;
+	border: 1px solid var(--ork-border);
+	border-radius: 20px;
+	font-size: 13px;
+	color: var(--ork-link);
+	text-decoration: none;
+}
+.orkdoc-overlay .orkdoc-recent a:hover { background: var(--ork-bg-tertiary); }
+.orkdoc-overlay .orkdoc-legend p { margin: 0 0 8px; font-size: 13px; line-height: 1.6; color: var(--ork-text-secondary); }
+.orkdoc-overlay .orkdoc-legend .orkdoc-chip { margin-right: 6px; }
+.orkdoc-overlay .orkdoc-browse { display: none; }
+.orkdoc-overlay h3.orkdoc-browse-sec { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 700; margin: 14px 0 2px; }
+.orkdoc-overlay .orkdoc-browse-sec i { width: 18px; text-align: center; color: var(--ork-text-muted); }
+
+/* --- Search results --- */
+.orkdoc-overlay .orkdoc-results-wrap { padding: 24px 32px 32px; max-width: 800px; width: 100%; box-sizing: border-box; }
+.orkdoc-overlay h1.orkdoc-results-title { font-size: 18px; font-weight: 700; margin: 0 0 4px; }
+.orkdoc-overlay .orkdoc-results-sub { font-size: 13px; color: var(--ork-text-muted); margin: 0 0 14px; }
+.orkdoc-overlay .orkdoc-results { list-style: none; margin: 0 0 24px; padding: 0; }
+.orkdoc-overlay .orkdoc-results li + li { border-top: 1px solid var(--ork-divider); }
+.orkdoc-overlay .orkdoc-result {
+	display: block;
+	margin: 0 -14px;
+	padding: 12px 14px;
+	border-radius: 8px;
+	color: var(--ork-text-secondary);
+	text-decoration: none;
+}
+.orkdoc-overlay .orkdoc-result:hover,
+.orkdoc-overlay .orkdoc-result:focus-visible { background: var(--ork-bg-tertiary); text-decoration: none; }
+.orkdoc-overlay .orkdoc-result-title { display: block; font-size: 15px; font-weight: 700; color: var(--ork-link); }
+.orkdoc-overlay .orkdoc-result-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 3px 0 4px; font-size: 12px; color: var(--ork-text-muted); }
+.orkdoc-overlay .orkdoc-result-snippet { display: block; font-size: 13px; line-height: 1.55; }
+.orkdoc-overlay .orkdoc-noresult p { font-size: 14px; color: var(--ork-text-secondary); margin: 0 0 12px; }
+.orkdoc-overlay .orkdoc-help-box {
+	margin-top: 8px;
+	padding: 14px 16px;
+	background: var(--ork-bg-secondary);
+	border: 1px solid var(--ork-border);
+	border-radius: 8px;
+}
+.orkdoc-overlay .orkdoc-discord {
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+	min-height: 44px;
+	padding: 0 16px;
+	box-sizing: border-box;
+	border-radius: 6px;
+	background: var(--ork-link);
+	color: var(--ork-card-bg);
+	font-size: 13px;
+	font-weight: 600;
+	text-decoration: none;
+}
+.orkdoc-overlay .orkdoc-discord:hover { opacity: 0.9; text-decoration: none; color: var(--ork-card-bg); }
+
+/* --- Keyboard hint footer --- */
+.orkdoc-overlay .orkdoc-footer {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 4px 16px;
+	padding: 7px 24px;
+	flex-shrink: 0;
+	border-top: 1px solid var(--ork-divider);
+	background: var(--orkdoc-rail);
+	font-size: 12px;
+	color: var(--ork-text-muted);
+}
+.orkdoc-overlay kbd {
+	display: inline-block;
+	min-width: 18px;
+	margin: 0 1px;
+	padding: 0 5px;
+	box-sizing: border-box;
+	border: 1px solid var(--ork-border);
+	border-bottom-width: 2px;
+	border-radius: 4px;
+	background: var(--ork-card-bg);
+	color: var(--ork-text);
+	font: 600 12px/18px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+	text-align: center;
 }
 
-/* --- Mobile responsive --- */
+/* --- data-tip tooltips (revised.css is not on every page; !important beats its
+   high-specificity generic [data-tip]:not(...) rule where it is) --- */
+.orkdoc-overlay [data-tip] { position: relative; }
+.orkdoc-overlay [data-tip]:hover::after,
+.orkdoc-overlay [data-tip]:focus-visible::after {
+	content: attr(data-tip) !important;
+	position: absolute !important;
+	top: calc(100% + 6px) !important;
+	bottom: auto !important;
+	left: 50% !important;
+	right: auto !important;
+	transform: translateX(-50%) !important;
+	min-width: 0 !important;
+	max-width: 240px !important;
+	padding: 5px 9px !important;
+	border-radius: 4px !important;
+	background: var(--ork-text) !important;
+	color: var(--ork-card-bg) !important;
+	box-shadow: var(--ork-shadow-dropdown) !important;
+	font-family: inherit;
+	font-size: 12px !important;
+	font-weight: 600;
+	line-height: 1.4 !important;
+	letter-spacing: normal;
+	text-transform: none;
+	white-space: nowrap !important;
+	pointer-events: none;
+	z-index: 30 !important;
+}
+.orkdoc-overlay [data-tip].orkdoc-tip-end:hover::after,
+.orkdoc-overlay [data-tip].orkdoc-tip-end:focus-visible::after { left: auto !important; right: 0 !important; transform: none !important; }
+.orkdoc-overlay [data-tip].orkdoc-tip-start:hover::after,
+.orkdoc-overlay [data-tip].orkdoc-tip-start:focus-visible::after { left: 0 !important; transform: none !important; }
+
+/* --- Phone width: drawer index, scrim, 44px targets, search in the main pane --- */
 @media (max-width: 768px) {
-	.orkdoc-mobile-toggle {
-		display: inline-flex;
-	}
-	.orkdoc-sidebar {
+	.orkdoc-overlay .orkdoc-header { padding: 6px 8px; }
+	.orkdoc-overlay .orkdoc-header-left { gap: 4px; }
+	.orkdoc-overlay .orkdoc-header-icon { display: none; }
+	.orkdoc-overlay .orkdoc-mobile-toggle { display: inline-flex; }
+	.orkdoc-overlay .orkdoc-sidebar {
 		position: absolute;
-		left: 0;
 		top: 0;
 		bottom: 0;
+		left: 0;
 		z-index: 100;
+		width: min(300px, 86vw);
+		min-width: 0;
 		transform: translateX(-100%);
+		visibility: hidden;
+		transition: transform 0.25s ease, visibility 0s linear 0.25s;
+	}
+	.orkdoc-overlay .orkdoc-sidebar.orkdoc-sidebar-open {
+		transform: none;
+		visibility: visible;
+		box-shadow: 4px 0 24px rgba(0,0,0,0.25);
 		transition: transform 0.25s ease;
-		box-shadow: none;
-		width: 280px;
-		min-width: 280px;
 	}
-	.orkdoc-sidebar.orkdoc-sidebar-open {
-		transform: translateX(0);
-		box-shadow: 4px 0 24px rgba(0,0,0,0.15);
+	.orkdoc-overlay .orkdoc-scrim {
+		display: block;
+		position: absolute;
+		inset: 0;
+		z-index: 99;
+		background: var(--ork-overlay);
+		opacity: 0;
+		visibility: hidden;
+		transition: opacity 0.2s, visibility 0s linear 0.2s;
 	}
-	.orkdoc-body {
-		position: relative;
+	.orkdoc-overlay .orkdoc-body.orkdoc-drawer-open .orkdoc-scrim { opacity: 1; visibility: visible; transition: opacity 0.2s; }
+	.orkdoc-overlay .orkdoc-search { height: 44px; font-size: 16px; } /* 16px stops iOS focus zoom */
+	.orkdoc-overlay .orkdoc-search-wrap .orkdoc-search-icon { top: 38px; }
+	.orkdoc-overlay .orkdoc-msearch {
+		display: block;
+		position: sticky;
+		top: 0;
+		z-index: 5;
+		padding: 10px 16px;
+		background: var(--orkdoc-surface);
+		border-bottom: 1px solid var(--ork-divider);
 	}
-	.orkdoc-content {
-		padding: 20px 16px;
-	}
-	.orkdoc-breadcrumb {
-		padding: 12px 16px;
-	}
-	.orkdoc-article-title {
-		font-size: 22px;
-	}
+	.orkdoc-overlay .orkdoc-msearch .orkdoc-search-icon { top: 50%; }
+	.orkdoc-overlay .orkdoc-section-btn,
+	.orkdoc-overlay .orkdoc-article-link,
+	.orkdoc-overlay .orkdoc-chip-btn,
+	.orkdoc-overlay .orkdoc-linklist a,
+	.orkdoc-overlay .orkdoc-recent a,
+	.orkdoc-overlay .orkdoc-path-more { min-height: 44px; }
+	.orkdoc-overlay .orkdoc-chip-btn { padding: 0 14px; }
+	.orkdoc-overlay .orkdoc-toc a { display: flex; align-items: center; min-height: 44px; padding: 0; }
+	.orkdoc-overlay .orkdoc-action { width: 44px; height: 44px; }
+	.orkdoc-overlay .orkdoc-breadcrumb { padding: 2px 4px 2px 16px; }
+	.orkdoc-overlay .orkdoc-content,
+	.orkdoc-overlay .orkdoc-welcome,
+	.orkdoc-overlay .orkdoc-results-wrap { padding: 20px 16px; }
+	.orkdoc-overlay .orkdoc-article-body h3 { scroll-margin-top: 76px; }
+	.orkdoc-overlay h1.orkdoc-article-title { font-size: 22px; }
+	.orkdoc-overlay .orkdoc-pager { grid-template-columns: 1fr; }
+	.orkdoc-overlay .orkdoc-pager-next { grid-column: auto; }
+	.orkdoc-overlay .orkdoc-browse { display: block; }
+	.orkdoc-overlay .orkdoc-footer,
+	.orkdoc-overlay .orkdoc-kbd-hint { display: none; }
 }
-/* ========== Dark mode (html[data-theme="dark"]) ========== */
-html[data-theme="dark"] .orkdoc-overlay { background: rgba(0,0,0,0.7); }
-html[data-theme="dark"] .orkdoc-container { background: #1a202c; }
+@media (hover: none) and (pointer: coarse) {
+	.orkdoc-overlay .orkdoc-footer,
+	.orkdoc-overlay .orkdoc-kbd-hint { display: none; }
+	.orkdoc-overlay .orkdoc-action { width: 44px; height: 44px; }
+}
+@media (prefers-reduced-motion: reduce) {
+	.orkdoc-overlay *, .orkdoc-overlay *::after { transition: none !important; }
+}
 
-/* Header already uses a dark navy in light mode; keep, just ensure border separation */
-html[data-theme="dark"] .orkdoc-header { background: #171923; }
+/* --- Print (the article is copied into #orkdoc-print at body level) --- */
+#orkdoc-print { display: none; }
+@media print {
+	html.orkdoc-printing body > *:not(#orkdoc-print) { display: none !important; }
+	html.orkdoc-printing body { margin: 0 !important; padding: 0 !important; background: #fff !important; overflow: visible !important; }
+	html.orkdoc-printing #orkdoc-print { display: block; color: #000; font: 11pt/1.55 "Open Sans", Helvetica, Arial, sans-serif; }
+	#orkdoc-print :is(h1, h2, h3, h4, h5, h6) { background: none; border: 0; padding: 0; text-shadow: none; color: #000; break-after: avoid; }
+	#orkdoc-print h1 { font-size: 20pt; margin: 0 0 12pt; }
+	#orkdoc-print h2 { font-size: 15pt; margin: 16pt 0 6pt; }
+	#orkdoc-print h3 { font-size: 13pt; margin: 14pt 0 4pt; }
+	#orkdoc-print p { text-align: left; margin: 0 0 8pt; }
+	#orkdoc-print a { color: #000; text-decoration: underline; }
+	#orkdoc-print blockquote { margin: 0 0 10pt; padding: 4pt 10pt; border-left: 3pt solid #555; break-inside: avoid; }
+	#orkdoc-print table { border-collapse: collapse; width: 100%; }
+	#orkdoc-print th, #orkdoc-print td { border: 1px solid #999; padding: 3pt 6pt; text-align: left; }
+	#orkdoc-print .orkdoc-print-crumb, #orkdoc-print .orkdoc-print-src { font-size: 9pt; color: #444; }
+	#orkdoc-print .orkdoc-print-src { margin-top: 16pt; word-break: break-all; }
+}
 
-/* Sidebar */
-html[data-theme="dark"] .orkdoc-sidebar { background: #1a202c; border-right-color: #4a5568; }
-html[data-theme="dark"] .orkdoc-search-wrap { border-bottom-color: #4a5568; }
-html[data-theme="dark"] .orkdoc-search { background: #2d3748; border-color: #4a5568; color: #e2e8f0; }
-html[data-theme="dark"] .orkdoc-search:focus { border-color: #63b3ed; box-shadow: 0 0 0 3px rgba(99,179,237,0.15); }
-html[data-theme="dark"] .orkdoc-search::placeholder { color: #718096; }
-
-/* Nav accordion */
-html[data-theme="dark"] .orkdoc-section-btn { color: #e2e8f0; }
-html[data-theme="dark"] .orkdoc-section-btn:hover { background: #374151; }
-html[data-theme="dark"] .orkdoc-section-btn.orkdoc-section-active { color: #63b3ed; }
-html[data-theme="dark"] .orkdoc-section-icon { color: #a0aec0; }
-html[data-theme="dark"] .orkdoc-section-btn.orkdoc-section-active .orkdoc-section-icon { color: #63b3ed; }
-html[data-theme="dark"] .orkdoc-article-link { color: #cbd5e0; }
-html[data-theme="dark"] .orkdoc-article-link:hover { background: #374151; color: #e2e8f0; }
-html[data-theme="dark"] .orkdoc-article-link.orkdoc-article-active { background: #2a4365; color: #90cdf4; border-left-color: #63b3ed; }
-html[data-theme="dark"] .orkdoc-nav mark { color: #1a202c; }
-
-/* Main content */
-html[data-theme="dark"] .orkdoc-main { background: #1a202c; }
-html[data-theme="dark"] .orkdoc-breadcrumb { color: #a0aec0; border-bottom-color: #4a5568; }
-html[data-theme="dark"] .orkdoc-breadcrumb-link { color: #63b3ed; }
-html[data-theme="dark"] .orkdoc-breadcrumb-sep { color: #4a5568; }
-html[data-theme="dark"] .orkdoc-breadcrumb-current { color: #e2e8f0; }
-html[data-theme="dark"] .orkdoc-article-title { color: #e2e8f0; border-bottom-color: #4a5568; }
-html[data-theme="dark"] .orkdoc-article-body { color: #cbd5e0; }
-
-/* Article body elements */
-html[data-theme="dark"] .orkdoc-article-body h1,
-html[data-theme="dark"] .orkdoc-article-body h2,
-html[data-theme="dark"] .orkdoc-article-body h3 { color: #e2e8f0; }
-html[data-theme="dark"] .orkdoc-article-body h4,
-html[data-theme="dark"] .orkdoc-article-body h5 { color: #cbd5e0; }
-html[data-theme="dark"] .orkdoc-article-body h6 { color: #a0aec0; }
-html[data-theme="dark"] .orkdoc-article-body a { color: #63b3ed; }
-html[data-theme="dark"] .orkdoc-article-body code { background: #374151; color: #f687b3; }
-html[data-theme="dark"] .orkdoc-article-body blockquote { background: rgba(99,179,237,0.1); border-left-color: #63b3ed; color: #e2e8f0; }
-html[data-theme="dark"] .orkdoc-article-body th { background: #374151; color: #e2e8f0; border-color: #4a5568; }
-html[data-theme="dark"] .orkdoc-article-body td { border-color: #4a5568; }
-
-/* Welcome / landing */
-html[data-theme="dark"] .orkdoc-welcome-icon { color: #4a5568; }
-html[data-theme="dark"] .orkdoc-welcome-title { color: #e2e8f0; }
-html[data-theme="dark"] .orkdoc-welcome-sub { color: #a0aec0; }
-/* ========== Officer / leadership crown markers ========== */
-.orkdoc-article-label { flex: 1 1 auto; min-width: 0; }
-.orkdoc-officer-crown { color: inherit; font-size: 11px; flex-shrink: 0; }
-.orkdoc-article-officer .orkdoc-officer-crown { margin-left: 8px; }
-.orkdoc-section-crown { margin-left: auto; margin-right: 2px; }
-.orkdoc-welcome-officer { margin-top: 18px; font-size: 13px; line-height: 1.6; color: #744210; max-width: 440px; padding: 12px 16px; background: #fffaf0; border: 1px solid #f6e0b5; border-radius: 8px; }
-.orkdoc-welcome-officer .fa-crown { color: inherit; margin: 0 2px; }
-html[data-theme="dark"] .orkdoc-welcome-officer { color: #e2e8f0; background: rgba(236,201,75,0.08); border-color: #5f5320; }
 </style>
 
 <div class="orkdoc-overlay" id="orkdoc-overlay">
@@ -543,6 +753,8 @@ var ORKDOC_DATA = {
 		    {
 		      id: 'welcome',
 		      title: 'Welcome to the ORK',
+		      audience: 'player',
+		      related: ['logging-in', 'navigation', 'viewing-profile', 'how-attendance-works'],
 		      body: '<h2>Welcome to the Online Record Keeper</h2>' +
 		        '<p>The <strong>ORK</strong> (Online Record Keeper) is the official record-keeping system for <strong>Amtgard</strong>, an international live-action roleplaying (LARP) organization where players participate in foam-weapon combat, arts and sciences, and community building.</p>' +
 		        '<p>The ORK tracks the essential records that make Amtgard work:</p>' +
@@ -562,25 +774,36 @@ var ORKDOC_DATA = {
 		        '<li>Access reports like Knights &amp; Masters, Top Parks, and Class Masters</li>' +
 		        '<li>Manage your park or kingdom (if you hold an officer position)</li>' +
 		        '</ul>' +
-		        '<p>A few shareable pages are open to everyone, no login needed: the <strong>Amtgard Week in Review</strong> recap and its <strong>Platform Trends</strong>, <strong>Live Attendance</strong>, and the weekly <strong>Amtgard Weather</strong> page. When you paste a link to an ORK player, park, kingdom, event, or recap page into Discord, Facebook, or a chat app, it unfurls as a preview card with that page\'s name, details, and heraldry or photo.</p>' +
+		        '<p>A few shareable pages are open to everyone, no login needed: the <strong>Amtgard Week in Review</strong> recap and its <strong>Platform Trends</strong>, <a href="#help/live-attendance" class="orkdoc-xref" data-doc="live-attendance">Live Attendance</a>, and the weekly <a href="#help/weather" class="orkdoc-xref" data-doc="weather">Amtgard Weather</a> page. When you paste a link to an ORK player, park, kingdom, event, or recap page into Discord, Facebook, or a chat app, it unfurls as a preview card with that page\'s name, details, and heraldry or photo.</p>' +
 		        '<h3>Keeping Up with Changes</h3>' +
 		        '<p>The ORK is updated regularly. The first time you log in after a new release, a <strong>What&rsquo;s New on the ORK?</strong> window lists the highlights. Click <strong>Got it!</strong> to close it, or <strong>See the Full Release Notes</strong> for every change in that release and earlier ones. You can return to the release notes at any time by clicking the <strong>ORK version number</strong> in the footer at the bottom of every page.</p>' +
-		        '<blockquote><strong>New to Amtgard?</strong> Visit <a href="https://play.amtgard.com" target="_blank">play.amtgard.com</a> to find a chapter near you and start playing!</blockquote>'
+		        '<blockquote class="orkdoc-callout orkdoc-callout--tip"><strong>Tip:</strong> New to Amtgard? Visit <a href="https://play.amtgard.com" target="_blank">play.amtgard.com</a> to find a chapter near you and start playing!</blockquote>'
 		    },
 		    {
 		      id: 'logging-in',
 		      title: 'Logging In',
+		      audience: 'player',
+		      related: ['forgot-password', 'editing-profile', 'navigation'],
 		      body: '<h2>Logging In</h2>' +
 		        '<p>To access your ORK account, you have two ways to sign in.</p>' +
 		        '<h3>Username and Password</h3>' +
-		        '<p>On the login page, enter your <strong>Username</strong> and <strong>Password</strong>, then click the <strong>Sign In</strong> button. Your username was set when your account was created &mdash; it is typically different from your persona name.</p>' +
+		        '<ol>' +
+		        '<li><strong>Username</strong> &mdash; On the login page, enter your username. It was set when your account was created and is typically different from your persona name.</li>' +
+		        '<li><strong>Password</strong> &mdash; Enter your password.</li>' +
+		        '<li><strong>Sign In</strong> &mdash; Click the button to log in.</li>' +
+		        '</ol>' +
 		        '<h3>Sign in with Amtgard</h3>' +
 		        '<p>If your account is linked to the Amtgard identity service, you can click the <strong>Sign in with Amtgard</strong> button instead. This takes you to the Amtgard authentication page, where you log in once and are returned to the ORK automatically.</p>' +
 		        '<h3>Linking Your ORK Record to Amtgard Sign-In</h3>' +
-		        '<p>To connect an ORK player record to your Amtgard Sign-In account, start from your profile on the Amtgard Sign-In site and ask it to email you a code. The ORK sends an email titled <strong>Your Amtgard verification code</strong> to the address on your ORK account. Type the code back into your Amtgard Sign-In profile, in all capital letters, to finish linking.</p>' +
+		        '<p>To connect an ORK player record to your Amtgard Sign-In account:</p>' +
+		        '<ol>' +
+		        '<li><strong>Request a code</strong> &mdash; Start from your profile on the Amtgard Sign-In site and ask it to email you a code.</li>' +
+		        '<li><strong>Your Amtgard verification code</strong> &mdash; The ORK sends an email with this title to the address on your ORK account.</li>' +
+		        '<li><strong>Enter the code</strong> &mdash; Type it back into your Amtgard Sign-In profile, in all capital letters, to finish linking.</li>' +
+		        '</ol>' +
 		        '<ul>' +
 		        '<li>The code expires after <strong>10 minutes</strong>. If it runs out, request a new one.</li>' +
-		        '<li>The code only goes to the email address on your ORK account, so keep that address current (see <strong>Editing Your Profile</strong>).</li>' +
+		        '<li>The code only goes to the email address on your ORK account, so keep that address current (see <a href="#help/editing-profile" class="orkdoc-xref" data-doc="editing-profile">Editing Your Profile</a>).</li>' +
 		        '<li>Once the link is made, sign in again with <strong>Sign in with Amtgard</strong> to start a fresh session.</li>' +
 		        '</ul>' +
 		        '<h3>Signing In on More Than One Device</h3>' +
@@ -591,7 +814,7 @@ var ORKDOC_DATA = {
 		        '<li><strong>Log Out</strong> signs out only the browser you are using.</li>' +
 		        '<li><strong>Log Out Everywhere</strong> appears only when you are signed in on more than one device. It opens a window listing every active session: the browser or app and device (for example, &ldquo;Chrome on Android&rdquo;), its internet address, and when it was last used. Your current session is marked <strong>(this one)</strong>. Click <strong>Log Out All</strong> to sign out of every session, or <strong>Cancel</strong> to keep them.</li>' +
 		        '</ul>' +
-		        '<blockquote><strong>Tip:</strong> If you used a shared or public computer and forgot to log out, sign in on your own device and use <strong>Log Out Everywhere</strong>. It is also a good way to check whether anything on the list looks unfamiliar.</blockquote>' +
+		        '<blockquote class="orkdoc-callout orkdoc-callout--tip"><strong>Tip:</strong> If you used a shared or public computer and forgot to log out, sign in on your own device and use <strong>Log Out Everywhere</strong>. It is also a good way to check whether anything on the list looks unfamiliar.</blockquote>' +
 		        '<h3>Password Expiration</h3>' +
 		        '<p>For security, ORK passwords expire every <strong>2 years</strong>. When your password expires:</p>' +
 		        '<ul>' +
@@ -599,15 +822,17 @@ var ORKDOC_DATA = {
 		        '<li>If you are already viewing your profile, you will see a warning banner alerting you that your password has expired or is expiring soon</li>' +
 		        '<li>Use the <strong>Forgot your password?</strong> link on the login page to receive a temporary password by email, then log in and set a new one</li>' +
 		        '</ul>' +
-		        '<blockquote><strong>Tip:</strong> Your profile page shows when your password expires under the <strong>Player Details</strong> card. If it is within two weeks, you will see a yellow warning.</blockquote>' +
+		        '<blockquote class="orkdoc-callout orkdoc-callout--tip"><strong>Tip:</strong> Your profile page shows when your password expires under the <strong>Player Details</strong> card. If it is within two weeks, you will see a yellow warning.</blockquote>' +
 		        '<h3>Can\'t Get Into Your Account?</h3>' +
-		        '<p>If there is no email on your account, or you cannot remember your username, the <strong>Forgot your password?</strong> email cannot help you. Instead, ask an officer at your park to reset your account in person. They can show you a QR code from your player profile; scanning it with your phone lets you set a new password, change your username, and add an email address. See <strong>Forgot Your Password</strong> for the full steps.</p>' +
+		        '<p>If there is no email on your account, or you cannot remember your username, the <strong>Forgot your password?</strong> email cannot help you. Instead, ask an officer at your park to reset your account in person. They can show you a QR code from your player profile; scanning it with your phone lets you set a new password, change your username, and add an email address. See <a href="#help/forgot-password" class="orkdoc-xref" data-doc="forgot-password">Forgot Your Password</a> for the full steps.</p>' +
 		        '<h3>Don\'t Have an Account?</h3>' +
 		        '<p>You cannot create your own account. Your local park\'s officers will create one for you when you start participating. Reach out to your park officers to get set up.</p>'
 		    },
 		    {
 		      id: 'forgot-password',
 		      title: 'Forgot Your Password',
+		      audience: 'player',
+		      related: ['logging-in', 'editing-profile', 'player-admin'],
 		      body: '<h2>Forgot Your Password</h2>' +
 		        '<p>If you cannot remember your password or it has expired, you can request a reset from the login page.</p>' +
 		        '<h3>How to Reset Your Password</h3>' +
@@ -638,17 +863,19 @@ var ORKDOC_DATA = {
 		        '<li>If the code expires, or the officer clicks <strong>Generate new code</strong>, the old code stops working. Ask the officer for a new one.</li>' +
 		        '<li>A recovery code does not lift a suspension. If your account is suspended, your new password is saved but you are not signed in.</li>' +
 		        '</ul>' +
-		        '<blockquote><strong>Note:</strong> Only officers who can already edit your player record can create a recovery code, and they cannot create one for their own account.</blockquote>'
+		        '<blockquote class="orkdoc-callout orkdoc-callout--note"><strong>Note:</strong> Only officers who can already edit your player record can create a recovery code, and they cannot create one for their own account.</blockquote>'
 		    },
 		    {
 		      id: 'navigation',
 		      title: 'Navigating the ORK',
+		      audience: 'player',
+		      related: ['search', 'logging-in', 'dark-mode'],
 		      body: '<h2>Navigating the ORK</h2>' +
 		        '<p>The ORK navigation bar appears at the bottom of every page. It provides quick access to all major features.</p>' +
 		        '<h3>Breadcrumb Navigation (Left Side)</h3>' +
 		        '<p>On the left side of the nav bar, you will see breadcrumb links showing where you are &mdash; for example, <strong>Kingdom &raquo; Park &raquo; Player</strong>. Click any breadcrumb to jump back to that page. On mobile, tap the home icon to return to the front page.</p>' +
 		        '<h3>Search</h3>' +
-		        '<p>Click the <strong>magnifying glass</strong> icon to open the universal search bar. Start typing to search across players, parks, kingdoms, and companies/households. See the <strong>Using Search</strong> article for more details.</p>' +
+		        '<p>Click the <strong>magnifying glass</strong> icon to open the universal search bar. Start typing to search across players, parks, kingdoms, and companies/households. See the <a href="#help/search" class="orkdoc-xref" data-doc="search">Using Search</a> article for more details.</p>' +
 		        '<h3>Home Kingdom &amp; Park Links</h3>' +
 		        '<p>When you are logged in, you will see quick-link buttons for your home <strong>kingdom</strong> (chess rook icon) and home <strong>park</strong> (tree icon). Click either one to jump directly to that page.</p>' +
 		        '<h3>Resources Menu</h3>' +
@@ -668,7 +895,7 @@ var ORKDOC_DATA = {
 		        '<li><strong>View Profile</strong> &mdash; Go to your player profile page</li>' +
 		        '<li><strong>ORK Admin</strong> &mdash; Access the admin panel (only visible if you have officer or admin permissions)</li>' +
 		        '<li><strong>Log Out</strong> &mdash; Sign out of this browser</li>' +
-		        '<li><strong>Log Out Everywhere</strong> &mdash; Sign out of every device at once (only shown when you are signed in on more than one device; see <strong>Logging In</strong>)</li>' +
+		        '<li><strong>Log Out Everywhere</strong> &mdash; Sign out of every device at once (only shown when you are signed in on more than one device; see <a href="#help/logging-in" class="orkdoc-xref" data-doc="logging-in">Logging In</a>)</li>' +
 		        '</ul>' +
 		        '<p>If you are not logged in, you will see a <strong>Login</strong> button instead.</p>' +
 		        '<h3>Release Notes</h3>' +
@@ -677,6 +904,8 @@ var ORKDOC_DATA = {
 		    {
 		      id: 'search',
 		      title: 'Using Search',
+		      audience: 'player',
+		      related: ['navigation', 'working-with-tables', 'viewing-profile'],
 		      body: '<h2>Using Search</h2>' +
 		        '<p>The ORK has a universal search built into the navigation bar that lets you quickly find players, parks, kingdoms, and companies or households.</p>' +
 		        '<h3>How to Search</h3>' +
@@ -696,11 +925,14 @@ var ORKDOC_DATA = {
 		        '</ul>' +
 		        '<h3>Full Player Search Page</h3>' +
 		        '<p>For a more thorough search that includes inactive players, go to the <strong>Search Players</strong> link on the home page under Reports and Utilities. This opens a dedicated search page with results displayed in a table showing kingdom, park, and player name. Results include both active and inactive players, with inactive and banned players clearly marked.</p>' +
-		        '<blockquote><strong>Tip:</strong> You can use the keyboard to navigate search results. Press <strong>Arrow Down</strong> to move into the results, <strong>Arrow Up</strong> to move back, and <strong>Escape</strong> to close the dropdown.</blockquote>'
+		        '<blockquote class="orkdoc-callout orkdoc-callout--tip"><strong>Tip:</strong> You can use the keyboard to navigate search results. Press <strong>Arrow Down</strong> to move into the results, <strong>Arrow Up</strong> to move back, and <strong>Escape</strong> to close the dropdown.</blockquote>'
 		    },
 		    {
 		      id: 'working-with-tables',
 		      title: 'Working with Tables',
+		      audience: 'player',
+		      since: '3.5.5',
+		      related: ['profile-sections', 'recommendations-manager', 'reports-overview'],
 		      body: '<h2>Working with Tables</h2>' +
 		        '<p>Most lists on kingdom, park, and player pages share the same table toolbar, so once you learn one table you know them all.</p>' +
 		        '<h3>The Table Toolbar</h3>' +
@@ -719,7 +951,7 @@ var ORKDOC_DATA = {
 		        '<li><strong>Player profiles</strong> &mdash; The Awards, Titles, Attendance, Class Levels, Bonus Credits, Recommendations, and Notes tables, plus revoked awards and titles where they appear.</li>' +
 		        '</ul>' +
 		        '<p>The Recommendations tables on kingdom and park pages also keep their own <strong>Print</strong> and <strong>CSV</strong> buttons in the filter bar above the table.</p>' +
-		        '<blockquote><strong>Tip:</strong> On a phone, wide tables scroll sideways. Swipe left on the table to see the remaining columns.</blockquote>'
+		        '<blockquote class="orkdoc-callout orkdoc-callout--tip"><strong>Tip:</strong> On a phone, wide tables scroll sideways. Swipe left on the table to see the remaining columns.</blockquote>'
 		    }
 		  ]
 		},
@@ -731,6 +963,8 @@ var ORKDOC_DATA = {
 		    {
 		      id: 'dark-mode',
 		      title: 'Dark Mode',
+		      audience: 'player',
+		      related: ['accessibility-fonts', 'design-my-profile', 'about-and-milestones'],
 		      body: '<h2>Dark Mode</h2>' +
 		        '<p>The ORK can be viewed in a bright <strong>light</strong> theme, a low-light <strong>dark</strong> theme, or an <strong>auto</strong> mode that simply follows whatever your device is already set to. Dark mode is easier on the eyes in dim rooms and at night, and it can save battery on some screens.</p>' +
 		        '<h3>Where to find it</h3>' +
@@ -745,26 +979,32 @@ var ORKDOC_DATA = {
 		        '<p>So the cycle is <strong>Auto &raquo; Dark &raquo; Light &raquo; Auto</strong>. Just keep clicking until you reach the look you want. Hover over the button to see a label confirming the current mode.</p>' +
 		        '<h3>Does my choice stick?</h3>' +
 		        '<p>Yes. Once you pick Dark or Light, the ORK remembers it in your browser and keeps using it on this device every time you come back. Choosing Auto clears that saved choice and hands control back to your device\'s setting.</p>' +
-		        '<blockquote><strong>Tip:</strong> Your theme choice is saved per browser and device, not to your account. If you use the ORK on your phone and your laptop, you can set each one independently &mdash; and you may need to pick your preference again on a new device or after clearing your browser data.</blockquote>' +
-		        '<blockquote><strong>Tip:</strong> Leaving it on Auto is the most hands-off option &mdash; the ORK will quietly switch to dark in the evening and back to light in the morning if your device does the same.</blockquote>'
+		        '<blockquote class="orkdoc-callout orkdoc-callout--note"><strong>Note:</strong> Your theme choice is saved per browser and device, not to your account. If you use the ORK on your phone and your laptop, you can set each one independently &mdash; and you may need to pick your preference again on a new device or after clearing your browser data.</blockquote>' +
+		        '<blockquote class="orkdoc-callout orkdoc-callout--tip"><strong>Tip:</strong> Leaving it on Auto is the most hands-off option &mdash; the ORK will quietly switch to dark in the evening and back to light in the morning if your device does the same.</blockquote>'
 		    },
 		    {
 		      id: 'accessibility-fonts',
 		      title: 'Accessibility & Font Preferences',
+		      audience: 'player',
+		      related: ['dark-mode', 'profile-name-and-colors', 'editing-profile'],
 		      body: '<h2>Accessibility &amp; Font Preferences</h2>' +
 		        '<p>The ORK lets you adjust the typefaces used across the site to make text easier to read. These settings live on <strong>your own profile</strong>, so they travel with your account wherever you sign in.</p>' +
 		        '<h3>The default font</h3>' +
 		        '<p>Out of the box, the ORK uses <strong>Open Sans</strong> &mdash; a clean, modern, highly legible typeface chosen specifically because it reads well on screens of every size. Most people won\'t need to change anything; the two preferences below are there if you\'d like a different reading experience.</p>' +
 		        '<h3>Where to find these settings</h3>' +
-		        '<p>Open your own player profile, find the <strong>Player Details</strong> card, and click the pencil (edit) button. In the window that opens, scroll to the <strong>Preferences</strong> section. There you\'ll find two checkboxes for fonts. Tick the one you want and save &mdash; the change applies across the whole site for your account.</p>' +
+		        '<ol>' +
+		        '<li><strong>Player Details</strong> &mdash; Open your own player profile, find this card, and click the pencil (edit) button.</li>' +
+		        '<li><strong>Preferences</strong> &mdash; In the window that opens, scroll to this section. There you\'ll find two checkboxes for fonts.</li>' +
+		        '<li><strong>Tick and save</strong> &mdash; Tick the one you want and save. The change applies across the whole site for your account.</li>' +
+		        '</ol>' +
 		        '<h3>Basic Fonts</h3>' +
 		        '<p>Some corners of the ORK allow decorative or stylized lettering &mdash; for example, a fancy font for a persona name on a profile header. Turning on <strong>Basic Fonts</strong> overrides those flourishes and shows everything in plain, standard type instead. Choose this if stylistic fonts are hard for you to read or you simply prefer a consistent, no-frills look.</p>' +
 		        '<h3>Use Dyslexia-friendly Fonts</h3>' +
 		        '<p>Turning on <strong>Use Dyslexia-friendly Fonts</strong> switches the entire site to <strong>Lexend</strong>, a typeface designed to improve reading proficiency for people with reading difficulties such as dyslexia. Like Basic Fonts, it applies everywhere for your account and replaces any decorative fonts.</p>' +
 		        '<h3>How these interact with custom name fonts</h3>' +
-		        '<p>If you\'ve picked a decorative font for your persona name (in your profile\'s design settings), keep in mind that turning on <strong>either</strong> Basic Fonts or Dyslexia-friendly Fonts will hide that custom font when <em>you</em> are viewing pages &mdash; readability comes first. Other people who haven\'t enabled those preferences will still see your chosen name font normally.</p>' +
-		        '<blockquote><strong>Tip:</strong> These font preferences are tied to your account, so they follow you to any device where you log in &mdash; unlike Dark Mode, which is saved per browser.</blockquote>' +
-		        '<blockquote><strong>Tip:</strong> You can combine a font preference with Dark Mode. For example, Dyslexia-friendly Fonts plus the dark theme gives you a low-glare, high-readability view at the same time.</blockquote>'
+		        '<p>If you\'ve picked a decorative font for your persona name (see <a href="#help/profile-name-and-colors" class="orkdoc-xref" data-doc="profile-name-and-colors">Your Display Name &amp; Name Font</a>), keep in mind that turning on <strong>either</strong> Basic Fonts or Dyslexia-friendly Fonts will hide that custom font when <em>you</em> are viewing pages &mdash; readability comes first. Other people who haven\'t enabled those preferences will still see your chosen name font normally.</p>' +
+		        '<blockquote class="orkdoc-callout orkdoc-callout--note"><strong>Note:</strong> These font preferences are tied to your account, so they follow you to any device where you log in &mdash; unlike <a href="#help/dark-mode" class="orkdoc-xref" data-doc="dark-mode">Dark Mode</a>, which is saved per browser.</blockquote>' +
+		        '<blockquote class="orkdoc-callout orkdoc-callout--tip"><strong>Tip:</strong> You can combine a font preference with Dark Mode. For example, Dyslexia-friendly Fonts plus the dark theme gives you a low-glare, high-readability view at the same time.</blockquote>'
 		    }
 		  ]
 		},
@@ -776,6 +1016,8 @@ var ORKDOC_DATA = {
 		    {
 		      id: 'viewing-profile',
 		      title: 'Viewing Your Profile',
+		      audience: 'player',
+		      related: ['profile-sections', 'editing-profile', 'design-my-profile', 'waivers-dues'],
 		      body: '<h2>Viewing Your Profile</h2>' +
 		        '<p>Your player profile is the central hub for your Amtgard record. To get there, click your persona name in the top-right corner of the nav bar and choose <strong>View Profile</strong>.</p>' +
 		        '<h3>My Amtgard Dashboard</h3>' +
@@ -792,11 +1034,13 @@ var ORKDOC_DATA = {
 		        '</ul>' +
 		        '<h3>Stats Row</h3>' +
 		        '<p>Below the profile hero, four stat cards show your total <strong>Attendance</strong>, <strong>Awards</strong>, <strong>Titles</strong>, and <strong>Last Played</strong> class. Click any of these to jump directly to that tab.</p>' +
-		        '<blockquote><strong>Note:</strong> The My Amtgard dashboard only appears when viewing your own profile. When viewing another player, the profile opens to the Awards tab instead.</blockquote>'
+		        '<blockquote class="orkdoc-callout orkdoc-callout--note"><strong>Note:</strong> The My Amtgard dashboard only appears when viewing your own profile. When viewing another player, the profile opens to the Awards tab instead.</blockquote>'
 		    },
 		    {
 		      id: 'editing-profile',
 		      title: 'Editing Your Profile',
+		      audience: 'player',
+		      related: ['forgot-password', 'profile-name-and-colors', 'heraldry', 'design-my-profile'],
 		      body: '<h2>Editing Your Profile</h2>' +
 		        '<p>You can update your account details from your profile page. Look for the pencil icon on the <strong>Player Details</strong> card in the sidebar and click it to open the Update Account modal.</p>' +
 		        '<h3>Fields You Can Edit</h3>' +
@@ -819,17 +1063,23 @@ var ORKDOC_DATA = {
 		        '<h3>Administrative Fields (Officers Only)</h3>' +
 		        '<p>If you are an officer with edit permissions for this player\'s park, you will also see administrative options including <strong>Status</strong> (Visible/Retired), <strong>Waiver</strong> status, and <strong>Park Member Since</strong> date.</p>' +
 		        '<h3>Restrict Mundane Name Visibility</h3>' +
-		        '<p>You can control whether your real (mundane) name is visible to others by toggling <strong>Restrict Mundane Name Visibility</strong> in the Update Account modal &mdash; this is a self-service setting you manage yourself. When it is on, only kingdom officers and ORK admins can see your mundane name and email, even if individual visibility toggles are checked.</p>'
+		        '<p>You can control whether your real (mundane) name is visible to others by toggling <strong>Restrict Mundane Name Visibility</strong> in the Update Account modal &mdash; this is a self-service setting you manage yourself. When it is on, only kingdom officers and ORK admins can see your mundane name and email, even if the individual visibility toggles in <a href="#help/profile-name-and-colors" class="orkdoc-xref" data-doc="profile-name-and-colors">Your Display Name &amp; Name Font</a> are checked.</p>'
 		    },
 		    {
 		      id: 'design-my-profile',
 		      title: 'Customizing Your Profile',
+		      audience: 'player',
+		      related: ['profile-name-and-colors', 'about-and-milestones', 'heraldry', 'dark-mode'],
 		      body: '<h2>Customizing Your Profile with Design My Profile</h2>' +
 		        '<p>The <strong>Design My Profile</strong> tool lets you personalize how your player profile looks to everyone who visits it &mdash; your colors, your display name, your photo, your story, and more. It is your profile, so make it feel like home.</p>' +
 		        '<h3>Opening the designer</h3>' +
-		        '<p>Go to your own profile and look for the <strong>Design My Profile</strong> button (it has a paint-palette icon) near the top of the page. Clicking it opens a window with a row of tabs across the top. Officers and admins who can edit your profile will see the same button labeled <strong>Edit Profile Design</strong>.</p>' +
-		        '<p>When you are done, click <strong>Save Changes</strong> at the bottom. To leave without saving, click <strong>Cancel</strong>, press Escape, or click outside the window.</p>' +
-		        '<blockquote><strong>Tip:</strong> Not sure where to start? Try the <strong>Colors</strong> tab first &mdash; the visual change is instant and fun.</blockquote>' +
+		        '<ol>' +
+		        '<li><strong>Design My Profile</strong> &mdash; Go to your own profile and click this button (it has a paint-palette icon) near the top of the page. A window opens with a row of tabs across the top.</li>' +
+		        '<li><strong>Pick a tab</strong> &mdash; Make your changes on any of the tabs described below.</li>' +
+		        '<li><strong>Save Changes</strong> &mdash; Click it at the bottom when you are done. To leave without saving, click <strong>Cancel</strong>, press Escape, or click outside the window.</li>' +
+		        '</ol>' +
+		        '<p>Officers and admins who can edit your profile will see the same button labeled <strong>Edit Profile Design</strong>.</p>' +
+		        '<blockquote class="orkdoc-callout orkdoc-callout--tip"><strong>Tip:</strong> Not sure where to start? Try the <strong>Colors</strong> tab first &mdash; the visual change is instant and fun.</blockquote>' +
 		        '<h3>The tabs at a glance</h3>' +
 		        '<ul>' +
 		        '<li><strong>Welcome</strong> &mdash; a friendly overview that points you to the most popular customizations.</li>' +
@@ -849,7 +1099,7 @@ var ORKDOC_DATA = {
 		        '<li>Turn on <strong>Enable gradient</strong> and pick a <strong>Secondary</strong> color to blend your own custom gradient.</li>' +
 		        '<li>Expand <strong>Amtpride Nameplate</strong> to display a pride flag as your nameplate background. While a pride flag is active it overrides the custom colors; click a preset or <em>Go Back to Previous Color/Gradient</em> to turn it off.</li>' +
 		        '</ul>' +
-		        '<blockquote><strong>Tip:</strong> ORK ships with a dark mode. Your hero background is automatically shifted to a darker tint for dark-mode visitors, but your accent color shows as-is. Pick a medium or saturated accent &mdash; very pale or pastel colors can be hard to read on a dark card.</blockquote>' +
+		        '<blockquote class="orkdoc-callout orkdoc-callout--tip"><strong>Tip:</strong> ORK ships with a <a href="#help/dark-mode" class="orkdoc-xref" data-doc="dark-mode">dark mode</a>. Your hero background is automatically shifted to a darker tint for dark-mode visitors, but your accent color shows as-is. Pick a medium or saturated accent &mdash; very pale or pastel colors can be hard to read on a dark card.</blockquote>' +
 		        '<h3>Heraldry overlay strength</h3>' +
 		        '<p>If you have heraldry uploaded, it can show through your hero background. Under <strong>Heraldry Overlay Strength</strong> choose how much of it appears:</p>' +
 		        '<ul>' +
@@ -862,11 +1112,13 @@ var ORKDOC_DATA = {
 		        '<h3>Milestones &amp; Knight belt icons</h3>' +
 		        '<p>The <strong>Milestones</strong> tab lets you choose which automatic life events (first sign-in, reaching Level 6, earning Master, Paragon, Knight, or a title, serving as an officer, and more) appear on your timeline, switch to a compact list, reverse the order, and add your own custom milestones with a date and icon.</p>' +
 		        '<p>If you are a Knight, the <strong>Icons</strong> tab lets you choose the belt icon shown next to your name: the generic white belt (the default), your own earned knighthood belt(s) shown oldest first, or no belt at all.</p>' +
-		        '<blockquote><strong>Tip:</strong> Your About and Story text each have a 10,000-character limit &mdash; plenty of room for a full persona tale. See the About &amp; My Milestones article for writing tips.</blockquote>'
+		        '<blockquote class="orkdoc-callout orkdoc-callout--tip"><strong>Tip:</strong> Your About and Story text each have a 10,000-character limit &mdash; plenty of room for a full persona tale. See the <a href="#help/about-and-milestones" class="orkdoc-xref" data-doc="about-and-milestones">About &amp; My Milestones</a> article for writing tips.</blockquote>'
 		    },
 		    {
 		      id: 'profile-name-and-colors',
 		      title: 'Your Display Name & Name Font',
+		      audience: 'player',
+		      related: ['design-my-profile', 'accessibility-fonts', 'editing-profile', 'custom-titles'],
 		      body: '<h2>Your Display Name, Pronunciation &amp; Name Font</h2>' +
 		        '<p>The <strong>Name</strong> tab inside <strong>Design My Profile</strong> controls how your persona name appears in your profile\'s hero header &mdash; including any titles you\'ve earned, how it\'s pronounced, the font it uses, and which of your details other members can see.</p>' +
 		        '<h3>Building your display name</h3>' +
@@ -880,12 +1132,12 @@ var ORKDOC_DATA = {
 		        '<p>Use the small <strong>comma</strong> button between Core Name and Suffix to add a comma before your suffix &mdash; the difference between &ldquo;Feywild the Brewer&rdquo; and &ldquo;Feywild, Esquire&rdquo;.</p>' +
 		        '<h3>Using &ldquo;Other&hellip;&rdquo;</h3>' +
 		        '<p>If a title isn\'t in the dropdown, choose <strong>Other&hellip;</strong> and type it in. When you do, a reminder appears: only include name elements you are <em>entitled</em> to use. Claiming a title you have not been granted is not allowed, and officers can take action on profiles that do.</p>' +
-		        '<blockquote><strong>Tip:</strong> Custom prefixes and suffixes (and your pronunciation guide) are checked for profanity when you save. If something is flagged, you\'ll see a message and can adjust it before saving again.</blockquote>' +
+		        '<blockquote class="orkdoc-callout orkdoc-callout--note"><strong>Note:</strong> Custom prefixes and suffixes (and your pronunciation guide) are checked for profanity when you save. If something is flagged, you\'ll see a message and can adjust it before saving again.</blockquote>' +
 		        '<h3>Pronunciation guide</h3>' +
 		        '<p>Add a <strong>Pronunciation Guide</strong> to help others say your persona name correctly &mdash; for example, &ldquo;veh-ree-lah nigh-born&rdquo;. It appears in parentheses beneath your name.</p>' +
 		        '<h3>Name font</h3>' +
 		        '<p>Pick a decorative <strong>Name Font</strong> for your persona name in the hero header. Each option shows a sample so you can preview the look.</p>' +
-		        '<p>One thing to know: if a visitor has turned on a simple or reading-friendly font in their own accessibility settings, your decorative font won\'t be shown to them &mdash; they\'ll see your name in their preferred readable typeface instead. This keeps the ORK accessible for everyone.</p>' +
+		        '<p>One thing to know: if a visitor has turned on a simple or reading-friendly font in their own <a href="#help/accessibility-fonts" class="orkdoc-xref" data-doc="accessibility-fonts">accessibility settings</a>, your decorative font won\'t be shown to them &mdash; they\'ll see your name in their preferred readable typeface instead. This keeps the ORK accessible for everyone.</p>' +
 		        '<h3>Persona display privacy</h3>' +
 		        '<p>At the bottom of the Name tab you control who can see your personal details:</p>' +
 		        '<ul>' +
@@ -893,12 +1145,15 @@ var ORKDOC_DATA = {
 		        '<li><strong>Show Mundane Last Name</strong></li>' +
 		        '<li><strong>Show Email Address</strong></li>' +
 		        '</ul>' +
-		        '<p>By default these are hidden from the public. Turning one on shares that detail with any logged-in user. Your Monarchy and ORK administrators can always see your real name and email regardless of these settings.</p>' +
-		        '<blockquote><strong>Tip:</strong> If you have <strong>Restrict Mundane Name Visibility</strong> turned on in your account settings, these toggles are disabled &mdash; while restricted, only kingdom officers and ORK admins can see your mundane name and email even if the boxes are checked.</blockquote>'
+		        '<p>By default these are hidden from the public. Your Monarchy and ORK administrators can always see your real name and email regardless of these settings.</p>' +
+		        '<blockquote class="orkdoc-callout orkdoc-callout--warning"><strong>Warning:</strong> Turning one of these on shares that detail with any logged-in user.</blockquote>' +
+		        '<blockquote class="orkdoc-callout orkdoc-callout--note"><strong>Note:</strong> If you have <strong>Restrict Mundane Name Visibility</strong> turned on in your account settings (see <a href="#help/editing-profile" class="orkdoc-xref" data-doc="editing-profile">Editing Your Profile</a>), these toggles are disabled &mdash; while restricted, only kingdom officers and ORK admins can see your mundane name and email even if the boxes are checked.</blockquote>'
 		    },
 		    {
 		      id: 'about-and-milestones',
 		      title: 'About & My Milestones',
+		      audience: 'player',
+		      related: ['design-my-profile', 'profile-name-and-colors', 'viewing-profile'],
 		      body: '<h2>About &amp; My Milestones</h2>' +
 		        '<p>The <strong>About tab</strong> on your player profile is your space to tell other Amtgarders who you are &mdash; both your real-world self and your persona. It also hosts <strong>My Milestones</strong>, a personal timeline of meaningful moments from your Amtgard journey.</p>' +
 		        '<h3>The About tab</h3>' +
@@ -909,7 +1164,7 @@ var ORKDOC_DATA = {
 		        '</ul>' +
 		        '<p>Both sections support <strong>Markdown</strong>, so you can add <strong>bold</strong> and <em>italic</em> text, headings, lists, links, and quotes without knowing any HTML. While editing, use the <strong>Write</strong> and <strong>Preview</strong> toggle to see exactly how your text will look before you save. There is a Markdown reference (the small &ldquo;?&rdquo; button) right next to each field if you need a refresher.</p>' +
 		        '<p>Each section holds up to <strong>10,000 characters</strong>, which is plenty of room for a thorough introduction and a rich backstory. A live character counter helps you keep track as you write.</p>' +
-		        '<blockquote><strong>Tip:</strong> Your About sections render in both light and dark mode automatically. If you embed fixed colors, images, or tables via raw HTML, flip the site\'s theme toggle and preview your tab first &mdash; those custom bits may not read well on a dark background.</blockquote>' +
+		        '<blockquote class="orkdoc-callout orkdoc-callout--tip"><strong>Tip:</strong> Your About sections render in both light and dark mode automatically. If you embed fixed colors, images, or tables via raw HTML, flip the site\'s theme toggle and preview your tab first &mdash; those custom bits may not read well on a dark background.</blockquote>' +
 		        '<h3>Editing your About tab</h3>' +
 		        '<p>When you are viewing <em>your own</em> profile, a small <strong>pencil button</strong> sits in the top-right corner of the About tab. It is always visible to you &mdash; even if your About sections are still empty &mdash; so you can start writing at any time. Clicking it opens the <strong>Design My Profile</strong> editor, where the About fields, milestone settings, colors, and more all live together.</p>' +
 		        '<h3>Quick Add snippets</h3>' +
@@ -920,7 +1175,7 @@ var ORKDOC_DATA = {
 		        '</ul>' +
 		        '<p>Each snippet includes a short reminder to edit the placeholder text before saving, then delete the reminder itself.</p>' +
 		        '<h3>Remember: your About tab is public</h3>' +
-		        '<p>A yellow notice at the top of the About editor reminds you that everything in these sections is visible to the public. Please keep the content appropriate &mdash; kingdom and park officers can take action on your profile if impermissible content is added.</p>' +
+		        '<blockquote class="orkdoc-callout orkdoc-callout--warning"><strong>Warning:</strong> Everything in your About sections is visible to the public &mdash; a yellow notice at the top of the About editor says the same. Please keep the content appropriate &mdash; kingdom and park officers can take action on your profile if impermissible content is added.</blockquote>' +
 		        '<h3>My Milestones</h3>' +
 		        '<p><strong>My Milestones</strong> is a timeline of memorable moments that appears at the bottom of your About tab. ORK fills part of it in for you automatically &mdash; things like your first sign-in, reaching Level 6, earning Master, Paragon, Knight, or a title, becoming or taking an associate, and serving as an officer. You choose which of these types appear using the on/off toggles in the Milestones section of the Design editor.</p>' +
 		        '<h3>Adding your own milestones</h3>' +
@@ -933,11 +1188,13 @@ var ORKDOC_DATA = {
 		        '<p>Click <strong>Add</strong> and your milestone joins the list right away. You can delete any custom milestone you no longer want from the same list.</p>' +
 		        '<h3>Sort order</h3>' +
 		        '<p>By default your timeline runs oldest to newest. Turn on <strong>Show newest first</strong> to flip it so your most recent moments appear at the top. The custom milestones list in the editor follows the same order you choose, so what you see while editing matches what visitors see.</p>' +
-		        '<blockquote><strong>Tip:</strong> Custom milestones are a wonderful way to celebrate meaningful moments in your Amtgard story &mdash; please keep them accurate, especially anything involving awards, titles, and other recognitions. A reminder banner above the list says the same. Descriptions are also screened, and anything containing profanity will be rejected.</blockquote>'
+		        '<blockquote class="orkdoc-callout orkdoc-callout--note"><strong>Note:</strong> Custom milestones are a wonderful way to celebrate meaningful moments in your Amtgard story &mdash; please keep them accurate, especially anything involving awards, titles, and other recognitions. A reminder banner above the list says the same. Descriptions are also screened, and anything containing profanity will be rejected.</blockquote>'
 		    },
 		    {
 		      id: 'profile-sections',
 		      title: 'Profile Sections',
+		      audience: 'player',
+		      related: ['working-with-tables', 'viewing-awards', 'how-attendance-works', 'amtgard-classes'],
 		      body: '<h2>Profile Sections</h2>' +
 		        '<p>Your player profile is organized into tabs. Each tab contains a sortable table of records.</p>' +
 		        '<h3>Awards Tab</h3>' +
@@ -958,11 +1215,13 @@ var ORKDOC_DATA = {
 		        '<li><strong>Leveled Up!</strong> &mdash; You have just reached a new level</li>' +
 		        '<li><strong>Level 6</strong> &mdash; You have reached the highest level in that class</li>' +
 		        '</ul>' +
-		        '<blockquote><strong>Tip:</strong> Every tab\'s table can be sorted, searched, paged, and exported to CSV. See <strong>Working with Tables</strong> in Getting Started.</blockquote>'
+		        '<blockquote class="orkdoc-callout orkdoc-callout--tip"><strong>Tip:</strong> Every tab\'s table can be sorted, searched, paged, and exported to CSV. See <a href="#help/working-with-tables" class="orkdoc-xref" data-doc="working-with-tables">Working with Tables</a> in Getting Started.</blockquote>'
 		    },
 		    {
 		      id: 'heraldry',
 		      title: 'Heraldry & Images',
+		      audience: 'player',
+		      related: ['design-my-profile', 'editing-profile', 'managing-park', 'managing-units'],
 		      body: '<h2>Heraldry &amp; Images</h2>' +
 		        '<p>Your player profile can show three images: a <strong>player photo</strong>, a <strong>heraldry</strong> image, and an optional <strong>hero banner</strong>. Understanding the difference helps you set up your profile.</p>' +
 		        '<h3>Player Photo</h3>' +
@@ -996,11 +1255,13 @@ var ORKDOC_DATA = {
 		        '<li><strong>Apply Vignette Effect</strong> &mdash; Adds a soft blur and darkening over the covered areas so the text on top stays readable.</li>' +
 		        '</ul>' +
 		        '<p>Once a banner is uploaded, the same window also offers <strong>Adjust Image Framing</strong> to reposition it, <strong>Save settings only</strong> to change the toggles without uploading again, and <strong>Remove Banner</strong>.</p>' +
-		        '<blockquote><strong>Tip:</strong> You can only edit images on your own profile. Officers with edit permissions for your park can also update your images. Park, kingdom, and unit banners are managed by the officers or managers who can edit that profile.</blockquote>'
+		        '<blockquote class="orkdoc-callout orkdoc-callout--note"><strong>Note:</strong> You can only edit images on your own profile. Officers with edit permissions for your park can also update your images. Park, kingdom, and unit banners are managed by the officers or managers who can edit that profile.</blockquote>'
 		    },
 		    {
 		      id: 'waivers-dues',
 		      title: 'Waivers & Dues',
+		      audience: 'player',
+		      related: ['qualtests-taking', 'viewing-profile', 'managing-park'],
 		      body: '<h2>Waivers &amp; Dues</h2>' +
 		        '<p>Waivers and dues are important parts of your Amtgard membership. Your profile tracks both so you and your officers can stay on top of them.</p>' +
 		        '<h3>Waivers</h3>' +
@@ -1025,8 +1286,8 @@ var ORKDOC_DATA = {
 		        '<li><strong>Reeve Qualified</strong> &mdash; Indicates you have passed the rules test and can referee games</li>' +
 		        '<li><strong>Corpora Qualified</strong> &mdash; Indicates you have passed the organizational rules test</li>' +
 		        '</ul>' +
-		        '<p>Each qualification shows whether it is active and its expiration date. Officers can set them by hand, and if your kingdom runs its tests in the ORK, a <strong>Take Tests</strong> button on the card lets you take the Reeve&rsquo;s Test or Corpora Test yourself; a pass updates the card automatically. See the <strong>Qualification Tests</strong> section for details.</p>' +
-		        '<blockquote><strong>Tip:</strong> If your My Amtgard dashboard shows an alert about lapsed dues or a missing waiver, reach out to your park officers to get current.</blockquote>'
+		        '<p>Each qualification shows whether it is active and its expiration date. Officers can set them by hand, and if your kingdom runs its tests in the ORK, a <strong>Take Tests</strong> button on the card lets you take the Reeve&rsquo;s Test or Corpora Test yourself; a pass updates the card automatically. See <a href="#help/qualtests-taking" class="orkdoc-xref" data-doc="qualtests-taking">Taking a Qualification Test</a> for details.</p>' +
+		        '<blockquote class="orkdoc-callout orkdoc-callout--tip"><strong>Tip:</strong> If your My Amtgard dashboard shows an alert about lapsed dues or a missing waiver, reach out to your park officers to get current.</blockquote>'
 		    }
 		  ]
 		},
@@ -1039,6 +1300,8 @@ var ORKDOC_DATA = {
 		    {
 		      id: 'park-overview',
 		      title: 'Park Profile Overview',
+		      audience: 'player',
+		      related: ['park-schedule', 'park-events-players', 'kingdom-overview', 'managing-park'],
 		      body: '<h2>Park Profile Overview</h2>' +
 		        '<p>A <strong>park</strong> is your local Amtgard chapter — the group of players who meet regularly in your area to play. Every park belongs to a kingdom (a larger regional organization) and has its own profile page in the ORK.</p>' +
 		        '<h3>What You See on a Park Profile</h3>' +
@@ -1071,6 +1334,8 @@ var ORKDOC_DATA = {
 		    {
 		      id: 'park-schedule',
 		      title: 'Park Schedule & Park Days',
+		      audience: 'player',
+		      related: ['park-events-players', 'kingdom-events', 'weather', 'managing-park'],
 		      body: '<h2>Park Schedule &amp; Park Days</h2>' +
 		        '<p>The <strong>About</strong> tab on a park profile shows the park\'s description, directions, and — most importantly — its <strong>schedule</strong> of recurring meetings (park days).</p>' +
 		        '<h3>Park Day Cards</h3>' +
@@ -1102,12 +1367,14 @@ var ORKDOC_DATA = {
 		        '<h3>Calendar View</h3>' +
 		        '<p>Park days also appear on the <strong>Events</strong> tab\'s calendar view as green entries, so you can see exactly when the next meeting falls on the calendar alongside other events.</p>' +
 		        '<h3>The Park Events Tab</h3>' +
-		        '<p>The park\'s <strong>Events</strong> tab has the same tools as the kingdom calendar: List, Calendar, and Map views; <strong>Show</strong> filters that include <strong>Calendar Items</strong>; RSVP buttons in the list; and a quick-look popup when you click an event on the calendar. Park officers can click <strong>Add Event</strong> to create an Amtgard Event or a Calendar Item for the park, including officer-only and locals-only items. See "Kingdom Events &amp; Calendar" for how Calendar Items work.</p>' +
-		        '<blockquote><strong>Tip:</strong> If a park day has an alternate location that differs from the park\'s main address, the card will show that specific address with its own map link.</blockquote>'
+		        '<p>The park\'s <strong>Events</strong> tab has the same tools as the kingdom calendar: List, Calendar, and Map views; <strong>Show</strong> filters that include <strong>Calendar Items</strong>; RSVP buttons in the list; and a quick-look popup when you click an event on the calendar. Park officers can click <strong>Add Event</strong> to create an Amtgard Event or a Calendar Item for the park, including officer-only and locals-only items. See <a href="#help/kingdom-events" class="orkdoc-xref" data-doc="kingdom-events">Kingdom Events &amp; Calendar</a> for how Calendar Items work.</p>' +
+		        '<blockquote class="orkdoc-callout orkdoc-callout--tip"><strong>Tip:</strong> If a park day has an alternate location that differs from the park\'s main address, the card will show that specific address with its own map link.</blockquote>'
 		    },
 		    {
 		      id: 'park-events-players',
 		      title: 'Park Events & Players',
+		      audience: 'player',
+		      related: ['park-schedule', 'rsvp-attendance', 'heraldry', 'events-overview'],
 		      body: '<h2>Park Events &amp; Players</h2>' +
 		        '<h3>Events Tab</h3>' +
 		        '<p>The <strong>Events</strong> tab shows all upcoming events associated with the park. You can view events in two ways:</p>' +
@@ -1137,19 +1404,21 @@ var ORKDOC_DATA = {
 		        '<p>Use the <strong>search box</strong> to quickly find a specific player by name.</p>' +
 		        '<h3>Hall of Arms</h3>' +
 		        '<p>If players at the park have uploaded personal heraldry, a <strong>Hall of Arms</strong> tab will appear showing a gallery of player devices (coat of arms images). Click any device to visit that player\'s profile. You can search the gallery by name.</p>' +
-		        '<blockquote><strong>Tip:</strong> If you are a member of this park and haven\'t uploaded your own heraldry yet, you\'ll see a prompt encouraging you to add one on your player profile.</blockquote>'
+		        '<blockquote class="orkdoc-callout orkdoc-callout--tip"><strong>Tip:</strong> If you are a member of this park and haven\'t uploaded your own heraldry yet, you\'ll see a prompt encouraging you to add one on your player profile (see <a href="#help/heraldry" class="orkdoc-xref" data-doc="heraldry">Heraldry &amp; Images</a>).</blockquote>'
 		    },
 		    {
 		      id: 'managing-park',
 		      officer: true,
 		      title: 'Managing Your Park',
+		      audience: 'officer',
+		      related: ['park-attendance', 'giving-awards', 'player-merge', 'park-schedule'],
 		      body: '<h2>Managing Your Park</h2>' +
 		        '<p>If you are a park officer with admin permissions, you will see additional controls on the park profile. These features are only visible to authorized users.</p>' +
 		        '<h3>Admin Buttons</h3>' +
 		        '<p>Officers with park admin access will see these buttons in the hero header:</p>' +
 		        '<ul>' +
-		          '<li><strong>Enter Attendance</strong> — opens the attendance modal (see the "Recording Park Attendance" article)</li>' +
-		          '<li><strong>Enter Awards</strong> — opens the award entry modal to grant awards or officer titles to players</li>' +
+		          '<li><strong>Enter Attendance</strong> — opens the attendance modal (see <a href="#help/park-attendance" class="orkdoc-xref" data-doc="park-attendance">Recording Park Attendance</a>)</li>' +
+		          '<li><strong>Enter Awards</strong> — opens the award entry modal to grant awards or officer titles to players (see <a href="#help/giving-awards" class="orkdoc-xref" data-doc="giving-awards">Giving Awards</a>)</li>' +
 		          '<li><strong>Admin</strong> — opens the park administration modal</li>' +
 		        '</ul>' +
 		        '<h3>Park Administration Modal</h3>' +
@@ -1164,15 +1433,22 @@ var ORKDOC_DATA = {
 		        '<h3>Heraldry</h3>' +
 		        '<p>To change the park\'s heraldry image, click the <strong>camera icon</strong> on the heraldry image in the hero header. You can upload a new image file to replace the current one.</p>' +
 		        '<h3>Managing Officers</h3>' +
-		        '<p>Click the <strong>pencil icon</strong> next to the Officers heading in the sidebar to open the officer management modal. From here you can assign players to officer roles (Monarch, Regent, Prime Minister, etc.) or vacate a position.</p>' +
+		        '<ol>' +
+		          '<li><strong>Pencil icon</strong> &mdash; Click it next to the Officers heading in the sidebar to open the officer management modal.</li>' +
+		          '<li><strong>Assign or vacate</strong> &mdash; Assign players to officer roles (Monarch, Regent, Prime Minister, etc.) or vacate a position.</li>' +
+		        '</ol>' +
 		        '<h3>Managing Park Days</h3>' +
-		        '<p>On the <strong>About</strong> tab, click <strong>Add Park Day</strong> to create a new recurring meeting. You can also click the pencil icon on any existing park day card to edit or delete it. When adding or editing a park day, you can set the day, time, recurrence pattern, purpose, location, and whether it\'s online.</p>' +
+		        '<ol>' +
+		          '<li><strong>Add Park Day</strong> &mdash; On the <strong>About</strong> tab, click it to create a new recurring meeting. To change an existing one, click the pencil icon on its park day card instead; you can edit or delete it from there.</li>' +
+		          '<li><strong>Set the details</strong> &mdash; Choose the day, time, recurrence pattern, purpose, location, and whether it\'s online.</li>' +
+		          '<li><strong>Save</strong> &mdash; The park day appears on the About tab and the park calendar (see <a href="#help/park-schedule" class="orkdoc-xref" data-doc="park-schedule">Park Schedule &amp; Park Days</a>).</li>' +
+		        '</ol>' +
 		        '<h3>Managing Players</h3>' +
 		        '<p>Admins also have access to player management tools on the <strong>Players</strong> tab, including:</p>' +
 		        '<ul>' +
 		          '<li><strong>Add Player</strong> — create a new player record in this park</li>' +
 		          '<li><strong>Move Player</strong> — transfer a player to a different park</li>' +
-		          '<li><strong>Merge Players</strong> — combine duplicate player records into one</li>' +
+		          '<li><strong>Merge Players</strong> — combine duplicate player records into one (see <a href="#help/player-merge" class="orkdoc-xref" data-doc="player-merge">Merging Duplicate Players</a>)</li>' +
 		        '</ul>' +
 		        '<h3>Admin Tasks Tab</h3>' +
 		        '<p>Officers will see an <strong>Admin Tasks</strong> tab with additional administrative links and tools.</p>'
@@ -1181,6 +1457,8 @@ var ORKDOC_DATA = {
 		      id: 'park-attendance',
 		      officer: true,
 		      title: 'Recording Park Attendance',
+		      audience: 'officer',
+		      related: ['event-signin-links', 'how-attendance-works', 'attendance-reports', 'managing-park'],
 		      body: '<h2>Recording Park Attendance</h2>' +
 		        '<p>Park officers use the <strong>Enter Attendance</strong> button to record who attended a park day. This is one of the most important features in the ORK, as attendance records determine player eligibility for awards, titles, and more.</p>' +
 		        '<h3>Opening the Attendance Modal</h3>' +
@@ -1206,10 +1484,16 @@ var ORKDOC_DATA = {
 		        '<p>As you add players, they appear in the <strong>Attendance</strong> section at the bottom of the modal with a running count. If you make a mistake, you can remove an entry by clicking the delete button on that row.</p>' +
 		        '<p>When you\'re finished, click <strong>Done</strong> to close the modal.</p>' +
 		        '<h3>Letting Players Sign Themselves In</h3>' +
-		        '<p>Park admins also see a <strong>Sign-in Link</strong> tab in the attendance modal. Set a <strong>Duration (hrs)</strong> and the <strong>Credits</strong>, click <strong>Generate</strong>, and show the QR code: players scan it, log in, and pick their class. Brand-new players can use the <strong>Self Registration</strong> QR code in the Add Player window instead. See "Event Sign-In Links &amp; QR Codes" for details.</p>' +
+		        '<p>Park admins also see a <strong>Sign-in Link</strong> tab in the attendance modal:</p>' +
+		        '<ol>' +
+		          '<li><strong>Sign-in Link</strong> &mdash; Open this tab in the attendance modal.</li>' +
+		          '<li><strong>Duration (hrs)</strong> and <strong>Credits</strong> &mdash; Set how long the link stays open and how many credits each sign-in earns.</li>' +
+		          '<li><strong>Generate</strong> &mdash; Click it, then show the QR code. Players scan it, log in, and pick their class.</li>' +
+		        '</ol>' +
+		        '<p>Brand-new players can use the <strong>Self Registration</strong> QR code in the Add Player window instead. See <a href="#help/event-signin-links" class="orkdoc-xref" data-doc="event-signin-links">Event Sign-In Links &amp; QR Codes</a> for details.</p>' +
 		        '<h3>Reports Tab</h3>' +
-		        '<p>The park\'s <strong>Reports</strong> tab provides links to detailed attendance reports covering various time periods (past week, past month, past 6 months, past year, or all time). Additional reports include event attendance, player rosters, and more. Some reports require you to be logged in.</p>' +
-		        '<blockquote><strong>Tip:</strong> Always double-check the date at the top of the attendance modal before entering records, especially if you\'re entering attendance after the fact.</blockquote>'
+		        '<p>The park\'s <strong>Reports</strong> tab provides links to detailed attendance reports covering various time periods (past week, past month, past 6 months, past year, or all time). Additional reports include event attendance, player rosters, and more. Some reports require you to be logged in. See <a href="#help/attendance-reports" class="orkdoc-xref" data-doc="attendance-reports">Attendance Reports</a>.</p>' +
+		        '<blockquote class="orkdoc-callout orkdoc-callout--tip"><strong>Tip:</strong> Always double-check the date at the top of the attendance modal before entering records, especially if you\'re entering attendance after the fact.</blockquote>'
 		    }
 		  ]
 		},
@@ -1220,6 +1504,8 @@ var ORKDOC_DATA = {
 		  articles: [
 		    {
 		      id: 'kingdom-overview',
+		      audience: 'player',
+		      related: ['kingdom-parks-map', 'kingdom-events', 'principalities', 'kingdom-admin'],
 		      title: 'Kingdom Profile Overview',
 		      body: '<h2>Kingdom Profile Overview</h2>' +
 		        '<p>A <strong>kingdom</strong> is a collection of parks organized under a single regional banner. Kingdoms typically cover a geographic area (like a state, group of states, or country) and oversee the parks within their borders.</p>' +
@@ -1248,6 +1534,8 @@ var ORKDOC_DATA = {
 		    },
 		    {
 		      id: 'kingdom-parks-map',
+		      audience: 'player',
+		      related: ['kingdom-overview', 'park-overview', 'principalities'],
 		      title: 'Kingdom Parks & Map',
 		      body: '<h2>Kingdom Parks &amp; Map</h2>' +
 		        '<h3>Parks Tab</h3>' +
@@ -1258,7 +1546,7 @@ var ORKDOC_DATA = {
 		          '<li><strong>Map view</strong> — switches to the Map tab for a geographic view</li>' +
 		        '</ul>' +
 		        '<p>Click on any park tile or row to navigate to that park\'s profile page.</p>' +
-		        '<blockquote><strong>Tip:</strong> If you are logged in and have a home park, it will be pinned to the first position and highlighted with a "Your Park" badge.</blockquote>' +
+		        '<blockquote class="orkdoc-callout orkdoc-callout--tip"><strong>Tip:</strong> If you are logged in and have a home park, it will be pinned to the first position and highlighted with a "Your Park" badge.</blockquote>' +
 		        '<h3>Understanding the Stats</h3>' +
 		        '<p>The park stats in the list view show:</p>' +
 		        '<ul>' +
@@ -1279,6 +1567,8 @@ var ORKDOC_DATA = {
 		    },
 		    {
 		      id: 'kingdom-events',
+		      audience: 'player',
+		      related: ['events-overview', 'creating-events', 'rsvp-attendance', 'park-schedule'],
 		      title: 'Kingdom Events & Calendar',
 		      body: '<h2>Kingdom Events &amp; Calendar</h2>' +
 		        '<p>The <strong>Events</strong> tab shows all upcoming events across the kingdom, including both kingdom-level events and park-level events.</p>' +
@@ -1309,21 +1599,30 @@ var ORKDOC_DATA = {
 		          '<li><strong>Add to Google Calendar</strong> — opens Google Calendar\'s subscription page with the URL pre-filled</li>' +
 		          '<li><strong>webcal:// link</strong> — for apps that support the webcal protocol (such as Apple Calendar), click to add the feed directly</li>' +
 		        '</ul>' +
-		        '<blockquote><strong>Tip:</strong> When you subscribe to the calendar feed, new events will automatically appear in your personal calendar app as they are added to the ORK.</blockquote>' +
+		        '<blockquote class="orkdoc-callout orkdoc-callout--tip"><strong>Tip:</strong> When you subscribe to the calendar feed, new events will automatically appear in your personal calendar app as they are added to the ORK.</blockquote>' +
 		        '<h3>Calendar Items</h3>' +
 		        '<p>Not everything on the calendar needs a full event page. A <strong>Calendar Item</strong> is a lightweight entry &mdash; a reminder, a deadline, an officer meeting, or a date to save. Items show a <strong>Calendar Item</strong> pill in the list, and clicking one opens its details. Calendar Items do <strong>not</strong> support RSVPs, sign-ins, schedules, attendance, heraldry, pricing, or event authorization lists; use an Amtgard Event for those.</p>' +
-		        '<p>To add one, click <strong>Add Event</strong> and choose <strong>Calendar Item</strong>. Give it a <strong>Name</strong>, a <strong>Start</strong> and <strong>End</strong> (or tick <strong>All day</strong>), an optional <strong>Description</strong>, and a <strong>Color</strong>. From a kingdom, leave <strong>Host Park</strong> blank to make it a kingdom-wide item. Two options limit who sees it:</p>' +
+		        '<p>To add one:</p>' +
+		        '<ol>' +
+		          '<li><strong>Add Event</strong> &mdash; click it in the toolbar and choose <strong>Calendar Item</strong>.</li>' +
+		          '<li><strong>Name</strong>, <strong>Start</strong> and <strong>End</strong> &mdash; fill them in, or tick <strong>All day</strong>. Add an optional <strong>Description</strong> and pick a <strong>Color</strong>.</li>' +
+		          '<li><strong>Host Park</strong> &mdash; from a kingdom, leave it blank to make a kingdom-wide item.</li>' +
+		          '<li><strong>Visibility</strong> &mdash; optionally limit who sees the item with one of the two options below, then save.</li>' +
+		        '</ol>' +
+		        '<p>Two options limit who sees a Calendar Item:</p>' +
 		        '<ul>' +
 		          '<li><strong>Only Display to Officers</strong> &mdash; visible only to ORK admins and people serving as Monarch, Regent, Prime Minister, or Champion of this kingdom or park. Marked with a shield icon.</li>' +
 		          '<li><strong>Only Display to Local Park/Kingdom Players</strong> &mdash; visible only to ORK admins and logged-in players whose home park (or kingdom, for kingdom-level items) matches. Marked with a map-pin icon.</li>' +
 		        '</ul>' +
 		        '<p>When you change a Calendar Item\'s start date, its end date moves by the same amount, so the item keeps its length.</p>' +
 		        '<h3>Creating Events</h3>' +
-		        '<p>Kingdom admins will see an <strong>Add Event</strong> button in the toolbar to create new kingdom-level events, park events (by choosing a Host Park), or Calendar Items. See "Creating Events" for the details.</p>'
+		        '<p>Kingdom admins will see an <strong>Add Event</strong> button in the toolbar to create new kingdom-level events, park events (by choosing a Host Park), or Calendar Items. See <a href="#help/creating-events" class="orkdoc-xref" data-doc="creating-events">Creating Events</a> for the details.</p>'
 		    },
 		    {
 		      id: 'kingdom-admin',
 		      officer: true,
+		      audience: 'officer',
+		      related: ['permissions', 'court-planner', 'reports-overview', 'principalities'],
 		      title: 'Kingdom Administration',
 		      body: '<h2>Kingdom Administration</h2>' +
 		        '<p>Kingdom officers with admin permissions have access to additional management features. These are only visible to authorized users.</p>' +
@@ -1366,7 +1665,7 @@ var ORKDOC_DATA = {
 		        '</ul>' +
 		        '<p>Depending on your permissions, the tab can also include <strong>Surveys</strong>, <strong>Scrolls</strong>, and <strong>Tests</strong> groups and a collapsible <strong>Court Planner</strong> section. Kingdom details, configuration, awards, and park titles are edited from the <strong>Admin</strong> button&rsquo;s Kingdom Administration modal.</p>' +
 		        '<h3>Who Can Move Players</h3>' +
-		        '<p>Moving a player is a <strong>Create</strong>-level power. You can move a player if you hold Create authority over either the park they are leaving or the park they are joining &mdash; directly, or through Create authority over that park\'s kingdom. The move carries the player\'s kingdom with it, so a receiving park\'s Prime Minister can transfer in a player from another kingdom. Edit-level authority is not enough, and the <strong>Move Player</strong> button on a player\'s profile only appears for officers who can actually make the move. Every move is recorded in the Audit Log.</p>' +
+		        '<p>Moving a player is a <strong>Create</strong>-level power. You can move a player if you hold Create authority over either the park they are leaving or the park they are joining &mdash; directly, or through Create authority over that park\'s kingdom. The move carries the player\'s kingdom with it, so a receiving park\'s Prime Minister can transfer in a player from another kingdom. Edit-level authority is not enough, and the <strong>Move Player</strong> button on a player\'s profile only appears for officers who can actually make the move. Every move is recorded in the <a href="#help/audit-log" class="orkdoc-xref" data-doc="audit-log">Audit Log</a>.</p>' +
 		        '<h3>Managing Parks</h3>' +
 		        '<p>On the <strong>Parks</strong> tab, kingdom admins will see:</p>' +
 		        '<ul>' +
@@ -1376,11 +1675,13 @@ var ORKDOC_DATA = {
 		        '<h3>Managing Officers</h3>' +
 		        '<p>Click the <strong>pencil icon</strong> next to Officers in the sidebar to assign or vacate kingdom officer positions. A kingdom\'s officer must be a member of the kingdom <em>or one of its principalities</em> &mdash; the player search in this dialog covers both, and shows each player\'s kingdom and park abbreviations. Members of the parent kingdom cannot be seated in a principality\'s offices, and players from unrelated kingdoms are refused.</p>' +
 		        '<h3>Reports Tab</h3>' +
-		        '<p>The <strong>Reports</strong> tab offers an extensive library of kingdom-wide reports in five groups &mdash; <strong>Players</strong>, <strong>Awards</strong>, <strong>Attendance</strong>, <strong>Other</strong>, and <strong>Find</strong>. See the Reports Overview article for the full list. The <strong>All Time</strong> attendance report asks you to confirm before it starts, because it can take up to a minute to build.</p>' +
-		        '<blockquote><strong>Note:</strong> Some reports are only available to logged-in users. If you see a message about logging in, sign in to your ORK account to access the full report library.</blockquote>'
+		        '<p>The <strong>Reports</strong> tab offers an extensive library of kingdom-wide reports in five groups &mdash; <strong>Players</strong>, <strong>Awards</strong>, <strong>Attendance</strong>, <strong>Other</strong>, and <strong>Find</strong>. See <a href="#help/reports-overview" class="orkdoc-xref" data-doc="reports-overview">Reports Overview</a> for the full list. The <strong>All Time</strong> attendance report asks you to confirm before it starts, because it can take up to a minute to build.</p>' +
+		        '<blockquote class="orkdoc-callout orkdoc-callout--note"><strong>Note:</strong> Some reports are only available to logged-in users. If you see a message about logging in, sign in to your ORK account to access the full report library.</blockquote>'
 		    },
 		    {
 		      id: 'principalities',
+		      audience: 'player',
+		      related: ['kingdom-overview', 'kingdom-parks-map', 'kingdom-admin'],
 		      title: 'Principalities',
 		      body: '<h2>Principalities</h2>' +
 		        '<p>A <strong>principality</strong> is a sub-kingdom that exists within a larger kingdom. Principalities are an intermediate level of organization between individual parks and the full kingdom.</p>' +
@@ -1406,7 +1707,7 @@ var ORKDOC_DATA = {
 		        '<h3>How Principalities Are Created</h3>' +
 		        '<p>Principalities are set up by ORK administrators and cannot be created by kingdom or park officers directly. If your kingdom is forming a new principality, contact your kingdom\'s Monarch or the ORK administrators for assistance.</p>' +
 		        '<p>ORK administrators also see a <strong>Principality Status</strong> panel in a principality\'s Kingdom Administration modal, where they can <strong>Change Sponsor Kingdom</strong> or <strong>Convert to Kingdom</strong>.</p>' +
-		        '<blockquote><strong>Note:</strong> Principality sections only appear on the Parks tab of kingdoms that actually have principalities. If you don\'t see any, the kingdom has no principalities.</blockquote>'
+		        '<blockquote class="orkdoc-callout orkdoc-callout--note"><strong>Note:</strong> Principality sections only appear on the Parks tab of kingdoms that actually have principalities. If you don\'t see any, the kingdom has no principalities.</blockquote>'
 		    }
 		  ]
 		},
@@ -1418,6 +1719,8 @@ var ORKDOC_DATA = {
 		  articles: [
 		    {
 		      id: 'understanding-awards',
+		      audience: 'player',
+		      related: ['viewing-awards', 'award-recommendations', 'custom-titles', 'amtgard-classes'],
 		      title: 'Understanding Awards',
 		      body: '<h2>Understanding Awards</h2>' +
 		        '<p>Awards are one of the core ways Amtgard recognizes achievement, service, and excellence. The ORK tracks every award given to every player, building a permanent record of accomplishments across the game.</p>' +
@@ -1459,11 +1762,13 @@ var ORKDOC_DATA = {
 		        '<h3>Legends (In Memoriam)</h3>' +
 		        '<p>When a member of our community passes away, a kingdom officer can mark them as a <strong>Legend</strong> using the <strong>Legend Status</strong> card on their profile. Their profile becomes a memorial: an <strong>In Memoriam</strong> card shows the year they passed, their photo is softened to sepia, and by default a <strong>Memory Wall</strong> lets friends, family and fellow players leave a few words in remembrance.</p>' +
 		        '<p>A Legend\'s awards, titles, attendance and history stay exactly as they earned them. They can still be recommended for a posthumous award, and they stay on award and title lists with a Legend marker. They no longer appear in attendance searches or current-player lists, and their login is closed. Each kingdom\'s <strong>Hall of Legends</strong> is linked from the ORK home page and the kingdom\'s reports.</p>' +
-		        '<blockquote><strong>Note:</strong> Legend status is only for a player who has passed away in real life &mdash; not for a retired persona or a character. Kingdom officers and ORK admins can remove it with <strong>Remove Legend Status</strong> if it was set in error.</blockquote>' +
-		        '<blockquote><strong>Tip:</strong> The rank number on a ladder award indicates progression. A player with Order of the Rose 5 has been recognized five times for service &mdash; a significant achievement. Reaching the tenth rank is the gateway to Masterhood eligibility.</blockquote>'
+		        '<blockquote class="orkdoc-callout orkdoc-callout--note"><strong>Note:</strong> Legend status is only for a player who has passed away in real life &mdash; not for a retired persona or a character. Kingdom officers and ORK admins can remove it with <strong>Remove Legend Status</strong> if it was set in error.</blockquote>' +
+		        '<blockquote class="orkdoc-callout orkdoc-callout--tip"><strong>Tip:</strong> The rank number on a ladder award indicates progression. A player with Order of the Rose 5 has been recognized five times for service &mdash; a significant achievement. Reaching the tenth rank is the gateway to Masterhood eligibility.</blockquote>'
 		    },
 		    {
 		      id: 'viewing-awards',
+		      audience: 'player',
+		      related: ['understanding-awards', 'print-my-scrolls', 'award-recommendations'],
 		      title: 'Viewing Your Awards',
 		      body: '<h2>Viewing Your Awards</h2>' +
 		        '<p>Every player\'s profile has a complete record of their awards and honors. You can view any player\'s awards by visiting their profile page.</p>' +
@@ -1479,18 +1784,20 @@ var ORKDOC_DATA = {
 		        '<h3>Award Details</h3>' +
 		        '<p>Click the info button (<strong>Award details</strong>) on any award to see more about it: the court it was given at, who conferred it, who made its scroll and regalia, whether its scroll has been printed with the Scrollery, and the recommendations behind it that you are allowed to see.</p>' +
 		        '<h3>Printing Your Scrolls</h3>' +
-		        '<p>On your own profile, the Awards tab has a <strong>Print My Scrolls</strong> button for printing certificates of the awards on your record. See <strong>Print My Scrolls</strong> in the Scrolls section of this help.</p>' +
+		        '<p>On your own profile, the Awards tab has a <strong>Print My Scrolls</strong> button for printing certificates of the awards on your record. See <a href="#help/print-my-scrolls" class="orkdoc-xref" data-doc="print-my-scrolls">Print My Scrolls</a>.</p>' +
 		        '<h3>Titles Tab</h3>' +
 		        '<p>Title-type awards (such as Lord, Baroness, Duke, or Knight) and Masterhoods (such as Warlord or Battlemaster) appear under a separate <strong>Titles</strong> tab. This gives a quick view of a player\'s peerage and noble standing.</p>' +
 		        '<h3>Class Levels</h3>' +
 		        '<p>The <strong>Class Levels</strong> section shows which Amtgard classes a player has earned credits in, along with their level in each class. Players who reach the highest level in a class are recognized as a <strong>Master</strong> or <strong>Paragon</strong> of that class.</p>' +
 		        '<h3>Knighthood Indicator</h3>' +
 		        '<p>Players who hold a knighthood (Knight of the Flame, Crown, Serpent, Sword, or Battle) will see a special belt icon displayed on their profile hero section, making their knightly status immediately visible.</p>' +
-		        '<blockquote><strong>Tip:</strong> If you believe an award is missing from your profile, contact your park or kingdom officers. They can verify the record and add any missing entries.</blockquote>'
+		        '<blockquote class="orkdoc-callout orkdoc-callout--tip"><strong>Tip:</strong> If you believe an award is missing from your profile, contact your park or kingdom officers. They can verify the record and add any missing entries.</blockquote>'
 		    },
 		    {
 		      id: 'giving-awards',
 		      officer: true,
+		      audience: 'officer',
+		      related: ['court-planner', 'award-recommendations', 'officer-scroll-printing', 'custom-titles'],
 		      title: 'Giving Awards',
 		      body: '<h2>Giving Awards</h2>' +
 		        '<p>Officers with the appropriate authority can give awards to players through the ORK. This is typically done by Monarchs, Regents, and other kingdom or park leaders.</p>' +
@@ -1518,20 +1825,26 @@ var ORKDOC_DATA = {
 		        '</ul>' +
 		        '<p>After a successful submission, you will see a confirmation message and the form will reset for the next entry. If the award is one the Scrollery can print, a print button appears in the window\'s footer so you can print its scroll right away.</p>' +
 		        '<h3>Public Comments &amp; Internal Notes</h3>' +
-		        '<p>Awards given through the <strong>Court Planner</strong> carry two kinds of text, kept visibly apart so private notes are never published by mistake:</p>' +
+		        '<p>Awards given through the <a href="#help/court-planner" class="orkdoc-xref" data-doc="court-planner">Court Planner</a> carry two kinds of text, kept visibly apart so private notes are never published by mistake:</p>' +
 		        '<ul>' +
 		        '<li><strong>Public Comment</strong> (green box, megaphone icon) &mdash; the citation, published on the public Court Report.</li>' +
 		        '<li><strong>Internal Notes</strong> (yellow box, eye-slash icon) &mdash; private notes for the monarchy, never published.</li>' +
 		        '</ul>' +
 		        '<p>Once the court is complete, officers who could manage that court can still find its internal note in the award\'s <strong>Award details</strong> on the player\'s profile, under <strong>Officer Only</strong> (&ldquo;Internal Notes from Court Plan&rdquo;). The recipient never sees it. A <strong>Monarchy Only</strong> recommendation\'s reason is never printed or published.</p>' +
-		        '<blockquote><strong>Note:</strong> You must be logged in and have officer-level authority for the relevant kingdom or park to give awards.</blockquote>' +
+		        '<blockquote class="orkdoc-callout orkdoc-callout--note"><strong>Note:</strong> You must be logged in and have officer-level authority for the relevant kingdom or park to give awards.</blockquote>' +
 		        '<h3>Revoking &amp; Reactivating</h3>' +
 		        '<p>Officers can revoke an award or title that was granted in error using the revoke (ban) button on the entry. Revoked entries don\'t disappear &mdash; they move into a <strong>Revoked Awards</strong> or <strong>Revoked Titles</strong> section on the player\'s profile, where you can see when each was revoked and by whom.</p>' +
-		        '<p>If a revocation was a mistake, an officer can put it back. In the Revoked section, click <strong>Reactivate</strong> next to the entry to restore it to the player\'s active awards or titles.</p>' +
-		        '<blockquote><strong>Note:</strong> Revoke and Reactivate require officer-level authority for the relevant kingdom or park.</blockquote>'
+		        '<p>If a revocation was a mistake, an officer can put it back:</p>' +
+		        '<ol>' +
+		        '<li><strong>Revoked Awards</strong> or <strong>Revoked Titles</strong> &mdash; find the entry in that section of the player\'s profile.</li>' +
+		        '<li><strong>Reactivate</strong> &mdash; click it next to the entry to restore it to the player\'s active awards or titles.</li>' +
+		        '</ol>' +
+		        '<blockquote class="orkdoc-callout orkdoc-callout--note"><strong>Note:</strong> Revoke and Reactivate require officer-level authority for the relevant kingdom or park.</blockquote>'
 		    },
 		    {
 		      id: 'award-recommendations',
+		      audience: 'player',
+		      related: ['recommendations-manager', 'giving-awards', 'court-planner'],
 		      title: 'Award Recommendations',
 		      body: '<h2>Award Recommendations</h2>' +
 		        '<p>Any logged-in player can recommend another player for an award. Recommendations let the community highlight outstanding contributions and bring them to the attention of officers who can grant awards.</p>' +
@@ -1575,14 +1888,21 @@ var ORKDOC_DATA = {
 		        '<li><strong>Delete</strong> &mdash; Remove the recommendation if it is not appropriate or has already been addressed.</li>' +
 		        '</ul>' +
 		        '<p>The original recommender and the player being recommended can also delete a recommendation.</p>' +
-		        '<p>To work the whole queue at once &mdash; grant, add to a court, pass down to a park, snooze until the next monarchy, or dismiss &mdash; click <strong>Manage Recs</strong> on the kingdom or park Recommendations tab. See <strong>Recommendations Manager</strong> in this section. Officers see a <strong>snoozed</strong> marker on recommendations set aside until the next monarchy; other players see those as ordinary rows. On a park page, recommendations the kingdom has passed down appear under <strong>Delegated by the Kingdom</strong>.</p>' +
+		        '<p>To work the whole queue at once &mdash; grant, add to a court, pass down to a park, snooze until the next monarchy, or dismiss &mdash; click <strong>Manage Recs</strong> on the kingdom or park Recommendations tab. See <a href="#help/recommendations-manager" class="orkdoc-xref" data-doc="recommendations-manager">Recommendations Manager</a>. Officers see a <strong>snoozed</strong> marker on recommendations set aside until the next monarchy; other players see those as ordinary rows. On a park page, recommendations the kingdom has passed down appear under <strong>Delegated by the Kingdom</strong>.</p>' +
 		        '<h3>Deleted Recommendations</h3>' +
-		        '<p>On the Kingdom and Park recommendation lists, officers will find a <strong>Show Deleted Recommendations</strong> panel below the main list. Expanding it reveals recommendations that were removed, including when each was deleted and by whom, and you can search the list by player, award, notes, or actor. If something was deleted in error, use <strong>Restore</strong> to return it to the active list.</p>' +
-		        '<blockquote><strong>Tip:</strong> When writing a recommendation reason &mdash; or a supporting note when you second one &mdash; include specific examples such as events attended, projects completed, or contributions made. This helps officers make informed decisions.</blockquote>'
+		        '<p>Officers can bring back a recommendation that was deleted in error from the Kingdom and Park recommendation lists:</p>' +
+		        '<ol>' +
+		        '<li><strong>Show Deleted Recommendations</strong> &mdash; expand this panel below the main list. It shows recommendations that were removed, including when each was deleted and by whom.</li>' +
+		        '<li><strong>Search</strong> &mdash; narrow the list by player, award, notes, or actor.</li>' +
+		        '<li><strong>Restore</strong> &mdash; click it on the entry to return it to the active list.</li>' +
+		        '</ol>' +
+		        '<blockquote class="orkdoc-callout orkdoc-callout--tip"><strong>Tip:</strong> When writing a recommendation reason &mdash; or a supporting note when you second one &mdash; include specific examples such as events attended, projects completed, or contributions made. This helps officers make informed decisions.</blockquote>'
 		    },
 		    {
 		      id: 'custom-titles',
 		      officer: true,
+		      audience: 'officer',
+		      related: ['understanding-awards', 'giving-awards', 'viewing-awards'],
 		      title: 'Custom Titles',
 		      body: '<h2>Custom Titles</h2>' +
 		        '<p>A <strong>Custom Title</strong> is a title your kingdom defines for itself, beyond the standard awards and peerages built into the ORK. Custom Titles let a kingdom honor its own local traditions &mdash; a special order, a ceremonial rank, or a name unique to your realm &mdash; while still keeping everything on a player\'s profile.</p>' +
@@ -1598,11 +1918,14 @@ var ORKDOC_DATA = {
 		        '<p>On a player\'s profile, an aliased Custom Title shows an &ldquo;aka&rdquo; line beneath it naming the standard award it stands in for, so everyone can see both the local name and what it equates to. If a Custom Title is aliased to a Knight peerage, the player also receives the matching belt treatment, exactly as if they held the standard knighthood.</p>' +
 		        '<h3>Turning a Custom Award into a Custom Title</h3>' +
 		        '<p>Officers can reconcile an existing entry when editing it. In the edit-award window, a <strong>Type</strong> choice lets you switch a custom entry between <strong>Custom Award</strong> and <strong>Custom Title</strong>. Choosing Custom Title reveals the <strong>Alias of</strong> dropdown so you can link it to a standard peerage or award at the same time. This is handy for cleaning up older records so a long-standing local honor finally counts the way it should.</p>' +
-		        '<blockquote><strong>Tip:</strong> Reach for an alias whenever a local title is meant to be the &ldquo;same thing&rdquo; as a standard one &mdash; that\'s what keeps belts, peerage counts, and reports accurate. Use an unaliased Custom Title for purely ceremonial names that shouldn\'t affect any of that.</blockquote>'
+		        '<blockquote class="orkdoc-callout orkdoc-callout--tip"><strong>Tip:</strong> Reach for an alias whenever a local title is meant to be the &ldquo;same thing&rdquo; as a standard one &mdash; that\'s what keeps belts, peerage counts, and reports accurate. Use an unaliased Custom Title for purely ceremonial names that shouldn\'t affect any of that.</blockquote>'
 		    },
 		    {
 		      id: 'court-planner',
 		      officer: true,
+		      audience: 'officer',
+		      since: '3.5.6',
+		      related: ['smart-court', 'recommendations-manager', 'officer-scroll-printing', 'giving-awards'],
 		      title: 'Court Planner',
 		      body: '<h2>Court Planner</h2>' +
 		        '<p>The <strong>Court Planner</strong> lets Monarchs, Regents, Prime Ministers and kingdom or park editors plan a court before it is held, run it live or from paper, and then write every grant to players\' records in one step. A court moves through three stages: <strong>Draft</strong>, <strong>Published</strong> and <strong>Complete</strong>.</p>' +
@@ -1647,21 +1970,29 @@ var ORKDOC_DATA = {
 		        '</ul>' +
 		        '<p>The court warns you if the plan has changed since the packet was printed.</p>' +
 		        '<h3>Printing Scrollery Scrolls from the Planner</h3>' +
-		        '<p>Set a line\'s scroll status to <strong>Scrollery Print</strong>, then click <strong>Print Scrollery scrolls</strong> to print all of those scrolls together in running order. The planner checks every line first, carries each line\'s Public Comment onto its scroll as the citation, and offers to mark the scrolls Complete afterwards. See the <strong>Scrolls</strong> section of this help for more about the Scrollery.</p>' +
+		        '<p>Set a line\'s scroll status to <strong>Scrollery Print</strong>, then click <strong>Print Scrollery scrolls</strong> to print all of those scrolls together in running order. The planner checks every line first, carries each line\'s Public Comment onto its scroll as the citation, and offers to mark the scrolls Complete afterwards. See <a href="#help/scrollery" class="orkdoc-xref" data-doc="scrollery">The Scrollery</a> for more.</p>' +
 		        '<h3>Record Court &amp; Complete Court</h3>' +
-		        '<p>If you worked from paper, open <strong>Record Court</strong> afterwards and enter what happened. <strong>Mark all remaining Given</strong> records every line still outstanding in one click.</p>' +
+		        '<p>After the court is held:</p>' +
+		        '<ol>' +
+		        '<li><strong>Record Court</strong> &mdash; if you worked from paper, open it and enter what happened to each line.</li>' +
+		        '<li><strong>Mark all remaining Given</strong> &mdash; optionally record every line still outstanding in one click.</li>' +
+		        '<li><strong>Complete Court</strong> &mdash; press it to write the grants to players\' records.</li>' +
+		        '</ol>' +
 		        '<p><strong>Nothing reaches a player\'s record until you press Complete Court.</strong> Completing writes the grants to the player registry, links any recommendations to the awards they produced, and publishes the court on the public <strong>Court Report</strong> under Reports on the kingdom and park pages. If nothing has been recorded yet, the Complete Court window says so and offers <strong>Record Court first</strong>.</p>' +
-		        '<blockquote><strong>Note:</strong> Completing is final. A complete court cannot be reopened, edited or re-recorded, and a grant written to the registry can only be corrected by revoking the award on the player\'s record. Resolve anything questionable first.</blockquote>'
+		        '<blockquote class="orkdoc-callout orkdoc-callout--warning"><strong>Warning:</strong> Completing is final. A complete court cannot be reopened, edited or re-recorded, and a grant written to the registry can only be corrected by revoking the award on the player\'s record. Resolve anything questionable first.</blockquote>'
 		    },
 		    {
 		      id: 'smart-court',
 		      officer: true,
+		      audience: 'officer',
+		      since: '3.5.6',
+		      related: ['court-planner', 'recommendations-manager', 'award-recommendations'],
 		      title: 'Smart Court & the Ladder Award Grid',
 		      body: '<h2>Smart Court &amp; the Ladder Award Grid</h2>' +
 		        '<p>The <strong>Ladder Award Grid</strong> report shows every active player\'s rank in each ladder award at a glance. It is listed under Reports on kingdom and park pages, and includes <strong>Last Award</strong> and <strong>Last Sign-in</strong> columns (also in its CSV export). A <strong>New Players</strong> box lists players without ladder awards who have signed in at least twice in the past 90 days.</p>' +
 		        '<p>The grid includes your kingdom\'s own ladder awards as well as the standard orders. A principality\'s grid also includes the ladder awards of its parent kingdom, so a rank earned under either is shown on one ladder.</p>' +
 		        '<h3>Opening Smart Court</h3>' +
-		        '<p>Officers who can plan courts can turn the grid into a court builder. Either click the <strong>Smart Court</strong> button on the Ladder Award Grid, or click <strong>Plan Court from Smart Grid</strong> in the Court Planner section of the <strong>Admin Tasks</strong> tab.</p>' +
+		        '<p>Officers who can plan courts can turn the grid into a court builder. Either click the <strong>Smart Court</strong> button on the Ladder Award Grid, or click <strong>Plan Court from Smart Grid</strong> in the <a href="#help/court-planner" class="orkdoc-xref" data-doc="court-planner">Court Planner</a> section of the <strong>Admin Tasks</strong> tab.</p>' +
 		        '<h3>Building a Court on the Grid</h3>' +
 		        '<ul>' +
 		        '<li>Click a player\'s cell to step them up one rank in that ladder. A <strong>+</strong> count shows how many ranks you have added. Matching recommendations are carried onto the court automatically.</li>' +
@@ -1672,14 +2003,21 @@ var ORKDOC_DATA = {
 		        '<h3>Ladder Limit Assist</h3>' +
 		        '<p>If your park or region cannot give awards above a certain rank, choose that limit in <strong>Ladder Limit Assist</strong>. Cells at or above the limit are grayed out and any award above it is flagged in red. It is a guide only and never blocks you. Suspended players are hidden while Smart Court is on.</p>' +
 		        '<h3>Saving to a Court</h3>' +
-		        '<p>Click <strong>Save to Court</strong>, then choose <strong>Start a new court</strong> (name, date, an optional linked event, and whether it will be <strong>Run at Court</strong> or a <strong>Lock as Plan</strong> court) or <strong>Add to an existing court</strong>. The court then opens in the Court Planner for ordering, notes and printing.</p>' +
+		        '<ol>' +
+		        '<li><strong>Save to Court</strong> &mdash; click it once your ranks are marked on the grid.</li>' +
+		        '<li><strong>Start a new court</strong> (name, date, an optional linked event, and whether it will be <strong>Run at Court</strong> or a <strong>Lock as Plan</strong> court) or <strong>Add to an existing court</strong> &mdash; choose one.</li>' +
+		        '<li>The court opens in the <a href="#help/court-planner" class="orkdoc-xref" data-doc="court-planner">Court Planner</a> for ordering, notes and printing.</li>' +
+		        '</ol>' +
 		        '<h3>Awards Planned on Future Courts</h3>' +
 		        '<p>When you view another player\'s profile, an <strong>Awards Planned on Future Courts</strong> card lists any awards planned for them on courts you manage. It helps avoid planning the same award twice. Players never see this card on their own profile, so a planned award stays a surprise.</p>' +
-		        '<blockquote><strong>Tip:</strong> Smart Court is a fast way to catch players who are overdue for recognition. Turn it on before a coronation or midreign and sweep the grid for hourglasses and R markers.</blockquote>'
+		        '<blockquote class="orkdoc-callout orkdoc-callout--tip"><strong>Tip:</strong> Smart Court is a fast way to catch players who are overdue for recognition. Turn it on before a coronation or midreign and sweep the grid for hourglasses and R markers.</blockquote>'
 		    },
 		    {
 		      id: 'recommendations-manager',
 		      officer: true,
+		      audience: 'officer',
+		      since: '3.5.6',
+		      related: ['award-recommendations', 'court-planner', 'giving-awards'],
 		      title: 'Recommendations Manager',
 		      body: '<h2>Recommendations Manager</h2>' +
 		        '<p>The <strong>Recommendations Manager</strong> lets officers work through a kingdom\'s or park\'s whole recommendation queue on one page. Click <strong>Manage Recs</strong> on the <strong>Recommendations</strong> tab of your kingdom or park page to open it.</p>' +
@@ -1695,12 +2033,12 @@ var ORKDOC_DATA = {
 		        '<p>From any row, or for several selected rows at once:</p>' +
 		        '<ul>' +
 		        '<li><strong>Grant</strong> &mdash; opens <strong>Grant Award</strong> pre-filled from the recommendation, including its rank. A recommendation closed by a grant is recorded as granted and linked to its award, so it cannot be granted twice.</li>' +
-		        '<li><strong>Add to Court</strong> &mdash; puts the award on a court in the Court Planner.</li>' +
+		        '<li><strong>Add to Court</strong> &mdash; puts the award on a court in the <a href="#help/court-planner" class="orkdoc-xref" data-doc="court-planner">Court Planner</a>.</li>' +
 		        '<li><strong>Pass down</strong> &mdash; (kingdom level) for an award higher than the park would normally give, this grants the recipient\'s park authority to award it at this level. The recommendation appears on the park\'s Recommendations tab under <strong>Delegated by the Kingdom</strong>, and the park\'s officers are notified.</li>' +
 		        '<li><strong>Snooze</strong> &mdash; <strong>Snooze to Next Monarchy</strong> sets the recommendation aside until the Monarch or Regent at this level changes. <strong>Unsnooze</strong> returns it to the active list early. Only officers who can manage recommendations see that a recommendation is snoozed; everyone else sees a plain row.</li>' +
 		        '<li><strong>Dismiss</strong> &mdash; for an award already given or one you have no plans to give. Dismissed recommendations are kept, and can be found and restored later.</li>' +
 		        '</ul>' +
-		        '<blockquote><strong>Note:</strong> Officers with Edit authority (such as a Champion or Guildmaster of Reeves) can open the manager, but closing a recommendation &mdash; Grant, Dismiss or Restore &mdash; requires Create authority (Monarch, Regent or Prime Minister). For other officers those buttons are shown locked, with the reason in the tooltip.</blockquote>'
+		        '<blockquote class="orkdoc-callout orkdoc-callout--note"><strong>Note:</strong> Officers with Edit authority (such as a Champion or Guildmaster of Reeves) can open the manager, but closing a recommendation &mdash; Grant, Dismiss or Restore &mdash; requires Create authority (Monarch, Regent or Prime Minister). For other officers those buttons are shown locked, with the reason in the tooltip.</blockquote>'
 		    }
 		  ]
 		},
@@ -1712,6 +2050,9 @@ var ORKDOC_DATA = {
 		  articles: [
 		    {
 		      id: 'scrollery',
+		      audience: 'player',
+		      since: '3.5.8',
+		      related: ['print-my-scrolls', 'officer-scroll-printing', 'scrollery-credits'],
 		      title: 'The Scrollery',
 		      body: '<h2>The Scrollery</h2>' +
 		        '<p>The <strong>Scrollery</strong> prints award scrolls (certificates) straight from the award record. The recipient, rank, date, giver and issuing park all come from the award itself, so nothing is typed twice. Open <strong>Scrollery: Digital Scroll Builder</strong> under <strong>Reports and Utilities</strong> on the ORK home page (you must be logged in).</p>' +
@@ -1724,18 +2065,21 @@ var ORKDOC_DATA = {
 		        '<h3>The Landing Page</h3>' +
 		        '<p>Every logged-in player sees <strong>Print My Scrolls</strong>. Officers who may issue scrolls also see <strong>Print a Scroll</strong> and <strong>Print Scrolls in Bulk</strong>; if you hold office in more than one kingdom or park, choose which one to <strong>Issue for</strong>, since the issuing body\'s name and heraldry print on the scroll. ORK Admins get a search box to open the Scrollery for any kingdom or park.</p>' +
 		        '<h3>Designing a Scroll</h3>' +
-		        '<p>The <strong>Print a Scroll</strong> page reads top to bottom like the certificate:</p>' +
-		        '<ul>' +
-		        '<li><strong>Award</strong> &mdash; the recipient and the award being honored.</li>' +
+		        '<p>The <strong>Print a Scroll</strong> page reads top to bottom like the certificate. Work down it in order:</p>' +
+		        '<ol>' +
+		        '<li><strong>Award</strong> &mdash; choose the recipient and the award being honored.</li>' +
 		        '<li><strong>Customize Design</strong> &mdash; heraldry (kingdom, park or recipient) and layout, recoloring the knot border or ribbon, plain paper instead of parchment for some designs, and for Custom Awards and Titles a composed scroll of backgrounds, borders and rank symbols.</li>' +
 		        '<li><strong>Wording</strong> &mdash; the lettering <strong>Hand</strong> (each order has a default, or pick another), the flavor text and the citation. Flavor text uses the recipient\'s pronouns, which officers can override.</li>' +
 		        '<li><strong>Signature Line</strong> &mdash; sign in a script hand, or upload a transparent PNG of a real signature. An uploaded signature stays in your browser and is never sent to the ORK.</li>' +
-		        '</ul>' +
-		        '<p>Printing opens a preview first &mdash; nothing reaches the printer until you choose Print there.</p>' +
-		        '<blockquote><strong>Note:</strong> Scrolls print the recipient\'s <strong>current</strong> persona name. An award record keeps no persona of its own, so reprinting an old grant letters the name the player goes by today.</blockquote>'
+		        '<li><strong>Print</strong> &mdash; opens a preview first; nothing reaches the printer until you choose Print there.</li>' +
+		        '</ol>' +
+		        '<blockquote class="orkdoc-callout orkdoc-callout--note"><strong>Note:</strong> Scrolls print the recipient\'s <strong>current</strong> persona name. An award record keeps no persona of its own, so reprinting an old grant letters the name the player goes by today.</blockquote>'
 		    },
 		    {
 		      id: 'print-my-scrolls',
+		      audience: 'player',
+		      since: '3.5.8',
+		      related: ['scrollery', 'viewing-awards', 'officer-scroll-printing'],
 		      title: 'Print My Scrolls',
 		      body: '<h2>Print My Scrolls</h2>' +
 		        '<p>Any player can print scrolls for awards on their own record. Click <strong>Print My Scrolls</strong> on the Awards tab of your own profile, or open the Scrollery and choose <strong>My Scrolls</strong>.</p>' +
@@ -1748,11 +2092,14 @@ var ORKDOC_DATA = {
 		        '<p>Large selections open in batches, one tab each, because browsers stop drawing full-page scrolls past a couple of dozen at a time.</p>' +
 		        '<h3>Why Some Awards Don\'t Appear</h3>' +
 		        '<p>The list shows only the awards the Scrollery can draw: the ladder orders and your kingdom\'s Custom Awards and Custom Titles. Knighthoods, masterhoods, paragons, associate titles and noble titles are left to your kingdom\'s scribes on purpose, and offices are not printed at all. If one of those is missing, that is the reason &mdash; not a fault.</p>' +
-		        '<blockquote><strong>Tip:</strong> Your scroll prints your current persona name, even for an award you received years ago under a different name.</blockquote>'
+		        '<blockquote class="orkdoc-callout orkdoc-callout--tip"><strong>Tip:</strong> Your scroll prints your current persona name, even for an award you received years ago under a different name.</blockquote>'
 		    },
 		    {
 		      id: 'officer-scroll-printing',
 		      officer: true,
+		      audience: 'officer',
+		      since: '3.5.8',
+		      related: ['scrollery', 'court-planner', 'giving-awards'],
 		      title: 'Printing Scrolls as an Officer',
 		      body: '<h2>Printing Scrolls as an Officer</h2>' +
 		        '<p>Officers who may issue awards for a kingdom or park can print scrolls for the awards it grants &mdash; one at a time or a whole event at once.</p>' +
@@ -1772,10 +2119,13 @@ var ORKDOC_DATA = {
 		        '</ol>' +
 		        '<p>Only awards granted by your kingdom or park are listed &mdash; at a shared event, another group\'s awards are not included. A single print run is limited to <strong>200 scrolls</strong>; larger results come a page at a time with a link to the next. Runs open in batches of 25, one tab each, with a link per batch in case your browser blocks a pop-up.</p>' +
 		        '<h3>Scrolls from the Court Planner</h3>' +
-		        '<p>In the Court Planner, set a line\'s scroll status to <strong>Scrollery Print</strong> and use <strong>Print Scrollery scrolls</strong> to print the whole court in running order, with each line\'s citation. See <strong>Court Planner</strong> in the Awards &amp; Honors section.</p>'
+		        '<p>In the Court Planner, set a line\'s scroll status to <strong>Scrollery Print</strong> and use <strong>Print Scrollery scrolls</strong> to print the whole court in running order, with each line\'s citation. See <a href="#help/court-planner" class="orkdoc-xref" data-doc="court-planner">Court Planner</a>.</p>'
 		    },
 		    {
 		      id: 'scrollery-credits',
+		      audience: 'player',
+		      since: '3.5.8',
+		      related: ['scrollery', 'print-my-scrolls'],
 		      title: 'Scrollery Credits',
 		      body: '<h2>Scrollery Credits</h2>' +
 		        '<p>The Scrollery began as the <strong>Arcanyst Scroll Generator</strong>, originally created, along with its initial artwork, by <strong>Valory Fox</strong> (aka Ash). Its flavor text is credited in Arcanyst to <strong>Kisa</strong> (Shelly Alexandra).</p>' +
@@ -1791,7 +2141,9 @@ var ORKDOC_DATA = {
 		    {
 		      id: 'events-overview',
 		      title: 'Events Overview',
-		      body: '<h2>Events Overview</h2>' +
+		      audience: 'player',
+		      related: ['rsvp-attendance', 'event-schedule-board', 'kingdom-events', 'park-events-players'],
+		      body:'<h2>Events Overview</h2>' +
 		        '<p>Events are organized gatherings in Amtgard, ranging from local park activities to large kingdom-wide campouts and wars. The ORK serves as the central calendar and record for all events.</p>' +
 		        '<h3>Event Types</h3>' +
 		        '<p>Events are organized by the level of group hosting them:</p>' +
@@ -1817,7 +2169,7 @@ var ORKDOC_DATA = {
 		        '<p>Every event page is a planning workspace organized into tabs:</p>' +
 		        '<ul>' +
 		        '<li><strong>Details</strong> &mdash; the description, the <strong>Admission &amp; Fees</strong> card (with a ticket button such as <strong>Buy Tickets</strong> when the organizers have added one), and any <strong>Links</strong></li>' +
-		        '<li><strong>Schedule</strong> &mdash; everything happening at the event, shown as a <strong>Board</strong> or a <strong>List</strong> (see "The Event Schedule Board")</li>' +
+		        '<li><strong>Schedule</strong> &mdash; everything happening at the event, shown as a <strong>Board</strong> or a <strong>List</strong> (see <a href="#help/event-schedule-board" class="orkdoc-xref" data-doc="event-schedule-board">The Event Schedule Board</a>)</li>' +
 		        '<li><strong>Feast</strong> &mdash; meals with their menus, costs, dietary notes, and allergens</li>' +
 		        '<li><strong>Attendance</strong> &mdash; who has signed in to the event</li>' +
 		        '<li><strong>RSVPs</strong> &mdash; how many players are Going or Interested</li>' +
@@ -1829,23 +2181,33 @@ var ORKDOC_DATA = {
 		        '<p>You can find events listed on kingdom and park profile pages under the <strong>Events</strong> tab, as a list, a calendar, or a map. Clicking an event on the calendar opens a quick-look popup with its dates, host park, description, and RSVP buttons; click <strong>See Full Details</strong> to open the full event page. On the kingdom Events tab, a crown icon shows when the Kingdom Monarch or Regent has RSVP\'d to an event.</p>' +
 		        '<h3>Sharing an Event</h3>' +
 		        '<p>On an event\'s detail page, click the <strong>Share</strong> button to copy a direct link to the event to your clipboard. You can then paste it into a message, email, or social media post so others can find the event quickly.</p>' +
-		        '<blockquote><strong>Tip:</strong> Check your kingdom\'s event listings regularly to stay up to date on upcoming gatherings in your area.</blockquote>'
+		        '<blockquote class="orkdoc-callout orkdoc-callout--tip"><strong>Tip:</strong> Check your kingdom\'s event listings regularly to stay up to date on upcoming gatherings in your area.</blockquote>'
 		    },
 		    {
 		      id: 'creating-events',
 		      officer: true,
 		      title: 'Creating Events',
+		      audience: 'officer',
+		      related: ['event-planning', 'event-schedule-board', 'event-signin-links', 'kingdom-events'],
 		      body: '<h2>Creating Events</h2>' +
 		        '<p>Officers with event management authority can create new events in the ORK. This is typically available to kingdom and park officers.</p>' +
 		        '<h3>Creating a New Event</h3>' +
-		        '<p>Click the <strong>Add Event</strong> button on a kingdom or park\'s Events tab. The window that opens first asks what you are adding:</p>' +
+		        '<ol>' +
+		        '<li><strong>Add Event</strong> &mdash; click it on a kingdom or park\'s Events tab. The window that opens first asks what you are adding:' +
 		        '<ul>' +
 		        '<li><strong>Amtgard Event</strong> &mdash; a full event with its own page, RSVPs, sign-ins, schedule, staff, and feast.</li>' +
-		        '<li><strong>Calendar Item</strong> &mdash; a lightweight calendar entry (see "Kingdom Events &amp; Calendar").</li>' +
-		        '</ul>' +
-		        '<p>For an Amtgard Event, give it a <strong>Name</strong> and its dates. From a kingdom, the <strong>Host Park</strong> is optional &mdash; leave it blank for a kingdom-level event.</p>' +
+		        '<li><strong>Calendar Item</strong> &mdash; a lightweight calendar entry (see <a href="#help/kingdom-events" class="orkdoc-xref" data-doc="kingdom-events">Kingdom Events &amp; Calendar</a>).</li>' +
+		        '</ul></li>' +
+		        '<li><strong>Name</strong> and dates &mdash; for an Amtgard Event, give it a name and its start and end dates.</li>' +
+		        '<li><strong>Host Park</strong> &mdash; from a kingdom, this is optional; leave it blank for a kingdom-level event.</li>' +
+		        '</ol>' +
 		        '<h3>Copy From a Past Event</h3>' +
-		        '<p>Running the same event again? Open <strong>Copy from past event</strong>, pick the source event, and tick what to bring along: <strong>Event Details</strong> (description, address, fees, links), <strong>Schedule</strong>, <strong>Staff</strong>, <strong>Feast</strong>, and <strong>Banner</strong>. Use <strong>Select all</strong> to take everything. Banned or deactivated staff are skipped.</p>' +
+		        '<p>Running the same event again?</p>' +
+		        '<ol>' +
+		        '<li><strong>Copy from past event</strong> &mdash; open it and pick the source event.</li>' +
+		        '<li>Tick what to bring along: <strong>Event Details</strong> (description, address, fees, links), <strong>Schedule</strong>, <strong>Staff</strong>, <strong>Feast</strong>, and <strong>Banner</strong>. Use <strong>Select all</strong> to take everything.</li>' +
+		        '</ol>' +
+		        '<p>Banned or deactivated staff are skipped.</p>' +
 		        '<h3>Filling In the Details</h3>' +
 		        '<p>On the event page, click <strong>Edit Details</strong> to open the <strong>Edit Event Details</strong> window. It is organized into sections:</p>' +
 		        '<ul>' +
@@ -1859,13 +2221,15 @@ var ORKDOC_DATA = {
 		        '<h3>Draft Events</h3>' +
 		        '<p>An event in <strong>Draft</strong> is hidden from members and carries a DRAFT pill in the Events list. Click <strong>Publish</strong> on the event page to make it visible.</p>' +
 		        '<h3>Planning the Rest</h3>' +
-		        '<p>Once the event exists, build out its schedule, staff, and feast from the event page tabs. See "Event Planning: Schedule, Staff &amp; Feast", "The Event Schedule Board", and "Event Sign-In Links &amp; QR Codes".</p>' +
-		        '<blockquote><strong>Note:</strong> You must be logged in with appropriate officer authority to create events. Event Staff with the manage capability can also edit an event\'s details. If you do not see the creation option, contact your kingdom or park officers.</blockquote>'
+		        '<p>Once the event exists, build out its schedule, staff, and feast from the event page tabs. See <a href="#help/event-planning" class="orkdoc-xref" data-doc="event-planning">Event Planning: Schedule, Staff &amp; Feast</a>, <a href="#help/event-schedule-board" class="orkdoc-xref" data-doc="event-schedule-board">The Event Schedule Board</a>, and <a href="#help/event-signin-links" class="orkdoc-xref" data-doc="event-signin-links">Event Sign-In Links &amp; QR Codes</a>.</p>' +
+		        '<blockquote class="orkdoc-callout orkdoc-callout--note"><strong>Note:</strong> You must be logged in with appropriate officer authority to create events. Event Staff with the manage capability can also edit an event\'s details. If you do not see the creation option, contact your kingdom or park officers.</blockquote>'
 		    },
 		    {
 		      id: 'rsvp-attendance',
 		      title: 'RSVP & Event Attendance',
-		      body: '<h2>RSVP & Event Attendance</h2>' +
+		      audience: 'player',
+		      related: ['events-overview', 'event-signin-links', 'how-attendance-works', 'event-planning'],
+		      body:'<h2>RSVP & Event Attendance</h2>' +
 		        '<p>The ORK allows players to indicate their plans for upcoming events and tracks actual attendance for events that have occurred.</p>' +
 		        '<h3>RSVPing to Events</h3>' +
 		        '<p>When viewing an event with upcoming dates, logged-in players can RSVP to indicate their plans:</p>' +
@@ -1873,7 +2237,11 @@ var ORKDOC_DATA = {
 		        '<li><strong>Going</strong> &mdash; You plan to attend the event.</li>' +
 		        '<li><strong>Interested</strong> &mdash; You are considering attending but have not committed.</li>' +
 		        '</ul>' +
-		        '<p>To RSVP, click the RSVP button on the event\'s date entry. You can change or remove your RSVP at any time by clicking the button again &mdash; it toggles on and off. You can also RSVP straight from the Events list on a kingdom or park page, or from the quick-look popup that opens when you click an event on the calendar.</p>' +
+		        '<ol>' +
+		        '<li><strong>RSVP</strong> &mdash; click the button on the event\'s date entry.</li>' +
+		        '<li><strong>Going</strong> or <strong>Interested</strong> &mdash; pick the one that fits your plans.</li>' +
+		        '</ol>' +
+		        '<p>You can change or remove your RSVP at any time by clicking the button again &mdash; it toggles on and off. You can also RSVP straight from the Events list on a kingdom or park page, or from the quick-look popup that opens when you click an event on the calendar.</p>' +
 		        '<h3>Your RSVPs</h3>' +
 		        '<p>Events you have RSVP\'d to are listed on your <strong>My Amtgard</strong> dashboard and in the <strong>Event RSVPs</strong> card on your profile. An event stays on that list until its last day is over, not just until it starts, so on the day you can use it to jump straight to the event you are standing at.</p>' +
 		        '<h3>RSVP Counts</h3>' +
@@ -1888,17 +2256,20 @@ var ORKDOC_DATA = {
 		        '</ul>' +
 		        '<p>Set the <strong>Sign-in Credits</strong> box in the column header before you start; quick check-ins use that number. Checked-in players show <strong>Checked In</strong>.</p>' +
 		        '<h3>Recording Event Attendance</h3>' +
-		        '<p>Event attendance is separate from RSVPs. People with attendance authority for the event can record who actually attended and what class they played on the <strong>Attendance</strong> tab, using the <strong>Add Attendance</strong> form (Player, Class, Credits). Sign-ins open 24 hours before the event start time; until then the page shows when they can be processed. Players can also sign themselves in with a QR code (see "Event Sign-In Links &amp; QR Codes").</p>' +
+		        '<p>Event attendance is separate from RSVPs. People with attendance authority for the event can record who actually attended and what class they played on the <strong>Attendance</strong> tab, using the <strong>Add Attendance</strong> form (Player, Class, Credits). Sign-ins open 24 hours before the event start time; until then the page shows when they can be processed. Players can also sign themselves in with a QR code (see <a href="#help/event-signin-links" class="orkdoc-xref" data-doc="event-signin-links">Event Sign-In Links &amp; QR Codes</a>).</p>' +
 		        '<h3>Which Date a Sign-In Gets</h3>' +
 		        '<p>Every check-in on the event page &mdash; the Attendance tab form and both RSVP check-in buttons &mdash; is dated by the same rule: <strong>today</strong> while the event is running, otherwise the <strong>event\'s first day</strong>. So if you catch up on sign-ins a week after a tournament, they are still credited to the event\'s dates, not to the day you entered them.</p>' +
 		        '<p>For past events, the RSVP buttons are hidden and replaced with a static attendance count showing how many players attended.</p>' +
-		        '<blockquote><strong>Tip:</strong> RSVPing helps event organizers estimate turnout for food, supplies, and site fees. Even an "Interested" RSVP is helpful information.</blockquote>'
+		        '<blockquote class="orkdoc-callout orkdoc-callout--tip"><strong>Tip:</strong> RSVPing helps event organizers estimate turnout for food, supplies, and site fees. Even an "Interested" RSVP is helpful information.</blockquote>'
 		    },
 		    {
 		      id: 'event-planning',
 		      officer: true,
 		      title: 'Event Planning: Schedule, Staff & Feast',
-		      body: '<h2>Event Planning: Schedule, Staff &amp; Feast</h2>' +
+		      audience: 'officer',
+		      since: '3.5.3',
+		      related: ['event-schedule-board', 'creating-events', 'event-signin-links', 'profile-sections'],
+		      body:'<h2>Event Planning: Schedule, Staff &amp; Feast</h2>' +
 		        '<p>Every event page doubles as a planning workspace. Organizers can build the schedule, appoint staff with exactly the powers they need, and plan the feast, all on the event itself.</p>' +
 		        '<h3>Building the Schedule</h3>' +
 		        '<p>On the <strong>Schedule</strong> tab, click <strong>Add Schedule Item</strong>. Each item has:</p>' +
@@ -1909,9 +2280,14 @@ var ORKDOC_DATA = {
 		        '<li><strong>Item Lead(s)</strong> &mdash; the people running the activity, linked to their profiles</li>' +
 		        '<li><strong>Description</strong> &mdash; any extra details</li>' +
 		        '</ul>' +
-		        '<p>The List view groups items by day with <strong>Start</strong>, <strong>End</strong>, <strong>Title</strong>, <strong>Location</strong>, <strong>Lead(s)</strong>, and <strong>Description</strong> columns. Use the pencil to edit an item or &times; to remove it. For faster entry, see "The Event Schedule Board".</p>' +
+		        '<p>The List view groups items by day with <strong>Start</strong>, <strong>End</strong>, <strong>Title</strong>, <strong>Location</strong>, <strong>Lead(s)</strong>, and <strong>Description</strong> columns. Use the pencil to edit an item or &times; to remove it. For faster entry, see <a href="#help/event-schedule-board" class="orkdoc-xref" data-doc="event-schedule-board">The Event Schedule Board</a>.</p>' +
 		        '<h3>Event Staff</h3>' +
-		        '<p>On the <strong>Staff</strong> tab, click <strong>Add Staff</strong>. Enter a <strong>Role</strong> (for example, Autocrat or Gate Staff), choose the <strong>Player</strong>, and tick the powers they should have:</p>' +
+		        '<ol>' +
+		        '<li><strong>Add Staff</strong> &mdash; click it on the <strong>Staff</strong> tab.</li>' +
+		        '<li><strong>Role</strong> &mdash; enter the job, for example Autocrat or Gate Staff.</li>' +
+		        '<li><strong>Player</strong> &mdash; choose who holds it.</li>' +
+		        '<li>Tick the powers they should have:</li>' +
+		        '</ol>' +
 		        '<ul>' +
 		        '<li><strong>Can manage event details</strong> &mdash; edit the event\'s details, artwork, and settings</li>' +
 		        '<li><strong>Can manage attendance</strong> &mdash; sign players in, use the RSVP check-in buttons, and generate sign-in links</li>' +
@@ -1934,12 +2310,15 @@ var ORKDOC_DATA = {
 		        '<p>Each meal appears as a card on the Feast tab, and feast items on the Schedule tab show a small scroll icon when they have a menu.</p>' +
 		        '<h3>Dietary Summary</h3>' +
 		        '<p>People who can manage the feast see a <strong>Dietary Summary</strong> card on the Feast tab. It totals the dietary preferences that checked-in and RSVP\'d players have set on their profiles &mdash; <strong>Diet</strong> (such as Vegetarian, Vegan, Halal, or Kosher), <strong>Won\'t Eat</strong> (such as No Pork or No Shellfish), and <strong>Allergens</strong> split into Severe and Mild &mdash; and shows how many players have no restrictions or have not set preferences. Players who opted in to sharing their name are listed under <strong>Named Attendees (opted in)</strong>. Print the summary or download it as CSV for the kitchen.</p>' +
-		        '<blockquote><strong>Tip:</strong> Encourage attendees to fill in the Dietary Preferences card on their profile before the event. Their answers carry to every feast they RSVP to or sign in at.</blockquote>'
+		        '<blockquote class="orkdoc-callout orkdoc-callout--tip"><strong>Tip:</strong> Encourage attendees to fill in the Dietary Preferences card on their profile before the event. Their answers carry to every feast they RSVP to or sign in at.</blockquote>'
 		    },
 		    {
 		      id: 'event-schedule-board',
 		      title: 'The Event Schedule Board',
-		      body: '<h2>The Event Schedule Board</h2>' +
+		      audience: 'player',
+		      since: '3.5.7',
+		      related: ['event-planning', 'events-overview', 'creating-events'],
+		      body:'<h2>The Event Schedule Board</h2>' +
 		        '<p>The <strong>Schedule</strong> tab on every event page can be shown two ways. Use the <strong>Board</strong> and <strong>List</strong> buttons at the top to switch.</p>' +
 		        '<h3>Reading the Board</h3>' +
 		        '<ul>' +
@@ -1955,7 +2334,12 @@ var ORKDOC_DATA = {
 		        '<li><strong>Share as image</strong> &mdash; makes a picture of the board to post: <strong>Download PNG</strong> for every day, or download or copy a single day, which is laid out wider so it reads well on a phone.</li>' +
 		        '</ul>' +
 		        '<h3>Quick Schedule Mode (Organizers)</h3>' +
-		        '<p>People who can manage the schedule see a <strong>Quick schedule mode</strong> button. Click it to type items straight onto the board; changes save as you go, with <strong>Undo</strong> and <strong>Redo</strong>, and you click <strong>Done</strong> when you are finished. There is no separate publish step.</p>' +
+		        '<p>People who can manage the schedule see a <strong>Quick schedule mode</strong> button.</p>' +
+		        '<ol>' +
+		        '<li><strong>Quick schedule mode</strong> &mdash; click it to start typing items straight onto the board.</li>' +
+		        '<li>Type your items. Changes save as you go, with <strong>Undo</strong> and <strong>Redo</strong> if you need them.</li>' +
+		        '<li><strong>Done</strong> &mdash; click it when you are finished. There is no separate publish step.</li>' +
+		        '</ol>' +
 		        '<p>A single typed line can carry the whole item. For example:</p>' +
 		        '<p><code>sat 10-11:30a Ditch #bg @Luna at North Field "Bring a shield"</code></p>' +
 		        '<p>That reads as Saturday, 10:00 to 11:30 AM, titled Ditch, in the Battlegame category, led by Luna, at North Field, with a description. Evening activities like <code>feast 7-9</code> are read as PM. You can also write things like <code>all day</code>, <code>all weekend</code>, <code>Sat 9a to Sun 2p</code>, <code>9a Troll until 5p</code>, <code>every day</code>, or several items in one line separated by semicolons. The <strong>Schedule entry help</strong> panel lists everything it understands, with examples.</p>' +
@@ -1969,13 +2353,16 @@ var ORKDOC_DATA = {
 		        '<p>When a schedule is empty, organizers see <strong>Build the schedule</strong> and <strong>Start from a past event</strong> buttons to get going.</p>' +
 		        '<h3>Working Together</h3>' +
 		        '<p>Several organizers can edit at once. If someone else changed or deleted an item since you loaded it, the board tells you instead of overwriting their work. Overlapping items get conflict badges so clashes are easy to spot.</p>' +
-		        '<blockquote><strong>Tip:</strong> Category leads set on the Staff tab are filled in automatically when you add an item in that category.</blockquote>'
+		        '<blockquote class="orkdoc-callout orkdoc-callout--tip"><strong>Tip:</strong> Category leads set on the Staff tab are filled in automatically when you add an item in that category. See <a href="#help/event-planning" class="orkdoc-xref" data-doc="event-planning">Event Planning: Schedule, Staff &amp; Feast</a>.</blockquote>'
 		    },
 		    {
 		      id: 'event-signin-links',
 		      officer: true,
 		      title: 'Event Sign-In Links & QR Codes',
-		      body: '<h2>Event Sign-In Links &amp; QR Codes</h2>' +
+		      audience: 'officer',
+		      since: '3.5.3',
+		      related: ['rsvp-attendance', 'park-attendance', 'how-attendance-works', 'amtgard-classes'],
+		      body:'<h2>Event Sign-In Links &amp; QR Codes</h2>' +
 		        '<p>Instead of typing in every player, you can let players sign themselves in by scanning a QR code. Players scan, log in, pick their class, and their credits are recorded automatically.</p>' +
 		        '<h3>Making an Event Sign-In Link</h3>' +
 		        '<ol>' +
@@ -1985,7 +2372,14 @@ var ORKDOC_DATA = {
 		        '</ol>' +
 		        '<p>An event sign-in link expires 24 hours after the event ends. Once the event has ended, new links can no longer be generated. The <strong>Active Links</strong> list in the same window shows every live link with its expiry time and credits, and lets you revoke one early.</p>' +
 		        '<h3>Park Sign-In Links</h3>' +
-		        '<p>Park officers can make the same kind of link for a park day. In the park\'s <strong>Enter Attendance</strong> window, open the <strong>Sign-in Link</strong> tab, set the <strong>Duration (hrs)</strong> (default 3) and the <strong>Credits</strong>, and click <strong>Generate</strong>. Park links can be copied, shown as a QR code, or revoked with <strong>Revoke</strong>, and also appear under Active Links.</p>' +
+		        '<p>Park officers can make the same kind of link for a park day:</p>' +
+		        '<ol>' +
+		        '<li><strong>Enter Attendance</strong> &mdash; open the park\'s attendance window.</li>' +
+		        '<li><strong>Sign-in Link</strong> &mdash; open that tab.</li>' +
+		        '<li><strong>Duration (hrs)</strong> and <strong>Credits</strong> &mdash; set how long the link lasts (default 3 hours) and what each sign-in earns.</li>' +
+		        '<li><strong>Generate</strong> &mdash; click it to make the link.</li>' +
+		        '</ol>' +
+		        '<p>Park links can be copied, shown as a QR code, or revoked with <strong>Revoke</strong>, and also appear under Active Links.</p>' +
 		        '<h3>What Players See</h3>' +
 		        '<ul>' +
 		        '<li>A logged-in player who opens the link picks the class to sign in as. Each class shows their current level and how many credits until the next one (for example, "Warrior &middot; L4 &middot; 5 to L5").</li>' +
@@ -1994,12 +2388,18 @@ var ORKDOC_DATA = {
 		        '<li>A player who has already signed in through the link can come back and change their class without earning a second credit.</li>' +
 		        '</ul>' +
 		        '<h3>Self-Registration QR for Newcomers</h3>' +
-		        '<p>For brand-new players who don\'t have an ORK account yet, park officers can use a self-registration code. Open <strong>Add Player</strong> on the park\'s Players tab and click <strong>Self Registration</strong>. The newcomer scans the code on their own phone, creates their account, and is checked in on the spot with a Color credit for today, so they show up in active player lists. You can change the class later.</p>' +
+		        '<p>For brand-new players who don\'t have an ORK account yet, park officers can use a self-registration code:</p>' +
+		        '<ol>' +
+		        '<li><strong>Add Player</strong> &mdash; open it on the park\'s Players tab.</li>' +
+		        '<li><strong>Self Registration</strong> &mdash; click it to show the code.</li>' +
+		        '<li>The newcomer scans the code on their own phone and creates their account.</li>' +
+		        '</ol>' +
+		        '<p>They are checked in on the spot with a Color credit for today, so they show up in active player lists. You can change the class later.</p>' +
 		        '<ul>' +
 		        '<li>The code runs on a countdown timer (about 15 minutes) and can only be used once. When it expires, click <strong>Regenerate</strong> for a fresh one.</li>' +
 		        '<li>Someone who already has an account and scans it is told they don\'t need to register again.</li>' +
 		        '</ul>' +
-		        '<blockquote><strong>Note:</strong> Do not distribute the self-registration QR code. It is designed for in-person registration only &mdash; show it on your own screen rather than posting it.</blockquote>'
+		        '<blockquote class="orkdoc-callout orkdoc-callout--warning"><strong>Warning:</strong> Do not distribute the self-registration QR code. It is designed for in-person registration only &mdash; show it on your own screen rather than posting it.</blockquote>'
 		    }
 		  ]
 		},
@@ -2011,7 +2411,9 @@ var ORKDOC_DATA = {
 		    {
 		      id: 'how-attendance-works',
 		      title: 'How Attendance Works',
-		      body: '<h2>How Attendance Works</h2>' +
+		      audience: 'player',
+		      related: ['park-attendance', 'amtgard-classes', 'attendance-reports', 'event-signin-links'],
+		      body:'<h2>How Attendance Works</h2>' +
 		        '<p>Attendance tracking is a fundamental part of the ORK system. Every time a player participates in Amtgard &mdash; whether at a regular park day, a kingdom event, or a special gathering &mdash; that participation can be recorded as an attendance entry.</p>' +
 		        '<h3>What Gets Recorded</h3>' +
 		        '<p>Each attendance entry captures:</p>' +
@@ -2026,7 +2428,7 @@ var ORKDOC_DATA = {
 		        '<h3>Entry Points</h3>' +
 		        '<p>There are three main places where attendance is recorded:</p>' +
 		        '<ul>' +
-		        '<li><strong>Park Attendance</strong> &mdash; The most common method. Officers enter attendance for players at regular park days. Accessible from a park\'s attendance page.</li>' +
+		        '<li><strong>Park Attendance</strong> &mdash; The most common method. Officers enter attendance for players at regular park days. Accessible from a park\'s attendance page (see <a href="#help/park-attendance" class="orkdoc-xref" data-doc="park-attendance">Recording Park Attendance</a>).</li>' +
 		        '<li><strong>Kingdom Attendance</strong> &mdash; Kingdom-level officers can record attendance for kingdom-wide activities.</li>' +
 		        '<li><strong>Event Attendance</strong> &mdash; Event managers can record attendance for specific events. Sign-ins open 24 hours before the event starts.</li>' +
 		        '</ul>' +
@@ -2038,15 +2440,17 @@ var ORKDOC_DATA = {
 		        '<li><strong>Fixing mistakes</strong> &mdash; When editing an attendance entry, officers can switch the online setting on or off.</li>' +
 		        '</ul>' +
 		        '<p>Online sign-ins show a small wifi icon in attendance lists. They count exactly like in-person sign-ins for class credits, levels, and active status.</p>' +
-		        '<blockquote><strong>Note:</strong> Kingdoms whose Corpora count only in-person attendance for voting can turn off the <strong>Count Online Attendance</strong> kingdom setting. When it is off, online sign-ins are left out of Voting Eligibility only. Class credits, active status, player records, other reports, and attendance history are not affected.</blockquote>' +
+		        '<blockquote class="orkdoc-callout orkdoc-callout--note"><strong>Note:</strong> Kingdoms whose Corpora count only in-person attendance for voting can turn off the <strong>Count Online Attendance</strong> kingdom setting. When it is off, online sign-ins are left out of <a href="#help/voting-eligibility" class="orkdoc-xref" data-doc="voting-eligibility">Voting Eligibility</a> only. Class credits, active status, player records, other reports, and attendance history are not affected.</blockquote>' +
 		        '<h3>Why Attendance Matters</h3>' +
 		        '<p>Credits earned through attendance contribute directly to your <strong>class levels</strong>. As you accumulate credits in a class, your level in that class increases, unlocking new abilities in the game. Attendance is also used to determine eligibility for certain awards and titles.</p>' +
-		        '<blockquote><strong>Tip:</strong> Make sure your attendance is recorded each time you play. If you notice a missing entry, ask your park officers to add it.</blockquote>'
+		        '<blockquote class="orkdoc-callout orkdoc-callout--tip"><strong>Tip:</strong> Make sure your attendance is recorded each time you play. If you notice a missing entry, ask your park officers to add it.</blockquote>'
 		    },
 		    {
 		      id: 'amtgard-classes',
 		      title: 'Amtgard Classes',
-		      body: '<h2>Amtgard Classes</h2>' +
+		      audience: 'player',
+		      related: ['how-attendance-works', 'bonus-credits', 'profile-sections'],
+		      body:'<h2>Amtgard Classes</h2>' +
 		        '<p>When attendance is recorded, each player selects the class they played that day. The ORK tracks these class credits over time to determine your class levels. Classes in Amtgard are designed so that each one brings a unique and valuable set of skills to the field which can be used as part of a team.</p>' +
 		        '<h3>Magic Users</h3>' +
 		        '<p>Magic Users have access to a broad array of magical abilities. They purchase spells from a point-based system, gaining new options at each level.</p>' +
@@ -2085,16 +2489,18 @@ var ORKDOC_DATA = {
 		        '<li><strong>5th Level</strong> &mdash; 34 to 52 credits</li>' +
 		        '<li><strong>6th Level</strong> &mdash; 53 or more credits</li>' +
 		        '</ul>' +
-		        '<p><strong>Bonus credits</strong> &mdash; class credits your kingdom or park grants for something other than attendance, such as answering a survey &mdash; also count toward these levels. They are not attendance. See <strong>Bonus Credits</strong> in the Surveys section.</p>' +
+		        '<p><strong>Bonus credits</strong> &mdash; class credits your kingdom or park grants for something other than attendance, such as answering a survey &mdash; also count toward these levels. They are not attendance. See <a href="#help/bonus-credits" class="orkdoc-xref" data-doc="bonus-credits">Bonus Credits</a>.</p>' +
 		        '<p>Your current class levels are visible on your player profile under the <strong>Class Levels</strong> section. Reaching the highest level in a class may qualify you for the distinction of <strong>Paragon</strong> &mdash; an award that can be bestowed on a player for consistently being an excellent example of their class in battlegames. Paragon is not automatic; it is granted by kingdom officers to players who look the part, role-play well, and are highly effective at playing their class. Paragons take the lead in teaching new players how to play their class.</p>' +
 		        '<h3>Portraying a Class</h3>' +
 		        '<p>While class names reflect a European-centric viewpoint, they do not define how you must portray them. You can play Barbarian or Warrior as a samurai, Healer as a necromancer, or Scout as a pirate. Your character is defined through your actions and behavior, not the name of your class. Some players choose a &ldquo;flavor&rdquo; name for their class when signing in &mdash; for example, signing in as &ldquo;Plague Doctor&rdquo; while playing Wizard. The underlying class is still tracked for credits, but the flavor name adds a personal touch to the attendance record.</p>' +
-		        '<blockquote><strong>Tip:</strong> Diversifying across multiple classes can make you a more versatile player, but focusing on one class helps you reach Paragon status faster.</blockquote>'
+		        '<blockquote class="orkdoc-callout orkdoc-callout--tip"><strong>Tip:</strong> Diversifying across multiple classes can make you a more versatile player, but focusing on one class helps you reach Paragon status faster.</blockquote>'
 		    },
 		    {
 		      id: 'attendance-reports',
 		      title: 'Attendance Reports',
-		      body: '<h2>Attendance Reports</h2>' +
+		      audience: 'player',
+		      related: ['attendance-roster-reports', 'reports-overview', 'how-attendance-works', 'population-explorer'],
+		      body:'<h2>Attendance Reports</h2>' +
 		        '<p>The ORK provides detailed attendance reports that help officers and players understand participation trends across kingdoms, parks, and events.</p>' +
 		        '<h3>Kingdom Attendance Report</h3>' +
 		        '<p>The kingdom-level attendance report provides a comprehensive overview with:</p>' +
@@ -2125,7 +2531,7 @@ var ORKDOC_DATA = {
 		        '<li><strong>An In-Person / Online / All switch</strong> &mdash; The Park Attendance Explorer, New Player Attendance, State of Amtgard, and Population Explorer (as <strong>Sign-ins counted</strong>) let you choose which sign-ins to count. <strong>All</strong> is the default. Officers also get this switch in the corner of the attendance average cards on their park or kingdom page.</li>' +
 		        '<li><strong>Everything counted</strong> &mdash; Most other reports, such as rosters and active-player lists, count all sign-ins the same way.</li>' +
 		        '</ul>' +
-		        '<blockquote><strong>Tip:</strong> Officers can use the CSV export to create custom reports or share attendance data with kingdom leadership for planning purposes.</blockquote>'
+		        '<blockquote class="orkdoc-callout orkdoc-callout--tip"><strong>Tip:</strong> Officers can use the CSV export to create custom reports or share attendance data with kingdom leadership for planning purposes.</blockquote>'
 		    }
 		  ]
 		},
@@ -2137,7 +2543,9 @@ var ORKDOC_DATA = {
 		    {
 		      id: 'live-attendance',
 		      title: 'Live Attendance Dashboard',
-		      body: '<h2>Live Attendance Dashboard</h2>' +
+		      audience: 'player',
+		      related: ['weather', 'how-attendance-works', 'event-signin-links'],
+		      body:'<h2>Live Attendance Dashboard</h2>' +
 		        '<p>The <strong>Live Attendance</strong> dashboard shows who\'s signing in across Amtgard right now. It\'s a rolling view of the <strong>past 24 hours</strong> of sign-ins &mdash; a great way to see which parks and events are active and to feel the heartbeat of the game in real time.</p>' +
 		        '<p>Because it aggregates activity from across the whole game, the dashboard is available <strong>only when you\'re logged in</strong>. You\'ll find a link to it on the home page once you sign in.</p>' +
 		        '<h3>The Live Map</h3>' +
@@ -2147,12 +2555,14 @@ var ORKDOC_DATA = {
 		        '<p>When someone is signing in for the very first time, the ticker celebrates them with a <strong>&ldquo;New player&rdquo;</strong> label &mdash; a nice way to spot newcomers joining the game.</p>' +
 		        '<h3>Staying Current</h3>' +
 		        '<p>The dashboard <strong>refreshes itself automatically</strong> &mdash; you don\'t need to reload the page. New sign-ins, updated counts, and marker flashes appear on their own as activity comes in.</p>' +
-		        '<blockquote><strong>Tip:</strong> Use the &ldquo;Reset view&rdquo; control (or press Esc on a desktop) to zoom the map back out and fit every active location on screen at once.</blockquote>'
+		        '<blockquote class="orkdoc-callout orkdoc-callout--tip"><strong>Tip:</strong> Use the &ldquo;Reset view&rdquo; control (or press Esc on a desktop) to zoom the map back out and fit every active location on screen at once.</blockquote>'
 		    },
 		    {
 		      id: 'weather',
 		      title: 'Weather Forecasts & Safety',
-		      body: '<h2>Weather Forecasts &amp; Safety</h2>' +
+		      audience: 'player',
+		      related: ['live-attendance', 'park-overview', 'events-overview'],
+		      body:'<h2>Weather Forecasts &amp; Safety</h2>' +
 		        '<p>Amtgard happens outdoors, so the ORK brings weather right to where you\'re planning your day. Forecasts and safety badges appear in several places, plus there\'s a dedicated <strong>Weather</strong> page that pulls it all together.</p>' +
 		        '<h3>Where You\'ll See Weather</h3>' +
 		        '<ul>' +
@@ -2182,11 +2592,11 @@ var ORKDOC_DATA = {
 		        '</ul>' +
 		        '<h3>&ldquo;Feels Like&rdquo; Temperatures</h3>' +
 		        '<p>When heat index or wind chill pushes the apparent temperature meaningfully away from the plain air reading, weather cards and map popups add it after the temperature &mdash; for example, &ldquo;(feels 107/41&deg;)&rdquo; &mdash; so the number matches the weekly rundown at the top of the Weather page.</p>' +
-		        '<p>A badge is a planning aid, not a final ruling &mdash; always use your own judgment and follow any guidance from your park\'s officers.</p>' +
+		        '<blockquote class="orkdoc-callout orkdoc-callout--warning"><strong>Warning:</strong> A badge is a planning aid, not a final ruling &mdash; always use your own judgment and follow any guidance from your park\'s officers.</blockquote>' +
 		        '<h3>How Fresh Is the Forecast?</h3>' +
 		        '<p>Forecasts are refreshed in the background on a schedule: about every hour for a park that meets today, and about every 90 minutes for every other active park. Event venues follow the same two intervals. Current conditions are only shown while they are less than two hours old.</p>' +
 		        '<p>Parks with no attendance recorded in the last 60 days are considered dormant. Their weather is not tracked &mdash; the Weather page map marks them &ldquo;no recent activity &mdash; weather not tracked&rdquo; &mdash; and they are left out of the rundown\'s badge counts and its worst-forecast pick.</p>' +
-		        '<blockquote><strong>Tip:</strong> Check the Park or Event page again the morning of a game day for the freshest read on conditions.</blockquote>'
+		        '<blockquote class="orkdoc-callout orkdoc-callout--tip"><strong>Tip:</strong> Check the Park or Event page again the morning of a game day for the freshest read on conditions.</blockquote>'
 		    }
 		  ]
 		},
@@ -2199,8 +2609,10 @@ var ORKDOC_DATA = {
 		    {
 		      id: 'tournaments-overview',
 		      title: 'Tournaments Overview',
-		      body: '<div style="background:#fff3cd;border:1px solid #ffc107;border-radius:6px;padding:12px 16px;margin-bottom:16px;display:flex;align-items:center;gap:10px;"><span style="font-size:1.4em;">&#x1F6A7;</span><span style="color:#856404;"><strong>The Tournament Module is under construction!</strong> There is basic functionality today, but keep an eye out for even more capabilities in a future release.</span></div>' +
-		        '<h2>Tournaments Overview</h2>' +
+		      audience: 'player',
+		      related: ['creating-tournament', 'events-overview', 'kingdom-overview'],
+		      body: '<h2>Tournaments Overview</h2>' +
+		        '<blockquote class="orkdoc-callout orkdoc-callout--note"><strong>Note:</strong> The Tournament Module is under construction! There is basic functionality today, but keep an eye out for even more capabilities in a future release.</blockquote>' +
 		        '<p>Tournaments in the ORK are bracket-style competitions that can be associated with a <strong>kingdom</strong>, a <strong>park</strong>, or an <strong>event</strong>. They provide a structured way to organize and record competitive play at any level of Amtgard.</p>' +
 		        '<h3>How Tournaments Are Structured</h3>' +
 		        '<p>Every tournament has three layers:</p>' +
@@ -2217,14 +2629,21 @@ var ORKDOC_DATA = {
 		        '<li><strong>Rings</strong> &mdash; The number of simultaneous competition areas (rings or fields) used for that bracket.</li>' +
 		        '<li><strong>Seeding</strong> &mdash; Whether participant ordering is manual, random, or automatic.</li>' +
 		        '</ul>' +
-		        '<blockquote>Tournaments are visible on kingdom, park, and event profile pages under the <strong>Tournaments</strong> tab, so players can see upcoming and past competitions.</blockquote>'
+		        '<blockquote class="orkdoc-callout orkdoc-callout--tip"><strong>Tip:</strong> Tournaments are visible on kingdom, park, and event profile pages under the <strong>Tournaments</strong> tab, so players can see upcoming and past competitions.</blockquote>'
 		    },
 		    {
 		      id: 'creating-tournament',
 		      officer: true,
 		      title: 'Creating a Tournament',
+		      audience: 'officer',
+		      related: ['tournaments-overview', 'creating-events', 'permissions'],
 		      body: '<h2>Creating a Tournament</h2>' +
-		        '<p>Officers with edit-level authorization for a kingdom, park, or event can create and manage tournaments. Here is the typical workflow.</p>' +
+		        '<p>Officers with edit-level authorization for a kingdom, park, or event can create and manage tournaments. Here is the typical workflow:</p>' +
+		        '<ol>' +
+		        '<li><strong>Create the Tournament</strong> &mdash; fill in its name, description, and date.</li>' +
+		        '<li><strong>Add Brackets</strong> &mdash; one per division, each with its own format.</li>' +
+		        '<li><strong>Add Participants</strong> &mdash; enter the players in each bracket.</li>' +
+		        '</ol>' +
 		        '<h3>Step 1: Create the Tournament</h3>' +
 		        '<p>Navigate to the tournament creation page. Fill in the basic details:</p>' +
 		        '<ul>' +
@@ -2242,11 +2661,12 @@ var ORKDOC_DATA = {
 		        '<li><strong>Participants</strong> &mdash; The expected number of entrants.</li>' +
 		        '<li><strong>Seeding</strong> &mdash; Manual, random, or automatic ordering.</li>' +
 		        '</ul>' +
-		        '<blockquote>To save time when creating similar divisions, use the <strong>Copy Bracket</strong> feature. It duplicates all settings and participants from an existing bracket into a new one that you can then adjust.</blockquote>' +
+		        '<blockquote class="orkdoc-callout orkdoc-callout--tip"><strong>Tip:</strong> To save time when creating similar divisions, use the <strong>Copy Bracket</strong> feature. It duplicates all settings and participants from an existing bracket into a new one that you can then adjust.</blockquote>' +
 		        '<h3>Step 3: Add Participants</h3>' +
 		        '<p>Participants can be added one at a time by searching for a player, or copied from another bracket. Each participant is linked to their ORK player record so results are tracked automatically.</p>' +
 		        '<h3>Managing an Existing Tournament</h3>' +
-		        '<p>Officers can edit tournament details, add or remove brackets, and modify participants at any time. If a tournament is no longer needed, it can be deleted by an authorized officer. Deleting a tournament removes all of its brackets and participant records.</p>'
+		        '<p>Officers can edit tournament details, add or remove brackets, and modify participants at any time. If a tournament is no longer needed, it can be deleted by an authorized officer.</p>' +
+		        '<blockquote class="orkdoc-callout orkdoc-callout--warning"><strong>Warning:</strong> Deleting a tournament removes all of its brackets and participant records.</blockquote>'
 		    }
 		  ]
 		},
@@ -2258,7 +2678,9 @@ var ORKDOC_DATA = {
 		    {
 		      id: 'understanding-units',
 		      title: 'Understanding Units',
-		      body: '<h2>Understanding Units</h2>' +
+		      audience: 'player',
+		      related: ['managing-units', 'heraldry', 'viewing-profile'],
+		      body:'<h2>Understanding Units</h2>' +
 		        '<p>Units are player-created groups that exist independently of the park and kingdom structure. They represent fighting companies and households.</p>' +
 		        '<h3>Types of Units</h3>' +
 		        '<ul>' +
@@ -2282,10 +2704,18 @@ var ORKDOC_DATA = {
 		      id: 'managing-units',
 		      officer: true,
 		      title: 'Managing Units',
+		      audience: 'officer',
+		      related: ['understanding-units', 'permissions', 'player-merge'],
 		      body: '<h2>Managing Units</h2>' +
 		        '<p>If you have management authorization for a unit, you can administer its details and membership from the unit admin panel.</p>' +
 		        '<h3>Creating a Unit</h3>' +
-		        '<p>Any logged-in player can create a new unit. Provide a <strong>Name</strong>, select the <strong>Type</strong> (Company or Household), and optionally fill in a description, history, URL, and heraldry image. You will automatically be added as the first member with the appropriate leadership role and the &ldquo;Founder&rdquo; title.</p>' +
+		        '<p>Any logged-in player can create a new unit:</p>' +
+		        '<ol>' +
+		        '<li><strong>Name</strong> &mdash; give the unit its display name.</li>' +
+		        '<li><strong>Type</strong> &mdash; select Company or Household.</li>' +
+		        '<li>Optionally fill in a description, history, URL, and heraldry image.</li>' +
+		        '</ol>' +
+		        '<p>You will automatically be added as the first member with the appropriate leadership role and the &ldquo;Founder&rdquo; title.</p>' +
 		        '<h3>Editing Unit Details</h3>' +
 		        '<p>From the admin panel, you can update the unit&rsquo;s name, description, history, URL, and heraldry image at any time.</p>' +
 		        '<h3>Managing Members</h3>' +
@@ -2293,13 +2723,20 @@ var ORKDOC_DATA = {
 		        '<li><strong>Add a member</strong> &mdash; Search for a player by persona name, then assign them a role (captain, lord, member, officer, or organizer) and an optional title.</li>' +
 		        '<li><strong>Edit a member</strong> &mdash; Change an existing member&rsquo;s role or title.</li>' +
 		        '<li><strong>Retire a member</strong> &mdash; Marks the member as retired. They remain on the roster for historical purposes, but their management authorization for the unit is removed. Members can also retire themselves.</li>' +
-		        '<li><strong>Remove a member</strong> &mdash; Completely deletes the membership record and removes any unit authorization.</li>' +
+		        '<li><strong>Remove a member</strong> &mdash; Completely deletes the membership record and removes any unit authorization. Retire a member instead if you want to keep them on the roster.</li>' +
 		        '</ul>' +
 		        '<h3>Converting Unit Type</h3>' +
 		        '<p>A Company can be converted to a Household, and vice versa. This action is available to the unit&rsquo;s managing officer or to kingdom-level officers. The conversion changes the unit type but preserves all members and history.</p>' +
 		        '<h3>Merging Units</h3>' +
-		        '<p>Administrators can merge two units by selecting a <strong>source</strong> unit and a <strong>destination</strong> unit. All members, awards, authorizations, and event records from the source are transferred to the destination, and the source unit is deleted.</p>' +
-		        '<blockquote>Merging units is permanent and cannot be undone. Double-check the source and destination before confirming.</blockquote>'
+		        '<p>Administrators can merge two units:</p>' +
+		        '<ol>' +
+		        '<li><strong>Merge Units</strong> &mdash; open the tool from the Admin Dashboard.</li>' +
+		        '<li><strong>Source</strong> &mdash; select the unit that will be folded in and deleted.</li>' +
+		        '<li><strong>Destination</strong> &mdash; select the unit that will remain.</li>' +
+		        '<li>Confirm the merge.</li>' +
+		        '</ol>' +
+		        '<p>All members, awards, authorizations, and event records from the source are transferred to the destination, and the source unit is deleted.</p>' +
+		        '<blockquote class="orkdoc-callout orkdoc-callout--warning"><strong>Warning:</strong> Merging units is permanent and cannot be undone. Double-check the source and destination before confirming.</blockquote>'
 		    }
 		  ]
 		},
@@ -2311,7 +2748,10 @@ var ORKDOC_DATA = {
 		    {
 		      id: 'surveys-answering',
 		      title: 'Answering Surveys',
-		      body: '<h2>Answering Surveys</h2>' +
+		      audience: 'player',
+		      since: '3.5.7',
+		      related: ['bonus-credits', 'surveys-running', 'amtgard-classes'],
+		      body:'<h2>Answering Surveys</h2>' +
 		        '<p>Amtgard, a kingdom, or a park can ask its players questions with a survey built right in the ORK. Surveys work on a phone, and you answer them while logged in, so you are never asked to type your kingdom or how long you have played.</p>' +
 		        '<h3>Finding Your Surveys</h3>' +
 		        '<ul>' +
@@ -2331,11 +2771,16 @@ var ORKDOC_DATA = {
 		        '<li><strong>Anonymous Only</strong> &mdash; Nothing about you is recorded.</li>' +
 		        '</ul>' +
 		        '<p>The wording of this screen is the same on every survey and survey authors cannot change it. The first screen of the survey tells you the choice is coming, so you know before you answer anything sensitive. Results never break out a group of fewer than five people, so nobody can be picked out of a small park.</p>' +
-		        '<blockquote><strong>Note:</strong> A bonus credit can only be given when you choose <strong>Any ORK Data</strong>, because the other choices leave no profile to attach it to. The last screen tells you when a survey gives a bonus credit, or may give one later.</blockquote>' +
+		        '<blockquote class="orkdoc-callout orkdoc-callout--note"><strong>Note:</strong> A bonus credit can only be given when you choose <strong>Any ORK Data</strong>, because the other choices leave no profile to attach it to. The last screen tells you when a survey gives a bonus credit, or may give one later. See <a href="#help/bonus-credits" class="orkdoc-xref" data-doc="bonus-credits">Bonus Credits</a>.</blockquote>' +
 		        '<h3>One Response Each</h3>' +
 		        '<p>You can answer each survey once. If you leave partway through, you can come back and <strong>Continue</strong> while it is open.</p>' +
 		        '<h3>Updating Your Answers</h3>' +
-		        '<p>Some surveys let you change your answers until they close. On those, the survey&rsquo;s card shows <strong>Update my answers</strong> after you have answered, and opening the survey brings back your own answers to change. Your thank-you screen also gives you a link you can keep for coming back later. Press <strong>Update my answers</strong> to save your changes.</p>' +
+		        '<p>Some surveys let you change your answers until they close. Your thank-you screen also gives you a link you can keep for coming back later.</p>' +
+		        '<ol>' +
+		        '<li><strong>Update my answers</strong> &mdash; after you have answered, click it on the survey&rsquo;s card. Opening the survey brings back your own answers.</li>' +
+		        '<li>Change whatever you like.</li>' +
+		        '<li><strong>Update my answers</strong> &mdash; press it at the end to save your changes.</li>' +
+		        '</ol>' +
 		        '<ul>' +
 		        '<li>An update replaces your earlier answers. It is still one response, and it never earns a second bonus credit.</li>' +
 		        '<li>You are not asked the choice at the end again; the choice you made the first time stays.</li>' +
@@ -2346,7 +2791,10 @@ var ORKDOC_DATA = {
 		      id: 'surveys-building',
 		      officer: true,
 		      title: 'Building a Survey',
-		      body: '<h2>Building a Survey</h2>' +
+		      audience: 'officer',
+		      since: '3.5.7',
+		      related: ['surveys-running', 'surveys-results', 'bonus-credits-managing', 'surveys-answering'],
+		      body:'<h2>Building a Survey</h2>' +
 		        '<p>Kingdom and park officers can build surveys for their players, and ORK administrators can run Amtgard-wide surveys.</p>' +
 		        '<h3>Who Can Create and Manage Surveys</h3>' +
 		        '<ul>' +
@@ -2356,8 +2804,12 @@ var ORKDOC_DATA = {
 		        '</ul>' +
 		        '<p>Officers with edit-only authority cannot create or manage surveys. Management stays with the office, so whoever holds it in future reigns can manage the same surveys.</p>' +
 		        '<h3>Where to Find Surveys</h3>' +
-		        '<p>On your kingdom or park page, open the <strong>Admin Tasks</strong> tab and click <strong>Manage Surveys</strong> under <strong>Surveys</strong>. ORK administrators find <strong>Surveys</strong> in the Admin panel. The Surveys list is organized by level (Amtgard, Kingdom, and Park) and shows surveys from other levels that reach your players alongside your own, with fewer actions on the ones you do not own.</p>' +
-		        '<p>Click <strong>New Survey</strong> to start. A new survey begins as a <strong>Draft</strong>, which players cannot see until you open it. Row actions include <strong>Build</strong>, <strong>Preview</strong>, <strong>Take</strong>, <strong>Results</strong>, <strong>Clone</strong>, <strong>Share Link</strong>, <strong>Credits</strong>, <strong>Archive</strong>, and <strong>Delete</strong>, depending on the survey and your access.</p>' +
+		        '<ol>' +
+		        '<li><strong>Admin Tasks</strong> &mdash; open that tab on your kingdom or park page. (ORK administrators find <strong>Surveys</strong> in the Admin panel instead.)</li>' +
+		        '<li><strong>Manage Surveys</strong> &mdash; click it under <strong>Surveys</strong>.</li>' +
+		        '<li><strong>New Survey</strong> &mdash; click it to start. A new survey begins as a <strong>Draft</strong>, which players cannot see until you open it.</li>' +
+		        '</ol>' +
+		        '<p>The Surveys list is organized by level (Amtgard, Kingdom, and Park) and shows surveys from other levels that reach your players alongside your own, with fewer actions on the ones you do not own. Row actions include <strong>Build</strong>, <strong>Preview</strong>, <strong>Take</strong>, <strong>Results</strong>, <strong>Clone</strong>, <strong>Share Link</strong>, <strong>Credits</strong>, <strong>Archive</strong>, and <strong>Delete</strong>, depending on the survey and your access.</p>' +
 		        '<h3>The Builder</h3>' +
 		        '<ul>' +
 		        '<li><strong>The canvas</strong> shows your pages the way a player will see them. Click a question to edit it in place: type the question, click an option to rename it, and use the question&rsquo;s toolbar to change its type, make it required, duplicate it, or delete it. The &hellip; menu holds skip logic, shuffling, and answer limits.</li>' +
@@ -2378,13 +2830,16 @@ var ORKDOC_DATA = {
 		        '<p>A Multiple choice, Dropdown, Yes / No, or Checkboxes question can drive <strong>skip logic</strong>, so a later question or page only shows when a chosen option was picked.</p>' +
 		        '<h3>Testing Your Survey</h3>' +
 		        '<p>Use <strong>Preview</strong> to walk through the survey without saving anything. You can also submit a test response from the preview; test responses are left out of results unless you tick <strong>Include test responses</strong>.</p>' +
-		        '<blockquote><strong>Note:</strong> <strong>Delete</strong> only works on a draft that has never collected a response. Once a survey has responses, close or archive it instead. <strong>Clone</strong> copies a survey into a new draft so you can run it again or for another group.</blockquote>'
+		        '<blockquote class="orkdoc-callout orkdoc-callout--note"><strong>Note:</strong> <strong>Delete</strong> only works on a draft that has never collected a response. Once a survey has responses, close or archive it instead. <strong>Clone</strong> copies a survey into a new draft so you can run it again or for another group.</blockquote>'
 		    },
 		    {
 		      id: 'surveys-running',
 		      officer: true,
 		      title: 'Opening, Closing & Sharing Surveys',
-		      body: '<h2>Opening, Closing &amp; Sharing Surveys</h2>' +
+		      audience: 'officer',
+		      since: '3.5.7',
+		      related: ['surveys-building', 'surveys-results', 'surveys-answering'],
+		      body:'<h2>Opening, Closing &amp; Sharing Surveys</h2>' +
 		        '<h3>Audience</h3>' +
 		        '<p>The <strong>Audience</strong> section decides who can answer. A park survey reaches players whose home park is that park, and a kingdom survey reaches the kingdom and its principalities. An Amtgard-wide survey can be limited to a list of kingdoms. Within that scope you can narrow the audience further:</p>' +
 		        '<ul>' +
@@ -2394,8 +2849,13 @@ var ORKDOC_DATA = {
 		        '<li><strong>Minimum months played</strong> &mdash; players who have been playing at least this long.</li>' +
 		        '</ul>' +
 		        '<h3>Opening and Closing</h3>' +
-		        '<p>Set the <strong>Schedule</strong>, then press <strong>Open survey</strong>. A future opening date does not open a survey by itself; you still press Open. A closing date that has passed closes an open survey automatically, or you can press <strong>Close survey</strong> at any time. Players see the closing date on the survey&rsquo;s first screen.</p>' +
-		        '<p>A survey cannot be opened until it has at least one question that records an answer. Once it opens, its <strong>structure locks</strong>: you can no longer add, delete, retype, or reorder questions, options, or pages, so every response answers the same survey. Wording, help text, option labels, screens, audience, schedule, and promotion stay editable.</p>' +
+		        '<ol>' +
+		        '<li><strong>Schedule</strong> &mdash; set the opening and closing dates.</li>' +
+		        '<li><strong>Open survey</strong> &mdash; press it to let players in.</li>' +
+		        '</ol>' +
+		        '<p>A future opening date does not open a survey by itself; you still press Open. A closing date that has passed closes an open survey automatically, or you can press <strong>Close survey</strong> at any time. Players see the closing date on the survey&rsquo;s first screen.</p>' +
+		        '<p>A survey cannot be opened until it has at least one question that records an answer.</p>' +
+		        '<blockquote class="orkdoc-callout orkdoc-callout--warning"><strong>Warning:</strong> Once a survey opens, its <strong>structure locks</strong>: you can no longer add, delete, retype, or reorder questions, options, or pages, so every response answers the same survey. Wording, help text, option labels, screens, audience, schedule, and promotion stay editable.</blockquote>' +
 		        '<h3>Letting Players Change Their Answers</h3>' +
 		        '<p>In <strong>Experience</strong>, tick <strong>Allow respondents to change their answers before the survey closes</strong> to let players come back and update what they sent. It is off by default and can be switched on or off while the survey is open. It suits long surveys, such as a big pairwise question, where players may want to come back later.</p>' +
 		        '<h3>Promotion and the Share Link</h3>' +
@@ -2405,14 +2865,17 @@ var ORKDOC_DATA = {
 		        '<li><strong>Available Surveys</strong> &mdash; Open surveys also appear automatically on eligible players&rsquo; My Amtgard tab and on your kingdom or park page.</li>' +
 		        '</ul>' +
 		        '<h3>The Data Gate</h3>' +
-		        '<p>Every survey ends with the identity choice described in <strong>Answering Surveys</strong>, unless you turn it off under <strong>Privacy</strong>. Its wording is fixed. If you turn it off, every response is stored as Anonymous Only and no bonus credit can be given.</p>' +
-		        '<blockquote><strong>Tip:</strong> Players who choose Any ORK Data were promised that only the officers and administrators running the survey would see their names. Keep the responses table and exported spreadsheets off shared screens and out of group chats.</blockquote>'
+		        '<p>Every survey ends with the identity choice described in <a href="#help/surveys-answering" class="orkdoc-xref" data-doc="surveys-answering">Answering Surveys</a>, unless you turn it off under <strong>Privacy</strong>. Its wording is fixed. If you turn it off, every response is stored as Anonymous Only and no bonus credit can be given.</p>' +
+		        '<blockquote class="orkdoc-callout orkdoc-callout--tip"><strong>Tip:</strong> Players who choose Any ORK Data were promised that only the officers and administrators running the survey would see their names. Keep the responses table and exported spreadsheets off shared screens and out of group chats.</blockquote>'
 		    },
 		    {
 		      id: 'surveys-results',
 		      officer: true,
 		      title: 'Survey Results',
-		      body: '<h2>Survey Results</h2>' +
+		      audience: 'officer',
+		      since: '3.5.7',
+		      related: ['surveys-running', 'surveys-building', 'release-utilization'],
+		      body:'<h2>Survey Results</h2>' +
 		        '<p>Click <strong>Results</strong> on a survey to see its responses as they come in.</p>' +
 		        '<h3>What the Results Page Shows</h3>' +
 		        '<ul>' +
@@ -2425,17 +2888,25 @@ var ORKDOC_DATA = {
 		        '<h3>Small Groups Stay Hidden</h3>' +
 		        '<p>A chart about three people is not anonymous, so the results page never shows a group smaller than five. If your filters leave fewer than five responses, charts say <strong>Too few responses to show</strong>; widen the date range or remove a filter. When you split results, small groups are hidden, and sometimes another group with them, so a hidden group cannot be worked out by subtraction.</p>' +
 		        '<h3>Sharing Results at Court</h3>' +
-		        '<p>Press <strong>Summary for sharing</strong> at the top of the results page, then print. The summary shows charts only: no responses table, no individual responses, and written comments replaced by a count. A caption states the filters, total responses, and date, so a filtered slice cannot be passed off as the whole picture.</p>' +
+		        '<ol>' +
+		        '<li><strong>Summary for sharing</strong> &mdash; press it at the top of the results page.</li>' +
+		        '<li><strong>Print</strong> &mdash; print the summary from your browser.</li>' +
+		        '</ol>' +
+		        '<p>The summary shows charts only: no responses table, no individual responses, and written comments replaced by a count. A caption states the filters, total responses, and date, so a filtered slice cannot be passed off as the whole picture.</p>' +
 		        '<h3>Sharing Results with Kingdoms and Parks</h3>' +
 		        '<p>An Amtgard-wide survey can share its results with each kingdom, and a kingdom survey with each park, from the <strong>Privacy</strong> section. Choose whether each sees only its own players or everyone&rsquo;s results, and whether they see them as responses arrive or 24 hours after the survey ends. A shared view shows charts and counts only, never names, the responses table, or exports.</p>' +
 		        '<h3>Clearing Results</h3>' +
-		        '<p>Survey managers see a <strong>Clear Results</strong> button that permanently deletes every response so everyone can take the survey again. The confirmation says how many responses will be deleted and waits a few seconds before you can confirm. Bonus credits already given stay in place. Export the spreadsheet first if you might need the answers later.</p>' +
-		        '<blockquote><strong>Note:</strong> ORK administrators can also see survey and bonus-credit adoption across Amtgard in the <strong>Release Feature Utilization</strong> report in the Admin panel.</blockquote>'
+		        '<p>Survey managers see a <strong>Clear Results</strong> button that deletes every response so everyone can take the survey again. The confirmation says how many responses will be deleted and waits a few seconds before you can confirm. Bonus credits already given stay in place.</p>' +
+		        '<blockquote class="orkdoc-callout orkdoc-callout--warning"><strong>Warning:</strong> Clear Results permanently deletes every response and cannot be undone. Export the spreadsheet first if you might need the answers later.</blockquote>' +
+		        '<blockquote class="orkdoc-callout orkdoc-callout--note"><strong>Note:</strong> ORK administrators can also see survey and bonus-credit adoption across Amtgard in the <a href="#help/release-utilization" class="orkdoc-xref" data-doc="release-utilization">Release Feature Utilization</a> report in the Admin panel.</blockquote>'
 		    },
 		    {
 		      id: 'bonus-credits',
 		      title: 'Bonus Credits',
-		      body: '<h2>Bonus Credits</h2>' +
+		      audience: 'player',
+		      since: '3.5.7',
+		      related: ['amtgard-classes', 'surveys-answering', 'bonus-credits-managing', 'profile-sections'],
+		      body:'<h2>Bonus Credits</h2>' +
 		        '<p>A <strong>bonus credit</strong> is a class credit granted for something other than attendance, such as answering a survey or anything else your kingdom chooses to recognize. Bonus credits count toward your <strong>class levels</strong> exactly like attendance credits do, raising your level in the class they are given in.</p>' +
 		        '<p>Bonus credits are not attendance. They do not count toward park or kingdom attendance or voting eligibility, and they never create an event.</p>' +
 		        '<h3>Where They Appear</h3>' +
@@ -2449,13 +2920,16 @@ var ORKDOC_DATA = {
 		        '</ul>' +
 		        '<h3>Credits from Other Kingdoms</h3>' +
 		        '<p>Normally only your own kingdom and park give you bonus credits. Your kingdom can also let other kingdoms grant you theirs &mdash; for example, a credit for answering another kingdom&rsquo;s event survey as a visitor. This is on by default, and your kingdom&rsquo;s officers can turn it off.</p>' +
-		        '<blockquote><strong>Tip:</strong> If a bonus credit is missing or wrong, ask your park or kingdom officers. They can grant, edit, or remove bonus credits.</blockquote>'
+		        '<blockquote class="orkdoc-callout orkdoc-callout--tip"><strong>Tip:</strong> If a bonus credit is missing or wrong, ask your park or kingdom officers. They can grant, edit, or remove bonus credits.</blockquote>'
 		    },
 		    {
 		      id: 'bonus-credits-managing',
 		      officer: true,
 		      title: 'Managing Bonus Credits',
-		      body: '<h2>Managing Bonus Credits</h2>' +
+		      audience: 'officer',
+		      since: '3.5.7',
+		      related: ['bonus-credits', 'surveys-building', 'kingdom-admin'],
+		      body:'<h2>Managing Bonus Credits</h2>' +
 		        '<p>Officers who can grant bonus credits see a <strong>Bonus Credits</strong> button at the top of their kingdom or park page. The window has up to four tabs, depending on your access:</p>' +
 		        '<ul>' +
 		        '<li><strong>Grant</strong> &mdash; Pick a <strong>Category</strong>, search for the <strong>Player</strong>, choose the <strong>Class</strong> and number of <strong>Credits</strong>, and click <strong>Add</strong>. The list below shows who already holds the selected credit. A park page grants to the park&rsquo;s own members.</li>' +
@@ -2465,14 +2939,20 @@ var ORKDOC_DATA = {
 		        '</ul>' +
 		        '<p>Parks hand out credits but do not create categories; categories belong to the kingdom.</p>' +
 		        '<h3>Rewarding a Survey</h3>' +
-		        '<p>Survey credit is switched on by a kingdom or park, not by whoever wrote the survey. Use the <strong>Credits</strong> action on the Surveys list, or the <strong>Bonus credit</strong> card in the builder, and click <strong>Turn on credit</strong>. The first time credit is switched on, the ORK creates a <strong>Survey Bonus</strong> category for that survey worth 1 credit per player.</p>' +
+		        '<p>Survey credit is switched on by a kingdom or park, not by whoever wrote the survey.</p>' +
+		        '<ol>' +
+		        '<li><strong>Credits</strong> &mdash; use that action on the Surveys list, or the <strong>Bonus credit</strong> card in the builder.</li>' +
+		        '<li><strong>Turn on credit</strong> &mdash; click it.</li>' +
+		        '</ol>' +
+		        '<p>The first time credit is switched on, the ORK creates a <strong>Survey Bonus</strong> category for that survey worth 1 credit per player.</p>' +
 		        '<ul>' +
 		        '<li>Credits post automatically, both for players who already answered and for everyone who answers afterward, as long as they chose Any ORK Data.</li>' +
 		        '<li>For an Amtgard-wide survey, a kingdom adopts the credit for its players and a park can follow. For a kingdom or park survey, the kingdom or park itself turns it on.</li>' +
 		        '<li><strong>Turn off credit</strong> stops credit for responses submitted after that moment. Credits already given stay.</li>' +
 		        '</ul>' +
 		        '<h3>Removing a Credit</h3>' +
-		        '<p>Officers can edit or remove an individual bonus credit from the Bonus Credits table on the player&rsquo;s <strong>Class Levels</strong> tab, and anyone can undo a credit they granted themselves. A credit an officer removes from a survey is not given again.</p>'
+		        '<p>Officers can edit or remove an individual bonus credit from the Bonus Credits table on the player&rsquo;s <strong>Class Levels</strong> tab, and anyone can undo a credit they granted themselves.</p>' +
+		        '<blockquote class="orkdoc-callout orkdoc-callout--note"><strong>Note:</strong> A credit an officer removes from a survey is not given again.</blockquote>'
 		    }
 		  ]
 		},
@@ -2484,7 +2964,10 @@ var ORKDOC_DATA = {
 		    {
 		      id: 'qualtests-taking',
 		      title: 'Taking a Qualification Test',
-		      body: '<h2>Taking a Qualification Test</h2>' +
+		      audience: 'player',
+		      since: '3.5.4',
+		      related: ['qualtests-setup', 'profile-sections', 'award-specialty-reports'],
+		      body:'<h2>Taking a Qualification Test</h2>' +
 		        '<p>Kingdoms can run the <strong>Reeve&rsquo;s Test</strong> and the <strong>Corpora Test</strong> right in the ORK. You take the test on your own time, it grades itself, and a passing score is written straight into your official qualifications. Each test is opt-in per kingdom, so you only see a test once your kingdom has turned it on.</p>' +
 		        '<h3>Starting a Test</h3>' +
 		        '<ol>' +
@@ -2502,20 +2985,29 @@ var ORKDOC_DATA = {
 		        '</ul>' +
 		        '<p>When you finish, press <strong>Submit Test</strong>. You see your score right away, and a passing score sets off a little confetti. If you leave a test partway through, that attempt is not recorded.</p>' +
 		        '<h3>Reporting a Question</h3>' +
-		        '<p>If a question looks wrong, click <strong>Report question</strong> without leaving the test. Choose a reason &mdash; <strong>Question is worded poorly</strong>, <strong>My answer was correct</strong>, <strong>This has not been updated for recent changes</strong>, or <strong>Other</strong> &mdash; and add a description. Your kingdom&rsquo;s test managers review reported questions.</p>' +
+		        '<p>If a question looks wrong, you can flag it without leaving the test:</p>' +
+		        '<ol>' +
+		        '<li><strong>Report question</strong> &mdash; click it on the question.</li>' +
+		        '<li>Choose a reason: <strong>Question is worded poorly</strong>, <strong>My answer was correct</strong>, <strong>This has not been updated for recent changes</strong>, or <strong>Other</strong>.</li>' +
+		        '<li>Add a description and send the report.</li>' +
+		        '</ol>' +
+		        '<p>Your kingdom&rsquo;s test managers review reported questions.</p>' +
 		        '<h3>Validity and Retakes</h3>' +
 		        '<ul>' +
 		        '<li>Your kingdom decides how long a pass stays valid: a set number of days from passing, or until a fixed date (often an officer changeover). The Qualifications card shows <strong>Until</strong> with the date, or <strong>Expired</strong> once it passes.</li>' +
 		        '<li>Your kingdom may limit how many times you can take a test. If you reach the limit, you are asked to contact your local monarchy.</li>' +
 		        '<li>Use <strong>View past attempts</strong> to review earlier attempts and your answers.</li>' +
 		        '</ul>' +
-		        '<blockquote><strong>Note:</strong> Officers can still set qualifications by hand with the pencil icon on the Qualifications card, for players who qualified outside the ORK.</blockquote>'
+		        '<blockquote class="orkdoc-callout orkdoc-callout--note"><strong>Note:</strong> Officers can still set qualifications by hand with the pencil icon on the Qualifications card, for players who qualified outside the ORK.</blockquote>'
 		    },
 		    {
 		      id: 'qualtests-setup',
 		      officer: true,
 		      title: 'Setting Up Qualification Tests',
-		      body: '<h2>Setting Up Qualification Tests</h2>' +
+		      audience: 'officer',
+		      since: '3.5.4',
+		      related: ['qualtests-questions', 'qualtests-results', 'qualtests-taking', 'kingdom-admin'],
+		      body:'<h2>Setting Up Qualification Tests</h2>' +
 		        '<h3>Who Can Do What</h3>' +
 		        '<ul>' +
 		        '<li><strong>Turn a test on</strong> &mdash; anyone who can open the kingdom page&rsquo;s <strong>Admin</strong> panel, in practice the monarchy.</li>' +
@@ -2527,7 +3019,7 @@ var ORKDOC_DATA = {
 		        '<ol>' +
 		        '<li><strong>Turn the test on</strong> &mdash; Kingdom page &rarr; <strong>Admin</strong> &rarr; <strong>Configuration</strong>, set <strong>Reeve&rsquo;s Test</strong> and/or <strong>Corpora Test</strong> to Yes, and <strong>Save Configuration</strong>. Players see nothing until a version is also published, so it is safe to do this first.</li>' +
 		        '<li><strong>Save your settings</strong> &mdash; <strong>Configure Tests</strong>, adjust each test, and press <strong>Save Settings</strong>. Until you save, the page shows a &ldquo;Never saved&rdquo; notice and only defaults are in effect.</li>' +
-		        '<li><strong>Write your questions</strong> &mdash; see <strong>Managing Test Questions</strong>.</li>' +
+		        '<li><strong>Write your questions</strong> &mdash; see <a href="#help/qualtests-questions" class="orkdoc-xref" data-doc="qualtests-questions">Managing Test Questions</a>.</li>' +
 		        '<li><strong>Publish</strong> &mdash; set the rules or Corpora version label on the draft and press <strong>Publish</strong>. The button stays disabled until the version has a label, enough active questions to fill a test, and every question has at least two answers with one marked correct.</li>' +
 		        '</ol>' +
 		        '<h3>Test Settings</h3>' +
@@ -2541,16 +3033,26 @@ var ORKDOC_DATA = {
 		        '<li><strong>Opt-in to share questions</strong> (Reeve&rsquo;s Test only) &mdash; share your published questions with other kingdoms and gain access to the shared library.</li>' +
 		        '</ul>' +
 		        '<h3>Test Managers</h3>' +
-		        '<p>On <strong>Configure Tests</strong>, the <strong>Test Managers</strong> card lets you hand the tests to a subject-matter expert without making them an officer. Search for a player and click <strong>Add Manager</strong>; they can manage both of the kingdom&rsquo;s tests and gain no other kingdom powers.</p>' +
+		        '<p>On <strong>Configure Tests</strong>, the <strong>Test Managers</strong> card lets you hand the tests to a subject-matter expert without making them an officer:</p>' +
+		        '<ol>' +
+		        '<li><strong>Test Managers</strong> &mdash; find the card on Configure Tests.</li>' +
+		        '<li>Search for the player.</li>' +
+		        '<li><strong>Add Manager</strong> &mdash; click it.</li>' +
+		        '</ol>' +
+		        '<p>They can manage both of the kingdom&rsquo;s tests and gain no other kingdom powers.</p>' +
 		        '<h3>Resetting Retakes</h3>' +
-		        '<p>When a retake limit is set, <strong>Reset Retakes</strong> on Configure Tests resets the count for every player on that test, which is handy after you rewrite a batch of questions. This cannot be undone.</p>' +
-		        '<blockquote><strong>Note:</strong> The GMR can run the tests but does not see the kingdom <strong>Admin</strong> button, so the monarchy flips the on/off switch. If the Admin Tasks tab has no Tests group for you, ask the monarchy to check your officer record or add you as a Test Manager.</blockquote>'
+		        '<p>When a retake limit is set, <strong>Reset Retakes</strong> on Configure Tests resets the count for every player on that test, which is handy after you rewrite a batch of questions.</p>' +
+		        '<blockquote class="orkdoc-callout orkdoc-callout--warning"><strong>Warning:</strong> Reset Retakes applies to every player on the test and cannot be undone.</blockquote>' +
+		        '<blockquote class="orkdoc-callout orkdoc-callout--note"><strong>Note:</strong> The GMR can run the tests but does not see the kingdom <strong>Admin</strong> button, so the monarchy flips the on/off switch. If the Admin Tasks tab has no Tests group for you, ask the monarchy to check your officer record or add you as a Test Manager.</blockquote>'
 		    },
 		    {
 		      id: 'qualtests-questions',
 		      officer: true,
 		      title: 'Managing Test Questions',
-		      body: '<h2>Managing Test Questions</h2>' +
+		      audience: 'officer',
+		      since: '3.5.4',
+		      related: ['qualtests-setup', 'qualtests-results', 'qualtests-taking'],
+		      body:'<h2>Managing Test Questions</h2>' +
 		        '<p>Open <strong>Reeve&rsquo;s Test Questions</strong> or <strong>Corpora Test Questions</strong> from the Tests group on the kingdom&rsquo;s Admin Tasks tab.</p>' +
 		        '<h3>Adding Questions</h3>' +
 		        '<ul>' +
@@ -2561,7 +3063,7 @@ var ORKDOC_DATA = {
 		        '<p>Questions can be exported as text in the same format Bulk Import reads, so a question bank can be copied or backed up.</p>' +
 		        '<h3>Versions</h3>' +
 		        '<p>Questions belong to <strong>versions</strong>. Your first question creates a <strong>Draft</strong> version; publishing it makes it the <strong>Live</strong> test. To change the test without disturbing the one players are taking, press <strong>Start next version</strong>: new questions go into the draft, and the live test keeps running unchanged until you publish. Previous versions are kept for reference.</p>' +
-		        '<blockquote><strong>Note:</strong> Editing a question edits it in every version that uses it, including the live test. The question form warns you when a question is live.</blockquote>' +
+		        '<blockquote class="orkdoc-callout orkdoc-callout--warning"><strong>Warning:</strong> Editing a question edits it in every version that uses it, including the live test. The question form warns you when a question is live.</blockquote>' +
 		        '<p>Questions are never deleted, only archived, so players reviewing old attempts still see what they were asked.</p>' +
 		        '<h3>Reported Questions</h3>' +
 		        '<p>Questions players have reported show a count. Open the report to read the reasons and who reported it, then edit the question or click <strong>Clear Flags</strong>. Heavily reported questions are also marked in the shared library.</p>'
@@ -2570,7 +3072,10 @@ var ORKDOC_DATA = {
 		      id: 'qualtests-results',
 		      officer: true,
 		      title: 'Test Results Reports',
-		      body: '<h2>Test Results Reports</h2>' +
+		      audience: 'officer',
+		      since: '3.5.4',
+		      related: ['qualtests-setup', 'qualtests-questions', 'award-specialty-reports'],
+		      body:'<h2>Test Results Reports</h2>' +
 		        '<p>Once a test is switched on, <strong>Reeve&rsquo;s Test Results</strong> and <strong>Corpora Test Results</strong> appear in the Tests group on the kingdom&rsquo;s Admin Tasks tab.</p>' +
 		        '<ul>' +
 		        '<li>The report lists everyone who has attempted the test, one row per player showing their most recent attempt, with their score, pass or fail, and current qualification expiry. Expired rows are grayed out.</li>' +
@@ -2590,7 +3095,9 @@ var ORKDOC_DATA = {
 		    {
 		      id: 'reports-overview',
 		      title: 'Reports Overview',
-		      body: '<h2>Reports Overview</h2>' +
+		      audience: 'player',
+		      related: ['attendance-roster-reports', 'award-specialty-reports', 'population-explorer', 'working-with-tables'],
+		      body:'<h2>Reports Overview</h2>' +
 		        '<p>The ORK includes a comprehensive reporting system that lets you view attendance trends, player rosters, award standings, and more. Most reports are accessed from the <strong>Reports</strong> tab on a kingdom or park profile page.</p>' +
 		        '<h3>Where to Find Reports</h3>' +
 		        '<ul>' +
@@ -2615,23 +3122,26 @@ var ORKDOC_DATA = {
 		        '</ul>' +
 		        '<h3>Reports Outside the Reports Tab</h3>' +
 		        '<ul>' +
-		        '<li><strong>Park Activity</strong>, <strong>Inactive Parks</strong>, and <strong>Inactive Kingdoms</strong> are administrative reports opened from the admin pages (see the Administration section).</li>' +
+		        '<li><strong>Park Activity</strong>, <strong>Inactive Parks</strong>, and <strong>Inactive Kingdoms</strong> are administrative reports opened from the admin pages (see <a href="#help/park-activity" class="orkdoc-xref" data-doc="park-activity">Park Activity Report</a> and <a href="#help/inactivity-reports" class="orkdoc-xref" data-doc="inactivity-reports">Inactive Parks &amp; Kingdoms</a>).</li>' +
 		        '<li>Closest Parks shows distances in both miles and kilometres, with parks and kingdoms linked to their profiles.</li>' +
 		        '</ul>' +
 		        '<h3>Public vs. Restricted Reports</h3>' +
 		        '<p>Visitors who are not logged in see a short list: the Player Roster, the Park Officer Directory, Knights &amp; Masters, the Past 6 Months attendance report, and Event Attendance. A <strong>Log in</strong> notice at the top of the tab is a reminder that signing in shows the full list. Some reports are further limited to officers or administrators, depending on the data involved.</p>' +
-		        '<blockquote>If a report you expect to see is missing, make sure you are logged in and have the appropriate officer role for that kingdom or park. Many reports are wide tables that work best on a full-size screen rather than a phone.</blockquote>'
+		        '<blockquote class="orkdoc-callout orkdoc-callout--tip"><strong>Tip:</strong> If a report you expect to see is missing, make sure you are logged in and have the appropriate officer role for that kingdom or park. Many reports are wide tables that work best on a full-size screen rather than a phone.</blockquote>'
 		    },
 		    {
 		      id: 'attendance-roster-reports',
 		      officer: true,
 		      title: 'Attendance & Roster Reports',
-		      body: '<h2>Attendance &amp; Roster Reports</h2>' +
+		      audience: 'officer',
+		      related: ['attendance-reports', 'reports-overview', 'waivers-dues', 'voting-eligibility'],
+		      body:'<h2>Attendance &amp; Roster Reports</h2>' +
 		        '<p>These reports help officers track who is playing, how often, and whether they meet activity requirements.</p>' +
 		        '<h3>Attendance Summary</h3>' +
 		        '<p>Shows total attendance counts for a kingdom or park over a configurable time period. Trend indicators compare the current period to the previous one so you can see whether activity is growing or declining.</p>' +
 		        '<h3>All Time Attendance for a Kingdom</h3>' +
-		        '<p>The <strong>All Time</strong> report for a kingdom reads every sign-in the kingdom has ever recorded, so it is much slower than the shorter periods. Before it starts, the ORK asks you to confirm (&ldquo;All-time attendance is a big report&rdquo;) and, once you choose <strong>Continue</strong>, shows a &ldquo;Building the report&rdquo; notice. Leave the page open and do not click again &mdash; it can take up to a minute.</p>' +
+		        '<p>The <strong>All Time</strong> report for a kingdom reads every sign-in the kingdom has ever recorded, so it is much slower than the shorter periods. Before it starts, the ORK asks you to confirm (&ldquo;All-time attendance is a big report&rdquo;) and, once you choose <strong>Continue</strong>, shows a &ldquo;Building the report&rdquo; notice.</p>' +
+		        '<blockquote class="orkdoc-callout orkdoc-callout--tip"><strong>Tip:</strong> Leave the page open and do not click again &mdash; the All Time report can take up to a minute.</blockquote>' +
 		        '<ul>' +
 		        '<li>The All Time report requires you to be logged in.</li>' +
 		        '<li>If the same report is already being built (for example, after a second click), you see <strong>This report is already being built</strong>. The page checks again by itself every 10 seconds.</li>' +
@@ -2668,7 +3178,9 @@ var ORKDOC_DATA = {
 		      id: 'award-specialty-reports',
 		      officer: true,
 		      title: 'Award & Specialty Reports',
-		      body: '<h2>Award &amp; Specialty Reports</h2>' +
+		      audience: 'officer',
+		      related: ['award-explorer', 'viewing-awards', 'recommendations-manager', 'reports-overview'],
+		      body:'<h2>Award &amp; Specialty Reports</h2>' +
 		        '<p>These reports cover awards, qualifications, and specialized data that officers and players frequently reference.</p>' +
 		        '<h3>Knights &amp; Masters Lists</h3>' +
 		        '<p>View all knighted or mastered players for a kingdom or park. Available as separate lists (Knights List, Masters List) or combined (Knights &amp; Masters). These reports are publicly accessible.</p>' +
@@ -2696,10 +3208,17 @@ var ORKDOC_DATA = {
 		    {
 		      id: 'population-explorer',
 		      title: 'Population Explorer',
-		      body: '<h2>Population Explorer</h2>' +
+		      audience: 'player',
+		      since: '3.5.7',
+		      related: ['award-explorer', 'reports-overview', 'attendance-reports', 'principalities'],
+		      body:'<h2>Population Explorer</h2>' +
 		        '<p>The <strong>Population Explorer</strong> lists the players of one kingdom or park who match rules you build, with the columns you choose. Use it to answer questions such as &ldquo;who has signed in at least six times in the last six months but has not paid dues?&rdquo; It shows personas only &mdash; no real names or email addresses, on screen or in the export.</p>' +
 		        '<h3>Where to Find It</h3>' +
-		        '<p>Log in, open the <strong>Reports</strong> tab on a kingdom or park profile, and choose <strong>Population Explorer</strong> in the <strong>Players</strong> group. Any logged-in player can run it.</p>' +
+		        '<ol>' +
+		        '<li><strong>Log in</strong> &mdash; the report needs a signed-in account; any logged-in player can run it.</li>' +
+		        '<li><strong>Reports</strong> &mdash; open that tab on a kingdom or park profile.</li>' +
+		        '<li><strong>Population Explorer</strong> &mdash; choose it in the <strong>Players</strong> group.</li>' +
+		        '</ol>' +
 		        '<h3>Who Is Included</h3>' +
 		        '<ul>' +
 		        '<li>On a <strong>park</strong>, every player whose home park is that park, active or not.</li>' +
@@ -2723,15 +3242,22 @@ var ORKDOC_DATA = {
 		        '<li><strong>Copy link</strong> copies a link that carries your rules, columns, and scope (not the results). Anyone logged in who opens it sees the report run with the same settings.</li>' +
 		        '<li><strong>Help</strong> opens the full Population Explorer guide, including a reference for every rule.</li>' +
 		        '</ul>' +
-		        '<blockquote><strong>Note:</strong> Very broad searches can time out with &ldquo;This query took too long &mdash; narrow your filter.&rdquo; You can run one Population Explorer search at a time.</blockquote>'
+		        '<blockquote class="orkdoc-callout orkdoc-callout--note"><strong>Note:</strong> Very broad searches can time out with &ldquo;This query took too long &mdash; narrow your filter.&rdquo; You can run one Population Explorer search at a time.</blockquote>'
 		    },
 		    {
 		      id: 'award-explorer',
 		      title: 'Award Explorer',
-		      body: '<h2>Award Explorer</h2>' +
-		        '<p>The <strong>Award Explorer</strong> lists award grants, one row per award given, newest first &mdash; so a player with five awards appears five times. Where the Population Explorer lists <em>players</em>, the Award Explorer lists <em>awards</em>.</p>' +
+		      audience: 'player',
+		      since: '3.5.7',
+		      related: ['population-explorer', 'award-specialty-reports', 'viewing-awards'],
+		      body:'<h2>Award Explorer</h2>' +
+		        '<p>The <strong>Award Explorer</strong> lists award grants, one row per award given, newest first &mdash; so a player with five awards appears five times. Where the <a href="#help/population-explorer" class="orkdoc-xref" data-doc="population-explorer">Population Explorer</a> lists <em>players</em>, the Award Explorer lists <em>awards</em>.</p>' +
 		        '<h3>Where to Find It</h3>' +
-		        '<p>Log in, open the <strong>Reports</strong> tab on a kingdom or park profile, and choose <strong>Award Explorer</strong> in the <strong>Awards</strong> group. Award records are public, but this report is available only to signed-in members.</p>' +
+		        '<ol>' +
+		        '<li><strong>Log in</strong> &mdash; award records are public, but this report is available only to signed-in members.</li>' +
+		        '<li><strong>Reports</strong> &mdash; open that tab on a kingdom or park profile.</li>' +
+		        '<li><strong>Award Explorer</strong> &mdash; choose it in the <strong>Awards</strong> group.</li>' +
+		        '</ol>' +
 		        '<h3>Searching</h3>' +
 		        '<ul>' +
 		        '<li>Opening it from a kingdom or park starts with a filter for players who belong there now. You can remove that filter to search everywhere. Nothing runs until you press <strong>Run</strong>.</li>' +
@@ -2754,7 +3280,9 @@ var ORKDOC_DATA = {
 		      id: 'voting-eligibility',
 		      officer: true,
 		      title: 'Voting Eligibility',
-		      body: '<h2>Voting Eligibility</h2>' +
+		      audience: 'officer',
+		      related: ['how-attendance-works', 'waivers-dues', 'attendance-roster-reports'],
+		      body:'<h2>Voting Eligibility</h2>' +
 		        '<p>Many kingdoms hold elections for offices such as Monarch and Prime Minister, and those elections have rules about who is allowed to vote. The <strong>Voting Eligible Players</strong> report does the bookkeeping for you &mdash; it looks at every player\'s recent attendance, waiver, dues, and membership records and tells you, at a glance, who currently qualifies to vote.</p>' +
 		        '<h3>Where to Find It</h3>' +
 		        '<p>Open the <strong>Reports</strong> tab on a kingdom or park profile and look for <strong>Voting Eligible Players</strong>. This report is enabled for a set of participating kingdoms (for example Emerald Hills, Dragonspine, and Winter\'s Edge, among others). If your kingdom has not turned it on yet, the report will say that voting eligibility reporting has not been configured for that kingdom.</p>' +
@@ -2776,13 +3304,15 @@ var ORKDOC_DATA = {
 		        '<p>Kingdoms that grant Knights a vote can also flag <strong>Active Knights</strong>. A player is counted as an Active Knight when they are a Knight <em>and</em> meet a minimum total sign-in count during the same attendance window. The required number is shown in the report\'s rules summary.</p>' +
 		        '<h3>The Voting Badge on Player Profiles</h3>' +
 		        '<p>When a player belongs to a participating kingdom and currently qualifies, a <strong>Voting Eligible</strong> badge appears on their profile. The badge loads a moment after the rest of the profile, so it may pop in shortly after the page finishes drawing. In kingdoms that distinguish province-level from kingdom-level voting, the badge also notes which level the player is eligible for.</p>' +
-		        '<blockquote><strong>Tip:</strong> Eligibility is calculated live from current records. If a player expects the badge but does not see it, double-check that their waiver and dues are up to date and that they have enough recent sign-ins for the window shown at the top of the report.</blockquote>'
+		        '<blockquote class="orkdoc-callout orkdoc-callout--tip"><strong>Tip:</strong> Eligibility is calculated live from current records. If a player expects the badge but does not see it, double-check that their waiver and dues are up to date and that they have enough recent sign-ins for the window shown at the top of the report.</blockquote>'
 		    },
 		    {
 		      id: 'inactivity-reports',
 		      officer: true,
 		      title: 'Inactive Parks & Kingdoms',
-		      body: '<h2>Inactive Parks &amp; Kingdoms</h2>' +
+		      audience: 'admin',
+		      related: ['park-activity', 'admin-dashboard', 'reports-overview'],
+		      body:'<h2>Inactive Parks &amp; Kingdoms</h2>' +
 		        '<p>These administrative reports help you keep an eye on chapters that have wound down. They list parks, kingdoms, and principalities that have been marked <strong>Retired</strong>, so you can review which groups are no longer active and when they last recorded attendance.</p>' +
 		        '<h3>Inactive Parks</h3>' +
 		        '<p>Lists every park with a Retired status. You can view all retired parks across the system or filter the list down to a single kingdom. Each row shows the park\'s kingdom, its type, the date of its <strong>last recorded attendance</strong> (or &ldquo;Never&rdquo; if a park never logged any), and when the record was last modified. The summary at the top counts how many parks are listed, how many kingdoms they span, and how many never recorded any attendance.</p>' +
@@ -2790,14 +3320,17 @@ var ORKDOC_DATA = {
 		        '<p>Lists every kingdom and principality with a Retired status, along with each one\'s parent kingdom (for principalities), its last recorded attendance, and its last-modified date. The summary separates the count of inactive kingdoms from inactive principalities.</p>' +
 		        '<h3>Exporting</h3>' +
 		        '<p>Both reports include an <strong>Export CSV</strong> button so you can pull the list into a spreadsheet, and a <strong>Print</strong> option for a clean paper copy.</p>' +
-		        '<blockquote><strong>Tip:</strong> A park or kingdom appears here because someone set its status to Retired. If an active group shows up by mistake, correct its status from its profile and it will drop off the list.</blockquote>'
+		        '<blockquote class="orkdoc-callout orkdoc-callout--tip"><strong>Tip:</strong> A park or kingdom appears here because someone set its status to Retired. If an active group shows up by mistake, correct its status from its profile and it will drop off the list.</blockquote>'
 		    },
 		    {
 		      id: 'park-activity',
 		      officer: true,
 		      title: 'Park Activity Report',
-		      body: '<h2>Park Activity Report</h2>' +
-		        '<p>The <strong>Park Activity</strong> report lists every active park with its most recent attendance and its sign-in totals over a chosen window. It is a quick way to spot chapters that have gone quiet before they need to be retired.</p>' +
+		      audience: 'officer',
+		      since: '3.5.7',
+		      related: ['inactivity-reports', 'admin-dashboard', 'attendance-roster-reports'],
+		      body:'<h2>Park Activity Report</h2>' +
+		        '<p>The <strong>Park Activity</strong> report lists every active park with its most recent attendance and its sign-in totals over a chosen window. It is a quick way to spot chapters that have gone quiet before they need to be retired (see <a href="#help/inactivity-reports" class="orkdoc-xref" data-doc="inactivity-reports">Inactive Parks &amp; Kingdoms</a>).</p>' +
 		        '<h3>Who Can Use It</h3>' +
 		        '<ul>' +
 		        '<li><strong>ORK Administrators</strong> open it from the <strong>Reports</strong> list on the Admin Dashboard and can view any kingdom, or <strong>All Kingdoms</strong> at once.</li>' +
@@ -2825,7 +3358,9 @@ var ORKDOC_DATA = {
 		      id: 'admin-dashboard',
 		      officer: true,
 		      title: 'Admin Dashboard',
-		      body: '<h2>Admin Dashboard</h2>' +
+		      audience: 'admin',
+		      related: ['admin-guide', 'permissions', 'audit-log', 'server-health'],
+		      body:'<h2>Admin Dashboard</h2>' +
 		        '<p>The Admin Dashboard (<strong>ORK Administration</strong>) is the system control panel for ORK Administrators. It gives a high-level overview of activity across the whole ORK and links to every global tool.</p>' +
 		        '<h3>What the Dashboard Shows</h3>' +
 		        '<ul>' +
@@ -2838,14 +3373,16 @@ var ORKDOC_DATA = {
 		        '<h3>Cached Figures</h3>' +
 		        '<p>The headline cards and the Kingdom Overview take a while to calculate, so the dashboard keeps them for up to 12 hours. A line above the cards reads <strong>Figures as of</strong> followed by the time they were calculated. Click <strong>Refresh stats</strong> to recompute them now; it takes a few seconds.</p>' +
 		        '<h3>Who Can Access It</h3>' +
-		        '<p>The Admin Dashboard is for <strong>ORK Administrators</strong> only. Anyone else who opens it is returned to the home page. Kingdom and park officers manage their own areas from the <strong>Admin</strong> button and <strong>Admin</strong> tab on their kingdom or park profile instead.</p>' +
-		        '<blockquote>New administrators should read the <strong>Administrator Guide</strong> first &mdash; see the ORK Administrator Guide article.</blockquote>'
+		        '<p>The Admin Dashboard is for <strong>ORK Administrators</strong> only. Anyone else who opens it is returned to the home page. Kingdom and park officers manage their own areas from the <strong>Admin</strong> button and <strong>Admin</strong> tab on their kingdom or park profile instead (see <a href="#help/kingdom-admin" class="orkdoc-xref" data-doc="kingdom-admin">Kingdom Administration</a> and <a href="#help/managing-park" class="orkdoc-xref" data-doc="managing-park">Managing Your Park</a>).</p>' +
+		        '<blockquote class="orkdoc-callout orkdoc-callout--tip"><strong>Tip:</strong> New administrators should read the <strong>Administrator Guide</strong> first &mdash; see <a href="#help/admin-guide" class="orkdoc-xref" data-doc="admin-guide">ORK Administrator Guide</a>.</blockquote>'
 		    },
 		    {
 		      id: 'player-admin',
 		      officer: true,
 		      title: 'Player Administration',
-		      body: '<h2>Player Administration</h2>' +
+		      audience: 'officer',
+		      related: ['player-merge', 'permissions', 'managing-park', 'audit-log'],
+		      body:'<h2>Player Administration</h2>' +
 		        '<p>Officers with the appropriate authorization can create, edit, and manage player accounts through the admin panel.</p>' +
 		        '<h3>Creating a Player</h3>' +
 		        '<p>To create a new player account, fill in these fields:</p>' +
@@ -2858,8 +3395,8 @@ var ORKDOC_DATA = {
 		        '<li><strong>Heraldry &amp; Waiver</strong> (optional) &mdash; Upload a heraldry image or a scanned waiver document.</li>' +
 		        '</ul>' +
 		        '<h3>Merging Duplicate Players</h3>' +
-		        '<p>If a player has two accounts, you can merge them by selecting a <strong>From</strong> (source) player and a <strong>To</strong> (destination) player. All attendance, awards, authorizations, and other records from the source are transferred to the destination. The source account is then removed.</p>' +
-		        '<blockquote>Merging players is permanent and cannot be reversed. Verify both accounts carefully before proceeding.</blockquote>' +
+		        '<p>If a player has two accounts, you can merge them by selecting a <strong>From</strong> (source) player and a <strong>To</strong> (destination) player. All attendance, awards, authorizations, and other records from the source are transferred to the destination. The source account is then removed. For the full steps and who can merge, see <a href="#help/player-merge" class="orkdoc-xref" data-doc="player-merge">Merging Duplicate Players</a>.</p>' +
+		        '<blockquote class="orkdoc-callout orkdoc-callout--warning"><strong>Warning:</strong> Merging players is permanent and cannot be reversed. Verify both accounts carefully before proceeding.</blockquote>' +
 		        '<h3>Moving Players Between Parks</h3>' +
 		        '<p>Use the <strong>Move Player</strong> or <strong>Claim Player</strong> function to transfer a player to a different park. This updates their home park record without affecting their award or attendance history.</p>' +
 		        '<h3>Suspending a Player</h3>' +
@@ -2870,13 +3407,16 @@ var ORKDOC_DATA = {
 		        '</ul>' +
 		        '<p>Suspensions automatically lift when the &ldquo;Until&rdquo; date passes. They can also be removed manually.</p>' +
 		        '<h3>Banning a Player</h3>' +
-		        '<p>Banning is a more severe action that permanently blocks a player from logging in. Unlike suspension, a ban has no automatic end date. It can be reversed by an administrator if circumstances change. Banned players appear on the banned players list.</p>'
+		        '<p>Banning is a more severe action that permanently blocks a player from logging in. Unlike suspension, a ban has no automatic end date. Banned players appear on the banned players list.</p>' +
+		        '<blockquote class="orkdoc-callout orkdoc-callout--warning"><strong>Warning:</strong> A ban blocks the player from logging in until an administrator lifts it; it never ends on its own.</blockquote>'
 		    },
 		    {
 		      id: 'permissions',
 		      officer: true,
 		      title: 'Permissions & Authorization',
-		      body: '<h2>Permissions &amp; Authorization</h2>' +
+		      audience: 'officer',
+		      related: ['admin-guide', 'kingdom-admin', 'audit-log', 'player-admin'],
+		      body:'<h2>Permissions &amp; Authorization</h2>' +
 		        '<p>The ORK uses a three-part authorization model to control who can do what. Understanding this model helps officers and administrators manage access effectively.</p>' +
 		        '<h3>The Three Parts</h3>' +
 		        '<ul>' +
@@ -2908,19 +3448,21 @@ var ORKDOC_DATA = {
 		        '<li>Lists for one specific park, kingdom, event, or unit are unaffected &mdash; for example, a unit\'s page still shows who manages that unit.</li>' +
 		        '</ul>' +
 		        '<h3>Granting Global Admin</h3>' +
-		        '<p>The Global Permissions page includes a <strong>Granting guide</strong> button that opens the &ldquo;Granting and reviewing access&rdquo; part of the Administrator Guide. Read it before granting system-wide access. The administrators table shows each admin\'s <strong>Last Seen</strong> date &mdash; their last activity on the ORK, to the day.</p>' +
+		        '<p>The Global Permissions page includes a <strong>Granting guide</strong> button that opens the &ldquo;Granting and reviewing access&rdquo; part of the Administrator Guide (see <a href="#help/admin-guide" class="orkdoc-xref" data-doc="admin-guide">ORK Administrator Guide</a>). Read it before granting system-wide access. The administrators table shows each admin\'s <strong>Last Seen</strong> date &mdash; their last activity on the ORK, to the day.</p>' +
 		        '<h3>Scoped Admin Grants Stay Scoped</h3>' +
 		        '<p>An <strong>Admin</strong> role granted for a specific park or kingdom applies only to that park or kingdom. Scoped Park Admin and Kingdom Admin grants are no longer treated as system-wide authority &mdash; only a true ORK Admin authorization (with no specific entity) carries global override across the entire ORK.</p>' +
 		        '<p>To make this clear, a player\'s profile banner surfaces any scoped Park Admin or Kingdom Admin grants they hold, so you can see at a glance the exact scope of someone\'s elevated access.</p>' +
 		        '<h3>Restrict Mundane Name Visibility</h3>' +
 		        '<p>The setting formerly called &ldquo;Restricted Account&rdquo; is now named <strong>Restrict Mundane Name Visibility</strong>, which better describes what it does: while it is on, only kingdom officers and ORK admins can see that player\'s mundane (legal) name and email. Players can now toggle their own Restrict Mundane Name Visibility setting from their profile, rather than relying on an officer to set it for them.</p>' +
-		        '<blockquote>If an officer steps down or is replaced, remember to remove their old authorization so they no longer have management access to that entity.</blockquote>'
+		        '<blockquote class="orkdoc-callout orkdoc-callout--warning"><strong>Warning:</strong> If an officer steps down or is replaced, remember to remove their old authorization so they no longer have management access to that entity.</blockquote>'
 		    },
 		    {
 		      id: 'audit-log',
 		      officer: true,
 		      title: 'Audit Log',
-		      body: '<h2>Audit Log</h2>' +
+		      audience: 'admin',
+		      related: ['admin-dashboard', 'permissions', 'admin-guide'],
+		      body:'<h2>Audit Log</h2>' +
 		        '<p>The Audit Log is a searchable record of sensitive changes made throughout the ORK. Whenever an officer or administrator performs an action that alters important data &mdash; creating or editing a player, changing park or kingdom settings, recording attendance, granting or revoking permissions, editing awards, and more &mdash; the system records who did it, when, and exactly what changed. The log gives administrators a reliable way to answer the question &ldquo;who changed this, and what did it look like before?&rdquo;</p>' +
 		        '<h3>What Gets Logged</h3>' +
 		        '<p>The log captures the kinds of actions that are worth keeping an accountable history of, including:</p>' +
@@ -2949,17 +3491,25 @@ var ORKDOC_DATA = {
 		        '</ul>' +
 		        '<h3>Coverage</h3>' +
 		        '<p>History is uneven before mid-2026: player, award, and attendance changes go back to 2016, but permission changes have only been logged since May 2026. The log records who made a change, not which permission allowed it, so it cannot tell whether someone acted as an administrator or as an officer.</p>' +
-		        '<blockquote>The Audit Log is available to ORK Administrators only. It is a read-only history &mdash; viewing the log never changes any data.</blockquote>'
+		        '<blockquote class="orkdoc-callout orkdoc-callout--note"><strong>Note:</strong> The Audit Log is available to ORK Administrators only. It is a read-only history &mdash; viewing the log never changes any data.</blockquote>'
 		    },
 		    {
 		      id: 'player-merge',
 		      officer: true,
 		      title: 'Merging Duplicate Players',
+		      audience: 'officer',
+		      related: ['player-admin', 'audit-log', 'kingdom-admin', 'managing-park'],
 		      body: '<h2>Merging Duplicate Players</h2>' +
 		        '<p>When a single person ends up with two player records &mdash; for example, one created at a demo and another made later at their home park &mdash; the duplicate accounts can be combined into one. Merging consolidates all of a player\'s history into a single record.</p>' +
 		        '<h3>How Merging Works</h3>' +
-		        '<p>Use the <strong>Merge Players</strong> tool and select a <strong>From</strong> (source) player and a <strong>To</strong> (destination) player. All attendance, awards, authorizations, and other records from the source are transferred to the destination, and the source account is then removed.</p>' +
-		        '<blockquote>Merging is permanent and cannot be reversed. Verify both accounts carefully before proceeding &mdash; make sure they are genuinely the same person and that you have the <strong>From</strong> and <strong>To</strong> the right way around.</blockquote>' +
+		        '<ol>' +
+		        '<li><strong>Merge Players</strong> &mdash; open the tool from the Admin Dashboard, or from your kingdom or park admin page.</li>' +
+		        '<li><strong>From</strong> &mdash; select the source player, the duplicate that will be removed.</li>' +
+		        '<li><strong>To</strong> &mdash; select the destination player, the record that will remain.</li>' +
+		        '<li>Check both accounts, then confirm the merge.</li>' +
+		        '</ol>' +
+		        '<p>All attendance, awards, authorizations, and other records from the source are transferred to the destination, and the source account is then removed.</p>' +
+		        '<blockquote class="orkdoc-callout orkdoc-callout--warning"><strong>Warning:</strong> Merging is permanent and cannot be reversed. Verify both accounts carefully before proceeding &mdash; make sure they are genuinely the same person and that you have the <strong>From</strong> and <strong>To</strong> the right way around.</blockquote>' +
 		        '<h3>Who Can Merge Players</h3>' +
 		        '<p>Merging is no longer restricted to ORK Administrators. Officers with sufficient management rights can now merge duplicates within their own scope:</p>' +
 		        '<ul>' +
@@ -2973,7 +3523,9 @@ var ORKDOC_DATA = {
 		      id: 'server-health',
 		      officer: true,
 		      title: 'Server Health',
-		      body: '<h2>Server Health</h2>' +
+		      audience: 'admin',
+		      related: ['admin-dashboard', 'weather', 'audit-log'],
+		      body:'<h2>Server Health</h2>' +
 		        '<p>The Server Health page is a technical diagnostics dashboard for the people who keep the ORK running. It surfaces live information about the application and database so a technical administrator can spot trouble before it affects users.</p>' +
 		        '<h3>What It Reports</h3>' +
 		        '<ul>' +
@@ -2987,13 +3539,16 @@ var ORKDOC_DATA = {
 		        '<li><strong>Threshold event log</strong> &mdash; A history of moments when a monitored metric crossed a warning level.</li>' +
 		        '</ul>' +
 		        '<p>A <strong>Load Test</strong> panel appears only on development servers, never on the live ORK.</p>' +
-		        '<blockquote>This page is for technical administrators only and is restricted to ORK Administrators. The figures here describe server infrastructure, not Amtgard records, and are not needed for day-to-day officer tasks.</blockquote>'
+		        '<blockquote class="orkdoc-callout orkdoc-callout--note"><strong>Note:</strong> This page is for technical administrators only and is restricted to ORK Administrators. The figures here describe server infrastructure, not Amtgard records, and are not needed for day-to-day officer tasks.</blockquote>'
 		    },
 		    {
 		      id: 'admin-guide',
 		      officer: true,
 		      title: 'ORK Administrator Guide',
-		      body: '<h2>ORK Administrator Guide</h2>' +
+		      audience: 'admin',
+		      since: '3.5.8',
+		      related: ['admin-dashboard', 'permissions', 'audit-log', 'player-merge'],
+		      body:'<h2>ORK Administrator Guide</h2>' +
 		        '<p>The <strong>ORK Administrator Guide</strong> is a page inside the ORK written for global administrators. It explains what global admin is, when to use it, and &mdash; just as important &mdash; when not to.</p>' +
 		        '<h3>Where to Find It</h3>' +
 		        '<p>Open it from the Admin Dashboard: the <strong>Admin Guide</strong> badge in the header, the <strong>Read the guide</strong> button, or <strong>Administrator Guide</strong> under Quick Links. The Global Permissions page also links to it with a <strong>Granting guide</strong> button. The guide is available to ORK Administrators only, and shows when it was last updated.</p>' +
@@ -3001,17 +3556,20 @@ var ORKDOC_DATA = {
 		        '<ul>' +
 		        '<li><strong>What global admin is</strong> and <strong>the core principle</strong> behind using it.</li>' +
 		        '<li><strong>Do</strong> and <strong>Don\'t</strong> lists, and how to help the community.</li>' +
-		        '<li><strong>High-impact actions</strong> such as merges and transfers that are hard to undo.</li>' +
+		        '<li><strong>High-impact actions</strong> such as merges and transfers that are hard to undo (see <a href="#help/player-merge" class="orkdoc-xref" data-doc="player-merge">Merging Duplicate Players</a>).</li>' +
 		        '<li><strong>Granting and reviewing access</strong> &mdash; grant the narrowest scope and lowest level that does the job, and review the administrators list regularly using its Last Seen dates.</li>' +
-		        '<li><strong>Accounts and security</strong>, <strong>what is logged</strong> in the Audit Log, and what to do <strong>when unsure</strong>.</li>' +
+		        '<li><strong>Accounts and security</strong>, <strong>what is logged</strong> in the <a href="#help/audit-log" class="orkdoc-xref" data-doc="audit-log">Audit Log</a>, and what to do <strong>when unsure</strong>.</li>' +
 		        '</ul>' +
-		        '<blockquote><strong>Note:</strong> If a person\'s work is all inside one kingdom, the guide recommends granting a permission through that kingdom\'s Roles &amp; Permissions rather than global admin.</blockquote>'
+		        '<blockquote class="orkdoc-callout orkdoc-callout--note"><strong>Note:</strong> If a person\'s work is all inside one kingdom, the guide recommends granting a permission through that kingdom\'s Roles &amp; Permissions rather than global admin (see <a href="#help/permissions" class="orkdoc-xref" data-doc="permissions">Permissions &amp; Authorization</a>).</blockquote>'
 		    },
 		    {
 		      id: 'release-utilization',
 		      officer: true,
 		      title: 'Release Feature Utilization',
-		      body: '<h2>Release Feature Utilization</h2>' +
+		      audience: 'admin',
+		      since: '3.5.3',
+		      related: ['admin-dashboard', 'surveys-results', 'bonus-credits-managing'],
+		      body:'<h2>Release Feature Utilization</h2>' +
 		        '<p>The <strong>Release Feature Utilization</strong> report shows how much each ORK release\'s new features are actually being used. It helps the ORK team see which features have caught on and which need more attention.</p>' +
 		        '<h3>Where to Find It</h3>' +
 		        '<p>Open it from the <strong>Reports</strong> list on the Admin Dashboard. It is available to ORK Administrators only.</p>' +
@@ -3031,203 +3589,1077 @@ var ORKDOC_DATA = {
 	]
 };
 
-/* ========== ORK Documentation Logic ========== */
+/* ========== ORK Documentation Task Index ========== */
+var ORKDOC_TASKS = [
+	// Player tasks
+	{label: 'Reset my password', article: 'forgot-password', audience: 'player'},
+	{label: 'Log out of every device', article: 'logging-in', audience: 'player'},
+	{label: 'Find a player or park', article: 'search', audience: 'player'},
+	{label: 'Turn on dark mode', article: 'dark-mode', audience: 'player'},
+	{label: 'Customize my profile', article: 'design-my-profile', audience: 'player'},
+	{label: 'Upload my photo or heraldry', article: 'heraldry', audience: 'player'},
+	{label: 'Check my class levels', article: 'amtgard-classes', audience: 'player'},
+	{label: 'Recommend someone for an award', article: 'award-recommendations', audience: 'player'},
+	{label: 'Print my scrolls', article: 'print-my-scrolls', audience: 'player'},
+	{label: 'RSVP to an event', article: 'rsvp-attendance', audience: 'player'},
+	{label: 'Take a survey', article: 'surveys-answering', audience: 'player'},
+	{label: 'Take the Reeve\'s or Corpora test', article: 'qualtests-taking', audience: 'player'},
+	{label: 'Check the park day weather', article: 'weather', audience: 'player'},
+	{label: 'Start a company or household', article: 'managing-units', audience: 'player'},
+	// Officer tasks
+	{label: 'Enter attendance', article: 'park-attendance', audience: 'officer'},
+	{label: 'Make a sign-in QR code', article: 'event-signin-links', audience: 'officer'},
+	{label: 'Give an award', article: 'giving-awards', audience: 'officer'},
+	{label: 'Run a court', article: 'court-planner', audience: 'officer'},
+	{label: 'Work the recommendations queue', article: 'recommendations-manager', audience: 'officer'},
+	{label: 'Print scrolls for a court or event', article: 'officer-scroll-printing', audience: 'officer'},
+	{label: 'Create an event', article: 'creating-events', audience: 'officer'},
+	{label: 'Build an event schedule', article: 'event-schedule-board', audience: 'officer'},
+	{label: 'Run a tournament', article: 'creating-tournament', audience: 'officer'},
+	{label: 'Build a survey', article: 'surveys-building', audience: 'officer'},
+	{label: 'Set up qualification tests', article: 'qualtests-setup', audience: 'officer'},
+	{label: 'Check voting eligibility', article: 'voting-eligibility', audience: 'officer'},
+	{label: 'Move a player', article: 'kingdom-admin', audience: 'officer'},
+	{label: 'Merge duplicate players', article: 'player-merge', audience: 'officer'},
+	// Admin tasks
+	{label: 'Grant officer permissions', article: 'permissions', audience: 'admin'},
+	{label: 'Review the audit log', article: 'audit-log', audience: 'admin'}
+];
+
+/* ========== ORK Documentation Logic ==========
+   Public API: orkDocOpen(articleId?, anchorId?). With no arguments it restores
+   the last article viewed this session, else the welcome screen.
+   Deep links: #help, #help/<articleId>, #help/<articleId>/<anchorId>. Opening
+   pushes history; Back steps through articles and finally closes the modal.
+   h3 anchors get id = slug of the heading text: lowercase, accents dropped,
+   every run of non [a-z0-9] characters becomes "-", ends trimmed. */
 (function() {
-	var _overlay  = document.getElementById('orkdoc-overlay');
-	var _sidebar  = document.getElementById('orkdoc-sidebar');
-	var _nav      = document.getElementById('orkdoc-nav');
-	var _main     = document.getElementById('orkdoc-main');
-	var _search   = document.getElementById('orkdoc-search');
+	'use strict';
+	var _overlay = document.getElementById('orkdoc-overlay');
+	if (!_overlay) return;
+	var _container = _overlay.querySelector('.orkdoc-container');
+	var _body      = _overlay.querySelector('.orkdoc-body');
+	var _sidebar   = document.getElementById('orkdoc-sidebar');
+	var _nav       = document.getElementById('orkdoc-nav');
+	var _main      = document.getElementById('orkdoc-main');
+	var _search    = document.getElementById('orkdoc-search');
+	var _toggle    = document.getElementById('orkdoc-mobile-toggle');
+	var _closeBtn  = _overlay.querySelector('.orkdoc-header-close');
+	var _headTitle = _overlay.querySelector('.orkdoc-header-title');
+	var _headIcon  = _overlay.querySelector('.orkdoc-header-icon');
 
-	var _currentSectionId = null;
-	var _currentArticleId = null;
-	var _expandedSections = {};
+	/* Same invite as the nav Resources menu in default.theme. */
+	var DISCORD_URL = 'https://discord.gg/YTS82nxnsh';
 
-	/* --- Render sidebar navigation --- */
-	function orkDocRenderNav(filterTerm) {
-		var term = (filterTerm || '').toLowerCase().trim();
-		var html = '';
-		var matchCount = 0;
-
-		ORKDOC_DATA.sections.forEach(function(section) {
-			var sectionMatches = !term || section.title.toLowerCase().indexOf(term) !== -1;
-			var matchingArticles = [];
-
-			section.articles.forEach(function(article) {
-				if (!term || sectionMatches || article.title.toLowerCase().indexOf(term) !== -1 || article.body.replace(/<[^>]*>/g, '').toLowerCase().indexOf(term) !== -1) {
-					matchingArticles.push(article);
-				}
-			});
-
-			if (matchingArticles.length === 0) return;
-			matchCount += matchingArticles.length;
-
-			var isExpanded = term || _expandedSections[section.id];
-			var isActive = section.id === _currentSectionId;
-
-			html += '<div class="orkdoc-section" data-section-id="' + section.id + '">';
-			html += '<button class="orkdoc-section-btn' +
-				(isActive ? ' orkdoc-section-active' : '') +
-				(isExpanded ? ' orkdoc-section-expanded' : '') +
-				'" onclick="orkDocToggleSection(\'' + section.id + '\')">';
-			html += '<span class="orkdoc-section-icon"><i class="' + section.icon + '"></i></span>';
-			html += '<span>' + orkDocHighlight(section.title, term) + '</span>';
-			if (section.officer) { html += '<i class="fas fa-crown orkdoc-officer-crown orkdoc-section-crown" aria-hidden="true"></i>'; }
-			html += '<span class="orkdoc-section-chevron"><i class="fas fa-chevron-right"></i></span>';
-			html += '</button>';
-			html += '<ul class="orkdoc-article-list' + (isExpanded ? ' orkdoc-articles-open' : '') + '">';
-
-			matchingArticles.forEach(function(article) {
-				var artActive = (section.id === _currentSectionId && article.id === _currentArticleId);
-				html += '<li><a class="orkdoc-article-link' + (artActive ? ' orkdoc-article-active' : '') +
-					(article.officer ? ' orkdoc-article-officer' : '') +
-					'" onclick="orkDocNavigate(\'' + section.id + '\',\'' + article.id + '\')">' +
-					'<span class="orkdoc-article-label">' + orkDocHighlight(article.title, term) + '</span>' +
-					(article.officer ? '<i class="fas fa-crown orkdoc-officer-crown" aria-hidden="true"></i>' : '') +
-					'</a></li>';
-			});
-
-			html += '</ul></div>';
-		});
-
-		if (matchCount === 0 && term) {
-			html = '<div class="orkdoc-no-results"><i class="fas fa-search" style="margin-bottom:6px;display:block;font-size:18px;"></i>No results for "' + orkDocEsc(term) + '"</div>';
-		}
-
-		_nav.innerHTML = html;
-	}
-
-	/* --- Highlight search term in text --- */
-	function orkDocHighlight(text, term) {
-		if (!term) return orkDocEsc(text);
-		var safe = orkDocEsc(text);
-		var re = new RegExp('(' + term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ')', 'gi');
-		return safe.replace(re, '<mark style="background:#fefcbf;padding:0 1px;border-radius:2px;">$1</mark>');
-	}
-
-	/* --- Escape HTML --- */
-	function orkDocEsc(str) {
-		var div = document.createElement('div');
-		div.appendChild(document.createTextNode(str || ''));
-		return div.innerHTML;
-	}
-
-	/* --- Toggle section expand/collapse --- */
-	window.orkDocToggleSection = function(sectionId) {
-		_expandedSections[sectionId] = !_expandedSections[sectionId];
-		orkDocRenderNav(_search.value);
+	var AUD = {
+		player:  { label: 'For all players',   chip: 'Players',      icon: 'fas fa-user',        sr: '' },
+		officer: { label: 'For officers',      chip: 'Officer',      icon: 'fas fa-crown',       sr: '(officer topic)' },
+		admin:   { label: 'For global admins', chip: 'Global admin', icon: 'fas fa-user-shield', sr: '(global admin topic)' }
+	};
+	var FILTERS = [['all', 'All'], ['player', 'Players'], ['officer', 'Officers'], ['admin', 'Admins']];
+	/* Role start paths. Ids that are missing from ORKDOC_DATA are skipped at render. */
+	var PATHS = [
+		{ key: 'player', title: 'I play', icon: 'fas fa-user', filter: 'player',
+		  desc: 'Your profile, attendance and credits, awards and events.',
+		  ids: ['welcome', 'navigation', 'viewing-profile', 'editing-profile', 'how-attendance-works', 'award-recommendations', 'rsvp-attendance'] },
+		{ key: 'officer', title: 'I run a park or kingdom', icon: 'fas fa-crown', filter: 'officer',
+		  desc: 'Attendance entry, awards and court, events, and park or kingdom settings.',
+		  ids: ['managing-park', 'park-attendance', 'kingdom-admin', 'giving-awards', 'court-planner', 'recommendations-manager', 'creating-events'] },
+		{ key: 'admin', title: 'I\u2019m a global admin', icon: 'fas fa-user-shield', filter: 'admin',
+		  desc: 'Player records, permissions, merges and the audit log.',
+		  ids: ['admin-dashboard', 'player-admin', 'permissions', 'player-merge', 'audit-log', 'admin-guide'] }
+	];
+	var CALLOUT = {
+		tip:     { label: 'Tip',          icon: 'fas fa-lightbulb' },
+		note:    { label: 'Note',         icon: 'fas fa-info-circle' },
+		warning: { label: 'Warning',      icon: 'fas fa-exclamation-triangle' },
+		officer: { label: 'For officers', icon: 'fas fa-crown' }
+	};
+	var STOP = {};
+	('a an the to of in on for and or how do does did i my me is are am can what where when why with it its your you be by at '
+		+ 'from this that as into about use using want need get') .split(' ').forEach(function(w) { STOP[w] = 1; });
+	/* Query-word synonyms: each alternative may satisfy the word (at reduced weight). */
+	var SYN = {
+		login: ['log in', 'sign in', 'logging'], logon: ['log in', 'sign in'], signin: ['sign in', 'log in', 'sign-in'],
+		log: ['log in', 'login', 'logging'], sign: ['sign in', 'sign-in'],
+		password: ['forgot', 'reset'], forgot: ['password'], reset: ['password', 'forgot'], username: ['user name', 'login'],
+		rec: ['recommendation', 'recommend'], recs: ['recommendation', 'recommend'], recommend: ['recommendation'],
+		nominate: ['recommend', 'recommendation'], nomination: ['recommendation'],
+		merge: ['duplicate', 'combine'], duplicate: ['merge'], combine: ['merge'],
+		move: ['transfer', 'claim'], transfer: ['move', 'claim'],
+		credit: ['attendance'], credits: ['attendance'], attendance: ['credit', 'sign-in'],
+		knight: ['knighthood', 'belt', 'circle of knights'], knighthood: ['knight', 'belt'], belt: ['knight', 'peerage', 'beltline'],
+		peerage: ['knight', 'master', 'belt'],
+		heraldry: ['image', 'photo', 'picture', 'avatar'], photo: ['heraldry', 'image', 'picture'], picture: ['heraldry', 'image', 'photo'],
+		avatar: ['heraldry', 'image', 'photo'], image: ['heraldry', 'photo', 'picture'],
+		monarch: ['crown', 'king', 'queen', 'monarchy', 'regent'], king: ['monarch', 'crown'], queen: ['monarch', 'crown'],
+		regent: ['monarch', 'officer'],
+		officer: ['authorization', 'permission', 'office'], permission: ['authorization', 'officer', 'access'],
+		access: ['permission', 'authorization'], authorization: ['permission', 'officer'],
+		admin: ['administrator', 'administration'], administrator: ['admin'],
+		court: ['court planner', 'ceremony'], ceremony: ['court'],
+		tournament: ['bracket', 'bout'], bracket: ['tournament'],
+		unit: ['company', 'household', 'freehold'], company: ['unit', 'household'], household: ['unit', 'company'],
+		park: ['chapter', 'shire', 'barony', 'duchy'], chapter: ['park'], shire: ['park'], barony: ['park'],
+		kingdom: ['principality'], principality: ['kingdom'],
+		'class': ['level', 'archetype'], level: ['class'],
+		dark: ['dark mode', 'theme'], theme: ['dark mode'], night: ['dark mode'],
+		font: ['dyslexia', 'lexend', 'typeface'], dyslexia: ['font', 'lexend'],
+		scroll: ['scrollery', 'print'], scrolls: ['scrollery', 'print'], print: ['scroll', 'printing'],
+		survey: ['poll', 'questionnaire'], poll: ['survey'],
+		vote: ['voting', 'eligibility'], voting: ['vote', 'eligibility'], eligible: ['eligibility', 'voting'],
+		qual: ['qualification', 'test'], quiz: ['qualification', 'test'], test: ['qualification', 'qualtest'],
+		reeve: ['qualification'], corpora: ['qualification'],
+		'delete': ['remove', 'retire'], remove: ['delete'],
+		email: ['e-mail', 'mail'],
+		dues: ['paid', 'payment'], paid: ['dues'], waiver: ['dues'],
+		event: ['gathering', 'feast', 'quest'], feast: ['event'], rsvp: ['attending', 'going'],
+		stats: ['statistics', 'report'], statistics: ['stats', 'report'],
+		qr: ['qr code', 'sign-in link'], weather: ['forecast'], forecast: ['weather'],
+		name: ['persona', 'display name'], persona: ['name', 'display name']
 	};
 
-	/* --- Navigate to article --- */
-	window.orkDocNavigate = function(sectionId, articleId) {
-		var section = null;
-		var article = null;
+	var KEY_LAST = 'orkdoc.last', KEY_RECENT = 'orkdoc.recent', KEY_FILTER = 'orkdoc.filter';
+	function ssGet(k) { try { var v = window.sessionStorage.getItem(k); return v ? JSON.parse(v) : null; } catch (e) { return null; } }
+	function ssSet(k, v) { try { window.sessionStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* storage off */ } }
 
+	var S = {
+		isOpen: false, view: 'welcome', article: null, anchor: null, query: '', filter: 'all',
+		expanded: {}, adminOpen: false, opener: null, depth: 0, closing: false, closeTimer: null,
+		notice: '', prevOverflow: ''
+	};
+	(function() { var f = ssGet(KEY_FILTER); if (f === 'all' || AUD[f]) S.filter = f; })();
+
+	/* ---------- Small helpers ---------- */
+	function esc(s) {
+		return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+			.replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+	}
+	function escRe(s) { return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
+	var _dec = document.createElement('textarea');
+	function plain(html) { _dec.innerHTML = String(html || '').replace(/<[^>]*>/g, ' '); return _dec.value.replace(/\s+/g, ' ').trim(); }
+	function fold(s) { s = String(s || '').toLowerCase(); return s.normalize ? s.normalize('NFD').replace(/[\u0300-\u036f]/g, '') : s; }
+	function words(s) { return fold(s).split(/[^a-z0-9]+/).filter(Boolean); }
+	function slug(text) { return fold(text).replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'section'; }
+	function uniq(a) { var seen = {}, out = []; a.forEach(function(x) { if (!seen[x]) { seen[x] = 1; out.push(x); } }); return out; }
+	function each(list, fn) { Array.prototype.forEach.call(list, fn); }
+	function href(id, anchor) {
+		return '#help' + (id ? '/' + encodeURIComponent(id) + (anchor ? '/' + encodeURIComponent(anchor) : '') : '');
+	}
+	function baseUrl() { return location.pathname + location.search; }
+	function absLink(id, anchor) { return location.origin + baseUrl() + href(id, anchor); }
+	function parseHash(h) {
+		var m = /^#help(?:\/([^\/?#]*))?(?:\/([^\/?#]*))?\/?$/.exec(h || '');
+		if (!m) return null;
+		var d = function(x) { if (!x) return null; try { return decodeURIComponent(x); } catch (e) { return x; } };
+		return { id: d(m[1]), anchor: d(m[2]) };
+	}
+	var _mq = window.matchMedia ? window.matchMedia('(max-width: 768px)') : null;
+	var _coarse = window.matchMedia ? window.matchMedia('(hover: none) and (pointer: coarse)') : null;
+	function isMobile() { return !!(_mq && _mq.matches); }
+	function isTouch() { return isMobile() || !!(_coarse && _coarse.matches); }
+
+	/* ---------- Index over ORKDOC_DATA (rebuilt if the object is replaced) ---------- */
+	var _ix = null, _ixSrc = null;
+	function audOf(a, s) {
+		if (a.audience && AUD[a.audience]) return a.audience;
+		if (a.officer) return 'officer';
+		if (s && s.audience && AUD[s.audience]) return s.audience;
+		return 'player';
+	}
+	function ix() {
+		if (typeof ORKDOC_DATA === 'undefined' || !ORKDOC_DATA || !ORKDOC_DATA.sections) return { list: [], map: {}, sections: [] };
+		if (_ix && _ixSrc === ORKDOC_DATA) return _ix;
+		var list = [], map = {};
 		ORKDOC_DATA.sections.forEach(function(s) {
-			if (s.id === sectionId) {
-				section = s;
-				s.articles.forEach(function(a) {
-					if (a.id === articleId) article = a;
+			(s.articles || []).forEach(function(a) {
+				if (!a || !a.id || map[a.id]) return;
+				var e = { id: a.id, a: a, s: s, aud: audOf(a, s), n: list.length };
+				list.push(e); map[a.id] = e;
+			});
+		});
+		_ix = { list: list, map: map, sections: ORKDOC_DATA.sections };
+		_ixSrc = ORKDOC_DATA;
+		_reCache = {}; _sCache = {};
+		return _ix;
+	}
+	function entry(id) { return id ? (ix().map[id] || null) : null; }
+	function passes(e) { return S.filter === 'all' || e.aud === S.filter; }
+	function sectionEntries(s) { return (s.articles || []).map(function(a) { return entry(a && a.id); }).filter(function(e) { return e && e.s === s; }); }
+	function secAud(s) {
+		var es = sectionEntries(s);
+		if (es.length && es.every(function(e) { return e.aud === 'admin'; })) return 'admin';
+		if (s.officer || (es.length && es.every(function(e) { return e.aud !== 'player'; }))) return 'officer';
+		return (s.audience && AUD[s.audience]) ? s.audience : 'player';
+	}
+	function getTasks() {
+		var t = (typeof ORKDOC_TASKS !== 'undefined' && ORKDOC_TASKS && ORKDOC_TASKS.length) ? ORKDOC_TASKS : [];
+		return t.filter(function(x) { return x && x.label && entry(x.article); });
+	}
+	function taskAud(t) { return AUD[t.audience] ? t.audience : entry(t.article).aud; }
+
+	/* ---------- Search v2: tokenized AND, prefix stems, synonyms, ranked ---------- */
+	function stem(w) {
+		if (w.length <= 3) return w;
+		var o = w;
+		if (/ies$/.test(w) && w.length > 4) return w.slice(0, -3) + 'y';
+		if (/(ss|us|is)$/.test(w)) return w;
+		if (/(sses|xes|ches|shes)$/.test(w)) w = w.slice(0, -2);
+		else if (/ing$/.test(w) && w.length > 5) w = w.slice(0, -3);
+		else if (/ed$/.test(w) && w.length > 4) w = w.slice(0, -2);
+		else if (/s$/.test(w)) w = w.slice(0, -1);
+		if (w !== o && /([^aeiouls])\1$/.test(w)) w = w.slice(0, -1);
+		if (/e$/.test(w) && w.length > 4) w = w.slice(0, -1);
+		return w.length >= 3 ? w : o;
+	}
+	function prep(e) {
+		if (e.prep) return e.prep;
+		var body = e.a.body || '', heads = [];
+		body.replace(/<h[23][^>]*>([\s\S]*?)<\/h[23]>/gi, function(m, h) { heads.push(plain(h)); return m; });
+		var text = plain(body.replace(/^\s*<h2[^>]*>[\s\S]*?<\/h2>/i, ''));  /* snippets skip the restated title */
+		var kw =e.a.keywords ? [].concat(e.a.keywords).join(' ') : '';
+		var p = { title: fold(e.a.title), heads: fold(heads.join(' | ')), text: text, low: fold(text + ' ' + kw), sec: fold(e.s.title) };
+		p.tw = uniq(words(p.title)); p.hw = uniq(words(p.heads)); p.sw = uniq(words(p.sec)); p.bw = uniq(words(p.low));
+		e.prep = p;
+		return p;
+	}
+	function parseQuery(q) {
+		var toks = words(q), keep = toks.filter(function(w) { return !STOP[w]; });
+		if (keep.length) toks = keep;
+		return uniq(toks).map(function(t) {
+			var raw = [t].concat(SYN[t] || SYN[t.replace(/s$/, '')] || []);
+			return uniq(raw).map(function(r, i) {
+				var ws = words(r);
+				return { raw: fold(r), phrase: ws.length > 1, st: ws.length === 1 ? stem(ws[0]) : '', w: i === 0 ? 1 : 0.7 };
+			});
+		});
+	}
+	function hasWord(list, al) {
+		var st = al.st, exact = st.length < 3, i;
+		for (i = 0; i < list.length; i++) { if (exact ? list[i] === st : list[i].lastIndexOf(st, 0) === 0) return true; }
+		return false;
+	}
+	function countIn(low, al) {
+		var re = al.phrase ? new RegExp(escRe(al.raw), 'g') : new RegExp('\\b' + escRe(al.st) + (al.st.length < 3 ? '\\b' : ''), 'g');
+		var m = low.match(re);
+		return m ? m.length : 0;
+	}
+	function altScore(p, al) {
+		var sc = 0;
+		if (al.phrase) {
+			if (p.title.indexOf(al.raw) !== -1) sc += 10;
+			if (p.heads.indexOf(al.raw) !== -1) sc += 4;
+			if (p.sec.indexOf(al.raw) !== -1) sc += 2;
+			if (p.low.indexOf(al.raw) !== -1) sc += 1 + Math.min(countIn(p.low, al), 6) * 0.5;
+			return sc;
+		}
+		if (hasWord(p.tw, al)) sc += 10;
+		if (hasWord(p.hw, al)) sc += 4;
+		if (hasWord(p.sw, al)) sc += 2;
+		if (hasWord(p.bw, al)) sc += 1 + Math.min(countIn(p.low, al), 6) * 0.5;
+		return sc;
+	}
+	var _sCache = {};
+	function search(q, any) {
+		ix();
+		var key = (any ? '1:' : '0:') + q;
+		if (_sCache[key]) return _sCache[key];
+		var groups = parseQuery(q), full = fold(q).trim(), out = [];
+		if (groups.length) {
+			ix().list.forEach(function(e) {
+				var p = prep(e), total = 0, hit = 0;
+				groups.forEach(function(g) {
+					var best = 0;
+					g.forEach(function(al) { var s = altScore(p, al) * al.w; if (s > best) best = s; });
+					if (best > 0) hit++;
+					total += best;
 				});
+				if (any ? hit === 0 : hit < groups.length) return;
+				if (p.title === full) total += 20;
+				else if (groups.length > 1 && full.length > 3) {
+					if (p.title.indexOf(full) !== -1) total += 15;
+					else if (p.low.indexOf(full) !== -1) total += 5;
+				}
+				out.push({ e: e, score: total + hit * 2 });
+			});
+			out.sort(function(x, y) { return (y.score - x.score) || (x.e.n - y.e.n); });
+		}
+		_sCache[key] = out;
+		return out;
+	}
+	var _reCache = {};
+	function hlRe(q) {
+		if (!q) return null;
+		if (_reCache[q] !== undefined) return _reCache[q];
+		var parts = [];
+		parseQuery(q).forEach(function(g) {
+			g.forEach(function(al) {
+				if (al.phrase) parts.push(escRe(al.raw).replace(/[\s-]+/g, '[\\s-]+'));
+				else if (al.st) parts.push('\\b' + escRe(al.st) + (al.st.length < 3 ? '\\b' : '[a-z0-9]*'));
+			});
+		});
+		parts = uniq(parts).sort(function(a, b) { return b.length - a.length; });
+		return (_reCache[q] = parts.length ? new RegExp('(?:' + parts.join('|') + ')', 'gi') : null);
+	}
+	/* Escape raw text, wrapping regex matches in <mark>. */
+	function markText(raw, re) {
+		raw = String(raw || '');
+		if (!re) return esc(raw);
+		var out = '', last = 0, m;
+		re.lastIndex = 0;
+		while ((m = re.exec(raw))) {
+			if (!m[0].length) { re.lastIndex++; continue; }
+			out += esc(raw.slice(last, m.index)) + '<mark class="orkdoc-mark">' + esc(m[0]) + '</mark>';
+			last = m.index + m[0].length;
+		}
+		return out + esc(raw.slice(last));
+	}
+	function snippet(p, re) {
+		var t = p.text, i = -1, m;
+		if (re) { re.lastIndex = 0; m = re.exec(t); if (m) i = m.index; }
+		if (i < 0) return esc(t.slice(0, 180)) + (t.length > 180 ? ' \u2026' : '');
+		var start = Math.max(0, i - 70), end = Math.min(t.length, i + 170), sp;
+		if (start > 0) { sp = t.indexOf(' ', start); if (sp > -1 && sp < i) start = sp + 1; }
+		if (end < t.length) { sp = t.lastIndexOf(' ', end); if (sp > i) end = sp; }
+		return (start > 0 ? '\u2026 ' : '') + markText(t.slice(start, end), re) + (end < t.length ? ' \u2026' : '');
+	}
+	function markDom(root, re) {
+		if (!re) return null;
+		var walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null), nodes = [], first = null;
+		while (walker.nextNode()) {
+			var n = walker.currentNode, par = n.parentNode;
+			if (!n.nodeValue.trim() || (par.closest && par.closest('.orkdoc-dup-title, mark, script, style'))) continue;
+			nodes.push(n);
+		}
+		nodes.forEach(function(n) {
+			re.lastIndex = 0;
+			if (!re.test(n.nodeValue)) return;
+			var span = document.createElement('span'), frag = document.createDocumentFragment();
+			span.innerHTML = markText(n.nodeValue, re);
+			while (span.firstChild) frag.appendChild(span.firstChild);
+			if (!first) first = frag.querySelector('mark');
+			n.parentNode.replaceChild(frag, n);
+		});
+		return first;
+	}
+
+	/* ---------- Static DOM additions (markup lives above; enhanced here) ---------- */
+	_container.setAttribute('role', 'dialog');
+	_container.setAttribute('aria-modal', 'true');
+	if (_headTitle) { _headTitle.id = 'orkdoc-dialog-title'; _container.setAttribute('aria-labelledby', 'orkdoc-dialog-title'); }
+	if (_headIcon) _headIcon.setAttribute('aria-hidden', 'true');
+	function tipButton(btn, label, tip, cls) {
+		if (!btn) return;
+		btn.removeAttribute('title');
+		btn.setAttribute('type', 'button');
+		btn.setAttribute('aria-label', label);
+		btn.setAttribute('data-tip', tip);
+		btn.classList.add(cls);
+		each(btn.querySelectorAll('i'), function(i) { i.setAttribute('aria-hidden', 'true'); });
+	}
+	tipButton(_toggle, 'Show topic list', 'Topics', 'orkdoc-tip-start');
+	tipButton(_closeBtn, 'Close documentation', 'Close (Esc)', 'orkdoc-tip-end');
+	if (_toggle) { _toggle.setAttribute('aria-controls', 'orkdoc-sidebar'); _toggle.setAttribute('aria-expanded', 'false'); }
+	_search.setAttribute('aria-label', 'Search documentation');
+	_search.setAttribute('enterkeyhint', 'search');
+	_search.parentNode.setAttribute('role', 'search');
+	each(_search.parentNode.querySelectorAll('.orkdoc-search-icon'), function(i) { i.setAttribute('aria-hidden', 'true'); });
+	_nav.setAttribute('role', 'navigation');
+	_nav.setAttribute('aria-label', 'Documentation topics');
+
+	var _filter = document.createElement('div');
+	_filter.className = 'orkdoc-filter';
+	_filter.setAttribute('role', 'group');
+	_filter.setAttribute('aria-labelledby', 'orkdoc-filter-label');
+	_filter.innerHTML = '<span class="orkdoc-filter-label" id="orkdoc-filter-label">Show topics for</span>' +
+		FILTERS.map(function(f) {
+			return '<button type="button" class="orkdoc-chip-btn" data-filter="' + f[0] + '" aria-pressed="' + (S.filter === f[0]) + '">' + f[1] + '</button>';
+		}).join('');
+	_sidebar.insertBefore(_filter, _nav);
+
+	var _mbar = document.createElement('div');
+	_mbar.className = 'orkdoc-msearch';
+	_mbar.setAttribute('role', 'search');
+	_mbar.innerHTML = '<span class="orkdoc-search-icon" aria-hidden="true"><i class="fas fa-search"></i></span>' +
+		'<input type="text" class="orkdoc-search" id="orkdoc-msearch" placeholder="Search documentation..." autocomplete="off" aria-label="Search documentation" enterkeyhint="search" />';
+	var _msearch = _mbar.querySelector('input');
+	var _view = document.createElement('div');
+	_view.className = 'orkdoc-view';
+	_view.id = 'orkdoc-view';
+	while (_main.firstChild) _main.removeChild(_main.firstChild);
+	_main.appendChild(_mbar);
+	_main.appendChild(_view);
+	_main.setAttribute('role', 'region');
+	_main.setAttribute('aria-label', 'Documentation content');
+
+	var _scrim = document.createElement('div');
+	_scrim.className = 'orkdoc-scrim';
+	_scrim.setAttribute('aria-hidden', 'true');
+	_body.appendChild(_scrim);
+
+	var _live = document.createElement('div');
+	_live.className = 'orkdoc-sr';
+	_live.setAttribute('role', 'status');
+	_live.setAttribute('aria-live', 'polite');
+	_container.appendChild(_live);
+
+	var _foot = document.createElement('div');
+	_foot.className = 'orkdoc-footer';
+	_foot.innerHTML = '<span class="orkdoc-sr">Keyboard shortcuts:</span>' +
+		'<span><kbd>/</kbd> Search</span>' +
+		'<span><kbd aria-label="Up arrow">&uarr;</kbd><kbd aria-label="Down arrow">&darr;</kbd> Move through lists</span>' +
+		'<span><kbd>Enter</kbd> Open</span>' +
+		'<span><kbd>[</kbd><kbd>]</kbd> Previous / next article</span>' +
+		'<span><kbd>Esc</kbd> Close</span>';
+	_container.appendChild(_foot);
+
+	function announce(msg) { _live.textContent = ''; setTimeout(function() { _live.textContent = msg; }, 40); }
+
+	/* ---------- Markup builders ---------- */
+	function audMark(aud, extraCls) {
+		if (!AUD[aud] || aud === 'player') return '';
+		return '<i class="' + AUD[aud].icon + ' orkdoc-aud-icon' + (extraCls ? ' ' + extraCls : '') + '" aria-hidden="true"></i>' +
+			'<span class="orkdoc-sr"> ' + AUD[aud].sr + '</span>';
+	}
+	function chip(aud, long) {
+		var A = AUD[aud] || AUD.player;
+		return '<span class="orkdoc-chip orkdoc-chip--' + aud + '"><i class="' + A.icon + '" aria-hidden="true"></i>' + esc(long ? A.label : A.chip) + '</span>';
+	}
+	function sinceChip(v) { return v ? '<span class="orkdoc-chip orkdoc-chip--since"><i class="fas fa-star" aria-hidden="true"></i>New in ' + esc(v) + '</span>' : ''; }
+	function docLink(e, anchor, inner, extra) {
+		return '<a href="' + href(e.id, anchor) + '" data-doc="' + esc(e.id) + '"' + (anchor ? ' data-anchor="' + esc(anchor) + '"' : '') + (extra || '') + '>' + inner + '</a>';
+	}
+	function linkItem(e, label, anchor, aud) {
+		return '<li>' + docLink(e, anchor, '<span class="orkdoc-ll-label">' + esc(label || e.a.title) + '</span>' + audMark(aud || e.aud)) + '</li>';
+	}
+
+	/* ---------- Sidebar nav ---------- */
+	function renderNav(focusSel) {
+		var q = S.query, re = q ? hlRe(q) : null, matches = null, cur = entry(S.article);
+		if (q) { matches = {}; search(q).forEach(function(r) { matches[r.e.id] = 1; }); }
+		var normal = '', admin = '', count = 0;
+		ix().sections.forEach(function(s) {
+			var es = sectionEntries(s).filter(function(e) { return matches ? matches[e.id] : passes(e); });
+			if (!es.length) return;
+			count += es.length;
+			var open = !!q || !!S.expanded[s.id], sa = secAud(s), lid = 'orkdoc-sec-' + slug(s.id);
+			var h = '<div class="orkdoc-section" data-section-id="' + esc(s.id) + '">' +
+				'<button type="button" class="orkdoc-section-btn' + (cur && cur.s === s ? ' orkdoc-section-active' : '') +
+				(open ? ' orkdoc-section-expanded' : '') + '" aria-expanded="' + open + '" aria-controls="' + lid + '" data-section="' + esc(s.id) + '">' +
+				'<span class="orkdoc-section-icon" aria-hidden="true"><i class="' + esc(s.icon || 'fas fa-file-alt') + '"></i></span>' +
+				'<span class="orkdoc-section-label">' + markText(s.title, re) + '</span>' + audMark(sa, 'orkdoc-section-crown') +
+				'<span class="orkdoc-section-chevron" aria-hidden="true"><i class="fas fa-chevron-right"></i></span></button>' +
+				'<ul class="orkdoc-article-list' + (open ? ' orkdoc-articles-open' : '') + '" id="' + lid + '"' + (open ? '' : ' hidden') + '>';
+			es.forEach(function(e) {
+				var on = cur === e;
+				h += '<li><a class="orkdoc-article-link' + (on ? ' orkdoc-article-active' : '') + (e.aud !== 'player' ? ' orkdoc-article-officer' : '') +
+					'" href="' + href(e.id) + '" data-doc="' + esc(e.id) + '"' + (q ? ' data-hl="1"' : '') + (on ? ' aria-current="page"' : '') + '>' +
+					'<span class="orkdoc-article-label">' + markText(e.a.title, re) + '</span>' + audMark(e.aud) + '</a></li>';
+			});
+			h += '</ul></div>';
+			if (!q && S.filter === 'all' && sa === 'admin') admin += h; else normal += h;
+		});
+		var html = normal;
+		if (admin) {
+			var aopen = S.adminOpen || !!(cur && cur.aud === 'admin');
+			html += '<div class="orkdoc-admin-group"><button type="button" class="orkdoc-section-btn orkdoc-admin-toggle" aria-expanded="' + aopen +
+				'" aria-controls="orkdoc-admin-sections" data-admin-toggle="1"><span class="orkdoc-section-icon" aria-hidden="true"><i class="fas fa-user-shield"></i></span>' +
+				'<span class="orkdoc-section-label">Global admin topics</span><span class="orkdoc-section-chevron" aria-hidden="true"><i class="fas fa-chevron-right"></i></span></button>' +
+				'<div id="orkdoc-admin-sections"' + (aopen ? '' : ' hidden') + '>' + admin + '</div></div>';
+		}
+		if (!count) html = '<div class="orkdoc-no-results">' + (q ? 'No topics match \u201c' + esc(q) + '\u201d.' : 'No topics for this audience.') + '</div>';
+		var st = _nav.scrollTop;
+		_nav.innerHTML = html;
+		_nav.scrollTop = st;
+		if (focusSel) { var f = _nav.querySelector(focusSel); if (f) f.focus(); }
+	}
+
+	/* ---------- Views ---------- */
+	function setView(html) { _view.innerHTML = html; }
+	function focusView() {
+		var t = _view.querySelector('[data-autofocus]');
+		if (t) { try { t.focus({ preventScroll: true }); } catch (e) { t.focus(); } }
+	}
+
+	function renderWelcome() {
+		S.view = 'welcome';
+		var html = '<div class="orkdoc-welcome">';
+		if (S.notice) { html += '<p class="orkdoc-notice" role="status">' + esc(S.notice) + '</p>'; S.notice = ''; }
+		html += '<div class="orkdoc-welcome-head"><span class="orkdoc-welcome-icon" aria-hidden="true"><i class="fas fa-book-open"></i></span><div>' +
+			'<h1 class="orkdoc-welcome-title" tabindex="-1" data-autofocus="1">How can we help?</h1>' +
+			'<p class="orkdoc-welcome-sub">Step-by-step guides to the ORK for players and officers. Search, start from your role, or browse every topic.</p></div></div>';
+
+		var recent = (ssGet(KEY_RECENT) || []).map(function(id) { return entry(id); }).filter(Boolean).slice(0, 6);
+		if (recent.length) {
+			html += '<section class="orkdoc-wsec" aria-labelledby="orkdoc-recent-h"><h2 class="orkdoc-wsec-title" id="orkdoc-recent-h">Recently viewed</h2><ul class="orkdoc-recent">' +
+				recent.map(function(e) { return '<li>' + docLink(e, null, esc(e.a.title)) + '</li>'; }).join('') + '</ul></section>';
+		}
+
+		var paths = PATHS.map(function(p) {
+			var items = p.ids.map(function(id) { return entry(id); }).filter(Boolean);
+			if (!items.length) return '';
+			return '<section class="orkdoc-path" aria-labelledby="orkdoc-path-' + p.key + '"><h3 class="orkdoc-path-title" id="orkdoc-path-' + p.key + '">' +
+				'<i class="' + p.icon + '" aria-hidden="true"></i>' + esc(p.title) + '</h3><p class="orkdoc-path-desc">' + esc(p.desc) + '</p>' +
+				'<ul class="orkdoc-linklist">' + items.map(function(e) { return linkItem(e, null, null, 'player'); }).join('') + '</ul>' +
+				'<button type="button" class="orkdoc-path-more" data-filter="' + p.filter + '">List only ' + p.filter + ' topics</button></section>';
+		}).join('');
+		if (paths) html += '<section class="orkdoc-wsec" aria-labelledby="orkdoc-paths-h"><h2 class="orkdoc-wsec-title" id="orkdoc-paths-h">Start here</h2><div class="orkdoc-paths">' + paths + '</div></section>';
+
+		var tasks = getTasks();
+		if (S.filter !== 'all') { var ft = tasks.filter(function(t) { return taskAud(t) === S.filter; }); if (ft.length) tasks = ft; }
+		if (tasks.length) {
+			html += '<section class="orkdoc-wsec" aria-labelledby="orkdoc-tasks-h"><h2 class="orkdoc-wsec-title" id="orkdoc-tasks-h">Common tasks</h2><ul class="orkdoc-linklist orkdoc-tasks">' +
+				tasks.map(function(t) { return linkItem(entry(t.article), t.label, t.anchor, taskAud(t)); }).join('') + '</ul></section>';
+		}
+
+		html += '<section class="orkdoc-wsec orkdoc-legend" aria-labelledby="orkdoc-legend-h"><h2 class="orkdoc-wsec-title" id="orkdoc-legend-h">Who each topic is for</h2>' +
+			'<p>' + chip('officer') + 'The crown <i class="fas fa-crown" aria-hidden="true"></i> marks topics for officers: monarchs, regents, prime ministers and the other park and kingdom officers who keep records.</p>' +
+			'<p>' + chip('admin') + 'The shield <i class="fas fa-user-shield" aria-hidden="true"></i> marks topics for the ORK\u2019s global administrators.</p>' +
+			'<p>Topics with neither mark are for every player.</p></section>';
+
+		var browse = '';
+		ix().sections.forEach(function(s) {
+			var es = sectionEntries(s).filter(passes);
+			if (!es.length) return;
+			browse += '<h3 class="orkdoc-browse-sec"><i class="' + esc(s.icon || 'fas fa-file-alt') + '" aria-hidden="true"></i>' + esc(s.title) + '</h3>' +
+				'<ul class="orkdoc-linklist">' + es.map(function(e) { return linkItem(e); }).join('') + '</ul>';
+		});
+		if (browse) html += '<section class="orkdoc-wsec orkdoc-browse" aria-labelledby="orkdoc-browse-h"><h2 class="orkdoc-wsec-title" id="orkdoc-browse-h">All topics</h2>' + browse + '</section>';
+		setView(html + '</div>');
+		_main.scrollTop = 0;
+	}
+
+	function resultItem(re, r) {
+		var e = r.e;
+		return '<li><a class="orkdoc-result" href="' + href(e.id) + '" data-doc="' + esc(e.id) + '" data-hl="1">' +
+			'<span class="orkdoc-result-title">' + markText(e.a.title, re) + '</span>' +
+			'<span class="orkdoc-result-meta">' + esc(e.s.title) + (e.aud !== 'player' ? ' ' + chip(e.aud) : '') + sinceChip(e.a.since) + '</span>' +
+			'<span class="orkdoc-result-snippet">' + snippet(prep(e), re) + '</span></a></li>';
+	}
+	function renderResults() {
+		S.view = 'results';
+		var q = S.query, rs = search(q), re = hlRe(q), html = '<div class="orkdoc-results-wrap">';
+		if (rs.length) {
+			html += '<h1 class="orkdoc-results-title" tabindex="-1" data-autofocus="1">' + rs.length + ' result' + (rs.length === 1 ? '' : 's') + ' for \u201c' + esc(q) + '\u201d</h1>' +
+				'<p class="orkdoc-results-sub">Searching every topic, for all audiences.<span class="orkdoc-kbd-hint"> Press <kbd aria-label="Down arrow">&darr;</kbd> to move through results.</span></p>' +
+				'<ol class="orkdoc-results">' + rs.slice(0, 50).map(resultItem.bind(null, re)).join('') + '</ol>';
+			announce(rs.length + ' result' + (rs.length === 1 ? '' : 's'));
+		} else {
+			var some = search(q, true);
+			html += '<div class="orkdoc-noresult"><h1 class="orkdoc-results-title" tabindex="-1" data-autofocus="1">No results for \u201c' + esc(q) + '\u201d</h1>' +
+				'<p>Try fewer or simpler words, such as <em>award</em> instead of <em>giving someone an award</em>, and check the spelling.</p>';
+			if (some.length) {
+				html += '<h2 class="orkdoc-wsec-title">Topics matching some of your words</h2><ol class="orkdoc-results">' + some.slice(0, 5).map(resultItem.bind(null, re)).join('') + '</ol>';
+			} else {
+				var tasks = getTasks().slice(0, 6);
+				if (tasks.length) html += '<h2 class="orkdoc-wsec-title">Common tasks</h2><ul class="orkdoc-linklist orkdoc-tasks">' +
+					tasks.map(function(t) { return linkItem(entry(t.article), t.label, t.anchor, taskAud(t)); }).join('') + '</ul>';
+			}
+			html += '<div class="orkdoc-help-box"><p><strong>Still stuck?</strong> Volunteers answer ORK questions on Discord, and your park or kingdom officers can help with your records.</p>' +
+				'<a class="orkdoc-discord" href="' + DISCORD_URL + '" target="_blank" rel="noopener noreferrer"><i class="fab fa-discord" aria-hidden="true"></i>Ask on the Amtgard ORK Discord<span class="orkdoc-sr"> (opens in a new tab)</span></a></div></div>';
+			announce('No results');
+		}
+		setView(html + '</div>');
+		_main.scrollTop = 0;
+	}
+
+	function readingOrder(cur) { var l = ix().list, f = l.filter(passes); return (cur && f.indexOf(cur) === -1) ? l : f; }
+	function neighbors(e) {
+		var l = readingOrder(e), i = l.indexOf(e);
+		return { prev: i > 0 ? l[i - 1] : null, next: (i > -1 && i < l.length - 1) ? l[i + 1] : null };
+	}
+	function sameTitle(a, b) {
+		var x = words(a).filter(function(w) { return !STOP[w]; }), y = words(b).filter(function(w) { return !STOP[w]; });
+		if (!y.length || !x.length) return false;
+		var xs = x.join(' '), ys = y.join(' ');
+		if (xs === ys || xs.indexOf(ys) === 0 || ys.indexOf(xs) === 0) return true;
+		return y.filter(function(w) { return x.indexOf(w) !== -1; }).length / y.length >= 0.5;
+	}
+	function findAnchor(anchor) {
+		var body = _view.querySelector('.orkdoc-article-body'), hit = null;
+		if (body && anchor) each(body.querySelectorAll('[id]'), function(n) { if (!hit && n.id === anchor) hit = n; });
+		return hit;
+	}
+
+	function renderArticle(e, anchor, hl) {
+		S.view = 'article';
+		var a = e.a, s = e.s, sep = '<span class="orkdoc-breadcrumb-sep" aria-hidden="true"><i class="fas fa-chevron-right"></i></span>';
+		var html = '<nav class="orkdoc-breadcrumb" aria-label="Breadcrumb">' +
+			'<a class="orkdoc-breadcrumb-link" href="#help" data-doc="" data-clear="1">Documentation</a>' + sep +
+			'<a class="orkdoc-breadcrumb-link" href="#help" data-doc="" data-clear="1" data-expand="' + esc(s.id) + '">' + esc(s.title) + '</a>' + sep +
+			'<span class="orkdoc-breadcrumb-current" aria-current="page">' + esc(a.title) + '</span>' +
+			'<span class="orkdoc-actions">' +
+			'<button type="button" class="orkdoc-action orkdoc-tip-end" data-action="copy" aria-label="Copy a link to this article" data-tip="Copy link"><i class="fas fa-link" aria-hidden="true"></i></button>' +
+			'<button type="button" class="orkdoc-action orkdoc-tip-end" data-action="page" aria-label="Open as a page in a new tab" data-tip="Open as page"><i class="fas fa-external-link-alt" aria-hidden="true"></i></button>' +
+			'<button type="button" class="orkdoc-action orkdoc-tip-end" data-action="print" aria-label="Print this article" data-tip="Print"><i class="fas fa-print" aria-hidden="true"></i></button>' +
+			'</span></nav>';
+		html += '<article class="orkdoc-content" aria-labelledby="orkdoc-article-h">' +
+			'<h1 class="orkdoc-article-title" id="orkdoc-article-h" tabindex="-1" data-autofocus="1">' + esc(a.title) + '</h1>' +
+			'<div class="orkdoc-meta">' + chip(e.aud, true) + sinceChip(a.since) + '</div>' +
+			'<div class="orkdoc-toc-slot"></div>' +
+			'<div class="orkdoc-article-body">' + (a.body || '') + '</div>';
+		var rel = [].concat(a.related || []).map(function(id) { return entry(id); }).filter(function(r) { return r && r !== e; });
+		if (rel.length) {
+			html += '<aside class="orkdoc-related" aria-labelledby="orkdoc-rel-h"><h2 class="orkdoc-related-title" id="orkdoc-rel-h">Related articles</h2><ul class="orkdoc-linklist">' +
+				rel.map(function(r) {
+					return '<li>' + docLink(r, null, '<span class="orkdoc-ll-label">' + esc(r.a.title) + '</span>' + audMark(r.aud) + '<span class="orkdoc-ll-sec">' + esc(r.s.title) + '</span>') + '</li>';
+				}).join('') + '</ul></aside>';
+		}
+		var nb = neighbors(e);
+		if (nb.prev || nb.next) {
+			html += '<nav class="orkdoc-pager" aria-label="Previous and next articles">' +
+				(nb.prev ? docLink(nb.prev, null, '<span class="orkdoc-pager-dir"><i class="fas fa-arrow-left" aria-hidden="true"></i> Previous</span><span class="orkdoc-pager-title">' + esc(nb.prev.a.title) + '</span>', ' class="orkdoc-pager-prev" rel="prev"') : '') +
+				(nb.next ? docLink(nb.next, null, '<span class="orkdoc-pager-dir">Next <i class="fas fa-arrow-right" aria-hidden="true"></i></span><span class="orkdoc-pager-title">' + esc(nb.next.a.title) + '</span>', ' class="orkdoc-pager-next" rel="next"') : '') +
+				'</nav>';
+		}
+		setView(html + '</article>');
+		decorate(e);
+		var target = anchor ? findAnchor(anchor) : null;
+		var mark = (hl && S.query) ? markDom(_view.querySelector('.orkdoc-article-body'), hlRe(S.query)) : null;
+		_main.scrollTop = 0;
+		if (target) target.scrollIntoView({ block: 'start' });
+		else if (mark) mark.scrollIntoView({ block: 'center' });
+	}
+
+	function decorate(e) {
+		var body = _view.querySelector('.orkdoc-article-body');
+		if (!body) return;
+		/* A leading <h2> that repeats the article title */
+		var first = body.firstElementChild;
+		if (first && first.tagName === 'H2' && sameTitle(first.textContent, e.a.title)) first.classList.add('orkdoc-dup-title');
+		/* h3 anchors */
+		var used = {}, heads = [];
+		each(body.querySelectorAll('h3'), function(h) {
+			var id = h.id;
+			if (!id || used[id]) { var base = slug(h.textContent), n = 2; id = base; while (used[id]) id = base + '-' + (n++); }
+			used[id] = 1; h.id = id; heads.push(h);
+		});
+		/* Callouts: icon + text label (authors write <strong>Tip:</strong>; add one if missing) */
+		each(body.querySelectorAll('blockquote.orkdoc-callout'), function(bq) {
+			var m = /orkdoc-callout--(tip|note|warning|officer)/.exec(bq.className), v = m ? m[1] : 'note';
+			if (!m) bq.classList.add('orkdoc-callout--note');
+			var lead = bq.firstChild;
+			while (lead && lead.nodeType === 3 && !lead.nodeValue.trim()) lead = lead.nextSibling;
+			var host = (lead && lead.nodeType === 1 && /^(P|DIV)$/.test(lead.tagName)) ? lead : bq;
+			var lbl = host === bq ? lead : host.firstChild;
+			while (lbl && lbl.nodeType === 3 && !lbl.nodeValue.trim()) lbl = lbl.nextSibling;
+			if (lbl && lbl.nodeType === 1 && lbl.tagName === 'STRONG') lbl.classList.add('orkdoc-callout-label');
+			else {
+				var st = document.createElement('strong');
+				st.className = 'orkdoc-callout-label';
+				st.textContent = CALLOUT[v].label + ':';
+				host.insertBefore(document.createTextNode(' '), host.firstChild);
+				host.insertBefore(st, host.firstChild);
+			}
+			var ic = document.createElement('i');
+			ic.className = CALLOUT[v].icon + ' orkdoc-callout-icon';
+			ic.setAttribute('aria-hidden', 'true');
+			bq.insertBefore(ic, bq.firstChild);
+		});
+		/* External links open safely; cross-links get real hrefs */
+		each(body.querySelectorAll('a[target="_blank"]'), function(l) {
+			var r = l.getAttribute('rel') || '';
+			if (!/noopener/.test(r)) l.setAttribute('rel', (r + ' noopener noreferrer').trim());
+		});
+		each(body.querySelectorAll('a.orkdoc-xref[data-doc]'), function(l) {
+			if (!l.getAttribute('href')) l.setAttribute('href', href(l.getAttribute('data-doc'), l.getAttribute('data-anchor')));
+		});
+		/* On this page */
+		var slot = _view.querySelector('.orkdoc-toc-slot');
+		if (slot && heads.length >= 5) {
+			slot.outerHTML = '<nav class="orkdoc-toc" aria-labelledby="orkdoc-toc-h"><h2 class="orkdoc-toc-title" id="orkdoc-toc-h">On this page</h2><ol>' +
+				heads.map(function(h) { return '<li>' + docLink(e, h.id, esc(h.textContent)) + '</li>'; }).join('') + '</ol></nav>';
+		} else if (slot) slot.parentNode.removeChild(slot);
+	}
+
+	/* ---------- Routing + history ---------- */
+	function remember(id, anchor) {
+		ssSet(KEY_LAST, id ? { a: id, h: anchor || null } : null);
+		if (!id) return;
+		var r = (ssGet(KEY_RECENT) || []).filter(function(x) { return x !== id; });
+		r.unshift(id);
+		ssSet(KEY_RECENT, r.slice(0, 8));
+	}
+	function pushHash(h) {
+		var url = baseUrl() + h;
+		if (location.hash === h) { history.replaceState({ orkdoc: 1, depth: S.depth }, '', url); return; }
+		S.depth++;
+		history.pushState({ orkdoc: 1, depth: S.depth }, '', url);
+	}
+	function replaceHash(h) { history.replaceState({ orkdoc: 1, depth: S.depth }, '', baseUrl() + h); }
+	function stripHash() { if (parseHash(location.hash)) history.replaceState(null, '', baseUrl()); }
+
+	/* Render a route. opts: push (history), hl (highlight query terms), focus. */
+	function showRoute(id, anchor, opts) {
+		opts = opts || {};
+		var e = entry(id);
+		if (id && !e) S.notice = 'That help article could not be found. It may have been renamed or removed.';
+		if (e) {
+			S.article = e.id; S.anchor = anchor || null;
+			S.expanded[e.s.id] = true;
+			if (e.aud === 'admin') S.adminOpen = true;
+			renderArticle(e, anchor, opts.hl);
+			remember(e.id, anchor);
+		} else {
+			S.article = null; S.anchor = null;
+			if (S.query) renderResults(); else renderWelcome();
+			remember(null);
+		}
+		if (opts.push) pushHash(href(e ? e.id : null, e ? anchor : null));
+		renderNav();
+		closeDrawer(false);
+		if (opts.focus !== false) focusView();
+	}
+	function initialFocus() {
+		if (S.view === 'article' || isTouch()) focusView();
+		else _search.focus();
+	}
+	function openShell() {
+		if (S.isOpen) return;
+		var ae = document.activeElement;
+		S.opener = (ae && ae !== document.body && !_overlay.contains(ae)) ? ae : null;
+		_overlay.classList.add('orkdoc-open');
+		S.prevOverflow = document.body.style.overflow;
+		document.body.style.overflow = 'hidden';
+		S.isOpen = true;
+		applyInert();
+	}
+	function finishClose() {
+		clearTimeout(S.closeTimer);
+		S.closing = false;
+		if (!S.isOpen) return;
+		closeDrawer(false);
+		_overlay.classList.remove('orkdoc-open');
+		document.body.style.overflow = S.prevOverflow || '';
+		S.isOpen = false;
+		S.depth = 0;
+		var o = S.opener;
+		S.opener = null;
+		if (o && o.isConnected && typeof o.focus === 'function') { try { o.focus({ preventScroll: true }); } catch (err) { o.focus(); } }
+	}
+	function requestClose() {
+		if (!S.isOpen || S.closing) return;
+		if (S.depth > 0) {
+			/* Step back over the entries the modal pushed; popstate finishes the close. */
+			S.closing = true;
+			S.closeTimer = setTimeout(function() { if (S.closing) { finishClose(); stripHash(); } }, 800);
+			history.go(-S.depth);
+		} else {
+			finishClose();
+			stripHash();
+		}
+	}
+	/* In-modal navigation (links, keys, search results). */
+	function openTo(id, anchor, opts) {
+		opts = opts || {};
+		if (!S.isOpen) {
+			openShell();
+			showRoute(id, anchor, { push: true, hl: opts.hl, focus: false });
+			initialFocus();
+			return;
+		}
+		var cur = entry(S.article);
+		if (S.view === 'article' && cur && id === cur.id && anchor) {
+			var t = findAnchor(anchor);
+			if (t) { t.scrollIntoView({ block: 'start' }); S.anchor = anchor; replaceHash(href(id, anchor)); remember(id, anchor); return; }
+		}
+		showRoute(id, anchor, { push: true, hl: opts.hl });
+	}
+
+	window.addEventListener('popstate', function(ev) {
+		var st = ev.state, p = parseHash(location.hash);
+		if (S.closing) { finishClose(); if (p) stripHash(); return; }
+		if (p) {
+			if (st && st.orkdoc) S.depth = st.depth || 0;
+			else { S.depth = S.isOpen ? S.depth + 1 : 1; history.replaceState({ orkdoc: 1, depth: S.depth }, '', location.href); }
+			var wasOpen = S.isOpen;
+			openShell();
+			showRoute(p.id, p.anchor, { push: false, focus: wasOpen });
+			if (!wasOpen) initialFocus();
+		} else if (S.isOpen) {
+			S.depth = 0;
+			finishClose();
+		}
+	});
+
+	/* ---------- Drawer (phone width) + inert ---------- */
+	function setInert(el, on) { if (on) el.setAttribute('inert', ''); else el.removeAttribute('inert'); }
+	function drawerOpen() { return _sidebar.classList.contains('orkdoc-sidebar-open'); }
+	function applyInert() {
+		var m = isMobile(), o = drawerOpen();
+		setInert(_sidebar, m && !o);
+		setInert(_main, m && o);
+		if (_toggle) _toggle.setAttribute('aria-expanded', String(m && o));
+	}
+	function openDrawer() {
+		_sidebar.classList.add('orkdoc-sidebar-open');
+		_body.classList.add('orkdoc-drawer-open');
+		applyInert();
+		var f = _nav.querySelector('.orkdoc-article-active') || _filter.querySelector('[aria-pressed="true"]');
+		if (f) f.focus();
+	}
+	function closeDrawer(returnFocus) {
+		if (drawerOpen()) {
+			_sidebar.classList.remove('orkdoc-sidebar-open');
+			_body.classList.remove('orkdoc-drawer-open');
+			if (returnFocus && _toggle) _toggle.focus();
+		}
+		applyInert();
+	}
+	_scrim.addEventListener('click', function() { closeDrawer(true); });
+	if (_mq) {
+		var onMq = function() { if (!isMobile()) closeDrawer(false); applyInert(); };
+		if (_mq.addEventListener) _mq.addEventListener('change', onMq); else if (_mq.addListener) _mq.addListener(onMq);
+	}
+
+	/* ---------- Search inputs (sidebar + phone bar stay in sync) ---------- */
+	var _timer = null;
+	function syncSearch(v, src) { [_search, _msearch].forEach(function(i) { if (i !== src && i.value !== v) i.value = v; }); }
+	function activeSearch() { return (isMobile() && !drawerOpen()) ? _msearch : _search; }
+	function setQuery(v) {
+		var q = String(v || '').trim();
+		if (q.length < 2) q = '';
+		if (q === S.query) return;
+		S.query = q;
+		if (q) renderResults();
+		else {
+			var e = entry(S.article);
+			if (e) renderArticle(e, null, false); else renderWelcome();
+		}
+		renderNav();
+	}
+	function onSearchInput(ev) {
+		var v = ev.target.value;
+		syncSearch(v, ev.target);
+		clearTimeout(_timer);
+		_timer = setTimeout(function() { setQuery(v); }, 150);
+	}
+	[_search, _msearch].forEach(function(inp) {
+		inp.addEventListener('input', onSearchInput);
+		inp.addEventListener('keydown', function(ev) {
+			if (ev.key === 'Enter') {
+				ev.preventDefault();
+				clearTimeout(_timer);
+				setQuery(inp.value);
+				var r = S.view === 'results' ? _view.querySelector('.orkdoc-result') : null;
+				if (r) openTo(r.getAttribute('data-doc'), null, { hl: true });
+			} else if (ev.key === 'ArrowDown') {
+				clearTimeout(_timer);
+				setQuery(inp.value);
+				var list = S.view === 'results' ? _view.querySelector('.orkdoc-results') : (inp === _search ? _nav : _view);
+				var items = list ? visibleFocusables(list, 'a[href], button:not([disabled])') : [];
+				if (items.length) { ev.preventDefault(); items[0].focus(); }
 			}
 		});
-
-		if (!section || !article) return;
-
-		_currentSectionId = sectionId;
-		_currentArticleId = articleId;
-		_expandedSections[sectionId] = true;
-
-		// Render main content
-		var html = '';
-		html += '<div class="orkdoc-breadcrumb">';
-		html += '<a class="orkdoc-breadcrumb-link" onclick="orkDocShowWelcome()">Documentation</a>';
-		html += '<span class="orkdoc-breadcrumb-sep"><i class="fas fa-chevron-right"></i></span>';
-		html += '<a class="orkdoc-breadcrumb-link" onclick="orkDocExpandSection(\'' + sectionId + '\')">' + orkDocEsc(section.title) + '</a>';
-		html += '<span class="orkdoc-breadcrumb-sep"><i class="fas fa-chevron-right"></i></span>';
-		html += '<span class="orkdoc-breadcrumb-current">' + orkDocEsc(article.title) + '</span>';
-		html += '</div>';
-		html += '<div class="orkdoc-content">';
-		html += '<h1 class="orkdoc-article-title">' + orkDocEsc(article.title) + '</h1>';
-		html += '<div class="orkdoc-article-body">' + article.body + '</div>';
-		html += '</div>';
-
-		_main.innerHTML = html;
-		_main.scrollTop = 0;
-
-		// Update sidebar
-		orkDocRenderNav(_search.value);
-
-		// Close mobile sidebar
-		_sidebar.classList.remove('orkdoc-sidebar-open');
-	};
-
-	/* --- Expand section (from breadcrumb) --- */
-	window.orkDocExpandSection = function(sectionId) {
-		_expandedSections[sectionId] = true;
-		_currentSectionId = null;
-		_currentArticleId = null;
-		orkDocShowWelcome();
-		orkDocRenderNav(_search.value);
-	};
-
-	/* --- Show welcome/landing --- */
-	window.orkDocShowWelcome = function() {
-		_currentSectionId = null;
-		_currentArticleId = null;
-
-		var html = '';
-		html += '<div class="orkdoc-welcome">';
-		html += '<div class="orkdoc-welcome-icon"><i class="fas fa-book-open"></i></div>';
-		html += '<div class="orkdoc-welcome-title">ORK Documentation</div>';
-		html += '<div class="orkdoc-welcome-sub">Select a topic from the sidebar to get started, or use the search to find what you need.</div>';
-		html += '<div class="orkdoc-welcome-officer">Are you an officer looking for administrative instructions? Look for the crown <i class="fas fa-crown" aria-hidden="true"></i> icon to indicate articles of interest for leadership.</div>';
-		html += '</div>';
-
-		_main.innerHTML = html;
-		orkDocRenderNav(_search.value);
-	};
-
-	/* --- Toggle mobile sidebar --- */
-	window.orkDocToggleSidebar = function() {
-		_sidebar.classList.toggle('orkdoc-sidebar-open');
-	};
-
-	/* --- Open/Close --- */
-	window.orkDocOpen = function() {
-		_overlay.classList.add('orkdoc-open');
-		document.body.style.overflow = 'hidden';
-		_search.value = '';
-		orkDocShowWelcome();
-		// Focus search after open
-		setTimeout(function() { _search.focus(); }, 100);
-	};
-
-	window.orkDocClose = function() {
-		_overlay.classList.remove('orkdoc-open');
-		document.body.style.overflow = '';
-		_sidebar.classList.remove('orkdoc-sidebar-open');
-	};
-
-	/* --- Search input --- */
-	var _searchTimer = null;
-	_search.addEventListener('input', function() {
-		clearTimeout(_searchTimer);
-		_searchTimer = setTimeout(function() {
-			orkDocRenderNav(_search.value);
-		}, 150);
 	});
 
-	/* --- Keyboard support --- */
-	document.addEventListener('keydown', function(e) {
-		if (e.key === 'Escape' && _overlay.classList.contains('orkdoc-open')) {
-			orkDocClose();
+	/* ---------- Filter ---------- */
+	function setFilter(f) {
+		if (f !== 'all' && !AUD[f]) return;
+		S.filter = f;
+		ssSet(KEY_FILTER, f);
+		each(_filter.querySelectorAll('[data-filter]'), function(b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-filter') === f)); });
+		renderNav();
+		if (S.view === 'welcome') { var st = _main.scrollTop; renderWelcome(); _main.scrollTop = st; }
+		announce(f === 'all' ? 'Showing all topics' : 'Showing ' + FILTERS.filter(function(x) { return x[0] === f; })[0][1].toLowerCase() + ' topics');
+	}
+	_filter.addEventListener('click', function(ev) {
+		var b = ev.target.closest('[data-filter]');
+		if (b) setFilter(b.getAttribute('data-filter'));
+	});
+
+	/* ---------- Nav accordion ---------- */
+	_nav.addEventListener('click', function(ev) {
+		var b = ev.target.closest('button');
+		if (!b) return;
+		if (b.hasAttribute('data-admin-toggle')) {
+			S.adminOpen = b.getAttribute('aria-expanded') !== 'true';
+			renderNav('[data-admin-toggle]');
+			return;
+		}
+		var id = b.getAttribute('data-section');
+		if (!id || S.query) return;
+		S.expanded[id] = !S.expanded[id];
+		renderNav('[data-section="' + id.replace(/["\\]/g, '\\$&') + '"]');
+	});
+
+	/* ---------- View actions: copy link, open as page, print, role-path filter ---------- */
+	function exportBody() {
+		var body = _view.querySelector('.orkdoc-article-body');
+		if (!body) return '';
+		var c = body.cloneNode(true);
+		each(c.querySelectorAll('mark.orkdoc-mark'), function(m) { m.parentNode.replaceChild(document.createTextNode(m.textContent), m); });
+		each(c.querySelectorAll('.orkdoc-dup-title, .orkdoc-callout-icon'), function(n) { n.parentNode.removeChild(n); });
+		each(c.querySelectorAll('a[href^="#help"]'), function(l) { l.setAttribute('href', location.origin + baseUrl() + l.getAttribute('href')); l.removeAttribute('data-doc'); });
+		return c.innerHTML;
+	}
+	var PAGE_CSS = 'body{margin:0;background:#fff;color:#2d3748;font:15px/1.7 "Open Sans",Helvetica,Arial,sans-serif}' +
+		'main{max-width:760px;margin:0 auto;padding:32px 20px}h1{font-size:26px;line-height:1.25;margin:0 0 20px;padding-bottom:12px;border-bottom:2px solid #e2e8f0}' +
+		'h2{font-size:20px;margin:28px 0 10px}h3{font-size:17px;margin:24px 0 8px}p{margin:0 0 14px}ul,ol{padding-left:24px;margin:0 0 14px}li{margin-bottom:6px}' +
+		'a{color:#2b6cb0}code{background:#f3f5f8;padding:1px 5px;border-radius:4px;font-size:13px}' +
+		'blockquote{margin:0 0 16px;padding:10px 14px;border-left:4px solid #4299e1;background:#ebf8ff;border-radius:0 6px 6px 0}' +
+		'.orkdoc-callout--tip{border-left-color:#276749;background:#f0fff4}.orkdoc-callout--warning{border-left-color:#9c4221;background:#fffaf0}' +
+		'.orkdoc-callout--officer{border-left-color:#d69e2e;background:#fffff0}' +
+		'table{border-collapse:collapse;width:100%;margin:0 0 16px}th,td{border:1px solid #e2e8f0;padding:6px 10px;text-align:left}th{background:#f3f5f8}' +
+		'img{max-width:100%;height:auto}.crumb{font-size:12px;color:#4a5568;margin:0 0 6px}.src{margin-top:32px;font-size:12px;color:#4a5568;word-break:break-all}' +
+		'button{font:inherit;font-size:13px;font-weight:600;padding:8px 16px;border:0;border-radius:6px;background:#2c5282;color:#fff;cursor:pointer}' +
+		'@media print{.noprint{display:none}main{padding:0}a{color:#000}}';
+	function openAsPage() {
+		var e = entry(S.article);
+		if (!e) return;
+		var link = absLink(e.id);
+		var doc = '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">' +
+			'<title>' + esc(e.a.title) + ' - ORK Documentation</title><style>' + PAGE_CSS + '</style></head><body><main>' +
+			'<p class="crumb">ORK Documentation &rsaquo; ' + esc(e.s.title) + '</p><h1>' + esc(e.a.title) + '</h1>' + exportBody() +
+			'<p class="src">From the ORK documentation: <a href="' + esc(link) + '">' + esc(link) + '</a></p>' +
+			'<p class="noprint"><button type="button" onclick="window.print()">Print this page</button></p></main></body></html>';
+		var url = URL.createObjectURL(new Blob([doc], { type: 'text/html' }));
+		var w = window.open(url, '_blank');
+		setTimeout(function() { URL.revokeObjectURL(url); }, 60000);
+		if (!w) announce('The new tab was blocked. Use Print instead.');
+	}
+	function fillPrint() {
+		var e = entry(S.article);
+		if (!e || S.view !== 'article') return false;
+		var box = document.getElementById('orkdoc-print');
+		if (!box) { box = document.createElement('div'); box.id = 'orkdoc-print'; document.body.appendChild(box); }
+		box.innerHTML = '<p class="orkdoc-print-crumb">ORK Documentation &rsaquo; ' + esc(e.s.title) + '</p><h1>' + esc(e.a.title) + '</h1>' +
+			exportBody() + '<p class="orkdoc-print-src">' + esc(absLink(e.id)) + '</p>';
+		document.documentElement.classList.add('orkdoc-printing');
+		return true;
+	}
+	window.addEventListener('beforeprint', function() { if (S.isOpen) fillPrint(); });
+	window.addEventListener('afterprint', function() { document.documentElement.classList.remove('orkdoc-printing'); });
+	function copyLink(btn) {
+		var tip = btn.getAttribute('data-tip');
+		var done = function(ok) {
+			btn.setAttribute('data-tip', ok ? 'Link copied' : 'Copy failed');
+			announce(ok ? 'Link copied' : 'Could not copy. The link is in the address bar.');
+			setTimeout(function() { btn.setAttribute('data-tip', tip); }, 2000);
+		};
+		var url = absLink(S.article, S.anchor);
+		if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).then(function() { done(true); }, function() { done(false); });
+		else done(false);
+	}
+	_view.addEventListener('click', function(ev) {
+		var b = ev.target.closest('button[data-action], button[data-filter]');
+		if (!b) return;
+		var act = b.getAttribute('data-action');
+		if (act === 'copy') copyLink(b);
+		else if (act === 'page') openAsPage();
+		else if (act === 'print') { if (fillPrint()) window.print(); }
+		else if (b.hasAttribute('data-filter')) {
+			setFilter(b.getAttribute('data-filter'));
+			if (isMobile()) openDrawer(); else { var c = _filter.querySelector('[aria-pressed="true"]'); if (c) c.focus(); }
 		}
 	});
 
-	/* --- Click overlay backdrop to close --- */
-	_overlay.addEventListener('click', function(e) {
-		if (e.target === _overlay) orkDocClose();
+	/* ---------- Links anywhere: #help hrefs, .orkdoc-xref, data-doc inside the modal ---------- */
+	document.addEventListener('click', function(ev) {
+		if (ev.defaultPrevented || ev.button !== 0 || ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey) return;
+		var t = ev.target;
+		if (!t || !t.closest) return;
+		var a = t.closest('a[href^="#help"], a.orkdoc-xref');
+		if (!a && _overlay.contains(t)) a = t.closest('a[data-doc]');
+		if (!a) return;
+		var p = parseHash(a.getAttribute('href') || '');
+		var id = a.hasAttribute('data-doc') ? a.getAttribute('data-doc') : (p ? p.id : null);
+		var anchor = a.hasAttribute('data-anchor') ? a.getAttribute('data-anchor') : (p ? p.anchor : null);
+		if (!p && !a.hasAttribute('data-doc')) return;
+		ev.preventDefault();
+		if (a.hasAttribute('data-clear') && S.query) { S.query = ''; syncSearch(''); }
+		var exp = a.getAttribute('data-expand');
+		if (exp) S.expanded[exp] = true;
+		openTo(id || null, anchor || null, { hl: a.hasAttribute('data-hl') });
+		if (exp && !isMobile()) {
+			var sb = _nav.querySelector('[data-section="' + exp.replace(/["\\]/g, '\\$&') + '"]');
+			if (sb) sb.scrollIntoView({ block: 'nearest' });
+		}
 	});
+
+	/* ---------- Keyboard: Esc, focus trap, /, [ ], arrows ---------- */
+	var FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select, textarea, [tabindex]:not([tabindex="-1"])';
+	function visibleFocusables(root, sel) {
+		return Array.prototype.filter.call(root.querySelectorAll(sel), function(el) {
+			if (el.closest('[inert]') || el.closest('[hidden]') || !el.getClientRects().length) return false;
+			return getComputedStyle(el).visibility !== 'hidden';
+		});
+	}
+	function trap(ev) {
+		var f = visibleFocusables(_container, FOCUSABLE);
+		if (!f.length) { ev.preventDefault(); return; }
+		var first = f[0], last = f[f.length - 1], a = document.activeElement;
+		if (ev.shiftKey && (a === first || !_container.contains(a))) { ev.preventDefault(); last.focus(); }
+		else if (!ev.shiftKey && (a === last || !_container.contains(a))) { ev.preventDefault(); first.focus(); }
+	}
+	var GROUPS = '.orkdoc-results, .orkdoc-nav, .orkdoc-toc, .orkdoc-linklist, .orkdoc-recent, .orkdoc-pager, .orkdoc-filter, .orkdoc-actions';
+	function moveInList(t, dir) {
+		var g = t.closest && t.closest(GROUPS);
+		if (!g || !_overlay.contains(g)) return false;
+		var items = visibleFocusables(g, 'a[href], button:not([disabled])'), i = items.indexOf(t);
+		if (i === -1) return false;
+		var n = i + dir;
+		if (n < 0) { if (g === _nav || g.classList.contains('orkdoc-results')) activeSearch().focus(); return true; }
+		if (n < items.length) items[n].focus();
+		return true;
+	}
+	document.addEventListener('keydown', function(ev) {
+		if (!S.isOpen) return;
+		var t = ev.target, isSearch = (t === _search || t === _msearch);
+		var typing = t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable);
+		if (ev.key === 'Escape') {
+			ev.preventDefault();
+			if (isSearch && t.value) { t.value = ''; syncSearch(''); clearTimeout(_timer); setQuery(''); return; }
+			if (drawerOpen()) { closeDrawer(true); return; }
+			requestClose();
+			return;
+		}
+		if (ev.key === 'Tab') { trap(ev); return; }
+		if (typing || ev.altKey || ev.ctrlKey || ev.metaKey) return;
+		if (ev.key === '/') { ev.preventDefault(); var s = activeSearch(); s.focus(); s.select(); return; }
+		if (ev.key === '[' || ev.key === ']') {
+			var e = entry(S.article);
+			if (S.view === 'article' && e) {
+				var nb = neighbors(e), to = ev.key === '[' ? nb.prev : nb.next;
+				if (to) { ev.preventDefault(); openTo(to.id, null, {}); }
+			}
+			return;
+		}
+		if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') { if (moveInList(t, ev.key === 'ArrowDown' ? 1 : -1)) ev.preventDefault(); }
+	});
+
+	/* ---------- Public API (+ legacy names) ---------- */
+	window.orkDocOpen = function(articleId, anchorId) {
+		var wasOpen = S.isOpen, id = articleId || null, anchor = anchorId || null;
+		if (!id) {
+			if (wasOpen) { id = S.article; anchor = null; }
+			else { var last = ssGet(KEY_LAST); if (last && entry(last.a)) { id = last.a; anchor = last.h || null; } }
+		}
+		if (!wasOpen) { S.query = ''; syncSearch(''); }
+		openShell();
+		showRoute(id, anchor, { push: true, focus: wasOpen });
+		if (!wasOpen) initialFocus();
+	};
+	window.orkDocClose = requestClose;
+	window.orkDocToggleSidebar = function() { if (drawerOpen()) closeDrawer(true); else openDrawer(); };
+	window.orkDocNavigate = function(sectionId, articleId) { openTo(articleId, null, {}); };
+	window.orkDocShowWelcome = function() { openTo(null, null, {}); };
+	window.orkDocToggleSection = function(sectionId) { S.expanded[sectionId] = !S.expanded[sectionId]; renderNav(); };
+	window.orkDocExpandSection = function(sectionId) { S.expanded[sectionId] = true; openTo(null, null, {}); };
+
+	/* Click on the backdrop (outside the container) closes. */
+	_overlay.addEventListener('click', function(ev) { if (ev.target === _overlay) requestClose(); });
+
+	/* ---------- Deep link on load ---------- */
+	function boot() {
+		var p = parseHash(location.hash);
+		if (!p || S.isOpen) return;
+		S.depth = 0;
+		history.replaceState({ orkdoc: 1, depth: 0 }, '', location.href);
+		openShell();
+		showRoute(p.id, p.anchor, { push: false, focus: false });
+		initialFocus();
+	}
+	if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 })();
 </script>

@@ -1258,7 +1258,7 @@
 				</div>
 				<div class="kn-reports-grid">
 					<div class="kn-report-group">
-						<h5><i class="fas fa-users"></i> Players</h5>
+						<h5><i class="fas fa-users"></i> Players <button type="button" class="orkdoc-help-btn" data-tip="Learn more about Attendance &amp; Roster Reports in the ORK help library." aria-label="Learn more about Attendance &amp; Roster Reports in the ORK help library." onclick="if(window.orkDocOpen)orkDocOpen('attendance-roster-reports')"><i class="fa-brands fa-readme" aria-hidden="true"></i></button></h5>
 						<ul>
 							<li><a href="<?= UIR ?>Reports/roster/Park&id=<?= $park_id ?>">Player Roster</a></li>
 							<?php if ($IsLoggedIn): ?>
@@ -1281,7 +1281,7 @@
 						</ul>
 					</div>
 					<div class="kn-report-group">
-						<h5><i class="fas fa-calendar-check"></i> Attendance</h5>
+						<h5><i class="fas fa-calendar-check"></i> Attendance <button type="button" class="orkdoc-help-btn" data-tip="Learn more about Attendance Reports in the ORK help library." aria-label="Learn more about Attendance Reports in the ORK help library." onclick="if(window.orkDocOpen)orkDocOpen('attendance-reports')"><i class="fa-brands fa-readme" aria-hidden="true"></i></button></h5>
 						<ul>
 							<?php if ($IsLoggedIn): ?>
 							<li><a href="<?= UIR ?>Reports/attendance/Park/<?= $park_id ?>/Weeks/1">Past Week</a></li>
@@ -1298,7 +1298,7 @@
 					</div>
 					<?php if ($IsLoggedIn): ?>
 					<div class="kn-report-group">
-						<h5><i class="fas fa-medal"></i> Awards</h5>
+						<h5><i class="fas fa-medal"></i> Awards <button type="button" class="orkdoc-help-btn" data-tip="Learn more about Award &amp; Specialty Reports in the ORK help library." aria-label="Learn more about Award &amp; Specialty Reports in the ORK help library." onclick="if(window.orkDocOpen)orkDocOpen('award-specialty-reports')"><i class="fa-brands fa-readme" aria-hidden="true"></i></button></h5>
 						<ul>
 							<?php if (!empty($AwardRecsPublic) || !empty($CanAdminPark)): ?>
 							<li><a href="<?= UIR ?>Reports/player_award_recommendations&KingdomId=<?= $kingdom_id ?>&ParkId=<?= $park_id ?>">Recommendations</a></li>
@@ -1323,7 +1323,7 @@
 				<div class="kn-report-cols">
 					<?php if (!empty($CanAdminPark)): ?>
 					<div class="kn-report-group">
-						<h5><i class="fas fa-users-cog"></i> Players</h5>
+						<h5><i class="fas fa-users-cog"></i> Players <button type="button" class="orkdoc-help-btn" data-tip="Learn more about Player Administration in the ORK help library." aria-label="Learn more about Player Administration in the ORK help library." onclick="if(window.orkDocOpen)orkDocOpen('player-admin')"><i class="fa-brands fa-readme" aria-hidden="true"></i></button></h5>
 						<ul>
 							<li><a href="#" onclick="pkOpenAddPlayerModal();return false;">Create Player</a></li>
 							<li><a href="#" onclick="pkOpenMovePlayerModal();return false;">Move Player</a></li>
@@ -1332,7 +1332,7 @@
 						</ul>
 					</div>
 					<div class="kn-report-group">
-						<h5><i class="fas fa-cog"></i> Park</h5>
+						<h5><i class="fas fa-cog"></i> Park <button type="button" class="orkdoc-help-btn" data-tip="Learn more about Managing Your Park in the ORK help library." aria-label="Learn more about Managing Your Park in the ORK help library." onclick="if(window.orkDocOpen)orkDocOpen('managing-park')"><i class="fa-brands fa-readme" aria-hidden="true"></i></button></h5>
 						<ul>
 							<li><a href="<?= UIR ?>Admin/permissions/Park/<?= $park_id ?>">Roles &amp; Permissions</a></li>
 						</ul>
@@ -1343,7 +1343,7 @@
 					         AUTH_CREATE, so an officer who may issue always sees the links. */ ?>
 					<?php if (!empty($CanIssueScrolls)): ?>
 					<div class="kn-report-group">
-						<h5><i class="fas fa-scroll"></i> Scrolls</h5>
+						<h5><i class="fas fa-scroll"></i> Scrolls <button type="button" class="orkdoc-help-btn" data-tip="Learn more about Printing Scrolls as an Officer in the ORK help library." aria-label="Learn more about Printing Scrolls as an Officer in the ORK help library." onclick="if(window.orkDocOpen)orkDocOpen('officer-scroll-printing')"><i class="fa-brands fa-readme" aria-hidden="true"></i></button></h5>
 						<ul>
 							<li><a href="<?= UIR ?>Scrollery/create/park/<?= $park_id ?>">Print a Scroll</a></li>
 							<li><a href="<?= UIR ?>Scrollery/bulk/park/<?= $park_id ?>">Print Scrolls in Bulk</a></li>
@@ -1352,7 +1352,7 @@
 					<?php endif; ?>
 					<?php if (!empty($CanAdminPark)): ?>
 					<div class="kn-report-group">
-						<h5><i class="fas fa-poll"></i> Surveys</h5>
+						<h5><i class="fas fa-poll"></i> Surveys <button type="button" class="orkdoc-help-btn" data-tip="Learn more about Building a Survey in the ORK help library." aria-label="Learn more about Building a Survey in the ORK help library." onclick="if(window.orkDocOpen)orkDocOpen('surveys-building')"><i class="fa-brands fa-readme" aria-hidden="true"></i></button></h5>
 						<ul>
 							<li><a href="<?= UIR ?>Survey/index/Park/<?= $park_id ?>">Manage Surveys</a></li>
 						</ul>
@@ -1475,9 +1475,9 @@
 			}
 			</style>
 			<div class="pk-cp-toolbar">
-				<span style="font-size:13px;color:#718096"><?= count($CourtList ?? []) ?> court<?= count($CourtList ?? []) !== 1 ? 's' : '' ?> planned</span>
+				<span style="font-size:13px;color:#718096"><?= count($CourtList ?? []) ?> court<?= count($CourtList ?? []) !== 1 ? 's' : '' ?> planned <button type="button" class="orkdoc-help-btn" data-tip="Learn more about Court Planner in the ORK help library." aria-label="Learn more about Court Planner in the ORK help library." onclick="if(window.orkDocOpen)orkDocOpen('court-planner')"><i class="fa-brands fa-readme" aria-hidden="true"></i></button></span>
 				<span style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
-					<a class="pk-cp-btn-link" href="<?= UIR ?>Reports/ladder_grid&KingdomId=<?= $kingdom_id ?>&ParkId=<?= $park_id ?>&SmartCourt=1"><i class="fas fa-th"></i> Plan Court from Smart Grid</a>
+					<a class="pk-cp-btn-link" href="<?= UIR ?>Reports/ladder_grid&KingdomId=<?= $kingdom_id ?>&ParkId=<?= $park_id ?>&SmartCourt=1"><i class="fas fa-th"></i> Plan Court from Smart Grid</a><button type="button" class="orkdoc-help-btn" data-tip="Learn more about Smart Court &amp; the Ladder Award Grid in the ORK help library." aria-label="Learn more about Smart Court &amp; the Ladder Award Grid in the ORK help library." onclick="if(window.orkDocOpen)orkDocOpen('smart-court')"><i class="fa-brands fa-readme" aria-hidden="true"></i></button>
 					<button class="pk-btn pk-btn-primary" onclick="pkCpOpenNewCourt()">
 						<i class="fas fa-plus"></i> Plan a Court
 					</button>
@@ -1539,7 +1539,7 @@
 			<div class="pk-overlay" id="pk-cp-new-court-modal" style="display:none">
 				<div class="pk-modal-box" style="max-width:480px">
 					<div class="pk-modal-header">
-						<h3 class="pk-modal-title"><i class="fas fa-gavel" style="margin-right:8px;color:#4a5568"></i>Plan a New Court</h3>
+						<h3 class="pk-modal-title"><i class="fas fa-gavel" style="margin-right:8px;color:#4a5568"></i>Plan a New Court <button type="button" class="orkdoc-help-btn" data-tip="Learn more about Court Planner in the ORK help library." aria-label="Learn more about Court Planner in the ORK help library." onclick="if(window.orkDocOpen)orkDocOpen('court-planner')"><i class="fa-brands fa-readme" aria-hidden="true"></i></button></h3>
 						<button class="pk-modal-close-btn" onclick="pkCpCloseNewCourt()" aria-label="Close">&times;</button>
 					</div>
 					<div class="pk-modal-body">
@@ -1766,6 +1766,7 @@
 					<button class="pk-btn pk-btn-secondary kn-rec-header-action" onclick="pkOpenRecModal()">
 						<i class="fas fa-star"></i> Recommend an Award
 					</button>
+					<button type="button" class="orkdoc-help-btn" data-tip="Learn more about Award Recommendations in the ORK help library." aria-label="Learn more about Award Recommendations in the ORK help library." onclick="if(window.orkDocOpen)orkDocOpen('award-recommendations')"><i class="fa-brands fa-readme" aria-hidden="true"></i></button>
 					<?php if (!empty($CanAdminPark) || !empty($ViewerHasCircle)): ?>
 					<a class="pk-btn pk-btn-primary pk-manage-recs kn-rec-header-action" href="<?= UIR ?>Recommendations/manage/park/<?= (int)$park_id ?>"><i class="fas fa-tasks"></i> Manage Recs</a>
 					<?php endif; ?>
@@ -2050,7 +2051,7 @@ var PkBannerConfig = {
 <div id="pk-award-overlay">
 	<div class="pk-modal-box" style="width:560px;max-width:calc(100vw - 40px);">
 		<div class="pk-modal-header">
-			<h3 class="pk-modal-title" id="pk-award-modal-title"><i class="fas fa-trophy" style="margin-right:8px;color:#2c5282"></i>Add Award</h3>
+			<div style="display:flex;align-items:center;gap:6px;min-width:0"><h3 class="pk-modal-title" id="pk-award-modal-title"><i class="fas fa-trophy" style="margin-right:8px;color:#2c5282"></i>Add Award</h3><button type="button" class="orkdoc-help-btn" data-tip="Learn more about Giving Awards in the ORK help library." aria-label="Learn more about Giving Awards in the ORK help library." onclick="if(window.orkDocOpen)orkDocOpen('giving-awards')"><i class="fa-brands fa-readme" aria-hidden="true"></i></button></div>
 			<button class="pk-modal-close-btn" id="pk-award-close-btn" aria-label="Close">&times;</button>
 		</div>
 		<div class="pk-modal-body" id="pk-award-modal-body">
@@ -2219,6 +2220,7 @@ var PkBannerConfig = {
 		<div class="pk-modal-header" style="padding:12px 20px">
 			<h3 class="pk-modal-title">
 				<i class="fas fa-clipboard-list" style="margin-right:8px;color:#2b6cb0"></i>Enter Attendance
+				<button type="button" class="orkdoc-help-btn" data-tip="Learn more about Recording Park Attendance in the ORK help library." aria-label="Learn more about Recording Park Attendance in the ORK help library." onclick="if(window.orkDocOpen)orkDocOpen('park-attendance')"><i class="fa-brands fa-readme" aria-hidden="true"></i></button>
 			</h3>
 			<button class="pk-modal-close-btn" id="pk-att-close-btn" aria-label="Close">&times;</button>
 		</div>
@@ -2428,7 +2430,7 @@ var PkBannerConfig = {
 <div id="pk-rec-overlay">
 	<div class="pk-modal-box" style="width:520px;max-width:calc(100vw - 40px);">
 		<div class="pk-modal-header">
-			<h3 class="pk-modal-title"><i class="fas fa-star" style="margin-right:8px;color:#d69e2e"></i>Make a Recommendation</h3>
+			<h3 class="pk-modal-title"><i class="fas fa-star" style="margin-right:8px;color:#d69e2e"></i>Make a Recommendation <button type="button" class="orkdoc-help-btn" data-tip="Learn more about Award Recommendations in the ORK help library." aria-label="Learn more about Award Recommendations in the ORK help library." onclick="if(window.orkDocOpen)orkDocOpen('award-recommendations')"><i class="fa-brands fa-readme" aria-hidden="true"></i></button></h3>
 			<button class="pk-modal-close-btn" id="pk-rec-close-btn" aria-label="Close">&times;</button>
 		</div>
 		<div class="pk-modal-body">
@@ -2501,7 +2503,7 @@ var PkBannerConfig = {
 <div class="pk-emod-overlay" id="pk-event-modal">
 	<div class="pk-emod-box">
 		<div class="pk-emod-header">
-			<h3 id="pk-emod-title" class="kn-bare-heading"><i class="fas fa-calendar-plus" style="margin-right:8px;color:#276749"></i>Create New Event</h3>
+			<div style="display:flex;align-items:center;gap:6px;min-width:0"><h3 id="pk-emod-title" class="kn-bare-heading"><i class="fas fa-calendar-plus" style="margin-right:8px;color:#276749"></i>Create New Event</h3><button type="button" class="orkdoc-help-btn" data-tip="Learn more about Creating Events in the ORK help library." aria-label="Learn more about Creating Events in the ORK help library." onclick="if(window.orkDocOpen)orkDocOpen('creating-events')"><i class="fa-brands fa-readme" aria-hidden="true"></i></button></div>
 			<button class="pk-emod-close" onclick="pkCloseEventModal()">&times;</button>
 		</div>
 		<div class="pk-emod-body">
@@ -3438,7 +3440,7 @@ html[data-theme="dark"] #pk-addday-startdate { color-scheme:dark; }
 <div id="pk-moveplayer-overlay">
 	<div class="pk-modal-box" style="width:480px;max-width:calc(100vw - 40px)">
 		<div class="pk-modal-header">
-			<h3 class="pk-modal-title"><i class="fas fa-exchange-alt" style="margin-right:8px;color:#2b6cb0"></i>Move Player</h3>
+			<h3 class="pk-modal-title"><i class="fas fa-exchange-alt" style="margin-right:8px;color:#2b6cb0"></i>Move Player <button type="button" class="orkdoc-help-btn" data-tip="Learn more about Player Administration in the ORK help library." aria-label="Learn more about Player Administration in the ORK help library." onclick="if(window.orkDocOpen)orkDocOpen('player-admin')"><i class="fa-brands fa-readme" aria-hidden="true"></i></button></h3>
 			<button class="pk-modal-close-btn" id="pk-moveplayer-close-btn">&times;</button>
 		</div>
 		<div class="pk-modal-body">
@@ -3482,7 +3484,7 @@ html[data-theme="dark"] #pk-addday-startdate { color-scheme:dark; }
 <div id="pk-mergeplayer-overlay">
 	<div class="pk-modal-box" style="width:540px;max-width:calc(100vw - 40px)">
 		<div class="pk-modal-header">
-			<h3 class="pk-modal-title"><i class="fas fa-compress-arrows-alt" style="margin-right:8px;color:#c53030"></i>Merge Players</h3>
+			<h3 class="pk-modal-title"><i class="fas fa-compress-arrows-alt" style="margin-right:8px;color:#c53030"></i>Merge Players <button type="button" class="orkdoc-help-btn" data-tip="Learn more about Merging Duplicate Players in the ORK help library." aria-label="Learn more about Merging Duplicate Players in the ORK help library." onclick="if(window.orkDocOpen)orkDocOpen('player-merge')"><i class="fa-brands fa-readme" aria-hidden="true"></i></button></h3>
 			<button class="pk-modal-close-btn" id="pk-mergeplayer-close-btn">&times;</button>
 		</div>
 		<div class="pk-modal-body">
@@ -3580,7 +3582,7 @@ html[data-theme="dark"] #pk-addday-startdate { color-scheme:dark; }
 	<div class="kn-modal-box" style="width:560px;max-width:calc(100vw - 40px);">
 
 		<div class="kn-modal-header">
-			<h3 class="kn-modal-title"><i class="fas fa-cog" style="margin-right:8px;color:#2b6cb0"></i>Park Administration</h3>
+			<h3 class="kn-modal-title"><i class="fas fa-cog" style="margin-right:8px;color:#2b6cb0"></i>Park Administration <button type="button" class="orkdoc-help-btn" data-tip="Learn more about Managing Your Park in the ORK help library." aria-label="Learn more about Managing Your Park in the ORK help library." onclick="if(window.orkDocOpen)orkDocOpen('managing-park')"><i class="fa-brands fa-readme" aria-hidden="true"></i></button></h3>
 			<button class="kn-modal-close-btn" id="pk-admin-close-btn" aria-label="Close">&times;</button>
 		</div>
 
