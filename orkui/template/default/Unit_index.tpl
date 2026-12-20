@@ -25,6 +25,21 @@ foreach ($_members as $_m) {
 }
 
 $_can_edit   = !empty($CanEdit);
+
+$hasBanner       = !empty($_unit['HasBanner']);
+$bannerShowLogo  = !isset($_unit['BannerShowLogo']) || (int)$_unit['BannerShowLogo'] !== 0;
+$bannerVignette  = !isset($_unit['BannerVignette']) || (int)$_unit['BannerVignette'] !== 0;
+$bannerOffsetX   = isset($_unit['BannerOffsetX']) ? max(0, min(100, (int)$_unit['BannerOffsetX'])) : 50;
+$bannerOffsetY   = isset($_unit['BannerOffsetY']) ? max(0, min(100, (int)$_unit['BannerOffsetY'])) : 50;
+$bannerUrl       = '';
+if ($hasBanner) {
+	$bannerFile = Common::resolve_image_ext(DIR_UNIT_BANNER, sprintf('%05d', $_unit_id));
+	$bannerFs   = DIR_UNIT_BANNER . $bannerFile;
+	if (file_exists($bannerFs)) {
+		$bannerUrl = HTTP_UNIT_BANNER . $bannerFile . '?v=' . filemtime($bannerFs);
+	}
+}
+$unCanManageBanner = !empty($_can_edit);
 $_err        = $SaveError ?? '';
 $_base_url   = UIR . "Unit/index/$_unit_id";
 // Pre-built <option> list for the "filter players by" kingdom dropdown
@@ -84,7 +99,7 @@ $_show_claim    = !$_is_retired && $_logged_in && $_mgr_count === 0;
 	align-items: center;
 	padding: 24px 30px;
 	gap: 24px;
-	z-index: 1;
+	z-index: 2;
 }
 .un-heraldry-wrap {
 	position: relative;
@@ -113,7 +128,9 @@ $_show_claim    = !$_is_retired && $_logged_in && $_mgr_count === 0;
 	max-height: none;
 }
 .un-heraldry-edit-btn {
-	position: absolute;
+	/* !important: the generic [data-tip] rule in revised.css sets position:relative
+	   at higher specificity, which dropped the button out of the frame's corner. */
+	position: absolute !important;
 	bottom: 4px;
 	right: 4px;
 	width: 24px;
@@ -131,6 +148,13 @@ $_show_claim    = !$_is_retired && $_logged_in && $_mgr_count === 0;
 }
 .un-heraldry-wrap:hover .un-heraldry-edit-btn { opacity: 1; }
 .un-heraldry-edit-btn i { color: #fff; font-size: 11px; pointer-events: none; }
+/* A touch screen has no hover, so the button never appeared; keep it showing
+   there and give it a finger-sized target. Keyed on the pointer, not the
+   width, so a phone in "desktop site" mode still gets it. */
+@media (hover: none), (pointer: coarse) {
+	.un-heraldry-edit-btn { opacity: 1; width: 32px; height: 32px; }
+	.un-heraldry-edit-btn i { font-size: 13px; }
+}
 
 .un-hero-info {
 	flex: 1;
@@ -342,6 +366,86 @@ html:not([data-theme="light"]):not([data-theme="dark"]) .un-hero-name {
 	#un-roster-table th:nth-child(5),
 	#un-roster-table td:nth-child(5) { display: none; }
 }
+
+/* In-product CSS tooltip for [data-tip] — mirrors the revised.css pattern.
+   Native title="" causes a 1–2s browser delay and clashes with our dark theme,
+   so all Unit buttons use data-tip instead. */
+/* .un-heraldry-edit-btn is left out of this rule: it is absolutely positioned,
+   which already anchors its tooltip. */
+.pn-card-edit-btn[data-tip],
+.pn-btn[data-tip],
+.kn-md-help-btn[data-tip] { position: relative; }
+.un-heraldry-edit-btn[data-tip]:hover::after,
+.pn-card-edit-btn[data-tip]:hover::after,
+.pn-btn[data-tip]:hover::after,
+.kn-md-help-btn[data-tip]:hover::after {
+	content: attr(data-tip);
+	position: absolute; bottom: calc(100% + 6px); left: 50%; transform: translateX(-50%);
+	background: #1a202c; color: #fff; font-size: 11px; line-height: 1.4;
+	padding: 6px 10px; border-radius: 4px; white-space: nowrap;
+	pointer-events: none; z-index: 500;
+	box-shadow: 0 2px 8px rgba(0,0,0,0.18);
+}
+html[data-theme="dark"] .un-heraldry-edit-btn[data-tip]:hover::after,
+html[data-theme="dark"] .pn-card-edit-btn[data-tip]:hover::after,
+html[data-theme="dark"] .pn-btn[data-tip]:hover::after,
+html[data-theme="dark"] .kn-md-help-btn[data-tip]:hover::after {
+	background: #4a5568; color: #f7fafc;
+}
+/* Actions column is the right-most cell: anchor tips to the button's right edge
+   so they grow leftwards instead of overflowing the page. !important beats the
+   long :not() chain in revised.css's generic [data-tip] rule. */
+.un-action-btns .pn-btn[data-tip]:hover::after {
+	left: auto !important; right: 0 !important; transform: none !important;
+	white-space: normal !important; min-width: 0 !important;
+	width: max-content; max-width: 200px;
+}
+
+/* Suspended members: same light-red row treatment as the reports
+   (reports.css .rp-row-suspended), restated here because this page does
+   not load that stylesheet. */
+#un-roster-table tbody tr.un-row-suspended > td { background-color: #fff5f5; color: #742a2a; }
+#un-roster-table tbody tr.un-row-suspended:hover > td { background-color: #fed7d7; }
+html[data-theme="dark"] #un-roster-table tbody tr.un-row-suspended > td { background-color: #3b1515; color: #feb2b2; }
+html[data-theme="dark"] #un-roster-table tbody tr.un-row-suspended:hover > td { background-color: #4a1e1e; }
+
+/* Roster search box: wide enough to show its whole placeholder
+   ("Persona, or park (3+ letters)"). DataTables' default is ~10em. */
+#un-roster-table_filter input { width: 17em; max-width: 100%; box-sizing: border-box; }
+@media (max-width: 600px) {
+	#un-roster-table_filter label { display: block; }
+	#un-roster-table_filter input { width: 100%; margin-left: 0; }
+}
+
+/* The roster is a DataTables scrollX table: its body is an overflow box, so the
+   CSS ::after tip on the Actions buttons is clipped at the box's top edge
+   (reported by a user 2026-10-26: the bubble appeared as a dark sliver above
+   the row). Those tips are drawn instead by the script below as a
+   position:fixed bubble on <body>, the same approach as the recommendation
+   seconding buttons. html.un-jstip is set by that script, so without JS the
+   CSS tip still appears. */
+html.un-jstip #un-roster-table [data-tip]:hover::after { display: none !important; }
+.un-jstip-bubble {
+	position: fixed; z-index: 10000; pointer-events: none;
+	background: #1a202c; color: #fff; padding: 6px 10px; border-radius: 4px;
+	font-size: 11px; line-height: 1.4; box-shadow: 0 2px 8px rgba(0,0,0,0.18);
+	max-width: 240px; width: max-content; white-space: normal; text-align: center;
+}
+.un-jstip-bubble[hidden] { display: none; }
+.un-jstip-bubble::before {
+	content: ''; position: absolute; left: var(--un-arrow-x, 50%); transform: translateX(-50%);
+	border: 5px solid transparent;
+}
+.un-jstip-bubble.un-jstip-above::before { top: 100%; border-top-color: #1a202c; }
+.un-jstip-bubble.un-jstip-below::before { bottom: 100%; border-bottom-color: #1a202c; }
+html[data-theme="dark"] .un-jstip-bubble { background: #4a5568; color: #f7fafc; }
+html[data-theme="dark"] .un-jstip-bubble.un-jstip-above::before { border-top-color: #4a5568; }
+html[data-theme="dark"] .un-jstip-bubble.un-jstip-below::before { border-bottom-color: #4a5568; }
+
+/* Destructive-action color preserved across themes. Inline color:#e53e3e on
+   buttons gets stomped by a dark-mode rule in revised.css; this class wins. */
+.un-btn-danger { color: #e53e3e !important; border-color: #feb2b2 !important; }
+html[data-theme="dark"] .un-btn-danger { color: #fc8181 !important; border-color: #742a2a !important; }
 </style>
 
 <?php if ($_err): ?>
@@ -352,11 +456,36 @@ html:not([data-theme="light"]):not([data-theme="dark"]) .un-hero-name {
 <?php endif; ?>
 
 <!-- ── Hero ─────────────────────────────────────────────── -->
-<div class="un-hero">
-	<div class="un-hero-bg" style="background-image:url('<?=htmlspecialchars($_hero_src)?>')"></div>
+<?php
+	$_heroBgUrl    = $bannerUrl ?: $_hero_src;
+	$_heroClasses  = 'un-hero';
+	if ($bannerUrl)                    $_heroClasses .= ' un-hero-has-banner';
+	if ($bannerUrl && $bannerVignette) $_heroClasses .= ' un-hero-vignette';
+	if ($unCanManageBanner)            $_heroClasses .= ' un-hero-editable';
+	$_unShowLogo = !$bannerUrl || $bannerShowLogo;
+	$_bgStyle = '';
+	if ($_heroBgUrl) {
+		$_bgStyle = "background-image: url('" . htmlspecialchars($_heroBgUrl) . "');";
+		if ($bannerUrl) {
+			$_bgStyle .= ' background-position: ' . $bannerOffsetX . '% ' . $bannerOffsetY . '%;';
+		}
+	}
+?>
+<div class="<?= $_heroClasses ?>" id="un-hero">
+	<div class="un-hero-bg"<?php if ($_bgStyle): ?> style="<?= $_bgStyle ?>"<?php endif; ?>></div>
+	<?php if ($unCanManageBanner): ?>
+	<button type="button" class="un-banner-edit-btn"
+			onclick="unOpenBannerModal()"
+			aria-label="<?= $bannerUrl ? 'Update Banner Image' : 'Add Banner Image' ?>">
+		<i class="fas fa-image"></i>
+		<span class="un-banner-edit-label"> <?= $bannerUrl ? 'Update Banner Image' : 'Add Banner Image' ?></span>
+		<i class="fas fa-pencil-alt un-banner-edit-pencil" aria-hidden="true"></i>
+	</button>
+	<?php endif; ?>
 	<div class="un-hero-content">
 
 		<!-- Heraldry -->
+		<?php if ($_unShowLogo): ?>
 		<div class="un-heraldry-wrap">
 			<div class="un-heraldry-frame">
 				<img class="heraldry-img" src="<?=htmlspecialchars($_hero_src)?>"
@@ -364,11 +493,12 @@ html:not([data-theme="light"]):not([data-theme="dark"]) .un-hero-name {
 					alt="<?=htmlspecialchars($_name)?>">
 			</div>
 <?php if ($_can_edit): ?>
-			<button class="un-heraldry-edit-btn" onclick="unOpenHeraldryModal()" title="Update heraldry">
+			<button class="un-heraldry-edit-btn" onclick="unOpenHeraldryModal()" data-tip="Update heraldry">
 				<i class="fas fa-camera"></i>
 			</button>
 <?php endif; ?>
 		</div>
+		<?php endif; ?>
 
 		<!-- Name / type -->
 		<div class="un-hero-info">
@@ -418,13 +548,13 @@ html:not([data-theme="light"]):not([data-theme="dark"]) .un-hero-name {
 
 <?php if ($_is_retired): ?>
 		<div class="pn-card un-retired-card">
-			<h4 style="display:flex;align-items:center;justify-content:space-between;"><span><i class="fas fa-box-archive"></i> Retired</span></h4>
+			<h4 style="display:flex;align-items:center;justify-content:space-between;"><span><i class="fas fa-archive"></i> Retired</span></h4>
 			<p class="un-card-text">This <?=htmlspecialchars($_type_l)?> has been retired and is hidden from listings and search.</p>
 <?php if ($_can_officer): ?>
 			<form method="post" action="<?=htmlspecialchars($_base_url)?>">
 				<input type="hidden" name="Action" value="restore_unit">
 				<button type="submit" class="pn-btn pn-btn-primary" style="width:100%;">
-					<i class="fas fa-rotate-left"></i> Reactivate This <?=htmlspecialchars($_type)?>
+					<i class="fas fa-undo"></i> Reactivate This <?=htmlspecialchars($_type)?>
 				</button>
 			</form>
 <?php else: ?>
@@ -438,7 +568,7 @@ html:not([data-theme="light"]):not([data-theme="dark"]) .un-hero-name {
 			<h4 style="display:flex;align-items:center;justify-content:space-between;">
 				<span><i class="fas fa-align-left"></i> About</span>
 				<?php if ($_can_edit): ?>
-				<button class="pn-card-edit-btn" onclick="unOpenModal('un-modal-details')" title="Edit details">
+				<button class="pn-card-edit-btn" onclick="unOpenModal('un-modal-details')" data-tip="Edit details">
 					<i class="fas fa-pen"></i>
 				</button>
 				<?php endif; ?>
@@ -454,7 +584,7 @@ html:not([data-theme="light"]):not([data-theme="dark"]) .un-hero-name {
 			<h4 style="display:flex;align-items:center;justify-content:space-between;">
 				<span><i class="fas fa-scroll"></i> History</span>
 				<?php if ($_can_edit): ?>
-				<button class="pn-card-edit-btn" onclick="unOpenModal('un-modal-details')" title="Edit details">
+				<button class="pn-card-edit-btn" onclick="unOpenModal('un-modal-details')" data-tip="Edit details">
 					<i class="fas fa-pen"></i>
 				</button>
 				<?php endif; ?>
@@ -472,7 +602,7 @@ if ($_can_edit && (count($_auths) > 0 || true)):
 		<div class="pn-card">
 			<h4 style="display:flex;align-items:center;justify-content:space-between;">
 				<span><i class="fas fa-user-shield"></i> Managers</span>
-				<button class="pn-card-edit-btn" onclick="unOpenModal('un-modal-add-manager')" title="Add manager">
+				<button class="pn-card-edit-btn" onclick="unOpenModal('un-modal-add-manager')" data-tip="Add manager">
 					<i class="fas fa-plus"></i>
 				</button>
 			</h4>
@@ -494,7 +624,7 @@ if ($_can_edit && (count($_auths) > 0 || true)):
 						</form>
 						<button class="pn-btn pn-btn-ghost pn-btn-sm"
 							onclick="pnConfirm({title:'Remove Manager',message:'Remove <?=$__mgr_js?> as a manager?',confirmText:'Remove',danger:true},function(){document.getElementById('un-mgr-form-<?=$__aid?>').submit()})"
-							title="Remove manager" style="color:#e53e3e;">
+							data-tip="Remove manager" style="color:#e53e3e;">
 							<i class="fas fa-times"></i>
 						</button>
 					</span>
@@ -512,7 +642,7 @@ if ($_can_edit && (count($_auths) > 0 || true)):
 <?php if ($_show_claim): ?>
 		<div class="pn-card un-claim-card">
 <?php if ($_can_claim): ?>
-			<h4 style="display:flex;align-items:center;justify-content:space-between;"><span><i class="fas fa-hand-sparkles"></i> Claim This <?=htmlspecialchars($_type)?></span></h4>
+			<h4 style="display:flex;align-items:center;justify-content:space-between;"><span><i class="fas fa-hand-paper"></i> Claim This <?=htmlspecialchars($_type)?></span></h4>
 			<p class="un-card-text">This <?=htmlspecialchars($_type_l)?> has no manager. As a leader of <?=htmlspecialchars($_name)?>, you can take over managing it.</p>
 			<form method="post" action="<?=htmlspecialchars($_base_url)?>">
 				<input type="hidden" name="Action" value="claim_unit">
@@ -541,10 +671,10 @@ if ($_can_edit && (count($_auths) > 0 || true)):
 <!-- ── Retire Card ──────────────────────────────────────── -->
 <?php if ($_show_retire): ?>
 		<div class="pn-card un-retire-card">
-			<h4 style="display:flex;align-items:center;justify-content:space-between;"><span><i class="fas fa-box-archive"></i> Retire <?=htmlspecialchars($_type)?></span></h4>
+			<h4 style="display:flex;align-items:center;justify-content:space-between;"><span><i class="fas fa-archive"></i> Retire <?=htmlspecialchars($_type)?></span></h4>
 			<p class="un-card-text">If <?=htmlspecialchars($_name)?> is no longer active or has disbanded, you can retire it here.</p>
 			<button type="button" class="pn-btn pn-btn-ghost" style="width:100%;color:#c05621;border-color:#c05621;" onclick="unOpenModal('un-modal-retire')">
-				<i class="fas fa-box-archive"></i> Retire This Unit
+				<i class="fas fa-archive"></i> Retire This Unit
 			</button>
 		</div>
 <?php endif; ?>
@@ -594,14 +724,16 @@ if ($_can_edit && (count($_auths) > 0 || true)):
 	$_persona_js  = addslashes($_persona);
 	$_last_signin = $_m['LastSignIn'] ?? '';
 	$_is_active   = !empty($_last_signin) && $_last_signin >= $_cutoff;
+	$_is_susp     = !empty($_m['Suspended']);
 ?>
-				<tr>
-					<td>
+				<tr<?=$_is_susp ? ' class="un-row-suspended" title="This player is currently under suspension"' : ''?>>
+					<td data-persona="<?=htmlspecialchars($_persona, ENT_QUOTES)?>">
 						<a href="<?=UIR?>Player/profile/<?=(int)$_m['MundaneId']?>"
 							style="color:var(--ork-link);text-decoration:none;font-weight:500;">
 							<?=htmlspecialchars($_persona)?>
 						</a>
-						<?php if (!$_is_active && !empty($_last_signin)): ?>
+						<?php if (!empty($_m['IsLegend'])): ?><span class="legend-pill">Legend</span><?php endif; ?>
+						<?php if (!$_is_active && !empty($_last_signin) && empty($_m['IsLegend'])): ?>
 						<span style="font-size:10px;color:var(--ork-text-lighter);margin-left:4px;">(inactive)</span>
 						<?php endif; ?>
 					</td>
@@ -632,6 +764,7 @@ if ($_can_edit && (count($_auths) > 0 || true)):
 					</td>
 <?php if ($_can_edit): ?>
 					<td style="white-space:nowrap;">
+<?php if (empty($_m['IsLegend'])): ?>
 						<form method="post" action="<?=htmlspecialchars($_base_url)?>" id="un-retire-form-<?=$_um_id?>" style="display:none">
 							<input type="hidden" name="Action" value="retire_member">
 							<input type="hidden" name="UnitMundaneId" value="<?=$_um_id?>">
@@ -640,22 +773,25 @@ if ($_can_edit && (count($_auths) > 0 || true)):
 							<input type="hidden" name="Action" value="remove_member">
 							<input type="hidden" name="UnitMundaneId" value="<?=$_um_id?>">
 						</form>
+<?php endif; ?>
 						<div class="un-action-btns">
 							<button class="pn-btn pn-btn-ghost pn-btn-sm"
 								onclick="unOpenEditMember(<?=$_um_id?>, '<?=$_role_esc?>', '<?=$_title_esc?>')"
-								title="Edit role / title">
+								data-tip="Edit role / title">
 								<i class="fas fa-pen"></i>
 							</button>
+<?php if (empty($_m['IsLegend'])): ?>
 							<button class="pn-btn pn-btn-ghost pn-btn-sm"
 								onclick="pnConfirm({title:'Retire Member',message:'Retire <?=$_persona_js?> from the unit?',confirmText:'Retire',danger:true},function(){document.getElementById('un-retire-form-<?=$_um_id?>').submit()})"
-								title="Retire member" style="color:#c05621;">
+								data-tip="Retire member" style="color:#c05621;">
 								<i class="fas fa-user-minus"></i>
 							</button>
 							<button class="pn-btn pn-btn-ghost pn-btn-sm"
 								onclick="pnConfirm({title:'Remove Member',message:'Permanently remove <?=$_persona_js?> from the unit?',confirmText:'Remove',danger:true},function(){document.getElementById('un-remove-form-<?=$_um_id?>').submit()})"
-								title="Remove member" style="color:#e53e3e;">
+								data-tip="Remove member" style="color:#e53e3e;">
 								<i class="fas fa-times"></i>
 							</button>
+<?php endif; ?>
 						</div>
 					</td>
 <?php endif; ?>
@@ -752,14 +888,14 @@ if ($_can_edit && (count($_auths) > 0 || true)):
 				<div class="pn-acct-field">
 					<label style="display:flex;align-items:center;gap:6px;">
 						Description <span class="kn-admin-hint-inline">(optional — Markdown supported)</span>
-						<button type="button" class="kn-md-help-btn" onclick="document.getElementById('un-md-help-overlay').classList.add('kn-open')" title="Markdown help">?</button>
+						<button type="button" class="kn-md-help-btn" onclick="document.getElementById('un-md-help-overlay').classList.add('kn-open')" data-tip="Markdown help">?</button>
 					</label>
 					<textarea name="Description" rows="4"><?=htmlspecialchars($_desc)?></textarea>
 				</div>
 				<div class="pn-acct-field">
 					<label style="display:flex;align-items:center;gap:6px;">
 						History <span class="kn-admin-hint-inline">(optional — Markdown supported)</span>
-						<button type="button" class="kn-md-help-btn" onclick="document.getElementById('un-md-help-overlay').classList.add('kn-open')" title="Markdown help">?</button>
+						<button type="button" class="kn-md-help-btn" onclick="document.getElementById('un-md-help-overlay').classList.add('kn-open')" data-tip="Markdown help">?</button>
 					</label>
 					<textarea name="History" rows="4"><?=htmlspecialchars($_history)?></textarea>
 				</div>
@@ -953,7 +1089,7 @@ if ($_can_edit && (count($_auths) > 0 || true)):
 <div class="pn-overlay" id="un-modal-retire">
 	<div class="pn-modal-box" style="max-width:460px">
 		<div class="pn-modal-header">
-			<h3 class="pn-modal-title"><i class="fas fa-box-archive" style="margin-right:8px;color:#c05621"></i>Retire <?=htmlspecialchars($_name)?></h3>
+			<h3 class="pn-modal-title"><i class="fas fa-archive" style="margin-right:8px;color:#c05621"></i>Retire <?=htmlspecialchars($_name)?></h3>
 			<button class="pn-modal-close-btn" onclick="unCloseModal('un-modal-retire')">&times;</button>
 		</div>
 <?php if ($_can_transfer): ?>
@@ -979,7 +1115,7 @@ foreach ($_transfer_targets as $_tt):
 					<div class="un-field-hint">The selected member becomes a manager and you step down as owner. The <?=htmlspecialchars($_type_l)?> stays active.</div>
 				</div>
 				<button type="submit" class="pn-btn pn-btn-primary" style="width:100%;">
-					<i class="fas fa-people-arrows"></i> Transfer Ownership
+					<i class="fas fa-exchange-alt"></i> Transfer Ownership
 				</button>
 			</form>
 			<div class="un-mg-or-divider">or retire the <?=htmlspecialchars($_type_l)?></div>
@@ -989,7 +1125,7 @@ foreach ($_transfer_targets as $_tt):
 			<form method="post" action="<?=htmlspecialchars($_base_url)?>">
 				<input type="hidden" name="Action" value="retire_unit">
 				<button type="submit" class="pn-btn pn-btn-ghost" style="width:100%;color:#c05621;border-color:#c05621;">
-					<i class="fas fa-box-archive"></i> Retire This <?=htmlspecialchars($_type)?>
+					<i class="fas fa-archive"></i> Retire This <?=htmlspecialchars($_type)?>
 				</button>
 			</form>
 		</div>
@@ -1003,7 +1139,7 @@ foreach ($_transfer_targets as $_tt):
 				<div class="pn-modal-footer" style="padding:0;border:0;">
 					<button type="button" class="pn-btn pn-btn-secondary" onclick="unCloseModal('un-modal-retire')">Cancel</button>
 					<button type="submit" class="pn-btn pn-btn-primary" style="background:#c05621;border-color:#c05621;">
-						<i class="fas fa-box-archive"></i> Retire This <?=htmlspecialchars($_type)?>
+						<i class="fas fa-archive"></i> Retire This <?=htmlspecialchars($_type)?>
 					</button>
 				</div>
 			</form>
@@ -1013,6 +1149,196 @@ foreach ($_transfer_targets as $_tt):
 </div>
 <?php endif; ?>
 
+<script>
+var UnBannerConfig = {
+    uir:            '<?= UIR ?>',
+    canManage:      <?= $unCanManageBanner ? 'true' : 'false' ?>,
+    entityId:       <?= (int)$_unit_id ?>,
+    hasBanner:      <?= $hasBanner ? 'true' : 'false' ?>,
+    bannerShowLogo: <?= $bannerShowLogo ? 'true' : 'false' ?>,
+    bannerVignette: <?= $bannerVignette ? 'true' : 'false' ?>,
+    bannerOffsetX:  <?= (int)$bannerOffsetX ?>,
+    bannerOffsetY:  <?= (int)$bannerOffsetY ?>,
+    bannerUrl:      <?= json_encode($bannerUrl) ?>,
+};
+</script>
+<!-- un-banner-modal (ported from event) -->
+<?php if ($unCanManageBanner): ?>
+<div class="un-img-overlay un-banner-modal" id="un-banner-overlay">
+	<div class="un-img-modal" style="width:min(680px, 96vw)">
+		<div class="un-img-modal-header">
+			<span class="un-img-modal-title" id="un-banner-modal-title"><i class="fas fa-image" style="margin-right:8px"></i><?= $bannerUrl ? 'Update Banner Image' : 'Add Banner Image' ?></span>
+			<button class="un-img-close-btn" id="un-banner-close-btn" aria-label="Close">&times;</button>
+		</div>
+
+		<div class="un-img-modal-body" id="un-banner-step-select">
+			<p style="margin:0 0 12px;font-size:13px;line-height:1.5">
+				Banners are full-bleed across the unit header. Recommended size <strong>1800 &times; 240&nbsp;px</strong> (7.5:1). The shaded zones below are reserved for the logo, title, badges, and crumb — keep important art on the right side so it isn't covered by overlays.
+			</p>
+			<p style="margin:0 0 12px">
+				<a href="/assets/images/banner-template.png" download="ork-banner-template.png" style="font-size:13px;color:#4299e1;text-decoration:none;display:inline-flex;align-items:center;gap:5px">
+					<i class="fas fa-download"></i> Download blank template (1800 &times; 240 px PNG)
+				</a>
+			</p>
+
+			<div class="un-banner-wireframes">
+				<figure class="un-banner-wireframe un-banner-wf-desktop">
+					<figcaption><i class="fas fa-desktop"></i> Desktop &middot; 1800 &times; 240 px</figcaption>
+					<svg viewBox="0 0 600 80" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+						<rect x="0" y="0" width="600" height="80" fill="#cbd5e0"/>
+						<rect x="0" y="0" width="360" height="80" fill="url(#un-wfLeftFade)" opacity="0.55"/>
+						<rect x="0" y="58" width="600" height="22" fill="url(#un-wfBottomFade)" opacity="0.55"/>
+						<rect x="20" y="14" width="52" height="52" rx="3" fill="#a0aec0" stroke="#fff" stroke-width="1.2"/>
+						<rect x="84" y="22" width="170" height="10" rx="1.5" fill="#fff"/>
+						<rect x="84" y="38" width="52" height="7" rx="1.5" fill="#fff" opacity="0.85"/>
+						<rect x="142" y="38" width="46" height="7" rx="1.5" fill="#fff" opacity="0.85"/>
+						<rect x="84" y="62" width="120" height="5" rx="1" fill="#fff" opacity="0.7"/>
+						<text x="470" y="44" text-anchor="middle" font-size="10" fill="#2d3748" font-weight="700">Safe zone for art</text>
+						<text x="596" y="11" text-anchor="end" font-size="7" fill="#2d3748" opacity="0.55">1800px wide</text>
+						<text x="4"   y="78" text-anchor="start" font-size="7" fill="#2d3748" opacity="0.55">240px tall</text>
+						<defs>
+							<linearGradient id="un-wfLeftFade" x1="0" y1="0" x2="1" y2="0">
+								<stop offset="0" stop-color="#000"/><stop offset="1" stop-color="#000" stop-opacity="0"/>
+							</linearGradient>
+							<linearGradient id="un-wfBottomFade" x1="0" y1="1" x2="0" y2="0">
+								<stop offset="0" stop-color="#000"/><stop offset="1" stop-color="#000" stop-opacity="0"/>
+							</linearGradient>
+						</defs>
+					</svg>
+				</figure>
+
+				<figure class="un-banner-wireframe un-banner-wf-mobile">
+					<figcaption><i class="fas fa-mobile-alt"></i> Mobile &middot; middle ~32%</figcaption>
+					<svg viewBox="0 0 600 80" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+						<!-- Saved banner (1800 × 240) drawn at 7.5:1 to match the desktop wireframe -->
+						<rect x="0"   y="0" width="204" height="80" fill="#e2e8f0"/>
+						<rect x="396" y="0" width="204" height="80" fill="#e2e8f0"/>
+						<rect x="204" y="0" width="192" height="80" fill="#cbd5e0"/>
+						<rect x="204" y="0" width="192" height="80" fill="url(#un-wfMobileFade)" opacity="0.40"/>
+						<!-- Tiny logo + title inside the middle band -->
+						<rect x="216" y="22" width="36" height="36" rx="3" fill="#a0aec0" stroke="#fff" stroke-width="1.2"/>
+						<rect x="262" y="30" width="120" height="9" rx="1.5" fill="#fff"/>
+						<rect x="262" y="46" width="80"  height="6" rx="1.5" fill="#fff" opacity="0.85"/>
+						<!-- Cropped labels on each flank -->
+						<text x="100" y="46" text-anchor="middle" font-size="10" fill="#718096" font-weight="600">cropped</text>
+						<text x="498" y="46" text-anchor="middle" font-size="10" fill="#718096" font-weight="600">cropped</text>
+						<!-- Mobile-safe band markers -->
+						<line x1="204" y1="0" x2="204" y2="80" stroke="#4299e1" stroke-width="1.5" stroke-dasharray="4 3" opacity="0.65"/>
+						<line x1="396" y1="0" x2="396" y2="80" stroke="#4299e1" stroke-width="1.5" stroke-dasharray="4 3" opacity="0.65"/>
+						<text x="596" y="11" text-anchor="end" font-size="7" fill="#2d3748" opacity="0.55">1800px wide</text>
+						<text x="4"   y="78" text-anchor="start" font-size="7" fill="#2d3748" opacity="0.55">240px tall</text>
+						<defs>
+							<linearGradient id="un-wfMobileFade" x1="0" y1="0" x2="0" y2="1">
+								<stop offset="0" stop-color="#000" stop-opacity="0"/>
+								<stop offset="1" stop-color="#000" stop-opacity="0.5"/>
+							</linearGradient>
+						</defs>
+					</svg>
+				</figure>
+			</div>
+			<p class="un-banner-wf-hint">
+				<i class="fas fa-info-circle"></i> On phones, the banner is cropped to the middle third — keep your subject centred so it survives.
+			</p>
+
+			<div class="un-banner-config">
+				<label class="un-banner-toggle">
+					<input type="checkbox" id="un-banner-show-logo" checked>
+					<span>Show Unit Heraldry on Left</span>
+					<small>When off, the logo is hidden and the title/crumb shifts left.</small>
+				</label>
+				<label class="un-banner-toggle">
+					<input type="checkbox" id="un-banner-vignette" checked>
+					<span>Apply Vignette Effect</span>
+					<small>Adds a soft radial blur and darkening only over the safe zones, so overlay text and pills stay legible.</small>
+				</label>
+			</div>
+
+			<label class="un-upload-area" for="un-banner-file-input" style="margin-top:14px">
+				<i class="fas fa-cloud-upload-alt un-upload-icon"></i>
+				Click to choose a banner image
+				<small>JPG, PNG &middot; Max 1&nbsp;MB (larger images auto-resized)</small>
+			</label>
+			<input type="file" id="un-banner-file-input" accept=".jpg,.jpeg,.png,image/jpeg,image/png" style="display:none;" />
+			<div id="un-banner-resize-notice" style="font-size:12px;min-height:16px;margin-top:6px;"></div>
+			<div class="un-img-form-error" id="un-banner-error" style="display:none;"></div>
+
+			<div style="display:flex;justify-content:space-between;align-items:center;margin-top:14px;gap:12px;flex-wrap:wrap">
+				<?php if ($hasBanner): ?>
+				<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+					<button class="un-btn un-btn-outline" id="un-banner-adjust-btn" type="button" style="font-size:12px;padding:5px 14px"><i class="fas fa-arrows-alt"></i> Adjust Image Framing</button>
+					<button class="un-btn un-btn-outline" id="un-banner-save-config-btn" type="button" style="font-size:12px;padding:5px 14px"><i class="fas fa-save"></i> Save settings only</button>
+				</div>
+				<button class="un-btn un-btn-outline un-btn-danger" id="un-banner-remove-btn" type="button" style="font-size:12px;padding:5px 14px;"><i class="fas fa-trash"></i> Remove Banner</button>
+				<?php else: ?>
+				<span class="un-field-hint">Upload an image to enable banner display settings.</span>
+				<?php endif; ?>
+			</div>
+		</div>
+
+		<div class="un-img-modal-body" id="un-banner-step-position" style="display:none;">
+			<p style="margin:0 0 10px;font-size:13px;line-height:1.5">
+				Drag your image to set what shows through. The translucent shapes on top are where the logo, title, badges, and crumb will land — anything behind them will be partly covered.
+			</p>
+			<div class="un-banner-position-wrap">
+				<canvas id="un-banner-position-canvas" class="un-banner-position-canvas" width="1800" height="240"></canvas>
+				<svg class="un-banner-position-overlay" viewBox="0 0 1800 240" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+					<!-- Faint vignette tint for safe zones (matches the real .un-hero-vignette) -->
+					<rect x="0" y="0" width="900" height="240" fill="url(#un-posLeftFade)" opacity="0.40"/>
+					<rect x="0" y="150" width="1800" height="90" fill="url(#un-posBottomFade)" opacity="0.35"/>
+					<!-- Logo placeholder (~110px tall in real layout, vertically centered) -->
+					<rect x="45" y="65" width="110" height="110" rx="8" fill="rgba(255,255,255,0.35)" stroke="#fff" stroke-width="2.5"/>
+					<text x="100" y="128" text-anchor="middle" font-size="16" fill="#fff" font-weight="700" opacity="0.85">LOGO</text>
+					<!-- Title bar -->
+					<rect x="180" y="78" width="520" height="28" rx="3" fill="rgba(255,255,255,0.45)"/>
+					<text x="190" y="99" font-size="20" font-weight="700" fill="#1a202c" opacity="0.78">Unit Name goes here</text>
+					<!-- Badges row -->
+					<rect x="180" y="118" width="100" height="20" rx="10" fill="rgba(72,187,120,0.55)"/>
+					<rect x="290" y="118" width="115" height="20" rx="10" fill="rgba(66,153,225,0.55)"/>
+					<rect x="415" y="118" width="90"  height="20" rx="10" fill="rgba(159,122,234,0.55)"/>
+					<!-- Crumb -->
+					<rect x="180" y="150" width="260" height="12" rx="2" fill="rgba(255,255,255,0.40)"/>
+					<!-- Mobile-safe band markers: middle ~32% of width -->
+					<line x1="612"  y1="0" x2="612"  y2="240" stroke="#fff" stroke-width="2" stroke-dasharray="8 6" opacity="0.55"/>
+					<line x1="1188" y1="0" x2="1188" y2="240" stroke="#fff" stroke-width="2" stroke-dasharray="8 6" opacity="0.55"/>
+					<text x="900" y="16" text-anchor="middle" font-size="12" fill="#fff" font-weight="600" opacity="0.75">mobile shows this band</text>
+					<defs>
+						<linearGradient id="un-posLeftFade" x1="0" y1="0" x2="1" y2="0">
+							<stop offset="0" stop-color="#000"/><stop offset="1" stop-color="#000" stop-opacity="0"/>
+						</linearGradient>
+						<linearGradient id="un-posBottomFade" x1="0" y1="1" x2="0" y2="0">
+							<stop offset="0" stop-color="#000"/><stop offset="1" stop-color="#000" stop-opacity="0"/>
+						</linearGradient>
+					</defs>
+				</svg>
+			</div>
+			<p class="un-banner-position-hint">
+				<i class="fas fa-arrows-alt"></i>
+				<span id="un-banner-position-hint-text">Click and drag to position the image.</span>
+			</p>
+			<div class="un-img-form-error" id="un-banner-position-error" style="display:none;"></div>
+			<div style="display:flex;justify-content:space-between;align-items:center;margin-top:14px;gap:12px">
+				<button class="un-btn un-btn-outline" id="un-banner-position-back-btn" type="button" style="font-size:12px;padding:5px 14px"><i class="fas fa-arrow-left"></i> Back</button>
+				<button class="un-btn un-btn-white" id="un-banner-position-confirm-btn" type="button" style="font-size:13px;padding:7px 18px">Use This View <i class="fas fa-check"></i></button>
+			</div>
+		</div>
+
+		<div class="un-img-modal-body" id="un-banner-step-uploading" style="display:none;text-align:center;padding:40px 20px;">
+			<i class="fas fa-spinner fa-spin" style="font-size:32px;color:#4299e1;"></i>
+			<p style="margin-top:12px;">Uploading…</p>
+		</div>
+		<div class="un-img-modal-body" id="un-banner-step-success" style="display:none;text-align:center;padding:40px 20px;">
+			<i class="fas fa-check-circle" style="font-size:32px;color:#48bb78;"></i>
+			<p style="margin-top:12px;color:#48bb78;font-weight:600;">Updated! Refreshing&hellip;</p>
+		</div>
+	</div>
+</div>
+<?php endif; ?>
+
+<?php /* NOTE: revised.js currently loads BEFORE jquery.dataTables. Any DataTables-dependent
+         code that ships inside revised.js will run before $.fn.dataTable exists. If a
+         future change to revised.js relies on DataTables, swap this ordering (or move
+         the init into the inline <script> at the bottom of this file, which already
+         runs after both). Deferred — flagged by QA, not fixed in the hero-region pass. */ ?>
 <script src="<?= HTTP_TEMPLATE ?>revised-frontend/script/revised.js?v=<?= filemtime(DIR_TEMPLATE . 'revised-frontend/script/revised.js') ?>"></script>
 <script src="https://cdn.datatables.net/1.13.8/js/jquery.dataTables.min.js"></script>
 <script src="https://cdn.datatables.net/buttons/2.4.2/js/dataTables.buttons.min.js"></script>
@@ -1021,10 +1347,84 @@ foreach ($_transfer_targets as $_tt):
 <script src="https://cdn.datatables.net/buttons/2.4.2/js/buttons.print.min.js"></script>
 
 <script>
+// Roster action-button tooltips, drawn position:fixed on <body> so the
+// DataTables scroll box cannot clip them (see the .un-jstip-bubble CSS).
+// Delegated, so rows DataTables redraws need no rebinding.
+(function () {
+	if (!document.getElementById('un-roster-table')) return;
+	var bubble = null, cur = null;
+	function ensure() {
+		if (!bubble) {
+			bubble = document.createElement('div');
+			bubble.className = 'un-jstip-bubble';
+			bubble.setAttribute('role', 'tooltip');
+			bubble.hidden = true;
+			document.body.appendChild(bubble);
+		}
+		return bubble;
+	}
+	function show(el) {
+		var text = el.getAttribute('data-tip');
+		if (!text) return;
+		var b = ensure();
+		b.textContent = text;
+		b.className = 'un-jstip-bubble';
+		b.hidden = false;
+		var r = el.getBoundingClientRect(), bw = b.offsetWidth, bh = b.offsetHeight, vw = window.innerWidth;
+		var above = r.top - bh - 8 >= 4;
+		var top = above ? r.top - bh - 8 : r.bottom + 8;
+		// Actions sit in the right-most column: hang the bubble from the button's
+		// right edge when centring it would run past the viewport.
+		var centred = r.left + r.width / 2 - bw / 2;
+		var left = (centred + bw > vw - 6) ? r.right - bw : centred;
+		left = Math.max(6, Math.min(left, vw - bw - 6));
+		b.style.top = top + 'px';
+		b.style.left = left + 'px';
+		b.style.setProperty('--un-arrow-x', Math.max(8, Math.min(bw - 8, r.left + r.width / 2 - left)) + 'px');
+		b.classList.add(above ? 'un-jstip-above' : 'un-jstip-below');
+		cur = el;
+	}
+	function hide() { if (bubble) bubble.hidden = true; cur = null; }
+	function target(e) { return e.target.closest ? e.target.closest('#un-roster-table [data-tip]') : null; }
+	document.addEventListener('mouseover', function (e) { var el = target(e); if (el && el !== cur) show(el); });
+	document.addEventListener('mouseout', function (e) {
+		if (!cur) return;
+		if (e.relatedTarget && cur.contains(e.relatedTarget)) return;
+		if (e.target === cur || cur.contains(e.target)) hide();
+	});
+	document.addEventListener('focusin', function (e) { var el = target(e); if (el) show(el); });
+	document.addEventListener('focusout', hide);
+	document.addEventListener('scroll', hide, true);
+	document.addEventListener('click', hide, true);
+	document.documentElement.classList.add('un-jstip');
+})();
 $(function () {
 	if ($('#un-roster-table').length) {
-		$('#un-roster-table').DataTable({
+		// Roster search: persona only, widening to persona OR park once the
+		// query is 3+ characters. Most units sit in one park, so letting the
+		// box read the Park column (or Kingdom, Role, Title, sign-in date, or
+		// the "(inactive)" badge) made single letters match the whole roster.
+		// Large households do span many parks, hence the 3+ character widening.
+		var unRosterQuery = '';
+		var UN_PARK_MIN = 3;
+		$.fn.dataTable.ext.search.push(function (settings, searchData, index) {
+			if (settings.nTable.id !== 'un-roster-table') { return true; }
+			var q = unRosterQuery;
+			if (!q) { return true; }
+			var tr = settings.aoData[index].nTr;
+			if (!tr) { return true; }
+			var persona = (tr.cells[0].getAttribute('data-persona') || tr.cells[0].textContent || '').toLowerCase();
+			if (persona.indexOf(q) !== -1) { return true; }
+			if (q.length >= UN_PARK_MIN) {
+				var park = (tr.cells[1].textContent || '').trim().toLowerCase();
+				if (park.indexOf(q) !== -1) { return true; }
+			}
+			return false;
+		});
+
+		var unRoster = $('#un-roster-table').DataTable({
 			dom         : 'lfrtip',
+			scrollX: true,
 			orderClasses: false,
 			buttons     : [
 				{ extend: 'csv',   filename: '<?=addslashes($_name)?>-roster', exportOptions: { columns: ':not(:last-child)' } },
@@ -1032,13 +1432,28 @@ $(function () {
 			],
 			pageLength: 25,
 			order     : [[3, 'asc'], [0, 'asc']],
+			language  : { searchPlaceholder: 'Persona, or park (3+ letters)' },
 			columnDefs: [
+				// Every column is unsearchable so DataTables' own global search
+				// is a no-op; the ext.search function above does the filtering.
+				{ targets: '_all', searchable: false },
 				{ targets: 5, type: 'date' },
 <?php if ($_can_edit): ?>
-				{ targets: -1, orderable: false, searchable: false, width: '90px' }
+				{ targets: -1, orderable: false, width: '90px' }
 <?php endif; ?>
 			]
 		});
+
+		// Take over the search box: DataTables' built-in handler would run its
+		// global search (which, with no searchable columns, hides everything).
+		$('#un-roster-table_filter input')
+			.off()
+			.on('input keyup change', function () {
+				var v = $.trim(String(this.value || '')).toLowerCase();
+				if (v === unRosterQuery) { return; }
+				unRosterQuery = v;
+				unRoster.draw();
+			});
 	}
 });
 

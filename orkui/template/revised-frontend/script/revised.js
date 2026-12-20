@@ -6,8 +6,17 @@
      held < r <= selected   -> forward (blue  + → watermark; each step
                                forward of the chosen rank)
      r === selected         -> selected (pops up)
-   `prefix` is the class namespace ('pn' | 'kn' | 'pk'). The number is
+   `prefix` is the class namespace ('pn' | 'kn' | 'pk' | 'sc'). The number is
    wrapped in a .<prefix>-rank-num span so the watermark sits behind it.
+
+   Those three states used to be carried by colour alone -- green, blue, a
+   border -- on a control whose only accessible name was "Rank 3" (WCAG 1.4.1
+   and 4.1.2). Each pill now also says which state it is in, and reports its
+   selected-ness as aria-pressed. This is the permanent home for that: the
+   painter is shared by the Add Award, Recommend, Edit Award, Reconcile and
+   Scrollery composer surfaces, so the labelling cannot drift between them.
+   `data-rank-label` lets a surface override the base name; nothing sets it
+   today and everything falls back to "Rank N".
    ============================================================ */
 function tnRankPaint(wrap, prefix, held, selected) {
     if (!wrap) return;
@@ -20,6 +29,10 @@ function tnRankPaint(wrap, prefix, held, selected) {
         if (r <= held)          pill.classList.add(prefix + '-rank-held');
         else if (r <= selected) pill.classList.add(prefix + '-rank-forward');
         if (r === selected)     pill.classList.add(prefix + '-rank-selected');
+        pill.setAttribute('aria-pressed', r === selected ? 'true' : 'false');
+        var base = pill.dataset.rankLabel || ('Rank ' + r);
+        pill.setAttribute('aria-label',
+            base + (r <= held ? ', already earned' : (r <= selected ? ', being awarded' : '')));
     });
 }
 /* Build the inner markup for a single pill (number wrapped for the watermark). */
@@ -27,6 +40,292 @@ function tnRankPillInner(prefix, r) {
     return '<span class="' + prefix + '-rank-num">' + r + '</span>';
 }
 if (typeof window !== 'undefined') { window.tnRankPaint = tnRankPaint; window.tnRankPillInner = tnRankPillInner; }
+
+/* Highest rank this player already holds of the award behind `opt`.
+   Kingdom-original ladders (Order of the Hunter and friends) all carry
+   award_id 0, so the ranks map keys them "k<kingdomaward_id>" -- which is the
+   option's own value. Keyed by award_id alone they would either all collide or,
+   as before, silently miss and every grant would suggest rank 1. */
+function tnHeldRank(ranks, opt, baseAwardId) {
+    if (!ranks || !opt) return 0;
+    var key = (parseInt(baseAwardId, 10) || 0) > 0 ? baseAwardId : 'k' + opt.value;
+    return parseInt(ranks[key], 10) || 0;
+}
+if (typeof window !== 'undefined') { window.tnHeldRank = tnHeldRank; }
+
+/* ============================================================
+   Scrollery print-after-grant — shared by the player (pn), kingdom (kn) and
+   park (pk) Add Award modals. Printability is always the server's call
+   (Model_Scrollery::award_is_printable for the granting officer), so these
+   only ever link an awards id the server said this officer may print.
+   ============================================================ */
+function orkScrollPrintUrl(uir, awardsIds) {
+    return uir + 'Scrollery/render&awards=' + [].concat(awardsIds).join(',') + '&print=1';
+}
+/* The single footer print icon. printUrl null hides it (the award just granted has
+   no certificate art): a still-visible icon would point at an EARLIER award while
+   appearing to belong to the one just granted. */
+function orkSetAwardPrintLink(linkEl, printUrl) {
+    if (!linkEl) return;
+    if (printUrl) {
+        linkEl.href = printUrl;
+        linkEl.style.display = '';
+    } else {
+        linkEl.removeAttribute('href');
+        linkEl.style.display = 'none';
+    }
+}
+/* "Print these N scrolls": every printable award granted while the modal was open
+   (an Add and Next run spans many). A print tab holds at most Scroll::PRINT_CHUNK
+   plates (the server sends it as X-Ork-Print-Chunk), so a longer run is offered as
+   one link per window rather than one tab that the print rasteriser gives up on.
+   Hidden below two: a single award is the footer icon's job. */
+function orkSetAwardPrintRun(wrapEl, uir, awardsIds, chunk) {
+    if (!wrapEl) return;
+    wrapEl.textContent = '';
+    var n = awardsIds ? awardsIds.length : 0;
+    if (n < 2) { wrapEl.style.display = 'none'; return; }
+    chunk = Math.max(1, parseInt(chunk, 10) || 25);
+    var lead = document.createElement('span');
+    lead.textContent = 'Granted ' + n + ' awards with scrolls. ';
+    wrapEl.appendChild(lead);
+    for (var i = 0; i < n; i += chunk) {
+        var part = awardsIds.slice(i, i + chunk);
+        var a = document.createElement('a');
+        a.className = 'ork-award-print-run-link';
+        a.href = orkScrollPrintUrl(uir, part);
+        a.target = '_blank';
+        a.rel = 'noopener';
+        var icon = document.createElement('i');
+        icon.className = 'fas fa-print';
+        icon.setAttribute('aria-hidden', 'true');
+        a.appendChild(icon);
+        a.appendChild(document.createTextNode(n <= chunk
+            ? ' Print these ' + n + ' scrolls'
+            : ' Print scrolls ' + (i + 1) + '–' + (i + part.length)));
+        wrapEl.appendChild(a);
+    }
+    wrapEl.style.display = '';
+}
+/* What Admin/player/<id>/addaward reports in headers after a successful grant (its
+   body is a whole rendered page). courtLines is null when no rec was closed. */
+function orkAwardGrantHeaders(resp) {
+    var lines = resp.headers.get('X-Ork-Court-Lines');
+    return {
+        awardsId:   parseInt(resp.headers.get('X-Ork-Awards-Id'), 10) || 0,
+        printable:  resp.headers.get('X-Ork-Printable') === '1',
+        printChunk: parseInt(resp.headers.get('X-Ork-Print-Chunk'), 10) || 0,
+        courtLines: lines === null ? null : (parseInt(lines, 10) || 0)
+    };
+}
+/* The non-blocking "also on a court" line under the success banner. */
+function orkSetAwardCourtNote(noteEl, who, courtLines) {
+    if (!noteEl) return;
+    if (!courtLines) { noteEl.textContent = ''; noteEl.style.display = 'none'; return; }
+    noteEl.textContent = (who ? who + ': also' : 'Also') + ' on ' + courtLines
+        + ' court' + (courtLines === 1 ? '' : 's') + '; marked given.';
+    noteEl.style.display = '';
+}
+if (typeof window !== 'undefined') {
+    window.orkScrollPrintUrl     = orkScrollPrintUrl;
+    window.orkSetAwardPrintLink  = orkSetAwardPrintLink;
+    window.orkSetAwardPrintRun   = orkSetAwardPrintRun;
+    window.orkAwardGrantHeaders  = orkAwardGrantHeaders;
+    window.orkSetAwardCourtNote  = orkSetAwardCourtNote;
+}
+
+/* The top of a ladder is rank 10 (12 for Zodiac) and nothing above it can be
+   recommended or granted. When the player already holds that rank the rank
+   row cannot lead anywhere, so say so under it and point at the only way
+   forward: a different award. `verb` is 'recommend' or 'grant'. Returns true
+   when the note was shown, so callers can word their own messages to match. */
+function tnTopRankHint(hint, held, maxRank, verb) {
+    if (!hint || !(held >= maxRank)) return false;
+    hint.textContent = '\u2014 This player already holds rank ' + maxRank + ', the highest this award goes. Consider ' + (verb === 'grant' ? 'granting' : 'recommending') + ' a different award instead.';
+    return true;
+}
+function tnTopRankMessage(maxRank, verb) {
+    return 'This player already holds rank ' + maxRank + ', the highest this award goes. Please pick a different award to ' + (verb === 'grant' ? 'grant' : 'recommend') + '.';
+}
+if (typeof window !== 'undefined') { window.tnTopRankHint = tnTopRankHint; window.tnTopRankMessage = tnTopRankMessage; }
+
+/* Note the player's rank on the SAME ladder in another kingdom.
+
+   Held ranks for kingdom-original ladders are keyed "k<kingdomaward_id>", so a
+   principality's row of a ladder and its parent kingdom's row never see each
+   other -- Painted Skies' "Hunter" and Northern Lights' "Order of the Hunter"
+   are separate buckets. The State of Amtgard grid DOES merge them by slug
+   ("a principality that splits off keeps running the parent's ladder").
+
+   This does not merge the buckets: on production only 2 of the 5 multi-kingdom
+   slug groups are parent/child and only 9 players are affected, so merging would
+   move suggested ranks far more widely than the problem warrants. It states the
+   fact under the pills and leaves every default alone.
+
+   tnPseudoLadderInfo is kaid -> {Slug, Name, Kingdom}, emitted per page. Absent
+   (older page, or none configured) -> renders nothing. The note element is
+   created on demand right after `wrap`, so no template needs a placeholder. */
+function tnSiblingLadderNote(wrap, ranks, kaid, prefix) {
+    if (!wrap || !wrap.parentNode) return;
+    var id   = prefix + '-ladder-peers';
+    var box  = document.getElementById(id);
+    if (!box) {
+        box = document.createElement('div');
+        box.id = id;
+        box.className = 'tn-ladder-peers';
+        wrap.parentNode.insertBefore(box, wrap.nextSibling);
+    }
+    box.style.display = 'none';
+    box.textContent   = '';
+    var info = (typeof window !== 'undefined') ? window.tnPseudoLadderInfo : null;
+    if (!info || !ranks) return;
+    var self = info[String(kaid)];
+    if (!self || !self.Slug) return;              // not a kingdom-original ladder
+    var found = [];
+    for (var k in info) {
+        if (!Object.prototype.hasOwnProperty.call(info, k)) continue;
+        if (String(k) === String(kaid)) continue;
+        if (!info[k] || info[k].Slug !== self.Slug) continue;
+        var r = parseInt(ranks['k' + k], 10) || 0;
+        if (r > 0) found.push({ name: info[k].Name, kingdom: info[k].Kingdom, rank: r });
+    }
+    if (!found.length) return;
+    found.sort(function(a, b) { return b.rank - a.rank; });
+    var esc = function(x) {
+        return String(x).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    };
+    box.innerHTML = 'Also holds ' + found.map(function(f) {
+        return esc(f.name) + (f.kingdom ? ' (' + esc(f.kingdom) + ')' : '') + ' at rank ' + f.rank;
+    }).join('; ') + '. That is a separate ladder in the ORK \u2014 shown in case the ranks should continue.';
+    box.style.display = '';
+}
+if (typeof window !== 'undefined') { window.tnSiblingLadderNote = tnSiblingLadderNote; }
+
+/* ============================================================
+   Viewport-safe positioner for position:fixed autocomplete dropdowns.
+   Anchors `el` to `inputEl`, but (a) clamps width + left so the list
+   never overflows the right/left edge, (b) flips the list ABOVE the
+   input when there isn't enough room below (mobile, top-aligned event
+   modals), and (c) caps max-height + enables scroll so long result
+   lists never run off-screen. Desktop behaviour is unchanged in the
+   common case (plenty of room below).
+   ============================================================ */
+function tnPositionAcFixed(inputEl, el, opts) {
+    if (!inputEl || !el) return;
+    opts = opts || {};
+    var rect   = inputEl.getBoundingClientRect();
+    var vw     = window.innerWidth;
+    var frame  = tnFixedFrame(el);
+    var w      = Math.min(rect.width || opts.width || 300, vw - 16);
+    el.style.width = w + 'px';
+    el.style.left  = (Math.max(8, Math.min(rect.left, vw - w - 8)) - frame.left) + 'px';
+    el.style.right = 'auto';
+
+    // An on-screen keyboard shrinks the visual viewport but not innerHeight, so
+    // measure the room against what is actually showing.
+    var vv         = window.visualViewport;
+    var viewTop    = vv ? vv.offsetTop : 0;
+    var viewBottom = vv ? vv.offsetTop + vv.height : window.innerHeight;
+    var spaceBelow = viewBottom - rect.bottom;
+    var spaceAbove = rect.top - viewTop;
+    var flipAbove  = spaceBelow < 200 && spaceAbove > spaceBelow;
+    var avail      = flipAbove ? spaceAbove : spaceBelow;
+
+    if (flipAbove) {
+        el.style.top    = 'auto';
+        el.style.bottom = (frame.bottom - rect.top + 2) + 'px';
+    } else {
+        el.style.bottom = 'auto';
+        el.style.top    = (rect.bottom + 2 - frame.top) + 'px';
+    }
+    el.style.maxHeight = Math.max(140, avail - 12) + 'px';
+    el.style.overflowY = 'auto';
+}
+/* The box a position:fixed element is really measured from. That is the
+   viewport unless an ancestor has a transform (or filter/perspective), which
+   makes that ancestor the containing block instead -- .pn-modal-box keeps its
+   open-state transform, so fixed coordinates inside it start at the box. */
+function tnFixedFrame(el) {
+    for (var p = el.parentElement; p; p = p.parentElement) {
+        var cs = window.getComputedStyle(p);
+        if (cs.transform !== 'none' || cs.perspective !== 'none' || cs.filter !== 'none') {
+            var r = p.getBoundingClientRect();
+            return { left: r.left + p.clientLeft, top: r.top + p.clientTop, bottom: r.top + p.clientTop + p.clientHeight };
+        }
+    }
+    return { left: 0, top: 0, bottom: window.innerHeight };
+}
+if (typeof window !== 'undefined') { window.tnPositionAcFixed = tnPositionAcFixed; }
+
+/* ============================================================
+   Keeps position:fixed autocomplete dropdowns anchored to their input.
+
+   The dropdowns listed in the position:fixed rule in revised.css are opened
+   from ~19 different places -- several shared helpers plus a handful of inline
+   handlers -- and every one of them does the same thing: add a
+   "<prefix>-ac-open" class. Rather than bolt a positioning call onto each
+   site, and miss the next one someone writes, watch for that class.
+
+   Only dropdowns that actually compute to position:fixed are touched;
+   absolutely-positioned ones already sit correctly under their input.
+   ============================================================ */
+(function () {
+    if (typeof document === 'undefined' || typeof MutationObserver === 'undefined') return;
+
+    var AC_SELECTOR = '.pk-ac-results, .kn-ac-results, .pn-ac-results';
+    var open = [];
+
+    function isOpen(el) {
+        return el.classList.contains('pk-ac-open') || el.classList.contains('kn-ac-open') || el.classList.contains('pn-ac-open');
+    }
+
+    /* Nearest preceding text input, else the first one in the same field. */
+    function anchorFor(el) {
+        var sib = el.previousElementSibling;
+        while (sib) {
+            if (sib.tagName === 'INPUT' && sib.type === 'text') return sib;
+            sib = sib.previousElementSibling;
+        }
+        return el.parentElement ? el.parentElement.querySelector('input[type="text"]') : null;
+    }
+
+    function place(el) {
+        if (window.getComputedStyle(el).position !== 'fixed') return false;
+        var input = anchorFor(el);
+        if (!input) return false;
+        tnPositionAcFixed(input, el);
+        return true;
+    }
+
+    /* A fixed dropdown does not travel with the modal body it sits in, so
+       re-anchor whatever is open while that body scrolls. */
+    function sync() {
+        open = open.filter(function (el) {
+            if (!el.isConnected || !isOpen(el)) return false;
+            place(el);
+            return true;
+        });
+    }
+
+    function watch(el) {
+        new MutationObserver(function () {
+            if (isOpen(el)) {
+                if (place(el) && open.indexOf(el) === -1) open.push(el);
+            } else {
+                var i = open.indexOf(el);
+                if (i !== -1) open.splice(i, 1);
+            }
+        }).observe(el, { attributes: true, attributeFilter: ['class'] });
+    }
+
+    document.addEventListener('DOMContentLoaded', function () {
+        Array.prototype.forEach.call(document.querySelectorAll(AC_SELECTOR), watch);
+        window.addEventListener('scroll', sync, true); // capture: inner scrolls do not bubble
+        window.addEventListener('resize', sync);
+        // The keyboard sliding in or out resizes the visual viewport only.
+        if (window.visualViewport) window.visualViewport.addEventListener('resize', sync);
+    });
+})();
 
 /* ===========================
    HTML escape helper
@@ -181,7 +480,12 @@ var AWARD_DESCRIPTIONS = {
 function orkInitTheme() {
     if (orkInitTheme._done) return;
     orkInitTheme._done = true;
-    var stored = localStorage.getItem('ork_theme');
+    // localStorage can THROW, not merely return null: blocked site data, a
+    // private window, some privacy extensions. Unguarded, the exception escaped
+    // before data-theme was set and the page fell through to the OS preference,
+    // showing dark to someone who had chosen light.
+    var stored = null;
+    try { stored = localStorage.getItem('ork_theme'); } catch (e) { /* treat as unset */ }
     if (stored === 'dark') {
         document.documentElement.setAttribute('data-theme', 'dark');
     } else if (stored === 'light') {
@@ -194,19 +498,20 @@ function orkInitTheme() {
     var btn = document.getElementById('ork-theme-toggle');
     if (btn) {
         btn.addEventListener('click', function() {
-            var stored = localStorage.getItem('ork_theme');
+            var stored = null;
+            try { stored = localStorage.getItem('ork_theme'); } catch (e) { /* treat as unset */ }
             // Cycle: auto → dark → light → auto (keyed off stored pref, not data-theme)
             if (!stored) {
                 // auto → dark
                 document.documentElement.setAttribute('data-theme', 'dark');
-                localStorage.setItem('ork_theme', 'dark');
+                try { localStorage.setItem('ork_theme', 'dark'); } catch (e) { /* preference is not persisted */ }
             } else if (stored === 'dark') {
                 // dark → light
                 document.documentElement.setAttribute('data-theme', 'light');
-                localStorage.setItem('ork_theme', 'light');
+                try { localStorage.setItem('ork_theme', 'light'); } catch (e) { /* preference is not persisted */ }
             } else {
                 // light → auto: remove pref, re-apply OS preference live
-                localStorage.removeItem('ork_theme');
+                try { localStorage.removeItem('ork_theme'); } catch (e) { /* nothing to clear */ }
                 if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
                     document.documentElement.setAttribute('data-theme', 'dark');
                 } else {
@@ -231,7 +536,10 @@ function orkInitTheme() {
     // Live OS preference listener — only fires when user is in auto mode (no stored pref)
     if (window.matchMedia) {
         window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', function(e) {
-            if (localStorage.getItem('ork_theme')) return; // user has a manual pref, ignore
+            var manual = null;
+            try { manual = null;
+ try { manual = localStorage.getItem('ork_theme'); } catch (e) { /* treat as unset */ } } catch (e) { /* treat as unset */ }
+            if (manual) return; // user has a manual pref, ignore
             if (e.matches) {
                 document.documentElement.setAttribute('data-theme', 'dark');
             } else {
@@ -252,7 +560,8 @@ function orkInitTheme() {
 function orkUpdateThemeIcon() {
     var btn = document.getElementById('ork-theme-toggle');
     if (!btn) return;
-    var stored = localStorage.getItem('ork_theme');
+    var stored = null;
+    try { stored = localStorage.getItem('ork_theme'); } catch (e) { /* treat as unset */ }
     // Sun icon (light mode)
     var sunSvg = '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M12 3a9 9 0 1 0 9 9A9.01 9.01 0 0 0 12 3zm0 16a7 7 0 1 1 7-7 7.008 7.008 0 0 1-7 7z"/><path d="M12 7a5 5 0 1 0 5 5 5.006 5.006 0 0 0-5-5z"/></svg>';
     // Moon icon (dark mode)
@@ -274,7 +583,8 @@ function orkUpdateThemeIcon() {
 // Run theme init on DOMContentLoaded to ensure button is in DOM
 // Theme attr is applied immediately via stored value in case it was already set server-side
 (function() {
-    var stored = localStorage.getItem('ork_theme');
+    var stored = null;
+    try { stored = localStorage.getItem('ork_theme'); } catch (e) { /* treat as unset */ }
     if (stored === 'dark') {
         document.documentElement.setAttribute('data-theme', 'dark');
     } else if (stored === 'light') {
@@ -396,7 +706,33 @@ function acKeyNav(inputEl, resultsEl, openClass, itemSel) {
             var item = e.target.closest('.aw-pick-item');
             if (!item) return;
             if (!activeSelect) return;
-            activeSelect.value = item.getAttribute('data-value');
+            var val = item.getAttribute('data-value');
+
+            // A multiple select toggles and STAYS OPEN: closing after each pick
+            // would make choosing three awards three trips through the list.
+            if (activeSelect.multiple) {
+                var opt = null, i;
+                for (i = 0; i < activeSelect.options.length; i++) {
+                    if (activeSelect.options[i].value === val) { opt = activeSelect.options[i]; break; }
+                }
+                if (!opt) return;
+                opt.selected = !opt.selected;
+                item.classList.toggle('aw-active', opt.selected);
+                activeSelect.dispatchEvent(new Event('change', { bubbles: true }));
+                syncTrigger(activeSelect);
+                return;
+            }
+
+            // By position, not by value. Two options may carry the same value (the
+            // Scrollery composer lists a kingdom's own named awards, which all share
+            // the Custom Award id), and setting .value picks the FIRST of them, so
+            // choosing the fourth silently selected the first.
+            var idx = parseInt(item.getAttribute('data-index'), 10);
+            if (idx >= 0 && activeSelect.options[idx] && activeSelect.options[idx].value === val) {
+                activeSelect.selectedIndex = idx;
+            } else {
+                activeSelect.value = val;
+            }
             activeSelect.dispatchEvent(new Event('change', { bubbles: true }));
             syncTrigger(activeSelect);
             closeDropdown();
@@ -427,37 +763,46 @@ function acKeyNav(inputEl, resultsEl, openClass, itemSel) {
     }
 
     function buildHTML(sel) {
+        var multi = !!sel.multiple;
         var html = '', cur = sel.value, ch = sel.children;
         for (var i = 0; i < ch.length; i++) {
             if (ch[i].tagName === 'OPTGROUP') {
                 html += '<div class="aw-pick-group"><div class="aw-pick-group-label">' + escHtml(ch[i].label) + '</div>';
-                for (var j = 0; j < ch[i].children.length; j++) html += itemHTML(ch[i].children[j], cur);
+                for (var j = 0; j < ch[i].children.length; j++) html += itemHTML(ch[i].children[j], cur, multi);
                 html += '</div>';
             } else if (ch[i].tagName === 'OPTION' && ch[i].value) {
-                html += '<div class="aw-pick-standalone">' + itemHTML(ch[i], cur) + '</div>';
+                html += '<div class="aw-pick-standalone">' + itemHTML(ch[i], cur, multi) + '</div>';
             }
         }
         return html;
     }
 
-    function itemHTML(opt, cur) {
+    function itemHTML(opt, cur, multi) {
         var aid = parseInt(opt.getAttribute('data-award-id')) || 0;
         var isL = opt.getAttribute('data-is-ladder') === '1';
         var desc = isL && typeof AWARD_DESCRIPTIONS !== 'undefined' ? (AWARD_DESCRIPTIONS[aid] || '') : '';
-        var cls = 'aw-pick-item' + (opt.value === cur && cur ? ' aw-active' : '');
-        var h = '<div class="' + cls + '" data-value="' + opt.value + '" tabindex="0">';
+        // A multiple select has many chosen values, so "active" follows the
+        // option's own selected state rather than one current value.
+        // The single-select case asks the option too, not the value: options that
+        // share a value would otherwise all light up as the current one.
+        var cls = 'aw-pick-item' + ((multi ? opt.selected : (opt.selected && opt.value === cur && cur)) ? ' aw-active' : '');
+        var h = '<div class="' + cls + '" data-value="' + opt.value + '" data-index="' + opt.index + '" tabindex="0">';
         h += '<span class="aw-pick-name">' + escHtml(opt.textContent) + '</span>';
         if (desc) h += '<span class="aw-pick-desc">' + escHtml(desc) + '</span>';
         return h + '</div>';
     }
 
-    function openDropdown(sel, trigger) {
-        ensureDOM();
-        if (activeSelect === sel && dropdown.classList.contains('aw-open')) { closeDropdown(); return; }
-        activeSelect = sel; activeTrigger = trigger;
-        body.innerHTML = buildHTML(sel);
-        var empty = body.querySelector('.aw-pick-empty'); if (empty) empty.remove();
-        searchInput.value = '';
+    /**
+     * Place the dropdown against its trigger.
+     *
+     * Split out of openDropdown so it can be re-run: the dropdown is
+     * position:fixed and was measured once at open, so any scroll afterwards left
+     * it floating away from the control it belongs to. That never showed on the
+     * modal pages, where there is nothing behind to scroll, but a full-page report
+     * scrolls freely.
+     */
+    function positionDropdown(trigger) {
+        if (!dropdown || !trigger) { return; }
         var rect = trigger.getBoundingClientRect();
         var vw = window.innerWidth, vh = window.innerHeight;
         var mobile = vw <= 600;
@@ -496,11 +841,42 @@ function acKeyNav(inputEl, resultsEl, openClass, itemSel) {
             dropdown.style.maxHeight = maxH + 'px';
             dropdown.style.borderRadius = '6px';
         }
+    }
+
+    function openDropdown(sel, trigger) {
+        ensureDOM();
+        if (activeSelect === sel && dropdown.classList.contains('aw-open')) { closeDropdown(); return; }
+        activeSelect = sel; activeTrigger = trigger;
+        body.innerHTML = buildHTML(sel);
+        var empty = body.querySelector('.aw-pick-empty'); if (empty) empty.remove();
+        searchInput.value = '';
+        positionDropdown(trigger);
         dropdown.classList.add('aw-open');
         searchInput.focus();
         var active = body.querySelector('.aw-active');
         if (active) active.scrollIntoView({ block: 'center' });
     }
+
+    /**
+     * Follow the trigger while open. Capture phase, because the page may scroll
+     * inside a container rather than the window, and those events do not bubble.
+     * Scrolling the dropdown's OWN list must not move it, or the list jumps as you
+     * read it. If the trigger has scrolled out of sight entirely the dropdown
+     * closes, rather than clinging to the edge of the viewport.
+     */
+    function trackTrigger(e) {
+        if (!dropdown || !dropdown.classList.contains('aw-open') || !activeTrigger) { return; }
+        if (e && e.target && e.target.nodeType === 1 && dropdown.contains(e.target)) { return; }
+        // On a phone the dropdown is fullscreen and owes nothing to the trigger's
+        // position, so it must not close just because the trigger scrolled away.
+        if (window.innerWidth > 600) {
+            var rect = activeTrigger.getBoundingClientRect();
+            if (rect.bottom < 0 || rect.top > window.innerHeight) { closeDropdown(); return; }
+        }
+        positionDropdown(activeTrigger);
+    }
+    window.addEventListener('scroll', trackTrigger, true);
+    window.addEventListener('resize', trackTrigger);
 
     function closeDropdown() {
         if (!dropdown) return;
@@ -509,11 +885,43 @@ function acKeyNav(inputEl, resultsEl, openClass, itemSel) {
         activeSelect = null; activeTrigger = null;
     }
 
+    /**
+     * The trigger's empty-state wording. The widget started life as the award
+     * chooser and said so; it works on any select, so the caller can name what
+     * is being chosen with data-aw-placeholder. Defaults to the award wording so
+     * every existing call site reads exactly as before.
+     */
+    function placeholderFor(sel, plural) {
+        var custom = sel.getAttribute('data-aw-placeholder');
+        if (custom) { return custom; }
+        return plural ? 'Select awards\u2026' : 'Select award\u2026';
+    }
+
     function syncTrigger(sel) {
         var btn = sel._awTrigger; if (!btn) return;
+        if (sel.multiple) {
+            var chosen = [], i;
+            for (i = 0; i < sel.options.length; i++) {
+                if (sel.options[i].selected && sel.options[i].value) { chosen.push(sel.options[i].text); }
+            }
+            // Name them while they fit. A bare "2 selected" hides WHAT is selected,
+            // which matters most on a shared link: the person opening it has to be
+            // able to read the filter, not just see that one exists.
+            var label;
+            if (chosen.length === 0) {
+                label = placeholderFor(sel, true);
+            } else {
+                var joined = chosen.join(', ');
+                label = joined.length <= 60 ? joined : chosen.length + ' selected';
+            }
+            btn.querySelector('.aw-trigger-label').textContent = label;
+            btn.classList.toggle('aw-has-value', chosen.length > 0);
+            btn.title = chosen.join(', ');
+            return;
+        }
         var opt = sel.options[sel.selectedIndex];
         var hasVal = opt && opt.value;
-        btn.querySelector('.aw-trigger-label').textContent = hasVal ? opt.text : 'Select award\u2026';
+        btn.querySelector('.aw-trigger-label').textContent = hasVal ? opt.text : placeholderFor(sel, false);
         btn.classList.toggle('aw-has-value', !!hasVal);
     }
 
@@ -521,13 +929,13 @@ function acKeyNav(inputEl, resultsEl, openClass, itemSel) {
         sel.style.display = 'none';
         var btn = document.createElement('button');
         btn.type = 'button'; btn.className = 'aw-picker-trigger';
-        var opt = sel.options[sel.selectedIndex];
-        var hasVal = opt && opt.value;
-        btn.innerHTML = '<span class="aw-trigger-label">' + (hasVal ? escHtml(opt.text) : 'Select award\u2026') + '</span>' +
+        btn.innerHTML = '<span class="aw-trigger-label"></span>' +
             '<i class="fas fa-chevron-down" style="color:#a0aec0;font-size:11px"></i>';
-        if (hasVal) btn.classList.add('aw-has-value');
         sel.parentNode.insertBefore(btn, sel.nextSibling);
         sel._awTrigger = btn;
+        // One place decides the label, so a multiple select does not start out
+        // saying "Select award..." in the singular.
+        syncTrigger(sel);
         btn.addEventListener('click', function() { openDropdown(sel, btn); });
 
         var desc = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value');
@@ -546,22 +954,6 @@ function acKeyNav(inputEl, resultsEl, openClass, itemSel) {
 /* ===========================
    Player Profile (PnConfig)
    =========================== */
-// ---- Pagination Helpers ----
-function pnPageRange(current, total) {
-    var pages = [];
-    if (total <= 7) {
-        for (var p = 1; p <= total; p++) pages.push(p);
-    } else {
-        pages.push(1);
-        if (current > 3) pages.push(-1);
-        var s = Math.max(2, current - 1);
-        var e = Math.min(total - 1, current + 1);
-        for (var p = s; p <= e; p++) pages.push(p);
-        if (current < total - 2) pages.push(-1);
-        pages.push(total);
-    }
-    return pages;
-}
 
 /* ===========================
    Generic confirm dialog
@@ -620,103 +1012,188 @@ function pnPageRange(current, total) {
     };
 })();
 
-function pnSetPageSize(tableId, size) {
-    var $table = $('#' + tableId);
-    if (!$table.length) return;
-    $table.data('pagesize', size === 'all' ? 99999 : parseInt(size));
-    pnPaginate($table, 1);
+
+// Online badge (wifi icon) for attendance rows signed in online. Same markup as
+// ork_online_badge() in system/lib/ork3/common.php; styled in orkui.css.
+function ornOnlineBadge() {
+    return '<span class="orn-online-badge" role="img" aria-label="Signed in online" data-tip="Signed in online">'
+        + '<i class="fa-solid fa-wifi" aria-hidden="true"></i></span>';
 }
 
-function pnAwardSearch(q) {
-    q = q.trim().toLowerCase();
-    var table = document.getElementById('pn-awards-table');
-    var noResults = document.getElementById('pn-award-search-empty');
-    if (!table) return;
-    var rows = table.querySelectorAll('tbody tr');
-    if (!q) {
-        rows.forEach(function(r) { r.style.display = ''; });
-        if (noResults) noResults.style.display = 'none';
-        if (typeof pnPaginate === 'function') pnPaginate($('#pn-awards-table'), 1);
-        return;
+// "Online?" switch for attendance-entry forms. Builds (once per container) a
+// role="switch" button with a >=44px hit area plus an optional hint line.
+// opts: { initial:bool, hintEl?:Element, input?:HTMLInputElement,
+// onChange?:function(bool) }. `input` (e.g. a hidden name="Online") is kept at
+// "1"/"0" so FormData-based forms post it. onChange fires only on a user flip,
+// so callers can let a manual choice win over a derived default.
+// Returns { get():bool, set(bool, reason?:string), el }.
+function ornOnlineSwitch(container, opts) {
+    if (!container) return null;
+    if (container._ornOnlineSwitch) return container._ornOnlineSwitch;
+    opts = opts || {};
+    var btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'orn-online-switch';
+    btn.setAttribute('role', 'switch');
+    btn.innerHTML = '<span class="orn-online-switch-track" aria-hidden="true"><span class="orn-online-switch-thumb"></span></span>'
+        + '<span class="orn-online-switch-label">Online?</span>';
+    container.appendChild(btn);
+    var hintEl = opts.hintEl || null;
+    var on = false;
+    function render() {
+        btn.setAttribute('aria-checked', on ? 'true' : 'false');
+        if (opts.input) opts.input.value = on ? '1' : '0';
     }
-    var matchCount = 0;
-    rows.forEach(function(r) {
-        var match = r.textContent.toLowerCase().indexOf(q) !== -1;
-        r.style.display = match ? '' : 'none';
-        if (match) matchCount++;
-    });
-    var pg = table.nextElementSibling;
-    while (pg && !pg.classList.contains('pn-pagination')) { pg = pg.nextElementSibling; }
-    if (pg) pg.style.display = 'none';
-    if (noResults) noResults.style.display = matchCount === 0 ? '' : 'none';
-}
-
-function pnPaginate($table, page) {
-    var pageSize = parseInt($table.data('pagesize')) || 10;
-    var $rows = $table.find('tbody tr');
-    var total = $rows.length;
-    if (total === 0) return;
-    var totalPages = Math.max(1, Math.ceil(total / pageSize));
-    page = Math.max(1, Math.min(page, totalPages));
-    $table.data('pn-page', page);
-    $rows.each(function(i) {
-        $(this).toggle(i >= (page - 1) * pageSize && i < page * pageSize);
-    });
-    var $pg = $table.next('.pn-pagination');
-    if ($pg.length === 0) $pg = $('<div class="pn-pagination"></div>').insertAfter($table);
-    if (total <= pageSize) { $pg.empty().hide(); return; }
-    $pg.show();
-    var start = (page - 1) * pageSize + 1;
-    var end = Math.min(page * pageSize, total);
-    var html = '<span class="pn-pagination-info">Showing ' + start + '\u2013' + end + ' of ' + total + '</span>';
-    html += '<div class="pn-pagination-controls">';
-    html += '<button class="pn-page-btn pn-page-prev"' + (page === 1 ? ' disabled' : '') + '>&#8249;</button>';
-    var range = pnPageRange(page, totalPages);
-    for (var ri = 0; ri < range.length; ri++) {
-        if (range[ri] === -1) {
-            html += '<span class="pn-page-ellipsis">&hellip;</span>';
-        } else {
-            html += '<button class="pn-page-btn pn-page-num' + (range[ri] === page ? ' pn-page-active' : '') + '" data-page="' + range[ri] + '">' + range[ri] + '</button>';
-        }
+    function setHint(reason) {
+        if (!hintEl) return;
+        hintEl.textContent = reason || '';
+        hintEl.style.display = reason ? '' : 'none';
     }
-    html += '<button class="pn-page-btn pn-page-next"' + (page === totalPages ? ' disabled' : '') + '>&#8250;</button>';
-    html += '</div>';
-    $pg.html(html);
+    btn.addEventListener('click', function() {
+        on = !on;
+        render();
+        // A manual flip clears the derived hint; it returns only when the rule
+        // re-derives (date change / reopen) via set(val, reason).
+        setHint('');
+        if (typeof opts.onChange === 'function') opts.onChange(on);
+    });
+    var api = {
+        el: btn,
+        get: function() { return on; },
+        set: function(val, reason) { on = !!val; render(); setHint(reason); }
+    };
+    api.set(!!opts.initial);
+    container._ornOnlineSwitch = api;
+    return api;
 }
 
-function pnSortDesc($table, colIndex, sortType, secondaryColIndex, secondarySortType) {
-    if (!$table.length) return;
-    $table.find('thead th').removeClass('sort-asc sort-desc');
-    $table.find('thead th').eq(colIndex).addClass('sort-desc');
-    var $tbody = $table.find('tbody');
-    var rows = $tbody.find('tr').get();
-    rows.sort(function(a, b) {
-        var aVal = $(a).find('td').eq(colIndex).text().trim();
-        var bVal = $(b).find('td').eq(colIndex).text().trim();
-        var cmp = 0;
-        if (sortType === 'numeric') {
-            cmp = (parseFloat(aVal) || 0) - (parseFloat(bVal) || 0);
-        } else if (sortType === 'date') {
-            cmp = (new Date(aVal).getTime() || 0) - (new Date(bVal).getTime() || 0);
-        } else {
-            cmp = aVal.localeCompare(bVal);
-        }
-        if (cmp === 0 && secondaryColIndex != null) {
-            var aVal2 = $(a).find('td').eq(secondaryColIndex).text().trim();
-            var bVal2 = $(b).find('td').eq(secondaryColIndex).text().trim();
-            var st = secondarySortType || 'text';
-            if (st === 'numeric') {
-                cmp = (parseFloat(aVal2) || 0) - (parseFloat(bVal2) || 0);
-            } else if (st === 'date') {
-                cmp = (new Date(aVal2).getTime() || 0) - (new Date(bVal2).getTime() || 0);
-            } else {
-                cmp = aVal2.localeCompare(bVal2);
+// Force an element's data-tip tooltip visible for `ms` (default 4s) via the
+// .is-flashing class (revised.css); re-callable, each call restarts the timer.
+function ornFlashTip(el, ms) {
+    if (!el) return;
+    clearTimeout(el._ornFlashTimer);
+    el.classList.remove('is-flashing');
+    void el.offsetWidth; // restart the pulse animation
+    el.classList.add('is-flashing');
+    el._ornFlashTimer = setTimeout(function() { el.classList.remove('is-flashing'); }, ms || 4000);
+}
+
+// Apply a park-day-type lookup (AttendanceAjax/park/{id}/daytype) to an
+// ornOnlineSwitch: online-only day -> on; online + in-person -> off with a
+// hint; anything else (incl. errors) -> off.
+function ornApplyParkDayType(sw, r) {
+    if (!sw) return;
+    if (r && r.status === 0 && r.online && !r.inPerson) {
+        sw.set(true, 'Online park day');
+    } else if (r && r.status === 0 && r.online && r.inPerson) {
+        sw.set(false, 'This park has an online and an in-person park day on this date.');
+    } else {
+        sw.set(false);
+    }
+}
+
+// Drop ornOnlineBadge() markup from exported cell HTML (CSV carries a separate Online column).
+function ornStripOnlineBadge(html) {
+    if (typeof html !== 'string' || html.indexOf('orn-online-badge') < 0) return html;
+    var $d = jQuery('<div>').html(html);
+    $d.find('.orn-online-badge').remove();
+    return $d.html();
+}
+
+// ---- Unified DataTables initializer for player-profile data tables ----
+// Gives every profile grid the same feature set: click-sort, "Show N" length
+// menu, pagination, a search box, and CSV export. Header cells:
+//   - data-sorttype="date" -> that column sorts as a date
+//   - class="pn-nosort"     -> action-button column (no sort/search/export)
+//   - class="pn-export-only" -> hidden on screen, still in the CSV export
+// opts: { order: [[col,'desc']], filename: 'Awards', pageLength: 25 }
+function pnInitDataTable(selector, opts) {
+    opts = opts || {};
+    if (!$.fn || !$.fn.DataTable) return null;
+    var $table = $(selector);
+    if (!$table.length) return null;
+    if ($.fn.DataTable.isDataTable($table)) { $table.DataTable().destroy(); }
+
+    var colDefs = [];
+    // Export columns: every data column; <th class="pn-export-only"> columns are
+    // hidden on screen but still exported (e.g. the attendance Online column).
+    var exportCols = [];
+    $table.find('thead th').each(function(i) {
+        var $th = $(this);
+        if ($th.hasClass('pn-nosort')) colDefs.push({ targets: i, orderable: false, searchable: false });
+        else exportCols.push(i);
+        if ($th.hasClass('pn-export-only')) colDefs.push({ targets: i, visible: false, searchable: false });
+        if ($th.data('sorttype') === 'date') colDefs.push({ targets: i, type: 'date' });
+    });
+
+    return $table.DataTable({
+        dom: "<'pn-dt-toolbar'lfB>rtip",
+        buttons: [{
+            extend: 'csv',
+            className: 'pn-dt-csv-btn',
+            text: '<i class="fas fa-download"></i> CSV',
+            filename: opts.filename || 'Export',
+            exportOptions: {
+                columns: exportCols,
+                format: { body: function(d) { return jQuery.fn.dataTable.Buttons.stripData(ornStripOnlineBadge(d)); } }
             }
-        }
-        return -cmp;
+        }],
+        columnDefs: colDefs,
+        order: opts.order || [],
+        pageLength: opts.pageLength || 25,
+        lengthMenu: [[10, 25, 50, 100, -1], [10, 25, 50, 100, 'All']],
+        scrollX: true,
+        autoWidth: false,
+        language: { search: '', searchPlaceholder: 'Search…' }
     });
-    $.each(rows, function(i, row) { $tbody.append(row); });
 }
+
+// data-tip inside a DataTables scrollX body: the scroll body clips the CSS ::after tip
+// (suppressed in revised.css), so show it in one position:fixed node on <body>, placed
+// above the trigger (below if there's no room) and clamped to the viewport. Global on
+// purpose — every scrollX DataTable has the same clip — and guarded against a double load.
+(function ornScrollTip() {
+    if (window.ornScrollTipBound) return;
+    window.ornScrollTipBound = true;
+    var node = null, current = null, GAP = 6, PAD = 8;
+    function trigger(el) {
+        return el && el.closest ? el.closest('.dataTables_scrollBody [data-tip]') : null;
+    }
+    function hide() {
+        if (node) node.classList.remove('is-visible');
+        current = null;
+    }
+    function show(el) {
+        var text = el.getAttribute('data-tip');
+        if (!text) { hide(); return; }
+        if (!node) {
+            node = document.createElement('div');
+            node.className = 'orn-fixed-tip';
+            node.setAttribute('role', 'tooltip');
+            document.body.appendChild(node);
+        }
+        node.textContent = text;
+        var r = el.getBoundingClientRect(), t = node.getBoundingClientRect();
+        var top = r.top - t.height - GAP;
+        if (top < PAD) top = r.bottom + GAP;
+        var maxLeft = document.documentElement.clientWidth - t.width - PAD;
+        var left = Math.max(PAD, Math.min(r.left + r.width / 2 - t.width / 2, maxLeft));
+        node.style.top = top + 'px';
+        node.style.left = left + 'px';
+        node.classList.add('is-visible');
+        current = el;
+    }
+    function onEnter(e) {
+        var el = trigger(e.target);
+        if (el === current) return;
+        if (el) show(el); else hide();
+    }
+    document.addEventListener('mouseover', onEnter);
+    document.addEventListener('focusin', onEnter);
+    document.addEventListener('focusout', hide);
+    document.addEventListener('click', hide, true);
+    window.addEventListener('scroll', hide, true);
+})();
 
 function pnActivateTab(tab) {
     $('.pn-tab-nav li').removeClass('pn-tab-active');
@@ -724,6 +1201,12 @@ function pnActivateTab(tab) {
     $pnTab.addClass('pn-tab-active');
     $('.pn-tab-panel').hide();
     $('#pn-tab-' + tab).show();
+    // DataTables can't measure column widths while a tab is hidden; re-adjust on show.
+    if ($.fn && $.fn.DataTable) {
+        $('#pn-tab-' + tab).find('table.dataTable').each(function() {
+            $(this).DataTable().columns.adjust();
+        });
+    }
     var pnLabel = $pnTab.find('.pn-tab-label').text().trim();
     if (pnLabel) $('#pn-active-tab-label').text(pnLabel);
 }
@@ -748,36 +1231,79 @@ $(document).ready(function() {
     });
 
     // ---- Ladder tile → filter awards ----
-    $('.pn-ladder-item[data-ladname]').on('click', function() {
-        var name = $(this).data('ladname');
+    // Filters to the exact award rows the tile counted (by award row id), not a
+    // text search: "Dragon" must not match a Garber whose note says Dragonmaster,
+    // and "Rose" must not match every award given by Queen Rose. The search box
+    // stays free and narrows within the tile's rows.
+    var pnAwardTileFilter = null; // { ids: {awardsId: true}, $tile } while active
+    if ($.fn.dataTable) {
+        $.fn.dataTable.ext.search.push(function(settings, data, dataIndex, rowData, counter) {
+            if (!pnAwardTileFilter || settings.nTable.id !== 'pn-awards-table') return true;
+            var node = settings.aoData[dataIndex] && settings.aoData[dataIndex].nTr;
+            return !!(node && pnAwardTileFilter.ids[node.getAttribute('data-awards-id')]);
+        });
+    }
+    function pnSetAwardTileFilter($tile) {
+        if (!$.fn.DataTable || !$.fn.DataTable.isDataTable('#pn-awards-table')) return;
+        $('.pn-ladder-item[aria-pressed="true"]').attr('aria-pressed', 'false');
+        var $bar = $('#pn-award-filter');
+        if ($tile) {
+            var ids = {};
+            String($tile.attr('data-awards-ids') || '').split(',').forEach(function(id) {
+                if (id) ids[id] = true;
+            });
+            pnAwardTileFilter = { ids: ids, $tile: $tile };
+            $tile.attr('aria-pressed', 'true');
+            $bar.find('.pn-award-filter-name').text($tile.attr('data-ladname') || '');
+            $bar.prop('hidden', false);
+        } else {
+            pnAwardTileFilter = null;
+            $bar.prop('hidden', true);
+        }
+        $('#pn-awards-table').DataTable().draw();
+    }
+    $('.pn-ladder-item[data-awards-ids]').on('click', function() {
+        var $tile = $(this);
         pnActivateTab('awards');
-        var $input = $('#pn-award-search');
-        $input.val(name);
-        pnAwardSearch(name);
+        var isActive = pnAwardTileFilter && pnAwardTileFilter.$tile.is($tile);
+        pnSetAwardTileFilter(isActive ? null : $tile);
+    }).on('keydown', function(e) {
+        if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            $(this).trigger('click');
+        }
+    });
+    $('#pn-award-filter .pn-award-filter-clear').on('click', function() {
+        var $tile = pnAwardTileFilter && pnAwardTileFilter.$tile;
+        pnSetAwardTileFilter(null);
+        if ($tile) $tile.trigger('focus');
     });
 
-    // ---- Class Level Calculation ----
+    // ---- Class Level Calculation (thresholds from ClassLevel via PnConfig) ----
     $('#pn-classes-table tbody tr').each(function() {
         var credits = Number($(this).find('.pn-credits').text());
+        var thresholds = PnConfig.classLevelThresholds || [];
         var level = 1;
-        if (credits >= 53) level = 6;
-        else if (credits >= 34) level = 5;
-        else if (credits >= 21) level = 4;
-        else if (credits >= 12) level = 3;
-        else if (credits >= 5) level = 2;
+        for (var ti = thresholds.length - 1; ti >= 0; ti--) {
+            if (credits >= thresholds[ti]) { level = ti + 2; break; }
+        }
         $(this).find('.pn-level').text(level);
 
-        var thresholds = [5, 12, 21, 34];
+        var maxCredits = thresholds.length ? thresholds[thresholds.length - 1] : null;
         var badge = '';
-        if (credits >= 53) {
+        if (maxCredits !== null && credits >= maxCredits) {
             badge = 'max';
         } else {
+            // Every threshold counts for "soon", the last one included. Reaching
+            // the last one is caught above and shows the Level 6 badge instead.
             for (var i = 0; i < thresholds.length; i++) {
                 var t = thresholds[i];
                 if (credits === t) { badge = 'leveled'; break; }
-                else if (credits === t - 1 || credits === t - 2) { badge = 'soon'; break; }
+                else if (credits >= t - 2 && credits < t) { badge = 'soon'; break; }
             }
         }
+        // A Legend's levels are history: no prompts about levelling up.
+        if (PnConfig.isLegend && badge !== 'max') badge = '';
         var $nameCell = $(this).find('td:first');
         $nameCell.find('.pn-level-badge').remove();
         if (badge === 'max') {
@@ -787,43 +1313,12 @@ $(document).ready(function() {
         } else if (badge === 'soon') {
             $nameCell.append('<span class="pn-level-badge pn-level-badge-soon"><i class="fas fa-hourglass-half"></i> Soon to Level!</span>');
         }
+        // The bonus-credit badge is server-rendered, so it would sit ahead of the
+        // level badges just appended; keep it last in the cell.
+        $nameCell.find('.pn-bonus-badge').appendTo($nameCell);
     });
 
-    // ---- Sortable Tables ----
-    $('.pn-sortable').each(function() {
-        var table = $(this);
-        table.find('thead th').on('click', function() {
-            var columnIndex = $(this).index();
-            var sortType = $(this).data('sorttype') || 'text';
-            var isAscending = !$(this).hasClass('sort-asc');
-
-            table.find('thead th').removeClass('sort-asc sort-desc');
-            $(this).addClass(isAscending ? 'sort-asc' : 'sort-desc');
-
-            var tbody = table.find('tbody');
-            var rows = tbody.find('tr').get();
-
-            rows.sort(function(a, b) {
-                var aText = $(a).find('td').eq(columnIndex).text().trim();
-                var bText = $(b).find('td').eq(columnIndex).text().trim();
-                var cmp = 0;
-
-                if (sortType === 'numeric') {
-                    cmp = (parseFloat(aText) || 0) - (parseFloat(bText) || 0);
-                } else if (sortType === 'date') {
-                    cmp = (new Date(aText).getTime() || 0) - (new Date(bText).getTime() || 0);
-                } else {
-                    cmp = aText.localeCompare(bText);
-                }
-                return isAscending ? cmp : -cmp;
-            });
-
-            $.each(rows, function(i, row) {
-                tbody.append(row);
-            });
-            pnPaginate(table, 1);
-        });
-    });
+    // Profile data tables use DataTables for sorting/paging/search/CSV — see pnInitDataTable().
 
 
     // ---- Custom Recommendation Modal ----
@@ -869,7 +1364,7 @@ if (PnConfig.recError) {
         var opt = pnRecSelectedOpt();
         if (!opt) return 0;
         var baseAwardId = parseInt(opt.getAttribute('data-award-id'), 10) || 0;
-        return (PnConfig.awardRanks && PnConfig.awardRanks[baseAwardId]) || 0;
+        return tnHeldRank(PnConfig.awardRanks, opt, baseAwardId);
     }
     function pnRecWarnEl() { return document.getElementById('pn-rec-warn'); }
     function pnRecShowWarn(msg) {
@@ -889,7 +1384,8 @@ if (PnConfig.recError) {
             var held = pnRecHeldRankForSelected();
             var chosen = parseInt(($('#pn-rec-rank-val').val() || '0'), 10);
             if (held > 0 && chosen > 0 && chosen <= held) {
-                pnRecShowWarn('The player already has this award at or above the rank selected. Please select rank ' + (held + 1) + ' or higher to continue.');
+                var top = /zodiac/i.test(opt.textContent) ? 12 : 10;
+                pnRecShowWarn(held >= top ? tnTopRankMessage(top, 'recommend') : 'The player already has this award at or above the rank selected. Please select rank ' + (held + 1) + ' or higher to continue.');
             } else {
                 pnRecHideWarn();
             }
@@ -922,7 +1418,8 @@ if (PnConfig.recError) {
             var held = pnRecHeldRankForSelected();
             var chosen = parseInt(($('#pn-rec-rank-val').val() || '0'), 10);
             if (held > 0 && chosen > 0 && chosen <= held) {
-                pnRecShowWarn('The player already has this award at or above the rank selected. Please select rank ' + (held + 1) + ' or higher to continue.');
+                var top = /zodiac/i.test(opt.textContent) ? 12 : 10;
+                pnRecShowWarn(held >= top ? tnTopRankMessage(top, 'recommend') : 'The player already has this award at or above the rank selected. Please select rank ' + (held + 1) + ' or higher to continue.');
                 return;
             }
         }
@@ -958,11 +1455,21 @@ if (PnConfig.recError) {
         var hint = document.getElementById('pn-rec-rank-hint');
         if (hint) hint.textContent = '— Select a rank of the award to recommend. Green ranks have already been awarded. You can suggest a rank higher than their next if you believe they have achieved it.';
         var maxRank   = /zodiac/i.test(opt.textContent) ? 12 : 10;
-        var held      = pnAwardRanks[baseAwardId] || 0;
+        var held      = tnHeldRank(pnAwardRanks, opt, baseAwardId);
         var suggested = Math.min(held + 1, maxRank);
+        // Informational only: never changes the suggested rank above.
+        tnSiblingLadderNote(wrap, pnAwardRanks, opt.value, 'pn-rec');
         wrap.dataset.rankHeld = held;
+        tnTopRankHint(hint, held, maxRank, 'recommend');
         for (var r = 1; r <= maxRank; r++) {
-            var pill = document.createElement('div');
+            // A <button>, not a <div>: tnRankPaint() writes aria-pressed/aria-label,
+            // which a generic element does not expose, and a div pill could not be
+            // reached by keyboard at all. The Edit Award and Reconcile pill builders
+            // below already emit buttons on this same .pn-rank-pill class, so the
+            // styling is unchanged. The click handler is delegated on the wrapper and
+            // keeps working.
+            var pill = document.createElement('button');
+            pill.type      = 'button';
             pill.className = 'pn-rank-pill';
             pill.innerHTML  = tnRankPillInner('pn', r);
             pill.dataset.rank = r;
@@ -1109,11 +1616,11 @@ if (PnConfig.recError) {
         if (!dimBtn) return;
         if (!dimBtn.dataset.confirm) {
             dimBtn.dataset.confirm = '1';
-            dimBtn.textContent = 'Confirm Delete?';
+            dimBtn.textContent = 'Confirm Dismiss?';
             dimBtn.classList.add('pk-rec-dismiss-confirm');
             dimBtn._confirmTimer = setTimeout(function() {
                 dimBtn.dataset.confirm = '';
-                dimBtn.innerHTML = '<i class="fas fa-times"></i> Delete';
+                dimBtn.innerHTML = '<i class="fas fa-times"></i> Dismiss';
                 dimBtn.classList.remove('pk-rec-dismiss-confirm');
             }, 3000);
             return;
@@ -1144,21 +1651,6 @@ if (PnConfig.recError) {
         $cell.find('.pn-delete-confirm').removeClass('pn-active');
     });
 
-    // ---- Pagination: page button handlers ----
-    $(document).on('click', '.pn-page-num', function() {
-        var $table = $(this).closest('.pn-pagination').prev('.pn-table');
-        if ($table.length) pnPaginate($table, parseInt($(this).data('page')));
-    });
-    $(document).on('click', '.pn-page-prev', function() {
-        if ($(this).prop('disabled')) return;
-        var $table = $(this).closest('.pn-pagination').prev('.pn-table');
-        if ($table.length) pnPaginate($table, ($table.data('pn-page') || 1) - 1);
-    });
-    $(document).on('click', '.pn-page-next', function() {
-        if ($(this).prop('disabled')) return;
-        var $table = $(this).closest('.pn-pagination').prev('.pn-table');
-        if ($table.length) pnPaginate($table, ($table.data('pn-page') || 1) + 1);
-    });
 
 
     // ---- Image Upload Modal ----
@@ -1559,7 +2051,8 @@ if (PnConfig.recError) {
                 gid('pn-acct-persona').focus();
                 return;
             }
-            if (!username) {
+            // A Legend's username is hidden and can't change, so a blank one must not stop a save.
+            if (!username && !PnConfig.isLegend) {
                 errEl.textContent = 'Username is required.';
                 errEl.style.display = 'block';
                 gid('pn-acct-username').focus();
@@ -1638,19 +2131,96 @@ if (PnConfig.recError) {
             }
             return helpBubble;
         }
+        var helpTipOpenEl = null;
+        function hideHelp() { helpTipOpenEl = null; if (helpBubble) helpBubble.style.display = 'none'; }
+        function showHelp(el) {
+            var b = ensureBubble();
+            b.textContent = el.getAttribute('data-tip');
+            var r = el.getBoundingClientRect();
+            b.style.display = 'block';
+            b.style.top  = (r.bottom + 6) + 'px';
+            b.style.left = Math.max(6, Math.min(r.left, window.innerWidth - 286)) + 'px';
+            helpTipOpenEl = el;
+        }
         gid('pn-acct-overlay').querySelectorAll('.pn-acct-help-tip[data-tip]').forEach(function(el) {
-            el.addEventListener('mouseenter', function() {
-                var b = ensureBubble();
-                b.textContent = el.getAttribute('data-tip');
-                var r = el.getBoundingClientRect();
-                b.style.display = 'block';
-                b.style.top  = (r.bottom + 6) + 'px';
-                b.style.left = Math.max(6, Math.min(r.left, window.innerWidth - 286)) + 'px';
-            });
-            el.addEventListener('mouseleave', function() {
-                if (helpBubble) helpBubble.style.display = 'none';
+            el.addEventListener('mouseenter', function() { showHelp(el); el._tapShown = false; });
+            el.addEventListener('mouseleave', hideHelp);
+            // The tip sits inside a <label>; don't let a click toggle the checkbox. Tap toggles the bubble (touch).
+            el.addEventListener('click', function(e) {
+                e.preventDefault();
+                e.stopPropagation();
+                if (helpTipOpenEl === el && el._tapShown) { hideHelp(); return; }
+                showHelp(el); el._tapShown = true;
             });
         });
+        // Hide on scroll of any ancestor (capture), tap elsewhere, Escape, and modal close
+        window.addEventListener('scroll', hideHelp, true);
+        document.addEventListener('click', function(e) {
+            if (helpTipOpenEl && !(e.target.closest && e.target.closest('.pn-acct-help-tip'))) hideHelp();
+        }, true);
+        document.addEventListener('keydown', function(e) { if (e.key === 'Escape') hideHelp(); });
+        if (window.MutationObserver) {
+            new MutationObserver(function() {
+                if (!gid('pn-acct-overlay').classList.contains('pn-open')) hideHelp();
+            }).observe(gid('pn-acct-overlay'), { attributes: true, attributeFilter: ['class', 'style'] });
+        }
+    })();
+
+    // ---- Persona Display Controls tooltips (fixed-position so the scrolling modal can't clip them) ----
+    (function() {
+        var triggers = document.querySelectorAll('.pn-tooltip-trigger');
+        if (!triggers.length) return;
+        var bubble = null;
+        function show(t) {
+            var txt = t.querySelector('.pn-tooltip-text');
+            if (!txt) return;
+            if (!bubble) {
+                bubble = document.createElement('div');
+                bubble.className = 'pn-acct-help-bubble';
+                bubble.style.display = 'none';
+                document.body.appendChild(bubble);
+            }
+            bubble.textContent = txt.textContent;
+            bubble.style.display = 'block';
+            var r = t.getBoundingClientRect();
+            var w = bubble.offsetWidth, h = bubble.offsetHeight;
+            var left = Math.max(6, Math.min(r.left + r.width / 2 - w / 2, window.innerWidth - w - 6));
+            var top = r.bottom + 6;
+            if (top + h > window.innerHeight - 6) top = Math.max(6, r.top - h - 6);
+            bubble.style.left = left + 'px';
+            bubble.style.top = top + 'px';
+        }
+        var openTrigger = null;
+        function hide() { openTrigger = null; if (bubble) bubble.style.display = 'none'; }
+        triggers.forEach(function(t) {
+            t.addEventListener('mouseenter', function() { show(t); openTrigger = t; t._tapShown = false; });
+            t.addEventListener('mouseleave', hide);
+            t.addEventListener('focus', function() { show(t); openTrigger = t; });
+            t.addEventListener('blur', hide);
+            // Tap/click toggles (touch); never let the tap reach an enclosing <label>/checkbox
+            t.addEventListener('click', function(e) {
+                e.preventDefault();
+                e.stopPropagation();
+                if (openTrigger === t && t._tapShown) { hide(); return; }
+                show(t); openTrigger = t; t._tapShown = true;
+            });
+        });
+        window.addEventListener('scroll', hide, true);
+        document.addEventListener('click', function(e) {
+            if (openTrigger && !(e.target.closest && e.target.closest('.pn-tooltip-trigger'))) hide();
+        }, true);
+        document.addEventListener('keydown', function(e) { if (e.key === 'Escape') hide(); });
+        if (window.MutationObserver) {
+            var seenOv = [];
+            triggers.forEach(function(t) {
+                var ov = t.closest('.pn-overlay, [id$="-overlay"]');
+                if (!ov || seenOv.indexOf(ov) !== -1) return;
+                seenOv.push(ov);
+                new MutationObserver(function() {
+                    if (!ov.classList.contains('pn-open')) hide();
+                }).observe(ov, { attributes: true, attributeFilter: ['class', 'style'] });
+            });
+        }
     })();
 
     // ---- Add Dues Modal ----
@@ -1810,6 +2380,11 @@ if (PnConfig.recError) {
         });
     })();
 
+    // ---- Award Info Modal: the (i) at the end of every Awards/Titles row ----
+    // Moved to script/award-info-modal.js (loaded by _award_info_modal.tpl) so the
+    // Kingdom/Park closed-recs panels and the Recommendations Manager (which does not
+    // load revised.js) open the same modal from their granted rows. Edit it there.
+
     // ---- Edit Qualifications Modal ----
     (function() {
         if (!PnConfig.canEditAdmin) return;
@@ -1904,7 +2479,10 @@ if (PnConfig.recError) {
     // ---- Add Award / Add Title Modal ----
     (function() {
         if (!PnConfig.canManageAwards) return;
-        var AWARD_URL = PnConfig.uir + 'Admin/player/' + PnConfig.playerId + '/addaward';
+        // PlayerAjax (not Admin/player) so the JSON response carries back the
+        // new row's AwardsId + whether it has certificate art to print —
+        // Admin/player's addaward re-renders the whole admin page instead.
+        var AWARD_URL = PnConfig.uir + 'PlayerAjax/player/' + PnConfig.playerId + '/addaward';
         var SEARCH_URL = PnConfig.httpService + 'Search/SearchService.php';
         var KINGDOM_ID = PnConfig.kingdomId;
         // Player's held award ranks: canonical AwardId => max rank
@@ -2005,7 +2583,10 @@ if (PnConfig.recError) {
         if (gid('pn-award-select')) awInitPicker(gid('pn-award-select'));
 
         // ---- Award Select Change ----
-        var pnNoBadgeAwards = ['griffon', 'griffin', 'hydra', 'jovious', 'jovius', 'mask', 'zodiac', 'walker'];
+        // Ladders that get no "Ladder Award" badge, by award id (not by name, which
+        // kingdoms rename): Jovius 28, Mask 29, Zodiac 30, Walker of the Middle 31,
+        // Hydra 32, Griffin 33.
+        var pnNoBadgeAwardIds = [28, 29, 30, 31, 32, 33];
         gid('pn-award-select').addEventListener('change', function() {
             var opt      = this.options[this.selectedIndex];
             var isLadder = (opt.getAttribute('data-is-ladder') == '1');
@@ -2013,8 +2594,7 @@ if (PnConfig.recError) {
             var isCustomAward = opt.getAttribute('data-custom-award') === '1' || opt.text === 'Custom Award';
             var isCustomTitle = opt.getAttribute('data-custom-title') === '1' || opt.text === 'Custom Title';
             var needsCustomName = isCustomAward || isCustomTitle;
-            var optName  = opt.text.toLowerCase();
-            var showBadge = isLadder && !pnNoBadgeAwards.some(function(n) { return optName.indexOf(n) !== -1; });
+            var showBadge = isLadder && pnNoBadgeAwardIds.indexOf(awardId) === -1;
 
             gid('pn-award-custom-row').style.display  = needsCustomName ? '' : 'none';
             var labelEl = gid('pn-award-custom-label');
@@ -2033,7 +2613,7 @@ if (PnConfig.recError) {
 
             if (isLadder && this.value) {
                 gid('pn-award-rank-row').style.display = '';
-                buildRankPills(awardId);
+                buildRankPills(opt);
             } else {
                 gid('pn-award-rank-row').style.display = 'none';
                 gid('pn-award-rank-val').value = '';
@@ -2042,19 +2622,34 @@ if (PnConfig.recError) {
         });
 
         // ---- Rank Pills ----
-        function buildRankPills(awardId) {
-            var opt      = document.querySelector('#pn-award-select option[data-award-id="' + awardId + '"]');
+        /* Takes the selected <option> itself. It used to take the AwardId and
+           re-find the option by [data-award-id], which is ambiguous: every
+           kingdom-original ladder carries data-award-id="0", so that lookup
+           returned whichever such option came first in the list -- the wrong
+           award's name (hence max rank) and the wrong held-rank key. */
+        function buildRankPills(opt) {
+            var awardId  = parseInt(opt ? opt.getAttribute('data-award-id') : 0, 10) || 0;
             var maxRank  = /zodiac/i.test(opt ? opt.textContent : '') ? 12 : 10;
-            var held      = playerRanks[awardId] || 0;
+            var held      = tnHeldRank(playerRanks, opt, awardId);
             var suggested = Math.min(held + 1, maxRank);
+            // Opened from a rec: the rec's rank is what is being granted, not the
+            // player's next rank.
+            if (pnGrantRank && opt && String(pnGrantRank.awardId) === String(opt.value)) {
+                suggested = Math.min(pnGrantRank.rank, maxRank);
+            }
+            // Informational only: never changes the suggested rank above.
+            tnSiblingLadderNote(gid('pn-rank-pills'), playerRanks, opt ? opt.value : 0, 'pn-add');
             var hint = gid('pn-rank-hint');
-            if (hint) hint.textContent = '— Select a rank of the award to recommend. Green ranks have already been awarded. You can suggest a rank higher than their next if you believe they have achieved it.';
+            if (hint) hint.textContent = '— Select the rank that was given. Green ranks have already been awarded.';
             var html = '';
             for (var i = 1; i <= maxRank; i++) {
-                html += '<div class="pn-rank-pill" data-rank="' + i + '">' + tnRankPillInner('pn', i) + '</div>';
+                // <button>, not <div> — see the Recommend pill builder above.
+                html += '<button type="button" class="pn-rank-pill" data-rank="' + i + '">'
+                     + tnRankPillInner('pn', i) + '</button>';
             }
             var pills = gid('pn-rank-pills');
             pills.dataset.rankHeld = held;
+            tnTopRankHint(hint, held, maxRank, 'grant');
             pills.innerHTML = html;
             selectRankPill(suggested, pills);
         }
@@ -2093,7 +2688,7 @@ if (PnConfig.recError) {
             var term = this.value.trim();
             if (term.length < 2) { gid('pn-award-givenby-results').classList.remove('pn-ac-open'); return; }
             givenByTimer = setTimeout(function() {
-                var url = PnConfig.uir + 'KingdomAjax/playersearch/' + KINGDOM_ID + '&scope=all&include_inactive=1&include_suspended=1&q=' + encodeURIComponent(term);
+                var url = PnConfig.uir + 'KingdomAjax/playersearch/' + KINGDOM_ID + '&scope=all&include_inactive=1&include_suspended=1&include_legend=1&q=' + encodeURIComponent(term);
                 fetch(url).then(function(r) { return r.json(); }).then(function(data) {
                     var results = gid('pn-award-givenby-results');
                     if (!data || !data.length) {
@@ -2103,8 +2698,9 @@ if (PnConfig.recError) {
                             return '<div class="pn-ac-item" tabindex="-1" data-id="' + p.MundaneId + '" data-name="' + encodeURIComponent(p.Persona) + '">'
                                 + escHtml(p.Persona)
                                 + ' <span style="color:#a0aec0;font-size:11px">(' + escHtml(p.KAbbr || '') + ':' + escHtml(p.PAbbr || '') + ')</span>'
-                                + (p.Active === 0 ? ' <span style="color:#c53030;font-size:10px;font-weight:600">(Inactive)</span>' : '')
-                                + (p.Suspended   ? ' <span style="color:#c53030;font-size:10px;font-weight:600">(Banned)</span>'   : '')
+                                + (p.Legend ? ' <span class="legend-pill">Legend</span>' : '')
+                                + (p.Active === 0 && !p.Legend ? ' <span style="color:#c53030;font-size:10px;font-weight:600">(Inactive)</span>' : '')
+                                + (p.Suspended && !p.Legend ? ' <span style="color:#c53030;font-size:10px;font-weight:600">(Banned)</span>'   : '')
                                 + '</div>';
                         }).join('');
                     }
@@ -2124,6 +2720,12 @@ if (PnConfig.recError) {
 
         // ---- Given At: location autocomplete ----
         var givenAtTimer;
+        // Changing the date changes which events match, so search again -- but only
+        // while nothing is picked, or the input handler would clear the choice.
+        if (gid('pn-award-date')) gid('pn-award-date').addEventListener('change', function() {
+            var t = gid('pn-award-givenat-text');
+            if (t && t.value.trim().length >= 2 && !pnHasGivenAt()) t.dispatchEvent(new Event('input'));
+        });
         gid('pn-award-givenat-text').addEventListener('input', function() {
             clearTimeout(givenAtTimer);
             gid('pn-award-park-id').value    = '0';
@@ -2132,7 +2734,9 @@ if (PnConfig.recError) {
             var term = this.value.trim();
             if (term.length < 2) { gid('pn-award-givenat-results').classList.remove('pn-ac-open'); return; }
             givenAtTimer = setTimeout(function() {
-                var today = new Date().toISOString().slice(0, 10);
+                // Events are matched on the AWARD's date, not today's: an award is usually
+                // entered after the event has ended. Blank date falls back to local today.
+                var today = (gid('pn-award-date') && gid('pn-award-date').value) || new Date().toLocaleDateString('en-CA');
                 var url = SEARCH_URL + '?Action=Search%2FLocation&name=' + encodeURIComponent(term) + '&date=' + today + '&limit=8';
                 fetch(url).then(function(r) { return r.json(); }).then(function(data) {
                     var results = gid('pn-award-givenat-results');
@@ -2186,30 +2790,52 @@ if (PnConfig.recError) {
             el.classList.toggle('pn-char-warn', rem < 50);
         });
 
+        // "Given At" defaults to the officer's own scope (PnConfig.awardScope, stamped
+        // by Playernew_index.tpl behind the same $canManageAwards authority check that
+        // draws the Add Award button) and is blank when there is none to offer. One
+        // triple, so the name shown can never disagree with the ids submitted.
+        function pnResetGivenAt() {
+            var scope = PnConfig.awardScope || { parkId: 0, kingdomId: 0, name: '' };
+            gid('pn-award-givenat-text').value = scope.name || '';
+            gid('pn-award-park-id').value      = String(scope.parkId || 0);
+            gid('pn-award-kingdom-id').value   = String(scope.kingdomId || 0);
+        }
+        function pnHasGivenAt() {
+            return (parseInt(gid('pn-award-park-id').value, 10) > 0)
+                || (parseInt(gid('pn-award-kingdom-id').value, 10) > 0);
+        }
+
         // ---- Required field check ----
         function checkRequired() {
-            var ok = !!gid('pn-award-select').value && !!gid('pn-award-givenby-id').value && !!gid('pn-award-date').value;
+            var ok = !!gid('pn-award-select').value && !!gid('pn-award-givenby-id').value
+                && !!gid('pn-award-date').value && pnHasGivenAt();
             gid('pn-award-save-same').disabled = !ok;
         }
+        // Typing in Given At zeroes the ids until a suggestion is picked, so the button
+        // has to re-evaluate on every keystroke or an unmatched location submits 0/0.
+        gid('pn-award-givenat-text').addEventListener('input', checkRequired);
+        gid('pn-award-givenat-results').addEventListener('click', function() { setTimeout(checkRequired, 0); });
         gid('pn-award-select').addEventListener('change', checkRequired);
         gid('pn-award-date').addEventListener('change',   checkRequired);
         gid('pn-award-date').addEventListener('input',    checkRequired);
 
         // ---- Open / Close ----
         window.pnOpenAwardModal = function(type) {
+            pnActiveRecId = null; // set again by pnGiveFromRec when opened from a rec
+            pnGrantRank = null;
             // Reset
             gid('pn-award-error').style.display   = 'none';
             gid('pn-award-error').textContent      = '';
             gid('pn-award-success').style.display  = 'none';
+            orkSetAwardPrintLink(gid('pn-award-print-link'), null);
             gid('pn-award-note').value            = '';
+            if (window.orkMonarchyOnlyNoteHint) orkMonarchyOnlyNoteHint(gid('pn-award-note'), false);
             gid('pn-award-char-count').textContent = '400 characters remaining';
             gid('pn-award-char-count').classList.remove('pn-char-warn');
             gid('pn-award-givenby-text').value    = '';
             gid('pn-award-givenby-id').value      = '';
             gid('pn-award-givenby-results').classList.remove('pn-ac-open');
-            gid('pn-award-givenat-text').value = PnConfig.parkName;
-            gid('pn-award-park-id').value = String(PnConfig.parkId);
-            gid('pn-award-kingdom-id').value      = String(PnConfig.kingdomId || 0);
+            pnResetGivenAt();
             gid('pn-award-event-id').value        = '0';
             gid('pn-award-givenat-results').classList.remove('pn-ac-open');
             gid('pn-award-custom-name').value     = '';
@@ -2233,21 +2859,30 @@ if (PnConfig.recError) {
         };
         var pnAwardsDirty = false;
         window.pnCloseAwardModal = function() {
+            pnActiveRecId = null;
             gid('pn-award-overlay').classList.remove('pn-open');
             document.body.style.overflow = '';
             if (pnAwardsDirty) { pnAwardsDirty = false; window.location.reload(); }
         };
 
+        // The rec a "Give from rec" opened this modal from: sent with the save so the
+        // server's Monarchy Only gate can check the note (cleared on every other open).
+        var pnActiveRecId = null;
+        // { awardId, rank } of that rec, so the rank pills preselect the rec's rank.
+        var pnGrantRank = null;
         // Pre-populate the award modal from a recommendation row
         window.pnGiveFromRec = function(rec) {
             pnOpenAwardModal('awards');
+            pnActiveRecId = rec.RecommendationsId || null;
+            var recRank = parseInt(rec.Rank, 10) || 0;
+            pnGrantRank = (rec.KingdomAwardId && recRank > 0) ? { awardId: rec.KingdomAwardId, rank: recRank } : null;
             var sel = gid('pn-award-select');
             sel.value = String(rec.KingdomAwardId || '');
             sel.dispatchEvent(new Event('change'));
-            if (rec.Rank) {
-                setTimeout(function() { selectRankPill(parseInt(rec.Rank)); }, 0);
-            }
-            if (rec.Reason) {
+            // Monarchy Only: the reason is officer-only and never becomes the public note.
+            var recMo = (parseInt(rec.MonarchyOnlyLevel, 10) || 0) !== 0;
+            if (window.orkMonarchyOnlyNoteHint) orkMonarchyOnlyNoteHint(gid('pn-award-note'), recMo);
+            if (rec.Reason && !recMo) {
                 var noteEl = gid('pn-award-note');
                 noteEl.value = rec.Reason;
                 var rem = AWARD_NOTE_MAX_CHARS - rec.Reason.length;
@@ -2277,11 +2912,19 @@ if (PnConfig.recError) {
 
         // ---- Save helpers ----
         var pnSuccessTimer = null;
+        // The success banner is transient by design — "Add Award" keeps the modal open
+        // to grant another, and the banner resets each time. The print icon lives in the
+        // footer instead and is NOT on this timer: it stays for as long as the modal is
+        // open, pointing at the last printable award granted in this session.
         function pnShowSuccess() {
             var el = gid('pn-award-success');
             el.style.display = '';
             clearTimeout(pnSuccessTimer);
             pnSuccessTimer = setTimeout(function() { el.style.display = 'none'; }, 3000);
+        }
+        // Shared with the kingdom/park Enter Awards modals -- see orkSetAwardPrintLink.
+        function pnSetPrintLink(printUrl) {
+            orkSetAwardPrintLink(gid('pn-award-print-link'), printUrl);
         }
         function pnClearAward() {
             gid('pn-award-select').value             = '';
@@ -2289,6 +2932,7 @@ if (PnConfig.recError) {
             gid('pn-award-rank-row').style.display   = 'none';
             gid('pn-rank-pills').innerHTML           = '';
             gid('pn-award-note').value               = '';
+            if (window.orkMonarchyOnlyNoteHint) orkMonarchyOnlyNoteHint(gid('pn-award-note'), false);
             gid('pn-award-char-count').textContent   = '400 characters remaining';
             gid('pn-award-char-count').classList.remove('pn-char-warn');
             gid('pn-award-info-line').innerHTML      = '';
@@ -2296,9 +2940,7 @@ if (PnConfig.recError) {
             gid('pn-award-custom-row').style.display = 'none';
             if (gid('pn-award-alias')) gid('pn-award-alias').value = '0';
             if (gid('pn-award-alias-row')) gid('pn-award-alias-row').style.display = 'none';
-            gid('pn-award-givenat-text').value       = PnConfig.parkName;
-            gid('pn-award-park-id').value            = String(PnConfig.parkId);
-            gid('pn-award-kingdom-id').value         = String(PnConfig.kingdomId || 0);
+            pnResetGivenAt();
             gid('pn-award-event-id').value           = '0';
             gid('pn-award-givenat-results').classList.remove('pn-ac-open');
             checkRequired();
@@ -2315,6 +2957,14 @@ if (PnConfig.recError) {
             if (!awardId) { errEl.textContent = 'Please select an award.';            errEl.style.display = 'block'; return; }
             if (!giverId) { errEl.textContent = 'Please select who gave this award.'; errEl.style.display = 'block'; return; }
             if (!date)    { errEl.textContent = 'Please enter the award date.';       errEl.style.display = 'block'; return; }
+            // "Where given" is required. Blank used to be posted as at_park_id 0 /
+            // at_kingdom_id 0, which is what 30.7% of ork_awards rows carry -- printable
+            // and reportable by nobody but the recipient.
+            if (!pnHasGivenAt()) {
+                errEl.textContent = 'Please choose where this award was given, from the list.';
+                errEl.style.display = 'block';
+                return;
+            }
 
             var fd = new FormData();
             fd.append('KingdomAwardId', awardId);
@@ -2324,6 +2974,7 @@ if (PnConfig.recError) {
             fd.append('KingdomId',      gid('pn-award-kingdom-id').value || '0');
             fd.append('EventId',        gid('pn-award-event-id').value   || '0');
             fd.append('Note',           gid('pn-award-note').value       || '');
+            if (pnActiveRecId) fd.append('RecommendationsId', String(pnActiveRecId));
             var rank = gid('pn-award-rank-val').value;
             if (rank) fd.append('Rank', rank);
             var customName = gid('pn-award-custom-name').value.trim();
@@ -2339,7 +2990,22 @@ if (PnConfig.recError) {
             fetch(AWARD_URL, { method: 'POST', body: fd })
                 .then(function(resp) {
                     if (!resp.ok) throw new Error('Server returned ' + resp.status);
-                    onSuccess();
+                    if (window.orkMonarchyOnlyCheckWithheld) orkMonarchyOnlyCheckWithheld(resp);
+                    return resp.json();
+                })
+                .then(function(data) {
+                    if (!data || data.status !== 0) {
+                        throw new Error((data && data.error) || 'Save failed.');
+                    }
+                    pnActiveRecId = null;
+                    pnGrantRank = null;
+                    onSuccess(data);
+                    // Opened from a rec: the server closes it as granted after the
+                    // award saves. If that part failed, say so inline (the award stands).
+                    if (data.recError) {
+                        errEl.textContent = data.recError;
+                        errEl.style.display = 'block';
+                    }
                 })
                 .catch(function(err) {
                     errEl.textContent = 'Save failed: ' + err.message;
@@ -2352,32 +3018,25 @@ if (PnConfig.recError) {
         }
         // Save: add award and stay in modal for another
         gid('pn-award-save-same').addEventListener('click', function() {
-            pnDoSave(function() { pnAwardsDirty = true; pnShowSuccess(); pnClearAward(); });
+            pnDoSave(function(data) {
+                pnAwardsDirty = true;
+                var printUrl = (data && data.printable && data.awardsId)
+                    ? orkScrollPrintUrl(PnConfig.uir, data.awardsId)
+                    : null;
+                pnShowSuccess();
+                pnSetPrintLink(printUrl);
+                pnClearAward();
+            });
         });
     })();
 
-    pnSortDesc($('#pn-classes-table'), 2, 'numeric');
-    // Classes table: click-to-sort without pagination
-    $('#pn-classes-table thead th').on('click', function() {
-        var $th    = $(this);
-        var $table = $('#pn-classes-table');
-        var col    = $th.index();
-        var stype  = $th.data('sorttype') || 'text';
-        var isAsc  = !$th.hasClass('sort-asc');
-        $table.find('thead th').removeClass('sort-asc sort-desc');
-        $th.addClass(isAsc ? 'sort-asc' : 'sort-desc');
-        var $tbody = $table.find('tbody');
-        var rows   = $tbody.find('tr').get();
-        rows.sort(function(a, b) {
-            var av = $(a).find('td').eq(col).text().trim();
-            var bv = $(b).find('td').eq(col).text().trim();
-            var cmp = stype === 'numeric'
-                ? (parseFloat(av) || 0) - (parseFloat(bv) || 0)
-                : av.localeCompare(bv);
-            return isAsc ? cmp : -cmp;
-        });
-        $.each(rows, function(i, row) { $tbody.append(row); });
-    });
+    // Initialize server-rendered profile tables as DataTables (AJAX tabs init after their fetch).
+    pnInitDataTable('#pn-awards-table',         { order: [[2, 'desc'], [1, 'desc']], filename: 'Awards' });
+    pnInitDataTable('#pn-titles-table',         { order: [[2, 'desc'], [1, 'desc']], filename: 'Titles' });
+    pnInitDataTable('#pn-classes-table',        { order: [[2, 'desc']],              filename: 'Class Levels' });
+    pnInitDataTable('#pn-bonus-table',          { order: [[4, 'desc']],              filename: 'Bonus Credits', pageLength: 10 });
+    pnInitDataTable('#pn-revoked-awards-table', { order: [[3, 'desc']],              filename: 'Revoked Awards' });
+    pnInitDataTable('#pn-revoked-titles-table', { order: [[3, 'desc']],              filename: 'Revoked Titles' });
 
 });
 
@@ -2393,7 +3052,7 @@ if (typeof KnConfig !== 'undefined') {
 var knMapLoaded = false;
 var knCalLoaded = false;
 var knCalendar  = null;
-var knFilters   = { 'kingdom-event': true, 'park-event': true, 'park-day': false };
+var knFilters   = { 'kingdom-event': true, 'park-event': true, 'calendar-item': true, 'park-day': false };
 var knCalCache  = {}; // raw events keyed by "startISO|endISO" — avoids re-fetching on filter toggle
 
 function orkIsDarkMode() {
@@ -2479,8 +3138,9 @@ function knRenderCalendar() {
             if (raw) {
                 // Re-apply filter from cache — no HTTP request needed
                 successCallback(raw.filter(function(e) {
-                    if (e.type === 'park-day') return knFilters['park-day'];
-                    if (e.type === 'park-event') return knFilters['park-event'];
+                    if (e.type === 'park-day')      return knFilters['park-day'];
+                    if (e.type === 'park-event')    return knFilters['park-event'];
+                    if (e.type === 'calendar-item') return knFilters['calendar-item'];
                     return knFilters['kingdom-event'];
                 }));
                 return;
@@ -2490,8 +3150,9 @@ function knRenderCalendar() {
                     if (data && data.status === 0) {
                         knCalCache[cacheKey] = data.events || [];
                         successCallback((data.events || []).filter(function(e) {
-                            if (e.type === 'park-day') return knFilters['park-day'];
-                            if (e.type === 'park-event') return knFilters['park-event'];
+                            if (e.type === 'park-day')      return knFilters['park-day'];
+                            if (e.type === 'park-event')    return knFilters['park-event'];
+                            if (e.type === 'calendar-item') return knFilters['calendar-item'];
                             return knFilters['kingdom-event'];
                         }));
                     } else {
@@ -2502,7 +3163,30 @@ function knRenderCalendar() {
         },
         eventClick: function(info) {
             info.jsEvent.preventDefault();
+            var xp = info.event.extendedProps || {};
+            if (xp.calendarItemId) { knShowCalendarItemOverlay(xp.calendarItemId); return; }
+            if (xp.eventId) { window.evpvOpen(xp.eventId, xp.detailId || 0); return; }
             if (info.event.url) window.location.href = info.event.url;
+        },
+        eventDidMount: function(info) {
+            var rp = info.event.extendedProps && info.event.extendedProps.royalPresence;
+            if (!rp || typeof rp !== 'object') return;
+            var titleEl = info.el.querySelector('.fc-event-title');
+            if (!titleEl) return;
+            // Up to 4 distinct royals: km/kr = kingdom monarch/regent (up), pm/pr = principality (down).
+            [
+                { k: 'km', cls: 'kn-crown-km', tip: 'Kingdom Monarch in Attendance' },
+                { k: 'kr', cls: 'kn-crown-kr', tip: 'Kingdom Regent in Attendance' },
+                { k: 'pm', cls: 'kn-crown-pm', tip: 'Principality Monarch in Attendance' },
+                { k: 'pr', cls: 'kn-crown-pr', tip: 'Principality Regent in Attendance' }
+            ].forEach(function (r) {
+                if (!rp[r.k]) return;
+                var crown = document.createElement('span');
+                crown.className = 'kn-cal-royal-crown ' + r.cls;
+                crown.setAttribute('data-tip', r.tip);
+                crown.innerHTML = ' <i class="fas fa-crown"></i>';
+                titleEl.appendChild(crown);
+            });
         },
         dayCellDidMount: function(info) {
             if (typeof KnConfig === 'undefined' || !KnConfig.loggedIn) return;
@@ -2510,7 +3194,7 @@ function knRenderCalendar() {
             if (!top) return;
             var btn = document.createElement('button');
             btn.className = 'kn-cal-add-btn';
-            btn.title = 'Create event';
+            btn.setAttribute('data-tip', 'Create event');
             btn.innerHTML = '<i class="fas fa-plus"></i>';
             btn.addEventListener('click', function(e) {
                 e.stopPropagation();
@@ -2580,6 +3264,7 @@ window.knInitMap = async function() {
     var map = new google.maps.Map(document.getElementById('kn-map'), {
         center: {lat: 0, lng: 0},
         zoom: 2,
+        gestureHandling: orkMapGestureHandling(),
         mapId: 'ORK3_MAP_ID'
     });
 
@@ -2619,6 +3304,12 @@ window.knInitMap = async function() {
     }
 
     var infowindow = new google.maps.InfoWindow();
+    // Local escaper, matching the knCiEsc/pkCiEsc convention elsewhere in this file —
+    // park names are user-entered and land in InfoWindow HTML.
+    function knMapEsc(s) {
+        return String(s == null ? '' : s)
+            .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
     for (var i = 0; i < knMapLocations.length; i++) {
         (function(loc) {
             var pinBg = loc.prinz ? '#2C5F8B' : '#8B1A1A';
@@ -2631,8 +3322,16 @@ window.knInitMap = async function() {
             });
             google.maps.event.addListener(marker, 'click', function() {
                 var locLine = [loc.city, loc.province].filter(Boolean).join(', ');
-                var tipHtml = '<b><a href="' + KnConfig.uir + 'Park/profile/' + loc.id + '" style="color:#2b6cb0">' + loc.name + '</a></b>'
-                    + (locLine ? '<div style="font-size:12px;color:#718096;margin-top:3px"><i class="fas fa-map-marker-alt" style="font-size:10px;margin-right:3px"></i>' + locLine + '</div>' : '');
+                // Styling lives in .kn-map-popover (revised.css) rather than inline, so the
+                // popover picks up dark mode and stays readable on the dark InfoWindow chrome.
+                var tipHtml = '<div class="kn-map-popover' + (loc.prinz ? ' kn-map-popover-prinz' : '') + '">'
+                    + '<a class="kn-map-popover-name" href="' + KnConfig.uir + 'Park/profile/' + loc.id + '">'
+                    + knMapEsc(loc.name) + '</a>'
+                    + (locLine
+                        ? '<div class="kn-map-popover-meta"><i class="fas fa-map-marker-alt"></i><span>'
+                          + knMapEsc(locLine) + '</span></div>'
+                        : '')
+                    + '</div>';
                 infowindow.setContent(tipHtml);
                 infowindow.open(map, marker);
                 knRenderMapSidebar(loc);
@@ -2660,7 +3359,9 @@ function knActivateTab(tab) {
     if (tab === 'map' && !knMapLoaded && knMapLocations.length > 0) {
         knMapLoaded = true;
         var s = document.createElement('script');
-        s.src = 'https://maps.googleapis.com/maps/api/js?key=AIzaSyB_hIughnMCuRdutIvw_M_uwQUCREhHuI8&callback=knInitMap&v=weekly&libraries=marker';
+        // region pins label naming so every viewer sees the same map, and
+        // matches the OSM-based Live/Weather maps. Keep it on every loader.
+        s.src = 'https://maps.googleapis.com/maps/api/js?key=AIzaSyB_hIughnMCuRdutIvw_M_uwQUCREhHuI8&callback=knInitMap&v=weekly&libraries=marker&region=CA';
         document.head.appendChild(s);
     }
     if (tab === 'events' && knCalendar) {
@@ -2668,6 +3369,9 @@ function knActivateTab(tab) {
     }
     if (tab === 'recommendations') {
         knLazyLoadRecs();
+    }
+    if (tab === 'parks') {
+        window.orkAdjustDataTables($('#kn-tab-parks'));
     }
 }
 
@@ -2789,14 +3493,19 @@ function knPageRange(current, total) {
 
 function knPaginate($table, page) {
     var pageSize = 25;
-    var $rows = $table.find('tbody tr').filter(function() { return $(this).css('display') !== 'none'; });
+    // Paging hides rows with a class and the type filters with inline display,
+    // so clearing the class first leaves only filtered-out rows reading as
+    // hidden. Sharing inline display dropped every row past page 1 from the
+    // list the next time this ran.
+    var $rows = $table.find('tbody tr').removeClass('kn-page-hidden')
+        .filter(function() { return $(this).css('display') !== 'none'; });
     var total = $rows.length;
     if (total === 0) { $table.next('.kn-pagination').empty().hide(); return; }
     var totalPages = Math.max(1, Math.ceil(total / pageSize));
     page = Math.max(1, Math.min(page, totalPages));
     $table.data('kn-page', page);
     $rows.each(function(i) {
-        $(this).toggle(i >= (page - 1) * pageSize && i < page * pageSize);
+        $(this).toggleClass('kn-page-hidden', i < (page - 1) * pageSize || i >= page * pageSize);
     });
     var $pg = $table.next('.kn-pagination');
     if ($pg.length === 0) $pg = $('<div class="kn-pagination"></div>').insertAfter($table);
@@ -2819,6 +3528,128 @@ function knPaginate($table, page) {
     html += '</div>';
     $pg.html(html);
 }
+
+// Readable text color (dark/white) for a #rrggbb background — mirrors
+// CalendarItem::TextColorFor() so client-inserted rows match the server.
+function orkCiTextColor(hex) {
+    hex = String(hex || '').replace('#', '');
+    if (hex.length !== 6) return '#ffffff';
+    var r = parseInt(hex.substr(0, 2), 16), g = parseInt(hex.substr(2, 2), 16), b = parseInt(hex.substr(4, 2), 16);
+    return ((0.299 * r + 0.587 * g + 0.114 * b) / 255) > 0.6 ? '#1a202c' : '#ffffff';
+}
+
+// ---- Shared themed confirmation dialog (drop-in for window.confirm) ----
+// orkConfirm(message, onConfirm, { title, okLabel, danger }). danger defaults to true
+// (red OK button) since the current callers are destructive actions.
+window.orkConfirm = function(message, onConfirm, opts) {
+    opts = opts || {};
+    var overlay = document.getElementById('ork-confirm-overlay');
+    if (!overlay) {
+        overlay = document.createElement('div');
+        overlay.id = 'ork-confirm-overlay';
+        overlay.className = 'ork-confirm-overlay';
+        overlay.innerHTML =
+            '<div class="ork-confirm-box" role="alertdialog" aria-modal="true" aria-labelledby="ork-confirm-title" aria-describedby="ork-confirm-msg">' +
+                '<div class="ork-confirm-title" id="ork-confirm-title"></div>' +
+                '<div class="ork-confirm-msg" id="ork-confirm-msg"></div>' +
+                '<div class="ork-confirm-actions">' +
+                    '<button type="button" class="ork-confirm-cancel" id="ork-confirm-cancel">Cancel</button>' +
+                    '<button type="button" class="ork-confirm-ok" id="ork-confirm-ok">OK</button>' +
+                '</div>' +
+            '</div>';
+        document.body.appendChild(overlay);
+    }
+    var titleEl   = overlay.querySelector('#ork-confirm-title');
+    var msgEl     = overlay.querySelector('#ork-confirm-msg');
+    var okBtn     = overlay.querySelector('#ork-confirm-ok');
+    var cancelBtn = overlay.querySelector('#ork-confirm-cancel');
+
+    titleEl.textContent = opts.title || 'Please confirm';
+    titleEl.style.display = (opts.title === '') ? 'none' : '';
+    msgEl.textContent = message || '';
+    okBtn.textContent = opts.okLabel || 'OK';
+    okBtn.className = 'ork-confirm-ok' + (opts.danger === false ? ' ork-confirm-ok-neutral' : '');
+    // alertMode: informational one-button dialog (no Cancel). Same shell,
+    // no second button — used as a styled replacement for window.alert().
+    cancelBtn.style.display = opts.alertMode ? 'none' : '';
+
+    function cleanup() {
+        overlay.classList.remove('ork-confirm-open');
+        document.body.style.overflow = '';
+        okBtn.onclick = null; cancelBtn.onclick = null; overlay.onclick = null;
+        document.removeEventListener('keydown', onKey);
+    }
+    function onKey(e) {
+        if (e.key === 'Escape') cleanup();
+        else if (e.key === 'Enter') { cleanup(); if (typeof onConfirm === 'function') onConfirm(); }
+    }
+    okBtn.onclick     = function() { cleanup(); if (typeof onConfirm === 'function') onConfirm(); };
+    cancelBtn.onclick = function() { cleanup(); };
+    overlay.onclick   = function(e) { if (e.target === overlay) cleanup(); };
+    document.addEventListener('keydown', onKey);
+
+    overlay.classList.add('ork-confirm-open');
+    document.body.style.overflow = 'hidden';
+    setTimeout(function() { okBtn.focus(); }, 30);
+};
+
+// ---- Slow-link guard ----
+// A link carrying data-slow-confirm="<message>" asks before it navigates, then
+// shows a waiting notice while the next page builds, so a slow report is neither
+// started by accident nor clicked a second time. Optional data-slow-title and
+// data-slow-busy override the dialog title and the waiting text. Clicks that open
+// a new tab (modifier keys, middle button) are left alone.
+window.orkBusyNotice = function(message, title) {
+    var overlay = document.getElementById('ork-busy-overlay');
+    if (!overlay) {
+        overlay = document.createElement('div');
+        overlay.id = 'ork-busy-overlay';
+        overlay.className = 'ork-confirm-overlay';
+        overlay.innerHTML =
+            '<div class="ork-confirm-box" role="status" aria-live="polite">' +
+                '<div class="ork-confirm-title"><i class="fas fa-spinner fa-spin" aria-hidden="true"></i> <span id="ork-busy-title"></span></div>' +
+                '<div class="ork-confirm-msg" id="ork-busy-msg" style="margin-bottom:4px"></div>' +
+            '</div>';
+        document.body.appendChild(overlay);
+    }
+    overlay.querySelector('#ork-busy-title').textContent = title || 'Working on it';
+    overlay.querySelector('#ork-busy-msg').textContent = message || '';
+    overlay.classList.add('ork-confirm-open');
+};
+// Coming back with the browser's Back button restores the page as it was left,
+// notice included; take it down.
+window.addEventListener('pageshow', function() {
+    var overlay = document.getElementById('ork-busy-overlay');
+    if (overlay) overlay.classList.remove('ork-confirm-open');
+});
+document.addEventListener('click', function(e) {
+    if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    var link = (e.target && e.target.closest) ? e.target.closest('a[data-slow-confirm]') : null;
+    if (!link || !link.href) return;
+    e.preventDefault();
+    window.orkConfirm(link.getAttribute('data-slow-confirm'), function() {
+        window.orkBusyNotice(
+            link.getAttribute('data-slow-busy') || 'This can take up to a minute. Please leave this page open.',
+            'Building the report'
+        );
+        window.location.href = link.href;
+    }, {
+        title: link.getAttribute('data-slow-title') || 'This may take a while',
+        okLabel: 'Continue',
+        danger: false
+    });
+});
+
+// Drop-in styled replacement for window.alert. Same visual as orkConfirm,
+// but one button, no Cancel. Opts: { title, okLabel }.
+window.orkAlert = function(message, opts) {
+    opts = opts || {};
+    opts.alertMode = true;
+    opts.danger    = (opts.danger !== false);
+    if (!opts.title)   opts.title   = 'Heads up';
+    if (!opts.okLabel) opts.okLabel = 'OK';
+    window.orkConfirm(message, null, opts);
+};
 
 function knSortDesc($table, colIndex, sortType) {
     if (!$table.length) return;
@@ -2891,6 +3722,7 @@ $(document).ready(function() {
             $('#kn-prinz-tables').show();
             $('#kn-view-list').addClass('kn-view-active');
             $('#kn-view-tiles').removeClass('kn-view-active');
+            window.orkAdjustDataTables($('#kn-tab-parks'));
         } else {
             $('#kn-parks-list-view').hide();
             $('#kn-parks-tiles').show();
@@ -2932,29 +3764,32 @@ $(document).ready(function() {
         knSetEventsView('list');
     }
 
-    // ---- Sortable tables ----
-    $('.kn-sortable').each(function() {
-        var $table = $(this);
-        $table.find('thead th').on('click', function() {
-            var colIndex = $(this).index();
-            var sortType = $(this).data('sorttype') || 'text';
-            var isAsc = !$(this).hasClass('sort-asc');
-            $table.find('thead th').removeClass('sort-asc sort-desc');
-            $(this).addClass(isAsc ? 'sort-asc' : 'sort-desc');
-            var $tbody = $table.find('tbody');
-            var rows = $tbody.find('tr').get();
-            rows.sort(function(a, b) {
-                var aVal = $(a).find('td').eq(colIndex).text().trim();
-                var bVal = $(b).find('td').eq(colIndex).text().trim();
-                var cmp = 0;
-                if (sortType === 'numeric')   cmp = (parseFloat(aVal) || 0) - (parseFloat(bVal) || 0);
-                else if (sortType === 'date') cmp = (new Date(aVal).getTime() || 0) - (new Date(bVal).getTime() || 0);
-                else                          cmp = aVal.localeCompare(bVal);
-                return isAsc ? cmp : -cmp;
-            });
-            $.each(rows, function(i, row) { $tbody.append(row); });
-            knPaginate($table, 1);
+    // ---- Sortable tables (delegated so JS-injected tables like the Players
+    //      list are covered too) ----
+    $(document).on('click', '.kn-sortable thead th', function() {
+        var $th = $(this);
+        var $table = $th.closest('table');
+        var colIndex = $th.index();
+        var sortType = $th.data('sorttype') || 'text';
+        var isAsc = !$th.hasClass('sort-asc');
+        $table.find('thead th').removeClass('sort-asc sort-desc');
+        $th.addClass(isAsc ? 'sort-asc' : 'sort-desc');
+        var $tbody = $table.find('tbody');
+        var rows = $tbody.find('tr').get();
+        rows.sort(function(a, b) {
+            var aVal = $(a).find('td').eq(colIndex).text().trim();
+            var bVal = $(b).find('td').eq(colIndex).text().trim();
+            var cmp = 0;
+            if (sortType === 'numeric')   cmp = (parseFloat(aVal) || 0) - (parseFloat(bVal) || 0);
+            else if (sortType === 'date') cmp = (new Date(aVal).getTime() || 0) - (new Date(bVal).getTime() || 0);
+            else                          cmp = aVal.localeCompare(bVal);
+            return isAsc ? cmp : -cmp;
         });
+        $.each(rows, function(i, row) { $tbody.append(row); });
+        // The year-grouped Players list shows every member per year section
+        // (no pagination) — sorting only reorders it. Other kn-sortable tables
+        // (e.g. Events) keep their pager.
+        if (!$table.hasClass('kn-year-table')) knPaginate($table, 1);
     });
 
     // ---- Pagination event delegation ----
@@ -3012,8 +3847,12 @@ $(document).ready(function() {
                 $(this).toggle(persona.indexOf(q) !== -1 || mn.indexOf(q) !== -1);
             });
             $root.find('.kn-year-section').each(function() {
-                var hasVisible =
-                    $(this).find('.kn-player-card:visible, .kn-year-table tbody tr:visible').length > 0;
+                // Own display state, not :visible, for the same reason as the park
+                // filter (pkApplyPlayerFilters): a section hidden by a no-match query
+                // would otherwise never come back until the box was emptied.
+                var hasVisible = $(this).find('.kn-player-card, .kn-year-table tbody tr').filter(function() {
+                    return this.style.display !== 'none';
+                }).length > 0;
                 $(this).toggle(hasVisible);
                 if (hasVisible) this.open = true;
             });
@@ -3022,8 +3861,23 @@ $(document).ready(function() {
 
     // ---- Default sort + initial pagination ----
 
-    knSortAsc($('#kn-parks-table'), 0, 'text');
-    knPaginate($('#kn-parks-table'), 1);
+    // Parks + principality tables → standard DataTables toolbar.
+    // Capture the whole set in ONE pass, before any init runs. DataTables'
+    // scrollX clone tables copy the source table's kn-parks-dt class, so a
+    // second selector pass after the first table initialises would match
+    // those clones and try to re-initialise them ("Cannot reinitialise
+    // table" alert). Selecting up-front — while nothing is a DataTable yet —
+    // means the collection holds only the real tables.
+    $('.kn-parks-dt').each(function() {
+        var lastCol = this.tHead ? this.tHead.rows[0].cells.length - 1 : 0;
+        var hasGear = $(this).find('thead th.no-export').length > 0;
+        var isMain  = this.id === 'kn-parks-table';
+        window.orkInitDataTable($(this), {
+            order: [[0, 'asc']],
+            csvName: isMain ? 'Kingdom Parks' : ($(this).data('csvname') || 'Parks'),
+            columnDefs: hasGear ? [{ targets: lastCol, orderable: false, searchable: false }] : []
+        });
+    });
 
     knSortAsc($('#kn-events-table'), 0, 'date');
     knPaginate($('#kn-events-table'), 1);
@@ -3087,16 +3941,29 @@ $(document).ready(function() {
     var currentType = 'awards';
     var givenByTimer, givenAtTimer, playerTimer;
     var knPlayerRanks = {};
+    var knGrantRank = null; // { awardId, rank } while the modal was opened from a rec
 
     function gid(id) { return document.getElementById(id); }
+
+    // "Where given" is required. Blank used to be posted as at_park_id 0 /
+    // at_kingdom_id 0, which is what 30.7% of ork_awards rows carry -- printable and
+    // reportable by nobody but the recipient. The field defaults to this kingdom
+    // (knOpenAwardModal), which is the scope CanManageKingdom already authorised, but
+    // typing over it clears the ids, so the check has to be live.
+    function knHasGivenAt() {
+        return (parseInt(gid('kn-award-park-id').value, 10) > 0)
+            || (parseInt(gid('kn-award-kingdom-id').value, 10) > 0);
+    }
 
     function checkRequired() {
         var ok = !!gid('kn-award-player-id').value
               && !!gid('kn-award-select').value
               && !!gid('kn-award-givenby-id').value
-              && !!gid('kn-award-date').value;
+              && !!gid('kn-award-date').value
+              && knHasGivenAt();
         gid('kn-award-save-new').disabled  = !ok;
         gid('kn-award-save-same').disabled = !ok;
+        gid('kn-award-save-next').disabled = !ok;
     }
 
     var knTypeHTML = {
@@ -3153,11 +4020,20 @@ $(document).ready(function() {
         row.style.display = '';
         var baseAwardId = parseInt(opt.getAttribute('data-award-id')) || 0;
         var hint = gid('kn-rank-hint');
-        if (hint) hint.textContent = '— Select a rank of the award to recommend. Green ranks have already been awarded. You can suggest a rank higher than their next if you believe they have achieved it.';
+        if (hint) hint.textContent = '— Select the rank that was given. Green ranks have already been awarded.';
         var maxRank   = /zodiac/i.test(opt.textContent) ? 12 : 10;
-        var held      = knPlayerRanks[baseAwardId] || 0;
+        var held      = tnHeldRank(knPlayerRanks, opt, baseAwardId);
+        // Informational only: never changes the suggested rank above.
+        tnSiblingLadderNote(wrap, knPlayerRanks, opt.value, 'kn-add');
         var suggested = Math.min(held + 1, maxRank);
+        // Opened from a rec: the rec's rank is what is being granted, not the
+        // player's next rank. Re-applied on every rebuild because the player's
+        // ranks arrive async and rebuild the pills after the rec prefill ran.
+        if (knGrantRank && String(knGrantRank.awardId) === String(awardId)) {
+            suggested = Math.min(knGrantRank.rank, maxRank);
+        }
         wrap.dataset.rankHeld = held;
+        tnTopRankHint(hint, held, maxRank, 'grant');
         for (var r = 1; r <= maxRank; r++) {
             var pill = document.createElement('button');
             pill.type      = 'button';
@@ -3208,14 +4084,15 @@ $(document).ready(function() {
         if (term.length < 2) { gid('kn-award-player-results').classList.remove('kn-ac-open'); return; }
         clearTimeout(playerTimer);
         playerTimer = setTimeout(function() {
-            var url = UIR_JS + 'KingdomAjax/playersearch/' + KINGDOM_ID + '&include_inactive=1&q=' + encodeURIComponent(term);
+            var url = UIR_JS + 'KingdomAjax/playersearch/' + KINGDOM_ID + '&include_inactive=1&include_legend=1&q=' + encodeURIComponent(term);
             fetch(url).then(function(r) { return r.json(); }).then(function(data) {
                 var el = gid('kn-award-player-results');
                 el.innerHTML = (data && data.length)
                     ? data.map(function(p) {
                         return '<div class="kn-ac-item" tabindex="-1" data-id="' + p.MundaneId + '" data-name="' + encodeURIComponent(p.Persona) + '">'
                             + escHtml(p.Persona) + ' <span style="color:#a0aec0;font-size:11px">(' + escHtml(p.KAbbr||'') + ':' + escHtml(p.PAbbr||'') + ')</span>'
-                            + (p.Active === 0 ? ' <span style="color:#c53030;font-size:10px;font-weight:600">(Inactive)</span>' : '') + '</div>';
+                            + (p.Legend ? ' <span class="legend-pill">Legend</span>' : '')
+                            + (p.Active === 0 && !p.Legend ? ' <span style="color:#c53030;font-size:10px;font-weight:600">(Inactive)</span>' : '') + '</div>';
                     }).join('')
                     : '<div class="kn-ac-item" style="color:#a0aec0;cursor:default">No players found</div>';
                 el.classList.add('kn-ac-open');
@@ -3261,15 +4138,16 @@ $(document).ready(function() {
         if (term.length < 2) { gid('kn-award-givenby-results').classList.remove('kn-ac-open'); return; }
         clearTimeout(givenByTimer);
         givenByTimer = setTimeout(function() {
-            var url = UIR_JS + 'KingdomAjax/playersearch/' + KINGDOM_ID + '&scope=all&include_inactive=1&include_suspended=1&q=' + encodeURIComponent(term);
+            var url = UIR_JS + 'KingdomAjax/playersearch/' + KINGDOM_ID + '&scope=all&include_inactive=1&include_suspended=1&include_legend=1&q=' + encodeURIComponent(term);
             fetch(url).then(function(r) { return r.json(); }).then(function(data) {
                 var el = gid('kn-award-givenby-results');
                 el.innerHTML = (data && data.length)
                     ? data.map(function(p) {
                         return '<div class="kn-ac-item" tabindex="-1" data-id="' + p.MundaneId + '" data-name="' + encodeURIComponent(p.Persona) + '">'
                             + escHtml(p.Persona) + ' <span style="color:#a0aec0;font-size:11px">(' + escHtml(p.KAbbr||'') + ':' + escHtml(p.PAbbr||'') + ')</span>'
-                            + (p.Active === 0 ? ' <span style="color:#c53030;font-size:10px;font-weight:600">(Inactive)</span>' : '')
-                            + (p.Suspended   ? ' <span style="color:#c53030;font-size:10px;font-weight:600">(Banned)</span>'   : '') + '</div>';
+                            + (p.Legend ? ' <span class="legend-pill">Legend</span>' : '')
+                            + (p.Active === 0 && !p.Legend ? ' <span style="color:#c53030;font-size:10px;font-weight:600">(Inactive)</span>' : '')
+                            + (p.Suspended && !p.Legend ? ' <span style="color:#c53030;font-size:10px;font-weight:600">(Banned)</span>'   : '') + '</div>';
                     }).join('')
                     : '<div class="kn-ac-item" style="color:#a0aec0;cursor:default">No results</div>';
                 el.classList.add('kn-ac-open');
@@ -3286,15 +4164,27 @@ $(document).ready(function() {
     });
 
     // Given At — location search
+    // Changing the date changes which events match, so search again -- but only
+    // while nothing is picked, or the input handler would clear the choice.
+    if (gid('kn-award-date')) gid('kn-award-date').addEventListener('change', function() {
+        var t = gid('kn-award-givenat-text');
+        if (t && t.value.trim().length >= 2 && !knHasGivenAt()) t.dispatchEvent(new Event('input'));
+    });
     gid('kn-award-givenat-text').addEventListener('input', function() {
         var term = this.value.trim();
-        if (term.length < 2) { gid('kn-award-givenat-results').classList.remove('kn-ac-open'); return; }
         clearTimeout(givenAtTimer);
+        // Cleared unconditionally, before the length guard: deleting the text back to
+        // one character or none used to leave the previous location's ids attached to
+        // a box that no longer named it.
         gid('kn-award-park-id').value    = '0';
         gid('kn-award-kingdom-id').value = '0';
         gid('kn-award-event-id').value   = '0';
+        checkRequired();
+        if (term.length < 2) { gid('kn-award-givenat-results').classList.remove('kn-ac-open'); return; }
         givenAtTimer = setTimeout(function() {
-            var today = new Date().toISOString().slice(0, 10);
+            // Events are matched on the AWARD's date, not today's: an award is usually
+            // entered after the event has ended. Blank date falls back to local today.
+            var today = (gid('kn-award-date') && gid('kn-award-date').value) || new Date().toLocaleDateString('en-CA');
             var url = SEARCH_URL + '?Action=Search%2FLocation&name=' + encodeURIComponent(term) + '&date=' + today + '&limit=6';
             fetch(url).then(function(r) { return r.json(); }).then(function(data) {
                 var el = gid('kn-award-givenat-results');
@@ -3316,6 +4206,7 @@ $(document).ready(function() {
         gid('kn-award-kingdom-id').value      = item.dataset.kid || '0';
         gid('kn-award-event-id').value        = item.dataset.eid || '0';
         this.classList.remove('kn-ac-open');
+        checkRequired();
     });
 
     // Keyboard navigation for givenBy and givenAt autocompletes
@@ -3338,13 +4229,16 @@ $(document).ready(function() {
     window.knOpenAwardModal = function() {
         var today = new Date();
         knPlayerRanks = {};
+        knGrantRank = null;
         gid('kn-award-error').style.display      = 'none';
         gid('kn-award-error').textContent        = '';
         gid('kn-award-success').style.display    = 'none';
+        orkSetAwardCourtNote(gid('kn-award-court-note'), '', 0);
         gid('kn-award-player-text').value        = '';
         gid('kn-award-player-id').value          = '';
         gid('kn-award-player-results').classList.remove('kn-ac-open');
         gid('kn-award-note').value               = '';
+        if (window.orkMonarchyOnlyNoteHint) orkMonarchyOnlyNoteHint(gid('kn-award-note'), false);
         gid('kn-award-char-count').textContent   = '400 characters remaining';
         gid('kn-award-char-count').classList.remove('kn-char-warn');
         gid('kn-award-givenby-text').value       = '';
@@ -3374,14 +4268,79 @@ $(document).ready(function() {
         gid('kn-award-overlay').classList.remove('kn-open');
         document.body.style.overflow = '';
         knActiveRecId = null;
+        knBulkGrantCallback = null;
+        knSetBulkMode(false);
+        // The print run belongs to one sitting of the modal; knOpenAwardModal runs
+        // for every item of an Add and Next run, so it is reset here, not there.
+        knPrintIds = [];
+        orkSetAwardPrintLink(gid('kn-award-print-link'), null);
+        orkSetAwardPrintRun(gid('kn-award-print-run'), UIR_JS, [], 0);
+        // knBulkAdvance may have reworded the banner to finish a run in place.
+        if (knSuccessDefault !== null) { gid('kn-award-success').innerHTML = knSuccessDefault; knSuccessDefault = null; }
     };
+
+    // Scrollery print-after-grant: awards ids of every printable award saved while
+    // the modal has been open, oldest first, and the print-tab size the server sent.
+    var knPrintIds   = [];
+    var knPrintChunk = 0;
+    var knSuccessDefault = null;
+    // Called from knDoSave once a grant has saved, with its addaward headers -- BEFORE
+    // the save callback, so knBulkAdvance already sees this award in the run.
+    function knNotePrintable(info) {
+        if (info.printable && info.awardsId) {
+            knPrintIds.push(info.awardsId);
+            if (info.printChunk) knPrintChunk = info.printChunk;
+        }
+        orkSetAwardPrintLink(gid('kn-award-print-link'),
+            (info.printable && info.awardsId) ? orkScrollPrintUrl(UIR_JS, info.awardsId) : null);
+        orkSetAwardPrintRun(gid('kn-award-print-run'), UIR_JS, knPrintIds, knPrintChunk);
+    }
 
     // Track the recommendation that triggered the current award modal open
     var knActiveRecId = null;
 
     // Pre-populate award modal from a recommendation row
-    window.knGiveFromRec = function(rec) {
+    var knBulkGrantCallback = null;
+    var knBulkQueuePos = 0;
+    var knBulkQueueTotal = 0;
+    // Bulk "Add and Next": the rec on screen, the recs whose award saved but which
+    // the server left open (shown, never skipped), and whether the modal is parked
+    // on such an item waiting for the officer to read the reason and move on.
+    var knBulkCurrentRec = null;
+    var knBulkLeftOpen   = [];
+    var knBulkPaused     = false;
+    function knSetBulkMode(isBulk) {
+        var normal = gid('kn-award-footer-normal');
+        var next   = gid('kn-award-save-next');
+        // 'flex', not '': clearing the inline display would drop the row's flex + gap.
+        if (normal) normal.style.display = isBulk ? 'none' : 'flex';
+        if (next)   next.style.display   = isBulk ? ''     : 'none';
+        if (!isBulk) knBulkPaused = false;
+        var title = gid('kn-award-modal-title');
+        if (title && isBulk && knBulkQueueTotal > 1) {
+            var icon = title.querySelector('i') ? title.querySelector('i').outerHTML : '';
+            title.innerHTML = icon + 'Add Award <span style="font-size:13px;font-weight:400;color:#718096;margin-left:8px">' + knBulkQueuePos + ' of ' + knBulkQueueTotal + '</span>';
+        }
+    }
+    window.knGiveFromRec = function(rec, onAfter, queuePos, queueTotal) {
+        knBulkGrantCallback = onAfter || null;
+        knBulkQueuePos   = queuePos   || 0;
+        knBulkQueueTotal = queueTotal || 0;
+        if (knBulkQueuePos <= 1) knBulkLeftOpen = [];
+        knBulkCurrentRec = rec;
+        knBulkPaused     = false;
+        gtag('event', 'recommendation_give');
         knOpenAwardModal();
+        // The last item of a bulk run stays in bulk mode (no callback left, but it
+        // is still "N of N" and its save must finish the run, not reset the form).
+        var inBulk = !!onAfter || knBulkQueueTotal > 1;
+        knSetBulkMode(inBulk);
+        var nextBtn = gid('kn-award-save-next');
+        if (nextBtn && inBulk) {
+            nextBtn.innerHTML = onAfter
+                ? '<i class="fas fa-arrow-right"></i> Add and Next'
+                : '<i class="fas fa-check"></i> Add and Finish';
+        }
         if (rec.Persona || rec.MundaneId) {
             gid('kn-award-player-text').value = rec.Persona || '';
             gid('kn-award-player-id').value   = String(rec.MundaneId || '');
@@ -3396,18 +4355,17 @@ $(document).ready(function() {
                     if (curAward) buildRankPills(curAward);
                 }).catch(function(err) { if (err.name !== 'AbortError') console.warn('[revised.js] fetch failed:', err); });
         }
+        var recRank = parseInt(rec.Rank, 10) || 0;
+        knGrantRank = (rec.KingdomAwardId && recRank > 0) ? { awardId: rec.KingdomAwardId, rank: recRank } : null;
         if (rec.KingdomAwardId) {
             var sel = gid('kn-award-select');
             sel.value = String(rec.KingdomAwardId);
             sel.dispatchEvent(new Event('change'));
         }
-        if (rec.Rank) {
-            setTimeout(function() {
-                var pill = document.querySelector('#kn-rank-pills .kn-rank-pill[data-rank="' + rec.Rank + '"]');
-                if (pill) pill.click();
-            }, 0);
-        }
-        if (rec.Reason) {
+        // Monarchy Only: the reason is officer-only and never becomes the public note.
+        var recMo = (parseInt(rec.MonarchyOnlyLevel, 10) || 0) !== 0;
+        if (window.orkMonarchyOnlyNoteHint) orkMonarchyOnlyNoteHint(gid('kn-award-note'), recMo);
+        if (rec.Reason && !recMo) {
             var noteEl = gid('kn-award-note');
             noteEl.value = rec.Reason;
             var rem = AWARD_NOTE_MAX_CHARS - rec.Reason.length;
@@ -3418,19 +4376,33 @@ $(document).ready(function() {
         knActiveRecId = rec.RecommendationsId || null;
     };
 
+    // The rec outcome of the last save, read from Admin/player addaward's headers
+    // (knDoSave). The server closes the rec as GRANTED itself, and only when the
+    // award just saved backs it; the client never claims a grant.
+    var knLastRecResult = null;
+
+    // Runs only after the award from "Give from rec" saved. Nothing is posted: the
+    // save already closed the rec (or left it open, with the reason in the header).
     function knAutoDismissRec() {
         var id = knActiveRecId;
+        var res = knLastRecResult;
         knActiveRecId = null;
+        knGrantRank = null;
+        knLastRecResult = null;
         if (!id) return;
         var row = document.querySelector('#kn-recs-tbody .pk-rec-row[data-rec-id="' + id + '"]');
-        var fd = new FormData();
-        fd.append('RecommendationsId', id);
-        fetch(KnConfig.uir + 'KingdomAjax/kingdom/' + KnConfig.kingdomId + '/dismissrecommendation', { method: 'POST', body: fd })
-            .then(function(r) { return r.json(); })
-            .then(function(d) {
-                if (d.status === 0 && row) { row.classList.add('pk-rec-dismissed'); setTimeout(function() { row.remove(); }, 600); }
-            })
-            .catch(function(err) { if (err.name !== 'AbortError') console.warn('[revised.js] autoDismissRec failed:', err); });
+        if (res && res.closed) {
+            if (row) { row.classList.add('pk-rec-dismissed'); setTimeout(function() { row.remove(); }, 600); }
+            return;
+        }
+        if (res && res.error) {
+            // Inline, after the save callbacks have reset the modal (no native dialog).
+            var msg = 'Award saved. The recommendation was left open: ' + res.error + '.';
+            setTimeout(function() {
+                var errEl = gid('kn-award-error');
+                if (errEl) { errEl.textContent = msg; errEl.style.display = 'block'; }
+            }, 0);
+        }
     }
 
     // Recommendations tab: grant + dismiss
@@ -3444,11 +4416,11 @@ $(document).ready(function() {
         if (dimBtn && dimBtn.closest('#kn-tab-recommendations')) {
             if (!dimBtn.dataset.confirm) {
                 dimBtn.dataset.confirm = '1';
-                dimBtn.textContent = 'Confirm Delete?';
+                dimBtn.textContent = 'Confirm Dismiss?';
                 dimBtn.classList.add('pk-rec-dismiss-confirm');
                 dimBtn._confirmTimer = setTimeout(function() {
                     dimBtn.dataset.confirm = '';
-                    dimBtn.textContent = 'Delete';
+                    dimBtn.textContent = 'Dismiss';
                     dimBtn.classList.remove('pk-rec-dismiss-confirm');
                 }, 3000);
                 return;
@@ -3465,12 +4437,317 @@ $(document).ready(function() {
                     if (d.status === 0) {
                         if (row) { row.classList.add('pk-rec-dismissed'); setTimeout(function() { row.remove(); }, 600); }
                     } else {
-                        alert(d.error || 'Failed to delete recommendation.');
+                        alert(d.error || 'Failed to dismiss recommendation.');
                     }
                 })
                 .catch(function() { alert('Network error.'); });
         }
     });
+
+    // Recommendations tab: snooze / unsnooze
+    document.addEventListener('click', function(e) {
+        var snoozeBtn = e.target.closest ? e.target.closest('.pk-rec-snooze-btn') : null;
+        if (!snoozeBtn || !snoozeBtn.closest('#kn-tab-recommendations')) return;
+        var recId   = snoozeBtn.getAttribute('data-rec-id');
+        var isSnoozed = snoozeBtn.getAttribute('data-snoozed') === '1';
+        var row     = snoozeBtn.closest('.pk-rec-row');
+        var action  = isSnoozed ? 'unsnoozerecommendation' : 'snoozerecommendation';
+        var fd = new FormData();
+        fd.append('RecommendationsId', recId);
+        snoozeBtn.disabled = true;
+        fetch(KnConfig.uir + 'KingdomAjax/kingdom/' + KnConfig.kingdomId + '/' + action, { method: 'POST', body: fd })
+            .then(function(r) { return r.json(); })
+            .then(function(d) {
+                if (d.status === 0) {
+                    var nowSnoozed = !isSnoozed;
+                    snoozeBtn.setAttribute('data-snoozed', nowSnoozed ? '1' : '0');
+                    if (row) row.setAttribute('data-snoozed', nowSnoozed ? '1' : '0');
+                    snoozeBtn.querySelector('i').className = 'fas ' + (nowSnoozed ? 'fa-bell' : 'fa-bell-slash');
+                    snoozeBtn.lastChild.textContent = ' ' + (nowSnoozed ? 'Unsnooze' : 'Snooze');
+                    // Re-apply current filter
+                    var activeFilter = document.querySelector('.kn-rec-filter-btn.kn-rec-filter-active');
+                    if (activeFilter) activeFilter.click();
+                } else {
+                    alert(d.error || 'Failed to update snooze state.');
+                }
+            })
+            .catch(function() { alert('Network error.'); })
+            .finally(function() { snoozeBtn.disabled = false; });
+    });
+
+    // ── Bulk Actions ──────────────────────────────────────────────────────────
+    (function() {
+        var bulkToggle  = gid('kn-bulk-toggle');
+        var bulkActions = gid('kn-bulk-actions') || gid('kn-bulk-actions-row');
+        if (!bulkToggle) return;
+
+        var bulkMode = false;
+
+        function getChecked() {
+            return [].slice.call(document.querySelectorAll('#kn-recs-tbody .kn-bulk-check:checked'));
+        }
+        function getCheckedRecs() {
+            return getChecked().map(function(cb) {
+                try { return JSON.parse(cb.getAttribute('data-rec-full') || '{}'); } catch(e) { return {}; }
+            });
+        }
+        function updateBulkCounts() {
+            var n = getChecked().length;
+            [].slice.call(document.querySelectorAll('.kn-bulk-btn')).forEach(function(btn) {
+                btn.querySelector('.kn-bulk-n').textContent = n;
+                btn.disabled = n === 0;
+                // Reset confirm state on count change
+                if (btn._confirmTimer) { clearTimeout(btn._confirmTimer); btn._confirmTimer = null; }
+                btn.classList.remove('kn-bulk-confirm');
+                btn.dataset.confirm = '';
+                btn.querySelector('.kn-bulk-n').textContent = n;
+            });
+            // Restore button labels (count changed, reset text)
+            var labels = {'kn-bulk-addcourt':'Add','kn-bulk-grant':'Grant','kn-bulk-dismiss':'Dismiss','kn-bulk-snooze':'Snooze'};
+            Object.keys(labels).forEach(function(id) {
+                var btn = gid(id); if (!btn) return;
+                var icon = btn.querySelector('i');
+                btn.innerHTML = '';
+                if (icon) btn.appendChild(icon);
+                btn.appendChild(document.createTextNode(' ' + labels[id] + ' '));
+                var sp = document.createElement('span'); sp.className = 'kn-bulk-n'; sp.textContent = n; btn.appendChild(sp);
+                btn.disabled = n === 0;
+            });
+        }
+
+        function toggleBulkMode(on) {
+            bulkMode = on;
+            bulkToggle.classList.toggle('kn-rec-filter-active', on);
+            bulkActions.style.display = on ? '' : 'none';
+            [].slice.call(document.querySelectorAll('.kn-bulk-col')).forEach(function(el) {
+                el.style.display = on ? '' : 'none';
+            });
+            if (!on) {
+                // Uncheck all
+                [].slice.call(document.querySelectorAll('.kn-bulk-check')).forEach(function(cb) { cb.checked = false; });
+                var sa = gid('kn-bulk-select-all'); if (sa) sa.checked = false;
+                updateBulkCounts();
+            }
+        }
+
+        bulkToggle.addEventListener('click', function() { toggleBulkMode(!bulkMode); });
+
+        document.addEventListener('change', function(e) {
+            if (e.target && e.target.id === 'kn-bulk-select-all') {
+                var checked = e.target.checked;
+                [].slice.call(document.querySelectorAll('#kn-recs-tbody .kn-bulk-check')).forEach(function(cb) {
+                    var row = cb.closest('tr');
+                    if (!row || row.style.display === 'none') return;
+                    cb.checked = checked;
+                });
+                updateBulkCounts();
+                return;
+            }
+            if (e.target && e.target.classList.contains('kn-bulk-check')) {
+                updateBulkCounts();
+            }
+        });
+
+        // Two-click confirm helper
+        function confirmAction(btn, label, action) {
+            if (!btn.dataset.confirm) {
+                btn.dataset.confirm = '1';
+                btn.classList.add('kn-bulk-confirm');
+                var n = getChecked().length;
+                btn.textContent = 'Confirm ' + label + ' ' + n + '?';
+                btn._confirmTimer = setTimeout(function() {
+                    btn.dataset.confirm = '';
+                    btn.classList.remove('kn-bulk-confirm');
+                    updateBulkCounts();
+                }, 3500);
+                return false; // not yet confirmed
+            }
+            clearTimeout(btn._confirmTimer);
+            btn.dataset.confirm = '';
+            btn.classList.remove('kn-bulk-confirm');
+            return true; // confirmed
+        }
+
+        // Bulk dismiss
+        gid('kn-bulk-dismiss').addEventListener('click', function() {
+            var btn = this;
+            if (!confirmAction(btn, 'Dismiss', 'dismiss')) return;
+            var recs = getChecked();
+            var total = recs.length; var done = 0; var failed = 0;
+            btn.disabled = true;
+            recs.forEach(function(cb) {
+                var recId = cb.value;
+                var row   = cb.closest('tr');
+                var fd = new FormData(); fd.append('RecommendationsId', recId);
+                fetch(KnConfig.uir + 'KingdomAjax/kingdom/' + KnConfig.kingdomId + '/dismissrecommendation', { method: 'POST', body: fd })
+                    .then(function(r) { return r.json(); })
+                    .then(function(d) {
+                        if (d.status === 0) { if (row) { row.classList.add('pk-rec-dismissed'); setTimeout(function() { row.remove(); }, 500); } }
+                        else failed++;
+                    })
+                    .catch(function() { failed++; })
+                    .finally(function() {
+                        done++;
+                        if (done === total) {
+                            if (failed) alert(failed + ' dismissal(s) failed.');
+                            updateBulkCounts();
+                        }
+                    });
+            });
+        });
+
+        // Bulk snooze
+        gid('kn-bulk-snooze').addEventListener('click', function() {
+            var btn = this;
+            if (!confirmAction(btn, 'Snooze', 'snooze')) return;
+            var recs = getChecked();
+            var total = recs.length; var done = 0; var failed = 0;
+            btn.disabled = true;
+            recs.forEach(function(cb) {
+                var recId = cb.value;
+                var row   = cb.closest('tr');
+                var fd = new FormData(); fd.append('RecommendationsId', recId);
+                fetch(KnConfig.uir + 'KingdomAjax/kingdom/' + KnConfig.kingdomId + '/snoozerecommendation', { method: 'POST', body: fd })
+                    .then(function(r) { return r.json(); })
+                    .then(function(d) {
+                        if (d.status === 0) {
+                            if (row) { row.setAttribute('data-snoozed', '1'); row.style.display = 'none'; }
+                        } else failed++;
+                    })
+                    .catch(function() { failed++; })
+                    .finally(function() {
+                        done++;
+                        if (done === total) {
+                            if (failed) alert(failed + ' snooze(s) failed.');
+                            updateBulkCounts();
+                        }
+                    });
+            });
+        });
+
+        // Bulk grant — chain through the award modal one at a time
+        gid('kn-bulk-grant').addEventListener('click', function() {
+            var btn = this;
+            if (!confirmAction(btn, 'Grant', 'grant')) return;
+            var queue = getCheckedRecs();
+            var total = queue.length;
+            var pos   = 0;
+            function grantNext() {
+                if (!queue.length) return;
+                pos++;
+                var rec = queue.shift();
+                window.knGiveFromRec(rec, queue.length ? grantNext : null, pos, total);
+            }
+            grantNext();
+        });
+
+        // Bulk add to court
+        gid('kn-bulk-addcourt').addEventListener('click', function() {
+            var btn = this;
+            if (!confirmAction(btn, 'Add to Court', 'addcourt')) return;
+            knOpenAddCourtModal(getCheckedRecs(), null);
+        });
+    })();
+
+    // ── Per-row Add to Court ──────────────────────────────────────────────────
+    document.addEventListener('click', function(e) {
+        var btn = e.target.closest ? e.target.closest('.pk-rec-addcourt-btn') : null;
+        if (!btn || (!btn.closest('#kn-tab-recommendations') && !btn.closest('#pk-tab-recommendations'))) return;
+        var rec = {
+            RecommendationsId: parseInt(btn.getAttribute('data-rec-id'),  10),
+            MundaneId:         parseInt(btn.getAttribute('data-mundane-id'), 10),
+            KingdomAwardId:    parseInt(btn.getAttribute('data-kingdomaward-id'), 10),
+            Rank:              parseInt(btn.getAttribute('data-rank'), 10) || 0,
+            Persona:           btn.getAttribute('data-persona') || ''
+        };
+        knOpenAddCourtModal([rec], btn);
+    });
+
+    // ── Add to Court modal logic ──────────────────────────────────────────────
+    var knAddCourtQueue = [];
+    var knAddCourtSourceBtn = null;
+
+    function _acOverlayId() { return gid('pk-addcourt-overlay') ? 'pk-addcourt-overlay' : 'kn-addcourt-overlay'; }
+    function knOpenAddCourtModal(recs, sourceBtn) {
+        knAddCourtQueue = recs;
+        knAddCourtSourceBtn = sourceBtn;
+        var overlayId = _acOverlayId();
+        var overlay = gid(overlayId);
+        if (!overlay) return;
+        var selectId = overlayId === 'pk-addcourt-overlay' ? 'pk-addcourt-select' : 'kn-addcourt-select';
+        var submitId = overlayId === 'pk-addcourt-overlay' ? 'pk-addcourt-submit' : 'kn-addcourt-submit';
+        var errorId  = overlayId === 'pk-addcourt-overlay' ? 'pk-addcourt-error'  : 'kn-addcourt-error';
+        var descId   = overlayId === 'pk-addcourt-overlay' ? null                 : 'kn-addcourt-desc';
+        if (descId) {
+            var desc = gid(descId);
+            if (desc) {
+                desc.textContent = recs.length === 1
+                    ? 'Adding “' + (recs[0].Persona || 'player') + '” to court.'
+                    : 'Adding ' + recs.length + ' recommendation(s) to court.';
+            }
+        }
+        gid(selectId).value = '';
+        gid(submitId).disabled = true;
+        var err = gid(errorId); if (err) { err.style.display = 'none'; err.textContent = ''; }
+        overlay.classList.add('kn-open');
+    }
+    function knCloseAddCourtModal() {
+        var overlay = gid(_acOverlayId());
+        if (overlay) overlay.classList.remove('kn-open');
+        knAddCourtQueue = [];
+    }
+    var knAcSelect = gid('kn-addcourt-select') || gid('pk-addcourt-select');
+    if (knAcSelect) {
+        var _acSubmitId = knAcSelect.id === 'pk-addcourt-select' ? 'pk-addcourt-submit' : 'kn-addcourt-submit';
+        knAcSelect.addEventListener('change', function() {
+            gid(_acSubmitId).disabled = !this.value;
+        });
+    }
+    var knAcClose = gid('kn-addcourt-close-btn') || gid('pk-addcourt-close-btn');
+    var knAcCancel = gid('kn-addcourt-cancel') || gid('pk-addcourt-cancel');
+    if (knAcClose)  knAcClose.addEventListener('click', knCloseAddCourtModal);
+    if (knAcCancel) knAcCancel.addEventListener('click', knCloseAddCourtModal);
+    var knAcOverlay = gid('kn-addcourt-overlay') || gid('pk-addcourt-overlay');
+    if (knAcOverlay) knAcOverlay.addEventListener('click', function(e) { if (e.target === this) knCloseAddCourtModal(); });
+
+    var knAcSubmit = gid('kn-addcourt-submit') || gid('pk-addcourt-submit');
+    if (knAcSubmit) {
+        knAcSubmit.addEventListener('click', function() {
+            var overlayId = _acOverlayId();
+            var courtId = parseInt(gid(overlayId === 'pk-addcourt-overlay' ? 'pk-addcourt-select' : 'kn-addcourt-select').value, 10);
+            if (!courtId) return;
+            var recs  = knAddCourtQueue.slice();
+            var total = recs.length; var done = 0; var failed = 0;
+            var btn   = this; btn.disabled = true; btn.textContent = 'Adding…';
+            recs.forEach(function(rec) {
+                var fd = new FormData();
+                fd.append('CourtId',           courtId);
+                fd.append('MundaneId',         rec.MundaneId);
+                fd.append('KingdomAwardId',    rec.KingdomAwardId);
+                fd.append('Rank',              rec.Rank || 0);
+                fd.append('RecommendationsId', rec.RecommendationsId || 0);
+                fd.append('PassToLocal',       0);
+                fd.append('Notes',             rec.Reason || '');
+                var uirBase = (typeof KnConfig !== 'undefined' ? KnConfig.uir : (typeof PkConfig !== 'undefined' ? PkConfig.uir : ''));
+                fetch(uirBase + 'CourtAjax/add_award', { method: 'POST', body: fd })
+                    .then(function(r) { return r.json(); })
+                    .then(function(d) { if (d.status !== 0) failed++; })
+                    .catch(function() { failed++; })
+                    .finally(function() {
+                        done++;
+                        if (done === total) {
+                            if (failed) {
+                                var err = gid(_acOverlayId() === 'pk-addcourt-overlay' ? 'pk-addcourt-error' : 'kn-addcourt-error');
+                                if (err) { err.textContent = failed + ' item(s) could not be added.'; err.style.display = ''; }
+                            } else {
+                                knCloseAddCourtModal();
+                            }
+                            btn.textContent = 'Add to Court'; btn.disabled = false;
+                        }
+                    });
+            });
+        });
+    }
 
     gid('kn-award-close-btn').addEventListener('click', knCloseAwardModal);
     gid('kn-award-cancel').addEventListener('click',    knCloseAwardModal);
@@ -3501,6 +4778,7 @@ $(document).ready(function() {
         gid('kn-award-rank-row').style.display   = 'none';
         gid('kn-rank-pills').innerHTML           = '';
         gid('kn-award-note').value               = '';
+        if (window.orkMonarchyOnlyNoteHint) orkMonarchyOnlyNoteHint(gid('kn-award-note'), false);
         gid('kn-award-char-count').textContent   = '400 characters remaining';
         gid('kn-award-char-count').classList.remove('kn-char-warn');
         gid('kn-award-info-line').innerHTML      = '';
@@ -3522,6 +4800,11 @@ $(document).ready(function() {
         if (!awardId)  { errEl.textContent = 'Please select an award.';             errEl.style.display = 'block'; return; }
         if (!giverId)  { errEl.textContent = 'Please select who gave this award.';  errEl.style.display = 'block'; return; }
         if (!date)     { errEl.textContent = 'Please enter the award date.';        errEl.style.display = 'block'; return; }
+        if (!knHasGivenAt()) {
+            errEl.textContent = 'Please choose where this award was given, from the list.';
+            errEl.style.display = 'block';
+            return;
+        }
 
         var fd = new FormData();
         fd.append('KingdomAwardId', awardId);
@@ -3531,6 +4814,7 @@ $(document).ready(function() {
         fd.append('KingdomId',      gid('kn-award-kingdom-id').value || '0');
         fd.append('EventId',        gid('kn-award-event-id').value   || '0');
         fd.append('Note',           gid('kn-award-note').value       || '');
+        if (knActiveRecId) fd.append('RecommendationsId', String(knActiveRecId));
         var rank = gid('kn-award-rank-val').value;
         if (rank) fd.append('Rank', rank);
         var customName = gid('kn-award-custom-name') ? gid('kn-award-custom-name').value.trim() : '';
@@ -3541,15 +4825,36 @@ $(document).ready(function() {
 
         var btnNew  = gid('kn-award-save-new');
         var btnSame = gid('kn-award-save-same');
-        btnNew.disabled = btnSame.disabled = true;
+        var btnNext = gid('kn-award-save-next');
+        btnNew.disabled = btnSame.disabled = btnNext.disabled = true;
         btnNew.innerHTML  = '<i class="fas fa-spinner fa-spin"></i>';
         btnSame.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
+        btnNext.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
+
+        var who = gid('kn-award-player-text').value.trim();
+        orkSetAwardCourtNote(gid('kn-award-court-note'), '', 0);
 
         var saveUrl = UIR_JS + 'Admin/player/' + playerId + '/addaward';
         fetch(saveUrl, { method: 'POST', body: fd })
             .then(function(resp) {
                 if (!resp.ok) throw new Error('Server returned ' + resp.status);
+                if (window.orkMonarchyOnlyCheckWithheld) orkMonarchyOnlyCheckWithheld(resp);
+                // Admin/player answers with a whole rendered admin page, so there is no
+                // body worth parsing -- a server-side refusal used to be reported here as
+                // a successful grant. Controller_Admin::reject_award_grant() echoes the
+                // message in a header for exactly this.
+                var refused = resp.headers.get('X-Award-Error');
+                if (refused) throw new Error(refused);
+                var recClosed = resp.headers.get('X-Ork-Rec-Closed');
+                knLastRecResult = recClosed === null ? null
+                    : { closed: recClosed === '1', error: resp.headers.get('X-Ork-Rec-Error') || '' };
+                var info = orkAwardGrantHeaders(resp);
+                knNotePrintable(info);
                 onSuccess();
+                // Set after the callback: an Add and Next advance re-opens the modal for
+                // the next rec, and opening clears this line. Named, since by then the
+                // form may already show a different player.
+                orkSetAwardCourtNote(gid('kn-award-court-note'), who, info.courtLines);
             })
             .catch(function(err) {
                 errEl.textContent = 'Save failed: ' + err.message;
@@ -3558,13 +4863,20 @@ $(document).ready(function() {
             .finally(function() {
                 btnNew.innerHTML  = '<i class="fas fa-plus"></i> <span class="award-btn-prefix">Add + </span>New Player';
                 btnSame.innerHTML = '<i class="fas fa-plus"></i> <span class="award-btn-prefix">Add + </span>Same Player';
+                btnNext.innerHTML = knBulkGrantCallback
+                    ? '<i class="fas fa-arrow-right"></i> Add and Next'
+                    : '<i class="fas fa-check"></i> Add and Finish';
                 checkRequired();
             });
     }
 
     // "Add + New Player" — clear player + award/rank/note, keep date/giver/location
     gid('kn-award-save-new').addEventListener('click', function() {
-        knDoSave(function() { knAutoDismissRec(); knShowSuccess(); knClearPlayer(); knClearAward(); gid('kn-award-player-text').focus(); });
+        knDoSave(function() {
+            knAutoDismissRec(); knShowSuccess(); knClearPlayer(); knClearAward();
+            if (knBulkGrantCallback) { var cb = knBulkGrantCallback; knBulkGrantCallback = null; cb(); }
+            else gid('kn-award-player-text').focus();
+        });
     });
     // "Add + Same Player" — clear only award/rank/note, keep player + date/giver/location
     gid('kn-award-save-same').addEventListener('click', function() {
@@ -3582,6 +4894,80 @@ $(document).ready(function() {
                     }).catch(function() {});
             }
             gid('kn-award-select').focus();
+        });
+    });
+    // "Add and Next" — bulk mode: save, close the rec, advance to next in queue.
+    // When the award saved but the rec stayed open, the modal stays on that item
+    // with the reason inline and the button becomes Continue/Finish; nothing is
+    // re-saved. Finishing a run that left any rec open lists them all in the modal
+    // instead of closing it, so no error is lost behind a closed modal.
+    function knBulkAdvance() {
+        var btnNext = gid('kn-award-save-next');
+        knBulkPaused = false;
+        var cb = knBulkGrantCallback;
+        knBulkGrantCallback = null;
+        if (cb) { cb(); return; }
+        if (!knBulkLeftOpen.length) {
+            if (!knPrintIds.length) { knCloseAwardModal(); return; }
+            // The run granted scrolls this officer can print: closing now would take
+            // the print links with it, so finish in place and let Close end it.
+            var okEl = gid('kn-award-success');
+            if (okEl) {
+                clearTimeout(knSuccessTimer);
+                if (knSuccessDefault === null) knSuccessDefault = okEl.innerHTML;
+                okEl.textContent = '';
+                var ok = document.createElement('i');
+                ok.className = 'fas fa-check-circle';
+                okEl.appendChild(ok);
+                okEl.appendChild(document.createTextNode(' All awards saved. Print the scrolls below, or close.'));
+                okEl.style.display = '';
+            }
+            if (btnNext) btnNext.style.display = 'none';
+            return;
+        }
+        var errEl = gid('kn-award-error');
+        var n = knBulkLeftOpen.length;
+        errEl.textContent = '';
+        errEl.appendChild(document.createTextNode('Awards saved, but ' + n + ' recommendation'
+            + (n === 1 ? ' was' : 's were') + ' left open:'));
+        var ul = document.createElement('ul');
+        ul.className = 'kn-bulk-leftopen-list';
+        knBulkLeftOpen.forEach(function(item) {
+            var li = document.createElement('li');
+            li.textContent = item.label + ' \u2014 ' + item.error;
+            ul.appendChild(li);
+        });
+        errEl.appendChild(ul);
+        errEl.style.display = 'block';
+        knBulkLeftOpen = [];
+        if (btnNext) btnNext.style.display = 'none';
+    }
+    gid('kn-award-save-next').addEventListener('click', function() {
+        if (knBulkPaused) { knBulkAdvance(); return; }
+        var rec = knBulkCurrentRec || {};
+        var sel = gid('kn-award-select');
+        var opt = sel && sel.options[sel.selectedIndex];
+        var rank = gid('kn-award-rank-val').value;
+        var label = (rec.Persona || 'Player') + ': ' + (opt ? opt.text.trim() : 'award')
+            + (rank ? ' (rank ' + rank + ')' : '');
+        knDoSave(function() {
+            var res = knLastRecResult;
+            knAutoDismissRec(); knShowSuccess();
+            if (res && !res.closed) {
+                knBulkLeftOpen.push({ label: label, error: res.error || 'not closed' });
+                knBulkPaused = true;
+                // After knDoSave's finally has reset the button label.
+                setTimeout(function() {
+                    var b = gid('kn-award-save-next');
+                    if (!b) return;
+                    b.disabled = false;
+                    b.innerHTML = knBulkGrantCallback
+                        ? '<i class="fas fa-arrow-right"></i> Continue to Next'
+                        : '<i class="fas fa-check"></i> Finish';
+                }, 0);
+                return;
+            }
+            knBulkAdvance();
         });
     });
 })();
@@ -3617,9 +5003,12 @@ $(document).ready(function() {
         var hint = gid('kn-rec-rank-hint');
         if (hint) hint.textContent = '— Select a rank of the award to recommend. Green ranks have already been awarded. You can suggest a rank higher than their next if you believe they have achieved it.';
         var maxRank   = /zodiac/i.test(opt.textContent) ? 12 : 10;
-        var held      = knRecRanks[baseAwardId] || 0;
+        var held      = tnHeldRank(knRecRanks, opt, baseAwardId);
+        // Informational only: never changes the suggested rank above.
+        tnSiblingLadderNote(wrap, knRecRanks, opt.value, 'kn-rec');
         var suggested = Math.min(held + 1, maxRank);
         wrap.dataset.rankHeld = held;
+        tnTopRankHint(hint, held, maxRank, 'recommend');
         for (var r = 1; r <= maxRank; r++) {
             var pill = document.createElement('button');
             pill.type = 'button';
@@ -3651,8 +5040,15 @@ $(document).ready(function() {
         });
     }
 
+    // Monarchy Only eligibility follows the PICKED recipient, not the page.
+    function knMoRecheck(recipientId) {
+        if (window.orkMonarchyOnlyRecheck) {
+            window.orkMonarchyOnlyRecheck(gid('kn-rec-monarchy'), UIR_JS + 'KingdomAjax/kingdom/' + KINGDOM_ID + '/monarchyonlyeligible', recipientId);
+        }
+    }
     gid('kn-rec-player-text').addEventListener('input', function() {
         gid('kn-rec-player-id').value = '';
+        knMoRecheck(0);
         checkRequired();
         var term = this.value.trim();
         clearTimeout(playerTimer);
@@ -3678,6 +5074,7 @@ $(document).ready(function() {
         gid('kn-rec-player-text').value = decodeURIComponent(item.dataset.name);
         gid('kn-rec-player-id').value   = item.dataset.id;
         this.classList.remove('pk-ac-open');
+        knMoRecheck(item.dataset.id);
         knRecRanks = {};
         fetch(UIR_JS + 'PlayerAjax/player/' + item.dataset.id + '/awardranks')
             .then(function(r) { return r.json(); })
@@ -3708,6 +5105,9 @@ $(document).ready(function() {
         gid('kn-rec-rank-pills').innerHTML  = '';
         gid('kn-rec-reason').value          = '';
         gid('kn-rec-char-count').textContent = '400 characters remaining';
+        var knAnonEl = gid('kn-rec-anon'); if (knAnonEl) knAnonEl.checked = false;
+        var knMoEl = gid('kn-rec-monarchy'); if (knMoEl) knMoEl.checked = false;
+        knMoRecheck(0);
         knRecRanks = {};
         checkRequired();
         gid('kn-rec-overlay').classList.add('kn-open');
@@ -3733,6 +5133,9 @@ $(document).ready(function() {
         fd.append('Reason',         gid('kn-rec-reason').value.trim());
         var rank = gid('kn-rec-rank-val').value;
         if (rank) fd.append('Rank', rank);
+        var anonEl = gid('kn-rec-anon');
+        if (anonEl && anonEl.checked) fd.append('Anonymous', 1);
+        var moEl = gid('kn-rec-monarchy'); if (moEl && moEl.checked) fd.append('MonarchyOnly', '1');
         btn.disabled = true;
         btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
         fetch(UIR_JS + 'KingdomAjax/kingdom/' + KINGDOM_ID + '/addrecommendation', { method: 'POST', body: fd })
@@ -3748,6 +5151,9 @@ $(document).ready(function() {
                     gid('kn-rec-rank-pills').innerHTML = '';
                     gid('kn-rec-reason').value = '';
                     gid('kn-rec-char-count').textContent = '400 characters remaining';
+                    var knAnonElS = gid('kn-rec-anon'); if (knAnonElS) knAnonElS.checked = false;
+                    var knMoElS = gid('kn-rec-monarchy'); if (knMoElS) knMoElS.checked = false;
+                    knMoRecheck(0);
                     knRecRanks = {};
                     setTimeout(function() { gid('kn-rec-success').style.display = 'none'; }, 3000);
                 } else {
@@ -3776,14 +5182,117 @@ $(document).ready(function() {
         el.textContent = msg; el.style.display = '';
     }
 
+    var CI_CREATE_URL = KnConfig.uir + 'CalendarItemAjax/create';
+    var CI_UPDATE_URL = KnConfig.uir + 'CalendarItemAjax/update';
+    var CI_DELETE_URL = KnConfig.uir + 'CalendarItemAjax/delete';
+    var CI_GET_URL    = KnConfig.uir + 'CalendarItemAjax/get/';
+    var RSVP_SET_URL  = KnConfig.uir + 'EventRsvpAjax/set';
+    var RSVP_OFF_URL  = KnConfig.uir + 'EventRsvpAjax/withdraw';
+    var knCiEditingId = 0; // 0 = create mode; >0 = editing existing item
+    var knCiFlatStart = null, knCiFlatEnd = null;
+
+    function knCiResetForm(presetDate) {
+        document.getElementById('kn-ci-park-name').value = '';
+        document.getElementById('kn-ci-park-id').value   = '';
+        document.getElementById('kn-ci-description').value = '';
+        document.getElementById('kn-ci-allday').checked = false;
+        var off = document.getElementById('kn-ci-officer-only'); if (off) off.checked = false;
+        var loc = document.getElementById('kn-ci-locals-only');  if (loc) loc.checked = false;
+        knCiSetColor('#64748b');
+        knCiRebuildPickers(presetDate || '', '', false);
+    }
+
+    // Select a palette swatch and stash the chosen hex in the hidden input.
+    function knCiSetColor(color) {
+        var input = document.getElementById('kn-ci-color');
+        if (input) input.value = color || '#64748b';
+        var box = document.getElementById('kn-ci-swatches');
+        if (!box) return;
+        box.querySelectorAll('.ci-swatch').forEach(function(b) {
+            b.classList.toggle('selected', b.getAttribute('data-color') === (color || '#64748b'));
+        });
+    }
+
+    function knCiRebuildPickers(startVal, endVal, allDay) {
+        if (knCiFlatStart) { knCiFlatStart.destroy(); knCiFlatStart = null; }
+        if (knCiFlatEnd)   { knCiFlatEnd.destroy();   knCiFlatEnd   = null; }
+        var fmt = allDay ? 'Y-m-d' : 'Y-m-d H:i';
+        var opts = { enableTime: !allDay, dateFormat: fmt, altInput: true, altFormat: allDay ? 'F j, Y' : 'F j, Y h:i K', minuteIncrement: 15, time_24hr: false };
+        // Track the previous start so onChange can slide the end by the same
+        // delta, preserving the item's duration — same rule as the event modal.
+        var _prevStart = null;
+        knCiFlatStart = flatpickr('#kn-ci-start', Object.assign({}, opts, {
+            onReady: function(sel) { _prevStart = sel[0] || null; },
+            onChange: function(sel) {
+                if (!sel[0] || !knCiFlatEnd) return;
+                var endDate = knCiFlatEnd.selectedDates[0];
+                if (endDate && _prevStart) {
+                    var offset = endDate.getTime() - _prevStart.getTime();
+                    knCiFlatEnd.setDate(new Date(sel[0].getTime() + offset), true);
+                } else if (!endDate) {
+                    knCiFlatEnd.setDate(new Date(sel[0].getTime() + (allDay ? 0 : 60 * 60 * 1000)), true);
+                }
+                _prevStart = sel[0];
+            }
+        }));
+        knCiFlatEnd = flatpickr('#kn-ci-end', opts);
+        if (startVal) knCiFlatStart.setDate(startVal, true);
+        if (endVal)   knCiFlatEnd.setDate(endVal, true);
+        // Sync the cache to the initial start value (setDate() does not fire
+        // onChange when called with `true`).
+        _prevStart = knCiFlatStart.selectedDates[0] || null;
+    }
+
+    function knGetModalType() {
+        var r = document.querySelector('input[name="kn-emod-type"]:checked');
+        return r ? r.value : 'event';
+    }
+
+    function knApplyModalType() {
+        var t = knGetModalType();
+        var isCi = (t === 'calendar-item');
+        document.querySelectorAll('.kn-emod-event-only').forEach(function(el) { el.style.display = isCi ? 'none' : ''; });
+        document.querySelectorAll('.kn-emod-ci-only').forEach(function(el) { el.style.display = isCi ? '' : 'none'; });
+        var dbtn = document.getElementById('kn-emod-draft-btn');
+        if (dbtn) dbtn.style.display = isCi ? 'none' : '';
+        document.getElementById('kn-emod-go-label').textContent = isCi ? (knCiEditingId > 0 ? 'Save Calendar Item' : 'Create Calendar Item') : 'Create Event';
+        var title = document.getElementById('kn-emod-title');
+        title.innerHTML = isCi
+            ? '<i class="fas fa-calendar-day" style="margin-right:8px;color:#64748b"></i>' + (knCiEditingId > 0 ? 'Edit Calendar Item' : 'New Calendar Item')
+            : '<i class="fas fa-calendar-plus" style="margin-right:8px;color:#276749"></i>Create New Event';
+        knUpdateGoBtn();
+        if (isCi && !knCiFlatStart) {
+            var presetDate = document.getElementById('kn-event-modal').dataset.presetDate || '';
+            knCiResetForm(presetDate);
+        }
+    }
+
+    function knUpdateGoBtn() {
+        var t = knGetModalType();
+        var ok;
+        if (t === 'calendar-item') {
+            ok = !!document.getElementById('kn-event-name').value.trim()
+              && !!document.getElementById('kn-ci-start').value
+              && !!document.getElementById('kn-ci-end').value;
+        } else {
+            ok = !!document.getElementById('kn-event-name').value.trim();
+        }
+        document.getElementById('kn-emod-go-btn').disabled = !ok;
+        var dbtn = document.getElementById('kn-emod-draft-btn');
+        if (dbtn) dbtn.disabled = !ok;
+    }
+
     window.knOpenEventModal = function(dateStr) {
         var modal = document.getElementById('kn-event-modal');
         modal.dataset.presetDate = dateStr || '';
+        knCiEditingId = 0;
+        // Default to Amtgard Event on fresh open.
+        var typeRadios = document.querySelectorAll('input[name="kn-emod-type"]');
+        typeRadios.forEach(function(r) { r.disabled = false; r.checked = (r.value === 'event'); });
         document.getElementById('kn-event-name').value     = '';
         document.getElementById('kn-event-park-name').value = '';
         document.getElementById('kn-event-park-id').value   = '';
         document.getElementById('kn-emod-feedback').style.display = 'none';
-        document.getElementById('kn-emod-go-btn').disabled  = true;
         var dateRow  = document.getElementById('kn-emod-date-row');
         var dateText = document.getElementById('kn-emod-date-text');
         if (dateRow && dateText) {
@@ -3795,6 +5304,8 @@ $(document).ready(function() {
                 dateRow.style.display = 'none';
             }
         }
+        knCiResetForm(dateStr || '');
+        knApplyModalType();
         modal.classList.add('kn-emod-open');
         document.body.style.overflow = 'hidden';
         setTimeout(function() { document.getElementById('kn-event-name').focus(); }, 50);
@@ -3805,13 +5316,16 @@ $(document).ready(function() {
         document.body.style.overflow = '';
     };
 
-    window.knCreateEvent = function() {
+    window.knCreateEvent = function(statusOverride) {
+        if (knGetModalType() === 'calendar-item') return knSubmitCalendarItem();
         var name   = document.getElementById('kn-event-name').value.trim();
         var parkId = parseInt(document.getElementById('kn-event-park-id').value) || 0;
         if (!name) return;
         var btn = document.getElementById('kn-emod-go-btn');
-        btn.disabled = true;
-        $.post(CREATE_URL, { Name: name, KingdomId: KnConfig.kingdomId, ParkId: parkId },
+        var dbtn = document.getElementById('kn-emod-draft-btn');
+        btn.disabled = true; if (dbtn) dbtn.disabled = true;
+        var status = (statusOverride === 'draft') ? 'draft' : 'published';
+        $.post(CREATE_URL, { Name: name, KingdomId: KnConfig.kingdomId, ParkId: parkId, Status: status },
             function(r) {
                 if (r && r.status === 0) {
                     var presetDate = document.getElementById('kn-event-modal').dataset.presetDate || '';
@@ -3821,39 +5335,304 @@ $(document).ready(function() {
                     window.location.href = url;
                 } else {
                     knEvFeedback((r && r.error) ? r.error : 'Failed to create event.');
-                    btn.disabled = false;
+                    btn.disabled = false; if (dbtn) dbtn.disabled = false;
                 }
             }, 'json'
-        ).fail(function() { knEvFeedback('Request failed. Please try again.'); btn.disabled = false; });
+        ).fail(function() { knEvFeedback('Request failed. Please try again.'); btn.disabled = false; if (dbtn) dbtn.disabled = false; });
+    };
+
+    // Reload while preserving the Events tab (reuses the ?tab= auto-activation on load).
+    function knReloadToEventsTab() {
+        try {
+            var u = new URL(window.location.href);
+            u.searchParams.set('tab', 'events');
+            window.location.href = u.toString();
+        } catch (e) {
+            window.location.reload();
+        }
+    }
+
+    function knCiEsc(s) {
+        return String(s == null ? '' : s)
+            .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    function knBumpEventsTabCount(delta) {
+        var cnt = document.querySelector('.kn-tab-nav li[data-kntab="events"] .kn-tab-count');
+        if (!cnt) return;
+        var m = cnt.textContent.match(/\d+/);
+        var n = (m ? parseInt(m[0], 10) : 0) + delta;
+        cnt.textContent = '(' + (n < 0 ? 0 : n) + ')';
+    }
+
+    // Insert a freshly-created calendar item into the list view in place (no page reload),
+    // mirroring the server-rendered row markup so rapid entry never bounces off the tab.
+    // Build the 4 <td> cells for a kingdom calendar-item row (shared by insert + edit).
+    function knCiRowCellsHtml(name, parkName, startVal, officerOnly, localsOnly, color) {
+        var dateCell = '<span style="color:#a0aec0">—</span>';
+        var sd = String(startVal || '').substring(0, 10);
+        if (sd && sd !== '0000-00-00') {
+            var d = new Date(sd + 'T00:00:00');
+            if (!isNaN(d.getTime())) dateCell = d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+        }
+        var offPill = officerOnly ? ' <span class="kn-officer-pill" data-tip="Officer-only — hidden from non-officers"><i class="fas fa-shield-alt"></i></span>' : '';
+        var locPill = localsOnly ? ' <span class="kn-locals-pill" data-tip="Locals-only — hidden from out-of-area players"><i class="fas fa-map-marker-alt"></i></span>' : '';
+        color = color || '#64748b';
+        var pillStyle = ' style="background:' + color + ';border-color:' + color + ';color:' + orkCiTextColor(color) + '"';
+        return '<td class="kn-col-nowrap">' + dateCell + '</td>' +
+            '<td class="kn-col-nowrap"><span class="kn-ci-pill"' + pillStyle + '><i class="fas fa-calendar-day"></i> Calendar Item</span>' + offPill + locPill + ' ' + knCiEsc(name) + '</td>' +
+            '<td>' + knCiEsc(parkName) + '</td>' +
+            '<td colspan="2" style="text-align:right;color:#a0aec0;padding-right:8px;">—</td>';
+    }
+
+    function knInsertCalendarItemRow(id, name, parkName, startVal, officerOnly, localsOnly, color) {
+        var table = document.getElementById('kn-events-table');
+        if (!table) return;
+        var tbody = table.querySelector('tbody');
+        if (!tbody) return;
+        if (table.style.display === 'none') table.style.display = '';
+        var empty = document.getElementById('kn-events-empty');
+        if (empty) empty.style.display = 'none';
+
+        var tr = document.createElement('tr');
+        tr.className = 'kn-row-link' + (officerOnly ? ' kn-officer-only' : '') + (localsOnly ? ' kn-locals-only' : '');
+        tr.setAttribute('data-type', 'calendar-item');
+        tr.setAttribute('onclick', 'knShowCalendarItemOverlay(' + id + ')');
+        tr.innerHTML = knCiRowCellsHtml(name, parkName, startVal, officerOnly, localsOnly, color);
+
+        // Honor the active "Calendar Items" filter toggle.
+        if (typeof knFilters !== 'undefined' && knFilters['calendar-item'] === false) tr.style.display = 'none';
+
+        tbody.insertBefore(tr, tbody.firstChild);
+        knBumpEventsTabCount(1);
+        if (window.jQuery) knPaginate(jQuery('#kn-events-table'), 1);
+    }
+
+    // Update an existing kingdom calendar-item row in place. Returns false if the row
+    // isn't present (e.g. it was filtered out of the rendered window) so the caller can reload.
+    function knUpdateCalendarItemRow(id, name, parkName, startVal, officerOnly, localsOnly, color) {
+        var row = document.querySelector('#kn-events-table tr[onclick="knShowCalendarItemOverlay(' + id + ')"]');
+        if (!row) return false;
+        // The edit form clears the park-name field, so when it's blank keep whatever the
+        // row already shows (park unchanged) rather than wiping it.
+        if (!parkName && row.children[2]) parkName = row.children[2].textContent.trim();
+        row.className = 'kn-row-link' + (officerOnly ? ' kn-officer-only' : '') + (localsOnly ? ' kn-locals-only' : '');
+        row.innerHTML = knCiRowCellsHtml(name, parkName, startVal, officerOnly, localsOnly, color);
+        if (typeof knFilters !== 'undefined' && knFilters['calendar-item'] === false) row.style.display = 'none';
+        // Replacing className dropped the paging class, so put the current page back.
+        if (window.jQuery) knPaginate(jQuery('#kn-events-table'), jQuery('#kn-events-table').data('kn-page') || 1);
+        return true;
+    }
+
+    function knSubmitCalendarItem() {
+        var name    = document.getElementById('kn-event-name').value.trim();
+        var allDay  = document.getElementById('kn-ci-allday').checked ? 1 : 0;
+        var start   = document.getElementById('kn-ci-start').value;
+        var end     = document.getElementById('kn-ci-end').value;
+        var desc    = document.getElementById('kn-ci-description').value;
+        var parkId  = parseInt(document.getElementById('kn-ci-park-id').value) || 0;
+        if (!name || !start || !end) return;
+
+        var btn = document.getElementById('kn-emod-go-btn');
+        btn.disabled = true;
+
+        var officerOnly = document.getElementById('kn-ci-officer-only');
+        var localsOnly  = document.getElementById('kn-ci-locals-only');
+        var colorEl     = document.getElementById('kn-ci-color');
+        var color       = (colorEl && colorEl.value) || '#64748b';
+        var payload = {
+            Name: name, Description: desc, AllDay: allDay,
+            EventStart: start, EventEnd: end,
+            KingdomId: KnConfig.kingdomId, ParkId: parkId,
+            IsOfficerOnly: (officerOnly && officerOnly.checked) ? 1 : 0,
+            IsLocalsOnly:  (localsOnly  && localsOnly.checked)  ? 1 : 0,
+            Color: color
+        };
+        var url = CI_CREATE_URL;
+        var wasEditing = (knCiEditingId > 0);
+        if (wasEditing) { payload.CalendarItemId = knCiEditingId; url = CI_UPDATE_URL; }
+
+        $.post(url, payload, function(r) {
+            if (r && r.status === 0) {
+                knCloseEventModal();
+                knCalCache = {}; // bust cached raw events so the new item appears
+                if (knCalendar) knCalendar.refetchEvents();
+                var parkName = document.getElementById('kn-ci-park-name').value || '';
+                if (wasEditing) {
+                    // Update the existing row in place; the calendar grid already refreshed
+                    // via refetchEvents above. Reload only if the row isn't in the DOM.
+                    if (!knUpdateCalendarItemRow(payload.CalendarItemId, name, parkName, start,
+                            payload.IsOfficerOnly == 1, payload.IsLocalsOnly == 1, color)) {
+                        knReloadToEventsTab();
+                    }
+                } else {
+                    // New item: insert the list row in place so repeated entry never reloads
+                    // and never bounces back to the default tab.
+                    knInsertCalendarItemRow(
+                        parseInt(r.id) || 0, name, parkName,
+                        start, payload.IsOfficerOnly == 1, payload.IsLocalsOnly == 1, color
+                    );
+                }
+            } else {
+                knEvFeedback((r && r.error) ? r.error : 'Failed to save calendar item.');
+                btn.disabled = false;
+            }
+        }, 'json').fail(function() { knEvFeedback('Request failed. Please try again.'); btn.disabled = false; });
+    }
+
+    // ---- View / edit / delete overlay ----
+    var knCiCurrent = null;
+
+    window.knShowCalendarItemOverlay = function(id) {
+        $.getJSON(CI_GET_URL + id, function(r) {
+            if (!r || r.status !== 0) { alert((r && r.error) || 'Calendar item not found.'); return; }
+            knCiCurrent = r;
+            document.getElementById('kn-ci-view-name').textContent = r.Name || '';
+            document.getElementById('kn-ci-view-when').textContent = knCiFormatWhen(r);
+            document.getElementById('kn-ci-view-scope').innerHTML = (r.ParkId > 0 ? 'Park-level calendar item' : 'Kingdom-level calendar item')
+                + (r.IsOfficerOnly == 1 ? ' &middot; <span style="color:#805ad5"><i class="fas fa-shield-alt"></i> Officer-only</span>' : '')
+                + (r.IsLocalsOnly  == 1 ? ' &middot; <span style="color:#0d9488"><i class="fas fa-map-marker-alt"></i> Locals-only</span>' : '');
+            var descEl = document.getElementById('kn-ci-view-desc');
+            descEl.textContent = r.Description || '';
+            descEl.style.display = r.Description ? '' : 'none';
+            document.getElementById('kn-ci-edit-btn').style.display   = r.CanEdit ? '' : 'none';
+            document.getElementById('kn-ci-delete-btn').style.display = r.CanEdit ? '' : 'none';
+            document.getElementById('kn-ci-overlay').classList.add('kn-ci-open');
+            document.body.style.overflow = 'hidden';
+        }).fail(function() { alert('Failed to load calendar item.'); });
+    };
+
+    window.knCloseCalendarItemOverlay = function() {
+        document.getElementById('kn-ci-overlay').classList.remove('kn-ci-open');
+        document.body.style.overflow = '';
+    };
+
+    function knCiFormatWhen(r) {
+        var s = r.EventStart || '';
+        var e = r.EventEnd   || s;
+        var sd = s.substring(0, 10), ed = e.substring(0, 10);
+        var sdObj = new Date(sd + 'T00:00:00');
+        var edObj = new Date(ed + 'T00:00:00');
+        var fmt = { weekday: 'short', year: 'numeric', month: 'long', day: 'numeric' };
+        if (r.AllDay == 1 || r.AllDay === true) {
+            return (sd === ed)
+                ? 'All day · ' + sdObj.toLocaleDateString(undefined, fmt)
+                : 'All day · ' + sdObj.toLocaleDateString(undefined, fmt) + ' → ' + edObj.toLocaleDateString(undefined, fmt);
+        }
+        var tfmt = { hour: 'numeric', minute: '2-digit' };
+        var startStr = new Date(s.replace(' ', 'T')).toLocaleString(undefined, Object.assign({}, fmt, tfmt));
+        var endStr   = new Date(e.replace(' ', 'T')).toLocaleString(undefined, Object.assign({}, fmt, tfmt));
+        return (sd === ed)
+            ? startStr + ' → ' + new Date(e.replace(' ', 'T')).toLocaleTimeString(undefined, tfmt)
+            : startStr + ' → ' + endStr;
+    }
+
+    window.knEditCalendarItem = function() {
+        if (!knCiCurrent) return;
+        knCloseCalendarItemOverlay();
+        var modal = document.getElementById('kn-event-modal');
+        modal.dataset.presetDate = '';
+        knCiEditingId = knCiCurrent.CalendarItemId;
+        document.querySelectorAll('input[name="kn-emod-type"]').forEach(function(r) {
+            r.checked = (r.value === 'calendar-item');
+            r.disabled = true; // cannot switch type when editing an existing item
+        });
+        document.getElementById('kn-event-name').value = knCiCurrent.Name || '';
+        document.getElementById('kn-ci-description').value = knCiCurrent.Description || '';
+        document.getElementById('kn-ci-allday').checked = (knCiCurrent.AllDay == 1);
+        var off = document.getElementById('kn-ci-officer-only'); if (off) off.checked = (knCiCurrent.IsOfficerOnly == 1);
+        var loc = document.getElementById('kn-ci-locals-only');  if (loc) loc.checked = (knCiCurrent.IsLocalsOnly == 1);
+        document.getElementById('kn-ci-park-id').value = knCiCurrent.ParkId || '';
+        document.getElementById('kn-ci-park-name').value = ''; // user can re-select if they want to change
+        document.getElementById('kn-emod-feedback').style.display = 'none';
+        document.getElementById('kn-emod-date-row').style.display = 'none';
+        var sVal = (knCiCurrent.AllDay == 1) ? knCiCurrent.EventStart.substring(0, 10) : knCiCurrent.EventStart.replace(' ', 'T').substring(0, 16).replace('T', ' ');
+        var eVal = (knCiCurrent.AllDay == 1) ? knCiCurrent.EventEnd.substring(0, 10)   : knCiCurrent.EventEnd.replace(' ', 'T').substring(0, 16).replace('T', ' ');
+        knCiSetColor(knCiCurrent.Color || '#64748b');
+        knCiRebuildPickers(sVal, eVal, (knCiCurrent.AllDay == 1));
+        knApplyModalType();
+        modal.classList.add('kn-emod-open');
+        document.body.style.overflow = 'hidden';
+    };
+
+    window.knDeleteCalendarItem = function() {
+        if (!knCiCurrent) return;
+        var delId = knCiCurrent.CalendarItemId;
+        orkConfirm('Delete this calendar item? This cannot be undone.', function() {
+            $.post(CI_DELETE_URL, { CalendarItemId: delId }, function(r) {
+                if (r && r.status === 0) {
+                    knCloseCalendarItemOverlay();
+                    knCalCache = {}; // bust cached raw events so the calendar drops it
+                    if (knCalendar) knCalendar.refetchEvents();
+                    // Remove the list row in place; fall back to a tab-preserving reload if not found.
+                    var row = document.querySelector('#kn-events-table tr[onclick="knShowCalendarItemOverlay(' + delId + ')"]');
+                    if (row) {
+                        row.parentNode.removeChild(row);
+                        knBumpEventsTabCount(-1);
+                        var tbody = document.querySelector('#kn-events-table tbody');
+                        if (tbody && tbody.children.length === 0) {
+                            document.getElementById('kn-events-table').style.display = 'none';
+                            var empty = document.getElementById('kn-events-empty');
+                            if (empty) empty.style.display = '';
+                        }
+                        if (window.jQuery) knPaginate(jQuery('#kn-events-table'), 1);
+                    } else {
+                        knReloadToEventsTab();
+                    }
+                } else {
+                    alert((r && r.error) || 'Failed to delete calendar item.');
+                }
+            }, 'json').fail(function() { alert('Request failed.'); });
+        }, { title: 'Delete calendar item', okLabel: 'Delete', danger: true });
     };
 
     $(document).ready(function() {
-        $('#kn-event-name').on('input', function() {
-            document.getElementById('kn-emod-go-btn').disabled = !this.value.trim();
-        }).on('keydown', function(e) {
+        $('#kn-event-name, #kn-ci-start, #kn-ci-end').on('input change', function() { knUpdateGoBtn(); });
+        $('#kn-ci-swatches').on('click', '.ci-swatch', function() { knCiSetColor(this.getAttribute('data-color')); });
+        $('#kn-event-name').on('keydown', function(e) {
             if (e.key === 'Enter' && !document.getElementById('kn-emod-go-btn').disabled) knCreateEvent();
         });
-
-        $('#kn-event-park-name').autocomplete({
-            source: function(req, res) {
-                $.getJSON(KnConfig.httpService + 'Search/SearchService.php',
-                    { Action: 'Search/Park', name: req.term, kingdom_id: KnConfig.kingdomId, limit: 8 },
-                    function(data) { res($.map(data || [], function(v) { return { label: v.Name, value: v.ParkId }; })); }
-                );
-            },
-            focus:  function(e, ui) { $('#kn-event-park-name').val(ui.item.label); return false; },
-            select: function(e, ui) { $('#kn-event-park-name').val(ui.item.label); $('#kn-event-park-id').val(ui.item.value); return false; },
-            change: function(e, ui) { if (!ui.item) $('#kn-event-park-id').val(''); return false; },
-            delay: 250, minLength: 2
+        $(document).on('change', 'input[name="kn-emod-type"]', knApplyModalType);
+        $('#kn-ci-allday').on('change', function() {
+            var allDay  = this.checked;
+            var curS    = document.getElementById('kn-ci-start').value;
+            var curE    = document.getElementById('kn-ci-end').value;
+            // Reset to just the date portion when toggling to all-day.
+            knCiRebuildPickers(curS ? curS.substring(0, 10) : '', curE ? curE.substring(0, 10) : '', allDay);
+            knUpdateGoBtn();
         });
+
+        function knWireParkAutocomplete(inputSel, hiddenSel) {
+            $(inputSel).autocomplete({
+                source: function(req, res) {
+                    $.getJSON(KnConfig.httpService + 'Search/SearchService.php',
+                        { Action: 'Search/Park', name: req.term, kingdom_id: KnConfig.kingdomId, limit: 8 },
+                        function(data) { res($.map(data || [], function(v) { return { label: v.Name, value: v.ParkId }; })); }
+                    );
+                },
+                focus:  function(e, ui) { $(inputSel).val(ui.item.label); return false; },
+                select: function(e, ui) { $(inputSel).val(ui.item.label); $(hiddenSel).val(ui.item.value); return false; },
+                change: function(e, ui) { if (!ui.item) $(hiddenSel).val(''); return false; },
+                delay: 250, minLength: 2
+            });
+        }
+        knWireParkAutocomplete('#kn-event-park-name', '#kn-event-park-id');
+        knWireParkAutocomplete('#kn-ci-park-name',    '#kn-ci-park-id');
 
         var knEvtOverlay = document.getElementById('kn-event-modal');
         if (knEvtOverlay) {
             knEvtOverlay.addEventListener('click', function(e) { if (e.target === this) knCloseEventModal(); });
         }
+        var knCiOverlayEl = document.getElementById('kn-ci-overlay');
+        if (knCiOverlayEl) {
+            knCiOverlayEl.addEventListener('click', function(e) { if (e.target === this) knCloseCalendarItemOverlay(); });
+        }
         document.addEventListener('keydown', function(e) {
-            if (e.key === 'Escape' && document.getElementById('kn-event-modal') &&
-                document.getElementById('kn-event-modal').classList.contains('kn-emod-open')) knCloseEventModal();
+            if (e.key !== 'Escape') return;
+            var m = document.getElementById('kn-event-modal');
+            if (m && m.classList.contains('kn-emod-open')) { knCloseEventModal(); return; }
+            var o = document.getElementById('kn-ci-overlay');
+            if (o && o.classList.contains('kn-ci-open')) { knCloseCalendarItemOverlay(); }
         });
     });
 })();
@@ -4216,10 +5995,16 @@ $(document).ready(function() {
             vacateBtn.style.display     = occupied ? '' : 'none';
             (function(r, btn, ni, hi) {
                 btn.addEventListener('click', function() {
+                    var holder  = buildOfficerMap()[r] || {};
+                    var isSelf  = holder.MundaneId > 0 && holder.MundaneId === KnConfig.viewerId;
+                    var who     = holder.Persona ? holder.Persona : 'the current ' + r;
+                    var msg = isSelf
+                        ? 'You are the current ' + r + '. Vacating takes effect the moment you confirm: the office becomes empty and you lose the access it gives you right away, including this screen.\n\nTo hand the office to someone else, close this instead and search for their name. You do not need to vacate first.'
+                        : 'This removes ' + who + ' as ' + r + ' immediately and leaves the office empty. Any access they have through this office ends right away.\n\nTo hand the office to someone else, just pick the new person and save. You do not need to vacate first.';
                     pnConfirm({
-                        title: 'Vacate Position?',
-                        message: 'Remove the current ' + r + '?',
-                        confirmText: 'Vacate',
+                        title: isSelf ? 'Vacate Your Own Position?' : 'Vacate Position?',
+                        message: msg,
+                        confirmText: isSelf ? 'Vacate my position' : 'Vacate',
                         danger: true
                     }, function() {
                         btn.disabled    = true;
@@ -4234,6 +6019,11 @@ $(document).ready(function() {
                                 (KnConfig.officerList || []).forEach(function(off) {
                                     if (off.OfficerRole === r) { off.MundaneId = 0; off.Persona = ''; }
                                 });
+                                if (isSelf) {
+                                    showFeedback('You have vacated ' + r + '. Your access has ended; reloading\u2026', true);
+                                    setTimeout(function() { location.reload(); }, 1800);
+                                    return;
+                                }
                                 showFeedback(r + ' vacated.', true);
                             } else {
                                 btn.disabled    = false;
@@ -4252,19 +6042,25 @@ $(document).ready(function() {
 
             container.appendChild(row);
 
-            // Autocomplete (kingdom-scoped search)
+            // Autocomplete: the kingdom AND its principalities (scope=own walks the
+            // family), matching what Kingdom::SetOfficer accepts. The legacy
+            // Search/Player service filtered on the player's own kingdom only, so a
+            // principality member could never be found here.
             (function(ni, hi, vb) {
                 $(ni).autocomplete({
                     source: function(req, res) {
-                        $.getJSON(SEARCH_URL, { Action: 'Search/Player', type: 'all', search: req.term, kingdom_id: KnConfig.kingdomId, limit: 12 },
+                        $.getJSON(KnConfig.uir + 'KingdomAjax/playersearch/' + KnConfig.kingdomId, { scope: 'own', q: req.term },
                             function(data) {
-                                res($.map(data || [], function(v) { return { label: v.Persona, value: v.MundaneId }; }));
+                                res($.map(data || [], function(v) {
+                                    var where = (v.KAbbr || v.PAbbr) ? ' (' + (v.KAbbr || '') + ':' + (v.PAbbr || '') + ')' : '';
+                                    return { label: v.Persona + where, value: v.MundaneId, persona: v.Persona };
+                                }));
                             }
                         );
                     },
-                    focus:  function(e, ui) { $(ni).val(ui.item.label); return false; },
+                    focus:  function(e, ui) { $(ni).val(ui.item.persona); return false; },
                     select: function(e, ui) {
-                        $(ni).val(ui.item.label);
+                        $(ni).val(ui.item.persona);
                         hi.value          = ui.item.value;
                         vb.style.display  = '';
                         return false;
@@ -4409,13 +6205,16 @@ $(document).ready(function() {
         buildParks();
         overlay.classList.add('kn-open');
         document.body.style.overflow = 'hidden';
+        // Drop any stale "no active links" cache so reopening the Admin modal
+        // (which hosts the Sign-in Link tab) always shows the current state.
+        if (typeof window.knResetSigninLinksCache === 'function') window.knResetSigninLinksCache();
     };
     function knCloseAdminModal() {
         var overlay = gid('kn-admin-overlay');
         if (!overlay) return;
         if (_knPending.size > 0) {
             var names = Array.from(_knPending).map(function(id) { return _knPanelNames[id] || id; });
-            knConfirm('You have unsaved changes in: ' + names.join(', ') + '. Close anyway?', function() {
+            knConfirm('You have unsaved changes in: ' + names.join(', ') + '.\nClose anyway?', function() {
                 _knPending.clear();
                 knCloseAdminModal();
             }, 'Unsaved Changes');
@@ -4537,7 +6336,13 @@ $(document).ready(function() {
 
             var lbl = document.createElement('div');
             lbl.className   = 'kn-admin-config-label';
-            var keyLabels = { 'AwardRecsPublic': 'Award Recommendations Visibility', 'IncludePrincipalityInStatistics': 'Include Principality in Statistics' };
+            var keyLabels = {
+                'AwardRecsPublic': 'Award Recommendations Visibility',
+                'IncludePrincipalityInStatistics': 'Include Principality in Statistics',
+                'CountOnlineAttendance': 'Count Online Attendance',
+                'QualTestReeveEnabled': "Reeve's Test",
+                'QualTestCorporaEnabled': 'Corpora Test'
+            };
             lbl.textContent = keyLabels[cfg.Key] || cfg.Key;
             var keyHints = {
                 'AttendanceWeeklyMinimum': 'Minimum distinct weeks with at least one sign-in in the last 6 months. Leave blank to not require this.',
@@ -4545,6 +6350,7 @@ $(document).ready(function() {
                 'AttendanceCreditMinimum': 'Minimum total credits earned in the last 6 months. Leave blank to not require this.',
                 'MonthlyCreditMaximum':    'Cap on credits counted per calendar month (excess is discarded). Leave blank for no cap.',
                 'IncludePrincipalityInStatistics': 'When looking at statistics, graphs, and reports, include relevant metrics from Principality(ies) such as attendance and player counts.',
+                'CountOnlineAttendance': 'When off, sign-ins marked Online are not counted toward Voting Eligibility for this Kingdom. Class credits, active status, player records, other reports and attendance history are not affected.',
             };
             if (keyHints[cfg.Key]) {
                 var hint = document.createElement('span');
@@ -4602,7 +6408,7 @@ $(document).ready(function() {
                     else optPrivate.selected = true;
                     inp.appendChild(optPublic);
                     inp.appendChild(optPrivate);
-                } else if (cfg.Key === 'IncludePrincipalityInStatistics') {
+                } else if (cfg.Key === 'IncludePrincipalityInStatistics' || cfg.Key === 'CountOnlineAttendance') {
                     inp = document.createElement('input');
                     inp.type = 'checkbox';
                     inp.className = 'kn-admin-config-input';
@@ -4612,6 +6418,43 @@ $(document).ready(function() {
                     Object.defineProperty(inp, 'value', {
                         get: function() { return this.checked ? '1' : '0'; }
                     });
+                } else if (cfg.Key === 'QualTestReeveEnabled' || cfg.Key === 'QualTestCorporaEnabled') {
+                    // Yes/No toggle button
+                    inp = document.createElement('input');
+                    inp.type = 'hidden';
+                    inp.value = String(val) === '1' ? '1' : '0';
+                    inp.className = 'kn-admin-config-input';
+                    inp.dataset.configId = cfg.ConfigurationId;
+                    inputs.appendChild(inp);
+
+                    var wrap = document.createElement('span');
+                    wrap.className = 'kn-toggle-wrap';
+                    var btnYes = document.createElement('button');
+                    btnYes.type = 'button'; btnYes.textContent = 'Yes';
+                    btnYes.className = 'kn-toggle-btn kn-toggle-btn-yes' + (inp.value === '1' ? ' kn-toggle-active' : '');
+                    var btnNo = document.createElement('button');
+                    btnNo.type = 'button'; btnNo.textContent = 'No';
+                    btnNo.className = 'kn-toggle-btn kn-toggle-btn-no' + (inp.value === '0' ? ' kn-toggle-active' : '');
+                    // The value lives on a hidden input, and assigning `.value` in JS fires
+                    // no event — so the panel's dirty-tracker (knWirePendingPanel, which
+                    // listens for bubbling input/change) never saw these toggles and the
+                    // page could be closed on unsaved changes. Emit a real event.
+                    var setToggle = function(on) {
+                        if (inp.value === (on ? '1' : '0')) return;   // no-op re-click isn't a change
+                        inp.value = on ? '1' : '0';
+                        btnYes.classList.toggle('kn-toggle-active', on);
+                        btnNo.classList.toggle('kn-toggle-active', !on);
+                        inp.dispatchEvent(new Event('change', { bubbles: true }));
+                    };
+                    btnYes.addEventListener('click', function() { setToggle(true); });
+                    btnNo.addEventListener('click', function() { setToggle(false); });
+                    wrap.appendChild(btnYes);
+                    wrap.appendChild(btnNo);
+                    inputs.appendChild(wrap);
+                    // skip the default inp append below
+                    row.appendChild(inputs);
+                    container.appendChild(row);
+                    return;
                 } else {
                     inp = document.createElement('input');
                     inp.type  = (cfg.Type === 'color')  ? 'color'
@@ -4667,7 +6510,7 @@ $(document).ready(function() {
             } else {
                 saveRecs(function(ok, err) {
                     btn.disabled = false;
-                    if (ok) feedback('kn-admin-config-feedback', 'Configuration saved!', true);
+                    if (ok) { knClearPending('kn-admin-body-config'); feedback('kn-admin-config-feedback', 'Configuration saved!', true); }
                     else feedback('kn-admin-config-feedback', err, false);
                 });
             }
@@ -4790,6 +6633,34 @@ $(document).ready(function() {
     // Filters the rendered admin-awards table based on the search input's value.
     // O(rows) per keystroke — fine up to a few hundred. Each row carries the
     // pre-lowered haystack on its dataset, set in makeAwardRow().
+    // Duplicate-name guard: soft, override-able warning before saving an award whose
+    // name collides with an existing one (normalized: case- and whitespace-insensitive).
+    function knNormalizeAwardName(s) {
+        return String(s || '').trim().toLowerCase().replace(/\s+/g, ' ');
+    }
+    function knFindAwardNameCollision(name, excludeKawId) {
+        var norm = knNormalizeAwardName(name);
+        if (!norm) return null;
+        var list = (window.KnConfig && KnConfig.adminAwards) || [];
+        var ex = parseInt(excludeKawId || 0, 10);
+        for (var i = 0; i < list.length; i++) {
+            if (ex && parseInt(list[i].KingdomAwardId, 10) === ex) continue;
+            if (knNormalizeAwardName(list[i].KingdomAwardName) === norm) return list[i].KingdomAwardName;
+        }
+        return null;
+    }
+    function knGuardDuplicateName(name, excludeKawId, proceed) {
+        var existing = knFindAwardNameCollision(name, excludeKawId);
+        if (!existing) { proceed(); return; }
+        knConfirm(
+            'It looks like you already have an award called "' + existing + '" in your awards list. ' +
+            'Did you mean to set an alias of it, or create a different award? Duplicate awards can cause ' +
+            'data-integrity issues, so we don\'t recommend saving this. Continue anyway?',
+            proceed,
+            'Possible Duplicate Award'
+        );
+    }
+
     function applyAdminAwardFilter() {
         var inp = gid('kn-admin-award-search');
         if (!inp) return;
@@ -4801,11 +6672,21 @@ $(document).ready(function() {
         if (!tbody) return;
         var rows = tbody.querySelectorAll('tr');
         var visible = 0;
+        var groupVisible = {};
         rows.forEach(function(tr) {
+            if (tr.dataset.groupHeader) return;
             var hay  = tr.dataset.searchHaystack || '';
             var show = !q || hay.indexOf(q) !== -1;
             tr.style.display = show ? '' : 'none';
-            if (show) visible++;
+            if (show) {
+                visible++;
+                var g = tr.dataset.group || '';
+                groupVisible[g] = (groupVisible[g] || 0) + 1;
+            }
+        });
+        rows.forEach(function(tr) {
+            if (!tr.dataset.groupHeader) return;
+            tr.style.display = (groupVisible[tr.dataset.group] > 0) ? '' : 'none';
         });
         if (empty) empty.style.display = (q && visible === 0) ? '' : 'none';
     }
@@ -4825,6 +6706,28 @@ $(document).ready(function() {
         });
     }
 
+    function classifyAdminAward(aw) {
+        var awardId = parseInt(aw.AwardId || 0, 10);
+        var sysName = String(aw.AwardName || '').trim();
+        var knName  = String(aw.KingdomAwardName || '').trim();
+        if (awardId === 94) return 'specific';
+        if (sysName === '')  return 'specific';
+        if (sysName === knName) return 'standard';
+        return 'alias';
+    }
+
+    function makeAwardGroupHeader(label, count, key) {
+        var tr = document.createElement('tr');
+        tr.className = 'kn-admin-award-group';
+        tr.dataset.groupHeader = '1';
+        tr.dataset.group = key;
+        var td = document.createElement('td');
+        td.colSpan = 6;
+        td.textContent = label + ' (' + count + ')';
+        tr.appendChild(td);
+        return tr;
+    }
+
     var awardsBuilt = false;
     function buildAwards() {
         if (awardsBuilt) return;
@@ -4832,8 +6735,27 @@ $(document).ready(function() {
         var tbody = gid('kn-admin-awards-tbody');
         if (!tbody) return;
         tbody.innerHTML = '';
+        var groups = { standard: [], alias: [], specific: [] };
         (KnConfig.adminAwards || []).forEach(function(aw) {
-            tbody.appendChild(makeAwardRow(aw));
+            groups[classifyAdminAward(aw)].push(aw);
+        });
+        var orgName = String(KnConfig.kingdomName || 'Kingdom');
+        [
+            { key: 'standard', label: 'System Standard Awards' },
+            { key: 'alias',    label: 'Aliases of System Awards' },
+            { key: 'specific', label: orgName + ' \u2014 Specific Awards' }
+        ].forEach(function(sec) {
+            var list = groups[sec.key];
+            if (!list.length) return;
+            list.sort(function(a, b) {
+                return String(a.KingdomAwardName || '').localeCompare(String(b.KingdomAwardName || ''));
+            });
+            tbody.appendChild(makeAwardGroupHeader(sec.label, list.length, sec.key));
+            list.forEach(function(aw) {
+                var tr = makeAwardRow(aw);
+                tr.dataset.group = sec.key;
+                tbody.appendChild(tr);
+            });
         });
         wireAwardSearch();
     }
@@ -4908,7 +6830,8 @@ $(document).ready(function() {
         (function(btn, nc, rc, mc, cb, cc, kawId) {
             btn.addEventListener('click', function() {
                 clearFeedback('kn-admin-awards-feedback');
-                btn.disabled = true;
+                knGuardDuplicateName(nc.value.trim(), kawId, function() {
+                    btn.disabled = true;
                 $.post(BASE_URL + 'setaward', {
                     KingdomAwardId:   kawId,
                     KingdomAwardName: nc.value.trim(),
@@ -4928,6 +6851,7 @@ $(document).ready(function() {
                         feedback('kn-admin-awards-feedback', (r && r.error) ? r.error : 'Save failed.', false);
                     }
                 }, 'json').fail(function() { btn.disabled = false; feedback('kn-admin-awards-feedback', 'Request failed.', false); });
+                    });
             });
         })(saveBtn, nameCell.inp, reignCell.inp, monthCell.inp, titleCb, classCell.inp, aw.KingdomAwardId);
 
@@ -5120,6 +7044,7 @@ $(document).ready(function() {
                 if (!awardId) { feedback('kn-admin-awards-feedback', 'Please select a system award.', false); return; }
                 if (!name)    { feedback('kn-admin-awards-feedback', 'Award name is required.', false); return; }
 
+                knGuardDuplicateName(name, 0, function() {
                 saveNewBtn.disabled = true;
                 $.post(BASE_URL + 'setaward', {
                     KingdomAwardId:   0,
@@ -5138,6 +7063,7 @@ $(document).ready(function() {
                         feedback('kn-admin-awards-feedback', (r && r.error) ? r.error : 'Create failed.', false);
                     }
                 }, 'json').fail(function() { saveNewBtn.disabled = false; feedback('kn-admin-awards-feedback', 'Request failed.', false); });
+                });
             });
         }
 
@@ -5171,6 +7097,7 @@ $(document).ready(function() {
 
                 if (!name) { feedback('kn-admin-awards-feedback', 'Award name is required.', false); return; }
 
+                knGuardDuplicateName(name, 0, function() {
                 saveCustomBtn.disabled = true;
                 $.post(BASE_URL + 'setaward', {
                     KingdomAwardId:   0,
@@ -5189,6 +7116,7 @@ $(document).ready(function() {
                         feedback('kn-admin-awards-feedback', (r && r.error) ? r.error : 'Create failed.', false);
                     }
                 }, 'json').fail(function() { saveCustomBtn.disabled = false; feedback('kn-admin-awards-feedback', 'Request failed.', false); });
+                });
             });
         }
     }
@@ -5491,8 +7419,16 @@ $(document).ready(function() {
         wireToggle('kn-admin-hdr-config',  'kn-admin-body-config',  'kn-admin-chev-config');
         wireToggle('kn-admin-hdr-titles',  'kn-admin-body-titles',  'kn-admin-chev-titles');
         wireToggle('kn-admin-hdr-awards',  'kn-admin-body-awards',  'kn-admin-chev-awards');
-        wireToggle('kn-admin-hdr-parks',   'kn-admin-body-parks',   'kn-admin-chev-parks');
-        wireToggle('kn-admin-hdr-ops',     'kn-admin-body-ops',     'kn-admin-chev-ops');
+        wireToggle('kn-admin-hdr-parks',      'kn-admin-body-parks',      'kn-admin-chev-parks');
+        wireToggle('kn-admin-hdr-signinlink', 'kn-admin-body-signinlink', 'kn-admin-chev-signinlink');
+        wireToggle('kn-admin-hdr-ops',        'kn-admin-body-ops',        'kn-admin-chev-ops');
+
+        // Arm the unsaved-changes tracking. These listeners sit on the panel itself and
+        // catch edits by bubbling, so they survive the buildConfig/buildTitles/... rebuilds
+        // that replace the panel's children. Only panels listed in _knPanelNames are wired;
+        // Sign-in Link and Operations are excluded on purpose (their inputs are searches and
+        // one-shot actions, not pending edits, and would raise false "unsaved" prompts).
+        Object.keys(_knPanelNames).forEach(knWirePendingPanel);
 
         wireDetails();
         wirePrinz();
@@ -5534,6 +7470,61 @@ $(document).ready(function() {
 (function() {
     var _confirmCallback = null;
 
+    // ── In-app help ("?" beside a section heading) ────────────────────────────
+    // The body is a docs/*.md guide rendered to HTML by the server, so the help a GMR reads in
+    // the app is literally the same document that lives in the repo. Fetched on demand and
+    // cached per topic — the guide is long and does not change between clicks.
+    var _knHelpCache = {};
+    function knHelpClose() {
+        var o = document.getElementById('kn-help-overlay');
+        if (o) o.classList.remove('kn-open');
+        document.body.style.overflow = '';
+    }
+    function knHelpOpen(doc, title) {
+        var overlay = document.getElementById('kn-help-overlay');
+        var bodyEl  = document.getElementById('kn-help-body');
+        if (!overlay || !bodyEl) return;
+        var titleEl = document.getElementById('kn-help-title');
+        if (titleEl) titleEl.innerHTML = '<i class="fas fa-question-circle" style="margin-right:8px;color:#2b6cb0"></i>' + (title || 'Help');
+        overlay.classList.add('kn-open');
+        document.body.style.overflow = 'hidden';
+        bodyEl.scrollTop = 0;
+
+        if (_knHelpCache[doc]) { bodyEl.innerHTML = _knHelpCache[doc]; return; }
+        bodyEl.innerHTML = '<div style="text-align:center;padding:32px;color:#718096"><i class="fas fa-spinner fa-spin"></i> Loading&hellip;</div>';
+        // KnConfig.uir is the UI root; BASE_URL is Kingdom-scoped (KingdomAjax/kingdom/<id>/)
+        // and would not reach this controller.
+        $.post(KnConfig.uir + 'QualTestAjax/help', { Doc: doc }, function(r) {
+            if (r && r.status === 0) {
+                _knHelpCache[doc] = r.html;
+                bodyEl.innerHTML  = r.html;
+                bodyEl.scrollTop  = 0;
+            } else {
+                bodyEl.innerHTML = '<div style="padding:24px;color:#c53030">'
+                    + ((r && r.error) ? r.error : 'Could not load help.') + '</div>';
+            }
+        }, 'json').fail(function() {
+            bodyEl.innerHTML = '<div style="padding:24px;color:#c53030">Could not load help.</div>';
+        });
+    }
+    $(document).ready(function() {
+        document.querySelectorAll('.kn-help-btn').forEach(function(b) {
+            b.addEventListener('click', function(e) {
+                e.preventDefault();
+                e.stopPropagation();
+                knHelpOpen(b.dataset.doc, b.getAttribute('title'));
+            });
+        });
+        var hc = document.getElementById('kn-help-close-btn');
+        if (hc) hc.addEventListener('click', knHelpClose);
+        var ho = document.getElementById('kn-help-overlay');
+        if (ho) ho.addEventListener('click', function(e) { if (e.target === ho) knHelpClose(); });
+        document.addEventListener('keydown', function(e) {
+            var o = document.getElementById('kn-help-overlay');
+            if (e.key === 'Escape' && o && o.classList.contains('kn-open')) knHelpClose();
+        });
+    });
+
     window.knConfirm = function(message, onConfirm, title) {
         var overlay = document.getElementById('kn-confirm-overlay');
         if (!overlay) { if (confirm(message)) onConfirm(); return; }
@@ -5561,6 +7552,76 @@ $(document).ready(function() {
         if (close)  close.addEventListener('click',  knCloseConfirm);
         if (over)   over.addEventListener('click',   function(e) { if (e.target === this) knCloseConfirm(); });
     });
+})();
+
+// ── Shared: bannerConfirm — self-injecting confirm modal for banner removes ──
+// Works on any page (pk/kn/pn/un/ev) without requiring template-side overlay markup.
+// Uses .banner-confirm-overlay class (defined in revised.css) and supports dark mode.
+window.bannerConfirm = (function() {
+    var overlay = null;
+    var msgEl = null;
+    var titleEl = null;
+    var okBtn = null;
+    var cancelBtn = null;
+    var currentCb = null;
+    var keyHandler = null;
+
+    function ensureDom() {
+        if (overlay) return;
+        overlay = document.createElement('div');
+        overlay.className = 'banner-confirm-overlay';
+        overlay.setAttribute('role', 'dialog');
+        overlay.setAttribute('aria-modal', 'true');
+        overlay.innerHTML =
+            '<div class="banner-confirm-modal">' +
+                '<h3 class="banner-confirm-title"></h3>' +
+                '<p class="banner-confirm-message"></p>' +
+                '<div class="banner-confirm-actions">' +
+                    '<button type="button" class="banner-confirm-cancel">Cancel</button>' +
+                    '<button type="button" class="banner-confirm-ok">Remove</button>' +
+                '</div>' +
+            '</div>';
+        document.body.appendChild(overlay);
+        titleEl    = overlay.querySelector('.banner-confirm-title');
+        msgEl      = overlay.querySelector('.banner-confirm-message');
+        okBtn      = overlay.querySelector('.banner-confirm-ok');
+        cancelBtn  = overlay.querySelector('.banner-confirm-cancel');
+
+        okBtn.addEventListener('click', function() {
+            var cb = currentCb;
+            close();
+            if (cb) cb();
+        });
+        cancelBtn.addEventListener('click', close);
+        overlay.addEventListener('click', function(e) { if (e.target === overlay) close(); });
+    }
+
+    function close() {
+        if (!overlay) return;
+        overlay.classList.remove('open');
+        document.body.style.overflow = '';
+        currentCb = null;
+        if (keyHandler) {
+            document.removeEventListener('keydown', keyHandler);
+            keyHandler = null;
+        }
+    }
+
+    return function(title, message, onConfirm, okLabel) {
+        ensureDom();
+        titleEl.textContent = title || 'Confirm';
+        msgEl.textContent   = message || '';
+        okBtn.textContent   = okLabel || 'Remove';
+        currentCb = onConfirm;
+        overlay.classList.add('open');
+        document.body.style.overflow = 'hidden';
+        keyHandler = function(e) {
+            if (e.key === 'Escape' || e.keyCode === 27) close();
+        };
+        document.addEventListener('keydown', keyHandler);
+        // Focus cancel by default for safety on destructive action
+        setTimeout(function() { if (cancelBtn) cancelBtn.focus(); }, 0);
+    };
 })();
 
 // ---- Kingdom heraldry modal ----
@@ -5595,7 +7656,10 @@ $(document).ready(function() {
 
     window.knDoRemoveHeraldry = function() {
         fetch(REMOVE_URL, { method: 'POST' })
-            .then(function(r) { return r.json(); })
+            .then(function(r) {
+                if (!r.ok) throw new Error('HTTP ' + r.status);
+                return r.json();
+            })
             .then(function(r) {
                 if (r && r.status === 0) {
                 } else {
@@ -5697,7 +7761,7 @@ var pkCalEvents;
 if (typeof PkConfig !== 'undefined') { pkCalEvents = PkConfig.calEvents; }
 var pkCalParkDays = [];
 if (typeof PkConfig !== 'undefined' && PkConfig.calParkDays) { pkCalParkDays = PkConfig.calParkDays; }
-var pkFilters   = { 'event': true, 'park-day': false };
+var pkFilters   = { 'event': true, 'calendar-item': true, 'park-day': false };
 var pkCalLoaded = false;
 var pkCalendar  = null;
 
@@ -5751,14 +7815,17 @@ function pkRenderCalendar() {
         height: 'auto',
         events: function(fetchInfo, successCallback) {
             var combined = [];
-            if (pkFilters['event']) {
-                pkCalEvents.forEach(function(e) {
-                    var ev = { title: e.title, start: e.start, color: e.color };
-                    if (e.url) ev.url = e.url;
-                    if (e.end) ev.end = e.end;
-                    combined.push(ev);
-                });
-            }
+            pkCalEvents.forEach(function(e) {
+                var isCi = (e.type === 'calendar-item');
+                if (isCi  && !pkFilters['calendar-item']) return;
+                if (!isCi && !pkFilters['event'])         return;
+                var ev = { title: e.title, start: e.start, color: e.color };
+                if (e.url)    ev.url    = e.url;
+                if (e.end)    ev.end    = e.end;
+                if (e.allDay !== undefined) ev.allDay = e.allDay;
+                if (e.extendedProps) ev.extendedProps = e.extendedProps;
+                combined.push(ev);
+            });
             if (pkFilters['park-day']) {
                 pkCalParkDays.forEach(function(e) {
                     combined.push({ title: e.title, start: e.start, color: e.color });
@@ -5768,6 +7835,9 @@ function pkRenderCalendar() {
         },
         eventClick: function(info) {
             info.jsEvent.preventDefault();
+            var xp = info.event.extendedProps || {};
+            if (xp.calendarItemId) { pkShowCalendarItemOverlay(xp.calendarItemId); return; }
+            if (xp.eventId) { window.evpvOpen(xp.eventId, xp.detailId || 0); return; }
             if (info.event.url) window.location.href = info.event.url;
         },
         dayCellDidMount: function(info) {
@@ -5798,6 +7868,7 @@ function pkToggleFilter(btn, type) {
     var isOn = pkFilters[type];
     $(btn).toggleClass('pk-filter-on', isOn);
     $('#pk-events-table').find('tr[data-type="' + type + '"]').css('display', isOn ? '' : 'none');
+    pkPaginate($('#pk-events-table'), 1);
     if (pkCalendar) pkCalendar.refetchEvents();
 }
 
@@ -5875,6 +7946,11 @@ function pkActivateTab(tab) {
     if (tab === 'events' && pkCalendar) {
         pkCalendar.updateSize();
     }
+    // scrollX-enabled DataTables measure 0-width columns while their panel is hidden;
+    // recompute now that the recommendations panel is visible.
+    if (tab === 'recommendations' && window.pkRecDT) {
+        window.pkRecDT.columns.adjust();
+    }
 }
 
 // ---- Pagination helpers ----
@@ -5913,11 +7989,15 @@ function pkRenderPagination($table, current, total, containerId) {
 
 function pkPaginate($table, page) {
     var perPage = 10;
-    var $rows = $table.find('tbody tr');
-    var total = Math.ceil($rows.length / perPage);
-    if (total <= 1) return;
-    $rows.hide();
-    $rows.slice((page-1)*perPage, page*perPage).show();
+    // Paging hides rows with a class and the type filters with inline display,
+    // so a page turn neither reveals a filtered-out row nor counts it.
+    var $rows = $table.find('tbody tr').removeClass('pk-page-hidden')
+        .filter(function() { return $(this).css('display') !== 'none'; });
+    var total = Math.max(1, Math.ceil($rows.length / perPage));
+    page = Math.max(1, Math.min(page, total));
+    $rows.each(function(i) {
+        $(this).toggleClass('pk-page-hidden', i < (page - 1) * perPage || i >= page * perPage);
+    });
     var containerId = $table.attr('id') + '-pages';
     pkRenderPagination($table, page, total, containerId);
     $table.data('pk-page', page);
@@ -6077,8 +8157,17 @@ $(document).ready(function() {
             });
             $root.find('.pk-year-section').each(function() {
                 if (!filtering) { $(this).show(); return; }
-                var hasVisible =
-                    $(this).find('.pk-player-card:visible, .pk-year-table tbody tr:visible').length > 0;
+                // Count matches by each card's/row's OWN display state, not jQuery's
+                // :visible. :visible is false for anything inside a hidden ancestor,
+                // so once this section had been hidden for a query with no matches
+                // ("Macrus"), the cards un-hidden by the next keystroke still read as
+                // invisible, the section stayed hidden, and no later query could bring
+                // it back until the box was emptied. (Reported 2026-10-26, park 277.)
+                // Same reason not to rely on :visible with content-visibility:auto,
+                // which gives off-screen children no boxes either.
+                var hasVisible = $(this).find('.pk-player-card, .pk-year-table tbody tr').filter(function() {
+                    return this.style.display !== 'none';
+                }).length > 0;
                 $(this).toggle(hasVisible);
                 if (hasVisible) this.open = true;
             });
@@ -6168,21 +8257,28 @@ $(document).ready(function() {
     var currentType = 'awards';
     var givenByTimer, givenAtTimer, playerTimer;
     var pkPlayerRanks = {};
+    var pkGrantRank = null; // { awardId, rank } while the modal was opened from a rec
 
     function gid(id) { return document.getElementById(id); }
 
     function pkFixedAcPosition(inputEl, dropdownEl) {
-        var rect = inputEl.getBoundingClientRect();
-        dropdownEl.style.top   = (rect.bottom + 2) + 'px';
-        dropdownEl.style.left  = rect.left + 'px';
-        dropdownEl.style.width = rect.width + 'px';
+        tnPositionAcFixed(inputEl, dropdownEl);
+    }
+
+    // "Where given" is required -- see knHasGivenAt() for why. The field defaults to
+    // this park (pkOpenAwardModal), the scope CanManagePark already authorised, but
+    // typing over it clears the ids, so the check has to be live.
+    function pkHasGivenAt() {
+        return (parseInt(gid('pk-award-park-id').value, 10) > 0)
+            || (parseInt(gid('pk-award-kingdom-id').value, 10) > 0);
     }
 
     function checkRequired() {
         var ok = !!gid('pk-award-player-id').value
               && !!gid('pk-award-select').value
               && !!gid('pk-award-givenby-id').value
-              && !!gid('pk-award-date').value;
+              && !!gid('pk-award-date').value
+              && pkHasGivenAt();
         gid('pk-award-save-new').disabled  = !ok;
         gid('pk-award-save-same').disabled = !ok;
     }
@@ -6241,11 +8337,20 @@ $(document).ready(function() {
         row.style.display = '';
         var baseAwardId = parseInt(opt.getAttribute('data-award-id')) || 0;
         var hint = gid('pk-rank-hint');
-        if (hint) hint.textContent = '— Select a rank of the award to recommend. Green ranks have already been awarded. You can suggest a rank higher than their next if you believe they have achieved it.';
+        if (hint) hint.textContent = '— Select the rank that was given. Green ranks have already been awarded.';
         var maxRank   = /zodiac/i.test(opt.textContent) ? 12 : 10;
-        var held      = pkPlayerRanks[baseAwardId] || 0;
+        var held      = tnHeldRank(pkPlayerRanks, opt, baseAwardId);
+        // Informational only: never changes the suggested rank above.
+        tnSiblingLadderNote(wrap, pkPlayerRanks, opt.value, 'pk-add');
         var suggested = Math.min(held + 1, maxRank);
+        // Opened from a rec: the rec's rank is what is being granted, not the
+        // player's next rank. Re-applied on every rebuild because the player's
+        // ranks arrive async and rebuild the pills after the rec prefill ran.
+        if (pkGrantRank && String(pkGrantRank.awardId) === String(awardId)) {
+            suggested = Math.min(pkGrantRank.rank, maxRank);
+        }
         wrap.dataset.rankHeld = held;
+        tnTopRankHint(hint, held, maxRank, 'grant');
         for (var r = 1; r <= maxRank; r++) {
             var pill = document.createElement('button');
             pill.type      = 'button';
@@ -6297,14 +8402,15 @@ $(document).ready(function() {
         if (term.length < 2) { gid('pk-award-player-results').classList.remove('pk-ac-open'); return; }
         clearTimeout(playerTimer);
         playerTimer = setTimeout(function() {
-            var url = UIR_JS + 'ParkAjax/park/' + PARK_ID + '/playersearch&scope=all&prioritize=1&include_inactive=1&q=' + encodeURIComponent(term);
+            var url = UIR_JS + 'ParkAjax/park/' + PARK_ID + '/playersearch&scope=all&prioritize=1&include_inactive=1&include_legend=1&q=' + encodeURIComponent(term);
             fetch(url).then(function(r) { return r.json(); }).then(function(data) {
                 var el = gid('pk-award-player-results');
                 el.innerHTML = (data && data.length)
                     ? data.map(function(p) {
                         return '<div class="pk-ac-item" tabindex="-1" data-id="' + p.MundaneId + '" data-name="' + encodeURIComponent(p.Persona) + '">'
                             + escHtml(p.Persona) + ' <span style="color:#a0aec0;font-size:11px">(' + escHtml(p.KAbbr||'') + ':' + escHtml(p.PAbbr||'') + ')</span>'
-                            + (p.Active === 0 ? ' <span style="color:#c53030;font-size:10px;font-weight:600">(Inactive)</span>' : '') + '</div>';
+                            + (p.Legend ? ' <span class="legend-pill">Legend</span>' : '')
+                            + (p.Active === 0 && !p.Legend ? ' <span style="color:#c53030;font-size:10px;font-weight:600">(Inactive)</span>' : '') + '</div>';
                     }).join('')
                     : '<div class="pk-ac-item" style="color:#a0aec0;cursor:default">No players found</div>';
                 pkFixedAcPosition(gid('pk-award-player-text'), el);
@@ -6352,15 +8458,16 @@ $(document).ready(function() {
         if (term.length < 2) { gid('pk-award-givenby-results').classList.remove('pk-ac-open'); return; }
         clearTimeout(givenByTimer);
         givenByTimer = setTimeout(function() {
-            var url = UIR_JS + 'ParkAjax/park/' + PkConfig.parkId + '/playersearch&scope=all&prioritize=1&include_inactive=1&include_suspended=1&q=' + encodeURIComponent(term);
+            var url = UIR_JS + 'ParkAjax/park/' + PkConfig.parkId + '/playersearch&scope=all&prioritize=1&include_inactive=1&include_suspended=1&include_legend=1&q=' + encodeURIComponent(term);
             fetch(url).then(function(r) { return r.json(); }).then(function(data) {
                 var el = gid('pk-award-givenby-results');
                 el.innerHTML = (data && data.length)
                     ? data.map(function(p) {
                         return '<div class="pk-ac-item" tabindex="-1" data-id="' + p.MundaneId + '" data-name="' + encodeURIComponent(p.Persona) + '">'
                             + escHtml(p.Persona) + ' <span style="color:#a0aec0;font-size:11px">(' + escHtml(p.KAbbr||'') + ':' + escHtml(p.PAbbr||'') + ')</span>'
-                            + (p.Active === 0 ? ' <span style="color:#c53030;font-size:10px;font-weight:600">(Inactive)</span>' : '')
-                            + (p.Suspended   ? ' <span style="color:#c53030;font-size:10px;font-weight:600">(Banned)</span>'   : '') + '</div>';
+                            + (p.Legend ? ' <span class="legend-pill">Legend</span>' : '')
+                            + (p.Active === 0 && !p.Legend ? ' <span style="color:#c53030;font-size:10px;font-weight:600">(Inactive)</span>' : '')
+                            + (p.Suspended && !p.Legend ? ' <span style="color:#c53030;font-size:10px;font-weight:600">(Banned)</span>'   : '') + '</div>';
                     }).join('')
                     : '<div class="pk-ac-item" style="color:#a0aec0;cursor:default">No results</div>';
                 pkFixedAcPosition(gid('pk-award-givenby-text'), el);
@@ -6378,15 +8485,24 @@ $(document).ready(function() {
     });
 
     // Given At — location search
+    // Changing the date changes which events match, so search again -- but only
+    // while nothing is picked, or the input handler would clear the choice.
+    if (gid('pk-award-date')) gid('pk-award-date').addEventListener('change', function() {
+        var t = gid('pk-award-givenat-text');
+        if (t && t.value.trim().length >= 2 && !pkHasGivenAt()) t.dispatchEvent(new Event('input'));
+    });
     gid('pk-award-givenat-text').addEventListener('input', function() {
         var term = this.value.trim();
-        if (term.length < 2) { gid('pk-award-givenat-results').classList.remove('pk-ac-open'); return; }
         clearTimeout(givenAtTimer);
         gid('pk-award-park-id').value    = '0';
         gid('pk-award-kingdom-id').value = '0';
         gid('pk-award-event-id').value   = '0';
+        checkRequired();
+        if (term.length < 2) { gid('pk-award-givenat-results').classList.remove('pk-ac-open'); return; }
         givenAtTimer = setTimeout(function() {
-            var today = new Date().toISOString().slice(0, 10);
+            // Events are matched on the AWARD's date, not today's: an award is usually
+            // entered after the event has ended. Blank date falls back to local today.
+            var today = (gid('pk-award-date') && gid('pk-award-date').value) || new Date().toLocaleDateString('en-CA');
             var url = SEARCH_URL + '?Action=Search%2FLocation&name=' + encodeURIComponent(term) + '&date=' + today + '&limit=6';
             fetch(url).then(function(r) { return r.json(); }).then(function(data) {
                 var el = gid('pk-award-givenat-results');
@@ -6408,6 +8524,7 @@ $(document).ready(function() {
         gid('pk-award-park-id').value         = item.dataset.pid || '0';
         gid('pk-award-kingdom-id').value      = item.dataset.kid || '0';
         gid('pk-award-event-id').value        = item.dataset.eid || '0';
+        checkRequired();
         this.classList.remove('pk-ac-open');
     });
 
@@ -6431,13 +8548,16 @@ $(document).ready(function() {
     window.pkOpenAwardModal = function() {
         var today = new Date();
         pkPlayerRanks = {};
+        pkGrantRank = null;
         gid('pk-award-error').style.display      = 'none';
         gid('pk-award-error').textContent        = '';
         gid('pk-award-success').style.display    = 'none';
+        orkSetAwardCourtNote(gid('pk-award-court-note'), '', 0);
         gid('pk-award-player-text').value        = '';
         gid('pk-award-player-id').value          = '';
         gid('pk-award-player-results').classList.remove('pk-ac-open');
         gid('pk-award-note').value               = '';
+        if (window.orkMonarchyOnlyNoteHint) orkMonarchyOnlyNoteHint(gid('pk-award-note'), false);
         gid('pk-award-char-count').textContent   = '400 characters remaining';
         gid('pk-award-char-count').classList.remove('pk-char-warn');
         gid('pk-award-givenby-text').value       = '';
@@ -6467,7 +8587,25 @@ $(document).ready(function() {
         gid('pk-award-overlay').classList.remove('pk-open');
         document.body.style.overflow = '';
         pkActiveRecId = null;
+        // The print run belongs to one sitting of the modal.
+        pkPrintIds = [];
+        orkSetAwardPrintLink(gid('pk-award-print-link'), null);
+        orkSetAwardPrintRun(gid('pk-award-print-run'), UIR_JS, [], 0);
     };
+
+    // Scrollery print-after-grant: awards ids of every printable award saved while
+    // the modal has been open, oldest first, and the print-tab size the server sent.
+    var pkPrintIds   = [];
+    var pkPrintChunk = 0;
+    function pkNotePrintable(info) {
+        if (info.printable && info.awardsId) {
+            pkPrintIds.push(info.awardsId);
+            if (info.printChunk) pkPrintChunk = info.printChunk;
+        }
+        orkSetAwardPrintLink(gid('pk-award-print-link'),
+            (info.printable && info.awardsId) ? orkScrollPrintUrl(UIR_JS, info.awardsId) : null);
+        orkSetAwardPrintRun(gid('pk-award-print-run'), UIR_JS, pkPrintIds, pkPrintChunk);
+    }
 
     // Track the recommendation that triggered the current award modal open
     var pkActiveRecId = null;
@@ -6489,18 +8627,17 @@ $(document).ready(function() {
                     if (curAward) buildRankPills(curAward);
                 }).catch(function(err) { if (err.name !== 'AbortError') console.warn('[revised.js] fetch failed:', err); });
         }
+        var recRank = parseInt(rec.Rank, 10) || 0;
+        pkGrantRank = (rec.KingdomAwardId && recRank > 0) ? { awardId: rec.KingdomAwardId, rank: recRank } : null;
         if (rec.KingdomAwardId) {
             var sel = gid('pk-award-select');
             sel.value = String(rec.KingdomAwardId);
             sel.dispatchEvent(new Event('change'));
         }
-        if (rec.Rank) {
-            setTimeout(function() {
-                var pill = document.querySelector('#pk-rank-pills .pk-rank-pill[data-rank="' + rec.Rank + '"]');
-                if (pill) pill.click();
-            }, 0);
-        }
-        if (rec.Reason) {
+        // Monarchy Only: the reason is officer-only and never becomes the public note.
+        var recMo = (parseInt(rec.MonarchyOnlyLevel, 10) || 0) !== 0;
+        if (window.orkMonarchyOnlyNoteHint) orkMonarchyOnlyNoteHint(gid('pk-award-note'), recMo);
+        if (rec.Reason && !recMo) {
             var noteEl = gid('pk-award-note');
             noteEl.value = rec.Reason;
             var rem = AWARD_NOTE_MAX_CHARS - rec.Reason.length;
@@ -6511,19 +8648,33 @@ $(document).ready(function() {
         pkActiveRecId = rec.RecommendationsId || null;
     };
 
+    // The rec outcome of the last save, read from Admin/player addaward's headers
+    // (pkDoSave). The server closes the rec as GRANTED itself, and only when the
+    // award just saved backs it; the client never claims a grant.
+    var pkLastRecResult = null;
+
+    // Runs only after the award from "Give from rec" saved. Nothing is posted: the
+    // save already closed the rec (or left it open, with the reason in the header).
     function pkAutoDismissRec() {
         var id = pkActiveRecId;
+        var res = pkLastRecResult;
         pkActiveRecId = null;
+        pkGrantRank = null;
+        pkLastRecResult = null;
         if (!id) return;
         var row = document.querySelector('#pk-recs-tbody .pk-rec-row[data-rec-id="' + id + '"]');
-        var fd = new FormData();
-        fd.append('RecommendationsId', id);
-        fetch(PkConfig.uir + 'ParkAjax/park/' + PkConfig.parkId + '/dismissrecommendation', { method: 'POST', body: fd })
-            .then(function(r) { return r.json(); })
-            .then(function(d) {
-                if (d.status === 0 && row) { row.classList.add('pk-rec-dismissed'); setTimeout(function() { row.remove(); }, 600); }
-            })
-            .catch(function(err) { if (err.name !== 'AbortError') console.warn('[revised.js] autoDismissRec failed:', err); });
+        if (res && res.closed) {
+            if (row) { row.classList.add('pk-rec-dismissed'); setTimeout(function() { row.remove(); }, 600); }
+            return;
+        }
+        if (res && res.error) {
+            // Inline, after the save callbacks have reset the modal (no native dialog).
+            var msg = 'Award saved. The recommendation was left open: ' + res.error + '.';
+            setTimeout(function() {
+                var errEl = gid('pk-award-error');
+                if (errEl) { errEl.textContent = msg; errEl.style.display = 'block'; }
+            }, 0);
+        }
     }
 
     // Recommendations tab: grant + dismiss
@@ -6537,11 +8688,11 @@ $(document).ready(function() {
         if (dimBtn && dimBtn.closest('#pk-tab-recommendations')) {
             if (!dimBtn.dataset.confirm) {
                 dimBtn.dataset.confirm = '1';
-                dimBtn.textContent = 'Confirm Delete?';
+                dimBtn.textContent = 'Confirm Dismiss?';
                 dimBtn.classList.add('pk-rec-dismiss-confirm');
                 dimBtn._confirmTimer = setTimeout(function() {
                     dimBtn.dataset.confirm = '';
-                    dimBtn.textContent = 'Delete';
+                    dimBtn.textContent = 'Dismiss';
                     dimBtn.classList.remove('pk-rec-dismiss-confirm');
                 }, 3000);
                 return;
@@ -6558,11 +8709,40 @@ $(document).ready(function() {
                     if (d.status === 0) {
                         if (row) { row.classList.add('pk-rec-dismissed'); setTimeout(function() { row.remove(); }, 600); }
                     } else {
-                        alert(d.error || 'Failed to delete recommendation.');
+                        alert(d.error || 'Failed to dismiss recommendation.');
                     }
                 })
                 .catch(function() { alert('Network error.'); });
         }
+    });
+
+    // Recommendations tab: snooze / unsnooze
+    document.addEventListener('click', function(e) {
+        var snoozeBtn = e.target.closest ? e.target.closest('.pk-rec-snooze-btn') : null;
+        if (!snoozeBtn || !snoozeBtn.closest('#pk-tab-recommendations')) return;
+        var recId     = snoozeBtn.getAttribute('data-rec-id');
+        var isSnoozed = snoozeBtn.getAttribute('data-snoozed') === '1';
+        var row       = snoozeBtn.closest('.pk-rec-row');
+        var action    = isSnoozed ? 'unsnoozerecommendation' : 'snoozerecommendation';
+        var fd = new FormData();
+        fd.append('RecommendationsId', recId);
+        snoozeBtn.disabled = true;
+        fetch(PkConfig.uir + 'ParkAjax/park/' + PkConfig.parkId + '/' + action, { method: 'POST', body: fd })
+            .then(function(r) { return r.json(); })
+            .then(function(d) {
+                if (d.status === 0) {
+                    var nowSnoozed = !isSnoozed;
+                    snoozeBtn.setAttribute('data-snoozed', nowSnoozed ? '1' : '0');
+                    if (row) row.setAttribute('data-snoozed', nowSnoozed ? '1' : '0');
+                    snoozeBtn.querySelector('i').className = 'fas ' + (nowSnoozed ? 'fa-bell' : 'fa-bell-slash');
+                    snoozeBtn.lastChild.textContent = ' ' + (nowSnoozed ? 'Unsnooze' : 'Snooze');
+                    if (row) row.style.display = 'none';
+                } else {
+                    alert(d.error || 'Failed to update snooze state.');
+                }
+            })
+            .catch(function() { alert('Network error.'); })
+            .finally(function() { snoozeBtn.disabled = false; });
     });
 
     gid('pk-award-close-btn').addEventListener('click', pkCloseAwardModal);
@@ -6594,6 +8774,7 @@ $(document).ready(function() {
         gid('pk-award-rank-row').style.display   = 'none';
         gid('pk-rank-pills').innerHTML           = '';
         gid('pk-award-note').value               = '';
+        if (window.orkMonarchyOnlyNoteHint) orkMonarchyOnlyNoteHint(gid('pk-award-note'), false);
         gid('pk-award-char-count').textContent   = '400 characters remaining';
         gid('pk-award-char-count').classList.remove('pk-char-warn');
         gid('pk-award-info-line').innerHTML      = '';
@@ -6615,6 +8796,11 @@ $(document).ready(function() {
         if (!awardId)  { errEl.textContent = 'Please select an award.';             errEl.style.display = 'block'; return; }
         if (!giverId)  { errEl.textContent = 'Please select who gave this award.';  errEl.style.display = 'block'; return; }
         if (!date)     { errEl.textContent = 'Please enter the award date.';        errEl.style.display = 'block'; return; }
+        if (!pkHasGivenAt()) {
+            errEl.textContent = 'Please choose where this award was given, from the list.';
+            errEl.style.display = 'block';
+            return;
+        }
 
         var fd = new FormData();
         fd.append('KingdomAwardId', awardId);
@@ -6624,6 +8810,7 @@ $(document).ready(function() {
         fd.append('KingdomId',      gid('pk-award-kingdom-id').value || '0');
         fd.append('EventId',        gid('pk-award-event-id').value   || '0');
         fd.append('Note',           gid('pk-award-note').value       || '');
+        if (pkActiveRecId) fd.append('RecommendationsId', String(pkActiveRecId));
         var rank = gid('pk-award-rank-val').value;
         if (rank) fd.append('Rank', rank);
         var customName = gid('pk-award-custom-name') ? gid('pk-award-custom-name').value.trim() : '';
@@ -6638,11 +8825,28 @@ $(document).ready(function() {
         btnNew.innerHTML  = '<i class="fas fa-spinner fa-spin"></i>';
         btnSame.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
 
+        var who = gid('pk-award-player-text').value.trim();
+        orkSetAwardCourtNote(gid('pk-award-court-note'), '', 0);
+
         var saveUrl = UIR_JS + 'Admin/player/' + playerId + '/addaward';
         fetch(saveUrl, { method: 'POST', body: fd })
             .then(function(resp) {
                 if (!resp.ok) throw new Error('Server returned ' + resp.status);
+                if (window.orkMonarchyOnlyCheckWithheld) orkMonarchyOnlyCheckWithheld(resp);
+                // Admin/player answers with a whole rendered admin page, so there is no
+                // body worth parsing -- a server-side refusal used to be reported here as
+                // a successful grant. Controller_Admin::reject_award_grant() echoes the
+                // message in a header for exactly this.
+                var refused = resp.headers.get('X-Award-Error');
+                if (refused) throw new Error(refused);
+                var recClosed = resp.headers.get('X-Ork-Rec-Closed');
+                pkLastRecResult = recClosed === null ? null
+                    : { closed: recClosed === '1', error: resp.headers.get('X-Ork-Rec-Error') || '' };
+                var info = orkAwardGrantHeaders(resp);
+                pkNotePrintable(info);
                 onSuccess();
+                // Named: "Add + New Player" has already cleared the player by now.
+                orkSetAwardCourtNote(gid('pk-award-court-note'), who, info.courtLines);
             })
             .catch(function(err) {
                 errEl.textContent = 'Save failed: ' + err.message;
@@ -6730,9 +8934,12 @@ $(document).ready(function() {
         var hint = gid('pk-rec-rank-hint');
         if (hint) hint.textContent = '— Select a rank of the award to recommend. Green ranks have already been awarded. You can suggest a rank higher than their next if you believe they have achieved it.';
         var maxRank  = /zodiac/i.test(opt.textContent) ? 12 : 10;
-        var held     = pkRecRanks[baseAwardId] || 0;
+        var held     = tnHeldRank(pkRecRanks, opt, baseAwardId);
+        // Informational only: never changes the suggested rank above.
+        tnSiblingLadderNote(wrap, pkRecRanks, opt.value, 'pk-rec');
         var suggested = Math.min(held + 1, maxRank);
         wrap.dataset.rankHeld = held;
+        tnTopRankHint(hint, held, maxRank, 'recommend');
         for (var r = 1; r <= maxRank; r++) {
             var pill = document.createElement('button');
             pill.type = 'button';
@@ -6765,8 +8972,16 @@ $(document).ready(function() {
     }
 
     // Player search
+    // Monarchy Only eligibility follows the PICKED recipient (this search is
+    // kingdom-wide, so the recipient need not be of this park).
+    function pkMoRecheck(recipientId) {
+        if (window.orkMonarchyOnlyRecheck) {
+            window.orkMonarchyOnlyRecheck(gid('pk-rec-monarchy'), UIR_JS + 'ParkAjax/park/' + PkConfig.parkId + '/monarchyonlyeligible', recipientId);
+        }
+    }
     gid('pk-rec-player-text').addEventListener('input', function() {
         gid('pk-rec-player-id').value = '';
+        pkMoRecheck(0);
         checkRequired();
         var term = this.value.trim();
         clearTimeout(playerTimer);
@@ -6792,6 +9007,7 @@ $(document).ready(function() {
         gid('pk-rec-player-text').value = decodeURIComponent(item.dataset.name);
         gid('pk-rec-player-id').value   = item.dataset.id;
         this.classList.remove('pk-ac-open');
+        pkMoRecheck(item.dataset.id);
         pkRecRanks = {};
         fetch(UIR_JS + 'PlayerAjax/player/' + item.dataset.id + '/awardranks')
             .then(function(r) { return r.json(); })
@@ -6822,6 +9038,9 @@ $(document).ready(function() {
         gid('pk-rec-rank-pills').innerHTML  = '';
         gid('pk-rec-reason').value          = '';
         gid('pk-rec-char-count').textContent = '400 characters remaining';
+        var pkAnonEl = gid('pk-rec-anon'); if (pkAnonEl) pkAnonEl.checked = false;
+        var pkMoEl = gid('pk-rec-monarchy'); if (pkMoEl) pkMoEl.checked = false;
+        pkMoRecheck(0);
         pkRecRanks = {};
         checkRequired();
         gid('pk-rec-overlay').classList.add('pk-open');
@@ -6831,6 +9050,10 @@ $(document).ready(function() {
     function pkCloseRecModal() {
         gid('pk-rec-overlay').classList.remove('pk-open');
         document.body.style.overflow = '';
+        var warnEl = gid('pk-rec-warn');
+        if (warnEl) warnEl.style.display = 'none';
+        var submitBtn = gid('pk-rec-submit');
+        if (submitBtn) { submitBtn.dataset.confirmed = ''; submitBtn.innerHTML = '<i class="fas fa-paper-plane"></i> Submit Recommendation'; }
     }
 
     gid('pk-rec-close-btn').addEventListener('click', pkCloseRecModal);
@@ -6839,64 +9062,200 @@ $(document).ready(function() {
 
     gid('pk-rec-submit').addEventListener('click', function() {
         var errEl   = gid('pk-rec-error');
+        var warnEl  = gid('pk-rec-warn');
         var btn     = this;
         errEl.style.display = 'none';
-        var fd = new FormData();
-        fd.append('MundaneId',      gid('pk-rec-player-id').value);
-        fd.append('KingdomAwardId', gid('pk-rec-award-select').value);
-        fd.append('Reason',         gid('pk-rec-reason').value.trim());
-        var rank = gid('pk-rec-rank-val').value;
-        if (rank) fd.append('Rank', rank);
-        btn.disabled = true;
-        btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
-        fetch(UIR_JS + 'ParkAjax/park/' + PARK_ID + '/addrecommendation', { method: 'POST', body: fd })
+
+        var mundaneId = gid('pk-rec-player-id').value;
+        var awardId   = gid('pk-rec-award-select').value;
+        var rank      = gid('pk-rec-rank-val').value;
+
+        var doSubmit = function() {
+            var fd = new FormData();
+            fd.append('MundaneId',      mundaneId);
+            fd.append('KingdomAwardId', awardId);
+            fd.append('Reason',         gid('pk-rec-reason').value.trim());
+            if (rank) fd.append('Rank', rank);
+            var anonEl = gid('pk-rec-anon');
+            if (anonEl && anonEl.checked) fd.append('Anonymous', 1);
+            var moEl = gid('pk-rec-monarchy'); if (moEl && moEl.checked) fd.append('MonarchyOnly', '1');
+            btn.disabled = true;
+            btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
+            if (warnEl) warnEl.style.display = 'none';
+            btn.dataset.confirmed = '';
+            fetch(UIR_JS + 'ParkAjax/park/' + PARK_ID + '/addrecommendation', { method: 'POST', body: fd })
+                .then(function(r) { return r.json(); })
+                .then(function(data) {
+                    if (data.status === 0) {
+                        gid('pk-rec-success').style.display = '';
+                        gid('pk-rec-player-text').value = '';
+                        gid('pk-rec-player-id').value   = '';
+                        gid('pk-rec-award-select').value = '';
+                        gid('pk-rec-rank-row').style.display = 'none';
+                        gid('pk-rec-rank-val').value = '';
+                        gid('pk-rec-rank-pills').innerHTML = '';
+                        gid('pk-rec-reason').value = '';
+                        gid('pk-rec-char-count').textContent = '400 characters remaining';
+                        var pkAnonElS = gid('pk-rec-anon'); if (pkAnonElS) pkAnonElS.checked = false;
+                        var pkMoElS = gid('pk-rec-monarchy'); if (pkMoElS) pkMoElS.checked = false;
+                        pkMoRecheck(0);
+                        pkRecRanks = {};
+                        setTimeout(function() { gid('pk-rec-success').style.display = 'none'; }, 3000);
+                    } else {
+                        errEl.textContent = data.error || 'Save failed.';
+                        errEl.style.display = '';
+                    }
+                })
+                .catch(function() {
+                    errEl.textContent = 'Request failed. Please try again.';
+                    errEl.style.display = '';
+                })
+                .finally(function() {
+                    btn.disabled = false;
+                    btn.innerHTML = '<i class="fas fa-paper-plane"></i> Submit Recommendation';
+                    checkRequired();
+                });
+        };
+
+        // If already confirmed (duplicate warning shown), submit directly
+        if (btn.dataset.confirmed === '1') { doSubmit(); return; }
+
+        // Pre-check for existing recommendations from other users
+        if (!mundaneId || !awardId) { doSubmit(); return; }
+        var chkFd = new FormData();
+        chkFd.append('MundaneId',      mundaneId);
+        chkFd.append('KingdomAwardId', awardId);
+        if (rank) chkFd.append('Rank', rank);
+        fetch(UIR_JS + 'ParkAjax/park/' + PARK_ID + '/checkrecommendation', { method: 'POST', body: chkFd })
             .then(function(r) { return r.json(); })
             .then(function(data) {
-                if (data.status === 0) {
-                    gid('pk-rec-success').style.display = '';
-                    gid('pk-rec-player-text').value = '';
-                    gid('pk-rec-player-id').value   = '';
-                    gid('pk-rec-award-select').value = '';
-                    gid('pk-rec-rank-row').style.display = 'none';
-                    gid('pk-rec-rank-val').value = '';
-                    gid('pk-rec-rank-pills').innerHTML = '';
-                    gid('pk-rec-reason').value = '';
-                    gid('pk-rec-char-count').textContent = '400 characters remaining';
-                    pkRecRanks = {};
-                    setTimeout(function() { gid('pk-rec-success').style.display = 'none'; }, 3000);
+                if (data.status === 0 && data.existing && data.existing.length > 0) {
+                    var ex = data.existing[0];
+                    var byStr = ex.IsAnonymous ? 'someone' : (ex.RecommendedByName || 'someone');
+                    var msg = '\u26a0\ufe0f Already recommended by ' + byStr + ' on ' + ex.DateRecommended + '. Submit another anyway?';
+                    if (!warnEl) {
+                        warnEl = document.createElement('div');
+                        warnEl.id = 'pk-rec-warn';
+                        warnEl.style.cssText = 'background:#fffbeb;border:1px solid #f6e05e;color:#744210;border-radius:5px;padding:8px 10px;font-size:13px;margin-top:8px';
+                        gid('pk-rec-reason').parentNode.insertAdjacentElement('afterend', warnEl);
+                    }
+                    warnEl.textContent = msg;
+                    warnEl.style.display = '';
+                    btn.dataset.confirmed = '1';
+                    btn.innerHTML = '<i class="fas fa-paper-plane"></i> Yes, submit anyway';
                 } else {
-                    errEl.textContent = data.error || 'Save failed.';
-                    errEl.style.display = 'block';
+                    doSubmit();
                 }
             })
-            .catch(function() {
-                errEl.textContent = 'Request failed. Please try again.';
-                errEl.style.display = 'block';
-            })
-            .finally(function() {
-                btn.disabled = false;
-                btn.innerHTML = '<i class="fas fa-paper-plane"></i> Submit Recommendation';
-                checkRequired();
-            });
+            .catch(function() { doSubmit(); });
     });
 })();
 (function() {
     if (typeof PkConfig === 'undefined') return;
 
-    var CREATE_URL  = PkConfig.uir + 'EventAjax/create';
+    var CREATE_URL    = PkConfig.uir + 'EventAjax/create';
+    var CI_CREATE_URL = PkConfig.uir + 'CalendarItemAjax/create';
+    var CI_UPDATE_URL = PkConfig.uir + 'CalendarItemAjax/update';
+    var CI_DELETE_URL = PkConfig.uir + 'CalendarItemAjax/delete';
+    var CI_GET_URL    = PkConfig.uir + 'CalendarItemAjax/get/';
+
+    var pkCiEditingId = 0;
+    var pkCiFlatStart = null, pkCiFlatEnd = null;
+    var pkCiCurrent   = null;
 
     function pkEvFeedback(msg) {
         var el = document.getElementById('pk-emod-feedback');
         el.textContent = msg; el.style.display = '';
     }
 
+    function pkCiRebuildPickers(startVal, endVal, allDay) {
+        if (pkCiFlatStart) { pkCiFlatStart.destroy(); pkCiFlatStart = null; }
+        if (pkCiFlatEnd)   { pkCiFlatEnd.destroy();   pkCiFlatEnd   = null; }
+        var fmt  = allDay ? 'Y-m-d' : 'Y-m-d H:i';
+        var opts = { enableTime: !allDay, dateFormat: fmt, altInput: true, altFormat: allDay ? 'F j, Y' : 'F j, Y h:i K', minuteIncrement: 15, time_24hr: false };
+        var _prevStart = null;
+        pkCiFlatStart = flatpickr('#pk-ci-start', Object.assign({}, opts, {
+            onReady: function(sel) { _prevStart = sel[0] || null; },
+            onChange: function(sel) {
+                if (!sel[0] || !pkCiFlatEnd) return;
+                var endDate = pkCiFlatEnd.selectedDates[0];
+                if (endDate && _prevStart) {
+                    var offset = endDate.getTime() - _prevStart.getTime();
+                    pkCiFlatEnd.setDate(new Date(sel[0].getTime() + offset), true);
+                } else if (!endDate) {
+                    pkCiFlatEnd.setDate(new Date(sel[0].getTime() + (allDay ? 0 : 60 * 60 * 1000)), true);
+                }
+                _prevStart = sel[0];
+            }
+        }));
+        pkCiFlatEnd = flatpickr('#pk-ci-end', opts);
+        if (startVal) pkCiFlatStart.setDate(startVal, true);
+        if (endVal)   pkCiFlatEnd.setDate(endVal, true);
+        _prevStart = pkCiFlatStart.selectedDates[0] || null;
+    }
+
+    function pkCiResetForm(presetDate) {
+        document.getElementById('pk-ci-description').value = '';
+        document.getElementById('pk-ci-allday').checked = false;
+        var off = document.getElementById('pk-ci-officer-only'); if (off) off.checked = false;
+        var loc = document.getElementById('pk-ci-locals-only');  if (loc) loc.checked = false;
+        pkCiSetColor('#64748b');
+        pkCiRebuildPickers(presetDate || '', '', false);
+    }
+
+    // Select a palette swatch and stash the chosen hex in the hidden input.
+    function pkCiSetColor(color) {
+        var input = document.getElementById('pk-ci-color');
+        if (input) input.value = color || '#64748b';
+        var box = document.getElementById('pk-ci-swatches');
+        if (!box) return;
+        box.querySelectorAll('.ci-swatch').forEach(function(b) {
+            b.classList.toggle('selected', b.getAttribute('data-color') === (color || '#64748b'));
+        });
+    }
+
+    function pkGetModalType() {
+        var r = document.querySelector('input[name="pk-emod-type"]:checked');
+        return r ? r.value : 'event';
+    }
+
+    function pkApplyModalType() {
+        var t = pkGetModalType();
+        var isCi = (t === 'calendar-item');
+        document.querySelectorAll('.pk-emod-event-only').forEach(function(el) { el.style.display = isCi ? 'none' : ''; });
+        document.querySelectorAll('.pk-emod-ci-only').forEach(function(el) { el.style.display = isCi ? '' : 'none'; });
+        var dbtn = document.getElementById('pk-emod-draft-btn');
+        if (dbtn) dbtn.style.display = isCi ? 'none' : '';
+        document.getElementById('pk-emod-go-label').textContent = isCi ? (pkCiEditingId > 0 ? 'Save Calendar Item' : 'Create Calendar Item') : 'Create Event';
+        var title = document.getElementById('pk-emod-title');
+        title.innerHTML = isCi
+            ? '<i class="fas fa-calendar-day" style="margin-right:8px;color:#64748b"></i>' + (pkCiEditingId > 0 ? 'Edit Calendar Item' : 'New Calendar Item')
+            : '<i class="fas fa-calendar-plus" style="margin-right:8px;color:#276749"></i>Create New Event';
+        pkUpdateGoBtn();
+    }
+
+    function pkUpdateGoBtn() {
+        var t = pkGetModalType();
+        var ok;
+        if (t === 'calendar-item') {
+            ok = !!document.getElementById('pk-event-name').value.trim()
+              && !!document.getElementById('pk-ci-start').value
+              && !!document.getElementById('pk-ci-end').value;
+        } else {
+            ok = !!document.getElementById('pk-event-name').value.trim();
+        }
+        document.getElementById('pk-emod-go-btn').disabled = !ok;
+        var dbtn = document.getElementById('pk-emod-draft-btn');
+        if (dbtn) dbtn.disabled = !ok;
+    }
+
     window.pkOpenEventModal = function(dateStr) {
         var modal = document.getElementById('pk-event-modal');
         modal.dataset.presetDate = dateStr || '';
+        pkCiEditingId = 0;
+        document.querySelectorAll('input[name="pk-emod-type"]').forEach(function(r) { r.disabled = false; r.checked = (r.value === 'event'); });
         document.getElementById('pk-event-name').value = '';
         document.getElementById('pk-emod-feedback').style.display = 'none';
-        document.getElementById('pk-emod-go-btn').disabled = true;
-        // Show date hint when opened from a calendar cell
         var dateRow  = document.getElementById('pk-emod-date-row');
         var dateText = document.getElementById('pk-emod-date-text');
         if (dateRow && dateText) {
@@ -6908,6 +9267,8 @@ $(document).ready(function() {
                 dateRow.style.display = 'none';
             }
         }
+        pkCiResetForm(dateStr || '');
+        pkApplyModalType();
         modal.classList.add('pk-emod-open');
         document.body.style.overflow = 'hidden';
         setTimeout(function() { document.getElementById('pk-event-name').focus(); }, 50);
@@ -6918,12 +9279,15 @@ $(document).ready(function() {
         document.body.style.overflow = '';
     };
 
-    window.pkCreateEvent = function() {
+    window.pkCreateEvent = function(statusOverride) {
+        if (pkGetModalType() === 'calendar-item') return pkSubmitCalendarItem();
         var name = document.getElementById('pk-event-name').value.trim();
         if (!name) return;
         var btn = document.getElementById('pk-emod-go-btn');
-        btn.disabled = true;
-        $.post(CREATE_URL, { Name: name, KingdomId: PkConfig.kingdomId, ParkId: PkConfig.parkId },
+        var dbtn = document.getElementById('pk-emod-draft-btn');
+        btn.disabled = true; if (dbtn) dbtn.disabled = true;
+        var status = (statusOverride === 'draft') ? 'draft' : 'published';
+        $.post(CREATE_URL, { Name: name, KingdomId: PkConfig.kingdomId, ParkId: PkConfig.parkId, Status: status },
             function(r) {
                 if (r && r.status === 0) {
                     var presetDate = document.getElementById('pk-event-modal').dataset.presetDate || '';
@@ -6932,26 +9296,307 @@ $(document).ready(function() {
                     window.location.href = url;
                 } else {
                     pkEvFeedback((r && r.error) ? r.error : 'Failed to create event.');
-                    btn.disabled = false;
+                    btn.disabled = false; if (dbtn) dbtn.disabled = false;
                 }
             }, 'json'
-        ).fail(function() { pkEvFeedback('Request failed. Please try again.'); btn.disabled = false; });
+        ).fail(function() { pkEvFeedback('Request failed. Please try again.'); btn.disabled = false; if (dbtn) dbtn.disabled = false; });
+    };
+
+    // Reload while preserving the Events tab (reuses the ?tab= auto-activation on load).
+    function pkReloadToEventsTab() {
+        try {
+            var u = new URL(window.location.href);
+            u.searchParams.set('tab', 'events');
+            window.location.href = u.toString();
+        } catch (e) {
+            window.location.reload();
+        }
+    }
+
+    function pkCiEsc(s) {
+        return String(s == null ? '' : s)
+            .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    function pkBumpEventsTabCount(delta) {
+        var cnt = document.querySelector('.pk-tab-nav li[data-pktab="events"] .pk-tab-count');
+        if (!cnt) return;
+        var m = cnt.textContent.match(/\d+/);
+        var n = (m ? parseInt(m[0], 10) : 0) + delta;
+        cnt.textContent = '(' + (n < 0 ? 0 : n) + ')';
+    }
+
+    function pkPad2(n) { return String(n).length < 2 ? '0' + n : String(n); }
+
+    // Keep the static calendar-grid array in sync (the Park grid reads pkCalEvents directly,
+    // so unlike the Kingdom page there is no server re-fetch to lean on).
+    function pkGridAddCalendarItem(id, name, startVal, endVal, allDay, color) {
+        if (typeof pkCalEvents === 'undefined' || !pkCalEvents) return;
+        color = color || '#64748b';
+        var sIso = allDay ? String(startVal).substring(0, 10) : String(startVal).replace(' ', 'T');
+        var eIso;
+        if (allDay) {
+            var ed = new Date(String(endVal).substring(0, 10) + 'T00:00:00');
+            if (!isNaN(ed.getTime())) { ed.setDate(ed.getDate() + 1); eIso = ed.getFullYear() + '-' + pkPad2(ed.getMonth() + 1) + '-' + pkPad2(ed.getDate()); }
+        } else {
+            eIso = String(endVal).replace(' ', 'T');
+        }
+        var ev = { title: name, start: sIso, color: color, textColor: orkCiTextColor(color), type: 'calendar-item', allDay: !!allDay, extendedProps: { calendarItemId: id } };
+        if (eIso) ev.end = eIso;
+        pkCalEvents.push(ev);
+        if (pkCalendar) pkCalendar.refetchEvents();
+    }
+
+    function pkGridRemoveCalendarItem(id) {
+        if (typeof pkCalEvents === 'undefined' || !pkCalEvents) return;
+        for (var i = pkCalEvents.length - 1; i >= 0; i--) {
+            var xp = pkCalEvents[i] && pkCalEvents[i].extendedProps;
+            if (xp && String(xp.calendarItemId) === String(id)) pkCalEvents.splice(i, 1);
+        }
+        if (pkCalendar) pkCalendar.refetchEvents();
+    }
+
+    // Insert a new calendar item into the Park events list in place (no reload). Returns false
+    // if the list is currently empty (no table rendered) so the caller can fall back to a reload.
+    function pkCiClassName(officerOnly, localsOnly) {
+        var cls = [];
+        if (officerOnly) cls.push('pk-officer-only');
+        if (localsOnly)  cls.push('pk-locals-only');
+        return cls.join(' ');
+    }
+
+    // Build the cells for a park calendar-item row (shared by insert + edit).
+    function pkCiRowCellsHtml(name, startVal, officerOnly, localsOnly, color) {
+        var sd = String(startVal || '').substring(0, 10);
+        var dateTxt = '';
+        if (sd && sd !== '0000-00-00') {
+            var d = new Date(sd + 'T00:00:00');
+            if (!isNaN(d.getTime())) dateTxt = d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+        }
+        var offPill = officerOnly ? ' <span class="pk-officer-pill" data-tip="Officer-only — hidden from non-officers"><i class="fas fa-shield-alt"></i></span>' : '';
+        var locPill = localsOnly ? ' <span class="pk-locals-pill" data-tip="Locals-only — hidden from out-of-area players"><i class="fas fa-map-marker-alt"></i></span>' : '';
+        color = color || '#64748b';
+        var pillStyle = ' style="background:' + color + ';border-color:' + color + ';color:' + orkCiTextColor(color) + '"';
+        return '<td><span class="pk-ci-pill"' + pillStyle + '><i class="fas fa-calendar-day"></i> Calendar Item</span>' + offPill + locPill + ' ' + pkCiEsc(name) + '</td>' +
+            '<td class="pk-date-col" data-sortval="' + pkCiEsc(sd) + '">' + dateTxt + '</td>' +
+            '<td class="pk-date-col" colspan="2" style="text-align:right;color:#a0aec0;padding-right:8px;">—</td>';
+    }
+
+    function pkInsertCalendarItemRow(id, name, startVal, officerOnly, localsOnly, color) {
+        var table = document.getElementById('pk-events-table');
+        if (!table) return false;
+        var tbody = table.querySelector('tbody');
+        if (!tbody) return false;
+
+        var tr = document.createElement('tr');
+        tr.className = pkCiClassName(officerOnly, localsOnly);
+        tr.setAttribute('data-type', 'calendar-item');
+        tr.setAttribute('onclick', 'pkShowCalendarItemOverlay(' + id + ')');
+        tr.innerHTML = pkCiRowCellsHtml(name, startVal, officerOnly, localsOnly, color);
+
+        if (typeof pkFilters !== 'undefined' && pkFilters['calendar-item'] === false) tr.style.display = 'none';
+
+        tbody.insertBefore(tr, tbody.firstChild);
+        pkBumpEventsTabCount(1);
+        if (window.jQuery) pkPaginate(jQuery('#pk-events-table'), 1);
+        return true;
+    }
+
+    // Update an existing park calendar-item row in place. Returns false if not found.
+    function pkUpdateCalendarItemRow(id, name, startVal, officerOnly, localsOnly, color) {
+        var row = document.querySelector('#pk-events-table tr[onclick="pkShowCalendarItemOverlay(' + id + ')"]');
+        if (!row) return false;
+        row.className = pkCiClassName(officerOnly, localsOnly);
+        row.innerHTML = pkCiRowCellsHtml(name, startVal, officerOnly, localsOnly, color);
+        if (typeof pkFilters !== 'undefined' && pkFilters['calendar-item'] === false) row.style.display = 'none';
+        // Replacing className dropped the paging class, so put the current page back.
+        if (window.jQuery) pkPaginate(jQuery('#pk-events-table'), jQuery('#pk-events-table').data('pk-page') || 1);
+        return true;
+    }
+
+    function pkSubmitCalendarItem() {
+        var name   = document.getElementById('pk-event-name').value.trim();
+        var allDay = document.getElementById('pk-ci-allday').checked ? 1 : 0;
+        var start  = document.getElementById('pk-ci-start').value;
+        var end    = document.getElementById('pk-ci-end').value;
+        var desc   = document.getElementById('pk-ci-description').value;
+        if (!name || !start || !end) return;
+
+        var btn = document.getElementById('pk-emod-go-btn');
+        btn.disabled = true;
+
+        var officerOnly = document.getElementById('pk-ci-officer-only');
+        var localsOnly  = document.getElementById('pk-ci-locals-only');
+        var colorEl     = document.getElementById('pk-ci-color');
+        var color       = (colorEl && colorEl.value) || '#64748b';
+        var payload = {
+            Name: name, Description: desc, AllDay: allDay,
+            EventStart: start, EventEnd: end,
+            KingdomId: PkConfig.kingdomId, ParkId: PkConfig.parkId,
+            IsOfficerOnly: (officerOnly && officerOnly.checked) ? 1 : 0,
+            IsLocalsOnly:  (localsOnly  && localsOnly.checked)  ? 1 : 0,
+            Color: color
+        };
+        var url = CI_CREATE_URL;
+        var wasEditing = (pkCiEditingId > 0);
+        if (wasEditing) { payload.CalendarItemId = pkCiEditingId; url = CI_UPDATE_URL; }
+
+        $.post(url, payload, function(r) {
+            if (r && r.status === 0) {
+                pkCloseEventModal();
+                if (wasEditing) {
+                    // Replace the grid entry (remove old, add updated) and update the list row
+                    // in place. Reload only if the row isn't present in the DOM.
+                    pkGridRemoveCalendarItem(payload.CalendarItemId);
+                    pkGridAddCalendarItem(payload.CalendarItemId, name, start, end, allDay == 1, color);
+                    if (!pkUpdateCalendarItemRow(payload.CalendarItemId, name, start, payload.IsOfficerOnly == 1, payload.IsLocalsOnly == 1, color)) {
+                        pkReloadToEventsTab();
+                    }
+                } else {
+                    // New item: update the grid array + list row in place so repeated entry
+                    // never reloads. If the list was empty (no table yet), fall back to reload.
+                    pkGridAddCalendarItem(parseInt(r.id) || 0, name, start, end, allDay == 1, color);
+                    if (!pkInsertCalendarItemRow(parseInt(r.id) || 0, name, start, payload.IsOfficerOnly == 1, payload.IsLocalsOnly == 1, color)) {
+                        pkReloadToEventsTab();
+                    }
+                }
+            } else {
+                pkEvFeedback((r && r.error) ? r.error : 'Failed to save calendar item.');
+                btn.disabled = false;
+            }
+        }, 'json').fail(function() { pkEvFeedback('Request failed. Please try again.'); btn.disabled = false; });
+    }
+
+    // ---- View / edit / delete overlay ----
+    window.pkShowCalendarItemOverlay = function(id) {
+        $.getJSON(CI_GET_URL + id, function(r) {
+            if (!r || r.status !== 0) { alert((r && r.error) || 'Calendar item not found.'); return; }
+            pkCiCurrent = r;
+            document.getElementById('pk-ci-view-name').textContent = r.Name || '';
+            document.getElementById('pk-ci-view-when').textContent = pkCiFormatWhen(r);
+            document.getElementById('pk-ci-view-scope').innerHTML = (r.ParkId > 0 ? 'Park-level calendar item' : 'Kingdom-level calendar item')
+                + (r.IsOfficerOnly == 1 ? ' &middot; <span style="color:#805ad5"><i class="fas fa-shield-alt"></i> Officer-only</span>' : '')
+                + (r.IsLocalsOnly  == 1 ? ' &middot; <span style="color:#0d9488"><i class="fas fa-map-marker-alt"></i> Locals-only</span>' : '');
+            var descEl = document.getElementById('pk-ci-view-desc');
+            descEl.textContent = r.Description || '';
+            descEl.style.display = r.Description ? '' : 'none';
+            document.getElementById('pk-ci-edit-btn').style.display   = r.CanEdit ? '' : 'none';
+            document.getElementById('pk-ci-delete-btn').style.display = r.CanEdit ? '' : 'none';
+            document.getElementById('pk-ci-overlay').classList.add('pk-ci-open');
+            document.body.style.overflow = 'hidden';
+        }).fail(function() { alert('Failed to load calendar item.'); });
+    };
+
+    window.pkCloseCalendarItemOverlay = function() {
+        document.getElementById('pk-ci-overlay').classList.remove('pk-ci-open');
+        document.body.style.overflow = '';
+    };
+
+    function pkCiFormatWhen(r) {
+        var s = r.EventStart || '';
+        var e = r.EventEnd   || s;
+        var sd = s.substring(0, 10), ed = e.substring(0, 10);
+        var sdObj = new Date(sd + 'T00:00:00');
+        var edObj = new Date(ed + 'T00:00:00');
+        var fmt = { weekday: 'short', year: 'numeric', month: 'long', day: 'numeric' };
+        if (r.AllDay == 1 || r.AllDay === true) {
+            return (sd === ed)
+                ? 'All day · ' + sdObj.toLocaleDateString(undefined, fmt)
+                : 'All day · ' + sdObj.toLocaleDateString(undefined, fmt) + ' → ' + edObj.toLocaleDateString(undefined, fmt);
+        }
+        var tfmt = { hour: 'numeric', minute: '2-digit' };
+        var startStr = new Date(s.replace(' ', 'T')).toLocaleString(undefined, Object.assign({}, fmt, tfmt));
+        var endStr   = new Date(e.replace(' ', 'T')).toLocaleString(undefined, Object.assign({}, fmt, tfmt));
+        return (sd === ed)
+            ? startStr + ' → ' + new Date(e.replace(' ', 'T')).toLocaleTimeString(undefined, tfmt)
+            : startStr + ' → ' + endStr;
+    }
+
+    window.pkEditCalendarItem = function() {
+        if (!pkCiCurrent) return;
+        pkCloseCalendarItemOverlay();
+        var modal = document.getElementById('pk-event-modal');
+        if (!modal) { alert('You do not have permission to edit this item.'); return; }
+        modal.dataset.presetDate = '';
+        pkCiEditingId = pkCiCurrent.CalendarItemId;
+        document.querySelectorAll('input[name="pk-emod-type"]').forEach(function(r) {
+            r.checked = (r.value === 'calendar-item');
+            r.disabled = true;
+        });
+        document.getElementById('pk-event-name').value = pkCiCurrent.Name || '';
+        document.getElementById('pk-ci-description').value = pkCiCurrent.Description || '';
+        document.getElementById('pk-ci-allday').checked = (pkCiCurrent.AllDay == 1);
+        var off = document.getElementById('pk-ci-officer-only'); if (off) off.checked = (pkCiCurrent.IsOfficerOnly == 1);
+        var loc = document.getElementById('pk-ci-locals-only');  if (loc) loc.checked = (pkCiCurrent.IsLocalsOnly  == 1);
+        document.getElementById('pk-emod-feedback').style.display = 'none';
+        document.getElementById('pk-emod-date-row').style.display = 'none';
+        var sVal = (pkCiCurrent.AllDay == 1) ? pkCiCurrent.EventStart.substring(0, 10) : pkCiCurrent.EventStart.substring(0, 16).replace('T', ' ');
+        var eVal = (pkCiCurrent.AllDay == 1) ? pkCiCurrent.EventEnd.substring(0, 10)   : pkCiCurrent.EventEnd.substring(0, 16).replace('T', ' ');
+        pkCiSetColor(pkCiCurrent.Color || '#64748b');
+        pkCiRebuildPickers(sVal, eVal, (pkCiCurrent.AllDay == 1));
+        pkApplyModalType();
+        modal.classList.add('pk-emod-open');
+        document.body.style.overflow = 'hidden';
+    };
+
+    window.pkDeleteCalendarItem = function() {
+        if (!pkCiCurrent) return;
+        var delId = pkCiCurrent.CalendarItemId;
+        orkConfirm('Delete this calendar item? This cannot be undone.', function() {
+            $.post(CI_DELETE_URL, { CalendarItemId: delId }, function(r) {
+                if (r && r.status === 0) {
+                    pkCloseCalendarItemOverlay();
+                    pkGridRemoveCalendarItem(delId);
+                    // Remove the list row in place; fall back to a tab-preserving reload if not found.
+                    var row = document.querySelector('#pk-events-table tr[onclick="pkShowCalendarItemOverlay(' + delId + ')"]');
+                    if (row) {
+                        var tbody = row.parentNode;
+                        tbody.removeChild(row);
+                        pkBumpEventsTabCount(-1);
+                        if (tbody.children.length === 0) {
+                            pkReloadToEventsTab(); // list now empty — reload to render the empty state
+                            return;
+                        }
+                        if (window.jQuery) pkPaginate(jQuery('#pk-events-table'), 1);
+                    } else {
+                        pkReloadToEventsTab();
+                    }
+                } else {
+                    alert((r && r.error) || 'Failed to delete calendar item.');
+                }
+            }, 'json').fail(function() { alert('Request failed.'); });
+        }, { title: 'Delete calendar item', okLabel: 'Delete', danger: true });
     };
 
     $(document).ready(function() {
-        $('#pk-event-name').on('input', function() {
-            document.getElementById('pk-emod-go-btn').disabled = !this.value.trim();
-        }).on('keydown', function(e) {
+        $('#pk-event-name, #pk-ci-start, #pk-ci-end').on('input change', function() { pkUpdateGoBtn(); });
+        $('#pk-ci-swatches').on('click', '.ci-swatch', function() { pkCiSetColor(this.getAttribute('data-color')); });
+        $('#pk-event-name').on('keydown', function(e) {
             if (e.key === 'Enter' && !document.getElementById('pk-emod-go-btn').disabled) pkCreateEvent();
+        });
+        $(document).on('change', 'input[name="pk-emod-type"]', pkApplyModalType);
+        $('#pk-ci-allday').on('change', function() {
+            var allDay = this.checked;
+            var curS = document.getElementById('pk-ci-start').value;
+            var curE = document.getElementById('pk-ci-end').value;
+            pkCiRebuildPickers(curS ? curS.substring(0, 10) : '', curE ? curE.substring(0, 10) : '', allDay);
+            pkUpdateGoBtn();
         });
 
         var pkEvtOverlay = document.getElementById('pk-event-modal');
         if (pkEvtOverlay) {
             pkEvtOverlay.addEventListener('click', function(e) { if (e.target === this) pkCloseEventModal(); });
         }
+        var pkCiOverlayEl = document.getElementById('pk-ci-overlay');
+        if (pkCiOverlayEl) {
+            pkCiOverlayEl.addEventListener('click', function(e) { if (e.target === this) pkCloseCalendarItemOverlay(); });
+        }
         document.addEventListener('keydown', function(e) {
-            if (e.key === 'Escape' && document.getElementById('pk-event-modal') &&
-                document.getElementById('pk-event-modal').classList.contains('pk-emod-open')) pkCloseEventModal();
+            if (e.key !== 'Escape') return;
+            var m = document.getElementById('pk-event-modal');
+            if (m && m.classList.contains('pk-emod-open')) { pkCloseEventModal(); return; }
+            var o = document.getElementById('pk-ci-overlay');
+            if (o && o.classList.contains('pk-ci-open')) { pkCloseCalendarItemOverlay(); }
         });
     });
 })();
@@ -6960,6 +9605,7 @@ $(document).ready(function() {
    Event Detail (EvConfig)
    =========================== */
 (function() {
+    if (typeof EvConfig === 'undefined') return;
     // ---- Tab switching ----
     window.evShowTab = function(li, tabId) {
         var nav    = document.getElementById('ev-tab-nav');
@@ -7004,8 +9650,12 @@ $(document).ready(function() {
 
         function evAttendedIds() {
             var ids = {};
-            document.querySelectorAll('#ev-attendance-table tbody tr[data-mundane-id]').forEach(function(tr) {
-                ids[parseInt(tr.dataset.mundaneId, 10)] = true;
+            // DataTables only keeps the current page in the DOM — ask it for every row.
+            var trs = window._evAttDt
+                ? window._evAttDt.rows().nodes().toArray()
+                : document.querySelectorAll('#ev-attendance-table tbody tr[data-mundane-id]');
+            Array.prototype.forEach.call(trs, function(tr) {
+                if (tr.dataset.mundaneId) ids[parseInt(tr.dataset.mundaneId, 10)] = true;
             });
             return ids;
         }
@@ -7064,9 +9714,7 @@ $(document).ready(function() {
 
         function evPnPosition() {
             if (!evPnInput || !evPnResults) return;
-            var r = evPnInput.getBoundingClientRect();
-            evPnResults.style.top  = (r.bottom + 2) + 'px';
-            evPnResults.style.left = r.left + 'px';
+            tnPositionAcFixed(evPnInput, evPnResults);
         }
 
         function evPnOpen() {
@@ -7185,10 +9833,10 @@ $(document).ready(function() {
     var _evEditSaveBtn = document.getElementById('ev-edit-save-btn');
 
     if (_evEditForm) {
-        _evEditForm.querySelectorAll('input, textarea').forEach(function(el) {
+        _evEditForm.querySelectorAll('input, textarea, select').forEach(function(el) {
             if (el.name) _evEditOriginals[el.name] = el.value;
         });
-        _evEditForm.querySelectorAll('input, textarea').forEach(function(el) {
+        _evEditForm.querySelectorAll('input, textarea, select').forEach(function(el) {
             el.addEventListener('input', evCheckEditDirty);
             el.addEventListener('change', evCheckEditDirty);
         });
@@ -7197,7 +9845,7 @@ $(document).ready(function() {
     function evCheckEditDirty() {
         if (!_evEditForm) return;
         var dirty = false;
-        _evEditForm.querySelectorAll('input, textarea').forEach(function(el) {
+        _evEditForm.querySelectorAll('input, textarea, select').forEach(function(el) {
             if (el.name && _evEditOriginals.hasOwnProperty(el.name) && el.value !== _evEditOriginals[el.name]) {
                 dirty = true;
             }
@@ -7207,7 +9855,7 @@ $(document).ready(function() {
 
     function evRestoreEditForm() {
         if (!_evEditForm) return;
-        _evEditForm.querySelectorAll('input, textarea').forEach(function(el) {
+        _evEditForm.querySelectorAll('input, textarea, select').forEach(function(el) {
             if (el.name && _evEditOriginals.hasOwnProperty(el.name)) {
                 el.value = _evEditOriginals[el.name];
                 if (el._flatpickr) el._flatpickr.setDate(el.value, false);
@@ -7220,14 +9868,42 @@ $(document).ready(function() {
         var overlay = document.getElementById('ev-edit-modal');
         if (overlay) overlay.classList.remove('ev-modal-open');
         document.body.style.overflow = '';
+        // Reset the "Help Me Write…" button so the next open requires confirm
+        // before overwriting existing description content. Otherwise the
+        // data-last-idx attribute persists across modal close, causing the
+        // second click on existing content to silently overwrite.
+        if (overlay) {
+            overlay.querySelectorAll('.ev-help-write-btn').forEach(function(btn) {
+                btn.removeAttribute('data-last-idx');
+                if (btn.dataset.origLabel) {
+                    btn.innerHTML = btn.dataset.origLabel;
+                    delete btn.dataset.origLabel;
+                }
+            });
+        }
     }
 
     window.evOpenEditModal = function() {
         var overlay = document.getElementById('ev-edit-modal');
         if (overlay) overlay.classList.add('ev-modal-open');
         document.body.style.overflow = 'hidden';
+        if (typeof evFeesReset === 'function') evFeesReset(EvConfig.fees || []);
+        if (typeof evLinksReset === 'function') evLinksReset(EvConfig.links || []);
+        if (typeof evTicketLinkReset === 'function') evTicketLinkReset();
+        // Re-baseline dirty tracking AFTER fees/links/ticket fields are populated.
+        // Those resets write the hidden JSON inputs (and now fire input events), so
+        // the originals must be re-snapshotted here or the form would open dirty.
+        if (_evEditForm) {
+            _evEditForm.querySelectorAll('input, textarea, select').forEach(function(el) {
+                if (el.name) _evEditOriginals[el.name] = el.value;
+            });
+        }
+        if (_evEditSaveBtn) _evEditSaveBtn.disabled = true;
     };
     window.evCloseEditModal = function() {
+        // Escape anywhere on the page calls this; a closed modal has nothing to discard.
+        var editOverlay = document.getElementById('ev-edit-modal');
+        if (!editOverlay || !editOverlay.classList.contains('ev-modal-open')) return;
         if (_evEditSaveBtn && !_evEditSaveBtn.disabled) {
             pnConfirm({ title: 'Unsaved Changes', message: 'You have unsaved changes. Discard them?', confirmText: 'Discard', danger: true }, function() {
                 evRestoreEditForm();
@@ -7237,10 +9913,19 @@ $(document).ready(function() {
         }
         evActuallyCloseEditModal();
     };
-    // Close on backdrop click
+    // Close on backdrop click — but only when the mousedown ALSO started on the
+    // backdrop. Without this guard, drag-selecting text inside a field and
+    // releasing the mouse outside the modal triggers a synthetic click on the
+    // backdrop and closes the modal mid-selection.
+    var _evBackdropDownId = null;
+    document.addEventListener('mousedown', function(e) {
+        _evBackdropDownId = (e.target && (e.target.id === 'ev-edit-modal' || e.target.id === 'ev-checkin-modal'))
+            ? e.target.id : null;
+    });
     document.addEventListener('click', function(e) {
-        if (e.target && e.target.id === 'ev-edit-modal') evCloseEditModal();
-        if (e.target && e.target.id === 'ev-checkin-modal') evCloseCheckinModal();
+        if (e.target && e.target.id === 'ev-edit-modal'    && _evBackdropDownId === 'ev-edit-modal')    evCloseEditModal();
+        if (e.target && e.target.id === 'ev-checkin-modal' && _evBackdropDownId === 'ev-checkin-modal') evCloseCheckinModal();
+        _evBackdropDownId = null;
     });
     // Close on Escape key
     document.addEventListener('keydown', function(e) {
@@ -7254,11 +9939,21 @@ $(document).ready(function() {
         var n = parseFloat(val);
         if (n > 0) localStorage.setItem('ev_credits_default', n);
     }
+    // "Online?" switches on the event add forms: default off, no park-day lookup.
+    var evAddOnline = ornOnlineSwitch(document.getElementById('ev-att-online-switch'),
+        { initial: false, input: document.getElementById('ev-att-online') });
+    var evCheckinOnline = ornOnlineSwitch(document.getElementById('ev-checkin-online-switch'),
+        { initial: false, input: document.getElementById('ev-checkin-online') });
     window.evOpenCheckinModal = function(mundaneId, personaName, classId) {
+        if (evCheckinOnline) evCheckinOnline.set(false);
         document.getElementById('ev-checkin-mundane-id').value = mundaneId;
         document.getElementById('ev-checkin-name').textContent = personaName;
         var creditsInput = document.querySelector('#ev-checkin-form [name="Credits"]');
-        if (creditsInput) creditsInput.value = evGetSavedCredits();
+        if (creditsInput) {
+            var rsvpCr = document.getElementById('ev-rsvp-credits');
+            var rsvpVal = rsvpCr ? parseFloat(rsvpCr.value) : NaN;
+            creditsInput.value = (rsvpVal > 0) ? rsvpVal : evGetSavedCredits();
+        }
         if (classId) {
             var classSelect = document.querySelector('#ev-checkin-form [name="ClassId"]');
             if (classSelect) classSelect.value = classId;
@@ -7279,7 +9974,10 @@ $(document).ready(function() {
         fd.append('MundaneId', mundaneId);
         fd.append('ClassId', classId);
         fd.append('Credits', evGetSavedCredits());
-        fd.append('AttendanceDate', new Date().toISOString().slice(0, 10));
+        // Same sign-in date as the Attendance tab form (event day, not "today in UTC").
+        fd.append('AttendanceDate', EvConfig.attendanceDate || '');
+        // Honour the add form's Online? switch.
+        fd.append('Online', evAddOnline && evAddOnline.get() ? '1' : '0');
         fetch(EvConfig.uir + 'EventAjax/add_attendance/' + EvConfig.eventId + '/' + EvConfig.detailId, { method: 'POST', body: fd })
         .then(function(r) { return r.json(); })
         .then(function(data) {
@@ -7309,15 +10007,16 @@ $(document).ready(function() {
         var delUrl = EvConfig.uir + 'AttendanceAjax/attendance/' + att.AttendanceId + '/delete';
         var kingCell = att.KingdomId ? '<a href="' + EvConfig.uir + 'Kingdom/profile/' + att.KingdomId + '">' + escHtml(att.KingdomName || '') + '</a>' : escHtml(att.KingdomName || '');
         var parkCell = att.ParkId    ? '<a href="' + EvConfig.uir + 'Park/profile/'    + att.ParkId    + '">' + escHtml(att.ParkName    || '') + '</a>' : escHtml(att.ParkName    || '');
-        var newRow = '<tr data-att-id="' + att.AttendanceId + '" data-mundane-id="' + att.MundaneId + '" data-att-class="' + (att.ClassId || '') + '" data-att-date="' + escHtml(att.Date || '') + '">' +
-            '<td><a href="' + EvConfig.uir + 'Player/profile/' + att.MundaneId + '">' + escHtml(att.Persona || '') + '</a></td>' +
+        var isOnline = parseInt(att.Online, 10) === 1;
+        var newRow = '<tr data-att-id="' + att.AttendanceId + '" data-mundane-id="' + att.MundaneId + '" data-att-class="' + (att.ClassId || '') + '" data-att-date="' + escHtml(att.Date || '') + '" data-online="' + (isOnline ? 1 : 0) + '">' +
+            '<td><a href="' + EvConfig.uir + 'Player/profile/' + att.MundaneId + '">' + escHtml(att.Persona || '') + '</a>' + (isOnline ? ' ' + ornOnlineBadge() : '') + '</td>' +
             '<td>' + kingCell + '</td>' +
             '<td>' + parkCell + '</td>' +
             '<td class="ev-class-cell">' + escHtml(att.ClassName || '') + '</td>' +
             '<td class="ev-credits-cell">' + escHtml(att.Credits || '') + '</td>' +
             '<td class="ev-del-cell">' +
-                '<button class="ev-icon-btn" title="Edit class &amp; credits" style="color:#9ca3af;border:none;background:none;padding:2px 4px;font-size:0.8rem;" onclick="evOpenAttEdit(this)"><i class="fas fa-pencil-alt"></i></button>' +
-                '<a class="ev-del-link" title="Remove" href="#" data-del-url="' + delUrl + '" onclick="evConfirmAttDelete(event,this)">×</a>' +
+                '<button class="ev-icon-btn" data-tip="Edit class &amp; credits" style="color:#9ca3af;border:none;background:none;padding:2px 4px;font-size:0.8rem;" onclick="evOpenAttEdit(this)"><i class="fas fa-pencil-alt"></i></button>' +
+                '<a class="ev-del-link" data-tip="Remove" href="#" data-del-url="' + delUrl + '" onclick="evConfirmAttDelete(event,this)">×</a>' +
             '</td>' +
             '</tr>';
         var tableBody = document.querySelector('#ev-attendance-table tbody');
@@ -7445,9 +10144,7 @@ $(document).ready(function() {
                 if (creditsField) creditsField.value = evGetSavedCredits();
                 $('#ev-PlayerName').val('');
                 $('#ev-MundaneId').val('');
-
-                var tabCount = document.querySelector('[data-tab="ev-tab-attendance"] .ev-tab-count');
-                if (tabCount) { tabCount.textContent = '(' + ((parseInt(tabCount.textContent.replace(/[^0-9]/g, '')) || 0) + 1) + ')'; }
+                // Tab badge is bumped once, inside evAppendAttendanceRow().
             } else {
                 var errorDiv = document.querySelector('.ev-att-form .ev-error') || document.createElement('div');
                 errorDiv.className = 'ev-error';
@@ -7467,6 +10164,1256 @@ $(document).ready(function() {
             submitBtn.disabled = !(pid && parseInt(pid.value, 10) > 0 && cls && cls.value && cred && parseFloat(cred.value) > 0);
         });
     };
+
+    // ---- Staff changes ----
+    // evOnStaffChanged(fn) registers fn to run after every staff save or removal
+    // with the fresh staff list [{MundaneId, Persona, RoleName, LeadCategories}],
+    // read from the staff table; EvConfig.staffList is replaced with that list.
+    var evStaffChangedFns = [];
+    window.evOnStaffChanged = function(fn) {
+        if (typeof fn === 'function') evStaffChangedFns.push(fn);
+    };
+    function evStaffRowLeads(row) {
+        try {
+            var cats = JSON.parse(row.getAttribute('data-lead-categories') || '[]');
+            return Array.isArray(cats) ? cats : [];
+        } catch (e) { return []; }
+    }
+    function evNotifyStaffChanged() {
+        var list = [];
+        document.querySelectorAll('#ev-staff-tbody tr[id^="ev-staff-row-"]').forEach(function(row) {
+            list.push({
+                MundaneId:      parseInt(row.getAttribute('data-mundane-id'), 10) || 0,
+                Persona:        row.getAttribute('data-persona') || '',
+                RoleName:       row.getAttribute('data-role') || '',
+                LeadCategories: evStaffRowLeads(row)
+            });
+        });
+        EvConfig.staffList = list;
+        evStaffChangedFns.forEach(function(fn) {
+            try { fn(list); } catch (e) { if (window.console) console.error(e); }
+        });
+    }
+    // "Added as lead on 2 items. Removed as lead from 1 item." (empty when nothing changed).
+    function evStaffLeadNote(added, removed) {
+        var el = document.getElementById('ev-staff-lead-note');
+        if (!el) return;
+        var items = function(n) { return n + (n === 1 ? ' item' : ' items'); };
+        var parts = [];
+        if (added > 0)   parts.push('Added as lead on ' + items(added) + '.');
+        if (removed > 0) parts.push('Removed as lead from ' + items(removed) + '.');
+        el.textContent = parts.join(' ');
+        // The Schedule views re-read the page through evOnStaffChanged (evb-view.js).
+    }
+    // A message under the Staff table (no native dialogs).
+    function evStaffNoteText(msg) {
+        var el = document.getElementById('ev-staff-lead-note');
+        if (el) el.textContent = msg;
+    }
+
+    // ---- Staff Modal ----
+    if (EvConfig.canManageStaff || EvConfig.canManageSchedule || EvConfig.canManageFeast) {
+        var gid = function(id) { return document.getElementById(id); };
+        var evStaffAcTimer = null;
+        // 0 = adding a new staffer. Nonzero = editing an existing row —
+        // evSubmitStaff() reads this to decide whether to REPLACE the row
+        // in the table or APPEND. The upsert endpoint handles both cases,
+        // but only the frontend knows which visual to render.
+        var evEditingStaffId = 0;
+
+        window.evOpenStaffModal = function(prefill) {
+            var modal = gid('ev-staff-modal');
+            if (!modal) return;
+            var editing = !!(prefill && prefill.staffId);
+            evEditingStaffId = editing ? prefill.staffId : 0;
+            gid('ev-staff-role').value             = editing ? prefill.role      : '';
+            gid('ev-staff-player-name').value      = editing ? prefill.persona   : '';
+            gid('ev-staff-player-id').value        = editing ? prefill.mundaneId : '';
+            // Player is fixed when editing — the upsert key is (detail, mundane),
+            // so changing the player would create a second row rather than
+            // updating this one.
+            gid('ev-staff-player-name').readOnly   = editing;
+            gid('ev-staff-can-manage').checked     = editing ? !!prefill.canManage     : false;
+            gid('ev-staff-can-attendance').checked = editing ? !!prefill.canAttendance : false;
+            if (gid('ev-staff-can-schedule')) gid('ev-staff-can-schedule').checked = editing ? !!prefill.canSchedule : false;
+            if (gid('ev-staff-can-feast'))    gid('ev-staff-can-feast').checked    = editing ? !!prefill.canFeast    : false;
+            var leads = (editing && prefill.leadCategories) || [];
+            modal.querySelectorAll('#ev-staff-lead-cats .evb-cat-toggle').forEach(function(t) {
+                t.setAttribute('aria-pressed', leads.indexOf(t.getAttribute('data-category')) !== -1 ? 'true' : 'false');
+            });
+            if (gid('ev-staff-lead-note')) gid('ev-staff-lead-note').textContent = '';
+            gid('ev-staff-error').style.display = 'none';
+            gid('ev-staff-ac').classList.remove('kn-ac-open');
+            // Title + submit-button copy switch on mode.
+            var titleEl = modal.querySelector('.ev-modal-header h3');
+            if (titleEl) titleEl.innerHTML = '<i class="fas fa-id-badge" style="margin-right:8px"></i>' + (editing ? 'Edit Staff Member' : 'Add Staff Member');
+            var saveBtn = gid('ev-staff-save-btn');
+            if (saveBtn) saveBtn.innerHTML = editing
+                ? '<i class="fas fa-save" style="margin-right:5px"></i>Save Changes'
+                : '<i class="fas fa-plus" style="margin-right:5px"></i>Add Staff';
+            modal.style.display = 'flex';
+            document.body.style.overflow = 'hidden';
+            setTimeout(function() { gid('ev-staff-role').focus(); }, 50);
+        };
+
+        window.evEditStaff = function(btn, staffId) {
+            var row = btn.closest('tr');
+            if (!row) return;
+            evOpenStaffModal({
+                staffId:       staffId,
+                mundaneId:     row.getAttribute('data-mundane-id') || '',
+                persona:       row.getAttribute('data-persona')    || '',
+                role:          row.getAttribute('data-role')       || '',
+                canManage:     row.getAttribute('data-manage')     === '1',
+                canAttendance: row.getAttribute('data-attendance') === '1',
+                canSchedule:   row.getAttribute('data-schedule')   === '1',
+                canFeast:      row.getAttribute('data-feast')      === '1',
+                leadCategories: evStaffRowLeads(row)
+            });
+        };
+
+        var leadCatsEl = gid('ev-staff-lead-cats');
+        if (leadCatsEl) {
+            leadCatsEl.addEventListener('click', function(e) {
+                var t = e.target.closest('.evb-cat-toggle');
+                if (!t) return;
+                t.setAttribute('aria-pressed', t.getAttribute('aria-pressed') === 'true' ? 'false' : 'true');
+            });
+        }
+
+        // The "Leads" cell, matching the PHP-rendered one in the staff table.
+        function evStaffLeadsCell(cats) {
+            if (!cats || !cats.length) return '<td class="evb-staff-leads"><span class="evb-staff-none">&mdash;</span></td>';
+            var byName = {};
+            (EvConfig.scheduleCategories || []).forEach(function(c) { byName[c.name] = c; });
+            return '<td class="evb-staff-leads">' + cats.map(function(name) {
+                var bold = (byName[name] && byName[name].bold) || '#616161';
+                return '<span class="evb-cat-chip" data-category="' + escHtmlSt(name) + '" style="--evb-cat:' + escHtmlSt(bold) + '">' + escHtmlSt(name) + '</span>';
+            }).join('') + '</td>';
+        }
+
+        window.evCloseStaffModal = function() {
+            var modal = gid('ev-staff-modal');
+            if (modal) modal.style.display = 'none';
+            document.body.style.overflow = '';
+        };
+
+        // Backdrop click closes — but require the mousedown to have also started
+        // on the backdrop, so drag-selecting text out of a field doesn't close.
+        var _evStaffDownOnBackdrop = false;
+        document.addEventListener('mousedown', function(e) {
+            _evStaffDownOnBackdrop = !!(e.target && e.target.id === 'ev-staff-modal');
+        });
+        document.addEventListener('click', function(e) {
+            if (e.target && e.target.id === 'ev-staff-modal' && _evStaffDownOnBackdrop) evCloseStaffModal();
+            _evStaffDownOnBackdrop = false;
+        });
+
+        document.addEventListener('keydown', function(e) {
+            if (e.key === 'Escape' && gid('ev-staff-modal') && gid('ev-staff-modal').style.display === 'flex') {
+                evCloseStaffModal();
+            }
+        });
+
+        // Player autocomplete in staff modal
+        var staffAcEl  = gid('ev-staff-ac');
+        var staffNameEl = gid('ev-staff-player-name');
+        var staffIdEl   = gid('ev-staff-player-id');
+        var OPEN_CLASS  = 'kn-ac-open';
+        var ITEM_SEL    = '.kn-ac-item[data-id]';
+
+        function escHtmlSt(s) {
+            return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+        }
+
+        function evStaffPositionAc() {
+            if (!staffNameEl || !staffAcEl) return;
+            tnPositionAcFixed(staffNameEl, staffAcEl);
+        }
+
+        function evStaffRenderAc(results) {
+            if (!staffAcEl) return;
+            if (!results || !results.length) {
+                staffAcEl.classList.remove(OPEN_CLASS);
+                return;
+            }
+            staffAcEl.innerHTML = results.map(function(pl) {
+                var abbr = (pl.KAbbr && pl.PAbbr) ? ' <span style="color:#a0aec0;font-size:11px">(' + escHtmlSt(pl.KAbbr) + ':' + escHtmlSt(pl.PAbbr) + ')</span>' : '';
+                return '<div class="kn-ac-item" tabindex="-1" data-id="' + pl.MundaneId + '" data-name="' + encodeURIComponent(pl.Persona) + '">'
+                    + escHtmlSt(pl.Persona) + abbr + '</div>';
+            }).join('');
+            evStaffPositionAc();
+            staffAcEl.classList.add(OPEN_CLASS);
+        }
+
+        if (staffNameEl && staffAcEl) {
+            // Override CSS positioning so the dropdown escapes the modal's overflow-y:auto
+            staffAcEl.style.position = 'fixed';
+            staffAcEl.style.zIndex   = '9999';
+            staffAcEl.style.width    = '300px';
+            // Apply kn-ac-results styling class
+            staffAcEl.className = 'kn-ac-results';
+            staffAcEl.style.display = ''; // clear inline display:none so CSS class controls visibility
+
+            staffNameEl.addEventListener('input', function() {
+                var term = this.value.trim();
+                staffIdEl.value = '';
+                if (term.length < 2) { staffAcEl.classList.remove(OPEN_CLASS); return; }
+                clearTimeout(evStaffAcTimer);
+                evStaffAcTimer = setTimeout(function() {
+                    var kid = EvConfig.kingdomId || 0;
+                    if (!kid) {
+                        // No kingdom on this event — search all players via SearchService
+                        fetch(EvConfig.httpService + 'Search/SearchService.php?Action=Search%2FPlayer&type=all&search=' + encodeURIComponent(term) + '&limit=10')
+                            .then(function(r) { return r.json(); })
+                            .then(function(d) {
+                                var res = (d || []).map(function(pl) {
+                                    return { MundaneId: pl.MundaneId, Persona: pl.Persona, KAbbr: pl.KAbbr || '', PAbbr: pl.PAbbr || '' };
+                                });
+                                evStaffRenderAc(res.length ? res : [{ MundaneId: -1, Persona: 'No players found' }]);
+                                var ph = staffAcEl.querySelector('[data-id="-1"]');
+                                if (ph) ph.removeAttribute('data-id');
+                            });
+                        return;
+                    }
+                    // Kingdom-scoped first
+                    fetch(EvConfig.uir + 'KingdomAjax/playersearch/' + kid + '&q=' + encodeURIComponent(term) + '&scope=own')
+                        .then(function(r) { return r.json(); })
+                        .then(function(own) {
+                            own = own || [];
+                            if (own.length >= 5) {
+                                evStaffRenderAc(own);
+                            } else {
+                                // Fewer than 5 kingdom results — also fetch outside kingdom and append
+                                fetch(EvConfig.uir + 'KingdomAjax/playersearch/' + kid + '&q=' + encodeURIComponent(term) + '&scope=exclude')
+                                    .then(function(r2) { return r2.json(); })
+                                    .then(function(other) {
+                                        // Dedup by MundaneId. With an abbreviation
+                                        // prefix like "nb:ff alt", the backend
+                                        // ignores scope entirely so both fetches
+                                        // return the same rows — same player would
+                                        // otherwise render twice in the dropdown.
+                                        var seen = {};
+                                        own.forEach(function(pl) { seen[pl.MundaneId] = true; });
+                                        other = (other || []).filter(function(pl) { return !seen[pl.MundaneId]; }).slice(0, 10 - own.length);
+                                        var combined = own.concat(other);
+                                        evStaffRenderAc(combined.length ? combined : [{ MundaneId: 0, Persona: 'No players found', KAbbr: '', PAbbr: '' }]);
+                                        // Remove no-results placeholder from being selectable
+                                        if (!combined.length) staffAcEl.querySelector('[data-id="0"]') && (staffAcEl.querySelector('[data-id="0"]').removeAttribute('data-id'));
+                                    });
+                            }
+                        });
+                }, 220);
+            });
+
+            staffAcEl.addEventListener('click', function(e) {
+                var item = e.target.closest(ITEM_SEL);
+                if (!item) return;
+                staffNameEl.value = decodeURIComponent(item.dataset.name);
+                staffIdEl.value   = item.dataset.id;
+                staffAcEl.classList.remove(OPEN_CLASS);
+            });
+
+            staffNameEl.addEventListener('blur', function() {
+                setTimeout(function() {
+                    // Keep the dropdown open when focus moves INTO it — otherwise
+                    // arrow-key navigation (which focuses the first item) fires
+                    // this blur handler and hides the list mid-navigation.
+                    if (staffAcEl.contains(document.activeElement)) return;
+                    staffAcEl.classList.remove(OPEN_CLASS);
+                }, 160);
+            });
+
+            // Close only once focus leaves the whole widget (item→elsewhere),
+            // not on item→item/input transitions during arrow-key nav.
+            staffAcEl.addEventListener('focusout', function() {
+                setTimeout(function() {
+                    var a = document.activeElement;
+                    if (a === staffNameEl || staffAcEl.contains(a)) return;
+                    staffAcEl.classList.remove(OPEN_CLASS);
+                }, 160);
+            });
+
+            acKeyNav(staffNameEl, staffAcEl, OPEN_CLASS, ITEM_SEL);
+        }
+
+        window.evSubmitStaff = function() {
+            var role       = gid('ev-staff-role').value.trim();
+            var mundaneId  = gid('ev-staff-player-id').value;
+            var canManage  = gid('ev-staff-can-manage').checked ? 1 : 0;
+            var canAtt     = gid('ev-staff-can-attendance').checked ? 1 : 0;
+            var canSched   = gid('ev-staff-can-schedule') && gid('ev-staff-can-schedule').checked ? 1 : 0;
+            var canFeast   = gid('ev-staff-can-feast')    && gid('ev-staff-can-feast').checked    ? 1 : 0;
+            var errEl      = gid('ev-staff-error');
+            var saveBtn    = gid('ev-staff-save-btn');
+
+            errEl.style.display = 'none';
+            if (!role)       { errEl.textContent = 'Please enter a role.'; errEl.style.display = 'block'; return; }
+            if (!mundaneId)  { errEl.textContent = 'Please select a player.'; errEl.style.display = 'block'; return; }
+
+            var orig = saveBtn.innerHTML;
+            saveBtn.disabled = true;
+            saveBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Saving…';
+
+            var fd = new FormData();
+            fd.append('MundaneId',     mundaneId);
+            fd.append('Persona',       gid('ev-staff-player-name').value.trim());
+            fd.append('RoleName',      role);
+            fd.append('CanManage',     canManage);
+            fd.append('CanAttendance', canAtt);
+            fd.append('CanSchedule',   canSched);
+            fd.append('CanFeast',      canFeast);
+            // Always sent (possibly empty), so the save sets exactly the pressed set.
+            if (leadCatsEl) {
+                var leadCats = [];
+                leadCatsEl.querySelectorAll('.evb-cat-toggle[aria-pressed="true"]').forEach(function(t) {
+                    leadCats.push(t.getAttribute('data-category'));
+                });
+                fd.append('LeadCategories', JSON.stringify(leadCats));
+            }
+            // Editing? Send the staff row id so the backend does an UPDATE
+            // instead of an INSERT. ork_event_staff has no UNIQUE constraint
+            // on (detail_id, mundane_id) yet, so a bare insert-upsert makes
+            // duplicates instead of updating the row we're editing.
+            if (evEditingStaffId) fd.append('StaffId', evEditingStaffId);
+
+            fetch(EvConfig.uir + 'EventAjax/add_staff/' + EvConfig.eventId + '/' + EvConfig.detailId, {
+                method: 'POST', body: fd,
+                headers: { 'X-Requested-With': 'XMLHttpRequest' }
+            })
+            .then(function(r) { return r.json(); })
+            .then(function(data) {
+                if (data.status === 0 && data.staff) {
+                    evCloseStaffModal();
+                    var s = data.staff;
+                    var chk = '<i class="fas fa-check" style="color:#276749"></i>';
+                    var x   = '<i class="fas fa-times" style="color:#a0aec0"></i>';
+                    var newRow = '<tr id="ev-staff-row-' + s.EventStaffId + '"'
+                        + ' data-mundane-id="' + s.MundaneId + '"'
+                        + ' data-persona="'    + escHtmlSt(s.Persona || '') + '"'
+                        + ' data-role="'       + escHtmlSt(s.RoleName || '') + '"'
+                        + ' data-manage="'     + (s.CanManage     ? 1 : 0) + '"'
+                        + ' data-attendance="' + (s.CanAttendance ? 1 : 0) + '"'
+                        + ' data-schedule="'   + (s.CanSchedule   ? 1 : 0) + '"'
+                        + ' data-feast="'      + (s.CanFeast      ? 1 : 0) + '"'
+                        + ' data-lead-categories="' + escHtmlSt(JSON.stringify(s.LeadCategories || [])) + '">' +
+                        '<td><a href="' + EvConfig.uir + 'Player/profile/' + s.MundaneId + '">' + escHtmlSt(s.Persona || '') + '</a></td>' +
+                        '<td>' + escHtmlSt(s.RoleName || '') + '</td>' +
+                        evStaffLeadsCell(s.LeadCategories) +
+                        '<td>' + (s.CanManage ? chk : x) + '</td>' +
+                        '<td>' + (s.CanAttendance ? chk : x) + '</td>' +
+                        '<td>' + (s.CanSchedule ? chk : x) + '</td>' +
+                        '<td>' + (s.CanFeast ? chk : x) + '</td>' +
+                        '<td class="ev-del-cell" style="white-space:nowrap">' +
+                            '<button class="ev-del-link" data-tip="Edit" onclick="evEditStaff(this,' + s.EventStaffId + ')" style="background:none;border:none;cursor:pointer;color:#4299e1;font-size:14px;padding:0 8px 0 0"><i class="fas fa-pencil-alt"></i></button>' +
+                            '<button class="ev-del-link" data-tip="Remove" onclick="evRemoveStaff(this,' + s.EventStaffId + ')" style="background:none;border:none;cursor:pointer;color:#e53e3e;font-size:16px;padding:0">&times;</button>' +
+                        '</td>' +
+                        '</tr>';
+                    var tbody = gid('ev-staff-tbody');
+                    if (tbody) {
+                        // Editing → REPLACE the existing row so we don't render
+                        // a duplicate; adding → APPEND.
+                        var existing = evEditingStaffId ? gid('ev-staff-row-' + evEditingStaffId) : null;
+                        if (existing) {
+                            existing.outerHTML = newRow;
+                        } else {
+                            tbody.insertAdjacentHTML('beforeend', newRow);
+                        }
+                    } else {
+                        // First staff member: table doesn't exist yet, reload to render it properly
+                        location.reload();
+                        return;
+                    }
+                    var empty = gid('ev-staff-empty');
+                    if (empty) empty.style.display = 'none';
+                    // Only bump the tab count when we actually added a new row.
+                    if (!evEditingStaffId) {
+                        var navItems = document.querySelectorAll('#ev-tab-nav li');
+                        navItems.forEach(function(li) {
+                            if (li.getAttribute('data-tab') === 'ev-tab-staff') {
+                                var badge = li.querySelector('.ev-tab-count');
+                                if (badge) badge.textContent = parseInt(badge.textContent || '0') + 1;
+                            }
+                        });
+                    }
+                    evStaffLeadNote(data.leadsAdded || 0, data.leadsRemoved || 0);
+                    evNotifyStaffChanged();
+                } else {
+                    errEl.textContent = data.error || 'An error occurred.';
+                    errEl.style.display = 'block';
+                }
+            })
+            .catch(function(err) {
+                errEl.textContent = 'Request failed: ' + err.message;
+                errEl.style.display = 'block';
+            })
+            .finally(function() {
+                // Staff modal has a single save button and no postAction concept —
+                // the schedule modal's allSaveBtns/postAction logic was copy-pasted
+                // here and would throw ReferenceError, stranding the spinner.
+                saveBtn.disabled = false;
+                saveBtn.innerHTML = orig;
+            });
+        };
+
+        window.evShowScheduleSaveButtons = function(mode) {
+            var secondaries = document.querySelectorAll('#ev-schedule-modal .ev-sched-save-secondary');
+            secondaries.forEach(function(b) { b.style.display = (mode === 'add') ? '' : 'none'; });
+            // Delete exists only for an item that is already saved.
+            var del = gid('ev-sched-delete-btn');
+            if (del) del.style.display = (mode === 'edit') ? '' : 'none';
+        };
+
+        window.evRemoveStaff = function(btn, staffId) {
+            // Pull the persona out of the row so the confirm dialog names who's
+            // being removed — the native confirm() said only "Remove this staff
+            // member?" which is easy to misfire on the wrong row.
+            var row     = btn.closest('tr');
+            var nameEl  = row ? row.querySelector('td a, td') : null;
+            var persona = nameEl ? nameEl.textContent.trim() : '';
+            var msg     = persona
+                ? 'Remove ' + persona + ' from this event’s staff?'
+                : 'Remove this staff member?';
+            orkConfirm(msg, function() {
+            var fd = new FormData();
+            fd.append('StaffId', staffId);
+            fetch(EvConfig.uir + 'EventAjax/remove_staff/' + EvConfig.eventId + '/' + EvConfig.detailId, {
+                method: 'POST', body: fd,
+                headers: { 'X-Requested-With': 'XMLHttpRequest' }
+            })
+            .then(function(r) { return r.json(); })
+            .then(function(data) {
+                if (data.status === 0) {
+                    var row = gid('ev-staff-row-' + staffId);
+                    if (row) row.remove();
+                    var tbody = gid('ev-staff-tbody');
+                    if (tbody && tbody.querySelectorAll('tr').length === 0) {
+                        var table = gid('ev-staff-table');
+                        if (table) {
+                            table.style.display = 'none';
+                            var empty = gid('ev-staff-empty');
+                            if (empty) empty.style.display = '';
+                        }
+                    }
+                    // Update tab count badge
+                    var navItems = document.querySelectorAll('#ev-tab-nav li');
+                    navItems.forEach(function(li) {
+                        if (li.getAttribute('data-tab') === 'ev-tab-staff') {
+                            var badge = li.querySelector('.ev-tab-count');
+                            if (badge) {
+                                var n = parseInt(badge.textContent || '1') - 1;
+                                badge.textContent = Math.max(0, n);
+                            }
+                        }
+                    });
+                    evStaffLeadNote(0, data.leadsRemoved || 0);
+                    evNotifyStaffChanged();
+                } else {
+                    evStaffNoteText(data.error || 'Could not remove staff member.');
+                }
+            })
+            .catch(function(err) { evStaffNoteText('Request failed: ' + err.message); });
+            }, { title: 'Remove Staff Member', okLabel: 'Remove' });
+        };
+
+        // ---- Schedule modal ----
+
+        // --- Schedule leads state & helpers ---
+        // [{MundaneId, Persona, Auto}]: Auto marks a lead filled in from its
+        // category; every save posts it back so the server keeps it.
+        var evSchedLeads = [];
+        var evSchedLeadAcTimer = null;
+        // MundaneIds of auto-filled leads removed by hand while adding an item: the
+        // category does not fill them in again (the quick line's rule).
+        var evSchedRemovedAuto = {};
+
+        // Add a lead by hand; someone already filled in from the category becomes hand-picked.
+        function evAddSchedLead(mundaneId, persona) {
+            var have = evSchedLeads.filter(function(l) { return l.MundaneId === mundaneId; })[0];
+            if (have) have.Auto = false;
+            else evSchedLeads.push({ MundaneId: mundaneId, Persona: persona, Auto: false });
+            evRenderSchedLeads();
+            evRefreshStaffQuickAdd();
+        }
+
+        // The primary category's leads, the rule on every entry path: the leads
+        // picked by hand stay, and the auto-filled ones are the category's
+        // (EvBoardCore.swapAutoLeads). Adding an item, an auto lead removed by
+        // hand is not filled in again.
+        window.evSchedApplyCategoryLeads = function() {
+            var mode = gid('ev-sched-mode'), cat = gid('ev-sched-category');
+            if (!mode || !cat || !window.EvBoardCore) return;
+            if (mode.value !== 'edit' && mode.value !== 'add') return;
+            var staff = EvConfig.staffList || [], name = cat.value || 'Other';
+            evSchedLeads = EvBoardCore.swapAutoLeads(evSchedLeads, staff, name);
+            if (mode.value === 'add') {
+                evSchedLeads = evSchedLeads.filter(function(l) { return !(l.Auto && evSchedRemovedAuto[+l.MundaneId]); });
+            }
+            evRenderSchedLeads();
+            evRefreshStaffQuickAdd();
+        };
+        if (gid('ev-sched-category')) gid('ev-sched-category').addEventListener('change', window.evSchedApplyCategoryLeads);
+
+        function evSchedLeadsCell(leads) {
+            if (!leads || !leads.length) return '';
+            return leads.map(function(l) {
+                return '<a href="' + EvConfig.uir + 'Player/profile/' + l.MundaneId + '">' + escHtmlSt(l.Persona) + '</a>';
+            }).join(', ');
+        }
+
+        function evRenderSchedLeads() {
+            var list = gid('ev-sched-leads-list');
+            if (!list) return;
+            if (!evSchedLeads.length) {
+                list.innerHTML = '<span style="color:#a0aec0;font-size:12px;line-height:26px">None assigned</span>';
+                return;
+            }
+            list.innerHTML = evSchedLeads.map(function(l) {
+                return '<span style="display:inline-flex;align-items:center;gap:4px;background:#e2e8f0;color:#2d3748;border-radius:4px;padding:3px 8px;font-size:12px">' +
+                    escHtmlSt(l.Persona) +
+                    (l.Auto ? '<span style="font-size:10px;color:#718096" data-tip="Leads this category">auto</span>' : '') +
+                    '<button type="button" onclick="evRemoveSchedLead(' + l.MundaneId + ')" style="background:none;border:none;cursor:pointer;color:#718096;font-size:13px;padding:0;margin-left:2px;line-height:1">&times;</button>' +
+                    '</span>';
+            }).join('');
+        }
+
+        window.evRemoveSchedLead = function(mundaneId) {
+            evSchedLeads.forEach(function(l) { if (l.MundaneId === mundaneId && l.Auto) evSchedRemovedAuto[+mundaneId] = true; });
+            evSchedLeads = evSchedLeads.filter(function(l) { return l.MundaneId !== mundaneId; });
+            evRenderSchedLeads();
+            evRefreshStaffQuickAdd();
+        };
+
+        // Bridge for the feast edit modal (defined in the page template — a
+        // different scope) to seed + render leads through this closure's state.
+        // Without it, the template can't reach evSchedLeads/evRenderSchedLeads,
+        // so feast items opened for edit showed no leads.
+        window.evSetSchedLeads = function(leads) {
+            evSchedLeads = Array.isArray(leads) ? leads : [];
+            evSchedRemovedAuto = {};
+            evRenderSchedLeads();
+        };
+
+        function evRefreshStaffQuickAdd() {
+            var qaRow  = gid('ev-sched-staff-quickadd-row');
+            var qaList = gid('ev-sched-staff-qa-list');
+            if (!qaRow || !qaList) return;
+            var staff = (EvConfig.staffList || []).filter(function(s) {
+                return !evSchedLeads.some(function(l) { return l.MundaneId === s.MundaneId; });
+            });
+            if (!staff.length) { qaRow.style.display = 'none'; return; }
+            qaRow.style.display = '';
+            qaList.innerHTML = staff.map(function(s) {
+                return '<div style="display:flex;align-items:center;justify-content:space-between;padding:7px 10px;border-bottom:1px solid #f0f0f0;font-size:13px">' +
+                    '<span>' + escHtmlSt(s.Persona) + '</span>' +
+                    '<button type="button" onclick="evStaffQuickAddLead(' + s.MundaneId + ',\'' + encodeURIComponent(s.Persona) + '\')" ' +
+                    'style="background:#276749;color:#fff;border:none;border-radius:4px;padding:3px 10px;cursor:pointer;font-size:12px">+ Add</button>' +
+                    '</div>';
+            }).join('');
+        }
+
+        window.evToggleStaffQuickAdd = function() {
+            var list    = gid('ev-sched-staff-qa-list');
+            var chevron = gid('ev-sched-staff-qa-chevron');
+            if (!list) return;
+            var open = list.style.display !== 'none';
+            list.style.display = open ? 'none' : '';
+            if (chevron) chevron.style.transform = open ? '' : 'rotate(90deg)';
+        };
+
+        window.evStaffQuickAddLead = function(mundaneId, encodedName) {
+            evAddSchedLead(mundaneId, decodeURIComponent(encodedName));
+        };
+
+        // Lead player autocomplete
+        var leadAcEl    = gid('ev-sched-lead-ac');
+        var leadInputEl = gid('ev-sched-lead-input');
+        if (leadInputEl && leadAcEl) {
+            leadAcEl.style.position = 'fixed';
+            leadAcEl.style.zIndex   = '9999';
+            leadAcEl.style.display  = '';
+            leadAcEl.className      = 'kn-ac-results';
+
+            function evLeadPositionAc() {
+                tnPositionAcFixed(leadInputEl, leadAcEl);
+            }
+
+            function evLeadRenderAc(results) {
+                if (!results || !results.length) { leadAcEl.classList.remove(OPEN_CLASS); return; }
+                leadAcEl.innerHTML = results.map(function(pl) {
+                    var abbr = (pl.KAbbr && pl.PAbbr) ? ' <span style="color:#a0aec0;font-size:11px">(' + escHtmlSt(pl.KAbbr) + ':' + escHtmlSt(pl.PAbbr) + ')</span>' : '';
+                    return '<div class="kn-ac-item" tabindex="-1" data-id="' + pl.MundaneId + '" data-name="' + encodeURIComponent(pl.Persona) + '">' + escHtmlSt(pl.Persona) + abbr + '</div>';
+                }).join('');
+                evLeadPositionAc();
+                leadAcEl.classList.add(OPEN_CLASS);
+            }
+
+            leadInputEl.addEventListener('input', function() {
+                var term = this.value.trim();
+                if (term.length < 2) { leadAcEl.classList.remove(OPEN_CLASS); return; }
+                clearTimeout(evSchedLeadAcTimer);
+                evSchedLeadAcTimer = setTimeout(function() {
+                    var kid = EvConfig.kingdomId || 0;
+                    if (!kid) {
+                        fetch(EvConfig.httpService + 'Search/SearchService.php?Action=Search%2FPlayer&type=all&search=' + encodeURIComponent(term) + '&limit=10')
+                            .then(function(r) { return r.json(); })
+                            .then(function(d) {
+                                var res = (d || []).map(function(pl) { return { MundaneId: pl.MundaneId, Persona: pl.Persona, KAbbr: pl.KAbbr || '', PAbbr: pl.PAbbr || '' }; });
+                                evLeadRenderAc(res.length ? res : [{ MundaneId: -1, Persona: 'No players found' }]);
+                                var ph = leadAcEl.querySelector('[data-id="-1"]');
+                                if (ph) ph.removeAttribute('data-id');
+                            });
+                        return;
+                    }
+                    fetch(EvConfig.uir + 'KingdomAjax/playersearch/' + kid + '&q=' + encodeURIComponent(term) + '&scope=own')
+                        .then(function(r) { return r.json(); })
+                        .then(function(own) {
+                            own = own || [];
+                            if (own.length >= 5) {
+                                evLeadRenderAc(own);
+                            } else {
+                                fetch(EvConfig.uir + 'KingdomAjax/playersearch/' + kid + '&q=' + encodeURIComponent(term) + '&scope=exclude')
+                                    .then(function(r2) { return r2.json(); })
+                                    .then(function(other) {
+                                        other = (other || []).slice(0, 10 - own.length);
+                                        var combined = own.concat(other);
+                                        evLeadRenderAc(combined.length ? combined : [{ MundaneId: 0, Persona: 'No players found' }]);
+                                        if (!combined.length && leadAcEl.querySelector('[data-id="0"]')) leadAcEl.querySelector('[data-id="0"]').removeAttribute('data-id');
+                                    });
+                            }
+                        });
+                }, 220);
+            });
+
+            leadAcEl.addEventListener('click', function(e) {
+                var item = e.target.closest(ITEM_SEL);
+                if (!item) return;
+                var mid  = parseInt(item.dataset.id);
+                var name = decodeURIComponent(item.dataset.name);
+                leadAcEl.classList.remove(OPEN_CLASS);
+                leadInputEl.value = '';
+                if (!mid) return;
+                evAddSchedLead(mid, name);
+            });
+
+            leadInputEl.addEventListener('blur', function() {
+                setTimeout(function() {
+                    // Keep the dropdown open if focus moved into it — acKeyNav focuses
+                    // an item on ArrowDown (which blurs the input), and clicks land on
+                    // items too. Only close when focus truly left the widget.
+                    if (leadAcEl.contains(document.activeElement)) return;
+                    leadAcEl.classList.remove(OPEN_CLASS);
+                }, 160);
+            });
+
+            // When keyboard nav has focus on a dropdown item, close only once focus
+            // leaves the whole widget (item -> elsewhere), not on item -> item/input.
+            leadAcEl.addEventListener('focusout', function() {
+                setTimeout(function() {
+                    var a = document.activeElement;
+                    if (a === leadInputEl || leadAcEl.contains(a)) return;
+                    leadAcEl.classList.remove(OPEN_CLASS);
+                }, 160);
+            });
+
+            acKeyNav(leadInputEl, leadAcEl, OPEN_CLASS, ITEM_SEL);
+        }
+
+
+        // Category name -> {name, key, icon, color, bg, colorDark, bgDark, bold}, built from the
+        // one PHP source (EventPlanning::ScheduleCategories via EvConfig.scheduleCategories).
+        var EV_CATEGORY_ORDER = [];
+        var EV_CATEGORIES = {};
+        (EvConfig.scheduleCategories || []).forEach(function(c) {
+            EV_CATEGORY_ORDER.push(c.name);
+            EV_CATEGORIES[c.name] = c;
+        });
+
+        window.evOpenScheduleModal = function() {
+            var modal = gid('ev-schedule-modal');
+            if (!modal) return;
+            gid('ev-sched-mode').value         = 'add';
+            gid('ev-sched-id').value           = '';
+            if (gid('ev-sched-seen')) gid('ev-sched-seen').value = '';
+            gid('ev-sched-modal-title').textContent = 'Add Schedule Item';
+            gid('ev-sched-save-label').textContent  = 'Save and Close';
+            if (typeof evShowScheduleSaveButtons === 'function') evShowScheduleSaveButtons('add');
+            gid('ev-sched-category').value           = 'Other';
+            gid('ev-sched-secondary-category').value = '';
+            gid('ev-sched-title').value       = '';
+            gid('ev-sched-location').value     = '';
+            gid('ev-sched-description').value  = '';
+            gid('ev-sched-error').style.display = 'none';
+            evSchedLeads = [];
+            evSchedRemovedAuto = {};
+            evRenderSchedLeads();
+            window.evSchedApplyCategoryLeads();
+            // Collapse staff quick-add and refresh
+            var qaList = gid('ev-sched-staff-qa-list');
+            var qaChevron = gid('ev-sched-staff-qa-chevron');
+            if (qaList) { qaList.style.display = 'none'; }
+            if (qaChevron) { qaChevron.style.transform = ''; }
+            evRefreshStaffQuickAdd();
+            // Apply event bounds as min/max and default start to event start
+            var startEl = gid('ev-sched-start');
+            var endEl   = gid('ev-sched-end');
+            if (EvConfig.eventStart) { startEl.min = EvConfig.eventStart; endEl.min = EvConfig.eventStart; }
+            if (EvConfig.eventEnd)   { startEl.max = EvConfig.eventEnd;   endEl.max = EvConfig.eventEnd; }
+            // Default start to event start, end to start + 1hr
+            startEl.value = EvConfig.eventStart || '';
+            if (EvConfig.eventStart) {
+                var pad = function(n) { return String(n).padStart(2, '0'); };
+                var ts = new Date(EvConfig.eventStart);
+                ts.setHours(ts.getHours() + 1);
+                endEl.value = ts.getFullYear() + '-' + pad(ts.getMonth()+1) + '-' + pad(ts.getDate()) +
+                              'T' + pad(ts.getHours()) + ':' + pad(ts.getMinutes());
+            } else {
+                endEl.value = '';
+            }
+            modal.style.display = 'flex';
+            document.body.style.overflow = 'hidden';
+            setTimeout(function() { gid('ev-sched-title').focus(); }, 50);
+        };
+
+        // Dirty-tracking so a stray Escape / backdrop click can't silently
+        // discard typed content. User-driven input/change events flip the
+        // flag; the field-population in evOpenScheduleModal{,Edit} doesn't
+        // trigger these events because programmatic .value sets are silent.
+        var _evSchedDirty = false;
+        var schedModalEl  = gid('ev-schedule-modal');
+        if (schedModalEl) {
+            schedModalEl.addEventListener('input',  function() { _evSchedDirty = true; });
+            schedModalEl.addEventListener('change', function() { _evSchedDirty = true; });
+        }
+        // Reset the flag whenever the modal opens (covers both add and edit).
+        var _origEvOpenSched   = window.evOpenScheduleModal;
+        var _origEvOpenSchedEd = window.evOpenScheduleEditModal;
+        window.evOpenScheduleModal     = function() { _evSchedDirty = false; return _origEvOpenSched.apply(this, arguments); };
+        window.evOpenScheduleEditModal = function() { _evSchedDirty = false; return _origEvOpenSchedEd.apply(this, arguments); };
+
+        function _evSchedDoClose() {
+            _evSchedDirty = false;
+            var modal = gid('ev-schedule-modal');
+            if (modal) modal.style.display = 'none';
+            document.body.style.overflow = '';
+        }
+        window.evCloseScheduleModal = function(force) {
+            if (!force && _evSchedDirty) {
+                // knConfirm is async + callback-based, so we have to defer the close.
+                // It falls back to native confirm() if kn-confirm-overlay isn't on the page.
+                knConfirm('You have unsaved changes in this schedule item. Discard them?', _evSchedDoClose, 'Discard changes?');
+                return;
+            }
+            _evSchedDoClose();
+        };
+
+        // Backdrop click closes — but require the mousedown to have also started
+        // on the backdrop, so drag-selecting text out of a field doesn't close.
+        var _evSchedDownOnBackdrop = false;
+        document.addEventListener('mousedown', function(e) {
+            _evSchedDownOnBackdrop = !!(e.target && e.target.id === 'ev-schedule-modal');
+        });
+        document.addEventListener('click', function(e) {
+            if (e.target && e.target.id === 'ev-schedule-modal' && _evSchedDownOnBackdrop) evCloseScheduleModal();
+            _evSchedDownOnBackdrop = false;
+        });
+
+        document.addEventListener('keydown', function(e) {
+            if (e.key === 'Escape' && gid('ev-schedule-modal') && gid('ev-schedule-modal').style.display === 'flex') {
+                evCloseScheduleModal();
+            }
+        });
+
+        // Auto-set end = start + 1hr whenever start changes
+        var schedStartEl = gid('ev-sched-start');
+        if (schedStartEl) {
+            schedStartEl.addEventListener('change', function() {
+                var endEl = gid('ev-sched-end');
+                if (!endEl) return;
+                var ts = new Date(this.value);
+                if (isNaN(ts)) return;
+                ts.setHours(ts.getHours() + 1);
+                var pad = function(n) { return String(n).padStart(2, '0'); };
+                endEl.value = ts.getFullYear() + '-' + pad(ts.getMonth()+1) + '-' + pad(ts.getDate()) +
+                              'T' + pad(ts.getHours()) + ':' + pad(ts.getMinutes());
+            });
+        }
+
+        function evFmtDayHeader(dateStr) {
+            var d = new Date(dateStr + 'T12:00:00');
+            var days = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+            var months = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+            return days[d.getDay()] + ', ' + months[d.getMonth()] + ' ' + d.getDate() + ', ' + d.getFullYear();
+        }
+
+        function evFmtTime(dtStr) {
+            var d = new Date(dtStr.replace(' ', 'T'));
+            if (isNaN(d)) return dtStr;
+            var h = d.getHours(), m = d.getMinutes(), ampm = h >= 12 ? 'pm' : 'am';
+            h = h % 12 || 12;
+            return h + ':' + String(m).padStart(2,'0') + ampm;
+        }
+
+        function escHtmlSch(s) {
+            return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+        }
+
+        window.evOpenScheduleEditModal = function(scheduleId, btn) {
+            var modal = gid('ev-schedule-modal');
+            if (!modal) return;
+            var row = btn.closest('tr');
+            gid('ev-sched-mode').value         = 'edit';
+            gid('ev-sched-id').value           = scheduleId;
+            // The item's version as this page has it: the save sends it as Seen, and the
+            // server refuses the save if someone else has changed the item since.
+            if (gid('ev-sched-seen')) gid('ev-sched-seen').value = row.getAttribute('data-modified') || '';
+            gid('ev-sched-modal-title').textContent = 'Edit Schedule Item';
+            gid('ev-sched-save-label').textContent  = 'Save Changes';
+            if (typeof evShowScheduleSaveButtons === 'function') evShowScheduleSaveButtons('edit');
+            gid('ev-sched-category').value           = row.getAttribute('data-category') || 'Other';
+            gid('ev-sched-secondary-category').value = row.getAttribute('data-secondary-category') || '';
+            gid('ev-sched-title').value       = row.getAttribute('data-title') || '';
+            gid('ev-sched-location').value     = row.getAttribute('data-location') || '';
+            gid('ev-sched-description').value  = row.getAttribute('data-description') || '';
+            gid('ev-sched-error').style.display = 'none';
+            try { evSchedLeads = JSON.parse(row.getAttribute('data-leads') || '[]'); } catch(e) { evSchedLeads = []; }
+            if (!Array.isArray(evSchedLeads)) evSchedLeads = [];
+            evSchedRemovedAuto = {};
+            evRenderSchedLeads();
+            // Collapse staff quick-add and refresh
+            var qaList = gid('ev-sched-staff-qa-list');
+            var qaChevron = gid('ev-sched-staff-qa-chevron');
+            if (qaList) { qaList.style.display = 'none'; }
+            if (qaChevron) { qaChevron.style.transform = ''; }
+            evRefreshStaffQuickAdd();
+            var startEl = gid('ev-sched-start');
+            var endEl   = gid('ev-sched-end');
+            if (EvConfig.eventStart) { startEl.min = EvConfig.eventStart; endEl.min = EvConfig.eventStart; }
+            if (EvConfig.eventEnd)   { startEl.max = EvConfig.eventEnd;   endEl.max = EvConfig.eventEnd; }
+            startEl.value = row.getAttribute('data-start') || '';
+            endEl.value   = row.getAttribute('data-end')   || '';
+            modal.style.display = 'flex';
+            document.body.style.overflow = 'hidden';
+            setTimeout(function() { gid('ev-sched-title').focus(); }, 50);
+        };
+
+        // The legacy update's refusal of a stale Seen (EventPlanning's
+        // SCHEDULE_CHANGED_ELSEWHERE). Its reply has no status or code of its own
+        // (status 1, like any invalid parameter), so it is known by this text, kept here only.
+        var EV_SCHED_CHANGED_ELSEWHERE = 'Someone else changed this item. Close this form and open it again to see their version.';
+
+        // After that refusal, re-read the page's copy in the background while the form
+        // stays open, so the item is current when the person closes and reopens it.
+        // In Edit mode the store re-reads the schedule (and says the schedule was
+        // updated); otherwise the list rows, feast cards and board take a fresh page,
+        // as leaving Edit mode does. If the read fails, everything stays as it is.
+        function evRereadAfterChangedElsewhere() {
+            var edit = window.EvBoardEdit, view = window.EvBoardView;
+            var editing = function() { return !!(edit && typeof edit.isEditing === 'function' && edit.isEditing()); };
+            if (editing()) {
+                if (typeof edit.refresh === 'function') edit.refresh();
+                return;
+            }
+            if (!view || typeof view.swapFromPage !== 'function') return;
+            fetch(location.href, { headers: { 'X-Requested-With': 'XMLHttpRequest' }, credentials: 'same-origin' })
+                .then(function(r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); })
+                .then(function(html) {
+                    // Edit mode opened meanwhile: its store read the schedule itself and owns the board.
+                    if (editing()) return;
+                    var items = view.swapFromPage(html);
+                    if (items && typeof view.setItems === 'function') view.setItems(items);
+                })
+                .catch(function() { /* the page stays as it is */ });
+        }
+
+        window.evSubmitSchedule = function(postAction) {
+            postAction = postAction || 'close';
+            var title   = gid('ev-sched-title').value.trim();
+            var start   = gid('ev-sched-start').value;
+            var end     = gid('ev-sched-end').value;
+            var loc     = gid('ev-sched-location').value.trim();
+            var desc    = gid('ev-sched-description').value.trim();
+            var errEl   = gid('ev-sched-error');
+            var activeBtnId = postAction === 'similar' ? 'ev-sched-save-similar-btn'
+                            : postAction === 'new'     ? 'ev-sched-save-new-btn'
+                            : 'ev-sched-save-btn';
+            var saveBtn = gid(activeBtnId) || gid('ev-sched-save-btn');
+            var allSaveBtns = document.querySelectorAll('#ev-schedule-modal .ev-sched-save-any');
+
+            // Use innerHTML so the icon renders alongside the message. All four
+            // strings below are hand-crafted literals, no user input, so this
+            // is safe. Focus the offending field too so it's visually obvious.
+            function _schedShowErr(msg, focusEl) {
+                errEl.innerHTML = '<i class="fas fa-exclamation-circle"></i>' + msg;
+                errEl.style.display = 'block';
+                if (focusEl) focusEl.focus();
+            }
+            errEl.style.display = 'none';
+            if (!title) { _schedShowErr('Please enter a title.',       gid('ev-sched-title'));      return; }
+            if (!start) { _schedShowErr('Please enter a start time.',  gid('ev-sched-start')); return; }
+            if (!end)   { _schedShowErr('Please enter an end time.',   gid('ev-sched-end'));   return; }
+            if (new Date(end) < new Date(start)) {
+                _schedShowErr('End time cannot be before start time.', gid('ev-sched-end'));
+                return;
+            }
+
+            var orig = saveBtn.innerHTML;
+            allSaveBtns.forEach(function(b) { b.disabled = true; });
+            saveBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Saving…';
+
+            var cat    = gid('ev-sched-category').value || 'Other';
+            var secCat = gid('ev-sched-secondary-category').value || '';
+            var fd = new FormData();
+            fd.append('Category',          cat);
+            fd.append('SecondaryCategory', secCat);
+            fd.append('Title',       title);
+            fd.append('StartTime',   start.replace('T', ' '));
+            fd.append('EndTime',     end.replace('T', ' '));
+            fd.append('Location',    loc);
+            fd.append('Description', desc);
+            // Each lead keeps its Auto flag; one added here by hand is false.
+            fd.append('Leads',       JSON.stringify(evSchedLeads.map(function(l) {
+                return { MundaneId: l.MundaneId, Persona: l.Persona, Auto: !!l.Auto };
+            })));
+
+            var isEdit = gid('ev-sched-mode').value === 'edit';
+            var schedId = gid('ev-sched-id').value;
+            var url = isEdit
+                ? EvConfig.uir + 'EventAjax/update_schedule/' + EvConfig.eventId + '/' + EvConfig.detailId
+                : EvConfig.uir + 'EventAjax/add_schedule/' + EvConfig.eventId + '/' + EvConfig.detailId;
+            if (isEdit) fd.append('ScheduleId', schedId);
+            var seenEl = gid('ev-sched-seen');
+            if (isEdit && seenEl && seenEl.value) fd.append('Seen', seenEl.value);
+
+            fetch(url, {
+                method: 'POST', body: fd,
+                headers: { 'X-Requested-With': 'XMLHttpRequest' }
+            })
+            .then(function(r) { return r.json(); })
+            .then(function(data) {
+                if (data.status === 0 && data.schedule) {
+                    if (postAction === 'close') evCloseScheduleModal(true);
+                    var s = data.schedule;
+                    // Keep the Feast tab in sync: a "Feast and Food" schedule item must
+                    // surface as a meal card there (and a card must drop if an edit moved
+                    // the item out of that category). Defined in the template's feast IIFE.
+                    if (typeof window.evSyncFeastCard === 'function') window.evSyncFeastCard(s);
+                    var startCell = escHtmlSch(evFmtTime(s.StartTime));
+                    var endCell   = escHtmlSch(evFmtTime(s.EndTime));
+                    var catCfg = EV_CATEGORIES[s.Category] || EV_CATEGORIES['Other'];
+                    var glyphHtml = (function(cat, secCat) {
+                        var cfg    = EV_CATEGORIES[cat]    || EV_CATEGORIES['Other'];
+                        var secCfg = secCat ? (EV_CATEGORIES[secCat] || EV_CATEGORIES['Other']) : null;
+                        var p = '<i class="fas fa-fw ' + cfg.icon + '" style="color:' + cfg.color + '" data-tip="' + escHtmlSch(cat) + '"></i>';
+                        var s2 = secCfg
+                            ? '<i class="fas fa-fw ' + secCfg.icon + '" style="color:' + secCfg.color + ';margin-right:4px" data-tip="' + escHtmlSch(secCat) + '"></i>'
+                            : '<span style="display:inline-block;width:1.25em;margin-right:4px"></span>';
+                        return p + s2;
+                    })(s.Category, s.SecondaryCategory || '');
+                    var actionCells = '<td class="ev-del-cell">' +
+                        '<button class="ev-edit-link" data-tip="Edit" onclick="evOpenScheduleEditModal(' + s.EventScheduleId + ',this)" style="background:none;border:none;cursor:pointer;color:#666;font-size:13px;padding:0 5px 0 0"><i class="fas fa-pencil-alt"></i></button>' +
+                        '<button class="ev-del-link" data-tip="Remove" onclick="evRemoveSchedule(this,' + s.EventScheduleId + ')" style="background:none;border:none;cursor:pointer;color:#e53e3e;font-size:16px;padding:0">&times;</button>' +
+                        '</td>';
+                    // The form, if it stays open, now holds the saved version.
+                    if (seenEl) seenEl.value = s.Modified || '';
+                    if (isEdit) {
+                        // Every row of the item (a multi-day item has one per day it covers)
+                        // opens the form with what was just saved, its version included, so
+                        // a second save from any of them is not refused as someone else's change.
+                        var sid = parseInt(s.EventScheduleId, 10) || 0;
+                        document.querySelectorAll('tr[data-schedule-id="' + sid + '"]').forEach(function(r) {
+                            r.setAttribute('data-title',       s.Title);
+                            r.setAttribute('data-start',       (s.StartTime || '').replace(' ', 'T').substring(0, 16));
+                            r.setAttribute('data-end',         (s.EndTime || '').replace(' ', 'T').substring(0, 16));
+                            r.setAttribute('data-location',    s.Location);
+                            r.setAttribute('data-description', s.Description);
+                            r.setAttribute('data-category',           s.Category);
+                            r.setAttribute('data-secondary-category', s.SecondaryCategory || '');
+                            r.setAttribute('data-leads',              JSON.stringify(s.Leads || []));
+                            r.setAttribute('data-menu',      s.Menu == null ? '' : String(s.Menu));
+                            r.setAttribute('data-cost',      s.Cost == null ? '' : String(s.Cost));
+                            r.setAttribute('data-dietary',   s.Dietary == null ? '' : String(s.Dietary));
+                            r.setAttribute('data-allergens', s.Allergens == null ? '' : String(s.Allergens));
+                            r.setAttribute('data-modified',           s.Modified || '');
+                        });
+                        var row = gid('ev-schedule-row-' + s.EventScheduleId);
+                        if (row) {
+                            row.style.setProperty('--evb-soft', catCfg.bg);
+                            row.style.setProperty('--evb-soft-dark', catCfg.bgDark);
+                            row.cells[0].innerHTML = startCell;
+                            row.cells[1].innerHTML = endCell;
+                            row.cells[2].innerHTML = glyphHtml + escHtmlSch(s.Title);
+                            row.cells[3].textContent = s.Location;
+                            row.cells[4].innerHTML = evSchedLeadsCell(s.Leads || []);
+                            row.cells[5].textContent = s.Description;
+                            if (row.cells[6]) row.cells[6].innerHTML = actionCells.replace(/^<td[^>]*>/, '').replace(/<\/td>$/, '');
+                        }
+                    } else {
+                        var newRow = '<tr id="ev-schedule-row-' + s.EventScheduleId + '"' +
+                            ' data-schedule-id="' + s.EventScheduleId + '"' +
+                            ' data-title="' + s.Title.replace(/&/g,'&amp;').replace(/"/g,'&quot;') + '"' +
+                            ' data-start="' + (s.StartTime || '').replace(' ','T').substring(0,16) + '"' +
+                            ' data-end="'   + (s.EndTime || '').replace(' ','T').substring(0,16) + '"' +
+                            ' data-location="' + s.Location.replace(/&/g,'&amp;').replace(/"/g,'&quot;') + '"' +
+                            ' data-description="' + s.Description.replace(/&/g,'&amp;').replace(/"/g,'&quot;') + '"' +
+                            ' data-category="' + escHtmlSch(s.Category) + '"' +
+                            ' data-secondary-category="' + escHtmlSch(s.SecondaryCategory || '') + '"' +
+                            ' data-leads="' + JSON.stringify(s.Leads || []).replace(/"/g,'&quot;') + '"' +
+                            // The meal fields too, so the row's own edit button opens the form with them.
+                            ' data-menu="'      + escHtmlSch(s.Menu == null ? '' : s.Menu) + '"' +
+                            ' data-cost="'      + escHtmlSch(s.Cost == null ? '' : s.Cost) + '"' +
+                            ' data-dietary="'   + escHtmlSch(s.Dietary == null ? '' : s.Dietary) + '"' +
+                            ' data-allergens="' + escHtmlSch(s.Allergens == null ? '' : s.Allergens) + '"' +
+                            ' data-modified="' + escHtmlSch(s.Modified || '') + '"' +
+                            ' style="--evb-soft:' + catCfg.bg + ';--evb-soft-dark:' + catCfg.bgDark + '">' +
+                            '<td style="white-space:nowrap">' + startCell + '</td>' +
+                            '<td style="white-space:nowrap">' + endCell + '</td>' +
+                            '<td>' + glyphHtml + escHtmlSch(s.Title) + '</td>' +
+                            '<td>' + escHtmlSch(s.Location) + '</td>' +
+                            '<td>' + evSchedLeadsCell(s.Leads || []) + '</td>' +
+                            '<td>' + escHtmlSch(s.Description) + '</td>' +
+                            actionCells +
+                            '</tr>';
+                        var dateKey = s.StartTime.substring(0, 10).replace(/-/g, '');
+                        var tbody = gid('ev-schedule-tbody-' + dateKey);
+                        if (!tbody) {
+                            // Build a new day section and insert in chronological order
+                            var dateStr = s.StartTime.substring(0, 10);
+                            var dayLabel = evFmtDayHeader(dateStr);
+                            // The actions column, as the page renders it (a feast editor's too).
+                            var hasActions = EvConfig.canManageSchedule || EvConfig.canManageFeast;
+                            var delTh = hasActions ? '<th class="ev-del-cell"></th>' : '';
+                            var delCol = hasActions ? '<col style="width:56px">' : '';
+                            var newSection = '<div class="ev-sched-day-section" data-date="' + dateStr + '">' +
+                                '<div class="ev-sched-day-header">' + dayLabel + '</div>' +
+                                '<table class="ev-table ev-sched-table" id="ev-schedule-table-' + dateKey + '">' +
+                                '<colgroup><col style="width:90px"><col style="width:90px"><col style="width:22%"><col style="width:15%"><col style="width:18%"><col>' + delCol + '</colgroup>' +
+                                '<thead><tr><th>Start</th><th>End</th><th>Title</th><th>Location</th><th>Lead(s)</th><th>Description</th>' + delTh + '</tr></thead>' +
+                                '<tbody id="ev-schedule-tbody-' + dateKey + '"></tbody>' +
+                                '</table></div>';
+                            var container = gid('ev-schedule-container');
+                            if (!container) { location.reload(); return; }
+                            var sections = container.querySelectorAll('.ev-sched-day-section');
+                            var inserted = false;
+                            sections.forEach(function(sec) {
+                                if (!inserted && sec.getAttribute('data-date') > dateStr) {
+                                    sec.insertAdjacentHTML('beforebegin', newSection);
+                                    inserted = true;
+                                }
+                            });
+                            if (!inserted) container.insertAdjacentHTML('beforeend', newSection);
+                            tbody = gid('ev-schedule-tbody-' + dateKey);
+                        }
+                        if (tbody) {
+                            tbody.insertAdjacentHTML('beforeend', newRow);
+                        } else {
+                            location.reload(); return;
+                        }
+                        var empty = gid('ev-schedule-empty');
+                        if (empty) empty.style.display = 'none';
+                        var navItems = document.querySelectorAll('#ev-tab-nav li');
+                        navItems.forEach(function(li) {
+                            if (li.getAttribute('data-tab') === 'ev-tab-schedule') {
+                                var badge = li.querySelector('.ev-tab-count');
+                                if (badge) badge.textContent = parseInt(badge.textContent || '0') + 1;
+                            }
+                        });
+                        evBuildScheduleFilters();
+                    }
+                    // In Edit mode the board's store takes the saved row now, so an edit made
+                    // before the re-read below is checked against this save, not the one before.
+                    if (window.EvBoardEdit && typeof window.EvBoardEdit.noteSaved === 'function') window.EvBoardEdit.noteSaved(s);
+                    // Keep the board in sync with this list mutation: the reply's row is the
+                    // item as saved (leads, auto leads and Modified included), so no re-read.
+                    if (typeof window.evRefreshScheduleGrid === 'function') window.evRefreshScheduleGrid({ saved: s });
+                } else {
+                    errEl.textContent = data.error || 'An error occurred.';
+                    errEl.style.display = 'block';
+                    // Their version is fetched now, so reopening the form shows it and can save.
+                    if (isEdit && data.error === EV_SCHED_CHANGED_ELSEWHERE) evRereadAfterChangedElsewhere();
+                }
+            })
+            .catch(function(err) {
+                errEl.textContent = 'Request failed: ' + err.message;
+                errEl.style.display = 'block';
+            })
+            .finally(function() {
+                // Re-enable EVERY save button, not just the one that was clicked.
+                // "Save and Create Similar"/"…New" keep the modal open for another
+                // entry, so leaving the other two disabled stranded them — the user
+                // could change fields and the buttons never came back. (line 8317
+                // disables all of them on submit; the finally must mirror that.)
+                allSaveBtns.forEach(function(b) { b.disabled = false; });
+                saveBtn.innerHTML = orig;
+            });
+        };
+
+        window.evBuildScheduleFilters = function() {
+            var container = gid('ev-sched-filters');
+            if (!container) return;
+            var rows = document.querySelectorAll('[id^="ev-schedule-tbody-"] tr');
+            var present = {};
+            rows.forEach(function(row) {
+                var cat = row.getAttribute('data-category') || 'Other';
+                present[cat] = true;
+                var sec = row.getAttribute('data-secondary-category') || '';
+                if (sec) present[sec] = true;
+            });
+            var order = EV_CATEGORY_ORDER;
+            container.innerHTML = '';
+            var count = 0;
+            order.forEach(function(cat) {
+                if (!present[cat]) return;
+                count++;
+                var cfg = EV_CATEGORIES[cat] || EV_CATEGORIES['Other'];
+                var pill = document.createElement('button');
+                pill.className = 'ev-sched-pill ev-sched-pill-active';
+                pill.setAttribute('data-cat', cat);
+                pill.style.background = cfg.bg;
+                pill.style.borderColor = cfg.color;
+                pill.style.color = '#333';
+                pill.innerHTML = '<i class="fas ' + cfg.icon + '" style="color:' + cfg.color + ';margin-right:5px"></i>' + escHtmlSch(cat);
+                pill.addEventListener('click', function() { evToggleScheduleFilter(cat); });
+                container.appendChild(pill);
+            });
+            container.style.display = count >= 2 ? 'flex' : 'none';
+        };
+
+        window.evToggleScheduleFilter = function(cat) {
+            var pill = document.querySelector('#ev-sched-filters [data-cat="' + cat + '"]');
+            if (!pill) return;
+            var isActive = pill.classList.contains('ev-sched-pill-active');
+            var cfg = EV_CATEGORIES[cat] || EV_CATEGORIES['Other'];
+            if (isActive) {
+                pill.classList.remove('ev-sched-pill-active');
+                pill.classList.add('ev-sched-pill-inactive');
+            } else {
+                pill.classList.remove('ev-sched-pill-inactive');
+                pill.classList.add('ev-sched-pill-active');
+                pill.style.background = cfg.bg;
+                pill.style.borderColor = cfg.color;
+                pill.style.color = '#333';
+                var icon = pill.querySelector('i');
+                if (icon) icon.style.color = cfg.color;
+            }
+            document.querySelectorAll('[id^="ev-schedule-tbody-"] tr').forEach(function(row) {
+                var primary = row.getAttribute('data-category') || 'Other';
+                var secondary = row.getAttribute('data-secondary-category') || '';
+                if (primary !== cat && secondary !== cat) return;
+                // Re-evaluate visibility: show if any of the row's categories has an active pill
+                var primPill = document.querySelector('#ev-sched-filters [data-cat="' + primary + '"]');
+                var secPill  = secondary ? document.querySelector('#ev-sched-filters [data-cat="' + secondary + '"]') : null;
+                var primActive = primPill ? primPill.classList.contains('ev-sched-pill-active') : true;
+                var secActive  = secPill  ? secPill.classList.contains('ev-sched-pill-active')  : false;
+                row.style.display = (primActive || secActive) ? '' : 'none';
+            });
+            // These pills filter the list only; the board's legend is its own filter.
+        };
+
+        // A failed remove says so in the item's own row, under its buttons.
+        function evScheduleRowError(btn, message) {
+            var cell = btn && btn.closest('td');
+            if (!cell) return;
+            var el = cell.querySelector('.evb-row-error');
+            if (!el) {
+                el = document.createElement('div');
+                el.className = 'evb-row-error';
+                el.setAttribute('role', 'alert');
+                cell.appendChild(el);
+            }
+            el.textContent = message;
+        }
+
+        window.evRemoveSchedule = function(btn, scheduleId) {
+            orkConfirm('Remove this schedule item?', function() { evRemoveScheduleNow(btn, scheduleId); },
+                { title: 'Remove item', okLabel: 'Remove', danger: true });
+        };
+
+        // The edit form's Delete button: the same remove as the list row's trash icon.
+        // Errors show in the form (which stays open); on success the form closes and
+        // the list, the board and the tab count update as they do for the row's icon.
+        window.evDeleteScheduleFromModal = function() {
+            var scheduleId = parseInt(gid('ev-sched-id') ? gid('ev-sched-id').value : '', 10);
+            if (!scheduleId) return;
+            orkConfirm('Remove this schedule item?', function() {
+                var rowBtn = document.querySelector('tr[data-schedule-id="' + scheduleId + '"] .ev-del-link');
+                evRemoveScheduleNow(rowBtn, scheduleId, {
+                    onDone: function() { if (typeof window.evCloseScheduleModal === 'function') window.evCloseScheduleModal(true); },
+                    onError: function(message) {
+                        var errEl = gid('ev-sched-error');
+                        if (!errEl) return;
+                        errEl.innerHTML = '<i class="fas fa-exclamation-circle"></i>' + message;
+                        errEl.style.display = 'block';
+                    }
+                });
+            }, { title: 'Remove item', okLabel: 'Remove', danger: true });
+        };
+
+        // cb (optional): { onDone, onError(message) }; without onError a failure is
+        // written under the row's buttons.
+        function evRemoveScheduleNow(btn, scheduleId, cb) {
+            cb = cb || {};
+            var fail = function(message) { if (cb.onError) cb.onError(message); else evScheduleRowError(btn, message); };
+            var old = btn && btn.closest('td') && btn.closest('td').querySelector('.evb-row-error');
+            if (old) old.remove();
+            var fd = new FormData();
+            fd.append('ScheduleId', scheduleId);
+            fetch(EvConfig.uir + 'EventAjax/remove_schedule/' + EvConfig.eventId + '/' + EvConfig.detailId, {
+                method: 'POST', body: fd,
+                headers: { 'X-Requested-With': 'XMLHttpRequest' }
+            })
+            .then(function(r) { return r.json(); })
+            .then(function(data) {
+                if (data.status === 0) {
+                    // A multi-day item renders one row per day it spans, so remove them all.
+                    var rows = document.querySelectorAll('tr[data-schedule-id="' + scheduleId + '"]');
+                    // Capture the day-sections BEFORE removing the rows — closest() on a
+                    // detached node returns null, so empty sections never got cleaned up.
+                    var daySections = [];
+                    rows.forEach(function(row) {
+                        var sec = row.closest('.ev-sched-day-section');
+                        if (sec && daySections.indexOf(sec) === -1) daySections.push(sec);
+                        row.remove();
+                    });
+                    daySections.forEach(function(daySection) {
+                        var tbody = daySection.querySelector('tbody');
+                        if (tbody && tbody.querySelectorAll('tr').length === 0) {
+                            daySection.remove();
+                        }
+                    });
+                    var container = gid('ev-schedule-container');
+                    if (container && container.querySelectorAll('.ev-sched-day-section').length === 0) {
+                        var empty = gid('ev-schedule-empty');
+                        if (empty) empty.style.display = '';
+                    }
+                    var navItems = document.querySelectorAll('#ev-tab-nav li');
+                    navItems.forEach(function(li) {
+                        if (li.getAttribute('data-tab') === 'ev-tab-schedule') {
+                            var badge = li.querySelector('.ev-tab-count');
+                            if (badge) {
+                                var n = parseInt(badge.textContent || '1') - 1;
+                                badge.textContent = Math.max(0, n);
+                            }
+                        }
+                    });
+                    evBuildScheduleFilters();
+                    // A feast item's card goes too (evSyncFeastCard drops the card of an
+                    // item that is no longer a feast item).
+                    if (typeof window.evSyncFeastCard === 'function') {
+                        window.evSyncFeastCard({ EventScheduleId: scheduleId, Category: '', SecondaryCategory: '' });
+                    }
+                    // Keep the board in sync with this removal.
+                    if (typeof window.evRefreshScheduleGrid === 'function') window.evRefreshScheduleGrid({ removed: scheduleId });
+                    if (cb.onDone) cb.onDone();
+                } else {
+                    fail(data.error || 'Could not remove schedule item.');
+                }
+            })
+            .catch(function(err) { fail('Request failed: ' + err.message); });
+        }
+        // Initialize schedule filters on page load
+        evBuildScheduleFilters();
+    }
 })();
 
 /* ===========================
@@ -7781,7 +11728,30 @@ $(document).ready(function() {
 
     var ADD_URL    = PkConfig.uir + 'AttendanceAjax/park/' + PkConfig.parkId + '/add';
     var GETDAY_URL = PkConfig.uir + 'AttendanceAjax/park/' + PkConfig.parkId + '/getday';
+    var DAYTYPE_URL = PkConfig.uir + 'AttendanceAjax/park/' + PkConfig.parkId + '/daytype';
     var SEARCH_URL = PkConfig.httpService + 'Search/SearchService.php';
+
+    // "Online?" switch: derived from the park-day rule for the modal's chosen
+    // (browser-local) date; a manual flip wins until the date changes, and the
+    // whole thing resets on reopen.
+    var pkOnlineManual = false, pkOnlineDate = null, pkOnlineReq = 0;
+    var pkOnline = ornOnlineSwitch(document.getElementById('pk-att-online-switch'), {
+        initial: false,
+        hintEl: document.getElementById('pk-att-online-hint'),
+        onChange: function() { pkOnlineManual = true; }
+    });
+    function pkOnlineVal() { return (pkOnline && pkOnline.get()) ? 1 : 0; }
+    function pkDeriveOnline(date) {
+        if (!pkOnline || date === pkOnlineDate) return;
+        pkOnlineDate = date;
+        pkOnlineManual = false;
+        pkOnline.set(false);
+        var req = ++pkOnlineReq;
+        $.getJSON(DAYTYPE_URL, { date: date }, function(r) {
+            if (req !== pkOnlineReq || pkOnlineManual) return;
+            ornApplyParkDayType(pkOnline, r);
+        });
+    }
 
     // MundaneIds already entered for the selected date
     var pkAttEntered = {};
@@ -7806,6 +11776,7 @@ $(document).ready(function() {
         tr.dataset.mundaneId    = entry.MundaneId || 0;
         tr.dataset.classId      = entry.ClassId || 0;
         tr.dataset.credits      = entry.Credits || 1;
+        tr.dataset.online       = parseInt(entry.Online, 10) === 1 ? 1 : 0;
         var td1 = document.createElement('td');
         var td1Link = document.createElement('a');
         td1Link.href = PkConfig.uir + 'Player/profile/' + (entry.MundaneId || 0);
@@ -7817,6 +11788,7 @@ $(document).ready(function() {
         td1Icon.style.cssText = 'margin-left:5px;font-size:10px;color:#a0aec0;vertical-align:middle';
         td1Link.appendChild(td1Icon);
         td1.appendChild(td1Link);
+        if (parseInt(entry.Online, 10) === 1) td1.insertAdjacentHTML('beforeend', ' ' + ornOnlineBadge());
         var td2 = document.createElement('td'); td2.className = 'pk-att-class-cell';  td2.textContent = className;
         var td3 = document.createElement('td'); td3.className = 'pk-att-credits-cell'; td3.textContent = entry.Credits || 1;
         var td4 = document.createElement('td'); td4.className = 'pk-att-actions-cell';
@@ -7847,6 +11819,7 @@ $(document).ready(function() {
 
         var origClass   = tr.dataset.classId;
         var origCredits = tr.dataset.credits;
+        var origOnline  = tr.dataset.online === '1';
 
         // Replace class cell with select
         var sel = document.createElement('select');
@@ -7864,6 +11837,13 @@ $(document).ready(function() {
         inp.type = 'number'; inp.min = '0.5'; inp.step = '0.5';
         inp.value = origCredits; inp.className = 'pk-att-inline-credits';
         td3.innerHTML = ''; td3.appendChild(inp);
+        var onlineLbl = document.createElement('label');
+        onlineLbl.className = 'orn-online-check';
+        var onlineChk = document.createElement('input');
+        onlineChk.type = 'checkbox'; onlineChk.checked = origOnline;
+        onlineLbl.appendChild(onlineChk);
+        onlineLbl.appendChild(document.createTextNode('Online?'));
+        td3.appendChild(onlineLbl);
 
         // Replace action buttons with save/cancel
         td4.innerHTML = '';
@@ -7897,13 +11877,19 @@ $(document).ready(function() {
             var aid        = tr.dataset.attendanceId;
             var mid        = tr.dataset.mundaneId;
             var date       = gid('pk-att-date').value;
+            var newOnline  = onlineChk.checked ? 1 : 0;
             saveBtn.disabled = true;
             $.post(PkConfig.uir + 'AttendanceAjax/attendance/' + aid + '/edit',
-                { Date: date, Credits: newCredits, ClassId: newClass, MundaneId: mid },
+                { Date: date, Credits: newCredits, ClassId: newClass, MundaneId: mid, Online: newOnline },
                 function(r) {
                     if (r && r.status === 0) {
                         tr.dataset.classId = newClass;
                         tr.dataset.credits = newCredits;
+                        tr.dataset.online  = newOnline;
+                        var nameCell = tr.cells[0];
+                        var oldBadge = nameCell && nameCell.querySelector('.orn-online-badge');
+                        if (oldBadge) oldBadge.remove();
+                        if (newOnline && nameCell) nameCell.insertAdjacentHTML('beforeend', ' ' + ornOnlineBadge());
                         tr.classList.remove('pk-att-editing');
                         td2.innerHTML = ''; td2.textContent = pkClassNames[newClass] || '';
                         td3.innerHTML = ''; td3.textContent = newCredits;
@@ -8096,6 +12082,41 @@ $(document).ready(function() {
         gid('pk-att-date-display').classList.remove('pk-cal-open');
         gid('pk-att-date-display').setAttribute('aria-expanded', 'false');
     }
+    // Nudge user toward Event-attendance when a real event is active at this
+    // park on the modal's selected date. Filters PkConfig.calEvents (which the
+    // controller already populates with park-owned events plus kingdom events
+    // whose calendar detail has at_park_id matching this park).
+    function pkUpdateEventNudge(dateStr) {
+        var nudge = gid('pk-att-event-nudge');
+        if (!nudge) return;
+        var all = (window.PkConfig && PkConfig.calEvents) || [];
+        var match = null;
+        for (var i = 0; i < all.length; i++) {
+            var e = all[i];
+            if (!e || !e.start || e.type === 'calendar-item') continue;
+            var ext = e.extendedProps || {};
+            if (ext.isDraft) continue;
+            if (!ext.eventId || !ext.detailId) continue;
+            var startDay = String(e.start).slice(0, 10);
+            var endDay   = e.end ? String(e.end).slice(0, 10) : startDay;
+            // FullCalendar's `end` is exclusive (controller adds +1 day for
+            // multi-day events). For single-day events `end` is unset.
+            var inRange = e.end
+                ? (dateStr >= startDay && dateStr < endDay)
+                : (dateStr === startDay);
+            if (inRange) { match = e; break; }
+        }
+        if (match) {
+            var nameEl = gid('pk-att-event-nudge-name');
+            if (nameEl) nameEl.textContent = match.title || 'this event';
+            var link = gid('pk-att-event-nudge-link');
+            if (link && match.url) link.href = match.url;
+            nudge.style.display = '';
+        } else {
+            nudge.style.display = 'none';
+        }
+    }
+
     function pkSetDate(val, cb) {
         gid('pk-att-date').value = val;
         gid('pk-att-date-label').textContent = pkFormatDateDisplay(val);
@@ -8106,6 +12127,8 @@ $(document).ready(function() {
         if (gid('pk-att-panel-recent') && gid('pk-att-panel-recent').style.display !== 'none') {
             pkBuildQuickAddRows();
         }
+        pkUpdateEventNudge(val);
+        pkDeriveOnline(val);
         pkFetchDayEntered(val, cb);
     }
 
@@ -8135,7 +12158,12 @@ $(document).ready(function() {
         if (qaTbody) { qaTbody.innerHTML = ''; delete qaTbody.dataset.built; }
         gid('pk-att-overlay').classList.add('pk-att-open');
         document.body.style.overflow = 'hidden';
+        pkOnlineDate = null; // reopen resets any manual flip; re-derived for the date below
         pkSetDate(today);
+        // Drop any stale "no active links" cache so every modal open reflects
+        // current DB state. The reset helper lives in the sign-in-link IIFE
+        // below since that's where pkLinksLoaded is in scope.
+        if (typeof window.pkResetSigninLinksCache === 'function') window.pkResetSigninLinksCache();
     };
     window.pkCloseAttendanceModal = function() {
         gid('pk-att-overlay').classList.remove('pk-att-open');
@@ -8211,13 +12239,13 @@ $(document).ready(function() {
         if (!classId) { pkAttShowFeedback('Select a class for ' + attendee.Persona + '.', false); return; }
         btn.disabled = true; btn.textContent = '\u2026';
         pkSubmit(
-            { AttendanceDate: gid('pk-att-date').value, MundaneId: attendee.MundaneId, ClassId: classId, Credits: credits },
-            function(ok, err, aid) {
+            { AttendanceDate: gid('pk-att-date').value, MundaneId: attendee.MundaneId, ClassId: classId, Credits: credits, Online: pkOnlineVal() },
+            function(ok, err, aid, reactivated, online) {
                 if (ok) {
                     pkAttEntered[attendee.MundaneId] = true;
                     tr.classList.add('pk-att-done');
                     btn.disabled = true; btn.textContent = '\u2713'; btn.classList.add('pk-att-qa-added');
-                    pkAttRecorded({ AttendanceId: aid, MundaneId: attendee.MundaneId, Persona: attendee.Persona, ClassId: classId, Credits: credits });
+                    pkAttRecorded({ AttendanceId: aid, MundaneId: attendee.MundaneId, Persona: attendee.Persona, ClassId: classId, Credits: credits, Online: online });
                     pkAttHideFeedback();
                 } else {
                     btn.disabled = false; btn.textContent = '+';
@@ -8249,8 +12277,8 @@ $(document).ready(function() {
         btn.disabled = true;
         var wasInactive = pkAttSelectedInactive;
         pkSubmit(
-            { AttendanceDate: gid('pk-att-date').value, MundaneId: pid, ClassId: cls, Credits: cred },
-            function(ok, err, aid, reactivated) {
+            { AttendanceDate: gid('pk-att-date').value, MundaneId: pid, ClassId: cls, Credits: cred, Online: pkOnlineVal() },
+            function(ok, err, aid, reactivated, online) {
                 if (ok) {
                     var midInt = parseInt(pid, 10);
                     pkAttEntered[midInt] = true;
@@ -8260,7 +12288,7 @@ $(document).ready(function() {
                     } else {
                         pkAttHideFeedback();
                     }
-                    pkAttRecorded({ AttendanceId: aid, MundaneId: midInt, Persona: name, ClassId: cls, Credits: cred });
+                    pkAttRecorded({ AttendanceId: aid, MundaneId: midInt, Persona: name, ClassId: cls, Credits: cred, Online: online });
                     gid('pk-att-player-name').value = '';
                     gid('pk-att-player-id').value   = '';
                     pkAttSelectedInactive = false;
@@ -8276,9 +12304,9 @@ $(document).ready(function() {
     // --- Core AJAX ---
     function pkSubmit(data, cb) {
         $.post(ADD_URL, data, function(r) {
-            if (r && r.status === 0) {  cb(true, null, r.attendanceId || 0, !!r.reactivated); }
-            else                     cb(false, (r && r.error) ? r.error : 'Submission failed.', 0, false);
-        }, 'json').fail(function() { cb(false, 'Request failed. Please try again.', 0, false); });
+            if (r && r.status === 0) {  cb(true, null, r.attendanceId || 0, !!r.reactivated, parseInt(r.online, 10) === 1 ? 1 : 0); }
+            else                     cb(false, (r && r.error) ? r.error : 'Submission failed.', 0, false, 0);
+        }, 'json').fail(function() { cb(false, 'Request failed. Please try again.', 0, false, 0); });
     }
 
     // --- Feedback helpers ---
@@ -8378,9 +12406,19 @@ $(document).ready(function() {
     // --- Close handlers ---
     gid('pk-att-close-btn').addEventListener('click', pkCloseAttendanceModal);
     gid('pk-att-done-btn').addEventListener('click',  pkCloseAttendanceModal);
-    gid('pk-att-overlay').addEventListener('click', function(e) {
-        if (e.target === this) pkCloseAttendanceModal();
-    });
+    // Backdrop click closes — but only when mousedown also started on the
+    // backdrop. Without this, drag-selecting text inside an input and
+    // releasing outside it triggers a synthetic click on the backdrop and
+    // dismisses the modal mid-selection.
+    (function() {
+        var ov = gid('pk-att-overlay');
+        var downOnSelf = false;
+        ov.addEventListener('mousedown', function(e) { downOnSelf = (e.target === this); });
+        ov.addEventListener('click', function(e) {
+            if (downOnSelf && e.target === this) pkCloseAttendanceModal();
+            downOnSelf = false;
+        });
+    })();
     document.addEventListener('keydown', function(e) {
         if (e.key === 'Escape' && gid('pk-att-overlay').classList.contains('pk-att-open'))
             pkCloseAttendanceModal();
@@ -8530,6 +12568,911 @@ $(document).ready(function() {
             }
         }, true);
     }());
+});
+
+
+// ============================================================
+// Compose a labeled PNG (title above the QR, expiry below) on a canvas.
+// Used to make the *downloaded* QR self-describing — the on-screen modal
+// keeps showing the bare QR so the scannable area stays large.
+function orkBuildLabeledQrPng(qrImg, titleText, expiresText, callback) {
+    var QR_SIZE       = 512;             // upscaled so print stays sharp
+    var PAD           = 40;
+    var TITLE_FONT    = 'bold 28px sans-serif';
+    var SUBTITLE_FONT = '18px sans-serif';
+    var EXPIRES_FONT  = '20px sans-serif';
+    var LINE_H_TITLE  = 34;
+    var subtitle      = 'Scan to sign in';
+
+    function wrap(ctx, text, maxWidth) {
+        if (!text) return [];
+        var words = text.split(/\s+/);
+        var lines = [];
+        var line  = '';
+        for (var i = 0; i < words.length; i++) {
+            var test = line ? line + ' ' + words[i] : words[i];
+            if (ctx.measureText(test).width > maxWidth && line) {
+                lines.push(line);
+                line = words[i];
+            } else {
+                line = test;
+            }
+        }
+        if (line) lines.push(line);
+        return lines;
+    }
+
+    var canvas = document.createElement('canvas');
+    var ctx    = canvas.getContext('2d');
+
+    var width        = QR_SIZE + PAD * 2;
+    ctx.font         = TITLE_FONT;
+    var titleLines   = wrap(ctx, titleText || '', QR_SIZE);
+    var titleH       = titleLines.length * LINE_H_TITLE;
+    var subH         = subtitle ? 22 : 0;
+    var expH         = expiresText ? 26 : 0;
+    var height       = PAD + titleH + 8 + subH + 16 + QR_SIZE + 16 + expH + PAD;
+
+    canvas.width  = width;
+    canvas.height = height;
+
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, width, height);
+
+    ctx.textAlign    = 'center';
+    ctx.textBaseline = 'top';
+
+    var y = PAD;
+    ctx.font      = TITLE_FONT;
+    ctx.fillStyle = '#1a202c';
+    titleLines.forEach(function(line) {
+        ctx.fillText(line, width / 2, y);
+        y += LINE_H_TITLE;
+    });
+    y += 8;
+
+    if (subtitle) {
+        ctx.font      = SUBTITLE_FONT;
+        ctx.fillStyle = '#718096';
+        ctx.fillText(subtitle, width / 2, y);
+        y += subH;
+    }
+    y += 16;
+
+    ctx.drawImage(qrImg, PAD, y, QR_SIZE, QR_SIZE);
+    y += QR_SIZE + 16;
+
+    if (expiresText) {
+        ctx.font      = EXPIRES_FONT;
+        ctx.fillStyle = '#4a5568';
+        ctx.fillText(expiresText, width / 2, y);
+    }
+
+    canvas.toBlob(function(blob) { callback(blob); }, 'image/png');
+}
+
+// ============================================================
+// Shared QR modal helper
+function orkOpenQrModal(overlayId, imgId, downloadId, expiresId, token, expiresText, uir, titleText) {
+    var imgEl  = document.getElementById(imgId);
+    var dlEl   = document.getElementById(downloadId);
+    var overlay = document.getElementById(overlayId);
+    if (expiresId) document.getElementById(expiresId).textContent = expiresText || '';
+    // Show a loading placeholder (1x1 transparent PNG) so we don't render the
+    // browser's "broken image" icon while the AJAX is in flight.
+    var TRANSPARENT_PX = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=';
+    imgEl.src = TRANSPARENT_PX;
+    imgEl.alt = 'Loading QR code…';
+    imgEl.style.opacity = '0.4';
+    // Hide download link until we have valid bytes — otherwise the user can
+    // click it and save a 0-byte file Preview can't open.
+    dlEl.removeAttribute('href');
+    dlEl.style.pointerEvents = 'none';
+    dlEl.style.opacity = '0.5';
+    overlay.style.display = 'flex';
+    document.body.style.overflow = 'hidden';
+
+    function showError(msg) {
+        imgEl.src    = TRANSPARENT_PX;
+        imgEl.alt    = msg;
+        imgEl.title  = msg;
+        imgEl.style.opacity = '1';
+        // Render a visible message via parent — write into a sibling if present,
+        // otherwise overlay it on the img using alt + a title.
+        var errEl = imgEl.parentNode && imgEl.parentNode.querySelector('.ork-qr-error');
+        if (!errEl) {
+            errEl = document.createElement('div');
+            errEl.className = 'ork-qr-error';
+            errEl.style.cssText = 'color:#c53030;font-size:13px;padding:60px 12px;text-align:center;background:#fff5f5;border:1px solid #fed7d7;border-radius:6px;margin:0 auto 14px;width:220px;height:220px;box-sizing:border-box;display:flex;align-items:center;justify-content:center';
+            imgEl.parentNode.insertBefore(errEl, imgEl);
+            imgEl.style.display = 'none';
+        }
+        errEl.textContent = msg;
+    }
+    function clearError() {
+        var errEl = imgEl.parentNode && imgEl.parentNode.querySelector('.ork-qr-error');
+        if (errEl) errEl.remove();
+        imgEl.style.display = '';
+    }
+
+    $.get(uir + 'QR/link/' + token, function(r) {
+        if (!r || r.status !== 0) {
+            console.error('QR error', r);
+            showError((r && r.error) ? r.error : 'Could not generate QR code.');
+            return;
+        }
+        clearError();
+        var dataUri = 'data:image/png;base64,' + r.data;
+        imgEl.src = dataUri;
+        imgEl.alt = 'Sign-in QR code';
+        imgEl.style.opacity = '1';
+        // Build a blob URL for the download link. This bare-QR PNG is the
+        // fallback — if titleText is set we'll upgrade the href to a
+        // labeled composite asynchronously below.
+        try {
+            var bytes = atob(r.data);
+            var arr = new Uint8Array(bytes.length);
+            for (var i = 0; i < bytes.length; i++) arr[i] = bytes.charCodeAt(i);
+            var blob = new Blob([arr], {type: 'image/png'});
+            dlEl.href = URL.createObjectURL(blob);
+        } catch(e) {
+            dlEl.href = dataUri;
+        }
+        dlEl.style.pointerEvents = '';
+        dlEl.style.opacity = '';
+
+        // Compose a labeled PNG for download: title (scope name) + QR + expiry.
+        // The modal still shows the bare QR — only the downloaded file gets
+        // the surrounding text. If anything fails we keep the bare-QR href.
+        if (titleText) {
+            var labelImg = new Image();
+            labelImg.onload = function() {
+                try {
+                    orkBuildLabeledQrPng(labelImg, titleText, expiresText, function(labeledBlob) {
+                        if (!labeledBlob) return;
+                        try { URL.revokeObjectURL(dlEl.href); } catch(e) {}
+                        dlEl.href = URL.createObjectURL(labeledBlob);
+                    });
+                } catch(e) {
+                    console.error('QR label compose failed', e);
+                }
+            };
+            labelImg.src = dataUri;
+        }
+    }, 'json').fail(function(xhr) {
+        console.error('QR request failed', xhr.status, xhr.responseText);
+        showError('Could not reach the QR service (' + (xhr.status || 'network') + ').');
+    });
+}
+function orkCloseQrModal(overlayId) {
+    var overlay = document.getElementById(overlayId);
+    overlay.style.display = 'none';
+    document.body.style.overflow = '';
+}
+
+// ============================================================
+// Shared clipboard helper
+function orkCopyToClipboard(text, successEl, successHtml, resetHtml) {
+    if (navigator.clipboard) {
+        navigator.clipboard.writeText(text).then(function() {
+            successEl.innerHTML = successHtml;
+            setTimeout(function() { successEl.innerHTML = resetHtml; }, 2000);
+        }).catch(function() { orkCopyFallback(text, successEl, successHtml, resetHtml); });
+    } else {
+        orkCopyFallback(text, successEl, successHtml, resetHtml);
+    }
+}
+function orkCopyFallback(text, successEl, successHtml, resetHtml) {
+    var ta = document.createElement('textarea');
+    ta.value = text; ta.style.cssText = 'position:fixed;top:-9999px;left:-9999px';
+    document.body.appendChild(ta); ta.focus(); ta.select();
+    try { document.execCommand('copy'); successEl.innerHTML = successHtml; setTimeout(function() { successEl.innerHTML = resetHtml; }, 2000); } catch(e) {}
+    document.body.removeChild(ta);
+}
+
+// ============================================================
+// Parknew — Sign-in Link tab (pk-att-panel-link)
+$(document).ready(function() {
+    if (typeof PkConfig === 'undefined') return;
+    var genBtn  = document.getElementById('pk-att-link-gen-btn');
+    var copyBtn = document.getElementById('pk-att-link-copy-btn');
+    if (!genBtn) return;   // only managers see the tab
+
+    // Active links panel state
+    var pkLinksLoaded = false;
+    var pkLinksOpen   = false;
+    var pkCurrentToken = '';
+    var pkCurrentLinkId = 0;
+
+    // Expose a cache invalidator so pkOpenAttendanceModal (defined in a sibling
+    // IIFE) can drop stale "no active links" results from earlier in the page
+    // lifecycle. Without this, a fetch that returned empty before any link
+    // existed sticks around forever and the user keeps seeing "No active links".
+    window.pkResetSigninLinksCache = function() {
+        pkLinksLoaded = false;
+        if (pkLinksOpen && typeof pkLoadActiveLinks === 'function') pkLoadActiveLinks();
+    };
+    var pkCurrentExpires = '';
+
+    window.pkCloseQrModal = function() { orkCloseQrModal('pk-qr-overlay'); };
+
+    // Online? switch: park links default to online; flash the tooltip each time
+    // the Sign-in Link tab is opened so officers notice the default.
+    var pkLinkOnline = ornOnlineSwitch(document.getElementById('pk-att-link-online-switch'), { initial: true });
+    if (pkLinkOnline) pkLinkOnline.el.setAttribute('data-tip', 'Not for an online event? Disable this.');
+    var pkLinkTab = document.getElementById('pk-att-tab-link');
+    if (pkLinkTab && pkLinkOnline) {
+        pkLinkTab.addEventListener('click', function() { ornFlashTip(pkLinkOnline.el); });
+    }
+
+    genBtn.addEventListener('click', function() {
+        var hours   = Math.max(1, Math.min(96, parseInt(document.getElementById('pk-att-link-hours').value, 10) || 3));
+        var credits = Math.max(0.5, Math.min(10, parseFloat(document.getElementById('pk-att-link-credits').value) || 1));
+        genBtn.disabled = true;
+        genBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Generating\u2026';
+        document.getElementById('pk-att-link-result').style.display = 'none';
+        $.post(PkConfig.uir + 'AttendanceAjax/link/park/' + PkConfig.parkId + '/create',
+            { Hours: hours, Credits: credits, Online: (pkLinkOnline && pkLinkOnline.get()) ? 1 : 0 },
+            function(r) {
+                genBtn.disabled = false;
+                genBtn.innerHTML = '<i class="fas fa-link"></i> Generate';
+                if (r && r.status === 0) {
+                    pkCurrentToken   = r.token;
+                    var _pkExpDt = r.expires_iso ? new Date(r.expires_iso) : null;
+                    if (_pkExpDt && !isNaN(_pkExpDt.getTime())) {
+                        r.expires = 'Expires ' + _pkExpDt.toLocaleString([], {weekday:'short', month:'short', day:'numeric', hour:'numeric', minute:'2-digit'});
+                    }
+                    pkCurrentExpires = r.expires || '';
+                    pkCurrentLinkId  = r.linkId || 0;
+                    document.getElementById('pk-att-link-url').value = r.url;
+                    document.getElementById('pk-att-link-expires').textContent = r.expires;
+                    document.getElementById('pk-att-link-result').style.display = '';
+                    // Auto-copy and reset the copy button
+                    orkCopyToClipboard(r.url, copyBtn,
+                        '<i class="fas fa-check"></i> Copied!',
+                        '<i class="fas fa-copy"></i> Copy');
+                    // Reload active links list if it was open
+                    pkLinksLoaded = false;
+                    if (pkLinksOpen) pkLoadActiveLinks();
+                } else {
+                    pkAttShowFeedback((r && r.error) ? r.error : 'Could not generate link.', false);
+                }
+            }, 'json'
+        ).fail(function() {
+            genBtn.disabled = false;
+            genBtn.innerHTML = '<i class="fas fa-link"></i> Generate';
+            pkAttShowFeedback('Request failed.', false);
+        });
+    });
+
+    copyBtn.addEventListener('click', function() {
+        var url = document.getElementById('pk-att-link-url').value;
+        if (!url) return;
+        orkCopyToClipboard(url, copyBtn,
+            '<i class="fas fa-check"></i> Copied!',
+            '<i class="fas fa-copy"></i> Copy');
+    });
+
+    var qrBtn = document.getElementById('pk-att-link-qr-btn');
+    if (qrBtn) {
+        qrBtn.addEventListener('click', function() {
+            if (!pkCurrentToken) return;
+            // Close the Enter Attendance modal first — its overlay stacks above
+            // anything that could realistically live above it, and the QR is a
+            // standalone "show this code" surface anyway. User can reopen
+            // Enter Attendance afterward to grab the link again.
+            var att = document.getElementById('pk-att-overlay');
+            if (att) att.classList.remove('pk-att-open');
+            orkOpenQrModal('pk-qr-overlay', 'pk-qr-img', 'pk-qr-download', 'pk-qr-expires',
+                pkCurrentToken, pkCurrentExpires, PkConfig.uir, PkConfig.parkName || 'Park Sign-In');
+        });
+    }
+
+    var removeBtn = document.getElementById('pk-att-link-remove-btn');
+    if (removeBtn) {
+        removeBtn.addEventListener('click', function() {
+            if (!pkCurrentLinkId) return;
+            var doRevoke = function() {
+                removeBtn.disabled = true;
+                $.post(PkConfig.uir + 'AttendanceAjax/link/delete/' + pkCurrentLinkId, function(r) {
+                    removeBtn.disabled = false;
+                    if (r && r.status === 0) {
+                        // Clear the result panel and reset state — link no longer exists.
+                        document.getElementById('pk-att-link-result').style.display = 'none';
+                        document.getElementById('pk-att-link-url').value = '';
+                        document.getElementById('pk-att-link-expires').textContent = '';
+                        pkCurrentToken = '';
+                        pkCurrentExpires = '';
+                        pkCurrentLinkId = 0;
+                        // Invalidate the active-links cache so a re-expand re-fetches without the revoked row.
+                        if (typeof window.pkResetSigninLinksCache === 'function') window.pkResetSigninLinksCache();
+                    } else {
+                        pkAttShowFeedback((r && r.error) ? r.error : 'Could not revoke link.', false);
+                    }
+                }, 'json').fail(function() {
+                    removeBtn.disabled = false;
+                    pkAttShowFeedback('Network error revoking link.', false);
+                });
+            };
+            // Prefer the project's styled confirm; fall back to native if it isn't loaded on this page.
+            if (typeof knConfirm === 'function') {
+                knConfirm('Revoke this sign-in link? Anyone holding the URL or QR will no longer be able to sign in with it.', doRevoke, 'Revoke link?');
+            } else if (confirm('Revoke this sign-in link?')) {
+                doRevoke();
+            }
+        });
+    }
+    document.addEventListener('keydown', function(e) {
+        if (e.key === 'Escape') { var o = document.getElementById('pk-qr-overlay'); if (o && o.style.display !== 'none') pkCloseQrModal(); }
+    });
+
+    // Active links area is always visible (typically 0-3 at any time), so load
+    // on init. pkLinksOpen kept true so the cache-reset path still triggers a
+    // reload after generate/revoke.
+    pkLinksOpen = true;
+    if (document.getElementById('pk-att-links-body')) pkLoadActiveLinks();
+
+    function pkLoadActiveLinks() {
+        pkLinksLoaded = true;
+        document.getElementById('pk-att-links-loading').style.display = '';
+        document.getElementById('pk-att-links-empty').style.display   = 'none';
+        document.getElementById('pk-att-links-table').style.display   = 'none';
+        $.get(PkConfig.uir + 'AttendanceAjax/link/park/' + PkConfig.parkId + '/list', function(r) {
+            document.getElementById('pk-att-links-loading').style.display = 'none';
+            if (!r || r.status !== 0 || !r.links.length) {
+                document.getElementById('pk-att-links-empty').style.display = '';
+                document.getElementById('pk-att-links-count').textContent = '';
+                return;
+            }
+            document.getElementById('pk-att-links-count').textContent = '(' + r.links.length + ')';
+            var tbody = document.getElementById('pk-att-links-tbody');
+            tbody.innerHTML = '';
+            r.links.forEach(function(lnk) {
+                var exp = new Date(lnk.ExpiresAtIso || lnk.ExpiresAt.replace(' ', 'T') + 'Z');
+                var expStr = exp.toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
+                var tr = document.createElement('tr');
+                tr.dataset.linkId = lnk.LinkId;
+                tr.innerHTML =
+                    '<td style="padding:4px 6px">' + expStr + (parseInt(lnk.Online, 10) === 1 ? ' ' + ornOnlineBadge() : '') + '</td>' +
+                    '<td style="padding:4px 6px">' + lnk.Credits + '</td>' +
+                    '<td style="padding:4px 6px;text-align:right;white-space:nowrap">' +
+                        '<button class="pk-btn pk-links-copy" data-url="' + lnk.Url + '" style="font-size:11px;padding:2px 8px;margin-right:4px;background:#edf2f7;border:1px solid #cbd5e0;color:#4a5568"><i class="fas fa-copy"></i> Copy</button>' +
+                        '<button class="pk-btn pk-links-qr" data-token="' + lnk.Token + '" data-expires="' + expStr + '" style="font-size:11px;padding:2px 8px;margin-right:4px;background:#edf2f7;border:1px solid #cbd5e0;color:#4a5568"><i class="fas fa-qrcode"></i> QR</button>' +
+                        '<button class="pk-btn pk-links-revoke" data-id="' + lnk.LinkId + '" style="font-size:11px;padding:2px 8px;background:#fed7d7;border-color:#fc8181;color:#c53030"><i class="fas fa-times"></i> Revoke</button>' +
+                    '</td>';
+                tbody.appendChild(tr);
+            });
+            document.getElementById('pk-att-links-table').style.display = '';
+            // Copy buttons
+            tbody.querySelectorAll('.pk-links-copy').forEach(function(btn) {
+                btn.addEventListener('click', function() {
+                    orkCopyToClipboard(this.dataset.url, this,
+                        '<i class="fas fa-check"></i> Copied!',
+                        '<i class="fas fa-copy"></i> Copy');
+                });
+            });
+            // QR buttons — same flow as the generated-link QR: dismiss the
+            // attendance modal first, then open QR on its own.
+            tbody.querySelectorAll('.pk-links-qr').forEach(function(btn) {
+                btn.addEventListener('click', function() {
+                    var token   = this.dataset.token;
+                    var expires = this.dataset.expires;
+                    if (!token) return;
+                    var att = document.getElementById('pk-att-overlay');
+                    if (att) att.classList.remove('pk-att-open');
+                    orkOpenQrModal('pk-qr-overlay', 'pk-qr-img', 'pk-qr-download', 'pk-qr-expires',
+                        token, 'Expires ' + expires, PkConfig.uir, PkConfig.parkName || 'Park Sign-In');
+                });
+            });
+            // Revoke buttons
+            tbody.querySelectorAll('.pk-links-revoke').forEach(function(btn) {
+                btn.addEventListener('click', function() {
+                    var lid = this.dataset.id;
+                    var row = this.closest('tr');
+                    this.disabled = true;
+                    $.post(PkConfig.uir + 'AttendanceAjax/link/delete/' + lid, function(r) {
+                        if (r && r.status === 0) {
+                            row.remove();
+                            var remaining = tbody.querySelectorAll('tr').length;
+                            if (!remaining) {
+                                document.getElementById('pk-att-links-table').style.display = 'none';
+                                document.getElementById('pk-att-links-empty').style.display = '';
+                                document.getElementById('pk-att-links-count').textContent = '';
+                            } else {
+                                document.getElementById('pk-att-links-count').textContent = '(' + remaining + ')';
+                            }
+                            // If the revoked link is the one currently shown in the top form,
+                            // clear it too — otherwise Copy/QR/Remove there reference a dead link.
+                            if (parseInt(lid, 10) === parseInt(pkCurrentLinkId, 10)) {
+                                document.getElementById('pk-att-link-result').style.display = 'none';
+                                document.getElementById('pk-att-link-url').value = '';
+                                document.getElementById('pk-att-link-expires').textContent = '';
+                                pkCurrentToken   = '';
+                                pkCurrentExpires = '';
+                                pkCurrentLinkId  = 0;
+                            }
+                        }
+                    }, 'json');
+                });
+            });
+        }, 'json').fail(function() {
+            document.getElementById('pk-att-links-loading').style.display = 'none';
+            document.getElementById('pk-att-links-empty').style.display = '';
+        });
+    }
+});
+
+
+// ============================================================
+// Eventnew — Sign-in Link & QR (event-scoped)
+window.evOpenSigninLinkModal = function() {
+    var ov = document.getElementById('ev-signin-link-overlay');
+    if (!ov) return;
+    ov.classList.add('ev-open');
+    document.body.style.overflow = 'hidden';
+    // Drop any stale "no active links" cache from earlier in the page lifecycle.
+    if (typeof window.evResetSigninLinksCache === 'function') window.evResetSigninLinksCache();
+    // Reset feedback. For past events, show the "event ended" notice so the
+    // disabled Generate button doesn't look broken; for everything else, clear.
+    var fb = document.getElementById('ev-signin-feedback');
+    if (fb) {
+        if (typeof EvConfig !== 'undefined' && EvConfig.isPastEvent) {
+            fb.textContent = 'This event has ended — sign-in links can no longer be generated.';
+            fb.className   = 'ev-signin-feedback ev-signin-err';
+            fb.style.display = '';
+        } else {
+            fb.style.display = 'none';
+        }
+    }
+};
+window.evCloseSigninLinkModal = function() {
+    var ov = document.getElementById('ev-signin-link-overlay');
+    if (!ov) return;
+    ov.classList.remove('ev-open');
+    document.body.style.overflow = '';
+};
+$(document).ready(function() {
+    if (typeof EvConfig === 'undefined') return;
+    if (!EvConfig.canManageAttendance || !EvConfig.checkinOpen) return;
+    var genBtn  = document.getElementById('ev-signin-gen-btn');
+    var copyBtn = document.getElementById('ev-signin-copy-btn');
+    var creditsEl = document.getElementById('ev-signin-credits');
+    if (!genBtn || !creditsEl || !copyBtn) return;
+    document.addEventListener('keydown', function(e) {
+        if (e.key === 'Escape') {
+            var ov = document.getElementById('ev-signin-link-overlay');
+            if (ov && ov.classList.contains('ev-open')) evCloseSigninLinkModal();
+        }
+    });
+
+    var evCurrentToken   = '';
+    var evCurrentExpires = '';
+    var evCurrentLinkId  = 0;
+    var evLinksLoaded    = false;
+    var evLinksOpen      = false;
+
+    // Expose a cache invalidator so the open-modal handler (in a sibling
+    // scope) can drop stale "no active links" results from previous sessions.
+    window.evResetSigninLinksCache = function() {
+        evLinksLoaded = false;
+        if (evLinksOpen) evLoadActiveLinks();
+    };
+
+    function evSyncGenBtn() {
+        var v = parseFloat(creditsEl.value);
+        // Past events can't accept new sign-ins, so don't let the officer
+        // generate a link that would only error out on submit.
+        genBtn.disabled = !(v > 0) || !!EvConfig.isPastEvent;
+    }
+    creditsEl.addEventListener('input', evSyncGenBtn);
+    evSyncGenBtn();
+
+    // Online? switch: event links default to in-person (off), no flash.
+    var evLinkOnline = ornOnlineSwitch(document.getElementById('ev-signin-online-switch'), { initial: false });
+
+    // Styled in-modal feedback replaces native alert() so server errors
+    // ("This event has already ended", etc.) render inline with the same
+    // visual treatment as the rest of the modal.
+    function evSigninFeedback(msg, ok) {
+        var el = document.getElementById('ev-signin-feedback');
+        if (!el) return;
+        el.textContent = msg;
+        el.className   = 'ev-signin-feedback ' + (ok ? 'ev-signin-ok' : 'ev-signin-err');
+        el.style.display = '';
+    }
+    function evSigninFeedbackClear() {
+        var el = document.getElementById('ev-signin-feedback');
+        if (el) el.style.display = 'none';
+    }
+
+    genBtn.addEventListener('click', function() {
+        var credits = parseFloat(creditsEl.value);
+        if (!(credits > 0)) { creditsEl.focus(); return; }
+        genBtn.disabled = true;
+        var origHtml = '<i class="fas fa-link"></i> Generate';
+        genBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Generating\u2026';
+        document.getElementById('ev-signin-link-result').style.display = 'none';
+        evSigninFeedbackClear();
+        $.post(EvConfig.uir + 'AttendanceAjax/link/event/' + EvConfig.eventId + '/create',
+            { Credits: credits, EventCalendarDetailId: EvConfig.detailId, Online: (evLinkOnline && evLinkOnline.get()) ? 1 : 0 },
+            function(r) {
+                genBtn.innerHTML = origHtml;
+                evSyncGenBtn();
+                if (r && r.status === 0) {
+                    evCurrentToken   = r.token;
+                    evCurrentExpires = r.expires || '';
+                    evCurrentLinkId  = r.linkId || 0;
+                    var _evExpDt = r.expires_iso ? new Date(r.expires_iso) : null;
+                    if (_evExpDt && !isNaN(_evExpDt.getTime())) {
+                        r.expires = 'Expires ' + _evExpDt.toLocaleString([], {weekday:'short', month:'short', day:'numeric', hour:'numeric', minute:'2-digit'});
+                        evCurrentExpires = r.expires;
+                    }
+                    document.getElementById('ev-signin-link-url').value = r.url;
+                    document.getElementById('ev-signin-link-expires').textContent = r.expires;
+                    document.getElementById('ev-signin-link-result').style.display = '';
+                    orkCopyToClipboard(r.url, copyBtn,
+                        '<i class="fas fa-check"></i> Copied!',
+                        '<i class="fas fa-copy"></i> Copy');
+                    evLinksLoaded = false;
+                    if (evLinksOpen) evLoadActiveLinks();
+                } else {
+                    evSigninFeedback((r && r.error) ? r.error : 'Could not generate link.', false);
+                }
+            }, 'json'
+        ).fail(function() {
+            genBtn.innerHTML = origHtml;
+            evSyncGenBtn();
+            evSigninFeedback('Request failed.', false);
+        });
+    });
+
+    copyBtn.addEventListener('click', function() {
+        var url = document.getElementById('ev-signin-link-url').value;
+        if (!url) return;
+        orkCopyToClipboard(url, copyBtn,
+            '<i class="fas fa-check"></i> Copied!',
+            '<i class="fas fa-copy"></i> Copy');
+    });
+
+    var qrBtn = document.getElementById('ev-signin-qr-btn');
+    if (qrBtn) {
+        qrBtn.addEventListener('click', function() {
+            if (!evCurrentToken) return;
+            // Dismiss the Sign-in Link modal before showing the QR so the QR
+            // isn't stuck behind it. See the pk-att-link-qr-btn equivalent.
+            if (typeof evCloseSigninLinkModal === 'function') evCloseSigninLinkModal();
+            orkOpenQrModal('ev-qr-overlay', 'ev-qr-img', 'ev-qr-download', 'ev-qr-expires',
+                evCurrentToken, evCurrentExpires, EvConfig.uir, EvConfig.eventName || 'Event Sign-In');
+        });
+    }
+    document.addEventListener('keydown', function(e) {
+        if (e.key === 'Escape') {
+            var o = document.getElementById('ev-qr-overlay');
+            if (o && o.style.display !== 'none') { if (typeof evCloseQrModal === 'function') evCloseQrModal(); }
+        }
+    });
+
+    // Active links area is always visible — auto-load on init.
+    evLinksOpen = true;
+    if (document.getElementById('ev-signin-links-body')) evLoadActiveLinks();
+
+    function evLoadActiveLinks() {
+        evLinksLoaded = true;
+        document.getElementById('ev-signin-links-loading').style.display = '';
+        document.getElementById('ev-signin-links-empty').style.display   = 'none';
+        document.getElementById('ev-signin-links-table').style.display   = 'none';
+        $.get(EvConfig.uir + 'AttendanceAjax/link/event/' + EvConfig.eventId + '/list',
+            { EventCalendarDetailId: EvConfig.detailId }, function(r) {
+            document.getElementById('ev-signin-links-loading').style.display = 'none';
+            if (!r || r.status !== 0 || !r.links.length) {
+                document.getElementById('ev-signin-links-empty').style.display = '';
+                document.getElementById('ev-signin-links-count').textContent = '';
+                return;
+            }
+            document.getElementById('ev-signin-links-count').textContent = '(' + r.links.length + ')';
+            var tbody = document.getElementById('ev-signin-links-tbody');
+            tbody.innerHTML = '';
+            r.links.forEach(function(lnk) {
+                var exp = new Date(lnk.ExpiresAtIso || lnk.ExpiresAt.replace(' ', 'T') + 'Z');
+                var expStr = exp.toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
+                var tr = document.createElement('tr');
+                tr.dataset.linkId = lnk.LinkId;
+                tr.innerHTML =
+                    '<td style="padding:4px 6px">' + expStr + (parseInt(lnk.Online, 10) === 1 ? ' ' + ornOnlineBadge() : '') + '</td>' +
+                    '<td style="padding:4px 6px">' + lnk.Credits + '</td>' +
+                    '<td style="padding:4px 6px;text-align:right;white-space:nowrap">' +
+                        '<button type="button" class="ev-icon-btn ev-signin-links-copy" data-url="' + lnk.Url + '" style="font-size:11px;padding:2px 8px;margin-right:4px"><i class="fas fa-copy"></i> Copy</button>' +
+                        '<button type="button" class="ev-icon-btn ev-signin-links-qr" data-token="' + lnk.Token + '" data-expires="' + expStr + '" style="font-size:11px;padding:2px 8px;margin-right:4px"><i class="fas fa-qrcode"></i> QR</button>' +
+                        '<button type="button" class="ev-icon-btn ev-signin-links-revoke" data-id="' + lnk.LinkId + '" style="font-size:11px;padding:2px 8px;background:#fed7d7;border-color:#fc8181;color:#c53030"><i class="fas fa-times"></i> Revoke</button>' +
+                    '</td>';
+                tbody.appendChild(tr);
+            });
+            document.getElementById('ev-signin-links-table').style.display = '';
+            tbody.querySelectorAll('.ev-signin-links-copy').forEach(function(btn) {
+                btn.addEventListener('click', function() {
+                    orkCopyToClipboard(this.dataset.url, this,
+                        '<i class="fas fa-check"></i> Copied!',
+                        '<i class="fas fa-copy"></i> Copy');
+                });
+            });
+            tbody.querySelectorAll('.ev-signin-links-qr').forEach(function(btn) {
+                btn.addEventListener('click', function() {
+                    var token   = this.dataset.token;
+                    var expires = this.dataset.expires;
+                    if (!token) return;
+                    if (typeof evCloseSigninLinkModal === 'function') evCloseSigninLinkModal();
+                    orkOpenQrModal('ev-qr-overlay', 'ev-qr-img', 'ev-qr-download', 'ev-qr-expires',
+                        token, 'Expires ' + expires, EvConfig.uir, EvConfig.eventName || 'Event Sign-In');
+                });
+            });
+            tbody.querySelectorAll('.ev-signin-links-revoke').forEach(function(btn) {
+                btn.addEventListener('click', function() {
+                    var lid = this.dataset.id;
+                    var row = this.closest('tr');
+                    this.disabled = true;
+                    $.post(EvConfig.uir + 'AttendanceAjax/link/delete/' + lid, function(r) {
+                        if (r && r.status === 0) {
+                            row.remove();
+                            var remaining = tbody.querySelectorAll('tr').length;
+                            if (!remaining) {
+                                document.getElementById('ev-signin-links-table').style.display = 'none';
+                                document.getElementById('ev-signin-links-empty').style.display = '';
+                                document.getElementById('ev-signin-links-count').textContent = '';
+                            } else {
+                                document.getElementById('ev-signin-links-count').textContent = '(' + remaining + ')';
+                            }
+                            if (parseInt(lid, 10) === parseInt(evCurrentLinkId, 10)) {
+                                document.getElementById('ev-signin-link-result').style.display = 'none';
+                                document.getElementById('ev-signin-link-url').value = '';
+                                document.getElementById('ev-signin-link-expires').textContent = '';
+                                evCurrentToken   = '';
+                                evCurrentExpires = '';
+                                evCurrentLinkId  = 0;
+                            }
+                        }
+                    }, 'json');
+                });
+            });
+        }, 'json').fail(function() {
+            document.getElementById('ev-signin-links-loading').style.display = 'none';
+            document.getElementById('ev-signin-links-empty').style.display = '';
+        });
+    }
+});
+
+
+// ============================================================
+// Kingdomnew — Sign-in Link (inline in Admin Tasks panel)
+$(document).ready(function() {
+    if (typeof KnConfig === 'undefined') return;
+    var genBtn = document.getElementById('kn-signinlink-gen-btn');
+    if (!genBtn) return;
+
+    var knLinksLoaded  = false;
+    var knLinksOpen    = false;
+    var knCurrentToken   = '';
+    var knCurrentExpires = '';
+    var knCurrentLinkId  = 0;
+
+    // Expose a cache invalidator so the open-modal handler (in a sibling
+    // scope) can drop stale "no active links" results from previous sessions.
+    window.knResetSigninLinksCache = function() {
+        knLinksLoaded = false;
+        if (knLinksOpen && typeof knLoadActiveLinks === 'function') knLoadActiveLinks();
+    };
+
+    window.knCloseQrModal = function() { orkCloseQrModal('kn-qr-overlay'); };
+
+    var knLinkOnline = ornOnlineSwitch(document.getElementById('kn-signinlink-online-switch'), { initial: true });
+    if (knLinkOnline) knLinkOnline.el.setAttribute('data-tip', 'Not for an online event? Disable this.');
+
+    var copyBtn = document.getElementById('kn-signinlink-copy-btn');
+
+    // Park autocomplete
+    var parkNameEl = document.getElementById('kn-signinlink-park-name');
+    var parkIdEl   = document.getElementById('kn-signinlink-park-id');
+    var parkAcEl   = document.getElementById('kn-signinlink-park-results');
+    var parkTimer;
+    if (parkNameEl) {
+        parkNameEl.addEventListener('input', function() {
+            parkIdEl.value = '';
+            clearTimeout(parkTimer);
+            var term = this.value.trim();
+            if (term.length < 2) { parkAcEl.classList.remove('kn-ac-open'); return; }
+            parkTimer = setTimeout(function() {
+                $.getJSON(KnConfig.uir + 'SearchAjax/search', { Action: 'Search/Park', name: term, kingdom_id: KnConfig.kingdomId, limit: 10 }, function(data) {
+                    parkAcEl.innerHTML = (data && data.length)
+                        ? data.map(function(pk) {
+                            return '<div class="kn-ac-item" data-id="' + pk.ParkId + '" data-name="' + encodeURIComponent(pk.Name) + '">' + escHtml(pk.Name) + '</div>';
+                        }).join('')
+                        : '<div class="kn-ac-item" style="color:#a0aec0;cursor:default">No parks found</div>';
+                    // Position fixed so dropdown escapes the scrolling admin panel body
+                    parkAcEl.style.position = 'fixed';
+                    parkAcEl.style.zIndex = '9999';
+                    tnPositionAcFixed(parkNameEl, parkAcEl);
+                    parkAcEl.classList.add('kn-ac-open');
+                });
+            }, AUTOCOMPLETE_DEBOUNCE_MS || 220);
+        });
+        parkAcEl.addEventListener('click', function(e) {
+            var item = e.target.closest('.kn-ac-item[data-id]');
+            if (!item) return;
+            parkNameEl.value = decodeURIComponent(item.dataset.name);
+            parkIdEl.value   = item.dataset.id;
+            parkAcEl.classList.remove('kn-ac-open');
+            // Reset result when park changes
+            document.getElementById('kn-signinlink-result').style.display = 'none';
+            knLinksLoaded = false;
+        });
+        parkNameEl.addEventListener('keydown', function(e) {
+            if (e.key === 'Escape') { parkAcEl.classList.remove('kn-ac-open'); }
+        });
+        // Clear hidden id if text is cleared
+        parkNameEl.addEventListener('change', function() {
+            if (!this.value.trim()) parkIdEl.value = '';
+        });
+        setupAcKeyNav(parkNameEl, parkAcEl, '.kn-ac-item[data-id]', 'kn-ac-focused', function(item) { item.click(); });
+    }
+
+    genBtn.addEventListener('click', function() {
+        var btn     = this;
+        var errEl   = document.getElementById('kn-signinlink-error');
+        var hours   = Math.max(1, Math.min(96, parseInt(document.getElementById('kn-signinlink-hours').value, 10) || 3));
+        var credits = Math.max(0.5, Math.min(10, parseFloat(document.getElementById('kn-signinlink-credits').value) || 1));
+
+        // Scope: use park if one is selected, otherwise kingdom
+        var selectedParkId = parkIdEl ? parkIdEl.value.trim() : '';
+        var postUrl = selectedParkId
+            ? KnConfig.uir + 'AttendanceAjax/link/park/' + selectedParkId + '/create'
+            : KnConfig.uir + 'AttendanceAjax/link/kingdom/' + KnConfig.kingdomId + '/create';
+
+        btn.disabled = true;
+        btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Generating\u2026';
+        errEl.style.display = 'none';
+        document.getElementById('kn-signinlink-result').style.display = 'none';
+        // The kingdom-modal generator markup was removed (Kingdomnew_index.tpl,
+        // 2026-08-21), so no switch renders; keep the park-link default (online).
+        $.post(postUrl, { Hours: hours, Credits: credits, Online: knLinkOnline ? (knLinkOnline.get() ? 1 : 0) : 1 }, function(r) {
+            btn.disabled = false;
+            btn.innerHTML = '<i class="fas fa-link"></i> Generate';
+            if (r && r.status === 0) {
+                knCurrentToken   = r.token;
+                knCurrentExpires = r.expires || '';
+                knCurrentLinkId  = r.linkId || 0;
+                var _knExpDt = r.expires_iso ? new Date(r.expires_iso) : null;
+                if (_knExpDt && !isNaN(_knExpDt.getTime())) {
+                    r.expires = 'Expires ' + _knExpDt.toLocaleString([], {weekday:'short', month:'short', day:'numeric', hour:'numeric', minute:'2-digit'});
+                    knCurrentExpires = r.expires;
+                }
+                document.getElementById('kn-signinlink-url').value = r.url;
+                document.getElementById('kn-signinlink-expires').textContent = r.expires;
+                document.getElementById('kn-signinlink-result').style.display = '';
+                orkCopyToClipboard(r.url, copyBtn,
+                    '<i class="fas fa-check"></i> Copied!',
+                    '<i class="fas fa-copy"></i> Copy');
+                knLinksLoaded = false;
+                if (knLinksOpen) knLoadActiveLinks();
+            } else {
+                errEl.textContent = (r && r.error) ? r.error : 'Could not generate link.';
+                errEl.style.display = '';
+            }
+        }, 'json').fail(function() {
+            btn.disabled = false;
+            btn.innerHTML = '<i class="fas fa-link"></i> Generate';
+            errEl.textContent = 'Request failed.';
+            errEl.style.display = '';
+        });
+    });
+
+    copyBtn.addEventListener('click', function() {
+        var url = document.getElementById('kn-signinlink-url').value;
+        if (!url) return;
+        orkCopyToClipboard(url, copyBtn,
+            '<i class="fas fa-check"></i> Copied!',
+            '<i class="fas fa-copy"></i> Copy');
+    });
+
+    var knQrBtn = document.getElementById('kn-signinlink-qr-btn');
+    if (knQrBtn) {
+        knQrBtn.addEventListener('click', function() {
+            if (!knCurrentToken) return;
+            // Dismiss the Admin modal (which hosts the Sign-in Link tab) before
+            // showing the QR. See the pk-att-link-qr-btn equivalent.
+            var adm = document.getElementById('kn-admin-overlay');
+            if (adm) adm.classList.remove('kn-open');
+            orkOpenQrModal('kn-qr-overlay', 'kn-qr-img', 'kn-qr-download', 'kn-qr-expires',
+                knCurrentToken, knCurrentExpires, KnConfig.uir, KnConfig.kingdomName || 'Kingdom Sign-In');
+        });
+    }
+
+    // Active links area is always visible — auto-load on init. Lists all kingdom
+    // links (park and kingdom-wide).
+    knLinksOpen = true;
+    if (document.getElementById('kn-signinlink-links-body')) knLoadActiveLinks();
+
+    function knLoadActiveLinks() {
+        knLinksLoaded = true;
+        document.getElementById('kn-signinlink-links-loading').style.display = '';
+        document.getElementById('kn-signinlink-links-empty').style.display   = 'none';
+        document.getElementById('kn-signinlink-links-table').style.display   = 'none';
+        $.get(KnConfig.uir + 'AttendanceAjax/link/kingdom/' + KnConfig.kingdomId + '/list', function(r) {
+            document.getElementById('kn-signinlink-links-loading').style.display = 'none';
+            if (!r || r.status !== 0 || !r.links.length) {
+                document.getElementById('kn-signinlink-links-empty').style.display = '';
+                document.getElementById('kn-signinlink-links-count').textContent = '';
+                return;
+            }
+            document.getElementById('kn-signinlink-links-count').textContent = '(' + r.links.length + ')';
+            var tbody = document.getElementById('kn-signinlink-links-tbody');
+            tbody.innerHTML = '';
+            r.links.forEach(function(lnk) {
+                var exp = new Date(lnk.ExpiresAtIso || lnk.ExpiresAt.replace(' ', 'T') + 'Z');
+                var expStr = exp.toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
+                var scope = lnk.ParkId > 0 ? (escHtml(lnk.ParkName || 'Park')) : 'Kingdom';
+                var tr = document.createElement('tr');
+                tr.innerHTML =
+                    '<td style="padding:4px 6px;color:#4a5568;font-size:11px">' + scope + '</td>' +
+                    '<td style="padding:4px 6px;color:#4a5568">' + expStr + (parseInt(lnk.Online, 10) === 1 ? ' ' + ornOnlineBadge() : '') + '</td>' +
+                    '<td style="padding:4px 6px;color:#4a5568">' + lnk.Credits + '</td>' +
+                    '<td style="padding:4px 6px;text-align:right;white-space:nowrap">' +
+                        '<button class="kn-btn kn-links-copy" data-url="' + lnk.Url + '" style="font-size:11px;padding:2px 8px;margin-right:4px;background:#edf2f7;border:1px solid #cbd5e0;color:#4a5568"><i class="fas fa-copy"></i> Copy</button>' +
+                        '<button class="kn-btn kn-links-qr" data-token="' + lnk.Token + '" data-expires="' + expStr + '" style="font-size:11px;padding:2px 8px;margin-right:4px;background:#edf2f7;border:1px solid #cbd5e0;color:#4a5568"><i class="fas fa-qrcode"></i> QR</button>' +
+                        '<button class="kn-btn kn-links-revoke" data-id="' + lnk.LinkId + '" style="font-size:11px;padding:2px 8px;background:#fed7d7;border-color:#fc8181;color:#c53030"><i class="fas fa-times"></i> Revoke</button>' +
+                    '</td>';
+                tbody.appendChild(tr);
+            });
+            document.getElementById('kn-signinlink-links-table').style.display = '';
+            tbody.querySelectorAll('.kn-links-copy').forEach(function(btn) {
+                btn.addEventListener('click', function() {
+                    orkCopyToClipboard(this.dataset.url, this,
+                        '<i class="fas fa-check"></i> Copied!',
+                        '<i class="fas fa-copy"></i> Copy');
+                });
+            });
+            tbody.querySelectorAll('.kn-links-qr').forEach(function(btn) {
+                btn.addEventListener('click', function() {
+                    var token   = this.dataset.token;
+                    var expires = this.dataset.expires;
+                    if (!token) return;
+                    var adm = document.getElementById('kn-admin-overlay');
+                    if (adm) adm.classList.remove('kn-open');
+                    orkOpenQrModal('kn-qr-overlay', 'kn-qr-img', 'kn-qr-download', 'kn-qr-expires',
+                        token, 'Expires ' + expires, KnConfig.uir, KnConfig.kingdomName || 'Kingdom Sign-In');
+                });
+            });
+            tbody.querySelectorAll('.kn-links-revoke').forEach(function(btn) {
+                btn.addEventListener('click', function() {
+                    var lid = this.dataset.id;
+                    var row = this.closest('tr');
+                    this.disabled = true;
+                    $.post(KnConfig.uir + 'AttendanceAjax/link/delete/' + lid, function(r) {
+                        if (r && r.status === 0) {
+                            row.remove();
+                            var remaining = tbody.querySelectorAll('tr').length;
+                            if (!remaining) {
+                                document.getElementById('kn-signinlink-links-table').style.display = 'none';
+                                document.getElementById('kn-signinlink-links-empty').style.display = '';
+                                document.getElementById('kn-signinlink-links-count').textContent = '';
+                            } else {
+                                document.getElementById('kn-signinlink-links-count').textContent = '(' + remaining + ')';
+                            }
+                            if (parseInt(lid, 10) === parseInt(knCurrentLinkId, 10)) {
+                                document.getElementById('kn-signinlink-result').style.display = 'none';
+                                document.getElementById('kn-signinlink-url').value = '';
+                                document.getElementById('kn-signinlink-expires').textContent = '';
+                                knCurrentToken   = '';
+                                knCurrentExpires = '';
+                                knCurrentLinkId  = 0;
+                            }
+                        }
+                    }, 'json');
+                });
+            });
+        }, 'json').fail(function() {
+            document.getElementById('kn-signinlink-links-loading').style.display = 'none';
+            document.getElementById('kn-signinlink-links-empty').style.display = '';
+        });
+    }
 });
 
 // ---- Shared: pronoun picker helper ----
@@ -8683,8 +13626,17 @@ function setupPronounPicker(cfg) {
 
         gid('kn-addplayer-close-btn').addEventListener('click', knCloseAddPlayerModal);
         gid('kn-addplayer-cancel').addEventListener('click',    knCloseAddPlayerModal);
+        // Backdrop click closes — but only when the mousedown ALSO started on
+        // the backdrop. Without this, drag-selecting text inside an input and
+        // releasing outside fires a synthetic click on the backdrop and the
+        // user loses their work.
+        var _knAddDownOnBackdrop = false;
+        gid('kn-addplayer-overlay').addEventListener('mousedown', function(e) {
+            _knAddDownOnBackdrop = (e.target === this);
+        });
         gid('kn-addplayer-overlay').addEventListener('click', function(e) {
-            if (e.target === this) knCloseAddPlayerModal();
+            if (e.target === this && _knAddDownOnBackdrop) knCloseAddPlayerModal();
+            _knAddDownOnBackdrop = false;
         });
         document.addEventListener('keydown', function(e) {
             if (e.key === 'Escape' && gid('kn-addplayer-overlay') && gid('kn-addplayer-overlay').classList.contains('kn-addplayer-open'))
@@ -8786,8 +13738,15 @@ function setupPronounPicker(cfg) {
 
         gid('pk-addplayer-close-btn').addEventListener('click', pkCloseAddPlayerModal);
         gid('pk-addplayer-cancel').addEventListener('click',    pkCloseAddPlayerModal);
+        // Backdrop click closes — but only when the mousedown ALSO started on
+        // the backdrop (see knAddPlayer above for rationale).
+        var _pkAddDownOnBackdrop = false;
+        gid('pk-addplayer-overlay').addEventListener('mousedown', function(e) {
+            _pkAddDownOnBackdrop = (e.target === this);
+        });
         gid('pk-addplayer-overlay').addEventListener('click', function(e) {
-            if (e.target === this) pkCloseAddPlayerModal();
+            if (e.target === this && _pkAddDownOnBackdrop) pkCloseAddPlayerModal();
+            _pkAddDownOnBackdrop = false;
         });
         document.addEventListener('keydown', function(e) {
             if (e.key === 'Escape' && gid('pk-addplayer-overlay') && gid('pk-addplayer-overlay').classList.contains('pk-addplayer-open'))
@@ -8845,6 +13804,165 @@ function setupPronounPicker(cfg) {
 
 })();
 
+// ---- Self-Registration QR Modal (Parknew) ----
+(function() {
+    if (typeof PkConfig === 'undefined' || !PkConfig.canAdmin) return;
+
+    var SELFREG_URL = PkConfig.uir + 'ParkAjax/park/' + PkConfig.parkId + '/selfreg_link';
+    var selfregTimer = null;
+    var selfregExpiresAt = null;
+    var selfregUrl = '';
+
+    function gid(id) { return document.getElementById(id); }
+
+    function showSelfRegFeedback(msg, ok) {
+        var el = gid('pk-selfreg-feedback');
+        if (!el) return;
+        el.textContent = msg;
+        el.className = 'plr-feedback ' + (ok ? 'plr-ok' : 'plr-err');
+        el.style.display = '';
+    }
+    function hideSelfRegFeedback() {
+        var el = gid('pk-selfreg-feedback');
+        if (el) el.style.display = 'none';
+    }
+
+    function fetchAndRenderQR() {
+        var qrEl = gid('pk-selfreg-qr');
+        if (!qrEl) return;
+        qrEl.innerHTML = '<div style="padding:40px;color:#a0aec0;"><i class="fas fa-spinner fa-spin fa-2x"></i></div>';
+        hideSelfRegFeedback();
+        gid('pk-selfreg-regen-btn').style.display = 'none';
+        var badge = gid('pk-selfreg-expired-badge');
+        if (badge) badge.style.display = 'none';
+        $.ajax({
+            url: SELFREG_URL,
+            type: 'POST',
+            dataType: 'json',
+            success: function(r) {
+                if (r && r.status === 0 && r.token) {
+                    selfregUrl = PkConfig.uir + 'SelfReg/form/' + r.token;
+                    qrEl.innerHTML = '';
+                    new QRCode(qrEl, {
+                        text: selfregUrl,
+                        width: 220,
+                        height: 220,
+                        correctLevel: QRCode.CorrectLevel.M
+                    });
+                    // A3: Use seconds_remaining instead of absolute timestamp
+                    selfregExpiresAt = Date.now() + (r.seconds_remaining * 1000);
+                    startTimer();
+                } else {
+                    qrEl.innerHTML = '';
+                    showSelfRegFeedback((r && r.error) ? r.error : 'Could not generate QR code.', false);
+                }
+            },
+            error: function() {
+                qrEl.innerHTML = '';
+                showSelfRegFeedback('Request failed. Please try again.', false);
+            }
+        });
+    }
+
+    function startTimer() {
+        stopTimer();
+        updateTimer();
+        selfregTimer = setInterval(updateTimer, 1000);
+    }
+
+    function stopTimer() {
+        if (selfregTimer) { clearInterval(selfregTimer); selfregTimer = null; }
+    }
+
+    function updateTimer() {
+        var timerEl = gid('pk-selfreg-timer');
+        if (!timerEl || !selfregExpiresAt) return;
+
+        var remaining = Math.max(0, Math.floor((selfregExpiresAt - Date.now()) / 1000));
+        if (remaining <= 0) {
+            timerEl.textContent = 'Expired';
+            timerEl.parentElement.classList.add('pk-selfreg-timer-expired');
+            gid('pk-selfreg-regen-btn').style.display = '';
+            stopTimer();
+            // A18: Gray out QR and show expired badge
+            var qrEl = gid('pk-selfreg-qr');
+            if (qrEl) qrEl.style.opacity = '0.3';
+            var badge = gid('pk-selfreg-expired-badge');
+            if (badge) badge.style.display = '';
+        } else {
+            var min = Math.floor(remaining / 60);
+            var sec = remaining % 60;
+            timerEl.textContent = min + ':' + (sec < 10 ? '0' : '') + sec;
+            timerEl.parentElement.classList.remove('pk-selfreg-timer-expired');
+        }
+    }
+
+    // A7: Focus management
+    window.pkOpenSelfRegModal = function() {
+        // Close Add Player modal first
+        if (typeof pkCloseAddPlayerModal === 'function') pkCloseAddPlayerModal();
+
+        var ov = gid('pk-selfreg-overlay');
+        if (!ov) return;
+        hideSelfRegFeedback();
+        ov.classList.add('pk-selfreg-open');
+        document.body.style.overflow = 'hidden';
+        fetchAndRenderQR();
+        // A7: Focus close button on open
+        setTimeout(function() { var cb = gid('pk-selfreg-close-btn'); if (cb) cb.focus(); }, 50);
+    };
+
+    window.pkCloseSelfRegModal = function() {
+        var ov = gid('pk-selfreg-overlay');
+        if (ov) ov.classList.remove('pk-selfreg-open');
+        document.body.style.overflow = '';
+        stopTimer();
+        // A7: Return focus to Add Player button
+        var addBtn = document.querySelector('[onclick*="pkOpenAddPlayerModal"]');
+        if (addBtn) addBtn.focus();
+    };
+
+    // Anti-copy protections + event listeners
+    $(document).ready(function() {
+        var wrap = gid('pk-selfreg-qr-wrap');
+        if (wrap) {
+            wrap.addEventListener('contextmenu', function(e) { e.preventDefault(); });
+            wrap.addEventListener('dragstart', function(e) { e.preventDefault(); });
+        }
+
+        var shield = gid('pk-selfreg-shield');
+        if (shield) {
+            shield.addEventListener('contextmenu', function(e) { e.preventDefault(); });
+        }
+
+        if (gid('pk-selfreg-close-btn'))
+            gid('pk-selfreg-close-btn').addEventListener('click', pkCloseSelfRegModal);
+        if (gid('pk-selfreg-cancel'))
+            gid('pk-selfreg-cancel').addEventListener('click', pkCloseSelfRegModal);
+
+        var overlay = gid('pk-selfreg-overlay');
+        if (overlay) {
+            overlay.addEventListener('click', function(e) {
+                if (e.target === this) pkCloseSelfRegModal();
+            });
+        }
+
+        if (gid('pk-selfreg-regen-btn')) {
+            gid('pk-selfreg-regen-btn').addEventListener('click', function() {
+                var qrEl = gid('pk-selfreg-qr');
+                if (qrEl) qrEl.style.opacity = '1';
+                fetchAndRenderQR();
+            });
+        }
+
+        document.addEventListener('keydown', function(e) {
+            if (e.key === 'Escape' && overlay && overlay.classList.contains('pk-selfreg-open'))
+                pkCloseSelfRegModal();
+        });
+    });
+
+})();
+
 // ---- Playernew: Award Edit + Delete ----
 (function() {
     if (typeof PnConfig === 'undefined' || !PnConfig.canManageAwards) return;
@@ -8885,6 +14003,47 @@ function setupPronounPicker(cfg) {
         gid('pn-edit-rank-val') && (gid('pn-edit-rank-val').value = currentRank || '');
     }
 
+    /* Match by identity, never by a substring of the name ("Rose" is also in
+       "Master Rose"; one kingdom lists two different "Walker of the Middle"s).
+       In order: the row's own kingdom award; an option for the same award (the
+       dropdown lists the EDITOR's kingdom, which may not be the player's), with
+       an exact name breaking ties; an exact name. Otherwise nothing, and the
+       editor picks. */
+    // Edit Award: "where given" is required, so Save is live only while a park,
+    // kingdom or event is actually picked (typing over the field clears the ids).
+    function pnEditHasGivenAt() {
+        return ['pn-edit-park-id', 'pn-edit-kingdom-id', 'pn-edit-event-id'].some(function(id) {
+            return gid(id) && parseInt(gid(id).value, 10) > 0;
+        });
+    }
+    function pnEditSyncSave() {
+        var btn = gid('pn-edit-award-save');
+        if (btn) btn.disabled = !pnEditHasGivenAt();
+    }
+
+    function pnFindReconcileOption(select, data) {
+        var opts = [];
+        for (var i = 0; i < select.options.length; i++) {
+            if (select.options[i].value) opts.push(select.options[i]);
+        }
+        /* strip parenthetical suffix e.g. "Warrior (2nd)" → "Warrior" */
+        var name = (data.displayName || data.Name || '').replace(/\s*\(.*\)/, '').trim().toLowerCase();
+        var sameName = function(o) { return name !== '' && o.textContent.trim().toLowerCase() === name; };
+        var kaid = parseInt(data.KingdomAwardId, 10) || 0;
+        var aid  = parseInt(data.AwardId, 10) || 0;
+        var j;
+        if (kaid) {
+            for (j = 0; j < opts.length; j++) if (parseInt(opts[j].value, 10) === kaid) return opts[j];
+        }
+        if (aid) {
+            var sameAward = opts.filter(function(o) { return parseInt(o.getAttribute('data-award-id'), 10) === aid; });
+            for (j = 0; j < sameAward.length; j++) if (sameName(sameAward[j])) return sameAward[j];
+            if (sameAward.length) return sameAward[0];
+        }
+        for (j = 0; j < opts.length; j++) if (sameName(opts[j])) return opts[j];
+        return null;
+    }
+
     window.pnOpenAwardEditModal = function(awardsId, data) {
         console.log('[EditAward] Opening modal — awardsId:', awardsId, 'data:', data);
         currentAwardsId = awardsId;
@@ -8907,19 +14066,10 @@ function setupPronounPicker(cfg) {
         if (rcRankPills) { rcRankPills.innerHTML = ''; }
         if (rcRankVal)   { rcRankVal.value = ''; }
 
-        /* auto-match historical award name to reconcile dropdown */
+        /* pre-select the reconcile target for a historical award */
         if (currentAwardIsHistorical && rcSelect) {
-            /* strip parenthetical suffix e.g. "Warrior (2nd)" → "Warrior" */
-            var histName = (data.displayName || data.Name || '').replace(/\s*\(.*\)/, '').trim();
-            if (histName) {
-                var histLower = histName.toLowerCase();
-                for (var _i = 0; _i < rcSelect.options.length; _i++) {
-                    if (rcSelect.options[_i].textContent.toLowerCase().indexOf(histLower) !== -1) {
-                        rcSelect.value = rcSelect.options[_i].value;
-                        break;
-                    }
-                }
-            }
+            var rcPick = pnFindReconcileOption(rcSelect, data);
+            if (rcPick) rcSelect.value = rcPick.value;
         }
 
         var nameEl = gid('pn-edit-award-name');
@@ -8941,6 +14091,7 @@ function setupPronounPicker(cfg) {
         if (gaPark) gaPark.value = data.EventId > 0 ? 0 : (data.ParkId    || 0);
         if (gaKing) gaKing.value = data.EventId > 0 ? 0 : (data.KingdomId || 0);
         if (gaEvt)  gaEvt.value  = data.EventId || 0;
+        pnEditSyncSave();
         var noteEl  = gid('pn-edit-award-note');
         var countEl = gid('pn-edit-award-char-count');
         if (noteEl) {
@@ -9010,13 +14161,13 @@ function setupPronounPicker(cfg) {
                     // awards to a now-banned officer during reconciliation.
                     // Award giver is intentionally global (cross-kingdom): a noble from another kingdom
                     // can grant an award, so do not scope the giver search by kingdom.
-                    var url = SEARCH_URL + '?Action=Search%2FPlayer&type=all&search=' + encodeURIComponent(term) + '&limit=15';
+                    var url = SEARCH_URL + '?Action=Search%2FPlayer&type=all&search=' + encodeURIComponent(term) + '&limit=15&IncludeLegend=1';
                     fetch(url).then(function(r) { return r.json(); }).then(function(data) {
                         if (!data || !data.length) {
                             editGbResults.innerHTML = '<div class="pn-ac-no-results">No players found</div>';
                         } else {
                             function rank(p) {
-                                var banned   = !!(parseInt(p.Suspended, 10) || parseInt(p.PenaltyBox, 10));
+                                var banned   = !parseInt(p.Legend, 10) && !!(parseInt(p.Suspended, 10) || parseInt(p.PenaltyBox, 10));
                                 var inactive = parseInt(p.Active, 10) === 0;
                                 if (banned)   return 2;
                                 if (inactive) return 1;
@@ -9028,11 +14179,12 @@ function setupPronounPicker(cfg) {
                                 return (a.Persona || '').localeCompare(b.Persona || '');
                             });
                             editGbResults.innerHTML = data.map(function(p) {
-                                var inactive = parseInt(p.Active, 10) === 0;
-                                var banned   = !!(parseInt(p.Suspended, 10) || parseInt(p.PenaltyBox, 10));
+                                var inactive = parseInt(p.Active, 10) === 0 && !parseInt(p.Legend, 10);
+                                var banned   = !parseInt(p.Legend, 10) && !!(parseInt(p.Suspended, 10) || parseInt(p.PenaltyBox, 10));
                                 return '<div class="pn-ac-item" tabindex="-1" data-id="' + p.MundaneId + '" data-name="' + encodeURIComponent(p.Persona) + '">'
                                     + escHtml(p.Persona)
                                     + ' <span style="color:#a0aec0;font-size:11px">(' + escHtml(p.KAbbr || '') + ':' + escHtml(p.PAbbr || '') + ')</span>'
+                                    + (parseInt(p.Legend, 10) ? ' <span class="legend-pill">Legend</span>' : '')
                                     + (inactive ? ' <span style="color:#c53030;font-size:10px;font-weight:600">(Inactive)</span>' : '')
                                     + (banned   ? ' <span style="color:#c53030;font-size:10px;font-weight:600">(Banned)</span>'   : '')
                                     + '</div>';
@@ -9061,15 +14213,24 @@ function setupPronounPicker(cfg) {
         var editGaResults = gid('pn-edit-givenat-results');
         if (editGaText && editGaResults) {
             var editGaTimer;
+            // Changing the date changes which events match, so search again -- but only
+            // while nothing is picked, or the input handler would clear the choice.
+            if (gid('pn-edit-award-date')) gid('pn-edit-award-date').addEventListener('change', function() {
+                var t = gid('pn-edit-givenat-text');
+                if (t && t.value.trim().length >= 2 && !pnEditHasGivenAt()) t.dispatchEvent(new Event('input'));
+            });
             editGaText.addEventListener('input', function() {
                 clearTimeout(editGaTimer);
                 if (editGaPark) editGaPark.value = '0';
                 if (editGaKing) editGaKing.value = '0';
                 if (editGaEvt)  editGaEvt.value  = '0';
+                pnEditSyncSave();
                 var term = this.value.trim();
                 if (term.length < 2) { editGaResults.classList.remove('pn-ac-open'); return; }
                 editGaTimer = setTimeout(function() {
-                    var today = new Date().toISOString().slice(0, 10);
+                    // Events are matched on the AWARD's date, not today's: an award is usually
+                    // entered after the event has ended. Blank date falls back to local today.
+                    var today = (gid('pn-edit-award-date') && gid('pn-edit-award-date').value) || new Date().toLocaleDateString('en-CA');
                     var url = SEARCH_URL + '?Action=Search%2FLocation&name=' + encodeURIComponent(term) + '&date=' + today + '&limit=8';
                     fetch(url).then(function(r) { return r.json(); }).then(function(data) {
                         if (!data || !data.length) {
@@ -9095,6 +14256,7 @@ function setupPronounPicker(cfg) {
                 if (editGaPark) editGaPark.value = item.dataset.park    || '0';
                 if (editGaKing) editGaKing.value = item.dataset.kingdom || '0';
                 if (editGaEvt)  editGaEvt.value  = item.dataset.event   || '0';
+                pnEditSyncSave();
                 editGaResults.classList.remove('pn-ac-open');
             });
             acKeyNav(editGaText, editGaResults, 'pn-ac-open', '.pn-ac-item');
@@ -9227,6 +14389,13 @@ function setupPronounPicker(cfg) {
                     return;
                 }
 
+                // "Where given" is required. Typing over the field clears the ids until
+                // a suggestion is picked, so a blank or half-typed location stops here.
+                if (!pnEditHasGivenAt()) {
+                    showFb('Please choose where this award was given, from the list.', 'pn-form-error');
+                    return;
+                }
+
                 saveBtn.disabled = true;
                 var fd = new FormData();
                 console.log('[EditAward] Save clicked — currentAwardsId:', currentAwardsId,
@@ -9277,8 +14446,13 @@ function setupPronounPicker(cfg) {
                     console.log('[EditAward] Response — status:', r.status, 'ok:', r.ok, 'url:', r.url);
                     return r.clone().text().then(function(body) {
                         console.log('[EditAward] Response body (first 500 chars):', body.substring(0, 500));
-                        saveBtn.disabled = false;
-                        if (r.ok) {
+                        pnEditSyncSave();
+                        // The route renders a whole page and answers 200 even when it
+                        // refuses; a refusal comes back in this header.
+                        var refused = r.headers.get('X-Award-Error');
+                        if (refused) {
+                            showFb(refused, 'pn-form-error');
+                        } else if (r.ok) {
                             var msg = doReconcile ? 'Award reconciled!' : 'Award updated!';
                             showFb(msg, 'pn-award-edit-success');
                             setTimeout(function() { location.reload(); }, 1500);
@@ -9287,7 +14461,7 @@ function setupPronounPicker(cfg) {
                         }
                     });
                 }).catch(function() {
-                    saveBtn.disabled = false;
+                    pnEditSyncSave();
                     showFb('Request failed.', 'pn-form-error');
                 });
             });
@@ -9489,10 +14663,16 @@ function setupPronounPicker(cfg) {
             vacateBtn.style.display = occupied ? '' : 'none';
             (function(r, btn, ni, hi) {
                 btn.addEventListener('click', function() {
+                    var holder  = buildOfficerMap()[r] || {};
+                    var isSelf  = holder.MundaneId > 0 && holder.MundaneId === PkConfig.viewerId;
+                    var who     = holder.Persona ? holder.Persona : 'the current ' + r;
+                    var msg = isSelf
+                        ? 'You are the current ' + r + '. Vacating takes effect the moment you confirm: the office becomes empty and you lose the access it gives you right away, including this screen.\n\nTo hand the office to someone else, close this instead and search for their name. You do not need to vacate first.'
+                        : 'This removes ' + who + ' as ' + r + ' immediately and leaves the office empty. Any access they have through this office ends right away.\n\nTo hand the office to someone else, just pick the new person and save. You do not need to vacate first.';
                     pnConfirm({
-                        title: 'Vacate Position?',
-                        message: 'Remove the current ' + r + '?',
-                        confirmText: 'Vacate',
+                        title: isSelf ? 'Vacate Your Own Position?' : 'Vacate Position?',
+                        message: msg,
+                        confirmText: isSelf ? 'Vacate my position' : 'Vacate',
                         danger: true
                     }, function() {
                         btn.disabled    = true;
@@ -9506,6 +14686,11 @@ function setupPronounPicker(cfg) {
                                 (PkConfig.officerList || []).forEach(function(off) {
                                     if (off.OfficerRole === r) { off.MundaneId = 0; off.Persona = ''; }
                                 });
+                                if (isSelf) {
+                                    showFeedback('You have vacated ' + r + '. Your access has ended; reloading\u2026', true);
+                                    setTimeout(function() { location.reload(); }, 1800);
+                                    return;
+                                }
                                 showFeedback(r + ' vacated.', true);
                             } else {
                                 btn.disabled    = false;
@@ -9598,12 +14783,18 @@ function setupPronounPicker(cfg) {
     function gid(id) { return document.getElementById(id); }
 
     function pkUpdateRecurrenceFields(recurrence) {
-        var weekdayRow  = gid('pk-addday-weekday-row');
-        var weekofRow   = gid('pk-addday-weekof-row');
-        var monthdayRow = gid('pk-addday-monthday-row');
-        if (weekdayRow)  weekdayRow.style.display  = (recurrence === 'weekly' || recurrence === 'week-of-month') ? '' : 'none';
-        if (weekofRow)   weekofRow.style.display   = (recurrence === 'week-of-month') ? '' : 'none';
-        if (monthdayRow) monthdayRow.style.display = (recurrence === 'monthly') ? '' : 'none';
+        var weekdayRow   = gid('pk-addday-weekday-row');
+        var weekofRow    = gid('pk-addday-weekof-row');
+        var monthdayRow  = gid('pk-addday-monthday-row');
+        var intervalRow  = gid('pk-addday-interval-row');
+        var startdateRow = gid('pk-addday-startdate-row');
+        // For every-x-weeks the weekday is derived from the start date, so the
+        // weekday dropdown is hidden in that mode.
+        if (weekdayRow)   weekdayRow.style.display   = (recurrence === 'weekly' || recurrence === 'week-of-month') ? '' : 'none';
+        if (weekofRow)    weekofRow.style.display    = (recurrence === 'week-of-month') ? '' : 'none';
+        if (monthdayRow)  monthdayRow.style.display  = (recurrence === 'monthly') ? '' : 'none';
+        if (intervalRow)  intervalRow.style.display  = (recurrence === 'every-x-weeks') ? '' : 'none';
+        if (startdateRow) startdateRow.style.display = (recurrence === 'every-x-weeks') ? '' : 'none';
     }
 
     function pkToggleAltLoc(show) {
@@ -9630,11 +14821,15 @@ function setupPronounPicker(cfg) {
         if (timeEl) timeEl.value = '';
         var descEl = gid('pk-addday-desc');
         if (descEl) descEl.value = '';
+        var intervalEl = gid('pk-addday-interval');
+        if (intervalEl) intervalEl.value = '2';
+        var startdateEl = gid('pk-addday-startdate');
+        if (startdateEl) startdateEl.value = '';
         overlay.querySelectorAll('.pk-seg-btn[data-group="purpose"]').forEach(function(btn) {
-            btn.classList.toggle('pk-seg-active', btn.dataset.val === 'fighter-practice');
+            btn.classList.toggle('pk-seg-active', btn.dataset.val === 'park-day');
         });
         var purposeHid = gid('pk-addday-purpose');
-        if (purposeHid) purposeHid.value = 'fighter-practice';
+        if (purposeHid) purposeHid.value = 'park-day';
         overlay.querySelectorAll('.pk-seg-btn[data-group="recurrence"]').forEach(function(btn) {
             btn.classList.toggle('pk-seg-active', btn.dataset.val === 'weekly');
         });
@@ -9715,6 +14910,16 @@ function setupPronounPicker(cfg) {
         var monthdayEl = gid('pk-addday-monthday');
         if (monthdayEl) monthdayEl.value = card.dataset.monthday || '1';
 
+        // Interval + start date (every-x-weeks)
+        var intervalEl = gid('pk-addday-interval');
+        if (intervalEl) intervalEl.value = card.dataset.interval && parseInt(card.dataset.interval, 10) >= 2 ? card.dataset.interval : '2';
+        var startdateEl = gid('pk-addday-startdate');
+        if (startdateEl) {
+            var sd = card.dataset.startdate || '';
+            // Guard against the '1000-01-01' NOT-NULL sentinel from non-interval rows.
+            startdateEl.value = (sd && sd.indexOf('1000-01-01') === -1) ? sd.substring(0, 10) : '';
+        }
+
         // Time
         var timeEl = gid('pk-addday-time');
         if (timeEl) timeEl.value = card.dataset.time || '';
@@ -9785,6 +14990,11 @@ function setupPronounPicker(cfg) {
                 var fb         = gid('pk-addday-feedback');
                 if (!recurrence) { if (fb) { fb.textContent = 'Recurrence is required.'; fb.style.display = ''; fb.className = 'pk-addday-err'; } return; }
                 if (!time)       { if (fb) { fb.textContent = 'Time is required.';       fb.style.display = ''; fb.className = 'pk-addday-err'; } return; }
+                var startDate = gid('pk-addday-startdate') ? gid('pk-addday-startdate').value.trim() : '';
+                if (recurrence === 'every-x-weeks' && !startDate) {
+                    if (fb) { fb.textContent = 'A start date is required for the "every X weeks" cadence.'; fb.style.display = ''; fb.className = 'pk-addday-err'; }
+                    return;
+                }
                 saveBtn.disabled = true;
                 var fd = new FormData();
                 fd.append('Recurrence',        recurrence);
@@ -9794,6 +15004,8 @@ function setupPronounPicker(cfg) {
                 fd.append('WeekDay',           gid('pk-addday-weekday')  ? gid('pk-addday-weekday').value  : '');
                 fd.append('WeekOfMonth',       gid('pk-addday-weekof')   ? gid('pk-addday-weekof').value   : 0);
                 fd.append('MonthDay',          gid('pk-addday-monthday') ? gid('pk-addday-monthday').value : 0);
+                fd.append('StartDate',         startDate);
+                fd.append('WeekInterval',      gid('pk-addday-interval') ? gid('pk-addday-interval').value : 0);
                 var locType = pkGetAddDayLocType();
                 fd.append('Online',            locType === 'online' ? '1' : '0');
                 fd.append('AlternateLocation', locType === '1'      ? '1' : '0');
@@ -9846,8 +15058,13 @@ function setupPronounPicker(cfg) {
                             delBtn.disabled = false;
                             if (result && result.status === 0) {
                                 pkCloseAddDayModal();
+                                // Reload so the schedule cards, the Events-tab list, AND the
+                                // calendar all drop the deleted day. The old card-only removal
+                                // left the events list + calendar showing it until a refresh
+                                // (the save path already reloads, so this stays consistent).
                                 var card = document.querySelector('.pk-schedule-card[data-day-id="' + _editingDayId + '"]');
-                                if (card) $(card).fadeOut(300, function() { $(card).remove(); });
+                                if (card) $(card).fadeOut(200);
+                                setTimeout(function() { location.reload(); }, 250);
                             } else {
                                 alert((result && result.error) ? result.error : 'Delete failed.');
                             }
@@ -10136,59 +15353,9 @@ function setupPronounPicker(cfg) {
             .then(function(data) {
                 if (data.status === 0) {
                     pnCloseAddNoteModal();
-                    var dateDisp  = date + (dateComp ? ' - ' + dateComp : '');
-                    var safeTitle = $('<div>').text(title.trim()).html();
-                    var safeDesc  = $('<div>').text(desc).html();
-                    var safeDate  = $('<div>').text(dateDisp).html();
-                    if (isEdit) {
-                        // Update the existing row in place
-                        var row = document.querySelector('tr[data-notes-id="' + editNoteId + '"]');
-                        if (row) {
-                            var cells = row.cells;
-                            if (cells[0]) cells[0].innerHTML = safeTitle;
-                            if (cells[1]) cells[1].innerHTML = safeDesc;
-                            if (cells[2]) cells[2].innerHTML = safeDate;
-                            var eb = row.querySelector('.pn-note-edit-btn');
-                            if (eb) {
-                                eb.setAttribute('data-note', title.trim());
-                                eb.setAttribute('data-desc', desc);
-                                eb.setAttribute('data-date', date);
-                                eb.setAttribute('data-date-complete', dateComp);
-                            }
-                        }
-                    } else {
-                        // Prepend new row to the table
-                        var tbody = document.querySelector('#pn-history-table tbody');
-                        if (tbody) {
-                            var tr = document.createElement('tr');
-                            var newId = data.notesId || 0;
-                            tr.setAttribute('data-notes-id', newId);
-                            tr.innerHTML = '<td>' + safeTitle + '</td>'
-                                + '<td>' + safeDesc + '</td>'
-                                + '<td class="pn-col-nowrap">' + safeDate + '</td>'
-                                + '<td>'
-                                + '<button class="pn-note-edit-btn"'
-                                + ' data-notes-id="' + newId + '"'
-                                + ' data-note="' + $('<div>').text(title.trim()).html().replace(/"/g, '&quot;') + '"'
-                                + ' data-desc="' + $('<div>').text(desc).html().replace(/"/g, '&quot;') + '"'
-                                + ' data-date="' + $('<div>').text(date).html() + '"'
-                                + ' data-date-complete="' + $('<div>').text(dateComp).html() + '"'
-                                + ' title="Edit note"><i class="fas fa-pencil-alt"></i></button>'
-                                + ' <button class="pn-note-del-btn" data-notes-id="' + newId + '" title="Delete note"><i class="fas fa-times"></i></button>'
-                                + '</td>';
-                            tbody.insertBefore(tr, tbody.firstChild);
-                            var tabCount = document.querySelector('[data-tab="history"] .pn-tab-count');
-                            if (tabCount) {
-                                var n = parseInt(tabCount.textContent.replace(/[^0-9]/g, '')) || 0;
-                                tabCount.textContent = '(' + (n + 1) + ')';
-                            }
-                            var table = document.getElementById('pn-history-table');
-                            if (table) table.style.display = '';
-                            var emptyState = document.getElementById('pn-history-empty');
-                            if (emptyState) emptyState.style.display = 'none';
-                            pnSyncNotesInfobox();
-                        }
-                    }
+                    // Re-fetch the tab so the DataTable (sort/search/paging/CSV/count) stays in sync
+                    // with the server. Hand-patching the DOM would desync DataTables' row cache.
+                    if (typeof window.pnReloadNotes === 'function') window.pnReloadNotes(); else location.reload();
                 } else {
                     if (fb) { fb.textContent = data.error || 'Error saving note.'; fb.style.display = ''; fb.className = 'pn-form-error'; }
                     btn.disabled = false;
@@ -10227,15 +15394,9 @@ function setupPronounPicker(cfg) {
                 .then(function(r) { return r.json(); })
                 .then(function(data) {
                     if (data.status === 0) {
-                        row.fadeOut(300, function() {
-                            row.remove();
-                            var tabCount = document.querySelector('[data-tab="history"] .pn-tab-count');
-                            if (tabCount) {
-                                var n = parseInt(tabCount.textContent.replace(/[^0-9]/g, '')) || 0;
-                                tabCount.textContent = '(' + Math.max(0, n - 1) + ')';
-                            }
-                            pnSyncNotesInfobox();
-                        });
+                        // Re-fetch the tab so the DataTable stays in sync — a raw row.remove()
+                        // leaves DataTables' cache holding the row, so it can reappear on next draw.
+                        if (typeof window.pnReloadNotes === 'function') window.pnReloadNotes(); else location.reload();
                     } else {
                         self.disabled = false;
                         pnConfirm({ title: 'Delete Failed', message: data.error || 'Error deleting note.', confirmText: 'OK', danger: false }, function() {});
@@ -11109,7 +16270,7 @@ window.pnCloseUnitCreateModal = function() {
             } else {
                 kid = KnConfig.kingdomId; scope = 'own';                     // within/out: locked to this kingdom
             }
-            return PSEARCH_BASE + kid + '&scope=' + scope + '&include_inactive=1'
+            return PSEARCH_BASE + kid + '&scope=' + scope + '&include_inactive=1&include_suspended=1'
                 + (sel.parkId ? '&park_id=' + sel.parkId : '')
                 + '&q=' + encodeURIComponent(term);
         }
@@ -11123,8 +16284,9 @@ window.pnCloseUnitCreateModal = function() {
                     el.innerHTML = (data && data.length)
                         ? data.map(function(p) {
                             var inactive = p.Active === 0 ? ' <span style="color:#e53e3e;font-size:10px;font-weight:600">inactive</span>' : '';
-                            return '<div class="kn-ac-item" data-id="' + p.MundaneId + '" data-name="' + encodeURIComponent(p.Persona) + '">'
-                                + escHtml(p.Persona) + ' <span style="color:#a0aec0;font-size:11px">(' + escHtml(p.KAbbr || '') + ':' + escHtml(p.PAbbr || '') + ')</span>' + inactive + '</div>';
+                            var suspended = p.Suspended === 1 ? ' <span style="margin-left:6px;background:#c53030;color:#fff;font-size:10px;font-weight:600;padding:1px 5px;border-radius:3px">suspended</span>' : '';
+                            return '<div class="kn-ac-item' + (p.Suspended === 1 ? ' kn-ac-suspended' : '') + '" data-id="' + p.MundaneId + '" data-name="' + encodeURIComponent(p.Persona) + '">'
+                                + escHtml(p.Persona) + ' <span style="color:#a0aec0;font-size:11px">(' + escHtml(p.KAbbr || '') + ':' + escHtml(p.PAbbr || '') + ')</span>' + suspended + inactive + '</div>';
                         }).join('')
                         : '<div class="kn-ac-item" style="color:#a0aec0;cursor:default">No players found</div>';
                     el.classList.add('kn-ac-open');
@@ -11252,8 +16414,8 @@ window.pnCloseUnitCreateModal = function() {
             if (term.length < 2) { results.classList.remove('kn-ac-open'); return; }
             clearTimeout(timer);
             timer = setTimeout(function() {
-                var scopedReq = $.getJSON(SEARCH_URL, { Action: 'Search/Player', type: 'all', search: term, limit: 10, kingdom_id: KnConfig.kingdomId });
-                var globalReq = $.getJSON(SEARCH_URL, { Action: 'Search/Player', type: 'all', search: term, limit: 10 });
+                var scopedReq = $.getJSON(SEARCH_URL, { Action: 'Search/Player', type: 'all', search: term, limit: 10, kingdom_id: KnConfig.kingdomId, IncludeLegend: 1 });
+                var globalReq = $.getJSON(SEARCH_URL, { Action: 'Search/Player', type: 'all', search: term, limit: 10, IncludeLegend: 1 });
                 $.when(scopedReq, globalReq).done(function(sr, gr) {
                     var local  = sr[0] || [];
                     var global = gr[0] || [];
@@ -11276,7 +16438,7 @@ window.pnCloseUnitCreateModal = function() {
                                 + (same ? '' : ' data-id="' + pl.MundaneId + '" tabindex="-1"')
                                 + ' data-name="' + encodeURIComponent(pl.Persona) + '"'
                                 + (same ? ' style="opacity:0.4;cursor:not-allowed" title="Already selected"' : '')
-                                + '>' + escHtml(pl.Persona) + sub + '</div>';
+                                + '>' + escHtml(pl.Persona) + (pl.Legend ? ' <span class="legend-pill">Legend</span>' : '') + sub + '</div>';
                         }).join('')
                         : '<div class="kn-ac-item" style="color:#a0aec0;cursor:default">No players found</div>';
                     results.classList.add('kn-ac-open');
@@ -11489,8 +16651,8 @@ window.pnCloseUnitCreateModal = function() {
     if (typeof PkConfig === 'undefined' || !PkConfig.canAdmin) return;
 
     var MOVE_URL        = PkConfig.uir + 'ParkAjax/park/' + PkConfig.parkId + '/moveplayer';
-    var PSEARCH_EXCLUDE = PkConfig.uir + 'ParkAjax/park/' + PkConfig.parkId + '/playersearch&scope=exclude&include_inactive=1&q=';
-    var PSEARCH_OWN     = PkConfig.uir + 'ParkAjax/park/' + PkConfig.parkId + '/playersearch&scope=own&include_inactive=1&q=';
+    var PSEARCH_EXCLUDE = PkConfig.uir + 'ParkAjax/park/' + PkConfig.parkId + '/playersearch&scope=exclude&include_inactive=1&include_suspended=1&q=';
+    var PSEARCH_OWN     = PkConfig.uir + 'ParkAjax/park/' + PkConfig.parkId + '/playersearch&scope=own&include_inactive=1&include_suspended=1&q=';
     var KPSEARCH_BASE   = PkConfig.uir + 'KingdomAjax/playersearch/';
 
     var pkPlayerCascade = null, pkDestCascade = null;
@@ -11583,7 +16745,7 @@ window.pnCloseUnitCreateModal = function() {
         if (mpMode === 'in') {
             var sel = pkPlayerCascade ? pkPlayerCascade.get() : { kingdomId: 0, parkId: 0 };
             if (sel.kingdomId) {
-                return KPSEARCH_BASE + sel.kingdomId + '&scope=own&include_inactive=1'
+                return KPSEARCH_BASE + sel.kingdomId + '&scope=own&include_inactive=1&include_suspended=1'
                     + (sel.parkId ? '&park_id=' + sel.parkId : '') + '&q=' + encodeURIComponent(term);
             }
             return PSEARCH_EXCLUDE + encodeURIComponent(term);
@@ -11646,10 +16808,17 @@ window.pnCloseUnitCreateModal = function() {
                             results.forEach(function(player) {
                                 var item = document.createElement('div');
                                 item.className = 'pk-ac-item';
+                                if (player.Suspended === 1) item.classList.add('pk-ac-suspended');
                                 var abbr = (player.PAbbr && player.KAbbr)
                                     ? ' — ' + player.PAbbr + ' (' + player.KAbbr + ')'
                                     : (player.ParkName ? ' — ' + player.ParkName : '');
                                 item.textContent = player.Persona + abbr;
+                                if (player.Suspended === 1) {
+                                    var sbadge = document.createElement('span');
+                                    sbadge.textContent = 'suspended';
+                                    sbadge.style.cssText = 'margin-left:6px;background:#c53030;color:#fff;font-size:10px;font-weight:600;padding:1px 5px;border-radius:3px';
+                                    item.appendChild(sbadge);
+                                }
                                 if (player.Active === 0) {
                                     var badge = document.createElement('span');
                                     badge.textContent = ' inactive';
@@ -11971,6 +17140,8 @@ window.pnCloseUnitCreateModal = function() {
         var credits  = btn.dataset.credits;
         var classId  = parseInt(btn.dataset.classId, 10);
         var mundaneId = btn.dataset.mundaneId;
+        var onlineChk = gid('pn-att-edit-online');
+        if (onlineChk) onlineChk.checked = btn.dataset.online === '1';
         gid('pn-att-edit-id').value        = attId;
         gid('pn-att-edit-mundane-id').value = mundaneId;
         gid('pn-att-edit-date').value      = date;
@@ -12008,6 +17179,7 @@ window.pnCloseUnitCreateModal = function() {
             var classId   = gid('pn-att-edit-class').value;
             var credits   = gid('pn-att-edit-credits').value;
             var mundaneId = gid('pn-att-edit-mundane-id').value;
+            var onlineChk = gid('pn-att-edit-online');
             var fb        = gid('pn-att-edit-feedback');
             fb.style.display = 'none';
             if (!date)    { fb.textContent = 'Date is required.';         fb.style.display = ''; return; }
@@ -12015,9 +17187,9 @@ window.pnCloseUnitCreateModal = function() {
             var btn = this;
             btn.disabled = true;
             btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
-            $.post(BASE_URL + attId + '/edit', {
-                Date: date, Credits: credits, ClassId: classId, MundaneId: mundaneId
-            }, function(r) {
+            var payload = { Date: date, Credits: credits, ClassId: classId, MundaneId: mundaneId };
+            if (onlineChk) payload.Online = onlineChk.checked ? 1 : 0;
+            $.post(BASE_URL + attId + '/edit', payload, function(r) {
                 btn.disabled = false;
                 btn.innerHTML = '<i class="fas fa-save"></i> Save';
                 if (r && r.status === 0) {
@@ -12074,6 +17246,27 @@ window.pnCloseUnitCreateModal = function() {
 
     function gid(id) { return document.getElementById(id); }
 
+    // "Online?" switch: once both park and date are chosen, derive it from the
+    // park-day rule; a manual flip wins until the park or date changes, and it
+    // resets on reopen.
+    var pnOnline = null, pnOnlineManual = false, pnOnlineKey = null, pnOnlineReq = 0;
+    function pnDeriveOnline() {
+        if (!pnOnline) return;
+        var parkId = gid('pn-player-att-park-id').value;
+        var date   = gid('pn-player-att-date').value;
+        var key    = parkId + '|' + date;
+        if (key === pnOnlineKey) return;
+        pnOnlineKey = key;
+        pnOnlineManual = false;
+        pnOnline.set(false);
+        if (!(parseInt(parkId, 10) > 0) || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return;
+        var req = ++pnOnlineReq;
+        $.getJSON(ADD_URL + parseInt(parkId, 10) + '/daytype', { date: date }, function(r) {
+            if (req !== pnOnlineReq || pnOnlineManual) return;
+            ornApplyParkDayType(pnOnline, r);
+        });
+    }
+
     function showFb(msg, ok) {
         var el = gid('pn-player-att-feedback');
         el.textContent = msg;
@@ -12101,7 +17294,8 @@ window.pnCloseUnitCreateModal = function() {
     window.pnOpenPlayerAttModal = function() {
         var ov = gid('pn-player-att-overlay');
         if (!ov) return;
-        var today = new Date().toISOString().slice(0, 10);
+        var _n = new Date();
+        var today = _n.getFullYear() + '-' + String(_n.getMonth() + 1).padStart(2, '0') + '-' + String(_n.getDate()).padStart(2, '0');
         gid('pn-player-att-date').value    = today;
         gid('pn-player-att-credits').value = '1';
         gid('pn-player-att-feedback').style.display = 'none';
@@ -12109,6 +17303,8 @@ window.pnCloseUnitCreateModal = function() {
         if (_dw) _dw.style.display = (PnConfig.attendanceDates || []).indexOf(today) !== -1 ? '' : 'none';
         gid('pn-player-att-park-results').classList.remove('pn-ac-open');
         buildClassOptions(PnConfig.lastClassId || 0);
+        pnOnlineKey = null;
+        pnDeriveOnline();
         ov.classList.add('pn-open');
         document.body.style.overflow = 'hidden';
         setTimeout(function() { gid('pn-player-att-date').focus(); }, 50);
@@ -12120,6 +17316,11 @@ window.pnCloseUnitCreateModal = function() {
 
         var parkInput   = gid('pn-player-att-park-name');
         var parkResults = gid('pn-player-att-park-results');
+        pnOnline = ornOnlineSwitch(gid('pn-player-att-online-switch'), {
+            initial: false,
+            hintEl: gid('pn-player-att-online-hint'),
+            onChange: function() { pnOnlineManual = true; }
+        });
 
         parkInput.addEventListener('input', function() {
             gid('pn-player-att-park-id').value = '';
@@ -12146,6 +17347,7 @@ window.pnCloseUnitCreateModal = function() {
             parkInput.value = decodeURIComponent(item.dataset.name);
             gid('pn-player-att-park-id').value = item.dataset.id;
             parkResults.classList.remove('pn-ac-open');
+            pnDeriveOnline();
         });
 
         document.addEventListener('click', function(e) {
@@ -12161,6 +17363,8 @@ window.pnCloseUnitCreateModal = function() {
         }
         gid('pn-player-att-date').addEventListener('change', checkAttDate);
         gid('pn-player-att-date').addEventListener('input',  checkAttDate);
+        gid('pn-player-att-date').addEventListener('change', pnDeriveOnline);
+        gid('pn-player-att-date').addEventListener('input',  pnDeriveOnline);
 
         gid('pn-player-att-close').addEventListener('click', closeModal);
         gid('pn-player-att-cancel').addEventListener('click', closeModal);
@@ -12185,7 +17389,8 @@ window.pnCloseUnitCreateModal = function() {
                 AttendanceDate: date,
                 MundaneId:      PnConfig.playerId,
                 ClassId:        classId,
-                Credits:        credits
+                Credits:        credits,
+                Online:         (pnOnline && pnOnline.get()) ? 1 : 0
             }, function(r) {
                 btn.disabled = false;
                 if (r && r.status === 0) {
@@ -12475,7 +17680,7 @@ window.pnCloseUnitCreateModal = function() {
     var removeBtn = gid('ev-img-remove-btn');
     if (removeBtn) {
         removeBtn.addEventListener('click', function() {
-            if (!confirm('Remove the event heraldry? This cannot be undone.')) return;
+            if (!confirm('Remove the event logo? This cannot be undone.')) return;
             removeBtn.disabled = true;
             fetch(REMOVE_URL, { method: 'POST' })
                 .then(function(r) { return r.json(); })
@@ -12496,7 +17701,6 @@ window.pnCloseUnitCreateModal = function() {
     }
 })();
 
-/* [TOURNAMENTS HIDDEN] KN delete tournament buttons */
 // ---- Recs table export helpers (shared by Kingdom + Park) ----
 function recsCellText(td) {
     // Clone so we don't mutate the live DOM; strip expand/collapse buttons and
@@ -12506,6 +17710,88 @@ function recsCellText(td) {
     $c.find('button, .pk-rec-notes-ellipsis').remove();
     return $c.text().replace(/\s+/g, ' ').trim();
 }
+// ---- Shared DataTables helpers (ORK standard toolbar + CSV) ----
+// CSV: data columns only (skip <th class="no-export">), current filtered+sorted view, ALL rows.
+window.orkExportDataTableCsv = function(dt, filename) {
+    var keep = [], headers = [];
+    dt.columns().every(function(i) {
+        var $h = $(this.header());
+        if ($h.hasClass('no-export')) return;
+        keep.push(i);
+        headers.push($h.text().trim());
+    });
+    var rows = [headers];
+    dt.rows({ search: 'applied', order: 'applied' }).every(function() {
+        var $tds = $(this.node()).find('td');
+        rows.push(keep.map(function(ci) { return $tds.eq(ci).text().trim().replace(/\s+/g, ' '); }));
+    });
+    var csv = rows.map(function(r) {
+        return r.map(function(v) { return '"' + String(v).replace(/"/g, '""') + '"'; }).join(',');
+    }).join('\r\n');
+    var blob = new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8;' });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url; a.download = filename;
+    document.body.appendChild(a); a.click();
+    document.body.removeChild(a); URL.revokeObjectURL(url);
+};
+
+// Init a table as a DataTable with the ORK standard toolbar + an Export CSV button.
+// opts: { order, columnDefs, csvName, dt (extra config merged last) }
+window.orkInitDataTable = function($table, opts) {
+    opts = opts || {};
+    if (!$table || !$table.length) return null;
+    // Never operate on a DataTables scrollX clone table — the clones copy the
+    // source table's classes, so a class-based selector can hand us one. Real
+    // (un-initialised) tables are not yet inside a .dataTables_scroll wrapper.
+    if ($table.closest('.dataTables_scroll').length) return null;
+    if ($.fn.dataTable.isDataTable($table)) { $table.DataTable().destroy(); }
+    // Honor data-sorttype="numeric" headers explicitly. These columns can carry
+    // HTML around the number (trend arrows, spinners) and several are
+    // AJAX-filled after init, so neither DataTables' type sniffing nor the
+    // built-in html-num type gets a clean read. An orthogonal render runs at
+    // every draw against the CURRENT cell content and extracts the leading
+    // number; unfilled cells sort to the bottom.
+    var typeDefs = [];
+    $table.find('thead th').each(function(i) {
+        if ($(this).data('sorttype') === 'numeric') {
+            typeDefs.push({ targets: i, type: 'num', render: function(data, type) {
+                if (type === 'sort' || type === 'type') {
+                    var m = String(data).replace(/<[^>]*>/g, '').match(/-?\d+(\.\d+)?/);
+                    return m ? parseFloat(m[0]) : -Infinity;
+                }
+                return data;
+            } });
+        }
+    });
+    var dt = $table.DataTable($.extend(true, {
+        dom: "<'ork-dt-top'lf>rt<'ork-dt-bot'ip>",
+        pageLength: 25,
+        lengthMenu: [[10, 25, 50, 100, -1], [10, 25, 50, 100, 'All']],
+        pagingType: 'simple_numbers',
+        autoWidth: false,
+        scrollX: true,
+        order: (opts.order || []),
+        columnDefs: (opts.columnDefs || []).concat(typeDefs),
+        language: { searchPlaceholder: 'Search…', search: '', lengthMenu: 'Show _MENU_' }
+    }, opts.dt || {}));
+    var $top = $(dt.table().container()).find('.ork-dt-top');
+    var $btn = $('<button type="button" class="ork-dt-csv"><i class="fas fa-file-csv"></i> Export CSV</button>');
+    $btn.on('click', function() { window.orkExportDataTableCsv(dt, (opts.csvName || 'export') + '.csv'); });
+    $top.append($btn);
+    return dt;
+};
+
+// Re-measure columns for any DataTables inside a just-revealed container
+// (fixes zero-width columns when a table was initialised while its tab was hidden).
+window.orkAdjustDataTables = function($scope) {
+    $($scope || document).find('table').each(function() {
+        if ($.fn.dataTable.isDataTable(this)) {
+            try { $(this).DataTable().columns.adjust(); } catch (e) {}
+        }
+    });
+};
+
 window.recsExportCsv = function(dt, filename) {
     var EXPORT_COLS = 6; // skip actions column
     var headers = [];
@@ -12601,33 +17887,313 @@ window.recsExportPrint = function(dt, title) {
         }
     });
 })();
+
+// ---- Rank-range filter on the Kingdom/Park Recommendations panels ----
+// Mirrors the Recs Manager's Rank popover (Recommendations_manage.tpl), but filters
+// client-side: the panels hold the whole list in a DataTable. Stops 1..10 are ladder
+// ranks (10 = 10 and above), 11 = "M" (Master award). The predicate reads the Rank
+// cell's data-order (rank) / data-ladder / data-master, so non-ladder rows pass
+// through when "Include non-ladder" is on, exactly like the server-side predicate
+// (Report::sqlRankRangePredicate). Markup: _recs_rank_filter.tpl. The panel is
+// lazy-loaded, so wiring is delegated and each .rkf-root initialises on first use.
+(function() {
+    var TOP = 11;
+    var registered = false;
+    // tableId -> initialised .rkf-root. The ext.search predicate runs once per row on
+    // every draw of EVERY table (each search keystroke over ~5k kingdom rows), so it
+    // must not query the DOM; a root re-injected by the lazy panel loader is ignored
+    // once detached, until its replacement initialises.
+    var roots = {};
+
+    function rootFor(tableId) {
+        var r = roots[tableId];
+        return (r && r.isConnected) ? r : null;
+    }
+    function isDefault(st) { return st.rmin === 1 && st.rmax === TOP && st.nl; }
+    function lab(n) { return n === TOP ? 'M' : String(n); }
+    function rangeText(st) { return st.rmin === st.rmax ? lab(st.rmin) : lab(st.rmin) + '–' + lab(st.rmax); }
+
+    // Same truth table as Report::sqlRankRangePredicate.
+    function rowMatches(st, rank, ladder, master) {
+        if (isDefault(st)) return true;
+        if (master) return st.rmax === TOP;
+        if (ladder) {
+            if (st.rmin > 10) return false;
+            if (st.rmin > 1 && rank < st.rmin) return false;
+            if (st.rmax < 10 && rank > st.rmax) return false;
+            return true;
+        }
+        return st.nl;
+    }
+
+    function register() {
+        if (registered || !(window.jQuery && jQuery.fn.dataTable)) return;
+        registered = true;
+        jQuery.fn.dataTable.ext.search.push(function(settings, data, dataIndex) {
+            var root = rootFor(settings.nTable.id);
+            var st = root && root.__rkf;
+            if (!st || isDefault(st)) return true;
+            var col = parseInt(root.getAttribute('data-rkf-col'), 10);
+            // anCells is indexed by column regardless of visibility; nTr.cells is the fallback.
+            var ad = settings.aoData[dataIndex];
+            var td = ad && ((ad.anCells && ad.anCells[col]) || (ad.nTr && ad.nTr.cells && ad.nTr.cells[col]));
+            if (!td) return true;
+            return rowMatches(st,
+                parseInt(td.getAttribute('data-order') || '0', 10) || 0,
+                td.getAttribute('data-ladder') === '1',
+                td.getAttribute('data-master') === '1');
+        });
+    }
+
+    function init(root) {
+        if (root.__rkf) return root.__rkf;
+        register();
+        var st = root.__rkf = { rmin: 1, rmax: TOP, nl: true };
+        roots[root.getAttribute('data-rkf-table')] = root;
+        var pop = root.querySelector('.rkf-pop');
+        var btn = root.querySelector('.rkf-btn');
+        var stops = [].slice.call(pop.querySelectorAll('.rkf-stop'));
+        var nlBox = pop.querySelector('.rkf-nl-box');
+        var hint = pop.querySelector('.rkf-hint');
+        var pill = pop.querySelector('.rkf-pill');
+        var anchor = null;
+        var applied = { rmin: 1, rmax: TOP, nl: true };
+
+        function describe() {
+            if (isDefault(st)) return 'All ranks';
+            var r = (st.rmin === 1 && st.rmax === TOP) ? 'All ladder ranks and M' : 'Ranks ' + rangeText(st);
+            return r + (st.nl ? ', plus non-ladder' : ', no non-ladder');
+        }
+        function paint() {
+            var pending = anchor !== null;
+            stops.forEach(function(b) {
+                var n = +b.getAttribute('data-stop');
+                var inR = pending ? n === anchor : (n >= st.rmin && n <= st.rmax);
+                b.classList.toggle('is-in', inR);
+                b.classList.toggle('is-end', !pending && (n === st.rmin || n === st.rmax));
+                b.classList.toggle('is-anchor', pending && n === anchor);
+                b.setAttribute('aria-pressed', inR ? 'true' : 'false');
+            });
+            // One capsule behind the numbers, from the start stop's centre to the end's.
+            var a = pending ? anchor : st.rmin, z = pending ? anchor : st.rmax;
+            var sa = stops[a - 1], sz = stops[z - 1];
+            if (sa && sz && sa.offsetWidth) {
+                var CAP = 15;
+                var c1 = sa.offsetLeft + sa.offsetWidth / 2, c2 = sz.offsetLeft + sz.offsetWidth / 2;
+                pill.style.left = (c1 - CAP) + 'px';
+                pill.style.width = (c2 - c1 + 2 * CAP) + 'px';
+                pill.hidden = false;
+            }
+            nlBox.checked = st.nl;
+            var active = !isDefault(st), d = describe();
+            pop.querySelector('.rkf-status').textContent = d;
+            root.querySelector('.rkf-msum').textContent = active ? rangeText(st) + (st.nl ? '' : ' (ladder only)') : 'All';
+            btn.classList.toggle('is-active', active);
+            btn.setAttribute('aria-label', 'Filter by rank: ' + d);
+            hint.textContent = pending
+                ? 'Start ' + lab(anchor) + ' — now tap the end rank (or the same one again).'
+                : 'Tap a start rank, then an end rank.';
+        }
+        // The Manage Recs link carries the range so the Recs Manager opens already filtered.
+        function syncManageLink() {
+            var a = document.querySelector(root.getAttribute('data-rkf-manage'));
+            if (!a) return;
+            var base = a.getAttribute('data-rkf-base');
+            if (base === null) { base = a.getAttribute('href') || ''; a.setAttribute('data-rkf-base', base); }
+            a.setAttribute('href', isDefault(st) ? base
+                : base + (base.indexOf('?') >= 0 ? '&' : '?') + 'rmin=' + st.rmin + '&rmax=' + st.rmax + '&nl=' + (st.nl ? '1' : '0'));
+        }
+        function apply() {
+            if (applied.rmin === st.rmin && applied.rmax === st.rmax && applied.nl === st.nl) return;
+            applied = { rmin: st.rmin, rmax: st.rmax, nl: st.nl };
+            syncManageLink();
+            var tid = root.getAttribute('data-rkf-table');
+            if (window.jQuery && jQuery.fn.DataTable && jQuery.fn.DataTable.isDataTable('#' + tid)) jQuery('#' + tid).DataTable().draw();
+        }
+        function commitAnchor() {
+            if (anchor === null) return;
+            st.rmin = st.rmax = anchor;
+            anchor = null;
+        }
+        function place() {
+            if (pop.hidden) return;
+            var r = btn.getBoundingClientRect();
+            var vw = document.documentElement.clientWidth, vh = window.innerHeight;
+            var w = pop.offsetWidth, h = pop.offsetHeight;
+            var left = Math.min(Math.max(8, r.left), Math.max(8, vw - w - 8));
+            var top = r.bottom + 6;
+            if (top + h > vh - 8 && r.top - h - 6 > 8) top = r.top - h - 6;
+            pop.style.left = left + 'px';
+            pop.style.top = Math.max(8, top) + 'px';
+        }
+        function open() {
+            anchor = null;
+            pop.hidden = false;
+            btn.setAttribute('aria-expanded', 'true');
+            paint();
+            place();
+            var first = pop.querySelector('.rkf-stop.is-end') || stops[0];
+            stops.forEach(function(b) { b.tabIndex = (b === first) ? 0 : -1; });
+            first.focus();
+        }
+        function close(returnFocus) {
+            if (pop.hidden) return;
+            commitAnchor();
+            pop.hidden = true;
+            btn.setAttribute('aria-expanded', 'false');
+            paint();
+            apply();
+            if (returnFocus) btn.focus();
+        }
+        btn.addEventListener('click', function() { if (pop.hidden) open(); else close(true); });
+        stops.forEach(function(b, i) {
+            b.addEventListener('click', function() {
+                var n = +b.getAttribute('data-stop');
+                if (anchor === null) { anchor = n; paint(); return; }
+                st.rmin = Math.min(anchor, n); st.rmax = Math.max(anchor, n);
+                anchor = null;
+                paint(); apply();
+            });
+            // Roving tabindex: one Tab stop for the whole scale, arrows move along it.
+            b.addEventListener('keydown', function(e) {
+                var j = null;
+                if (e.key === 'ArrowRight' || e.key === 'ArrowUp') j = Math.min(stops.length - 1, i + 1);
+                else if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') j = Math.max(0, i - 1);
+                else if (e.key === 'Home') j = 0;
+                else if (e.key === 'End') j = stops.length - 1;
+                if (j === null) return;
+                e.preventDefault();
+                stops.forEach(function(s) { s.tabIndex = -1; });
+                stops[j].tabIndex = 0; stops[j].focus();
+            });
+        });
+        nlBox.addEventListener('change', function() { st.nl = nlBox.checked; commitAnchor(); paint(); apply(); });
+        pop.querySelector('.rkf-reset').addEventListener('click', function() {
+            anchor = null; st.rmin = 1; st.rmax = TOP; st.nl = true;
+            paint(); apply();
+        });
+        pop.querySelector('.rkf-done').addEventListener('click', function() { close(true); });
+        document.addEventListener('pointerdown', function(e) {
+            if (!pop.hidden && !pop.contains(e.target) && !btn.contains(e.target)) close(false);
+        }, true);
+        document.addEventListener('keydown', function(e) {
+            if (e.key === 'Escape' && !pop.hidden) { e.stopPropagation(); close(true); }
+        });
+        window.addEventListener('resize', function() { if (!pop.hidden) { paint(); place(); } });
+        window.addEventListener('scroll', place, true);
+        paint();
+        return st;
+    }
+
+    // Delegated: the panel HTML arrives after page load (Kingdom lazy tab), so each
+    // root initialises on its first click. That first click found no handler on the
+    // button yet; re-fire it so it opens the popover (the re-fire returns early above).
+    document.addEventListener('click', function(e) {
+        var btn = e.target.closest ? e.target.closest('.rkf-btn') : null;
+        if (!btn || !btn.closest('.rkf-root') || btn.closest('.rkf-root').__rkf) return;
+        var root = btn.closest('.rkf-root');
+        init(root);
+        btn.click();
+    }, false);
+})();
+
+// ---- Snooze-aware filter + dropdown-close (Park page) ----
+// ---- Recommendations tab filter bar (Kingdomnew + Parknew) ----
+(function() {
+    var container = document.querySelector('.kn-rec-header-left') || document.querySelector('.kn-rec-filter-bar');
+    var tbodyId = document.getElementById('kn-recs-tbody') ? 'kn-recs-tbody' : (document.getElementById('pk-recs-tbody') ? 'pk-recs-tbody' : null);
+    if (!container || !tbodyId) return;
+
+    var activeFilter = 'all';
+
+    function applyFilter(filter) {
+        activeFilter = filter;
+        var rows = document.querySelectorAll('#' + tbodyId + ' .pk-rec-row');
+        rows.forEach(function(row) {
+            var snoozed = row.getAttribute('data-snoozed') === '1';
+            var visible;
+            if (filter === 'snoozed') {
+                visible = snoozed;
+            } else if (filter === 'all') {
+                visible = !snoozed;
+            } else {
+                visible = !snoozed && row.dataset.filter === filter;
+            }
+            row.style.display = visible ? '' : 'none';
+        });
+        document.querySelectorAll('.kn-rec-filter-btn[data-filter]').forEach(function(btn) {
+            btn.classList.toggle('kn-rec-filter-active', btn.dataset.filter === filter);
+        });
+    }
+
+    container.addEventListener('click', function(e) {
+        // When a recs DataTable is present it owns filtering (via ext.search);
+        // this style.display fallback would fight it, so stand down.
+        if (window.pkRecDT || window.knRecDT) return;
+        var btn = e.target.closest('.kn-rec-filter-btn[data-filter]');
+        if (btn) applyFilter(btn.dataset.filter);
+    });
+})();
 // ── Email spell-checker ──────────────────────────────────────────────────────
 // Attaches a "Did you mean …?" suggestion banner to an email input.
 // inputId:      id of the <input type="email"> element
 // suggestionId: id of the companion .esc-suggestion <div>
-window.initEmailSpellCheck = function(inputId, suggestionId) {
+window.initEmailSpellCheck = function(inputId, suggestionId, opts) {
     var input = document.getElementById(inputId);
     var box   = document.getElementById(suggestionId);
     if (!input || !box) return;
+    opts = opts || {};
 
     var useBtn     = box.querySelector('.esc-suggestion-use');
     var dismissBtn = box.querySelector('.esc-suggestion-dismiss');
     var suggText   = box.querySelector('.esc-suggestion strong');
+    var pressingSubmit = false;
+    var warned = false;
 
     function check() {
-        if (typeof window.EmailSpellChecker === 'undefined') return;
+        if (typeof window.EmailSpellChecker === 'undefined') return false;
         var val = (input.value || '').trim();
-        if (!val) { box.classList.remove('esc-visible'); return; }
+        if (!val) { box.classList.remove('esc-visible'); return false; }
         var result = window.EmailSpellChecker.run({ email: val });
         if (result && result.full && result.full !== val) {
             suggText.textContent = result.full;
             box.classList.add('esc-visible');
-        } else {
-            box.classList.remove('esc-visible');
+            return true;
         }
+        box.classList.remove('esc-visible');
+        return false;
     }
 
-    input.addEventListener('blur', check);
+    // The suggestion box changes the page height. When the blur comes from
+    // pressing Save, that shift moves the button out from under the finger and
+    // the tap is lost, so with confirmOnSubmit the check waits for the submit
+    // itself: a suggestion stops the first submit and the next one goes through.
+    var form = opts.confirmOnSubmit ? input.form : null;
+    if (form) {
+        var press = function(e) {
+            var t = e.target && e.target.closest ? e.target.closest('[type="submit"]') : null;
+            if (!t) return;
+            pressingSubmit = true;
+            setTimeout(function() { pressingSubmit = false; }, 600);
+        };
+        form.addEventListener('pointerdown', press);
+        form.addEventListener('touchstart', press, { passive: true });
+        form.addEventListener('submit', function(e) {
+            if (warned) return;
+            if (check()) {
+                warned = true;
+                e.preventDefault();
+                e.stopImmediatePropagation();
+                box.scrollIntoView({ block: 'center' });
+            }
+        });
+        input.addEventListener('input', function() { warned = false; });
+    }
+
+    input.addEventListener('blur', function() {
+        if (pressingSubmit) return;
+        check();
+    });
 
     if (useBtn) useBtn.addEventListener('click', function() {
         input.value = suggText.textContent;
@@ -12637,11 +18203,146 @@ window.initEmailSpellCheck = function(inputId, suggestionId) {
 
     if (dismissBtn) dismissBtn.addEventListener('click', function() {
         box.classList.remove('esc-visible');
+        warned = true;
     });
 };
 
+// ── Username availability check (reusable) ───────────────────────────────────
+// Live availability probe for any username input — used by SelfReg, the
+// Park/Kingdom "Create Player" modal, profile edit. Without this, the backend
+// silently mangles a duplicate with a "-xxxxx" suffix and the player ends up
+// with a weird name.
+//
+// opts:
+//   inputId      — id of the username <input>
+//   statusId     — id of a <div> to write the "Checking…/✓/✗" line into
+//   submitBtnId  — (optional) id of the submit <button> to gate
+//   endpointUrl  — POST URL; expects {status, available, username} JSON back
+//                  (e.g. UIR + 'PlayerAjax/check_username' for logged-in users,
+//                   or UIR + 'SelfReg/check_username/' + token for self-reg)
+//   currentValue — (optional) the username that is already saved against the
+//                  current record, so editing your own profile doesn't flag
+//                  your own name as taken.
+window.initUsernameAvailabilityCheck = function(opts) {
+    var input    = document.getElementById(opts.inputId);
+    var statusEl = document.getElementById(opts.statusId);
+    var submit   = opts.submitBtnId ? document.getElementById(opts.submitBtnId) : null;
+    var url      = opts.endpointUrl;
+    if (!input || !statusEl || !url) return;
+    var current = (opts.currentValue || '').trim().toLowerCase();
+
+    var timer    = null;
+    var inflight = null;
+    var lastResult = null; // {username, available}
+
+    function setStatus(kind, text) {
+        statusEl.style.display = text ? '' : 'none';
+        statusEl.textContent   = text || '';
+        statusEl.style.color = kind === 'ok'  ? '#2f855a'
+                             : kind === 'bad' ? '#c53030'
+                             : '';
+    }
+    // Two gating modes:
+    //   'strict' (default) — submit stays disabled until we have a confirmed
+    //       "available" result. Suited to flows where the server silently
+    //       mangles dupes (SelfRegister appends -xxxxx and proceeds), so the
+    //       client is the only thing standing between the user and a weird
+    //       username.
+    //   'soft' — only DISABLE when the name is known to be taken; leave the
+    //       button alone for empty/short/checking. Suited to flows where the
+    //       host form has its own required/min-length validation and won't
+    //       silently mangle on dupe (e.g. Park/Kingdom Create Player modal).
+    var strict = (opts.gateMode || 'strict') === 'strict';
+    function gate() {
+        if (!submit) return;
+        var v = (input.value || '').trim();
+        if (current && v.toLowerCase() === current) { submit.disabled = false; return; }
+        var hasDecision  = lastResult && lastResult.username === v;
+        var knownTaken   = v.length >= 4 && hasDecision && !lastResult.available;
+        var knownOk      = v.length >= 4 && hasDecision &&  lastResult.available;
+        if (strict) {
+            submit.disabled = !knownOk;
+        } else {
+            if (knownTaken)       submit.disabled = true;
+            else if (knownOk)     submit.disabled = false;
+            // else: leave whatever state the host form has chosen
+        }
+    }
+    function run() {
+        var v = (input.value || '').trim();
+        if (current && v.toLowerCase() === current) {
+            setStatus('', '');
+            lastResult = null;
+            gate();
+            return;
+        }
+        if (v.length < 4) {
+            setStatus('', '');
+            lastResult = null;
+            gate();
+            return;
+        }
+        if (lastResult && lastResult.username === v) {
+            setStatus(lastResult.available ? 'ok' : 'bad',
+                      lastResult.available
+                          ? '✓ Username is available'
+                          : '✗ "' + v + '" is already taken');
+            gate();
+            return;
+        }
+        setStatus('', 'Checking availability…');
+        gate();
+        if (inflight) try { inflight.abort(); } catch (e) {}
+        inflight = new AbortController();
+        var fd = new FormData(); fd.append('UserName', v);
+        fetch(url, { method: 'POST', body: fd, signal: inflight.signal,
+                     headers: { 'X-Requested-With': 'XMLHttpRequest' } })
+            .then(function(r) { return r.json(); })
+            .then(function(j) {
+                if (!j || j.status !== 0) {
+                    setStatus('', '');
+                    lastResult = null;
+                } else {
+                    lastResult = { username: j.username, available: !!j.available };
+                    setStatus(j.available ? 'ok' : 'bad',
+                              j.available
+                                  ? '✓ Username is available'
+                                  : '✗ "' + j.username + '" is already taken');
+                }
+                gate();
+            })
+            .catch(function() { /* aborted or network — leave status alone */ });
+    }
+
+    input.addEventListener('input', function() {
+        if (timer) clearTimeout(timer);
+        timer = setTimeout(run, 350);
+    });
+    input.addEventListener('blur', run);
+    if ((input.value || '').length >= 4) run();
+
+    // Return a small API so callers can drive the helper from outside:
+    //   trigger()  — force a re-check now (used by SelfReg's persona→username auto-fill)
+    //   reset()    — clear cached result and visible status (used when a host modal
+    //                closes/reopens, so stale "X is taken" doesn't linger)
+    // We keep the historical contract of returning a callable for back-compat:
+    // callers that captured the return value still get the trigger function.
+    var trigger = run;
+    trigger.reset = function() {
+        if (inflight) try { inflight.abort(); } catch (e) {}
+        if (timer) clearTimeout(timer);
+        lastResult = null;
+        setStatus('', '');
+        if (submit) submit.disabled = false; // host re-disables based on its own rules
+    };
+    return trigger;
+};
+
 /* ===========================================================
- * Deleted Recommendations panel (Park + Kingdom Recs tabs)
+ * Closed (granted + dismissed) Recommendations panel
+ * (Park + Kingdom Recs tabs). A granted rec and a dismissed rec are both
+ * soft deletes; r.Resolution says which. Granted rows are history (the award
+ * was given) and never offer Restore; the server refuses it too.
  * =========================================================== */
 (function () {
     function escHtml(s) {
@@ -12656,42 +18357,111 @@ window.initEmailSpellCheck = function(inputId, suggestionId) {
     function uirBase() {
         if (typeof PkConfig !== 'undefined' && PkConfig.uir) return PkConfig.uir;
         if (typeof KnConfig !== 'undefined' && KnConfig.uir) return KnConfig.uir;
+        if (typeof PnConfig !== 'undefined' && PnConfig.uir) return PnConfig.uir;
         return '/orkui/';
     }
+    // A granted row is history, not a dead end: the recipient's profile (where a
+    // grant is undone), the award it was granted as (the shared Award Info modal,
+    // award-info-modal.js) and, when the server says this viewer may print it
+    // (r.Printable), its scroll.
+    function grantedActions(r) {
+        var mid = parseInt(r.MundaneId, 10) || 0;
+        var aid = parseInt(r.GrantedAwardsId, 10) || 0;
+        var html = '<a class="pk-closed-act" href="' + uirBase() + 'Player/profile/' + mid + '" data-tip="Open the player\'s profile. To undo a grant, revoke or delete the award there." aria-label="Open ' + escHtml(r.Persona || 'the player') + '\'s profile"><i class="fas fa-user"></i></a>';
+        if (aid > 0) {
+            html += '<button type="button" class="pk-closed-act pn-award-info-btn" data-awards-id="' + aid + '" data-award-name="' + escHtml(r.AwardName || '') + '" data-tip="Award details" aria-label="Award details"><i class="fas fa-info-circle"></i></button>';
+            if (r.Printable) {
+                var base = uirBase() + 'Scrollery/render&awards=' + aid;
+                html += '<a class="pk-closed-act" href="' + base + '" target="_blank" rel="noopener" data-tip="View scroll" aria-label="View scroll"><i class="fas fa-eye"></i></a>'
+                    + '<a class="pk-closed-act" href="' + base + '&print=1" target="_blank" rel="noopener" data-tip="Print scroll" aria-label="Print scroll"><i class="fas fa-print"></i></a>';
+            }
+        }
+        return html;
+    }
+    // Column index of the Status cell; the filter searches it by data-search.
+    var STATUS_COL = 6;
+    var RESTORE_HTML = '<i class="fas fa-undo"></i> Restore';
 
     function renderRows(tbody, recs) {
         var html = '';
         for (var i = 0; i < recs.length; i++) {
             var r = recs[i];
             var rid = parseInt(r.RecommendationsId, 10) || 0;
+            var granted = r.Resolution === 'granted';
             var rank = parseInt(r.Rank, 10) > 0 ? parseInt(r.Rank, 10) : '&mdash;';
             var notes = r.Reason ? escHtml(r.Reason) : '&mdash;';
             var recBy = r.RecommendedById
                 ? '<a href="' + uirBase() + 'Player/profile/' + parseInt(r.RecommendedById, 10) + '">' + escHtml(r.RecommendedByName || '') + '</a>'
                 : '&mdash;';
-            var delBy = r.DeletedById
-                ? '<a href="' + uirBase() + 'Player/profile/' + parseInt(r.DeletedById, 10) + '">' + escHtml(r.DeletedByName || '') + '</a>'
+            var verb = granted ? 'Granted' : 'Dismissed';
+            var closedBy = r.DeletedById
+                ? '<span class="pk-closed-verb">' + verb + ' by</span> <a href="' + uirBase() + 'Player/profile/' + parseInt(r.DeletedById, 10) + '">' + escHtml(r.DeletedByName || '') + '</a>'
                 : '&mdash;';
-            var searchKey = [
-                r.Persona || '',
-                r.AwardName || '',
-                r.Reason || '',
-                r.RecommendedByName || '',
-                r.DeletedByName || ''
-            ].join(' ').toLowerCase();
-            html += '<tr data-rec-id="' + rid + '" data-search="' + escHtml(searchKey) + '">'
+            var status = '<span class="pk-closed-pill pk-closed-pill-' + (granted ? 'granted' : 'dismissed') + '">' + verb + '</span>';
+            var action = granted
+                ? grantedActions(r)
+                : '<button type="button" class="pk-deleted-restore-btn" data-rec-id="' + rid + '">' + RESTORE_HTML + '</button>';
+            html += '<tr data-rec-id="' + rid + '" data-resolution="' + (granted ? 'granted' : 'dismissed') + '">'
                 + '<td><a href="' + uirBase() + 'Player/profile/' + parseInt(r.MundaneId, 10) + '">' + escHtml(r.Persona || '') + '</a></td>'
                 + '<td>' + escHtml(r.AwardName || '') + '</td>'
-                + '<td>' + rank + '</td>'
+                + '<td data-order="' + (parseInt(r.Rank, 10) || 0) + '">' + rank + '</td>'
                 + '<td>' + notes + '</td>'
-                + '<td>' + escHtml(r.DateRecommended || '') + '</td>'
+                + '<td data-order="' + (Date.parse(r.DateRecommended) || 0) + '">' + escHtml(r.DateRecommended || '') + '</td>'
                 + '<td>' + recBy + '</td>'
-                + '<td>' + escHtml(fmtDt(r.DeletedAt)) + '</td>'
-                + '<td>' + delBy + '</td>'
-                + '<td style="text-align:right;white-space:nowrap"><button type="button" class="pk-deleted-restore-btn" data-rec-id="' + rid + '"><i class="fas fa-undo"></i> Restore</button></td>'
+                + '<td data-search="' + (granted ? 'granted' : 'dismissed') + '">' + status + '</td>'
+                + '<td data-order="' + (Date.parse(r.DeletedAt) || 0) + '">' + escHtml(fmtDt(r.DeletedAt)) + '</td>'
+                + '<td>' + closedBy + '</td>'
+                + '<td style="text-align:right;white-space:nowrap">' + action + '</td>'
                 + '</tr>';
         }
         tbody.innerHTML = html;
+    }
+
+    function showMsg(panel, text) {
+        var el = panel.querySelector('.pk-deleted-recs-msg');
+        if (!el) return;
+        el.textContent = text || '';
+        el.style.display = text ? '' : 'none';
+    }
+
+    // Header badge + filter counts, from the rows the table holds right now.
+    function updateCounts(panel) {
+        var n = { all: 0, granted: 0, dismissed: 0 };
+        if (panel.__dt) {
+            panel.__dt.rows().every(function () {
+                var res = this.node().getAttribute('data-resolution');
+                n.all++;
+                if (n[res] !== undefined) n[res]++;
+            });
+        }
+        var countEl = panel.querySelector('.pk-deleted-recs-count');
+        if (countEl) {
+            countEl.textContent = n.all;
+            countEl.style.display = n.all > 0 ? '' : 'none';
+        }
+        panel.querySelectorAll('.pk-closed-filter-n').forEach(function (el) {
+            el.textContent = n[el.getAttribute('data-n')] || 0;
+        });
+        var filter = panel.querySelector('.pk-closed-filter');
+        if (filter) filter.style.display = n.all > 0 ? '' : 'none';
+        if (n.all === 0) {
+            var wrap = panel.querySelector('.pk-deleted-recs-table-wrap');
+            var emptyEl = panel.querySelector('.pk-deleted-recs-empty');
+            if (wrap)    wrap.style.display = 'none';
+            if (emptyEl) emptyEl.style.display = '';
+        }
+    }
+
+    function applyFilter(panel, which) {
+        panel.querySelectorAll('.pk-closed-filter-btn').forEach(function (b) {
+            var on = b.getAttribute('data-filter') === which;
+            b.classList.toggle('pk-closed-filter-on', on);
+            b.setAttribute('aria-pressed', on ? 'true' : 'false');
+        });
+        if (!panel.__dt) return;
+        panel.__dt.column(STATUS_COL)
+            .search(which === 'all' ? '' : '^' + which + '$', true, false)
+            .draw();
     }
 
     function loadDeleted(panel, fetchUrl, onRendered) {
@@ -12699,11 +18469,11 @@ window.initEmailSpellCheck = function(inputId, suggestionId) {
         var emptyEl = panel.querySelector('.pk-deleted-recs-empty');
         var wrap    = panel.querySelector('.pk-deleted-recs-table-wrap');
         var tbody   = panel.querySelector('tbody');
-        var countEl = panel.querySelector('.pk-deleted-recs-count');
 
         if (loading) loading.style.display = '';
         if (emptyEl) emptyEl.style.display = 'none';
         if (wrap)    wrap.style.display = 'none';
+        showMsg(panel, '');
 
         fetch(fetchUrl, { credentials: 'same-origin' })
             .then(function (r) { return r.json(); })
@@ -12714,18 +18484,20 @@ window.initEmailSpellCheck = function(inputId, suggestionId) {
                     return;
                 }
                 var recs = Array.isArray(d.recommendations) ? d.recommendations : [];
-                if (countEl) {
-                    countEl.textContent = recs.length;
-                    countEl.style.display = recs.length > 0 ? '' : 'none';
-                }
                 if (recs.length === 0) {
-                    if (emptyEl) emptyEl.style.display = '';
+                    updateCounts(panel);
                     return;
                 }
                 renderRows(tbody, recs);
                 if (wrap) wrap.style.display = '';
-                var searchWrap = panel.querySelector('.pk-deleted-recs-search-wrap');
-                if (searchWrap) searchWrap.style.display = recs.length > 5 ? '' : 'none';
+                var $delTable = $(panel).find('.pk-deleted-recs-table');
+                panel.__dt = window.orkInitDataTable($delTable, {
+                    order: [[7, 'desc']],   // Closed, newest first
+                    csvName: panel.getAttribute('data-csv-name') || ((panel.id === 'kn-deleted-recs' ? 'Kingdom' : 'Park') + ' Granted and Dismissed Recommendations'),
+                    columnDefs: [{ targets: 9, orderable: false, searchable: false }]
+                });
+                window.orkAdjustDataTables($(panel));
+                updateCounts(panel);
                 panel.dataset.loaded = '1';
                 if (onRendered) onRendered();
             })
@@ -12735,62 +18507,56 @@ window.initEmailSpellCheck = function(inputId, suggestionId) {
             });
     }
 
+    function resetRestoreBtn(btn) {
+        btn.disabled = false;
+        btn.dataset.confirm = '';
+        btn.innerHTML = RESTORE_HTML;
+        btn.classList.remove('pk-deleted-restore-confirm');
+    }
+
     function wirePanel(panelId, listUrl, restoreUrl) {
         var panel = document.getElementById(panelId);
         if (!panel) return;
+        // Guard against double-wiring. The kingdom panel is lazy-loaded
+        // (see kn:recs-loaded handler below) — we want one call from there
+        // and a no-op from DOMContentLoaded. Without this, the click handler
+        // attaches twice and the toggle opens-and-closes in the same click.
+        if (panel.dataset.wired === '1') return;
         var toggle = panel.querySelector('.pk-deleted-recs-toggle');
         var body   = panel.querySelector('.pk-deleted-recs-body');
         if (!toggle || !body) return;
+        panel.dataset.wired = '1';
 
         toggle.addEventListener('click', function () {
             var open = panel.classList.toggle('pk-deleted-open');
             toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
             var lbl = toggle.querySelector('.pk-deleted-recs-toggle-label');
-            if (lbl) lbl.textContent = open ? 'Hide Deleted Recommendations' : 'Show Deleted Recommendations';
+            if (lbl) lbl.textContent = open ? 'Hide Granted & Dismissed Recommendations' : 'Show Granted & Dismissed Recommendations';
             body.style.display = open ? '' : 'none';
             if (open && panel.dataset.loaded !== '1') {
                 loadDeleted(panel, listUrl);
             }
         });
 
-        var searchInput = panel.querySelector('.pk-deleted-recs-search');
-        if (searchInput) {
-            searchInput.addEventListener('input', function () {
-                var q = this.value.trim().toLowerCase();
-                var tbody = panel.querySelector('tbody');
-                if (!tbody) return;
-                var rows = tbody.querySelectorAll('tr');
-                var visible = 0;
-                for (var i = 0; i < rows.length; i++) {
-                    var key = rows[i].getAttribute('data-search') || '';
-                    var match = !q || key.indexOf(q) !== -1;
-                    rows[i].style.display = match ? '' : 'none';
-                    if (match) visible++;
-                }
-                var noMatch = panel.querySelector('.pk-deleted-recs-no-match');
-                if (noMatch) noMatch.style.display = (q && visible === 0) ? '' : 'none';
-            });
-        }
-
         panel.addEventListener('click', function (e) {
+            var fbtn = e.target.closest ? e.target.closest('.pk-closed-filter-btn') : null;
+            if (fbtn && panel.contains(fbtn)) {
+                applyFilter(panel, fbtn.getAttribute('data-filter') || 'all');
+                return;
+            }
             var btn = e.target.closest ? e.target.closest('.pk-deleted-restore-btn') : null;
             if (!btn || !panel.contains(btn)) return;
             if (!btn.dataset.confirm) {
                 btn.dataset.confirm = '1';
-                var origHtml = btn.innerHTML;
-                btn._origHtml = origHtml;
                 btn.innerHTML = 'Click again to confirm';
                 btn.classList.add('pk-deleted-restore-confirm');
-                btn._confirmTimer = setTimeout(function () {
-                    btn.dataset.confirm = '';
-                    btn.innerHTML = btn._origHtml || '<i class="fas fa-undo"></i> Restore';
-                    btn.classList.remove('pk-deleted-restore-confirm');
-                }, 4000);
+                btn._confirmTimer = setTimeout(function () { resetRestoreBtn(btn); }, 4000);
                 return;
             }
             clearTimeout(btn._confirmTimer);
             btn.dataset.confirm = '';
             btn.disabled = true;
+            showMsg(panel, '');
             var recId = btn.getAttribute('data-rec-id');
             var fd = new FormData();
             fd.append('RecommendationsId', recId);
@@ -12798,38 +18564,26 @@ window.initEmailSpellCheck = function(inputId, suggestionId) {
                 .then(function (r) { return r.json(); })
                 .then(function (d) {
                     if (d.status !== 0) {
-                        alert(d.error || 'Failed to restore.');
-                        btn.disabled = false;
-                        btn.innerHTML = btn._origHtml || '<i class="fas fa-undo"></i> Restore';
-                        btn.classList.remove('pk-deleted-restore-confirm');
+                        showMsg(panel, d.error || 'Failed to restore.');
+                        resetRestoreBtn(btn);
                         return;
                     }
                     var row = btn.closest('tr');
-                    if (row) {
-                        row.classList.add('pk-deleted-restored');
-                        setTimeout(function () {
-                            row.parentNode && row.parentNode.removeChild(row);
-                            var countEl = panel.querySelector('.pk-deleted-recs-count');
-                            var tbody   = panel.querySelector('tbody');
-                            var remaining = tbody ? tbody.querySelectorAll('tr').length : 0;
-                            if (countEl) {
-                                countEl.textContent = remaining;
-                                countEl.style.display = remaining > 0 ? '' : 'none';
-                            }
-                            if (remaining === 0) {
-                                var wrap = panel.querySelector('.pk-deleted-recs-table-wrap');
-                                var emptyEl = panel.querySelector('.pk-deleted-recs-empty');
-                                if (wrap)    wrap.style.display = 'none';
-                                if (emptyEl) emptyEl.style.display = '';
-                            }
-                        }, 500);
-                    }
+                    if (row) row.classList.add('pk-deleted-restored');
+                    // Lets a host page refresh its live recs list (the player profile).
+                    panel.dispatchEvent(new CustomEvent('pk:rec-restored', { bubbles: true, detail: { recId: recId } }));
+                    setTimeout(function () {
+                        if (panel.__dt) {
+                            panel.__dt.rows(function (i, data, node) {
+                                return node.getAttribute('data-rec-id') === recId;
+                            }).remove().draw(false);
+                        }
+                        updateCounts(panel);
+                    }, 500);
                 })
                 .catch(function () {
-                    alert('Network error.');
-                    btn.disabled = false;
-                    btn.innerHTML = btn._origHtml || '<i class="fas fa-undo"></i> Restore';
-                    btn.classList.remove('pk-deleted-restore-confirm');
+                    showMsg(panel, 'Network error. The recommendation was not restored.');
+                    resetRestoreBtn(btn);
                 });
         });
     }
@@ -12843,11 +18597,4200 @@ window.initEmailSpellCheck = function(inputId, suggestionId) {
             );
         }
         if (typeof KnConfig !== 'undefined' && KnConfig.kingdomId) {
+            // The Kingdom recommendations panel — which contains the
+            // kn-deleted-recs markup — is lazy-loaded via Kingdom::
+            // recommendations_panel after the user opens the Recs tab. Call
+            // wirePanel here for the lucky case where it's already in the
+            // DOM, and again on `kn:recs-loaded` once the markup arrives.
+            var knListUrl    = KnConfig.uir + 'KingdomAjax/kingdom/' + KnConfig.kingdomId + '/deletedrecommendations';
+            var knRestoreUrl = KnConfig.uir + 'KingdomAjax/kingdom/' + KnConfig.kingdomId + '/restorerecommendation';
+            wirePanel('kn-deleted-recs', knListUrl, knRestoreUrl);
+            document.addEventListener('kn:recs-loaded', function () {
+                wirePanel('kn-deleted-recs', knListUrl, knRestoreUrl);
+            });
+        }
+        // Player profile Recs tab; the markup renders only for officers who may
+        // restore this player's recs (never the recipient), so presence is the gate.
+        if (typeof PnConfig !== 'undefined' && PnConfig.playerId && PnConfig.canDeleteRec) {
             wirePanel(
-                'kn-deleted-recs',
-                KnConfig.uir + 'KingdomAjax/kingdom/' + KnConfig.kingdomId + '/deletedrecommendations',
-                KnConfig.uir + 'KingdomAjax/kingdom/' + KnConfig.kingdomId + '/restorerecommendation'
+                'pn-deleted-recs',
+                PnConfig.uir + 'PlayerAjax/player/' + PnConfig.playerId + '/deletedrecommendations',
+                PnConfig.uir + 'PlayerAjax/player/' + PnConfig.playerId + '/restorerecommendation'
             );
         }
+    });
+})();
+
+// ---- Admission & Fees management (event detail + create) ----
+(function() {
+    var cfg = (typeof EvConfig !== 'undefined' && EvConfig.hasFees) ? EvConfig
+            : (typeof EcConfig !== 'undefined' && EcConfig.hasFees) ? EcConfig : null;
+    if (!cfg) return;
+
+    var evFees = (cfg.fees || []).map(function(f) {
+        return { AdmissionType: f.AdmissionType || '', Cost: parseFloat(f.Cost) || 0 };
+    });
+
+    var listId = cfg.feesListId || 'ev-fees-list';
+
+    function render() {
+        var list = document.getElementById(listId);
+        if (!list) return;
+        list.innerHTML = '';
+        if (evFees.length === 0) {
+            list.innerHTML = '<div style="color:#718096;font-size:13px;padding:4px 0">No fees added — event is free.</div>';
+            serialize();
+            return;
+        }
+        evFees.forEach(function(fee, idx) {
+            var row = document.createElement('div');
+            row.style.cssText = 'display:flex;gap:8px;align-items:center;margin-bottom:6px';
+            var typeVal = (fee.AdmissionType || '').replace(/&/g,'&amp;').replace(/"/g,'&quot;');
+            var costVal = (typeof fee.Cost === 'number' ? fee.Cost : 0).toFixed(2);
+            row.innerHTML =
+                '<input type="text" placeholder="Admission type (e.g. Full Weekend)" value="' + typeVal + '" ' +
+                'data-fees-idx="' + idx + '" data-fees-field="AdmissionType" ' +
+                'style="flex:1;padding:5px 8px;border:1px solid #cbd5e0;border-radius:4px;font-size:13px">' +
+                '<span style="color:#718096;font-size:13px;flex-shrink:0">$</span>' +
+                '<input type="number" min="0" step="0.01" value="' + costVal + '" ' +
+                'data-fees-idx="' + idx + '" data-fees-field="Cost" ' +
+                'style="width:80px;padding:5px 8px;border:1px solid #cbd5e0;border-radius:4px;font-size:13px">' +
+                '<button type="button" data-fees-remove="' + idx + '" data-tip="Remove" ' +
+                'style="background:none;border:none;cursor:pointer;color:#e53e3e;font-size:18px;padding:0 3px;line-height:1">&times;</button>';
+            list.appendChild(row);
+        });
+        list.querySelectorAll('input[data-fees-idx]').forEach(function(inp) {
+            inp.addEventListener('input', function() {
+                var i = parseInt(this.getAttribute('data-fees-idx'));
+                var f = this.getAttribute('data-fees-field');
+                if (!evFees[i]) return;
+                evFees[i][f] = (f === 'Cost') ? (parseFloat(this.value) || 0) : this.value;
+                serialize();
+            });
+        });
+        list.querySelectorAll('button[data-fees-remove]').forEach(function(btn) {
+            btn.addEventListener('click', function() {
+                var i = parseInt(this.getAttribute('data-fees-remove'));
+                evFees.splice(i, 1);
+                render();
+            });
+        });
+        serialize();
+    }
+
+    function serialize() {
+        var el = document.getElementById('ev-fees-json');
+        if (el) {
+            el.value = JSON.stringify(evFees);
+            // See ev-links-json serialize(): fire input so the dirty tracker runs
+            // and the Save button unlocks when fees change.
+            el.dispatchEvent(new Event('input', { bubbles: true }));
+        }
+    }
+
+    window.evFeesAdd = function() {
+        evFees.push({ AdmissionType: '', Cost: 0 });
+        render();
+        var inputs = document.querySelectorAll('#' + listId + ' input[type="text"]');
+        if (inputs.length) inputs[inputs.length - 1].focus();
+    };
+
+    // Re-init fees from server data when edit modal opens
+    window.evFeesReset = function(fees) {
+        evFees = (fees || []).map(function(f) {
+            return { AdmissionType: f.AdmissionType || '', Cost: parseFloat(f.Cost) || 0 };
+        });
+        render();
+    };
+
+    // Hook form submit to serialize
+    var form = document.getElementById('ev-edit-form') || document.getElementById('ec-form');
+    if (form) {
+        form.addEventListener('submit', function() { serialize(); });
+    }
+
+    render();
+})();
+// Ticket links use this icon as their internal marker. They are managed by the
+// Ticket Link box in the Fees section (not shown in the External Links list).
+var EV_TICKET_ICON = 'fas fa-ticket-alt';
+
+// ---- External Links management (event detail + create) ----
+(function() {
+    var LINK_ICONS = [
+        { icon: 'fab fa-facebook',  label: 'Facebook'  },
+        { icon: 'fab fa-discord',   label: 'Discord'   },
+        { icon: 'fas fa-globe',     label: 'Globe'     },
+        { icon: 'far fa-clipboard', label: 'Clipboard' },
+        { icon: 'fas fa-link',      label: 'Link'      },
+    ];
+
+    var cfg = (typeof EvConfig !== 'undefined' && EvConfig.hasLinks) ? EvConfig
+            : (typeof EcConfig !== 'undefined' && EcConfig.hasLinks) ? EcConfig : null;
+    if (!cfg) return;
+
+    var evLinks = (cfg.links || []).map(function(l) {
+        return { Title: l.Title || '', Url: l.Url || '', Icon: l.Icon || '' };
+    });
+
+    var listId = cfg.linksListId || 'ev-links-list';
+
+    // Close all icon menus on outside click
+    document.addEventListener('click', function(e) {
+        if (!e.target.closest('[data-links-icon-btn],[data-links-icon-menu],[data-links-icon-pick]')) {
+            var list = document.getElementById(listId);
+            if (list) list.querySelectorAll('[data-links-icon-menu]').forEach(function(m) { m.style.display = 'none'; });
+        }
+    });
+
+    function isTicketLink(link) { return link && link.Icon === EV_TICKET_ICON; }
+
+    function render() {
+        var list = document.getElementById(listId);
+        if (!list) return;
+        list.innerHTML = '';
+        // Ticket links are managed in the Fees section, not shown here.
+        var visibleCount = evLinks.filter(function(l) { return !isTicketLink(l); }).length;
+        if (visibleCount === 0) {
+            list.innerHTML = '<div style="color:#718096;font-size:13px;padding:4px 0">No links added.</div>';
+            serialize();
+            return;
+        }
+        evLinks.forEach(function(link, idx) {
+            if (isTicketLink(link)) return;
+            var row = document.createElement('div');
+            row.style.cssText = 'display:flex;gap:8px;align-items:center;margin-bottom:6px';
+
+            var menuHtml = '<div data-links-icon-menu="' + idx + '" ' +
+                'style="display:none;position:absolute;top:100%;left:0;z-index:999;background:#fff;' +
+                'border:1px solid #cbd5e0;border-radius:6px;padding:6px;box-shadow:0 4px 12px rgba(0,0,0,0.12);' +
+                'flex-wrap:wrap;gap:4px;width:160px">' +
+                LINK_ICONS.map(function(li) {
+                    var active = link.Icon === li.icon;
+                    return '<button type="button" data-tip="' + li.label + '" data-links-icon-pick="' + idx + '" data-links-icon-val="' + li.icon + '" ' +
+                        'style="width:34px;height:34px;border:1px solid ' + (active ? '#4299e1' : '#e2e8f0') + ';' +
+                        'border-radius:4px;background:' + (active ? '#ebf8ff' : '#fff') + ';cursor:pointer;' +
+                        'font-size:14px;display:flex;align-items:center;justify-content:center">' +
+                        '<i class="' + li.icon + '"></i></button>';
+                }).join('') +
+                '</div>';
+
+            var titleVal = (link.Title || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;');
+            var urlVal   = (link.Url   || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;');
+
+            var noIcon = !link.Icon;
+            row.innerHTML =
+                '<div style="position:relative;flex-shrink:0">' +
+                    '<button type="button" data-links-icon-btn="' + idx + '" data-tip="Choose icon" ' +
+                    'style="width:36px;height:34px;border:1px solid ' + (noIcon ? '#fc8181' : '#cbd5e0') + ';' +
+                    'border-radius:4px;background:' + (noIcon ? '#fff5f5' : '#fff') + ';' +
+                    'cursor:pointer;font-size:16px;display:flex;align-items:center;justify-content:center;' +
+                    (noIcon ? 'box-shadow:0 0 0 2px #fed7d7;' : '') + '">' +
+                    (noIcon ? '<i class="fas fa-question" style="color:#fc8181;font-size:13px"></i>' : '<i class="' + link.Icon + '"></i>') +
+                    '</button>' +
+                    menuHtml +
+                '</div>' +
+                '<input type="text" placeholder="Title (e.g. Register Here)" value="' + titleVal + '" ' +
+                'data-links-idx="' + idx + '" data-links-field="Title" ' +
+                'style="flex:1;min-width:0;padding:5px 8px;border:1px solid #cbd5e0;border-radius:4px;font-size:13px">' +
+                '<input type="text" placeholder="https://\u2026" value="' + urlVal + '" ' +
+                'data-links-idx="' + idx + '" data-links-field="Url" ' +
+                'style="flex:2;min-width:0;padding:5px 8px;border:1px solid #cbd5e0;border-radius:4px;font-size:13px">' +
+                '<button type="button" data-links-remove="' + idx + '" data-tip="Remove" ' +
+                'style="background:none;border:none;cursor:pointer;color:#e53e3e;font-size:18px;padding:0 3px;line-height:1;flex-shrink:0">\xd7</button>';
+
+            list.appendChild(row);
+        });
+
+        list.querySelectorAll('button[data-links-icon-btn]').forEach(function(btn) {
+            btn.addEventListener('click', function(e) {
+                e.stopPropagation();
+                var i    = parseInt(this.getAttribute('data-links-icon-btn'));
+                var menu = list.querySelector('[data-links-icon-menu="' + i + '"]');
+                if (!menu) return;
+                var showing = menu.style.display === 'flex';
+                list.querySelectorAll('[data-links-icon-menu]').forEach(function(m) { m.style.display = 'none'; });
+                if (!showing) menu.style.display = 'flex';
+            });
+        });
+
+        list.querySelectorAll('button[data-links-icon-pick]').forEach(function(btn) {
+            btn.addEventListener('click', function(e) {
+                e.stopPropagation();
+                var i   = parseInt(this.getAttribute('data-links-icon-pick'));
+                var val = this.getAttribute('data-links-icon-val');
+                if (!evLinks[i]) return;
+                evLinks[i].Icon = val;
+                list.querySelectorAll('[data-links-icon-menu]').forEach(function(m) { m.style.display = 'none'; });
+                render();
+            });
+        });
+
+        list.querySelectorAll('input[data-links-idx]').forEach(function(inp) {
+            inp.addEventListener('input', function() {
+                var i = parseInt(this.getAttribute('data-links-idx'));
+                var f = this.getAttribute('data-links-field');
+                if (!evLinks[i]) return;
+                evLinks[i][f] = this.value;
+                serialize();
+            });
+        });
+
+        list.querySelectorAll('button[data-links-remove]').forEach(function(btn) {
+            btn.addEventListener('click', function() {
+                var i = parseInt(this.getAttribute('data-links-remove'));
+                evLinks.splice(i, 1);
+                render();
+            });
+        });
+
+        serialize();
+    }
+
+    function serialize() {
+        var el = document.getElementById('ev-links-json');
+        if (el) {
+            el.value = JSON.stringify(evLinks);
+            // Hidden field is updated programmatically, so fire an input event to
+            // wake the edit-form dirty tracker — otherwise adding/editing a link
+            // never unlocks the Save button and the links never POST.
+            el.dispatchEvent(new Event('input', { bubbles: true }));
+        }
+    }
+
+    window.evLinksAdd = function() {
+        evLinks.push({ Title: '', Url: '', Icon: '' });
+        render();
+        var inputs = document.querySelectorAll('#' + listId + ' input[data-links-field="Title"]');
+        if (inputs.length) inputs[inputs.length - 1].focus();
+    };
+
+    window.evLinksReset = function(links) {
+        evLinks = (links || []).map(function(l) {
+            return { Title: l.Title || '', Url: l.Url || '', Icon: l.Icon || '' };
+        });
+        render();
+    };
+
+    var form = document.getElementById('ev-edit-form') || document.getElementById('ec-form');
+    if (form) {
+        form.addEventListener('submit', function() { serialize(); });
+    }
+
+    render();
+})();
+
+// ---- Ticket Link shortcut (Fees section) ----
+// A convenience UI inside the Admission & Fees section that lets the user
+// attach a single "Buy Tickets" URL when at least one fee is non-zero. The
+// entry is stored in the same ExternalLinks array (with the ticket-alt
+// icon as its marker) but is rendered ONLY in the Fees section, not in
+// the External Links list, to keep the relationship to fees explicit.
+(function() {
+    var TICKET_TITLE_DEFAULT = 'Buy Tickets';
+    var block, labelInput, urlInput, feesJson, linksJson;
+
+    function getJSON(el) {
+        try { return JSON.parse((el && el.value) || '[]'); } catch (e) { return []; }
+    }
+    function hasPositiveFee() {
+        return getJSON(feesJson).some(function(f) { return parseFloat(f.Cost) > 0; });
+    }
+    function findTicketIdx(links) {
+        for (var i = 0; i < links.length; i++) {
+            if (links[i] && links[i].Icon === EV_TICKET_ICON) return i;
+        }
+        return -1;
+    }
+    function syncFromLinks() {
+        var links = getJSON(linksJson);
+        var idx   = findTicketIdx(links);
+        if (idx >= 0) {
+            urlInput.value   = links[idx].Url   || '';
+            labelInput.value = links[idx].Title || TICKET_TITLE_DEFAULT;
+        } else {
+            urlInput.value   = '';
+            labelInput.value = TICKET_TITLE_DEFAULT;
+        }
+    }
+    function syncVisibility() {
+        var show = hasPositiveFee();
+        block.style.display = show ? '' : 'none';
+        if (show) syncFromLinks();
+    }
+    function upsertTicketLink() {
+        var url   = (urlInput.value   || '').trim();
+        var title = (labelInput.value || '').trim() || TICKET_TITLE_DEFAULT;
+        var links = getJSON(linksJson);
+        var idx   = findTicketIdx(links);
+        if (url) {
+            if (idx >= 0) { links[idx].Url = url; links[idx].Title = title; }
+            else          { links.push({ Title: title, Url: url, Icon: EV_TICKET_ICON }); }
+        } else if (idx >= 0) {
+            links.splice(idx, 1);
+        }
+        if (typeof window.evLinksReset === 'function') window.evLinksReset(links);
+        else if (linksJson) linksJson.value = JSON.stringify(links);
+    }
+
+    function init() {
+        block      = document.getElementById('ev-ticket-link-block');
+        labelInput = document.getElementById('ev-ticket-link-label');
+        urlInput   = document.getElementById('ev-ticket-link-url');
+        feesJson   = document.getElementById('ev-fees-json');
+        linksJson  = document.getElementById('ev-links-json');
+        if (!block || !labelInput || !urlInput || !feesJson || !linksJson) return;
+
+        // Initial state — wait a tick so the fees/links IIFEs have populated their JSON inputs
+        setTimeout(syncVisibility, 0);
+
+        var feesList = document.getElementById(
+            (typeof EvConfig !== 'undefined' && EvConfig.feesListId) ? EvConfig.feesListId
+            : (typeof EcConfig !== 'undefined' && EcConfig.feesListId) ? EcConfig.feesListId
+            : 'ev-fees-list'
+        );
+        if (feesList) {
+            feesList.addEventListener('input', syncVisibility);
+            feesList.addEventListener('click', function(e) {
+                if (e.target.closest('button[data-fees-remove]')) setTimeout(syncVisibility, 0);
+            });
+        }
+        document.querySelectorAll('button[onclick*="evFeesAdd"]').forEach(function(btn) {
+            btn.addEventListener('click', function() { setTimeout(syncVisibility, 0); });
+        });
+
+        labelInput.addEventListener('input', upsertTicketLink);
+        urlInput.addEventListener('input',   upsertTicketLink);
+
+        // Belt-and-suspenders: force the ticket link into the ExternalLinks
+        // JSON on form submit. Without this, a URL entered without a
+        // subsequent `input` event landing (e.g. autocomplete / paste in
+        // some browsers, or focus lost before the value settled) would
+        // never make it into the hidden JSON and the link wouldn't save.
+        var form = document.getElementById('ev-edit-form') || document.getElementById('ec-form');
+        if (form) {
+            form.addEventListener('submit', upsertTicketLink, true); // capture so we run before the external-links IIFE's serialize()
+        }
+
+        // Re-sync when the edit modal is opened with fresh data.
+        window.evTicketLinkReset = syncVisibility;
+    }
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', init);
+    } else {
+        init();
+    }
+})();
+
+// ---- "Help Me Write..." description starter ----
+// Populates the About / Description textarea with one of several
+// Markdown-friendly templates, randomly chosen so events don't all
+// read identically. Templates use {NAME} as a substitution token for
+// the current event name, and leave bracketed placeholders for the
+// host to fill in.
+(function() {
+    var TEMPLATES = [
+        // 1 — classic invite
+        "# Join us at {NAME}!\n\n" +
+        "Whether you're a long-time veteran or this will be your very first time on the field, we'd love to have you out for **{NAME}**.\n\n" +
+        "## Featuring fun activities such as:\n" +
+        "- [activity — e.g. open battlegames all day]\n" +
+        "- [activity — e.g. a class on shield construction]\n" +
+        "- [activity — e.g. arts & sciences competition]\n\n" +
+        "## Court & Awards\n" +
+        "Celebrate your fellow Amtgarders at Court. **Don't forget to submit award recommendations!**\n\n" +
+        "## What to bring\n" +
+        "- Garb (loaner gear available — just ask!)\n" +
+        "- Water and snacks for the day\n" +
+        "- Cash or card if you'd like feast or merch\n\n" +
+        "See you on the field!",
+
+        // 2 — adventurer's call
+        "# {NAME} awaits!\n\n" +
+        "Pack your gear, sharpen your wit, and meet us at **{NAME}** for a day of swords, story, and good company.\n\n" +
+        "## On the schedule:\n" +
+        "- [main battlegame or tournament]\n" +
+        "- [class or workshop]\n" +
+        "- [arts & sciences activity]\n\n" +
+        "## Bring your nominees\n" +
+        "Court is one of the best parts of any Amtgard event — it's how we recognize the people who make this game what it is. Celebrate your fellow Amtgarders at Court. **Don't forget to submit award recommendations!**\n\n" +
+        "## Heads up\n" +
+        "- Bring water — lots of it\n" +
+        "- Garb is encouraged; loaner gear is available\n" +
+        "- All experience levels welcome\n\n" +
+        "Questions? Reach out to the host park before the event.",
+
+        // 3 — short and punchy
+        "# Come fight, feast, and friend up at {NAME}.\n\n" +
+        "A quick rundown of what's in store:\n\n" +
+        "**Featuring fun activities such as:**\n" +
+        "- [activity 1]\n" +
+        "- [activity 2]\n" +
+        "- [activity 3]\n\n" +
+        "**Court & recognition** — Celebrate your fellow Amtgarders at Court. Don't forget to submit award recommendations!\n\n" +
+        "**Brand new?** No problem. We have loaner garb and weapons, and someone will walk you through the basics. Just show up.\n\n" +
+        "**Logistics**\n" +
+        "- Bring water, sunscreen, and something to sit on\n" +
+        "- Cash for merch or food\n" +
+        "- [anything specific you want attendees to know]",
+
+        // 4 — narrative
+        "# {NAME}\n\n" +
+        "The horns are about to sound. **{NAME}** is coming, and we want you there — whether you're picking up a sword for the first time or returning to the field after a long absence.\n\n" +
+        "## What's planned:\n" +
+        "- [signature activity — e.g. open weapons tournament]\n" +
+        "- [class or workshop]\n" +
+        "- [evening activity — court, feast, bardic, etc.]\n\n" +
+        "## At Court\n" +
+        "Court is where we celebrate one another. Tell us who has made the game better for you this season. **Submit your award recommendations** before Court so the heralds have time to read them.\n\n" +
+        "## Practical bits\n" +
+        "- [gate time and any check-in details]\n" +
+        "- [parking or camping notes]\n" +
+        "- Loaner gear is available — just ask anyone in garb\n\n" +
+        "Looking forward to seeing you there.",
+
+        // 5 — rallying cry
+        "# {NAME} — let's make it a good one.\n\n" +
+        "We're putting together **{NAME}**, and the more of you who come out, the better it'll be. Here's a taste of what's planned:\n\n" +
+        "## Featuring fun activities such as:\n" +
+        "- [activity 1]\n" +
+        "- [activity 2]\n" +
+        "- [activity 3]\n\n" +
+        "## Honor the people who make this game great\n" +
+        "Celebrate your fellow Amtgarders at Court. **Don't forget to submit award recommendations** — the heralds love a deep stack to read from.\n\n" +
+        "## Before you head out\n" +
+        "- [date, time, location quick-reference]\n" +
+        "- [what to bring]\n" +
+        "- [special notes — RSVP deadline, fees, etc.]\n\n" +
+        "If this is your first time, welcome — you'll fit right in. Reach out with questions."
+    ];
+
+    function pickTemplate(prevIdx) {
+        if (TEMPLATES.length <= 1) return 0;
+        var i = Math.floor(Math.random() * TEMPLATES.length);
+        // Avoid back-to-back duplicates so a re-roll always changes copy.
+        if (i === prevIdx) i = (i + 1) % TEMPLATES.length;
+        return i;
+    }
+
+    function getEventName(btn) {
+        var nameInput = document.querySelector('input[name="EventName"], input[name="Name"]');
+        var fromInput = nameInput && nameInput.value && nameInput.value.trim();
+        return fromInput || (btn.getAttribute('data-event-name') || '').trim() || 'this event';
+    }
+
+    function fill(textarea, btn) {
+        var idx  = pickTemplate(parseInt(btn.getAttribute('data-last-idx'), 10));
+        var body = TEMPLATES[idx].split('{NAME}').join(getEventName(btn));
+        textarea.value = body;
+        btn.setAttribute('data-last-idx', idx);
+        // Notify any listeners (autosave, char counters, etc.)
+        textarea.dispatchEvent(new Event('input', { bubbles: true }));
+        textarea.focus();
+        // Briefly relabel the button so re-clicks read "Try Another..."
+        if (!btn.dataset.origLabel) btn.dataset.origLabel = btn.innerHTML;
+        btn.innerHTML = '<i class="fas fa-dice"></i> Try Another…';
+    }
+
+    window.evHelpMeWrite = function(btn) {
+        var sel = btn.getAttribute('data-target');
+        var textarea = sel ? document.querySelector(sel) : null;
+        if (!textarea) return;
+
+        var hasContent = (textarea.value || '').trim().length > 0;
+        // Only confirm when the user typed something themselves — re-rolling a
+        // previously-generated template should be a single click.
+        var alreadyGenerated = !!btn.getAttribute('data-last-idx');
+        if (hasContent && !alreadyGenerated) {
+            var go = function() { fill(textarea, btn); };
+            if (typeof window.pnConfirm === 'function') {
+                pnConfirm({
+                    title: 'Replace your description?',
+                    message: 'This will overwrite the text currently in the description box.',
+                    confirmText: 'Replace',
+                    danger: true
+                }, go);
+            } else if (window.confirm('Replace the current description?')) {
+                go();
+            }
+            return;
+        }
+        fill(textarea, btn);
+    };
+})();
+
+// ---- Event Banner upload + config (mirrors heraldry, resizes to 1MB) ----
+(function() {
+    if (typeof EvConfig === 'undefined' || !EvConfig.canManage) return;
+    var BANNER_BYTE_LIMIT = 1024 * 1024; // 1 MB
+    var UPLOAD_URL = EvConfig.uir + 'EventAjax/banner/' + EvConfig.eventId + '/update';
+    var REMOVE_URL = EvConfig.uir + 'EventAjax/banner/' + EvConfig.eventId + '/remove';
+    var CONFIG_URL = EvConfig.uir + 'EventAjax/banner/' + EvConfig.eventId + '/config';
+
+    function gid(id) { return document.getElementById(id); }
+
+    var TARGET_W = 1800, TARGET_H = 240;
+
+    var overlay     = gid('ev-banner-overlay');
+    var fileInput   = gid('ev-banner-file-input');
+    var showLogoCb  = gid('ev-banner-show-logo');
+    var vignetteCb  = gid('ev-banner-vignette');
+    var resizeNote  = gid('ev-banner-resize-notice');
+    var errorEl     = gid('ev-banner-error');
+    var stepSelect  = gid('ev-banner-step-select');
+    var stepPosition  = gid('ev-banner-step-position');
+    var stepUploading = gid('ev-banner-step-uploading');
+    var stepSuccess = gid('ev-banner-step-success');
+    var saveCfgBtn  = gid('ev-banner-save-config-btn');
+    var removeBtn   = gid('ev-banner-remove-btn');
+    var adjustBtn   = gid('ev-banner-adjust-btn');
+    var closeBtn    = gid('ev-banner-close-btn');
+    var posCanvas       = gid('ev-banner-position-canvas');
+    var posBackBtn      = gid('ev-banner-position-back-btn');
+    var posConfirmBtn   = gid('ev-banner-position-confirm-btn');
+    var posHintText     = gid('ev-banner-position-hint-text');
+    var posErrorEl      = gid('ev-banner-position-error');
+    if (!overlay || !fileInput) return;
+
+    function showStep(active) {
+        [stepSelect, stepPosition, stepUploading, stepSuccess].forEach(function(el) {
+            if (el) el.style.display = (el === active) ? '' : 'none';
+        });
+    }
+    function showError(msg) { if (errorEl) { errorEl.textContent = msg; errorEl.style.display = ''; } }
+    function clearError()   { if (errorEl) { errorEl.style.display = 'none'; errorEl.textContent = ''; } }
+
+    window.evOpenBannerModal = function() {
+        if (fileInput) fileInput.value = '';
+        if (resizeNote) resizeNote.textContent = '';
+        clearError();
+        // Reset toggles to current persisted config
+        if (showLogoCb) showLogoCb.checked = !!EvConfig.bannerShowLogo;
+        if (vignetteCb) vignetteCb.checked = !!EvConfig.bannerVignette;
+        showStep(stepSelect);
+        overlay.classList.add('ev-open');
+        document.body.style.overflow = 'hidden';
+    };
+    window.evCloseBannerModal = function() {
+        overlay.classList.remove('ev-open');
+        document.body.style.overflow = '';
+    };
+
+    if (closeBtn) closeBtn.addEventListener('click', evCloseBannerModal);
+    overlay.addEventListener('click', function(e) { if (e.target === overlay) evCloseBannerModal(); });
+    document.addEventListener('keydown', function(e) {
+        if ((e.key === 'Escape' || e.keyCode === 27) && overlay.classList.contains('ev-open')) evCloseBannerModal();
+    });
+
+    function postConfigWithOffsets(offX, offY, cb) {
+        var fd = new FormData();
+        fd.append('ShowLogo', showLogoCb && showLogoCb.checked ? '1' : '0');
+        fd.append('Vignette', vignetteCb && vignetteCb.checked ? '1' : '0');
+        fd.append('OffsetX', String(offX));
+        fd.append('OffsetY', String(offY));
+        fetch(CONFIG_URL, { method: 'POST', body: fd })
+            .then(function(r) {
+                if (!r.ok) throw new Error('HTTP ' + r.status);
+                return r.json();
+            })
+            .then(function(result) {
+                cb(!!(result && result.status === 0), result && result.error);
+            })
+            .catch(function() { cb(false, 'Request failed.'); });
+    }
+
+    if (saveCfgBtn) saveCfgBtn.addEventListener('click', function() {
+        clearError();
+        saveCfgBtn.disabled = true;
+        postConfigWithOffsets(
+            (typeof EvConfig.bannerOffsetX === 'number') ? EvConfig.bannerOffsetX : 50,
+            (typeof EvConfig.bannerOffsetY === 'number') ? EvConfig.bannerOffsetY : 50,
+            function(ok, err) {
+                if (ok) {
+                    showStep(stepSuccess);
+                    setTimeout(function() { window.location.reload(); }, 900);
+                } else {
+                    saveCfgBtn.disabled = false;
+                    showError(err || 'Save failed.');
+                }
+            }
+        );
+    });
+
+    // "Adjust Image Framing" loads the saved banner (now stored uncropped)
+    // back into the position tool with the current offsets pre-applied so
+    // the user can re-frame without re-uploading. On confirm we send only
+    // the offsets via /config — no image bytes go over the wire.
+    if (adjustBtn) adjustBtn.addEventListener('click', function() {
+        var url = EvConfig.bannerUrl;
+        if (!url) { showError('No banner image to adjust.'); return; }
+        clearError();
+        adjustBtn.disabled = true;
+        fetch(url, { cache: 'no-store' })
+            .then(function(r) {
+                if (!r.ok) throw new Error('HTTP ' + r.status);
+                return r.blob();
+            })
+            .then(function(blob) {
+                adjustBtn.disabled = false;
+                var isPng = (blob.type === 'image/png') || /\.png(\?|$)/i.test(url);
+                if (resizeNote) resizeNote.textContent = '';
+                loadIntoPositionStep(blob, isPng, {
+                    fromAdjust: true,
+                    startPct: {
+                        x: (typeof EvConfig.bannerOffsetX === 'number') ? EvConfig.bannerOffsetX : 50,
+                        y: (typeof EvConfig.bannerOffsetY === 'number') ? EvConfig.bannerOffsetY : 50
+                    }
+                });
+            })
+            .catch(function(err) {
+                adjustBtn.disabled = false;
+                showError('Could not load current banner: ' + err.message);
+            });
+    });
+
+    if (removeBtn) removeBtn.addEventListener('click', function() {
+        bannerConfirm('Remove banner', 'Remove the banner image? This cannot be undone.', function() {
+            removeBtn.disabled = true;
+            fetch(REMOVE_URL, { method: 'POST' })
+                .then(function(r) {
+                    if (!r.ok) throw new Error('HTTP ' + r.status);
+                    return r.json();
+                })
+                .then(function(result) {
+                    if (result && result.status === 0) {
+                        showStep(stepSuccess);
+                        setTimeout(function() { window.location.reload(); }, 900);
+                    } else {
+                        removeBtn.disabled = false;
+                        showError((result && result.error) || 'Remove failed.');
+                    }
+                })
+                .catch(function() { removeBtn.disabled = false; showError('Request failed.'); });
+        });
+    });
+
+    function doUpload(blob, isPng, offX, offY) {
+        showStep(stepUploading);
+        var fd = new FormData();
+        var name = isPng ? 'banner.png' : 'banner.jpg';
+        // Force the MIME on resized blobs so the server's whitelist matches.
+        if (blob && !blob.type) {
+            try { blob = new Blob([blob], { type: isPng ? 'image/png' : 'image/jpeg' }); } catch (e) {}
+        }
+        fd.append('Banner', blob, name);
+        fd.append('ShowLogo', showLogoCb && showLogoCb.checked ? '1' : '0');
+        fd.append('Vignette', vignetteCb && vignetteCb.checked ? '1' : '0');
+        fd.append('OffsetX', String(typeof offX === 'number' ? offX : 50));
+        fd.append('OffsetY', String(typeof offY === 'number' ? offY : 50));
+        fetch(UPLOAD_URL, { method: 'POST', body: fd })
+            .then(function(r) {
+                if (!r.ok) {
+                    var msg = (r.status === 413) ? 'File too large (server limit).' : 'Upload failed (HTTP ' + r.status + ').';
+                    throw new Error(msg);
+                }
+                return r.json();
+            })
+            .then(function(result) {
+                if (result && result.status === 0) {
+                    showStep(stepSuccess);
+                    setTimeout(function() { window.location.reload(); }, 1200);
+                } else {
+                    showStep(stepSelect);
+                    if (posConfirmBtn) posConfirmBtn.disabled = false;
+                    showError((result && result.error) || 'Upload failed.');
+                }
+            })
+            .catch(function(err) {
+                showStep(stepSelect);
+                if (posConfirmBtn) posConfirmBtn.disabled = false;
+                showError('Upload failed: ' + err.message);
+            });
+    }
+
+    // ---- Position step ----
+    // Source image is saved uncropped server-side; the framing is stored as
+    // background-position percentages (0–100 on each axis). posState.pct
+    // holds the current percentages; the canvas draws the image at cover-fit
+    // scale with the same crop semantics that CSS background-position will
+    // apply on display, so the position step is WYSIWYG.
+    //
+    // `sourceBlob` is the original file we will upload. `fromAdjust` flags
+    // the case where we loaded the existing banner from the server — on
+    // commit we send only the offsets via /config (no re-upload).
+    var posState = {
+        img: null, isPng: false,
+        sourceBlob: null, fromAdjust: false,
+        scale: 1, pct: { x: 50, y: 50 },
+        dragging: false
+    };
+
+    // Translate offset percentage → pixel position of image on the TARGET frame.
+    // pct=0   → image's 0%  point aligned with frame's 0%  point (left/top)
+    // pct=100 → image's 100% point aligned with frame's 100% point (right/bottom)
+    // CSS background-position uses the same convention.
+    function pctToPx() {
+        var img = posState.img;
+        var scaledW = img.width  * posState.scale;
+        var scaledH = img.height * posState.scale;
+        var overflowX = scaledW - TARGET_W; // ≥0
+        var overflowY = scaledH - TARGET_H; // ≥0
+        return {
+            x: -overflowX * (posState.pct.x / 100),
+            y: -overflowY * (posState.pct.y / 100),
+            overflowX: overflowX, overflowY: overflowY,
+            scaledW: scaledW, scaledH: scaledH
+        };
+    }
+    function clampPct() {
+        if (posState.pct.x < 0) posState.pct.x = 0;
+        if (posState.pct.x > 100) posState.pct.x = 100;
+        if (posState.pct.y < 0) posState.pct.y = 0;
+        if (posState.pct.y > 100) posState.pct.y = 100;
+    }
+
+    function drawPosition() {
+        if (!posCanvas || !posState.img) return;
+        var ctx = posCanvas.getContext('2d');
+        ctx.fillStyle = '#1a202c';
+        ctx.fillRect(0, 0, posCanvas.width, posCanvas.height);
+        var p = pctToPx();
+        ctx.drawImage(
+            posState.img,
+            Math.round(p.x), Math.round(p.y),
+            Math.round(p.scaledW), Math.round(p.scaledH)
+        );
+    }
+
+    function applyHintForOverflow() {
+        if (!posHintText) return;
+        var p = pctToPx();
+        if (p.overflowX < 1 && p.overflowY < 1) {
+            posHintText.textContent = 'Image already fits — nothing to re-frame.';
+        } else if (p.overflowX > p.overflowY) {
+            posHintText.textContent = 'Drag left or right to choose what shows.';
+        } else {
+            posHintText.textContent = 'Drag up or down to choose what shows.';
+        }
+    }
+
+    // `opts.fromAdjust` → don't re-upload, just save offsets.
+    // `opts.startPct`   → initial percentages (used when re-loading the saved
+    //                      banner so the canvas reflects the current framing).
+    function loadIntoPositionStep(file, isPng, opts) {
+        opts = opts || {};
+        var url = URL.createObjectURL(file);
+        var img = new Image();
+        img.onload = function() {
+            URL.revokeObjectURL(url);
+            posState.img        = img;
+            posState.isPng      = isPng;
+            posState.sourceBlob = file;
+            posState.fromAdjust = !!opts.fromAdjust;
+            // Cover-fit: scale so the image fully covers the target frame.
+            var targetAspect = TARGET_W / TARGET_H;
+            var imgAspect    = img.width / img.height;
+            posState.scale = (imgAspect > targetAspect)
+                ? (TARGET_H / img.height)   // wider than target → scale by height
+                : (TARGET_W / img.width);   // taller than target → scale by width
+            posState.pct.x = (opts.startPct && typeof opts.startPct.x === 'number') ? opts.startPct.x : 50;
+            posState.pct.y = (opts.startPct && typeof opts.startPct.y === 'number') ? opts.startPct.y : 50;
+            clampPct();
+            applyHintForOverflow();
+            drawPosition();
+            showStep(stepPosition);
+        };
+        img.onerror = function() {
+            URL.revokeObjectURL(url);
+            showError('Could not load image. Please try a different file.');
+        };
+        img.src = url;
+    }
+
+    function bindPositionDrag() {
+        if (!posCanvas) return;
+        var rect, startClient, startPct;
+        function onDown(e) {
+            if (!posState.img) return;
+            e.preventDefault();
+            rect = posCanvas.getBoundingClientRect();
+            var p = e.touches ? e.touches[0] : e;
+            startClient = { x: p.clientX, y: p.clientY };
+            startPct    = { x: posState.pct.x, y: posState.pct.y };
+            posState.dragging = true;
+        }
+        function onMove(e) {
+            if (!posState.dragging) return;
+            e.preventDefault();
+            var p = e.touches ? e.touches[0] : e;
+            // Map screen px delta → target px delta → percentage delta.
+            // Sign flip: dragging the image to the RIGHT means showing more
+            // of the LEFT side, which is pct.x → 0.
+            var info = pctToPx();
+            var dxScreenToTarget = TARGET_W / rect.width;
+            var dyScreenToTarget = TARGET_H / rect.height;
+            var dxTarget = (p.clientX - startClient.x) * dxScreenToTarget;
+            var dyTarget = (p.clientY - startClient.y) * dyScreenToTarget;
+            if (info.overflowX > 0) posState.pct.x = startPct.x - (dxTarget / info.overflowX) * 100;
+            if (info.overflowY > 0) posState.pct.y = startPct.y - (dyTarget / info.overflowY) * 100;
+            clampPct();
+            drawPosition();
+        }
+        function onUp() { posState.dragging = false; }
+        posCanvas.addEventListener('mousedown',  onDown);
+        posCanvas.addEventListener('touchstart', onDown, { passive: false });
+        window.addEventListener('mousemove', onMove);
+        window.addEventListener('touchmove', onMove, { passive: false });
+        window.addEventListener('mouseup',   onUp);
+        window.addEventListener('touchend',  onUp);
+    }
+    bindPositionDrag();
+
+    function showPosError(msg) { if (posErrorEl) { posErrorEl.textContent = msg; posErrorEl.style.display = ''; } }
+    function clearPosError()   { if (posErrorEl) { posErrorEl.style.display = 'none'; posErrorEl.textContent = ''; } }
+
+    if (posBackBtn) posBackBtn.addEventListener('click', function() {
+        clearPosError();
+        if (fileInput) fileInput.value = '';
+        if (resizeNote) resizeNote.textContent = '';
+        showStep(stepSelect);
+    });
+
+    if (posConfirmBtn) posConfirmBtn.addEventListener('click', function() {
+        if (!posState.img) return;
+        clearPosError();
+        posConfirmBtn.disabled = true;
+        var offX = Math.round(posState.pct.x);
+        var offY = Math.round(posState.pct.y);
+        // From Adjust: image unchanged, just persist new offsets + toggles.
+        if (posState.fromAdjust) {
+            showStep(stepUploading);
+            postConfigWithOffsets(offX, offY, function(ok, err) {
+                if (ok) {
+                    showStep(stepSuccess);
+                    setTimeout(function() { window.location.reload(); }, 900);
+                } else {
+                    showStep(stepPosition);
+                    posConfirmBtn.disabled = false;
+                    showPosError(err || 'Save failed.');
+                }
+            });
+            return;
+        }
+        // Fresh upload path: send the source blob untouched along with the
+        // chosen offsets. Server stores the file as-is (no re-encode here);
+        // resizeImageToLimit will downscale only if it exceeds 1 MB.
+        var blob = posState.sourceBlob;
+        var isPng = posState.isPng;
+        function send(b) { doUpload(b, isPng, offX, offY); }
+        if (blob.size > BANNER_BYTE_LIMIT) {
+            if (resizeNote) resizeNote.textContent = 'Resizing…';
+            resizeImageToLimit(blob, BANNER_BYTE_LIMIT, send, function(err) {
+                posConfirmBtn.disabled = false;
+                showPosError(err);
+            }, isPng);
+        } else {
+            send(blob);
+        }
+    });
+
+    fileInput.addEventListener('change', function() {
+        var file = this.files && this.files[0];
+        if (!file) return;
+        var ext = (file.name.split('.').pop() || '').toLowerCase();
+        if (['jpg','jpeg','png'].indexOf(ext) < 0) {
+            showError('Invalid file type. Please use JPG or PNG.');
+            this.value = '';
+            return;
+        }
+        clearError();
+        clearPosError();
+        var isPng = (file.type === 'image/png' || ext === 'png');
+        loadIntoPositionStep(file, isPng);
+    });
+})();
+
+// ---- Mobile-only: tap to collapse/expand the Admission & Fees card on the
+// About tab. Class toggle is unconditional; CSS only honors it under the
+// mobile breakpoint, so toggling on desktop is a no-op.
+(function() {
+    function bind() {
+        document.querySelectorAll('.ev-fees-toggle').forEach(function(t) {
+            if (t.dataset.bound) return;
+            t.dataset.bound = '1';
+            function toggle() {
+                var card = t.closest('.ev-fees-card');
+                if (!card) return;
+                card.classList.toggle('ev-open');
+                t.setAttribute('aria-expanded', card.classList.contains('ev-open') ? 'true' : 'false');
+            }
+            t.addEventListener('click', toggle);
+            t.addEventListener('keydown', function(e) {
+                if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); }
+            });
+        });
+    }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bind);
+    else bind();
+})();
+
+// =============================================================================
+// Event status setter — reachable from any page that includes revised.js
+// (Event detail, Kingdomnew, Parknew). Resolves UIR from whichever config is
+// loaded; falls back to the document base if none is.
+// =============================================================================
+window.evSetEventStatus = function(eventId, status, btn) {
+    var uir = (typeof EvConfig !== 'undefined' && EvConfig.uir) ? EvConfig.uir
+            : (typeof KnConfig !== 'undefined' && KnConfig.uir) ? KnConfig.uir
+            : (typeof PkConfig !== 'undefined' && PkConfig.uir) ? PkConfig.uir
+            : '/orkui/';
+    if (btn) btn.disabled = true;
+    $.post(uir + 'EventAjax/set_status', { EventId: eventId, Status: status }, function(r) {
+        if (r && r.status === 0) {
+            window.location.reload();
+        } else {
+            var err = (r && r.error) || 'Failed to set event status.';
+            var isAuth = (r && (r.status === 3 || /not authoriz/i.test(err)));
+            orkAlert(err, { title: isAuth ? 'Not Authorized' : 'Could Not Update Event' });
+            if (btn) btn.disabled = false;
+        }
+    }, 'json').fail(function() {
+        orkAlert('Could not reach the server. Please try again.', { title: 'Request Failed' });
+        if (btn) btn.disabled = false;
+    });
+};
+
+// =============================================================================
+// Google Maps — shared touch gestures and loader
+// =============================================================================
+// Touch devices pan the map with ONE finger ('greedy') instead of Google's
+// default two-finger 'cooperative' mode. Mouse pointers keep 'auto' so the
+// desktop scroll wheel still scrolls the page rather than zooming the map.
+window.orkMapGestureHandling = function() {
+    return (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) ? 'greedy' : 'auto';
+};
+
+// One Maps JS API load per page, however many maps ask for it.
+window.orkEnsureGoogleMaps = (function() {
+    var loading = false;
+    return function(cb) {
+        if (typeof google !== 'undefined' && google.maps && google.maps.Map) return cb();
+        window.addEventListener('orkGmapsReady', cb, { once: true });
+        if (loading) return;
+        loading = true;
+        window.__orkGmapsCb = function() { window.dispatchEvent(new Event('orkGmapsReady')); };
+        var s = document.createElement('script');
+        // key and region pinned, as in knInitMap's loader.
+        s.src = 'https://maps.googleapis.com/maps/api/js?key=AIzaSyB_hIughnMCuRdutIvw_M_uwQUCREhHuI8&callback=__orkGmapsCb&v=weekly&region=CA';
+        s.async = true; s.defer = true;
+        document.head.appendChild(s);
+    };
+})();
+
+// The single-pin ".ork-pin-map" builder that used to live here (Park sidebar
+// and Event Map tab) was retired on 2026-11-13: every JS-API map load counts
+// against the Dynamic Maps SKU, free only up to 10,000 a month, and the pin maps
+// alone ran ~900 a day. Those surfaces are embed iframes again, which are free.
+// Bring it back from git history once the nonprofit Maps credit is attached.
+
+// =============================================================================
+// Calendar Enhancements R2: RSVP dropdowns, Map view
+// Works on both Kingdomnew (kn-*) and Parknew (pk-*) surfaces.
+// =============================================================================
+(function() {
+    var Cfg = (typeof KnConfig !== 'undefined') ? KnConfig
+            : (typeof PkConfig !== 'undefined') ? PkConfig : null;
+    if (!Cfg) return;
+    var UIR = Cfg.uir;
+
+    // ---- RSVP component (portal-based menu — escapes Google Maps InfoWindow clipping) ----
+    var RSVP_LABELS = {
+        '':           { html: 'RSVP <i class="fas fa-caret-down"></i>',                                cls: 'rsvp-none' },
+        'going':      { html: '<i class="fas fa-check-circle"></i> Going <i class="fas fa-caret-down"></i>',   cls: 'rsvp-going' },
+        'interested': { html: '<i class="fas fa-star"></i> Interested <i class="fas fa-caret-down"></i>',      cls: 'rsvp-interested' }
+    };
+
+    // Build the inner HTML for an RSVP wrap span based on going/interested counts
+    // and the viewer's own RSVP state. Pulled out so the Google Maps InfoWindow
+    // can render the final button shape on first paint (Google measures content
+    // when the InfoWindow opens and won't shrink later if we inject content via
+    // setTimeout — was leaving ~80px of empty space below the popover).
+    //
+    // Anonymous viewers get just the counts (informational): no RSVP button,
+    // since clicking it would only redirect to login.
+    function rsvpButtonInnerHtml(goingCnt, interestCnt, mine) {
+        var countsHtml = '';
+        if (goingCnt > 0 || interestCnt > 0) {
+            var parts = [];
+            if (goingCnt    > 0) parts.push('<span class="ev-rsvp-count-going">'    + goingCnt    + ' going</span>');
+            if (interestCnt > 0) parts.push('<span class="ev-rsvp-count-interest">' + interestCnt + ' interested</span>');
+            countsHtml = '<span class="ev-rsvp-counts">' + parts.join('<span class="ev-rsvp-count-sep">·</span>') + '</span>';
+        }
+        if (!Cfg.loggedIn) return countsHtml;
+        var lbl = RSVP_LABELS[mine] || RSVP_LABELS[''];
+        return '<span class="ev-rsvp-btn ev-rsvp-' + lbl.cls + '" tabindex="0">' + lbl.html + '</span>' + countsHtml;
+    }
+
+    function renderRsvpButton(span, prefix) {
+        var detailId    = parseInt(span.getAttribute('data-detail') || '0', 10);
+        var goingCnt    = parseInt(span.getAttribute('data-going') || '0', 10);
+        var interestCnt = parseInt(span.getAttribute('data-interested') || '0', 10);
+        var mine        = span.getAttribute('data-mine') || '';
+        if (!detailId) return;
+        span.innerHTML = rsvpButtonInnerHtml(goingCnt, interestCnt, mine);
+    }
+
+    // ---- Single shared portal menu (lazy-init) ----
+    var rsvpPortal       = null;
+    var rsvpActiveWrap   = null;
+    var rsvpActivePrefix = null;
+
+    function ensureRsvpPortal() {
+        if (rsvpPortal) return rsvpPortal;
+        rsvpPortal = document.createElement('div');
+        rsvpPortal.className = 'ev-rsvp-portal';
+        rsvpPortal.setAttribute('role', 'menu');
+        rsvpPortal.innerHTML = ''
+            + '<button type="button" class="ev-rsvp-menu-item ev-rsvp-mi-going"    data-rsvp="going"      role="menuitem"><i class="fas fa-check-circle"></i> Going</button>'
+            + '<button type="button" class="ev-rsvp-menu-item ev-rsvp-mi-interest" data-rsvp="interested" role="menuitem"><i class="fas fa-star"></i> Interested</button>'
+            + '<button type="button" class="ev-rsvp-menu-item ev-rsvp-withdraw"    data-rsvp=""           role="menuitem"><i class="fas fa-times"></i> Withdraw RSVP</button>';
+        document.body.appendChild(rsvpPortal);
+        rsvpPortal.addEventListener('click', function(e) {
+            var item = e.target.closest('.ev-rsvp-menu-item');
+            if (!item || item.disabled) return;
+            e.stopPropagation();
+            if (rsvpActiveWrap) commitRsvp(rsvpActiveWrap, rsvpActivePrefix, item.getAttribute('data-rsvp') || '');
+            closeRsvpPortal();
+        });
+        return rsvpPortal;
+    }
+
+    function openRsvpPortal(wrap, prefix) {
+        var portal = ensureRsvpPortal();
+        rsvpActiveWrap   = wrap;
+        rsvpActivePrefix = prefix;
+
+        var mine = wrap.getAttribute('data-mine') || '';
+        portal.querySelector('.ev-rsvp-withdraw').disabled = !mine;
+        portal.classList.toggle('ev-rsvp-mine-going',      mine === 'going');
+        portal.classList.toggle('ev-rsvp-mine-interested', mine === 'interested');
+
+        var btn = wrap.querySelector('.ev-rsvp-btn');
+        if (!btn) return;
+        var r = btn.getBoundingClientRect();
+        // Render hidden first to measure, then position with overflow guards.
+        portal.style.visibility = 'hidden';
+        portal.classList.add('ev-rsvp-portal-open');
+        var pw = portal.offsetWidth  || 180;
+        var ph = portal.offsetHeight || 120;
+        var top  = r.bottom + 6;
+        if (top + ph > window.innerHeight - 8) top = Math.max(8, r.top - ph - 6);
+        var left = Math.min(Math.max(8, r.left), window.innerWidth - pw - 8);
+        portal.style.top  = top  + 'px';
+        portal.style.left = left + 'px';
+        portal.style.visibility = '';
+    }
+
+    function closeRsvpPortal() {
+        if (rsvpPortal) rsvpPortal.classList.remove('ev-rsvp-portal-open', 'ev-rsvp-mine-going', 'ev-rsvp-mine-interested');
+        rsvpActiveWrap   = null;
+        rsvpActivePrefix = null;
+    }
+
+    // Sync the matching event-map location object so a future InfoWindow open
+    // rebuilds popoverHtml() with fresh values instead of the original page-load
+    // snapshot. Without this, changing RSVP, closing the InfoWindow, and opening
+    // it again shows the pre-change RSVP state.
+    function syncMapLocAfterRsvp(prefix, detailId, myStatus, goingCount, interestedCount) {
+        var arr = (prefix === 'kn') ? window.knEventMapLocations
+                : (prefix === 'pk') ? window.pkEventMapLocations
+                : null;
+        if (!Array.isArray(arr)) return;
+        for (var i = 0; i < arr.length; i++) {
+            if ((arr[i].event_calendardetail_id | 0) === detailId) {
+                arr[i].my_rsvp    = myStatus || '';
+                arr[i].going      = goingCount     | 0;
+                arr[i].interested = interestedCount | 0;
+                break;
+            }
+        }
+    }
+
+    function commitRsvp(wrap, prefix, status) {
+        var detailId = parseInt(wrap.getAttribute('data-detail') || '0', 10);
+        var url = status ? (UIR + 'EventRsvpAjax/set') : (UIR + 'EventRsvpAjax/withdraw');
+        var payload = { EventCalendarDetailId: detailId };
+        if (status) payload.Status = status;
+        wrap.classList.add('ev-rsvp-busy');
+        $.post(url, payload, function(r) {
+            wrap.classList.remove('ev-rsvp-busy');
+            if (r && r.status === 0) {
+                wrap.setAttribute('data-mine',       r.my_status || '');
+                wrap.setAttribute('data-going',      r.going_count || 0);
+                wrap.setAttribute('data-interested', r.interested_count || 0);
+                renderRsvpButton(wrap, prefix);
+                syncMapLocAfterRsvp(prefix, detailId, r.my_status, r.going_count, r.interested_count);
+            } else {
+                alert((r && r.error) || 'Failed to update RSVP.');
+            }
+        }, 'json').fail(function() {
+            wrap.classList.remove('ev-rsvp-busy');
+            alert('Request failed.');
+        });
+    }
+
+    function wireRsvp(prefix) {
+        document.querySelectorAll('.' + prefix + '-rsvp-wrap').forEach(function(span) {
+            renderRsvpButton(span, prefix);
+        });
+        document.body.addEventListener('click', function(e) {
+            var btn = e.target.closest('.ev-rsvp-btn');
+            if (btn) {
+                e.stopPropagation();
+                if (!Cfg.loggedIn) { window.location.href = UIR + 'Account/login'; return; }
+                var wrap = btn.closest('.' + prefix + '-rsvp-wrap');
+                if (!wrap) return;
+                if (rsvpActiveWrap === wrap) closeRsvpPortal();
+                else openRsvpPortal(wrap, prefix);
+            } else if (!e.target.closest('.ev-rsvp-portal')) {
+                closeRsvpPortal();
+            }
+        });
+    }
+
+    // Expose renderRsvpButton + ensure both prefixes' click delegates are active
+    // (so the event-preview overlay can render via either context).
+    window.renderRsvpButton = renderRsvpButton;
+    if (typeof KnConfig !== 'undefined') wireRsvp('kn');
+    if (typeof PkConfig !== 'undefined') wireRsvp('pk');
+
+    // Close portal on scroll/resize/escape — relevant inside scrollable map containers and InfoWindows.
+    window.addEventListener('scroll',  closeRsvpPortal, true);
+    window.addEventListener('resize',  closeRsvpPortal);
+    document.addEventListener('keydown', function(e) {
+        if (e.key === 'Escape') closeRsvpPortal();
+    });
+
+    // ---- Events Map view (lazy Google Maps) ----
+    // Shared loader, so a Park page's events map and its sidebar pin map
+    // never pull the API in twice.
+    var ensureGoogleMaps = window.orkEnsureGoogleMaps;
+
+    function popoverHtml(loc) {
+        // Pre-render the RSVP button's inner HTML rather than leaving the wrap span
+        // empty for a deferred fill. Google InfoWindow measures content on open and
+        // doesn't shrink afterward — a deferred fill leaves ~80px empty below.
+        var rsvpHtml = loc.event_calendardetail_id
+            ? '<span class="kn-rsvp-wrap" data-detail="' + loc.event_calendardetail_id
+              + '" data-going="' + (loc.going || 0)
+              + '" data-interested="' + (loc.interested || 0)
+              + '" data-mine="' + (loc.my_rsvp || '') + '">'
+              + rsvpButtonInnerHtml((loc.going || 0), (loc.interested || 0), (loc.my_rsvp || ''))
+              + '</span>'
+            : '';
+        var metaParts = [
+            '<span class="ev-map-popover-meta-date">' + escapeHtml(loc.date_label || loc.date) + '</span>'
+        ];
+        if (loc.park_name) {
+            metaParts.push('<span class="ev-map-popover-meta-dot"></span><span class="ev-map-popover-meta-park">' + escapeHtml(loc.park_name) + '</span>');
+        }
+        return ''
+            + '<div class="ev-map-popover' + (loc.is_draft ? ' ev-map-popover-isdraft' : '') + '">'
+                + '<div class="ev-map-popover-head">'
+                    + '<a class="ev-map-popover-name" href="' + UIR + 'Event/detail/' + loc.event_id + '/' + (loc.event_calendardetail_id || '') + '">'
+                        + escapeHtml(loc.name)
+                    + '</a>'
+                    + (loc.is_draft ? '<span class="kn-draft-pill ev-map-popover-draft">DRAFT</span>' : '')
+                + '</div>'
+                + '<div class="ev-map-popover-meta">' + metaParts.join('') + '</div>'
+                + '<div class="ev-map-popover-action">'
+                    + '<div class="ev-map-popover-rsvp">' + rsvpHtml + '</div>'
+                + '</div>'
+            + '</div>';
+    }
+
+    function escapeHtml(s) {
+        return String(s || '').replace(/[&<>"']/g, function(c) {
+            return { '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c];
+        });
+    }
+
+    // Teardrop pin with a small calendar visible inside — reads as "location of an
+    // event" rather than the generic star we used to render. Color flips to gray
+    // when the event is a draft.
+    function eventPinSvg(color) {
+        return '<svg xmlns="http://www.w3.org/2000/svg" width="28" height="36" viewBox="0 0 28 36">'
+            + '<path d="M14 0 C6.27 0 0 6.27 0 14 C0 24.5 14 36 14 36 S28 24.5 28 14 C28 6.27 21.73 0 14 0 z" fill="' + color + '" stroke="#fff" stroke-width="1.5"/>'
+            + '<rect x="7" y="9" width="14" height="11" rx="1" fill="#fff"/>'
+            + '<rect x="7" y="9" width="14" height="3" fill="' + color + '"/>'
+            + '<rect x="10" y="7" width="2" height="4" fill="' + color + '"/>'
+            + '<rect x="16" y="7" width="2" height="4" fill="' + color + '"/>'
+            + '<circle cx="14" cy="16" r="2" fill="' + color + '"/>'
+            + '</svg>';
+    }
+
+    function eventPinIcon(color) {
+        return {
+            url: 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(eventPinSvg(color)),
+            scaledSize: new google.maps.Size(28, 36),
+            anchor: new google.maps.Point(14, 36)
+        };
+    }
+
+    function buildEventMap(prefix, locations) {
+        var elId = prefix + '-events-map';
+        var el = document.getElementById(elId);
+        if (!el) return;
+        if (!locations || !locations.length) {
+            el.innerHTML = '<div style="padding:32px;text-align:center;color:#a0aec0">No upcoming events with map locations.</div>';
+            return;
+        }
+        var bounds = new google.maps.LatLngBounds();
+        var map = new google.maps.Map(el, {
+            zoom: 4, center: { lat: locations[0].lat, lng: locations[0].lng },
+            gestureHandling: orkMapGestureHandling(),
+            mapTypeControl: false, streetViewControl: false, fullscreenControl: false
+        });
+        var infow = new google.maps.InfoWindow();
+        locations.forEach(function(loc) {
+            var pos = { lat: parseFloat(loc.lat), lng: parseFloat(loc.lng) };
+            bounds.extend(pos);
+            var m = new google.maps.Marker({
+                position: pos, map: map, title: loc.name,
+                icon: eventPinIcon(loc.is_draft ? '#a0aec0' : '#dd6b20')
+            });
+            m.addListener('click', function() {
+                infow.setContent(popoverHtml(loc));
+                infow.open(map, m);
+                // Re-render RSVP button inside the freshly opened InfoWindow.
+                setTimeout(function() {
+                    document.querySelectorAll('.gm-style .' + prefix + '-rsvp-wrap').forEach(function(span) {
+                        renderRsvpButton(span, prefix);
+                    });
+                }, 50);
+            });
+        });
+        if (locations.length > 1) {
+            map.fitBounds(bounds);
+            var listener = google.maps.event.addListenerOnce(map, 'idle', function() {
+                if (map.getZoom() > 11) map.setZoom(11);
+            });
+        } else {
+            map.setZoom(11);
+        }
+    }
+
+    function getEventLocations(prefix) {
+        if (prefix === 'kn' && typeof KnConfig !== 'undefined') {
+            return window.knEventMapLocations || [];
+        }
+        if (prefix === 'pk' && typeof PkConfig !== 'undefined') {
+            return window.pkEventMapLocations || [];
+        }
+        return [];
+    }
+
+    var mapInited = { kn: false, pk: false };
+
+    function showEventMap(prefix) {
+        var listView = document.getElementById(prefix + '-events-list-view');
+        var calWrap  = document.getElementById(prefix + '-events-cal-wrap') || document.getElementById(prefix + '-events-cal');
+        var mapWrap  = document.getElementById(prefix + '-events-map-wrap');
+        if (!mapWrap) return;
+        if (listView) listView.style.display = 'none';
+        if (calWrap)  calWrap.style.display  = 'none';
+        mapWrap.style.display = '';
+
+        // Update toggle button active state
+        document.querySelectorAll('.' + prefix + '-view-btn').forEach(function(b) { b.classList.remove(prefix + '-view-active'); });
+        var btn = document.getElementById(prefix + '-ev-view-map');
+        if (btn) btn.classList.add(prefix + '-view-active');
+
+        if (mapInited[prefix]) return;
+        mapInited[prefix] = true;
+        ensureGoogleMaps(function() {
+            var locs = getEventLocations(prefix);
+            buildEventMap(prefix, locs);
+
+            // Footer: legend (what the pin colors mean) + summary of what's
+            // shown / hidden, so the picture matches the filter buttons above
+            // (calendar items and park days are intentionally not mapped).
+            var shownCount = (locs || []).length;
+            var noLocCount = (prefix === 'kn') ? (window.knEventMapNoLocCount || 0) : (window.pkEventMapNoLocCount || 0);
+            var footer = document.getElementById(prefix + '-events-map-footer');
+            if (footer) {
+                var pinImg = function(color) {
+                    return '<img src="data:image/svg+xml;charset=utf-8,'
+                        + encodeURIComponent(eventPinSvg(color))
+                        + '" alt="" style="height:18px;width:14px;vertical-align:-4px;margin-right:3px">';
+                };
+                var parts = [
+                    '<span>' + pinImg('#dd6b20') + 'Event</span>',
+                    '<span>' + pinImg('#a0aec0') + 'Draft</span>',
+                ];
+                parts.push('<span><strong>' + shownCount + '</strong> shown</span>');
+                if (noLocCount > 0) {
+                    parts.push('<span><strong>' + noLocCount + '</strong> without location</span>');
+                }
+                parts.push('<span style="color:#a0aec0;font-style:italic">Calendar items &amp; park days are not mapped</span>');
+                footer.innerHTML = '<div style="display:flex;flex-wrap:wrap;gap:14px;align-items:center;padding:8px 12px;background:#f7fafc;border:1px solid #e2e8f0;border-radius:6px;font-size:12px;color:#4a5568">'
+                    + parts.join('<span style="color:#cbd5e0">·</span>')
+                    + '</div>';
+                footer.style.display = '';
+            }
+        });
+    }
+
+    function showListView(prefix) {
+        var listView = document.getElementById(prefix + '-events-list-view');
+        var calWrap  = document.getElementById(prefix + '-events-cal-wrap') || document.getElementById(prefix + '-events-cal');
+        var mapWrap  = document.getElementById(prefix + '-events-map-wrap');
+        if (mapWrap)  mapWrap.style.display  = 'none';
+        if (calWrap)  calWrap.style.display  = 'none';
+        if (listView) listView.style.display = '';
+        document.querySelectorAll('.' + prefix + '-view-btn').forEach(function(b) { b.classList.remove(prefix + '-view-active'); });
+        var btn = document.getElementById(prefix + '-ev-view-list');
+        if (btn) btn.classList.add(prefix + '-view-active');
+    }
+
+    function showCalView(prefix) {
+        var listView = document.getElementById(prefix + '-events-list-view');
+        var calWrap  = document.getElementById(prefix + '-events-cal-wrap') || document.getElementById(prefix + '-events-cal');
+        var mapWrap  = document.getElementById(prefix + '-events-map-wrap');
+        if (mapWrap)  mapWrap.style.display  = 'none';
+        if (listView) listView.style.display = 'none';
+        if (calWrap)  calWrap.style.display  = '';
+        document.querySelectorAll('.' + prefix + '-view-btn').forEach(function(b) { b.classList.remove(prefix + '-view-active'); });
+        var btn = document.getElementById(prefix + '-ev-view-cal');
+        if (btn) btn.classList.add(prefix + '-view-active');
+    }
+
+    // Wire the Map button (List + Calendar already wired by existing code).
+    function wireMapBtn(prefix) {
+        var btn = document.getElementById(prefix + '-ev-view-map');
+        if (!btn) return;
+        btn.addEventListener('click', function() { showEventMap(prefix); });
+        // Also intercept the existing list/cal buttons to hide map when clicked.
+        var listBtn = document.getElementById(prefix + '-ev-view-list');
+        var calBtn  = document.getElementById(prefix + '-ev-view-cal');
+        if (listBtn) listBtn.addEventListener('click', function() { showListView(prefix); });
+        if (calBtn)  calBtn.addEventListener('click', function() { showCalView(prefix);  });
+    }
+
+    if (typeof KnConfig !== 'undefined') wireMapBtn('kn');
+    if (typeof PkConfig !== 'undefined') wireMapBtn('pk');
+})();
+
+
+// =============================================================================
+// Event Preview overlay — calendar grid quick-look modal for full Amtgard events.
+// Triggered by FullCalendar eventClick on Kingdomnew + Parknew. Renders basic
+// info + RSVP ▾ + a "See Full Details" CTA so casual browsing doesn't trigger
+// a page load per click.
+// =============================================================================
+(function() {
+    var Cfg = (typeof KnConfig !== 'undefined') ? KnConfig
+            : (typeof PkConfig !== 'undefined') ? PkConfig : null;
+    if (!Cfg) return;
+    if (!document.getElementById('evpv-overlay')) return;
+
+    var UIR  = Cfg.uir;
+    var HTTP_EVENT_HERALDRY = (typeof HTTP_EVENT_HERALDRY !== 'undefined') ? HTTP_EVENT_HERALDRY : (Cfg.uir.replace(/\/orkui\/.*/, '') + '/assets/heraldry/event/');
+    var heraldryFallback = HTTP_EVENT_HERALDRY + '00000.jpg';
+
+    function gid(id) { return document.getElementById(id); }
+    function show(el, on) { if (el) el.style.display = on ? '' : 'none'; }
+
+    function escapeHtml(s) {
+        return String(s || '').replace(/[&<>"']/g, function(c) {
+            return { '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c];
+        });
+    }
+
+    function heraldryUrl(eventId, hasHeraldry) {
+        if (!hasHeraldry) return heraldryFallback;
+        var padded = String(eventId).padStart(5, '0');
+        return HTTP_EVENT_HERALDRY + padded + '.jpg';
+    }
+
+    window.evpvOpen = function(eventId, detailId) {
+        var overlay = gid('evpv-overlay');
+        if (!overlay) return;
+        overlay.classList.add('evpv-loading');
+        overlay.classList.add('evpv-open');
+        document.body.style.overflow = 'hidden';
+
+        $.getJSON(UIR + 'EventAjax/preview/' + eventId + '/' + (detailId || 0), function(r) {
+            overlay.classList.remove('evpv-loading');
+            if (!r || r.status !== 0) {
+                alert((r && r.error) || 'Failed to load event preview.');
+                evpvClose();
+                return;
+            }
+            // Header pills
+            var kindLabel = r.is_park_event ? 'Park Event' : 'Kingdom Event';
+            var kindIcon  = r.is_park_event ? 'fa-tree' : 'fa-crown';
+            var kindPill  = gid('evpv-kind-pill');
+            kindPill.className = 'evpv-kind-pill ' + (r.is_park_event ? 'evpv-kind-park' : 'evpv-kind-kingdom');
+            kindPill.innerHTML = '<i class="fas ' + kindIcon + '"></i> <span>' + escapeHtml(kindLabel) + '</span>';
+            show(gid('evpv-draft-pill'), !!r.is_draft);
+
+            // Hero
+            var img = gid('evpv-heraldry');
+            img.src = heraldryUrl(r.event_id, r.has_heraldry);
+            img.onerror = function() { this.onerror = null; this.src = heraldryFallback; };
+            img.alt = r.name + ' heraldry';
+
+            var nameLink = gid('evpv-name');
+            nameLink.textContent = r.name;
+            nameLink.href = r.detail_url;
+
+            gid('evpv-date').textContent = r.date_label || '';
+            var timeRow = gid('evpv-time-row');
+            if (r.time_label) { gid('evpv-time').textContent = r.time_label; show(timeRow, true); } else { show(timeRow, false); }
+
+            var parkRow = gid('evpv-park-row');
+            if (r.park_name) { gid('evpv-park').textContent = r.park_name; show(parkRow, true); } else { show(parkRow, false); }
+
+            // Description excerpt
+            var descEl = gid('evpv-description');
+            if (r.description_excerpt) {
+                descEl.textContent = r.description_excerpt;
+                show(descEl, true);
+            } else {
+                show(descEl, false);
+            }
+
+            // RSVP wrap — match the page context's prefix so the right click delegate fires.
+            var rsvpPrefix = (typeof KnConfig !== 'undefined') ? 'kn' : 'pk';
+            var rsvpWrap = gid('evpv-rsvp');
+            rsvpWrap.className = rsvpPrefix + '-rsvp-wrap';
+            rsvpWrap.setAttribute('data-detail',     r.event_calendardetail_id || 0);
+            rsvpWrap.setAttribute('data-going',      r.going_count || 0);
+            rsvpWrap.setAttribute('data-interested', r.interested_count || 0);
+            rsvpWrap.setAttribute('data-mine',       r.my_rsvp || '');
+            if (typeof window.renderRsvpButton === 'function') {
+                window.renderRsvpButton(rsvpWrap, rsvpPrefix);
+            } else {
+                // Fallback: dispatch a synthetic event the wireRsvp body listener won't help here, so
+                // we rely on the existing renderer being available. Render a minimal label so it's not
+                // empty if the helper hasn't been exposed.
+                rsvpWrap.innerHTML = '<span class="ev-rsvp-btn ev-rsvp-rsvp-none">RSVP <i class="fas fa-caret-down"></i></span>';
+            }
+
+            // CTA
+            gid('evpv-cta').href = r.detail_url;
+        }).fail(function() {
+            overlay.classList.remove('evpv-loading');
+            alert('Request failed.');
+            evpvClose();
+        });
+    };
+
+    window.evpvClose = function() {
+        var overlay = gid('evpv-overlay');
+        if (overlay) overlay.classList.remove('evpv-open', 'evpv-loading');
+        document.body.style.overflow = '';
+    };
+
+    // Outside-click + escape
+    var overlay = gid('evpv-overlay');
+    if (overlay) {
+        overlay.addEventListener('click', function(e) { if (e.target === this) evpvClose(); });
+    }
+    document.addEventListener('keydown', function(e) {
+        if (e.key === 'Escape' && overlay && overlay.classList.contains('evpv-open')) evpvClose();
+    });
+})();
+
+// ── Ported entity banner IIFEs (park/kingdom/player/unit) ──────────────
+// ── Park banner ─────────────────────────────────── //
+(function() {
+    if (typeof PkBannerConfig === 'undefined' || !PkBannerConfig.canManage) return;
+
+    // Hoisted to be safe even if later setup throws.
+    window.pkOpenBannerModal = function() {
+        if (!overlay) return;
+        if (fileInput) fileInput.value = '';
+        if (resizeNote) resizeNote.textContent = '';
+        clearError();
+        // I6 fix: refresh modal title based on current bannerUrl state
+        var titleEl = document.getElementById('pk-banner-modal-title');
+        if (titleEl) {
+            titleEl.innerHTML = '<i class="fas fa-image" style="margin-right:8px"></i>' +
+                (PkBannerConfig.bannerUrl ? 'Update Banner Image' : 'Add Banner Image');
+        }
+        // Reset toggles to current persisted config
+        if (showLogoCb) showLogoCb.checked = !!PkBannerConfig.bannerShowLogo;
+        if (vignetteCb) vignetteCb.checked = !!PkBannerConfig.bannerVignette;
+        showStep(stepSelect);
+        overlay.classList.add('pk-open');
+        document.body.style.overflow = 'hidden';
+    };
+    window.pkCloseBannerModal = function() {
+        if (!overlay) return;
+        overlay.classList.remove('pk-open');
+        document.body.style.overflow = '';
+    };
+
+    var BANNER_BYTE_LIMIT = 1024 * 1024; // 1 MB
+    var UPLOAD_URL = PkBannerConfig.uir + 'ParkAjax/banner/' + PkBannerConfig.entityId + '/update';
+    var REMOVE_URL = PkBannerConfig.uir + 'ParkAjax/banner/' + PkBannerConfig.entityId + '/remove';
+    var CONFIG_URL = PkBannerConfig.uir + 'ParkAjax/banner/' + PkBannerConfig.entityId + '/config';
+
+    function gid(id) { return document.getElementById(id); }
+
+    var TARGET_W = 1800, TARGET_H = 240;
+
+    var overlay     = gid('pk-banner-overlay');
+    var fileInput   = gid('pk-banner-file-input');
+    var showLogoCb  = gid('pk-banner-show-logo');
+    var vignetteCb  = gid('pk-banner-vignette');
+    var resizeNote  = gid('pk-banner-resize-notice');
+    var errorEl     = gid('pk-banner-error');
+    var stepSelect  = gid('pk-banner-step-select');
+    var stepPosition  = gid('pk-banner-step-position');
+    var stepUploading = gid('pk-banner-step-uploading');
+    var stepSuccess = gid('pk-banner-step-success');
+    var saveCfgBtn  = gid('pk-banner-save-config-btn');
+    var removeBtn   = gid('pk-banner-remove-btn');
+    var adjustBtn   = gid('pk-banner-adjust-btn');
+    var closeBtn    = gid('pk-banner-close-btn');
+    var posCanvas       = gid('pk-banner-position-canvas');
+    var posBackBtn      = gid('pk-banner-position-back-btn');
+    var posConfirmBtn   = gid('pk-banner-position-confirm-btn');
+    var posHintText     = gid('pk-banner-position-hint-text');
+    var posErrorEl      = gid('pk-banner-position-error');
+    if (!overlay || !fileInput) return;
+
+    function showStep(active) {
+        [stepSelect, stepPosition, stepUploading, stepSuccess].forEach(function(el) {
+            if (el) el.style.display = (el === active) ? '' : 'none';
+        });
+    }
+    function showError(msg) { if (errorEl) { errorEl.textContent = msg; errorEl.style.display = ''; } }
+    function clearError()   { if (errorEl) { errorEl.style.display = 'none'; errorEl.textContent = ''; } }
+
+
+    if (closeBtn) closeBtn.addEventListener('click', pkCloseBannerModal);
+    overlay.addEventListener('click', function(e) { if (e.target === overlay) pkCloseBannerModal(); });
+    document.addEventListener('keydown', function(e) {
+        if ((e.key === 'Escape' || e.keyCode === 27) && overlay.classList.contains('pk-open')) pkCloseBannerModal();
+    });
+
+    function postConfigWithOffsets(offX, offY, cb) {
+        var fd = new FormData();
+        fd.append('ShowLogo', showLogoCb && showLogoCb.checked ? '1' : '0');
+        fd.append('Vignette', vignetteCb && vignetteCb.checked ? '1' : '0');
+        fd.append('OffsetX', String(offX));
+        fd.append('OffsetY', String(offY));
+        fetch(CONFIG_URL, { method: 'POST', body: fd })
+            .then(function(r) {
+                if (!r.ok) throw new Error('HTTP ' + r.status);
+                return r.json();
+            })
+            .then(function(result) {
+                cb(!!(result && result.status === 0), result && result.error);
+            })
+            .catch(function() { cb(false, 'Request failed.'); });
+    }
+
+    if (saveCfgBtn) saveCfgBtn.addEventListener('click', function() {
+        clearError();
+        saveCfgBtn.disabled = true;
+        postConfigWithOffsets(
+            (typeof PkBannerConfig.bannerOffsetX === 'number') ? PkBannerConfig.bannerOffsetX : 50,
+            (typeof PkBannerConfig.bannerOffsetY === 'number') ? PkBannerConfig.bannerOffsetY : 50,
+            function(ok, err) {
+                if (ok) {
+                    showStep(stepSuccess);
+                    setTimeout(function() { window.location.reload(); }, 900);
+                } else {
+                    saveCfgBtn.disabled = false;
+                    showError(err || 'Save failed.');
+                }
+            }
+        );
+    });
+
+    // "Adjust Image Framing" loads the saved banner (now stored uncropped)
+    // back into the position tool with the current offsets pre-applied so
+    // the user can re-frame without re-uploading. On confirm we send only
+    // the offsets via /config — no image bytes go over the wire.
+    if (adjustBtn) adjustBtn.addEventListener('click', function() {
+        var url = PkBannerConfig.bannerUrl;
+        if (!url) { showError('No banner image to adjust.'); return; }
+        clearError();
+        adjustBtn.disabled = true;
+        fetch(url, { cache: 'no-store' })
+            .then(function(r) {
+                if (!r.ok) throw new Error('HTTP ' + r.status);
+                return r.blob();
+            })
+            .then(function(blob) {
+                adjustBtn.disabled = false;
+                var isPng = (blob.type === 'image/png') || /\.png(\?|$)/i.test(url);
+                if (resizeNote) resizeNote.textContent = '';
+                loadIntoPositionStep(blob, isPng, {
+                    fromAdjust: true,
+                    startPct: {
+                        x: (typeof PkBannerConfig.bannerOffsetX === 'number') ? PkBannerConfig.bannerOffsetX : 50,
+                        y: (typeof PkBannerConfig.bannerOffsetY === 'number') ? PkBannerConfig.bannerOffsetY : 50
+                    }
+                });
+            })
+            .catch(function(err) {
+                adjustBtn.disabled = false;
+                showError('Could not load current banner: ' + err.message);
+            });
+    });
+
+    if (removeBtn) removeBtn.addEventListener('click', function() {
+        bannerConfirm('Remove banner', 'Remove the banner image? This cannot be undone.', function() {
+            removeBtn.disabled = true;
+            fetch(REMOVE_URL, { method: 'POST' })
+                .then(function(r) {
+                    if (!r.ok) throw new Error('HTTP ' + r.status);
+                    return r.json();
+                })
+                .then(function(result) {
+                    if (result && result.status === 0) {
+                        showStep(stepSuccess);
+                        setTimeout(function() { window.location.reload(); }, 900);
+                    } else {
+                        removeBtn.disabled = false;
+                        showError((result && result.error) || 'Remove failed.');
+                    }
+                })
+                .catch(function() { removeBtn.disabled = false; showError('Request failed.'); });
+        });
+    });
+
+    function doUpload(blob, isPng, offX, offY) {
+        showStep(stepUploading);
+        var fd = new FormData();
+        var name = isPng ? 'banner.png' : 'banner.jpg';
+        // Force the MIME on resized blobs so the server's whitelist matches.
+        if (blob && !blob.type) {
+            try { blob = new Blob([blob], { type: isPng ? 'image/png' : 'image/jpeg' }); } catch (e) {}
+        }
+        fd.append('Banner', blob, name);
+        fd.append('ShowLogo', showLogoCb && showLogoCb.checked ? '1' : '0');
+        fd.append('Vignette', vignetteCb && vignetteCb.checked ? '1' : '0');
+        fd.append('OffsetX', String(typeof offX === 'number' ? offX : 50));
+        fd.append('OffsetY', String(typeof offY === 'number' ? offY : 50));
+        fetch(UPLOAD_URL, { method: 'POST', body: fd })
+            .then(function(r) {
+                if (!r.ok) {
+                    var msg = (r.status === 413) ? 'File too large (server limit).' : 'Upload failed (HTTP ' + r.status + ').';
+                    throw new Error(msg);
+                }
+                return r.json();
+            })
+            .then(function(result) {
+                if (result && result.status === 0) {
+                    showStep(stepSuccess);
+                    setTimeout(function() { window.location.reload(); }, 1200);
+                } else {
+                    showStep(stepSelect);
+                    if (posConfirmBtn) posConfirmBtn.disabled = false;
+                    showError((result && result.error) || 'Upload failed.');
+                }
+            })
+            .catch(function(err) {
+                showStep(stepSelect);
+                if (posConfirmBtn) posConfirmBtn.disabled = false;
+                showError('Upload failed: ' + err.message);
+            });
+    }
+
+    // ---- Position step ----
+    // Source image is saved uncropped server-side; the framing is stored as
+    // background-position percentages (0–100 on each axis). posState.pct
+    // holds the current percentages; the canvas draws the image at cover-fit
+    // scale with the same crop semantics that CSS background-position will
+    // apply on display, so the position step is WYSIWYG.
+    //
+    // `sourceBlob` is the original file we will upload. `fromAdjust` flags
+    // the case where we loaded the existing banner from the server — on
+    // commit we send only the offsets via /config (no re-upload).
+    var posState = {
+        img: null, isPng: false,
+        sourceBlob: null, fromAdjust: false,
+        scale: 1, pct: { x: 50, y: 50 },
+        dragging: false
+    };
+
+    // Translate offset percentage → pixel position of image on the TARGET frame.
+    // pct=0   → image's 0%  point aligned with frame's 0%  point (left/top)
+    // pct=100 → image's 100% point aligned with frame's 100% point (right/bottom)
+    // CSS background-position uses the same convention.
+    function pctToPx() {
+        var img = posState.img;
+        var scaledW = img.width  * posState.scale;
+        var scaledH = img.height * posState.scale;
+        var overflowX = scaledW - TARGET_W; // ≥0
+        var overflowY = scaledH - TARGET_H; // ≥0
+        return {
+            x: -overflowX * (posState.pct.x / 100),
+            y: -overflowY * (posState.pct.y / 100),
+            overflowX: overflowX, overflowY: overflowY,
+            scaledW: scaledW, scaledH: scaledH
+        };
+    }
+    function clampPct() {
+        if (posState.pct.x < 0) posState.pct.x = 0;
+        if (posState.pct.x > 100) posState.pct.x = 100;
+        if (posState.pct.y < 0) posState.pct.y = 0;
+        if (posState.pct.y > 100) posState.pct.y = 100;
+    }
+
+    function drawPosition() {
+        if (!posCanvas || !posState.img) return;
+        var ctx = posCanvas.getContext('2d');
+        ctx.fillStyle = '#1a202c';
+        ctx.fillRect(0, 0, posCanvas.width, posCanvas.height);
+        var p = pctToPx();
+        ctx.drawImage(
+            posState.img,
+            Math.round(p.x), Math.round(p.y),
+            Math.round(p.scaledW), Math.round(p.scaledH)
+        );
+    }
+
+    function applyHintForOverflow() {
+        if (!posHintText) return;
+        var p = pctToPx();
+        if (p.overflowX < 1 && p.overflowY < 1) {
+            posHintText.textContent = 'Image already fits — nothing to re-frame.';
+        } else if (p.overflowX > p.overflowY) {
+            posHintText.textContent = 'Drag left or right to choose what shows.';
+        } else {
+            posHintText.textContent = 'Drag up or down to choose what shows.';
+        }
+    }
+
+    // `opts.fromAdjust` → don't re-upload, just save offsets.
+    // `opts.startPct`   → initial percentages (used when re-loading the saved
+    //                      banner so the canvas reflects the current framing).
+    function loadIntoPositionStep(file, isPng, opts) {
+        opts = opts || {};
+        var url = URL.createObjectURL(file);
+        var img = new Image();
+        img.onload = function() {
+            URL.revokeObjectURL(url);
+            posState.img        = img;
+            posState.isPng      = isPng;
+            posState.sourceBlob = file;
+            posState.fromAdjust = !!opts.fromAdjust;
+            // Cover-fit: scale so the image fully covers the target frame.
+            var targetAspect = TARGET_W / TARGET_H;
+            var imgAspect    = img.width / img.height;
+            posState.scale = (imgAspect > targetAspect)
+                ? (TARGET_H / img.height)   // wider than target → scale by height
+                : (TARGET_W / img.width);   // taller than target → scale by width
+            posState.pct.x = (opts.startPct && typeof opts.startPct.x === 'number') ? opts.startPct.x : 50;
+            posState.pct.y = (opts.startPct && typeof opts.startPct.y === 'number') ? opts.startPct.y : 50;
+            clampPct();
+            applyHintForOverflow();
+            drawPosition();
+            showStep(stepPosition);
+        };
+        img.onerror = function() {
+            URL.revokeObjectURL(url);
+            showError('Could not load image. Please try a different file.');
+        };
+        img.src = url;
+    }
+
+    function bindPositionDrag() {
+        if (!posCanvas) return;
+        var rect, startClient, startPct;
+        function onDown(e) {
+            if (!posState.img) return;
+            e.preventDefault();
+            rect = posCanvas.getBoundingClientRect();
+            var p = e.touches ? e.touches[0] : e;
+            startClient = { x: p.clientX, y: p.clientY };
+            startPct    = { x: posState.pct.x, y: posState.pct.y };
+            posState.dragging = true;
+        }
+        function onMove(e) {
+            if (!posState.dragging) return;
+            e.preventDefault();
+            var p = e.touches ? e.touches[0] : e;
+            // Map screen px delta → target px delta → percentage delta.
+            // Sign flip: dragging the image to the RIGHT means showing more
+            // of the LEFT side, which is pct.x → 0.
+            var info = pctToPx();
+            var dxScreenToTarget = TARGET_W / rect.width;
+            var dyScreenToTarget = TARGET_H / rect.height;
+            var dxTarget = (p.clientX - startClient.x) * dxScreenToTarget;
+            var dyTarget = (p.clientY - startClient.y) * dyScreenToTarget;
+            if (info.overflowX > 0) posState.pct.x = startPct.x - (dxTarget / info.overflowX) * 100;
+            if (info.overflowY > 0) posState.pct.y = startPct.y - (dyTarget / info.overflowY) * 100;
+            clampPct();
+            drawPosition();
+        }
+        function onUp() { posState.dragging = false; }
+        posCanvas.addEventListener('mousedown',  onDown);
+        posCanvas.addEventListener('touchstart', onDown, { passive: false });
+        window.addEventListener('mousemove', onMove);
+        window.addEventListener('touchmove', onMove, { passive: false });
+        window.addEventListener('mouseup',   onUp);
+        window.addEventListener('touchend',  onUp);
+    }
+    bindPositionDrag();
+
+    function showPosError(msg) { if (posErrorEl) { posErrorEl.textContent = msg; posErrorEl.style.display = ''; } }
+    function clearPosError()   { if (posErrorEl) { posErrorEl.style.display = 'none'; posErrorEl.textContent = ''; } }
+
+    if (posBackBtn) posBackBtn.addEventListener('click', function() {
+        clearPosError();
+        if (fileInput) fileInput.value = '';
+        if (resizeNote) resizeNote.textContent = '';
+        showStep(stepSelect);
+    });
+
+    if (posConfirmBtn) posConfirmBtn.addEventListener('click', function() {
+        if (!posState.img) return;
+        clearPosError();
+        posConfirmBtn.disabled = true;
+        var offX = Math.round(posState.pct.x);
+        var offY = Math.round(posState.pct.y);
+        // From Adjust: image unchanged, just persist new offsets + toggles.
+        if (posState.fromAdjust) {
+            showStep(stepUploading);
+            postConfigWithOffsets(offX, offY, function(ok, err) {
+                if (ok) {
+                    showStep(stepSuccess);
+                    setTimeout(function() { window.location.reload(); }, 900);
+                } else {
+                    showStep(stepPosition);
+                    posConfirmBtn.disabled = false;
+                    showPosError(err || 'Save failed.');
+                }
+            });
+            return;
+        }
+        // Fresh upload path: send the source blob untouched along with the
+        // chosen offsets. Server stores the file as-is (no re-encode here);
+        // resizeImageToLimit will downscale only if it exceeds 1 MB.
+        var blob = posState.sourceBlob;
+        var isPng = posState.isPng;
+        function send(b) { doUpload(b, isPng, offX, offY); }
+        if (blob.size > BANNER_BYTE_LIMIT) {
+            if (resizeNote) resizeNote.textContent = 'Resizing…';
+            resizeImageToLimit(blob, BANNER_BYTE_LIMIT, send, function(err) {
+                posConfirmBtn.disabled = false;
+                showPosError(err);
+            }, isPng);
+        } else {
+            send(blob);
+        }
+    });
+
+    fileInput.addEventListener('change', function() {
+        var file = this.files && this.files[0];
+        if (!file) return;
+        var ext = (file.name.split('.').pop() || '').toLowerCase();
+        if (['jpg','jpeg','png'].indexOf(ext) < 0) {
+            showError('Invalid file type. Please use JPG or PNG.');
+            this.value = '';
+            return;
+        }
+        clearError();
+        clearPosError();
+        var isPng = (file.type === 'image/png' || ext === 'png');
+        loadIntoPositionStep(file, isPng);
+    });
+})();
+
+
+// ── Kingdom banner ─────────────────────────────────── //
+(function() {
+    if (typeof KnBannerConfig === 'undefined' || !KnBannerConfig.canManage) return;
+
+    // Hoisted to be safe even if later setup throws.
+    window.knOpenBannerModal = function() {
+        if (!overlay) return;
+        if (fileInput) fileInput.value = '';
+        if (resizeNote) resizeNote.textContent = '';
+        clearError();
+        // I6 fix: refresh modal title based on current bannerUrl state
+        var titleEl = document.getElementById('kn-banner-modal-title');
+        if (titleEl) {
+            titleEl.innerHTML = '<i class="fas fa-image" style="margin-right:8px"></i>' +
+                (KnBannerConfig.bannerUrl ? 'Update Banner Image' : 'Add Banner Image');
+        }
+        // Reset toggles to current persisted config
+        if (showLogoCb) showLogoCb.checked = !!KnBannerConfig.bannerShowLogo;
+        if (vignetteCb) vignetteCb.checked = !!KnBannerConfig.bannerVignette;
+        showStep(stepSelect);
+        overlay.classList.add('kn-open');
+        document.body.style.overflow = 'hidden';
+    };
+    window.knCloseBannerModal = function() {
+        if (!overlay) return;
+        overlay.classList.remove('kn-open');
+        document.body.style.overflow = '';
+    };
+
+    var BANNER_BYTE_LIMIT = 1024 * 1024; // 1 MB
+    var UPLOAD_URL = KnBannerConfig.uir + 'KingdomAjax/banner/' + KnBannerConfig.entityId + '/update';
+    var REMOVE_URL = KnBannerConfig.uir + 'KingdomAjax/banner/' + KnBannerConfig.entityId + '/remove';
+    var CONFIG_URL = KnBannerConfig.uir + 'KingdomAjax/banner/' + KnBannerConfig.entityId + '/config';
+
+    function gid(id) { return document.getElementById(id); }
+
+    var TARGET_W = 1800, TARGET_H = 240;
+
+    var overlay     = gid('kn-banner-overlay');
+    var fileInput   = gid('kn-banner-file-input');
+    var showLogoCb  = gid('kn-banner-show-logo');
+    var vignetteCb  = gid('kn-banner-vignette');
+    var resizeNote  = gid('kn-banner-resize-notice');
+    var errorEl     = gid('kn-banner-error');
+    var stepSelect  = gid('kn-banner-step-select');
+    var stepPosition  = gid('kn-banner-step-position');
+    var stepUploading = gid('kn-banner-step-uploading');
+    var stepSuccess = gid('kn-banner-step-success');
+    var saveCfgBtn  = gid('kn-banner-save-config-btn');
+    var removeBtn   = gid('kn-banner-remove-btn');
+    var adjustBtn   = gid('kn-banner-adjust-btn');
+    var closeBtn    = gid('kn-banner-close-btn');
+    var posCanvas       = gid('kn-banner-position-canvas');
+    var posBackBtn      = gid('kn-banner-position-back-btn');
+    var posConfirmBtn   = gid('kn-banner-position-confirm-btn');
+    var posHintText     = gid('kn-banner-position-hint-text');
+    var posErrorEl      = gid('kn-banner-position-error');
+    if (!overlay || !fileInput) return;
+
+    function showStep(active) {
+        [stepSelect, stepPosition, stepUploading, stepSuccess].forEach(function(el) {
+            if (el) el.style.display = (el === active) ? '' : 'none';
+        });
+    }
+    function showError(msg) { if (errorEl) { errorEl.textContent = msg; errorEl.style.display = ''; } }
+    function clearError()   { if (errorEl) { errorEl.style.display = 'none'; errorEl.textContent = ''; } }
+
+
+    if (closeBtn) closeBtn.addEventListener('click', knCloseBannerModal);
+    overlay.addEventListener('click', function(e) { if (e.target === overlay) knCloseBannerModal(); });
+    document.addEventListener('keydown', function(e) {
+        if ((e.key === 'Escape' || e.keyCode === 27) && overlay.classList.contains('kn-open')) knCloseBannerModal();
+    });
+
+    function postConfigWithOffsets(offX, offY, cb) {
+        var fd = new FormData();
+        fd.append('ShowLogo', showLogoCb && showLogoCb.checked ? '1' : '0');
+        fd.append('Vignette', vignetteCb && vignetteCb.checked ? '1' : '0');
+        fd.append('OffsetX', String(offX));
+        fd.append('OffsetY', String(offY));
+        fetch(CONFIG_URL, { method: 'POST', body: fd })
+            .then(function(r) {
+                if (!r.ok) throw new Error('HTTP ' + r.status);
+                return r.json();
+            })
+            .then(function(result) {
+                cb(!!(result && result.status === 0), result && result.error);
+            })
+            .catch(function() { cb(false, 'Request failed.'); });
+    }
+
+    if (saveCfgBtn) saveCfgBtn.addEventListener('click', function() {
+        clearError();
+        saveCfgBtn.disabled = true;
+        postConfigWithOffsets(
+            (typeof KnBannerConfig.bannerOffsetX === 'number') ? KnBannerConfig.bannerOffsetX : 50,
+            (typeof KnBannerConfig.bannerOffsetY === 'number') ? KnBannerConfig.bannerOffsetY : 50,
+            function(ok, err) {
+                if (ok) {
+                    showStep(stepSuccess);
+                    setTimeout(function() { window.location.reload(); }, 900);
+                } else {
+                    saveCfgBtn.disabled = false;
+                    showError(err || 'Save failed.');
+                }
+            }
+        );
+    });
+
+    // "Adjust Image Framing" loads the saved banner (now stored uncropped)
+    // back into the position tool with the current offsets pre-applied so
+    // the user can re-frame without re-uploading. On confirm we send only
+    // the offsets via /config — no image bytes go over the wire.
+    if (adjustBtn) adjustBtn.addEventListener('click', function() {
+        var url = KnBannerConfig.bannerUrl;
+        if (!url) { showError('No banner image to adjust.'); return; }
+        clearError();
+        adjustBtn.disabled = true;
+        fetch(url, { cache: 'no-store' })
+            .then(function(r) {
+                if (!r.ok) throw new Error('HTTP ' + r.status);
+                return r.blob();
+            })
+            .then(function(blob) {
+                adjustBtn.disabled = false;
+                var isPng = (blob.type === 'image/png') || /\.png(\?|$)/i.test(url);
+                if (resizeNote) resizeNote.textContent = '';
+                loadIntoPositionStep(blob, isPng, {
+                    fromAdjust: true,
+                    startPct: {
+                        x: (typeof KnBannerConfig.bannerOffsetX === 'number') ? KnBannerConfig.bannerOffsetX : 50,
+                        y: (typeof KnBannerConfig.bannerOffsetY === 'number') ? KnBannerConfig.bannerOffsetY : 50
+                    }
+                });
+            })
+            .catch(function(err) {
+                adjustBtn.disabled = false;
+                showError('Could not load current banner: ' + err.message);
+            });
+    });
+
+    if (removeBtn) removeBtn.addEventListener('click', function() {
+        bannerConfirm('Remove banner', 'Remove the banner image? This cannot be undone.', function() {
+            removeBtn.disabled = true;
+            fetch(REMOVE_URL, { method: 'POST' })
+                .then(function(r) {
+                    if (!r.ok) throw new Error('HTTP ' + r.status);
+                    return r.json();
+                })
+                .then(function(result) {
+                    if (result && result.status === 0) {
+                        showStep(stepSuccess);
+                        setTimeout(function() { window.location.reload(); }, 900);
+                    } else {
+                        removeBtn.disabled = false;
+                        showError((result && result.error) || 'Remove failed.');
+                    }
+                })
+                .catch(function() { removeBtn.disabled = false; showError('Request failed.'); });
+        });
+    });
+
+    function doUpload(blob, isPng, offX, offY) {
+        showStep(stepUploading);
+        var fd = new FormData();
+        var name = isPng ? 'banner.png' : 'banner.jpg';
+        // Force the MIME on resized blobs so the server's whitelist matches.
+        if (blob && !blob.type) {
+            try { blob = new Blob([blob], { type: isPng ? 'image/png' : 'image/jpeg' }); } catch (e) {}
+        }
+        fd.append('Banner', blob, name);
+        fd.append('ShowLogo', showLogoCb && showLogoCb.checked ? '1' : '0');
+        fd.append('Vignette', vignetteCb && vignetteCb.checked ? '1' : '0');
+        fd.append('OffsetX', String(typeof offX === 'number' ? offX : 50));
+        fd.append('OffsetY', String(typeof offY === 'number' ? offY : 50));
+        fetch(UPLOAD_URL, { method: 'POST', body: fd })
+            .then(function(r) {
+                if (!r.ok) {
+                    var msg = (r.status === 413) ? 'File too large (server limit).' : 'Upload failed (HTTP ' + r.status + ').';
+                    throw new Error(msg);
+                }
+                return r.json();
+            })
+            .then(function(result) {
+                if (result && result.status === 0) {
+                    showStep(stepSuccess);
+                    setTimeout(function() { window.location.reload(); }, 1200);
+                } else {
+                    showStep(stepSelect);
+                    if (posConfirmBtn) posConfirmBtn.disabled = false;
+                    showError((result && result.error) || 'Upload failed.');
+                }
+            })
+            .catch(function(err) {
+                showStep(stepSelect);
+                if (posConfirmBtn) posConfirmBtn.disabled = false;
+                showError('Upload failed: ' + err.message);
+            });
+    }
+
+    // ---- Position step ----
+    // Source image is saved uncropped server-side; the framing is stored as
+    // background-position percentages (0–100 on each axis). posState.pct
+    // holds the current percentages; the canvas draws the image at cover-fit
+    // scale with the same crop semantics that CSS background-position will
+    // apply on display, so the position step is WYSIWYG.
+    //
+    // `sourceBlob` is the original file we will upload. `fromAdjust` flags
+    // the case where we loaded the existing banner from the server — on
+    // commit we send only the offsets via /config (no re-upload).
+    var posState = {
+        img: null, isPng: false,
+        sourceBlob: null, fromAdjust: false,
+        scale: 1, pct: { x: 50, y: 50 },
+        dragging: false
+    };
+
+    // Translate offset percentage → pixel position of image on the TARGET frame.
+    // pct=0   → image's 0%  point aligned with frame's 0%  point (left/top)
+    // pct=100 → image's 100% point aligned with frame's 100% point (right/bottom)
+    // CSS background-position uses the same convention.
+    function pctToPx() {
+        var img = posState.img;
+        var scaledW = img.width  * posState.scale;
+        var scaledH = img.height * posState.scale;
+        var overflowX = scaledW - TARGET_W; // ≥0
+        var overflowY = scaledH - TARGET_H; // ≥0
+        return {
+            x: -overflowX * (posState.pct.x / 100),
+            y: -overflowY * (posState.pct.y / 100),
+            overflowX: overflowX, overflowY: overflowY,
+            scaledW: scaledW, scaledH: scaledH
+        };
+    }
+    function clampPct() {
+        if (posState.pct.x < 0) posState.pct.x = 0;
+        if (posState.pct.x > 100) posState.pct.x = 100;
+        if (posState.pct.y < 0) posState.pct.y = 0;
+        if (posState.pct.y > 100) posState.pct.y = 100;
+    }
+
+    function drawPosition() {
+        if (!posCanvas || !posState.img) return;
+        var ctx = posCanvas.getContext('2d');
+        ctx.fillStyle = '#1a202c';
+        ctx.fillRect(0, 0, posCanvas.width, posCanvas.height);
+        var p = pctToPx();
+        ctx.drawImage(
+            posState.img,
+            Math.round(p.x), Math.round(p.y),
+            Math.round(p.scaledW), Math.round(p.scaledH)
+        );
+    }
+
+    function applyHintForOverflow() {
+        if (!posHintText) return;
+        var p = pctToPx();
+        if (p.overflowX < 1 && p.overflowY < 1) {
+            posHintText.textContent = 'Image already fits — nothing to re-frame.';
+        } else if (p.overflowX > p.overflowY) {
+            posHintText.textContent = 'Drag left or right to choose what shows.';
+        } else {
+            posHintText.textContent = 'Drag up or down to choose what shows.';
+        }
+    }
+
+    // `opts.fromAdjust` → don't re-upload, just save offsets.
+    // `opts.startPct`   → initial percentages (used when re-loading the saved
+    //                      banner so the canvas reflects the current framing).
+    function loadIntoPositionStep(file, isPng, opts) {
+        opts = opts || {};
+        var url = URL.createObjectURL(file);
+        var img = new Image();
+        img.onload = function() {
+            URL.revokeObjectURL(url);
+            posState.img        = img;
+            posState.isPng      = isPng;
+            posState.sourceBlob = file;
+            posState.fromAdjust = !!opts.fromAdjust;
+            // Cover-fit: scale so the image fully covers the target frame.
+            var targetAspect = TARGET_W / TARGET_H;
+            var imgAspect    = img.width / img.height;
+            posState.scale = (imgAspect > targetAspect)
+                ? (TARGET_H / img.height)   // wider than target → scale by height
+                : (TARGET_W / img.width);   // taller than target → scale by width
+            posState.pct.x = (opts.startPct && typeof opts.startPct.x === 'number') ? opts.startPct.x : 50;
+            posState.pct.y = (opts.startPct && typeof opts.startPct.y === 'number') ? opts.startPct.y : 50;
+            clampPct();
+            applyHintForOverflow();
+            drawPosition();
+            showStep(stepPosition);
+        };
+        img.onerror = function() {
+            URL.revokeObjectURL(url);
+            showError('Could not load image. Please try a different file.');
+        };
+        img.src = url;
+    }
+
+    function bindPositionDrag() {
+        if (!posCanvas) return;
+        var rect, startClient, startPct;
+        function onDown(e) {
+            if (!posState.img) return;
+            e.preventDefault();
+            rect = posCanvas.getBoundingClientRect();
+            var p = e.touches ? e.touches[0] : e;
+            startClient = { x: p.clientX, y: p.clientY };
+            startPct    = { x: posState.pct.x, y: posState.pct.y };
+            posState.dragging = true;
+        }
+        function onMove(e) {
+            if (!posState.dragging) return;
+            e.preventDefault();
+            var p = e.touches ? e.touches[0] : e;
+            // Map screen px delta → target px delta → percentage delta.
+            // Sign flip: dragging the image to the RIGHT means showing more
+            // of the LEFT side, which is pct.x → 0.
+            var info = pctToPx();
+            var dxScreenToTarget = TARGET_W / rect.width;
+            var dyScreenToTarget = TARGET_H / rect.height;
+            var dxTarget = (p.clientX - startClient.x) * dxScreenToTarget;
+            var dyTarget = (p.clientY - startClient.y) * dyScreenToTarget;
+            if (info.overflowX > 0) posState.pct.x = startPct.x - (dxTarget / info.overflowX) * 100;
+            if (info.overflowY > 0) posState.pct.y = startPct.y - (dyTarget / info.overflowY) * 100;
+            clampPct();
+            drawPosition();
+        }
+        function onUp() { posState.dragging = false; }
+        posCanvas.addEventListener('mousedown',  onDown);
+        posCanvas.addEventListener('touchstart', onDown, { passive: false });
+        window.addEventListener('mousemove', onMove);
+        window.addEventListener('touchmove', onMove, { passive: false });
+        window.addEventListener('mouseup',   onUp);
+        window.addEventListener('touchend',  onUp);
+    }
+    bindPositionDrag();
+
+    function showPosError(msg) { if (posErrorEl) { posErrorEl.textContent = msg; posErrorEl.style.display = ''; } }
+    function clearPosError()   { if (posErrorEl) { posErrorEl.style.display = 'none'; posErrorEl.textContent = ''; } }
+
+    if (posBackBtn) posBackBtn.addEventListener('click', function() {
+        clearPosError();
+        if (fileInput) fileInput.value = '';
+        if (resizeNote) resizeNote.textContent = '';
+        showStep(stepSelect);
+    });
+
+    if (posConfirmBtn) posConfirmBtn.addEventListener('click', function() {
+        if (!posState.img) return;
+        clearPosError();
+        posConfirmBtn.disabled = true;
+        var offX = Math.round(posState.pct.x);
+        var offY = Math.round(posState.pct.y);
+        // From Adjust: image unchanged, just persist new offsets + toggles.
+        if (posState.fromAdjust) {
+            showStep(stepUploading);
+            postConfigWithOffsets(offX, offY, function(ok, err) {
+                if (ok) {
+                    showStep(stepSuccess);
+                    setTimeout(function() { window.location.reload(); }, 900);
+                } else {
+                    showStep(stepPosition);
+                    posConfirmBtn.disabled = false;
+                    showPosError(err || 'Save failed.');
+                }
+            });
+            return;
+        }
+        // Fresh upload path: send the source blob untouched along with the
+        // chosen offsets. Server stores the file as-is (no re-encode here);
+        // resizeImageToLimit will downscale only if it exceeds 1 MB.
+        var blob = posState.sourceBlob;
+        var isPng = posState.isPng;
+        function send(b) { doUpload(b, isPng, offX, offY); }
+        if (blob.size > BANNER_BYTE_LIMIT) {
+            if (resizeNote) resizeNote.textContent = 'Resizing…';
+            resizeImageToLimit(blob, BANNER_BYTE_LIMIT, send, function(err) {
+                posConfirmBtn.disabled = false;
+                showPosError(err);
+            }, isPng);
+        } else {
+            send(blob);
+        }
+    });
+
+    fileInput.addEventListener('change', function() {
+        var file = this.files && this.files[0];
+        if (!file) return;
+        var ext = (file.name.split('.').pop() || '').toLowerCase();
+        if (['jpg','jpeg','png'].indexOf(ext) < 0) {
+            showError('Invalid file type. Please use JPG or PNG.');
+            this.value = '';
+            return;
+        }
+        clearError();
+        clearPosError();
+        var isPng = (file.type === 'image/png' || ext === 'png');
+        loadIntoPositionStep(file, isPng);
+    });
+})();
+
+
+// ── Player banner ─────────────────────────────────── //
+(function() {
+    if (typeof PnBannerConfig === 'undefined' || !PnBannerConfig.canManage) return;
+
+    // Hoisted to be safe even if later setup throws.
+    window.pnOpenBannerModal = function() {
+        if (!overlay) return;
+        if (fileInput) fileInput.value = '';
+        if (resizeNote) resizeNote.textContent = '';
+        clearError();
+        // I6 fix: refresh modal title based on current bannerUrl state
+        var titleEl = document.getElementById('pn-banner-modal-title');
+        if (titleEl) {
+            titleEl.innerHTML = '<i class="fas fa-image" style="margin-right:8px"></i>' +
+                (PnBannerConfig.bannerUrl ? 'Update Banner Image' : 'Add Banner Image');
+        }
+        // Reset toggles to current persisted config
+        if (showLogoCb) showLogoCb.checked = !!PnBannerConfig.bannerShowLogo;
+        if (vignetteCb) vignetteCb.checked = !!PnBannerConfig.bannerVignette;
+        showStep(stepSelect);
+        overlay.classList.add('pn-open');
+        document.body.style.overflow = 'hidden';
+    };
+    window.pnCloseBannerModal = function() {
+        if (!overlay) return;
+        overlay.classList.remove('pn-open');
+        document.body.style.overflow = '';
+    };
+
+    var BANNER_BYTE_LIMIT = 1024 * 1024; // 1 MB
+    var UPLOAD_URL = PnBannerConfig.uir + 'PlayerAjax/banner/' + PnBannerConfig.entityId + '/update';
+    var REMOVE_URL = PnBannerConfig.uir + 'PlayerAjax/banner/' + PnBannerConfig.entityId + '/remove';
+    var CONFIG_URL = PnBannerConfig.uir + 'PlayerAjax/banner/' + PnBannerConfig.entityId + '/config';
+
+    function gid(id) { return document.getElementById(id); }
+
+    var TARGET_W = 1800, TARGET_H = 240;
+
+    var overlay     = gid('pn-banner-overlay');
+    var fileInput   = gid('pn-banner-file-input');
+    var showLogoCb  = gid('pn-banner-show-logo');
+    var vignetteCb  = gid('pn-banner-vignette');
+    var resizeNote  = gid('pn-banner-resize-notice');
+    var errorEl     = gid('pn-banner-error');
+    var stepSelect  = gid('pn-banner-step-select');
+    var stepPosition  = gid('pn-banner-step-position');
+    var stepUploading = gid('pn-banner-step-uploading');
+    var stepSuccess = gid('pn-banner-step-success');
+    var saveCfgBtn  = gid('pn-banner-save-config-btn');
+    var removeBtn   = gid('pn-banner-remove-btn');
+    var adjustBtn   = gid('pn-banner-adjust-btn');
+    var closeBtn    = gid('pn-banner-close-btn');
+    var posCanvas       = gid('pn-banner-position-canvas');
+    var posBackBtn      = gid('pn-banner-position-back-btn');
+    var posConfirmBtn   = gid('pn-banner-position-confirm-btn');
+    var posHintText     = gid('pn-banner-position-hint-text');
+    var posErrorEl      = gid('pn-banner-position-error');
+    if (!overlay || !fileInput) return;
+
+    function showStep(active) {
+        [stepSelect, stepPosition, stepUploading, stepSuccess].forEach(function(el) {
+            if (el) el.style.display = (el === active) ? '' : 'none';
+        });
+    }
+    function showError(msg) { if (errorEl) { errorEl.textContent = msg; errorEl.style.display = ''; } }
+    function clearError()   { if (errorEl) { errorEl.style.display = 'none'; errorEl.textContent = ''; } }
+
+
+    if (closeBtn) closeBtn.addEventListener('click', pnCloseBannerModal);
+    overlay.addEventListener('click', function(e) { if (e.target === overlay) pnCloseBannerModal(); });
+    document.addEventListener('keydown', function(e) {
+        if ((e.key === 'Escape' || e.keyCode === 27) && overlay.classList.contains('pn-open')) pnCloseBannerModal();
+    });
+
+    function postConfigWithOffsets(offX, offY, cb) {
+        var fd = new FormData();
+        fd.append('ShowLogo', showLogoCb && showLogoCb.checked ? '1' : '0');
+        fd.append('Vignette', vignetteCb && vignetteCb.checked ? '1' : '0');
+        fd.append('OffsetX', String(offX));
+        fd.append('OffsetY', String(offY));
+        fetch(CONFIG_URL, { method: 'POST', body: fd })
+            .then(function(r) {
+                if (!r.ok) throw new Error('HTTP ' + r.status);
+                return r.json();
+            })
+            .then(function(result) {
+                cb(!!(result && result.status === 0), result && result.error);
+            })
+            .catch(function() { cb(false, 'Request failed.'); });
+    }
+
+    if (saveCfgBtn) saveCfgBtn.addEventListener('click', function() {
+        clearError();
+        saveCfgBtn.disabled = true;
+        // If the user has loaded an image into the position step (e.g. via
+        // "Adjust Image Framing"), use the live canvas offsets so partial
+        // re-framing isn't silently discarded in favor of stale persisted values.
+        var useLive = !!(posState && posState.img);
+        var offX = useLive
+            ? Math.round(posState.pct.x)
+            : ((typeof PnBannerConfig.bannerOffsetX === 'number') ? PnBannerConfig.bannerOffsetX : 50);
+        var offY = useLive
+            ? Math.round(posState.pct.y)
+            : ((typeof PnBannerConfig.bannerOffsetY === 'number') ? PnBannerConfig.bannerOffsetY : 50);
+        postConfigWithOffsets(offX, offY, function(ok, err) {
+            if (ok) {
+                showStep(stepSuccess);
+                setTimeout(function() { window.location.reload(); }, 900);
+            } else {
+                saveCfgBtn.disabled = false;
+                showError(err || 'Save failed.');
+            }
+        });
+    });
+
+    // "Adjust Image Framing" loads the saved banner (now stored uncropped)
+    // back into the position tool with the current offsets pre-applied so
+    // the user can re-frame without re-uploading. On confirm we send only
+    // the offsets via /config — no image bytes go over the wire.
+    if (adjustBtn) adjustBtn.addEventListener('click', function() {
+        var url = PnBannerConfig.bannerUrl;
+        if (!url) { showError('No banner image to adjust.'); return; }
+        clearError();
+        adjustBtn.disabled = true;
+        fetch(url, { cache: 'no-store' })
+            .then(function(r) {
+                if (!r.ok) throw new Error('HTTP ' + r.status);
+                return r.blob();
+            })
+            .then(function(blob) {
+                adjustBtn.disabled = false;
+                var isPng = (blob.type === 'image/png') || /\.png(\?|$)/i.test(url);
+                if (resizeNote) resizeNote.textContent = '';
+                loadIntoPositionStep(blob, isPng, {
+                    fromAdjust: true,
+                    startPct: {
+                        x: (typeof PnBannerConfig.bannerOffsetX === 'number') ? PnBannerConfig.bannerOffsetX : 50,
+                        y: (typeof PnBannerConfig.bannerOffsetY === 'number') ? PnBannerConfig.bannerOffsetY : 50
+                    }
+                });
+            })
+            .catch(function(err) {
+                adjustBtn.disabled = false;
+                showError('Could not load current banner: ' + err.message);
+            });
+    });
+
+    if (removeBtn) removeBtn.addEventListener('click', function() {
+        bannerConfirm('Remove banner', 'Remove the banner image? This cannot be undone.', function() {
+            removeBtn.disabled = true;
+            fetch(REMOVE_URL, { method: 'POST' })
+                .then(function(r) {
+                    if (!r.ok) throw new Error('HTTP ' + r.status);
+                    return r.json();
+                })
+                .then(function(result) {
+                    if (result && result.status === 0) {
+                        showStep(stepSuccess);
+                        setTimeout(function() { window.location.reload(); }, 900);
+                    } else {
+                        removeBtn.disabled = false;
+                        showError((result && result.error) || 'Remove failed.');
+                    }
+                })
+                .catch(function() { removeBtn.disabled = false; showError('Request failed.'); });
+        });
+    });
+
+    function doUpload(blob, isPng, offX, offY) {
+        showStep(stepUploading);
+        var fd = new FormData();
+        var name = isPng ? 'banner.png' : 'banner.jpg';
+        // Force the MIME on resized blobs so the server's whitelist matches.
+        if (blob && !blob.type) {
+            try { blob = new Blob([blob], { type: isPng ? 'image/png' : 'image/jpeg' }); } catch (e) {}
+        }
+        fd.append('Banner', blob, name);
+        fd.append('ShowLogo', showLogoCb && showLogoCb.checked ? '1' : '0');
+        fd.append('Vignette', vignetteCb && vignetteCb.checked ? '1' : '0');
+        fd.append('OffsetX', String(typeof offX === 'number' ? offX : 50));
+        fd.append('OffsetY', String(typeof offY === 'number' ? offY : 50));
+        fetch(UPLOAD_URL, { method: 'POST', body: fd })
+            .then(function(r) {
+                if (!r.ok) {
+                    var msg = (r.status === 413) ? 'File too large (server limit).' : 'Upload failed (HTTP ' + r.status + ').';
+                    throw new Error(msg);
+                }
+                return r.json();
+            })
+            .then(function(result) {
+                if (result && result.status === 0) {
+                    showStep(stepSuccess);
+                    setTimeout(function() { window.location.reload(); }, 1200);
+                } else {
+                    showStep(stepSelect);
+                    if (posConfirmBtn) posConfirmBtn.disabled = false;
+                    showError((result && result.error) || 'Upload failed.');
+                }
+            })
+            .catch(function(err) {
+                showStep(stepSelect);
+                if (posConfirmBtn) posConfirmBtn.disabled = false;
+                showError('Upload failed: ' + err.message);
+            });
+    }
+
+    // ---- Position step ----
+    // Source image is saved uncropped server-side; the framing is stored as
+    // background-position percentages (0–100 on each axis). posState.pct
+    // holds the current percentages; the canvas draws the image at cover-fit
+    // scale with the same crop semantics that CSS background-position will
+    // apply on display, so the position step is WYSIWYG.
+    //
+    // `sourceBlob` is the original file we will upload. `fromAdjust` flags
+    // the case where we loaded the existing banner from the server — on
+    // commit we send only the offsets via /config (no re-upload).
+    var posState = {
+        img: null, isPng: false,
+        sourceBlob: null, fromAdjust: false,
+        scale: 1, pct: { x: 50, y: 50 },
+        dragging: false
+    };
+
+    // Translate offset percentage → pixel position of image on the TARGET frame.
+    // pct=0   → image's 0%  point aligned with frame's 0%  point (left/top)
+    // pct=100 → image's 100% point aligned with frame's 100% point (right/bottom)
+    // CSS background-position uses the same convention.
+    function pctToPx() {
+        var img = posState.img;
+        var scaledW = img.width  * posState.scale;
+        var scaledH = img.height * posState.scale;
+        var overflowX = scaledW - TARGET_W; // ≥0
+        var overflowY = scaledH - TARGET_H; // ≥0
+        return {
+            x: -overflowX * (posState.pct.x / 100),
+            y: -overflowY * (posState.pct.y / 100),
+            overflowX: overflowX, overflowY: overflowY,
+            scaledW: scaledW, scaledH: scaledH
+        };
+    }
+    function clampPct() {
+        if (posState.pct.x < 0) posState.pct.x = 0;
+        if (posState.pct.x > 100) posState.pct.x = 100;
+        if (posState.pct.y < 0) posState.pct.y = 0;
+        if (posState.pct.y > 100) posState.pct.y = 100;
+    }
+
+    function drawPosition() {
+        if (!posCanvas || !posState.img) return;
+        var ctx = posCanvas.getContext('2d');
+        ctx.fillStyle = '#1a202c';
+        ctx.fillRect(0, 0, posCanvas.width, posCanvas.height);
+        var p = pctToPx();
+        ctx.drawImage(
+            posState.img,
+            Math.round(p.x), Math.round(p.y),
+            Math.round(p.scaledW), Math.round(p.scaledH)
+        );
+    }
+
+    function applyHintForOverflow() {
+        if (!posHintText) return;
+        var p = pctToPx();
+        if (p.overflowX < 1 && p.overflowY < 1) {
+            posHintText.textContent = 'Image already fits — nothing to re-frame.';
+        } else if (p.overflowX > p.overflowY) {
+            posHintText.textContent = 'Drag left or right to choose what shows.';
+        } else {
+            posHintText.textContent = 'Drag up or down to choose what shows.';
+        }
+    }
+
+    // `opts.fromAdjust` → don't re-upload, just save offsets.
+    // `opts.startPct`   → initial percentages (used when re-loading the saved
+    //                      banner so the canvas reflects the current framing).
+    function loadIntoPositionStep(file, isPng, opts) {
+        opts = opts || {};
+        var url = URL.createObjectURL(file);
+        var img = new Image();
+        img.onload = function() {
+            URL.revokeObjectURL(url);
+            posState.img        = img;
+            posState.isPng      = isPng;
+            posState.sourceBlob = file;
+            posState.fromAdjust = !!opts.fromAdjust;
+            // Cover-fit: scale so the image fully covers the target frame.
+            var targetAspect = TARGET_W / TARGET_H;
+            var imgAspect    = img.width / img.height;
+            posState.scale = (imgAspect > targetAspect)
+                ? (TARGET_H / img.height)   // wider than target → scale by height
+                : (TARGET_W / img.width);   // taller than target → scale by width
+            posState.pct.x = (opts.startPct && typeof opts.startPct.x === 'number') ? opts.startPct.x : 50;
+            posState.pct.y = (opts.startPct && typeof opts.startPct.y === 'number') ? opts.startPct.y : 50;
+            clampPct();
+            applyHintForOverflow();
+            drawPosition();
+            showStep(stepPosition);
+        };
+        img.onerror = function() {
+            URL.revokeObjectURL(url);
+            showError('Could not load image. Please try a different file.');
+        };
+        img.src = url;
+    }
+
+    function bindPositionDrag() {
+        if (!posCanvas) return;
+        var rect, startClient, startPct;
+        function onDown(e) {
+            if (!posState.img) return;
+            e.preventDefault();
+            rect = posCanvas.getBoundingClientRect();
+            var p = e.touches ? e.touches[0] : e;
+            startClient = { x: p.clientX, y: p.clientY };
+            startPct    = { x: posState.pct.x, y: posState.pct.y };
+            posState.dragging = true;
+        }
+        function onMove(e) {
+            if (!posState.dragging) return;
+            e.preventDefault();
+            var p = e.touches ? e.touches[0] : e;
+            // Map screen px delta → target px delta → percentage delta.
+            // Sign flip: dragging the image to the RIGHT means showing more
+            // of the LEFT side, which is pct.x → 0.
+            var info = pctToPx();
+            var dxScreenToTarget = TARGET_W / rect.width;
+            var dyScreenToTarget = TARGET_H / rect.height;
+            var dxTarget = (p.clientX - startClient.x) * dxScreenToTarget;
+            var dyTarget = (p.clientY - startClient.y) * dyScreenToTarget;
+            if (info.overflowX > 0) posState.pct.x = startPct.x - (dxTarget / info.overflowX) * 100;
+            if (info.overflowY > 0) posState.pct.y = startPct.y - (dyTarget / info.overflowY) * 100;
+            clampPct();
+            drawPosition();
+        }
+        function onUp() { posState.dragging = false; }
+        posCanvas.addEventListener('mousedown',  onDown);
+        posCanvas.addEventListener('touchstart', onDown, { passive: false });
+        window.addEventListener('mousemove', onMove);
+        window.addEventListener('touchmove', onMove, { passive: false });
+        window.addEventListener('mouseup',   onUp);
+        window.addEventListener('touchend',  onUp);
+    }
+    bindPositionDrag();
+
+    function showPosError(msg) { if (posErrorEl) { posErrorEl.textContent = msg; posErrorEl.style.display = ''; } }
+    function clearPosError()   { if (posErrorEl) { posErrorEl.style.display = 'none'; posErrorEl.textContent = ''; } }
+
+    if (posBackBtn) posBackBtn.addEventListener('click', function() {
+        clearPosError();
+        if (fileInput) fileInput.value = '';
+        if (resizeNote) resizeNote.textContent = '';
+        showStep(stepSelect);
+    });
+
+    if (posConfirmBtn) posConfirmBtn.addEventListener('click', function() {
+        if (!posState.img) return;
+        clearPosError();
+        posConfirmBtn.disabled = true;
+        var offX = Math.round(posState.pct.x);
+        var offY = Math.round(posState.pct.y);
+        // From Adjust: image unchanged, just persist new offsets + toggles.
+        if (posState.fromAdjust) {
+            showStep(stepUploading);
+            postConfigWithOffsets(offX, offY, function(ok, err) {
+                if (ok) {
+                    showStep(stepSuccess);
+                    setTimeout(function() { window.location.reload(); }, 900);
+                } else {
+                    showStep(stepPosition);
+                    posConfirmBtn.disabled = false;
+                    showPosError(err || 'Save failed.');
+                }
+            });
+            return;
+        }
+        // Fresh upload path: send the source blob untouched along with the
+        // chosen offsets. Server stores the file as-is (no re-encode here);
+        // resizeImageToLimit will downscale only if it exceeds 1 MB.
+        var blob = posState.sourceBlob;
+        var isPng = posState.isPng;
+        function send(b) { doUpload(b, isPng, offX, offY); }
+        if (blob.size > BANNER_BYTE_LIMIT) {
+            if (resizeNote) resizeNote.textContent = 'Resizing…';
+            resizeImageToLimit(blob, BANNER_BYTE_LIMIT, send, function(err) {
+                posConfirmBtn.disabled = false;
+                showPosError(err);
+            }, isPng);
+        } else {
+            send(blob);
+        }
+    });
+
+    fileInput.addEventListener('change', function() {
+        var file = this.files && this.files[0];
+        if (!file) return;
+        var ext = (file.name.split('.').pop() || '').toLowerCase();
+        if (['jpg','jpeg','png'].indexOf(ext) < 0) {
+            showError('Invalid file type. Please use JPG or PNG.');
+            this.value = '';
+            return;
+        }
+        clearError();
+        clearPosError();
+        var isPng = (file.type === 'image/png' || ext === 'png');
+        loadIntoPositionStep(file, isPng);
+    });
+})();
+
+
+// ── Unit banner ─────────────────────────────────── //
+(function() {
+    if (typeof UnBannerConfig === 'undefined' || !UnBannerConfig.canManage) return;
+
+    // Hoisted to be safe even if later setup throws.
+    window.unOpenBannerModal = function() {
+        if (!overlay) return;
+        if (fileInput) fileInput.value = '';
+        if (resizeNote) resizeNote.textContent = '';
+        clearError();
+        // Refresh modal title based on current bannerUrl state (matches kn pattern)
+        var titleEl = document.getElementById('un-banner-modal-title');
+        if (titleEl) {
+            titleEl.innerHTML = '<i class="fas fa-image" style="margin-right:8px"></i>' +
+                (UnBannerConfig.bannerUrl ? 'Update Banner Image' : 'Add Banner Image');
+        }
+        // Reset toggles to current persisted config
+        if (showLogoCb) showLogoCb.checked = !!UnBannerConfig.bannerShowLogo;
+        if (vignetteCb) vignetteCb.checked = !!UnBannerConfig.bannerVignette;
+        showStep(stepSelect);
+        overlay.classList.add('un-open');
+        document.body.style.overflow = 'hidden';
+    };
+    window.unCloseBannerModal = function() {
+        if (!overlay) return;
+        overlay.classList.remove('un-open');
+        document.body.style.overflow = '';
+    };
+
+    var BANNER_BYTE_LIMIT = 1024 * 1024; // 1 MB
+    var UPLOAD_URL = UnBannerConfig.uir + 'UnitAjax/banner/' + UnBannerConfig.entityId + '/update';
+    var REMOVE_URL = UnBannerConfig.uir + 'UnitAjax/banner/' + UnBannerConfig.entityId + '/remove';
+    var CONFIG_URL = UnBannerConfig.uir + 'UnitAjax/banner/' + UnBannerConfig.entityId + '/config';
+
+    function gid(id) { return document.getElementById(id); }
+
+    var TARGET_W = 1800, TARGET_H = 240;
+
+    var overlay     = gid('un-banner-overlay');
+    var fileInput   = gid('un-banner-file-input');
+    var showLogoCb  = gid('un-banner-show-logo');
+    var vignetteCb  = gid('un-banner-vignette');
+    var resizeNote  = gid('un-banner-resize-notice');
+    var errorEl     = gid('un-banner-error');
+    var stepSelect  = gid('un-banner-step-select');
+    var stepPosition  = gid('un-banner-step-position');
+    var stepUploading = gid('un-banner-step-uploading');
+    var stepSuccess = gid('un-banner-step-success');
+    var saveCfgBtn  = gid('un-banner-save-config-btn');
+    var removeBtn   = gid('un-banner-remove-btn');
+    var adjustBtn   = gid('un-banner-adjust-btn');
+    var closeBtn    = gid('un-banner-close-btn');
+    var posCanvas       = gid('un-banner-position-canvas');
+    var posBackBtn      = gid('un-banner-position-back-btn');
+    var posConfirmBtn   = gid('un-banner-position-confirm-btn');
+    var posHintText     = gid('un-banner-position-hint-text');
+    var posErrorEl      = gid('un-banner-position-error');
+    if (!overlay || !fileInput) return;
+
+    function showStep(active) {
+        [stepSelect, stepPosition, stepUploading, stepSuccess].forEach(function(el) {
+            if (el) el.style.display = (el === active) ? '' : 'none';
+        });
+    }
+    function showError(msg) { if (errorEl) { errorEl.textContent = msg; errorEl.style.display = ''; } }
+    function clearError()   { if (errorEl) { errorEl.style.display = 'none'; errorEl.textContent = ''; } }
+
+
+    if (closeBtn) closeBtn.addEventListener('click', unCloseBannerModal);
+    overlay.addEventListener('click', function(e) { if (e.target === overlay) unCloseBannerModal(); });
+    document.addEventListener('keydown', function(e) {
+        if ((e.key === 'Escape' || e.keyCode === 27) && overlay.classList.contains('un-open')) unCloseBannerModal();
+    });
+
+    function postConfigWithOffsets(offX, offY, cb) {
+        var fd = new FormData();
+        fd.append('ShowLogo', showLogoCb && showLogoCb.checked ? '1' : '0');
+        fd.append('Vignette', vignetteCb && vignetteCb.checked ? '1' : '0');
+        fd.append('OffsetX', String(offX));
+        fd.append('OffsetY', String(offY));
+        fetch(CONFIG_URL, { method: 'POST', body: fd })
+            .then(function(r) {
+                if (!r.ok) throw new Error('HTTP ' + r.status);
+                return r.json();
+            })
+            .then(function(result) {
+                cb(!!(result && result.status === 0), result && result.error);
+            })
+            .catch(function() { cb(false, 'Request failed.'); });
+    }
+
+    if (saveCfgBtn) saveCfgBtn.addEventListener('click', function() {
+        clearError();
+        saveCfgBtn.disabled = true;
+        postConfigWithOffsets(
+            (typeof UnBannerConfig.bannerOffsetX === 'number') ? UnBannerConfig.bannerOffsetX : 50,
+            (typeof UnBannerConfig.bannerOffsetY === 'number') ? UnBannerConfig.bannerOffsetY : 50,
+            function(ok, err) {
+                if (ok) {
+                    showStep(stepSuccess);
+                    setTimeout(function() { window.location.reload(); }, 900);
+                } else {
+                    saveCfgBtn.disabled = false;
+                    showError(err || 'Save failed.');
+                }
+            }
+        );
+    });
+
+    // "Adjust Image Framing" loads the saved banner (now stored uncropped)
+    // back into the position tool with the current offsets pre-applied so
+    // the user can re-frame without re-uploading. On confirm we send only
+    // the offsets via /config — no image bytes go over the wire.
+    if (adjustBtn) adjustBtn.addEventListener('click', function() {
+        var url = UnBannerConfig.bannerUrl;
+        if (!url) { showError('No banner image to adjust.'); return; }
+        clearError();
+        adjustBtn.disabled = true;
+        fetch(url, { cache: 'no-store' })
+            .then(function(r) {
+                if (!r.ok) throw new Error('HTTP ' + r.status);
+                return r.blob();
+            })
+            .then(function(blob) {
+                adjustBtn.disabled = false;
+                var isPng = (blob.type === 'image/png') || /\.png(\?|$)/i.test(url);
+                if (resizeNote) resizeNote.textContent = '';
+                loadIntoPositionStep(blob, isPng, {
+                    fromAdjust: true,
+                    startPct: {
+                        x: (typeof UnBannerConfig.bannerOffsetX === 'number') ? UnBannerConfig.bannerOffsetX : 50,
+                        y: (typeof UnBannerConfig.bannerOffsetY === 'number') ? UnBannerConfig.bannerOffsetY : 50
+                    }
+                });
+            })
+            .catch(function(err) {
+                adjustBtn.disabled = false;
+                showError('Could not load current banner: ' + err.message);
+            });
+    });
+
+    if (removeBtn) removeBtn.addEventListener('click', function() {
+        bannerConfirm('Remove banner', 'Remove the banner image? This cannot be undone.', function() {
+            removeBtn.disabled = true;
+            fetch(REMOVE_URL, { method: 'POST' })
+                .then(function(r) {
+                    if (!r.ok) throw new Error('HTTP ' + r.status);
+                    return r.json();
+                })
+                .then(function(result) {
+                    if (result && result.status === 0) {
+                        showStep(stepSuccess);
+                        setTimeout(function() { window.location.reload(); }, 900);
+                    } else {
+                        removeBtn.disabled = false;
+                        showError((result && result.error) || 'Remove failed.');
+                    }
+                })
+                .catch(function() { removeBtn.disabled = false; showError('Request failed.'); });
+        });
+    });
+
+    function doUpload(blob, isPng, offX, offY) {
+        showStep(stepUploading);
+        var fd = new FormData();
+        var name = isPng ? 'banner.png' : 'banner.jpg';
+        // Force the MIME on resized blobs so the server's whitelist matches.
+        if (blob && !blob.type) {
+            try { blob = new Blob([blob], { type: isPng ? 'image/png' : 'image/jpeg' }); } catch (e) {}
+        }
+        fd.append('Banner', blob, name);
+        fd.append('ShowLogo', showLogoCb && showLogoCb.checked ? '1' : '0');
+        fd.append('Vignette', vignetteCb && vignetteCb.checked ? '1' : '0');
+        fd.append('OffsetX', String(typeof offX === 'number' ? offX : 50));
+        fd.append('OffsetY', String(typeof offY === 'number' ? offY : 50));
+        fetch(UPLOAD_URL, { method: 'POST', body: fd })
+            .then(function(r) {
+                if (!r.ok) {
+                    var msg = (r.status === 413) ? 'File too large (server limit).' : 'Upload failed (HTTP ' + r.status + ').';
+                    throw new Error(msg);
+                }
+                return r.json();
+            })
+            .then(function(result) {
+                if (result && result.status === 0) {
+                    showStep(stepSuccess);
+                    setTimeout(function() { window.location.reload(); }, 1200);
+                } else {
+                    showStep(stepSelect);
+                    if (posConfirmBtn) posConfirmBtn.disabled = false;
+                    showError((result && result.error) || 'Upload failed.');
+                }
+            })
+            .catch(function(err) {
+                showStep(stepSelect);
+                if (posConfirmBtn) posConfirmBtn.disabled = false;
+                showError('Upload failed: ' + err.message);
+            });
+    }
+
+    // ---- Position step ----
+    // Source image is saved uncropped server-side; the framing is stored as
+    // background-position percentages (0–100 on each axis). posState.pct
+    // holds the current percentages; the canvas draws the image at cover-fit
+    // scale with the same crop semantics that CSS background-position will
+    // apply on display, so the position step is WYSIWYG.
+    //
+    // `sourceBlob` is the original file we will upload. `fromAdjust` flags
+    // the case where we loaded the existing banner from the server — on
+    // commit we send only the offsets via /config (no re-upload).
+    var posState = {
+        img: null, isPng: false,
+        sourceBlob: null, fromAdjust: false,
+        scale: 1, pct: { x: 50, y: 50 },
+        dragging: false
+    };
+
+    // Translate offset percentage → pixel position of image on the TARGET frame.
+    // pct=0   → image's 0%  point aligned with frame's 0%  point (left/top)
+    // pct=100 → image's 100% point aligned with frame's 100% point (right/bottom)
+    // CSS background-position uses the same convention.
+    function pctToPx() {
+        var img = posState.img;
+        var scaledW = img.width  * posState.scale;
+        var scaledH = img.height * posState.scale;
+        var overflowX = scaledW - TARGET_W; // ≥0
+        var overflowY = scaledH - TARGET_H; // ≥0
+        return {
+            x: -overflowX * (posState.pct.x / 100),
+            y: -overflowY * (posState.pct.y / 100),
+            overflowX: overflowX, overflowY: overflowY,
+            scaledW: scaledW, scaledH: scaledH
+        };
+    }
+    function clampPct() {
+        if (posState.pct.x < 0) posState.pct.x = 0;
+        if (posState.pct.x > 100) posState.pct.x = 100;
+        if (posState.pct.y < 0) posState.pct.y = 0;
+        if (posState.pct.y > 100) posState.pct.y = 100;
+    }
+
+    function drawPosition() {
+        if (!posCanvas || !posState.img) return;
+        var ctx = posCanvas.getContext('2d');
+        ctx.fillStyle = '#1a202c';
+        ctx.fillRect(0, 0, posCanvas.width, posCanvas.height);
+        var p = pctToPx();
+        ctx.drawImage(
+            posState.img,
+            Math.round(p.x), Math.round(p.y),
+            Math.round(p.scaledW), Math.round(p.scaledH)
+        );
+    }
+
+    function applyHintForOverflow() {
+        if (!posHintText) return;
+        var p = pctToPx();
+        if (p.overflowX < 1 && p.overflowY < 1) {
+            posHintText.textContent = 'Image already fits — nothing to re-frame.';
+        } else if (p.overflowX > p.overflowY) {
+            posHintText.textContent = 'Drag left or right to choose what shows.';
+        } else {
+            posHintText.textContent = 'Drag up or down to choose what shows.';
+        }
+    }
+
+    // `opts.fromAdjust` → don't re-upload, just save offsets.
+    // `opts.startPct`   → initial percentages (used when re-loading the saved
+    //                      banner so the canvas reflects the current framing).
+    function loadIntoPositionStep(file, isPng, opts) {
+        opts = opts || {};
+        var url = URL.createObjectURL(file);
+        var img = new Image();
+        img.onload = function() {
+            URL.revokeObjectURL(url);
+            posState.img        = img;
+            posState.isPng      = isPng;
+            posState.sourceBlob = file;
+            posState.fromAdjust = !!opts.fromAdjust;
+            // Cover-fit: scale so the image fully covers the target frame.
+            var targetAspect = TARGET_W / TARGET_H;
+            var imgAspect    = img.width / img.height;
+            posState.scale = (imgAspect > targetAspect)
+                ? (TARGET_H / img.height)   // wider than target → scale by height
+                : (TARGET_W / img.width);   // taller than target → scale by width
+            posState.pct.x = (opts.startPct && typeof opts.startPct.x === 'number') ? opts.startPct.x : 50;
+            posState.pct.y = (opts.startPct && typeof opts.startPct.y === 'number') ? opts.startPct.y : 50;
+            clampPct();
+            applyHintForOverflow();
+            drawPosition();
+            showStep(stepPosition);
+        };
+        img.onerror = function() {
+            URL.revokeObjectURL(url);
+            showError('Could not load image. Please try a different file.');
+        };
+        img.src = url;
+    }
+
+    function bindPositionDrag() {
+        if (!posCanvas) return;
+        var rect, startClient, startPct;
+        function onDown(e) {
+            if (!posState.img) return;
+            e.preventDefault();
+            rect = posCanvas.getBoundingClientRect();
+            var p = e.touches ? e.touches[0] : e;
+            startClient = { x: p.clientX, y: p.clientY };
+            startPct    = { x: posState.pct.x, y: posState.pct.y };
+            posState.dragging = true;
+        }
+        function onMove(e) {
+            if (!posState.dragging) return;
+            e.preventDefault();
+            var p = e.touches ? e.touches[0] : e;
+            // Map screen px delta → target px delta → percentage delta.
+            // Sign flip: dragging the image to the RIGHT means showing more
+            // of the LEFT side, which is pct.x → 0.
+            var info = pctToPx();
+            var dxScreenToTarget = TARGET_W / rect.width;
+            var dyScreenToTarget = TARGET_H / rect.height;
+            var dxTarget = (p.clientX - startClient.x) * dxScreenToTarget;
+            var dyTarget = (p.clientY - startClient.y) * dyScreenToTarget;
+            if (info.overflowX > 0) posState.pct.x = startPct.x - (dxTarget / info.overflowX) * 100;
+            if (info.overflowY > 0) posState.pct.y = startPct.y - (dyTarget / info.overflowY) * 100;
+            clampPct();
+            drawPosition();
+        }
+        function onUp() { posState.dragging = false; }
+        posCanvas.addEventListener('mousedown',  onDown);
+        posCanvas.addEventListener('touchstart', onDown, { passive: false });
+        window.addEventListener('mousemove', onMove);
+        window.addEventListener('touchmove', onMove, { passive: false });
+        window.addEventListener('mouseup',   onUp);
+        window.addEventListener('touchend',  onUp);
+    }
+    bindPositionDrag();
+
+    function showPosError(msg) { if (posErrorEl) { posErrorEl.textContent = msg; posErrorEl.style.display = ''; } }
+    function clearPosError()   { if (posErrorEl) { posErrorEl.style.display = 'none'; posErrorEl.textContent = ''; } }
+
+    if (posBackBtn) posBackBtn.addEventListener('click', function() {
+        clearPosError();
+        if (fileInput) fileInput.value = '';
+        if (resizeNote) resizeNote.textContent = '';
+        showStep(stepSelect);
+    });
+
+    if (posConfirmBtn) posConfirmBtn.addEventListener('click', function() {
+        if (!posState.img) return;
+        clearPosError();
+        posConfirmBtn.disabled = true;
+        var offX = Math.round(posState.pct.x);
+        var offY = Math.round(posState.pct.y);
+        // From Adjust: image unchanged, just persist new offsets + toggles.
+        if (posState.fromAdjust) {
+            showStep(stepUploading);
+            postConfigWithOffsets(offX, offY, function(ok, err) {
+                if (ok) {
+                    showStep(stepSuccess);
+                    setTimeout(function() { window.location.reload(); }, 900);
+                } else {
+                    showStep(stepPosition);
+                    posConfirmBtn.disabled = false;
+                    showPosError(err || 'Save failed.');
+                }
+            });
+            return;
+        }
+        // Fresh upload path: send the source blob untouched along with the
+        // chosen offsets. Server stores the file as-is (no re-encode here);
+        // resizeImageToLimit will downscale only if it exceeds 1 MB.
+        var blob = posState.sourceBlob;
+        var isPng = posState.isPng;
+        function send(b) { doUpload(b, isPng, offX, offY); }
+        if (blob.size > BANNER_BYTE_LIMIT) {
+            if (resizeNote) resizeNote.textContent = 'Resizing…';
+            resizeImageToLimit(blob, BANNER_BYTE_LIMIT, send, function(err) {
+                posConfirmBtn.disabled = false;
+                showPosError(err);
+            }, isPng);
+        } else {
+            send(blob);
+        }
+    });
+
+    fileInput.addEventListener('change', function() {
+        var file = this.files && this.files[0];
+        if (!file) return;
+        var ext = (file.name.split('.').pop() || '').toLowerCase();
+        if (['jpg','jpeg','png'].indexOf(ext) < 0) {
+            showError('Invalid file type. Please use JPG or PNG.');
+            this.value = '';
+            return;
+        }
+        clearError();
+        clearPosError();
+        var isPng = (file.type === 'image/png' || ext === 'png');
+        loadIntoPositionStep(file, isPng);
+    });
+})();
+
+/* ============================================================================
+   Kingdomnew — Copy From Past Event (kn-cfe-*)
+   Wires the collapsible section inside #kn-event-modal that lets the host
+   pick a prior in-scope event, dates, and modules to copy. On submit it
+   bypasses the stub-create + redirect path and instead POSTs everything to
+   EventAjax/create_with_copy, landing the user directly on the new event's
+   detail page.
+   IIFE guarded by KnConfig — never by getElementById (modal markup may not
+   yet be in the DOM when this script first loads).
+   ============================================================================ */
+(function() {
+    if (typeof KnConfig === 'undefined' || !KnConfig.kingdomId) return;
+
+    var SRC_URL = KnConfig.uir + 'EventAjax/copy_source_list';
+    var GO_URL  = KnConfig.uir + 'EventAjax/create_with_copy';
+    var CFE_DEBOUNCE_MS = 200;
+    var DELTA_MS_DEFAULT = 0;
+    var pickerStart = null;
+    var pickerEnd   = null;
+    var debounceTimer = null;
+    var lastQuery = null; // null = never searched; '' = empty search done
+
+    function gid(id) { return document.getElementById(id); }
+    function fireInput(el) {
+        if (!el) return;
+        try { el.dispatchEvent(new Event('input',  { bubbles: true })); } catch(e) {}
+        try { el.dispatchEvent(new Event('change', { bubbles: true })); } catch(e) {}
+    }
+
+    // Modal-safe positioning for the typeahead results: the parent modal has
+    // overflow:hidden, so the default position:absolute on .kn-ac-results gets
+    // clipped. Switch to position:fixed and pin to the input's bounding rect.
+    // Also re-pin on scroll/resize while the dropdown is open.
+    var _knCfeReposBound = false;
+    function knCfePositionResults() {
+        var input = gid('kn-cfe-search');
+        var box   = gid('kn-cfe-results');
+        if (!input || !box) return;
+        box.style.position = 'fixed';
+        box.style.zIndex   = '10000';
+        tnPositionAcFixed(input, box);
+    }
+    function knCfeBindReposition() {
+        if (_knCfeReposBound) return;
+        _knCfeReposBound = true;
+        var handler = function() {
+            var box = gid('kn-cfe-results');
+            if (box && box.classList.contains('kn-ac-open')) knCfePositionResults();
+        };
+        window.addEventListener('scroll', handler, true);
+        window.addEventListener('resize', handler);
+    }
+
+    window.knCfeToggleExpander = function() {
+        var body = gid('kn-cfe-body');
+        var btn  = gid('kn-cfe-toggle');
+        if (!body || !btn) return;
+        var open = body.style.display !== 'none';
+        body.style.display = open ? 'none' : '';
+        btn.setAttribute('aria-expanded', open ? 'false' : 'true');
+        if (!open) {
+            setTimeout(function() { var s = gid('kn-cfe-search'); if (s) s.focus(); }, 50);
+        }
+    };
+
+    function fmtDate(s) {
+        if (!s) return '';
+        var d = new Date(s.replace(' ', 'T'));
+        if (isNaN(d.getTime())) return s;
+        return d.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
+    }
+
+    function renderResults(rows) {
+        var box = gid('kn-cfe-results');
+        var input = gid('kn-cfe-search');
+        if (!box || !input) return;
+        box.innerHTML = '';
+        if (!rows || rows.length === 0) {
+            box.innerHTML = '<div class="kn-ac-empty">No matching past events</div>';
+            knCfePositionResults();
+            knCfeBindReposition();
+            box.classList.add('kn-ac-open');
+            return;
+        }
+        rows.forEach(function(r) {
+            var row = document.createElement('div');
+            row.className = 'kn-ac-row';
+            var occ = r.occurrenceCount > 1 ? (' · ' + r.occurrenceCount + ' occurrences') : '';
+            row.innerHTML = '<div class="kn-ac-row-title"></div><div class="kn-ac-row-meta"></div>';
+            row.querySelector('.kn-ac-row-title').textContent = r.name;
+            row.querySelector('.kn-ac-row-meta').textContent  = fmtDate(r.lastStart) + occ;
+            row.addEventListener('mousedown', function(e) { e.preventDefault(); knCfePick(r); });
+            box.appendChild(row);
+        });
+        knCfePositionResults();
+        knCfeBindReposition();
+        box.classList.add('kn-ac-open');
+    }
+
+    function runSearch(q) {
+        var params = '&KingdomId=' + encodeURIComponent(KnConfig.kingdomId) + '&Query=' + encodeURIComponent(q);
+        fetch(SRC_URL + params, { credentials: 'same-origin' })
+            .then(function(r) { return r.ok ? r.json() : null; })
+            .then(function(d) {
+                if (!d || d.status !== 0) { renderResults([]); return; }
+                var rows = d.results || [];
+                // Empty query (initial focus) → show only the 3 most recent as a teaser.
+                if (q === '') rows = rows.slice(0, 3);
+                renderResults(rows);
+            })
+            .catch(function() { renderResults([]); });
+    }
+
+    function onSearchInput() {
+        var input = gid('kn-cfe-search');
+        var q = input ? input.value.trim() : '';
+        if (debounceTimer) clearTimeout(debounceTimer);
+        if (q === lastQuery) return;
+        lastQuery = q;
+        debounceTimer = setTimeout(function() { runSearch(q); }, CFE_DEBOUNCE_MS);
+    }
+
+    window.knCfePick = function(srcRow) {
+        gid('kn-cfe-source-id').value    = srcRow.eventId;
+        gid('kn-cfe-source-start').value = srcRow.lastStart || '';
+        gid('kn-cfe-source-end').value   = srcRow.lastEnd   || '';
+        gid('kn-cfe-chip-label').textContent = srcRow.name + ' · ' + fmtDate(srcRow.lastStart);
+        gid('kn-cfe-chip').style.display = '';
+        gid('kn-cfe-picker-wrap').style.display = 'none';
+        gid('kn-cfe-detail').style.display = '';
+        gid('kn-cfe-results').classList.remove('kn-ac-open');
+
+        // Name prefill (only if user hasn't typed anything yet)
+        var nameEl = gid('kn-event-name');
+        if (nameEl && nameEl.value.trim() === '') {
+            var yr = new Date().getFullYear();
+            nameEl.value = srcRow.name + ' ' + yr;
+            fireInput(nameEl);
+        }
+
+        // Compute delta from source occurrence and reset pickers.
+        var sStart = srcRow.lastStart ? new Date(srcRow.lastStart.replace(' ', 'T')) : null;
+        var sEnd   = srcRow.lastEnd   ? new Date(srcRow.lastEnd.replace(' ', 'T'))   : null;
+        DELTA_MS_DEFAULT = (sStart && sEnd && !isNaN(sStart) && !isNaN(sEnd)) ? (sEnd.getTime() - sStart.getTime()) : 0;
+        initPickers();
+    };
+
+    window.knCfeClear = function() {
+        gid('kn-cfe-source-id').value    = '';
+        gid('kn-cfe-source-start').value = '';
+        gid('kn-cfe-source-end').value   = '';
+        gid('kn-cfe-chip').style.display = 'none';
+        gid('kn-cfe-picker-wrap').style.display = '';
+        gid('kn-cfe-detail').style.display = 'none';
+        var s = gid('kn-cfe-search'); if (s) { s.value = ''; lastQuery = null; }
+    };
+
+    function initPickers() {
+        if (typeof flatpickr !== 'function') return;
+        var startEl = gid('kn-cfe-start');
+        var endEl   = gid('kn-cfe-end');
+        if (!startEl || !endEl) return;
+        if (startEl._flatpickr) startEl._flatpickr.destroy();
+        if (endEl._flatpickr)   endEl._flatpickr.destroy();
+        var opts = {
+            enableTime: true, dateFormat: 'Y-m-d H:i',
+            altInput: true,  altFormat: 'F j, Y  h:i K',
+            minuteIncrement: 5, time_24hr: false, allowInput: false
+        };
+        pickerEnd = flatpickr(endEl, opts);
+        pickerStart = flatpickr(startEl, Object.assign({}, opts, {
+            onChange: function(selDates) {
+                if (!selDates[0]) return;
+                var d = new Date(selDates[0].getTime() + DELTA_MS_DEFAULT);
+                pickerEnd.setDate(d, true);
+            }
+        }));
+    }
+
+    window.knCfeToggleAll = function(masterCb) {
+        document.querySelectorAll('.kn-cfe-mod').forEach(function(cb) { cb.checked = masterCb.checked; });
+    };
+    window.knCfeSyncAll = function() {
+        var all = gid('kn-cfe-mod-all');
+        if (!all) return;
+        var boxes = Array.from(document.querySelectorAll('.kn-cfe-mod'));
+        var checked = boxes.filter(function(cb) { return cb.checked; }).length;
+        all.checked = (checked === boxes.length);
+        all.indeterminate = (checked > 0 && checked < boxes.length);
+    };
+
+    // Submit override — replaces the default knCreateEvent path WHEN a source is selected.
+    function knCfeFeedback(msg) {
+        var el = document.getElementById('kn-emod-feedback');
+        if (el) { el.textContent = msg; el.style.display = ''; }
+        try { console.log('[knCfe]', msg); } catch(e) {}
+    }
+
+    var _origKnCreateEvent = window.knCreateEvent;
+    window.knCreateEvent = function(statusOverride) {
+        var srcEl = gid('kn-cfe-source-id');
+        var srcId = srcEl ? parseInt(srcEl.value || '0', 10) : 0;
+        try { console.log('[knCfe] create click — srcId:', srcId, 'statusOverride:', statusOverride); } catch(e) {}
+        if (!srcId) { if (_origKnCreateEvent) return _origKnCreateEvent(statusOverride); return; }
+
+        var name   = (gid('kn-event-name') || {}).value || '';
+        name = name.trim();
+        var parkId = parseInt((gid('kn-event-park-id') || {}).value || '0', 10);
+        var start  = (gid('kn-cfe-start') || {}).value || '';
+        var end    = (gid('kn-cfe-end')   || {}).value || '';
+        try { console.log('[knCfe] fields — name:', name, 'parkId:', parkId, 'start:', start, 'end:', end); } catch(e) {}
+        if (!name)  { knCfeFeedback('Event name is required.'); return; }
+        if (!start || !end) { knCfeFeedback('Start and end times are required.'); return; }
+
+        var btn  = gid('kn-emod-go-btn');
+        var dbtn = gid('kn-emod-draft-btn');
+        if (btn)  btn.disabled  = true;
+        if (dbtn) dbtn.disabled = true;
+
+        var status = (statusOverride === 'draft') ? 'draft' : 'published';
+        var modules = {
+            details:  gid('kn-cfe-mod-details').checked,
+            schedule: gid('kn-cfe-mod-schedule').checked,
+            staff:    gid('kn-cfe-mod-staff').checked,
+            feast:    gid('kn-cfe-mod-feast').checked,
+            banner:   gid('kn-cfe-mod-banner').checked
+        };
+
+        $.post(GO_URL, {
+            Name: name, KingdomId: KnConfig.kingdomId, ParkId: parkId,
+            SourceEventId: srcId, NewStart: start, NewEnd: end,
+            Modules: JSON.stringify(modules), Status: status
+        }, function(r) {
+            if (r && r.status === 0) {
+                if (r.warnings && r.warnings.length) {
+                    try { console.log('Copy completed with warnings:', r.warnings); } catch(e) {}
+                }
+                window.location.href = r.url;
+            } else {
+                knCfeFeedback((r && r.error) ? r.error : 'Failed to copy event.');
+                if (btn)  btn.disabled  = false;
+                if (dbtn) dbtn.disabled = false;
+            }
+        }, 'json').fail(function(xhr) {
+            try { console.error('[knCfe] POST failed:', xhr && xhr.status, xhr && xhr.responseText); } catch(e) {}
+            knCfeFeedback('Request failed. Please try again.');
+            if (btn)  btn.disabled  = false;
+            if (dbtn) dbtn.disabled = false;
+        });
+    };
+
+    document.addEventListener('DOMContentLoaded', function() {
+        var s = gid('kn-cfe-search');
+        if (s) {
+            s.addEventListener('input', onSearchInput);
+            s.addEventListener('focus', function() { if (lastQuery === null) runSearch(''); });
+            s.addEventListener('blur',  function() { setTimeout(function() { var b = gid('kn-cfe-results'); if (b) b.classList.remove('kn-ac-open'); }, 150); });
+        }
+    });
+
+    // Outside-click close for the date pickers. Flatpickr's default close-on-outside
+    // doesn't fire reliably inside the modal stacking context, so we walk the click
+    // target and close any open picker the click didn't land inside.
+    function knCfeIsInsidePicker(picker, target) {
+        if (!picker) return false;
+        if (picker.altInput && picker.altInput.contains(target)) return true;
+        if (picker.input    && picker.input.contains(target))    return true;
+        if (picker.calendarContainer && picker.calendarContainer.contains(target)) return true;
+        return false;
+    }
+    document.addEventListener('mousedown', function(e) {
+        if (pickerStart && pickerStart.isOpen && !knCfeIsInsidePicker(pickerStart, e.target)) pickerStart.close();
+        if (pickerEnd   && pickerEnd.isOpen   && !knCfeIsInsidePicker(pickerEnd,   e.target)) pickerEnd.close();
+    }, true);
+})();
+
+/* ============================================================================
+   Parknew — Copy From Past Event (pk-cfe-*)
+   Park-scope mirror of the Kingdom block above. Sources are scoped to
+   PkConfig.parkId; the request omits KingdomId so the backend uses pure
+   park scope.
+   ============================================================================ */
+(function() {
+    if (typeof PkConfig === 'undefined' || !PkConfig.parkId) return;
+
+    var SRC_URL = PkConfig.uir + 'EventAjax/copy_source_list';
+    var GO_URL  = PkConfig.uir + 'EventAjax/create_with_copy';
+    var CFE_DEBOUNCE_MS = 200;
+    var DELTA_MS_DEFAULT = 0;
+    var pickerStart = null;
+    var pickerEnd   = null;
+    var debounceTimer = null;
+    var lastQuery = null;
+
+    function gid(id) { return document.getElementById(id); }
+    function fireInput(el) {
+        if (!el) return;
+        try { el.dispatchEvent(new Event('input',  { bubbles: true })); } catch(e) {}
+        try { el.dispatchEvent(new Event('change', { bubbles: true })); } catch(e) {}
+    }
+
+    var _pkCfeReposBound = false;
+    function pkCfePositionResults() {
+        var input = gid('pk-cfe-search');
+        var box   = gid('pk-cfe-results');
+        if (!input || !box) return;
+        box.style.position = 'fixed';
+        box.style.zIndex   = '10000';
+        tnPositionAcFixed(input, box);
+    }
+    function pkCfeBindReposition() {
+        if (_pkCfeReposBound) return;
+        _pkCfeReposBound = true;
+        var handler = function() {
+            var box = gid('pk-cfe-results');
+            if (box && box.classList.contains('kn-ac-open')) pkCfePositionResults();
+        };
+        window.addEventListener('scroll', handler, true);
+        window.addEventListener('resize', handler);
+    }
+
+    window.pkCfeToggleExpander = function() {
+        var body = gid('pk-cfe-body');
+        var btn  = gid('pk-cfe-toggle');
+        if (!body || !btn) return;
+        var open = body.style.display !== 'none';
+        body.style.display = open ? 'none' : '';
+        btn.setAttribute('aria-expanded', open ? 'false' : 'true');
+        if (!open) {
+            setTimeout(function() { var s = gid('pk-cfe-search'); if (s) s.focus(); }, 50);
+        }
+    };
+
+    function fmtDate(s) {
+        if (!s) return '';
+        var d = new Date(s.replace(' ', 'T'));
+        if (isNaN(d.getTime())) return s;
+        return d.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
+    }
+
+    function renderResults(rows) {
+        var box = gid('pk-cfe-results');
+        var input = gid('pk-cfe-search');
+        if (!box || !input) return;
+        box.innerHTML = '';
+        if (!rows || rows.length === 0) {
+            box.innerHTML = '<div class="kn-ac-empty">No matching past events</div>';
+            pkCfePositionResults();
+            pkCfeBindReposition();
+            box.classList.add('kn-ac-open');
+            return;
+        }
+        rows.forEach(function(r) {
+            var row = document.createElement('div');
+            row.className = 'kn-ac-row';
+            var occ = r.occurrenceCount > 1 ? (' · ' + r.occurrenceCount + ' occurrences') : '';
+            row.innerHTML = '<div class="kn-ac-row-title"></div><div class="kn-ac-row-meta"></div>';
+            row.querySelector('.kn-ac-row-title').textContent = r.name;
+            row.querySelector('.kn-ac-row-meta').textContent  = fmtDate(r.lastStart) + occ;
+            row.addEventListener('mousedown', function(e) { e.preventDefault(); pkCfePick(r); });
+            box.appendChild(row);
+        });
+        pkCfePositionResults();
+        pkCfeBindReposition();
+        box.classList.add('kn-ac-open');
+    }
+
+    function runSearch(q) {
+        var params = '&ParkId=' + encodeURIComponent(PkConfig.parkId) + '&Query=' + encodeURIComponent(q);
+        fetch(SRC_URL + params, { credentials: 'same-origin' })
+            .then(function(r) { return r.ok ? r.json() : null; })
+            .then(function(d) {
+                if (!d || d.status !== 0) { renderResults([]); return; }
+                var rows = d.results || [];
+                if (q === '') rows = rows.slice(0, 3);
+                renderResults(rows);
+            })
+            .catch(function() { renderResults([]); });
+    }
+
+    function onSearchInput() {
+        var input = gid('pk-cfe-search');
+        var q = input ? input.value.trim() : '';
+        if (debounceTimer) clearTimeout(debounceTimer);
+        if (q === lastQuery) return;
+        lastQuery = q;
+        debounceTimer = setTimeout(function() { runSearch(q); }, CFE_DEBOUNCE_MS);
+    }
+
+    window.pkCfePick = function(srcRow) {
+        gid('pk-cfe-source-id').value    = srcRow.eventId;
+        gid('pk-cfe-source-start').value = srcRow.lastStart || '';
+        gid('pk-cfe-source-end').value   = srcRow.lastEnd   || '';
+        gid('pk-cfe-chip-label').textContent = srcRow.name + ' · ' + fmtDate(srcRow.lastStart);
+        gid('pk-cfe-chip').style.display = '';
+        gid('pk-cfe-picker-wrap').style.display = 'none';
+        gid('pk-cfe-detail').style.display = '';
+        gid('pk-cfe-results').classList.remove('kn-ac-open');
+
+        var nameEl = gid('pk-event-name');
+        if (nameEl && nameEl.value.trim() === '') {
+            var yr = new Date().getFullYear();
+            nameEl.value = srcRow.name + ' ' + yr;
+            fireInput(nameEl);
+        }
+
+        var sStart = srcRow.lastStart ? new Date(srcRow.lastStart.replace(' ', 'T')) : null;
+        var sEnd   = srcRow.lastEnd   ? new Date(srcRow.lastEnd.replace(' ', 'T'))   : null;
+        DELTA_MS_DEFAULT = (sStart && sEnd && !isNaN(sStart) && !isNaN(sEnd)) ? (sEnd.getTime() - sStart.getTime()) : 0;
+        initPickers();
+    };
+
+    window.pkCfeClear = function() {
+        gid('pk-cfe-source-id').value    = '';
+        gid('pk-cfe-source-start').value = '';
+        gid('pk-cfe-source-end').value   = '';
+        gid('pk-cfe-chip').style.display = 'none';
+        gid('pk-cfe-picker-wrap').style.display = '';
+        gid('pk-cfe-detail').style.display = 'none';
+        var s = gid('pk-cfe-search'); if (s) { s.value = ''; lastQuery = null; }
+    };
+
+    function initPickers() {
+        if (typeof flatpickr !== 'function') return;
+        var startEl = gid('pk-cfe-start');
+        var endEl   = gid('pk-cfe-end');
+        if (!startEl || !endEl) return;
+        if (startEl._flatpickr) startEl._flatpickr.destroy();
+        if (endEl._flatpickr)   endEl._flatpickr.destroy();
+        var opts = {
+            enableTime: true, dateFormat: 'Y-m-d H:i',
+            altInput: true,  altFormat: 'F j, Y  h:i K',
+            minuteIncrement: 5, time_24hr: false, allowInput: false
+        };
+        pickerEnd = flatpickr(endEl, opts);
+        pickerStart = flatpickr(startEl, Object.assign({}, opts, {
+            onChange: function(selDates) {
+                if (!selDates[0]) return;
+                var d = new Date(selDates[0].getTime() + DELTA_MS_DEFAULT);
+                pickerEnd.setDate(d, true);
+            }
+        }));
+    }
+
+    window.pkCfeToggleAll = function(masterCb) {
+        document.querySelectorAll('.pk-cfe-mod').forEach(function(cb) { cb.checked = masterCb.checked; });
+    };
+    window.pkCfeSyncAll = function() {
+        var all = gid('pk-cfe-mod-all');
+        if (!all) return;
+        var boxes = Array.from(document.querySelectorAll('.pk-cfe-mod'));
+        var checked = boxes.filter(function(cb) { return cb.checked; }).length;
+        all.checked = (checked === boxes.length);
+        all.indeterminate = (checked > 0 && checked < boxes.length);
+    };
+
+    function pkCfeFeedback(msg) {
+        var el = document.getElementById('pk-emod-feedback');
+        if (el) { el.textContent = msg; el.style.display = ''; }
+        try { console.log('[pkCfe]', msg); } catch(e) {}
+    }
+
+    var _origPkCreateEvent = window.pkCreateEvent;
+    window.pkCreateEvent = function(statusOverride) {
+        var srcEl = gid('pk-cfe-source-id');
+        var srcId = srcEl ? parseInt(srcEl.value || '0', 10) : 0;
+        try { console.log('[pkCfe] create click — srcId:', srcId, 'statusOverride:', statusOverride); } catch(e) {}
+        if (!srcId) { if (_origPkCreateEvent) return _origPkCreateEvent(statusOverride); return; }
+
+        var name  = ((gid('pk-event-name') || {}).value || '').trim();
+        var start = (gid('pk-cfe-start') || {}).value || '';
+        var end   = (gid('pk-cfe-end')   || {}).value || '';
+        try { console.log('[pkCfe] fields — name:', name, 'start:', start, 'end:', end); } catch(e) {}
+        if (!name)  { pkCfeFeedback('Event name is required.'); return; }
+        if (!start || !end) { pkCfeFeedback('Start and end times are required.'); return; }
+
+        var btn  = gid('pk-emod-go-btn');
+        var dbtn = gid('pk-emod-draft-btn');
+        if (btn)  btn.disabled  = true;
+        if (dbtn) dbtn.disabled = true;
+
+        var status = (statusOverride === 'draft') ? 'draft' : 'published';
+        var modules = {
+            details:  gid('pk-cfe-mod-details').checked,
+            schedule: gid('pk-cfe-mod-schedule').checked,
+            staff:    gid('pk-cfe-mod-staff').checked,
+            feast:    gid('pk-cfe-mod-feast').checked,
+            banner:   gid('pk-cfe-mod-banner').checked
+        };
+
+        $.post(GO_URL, {
+            Name: name, KingdomId: PkConfig.kingdomId, ParkId: PkConfig.parkId,
+            SourceEventId: srcId, NewStart: start, NewEnd: end,
+            Modules: JSON.stringify(modules), Status: status
+        }, function(r) {
+            if (r && r.status === 0) {
+                if (r.warnings && r.warnings.length) { try { console.log('Copy completed with warnings:', r.warnings); } catch(e) {} }
+                window.location.href = r.url;
+            } else {
+                pkCfeFeedback((r && r.error) ? r.error : 'Failed to copy event.');
+                if (btn)  btn.disabled  = false;
+                if (dbtn) dbtn.disabled = false;
+            }
+        }, 'json').fail(function(xhr) {
+            try { console.error('[pkCfe] POST failed:', xhr && xhr.status, xhr && xhr.responseText); } catch(e) {}
+            pkCfeFeedback('Request failed. Please try again.');
+            if (btn)  btn.disabled  = false;
+            if (dbtn) dbtn.disabled = false;
+        });
+    };
+
+    document.addEventListener('DOMContentLoaded', function() {
+        var s = gid('pk-cfe-search');
+        if (s) {
+            s.addEventListener('input', onSearchInput);
+            s.addEventListener('focus', function() { if (lastQuery === null) runSearch(''); });
+            s.addEventListener('blur',  function() { setTimeout(function() { var b = gid('pk-cfe-results'); if (b) b.classList.remove('kn-ac-open'); }, 150); });
+        }
+    });
+
+    function pkCfeIsInsidePicker(picker, target) {
+        if (!picker) return false;
+        if (picker.altInput && picker.altInput.contains(target)) return true;
+        if (picker.input    && picker.input.contains(target))    return true;
+        if (picker.calendarContainer && picker.calendarContainer.contains(target)) return true;
+        return false;
+    }
+    document.addEventListener('mousedown', function(e) {
+        if (pickerStart && pickerStart.isOpen && !pkCfeIsInsidePicker(pickerStart, e.target)) pickerStart.close();
+        if (pickerEnd   && pickerEnd.isOpen   && !pkCfeIsInsidePicker(pickerEnd,   e.target)) pickerEnd.close();
+    }, true);
+})();
+
+
+// ---- Playernew: Legend status (Mark as Legend, Remove Legend Status, year) and the Memory Wall ----
+// Names, labels and memories can hold anything, so everything from the server goes in as text.
+(function() {
+    if (typeof PnConfig === 'undefined' || !(PnConfig.isLegend || PnConfig.canManageLegend)) return;
+
+    var SERVER_ERROR = 'Something went wrong and nothing was changed. Please try again.';
+    function gid(id) { return document.getElementById(id); }
+
+    // A database failure can answer with a page rather than JSON; that counts as a failure, not a hang.
+    function legendRead(resp) {
+        return resp.text().then(function(text) {
+            var data;
+            try { data = JSON.parse(text); } catch (e) { throw new Error(SERVER_ERROR); }
+            if (!data || typeof data.status !== 'number') throw new Error(SERVER_ERROR);
+            if (data.status !== 0) throw new Error(data.error || SERVER_ERROR);
+            return data;
+        });
+    }
+    function legendGet(route, id) {
+        return fetch(PnConfig.uir + 'LegendAjax/' + route + '/' + id, { credentials: 'same-origin' })
+            .then(legendRead, function() { throw new Error(SERVER_ERROR); });
+    }
+    function legendPost(route, id, fields) {
+        return fetch(PnConfig.uir + 'LegendAjax/' + route + '/' + id, {
+            method: 'POST',
+            credentials: 'same-origin',
+            body: new URLSearchParams(fields || {})
+        }).then(legendRead, function() { throw new Error(SERVER_ERROR); });
+    }
+    function showError(el, message) {
+        el.textContent = message;
+        el.style.display = 'block';
+    }
+
+    // ---- Officer modal ----
+    (function() {
+        var overlay = gid('pn-legend-overlay');
+        if (!overlay) return;
+        var titleEl = gid('pn-legend-title'), introEl = gid('pn-legend-intro'), errEl = gid('pn-legend-error'),
+            yearRow = gid('pn-legend-year-row'), yearEl = gid('pn-legend-year'), detailEl = gid('pn-legend-detail'),
+            cancelBtn = gid('pn-legend-cancel'), confirmBtn = gid('pn-legend-confirm'), closeBtn = gid('pn-legend-close-btn'),
+            copyBtn = gid('pn-legend-copy'), yearWarnEl = gid('pn-legend-year-warn'),
+            wallRow = gid('pn-legend-wall-row'), wallEl = gid('pn-legend-wall');
+        var onConfirm = null, reloadOnClose = false, previewRun = 0, busy = false, release = null, playerFacts = null;
+
+        function open(opts) {
+            previewRun++;
+            onConfirm = opts.onConfirm;
+            reloadOnClose = false;
+            playerFacts = null;
+            yearWarnEl.textContent = '';
+            titleEl.textContent = opts.title;
+            introEl.textContent = opts.intro;
+            errEl.style.display = 'none';
+            detailEl.textContent = '';
+            yearRow.style.display = opts.year ? '' : 'none';
+            yearEl.value = opts.yearValue || '';
+            // Mark as Legend only: the wall is on unless the officer unticks it.
+            wallRow.style.display = opts.wall ? '' : 'none';
+            wallEl.checked = true;
+            // Mark as Legend only: this is for a person who has died, not a character.
+            var cautionEl = gid('pn-legend-caution');
+            if (cautionEl) cautionEl.style.display = opts.wall ? '' : 'none';
+            cancelBtn.style.display = '';
+            confirmBtn.textContent = opts.confirmText;
+            confirmBtn.className = 'pn-btn ' + (opts.danger ? 'btn-danger-confirm' : 'pn-btn-primary');
+            confirmBtn.style.display = '';
+            confirmBtn.disabled = !!opts.startDisabled;
+            overlay.classList.add('pn-open');
+            document.body.style.overflow = 'hidden';
+            // A phone's keyboard would cover the list and the confirm button.
+            var coarse = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+            // Once a result is up, only a button dismisses the list: a stray Escape must not lose it.
+            if (window.orkDialogTrap) release = window.orkDialogTrap(overlay, {
+                onEscape: function() { if (!reloadOnClose) close(); },
+                initialFocus: opts.year && !coarse ? yearEl : closeBtn
+            });
+        }
+        function close() {
+            if (busy) return;
+            previewRun++;
+            if (reloadOnClose) { window.location.reload(); return; }
+            overlay.classList.remove('pn-open');
+            document.body.style.overflow = '';
+            if (release) release();
+            release = null;
+        }
+        function appendList(heading, labels, className) {
+            var h = document.createElement('div');
+            h.className = 'pn-legend-list-title';
+            h.textContent = heading;
+            var ul = document.createElement('ul');
+            ul.className = 'pn-legend-list' + (className ? ' ' + className : '');
+            labels.forEach(function(label) {
+                var li = document.createElement('li');
+                li.textContent = label;
+                ul.appendChild(li);
+            });
+            detailEl.appendChild(h);
+            detailEl.appendChild(ul);
+        }
+        function appendNote(text) {
+            var p = document.createElement('p');
+            p.className = 'pn-legend-note';
+            p.textContent = text;
+            detailEl.appendChild(p);
+        }
+        function labelsOf(items) {
+            return (items || []).map(function(item) { return item.Label; });
+        }
+        function humanDate(iso) {
+            return new Date(iso + 'T00:00:00').toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
+        }
+        function markIntro(who) {
+            return 'This marks ' + who + ' as having passed away. Their login stops working, and their profile becomes a memorial.';
+        }
+        // A year earlier than the record shows is often a typo. It warns; it doesn't block.
+        function warnYear() {
+            var raw = yearEl.value.trim(), lines = [];
+            if (playerFacts && /^\d{4}$/.test(raw)) {
+                var attended = parseInt(playerFacts.LastAttendance, 10), awarded = parseInt(playerFacts.LatestAward, 10);
+                if (attended > +raw) lines.push('Attended in ' + attended + ', after the year entered.');
+                if (awarded > +raw) lines.push('Received an award in ' + awarded + ', after the year entered.');
+            }
+            yearWarnEl.textContent = lines.join(' ');
+        }
+        function readYear() {
+            var raw = yearEl.value.trim();
+            if (!/^\d{4}$/.test(raw) || +raw < +yearEl.min || +raw > +yearEl.max) {
+                showError(errEl, 'Enter a year from ' + yearEl.min + ' through ' + yearEl.max + '.');
+                yearEl.focus();
+                return '';
+            }
+            return raw;
+        }
+        // A request in flight can't be walked away from: nothing closes the modal until it answers.
+        function setBusy(on) {
+            busy = on;
+            cancelBtn.disabled = closeBtn.disabled = confirmBtn.disabled = on;
+        }
+        function run(request, done) {
+            errEl.style.display = 'none';
+            setBusy(true);
+            request().then(done).catch(function(err) {
+                setBusy(false);
+                confirmBtn.focus();
+                showError(errEl, err.message);
+            });
+        }
+        function reload() { window.location.reload(); }
+        // The list stays up: it is the officer's to-do list, gone once they reload.
+        function showResult(message, render) {
+            setBusy(false);
+            reloadOnClose = true;
+            introEl.textContent = message;
+            yearRow.style.display = 'none';
+            wallRow.style.display = 'none';
+            detailEl.textContent = '';
+            render();
+            copyBtn.style.display = detailEl.querySelector('li') ? '' : 'none';
+            cancelBtn.style.display = 'none';
+            confirmBtn.className = 'pn-btn pn-btn-primary';
+            confirmBtn.textContent = 'Done';
+            onConfirm = close;
+            confirmBtn.focus();
+        }
+        // Shows what a read-only route reports. Confirm stays off until it has, so nobody confirms blind.
+        function loadDetail(loadingText, route, render) {
+            appendNote(loadingText);
+            var thisRun = previewRun;
+            legendGet(route, PnConfig.playerId).then(function(r) {
+                if (thisRun !== previewRun) return;
+                detailEl.textContent = '';
+                render(r);
+                confirmBtn.disabled = false;
+            }).catch(function(err) {
+                if (thisRun !== previewRun) return;
+                detailEl.textContent = '';
+                // A refusal is the end of it: nothing here to fill in or confirm.
+                if (document.activeElement === yearEl || !overlay.contains(document.activeElement)) closeBtn.focus();
+                yearRow.style.display = 'none';
+                confirmBtn.style.display = 'none';
+                showError(errEl, err.message);
+            });
+        }
+        function appendWhatWasCleared(r) {
+            if (r.clearedOn) appendNote('Cleared on ' + humanDate(r.clearedOn));
+            if (r.cleared && r.cleared.length) {
+                appendList('Cleared at conversion, to restore by hand if needed', labelsOf(r.cleared));
+            } else {
+                appendNote('Nothing was cleared at conversion.');
+            }
+            if (r.warnings && r.warnings.length) appendList('Flagged at conversion', r.warnings, 'pn-legend-warnings');
+        }
+
+        var markBtn = gid('pn-legend-mark-btn');
+        if (markBtn) markBtn.addEventListener('click', function() {
+            open({
+                title: 'Mark as Legend',
+                intro: markIntro(PnConfig.playerPersona),
+                year: true,
+                wall: true,
+                confirmText: 'Mark as Legend',
+                danger: true,
+                startDisabled: true,
+                onConfirm: function() {
+                    var year = readYear();
+                    if (!year) return;
+                    var wall = wallEl.checked ? '1' : '0';
+                    run(function() { return legendPost('convert', PnConfig.playerId, { Year: year, Wall: wall }); }, function(r) {
+                        showResult(PnConfig.playerPersona + ' is now a Legend.', function() {
+                            if (r.cleared && r.cleared.length) {
+                                appendList('Cleared', labelsOf(r.cleared));
+                            } else {
+                                appendNote('Nothing needed to be cleared.');
+                            }
+                            if (r.warnings && r.warnings.length) appendList('Needs filling', r.warnings, 'pn-legend-warnings');
+                        });
+                    });
+                }
+            });
+            loadDetail('Checking what will be cleared…', 'preview', function(r) {
+                playerFacts = r.player || null;
+                if (playerFacts) {
+                    var home = [playerFacts.ParkName, playerFacts.KingdomName].filter(Boolean).join(', ');
+                    introEl.textContent = markIntro(PnConfig.playerPersona + (home ? ' (' + home + ')' : ''));
+                }
+                warnYear();
+                if (r.warnings && r.warnings.length) appendList('Please review', r.warnings, 'pn-legend-warnings');
+                if (r.items && r.items.length) {
+                    appendList('These will be cleared', labelsOf(r.items));
+                    appendNote('Removing Legend status later does not bring these back; they must be restored by hand.');
+                    confirmBtn.textContent = 'Mark as Legend and clear ' + r.items.length + (r.items.length === 1 ? ' item' : ' items');
+                } else {
+                    appendNote('Nothing needs to be cleared.');
+                }
+            });
+        });
+
+        var undoBtn = gid('pn-legend-undo-btn');
+        if (undoBtn) undoBtn.addEventListener('click', function() {
+            open({
+                title: 'Remove Legend Status',
+                intro: 'This returns ' + PnConfig.playerPersona + ' to a regular profile. Login, search and normal editing come back. The Memory Wall is hidden, not deleted. What was cleared at conversion does not return automatically.',
+                confirmText: 'Remove Legend Status',
+                startDisabled: true,
+                onConfirm: function() {
+                    run(function() { return legendPost('undo', PnConfig.playerId); }, function(r) {
+                        showResult('Legend status was removed.', function() { appendWhatWasCleared(r); });
+                    });
+                }
+            });
+            loadDetail('Checking what was cleared…', 'cleared', appendWhatWasCleared);
+        });
+
+        var wallBtn = gid('pn-legend-wall-btn');
+        if (wallBtn) wallBtn.addEventListener('click', function() {
+            var turnOn = !PnConfig.legendWallOpen;
+            open({
+                title: turnOn ? 'Turn On Memory Wall' : 'Turn Off Memory Wall',
+                intro: turnOn
+                    ? 'This opens a Memory Wall on ' + PnConfig.playerPersona + "'s memorial, where members can leave memories. Any memories left before come back."
+                    : 'This takes the Memory Wall off ' + PnConfig.playerPersona + "'s memorial. The memories on it are hidden, not deleted, and come back if the wall is turned on again.",
+                confirmText: turnOn ? 'Turn On Memory Wall' : 'Turn Off Memory Wall',
+                onConfirm: function() {
+                    run(function() { return legendPost('wall', PnConfig.playerId, { Open: turnOn ? '1' : '0' }); }, reload);
+                }
+            });
+        });
+
+        var yearBtn = gid('pn-legend-year-btn');
+        if (yearBtn) yearBtn.addEventListener('click', function() {
+            open({
+                title: 'Edit Year of Passing',
+                intro: 'Correct the year shown on ' + PnConfig.playerPersona + "'s memorial.",
+                year: true,
+                yearValue: PnConfig.legendYear || '',
+                confirmText: 'Save Year',
+                onConfirm: function() {
+                    var year = readYear();
+                    if (!year) return;
+                    run(function() { return legendPost('year', PnConfig.playerId, { Year: year }); }, reload);
+                }
+            });
+        });
+
+        confirmBtn.addEventListener('click', function() { if (onConfirm) onConfirm(); });
+        cancelBtn.addEventListener('click', close);
+        closeBtn.addEventListener('click', close);
+        copyBtn.addEventListener('click', function() {
+            orkCopyToClipboard(introEl.textContent + '\n\n' + detailEl.innerText, copyBtn, 'Copied', 'Copy list');
+            copyBtn.focus();
+        });
+        yearEl.addEventListener('input', warnYear);
+        yearEl.addEventListener('keydown', function(e) {
+            if (e.key !== 'Enter') return;
+            e.preventDefault();
+            if (!confirmBtn.disabled && onConfirm) onConfirm();
+        });
+        // Once a result is up, only a button dismisses the list: a stray click must not lose it.
+        overlay.addEventListener('click', function(e) { if (e.target === overlay && !reloadOnClose) close(); });
+    })();
+
+    // ---- Memory Wall ----
+    var panel = gid('pn-tab-memories');
+    if (!panel) return;
+
+    var form = gid('pn-lg-form');
+    if (form) {
+        var bodyEl = gid('pn-lg-body'), countEl = gid('pn-lg-count'), errEl = gid('pn-lg-error'),
+            shareBtn = gid('pn-lg-share-btn'), postBtn = gid('pn-lg-post');
+        shareBtn.addEventListener('click', function() {
+            var opening = form.style.display === 'none';
+            form.style.display = opening ? '' : 'none';
+            shareBtn.setAttribute('aria-expanded', opening ? 'true' : 'false');
+            if (opening) bodyEl.focus(); else shareBtn.focus();
+        });
+        bodyEl.addEventListener('input', function() {
+            var left = bodyEl.maxLength - bodyEl.value.length;
+            countEl.textContent = left + (left === 1 ? ' character remaining' : ' characters remaining');
+        });
+        postBtn.addEventListener('click', function() {
+            var body = bodyEl.value.trim();
+            if (!body) {
+                showError(errEl, 'Please write a memory first.');
+                bodyEl.focus();
+                return;
+            }
+            errEl.style.display = 'none';
+            postBtn.disabled = true;
+            legendPost('add', PnConfig.playerId, { Body: body }).then(function() {
+                window.location.reload();
+            }).catch(function(err) {
+                showError(errEl, err.message);
+                postBtn.disabled = false;
+            });
+        });
+    }
+
+    // Show more: the next page, built from the same row the server renders (the wall's
+    // <template>), which holds the officer controls only if the viewer may use them.
+    var moreBtn = gid('pn-lg-more');
+    if (moreBtn) {
+        var moreList = gid('pn-lg-list'), moreError = gid('pn-lg-more-error'), rowTpl = gid('pn-lg-row'),
+            moreOffset = moreList.children.length;
+        var memoryRow = function(m) {
+            var row = rowTpl.content.firstElementChild.cloneNode(true),
+                author = row.querySelector('.pn-lg-author'), box = row.querySelector('.pn-lg-remove');
+            row.setAttribute('data-id', m.MemoryId);
+            row.querySelector('p').textContent = m.Body;
+            if (m.AuthorPersona) {
+                author.setAttribute('href', PnConfig.uir + 'Player/profile/' + encodeURIComponent(m.AuthorId));
+                author.querySelector('b').textContent = m.AuthorPersona;
+            } else {
+                var nobody = document.createElement('b');
+                nobody.textContent = 'a community member';
+                author.parentNode.replaceChild(nobody, author);
+            }
+            row.querySelector('.pn-lg-home').textContent = m.AuthorHome ? ' (' + m.AuthorHome + ')' : '';
+            row.querySelector('.pn-lg-date').textContent = m.CreatedOn;
+            if (box) {
+                box.setAttribute('data-id', m.MemoryId);
+                box.setAttribute('data-author', m.AuthorId);
+                box.setAttribute('data-count', m.AuthorMemoryCount);
+            }
+            return row;
+        };
+        moreBtn.addEventListener('click', function() {
+            moreBtn.disabled = true;
+            moreError.style.display = 'none';
+            legendGet('memories', PnConfig.playerId + '&offset=' + moreOffset).then(function(data) {
+                data.memories.forEach(function(m) {
+                    // A memory posted since the page loaded shifts the pages by one.
+                    if (!moreList.querySelector('.pn-lg-memory[data-id="' + Number(m.MemoryId) + '"]')) moreList.appendChild(memoryRow(m));
+                });
+                moreOffset += data.memories.length;
+                moreBtn.disabled = false;
+                if (!data.memories.length || moreOffset >= data.total) moreBtn.style.display = 'none';
+            }).catch(function(err) {
+                moreBtn.disabled = false;
+                showError(moreError, err.message);
+            });
+        });
+    }
+
+    // Inline remove confirmation with its required reason, officers only: one memory, or all by one author.
+    panel.addEventListener('click', function(e) {
+        var box = e.target.closest ? e.target.closest('.pn-lg-remove') : null;
+        if (!box) return;
+        var links = box.querySelector('.pn-lg-remove-links'), confirmEl = box.querySelector('.pn-lg-remove-confirm'),
+            errorEl = box.querySelector('.pn-lg-remove-error'), reasonEl = box.querySelector('.pn-lg-remove-reason');
+        if (e.target.closest('.pn-lg-remove-link, .pn-lg-remove-all-link')) {
+            var all = !!e.target.closest('.pn-lg-remove-all-link'), count = parseInt(box.getAttribute('data-count'), 10) || 0;
+            box.setAttribute('data-all', all ? '1' : '');
+            box.querySelector('.pn-lg-remove-message').textContent = (!all ? 'Remove permanently?'
+                : count === 1 ? 'Remove the 1 memory by this author permanently?'
+                : 'Remove all ' + count + ' memories by this author permanently?') + " This can't be restored.";
+            links.style.display = 'none';
+            confirmEl.style.display = '';
+            box.classList.add('pn-lg-remove-open');
+            reasonEl.focus();
+        } else if (e.target.closest('.pn-lg-remove-no')) {
+            confirmEl.style.display = 'none';
+            errorEl.style.display = 'none';
+            reasonEl.value = '';
+            box.classList.remove('pn-lg-remove-open');
+            links.style.display = '';
+            box.querySelector(box.getAttribute('data-all') ? '.pn-lg-remove-all-link' : '.pn-lg-remove-link').focus();
+        } else if (e.target.closest('.pn-lg-remove-yes')) {
+            var yes = e.target.closest('.pn-lg-remove-yes'), reason = reasonEl.value.trim();
+            if (!reason) {
+                showError(errorEl, 'Please give a reason for the removal.');
+                reasonEl.focus();
+                return;
+            }
+            yes.disabled = true;
+            errorEl.style.display = 'none';
+            (box.getAttribute('data-all')
+                ? legendPost('removeauthor', PnConfig.playerId, { AuthorId: box.getAttribute('data-author'), Reason: reason })
+                : legendPost('remove', box.getAttribute('data-id'), { Reason: reason })
+            ).then(function() {
+                window.location.reload();
+            }).catch(function(err) {
+                yes.disabled = false;
+                yes.focus();
+                showError(errorEl, err.message);
+            });
+        }
+    });
+})();
+
+// ---- Account Helper: recovery code dialog (Playernew) ----
+(function() {
+    var timer = null, deadline = 0, busy = false, gen = 0, reopenAcct = false;
+    function gid(i) { return document.getElementById(i); }
+    function show(id, on) { var e = gid(id); if (e) e.style.display = on ? '' : 'none'; }
+    function stop() { if (timer) { clearInterval(timer); timer = null; } }
+    function expiredCopy(title, btn) {
+        var t = gid('pn-recovery-expired-text'), b = gid('pn-recovery-regen2');
+        if (t) t.textContent = title;
+        if (b) b.textContent = btn;
+    }
+    function err(msg) {
+        var e = gid('pn-recovery-error');
+        if (!e) return;
+        e.textContent = msg || '';
+        e.style.display = msg ? '' : 'none';
+    }
+    function tick() {
+        var left = Math.max(0, Math.round((deadline - Date.now()) / 1000));
+        var m = Math.floor(left / 60), s = left % 60;
+        var c = gid('pn-recovery-countdown');
+        if (c) c.textContent = (m < 10 ? '0' : '') + m + ':' + (s < 10 ? '0' : '') + s;
+        var t = c && c.parentNode;
+        if (t) t.classList.toggle('pn-recovery-timer-low', left < 120);
+        if (left <= 0) {
+            stop();
+            var img = gid('pn-recovery-img');
+            if (img) img.removeAttribute('src');
+            show('pn-recovery-live', false);
+            expiredCopy('Code expired', 'Generate a new code');
+            show('pn-recovery-expired', true);
+        }
+    }
+    function generate() {
+        if (busy) return;
+        busy = true;
+        var mine = ++gen;
+        stop();
+        err('');
+        show('pn-recovery-live', false);
+        show('pn-recovery-expired', false);
+        show('pn-recovery-loading', true);
+        $.ajax({ url: PnConfig.uir + 'PlayerAjax/recovery_code/' + PnConfig.playerId, type: 'POST', dataType: 'json',
+                 headers: { 'X-Requested-With': 'XMLHttpRequest' } })
+            .done(function(r) {
+                if (mine !== gen) return;  // closed while in flight: drop the code
+                busy = false;
+                show('pn-recovery-loading', false);
+                if (r && r.status === 0 && r.data) {
+                    gid('pn-recovery-img').src = 'data:image/png;base64,' + r.data;
+                    deadline = Date.now() + (parseInt(r.seconds_remaining, 10) || 0) * 1000;
+                    show('pn-recovery-live', true);
+                    tick();
+                    timer = setInterval(tick, 1000);
+                } else {
+                    err((r && r.error) ? r.error : 'Could not generate a code. Please try again.');
+                    expiredCopy('No code was made', 'Try again');
+                    show('pn-recovery-expired', true);
+                }
+            })
+            .fail(function() {
+                if (mine !== gen) return;
+                busy = false;
+                show('pn-recovery-loading', false);
+                err('Could not reach the server. Please try again.');
+                expiredCopy('No code was made', 'Try again');
+                show('pn-recovery-expired', true);
+            });
+    }
+    function close() {
+        stop();
+        gen++; busy = false;
+        show('pn-recovery-loading', false);
+        var img = gid('pn-recovery-img');
+        if (img) img.removeAttribute('src');
+        var ov = gid('pn-recovery-overlay');
+        if (ov) { ov.classList.remove('pn-open'); document.body.style.overflow = ''; }
+        // Back to Update Account, edits and all, if that is where we came from.
+        var acctOv = gid('pn-acct-overlay');
+        // Deferred: on Escape, Update Account's own key handler runs after this
+        // one and would close what we just reopened.
+        if (reopenAcct && acctOv) setTimeout(function() { acctOv.classList.add('pn-open'); document.body.style.overflow = 'hidden'; }, 0);
+        reopenAcct = false;
+    }
+    window.pnOpenRecoveryModal = function() {
+        var ov = gid('pn-recovery-overlay');
+        if (!ov) return;
+        ov.classList.add('pn-open');
+        document.body.style.overflow = 'hidden';
+        generate();
+    };
+    $(document).on('click', '#pn-acct-recovery-btn', function() {
+        var acctOv = gid('pn-acct-overlay');
+        reopenAcct = !!(acctOv && acctOv.classList.contains('pn-open'));
+        if (acctOv) acctOv.classList.remove('pn-open');
+        pnOpenRecoveryModal();
+    });
+    $(document).on('click', '#pn-recovery-regen, #pn-recovery-regen2', generate);
+    $(document).on('click', '#pn-recovery-close-btn, #pn-recovery-close', close);
+    $(document).on('click', '#pn-recovery-overlay', function(e) {
+        if (e.target === this) close();
+    });
+    document.addEventListener('keydown', function(e) {
+        var ov = gid('pn-recovery-overlay');
+        if ((e.key === 'Escape' || e.keyCode === 27) && ov && ov.classList.contains('pn-open')) close();
     });
 })();

@@ -5,27 +5,37 @@
 	$passwordExpiring = $passwordExpired ? 'Expired' : date('Y-m-j', strtotime($Player['PasswordExpires']));
 	$recError = isset($_GET['rec_error']) ? htmlspecialchars(urldecode($_GET['rec_error'])) : '';
 
-	$can_delete_recommendation = false;
-	if($this->__session->user_id) {
-		if (isset($this->__session->park_id)) {
-			if (Ork3::$Lib->authorization->HasAuthority($this->__session->user_id, AUTH_PARK, $this->__session->park_id, AUTH_CREATE)) {
-				$can_delete_recommendation = true;
-			}
-		}
-		if (!$can_delete_recommendation && isset($this->__session->kingdom_id)) {
-			if (Ork3::$Lib->authorization->HasAuthority($this->__session->user_id, AUTH_KINGDOM, $this->__session->kingdom_id, AUTH_CREATE)) {
-				$can_delete_recommendation = true;
-			}
-		}
-	}
+	$can_delete_recommendation = !empty($canDeleteRecommendation);
 
-	$isSuspended = ($Player['Suspended'] == 1);
+	$isLegend = !empty($IsLegend);
+	// A Legend's Memory Wall can be closed (Legend::setWall): then there is no tab, and the
+	// profile opens as any other player's does. The In Memoriam card stays either way.
+	$hasWall  = $isLegend && !empty($LegendWallOpen);
+	// A Legend's suspension data stays on the record; the Legend status takes priority in the display.
+	$isSuspended = ($Player['Suspended'] == 1) && !$isLegend;
 	$isActive = ($Player['Active'] == 1 && !$isSuspended);
 	$pronounDisplay = (!empty($Player['PronounCustomText'])) ? $Player['PronounCustomText'] : $Player['PronounText'];
 	$heraldryUrl = $Player['HasHeraldry'] > 0 ? $Player['Heraldry'] : HTTP_PLAYER_HERALDRY . '000000.jpg';
 	$imageUrl = $Player['HasImage'] > 0 ? $Player['Image'] : HTTP_PLAYER_HERALDRY . '000000.jpg';
 
-	$knightAwardIds = array(17, 18, 19, 20, 245);
+	$hasBanner       = !empty($Player['HasBanner']);
+	$bannerShowLogo  = !isset($Player['BannerShowLogo']) || (int)$Player['BannerShowLogo'] !== 0;
+	$bannerVignette  = !isset($Player['BannerVignette']) || (int)$Player['BannerVignette'] !== 0;
+	$bannerOffsetX   = isset($Player['BannerOffsetX']) ? max(0, min(100, (int)$Player['BannerOffsetX'])) : 50;
+	$bannerOffsetY   = isset($Player['BannerOffsetY']) ? max(0, min(100, (int)$Player['BannerOffsetY'])) : 50;
+	$bannerUrl       = '';
+	if ($hasBanner) {
+		$bannerFile = Common::resolve_image_ext(DIR_PLAYER_BANNER, sprintf('%06d', (int)$Player['MundaneId']));
+		$bannerFs   = DIR_PLAYER_BANNER . $bannerFile;
+		if (file_exists($bannerFs)) {
+			$bannerUrl = HTTP_PLAYER_BANNER . $bannerFile . '?v=' . filemtime($bannerFs);
+		}
+	}
+
+
+	// Knight AwardIds from domain (Award::GetKnightAwardMap via controller).
+	// Belt IMAGE URLs stay presentation-local (host/path); AwardIds come from domain.
+	$knightAwardIds = array_map('intval', array_keys(is_array($KnightAwardMap ?? null) ? $KnightAwardMap : []));
 	$_beltImgHost = '//' . $_SERVER['HTTP_HOST'] . '/assets/images/';
 	$beltImageMap = array(
 		17  => $_beltImgHost . 'belt-flame.png',
@@ -64,50 +74,88 @@
 	$_pnBeltDisplay = $Player['BeltDisplay'] ?? 'white';
 	if (!in_array($_pnBeltDisplay, array('white','own','none'))) { $_pnBeltDisplay = 'white'; }
 
-	// Auth helpers
-	$isOwnProfile  = isset($this->__session->user_id) && (int)$this->__session->user_id === (int)$Player['MundaneId'];
-	$canEditAdmin  = isset($this->__session->user_id) && Ork3::$Lib->authorization->HasAuthority($this->__session->user_id, AUTH_PARK, $Player['ParkId'], AUTH_EDIT);
-	$canManageAwards = isset($this->__session->user_id) && Ork3::$Lib->authorization->HasAuthority($this->__session->user_id, AUTH_PARK, $Player['ParkId'], AUTH_CREATE);
+	// Auth helpers (precomputed in Controller_Player::profile)
+	$isOwnProfile  = !empty($IsOwnProfile);
+	$canEditAdmin  = !empty($canEditAdmin);
+	// Same as $canEditAdmin except on a Legend, where a park officer keeps read access only.
+	$canViewAdmin  = !empty($canViewAdmin);
+
+	// Awards Planned on Future Courts. $PlannedCourtLines is only ever set for a logged-in viewer
+	// who is not on their own profile, already filtered to courts they manage and recs they can
+	// see (Court::getPlayerPlannedCourtLines), so an empty list means no card at all.
+	$_pnPlannedLines = (!$isOwnProfile && is_array($PlannedCourtLines ?? null)) ? $PlannedCourtLines : array();
+	$pnPlannedCourtsCard = function () use ($_pnPlannedLines) {
+		if (!$_pnPlannedLines) { return; }
+		$courts = array();   // keyed by court id; lines arrive date-ascending, undated last
+		foreach ($_pnPlannedLines as $_l) {
+			$cid = (int)$_l['CourtId'];
+			if (!isset($courts[$cid])) { $courts[$cid] = array('Line' => $_l, 'Awards' => array()); }
+			$nm = trim(preg_replace('/^Order of (the )?/i', '', (string)$_l['AwardName']));
+			$courts[$cid]['Awards'][] = $nm . ((int)$_l['Rank'] > 0 ? ' ' . (int)$_l['Rank'] : '');
+		}
+		?>
+		<details class="pn-card pn-planned-courts">
+			<summary class="pn-planned-summary"><i class="fas fa-clipboard" aria-hidden="true"></i> Awards Planned on Future Courts</summary>
+			<ul class="pn-planned-list">
+				<?php foreach ($courts as $cid => $c): $l = $c['Line']; ?>
+				<li class="pn-planned-court">
+					<a class="pn-planned-court-name" href="<?= UIR ?>Court/detail/<?= (int)$cid ?>"><?= htmlspecialchars((string)$l['CourtName']) ?></a>
+					<span class="pn-planned-meta">
+						<span class="pn-planned-date"><?= $l['CourtDate'] ? htmlspecialchars((string)$l['CourtDate']) : 'No date set' ?></span>
+						<span class="pn-planned-level"><?= (int)$l['ParkId'] > 0 ? 'Park: ' . htmlspecialchars((string)$l['ParkName']) : 'Kingdom' ?></span>
+					</span>
+					<span class="pn-planned-awards"><?= htmlspecialchars(implode(', ', $c['Awards'])) ?></span>
+				</li>
+				<?php endforeach; ?>
+			</ul>
+		</details>
+		<?php
+	};
+	// Slim copy for the Recommendations table icon (court name, date, and what each line matches on).
+	$_pnPlannedForJs = array_map(function ($l) {
+		return array('CourtId' => (int)$l['CourtId'], 'CourtName' => (string)$l['CourtName'], 'CourtDate' => $l['CourtDate'],
+			'KingdomAwardId' => (int)$l['KingdomAwardId'], 'Rank' => (int)$l['Rank'], 'RecommendationsId' => (int)$l['RecommendationsId']);
+	}, $_pnPlannedLines);
+	// Moving a player is a park CREATE power, not EDIT -- see Admin_permissions.tpl
+	// and Player::MovePlayer, which checks AUTH_CREATE over either end.
+	$canMovePlayer = !empty($canMovePlayer);
+	// Account Helper (in-person QR recovery): set by Controller_Player::profile
+	$canIssueRecovery = !empty($canIssueRecovery);
+	$pnCanManageBanner = !empty($pnCanManageBanner);
+	$canManageAwards = !empty($canManageAwards);
+	// Add Award stays on $canManageAwards; changing an award already given also needs this.
+	$canEditAwards = !empty($canEditAwards);
 	$canEditNotes  = $canEditAdmin; // AddNote/RemoveNote require AUTH_EDIT, same as canEditAdmin
 	$canEditImages  = $isOwnProfile || $canEditAdmin;
 	$canEditAccount = $isOwnProfile || $canEditAdmin;
 
 	// Display privacy: monarchy/admin always see; others see if player opted in
 	$isLoggedIn = isset($this->__session->user_id) && (int)$this->__session->user_id > 0;
-	$canSeePrivate = $isOwnProfile || $canEditAdmin;
+	$canSeePrivate = $isOwnProfile || $canViewAdmin;
+	// Hides a modal field that does not apply to a Legend. The inputs stay in the DOM so a
+	// save resubmits their values unchanged; the server refuses a change to most of them.
+	$_lgHide = $isLegend ? ' style="display:none"' : '';
 	// "Restrict Mundane Name Visibility" hard-overrides the per-field toggles —
 	// if the player flipped that, none of the per-field opt-ins should leak info
 	// to ordinary logged-in viewers (only admins / the player themselves see it).
 	$_isRestricted = (int)($Player['Restricted'] ?? 0) === 1;
 	$showFirstName = $canSeePrivate || (!$_isRestricted && $isLoggedIn && (int)($Player['ShowMundaneFirst'] ?? 0));
 	$showLastName  = $canSeePrivate || (!$_isRestricted && $isLoggedIn && (int)($Player['ShowMundaneLast']  ?? 0));
-	$showEmail     = $canSeePrivate || (!$_isRestricted && $isLoggedIn && (int)($Player['ShowEmail']        ?? 0));
+	// No public mailto on a memorial: mail must not be invited to a Legend's address.
+	$showEmail     = $canSeePrivate || (!$isLegend && !$_isRestricted && $isLoggedIn && (int)($Player['ShowEmail']        ?? 0));
 
-	// Check if player has any reconcilable historical awards (ladder only — matches reconcile page filter)
-	$hasHistorical = false;
-	if ($canManageAwards && is_array($Details['Awards'])) {
-		foreach ($Details['Awards'] as $_ha) {
-			if (in_array($_ha['OfficerRole'], ['none', null]) && $_ha['IsTitle'] != 1 && (int)($_ha['IsLadder'] ?? 0) === 1) {
-				if ((int)$_ha['GivenById'] === 0 && (int)($_ha['EnteredById'] ?? 0) === 0) {
-					$hasHistorical = true;
-					break;
-				}
-			}
-		}
-	}
+	// Account-security details (username, password expiry) -- never public.
+	// $canSeePrivate alone is not enough here: $canEditAdmin is a park-scoped
+	// check, and HasAuthority returns false for AUTH_PARK with id 0, so an ORK
+	// admin viewing a player who has no park would be locked out of their own
+	// admin surface. The unscoped-admin check covers that case.
+	$canSeeAccount = $canSeePrivate
+		|| (isset($this->__session->user_id)
+			&& Ork3::$Lib->authorization->HasAuthority($this->__session->user_id, AUTH_ADMIN, 0, AUTH_ADMIN));
 
-	// Same check, visible to anyone viewing the profile
-	$hasHistoricalTip = false;
-	if (is_array($Details['Awards'])) {
-		foreach ($Details['Awards'] as $_ha) {
-			if (in_array($_ha['OfficerRole'], ['none', null]) && $_ha['IsTitle'] != 1 && (int)($_ha['IsLadder'] ?? 0) === 1) {
-				if ((int)$_ha['GivenById'] === 0 && (int)($_ha['EnteredById'] ?? 0) === 0) {
-					$hasHistoricalTip = true;
-					break;
-				}
-			}
-		}
-	}
+	// Historical ladder flags from domain (Controller_Player::profile via get_reconcile_suggestions)
+	$hasHistorical = !empty($HasHistorical) && $canEditAwards;
+	$hasHistoricalTip = !empty($HasHistoricalTip);
 
 	// Kingdom dues period config
 	$_kconfig = Common::get_configs((int)($KingdomId ?? 0));
@@ -118,6 +166,8 @@
 
 	// Dues for Life flag (needed for badge + alerts)
 	$_duesForLife = is_array($Dues) && count(array_filter($Dues, function($d) { return $d['DuesForLife'] == 1; })) > 0;
+	// Expiring-soon / recently-lapsed classification (class.DuesNotice.php); null outside the window.
+	$_pnDuesNotice = DuesNotice::classify(($Player['LastDuesThrough'] ?? '') ?: ($Player['DuesThrough'] ?? ''), $_duesForLife);
 
 	// Last class used (for attendance modal default)
 	$_lastClassId = 0;
@@ -125,11 +175,13 @@
 		if (!empty($_att['ClassId'])) { $_lastClassId = (int)$_att['ClassId']; break; }
 	}
 
-	// Class → Paragon award map (used by My Amtgard + Class Levels tabs)
-	$pnClassToParagon = [
-		1=>37, 2=>38, 3=>39, 4=>40, 5=>41, 6=>241, 7=>42, 8=>43,
-		9=>44, 10=>45, 11=>46, 12=>47, 14=>242, 15=>49, 16=>50, 17=>51,
-	];
+	// Class → Paragon award map from domain (controller-assigned ClassParagonMap)
+	if (!isset($ClassParagonMap) || !is_array($ClassParagonMap)) {
+		$ClassParagonMap = [];
+	}
+	if (!isset($ClassLevelThresholds) || !is_array($ClassLevelThresholds)) {
+		$ClassLevelThresholds = [];
+	}
 	$pnHeldAwardIds = [];
 	if (is_array($Details['Awards'])) {
 		foreach ($Details['Awards'] as $_pa) {
@@ -176,8 +228,12 @@
 		));
 		// Alerts
 		$_maAlerts = [];
-		$_duesThrough = $Player['DuesThrough'] ?? '';
-		if (!empty($_duesThrough) && $_duesThrough !== '0000-00-00' && strtotime($_duesThrough) < time() && !$_duesForLife)
+		// Dues: DuesThrough is the furthest *active* row so it is '' once dues lapse;
+		// LastDuesThrough is the furthest row of any age. Classify the latter.
+		$_duesThrough = ($Player['LastDuesThrough'] ?? '') ?: ($Player['DuesThrough'] ?? '');
+		if ($_pnDuesNotice !== null)
+			$_maAlerts[] = ['type'=>$_pnDuesNotice['State'] === 'lapsed' ? 'danger' : 'warning','icon'=>$_pnDuesNotice['State'] === 'lapsed' ? 'fa-exclamation-circle' : 'fa-receipt','msg'=>htmlspecialchars(DuesNotice::message($_pnDuesNotice)) . ' See your Prime Minister to renew.'];
+		elseif (!empty($_duesThrough) && $_duesThrough !== '0000-00-00' && strtotime($_duesThrough) < time() && !$_duesForLife)
 			$_maAlerts[] = ['type'=>'warning','icon'=>'fa-exclamation-circle','msg'=>'Your dues have lapsed.'];
 		if (empty($Player['Waivered']))
 			$_maAlerts[] = ['type'=>'info','icon'=>'fa-file-signature','msg'=>'No waiver on file at your park.'];
@@ -187,24 +243,30 @@
 			$_daysLeft = max(1, ceil($passwordSoonSecs / 86400));
 			$_maAlerts[] = ['type'=>'warning','icon'=>'fa-key','msg'=>"Your password expires in {$_daysLeft} day" . ($_daysLeft===1?'':'s') . ".",'actionLabel'=>'Update your password.','actionOnclick'=>'pnOpenAccountModal();return false;'];
 		}
-		// Level helpers
-		function _ma_level($credits) {
-			if ($credits >= 53) return 6;
-			if ($credits >= 34) return 5;
-			if ($credits >= 21) return 4;
-			if ($credits >= 12) return 3;
-			if ($credits >= 5)  return 2;
-			return 1;
+		if ($isOwnProfile && !empty($SurveyAvailable)) {
+			// Open surveys the player can answer; the card itself sits at the foot
+			// of the sidebar so it does not outrank their own data.
+			// The link scrolls to that card and pulses it (pnaJumpToSurveys).
+			$_svCredit = count(array_filter($SurveyAvailable, function ($s) { return !empty($s['credit_available']); })) > 0;
+			$_maAlerts[] = ['type'=>'info','icon'=>'fa-poll','msg'=>'Make your feedback known,','actionLabel'=>'take an Amtgard survey today','actionOnclick'=>'pnaJumpToSurveys();return false;',
+				'actionAfter'=>$_svCredit ? ' and you can even earn a bonus credit when you share your profile details!' : '.'];
 		}
-		function _ma_progress($credits) {
-			$t = [0,5,12,21,34,53];
-			if ($credits >= 53) return 100;
-			for ($i = count($t)-1; $i >= 0; $i--)
-				if ($credits >= $t[$i]) return round(($credits-$t[$i])/($t[$i+1]-$t[$i])*100);
-			return 0;
-		}
+		// Class level thresholds live in ClassLevel::THRESHOLDS (controller → ClassLevelThresholds / PnConfig).
 	}
 ?>
+
+<?php if (!function_exists('pnaRelTime')) {
+    function pnaRelTime($ts) {
+        $t = strtotime((string)$ts);
+        if (!$t) return '';
+        $d = time() - $t;
+        if ($d < 60)     return 'just now';
+        if ($d < 3600)   return floor($d / 60) . 'm ago';
+        if ($d < 86400)  return floor($d / 3600) . 'h ago';
+        if ($d < 604800) return floor($d / 86400) . 'd ago';
+        return date('M j', $t);
+    }
+} ?>
 
 <?php
 	$_pnHeroBg = $isSuspended ? '#9b2c2c' : '#2c5282';
@@ -244,6 +306,7 @@
 	$_pnFocusX = (int)($Player['PhotoFocusX'] ?? 50);
 	$_pnFocusY = (int)($Player['PhotoFocusY'] ?? 50);
 	$_pnFocusSize = max(15, (int)($Player['PhotoFocusSize'] ?? 100));
+	$_pnShowLogo = !$bannerUrl || $bannerShowLogo;
 
 ?>
 <style>:root { --pn-hero-bg: <?= $_pnHeroBg ?>; --pn-accent: <?= $_pnAccent ?>; --pn-overlay-opacity: <?= $_pnOverlayOpacity ?>; } .pn-hero { background: <?= $_pnHeroBgValue ?>; } html[data-theme="dark"] .pn-hero { background: <?= $_pnHeroBgValueDark ?>; }</style>
@@ -274,43 +337,69 @@ if (!in_array($_pnNameFont, $_pnFontAllowed)) $_pnNameFont = '';
 .pna-layout{display:flex;gap:16px;align-items:flex-start}
 .pna-sidebar{flex:0 0 260px;display:flex;flex-direction:column;gap:12px}
 .pna-feed{flex:1;display:flex;flex-direction:column;gap:12px;min-width:0}
-.pna-card{background:#fff;border:1px solid #e2e8f0;border-radius:8px;padding:14px 16px}
-.pna-card-title{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:#718096;margin-bottom:10px;display:flex;align-items:center;gap:6px}
+.pna-card{background:var(--ork-bg-inset);border:1px solid var(--ork-border);border-radius:8px;padding:14px 16px}
+.pna-card-title{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--ork-text-muted);margin-bottom:10px;display:flex;align-items:center;gap:6px}
 .pna-card-title a.pna-card-more{margin-left:auto;font-weight:600;font-size:11px;color:#4299e1;text-decoration:none;text-transform:none;letter-spacing:0}
 .pna-card-title a.pna-card-more:hover{text-decoration:underline}
 .pna-tenure{text-align:center;padding:6px 0 2px}
-.pna-tenure-years{font-size:44px;font-weight:800;color:#2c5282;line-height:1}
-.pna-tenure-label{font-size:13px;color:#718096;margin-top:2px}
-.pna-tenure-since{font-size:11px;color:#a0aec0;margin-top:6px}
+.pna-tenure-years{font-size:44px;font-weight:800;color:var(--ork-blue-primary);line-height:1}
+.pna-tenure-label{font-size:13px;color:var(--ork-text-muted);margin-top:2px}
+.pna-tenure-since{font-size:11px;color:var(--ork-text-hint);margin-top:6px}
 .pna-tenure-info-btn{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:50%;background:#ebf4ff;color:#2b6cb0;font-size:10px;cursor:help;border:1px solid #bee3f8;position:relative;z-index:10;flex-shrink:0;margin-top:8px;vertical-align:middle}
-.pna-tenure-info-btn .pna-tenure-info-text{display:none;position:fixed;width:260px;background:#2d3748;color:#fff;font-size:12px;font-weight:400;line-height:1.5;padding:8px 10px;border-radius:6px;pointer-events:none;z-index:9999;white-space:normal;box-shadow:0 4px 12px rgba(0,0,0,.3)}
+.pna-tenure-info-btn .pna-tenure-info-text{display:none;position:fixed;width:260px;background:var(--ork-bg-dark);color:#fff;font-size:12px;font-weight:400;line-height:1.5;padding:8px 10px;border-radius:6px;pointer-events:none;z-index:9999;white-space:normal;box-shadow:0 4px 12px rgba(0,0,0,.3)}
 @keyframes pna-card-glow{0%,100%{box-shadow:0 0 10px 3px #f687b360,0 1px 3px rgba(0,0,0,.07)}25%{box-shadow:0 0 10px 3px #63b3ed60,0 1px 3px rgba(0,0,0,.07)}50%{box-shadow:0 0 10px 3px #68d39160,0 1px 3px rgba(0,0,0,.07)}75%{box-shadow:0 0 10px 3px #f6ad5560,0 1px 3px rgba(0,0,0,.07)}}
 .pna-card-anni{animation:pna-card-glow 3s ease infinite}
+/* Survey alert link → the Available Surveys card pulses twice to say "here". */
+@keyframes pna-survey-pulse{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--ork-link) 75%,transparent)}45%{box-shadow:0 0 0 7px color-mix(in srgb,var(--ork-link) 40%,transparent)}100%{box-shadow:0 0 0 14px color-mix(in srgb,var(--ork-link) 0%,transparent)}}
+/* ID-scoped so it beats the themed .pna-card border in light and dark. */
+#pna-surveys-body .pna-survey-pulse{animation:pna-survey-pulse 1s ease-out 2;border-color:var(--ork-link);transition:border-color .2s}
+@media (prefers-reduced-motion:reduce){#pna-surveys-body .pna-survey-pulse{animation:none;box-shadow:0 0 0 3px color-mix(in srgb,var(--ork-link) 45%,transparent)}}
 .pna-anni-banner{font-size:12px;font-weight:700;color:#744210;text-align:center;margin-bottom:8px;letter-spacing:.02em}
 .pna-class-row{margin-bottom:10px}
 .pna-class-row:last-child{margin-bottom:0}
 .pna-class-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:4px}
 .pna-class-name{font-size:12px;font-weight:600;color:#2d3748}
 .pna-class-level{font-size:11px;font-weight:700;color:#276749}
-.pna-bar-wrap{height:6px;background:#edf2f7;border-radius:4px;overflow:hidden}
+.pna-bar-wrap{height:6px;background:var(--ork-surface-hover);border-radius:4px;overflow:hidden}
 .pna-bar{height:100%;background:linear-gradient(90deg,#48bb78,#276749);border-radius:4px;transition:width .4s ease}
 .pna-bar-max{background:linear-gradient(90deg,#f6ad55,#dd6b20)}
-.pna-class-credits{font-size:10px;color:#a0aec0;margin-top:3px}
+.pna-class-credits{font-size:10px;color:var(--ork-text-hint);margin-top:3px}
 .pna-paragon-dot{color:#b7791f;font-size:10px;margin-left:3px}
-.pna-officer-row{display:flex;flex-direction:column;padding:6px 0;border-bottom:1px solid #f7fafc}
+.pna-officer-row{display:flex;flex-direction:column;padding:6px 0;border-bottom:1px solid var(--ork-divider)}
 .pna-officer-row:last-child{border-bottom:none}
 .pna-officer-title{font-size:12px;font-weight:600;color:#2d3748}
 .pna-officer-entity{font-size:11px;color:#4299e1;text-decoration:none}
 .pna-officer-entity:hover{text-decoration:underline}
-.pna-assoc-group{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:#a0aec0;padding:8px 0 3px;margin-top:4px;border-top:1px solid #edf2f7}.pna-assoc-group:first-child{border-top:none;margin-top:0;padding-top:2px}.pna-feed-row{display:flex;align-items:baseline;gap:8px;padding:5px 0;border-bottom:1px solid #f7fafc;font-size:12.5px}
+.pna-assoc-group{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--ork-text-hint);padding:8px 0 3px;margin-top:4px;border-top:1px solid var(--ork-divider)}.pna-assoc-group:first-child{border-top:none;margin-top:0;padding-top:2px}.pna-feed-row{display:flex;align-items:baseline;gap:8px;padding:5px 0;border-bottom:1px solid var(--ork-divider);font-size:12.5px}
 .pna-feed-row:last-child{border-bottom:none}
-.pna-feed-date{flex-shrink:0;color:#a0aec0;font-size:11px;min-width:46px}
+.pna-feed-date{flex-shrink:0;color:var(--ork-text-hint);font-size:11px;min-width:46px}
 .pna-feed-label{flex:1;color:#2d3748;font-weight:500;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pna-feed-label a{color:#2d3748;text-decoration:none}
 .pna-feed-label a:hover{text-decoration:underline}
-.pna-feed-sub{flex-shrink:0;color:#718096;font-size:11px}
+.pna-feed-sub{flex-shrink:0;color:var(--ork-text-muted);font-size:11px}
+/* Survey rows carry a full kingdom name in .pna-feed-sub, which the other feeds
+   never do; on one baseline row that un-shrinkable subtitle crushes the title
+   (the only flexible child) to 0-28px. Stack them instead. */
+.pna-survey-row{flex-direction:column;align-items:stretch;gap:2px}
+.pna-survey-row .pna-feed-label{flex:0 0 auto;white-space:normal;overflow:visible;text-overflow:clip}
+.pna-survey-meta{display:flex;align-items:center;gap:8px;min-height:44px}
+.pna-survey-meta .pna-feed-sub{flex:1 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
+/* The close date is the only token in the subtitle that drives a decision, so
+   it never ellipsizes: the scope name (which the player already knows) is the
+   one allowed to truncate at 320px. */
+.pna-survey-meta .pna-survey-scope{flex:0 1 auto}
+.pna-survey-meta .pna-survey-close{flex:0 0 auto;overflow:visible;text-overflow:clip}
+/* The generic .pna-feed-sub is display:none under 420px; the survey row is the
+   mobile entry point for the module and its scope + close date is the whole
+   subtitle, so it stays visible (two-class rule wins the cascade). */
+.pna-survey-cta{margin-left:auto;flex-shrink:0;display:inline-flex;align-items:center;min-height:44px;padding:0 10px;font-weight:600;font-size:12px;color:var(--ork-link);text-decoration:none}
+.pna-survey-cta:hover{text-decoration:underline}
 .pna-feed-rank{display:inline-block;background:#e9d8fd;color:#553c9a;border-radius:10px;font-size:10px;font-weight:700;padding:1px 6px;margin-left:4px;vertical-align:middle}
-.pna-feed-more{font-size:11px;color:#718096;padding-top:6px;text-align:center}
+/* The row is a column flex box, so the chip sits on its own line under the
+   title and must not stretch to the full width. Hover surface + border
+   tokens both swap in dark mode, so the pill edge shows on either card. */
+.pna-survey-credit{display:inline-flex;align-self:flex-start;align-items:center;gap:4px;padding:1px 8px;border:1px solid var(--ork-border);border-radius:8px;font-size:11px;font-weight:600;background:var(--ork-surface-hover);color:var(--ork-text-secondary)}
+.pna-feed-more{font-size:11px;color:var(--ork-text-muted);padding-top:6px;text-align:center}
 .pna-congrats-banner{background:linear-gradient(90deg,#fffff0,#fefcbf);border:1px solid #f6e05e;border-radius:6px;padding:9px 13px;font-size:12.5px;font-weight:600;color:#744210;margin-bottom:10px;display:flex;align-items:center;gap:8px}
 .pna-welcome-banner{background:linear-gradient(135deg,#1a3d2b,#276749);border-radius:10px;padding:20px 24px;margin-bottom:18px;color:#fff;display:flex;align-items:flex-start;gap:16px}
 .pna-welcome-banner-icon{font-size:32px;flex-shrink:0;line-height:1}
@@ -321,23 +410,29 @@ if (!in_array($_pnNameFont, $_pnFontAllowed)) $_pnNameFont = '';
 .pna-welcome-tip{background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.2);border-radius:6px;padding:5px 10px;font-size:12px;display:flex;align-items:center;gap:5px}
 .pna-sparkline{display:flex;gap:3px;align-items:flex-end;height:34px;margin-bottom:2px}
 .pna-spark-week{flex:1;border-radius:2px;min-width:0}
-.pna-spark-legend{display:flex;align-items:center;gap:8px;margin-top:7px;font-size:11px;color:#718096;flex-wrap:wrap}
+.pna-spark-legend{display:flex;align-items:center;gap:8px;margin-top:7px;font-size:11px;color:var(--ork-text-muted);flex-wrap:wrap}
 .pna-spark-swatch{width:12px;height:12px;display:inline-block;border-radius:2px;vertical-align:middle}
 .pna-spark-on{background:#48bb78}
-.pna-spark-off{background:#edf2f7;border:1px solid #e2e8f0}
+.pna-spark-off{background:var(--ork-surface-hover);border:1px solid var(--ork-border)}
 .pna-spark-swatch-on{background:#48bb78}
-.pna-spark-swatch-off{background:#edf2f7;border:1px solid #cbd5e0}
+.pna-spark-swatch-off{background:var(--ork-surface-hover);border:1px solid #cbd5e0}
 .pna-ev-cols{display:flex;gap:10px}
 .pna-ev-col{flex:1;min-width:0}
-.pna-ev-col-hdr{font-size:11px;font-weight:700;color:#4a5568;text-transform:uppercase;letter-spacing:.04em;margin-bottom:6px;padding-bottom:4px;border-bottom:1px solid #e2e8f0}
-.pna-ev-park{color:#718096;font-size:11px;font-weight:500;margin-left:2px}
+.pna-ev-col-hdr{font-size:11px;font-weight:700;color:var(--ork-text-body);text-transform:uppercase;letter-spacing:.04em;margin-bottom:6px;padding-bottom:4px;border-bottom:1px solid var(--ork-divider)}
+.pna-ev-park{color:var(--ork-text-muted);font-size:11px;font-weight:500;margin-left:2px}
 .pna-spark-months{display:flex;gap:3px;margin-top:2px}
-.pna-spark-month-lbl{flex:1;font-size:9px;color:#a0aec0;text-align:left;white-space:nowrap;overflow:hidden;min-width:0}
-@media(max-width:700px){
+.pna-spark-month-lbl{flex:1;font-size:9px;color:var(--ork-text-hint);text-align:left;white-space:nowrap;overflow:hidden;min-width:0}
+/* Profile tab layouts switch on the TAB PANEL's width, not the viewport: a
+   4:3 foldable or small tablet keeps the profile's 300px sidebar beside the
+   tabs, leaving a ~480px panel that a viewport query still split in two
+   (2026-11-22, Galaxy Z Fold inner screen). The panel is the container
+   (the rule right below). */
+.pn-tab-panel{container:pn-tab / inline-size}
+@container pn-tab (max-width:560px){
 .pna-layout{flex-direction:column;align-items:stretch}
 .pna-sidebar{flex:none;width:100%}
 .pna-ev-cols{flex-direction:column}
-.pna-ev-col+.pna-ev-col{margin-top:12px;padding-top:12px;border-top:1px solid #e2e8f0}
+.pna-ev-col+.pna-ev-col{margin-top:12px;padding-top:12px;border-top:1px solid var(--ork-divider)}
 .pna-card{padding:12px 13px}
 .pna-tenure-years{font-size:36px}
 }
@@ -349,8 +444,8 @@ if (!in_array($_pnNameFont, $_pnFontAllowed)) $_pnNameFont = '';
 .pna-congrats-banner{font-size:11.5px;padding:7px 10px}
 }
 .pn-givenby-warn{display:inline-flex;align-items:center;gap:4px;cursor:default;position:relative}
-.pn-givenby-warn .pn-tip-icon{color:#e53e3e;font-size:11px;font-weight:700;font-style:normal;border:1px solid #e53e3e;border-radius:50%;width:14px;height:14px;display:inline-flex;align-items:center;justify-content:center;line-height:1;flex-shrink:0}
-.pn-givenby-warn .pn-tip-box{display:none;position:absolute;bottom:calc(100% + 6px);left:0;background:#2d3748;color:#fff;font-size:12px;line-height:1.4;padding:7px 10px;border-radius:5px;width:260px;white-space:normal;z-index:200;pointer-events:none;box-shadow:0 2px 8px rgba(0,0,0,.3)}
+.pn-givenby-warn .pn-tip-icon{color:var(--ork-red-danger);font-size:11px;font-weight:700;font-style:normal;border:1px solid var(--ork-red-danger);border-radius:50%;width:14px;height:14px;display:inline-flex;align-items:center;justify-content:center;line-height:1;flex-shrink:0}
+.pn-givenby-warn .pn-tip-box{display:none;position:absolute;bottom:calc(100% + 6px);left:0;background:var(--ork-bg-dark);color:#fff;font-size:12px;line-height:1.4;padding:7px 10px;border-radius:5px;width:260px;white-space:normal;z-index:200;pointer-events:none;box-shadow:0 2px 8px rgba(0,0,0,.3)}
 .pn-givenby-warn:hover .pn-tip-box{display:block}
 
 /* ===================================================================
@@ -359,7 +454,7 @@ if (!in_array($_pnNameFont, $_pnFontAllowed)) $_pnNameFont = '';
    =================================================================== */
 
 /* Required field indicator */
-.required-indicator { color: #e53e3e; }
+.required-indicator { color: var(--ork-red-danger); }
 
 /* Inline danger buttons — light default, dark override below */
 .btn-danger-confirm { background: #c53030; color: #fff; border: none; cursor: pointer; }
@@ -388,7 +483,7 @@ html[data-theme="dark"] .pn-mini-table td { color: var(--ork-text); border-color
 html[data-theme="dark"] .pn-mini-table tbody tr:hover { background: var(--ork-bg-tertiary); }
 html[data-theme="dark"] .pn-badge-green { background: var(--ork-badge-green-bg, #1c4532); color: var(--ork-badge-green-text, #9ae6b4); }
 html[data-theme="dark"] .pn-badge-red { background: var(--ork-badge-red-bg, #742a2a); color: var(--ork-badge-red-text, #feb2b2); }
-html[data-theme="dark"] .pn-badge-gray { background: #374151; color: #a0aec0; }
+html[data-theme="dark"] .pn-badge-gray { background: var(--ork-bg-tertiary); color: var(--ork-text-hint); }
 html[data-theme="dark"] .pn-badge-blue { background: #1a365d; color: #90cdf4; }
 html[data-theme="dark"] .pn-badge-yellow { background: #744210; color: #fbd38d; }
 html[data-theme="dark"] .pn-badge-orange { background: #7b341e; color: #fbd38d; }
@@ -410,14 +505,22 @@ html[data-theme="dark"] .pn-acct-field input[type="url"],
 html[data-theme="dark"] .pn-acct-field input[type="password"],
 html[data-theme="dark"] .pn-acct-field select,
 html[data-theme="dark"] .pn-acct-field textarea { background: var(--ork-input-bg); border-color: var(--ork-input-border); color: var(--ork-text); }
-html[data-theme="dark"] .pna-card { background: var(--ork-card-bg); border-color: var(--ork-border); }
+/* Profile cards (My Amtgard dashboard, About tab sidebar + My Story quote):
+   light mode sets them off the white panel with --ork-bg-inset, which is the
+   panel colour in dark mode; --ork-bg-tertiary is dark mode's one-step-up
+   layer (the same token every other nested dark surface uses). */
+html[data-theme="dark"] .pna-card,
+html[data-theme="dark"] .pn-belt-card,
+html[data-theme="dark"] .pn-cms-card { background: var(--ork-bg-tertiary); border-color: var(--ork-border); }
+html[data-theme="dark"] .pn-about-content blockquote { background: var(--ork-bg-tertiary); } /* keeps its accent left border */
 html[data-theme="dark"] .pna-card-title { color: var(--ork-text-muted); }
 html[data-theme="dark"] .pna-tenure-years { color: var(--ork-link); }
 html[data-theme="dark"] .pna-tenure-label,
 html[data-theme="dark"] .pna-tenure-since { color: var(--ork-text-muted); }
 html[data-theme="dark"] .pna-class-name { color: var(--ork-text); }
 html[data-theme="dark"] .pna-class-level { color: #68d391; }
-html[data-theme="dark"] .pna-bar-wrap { background: var(--ork-bg-tertiary); }
+/* On the raised (bg-tertiary) cards, tracks and empty cells recess to the panel colour. */
+html[data-theme="dark"] .pna-bar-wrap { background: var(--ork-card-bg); }
 html[data-theme="dark"] .pna-bar { background: linear-gradient(90deg,#48bb78,#38a169) !important; }
 html[data-theme="dark"] .pna-bar-max { background: linear-gradient(90deg,#f6ad55,#c05621) !important; }
 html[data-theme="dark"] .pna-class-credits { color: var(--ork-text-muted); }
@@ -435,7 +538,8 @@ html[data-theme="dark"] .pna-alert-warning { background: var(--ork-alert-warning
 html[data-theme="dark"] .pna-alert-danger { background: var(--ork-alert-danger-bg, #742a2a); border-color: var(--ork-alert-danger-border, #9b2c2c); color: var(--ork-alert-danger-text, #feb2b2); }
 html[data-theme="dark"] .pna-alert-info { background: var(--ork-alert-info-bg, #1a365d); border-color: var(--ork-alert-info-border, #2a4365); color: var(--ork-alert-info-text, #90cdf4); }
 html[data-theme="dark"] .pna-spark-off,
-html[data-theme="dark"] .pna-spark-swatch-off { background: var(--ork-bg-tertiary); border-color: var(--ork-border); }
+html[data-theme="dark"] .pna-spark-swatch-off { background: var(--ork-card-bg); border-color: var(--ork-border); }
+html[data-theme="dark"] .pna-card .pna-survey-credit { background: var(--ork-card-bg); }
 html[data-theme="dark"] .pna-spark-legend { color: var(--ork-text-muted); }
 html[data-theme="dark"] .pna-congrats-banner { background: linear-gradient(90deg,#3d3300,#4a3c00); border-color: #975a16; color: #fbd38d; }
 html[data-theme="dark"] .pna-anni-banner { color: #fbd38d; }
@@ -472,9 +576,6 @@ html[data-theme="dark"] .pn-ac-item { color: var(--ork-text); border-bottom-colo
 html[data-theme="dark"] .pn-ac-item:hover,
 html[data-theme="dark"] .pn-ac-item:focus,
 html[data-theme="dark"] .pn-ac-item.pn-ac-focused { background: var(--ork-bg-tertiary); color: var(--ork-link-bright); }
-html[data-theme="dark"] .pn-page-btn { background: var(--ork-bg-secondary); border-color: var(--ork-border); color: var(--ork-text-secondary); }
-html[data-theme="dark"] .pn-page-btn:hover { background: var(--ork-bg-tertiary); color: var(--ork-text); }
-html[data-theme="dark"] .pn-page-btn.pn-page-active { background: #2b6cb0; border-color: #2b6cb0; color: #fff; }
 html[data-theme="dark"] .pn-award-type-btn { background: var(--ork-bg-secondary); border-color: var(--ork-border); color: var(--ork-text-secondary); }
 html[data-theme="dark"] .pn-award-type-btn:hover { background: var(--ork-bg-tertiary); color: var(--ork-text); }
 html[data-theme="dark"] .pn-award-type-btn.pn-active { background: #2b6cb0; border-color: #2b6cb0; color: #fff; }
@@ -492,7 +593,7 @@ html[data-theme="dark"] .pn-persona { color: #fff !important; background: transp
 .pn-about-content h1,.pn-about-content h2,.pn-about-content h3,.pn-about-content h4,.pn-about-content h5,.pn-about-content h6{background:transparent;border:none;padding:0;border-radius:0;text-shadow:none;color:#2d3748;margin:16px 0 8px}
 .pn-about-content p{margin:0 0 12px}
 .pn-about-content a{color:var(--pn-accent,#4299e1)}
-.pn-about-content blockquote{border-left:3px solid var(--pn-accent,#4299e1);margin:12px 0;padding:8px 16px;color:#718096;background:#f7fafc;border-radius:0 4px 4px 0}
+.pn-about-content blockquote{border-left:3px solid var(--pn-accent,#4299e1);margin:12px 0;padding:8px 16px;color:#718096;background:var(--ork-bg-inset);border-radius:0 4px 4px 0}
 .pn-about-content code{background:#edf2f7;padding:2px 6px;border-radius:3px;font-size:13px}
 .pn-about-content pre{background:#2d3748;color:#e2e8f0;padding:14px;border-radius:6px;overflow-x:auto;margin:12px 0}
 .pn-about-content pre code{background:transparent;padding:0;color:inherit}
@@ -503,18 +604,16 @@ html[data-theme="dark"] .pn-persona { color: #fff !important; background: transp
 .pn-sub-pronouns{font-style:italic;color:rgba(255,255,255,0.6)}
 .pn-sub-sep{margin:0 6px;color:rgba(255,255,255,0.4);font-size:10px}
 .pn-tooltip-trigger{position:relative;display:inline-flex;align-items:center}
-.pn-tooltip-trigger .pn-tooltip-text{display:none;position:absolute;bottom:calc(100% + 6px);left:50%;transform:translateX(-50%);background:#2d3748;color:#fff;font-size:12px;font-weight:400;line-height:1.4;padding:7px 10px;border-radius:5px;width:260px;white-space:normal;z-index:200;pointer-events:none;box-shadow:0 2px 8px rgba(0,0,0,.3)}
-.pn-tooltip-trigger:hover .pn-tooltip-text,.pn-tooltip-trigger:focus-within .pn-tooltip-text{display:block}
-html[data-theme="dark"] .pn-tooltip-trigger .pn-tooltip-text{background:var(--ork-bg-tertiary,#1a202c);border:1px solid var(--ork-border)}
+.pn-tooltip-trigger .pn-tooltip-text{display:none} /* text is shown via the fixed-position .pn-acct-help-bubble (revised.js) so the modal cannot clip it */
 .pn-about-empty{text-align:center;padding:40px 20px;color:#a0aec0;font-size:14px}
 .pn-about-layout{display:flex;gap:24px;align-items:flex-start}
 .pn-about-main{flex:1;min-width:0;position:relative}
-.pn-about-edit-btn{position:absolute;top:0;right:0;width:30px;height:30px;border:1px solid #e2e8f0;border-radius:6px;background:#fff;color:#4299e1;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;font-size:13px;transition:background 0.15s,color 0.15s;z-index:5}
+.pn-about-edit-btn{position:absolute;top:0;right:0;width:30px;height:30px;border:1px solid var(--ork-input-border);border-radius:6px;background:#fff;color:#4299e1;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;font-size:13px;transition:background 0.15s,color 0.15s;z-index:5}
 .pn-about-edit-btn:hover,.pn-about-edit-btn:focus{background:#4299e1;color:#fff;border-color:#4299e1;outline:none}
 html[data-theme="dark"] .pn-about-edit-btn{background:var(--ork-card-bg);border-color:var(--ork-border);color:var(--pn-accent,#63b3ed)}
 html[data-theme="dark"] .pn-about-edit-btn:hover,html[data-theme="dark"] .pn-about-edit-btn:focus{background:var(--pn-accent,#63b3ed);color:var(--ork-card-bg);border-color:var(--pn-accent,#63b3ed)}
 .pn-about-sidebar{flex:0 0 240px}
-.pn-belt-card{background:#fff;border:1px solid #e2e8f0;border-radius:8px;padding:14px 16px;margin-bottom:12px}
+.pn-belt-card{background:var(--ork-bg-inset);border:1px solid var(--ork-border);border-radius:8px;padding:14px 16px;margin-bottom:12px}
 .pn-belt-card-title{font-size:13px;font-weight:700;color:#2d3748;margin-bottom:10px;display:flex;align-items:center;gap:6px}
 .pn-belt-card-title i{color:var(--pn-accent,#4299e1);font-size:12px}
 .pn-belt-group{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:#a0aec0;padding:8px 0 3px;margin-top:4px;border-top:1px solid #f7fafc}
@@ -527,18 +626,18 @@ html[data-theme="dark"] .pn-about-edit-btn:hover,html[data-theme="dark"] .pn-abo
 .pn-hero-belts{display:inline-flex;align-items:center;gap:8px;margin-left:10px;vertical-align:middle}
 .pn-hero-belts .pn-belt-icon-own{height:1.2em;width:auto;display:inline-block;filter:drop-shadow(0 1px 2px rgba(0,0,0,0.35))}
 /* Icons tab — design modal preview strip */
-.pn-icons-preview{background:#f7fafc;border:1px solid #e2e8f0;border-radius:6px;padding:14px 16px;display:flex;align-items:center;justify-content:center;gap:8px;min-height:56px}
+.pn-icons-preview{background:var(--ork-bg-inset);border:1px solid var(--ork-border);border-radius:6px;padding:14px 16px;display:flex;align-items:center;justify-content:center;gap:8px;min-height:56px}
 .pn-icons-preview img{height:32px;width:auto}
 .pn-icons-preview-empty{font-size:12px;color:#a0aec0;font-style:italic}
-.pn-icons-option{display:flex;align-items:flex-start;gap:10px;padding:10px 12px;border:1px solid #e2e8f0;border-radius:6px;margin-bottom:8px;cursor:pointer;transition:border-color .12s}
+.pn-icons-option{display:flex;align-items:flex-start;gap:10px;padding:10px 12px;border:1px solid var(--ork-border);border-radius:6px;margin-bottom:8px;cursor:pointer;transition:border-color .12s}
 .pn-icons-option:hover{border-color:var(--pn-accent,#4299e1)}
 .pn-icons-option input[type="radio"]{margin-top:3px;accent-color:var(--pn-accent,#4299e1)}
 .pn-icons-option-body{flex:1;min-width:0}
 .pn-icons-option-title{font-size:13px;font-weight:600;color:#2d3748;margin-bottom:2px}
 .pn-icons-option-desc{font-size:11px;color:#718096;line-height:1.35}
-@media(max-width:700px){.pn-about-layout{flex-direction:column}.pn-about-main{width:100%}.pn-about-sidebar{flex:none;width:100%}}
+@container pn-tab (max-width:560px){.pn-about-layout{flex-direction:column}.pn-about-main{width:100%}.pn-about-sidebar{flex:none;width:100%}}
 /* ===== Milestones Timeline ===== */
-.pn-timeline-section{margin-top:32px;padding-top:24px;border-top:1px solid #e2e8f0}
+.pn-timeline-section{margin-top:32px;padding-top:24px;border-top:1px solid var(--ork-divider)}
 .pn-timeline-heading{font-size:18px;font-weight:700;color:#2d3748;margin:0 0 20px;background:transparent;border:none;padding:0;border-radius:0;text-shadow:none;display:flex;align-items:center;gap:8px}
 .pn-timeline-heading i{color:var(--pn-accent,#4299e1);font-size:16px}
 .pn-timeline{position:relative;padding:10px 0 10px;margin:0}
@@ -557,7 +656,30 @@ html[data-theme="dark"] .pn-about-edit-btn:hover,html[data-theme="dark"] .pn-abo
 .pn-tl-item:nth-child(even) .pn-tl-right{order:1;text-align:right;padding-right:16px;padding-left:0}
 .pn-tl-item:nth-child(even) .pn-tl-node{order:2}
 .pn-tl-empty{text-align:center;padding:24px 16px;color:#a0aec0;font-size:13px}
+@container pn-tab (max-width:560px){
+.pn-timeline::before{left:18px}
+.pn-tl-item{flex-wrap:nowrap}
+.pn-tl-node{position:relative;left:auto;top:auto;transform:none;flex-shrink:0;order:1!important;width:32px;height:32px;font-size:12px}
+.pn-tl-left{display:none}
+.pn-tl-right{order:2!important;width:auto;flex:1;text-align:left!important;padding-left:12px!important;padding-right:0!important}
+.pn-tl-item:nth-child(even) .pn-tl-left{display:none}
+.pn-tl-item:nth-child(even) .pn-tl-right{order:2!important;text-align:left!important;padding-left:12px!important;padding-right:0!important}
+.pn-tl-date-mobile{display:block;font-size:11px;color:var(--pn-accent,#4299e1);margin-top:2px;opacity:.8}
+}
+@container pn-tab (min-width:561px){.pn-tl-date-mobile{display:none}}
+/* Browsers without container queries (Safari/iOS before 16, 2022) ignore every
+   @container block above and would keep the desktop layout on a phone. They do
+   understand @supports, so repeat the four rules on the old viewport
+   breakpoint (700px, what this page used before the container switch). */
+@supports not (container-type:inline-size){
 @media(max-width:700px){
+.pna-layout{flex-direction:column;align-items:stretch}
+.pna-sidebar{flex:none;width:100%}
+.pna-ev-cols{flex-direction:column}
+.pna-ev-col+.pna-ev-col{margin-top:12px;padding-top:12px;border-top:1px solid var(--ork-divider)}
+.pna-card{padding:12px 13px}
+.pna-tenure-years{font-size:36px}
+.pn-about-layout{flex-direction:column}.pn-about-main{width:100%}.pn-about-sidebar{flex:none;width:100%}
 .pn-timeline::before{left:18px}
 .pn-tl-item{flex-wrap:nowrap}
 .pn-tl-node{position:relative;left:auto;top:auto;transform:none;flex-shrink:0;order:1!important;width:32px;height:32px;font-size:12px}
@@ -568,35 +690,36 @@ html[data-theme="dark"] .pn-about-edit-btn:hover,html[data-theme="dark"] .pn-abo
 .pn-tl-date-mobile{display:block;font-size:11px;color:var(--pn-accent,#4299e1);margin-top:2px;opacity:.8}
 }
 @media(min-width:701px){.pn-tl-date-mobile{display:none}}
+}
 /* ===== Milestones Config (Design Modal) ===== */
 .pn-ms-toggle-list{display:flex;flex-direction:column;gap:8px;margin-bottom:20px}
 .pn-ms-toggle{display:flex;align-items:center;gap:10px;font-size:13px;color:#4a5568}
 .pn-ms-toggle input[type=checkbox]{width:16px;height:16px;accent-color:var(--pn-accent,#4299e1)}
 .pn-ms-toggle i{width:20px;text-align:center;color:#718096;font-size:14px}
 .pn-ms-custom-list{margin-top:12px;display:flex;flex-direction:column;gap:8px}
-.pn-ms-custom-row{display:flex;align-items:center;gap:8px;padding:8px 10px;background:#f7fafc;border:1px solid #e2e8f0;border-radius:6px;font-size:12px}
+.pn-ms-custom-row{display:flex;align-items:center;gap:8px;padding:8px 10px;background:var(--ork-bg-inset);border:1px solid var(--ork-border);border-radius:6px;font-size:12px}
 .pn-ms-custom-row i{color:var(--pn-accent,#4299e1);font-size:14px;width:20px;text-align:center;flex-shrink:0}
 .pn-ms-custom-desc{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#2d3748;font-weight:500}
 .pn-ms-custom-date{color:#718096;font-size:11px;flex-shrink:0}
 .pn-ms-custom-actions{display:flex;gap:4px;flex-shrink:0}
 .pn-ms-custom-actions button{background:none;border:none;cursor:pointer;font-size:12px;color:#718096;padding:2px 4px;border-radius:3px}
 .pn-ms-custom-actions button:hover{background:#e2e8f0;color:#2d3748}
-.pn-ms-add-form{margin-top:16px;padding:14px;background:#f7fafc;border:1px solid #e2e8f0;border-radius:8px}
+.pn-ms-add-form{margin-top:16px;padding:14px;background:var(--ork-bg-inset);border:1px solid var(--ork-border);border-radius:8px}
 .pn-ms-add-row{display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap}
 .pn-ms-add-row .pn-ms-field{display:flex;flex-direction:column;gap:3px}
 .pn-ms-add-row .pn-ms-field label{font-size:11px;font-weight:600;color:#718096;text-transform:uppercase;letter-spacing:.04em}
-.pn-ms-add-row .pn-ms-field input,.pn-ms-add-row .pn-ms-field select{font-size:12px;padding:6px 8px;border:1px solid #cbd5e0;border-radius:4px;background:#fff}
+.pn-ms-add-row .pn-ms-field input,.pn-ms-add-row .pn-ms-field select{font-size:12px;padding:6px 8px;border:1px solid var(--ork-input-border);border-radius:4px;background:var(--ork-card-bg)}
 .pn-ms-add-row .pn-ms-field input[type=text]{width:180px}
 .pn-ms-add-row .pn-ms-field input[type=date]{width:130px}
 .pn-ms-add-btn{padding:6px 12px;font-size:12px;font-weight:600;background:var(--pn-accent,#4299e1);color:#fff;border:none;border-radius:4px;cursor:pointer;white-space:nowrap}
 .pn-ms-add-btn:hover{opacity:.9}
 .pn-ms-error{color:#e53e3e;font-size:12px;margin-top:6px;display:none}
 .pn-ms-icon-grid{display:flex;flex-wrap:wrap;gap:4px}
-.pn-ms-icon-opt{width:32px;height:32px;display:flex;align-items:center;justify-content:center;border:2px solid #e2e8f0;border-radius:6px;cursor:pointer;font-size:14px;color:#718096;background:#fff;transition:all .15s}
+.pn-ms-icon-opt{width:32px;height:32px;display:flex;align-items:center;justify-content:center;border:2px solid var(--ork-input-border);border-radius:6px;cursor:pointer;font-size:14px;color:#718096;background:#fff;transition:all .15s}
 .pn-ms-icon-opt:hover{border-color:#a0aec0;color:#4a5568;background:#f7fafc}
 .pn-ms-icon-opt.pn-ms-icon-active{border-color:var(--pn-accent,#4299e1);color:var(--pn-accent,#4299e1);background:#ebf8ff}
 /* ===== Compact Milestones Sidebar ===== */
-.pn-cms-card{background:#fff;border:1px solid #e2e8f0;border-radius:8px;padding:12px 14px;margin-top:12px}
+.pn-cms-card{background:var(--ork-bg-inset);border:1px solid var(--ork-border);border-radius:8px;padding:12px 14px;margin-top:12px}
 .pn-cms-title{font-size:13px;font-weight:700;color:#2d3748;margin-bottom:8px;display:flex;align-items:center;gap:6px;background:transparent;border:none;padding:0;border-radius:0;text-shadow:none}
 .pn-cms-title i{color:var(--pn-accent,#4299e1);font-size:12px}
 .pn-cms-item{display:flex;align-items:center;gap:7px;padding:4px 0;border-bottom:1px solid #f0f4f8;font-size:12px}
@@ -606,7 +729,7 @@ html[data-theme="dark"] .pn-about-edit-btn:hover,html[data-theme="dark"] .pn-abo
 .pn-cms-line strong{color:#718096;font-weight:500;margin-right:2px}
 /* ===== Design My Profile Modal ===== */
 .pn-design-tabs-wrap{position:relative}
-.pn-design-tabs{display:flex;border-bottom:2px solid #e2e8f0;margin-bottom:18px;gap:0;scrollbar-width:none;-ms-overflow-style:none}
+.pn-design-tabs{display:flex;border-bottom:2px solid var(--ork-divider);margin-bottom:18px;gap:0;scrollbar-width:none;-ms-overflow-style:none}
 .pn-design-tabs::-webkit-scrollbar{display:none}
 .pn-design-tabs-chev{display:none;position:absolute;top:0;bottom:2px;width:36px;align-items:center;justify-content:center;border:none;cursor:pointer;color:#4a5568;font-size:13px;padding:0;z-index:2}
 .pn-design-tabs-chev.pn-show{display:flex}
@@ -620,10 +743,10 @@ html[data-theme="dark"] .pn-about-edit-btn:hover,html[data-theme="dark"] .pn-abo
 .pn-design-panel.pn-active{display:block}
 .pn-design-field{margin-bottom:16px}
 .pn-design-field label{display:block;font-size:12px;font-weight:600;color:#4a5568;margin-bottom:5px}
-.pn-design-field textarea{width:100%;min-height:100px;border:1px solid #e2e8f0;border-radius:6px;padding:10px 12px;font-size:14px;font-family:inherit;resize:vertical;box-sizing:border-box}
-.pn-design-field textarea:focus{outline:none;border-color:var(--pn-accent,#4299e1);box-shadow:0 0 0 3px rgba(66,153,225,0.15)}
-.pn-design-field input[type="text"],.pn-design-field select{width:100%;border:1px solid #e2e8f0;border-radius:6px;padding:8px 12px;font-size:14px;box-sizing:border-box}
-.pn-design-field input[type="text"]:focus,.pn-design-field select:focus{outline:none;border-color:var(--pn-accent,#4299e1);box-shadow:0 0 0 3px rgba(66,153,225,0.15)}
+.pn-design-field textarea{width:100%;min-height:100px;background:var(--ork-input-bg);border:1px solid var(--ork-input-border);border-radius:6px;padding:10px 12px;font-size:14px;font-family:inherit;resize:vertical;box-sizing:border-box}
+.pn-design-field textarea:focus{background:var(--ork-card-bg);outline:none;border-color:var(--pn-accent,#4299e1);box-shadow:0 0 0 3px rgba(66,153,225,0.15)}
+.pn-design-field input[type="text"],.pn-design-field select{width:100%;background:var(--ork-input-bg);border:1px solid var(--ork-input-border);border-radius:6px;padding:8px 12px;font-size:14px;box-sizing:border-box}
+.pn-design-field input[type="text"]:focus,.pn-design-field select:focus{background:var(--ork-card-bg);outline:none;border-color:var(--pn-accent,#4299e1);box-shadow:0 0 0 3px rgba(66,153,225,0.15)}
 .pn-design-hint{font-size:11px;color:#a0aec0;margin-top:4px}
 .pn-design-preview-label{font-size:11px;font-weight:700;color:#718096;text-transform:uppercase;letter-spacing:.05em;margin-bottom:6px}
 .pn-color-presets{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
@@ -634,8 +757,8 @@ html[data-theme="dark"] .pn-about-edit-btn:hover,html[data-theme="dark"] .pn-abo
 .pn-color-col{flex:1;min-width:0}
 .pn-color-input-wrap{display:flex;align-items:center;gap:8px}
 .pn-color-input-wrap input[type="color"]{width:40px;height:34px;border:1px solid #e2e8f0;border-radius:6px;padding:2px;cursor:pointer;background:#fff}
-.pn-color-input-wrap input[type="text"]{width:80px;font-family:monospace;font-size:13px;border:1px solid #e2e8f0;border-radius:6px;padding:6px 10px;box-sizing:border-box;background:#fff;color:#2d3748}
-.pn-color-input-wrap input[type="text"]:focus{outline:none;border-color:var(--pn-accent,#4299e1);box-shadow:0 0 0 3px rgba(66,153,225,0.15)}
+.pn-color-input-wrap input[type="text"]{width:80px;font-family:monospace;font-size:13px;border:1px solid var(--ork-input-border);border-radius:6px;padding:6px 10px;box-sizing:border-box;background:var(--ork-input-bg);color:#2d3748}
+.pn-color-input-wrap input[type="text"]:focus{background:var(--ork-card-bg);outline:none;border-color:var(--pn-accent,#4299e1);box-shadow:0 0 0 3px rgba(66,153,225,0.15)}
 .pn-hero-preview{border-radius:8px;padding:16px 20px;color:#fff;margin:12px 0;position:relative;overflow:hidden;min-height:60px}
 .pn-hero-preview-name{font-size:18px;font-weight:700;text-shadow:0 1px 3px rgba(0,0,0,0.4)}
 /* Amtpride: darken the name drop shadow ~20% (0.4 -> 0.6 alpha) so it stays legible over light flag stops.
@@ -644,17 +767,17 @@ html[data-theme="dark"] .pn-about-edit-btn:hover,html[data-theme="dark"] .pn-abo
    A soft directional shadow only blurs the underside of the glyphs; over a near-white flag stop the
    top/sides of white text still bleed. A tight multi-directional outline wraps every glyph in a dark
    edge so the title reads on any stop — light or dark — while keeping the flag fully visible (no overlay). */
-.pn-hero-pride .pn-persona,.pn-hero-pride .pn-hero-preview-name{text-shadow:0 0 2px rgba(0,0,0,.55),1px 1px 1px rgba(0,0,0,.5),-1px 1px 1px rgba(0,0,0,.5),1px -1px 1px rgba(0,0,0,.5),-1px -1px 1px rgba(0,0,0,.5),0 2px 4px rgba(0,0,0,.45)}
+.pn-hero-pride .pn-persona,.pn-hero-pride .pn-hero-preview-name,.pn-hero-name-shadow .pn-persona,.pn-hero-name-shadow .pn-hero-preview-name{text-shadow:0 0 2px rgba(0,0,0,.55),1px 1px 1px rgba(0,0,0,.5),-1px 1px 1px rgba(0,0,0,.5),1px -1px 1px rgba(0,0,0,.5),-1px -1px 1px rgba(0,0,0,.5),0 2px 4px rgba(0,0,0,.45)}
 html[data-theme="dark"] .pn-hero-pride .pn-persona{text-shadow:0 0 2px rgba(0,0,0,.55),1px 1px 1px rgba(0,0,0,.5),-1px 1px 1px rgba(0,0,0,.5),1px -1px 1px rgba(0,0,0,.5),-1px -1px 1px rgba(0,0,0,.5),0 2px 4px rgba(0,0,0,.45)!important}
-/* Amtpride: lift the translucent subline text so it reads over light flag stops (text-shadow inherits to children).
+/* Amtpride / name-shadow: lift the translucent subline text so it reads over light flag stops (text-shadow inherits to children).
    The breadcrumb uses self-contained .pn-crumb pills (dark bg) so it needs no pride-specific shadow. */
-.pn-hero-pride .pn-hero-subline{color:rgba(255,255,255,0.95);text-shadow:0 1px 3px rgba(0,0,0,0.6)}
-.pn-hero-pride .pn-sub-pronunciation,.pn-hero-pride .pn-sub-pronouns{color:rgba(255,255,255,0.9)}
-.pn-hero-pride .pn-sub-sep{color:rgba(255,255,255,0.85);opacity:1}
-/* Amtpride: dark translucent backing box behind the subline so it reads over light flag stops.
+.pn-hero-pride .pn-hero-subline,.pn-hero-name-shadow .pn-hero-subline{color:rgba(255,255,255,0.95);text-shadow:0 1px 3px rgba(0,0,0,0.6)}
+.pn-hero-pride .pn-sub-pronunciation,.pn-hero-pride .pn-sub-pronouns,.pn-hero-name-shadow .pn-sub-pronunciation,.pn-hero-name-shadow .pn-sub-pronouns{color:rgba(255,255,255,0.9)}
+.pn-hero-pride .pn-sub-sep,.pn-hero-name-shadow .pn-sub-sep{color:rgba(255,255,255,0.85);opacity:1}
+/* Amtpride / name-shadow: dark translucent backing box behind the subline so it reads over light flag stops.
    0.22 was too faint over a bright-yellow stop (small text needs a real panel, not a halo); 0.45
    gives the white subline a reliable dark surface on any flag while staying clearly translucent. */
-.pn-hero-pride .pn-hero-subline{display:flex;width:fit-content;align-items:center;background:rgba(0,0,0,0.45);padding:2px 9px;border-radius:6px}
+.pn-hero-pride .pn-hero-subline,.pn-hero-name-shadow .pn-hero-subline{display:flex;width:fit-content;align-items:center;background:rgba(0,0,0,0.45);padding:2px 9px;border-radius:6px}
 .pn-hero-preview-sub{font-size:12px;opacity:0.7;margin-top:4px}
 /* Design-modal preview: heraldry-overlay layers mirror the production hero so the
    Low/Med/High/Vignette buttons preview live. Driven by a preview-scoped opacity var
@@ -665,22 +788,22 @@ html[data-theme="dark"] .pn-hero-pride .pn-persona{text-shadow:0 0 2px rgba(0,0,
 .pn-preview-vignette .pn-preview-bg-base{-webkit-mask-image:radial-gradient(ellipse at center,rgba(0,0,0,0) 20%,rgba(0,0,0,1) 60%);mask-image:radial-gradient(ellipse at center,rgba(0,0,0,0) 20%,rgba(0,0,0,1) 60%)}
 .pn-preview-vignette .pn-preview-bg-sharp{opacity:0.30;-webkit-mask-image:radial-gradient(ellipse at center,rgba(0,0,0,1) 20%,rgba(0,0,0,0) 60%);mask-image:radial-gradient(ellipse at center,rgba(0,0,0,1) 20%,rgba(0,0,0,0) 60%)}
 .pn-hero-preview-content{position:relative;z-index:1}
-.pn-overlay-btn{padding:8px 20px;border:2px solid #e2e8f0;border-radius:6px;background:#fff;font-size:12px;font-weight:600;color:#4a5568;cursor:pointer;transition:all .15s}
+.pn-overlay-btn{padding:8px 20px;border:2px solid var(--ork-input-border);border-radius:6px;background:#fff;font-size:12px;font-weight:600;color:#4a5568;cursor:pointer;transition:all .15s}
 .pn-overlay-btn:hover{border-color:#a0aec0}
 .pn-overlay-btn.pn-active{border-color:var(--pn-accent,#4299e1);background:var(--pn-accent,#4299e1);color:#fff}
 .pn-comma-toggle{width:32px;height:32px;border:2px solid #cbd5e0;border-radius:6px;background:#f7fafc;font-size:16px;font-weight:700;color:#a0aec0;cursor:pointer;transition:all .15s;font-family:inherit;line-height:1;display:flex;align-items:center;justify-content:center;padding:0}
-.pn-comma-toggle:hover{border-color:#a0aec0;background:#edf2f7}
+.pn-comma-toggle:hover{border-color:#a0aec0;background:var(--ork-bg-tertiary)}
 .pn-comma-toggle.pn-active{border-color:var(--pn-accent,#4299e1);background:var(--pn-accent,#4299e1);color:#fff}
 .pn-name-parts{display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap}
 .pn-name-part{flex:1;min-width:120px}
 .pn-name-core{flex:1.8;min-width:160px}
 .pn-name-comma-sep{flex:0 0 auto;padding-bottom:4px;align-self:flex-end}
-.pn-name-constructed{margin-top:12px;padding:10px 14px;background:#f7fafc;border:1px solid #e2e8f0;border-radius:6px;font-size:15px;font-weight:600;color:#2d3748}
+.pn-name-constructed{margin-top:12px;padding:10px 14px;background:var(--ork-bg-inset);border:1px solid var(--ork-border);border-radius:6px;font-size:15px;font-weight:600;color:#2d3748}
 .pn-focus-canvas-wrap{position:relative;display:inline-block;max-width:100%;margin:10px auto;text-align:center}
 .pn-focus-canvas-wrap canvas{display:block;max-width:100%;cursor:move;border-radius:6px}
 .pn-md-preview-toggle{display:flex;gap:10px;margin-bottom:8px;align-items:center;justify-content:space-between;flex-wrap:wrap}
 .pn-md-toggle-group{display:flex;gap:0}
-.pn-md-toggle-btn{padding:5px 12px;font-size:11px;font-weight:600;cursor:pointer;border:1px solid #e2e8f0;background:#fff;color:#718096}
+.pn-md-toggle-btn{padding:5px 12px;font-size:11px;font-weight:600;cursor:pointer;border:1px solid var(--ork-input-border);background:#fff;color:#718096}
 .pn-md-toggle-group .pn-md-toggle-btn:first-child{border-radius:4px 0 0 4px}
 .pn-md-toggle-group .pn-md-toggle-btn:last-child{border-radius:0 4px 4px 0;border-left:0}
 .pn-md-toggle-btn.pn-active{background:var(--pn-accent,#4299e1);color:#fff;border-color:var(--pn-accent,#4299e1)}
@@ -688,16 +811,16 @@ html[data-theme="dark"] .pn-hero-pride .pn-persona{text-shadow:0 0 2px rgba(0,0,
 .pn-md-quick-add-label{font-size:11px;font-weight:700;color:#718096;text-transform:uppercase;letter-spacing:.05em}
 .pn-md-quick-btn{padding:5px 10px;font-size:11px;font-weight:600;border:1px solid var(--pn-accent,#4299e1);background:#fff;color:var(--pn-accent,#4299e1);border-radius:4px;cursor:pointer;display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
 .pn-md-quick-btn:hover{background:var(--pn-accent,#4299e1);color:#fff}
-.pn-md-preview{min-height:100px;border:1px solid #e2e8f0;border-radius:6px;padding:10px 12px;font-size:14px;line-height:1.7;color:#4a5568;background:#fafafa}
+.pn-md-preview{min-height:100px;border:1px solid var(--ork-border);border-radius:6px;padding:10px 12px;font-size:14px;line-height:1.7;color:#4a5568;background:var(--ork-bg-inset)}
 .pn-md-preview h1,.pn-md-preview h2,.pn-md-preview h3,.pn-md-preview h4,.pn-md-preview h5,.pn-md-preview h6{background:transparent;border:none;padding:0;border-radius:0;text-shadow:none}
 /* ===== Welcome Panel ===== */
-.pn-welcome-hero{display:flex;gap:14px;align-items:flex-start;background:linear-gradient(135deg,#ebf8ff,#faf5ff);border:1px solid #e2e8f0;border-radius:10px;padding:16px 18px;margin-bottom:16px}
+.pn-welcome-hero{display:flex;gap:14px;align-items:flex-start;background:linear-gradient(135deg,#ebf8ff,#faf5ff);border:1px solid var(--ork-border);border-radius:10px;padding:16px 18px;margin-bottom:16px}
 .pn-welcome-icon{flex:0 0 auto;width:52px;height:52px;border-radius:12px;background:linear-gradient(135deg,#4299e1,#9f7aea);color:#fff;display:flex;align-items:center;justify-content:center;font-size:24px;box-shadow:0 4px 12px rgba(102,126,234,0.25)}
 .pn-welcome-hero-text h4{margin:0 0 6px 0;font-size:17px;font-weight:700;color:#2d3748;background:transparent;border:none;padding:0;border-radius:0;text-shadow:none}
 .pn-welcome-hero-text p{margin:0;font-size:13px;line-height:1.55;color:#4a5568}
 .pn-welcome-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px;margin-bottom:16px}
-.pn-welcome-card{border:1px solid #e2e8f0;border-radius:10px;padding:14px;background:#fff;display:flex;flex-direction:column;gap:10px;cursor:pointer;transition:border-color .15s,box-shadow .15s,transform .15s}
-.pn-welcome-card:hover{border-color:var(--pn-accent,#4299e1);box-shadow:0 4px 14px rgba(66,153,225,0.15);transform:translateY(-1px)}
+.pn-welcome-card{border:1px solid var(--ork-border);border-radius:10px;padding:14px;background:var(--ork-bg-inset);display:flex;flex-direction:column;gap:10px;cursor:pointer;transition:border-color .15s,box-shadow .15s,transform .15s}
+.pn-welcome-card:hover{background:var(--ork-card-bg);border-color:var(--pn-accent,#4299e1);box-shadow:0 4px 14px rgba(66,153,225,0.15);transform:translateY(-1px)}
 .pn-welcome-card-head{display:flex;align-items:center;gap:10px}
 .pn-welcome-card-icon{width:34px;height:34px;border-radius:8px;display:flex;align-items:center;justify-content:center;color:#fff;font-size:14px;flex-shrink:0}
 .pn-wc-blue{background:linear-gradient(135deg,#4299e1,#2c5282)}
@@ -707,7 +830,7 @@ html[data-theme="dark"] .pn-hero-pride .pn-persona{text-shadow:0 0 2px rgba(0,0,
 .pn-wc-rose{background:linear-gradient(135deg,#fc8181,#9b2c2c)}
 .pn-welcome-card-title{font-size:14px;font-weight:700;color:#2d3748}
 .pn-welcome-card-body{font-size:12px;line-height:1.5;color:#4a5568;flex:1}
-.pn-welcome-mock{background:#f7fafc;border:1px solid #edf2f7;border-radius:6px;padding:10px;display:flex;align-items:center;justify-content:center;min-height:48px}
+.pn-welcome-mock{background:var(--ork-card-bg);border:1px solid #edf2f7;border-radius:6px;padding:10px;display:flex;align-items:center;justify-content:center;min-height:48px}
 .pn-wm-about{flex-direction:column;align-items:stretch;gap:5px;padding:10px 12px}
 .pn-wm-line{height:6px;border-radius:3px;background:#cbd5e0}
 .pn-wm-line-h{height:8px;width:55%;background:#a0aec0}
@@ -734,11 +857,29 @@ html[data-theme="dark"] .pn-hero-pride .pn-persona{text-shadow:0 0 2px rgba(0,0,
 .pn-stat-card{border-top:3px solid var(--pn-accent,#4299e1)}
 .pn-tab-nav li.pn-tab-active{color:var(--pn-accent,#4299e1);border-bottom-color:var(--pn-accent,#4299e1)}
 .pn-font-picker{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px;margin-top:4px}
-.pn-font-card{border:2px solid #e2e8f0;border-radius:8px;padding:10px 8px;cursor:pointer;text-align:center;transition:border-color .15s,box-shadow .15s;background:#fff;user-select:none}
-.pn-font-card:hover{border-color:#a0aec0;background:#f7fafc}
+.pn-font-card{border:2px solid var(--ork-border);border-radius:8px;padding:10px 8px;cursor:pointer;text-align:center;transition:border-color .15s,box-shadow .15s;background:var(--ork-bg-inset);user-select:none}
+.pn-font-card:hover{border-color:#a0aec0;background:var(--ork-card-bg)}
 .pn-font-card.pn-active{border-color:var(--pn-accent,#4299e1);box-shadow:0 0 0 2px rgba(66,153,225,0.2);background:#ebf8ff}
 .pn-font-card-sample{font-size:16px;line-height:1.3;margin-bottom:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 4px}
 .pn-font-card-label{font-size:10px;font-weight:600;color:#718096;text-transform:uppercase;letter-spacing:.04em}
+/* Bonus credits on the Class Levels tab */
+.pn-bonus-badge{display:inline-flex;align-items:center;gap:4px;margin-left:6px;padding:1px 7px;border-radius:999px;font-size:11px;font-weight:600;background:#fefcbf;color:#744210;vertical-align:middle;white-space:nowrap}
+.pn-bonus-badge i{font-size:10px;color:#d69e2e}
+.pn-bonus-section{margin-top:22px}
+#theme_container .pn-bonus-heading,.pn-bonus-heading{margin:0 0 4px;padding:0;font-size:14px;font-weight:700;display:flex;align-items:center;gap:8px;background:none;border:0;box-shadow:none;text-shadow:none;color:inherit}
+.pn-bonus-heading i{color:#d69e2e}
+.pn-bonus-hint{margin:0 0 10px;font-size:12px;color:var(--ork-text-muted,#718096)}
+.pn-bonus-scope{font-size:12px;color:var(--ork-text-muted,#718096)}
+.pn-bonus-note{font-size:12px;color:var(--ork-text-muted,#718096)}
+.pn-bonus-revoke{background:none;border:0;color:#c53030;cursor:pointer;font-size:12px;padding:2px 6px}
+.pn-bonus-revoke:hover{text-decoration:underline}
+.pn-bonus-edit,.pn-bonus-save,.pn-bonus-cancel{background:none;border:0;color:#2b6cb0;cursor:pointer;font-size:12px;padding:2px 6px}
+.pn-bonus-edit:hover,.pn-bonus-save:hover,.pn-bonus-cancel:hover{text-decoration:underline}
+.pn-bonus-inline{font:inherit;font-size:12px;padding:2px 4px;max-width:9em}
+.pn-bonus-inline-num{width:4.5em;text-align:right}
+.pn-bonus-actions{white-space:nowrap}
+html[data-theme="dark"] .pn-bonus-badge{background:#4a3f12;color:#fbd38d}
+
 /* Shared yellow warning banner (about visibility, milestones accuracy, name entitlement, reconcile) */
 .pn-about-visibility-warn,
 .pn-warn-banner{margin-bottom:16px;padding:10px 12px;background:#fffaf0;border:1px solid #f6e05e;border-radius:6px;font-size:12px;color:#744210;line-height:1.5}
@@ -751,14 +892,14 @@ html[data-theme="dark"] .pn-hero-pride .pn-persona{text-shadow:0 0 2px rgba(0,0,
 .pn-reconcile-banner > label input[type="checkbox"]{margin-top:3px;flex-shrink:0}
 .pn-reconcile-fields{margin-top:14px;border-top:1px solid #f6e05e;padding-top:12px}
 .pn-ms-custom-heading{font-size:13px;font-weight:700;color:#2d3748;margin-bottom:10px;background:transparent;border:none;padding:0;border-radius:0;text-shadow:none}
-.pn-ms-custom-wrap{border-top:1px solid #e2e8f0;padding-top:16px;margin-top:8px}
+.pn-ms-custom-wrap{border-top:1px solid var(--ork-divider);padding-top:16px;margin-top:8px}
 /* Colors-tab custom-color field labels + gradient toggle */
 .pn-color-field-label{font-size:11px;font-weight:600;color:#4a5568;margin-bottom:4px;display:block}
 .pn-gradient-toggle-col{display:flex;flex-direction:column;justify-content:flex-end}
 .pn-gradient-toggle-label{display:flex;align-items:center;gap:8px;cursor:pointer;font-size:12px;font-weight:600;color:#4a5568}
 .pn-gradient-toggle-label input[type="checkbox"]{width:16px;height:16px;accent-color:var(--pn-accent,#4299e1)}
 /* Amtpride Nameplate subsection */
-.pn-amtpride-section{margin-top:14px;border:1px solid #e2e8f0;border-radius:8px;background:#fafbfc}
+.pn-amtpride-section{margin-top:14px;border:1px solid var(--ork-border);border-radius:8px;background:var(--ork-bg-inset)}
 .pn-amtpride-toggle{width:100%;display:flex;align-items:center;gap:8px;padding:10px 12px;background:transparent;border:0;border-radius:7px;cursor:pointer;font-size:12px;font-weight:700;color:#4a5568;text-transform:uppercase;letter-spacing:.04em}
 .pn-amtpride-section.pn-amtpride-open .pn-amtpride-toggle{border-radius:7px 7px 0 0}
 .pn-amtpride-toggle:hover{background:rgba(66,153,225,0.06)}
@@ -791,7 +932,7 @@ html[data-theme="dark"] .pn-hero-pride .pn-persona{text-shadow:0 0 2px rgba(0,0,
 .pn-section-toggle-label{display:flex;align-items:center;gap:10px;cursor:pointer;font-size:13px;font-weight:600;color:#4a5568}
 /* Design modal title icon + About → Show Beltline toggle (theme-aware) */
 .pn-modal-title-icon{margin-right:8px;color:var(--pn-accent,#2c5282)}
-.pn-about-beltline-toggle{margin-top:16px;padding-top:16px;border-top:1px solid #e2e8f0}
+.pn-about-beltline-toggle{margin-top:16px;padding-top:16px;border-top:1px solid var(--ork-divider)}
 .pn-about-beltline-toggle > label{display:flex;align-items:center;gap:10px;cursor:pointer;font-size:13px;font-weight:600;color:#4a5568}
 .pn-about-beltline-toggle input[type="checkbox"]{width:18px;height:18px;accent-color:var(--pn-accent,#4299e1)}
 /* Dark-mode heads-up banner (info tone, used inside Design tabs) */
@@ -799,7 +940,7 @@ html[data-theme="dark"] .pn-hero-pride .pn-persona{text-shadow:0 0 2px rgba(0,0,
 .pn-dm-hint i{color:#3182ce;margin-top:2px;flex-shrink:0}
 .pn-dm-hint strong{color:#1a365d}
 @media(max-width:600px){
-.pn-design-tabs{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.pn-design-tabs{overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch}
 .pn-name-part{flex:0 0 100%;min-width:0}
 .pn-name-core{flex:1 1 0;min-width:0}
 .pn-color-row{flex-direction:column;gap:8px}
@@ -819,11 +960,10 @@ html[data-theme="dark"] .pn-about-content h3,
 html[data-theme="dark"] .pn-about-content h4,
 html[data-theme="dark"] .pn-about-content h5,
 html[data-theme="dark"] .pn-about-content h6 { color: var(--ork-text); }
-html[data-theme="dark"] .pn-about-content blockquote { background: var(--ork-bg-secondary); color: var(--ork-text-muted); /* --pn-accent flows through from light rule */ }
+html[data-theme="dark"] .pn-about-content blockquote { color: var(--ork-text-muted); /* background: the profile-cards rule; --pn-accent flows through from the light rule */ }
 html[data-theme="dark"] .pn-about-content code { background: var(--ork-bg-tertiary); color: var(--ork-text); }
 html[data-theme="dark"] .pn-about-content pre { background: #1a202c; color: #e2e8f0; }
 html[data-theme="dark"] .pn-about-empty { color: var(--ork-text-muted); }
-html[data-theme="dark"] .pn-belt-card { background: var(--ork-card-bg); border-color: var(--ork-border); }
 html[data-theme="dark"] .pn-belt-card-title { color: var(--ork-text); }
 html[data-theme="dark"] .pn-belt-group { color: var(--ork-text-muted); border-top-color: var(--ork-border); }
 html[data-theme="dark"] .pn-belt-title { color: var(--ork-text-muted); }
@@ -961,26 +1101,145 @@ html[data-theme="dark"] .pn-dm-hint i { color: var(--ork-link-bright); }
 html[data-theme="dark"] .pn-dm-hint strong { color: var(--ork-text); }
 
 /* Currently-active milestones summary card */
-html[data-theme="dark"] .pn-cms-card { background: var(--ork-card-bg); border-color: var(--ork-border); }
 html[data-theme="dark"] .pn-cms-title { color: var(--ork-text); }
 html[data-theme="dark"] .pn-cms-item { border-bottom-color: var(--ork-border); }
 html[data-theme="dark"] .pn-cms-line { color: var(--ork-text-secondary); }
 html[data-theme="dark"] .pn-cms-line strong { color: var(--ork-text-muted); }
+
+/* ===== Dietary Preferences Card ===== */
+.dp-intro{font-size:11.5px;color:#718096;line-height:1.45;margin:0 0 12px}
+.dp-section-hdr{font-size:12.5px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:#718096;margin:14px 0 6px;display:flex;align-items:center;gap:5px}
+.dp-section-hdr:first-of-type{margin-top:0}
+.dp-info-btn{flex-shrink:0;display:inline-flex;align-items:center;justify-content:center;width:15px;height:15px;border-radius:50%;background:#e2e8f0;color:#718096;font-size:9px;font-weight:700;border:none;cursor:pointer;text-transform:none;letter-spacing:0;line-height:1;transition:background .1s}
+.dp-info-btn:hover{background:#cbd5e0}
+#dp-info-pop{position:fixed;z-index:10300;width:290px;background:var(--ork-card-bg);border:1px solid var(--ork-input-border);border-radius:8px;box-shadow:var(--ork-shadow-dropdown);padding:13px 15px;font-size:12px;line-height:1.55;color:#4a5568;display:none}
+#dp-info-pop.dp-pop-open{display:block}
+#dp-info-pop .dp-pop-title{font-size:12.5px;font-weight:700;color:#2d3748;margin:0 0 7px}
+#dp-info-pop p{margin:0 0 8px}
+#dp-info-pop p:last-child{margin-bottom:0}
+#dp-info-pop a{color:#4299e1;text-decoration:none}
+#dp-info-pop a:hover{text-decoration:underline}
+.dp-sev-legend{font-size:11px;color:#718096;margin:0 0 10px;line-height:1.8}
+.dp-sl-eg{display:inline-block;padding:1px 8px;border-radius:4px;font-size:11px;font-weight:600}
+.dp-sl-none{background:#e2e8f0;color:#2d3748}
+.dp-sl-mild{background:#fef3c7;color:#92400e}
+.dp-sl-severe{background:#fee2e2;color:#9b1c1c}
+html[data-theme="dark"] .dp-info-btn{background:#4a5568;color:#a0aec0}
+html[data-theme="dark"] .dp-info-btn:hover{background:#718096;color:#e2e8f0}
+html[data-theme="dark"] #dp-info-pop{background:#2d3748;border-color:#4a5568;color:#e2e8f0}
+html[data-theme="dark"] #dp-info-pop .dp-pop-title{color:#f7fafc}
+html[data-theme="dark"] #dp-info-pop a{color:#63b3ed}
+html[data-theme="dark"] .dp-sev-legend{color:#a0aec0}
+html[data-theme="dark"] .dp-sl-none{background:#4a5568;color:#e2e8f0}
+html[data-theme="dark"] .dp-sl-mild{background:#78350f;color:#fde68a}
+html[data-theme="dark"] .dp-sl-severe{background:#7f1d1d;color:#fca5a5}
+.dp-toggles{display:grid;grid-template-columns:1fr 1fr 1fr;gap:5px 10px;margin-bottom:2px}
+.dp-toggle-row{display:flex;align-items:center;gap:8px;cursor:pointer;padding:3px 0}
+.dp-toggle-label{font-size:12.5px;color:var(--ork-text)}
+.dp-toggle-sw{flex-shrink:0;width:34px;height:20px;border-radius:10px;background:#cbd5e0;position:relative;cursor:pointer;transition:background .15s}
+.dp-toggle-sw::after{content:'';position:absolute;top:3px;left:3px;width:14px;height:14px;border-radius:50%;background:#fff;transition:left .15s;box-shadow:0 1px 3px rgba(0,0,0,.2)}
+.dp-toggle-sw.dp-on{background:#48bb78}
+.dp-toggle-sw.dp-on::after{left:17px}
+.dp-anon-row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 0 10px;border-bottom:1px solid var(--ork-divider);margin-bottom:4px}
+.dp-anon-label{font-size:13px;font-weight:600;color:var(--ork-text)}
+.dp-anon-sub{font-size:11px;color:#a0aec0;margin-top:1px}
+.dp-allergens{display:flex;flex-direction:column;gap:6px}
+.dp-al-row{display:flex;align-items:center;gap:10px}
+.dp-al-name{font-size:12.5px;color:var(--ork-text);width:80px;flex-shrink:0}
+.dp-al-slider{flex:1;display:flex;border-radius:6px;padding:2px;gap:0}
+.dp-al-seg{flex:1;padding:5px 0;font-size:11.5px;border:none;background:transparent;cursor:pointer;border-radius:4px;color:#718096;font-weight:500;text-align:center;transition:background .15s,color .15s,box-shadow .15s}
+.dp-al-seg.dp-active[data-v="0"]{background:#e2e8f0;color:#2d3748;box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.dp-al-seg.dp-active[data-v="1"]{background:#fef3c7;color:#92400e;box-shadow:0 1px 3px rgba(0,0,0,.1)}
+.dp-al-seg.dp-active[data-v="2"]{background:#fee2e2;color:#9b1c1c;box-shadow:0 1px 3px rgba(0,0,0,.1)}
+html[data-theme="dark"] .dp-intro{color:var(--ork-text-secondary)}
+html[data-theme="dark"] .dp-section-hdr{color:#a0aec0}
+html[data-theme="dark"] .dp-toggle-label{color:var(--ork-text)}
+html[data-theme="dark"] .dp-toggle-sw{background:#4a5568}
+html[data-theme="dark"] .dp-toggle-sw.dp-on{background:#48bb78}
+html[data-theme="dark"] .dp-al-slider{background:#2d3748}
+html[data-theme="dark"] .dp-al-seg{color:#a0aec0}
+html[data-theme="dark"] .dp-al-seg.dp-active[data-v="0"]{background:#4a5568;color:#e2e8f0;box-shadow:none}
+html[data-theme="dark"] .dp-al-seg.dp-active[data-v="1"]{background:#78350f;color:#fde68a}
+html[data-theme="dark"] .dp-al-seg.dp-active[data-v="2"]{background:#7f1d1d;color:#fca5a5}
+html[data-theme="dark"] .dp-anon-label{color:var(--ork-text)}
+html[data-theme="dark"] .dp-anon-row{border-bottom-color:var(--ork-border)}
+.dp-no-restrict-row{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:6px;background:var(--ork-bg-inset);border:1px solid var(--ork-border);margin:8px 0 12px;cursor:pointer;transition:background .15s}
+.dp-no-restrict-row:hover{background:var(--ork-bg-tertiary)}
+.dp-no-restrict-label{font-size:13px;font-weight:600;color:var(--ork-text)}
+.dp-no-restrict-sub{font-size:11px;color:#a0aec0;margin-top:1px}
+#dp-prefs-body{transition:opacity .15s}
+#dp-prefs-body.dp-locked{opacity:.35;pointer-events:none;user-select:none}
+html[data-theme="dark"] .dp-no-restrict-row{background:var(--ork-bg-tertiary);border-color:var(--ork-border)}
+html[data-theme="dark"] .dp-no-restrict-row:hover{background:var(--ork-border)}
+.pna-notif-card { padding: 0; overflow: hidden; }
+.pna-notif-head { display: flex; align-items: center; justify-content: space-between; padding: 12px 14px; border-bottom: 1px solid #e2e8f0; }
+.pna-notif-title { font-weight: 700; font-size: 14px; color: #2d3748; }
+.pna-notif-title i { color: #b7791f; margin-right: 5px; }
+.pna-notif-count { display: inline-block; min-width: 18px; height: 18px; line-height: 18px; text-align: center; background: #c53030; color: #fff; border-radius: 9px; font-size: 11px; font-weight: 700; padding: 0 5px; margin-left: 4px; }
+.pna-notif-clearall { background: none; border: none; color: #718096; font-size: 12px; cursor: pointer; padding: 2px 4px; }
+.pna-notif-clearall:hover { color: #2b6cb0; text-decoration: underline; }
+.pna-notif-list { list-style: none; margin: 0; padding: 0; }
+.pna-notif-item { display: flex; align-items: center; gap: 9px; padding: 10px 14px; border-bottom: 1px solid #edf2f7; font-size: 13px; }
+.pna-notif-item:last-child { border-bottom: none; }
+.pna-notif-unread { background: #ebf8ff; box-shadow: inset 3px 0 0 #2b6cb0; }
+.pna-notif-icon { color: #b7791f; flex-shrink: 0; }
+.pna-notif-msg { flex: 1; color: #2d3748; text-decoration: none; }
+a.pna-notif-msg:hover { text-decoration: underline; }
+.pna-notif-time { color: #a0aec0; font-size: 11px; white-space: nowrap; }
+.pna-notif-x { background: none; border: none; color: #a0aec0; font-size: 18px; line-height: 1; cursor: pointer; padding: 0 2px; }
+.pna-notif-x:hover { color: #c53030; }
+/* dark mode */
+html[data-theme="dark"] .pna-notif-head { border-color: #2d3748; }
+html[data-theme="dark"] .pna-notif-title { color: #e2e8f0; }
+html[data-theme="dark"] .pna-notif-item { border-color: #1f2733; }
+html[data-theme="dark"] .pna-notif-unread { background: #1a2740; box-shadow: inset 3px 0 0 #2b6cb0; }
+html[data-theme="dark"] .pna-notif-msg { color: #e2e8f0; }
+html[data-theme="dark"] .pna-notif-clearall { color: #718096; }
 </style>
 <link rel="stylesheet" href="<?= HTTP_TEMPLATE ?>revised-frontend/style/revised.css?v=<?= filemtime(DIR_TEMPLATE . 'revised-frontend/style/revised.css') ?>">
 <link rel="stylesheet" href="https://cdn.datatables.net/1.13.8/css/jquery.dataTables.min.css">
+<link rel="stylesheet" href="https://cdn.datatables.net/buttons/2.4.2/css/buttons.dataTables.min.css">
 
 <!-- =============================================
      ZONE 1: Profile Hero Header
      ============================================= -->
-<div class="pn-hero<?= $_pnHeroGradientKey ? ' pn-hero-pride' : '' ?>">
-<?php if ($_pnOverlayIsVignette): ?>
+<?php
+	$_heroBgUrl   = $bannerUrl ?: $heraldryUrl;
+	$_heroClasses = 'pn-hero';
+	if ($bannerUrl)                    $_heroClasses .= ' pn-hero-has-banner';
+	if ($bannerUrl && $bannerVignette) $_heroClasses .= ' pn-hero-vignette';
+	if ($pnCanManageBanner)            $_heroClasses .= ' pn-hero-editable';
+	if ($_pnHeroGradientKey)           $_heroClasses .= ' pn-hero-pride';
+	if (!empty($Player['NameShadow']))  $_heroClasses .= ' pn-hero-name-shadow';
+	if ($isLegend)                     $_heroClasses .= ' pn-legend';
+	$_bgStyle = '';
+	if ($_heroBgUrl) {
+		$_bgStyle = "background-image: url('" . htmlspecialchars($_heroBgUrl) . "');";
+		if ($bannerUrl) {
+			$_bgStyle .= ' background-position: ' . $bannerOffsetX . '% ' . $bannerOffsetY . '%;';
+		}
+	}
+?>
+<div class="<?= $_heroClasses ?>" id="pn-hero">
+<?php if ($bannerUrl): ?>
+	<div class="pn-hero-bg"<?php if ($_bgStyle): ?> style="<?= $_bgStyle ?>"<?php endif; ?>></div>
+<?php elseif ($_pnOverlayIsVignette): ?>
 	<div class="pn-hero-bg pn-hero-bg-vignette-base" style="background-image: url('<?= htmlspecialchars($heraldryUrl) ?>')"></div>
 	<div class="pn-hero-bg-vignette-sharp" style="background-image: url('<?= htmlspecialchars($heraldryUrl) ?>')"></div>
 <?php else: ?>
 	<div class="pn-hero-bg" style="background-image: url('<?= htmlspecialchars($heraldryUrl) ?>')"></div>
 <?php endif; ?>
+	<?php if ($pnCanManageBanner): ?>
+	<button type="button" class="pn-banner-edit-btn"
+			onclick="pnOpenBannerModal()"
+			aria-label="<?= $bannerUrl ? 'Update Banner Image' : 'Add Banner Image' ?>">
+		<i class="fas fa-image"></i>
+		<span class="pn-banner-edit-label"> <?= $bannerUrl ? 'Update Banner Image' : 'Add Banner Image' ?></span>
+		<i class="fas fa-pencil-alt pn-banner-edit-pencil" aria-hidden="true"></i>
+	</button>
+	<?php endif; ?>
 	<div class="pn-hero-content">
+		<?php if ($_pnShowLogo): ?>
 		<?php if ($canEditImages): ?>
 		<div class="pn-avatar pn-editable-img">
 			<img class="heraldry-img" src="<?= htmlspecialchars($imageUrl) ?>" alt="<?= htmlspecialchars($Player['Persona']) ?>" data-focus-x="<?= $_pnFocusX ?>" data-focus-y="<?= $_pnFocusY ?>" data-focus-size="<?= $_pnFocusSize ?>" />
@@ -990,6 +1249,7 @@ html[data-theme="dark"] .pn-cms-line strong { color: var(--ork-text-muted); }
 		<div class="pn-avatar">
 			<img class="heraldry-img" src="<?= htmlspecialchars($imageUrl) ?>" alt="<?= htmlspecialchars($Player['Persona']) ?>" data-focus-x="<?= $_pnFocusX ?>" data-focus-y="<?= $_pnFocusY ?>" data-focus-size="<?= $_pnFocusSize ?>" />
 		</div>
+		<?php endif; ?>
 		<?php endif; ?>
 		<div class="pn-hero-info">
 			<?php
@@ -1003,7 +1263,7 @@ html[data-theme="dark"] .pn-cms-line strong { color: var(--ork-text-muted); }
 			<h1 class="pn-persona" id="pn-hero-persona">
 				<?= $_pnDisplayName ?>
 				<?php if ($isKnight && $_pnBeltDisplay === 'white'): ?>
-					<img class="pn-belt-icon" src="<?= $beltIconUrl ?>" alt="Knight" title="Belted Knight" />
+					<img class="pn-belt-icon" src="<?= htmlspecialchars($beltIconUrl) ?>" alt="Knight" data-tip="Belted Knight" />
 				<?php elseif ($isKnight && $_pnBeltDisplay === 'own' && !empty($ownBelts)): ?>
 					<span class="pn-hero-belts">
 					<?php foreach ($ownBelts as $_b): ?>
@@ -1031,6 +1291,9 @@ html[data-theme="dark"] .pn-cms-line strong { color: var(--ork-text-muted); }
 				<?php endif; ?>
 			</div>
 			<div class="pn-badges">
+				<?php if ($isLegend): ?>
+					<span class="pn-badge legend-pill">&#10022; Legend</span>
+				<?php else: ?>
 				<?php if ($isActive): ?>
 					<span class="pn-badge pn-badge-green"><i class="fas fa-check-circle"></i> Active</span>
 				<?php else: ?>
@@ -1048,7 +1311,7 @@ html[data-theme="dark"] .pn-cms-line strong { color: var(--ork-text-muted); }
 					<span class="pn-badge pn-badge-yellow"><i class="fas fa-exclamation-circle"></i> Needs Waiver</span>
 				<?php endif; ?>
 				<?php if ($_duesForLife || (!empty($Player['DuesThrough']) && strtotime($Player['DuesThrough']) >= time())): ?>
-					<span class="pn-badge pn-badge-green"><i class="fas fa-receipt"></i> Dues Paid</span>
+					<span class="pn-badge pn-badge-green"><i class="fas fa-receipt"></i> Dues Paid<?php if ($_pnDuesNotice !== null && $_pnDuesNotice['State'] === 'expiring'): ?><span class="pn-badge-sub"><?= $_pnDuesNotice['Days'] === 0 ? 'ends today' : ($_pnDuesNotice['Days'] . ' day' . ($_pnDuesNotice['Days'] === 1 ? '' : 's') . ' left') ?></span><?php endif; ?></span>
 				<?php elseif (!empty($Player['LastDuesThrough'])): ?>
 					<span class="pn-badge pn-badge-gray"><i class="fas fa-receipt"></i> Dues Expired</span>
 				<?php else: ?>
@@ -1068,13 +1331,19 @@ html[data-theme="dark"] .pn-cms-line strong { color: var(--ork-text-muted); }
 				<?php if ($IsOrkAdmin): ?>
 					<span class="pn-badge pn-badge-purple"><i class="fas fa-cog"></i> ORK Administrator</span>
 				<?php endif; ?>
+				<?php endif; // $isLegend ?>
 			</div>
 			<?php if ($isSuspended): ?>
 				<div class="pn-suspended-detail">
 					<i class="fas fa-info-circle"></i>
-					Suspended <?= htmlspecialchars($Player['SuspendedAt'] ?? '') ?> &mdash; Until <?php $_until = $Player['SuspendedUntil'] ?? ''; echo ($_until && $_until !== '0000-00-00') ? htmlspecialchars($_until) : 'Indefinite'; ?>
-					<?php if (!empty($Player['Suspension'])): ?>
-						&mdash; <?= htmlspecialchars($Player['Suspension']) ?>
+					Suspended <?php $_susAt = $Player['SuspendedAt'] ?? ''; $_until = $Player['SuspendedUntil'] ?? ''; if (!$_until || $_until === '0000-00-00') { echo 'Indefinitely' . ($_susAt ? ' as of ' . htmlspecialchars($_susAt) : ''); } else { echo htmlspecialchars($_susAt) . ' &mdash; Until ' . htmlspecialchars($_until); } ?>
+					<?php
+						$_susReason = trim($Player['Suspension'] ?? '');
+						// Skip reason text that only restates the "Suspended Indefinitely" status (no added detail).
+						$_susRedundant = in_array(strtolower(rtrim($_susReason, " .;,")), ['suspended indefinitely', 'indefinitely', 'indefinite', 'indefinite suspension', 'suspended indefinite'], true);
+					?>
+					<?php if ($_susReason !== '' && !$_susRedundant): ?>
+						&mdash; <?= htmlspecialchars($_susReason) ?>
 					<?php endif; ?>
 				</div>
 			<?php endif; ?>
@@ -1084,7 +1353,7 @@ html[data-theme="dark"] .pn-cms-line strong { color: var(--ork-text-muted); }
 				<button class="pn-btn pn-btn-white" id="pn-design-btn" onclick="pnOpenDesignModal()"><i class="fas fa-palette"></i> <?= $isOwnProfile ? 'Design My Profile' : 'Edit Profile Design' ?></button>
 			<?php endif; ?>
 			<?php if ($LoggedIn): ?>
-				<button class="pn-btn pn-btn-white" id="pn-recommend-btn"><i class="fas fa-award"></i> Recommend Award</button>
+				<button class="pn-btn pn-btn-white" id="pn-recommend-btn"><i class="fas fa-award"></i> <?= $isLegend ? 'Recommend Posthumous Award' : 'Recommend Award' ?></button>
 			<?php endif; ?>
 		</div>
 	</div>
@@ -1096,6 +1365,8 @@ html[data-theme="dark"] .pn-cms-line strong { color: var(--ork-text-muted); }
 <?php if (strlen($Message) > 0): ?>
 	<div class='success-message' style="margin-bottom: 14px;"><?= $Message ?></div>
 <?php endif; ?>
+
+<?php if ($isLegend) include __DIR__ . '/_legend_memorial.tpl'; ?>
 
 <!-- =============================================
      ZONE 2: Dashboard Stats
@@ -1150,20 +1421,29 @@ html[data-theme="dark"] .pn-cms-line strong { color: var(--ork-text-muted); }
 				<span class="pn-detail-label">Persona</span>
 				<span class="pn-detail-value"><?= htmlspecialchars($Player['Persona']) ?></span>
 			</div>
+			<?php if ($canSeeAccount): ?>
 			<div class="pn-detail-row">
 				<span class="pn-detail-label">Username</span>
 				<span class="pn-detail-value"><?= htmlspecialchars($Player['UserName']) ?></span>
 			</div>
+			<?php endif; ?>
 			<?php if ($showEmail && !empty($Player['Email'])): ?>
 			<div class="pn-detail-row">
 				<span class="pn-detail-label">Email</span>
 				<span class="pn-detail-value"><a href="mailto:<?= htmlspecialchars($Player['Email']) ?>"><?= htmlspecialchars($Player['Email']) ?></a></span>
 			</div>
 			<?php endif; ?>
+			<?php /* Username and Password Expires are account-security details, not
+			   public profile data. GivenName / Surname / Email on this same panel were
+			   correctly gated; these two rows had no gate at all, so an anonymous
+			   visitor was handed a valid login name plus the fact that its password had
+			   expired. Gated to the player themselves and their monarchy/admin. */ ?>
+			<?php if ($canSeeAccount && !$isLegend): ?>
 			<div class="pn-detail-row"<?= ($passwordExpired || $passwordSoon) ? ' style="background:var(--ork-alert-warning-bg,#fffbe6);border-left:3px solid var(--ork-alert-warning-border,#f6ad55);padding-left:6px;margin-left:-6px;"' : '' ?>>
 				<span class="pn-detail-label">Password Expires</span>
 				<span class="pn-detail-value" style="<?= $passwordExpired ? 'color:#c53030;font-weight:600;' : ($passwordSoon ? 'color:#b7791f;font-weight:600;' : '') ?>"><?= $passwordExpiring ?><?= $passwordSoon ? ' <i class="fas fa-exclamation-triangle" style="margin-left:5px;font-size:12px;" title="Expires within 2 weeks"></i>' : '' ?></span>
 			</div>
+			<?php endif; ?>
 			<div class="pn-detail-row">
 				<span class="pn-detail-label">Park Member Since</span>
 				<span class="pn-detail-value"><?= (!empty($Player['ParkMemberSince']) && $Player['ParkMemberSince'] !== '0000-00-00') ? htmlspecialchars($Player['ParkMemberSince']) : 'N/A' ?></span>
@@ -1172,10 +1452,25 @@ html[data-theme="dark"] .pn-cms-line strong { color: var(--ork-text-muted); }
 				<span class="pn-detail-label">Player Since</span>
 				<span class="pn-detail-value"><?= $Player['PlayerSinceDate'] ? htmlspecialchars($Player['PlayerSinceDate']) : 'N/A' ?></span>
 			</div>
+			<?php if (!$isLegend || $canViewAdmin): ?>
 			<div class="pn-detail-row">
 				<span class="pn-detail-label">Last Sign-In</span>
 				<span class="pn-detail-value"><?= $Player['LastSignInDate'] ? htmlspecialchars($Player['LastSignInDate']) : 'N/A' ?></span>
 			</div>
+			<?php endif; ?>
+			<?php if ($canIssueRecovery):
+				// Account Helper lives in the Update Account footer, where nobody
+				// looks for it. Surface it here, where an officer already sees the
+				// username, an empty email or an expired password.
+				$pnRecoveryWhy = empty($Player['Email']) ? 'No email on file, so the forgot-password email cannot reach them.'
+					: ($passwordExpired ? 'Their password has expired.' : '');
+			?>
+			<div class="pn-detail-row pn-recovery-row"<?= $pnRecoveryWhy !== '' ? ' style="background:var(--ork-alert-info-bg,#ebf8ff);border-left:3px solid var(--ork-alert-info-border,#63b3ed);padding-left:6px;margin-left:-6px;"' : '' ?>>
+				<span class="pn-detail-label">Can't log in?</span>
+				<span class="pn-detail-value"><a href="#" onclick="pnOpenRecoveryModal();return false;" title="Show a QR code the player scans to set a new password and email"><i class="fas fa-qrcode" style="margin-right:4px"></i>Reset with QR code</a></span>
+			</div>
+			<div style="font-size:12px;color:#718096;margin:6px 0 8px;line-height:1.4"><?= $pnRecoveryWhy !== '' ? htmlspecialchars($pnRecoveryWhy) . ' ' : '' ?>Scanning the code lets them set a new password and email in person.</div>
+			<?php endif; ?>
 		</div>
 
 		<!-- Heraldry -->
@@ -1193,12 +1488,13 @@ html[data-theme="dark"] .pn-cms-line strong { color: var(--ork-text-muted); }
 			</div>
 		</div>
 
+		<?php if (!$isLegend): // Tests and dues no longer apply to a Legend, for any viewer. ?>
 		<!-- Qualifications -->
 		<div class="pn-card">
-			<h4><i class="fas fa-certificate"></i> Qualifications<?php if ($canEditAdmin): ?><button class="pn-card-edit-btn" onclick="pnOpenQualModal()" title="Edit qualifications"><i class="fas fa-pencil-alt"></i></button><?php endif; ?></h4>
+			<h4><i class="fas fa-certificate"></i> Qualifications<?php if ($canEditAdmin): ?><button class="pn-card-edit-btn pn-qual-edit-btn" onclick="pnOpenQualModal()" title="Edit qualifications" aria-label="Edit qualifications"><i class="fas fa-pencil-alt" aria-hidden="true"></i></button><?php endif; ?></h4>
 			<div class="pn-detail-row">
 				<span class="pn-detail-label">Reeve</span>
-				<span class="pn-detail-value">
+				<span class="pn-detail-value" id="pn-qual-reeve-val">
 					<?php if ($Player['ReeveQualified'] != 0): ?>
 						<?php
 							$reeveUntil = (!empty($Player['ReeveQualifiedUntil']) && $Player['ReeveQualifiedUntil'] !== '0000-00-00') ? $Player['ReeveQualifiedUntil'] : '';
@@ -1216,7 +1512,7 @@ html[data-theme="dark"] .pn-cms-line strong { color: var(--ork-text-muted); }
 			</div>
 			<div class="pn-detail-row">
 				<span class="pn-detail-label">Corpora</span>
-				<span class="pn-detail-value">
+				<span class="pn-detail-value" id="pn-qual-corpora-val">
 					<?php if ($Player['CorporaQualified'] != 0): ?>
 						<?php
 							$corporaUntil = (!empty($Player['CorporaQualifiedUntil']) && $Player['CorporaQualifiedUntil'] !== '0000-00-00') ? $Player['CorporaQualifiedUntil'] : '';
@@ -1232,6 +1528,25 @@ html[data-theme="dark"] .pn-cms-line strong { color: var(--ork-text-muted); }
 					<?php endif; ?>
 				</span>
 			</div>
+			<?php
+			  // Offer this ONLY when there is something to do. The button used to appear whenever
+			  // the kingdom had a test switched on, so a player could press it, pick a test, and be
+			  // told "Not enough active questions available" — invited to do the impossible.
+			  // A player with past attempts still gets in, because the same modal is where they
+			  // review them.
+			  $_qtTakeable = !empty($QualTakeable['reeve']) || !empty($QualTakeable['corpora']);
+			  $_qtHasHistory = false;
+			  foreach ((array)($QualResults ?? []) as $_qr) {
+				  if (!empty($_qr)) { $_qtHasHistory = true; break; }
+			  }
+			?>
+			<?php if ($isOwnProfile && ($_qtTakeable || $_qtHasHistory)): ?>
+			<div style="margin-top:10px;display:flex;justify-content:flex-end;">
+				<button type="button" class="pn-btn pn-btn-sm pn-btn-primary" onclick="pnOpenTestChooser();return false;">
+					<i class="fas fa-play-circle"></i> <?= $_qtTakeable ? 'Take Tests' : 'Test History' ?>
+				</button>
+			</div>
+			<?php endif; ?>
 		</div>
 
 		<!-- Dues -->
@@ -1272,9 +1587,13 @@ html[data-theme="dark"] .pn-cms-line strong { color: var(--ork-text-muted); }
 				<div class="pn-empty">No dues records</div>
 			<?php endif; ?>
 		</div>
+		<?php endif; // !$isLegend ?>
 
-		<!-- Event RSVPs -->
-		<?php if (!empty($UpcomingRsvps)): ?>
+		<!-- Event RSVPs — hidden from logged-out viewers so a player's
+		     upcoming plans aren't exposed to search engines / anonymous
+		     scrapers. Any logged-in user (including the profile owner
+		     and officers) still sees the list. -->
+		<?php if (!empty($UpcomingRsvps) && isset($this->__session->user_id)): ?>
 		<div class="pn-card">
 			<h4><i class="fas fa-calendar-check"></i> Event RSVPs</h4>
 			<table class="pn-mini-table">
@@ -1309,7 +1628,7 @@ html[data-theme="dark"] .pn-cms-line strong { color: var(--ork-text-muted); }
 		<div class="pn-card">
 			<h4 style="display:flex;align-items:center;justify-content:space-between;">
 				<span><i class="fas fa-users"></i> Companies &amp; Households</span>
-				<?php if ($canEditAdmin || $isOwnProfile): ?>
+				<?php if (($canEditAdmin || $isOwnProfile) && !$isLegend): ?>
 				<button class="pn-card-edit-btn" id="pn-unit-create-btn" title="Create new unit" onclick="pnOpenUnitCreateModal()">
 					<i class="fas fa-plus"></i>
 				</button>
@@ -1323,7 +1642,7 @@ html[data-theme="dark"] .pn-cms-line strong { color: var(--ork-text-muted); }
 					<div class="pn-unit-row">
 						<a class="pn-unit-link" href="<?= UIR ?>Unit/index/<?= $unit['UnitId'] ?>&from_player=<?= (int)$Player['MundaneId'] ?>"><?= htmlspecialchars($unit['Name'] ?? '') ?: '(Unnamed)' ?></a>
 						<span class="pn-unit-type"><?= htmlspecialchars(ucfirst($unit['Type'] ?? '')) ?></span>
-						<?php if ($canEditAdmin || $isOwnProfile): ?>
+						<?php if (($canEditAdmin || $isOwnProfile) && !$isLegend): ?>
 						<span class="pn-delete-cell pn-unit-quit-cell">
 							<a class="pn-delete-link pn-confirm-quit-unit" href="#" title="Leave unit">&times;</a>
 							<span class="pn-delete-confirm">
@@ -1340,12 +1659,49 @@ html[data-theme="dark"] .pn-cms-line strong { color: var(--ork-text-muted); }
 			<?php endif; ?>
 		</div>
 
+		<?php if (!empty($CanManageLegend)): ?>
+		<!-- Legend status: officers only. Modals and handlers below and in revised.js. -->
+		<div class="pn-card" id="pn-legend-admin">
+			<h4><i class="fas fa-feather-alt"></i> Legend Status<?php if ($isLegend): ?><button type="button" class="pn-card-edit-btn" id="pn-legend-year-btn" data-tip="Edit year of passing" aria-label="Edit year of passing"><i class="fas fa-pencil-alt"></i></button><?php endif; ?></h4>
+			<?php if ($isLegend): ?>
+				<div class="pn-detail-row">
+					<span class="pn-detail-label">Year of Passing</span>
+					<span class="pn-detail-value"><?= (int)$LegendYear ?></span>
+				</div>
+				<div class="pn-detail-row">
+					<span class="pn-detail-label">Memory Wall</span>
+					<span class="pn-detail-value"><?= $hasWall ? 'On' : 'Off' ?></span>
+				</div>
+				<?php if (!empty($LegendMarkedBy) && !empty($LegendMarkedOn)): ?>
+				<p class="pn-legend-note">Marked by <?= htmlspecialchars($LegendMarkedBy, ENT_QUOTES) ?> on <?= date('F j, Y', strtotime($LegendMarkedOn)) ?></p>
+				<?php endif; ?>
+				<div class="pn-legend-actions">
+					<button type="button" class="pn-btn pn-btn-secondary pn-btn-sm" id="pn-legend-wall-btn"><?= $hasWall ? 'Turn Off Memory Wall' : 'Turn On Memory Wall' ?></button>
+					<button type="button" class="pn-btn pn-btn-secondary pn-btn-sm" id="pn-legend-undo-btn">Remove Legend Status</button>
+				</div>
+			<?php else: ?>
+				<p class="pn-legend-note pn-legend-note-top">For a player who has passed away in real life. Not for a retired persona or a character.</p>
+				<button type="button" class="pn-btn pn-btn-secondary pn-btn-sm" id="pn-legend-mark-btn">Mark as Legend</button>
+			<?php endif; ?>
+		</div>
+		<?php elseif ($isLegend && $canViewAdmin): ?>
+		<div class="pn-card">
+			<h4><i class="fas fa-feather-alt"></i> Legend Status</h4>
+			<p class="pn-legend-note">This memorial's record is kept by kingdom officers.</p>
+		</div>
+		<?php endif; ?>
+
 	</div>
 
 	<!-- ========== MAIN CONTENT (Tabbed) ========== -->
 	<div class="pn-main">
 		<div class="pn-tabs">
 			<ul class="pn-tab-nav">
+				<?php if ($hasWall): ?>
+				<li class="pn-tab-active" data-tab="memories">
+					<i class="fas fa-feather-alt"></i><span class="pn-tab-label"> Memory Wall</span> <span class="pn-tab-count">(<?= is_array($Memories ?? null) ? count($Memories) : 0 ?>)</span>
+				</li>
+				<?php endif; ?>
 				<?php if ($isOwnProfile): ?>
 				<li class="pn-tab-active" data-tab="myamtgard">
 					<i class="fas fa-home"></i><span class="pn-tab-label"> My Amtgard</span>
@@ -1377,14 +1733,18 @@ html[data-theme="dark"] .pn-cms-line strong { color: var(--ork-text-muted); }
 					// filled in their About content (Persona/Story text). Otherwise default to
 					// Awards as before. Auto-derived stuff like milestones/beltline doesn't
 					// count — only deliberate text content from the design modal.
-					$_aboutIsDefault = !$isOwnProfile && ($_hasAboutPersona || $_hasAboutStory);
+					// A Legend's profile opens on the Memory Wall when it has one; without one it
+					// opens on About whenever that tab exists (milestones and beltline count here:
+					// who they were, ahead of the awards table).
+					$_aboutIsDefault = !$isOwnProfile && !$hasWall && ($_hasAboutPersona || $_hasAboutStory || ($isLegend && $_showAboutTab));
+					$_awardsIsDefault = !$isOwnProfile && !$hasWall && !$_aboutIsDefault;
 				?>
 				<?php if ($_showAboutTab): ?>
 				<li<?= $_aboutIsDefault ? ' class="pn-tab-active"' : '' ?> data-tab="about">
 					<i class="fas fa-scroll"></i><span class="pn-tab-label"> About</span>
 				</li>
 				<?php endif; ?>
-				<li<?= ($isOwnProfile || $_aboutIsDefault) ? '' : ' class="pn-tab-active"' ?> data-tab="awards">
+				<li<?= $_awardsIsDefault ? ' class="pn-tab-active"' : '' ?> data-tab="awards">
 					<i class="fas fa-medal"></i><span class="pn-tab-label"> Awards</span> <span class="pn-tab-count">(<?= $Stats['TotalAwards'] ?>)</span>
 				</li>
 				<li data-tab="titles">
@@ -1397,7 +1757,7 @@ html[data-theme="dark"] .pn-cms-line strong { color: var(--ork-text-muted); }
 			<?php if ($_showRecs): ?><li data-tab="recommendations">
 					<i class="fas fa-star"></i><span class="pn-tab-label"> Recommendations</span> <span class="pn-tab-count" id="pn-recs-tab-count"></span>
 				</li><?php endif; ?>
-				<?php if (($canEditAdmin && !$isOwnProfile) || ($LoggedIn && $isOwnProfile && !empty($HasNotes))): ?>
+				<?php if (($canViewAdmin && !$isOwnProfile) || ($LoggedIn && $isOwnProfile && !empty($HasNotes))): ?>
 				<li data-tab="history">
 					<i class="fas fa-sticky-note"></i><span class="pn-tab-label"> Notes</span> <span class="pn-tab-count" id="pn-notes-tab-count"></span>
 				</li>
@@ -1406,7 +1766,13 @@ html[data-theme="dark"] .pn-cms-line strong { color: var(--ork-text-muted); }
 					<i class="fas fa-shield-alt"></i><span class="pn-tab-label"> Class Levels</span>
 				</li>
 			</ul>
-			<div class="pn-active-tab-label" id="pn-active-tab-label"><?= $isOwnProfile ? 'My Amtgard' : ($_aboutIsDefault ? 'About' : 'Awards') ?></div>
+			<div class="pn-active-tab-label" id="pn-active-tab-label"><?= $hasWall ? 'Memory Wall' : ($isOwnProfile ? 'My Amtgard' : ($_aboutIsDefault ? 'About' : 'Awards')) ?></div>
+
+			<?php if ($hasWall): ?>
+			<div class="pn-tab-panel" id="pn-tab-memories">
+				<?php include __DIR__ . '/_legend_wall.tpl'; ?>
+			</div>
+			<?php endif; ?>
 
 			<!-- My Amtgard Tab (own profile default) -->
 			<?php if ($isOwnProfile): ?>
@@ -1435,7 +1801,7 @@ html[data-theme="dark"] .pn-cms-line strong { color: var(--ork-text-muted); }
 				<div class="pna-alerts">
 					<?php foreach ($_maAlerts as $_al): ?>
 					<div class="pna-alert pna-alert-<?= $_al['type'] ?>">
-						<i class="fas <?= $_al['icon'] ?>"></i><span><?= $_al['msg'] ?><?php if (!empty($_al['actionLabel'])): ?> <a class="pna-alert-action" href="#" onclick="<?= htmlspecialchars($_al['actionOnclick']) ?>"><?= htmlspecialchars($_al['actionLabel']) ?></a><?php endif; ?></span>
+						<i class="fas <?= $_al['icon'] ?>"></i><span><?= $_al['msg'] ?><?php if (!empty($_al['actionLabel'])): ?> <a class="pna-alert-action" href="#" onclick="<?= htmlspecialchars($_al['actionOnclick']) ?>"><?= htmlspecialchars($_al['actionLabel']) ?></a><?= htmlspecialchars($_al['actionAfter'] ?? '') ?><?php endif; ?></span>
 					</div>
 					<?php endforeach; ?>
 				</div>
@@ -1490,10 +1856,75 @@ html[data-theme="dark"] .pn-cms-line strong { color: var(--ork-text-muted); }
 						</div>
 						<?php endif; ?>
 
+						<!-- Available Surveys: last in the column so it never pushes the
+						     player's own data down; the alerts strip above points here. -->
+						<div id="pna-surveys-body"><?php if ($isOwnProfile && !empty($SurveyAvailable)): /* shared card, see _survey_available_card.tpl */
+							$_svcRows = $SurveyAvailable; $_svcWrap = 'pna-card'; $_svcHead = 'pna';
+							include __DIR__ . '/_survey_available_card.tpl';
+						endif; ?></div>
+						<?php if ($isOwnProfile && !empty($SurveyAvailable)): ?>
+						<script>
+						/* The alerts strip's survey link: bring the Available Surveys card
+						   into view, then pulse it once the scroll has settled. */
+						function pnaJumpToSurveys() {
+							var body = document.getElementById('pna-surveys-body');
+							var card = body && (body.querySelector('.pna-card') || body);
+							if (!card) { return; }
+							var still = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+							var done = false;
+							function pulse() {
+								if (done) { return; }
+								done = true;
+								window.removeEventListener('scrollend', pulse);
+								card.classList.remove('pna-survey-pulse');
+								void card.offsetWidth; /* restart the animation on a repeat click */
+								card.classList.add('pna-survey-pulse');
+								window.setTimeout(function () { card.classList.remove('pna-survey-pulse'); }, 2400);
+							}
+							var r = card.getBoundingClientRect();
+							var vh = window.innerHeight || document.documentElement.clientHeight;
+							if (r.top >= 0 && r.bottom <= vh) { pulse(); return; }  /* already on screen */
+							if (!still && 'onscrollend' in window) { window.addEventListener('scrollend', pulse); }
+							/* A card taller than the screen (many surveys) shows its top, clear of the sticky header. */
+							card.style.scrollMarginTop = '72px';
+							card.scrollIntoView({ behavior: still ? 'auto' : 'smooth', block: r.height > vh - 96 ? 'start' : 'center' });
+							/* Fallback: no scrollend support, or the scroll ended early. */
+							window.setTimeout(pulse, still ? 0 : 1200);
+						}
+						</script>
+						<?php endif; ?>
+
 					</div><!-- /.pna-sidebar -->
 
 					<!-- Feed -->
 					<div class="pna-feed">
+
+<?php $pnaNotifs = $Notifications ?? []; if (($isOwnProfile ?? false) && count($pnaNotifs)) {
+    $pnaUnread = 0; foreach ($pnaNotifs as $n) { if (empty($n['read_at'])) $pnaUnread++; }
+?>
+<div class="pna-card pna-notif-card" id="pna-notif-card">
+    <div class="pna-notif-head">
+        <span class="pna-notif-title"><i class="fas fa-bell"></i> Notifications<?php if ($pnaUnread) { ?> <span class="pna-notif-count"><?= (int)$pnaUnread ?></span><?php } ?></span>
+        <button type="button" class="pna-notif-clearall" onclick="pnaDismissAllNotifs()">Clear all</button>
+    </div>
+    <ul class="pna-notif-list" id="pna-notif-list">
+        <?php foreach ($pnaNotifs as $n) {
+            $nid    = (int)$n['notification_id'];
+            $unread = empty($n['read_at']);
+            $msg    = htmlspecialchars($n['message']);
+            $lnk    = (string)($n['link'] ?? '');
+            $rel    = htmlspecialchars(pnaRelTime($n['created_at']));
+        ?>
+        <li class="pna-notif-item<?= $unread ? ' pna-notif-unread' : '' ?>" data-nid="<?= $nid ?>">
+            <i class="fas fa-award pna-notif-icon"></i>
+            <?php if ($lnk) { ?><a class="pna-notif-msg" href="<?= htmlspecialchars($lnk) ?>"><?= $msg ?></a><?php } else { ?><span class="pna-notif-msg"><?= $msg ?></span><?php } ?>
+            <span class="pna-notif-time"><?= $rel ?></span>
+            <button type="button" class="pna-notif-x" data-tip="Dismiss" onclick="pnaDismissNotif(<?= $nid ?>)">&times;</button>
+        </li>
+        <?php } ?>
+    </ul>
+</div>
+<?php } ?>
 
 						<!-- 26-week sparkline -->
 						<div class="pna-card">
@@ -1630,10 +2061,148 @@ html[data-theme="dark"] .pn-cms-line strong { color: var(--ork-text-muted); }
 						</div>
 						<?php endif; ?>
 
-					</div><!-- /.pna-feed -->
+							<!-- Feast Preferences (compact trigger) -->
+							<div class="pna-card" id="pna-dp-card">
+								<div class="pna-card-title"><i class="fas fa-utensils"></i> Feast Preferences</div>
+								<div id="pna-dp-summary" style="font-size:12px;color:#718096;margin:0 0 10px;min-height:16px"></div>
+								<button type="button" class="pn-btn pn-btn-secondary pn-btn-sm" onclick="dpOpen()">
+									<i class="fas fa-pencil-alt"></i> Edit Preferences
+								</button>
+							</div><!-- /.pna-dp-card -->
+
+						</div><!-- /.pna-feed -->
 				</div><!-- /.pna-layout -->
 			</div><!-- /#pn-tab-myamtgard -->
 			<?php endif; // isOwnProfile ?>
+
+			<?php if ($isOwnProfile): ?>
+			<!-- Feast Preferences Modal -->
+			<div class="pn-overlay" id="pn-dp-overlay">
+				<div class="pn-modal-box" style="width:500px;max-width:calc(100vw - 40px)">
+					<div class="pn-modal-header">
+						<h3 class="pn-modal-title"><i class="fas fa-utensils" style="margin-right:8px;color:#718096"></i>Feast Preferences</h3>
+						<button class="pn-modal-close-btn" id="pn-dp-close-btn" aria-label="Close">&times;</button>
+					</div>
+					<div class="pn-modal-body">
+						<p class="dp-intro">Feast organizers use these when planning meals. Your name is hidden by default&mdash;only totals are shared unless you opt in below. <strong>Remember to RSVP to events</strong>&mdash;your preferences are only included in feast planning for events you&rsquo;ve RSVPed to.</p>
+
+						<!-- Show name toggle -->
+						<div class="dp-anon-row">
+							<div>
+								<div class="dp-anon-label">Show my name to feast organizers</div>
+								<div class="dp-anon-sub">Off = only counts shared; On = organizers see your name &amp; preferences</div>
+							</div>
+							<div class="dp-toggle-sw" data-field="ShowName"></div>
+						</div>
+
+						<!-- No restrictions master toggle -->
+						<div class="dp-no-restrict-row" id="dp-no-restrict-row">
+							<div class="dp-toggle-sw" data-field="NoRestrictions"></div>
+							<div>
+								<div class="dp-no-restrict-label">No dietary restrictions</div>
+								<div class="dp-no-restrict-sub">I have no concerns — clears and disables all options below</div>
+							</div>
+						</div>
+
+						<div id="dp-prefs-body">
+						<!-- Diet -->
+						<div class="dp-section-hdr">Diet <button type="button" class="dp-info-btn" data-info-btn aria-label="About these categories">?</button></div>
+						<div class="dp-toggles">
+							<?php foreach ([
+								'DietHalal'      => 'Halal',
+								'DietKeto'       => 'Keto',
+								'DietKosher'     => 'Kosher',
+								'DietPaleo'      => 'Paleo',
+								'DietVegan'      => 'Vegan',
+								'DietVegetarian' => 'Vegetarian',
+							] as $_dpField => $_dpLabel): ?>
+							<div class="dp-toggle-row">
+								<div class="dp-toggle-sw" data-field="<?= $_dpField ?>"></div>
+								<span class="dp-toggle-label"><?= $_dpLabel ?></span>
+							</div>
+							<?php endforeach; ?>
+						</div>
+
+						<!-- Restrictions (won't eat) -->
+						<div class="dp-section-hdr">Won't Eat <button type="button" class="dp-info-btn" data-info-btn aria-label="About these categories">?</button></div>
+						<div class="dp-toggles">
+							<?php foreach ([
+								'RestrictBeef'      => 'Beef',
+								'RestrictDairy'     => 'Dairy',
+								'RestrictEggs'      => 'Eggs',
+								'RestrictFish'      => 'Fish',
+								'RestrictHoney'     => 'Honey',
+								'RestrictPork'      => 'Pork',
+								'RestrictPoultry'   => 'Poultry',
+								'RestrictShellfish' => 'Shellfish',
+							] as $_dpField => $_dpLabel): ?>
+							<div class="dp-toggle-row">
+								<div class="dp-toggle-sw" data-field="<?= $_dpField ?>"></div>
+								<span class="dp-toggle-label"><?= $_dpLabel ?></span>
+							</div>
+							<?php endforeach; ?>
+						</div>
+
+						<!-- Allergens (3-state) -->
+						<div class="dp-section-hdr">Allergens <button type="button" class="dp-info-btn" data-info-btn aria-label="About these categories">?</button></div>
+						<div class="dp-sev-legend">
+							<span class="dp-sl-eg dp-sl-none">None</span> no concern &nbsp;·&nbsp;
+							<span class="dp-sl-eg dp-sl-mild">Mild</span> prefer to avoid &nbsp;·&nbsp;
+							<span class="dp-sl-eg dp-sl-severe">Severe</span> strict, cross-contamination risk
+						</div>
+						<div class="dp-allergens">
+							<?php foreach ([
+								'AllergenCocoa'       => 'Cocoa',
+								'AllergenCoconut'     => 'Coconut',
+								'AllergenCorn'        => 'Corn',
+								'AllergenEggs'        => 'Eggs',
+								'AllergenFish'        => 'Fish',
+								'AllergenGarlic'      => 'Garlic',
+								'AllergenGluten'      => 'Gluten',
+								'AllergenMilk'        => 'Milk',
+								'AllergenMushroom'    => 'Mushroom',
+								'AllergenNightshades' => 'Nightshades',
+								'AllergenOnion'       => 'Onion',
+								'AllergenPeanuts'   => 'Peanuts',
+								'AllergenSesame'    => 'Sesame',
+								'AllergenShellfish' => 'Shellfish',
+								'AllergenSoy'       => 'Soy',
+								'AllergenTreenuts'  => 'Tree Nuts',
+								'AllergenWheat'     => 'Wheat',
+							] as $_dpField => $_dpLabel): ?>
+							<div class="dp-al-row">
+								<span class="dp-al-name"><?= $_dpLabel ?></span>
+								<div class="dp-al-slider" data-field="<?= $_dpField ?>">
+									<button type="button" class="dp-al-seg dp-active" data-v="0">None</button>
+									<button type="button" class="dp-al-seg" data-v="1">Mild</button>
+									<button type="button" class="dp-al-seg" data-v="2">Severe</button>
+								</div>
+							</div>
+							<?php endforeach; ?>
+						</div>
+						</div><!-- /#dp-prefs-body -->
+					</div><!-- /.pn-modal-body -->
+					<div class="pn-modal-footer" style="align-items:center">
+						<span id="pn-dp-dirty-warn" style="display:none;color:#e53e3e;font-size:12px;margin-right:auto">
+							<i class="fas fa-exclamation-circle"></i> Unsaved changes
+						</span>
+						<button type="button" class="pn-btn pn-btn-secondary" id="pn-dp-cancel-btn">Cancel</button>
+						<button type="button" class="pn-btn pn-btn-primary" id="pn-dp-save-btn" disabled>
+							<i class="fas fa-save"></i> Save
+						</button>
+					</div>
+				</div><!-- /.pn-modal-box -->
+			</div><!-- /#pn-dp-overlay -->
+			<div id="dp-info-pop" role="tooltip">
+				<div class="dp-pop-title">About Dietary Categories</div>
+				<p><strong>Diet</strong> — overall eating styles (Vegan, Kosher, Halal, etc.).<br>
+				<strong>Won't Eat</strong> — ingredients you avoid but aren't allergic to.<br>
+				<strong>Allergens</strong> — substances that may cause a reaction.</p>
+				<p>Allergen severity: <span class="dp-sl-eg dp-sl-none">None</span>&thinsp;=&thinsp;no concern &nbsp; <span class="dp-sl-eg dp-sl-mild">Mild</span>&thinsp;=&thinsp;prefer to avoid, not critical &nbsp; <span class="dp-sl-eg dp-sl-severe">Severe</span>&thinsp;=&thinsp;strict, cross-contamination is a real risk.</p>
+				<p>Allergen list covers all <strong>US FDA Major 9</strong> (FALCPA 2004 + FASTER Act 2023: milk, eggs, fish, shellfish, tree nuts, peanuts, wheat, soy, sesame) and key <strong>Health Canada</strong> priority allergens including gluten sources.</p>
+				<p><a href="https://www.fda.gov/food/nutrition-food-labeling-and-critical-foods/food-allergies" target="_blank" rel="noopener">FDA Food Allergens</a> &nbsp;·&nbsp; <a href="https://www.canada.ca/en/health-canada/services/food-nutrition/food-safety/food-allergies-intolerances/food-allergies.html" target="_blank" rel="noopener">Health Canada</a></p>
+			</div>
+			<?php endif; // isOwnProfile (modal) ?>
 
 			<!-- About Tab -->
 				<?php if ($_showAboutTab): ?>
@@ -1742,6 +2311,74 @@ html[data-theme="dark"] .pn-cms-line strong { color: var(--ork-text-muted); }
 							<?php endif; ?>
 							<?php endif; // $_hasBeltline ?>
 							<?php
+								// Feast Preferences sidebar card (opt-in via Show My Feast Preferences).
+								// Only rendered when the toggle is on AND the player has meaningful data.
+								// NoRestrictions=1 counts as meaningful — "I have none" is intentional.
+								$_showFeastPrefs = $isLegend ? 0 : (int)($Player['ShowFeastPrefs'] ?? 0);
+								$_fp = $FeastPrefs ?? null;
+								if ($_showFeastPrefs && is_array($_fp)) {
+									$_fpDiets = array_filter([
+										'Vegetarian' => (int)($_fp['DietVegetarian'] ?? 0),
+										'Vegan'      => (int)($_fp['DietVegan'] ?? 0),
+										'Halal'      => (int)($_fp['DietHalal'] ?? 0),
+										'Kosher'     => (int)($_fp['DietKosher'] ?? 0),
+										'Keto'       => (int)($_fp['DietKeto'] ?? 0),
+										'Paleo'      => (int)($_fp['DietPaleo'] ?? 0),
+									]);
+									$_fpRestricts = array_filter([
+										'Dairy'     => (int)($_fp['RestrictDairy'] ?? 0),
+										'Eggs'      => (int)($_fp['RestrictEggs'] ?? 0),
+										'Fish'      => (int)($_fp['RestrictFish'] ?? 0),
+										'Honey'     => (int)($_fp['RestrictHoney'] ?? 0),
+										'Poultry'   => (int)($_fp['RestrictPoultry'] ?? 0),
+										'Beef'      => (int)($_fp['RestrictBeef'] ?? 0),
+										'Pork'      => (int)($_fp['RestrictPork'] ?? 0),
+										'Shellfish' => (int)($_fp['RestrictShellfish'] ?? 0),
+									]);
+									$_fpAllergenLabels = [
+										'Milk','Eggs','Fish','Shellfish','Treenuts','Peanuts','Wheat','Soy',
+										'Sesame','Garlic','Gluten','Onion','Mushroom','Corn','Coconut','Cocoa','Nightshades',
+									];
+									$_fpAllergens = [];
+									foreach ($_fpAllergenLabels as $_al) {
+										$_v = (int)($_fp['Allergen' . $_al] ?? 0);
+										if ($_v > 0) $_fpAllergens[$_al] = $_v; // 1=Mild, 2=Severe
+									}
+									$_fpHasAny = (int)($_fp['NoRestrictions'] ?? 0) === 1
+										|| !empty($_fpDiets) || !empty($_fpRestricts) || !empty($_fpAllergens);
+							?>
+							<?php if ($_fpHasAny): ?>
+							<div class="pn-belt-card">
+								<div class="pn-belt-card-title"><i class="fas fa-utensils"></i> <?= $isOwnProfile ? 'My' : htmlspecialchars($Player['Persona'] ?? 'Their') . "'s" ?> Feast Preferences</div>
+								<?php if ((int)$_fp['NoRestrictions'] === 1): ?>
+									<div class="pn-belt-row" style="justify-content:flex-start;color:var(--ork-text-secondary,#4a5568);font-style:italic">No dietary restrictions.</div>
+								<?php else: ?>
+									<?php if (!empty($_fpDiets)): ?>
+									<div class="pn-belt-group">Diet</div>
+									<div class="pn-belt-row" style="justify-content:flex-start;flex-wrap:wrap;gap:6px;color:var(--ork-text-secondary,#4a5568)">
+										<?= htmlspecialchars(implode(', ', array_keys($_fpDiets))) ?>
+									</div>
+									<?php endif; ?>
+									<?php if (!empty($_fpRestricts)): ?>
+									<div class="pn-belt-group">Won't eat</div>
+									<div class="pn-belt-row" style="justify-content:flex-start;flex-wrap:wrap;gap:6px;color:var(--ork-text-secondary,#4a5568)">
+										<?= htmlspecialchars(implode(', ', array_keys($_fpRestricts))) ?>
+									</div>
+									<?php endif; ?>
+									<?php if (!empty($_fpAllergens)): ?>
+									<div class="pn-belt-group">Allergens</div>
+									<?php foreach ($_fpAllergens as $_al => $_sev): ?>
+									<div class="pn-belt-row" style="justify-content:flex-start">
+										<span class="pn-belt-name" style="font-weight:500"><?= htmlspecialchars($_al) ?></span>
+										<span class="pn-belt-title" style="color:<?= $_sev === 2 ? '#e53e3e' : '#dd6b20' ?>;font-weight:600"><?= $_sev === 2 ? 'Severe' : 'Mild' ?></span>
+									</div>
+									<?php endforeach; ?>
+									<?php endif; ?>
+								<?php endif; ?>
+							</div>
+							<?php endif; ?>
+							<?php } // _showFeastPrefs ?>
+							<?php
 								// Compact view skeleton — always emit when in compact mode so
 								// JS can inject level6 items even when zero server-side ones exist.
 								$_renderCompact = $_msCompact && (!empty($_visibleMilestones)
@@ -1765,7 +2402,8 @@ html[data-theme="dark"] .pn-cms-line strong { color: var(--ork-text-muted); }
 				<?php endif; ?>
 
 				<!-- Awards Tab -->
-			<div class="pn-tab-panel" id="pn-tab-awards"<?= ($isOwnProfile || $_aboutIsDefault) ? ' style="display:none"' : '' ?>>
+			<div class="pn-tab-panel" id="pn-tab-awards"<?= $_awardsIsDefault ? '' : ' style="display:none"' ?>>
+				<?php $pnPlannedCourtsCard(); ?>
 				<?php
 					$awardsList = is_array($Details['Awards']) ? $Details['Awards'] : array();
 				?>
@@ -1778,15 +2416,27 @@ html[data-theme="dark"] .pn-cms-line strong { color: var(--ork-text-muted); }
 					<i class="fas fa-history"></i> Reconcile Historical Awards
 				</a>
 				<?php endif; ?>
-				<?php if (!empty($awardsList)): ?>
+				<?php if (!empty($awardsList) && $canEditAwards): ?>
 				<button class="pn-btn pn-btn-sm btn-danger-confirm" style="margin-left:8px" onclick="pnOpenRevokeAllModal()"><i class="fas fa-ban"></i> Revoke All</button>
 				<?php endif; ?>
+				<?php if ($isOwnProfile): ?>
+				<?php /* An officer on their own profile takes this branch, not the one below,
+				          so the self-service link has to be offered here as well. */ ?>
+				<a href="<?= UIR ?>Scrollery/mine" class="pn-btn pn-btn-sm" style="margin-left:8px">
+					<i class="fas fa-scroll"></i> Print My Scrolls
+				</a>
+				<?php endif; ?>
 				</div>
-				<?php elseif ($isOwnProfile && $hasHistoricalTip): ?>
+				<?php elseif ($isOwnProfile): ?>
 				<div class="pn-tab-toolbar">
+					<?php if ($hasHistoricalTip): ?>
 					<a href="<?= UIR ?>Player/reconcile/<?= (int)$Player['MundaneId'] ?>"
 					   class="pn-btn pn-btn-sm" style="background:#2b6cb0;color:#fff">
 						<i class="fas fa-history"></i> View Historical Awards
+					</a>
+					<?php endif; ?>
+					<a href="<?= UIR ?>Scrollery/mine" class="pn-btn pn-btn-sm">
+						<i class="fas fa-scroll"></i> Print My Scrolls
 					</a>
 				</div>
 				<?php endif; ?>
@@ -1798,116 +2448,21 @@ html[data-theme="dark"] .pn-cms-line strong { color: var(--ork-text-muted); }
 						}
 					}
 
-					// Build ladder progress: AwardId -> {Name, Short, MaxRank, HasMaster}
-					// Static map: Order award_id => Master award_id(s)
-					$pnOrderToMaster = [
-						21  => [1],       // Order of the Rose      → Master Rose
-						22  => [2],       // Order of the Smith      → Master Smith
-						23  => [3],       // Order of the Lion       → Master Lion
-						24  => [4],       // Order of the Owl        → Master Owl
-						25  => [5],       // Order of the Dragon     → Master Dragon
-						26  => [6],       // Order of the Garber     → Master Garber
-						27  => [12],      // Order of the Warrior    → Warlord
-						28  => [7],       // Order of the Jovius     → Master Jovius
-						29  => [9],       // Order of the Mask       → Master Mask
-						30  => [8],       // Order of the Zodiac     → Master Zodiac
-						32  => [10],      // Order of the Hydra      → Master Hydra
-						33  => [11],      // Order of the Griffin    → Master Griffin
-						239 => [240],     // Order of the Crown      → Master Crown
-						243 => [244],     // Order of Battle         → Battlemaster
-					];
-					$pnOrderNames = [
-						21  => ['Order of the Rose',    'Rose'],
-						22  => ['Order of the Smith',   'Smith'],
-						23  => ['Order of the Lion',    'Lion'],
-						24  => ['Order of the Owl',     'Owl'],
-						25  => ['Order of the Dragon',  'Dragon'],
-						26  => ['Order of the Garber',  'Garber'],
-						27  => ['Order of the Warrior', 'Warrior'],
-						28  => ['Order of the Jovius',  'Jovius'],
-						29  => ['Order of the Mask',    'Mask'],
-						30  => ['Order of the Zodiac',  'Zodiac'],
-						32  => ['Order of the Hydra',   'Hydra'],
-						33  => ['Order of the Griffin', 'Griffin'],
-						239 => ['Order of the Crown',   'Crown'],
-						243 => ['Order of Battle',      'Battle'],
-					];
-					// Index all award_ids the player holds (including titles)
-					$pnHeldAwardIds = [];
-					foreach ($awardsList as $a) {
-						$aid = (int)$a['AwardId'];
-						if ($aid > 0) $pnHeldAwardIds[$aid] = true;
+					// Ladder progress tiles from domain (Player::GetLadderProgress via controller)
+					if (!isset($LadderProgress) || !is_array($LadderProgress)) {
+						$LadderProgress = [];
 					}
-					$pnLadderProgress = [];
-					foreach ($awardsList as $a) {
-						if ((int)$a['IsLadder'] !== 1) continue;
-						$aid  = (int)$a['AwardId'];
-						$rank = (int)$a['Rank'];
-						if ($aid <= 0 || $aid === 31) continue; // 31 = Walker of the Middle
-						$displayName = trimlen($a['CustomAwardName']) > 0 ? $a['CustomAwardName']
-							: (trimlen($a['KingdomAwardName']) > 0 ? $a['KingdomAwardName'] : $a['Name']);
-						// Strip "Order of the " / "Order of " prefix to save space
-						$shortName = preg_replace('/^Order of (the )?/i', '', $displayName);
-						// Check if player holds the corresponding Master title
-						$hasMaster = false;
-						if (isset($pnOrderToMaster[$aid])) {
-							foreach ($pnOrderToMaster[$aid] as $masterId) {
-								if (isset($pnHeldAwardIds[$masterId])) { $hasMaster = true; break; }
-							}
-						}
-						// Dedup key is rank only — two awards at the same rank from different
-						// parks or dates are still the same rank, not two separate levels.
-						$rankKey = $rank;
-						if (!isset($pnLadderProgress[$aid])) {
-							$pnLadderProgress[$aid] = ['Name' => $displayName, 'Short' => $shortName, 'Rank' => $rank,
-								'RankSet' => $rank > 0 ? [$rankKey => true] : [], 'UnrankedCount' => $rank === 0 ? 1 : 0, 'HasMaster' => $hasMaster];
-						} else {
-							if ($rank > $pnLadderProgress[$aid]['Rank']) {
-								$pnLadderProgress[$aid]['Rank'] = $rank;
-							}
-							if ($rank > 0) {
-								$pnLadderProgress[$aid]['RankSet'][$rankKey] = true;
-							} else {
-								$pnLadderProgress[$aid]['UnrankedCount']++;
-							}
-						}
-					}
-					// Use max(highest_rank, effective_count) to account for unreconciled historical awards.
-					// Effective count = distinct ranked entries + unranked entries (deduplicates duplicate ranks).
-					// Cap at maxRank per award (10 for most, 12 for Zodiac)
-					// Mark as approximate when effective count exceeds highest actual rank
-					foreach ($pnLadderProgress as $_lpAid => &$lp) {
-						$_lpMax = ($_lpAid === 30) ? 12 : 10;
-						$_effectiveCount = count($lp['RankSet']) + $lp['UnrankedCount'];
-						// Suppress the "approximate" marker when the player already holds the
-						// corresponding Master title — the M badge is the authoritative signal,
-						// no need to second-guess the breakdown that got them there.
-						$lp['Approx'] = ($_effectiveCount > $lp['Rank']) && empty($lp['HasMaster']);
-						$lp['Rank'] = min($_lpMax, max($lp['Rank'], $_effectiveCount));
-					}
-					unset($lp);
-					// Add a complete tile for any masterhood held with no corresponding ladder progress
-					foreach ($pnOrderToMaster as $orderId => $masterIds) {
-						if (isset($pnLadderProgress[$orderId])) continue;
-						$hasMaster = false;
-						foreach ($masterIds as $masterId) {
-							if (isset($pnHeldAwardIds[$masterId])) { $hasMaster = true; break; }
-						}
-						if (!$hasMaster) continue;
-						$maxRank = ($orderId === 30) ? 12 : 10;
-						$name  = $pnOrderNames[$orderId][0] ?? 'Unknown Order';
-						$short = $pnOrderNames[$orderId][1] ?? $name;
-						$pnLadderProgress[$orderId] = ['Name' => $name, 'Short' => $short, 'Rank' => $maxRank, 'Count' => 0, 'HasMaster' => true, 'Approx' => false];
-					}
-					uasort($pnLadderProgress, function($a, $b) { return strcmp($a['Name'], $b['Name']); });
 				?>
-				<?php if (!empty($pnLadderProgress)): ?>
+				<?php if (!empty($LadderProgress)): ?>
 					<div style="display:flex;align-items:flex-start;gap:8px;margin-bottom:16px;">
 						<div class="pn-ladder-grid" style="flex:1;min-width:0;margin-bottom:0">
-							<?php foreach ($pnLadderProgress as $aid => $lp): ?>
-								<?php $maxRank = ($aid === 30) ? 12 : 10; ?>
+							<?php foreach ($LadderProgress as $lp): ?>
+								<?php $maxRank = (int)($lp['MaxRank'] ?? 10); ?>
 								<?php $pct = min(100, round($lp['Rank'] / $maxRank * 100)); ?>
-								<div class="pn-ladder-item" title="<?= htmlspecialchars($lp['Name'] . ($lp['Approx'] ? ' (level approximated from historical data)' : '')) ?>" data-ladname="<?= htmlspecialchars($lp['Name']) ?>" style="cursor:pointer">
+								<div class="pn-ladder-item" role="button" tabindex="0" aria-pressed="false" aria-controls="pn-awards-table"
+								     title="<?= htmlspecialchars($lp['Name'] . ($lp['Approx'] ? ' (level approximated from historical data)' : '')) ?>"
+								     data-ladname="<?= htmlspecialchars($lp['Name']) ?>"
+								     data-awards-ids="<?= htmlspecialchars(implode(',', array_map('intval', $lp['AwardsIds'] ?? []))) ?>">
 									<div class="pn-ladder-header">
 										<span class="pn-ladder-name"><?= htmlspecialchars($lp['Short']) ?></span>
 										<span style="display:flex;align-items:center;gap:4px;flex-shrink:0">
@@ -1935,26 +2490,11 @@ html[data-theme="dark"] .pn-cms-line strong { color: var(--ork-text-muted); }
 				<?php if (count($filteredAwards) === 0): ?>
 					<div class="pn-empty">No awards recorded</div>
 				<?php else: ?>
-				<div class="pn-table-toolbar">
-					<?php if (count($filteredAwards) > 10): ?>
-					<div class="pn-pagesize-bar" style="margin-bottom:0">
-						<label for="pn-awards-pagesize">Show</label>
-						<select id="pn-awards-pagesize" class="pn-pagesize-select" onchange="pnSetPageSize('pn-awards-table', this.value)">
-							<option value="10">10</option>
-							<option value="25">25</option>
-							<option value="50">50</option>
-							<option value="100">100</option>
-							<option value="all">All</option>
-						</select>
-						<span>per page</span>
-					</div>
-					<?php endif; ?>
-					<div class="pn-award-search-bar" style="margin-bottom:0">
-						<i class="fas fa-search pn-award-search-icon"></i>
-						<input type="text" id="pn-award-search" placeholder="Search awards…" class="pn-award-search-input" autocomplete="off" oninput="pnAwardSearch(this.value)" />
-					</div>
+				<div class="pn-award-filter" id="pn-award-filter" hidden>
+					<span>Showing <strong class="pn-award-filter-name"></strong></span>
+					<button type="button" class="pn-award-filter-clear" aria-label="Show all awards"><i class="fas fa-times"></i> Show all</button>
 				</div>
-				<table class="pn-table pn-sortable" id="pn-awards-table">
+				<table class="pn-table display" id="pn-awards-table">
 					<thead>
 						<tr>
 							<th data-sorttype="text">Award</th>
@@ -1964,12 +2504,12 @@ html[data-theme="dark"] .pn-cms-line strong { color: var(--ork-text-muted); }
 							<th data-sorttype="text">Given At</th>
 							<th data-sorttype="text">Note</th>
 							<th data-sorttype="text">Entered By</th>
-							<?php if ($canManageAwards): ?><th style="width:52px;min-width:52px"></th><?php endif; ?>
+							<th class="pn-nosort" style="width:52px;min-width:52px" aria-label="Actions"></th>
 						</tr>
 					</thead>
 					<tbody>
 						<?php foreach ($filteredAwards as $detail): ?>
-							<tr>
+							<tr data-awards-id="<?= (int)$detail['AwardsId'] ?>">
 								<td class="pn-col-nowrap">
 									<?php $displayName = trimlen($detail['CustomAwardName']) > 0 ? $detail['CustomAwardName'] : $detail['KingdomAwardName']; ?>
 									<?= htmlspecialchars($displayName) ?>
@@ -1982,8 +2522,10 @@ html[data-theme="dark"] .pn-cms-line strong { color: var(--ork-text-muted); }
 								<td><?php if (valid_id($detail['EventId'])) echo $detail['EventName']; elseif (trimlen($detail['ParkName']) > 0) echo $detail['ParkName'] . (trimlen($detail['KingdomName']) > 0 ? ', ' . $detail['KingdomName'] : ''); else echo $detail['KingdomName']; ?></td>
 								<td><?= $detail['Note'] ?></td>
 								<td><a href="<?= UIR ?>Player/profile/<?= $detail['EnteredById'] ?>"><?= $detail['EnteredBy'] ?></a></td>
-								<?php if ($canManageAwards): ?>
 								<td class="pn-award-actions-cell">
+									<?php /* Edit/Delete/Revoke also need $canEditAwards (off on a Legend); the
+									          column itself stays for everyone, for the scroll and details buttons. */ ?>
+									<?php if ($canManageAwards && $canEditAwards): ?>
 									<?php $awardData = json_encode([
 										'AwardsId'      => (int)$detail['AwardsId'],
 										'displayName'   => ($detail['CustomAwardName'] !== '' ? $detail['CustomAwardName'] : $detail['KingdomAwardName']),
@@ -2010,26 +2552,65 @@ html[data-theme="dark"] .pn-cms-line strong { color: var(--ork-text-muted); }
 									<button class="pn-award-action-btn pn-award-edit-btn"
 									        data-awards-id="<?= (int)$detail['AwardsId'] ?>"
 									        data-award="<?= htmlspecialchars($awardData, ENT_QUOTES) ?>"
-									        title="Edit award"><i class="fas fa-pencil-alt"></i></button>
+									        data-tip="Edit award"><i class="fas fa-pencil-alt"></i></button>
 									<button class="pn-award-action-btn pn-award-del-btn"
 									        data-awards-id="<?= (int)$detail['AwardsId'] ?>"
-									        title="Delete award"><i class="fas fa-trash"></i></button>
+									        data-tip="Delete award"><i class="fas fa-trash"></i></button>
 									<button class="pn-award-action-btn pn-award-revoke-btn"
 									        data-awards-id="<?= (int)$detail['AwardsId'] ?>"
 									        data-award="<?= htmlspecialchars($awardData, ENT_QUOTES) ?>"
-									        title="Revoke award"><i class="fas fa-ban"></i></button>
+									        data-tip="Revoke award"><i class="fas fa-ban"></i></button>
+									<?php endif; ?>
+									<?php /* Scrollery: only where scroll artwork exists — no dead buttons.
+									          Deliberately OUTSIDE $canManageAwards: CanPrintScroll is viewer-aware —
+									          controller.Player.php runs every row through
+									          Model_Scrollery::flag_viewer_printable_awards(), the render route's own
+									          gate (where GIVEN, not the recipient's home park; the recipient always;
+									          anonymous never) — so whoever sees a button can open the scroll.
+
+									          Revoked rows are covered by this same flag — Model_Player folds
+									          ork_awards.revoked into CanPrintScroll — so there is deliberately no
+									          second revoked test here. It matters on this table specifically: the
+									          Revoked Awards table below keys on stripped_from, and the 59 revocations
+									          that left mundane_id intact appear HERE, among the live grants. */ ?>
+									<?php if (!empty($detail['CanPrintScroll'])): ?>
+									<?php /* View first, Print second: "View" opens the same scroll WITHOUT
+									          print=1, so it can be checked before the OS print dialog opens.
+									          Print stays one click — a single sheet does not justify an extra one. */ ?>
+									<a class="pn-award-action-btn pn-award-view-btn"
+									   href="<?= UIR ?>Scrollery/render&awards=<?= (int)$detail['AwardsId'] ?>"
+									   target="_blank" rel="noopener"
+									   data-tip="View scroll"><i class="fas fa-eye"></i></a>
+									<a class="pn-award-action-btn pn-award-print-btn"
+									   href="<?= UIR ?>Scrollery/render&awards=<?= (int)$detail['AwardsId'] ?>&print=1"
+									   target="_blank" rel="noopener"
+									   data-tip="Print scroll"><i class="fas fa-print"></i></a>
+									<?php /* Customize: the composer, prefilled from this award, for the custom
+									          border, ribbon and arms only it offers. Stamped by
+									          Model_Scrollery::flag_viewer_customizable_awards() only where the
+									          viewer may also issue for the giving body. */ ?>
+									<?php if (!empty($detail['ScrollCustomizeUrl'])): ?>
+									<a class="pn-award-action-btn pn-award-customize-btn"
+									   href="<?= UIR . htmlspecialchars((string)$detail['ScrollCustomizeUrl'], ENT_QUOTES) ?>"
+									   target="_blank" rel="noopener"
+									   aria-label="Customize this scroll"
+									   data-tip="Customize this scroll"><i class="fas fa-wand-magic-sparkles"></i></a>
+									<?php endif; ?>
+									<?php endif; ?>
+									<button type="button" class="pn-award-action-btn pn-award-info-btn"
+									        data-awards-id="<?= (int)$detail['AwardsId'] ?>"
+									        data-award-name="<?= htmlspecialchars($displayName, ENT_QUOTES) ?>"
+									        aria-label="Award details" data-tip="Award details"><i class="fas fa-info-circle"></i></button>
 								</td>
-								<?php endif; ?>
 							</tr>
 						<?php endforeach; ?>
 					</tbody>
 				</table>
-				<div id="pn-award-search-empty" class="pn-empty" style="display:none">No awards match your search</div>
-				<?php endif; ?>
+								<?php endif; ?>
 				<?php if ($canManageAwards && !empty($RevokedAwards)): ?>
 				<div class="pn-revoked-section">
 					<h4 class="pn-revoked-heading"><i class="fas fa-ban"></i> Revoked Awards</h4>
-					<table class="pn-table pn-sortable" id="pn-revoked-awards-table">
+					<table class="pn-table display" id="pn-revoked-awards-table">
 						<thead>
 							<tr>
 								<th data-sorttype="text">Award</th>
@@ -2038,7 +2619,7 @@ html[data-theme="dark"] .pn-cms-line strong { color: var(--ork-text-muted); }
 								<th data-sorttype="date">Revoked On</th>
 								<th data-sorttype="text">Revoked By</th>
 								<th data-sorttype="text">Reason</th>
-								<th class="pn-nosort"></th>
+								<?php if ($canEditAwards): ?><th class="pn-nosort"></th><?php endif; ?>
 							</tr>
 						</thead>
 						<tbody>
@@ -2050,9 +2631,11 @@ html[data-theme="dark"] .pn-cms-line strong { color: var(--ork-text-muted); }
 								<td class="pn-col-nowrap"><?= ($rev['RevokedAt'] && $rev['RevokedAt'] !== '0000-00-00') ? $rev['RevokedAt'] : '' ?></td>
 								<td class="pn-col-nowrap"><?= htmlspecialchars($rev['RevokedBy'] ?? '') ?></td>
 								<td><?= htmlspecialchars($rev['Revocation'] ?? '') ?></td>
+								<?php if ($canEditAwards): ?>
 								<td class="pn-col-nowrap">
 									<button class="pn-btn pn-btn-sm pn-reactivate-btn" data-awards-id="<?= (int)$rev['AwardsId'] ?>" title="Reactivate this award"><i class="fas fa-undo"></i> Reactivate</button>
 								</td>
+								<?php endif; ?>
 							</tr>
 							<?php endforeach; ?>
 						</tbody>
@@ -2077,19 +2660,7 @@ html[data-theme="dark"] .pn-cms-line strong { color: var(--ork-text-muted); }
 					}
 				?>
 				<?php if (count($filteredTitles) > 0): ?>
-					<?php if (count($filteredTitles) > 10): ?>
-					<div class="pn-pagesize-bar">
-						<label for="pn-titles-pagesize">Show</label>
-						<select id="pn-titles-pagesize" class="pn-pagesize-select" onchange="pnSetPageSize('pn-titles-table', this.value)">
-							<option value="10">10</option>
-							<option value="25">25</option>
-							<option value="50">50</option>
-							<option value="100">100</option>
-						</select>
-						<span>per page</span>
-					</div>
-					<?php endif; ?>
-					<table class="pn-table pn-sortable" id="pn-titles-table">
+					<table class="pn-table display" id="pn-titles-table">
 						<thead>
 							<tr>
 								<th data-sorttype="text">Title</th>
@@ -2099,7 +2670,7 @@ html[data-theme="dark"] .pn-cms-line strong { color: var(--ork-text-muted); }
 								<th data-sorttype="text">Given At</th>
 								<th data-sorttype="text">Note</th>
 								<th data-sorttype="text">Entered By</th>
-								<?php if ($canManageAwards): ?><th style="width:52px;min-width:52px"></th><?php endif; ?>
+								<th class="pn-nosort" style="width:52px;min-width:52px" aria-label="Actions"></th>
 							</tr>
 						</thead>
 						<tbody>
@@ -2144,8 +2715,8 @@ html[data-theme="dark"] .pn-cms-line strong { color: var(--ork-text-muted); }
 									</td>
 									<td><?= $detail['Note'] ?></td>
 									<td><a href="<?= UIR ?>Player/profile/<?= $detail['EnteredById'] ?>"><?= $detail['EnteredBy'] ?></a></td>
-									<?php if ($canManageAwards): ?>
 									<td class="pn-award-actions-cell">
+										<?php if ($canManageAwards && $canEditAwards): ?>
 										<?php $titleData = json_encode([
 											'AwardsId'       => (int)$detail['AwardsId'],
 											'displayName'    => ($detail['CustomAwardName'] !== '' ? $detail['CustomAwardName'] : $detail['KingdomAwardName']),
@@ -2173,16 +2744,49 @@ html[data-theme="dark"] .pn-cms-line strong { color: var(--ork-text-muted); }
 										<button class="pn-award-action-btn pn-award-edit-btn"
 										        data-awards-id="<?= (int)$detail['AwardsId'] ?>"
 										        data-award="<?= htmlspecialchars($titleData, ENT_QUOTES) ?>"
-										        title="Edit title"><i class="fas fa-pencil-alt"></i></button>
+										        data-tip="Edit title"><i class="fas fa-pencil-alt"></i></button>
 										<button class="pn-award-action-btn pn-award-del-btn"
 										        data-awards-id="<?= (int)$detail['AwardsId'] ?>"
-										        title="Delete title"><i class="fas fa-trash"></i></button>
+										        data-tip="Delete title"><i class="fas fa-trash"></i></button>
 										<button class="pn-award-action-btn pn-award-revoke-btn"
 										        data-awards-id="<?= (int)$detail['AwardsId'] ?>"
 										        data-award="<?= htmlspecialchars($titleData, ENT_QUOTES) ?>"
-										        title="Revoke title"><i class="fas fa-ban"></i></button>
+										        data-tip="Revoke title"><i class="fas fa-ban"></i></button>
+										<?php endif; ?>
+										<?php /* Model_Player stamps CanPrintScroll on EVERY award row, titles included,
+										          and this cell was the only one of the two that never rendered the offer.
+										          Outside $canManageAwards for the same reason as the Awards cell (the
+										          flag is already narrowed to this viewer's print permission).
+										          Gated on the same flag as the Awards cell so the pending Scrollery scope
+										          exclusion (knighthoods, masterhoods, paragons, associate titles, noble
+										          titles above Lord) turns these off automatically, with no second
+										          predicate here — that includes revoked, which Model_Player already
+										          folds into the flag. Enough survives the exclusion for the button to
+										          earn its place: Lord (1,841 live grants), Lady (957), Weaponmaster
+										          (338), Dragonmaster (282), Defender (235) and Custom Title (207).
+										          Officer positions were already out via Scroll::IsOfficerPosition(). */ ?>
+										<?php if (!empty($detail['CanPrintScroll'])): ?>
+										<a class="pn-award-action-btn pn-award-view-btn"
+										   href="<?= UIR ?>Scrollery/render&awards=<?= (int)$detail['AwardsId'] ?>"
+										   target="_blank" rel="noopener"
+										   data-tip="View scroll"><i class="fas fa-eye"></i></a>
+										<a class="pn-award-action-btn pn-award-print-btn"
+										   href="<?= UIR ?>Scrollery/render&awards=<?= (int)$detail['AwardsId'] ?>&print=1"
+										   target="_blank" rel="noopener"
+										   data-tip="Print scroll"><i class="fas fa-print"></i></a>
+										<?php if (!empty($detail['ScrollCustomizeUrl'])): ?>
+										<a class="pn-award-action-btn pn-award-customize-btn"
+										   href="<?= UIR . htmlspecialchars((string)$detail['ScrollCustomizeUrl'], ENT_QUOTES) ?>"
+										   target="_blank" rel="noopener"
+										   aria-label="Customize this scroll"
+										   data-tip="Customize this scroll"><i class="fas fa-wand-magic-sparkles"></i></a>
+										<?php endif; ?>
+										<?php endif; ?>
+										<button type="button" class="pn-award-action-btn pn-award-info-btn"
+										        data-awards-id="<?= (int)$detail['AwardsId'] ?>"
+										        data-award-name="<?= htmlspecialchars($displayName, ENT_QUOTES) ?>"
+										        aria-label="Title details" data-tip="Title details"><i class="fas fa-info-circle"></i></button>
 									</td>
-									<?php endif; ?>
 								</tr>
 							<?php endforeach; ?>
 						</tbody>
@@ -2193,7 +2797,7 @@ html[data-theme="dark"] .pn-cms-line strong { color: var(--ork-text-muted); }
 				<?php if ($canManageAwards && !empty($RevokedTitles)): ?>
 				<div class="pn-revoked-section">
 					<h4 class="pn-revoked-heading"><i class="fas fa-ban"></i> Revoked Titles</h4>
-					<table class="pn-table pn-sortable" id="pn-revoked-titles-table">
+					<table class="pn-table display" id="pn-revoked-titles-table">
 						<thead>
 							<tr>
 								<th data-sorttype="text">Title</th>
@@ -2202,7 +2806,7 @@ html[data-theme="dark"] .pn-cms-line strong { color: var(--ork-text-muted); }
 								<th data-sorttype="date">Revoked On</th>
 								<th data-sorttype="text">Revoked By</th>
 								<th data-sorttype="text">Reason</th>
-								<th class="pn-nosort"></th>
+								<?php if ($canEditAwards): ?><th class="pn-nosort"></th><?php endif; ?>
 							</tr>
 						</thead>
 						<tbody>
@@ -2214,9 +2818,11 @@ html[data-theme="dark"] .pn-cms-line strong { color: var(--ork-text-muted); }
 								<td class="pn-col-nowrap"><?= ($rev['RevokedAt'] && $rev['RevokedAt'] !== '0000-00-00') ? $rev['RevokedAt'] : '' ?></td>
 								<td class="pn-col-nowrap"><?= htmlspecialchars($rev['RevokedBy'] ?? '') ?></td>
 								<td><?= htmlspecialchars($rev['Revocation'] ?? '') ?></td>
+								<?php if ($canEditAwards): ?>
 								<td class="pn-col-nowrap">
 									<button class="pn-btn pn-btn-sm pn-reactivate-btn" data-awards-id="<?= (int)$rev['AwardsId'] ?>" title="Reactivate this title"><i class="fas fa-undo"></i> Reactivate</button>
 								</td>
+								<?php endif; ?>
 							</tr>
 							<?php endforeach; ?>
 						</tbody>
@@ -2227,7 +2833,7 @@ html[data-theme="dark"] .pn-cms-line strong { color: var(--ork-text-muted); }
 
 			<!-- Attendance Tab (populated by attendance AJAX) -->
 			<div class="pn-tab-panel" id="pn-tab-attendance" style="display:none">
-				<?php if ($canEditAdmin): ?>
+				<?php if ($canEditAdmin && !$isLegend): ?>
 				<div style="display:flex;justify-content:flex-end;margin-bottom:12px">
 					<button class="pn-btn pn-btn-primary" onclick="pnOpenPlayerAttModal()"><i class="fas fa-plus"></i> Add Attendance</button>
 				</div>
@@ -2238,12 +2844,54 @@ html[data-theme="dark"] .pn-cms-line strong { color: var(--ork-text-muted); }
 
 			<!-- Recommendations Tab -->
 			<?php if ($_showRecs): ?><div class="pn-tab-panel" id="pn-tab-recommendations" style="display:none">
+				<?php $pnPlannedCourtsCard(); ?>
 				<?php if ($this->__session->user_id): ?>
 				<div class="pn-tab-toolbar">
-					<button class="pn-btn pn-btn-primary pn-btn-sm" onclick="pnOpenModal()"><i class="fas fa-plus"></i> Recommend an Award</button>
+					<button class="pn-btn pn-btn-primary pn-btn-sm" onclick="pnOpenModal()"><i class="fas fa-plus"></i> <?= $isLegend ? 'Recommend Posthumous Award' : 'Recommend an Award' ?></button>
 				</div>
 				<?php endif; ?>
 				<div id="pn-recs-body"><div class="pn-empty"><i class="fas fa-spinner fa-spin"></i> Loading…</div></div>
+				<?php /* Closed-recs history: officers who may dismiss AND restore this
+				         player's recs (canManageAwards = park CREATE over the recipient's
+				         park, the PlayerAjax endpoint's rule). Never the recipient. */ ?>
+				<?php if (!empty($can_delete_recommendation) && !empty($canManageAwards) && !$isOwnProfile): ?>
+				<div class="pk-deleted-recs" id="pn-deleted-recs" data-loaded="0" data-csv-name="<?= htmlspecialchars(($Player['Persona'] ?? 'Player') . ' Granted and Dismissed Recommendations') ?>">
+					<button type="button" class="pk-deleted-recs-toggle" id="pn-deleted-recs-toggle" aria-expanded="false">
+						<span class="pk-deleted-recs-caret">&#9654;</span>
+						<span class="pk-deleted-recs-toggle-label">Show Granted &amp; Dismissed Recommendations</span>
+						<span class="pk-deleted-recs-count" id="pn-deleted-recs-count" style="display:none">0</span>
+					</button>
+					<div class="pk-deleted-recs-body" id="pn-deleted-recs-body" style="display:none">
+						<div class="pk-deleted-recs-loading" id="pn-deleted-recs-loading">Loading&hellip;</div>
+						<div class="pk-deleted-recs-empty" id="pn-deleted-recs-empty" style="display:none">No granted or dismissed recommendations yet.</div>
+						<div class="pk-deleted-recs-msg" role="alert" style="display:none"></div>
+						<div class="pk-closed-filter" role="group" aria-label="Show" style="display:none">
+							<button type="button" class="pk-closed-filter-btn pk-closed-filter-on" data-filter="all" aria-pressed="true">All <span class="pk-closed-filter-n" data-n="all"></span></button>
+							<button type="button" class="pk-closed-filter-btn" data-filter="granted" aria-pressed="false">Granted <span class="pk-closed-filter-n" data-n="granted"></span></button>
+							<button type="button" class="pk-closed-filter-btn" data-filter="dismissed" aria-pressed="false">Dismissed <span class="pk-closed-filter-n" data-n="dismissed"></span></button>
+						</div>
+						<div class="pk-deleted-recs-table-wrap" id="pn-deleted-recs-table-wrap" style="display:none">
+							<table class="pk-deleted-recs-table">
+								<thead>
+									<tr>
+										<th>Player</th>
+										<th>Award</th>
+										<th>Rank</th>
+										<th>Notes</th>
+										<th>Date Rec.</th>
+										<th>Recommended By</th>
+										<th>Status</th>
+										<th>Closed</th>
+										<th>Closed By</th>
+										<th class="no-export"></th>
+									</tr>
+								</thead>
+								<tbody id="pn-deleted-recs-tbody"></tbody>
+							</table>
+						</div>
+					</div>
+				</div>
+				<?php endif; ?>
 			</div><?php endif; ?>
 
 			<!-- Notes Tab -->
@@ -2269,16 +2917,15 @@ html[data-theme="dark"] .pn-cms-line strong { color: var(--ork-text-muted); }
 			<div class="pn-tab-panel" id="pn-tab-classes" style="display:none">
 				<?php
 					$classList = is_array($Details['Classes']) ? $Details['Classes'] : array();
-					// class_id → Paragon award_id
-					// $pnClassToParagon and $pnHeldAwardIds are pre-computed in the template preamble
+					// ClassParagonMap and $pnHeldAwardIds come from controller / preamble
 				?>
-				<?php if ($canManageAwards): ?>
+				<?php if ($canEditAwards): ?>
 				<div class="pn-tab-toolbar">
 					<button class="pn-btn pn-btn-sm pn-btn-secondary" onclick="pnOpenReconcileModal()"><i class="fas fa-sliders-h"></i> Edit Reconciliation</button>
 				</div>
 				<?php endif; ?>
 				<?php if (count($classList) > 0): ?>
-					<table class="pn-table" id="pn-classes-table">
+					<table class="pn-table display" id="pn-classes-table">
 						<thead>
 							<tr>
 								<th data-sorttype="text">Class</th>
@@ -2290,7 +2937,7 @@ html[data-theme="dark"] .pn-cms-line strong { color: var(--ork-text-muted); }
 							<?php foreach ($classList as $detail): ?>
 								<?php
 									$totalCredits = $detail['Credits'] + (isset($Player_index) ? $Player_index['Class_' . $detail['ClassId']] : $detail['Reconciled']);
-									$paragonAwardId = $pnClassToParagon[$detail['ClassId']] ?? null;
+									$paragonAwardId = $ClassParagonMap[$detail['ClassId']] ?? null;
 									$hasParagon = $paragonAwardId && isset($pnHeldAwardIds[$paragonAwardId]);
 								?>
 								<tr>
@@ -2298,6 +2945,10 @@ html[data-theme="dark"] .pn-cms-line strong { color: var(--ork-text-muted); }
 										<?= htmlspecialchars($detail['ClassName']) ?>
 										<?php if ($hasParagon): ?>
 											<span class="pn-paragon-badge" title="Paragon title earned"><i class="fas fa-crown"></i> Paragon</span>
+										<?php endif; ?>
+										<?php /* The Credits cell must stay a bare number: revised.js reads it with Number() to compute the level. */ ?>
+										<?php if ((float)($detail['BonusCredits'] ?? 0) > 0): ?>
+											<span class="pn-bonus-badge" title="Includes bonus credits — see Bonus Credits below"><i class="fas fa-star"></i> <?= rtrim(rtrim(number_format((float)$detail['BonusCredits'], 2, '.', ''), '0'), '.') ?> bonus</span>
 										<?php endif; ?>
 									</td>
 									<td class="pn-col-numeric pn-credits"><?= $totalCredits ?></td>
@@ -2308,6 +2959,61 @@ html[data-theme="dark"] .pn-cms-line strong { color: var(--ork-text-muted); }
 					</table>
 				<?php else: ?>
 					<div class="pn-empty">No class records</div>
+				<?php endif; ?>
+
+				<?php
+					// Bonus credits: class credits that are not attendance (class.BonusCredit.php).
+					// Each one says what it was for and who granted it. Live credits only; officers
+					// with authority over the player's park can remove one.
+					$pnBonus = is_array($BonusCredits ?? null) ? $BonusCredits : [];
+					$pnViewerId = (int)($ViewerId ?? 0);
+					// Whoever gave a credit may take it back, so the column shows if any row is theirs.
+					$pnMine = $pnViewerId > 0 ? array_filter($pnBonus, function ($b) use ($pnViewerId) { return (int)($b['GrantedBy'] ?? 0) === $pnViewerId; }) : [];
+					$pnCanRevokeBonus = (!empty($CanRevokeBonus) || count($pnMine) > 0) && empty($BonusRevokeBlocked);
+				?>
+				<?php if (count($pnBonus) > 0): ?>
+				<div class="pn-bonus-section" id="pn-bonus-section">
+					<h4 class="pn-bonus-heading"><i class="fas fa-star"></i> Bonus Credits</h4>
+					<p class="pn-bonus-hint">Credits granted for something other than attendance. They count toward class levels only, never as attendance.</p>
+					<?php // pn-table display: the shared DataTables setup (pnInitDataTable in revised.js) gives
+					      // it paging, sort, search and CSV export, like the award and attendance tables. ?>
+					<table class="pn-table display" id="pn-bonus-table">
+						<thead>
+							<tr>
+								<th data-sorttype="text">Category</th>
+								<th data-sorttype="text">From</th>
+								<th data-sorttype="text">Class</th>
+								<th data-sorttype="numeric" class="pn-col-numeric">Credits</th>
+								<th data-sorttype="date">Date</th>
+								<th data-sorttype="text">Granted by</th>
+								<?php if ($pnCanRevokeBonus): ?><th class="pn-nosort"></th><?php endif; ?>
+							</tr>
+						</thead>
+						<tbody>
+							<?php foreach ($pnBonus as $bc): ?>
+							<tr data-bonus-id="<?= (int)$bc['BonusCreditId'] ?>">
+								<td>
+									<?= htmlspecialchars($bc['CategoryName']) ?>
+									<?php if (!empty($bc['Note'])): ?><div class="pn-bonus-note"><?= htmlspecialchars($bc['Note']) ?></div><?php endif; ?>
+								</td>
+								<td class="pn-bonus-scope"><?= htmlspecialchars($bc['ScopeName']) ?></td>
+								<td class="pn-bonus-class" data-class-id="<?= (int)$bc['ClassId'] ?>"><?= htmlspecialchars($bc['ClassName']) ?></td>
+								<td class="pn-col-numeric pn-bonus-credits" data-credits="<?= rtrim(rtrim(number_format((float)$bc['Credits'], 2, '.', ''), '0'), '.') ?>"><?= rtrim(rtrim(number_format((float)$bc['Credits'], 2, '.', ''), '0'), '.') ?></td>
+								<td><?= htmlspecialchars($bc['Date']) ?></td>
+								<td><?= htmlspecialchars($bc['GrantedByPersona']) ?></td>
+								<?php if ($pnCanRevokeBonus): ?>
+								<td class="pn-col-numeric pn-bonus-actions">
+									<?php if (!empty($CanRevokeBonus) || (int)($bc['GrantedBy'] ?? 0) === $pnViewerId): ?>
+									<?php if (!empty($BonusEditable)): ?><button type="button" class="pn-bonus-edit" data-id="<?= (int)$bc['BonusCreditId'] ?>" title="Change the amount or class">Edit</button><?php endif; ?>
+									<button type="button" class="pn-bonus-revoke" data-id="<?= (int)$bc['BonusCreditId'] ?>" data-who="<?= htmlspecialchars($bc['CategoryName'], ENT_QUOTES) ?>">Remove</button>
+									<?php endif; ?>
+								</td>
+								<?php endif; ?>
+							</tr>
+							<?php endforeach; ?>
+						</tbody>
+					</table>
+				</div>
 				<?php endif; ?>
 			</div>
 
@@ -2405,7 +3111,7 @@ html[data-theme="dark"] .pn-cms-line strong { color: var(--ork-text-muted); }
 				<label for="pn-acct-persona">Persona <span class="required-indicator">*</span></label>
 				<input type="text" id="pn-acct-persona" name="Persona" value="<?= htmlspecialchars($Player['Persona']) ?>" />
 			</div>
-			<div class="pn-acct-field">
+			<div class="pn-acct-field"<?= $_lgHide ?>>
 				<label for="pn-acct-email">Email</label>
 				<input type="email" id="pn-acct-email" name="Email" value="<?= htmlspecialchars($Player['Email'] ?? '') ?>" />
 				<div id="pn-acct-email-warn" style="display:none;color:#e53e3e;font-size:0.82rem;margin-top:4px;">Double check the format of your email address.</div>
@@ -2416,11 +3122,12 @@ html[data-theme="dark"] .pn-cms-line strong { color: var(--ork-text-muted); }
 					<button type="button" class="esc-suggestion-dismiss" aria-label="Dismiss">&times;</button>
 				</div>
 			</div>
-			<div class="pn-acct-field">
+			<div class="pn-acct-field"<?= $_lgHide ?>>
 				<label for="pn-acct-username">Username <span class="required-indicator">*</span></label>
 				<input type="text" id="pn-acct-username" name="UserName" value="<?= htmlspecialchars($Player['UserName']) ?>" />
+					<div class="pn-acct-hint" id="pn-acct-username-status" style="display:none"></div>
 			</div>
-			<div class="pn-acct-two-col">
+			<div class="pn-acct-two-col"<?= $_lgHide ?>>
 				<div class="pn-acct-field">
 					<label for="pn-acct-password">New Password</label>
 					<input type="password" id="pn-acct-password" name="Password" autocomplete="new-password" />
@@ -2491,6 +3198,7 @@ html[data-theme="dark"] .pn-cms-line strong { color: var(--ork-text-muted); }
 			</div>
 
 			<!-- Preferences (own + admin) -->
+			<div<?= $_lgHide ?>>
 			<div class="pn-acct-section-title"><i class="fas fa-sliders-h" style="margin-right:5px"></i>Preferences</div>
 
 			<div class="pn-acct-field">
@@ -2508,12 +3216,13 @@ html[data-theme="dark"] .pn-cms-line strong { color: var(--ork-text-muted); }
 					<span class="pn-acct-help-tip" data-tip="When enabled, the ORK uses Lexend &mdash; a typeface designed to improve reading proficiency for people with reading difficulties such as Dyslexia &mdash; site-wide for your account." aria-label="Help">?</span>
 				</label>
 			</div>
+			</div>
 
 			<?php if ($canEditAdmin): ?>
 			<!-- Admin-only fields -->
 			<div class="pn-acct-section-title"><i class="fas fa-shield-alt" style="margin-right:5px"></i>Administrative</div>
 
-			<div class="pn-acct-two-col">
+			<div class="pn-acct-two-col"<?= $_lgHide ?>>
 				<div class="pn-acct-field">
 					<label>Status</label>
 					<div class="pn-acct-radio-group">
@@ -2538,7 +3247,12 @@ html[data-theme="dark"] .pn-cms-line strong { color: var(--ork-text-muted); }
 		</div>
 
 		<div class="pn-modal-footer">
-			<?php if ($canEditAdmin): ?><button class="pn-btn pn-btn-ghost" id="pn-acct-move-player-btn" style="margin-right:auto;color:#c53030;border-color:#feb2b2;"><i class="fas fa-arrows-alt"></i> Move Player</button><?php endif; ?>
+			<?php if ($canIssueRecovery || $canMovePlayer): ?>
+			<div class="pn-acct-footer-left">
+				<?php if ($canIssueRecovery): ?><button class="pn-btn pn-btn-ghost" id="pn-acct-recovery-btn"><i class="fas fa-qrcode"></i> Account Helper</button><?php endif; ?>
+				<?php if ($canMovePlayer): ?><button class="pn-btn pn-btn-ghost" id="pn-acct-move-player-btn" style="color:#c53030;border-color:#feb2b2;"><i class="fas fa-arrows-alt"></i> Move Player</button><?php endif; ?>
+			</div>
+			<?php endif; ?>
 			<button class="pn-btn pn-btn-secondary" id="pn-acct-cancel">Cancel</button>
 			<button class="pn-btn pn-btn-primary" id="pn-acct-save"><i class="fas fa-save"></i> Save Changes</button>
 		</div>
@@ -2550,7 +3264,7 @@ html[data-theme="dark"] .pn-cms-line strong { color: var(--ork-text-muted); }
      Add Dues Modal
      ============================================= -->
 <?php if ($canEditAdmin): ?>
-<div class="pn-overlay" id="pn-dues-overlay">
+<div class="pn-overlay" id="pn-dues-overlay"<?= $isLegend ? ' inert' : '' ?>>
 	<div class="pn-modal-box" style="width:560px;max-width:calc(100vw - 40px);">
 		<div class="pn-modal-header">
 			<h3 class="pn-modal-title"><i class="fas fa-receipt pn-modal-title-icon"></i>Add Dues Entry</h3>
@@ -2602,7 +3316,7 @@ html[data-theme="dark"] .pn-cms-line strong { color: var(--ork-text-muted); }
 <!-- =============================================
      Dues History Modal (read-only, logged-in users)
      ============================================= -->
-<?php if (isset($this->__session->user_id) && !$canEditAdmin): ?>
+<?php if (isset($this->__session->user_id) && !$canEditAdmin && !$isLegend): ?>
 <div class="pn-overlay" id="pn-dues-history-overlay">
 	<div class="pn-modal-box" style="width:560px;max-width:calc(100vw - 40px);">
 		<div class="pn-modal-header">
@@ -2623,7 +3337,31 @@ html[data-theme="dark"] .pn-cms-line strong { color: var(--ork-text-muted); }
      Qualifications Modal
      ============================================= -->
 <?php if ($canEditAdmin): ?>
-<div class="pn-overlay" id="pn-qual-overlay">
+<style>
+/* Dark mode renders the native date picker and its radios as light widgets on
+   the navy form; color-scheme is scoped to this modal rather than set globally. */
+html[data-theme="dark"] #pn-qual-overlay { color-scheme: dark; }
+html[data-theme="dark"] #pn-qual-overlay input[type="radio"],
+html[data-theme="dark"] #pn-qual-overlay input[type="date"] { accent-color: #63b3ed; }
+@media (max-width: 600px) {
+	/* Yes/No were 19px tall and 15px apart — the control that grants or revokes
+	   a qualification. Box them so each is a 44px target. */
+	#pn-qual-overlay .pn-acct-radio-group { flex-wrap: wrap; gap: 10px; }
+	#pn-qual-overlay .pn-acct-radio-group label {
+		min-height: 44px; padding: 0 12px; gap: 8px;
+		border: 1px solid var(--ork-border, #e2e8f0); border-radius: 6px;
+	}
+	#pn-qual-overlay .pn-btn { min-height: 44px; display: inline-flex; align-items: center; justify-content: center; }
+	/* Sole route to editing a qualification on a phone; it measured 17x14. Grow the
+	   hit area with a pseudo-element so the card heading's layout is untouched. */
+	.pn-qual-edit-btn { position: relative; }
+	.pn-qual-edit-btn::after {
+		content: ''; position: absolute; top: 50%; left: 50%;
+		transform: translate(-50%, -50%); width: 44px; height: 44px;
+	}
+}
+</style>
+<div class="pn-overlay" id="pn-qual-overlay"<?= $isLegend ? ' inert' : '' ?>>
 	<div class="pn-modal-box" style="width:480px;max-width:calc(100vw - 40px);">
 		<div class="pn-modal-header">
 			<h3 class="pn-modal-title"><i class="fas fa-certificate pn-modal-title-icon"></i>Edit Qualifications</h3>
@@ -2686,6 +3424,10 @@ html[data-theme="dark"] .pn-cms-line strong { color: var(--ork-text-muted); }
 	</div>
 </div>
 <?php endif; ?>
+
+<!-- Award Info Modal — the (i) button at the end of every Awards/Titles row (and the
+     granted rows of the closed-recs panel). Shared markup + script: _award_info_modal.tpl. -->
+<?php include __DIR__ . '/_award_info_modal.tpl'; ?>
 
 <!-- =============================================
      Add Award / Add Title Modal
@@ -2760,8 +3502,16 @@ html[data-theme="dark"] .pn-cms-line strong { color: var(--ork-text-muted); }
 
 			<!-- Rank Picker (only for ladder awards) -->
 			<div class="pn-acct-field" id="pn-award-rank-row" style="display:none">
-				<label>Rank <span id="pn-rank-hint" style="color:#a0aec0;font-weight:400;font-size:11px">— Select a rank of the award to recommend. Green ranks have already been awarded. You can suggest a rank higher than their next if you believe they have achieved it.</span></label>
-				<div class="pn-rank-pills-wrap" id="pn-rank-pills"></div>
+				<label><span id="pn-rank-label">Rank</span> <span id="pn-rank-hint" style="color:#a0aec0;font-weight:400;font-size:11px">— Select the rank that was given. Green ranks have already been awarded.</span></label>
+				<?php /* `for` cannot point at a <div> — it is only valid on a labelable element,
+				         so this bare <label> named nothing and the pill group had no accessible
+				         name: a screen reader met a row of ten (twelve, on zodiac) unrelated toggle buttons. role="group" named
+				         through aria-labelledby is the shape that works, with aria-describedby
+				         carrying the hint. Same pattern as #sc-rank-pills in Scrollery_create.tpl.
+				         The label text is split into its own span so the hint is a DESCRIPTION and
+				         not swallowed into the group's NAME. */ ?>
+				<div class="pn-rank-pills-wrap" id="pn-rank-pills" role="group"
+				     aria-labelledby="pn-rank-label" aria-describedby="pn-rank-hint"></div>
 				<input type="hidden" name="Rank" id="pn-award-rank-val" value="" />
 			</div>
 
@@ -2793,7 +3543,7 @@ html[data-theme="dark"] .pn-cms-line strong { color: var(--ork-text-muted); }
 
 			<!-- Given At -->
 			<div class="pn-acct-field">
-				<label for="pn-award-givenat-text">Given At <span style="color:#a0aec0;font-weight:400;font-size:11px">(optional)</span></label>
+				<label for="pn-award-givenat-text">Given At <span class="required-indicator">*</span></label>
 				<input type="text" id="pn-award-givenat-text"
 				       placeholder="Search park, kingdom, or event…"
 				       autocomplete="off"
@@ -2814,7 +3564,21 @@ html[data-theme="dark"] .pn-cms-line strong { color: var(--ork-text-muted); }
 		</div>
 		<div class="pn-modal-footer" style="display:flex;align-items:center;justify-content:space-between">
 			<button class="pn-btn pn-btn-ghost" id="pn-award-cancel">Close</button>
-			<div style="display:flex;gap:8px">
+			<div style="display:flex;gap:8px;align-items:center">
+				<?php /* Scrollery. Deliberately down here beside Add Award rather than in the
+				         success banner above: "Add Award" keeps the modal open to grant another,
+				         so the banner is transient and resets on the next grant, while this stays
+				         put for as long as the modal is open. It points at the LAST printable
+				         award granted in this session, and stays hidden until there is one —
+				         printability is decided server-side by Model_Scrollery::award_is_printable()
+				         on the AwardsId the grant actually wrote, for THIS officer (the render
+				         route's own permission gate), so it is never a dead link. */ ?>
+				<a href="#" id="pn-award-print-link" class="pn-award-print-icon" style="display:none"
+				   target="_blank" rel="noopener"
+				   data-tip="Print the scroll for the award you just granted"
+				   aria-label="Print the scroll for the award you just granted">
+					<i class="fas fa-print"></i>
+				</a>
 				<button class="pn-btn pn-btn-primary" id="pn-award-save-same" disabled>
 					<i class="fas fa-plus"></i> Add Award
 				</button>
@@ -2852,8 +3616,16 @@ html[data-theme="dark"] .pn-cms-line strong { color: var(--ork-text-muted); }
 						</select>
 					</div>
 					<div class="pn-acct-field" id="pn-edit-reconcile-rank-row" style="display:none;">
-						<label>Rank <span style="font-weight:400;color:#a0aec0;font-size:11px">— click to select</span></label>
-						<div class="pn-rank-pills-wrap" id="pn-edit-reconcile-rank-pills"></div>
+						<label><span id="pn-edit-reconcile-rank-label">Rank</span> <span id="pn-edit-reconcile-rank-hint" style="font-weight:400;color:#a0aec0;font-size:11px">— click to select</span></label>
+						<?php /* `for` cannot point at a <div> — it is only valid on a labelable element,
+						         so this bare <label> named nothing and the pill group had no accessible
+						         name: a screen reader met a row of ten (twelve, on zodiac) unrelated toggle buttons. role="group" named
+						         through aria-labelledby is the shape that works, with aria-describedby
+						         carrying the hint. Same pattern as #sc-rank-pills in Scrollery_create.tpl.
+						         The label text is split into its own span so the hint is a DESCRIPTION and
+						         not swallowed into the group's NAME. */ ?>
+						<div class="pn-rank-pills-wrap" id="pn-edit-reconcile-rank-pills" role="group"
+						     aria-labelledby="pn-edit-reconcile-rank-label" aria-describedby="pn-edit-reconcile-rank-hint"></div>
 						<input type="hidden" id="pn-edit-reconcile-rank-val" value="">
 					</div>
 					<div style="font-size:11px;color:#975a16;margin-top:4px;">
@@ -2906,8 +3678,16 @@ html[data-theme="dark"] .pn-cms-line strong { color: var(--ork-text-muted); }
 			</div>
 
 			<div class="pn-acct-field" id="pn-edit-rank-row" style="display:none">
-				<label>Rank <span style="color:#a0aec0;font-weight:400;font-size:11px">— click to select</span></label>
-				<div class="pn-rank-pills-wrap" id="pn-edit-rank-pills"></div>
+				<label><span id="pn-edit-rank-label">Rank</span> <span id="pn-edit-rank-hint" style="color:#a0aec0;font-weight:400;font-size:11px">— click to select</span></label>
+				<?php /* `for` cannot point at a <div> — it is only valid on a labelable element,
+				         so this bare <label> named nothing and the pill group had no accessible
+				         name: a screen reader met a row of ten (twelve, on zodiac) unrelated toggle buttons. role="group" named
+				         through aria-labelledby is the shape that works, with aria-describedby
+				         carrying the hint. Same pattern as #sc-rank-pills in Scrollery_create.tpl.
+				         The label text is split into its own span so the hint is a DESCRIPTION and
+				         not swallowed into the group's NAME. */ ?>
+				<div class="pn-rank-pills-wrap" id="pn-edit-rank-pills" role="group"
+				     aria-labelledby="pn-edit-rank-label" aria-describedby="pn-edit-rank-hint"></div>
 				<input type="hidden" id="pn-edit-rank-val" value="" />
 			</div>
 
@@ -2935,7 +3715,7 @@ html[data-theme="dark"] .pn-cms-line strong { color: var(--ork-text-muted); }
 			</div>
 
 			<div class="pn-acct-field">
-				<label>Given At <span style="color:#a0aec0;font-weight:400;font-size:11px">(optional)</span></label>
+				<label for="pn-edit-givenat-text">Given At <span class="required-indicator">*</span></label>
 				<input type="text" id="pn-edit-givenat-text" placeholder="Search park, kingdom, or event…" autocomplete="off" />
 				<input type="hidden" id="pn-edit-park-id"    value="" />
 				<input type="hidden" id="pn-edit-kingdom-id" value="" />
@@ -2970,7 +3750,7 @@ html[data-theme="dark"] .pn-cms-line strong { color: var(--ork-text-muted); }
 		<div class="pn-design-tabs-wrap">
 			<button type="button" class="pn-design-tabs-chev pn-design-tabs-chev-left" id="pn-design-tabs-chev-left" aria-label="Scroll tabs left" tabindex="-1"><i class="fas fa-chevron-left"></i></button>
 			<div class="pn-design-tabs" id="pn-design-tabs">
-				<button class="pn-design-tab pn-active" data-panel="welcome"><i class="fas fa-hand-sparkles"></i> Welcome</button>
+				<button class="pn-design-tab pn-active" data-panel="welcome"><i class="fas fa-smile-beam"></i> Welcome</button>
 				<button class="pn-design-tab" data-panel="about"><i class="fas fa-scroll"></i> About</button>
 				<button class="pn-design-tab" data-panel="colors"><i class="fas fa-palette"></i> Colors</button>
 				<button class="pn-design-tab" data-panel="name"><i class="fas fa-signature"></i> Name</button>
@@ -3143,6 +3923,13 @@ html[data-theme="dark"] .pn-cms-line strong { color: var(--ork-text-muted); }
 					</label>
 					<div class="pn-design-hint" style="margin-top:4px">Display your peerage relationships (peers and associates) on your About tab. Others can see who you're belted to and who you've belted.</div>
 				</div>
+				<div class="pn-design-field pn-about-beltline-toggle">
+					<label>
+						<input type="checkbox" id="pn-design-show-feast-prefs" <?= ((int)($Player['ShowFeastPrefs'] ?? 0)) ? 'checked' : '' ?> />
+						Show My Feast Preferences
+					</label>
+					<div class="pn-design-hint" style="margin-top:4px">Display your saved feast preferences (diet, restrictions, allergens) on your About tab. Off by default &mdash; turn on only if you're comfortable making this public.</div>
+				</div>
 			</div>
 
 			<!-- Colors Panel -->
@@ -3314,7 +4101,14 @@ html[data-theme="dark"] .pn-cms-line strong { color: var(--ork-text-muted); }
 					<div class="pn-design-hint" style="margin-bottom:8px">Choose a decorative font for your persona name in the hero header. If a user has simple or reading-friendly fonts enabled, this custom font will not be shown.</div>
 					<div class="pn-font-picker" id="pn-font-picker"></div>
 				</div>
-				<div style="margin-top:18px;padding-top:16px;border-top:1px solid #e2e8f0">
+				<div class="pn-design-field" style="margin-top:14px">
+					<label class="pn-section-toggle-label">
+						<input type="checkbox" id="pn-name-shadow" <?= !empty($Player['NameShadow']) ? 'checked' : '' ?> style="width:18px;height:18px;accent-color:var(--pn-accent,#4299e1)" />
+						Name shadow / outline
+						<span class="pn-tooltip-trigger" tabindex="0"><i class="fas fa-question-circle" style="color:#a0aec0;font-size:13px;cursor:help"></i><span class="pn-tooltip-text">Adds a dark outline and shadow to your persona name, improving legibility over banner images or light-colored backgrounds. Applied automatically when an AmtPride gradient is active.</span></span>
+					</label>
+				</div>
+				<div style="margin-top:18px;padding-top:16px;border-top:1px solid var(--ork-divider)">
 					<div class="pn-section-heading">Persona Display Controls</div>
 					<?php if ($_isRestricted): ?>
 					<div class="pn-design-hint" style="margin-bottom:10px;padding:8px 10px;background:#fef5e7;border:1px solid #f6ad55;border-radius:6px;color:#7b341e">
@@ -3368,7 +4162,7 @@ html[data-theme="dark"] .pn-cms-line strong { color: var(--ork-text-muted); }
 
 			<!-- Milestones Panel -->
 			<div class="pn-design-panel" id="pn-design-milestones">
-				<div style="margin-bottom:16px;padding-bottom:16px;border-bottom:1px solid #e2e8f0">
+				<div style="margin-bottom:16px;padding-bottom:16px;border-bottom:1px solid var(--ork-divider)">
 					<label class="pn-section-toggle-label">
 						<input type="checkbox" id="pn-ms-compact" style="width:18px;height:18px;accent-color:var(--pn-accent,#4299e1)" />
 						Compact Milestones
@@ -3527,7 +4321,7 @@ html[data-theme="dark"] .pn-cms-line strong { color: var(--ork-text-muted); }
 <div class="pn-overlay" id="pn-rec-overlay">
 	<div class="pn-modal-box">
 		<div class="pn-modal-header">
-			<h3 class="pn-modal-title"><i class="fas fa-award pn-modal-title-icon"></i>Recommend an Award</h3>
+			<h3 class="pn-modal-title"><i class="fas fa-award pn-modal-title-icon"></i><?= $isLegend ? 'Recommend Posthumous Award' : 'Recommend an Award' ?></h3>
 			<button class="pn-modal-close-btn" id="pn-modal-close-btn" type="button">&times;</button>
 		</div>
 		<div class="pn-modal-body">
@@ -3542,8 +4336,16 @@ html[data-theme="dark"] .pn-cms-line strong { color: var(--ork-text-muted); }
 					<div id="pn-rec-award-desc" class="pn-rec-award-desc" style="display:none"></div>
 				</div>
 				<div class="pn-rec-field" id="pn-rec-rank-row" style="display:none">
-					<label>Rank <span id="pn-rec-rank-hint" style="color:#a0aec0;font-weight:400;font-size:11px">— Select a rank of the award to recommend. Green ranks have already been awarded. You can suggest a rank higher than their next if you believe they have achieved it.</span></label>
-					<div class="pn-rank-pills-wrap" id="pn-rec-rank-pills"></div>
+					<label><span id="pn-rec-rank-label">Rank</span> <span id="pn-rec-rank-hint" style="color:#a0aec0;font-weight:400;font-size:11px">— Select a rank of the award to recommend. Green ranks have already been awarded. You can suggest a rank higher than their next if you believe they have achieved it.</span></label>
+					<?php /* `for` cannot point at a <div> — it is only valid on a labelable element,
+					         so this bare <label> named nothing and the pill group had no accessible
+					         name: a screen reader met a row of ten (twelve, on zodiac) unrelated toggle buttons. role="group" named
+					         through aria-labelledby is the shape that works, with aria-describedby
+					         carrying the hint. Same pattern as #sc-rank-pills in Scrollery_create.tpl.
+					         The label text is split into its own span so the hint is a DESCRIPTION and
+					         not swallowed into the group's NAME. */ ?>
+					<div class="pn-rank-pills-wrap" id="pn-rec-rank-pills" role="group"
+					     aria-labelledby="pn-rec-rank-label" aria-describedby="pn-rec-rank-hint"></div>
 					<input type="hidden" name="Rank" id="pn-rec-rank-val" value="" />
 				</div>
 				<div class="pn-form-error" id="pn-rec-warn" style="margin-top:4px"></div>
@@ -3552,11 +4354,61 @@ html[data-theme="dark"] .pn-cms-line strong { color: var(--ork-text-muted); }
 					<input type="text" name="Reason" id="pn-rec-reason" maxlength="400" placeholder="Why should this player receive this award?" />
 					<span class="pn-char-count" id="pn-rec-char-count">400 characters remaining</span>
 				</div>
+				<div style="margin-top:12px">
+					<label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-weight:normal">
+						<input type="checkbox" name="Anonymous" id="pn-rec-anon" value="1" style="width:16px;height:16px;cursor:pointer">
+						<span>Submit Anonymously</span>
+					</label>
+					<div style="font-size:11px;color:#718096;margin-top:3px;padding-left:24px">Your name will not be visible to others on this recommendation</div>
+				</div>
+				<?php if (!empty($CanMonarchyOnlyRec)): ?>
+				<div style="margin-top:12px">
+					<label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-weight:normal">
+						<input type="checkbox" name="MonarchyOnly" id="pn-rec-monarchy" value="1" style="width:16px;height:16px;cursor:pointer">
+						<span>Monarchy Only</span>
+					</label>
+					<div class="mo-check-hint"><?= $isLegend ? 'Only officers will see this recommendation.' : 'Only officers will see this recommendation; the player will not.' ?></div>
+				</div>
+				<?php endif; ?>
 			</form>
 		</div>
 		<div class="pn-modal-footer">
 			<button class="pn-btn pn-btn-secondary" id="pn-rec-cancel" type="button">Cancel</button>
 			<button class="pn-btn pn-btn-primary" id="pn-rec-submit" type="button"><i class="fas fa-paper-plane"></i> Submit Recommendation</button>
+		</div>
+	</div>
+</div>
+<?php endif; ?>
+
+<?php if (!empty($CanManageLegend)): ?>
+<!-- =============================================
+     Legend Status Modal: Mark as Legend, Remove Legend Status, Edit Year.
+     revised.js fills it per action, all of it as text.
+     ============================================= -->
+<div class="pn-overlay" id="pn-legend-overlay" role="dialog" aria-modal="true" aria-labelledby="pn-legend-title">
+	<div class="pn-modal-box" style="width:540px;max-width:calc(100vw - 40px);">
+		<div class="pn-modal-header">
+			<h3 class="pn-modal-title"><i class="fas fa-feather-alt pn-modal-title-icon"></i><span id="pn-legend-title"></span></h3>
+			<button class="pn-modal-close-btn" id="pn-legend-close-btn" type="button" aria-label="Close">&times;</button>
+		</div>
+		<div class="pn-modal-body">
+			<div class="pn-form-error" id="pn-legend-error" role="alert"></div>
+			<div class="pn-legend-caution" id="pn-legend-caution" role="note"><i class="fas fa-exclamation-triangle" aria-hidden="true"></i> <span>This is only for a real person who has passed away. It is not for a retired persona or a character.</span></div>
+			<p class="pn-legend-intro" id="pn-legend-intro" role="status"></p>
+			<div class="pn-rec-field" id="pn-legend-year-row">
+				<label for="pn-legend-year">Year of Passing <span class="required-indicator">*</span></label>
+				<input type="number" id="pn-legend-year" min="<?= (int)$LegendMinYear ?>" max="<?= (int)date('Y') ?>" step="1" />
+				<div class="pn-legend-warnings pn-legend-year-warn" id="pn-legend-year-warn" aria-live="polite"></div>
+			</div>
+			<div class="pn-rec-field" id="pn-legend-wall-row">
+				<label class="pn-legend-wall-label" for="pn-legend-wall"><input type="checkbox" id="pn-legend-wall" checked /> Open a Memory Wall, where members can leave memories</label>
+			</div>
+			<div id="pn-legend-detail"></div>
+		</div>
+		<div class="pn-modal-footer">
+			<button class="pn-btn pn-btn-secondary" id="pn-legend-copy" type="button" aria-live="polite" style="display:none">Copy list</button>
+			<button class="pn-btn pn-btn-secondary" id="pn-legend-cancel" type="button">Cancel</button>
+			<button class="pn-btn pn-btn-primary" id="pn-legend-confirm" type="button"></button>
 		</div>
 	</div>
 </div>
@@ -3572,6 +4424,91 @@ window.OrkRsCfg = {
 };
 </script>
 <?php include __DIR__ . '/_recommendation_seconds_assets.tpl'; ?>
+<?php include __DIR__ . '/_monarchy_only_assets.tpl'; ?>
+<?php if (!empty($pnCanRevokeBonus) && !empty($BonusCredits)): ?>
+<script>
+// Remove a bonus credit from the Class Levels tab. The page reloads afterwards so
+// the class totals and levels (computed server-side and by revised.js) agree.
+(function () {
+	var tbl = document.getElementById('pn-bonus-table');
+	if (!tbl) return;
+	// Editing a credit's class or amount in place. Save posts the change and
+	// reloads (class totals and levels must agree); Cancel or Escape puts the
+	// row back. Date, note and category stay: a credit for something else is
+	// a new grant.
+	var bonusClasses = <?= json_encode(is_array($BonusClasses ?? null) ? $BonusClasses : []) ?>;
+	function escapeHtml(s) { return String(s).replace(/[&<>"']/g, function (ch) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]; }); }
+	function bonusOops(message) {
+		if (typeof window.orkAlert === 'function') { window.orkAlert(message, { title: 'Could not change the credit' }); } else { alert(message); }
+	}
+	function startBonusEdit(tr) {
+		var clsCell = tr.querySelector('.pn-bonus-class'), crCell = tr.querySelector('.pn-bonus-credits'), act = tr.querySelector('.pn-bonus-actions');
+		if (!clsCell || !crCell || !act || tr.getAttribute('data-editing')) return;
+		tr.setAttribute('data-editing', '1');
+		tr.setAttribute('data-orig-class', clsCell.innerHTML);
+		tr.setAttribute('data-orig-credits', crCell.innerHTML);
+		tr.setAttribute('data-orig-actions', act.innerHTML);
+		var cur = clsCell.getAttribute('data-class-id'), opts = '';
+		bonusClasses.forEach(function (k) { opts += '<option value="' + k.ClassId + '"' + (String(k.ClassId) === String(cur) ? ' selected' : '') + '>' + escapeHtml(k.ClassName) + '</option>'; });
+		clsCell.innerHTML = '<select class="pn-bonus-inline pn-bonus-edit-class" aria-label="Class">' + opts + '</select>';
+		crCell.innerHTML = '<input type="number" class="pn-bonus-inline pn-bonus-inline-num pn-bonus-edit-credits" aria-label="Credits" step="0.25" min="0.25" value="' + escapeHtml(crCell.getAttribute('data-credits') || '') + '">';
+		act.innerHTML = '<button type="button" class="pn-bonus-save">Save</button><button type="button" class="pn-bonus-cancel">Cancel</button>';
+		crCell.querySelector('input').focus();
+	}
+	function cancelBonusEdit(tr) {
+		if (!tr.getAttribute('data-editing')) return;
+		tr.querySelector('.pn-bonus-class').innerHTML = tr.getAttribute('data-orig-class');
+		tr.querySelector('.pn-bonus-credits').innerHTML = tr.getAttribute('data-orig-credits');
+		tr.querySelector('.pn-bonus-actions').innerHTML = tr.getAttribute('data-orig-actions');
+		tr.removeAttribute('data-editing');
+	}
+	function saveBonusEdit(tr) {
+		var cls = tr.querySelector('.pn-bonus-edit-class'), amt = tr.querySelector('.pn-bonus-edit-credits'), save = tr.querySelector('.pn-bonus-save');
+		if (!cls || !amt) return;
+		save.disabled = true;
+		jQuery.post(<?= json_encode(UIR) ?> + 'BonusCreditAjax/update', { BonusCreditId: tr.getAttribute('data-bonus-id'), ClassId: cls.value, Credits: amt.value }, function (r) {
+			if (!r || r.status !== 0) { save.disabled = false; bonusOops((r && r.error) || 'Could not change the credit.'); return; }
+			if (r.changed) { location.reload(); } else { cancelBonusEdit(tr); }
+		}, 'json').fail(function () { save.disabled = false; bonusOops('Request failed.'); });
+	}
+	tbl.addEventListener('keydown', function (e) {
+		var tr = e.target.closest ? e.target.closest('tr') : null;
+		if (!tr || !tr.getAttribute('data-editing')) return;
+		if (e.key === 'Enter') { e.preventDefault(); saveBonusEdit(tr); }
+		else if (e.key === 'Escape') { e.preventDefault(); cancelBonusEdit(tr); }
+	});
+	tbl.addEventListener('click', function (e) {
+		var hit = e.target.closest ? e.target.closest('.pn-bonus-edit, .pn-bonus-save, .pn-bonus-cancel') : null;
+		if (hit) {
+			var row = hit.closest('tr');
+			if (hit.classList.contains('pn-bonus-edit')) startBonusEdit(row); else if (hit.classList.contains('pn-bonus-save')) saveBonusEdit(row); else cancelBonusEdit(row);
+			return;
+		}
+		var btn = e.target.closest ? e.target.closest('.pn-bonus-revoke') : null;
+		if (!btn) return;
+		var who = btn.getAttribute('data-who') || 'this credit';
+		// The styled alert from revised.js; the browser's only if it is missing.
+		function oops(message) {
+			if (typeof window.orkAlert === 'function') { window.orkAlert(message, { title: 'Could not remove the credit' }); } else { alert(message); }
+		}
+		function go() {
+			btn.disabled = true;
+			jQuery.post(<?= json_encode(UIR) ?> + 'BonusCreditAjax/revoke', { BonusCreditId: btn.getAttribute('data-id') }, function (r) {
+				if (!r || r.status !== 0) { btn.disabled = false; oops((r && r.error) || 'Could not remove the credit.'); return; }
+				location.reload();
+			}, 'json').fail(function () { btn.disabled = false; oops('Request failed.'); });
+		}
+		var msg = 'The “' + who + '” credit is removed from this player. It can be granted again.';
+		var oc = window.orkConfirm;
+		// The player page's own pnConfirm first; then revised.js's callback-style orkConfirm; then orkui.js's promise version.
+		if (typeof window.pnConfirm === 'function') { window.pnConfirm({ title: 'Remove this credit?', message: msg, confirmText: 'Remove', danger: true }, go); }
+		else if (typeof oc === 'function' && oc.length >= 2) { oc(msg, go, { title: 'Remove this credit?', okLabel: 'Remove', danger: true }); }
+		else if (typeof oc === 'function') { oc({ title: 'Remove this credit?', body: msg, confirmLabel: 'Remove', danger: true }).then(function (ok) { if (ok) go(); }); }
+		else if (window.confirm(msg)) { go(); }
+	});
+})();
+</script>
+<?php endif; ?>
 <?php endif; ?>
 
 <?php
@@ -3593,12 +4530,23 @@ if (is_array($Details['Awards'])) {
 		$kaid = (int)($a['KingdomAwardId'] ?? 0);
 		if ($kaid > 0) {
 			$playerHeldKingdomAwardIds[$kaid] = true;
+			// Pseudo-ladder membership decides the key, NOT AwardId === 0: most of
+			// these point at AwardId 94 ("Custom Award"), so keying on AwardId would
+			// file them alongside every genuine Custom Award while the UI looks them
+			// up by KingdomAwardId. Key them "k<KingdomAwardId>", matching
+			// Player::GetAwardMaxRanks() and tnHeldRank() in revised.js.
+			if (!empty($a['IsPseudoLadder']) && $rank > 0) {
+				$_k = 'k' . $kaid;
+				if (!isset($playerAwardRanks[$_k]) || $rank > $playerAwardRanks[$_k]) {
+					$playerAwardRanks[$_k] = $rank;
+				}
+			}
 		}
 	}
 }
 $playerHeldAwardIds        = array_keys($playerHeldAwardIds);
 $playerHeldKingdomAwardIds = array_keys($playerHeldKingdomAwardIds);
-$ladderMasterMap           = Award::GetLadderMasterMap();
+$ladderMasterMap           = is_array($LadderMasterMap ?? null) ? $LadderMasterMap : [];
 ?>
 
 <!-- =============================================
@@ -3628,18 +4576,45 @@ $ladderMasterMap           = Award::GetLadderMasterMap();
     btn.addEventListener('blur',       hide);
 })();
 
+<?php include __DIR__ . '/_recs_hidden_notice.tpl'; ?>
+window.tnPseudoLadderInfo = <?= json_encode(is_array($PseudoLadderSiblings ?? null) ? $PseudoLadderSiblings : (object)[]) ?>;
 var PnConfig = {
 	uir:            '<?= UIR ?>',
 	httpService:    '<?= HTTP_SERVICE ?>',
 	playerId:       <?= (int)($Player['MundaneId'] ?? 0) ?>,
+	canIssueRecovery: <?= $canIssueRecovery ? 'true' : 'false' ?>,
 	parkId:         <?= (int)($Player['ParkId'] ?? 0) ?>,
 	parkName:       <?= json_encode($this->__session->park_name ?? '') ?>,
 	kingdomId:      <?= (int)($KingdomId ?? 0) ?>,
+	<?php /* Add Award's "Given At" default, as one self-consistent triple rather than
+	         three fields that could disagree. The Add Award button -- and this whole
+	         modal -- is gated on $canManageAwards, which IS the authority check on this
+	         surface (has_authority(AUTH_PARK, the player's park, AUTH_CREATE)), so a
+	         park here is a park this officer may attribute a grant to. A player with no
+	         park leaves it blank -- attributing a grant to a guessed scope is worse than
+	         making the officer pick. pnDoSave() then refuses to submit until they do,
+	         and Controller_PlayerAjax refuses it again server-side.
+
+	         The NAME comes off $Player, not $this->__session->park_name. Those session
+	         keys are scratch values -- Controller_Login never writes them and
+	         Controller_Admin clears them -- refreshed here only as a side effect of this
+	         controller's own get_park_info() call. That call does currently cover every
+	         player who has a park (retired parks included, and no player points at a
+	         missing park row), so this is hardening rather than a fix for something
+	         observed: the id and the name now come from one object instead of two
+	         sources that are only kept in step by a side effect. */ ?>
+	awardScope:     <?= json_encode(valid_id($Player['ParkId'] ?? 0)
+		? ['parkId' => (int)$Player['ParkId'], 'kingdomId' => (int)($KingdomId ?? 0), 'name' => (string)($Player['Park'] ?? $Player['ParkName'] ?? '')]
+		: ['parkId' => 0, 'kingdomId' => 0, 'name' => '']) ?>,
 	recError:       <?= !empty($recError) ? 'true' : 'false' ?>,
 	canEditImages:  <?= !empty($canEditImages)  ? 'true' : 'false' ?>,
 	canEditAccount: <?= !empty($canEditAccount) ? 'true' : 'false' ?>,
 	canEditAdmin:   <?= !empty($canEditAdmin)   ? 'true' : 'false' ?>,
 	canManageAwards:<?= !empty($canManageAwards) ? 'true' : 'false' ?>,
+	isLegend:       <?= $isLegend ? 'true' : 'false' ?>,
+	canManageLegend:<?= !empty($CanManageLegend) ? 'true' : 'false' ?>,
+	legendYear:     <?= (int)($LegendYear ?? 0) ?>,
+	legendWallOpen: <?= $hasWall ? 'true' : 'false' ?>,
 	classList:      <?= json_encode(array_values(array_map(function($c) { return ['ClassId' => (int)$c['ClassId'], 'ClassName' => $c['ClassName'], 'Credits' => (float)($c['Credits'] ?? 0), 'Reconciled' => (int)($c['Reconciled'] ?? 0)]; }, $classList ?? []))) ?>,
 	awardRanks:     <?= json_encode($playerAwardRanks) ?>,
 	heldAwardIds:        <?= json_encode(array_values($playerHeldAwardIds)) ?>,
@@ -3653,7 +4628,7 @@ var PnConfig = {
 	playerPersona:    <?= json_encode($Player['Persona'] ?? '') ?>,
 	duesPeriodType:   <?= json_encode($_duesPeriodType) ?>,
 	duesPeriod:       <?= (int)$_duesPeriod ?>,
-	canCreateUnit:    <?= (!empty($canEditAdmin) || !empty($isOwnProfile)) && !empty($LoggedIn) ? 'true' : 'false' ?>,
+	canCreateUnit:    <?= (!empty($canEditAdmin) || !empty($isOwnProfile)) && !empty($LoggedIn) && !$isLegend ? 'true' : 'false' ?>,
 	lastClassId:      <?= $_lastClassId ?>,
 	attendanceDates:  [],  // populated async by PlayerAjax/attendance
 	canEditAnyAttendance: <?= !empty($canEditAdmin) ? 'true' : 'false' ?>,
@@ -3662,10 +4637,13 @@ var PnConfig = {
 	isOwnProfile:     <?= !empty($isOwnProfile) ? 'true' : 'false' ?>,
 	canEditDesign:    <?= (!empty($isOwnProfile) || !empty($ViewerIsOrkAdmin)) ? 'true' : 'false' ?>,
 	kingdomUrl:       <?= json_encode(UIR . 'Kingdom/profile/' . (int)($KingdomId ?? 0)) ?>,
-	classToParagon:   <?= json_encode($pnClassToParagon) ?>,
+	classToParagon:   <?= json_encode($ClassParagonMap) ?>,
+	classLevelThresholds: <?= json_encode(array_values($ClassLevelThresholds ?? [])) ?>,
 	heldAwardIds:     <?= json_encode(array_keys($pnHeldAwardIds)) ?>,
 	canDeleteRec:   <?= !empty($can_delete_recommendation) ? 'true' : 'false' ?>,
 	showRecsTab:    <?= !empty($ShowRecsTab) ? 'true' : 'false' ?>,
+	plannedCourtLines: <?= json_encode(array_values($_pnPlannedForJs)) ?>,
+	recsHiddenNotice: <?= json_encode(htmlspecialchars(ork_recs_hidden_notice(isset($this->__session->user_id)))) ?>,
 	loggedInUserId: <?= isset($this->__session->user_id) ? (int)$this->__session->user_id : 0 ?>,
 	aboutPersona:   <?= json_encode($Player['AboutPersona'] ?? '') ?>,
 	aboutStory:     <?= json_encode($Player['AboutStory'] ?? '') ?>,
@@ -3688,10 +4666,198 @@ var PnConfig = {
 // Use the viewed player's kingdom for nav search prioritization if the user has no home kingdom
 if (typeof nsKid !== 'undefined' && nsKid === 0 && PnConfig.kingdomId) nsKid = PnConfig.kingdomId;
 </script>
+<?php if ($pnCanManageBanner): ?>
+<script>
+var PnBannerConfig = {
+	uir:            '<?= UIR ?>',
+	canManage:      <?= $pnCanManageBanner ? 'true' : 'false' ?>,
+	entityId:       <?= (int)$Player['MundaneId'] ?>,
+	hasBanner:      <?= $hasBanner ? 'true' : 'false' ?>,
+	bannerShowLogo: <?= $bannerShowLogo ? 'true' : 'false' ?>,
+	bannerVignette: <?= $bannerVignette ? 'true' : 'false' ?>,
+	bannerOffsetX:  <?= (int)$bannerOffsetX ?>,
+	bannerOffsetY:  <?= (int)$bannerOffsetY ?>,
+	bannerUrl:      <?= json_encode($bannerUrl) ?>,
+};
+</script>
+<?php endif; ?>
 <script src="<?= HTTP_TEMPLATE ?>revised-frontend/script/email-spell-checker.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/marked@12/marked.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/dompurify@3/dist/purify.min.js"></script>
+<?php if ($pnCanManageBanner): ?>
+<!-- pn-banner-modal -->
+<div class="pn-img-overlay pn-banner-modal" id="pn-banner-overlay">
+	<div class="pn-img-modal" style="width:min(680px, 96vw)">
+		<div class="pn-img-modal-header">
+			<span class="pn-img-modal-title" id="pn-banner-modal-title"><i class="fas fa-image" style="margin-right:8px"></i><?= $bannerUrl ? 'Update Banner Image' : 'Add Banner Image' ?></span>
+			<button class="pn-img-close-btn" id="pn-banner-close-btn" aria-label="Close">&times;</button>
+		</div>
+
+		<div class="pn-img-modal-body" id="pn-banner-step-select">
+			<p style="margin:0 0 12px;font-size:13px;line-height:1.5">
+				Banners are full-bleed across the player profile header. Recommended size <strong>1800 &times; 240&nbsp;px</strong> (7.5:1). The shaded zones below are reserved for the logo, title, badges, and crumb — keep important art on the right side so it isn't covered by overlays.
+			</p>
+			<p style="margin:0 0 12px">
+				<a href="/assets/images/banner-template.png" download="ork-banner-template.png" style="font-size:13px;color:#4299e1;text-decoration:none;display:inline-flex;align-items:center;gap:5px">
+					<i class="fas fa-download"></i> Download blank template (1800 &times; 240 px PNG)
+				</a>
+			</p>
+
+			<div class="pn-banner-wireframes">
+				<figure class="pn-banner-wireframe pn-banner-wf-desktop">
+					<figcaption><i class="fas fa-desktop"></i> Desktop &middot; 1800 &times; 240 px</figcaption>
+					<svg viewBox="0 0 600 80" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+						<rect x="0" y="0" width="600" height="80" fill="#cbd5e0"/>
+						<rect x="0" y="0" width="360" height="80" fill="url(#pn-wfLeftFade)" opacity="0.55"/>
+						<rect x="0" y="58" width="600" height="22" fill="url(#pn-wfBottomFade)" opacity="0.55"/>
+						<rect x="20" y="14" width="52" height="52" rx="3" fill="#a0aec0" stroke="#fff" stroke-width="1.2"/>
+						<rect x="84" y="22" width="170" height="10" rx="1.5" fill="#fff"/>
+						<rect x="84" y="38" width="52" height="7" rx="1.5" fill="#fff" opacity="0.85"/>
+						<rect x="142" y="38" width="46" height="7" rx="1.5" fill="#fff" opacity="0.85"/>
+						<rect x="84" y="62" width="120" height="5" rx="1" fill="#fff" opacity="0.7"/>
+						<text x="470" y="44" text-anchor="middle" font-size="10" fill="#2d3748" font-weight="700">Safe zone for art</text>
+						<text x="596" y="11" text-anchor="end" font-size="7" fill="#2d3748" opacity="0.55">1800px wide</text>
+						<text x="4"   y="78" text-anchor="start" font-size="7" fill="#2d3748" opacity="0.55">240px tall</text>
+						<defs>
+							<linearGradient id="pn-wfLeftFade" x1="0" y1="0" x2="1" y2="0">
+								<stop offset="0" stop-color="#000"/><stop offset="1" stop-color="#000" stop-opacity="0"/>
+							</linearGradient>
+							<linearGradient id="pn-wfBottomFade" x1="0" y1="1" x2="0" y2="0">
+								<stop offset="0" stop-color="#000"/><stop offset="1" stop-color="#000" stop-opacity="0"/>
+							</linearGradient>
+						</defs>
+					</svg>
+				</figure>
+
+				<figure class="pn-banner-wireframe pn-banner-wf-mobile">
+					<figcaption><i class="fas fa-mobile-alt"></i> Mobile &middot; middle ~32%</figcaption>
+					<svg viewBox="0 0 600 80" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+						<!-- Saved banner (1800 × 240) drawn at 7.5:1 to match the desktop wireframe -->
+						<rect x="0"   y="0" width="204" height="80" fill="#e2e8f0"/>
+						<rect x="396" y="0" width="204" height="80" fill="#e2e8f0"/>
+						<rect x="204" y="0" width="192" height="80" fill="#cbd5e0"/>
+						<rect x="204" y="0" width="192" height="80" fill="url(#pn-wfMobileFade)" opacity="0.40"/>
+						<!-- Tiny logo + title inside the middle band -->
+						<rect x="216" y="22" width="36" height="36" rx="3" fill="#a0aec0" stroke="#fff" stroke-width="1.2"/>
+						<rect x="262" y="30" width="120" height="9" rx="1.5" fill="#fff"/>
+						<rect x="262" y="46" width="80"  height="6" rx="1.5" fill="#fff" opacity="0.85"/>
+						<!-- Cropped labels on each flank -->
+						<text x="100" y="46" text-anchor="middle" font-size="10" fill="#718096" font-weight="600">cropped</text>
+						<text x="498" y="46" text-anchor="middle" font-size="10" fill="#718096" font-weight="600">cropped</text>
+						<!-- Mobile-safe band markers -->
+						<line x1="204" y1="0" x2="204" y2="80" stroke="#4299e1" stroke-width="1.5" stroke-dasharray="4 3" opacity="0.65"/>
+						<line x1="396" y1="0" x2="396" y2="80" stroke="#4299e1" stroke-width="1.5" stroke-dasharray="4 3" opacity="0.65"/>
+						<text x="596" y="11" text-anchor="end" font-size="7" fill="#2d3748" opacity="0.55">1800px wide</text>
+						<text x="4"   y="78" text-anchor="start" font-size="7" fill="#2d3748" opacity="0.55">240px tall</text>
+						<defs>
+							<linearGradient id="pn-wfMobileFade" x1="0" y1="0" x2="0" y2="1">
+								<stop offset="0" stop-color="#000" stop-opacity="0"/>
+								<stop offset="1" stop-color="#000" stop-opacity="0.5"/>
+							</linearGradient>
+						</defs>
+					</svg>
+				</figure>
+			</div>
+			<p class="pn-banner-wf-hint">
+				<i class="fas fa-info-circle"></i> On phones, the banner is cropped to the middle third — keep your subject centred so it survives.
+			</p>
+
+			<div class="pn-banner-config">
+				<label class="pn-banner-toggle">
+					<input type="checkbox" id="pn-banner-show-logo" checked>
+					<span>Show Persona Avatar on Left</span>
+					<small>When off, the logo is hidden and the title/crumb shifts left.</small>
+				</label>
+				<label class="pn-banner-toggle">
+					<input type="checkbox" id="pn-banner-vignette" checked>
+					<span>Apply Vignette Effect</span>
+					<small>Adds a soft radial blur and darkening only over the safe zones, so overlay text and pills stay legible.</small>
+				</label>
+			</div>
+
+			<label class="pn-upload-area" for="pn-banner-file-input" style="margin-top:14px">
+				<i class="fas fa-cloud-upload-alt pn-upload-icon"></i>
+				Click to choose a banner image
+				<small>JPG, PNG &middot; Max 1&nbsp;MB (larger images auto-resized)</small>
+			</label>
+			<input type="file" id="pn-banner-file-input" accept=".jpg,.jpeg,.png,image/jpeg,image/png" style="display:none;" />
+			<div id="pn-banner-resize-notice" style="font-size:12px;min-height:16px;margin-top:6px;"></div>
+			<div class="pn-img-form-error" id="pn-banner-error" style="display:none;"></div>
+
+			<div style="display:flex;justify-content:space-between;align-items:center;margin-top:14px;gap:12px;flex-wrap:wrap">
+				<?php if ($hasBanner): ?>
+				<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+					<button class="pn-btn pn-btn-outline" id="pn-banner-adjust-btn" type="button" style="font-size:12px;padding:5px 14px"><i class="fas fa-arrows-alt"></i> Adjust Image Framing</button>
+					<button class="pn-btn pn-btn-outline" id="pn-banner-save-config-btn" type="button" style="font-size:12px;padding:5px 14px"><i class="fas fa-save"></i> Save settings only</button>
+				</div>
+				<button class="pn-btn pn-btn-outline pn-btn-danger" id="pn-banner-remove-btn" type="button" style="font-size:12px;padding:5px 14px;border-color:#feb2b2;"><i class="fas fa-trash"></i> Remove Banner</button>
+				<?php else: ?>
+				<span class="pn-field-hint">Upload an image to enable banner display settings.</span>
+				<?php endif; ?>
+			</div>
+		</div>
+
+		<div class="pn-img-modal-body" id="pn-banner-step-position" style="display:none;">
+			<p style="margin:0 0 10px;font-size:13px;line-height:1.5">
+				Drag your image to set what shows through. The translucent shapes on top are where the logo, title, badges, and crumb will land — anything behind them will be partly covered.
+			</p>
+			<div class="pn-banner-position-wrap">
+				<canvas id="pn-banner-position-canvas" class="pn-banner-position-canvas" width="1800" height="240"></canvas>
+				<svg class="pn-banner-position-overlay" viewBox="0 0 1800 240" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+					<!-- Faint vignette tint for safe zones (matches the real .pn-hero-vignette) -->
+					<rect x="0" y="0" width="900" height="240" fill="url(#pn-posLeftFade)" opacity="0.40"/>
+					<rect x="0" y="150" width="1800" height="90" fill="url(#pn-posBottomFade)" opacity="0.35"/>
+					<!-- Logo placeholder (~110px tall in real layout, vertically centered) -->
+					<rect x="45" y="65" width="110" height="110" rx="8" fill="rgba(255,255,255,0.35)" stroke="#fff" stroke-width="2.5"/>
+					<text x="100" y="128" text-anchor="middle" font-size="16" fill="#fff" font-weight="700" opacity="0.85">LOGO</text>
+					<!-- Title bar -->
+					<rect x="180" y="78" width="520" height="28" rx="3" fill="rgba(255,255,255,0.45)"/>
+					<text x="190" y="99" font-size="20" font-weight="700" fill="#1a202c" opacity="0.78">Player Name goes here</text>
+					<!-- Badges row -->
+					<rect x="180" y="118" width="100" height="20" rx="10" fill="rgba(72,187,120,0.55)"/>
+					<rect x="290" y="118" width="115" height="20" rx="10" fill="rgba(66,153,225,0.55)"/>
+					<rect x="415" y="118" width="90"  height="20" rx="10" fill="rgba(159,122,234,0.55)"/>
+					<!-- Crumb -->
+					<rect x="180" y="150" width="260" height="12" rx="2" fill="rgba(255,255,255,0.40)"/>
+					<!-- Mobile-safe band markers: middle ~32% of width -->
+					<line x1="612"  y1="0" x2="612"  y2="240" stroke="#fff" stroke-width="2" stroke-dasharray="8 6" opacity="0.55"/>
+					<line x1="1188" y1="0" x2="1188" y2="240" stroke="#fff" stroke-width="2" stroke-dasharray="8 6" opacity="0.55"/>
+					<text x="900" y="16" text-anchor="middle" font-size="12" fill="#fff" font-weight="600" opacity="0.75">mobile shows this band</text>
+					<defs>
+						<linearGradient id="pn-posLeftFade" x1="0" y1="0" x2="1" y2="0">
+							<stop offset="0" stop-color="#000"/><stop offset="1" stop-color="#000" stop-opacity="0"/>
+						</linearGradient>
+						<linearGradient id="pn-posBottomFade" x1="0" y1="1" x2="0" y2="0">
+							<stop offset="0" stop-color="#000"/><stop offset="1" stop-color="#000" stop-opacity="0"/>
+						</linearGradient>
+					</defs>
+				</svg>
+			</div>
+			<p class="pn-banner-position-hint">
+				<i class="fas fa-arrows-alt"></i>
+				<span id="pn-banner-position-hint-text">Click and drag to position the image.</span>
+			</p>
+			<div class="pn-img-form-error" id="pn-banner-position-error" style="display:none;"></div>
+			<div style="display:flex;justify-content:space-between;align-items:center;margin-top:14px;gap:12px">
+				<button class="pn-btn pn-btn-outline" id="pn-banner-position-back-btn" type="button" style="font-size:12px;padding:5px 14px"><i class="fas fa-arrow-left"></i> Back</button>
+				<button class="pn-btn pn-btn-white" id="pn-banner-position-confirm-btn" type="button" style="font-size:13px;padding:7px 18px">Use This View <i class="fas fa-check"></i></button>
+			</div>
+		</div>
+
+		<div class="pn-img-modal-body" id="pn-banner-step-uploading" style="display:none;text-align:center;padding:40px 20px;">
+			<i class="fas fa-spinner fa-spin" style="font-size:32px;color:#4299e1;"></i>
+			<p style="margin-top:12px;">Uploading…</p>
+		</div>
+		<div class="pn-img-modal-body" id="pn-banner-step-success" style="display:none;text-align:center;padding:40px 20px;">
+			<i class="fas fa-check-circle" style="font-size:32px;color:#48bb78;"></i>
+			<p style="margin-top:12px;color:#48bb78;font-weight:600;">Updated! Refreshing&hellip;</p>
+		</div>
+	</div>
+</div>
+<?php endif; ?>
+
 <script src="<?= HTTP_TEMPLATE ?>revised-frontend/script/revised.js?v=<?= filemtime(__DIR__ . '/script/revised.js') ?>"></script>
+<script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
 <script>
 // ---- Markdown rendering for About tab ----
 (function() {
@@ -4206,6 +5372,13 @@ if (typeof nsKid !== 'undefined' && nsKid === 0 && PnConfig.kingdomId) nsKid = P
 		});
 	}
 	pnRenderFontPicker();
+	var nameShadowCb = gid('pn-name-shadow');
+	var heroEl = document.querySelector('.pn-hero');
+	if (nameShadowCb && heroEl) {
+		nameShadowCb.addEventListener('change', function() {
+			heroEl.classList.toggle('pn-hero-name-shadow', nameShadowCb.checked);
+		});
+	}
 	if (pnSelectedFont) { pnLoadFont(pnSelectedFont); pnApplyFont(pnSelectedFont); }
 	// Re-render after all fonts land — fonts.ready resolves too early (before downloads finish).
 	// fonts.load() per family triggers downloads and resolves only when each is paint-ready.
@@ -4431,6 +5604,7 @@ if (typeof nsKid !== 'undefined' && nsKid === 0 && PnConfig.kingdomId) nsKid = P
 		fd.append('PhotoFocusY', gid('pn-focus-y') ? gid('pn-focus-y').value : PnConfig.photoFocusY);
 		fd.append('PhotoFocusSize', gid('pn-focus-size') ? gid('pn-focus-size').value : PnConfig.photoFocusSize);
 		fd.append('ShowBeltline', gid('pn-design-show-beltline').checked ? 1 : 0);
+		fd.append('ShowFeastPrefs', gid('pn-design-show-feast-prefs') && gid('pn-design-show-feast-prefs').checked ? 1 : 0);
 		fd.append('PronunciationGuide', gid('pn-design-pronunciation').value);
 		fd.append('ShowMundaneFirst', gid('pn-design-show-first').checked ? 1 : 0);
 		fd.append('ShowMundaneLast', gid('pn-design-show-last').checked ? 1 : 0);
@@ -4448,6 +5622,8 @@ if (typeof nsKid !== 'undefined' && nsKid === 0 && PnConfig.kingdomId) nsKid = P
 		msConfig['newest_first'] = (newestFirstEl && newestFirstEl.checked) ? 1 : 0;
 		fd.append('MilestoneConfig', JSON.stringify(msConfig));
 			fd.append('NameFont', pnSelectedFont || '');
+
+		fd.append('NameShadow', gid('pn-name-shadow') && gid('pn-name-shadow').checked ? 1 : 0);
 
 		// Belt display (Icons tab — Knights only; radios aren't rendered for non-knights)
 		var beltRadios = document.querySelectorAll('input[name="pn-design-belt-display"]');
@@ -4718,9 +5894,6 @@ if (typeof nsKid !== 'undefined' && nsKid === 0 && PnConfig.kingdomId) nsKid = P
 	};
 })();
 
-pnSortDesc($('#pn-awards-table'), 2, 'date', 1, 'numeric');     pnPaginate($('#pn-awards-table'), 1);
-pnSortDesc($('#pn-titles-table'), 2, 'date', 1, 'numeric');     pnPaginate($('#pn-titles-table'), 1);
-pnSortDesc($('#pn-history-table'), 2, 'date');    pnPaginate($('#pn-history-table'), 1);
 // 26-week sparkline (called on load and again after attendance AJAX)
 function pnRenderSparkline() {
 	var el = document.getElementById('pna-sparkline');
@@ -4753,7 +5926,1751 @@ function pnRenderSparkline() {
 	if (mel) mel.innerHTML = mhtml;
 }
 pnRenderSparkline();
+
+<?php if ($isOwnProfile): ?>
+// ---- Dietary Preferences Modal ----
+(function() {
+	var DP_LOAD_URL = '<?= UIR ?>PlayerAjax/dietary_preferences/<?= (int)$Player['MundaneId'] ?>';
+	var DP_SAVE_URL = '<?= UIR ?>PlayerAjax/save_dietary_preferences';
+	var dpLoaded = false;
+	var dpDirty  = false;
+	var dpSnap   = null; // modal state at open time; restored on discard
+
+	var ALLERGEN_FIELDS = ['AllergenPeanuts','AllergenTreenuts','AllergenWheat','AllergenMilk','AllergenEggs',
+	                       'AllergenFish','AllergenShellfish','AllergenSoy','AllergenSesame','AllergenGarlic',
+	                       'AllergenGluten','AllergenOnion','AllergenMushroom','AllergenCorn','AllergenCoconut','AllergenCocoa','AllergenNightshades'];
+
+	// ---- DOM helpers (scoped to modal) ----
+	function gInModal(sel) { return document.querySelector('#pn-dp-overlay ' + sel); }
+	function allInModal(sel) { return document.querySelectorAll('#pn-dp-overlay ' + sel); }
+
+	function dpSetToggle(field, val) {
+		var sw = gInModal('.dp-toggle-sw[data-field="' + field + '"]');
+		if (sw) sw.classList.toggle('dp-on', !!val);
+	}
+	function dpToggleValue(field) {
+		var sw = gInModal('.dp-toggle-sw[data-field="' + field + '"]');
+		return sw ? sw.classList.contains('dp-on') : false;
+	}
+	function dpSetAllergen(grp, v) {
+		v = parseInt(v) || 0;
+		grp.querySelectorAll('.dp-al-seg').forEach(function(btn) {
+			btn.classList.toggle('dp-active', parseInt(btn.dataset.v) === v);
+		});
+	}
+	function dpGetAllergen(field) {
+		var grp = gInModal('.dp-al-slider[data-field="' + field + '"]');
+		if (!grp) return 0;
+		var active = grp.querySelector('.dp-al-seg.dp-active');
+		return active ? parseInt(active.dataset.v) : 0;
+	}
+
+	function dpLockPrefs(lock) {
+		var body = document.getElementById('dp-prefs-body');
+		if (body) body.classList.toggle('dp-locked', !!lock);
+	}
+	function dpRender(p) {
+		dpSetToggle('ShowName',         !p.IsAnonymous);
+		dpSetToggle('NoRestrictions',    p.NoRestrictions);
+		dpLockPrefs(p.NoRestrictions);
+		dpSetToggle('DietVegetarian',    p.DietVegetarian);
+		dpSetToggle('DietVegan',         p.DietVegan);
+		dpSetToggle('DietHalal',         p.DietHalal);
+		dpSetToggle('DietKosher',        p.DietKosher);
+		dpSetToggle('DietKeto',          p.DietKeto);
+		dpSetToggle('DietPaleo',         p.DietPaleo);
+		dpSetToggle('RestrictDairy',     p.RestrictDairy);
+		dpSetToggle('RestrictEggs',      p.RestrictEggs);
+		dpSetToggle('RestrictFish',      p.RestrictFish);
+		dpSetToggle('RestrictHoney',     p.RestrictHoney);
+		dpSetToggle('RestrictPoultry',   p.RestrictPoultry);
+		dpSetToggle('RestrictBeef',      p.RestrictBeef);
+		dpSetToggle('RestrictPork',      p.RestrictPork);
+		dpSetToggle('RestrictShellfish', p.RestrictShellfish);
+		ALLERGEN_FIELDS.forEach(function(f) {
+			var grp = gInModal('.dp-al-slider[data-field="' + f + '"]');
+			if (grp) dpSetAllergen(grp, p[f] || 0);
+		});
+	}
+
+	function dpCollect() {
+		var d = {
+			IsAnonymous:       dpToggleValue('ShowName')        ? 0 : 1,
+			NoRestrictions:    dpToggleValue('NoRestrictions')  ? 1 : 0,
+			DietVegetarian:    dpToggleValue('DietVegetarian')  ? 1 : 0,
+			DietVegan:         dpToggleValue('DietVegan')       ? 1 : 0,
+			DietHalal:         dpToggleValue('DietHalal')       ? 1 : 0,
+			DietKosher:        dpToggleValue('DietKosher')      ? 1 : 0,
+			DietKeto:          dpToggleValue('DietKeto')        ? 1 : 0,
+			DietPaleo:         dpToggleValue('DietPaleo')       ? 1 : 0,
+			RestrictDairy:     dpToggleValue('RestrictDairy')   ? 1 : 0,
+			RestrictEggs:      dpToggleValue('RestrictEggs')    ? 1 : 0,
+			RestrictFish:      dpToggleValue('RestrictFish')    ? 1 : 0,
+			RestrictHoney:     dpToggleValue('RestrictHoney')   ? 1 : 0,
+			RestrictPoultry:   dpToggleValue('RestrictPoultry') ? 1 : 0,
+			RestrictBeef:      dpToggleValue('RestrictBeef') ? 1 : 0,
+			RestrictPork:      dpToggleValue('RestrictPork') ? 1 : 0,
+			RestrictShellfish: dpToggleValue('RestrictShellfish') ? 1 : 0,
+		};
+		ALLERGEN_FIELDS.forEach(function(f) { d[f] = dpGetAllergen(f); });
+		return d;
+	}
+
+	// ---- Summary card ----
+	var DIET_LABELS = {DietVegetarian:'Vegetarian',DietVegan:'Vegan',DietHalal:'Halal',DietKosher:'Kosher',DietKeto:'Keto',DietPaleo:'Paleo'};
+	var RESTRICT_LABELS = {RestrictBeef:'No Beef',RestrictDairy:'No Dairy',RestrictEggs:'No Eggs',RestrictFish:'No Fish',RestrictHoney:'No Honey',RestrictPork:'No Pork',RestrictPoultry:'No Poultry',RestrictShellfish:'No Shellfish'};
+	var ALLERGEN_LABELS = {AllergenPeanuts:'Peanuts',AllergenTreenuts:'Tree Nuts',AllergenWheat:'Wheat',AllergenMilk:'Milk',AllergenEggs:'Eggs',AllergenFish:'Fish',AllergenShellfish:'Shellfish',AllergenSoy:'Soy',AllergenSesame:'Sesame',AllergenGarlic:'Garlic',AllergenGluten:'Gluten',AllergenOnion:'Onion',AllergenMushroom:'Mushroom',AllergenCorn:'Corn',AllergenCoconut:'Coconut',AllergenCocoa:'Cocoa',AllergenNightshades:'Nightshades'};
+
+	function dpUpdateSummary(p) {
+		var el = document.getElementById('pna-dp-summary');
+		if (!el) return;
+		if (p.NoRestrictions) { el.textContent = 'No dietary restrictions.'; return; }
+		var parts = [];
+		Object.keys(DIET_LABELS).forEach(function(f)     { if (p[f]) parts.push(DIET_LABELS[f]); });
+		Object.keys(RESTRICT_LABELS).forEach(function(f) { if (p[f]) parts.push(RESTRICT_LABELS[f]); });
+		ALLERGEN_FIELDS.forEach(function(f) {
+			if (p[f] >= 2) parts.push(ALLERGEN_LABELS[f] + ' allergy');
+			else if (p[f] >= 1) parts.push(ALLERGEN_LABELS[f] + ' sensitivity');
+		});
+		el.textContent = parts.length ? parts.slice(0,4).join(', ') + (parts.length > 4 ? ' +' + (parts.length - 4) + ' more' : '') : 'No preferences set.';
+	}
+
+	// ---- Dirty tracking ----
+	function dpMarkDirty() {
+		if (!dpDirty) {
+			dpDirty = true;
+			var warn = document.getElementById('pn-dp-dirty-warn');
+			var btn  = document.getElementById('pn-dp-save-btn');
+			if (warn) warn.style.display = 'inline';
+			if (btn)  btn.disabled = false;
+		}
+	}
+	function dpClearDirty() {
+		dpDirty = false;
+		var warn = document.getElementById('pn-dp-dirty-warn');
+		var btn  = document.getElementById('pn-dp-save-btn');
+		if (warn) warn.style.display = 'none';
+		if (btn)  { btn.disabled = true; btn.innerHTML = '<i class="fas fa-save"></i> Save'; }
+	}
+
+	// ---- Open / close ----
+	window.dpOpen = function() {
+		var ov = document.getElementById('pn-dp-overlay');
+		if (!ov) return;
+		dpClearDirty();
+		if (dpLoaded) {
+			dpSnap = dpCollect();
+		}
+		ov.classList.add('pn-open');
+		if (!dpLoaded) {
+			$.getJSON(DP_LOAD_URL, function(r) {
+				if (r && r.status === 0 && r.prefs) {
+					dpRender(r.prefs);
+					dpUpdateSummary(r.prefs);
+					dpLoaded = true;
+					dpSnap = dpCollect();
+					dpClearDirty();
+				}
+			});
+		}
+	};
+
+	function dpClose(force) {
+		function doClose() {
+			document.getElementById('pn-dp-overlay').classList.remove('pn-open');
+			var pop = document.getElementById('dp-info-pop');
+			if (pop) pop.classList.remove('dp-pop-open');
+			if (dpSnap) { dpRender(dpSnap); dpClearDirty(); }
+		}
+		if (!force && dpDirty) {
+			pnConfirm({ title: 'Unsaved Changes', message: 'Close without saving your feast preferences?', confirmText: 'Discard', danger: true }, doClose);
+		} else {
+			doClose();
+		}
+	}
+
+	// ---- Save ----
+	function dpSave() {
+		var btn = document.getElementById('pn-dp-save-btn');
+		if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Saving…'; }
+		var data = dpCollect();
+		var fd = new FormData();
+		Object.keys(data).forEach(function(k) { fd.append(k, data[k]); });
+		fetch(DP_SAVE_URL, { method: 'POST', body: fd })
+			.then(function(res) { return res.json(); })
+			.then(function(r) {
+				if (r && r.status === 0) {
+					dpSnap = data;
+					dpClearDirty();
+					dpUpdateSummary(data);
+					document.getElementById('pn-dp-overlay').classList.remove('pn-open');
+				} else {
+					if (btn) { btn.disabled = false; btn.innerHTML = '<i class="fas fa-save"></i> Save'; }
+				}
+			})
+			.catch(function() {
+				if (btn) { btn.disabled = false; btn.innerHTML = '<i class="fas fa-save"></i> Save'; }
+			});
+	}
+
+	// ---- Wire modal controls ----
+	function dpClearNoRestrictions() {
+		if (noRestSw && noRestSw.classList.contains('dp-on')) {
+			noRestSw.classList.remove('dp-on');
+			dpLockPrefs(false);
+		}
+	}
+	allInModal('.dp-toggle-sw').forEach(function(sw) {
+		// Skip NoRestrictions (has its own row-click handler below) AND
+		// ShowName (unrelated to dietary state — clicking it should NOT
+		// clear No dietary restrictions).
+		if (sw.dataset.field === 'NoRestrictions' || sw.dataset.field === 'ShowName') return;
+		sw.addEventListener('click', function() { dpClearNoRestrictions(); sw.classList.toggle('dp-on'); dpMarkDirty(); });
+	});
+	// ShowName toggle: just flip its own state — no side-effects on the
+	// rest of the form.
+	var showNameSw = gInModal('.dp-toggle-sw[data-field="ShowName"]');
+	if (showNameSw) {
+		showNameSw.addEventListener('click', function() { showNameSw.classList.toggle('dp-on'); dpMarkDirty(); });
+	}
+	allInModal('.dp-al-seg').forEach(function(btn) {
+		btn.addEventListener('click', function() {
+			dpClearNoRestrictions();
+			var grp = btn.closest('.dp-al-slider');
+			if (grp) { dpSetAllergen(grp, btn.dataset.v); dpMarkDirty(); }
+		});
+	});
+
+	// No-restrictions master toggle — whole row is clickable
+	var noRestSw  = gInModal('.dp-toggle-sw[data-field="NoRestrictions"]');
+	var noRestRow = document.getElementById('dp-no-restrict-row');
+	if (noRestSw && noRestRow) {
+		noRestRow.addEventListener('click', function() {
+			var turningOn = !noRestSw.classList.contains('dp-on');
+			noRestSw.classList.toggle('dp-on', turningOn);
+			if (turningOn) {
+				allInModal('.dp-toggle-sw[data-field]').forEach(function(sw) {
+					if (sw.dataset.field !== 'ShowName' && sw.dataset.field !== 'NoRestrictions')
+						sw.classList.remove('dp-on');
+				});
+				allInModal('.dp-al-slider').forEach(function(grp) { dpSetAllergen(grp, 0); });
+			}
+			dpLockPrefs(turningOn);
+			dpMarkDirty();
+		});
+	}
+	document.getElementById('pn-dp-close-btn').addEventListener('click',  function() { dpClose(); });
+	document.getElementById('pn-dp-cancel-btn').addEventListener('click',  function() { dpClose(); });
+	document.getElementById('pn-dp-save-btn').addEventListener('click',    dpSave);
+	document.getElementById('pn-dp-overlay').addEventListener('click',     function(e) { if (e.target === this) dpClose(); });
+	document.addEventListener('keydown', function(e) {
+		if ((e.key === 'Escape' || e.keyCode === 27) && document.getElementById('pn-dp-overlay').classList.contains('pn-open'))
+			dpClose();
+	});
+
+	// Info popover
+	var dpInfoPop = document.getElementById('dp-info-pop');
+	allInModal('[data-info-btn]').forEach(function(btn) {
+		btn.addEventListener('click', function(e) {
+			e.stopPropagation();
+			var rect = btn.getBoundingClientRect();
+			var isOpen = dpInfoPop.classList.contains('dp-pop-open');
+			dpInfoPop.classList.remove('dp-pop-open');
+			if (isOpen) return;
+			var top  = rect.bottom + 6;
+			var left = rect.left;
+			if (left + 295 > window.innerWidth - 10) left = window.innerWidth - 305;
+			dpInfoPop.style.top  = top  + 'px';
+			dpInfoPop.style.left = left + 'px';
+			dpInfoPop.classList.add('dp-pop-open');
+		});
+	});
+	document.addEventListener('click', function() { if (dpInfoPop) dpInfoPop.classList.remove('dp-pop-open'); });
+
+	// Pre-load on page load so summary is populated immediately
+	$.getJSON(DP_LOAD_URL, function(r) {
+		if (r && r.status === 0 && r.prefs) {
+			dpRender(r.prefs);
+			dpUpdateSummary(r.prefs);
+			dpLoaded = true;
+			dpSnap = dpCollect();
+		}
+	});
+})();
+<?php endif; ?>
+function pnaNotifMaybeHide() {
+    var list = document.getElementById('pna-notif-list');
+    if (list && !list.children.length) {
+        var c = document.getElementById('pna-notif-card');
+        if (c) c.remove();
+    }
+}
+function pnaDismissNotif(nid) {
+    var fd = new FormData(); fd.append('NotificationId', nid);
+    fetch('<?= UIR ?>PlayerAjax/dismiss_notification', { method: 'POST', body: fd, credentials: 'same-origin' })
+        .then(function (r) { return r.json(); })
+        .then(function (j) {
+            if (j && j.status === 0) {
+                var li = document.querySelector('.pna-notif-item[data-nid="' + nid + '"]');
+                if (li) li.remove();
+                pnaNotifMaybeHide();
+            }
+        });
+}
+function pnaDoDismissAllNotifs() {
+    fetch('<?= UIR ?>PlayerAjax/dismiss_all_notifications', { method: 'POST', credentials: 'same-origin' })
+        .then(function (r) { return r.json(); })
+        .then(function (j) {
+            if (j && j.status === 0) {
+                var c = document.getElementById('pna-notif-card');
+                if (c) c.remove();
+            }
+        });
+}
+function pnaDismissAllNotifs() {
+    if (typeof tnConfirm === 'function') {
+        tnConfirm({ title: 'Clear all notifications?', body: 'This cannot be undone.', confirmLabel: 'Clear all', danger: true, onConfirm: pnaDoDismissAllNotifs });
+    } else {
+        pnaDoDismissAllNotifs();
+    }
+}
 </script>
+
+<!-- =============================================
+     Qualification Test Quiz Modal
+     ============================================= -->
+<?php if ($isOwnProfile && (!empty($QualTestReeveEnabled) || !empty($QualTestCorporaEnabled))): ?>
+<style>
+.pn-qt-cards { display: flex; flex-direction: row; gap: 14px; margin-top: 8px; flex-wrap: wrap; }
+.pn-qt-card { background: var(--ork-bg-inset); border: 1px solid var(--ork-border); border-radius: 8px; padding: 16px 18px; flex: 1 1 260px; min-width: 220px; }
+@media (max-width: 600px) {
+.pn-qt-cards { flex-direction: column; }
+.pn-qt-card { flex: unset; min-width: 0; }
+/* Touch targets — every control in this module measured 19-30px tall on a phone. */
+#pn-qt-chooser-overlay .pn-btn,
+#pn-quiz-overlay .pn-btn { min-height: 44px; display: inline-flex; align-items: center; justify-content: center; }
+#pn-qt-chooser-overlay .pn-qt-card .pn-btn-sm { display: flex; width: 100%; min-height: 48px; }
+#pn-quiz-close-btn,
+#pn-qt-chooser-close-btn,
+.pn-qt-history-panel-close { min-width: 44px; min-height: 44px; }
+}
+.pn-qt-card-title { font-weight: 700; font-size: 1rem; color: #2d3748; margin-bottom: 8px; }
+.pn-qt-status { font-size: 0.88rem; font-weight: 600; margin-bottom: 6px; }
+.pn-qt-status-pass   { color: #276749; }
+.pn-qt-status-expired{ color: #b7791f; }
+.pn-qt-status-none   { color: #718096; }
+.pn-qt-detail { font-size: 0.8rem; color: #718096; margin-bottom: 10px; }
+.pn-qt-meta { font-size: 0.78rem; color: #718096; line-height: 1.5; margin-bottom: 10px; }
+.pn-qt-meta strong { color: #2d3748; font-weight: 600; }
+.pn-qt-take-btn { margin-top: 4px; }
+.pn-qt-retake-warning { margin-top: 6px; padding: 7px 10px; background: #fff5f5; border: 1px solid #feb2b2; border-radius: 5px; font-size: 0.8rem; color: #9b2c2c; line-height: 1.4; }
+.pn-qt-retake-warning i { margin-right: 5px; }
+.pn-qt-reset-retakes-btn { margin-top: 4px; }
+/* Past-attempts history (player + manager view) */
+.pn-qt-history { font-size: 0.8rem; }
+/* Full-width review panel below the cards (uses the whole modal width). */
+.pn-qt-history-panel { margin-top: 16px; border: 1px solid var(--ork-border); border-radius: 10px; background: var(--ork-bg-inset); overflow: hidden; font-size: 0.85rem; }
+.pn-qt-history-panel-head { display: flex; align-items: center; justify-content: space-between; padding: 10px 14px; background: var(--ork-card-bg); border-bottom: 1px solid #edf2f7; }
+.pn-qt-history-panel-title { font-weight: 700; font-size: 0.92rem; color: #2d3748; }
+.pn-qt-history-panel-close { background: none; border: 0; font-size: 1.4rem; line-height: 1; color: #718096; cursor: pointer; padding: 0 4px; }
+.pn-qt-history-panel-close:hover { color: #2d3748; }
+/* Third nested scroller inside the modal body — give it a floor so it doesn't
+   collapse to 179px in landscape, and a dvh pass for mobile browser chrome. */
+#pn-qt-history-panel-body { padding: 12px 14px; max-height: max(220px, 46vh); max-height: max(220px, 46dvh); overflow-y: auto; overscroll-behavior: contain; }
+html[data-theme="dark"] .pn-qt-history-panel { background: #252d3a; border-color: #4a5568; }
+html[data-theme="dark"] .pn-qt-history-panel-head { background: #2d3748; border-color: #4a5568; }
+html[data-theme="dark"] .pn-qt-history-panel-title { color: #e2e8f0; }
+.pn-qt-hist-empty { color: #718096; padding: 4px 2px; }
+.pn-qt-hist-row { border: 1px solid var(--ork-border); border-radius: 7px; overflow: hidden; margin-bottom: 6px; }
+.pn-qt-hist-row.pass { border-left: 3px solid #48bb78; }
+.pn-qt-hist-row.fail { border-left: 3px solid #f56565; }
+.pn-qt-hist-toggle { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 11px; background: var(--ork-card-bg); border: 0; cursor: pointer; font: inherit; text-align: left; }
+.pn-qt-hist-toggle:hover { background: var(--ork-bg-secondary); }
+.pn-qt-hist-badge { font-weight: 700; font-size: 0.8rem; }
+.pn-qt-hist-row.pass .pn-qt-hist-badge { color: #276749; }
+.pn-qt-hist-row.fail .pn-qt-hist-badge { color: #9b2c2c; }
+.pn-qt-hist-score { font-weight: 600; color: #2d3748; }
+.pn-qt-hist-when { margin-left: auto; font-size: 0.76rem; color: #718096; }
+.pn-qt-hist-detail { padding: 8px 11px 10px; background: var(--ork-bg-inset); border-top: 1px solid var(--ork-divider); }
+.pn-qt-rev-q { border: 1px solid var(--ork-border); border-radius: 6px; padding: 8px 10px; margin-bottom: 6px; background: var(--ork-card-bg); }
+.pn-qt-rev-q.ok  .pn-qt-rev-qh { color: #276749; }
+.pn-qt-rev-q.bad .pn-qt-rev-qh { color: #9b2c2c; }
+.pn-qt-rev-qh { font-weight: 600; margin-bottom: 5px; }
+.pn-qt-rev-opt { padding: 3px 7px; border-radius: 4px; color: #4a5568; margin: 2px 0; font-size: 0.78rem; }
+.pn-qt-rev-opt.correct { background: #f0fff4; color: #276749; }
+.pn-qt-rev-opt.wrong   { background: #fff5f5; color: #9b2c2c; }
+.pn-qt-rev-opt em { font-style: normal; font-size: 0.7rem; text-transform: uppercase; letter-spacing: .03em; opacity: .75; }
+html[data-theme="dark"] .pn-qt-hist-toggle, html[data-theme="dark"] .pn-qt-rev-q { background: #2d3748; }
+html[data-theme="dark"] .pn-qt-hist-row, html[data-theme="dark"] .pn-qt-rev-q { border-color: #4a5568; }
+html[data-theme="dark"] .pn-qt-hist-detail { background: #252d3a; }
+html[data-theme="dark"] .pn-qt-hist-score { color: #e2e8f0; }
+/* Attempt-row meta: dim #718096 timestamp and light-mode pass/fail badges are
+   too faint on the navy row — lift to readable brights. */
+html[data-theme="dark"] .pn-qt-hist-when { color: #a0aec0; }
+html[data-theme="dark"] .pn-qt-hist-row.pass .pn-qt-hist-badge { color: #68d391; }
+html[data-theme="dark"] .pn-qt-hist-row.fail .pn-qt-hist-badge { color: #fc8181; }
+/* Dark: clearly-filled pills with near-white text + left accent, matching the
+   reeve/corpora results report — high contrast for both answer and label. */
+html[data-theme="dark"] .pn-qt-rev-opt.correct { background: #24503c; color: #eafff4; border-left: 3px solid #48bb78; }
+html[data-theme="dark"] .pn-qt-rev-opt.wrong   { background: #532a2e; color: #ffe9e9; border-left: 3px solid #f56565; }
+html[data-theme="dark"] .pn-qt-rev-opt em { opacity: 1; color: #cbd5e0; }
+/* Un-picked options (neither correct nor the player's pick): the base #4a5568 is
+   near-invisible on the navy card — lift to a readable muted grey. */
+html[data-theme="dark"] .pn-qt-rev-opt { color: #a0aec0; }
+/* Question headers: the light-mode green/red are too dark on the navy card. */
+html[data-theme="dark"] .pn-qt-rev-q.ok  .pn-qt-rev-qh { color: #68d391; }
+html[data-theme="dark"] .pn-qt-rev-q.bad .pn-qt-rev-qh { color: #fc8181; }
+/* Chooser modal */
+#pn-qt-chooser-overlay .pn-modal-box { width: 720px; max-width: calc(100vw - 40px); }
+.pn-qt-chooser-prompt { font-size: 0.92rem; color: #4a5568; margin-bottom: 14px; }
+.pn-qt-chooser-empty { padding: 18px; text-align: center; color: #718096; font-size: 0.9rem; }
+
+/* Dark mode — chooser cards */
+html[data-theme="dark"] .pn-qt-card {
+	background: var(--ork-bg-secondary, #2d3748);
+	border-color: var(--ork-border, #4a5568);
+}
+html[data-theme="dark"] .pn-qt-card-title { color: var(--ork-text, #e2e8f0); }
+html[data-theme="dark"] .pn-qt-status-pass    { color: #9ae6b4; }
+html[data-theme="dark"] .pn-qt-status-expired { color: #fbd38d; }
+html[data-theme="dark"] .pn-qt-status-none    { color: var(--ork-text-muted, #a0aec0); }
+html[data-theme="dark"] .pn-qt-detail,
+html[data-theme="dark"] .pn-qt-meta { color: var(--ork-text-muted, #a0aec0); }
+html[data-theme="dark"] .pn-qt-meta strong { color: var(--ork-text, #e2e8f0); }
+html[data-theme="dark"] .pn-qt-retake-warning {
+	background: #742a2a;
+	border-color: #fc8181;
+	color: #feb2b2;
+}
+html[data-theme="dark"] .pn-qt-reset-retakes-btn {
+	background: #44337a !important;
+	border-color: #553c9a !important;
+	color: #d6bcfa !important;
+}
+html[data-theme="dark"] .pn-qt-chooser-prompt { color: var(--ork-text-secondary, #cbd5e0); }
+html[data-theme="dark"] .pn-qt-chooser-empty  { color: var(--ork-text-muted, #a0aec0); }
+/* Quiz modal */
+#pn-quiz-overlay .pn-modal-box { width: 640px; max-width: calc(100vw - 40px); }
+
+/* Segmented progress bar */
+.pn-quiz-progress-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+.pn-quiz-progress { font-size: 0.8rem; font-weight: 600; color: #718096; }
+.pn-quiz-progress-score { font-size: 0.78rem; color: #a0aec0; }
+.pn-quiz-progress-segments { display: flex; gap: 3px; margin-bottom: 20px; }
+.pn-quiz-progress-seg { flex: 1; height: 7px; border-radius: 4px; background: #e2e8f0; transition: background 0.3s; }
+.pn-quiz-progress-seg-done { background: #38a169; }
+.pn-quiz-progress-seg-current { background: #2b6cb0; box-shadow: 0 0 0 2px rgba(43, 108, 176, 0.2); }
+
+/* Question text */
+.pn-quiz-q-text { font-size: 1.08rem; font-weight: 600; color: #2d3748; margin-bottom: 18px; line-height: 1.55; padding-bottom: 14px; border-bottom: 1px solid var(--ork-divider); }
+
+/* Answer labels — card style with radio indicator */
+.pn-quiz-answers { list-style: none; padding: 0; margin: 0 0 16px; }
+.pn-quiz-answer-item { margin-bottom: 8px; }
+.pn-quiz-answer-label { display: flex; align-items: flex-start; gap: 12px; padding: 12px 16px;
+                         border: 2px solid var(--ork-border); border-radius: 8px; cursor: pointer;
+                         font-size: 0.92rem; color: #2d3748; background: var(--ork-bg-inset); transition: background 0.15s, border-color 0.15s, box-shadow 0.15s, transform 0.15s; line-height: 1.45; }
+.pn-quiz-answer-radio { width: 18px; height: 18px; border-radius: 50%; border: 2px solid #cbd5e0; flex-shrink: 0; margin-top: 1px;
+                         display: flex; align-items: center; justify-content: center; transition: border-color 0.15s, background 0.15s; }
+.pn-quiz-answer-radio-inner { width: 9px; height: 9px; border-radius: 50%; background: transparent; transition: background 0.15s; }
+.pn-quiz-answer-label:hover:not(.pn-quiz-disabled):not(.pn-quiz-correct):not(.pn-quiz-wrong) {
+    background: var(--ork-card-bg); border-color: #bee3f8; box-shadow: 0 2px 6px rgba(0,0,0,0.05); transform: translateY(-1px); }
+.pn-quiz-answer-label:hover:not(.pn-quiz-disabled):not(.pn-quiz-correct):not(.pn-quiz-wrong) .pn-quiz-answer-radio { border-color: #2b6cb0; }
+.pn-quiz-answer-label.pn-quiz-selected:not(.pn-quiz-correct):not(.pn-quiz-wrong) { border-color: #2b6cb0; background: #ebf8ff; }
+.pn-quiz-answer-label.pn-quiz-selected:not(.pn-quiz-correct):not(.pn-quiz-wrong) .pn-quiz-answer-radio { border-color: #2b6cb0; }
+.pn-quiz-answer-label.pn-quiz-selected:not(.pn-quiz-correct):not(.pn-quiz-wrong) .pn-quiz-answer-radio-inner { background: #2b6cb0; }
+.pn-quiz-answer-label.pn-quiz-correct  { background: #f0fff4; border-color: #38a169; color: #276749; pointer-events: none; }
+.pn-quiz-answer-label.pn-quiz-correct .pn-quiz-answer-radio { border-color: #38a169; background: #38a169; }
+.pn-quiz-answer-label.pn-quiz-correct .pn-quiz-answer-radio-inner { background: #fff; }
+.pn-quiz-answer-label.pn-quiz-wrong    { background: #fff5f5; border-color: #e53e3e; color: #9b2c2c; pointer-events: none; }
+.pn-quiz-answer-label.pn-quiz-wrong .pn-quiz-answer-radio { border-color: #e53e3e; background: #e53e3e; }
+.pn-quiz-answer-label.pn-quiz-wrong .pn-quiz-answer-radio-inner { background: #fff; }
+.pn-quiz-answer-label.pn-quiz-disabled { pointer-events: none; opacity: 0.55; }
+.pn-quiz-answer-label.pn-quiz-correct, .pn-quiz-answer-label.pn-quiz-wrong { opacity: 1; }
+
+/* Feedback bar with slide animation */
+.pn-quiz-feedback { padding: 0; border-radius: 6px; font-size: 0.92rem; font-weight: 600; margin-top: 0;
+                     overflow: hidden; max-height: 0; opacity: 0; transition: max-height 0.3s ease, opacity 0.3s ease, padding 0.3s ease, margin 0.3s ease; }
+/* Cap in em, not px — at 200% text zoom a 70px cap clipped 52px of the message. */
+.pn-quiz-feedback.pn-quiz-feedback-show { max-height: 8em; opacity: 1; padding: 10px 14px; margin-top: 12px; }
+.pn-quiz-fb-correct { background: #c6f6d5; color: #276749; }
+.pn-quiz-fb-wrong   { background: #fed7d7; color: #9b2c2c; }
+.pn-quiz-nav { display: flex; justify-content: flex-end; align-items: center; margin-top: 12px; gap: 8px; }
+/* Spacing moved off the inline style so the sticky rule below can override it. */
+#pn-quiz-multi-submit-row { margin: 0 0 12px; }
+
+/* Result view */
+.pn-quiz-result { text-align: center; padding: 28px 0 20px; }
+.pn-quiz-result-icon { font-size: 3.5rem; margin-bottom: 12px; }
+.pn-quiz-result-pass { color: #276749; }
+.pn-quiz-result-fail { color: #9b2c2c; }
+.pn-quiz-result-heading { font-size: 1.2rem; font-weight: 700; margin: 0 0 6px;
+    background: transparent; border: none; padding: 0; border-radius: 0; text-shadow: none; }
+.pn-quiz-result-heading-pass { color: #276749; }
+.pn-quiz-result-heading-fail { color: #9b2c2c; }
+.pn-quiz-result-score { font-size: 2.4rem; font-weight: 800; margin-bottom: 6px; line-height: 1.1; }
+.pn-quiz-result-breakdown { font-size: 0.88rem; color: #4a5568; margin-bottom: 4px; }
+.pn-quiz-result-detail { font-size: 0.85rem; color: #718096; margin-bottom: 12px; }
+.pn-quiz-result-expiry-badge { display: inline-flex; align-items: center; gap: 6px; padding: 6px 16px;
+    border-radius: 20px; font-size: 0.85rem; font-weight: 600; background: #c6f6d5; color: #276749; margin-bottom: 16px; }
+
+/* Loading / error / instructions */
+.pn-quiz-loading { text-align: center; padding: 40px 0; color: #718096; }
+.pn-quiz-error-msg { background: #fed7d7; border: 1px solid #fc8181; color: #9b2c2c;
+                     padding: 10px 14px; border-radius: 6px; font-size: 0.88rem; margin-bottom: 12px; display: none; }
+.pn-quiz-instructions { padding: 20px 0; }
+.pn-quiz-instructions-icon { text-align: center; font-size: 2.5rem; color: #2b6cb0; margin-bottom: 14px; }
+.pn-quiz-instructions-body { padding: 12px 16px; background: #ebf4ff; border: 1px solid #bee3f8; border-left: 4px solid #2b6cb0;
+    border-radius: 0 6px 6px 0; font-size: 0.92rem; color: #2c5282; line-height: 1.65; margin-bottom: 18px; white-space: pre-line; }
+.pn-quiz-instructions-meta { font-size: 0.85rem; color: #718096; margin-bottom: 20px; text-align: center; }
+.pn-quiz-instructions-meta strong { color: #2d3748; }
+.pn-quiz-begin-row { text-align: center; }
+
+/* ── Dark mode — quiz modal contents ──────────────────── */
+html[data-theme="dark"] .pn-quiz-progress         { color: var(--ork-text-muted, #a0aec0); }
+html[data-theme="dark"] .pn-quiz-progress-score   { color: var(--ork-text-muted, #a0aec0); }
+html[data-theme="dark"] .pn-quiz-progress-seg     { background: #4a5568; }
+/* Done/current need brighter fills on the dark modal — the light-mode green/blue
+   and the faint current-glow wash out against #2d3748, so you can't tell which
+   question you're on. */
+html[data-theme="dark"] .pn-quiz-progress-seg-done    { background: #48bb78; }
+html[data-theme="dark"] .pn-quiz-progress-seg-current { background: #63b3ed; box-shadow: 0 0 0 2px rgba(99,179,237,0.5); }
+/* Answered segments also carry a hatch, so progress isn't signalled by colour alone.
+   This has to sit after every `background:` shorthand above (light and dark), or the
+   shorthand resets background-image back to none. */
+@media (max-width: 600px) {
+	.pn-quiz-progress-seg-done,
+	html[data-theme="dark"] .pn-quiz-progress-seg-done {
+		background-image: linear-gradient(45deg, rgba(255,255,255,.35) 25%, transparent 25%, transparent 50%, rgba(255,255,255,.35) 50%, rgba(255,255,255,.35) 75%, transparent 75%);
+		background-size: 6px 6px;
+	}
+}
+/* "Select all that apply" hint — color moved off the inline style so dark mode
+   can lift it off the too-dark #4a5568 it used to hard-code. */
+.pn-quiz-multi-hint { color: #4a5568; }
+html[data-theme="dark"] .pn-quiz-multi-hint { color: #cbd5e0; }
+html[data-theme="dark"] .pn-quiz-q-text {
+	color: var(--ork-text, #e2e8f0);
+	border-bottom-color: var(--ork-border, #4a5568);
+}
+html[data-theme="dark"] .pn-quiz-answer-label {
+	background: var(--ork-bg-tertiary, #374151);
+	border-color: var(--ork-border, #4a5568);
+	color: var(--ork-text, #e2e8f0);
+}
+html[data-theme="dark"] .pn-quiz-answer-radio { border-color: #718096; }
+html[data-theme="dark"] .pn-quiz-answer-label:hover:not(.pn-quiz-disabled):not(.pn-quiz-correct):not(.pn-quiz-wrong) {
+	background: #4a5568;
+	border-color: #63b3ed;
+}
+html[data-theme="dark"] .pn-quiz-answer-label:hover:not(.pn-quiz-disabled):not(.pn-quiz-correct):not(.pn-quiz-wrong) .pn-quiz-answer-radio { border-color: #63b3ed; }
+html[data-theme="dark"] .pn-quiz-answer-label.pn-quiz-selected:not(.pn-quiz-correct):not(.pn-quiz-wrong) {
+	background: #2a4365;
+	border-color: #63b3ed;
+}
+html[data-theme="dark"] .pn-quiz-answer-label.pn-quiz-selected:not(.pn-quiz-correct):not(.pn-quiz-wrong) .pn-quiz-answer-radio { border-color: #63b3ed; }
+html[data-theme="dark"] .pn-quiz-answer-label.pn-quiz-selected:not(.pn-quiz-correct):not(.pn-quiz-wrong) .pn-quiz-answer-radio-inner { background: #63b3ed; }
+html[data-theme="dark"] .pn-quiz-answer-label.pn-quiz-correct {
+	background: #22543d;
+	border-color: #38a169;
+	color: #9ae6b4;
+}
+html[data-theme="dark"] .pn-quiz-answer-label.pn-quiz-wrong {
+	background: #742a2a;
+	border-color: #fc8181;
+	color: #feb2b2;
+}
+html[data-theme="dark"] .pn-quiz-fb-correct { background: #22543d; color: #9ae6b4; }
+html[data-theme="dark"] .pn-quiz-fb-wrong   { background: #742a2a; color: #feb2b2; }
+/* Result view */
+html[data-theme="dark"] .pn-quiz-result-pass,
+html[data-theme="dark"] .pn-quiz-result-heading-pass { color: #9ae6b4; }
+html[data-theme="dark"] .pn-quiz-result-fail,
+html[data-theme="dark"] .pn-quiz-result-heading-fail { color: #feb2b2; }
+html[data-theme="dark"] .pn-quiz-result-score     { color: var(--ork-text, #e2e8f0); }
+html[data-theme="dark"] .pn-quiz-result-breakdown { color: var(--ork-text-secondary, #cbd5e0); }
+html[data-theme="dark"] .pn-quiz-result-detail    { color: var(--ork-text-muted, #a0aec0); }
+html[data-theme="dark"] .pn-quiz-result-expiry-badge { background: #22543d; color: #9ae6b4; }
+/* Instructions / loading / error */
+html[data-theme="dark"] .pn-quiz-loading { color: var(--ork-text-muted, #a0aec0); }
+html[data-theme="dark"] .pn-quiz-error-msg {
+	background: #742a2a;
+	border-color: #fc8181;
+	color: #feb2b2;
+}
+html[data-theme="dark"] .pn-quiz-instructions-icon { color: #63b3ed; }
+html[data-theme="dark"] .pn-quiz-instructions-body {
+	background: #2a4365;
+	border-color: #4299e1;
+	border-left-color: #63b3ed;
+	color: #ebf8ff;
+}
+html[data-theme="dark"] .pn-quiz-instructions-meta { color: var(--ork-text-muted, #a0aec0); }
+html[data-theme="dark"] .pn-quiz-instructions-meta strong { color: var(--ork-text, #e2e8f0); }
+/* Report-question form inside the quiz modal. Styling lives here rather than
+   inline so the mobile block immediately below can override it — same specificity,
+   so it only wins by coming later in this stylesheet. */
+#pn-quiz-report-reason { padding: 5px 8px; background: var(--ork-input-bg); border: 1px solid var(--ork-input-border); border-radius: 4px; font-size: 0.85rem;
+                         max-width: 100%; min-width: 0; box-sizing: border-box; }
+#pn-quiz-report-reason:focus { background: var(--ork-card-bg); }
+/* Shown only for "Other", which says nothing without the reporter's own words. */
+#pn-quiz-report-comment { display: block; box-sizing: border-box; width: 100%; max-width: 480px; margin: 8px 0; padding: 6px 8px;
+                          background: var(--ork-input-bg); border: 1px solid var(--ork-input-border); border-radius: 4px;
+                          font: inherit; font-size: 0.85rem; resize: vertical; }
+#pn-quiz-report-comment[hidden] { display: none; }
+#pn-quiz-report-comment:focus { background: var(--ork-card-bg); }
+#pn-quiz-report-comment:not([hidden]) + #pn-quiz-report-submit { margin-left: 0; }
+#pn-quiz-report-submit { margin-left: 6px; font-size: 0.82rem; }
+#pn-quiz-report-cancel { margin-left: 4px; font-size: 0.82rem; }
+#pn-quiz-report-thanks { font-size: 0.82rem; color: #276749; }
+html[data-theme="dark"] #pn-quiz-report-reason,
+html[data-theme="dark"] #pn-quiz-report-comment {
+	background: var(--ork-input-bg, #374151);
+	border-color: var(--ork-input-border, #4a5568);
+	color: var(--ork-text, #e2e8f0);
+}
+/* #276749 on the dark card is 1.80:1 — the only success signal for a report. */
+html[data-theme="dark"] #pn-quiz-report-thanks { color: #68d391; }
+@media (max-width: 600px) {
+	/* Report form — a native select takes its width from its longest option, which
+	   ran 105px past the modal on a 320px viewport; 16px also stops iOS zooming on focus. */
+	#pn-quiz-report-reason { width: 100%; font-size: 16px; min-height: 44px; }
+	#pn-quiz-report-comment { max-width: none; margin-bottom: 0; font-size: 16px; }
+	#pn-quiz-report-submit,
+	#pn-quiz-report-cancel { margin: 8px 6px 0 0; min-height: 44px; }
+}
+
+/* Non-visual answer markers (item 18) — correct/incorrect must not be colour-only. */
+.pn-quiz-sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+                   overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.pn-quiz-answer-mark { margin-left: auto; padding-left: 10px; flex-shrink: 0; }
+
+/* The quiz action rows lived inside the scroller, so Submit/Next sat 63-149px
+   below the modal fold on a phone and in landscape. Pin them to the bottom of
+   the scroller on those viewports only — at the 640px desktop width the modal
+   body doesn't scroll and nothing moves. */
+@media (max-width: 600px), (max-height: 600px) {
+	#pn-quiz-overlay #pn-quiz-multi-submit-row {
+		position: sticky; bottom: 0; z-index: 3;
+		margin: 0 -20px; padding: 10px 20px 12px;
+		background: var(--ork-card-bg); box-shadow: 0 -2px 8px rgba(0,0,0,0.10);
+	}
+	#pn-quiz-overlay .pn-quiz-nav.pn-quiz-nav-pinned {
+		position: sticky; bottom: 0; z-index: 3;
+		margin: 12px -20px -20px; padding: 10px 20px 20px;
+		background: var(--ork-card-bg); box-shadow: 0 -2px 8px rgba(0,0,0,0.10);
+	}
+	html[data-theme="dark"] #pn-quiz-overlay #pn-quiz-multi-submit-row,
+	html[data-theme="dark"] #pn-quiz-overlay .pn-quiz-nav.pn-quiz-nav-pinned { background: var(--ork-card-bg, #2d3748); }
+	/* Don't nest a third scroll region inside a 291px modal body. */
+	#pn-qt-history-panel-body { max-height: none; overflow-y: visible; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.pn-quiz-feedback,
+	.pn-quiz-answer-label,
+	.pn-quiz-answer-radio,
+	.pn-quiz-answer-radio-inner,
+	.pn-quiz-progress-seg { transition: none !important; animation: none !important; }
+	.pn-quiz-answer-label:hover:not(.pn-quiz-disabled):not(.pn-quiz-correct):not(.pn-quiz-wrong) { transform: none !important; }
+}
+</style>
+
+<!-- Test chooser modal -->
+<?php
+	$_qualTypes = array_filter(['reeve' => "Reeve's Test", 'corpora' => 'Corpora Test'], function($k) use ($QualTestReeveEnabled, $QualTestCorporaEnabled) {
+		return ($k === 'reeve') ? !empty($QualTestReeveEnabled) : !empty($QualTestCorporaEnabled);
+	}, ARRAY_FILTER_USE_KEY);
+	$_qualResults   = is_array($QualResults ?? null) ? $QualResults : [];
+	$_qualKingdomId = $QualKingdomId ?? 0;
+	$_qualCanManage = $QualCanManage ?? false;
+	// Most kingdoms enable only ONE test, and asking "which would you like?" above a lone
+	// card reads as a choice the player doesn't actually have. The modal still earns its
+	// place (it carries the status, past attempts and retakes), so soften the wording
+	// rather than skip it.
+	$_qualOnlyOne   = (count($_qualTypes) === 1);
+?>
+<div class="pn-overlay" id="pn-qt-chooser-overlay" role="dialog" aria-modal="true" aria-labelledby="pn-qt-chooser-title" aria-hidden="true" inert>
+	<div class="pn-modal-box">
+		<div class="pn-modal-header">
+			<h3 class="pn-modal-title" id="pn-qt-chooser-title" tabindex="-1"><i class="fas fa-clipboard-check" style="margin-right:8px;color:#2c5282"></i><?= $_qualOnlyOne ? 'Qualification Test' : 'Which test would you like to take?' ?></h3>
+			<button class="pn-modal-close-btn" id="pn-qt-chooser-close-btn" aria-label="Close">&times;</button>
+		</div>
+		<div class="pn-modal-body">
+			<?php if (empty($_qualTypes)): ?>
+			<div class="pn-qt-chooser-empty">No tests are currently enabled for your kingdom.</div>
+			<?php else: ?>
+			<div class="pn-qt-chooser-prompt"><?= $_qualOnlyOne
+				? 'Your current status, score, and remaining retakes are shown below.'
+				: 'Pick a test to begin. Your current status, score, and remaining retakes are listed below.' ?></div>
+			<div class="pn-qt-cards">
+				<?php foreach ($_qualTypes as $_qtType => $_qtLabel): ?>
+				<?php
+					$_qr           = $_qualResults[$_qtType] ?? null;
+					// A record with QualResultId == 0 is a retake/attempt-only entry:
+					// the player has TAKEN the test but never PASSED (ork_qual_result
+					// is written only on a pass). Only a genuine passing result can be
+					// "Passed" or "Expired"; otherwise they simply haven't passed yet.
+					$_qtHasPass    = $_qr && !empty($_qr['QualResultId']);
+					$_qtPassed     = $_qtHasPass && empty($_qr['Expired']);
+					$_qtExpired    = $_qtHasPass && !empty($_qr['Expired']);
+					$_qtAttempted  = $_qr && !$_qtHasPass; // taken, never passed
+					$_qtConfig     = ($QualConfigs ?? [])[$_qtType] ?? ['MaxRetakes' => 0];
+					$_qtMaxRetakes = (int)$_qtConfig['MaxRetakes'];
+					$_qtRetakes    = (int)(($_qualResults[$_qtType]['RetakeCount'] ?? 0));
+					$_qtBlocked    = $_qtMaxRetakes > 0 && $_qtRetakes >= $_qtMaxRetakes;
+					// Score/expiry only mean something for a real passing result;
+					// the synthesized attempt-only entry carries a fake 0%.
+					$_qtScore      = $_qtHasPass ? (int)$_qr['ScorePercent'] : null;
+					$_qtExpires    = $_qtHasPass && !empty($_qr['ExpiresAt']) ? date('M j, Y', strtotime($_qr['ExpiresAt'])) : '';
+				?>
+				<div class="pn-qt-card" data-type="<?= $_qtType ?>">
+					<div class="pn-qt-card-title"><i class="fas fa-scroll"></i> <?= $_qtLabel ?></div>
+					<?php if ($_qtPassed): ?>
+						<div class="pn-qt-status pn-qt-status-pass"><i class="fas fa-check-circle"></i> Passed</div>
+						<div class="pn-qt-detail">Score: <?= $_qtScore ?>% &mdash; Expires <?= $_qtExpires ?></div>
+					<?php elseif ($_qtExpired): ?>
+						<div class="pn-qt-status pn-qt-status-expired"><i class="fas fa-clock"></i> Expired<?= $_qtExpires ? ' ' . $_qtExpires : '' ?></div>
+						<?php if ($_qtScore !== null): ?>
+						<div class="pn-qt-detail">Last passing score: <?= $_qtScore ?>%</div>
+						<?php endif; ?>
+					<?php elseif ($_qtAttempted): ?>
+						<div class="pn-qt-status pn-qt-status-none"><i class="fas fa-minus-circle"></i> Not passed yet</div>
+					<?php else: ?>
+						<div class="pn-qt-status pn-qt-status-none"><i class="fas fa-minus-circle"></i> Not yet taken</div>
+					<?php endif; ?>
+					<div class="pn-qt-meta">
+						<?php if ($_qtMaxRetakes > 0): ?>
+							Retakes used: <strong><?= $_qtRetakes ?> of <?= $_qtMaxRetakes ?></strong>
+						<?php else: ?>
+							Retakes used: <strong><?= $_qtRetakes ?></strong> <span style="color:#a0aec0">(no limit)</span>
+						<?php endif; ?>
+					</div>
+					<?php
+					  // Switched on, but nothing published (or too few questions to fill a test).
+					  // Starting it would fail with "Not enough active questions available", so do
+					  // not offer it — say why, and let them see their history.
+					  $_qtTakeableNow = !empty($QualTakeable[$_qtType]);
+					?>
+					<?php if (!$_qtTakeableNow): ?>
+					<div class="pn-qt-retake-warning" style="background:#edf2f7;border-color:#cbd5e0;color:#4a5568;">
+						<i class="fas fa-hourglass-half"></i> This test isn't ready yet &mdash; your kingdom is still putting the questions together. Check back soon.
+					</div>
+					<?php elseif ($_qtBlocked): ?>
+					<div class="pn-qt-retake-warning">
+						<i class="fas fa-ban"></i> You may not retake this test again. Please reach out to your local monarchy for further instructions.
+					</div>
+					<?php else: ?>
+					<button class="pn-btn pn-btn-sm pn-btn-primary pn-qt-take-btn"
+					        data-type="<?= $_qtType ?>"
+					        data-kingdom="<?= $_qualKingdomId ?>"
+					        data-label="<?= htmlspecialchars($_qtLabel) ?>">
+						<i class="fas fa-play-circle"></i> <?= $_qtPassed ? 'Retake Test' : 'Take Test' ?>
+					</button>
+					<?php endif; ?>
+					<?php // Officer-only, and only when a retake LIMIT exists. With no limit the count never
+				      // blocks anyone, so resetting it changes nothing a player can feel — offering it
+				      // there just invites "did that actually do something?". ?>
+					<?php if ($_qualCanManage && $_qtMaxRetakes > 0): ?>
+					<button class="pn-btn pn-btn-sm pn-btn-ghost pn-qt-reset-retakes-btn"
+					        data-type="<?= $_qtType ?>"
+					        data-kingdom="<?= $_qualKingdomId ?>"
+					        data-player="<?= $QualPlayerId ?? 0 ?>"
+					        style="color:#553c9a;border-color:#d6bcfa;font-size:0.75rem;">
+						<i class="fas fa-undo-alt"></i> Reset Retakes
+					</button>
+					<?php endif; ?>
+					<?php if ($isOwnProfile || $_qualCanManage): ?>
+					<button type="button" class="pn-btn pn-btn-sm pn-btn-ghost pn-qt-history-btn"
+					        data-type="<?= $_qtType ?>"
+					        data-kingdom="<?= $_qualKingdomId ?>"
+					        data-player="<?= (int)($QualPlayerId ?? 0) ?>"
+					        data-label="<?= htmlspecialchars($_qtLabel) ?>"
+					        style="margin-top:4px;font-size:0.78rem;" aria-expanded="false">
+						<i class="fas fa-history"></i> View past attempts
+					</button>
+					<?php endif; ?>
+				</div>
+				<?php endforeach; ?>
+			</div>
+			<!-- Full-width review panel: "View past attempts" renders here, using the whole modal. -->
+			<div class="pn-qt-history-panel" id="pn-qt-history-panel" style="display:none;">
+				<div class="pn-qt-history-panel-head">
+					<span class="pn-qt-history-panel-title" id="pn-qt-history-panel-title"></span>
+					<button type="button" class="pn-qt-history-panel-close" id="pn-qt-history-panel-close" aria-label="Close">&times;</button>
+				</div>
+				<div id="pn-qt-history-panel-body"></div>
+			</div>
+			<?php endif; ?>
+		</div>
+	</div>
+</div>
+<script>
+/* Shared modal plumbing for the two qualification-test overlays: background
+   scroll lock (matching pnOpenDesignModal's pattern, but depth-counted because
+   pnConfirm stacks over these), focus capture/restore and a Tab trap. Nothing
+   here is width-dependent. */
+window.PnQtModal = window.PnQtModal || (function() {
+	var depth = 0, prevOverflow = null;
+	function lock() {
+		if (depth === 0) { prevOverflow = document.body.style.overflow; document.body.style.overflow = 'hidden'; }
+		depth++;
+	}
+	function unlock() {
+		depth = Math.max(0, depth - 1);
+		if (depth === 0) { document.body.style.overflow = prevOverflow || ''; prevOverflow = null; }
+	}
+	var FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+	function visibleFocusable(ov) {
+		var out = [];
+		ov.querySelectorAll(FOCUSABLE).forEach(function(el) {
+			if (el.offsetWidth || el.offsetHeight || el === document.activeElement) out.push(el);
+		});
+		return out;
+	}
+	function trap(ov, e) {
+		if (e.key !== 'Tab' && e.keyCode !== 9) return;
+		if (!ov.classList.contains('pn-open')) return;
+		var f = visibleFocusable(ov);
+		if (!f.length) return;
+		var first = f[0], last = f[f.length - 1];
+		if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+		else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+	}
+	return {
+		open: function(ov, focusTarget) {
+			if (!ov || ov.classList.contains('pn-open')) return;
+			ov._pnReturnFocus = document.activeElement;
+			ov.classList.add('pn-open');
+			ov.setAttribute('aria-hidden', 'false');
+			// A closed .pn-overlay is only opacity:0/pointer-events:none — its buttons
+			// stay in the tab order. inert takes them out while it's shut.
+			ov.removeAttribute('inert');
+			lock();
+			if (!ov._pnTrapBound) {
+				ov._pnTrapBound = true;
+				ov.addEventListener('keydown', function(e) { trap(ov, e); });
+			}
+			var t = focusTarget || ov.querySelector('.pn-modal-title') || ov.querySelector('.pn-modal-close-btn');
+			if (t && t.focus) { try { t.focus({ preventScroll: true }); } catch (err) { t.focus(); } }
+		},
+		close: function(ov) {
+			if (!ov || !ov.classList.contains('pn-open')) return;
+			ov.classList.remove('pn-open');
+			ov.setAttribute('aria-hidden', 'true');
+			ov.setAttribute('inert', '');
+			unlock();
+			var back = ov._pnReturnFocus;
+			ov._pnReturnFocus = null;
+			if (back && back.focus && document.contains(back)) { try { back.focus({ preventScroll: true }); } catch (err) { back.focus(); } }
+		},
+		// Move focus to an element that isn't normally focusable (a heading, the
+		// feedback bar) after a view swap that would otherwise dump focus on <body>.
+		focusRegion: function(el) {
+			if (!el) return;
+			if (!el.hasAttribute('tabindex')) el.setAttribute('tabindex', '-1');
+			try { el.focus({ preventScroll: true }); } catch (err) { el.focus(); }
+		}
+	};
+})();
+function pnOpenTestChooser() {
+	var ov = document.getElementById('pn-qt-chooser-overlay');
+	if (!ov) return;
+	// Open cleanly: collapse and clear the shared "past attempts" panel so stale
+	// state from a previous open doesn't linger, and so reopening re-fetches
+	// (picking up attempts taken since the modal was last opened).
+	if (typeof window._pnResetQualHistory === 'function') {
+		window._pnResetQualHistory();
+	}
+	ov.querySelectorAll('.pn-qt-history-btn').forEach(function(btn) {
+		btn.setAttribute('aria-expanded', 'false');
+	});
+	window.PnQtModal.open(ov, document.getElementById('pn-qt-chooser-title'));
+}
+(function() {
+	var ov = document.getElementById('pn-qt-chooser-overlay');
+	if (!ov) return;
+	function closeChooser() { window.PnQtModal.close(ov); }
+	var closeBtn = document.getElementById('pn-qt-chooser-close-btn');
+	if (closeBtn) closeBtn.addEventListener('click', closeChooser);
+	ov.addEventListener('click', function(e) { if (e.target === ov) closeChooser(); });
+	// Escape closes the chooser — but if the full-width history panel is open, close
+	// that first (one layer at a time).
+	document.addEventListener('keydown', function(e) {
+		if ((e.key !== 'Escape' && e.keyCode !== 27) || !ov.classList.contains('pn-open')) return;
+		var panel = document.getElementById('pn-qt-history-panel');
+		if (panel && panel.style.display !== 'none') {
+			if (typeof window._pnResetQualHistory === 'function') window._pnResetQualHistory();
+			else panel.style.display = 'none';
+			return;
+		}
+		closeChooser();
+	});
+	// When a take button is clicked inside the chooser, close the chooser so the quiz modal isn't behind it.
+	ov.querySelectorAll('.pn-qt-take-btn').forEach(function(btn) {
+		btn.addEventListener('click', closeChooser);
+	});
+})();
+</script>
+
+<div class="pn-overlay" id="pn-quiz-overlay" role="dialog" aria-modal="true" aria-labelledby="pn-quiz-modal-title" aria-hidden="true" inert>
+	<div class="pn-modal-box">
+		<div class="pn-modal-header">
+			<h3 class="pn-modal-title" id="pn-quiz-modal-title" tabindex="-1"><i class="fas fa-clipboard-check" style="margin-right:8px;color:#2c5282"></i>Take Test</h3>
+			<button class="pn-modal-close-btn" id="pn-quiz-close-btn" aria-label="Close">&times;</button>
+		</div>
+		<div class="pn-modal-body" id="pn-quiz-body">
+			<div class="pn-quiz-loading" id="pn-quiz-loading"><i class="fas fa-spinner fa-spin"></i> Loading questions&hellip;</div>
+			<div class="pn-quiz-error-msg" id="pn-quiz-error"></div>
+
+			<!-- Instructions view -->
+			<div id="pn-quiz-instructions-view" style="display:none">
+				<div class="pn-quiz-instructions">
+					<div class="pn-quiz-instructions-icon"><i class="fas fa-info-circle"></i></div>
+					<div class="pn-quiz-instructions-body" id="pn-quiz-instructions-text"></div>
+					<div class="pn-quiz-instructions-meta" id="pn-quiz-instructions-meta"></div>
+					<div class="pn-quiz-begin-row">
+						<button class="pn-btn pn-btn-primary" id="pn-quiz-begin-btn"><i class="fas fa-play-circle" style="margin-right:6px;"></i>Begin Test</button>
+					</div>
+				</div>
+			</div>
+
+			<!-- Question view -->
+			<div id="pn-quiz-question-view" style="display:none">
+				<div class="pn-quiz-progress-header" role="status" aria-live="polite" aria-atomic="true">
+					<div class="pn-quiz-progress" id="pn-quiz-progress-text"></div>
+					<div class="pn-quiz-progress-score" id="pn-quiz-progress-score"></div>
+				</div>
+				<div class="pn-quiz-progress-segments" id="pn-quiz-progress-segments" role="img" aria-label=""></div>
+				<div class="pn-quiz-q-text" id="pn-quiz-q-text" tabindex="-1"></div>
+				<ul class="pn-quiz-answers" id="pn-quiz-answers"></ul>
+				<!-- Multi-correct affordances: hidden for single-answer questions. -->
+				<div class="pn-quiz-multi-hint" id="pn-quiz-multi-hint" style="display:none;font-size:0.82rem;margin:6px 0 10px;"><i class="fas fa-check-square" style="margin-right:5px;color:#2b6cb0;"></i>Select all that apply, then submit.</div>
+				<div id="pn-quiz-multi-submit-row" style="display:none;">
+					<button class="pn-btn pn-btn-primary" id="pn-quiz-multi-submit-btn" disabled><i class="fas fa-check"></i> Submit Answer</button>
+				</div>
+				<div class="pn-quiz-feedback" id="pn-quiz-feedback" role="status" aria-live="polite" aria-atomic="true" tabindex="-1"></div>
+				<div id="pn-quiz-report-area" style="display:none;margin-top:10px;">
+					<button class="pn-btn pn-btn-ghost pn-btn-sm" id="pn-quiz-report-btn" style="font-size:0.8rem;"><i class="fas fa-flag" style="color:#e53e3e;margin-right:5px;"></i>Report Question</button>
+					<div id="pn-quiz-report-form" style="display:none;margin-top:8px;">
+						<label class="pn-quiz-sr-only" for="pn-quiz-report-reason">Reason for reporting this question</label>
+						<select id="pn-quiz-report-reason">
+							<option value="">— Select a reason —</option>
+							<option value="wording">Question is worded poorly</option>
+							<option value="correct">My answer was correct</option>
+							<option value="outdated">This has not been updated for recent changes</option>
+							<option value="other">Other</option>
+						</select>
+						<label class="pn-quiz-sr-only" for="pn-quiz-report-comment">Describe the problem with this question</label>
+						<textarea id="pn-quiz-report-comment" rows="2" maxlength="500" placeholder="What's wrong with this question?" hidden></textarea>
+						<button class="pn-btn pn-btn-sm pn-btn-primary" id="pn-quiz-report-submit">Submit</button>
+						<button class="pn-btn pn-btn-sm pn-btn-ghost" id="pn-quiz-report-cancel">Cancel</button>
+					</div>
+					<!-- Outside the form: a successful submit hides the form. -->
+					<span id="pn-quiz-report-thanks" style="display:none;"><i class="fas fa-check-circle"></i> Thanks for your report.</span>
+				</div>
+				<div class="pn-quiz-nav">
+					<span></span>
+					<button class="pn-btn pn-btn-primary" id="pn-quiz-next" style="display:none"><i class="fas fa-chevron-right"></i> Next</button>
+					<button class="pn-btn pn-btn-primary" id="pn-quiz-submit" style="display:none"><i class="fas fa-check"></i> Submit Test</button>
+				</div>
+			</div>
+
+			<!-- Result view -->
+			<div id="pn-quiz-result-view" style="display:none">
+				<div class="pn-quiz-result">
+					<div class="pn-quiz-result-icon" id="pn-quiz-result-icon"></div>
+					<h3 class="pn-quiz-result-heading" id="pn-quiz-result-heading" tabindex="-1"></h3>
+					<div class="pn-quiz-result-score" id="pn-quiz-result-score"></div>
+					<div class="pn-quiz-result-breakdown" id="pn-quiz-result-breakdown"></div>
+					<div class="pn-quiz-result-detail" id="pn-quiz-result-detail"></div>
+					<div id="pn-quiz-result-expiry-wrap" style="display:none">
+						<div class="pn-quiz-result-expiry-badge" id="pn-quiz-result-expiry">
+							<i class="fas fa-calendar-check"></i>
+							<span id="pn-quiz-result-expiry-text"></span>
+						</div>
+					</div>
+				</div>
+				<div class="pn-modal-footer">
+					<button class="pn-btn pn-btn-secondary" id="pn-quiz-done">Close</button>
+					<button class="pn-btn pn-btn-primary" id="pn-quiz-retake" style="display:none"><i class="fas fa-redo"></i> Retake</button>
+				</div>
+			</div>
+		</div>
+	</div>
+</div>
+<script>
+(function() {
+	var overlay        = document.getElementById('pn-quiz-overlay');
+	var quizBody       = document.getElementById('pn-quiz-body');
+	var navEl          = overlay ? overlay.querySelector('.pn-quiz-nav') : null;
+	var closeBtn       = document.getElementById('pn-quiz-close-btn');
+	var modalTitle     = document.getElementById('pn-quiz-modal-title');
+	var loading        = document.getElementById('pn-quiz-loading');
+	var errorMsg       = document.getElementById('pn-quiz-error');
+	var questionView   = document.getElementById('pn-quiz-question-view');
+	var resultView     = document.getElementById('pn-quiz-result-view');
+	var progressTxt    = document.getElementById('pn-quiz-progress-text');
+	var progressScore  = document.getElementById('pn-quiz-progress-score');
+	var progressSegs   = document.getElementById('pn-quiz-progress-segments');
+	var qText          = document.getElementById('pn-quiz-q-text');
+	var answersList    = document.getElementById('pn-quiz-answers');
+	var multiHintEl    = document.getElementById('pn-quiz-multi-hint');
+	var multiSubmitRow = document.getElementById('pn-quiz-multi-submit-row');
+	var multiSubmitBtn = document.getElementById('pn-quiz-multi-submit-btn');
+	var feedbackEl     = document.getElementById('pn-quiz-feedback');
+	var nextBtn        = document.getElementById('pn-quiz-next');
+	var submitBtn      = document.getElementById('pn-quiz-submit');
+	var doneBtn        = document.getElementById('pn-quiz-done');
+	var retakeBtn      = document.getElementById('pn-quiz-retake');
+	var reportArea     = document.getElementById('pn-quiz-report-area');
+	var reportBtn      = document.getElementById('pn-quiz-report-btn');
+	var reportForm     = document.getElementById('pn-quiz-report-form');
+	var reportReason   = document.getElementById('pn-quiz-report-reason');
+	var reportCorrectOpt = reportReason ? reportReason.querySelector('option[value="correct"]') : null;
+	var reportComment  = document.getElementById('pn-quiz-report-comment');
+	var reportSubmit   = document.getElementById('pn-quiz-report-submit');
+	var reportCancel   = document.getElementById('pn-quiz-report-cancel');
+	var reportThanks   = document.getElementById('pn-quiz-report-thanks');
+	var resultIcon     = document.getElementById('pn-quiz-result-icon');
+	var resultHeading  = document.getElementById('pn-quiz-result-heading');
+	var resultScore    = document.getElementById('pn-quiz-result-score');
+	var resultBreakdown= document.getElementById('pn-quiz-result-breakdown');
+	var resultDetail   = document.getElementById('pn-quiz-result-detail');
+	var resultExpiryWrap = document.getElementById('pn-quiz-result-expiry-wrap');
+	var resultExpiryText = document.getElementById('pn-quiz-result-expiry-text');
+	var instrView      = document.getElementById('pn-quiz-instructions-view');
+	var instrText      = document.getElementById('pn-quiz-instructions-text');
+	var instrMeta      = document.getElementById('pn-quiz-instructions-meta');
+	var beginBtn       = document.getElementById('pn-quiz-begin-btn');
+
+	var questions      = [];
+	var answers        = {};
+	var correctCount   = 0;
+	var currentIdx     = 0;
+	var passPercent    = 70;
+	// Set of checked answer ids for the multi-select question in view (null for single).
+	var multiSelected  = null;
+	// Pending answer id for a SINGLE-select question — chosen on click but not
+	// submitted until "Submit Answer", so a fat-fingered pick can be changed.
+	var singleSelected = null;
+	// True while the player is mid-test (questions in view, not yet finished) — used
+	// to confirm before an accidental close throws away in-progress answers.
+	var quizInProgress = false;
+	var currentType    = '';
+	var currentKingdom = 0;
+	var currentLabel   = '';
+	var isChecking     = false;
+
+	// The modal body is the only scroller, so every view swap has to put it back
+	// at the top — otherwise the new question renders above the visible band.
+	function resetQuizScroll() { if (quizBody) quizBody.scrollTop = 0; }
+
+	function prefersReducedMotion() {
+		return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+	}
+
+	function openModal(type, kingdom, label) {
+		currentType    = type;
+		currentKingdom = kingdom;
+		currentLabel   = label;
+		questions      = [];
+		answers        = {};
+		correctCount   = 0;
+		currentIdx     = 0;
+		isChecking     = false;
+		quizInProgress = false;
+
+		modalTitle.innerHTML = '<i class="fas fa-clipboard-check" style="margin-right:8px;color:#2c5282"></i>' + label;
+		window.PnQtModal.open(overlay, modalTitle);
+		// Also covers Retake, which re-enters openModal with the overlay already open
+		// after hiding the button that held focus.
+		window.PnQtModal.focusRegion(modalTitle);
+		resetQuizScroll();
+		showLoading(true);
+		errorMsg.style.display = 'none';
+		instrView.style.display = 'none';
+		questionView.style.display = 'none';
+		resultView.style.display = 'none';
+
+		var fd = new FormData();
+		fd.append('KingdomId', kingdom);
+		fd.append('TestType',  type);
+		fetch(PnConfig.uir + 'QualTestAjax/gettest', { method: 'POST', body: fd })
+			.then(function(r) { return r.json(); })
+			.then(function(j) {
+				showLoading(false);
+				if (j.status !== 0) { showError(j.error || 'Unable to load test questions.'); return; }
+				questions   = j.questions;
+				passPercent = j.pass_percent;
+				buildProgressSegments();
+				if (j.instructions) {
+					showInstructions(j.instructions);
+				} else {
+					renderQuestion(0);
+				}
+			})
+			.catch(function() { showLoading(false); showError('Network error. Please try again.'); });
+	}
+
+	function showInstructions(text) {
+		instrText.innerHTML = escHtml(text);
+		instrMeta.innerHTML = '<strong>' + questions.length + '</strong> question' + (questions.length !== 1 ? 's' : '') + ' &middot; <strong>' + passPercent + '%</strong> required to pass';
+		instrView.style.display = 'block';
+	}
+
+	beginBtn.addEventListener('click', function() {
+		instrView.style.display = 'none';
+		renderQuestion(0);
+	});
+
+	function buildProgressSegments() {
+		progressSegs.innerHTML = '';
+		for (var i = 0; i < questions.length; i++) {
+			var seg = document.createElement('div');
+			seg.className = 'pn-quiz-progress-seg';
+			progressSegs.appendChild(seg);
+		}
+	}
+
+	function updateProgressSegments() {
+		var segs = progressSegs.querySelectorAll('.pn-quiz-progress-seg');
+		var done = 0;
+		for (var i = 0; i < segs.length; i++) {
+			segs[i].className = 'pn-quiz-progress-seg';
+			if (answers.hasOwnProperty(questions[i].QualQuestionId)) {
+				segs[i].classList.add('pn-quiz-progress-seg-done');
+				done++;
+			}
+			if (i === currentIdx && !answers.hasOwnProperty(questions[i].QualQuestionId)) {
+				segs[i].classList.add('pn-quiz-progress-seg-current');
+			}
+		}
+		// The strip is otherwise pure colour — give it a text equivalent.
+		progressSegs.setAttribute('aria-label', done + ' of ' + segs.length + ' answered');
+	}
+
+	function renderQuestion(idx) {
+		var q     = questions[idx];
+		var total = questions.length;
+		currentIdx = idx;
+		quizInProgress = true; // answering questions — guard against accidental close
+
+		progressTxt.textContent = 'Question ' + (idx + 1) + ' of ' + total;
+		progressScore.textContent = correctCount + ' correct so far';
+		updateProgressSegments();
+		qText.textContent = q.QuestionText;
+
+		feedbackEl.classList.remove('pn-quiz-feedback-show', 'pn-quiz-fb-correct', 'pn-quiz-fb-wrong');
+		feedbackEl.className = 'pn-quiz-feedback';
+		nextBtn.style.display   = 'none';
+		submitBtn.style.display = 'none';
+		if (navEl) navEl.classList.remove('pn-quiz-nav-pinned');
+		reportArea.style.display = 'none';
+		reportForm.style.display = 'none';
+		// A report submitted on the previous question leaves the button hidden.
+		reportBtn.style.display  = 'inline-block';
+		reportReason.value = '';
+		reportComment.value = '';
+		syncReportComment();
+		if (reportCorrectOpt) reportCorrectOpt.hidden = false;
+		reportThanks.style.display = 'none';
+
+		var isMulti = (q.AnswerMode === 'multi');
+		multiHintEl.style.display    = isMulti ? '' : 'none';
+		// Both single and multi now confirm with the Submit button, so a mis-click
+		// can be corrected before it counts.
+		multiSubmitRow.style.display = '';
+		multiSubmitBtn.disabled      = true;
+		multiSelected  = isMulti ? Object.create(null) : null;
+		singleSelected = null;
+
+		answersList.innerHTML = '';
+		// role=radio is only valid inside a radiogroup; without it a screen reader
+		// gives no group name and no set position.
+		answersList.setAttribute('role', isMulti ? 'group' : 'radiogroup');
+		answersList.setAttribute('aria-labelledby', 'pn-quiz-q-text');
+		q.Answers.forEach(function(a, aIdx) {
+			var li    = document.createElement('li');
+			li.className = 'pn-quiz-answer-item';
+			var label = document.createElement('label');
+			label.className = 'pn-quiz-answer-label';
+			label.dataset.answerId = a.QualAnswerId;
+			// Roving tabindex for the radio pattern: one tab stop for the group.
+			// Checkboxes are individually tabbable, which is the correct pattern there.
+			label.setAttribute('tabindex', (isMulti || aIdx === 0) ? '0' : '-1');
+			label.setAttribute('role', isMulti ? 'checkbox' : 'radio');
+			label.setAttribute('aria-checked', 'false');
+			label.setAttribute('aria-label', (aIdx + 1) + ' of ' + q.Answers.length + ': ' + a.AnswerText);
+
+			var radio = document.createElement('span');
+			radio.className = 'pn-quiz-answer-radio';
+			var inner = document.createElement('span');
+			inner.className = 'pn-quiz-answer-radio-inner';
+			radio.appendChild(inner);
+			label.appendChild(radio);
+
+			var text = document.createElement('span');
+			text.textContent = a.AnswerText;
+			label.appendChild(text);
+
+			if (isMulti) {
+				// Multi: clicking toggles selection; scoring waits for Submit Answer.
+				var toggle = function() {
+					if (isChecking || answers.hasOwnProperty(q.QualQuestionId)) return;
+					if (multiSelected[a.QualAnswerId]) {
+						delete multiSelected[a.QualAnswerId];
+						label.classList.remove('pn-quiz-selected');
+						label.setAttribute('aria-checked', 'false');
+					} else {
+						multiSelected[a.QualAnswerId] = true;
+						label.classList.add('pn-quiz-selected');
+						label.setAttribute('aria-checked', 'true');
+					}
+					multiSubmitBtn.disabled = (Object.keys(multiSelected).length === 0);
+				};
+				label.addEventListener('click', toggle);
+				label.addEventListener('keydown', function(e) {
+					if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); }
+				});
+			} else {
+				// Single: clicking selects; scoring waits for Submit Answer so a
+				// mis-tap can be changed.
+				var selectSingle = function() {
+					if (isChecking || answers.hasOwnProperty(q.QualQuestionId)) return;
+					// Radio behaviour: clear any prior pick, then select this one.
+					answersList.querySelectorAll('.pn-quiz-answer-label').forEach(function(l) {
+						l.classList.remove('pn-quiz-selected');
+						l.setAttribute('aria-checked', 'false');
+						l.setAttribute('tabindex', '-1');
+					});
+					label.classList.add('pn-quiz-selected');
+					label.setAttribute('aria-checked', 'true');
+					label.setAttribute('tabindex', '0');
+					singleSelected = a.QualAnswerId;
+					multiSubmitBtn.disabled = false;
+				};
+				label.addEventListener('click', selectSingle);
+				label.addEventListener('keydown', function(e) {
+					if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); selectSingle(); return; }
+					// Arrow keys move and select, per the ARIA radiogroup pattern.
+					var move = 0, home = false, end = false;
+					if (e.key === 'ArrowDown'  || e.key === 'ArrowRight') move = 1;
+					else if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') move = -1;
+					else if (e.key === 'Home') home = true;
+					else if (e.key === 'End')  end  = true;
+					else return;
+					e.preventDefault();
+					if (answers.hasOwnProperty(q.QualQuestionId)) return;
+					var all = Array.prototype.slice.call(answersList.querySelectorAll('.pn-quiz-answer-label'));
+					var at  = all.indexOf(label);
+					var to  = home ? 0 : (end ? all.length - 1 : (at + move + all.length) % all.length);
+					if (!all[to]) return;
+					all[to].focus();
+					all[to].click();
+				});
+			}
+			li.appendChild(label);
+			answersList.appendChild(li);
+		});
+
+		questionView.style.display = 'block';
+		// Next kept the previous question's scroll offset, so the question text and
+		// progress bar rendered above the visible band of the modal body.
+		resetQuizScroll();
+		window.PnQtModal.focusRegion(qText);
+	}
+
+	// Correct/incorrect was signalled by colour alone (and in dark mode by hue
+	// alone, on an identical background) — add an icon and a screen-reader label.
+	function markOption(l, kind) {
+		if (!l || l.querySelector('.pn-quiz-answer-mark')) return;
+		var mark = document.createElement('span');
+		mark.className = 'pn-quiz-answer-mark';
+		mark.innerHTML = (kind === 'correct')
+			? '<i class="fas fa-check" aria-hidden="true"></i><span class="pn-quiz-sr-only">Correct answer</span>'
+			: '<i class="fas fa-times" aria-hidden="true"></i><span class="pn-quiz-sr-only">Your answer &mdash; incorrect</span>';
+		l.appendChild(mark);
+		// The option carries an aria-label, which would suppress the marker text
+		// above — fold the outcome into the label itself.
+		var name = l.getAttribute('aria-label');
+		if (name) {
+			l.setAttribute('aria-label', name + (kind === 'correct' ? ' — correct answer' : ' — your answer, incorrect'));
+		}
+	}
+
+	// `selected` is a number for single-select, or an array of ids for multi.
+	function checkAnswer(q, selected) {
+		if (isChecking) return;
+		var isMulti = Array.isArray(selected);
+		if (isMulti && selected.length === 0) return;
+		isChecking = true;
+
+		var allLabels = answersList.querySelectorAll('.pn-quiz-answer-label');
+		if (isMulti) {
+			allLabels.forEach(function(l) {
+				var picked = selected.indexOf(parseInt(l.dataset.answerId, 10)) !== -1;
+				l.classList.toggle('pn-quiz-selected', picked);
+				l.setAttribute('aria-checked', picked ? 'true' : 'false');
+			});
+			multiSubmitBtn.disabled = true;
+		} else {
+			allLabels.forEach(function(l) {
+				l.classList.remove('pn-quiz-selected');
+				l.setAttribute('aria-checked', 'false');
+			});
+			var sel0 = answersList.querySelector('[data-answer-id="' + selected + '"]');
+			if (sel0) { sel0.classList.add('pn-quiz-selected'); sel0.setAttribute('aria-checked', 'true'); }
+		}
+		allLabels.forEach(function(l) { l.classList.add('pn-quiz-disabled'); });
+
+		var fd = new FormData();
+		fd.append('KingdomId',  currentKingdom);
+		fd.append('TestType',   currentType);
+		fd.append('QuestionId', q.QualQuestionId);
+		if (isMulti) {
+			selected.forEach(function(id) { fd.append('AnswerIds[]', id); });
+		} else {
+			fd.append('AnswerId', selected);
+			fd.append('AnswerIds[]', selected); // dual-post for forward compat
+		}
+		fetch(PnConfig.uir + 'QualTestAjax/checkanswer', { method: 'POST', body: fd })
+			.then(function(r) { return r.json(); })
+			.then(function(j) {
+				if (j.status !== 0) {
+					allLabels.forEach(function(l) { l.classList.remove('pn-quiz-disabled'); l.classList.remove('pn-quiz-selected'); });
+					showError(j.error || 'Error checking answer.');
+					isChecking = false;
+					return;
+				}
+				answers[q.QualQuestionId] = selected;
+
+				// Server returns the full correct set (correct_answer_ids); the
+				// scalar correct_answer_id stays for single back-compat.
+				var correctIds = Array.isArray(j.correct_answer_ids)
+					? j.correct_answer_ids.map(function(x) { return parseInt(x, 10); })
+					: (j.correct_answer_id ? [parseInt(j.correct_answer_id, 10)] : []);
+				var pickedIds = isMulti ? selected : [selected];
+
+				if (j.is_correct) {
+					correctCount++;
+					pickedIds.forEach(function(id) {
+						var l = answersList.querySelector('[data-answer-id="' + id + '"]');
+						if (l) { l.classList.remove('pn-quiz-selected'); l.classList.add('pn-quiz-correct'); markOption(l, 'correct'); }
+					});
+					feedbackEl.className = 'pn-quiz-feedback pn-quiz-fb-correct';
+					feedbackEl.innerHTML = '<i class="fas fa-check-circle" style="margin-right:6px;"></i> Correct!';
+				} else {
+					pickedIds.forEach(function(id) {
+						var l = answersList.querySelector('[data-answer-id="' + id + '"]');
+						if (!l) return;
+						l.classList.remove('pn-quiz-selected');
+						// A picked id that's also correct = partially right; show green.
+						if (correctIds.indexOf(id) !== -1) { l.classList.add('pn-quiz-correct'); markOption(l, 'correct'); }
+						else                               { l.classList.add('pn-quiz-wrong');   markOption(l, 'wrong'); }
+					});
+					// Reveal correct answers the player missed.
+					correctIds.forEach(function(id) {
+						if (pickedIds.indexOf(id) !== -1) return;
+						var l = answersList.querySelector('[data-answer-id="' + id + '"]');
+						if (l) { l.classList.remove('pn-quiz-disabled'); l.classList.add('pn-quiz-correct'); markOption(l, 'correct'); }
+					});
+					feedbackEl.className = 'pn-quiz-feedback pn-quiz-fb-wrong';
+					feedbackEl.innerHTML = '<i class="fas fa-times-circle" style="margin-right:6px;"></i> Sorry, that\'s not correct.';
+				}
+
+				// Any question can be reported — a right answer doesn't mean the
+				// question is sound (it may be poorly worded or outdated). The
+				// "My answer was correct" reason only applies to a miss, so hide
+				// it when they got it right.
+				reportArea.style.display = 'block';
+				reportBtn.dataset.questionId = q.QualQuestionId;
+				if (reportCorrectOpt) reportCorrectOpt.hidden = !!j.is_correct;
+
+				isChecking = false;
+				requestAnimationFrame(function() {
+					feedbackEl.classList.add('pn-quiz-feedback-show');
+					// Submitting hides the button that held focus, so focus fell to
+					// <body> and nothing scrolled — the result was off-screen.
+					if (feedbackEl.scrollIntoView) {
+						feedbackEl.scrollIntoView({ block: 'nearest', behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
+					}
+					window.PnQtModal.focusRegion(feedbackEl);
+				});
+				progressScore.textContent = correctCount + ' correct so far';
+				updateProgressSegments();
+
+				// Answer locked in — retire the multi affordances.
+				multiSubmitRow.style.display = 'none';
+				multiHintEl.style.display    = 'none';
+
+				if (currentIdx < questions.length - 1) {
+					nextBtn.style.display = 'inline-block';
+				} else {
+					submitBtn.style.display = 'inline-block';
+				}
+				if (navEl) navEl.classList.add('pn-quiz-nav-pinned');
+			})
+			.catch(function() {
+				allLabels.forEach(function(l) { l.classList.remove('pn-quiz-disabled'); l.classList.remove('pn-quiz-selected'); });
+				showError('Network error. Please try again.');
+				isChecking = false;
+			});
+	}
+
+	// "Submit Answer" grades the current question — the whole selected set for
+	// multi, or the single pending pick.
+	if (multiSubmitBtn) {
+		multiSubmitBtn.addEventListener('click', function() {
+			if (multiSubmitBtn.disabled) return;
+			var q = questions[currentIdx];
+			if (q.AnswerMode === 'multi') {
+				var ids = Object.keys(multiSelected || {}).map(function(x) { return parseInt(x, 10); });
+				if (ids.length === 0) return;
+				checkAnswer(q, ids);
+			} else {
+				if (singleSelected == null) return;
+				checkAnswer(q, singleSelected);
+			}
+		});
+	}
+
+	function showLoading(show) { loading.style.display = show ? 'block' : 'none'; }
+	function showError(msg) { errorMsg.textContent = msg; errorMsg.style.display = 'block'; }
+	function escHtml(s) { var d = document.createElement('div'); d.appendChild(document.createTextNode(s)); return d.innerHTML; }
+
+	// The text box follows the select's value rather than its change event: a
+	// browser that restores "Other" on reload or back fires no change, so the
+	// form re-checks whenever it opens too.
+	function syncReportComment() {
+		reportComment.hidden = reportReason.value !== 'other';
+	}
+	reportReason.addEventListener('change', syncReportComment);
+	reportReason.addEventListener('input', syncReportComment);
+	reportBtn.addEventListener('click', function() {
+		reportForm.style.display = 'block';
+		reportBtn.style.display  = 'none';
+		syncReportComment();
+	});
+	reportCancel.addEventListener('click', function() {
+		reportForm.style.display = 'none';
+		reportBtn.style.display  = 'inline-block';
+	});
+	reportSubmit.addEventListener('click', function() {
+		var reason = reportReason.value;
+		if (!reason) { showError('Please select a reason.'); return; }
+		var comment = reason === 'other' ? reportComment.value.trim() : '';
+		if (reason === 'other' && !comment) {
+			syncReportComment();
+			showError('Please describe the problem with this question.');
+			reportComment.focus();
+			return;
+		}
+		var fd = new FormData();
+		fd.append('QuestionId', reportBtn.dataset.questionId);
+		fd.append('Reason', reason);
+		fd.append('Comment', comment);
+		fetch(PnConfig.uir + 'QualTestAjax/reportquestion', { method: 'POST', body: fd })
+			.then(function(r) { return r.json(); })
+			.then(function(j) {
+				if (j && j.status !== 0) {
+					reportForm.style.display = 'none';
+					reportBtn.style.display  = 'inline-block';
+					showError(j.error || 'Failed to submit report.');
+					return;
+				}
+				reportForm.style.display   = 'none';
+				reportThanks.style.display = 'inline';
+				errorMsg.style.display = 'none';
+			})
+			.catch(function() {
+				reportForm.style.display = 'none';
+				reportBtn.style.display = 'inline-block';
+				showError('Failed to submit report. Please try again.');
+			});
+	});
+
+	nextBtn.addEventListener('click', function() {
+		if (currentIdx < questions.length - 1) renderQuestion(currentIdx + 1);
+	});
+
+	submitBtn.addEventListener('click', function() {
+		pnConfirm({ title: 'Submit Test', message: 'Submit your test? This cannot be undone.', confirmText: 'Submit', danger: false }, function() {
+			questionView.style.display = 'none';
+			showLoading(true);
+			var fd = new FormData();
+			fd.append('KingdomId', currentKingdom);
+			fd.append('TestType',  currentType);
+			fd.append('Answers',   JSON.stringify(answers));
+			fetch(PnConfig.uir + 'QualTestAjax/submittest', { method: 'POST', body: fd })
+				.then(function(r) { return r.json(); })
+				.then(function(j) {
+					showLoading(false);
+					if (j.status !== 0) { showError(j.error || 'Error submitting test.'); questionView.style.display = 'block'; return; }
+					showResult(j);
+				})
+				.catch(function() { showLoading(false); showError('Network error. Please try again.'); questionView.style.display = 'block'; });
+		});
+	});
+
+	function animateScore(target, duration) {
+		if (prefersReducedMotion()) { resultScore.textContent = target + '%'; return; }
+		var start = null;
+		function step(ts) {
+			if (!start) start = ts;
+			var p = Math.min((ts - start) / duration, 1);
+			var eased = 1 - Math.pow(1 - p, 3);
+			resultScore.textContent = Math.round(eased * target) + '%';
+			if (p < 1) requestAnimationFrame(step);
+		}
+		requestAnimationFrame(step);
+	}
+
+	function fireConfetti() {
+		if (typeof window.confetti !== 'function') return;
+		// A 2s full-viewport particle burst is exactly what reduced-motion asks to skip.
+		if (prefersReducedMotion()) return;
+		var end = Date.now() + 2000;
+		var colors = ['#276749', '#48bb78', '#f6e05e', '#ffffff'];
+		(function frame() {
+			window.confetti({ particleCount: 4, angle: 60,  spread: 55, origin: { x: 0, y: 0.7 }, colors: colors, zIndex: 2000 });
+			window.confetti({ particleCount: 4, angle: 120, spread: 55, origin: { x: 1, y: 0.7 }, colors: colors, zIndex: 2000 });
+			if (Date.now() < end) requestAnimationFrame(frame);
+		})();
+	}
+
+	function showResult(j) {
+		quizInProgress = false; // test finished — closing is safe now
+		if (j.passed) {
+			fireConfetti();
+			resultIcon.innerHTML    = '<i class="fas fa-check-circle pn-quiz-result-pass" style="font-size:inherit;"></i>';
+			resultHeading.className = 'pn-quiz-result-heading pn-quiz-result-heading-pass';
+			resultHeading.textContent = 'Congratulations!';
+			resultScore.className   = 'pn-quiz-result-score pn-quiz-result-pass';
+			resultBreakdown.textContent = j.correct + ' of ' + j.total + ' correct';
+			resultDetail.textContent = 'You needed ' + j.pass_percent + '% to pass. You scored ' + j.score_percent + '%. Well done!';
+			if (j.expires_at) {
+				var d = new Date(j.expires_at.replace(' ', 'T'));
+				resultExpiryText.textContent = 'Valid until ' + d.toLocaleDateString('en-US', {year:'numeric',month:'long',day:'numeric'});
+				resultExpiryWrap.style.display = 'block';
+			} else {
+				resultExpiryWrap.style.display = 'none';
+			}
+			retakeBtn.style.display = 'none';
+		} else {
+			resultIcon.innerHTML    = '<i class="fas fa-times-circle pn-quiz-result-fail" style="font-size:inherit;"></i>';
+			resultHeading.className = 'pn-quiz-result-heading pn-quiz-result-heading-fail';
+			resultHeading.textContent = 'Not Quite';
+			resultScore.className   = 'pn-quiz-result-score pn-quiz-result-fail';
+			resultBreakdown.textContent = j.correct + ' of ' + j.total + ' correct';
+			resultDetail.textContent = 'You needed ' + j.pass_percent + '%, you scored ' + j.score_percent + '%. Keep studying and try again!';
+			resultExpiryWrap.style.display = 'none';
+			retakeBtn.style.display = 'inline-block';
+		}
+		resultView.style.display = 'block';
+		if (navEl) navEl.classList.remove('pn-quiz-nav-pinned');
+		resultScore.textContent = '0%';
+		// The result renders at the top of the scroller the question view left
+		// mid-scroll, and focus was on a button that has just been hidden.
+		resetQuizScroll();
+		window.PnQtModal.focusRegion(resultHeading);
+		setTimeout(function() { animateScore(j.score_percent, 800); }, 200);
+
+		if (j.passed) {
+			var card = document.querySelector('.pn-qt-card[data-type="' + currentType + '"]');
+			if (card) {
+				var statusEl = card.querySelector('.pn-qt-status');
+				var detailEl = card.querySelector('.pn-qt-detail');
+				if (statusEl) { statusEl.className = 'pn-qt-status pn-qt-status-pass'; statusEl.innerHTML = '<i class="fas fa-check-circle"></i> Passed'; }
+				if (detailEl && j.expires_at) {
+					var d2 = new Date(j.expires_at.replace(' ', 'T'));
+					detailEl.textContent = 'Score: ' + j.score_percent + '% \u2014 Expires ' + d2.toLocaleDateString('en-US', {year:'numeric',month:'long',day:'numeric'});
+				}
+				var takeBtn = card.querySelector('.pn-qt-take-btn');
+				if (takeBtn) takeBtn.innerHTML = '<i class="fas fa-play-circle"></i> Retake Test';
+			}
+			var valId = currentType === 'reeve' ? 'pn-qual-reeve-val' : 'pn-qual-corpora-val';
+			var sideVal = document.getElementById(valId);
+			if (sideVal && j.expires_at) {
+				var dSide = new Date(j.expires_at.replace(' ', 'T'));
+				var until = dSide.toISOString().slice(0,10);
+				sideVal.innerHTML = '<span class="pn-badge pn-badge-green">Until ' + until + '</span>';
+			}
+		}
+	}
+
+	// Guarded close: if a test is mid-progress, confirm (via the in-app dialog,
+	// matching Submit Test etc.) before discarding answers.
+	function requestCloseQuiz() {
+		if (!quizInProgress) {
+			window.PnQtModal.close(overlay);
+			return;
+		}
+		pnConfirm({
+			title: 'Leave the test?',
+			message: 'Your progress on this attempt will be lost and it won\'t be recorded.',
+			confirmText: 'Leave Test',
+			danger: true
+		}, function() {
+			quizInProgress = false;
+			window.PnQtModal.close(overlay);
+		});
+	}
+	closeBtn.addEventListener('click', requestCloseQuiz);
+	// The result-view "Close" is a finished test — no guard needed.
+	doneBtn.addEventListener('click',  function() { window.PnQtModal.close(overlay); });
+	retakeBtn.addEventListener('click', function() {
+		resultView.style.display = 'none';
+		openModal(currentType, currentKingdom, currentLabel);
+	});
+	overlay.addEventListener('click', function(e) { if (e.target === overlay) requestCloseQuiz(); });
+	// Escape closes the quiz too — via the same guard, so a mid-test Escape prompts
+	// before discarding progress.
+	document.addEventListener('keydown', function(e) {
+		if ((e.key === 'Escape' || e.keyCode === 27) && overlay.classList.contains('pn-open')) requestCloseQuiz();
+	});
+
+	document.querySelectorAll('.pn-qt-reset-retakes-btn').forEach(function(btn) {
+		btn.addEventListener('click', function() {
+			pnConfirm({ title: 'Reset Retake Count', message: 'Reset retake count for this player on this test?', confirmText: 'Reset', danger: true }, function() {
+				var fd = new FormData();
+				fd.append('KingdomId', btn.dataset.kingdom);
+				fd.append('PlayerId',  btn.dataset.player);
+				fd.append('TestType',  btn.dataset.type);
+				fetch(PnConfig.uir + 'QualTestAjax/resetplayerretakes', { method: 'POST', body: fd })
+					.then(function(r) { return r.json(); })
+					.then(function(j) {
+						if (j.status === 0) {
+							// Swap warning back to take button if present
+							var card = btn.closest('.pn-qt-card');
+							var warn = card && card.querySelector('.pn-qt-retake-warning');
+							if (warn) warn.style.display = 'none';
+							btn.textContent = '\u2713 Done';
+							setTimeout(function() { location.reload(); }, 1200);
+						} else { showError(j.error || 'Error resetting retakes.'); }
+					});
+			});
+		});
+	});
+
+	document.querySelectorAll('.pn-qt-take-btn').forEach(function(btn) {
+		btn.addEventListener('click', function() {
+			openModal(btn.dataset.type, btn.dataset.kingdom, btn.dataset.label);
+		});
+	});
+
+	// Past-attempts history: lazy-load the player's attempt list + per-attempt
+	// answer review. Reuses the shared attempts/attemptdetail endpoints, which
+	// authorize owner-or-manager; the button only renders for those viewers.
+	(function() {
+		function esc(s) {
+			return String(s == null ? '' : s)
+				.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+				.replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+		}
+		function renderReview(attempt) {
+			if (!attempt || !attempt.Questions || !attempt.Questions.length) {
+				return '<div class="pn-qt-hist-empty">No answer detail was recorded for this attempt.</div>';
+			}
+			var html = '';
+			attempt.Questions.forEach(function(q, i) {
+				var archived = (q.Archived ? ' <span style="font-size:0.66rem;font-weight:700;text-transform:uppercase;letter-spacing:.03em;color:#92400e;background:#fef3c7;padding:1px 6px;border-radius:4px;margin-left:4px;white-space:nowrap;">Archived</span>' : '') + (q.NotInLiveSet ? ' <span style="font-size:0.64rem;font-weight:600;text-transform:uppercase;letter-spacing:.03em;color:#64748b;background:#f1f5f9;border:1px solid #e2e8f0;padding:0 6px;border-radius:4px;margin-left:4px;white-space:nowrap;">Not in current test</span>' : '');
+				html += '<div class="pn-qt-rev-q ' + (q.Correct ? 'ok' : 'bad') + '">';
+				html += '<div class="pn-qt-rev-qh">' + (q.Correct ? '✓' : '✗') + ' ' + (i + 1) + '. ' + esc(q.QuestionText) + archived + '</div>';
+				(q.Options || []).forEach(function(o) {
+					var cls = o.IsCorrect ? 'correct' : (o.WasSelected ? 'wrong' : '');
+					var tag = o.WasSelected ? ' <em>(your pick)</em>' : (o.IsCorrect ? ' <em>(correct)</em>' : '');
+					html += '<div class="pn-qt-rev-opt ' + cls + '">' + esc(o.AnswerText) + tag + '</div>';
+				});
+				html += '</div>';
+			});
+			return html;
+		}
+		function post(endpoint, params, cb) {
+			var fd = new FormData();
+			Object.keys(params).forEach(function(k) { fd.append(k, params[k]); });
+			fetch(PnConfig.uir + endpoint, { method: 'POST', body: fd })
+				.then(function(r) { return r.json(); }).then(cb).catch(function() { cb(null); });
+		}
+		// Shared full-width panel below the cards — one at a time, uses the whole modal.
+		var panel      = document.getElementById('pn-qt-history-panel');
+		var panelBody  = document.getElementById('pn-qt-history-panel-body');
+		var panelTitle = document.getElementById('pn-qt-history-panel-title');
+		var panelClose = document.getElementById('pn-qt-history-panel-close');
+		var activeBtn  = null;
+
+		function closePanel() {
+			if (panel) panel.style.display = 'none';
+			if (activeBtn) activeBtn.setAttribute('aria-expanded', 'false');
+			activeBtn = null;
+		}
+		// Called once the panel actually has content — scrolling the "Loading…" stub
+		// moved the modal body 23px and left the real panel 114-137px below the fold.
+		function revealPanel() {
+			if (!panel || !panel.scrollIntoView) return;
+			panel.scrollIntoView({ block: 'start', behavior: 'smooth' });
+		}
+		// Exposed so pnOpenTestChooser can reset the panel each time the modal opens.
+		window._pnResetQualHistory = function() { if (panelBody) panelBody.innerHTML = ''; closePanel(); };
+		if (panelClose) panelClose.addEventListener('click', closePanel);
+
+		// Per-attempt review expansion (delegated within the shared panel body).
+		if (panelBody) panelBody.addEventListener('click', function(e) {
+			var t = e.target && e.target.closest ? e.target.closest('.pn-qt-hist-toggle') : null;
+			if (!t) return;
+			var detail = t.nextElementSibling;
+			if (detail.style.display !== 'none') { detail.style.display = 'none'; return; }
+			detail.style.display = 'block';
+			if (detail.dataset.loaded) return;
+			detail.innerHTML = '<div class="pn-qt-hist-empty">Loading…</div>';
+			post('QualTestAjax/attemptdetail', { AttemptId: t.dataset.attemptId }, function(j) {
+				detail.dataset.loaded = '1';
+				detail.innerHTML = renderReview(j && j.status === 0 ? j.attempt : null);
+			});
+		});
+
+		document.querySelectorAll('.pn-qt-history-btn').forEach(function(btn) {
+			btn.addEventListener('click', function() {
+				if (!panel) return;
+				// Same button already open → toggle closed.
+				if (activeBtn === btn && panel.style.display !== 'none') { closePanel(); return; }
+				if (activeBtn) activeBtn.setAttribute('aria-expanded', 'false');
+				activeBtn = btn;
+				btn.setAttribute('aria-expanded', 'true');
+				panelTitle.textContent = (btn.dataset.label || 'Test') + ' — Past attempts';
+				panel.style.display = 'block';
+				panelBody.innerHTML = '<div class="pn-qt-hist-empty">Loading…</div>';
+				// Scrolling here would scroll the ~60px "Loading…" stub, which is
+				// already on screen — the filled panel then lands below the fold.
+				// revealPanel() runs once the content is in.
+				post('QualTestAjax/attempts', {
+					PlayerId: btn.dataset.player, KingdomId: btn.dataset.kingdom, TestType: btn.dataset.type
+				}, function(j) {
+					if (activeBtn !== btn) return; // switched away before this load returned
+					if (!j || j.status !== 0) { panelBody.innerHTML = '<div class="pn-qt-hist-empty">Could not load history.</div>'; revealPanel(); return; }
+					if (!j.attempts.length) { panelBody.innerHTML = '<div class="pn-qt-hist-empty">No attempts recorded yet.</div>'; revealPanel(); return; }
+					panelBody.innerHTML = '';
+					j.attempts.forEach(function(a) {
+						var when = a.TakenAt ? new Date(a.TakenAt.replace(' ', 'T')).toLocaleString() : '';
+						var row = document.createElement('div');
+						row.className = 'pn-qt-hist-row ' + (a.Passed ? 'pass' : 'fail');
+						row.innerHTML =
+							'<button type="button" class="pn-qt-hist-toggle" data-attempt-id="' + a.QualAttemptId + '">' +
+								'<span class="pn-qt-hist-badge">' + (a.Passed ? '✓ Passed' : '✗ Not passed') + '</span>' +
+								'<span class="pn-qt-hist-score">' + a.ScorePercent + '%</span>' +
+								'<span class="pn-qt-hist-when">' + esc(when) + (a.RulesVersion ? ' · ' + esc(a.RulesVersion) : '') + '</span>' +
+							'</button>' +
+							'<div class="pn-qt-hist-detail" style="display:none;"></div>';
+						panelBody.appendChild(row);
+					});
+					revealPanel();
+				});
+			});
+		});
+	})();
+})();
+</script>
+<?php endif; ?>
 
 <?php if ($canManageAwards): ?>
 <!-- Revoke Award Modal -->
@@ -4878,6 +7795,10 @@ pnRenderSparkline();
 				<label>Class</label>
 				<select id="pn-player-att-class" style="width:100%"></select>
 			</div>
+			<div class="pn-acct-field">
+				<span id="pn-player-att-online-switch"></span>
+				<span class="orn-online-hint" id="pn-player-att-online-hint" style="display:none"></span>
+			</div>
 		</div>
 		<div class="pn-modal-footer">
 			<button class="pn-btn pn-btn-secondary" id="pn-player-att-cancel">Cancel</button>
@@ -4912,6 +7833,9 @@ pnRenderSparkline();
 					<input type="number" id="pn-att-edit-credits" value="1" min="0.5" max="4" step="0.5" style="width:100%">
 				</div>
 			</div>
+			<label class="orn-online-check" for="pn-att-edit-online">
+				<input type="checkbox" id="pn-att-edit-online" value="1"> Online?
+			</label>
 		</div>
 		<div class="pn-modal-footer">
 			<button class="pn-btn pn-btn-secondary" id="pn-att-edit-cancel">Cancel</button>
@@ -4921,19 +7845,51 @@ pnRenderSparkline();
 </div>
 <?php endif; ?>
 
+<?php if ($canIssueRecovery): ?>
+<!-- Account Helper (recovery code) Modal -->
+<div class="pn-overlay" id="pn-recovery-overlay">
+	<div class="pn-modal-box pn-recovery-box">
+		<div class="pn-modal-header">
+			<h3 class="pn-modal-title"><i class="fas fa-qrcode pn-modal-title-icon"></i>Account Helper</h3>
+			<button class="pn-modal-close-btn" id="pn-recovery-close-btn" aria-label="Close">&times;</button>
+		</div>
+		<div class="pn-modal-body pn-recovery-body">
+			<p class="pn-recovery-intro">Have the player scan this with their phone to reset their password, username and email. It works once and expires in 15 minutes.</p>
+			<div class="pn-recovery-error" id="pn-recovery-error" role="alert" style="display:none"></div>
+			<div class="pn-recovery-stage" id="pn-recovery-live" style="display:none">
+				<div class="pn-recovery-qr"><img id="pn-recovery-img" alt="Account recovery QR code" width="240" height="240" /></div>
+				<div class="pn-recovery-timer">Expires in <strong id="pn-recovery-countdown">15:00</strong></div>
+				<button type="button" class="pn-btn pn-btn-ghost" id="pn-recovery-regen"><i class="fas fa-sync-alt"></i> Generate new code</button>
+				<div class="pn-recovery-note">Generating a new code stops the previous one from working.</div>
+			</div>
+			<div class="pn-recovery-stage pn-recovery-expired" id="pn-recovery-expired" style="display:none">
+				<div class="pn-recovery-expired-icon"><i class="fas fa-hourglass-end"></i></div>
+				<div class="pn-recovery-expired-text" id="pn-recovery-expired-text">Code expired</div>
+				<button type="button" class="pn-btn pn-btn-primary" id="pn-recovery-regen2">Generate a new code</button>
+			</div>
+			<div class="pn-recovery-loading" id="pn-recovery-loading"><i class="fas fa-spinner fa-spin"></i> Generating code&hellip;</div>
+		</div>
+		<div class="pn-modal-footer">
+			<button class="pn-btn pn-btn-secondary" id="pn-recovery-close">Close</button>
+		</div>
+	</div>
+</div>
+<?php endif; ?>
+
 <!-- Move Player Modal -->
-<?php if ($canEditAdmin): ?>
+<?php if ($canMovePlayer): ?>
 <style>
 .pn-mp-toggle { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:14px; }
-.pn-mp-toggle-btn { flex:1 1 auto; min-width:130px; padding:7px 10px; border:1px solid #cbd5e0; border-radius:6px; font-size:12px; font-weight:600; cursor:pointer; background:#fff; color:#4a5568; white-space:nowrap; }
+.pn-mp-toggle-btn { flex:1 1 auto; min-width:130px; padding:7px 10px; border:1px solid #cbd5e0; border-radius:var(--ork-radius-md); font-size:var(--ork-font-size-sm); font-weight:var(--ork-font-weight-semibold); cursor:pointer; background:#fff; color:var(--ork-text-body); white-space:nowrap; }
 .pn-mp-toggle-btn:hover { border-color:#a0aec0; }
 .pn-mp-toggle-btn.pn-mp-active { background:#2b6cb0; color:#fff; border-color:#2b6cb0; box-shadow:0 1px 3px rgba(0,0,0,0.15); }
 .pn-mp-cascade { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:6px; }
-.pn-mp-cascade-sel { flex:1 1 140px; min-width:0; font-size:12px; padding:6px 8px; border:1px solid #cbd5e0; border-radius:6px; background:#fff; color:#4a5568; }
-.pn-mp-cascade-sel:disabled { background:#edf2f7; color:#718096; cursor:not-allowed; }
+.pn-mp-cascade-sel { flex:1 1 140px; min-width:0; font-size:var(--ork-font-size-sm); padding:6px 8px; border:1px solid var(--ork-input-border); border-radius:var(--ork-radius-md); background:var(--ork-input-bg); color:var(--ork-text-body); }
+.pn-mp-cascade-sel:focus { background:var(--ork-card-bg); }
+.pn-mp-cascade-sel:disabled { background:var(--ork-surface-hover); color:var(--ork-text-muted); cursor:not-allowed; }
 #pn-moveplayer-overlay .pn-modal-body { overflow:visible; }
 #pn-moveplayer-overlay .pn-acct-field { position:relative; }
-.pn-mp-player-locked { background:#f7fafc; border:1px solid #e2e8f0; border-radius:4px; padding:8px 12px; color:#4a5568; font-size:0.95rem; }
+.pn-mp-player-locked { background:var(--ork-bg-inset); border:1px solid var(--ork-border); border-radius:4px; padding:8px 12px; color:var(--ork-text-body); font-size:0.95rem; }
 </style>
 <div class="pn-overlay" id="pn-moveplayer-overlay">
 	<div class="pn-modal-box" style="width:500px;max-width:calc(100vw - 40px);">
@@ -5044,7 +8000,7 @@ pnRenderSparkline();
 			<h3 class="pn-modal-title"><i class="fas fa-shield-alt pn-modal-title-icon"></i>Create Company or Household</h3>
 			<button class="pn-modal-close-btn" id="pn-unit-create-close-btn" aria-label="Close" onclick="pnCloseUnitCreateModal()">&times;</button>
 		</div>
-		<div style="background:var(--ork-bg-secondary,#ebf8ff);border-bottom:1px solid var(--ork-border,#bee3f8);padding:10px 16px;display:flex;align-items:flex-start;gap:8px;font-size:12px;color:var(--ork-text-secondary,#2c5282);line-height:1.5;">
+		<div style="background:var(--ork-bg-secondary,#ebf8ff);border-bottom:1px solid var(--ork-divider,#bee3f8);padding:10px 16px;display:flex;align-items:flex-start;gap:8px;font-size:12px;color:var(--ork-text-secondary,#2c5282);line-height:1.5;">
 			<i class="fas fa-info-circle" style="margin-top:2px;flex-shrink:0;color:#3182ce;"></i>
 			<span>This creates a <strong>brand new</strong> Company or Household with you as the manager. To join an existing unit, ask its manager to add you.</span>
 		</div>
@@ -5098,10 +8054,13 @@ pnRenderSparkline();
 <?php endif; ?>
 
 <script src="https://cdn.datatables.net/1.13.8/js/jquery.dataTables.min.js"></script>
+<script src="https://cdn.datatables.net/buttons/2.4.2/js/dataTables.buttons.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script src="https://cdn.datatables.net/buttons/2.4.2/js/buttons.html5.min.js"></script>
 <script>
 $(function() {
 	// Voting eligibility badge — loaded async so it doesn't block page render
-	if (PnConfig.playerId) {
+	if (PnConfig.playerId && !PnConfig.isLegend) {
 		$.getJSON(PnConfig.uir + 'PlayerAjax/voting_eligible/' + PnConfig.playerId, function(r) {
 			if (r.status === 0 && r.eligible) {
 				var sub = '';
@@ -5110,6 +8069,10 @@ $(function() {
 				else if (r.active_member === false) sub = 'Contributing';
 				var $sub = $('#pn-voting-badge-sub');
 				if (sub) { $sub.html(sub).show(); }
+				if (r.exclude_online) {
+					var $vb = $('#pn-voting-badge');
+					$vb.attr('data-tip', (($vb.attr('data-tip') || '') + ' Online sign-ins are not counted (Kingdom setting).').trim());
+				}
 				$('#pn-voting-badge').show();
 			}
 		});
@@ -5155,14 +8118,31 @@ $(function() {
 				classList.forEach(function(c) {
 					classData[c.ClassId] = { name: c.ClassName, reconciled: parseInt(c.Reconciled || 0), history: [] };
 				});
+				// Credit rule (mirror GetPlayerClasses): at most ONE class credit per
+				// calendar date, attributed to the earliest-entered (lowest AttendanceId)
+				// sign-in on that date. The raw feed can hold several sign-ins per day
+				// (multiple parks/classes); summing them all over-counted credits, which
+				// pushed the Level-6 date earlier than reality and could even report a
+				// level the player never actually reached.
+				var bestByDate = {};
 				att.forEach(function(a) {
+					if (!a.Date || a.Date === '0000-00-00') return;
 					var cid = parseInt(a.ClassId || 0);
-					if (cid && classData[cid] && a.Date && a.Date !== '0000-00-00') {
-						classData[cid].history.push({ date: a.Date, credits: parseFloat(a.Credits || 0) });
+					if (!cid) return;
+					var aid = parseInt(a.AttendanceId || 0);
+					var prev = bestByDate[a.Date];
+					if (!prev || aid < prev.aid) {
+						bestByDate[a.Date] = { aid: aid, cid: cid, date: a.Date, credits: parseFloat(a.Credits || 0) };
 					}
+				});
+				Object.keys(bestByDate).forEach(function(d) {
+					var rec = bestByDate[d];
+					if (classData[rec.cid]) classData[rec.cid].history.push({ date: rec.date, credits: rec.credits });
 				});
 
 				var newMilestones = [];
+				var levelThresholds = PnConfig.classLevelThresholds || [];
+				var maxClassCredits = levelThresholds.length ? levelThresholds[levelThresholds.length - 1] : null;
 				Object.keys(classData).forEach(function(cid) {
 					var cd = classData[cid];
 					if (!cd.history.length) return;
@@ -5170,7 +8150,7 @@ $(function() {
 					var cum = cd.reconciled;
 					for (var i = 0; i < cd.history.length; i++) {
 						cum += cd.history[i].credits;
-						if (cum >= 53) {
+						if (maxClassCredits !== null && cum >= maxClassCredits) {
 							newMilestones.push({ date: cd.history[i].date, name: cd.name });
 							break;
 						}
@@ -5273,15 +8253,13 @@ $(function() {
 				if (!att.length) {
 					body.innerHTML = '<div class="pn-empty">No attendance records</div>';
 				} else {
-					var html = '<div class="pn-pagesize-bar"><label for="pn-attendance-pagesize">Show</label>'
-						+ '<select id="pn-attendance-pagesize" class="pn-pagesize-select" onchange="pnSetPageSize(\'pn-attendance-table\', this.value)">'
-						+ '<option value="10">10</option><option value="25">25</option><option value="50">50</option><option value="100">100</option>'
-						+ '</select><span>per page</span></div>'
-						+ '<table class="pn-table pn-sortable" id="pn-attendance-table"><thead><tr>'
+					var html = '<table class="pn-table display" id="pn-attendance-table"><thead><tr>'
 						+ '<th data-sorttype="date">Date</th><th data-sorttype="text">Kingdom</th>'
 						+ '<th data-sorttype="text">Park</th><th data-sorttype="text">Event</th>'
 						+ '<th data-sorttype="text">Class</th><th data-sorttype="numeric">Credits</th>'
-						+ (canEditAny ? '<th style="width:52px;min-width:52px"></th>' : '')
+						+ '<th data-sorttype="text">By</th>'
+						+ '<th class="pn-export-only">Online</th>'
+						+ (canEditAny ? '<th class="pn-nosort" style="width:52px;min-width:52px"></th>' : '')
 						+ '</tr></thead><tbody>';
 					att.forEach(function(d) {
 						var pid = parseInt(d.ParkId) || 0;
@@ -5292,13 +8270,30 @@ $(function() {
 							: '<a href="' + uir + 'Event/detail/' + eid + '/' + ecid + '">' + esc(d.Date) + '</a>';
 						var classLabel = (d.Flavor && d.Flavor.trim()) ? esc(d.Flavor) : esc(d.ClassName);
 						var canEditThis = !!(parkAuth[pid] && eid === 0);
+						var isOnline = parseInt(d.Online, 10) === 1;
+						// "By" cell: show the entry source. signin_link / self_reg
+						// surface as labels (not a link to the player themselves —
+						// that would be redundant and look like "John entered
+						// John's credit"). manual shows the officer's name linked.
+						var byCell;
+						if (d.EntryMethod === 'signin_link') {
+							byCell = '<em title="Player signed in via PM-issued QR / link" style="color:var(--ork-text-muted)">Self via Sign-in Link</em>';
+						} else if (d.EntryMethod === 'self_reg') {
+							byCell = '<em title="Awarded on account creation" style="color:var(--ork-text-muted)">Self-registration</em>';
+						} else if (parseInt(d.EnteredById) > 0 && d.EnteredBy) {
+							byCell = '<a href="' + uir + 'Player/profile/' + parseInt(d.EnteredById) + '">' + esc(d.EnteredBy) + '</a>';
+						} else {
+							byCell = '<span style="color:var(--ork-text-muted)">—</span>';
+						}
 						html += '<tr>'
 							+ '<td class="pn-col-nowrap">' + dateLink + '</td>'
 							+ '<td><a href="' + uir + 'Kingdom/profile/' + esc(d.KingdomId) + '">' + esc(d.KingdomName) + '</a></td>'
-							+ '<td><a href="' + uir + 'Park/profile/' + pid + '">' + esc(d.ParkName) + '</a></td>'
+							+ '<td><a href="' + uir + 'Park/profile/' + pid + '">' + esc(d.ParkName) + '</a>' + (isOnline ? ' ' + ornOnlineBadge() : '') + '</td>'
 							+ '<td>' + (eid > 0 ? '<a href="' + uir + 'Event/detail/' + eid + '/' + ecid + '">' + esc(d.EventName) + '</a>' : '') + '</td>'
 							+ '<td>' + classLabel + '</td>'
-							+ '<td class="pn-col-numeric">' + esc(d.Credits) + '</td>';
+							+ '<td class="pn-col-numeric">' + esc(d.Credits) + '</td>'
+							+ '<td>' + byCell + '</td>'
+							+ '<td>' + (isOnline ? 'Yes' : '') + '</td>';
 						if (canEditAny) {
 							html += '<td class="pn-award-actions-cell">';
 							if (canEditThis) {
@@ -5308,6 +8303,7 @@ $(function() {
 									+ ' data-credits="' + parseFloat(d.Credits) + '"'
 									+ ' data-class-id="' + parseInt(d.ClassId) + '"'
 									+ ' data-mundane-id="' + parseInt(d.MundaneId) + '"'
+									+ ' data-online="' + (isOnline ? 1 : 0) + '"'
 									+ ' title="Edit attendance"><i class="fas fa-pencil-alt"></i></button>'
 									+ ' <button class="pn-award-action-btn pn-award-del-btn pn-att-del-btn"'
 									+ ' data-att-id="' + parseInt(d.AttendanceId) + '"'
@@ -5319,13 +8315,14 @@ $(function() {
 						html += '</tr>';
 					});
 					body.innerHTML = html + '</tbody></table>';
-					pnSortDesc($('#pn-attendance-table'), 0, 'date');
-					pnPaginate($('#pn-attendance-table'), 1);
+					pnInitDataTable('#pn-attendance-table', { order: [[0, 'desc']], filename: 'Attendance' });
 				}
 			}
 
 			// ---- My Amtgard sections (own profile only) ----
 			if (!PnConfig.isOwnProfile) return;
+
+			// Available Surveys: rendered server-side into #pna-surveys-body (no fetch).
 
 			// Class Progress
 			var cpBody = document.getElementById('pna-class-progress-body');
@@ -5347,13 +8344,18 @@ $(function() {
 				});
 				if (!maClasses.length) { cpBody.innerHTML = ''; return; }
 				var maHtml = '<div class="pna-card"><div class="pna-card-title"><i class="fas fa-shield-alt"></i> Class Progress <a class="pna-card-more" href="#" onclick="pnActivateTab(\'classes\');return false;">All &rarr;</a></div><div style="font-size:11px;color:#a0aec0;margin-bottom:6px;">Your recent classes&hellip;</div>';
-				var thresholds = [0,5,12,21,34,53];
+				var levelThresholds = PnConfig.classLevelThresholds || [];
+				var thresholds = [0].concat(levelThresholds);
+				var maxCredits = levelThresholds.length ? levelThresholds[levelThresholds.length - 1] : null;
 				maClasses.forEach(function(mc) {
 					var total = parseInt(mc.Credits||0) + parseInt(mc.Reconciled||0);
-					var lvl = total>=53?6:total>=34?5:total>=21?4:total>=12?3:total>=5?2:1;
-					var pct = total>=53?100:Math.round((total/thresholds[lvl])*100);
-					var isMax = total >= 53;
-					var next = thresholds[lvl] || 53;
+					var lvl = 1;
+					for (var ti = levelThresholds.length - 1; ti >= 0; ti--) {
+						if (total >= levelThresholds[ti]) { lvl = ti + 2; break; }
+					}
+					var isMax = maxCredits !== null && total >= maxCredits;
+					var pct = isMax ? 100 : Math.round((total / (thresholds[lvl] || 1)) * 100);
+					var next = thresholds[lvl] || maxCredits;
 					var parId = classToParagon[parseInt(mc.ClassId)] || 0;
 					var hasPar = parId > 0 && !!heldAwardIds[parId];
 					maHtml += '<div class="pna-class-row">'
@@ -5454,8 +8456,8 @@ $(function() {
 			if (_inone) _inone.style.display = notes.length > 0 ? 'none' : '';
 			if (!notes.length) { body.innerHTML = '<div class="pn-empty" id="pn-history-empty">No notes</div>'; return; }
 			var esc = function(s) { return $('<div>').text(s || '').html(); };
-			var html = '<table class="pn-table" id="pn-history-table"><thead><tr><th>Note</th><th>Description</th><th>Date</th>'
-				+ (PnConfig.canEditAdmin ? '<th style="width:60px"></th>' : '') + '</tr></thead><tbody>';
+			var html = '<table class="pn-table display" id="pn-history-table"><thead><tr><th data-sorttype="text">Note</th><th data-sorttype="text">Description</th><th data-sorttype="date">Date</th>'
+				+ (PnConfig.canEditAdmin ? '<th class="pn-nosort" style="width:60px"></th>' : '') + '</tr></thead><tbody>';
 			notes.forEach(function(n) {
 				var nid = parseInt(n.NoteId) || 0;
 				var dt = esc(n.Date || '');
@@ -5463,7 +8465,7 @@ $(function() {
 				html += '<tr data-notes-id="' + nid + '">'
 					+ '<td>' + esc(n.Note) + '</td>'
 					+ '<td>' + esc(n.Description) + '</td>'
-					+ '<td class="pn-col-nowrap">' + dt + dc + '</td>';
+					+ '<td class="pn-col-nowrap" data-order="' + esc(n.Date || '') + '">' + dt + dc + '</td>';
 				if (PnConfig.canEditAdmin) {
 					html += '<td class="pn-award-actions-cell">'
 						+ '<button class="pn-award-action-btn pn-award-edit-btn pn-note-edit-btn"'
@@ -5479,6 +8481,7 @@ $(function() {
 				html += '</tr>';
 			});
 			body.innerHTML = html + '</tbody></table>';
+			pnInitDataTable('#pn-history-table', { order: [[2, 'desc']], filename: 'Notes' });
 		}).fail(function() { body.innerHTML = '<div class="pn-empty">Unable to load notes.</div>'; });
 	}
 
@@ -5496,7 +8499,14 @@ $(function() {
 			var recList = PnConfig.showRecsTab ? allRecs : myRecs;
 			var countEl = document.getElementById('pn-recs-tab-count');
 			if (countEl) countEl.textContent = '(' + recList.length + ')';
-			if (!recList.length) { body.innerHTML = '<div class="pn-empty">There are no open award recommendations for <?= htmlspecialchars($Player['Persona'] ?? 'this player') ?>.</div>'; return; }
+			if (!recList.length) {
+				// showRecsTab is off when the kingdom keeps recommendations private and
+				// the viewer can't manage this player, so "none" would be a guess.
+				body.innerHTML = '<div class="pn-empty">' + (PnConfig.showRecsTab
+					? 'There are no open award recommendations for <?= htmlspecialchars($Player['Persona'] ?? 'this player') ?>.'
+					: PnConfig.recsHiddenNotice) + '</div>';
+				return;
+			}
 			var hasActions = PnConfig.loggedInUserId > 0;
 			var esc = function(s) { return $('<div>').text(s || '').html(); };
 			var attr = function(s) { return esc(s).replace(/"/g, '&quot;'); };
@@ -5508,9 +8518,24 @@ $(function() {
 					+ '<span class="pk-rec-notes-full" style="display:none">' + esc(txt.substring(50)) + ' <button class="pk-rec-expand-btn pk-rec-collapse-btn" type="button">[&laquo;]</button></span>'
 					+ '</span>';
 			};
+			// Clipboard icon beside an award that sits on a planned court: by rec id, or the same
+			// award and rank. Text lives in data-tip only (no cell text, so sort/filter/CSV are untouched).
+			var plannedIcon = function(rec) {
+				var seen = {}, names = [];
+				(PnConfig.plannedCourtLines || []).forEach(function(l) {
+					var hit = (l.RecommendationsId > 0 && l.RecommendationsId === (parseInt(rec.RecommendationsId) || 0))
+						|| (l.KingdomAwardId === (parseInt(rec.KingdomAwardId) || 0) && l.Rank === (parseInt(rec.Rank) || 0));
+					if (!hit || seen[l.CourtId]) return;
+					seen[l.CourtId] = true;
+					names.push(l.CourtName + (l.CourtDate ? ' on ' + l.CourtDate : ''));
+				});
+				if (!names.length) return '';
+				var tip = attr('This award is planned for Court: ' + names.join(', '));
+				return ' <span class="pn-rec-planned" tabindex="0" role="img" data-tip="' + tip + '" aria-label="' + tip + '"><i class="fas fa-clipboard" aria-hidden="true"></i></span>';
+			};
 			var html = '<table class="pn-table display" id="pn-rec-table"><thead><tr>'
-				+ '<th>Award</th><th>Rank</th><th>Date</th><th>Sent By</th><th>Reason</th>'
-				+ (hasActions ? '<th style="white-space:nowrap;width:1%">Actions</th>' : '')
+				+ '<th>Award</th><th>Rank</th><th data-sorttype="date">Date</th><th>Sent By</th><th>Reason</th>'
+				+ (hasActions ? '<th class="pn-nosort" style="white-space:nowrap;width:1%">Actions</th>' : '')
 				+ '</tr></thead><tbody>';
 			recList.forEach(function(rec) {
 				var kaid  = parseInt(rec.KingdomAwardId) || 0;
@@ -5532,7 +8557,7 @@ $(function() {
 						var supLink = '<a class="rs-supporter" href="' + PnConfig.uir + 'Player/profile/' + parseInt(s.SupporterMundaneId) + '">' + esc(s.SupporterName) + '</a>';
 						var notesPart = (s.Notes && s.Notes.length > 0)
 							? '<span class="rs-notes">&mdash; "' + truncNotes(s.Notes) + '"</span>'
-							: '<span class="rs-notes-empty">&mdash; (no comment)</span>';
+							: '';
 						// Edit (pencil) is supporter-only — server gates EditSecondNotes that way.
 						// Withdraw mirrors recommendation-delete: supporter OR anyone with
 						// park-level rec-delete authority (PnConfig.canDeleteRec).
@@ -5552,7 +8577,7 @@ $(function() {
 				}
 
 				html += '<tr data-rec-id="' + recId + '">'
-					+ '<td>' + esc(rec.AwardName) + '</td>'
+					+ '<td>' + esc(rec.AwardName) + plannedIcon(rec) + (window.orkMonarchyOnlyBadge ? orkMonarchyOnlyBadge(rec.MonarchyOnlyLevel) : '') + '</td>'
 					+ '<td class="pn-col-numeric">' + rank + '</td>'
 					+ '<td class="pn-col-nowrap">' + esc(rec.DateRecommended) + '</td>'
 					+ '<td><a href="' + PnConfig.uir + 'Player/profile/' + parseInt(rec.RecommendedById) + '">' + esc(rec.RecommendedByName) + '</a></td>'
@@ -5566,28 +8591,27 @@ $(function() {
 						actions += '<button class="rs-action-btn" data-rec="' + recId + '" data-award="' + attr(rec.AwardName) + '" data-recipient="' + attr(rec.Persona) + '" data-rstip="Second this recommendation and add your feedback."><i class="fas fa-plus"></i></button>';
 					}
 					if (PnConfig.canManageAwards && kaid > 0) {
-						var rd = JSON.stringify({KingdomAwardId: kaid, Rank: parseInt(rec.Rank)||0, Reason: rec.Reason||'', AwardName: rec.AwardName||''});
+						var rd = JSON.stringify({RecommendationsId: parseInt(rec.RecommendationsId, 10)||0, KingdomAwardId: kaid, Rank: parseInt(rec.Rank)||0, Reason: rec.Reason||'', AwardName: rec.AwardName||'', MonarchyOnlyLevel: parseInt(rec.MonarchyOnlyLevel, 10)||0});
 						actions += '<button class="pk-btn pk-btn-primary pn-rec-grant-btn" data-rec="' + rd.replace(/"/g, '&quot;') + '"><i class="fas fa-medal"></i> Grant</button> ';
 					}
 					var canDel = PnConfig.canDeleteRec || rec.RecommendedById == PnConfig.loggedInUserId || mid == PnConfig.loggedInUserId;
-					if (canDel) actions += '<button class="pk-rec-dismiss-btn pn-rec-dismiss-btn" data-href="' + PnConfig.uir + 'Player/profile/' + mid + '/deleterecommendation/' + recId + '"><i class="fas fa-times"></i> Delete</button>';
+					if (canDel) actions += '<button class="pk-rec-dismiss-btn pn-rec-dismiss-btn" data-href="' + PnConfig.uir + 'Player/profile/' + mid + '/deleterecommendation/' + recId + '"><i class="fas fa-times"></i> Dismiss</button>';
 					html += '<td class="pk-rec-actions rs-tip-right" style="white-space:nowrap;text-align:right;width:1%">' + actions + '</td>';
 				}
 				html += '</tr>';
 			});
 			body.innerHTML = html + '</tbody></table>';
-			if ($.fn.DataTable) {
-				$('#pn-rec-table').DataTable({
-					order: [[2, 'desc']],
-					columnDefs: [{ targets: [2], type: 'date' }].concat(hasActions ? [{ targets: [-1], orderable: false, searchable: false }] : []),
-					pageLength: 25
-				});
-			}
+			pnInitDataTable('#pn-rec-table', { order: [[2, 'desc']], filename: 'Recommendations' });
 		}).fail(function() { body.innerHTML = '<div class="pn-empty">Unable to load recommendations.</div>'; });
 	}
 
 	// Allow OrkRsCfg.reload (set above) to force a recs reload after seconds actions.
 	window.pnReloadRecs = function() { pnRecsLoaded = false; pnLoadRecs(); };
+	// A rec restored from the closed-recs panel is live again: show it in the list.
+	document.addEventListener('pk:rec-restored', function(e) {
+		if (e.target && e.target.id === 'pn-deleted-recs') window.pnReloadRecs();
+	});
+	window.pnReloadNotes = function() { pnNotesLoaded = false; pnLoadNotes(); };
 
 	// Hook tab clicks to trigger lazy loading
 	$(document).on('click', '.pn-tab-nav li', function() {
@@ -5597,4 +8621,29 @@ $(function() {
 	});
 });
 initEmailSpellCheck('pn-acct-email', 'pn-acct-email-suggestion');
+// Username availability check on the Update Account modal. currentValue
+// prevents the player's existing username from being flagged as "taken"
+// against their own row.
+if (typeof initUsernameAvailabilityCheck === 'function' && document.getElementById('pn-acct-username')) {
+	window.pnAcctUsernameCheck = initUsernameAvailabilityCheck({
+		inputId:      'pn-acct-username',
+		statusId:     'pn-acct-username-status',
+		submitBtnId:  'pn-acct-save',
+		endpointUrl:  '<?= UIR ?>PlayerAjax/check_username',
+		gateMode:     'soft',
+		currentValue: <?= json_encode($Player['UserName'] ?? '') ?>
+	});
+	// Reset on modal open so a stale "X is taken" from a previous edit
+	// session doesn't linger when the modal is reopened.
+	var _origPnOpenAcct = window.pnOpenAccountModal;
+	if (typeof _origPnOpenAcct === 'function') {
+		window.pnOpenAccountModal = function() {
+			var r = _origPnOpenAcct.apply(this, arguments);
+			if (window.pnAcctUsernameCheck && window.pnAcctUsernameCheck.reset) window.pnAcctUsernameCheck.reset();
+			return r;
+		};
+	}
+}
 </script>
+
+

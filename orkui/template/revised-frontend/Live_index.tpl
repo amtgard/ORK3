@@ -40,8 +40,8 @@
 .lv-help-btn:hover { color: var(--ork-text); }
 .lv-help-pop {
 	position: absolute; top: 110px; right: 24px; z-index: 2000;
-	background: var(--ork-card-bg); border: 1px solid var(--ork-border); border-radius: 6px;
-	box-shadow: 0 4px 14px rgba(0,0,0,0.25); padding: 12px 14px; min-width: 260px; display: none;
+	background: var(--ork-card-bg); border: 1px solid var(--ork-input-border); border-radius: 6px;
+	box-shadow: var(--ork-shadow-dropdown); padding: 12px 14px; min-width: 260px; display: none;
 	font-size: 12px;
 }
 .lv-help-pop.open { display: block; }
@@ -57,11 +57,11 @@
 	background: var(--ork-card-bg); border-left: 1px solid var(--ork-border);
 	display: flex; flex-direction: column; min-height: 0;
 }
-.lv-sb-section { padding: 10px 12px; border-bottom: 1px solid var(--ork-border); position: relative; }
+.lv-sb-section { padding: 10px 12px; border-bottom: 1px solid var(--ork-divider); position: relative; }
 .lv-search-box { position: relative; background: var(--ork-bg-secondary); border: 1px solid var(--ork-border); border-radius: 6px; }
 .lv-search-box input { width: 100%; padding: 8px 32px 8px 12px; background: transparent; color: var(--ork-text); border: 0; outline: 0; font-size: 13px; font-family: inherit; }
 .lv-search-box .lv-search-icon { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); color: var(--ork-text-muted); font-size: 13px; pointer-events: none; }
-.lv-search-box kbd { position: absolute; right: 32px; top: 50%; transform: translateY(-50%); color: var(--ork-text-muted); font-size: 10px; background: var(--ork-bg); padding: 1px 5px; border: 1px solid var(--ork-border); border-radius: 3px; pointer-events: none; }
+.lv-search-box kbd { position: absolute; right: 32px; top: 50%; transform: translateY(-50%); color: var(--ork-text-muted); font-size: 10px; background: var(--ork-card-bg); padding: 1px 5px; border: 1px solid var(--ork-border); border-radius: 3px; pointer-events: none; }
 .lv-search-results {
 	position: absolute; top: 100%; left: 12px; right: 12px; z-index: 50;
 	background: var(--ork-card-bg); border: 1px solid var(--ork-link-bright); border-radius: 6px;
@@ -69,7 +69,7 @@
 	max-height: 280px; overflow-y: auto; display: none; margin-top: 6px;
 }
 .lv-search-results.open { display: block; }
-.lv-search-result { padding: 9px 12px 9px 16px; cursor: pointer; font-size: 13px; border-bottom: 1px solid var(--ork-border); border-left: 3px solid transparent; transition: background .1s, border-left-color .1s; }
+.lv-search-result { padding: 9px 12px 9px 16px; cursor: pointer; font-size: 13px; border-bottom: 1px solid var(--ork-divider); border-left: 3px solid transparent; transition: background .1s, border-left-color .1s; }
 .lv-search-result:last-child { border-bottom: 0; }
 .lv-search-result:hover { background: var(--ork-bg-secondary); }
 .lv-search-result.kbd-active { background: var(--ork-bg-tertiary); border-left-color: var(--ork-link-bright); }
@@ -83,7 +83,9 @@
 .lv-pi-actions { display: flex; gap: 4px; }
 .lv-pi-btn { background: var(--ork-bg-secondary); border: 1px solid var(--ork-border); color: var(--ork-text-muted); cursor: pointer; padding: 3px 7px; font-size: 12px; border-radius: 4px; text-decoration: none; line-height: 1; display: inline-flex; align-items: center; gap: 5px; font-family: inherit; }
 .lv-pi-btn:hover { background: var(--ork-bg-tertiary); color: var(--ork-text); }
-.lv-pi-key { background: var(--ork-bg); border: 1px solid var(--ork-border); color: var(--ork-text-muted); padding: 1px 5px; border-radius: 3px; font-size: 10px; font-family: 'SF Mono', Menlo, monospace; line-height: 1.2; }
+.lv-pi-key { background: var(--ork-card-bg); border: 1px solid var(--ork-border); color: var(--ork-text-muted); padding: 1px 5px; border-radius: 3px; font-size: 10px; font-family: 'SF Mono', Menlo, monospace; line-height: 1.2; }
+/* Key caps: raised white in light; dark keeps its original recessed --ork-bg fill (card-bg would vanish on the #2d3748 box). */
+html[data-theme="dark"] .lv-search-box kbd, html[data-theme="dark"] .lv-pi-key { background: var(--ork-bg); }
 .lv-pi-loc { font-size: 11px; color: var(--ork-text-muted); margin-bottom: 10px; }
 .lv-pi-stats { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; }
 .lv-pi-stat { text-align: center; padding: 6px 4px; background: var(--ork-bg-secondary); border-radius: 4px; }
@@ -95,19 +97,20 @@
 .lv-pi-weather .lv-wx-attr { color: var(--ork-text-muted); text-decoration: none; font-size: 11px; opacity: 0.6; }
 .lv-pi-weather .lv-wx-attr:hover { opacity: 1; }
 
-.lv-ticker-head { padding: 12px 16px; border-bottom: 1px solid var(--ork-border); font-size: 11px; text-transform: uppercase; letter-spacing: .1em; color: var(--ork-text-muted); display: flex; justify-content: space-between; align-items: center; }
+.lv-ticker-head { padding: 12px 16px; border-bottom: 1px solid var(--ork-divider); font-size: 11px; text-transform: uppercase; letter-spacing: .1em; color: var(--ork-text-muted); display: flex; justify-content: space-between; align-items: center; }
 .lv-ticker { flex: 1 1 auto; overflow-y: auto; padding: 8px 0; }
-.lv-t-row { display: flex; align-items: baseline; gap: 10px; padding: 7px 16px; font-size: 13px; border-bottom: 1px solid var(--ork-border); }
+.lv-t-row { display: flex; align-items: baseline; gap: 10px; padding: 7px 16px; font-size: 13px; border-bottom: 1px solid var(--ork-divider); }
 .lv-t-row.first-ever { background: linear-gradient(90deg, rgba(246,224,94,0.15), transparent); }
 .lv-t-row .lv-t-time { color: var(--ork-text-muted); font-size: 11px; font-variant-numeric: tabular-nums; min-width: 56px; }
 .lv-t-row .lv-t-msg { flex: 1; color: var(--ork-text); }
 .lv-t-row .lv-t-park { color: var(--ork-link-bright); font-weight: 600; cursor: pointer; }
 .lv-t-row .lv-t-park:hover { text-decoration: underline; }
 .lv-t-row .lv-t-celebrate { color: #d69e2e; font-weight: 700; }
+.lv-t-row .lv-t-self { color: #48bb78; font-size: 0.85em; font-weight: 600; cursor: help; }
 .lv-t-row.enter { animation: lv-enter .35s ease; }
 @keyframes lv-enter { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
 
-.lv-legend { font-size: 11px; color: var(--ork-text-muted); padding: 8px 16px; border-top: 1px solid var(--ork-border); }
+.lv-legend { font-size: 11px; color: var(--ork-text-muted); padding: 8px 16px; border-top: 1px solid var(--ork-divider); }
 .lv-legend .lv-sw { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin: 0 4px 0 12px; vertical-align: middle; }
 .lv-legend .lv-sw.s1 { background: rgba(72,187,120,0.85); }
 .lv-legend .lv-sw.s2 { background: rgba(72,187,120,0.45); }
@@ -130,6 +133,9 @@
 	#lv-map { height: 55vh; min-width: 0; }
 	.lv-aside { border-left: 0; border-top: 1px solid var(--ork-border); max-height: none; min-width: 0; overflow-x: hidden; }
 }
+/* The map credit (OpenStreetMap / CARTO) in dark mode */
+html[data-theme="dark"] #lv-map .leaflet-control-attribution { background: rgba(26,32,44,0.8); color: #a0aec0; }
+html[data-theme="dark"] #lv-map .leaflet-control-attribution a { color: #63b3ed; }
 </style>
 
 <div class="lv-layout">
@@ -233,6 +239,7 @@
 	let initialBounds = null;
 	let focusedKind = null, focusedId = null;
 
+	const ONLINE_BADGE  = <?= json_encode(ork_online_badge()) ?>;
 	const ticker        = document.getElementById('lv-ticker');
 	const tickerCount   = document.getElementById('lv-ticker-count');
 	const activeNowEl   = document.getElementById('lv-active-now');
@@ -289,18 +296,22 @@
 
 	// Tile layer picks the right Carto style based on the current data-theme
 	// attribute. The default.theme bootstrap script sets data-theme="dark" or
-	// "light" before our script runs (handling system pref as well).
+	// "light" before our script runs (handling system pref as well). CARTO's
+	// free tiles now require a key -- mirrored in Weather_index.tpl, update
+	// both if this ever changes.
+	const CARTO_KEY = <?= json_encode(CARTO_API_KEY) ?>;
+	// The map data and tiles are licensed on condition of a visible credit.
+	const MAP_CREDIT = '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions" target="_blank" rel="noopener">CARTO</a>';
 	let tileLayer = null;
 	function isDarkTheme() {
 		return document.documentElement.getAttribute('data-theme') === 'dark';
 	}
 	function applyMapTheme() {
 		if (!map) return;
-		const url = isDarkTheme()
-			? 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png'
-			: 'https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png';
+		const style = isDarkTheme() ? 'dark_all' : 'light_all';
+		const url = 'https://{s}.basemaps.cartocdn.com/rastertiles/' + style + '/{z}/{x}/{y}{r}.png?key=' + encodeURIComponent(CARTO_KEY);
 		if (tileLayer) map.removeLayer(tileLayer);
-		tileLayer = L.tileLayer(url, { maxZoom: 19, subdomains: 'abcd' }).addTo(map);
+		tileLayer = L.tileLayer(url, { maxZoom: 19, subdomains: 'abcd', attribution: MAP_CREDIT }).addTo(map);
 	}
 
 	// Fit the layout exactly between the top nav and the site footer so the
@@ -336,7 +347,8 @@
 	window.addEventListener('resize', fitLayout);
 
 	whenReady(() => {
-		map = L.map('lv-map', { zoomControl: true, attributionControl: false }).setView([39.5, -98.35], 4);
+		map = L.map('lv-map', { zoomControl: true }).setView([39.5, -98.35], 4);
+		map.attributionControl.setPrefix(false);
 		fitLayout();
 		applyMapTheme();
 		map.on('zoomend', applyCircles);
@@ -585,7 +597,7 @@
 
 	function pushTicker(s, opts) {
 		const animate = !opts || opts.animate !== false;
-		const [iso, pid, eid, cdid, isFirst] = s;
+		const [iso, pid, eid, cdid, isFirst, isSelf, isOnline] = s;
 		const isEvent = (pid === 0 && eid && eventsMeta[eid]);
 		const pname  = isEvent ? eventsMeta[eid].name : (parksMeta[pid] ? parksMeta[pid].name : ('Park #' + pid));
 		const icon   = isEvent ? '📅' : (parksMeta[pid] ? (TIER_ICON[parksMeta[pid].title] || '📍') : '📍');
@@ -594,11 +606,12 @@
 			: `class="lv-t-park" data-pid="${pid}"`;
 		const iconSpan = `<span class="lv-t-icon">${icon}</span>`;
 		const target = `<span ${linkAttrs}>${pname}</span>`;
+		const onlineBadge = isOnline ? ' ' + ONLINE_BADGE : '';
 		const row = document.createElement('div');
 		row.className = 'lv-t-row' + (animate ? ' enter' : '') + (isFirst ? ' first-ever' : '');
 		const timeStr = fmtClockShort(iso);
 		if (isFirst) {
-			row.innerHTML = `<span class="lv-t-time">${timeStr}</span><span class="lv-t-msg">${iconSpan} ${target} <span class="lv-t-celebrate">🎉 New player</span></span>`;
+			row.innerHTML = `<span class="lv-t-time">${timeStr}</span><span class="lv-t-msg">${iconSpan} ${target}${onlineBadge} <span class="lv-t-celebrate">🎉 New player</span></span>`;
 			if (animate) {
 				const toast = document.createElement('div');
 				toast.className = 'lv-toast';
@@ -608,7 +621,12 @@
 				flashNewPlayerMarker(isEvent ? null : pid, isEvent ? eid : null);
 			}
 		} else {
-			row.innerHTML = `<span class="lv-t-time">${timeStr}</span><span class="lv-t-msg">${iconSpan} ${target}</span>`;
+			// Self-service check-ins get a badge — quiet advertising for QR
+			// sign-in links every time one scrolls past.
+			const selfBadge = isSelf
+				? ` <span class="lv-t-self" title="Checked in with a QR sign-in link — parks can offer self sign-in from the attendance page!">📱 self sign-in</span>`
+				: '';
+			row.innerHTML = `<span class="lv-t-time">${timeStr}</span><span class="lv-t-msg">${iconSpan} ${target}${onlineBadge}${selfBadge}</span>`;
 		}
 		ticker.insertBefore(row, ticker.firstChild);
 		while (ticker.childNodes.length > 80) ticker.removeChild(ticker.lastChild);
