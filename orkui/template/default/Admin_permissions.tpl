@@ -33,17 +33,17 @@
 .rp-root { --rp-accent-dark: #1a3d2b; --rp-accent: #276749; --rp-accent-mid: #38a169; }
 
 /* Add-permission card */
-.ap-card { background:#fff; border:1px solid var(--rp-border); border-radius:8px; margin-bottom:20px; box-shadow:0 1px 3px rgba(0,0,0,.04); }
+.ap-card { background:var(--ork-card-bg); border:1px solid var(--ork-border); border-radius:8px; margin-bottom:20px; box-shadow:var(--ork-shadow-card); }
 .ap-card-header { border-radius:8px 8px 0 0; }
-.ap-card-header { background:var(--rp-bg-light); border-bottom:1px solid var(--rp-border); padding:9px 16px; font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.06em; color:var(--rp-text-muted); display:flex; align-items:center; gap:7px; }
+.ap-card-header { background:var(--rp-bg-light); border-bottom:1px solid var(--rp-divider); padding:9px 16px; font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.06em; color:var(--rp-text-muted); display:flex; align-items:center; gap:7px; }
 .ap-card-body { padding:16px 18px; }
 .ap-row { display:flex; gap:12px; align-items:flex-end; flex-wrap:wrap; }
 .ap-field { display:flex; flex-direction:column; gap:5px; flex:1; min-width:180px; }
 .ap-field label { font-size:11px; font-weight:700; color:var(--rp-text-muted); text-transform:uppercase; letter-spacing:.05em; }
 .ap-field input,
-.ap-field select { height:34px; border:1px solid #cbd5e0; border-radius:5px; padding:0 10px; font-size:13px; color:var(--rp-text); background:#fff; width:100%; box-sizing:border-box; font-family:inherit; }
+.ap-field select { height:34px; border:1px solid var(--ork-input-border); border-radius:5px; padding:0 10px; font-size:13px; color:var(--rp-text); background:var(--ork-input-bg); width:100%; box-sizing:border-box; font-family:inherit; }
 .ap-field input:focus,
-.ap-field select:focus { outline:none; border-color:var(--rp-accent-mid); box-shadow:0 0 0 2px rgba(56,161,105,.15); }
+.ap-field select:focus { outline:none; border-color:var(--rp-accent-mid); box-shadow:0 0 0 2px rgba(56,161,105,.15); background:var(--ork-card-bg); }
 .ap-btn { height:34px; padding:0 18px; border-radius:5px; font-size:13px; font-weight:600; cursor:pointer; border:none; display:inline-flex; align-items:center; gap:6px; white-space:nowrap; background:var(--rp-accent); color:#fff; font-family:inherit; }
 .ap-btn:hover { background:var(--rp-accent-dark); }
 .ap-btn:disabled { opacity:.5; cursor:not-allowed; }
@@ -59,17 +59,17 @@
 .ap-explainer { background:#f0faf4; border:1px solid #c6e8d4; border-radius:8px; padding:14px 16px; margin-bottom:14px; font-size:13px; color:var(--rp-text-body); }
 .ap-explainer-title { font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.06em; color:#276749; margin-bottom:10px; display:flex; align-items:center; gap:6px; }
 .ap-roles { display:flex; gap:10px; flex-wrap:wrap; }
-.ap-role-block { flex:1; min-width:160px; background:#fff; border:1px solid #c6e8d4; border-radius:6px; padding:10px 12px; }
+.ap-role-block { flex:1; min-width:160px; background:var(--ork-card-bg); border:1px solid #c6e8d4; border-radius:6px; padding:10px 12px; }
 .ap-role-block-title { display:flex; align-items:center; gap:7px; margin-bottom:6px; }
 .ap-role-block ul { margin:0; padding-left:16px; font-size:12px; color:var(--rp-text-muted); line-height:1.6; }
 .ap-role-block ul li { margin-bottom:1px; }
 
 /* Park group header row inside second table */
-.ap-park-row td { background:var(--rp-bg-light); font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.06em; color:var(--rp-text-muted); padding:6px 10px; border-bottom:1px solid var(--rp-border); }
+.ap-park-row td { background:var(--rp-bg-light); font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.06em; color:var(--rp-text-muted); padding:6px 10px; border-bottom:1px solid var(--rp-divider); }
 
 /* Shared table styles */
 .ap-table { width:100%; border-collapse:collapse; font-size:13px; }
-.ap-table th { background:var(--rp-bg-light); border-bottom:2px solid var(--rp-border); padding:8px 10px; text-align:left; font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.04em; color:var(--rp-text-muted); white-space:nowrap; }
+.ap-table th { background:var(--rp-bg-light); border-bottom:2px solid var(--rp-divider); padding:8px 10px; text-align:left; font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.04em; color:var(--rp-text-muted); white-space:nowrap; }
 .ap-table th:last-child { text-align:right; }
 .ap-table td { padding:10px 10px; border-bottom:1px solid #f0f4f8; vertical-align:middle; color:var(--rp-text); }
 .ap-table tr:last-child td { border-bottom:none; }
@@ -83,6 +83,11 @@
 
 /* Officer role pill */
 .ap-officer { display:inline-block; padding:2px 7px; border-radius:10px; font-size:10px; font-weight:600; background:#fef3c7; color:#92400e; letter-spacing:.03em; margin-left:5px; }
+/* Direct-grant pill: same geometry as ap-officer, muted palette */
+.ap-direct  { display:inline-block; padding:2px 7px; border-radius:10px; font-size:10px; font-weight:600; background:#edf2f7; color:#4a5568; letter-spacing:.03em; margin-left:5px; font-style:italic; }
+/* Direct-grant pill when redundant (mundane also has an officer-derived grant in this scope) */
+.ap-direct.ap-direct-redundant { background:#fef5e7; color:#9a3412; }
+.ap-redundant-hint { display:block; margin-top:3px; font-size:11px; color:#9a3412; font-style:italic; }
 
 /* Delete button */
 .ap-del { background:none; border:1px solid #fed7d7; color:#e53e3e; border-radius:4px; padding:3px 10px; font-size:12px; cursor:pointer; font-family:inherit; }
@@ -93,7 +98,7 @@
 .ap-empty { padding:28px; text-align:center; color:var(--rp-text-hint); font-size:13px; }
 .ap-empty i { font-size:20px; display:block; margin-bottom:8px; opacity:.4; }
 
-.kn-ac-results { position:absolute; top:100%; left:0; right:0; z-index:9999; margin-top:4px; border:1px solid #e2e8f0; border-radius:6px; background:#fff; box-shadow:0 4px 12px rgba(0,0,0,.12); max-height:220px; overflow-y:auto; display:none; }
+.kn-ac-results { position:absolute; top:100%; left:0; right:0; z-index:9999; margin-top:4px; border:1px solid var(--ork-input-border); border-radius:6px; background:var(--ork-card-bg); box-shadow:var(--ork-shadow-dropdown); max-height:220px; overflow-y:auto; display:none; }
 .kn-ac-results.kn-ac-open { display:block; }
 .kn-ac-item { padding:8px 12px; font-size:13px; cursor:pointer; color:#2d3748; border-bottom:1px solid #f7fafc; outline:none; }
 .kn-ac-item:last-child { border-bottom:none; }
@@ -164,9 +169,6 @@ html[data-theme="dark"] .ap-del.ap-del-confirm { background:#c53030; border-colo
 					<select id="ap-role-select">
 						<option value="create">Create</option>
 						<option value="edit">Edit</option>
-						<?php if ($canGrantAdmin && $type !== 'Event'): ?>
-						<option value="admin">Administrator</option>
-						<?php endif; ?>
 					</select>
 				</div>
 				<button class="ap-btn" id="ap-add-btn" disabled>
@@ -192,7 +194,7 @@ html[data-theme="dark"] .ap-del.ap-del-confirm { background:#c53030; border-colo
 					<?php if ($type === 'Kingdom'): ?>
 					<li>Edit kingdom name, heraldry &amp; settings</li>
 					<li>Set and vacate officer roles (Monarch, Regent, etc.)</li>
-					<li>Add, edit, and claim parks within the kingdom</li>
+					<li>Add and edit parks within the kingdom</li>
 					<li>Manage kingdom-level awards and park titles</li>
 					<li>Track kingdom-wide attendance</li>
 					<li>Grant and revoke permissions for others</li>
@@ -233,16 +235,6 @@ html[data-theme="dark"] .ap-del.ap-del-confirm { background:#c53030; border-colo
 					<?php endif; ?>
 				</ul>
 			</div>
-			<?php if ($type !== 'Event'): ?>
-			<div class="ap-role-block">
-				<div class="ap-role-block-title"><span class="ap-role ap-role-admin">Administrator</span></div>
-				<ul>
-					<li>System-wide access — satisfies <em>all</em> authorization checks regardless of scope</li>
-					<li>Not scoped to this <?= strtolower(htmlspecialchars($type)) ?> alone</li>
-					<li>Use sparingly; prefer Create for local admins</li>
-				</ul>
-			</div>
-			<?php endif; ?>
 		</div>
 		<?php if ($type === 'Kingdom'): ?>
 		<p style="margin:10px 0 0;font-size:12px;color:var(--rp-text-muted)"><i class="fas fa-level-up-alt" style="margin-right:4px"></i><strong>Cascade:</strong> Kingdom Create/Edit access automatically satisfies the same check at any park within the kingdom — no separate park grant needed.</p>
@@ -350,6 +342,17 @@ html[data-theme="dark"] .ap-del.ap-del-confirm { background:#c53030; border-colo
 				</tr>
 			</thead>
 			<tbody id="ap-kingdom-tbody">
+				<?php
+				// Pre-pass: collect mundane_ids that have an officer-derived grant
+				// in this scope, so we can flag manual grants on the same mundane
+				// as redundant (the officer grant already confers the same powers).
+				$_officerHolders = [];
+				foreach ($auths as $_pa) {
+					if (!empty($_pa['OfficerId']) && (int)$_pa['MundaneId'] > 0) {
+						$_officerHolders[(int)$_pa['MundaneId']] = true;
+					}
+				}
+				?>
 				<?php foreach ($auths as $a): ?>
 				<tr id="ap-row-<?= (int)$a['AuthorizationId'] ?>">
 					<td>
@@ -369,8 +372,12 @@ html[data-theme="dark"] .ap-del.ap-del-confirm { background:#c53030; border-colo
 					<td>
 						<?php if (!empty($a['OfficerRole'])): ?>
 							<span class="ap-officer"><?= htmlspecialchars($a['OfficerRole']) ?></span>
-						<?php else: ?>
-							<span style="color:var(--rp-text-hint);font-size:12px">—</span>
+						<?php else:
+							$_redundant = !empty($_officerHolders[(int)$a['MundaneId']]); ?>
+							<span class="ap-direct<?= $_redundant ? ' ap-direct-redundant' : '' ?>" title="<?= $_redundant ? 'This player already has an officer-derived grant in the same scope. Removing this manual grant is safe — the officer grant will continue to confer the same access.' : 'Granted access directly, not through an officer position. The original grantor is not tracked.' ?>">Manually Added<?= $_redundant ? ' (redundant)' : '' ?></span>
+							<?php if ($_redundant): ?>
+								<span class="ap-redundant-hint">Officer grant covers this — safe to remove</span>
+							<?php endif; ?>
 						<?php endif; ?>
 					</td>
 					<td style="color:var(--rp-text-muted);font-size:12px;white-space:nowrap">
@@ -427,14 +434,6 @@ html[data-theme="dark"] .ap-del.ap-del-confirm { background:#c53030; border-colo
 					<li>Cannot manage park settings, events, awards, or grant permissions</li>
 				</ul>
 			</div>
-			<div class="ap-role-block">
-				<div class="ap-role-block-title"><span class="ap-role ap-role-admin">Administrator</span></div>
-				<ul>
-					<li>System-wide access — satisfies <em>all</em> authorization checks regardless of scope</li>
-					<li>Not scoped to this park alone</li>
-					<li>Use sparingly; prefer Create for local park admins</li>
-				</ul>
-			</div>
 		</div>
 		<p style="margin:10px 0 0;font-size:12px;color:var(--rp-text-muted)"><i class="fas fa-info-circle" style="margin-right:4px"></i>Officers listed here received their access automatically when assigned their officer role — it will be revoked when the role is vacated.</p>
 	</div>
@@ -460,6 +459,16 @@ html[data-theme="dark"] .ap-del.ap-del-confirm { background:#c53030; border-colo
 						</a>
 					</td>
 				</tr>
+				<?php
+				// Pre-pass for this park: which mundanes already have an officer
+				// grant in this park? Manual grants on the same mundane are redundant.
+				$_officerHolders = [];
+				foreach ($entries as $_pa) {
+					if (!empty($_pa['OfficerId']) && (int)$_pa['MundaneId'] > 0) {
+						$_officerHolders[(int)$_pa['MundaneId']] = true;
+					}
+				}
+				?>
 				<?php foreach ($entries as $a): ?>
 				<tr id="ap-row-<?= (int)$a['AuthorizationId'] ?>">
 					<td>
@@ -479,8 +488,12 @@ html[data-theme="dark"] .ap-del.ap-del-confirm { background:#c53030; border-colo
 					<td>
 						<?php if (!empty($a['OfficerRole'])): ?>
 							<span class="ap-officer"><?= htmlspecialchars($a['OfficerRole']) ?></span>
-						<?php else: ?>
-							<span style="color:var(--rp-text-hint);font-size:12px">—</span>
+						<?php else:
+							$_redundant = !empty($_officerHolders[(int)$a['MundaneId']]); ?>
+							<span class="ap-direct<?= $_redundant ? ' ap-direct-redundant' : '' ?>" title="<?= $_redundant ? 'This player already has an officer-derived grant in the same scope. Removing this manual grant is safe — the officer grant will continue to confer the same access.' : 'Granted access directly, not through an officer position. The original grantor is not tracked.' ?>">Manually Added<?= $_redundant ? ' (redundant)' : '' ?></span>
+							<?php if ($_redundant): ?>
+								<span class="ap-redundant-hint">Officer grant covers this — safe to remove</span>
+							<?php endif; ?>
 						<?php endif; ?>
 					</td>
 					<td style="color:var(--rp-text-muted);font-size:12px;white-space:nowrap">

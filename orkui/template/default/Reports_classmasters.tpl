@@ -21,16 +21,17 @@ $scope_link  = '';
 $scope_icon  = 'fa-globe';
 $scope_noun  = 'scope';
 
-if (($report_type ?? null) === 'Park' && !empty($Awards)) {
-	$first       = reset($Awards);
-	$scope_label = $first['ParkName']    ?? '';
-	$scope_link  = UIR . 'Park/profile/'    . (int)($report_id ?? 0);
+// Scope label comes from the request (set by controller), not the first row —
+// result rows can mix kingdoms when filtering by attendance kingdom while
+// selecting home-kingdom names.
+if (($report_type ?? null) === 'Park' && !empty($report_id)) {
+	$scope_label = $scope_name ?? '';
+	$scope_link  = UIR . 'Park/profile/' . (int)$report_id;
 	$scope_icon  = 'fa-tree';
 	$scope_noun  = 'park';
-} elseif (($report_type ?? null) === 'Kingdom' && !empty($Awards)) {
-	$first       = reset($Awards);
-	$scope_label = $first['KingdomName'] ?? '';
-	$scope_link  = UIR . 'Kingdom/profile/' . (int)($report_id ?? 0);
+} elseif (($report_type ?? null) === 'Kingdom' && !empty($report_id)) {
+	$scope_label = $scope_name ?? '';
+	$scope_link  = UIR . 'Kingdom/profile/' . (int)$report_id;
 	$scope_icon  = 'fa-chess-rook';
 	$scope_noun  = 'kingdom';
 }
@@ -200,14 +201,14 @@ html[data-theme="dark"] .rp-guild-pill.rp-guild-pill-active {
 				<tbody>
 <?php if (is_array($Awards)) : ?>
 <?php 	foreach ($Awards as $award) : ?>
-				<tr>
+				<tr<?=!empty($award['Suspended']) ? ' class="rp-row-suspended" title="This player is currently under suspension"' : ''?>>
 <?php 		if (($report_type ?? null) !== 'Kingdom') : ?>
 					<td><a href='<?=UIR.'Kingdom/profile/'.$award['KingdomId']?>'><?=htmlspecialchars($award['KingdomName'])?></a></td>
 <?php 		endif; ?>
 <?php 		if (($report_type ?? null) !== 'Park') : ?>
 					<td><a href='<?=UIR.'Park/profile/'.$award['ParkId']?>'><?=htmlspecialchars($award['ParkName'])?></a></td>
 <?php 		endif; ?>
-					<td><a href='<?=UIR.'Player/profile/'.$award['MundaneId']?>'><?=htmlspecialchars($award['Persona'])?></a></td>
+					<td><a href='<?=UIR.'Player/profile/'.$award['MundaneId']?>'><?=htmlspecialchars($award['Persona'])?></a> <?php if (!empty($award['IsLegend'])): ?><span class="legend-pill">Legend</span><?php endif; ?></td>
 					<td><?=htmlspecialchars($award['AwardName'])?></td>
 					<td><?=htmlspecialchars($award['Date'] ?? '')?></td>
 					<td><?=htmlspecialchars($award['LastAttended'] ?? '')?></td>
@@ -231,6 +232,7 @@ html[data-theme="dark"] .rp-guild-pill.rp-guild-pill-active {
 <script src="https://cdn.datatables.net/buttons/2.4.2/js/buttons.print.min.js"></script>
 <script src="https://cdn.datatables.net/fixedheader/3.4.0/js/dataTables.fixedHeader.min.js"></script>
 <script src="https://cdn.datatables.net/fixedcolumns/4.3.0/js/dataTables.fixedColumns.min.js"></script>
+<script src="<?=HTTP_TEMPLATE?>default/script/ork-print.js"></script>
 
 <script>
 $(function() {
@@ -251,6 +253,10 @@ $(function() {
 		pageLength: 25,
 		order: <?php
 			$sortOrder = [];
+			// Kingdom column (col 0) is shown unless scoped to one kingdom — sort by it first.
+			if (($report_type ?? null) !== 'Kingdom') {
+				$sortOrder[] = [0, 'asc'];
+			}
 			if (($report_type ?? null) !== 'Park') {
 				$parkCol    = ($report_type ?? null) !== 'Kingdom' ? 1 : 0;
 				$sortOrder[] = [$parkCol, 'asc'];
@@ -282,6 +288,6 @@ $(function() {
 	});
 
 	$('.rp-btn-export').on('click', function() { table.button(0).trigger(); });
-	$('.rp-btn-print' ).on('click', function() { table.button(1).trigger(); });
+	$('.rp-btn-print' ).on('click', function() { orkPrintTable(table); });
 });
 </script>

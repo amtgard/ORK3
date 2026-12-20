@@ -2,280 +2,377 @@
 
 class Controller_Park extends Controller
 {
-	public function __construct( $call = null, $id = null )
-	{
-		parent::__construct( $call, $id );
-		$id = preg_replace('/[^0-9]/', '', $id);
+    public function __construct($call = null, $id = null)
+    {
+        parent::__construct($call, $id);
+        $id = preg_replace('/[^0-9]/', '', $id);
 
-		if ( $id != $this->session->park_id ) {
-			unset( $this->session->kingdom_id );
-			unset( $this->session->kingdom_name );
-			unset( $this->session->park_name );
-			unset( $this->session->park_id );
-		}
+        if ($id != $this->session->park_id) {
+            unset($this->session->kingdom_id);
+            unset($this->session->kingdom_name);
+            unset($this->session->park_name);
+            unset($this->session->park_id);
+        }
 
-		$this->session->park_id = $id;
+        $this->session->park_id = $id;
 
-		if ( !isset( $this->session->kingdom_id ) ) {
-			// Direct link
-			$park_info = $this->Park->get_park_info( $id );
-			$this->session->park_name = $park_info[ 'ParkInfo' ][ 'ParkName' ];
-			$this->session->kingdom_id = $park_info[ 'KingdomInfo' ][ 'KingdomId' ];
-			$this->session->kingdom_name = $park_info[ 'KingdomInfo' ][ 'KingdomName' ];
-		}
-		$this->data[ 'kingdom_id' ] = $this->session->kingdom_id;
-		$this->data[ 'park_id' ] = $this->session->park_id;
-		$this->data[ 'kingdom_name' ] = $this->session->kingdom_name;
+        if (!isset($this->session->kingdom_id)) {
+            // Direct link
+            $park_info = $this->Park->get_park_info($id);
+            $this->session->park_name = $park_info[ 'ParkInfo' ][ 'ParkName' ];
+            $this->session->kingdom_id = $park_info[ 'KingdomInfo' ][ 'KingdomId' ];
+            $this->session->kingdom_name = $park_info[ 'KingdomInfo' ][ 'KingdomName' ];
+        }
+        $this->data[ 'kingdom_id' ] = $this->session->kingdom_id;
+        $this->data[ 'park_id' ] = $this->session->park_id;
+        $this->data[ 'kingdom_name' ] = $this->session->kingdom_name;
 
-		if ( isset( $this->request->park_name ) ) {
-			$this->session->park_name = $this->request->park_name;
-		}
-		$this->data[ 'park_name' ] = $this->session->park_name;
-		$this->data[ 'page_title' ] = $this->session->park_name;
+        if (isset($this->request->park_name)) {
+            $this->session->park_name = $this->request->park_name;
+        }
+        $this->data[ 'park_name' ] = $this->session->park_name;
+        $this->data[ 'page_title' ] = $this->session->park_name;
 
-		$_uid = isset($this->session->user_id) ? (int)$this->session->user_id : 0;
-		if ($_uid > 0 && Ork3::$Lib->authorization->HasAuthority($_uid, AUTH_PARK, (int)$id, AUTH_EDIT)) {
-			$this->data[ 'menu' ][ 'admin' ] = [ 'url' => UIR . 'Admin/park/' . $this->session->park_id, 'display' => 'Admin Panel <i class="fas fa-cog"></i>', 'no-crumb' => 'no-crumb' ];
-			$this->data[ 'menulist' ][ 'admin' ] = [
-				[ 'url' => UIR . 'Admin/park/' . $this->session->park_id, 'display' => 'Park' ],
-				[ 'url' => UIR . 'Admin/kingdom/' . $this->session->kingdom_id, 'display' => 'Kingdom' ],
-			];
-		}
-		$this->data[ 'menu' ][ 'kingdom' ] = [ 'url' => UIR . 'Kingdom/profile/' . $this->session->kingdom_id, 'display' => $this->session->kingdom_name ];
-		$this->data[ 'menu' ][ 'park' ] = [ 'url' => UIR . 'Park/profile/' . $this->session->park_id, 'display' => $this->session->park_name ];
-	}
+        $_uid = isset($this->session->user_id) ? (int)$this->session->user_id : 0;
+        if ($_uid > 0 && $this->Authorization->has_authority($_uid, AUTH_PARK, (int)$id, AUTH_EDIT)) {
+            $this->data[ 'menu' ][ 'admin' ] = [ 'url' => UIR . 'Admin/park/' . $this->session->park_id, 'display' => 'Admin Panel <i class="fas fa-cog"></i>', 'no-crumb' => 'no-crumb' ];
+            $this->data[ 'menulist' ][ 'admin' ] = [
+                [ 'url' => UIR . 'Admin/park/' . $this->session->park_id, 'display' => 'Park' ],
+                [ 'url' => UIR . 'Admin/kingdom/' . $this->session->kingdom_id, 'display' => 'Kingdom' ],
+            ];
+        }
+        $this->data[ 'menu' ][ 'kingdom' ] = [ 'url' => UIR . 'Kingdom/profile/' . $this->session->kingdom_id, 'display' => $this->session->kingdom_name ];
+        $this->data[ 'menu' ][ 'park' ] = [ 'url' => UIR . 'Park/profile/' . $this->session->park_id, 'display' => $this->session->park_name ];
+    }
 
-	public function index( $park_id = null )
-	{
-		$park_id = preg_replace('/[^0-9]/', '', $park_id);
-		$this->load_model( 'Reports' );
-		$this->data[ 'event_summary' ] = $this->Park->get_park_events( $park_id );
-		$this->data[ 'park_days' ] = $this->Park->get_park_parkdays( $park_id );
-		$this->data[ 'park_info' ] = $this->Park->get_park_details( $park_id );
-		$this->data[ 'park_officers' ] = $this->Park->GetOfficers(['ParkId' => $park_id, 'Token' => $this->session->token]);
-		// [TOURNAMENTS HIDDEN] $this->data['park_tournaments'] = [];
-	}
+    public function index($park_id = null)
+    {
+        $park_id = preg_replace('/[^0-9]/', '', $park_id);
+        $this->load_model('Reports');
+        $this->data[ 'event_summary' ] = $this->Park->get_park_events($park_id);
+        $this->data[ 'park_days' ] = $this->Park->get_park_parkdays($park_id);
+        $this->data[ 'park_info' ] = $this->Park->get_park_details($park_id);
+        $_park_officers = $this->Park->get_officers($park_id, $this->session->token);
+        $this->data[ 'park_officers' ] = array('Officers' => is_array($_park_officers) ? $_park_officers : array());
+        // [TOURNAMENTS HIDDEN] $this->data['park_tournaments'] = [];
+    }
 
-	public function profile( $park_id = null )
-	{
-		$this->template = '../revised-frontend/Parknew_index.tpl';
-		$park_id = preg_replace('/[^0-9]/', '', $park_id);
-		$this->load_model('Award');
-		$this->load_model('Attendance');
-		$this->load_model('Reports');
-		$this->load_model('Pronoun');
+    /**
+     * Park hero Avg / Week and Avg / Month for the In-Person / Online / All control
+     * (default All). Informational only; the kingdom CountOnlineAttendance setting
+     * never applies. Public, like the profile it refreshes.
+     */
+    public function attendance_averages_json($park_id = null)
+    {
+        session_write_close(); // release session lock so navigation is not blocked
+        $pid  = (int)preg_replace('/[^0-9]/', '', (string)$park_id);
+        $type = isset($_GET['AttendanceType']) && is_string($_GET['AttendanceType']) ? $_GET['AttendanceType'] : 'all';
+        $this->load_model('ParkProfile');
+        $averages = $pid > 0 ? $this->ParkProfile->attendance_averages($pid, $type) : ['MonthlyAvg' => 0, 'WeeklyAvg' => 0];
+        header('Content-Type: application/json');
+        echo json_encode([
+            'WeeklyAvg'  => (float)$averages['WeeklyAvg'],
+            'MonthlyAvg' => (float)$averages['MonthlyAvg'],
+        ]);
+        exit();
+    }
 
-		$this->data['kingdom_name'] = $this->session->kingdom_name;
-		$this->data['menu']['kingdom'] = [
-			'url'     => UIR . 'Kingdom/profile/' . $this->session->kingdom_id,
-			'display' => $this->session->kingdom_name,
-		];
-		$this->data['menu']['park'] = [
-			'url'     => UIR . 'Park/profile/' . $this->session->park_id,
-			'display' => $this->session->park_name,
-		];
+    public function profile($park_id = null)
+    {
+        // Same-slug kingdom-original ladders, so the rank pickers can say when the
+        // recipient already holds the equivalent ladder in another kingdom.
+        // Informational only -- see Award::pseudoLadderSiblings().
+        $this->load_model('Award');
+        $this->data['PseudoLadderSiblings'] = $this->Award->pseudo_ladder_siblings();
+        $this->template = '../revised-frontend/Parknew_index.tpl';
+        $park_id = preg_replace('/[^0-9]/', '', $park_id);
+        if (!valid_id($park_id)) {
+            header('Location: ' . UIR);
+            exit;
+        }
+        $this->load_model('Award');
+        $this->load_model('Attendance');
+        $this->load_model('Reports');
+        $this->load_model('Pronoun');
 
-		$this->data['park_days']        = $this->Park->get_park_parkdays( $park_id );
-		$this->data['park_info']        = $this->Park->get_park_details( $park_id );
-		$this->data['park_officers']    = $this->Park->GetOfficers(['ParkId' => $park_id, 'Token' => $this->session->token]);
-		$this->data['park_tournaments'] = $this->Reports->get_tournaments( null, null, $park_id );
+        $this->data['kingdom_name'] = $this->session->kingdom_name;
+        $this->data['menu']['kingdom'] = [
+            'url'     => UIR . 'Kingdom/profile/' . $this->session->kingdom_id,
+            'display' => $this->session->kingdom_name,
+        ];
+        $this->data['menu']['park'] = [
+            'url'     => UIR . 'Park/profile/' . $this->session->park_id,
+            'display' => $this->session->park_name,
+        ];
 
-		$this->data['AwardOptions']   = $this->Award->fetch_award_option_list($this->session->kingdom_id, 'Awards');
-		$this->data['OfficerOptions'] = $this->Award->fetch_award_option_list($this->session->kingdom_id, 'Officers');
-		$preloadOfficers = [];
-		foreach ($this->data['park_officers']['Officers'] ?? [] as $o) {
-			if (in_array($o['OfficerRole'], ['Monarch', 'Regent']) && (int)$o['MundaneId'] > 0)
-				$preloadOfficers[] = ['MundaneId' => $o['MundaneId'], 'Persona' => $o['Persona'], 'Role' => $o['OfficerRole']];
-		}
-		$this->load_model('Kingdom');
-		$kingdomOfficers = $this->Kingdom->get_officers($this->session->kingdom_id, $this->session->token);
-		if (is_array($kingdomOfficers)) {
-			foreach ($kingdomOfficers as $o) {
-				if (in_array($o['OfficerRole'], ['Monarch', 'Regent']) && (int)$o['MundaneId'] > 0)
-					$preloadOfficers[] = ['MundaneId' => $o['MundaneId'], 'Persona' => $o['Persona'], 'Role' => 'Kingdom ' . $o['OfficerRole']];
-			}
-		}
-		$this->data['PreloadOfficers'] = $preloadOfficers;
+        $this->data['park_days']        = $this->Park->get_park_parkdays($park_id);
+        $this->data['park_info']        = $this->Park->get_park_details($park_id);
+        if (empty($this->data['park_info']['ParkInfo']['ParkId'])) {
+            header('Location: ' . UIR);
+            exit;
+        }
 
-		$classesResult = $this->Attendance->get_classes();
-		$this->data['Classes'] = array_map(function($c) {
-			return ['ClassId' => $c['ClassId'], 'ClassName' => $c['Name']];
-		}, $classesResult['Classes'] ?? []);
+        // Link-preview card (text-only; image policy pending): park name plus
+        // where it is — the question anyone tapping a shared park link has.
+        // Also the search snippet (default.theme reuses og description for
+        // <meta name=description>), so it carries the meeting schedule too:
+        // "where" and "when" are the two things a searcher wants.
+        $_ogPi = $this->data['park_info']['ParkInfo'];
+        $_ogLoc = trim(implode(', ', array_filter(array(
+            (string)($_ogPi['City'] ?? ''),
+            (string)($_ogPi['Province'] ?? ''),
+        ))));
+        $_ogMeets = array();
+        // Main park day first: rows come in DB order, but the description
+        // should lead with Purpose 'park-day' (Felfrost: Sunday is the park
+        // day, Tue/Wed are practices — Sunday must not fall off the cap).
+        $_ogPdRows = (array)($this->data['park_days']['ParkDays'] ?? array());
+        usort($_ogPdRows, function ($a, $b) {
+            return (($a['Purpose'] ?? '') === 'park-day' ? 0 : 1)
+                <=> (($b['Purpose'] ?? '') === 'park-day' ? 0 : 1);
+        });
+        foreach ($_ogPdRows as $_ogPd) {
+            $_ogWd  = ucfirst(strtolower((string)($_ogPd['WeekDay'] ?? '')));
+            $_ogLbl = '';
+            switch ((string)($_ogPd['Recurrence'] ?? '')) {
+                case 'weekly':
+                    $_ogLbl = $_ogWd !== '' ? $_ogWd . 's' : '';
+                    break;
+                case 'week-of-month':
+                    $_ogOrd = array(1 => '1st', 2 => '2nd', 3 => '3rd', 4 => '4th', 5 => '5th');
+                    $_ogWom = (int)($_ogPd['WeekOfMonth'] ?? 0);
+                    $_ogLbl = ($_ogWd !== '' && isset($_ogOrd[$_ogWom])) ? 'the ' . $_ogOrd[$_ogWom] . ' ' . $_ogWd : '';
+                    break;
+                case 'every-x-weeks':
+                    $_ogN = (int)($_ogPd['WeekInterval'] ?? 0);
+                    $_ogLbl = $_ogN > 1 ? 'every ' . $_ogN . ' weeks' : '';
+                    break;
+            }
+            if ($_ogLbl === '') {
+                continue;
+            }
+            $_ogT = trim((string)($_ogPd['Time'] ?? ''));
+            if ($_ogT !== '' && ($_ogTs = strtotime($_ogT)) !== false) {
+                $_ogLbl .= ' at ' . date('g:i A', $_ogTs);
+            }
+            $_ogMeets[] = $_ogLbl;
+            if (count($_ogMeets) >= 2) {
+                break;
+            }
+        }
+        $_ogParkName = (string)($_ogPi['ParkName'] ?? '') ?: (string)($this->session->park_name ?: 'Amtgard Park');
+        // A defunct park must not advertise a meeting schedule in search
+        // snippets — say what it is (historical record) and point onward.
+        // Ken's call (2026-08-26): defunct parks are also noindexed — the page
+        // stays reachable for community history, but search impressions should
+        // go to active chapters, not retired ones.
+        $_ogInactive = (trim((string)($_ogPi['Active'] ?? 'Active')) !== 'Active');
+        if ($_ogInactive) {
+            $this->data['no_index'] = true;
+        }
+        $og = array(
+            'title'       => $_ogParkName,
+            'url'         => UIR . 'Park/profile/' . (int)$park_id,
+            'description' => $_ogInactive
+                ? $_ogParkName . ' — former Amtgard LARP chapter' . ($_ogLoc !== '' ? ' in ' . $_ogLoc : '')
+                    . ($this->session->kingdom_name ? ' (' . $this->session->kingdom_name . ')' : '')
+                    . '. No longer active; historical roster and awards. Find active chapters on the Amtgard Atlas.'
+                : $_ogParkName . ' — Amtgard LARP chapter' . ($_ogLoc !== '' ? ' in ' . $_ogLoc : '')
+                    . ($this->session->kingdom_name ? ' (' . $this->session->kingdom_name . ')' : '') . '.'
+                    . (!empty($_ogMeets) ? ' Meets ' . implode(' and ', $_ogMeets) . '.' : ''),
+        );
+        // Park heraldry over the site logo when it exists (Ken's call).
+        if (!empty($_ogPi['HasHeraldry']) && !empty($this->data['park_info']['Heraldry']['Url'])) {
+            $og['image'] = (string)$this->data['park_info']['Heraldry']['Url'];
+            $og['image:width'] = '';
+            $og['image:height'] = '';
+        }
+        $this->data['og'] = $og;
 
-		$recentResult = $this->Attendance->get_recent_attendees($park_id);
-		$this->data['RecentAttendees'] = $recentResult['Attendees'] ?? [];
+        // schema.org Event markup for the park's next concrete park days —
+        // Google's guidelines want individual occurrences, not "every
+        // Saturday", so each recurrence rule contributes its next two dates.
+        // This is the "larp near me" surface: a weekly free park day is the
+        // most recruit-friendly event Amtgard runs.
+        $_pdLabels = array(
+            'park-day'         => 'Amtgard Park Day',
+            'fighter-practice' => 'Amtgard Fighter Practice',
+            'arts-day'         => 'Amtgard Arts & Sciences Day',
+            'other'            => 'Amtgard Gathering',
+        );
+        $_pdEvents = array();
+        foreach (($this->data['park_days']['ParkDays'] ?? array()) as $_pd) {
+            if (!empty($_pd['Online'])) {
+                continue; // in-person occurrences only, matching the weather page
+            }
+            // Alternate-location park days carry their own address; default to
+            // the park's.
+            $_pdAlt = !empty($_pd['AlternateLocation']) && trim((string)($_pd['Address'] ?? '')) !== '';
+            foreach (ork_parkday_next_occurrences($_pd) as $_pdDate) {
+                $_pdTime = trim((string)($_pd['Time'] ?? ''));
+                $_pdTimed = ($_pdTime !== '' && $_pdTime !== '00:00:00');
+                $_pdLd = ork_event_jsonld(array(
+                    'name'        => trim(($this->session->park_name ?: 'Amtgard') . ' ' . ($_pdLabels[$_pd['Purpose'] ?? ''] ?? 'Amtgard Park Day')),
+                    'start'       => $_pdDate . ($_pdTimed ? ' ' . $_pdTime : ''),
+                    'all_day'     => !$_pdTimed,
+                    'description' => (string)($_pd['Description'] ?? ''),
+                    'image'       => (string)($og['image'] ?? ''),
+                    'venue'       => (string)($this->session->park_name ?: ''),
+                    'street'      => $_pdAlt ? (string)$_pd['Address'] : (string)($_ogPi['Address'] ?? ''),
+                    'city'        => $_pdAlt ? (string)($_pd['City'] ?? '') : (string)($_ogPi['City'] ?? ''),
+                    'province'    => $_pdAlt ? (string)($_pd['Province'] ?? '') : (string)($_ogPi['Province'] ?? ''),
+                    'postal'      => $_pdAlt ? (string)($_pd['PostalCode'] ?? '') : (string)($_ogPi['PostalCode'] ?? ''),
+                    'organizer'   => (string)($this->session->kingdom_name ?: ''),
+                    'organizer_url' => valid_id($this->session->kingdom_id) ? UIR . 'Kingdom/profile/' . (int)$this->session->kingdom_id : '',
+                    'url'         => $og['url'],
+                ));
+                if ($_pdLd !== array()) {
+                    $_pdEvents[] = $_pdLd;
+                }
+                if (count($_pdEvents) >= 6) {
+                    break 2;
+                }
+            }
+        }
+        if ($_pdEvents !== array()) {
+            $this->data['jsonld'] = $_pdEvents;
+        }
 
-		global $DB;
-		$pid = (int)$park_id;
+        // "Is there many people at field today?" — distinct players credited
+        // today; the Next Park Day card shows it when today IS a park day.
+        $_fieldToday = $this->Report->GetParkFieldCountToday(array('ParkId' => $park_id));
+        $this->data['TodayAtField'] = (int)($_fieldToday['Count'] ?? 0);
 
-		$evtSql = "
-			SELECT e.event_id, e.name, p.name AS park_name,
-			       cd.event_start, cd.event_end, cd.event_calendardetail_id AS next_detail_id, e.has_heraldry,
-			       (SELECT COUNT(*) FROM ork_event_rsvp WHERE event_calendardetail_id = cd.event_calendardetail_id AND status = 'going') AS rsvp_going,
-		       (SELECT COUNT(*) FROM ork_event_rsvp WHERE event_calendardetail_id = cd.event_calendardetail_id AND status = 'interested') AS rsvp_interested
-			FROM ork_event e
-			LEFT JOIN ork_park p ON p.park_id = e.park_id
-			JOIN ork_event_calendardetail cd ON cd.event_id = e.event_id
-			    AND cd.event_start >= DATE_SUB(NOW(), INTERVAL 7 DAY)
-			    AND cd.event_start <= DATE_ADD(NOW(), INTERVAL 12 MONTH)
-			WHERE e.park_id = {$pid}
-			ORDER BY cd.event_start, e.name";
-		$DB->Clear();
-	$evtResult    = $DB->DataSet($evtSql);
-		$eventSummary = [];
-		if ($evtResult) {
-			do {
-				$eid = (int)($evtResult->event_id ?? 0);
-				if ($eid) {
-					$eventSummary[] = [
-						'EventId'      => $eid,
-						'Name'         => $evtResult->name,
-						'ParkName'     => $evtResult->park_name,
-						'NextDate'     => $evtResult->event_start,
-						'NextEndDate'  => $evtResult->event_end,
-						'NextDetailId' => (int)$evtResult->next_detail_id,
-						'HasHeraldry'  => (int)$evtResult->has_heraldry,
-						'RsvpGoing'      => (int)$evtResult->rsvp_going,
-					'RsvpInterested' => (int)$evtResult->rsvp_interested,
-					];
-				}
-			} while ($evtResult->Next());
-		}
-		$this->data['event_summary'] = $eventSummary;
+        $this->load_model('Weather');
+        $this->data['park_weather']     = $this->Weather->for_park($park_id);
+        $_park_officers = $this->Park->get_officers($park_id, $this->session->token);
+        $this->data['park_officers']    = array('Officers' => is_array($_park_officers) ? $_park_officers : array());
+        $this->data['park_tournaments'] = $this->Reports->get_tournaments(null, null, $park_id);
 
-		$pkRosterCacheKey = Ork3::$Lib->ghettocache->key(['ParkId' => $pid]);
-		$parkPlayers = Ork3::$Lib->ghettocache->get(__CLASS__ . '.park_players', $pkRosterCacheKey, 1200);
-		if ($parkPlayers === false) {
-			$parkPlayers = [];
-			$rosterSql = "
-			SELECT
-				m.mundane_id,
-				m.persona,
-				m.has_image,
-				m.has_heraldry,
-				sub.last_signin,
-				COUNT(DISTINCT a6.date) AS signin_count,
-				c.name AS last_class,
-				GROUP_CONCAT(DISTINCT o.role ORDER BY o.role SEPARATOR ', ') AS officer_roles
-			FROM ork_mundane m
-			INNER JOIN (
-				SELECT mundane_id, MAX(date) AS last_signin
-				FROM ork_attendance
-				WHERE park_id = {$pid}
-				GROUP BY mundane_id
-			) sub ON sub.mundane_id = m.mundane_id
-			LEFT JOIN ork_attendance a6 ON a6.mundane_id = m.mundane_id
-				AND a6.park_id = {$pid}
-				AND a6.date >= DATE_SUB(CURDATE(), INTERVAL 6 MONTH)
-			LEFT JOIN ork_attendance la ON la.mundane_id = m.mundane_id
-				AND la.park_id = {$pid}
-				AND la.date = sub.last_signin
-			LEFT JOIN ork_class c ON la.class_id = c.class_id
-			LEFT JOIN ork_officer o ON o.mundane_id = m.mundane_id AND o.park_id = {$pid}
-			WHERE m.park_id = {$pid}
-			  AND m.suspended = 0
-			  AND m.active = 1
-			GROUP BY m.mundane_id
-			ORDER BY m.persona";
-			$DB->Clear();
-			$rosterResult = $DB->DataSet($rosterSql);
-			if ($rosterResult && $rosterResult->Size() > 0) {
-				do {
-					$parkPlayers[] = [
-						'MundaneId'    => (int)$rosterResult->mundane_id,
-						'Persona'      => $rosterResult->persona,
-						'HasImage'     => (int)$rosterResult->has_image > 0,
-						'HasHeraldry'  => (int)$rosterResult->has_heraldry > 0,
-						'SigninCount'  => (int)$rosterResult->signin_count,
-						'LastSignin'   => $rosterResult->last_signin,
-						'LastClass'    => $rosterResult->last_class,
-						'OfficerRoles' => $rosterResult->officer_roles,
-					];
-				} while ($rosterResult->Next());
-			}
-			Ork3::$Lib->ghettocache->cache(__CLASS__ . '.park_players', $pkRosterCacheKey, $parkPlayers);
-		}
-		$this->data['park_players'] = $parkPlayers;
+        // Gate the "Voting Eligible" Players-nav link by whether this park's kingdom
+        // has voting rules defined. Single source of truth lives in
+        // Model_Reports::supported_voting_kingdom_ids() — don't hardcode the list here.
+        $this->data['ShowVotingEligibleLink'] = in_array(
+            (int)$this->session->kingdom_id,
+            $this->Reports->supported_voting_kingdom_ids()
+        );
 
-		// Monthly average: average of distinct players per month over past year
-		$monthlyAvgSql = "
-			SELECT AVG(monthly_unique) AS avg_per_month FROM (
-				SELECT COUNT(DISTINCT a.mundane_id) AS monthly_unique
-				FROM ork_attendance a
-				WHERE a.park_id = {$pid}
-				  AND a.date > DATE_SUB(CURDATE(), INTERVAL 1 YEAR)
-				  AND a.mundane_id > 0
-				GROUP BY a.date_year, a.date_month
-			) sub";
-		$DB->Clear();
-		$maResult = $DB->DataSet($monthlyAvgSql);
-		$this->data['MonthlyAvg'] = 0;
-		if ($maResult && $maResult->Next()) {
-			$_avg = (float)$maResult->avg_per_month;
-			if ($_avg > 0) $this->data['MonthlyAvg'] = round($_avg, 1);
-		}
+        $this->data['AwardOptions']   = $this->Award->fetch_award_option_list($this->session->kingdom_id, 'Awards');
+        $this->data['OfficerOptions'] = $this->Award->fetch_award_option_list($this->session->kingdom_id, 'Officers');
+        $this->data['CustomTitleAliasOptions'] = $this->Award->fetch_custom_title_alias_options();
+        $preloadOfficers = [];
+        foreach ($this->data['park_officers']['Officers'] ?? [] as $o) {
+            if (in_array($o['OfficerRole'], ['Monarch', 'Regent']) && (int)$o['MundaneId'] > 0) {
+                $preloadOfficers[] = ['MundaneId' => $o['MundaneId'], 'Persona' => $o['Persona'], 'Role' => $o['OfficerRole']];
+            }
+        }
+        $this->load_model('Kingdom');
+        $kingdomOfficers = $this->Kingdom->get_officers($this->session->kingdom_id, $this->session->token);
+        if (is_array($kingdomOfficers)) {
+            foreach ($kingdomOfficers as $o) {
+                if (in_array($o['OfficerRole'], ['Monarch', 'Regent']) && (int)$o['MundaneId'] > 0) {
+                    $preloadOfficers[] = ['MundaneId' => $o['MundaneId'], 'Persona' => $o['Persona'], 'Role' => 'Kingdom ' . $o['OfficerRole']];
+                }
+            }
+        }
+        $this->data['PreloadOfficers'] = $preloadOfficers;
 
-		// Weekly average: same formula as Top Parks report — deduplicated player-weeks / week_count.
-		// Uses the same 6-month window and >= boundary so the number matches the ranking report.
-		$wkStart = date('Y-m-d', strtotime('-6 month'));
-		$wkEnd   = date('Y-m-d');
-		$wkCount = max(1, (int)ceil((strtotime($wkEnd) - strtotime($wkStart)) / (7 * 86400)));
-		$escapedWkStart = mysql_real_escape_string($wkStart);
-		$escapedWkEnd   = mysql_real_escape_string($wkEnd);
-		$weeklyAvgSql = "
-			SELECT COUNT(*) AS player_weeks FROM (
-				SELECT a.mundane_id
-				FROM ork_attendance a
-				WHERE a.park_id = {$pid}
-				  AND a.date >= '{$escapedWkStart}'
-				  AND a.date <= '{$escapedWkEnd}'
-				  AND a.mundane_id > 0
-				GROUP BY a.date_year, a.date_week3, a.mundane_id
-			) sub";
-		$DB->Clear();
-		$waResult = $DB->DataSet($weeklyAvgSql);
-		$this->data['WeeklyAvg'] = 0;
-		if ($waResult && $waResult->Next()) {
-			$_wk = (int)$waResult->player_weeks;
-			if ($_wk > 0) $this->data['WeeklyAvg'] = round($_wk / $wkCount, 2);
-		}
+        $classesResult = $this->Attendance->get_classes();
+        $this->data['Classes'] = array_map(function ($c) {
+            return ['ClassId' => $c['ClassId'], 'ClassName' => $c['Name']];
+        }, $classesResult['Classes'] ?? []);
 
-		$uid = isset($this->session->user_id) ? (int)$this->session->user_id : 0;
-		$this->data['IsLoggedIn']    = $uid > 0;
-		$this->data['CurrentUserId'] = $uid;
-		$this->data['IsOwnPark']     = $uid > 0 && (int)($this->session->park_id ?? 0) === (int)$park_id;
-		$this->data['CanManagePark'] = $uid > 0
-			&& Ork3::$Lib->authorization->HasAuthority($uid, AUTH_PARK, (int)$park_id, AUTH_EDIT);
-		$this->data['CanAdminPark']  = $uid > 0
-			&& Ork3::$Lib->authorization->HasAuthority($uid, AUTH_PARK, (int)$park_id, AUTH_CREATE);
-		$this->data['CanMergePlayers'] = $uid > 0
-			&& Ork3::$Lib->authorization->HasAuthority($uid, AUTH_KINGDOM, (int)$this->session->kingdom_id, AUTH_CREATE);
+        $recentResult = $this->Attendance->get_recent_attendees($park_id);
+        $this->data['RecentAttendees'] = $recentResult['Attendees'] ?? [];
 
-		$knConfigs  = Common::get_configs($this->session->kingdom_id, CFG_KINGDOM);
-		$recsPublic = isset($knConfigs['AwardRecsPublic'])
-			? (bool)(int)$knConfigs['AwardRecsPublic']['Value']
-			: true;
-		$this->data['AwardRecsPublic'] = $recsPublic;
+        $pid = (int)$park_id;
+        $pk_uid = isset($this->session->user_id) ? (int)$this->session->user_id : 0;
+        $pk_isAdmin = ($pk_uid > 0) ? $this->Authorization->has_authority($pk_uid, AUTH_ADMIN, 0, AUTH_CREATE) : false;
 
-		$this->data['AwardRecommendations'] = [];
-		$canManagePark = $this->data['CanManagePark'] ?? false;
-		if ($recsPublic || $canManagePark) {
-			$this->data['ShowRecsTab'] = true;
-			$recs = $this->Reports->recommended_awards(['KingdomId' => 0, 'ParkId' => $park_id, 'PlayerId' => 0]);
-			$this->data['AwardRecommendations'] = is_array($recs) ? $recs : [];
-		} elseif ($uid > 0) {
-			$recs = $this->Reports->recommended_awards(['KingdomId' => 0, 'ParkId' => $park_id, 'PlayerId' => 0]);
-			$allRecs = is_array($recs) ? $recs : [];
-			$myRecs = array_values(array_filter($allRecs, function($r) use ($uid) {
-				return (int)$r['RecommendedById'] === $uid;
-			}));
-			$this->data['AwardRecommendations'] = $myRecs;
-			$this->data['ShowRecsTab'] = !empty($myRecs);
-		} else {
-			$this->data['ShowRecsTab'] = false;
-		}
+        $this->load_model('ParkProfile');
+        $eventBundle = $this->ParkProfile->profile_event_bundle($pid, (int)$this->session->kingdom_id, $pk_uid, $pk_isAdmin);
+        $this->data['event_summary']        = $eventBundle['event_summary'];
+        $this->data['pkEventMapLocations']  = $eventBundle['pkEventMapLocations'];
+        $this->data['pkEventMapNoLocCount'] = $eventBundle['pkEventMapNoLocCount'];
+        $this->data['park_players']         = $this->ParkProfile->players_roster($pid);
 
-		$this->data['PronounList']          = $this->Pronoun->fetch_pronoun_list();
-		$this->data['PronounOptionsCreate'] = $this->Pronoun->fetch_pronoun_option_list(null);
-	}
+        $averages = $this->ParkProfile->attendance_averages($pid);
+        $this->data['MonthlyAvg'] = $averages['MonthlyAvg'];
+        $this->data['WeeklyAvg']  = $averages['WeeklyAvg'];
+
+        $uid = $pk_uid;
+        $this->data['IsLoggedIn']    = $uid > 0;
+        $this->data['CurrentUserId'] = $uid;
+        $this->data['IsOwnPark']     = $uid > 0 && (int)($this->session->park_id ?? 0) === (int)$park_id;
+        $this->data['CanManagePark'] = $uid > 0
+            && $this->Authorization->has_authority($uid, AUTH_PARK, (int)$park_id, AUTH_EDIT);
+        // Bonus Credits button + modal: park EDIT, or a manager of the park's kingdom.
+        $this->load_model('BonusCredit');
+        $this->data['CanBonusCredits'] = $uid > 0 && $this->BonusCredit->can_grant($uid, (int)$park_id);
+        $this->data['CanAdminPark']  = $uid > 0
+            && $this->Authorization->has_authority($uid, AUTH_PARK, (int)$park_id, AUTH_CREATE);
+        // The Scrolls links ask Scrollery's own issuing gate (AUTH_EDIT), the one
+        // Scrollery/create and /bulk enforce, not CanAdminPark's AUTH_CREATE.
+        $this->load_model('Scrollery');
+        $this->data['CanIssueScrolls'] = $uid > 0 && $this->Scrollery->may_issue_for($uid, 'park', (int)$park_id);
+        // Park admins can merge two players who both belong to THIS park.
+        // Cross-park or cross-kingdom merges still need higher rights and are
+        // performed from the kingdom profile. The server-side MergePlayer
+        // enforces this scope; the flag is just for showing the UI button.
+        $this->data['CanMergePlayers'] = $uid > 0
+            && $this->Authorization->has_authority($uid, AUTH_PARK, (int)$park_id, AUTH_CREATE);
+
+        $knConfigs  = Common::get_configs($this->session->kingdom_id, CFG_KINGDOM);
+        $recsPublic = isset($knConfigs['AwardRecsPublic'])
+            ? (bool)(int)$knConfigs['AwardRecsPublic']['Value']
+            : true;
+        $this->data['AwardRecsPublic'] = $recsPublic;
+        $this->load_model('Authorization');
+        $this->data['CallerIsOrkAdmin'] = $uid > 0 && $this->Authorization->has_authority((int) $uid, AUTH_ADMIN, 0, AUTH_EDIT);
+
+        $this->data['AwardRecommendations'] = [];
+        $canManagePark = (bool)($this->data['CanManagePark'] ?? false);
+        // An empty list may only mean the viewer isn't allowed to see it.
+        $this->data['RecsHiddenBySetting'] = !$recsPublic && !$canManagePark;
+        // The tab always renders; signed-out viewers get a log-in notice and no
+        // rows, whatever the kingdom's setting (RecommendationVisibility::listAccess).
+        $access = RecommendationVisibility::listAccess($uid, $recsPublic, $canManagePark);
+        $this->data['ShowRecsTab'] = true;
+        $this->data['RecsLoginRequired'] = $access === 'login';
+        if ($access === 'all') {
+            $recs = $this->Reports->recommended_awards(['KingdomId' => 0, 'ParkId' => $park_id, 'PlayerId' => 0, 'RequestedBy' => $uid, 'Token' => $this->session->token]);
+            $this->data['AwardRecommendations'] = is_array($recs) ? $recs : [];
+        } elseif ($access === 'own') {
+            $recs = $this->Reports->recommended_awards(['KingdomId' => 0, 'ParkId' => $park_id, 'PlayerId' => 0, 'RequestedBy' => $uid, 'Token' => $this->session->token]);
+            $allRecs = is_array($recs) ? $recs : [];
+            $myRecs = array_values(array_filter($allRecs, function ($r) use ($uid) {
+                return (int)$r['RecommendedById'] === $uid;
+            }));
+            // Shown even with none of their own: the tab then says why it is
+            // empty and still offers the Recommend button.
+            $this->data['AwardRecommendations'] = $myRecs;
+        }
+
+        // "My Circles" filter: the viewer's peerage voting circle, as a set of award_ids.
+        // Empty for non-peers (the button is then not rendered).
+        $this->load_model('Player');
+        $this->data['ViewerCircleAwardIds'] = $uid > 0 ? $this->Player->get_circle_award_ids($uid) : array();
+        $this->data['ViewerHasCircle']      = !empty($this->data['ViewerCircleAwardIds']);
+
+        $this->load_model('Court');
+        $this->data['CanManageCourt']      = $uid > 0 && $this->Court->can_manage($uid, (int)$this->session->kingdom_id, (int)$park_id);
+        // Offered to an officer of this park or its kingdom. The player search is
+        // kingdom-wide, so the modal re-checks against each picked recipient
+        // (ParkAjax monarchyonlyeligible); the server's create path stays the authority.
+        $this->data['CanMonarchyOnlyRec']  = $uid > 0 && $this->Player->monarchy_only_level($uid, (int)($this->data['park_info']['ParkInfo']['KingdomId'] ?? 0), (int)$park_id) > 0;
+        $this->data['CourtList']           = [];
+        $this->data['CourtUpcomingEvents'] = [];
+        if ($this->data['CanManageCourt']) {
+            $this->data['CourtList']           = $this->Court->get_court_list((int)$this->session->kingdom_id, (int)$park_id);
+            $this->data['CourtUpcomingEvents'] = $this->Court->get_upcoming_events((int)$this->session->kingdom_id);
+        }
+
+        $this->data['PronounList']          = $this->Pronoun->fetch_pronoun_list();
+        $this->data['PronounOptionsCreate'] = $this->Pronoun->fetch_pronoun_option_list(null);
+    }
 }

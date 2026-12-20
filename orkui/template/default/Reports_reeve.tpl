@@ -4,10 +4,12 @@ $total        = 0;
 $expiring     = 0; // expires within 30 days
 $now          = time();
 $soon         = strtotime('+30 days');
+$rp_kingdoms  = array(); // distinct KingdomName values in the result set
 
 if (is_array($reeve_qualified)) {
 	foreach ($reeve_qualified as $player) {
 		$total++;
+		$rp_kingdoms[$player['KingdomName'] ?? ''] = true;
 		if (!empty($player['ReeveQualifiedUntil'])) {
 			$exp = strtotime($player['ReeveQualifiedUntil']);
 			if ($exp !== false && $exp >= $now && $exp <= $soon) $expiring++;
@@ -21,16 +23,16 @@ $scope_link  = '';
 $scope_icon  = 'fa-globe';
 $scope_noun  = 'scope';
 
-if (($ScopeType ?? '') === 'park' && !empty($reeve_qualified)) {
-	$first       = reset($reeve_qualified);
-	$scope_label = $first['ParkName']    ?? '';
-	$scope_link  = UIR . 'Park/profile/'    . (int)($ScopeId ?? 0);
+// Scope label comes from the request (ScopeName set by controller), not the
+// first result row.
+if (($ScopeType ?? '') === 'park' && !empty($ScopeId)) {
+	$scope_label = $ScopeName ?? '';
+	$scope_link  = UIR . 'Park/profile/' . (int)$ScopeId;
 	$scope_icon  = 'fa-tree';
 	$scope_noun  = 'park';
-} elseif (($ScopeType ?? '') === 'kingdom' && !empty($reeve_qualified)) {
-	$first       = reset($reeve_qualified);
-	$scope_label = $first['KingdomName'] ?? '';
-	$scope_link  = UIR . 'Kingdom/profile/' . (int)($ScopeId ?? 0);
+} elseif (($ScopeType ?? '') === 'kingdom' && !empty($ScopeId)) {
+	$scope_label = $ScopeName ?? '';
+	$scope_link  = UIR . 'Kingdom/profile/' . (int)$ScopeId;
 	$scope_icon  = 'fa-chess-rook';
 	$scope_noun  = 'kingdom';
 }
@@ -38,12 +40,10 @@ if (($ScopeType ?? '') === 'park' && !empty($reeve_qualified)) {
 
 <link rel="stylesheet" href="https://cdn.datatables.net/1.13.8/css/jquery.dataTables.min.css">
 <link rel="stylesheet" href="https://cdn.datatables.net/buttons/2.4.2/css/buttons.dataTables.min.css">
-<link rel="stylesheet" href="https://cdn.datatables.net/fixedheader/3.4.0/css/fixedHeader.dataTables.min.css">
-<link rel="stylesheet" href="https://cdn.datatables.net/responsive/2.5.0/css/responsive.dataTables.min.css">
 <link rel="stylesheet" href="https://cdn.datatables.net/fixedcolumns/4.3.0/css/fixedColumns.dataTables.min.css">
 <link rel="stylesheet" href="<?=HTTP_TEMPLATE?>default/style/reports.css?v=<?=filemtime(__DIR__.'/style/reports.css')?>">
 
-<div class="rp-root">
+<div class="rp-root qt-page">
 
 	<!-- ── Header ─────────────────────────────────────────── -->
 	<div class="rp-header">
@@ -167,31 +167,36 @@ if (($ScopeType ?? '') === 'park' && !empty($reeve_qualified)) {
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script src="https://cdn.datatables.net/buttons/2.4.2/js/buttons.html5.min.js"></script>
 <script src="https://cdn.datatables.net/buttons/2.4.2/js/buttons.print.min.js"></script>
-<script src="https://cdn.datatables.net/fixedheader/3.4.0/js/dataTables.fixedHeader.min.js"></script>
-<script src="https://cdn.datatables.net/responsive/2.5.0/js/dataTables.responsive.min.js"></script>
 <script src="https://cdn.datatables.net/fixedcolumns/4.3.0/js/dataTables.fixedColumns.min.js"></script>
+<script src="<?=HTTP_TEMPLATE?>default/script/ork-print.js"></script>
 
 <script>
 $(function() {
+	// On a narrow screen a pinned first column eats a third of the reading
+	// width, and on a single-kingdom report the Kingdom column is one repeated
+	// value already shown in the header chip — so drop it below 768. A
+	// principality rollup returns rows from 2+ kingdoms, so it keeps the column.
+	var rpScoped      = <?=((($ScopeType ?? '') !== '') && count($rp_kingdoms) <= 1) ? 'true' : 'false'?>;
+	var rpNarrow      = window.matchMedia('(max-width: 768px)').matches;
+	var rpHideKingdom = rpScoped && rpNarrow;
+	var rpExportCols  = rpHideKingdom ? '' : ':visible';
+
 	var table = $('#reeve-report-table').DataTable({
 		dom: 'lfrtip',
 		buttons: [
-			{ extend: 'csv',   filename: 'Reeve Qualified', exportOptions: { columns: ':visible' } },
-			{ extend: 'print', exportOptions: { columns: ':visible' } }
+			{ extend: 'csv',   filename: 'Reeve Qualified', exportOptions: { columns: rpExportCols } },
+			{ extend: 'print', exportOptions: { columns: rpExportCols } }
 		],
 		columnDefs: [
-			{ targets: [3], type: 'date', className: 'dt-right' },
-			{ targets: [0], responsivePriority: 1 }
-		],
+			{ targets: [3], type: 'date', className: 'dt-right' }
+		].concat(rpHideKingdom ? [{ targets: 0, visible: false }] : []),
 		pageLength: 25,
 		order: [[0, 'asc'], [1, 'asc'], [2, 'asc']],
-		fixedHeader : { headerOffset: 48 },
-		responsive  : true,
 		scrollX     : true,
-		fixedColumns: { left: 1 }
+		fixedColumns: rpNarrow ? false : { left: 1 }
 	});
 
 	$('.rp-btn-export').on('click', function() { table.button(0).trigger(); });
-	$('.rp-btn-print' ).on('click', function() { table.button(1).trigger(); });
+	$('.rp-btn-print' ).on('click', function() { orkPrintTable(table); });
 });
 </script>
