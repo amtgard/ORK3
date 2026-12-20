@@ -54,7 +54,7 @@ $_blCols = [
 			<li class="pn-bl-incoming-row" data-request-id="<?= $_blRid ?>">
 				<div class="pn-bl-incoming-text">
 					<div>
-						<?php if ($_blIsPeer) : ?><?= $_blThey ?> names you as their <?= $_blTitle ?><?php else : ?><?= $_blThey ?> names you as the peer they serve as <?= $_blTitle ?><?php endif; ?>
+						<?php if ($_blIsPeer) : ?><?= $_blThey ?> names you as their <?= $_blTitle ?><?php else : ?><?= $_blThey ?> says you took them as their <?= $_blTitle ?><?php endif; ?>
 						<?php if ($_blWhen !== '') : ?><span class="pn-bl-since">&middot; since <?= htmlspecialchars($_blWhen) ?></span><?php endif; ?>
 					</div>
 					<?php if (trim((string)($_r['Note'] ?? '')) !== '') : ?><div class="pn-bl-note-line">&ldquo;<?= htmlspecialchars((string)$_r['Note']) ?>&rdquo;</div><?php endif; ?>

@@ -1,4 +1,6 @@
 <?php if (empty($isOwnProfile)) return; ?>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
+<script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
 <style>
 /* ============================================================
    My Beltline (card, add modal, relinquish/release modal)
@@ -162,6 +164,20 @@ html[data-theme="dark"] .pn-bl-input.pn-bl-invalid { border-color: #fc8181; }
 html[data-theme="dark"] .pn-bl-banner { background: rgba(197, 48, 48, .2); color: #feb2b2; border-color: rgba(197, 48, 48, .4); }
 html[data-theme="dark"] .pn-bl-guidance { background: rgba(66, 153, 225, .12); border-color: rgba(66, 153, 225, .35); color: var(--ork-text); }
 html[data-theme="dark"] .pn-bl-guidance i { color: #63b3ed; }
+/* Flatpickr (start date) in dark mode; the calendar is appended to <body>, above the modal overlay. */
+html[data-theme="dark"] .flatpickr-calendar { background: var(--ork-card-bg); border-color: var(--ork-border); box-shadow: 0 4px 16px rgba(0,0,0,.4); }
+html[data-theme="dark"] .flatpickr-calendar:before, html[data-theme="dark"] .flatpickr-calendar:after { border-bottom-color: var(--ork-card-bg); border-top-color: var(--ork-card-bg); }
+html[data-theme="dark"] .flatpickr-months, html[data-theme="dark"] .flatpickr-month { background: var(--ork-bg-tertiary); color: var(--ork-text); }
+html[data-theme="dark"] .flatpickr-months .flatpickr-prev-month svg, html[data-theme="dark"] .flatpickr-months .flatpickr-next-month svg { fill: var(--ork-text-secondary); }
+html[data-theme="dark"] .flatpickr-current-month .flatpickr-monthDropdown-months { background: var(--ork-bg-tertiary); color: var(--ork-text); }
+html[data-theme="dark"] .flatpickr-current-month input.cur-year { color: var(--ork-text); }
+html[data-theme="dark"] .flatpickr-weekdays, html[data-theme="dark"] span.flatpickr-weekday { background: var(--ork-bg-secondary); color: var(--ork-text-muted); }
+html[data-theme="dark"] .flatpickr-day { color: var(--ork-text); }
+html[data-theme="dark"] .flatpickr-day:hover { background: var(--ork-bg-tertiary); border-color: var(--ork-bg-tertiary); }
+html[data-theme="dark"] .flatpickr-day.today { border-color: #63b3ed; }
+html[data-theme="dark"] .flatpickr-day.selected, html[data-theme="dark"] .flatpickr-day.selected:hover { background: #2b6cb0; border-color: #2b6cb0; color: #fff; }
+html[data-theme="dark"] .flatpickr-day.prevMonthDay, html[data-theme="dark"] .flatpickr-day.nextMonthDay, html[data-theme="dark"] .flatpickr-day.flatpickr-disabled { color: var(--ork-text-lighter, #718096); }
+.flatpickr-calendar { z-index: 10200; }
 </style>
 <script>
 window.PnBeltline = {

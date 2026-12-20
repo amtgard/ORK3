@@ -717,7 +717,7 @@ class Beltline
         switch ($type) {
             case 'beltline_request':
                 $text = ($p['AskedBy'] ?? 'sponsor') === 'associate'
-                    ? $get('Associate') . " has named you as the peer they serve as {$title} (since " . ($p['Since'] ?? '') . '). Confirm or decline on your My Beltline card.'
+                    ? $get('Associate') . " says you took them as their {$title} (since " . ($p['Since'] ?? '') . '). Confirm or decline on your My Beltline card.'
                     : $get('Sponsor') . " has named you as their {$title} (since " . ($p['Since'] ?? '') . '). Confirm or decline on your My Beltline card.';
                 break;
             case 'beltline_confirmed':

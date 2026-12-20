@@ -27,7 +27,7 @@ final class BeltlineTextTest extends TestCase
             Beltline::noticeText('beltline_request', $p)
         );
         $this->assertSame(
-            'Jay has named you as the peer they serve as Squire (since May 2019). Confirm or decline on your My Beltline card.',
+            'Jay says you took them as their Squire (since May 2019). Confirm or decline on your My Beltline card.',
             Beltline::noticeText('beltline_request', ['AskedBy' => 'associate', 'Other' => 'Jay'] + $p)
         );
     }
