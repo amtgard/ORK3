@@ -1019,6 +1019,7 @@ p {
     font-family: inherit;
     line-height: 1;
     transition: background 0.15s;
+    position: relative;
 }
 .nav-avatar-btn:hover, .nav-dropdown-wrap.open .nav-avatar-btn {
     background: rgba(255,255,255,0.12);
@@ -1046,6 +1047,45 @@ p {
     color: rgba(255,255,255,0.6);
     line-height: 1;
 }
+/* Attention dot: waiting beltline requests / unread notices (server-rendered, no polling).
+   Ring uses the nav bar colour, which is already theme-aware via --ork-bg-dark. */
+.nav-attention-dot {
+    position: absolute;
+    top: 2px;
+    left: 32px;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #c53030;
+    box-shadow: 0 0 0 2px var(--ork-bg-dark);
+    pointer-events: none;
+}
+.nav-attention-count {
+    display: inline-block;
+    min-width: 18px;
+    margin-left: 6px;
+    padding: 1px 6px;
+    border-radius: 9px;
+    background: #c53030;
+    color: #fff;
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 1.4;
+    text-align: center;
+}
+.nav-sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+    border: 0;
+}
+html[data-theme="dark"] .nav-attention-dot { background: #e05252; }
+html[data-theme="dark"] .nav-attention-count { background: #e05252; color: #1a202c; }
 .nav-username {
     max-width: 140px;
     overflow: hidden;
