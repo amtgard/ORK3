@@ -58,7 +58,7 @@ It is **explicitly excluded** from the **Beltline Explorer** report for now.
 
 ### 1. Schema (one migration)
 
-`db-migrations/2026-06-17-apprentice-award.sql`:
+`db-migrations/2026-12-19-apprentice-award.sql`:
 
 - **No ENUM change** (`'Paragon'`/`'Apprentice'` already present).
 - Insert one global **"Apprentice"** system award:
@@ -148,7 +148,7 @@ Beltline Explorer     → Report::BeltlineData()  [classic list, Apprentice excl
 
 | Layer | File | Change |
 |---|---|---|
-| Migration | `db-migrations/2026-06-17-apprentice-award.sql` | Insert global Apprentice award (idempotent) |
+| Migration | `db-migrations/2026-12-19-apprentice-award.sql` | Insert global Apprentice award (idempotent) |
 | Lib | `system/lib/ork3/class.Award.php` | Add `ProtegePeerages()`; add `'Apprentice'` to alias options (list/ordering/filter) |
 | Lib | `system/lib/ork3/class.Player.php` | Add `GetBeltlinePeers()`, `GetBeltlineAssociates()` (SQL moved from controller) |
 | Lib | `system/lib/ork3/class.Report.php` | Comment marking deliberate Apprentice divergence in `BeltlineData()` |

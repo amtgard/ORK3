@@ -20,7 +20,7 @@
 
 | File | Responsibility | Change |
 |---|---|---|
-| `db-migrations/2026-06-17-apprentice-award.sql` | Seed the global Apprentice award | Create |
+| `db-migrations/2026-12-19-apprentice-award.sql` | Seed the global Apprentice award | Create |
 | `system/lib/ork3/class.Award.php` | Canonical protégé-peerage list; alias options | Add `ProtegePeerages()`; seed Apprentice in `create_system_awards`; add Apprentice to alias options |
 | `system/lib/ork3/class.Player.php` | Beltline query methods (moved from controller) | Add `GetBeltlinePeers`, `GetBeltlineAssociates`, 2 private SQL-fragment helpers |
 | `orkui/controller/controller.Player.php` | Profile data prep | Replace 3 inline SQL blocks with lib calls |
@@ -33,7 +33,7 @@
 ## Task 1: Seed the global Apprentice award
 
 **Files:**
-- Create: `db-migrations/2026-06-17-apprentice-award.sql`
+- Create: `db-migrations/2026-12-19-apprentice-award.sql`
 - Modify: `system/lib/ork3/class.Award.php:216` (add Apprentice to `create_system_awards`)
 
 - [ ] **Step 1: Probe current state (verify it fails / is absent)**
@@ -47,7 +47,7 @@ Expected: empty set (zero Apprentice awards today).
 
 - [ ] **Step 2: Write the idempotent migration**
 
-Create `db-migrations/2026-06-17-apprentice-award.sql`:
+Create `db-migrations/2026-12-19-apprentice-award.sql`:
 ```sql
 -- 2026-06-17: Seed the global "Apprentice" peerage award (Paragon → Apprentice chain).
 -- The 'Apprentice' ENUM value already exists (added 2018-06-18-crown-points.sql);
@@ -64,7 +64,7 @@ WHERE NOT EXISTS (
 
 Run:
 ```bash
-docker exec -i ork3-php8-db mariadb -u root -proot ork < db-migrations/2026-06-17-apprentice-award.sql
+docker exec -i ork3-php8-db mariadb -u root -proot ork < db-migrations/2026-12-19-apprentice-award.sql
 ```
 Expected: no error.
 
@@ -72,7 +72,7 @@ Expected: no error.
 
 Run:
 ```bash
-docker exec -i ork3-php8-db mariadb -u root -proot ork < db-migrations/2026-06-17-apprentice-award.sql
+docker exec -i ork3-php8-db mariadb -u root -proot ork < db-migrations/2026-12-19-apprentice-award.sql
 docker exec -i ork3-php8-db mariadb -u root -proot ork -t -e \
   "SELECT award_id, name, peerage, is_title, title_class FROM ork_award WHERE peerage='Apprentice';"
 ```
@@ -93,7 +93,7 @@ Expected: `No syntax errors detected`
 - [ ] **Step 7: Commit**
 
 ```bash
-git add db-migrations/2026-06-17-apprentice-award.sql system/lib/ork3/class.Award.php
+git add db-migrations/2026-12-19-apprentice-award.sql system/lib/ork3/class.Award.php
 git commit -m "Enhancement: seed global Apprentice peerage award"
 ```
 

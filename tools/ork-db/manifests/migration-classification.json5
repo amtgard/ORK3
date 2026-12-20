@@ -132,6 +132,6 @@
     "2026-11-22-survey-allow-edit.sql": { "class": "S", "render": "full", "notes": "Survey Update My Answers: ork_survey.allow_edit (TINYINT NOT NULL DEFAULT 0); ork_survey_response.edit_key CHAR(64) (unique uq_edit_key), edit_answers_json MEDIUMTEXT, all nullable and wiped at close; DDL only, no data; idempotent" },
     "2026-11-30-court-note-people.sql": { "class": "S", "render": "full", "notes": "ork_court_note_person: the players a court note is about (court_note_id, mundane_id, sort_order); CREATE TABLE IF NOT EXISTS, DDL only, idempotent" },
     "2026-12-05-account-recovery.sql": { "class": "S", "render": "full", "notes": "Account Helper: ork_account_recovery (recovery_id, mundane_id, token_hash CHAR(64) unique, created_by, created_at, expires_at, used_at) for in-person QR account recovery codes; CREATE TABLE IF NOT EXISTS, DDL only, idempotent" },
-    "2026-06-17-apprentice-award.sql": { "class": "RC", "render": "full", "notes": "Paragon→Apprentice chain: inserts one global ork_award row (peerage Apprentice, is_title 1, title_class 15); INSERT ... WHERE NOT EXISTS on peerage, idempotent, no DDL" }
+    "2026-12-19-apprentice-award.sql": { "class": "RC", "render": "full", "notes": "Paragon→Apprentice chain: promotes system award \"Apprentice\" to peerage Apprentice (or inserts it), flags exact-name kingdom awards as titles, maps a standard Apprentice kingdom award to every kingdom; idempotent, no DDL" }
   }
 }
