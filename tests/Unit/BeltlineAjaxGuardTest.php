@@ -97,4 +97,16 @@ final class BeltlineAjaxGuardTest extends TestCase
         $this->assertSame($want, $names);
         $this->assertSame(Beltline::KINGDOM_GUIDANCE, $rc->newInstanceWithoutConstructor()->guidance());
     }
+
+    public function test_request_passes_write_in_fields_through(): void
+    {
+        $params = array_map(static fn (ReflectionParameter $p): string => $p->getName(), (new ReflectionMethod(Model_Beltline::class, 'request'))->getParameters());
+        $this->assertSame(['uid', 'otherIs', 'otherId', 'kingdomAwardId', 'date', 'note', 'customName', 'aliasPeerage'], $params);
+        $dom = array_map(static fn (ReflectionParameter $p): string => $p->getName(), (new ReflectionMethod(Beltline::class, 'request'))->getParameters());
+        $this->assertSame($params, $dom);
+        $src = (string) file_get_contents(DIR_UI . 'controller/controller.BeltlineAjax.php');
+        $this->assertStringContainsString("\$this->field('CustomName')", $src);
+        $this->assertStringContainsString("\$this->field('AliasPeerage')", $src);
+        $this->assertStringContainsString("'customAlias'", $src);
+    }
 }

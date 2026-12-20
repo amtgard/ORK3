@@ -161,9 +161,11 @@ final class BeltlineResolveTest extends TestCase
         $this->assertSame([], $pf['Outgoing']);
         $row = $pf['Incoming'][0];
         $this->assertSame(
-            ['RequestId', 'Direction', 'OtherIs', 'OtherId', 'OtherPersona', 'KingdomAwardId', 'AwardId', 'TitleName', 'Peerage', 'StartDate', 'Note', 'CreatedAt', 'ExpiresAt', 'NotificationId'],
+            ['RequestId', 'Direction', 'OtherIs', 'OtherId', 'OtherPersona', 'KingdomAwardId', 'AwardId', 'TitleName', 'Peerage', 'CustomName', 'AliasPeerage', 'StartDate', 'Note', 'CreatedAt', 'ExpiresAt', 'NotificationId'],
             array_keys($row)
         );
+        $this->assertSame('', $row['CustomName']);
+        $this->assertSame('', $row['AliasPeerage']);
         $this->assertSame($id, $row['RequestId']);
         $this->assertSame('incoming', $row['Direction']);
         $this->assertSame('peer', $row['OtherIs']);

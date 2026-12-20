@@ -69,4 +69,46 @@ final class BeltlineTextTest extends TestCase
             Beltline::KINGDOM_GUIDANCE
         );
     }
+
+    /** @return array<string, array{0: string, 1: ?string}> */
+    public static function customNames(): array
+    {
+        return [
+            'plain'              => ['Valkyrie-at-Arms', 'Valkyrie-at-Arms'],
+            'case kept'          => ['wIzArD at Arms', 'wIzArD at Arms'],
+            'spaces collapsed'   => ["  Shield   Maiden \n of  Dawn ", 'Shield Maiden of Dawn'],
+            'apostrophes'        => ["Knight's Ward", "Knight's Ward"],
+            'curly apostrophe'   => ['Knight’s Ward', 'Knight’s Ward'],
+            'punctuation'        => ['Bard, Jr. & Co.', 'Bard, Jr. & Co.'],
+            'accents'            => ['Écuyer Müller', 'Écuyer Müller'],
+            'cjk'                => ['見習い騎士', '見習い騎士'],
+            'digits with letter' => ['Squire 2', 'Squire 2'],
+            'min length'         => ['Abc', 'Abc'],
+            'max length'         => [str_repeat('a', 60), str_repeat('a', 60)],
+            'too short'          => ['Ab', null],
+            'too long'           => [str_repeat('a', 61), null],
+            'empty'              => ['   ', null],
+            'script tag'         => ['<script>alert(1)</script>', null],
+            'tag only stripped'  => ['<b>Bold</b> Page', 'Bold Page'],
+            'emoji only'         => ['⚔️⚔️⚔️', null],
+            'emoji mixed'        => ['Squire ⚔️', null],
+            'digits only'        => ['12345', null],
+            'punctuation only'   => ['-.,&-', null],
+            'quote chars'        => ['The "Best"', null],
+            'semicolon'          => ['Page; DROP', null],
+            'bad utf8'           => ["Bad \xC3\x28 name", null],
+        ];
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('customNames')]
+    public function testCleanCustomName(string $in, ?string $out): void
+    {
+        $this->assertSame($out, Beltline::cleanCustomName($in));
+    }
+
+    public function testCustomNameLimitsAreTheContract(): void
+    {
+        $this->assertSame(3, Beltline::CUSTOM_NAME_MIN);
+        $this->assertSame(60, Beltline::CUSTOM_NAME_MAX);
+    }
 }

@@ -29,6 +29,7 @@ class Controller_BeltlineAjax extends Controller
             'associate' => $r['Associate'] ?? [],
             'titles'    => $r['Titles'] ?? [],
             'blocked'   => $r['Blocked'] ?? null,
+            'customAlias' => $r['CustomAlias'] ?? ['available' => false, 'minLength' => Beltline::CUSTOM_NAME_MIN, 'maxLength' => Beltline::CUSTOM_NAME_MAX, 'ranks' => []],
         ]);
     }
 
@@ -42,7 +43,9 @@ class Controller_BeltlineAjax extends Controller
             $this->idArg($_POST['OtherId'] ?? null),
             $this->idArg($_POST['KingdomAwardId'] ?? null),
             $this->field('Date'),
-            $this->field('Note')
+            $this->field('Note'),
+            $this->field('CustomName'),
+            $this->field('AliasPeerage')
         );
         $this->envelope($r, ['request' => $r['Request'] ?? []]);
     }

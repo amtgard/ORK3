@@ -26,9 +26,9 @@ class Model_Beltline extends Model
         return Beltline::options($uid, $otherIs, $otherId);
     }
 
-    public function request(int $uid, string $otherIs, int $otherId, int $kingdomAwardId, string $date, string $note): array
+    public function request(int $uid, string $otherIs, int $otherId, int $kingdomAwardId, string $date, string $note, string $customName = '', string $aliasPeerage = ''): array
     {
-        return Beltline::request($uid, $otherIs, $otherId, $kingdomAwardId, $date, $note);
+        return Beltline::request($uid, $otherIs, $otherId, $kingdomAwardId, $date, $note, $customName, $aliasPeerage);
     }
 
     public function confirm(int $uid, int $requestId): array

@@ -818,3 +818,17 @@ Q1, Q2, Q3, Q7 and Q8 are **ANSWERED** by the product owner; the rest use the de
 | Q12 | Requests involving a Legend | Refused (and pending ones expire); officers record it; Relinquish/Release refused when either party is a Legend | Officer path unaffected |
 | Q13 | Mirror requests: auto-confirm? | No; point to the existing request with a "Confirm theirs" button | Date/title may differ |
 | Q14 | Should the officer award modal notify the two players? | No | Out of scope |
+
+## Addendum: custom alias write-in
+
+A player choosing an association may type their own title (for example "Valkyrie-at-Arms") when the associate's kingdom list lacks what they want. No officer is involved, and it works in both directions of the handshake.
+
+**Storage.** ork_awards holds it exactly as an officer-entered Custom Title row: `award_id` = the shared `Custom Title` award (`name='Custom Title' AND officer_role='none'`), `kingdomaward_id` = the associate kingdom's Custom Title kingdomaward, `custom_name` = the write-in, `alias_award_id` = the base rank award (the global `is_title = 1` award for Squire, Man-At-Arms, Page or Apprentice; never Lord's Page). Readers already use `COALESCE(alias.peerage, a.peerage)` and show `custom_name`, so none changed. `ork_beltline_request` gains `custom_name VARCHAR(100) NOT NULL DEFAULT ''` and `alias_award_id INT NULL` (`2026-12-20b-beltline-request-alias.sql`, idempotent).
+
+**options().** The response carries `customAlias`: `{available, minLength: 3, maxLength: 60, ranks: [{Peerage, Label, BaseAwardId, Allowed, Reason}]}`, one entry per self-service rank with the same eligibility and Reason text as the kingdom titles. `available` is false when the associate's kingdom has no Custom Title or the sponsor has no eligible rank; the block is present (unavailable) in the shell and blocked cases too. `Label` is the app's rank label (`Person-at-Arms` for Man-At-Arms).
+
+**request().** Two modes, exactly one per call: `KingdomAwardId > 0` with no `CustomName`/`AliasPeerage`, or `KingdomAwardId` absent/0 with `CustomName` + `AliasPeerage` (Squire|Man-At-Arms|Page|Apprentice). Mixed or neither is `bad_title`. `Beltline::cleanCustomName()` strips tags, collapses whitespace, trims, and accepts 3-60 characters of letters (any language), digits, space, `-`, `'`, `’`, `.`, `,`, `&` with at least one letter; anything else is `bad_custom_name`. A kingdom without a Custom Title is `no_custom_title`. Sponsor eligibility is the normal matrix by `AliasPeerage` (`sponsor_not_eligible`), checked again at confirm, where the write-in, base rank and Custom Title are also re-validated. `pending_key` is `sponsor:associate:customTitleAwardId:` plus the first 8 hex of `md5(lower(name)|peerage)`: a different name for the same pair is a separate request, an identical one is `already_pending`/`incoming_exists`. A confirmed association of the same rank between the pair is `already_recorded`, custom or not. The decline cooldown applies per write-in name.
+
+**Payloads.** Request rows gain `CustomName` ('' when none) and `AliasPeerage` ('' when none); `TitleName` is the write-in and `Peerage` the base rank. Notifications, decline/expiry notices and the end() notice use the write-in as the title. Revocation reason strings and promotion behaviour are unchanged.
+
+**Local note.** `ork_kingdomaward.disabled` exists only in some databases (not in `ork_test`), so the Custom Title lookup adds `disabled = 0` only when the column is present.

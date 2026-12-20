@@ -31,6 +31,8 @@ class Beltline
     public const DECLINE_COOLDOWN_DAYS = 30;
     public const MAX_NOTE_CHARS        = 400;
     public const MIN_DATE              = '1983-01-01';   // Legend::MIN_YEAR
+    public const CUSTOM_NAME_MIN       = 3;
+    public const CUSTOM_NAME_MAX       = 60;                  // ork_awards.custom_name is varchar(64)
 
     /** ork_awards.revocation (varchar 50) for a self-service end, by the actor's side. */
     public const RELINQUISHED_REASON = 'Relinquished by recipient';
@@ -43,6 +45,15 @@ class Beltline
 
     /** @var bool|null memo of tableReady() */
     private static $tableReady = null;
+
+    /** @var int|null memo of customTitleAwardId() */
+    private static $customTitleAwardId = null;
+
+    /** @var array<string, int> memo of baseAwardId(), by peerage */
+    private static $baseAwardIds = [];
+
+    /** @var bool|null memo: does ork_kingdomaward have a `disabled` column here? */
+    private static $kaHasDisabled = null;
 
     // ------------------------------------------------------------------
     // Reads
@@ -159,12 +170,14 @@ class Beltline
                 'Associate' => ['MundaneId' => $associateId, 'Persona' => (string) $associate['persona']],
                 'Titles'    => $titles,
                 'Blocked'   => null,
+                'CustomAlias' => self::customAliasOptions($ranks, (string) $sponsor['persona'], (int) $associate['kingdom_id'], true),
             ];
         } catch (Throwable $e) {
             error_log('Beltline: ' . $e->getMessage());
             return [
                 'Status' => 0, 'Other' => ['MundaneId' => $otherId, 'Persona' => ''], 'Sponsor' => ['MundaneId' => 0, 'Persona' => ''],
                 'Associate' => ['MundaneId' => 0, 'Persona' => ''], 'Titles' => [], 'Blocked' => self::SAVE_FAILED,
+                'CustomAlias' => self::customAliasOptions([], '', 0, false),
             ];
         }
     }
@@ -251,7 +264,7 @@ class Beltline
      *
      * @return array<string, mixed>
      */
-    public static function request(int $uid, string $otherIs, int $otherId, int $kingdomAwardId, string $date, string $note): array
+    public static function request(int $uid, string $otherIs, int $otherId, int $kingdomAwardId, string $date, string $note, string $customName = '', string $aliasPeerage = ''): array
     {
         try {
             if ($uid <= 0) {
@@ -280,13 +293,36 @@ class Beltline
             $associate   = $otherIs === 'associate' ? $other : $me;
             $sponsor     = $otherIs === 'associate' ? $me : $other;
 
-            $title = self::titleRow($kingdomAwardId);
-            if ($title === null || (int) $title['kingdom_id'] !== (int) $associate['kingdom_id'] || (int) $title['is_title'] !== 1
-                || !in_array($title['peerage'], Award::BeltlineSelfServiceRanks(), true)) {
-                return self::refuse(1, "That title can't be used for this association.", 'bad_title');
+            $custom = trim($customName) !== '' || trim($aliasPeerage) !== '';
+            $cleanName = '';
+            $aliasAwardId = 0;
+            if ($custom) {
+                // Write-in alias: exactly one of (KingdomAwardId) or (CustomName + AliasPeerage).
+                if ($kingdomAwardId > 0 || trim($customName) === '' || !in_array($aliasPeerage, Award::BeltlineSelfServiceRanks(), true)) {
+                    return self::refuse(1, "That title can't be used for this association.", 'bad_title');
+                }
+                $cleanName = self::cleanCustomName($customName);
+                if ($cleanName === null) {
+                    return self::refuse(1, self::BAD_CUSTOM_NAME_TEXT, 'bad_custom_name');
+                }
+                $aliasAwardId = self::baseAwardId($aliasPeerage);
+                $customKa = self::customTitleKingdomAwardId((int) $associate['kingdom_id']);
+                if ($aliasAwardId <= 0 || $customKa <= 0) {
+                    return self::refuse(1, "{$associate['persona']}'s kingdom doesn't offer custom titles here. Pick a title from the list, or ask a kingdom officer.", 'no_custom_title');
+                }
+                $kingdomAwardId = $customKa;
+                $peerage = $aliasPeerage;
+                $awardId = self::customTitleAwardId();
+                $title = ['name' => $cleanName];
+            } else {
+                $title = self::titleRow($kingdomAwardId);
+                if ($title === null || (int) $title['kingdom_id'] !== (int) $associate['kingdom_id'] || (int) $title['is_title'] !== 1
+                    || !in_array($title['peerage'], Award::BeltlineSelfServiceRanks(), true)) {
+                    return self::refuse(1, "That title can't be used for this association.", 'bad_title');
+                }
+                $peerage = (string) $title['peerage'];
+                $awardId = (int) $title['award_id'];
             }
-            $peerage = (string) $title['peerage'];
-            $awardId = (int) $title['award_id'];
             if (!in_array($peerage, self::sponsorRanks($sponsorId), true)) {
                 return self::refuse(1, Award::BeltlineSponsorIneligibleText($peerage, (string) $sponsor['persona']), 'sponsor_not_eligible');
             }
@@ -306,6 +342,9 @@ class Beltline
                 return self::refuse(1, $text, 'already_recorded');
             }
             $key = sprintf('%d:%d:%d', $sponsorId, $associateId, $awardId);
+            if ($custom) {
+                $key .= ':' . substr(md5(mb_strtolower($cleanName, 'UTF-8') . '|' . $peerage), 0, 8);
+            }
             if (!self::tableReady()) {
                 return self::refuse(1, self::SAVE_FAILED, 'save_failed');
             }
@@ -317,9 +356,10 @@ class Beltline
             $cool = self::rows(
                 "SELECT DATE_ADD(resolved_at, INTERVAL " . self::DECLINE_COOLDOWN_DAYS . " DAY) AS until FROM {$t}
                  WHERE sponsor_id = {$sponsorId} AND associate_id = {$associateId} AND award_id = {$awardId} AND requested_by_id = {$uid}
+                   AND custom_name = :cn
                    AND status = 'declined' AND resolved_at > NOW() - INTERVAL " . self::DECLINE_COOLDOWN_DAYS . ' DAY
                  ORDER BY resolved_at DESC LIMIT 1',
-                [],
+                ['cn' => $cleanName],
                 ['until']
             );
             if ($cool) {
@@ -339,9 +379,11 @@ class Beltline
             $DB->start_date  = $when;
             $DB->note        = $clean;
             $DB->pending_key = $key;
+            $DB->custom_name = $cleanName;
             $ok = $DB->ExecuteChecked(
-                "INSERT INTO {$t} (sponsor_id, associate_id, requested_by_id, award_id, kingdomaward_id, start_date, note, status, pending_key, created_at, expires_at)
-                 VALUES ({$sponsorId}, {$associateId}, {$uid}, {$awardId}, " . (int) $kingdomAwardId . ", :start_date, :note, 'pending', :pending_key, NOW(), NOW() + INTERVAL " . self::EXPIRY_DAYS . ' DAY)'
+                "INSERT INTO {$t} (sponsor_id, associate_id, requested_by_id, award_id, kingdomaward_id, custom_name, alias_award_id, start_date, note, status, pending_key, created_at, expires_at)
+                 VALUES ({$sponsorId}, {$associateId}, {$uid}, {$awardId}, " . (int) $kingdomAwardId . ', :custom_name, ' . ($aliasAwardId > 0 ? $aliasAwardId : 'NULL')
+                . ", :start_date, :note, 'pending', :pending_key, NOW(), NOW() + INTERVAL " . self::EXPIRY_DAYS . ' DAY)'
             );
             $DB->Clear();
             if (!$ok) {
@@ -413,9 +455,18 @@ class Beltline
             if ($sponsor === null || $assoc === null || (int) $sponsor['is_legend'] === 1 || (int) $assoc['is_legend'] === 1) {
                 return self::refuse(1, 'This request is no longer open.', 'not_open');
             }
-            $title = self::titleRow((int) $req['kingdomaward_id']);
-            if ($title === null || (int) $title['award_id'] !== (int) $req['award_id'] || (int) $title['is_title'] !== 1
-                || !in_array($title['peerage'], Award::BeltlineSelfServiceRanks(), true)) {
+            $customName = (string) ($req['custom_name'] ?? '');
+            $aliasAwardId = (int) ($req['alias_award_id'] ?? 0);
+            if ($customName !== '') {
+                $title = self::customTitleRow($req, $assoc);
+            } else {
+                $title = self::titleRow((int) $req['kingdomaward_id']);
+                if ($title !== null && ((int) $title['award_id'] !== (int) $req['award_id'] || (int) $title['is_title'] !== 1
+                    || !in_array($title['peerage'], Award::BeltlineSelfServiceRanks(), true))) {
+                    $title = null;
+                }
+            }
+            if ($title === null) {
                 return self::refuse(1, "That title can't be used for this association.", 'bad_title');
             }
             $peerage = (string) $title['peerage'];
@@ -429,12 +480,13 @@ class Beltline
                 $DB->Clear();
                 $DB->note = (string) $req['note'];
                 $DB->start_date = (string) $req['start_date'];
+                $DB->custom_name = $customName;
                 $ok = $DB->ExecuteChecked(
                     'INSERT INTO ' . DB_PREFIX . 'awards (kingdomaward_id, award_id, mundane_id, given_by_id, `date`, note, park_id, kingdom_id,
-                        at_park_id, at_kingdom_id, at_event_id, `rank`, unit_id, team_id, revoked, revoked_by_id, by_whom_id, entered_at, custom_name, revocation)
+                        at_park_id, at_kingdom_id, at_event_id, `rank`, unit_id, team_id, revoked, revoked_by_id, by_whom_id, entered_at, custom_name, alias_award_id, revocation)
                      VALUES (' . (int) $req['kingdomaward_id'] . ', ' . (int) $req['award_id'] . ", {$assocId}, {$sponsorId}, :start_date, :note, "
                     . (int) $sponsor['park_id'] . ', ' . (int) $sponsor['kingdom_id'] . ', ' . (int) $assoc['park_id'] . ', ' . (int) $assoc['kingdom_id']
-                    . ", 0, 0, 0, 0, 0, 0, {$reqBy}, NOW(), '', '')"
+                    . ", 0, 0, 0, 0, 0, 0, {$reqBy}, NOW(), :custom_name, " . ($customName !== '' ? $aliasAwardId : 'NULL') . ", '')"
                 );
                 $DB->Clear();
                 if (!$ok) {
@@ -617,6 +669,29 @@ class Beltline
     // Pure helpers
     // ------------------------------------------------------------------
 
+    public const BAD_CUSTOM_NAME_TEXT = 'Use 3 to 60 characters: letters, numbers, spaces, hyphens, apostrophes, periods, commas or ampersands, with at least one letter.';
+
+    /**
+     * A write-in title cleaned for storage, or null when it isn't acceptable:
+     * tags stripped, whitespace collapsed, 3-60 characters of letters, digits,
+     * space and - ' ’ . , &, with at least one letter. Case is preserved.
+     */
+    public static function cleanCustomName(string $name): ?string
+    {
+        if (!mb_check_encoding($name, 'UTF-8')) {
+            return null;
+        }
+        $clean = trim((string) preg_replace('/\s+/u', ' ', strip_tags($name)));
+        $len = mb_strlen($clean, 'UTF-8');
+        if ($len < self::CUSTOM_NAME_MIN || $len > self::CUSTOM_NAME_MAX) {
+            return null;
+        }
+        if (!preg_match("/^[\\p{L}\\p{M}\\p{Nd} \\-'\u{2019}.,&]+$/u", $clean) || !preg_match('/\\p{L}/u', $clean)) {
+            return null;
+        }
+        return $clean;
+    }
+
     /** Normalised Y-m-d, or null when not a real date from MIN_DATE through tomorrow (server clock). */
     public static function checkDate(string $date): ?string
     {
@@ -712,9 +787,8 @@ class Beltline
         });
         if ($to === 'declined') {
             self::afterCommit(function () use ($req, $ctx, $uid): void {
-                $ka = self::titleRow((int) $req['kingdomaward_id']);
                 (new Notification())->AddWithId((int) $ctx['reqBy'], 'beltline_declined', self::noticeText('beltline_declined', [
-                    'Other' => self::persona($uid), 'Title' => (string) ($ka['name'] ?? ''),
+                    'Other' => self::persona($uid), 'Title' => self::requestTitleName($req),
                 ]), self::profileLink((int) $ctx['reqBy']));
             });
         }
@@ -732,12 +806,12 @@ class Beltline
         $result = self::transaction(function () use ($uid, $t, &$expired): array {
             $expired = self::rows(
                 "SELECT r.beltline_request_id AS id, r.requested_by_id AS requested_by_id, r.sponsor_id AS sponsor_id, r.associate_id AS associate_id,
-                        r.notification_id AS notification_id, r.kingdomaward_id AS kingdomaward_id
+                        r.notification_id AS notification_id, r.kingdomaward_id AS kingdomaward_id, r.custom_name AS custom_name
                  FROM {$t} r JOIN " . DB_PREFIX . 'mundane s ON s.mundane_id = r.sponsor_id JOIN ' . DB_PREFIX . "mundane a ON a.mundane_id = r.associate_id
                  WHERE r.status = 'pending' AND (r.sponsor_id = {$uid} OR r.associate_id = {$uid})
                    AND (r.expires_at <= NOW() OR s.is_legend = 1 OR a.is_legend = 1) FOR UPDATE",
                 [],
-                ['id', 'requested_by_id', 'sponsor_id', 'associate_id', 'notification_id', 'kingdomaward_id']
+                ['id', 'requested_by_id', 'sponsor_id', 'associate_id', 'notification_id', 'kingdomaward_id', 'custom_name']
             );
             if ($expired) {
                 $ids = implode(',', array_map(fn ($r) => (int) $r['id'], $expired));
@@ -754,9 +828,8 @@ class Beltline
                 (new Notification())->Retire((int) $r['notification_id']);
             });
             self::afterCommit(function () use ($r, $other): void {
-                $ka = self::titleRow((int) $r['kingdomaward_id']);
                 (new Notification())->AddWithId((int) $r['requested_by_id'], 'beltline_expired', self::noticeText('beltline_expired', [
-                    'Other' => self::persona($other), 'Title' => (string) ($ka['name'] ?? ''),
+                    'Other' => self::persona($other), 'Title' => self::requestTitleName($r),
                 ]), self::profileLink((int) $r['requested_by_id']));
             });
         }
@@ -808,15 +881,17 @@ class Beltline
         $t = DB_PREFIX . 'beltline_request';
         $rows = self::rows(
             "SELECT r.beltline_request_id AS rid, r.requested_by_id AS requested_by_id, r.sponsor_id AS sponsor_id, r.associate_id AS associate_id,
-                    r.kingdomaward_id AS kaid, r.award_id AS award_id, ka.name AS title_name, a.peerage AS peerage, r.start_date AS start_date,
+                    r.kingdomaward_id AS kaid, r.award_id AS award_id, IF(r.custom_name <> '', r.custom_name, ka.name) AS title_name, COALESCE(alias.peerage, a.peerage) AS peerage,
+                    r.custom_name AS custom_name, IF(r.custom_name <> '', alias.peerage, '') AS alias_peerage, r.start_date AS start_date,
                     r.note AS note, r.created_at AS created_at, r.expires_at AS expires_at, IFNULL(r.notification_id, 0) AS nid, om.persona AS other_persona
              FROM {$t} r
              LEFT JOIN " . DB_PREFIX . 'kingdomaward ka ON ka.kingdomaward_id = r.kingdomaward_id
              LEFT JOIN ' . DB_PREFIX . 'award a ON a.award_id = r.award_id
+             LEFT JOIN ' . DB_PREFIX . 'award alias ON alias.award_id = r.alias_award_id
              LEFT JOIN ' . DB_PREFIX . "mundane om ON om.mundane_id = IF(r.sponsor_id = {$uid}, r.associate_id, r.sponsor_id)
              WHERE {$where} ORDER BY r.created_at DESC, r.beltline_request_id DESC",
             [],
-            ['rid', 'requested_by_id', 'sponsor_id', 'associate_id', 'kaid', 'award_id', 'title_name', 'peerage', 'start_date', 'note', 'created_at', 'expires_at', 'nid', 'other_persona']
+            ['rid', 'requested_by_id', 'sponsor_id', 'associate_id', 'kaid', 'award_id', 'title_name', 'peerage', 'custom_name', 'alias_peerage', 'start_date', 'note', 'created_at', 'expires_at', 'nid', 'other_persona']
         );
         $out = [];
         foreach ($rows as $r) {
@@ -831,6 +906,8 @@ class Beltline
                 'AwardId'        => (int) $r['award_id'],
                 'TitleName'      => (string) $r['title_name'],
                 'Peerage'        => (string) $r['peerage'],
+                'CustomName'     => (string) $r['custom_name'],
+                'AliasPeerage'   => (string) $r['alias_peerage'],
                 'StartDate'      => (string) $r['start_date'],
                 'Note'           => (string) $r['note'],
                 'CreatedAt'      => (string) $r['created_at'],
@@ -905,13 +982,130 @@ class Beltline
     private static function lockRequest(int $requestId): ?array
     {
         $rows = self::rows(
-            'SELECT beltline_request_id, sponsor_id, associate_id, requested_by_id, award_id, kingdomaward_id, start_date, note, status, notification_id,
+            'SELECT beltline_request_id, sponsor_id, associate_id, requested_by_id, award_id, kingdomaward_id, custom_name, alias_award_id, start_date, note, status, notification_id,
                     (expires_at <= NOW()) AS expired
              FROM ' . DB_PREFIX . 'beltline_request WHERE beltline_request_id = ' . (int) $requestId . ' FOR UPDATE',
             [],
-            ['beltline_request_id', 'sponsor_id', 'associate_id', 'requested_by_id', 'award_id', 'kingdomaward_id', 'start_date', 'note', 'status', 'notification_id', 'expired']
+            ['beltline_request_id', 'sponsor_id', 'associate_id', 'requested_by_id', 'award_id', 'kingdomaward_id', 'custom_name', 'alias_award_id', 'start_date', 'note', 'status', 'notification_id', 'expired']
         );
         return $rows[0] ?? null;
+    }
+
+    /** Title name a request shows: the write-in when there is one, else the kingdom title's name. @param array<string, mixed> $req */
+    private static function requestTitleName(array $req): string
+    {
+        $custom = (string) ($req['custom_name'] ?? '');
+        if ($custom !== '') {
+            return $custom;
+        }
+        $ka = self::titleRow((int) $req['kingdomaward_id']);
+        return (string) ($ka['name'] ?? '');
+    }
+
+    /**
+     * Re-validate a pending write-in request at confirm time and shape it like titleRow().
+     * Null when the name, the base rank or the associate kingdom's Custom Title no longer fit.
+     *
+     * @param array<string, mixed> $req
+     * @param array<string, mixed> $assoc
+     * @return array<string, mixed>|null
+     */
+    private static function customTitleRow(array $req, array $assoc): ?array
+    {
+        $name = self::cleanCustomName((string) $req['custom_name']);
+        $alias = self::rows(
+            'SELECT peerage FROM ' . DB_PREFIX . 'award WHERE award_id = ' . (int) $req['alias_award_id'] . ' AND is_title = 1',
+            [],
+            ['peerage']
+        );
+        $peerage = (string) ($alias[0]['peerage'] ?? '');
+        $awardId = self::customTitleAwardId();
+        $ka = self::customTitleKingdomAwardId((int) $assoc['kingdom_id']);
+        if ($name === null || !in_array($peerage, Award::BeltlineSelfServiceRanks(), true) || $awardId <= 0
+            || $ka <= 0 || $ka !== (int) $req['kingdomaward_id'] || $awardId !== (int) $req['award_id']) {
+            return null;
+        }
+        return ['name' => $name, 'peerage' => $peerage, 'award_id' => $awardId, 'kingdomaward_id' => $ka];
+    }
+
+    /** award_id of the shared 'Custom Title' award; 0 if none. */
+    private static function customTitleAwardId(): int
+    {
+        if (self::$customTitleAwardId === null) {
+            $rows = self::rows("SELECT award_id FROM " . DB_PREFIX . "award WHERE name = 'Custom Title' AND officer_role = 'none' ORDER BY award_id LIMIT 1", [], ['award_id']);
+            self::$customTitleAwardId = (int) ($rows[0]['award_id'] ?? 0);
+        }
+        return self::$customTitleAwardId;
+    }
+
+    /** The global title award (not Lord's Page) for a self-service peerage; 0 if none. */
+    private static function baseAwardId(string $peerage): int
+    {
+        if (!in_array($peerage, Award::BeltlineSelfServiceRanks(), true)) {
+            return 0;
+        }
+        if (!isset(self::$baseAwardIds[$peerage])) {
+            $rows = self::rows('SELECT award_id FROM ' . DB_PREFIX . 'award WHERE peerage = :p AND is_title = 1 ORDER BY award_id LIMIT 1', ['p' => $peerage], ['award_id']);
+            self::$baseAwardIds[$peerage] = (int) ($rows[0]['award_id'] ?? 0);
+        }
+        return self::$baseAwardIds[$peerage];
+    }
+
+    /** The kingdom's (enabled) Custom Title kingdomaward_id; 0 if it has none. */
+    private static function customTitleKingdomAwardId(int $kingdomId): int
+    {
+        $awardId = self::customTitleAwardId();
+        if ($kingdomId <= 0 || $awardId <= 0) {
+            return 0;
+        }
+        if (self::$kaHasDisabled === null) {
+            $c = self::rows(
+                "SELECT COUNT(*) AS n FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = '" . DB_PREFIX . "kingdomaward' AND column_name = 'disabled'",
+                [],
+                ['n']
+            );
+            self::$kaHasDisabled = (int) ($c[0]['n'] ?? 0) > 0;
+        }
+        $rows = self::rows(
+            'SELECT kingdomaward_id FROM ' . DB_PREFIX . 'kingdomaward WHERE kingdom_id = ' . (int) $kingdomId . ' AND award_id = ' . (int) $awardId
+            . (self::$kaHasDisabled ? ' AND disabled = 0' : '') . ' ORDER BY kingdomaward_id LIMIT 1',
+            [],
+            ['kingdomaward_id']
+        );
+        return (int) ($rows[0]['kingdomaward_id'] ?? 0);
+    }
+
+    /**
+     * The customAlias block of options(): one entry per self-service rank with the
+     * same sponsor eligibility and Reason text the kingdom titles use.
+     *
+     * @param list<string> $sponsorRanks
+     * @return array<string, mixed>
+     */
+    private static function customAliasOptions(array $sponsorRanks, string $sponsorPersona, int $associateKingdomId, bool $evaluateKingdom): array
+    {
+        $labels = Award::ProtegePeerageLabels();
+        $ranks = [];
+        $any = false;
+        try {
+            foreach (Award::BeltlineSelfServiceRanks() as $rank) {
+                $base = self::baseAwardId($rank);
+                $allowed = $base > 0 && in_array($rank, $sponsorRanks, true);
+                $any = $any || $allowed;
+                $ranks[] = [
+                    'Peerage'     => $rank,
+                    'Label'       => $labels[$rank]['one'] ?? $rank,
+                    'BaseAwardId' => $base,
+                    'Allowed'     => $allowed,
+                    'Reason'      => $allowed || $sponsorPersona === '' ? '' : Award::BeltlineSponsorIneligibleText($rank, $sponsorPersona),
+                ];
+            }
+            $available = $evaluateKingdom && $any && self::customTitleKingdomAwardId($associateKingdomId) > 0;
+        } catch (Throwable $e) {
+            error_log('Beltline: ' . $e->getMessage());
+            $available = false;
+        }
+        return ['available' => $available, 'minLength' => self::CUSTOM_NAME_MIN, 'maxLength' => self::CUSTOM_NAME_MAX, 'ranks' => $ranks];
     }
 
     /** @return array<string, mixed>|null */
@@ -993,6 +1187,7 @@ class Beltline
             'Associate' => ['MundaneId' => $associateId, 'Persona' => self::persona($associateId)],
             'Titles'    => [],
             'Blocked'   => $blocked,
+            'CustomAlias' => self::customAliasOptions(self::sponsorRanks($sponsorId), self::persona($sponsorId), 0, false),
         ];
     }
 
