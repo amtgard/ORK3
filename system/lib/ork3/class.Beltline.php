@@ -37,6 +37,8 @@ class Beltline
     /** ork_awards.revocation (varchar 50) for a self-service end, by the actor's side. */
     public const RELINQUISHED_REASON = 'Relinquished by recipient';
     public const RELEASED_REASON     = 'Released by sponsor';
+    /** ork_awards.revocation for an association between two players who were merged into one. */
+    public const MERGED_REASON       = 'Ended by player merge';
 
     public const SAVE_FAILED = 'That could not be saved, so nothing was changed. Please try again.';
 
@@ -52,7 +54,7 @@ class Beltline
     /** @var array<string, int> memo of baseAwardId(), by peerage */
     private static $baseAwardIds = [];
 
-    /** @var bool|null memo: does ork_kingdomaward have a `disabled` column here? */
+    /** @var bool|null memo of kaHasDisabled() */
     private static $kaHasDisabled = null;
 
     // ------------------------------------------------------------------
@@ -143,7 +145,7 @@ class Beltline
             $rows = self::rows(
                 'SELECT ka.kingdomaward_id AS ka_id, ka.award_id AS award_id, ka.name AS ka_name, a.name AS award_name, a.peerage AS peerage
                  FROM ' . DB_PREFIX . 'kingdomaward ka JOIN ' . DB_PREFIX . 'award a ON a.award_id = ka.award_id
-                 WHERE ka.kingdom_id = ' . (int) $associate['kingdom_id'] . ' AND ka.is_title = 1 AND a.peerage IN (' . self::rankList() . ')',
+                 WHERE ka.kingdom_id = ' . (int) $associate['kingdom_id'] . ' AND ka.is_title = 1 AND a.peerage IN (' . self::rankList() . ')' . self::kaEnabledSql(),
                 [],
                 ['ka_id', 'award_id', 'ka_name', 'award_name', 'peerage']
             );
@@ -348,6 +350,10 @@ class Beltline
             if (!self::tableReady()) {
                 return self::refuse(1, self::SAVE_FAILED, 'save_failed');
             }
+            // Expire both players' lapsed requests first: an expired-but-unswept row is
+            // not open, yet it still holds its pending_key and would block the insert.
+            self::sweep($uid);
+            self::sweep($otherId);
             $dup = self::duplicateRefusal($key, $uid, $otherPersona);
             if ($dup !== null) {
                 return $dup;
@@ -365,7 +371,7 @@ class Beltline
             if ($cool) {
                 return self::refuse(1, "{$otherPersona} declined this recently. You can ask again after " . date('M j, Y', (int) strtotime((string) $cool[0]['until'])) . '.', 'cooldown');
             }
-            $n = self::rows("SELECT COUNT(*) AS n FROM {$t} WHERE requested_by_id = {$uid} AND status = 'pending'", [], ['n']);
+            $n = self::rows("SELECT COUNT(*) AS n FROM {$t} WHERE requested_by_id = {$uid} AND status = 'pending' AND expires_at > NOW()", [], ['n']);
             if ((int) $n[0]['n'] >= self::MAX_PENDING_OUTGOING) {
                 return self::refuse(1, 'You have ' . self::MAX_PENDING_OUTGOING . ' requests waiting. Withdraw one or wait for an answer.', 'limit_pending');
             }
@@ -627,42 +633,138 @@ class Beltline
     }
 
     /**
-     * A player was merged away: close their pending requests, re-point the rest
-     * to the survivor. True on success or when the table is missing.
+     * A player ($fromId) is being merged into $toId; called by Player::MergePlayer
+     * before the source row goes, so nothing here may leave a sponsor = associate pair:
+     *  - every request between the two players is deleted (a pending one's notice is
+     *    retired first);
+     *  - a pending request between the merged-away player and a third party is
+     *    re-pointed to the survivor, unless the survivor already has the same open
+     *    request, in which case it is withdrawn and the third party is told; one that
+     *    had lapsed is expired the way sweep() would;
+     *  - resolved requests are re-pointed to the survivor;
+     *  - an active association award between the two players (it would read as the
+     *    survivor being their own peer) is ended as a revocation, like end().
+     * One transaction; it joins the caller's if one is open (YapoMysql nests).
+     * True on success.
      */
     public static function onMerge(int $fromId, int $toId): bool
     {
-        if (!self::tableReady()) {
+        $from = (int) $fromId;
+        $to = (int) $toId;
+        if ($from <= 0 || $to <= 0 || $from === $to) {
             return true;
         }
-        try {
-            $t = DB_PREFIX . 'beltline_request';
-            $from = (int) $fromId;
-            $to = (int) $toId;
-            $notices = self::rows(
-                "SELECT notification_id AS nid FROM {$t} WHERE status = 'pending' AND (sponsor_id = {$from} OR associate_id = {$from}) AND notification_id IS NOT NULL",
-                [],
-                ['nid']
-            );
-            self::exec(
-                "UPDATE {$t} SET status = 'withdrawn', pending_key = NULL, resolved_at = NOW(), resolved_by_id = {$to}
-                 WHERE status = 'pending' AND (sponsor_id = {$from} OR associate_id = {$from})"
-            );
-            foreach (['sponsor_id', 'associate_id', 'requested_by_id', 'resolved_by_id'] as $col) {
-                self::exec("UPDATE {$t} SET {$col} = {$to} WHERE {$col} = {$from}");
-            }
-            foreach ($notices as $n) {
-                try {
-                    (new Notification())->Retire((int) $n['nid']);
-                } catch (Throwable $e) {
-                    error_log('Beltline: ' . $e->getMessage());
+        $retire = [];
+        $notices = [];
+        $revoked = [];
+        $result = self::transaction(function () use ($from, $to, &$retire, &$notices, &$revoked): array {
+            if (self::tableReady()) {
+                $t = DB_PREFIX . 'beltline_request';
+                $pair = "((sponsor_id = {$from} AND associate_id = {$to}) OR (sponsor_id = {$to} AND associate_id = {$from}))";
+                foreach (self::rows("SELECT status, IFNULL(notification_id, 0) AS nid FROM {$t} WHERE {$pair} FOR UPDATE", [], ['status', 'nid']) as $r) {
+                    if ($r['status'] === 'pending') {
+                        $retire[] = (int) $r['nid'];
+                    }
+                }
+                self::exec("DELETE FROM {$t} WHERE {$pair}");
+
+                $cols = ['id', 'sponsor_id', 'associate_id', 'requested_by_id', 'award_id', 'kingdomaward_id', 'custom_name', 'pending_key', 'nid', 'expired'];
+                $open = self::rows(
+                    "SELECT beltline_request_id AS id, sponsor_id, associate_id, requested_by_id, award_id, kingdomaward_id, custom_name, IFNULL(pending_key, '') AS pending_key,
+                            IFNULL(notification_id, 0) AS nid, (expires_at <= NOW()) AS expired
+                     FROM {$t} WHERE status = 'pending' AND (sponsor_id = {$from} OR associate_id = {$from}) FOR UPDATE",
+                    [],
+                    $cols
+                );
+                $survivor = self::persona($to);
+                foreach ($open as $r) {
+                    $id = (int) $r['id'];
+                    $sponsor = (int) $r['sponsor_id'] === $from ? $to : (int) $r['sponsor_id'];
+                    $assoc = (int) $r['associate_id'] === $from ? $to : (int) $r['associate_id'];
+                    $reqBy = (int) $r['requested_by_id'] === $from ? $to : (int) $r['requested_by_id'];
+                    $third = $sponsor === $to ? $assoc : $sponsor;
+                    if ((int) $r['expired'] === 1) {
+                        self::exec("UPDATE {$t} SET status = 'expired', pending_key = NULL, resolved_at = NOW(), resolved_by_id = NULL WHERE beltline_request_id = {$id}");
+                        $retire[] = (int) $r['nid'];
+                        $notices[] = [$reqBy, 'beltline_expired', ['Other' => $reqBy === $to ? self::persona($third) : $survivor, 'Title' => self::requestTitleName($r)]];
+                        continue;
+                    }
+                    $parts = explode(':', (string) $r['pending_key'], 4);
+                    $key = sprintf('%d:%d:%d', $sponsor, $assoc, (int) $r['award_id']) . (isset($parts[3]) ? ':' . $parts[3] : '');
+                    $clash = self::rows(
+                        "SELECT beltline_request_id AS id, requested_by_id, sponsor_id, associate_id, kingdomaward_id, custom_name, IFNULL(notification_id, 0) AS nid, (expires_at <= NOW()) AS expired
+                         FROM {$t} WHERE pending_key = :k AND beltline_request_id <> {$id} FOR UPDATE",
+                        ['k' => $key],
+                        ['id', 'requested_by_id', 'sponsor_id', 'associate_id', 'kingdomaward_id', 'custom_name', 'nid', 'expired']
+                    );
+                    if ($clash && (int) $clash[0]['expired'] === 1) {
+                        // A lapsed twin only holds the key: expire it, as sweep() would.
+                        $c = $clash[0];
+                        self::exec("UPDATE {$t} SET status = 'expired', pending_key = NULL, resolved_at = NOW(), resolved_by_id = NULL WHERE beltline_request_id = " . (int) $c['id']);
+                        $retire[] = (int) $c['nid'];
+                        $cOther = (int) $c['requested_by_id'] === (int) $c['sponsor_id'] ? (int) $c['associate_id'] : (int) $c['sponsor_id'];
+                        $notices[] = [(int) $c['requested_by_id'], 'beltline_expired', ['Other' => self::persona($cOther), 'Title' => self::requestTitleName($c)]];
+                        $clash = [];
+                    }
+                    if ($clash) {
+                        // The survivor already has this open request with the third party.
+                        self::exec("UPDATE {$t} SET status = 'withdrawn', pending_key = NULL, resolved_at = NOW(), resolved_by_id = {$to} WHERE beltline_request_id = {$id}");
+                        $retire[] = (int) $r['nid'];
+                        $notices[] = [$third, 'beltline_merged', ['Other' => $survivor, 'Title' => self::requestTitleName($r)]];
+                        continue;
+                    }
+                    self::exec(
+                        "UPDATE {$t} SET sponsor_id = {$sponsor}, associate_id = {$assoc}, requested_by_id = {$reqBy}, pending_key = :k WHERE beltline_request_id = {$id}",
+                        ['k' => $key]
+                    );
+                    if ((int) $r['nid'] > 0) {
+                        // The notice was the merged-away player's when they were the responder.
+                        self::exec('UPDATE ' . DB_PREFIX . "notification SET mundane_id = {$to} WHERE notification_id = " . (int) $r['nid'] . " AND mundane_id = {$from}");
+                    }
+                }
+                foreach (['sponsor_id', 'associate_id', 'requested_by_id', 'resolved_by_id'] as $col) {
+                    self::exec("UPDATE {$t} SET {$col} = {$to} WHERE {$col} = {$from}");
                 }
             }
-            return true;
-        } catch (Throwable $e) {
-            error_log('Beltline: ' . $e->getMessage());
+
+            // ork_awards: MergePlayer re-points mundane_id and given_by_id next, so an active
+            // association between the two would become the survivor's own belt. End it.
+            $revoked = self::rows(
+                'SELECT ma.* FROM ' . DB_PREFIX . 'awards ma JOIN ' . DB_PREFIX . 'award a ON a.award_id = ma.award_id
+                 LEFT JOIN ' . DB_PREFIX . 'award alias ON alias.award_id = ma.alias_award_id
+                 LEFT JOIN ' . DB_PREFIX . 'kingdomaward ka ON ka.kingdomaward_id = ma.kingdomaward_id
+                 WHERE ((ma.mundane_id = ' . $from . ' AND ma.given_by_id = ' . $to . ') OR (ma.mundane_id = ' . $to . ' AND ma.given_by_id = ' . $from . '))
+                   AND (ma.revoked = 0 OR ma.revoked IS NULL) AND ' . Award::sqlProtegePredicate() . ' FOR UPDATE'
+            );
+            if ($revoked) {
+                $ids = implode(',', array_map(fn ($r) => (int) $r['awards_id'], $revoked));
+                self::exec(
+                    'UPDATE ' . DB_PREFIX . "awards SET stripped_from = {$to}, mundane_id = 0, given_by_id = {$to}, revoked = 1, revoked_at = CURDATE(), revocation = :reason, revoked_by_id = 0
+                     WHERE awards_id IN ({$ids})",
+                    ['reason' => self::MERGED_REASON]
+                );
+            }
+            return ['Status' => 0];
+        }, false);
+        if ($result['Status'] !== 0) {
             return false;
         }
+        foreach (array_unique(array_filter($retire)) as $nid) {
+            self::afterCommit(function () use ($nid): void {
+                (new Notification())->Retire((int) $nid);
+            });
+        }
+        foreach ($notices as [$toWhom, $type, $p]) {
+            self::afterCommit(function () use ($toWhom, $type, $p): void {
+                (new Notification())->AddWithId((int) $toWhom, $type, self::noticeText($type, $p), self::profileLink((int) $toWhom));
+            });
+        }
+        foreach ($revoked as $row) {
+            self::afterCommit(function () use ($row, $from, $to): void {
+                Ork3::$Lib->dangeraudit->audit('Beltline::onMerge', ['FromMundaneId' => $from, 'ToMundaneId' => $to, 'AwardsId' => (int) $row['awards_id'], 'Reason' => self::MERGED_REASON], 'Player', $to, $row, null);
+            });
+        }
+        return true;
     }
 
     // ------------------------------------------------------------------
@@ -687,6 +789,11 @@ class Beltline
             return null;
         }
         if (!preg_match("/^[\\p{L}\\p{M}\\p{Nd} \\-'\u{2019}.,&]+$/u", $clean) || !preg_match('/\\p{L}/u', $clean)) {
+            return null;
+        }
+        // ork_notification is utf8mb3: a letter outside the BMP would fail the notice insert
+        // and the responder would never be told. Refuse it here instead.
+        if (preg_match('/[\x{10000}-\x{10FFFF}]/u', $clean)) {
             return null;
         }
         return $clean;
@@ -725,6 +832,9 @@ class Beltline
                 break;
             case 'beltline_declined':
                 $text = $get('Other') . " declined your beltline request ({$title}).";
+                break;
+            case 'beltline_merged':
+                $text = 'A duplicate beltline request with ' . $get('Other') . " ({$title}) was closed because their ORK records were merged. The matching request is still open.";
                 break;
             case 'beltline_expired':
                 $text = 'Your beltline request to ' . $get('Other') . " ({$title}) expired without an answer. You can send it again.";
@@ -767,7 +877,8 @@ class Beltline
             if ($to === 'declined' && $uid === $reqBy) {
                 return self::refuse(3, self::persona($uid === (int) $req['sponsor_id'] ? (int) $req['associate_id'] : (int) $req['sponsor_id']) . ' has to answer this request, not you.', 'not_yours');
             }
-            if ($req['status'] !== 'pending') {
+            if ($req['status'] !== 'pending' || (int) $req['expired'] === 1) {
+                // Expired but not yet swept reads as expired, the same as confirm().
                 return self::refuse(1, 'This request is no longer open.', 'not_open');
             }
             self::exec(
@@ -965,7 +1076,7 @@ class Beltline
     private static function duplicateRefusal(string $key, int $uid, string $otherPersona): ?array
     {
         $rows = self::rows(
-            'SELECT beltline_request_id AS id, requested_by_id AS by_id FROM ' . DB_PREFIX . "beltline_request WHERE pending_key = :k AND status = 'pending' LIMIT 1",
+            'SELECT beltline_request_id AS id, requested_by_id AS by_id FROM ' . DB_PREFIX . "beltline_request WHERE pending_key = :k AND status = 'pending' AND expires_at > NOW() LIMIT 1",
             ['k' => $key],
             ['id', 'by_id']
         );
@@ -998,7 +1109,7 @@ class Beltline
         if ($custom !== '') {
             return $custom;
         }
-        $ka = self::titleRow((int) $req['kingdomaward_id']);
+        $ka = self::titleRow((int) $req['kingdomaward_id'], true);
         return (string) ($ka['name'] ?? '');
     }
 
@@ -1058,17 +1169,9 @@ class Beltline
         if ($kingdomId <= 0 || $awardId <= 0) {
             return 0;
         }
-        if (self::$kaHasDisabled === null) {
-            $c = self::rows(
-                "SELECT COUNT(*) AS n FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = '" . DB_PREFIX . "kingdomaward' AND column_name = 'disabled'",
-                [],
-                ['n']
-            );
-            self::$kaHasDisabled = (int) ($c[0]['n'] ?? 0) > 0;
-        }
         $rows = self::rows(
-            'SELECT kingdomaward_id FROM ' . DB_PREFIX . 'kingdomaward WHERE kingdom_id = ' . (int) $kingdomId . ' AND award_id = ' . (int) $awardId
-            . (self::$kaHasDisabled ? ' AND disabled = 0' : '') . ' ORDER BY kingdomaward_id LIMIT 1',
+            'SELECT ka.kingdomaward_id AS kingdomaward_id FROM ' . DB_PREFIX . 'kingdomaward ka WHERE ka.kingdom_id = ' . (int) $kingdomId . ' AND ka.award_id = ' . (int) $awardId
+            . self::kaEnabledSql() . ' ORDER BY ka.kingdomaward_id LIMIT 1',
             [],
             ['kingdomaward_id']
         );
@@ -1108,15 +1211,21 @@ class Beltline
         return ['available' => $available, 'minLength' => self::CUSTOM_NAME_MIN, 'maxLength' => self::CUSTOM_NAME_MAX, 'ranks' => $ranks];
     }
 
-    /** @return array<string, mixed>|null */
-    private static function titleRow(int $kingdomAwardId): ?array
+    /**
+     * A kingdom title for request()/confirm(); null when missing or disabled.
+     * $includeDisabled is for naming an existing request's title in a notice only.
+     *
+     * @return array<string, mixed>|null
+     */
+    private static function titleRow(int $kingdomAwardId, bool $includeDisabled = false): ?array
     {
         if ($kingdomAwardId <= 0) {
             return null;
         }
         $rows = self::rows(
             'SELECT ka.kingdomaward_id AS kingdomaward_id, ka.kingdom_id AS kingdom_id, ka.award_id AS award_id, ka.name AS name, ka.is_title AS is_title, a.peerage AS peerage
-             FROM ' . DB_PREFIX . 'kingdomaward ka JOIN ' . DB_PREFIX . 'award a ON a.award_id = ka.award_id WHERE ka.kingdomaward_id = ' . (int) $kingdomAwardId,
+             FROM ' . DB_PREFIX . 'kingdomaward ka JOIN ' . DB_PREFIX . 'award a ON a.award_id = ka.award_id WHERE ka.kingdomaward_id = ' . (int) $kingdomAwardId
+            . ($includeDisabled ? '' : self::kaEnabledSql()),
             [],
             ['kingdomaward_id', 'kingdom_id', 'award_id', 'name', 'is_title', 'peerage']
         );
@@ -1212,22 +1321,68 @@ class Beltline
         }
     }
 
-    /** Is ork_beltline_request deployed? Memoised for the request. */
+    /** Is ork_beltline_request deployed? Memoised for the request; a yes is also cached across requests. */
     private static function tableReady(): bool
     {
         if (self::$tableReady === null) {
             try {
-                $rows = self::rows(
-                    "SELECT COUNT(*) AS n FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = '" . DB_PREFIX . "beltline_request'",
-                    [],
-                    ['n']
+                self::$tableReady = self::schemaHas(
+                    'table.beltline_request',
+                    "SELECT COUNT(*) AS n FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = '" . DB_PREFIX . "beltline_request'"
                 );
-                self::$tableReady = (int) ($rows[0]['n'] ?? 0) > 0;
             } catch (Throwable $e) {
                 return false;
             }
         }
         return self::$tableReady;
+    }
+
+    /** Does ork_kingdomaward have a `disabled` column here (it does in production)? Memoised like tableReady(). */
+    private static function kaHasDisabled(): bool
+    {
+        if (self::$kaHasDisabled === null) {
+            self::$kaHasDisabled = self::schemaHas(
+                'column.kingdomaward.disabled',
+                "SELECT COUNT(*) AS n FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = '" . DB_PREFIX . "kingdomaward' AND column_name = 'disabled'"
+            );
+        }
+        return self::$kaHasDisabled;
+    }
+
+    /** ' AND <alias>.disabled = 0' where the column exists, else ''. Every kingdom-title lookup uses it. */
+    private static function kaEnabledSql(string $alias = 'ka'): string
+    {
+        return self::kaHasDisabled() ? " AND {$alias}.disabled = 0" : '';
+    }
+
+    /**
+     * A schema probe ($sql selects COUNT(*) AS n). A yes is cached for a day, so
+     * steady-state pages skip information_schema; a no is never cached, so a
+     * deploy is seen on the next request. Throws when the probe itself fails.
+     */
+    private static function schemaHas(string $what, string $sql): bool
+    {
+        $call = 'Beltline.schema';
+        $key = (defined('DB_DATABASE') ? DB_DATABASE : '') . '.' . DB_PREFIX . '.' . $what;
+        $cache = null;
+        try {
+            $cache = Ork3::$Lib->ghettocache ?? null;
+            if ($cache !== null && $cache->get($call, $key, 86400) === 1) {
+                return true;
+            }
+        } catch (Throwable $e) {
+            $cache = null;
+        }
+        $rows = self::rows($sql, [], ['n']);
+        $yes = (int) ($rows[0]['n'] ?? 0) > 0;
+        if ($yes && $cache !== null) {
+            try {
+                $cache->cache($call, $key, 1);
+            } catch (Throwable $e) {
+                // A cache miss next time is harmless.
+            }
+        }
+        return $yes;
     }
 
     private static function lastId(): int

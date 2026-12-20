@@ -50,10 +50,16 @@ final class NavAttentionCountTest extends TestCase
         $this->assertSame(0, $r['Status'], json_encode($r));
         $id = (int) $r['Request']['RequestId'];
 
-        // Responder: pending request + its unread notice.
+        // Responder: one request counts once, though it also left an unread notice.
         $this->assertSame(1, Beltline::pendingIncomingCount($p));
-        $this->assertSame(Beltline::pendingIncomingCount($p) + $n->CountUnread($p), nav_attention_count($p));
-        $this->assertGreaterThanOrEqual(1, nav_attention_count($p));
+        $this->assertSame(1, $n->CountUnread($p));
+        $this->assertSame(0, $n->CountUnread($p, ['beltline_request']));
+        $this->assertSame(1, nav_attention_count($p));
+
+        // Any other unread notice still adds to it.
+        $n->Add($p, 'recs_passed_down', 'Test notice');
+        $this->assertSame(2, nav_attention_count($p));
+        $this->assertSame(2, $n->CountUnread($p));
 
         // Requester: own outgoing request is excluded, and they have no notice.
         $this->assertSame(0, Beltline::pendingIncomingCount($k));
@@ -64,9 +70,12 @@ final class NavAttentionCountTest extends TestCase
         $n->MarkAllRead($p);
         $this->assertSame(1, nav_attention_count($p));
 
+        // A fresh unread beltline_request notice never adds a second count.
+        $n->Add($p, 'beltline_request', 'Stale request notice');
+        $this->assertSame(1, nav_attention_count($p));
+
         // Expired requests no longer count.
         $this->f->pdo()->exec('UPDATE ' . DB_PREFIX . 'beltline_request SET expires_at = NOW() - INTERVAL 1 DAY WHERE beltline_request_id = ' . $id);
-        $n->MarkAllRead($p);
         $this->assertSame(0, nav_attention_count($p));
     }
 }

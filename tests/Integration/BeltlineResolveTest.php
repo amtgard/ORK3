@@ -182,14 +182,26 @@ final class BeltlineResolveTest extends TestCase
         $this->assertSame(0, Beltline::pendingIncomingCount($p));
     }
 
+    public function test_expired_unswept_cannot_be_answered_or_withdrawn(): void
+    {
+        [$k, $p, $id] = $this->pending();
+        $this->f->pdo()->exec('UPDATE ' . DB_PREFIX . 'beltline_request SET expires_at = NOW() - INTERVAL 1 DAY WHERE beltline_request_id = ' . $id);
+        $this->assertSame('not_open', Beltline::confirm($p, $id)['Code'] ?? '');
+        $this->assertSame('not_open', Beltline::decline($p, $id)['Code'] ?? '');
+        $this->assertSame('not_open', Beltline::withdraw($k, $id)['Code'] ?? '');
+        $this->assertSame('pending', $this->f->requestRow($id)['status']);
+        $this->assertCount(0, $this->f->notices($k, 'beltline_declined'));
+    }
+
     public function test_on_merge(): void
     {
         [$k, $p, $id] = $this->pending();
         $to = $this->f->player('bm');
         $this->assertTrue(Beltline::onMerge($p, $to));
+        // A pending request with a third party follows the survivor and stays open.
         $req = $this->f->requestRow($id);
-        $this->assertSame('withdrawn', $req['status']);
-        $this->assertNull($req['pending_key']);
+        $this->assertSame('pending', $req['status']);
+        $this->assertSame("{$k}:{$to}:16", $req['pending_key']);
         $this->assertSame((string) $to, (string) $req['associate_id']);
     }
 }

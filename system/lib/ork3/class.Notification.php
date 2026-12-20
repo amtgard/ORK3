@@ -98,18 +98,34 @@ class Notification
         return $out;
     }
 
-    public function CountUnread($mundaneId)
+    /**
+     * Unread, undismissed notices for a player. $excludeTypes leaves out notices of
+     * those types (e.g. a type the caller already counts another way).
+     *
+     * @param list<string> $excludeTypes
+     */
+    public function CountUnread($mundaneId, array $excludeTypes = [])
     {
         $mundaneId = (int)$mundaneId;
         if ($mundaneId <= 0) {
             return 0;
         }
         $this->db->Clear();
+        $not = '';
+        $i = 0;
+        foreach (array_values(array_unique(array_map('strval', $excludeTypes))) as $type) {
+            $param = 'xt' . $i++;
+            $this->db->$param = $type;
+            $not .= ($not === '' ? '' : ', ') . ':' . $param;
+        }
         $rs = $this->db->DataSet(
             'SELECT COUNT(*) AS c FROM ' . DB_PREFIX . 'notification
               WHERE mundane_id = ' . $mundaneId . ' AND read_at IS NULL AND dismissed_at IS NULL'
+            . ($not !== '' ? ' AND type NOT IN (' . $not . ')' : '')
         );
-        return ($rs && $rs->Next()) ? (int)$rs->c : 0;
+        $count = ($rs && $rs->Next()) ? (int)$rs->c : 0;
+        $this->db->Clear();
+        return $count;
     }
 
     public function MarkAllRead($mundaneId)

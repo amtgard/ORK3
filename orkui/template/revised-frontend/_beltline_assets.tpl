@@ -214,12 +214,26 @@ window.PnBeltline = {
 	}
 	function labelFor(peerage, key) { var l = B.labels && B.labels[peerage]; return (l && l[key]) || peerage; }
 
+	// Status-code messages that replace the server's terse text. 5 = not signed in.
+	var STATUS_MSG = { 5: 'You were signed out (perhaps by signing in somewhere else). Please sign in again, then try once more.' };
+	// A replaced session answers with a redirect to an HTML Login page, not JSON: read
+	// that as status 5 so the sign-in-again message shows instead of the generic error.
+	// Any other non-JSON answer rejects, which callers show as NET_ERR.
+	function readJson(res) {
+		var type = (res.headers && res.headers.get('content-type')) || '';
+		if (type.indexOf('json') === -1) {
+			if (res.redirected || /[?&\/]Login/i.test(res.url || '')) return { status: 5, error: STATUS_MSG[5] };
+			throw new Error('not json');
+		}
+		return res.json().then(function (r) {
+			if (r && statusOf(r) === 5) { r.status = 5; r.error = STATUS_MSG[5]; delete r.Status; delete r.Error; }
+			return r;
+		});
+	}
 	function post(url, data) {
 		var fd = new FormData();
 		if (data) Object.keys(data).forEach(function (k) { fd.append(k, data[k]); });
-		return fetch(url, { method: 'POST', body: fd, credentials: 'same-origin' }).then(function (res) {
-			return res.json();
-		});
+		return fetch(url, { method: 'POST', body: fd, credentials: 'same-origin' }).then(readJson);
 	}
 
 	// ---------- modals ----------
@@ -456,7 +470,7 @@ window.PnBeltline = {
 	function customMode() { var t = chosenTitle(); return !!(t && t.value === '__custom'); }
 	function customValid() {
 		var v = wiName.value.trim();
-		return v.length >= wiMin && v.length <= wiMax && wiRe.test(v) && wiRank.value !== '';
+		return v.length >= wiMin && v.length <= wiMax && wiRe.test(v) && !/[\u{10000}-\u{10FFFF}]/u.test(v) && wiRank.value !== '';
 	}
 	function updateSubmit() {
 		var t = chosenTitle();
@@ -559,7 +573,7 @@ window.PnBeltline = {
 		hideWritein();
 		submitBtn.disabled = true;
 		var url = B.uir + 'BeltlineAjax/options&OtherIs=' + encodeURIComponent(direction()) + '&OtherId=' + encodeURIComponent(picked.id);
-		fetch(url, { credentials: 'same-origin' }).then(function (res) { return res.json(); }).then(function (r) {
+		fetch(url, { credentials: 'same-origin' }).then(readJson).then(function (r) {
 			if (seq !== optSeq) return;
 			if (statusOf(r) !== 0) { titlesHint(''); setBanner('pn-bl-add-banner', pick(r, 'error', 'Error') || NET_ERR); return; }
 			var blocked = pick(r, 'blocked', 'Blocked');

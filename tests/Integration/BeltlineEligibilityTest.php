@@ -143,6 +143,30 @@ final class BeltlineEligibilityTest extends TestCase
         }
     }
 
+    public function test_disabled_kingdom_title_is_neither_offered_nor_accepted(): void
+    {
+        $pdo = $this->f->pdo();
+        $has = (int) $pdo->query("SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = '" . DB_PREFIX . "kingdomaward' AND column_name = 'disabled'")->fetchColumn();
+        if ($has === 0) {
+            $this->markTestSkipped('This database has no ork_kingdomaward.disabled column.');
+        }
+        $k = $this->f->player('ek');
+        $this->f->grant($k, $this->f->awardIdFor('Knight'));
+        $a = $this->f->player('ea');
+        $ka = $this->f->ka(16);
+        $r = Beltline::request($k, 'associate', $a, $ka, '2019-05-01', '');
+        $this->assertSame(0, $r['Status'], json_encode($r));
+        $pdo->exec('UPDATE ' . DB_PREFIX . 'kingdomaward SET disabled = 1 WHERE kingdomaward_id = ' . $ka);
+        try {
+            $ids = array_column(Beltline::options($k, 'associate', $this->f->player('eb'))['Titles'], 'KingdomAwardId');
+            $this->assertNotContains($ka, $ids);
+            $this->assertSame('bad_title', Beltline::request($k, 'associate', $this->f->player('ec'), $ka, '2019-05-01', '')['Code'] ?? '');
+            $this->assertSame('bad_title', Beltline::confirm($a, $r['Request']['RequestId'])['Code'] ?? '');
+        } finally {
+            $pdo->exec('UPDATE ' . DB_PREFIX . 'kingdomaward SET disabled = 0 WHERE kingdomaward_id = ' . $ka);
+        }
+    }
+
     public function test_options_for_squire_sponsor(): void
     {
         $s = $this->f->player('es');

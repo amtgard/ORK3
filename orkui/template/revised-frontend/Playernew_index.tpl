@@ -1916,7 +1916,7 @@ html[data-theme="dark"] .pna-notif-clearall { color: #718096; }
     <?php
     $pnaBlByNid = [];
     foreach (($BeltlinePending['Incoming'] ?? []) as $_r) { if ((int)$_r['NotificationId'] > 0) $pnaBlByNid[(int)$_r['NotificationId']] = $_r; }
-    $pnaNotifIcons = ['beltline_request' => 'fa-link', 'beltline_confirmed' => 'fa-link', 'beltline_declined' => 'fa-link-slash', 'beltline_expired' => 'fa-hourglass-end', 'beltline_relinquished' => 'fa-link-slash', 'beltline_released' => 'fa-link-slash'];
+    $pnaNotifIcons = ['beltline_request' => 'fa-link', 'beltline_confirmed' => 'fa-link', 'beltline_declined' => 'fa-link-slash', 'beltline_expired' => 'fa-hourglass-end', 'beltline_merged' => 'fa-code-merge', 'beltline_relinquished' => 'fa-link-slash', 'beltline_released' => 'fa-link-slash'];
     ?>
     <ul class="pna-notif-list" id="pna-notif-list">
         <?php foreach ($pnaNotifs as $n) {

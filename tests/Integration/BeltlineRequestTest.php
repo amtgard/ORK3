@@ -174,6 +174,45 @@ final class BeltlineRequestTest extends TestCase
         $this->assertRefused(Beltline::request($k, 'associate', $extra, $ka, '2019-05-01', ''), 1, 'limit_pending');
     }
 
+    public function test_expired_unswept_request_does_not_block_a_new_one(): void
+    {
+        [$k, $p] = $this->knightAndPlayer();
+        $ka = $this->f->ka(16);
+        $t = DB_PREFIX . 'beltline_request';
+
+        // Own lapsed request: not "already asked"; it is expired and its key freed.
+        $old = Beltline::request($k, 'associate', $p, $ka, '2019-05-01', '');
+        $this->assertSame(0, $old['Status'], json_encode($old));
+        $oldId = $old['Request']['RequestId'];
+        $this->f->pdo()->exec("UPDATE {$t} SET expires_at = NOW() - INTERVAL 1 DAY WHERE beltline_request_id = {$oldId}");
+        $new = Beltline::request($k, 'associate', $p, $ka, '2019-05-01', '');
+        $this->assertSame(0, $new['Status'], json_encode($new));
+        $this->assertSame('expired', $this->f->requestRow($oldId)['status']);
+        $this->assertNull($this->f->requestRow($oldId)['pending_key']);
+        $this->assertSame("$k:$p:16", $this->f->requestRow($new['Request']['RequestId'])['pending_key']);
+
+        // The other side's lapsed request: not "they already asked you".
+        $newId = $new['Request']['RequestId'];
+        $this->f->pdo()->exec("UPDATE {$t} SET expires_at = NOW() - INTERVAL 1 DAY WHERE beltline_request_id = {$newId}");
+        $back = Beltline::request($p, 'peer', $k, $ka, '2019-05-01', '');
+        $this->assertSame(0, $back['Status'], json_encode($back));
+        $this->assertSame('expired', $this->f->requestRow($newId)['status']);
+    }
+
+    public function test_expired_unswept_requests_do_not_count_toward_the_pending_limit(): void
+    {
+        $k = $this->f->player('bk');
+        $this->f->grant($k, $this->f->awardIdFor('Knight'));
+        $ka = $this->f->ka(16);
+        for ($i = 0; $i < 10; $i++) {
+            $o = $this->f->player('bo' . $i);
+            $this->assertSame(0, Beltline::request($k, 'associate', $o, $ka, '2019-05-01', '')['Status']);
+        }
+        $this->f->pdo()->exec('UPDATE ' . DB_PREFIX . "beltline_request SET expires_at = NOW() - INTERVAL 1 DAY, created_at = NOW() - INTERVAL 2 DAY WHERE requested_by_id = {$k}");
+        $extra = $this->f->player('bx');
+        $this->assertSame(0, Beltline::request($k, 'associate', $extra, $ka, '2019-05-01', '')['Status']);
+    }
+
     public function test_daily_limit(): void
     {
         $k = $this->f->player('bk');

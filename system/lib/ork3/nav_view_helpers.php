@@ -44,14 +44,18 @@ if (!function_exists('nav_needs_email_prompt')) {
 }
 
 if (!function_exists('nav_attention_count')) {
-    /** Beltline requests waiting on this player + their unread notifications. 0 on any failure. */
+    /**
+     * Beltline requests waiting on this player + their other unread notifications.
+     * A request's own `beltline_request` notice is left out so one request counts once.
+     * 0 on any failure.
+     */
     function nav_attention_count(int $mundaneId): int
     {
         if ($mundaneId <= 0) {
             return 0;
         }
         try {
-            return Beltline::pendingIncomingCount($mundaneId) + (int) (new Notification())->CountUnread($mundaneId);
+            return Beltline::pendingIncomingCount($mundaneId) + (int) (new Notification())->CountUnread($mundaneId, ['beltline_request']);
         } catch (Throwable $e) {
             return 0;
         }
