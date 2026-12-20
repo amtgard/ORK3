@@ -1213,6 +1213,11 @@ html[data-theme="dark"] .be-badge-womanatarms {
   color: #d8b4fe;
   border-color: #a855f7;
 }
+html[data-theme="dark"] .be-badge-apprentice {
+  background: #7c2d12;
+  color: #fdba74;
+  border-color: #ea580c;
+}
 html[data-theme="dark"] .be-no-lineage {
   color: #718096;
 }

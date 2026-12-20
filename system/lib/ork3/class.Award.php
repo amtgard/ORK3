@@ -100,8 +100,8 @@ class Award extends Ork3
      * award modals. Single source of truth: consumed by Player::GetBeltlineForPlayer()
      * and Award::OptionGroupLabelFor().
      *
-     * NOTE: the Beltline Explorer (Report::BeltlineData) intentionally uses a
-     * narrower classic-only list and does NOT include 'Apprentice' (yet).
+     * NOTE: Report::BeltlineData splits this list by line: the Knight Beltline
+     * Explorer uses the classic ranks only; the Paragon Beltline Explorer uses 'Apprentice'.
      *
      * @return list<string>
      */
