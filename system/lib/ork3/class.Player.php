@@ -145,72 +145,10 @@ class Player extends Ork3
         if (!valid_id($viewerMundaneId)) {
             $viewerMundaneId = (int) Ork3::$Lib->authorization->IsAuthorized($request['Token'] ?? '');
         }
-        // Protégé ranks (filter + display order) come from Award::ProtegePeerages(),
-        // which includes Apprentice (Paragon -> Apprentice chain). Literal constants only.
-        $protegeRanks = Award::ProtegePeerages();
-        $peerCase = '';
-        foreach ($protegeRanks as $i => $rank) {
-            $peerCase .= "WHEN '" . $rank . "' THEN " . ($i + 1) . ' ';
-        }
-        $peerOrder = 'ORDER BY CASE COALESCE(alias.peerage, a.peerage)
-            ' . $peerCase . 'ELSE ' . (count($protegeRanks) + 1) . ' END, m.persona ASC';
-        $peerFilter = "(COALESCE(alias.peerage, a.peerage) IN ('" . implode("','", $protegeRanks) . "')
-            OR LOWER(COALESCE(NULLIF(ma.custom_name,''), ka.name, a.name)) LIKE '%woman%at%arms%')";
-
-        $this->db->Clear();
-        $peerSql = "SELECT m.mundane_id AS PeerId, m.persona AS Persona,
-            COALESCE(NULLIF(ma.custom_name,''), ka.name, a.name) AS TitleName,
-            COALESCE(alias.peerage, a.peerage) AS Peerage, ma.date AS Date
-            FROM " . DB_PREFIX . 'awards ma
-            JOIN ' . DB_PREFIX . 'award a ON a.award_id = ma.award_id
-            LEFT JOIN ' . DB_PREFIX . 'award alias ON alias.award_id = ma.alias_award_id
-            LEFT JOIN ' . DB_PREFIX . 'kingdomaward ka ON ka.kingdomaward_id = ma.kingdomaward_id
-            JOIN ' . DB_PREFIX . 'mundane m ON m.mundane_id = ma.given_by_id
-            WHERE ma.mundane_id = ' . $mundaneId . "
-                AND {$peerFilter}
-                AND (ma.revoked = 0 OR ma.revoked IS NULL)
-                AND ma.given_by_id > 0
-            {$peerOrder}";
-        $peerResult = $this->db->DataSet($peerSql);
-        $peers = [];
-        if ($peerResult) {
-            while ($peerResult->Next()) {
-                $peers[] = [
-                    'PeerId' => (int) $peerResult->PeerId,
-                    'Persona' => $peerResult->Persona,
-                    'TitleName' => $peerResult->TitleName,
-                    'Peerage' => $peerResult->Peerage,
-                    'Date' => $peerResult->Date,
-                ];
-            }
-        }
-
-        $this->db->Clear();
-        $assocSql = "SELECT ma.mundane_id AS RecipientId, m.persona AS Persona,
-            COALESCE(NULLIF(ma.custom_name,''), ka.name, a.name) AS TitleName,
-            COALESCE(alias.peerage, a.peerage) AS Peerage, ma.date AS Date
-            FROM " . DB_PREFIX . 'awards ma
-            JOIN ' . DB_PREFIX . 'award a ON a.award_id = ma.award_id
-            LEFT JOIN ' . DB_PREFIX . 'award alias ON alias.award_id = ma.alias_award_id
-            LEFT JOIN ' . DB_PREFIX . 'kingdomaward ka ON ka.kingdomaward_id = ma.kingdomaward_id
-            JOIN ' . DB_PREFIX . 'mundane m ON m.mundane_id = ma.mundane_id
-            WHERE ma.given_by_id = ' . $mundaneId . "
-                AND {$peerFilter}
-                AND (ma.revoked = 0 OR ma.revoked IS NULL)
-            {$peerOrder}";
-        $assocResult = $this->db->DataSet($assocSql);
-        $associates = [];
-        if ($assocResult) {
-            while ($assocResult->Next()) {
-                $associates[] = [
-                    'RecipientId' => (int) $assocResult->RecipientId,
-                    'Persona' => $assocResult->Persona,
-                    'TitleName' => $assocResult->TitleName,
-                    'Peerage' => $assocResult->Peerage,
-                    'Date' => $assocResult->Date,
-                ];
-            }
-        }
+        // Confirmed links only (active ork_awards rows); pending requests never show.
+        $bl = Beltline::forPlayer($mundaneId);
+        $peers = $bl['Peers'];
+        $associates = $bl['Associates'];
 
         $myAssociates = [];
         if ($viewerMundaneId > 0 && $viewerMundaneId === $mundaneId) {
@@ -226,6 +164,10 @@ class Player extends Ork3
             }));
         }
 
+        // Protégé-rank rows count as titles only when they pass the P3 guard (a non-title
+        // kingdom line mapped to Squire/Apprentice/... is not a belt title). Literals only.
+        $protegeIn = "'" . implode("','", Award::ProtegePeerages()) . "'";
+        $protegePred = Award::sqlProtegePredicate();
         $this->db->Clear();
         $titleSql = "SELECT DISTINCT
             COALESCE(NULLIF(ma.custom_name,''), NULLIF(ka.name,''), a.name) AS title_name,
@@ -240,7 +182,9 @@ class Player extends Ork3
               AND (ma.revoked = 0 OR ma.revoked IS NULL)
               AND (COALESCE(alias.officer_role, a.officer_role) != 'none'
                    OR IFNULL(ka.is_title, 0) = 1 OR IFNULL(alias.is_title, 0) = 1 OR a.is_title = 1
-                   OR COALESCE(alias.peerage, a.peerage) NOT IN ('None',''))
+                   OR (COALESCE(alias.peerage, a.peerage) NOT IN ('None','')
+                       AND (COALESCE(alias.peerage, a.peerage) NOT IN ({$protegeIn}) OR {$protegePred})))
+              AND (COALESCE(alias.peerage, a.peerage) NOT IN ({$protegeIn}) OR {$protegePred})
             ORDER BY COALESCE(alias.peerage, a.peerage) ASC, title_name ASC";
         $titleResult = $this->db->DataSet($titleSql);
         $titles = [];
@@ -1718,13 +1662,7 @@ class Player extends Ork3
             }
         }
 
-        $peerLabels = [
-            'Squire' => 'Squire',
-            'Man-At-Arms' => 'Person-at-Arms',
-            'Lords-Page' => "Lord's Page",
-            'Page' => 'Page',
-            'Apprentice' => 'Apprentice',
-        ];
+        $peerLabels = array_map(static fn (array $l): string => $l['one'], Award::ProtegePeerageLabels());
         foreach ($peers as $bp) {
             if (!is_array($bp)) {
                 continue;
@@ -2727,6 +2665,9 @@ class Player extends Ork3
                 if (!$this->db->ExecuteChecked($_q)) {
                     return ProcessingError('The merge was stopped before the player was removed: memories could not be moved.');
                 }
+            }
+            if (!Beltline::onMerge($_lf, $_lt)) {
+                return ProcessingError('The merge was stopped before the player was removed: beltline requests could not be moved.');
             }
 
             $sql = "DELETE FROM
