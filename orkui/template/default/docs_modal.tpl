@@ -562,6 +562,9 @@ var ORKDOC_DATA = {
 		        '<li>Access reports like Knights &amp; Masters, Top Parks, and Class Masters</li>' +
 		        '<li>Manage your park or kingdom (if you hold an officer position)</li>' +
 		        '</ul>' +
+		        '<p>A few shareable pages are open to everyone, no login needed: the <strong>Amtgard Week in Review</strong> recap and its <strong>Platform Trends</strong>, <strong>Live Attendance</strong>, and the weekly <strong>Amtgard Weather</strong> page. When you paste a link to an ORK player, park, kingdom, event, or recap page into Discord, Facebook, or a chat app, it unfurls as a preview card with that page\'s name, details, and heraldry or photo.</p>' +
+		        '<h3>Keeping Up with Changes</h3>' +
+		        '<p>The ORK is updated regularly. The first time you log in after a new release, a <strong>What&rsquo;s New on the ORK?</strong> window lists the highlights. Click <strong>Got it!</strong> to close it, or <strong>See the Full Release Notes</strong> for every change in that release and earlier ones. You can return to the release notes at any time by clicking the <strong>ORK version number</strong> in the footer at the bottom of every page.</p>' +
 		        '<blockquote><strong>New to Amtgard?</strong> Visit <a href="https://play.amtgard.com" target="_blank">play.amtgard.com</a> to find a chapter near you and start playing!</blockquote>'
 		    },
 		    {
@@ -573,6 +576,22 @@ var ORKDOC_DATA = {
 		        '<p>On the login page, enter your <strong>Username</strong> and <strong>Password</strong>, then click the <strong>Sign In</strong> button. Your username was set when your account was created &mdash; it is typically different from your persona name.</p>' +
 		        '<h3>Sign in with Amtgard</h3>' +
 		        '<p>If your account is linked to the Amtgard identity service, you can click the <strong>Sign in with Amtgard</strong> button instead. This takes you to the Amtgard authentication page, where you log in once and are returned to the ORK automatically.</p>' +
+		        '<h3>Linking Your ORK Record to Amtgard Sign-In</h3>' +
+		        '<p>To connect an ORK player record to your Amtgard Sign-In account, start from your profile on the Amtgard Sign-In site and ask it to email you a code. The ORK sends an email titled <strong>Your Amtgard verification code</strong> to the address on your ORK account. Type the code back into your Amtgard Sign-In profile, in all capital letters, to finish linking.</p>' +
+		        '<ul>' +
+		        '<li>The code expires after <strong>10 minutes</strong>. If it runs out, request a new one.</li>' +
+		        '<li>The code only goes to the email address on your ORK account, so keep that address current (see <strong>Editing Your Profile</strong>).</li>' +
+		        '<li>Once the link is made, sign in again with <strong>Sign in with Amtgard</strong> to start a fresh session.</li>' +
+		        '</ul>' +
+		        '<h3>Signing In on More Than One Device</h3>' +
+		        '<p>You can stay signed in on up to <strong>six devices or apps</strong> at once. Signing in on your phone does not sign you out on your laptop. If you sign in on a seventh, the ORK makes room by signing out the session you used least recently.</p>' +
+		        '<h3>Log Out and Log Out Everywhere</h3>' +
+		        '<p>Click your persona name in the top-right corner of the nav bar to open your account menu:</p>' +
+		        '<ul>' +
+		        '<li><strong>Log Out</strong> signs out only the browser you are using.</li>' +
+		        '<li><strong>Log Out Everywhere</strong> appears only when you are signed in on more than one device. It opens a window listing every active session: the browser or app and device (for example, &ldquo;Chrome on Android&rdquo;), its internet address, and when it was last used. Your current session is marked <strong>(this one)</strong>. Click <strong>Log Out All</strong> to sign out of every session, or <strong>Cancel</strong> to keep them.</li>' +
+		        '</ul>' +
+		        '<blockquote><strong>Tip:</strong> If you used a shared or public computer and forgot to log out, sign in on your own device and use <strong>Log Out Everywhere</strong>. It is also a good way to check whether anything on the list looks unfamiliar.</blockquote>' +
 		        '<h3>Password Expiration</h3>' +
 		        '<p>For security, ORK passwords expire every <strong>2 years</strong>. When your password expires:</p>' +
 		        '<ul>' +
@@ -581,6 +600,8 @@ var ORKDOC_DATA = {
 		        '<li>Use the <strong>Forgot your password?</strong> link on the login page to receive a temporary password by email, then log in and set a new one</li>' +
 		        '</ul>' +
 		        '<blockquote><strong>Tip:</strong> Your profile page shows when your password expires under the <strong>Player Details</strong> card. If it is within two weeks, you will see a yellow warning.</blockquote>' +
+		        '<h3>Can\'t Get Into Your Account?</h3>' +
+		        '<p>If there is no email on your account, or you cannot remember your username, the <strong>Forgot your password?</strong> email cannot help you. Instead, ask an officer at your park to reset your account in person. They can show you a QR code from your player profile; scanning it with your phone lets you set a new password, change your username, and add an email address. See <strong>Forgot Your Password</strong> for the full steps.</p>' +
 		        '<h3>Don\'t Have an Account?</h3>' +
 		        '<p>You cannot create your own account. Your local park\'s officers will create one for you when you start participating. Reach out to your park officers to get set up.</p>'
 		    },
@@ -603,7 +624,21 @@ var ORKDOC_DATA = {
 		        '<li>You must provide both your username and email &mdash; they must match what is on file for your account</li>' +
 		        '<li>After logging in with the temporary password, change it right away by editing your profile (click the pencil icon on <strong>Player Details</strong>)</li>' +
 		        '</ul>' +
-		        '<blockquote><strong>Can\'t remember your username or email?</strong> Contact your park or kingdom Prime Minister. They can look up your account and help you regain access.</blockquote>'
+		        '<h3>No Email on File, or Forgot Your Username?</h3>' +
+		        '<p>The reset email only works if your username and email match what is on file. If they don\'t, any officer at your park can reset your account <strong>in person</strong> with a QR code:</p>' +
+		        '<ol>' +
+		        '<li>The officer opens your player profile. In the <strong>Player Details</strong> card, under <strong>Can\'t log in?</strong>, they click <strong>Reset with QR code</strong>. (The same tool is the <strong>Account Helper</strong> button in the Update Account window.)</li>' +
+		        '<li>Scan the QR code with your phone. It opens an <strong>Account Recovery</strong> page that names the account it belongs to. If that isn\'t you, tell the officer.</li>' +
+		        '<li>Enter a new password twice. You can also change your username here.</li>' +
+		        '<li>Enter an email address. One is required, so the regular reset email can reach you next time.</li>' +
+		        '<li>Save. You are signed in on that phone right away, and any other sessions on your account are signed out.</li>' +
+		        '</ol>' +
+		        '<ul>' +
+		        '<li>Each code works once and expires after <strong>15 minutes</strong>. The recovery page shows how much time is left.</li>' +
+		        '<li>If the code expires, or the officer clicks <strong>Generate new code</strong>, the old code stops working. Ask the officer for a new one.</li>' +
+		        '<li>A recovery code does not lift a suspension. If your account is suspended, your new password is saved but you are not signed in.</li>' +
+		        '</ul>' +
+		        '<blockquote><strong>Note:</strong> Only officers who can already edit your player record can create a recovery code, and they cannot create one for their own account.</blockquote>'
 		    },
 		    {
 		      id: 'navigation',
@@ -632,9 +667,12 @@ var ORKDOC_DATA = {
 		        '<ul>' +
 		        '<li><strong>View Profile</strong> &mdash; Go to your player profile page</li>' +
 		        '<li><strong>ORK Admin</strong> &mdash; Access the admin panel (only visible if you have officer or admin permissions)</li>' +
-		        '<li><strong>Log Out</strong> &mdash; Sign out of your account</li>' +
+		        '<li><strong>Log Out</strong> &mdash; Sign out of this browser</li>' +
+		        '<li><strong>Log Out Everywhere</strong> &mdash; Sign out of every device at once (only shown when you are signed in on more than one device; see <strong>Logging In</strong>)</li>' +
 		        '</ul>' +
-		        '<p>If you are not logged in, you will see a <strong>Login</strong> button instead.</p>'
+		        '<p>If you are not logged in, you will see a <strong>Login</strong> button instead.</p>' +
+		        '<h3>Release Notes</h3>' +
+		        '<p>The footer at the bottom of every page shows the current ORK version number. Click it to open the <strong>ORK Release Notes</strong>, which list what changed in each release.</p>'
 		    },
 		    {
 		      id: 'search',
@@ -659,6 +697,29 @@ var ORKDOC_DATA = {
 		        '<h3>Full Player Search Page</h3>' +
 		        '<p>For a more thorough search that includes inactive players, go to the <strong>Search Players</strong> link on the home page under Reports and Utilities. This opens a dedicated search page with results displayed in a table showing kingdom, park, and player name. Results include both active and inactive players, with inactive and banned players clearly marked.</p>' +
 		        '<blockquote><strong>Tip:</strong> You can use the keyboard to navigate search results. Press <strong>Arrow Down</strong> to move into the results, <strong>Arrow Up</strong> to move back, and <strong>Escape</strong> to close the dropdown.</blockquote>'
+		    },
+		    {
+		      id: 'working-with-tables',
+		      title: 'Working with Tables',
+		      body: '<h2>Working with Tables</h2>' +
+		        '<p>Most lists on kingdom, park, and player pages share the same table toolbar, so once you learn one table you know them all.</p>' +
+		        '<h3>The Table Toolbar</h3>' +
+		        '<ul>' +
+		        '<li><strong>Sort</strong> &mdash; Click any column header to sort by that column. Click it again to reverse the order. Action columns (buttons such as edit or delete) do not sort.</li>' +
+		        '<li><strong>Show</strong> &mdash; Choose how many rows appear per page: 10, 25, 50, 100, or All. Most tables start at 25.</li>' +
+		        '<li><strong>Search&hellip;</strong> &mdash; Type in the search box to filter the table instantly. It matches text in any column.</li>' +
+		        '<li><strong>Pages</strong> &mdash; Below the table, a line shows which rows you are seeing out of the total, with page buttons to move through the rest.</li>' +
+		        '<li><strong>Export CSV</strong> (or <strong>CSV</strong>) &mdash; Downloads the table as a spreadsheet file you can open in Excel, Google Sheets, or Numbers.</li>' +
+		        '</ul>' +
+		        '<p>The export matches what you are looking at: your search and sort are applied, but it includes <strong>every matching row</strong>, not only the current page. Button columns are left out.</p>' +
+		        '<h3>Where You\'ll Find It</h3>' +
+		        '<ul>' +
+		        '<li><strong>Kingdom pages</strong> &mdash; The Parks list (in list view) and each principality\'s parks table on the Parks tab; the Recommendations table; and <strong>Show Granted &amp; Dismissed Recommendations</strong>.</li>' +
+		        '<li><strong>Park pages</strong> &mdash; The Recommendations table and the granted and dismissed recommendations list.</li>' +
+		        '<li><strong>Player profiles</strong> &mdash; The Awards, Titles, Attendance, Class Levels, Bonus Credits, Recommendations, and Notes tables, plus revoked awards and titles where they appear.</li>' +
+		        '</ul>' +
+		        '<p>The Recommendations tables on kingdom and park pages also keep their own <strong>Print</strong> and <strong>CSV</strong> buttons in the filter bar above the table.</p>' +
+		        '<blockquote><strong>Tip:</strong> On a phone, wide tables scroll sideways. Swipe left on the table to see the remaining columns.</blockquote>'
 		    }
 		  ]
 		},
@@ -751,7 +812,7 @@ var ORKDOC_DATA = {
 		        '<p>Your player photo appears as the circular avatar on your profile. To update it:</p>' +
 		        '<ol>' +
 		        '<li>Hover over your photo and click the <strong>camera icon</strong> that appears</li>' +
-		        '<li>Choose an image file (JPEG, PNG, or GIF, maximum 340 KB &mdash; larger images are automatically resized)</li>' +
+		        '<li>Choose an image file (JPEG, PNG, or GIF, maximum 1 MB &mdash; larger images are automatically resized)</li>' +
 		        '<li>Use the crop tool to adjust the framing</li>' +
 		        '<li>Click <strong>Upload</strong> to save</li>' +
 		        '</ol>' +
@@ -772,7 +833,7 @@ var ORKDOC_DATA = {
 		        '<h3>The tabs at a glance</h3>' +
 		        '<ul>' +
 		        '<li><strong>Welcome</strong> &mdash; a friendly overview that points you to the most popular customizations.</li>' +
-		        '<li><strong>About</strong> &mdash; write your bio and persona story (both support Markdown), and toggle whether your beltline shows.</li>' +
+		        '<li><strong>About</strong> &mdash; write your bio and persona story (both support Markdown), toggle whether your beltline shows, and choose <strong>Show My Feast Preferences</strong> to display your saved diet, restrictions, and allergens on your About tab (off by default &mdash; turn it on only if you\'re comfortable making this public).</li>' +
 		        '<li><strong>Colors</strong> &mdash; choose your nameplate colors, gradient, pride flag, and heraldry overlay strength.</li>' +
 		        '<li><strong>Name</strong> &mdash; build your display name, add a pronunciation guide, pick a name font, and set persona display privacy.</li>' +
 		        '<li><strong>Photo Focus</strong> &mdash; pick the part of your photo that shows in your thumbnail.</li>' +
@@ -884,33 +945,58 @@ var ORKDOC_DATA = {
 		        '<h3>Titles Tab</h3>' +
 		        '<p>Shows titles (like Lord, Lady, Baronet, etc.) and officer roles (like Monarch, Regent, Prime Minister). Titles include the date awarded and who bestowed the title. Officer roles show the position held, the park or kingdom, and the term dates.</p>' +
 		        '<h3>Attendance Tab</h3>' +
-		        '<p>Your complete attendance history at park days and events. Each row shows the <strong>Date</strong>, <strong>Park</strong>, <strong>Event</strong> (if applicable), <strong>Class</strong> you played, and the number of <strong>Credits</strong> earned. Click column headers to sort by any field.</p>' +
+		        '<p>Your complete attendance history at park days and events. Each row shows the <strong>Date</strong>, <strong>Park</strong>, <strong>Event</strong> (if applicable), <strong>Class</strong> you played, and the number of <strong>Credits</strong> earned. Click column headers to sort by any field. Sign-ins recorded as online show a small wifi icon (hover over it to see &ldquo;Signed in online&rdquo;), and the CSV export includes an <strong>Online</strong> column.</p>' +
 		        '<h3>Recommendations Tab</h3>' +
 		        '<p>Shows all open award recommendations for this player &mdash; awards that someone has suggested the player should receive. Each recommendation shows the <strong>Award</strong>, suggested <strong>Rank</strong>, the <strong>Recommender</strong>, and any notes they included. Officers can delete recommendations from this tab.</p>' +
 		        '<h3>Notes Tab</h3>' +
 		        '<p>Private notes attached to this player\'s record, typically used by officers for administrative purposes.</p>' +
 		        '<h3>Class Levels Tab</h3>' +
-		        '<p>Displays your level in each Amtgard class, calculated from attendance credits. The table shows the class name, total credits earned, reconciled credits (imported from older records), and your computed level (1 through 6). Classes where you have earned the Paragon award are specially marked.</p>'
+		        '<p>Displays your level in each Amtgard class, calculated from attendance credits. The table shows the class name, total credits earned, reconciled credits (imported from older records), and your computed level (1 through 6). Classes where you have earned the Paragon award are specially marked.</p>' +
+		        '<p>A badge next to the class name shows where you stand:</p>' +
+		        '<ul>' +
+		        '<li><strong>Soon to Level!</strong> &mdash; You are within two credits of your next level in that class</li>' +
+		        '<li><strong>Leveled Up!</strong> &mdash; You have just reached a new level</li>' +
+		        '<li><strong>Level 6</strong> &mdash; You have reached the highest level in that class</li>' +
+		        '</ul>' +
+		        '<blockquote><strong>Tip:</strong> Every tab\'s table can be sorted, searched, paged, and exported to CSV. See <strong>Working with Tables</strong> in Getting Started.</blockquote>'
 		    },
 		    {
 		      id: 'heraldry',
 		      title: 'Heraldry & Images',
 		      body: '<h2>Heraldry &amp; Images</h2>' +
-		        '<p>Your player profile has two images: a <strong>player photo</strong> and a <strong>heraldry</strong> image. Understanding the difference helps you set up your profile.</p>' +
+		        '<p>Your player profile can show three images: a <strong>player photo</strong>, a <strong>heraldry</strong> image, and an optional <strong>hero banner</strong>. Understanding the difference helps you set up your profile.</p>' +
 		        '<h3>Player Photo</h3>' +
 		        '<p>Your player photo is the circular image that appears in the top-left of your profile hero. This is typically a photo of you (in or out of costume). It appears next to your persona name throughout the ORK.</p>' +
 		        '<h3>Heraldry</h3>' +
-		        '<p>Heraldry is your character\'s coat of arms or personal device &mdash; an image that represents your Amtgard persona. Your heraldry appears as the background of your profile hero section and in the <strong>Heraldry</strong> card in the sidebar.</p>' +
+		        '<p>Heraldry is your character\'s coat of arms or personal device &mdash; an image that represents your Amtgard persona. Your heraldry appears in the <strong>Heraldry</strong> card in the sidebar, and as the background of your profile hero section unless you add a hero banner.</p>' +
 		        '<h3>Uploading Images</h3>' +
-		        '<p>To upload or change either image:</p>' +
+		        '<p>To upload or change your photo or heraldry:</p>' +
 		        '<ol>' +
 		        '<li>Hover over the image and click the <strong>camera icon</strong> that appears</li>' +
 		        '<li>Choose a file &mdash; accepted formats are <strong>JPEG</strong>, <strong>PNG</strong>, or <strong>GIF</strong></li>' +
-		        '<li>Maximum file size is <strong>340 KB</strong> (larger images are automatically resized to fit)</li>' +
+		        '<li>Maximum file size is <strong>1 MB</strong> (larger images are automatically resized to fit)</li>' +
 		        '<li>Use the crop tool to frame the image, then click <strong>Upload</strong></li>' +
 		        '</ol>' +
 		        '<p>You can also remove an existing image by clicking the <strong>Remove Image</strong> button in the upload modal.</p>' +
-		        '<blockquote><strong>Tip:</strong> You can only edit images on your own profile. Officers with edit permissions for your park can also update your images.</blockquote>'
+		        '<h3>Custom Hero Banners</h3>' +
+		        '<p>A hero banner is a wide image that stretches across the top of a profile, behind the name. Banners are available on <strong>Player</strong>, <strong>Park</strong>, <strong>Kingdom</strong>, and <strong>Unit</strong> (company and household) profiles. When a banner is set, it replaces the heraldry background in the hero.</p>' +
+		        '<p>To add one, click <strong>Add Banner Image</strong> in the profile hero (it reads <strong>Update Banner Image</strong> once a banner exists). In the window that opens:</p>' +
+		        '<ol>' +
+		        '<li>Read the sizing guide. The recommended size is <strong>1800 &times; 240 pixels</strong> (a 7.5:1 ratio). Click <strong>Download blank template</strong> to get a PNG at exactly that size to design on.</li>' +
+		        '<li>Choose your display settings (see below).</li>' +
+		        '<li>Click to choose a banner image &mdash; <strong>JPG</strong> or <strong>PNG</strong>, maximum <strong>1 MB</strong> (larger images are automatically resized).</li>' +
+		        '<li>Drag the image to frame it. Translucent shapes show where the logo, name, badges, and breadcrumb will sit, and dashed lines mark the middle band that phones show.</li>' +
+		        '<li>Click <strong>Use This View</strong> to save, or <strong>Back</strong> to pick a different image.</li>' +
+		        '</ol>' +
+		        '<h3>Safe Zones</h3>' +
+		        '<p>The left side and bottom edge of the banner are covered by the logo, title, badges, and breadcrumb, so keep important art toward the <strong>right side</strong>. On phones the banner is cropped to roughly the <strong>middle third</strong>, so keep your main subject centered if you want it to show on mobile.</p>' +
+		        '<h3>Banner Display Settings</h3>' +
+		        '<ul>' +
+		        '<li><strong>Show Persona Avatar on Left</strong> (players), <strong>Show Park Heraldry on Left</strong>, <strong>Show Kingdom Heraldry on Left</strong>, or <strong>Show Unit Heraldry on Left</strong> &mdash; When off, the logo or photo is hidden and the name moves left, so more of the banner shows.</li>' +
+		        '<li><strong>Apply Vignette Effect</strong> &mdash; Adds a soft blur and darkening over the covered areas so the text on top stays readable.</li>' +
+		        '</ul>' +
+		        '<p>Once a banner is uploaded, the same window also offers <strong>Adjust Image Framing</strong> to reposition it, <strong>Save settings only</strong> to change the toggles without uploading again, and <strong>Remove Banner</strong>.</p>' +
+		        '<blockquote><strong>Tip:</strong> You can only edit images on your own profile. Officers with edit permissions for your park can also update your images. Park, kingdom, and unit banners are managed by the officers or managers who can edit that profile.</blockquote>'
 		    },
 		    {
 		      id: 'waivers-dues',
@@ -939,7 +1025,7 @@ var ORKDOC_DATA = {
 		        '<li><strong>Reeve Qualified</strong> &mdash; Indicates you have passed the rules test and can referee games</li>' +
 		        '<li><strong>Corpora Qualified</strong> &mdash; Indicates you have passed the organizational rules test</li>' +
 		        '</ul>' +
-		        '<p>Each qualification shows whether it is active and its expiration date. These are managed by officers.</p>' +
+		        '<p>Each qualification shows whether it is active and its expiration date. Officers can set them by hand, and if your kingdom runs its tests in the ORK, a <strong>Take Tests</strong> button on the card lets you take the Reeve&rsquo;s Test or Corpora Test yourself; a pass updates the card automatically. See the <strong>Qualification Tests</strong> section for details.</p>' +
 		        '<blockquote><strong>Tip:</strong> If your My Amtgard dashboard shows an alert about lapsed dues or a missing waiver, reach out to your park officers to get current.</blockquote>'
 		    }
 		  ]
@@ -996,6 +1082,7 @@ var ORKDOC_DATA = {
 		              '<li><strong>Park Day</strong> — a standard meeting day for all activities</li>' +
 		              '<li><strong>Fighter Practice</strong> — focused on combat and sparring</li>' +
 		              '<li><strong>A&amp;S Day</strong> — focused on Arts and Sciences (crafting, garb-making, etc.)</li>' +
+		              '<li><strong>Other</strong> — any other kind of regular meeting</li>' +
 		            '</ul>' +
 		          '</li>' +
 		          '<li><strong>Location</strong> — the street address where the park meets</li>' +
@@ -1007,11 +1094,15 @@ var ORKDOC_DATA = {
 		        '<p>Park days can recur on different schedules:</p>' +
 		        '<ul>' +
 		          '<li><strong>Weekly</strong> — meets the same day every week (e.g. "Every Saturday")</li>' +
-		          '<li><strong>Week-of-Month</strong> — meets on a specific weekday of the month (e.g. "Every 3rd Tuesday")</li>' +
+		          '<li><strong>Every X Weeks</strong> — meets every 2, 3, or 4 weeks (e.g. "Every other Sunday" or "Every 3 weeks on Thursdays"). The <strong>Start Date</strong> of the first meeting sets the cadence.</li>' +
+		          '<li><strong>Week of Month</strong> — meets on a specific weekday of the month (e.g. "Every 3rd Tuesday")</li>' +
 		          '<li><strong>Monthly</strong> — meets on a specific date each month (e.g. "Monthly on the 15th")</li>' +
 		        '</ul>' +
+		        '<p>The calendar, the weather page\'s list of parks playing today, and park lists all follow every recurrence type, including every-X-weeks.</p>' +
 		        '<h3>Calendar View</h3>' +
 		        '<p>Park days also appear on the <strong>Events</strong> tab\'s calendar view as green entries, so you can see exactly when the next meeting falls on the calendar alongside other events.</p>' +
+		        '<h3>The Park Events Tab</h3>' +
+		        '<p>The park\'s <strong>Events</strong> tab has the same tools as the kingdom calendar: List, Calendar, and Map views; <strong>Show</strong> filters that include <strong>Calendar Items</strong>; RSVP buttons in the list; and a quick-look popup when you click an event on the calendar. Park officers can click <strong>Add Event</strong> to create an Amtgard Event or a Calendar Item for the park, including officer-only and locals-only items. See "Kingdom Events &amp; Calendar" for how Calendar Items work.</p>' +
 		        '<blockquote><strong>Tip:</strong> If a park day has an alternate location that differs from the park\'s main address, the card will show that specific address with its own map link.</blockquote>'
 		    },
 		    {
@@ -1114,6 +1205,8 @@ var ORKDOC_DATA = {
 		        '<h3>Viewing Entered Attendance</h3>' +
 		        '<p>As you add players, they appear in the <strong>Attendance</strong> section at the bottom of the modal with a running count. If you make a mistake, you can remove an entry by clicking the delete button on that row.</p>' +
 		        '<p>When you\'re finished, click <strong>Done</strong> to close the modal.</p>' +
+		        '<h3>Letting Players Sign Themselves In</h3>' +
+		        '<p>Park admins also see a <strong>Sign-in Link</strong> tab in the attendance modal. Set a <strong>Duration (hrs)</strong> and the <strong>Credits</strong>, click <strong>Generate</strong>, and show the QR code: players scan it, log in, and pick their class. Brand-new players can use the <strong>Self Registration</strong> QR code in the Add Player window instead. See "Event Sign-In Links &amp; QR Codes" for details.</p>' +
 		        '<h3>Reports Tab</h3>' +
 		        '<p>The park\'s <strong>Reports</strong> tab provides links to detailed attendance reports covering various time periods (past week, past month, past 6 months, past year, or all time). Additional reports include event attendance, player rosters, and more. Some reports require you to be logged in.</p>' +
 		        '<blockquote><strong>Tip:</strong> Always double-check the date at the top of the attendance modal before entering records, especially if you\'re entering attendance after the fact.</blockquote>'
@@ -1190,16 +1283,22 @@ var ORKDOC_DATA = {
 		      body: '<h2>Kingdom Events &amp; Calendar</h2>' +
 		        '<p>The <strong>Events</strong> tab shows all upcoming events across the kingdom, including both kingdom-level events and park-level events.</p>' +
 		        '<h3>Views</h3>' +
-		        '<p>You can switch between two views using the toolbar buttons:</p>' +
+		        '<p>You can switch between three views using the toolbar buttons:</p>' +
 		        '<ul>' +
-		          '<li><strong>List view</strong> (default) — a sortable table showing the next date, event name, host park, and RSVP counts (Going and Interested). Click any row to visit the event detail page.</li>' +
-		          '<li><strong>Calendar view</strong> — a monthly calendar with color-coded entries. Blue entries are regular events; green entries are park days.</li>' +
+		          '<li><strong>List view</strong> (default) — a sortable table showing the next date, event name, host park, and RSVP counts (Going and Interested). You can RSVP right from the list. Click any row to visit the event detail page.</li>' +
+		          '<li><strong>Calendar view</strong> — a monthly calendar with color-coded entries. Blue entries are regular events; green entries are park days; Calendar Items use the color chosen for them.</li>' +
+		          '<li><strong>Map view</strong> — a map with a pin for each upcoming event that has a location. Calendar Items and park days are not mapped, and a note under the map says how many events have no location.</li>' +
 		        '</ul>' +
+		        '<h3>Quick-Look Popup</h3>' +
+		        '<p>Click an event on the calendar to open a quick-look popup without leaving the page. It shows the event\'s heraldry, dates, time, host park, and description, with RSVP buttons. Click <strong>See Full Details</strong> to open the event page, or <strong>Close</strong> to keep browsing.</p>' +
+		        '<h3>Royal Attendance</h3>' +
+		        '<p>A crown icon next to an event means the Kingdom Monarch or Regent has RSVP\'d &mdash; hover it to see <strong>Kingdom Monarch in Attendance</strong> or <strong>Kingdom Regent in Attendance</strong>.</p>' +
 		        '<h3>Filters</h3>' +
 		        '<p>Use the <strong>Show</strong> filter buttons to control which events appear:</p>' +
 		        '<ul>' +
 		          '<li><strong>Kingdom Events</strong> — events hosted by the kingdom itself (enabled by default)</li>' +
 		          '<li><strong>Park Events</strong> — events hosted by individual parks (enabled by default)</li>' +
+		          '<li><strong>Calendar Items</strong> — lightweight calendar entries (enabled by default)</li>' +
 		          '<li><strong>Park Days</strong> — recurring park meetings (hidden by default; click to show)</li>' +
 		        '</ul>' +
 		        '<p>Multiple filters can be active at the same time. Toggle each one on or off independently.</p>' +
@@ -1211,8 +1310,16 @@ var ORKDOC_DATA = {
 		          '<li><strong>webcal:// link</strong> — for apps that support the webcal protocol (such as Apple Calendar), click to add the feed directly</li>' +
 		        '</ul>' +
 		        '<blockquote><strong>Tip:</strong> When you subscribe to the calendar feed, new events will automatically appear in your personal calendar app as they are added to the ORK.</blockquote>' +
+		        '<h3>Calendar Items</h3>' +
+		        '<p>Not everything on the calendar needs a full event page. A <strong>Calendar Item</strong> is a lightweight entry &mdash; a reminder, a deadline, an officer meeting, or a date to save. Items show a <strong>Calendar Item</strong> pill in the list, and clicking one opens its details. Calendar Items do <strong>not</strong> support RSVPs, sign-ins, schedules, attendance, heraldry, pricing, or event authorization lists; use an Amtgard Event for those.</p>' +
+		        '<p>To add one, click <strong>Add Event</strong> and choose <strong>Calendar Item</strong>. Give it a <strong>Name</strong>, a <strong>Start</strong> and <strong>End</strong> (or tick <strong>All day</strong>), an optional <strong>Description</strong>, and a <strong>Color</strong>. From a kingdom, leave <strong>Host Park</strong> blank to make it a kingdom-wide item. Two options limit who sees it:</p>' +
+		        '<ul>' +
+		          '<li><strong>Only Display to Officers</strong> &mdash; visible only to ORK admins and people serving as Monarch, Regent, Prime Minister, or Champion of this kingdom or park. Marked with a shield icon.</li>' +
+		          '<li><strong>Only Display to Local Park/Kingdom Players</strong> &mdash; visible only to ORK admins and logged-in players whose home park (or kingdom, for kingdom-level items) matches. Marked with a map-pin icon.</li>' +
+		        '</ul>' +
+		        '<p>When you change a Calendar Item\'s start date, its end date moves by the same amount, so the item keeps its length.</p>' +
 		        '<h3>Creating Events</h3>' +
-		        '<p>Kingdom admins will see an <strong>Add Event</strong> button in the toolbar to create new kingdom-level events.</p>'
+		        '<p>Kingdom admins will see an <strong>Add Event</strong> button in the toolbar to create new kingdom-level events, park events (by choosing a Host Park), or Calendar Items. See "Creating Events" for the details.</p>'
 		    },
 		    {
 		      id: 'kingdom-admin',
@@ -1223,10 +1330,22 @@ var ORKDOC_DATA = {
 		        '<h3>Admin Buttons</h3>' +
 		        '<p>Kingdom admins will see these buttons in the hero header:</p>' +
 		        '<ul>' +
-		          '<li><strong>Enter Attendance</strong> — links to the kingdom-level attendance entry page</li>' +
 		          '<li><strong>Enter Awards</strong> — opens a modal to grant awards or officer titles to players in the kingdom</li>' +
-		          '<li><strong>Admin</strong> — opens the kingdom admin modal with management links</li>' +
+		          '<li><strong>Bonus Credits</strong> — shown to officers who may grant bonus credits</li>' +
+		          '<li><strong>Admin</strong> — opens the <strong>Kingdom Administration</strong> modal</li>' +
 		        '</ul>' +
+		        '<h3>The Kingdom Administration Modal</h3>' +
+		        '<p>The modal is divided into panels you expand one at a time:</p>' +
+		        '<ul>' +
+		          '<li><strong>Kingdom Details</strong> — the kingdom\'s name, abbreviation, description, and website URL</li>' +
+		          '<li><strong>Configuration</strong> — kingdom settings such as attendance minimums, <strong>Award Recommendations Visibility</strong>, and (for kingdoms with principalities) <strong>Include Principality in Statistics</strong>; press <strong>Save Configuration</strong> when done</li>' +
+		          '<li><strong>Park Titles</strong> — the park titles your kingdom uses and the minimum attendance for each</li>' +
+		          '<li><strong>Awards</strong> — your kingdom\'s award list</li>' +
+		          '<li><strong>Edit Parks</strong> — each park\'s name, title, and abbreviation</li>' +
+		          '<li><strong>Operations</strong> — <strong>Reset Waivers</strong> and the kingdom\'s <strong>Active Status</strong></li>' +
+		        '</ul>' +
+		        '<h3>Include Principality in Statistics</h3>' +
+		        '<p>This setting appears only for kingdoms that have principalities. When it is on, the kingdom\'s statistics, graphs, and reports include the relevant figures from its principalities, such as attendance and player counts. Each principality\'s parks are still listed in their own sections, so nothing is counted twice.</p>' +
 		        '<h3>Admin Tasks Tab</h3>' +
 		        '<p>The <strong>Admin Tasks</strong> tab provides quick access to common administrative actions, organized into groups:</p>' +
 		        '<ul>' +
@@ -1240,12 +1359,14 @@ var ORKDOC_DATA = {
 		          '</li>' +
 		          '<li><strong>Kingdom</strong>' +
 		            '<ul>' +
-		              '<li><strong>Admin Panel</strong> — full kingdom administration page for editing details, configuration, awards setup, and park titles</li>' +
 		              '<li><strong>Roles &amp; Permissions</strong> — manage who has admin access to the kingdom</li>' +
 		              '<li><strong>Claim Park</strong> — adopt an unaffiliated park into the kingdom</li>' +
 		            '</ul>' +
 		          '</li>' +
 		        '</ul>' +
+		        '<p>Depending on your permissions, the tab can also include <strong>Surveys</strong>, <strong>Scrolls</strong>, and <strong>Tests</strong> groups and a collapsible <strong>Court Planner</strong> section. Kingdom details, configuration, awards, and park titles are edited from the <strong>Admin</strong> button&rsquo;s Kingdom Administration modal.</p>' +
+		        '<h3>Who Can Move Players</h3>' +
+		        '<p>Moving a player is a <strong>Create</strong>-level power. You can move a player if you hold Create authority over either the park they are leaving or the park they are joining &mdash; directly, or through Create authority over that park\'s kingdom. The move carries the player\'s kingdom with it, so a receiving park\'s Prime Minister can transfer in a player from another kingdom. Edit-level authority is not enough, and the <strong>Move Player</strong> button on a player\'s profile only appears for officers who can actually make the move. Every move is recorded in the Audit Log.</p>' +
 		        '<h3>Managing Parks</h3>' +
 		        '<p>On the <strong>Parks</strong> tab, kingdom admins will see:</p>' +
 		        '<ul>' +
@@ -1253,16 +1374,9 @@ var ORKDOC_DATA = {
 		          '<li>A <strong>pencil icon</strong> on each park row (in list view) to edit that park\'s details</li>' +
 		        '</ul>' +
 		        '<h3>Managing Officers</h3>' +
-		        '<p>Click the <strong>pencil icon</strong> next to Officers in the sidebar to assign or vacate kingdom officer positions.</p>' +
+		        '<p>Click the <strong>pencil icon</strong> next to Officers in the sidebar to assign or vacate kingdom officer positions. A kingdom\'s officer must be a member of the kingdom <em>or one of its principalities</em> &mdash; the player search in this dialog covers both, and shows each player\'s kingdom and park abbreviations. Members of the parent kingdom cannot be seated in a principality\'s offices, and players from unrelated kingdoms are refused.</p>' +
 		        '<h3>Reports Tab</h3>' +
-		        '<p>The <strong>Reports</strong> tab offers an extensive library of kingdom-wide reports, organized into categories:</p>' +
-		        '<ul>' +
-		          '<li><strong>Players</strong> — rosters, active players, dues, waivers, reeve/corpora qualified, officer directory</li>' +
-		          '<li><strong>Awards</strong> — recommendations, knights and masters, class masters, guilds, beltline explorer, custom awards</li>' +
-		          '<li><strong>Attendance</strong> — reports covering various time periods, event attendance, park attendance explorer, new player tracking</li>' +
-		          '<li><strong>Other</strong> — heraldry galleries and park distance matrix</li>' +
-		          '<li><strong>Find</strong> — search tools for players, companies, households, events, and units</li>' +
-		        '</ul>' +
+		        '<p>The <strong>Reports</strong> tab offers an extensive library of kingdom-wide reports in five groups &mdash; <strong>Players</strong>, <strong>Awards</strong>, <strong>Attendance</strong>, <strong>Other</strong>, and <strong>Find</strong>. See the Reports Overview article for the full list. The <strong>All Time</strong> attendance report asks you to confirm before it starts, because it can take up to a minute to build.</p>' +
 		        '<blockquote><strong>Note:</strong> Some reports are only available to logged-in users. If you see a message about logging in, sign in to your ORK account to access the full report library.</blockquote>'
 		    },
 		    {
@@ -1281,12 +1395,18 @@ var ORKDOC_DATA = {
 		        '</ul>' +
 		        '<h3>Identifying Principalities</h3>' +
 		        '<p>On a kingdom or principality profile page, you can tell whether you\'re looking at a kingdom or principality by the <strong>entity type badge</strong> in the hero header. It will read either "Kingdom" or "Principality."</p>' +
-		        '<h3>Principalities Tab</h3>' +
-		        '<p>If a kingdom contains principalities, a <strong>Principalities</strong> tab will appear on the kingdom profile page. This tab lists all principalities with their heraldry and name. Click on any principality to visit its profile.</p>' +
-		        '<p>A principality\'s profile page looks and works the same as a kingdom profile — with parks, events, a map, players, and reports — but scoped to the parks within that principality.</p>' +
+		        '<h3>Principalities on the Parks Tab</h3>' +
+		        '<p>Principalities no longer have a tab of their own. If a kingdom contains principalities, they appear on the kingdom\'s <strong>Parks</strong> tab, below the kingdom\'s own parks. Each principality is shown with its heraldry and name (click it to visit the principality\'s profile), followed by its parks &mdash; as tiles in tile view, or as a separate table with its own totals in list view.</p>' +
+		        '<p>On the kingdom <strong>Map</strong>, principality parks use a different pin color from the kingdom\'s own parks, with a legend telling them apart, and the map sidebar shows which principality a park belongs to.</p>' +
+		        '<p>A principality\'s profile page looks and works the same as a kingdom profile — with parks, events, a map, players, and reports — but scoped to the parks within that principality. A link to its parent kingdom appears above the principality\'s name in the hero header.</p>' +
+		        '<h3>Principality Members and Kingdom Offices</h3>' +
+		        '<p>Because a principality is part of its kingdom, its members may hold the parent kingdom\'s officer seats. When a kingdom officer assigns an office, the player search includes members of the kingdom\'s principalities. This does not work the other way: a member of the parent kingdom cannot be seated in one of its principality\'s offices.</p>' +
+		        '<h3>Principalities in Kingdom Statistics</h3>' +
+		        '<p>A kingdom with principalities can choose whether its statistics include them. When the kingdom\'s <strong>Include Principality in Statistics</strong> setting is on, kingdom-level statistics, graphs, and reports fold in the principalities\' figures, such as attendance and player counts. When it is off, the kingdom\'s figures cover only its own parks.</p>' +
 		        '<h3>How Principalities Are Created</h3>' +
 		        '<p>Principalities are set up by ORK administrators and cannot be created by kingdom or park officers directly. If your kingdom is forming a new principality, contact your kingdom\'s Monarch or the ORK administrators for assistance.</p>' +
-		        '<blockquote><strong>Note:</strong> The Principalities tab only appears on kingdom profiles that actually have principalities. If you don\'t see this tab, it means the kingdom has no principalities.</blockquote>'
+		        '<p>ORK administrators also see a <strong>Principality Status</strong> panel in a principality\'s Kingdom Administration modal, where they can <strong>Change Sponsor Kingdom</strong> or <strong>Convert to Kingdom</strong>.</p>' +
+		        '<blockquote><strong>Note:</strong> Principality sections only appear on the Parks tab of kingdoms that actually have principalities. If you don\'t see any, the kingdom has no principalities.</blockquote>'
 		    }
 		  ]
 		},
@@ -1333,8 +1453,13 @@ var ORKDOC_DATA = {
 		        '<p>Titles reflect nobility and special status. They include ranks of the peerage such as Lord/Lady, Baron/Baroness, Duke/Duchess, and the Knighthoods above. Titles are displayed prominently on a player\'s profile.</p>' +
 		        '<h3>Kingdom &amp; Park Awards</h3>' +
 		        '<p>Many Amtgard kingdoms and parks have their own awards and orders that they grant based on kingdom traditions or governing documents. For example, the <strong>Order of the Mask</strong> is given for excellence in roleplaying while the <strong>Order of the Flame</strong> is given out to groups in recognition of collective service. Check with your kingdom\'s governing documents (such as the Corpora) to learn more about what awards are available in your area.</p>' +
+		        '<p>Some kingdoms have <strong>ladder awards of their own</strong> &mdash; ranked orders that exist only in that kingdom. The ORK treats these exactly like the standard ladders: they have ranks, show the ranks a player already holds when you recommend or give them, and appear on the Ladder Award Grid. Where two kingdoms record the same ladder under different names, such as a principality and its parent kingdom, the grid shows them together.</p>' +
 		        '<h3>Officer Role Awards &amp; Custom Awards</h3>' +
 		        '<p>When a player holds an official position (such as Champion, Prime Minister, or Sheriff), that role is recorded as an award for historical tracking. Officers do not have ranks. Kingdoms and parks can also create <strong>custom awards</strong> for one-time or unique recognitions outside the standard categories.</p>' +
+		        '<h3>Legends (In Memoriam)</h3>' +
+		        '<p>When a member of our community passes away, a kingdom officer can mark them as a <strong>Legend</strong> using the <strong>Legend Status</strong> card on their profile. Their profile becomes a memorial: an <strong>In Memoriam</strong> card shows the year they passed, their photo is softened to sepia, and by default a <strong>Memory Wall</strong> lets friends, family and fellow players leave a few words in remembrance.</p>' +
+		        '<p>A Legend\'s awards, titles, attendance and history stay exactly as they earned them. They can still be recommended for a posthumous award, and they stay on award and title lists with a Legend marker. They no longer appear in attendance searches or current-player lists, and their login is closed. Each kingdom\'s <strong>Hall of Legends</strong> is linked from the ORK home page and the kingdom\'s reports.</p>' +
+		        '<blockquote><strong>Note:</strong> Legend status is only for a player who has passed away in real life &mdash; not for a retired persona or a character. Kingdom officers and ORK admins can remove it with <strong>Remove Legend Status</strong> if it was set in error.</blockquote>' +
 		        '<blockquote><strong>Tip:</strong> The rank number on a ladder award indicates progression. A player with Order of the Rose 5 has been recognized five times for service &mdash; a significant achievement. Reaching the tenth rank is the gateway to Masterhood eligibility.</blockquote>'
 		    },
 		    {
@@ -1351,6 +1476,10 @@ var ORKDOC_DATA = {
 		        '<li><strong>Given By</strong> &mdash; the officer or monarch who bestowed it</li>' +
 		        '</ul>' +
 		        '<p>You can sort the table by clicking any column header, and the list is paginated if there are many awards.</p>' +
+		        '<h3>Award Details</h3>' +
+		        '<p>Click the info button (<strong>Award details</strong>) on any award to see more about it: the court it was given at, who conferred it, who made its scroll and regalia, whether its scroll has been printed with the Scrollery, and the recommendations behind it that you are allowed to see.</p>' +
+		        '<h3>Printing Your Scrolls</h3>' +
+		        '<p>On your own profile, the Awards tab has a <strong>Print My Scrolls</strong> button for printing certificates of the awards on your record. See <strong>Print My Scrolls</strong> in the Scrolls section of this help.</p>' +
 		        '<h3>Titles Tab</h3>' +
 		        '<p>Title-type awards (such as Lord, Baroness, Duke, or Knight) and Masterhoods (such as Warlord or Battlemaster) appear under a separate <strong>Titles</strong> tab. This gives a quick view of a player\'s peerage and noble standing.</p>' +
 		        '<h3>Class Levels</h3>' +
@@ -1375,17 +1504,26 @@ var ORKDOC_DATA = {
 		        '<li><strong>Date</strong> &mdash; The date the award was given. Uses a date picker.</li>' +
 		        '<li><strong>Given To</strong> &mdash; Start typing a player\'s persona name and select from the search results.</li>' +
 		        '<li><strong>Given By</strong> &mdash; The officer bestowing the award. Click into the field to see your kingdom and park Monarchs and Regents pre-loaded for quick selection, or type to search for another player.</li>' +
-		        '<li><strong>Given At</strong> &mdash; Optionally search for the event or location where the award was given.</li>' +
-		        '<li><strong>Given For</strong> &mdash; An optional note describing why the award was given.</li>' +
+		        '<li><strong>Given At</strong> &mdash; Search for the event or location where the award was given.</li>' +
+		        '<li><strong>Note</strong> &mdash; An optional note describing what the award was given for.</li>' +
 		        '</ol>' +
 		        '<h3>Required Fields</h3>' +
-		        '<p>Three fields are required to submit an award:</p>' +
+		        '<p>These fields are required to submit an award:</p>' +
 		        '<ul>' +
 		        '<li>The <strong>Award</strong> selection</li>' +
 		        '<li>The <strong>Given To</strong> recipient</li>' +
+		        '<li>The <strong>Date</strong></li>' +
 		        '<li>The <strong>Given By</strong> officer</li>' +
+		        '<li>The <strong>Given At</strong> location</li>' +
 		        '</ul>' +
-		        '<p>After a successful submission, you will see a confirmation message and the form will reset for the next entry.</p>' +
+		        '<p>After a successful submission, you will see a confirmation message and the form will reset for the next entry. If the award is one the Scrollery can print, a print button appears in the window\'s footer so you can print its scroll right away.</p>' +
+		        '<h3>Public Comments &amp; Internal Notes</h3>' +
+		        '<p>Awards given through the <strong>Court Planner</strong> carry two kinds of text, kept visibly apart so private notes are never published by mistake:</p>' +
+		        '<ul>' +
+		        '<li><strong>Public Comment</strong> (green box, megaphone icon) &mdash; the citation, published on the public Court Report.</li>' +
+		        '<li><strong>Internal Notes</strong> (yellow box, eye-slash icon) &mdash; private notes for the monarchy, never published.</li>' +
+		        '</ul>' +
+		        '<p>Once the court is complete, officers who could manage that court can still find its internal note in the award\'s <strong>Award details</strong> on the player\'s profile, under <strong>Officer Only</strong> (&ldquo;Internal Notes from Court Plan&rdquo;). The recipient never sees it. A <strong>Monarchy Only</strong> recommendation\'s reason is never printed or published.</p>' +
 		        '<blockquote><strong>Note:</strong> You must be logged in and have officer-level authority for the relevant kingdom or park to give awards.</blockquote>' +
 		        '<h3>Revoking &amp; Reactivating</h3>' +
 		        '<p>Officers can revoke an award or title that was granted in error using the revoke (ban) button on the entry. Revoked entries don\'t disappear &mdash; they move into a <strong>Revoked Awards</strong> or <strong>Revoked Titles</strong> section on the player\'s profile, where you can see when each was revoked and by whom.</p>' +
@@ -1406,13 +1544,16 @@ var ORKDOC_DATA = {
 		        '<li><strong>Award</strong> &mdash; Select the award you are recommending from the dropdown (required). A short description of the selected award appears below it.</li>' +
 		        '<li><strong>Rank</strong> &mdash; For ladder awards, pick the rank you are recommending. Ranks already earned are shown in green, and you may suggest a rank higher than their next one if you believe they have achieved it.</li>' +
 		        '<li><strong>Reason</strong> &mdash; A written explanation of why this player deserves the award. Be specific about their contributions.</li>' +
+		        '<li><strong>Submit Anonymously</strong> &mdash; Optional. Tick it to keep your name off the recommendation.</li>' +
+		        '<li><strong>Monarchy Only</strong> &mdash; Shown only to officers who may use it. Only officers will see the recommendation; the player will not, and its reason is never printed or published.</li>' +
 		        '</ul></li>' +
 		        '<li>Click <strong>Submit Recommendation</strong>.</li>' +
 		        '</ol>' +
+		        '<p>When an award you recommended or seconded is granted, a notice appears in the <strong>Notifications</strong> card on your own profile.</p>' +
 		        '<p>The form checks your selection against what the player has already earned. If you recommend a rank or peerage they already hold, you\'ll see a gentle warning so you can adjust before submitting.</p>' +
 		        '<h3>Viewing Recommendations</h3>' +
 		        '<p>Recommendations appear on the player\'s profile under the <strong>Recommendations</strong> tab. The tab shows a count of open recommendations. Each entry displays the award name, recommended rank, date, who recommended it, and the reason given.</p>' +
-		        '<p>Whether all players can see recommendations or only officers depends on your kingdom\'s configuration settings. You can always see your own recommendations, even if public visibility is turned off.</p>' +
+		        '<p>Recommendations are for logged-in players only. Visitors who are not logged in see &ldquo;Log in to see recommendations.&rdquo; on profiles and on kingdom and park Recommendations tabs. Once you are logged in, whether you can see everyone\'s recommendations or only your own depends on your kingdom\'s visibility setting &mdash; you can always see your own.</p>' +
 		        '<h3>Seconding a Recommendation</h3>' +
 		        '<p>If you agree with someone else\'s recommendation, you can <strong>second</strong> it &mdash; an endorsement that tells the awarding officer the community is behind it. Seconds work the same way on a player\'s profile and on the Kingdom and Park recommendation lists, and they update right on the page without a reload.</p>' +
 		        '<ol>' +
@@ -1430,10 +1571,11 @@ var ORKDOC_DATA = {
 		        '<h3>Acting on Recommendations (Officers)</h3>' +
 		        '<p>Kingdom and park officers with the appropriate authority see additional actions next to each recommendation:</p>' +
 		        '<ul>' +
-		        '<li><strong>Grant</strong> &mdash; Approve the recommendation and create the actual award record for the player.</li>' +
+		        '<li><strong>Grant</strong> &mdash; Approve the recommendation and create the actual award record for the player. A granted recommendation is recorded as granted (not dismissed), links to its award, and cannot be granted twice.</li>' +
 		        '<li><strong>Delete</strong> &mdash; Remove the recommendation if it is not appropriate or has already been addressed.</li>' +
 		        '</ul>' +
 		        '<p>The original recommender and the player being recommended can also delete a recommendation.</p>' +
+		        '<p>To work the whole queue at once &mdash; grant, add to a court, pass down to a park, snooze until the next monarchy, or dismiss &mdash; click <strong>Manage Recs</strong> on the kingdom or park Recommendations tab. See <strong>Recommendations Manager</strong> in this section. Officers see a <strong>snoozed</strong> marker on recommendations set aside until the next monarchy; other players see those as ordinary rows. On a park page, recommendations the kingdom has passed down appear under <strong>Delegated by the Kingdom</strong>.</p>' +
 		        '<h3>Deleted Recommendations</h3>' +
 		        '<p>On the Kingdom and Park recommendation lists, officers will find a <strong>Show Deleted Recommendations</strong> panel below the main list. Expanding it reveals recommendations that were removed, including when each was deleted and by whom, and you can search the list by player, award, notes, or actor. If something was deleted in error, use <strong>Restore</strong> to return it to the active list.</p>' +
 		        '<blockquote><strong>Tip:</strong> When writing a recommendation reason &mdash; or a supporting note when you second one &mdash; include specific examples such as events attended, projects completed, or contributions made. This helps officers make informed decisions.</blockquote>'
@@ -1457,6 +1599,187 @@ var ORKDOC_DATA = {
 		        '<h3>Turning a Custom Award into a Custom Title</h3>' +
 		        '<p>Officers can reconcile an existing entry when editing it. In the edit-award window, a <strong>Type</strong> choice lets you switch a custom entry between <strong>Custom Award</strong> and <strong>Custom Title</strong>. Choosing Custom Title reveals the <strong>Alias of</strong> dropdown so you can link it to a standard peerage or award at the same time. This is handy for cleaning up older records so a long-standing local honor finally counts the way it should.</p>' +
 		        '<blockquote><strong>Tip:</strong> Reach for an alias whenever a local title is meant to be the &ldquo;same thing&rdquo; as a standard one &mdash; that\'s what keeps belts, peerage counts, and reports accurate. Use an unaliased Custom Title for purely ceremonial names that shouldn\'t affect any of that.</blockquote>'
+		    },
+		    {
+		      id: 'court-planner',
+		      officer: true,
+		      title: 'Court Planner',
+		      body: '<h2>Court Planner</h2>' +
+		        '<p>The <strong>Court Planner</strong> lets Monarchs, Regents, Prime Ministers and kingdom or park editors plan a court before it is held, run it live or from paper, and then write every grant to players\' records in one step. A court moves through three stages: <strong>Draft</strong>, <strong>Published</strong> and <strong>Complete</strong>.</p>' +
+		        '<h3>Planning a Court</h3>' +
+		        '<ol>' +
+		        '<li>On your kingdom or park page, open the <strong>Admin Tasks</strong> tab and expand the <strong>Court Planner</strong> section. It lists the courts already planned.</li>' +
+		        '<li>Click <strong>Plan a Court</strong>, give the court a name and date, and choose how it will be run (you can change this later).</li>' +
+		        '<li>Open the court to start building its list.</li>' +
+		        '</ol>' +
+		        '<h3>Building the List</h3>' +
+		        '<ul>' +
+		        '<li><strong>Add from Recs</strong> &mdash; pull awards straight from pending recommendations. The recommendation\'s rank and reason come with it.</li>' +
+		        '<li><strong>+ Award</strong> and <strong>+ Title</strong> &mdash; add an award or title for anyone, recommended or not.</li>' +
+		        '<li><strong>+ Note</strong> &mdash; put non-award business on the order of court, such as announcements or an officer changeover. A note can name the people it is about.</li>' +
+		        '</ul>' +
+		        '<p>The <strong>Sort Order</strong> buttons arrange the list in one click: <strong>By Precedence</strong>, <strong>By Type</strong> or <strong>By Recipient</strong>. Then fine-tune by dragging a row by its grip handle or using its up and down arrows.</p>' +
+		        '<h3>Row Details &amp; Court Notes</h3>' +
+		        '<p>Expand a row, or click <strong>Expand all</strong>, to fill in its details. Changes save themselves a few seconds after you stop typing.</p>' +
+		        '<ul>' +
+		        '<li><strong>Public Comment</strong> &mdash; the citation for the award. It is published on the public Court Report and carried onto a Scrollery scroll. You can start from the recommendation\'s wording, rewrite it, or clear it. Public text boxes are tinted green with a megaphone icon.</li>' +
+		        '<li><strong>Internal Notes</strong> &mdash; private notes for the monarchy, never published. Internal text boxes are tinted yellow with an eye-slash icon. After the court is complete, officers who could manage the court still see the note in the award\'s details on the player\'s profile, under <strong>Officer Only</strong>; the recipient never does.</li>' +
+		        '<li><strong>Pass to Local</strong> &mdash; hand the award down to the recipient\'s home park to grant at their court.</li>' +
+		        '<li><strong>Artisans</strong> &mdash; name who made the scroll and regalia so the herald can thank them and the Court Report can credit them.</li>' +
+		        '</ul>' +
+		        '<p>On a court held at a park, <strong>Edit Details</strong> sets the <strong>Court Type</strong>. A <strong>Kingdom Court</strong> stays at its park and event, but its awards are given by the kingdom and it appears on the kingdom\'s court list. Only kingdom officers can change it or record its grants.</p>' +
+		        '<h3>Scrolls &amp; Regalia</h3>' +
+		        '<p>Each row has two status chips, one for its scroll and one for its regalia. Click a chip to set its state. The <strong>Resource Planning</strong> tab lists every scroll and piece of regalia the court needs, with status bars and a place to assign who makes each one.</p>' +
+		        '<h3>Publishing &amp; Running Court</h3>' +
+		        '<p>When the list is final, click <strong>Publish</strong> and choose how the court will be run:</p>' +
+		        '<ul>' +
+		        '<li><strong>Run at Court</strong> &mdash; a live ceremony. Use <strong>Grant</strong> or <strong>Skip</strong> on each award as the herald calls it, from a phone if you like. Several officers can run court together and see each other\'s changes as they happen.</li>' +
+		        '<li><strong>Lock as Plan</strong> &mdash; print the order of court now, and record the grants afterwards.</li>' +
+		        '</ul>' +
+		        '<p>You can switch between the two at any time after publishing. Every court has a recorder &mdash; the Prime Minister unless you choose someone else &mdash; who is reminded if the court is left unrecorded.</p>' +
+		        '<h3>Printing the Court Packet</h3>' +
+		        '<p><strong>Print Court Docs</strong> prints, one at a time or all together:</p>' +
+		        '<ul>' +
+		        '<li><strong>Order of Court</strong> &mdash; the running order for the herald</li>' +
+		        '<li><strong>Court Record</strong> &mdash; a sheet for the recorder to mark during court</li>' +
+		        '<li><strong>Prep Sheet</strong> &mdash; for scribes and regalia makers</li>' +
+		        '<li><strong>Court Cards</strong> &mdash; one card per award or item of business, six to a page, cut apart so the herald holds a stack instead of sheets</li>' +
+		        '</ul>' +
+		        '<p>The court warns you if the plan has changed since the packet was printed.</p>' +
+		        '<h3>Printing Scrollery Scrolls from the Planner</h3>' +
+		        '<p>Set a line\'s scroll status to <strong>Scrollery Print</strong>, then click <strong>Print Scrollery scrolls</strong> to print all of those scrolls together in running order. The planner checks every line first, carries each line\'s Public Comment onto its scroll as the citation, and offers to mark the scrolls Complete afterwards. See the <strong>Scrolls</strong> section of this help for more about the Scrollery.</p>' +
+		        '<h3>Record Court &amp; Complete Court</h3>' +
+		        '<p>If you worked from paper, open <strong>Record Court</strong> afterwards and enter what happened. <strong>Mark all remaining Given</strong> records every line still outstanding in one click.</p>' +
+		        '<p><strong>Nothing reaches a player\'s record until you press Complete Court.</strong> Completing writes the grants to the player registry, links any recommendations to the awards they produced, and publishes the court on the public <strong>Court Report</strong> under Reports on the kingdom and park pages. If nothing has been recorded yet, the Complete Court window says so and offers <strong>Record Court first</strong>.</p>' +
+		        '<blockquote><strong>Note:</strong> Completing is final. A complete court cannot be reopened, edited or re-recorded, and a grant written to the registry can only be corrected by revoking the award on the player\'s record. Resolve anything questionable first.</blockquote>'
+		    },
+		    {
+		      id: 'smart-court',
+		      officer: true,
+		      title: 'Smart Court & the Ladder Award Grid',
+		      body: '<h2>Smart Court &amp; the Ladder Award Grid</h2>' +
+		        '<p>The <strong>Ladder Award Grid</strong> report shows every active player\'s rank in each ladder award at a glance. It is listed under Reports on kingdom and park pages, and includes <strong>Last Award</strong> and <strong>Last Sign-in</strong> columns (also in its CSV export). A <strong>New Players</strong> box lists players without ladder awards who have signed in at least twice in the past 90 days.</p>' +
+		        '<p>The grid includes your kingdom\'s own ladder awards as well as the standard orders. A principality\'s grid also includes the ladder awards of its parent kingdom, so a rank earned under either is shown on one ladder.</p>' +
+		        '<h3>Opening Smart Court</h3>' +
+		        '<p>Officers who can plan courts can turn the grid into a court builder. Either click the <strong>Smart Court</strong> button on the Ladder Award Grid, or click <strong>Plan Court from Smart Grid</strong> in the Court Planner section of the <strong>Admin Tasks</strong> tab.</p>' +
+		        '<h3>Building a Court on the Grid</h3>' +
+		        '<ul>' +
+		        '<li>Click a player\'s cell to step them up one rank in that ladder. A <strong>+</strong> count shows how many ranks you have added. Matching recommendations are carried onto the court automatically.</li>' +
+		        '<li>An <strong>R</strong> marker means the player has a recommendation above their current rank. A recommendation is linked to the planned award only when the ranks match exactly; if several match, the one with the most seconds is chosen, then the oldest.</li>' +
+		        '<li>A <strong>crown</strong> means the player already has a line for that ladder on another open court. Hover it to see which.</li>' +
+		        '<li>An <strong>hourglass</strong> beside a name marks someone who has signed in within 60 days but has gone more than 180 days without an award.</li>' +
+		        '</ul>' +
+		        '<h3>Ladder Limit Assist</h3>' +
+		        '<p>If your park or region cannot give awards above a certain rank, choose that limit in <strong>Ladder Limit Assist</strong>. Cells at or above the limit are grayed out and any award above it is flagged in red. It is a guide only and never blocks you. Suspended players are hidden while Smart Court is on.</p>' +
+		        '<h3>Saving to a Court</h3>' +
+		        '<p>Click <strong>Save to Court</strong>, then choose <strong>Start a new court</strong> (name, date, an optional linked event, and whether it will be <strong>Run at Court</strong> or a <strong>Lock as Plan</strong> court) or <strong>Add to an existing court</strong>. The court then opens in the Court Planner for ordering, notes and printing.</p>' +
+		        '<h3>Awards Planned on Future Courts</h3>' +
+		        '<p>When you view another player\'s profile, an <strong>Awards Planned on Future Courts</strong> card lists any awards planned for them on courts you manage. It helps avoid planning the same award twice. Players never see this card on their own profile, so a planned award stays a surprise.</p>' +
+		        '<blockquote><strong>Tip:</strong> Smart Court is a fast way to catch players who are overdue for recognition. Turn it on before a coronation or midreign and sweep the grid for hourglasses and R markers.</blockquote>'
+		    },
+		    {
+		      id: 'recommendations-manager',
+		      officer: true,
+		      title: 'Recommendations Manager',
+		      body: '<h2>Recommendations Manager</h2>' +
+		        '<p>The <strong>Recommendations Manager</strong> lets officers work through a kingdom\'s or park\'s whole recommendation queue on one page. Click <strong>Manage Recs</strong> on the <strong>Recommendations</strong> tab of your kingdom or park page to open it.</p>' +
+		        '<h3>Finding Recommendations</h3>' +
+		        '<p>Matching recommendations for the same player and award are gathered into one row. Use the search box and filters to narrow the list:</p>' +
+		        '<ul>' +
+		        '<li><strong>Eligibility</strong> &mdash; <strong>Open Recs</strong>, <strong>Below Rec&rsquo;d</strong>, <strong>Non-Ladder</strong>, <strong>At or Above Rec&rsquo;d</strong>, <strong>All</strong> or <strong>Snoozed</strong></li>' +
+		        '<li><strong>Court status</strong> &mdash; any court status, not on a court, on any court, or on a specific court</li>' +
+		        '<li><strong>Park</strong> and <strong>rank</strong> filters</li>' +
+		        '</ul>' +
+		        '<p>The list can be sorted and exported to CSV. The CSV includes a Legend column, so you can see which recipients would be receiving a posthumous honor.</p>' +
+		        '<h3>Acting on a Recommendation</h3>' +
+		        '<p>From any row, or for several selected rows at once:</p>' +
+		        '<ul>' +
+		        '<li><strong>Grant</strong> &mdash; opens <strong>Grant Award</strong> pre-filled from the recommendation, including its rank. A recommendation closed by a grant is recorded as granted and linked to its award, so it cannot be granted twice.</li>' +
+		        '<li><strong>Add to Court</strong> &mdash; puts the award on a court in the Court Planner.</li>' +
+		        '<li><strong>Pass down</strong> &mdash; (kingdom level) for an award higher than the park would normally give, this grants the recipient\'s park authority to award it at this level. The recommendation appears on the park\'s Recommendations tab under <strong>Delegated by the Kingdom</strong>, and the park\'s officers are notified.</li>' +
+		        '<li><strong>Snooze</strong> &mdash; <strong>Snooze to Next Monarchy</strong> sets the recommendation aside until the Monarch or Regent at this level changes. <strong>Unsnooze</strong> returns it to the active list early. Only officers who can manage recommendations see that a recommendation is snoozed; everyone else sees a plain row.</li>' +
+		        '<li><strong>Dismiss</strong> &mdash; for an award already given or one you have no plans to give. Dismissed recommendations are kept, and can be found and restored later.</li>' +
+		        '</ul>' +
+		        '<blockquote><strong>Note:</strong> Officers with Edit authority (such as a Champion or Guildmaster of Reeves) can open the manager, but closing a recommendation &mdash; Grant, Dismiss or Restore &mdash; requires Create authority (Monarch, Regent or Prime Minister). For other officers those buttons are shown locked, with the reason in the tooltip.</blockquote>'
+		    }
+		  ]
+		},
+
+		{
+		  id: 'scrolls',
+		  title: 'Scrolls',
+		  icon: 'fas fa-scroll',
+		  articles: [
+		    {
+		      id: 'scrollery',
+		      title: 'The Scrollery',
+		      body: '<h2>The Scrollery</h2>' +
+		        '<p>The <strong>Scrollery</strong> prints award scrolls (certificates) straight from the award record. The recipient, rank, date, giver and issuing park all come from the award itself, so nothing is typed twice. Open <strong>Scrollery: Digital Scroll Builder</strong> under <strong>Reports and Utilities</strong> on the ORK home page (you must be logged in).</p>' +
+		        '<h3>What the Scrollery Prints</h3>' +
+		        '<ul>' +
+		        '<li><strong>Ladder orders</strong> &mdash; Battle, Crown, Dragon, Flame, Garber, Griffin, Hydra, Jovius, Lion, Mask, Owl, Rose, Smith, Warrior, Zodiac and archery (printed under your kingdom\'s own name for it). Each order has its own design.</li>' +
+		        '<li>A kingdom\'s own <strong>Custom Award</strong> and <strong>Custom Title</strong>, which print on a composed scroll you design in the Scrollery.</li>' +
+		        '</ul>' +
+		        '<p>Nothing else prints. Knighthoods, masterhoods, paragons, associate titles and noble titles are deliberately left to a scribe, and officer positions are jobs rather than honors. An award with no Print button is one of those &mdash; not a fault.</p>' +
+		        '<h3>The Landing Page</h3>' +
+		        '<p>Every logged-in player sees <strong>Print My Scrolls</strong>. Officers who may issue scrolls also see <strong>Print a Scroll</strong> and <strong>Print Scrolls in Bulk</strong>; if you hold office in more than one kingdom or park, choose which one to <strong>Issue for</strong>, since the issuing body\'s name and heraldry print on the scroll. ORK Admins get a search box to open the Scrollery for any kingdom or park.</p>' +
+		        '<h3>Designing a Scroll</h3>' +
+		        '<p>The <strong>Print a Scroll</strong> page reads top to bottom like the certificate:</p>' +
+		        '<ul>' +
+		        '<li><strong>Award</strong> &mdash; the recipient and the award being honored.</li>' +
+		        '<li><strong>Customize Design</strong> &mdash; heraldry (kingdom, park or recipient) and layout, recoloring the knot border or ribbon, plain paper instead of parchment for some designs, and for Custom Awards and Titles a composed scroll of backgrounds, borders and rank symbols.</li>' +
+		        '<li><strong>Wording</strong> &mdash; the lettering <strong>Hand</strong> (each order has a default, or pick another), the flavor text and the citation. Flavor text uses the recipient\'s pronouns, which officers can override.</li>' +
+		        '<li><strong>Signature Line</strong> &mdash; sign in a script hand, or upload a transparent PNG of a real signature. An uploaded signature stays in your browser and is never sent to the ORK.</li>' +
+		        '</ul>' +
+		        '<p>Printing opens a preview first &mdash; nothing reaches the printer until you choose Print there.</p>' +
+		        '<blockquote><strong>Note:</strong> Scrolls print the recipient\'s <strong>current</strong> persona name. An award record keeps no persona of its own, so reprinting an old grant letters the name the player goes by today.</blockquote>'
+		    },
+		    {
+		      id: 'print-my-scrolls',
+		      title: 'Print My Scrolls',
+		      body: '<h2>Print My Scrolls</h2>' +
+		        '<p>Any player can print scrolls for awards on their own record. Click <strong>Print My Scrolls</strong> on the Awards tab of your own profile, or open the Scrollery and choose <strong>My Scrolls</strong>.</p>' +
+		        '<h3>Printing</h3>' +
+		        '<ol>' +
+		        '<li>Choose a lettering <strong>Hand</strong> and whether to include <strong>Reason lines</strong> (ruled lines behind the citation). These carry onto every scroll you open from the list.</li>' +
+		        '<li>View or print a single scroll from its row, or tick several rows and click <strong>Print selected</strong>. Tick one row, then shift-click another, to select everything between them.</li>' +
+		        '<li>A preview opens in a new tab. Choose Print there when you are ready.</li>' +
+		        '</ol>' +
+		        '<p>Large selections open in batches, one tab each, because browsers stop drawing full-page scrolls past a couple of dozen at a time.</p>' +
+		        '<h3>Why Some Awards Don\'t Appear</h3>' +
+		        '<p>The list shows only the awards the Scrollery can draw: the ladder orders and your kingdom\'s Custom Awards and Custom Titles. Knighthoods, masterhoods, paragons, associate titles and noble titles are left to your kingdom\'s scribes on purpose, and offices are not printed at all. If one of those is missing, that is the reason &mdash; not a fault.</p>' +
+		        '<blockquote><strong>Tip:</strong> Your scroll prints your current persona name, even for an award you received years ago under a different name.</blockquote>'
+		    },
+		    {
+		      id: 'officer-scroll-printing',
+		      officer: true,
+		      title: 'Printing Scrolls as an Officer',
+		      body: '<h2>Printing Scrolls as an Officer</h2>' +
+		        '<p>Officers who may issue awards for a kingdom or park can print scrolls for the awards it grants &mdash; one at a time or a whole event at once.</p>' +
+		        '<h3>The Scrolls Card</h3>' +
+		        '<p>On your kingdom or park page, open the <strong>Admin Tasks</strong> tab. The <strong>Scrolls</strong> card has two links:</p>' +
+		        '<ul>' +
+		        '<li><strong>Print a Scroll</strong> &mdash; compose and print one scroll, choosing its design, wording and signature.</li>' +
+		        '<li><strong>Print Scrolls in Bulk</strong> &mdash; print every scroll for an event or a date range in one pass.</li>' +
+		        '</ul>' +
+		        '<h3>Printing While Granting</h3>' +
+		        '<p>After you grant a printable award in the <strong>Add Award</strong> window, a print button appears in the window\'s footer (&ldquo;Print the scroll for the award you just granted&rdquo;). On a player\'s Awards tab, award rows show a <strong>Print scroll</strong> button only where you are allowed to print, along with <strong>View scroll</strong> and <strong>Customize this scroll</strong>, which opens the composer filled in from that award.</p>' +
+		        '<h3>Printing in Bulk</h3>' +
+		        '<ol>' +
+		        '<li>Under <strong>Find awards</strong>, pick an <strong>Event</strong>, a <strong>From</strong> / <strong>To</strong> date range, or both to narrow a large event. If an event is not in the list, use <strong>Can&rsquo;t find the event?</strong> to enter its id.</li>' +
+		        '<li>Choose the lettering <strong>Hand</strong> and whether to include <strong>Reason lines</strong>, then click <strong>Find awards</strong>.</li>' +
+		        '<li>Tick the scrolls you want (or select all on the page) and click <strong>Print selected</strong>.</li>' +
+		        '</ol>' +
+		        '<p>Only awards granted by your kingdom or park are listed &mdash; at a shared event, another group\'s awards are not included. A single print run is limited to <strong>200 scrolls</strong>; larger results come a page at a time with a link to the next. Runs open in batches of 25, one tab each, with a link per batch in case your browser blocks a pop-up.</p>' +
+		        '<h3>Scrolls from the Court Planner</h3>' +
+		        '<p>In the Court Planner, set a line\'s scroll status to <strong>Scrollery Print</strong> and use <strong>Print Scrollery scrolls</strong> to print the whole court in running order, with each line\'s citation. See <strong>Court Planner</strong> in the Awards &amp; Honors section.</p>'
+		    },
+		    {
+		      id: 'scrollery-credits',
+		      title: 'Scrollery Credits',
+		      body: '<h2>Scrollery Credits</h2>' +
+		        '<p>The Scrollery began as the <strong>Arcanyst Scroll Generator</strong>, originally created, along with its initial artwork, by <strong>Valory Fox</strong> (aka Ash). Its flavor text is credited in Arcanyst to <strong>Kisa</strong> (Shelly Alexandra).</p>' +
+		        '<p>Every certificate the ORK prints starts from that work. Thank you, Valory, and thank you to the Arcanyst.</p>'
 		    }
 		  ]
 		},
@@ -1483,13 +1806,27 @@ var ORKDOC_DATA = {
 		        '<li><strong>Name</strong> &mdash; the event title</li>' +
 		        '<li><strong>Description</strong> &mdash; details about the event (may include formatted text)</li>' +
 		        '<li><strong>Start and End Dates</strong> &mdash; when the event takes place (with times)</li>' +
-		        '<li><strong>Price</strong> &mdash; the cost to attend (displayed as "Free" if there is no charge)</li>' +
-		        '<li><strong>Location</strong> &mdash; street address, city, province, and postal code, with an auto-generated map</li>' +
-		        '<li><strong>Website</strong> &mdash; an optional link to an external event website or social media page</li>' +
-		        '<li><strong>Heraldry</strong> &mdash; an optional event logo or image</li>' +
+		        '<li><strong>Event Type</strong> &mdash; an optional type such as Coronation, Midreign, Day Event, Park Raid, Meeting, or Althing</li>' +
+		        '<li><strong>Admission &amp; Fees</strong> &mdash; one or more admission tiers and their prices (a tier with no charge shows as "Free"), plus an optional ticket button</li>' +
+		        '<li><strong>Location</strong> &mdash; street address, city, province, and postal code, with a map</li>' +
+		        '<li><strong>Links</strong> &mdash; optional external links such as registration, rules, or a Discord server</li>' +
+		        '<li><strong>Heraldry and banner</strong> &mdash; an optional event logo and a custom hero banner</li>' +
+		        '<li><strong>Weather</strong> &mdash; a forecast for the venue as the event gets close</li>' +
+		        '</ul>' +
+		        '<h3>The Event Page Tabs</h3>' +
+		        '<p>Every event page is a planning workspace organized into tabs:</p>' +
+		        '<ul>' +
+		        '<li><strong>Details</strong> &mdash; the description, the <strong>Admission &amp; Fees</strong> card (with a ticket button such as <strong>Buy Tickets</strong> when the organizers have added one), and any <strong>Links</strong></li>' +
+		        '<li><strong>Schedule</strong> &mdash; everything happening at the event, shown as a <strong>Board</strong> or a <strong>List</strong> (see "The Event Schedule Board")</li>' +
+		        '<li><strong>Feast</strong> &mdash; meals with their menus, costs, dietary notes, and allergens</li>' +
+		        '<li><strong>Attendance</strong> &mdash; who has signed in to the event</li>' +
+		        '<li><strong>RSVPs</strong> &mdash; how many players are Going or Interested</li>' +
+		        '<li><strong>Staff</strong> &mdash; the people running the event and their roles</li>' +
+		        '<li><strong>Map</strong> &mdash; an embedded map of the venue with an <strong>Open in Maps</strong> button (when the event has a location)</li>' +
+		        '<li><strong>Admin Tasks</strong> &mdash; only visible to people who can manage the event</li>' +
 		        '</ul>' +
 		        '<h3>Finding Events</h3>' +
-		        '<p>You can find events listed on kingdom and park profile pages under the <strong>Events</strong> tab. Events are displayed with their dates, location, and RSVP status.</p>' +
+		        '<p>You can find events listed on kingdom and park profile pages under the <strong>Events</strong> tab, as a list, a calendar, or a map. Clicking an event on the calendar opens a quick-look popup with its dates, host park, description, and RSVP buttons; click <strong>See Full Details</strong> to open the full event page. On the kingdom Events tab, a crown icon shows when the Kingdom Monarch or Regent has RSVP\'d to an event.</p>' +
 		        '<h3>Sharing an Event</h3>' +
 		        '<p>On an event\'s detail page, click the <strong>Share</strong> button to copy a direct link to the event to your clipboard. You can then paste it into a message, email, or social media post so others can find the event quickly.</p>' +
 		        '<blockquote><strong>Tip:</strong> Check your kingdom\'s event listings regularly to stay up to date on upcoming gatherings in your area.</blockquote>'
@@ -1501,22 +1838,29 @@ var ORKDOC_DATA = {
 		      body: '<h2>Creating Events</h2>' +
 		        '<p>Officers with event management authority can create new events in the ORK. This is typically available to kingdom and park officers.</p>' +
 		        '<h3>Creating a New Event</h3>' +
-		        '<p>Click the <strong>+ New Event</strong> button on a kingdom or park\'s Events tab. Provide the basic information:</p>' +
+		        '<p>Click the <strong>Add Event</strong> button on a kingdom or park\'s Events tab. The window that opens first asks what you are adding:</p>' +
 		        '<ul>' +
-		        '<li><strong>Event Name</strong> &mdash; A descriptive title for the event (required).</li>' +
-		        '<li><strong>Level</strong> &mdash; Whether this is a kingdom-level or park-level event. This determines where it appears in listings and who can manage it.</li>' +
+		        '<li><strong>Amtgard Event</strong> &mdash; a full event with its own page, RSVPs, sign-ins, schedule, staff, and feast.</li>' +
+		        '<li><strong>Calendar Item</strong> &mdash; a lightweight calendar entry (see "Kingdom Events &amp; Calendar").</li>' +
 		        '</ul>' +
-		        '<p>The system will create the event and take you to its admin panel, where you can fill in the full details:</p>' +
+		        '<p>For an Amtgard Event, give it a <strong>Name</strong> and its dates. From a kingdom, the <strong>Host Park</strong> is optional &mdash; leave it blank for a kingdom-level event.</p>' +
+		        '<h3>Copy From a Past Event</h3>' +
+		        '<p>Running the same event again? Open <strong>Copy from past event</strong>, pick the source event, and tick what to bring along: <strong>Event Details</strong> (description, address, fees, links), <strong>Schedule</strong>, <strong>Staff</strong>, <strong>Feast</strong>, and <strong>Banner</strong>. Use <strong>Select all</strong> to take everything. Banned or deactivated staff are skipped.</p>' +
+		        '<h3>Filling In the Details</h3>' +
+		        '<p>On the event page, click <strong>Edit Details</strong> to open the <strong>Edit Event Details</strong> window. It is organized into sections:</p>' +
 		        '<ul>' +
-		        '<li><strong>Date and Time</strong> &mdash; Set the start and end date/time for the event.</li>' +
-		        '<li><strong>Price</strong> &mdash; Enter the cost to attend. Leave at $0 for free events.</li>' +
-		        '<li><strong>Description</strong> &mdash; Provide details about the event. HTML formatting is allowed for rich descriptions.</li>' +
-		        '<li><strong>Location</strong> &mdash; Enter the street address, city, province/state, and postal code. The system will automatically geocode the address and display it on a map.</li>' +
-		        '<li><strong>Website</strong> &mdash; Add a URL and display name for an external event page (such as a Facebook event).</li>' +
+		        '<li><strong>Event Name &amp; Type</strong> &mdash; the name and an optional <strong>Event Type</strong> (Coronation, Midreign, Endreign, Crown Qualifications, Day Event, Park Raid, Meeting, Althing, Interkingdom Event, Weaponmaster, Warmaster, Dragonmaster, or Other).</li>' +
+		        '<li><strong>Dates</strong> &mdash; the start and end date and time.</li>' +
+		        '<li><strong>Admission &amp; Fees</strong> &mdash; click <strong>Add Fee</strong> once for each admission tier (for example, adult, child, or feast-included) and give each one a price. You can also add a ticket link with a <strong>Label</strong> (default <strong>Buy Tickets</strong>) and a <strong>URL</strong> for online ticketing or payments; it appears as a button inside the Fees card.</li>' +
+		        '<li><strong>Description</strong> &mdash; details about the event. Click <strong>Help Me Write&hellip;</strong> for a starter outline instead of a blank box.</li>' +
+		        '<li><strong>External Links</strong> &mdash; click <strong>Add Link</strong> for registration pages, rules, a Discord server, and so on.</li>' +
+		        '<li><strong>Location</strong> and <strong>Map Link</strong> &mdash; the venue address, which drives the map and the weather forecast.</li>' +
 		        '</ul>' +
-		        '<h3>Editing Events</h3>' +
-		        '<p>If you have management authority for an event, you will see an <strong>Admin Panel</strong> link in the navigation when viewing the event page. Use this to update any event details after creation.</p>' +
-		        '<blockquote><strong>Note:</strong> You must be logged in with appropriate officer authority to create or edit events. If you do not see the creation option, contact your kingdom or park officers.</blockquote>'
+		        '<h3>Draft Events</h3>' +
+		        '<p>An event in <strong>Draft</strong> is hidden from members and carries a DRAFT pill in the Events list. Click <strong>Publish</strong> on the event page to make it visible.</p>' +
+		        '<h3>Planning the Rest</h3>' +
+		        '<p>Once the event exists, build out its schedule, staff, and feast from the event page tabs. See "Event Planning: Schedule, Staff &amp; Feast", "The Event Schedule Board", and "Event Sign-In Links &amp; QR Codes".</p>' +
+		        '<blockquote><strong>Note:</strong> You must be logged in with appropriate officer authority to create events. Event Staff with the manage capability can also edit an event\'s details. If you do not see the creation option, contact your kingdom or park officers.</blockquote>'
 		    },
 		    {
 		      id: 'rsvp-attendance',
@@ -1529,21 +1873,133 @@ var ORKDOC_DATA = {
 		        '<li><strong>Going</strong> &mdash; You plan to attend the event.</li>' +
 		        '<li><strong>Interested</strong> &mdash; You are considering attending but have not committed.</li>' +
 		        '</ul>' +
-		        '<p>To RSVP, click the RSVP button on the event\'s date entry. You can change or remove your RSVP at any time by clicking the button again &mdash; it toggles on and off.</p>' +
+		        '<p>To RSVP, click the RSVP button on the event\'s date entry. You can change or remove your RSVP at any time by clicking the button again &mdash; it toggles on and off. You can also RSVP straight from the Events list on a kingdom or park page, or from the quick-look popup that opens when you click an event on the calendar.</p>' +
+		        '<h3>Your RSVPs</h3>' +
+		        '<p>Events you have RSVP\'d to are listed on your <strong>My Amtgard</strong> dashboard and in the <strong>Event RSVPs</strong> card on your profile. An event stays on that list until its last day is over, not just until it starts, so on the day you can use it to jump straight to the event you are standing at.</p>' +
 		        '<h3>RSVP Counts</h3>' +
-		        '<p>Each event displays a count of how many players are attending or interested (for example, "47 attending"). This helps the community gauge interest and helps event organizers plan accordingly.</p>' +
-		        '<h3>Attendee List (Event Managers)</h3>' +
-		        '<p>Officers who manage the event can see the full RSVP attendee list. This list shows each player\'s:</p>' +
+		        '<p>Each event displays a count of how many players are Going or Interested. This helps the community gauge interest and helps event organizers plan accordingly.</p>' +
+		        '<h3>RSVP List (Event Managers)</h3>' +
+		        '<p>People who can manage the event\'s attendance see the full list on the <strong>RSVPs</strong> tab, with a <strong>Filter by name&hellip;</strong> box, CSV export, and print. Each row shows the player, their <strong>Kingdom</strong> and <strong>Park</strong>, their <strong>Status</strong> (Going or Interested), and a <strong>Waivered?</strong> column showing whether their profile is marked as having a waiver. Follow your kingdom, park, or event policy for confirming waivers at check-in.</p>' +
+		        '<h3>Checking In From the RSVP List</h3>' +
+		        '<p>Once sign-ins are open, each RSVP row has quick check-in buttons:</p>' +
 		        '<ul>' +
-		        '<li><strong>Persona</strong> &mdash; their Amtgard name</li>' +
-		        '<li><strong>Kingdom</strong> &mdash; their home kingdom</li>' +
-		        '<li><strong>Park</strong> &mdash; their home park</li>' +
-		        '<li><strong>Last Class Played</strong> &mdash; the class they most recently signed in as</li>' +
+		        '<li><strong>Check-in as [class]</strong> &mdash; signs the player in as the class they last played, in one click</li>' +
+		        '<li><strong>Check-in as...</strong> &mdash; opens a window to pick a different class</li>' +
 		        '</ul>' +
+		        '<p>Set the <strong>Sign-in Credits</strong> box in the column header before you start; quick check-ins use that number. Checked-in players show <strong>Checked In</strong>.</p>' +
 		        '<h3>Recording Event Attendance</h3>' +
-		        '<p>Event attendance is separate from RSVPs. Officers with event authority can record who actually attended the event and what class they played. Attendance sign-ins open 24 hours before the event start time, so players can be checked in as they arrive.</p>' +
+		        '<p>Event attendance is separate from RSVPs. People with attendance authority for the event can record who actually attended and what class they played on the <strong>Attendance</strong> tab, using the <strong>Add Attendance</strong> form (Player, Class, Credits). Sign-ins open 24 hours before the event start time; until then the page shows when they can be processed. Players can also sign themselves in with a QR code (see "Event Sign-In Links &amp; QR Codes").</p>' +
+		        '<h3>Which Date a Sign-In Gets</h3>' +
+		        '<p>Every check-in on the event page &mdash; the Attendance tab form and both RSVP check-in buttons &mdash; is dated by the same rule: <strong>today</strong> while the event is running, otherwise the <strong>event\'s first day</strong>. So if you catch up on sign-ins a week after a tournament, they are still credited to the event\'s dates, not to the day you entered them.</p>' +
 		        '<p>For past events, the RSVP buttons are hidden and replaced with a static attendance count showing how many players attended.</p>' +
 		        '<blockquote><strong>Tip:</strong> RSVPing helps event organizers estimate turnout for food, supplies, and site fees. Even an "Interested" RSVP is helpful information.</blockquote>'
+		    },
+		    {
+		      id: 'event-planning',
+		      officer: true,
+		      title: 'Event Planning: Schedule, Staff & Feast',
+		      body: '<h2>Event Planning: Schedule, Staff &amp; Feast</h2>' +
+		        '<p>Every event page doubles as a planning workspace. Organizers can build the schedule, appoint staff with exactly the powers they need, and plan the feast, all on the event itself.</p>' +
+		        '<h3>Building the Schedule</h3>' +
+		        '<p>On the <strong>Schedule</strong> tab, click <strong>Add Schedule Item</strong>. Each item has:</p>' +
+		        '<ul>' +
+		        '<li><strong>Title</strong>, <strong>Start Time</strong>, and <strong>End Time</strong> &mdash; items can run past midnight or across several days, and the end time shows its weekday when it lands on a different day</li>' +
+		        '<li><strong>Location</strong> &mdash; where on site it happens (for example, "North Field")</li>' +
+		        '<li><strong>Primary Category</strong> and an optional <strong>Secondary Category</strong> &mdash; Administrative, Tournament, Battlegame, Arts and Sciences, Class, Feast and Food, Court, Meeting, Roleplay and Quests, or Other. Categories color-code the schedule and let visitors filter it.</li>' +
+		        '<li><strong>Item Lead(s)</strong> &mdash; the people running the activity, linked to their profiles</li>' +
+		        '<li><strong>Description</strong> &mdash; any extra details</li>' +
+		        '</ul>' +
+		        '<p>The List view groups items by day with <strong>Start</strong>, <strong>End</strong>, <strong>Title</strong>, <strong>Location</strong>, <strong>Lead(s)</strong>, and <strong>Description</strong> columns. Use the pencil to edit an item or &times; to remove it. For faster entry, see "The Event Schedule Board".</p>' +
+		        '<h3>Event Staff</h3>' +
+		        '<p>On the <strong>Staff</strong> tab, click <strong>Add Staff</strong>. Enter a <strong>Role</strong> (for example, Autocrat or Gate Staff), choose the <strong>Player</strong>, and tick the powers they should have:</p>' +
+		        '<ul>' +
+		        '<li><strong>Can manage event details</strong> &mdash; edit the event\'s details, artwork, and settings</li>' +
+		        '<li><strong>Can manage attendance</strong> &mdash; sign players in, use the RSVP check-in buttons, and generate sign-in links</li>' +
+		        '<li><strong>Can manage schedule</strong> &mdash; add, edit, and remove schedule items</li>' +
+		        '<li><strong>Can manage feast</strong> &mdash; add, edit, and remove feast items and see the Dietary Summary</li>' +
+		        '</ul>' +
+		        '<p>The powers stack, so you can appoint a feastcrat or gatecrat without making them a park officer. Someone can run the schedule and the feast but not touch attendance, exactly as you set it. A staff member who can manage the feast but not the schedule can change feast items only; other schedule items stay read-only for them.</p>' +
+		        '<p><strong>Category lead for</strong> lets a staff member lead one or more schedule categories: new schedule items in those categories list that person as lead automatically. You can still remove them from any single item. Leading a category does not grant any permission by itself.</p>' +
+		        '<p>The staff table shows each person\'s <strong>Role</strong>, the categories they <strong>Lead</strong>, and a check or cross under <strong>Can Manage</strong>, <strong>Attendance</strong>, <strong>Schedule</strong>, and <strong>Feast</strong>. Anyone can see who is on staff; only people who can manage the event or its attendance can add, edit, or remove staff.</p>' +
+		        '<h3>Admission Tiers and Tickets</h3>' +
+		        '<p>In <strong>Edit Details</strong>, the <strong>Admission &amp; Fees</strong> section takes as many tiers as you need, each with its own price. Add a ticket link there too, and visitors get a <strong>Buy Tickets</strong> button (or your own label) right in the event\'s Fees card.</p>' +
+		        '<h3>Planning the Feast</h3>' +
+		        '<p>Feast and food are part of the schedule: a feast item is a schedule item in the <strong>Feast and Food</strong> category. Click <strong>Add Feast Item</strong> on the <strong>Feast</strong> tab and fill in the time and place along with:</p>' +
+		        '<ul>' +
+		        '<li><strong>Menu</strong> &mdash; what is being served</li>' +
+		        '<li><strong>Cost</strong> &mdash; the price of the meal (shown as "Free" when it is zero)</li>' +
+		        '<li><strong>Dietary</strong> &mdash; tick options such as Vegetarian Option, Vegan Option, Gluten-Free Option, Kosher, or Halal</li>' +
+		        '<li><strong>Contains Allergens</strong> &mdash; tick the allergens in the food (Dairy, Eggs, Fish, Shellfish, Tree Nuts, and more); they show as warning tags on the meal</li>' +
+		        '</ul>' +
+		        '<p>Each meal appears as a card on the Feast tab, and feast items on the Schedule tab show a small scroll icon when they have a menu.</p>' +
+		        '<h3>Dietary Summary</h3>' +
+		        '<p>People who can manage the feast see a <strong>Dietary Summary</strong> card on the Feast tab. It totals the dietary preferences that checked-in and RSVP\'d players have set on their profiles &mdash; <strong>Diet</strong> (such as Vegetarian, Vegan, Halal, or Kosher), <strong>Won\'t Eat</strong> (such as No Pork or No Shellfish), and <strong>Allergens</strong> split into Severe and Mild &mdash; and shows how many players have no restrictions or have not set preferences. Players who opted in to sharing their name are listed under <strong>Named Attendees (opted in)</strong>. Print the summary or download it as CSV for the kitchen.</p>' +
+		        '<blockquote><strong>Tip:</strong> Encourage attendees to fill in the Dietary Preferences card on their profile before the event. Their answers carry to every feast they RSVP to or sign in at.</blockquote>'
+		    },
+		    {
+		      id: 'event-schedule-board',
+		      title: 'The Event Schedule Board',
+		      body: '<h2>The Event Schedule Board</h2>' +
+		        '<p>The <strong>Schedule</strong> tab on every event page can be shown two ways. Use the <strong>Board</strong> and <strong>List</strong> buttons at the top to switch.</p>' +
+		        '<h3>Reading the Board</h3>' +
+		        '<ul>' +
+		        '<li>All of the event\'s days appear side by side, with each item color-coded by its category.</li>' +
+		        '<li>The category legend doubles as a filter &mdash; click a category to show or hide it.</li>' +
+		        '<li>During the event, a line marks the current time, and a <strong>Now</strong> / <strong>Next</strong> strip above both the board and the list shows what is happening and what is coming up.</li>' +
+		        '<li>Click any item to see its details in a popup, including its location and leads.</li>' +
+		        '<li>Long administrative and feast items (six hours or more, such as troll, gate, or tavern) are drawn as narrow rails down the side of their day so they don\'t squeeze everything else.</li>' +
+		        '</ul>' +
+		        '<h3>Sharing the Schedule</h3>' +
+		        '<ul>' +
+		        '<li><strong>Copy link</strong> &mdash; copies a link that opens the schedule in the exact view you are looking at.</li>' +
+		        '<li><strong>Share as image</strong> &mdash; makes a picture of the board to post: <strong>Download PNG</strong> for every day, or download or copy a single day, which is laid out wider so it reads well on a phone.</li>' +
+		        '</ul>' +
+		        '<h3>Quick Schedule Mode (Organizers)</h3>' +
+		        '<p>People who can manage the schedule see a <strong>Quick schedule mode</strong> button. Click it to type items straight onto the board; changes save as you go, with <strong>Undo</strong> and <strong>Redo</strong>, and you click <strong>Done</strong> when you are finished. There is no separate publish step.</p>' +
+		        '<p>A single typed line can carry the whole item. For example:</p>' +
+		        '<p><code>sat 10-11:30a Ditch #bg @Luna at North Field "Bring a shield"</code></p>' +
+		        '<p>That reads as Saturday, 10:00 to 11:30 AM, titled Ditch, in the Battlegame category, led by Luna, at North Field, with a description. Evening activities like <code>feast 7-9</code> are read as PM. You can also write things like <code>all day</code>, <code>all weekend</code>, <code>Sat 9a to Sun 2p</code>, <code>9a Troll until 5p</code>, <code>every day</code>, or several items in one line separated by semicolons. The <strong>Schedule entry help</strong> panel lists everything it understands, with examples.</p>' +
+		        '<p>On the board you can also drag items to move them, drag an edge to resize, select several at once, duplicate, and copy and paste.</p>' +
+		        '<h3>Starting Faster</h3>' +
+		        '<ul>' +
+		        '<li><strong>Paste lines of text</strong> &mdash; paste a list (for example, a Discord post), check the <strong>Preview</strong>, and click <strong>Add all</strong>.</li>' +
+		        '<li><strong>Start from a past event</strong> &mdash; copy another event\'s schedule in as a starting point.</li>' +
+		        '<li><strong>Copy schedule as text</strong> &mdash; copy the schedule out as plain lines.</li>' +
+		        '</ul>' +
+		        '<p>When a schedule is empty, organizers see <strong>Build the schedule</strong> and <strong>Start from a past event</strong> buttons to get going.</p>' +
+		        '<h3>Working Together</h3>' +
+		        '<p>Several organizers can edit at once. If someone else changed or deleted an item since you loaded it, the board tells you instead of overwriting their work. Overlapping items get conflict badges so clashes are easy to spot.</p>' +
+		        '<blockquote><strong>Tip:</strong> Category leads set on the Staff tab are filled in automatically when you add an item in that category.</blockquote>'
+		    },
+		    {
+		      id: 'event-signin-links',
+		      officer: true,
+		      title: 'Event Sign-In Links & QR Codes',
+		      body: '<h2>Event Sign-In Links &amp; QR Codes</h2>' +
+		        '<p>Instead of typing in every player, you can let players sign themselves in by scanning a QR code. Players scan, log in, pick their class, and their credits are recorded automatically.</p>' +
+		        '<h3>Making an Event Sign-In Link</h3>' +
+		        '<ol>' +
+		        '<li>On the event\'s <strong>Attendance</strong> tab, click <strong>Sign-In Link</strong>. (You need to be able to manage the event\'s attendance, and sign-ins must be open &mdash; that is, within 24 hours of the start or later.)</li>' +
+		        '<li>Enter the <strong>Credits per sign-in</strong>. This is set per link, so you can make a 1-credit link for one day and a different one for another.</li>' +
+		        '<li>Click <strong>Generate</strong>. Copy the URL with <strong>Copy</strong>, or click <strong>QR</strong> to show a <strong>Scan to Sign In</strong> code you can display or download as an image.</li>' +
+		        '</ol>' +
+		        '<p>An event sign-in link expires 24 hours after the event ends. Once the event has ended, new links can no longer be generated. The <strong>Active Links</strong> list in the same window shows every live link with its expiry time and credits, and lets you revoke one early.</p>' +
+		        '<h3>Park Sign-In Links</h3>' +
+		        '<p>Park officers can make the same kind of link for a park day. In the park\'s <strong>Enter Attendance</strong> window, open the <strong>Sign-in Link</strong> tab, set the <strong>Duration (hrs)</strong> (default 3) and the <strong>Credits</strong>, and click <strong>Generate</strong>. Park links can be copied, shown as a QR code, or revoked with <strong>Revoke</strong>, and also appear under Active Links.</p>' +
+		        '<h3>What Players See</h3>' +
+		        '<ul>' +
+		        '<li>A logged-in player who opens the link picks the class to sign in as. Each class shows their current level and how many credits until the next one (for example, "Warrior &middot; L4 &middot; 5 to L5").</li>' +
+		        '<li>Someone who is not logged in sees a card naming the park or event, its kingdom, the credits, and roughly how long the link is good for, with a <strong>Log in</strong> button that brings them back to the link afterwards.</li>' +
+		        '<li>Posted in Discord or another chat app, the link unfurls as that same card. An expired or invalid link says it is unavailable.</li>' +
+		        '<li>A player who has already signed in through the link can come back and change their class without earning a second credit.</li>' +
+		        '</ul>' +
+		        '<h3>Self-Registration QR for Newcomers</h3>' +
+		        '<p>For brand-new players who don\'t have an ORK account yet, park officers can use a self-registration code. Open <strong>Add Player</strong> on the park\'s Players tab and click <strong>Self Registration</strong>. The newcomer scans the code on their own phone, creates their account, and is checked in on the spot with a Color credit for today, so they show up in active player lists. You can change the class later.</p>' +
+		        '<ul>' +
+		        '<li>The code runs on a countdown timer (about 15 minutes) and can only be used once. When it expires, click <strong>Regenerate</strong> for a fresh one.</li>' +
+		        '<li>Someone who already has an account and scans it is told they don\'t need to register again.</li>' +
+		        '</ul>' +
+		        '<blockquote><strong>Note:</strong> Do not distribute the self-registration QR code. It is designed for in-person registration only &mdash; show it on your own screen rather than posting it.</blockquote>'
 		    }
 		  ]
 		},
@@ -1574,6 +2030,15 @@ var ORKDOC_DATA = {
 		        '<li><strong>Kingdom Attendance</strong> &mdash; Kingdom-level officers can record attendance for kingdom-wide activities.</li>' +
 		        '<li><strong>Event Attendance</strong> &mdash; Event managers can record attendance for specific events. Sign-ins open 24 hours before the event starts.</li>' +
 		        '</ul>' +
+		        '<h3>Online Sign-Ins</h3>' +
+		        '<p>Many parks and kingdoms hold online gatherings, such as Discord hangouts or online arts days, alongside their in-person park days. Each sign-in can be marked as <strong>online</strong> when it is entered:</p>' +
+		        '<ul>' +
+		        '<li><strong>Entering attendance</strong> &mdash; The attendance forms on park, event, and player pages have an <strong>Online?</strong> switch. Everything you add while it is on is recorded as online. On a park, the switch turns on by itself when the date matches one of the park\'s online park days (you\'ll see the hint &ldquo;Online park day&rdquo;); you can always flip it.</li>' +
+		        '<li><strong>Sign-in links</strong> &mdash; When you create a sign-in link, the <strong>Online?</strong> switch decides whether everyone who signs in through it is recorded as online. Park sign-in links start with the switch <strong>on</strong>, with a reminder: &ldquo;Not for an online event? Disable this.&rdquo; Event sign-in links start with it off. Players who open an online link see <strong>Online sign-in</strong> on the sign-in page.</li>' +
+		        '<li><strong>Fixing mistakes</strong> &mdash; When editing an attendance entry, officers can switch the online setting on or off.</li>' +
+		        '</ul>' +
+		        '<p>Online sign-ins show a small wifi icon in attendance lists. They count exactly like in-person sign-ins for class credits, levels, and active status.</p>' +
+		        '<blockquote><strong>Note:</strong> Kingdoms whose Corpora count only in-person attendance for voting can turn off the <strong>Count Online Attendance</strong> kingdom setting. When it is off, online sign-ins are left out of Voting Eligibility only. Class credits, active status, player records, other reports, and attendance history are not affected.</blockquote>' +
 		        '<h3>Why Attendance Matters</h3>' +
 		        '<p>Credits earned through attendance contribute directly to your <strong>class levels</strong>. As you accumulate credits in a class, your level in that class increases, unlocking new abilities in the game. Attendance is also used to determine eligibility for certain awards and titles.</p>' +
 		        '<blockquote><strong>Tip:</strong> Make sure your attendance is recorded each time you play. If you notice a missing entry, ask your park officers to add it.</blockquote>'
@@ -1620,6 +2085,7 @@ var ORKDOC_DATA = {
 		        '<li><strong>5th Level</strong> &mdash; 34 to 52 credits</li>' +
 		        '<li><strong>6th Level</strong> &mdash; 53 or more credits</li>' +
 		        '</ul>' +
+		        '<p><strong>Bonus credits</strong> &mdash; class credits your kingdom or park grants for something other than attendance, such as answering a survey &mdash; also count toward these levels. They are not attendance. See <strong>Bonus Credits</strong> in the Surveys section.</p>' +
 		        '<p>Your current class levels are visible on your player profile under the <strong>Class Levels</strong> section. Reaching the highest level in a class may qualify you for the distinction of <strong>Paragon</strong> &mdash; an award that can be bestowed on a player for consistently being an excellent example of their class in battlegames. Paragon is not automatic; it is granted by kingdom officers to players who look the part, role-play well, and are highly effective at playing their class. Paragons take the lead in teaching new players how to play their class.</p>' +
 		        '<h3>Portraying a Class</h3>' +
 		        '<p>While class names reflect a European-centric viewpoint, they do not define how you must portray them. You can play Barbarian or Warrior as a samurai, Healer as a necromancer, or Scout as a pirate. Your character is defined through your actions and behavior, not the name of your class. Some players choose a &ldquo;flavor&rdquo; name for their class when signing in &mdash; for example, signing in as &ldquo;Plague Doctor&rdquo; while playing Wizard. The underlying class is still tracked for credits, but the flavor name adds a personal touch to the attendance record.</p>' +
@@ -1652,6 +2118,13 @@ var ORKDOC_DATA = {
 		        '<p>The system tracks new players within a <strong>90-day window</strong>, helping parks and kingdoms understand how many newcomers are participating and measure retention and growth efforts.</p>' +
 		        '<h3>Player Profile Attendance</h3>' +
 		        '<p>On any player\'s profile, the <strong>Attendance</strong> tab shows their complete personal attendance history with dates, parks, and classes played.</p>' +
+		        '<h3>Online vs. In-Person in Reports</h3>' +
+		        '<p>Reports treat online sign-ins in one of three ways:</p>' +
+		        '<ul>' +
+		        '<li><strong>Separate columns</strong> &mdash; The Attendance report shows <strong>In-Person</strong>, <strong>Online</strong>, and <strong>Total</strong> columns for each period. A player with both kinds of sign-in counts once in each split and once in the total.</li>' +
+		        '<li><strong>An In-Person / Online / All switch</strong> &mdash; The Park Attendance Explorer, New Player Attendance, State of Amtgard, and Population Explorer (as <strong>Sign-ins counted</strong>) let you choose which sign-ins to count. <strong>All</strong> is the default. Officers also get this switch in the corner of the attendance average cards on their park or kingdom page.</li>' +
+		        '<li><strong>Everything counted</strong> &mdash; Most other reports, such as rosters and active-player lists, count all sign-ins the same way.</li>' +
+		        '</ul>' +
 		        '<blockquote><strong>Tip:</strong> Officers can use the CSV export to create custom reports or share attendance data with kingdom leadership for planning purposes.</blockquote>'
 		    }
 		  ]
@@ -1701,8 +2174,19 @@ var ORKDOC_DATA = {
 		        '<li><strong>Warnings</strong> flag genuinely hazardous conditions no matter where you live &mdash; think extreme heat, frostbite-risk cold, thunderstorms, severe wind gusts, or very high UV. If you see one, take it seriously: hydrate, layer up, seek shade, or consider sitting the day out.</li>' +
 		        '<li><strong>Cautions</strong> are relative heads-up notes &mdash; a day that\'s notably warmer, cooler, or windier than the rest of the week for that location. They aren\'t dangerous on their own, just worth knowing so you can dress for it.</li>' +
 		        '</ul>' +
+		        '<h3>Tap a Badge for Safety Tips</h3>' +
+		        '<p>The <strong>Extreme heat</strong> and <strong>Frostbite risk</strong> badges on park, event, and weather pages can be clicked or tapped. Each opens a short safety summary with links to trusted guidance:</p>' +
+		        '<ul>' +
+		        '<li><strong>Extreme Heat Safety</strong> &mdash; links to the CDC and Health Canada, including Health Canada\'s advice on medications and heat</li>' +
+		        '<li><strong>Frostbite &amp; Hypothermia Safety</strong> &mdash; links to the CDC on hypothermia and Health Canada on extreme cold</li>' +
+		        '</ul>' +
+		        '<h3>&ldquo;Feels Like&rdquo; Temperatures</h3>' +
+		        '<p>When heat index or wind chill pushes the apparent temperature meaningfully away from the plain air reading, weather cards and map popups add it after the temperature &mdash; for example, &ldquo;(feels 107/41&deg;)&rdquo; &mdash; so the number matches the weekly rundown at the top of the Weather page.</p>' +
 		        '<p>A badge is a planning aid, not a final ruling &mdash; always use your own judgment and follow any guidance from your park\'s officers.</p>' +
-		        '<blockquote><strong>Tip:</strong> Forecasts refresh on a regular schedule, so check the Park or Event page again the morning of a game day for the freshest read on conditions.</blockquote>'
+		        '<h3>How Fresh Is the Forecast?</h3>' +
+		        '<p>Forecasts are refreshed in the background on a schedule: about every hour for a park that meets today, and about every 90 minutes for every other active park. Event venues follow the same two intervals. Current conditions are only shown while they are less than two hours old.</p>' +
+		        '<p>Parks with no attendance recorded in the last 60 days are considered dormant. Their weather is not tracked &mdash; the Weather page map marks them &ldquo;no recent activity &mdash; weather not tracked&rdquo; &mdash; and they are left out of the rundown\'s badge counts and its worst-forecast pick.</p>' +
+		        '<blockquote><strong>Tip:</strong> Check the Park or Event page again the morning of a game day for the freshest read on conditions.</blockquote>'
 		    }
 		  ]
 		},
@@ -1820,6 +2304,285 @@ var ORKDOC_DATA = {
 		  ]
 		},
 		{
+		  id: 'surveys',
+		  title: 'Surveys',
+		  icon: 'fas fa-poll',
+		  articles: [
+		    {
+		      id: 'surveys-answering',
+		      title: 'Answering Surveys',
+		      body: '<h2>Answering Surveys</h2>' +
+		        '<p>Amtgard, a kingdom, or a park can ask its players questions with a survey built right in the ORK. Surveys work on a phone, and you answer them while logged in, so you are never asked to type your kingdom or how long you have played.</p>' +
+		        '<h3>Finding Your Surveys</h3>' +
+		        '<ul>' +
+		        '<li><strong>Site banner</strong> &mdash; A new survey can promote itself with a banner across the top of the site. Click <strong>Take survey</strong> (or <strong>Continue</strong> if you have started it), or close the banner with the &times; button.</li>' +
+		        '<li><strong>My Amtgard</strong> &mdash; When a survey is open to you, an alert on your My Amtgard tab invites you to take it, and the <strong>Available Surveys</strong> card at the foot of the sidebar lists every open survey you can answer.</li>' +
+		        '<li><strong>Kingdom and park pages</strong> &mdash; The same <strong>Available Surveys</strong> card appears on your kingdom and park pages for that kingdom&rsquo;s or park&rsquo;s surveys.</li>' +
+		        '<li><strong>Share links</strong> &mdash; Officers can post a survey&rsquo;s link in Discord, Facebook, or anywhere else. If you open it while logged out, you see the survey&rsquo;s title, who it is for, any bonus credit, and the closing date, with a button to log in.</li>' +
+		        '</ul>' +
+		        '<p>Each survey in the card shows who it is for, when it closes, and an <strong>Earns a bonus credit</strong> tag when answering it can earn you a credit toward your class levels. The button reads <strong>Take survey</strong>, <strong>Continue</strong> for one you have started, or <strong>Update my answers</strong> for one you can still change.</p>' +
+		        '<h3>Who Can Answer</h3>' +
+		        '<p>A park survey is for the park&rsquo;s members, a kingdom survey is for the kingdom and its principalities, and an Amtgard-wide survey can reach every kingdom or just some. The survey&rsquo;s officers may narrow it further, for example to players who attended a particular event (visitors included) or who have signed in recently. If a survey is not open to you, it tells you who it is for instead of showing an error.</p>' +
+		        '<h3>The Choice at the End</h3>' +
+		        '<p>Most surveys end with a screen titled <strong>Help us understand these results</strong>, where you choose what the ORK may attach to your answers. Your answers are recorded either way:</p>' +
+		        '<ul>' +
+		        '<li><strong>Any ORK Data</strong> &mdash; Your answers are linked to your ORK profile. The officers and ORK administrators who run the survey, now and in future reigns, will see your name beside your answers, including in exported spreadsheets.</li>' +
+		        '<li><strong>My Kingdom and How Long I&rsquo;ve Been Playing</strong> &mdash; Only your kingdom and a years-played range (such as 3&ndash;5 years) are recorded. No name, no profile link.</li>' +
+		        '<li><strong>Anonymous Only</strong> &mdash; Nothing about you is recorded.</li>' +
+		        '</ul>' +
+		        '<p>The wording of this screen is the same on every survey and survey authors cannot change it. The first screen of the survey tells you the choice is coming, so you know before you answer anything sensitive. Results never break out a group of fewer than five people, so nobody can be picked out of a small park.</p>' +
+		        '<blockquote><strong>Note:</strong> A bonus credit can only be given when you choose <strong>Any ORK Data</strong>, because the other choices leave no profile to attach it to. The last screen tells you when a survey gives a bonus credit, or may give one later.</blockquote>' +
+		        '<h3>One Response Each</h3>' +
+		        '<p>You can answer each survey once. If you leave partway through, you can come back and <strong>Continue</strong> while it is open.</p>' +
+		        '<h3>Updating Your Answers</h3>' +
+		        '<p>Some surveys let you change your answers until they close. On those, the survey&rsquo;s card shows <strong>Update my answers</strong> after you have answered, and opening the survey brings back your own answers to change. Your thank-you screen also gives you a link you can keep for coming back later. Press <strong>Update my answers</strong> to save your changes.</p>' +
+		        '<ul>' +
+		        '<li>An update replaces your earlier answers. It is still one response, and it never earns a second bonus credit.</li>' +
+		        '<li>You are not asked the choice at the end again; the choice you made the first time stays.</li>' +
+		        '<li>Once the survey closes, your answers are final.</li>' +
+		        '</ul>'
+		    },
+		    {
+		      id: 'surveys-building',
+		      officer: true,
+		      title: 'Building a Survey',
+		      body: '<h2>Building a Survey</h2>' +
+		        '<p>Kingdom and park officers can build surveys for their players, and ORK administrators can run Amtgard-wide surveys.</p>' +
+		        '<h3>Who Can Create and Manage Surveys</h3>' +
+		        '<ul>' +
+		        '<li><strong>Kingdom officers</strong> with create or admin authority &mdash; surveys for the kingdom and its principalities, and every park survey in the kingdom</li>' +
+		        '<li><strong>Park officers</strong> with create or admin authority &mdash; surveys for their park</li>' +
+		        '<li><strong>ORK administrators</strong> &mdash; surveys at any level, including Amtgard-wide</li>' +
+		        '</ul>' +
+		        '<p>Officers with edit-only authority cannot create or manage surveys. Management stays with the office, so whoever holds it in future reigns can manage the same surveys.</p>' +
+		        '<h3>Where to Find Surveys</h3>' +
+		        '<p>On your kingdom or park page, open the <strong>Admin Tasks</strong> tab and click <strong>Manage Surveys</strong> under <strong>Surveys</strong>. ORK administrators find <strong>Surveys</strong> in the Admin panel. The Surveys list is organized by level (Amtgard, Kingdom, and Park) and shows surveys from other levels that reach your players alongside your own, with fewer actions on the ones you do not own.</p>' +
+		        '<p>Click <strong>New Survey</strong> to start. A new survey begins as a <strong>Draft</strong>, which players cannot see until you open it. Row actions include <strong>Build</strong>, <strong>Preview</strong>, <strong>Take</strong>, <strong>Results</strong>, <strong>Clone</strong>, <strong>Share Link</strong>, <strong>Credits</strong>, <strong>Archive</strong>, and <strong>Delete</strong>, depending on the survey and your access.</p>' +
+		        '<h3>The Builder</h3>' +
+		        '<ul>' +
+		        '<li><strong>The canvas</strong> shows your pages the way a player will see them. Click a question to edit it in place: type the question, click an option to rename it, and use the question&rsquo;s toolbar to change its type, make it required, duplicate it, or delete it. The &hellip; menu holds skip logic, shuffling, and answer limits.</li>' +
+		        '<li><strong>Survey settings</strong> are collapsible sections: <strong>Basics</strong>, <strong>Screens</strong> (welcome and thank-you), <strong>Audience</strong>, <strong>Schedule</strong>, <strong>Privacy</strong>, <strong>Promotion</strong>, and <strong>Experience</strong>.</li>' +
+		        '</ul>' +
+		        '<p>Everything saves as you go. The status in the header reads <strong>Saved</strong> once your changes are stored.</p>' +
+		        '<h3>Question Types</h3>' +
+		        '<ul>' +
+		        '<li><strong>Multiple choice, Dropdown, Yes / No</strong> &mdash; one pick from a list</li>' +
+		        '<li><strong>Checkboxes</strong> &mdash; several picks, with an optional minimum and maximum</li>' +
+		        '<li><strong>Rating</strong> and <strong>NPS</strong> &mdash; a star or number scale, or the 0&ndash;10 &ldquo;how likely are you to recommend&rdquo; scale</li>' +
+		        '<li><strong>Matrix</strong> &mdash; several rows answered against the same set of columns</li>' +
+		        '<li><strong>Ranking</strong> &mdash; put a list in order (shuffled for each player by default)</li>' +
+		        '<li><strong>Pairwise</strong> &mdash; two options at a time; the player picks one or calls a tie, and results rank every option by how often it wins. A progress bar tells players when they have done enough, so a long list does not need every matchup from everyone.</li>' +
+		        '<li><strong>Short text, Paragraph, Number, Date</strong> &mdash; free-form answers</li>' +
+		        '<li><strong>Section</strong> and <strong>Image</strong> &mdash; headings and pictures that break up a long page without asking anything</li>' +
+		        '</ul>' +
+		        '<p>A Multiple choice, Dropdown, Yes / No, or Checkboxes question can drive <strong>skip logic</strong>, so a later question or page only shows when a chosen option was picked.</p>' +
+		        '<h3>Testing Your Survey</h3>' +
+		        '<p>Use <strong>Preview</strong> to walk through the survey without saving anything. You can also submit a test response from the preview; test responses are left out of results unless you tick <strong>Include test responses</strong>.</p>' +
+		        '<blockquote><strong>Note:</strong> <strong>Delete</strong> only works on a draft that has never collected a response. Once a survey has responses, close or archive it instead. <strong>Clone</strong> copies a survey into a new draft so you can run it again or for another group.</blockquote>'
+		    },
+		    {
+		      id: 'surveys-running',
+		      officer: true,
+		      title: 'Opening, Closing & Sharing Surveys',
+		      body: '<h2>Opening, Closing &amp; Sharing Surveys</h2>' +
+		        '<h3>Audience</h3>' +
+		        '<p>The <strong>Audience</strong> section decides who can answer. A park survey reaches players whose home park is that park, and a kingdom survey reaches the kingdom and its principalities. An Amtgard-wide survey can be limited to a list of kingdoms. Within that scope you can narrow the audience further:</p>' +
+		        '<ul>' +
+		        '<li><strong>Exclude retired accounts</strong> &mdash; leaves out accounts marked retired.</li>' +
+		        '<li><strong>Attended in the last &hellip; months</strong> &mdash; only players with a recent sign-in at your park or in your kingdom. Leave it at 0 to turn it off.</li>' +
+		        '<li><strong>Attended an event</strong> &mdash; anyone signed in at one of your published events can answer, including visitors from other parks and kingdoms. This suits Coronation or event feedback.</li>' +
+		        '<li><strong>Minimum months played</strong> &mdash; players who have been playing at least this long.</li>' +
+		        '</ul>' +
+		        '<h3>Opening and Closing</h3>' +
+		        '<p>Set the <strong>Schedule</strong>, then press <strong>Open survey</strong>. A future opening date does not open a survey by itself; you still press Open. A closing date that has passed closes an open survey automatically, or you can press <strong>Close survey</strong> at any time. Players see the closing date on the survey&rsquo;s first screen.</p>' +
+		        '<p>A survey cannot be opened until it has at least one question that records an answer. Once it opens, its <strong>structure locks</strong>: you can no longer add, delete, retype, or reorder questions, options, or pages, so every response answers the same survey. Wording, help text, option labels, screens, audience, schedule, and promotion stay editable.</p>' +
+		        '<h3>Letting Players Change Their Answers</h3>' +
+		        '<p>In <strong>Experience</strong>, tick <strong>Allow respondents to change their answers before the survey closes</strong> to let players come back and update what they sent. It is off by default and can be switched on or off while the survey is open. It suits long surveys, such as a big pairwise question, where players may want to come back later.</p>' +
+		        '<h3>Promotion and the Share Link</h3>' +
+		        '<ul>' +
+		        '<li><strong>Site banner</strong> &mdash; Every new survey has <strong>Promote with a site banner</strong> turned on in the <strong>Promotion</strong> section. Untick it if you would rather reach players only by link.</li>' +
+		        '<li><strong>Share link</strong> &mdash; Use <strong>Share Link</strong> on the Surveys list (or the share link in Promotion) and <strong>Copy link</strong>. Posted in Discord or Facebook, the link unfurls as a card showing the survey&rsquo;s title, who it is for, any bonus credit, and the closing date.</li>' +
+		        '<li><strong>Available Surveys</strong> &mdash; Open surveys also appear automatically on eligible players&rsquo; My Amtgard tab and on your kingdom or park page.</li>' +
+		        '</ul>' +
+		        '<h3>The Data Gate</h3>' +
+		        '<p>Every survey ends with the identity choice described in <strong>Answering Surveys</strong>, unless you turn it off under <strong>Privacy</strong>. Its wording is fixed. If you turn it off, every response is stored as Anonymous Only and no bonus credit can be given.</p>' +
+		        '<blockquote><strong>Tip:</strong> Players who choose Any ORK Data were promised that only the officers and administrators running the survey would see their names. Keep the responses table and exported spreadsheets off shared screens and out of group chats.</blockquote>'
+		    },
+		    {
+		      id: 'surveys-results',
+		      officer: true,
+		      title: 'Survey Results',
+		      body: '<h2>Survey Results</h2>' +
+		        '<p>Click <strong>Results</strong> on a survey to see its responses as they come in.</p>' +
+		        '<h3>What the Results Page Shows</h3>' +
+		        '<ul>' +
+		        '<li><strong>Headline numbers</strong> &mdash; responses, response rate, completion, the median time to finish, and how respondents split across the three privacy choices.</li>' +
+		        '<li><strong>A chart for each question</strong>, shaped to its type, with how many answered out of how many were shown the question.</li>' +
+		        '<li><strong>Filters</strong> &mdash; kingdom, <strong>Privacy choice</strong>, date range, <strong>Include test responses</strong>, and <strong>Split results by</strong>, which splits every chart by the answers to one Multiple choice, Dropdown, or Yes / No question. Press <strong>Apply</strong> to use them. Applied filters are kept in the page address, so you can send the link to a co-officer.</li>' +
+		        '<li><strong>Responses table</strong> &mdash; one row per response, in a shuffled order so nobody can work out who wrote what. Click a row to read the whole response. Names appear only for respondents who chose Any ORK Data.</li>' +
+		        '<li><strong>Export</strong> &mdash; <strong>CSV</strong> downloads the rows your filters show; <strong>Analysis CSV</strong> and <strong>Codebook</strong> are for statistics tools.</li>' +
+		        '</ul>' +
+		        '<h3>Small Groups Stay Hidden</h3>' +
+		        '<p>A chart about three people is not anonymous, so the results page never shows a group smaller than five. If your filters leave fewer than five responses, charts say <strong>Too few responses to show</strong>; widen the date range or remove a filter. When you split results, small groups are hidden, and sometimes another group with them, so a hidden group cannot be worked out by subtraction.</p>' +
+		        '<h3>Sharing Results at Court</h3>' +
+		        '<p>Press <strong>Summary for sharing</strong> at the top of the results page, then print. The summary shows charts only: no responses table, no individual responses, and written comments replaced by a count. A caption states the filters, total responses, and date, so a filtered slice cannot be passed off as the whole picture.</p>' +
+		        '<h3>Sharing Results with Kingdoms and Parks</h3>' +
+		        '<p>An Amtgard-wide survey can share its results with each kingdom, and a kingdom survey with each park, from the <strong>Privacy</strong> section. Choose whether each sees only its own players or everyone&rsquo;s results, and whether they see them as responses arrive or 24 hours after the survey ends. A shared view shows charts and counts only, never names, the responses table, or exports.</p>' +
+		        '<h3>Clearing Results</h3>' +
+		        '<p>Survey managers see a <strong>Clear Results</strong> button that permanently deletes every response so everyone can take the survey again. The confirmation says how many responses will be deleted and waits a few seconds before you can confirm. Bonus credits already given stay in place. Export the spreadsheet first if you might need the answers later.</p>' +
+		        '<blockquote><strong>Note:</strong> ORK administrators can also see survey and bonus-credit adoption across Amtgard in the <strong>Release Feature Utilization</strong> report in the Admin panel.</blockquote>'
+		    },
+		    {
+		      id: 'bonus-credits',
+		      title: 'Bonus Credits',
+		      body: '<h2>Bonus Credits</h2>' +
+		        '<p>A <strong>bonus credit</strong> is a class credit granted for something other than attendance, such as answering a survey or anything else your kingdom chooses to recognize. Bonus credits count toward your <strong>class levels</strong> exactly like attendance credits do, raising your level in the class they are given in.</p>' +
+		        '<p>Bonus credits are not attendance. They do not count toward park or kingdom attendance or voting eligibility, and they never create an event.</p>' +
+		        '<h3>Where They Appear</h3>' +
+		        '<p>On your profile&rsquo;s <strong>Class Levels</strong> tab, a class that includes bonus credits shows a small <strong>bonus</strong> badge with the number included. Below the class table, a <strong>Bonus Credits</strong> table lists each one with its category, who it came from, the class, the number of credits, the date, and who granted it.</p>' +
+		        '<h3>Survey Bonus Credits</h3>' +
+		        '<p>A kingdom or park can reward everyone who completes a survey with a bonus credit. Surveys that offer one show an <strong>Earns a bonus credit</strong> tag, and the last screen of the survey tells you about it.</p>' +
+		        '<ul>' +
+		        '<li>The credit is only given when you choose <strong>Any ORK Data</strong> at the end of the survey, so it has a profile to attach to.</li>' +
+		        '<li>It is granted when you submit, in a category named <strong>Survey Bonus &ndash;</strong> followed by the survey&rsquo;s title.</li>' +
+		        '<li>You can earn it once per survey, even if more than one kingdom or park turns credit on for it, and updating your answers never earns a second one.</li>' +
+		        '</ul>' +
+		        '<h3>Credits from Other Kingdoms</h3>' +
+		        '<p>Normally only your own kingdom and park give you bonus credits. Your kingdom can also let other kingdoms grant you theirs &mdash; for example, a credit for answering another kingdom&rsquo;s event survey as a visitor. This is on by default, and your kingdom&rsquo;s officers can turn it off.</p>' +
+		        '<blockquote><strong>Tip:</strong> If a bonus credit is missing or wrong, ask your park or kingdom officers. They can grant, edit, or remove bonus credits.</blockquote>'
+		    },
+		    {
+		      id: 'bonus-credits-managing',
+		      officer: true,
+		      title: 'Managing Bonus Credits',
+		      body: '<h2>Managing Bonus Credits</h2>' +
+		        '<p>Officers who can grant bonus credits see a <strong>Bonus Credits</strong> button at the top of their kingdom or park page. The window has up to four tabs, depending on your access:</p>' +
+		        '<ul>' +
+		        '<li><strong>Grant</strong> &mdash; Pick a <strong>Category</strong>, search for the <strong>Player</strong>, choose the <strong>Class</strong> and number of <strong>Credits</strong>, and click <strong>Add</strong>. The list below shows who already holds the selected credit. A park page grants to the park&rsquo;s own members.</li>' +
+		        '<li><strong>Categories</strong> &mdash; Kingdom officers with create authority define what earns a credit: a <strong>Name</strong>, <strong>Credits per player</strong>, an optional description, and whether it <strong>Can be earned more than once</strong>. Categories can be archived and restored. Amtgard-wide categories defined by ORK administrators reach your kingdom only once you <strong>Adopt</strong> them.</li>' +
+		        '<li><strong>Granters</strong> &mdash; Appoint players who may grant and remove credits anywhere in the kingdom without holding an officer seat, either for <strong>All categories</strong> or one specific credit. Kingdom officers can always grant.</li>' +
+		        '<li><strong>Settings</strong> &mdash; <strong>Let this Kingdom&rsquo;s players receive bonus credits from other Kingdoms</strong>. On by default; turn it off to stop other kingdoms granting their credits to your players.</li>' +
+		        '</ul>' +
+		        '<p>Parks hand out credits but do not create categories; categories belong to the kingdom.</p>' +
+		        '<h3>Rewarding a Survey</h3>' +
+		        '<p>Survey credit is switched on by a kingdom or park, not by whoever wrote the survey. Use the <strong>Credits</strong> action on the Surveys list, or the <strong>Bonus credit</strong> card in the builder, and click <strong>Turn on credit</strong>. The first time credit is switched on, the ORK creates a <strong>Survey Bonus</strong> category for that survey worth 1 credit per player.</p>' +
+		        '<ul>' +
+		        '<li>Credits post automatically, both for players who already answered and for everyone who answers afterward, as long as they chose Any ORK Data.</li>' +
+		        '<li>For an Amtgard-wide survey, a kingdom adopts the credit for its players and a park can follow. For a kingdom or park survey, the kingdom or park itself turns it on.</li>' +
+		        '<li><strong>Turn off credit</strong> stops credit for responses submitted after that moment. Credits already given stay.</li>' +
+		        '</ul>' +
+		        '<h3>Removing a Credit</h3>' +
+		        '<p>Officers can edit or remove an individual bonus credit from the Bonus Credits table on the player&rsquo;s <strong>Class Levels</strong> tab, and anyone can undo a credit they granted themselves. A credit an officer removes from a survey is not given again.</p>'
+		    }
+		  ]
+		},
+		{
+		  id: 'qualification-tests',
+		  title: 'Qualification Tests',
+		  icon: 'fas fa-clipboard-check',
+		  articles: [
+		    {
+		      id: 'qualtests-taking',
+		      title: 'Taking a Qualification Test',
+		      body: '<h2>Taking a Qualification Test</h2>' +
+		        '<p>Kingdoms can run the <strong>Reeve&rsquo;s Test</strong> and the <strong>Corpora Test</strong> right in the ORK. You take the test on your own time, it grades itself, and a passing score is written straight into your official qualifications. Each test is opt-in per kingdom, so you only see a test once your kingdom has turned it on.</p>' +
+		        '<h3>Starting a Test</h3>' +
+		        '<ol>' +
+		        '<li>Go to your own profile and find the <strong>Qualifications</strong> card in the sidebar, which shows your Reeve and Corpora status.</li>' +
+		        '<li>Click <strong>Take Tests</strong>. (If no test is ready but you have taken one before, the button reads <strong>Test History</strong>.)</li>' +
+		        '<li>Each test shows whether you have <strong>Passed</strong> (with your score and expiration date), <strong>Expired</strong>, <strong>Not passed yet</strong>, or <strong>Not yet taken</strong>, plus how many retakes you have used.</li>' +
+		        '<li>Click <strong>Take Test</strong> (or <strong>Retake Test</strong>), read the kingdom&rsquo;s instructions, and click <strong>Begin Test</strong>.</li>' +
+		        '</ol>' +
+		        '<p>If a test says it isn&rsquo;t ready yet, your kingdom is still putting the questions together. Check back soon.</p>' +
+		        '<h3>Answering Questions</h3>' +
+		        '<p>Questions come one at a time and are drawn at random, so every player gets a different mix. Pick your answer and press <strong>Submit Answer</strong>. Depending on your kingdom&rsquo;s settings, a wrong answer may show you the correct one.</p>' +
+		        '<ul>' +
+		        '<li><strong>Single-answer questions</strong> have round buttons; choose the one correct answer.</li>' +
+		        '<li><strong>Select-all-that-apply questions</strong> have square checkboxes. You must pick every correct option to get the question right; they are scored all-or-nothing.</li>' +
+		        '</ul>' +
+		        '<p>When you finish, press <strong>Submit Test</strong>. You see your score right away, and a passing score sets off a little confetti. If you leave a test partway through, that attempt is not recorded.</p>' +
+		        '<h3>Reporting a Question</h3>' +
+		        '<p>If a question looks wrong, click <strong>Report question</strong> without leaving the test. Choose a reason &mdash; <strong>Question is worded poorly</strong>, <strong>My answer was correct</strong>, <strong>This has not been updated for recent changes</strong>, or <strong>Other</strong> &mdash; and add a description. Your kingdom&rsquo;s test managers review reported questions.</p>' +
+		        '<h3>Validity and Retakes</h3>' +
+		        '<ul>' +
+		        '<li>Your kingdom decides how long a pass stays valid: a set number of days from passing, or until a fixed date (often an officer changeover). The Qualifications card shows <strong>Until</strong> with the date, or <strong>Expired</strong> once it passes.</li>' +
+		        '<li>Your kingdom may limit how many times you can take a test. If you reach the limit, you are asked to contact your local monarchy.</li>' +
+		        '<li>Use <strong>View past attempts</strong> to review earlier attempts and your answers.</li>' +
+		        '</ul>' +
+		        '<blockquote><strong>Note:</strong> Officers can still set qualifications by hand with the pencil icon on the Qualifications card, for players who qualified outside the ORK.</blockquote>'
+		    },
+		    {
+		      id: 'qualtests-setup',
+		      officer: true,
+		      title: 'Setting Up Qualification Tests',
+		      body: '<h2>Setting Up Qualification Tests</h2>' +
+		        '<h3>Who Can Do What</h3>' +
+		        '<ul>' +
+		        '<li><strong>Turn a test on</strong> &mdash; anyone who can open the kingdom page&rsquo;s <strong>Admin</strong> panel, in practice the monarchy.</li>' +
+		        '<li><strong>Run a test</strong> (settings, questions, publishing) &mdash; the Monarch, Regent, Prime Minister, GMR, anyone with kingdom edit authority, and any appointed <strong>Test Manager</strong>.</li>' +
+		        '<li><strong>Take a test</strong> &mdash; any logged-in player of the kingdom, once the test is on and published.</li>' +
+		        '</ul>' +
+		        '<p>The test tools live on the kingdom page under the <strong>Admin Tasks</strong> tab, in the <strong>Tests</strong> group: <strong>Configure Tests</strong>, <strong>Reeve&rsquo;s Test Questions</strong>, <strong>Corpora Test Questions</strong>, and the results reports.</p>' +
+		        '<h3>Getting Started</h3>' +
+		        '<ol>' +
+		        '<li><strong>Turn the test on</strong> &mdash; Kingdom page &rarr; <strong>Admin</strong> &rarr; <strong>Configuration</strong>, set <strong>Reeve&rsquo;s Test</strong> and/or <strong>Corpora Test</strong> to Yes, and <strong>Save Configuration</strong>. Players see nothing until a version is also published, so it is safe to do this first.</li>' +
+		        '<li><strong>Save your settings</strong> &mdash; <strong>Configure Tests</strong>, adjust each test, and press <strong>Save Settings</strong>. Until you save, the page shows a &ldquo;Never saved&rdquo; notice and only defaults are in effect.</li>' +
+		        '<li><strong>Write your questions</strong> &mdash; see <strong>Managing Test Questions</strong>.</li>' +
+		        '<li><strong>Publish</strong> &mdash; set the rules or Corpora version label on the draft and press <strong>Publish</strong>. The button stays disabled until the version has a label, enough active questions to fill a test, and every question has at least two answers with one marked correct.</li>' +
+		        '</ol>' +
+		        '<h3>Test Settings</h3>' +
+		        '<ul>' +
+		        '<li><strong>Questions per test</strong> &mdash; how many questions each player is asked, drawn at random. Keep your bank comfortably larger than this.</li>' +
+		        '<li><strong>Pass % required</strong> &mdash; the score needed to pass.</li>' +
+		        '<li><strong>Validity</strong> &mdash; <strong>Days from passing</strong> (a rolling window) or <strong>Until date</strong> (everyone expires on the same date). If you line it up with an officer changeover, leave a week or two of slack.</li>' +
+		        '<li><strong>Max retakes</strong> &mdash; attempts allowed per player; 0 means unlimited.</li>' +
+		        '<li><strong>Display correct answer on incorrect</strong> &mdash; whether a wrong answer reveals the right one, during the test and when reviewing past attempts.</li>' +
+		        '<li><strong>Instructions</strong> &mdash; text shown before the test begins, such as whether the rulebook may be consulted.</li>' +
+		        '<li><strong>Opt-in to share questions</strong> (Reeve&rsquo;s Test only) &mdash; share your published questions with other kingdoms and gain access to the shared library.</li>' +
+		        '</ul>' +
+		        '<h3>Test Managers</h3>' +
+		        '<p>On <strong>Configure Tests</strong>, the <strong>Test Managers</strong> card lets you hand the tests to a subject-matter expert without making them an officer. Search for a player and click <strong>Add Manager</strong>; they can manage both of the kingdom&rsquo;s tests and gain no other kingdom powers.</p>' +
+		        '<h3>Resetting Retakes</h3>' +
+		        '<p>When a retake limit is set, <strong>Reset Retakes</strong> on Configure Tests resets the count for every player on that test, which is handy after you rewrite a batch of questions. This cannot be undone.</p>' +
+		        '<blockquote><strong>Note:</strong> The GMR can run the tests but does not see the kingdom <strong>Admin</strong> button, so the monarchy flips the on/off switch. If the Admin Tasks tab has no Tests group for you, ask the monarchy to check your officer record or add you as a Test Manager.</blockquote>'
+		    },
+		    {
+		      id: 'qualtests-questions',
+		      officer: true,
+		      title: 'Managing Test Questions',
+		      body: '<h2>Managing Test Questions</h2>' +
+		        '<p>Open <strong>Reeve&rsquo;s Test Questions</strong> or <strong>Corpora Test Questions</strong> from the Tests group on the kingdom&rsquo;s Admin Tasks tab.</p>' +
+		        '<h3>Adding Questions</h3>' +
+		        '<ul>' +
+		        '<li><strong>Add Question</strong> &mdash; write the question, choose <strong>Single correct answer</strong> or <strong>Multiple correct (select all that apply)</strong>, and add answer choices. The <strong>Quick Answers</strong> buttons fill in True / False or Yes / No. A select-all question may have just one correct answer.</li>' +
+		        '<li><strong>Bulk Import</strong> &mdash; paste up to 200 questions at once, separated by blank lines. The first line is the question and the following lines are answers, with <strong>*</strong> in front of each correct one. Two or more starred answers make a select-all question; put <strong>[multi]</strong> on its own line above a select-all question that has only one correct answer. Click <strong>Parse &amp; Preview</strong>, then <strong>Import Questions</strong>.</li>' +
+		        '<li><strong>Add from Library</strong> (Reeve&rsquo;s Test only) &mdash; browse the <strong>Global Question Library</strong> of questions other kingdoms have shared and click <strong>Add</strong>. You get your own independent copy to edit as you like, badged with the kingdom it came from. Questions you already have are hidden, and the library never shows which answer is correct. Your kingdom must opt in to sharing to use the library.</li>' +
+		        '</ul>' +
+		        '<p>Questions can be exported as text in the same format Bulk Import reads, so a question bank can be copied or backed up.</p>' +
+		        '<h3>Versions</h3>' +
+		        '<p>Questions belong to <strong>versions</strong>. Your first question creates a <strong>Draft</strong> version; publishing it makes it the <strong>Live</strong> test. To change the test without disturbing the one players are taking, press <strong>Start next version</strong>: new questions go into the draft, and the live test keeps running unchanged until you publish. Previous versions are kept for reference.</p>' +
+		        '<blockquote><strong>Note:</strong> Editing a question edits it in every version that uses it, including the live test. The question form warns you when a question is live.</blockquote>' +
+		        '<p>Questions are never deleted, only archived, so players reviewing old attempts still see what they were asked.</p>' +
+		        '<h3>Reported Questions</h3>' +
+		        '<p>Questions players have reported show a count. Open the report to read the reasons and who reported it, then edit the question or click <strong>Clear Flags</strong>. Heavily reported questions are also marked in the shared library.</p>'
+		    },
+		    {
+		      id: 'qualtests-results',
+		      officer: true,
+		      title: 'Test Results Reports',
+		      body: '<h2>Test Results Reports</h2>' +
+		        '<p>Once a test is switched on, <strong>Reeve&rsquo;s Test Results</strong> and <strong>Corpora Test Results</strong> appear in the Tests group on the kingdom&rsquo;s Admin Tasks tab.</p>' +
+		        '<ul>' +
+		        '<li>The report lists everyone who has attempted the test, one row per player showing their most recent attempt, with their score, pass or fail, and current qualification expiry. Expired rows are grayed out.</li>' +
+		        '<li>Summary cards show active qualified players, active questions, and flagged questions.</li>' +
+		        '<li>Click <strong>History</strong> on a row for a player&rsquo;s full attempt log, and open an attempt to see each question exactly as it was asked, their pick, and the correct answer.</li>' +
+		        '<li>Use <strong>Export CSV</strong> or <strong>Print</strong> to take the list offline.</li>' +
+		        '</ul>' +
+		        '<p>Every attempt is stamped with the version and rules label it was taken on, so years later you can still tell which edition of the rules a player was tested against. A pass writes to the player&rsquo;s official Reeve or Corpora qualification, so every existing report that reads qualifications keeps working.</p>'
+		    }
+		  ]
+		},
+		{
 		  id: 'reports',
 		  title: 'Reports',
 		  icon: 'fas fa-chart-bar',
@@ -1834,21 +2597,30 @@ var ORKDOC_DATA = {
 		        '<li><strong>Kingdom profile &rarr; Reports tab</strong> &mdash; Kingdom-wide reports covering all parks.</li>' +
 		        '<li><strong>Park profile &rarr; Reports tab</strong> &mdash; Reports scoped to a single park.</li>' +
 		        '</ul>' +
-		        '<h3>Report Categories</h3>' +
+		        '<h3>The Kingdom Reports Tab</h3>' +
+		        '<p>On a kingdom or principality profile, the Reports tab is organized into these groups:</p>' +
 		        '<ul>' +
-		        '<li><strong>Attendance</strong> &mdash; Attendance summaries, trends, new player tracking, and the Park Attendance Explorer.</li>' +
-		        '<li><strong>Rosters</strong> &mdash; Active, inactive, waivered, unwaivered, and suspended player lists.</li>' +
-		        '<li><strong>Awards</strong> &mdash; Knights, Masters, Ladder Grid, custom awards, and class masters/paragons (kingdom-wide views include a Kingdom column).</li>' +
-		        '<li><strong>Specialty</strong> &mdash; Reeve qualified, Corpora qualified, Beltline Explorer, dues paid, and officer directories.</li>' +
-		        '<li><strong>Heraldry</strong> &mdash; Visual galleries of player, park, unit, kingdom, and event heraldry.</li>' +
-		        '<li><strong>Events</strong> &mdash; Event attendance summaries by kingdom or park.</li>' +
-		        '<li><strong>Geographic</strong> &mdash; Closest parks (shown in both miles and kilometres, with parks and kingdoms linked to their profiles) and park distance tools.</li>' +
-		        '<li><strong>Governance</strong> &mdash; Voting eligibility for participating kingdoms.</li>' +
-		        '<li><strong>Administration</strong> &mdash; Inactive (retired) parks and inactive kingdoms &amp; principalities.</li>' +
+		        '<li><strong>Players</strong> &mdash; Player Roster, Active Players, Dues Paid, Waivered, Unwaivered, Suspended, Player Attendance, Waivered Attendance, Voting Eligible (participating kingdoms only), Reeve Qualified, Corpora Qualified, Player Status Reconciliation, Guilds, <strong>Population Explorer</strong>, Hall of Legends, and the Park Officer Directory.</li>' +
+		        '<li><strong>Awards</strong> &mdash; Recommendations (when your kingdom makes them visible, or you manage the kingdom), Knights &amp; Masters, Court Report, Knights, Masters, Kingdom-level Awards, Class Masters/Paragons, Ladder Award Grid, Custom Awards, Beltline Explorer, and <strong>Award Explorer</strong>.</li>' +
+		        '<li><strong>Attendance</strong> &mdash; Past Week, Past Month, Past 3 Months, Past 6 Months, Past 12 Months, All Time, Event Attendance, Park Attendance Explorer, and New Player Attendance.</li>' +
+		        '<li><strong>Other</strong> &mdash; Park and player heraldry galleries and the Park Distance Matrix.</li>' +
+		        '<li><strong>Find</strong> &mdash; Search for players, companies &amp; households, events, and units.</li>' +
+		        '</ul>' +
+		        '<h3>The Park Reports Tab</h3>' +
+		        '<p>A park profile\'s Reports tab has three groups:</p>' +
+		        '<ul>' +
+		        '<li><strong>Players</strong> &mdash; Player Roster, Inactive Players, Active Players, Dues Paid, Waivered Players, Unwaivered Players, Suspended Players, Player Attendance, Waivered Attendance, Voting Eligible (participating kingdoms only), Reeve Qualified, Corpora Qualified, Player Status Reconciliation, Park Guilds, Closest Parks, and <strong>Population Explorer</strong>.</li>' +
+		        '<li><strong>Attendance</strong> &mdash; Past Week through All Time, plus Event Attendance.</li>' +
+		        '<li><strong>Awards</strong> &mdash; Recommendations (when visible to you), Player Awards, Class Masters, Ladder Award Grid, Custom Awards, Court Report, and <strong>Award Explorer</strong>.</li>' +
+		        '</ul>' +
+		        '<h3>Reports Outside the Reports Tab</h3>' +
+		        '<ul>' +
+		        '<li><strong>Park Activity</strong>, <strong>Inactive Parks</strong>, and <strong>Inactive Kingdoms</strong> are administrative reports opened from the admin pages (see the Administration section).</li>' +
+		        '<li>Closest Parks shows distances in both miles and kilometres, with parks and kingdoms linked to their profiles.</li>' +
 		        '</ul>' +
 		        '<h3>Public vs. Restricted Reports</h3>' +
-		        '<p>Some reports are available to all visitors (roster, knights &amp; masters, attendance, suspended). Others require you to be logged in and may be limited to officers or administrators depending on the data involved.</p>' +
-		        '<blockquote>If a report you expect to see is missing, make sure you are logged in and have the appropriate officer role for that kingdom or park.</blockquote>'
+		        '<p>Visitors who are not logged in see a short list: the Player Roster, the Park Officer Directory, Knights &amp; Masters, the Past 6 Months attendance report, and Event Attendance. A <strong>Log in</strong> notice at the top of the tab is a reminder that signing in shows the full list. Some reports are further limited to officers or administrators, depending on the data involved.</p>' +
+		        '<blockquote>If a report you expect to see is missing, make sure you are logged in and have the appropriate officer role for that kingdom or park. Many reports are wide tables that work best on a full-size screen rather than a phone.</blockquote>'
 		    },
 		    {
 		      id: 'attendance-roster-reports',
@@ -1858,11 +2630,21 @@ var ORKDOC_DATA = {
 		        '<p>These reports help officers track who is playing, how often, and whether they meet activity requirements.</p>' +
 		        '<h3>Attendance Summary</h3>' +
 		        '<p>Shows total attendance counts for a kingdom or park over a configurable time period. Trend indicators compare the current period to the previous one so you can see whether activity is growing or declining.</p>' +
+		        '<h3>All Time Attendance for a Kingdom</h3>' +
+		        '<p>The <strong>All Time</strong> report for a kingdom reads every sign-in the kingdom has ever recorded, so it is much slower than the shorter periods. Before it starts, the ORK asks you to confirm (&ldquo;All-time attendance is a big report&rdquo;) and, once you choose <strong>Continue</strong>, shows a &ldquo;Building the report&rdquo; notice. Leave the page open and do not click again &mdash; it can take up to a minute.</p>' +
+		        '<ul>' +
+		        '<li>The All Time report requires you to be logged in.</li>' +
+		        '<li>If the same report is already being built (for example, after a second click), you see <strong>This report is already being built</strong>. The page checks again by itself every 10 seconds.</li>' +
+		        '<li>If the report runs too long, the site stops it so other pages stay fast and shows <strong>This report took too long</strong>, with a <strong>Try again</strong> link. It usually works on a second try, and a shorter period loads right away.</li>' +
+		        '<li>Once built, the report is kept for a few minutes, so opening it again soon afterwards is quick.</li>' +
+		        '</ul>' +
+		        '<p>Park and event attendance reports are small and load without these steps.</p>' +
 		        '<h3>Park Attendance Explorer</h3>' +
 		        '<p>An interactive report that lets you dig into attendance patterns. Choose a time range and a grouping period (weekly, monthly, quarterly, or annually). In <strong>All Parks</strong> mode, you see one row per park with sign-in totals, unique players, and member thresholds. In <strong>Single Park</strong> mode, you see a player-by-period pivot table showing exactly when each person attended. Options include filtering to local players only and setting a minimum sign-in count.</p>' +
 		        '<p><strong>Grid View</strong> (All Parks mode) pivots the table so each park becomes a row and each time period becomes a column &mdash; with an average column shown first &mdash; making it easy to scan a whole kingdom\'s attendance trend at a glance. You can switch the grid to show either total sign-ins or unique players per period.</p>' +
 		        '<p><strong>Local Players Only</strong> narrows the results to players whose home park is the one being viewed, filtering out visitors from other chapters. In Single Park mode this focuses the player pivot on your own members; it is also available alongside Grid View.</p>' +
 		        '<p>When you group by <strong>year</strong>, the player roster is bucketed by year so you can compare who attended in each year side by side &mdash; a quick way to spot returning members and year-over-year changes.</p>' +
+		        '<p><strong>Export CSV</strong> and <strong>Print</strong> work in Single Park mode as well as All Parks mode. The single-park table is sorted by each player\'s total sign-ins, highest first.</p>' +
 		        '<h3>New Player Attendance</h3>' +
 		        '<p>Tracks players who first appeared in the system within a configurable date window (default 90 days). Useful for measuring new-player retention by showing how many of those newcomers returned for additional visits.</p>' +
 		        '<h3>Event Attendance</h3>' +
@@ -1876,7 +2658,11 @@ var ORKDOC_DATA = {
 		        '<li><strong>Waivered / Unwaivered</strong> &mdash; Filters the roster by waiver status.</li>' +
 		        '<li><strong>Suspended</strong> &mdash; Shows players who are currently under suspension, including dates and reason.</li>' +
 		        '<li><strong>Dues Paid</strong> &mdash; Players whose dues are recorded as current.</li>' +
-		        '</ul>'
+		        '</ul>' +
+		        '<h3>The Mundane Column</h3>' +
+		        '<p>Every roster variant (Player Roster, Waivered, Unwaivered, Dues Paid, and Suspended) shows a <strong>Mundane</strong> column with the player\'s real name to ORK administrators and to officers with edit rights over the kingdom or park being reported on. Everyone else does not see the column. A player who has restricted their mundane name shows &ldquo;Restricted&rdquo;. The <strong>Column Guide</strong> beside each roster lists the same columns, in the same order, as the table.</p>' +
+		        '<h3>Dues Expiry Reminders</h3>' +
+		        '<p>The Dues Paid report shows each player\'s <strong>Dues Through</strong> date. Players are also reminded directly: starting 30 days before their dues run out and for 30 days after they lapse, a logged-in player sees a banner such as &ldquo;Your dues expire in 12 days&rdquo; or &ldquo;Your dues lapsed 3 days ago&rdquo;, with a <strong>View my dues</strong> link and a suggestion to see their Prime Minister to renew. The same message appears as an alert on their own profile. Players with lifetime dues, or no dues on file, are not reminded. Dismissing the banner hides it for the rest of that sign-in session; it returns sooner if the dues date changes or the notice moves from expiring to lapsed. The profile alert is not dismissed with it.</p>'
 		    },
 		    {
 		      id: 'award-specialty-reports',
@@ -1908,6 +2694,63 @@ var ORKDOC_DATA = {
 		        '</ul>'
 		    },
 		    {
+		      id: 'population-explorer',
+		      title: 'Population Explorer',
+		      body: '<h2>Population Explorer</h2>' +
+		        '<p>The <strong>Population Explorer</strong> lists the players of one kingdom or park who match rules you build, with the columns you choose. Use it to answer questions such as &ldquo;who has signed in at least six times in the last six months but has not paid dues?&rdquo; It shows personas only &mdash; no real names or email addresses, on screen or in the export.</p>' +
+		        '<h3>Where to Find It</h3>' +
+		        '<p>Log in, open the <strong>Reports</strong> tab on a kingdom or park profile, and choose <strong>Population Explorer</strong> in the <strong>Players</strong> group. Any logged-in player can run it.</p>' +
+		        '<h3>Who Is Included</h3>' +
+		        '<ul>' +
+		        '<li>On a <strong>park</strong>, every player whose home park is that park, active or not.</li>' +
+		        '<li>On a <strong>kingdom</strong>, every player whose home kingdom is that kingdom, active or not. A kingdom\'s principalities are included only when the kingdom has turned on <strong>Include Principality in Statistics</strong>.</li>' +
+		        '<li>Legends (In Memoriam players) are left out unless a rule asks for them.</li>' +
+		        '</ul>' +
+		        '<h3>Building Rules</h3>' +
+		        '<p>In the <strong>Filters</strong> card, use <strong>+ Rule</strong> to add a condition and <strong>+ Group</strong> to nest conditions, with an AND/OR switch for each group. Rules are grouped by topic:</p>' +
+		        '<ul>' +
+		        '<li><strong>Activity</strong> &mdash; last sign-in date or days ago, player since, sign-ins in the last N months, total sign-ins, last class played, and classes played recently.</li>' +
+		        '<li><strong>Location</strong> &mdash; home kingdom, home park, and the park of the last sign-in.</li>' +
+		        '<li><strong>Status</strong> &mdash; dues paid, dues paid through, waivered, active, and Legend. Officers of the kingdom or park also get <strong>Suspended</strong> and <strong>Banned</strong>.</li>' +
+		        '<li><strong>Peerage</strong>, <strong>Awards</strong>, and <strong>Ladder Award Ranks</strong> &mdash; knighthoods, masterhoods, paragons, specific awards, award counts, and ladder ranks.</li>' +
+		        '<li><strong>Qualifications</strong> &mdash; Reeve qualified and Corpora qualified.</li>' +
+		        '</ul>' +
+		        '<p>The <strong>Sign-ins counted</strong> switch (<strong>In-Person</strong>, <strong>Online</strong>, or <strong>All</strong>) applies to every sign-in rule and column. Pick columns in the <strong>Columns</strong> card (Persona is always shown), then press <strong>Run</strong>.</p>' +
+		        '<h3>Results, Export, and Sharing</h3>' +
+		        '<ul>' +
+		        '<li>The results table can be sorted, searched, and printed. Up to 5,000 matches are shown.</li>' +
+		        '<li><strong>Export</strong> downloads the results as an Excel file. It is available after a successful run.</li>' +
+		        '<li><strong>Copy link</strong> copies a link that carries your rules, columns, and scope (not the results). Anyone logged in who opens it sees the report run with the same settings.</li>' +
+		        '<li><strong>Help</strong> opens the full Population Explorer guide, including a reference for every rule.</li>' +
+		        '</ul>' +
+		        '<blockquote><strong>Note:</strong> Very broad searches can time out with &ldquo;This query took too long &mdash; narrow your filter.&rdquo; You can run one Population Explorer search at a time.</blockquote>'
+		    },
+		    {
+		      id: 'award-explorer',
+		      title: 'Award Explorer',
+		      body: '<h2>Award Explorer</h2>' +
+		        '<p>The <strong>Award Explorer</strong> lists award grants, one row per award given, newest first &mdash; so a player with five awards appears five times. Where the Population Explorer lists <em>players</em>, the Award Explorer lists <em>awards</em>.</p>' +
+		        '<h3>Where to Find It</h3>' +
+		        '<p>Log in, open the <strong>Reports</strong> tab on a kingdom or park profile, and choose <strong>Award Explorer</strong> in the <strong>Awards</strong> group. Award records are public, but this report is available only to signed-in members.</p>' +
+		        '<h3>Searching</h3>' +
+		        '<ul>' +
+		        '<li>Opening it from a kingdom or park starts with a filter for players who belong there now. You can remove that filter to search everywhere. Nothing runs until you press <strong>Run</strong>.</li>' +
+		        '<li>The search box finds a recipient or an award by name.</li>' +
+		        '<li>The date window defaults to <strong>Last 12 months</strong>; choose <strong>Last 5 years</strong> or <strong>Everything</strong> to see older awards.</li>' +
+		        '<li><strong>Quick picks</strong> &mdash; <strong>Knights</strong>, <strong>Masterhoods</strong>, <strong>Paragons</strong>, <strong>Ladder awards</strong>, <strong>Titles</strong>, and <strong>Kingdom-level</strong> &mdash; replace your rules with a ready-made search and run it.</li>' +
+		        '<li>The <strong>Filters</strong> card builds rules about when an award was given, which award, where it was given, and who received or gave it.</li>' +
+		        '<li>Revoked awards and awards stripped from a player are left out unless you tick <strong>Include revoked awards</strong> or <strong>Include awards stripped from a player</strong>.</li>' +
+		        '</ul>' +
+		        '<h3>Reading the Results</h3>' +
+		        '<p>A plain-English sentence above the table summarizes the search. <strong>Recipient\'s park</strong> and <strong>Recipient\'s kingdom</strong> are where the player belongs today; <strong>Park it was given in</strong> and <strong>Kingdom it was given in</strong> are recorded on the award itself. <strong>Given by</strong> is the person recorded as giving the award, not whoever typed it in. Awards with no recorded date never match a date rule &mdash; use the <strong>Date is unknown</strong> rule to find them.</p>' +
+		        '<h3>Export and Sharing</h3>' +
+		        '<ul>' +
+		        '<li><strong>CSV</strong> downloads every loaded row (up to 5,000), not just the current page.</li>' +
+		        '<li><strong>Copy link</strong> shares your filters, columns, and date range. Someone opening the link sees a banner explaining it is a shared filter, with a <strong>Start over with a blank report</strong> button.</li>' +
+		        '<li><strong>Help</strong> opens the full Award Explorer guide.</li>' +
+		        '</ul>'
+		    },
+		    {
 		      id: 'voting-eligibility',
 		      officer: true,
 		      title: 'Voting Eligibility',
@@ -1924,6 +2767,9 @@ var ORKDOC_DATA = {
 		        '<li>In some kingdoms, have been a <strong>chapter member for a minimum number of months</strong>.</li>' +
 		        '</ul>' +
 		        '<p>The exact thresholds and time window for your kingdom are always printed at the top of the report, so you never have to guess what the current rules are.</p>' +
+		        '<h3>Sign-ins Spread Across Months</h3>' +
+		        '<p>Some kingdoms also require the counted sign-ins to fall in more than one calendar month. Painted Skies, for example, asks for six sign-ins in the past six months, spread across at least two different months. For these kingdoms the report adds a <strong>Months</strong> column showing how many different calendar months a player\'s counted sign-ins fall in, marked against the number required.</p>' +
+		        '<p>Where a kingdom also sets a minimum age, the rules summary says so. The ORK does not hold birth dates, so officers must confirm age by hand.</p>' +
 		        '<h3>Online Sign-ins</h3>' +
 		        '<p>Some kingdoms do not count online or virtual gatherings toward voting attendance. When a kingdom uses that rule, sign-ins at events with &ldquo;Online&rdquo; in the name are left out of the totals, and the report can show an <strong>excluded online sign-in count</strong> so you can see how many of a player\'s sign-ins were set aside. This is informational only &mdash; it explains why a total may look lower than expected.</p>' +
 		        '<h3>Active Knights</h3>' +
@@ -1945,6 +2791,27 @@ var ORKDOC_DATA = {
 		        '<h3>Exporting</h3>' +
 		        '<p>Both reports include an <strong>Export CSV</strong> button so you can pull the list into a spreadsheet, and a <strong>Print</strong> option for a clean paper copy.</p>' +
 		        '<blockquote><strong>Tip:</strong> A park or kingdom appears here because someone set its status to Retired. If an active group shows up by mistake, correct its status from its profile and it will drop off the list.</blockquote>'
+		    },
+		    {
+		      id: 'park-activity',
+		      officer: true,
+		      title: 'Park Activity Report',
+		      body: '<h2>Park Activity Report</h2>' +
+		        '<p>The <strong>Park Activity</strong> report lists every active park with its most recent attendance and its sign-in totals over a chosen window. It is a quick way to spot chapters that have gone quiet before they need to be retired.</p>' +
+		        '<h3>Who Can Use It</h3>' +
+		        '<ul>' +
+		        '<li><strong>ORK Administrators</strong> open it from the <strong>Reports</strong> list on the Admin Dashboard and can view any kingdom, or <strong>All Kingdoms</strong> at once.</li>' +
+		        '<li><strong>Kingdom officers</strong> with edit rights over their kingdom can also run it, limited to their own kingdom.</li>' +
+		        '</ul>' +
+		        '<h3>Options</h3>' +
+		        '<ul>' +
+		        '<li><strong>Kingdom</strong> &mdash; which kingdom to report on (administrators only).</li>' +
+		        '<li><strong>Window</strong> &mdash; Last 12 months, Last 24 months (the default), Last 36 months, or Last 5 years.</li>' +
+		        '<li><strong>Include retired parks</strong> &mdash; also list parks marked Retired.</li>' +
+		        '</ul>' +
+		        '<p>Press <strong>Run Report</strong> to apply your choices.</p>' +
+		        '<h3>What It Shows</h3>' +
+		        '<p>Summary cards count the parks listed, total attendances in the window, parks <strong>Quiet &gt; 90 Days</strong>, and parks with <strong>No Attendance Ever</strong>. The table shows each park\'s kingdom, type, <strong>Last Attendance</strong>, <strong>Days Inactive</strong>, <strong>Sign-in Days</strong>, <strong>Attendances</strong>, and <strong>Players</strong> for the window. Use <strong>Export CSV</strong> or <strong>Print</strong> to take the list elsewhere.</p>'
 		    }
 		  ]
 		},
@@ -1959,20 +2826,20 @@ var ORKDOC_DATA = {
 		      officer: true,
 		      title: 'Admin Dashboard',
 		      body: '<h2>Admin Dashboard</h2>' +
-		        '<p>The Admin Dashboard provides a high-level overview of the ORK&rsquo;s health and activity. It is the landing page for administrators and authorized officers.</p>' +
+		        '<p>The Admin Dashboard (<strong>ORK Administration</strong>) is the system control panel for ORK Administrators. It gives a high-level overview of activity across the whole ORK and links to every global tool.</p>' +
 		        '<h3>What the Dashboard Shows</h3>' +
 		        '<ul>' +
-		        '<li><strong>Active Kingdoms Summary</strong> &mdash; A snapshot of every active kingdom with recent attendance and player counts.</li>' +
-		        '<li><strong>Total Active Players</strong> &mdash; The number of distinct players who have signed in within the last six months.</li>' +
-		        '<li><strong>Year-over-Year Trends</strong> &mdash; Comparison cards for awards entered, attendance records, distinct active players, and award recommendations between this year and last year.</li>' +
+		        '<li><strong>Headline cards</strong> &mdash; Awards This Year, Attendance This Year, Active Players (1yr), and Recommendations This Year, each compared with last year.</li>' +
+		        '<li><strong>Kingdom Overview</strong> &mdash; A table of every active kingdom with recent attendance and player counts, with an In-Person / Online / All switch.</li>' +
+		        '<li><strong>Action cards</strong> &mdash; Kingdoms (Create Kingdom, Create Park, Inactive Kingdoms), Players (Create Player, Move Player, Merge Players, Bonus Credits), Parks (Transfer Park, Migrate Park Members, Inactive Parks), and Units &amp; Authorization (Merge Units, Global Permissions).</li>' +
+		        '<li><strong>Reports</strong> &mdash; Kingdom Officer Directory, Suspended Players, Knights &amp; Masters, Kingdom-level Awards, Class Masters / Paragons, Companies &amp; Households, Top Parks by Attendance, Park Activity, New Player Attendance, Audit Log, Server Health, State of Amtgard Report, Release Feature Utilization, and Surveys.</li>' +
+		        '<li><strong>Quick Links</strong> &mdash; Source Code, Global Permissions, and the Administrator Guide.</li>' +
 		        '</ul>' +
+		        '<h3>Cached Figures</h3>' +
+		        '<p>The headline cards and the Kingdom Overview take a while to calculate, so the dashboard keeps them for up to 12 hours. A line above the cards reads <strong>Figures as of</strong> followed by the time they were calculated. Click <strong>Refresh stats</strong> to recompute them now; it takes a few seconds.</p>' +
 		        '<h3>Who Can Access It</h3>' +
-		        '<ul>' +
-		        '<li><strong>ORK Administrators</strong> &mdash; Full access to every function in the admin panel, including global player management, kingdom creation, and system-wide merges.</li>' +
-		        '<li><strong>Kingdom Officers</strong> &mdash; Access to admin functions scoped to their kingdom (player management, park management, reports).</li>' +
-		        '<li><strong>Park Officers</strong> &mdash; Access to admin functions scoped to their park (attendance entry, player creation, awards).</li>' +
-		        '</ul>' +
-		        '<blockquote>The dashboard is only visible when you are logged in. If you do not see it, you may not have an officer role assigned. Contact your kingdom&rsquo;s Monarch or Prime Minister for assistance.</blockquote>'
+		        '<p>The Admin Dashboard is for <strong>ORK Administrators</strong> only. Anyone else who opens it is returned to the home page. Kingdom and park officers manage their own areas from the <strong>Admin</strong> button and <strong>Admin</strong> tab on their kingdom or park profile instead.</p>' +
+		        '<blockquote>New administrators should read the <strong>Administrator Guide</strong> first &mdash; see the ORK Administrator Guide article.</blockquote>'
 		    },
 		    {
 		      id: 'player-admin',
@@ -2034,6 +2901,14 @@ var ORKDOC_DATA = {
 		        '</ul>' +
 		        '<h3>Viewing &amp; Managing Authorizations</h3>' +
 		        '<p>Administrators can view, add, and remove authorizations from the admin panel. Each authorization entry shows the player, entity type, entity name, and role. To add a new authorization, search for the player by persona and select the appropriate type, entity, and role.</p>' +
+		        '<p>Kingdom and park officers manage their own grants from <strong>Roles &amp; Permissions</strong> on the <strong>Admin</strong> tab of their kingdom or park profile.</p>' +
+		        '<h3>Who Can See the Lists</h3>' +
+		        '<ul>' +
+		        '<li>The <strong>system-wide</strong> list of authorizations (Global Permissions) is visible only to signed-in ORK Administrators.</li>' +
+		        '<li>Lists for one specific park, kingdom, event, or unit are unaffected &mdash; for example, a unit\'s page still shows who manages that unit.</li>' +
+		        '</ul>' +
+		        '<h3>Granting Global Admin</h3>' +
+		        '<p>The Global Permissions page includes a <strong>Granting guide</strong> button that opens the &ldquo;Granting and reviewing access&rdquo; part of the Administrator Guide. Read it before granting system-wide access. The administrators table shows each admin\'s <strong>Last Seen</strong> date &mdash; their last activity on the ORK, to the day.</p>' +
 		        '<h3>Scoped Admin Grants Stay Scoped</h3>' +
 		        '<p>An <strong>Admin</strong> role granted for a specific park or kingdom applies only to that park or kingdom. Scoped Park Admin and Kingdom Admin grants are no longer treated as system-wide authority &mdash; only a true ORK Admin authorization (with no specific entity) carries global override across the entire ORK.</p>' +
 		        '<p>To make this clear, a player\'s profile banner surfaces any scoped Park Admin or Kingdom Admin grants they hold, so you can see at a glance the exact scope of someone\'s elevated access.</p>' +
@@ -2072,6 +2947,8 @@ var ORKDOC_DATA = {
 		        '<li><strong>Name resolution with links</strong> &mdash; Record IDs stored in the raw data are translated into readable names (players, parks, kingdoms, events, units, awards) and linked to their profiles, so you can jump straight to the affected record.</li>' +
 		        '<li><strong>Record IDs</strong> &mdash; The underlying identifiers remain visible for precise reference.</li>' +
 		        '</ul>' +
+		        '<h3>Coverage</h3>' +
+		        '<p>History is uneven before mid-2026: player, award, and attendance changes go back to 2016, but permission changes have only been logged since May 2026. The log records who made a change, not which permission allowed it, so it cannot tell whether someone acted as an administrator or as an officer.</p>' +
 		        '<blockquote>The Audit Log is available to ORK Administrators only. It is a read-only history &mdash; viewing the log never changes any data.</blockquote>'
 		    },
 		    {
@@ -2104,9 +2981,49 @@ var ORKDOC_DATA = {
 		        '<li><strong>Database metrics</strong> &mdash; Statements per second, active queries, and other database activity indicators.</li>' +
 		        '<li><strong>Cache checks</strong> &mdash; The status of the Memcache and OPcache layers that keep the site fast.</li>' +
 		        '<li><strong>Weather API stats</strong> &mdash; Usage of the external weather service.</li>' +
+		        '<li><strong>Weather Data Freshness</strong> &mdash; How current each park\'s stored forecast is, including parks with a stale row (older than 4 hours) and parks with no weather data at all.</li>' +
+		        '<li><strong>Active Queries</strong> and <strong>Active Workers</strong> &mdash; The database queries and web requests running right now.</li>' +
+		        '<li><strong>Optional Checks</strong> &mdash; On-demand buttons: Check Filesystem, Check Memcache, Check OPcache, Refresh Weather, and Weather API Stats.</li>' +
 		        '<li><strong>Threshold event log</strong> &mdash; A history of moments when a monitored metric crossed a warning level.</li>' +
 		        '</ul>' +
+		        '<p>A <strong>Load Test</strong> panel appears only on development servers, never on the live ORK.</p>' +
 		        '<blockquote>This page is for technical administrators only and is restricted to ORK Administrators. The figures here describe server infrastructure, not Amtgard records, and are not needed for day-to-day officer tasks.</blockquote>'
+		    },
+		    {
+		      id: 'admin-guide',
+		      officer: true,
+		      title: 'ORK Administrator Guide',
+		      body: '<h2>ORK Administrator Guide</h2>' +
+		        '<p>The <strong>ORK Administrator Guide</strong> is a page inside the ORK written for global administrators. It explains what global admin is, when to use it, and &mdash; just as important &mdash; when not to.</p>' +
+		        '<h3>Where to Find It</h3>' +
+		        '<p>Open it from the Admin Dashboard: the <strong>Admin Guide</strong> badge in the header, the <strong>Read the guide</strong> button, or <strong>Administrator Guide</strong> under Quick Links. The Global Permissions page also links to it with a <strong>Granting guide</strong> button. The guide is available to ORK Administrators only, and shows when it was last updated.</p>' +
+		        '<h3>What It Covers</h3>' +
+		        '<ul>' +
+		        '<li><strong>What global admin is</strong> and <strong>the core principle</strong> behind using it.</li>' +
+		        '<li><strong>Do</strong> and <strong>Don\'t</strong> lists, and how to help the community.</li>' +
+		        '<li><strong>High-impact actions</strong> such as merges and transfers that are hard to undo.</li>' +
+		        '<li><strong>Granting and reviewing access</strong> &mdash; grant the narrowest scope and lowest level that does the job, and review the administrators list regularly using its Last Seen dates.</li>' +
+		        '<li><strong>Accounts and security</strong>, <strong>what is logged</strong> in the Audit Log, and what to do <strong>when unsure</strong>.</li>' +
+		        '</ul>' +
+		        '<blockquote><strong>Note:</strong> If a person\'s work is all inside one kingdom, the guide recommends granting a permission through that kingdom\'s Roles &amp; Permissions rather than global admin.</blockquote>'
+		    },
+		    {
+		      id: 'release-utilization',
+		      officer: true,
+		      title: 'Release Feature Utilization',
+		      body: '<h2>Release Feature Utilization</h2>' +
+		        '<p>The <strong>Release Feature Utilization</strong> report shows how much each ORK release\'s new features are actually being used. It helps the ORK team see which features have caught on and which need more attention.</p>' +
+		        '<h3>Where to Find It</h3>' +
+		        '<p>Open it from the <strong>Reports</strong> list on the Admin Dashboard. It is available to ORK Administrators only.</p>' +
+		        '<h3>How It Is Organized</h3>' +
+		        '<p>The <strong>Releases</strong> menu on the left lists each release by version and name. Each release has a card per feature, with headline numbers and charts &mdash; for example, Court Planner, Recommendations Manager, Surveys Created, Survey Responses &amp; Trends, Bonus Credits Awarded, Event Schedule &amp; Activity Leads, and Account Helper. A <strong>Print</strong> button produces a paper copy.</p>' +
+		        '<h3>A Few Cards in Detail</h3>' +
+		        '<ul>' +
+		        '<li><strong>Multi-Device Sessions</strong> &mdash; Players can now stay signed in on up to six devices at once; signing in on a seventh signs the oldest one out. The card shows signed-in players right now, active sessions, players with two or more sessions, and sign-ins over the last 7 and 30 days.</li>' +
+		        '<li><strong>Survey Responses &amp; Trends</strong> &mdash; Shows survey completion, including <strong>Typical time to complete</strong> (the median, in minutes) and <strong>95% finish within</strong> (the 95th percentile). The median is used because a few very long sessions made an average misleading.</li>' +
+		        '</ul>' +
+		        '<h3>Platform Trends</h3>' +
+		        '<p>For a public view of overall ORK usage over time &mdash; visitors, sign-ins by kind of app, players on the field each week, and site traffic &mdash; see <strong>Platform Trends</strong>, linked from the Amtgard Week in Review (&ldquo;Also worth a visit: Platform Trends&rdquo;, and <strong>Trends</strong> in its footer). Each chart there has a <strong>Data table</strong> you can expand.</p>'
 		    }
 		  ]
 		}
