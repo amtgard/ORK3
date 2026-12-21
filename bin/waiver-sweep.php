@@ -2,21 +2,18 @@
 <?php
 
 /**
- * Digital waivers: daily expiry sweep and SmartWaiver reconcile
- * (docs/superpowers/specs/2026-12-21-digital-waivers-design.md §11).
+ * Digital waivers: OPTIONAL, MANUALLY RUN provider reconciliation
+ * (docs/superpowers/specs/2026-12-21-digital-waivers-design.md §17.6).
  *
- * Expires waivers whose date has passed (and sends the matching bell
- * notifications), then pulls recent SmartWaiver waivers for every configured
- * kingdom to catch any a webhook missed. Both steps are idempotent, so running
- * it more often is harmless. The MyAmtgard alert is computed at read time, so a
- * missed run leaves only the legacy flag and the bell stale. Cron, daily at
- * 03:17 Central:
- *
- *     # /etc/cron.d/ork-waiver-sweep
- *     17 3 * * * www-data /usr/bin/php /var/www/ORK3/bin/waiver-sweep.php >> /var/log/ork-waiver-sweep.log 2>&1
+ * Asks each kingdom's waiver provider (SmartWaiver, WaiverForever) for recent
+ * waivers a webhook may have missed and re-checks stored waivers for provider
+ * revocations. It is not scheduled and nothing depends on it: expiry is read
+ * from ork_mundane.waiver_expires at read time, and officers have "Sync now"
+ * buttons that do the same work. Idempotent, so running it more often is
+ * harmless.
  *
  * CLI only: bin/ sits under the web docroot, and an anonymous GET must not be
- * able to run the sweep.
+ * able to run it.
  */
 
 if ('cli' !== PHP_SAPI) {
@@ -32,37 +29,43 @@ if (empty($_SERVER['HTTP_HOST'])) {
 
 require_once dirname(__DIR__) . '/startup.php';
 
-$expiry = Waiver::sweepExpiry(date('Y-m-d'));
 $recon = Waiver::reconcileAll(time());
 
 $stamp = date('Y-m-d H:i:s');
 $created = 0;
+$revoked = 0;
+$expired = 0;
 $errors = 0;
 foreach ($recon as $r) {
     $created += (int) $r['Created'];
+    $revoked += (int) $r['Revoked'];
+    $expired += (int) $r['Expired'];
     $errors += $r['Error'] !== null ? 1 : 0;
 }
 fprintf(
     STDOUT,
-    "[%s] waiver-sweep expired=%d notified=%d recomputed=%d kingdoms=%d created=%d errors=%d\n",
+    "[%s] waiver-reconcile kingdoms=%d created=%d revoked=%d expired=%d errors=%d\n",
     $stamp,
-    $expiry['Expired'],
-    $expiry['Notified'],
-    $expiry['Recomputed'],
     count($recon),
     $created,
+    $revoked,
+    $expired,
     $errors
 );
 foreach ($recon as $r) {
-    if ($r['Created'] > 0 || $r['Unmatched'] > 0 || $r['Error'] !== null) {
+    if ($r['Created'] > 0 || $r['Unmatched'] > 0 || $r['Revoked'] > 0 || $r['Expired'] > 0 || $r['Error'] !== null) {
         fprintf(
             STDOUT,
-            "[%s] kingdom=%d fetched=%d created=%d unmatched=%d%s\n",
+            "[%s] kingdom=%d mode=%s fetched=%d created=%d unmatched=%d rechecked=%d revoked=%d expired=%d%s\n",
             $stamp,
             $r['KingdomId'],
+            $r['Mode'],
             $r['Fetched'],
             $r['Created'],
             $r['Unmatched'],
+            $r['Rechecked'],
+            $r['Revoked'],
+            $r['Expired'],
             $r['Error'] !== null ? ' error=' . $r['Error'] : ''
         );
     }

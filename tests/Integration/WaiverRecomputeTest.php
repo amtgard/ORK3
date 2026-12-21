@@ -171,7 +171,7 @@ final class WaiverRecomputeTest extends TestCase
         $this->assertSame('expired', Waiver::statusFor($p['mundane_id'])['State']);
     }
 
-    public function testExpireWaiversSuppressesBellUnlessNotify(): void
+    public function testExpireWaiversBellsOnlyWithNotify(): void
     {
         $a = $this->fx->createPlayer($this->park, 'q1');
         $b = $this->fx->createPlayer($this->park, 'q2');
@@ -179,8 +179,10 @@ final class WaiverRecomputeTest extends TestCase
         $wb = Waiver::recordManual(1, $b['mundane_id'], 'officer');
         Waiver::expireWaivers([$wa], 1, 'bulk_expire', false);
         Waiver::expireWaivers([$wb], 1, 'bulk_expire', true);
-        $this->assertSame(3, (int) $this->fx->waiverRows($a['mundane_id'])[0]['notified_stage']);
-        $this->assertSame(0, (int) $this->fx->waiverRows($b['mundane_id'])[0]['notified_stage']);
+        $bells = static fn (PDO $pdo, int $mid): int => (int) $pdo->query('SELECT COUNT(*) FROM ' . DB_PREFIX . "notification WHERE mundane_id = $mid AND type = 'waiver_expired'")->fetchColumn();
+        $this->assertSame(0, $bells($this->pdo, $a['mundane_id']));
+        $this->assertSame(1, $bells($this->pdo, $b['mundane_id']));
+        $this->assertSame(0, (int) $this->fx->waiverRows($b['mundane_id'])[0]['notified_stage'], 'notified_stage is unused');
     }
 
     public function testExpireWaiversIgnoresNonActiveIds(): void

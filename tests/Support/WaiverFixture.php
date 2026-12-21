@@ -72,11 +72,11 @@ final class WaiverFixture
     /**
      * @return array{mundane_id: int, token: string, park_id: int, kingdom_id: int}
      */
-    public function createPlayer(int $parkId, string $suffix = 'pl', int $waivered = 0): array
+    public function createPlayer(int $parkId, string $suffix = 'pl', int $waivered = 0, ?string $waiverExpires = null): array
     {
         $kingdomId = $this->kingdomIdForPark($parkId);
         $token = md5(self::MARKER . $suffix . bin2hex(random_bytes(8)));
-        $mundaneId = $this->insertMundane($suffix, $parkId, $kingdomId, $token, $waivered);
+        $mundaneId = $this->insertMundane($suffix, $parkId, $kingdomId, $token, $waivered, $waiverExpires);
 
         return ['mundane_id' => $mundaneId, 'token' => $token, 'park_id' => $parkId, 'kingdom_id' => $kingdomId];
     }
@@ -136,6 +136,15 @@ final class WaiverFixture
         return $s->fetchAll(PDO::FETCH_ASSOC);
     }
 
+    public function waiverExpires(int $mid): ?string
+    {
+        $s = $this->pdo->prepare('SELECT waiver_expires FROM ' . DB_PREFIX . 'mundane WHERE mundane_id = ?');
+        $s->execute([$mid]);
+        $v = $s->fetchColumn();
+
+        return $v === false || $v === null ? null : (string) $v;
+    }
+
     public function flag(int $mid): int
     {
         $s = $this->pdo->prepare('SELECT waivered FROM ' . DB_PREFIX . 'mundane WHERE mundane_id = ?');
@@ -190,15 +199,15 @@ final class WaiverFixture
         )->execute([$mundaneId, $parkId, $kingdomId, $role]);
     }
 
-    private function insertMundane(string $suffix, int $parkId, int $kingdomId, string $token, int $waivered): int
+    private function insertMundane(string $suffix, int $parkId, int $kingdomId, string $token, int $waivered, ?string $waiverExpires = null): int
     {
         $username = strtolower(self::MARKER . '_' . $suffix . '_' . substr($token, 0, 8));
         $this->pdo->prepare(
             'INSERT INTO ' . DB_PREFIX . 'mundane (given_name, surname, other_name, username, persona, email, park_id, kingdom_id,
-                token, waiver_ext, password_expires, password_salt, xtoken, reeve_qualified_until, waivered, active, modified)
-             VALUES (?, ?, \'\', ?, ?, ?, ?, ?, ?, \'\', \'2099-01-01 00:00:00\', \'\', \'\', \'2000-01-01\', ?, 1, NOW())'
+                token, waiver_ext, password_expires, password_salt, xtoken, reeve_qualified_until, waivered, waiver_expires, active, modified)
+             VALUES (?, ?, \'\', ?, ?, ?, ?, ?, ?, \'\', \'2099-01-01 00:00:00\', \'\', \'\', \'2000-01-01\', ?, ?, 1, NOW())'
         )->execute(['Test', ucfirst($suffix), $username, self::MARKER . ' ' . $suffix . ' ' . substr($token, 0, 4), $username . '@example.test',
-            $parkId, $kingdomId, $token, $waivered]);
+            $parkId, $kingdomId, $token, $waivered, $waiverExpires]);
         $id = (int) $this->pdo->lastInsertId();
         $this->mundaneIds[] = $id;
 

@@ -85,9 +85,29 @@ class Model_Waiver extends Model
         return Waiver::checkPending($mid);
     }
 
-    public function handle_webhook(string $mode, int $kid, string $token, string $raw, array $post): array
+    public function handle_webhook(string $mode, int $kid, string $token, string $raw, array $post, array $headers = []): array
     {
-        return Waiver::handleWebhook($mode, $kid, $token, $raw, $post);
+        return Waiver::handleWebhook($mode, $kid, $token, $raw, $post, $headers);
+    }
+
+    public function sync_player(int $uid, int $mid): array
+    {
+        return Waiver::syncPlayer($uid, $mid);
+    }
+
+    public function sync_kingdom(int $uid, int $kid): array
+    {
+        return Waiver::syncKingdom($uid, $kid);
+    }
+
+    public function install_webhook(int $uid, int $kid): array
+    {
+        return Waiver::installWebhook($uid, $kid);
+    }
+
+    public function remove_webhook(int $uid, int $kid): array
+    {
+        return Waiver::removeWebhook($uid, $kid);
     }
 
     // ---- Tokens ----------------------------------------------------------

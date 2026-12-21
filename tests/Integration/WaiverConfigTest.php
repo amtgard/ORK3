@@ -88,7 +88,8 @@ final class WaiverConfigTest extends TestCase
         $c = Waiver::getConfig($this->kid);
         $this->assertSame('none', $c['Mode']);
         $this->assertSame(365, $c['ExpireDays']);
-        $this->assertSame(30, $c['WarnDays']);
+        $this->assertSame(15, $c['WarnDays']);
+        $this->assertSame(['Subscriptions' => [], 'LastAt' => null, 'LastSignature' => null, 'CanInstall' => false, 'HasSecret' => false, 'Stale' => false], $c['Webhook']);
         $this->assertSame('keep', $c['ParkMovePolicy']);
         $this->assertFalse($c['HasRow']);
         $this->assertFalse($c['Ready']);
@@ -171,7 +172,6 @@ final class WaiverConfigTest extends TestCase
         $this->fake->errors = [];
         $this->assertSame(1, $this->save(['ExpireDays' => 0])['Status']);
         $this->assertSame(1, $this->save(['ExpireDays' => 3651])['Status']);
-        $this->assertSame(1, $this->save(['WarnDays' => 366])['Status']);
         $this->assertSame(1, $this->save(['Mode' => 'bogus'])['Status']);
         $this->assertSame(1, $this->save(['ParkMovePolicy' => 'x'])['Status']);
         $this->assertFalse(Waiver::getConfig($this->kid)['HasRow']);
@@ -251,10 +251,19 @@ final class WaiverConfigTest extends TestCase
         $this->assertSame(self::KEY, $calls[0][1][1]['api_key']);
     }
 
+    public function testWarnDaysInputIgnoredAndAlwaysFifteen(): void
+    {
+        $r = $this->save(['WarnDays' => 99]);
+        $this->assertSame(0, $r['Status']);
+        $this->assertSame(15, $r['Config']['WarnDays']);
+        $this->assertSame(30, (int) $this->pdo->query('SELECT warn_days FROM ' . DB_PREFIX . 'waiver_config WHERE kingdom_id = ' . $this->kid)->fetchColumn(), 'column untouched by saves');
+        $this->assertSame(15, Waiver::statusFor(0)['WarnDays']);
+    }
+
     public function testModesForUiListsProviderSchemas(): void
     {
         $modes = Waiver::modesForUi();
-        $this->assertSame(['none', 'manual', 'link', 'smartwaiver'], array_column($modes, 'Id'));
+        $this->assertSame(['none', 'manual', 'link', 'smartwaiver', 'waiverforever'], array_column($modes, 'Id'));
         $sw = array_values(array_filter($modes, static fn ($m) => $m['Id'] === 'smartwaiver'))[0];
         $this->assertSame('Fake Provider', $sw['Label']);
         $this->assertNotEmpty($sw['Schema']);

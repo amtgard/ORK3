@@ -97,21 +97,17 @@ final class WaiverNoticeTest extends TestCase
         $this->assertSame('none:', WaiverNotice::dismissKey(WaiverNotice::classify('none', null, 'link', 30, self::TODAY)));
     }
 
-    public function testStagesAndBellMessage(): void
+    public function testWarnWindowIsFifteenDaysAndStagesAreGone(): void
     {
-        $this->assertSame(0, WaiverNotice::stageFor(null));
-        $this->assertSame(0, WaiverNotice::stageFor(WaiverNotice::classify('none', null, 'link', 30, self::TODAY)));
-        $this->assertSame(1, WaiverNotice::stageFor(WaiverNotice::classify('active', '2027-01-10', 'link', 30, self::TODAY)));
-        $this->assertSame(1, WaiverNotice::stageFor(WaiverNotice::classify('active', '2026-12-29', 'link', 30, self::TODAY)));
-        $this->assertSame(2, WaiverNotice::stageFor(WaiverNotice::classify('active', '2026-12-28', 'link', 30, self::TODAY)));
-        $this->assertSame(2, WaiverNotice::stageFor(WaiverNotice::classify('active', '2026-12-21', 'link', 30, self::TODAY)));
-        $this->assertSame(3, WaiverNotice::stageFor(WaiverNotice::classify('expired', null, 'link', 30, self::TODAY)));
-
-        $b = static fn (string $d) => WaiverNotice::bellMessage(WaiverNotice::classify('active', $d, 'link', 30, self::TODAY));
-        $this->assertSame('Your waiver expires today. Renew it from your profile.', $b('2026-12-21'));
-        $this->assertSame('Your waiver expires tomorrow. Renew it from your profile.', $b('2026-12-22'));
-        $this->assertSame('Your waiver expires in 12 days. Renew it from your profile.', $b('2027-01-02'));
-        $this->assertSame('Your waiver has expired. Sign a new one from your profile.', WaiverNotice::bellMessage(WaiverNotice::classify('expired', null, 'link', 30, self::TODAY)));
-        $this->assertNull(WaiverNotice::bellMessage(WaiverNotice::classify('none', null, 'link', 30, self::TODAY)));
+        $this->assertSame(15, WaiverNotice::WARN_DAYS);
+        $this->assertFalse(method_exists('WaiverNotice', 'stageFor'));
+        $this->assertFalse(method_exists('WaiverNotice', 'bellMessage'));
+        $at = static fn (string $d) => WaiverNotice::classify('active', $d, 'link', WaiverNotice::WARN_DAYS, self::TODAY);
+        $this->assertSame('expiring', $at('2026-12-21')['State']);   // 0 days
+        $this->assertSame(0, $at('2026-12-21')['Days']);
+        $this->assertSame('expiring', $at('2026-12-22')['State']);   // 1
+        $this->assertSame('expiring', $at('2027-01-05')['State']);   // 15
+        $this->assertNull($at('2027-01-06'));                        // 16
+        $this->assertSame('expired', $at('2026-12-20')['State']);
     }
 }

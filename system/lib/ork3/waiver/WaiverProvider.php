@@ -11,7 +11,7 @@
  */
 interface WaiverProvider
 {
-    /** 'link' | 'smartwaiver' */
+    /** 'link' | 'smartwaiver' | 'waiverforever' */
     public function id(): string;
 
     /** 'Online form or PDF link' | 'SmartWaiver' */
@@ -26,14 +26,25 @@ interface WaiverProvider
     /** @return list<string> human-readable errors, empty when valid */
     public function validateSettings(array $settings, array $secrets): array;
 
-    /** @return array{Ok:bool,Message:string,Templates:list<array{Id:string,Title:string}>,Warnings:list<string>} */
+    /**
+     * @param array{KingdomId:int,Mode:string,ExpireDays:?int,WebhookUrl:?string} $kingdomConfig
+     * @return array{Ok:bool,Message:string,Templates:list<array{Id:string,Title:string}>,Warnings:list<string>}
+     */
     public function testConnection(array $settings, array $secrets, array $kingdomConfig): array;
+
+    /**
+     * What beginSigning sends to the provider for this signer (shown on the sign page).
+     * @param array{MundaneId:int,KingdomId:int,ParkId:int,Persona:string,GivenName:string,Surname:string,
+     *              Email:string,KingdomName:string,ParkName:string} $signer
+     * @return array{SendsName:bool,SendsEmail:bool}
+     */
+    public function disclosure(array $settings, array $signer): array;
 
     /**
      * @param array{MundaneId:int,KingdomId:int,ParkId:int,Persona:string,GivenName:string,Surname:string,
      *              Email:string,KingdomName:string,ParkName:string} $signer
      * @param array{IntentId:int,Nonce:string,Reference:string,ReturnUrl:string} $intent
-     * @return array{Url:string,ExpiresAt:?string,ConfirmKind:'provider'|'link'}
+     * @return array{Url:string,ExpiresAt:?string,ConfirmKind:'provider'|'link',ProviderReference:?string}
      */
     public function beginSigning(array $settings, array $secrets, array $signer, array $intent): array;
 
@@ -47,8 +58,14 @@ interface WaiverProvider
     /** @return array{Waivers:list<SignedWaiver>,More:bool} */
     public function listSince(array $settings, array $secrets, string $fromDtsIso, int $page): array;
 
-    /** @return string|null the provider waiver id the webhook names, or null to ignore it */
-    public function parseWebhook(string $rawBody, array $post): ?string;
+    /**
+     * @param array<string,string> $headers request headers, names lowercased
+     * @param array<string,string> $secrets decrypted secrets (e.g. webhook_secret)
+     * @return array{Id:string,Verified:?bool,Waiver:?SignedWaiver}|null null = not for us / ignore.
+     *   Verified: null = provider has no signature or no secret stored; true/false = checked.
+     *   Waiver: the body's own waiver, only when Verified === true.
+     */
+    public function parseWebhook(string $rawBody, array $post, array $headers, array $secrets): ?array;
 
     /** Officer deep link to the signed document, or null. */
     public function consoleUrl(string $providerWaiverId): ?string;

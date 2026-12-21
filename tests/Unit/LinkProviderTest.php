@@ -86,6 +86,21 @@ final class LinkProviderTest extends TestCase
         $this->assertSame('link', $r['ConfirmKind']);
     }
 
+    public function testDisclosure(): void
+    {
+        $p = new LinkProvider();
+        $this->assertSame(['SendsName' => false, 'SendsEmail' => false], $p->disclosure(['url_template' => 'https://x.test/f?id={mundane_id}'], []));
+        $this->assertSame(['SendsName' => true, 'SendsEmail' => false], $p->disclosure(['url_template' => 'https://x.test/f?n={persona}'], []));
+        $this->assertSame(['SendsName' => true, 'SendsEmail' => true], $p->disclosure(['url_template' => 'https://x.test/f?n={surname}&e={email}'], []));
+    }
+
+    public function testBeginSigningReturnsNoProviderReference(): void
+    {
+        $r = (new LinkProvider())->beginSigning(['url_template' => 'https://x.test/f'], [], ['MundaneId' => 1], ['Reference' => 'ork_1_0123456789abcdef', 'ReturnUrl' => '']);
+        $this->assertArrayHasKey('ProviderReference', $r);
+        $this->assertNull($r['ProviderReference']);
+    }
+
     public function testNoPull(): void
     {
         $p = new LinkProvider();
@@ -94,7 +109,7 @@ final class LinkProviderTest extends TestCase
         $this->assertNull($p->fetchWaiver([], [], 'abc'));
         $this->assertNull($p->findByReference([], [], 'ork_1_a'));
         $this->assertSame(['Waivers' => [], 'More' => false], $p->listSince([], [], '2026-01-01T00:00:00+00:00', 0));
-        $this->assertNull($p->parseWebhook('unique_id=abc', ['unique_id' => 'abc']));
+        $this->assertNull($p->parseWebhook('unique_id=abc', ['unique_id' => 'abc'], [], []));
         $this->assertNull($p->consoleUrl('abc'));
     }
 

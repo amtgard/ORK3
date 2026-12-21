@@ -70,13 +70,22 @@ final class LinkProvider implements WaiverProvider
         ];
     }
 
+    public function disclosure(array $settings, array $signer): array
+    {
+        $tpl = (string) ($settings['url_template'] ?? '');
+        return [
+            'SendsName' => (bool) preg_match('/\{(persona|given_name|surname)\}/', $tpl),
+            'SendsEmail' => str_contains($tpl, '{email}'),
+        ];
+    }
+
     public function beginSigning(array $settings, array $secrets, array $signer, array $intent): array
     {
         $url = $this->render((string) ($settings['url_template'] ?? ''), $signer, $intent);
         if (!preg_match('#^https?://#i', $url)) {
             throw new RuntimeException('The waiver link is not a valid web address.');
         }
-        return ['Url' => $url, 'ExpiresAt' => null, 'ConfirmKind' => 'link'];
+        return ['Url' => $url, 'ExpiresAt' => null, 'ConfirmKind' => 'link', 'ProviderReference' => null];
     }
 
     /** Replaces each known {placeholder} with its URL-encoded value; unknown tokens are left alone. */
@@ -120,7 +129,7 @@ final class LinkProvider implements WaiverProvider
         return ['Waivers' => [], 'More' => false];
     }
 
-    public function parseWebhook(string $rawBody, array $post): ?string
+    public function parseWebhook(string $rawBody, array $post, array $headers, array $secrets): ?array
     {
         return null;
     }

@@ -274,19 +274,30 @@ final class SmartWaiverProviderTest extends TestCase
     {
         $p = new SmartWaiverProvider(new FakeWaiverTransport());
         $dir = dirname(__DIR__) . '/fixtures/smartwaiver/';
+        $id = static fn (?array $r) => $r === null ? null : $r['Id'];
         $form = (string) file_get_contents($dir . 'webhook-form.txt');
         parse_str($form, $post);
-        $this->assertSame('6jebdfxzvrdkd', $p->parseWebhook($form, $post));
-        $this->assertSame('6jebdfxzvrdkd', $p->parseWebhook($form, []));
-        $this->assertSame('6jebdfxzvrdkd', $p->parseWebhook((string) file_get_contents($dir . 'webhook.json'), []));
-        $this->assertSame('6jebdfxzvrdkd', $p->parseWebhook('{"payload":{"unique_id":"6jebdfxzvrdkd","event":"new-waiver"}}', []));
-        $this->assertSame('abc123', $p->parseWebhook('', ['unique_id' => 'abc123']));
-        $this->assertNull($p->parseWebhook('unique_id=6jebdfxzvrdkd&event=other', []));
-        $this->assertNull($p->parseWebhook('unique_id=../../etc&event=new-waiver', []));
-        $this->assertNull($p->parseWebhook('', ['unique_id' => 'a b']));
-        $this->assertNull($p->parseWebhook('', ['unique_id' => ['x']]));
-        $this->assertNull($p->parseWebhook('', []));
-        $this->assertNull($p->parseWebhook('not json or form', []));
+        $this->assertSame('6jebdfxzvrdkd', $id($p->parseWebhook($form, $post, [], [])));
+        $this->assertSame('6jebdfxzvrdkd', $id($p->parseWebhook($form, [], [], [])));
+        $this->assertSame('6jebdfxzvrdkd', $id($p->parseWebhook((string) file_get_contents($dir . 'webhook.json'), [], [], [])));
+        $this->assertSame('6jebdfxzvrdkd', $id($p->parseWebhook('{"payload":{"unique_id":"6jebdfxzvrdkd","event":"new-waiver"}}', [], [], [])));
+        $this->assertSame('abc123', $id($p->parseWebhook('', ['unique_id' => 'abc123'], [], [])));
+        $this->assertSame(['Id' => 'abc123', 'Verified' => null, 'Waiver' => null], $p->parseWebhook('', ['unique_id' => 'abc123'], [], []));
+        $this->assertNull($p->parseWebhook('unique_id=6jebdfxzvrdkd&event=other', [], [], []));
+        $this->assertNull($p->parseWebhook('unique_id=../../etc&event=new-waiver', [], [], []));
+        $this->assertNull($p->parseWebhook('', ['unique_id' => 'a b'], [], []));
+        $this->assertNull($p->parseWebhook('', ['unique_id' => ['x']], [], []));
+        $this->assertNull($p->parseWebhook('', [], [], []));
+        $this->assertNull($p->parseWebhook('not json or form', [], [], []));
+    }
+
+    public function testDisclosure(): void
+    {
+        $p = new SmartWaiverProvider(new FakeWaiverTransport());
+        $named = ['GivenName' => 'Ann', 'Surname' => 'Lee', 'Email' => 'a@x.test'];
+        $this->assertSame(['SendsName' => true, 'SendsEmail' => false], $p->disclosure([], $named));
+        $this->assertSame(['SendsName' => true, 'SendsEmail' => true], $p->disclosure(['prefill_email' => true], $named));
+        $this->assertSame(['SendsName' => false, 'SendsEmail' => false], $p->disclosure(['prefill_email' => true], ['GivenName' => 'Ann', 'Surname' => '', 'Email' => '']));
     }
 
     public function testConsoleUrl(): void

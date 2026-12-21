@@ -37,6 +37,7 @@ final class WaiverIngestTest extends TestCase
             ['Key' => 'confirm', 'Label' => 'Confirm', 'Type' => 'select', 'Required' => false, 'Default' => 'officer', 'Help' => ''],
         ];
         $this->link->pull = false;
+        $this->link->beginResult = ['Url' => 'https://forms.example.test/x', 'ExpiresAt' => null, 'ConfirmKind' => 'link', 'ProviderReference' => null];
         WaiverProviders::override('smartwaiver', $this->fake);
         WaiverProviders::override('link', $this->link);
         $this->fx = WaiverFixture::create();
@@ -59,7 +60,7 @@ final class WaiverIngestTest extends TestCase
     private function configureSmartWaiver(array $over = [], array $settings = []): void
     {
         $r = Waiver::saveConfig($this->officer['mundane_id'], $this->kid, $over + [
-            'Mode' => 'smartwaiver', 'ExpireDays' => 365, 'WarnDays' => 30, 'ParkMovePolicy' => 'keep',
+            'Mode' => 'smartwaiver', 'ExpireDays' => 365, 'ParkMovePolicy' => 'keep',
             'Settings' => $settings + ['api_key' => self::KEY, 'template_id' => 'tpl1'],
         ]);
         $this->assertSame(0, $r['Status'], (string) ($r['Error'] ?? ''));
@@ -107,7 +108,8 @@ final class WaiverIngestTest extends TestCase
     public function testBeginSigningCreatesIntentAndReusesLiveOne(): void
     {
         $this->configureSmartWaiver();
-        $this->fake->beginResult = ['Url' => 'https://sw.example.test/p/1', 'ExpiresAt' => date('Y-m-d H:i:s', time() + 86400), 'ConfirmKind' => 'provider'];
+        $this->fake->beginResult = ['Url' => 'https://sw.example.test/p/1', 'ExpiresAt' => date('Y-m-d H:i:s', time() + 86400), 'ConfirmKind' => 'provider', 'ProviderReference' => null];
+        $this->fake->disclosureResult = ['SendsName' => true, 'SendsEmail' => false];
         $r = Waiver::beginSigning($this->player['mundane_id'], 'profile');
         $this->assertSame(0, $r['Status']);
         $this->assertSame('redirect', $r['Kind']);
@@ -327,7 +329,7 @@ final class WaiverIngestTest extends TestCase
     public function testHandleWebhookBadTokenIgnored(): void
     {
         $this->configureSmartWaiver();
-        $this->fake->webhookId = 'WH1';
+        $this->fake->webhookResult = ['Id' => 'WH1', 'Verified' => null, 'Waiver' => null];
         $this->fake->fetchResult = $this->sw($this->reference($this->player['mundane_id']), ['id' => 'WH1']);
         $this->assertSame('ignored', Waiver::handleWebhook('smartwaiver', $this->kid, str_repeat('0', 40), '{}', [])['Result']);
         $this->assertSame('ignored', Waiver::handleWebhook('smartwaiver', $this->kid, '', '{}', [])['Result']);
@@ -345,7 +347,7 @@ final class WaiverIngestTest extends TestCase
     {
         $this->configureSmartWaiver();
         $ref = $this->reference($this->player['mundane_id']);
-        $this->fake->webhookId = 'WH2';
+        $this->fake->webhookResult = ['Id' => 'WH2', 'Verified' => null, 'Waiver' => null];
         // The body claims one thing; only fetchResult is trusted.
         $this->fake->fetchResult = $this->sw($ref, ['id' => 'WH2']);
         $token = Waiver::webhookToken('smartwaiver', $this->kid, 1);
@@ -358,8 +360,59 @@ final class WaiverIngestTest extends TestCase
         $this->assertSame('duplicate', Waiver::handleWebhook('smartwaiver', $this->kid, $token, '{}', [])['Result']);
         $this->assertCount(1, array_filter($this->fake->calls, static fn ($c) => $c[0] === 'fetchWaiver'));
         // Nothing to parse is ignored.
-        $this->fake->webhookId = null;
+        $this->fake->webhookResult = null;
         $this->assertSame('ignored', Waiver::handleWebhook('smartwaiver', $this->kid, $token, '{}', [])['Result']);
+    }
+
+    public function testWebhookUnverifiedSignatureIsIgnoredWithoutFetch(): void
+    {
+        $this->configureSmartWaiver();
+        $ref = $this->reference($this->player['mundane_id']);
+        $this->fake->webhookResult = ['Id' => 'WH3', 'Verified' => false, 'Waiver' => null];
+        $this->fake->fetchResult = $this->sw($ref, ['id' => 'WH3']);
+        $token = Waiver::webhookToken('smartwaiver', $this->kid, 1);
+        $this->assertSame('ignored', Waiver::handleWebhook('smartwaiver', $this->kid, $token, '{}', [], ['x-sig' => 'bad'])['Result']);
+        $this->assertSame([], array_filter($this->fake->calls, static fn ($c) => $c[0] === 'fetchWaiver'));
+        $this->assertSame([], $this->fx->waiverRows($this->player['mundane_id']));
+        $this->assertStringContainsString('signature did not match', (string) Waiver::getConfig($this->kid)['LastError']);
+        $this->assertSame('failed', Waiver::getConfig($this->kid)['Webhook']['LastSignature']);
+    }
+
+    public function testWebhookVerifiedBodyIngestedWhenFetchThrows(): void
+    {
+        $this->configureSmartWaiver();
+        $ref = $this->reference($this->player['mundane_id']);
+        $this->fake->webhookResult = ['Id' => 'WH4', 'Verified' => true, 'Waiver' => $this->sw($ref, ['id' => 'WH4'])];
+        $this->fake->throwOnFetch = new RuntimeException('429');
+        $token = Waiver::webhookToken('smartwaiver', $this->kid, 1);
+        $this->assertSame('created', Waiver::handleWebhook('smartwaiver', $this->kid, $token, '{}', [])['Result']);
+        $row = $this->fx->waiverRows($this->player['mundane_id'])[0];
+        $this->assertSame('webhook', $row['ingest_via']);
+        $this->assertSame('verified', Waiver::getConfig($this->kid)['Webhook']['LastSignature']);
+    }
+
+    public function testWebhookUnverifiedBodyNotTrustedWhenFetchThrows(): void
+    {
+        $this->configureSmartWaiver();
+        $ref = $this->reference($this->player['mundane_id']);
+        $this->fake->webhookResult = ['Id' => 'WH5', 'Verified' => null, 'Waiver' => $this->sw($ref, ['id' => 'WH5'])];
+        $this->fake->throwOnFetch = new RuntimeException('boom');
+        $token = Waiver::webhookToken('smartwaiver', $this->kid, 1);
+        $this->assertSame('error', Waiver::handleWebhook('smartwaiver', $this->kid, $token, '{}', [])['Result']);
+        $this->assertSame([], $this->fx->waiverRows($this->player['mundane_id']));
+        $this->assertSame('unchecked', Waiver::getConfig($this->kid)['Webhook']['LastSignature']);
+    }
+
+    public function testWebhookPassesLowercasedHeadersAndSecrets(): void
+    {
+        $this->configureSmartWaiver();
+        $this->fake->webhookResult = null;
+        $token = Waiver::webhookToken('smartwaiver', $this->kid, 1);
+        Waiver::handleWebhook('smartwaiver', $this->kid, $token, 'raw', [], ['X-Test-Header' => 'v']);
+        $call = array_values(array_filter($this->fake->calls, static fn ($c) => $c[0] === 'parseWebhook'))[0][1];
+        $this->assertSame('raw', $call[0]);
+        $this->assertSame(['x-test-header' => 'v'], $call[2]);
+        $this->assertSame(self::KEY, $call[3]['api_key']);
     }
 
     public function testCheckPendingIngestsViaFindByReference(): void

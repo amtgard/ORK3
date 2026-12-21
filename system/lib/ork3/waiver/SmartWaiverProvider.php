@@ -117,6 +117,15 @@ final class SmartWaiverProvider implements WaiverProvider
         return ['Ok' => true, 'Message' => 'Connected to SmartWaiver.', 'Templates' => $templates, 'Warnings' => $warnings];
     }
 
+    public function disclosure(array $settings, array $signer): array
+    {
+        $hasName = trim((string) ($signer['GivenName'] ?? '')) !== '' && trim((string) ($signer['Surname'] ?? '')) !== '';
+        return [
+            'SendsName' => $hasName,
+            'SendsEmail' => $this->flag($settings, 'prefill_email', false) && trim((string) ($signer['Email'] ?? '')) !== '',
+        ];
+    }
+
     public function beginSigning(array $settings, array $secrets, array $signer, array $intent): array
     {
         $client = $this->client($settings, $secrets);
@@ -147,7 +156,7 @@ final class SmartWaiverProvider implements WaiverProvider
         if (!SmartWaiverClient::isSmartWaiverUrl($url)) {
             throw new RuntimeException('SmartWaiver returned an unexpected signing link.');
         }
-        return ['Url' => $url, 'ExpiresAt' => date('c', time() + self::PREFILL_SECONDS), 'ConfirmKind' => 'provider'];
+        return ['Url' => $url, 'ExpiresAt' => date('c', time() + self::PREFILL_SECONDS), 'ConfirmKind' => 'provider', 'ProviderReference' => null];
     }
 
     public function supportsPull(): bool
@@ -206,7 +215,7 @@ final class SmartWaiverProvider implements WaiverProvider
         return ['Waivers' => $out, 'More' => count($items) >= self::PAGE_SIZE];
     }
 
-    public function parseWebhook(string $rawBody, array $post): ?string
+    public function parseWebhook(string $rawBody, array $post, array $headers, array $secrets): ?array
     {
         $data = $post;
         if (!$data && trim($rawBody) !== '') {
@@ -224,7 +233,7 @@ final class SmartWaiverProvider implements WaiverProvider
             return null;
         }
         $id = trim($data['unique_id']);
-        return preg_match(SmartWaiverClient::ID_PATTERN, $id) ? $id : null;
+        return preg_match(SmartWaiverClient::ID_PATTERN, $id) ? ['Id' => $id, 'Verified' => null, 'Waiver' => null] : null;
     }
 
     public function consoleUrl(string $providerWaiverId): ?string
@@ -292,6 +301,8 @@ final class SmartWaiverProvider implements WaiverProvider
             providerExpired: (bool) ($w['expired'] ?? false),
             verified: (bool) ($w['verified'] ?? true),
             signerName: trim((string) ($w['firstName'] ?? '') . ' ' . (string) ($w['lastName'] ?? '')),
+            state: SignedWaiver::ACCEPTED,
+            templateVersion: null,
         );
     }
 

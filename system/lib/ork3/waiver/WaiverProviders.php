@@ -2,6 +2,7 @@
 
 require_once __DIR__ . '/WaiverProvider.php';
 require_once __DIR__ . '/SignedWaiver.php';
+require_once __DIR__ . '/WaiverProviderExtras.php';
 
 /**
  * Digital waivers: the provider registry. Adding a provider means one class
@@ -9,6 +10,11 @@ require_once __DIR__ . '/SignedWaiver.php';
  */
 final class WaiverProviders
 {
+    /** Modes whose provider ORK can query (webhook, poll, reconcile). */
+    public const PULL_MODES = ['smartwaiver', 'waiverforever'];
+    /** Modes that send a player to a provider to sign. */
+    public const PROVIDER_MODES = ['link', 'smartwaiver', 'waiverforever'];
+
     /** @var array<string,WaiverProvider> test overrides keyed by mode */
     private static array $overrides = [];
 
@@ -35,6 +41,15 @@ final class WaiverProviders
                 }
                 return class_exists('SmartWaiverProvider', false) ? new SmartWaiverProvider() : null;
             }
+            if ($mode === 'waiverforever') {
+                foreach (['WaiverHttpTransport', 'CurlWaiverTransport', 'WaiverProviderExtras', 'WaiverForeverSignature', 'WaiverForeverClient', 'WaiverForeverProvider'] as $f) {
+                    if (!is_file(__DIR__ . '/' . $f . '.php')) {
+                        return null;
+                    }
+                    require_once __DIR__ . '/' . $f . '.php';
+                }
+                return class_exists('WaiverForeverProvider', false) ? new WaiverForeverProvider() : null;
+            }
         } catch (Throwable $e) {
             return null;
         }
@@ -56,7 +71,7 @@ final class WaiverProviders
         self::$overrides = [];
     }
 
-    /** @return list<array{Id:string,Label:string,HasProvider:bool}> in order: none, manual, link, smartwaiver */
+    /** @return list<array{Id:string,Label:string,HasProvider:bool}> in order: none, manual, link, smartwaiver, waiverforever */
     public static function modes(): array
     {
         return [
@@ -64,6 +79,7 @@ final class WaiverProviders
             ['Id' => 'manual',      'Label' => 'Manual (officers record it)',  'HasProvider' => false],
             ['Id' => 'link',        'Label' => 'Online form or PDF link',      'HasProvider' => self::get('link') !== null],
             ['Id' => 'smartwaiver', 'Label' => 'SmartWaiver',                  'HasProvider' => self::get('smartwaiver') !== null],
+            ['Id' => 'waiverforever', 'Label' => 'WaiverForever',                'HasProvider' => self::get('waiverforever') !== null],
         ];
     }
 }

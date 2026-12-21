@@ -2,12 +2,15 @@
 
 /**
  * Digital waivers: the pure classification behind the MyAmtgard waiver alert
- * and the expiry bell notifications. No database; the caller supplies the
+ * (read time only: no expiry bells are sent). No database; the caller supplies the
  * state from Waiver::statusFor() and the kingdom's mode and warning window.
  * Mirrors DuesNotice.
  */
 final class WaiverNotice
 {
+    /** Days before expiry the "expiring" notice shows (fixed; owner decision D30). */
+    public const WARN_DAYS = 15;
+
     /**
      * @param string      $state     statusFor()['State']: none|active|expired
      * @param string|null $expiresOn Y-m-d, '' or null for no date
@@ -107,35 +110,5 @@ final class WaiverNotice
     public static function dismissKey(array $notice): string
     {
         return ($notice['State'] ?? '') . ':' . ($notice['Until'] ?? '');
-    }
-
-    /** Bell stage: 0 nothing; 1 expiring with more than 7 days left; 2 expiring in 7 or fewer; 3 expired. */
-    public static function stageFor(?array $notice): int
-    {
-        if ($notice === null) {
-            return 0;
-        }
-        switch ($notice['State'] ?? '') {
-            case 'expiring':
-                return ((int) ($notice['Days'] ?? 0)) > 7 ? 1 : 2;
-            case 'expired':
-                return 3;
-        }
-        return 0;
-    }
-
-    /** The bell notification text for stages 1-3, otherwise null. */
-    public static function bellMessage(array $notice): ?string
-    {
-        $stage = self::stageFor($notice);
-        if ($stage === 3) {
-            return 'Your waiver has expired. Sign a new one from your profile.';
-        }
-        if ($stage === 0) {
-            return null;
-        }
-        $days = (int) $notice['Days'];
-        $in = $days === 0 ? 'expires today' : ($days === 1 ? 'expires tomorrow' : 'expires in ' . $days . ' days');
-        return 'Your waiver ' . $in . '. Renew it from your profile.';
     }
 }

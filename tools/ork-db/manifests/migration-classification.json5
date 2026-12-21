@@ -133,6 +133,8 @@
     "2026-11-30-court-note-people.sql": { "class": "S", "render": "full", "notes": "ork_court_note_person: the players a court note is about (court_note_id, mundane_id, sort_order); CREATE TABLE IF NOT EXISTS, DDL only, idempotent" },
     "2026-12-05-account-recovery.sql": { "class": "S", "render": "full", "notes": "Account Helper: ork_account_recovery (recovery_id, mundane_id, token_hash CHAR(64) unique, created_by, created_at, expires_at, used_at) for in-person QR account recovery codes; CREATE TABLE IF NOT EXISTS, DDL only, idempotent" },
     "2026-12-21-digital-waivers.sql": { "class": "S", "render": "full", "notes": "Digital waivers: ork_waiver_config (per-kingdom mode/expiry/provider settings, sodium-encrypted secrets), ork_waiver (one row per signing event), ork_waiver_intent (prefill/sign intents); CREATE TABLE IF NOT EXISTS, DDL only, idempotent" },
-    "2026-12-21b-digital-waivers-legacy-backfill.sql": { "class": "PB", "render": "skip", "notes": "One undated legacy ork_waiver row per waivered=1 player with no waiver row; NOT EXISTS-guarded, re-runnable" }
+    "2026-12-21b-digital-waivers-legacy-backfill.sql": { "class": "PB", "render": "skip", "notes": "One undated legacy ork_waiver row per waivered=1 player with no waiver row; NOT EXISTS-guarded, re-runnable" },
+    "2026-12-21c-digital-waivers-round2.sql": { "class": "S", "render": "full", "notes": "Digital waivers round 2: ork_mundane.waiver_expires; waiverforever in ork_waiver_config.mode and ork_waiver.source; ork_waiver template_id/template_version/signer_name/ingest_via/provider_status/provider_checked_at; ork_waiver_intent.provider_ref + idx_provider_ref; ork_waiver_config.provider_meta_json; ADD/MODIFY IF NOT EXISTS, idempotent" },
+    "2026-12-21d-digital-waivers-expiry-backfill.sql": { "class": "PB", "render": "skip", "notes": "Backfill ork_mundane.waiver_expires from active waiver rows and ork_waiver.template_id from intents; re-runnable" }
   }
 }
