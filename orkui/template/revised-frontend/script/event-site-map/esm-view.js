@@ -407,7 +407,7 @@
         pop.style.top = top + 'px';
     }
 
-    function openPopover(poi) {
+    function openPopover(poi, focusIn) {
         var pop = lookup().popover;
         if (!pop) return;
         var pl = placeOfPoi(poi);
@@ -454,6 +454,11 @@
         openPoiId = +poi.id;
         pop.hidden = false;
         positionPopover();
+        if (focusIn) {                       // only for a user action; showPlace and re-renders never steal focus
+            var first = pop.querySelector('.esm-pop-item');
+            if (first) first.focus();
+            else { pop.tabIndex = -1; pop.focus(); }
+        }
     }
 
     function gotoScheduleItem(id) {
@@ -463,7 +468,8 @@
         }
         win.setTimeout(function () {
             var row = doc.getElementById('ev-schedule-row-' + id);
-            if (row && row.scrollIntoView) row.scrollIntoView({ block: 'center', behavior: reduced() ? 'auto' : 'smooth' });
+            // The row only exists in the list view's first day; if it is absent or hidden, stay on the Schedule tab.
+            if (row && row.scrollIntoView && row.getClientRects().length) row.scrollIntoView({ block: 'center', behavior: reduced() ? 'auto' : 'smooth' });
         }, 0);
     }
 
@@ -480,7 +486,7 @@
                 var id = +mk.getAttribute('data-id');
                 if (openPoiId === id) { closePopover(true); return; }
                 var poi = poiById(id);
-                if (poi) openPopover(poi);
+                if (poi) openPopover(poi, true);
             }
         });
     }
@@ -566,6 +572,14 @@
             } else {
                 els.img.removeAttribute('srcset'); els.img.removeAttribute('sizes');
             }
+            els.img.addEventListener('error', function onErr() {
+                els.img.removeEventListener('error', onErr);      // one shot: no loop
+                if (els.img.getAttribute('srcset')) {
+                    els.img.removeAttribute('srcset');
+                    els.img.removeAttribute('sizes');
+                    els.img.src = cfg().map ? cfg().map.url : els.img.src;   // the master
+                }
+            });
             els.img.src = m.url;
             els.img.alt = 'Site map of ' + (win.EvConfig.eventName || 'the event');
         }
@@ -601,7 +615,7 @@
             renderPlaces();
             if (openPoiId != null) {
                 var op = poiById(openPoiId);
-                if (op) openPopover(op); else closePopover(false);
+                if (op) openPopover(op, false); else closePopover(false);
             }
             onResize();
             placeLabels();
@@ -664,7 +678,7 @@
 
     // Re-read the page's #esm-data (a fresh fetch of this URL), swap it in, redraw, tell the others.
     function refresh() {
-        return win.fetch(win.location.href, { credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest' } })
+        return win.fetch(win.location.href, { credentials: 'same-origin', cache: 'no-store', headers: { 'X-Requested-With': 'XMLHttpRequest' } })
             .then(function (r) { return r.text(); })
             .then(function (html) {
                 var d = new win.DOMParser().parseFromString(html, 'text/html');
@@ -683,6 +697,14 @@
 
     // ---- Wiring ------------------------------------------------------------------
 
+    // A closed <details> prints closed: open the places list for the print, then put it back.
+    var reopen = null;
+    win.addEventListener('beforeprint', function () {
+        var d = doc.getElementById('esm-places');
+        if (d && !d.open) { d.open = true; reopen = d; }
+    });
+    win.addEventListener('afterprint', function () { if (reopen) { reopen.open = false; reopen = null; } });
+
     doc.addEventListener('esm:changed', function () { if (!suppressChanged) render(); });
 
     doc.addEventListener('keydown', function (e) {
@@ -692,7 +714,18 @@
         if (openPoiId == null) return;
         var t = e.target;
         if (t.closest && (t.closest('#esm-popover') || t.closest('.esm-poi'))) return;
-        closePopover(false);
+        // Focus goes back to the opening marker only if it was inside the popover; the click then moves it on.
+        closePopover(!!(els.popover && els.popover.contains(doc.activeElement)));
+    });
+    // A simple focus trap: Tab and Shift+Tab cycle inside the open popover.
+    doc.addEventListener('keydown', function (e) {
+        if (e.key !== 'Tab' || openPoiId == null || !els.popover || !els.popover.contains(doc.activeElement) && doc.activeElement !== els.popover) return;
+        var f = Array.prototype.slice.call(els.popover.querySelectorAll('.esm-pop-item'));
+        if (!f.length) { e.preventDefault(); return; }
+        var i = f.indexOf(doc.activeElement);
+        var n = e.shiftKey ? (i <= 0 ? f.length - 1 : i - 1) : (i === f.length - 1 ? 0 : i + 1);
+        e.preventDefault();
+        f[n].focus();
     });
     doc.addEventListener('click', function (e) {
         var link = e.target.closest ? e.target.closest('.esm-place-link[data-place]') : null;
@@ -704,6 +737,10 @@
     function onReady() {
         lookup();
         render();
+        // A srcset candidate that already failed before this script ran: fall back to the master.
+        if (els.img && els.img.complete && !els.img.naturalWidth && els.img.getAttribute('srcset') && cfg().map) {
+            els.img.removeAttribute('srcset'); els.img.removeAttribute('sizes'); els.img.src = cfg().map.url;
+        }
         if (els.img && !els.img.complete) els.img.addEventListener('load', function () { onResize(); });
         if (doc.fonts && doc.fonts.ready) doc.fonts.ready.then(function () { placeLabels(); });
         var raw = win.location.hash.replace('#', '');

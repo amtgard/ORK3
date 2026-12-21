@@ -34,7 +34,7 @@
 
 /* ---- Viewport, stage, picture ---- */
 .esm-viewport {
-    overflow: auto; max-height: 75vh; border: 1px solid var(--ork-border); border-radius: 8px;
+    isolation: isolate; overflow: auto; max-height: 75vh; border: 1px solid var(--ork-border); border-radius: 8px;
     background: var(--ork-bg-secondary); -webkit-overflow-scrolling: touch; overscroll-behavior: contain;
 }
 .esm-stage { position: relative; padding: var(--esm-frame); box-sizing: border-box; width: 100%; }
@@ -59,7 +59,6 @@
 }
 .esm-pin--glyph {
     width: 26px; height: 26px; font-size: 24px; line-height: 1; color: var(--esm-fill, #c0392b);
-    -webkit-text-stroke: 0; paint-order: stroke fill;
     text-shadow: -1px -1px 0 #fff, 1px -1px 0 #fff, -1px 1px 0 #fff, 1px 1px 0 #fff, 0 1px 3px rgba(0, 0, 0, .45);
 }
 .esm-pin > i { display: block; line-height: 1; }
@@ -109,7 +108,7 @@
 
 /* ---- Popover ---- */
 .esm-popover {
-    position: absolute; z-index: 200000; box-sizing: border-box; width: 260px; max-width: calc(100% - 8px);
+    position: absolute; z-index: var(--z-dropdown, 300); box-sizing: border-box; width: 260px; max-width: calc(100% - 8px);
     padding: 10px 12px; border: 1px solid var(--ork-border); border-radius: 8px;
     background: var(--ork-card-bg); color: var(--ork-text); box-shadow: 0 6px 20px rgba(0, 0, 0, .25); font-size: 13px;
 }
@@ -155,5 +154,4 @@ html[data-theme="dark"] .esm-place-count { background: #1a202c; color: #a0aec0; 
     .esm-toolbar, .esm-bar, .esm-editbar, .esm-popover { display: none !important; }
     .esm-viewport { overflow: visible; max-height: none; border: 0; }
     .esm-stage { width: 100% !important; }
-    .esm-places:not([open]) > .esm-place-list { display: grid; }
 }

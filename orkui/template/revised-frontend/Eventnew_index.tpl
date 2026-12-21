@@ -1870,16 +1870,20 @@ html[data-theme="dark"] .ev-ds-action-btn:hover{background:rgba(72,187,120,.2)}
 				$esmPlaces   = $SiteMap['Places'] ?? [];
 				$esmPlaceKeys = $SiteMap['PlaceKeys'] ?? [];
 				$esmCanEdit  = !empty($CanManageSiteMap);
-				// Schedule items per place name, through the place-key table.
 				$esmCounts = [];
-				foreach (($ScheduleList ?? []) as $_esmIt) {
-					$_esmK = EventSiteMap::placeKey((string)($_esmIt['Location'] ?? ''));
-					if ($_esmK !== '' && isset($esmPlaceKeys[$_esmK])) {
-						$esmCounts[$esmPlaceKeys[$_esmK]] = ($esmCounts[$esmPlaceKeys[$_esmK]] ?? 0) + 1;
-					}
-				}
 				$esmPlaceByPoi = [];
-				foreach ($esmPlaces as $_esmPl) { foreach ($_esmPl['PoiIds'] as $_esmId) { $esmPlaceByPoi[(int)$_esmId] = $_esmPl['Name']; } }
+				if ($esmMap) {
+					// Schedule items per place name, through the place-key table.
+					$esmCounts = [];
+					foreach (($ScheduleList ?? []) as $_esmIt) {
+						$_esmK = EventSiteMap::placeKey((string)($_esmIt['Location'] ?? ''));
+						if ($_esmK !== '' && isset($esmPlaceKeys[$_esmK])) {
+							$esmCounts[$esmPlaceKeys[$_esmK]] = ($esmCounts[$esmPlaceKeys[$_esmK]] ?? 0) + 1;
+						}
+					}
+					$esmPlaceByPoi = [];
+					foreach ($esmPlaces as $_esmPl) { foreach ($_esmPl['PoiIds'] as $_esmId) { $esmPlaceByPoi[(int)$_esmId] = $_esmPl['Name']; } }
+				}
 				$esmFill = function ($icon, $color) {
 					$hex = EventSiteMap::colorHex((string)$color);
 					return $hex !== '' ? $hex : (string)$icon['color'];
