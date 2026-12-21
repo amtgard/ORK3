@@ -10841,10 +10841,11 @@ $(document).ready(function() {
             return null;
         }
 
-        // What is sent on save: a place's own name when the text names one, else the text.
+        // What is sent on save: a place's own spelling when the text is a case or punctuation
+        // variant of its name (spec 6.10.1); an alias, another text or an unclear match stays as typed.
         function evSchedCanonicalLocation(text) {
-            var pl = evSchedPlaceFor(text);
-            return pl ? pl.name : text;
+            var E = window.EvBoardEntry;
+            return E && typeof E.labelSpelling === 'function' ? E.labelSpelling(text, evSchedPlaces()) : text;
         }
 
         // The list cell: a link to the place on the site map, or the text.
@@ -10999,6 +11000,10 @@ $(document).ready(function() {
                     }, 160);
                 });
                 acKeyNav(input, list, OPEN_CLASS, ITEM_SEL);
+                // The stock key handler closes the list on Esc without telling the combobox.
+                var syncExpanded = function() { input.setAttribute('aria-expanded', list.classList.contains(OPEN_CLASS) ? 'true' : 'false'); };
+                input.addEventListener('keydown', function(e) { if (e.key === 'Escape') setTimeout(syncExpanded, 0); });
+                list.addEventListener('keydown', function(e) { if (e.key === 'Escape') setTimeout(syncExpanded, 0); });
                 // Markers changed on the Map tab: the mark and an open list follow.
                 document.addEventListener('esm:changed', function() {
                     evSchedLocationMark();

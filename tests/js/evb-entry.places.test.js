@@ -15,7 +15,8 @@ const raw = ctx.EvBoardEntry;
 const plain = (v) => JSON.parse(JSON.stringify(v));
 const Entry = {
   locationOptions: (...a) => plain(raw.locationOptions(...a)),
-  placeLeadOptions: (...a) => plain(raw.placeLeadOptions(...a))
+  placeLeadOptions: (...a) => plain(raw.placeLeadOptions(...a)),
+  labelSpelling: (...a) => raw.labelSpelling(...a)
 };
 
 const places = Core.placesFromPois([
@@ -69,4 +70,14 @@ test('an @ query offers the places whose name key begins with it', () => {
   assert.deepEqual(Entry.placeLeadOptions('', places), []);
   assert.deepEqual(Entry.placeLeadOptions('Battle', places), []);   // an alias does not begin a name key
   assert.deepEqual(Entry.placeLeadOptions('zzz', places), []);
+});
+
+test('save: a variant of a place name takes the place spelling; an alias stays as typed', () => {
+  assert.equal(Entry.labelSpelling('main fighting  field', places), 'Main Fighting Field');
+  assert.equal(Entry.labelSpelling("FEAST hall!", places), 'Feast Hall');
+  assert.equal(Entry.labelSpelling('Battlefield', places), 'Battlefield');   // an alias is not rewritten
+  assert.equal(Entry.labelSpelling('the butts', places), 'the butts');
+  assert.equal(Entry.labelSpelling('Pavilion', places), 'Pavilion');
+  assert.equal(Entry.labelSpelling('', places), '');
+  assert.equal(Entry.labelSpelling('Feast Hall', []), 'Feast Hall');
 });

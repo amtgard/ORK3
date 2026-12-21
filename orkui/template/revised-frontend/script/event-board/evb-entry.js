@@ -253,6 +253,18 @@
         }));
     }
 
+    // What the schedule form saves: the place's own spelling when the text's key is a
+    // place's name key (a case or punctuation variant), else the text as typed. An alias
+    // stays as typed (spec 6.10.1); the list link still finds it by key.
+    function labelSpelling(text, places) {
+        var k = C.placeKey(text);
+        if (!k) return text;
+        for (var i = 0; i < (places || []).length; i++) {
+            if (C.placeKey(places[i].name) === k) return places[i].name;
+        }
+        return text;
+    }
+
     // The map places whose name key begins with the '@' query's key.
     function placeLeadOptions(query, places) {
         var qk = C.placeKey(query);
@@ -811,5 +823,5 @@
         };
     }
 
-    return { create: create, suggestionAt: suggestionAt, leadQueryAt: leadQueryAt, locationOptions: locationOptions, placeLeadOptions: placeLeadOptions };
+    return { create: create, suggestionAt: suggestionAt, leadQueryAt: leadQueryAt, locationOptions: locationOptions, placeLeadOptions: placeLeadOptions, labelSpelling: labelSpelling };
 });

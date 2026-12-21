@@ -2995,9 +2995,12 @@ html[data-theme="dark"] #ev-attendance-table_wrapper .dataTables_paginate .pagin
 <script src="<?= HTTP_TEMPLATE ?>revised-frontend/script/event-site-map/esm-edit.js?v=<?= filemtime(__DIR__ . '/script/event-site-map/esm-edit.js') ?>"></script>
 <?php endif; ?>
 <script src="<?= HTTP_TEMPLATE ?>revised-frontend/script/event-board/evb-image.js?v=<?= filemtime(__DIR__ . '/script/event-board/evb-image.js') ?>"></script>
+<?php if ($canManageSchedule || $canManageFeast): ?>
+<?php /* The schedule form's Location suggestions use evb-entry.js, and feast-only staff open that form too. */ ?>
+<script src="<?= HTTP_TEMPLATE ?>revised-frontend/script/event-board/evb-entry.js?v=<?= filemtime(__DIR__ . '/script/event-board/evb-entry.js') ?>"></script>
+<?php endif; ?>
 <?php if ($canManageSchedule): ?>
 <script src="<?= HTTP_TEMPLATE ?>revised-frontend/script/event-board/evb-store.js?v=<?= filemtime(__DIR__ . '/script/event-board/evb-store.js') ?>"></script>
-<script src="<?= HTTP_TEMPLATE ?>revised-frontend/script/event-board/evb-entry.js?v=<?= filemtime(__DIR__ . '/script/event-board/evb-entry.js') ?>"></script>
 <script src="<?= HTTP_TEMPLATE ?>revised-frontend/script/event-board/evb-edit.js?v=<?= filemtime(__DIR__ . '/script/event-board/evb-edit.js') ?>"></script>
 <script src="<?= HTTP_TEMPLATE ?>revised-frontend/script/event-board/evb-type.js?v=<?= filemtime(__DIR__ . '/script/event-board/evb-type.js') ?>"></script>
 <script src="<?= HTTP_TEMPLATE ?>revised-frontend/script/event-board/evb-select.js?v=<?= filemtime(__DIR__ . '/script/event-board/evb-select.js') ?>"></script>
@@ -3622,6 +3625,7 @@ var _fpEnd = flatpickr('#ev-fp-end', Object.assign({}, _fpOpts, {
 		catEl.value    = meal.Category || 'Feast and Food';
 		if (secCatEl) secCatEl.value = meal.SecondaryCategory || '';
 		if (locEl)  locEl.value  = meal.Location || '';
+		if (locEl && window.evSchedLocationAc) window.evSchedLocationAc();
 		if (descEl) descEl.value = meal.Description || '';
 		if (errEl)  { errEl.style.display = 'none'; errEl.textContent = ''; }
 		// Leads — evSchedLeads/evRenderSchedLeads live in revised.js's closure, not
