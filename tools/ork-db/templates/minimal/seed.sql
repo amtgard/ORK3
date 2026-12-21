@@ -3,7 +3,8 @@
 -- Catalogs: ork_award is the kingdom-award-admin 'System Standard Awards' list (names + title class); ids follow
 -- Award::GetLadderMasterMap / GetClassParagonMap / GetKnightAwardMap where code pins them, 100+ otherwise.
 -- Class ids follow Attendance::_create_system_classes. Peerage/officer_role/is_ladder on unpinned rows are best guesses.
--- Login: admin / password  (credential row built with OrkDb\SeedTestCredentials::credentialKey, salt = md5('ork3-test-seed:admin:1')).
+-- Logins: admin / password and megiddo / test-db-player (the accounts tools/ork-db SeedTestCredentials and the unit tests use);
+-- Credential rows are built with OrkDb\SeedTestCredentials::credentialKey, salt = md5('ork3-test-seed:<username>:<mundane_id>').
 SET FOREIGN_KEY_CHECKS=0;
 SET SQL_MODE='NO_AUTO_VALUE_ON_ZERO';
 
@@ -52,23 +53,23 @@ INSERT INTO ork_award (award_id, name, proposed_name, deprecate, is_ladder, is_t
   (244,'Battlemaster','',0,0,1,10,'Master',0,0,'none'),
   (107,'Count','',0,0,1,70,'None',0,0,'none'),
   (61,'Countess','',0,0,1,70,'None',0,0,'none'),
-  (108,'Custom Title','',0,0,0,0,'None',0,0,'none'),
-  (109,'Defender','',0,0,1,10,'None',0,0,'none'),
-  (110,'Director of the Board','',0,0,0,0,'None',0,0,'bod'),
-  (111,'Dragonmaster','',0,0,1,0,'Master',0,0,'none'),
-  (112,'Ducal Chancellor','',0,0,0,0,'None',0,0,'park'),
-  (113,'Ducal Defender','',0,0,0,0,'None',0,0,'none'),
-  (114,'Ducal Regent','',0,0,0,0,'None',0,0,'park'),
-  (115,'Duchess','',0,0,1,90,'None',0,0,'none'),
-  (116,'Duke','',0,0,1,90,'None',0,0,'none'),
-  (117,'Grand Ducal Defender','',0,0,0,0,'None',0,0,'none'),
-  (118,'Grand Ducal Regent','',0,0,0,0,'None',0,0,'park'),
-  (119,'Grand Duchess','',0,0,1,110,'None',0,0,'none'),
-  (120,'Grand Duke','',0,0,1,110,'None',0,0,'none'),
-  (121,'Kingdom Champion','',0,0,0,0,'None',0,0,'kingdom'),
-  (122,'Kingdom Monarch','',0,0,0,0,'None',0,0,'kingdom'),
-  (123,'Kingdom Prime Minister','',0,0,0,0,'None',0,0,'kingdom'),
-  (124,'Kingdom Regent','',0,0,0,0,'None',0,0,'kingdom'),
+  (246,'Custom Title','',0,0,0,0,'None',0,0,'none'),
+  (108,'Defender','',0,0,1,10,'None',0,0,'none'),
+  (109,'Director of the Board','',0,0,0,0,'None',0,0,'bod'),
+  (110,'Dragonmaster','',0,0,1,0,'Master',0,0,'none'),
+  (111,'Ducal Chancellor','',0,0,0,0,'None',0,0,'park'),
+  (112,'Ducal Defender','',0,0,0,0,'None',0,0,'none'),
+  (113,'Ducal Regent','',0,0,0,0,'None',0,0,'park'),
+  (114,'Duchess','',0,0,1,90,'None',0,0,'none'),
+  (115,'Duke','',0,0,1,90,'None',0,0,'none'),
+  (116,'Grand Ducal Defender','',0,0,0,0,'None',0,0,'none'),
+  (117,'Grand Ducal Regent','',0,0,0,0,'None',0,0,'park'),
+  (118,'Grand Duchess','',0,0,1,110,'None',0,0,'none'),
+  (119,'Grand Duke','',0,0,1,110,'None',0,0,'none'),
+  (120,'Kingdom Champion','',0,0,0,0,'None',0,0,'kingdom'),
+  (121,'Kingdom Monarch','',0,0,0,0,'None',0,0,'kingdom'),
+  (122,'Kingdom Prime Minister','',0,0,0,0,'None',0,0,'kingdom'),
+  (123,'Kingdom Regent','',0,0,0,0,'None',0,0,'kingdom'),
   (245,'Knight of Battle','',0,0,1,20,'Knight',0,0,'none'),
   (18,'Knight of the Crown','',0,0,1,20,'Knight',0,0,'none'),
   (17,'Knight of the Flame','',0,0,1,20,'Knight',0,0,'none'),
@@ -76,10 +77,10 @@ INSERT INTO ork_award (award_id, name, proposed_name, deprecate, is_ladder, is_t
   (20,'Knight of the Sword','',0,0,1,20,'Knight',0,0,'none'),
   (53,'Lady','',0,0,1,30,'None',0,0,'none'),
   (52,'Lord','',0,0,1,30,'None',0,0,'none'),
-  (125,'Lord''s Page','',0,0,1,5,'Lords-Page',0,0,'none'),
-  (126,'Man-at-Arms','',0,0,1,5,'Man-At-Arms',0,0,'none'),
-  (127,'Marquess','',0,0,1,80,'None',0,0,'none'),
-  (128,'Marquis','',0,0,1,80,'None',0,0,'none'),
+  (124,'Lord''s Page','',0,0,1,5,'Lords-Page',0,0,'none'),
+  (125,'Man-at-Arms','',0,0,1,5,'Man-At-Arms',0,0,'none'),
+  (126,'Marquess','',0,0,1,80,'None',0,0,'none'),
+  (127,'Marquis','',0,0,1,80,'None',0,0,'none'),
   (240,'Master Crown','',0,0,1,10,'Master',0,0,'none'),
   (5,'Master Dragon','',0,0,1,10,'Master',0,0,'none'),
   (6,'Master Garber','',0,0,1,10,'Master',0,0,'none'),
@@ -95,7 +96,7 @@ INSERT INTO ork_award (award_id, name, proposed_name, deprecate, is_ladder, is_t
   (243,'Order of Battle','',0,1,0,0,'None',0,0,'none'),
   (239,'Order of the Crown','',0,1,0,0,'None',0,0,'none'),
   (25,'Order of the Dragon','',0,1,0,0,'None',0,0,'none'),
-  (129,'Order of the Flame','',0,1,0,0,'None',0,0,'none'),
+  (34,'Order of the Flame','',0,1,0,0,'None',0,0,'none'),
   (26,'Order of the Garber','',0,1,0,0,'None',0,0,'none'),
   (33,'Order of the Griffin','',0,1,0,0,'None',0,0,'none'),
   (32,'Order of the Hydra','',0,1,0,0,'None',0,0,'none'),
@@ -108,7 +109,7 @@ INSERT INTO ork_award (award_id, name, proposed_name, deprecate, is_ladder, is_t
   (31,'Order of the Walker in the Middle','',0,1,0,0,'None',0,0,'none'),
   (27,'Order of the Warrior','',0,1,0,0,'None',0,0,'none'),
   (30,'Order of the Zodiac','',0,1,0,0,'None',0,0,'none'),
-  (130,'Page','',0,0,1,5,'Page',0,0,'none'),
+  (128,'Page','',0,0,1,5,'Page',0,0,'none'),
   (37,'Paragon Anti-Paladin','',0,0,1,10,'Paragon',0,0,'none'),
   (38,'Paragon Archer','',0,0,1,10,'Paragon',0,0,'none'),
   (39,'Paragon Assassin','',0,0,1,10,'Paragon',0,0,'none'),
@@ -121,30 +122,31 @@ INSERT INTO ork_award (award_id, name, proposed_name, deprecate, is_ladder, is_t
   (45,'Paragon Monster','',0,0,1,10,'Paragon',0,0,'none'),
   (46,'Paragon Paladin','',0,0,1,10,'Paragon',0,0,'none'),
   (47,'Paragon Peasant','',0,0,1,10,'Paragon',0,0,'none'),
-  (131,'Paragon Raider','',0,0,1,10,'Paragon',0,0,'none'),
-  (132,'Paragon Reeve','',0,0,1,10,'Paragon',0,0,'none'),
+  (129,'Paragon Raider','',0,0,1,10,'Paragon',0,0,'none'),
+  (130,'Paragon Reeve','',0,0,1,10,'Paragon',0,0,'none'),
   (242,'Paragon Scout','',0,0,1,10,'Paragon',0,0,'none'),
   (49,'Paragon Warrior','',0,0,1,10,'Paragon',0,0,'none'),
   (50,'Paragon Wizard','',0,0,1,10,'Paragon',0,0,'none'),
-  (133,'Principality Champion','',0,0,0,0,'None',0,0,'principality'),
-  (134,'Principality Monarch','',0,0,0,0,'None',0,0,'principality'),
-  (135,'Principality Prime Minister','',0,0,0,0,'None',0,0,'principality'),
-  (136,'Principality Regent','',0,0,0,0,'None',0,0,'principality'),
-  (137,'Provincial Baron','',0,0,0,0,'None',0,0,'principality'),
-  (138,'Provincial Baroness','',0,0,0,0,'None',0,0,'principality'),
-  (139,'Provincial Champion','',0,0,0,0,'None',0,0,'principality'),
-  (140,'Provincial Duchess','',0,0,0,0,'None',0,0,'principality'),
-  (141,'Provincial Duke','',0,0,0,0,'None',0,0,'principality'),
-  (142,'Provincial Grand Duchess','',0,0,0,0,'None',0,0,'principality'),
-  (143,'Provincial Grand Duke','',0,0,0,0,'None',0,0,'principality'),
-  (144,'Sheriff','',0,0,0,0,'None',0,0,'park'),
-  (145,'Shire Clerk','',0,0,0,0,'None',0,0,'park'),
-  (146,'Shire Regent','',0,0,0,0,'None',0,0,'park'),
-  (147,'Squire','',0,0,1,15,'Squire',0,0,'none'),
-  (148,'Viscount','',0,0,1,60,'None',0,0,'none'),
-  (149,'Viscountess','',0,0,1,60,'None',0,0,'none'),
+  (131,'Principality Champion','',0,0,0,0,'None',0,0,'principality'),
+  (132,'Principality Monarch','',0,0,0,0,'None',0,0,'principality'),
+  (133,'Principality Prime Minister','',0,0,0,0,'None',0,0,'principality'),
+  (134,'Principality Regent','',0,0,0,0,'None',0,0,'principality'),
+  (135,'Provincial Baron','',0,0,0,0,'None',0,0,'principality'),
+  (136,'Provincial Baroness','',0,0,0,0,'None',0,0,'principality'),
+  (137,'Provincial Champion','',0,0,0,0,'None',0,0,'principality'),
+  (138,'Provincial Duchess','',0,0,0,0,'None',0,0,'principality'),
+  (139,'Provincial Duke','',0,0,0,0,'None',0,0,'principality'),
+  (140,'Provincial Grand Duchess','',0,0,0,0,'None',0,0,'principality'),
+  (141,'Provincial Grand Duke','',0,0,0,0,'None',0,0,'principality'),
+  (142,'Sheriff','',0,0,0,0,'None',0,0,'park'),
+  (143,'Shire Clerk','',0,0,0,0,'None',0,0,'park'),
+  (144,'Shire Regent','',0,0,0,0,'None',0,0,'park'),
+  (145,'Squire','',0,0,1,15,'Squire',0,0,'none'),
+  (146,'Viscount','',0,0,1,60,'None',0,0,'none'),
+  (147,'Viscountess','',0,0,1,60,'None',0,0,'none'),
   (12,'Warlord','',0,0,1,10,'Master',0,0,'none'),
-  (150,'Weaponmaster','',0,0,1,10,'Master',0,0,'none');
+  (148,'Weaponmaster','',0,0,1,10,'Master',0,0,'none'),
+  (94,'Custom Award','',0,0,0,0,'None',0,0,'none');
 
 INSERT INTO ork_mundane (mundane_id, given_name, surname, other_name, username, persona, email, park_id, kingdom_id, token,
                          waiver_ext, password_expires, password_salt, xtoken, reeve_qualified_until, active, pronoun_id, token_expires) VALUES
@@ -153,6 +155,7 @@ INSERT INTO ork_mundane (mundane_id, given_name, surname, other_name, username, 
   (3,'Corin','Marsh','','corin_m','Corin Marsh','corin@example.invalid',11,10,'','','2030-01-01 00:00:00','','','0000-00-00',1,2,'2030-01-01 00:00:00'),
   (4,'Dale','Downs','','dale_d','Dale Downs','dale@example.invalid',10,10,'','','2030-01-01 00:00:00','','','0000-00-00',1,3,'2030-01-01 00:00:00'),
   (5,'Edda','End','','edda_e','Edda End','edda@example.invalid',11,10,'','','2030-01-01 00:00:00','','','0000-00-00',1,1,'2030-01-01 00:00:00'),
+  (7,'Meg','Seed','','megiddo','Megiddo Seed','megiddo@example.invalid',10,10,'','','2030-01-01 00:00:00','2b358448ce0cd23bb545272257121647','','0000-00-00',1,3,'2030-01-01 00:00:00'),
   (6,'Fenn','Gate','','fenn_g','Fenn Gate','fenn@example.invalid',12,11,'','','2030-01-01 00:00:00','','','0000-00-00',1,3,'2030-01-01 00:00:00');
 
 -- Kingdom officers (park_id 0 = kingdom level). Roles match the officer directory columns; GMR left vacant on purpose.
@@ -163,19 +166,19 @@ INSERT INTO ork_officer (kingdom_id, park_id, mundane_id, role, system, authoriz
 INSERT INTO ork_authorization (mundane_id, park_id, kingdom_id, event_id, unit_id, role) VALUES (1,0,0,0,0,'admin');
 
 INSERT INTO ork_credential (`key`, expiration, resetrequest) VALUES
-  ('QqC8nmZM7n9ELvW4bPo/D4x5OSjT2R4IpHwFS8lCyjqVFMi0N/HzWBbwp2Dvf4VPfeV1..','2030-01-01 00:00:00',0);
+  ('QqC8nmZM7n9ELvW4bPo/D4x5OSjT2R4IpHwFS8lCyjqVFMi0N/HzWBbwp2Dvf4VPfeV1..','2030-01-01 00:00:00',0),
+  ('yxnC//D0IxfMKM83n.hDEX5qwYZC48f3JD/z.3hLwq5xChnG/3lV9p7LXKQLp3uS7HanU/','2030-01-01 00:00:00',0);
 
 -- Start low: Award::pseudoLadderKingdomAwardIds() hardcodes production ids (6045, 6050, 6171, ...) that the grid treats specially.
 ALTER TABLE ork_kingdomaward AUTO_INCREMENT = 1;
 INSERT INTO ork_kingdomaward (kingdom_id, award_id, name, is_ladder, is_title, title_class)
   SELECT k.kingdom_id, a.award_id, a.name, a.is_ladder, a.is_title, a.title_class FROM ork_award a JOIN ork_kingdom k WHERE a.deprecate = 0;
 INSERT INTO ork_kingdomaward (kingdom_id, award_id, name, is_ladder, is_title, title_class) VALUES
-  (10,132,'Master Reeve',0,0,0),
+  (10,130,'Master Reeve',0,0,0),
   (10,37,'Paragon AntiPaladin',0,0,0),
-  (10,126,'Woman-at-Arms',0,0,0),
+  (10,125,'Woman-at-Arms',0,0,0),
   (10,0,'Baronial Guildmaster of Reeves',0,0,0),
   (10,0,'Baronial Prime Minister',0,0,0),
-  (10,0,'Custom Award',0,0,0),
   (10,0,'Ducal Champion',0,0,0),
   (10,0,'Ducal Guildmaster of Reeves',0,0,0),
   (10,0,'Ducal Prime Minister',0,0,0),
