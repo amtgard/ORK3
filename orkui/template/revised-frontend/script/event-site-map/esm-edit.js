@@ -76,6 +76,16 @@
 
         function parseAliases(text, limits) { return parseAliasesEx(text, limits).list; }
 
+        // "This press only dismisses a panel": set in the capture-phase handler, consumed by the same press's
+        // pointerdown. A mouse keeps one pointerId all session, so the flag must never outlive its press.
+        function createDismissLatch() {
+            var armed = false;
+            return {
+                arm: function () { armed = true; },
+                take: function () { var a = armed; armed = false; return a; }
+            };
+        }
+
         function aliasNotice(ex, limits) {
             var maxN = limits && limits.aliases > 0 ? limits.aliases : 5;
             var maxLen = limits && limits.alias > 0 ? limits.alias : 40;
@@ -266,7 +276,7 @@
 
         return {
             buildFields: buildFields, fullChange: fullChange, parseAliases: parseAliases, parseAliasesEx: parseAliasesEx,
-            aliasNotice: aliasNotice, sameList: sameList,
+            aliasNotice: aliasNotice, createDismissLatch: createDismissLatch, sameList: sameList,
             deleteMessage: deleteMessage, renamedMessage: renamedMessage, createQueue: createQueue
         };
     })();
@@ -310,7 +320,7 @@
         var publishDeferred = false;     // a publish held back while a marker is being dragged
         var clickOpen = 0;               // timer: a click on a marker opens its panel unless a double click follows
         var editorPristine = false;      // the panel was opened by a drop and nothing in it was touched
-        var dismissPointer = null;       // the press that only dismissed a panel (it must not also drop a marker)
+        var dismissLatch = L.createDismissLatch();   // the press that only dismisses a panel must not also drop a marker
         var DBL_MS = 300;
 
         function $(id) { return doc.getElementById(id); }
@@ -1103,6 +1113,7 @@
         }
 
         function onPointerDown(e) {
+            var dismissed = dismissLatch.take();             // consumed by every press, whatever it hits
             if (!editing) return;
             var t = e.target;
             if (drop && e.pointerId !== drop.id) drop = null;               // a second finger: a pinch, not a drop
@@ -1125,7 +1136,7 @@
                 btn.focus({ preventScroll: true });
                 return;
             }
-            if (t.id === 'esm-img') drop = { id: e.pointerId, x: e.clientX, y: e.clientY, dismiss: dismissPointer === e.pointerId };
+            if (t.id === 'esm-img') drop = { id: e.pointerId, x: e.clientX, y: e.clientY, dismiss: dismissed };
         }
 
         function onPointerMove(e) {
@@ -1189,6 +1200,7 @@
                     if (li) { li.style.left = d.orig.x + '%'; li.style.top = d.orig.y + '%'; }
                     View.placeLabels([d.id]);
                 }
+                if (publishDeferred) publish();
             }
         }
 
@@ -1389,6 +1401,7 @@
 
         function exit() {
             if (!editing) return Promise.resolve(true);
+            if (clickOpen) { win.clearTimeout(clickOpen); clickOpen = 0; }
             closeInline(true);
             closeEditor(false);
             closeNextPicker(false);
@@ -1441,9 +1454,10 @@
             doc.addEventListener('pointerdown', function (e) {
                 if (!editing) return;
                 var t = e.target;
+                dismissLatch.take();                                         // never carry a flag over from an earlier press
                 var inEd = t.closest && (t.closest('#esm-poi-editor') || t.closest('.esm-marker') || t.closest('#esm-img') || t.closest('.esm-label-input') || t.closest('#kn-confirm-overlay'));
                 if (t.id === 'esm-img' && (nextPickerOpen() || (editorId != null && !editorPristine))) {
-                    dismissPointer = e.pointerId;                            // this press only dismisses; it must not drop a marker
+                    dismissLatch.arm();                                      // this press only dismisses; it must not drop a marker
                     if (editorId != null) closeEditor(false);
                 }
                 if (editorId != null && !inEd) closeEditor(false);

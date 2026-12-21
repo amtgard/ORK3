@@ -247,3 +247,14 @@ test('parseAliasesEx reports what it cut and leaves out the marker\'s own name',
     assert.match(msg, /cut to 40 characters/);
     assert.equal(L.aliasNotice(L.parseAliasesEx('a, b', {}), {}), '');
 });
+
+test('a dismiss-only press is consumed: the next press drops', () => {
+    const latch = L.createDismissLatch();
+    assert.equal(latch.take(), false);        // nothing armed: drop
+    latch.arm();                              // a press that only dismisses a panel
+    assert.equal(latch.take(), true);         // that press does not drop
+    assert.equal(latch.take(), false);        // the next press (same mouse pointerId) does
+    latch.arm();
+    assert.equal(latch.take(), true);
+    assert.equal(latch.take(), false);
+});
