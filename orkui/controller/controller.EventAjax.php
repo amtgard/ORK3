@@ -1077,6 +1077,13 @@ class Controller_EventAjax extends Controller
             echo json_encode(['status' => 1, 'error' => 'No file was uploaded.']);
             exit;
         }
+        // Refuse an oversized upload before reading it into memory; the domain check stays the authority.
+        $maxBytes = $this->EventSiteMap->image_max_bytes();
+        $upSize = (int)($file['size'] ?? 0);
+        if ($upSize > $maxBytes || (int)@filesize((string)$file['tmp_name']) > $maxBytes) {
+            echo json_encode(['status' => 1, 'error' => 'That picture is too large to upload.']);
+            exit;
+        }
         $bytes = file_get_contents((string)$file['tmp_name']);
         if ($bytes === false) {
             echo json_encode(['status' => 1, 'error' => 'The upload failed. Try again.']);

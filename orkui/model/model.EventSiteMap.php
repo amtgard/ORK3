@@ -9,6 +9,12 @@ class Model_EventSiteMap extends Model
         parent::__construct();
     }
 
+    /** The most bytes an uploaded picture may have. */
+    public function image_max_bytes(): int
+    {
+        return EventSiteMap::IMAGE_MAX_BYTES;
+    }
+
     public function set_image(array $r): array
     {
         return (new EventSiteMap())->SetImage($r);
