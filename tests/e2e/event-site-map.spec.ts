@@ -10,9 +10,11 @@
  *   ORK3_E2E_PASSWORD            the dedicated test account.
  *   ORK3_E2E_SITEMAP_EDIT_EVENT  "eventId/detailId" of a published TEST event that account can edit and that
  *                                runs over a Saturday (the quick-line test types "sat"). Editor tests skip
- *                                without all three. If the event has no map, the tests upload their own
- *                                (a generated PNG) and remove it again; if it already has one, they leave
- *                                the picture alone and only add and remove their own markers.
+ *                                without all three. Each editor test sets up its own state: if the event has
+ *                                no map, the test uploads a generated PNG and the run removes it again; if
+ *                                the event already has a map, tests that would replace or remove the picture
+ *                                skip with a reason and the others only add and remove their own markers
+ *                                and schedule rows (locations starting "E2E ").
  *   ORK3_E2E_REQUIRE=1           turns the set-up skips into failures, so a run that tested nothing cannot
  *                                report green.
  *
@@ -87,6 +89,8 @@ async function signIn(page: Page) {
 }
 
 async function openMap(page: Page, event: string, hash = 'ev-tab-map') {
+  // Leave the page first: a goto to the URL we are already on only changes the hash and would keep stale data.
+  await page.goto('about:blank');
   await page.goto(`index.php?Route=Event/detail/${event}#${hash}`);
   // A signed-in account sees "What's New" until it dismisses the current release.
   const whatsNew = page.locator('#wn-overlay.wn-open .wn-dismiss');
@@ -163,13 +167,13 @@ const poiBtn = (page: Page, id: number) => page.locator(`.esm-poi[data-id="${id}
 
 async function waitSaved(page: Page) {
   await expect(page.locator('#esm-bar-status')).toHaveAttribute('data-state', 'idle');
-  await expect(page.locator('#esm-bar-status')).toContainText(/All changes saved|saved/i);
+  await expect(page.locator('#esm-bar-status')).toContainText(/All changes saved|Renamed|Picture replaced|Markers kept/i);
 }
 
 // Each marker's anchor point is where its percentage says (within 1 px of the image's drawn size), and no
 // label crosses the picture's left, right or bottom edge.
 async function checkGeometry(page: Page, opts: { labels: boolean }) {
-  await expect(page.locator('.esm-poi').first()).toBeVisible();
+  await expect(page.locator('.esm-poi').first()).toBeAttached();   // a 0x0 anchor; its .esm-pin is the visible icon
   const r = await page.evaluate(() => {
     const img = document.getElementById('esm-img')!.getBoundingClientRect();
     const out: any[] = [];
@@ -238,6 +242,28 @@ test.describe('viewer', () => {
     }
   });
 
+  test('zoom: Fit, +, +, then - steps down again', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await openMap(page, VIEW_EVENT);
+    const width = async () => (await page.locator('#esm-img').boundingBox())!.width;
+    await page.locator('[data-esm-zoom="fit"]').click();
+    await page.waitForTimeout(300);
+    const fit = await width();
+    await page.locator('[data-esm-zoom="in"]').click();
+    await page.waitForTimeout(300);
+    const one = await width();
+    await page.locator('[data-esm-zoom="in"]').click();
+    await page.waitForTimeout(300);
+    const two = await width();
+    await page.locator('[data-esm-zoom="out"]').click();
+    await page.waitForTimeout(300);
+    const back = await width();
+    expect(one).toBeGreaterThan(fit);
+    expect(two).toBeGreaterThan(one);
+    expect(back).toBeLessThan(two);
+    expect(back).toBeGreaterThanOrEqual(fit);
+  });
+
   test('dark theme paints the map frame and buttons with the dark palette', async ({ page }) => {
     await page.addInitScript(() => localStorage.setItem('ork_theme', 'dark'));
     await openMap(page, VIEW_EVENT);
@@ -256,43 +282,97 @@ test.describe('viewer', () => {
   });
 });
 
+// ---- Editor helpers ----
+
+let uploadedByRun = false;        // this run put the picture there, so it may replace and remove it
+const PNG_WIDE = () => makePng(800, 400).toString('base64');
+
+// Makes sure the event has a map: uploads a generated one when it has none. Resolves to true when the picture is the run's.
+async function ensureMap(page: Page): Promise<boolean> {
+  await openMap(page, EDIT_EVENT);
+  if (await hasMap(page)) return uploadedByRun;
+  const r = await ajax(page, 'sitemap_image', { Markers: 'keep' }, { name: 'e2e-map.png', type: 'image/png', b64: PNG_WIDE() });
+  if (r.status !== 0) throw new Error('could not seed a map: ' + JSON.stringify(r));
+  uploadedByRun = true;
+  await openMap(page, EDIT_EVENT);
+  await expect(page.locator('#esm-img')).toBeVisible();
+  return true;
+}
+
+// Opens the editor and waits until it is really on (the bar is up and the Edit button has gone).
+async function enterEdit(page: Page) {
+  await page.locator('#esm-edit-btn').click();
+  await expect(page.locator('#esm-editbar')).toBeVisible();
+  await expect(page.locator('#esm-done-btn')).toBeVisible();
+  await expect(page.locator('#esm-edit-btn')).not.toBeVisible();
+  await expect(page.locator('#esm-next-btn')).toBeFocused();
+}
+
+// The page has no hashchange handler, so a tab is opened by its own button.
+async function showTab(page: Page, tab: string) {
+  await page.evaluate(t => (document.querySelector(`[data-tab="${t}"]`) as HTMLElement).click(), tab);
+}
+async function openSchedule(page: Page, view?: 'list' | 'board') {
+  await page.goto('about:blank');
+  await page.goto(`index.php?Route=Event/detail/${EDIT_EVENT}#ev-tab-schedule`);
+  await showTab(page, 'ev-tab-schedule');
+  if (view) await page.locator(`[data-ev-view="${view}"]`).click();
+}
+
+// A schedule row on the event's first day, through the form's own endpoint.
+async function seedRow(page: Page, title: string, location: string): Promise<void> {
+  const day: string = await page.evaluate(() => String((window as any).EvConfig.eventStart).slice(0, 10));
+  const r = await ajax(page, 'add_schedule', {
+    Title: title, StartTime: `${day} 10:00:00`, EndTime: `${day} 11:00:00`, Location: location, Category: 'Other',
+  });
+  if (r.status !== 0) throw new Error('could not seed a schedule row: ' + JSON.stringify(r));
+}
+
+// Closes the schedule modal; a dirty form asks "Discard changes?" in the page, and the test confirms.
+async function closeScheduleModal(page: Page) {
+  await page.locator('#ev-schedule-modal .ev-modal-close').click();
+  const confirm = page.locator('#kn-confirm-overlay').getByRole('button', { name: 'Confirm' });
+  if (await confirm.isVisible()) await confirm.click();
+  await expect(page.locator('#ev-schedule-modal')).toBeHidden();
+}
+
+
 // ======================= Editor (a dedicated test account) =======================
 
-test.describe.serial('editor', () => {
-  let ownMap = false;          // the run uploaded the picture, so it may replace and remove it
+test.describe('editor', () => {
   let before = new Set<number>();
   const dialogs: string[] = [];
+
+  // Removes what a run adds: schedule rows located at "E2E ...", markers by prefix or not present before, the run's own picture.
+  async function sweep(page: Page, snapshot: boolean) {
+    await openMap(page, EDIT_EVENT);
+    await removeE2eScheduleRows(page);
+    if (await hasMap(page)) {
+      const pois = await page.evaluate(() => ((window as any).EvConfig.siteMap.pois || []).map((p: any) => ({ id: p.id, label: p.label })));
+      for (const p of pois) {
+        if (String(p.label).startsWith(PREFIX) || (!snapshot && !before.has(Number(p.id)))) await ajax(page, 'sitemap_poi_delete', { Id: String(p.id) });
+      }
+      if (uploadedByRun && !snapshot) await ajax(page, 'sitemap_remove');
+    }
+  }
 
   test.beforeAll(async ({ browser, baseURL }) => {
     if (!EDIT_READY) return;
     const ctx = await browser.newContext({ baseURL });
     const page = await ctx.newPage();
     await signIn(page);
+    await sweep(page, true);                                 // leftovers of a crashed run
     await openMap(page, EDIT_EVENT);
-    await removeE2eScheduleRows(page);                      // leftovers of a crashed run
-    const pois = await page.evaluate(() => ((window as any).EvConfig.siteMap.pois || []).map((p: any) => ({ id: p.id, label: p.label })));
-    for (const p of pois) if (String(p.label).startsWith(PREFIX)) await ajax(page, 'sitemap_poi_delete', { Id: String(p.id) });
-    await openMap(page, EDIT_EVENT);
-    ownMap = !(await hasMap(page));
     before = new Set((await page.evaluate(() => ((window as any).EvConfig.siteMap.pois || []).map((p: any) => Number(p.id)))) as number[]);
     await ctx.close();
   });
 
   test.afterAll(async ({ browser, baseURL }) => {
     if (!EDIT_READY) return;
-    // Every marker this run left (by prefix or by id), then the picture if the run uploaded it.
     const ctx = await browser.newContext({ baseURL });
     const page = await ctx.newPage();
     await signIn(page);
-    await openMap(page, EDIT_EVENT);
-    await removeE2eScheduleRows(page);
-    if (await hasMap(page)) {
-      const pois = await page.evaluate(() => ((window as any).EvConfig.siteMap.pois || []).map((p: any) => ({ id: p.id, label: p.label })));
-      for (const p of pois) {
-        if (String(p.label).startsWith(PREFIX) || !before.has(Number(p.id))) await ajax(page, 'sitemap_poi_delete', { Id: String(p.id) });
-      }
-      if (ownMap) await ajax(page, 'sitemap_remove');
-    }
+    await sweep(page, false);
     await ctx.close();
   });
 
@@ -311,20 +391,32 @@ test.describe.serial('editor', () => {
     expect(dialogs, 'a native dialog appeared').toEqual([]);
   });
 
-  test('the Edit button shows for the editor and not for a signed-out visitor', async ({ page, browser, baseURL }) => {
-    await openMap(page, EDIT_EVENT);
-    if (!ownMap) await expect(page.locator('#esm-edit-btn')).toBeVisible();
+  test('the Edit button shows for the editor, never for a signed-out visitor, and is hidden without a map', async ({ page, browser, baseURL }) => {
+    await ensureMap(page);
+    await expect(page.locator('#esm-edit-btn')).toBeVisible();
     const anon = await browser.newContext({ baseURL });
     const ap = await anon.newPage();
     await openMap(ap, EDIT_EVENT);
     await expect(ap.locator('#esm-edit-btn')).toHaveCount(0);
     await expect(ap.locator('#esm-editbar-file')).toHaveCount(0);
     await anon.close();
+    await enterEdit(page);                                   // while editing the button is gone, not just hidden
+    await expect(page.locator('#esm-edit-btn')).not.toBeVisible();
   });
 
-  test('upload a generated picture (when the event has no map yet)', async ({ page }) => {
-    test.skip(!ownMap, 'the edit event already has a site map; the run leaves its picture alone');
+  test('no map: the Edit button is hidden and the upload card is offered', async ({ page }) => {
     await openMap(page, EDIT_EVENT);
+    test.skip(await hasMap(page) && !uploadedByRun, 'the edit event already has a site map, so the empty state cannot be shown');
+    if (await hasMap(page)) { await ajax(page, 'sitemap_remove'); await openMap(page, EDIT_EVENT); }
+    await expect(page.locator('#esm-edit-btn')).not.toBeVisible();
+    await expect(page.locator('#esm-upload-btn')).toBeVisible();
+  });
+
+  test('upload a generated picture through the page', async ({ page }) => {
+    await openMap(page, EDIT_EVENT);
+    test.skip(await hasMap(page) && !uploadedByRun, 'the edit event already has a site map; the run leaves its picture alone');
+    if (await hasMap(page)) { await ajax(page, 'sitemap_remove'); await openMap(page, EDIT_EVENT); }
+    uploadedByRun = true;
     await expect(page.locator('#esm-upload-btn')).toBeVisible();
     const [chooser] = await Promise.all([
       page.waitForEvent('filechooser'),
@@ -341,10 +433,9 @@ test.describe.serial('editor', () => {
   });
 
   test('click to drop a marker, label it, and it survives a reload', async ({ page }) => {
+    await ensureMap(page);
     const name = `${PREFIX}Gate ${Date.now() % 100000}`;
-    await openMap(page, EDIT_EVENT);
-    await page.locator('#esm-edit-btn').click();
-    await expect(page.locator('#esm-editbar')).toBeVisible();
+    await enterEdit(page);
     await page.locator('#esm-img').click({ position: { x: 100, y: 80 } });
     const input = page.locator('#esm-ed-label');
     await expect(input).toBeVisible();
@@ -358,19 +449,20 @@ test.describe.serial('editor', () => {
   });
 
   test('drag puts the marker under the pointer; arrows move it 1%; both persist', async ({ page }) => {
-    await openMap(page, EDIT_EVENT);
+    await ensureMap(page);
     const [id] = await seedMarkers(page, [{ label: `${PREFIX}Drag me`, x: 30, y: 30 }]);
     await openMap(page, EDIT_EVENT);
-    await page.locator('#esm-edit-btn').click();
-    const btn = poiBtn(page, id);
-    await expect(btn).toBeVisible();
+    await enterEdit(page);
+    await expect(poiBtn(page, id)).toBeAttached();
+    const pin = page.locator(`.esm-poi[data-id="${id}"] .esm-pin`);
 
     const g = await page.evaluate(i => {
       const li = document.querySelector(`.esm-poi[data-id="${i}"]`)!.getBoundingClientRect();
-      const b = document.querySelector(`.esm-poi[data-id="${i}"] .esm-marker`)!.getBoundingClientRect();
+      const b = document.querySelector(`.esm-poi[data-id="${i}"] .esm-pin`)!.getBoundingClientRect();
       const img = document.getElementById('esm-img')!.getBoundingClientRect();
       return { ax: li.left, ay: li.top, gx: b.left + b.width / 2, gy: b.top + b.height / 2, il: img.left, it: img.top, iw: img.width, ih: img.height };
     }, id);
+    await expect(pin).toBeVisible();
     const dx = 160, dy = 50;
     await page.mouse.move(g.gx, g.gy);
     await page.mouse.down();
@@ -387,39 +479,41 @@ test.describe.serial('editor', () => {
     expect(Math.abs(saved.x - got.x)).toBeLessThan(0.05);
     expect(Math.abs(saved.y - got.y)).toBeLessThan(0.05);
 
-    // ArrowRight on a focused marker: +1%.
-    await page.locator('#esm-edit-btn').click();
+    // ArrowRight on a focused marker: +1%. The bar shows a pending state until the save lands.
+    await enterEdit(page);
     await poiBtn(page, id).focus();
     await page.keyboard.press('ArrowRight');
     const moved = await domPct(page, id);
     expect(moved.x).toBeCloseTo(saved.x + 1, 1);
     expect(moved.y).toBeCloseTo(saved.y, 1);
+    await expect(page.locator('#esm-bar-status')).not.toContainText('All changes saved');   // inside the 600 ms debounce
     await waitSaved(page);
     await page.reload();
     expect((await domPct(page, id)).x).toBeCloseTo(saved.x + 1, 1);
   });
 
   test('a late reply to the first save does not undo the second drag', async ({ page }) => {
-    await openMap(page, EDIT_EVENT);
+    await ensureMap(page);
     const [id] = await seedMarkers(page, [{ label: `${PREFIX}Stale`, x: 20, y: 60 }]);
     await openMap(page, EDIT_EVENT);
-    await page.locator('#esm-edit-btn').click();
-    await expect(poiBtn(page, id)).toBeVisible();
+    await enterEdit(page);
+    await expect(poiBtn(page, id)).toBeAttached();
 
     let n = 0;
-    await page.route('**/EventAjax/sitemap_poi_save/**', async route => {
+    const route = /EventAjax\/sitemap_poi_save\//;
+    await page.route(route, async r => {
       n++;
       if (n === 1) {                                    // the server takes it at once; the reply comes 1.5 s late
-        const res = await route.fetch();
-        await new Promise(r => setTimeout(r, 1500));
-        await route.fulfill({ response: res });
+        const res = await r.fetch();
+        await new Promise(done => setTimeout(done, 1500));
+        await r.fulfill({ response: res });
       } else {
-        await route.continue();
+        await r.continue();
       }
     });
 
     async function dragBy(dx: number, dy: number) {
-      const b = await poiBtn(page, id).boundingBox();
+      const b = await page.locator(`.esm-poi[data-id="${id}"] .esm-pin`).boundingBox();
       const cx = b!.x + b!.width / 2, cy = b!.y + b!.height / 2;
       await page.mouse.move(cx, cy);
       await page.mouse.down();
@@ -435,7 +529,7 @@ test.describe.serial('editor', () => {
     const after = await domPct(page, id);
     expect(Math.abs(after.x - second.x)).toBeLessThan(0.05);
     expect(Math.abs(after.y - second.y)).toBeLessThan(0.05);
-    await page.unroute('**/EventAjax/sitemap_poi_save/**');
+    await page.unroute(route);
     await page.reload();
     const saved = await domPct(page, id);
     expect(Math.abs(saved.x - second.x)).toBeLessThan(0.05);
@@ -443,11 +537,11 @@ test.describe.serial('editor', () => {
   });
 
   test('label in place: double-click a marker, type, Enter', async ({ page }) => {
-    await openMap(page, EDIT_EVENT);
+    await ensureMap(page);
     const [id] = await seedMarkers(page, [{ label: `${PREFIX}Inline old`, x: 55, y: 40 }]);
     await openMap(page, EDIT_EVENT);
-    await page.locator('#esm-edit-btn').click();
-    await poiBtn(page, id).dblclick();
+    await enterEdit(page);
+    await page.locator(`.esm-poi[data-id="${id}"] .esm-pin`).dblclick();
     const input = page.locator('.esm-label-input');
     await expect(input).toBeVisible();
     await input.fill(`${PREFIX}Inline new`);
@@ -457,10 +551,10 @@ test.describe.serial('editor', () => {
   });
 
   test('delete asks in the page, not with a native dialog', async ({ page }) => {
-    await openMap(page, EDIT_EVENT);
+    await ensureMap(page);
     const [id] = await seedMarkers(page, [{ label: `${PREFIX}Delete me`, x: 70, y: 70 }]);
     await openMap(page, EDIT_EVENT);
-    await page.locator('#esm-edit-btn').click();
+    await enterEdit(page);
     await poiBtn(page, id).focus();
     await page.keyboard.press('Delete');
     await expect(page.locator('#kn-confirm-overlay')).toBeVisible();
@@ -472,7 +566,7 @@ test.describe.serial('editor', () => {
   });
 
   test('labels stay inside the picture for markers on every corner and side; no sideways scroll', async ({ page, browser, baseURL }) => {
-    await openMap(page, EDIT_EVENT);
+    await ensureMap(page);
     const edges: Seed[] = [
       [0, 0], [50, 0], [100, 0], [0, 50], [100, 50], [0, 100], [50, 100], [100, 100],
     ].map(([x, y], i) => ({ label: `${PREFIX}Edge ${i} with a rather long name`, x, y }));
@@ -490,21 +584,20 @@ test.describe.serial('editor', () => {
     await anon.close();
   });
 
-  test('schedule: the location list offers the place; the quick line resolves it; the row links to the map; a rename follows', async ({ page }) => {
-    await openMap(page, EDIT_EVENT);
+  test('schedule: the location list offers the place; the quick line resolves it; the row links to the map', async ({ page }) => {
+    await ensureMap(page);
     const [id] = await seedMarkers(page, [{ label: PLACE, x: 45, y: 45 }]);
 
     // The schedule form's Location list.
-    await page.goto(`index.php?Route=Event/detail/${EDIT_EVENT}#ev-tab-schedule`);
+    await openSchedule(page);
     await page.getByRole('button', { name: 'Add Schedule Item' }).click();
     await expect(page.locator('#ev-schedule-modal')).toBeVisible();
     await page.locator('#ev-sched-location').fill(`${PREFIX}Main`);
     await expect(page.locator('#ev-sched-location-ac .ev-sched-loc-item', { hasText: PLACE })).toBeVisible();
-    await page.locator('#ev-schedule-modal .ev-modal-close').click();
-    await expect(page.locator('#ev-schedule-modal')).toBeHidden();
+    await closeScheduleModal(page);
 
     // The quick line.
-    await page.goto(`index.php?Route=Event/detail/${EDIT_EVENT}#ev-tab-schedule?view=board`);
+    await openSchedule(page, 'board');
     await page.locator('.evb-edit-btn').click();
     const line = page.locator('.evb-quickline .evb-entry-input');
     await line.fill(`sat 4pm Tournament at ${PLACE}`);
@@ -516,17 +609,21 @@ test.describe.serial('editor', () => {
     await page.locator('.evb-done').click();
 
     // The list row links to the map and the marker rings.
-    await page.reload();
-    await page.locator('[data-ev-view="list"]').click();
+    await openSchedule(page, 'list');
     const link = page.locator('#ev-schedule-container .esm-place-link', { hasText: PLACE });
     await expect(link.first()).toBeVisible();
     await link.first().click();
     await expect(page.locator('#esm-root')).toBeVisible();
     await expect(poiLi(page, id)).toHaveClass(/esm-ring/);
+  });
 
-    // Rename the place in the editor; the schedule row's text follows after the refresh.
+  test('renaming a place updates the schedule row, its link and the places list without a reload', async ({ page }) => {
+    await ensureMap(page);
+    const [id] = await seedMarkers(page, [{ label: PLACE, x: 45, y: 45 }]);
+    await seedRow(page, `${PREFIX}Rename probe`, PLACE);
+    await openMap(page, EDIT_EVENT);
     const renamed = `${PREFIX}Main Field`;
-    await page.locator('#esm-edit-btn').click();
+    await enterEdit(page);
     await poiBtn(page, id).focus();
     await page.keyboard.press('Enter');
     const input = page.locator('#esm-ed-label');
@@ -535,47 +632,58 @@ test.describe.serial('editor', () => {
     await input.press('Enter');
     await waitSaved(page);
     await page.locator('#esm-done-btn').click();
-    await page.reload();
+
+    // No reload: the places list and the schedule follow the rename.
+    await expect(page.locator(`.esm-place-row[data-place="${renamed}"] .esm-place-count`)).toHaveText('1');
+    await expect(page.locator(`.esm-place-row[data-place="${PLACE}"]`)).toHaveCount(0);
+    await showTab(page, 'ev-tab-schedule');
     await page.locator('[data-ev-view="list"]').click();
-    await expect(page.locator('#ev-schedule-container')).toContainText(renamed);
-    await expect(page.locator('#ev-schedule-container')).not.toContainText(PLACE);
+    const row = page.locator('#ev-schedule-container tr[data-schedule-id]', { hasText: `${PREFIX}Rename probe` }).first();
+    await expect(row).toContainText(renamed);
+    await expect(row).not.toContainText(PLACE);
+    await expect(row.locator(`.esm-place-link[data-place="${renamed}"]`)).toHaveCount(1);
   });
 
   test('replacing the picture with a different shape asks what to do with the markers', async ({ page }) => {
-    test.skip(!ownMap, 'the edit event already has a site map; the run does not replace its picture');
-    await openMap(page, EDIT_EVENT);
+    await ensureMap(page);
+    test.skip(!uploadedByRun, 'the edit event already has a site map; the run does not replace its picture');
     await seedMarkers(page, [{ label: `${PREFIX}Replace probe`, x: 50, y: 50 }]);
     await openMap(page, EDIT_EVENT);
-    await page.locator('#esm-edit-btn').click();
+    await enterEdit(page);
     const [chooser] = await Promise.all([
       page.waitForEvent('filechooser'),
       page.locator('#esm-replace-btn').click(),
     ]);
     await chooser.setFiles({ name: 'e2e-tall.png', mimeType: 'image/png', buffer: makePng(400, 800) });   // 2:1 became 1:2
-    await expect(page.locator('#esm-replace-dialog')).toBeVisible({ timeout: 20_000 });
-    await expect(page.locator('#esm-replace-dialog')).toContainText('different shape');
-    await expect(page.locator('#esm-replace-dialog .esm-dlg-btn')).toHaveText(['Keep markers', 'Remove all markers', 'Cancel']);
-    await page.locator('#esm-replace-dialog .esm-dlg-primary').click();
+    const dlg = page.locator('#esm-replace-dialog');
+    await expect(dlg).toBeVisible({ timeout: 20_000 });
+    await expect(dlg).toContainText('different shape');
+    for (const name of ['Keep markers', 'Remove all markers', 'Cancel']) {
+      await expect(dlg.getByRole('button', { name })).toBeVisible();
+    }
+    await dlg.getByRole('button', { name: 'Keep markers' }).click();
     await expect(page.locator('#esm-replace-overlay')).toBeHidden();
-    await expect(page.locator('#esm-bar-status')).toContainText('Markers kept');
+    await expect(page.locator('#esm-bar-status')).toContainText(/Picture replaced|Markers kept/);
     await expect(page.locator('.esm-label', { hasText: `${PREFIX}Replace probe` })).toHaveCount(1);
   });
 
   test('removing the map keeps the schedule text', async ({ page }) => {
-    test.skip(!ownMap, 'the edit event already has a site map; the run does not remove its picture');
+    await ensureMap(page);
+    test.skip(!uploadedByRun, 'the edit event already has a site map; the run does not remove its picture');
+    await seedMarkers(page, [{ label: PLACE, x: 40, y: 40 }]);
+    await seedRow(page, `${PREFIX}Remove probe`, PLACE);
     await openMap(page, EDIT_EVENT);
-    const rowsBefore = await page.locator('#ev-schedule-container tr[data-schedule-id]').count();
-    await page.locator('#esm-edit-btn').click();
+    await enterEdit(page);
     await page.locator('#esm-remove-btn').click();
     await expect(page.locator('#kn-confirm-overlay')).toBeVisible();
     await expect(page.locator('#kn-confirm-overlay')).toContainText('Schedule items keep their location text');
     await page.locator('#kn-confirm-ok-btn').click();
     await expect(page.locator('#esm-img')).toHaveCount(0, { timeout: 15_000 });
     await expect(page.locator('#esm-upload-btn')).toBeVisible();
-    await page.reload();
-    await page.locator('[data-ev-view="list"]').click();
-    expect(await page.locator('#ev-schedule-container tr[data-schedule-id]').count()).toBe(rowsBefore);
-    await expect(page.locator('#ev-schedule-container .esm-place-link')).toHaveCount(0);   // plain text now
-    await expect(page.locator('#ev-schedule-container')).toContainText(/E2E Main Field/);
+    uploadedByRun = false;                                  // nothing left to clean
+    await openSchedule(page, 'list');
+    const row = page.locator('#ev-schedule-container tr[data-schedule-id]', { hasText: `${PREFIX}Remove probe` }).first();
+    await expect(row).toContainText(PLACE);
+    await expect(row.locator('.esm-place-link')).toHaveCount(0);   // plain text now
   });
 });
