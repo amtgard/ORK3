@@ -274,10 +274,122 @@
             };
         }
 
+        // ---- Upload: pure helpers (spec 6.5) --------------------------------------------------
+        var BUDGET = 921600;             // bytes the browser sends, at most (nginx's 1 MB body limit)
+        var MAX_EDGE = 2400;             // longest edge stored
+        var MAX_SOURCE = 60 * 1024 * 1024;   // refuse to even decode a file bigger than this
+        var MSG_TYPE = "That file isn't a picture this page can read. Save your map as a JPEG or PNG and try again.";
+        var MSG_BIG = 'That picture is too large to upload.';
+
+        // The kind of picture by its first bytes ('jpeg' | 'png' | 'webp' | null). A file's name and MIME type are
+        // only hints: an SVG or PDF renamed .png must not get as far as a decoder.
+        function sniffType(b) {
+            if (!b || b.length < 12) return null;
+            if (b[0] === 0xFF && b[1] === 0xD8 && b[2] === 0xFF) return 'jpeg';
+            if (b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4E && b[3] === 0x47 && b[4] === 0x0D && b[5] === 0x0A && b[6] === 0x1A && b[7] === 0x0A) return 'png';
+            if (b[0] === 0x52 && b[1] === 0x49 && b[2] === 0x46 && b[3] === 0x46 && b[8] === 0x57 && b[9] === 0x45 && b[10] === 0x42 && b[11] === 0x50) return 'webp';
+            return null;
+        }
+
+        // A PNG whose header says it has an alpha channel (IHDR colour type 4 or 6). Palette PNGs with a tRNS chunk
+        // are not detected: they are flattened onto white like any other picture, which is the safe direction.
+        function pngHasAlpha(b) {
+            if (!b || b.length < 26) return false;
+            return b[12] === 0x49 && b[13] === 0x48 && b[14] === 0x44 && b[15] === 0x52 && (b[25] === 4 || b[25] === 6);
+        }
+
+        // The JPEG attempts: quality 0.86, 0.8, 0.72, then scale by 0.85 and stay at 0.72, six rounds in all.
+        // sizes are applied on top of the fit-to-2400 size, never enlarging.
+        function jpegPlan() {
+            return [
+                { scale: 1, q: 0.86 }, { scale: 1, q: 0.8 }, { scale: 1, q: 0.72 },
+                { scale: 0.85, q: 0.72 }, { scale: 0.85 * 0.85, q: 0.72 }, { scale: 0.85 * 0.85 * 0.85, q: 0.72 }
+            ];
+        }
+
+        // Turn a picked file into what gets sent: Promise<{blob, width, height, type}> or rejects {message}.
+        //   deps.head(file) -> Promise<Uint8Array>   the first bytes
+        //   deps.decode(file) -> Promise<{width, height, release()}>   orientation already applied
+        //   deps.encode(src, w, h, mime, q, fill) -> Promise<Blob|null>
+        // The only browser-bound parts are those three; everything else (which type, which rounds, when to stop) is here.
+        function prepareWith(file, deps, core) {
+            function fail(m) { return { message: m }; }
+            function clean(e) { return e && typeof e.message === 'string' && (e.message === MSG_TYPE || e.message === MSG_BIG) ? e : fail(MSG_TYPE); }
+            return Promise.resolve().then(function () { return deps.head(file); }).then(function (head) {
+                var type = sniffType(head);
+                if (!type) throw fail(MSG_TYPE);
+                if (file.size > MAX_SOURCE) throw fail(MSG_BIG);
+                return Promise.resolve(deps.decode(file)).then(function (src) {
+                    function done(v) { try { if (src && src.release) src.release(); } catch (ex) { /* nothing to do */ } return v; }
+                    function undone(e) { try { if (src && src.release) src.release(); } catch (ex) { /* nothing to do */ } throw e; }
+                    var w = src && src.width, h = src && src.height;
+                    if (!(w > 0 && h > 0)) return undone(fail(MSG_TYPE));
+                    if (type === 'png' && file.size <= BUDGET && Math.max(w, h) <= MAX_EDGE) {
+                        return done({ blob: file, width: w, height: h, type: 'image/png' });     // a drawn map keeps its crisp lines
+                    }
+                    var base = core.fitEdge(w, h, MAX_EDGE);
+                    var steps = [];
+                    if (type === 'png' && pngHasAlpha(head)) steps.push({ mime: 'image/png', q: undefined, scale: 1, fill: false });
+                    jpegPlan().forEach(function (s) { steps.push({ mime: 'image/jpeg', q: s.q, scale: s.scale, fill: true }); });
+                    var i = 0;
+                    function next() {
+                        if (i >= steps.length) throw fail(MSG_BIG);
+                        var st = steps[i++];
+                        var tw = Math.max(1, Math.round(base.w * st.scale)), th = Math.max(1, Math.round(base.h * st.scale));
+                        return Promise.resolve(deps.encode(src, tw, th, st.mime, st.q, st.fill)).then(function (b) {
+                            if (b && b.size > 0 && b.size <= BUDGET) return { blob: b, width: tw, height: th, type: st.mime };
+                            return next();
+                        });
+                    }
+                    return next().then(done, undone);
+                }, function () { throw fail(MSG_TYPE); });
+            }).then(null, function (e) { throw clean(e); });
+        }
+
+        // Replace: no markers -> nothing to ask; same shape (within 2%) -> keep without asking, then say so; else ask.
+        function replacePlan(markerCount, oldMap, newW, newH, core) {
+            if (!(markerCount > 0) || !oldMap || !(oldMap.width > 0) || !(oldMap.height > 0)) return { ask: false, notice: false };
+            var differs = core.aspectDiffers(oldMap.width, oldMap.height, newW, newH, 0.02);
+            return { ask: differs, notice: !differs };
+        }
+
+        function replaceMessage(n) {
+            return 'The new picture is a different shape, so your ' + (n === 1 ? 'marker' : n + ' markers') + ' may not line up.';
+        }
+        function replaceDetail(n) {
+            return 'Keep markers leaves ' + (n === 1 ? 'it' : 'them') + ' where ' + (n === 1 ? 'it is' : 'they are') + ' on the new picture. ' +
+                'Remove all markers deletes ' + (n === 1 ? 'it' : 'them') + '. Schedule items keep their location text either way.';
+        }
+        function removeMessage(n) {
+            return 'Remove the site map' + (n > 0 ? ' and its ' + n + (n === 1 ? ' marker' : ' markers') : '') + '? Schedule items keep their location text.';
+        }
+
+        // What to tell the person for a reply that was not status 0. Server text (status 1) is shown as the server wrote it.
+        function uploadFailure(r) {
+            if (r && +r.status === 5) return { text: 'You have been signed out. Sign in again in another tab, then try again.', retry: true };
+            if (r && +r.status === -1) {
+                if (r.error && r.error !== 'network') return { text: String(r.error), retry: false };
+                return { text: "Couldn't reach the server. Check your connection, then try again.", retry: true };
+            }
+            if (r && typeof r.error === 'string' && r.error) return { text: r.error, retry: false };
+            return { text: 'The upload failed. Try again.', retry: true };
+        }
+
+        // Tab order inside the replace dialog: index of the next control (wraps both ways).
+        function trapIndex(cur, count, backwards) {
+            if (count <= 0) return -1;
+            if (cur < 0) return backwards ? count - 1 : 0;
+            return backwards ? (cur - 1 + count) % count : (cur + 1) % count;
+        }
+
         return {
             buildFields: buildFields, fullChange: fullChange, parseAliases: parseAliases, parseAliasesEx: parseAliasesEx,
             aliasNotice: aliasNotice, createDismissLatch: createDismissLatch, sameList: sameList,
-            deleteMessage: deleteMessage, renamedMessage: renamedMessage, createQueue: createQueue
+            deleteMessage: deleteMessage, renamedMessage: renamedMessage, createQueue: createQueue,
+            BUDGET: BUDGET, MAX_EDGE: MAX_EDGE, MSG_TYPE: MSG_TYPE, MSG_BIG: MSG_BIG,
+            sniffType: sniffType, pngHasAlpha: pngHasAlpha, jpegPlan: jpegPlan, prepareWith: prepareWith,
+            replacePlan: replacePlan, replaceMessage: replaceMessage, replaceDetail: replaceDetail, removeMessage: removeMessage,
+            uploadFailure: uploadFailure, trapIndex: trapIndex
         };
     })();
 
@@ -322,6 +434,9 @@
         var editorPristine = false;      // the panel was opened by a drop and nothing in it was touched
         var dismissLatch = L.createDismissLatch();   // the press that only dismisses a panel must not also drop a marker
         var DBL_MS = 300;
+        var up = null;                   // {phase:'preparing'|'uploading'|'asking', ctrl, cancelled}: an upload or remove in progress
+        var upMsg = null;                // {text, kind, retry}: the last upload problem, shown in the empty card
+        var lastTry = null;              // {kind:'upload'|'remove', file, markers, replace}: what Retry repeats
 
         function $(id) { return doc.getElementById(id); }
         function cfg() { return win.EvConfig.siteMap || {}; }
@@ -494,7 +609,7 @@
             }
             return false;
         }
-        function updateUnload() { setUnload(q.state() !== 'idle' || dirty()); }
+        function updateUnload() { setUnload(q.state() !== 'idle' || dirty() || !!up); }
 
         function setUnload(on) {
             if (on === unloadOn) return;
@@ -512,12 +627,14 @@
 
         // POST to EventAjax/<action>/<eventId>/<detailId>. Resolves the parsed JSON reply;
         // rejects {status:-1, error} when the server cannot be reached or does not answer in JSON.
-        function post(action, formData) {
+        function post(action, formData, opts) {
             var url = win.EvConfig.uir + 'EventAjax/' + action + '/' + win.EvConfig.eventId + '/' + win.EvConfig.detailId;
-            return win.fetch(url, {
+            var init = {
                 method: 'POST', body: formData || new win.FormData(), credentials: 'same-origin',
                 headers: { 'X-Requested-With': 'XMLHttpRequest' }
-            }).then(function (r) {
+            };
+            if (opts && opts.signal) init.signal = opts.signal;            // an upload can be cancelled
+            return win.fetch(url, init).then(function (r) {
                 return r.text().then(function (t) {
                     var j;
                     try { j = JSON.parse(t); } catch (ex) { j = null; }
@@ -531,8 +648,8 @@
 
         // ---- The status bar ----------------------------------------------------------
 
-        function setBar(text, kind) {
-            override = text ? { text: String(text), kind: kind || 'info' } : null;
+        function setBar(text, kind, action) {
+            override = text ? { text: String(text), kind: kind || 'info', action: action || null } : null;   // action: {label, fn}
             renderBar();
         }
 
@@ -543,7 +660,9 @@
             var s = q.state();
             host.setAttribute('data-state', s);
             var main = el('span', 'esm-bar-main');
-            if (s === 'saving') {
+            if (up) {
+                uploadStatus(main);
+            } else if (s === 'saving') {
                 main.textContent = 'Saving…';
             } else if (s === 'failed') {
                 main.appendChild(doc.createTextNode("Couldn't save · "));
@@ -557,6 +676,12 @@
             } else if (override) {
                 main.textContent = override.text;
                 host.setAttribute('data-kind', override.kind);
+                if (override.action) {
+                    main.appendChild(doc.createTextNode(' · '));
+                    var act = button('esm-bar-retry', override.action.label);
+                    act.addEventListener('click', override.action.fn);
+                    main.appendChild(act);
+                }
             } else {
                 main.textContent = 'All changes saved';
             }
@@ -599,6 +724,7 @@
             group.appendChild(addBtn);
             var file = el('span', 'esm-editbar-file');
             file.id = 'esm-editbar-file';
+            buildFileControls(file);
             group.appendChild(file);
             var help = button('esm-btn esm-help-btn', '?', 'Keyboard help', 'Keyboard help');
             help.id = 'esm-help-btn';
@@ -1432,6 +1558,15 @@
             var root = $('esm-root');
             if (!root || root.getAttribute('data-esm-edit')) return;
             root.setAttribute('data-esm-edit', '1');
+            // While a picture is going up the editor is frozen: nothing but Cancel gets through.
+            ['pointerdown', 'keydown', 'click', 'dblclick'].forEach(function (t) {
+                root.addEventListener(t, function (e) {
+                    if (!up || (e.target.closest && e.target.closest('.esm-up-cancel'))) return;
+                    if (t === 'keydown' && e.key === 'Tab') return;
+                    e.stopPropagation();
+                    if (t !== 'pointerdown') e.preventDefault();
+                }, true);
+            });
             root.addEventListener('pointerdown', onPointerDown);
             root.addEventListener('pointermove', onPointerMove);
             root.addEventListener('pointerup', onPointerUp);
@@ -1496,7 +1631,7 @@
 
             // Back on the window with nothing waiting: look for other people's changes.
             win.addEventListener('focus', function () {
-                if (!editing || q.state() !== 'idle' || refreshing) return;
+                if (!editing || q.state() !== 'idle' || refreshing || up) return;
                 if (editorId != null || inline || drag || Object.keys(drafts).length || Object.keys(kbTimers).length) return;
                 var hasTemp = pois().some(function (p) { return +p.id <= 0; });
                 if (hasTemp) return;
@@ -1524,9 +1659,372 @@
             }
         });
 
+        // =====================================================================================
+        // Upload, replace, remove, empty state (spec 6.5, 6.9)
+        // =====================================================================================
+
+        var UP_ACCEPT = 'image/jpeg,image/png,image/webp';
+
+        // Browser-bound halves of L.prepareWith: first bytes, decode (orientation applied), canvas encode.
+        var uploadDeps = {
+            head: function (file) {
+                return file.slice(0, 32).arrayBuffer().then(function (buf) { return new Uint8Array(buf); });
+            },
+            decode: function (file) {
+                function viaImage() {
+                    return new Promise(function (resolve, reject) {
+                        var url = win.URL.createObjectURL(file), img = new win.Image();
+                        function release() { win.URL.revokeObjectURL(url); }
+                        img.onload = function () { resolve({ source: img, width: img.naturalWidth, height: img.naturalHeight, release: release }); };
+                        img.onerror = function () { release(); reject(new Error('decode')); };
+                        img.src = url;
+                    });
+                }
+                if (typeof win.createImageBitmap !== 'function') return viaImage();
+                return win.createImageBitmap(file, { imageOrientation: 'from-image' }).then(function (bm) {
+                    return { source: bm, width: bm.width, height: bm.height, release: function () { if (bm.close) bm.close(); } };
+                }, function () { return viaImage(); });      // an older browser rejects the option; an <img> applies EXIF itself
+            },
+            encode: function (src, w, h, mime, quality, fill) {
+                return new Promise(function (resolve) {
+                    var c = doc.createElement('canvas');
+                    c.width = w; c.height = h;
+                    var ctx = c.getContext('2d');
+                    if (!ctx) { resolve(null); return; }
+                    if (fill) { ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, w, h); }     // JPEG has no transparency: flatten onto white
+                    ctx.imageSmoothingQuality = 'high';
+                    ctx.drawImage(src.source, 0, 0, w, h);
+                    c.toBlob(function (b) { c.width = c.height = 0; resolve(b); }, mime, quality);
+                });
+            }
+        };
+
+        function prepareUpload(file) { return L.prepareWith(file, uploadDeps, Core); }
+
+        function markerCount() { return pois().filter(function (p) { return +p.id > 0; }).length; }
+
+        // The progress / problem line, in the bar (editing) or the empty card.
+        function uploadStatus(host) {
+            if (!up) return;
+            if (up.phase === 'asking') { host.textContent = 'Replacing the picture…'; return; }
+            host.textContent = (up.phase === 'preparing' ? 'Preparing the picture…' : (up.kind === 'remove' ? 'Removing…' : 'Uploading…')) + ' ';
+            var c = button('esm-bar-retry esm-up-cancel', 'Cancel');
+            c.addEventListener('click', function () { if (up && up.ctrl) { up.cancelled = true; up.ctrl.abort(); } });
+            host.appendChild(c);
+        }
+
+        function setUp(next) {
+            up = next;
+            var root = $('esm-root');
+            if (root) {
+                root.classList.toggle('esm-uploading', !!up);
+                if (up) root.setAttribute('aria-busy', 'true'); else root.removeAttribute('aria-busy');
+            }
+            Array.prototype.forEach.call(doc.querySelectorAll('#esm-editbar button, #esm-empty button'), function (b) {
+                if (b.classList.contains('esm-up-cancel')) return;
+                b.disabled = !!up;
+            });
+            updateUnload();
+            renderBar();
+            renderEmpty();
+            if (!up && (!doc.activeElement || doc.activeElement === doc.body)) restoreFocus(null);   // a disabled button drops focus
+        }
+
+        // Say how it went: in the bar while editing, else in the empty card.
+        function report(text, kind, retry) {
+            var retryFn = retry && lastTry ? function () { runAgain(); } : null;
+            if (editing) {
+                upMsg = null;
+                setBar(text, kind, retryFn ? { label: 'Try again', fn: retryFn } : null);
+            } else {
+                upMsg = { text: text, kind: kind, retry: !!retryFn };
+                renderEmpty();
+            }
+        }
+
+        function runAgain() {
+            var t = lastTry;
+            if (!t || up) return;
+            if (t.kind === 'remove') doRemove(); else sendPicture(t.file, t.markers, t.replace);
+        }
+
+        // After a failure the server may or may not have finished: look, quietly, so the page shows the truth.
+        function resync() {
+            return View.refresh().then(function () { snapshotSaved(); }, function () { /* offline: keep what we have */ });
+        }
+
+        function newFileInput() {
+            var inp = $('esm-file-input');
+            if (!inp) {
+                inp = doc.createElement('input');
+                inp.type = 'file'; inp.id = 'esm-file-input'; inp.className = 'esm-file-input';
+                inp.accept = UP_ACCEPT; inp.tabIndex = -1;
+                inp.setAttribute('aria-hidden', 'true');
+                var root = $('esm-root');
+                (root || doc.body).appendChild(inp);
+            }
+            return inp;
+        }
+
+        // Open the file picker; cb(file) when one is chosen. The value is reset so picking the same file twice works.
+        function pickFile(cb) {
+            var inp = newFileInput();
+            inp.value = '';
+            inp.onchange = function () {
+                var f = inp.files && inp.files[0];
+                inp.value = '';
+                if (f) cb(f);
+            };
+            inp.click();
+        }
+
+        // --- Empty state ---
+        function renderEmpty() {
+            var map = cfg().map;
+            var host = $('esm-empty');
+            if (map) { if (host) { host.hidden = true; host.textContent = ''; } return; }
+            if (!host) {
+                var anchor = $('esm-editbar');
+                host = el('div', 'esm-empty');
+                host.id = 'esm-empty';
+                if (anchor && anchor.parentNode) anchor.parentNode.insertBefore(host, anchor.nextSibling);
+                else if ($('esm-root')) $('esm-root').appendChild(host);
+                else return;
+            }
+            if (cfg().canEdit === false) { host.hidden = true; return; }
+            var hadFocus = host.contains(doc.activeElement) && doc.activeElement.id === 'esm-upload-btn';
+            host.hidden = false;
+            host.textContent = '';
+            host.appendChild(el('p', 'esm-empty-h', 'Add a site map'));
+            host.appendChild(el('p', 'esm-empty-p', 'Upload a picture of the site, then mark the places people need to find. Marked places can be picked as locations on the schedule.'));
+            var b = button('esm-btn esm-btn-primary esm-upload-btn', 'Upload image');
+            b.id = 'esm-upload-btn';
+            b.disabled = !!up;
+            b.addEventListener('click', function () { pickFile(function (f) { startUpload(f, false, b); }); });
+            host.appendChild(b);
+            host.appendChild(el('p', 'esm-empty-hint', 'A wide picture with north at the top, and lettering large enough to read on a phone, works best.'));
+            var st = el('p', 'esm-empty-status');
+            st.setAttribute('role', 'status');
+            if (up) uploadStatus(st);
+            else if (upMsg) {
+                st.textContent = upMsg.text + ' ';
+                st.setAttribute('data-kind', upMsg.kind);
+                if (upMsg.retry) {
+                    var r = button('esm-bar-retry', 'Try again');
+                    r.addEventListener('click', function () { runAgain(); });
+                    st.appendChild(r);
+                }
+            }
+            host.appendChild(st);
+            if (hadFocus) b.focus({ preventScroll: true });
+        }
+
+        // --- Starting an upload or a replace ---
+        // Get the editor quiet first: no marker edit may still be waiting when the picture (and maybe the markers) changes.
+        function quiet() {
+            if (!editing) return Promise.resolve(true);
+            if (clickOpen) { win.clearTimeout(clickOpen); clickOpen = 0; }
+            closeInline(true);
+            closeEditor(false);
+            closeNextPicker(false);
+            flushAllMoves();
+            Object.keys(drafts).forEach(function (k) { removeDraft(+k); });
+            return waitIdle();
+        }
+
+        function startUpload(file, isReplace, trigger) {
+            if (up) return;
+            upMsg = null;
+            if (editing) setBar('', 'info');
+            setUp({ phase: 'preparing', ctrl: null, cancelled: false, kind: 'upload' });
+            quiet().then(function (ok) {
+                if (!ok) throw { message: "Your marker changes haven't saved yet. Retry them, then replace the picture." };
+                return prepareUpload(file);
+            }).then(function (prep) {
+                var n = markerCount();
+                var plan = isReplace ? L.replacePlan(n, cfg().map, prep.width, prep.height, Core) : { ask: false, notice: false };
+                if (!plan.ask) return { markers: 'keep', notice: plan.notice, prep: prep };
+                up.phase = 'asking'; setUp(up);
+                return askReplace(n, trigger).then(function (choice) {
+                    if (!choice) throw { message: '', quiet: true };
+                    return { markers: choice, notice: false, prep: prep };
+                });
+            }).then(function (go) {
+                return sendPicture(go.prep.blob, go.markers, isReplace, go.notice);
+            }).then(null, function (e) {
+                setUp(null);
+                if (e && e.quiet) { restoreFocus(trigger); return; }
+                report(e && e.message ? e.message : L.MSG_TYPE, 'error', false);
+            });
+        }
+
+        function restoreFocus(node) {
+            var t = node && node.isConnected ? node : ($('esm-upload-btn') || $('esm-replace-btn'));
+            if (t) t.focus({ preventScroll: true });
+        }
+
+        // Send the prepared picture. Always ends with setUp(null), whatever happens.
+        function sendPicture(blob, markers, isReplace, notice) {
+            var ctrl = typeof win.AbortController === 'function' ? new win.AbortController() : null;
+            lastTry = { kind: 'upload', file: blob, markers: markers, replace: isReplace, notice: !!notice };
+            var state = { phase: 'uploading', ctrl: ctrl, cancelled: false, kind: 'upload' };
+            if (up) { up.phase = 'uploading'; up.ctrl = ctrl; up.cancelled = false; state = up; setUp(up); }
+            else setUp(state);
+            var fd = new win.FormData();
+            fd.append('Image', blob, 'site-map.' + (blob.type === 'image/png' ? 'png' : 'jpg'));
+            fd.append('Markers', markers);
+            return post('sitemap_image', fd, ctrl ? { signal: ctrl.signal } : null).then(function (r) {
+                if (+r.status === 0 && r.siteMap && r.siteMap.map) {
+                    setUp(null);
+                    lastTry = null;
+                    return uploadDone(r.siteMap, isReplace, !!notice);
+                }
+                setUp(null);
+                var f = L.uploadFailure(r);
+                report(f.text, 'error', f.retry);
+                return null;
+            }, function (e) {
+                var cancelled = state.cancelled;
+                setUp(null);
+                if (cancelled) { lastTry = null; report('Upload cancelled.', 'info', false); }
+                else { var f = L.uploadFailure(e); report(f.text, 'error', f.retry); }
+                return resync();
+            });
+        }
+
+        // The server's reply replaces the map and the markers, then everyone is told.
+        function applyReply(sm) {
+            win.EvConfig.siteMap.map = sm.map;
+            setPois(Array.isArray(sm.pois) ? sm.pois : []);
+            snapshotSaved();
+            doc.dispatchEvent(new win.CustomEvent('esm:changed', { detail: { pois: pois() } }));
+        }
+
+        function uploadDone(sm, isReplace, notice) {
+            applyReply(sm);
+            renderEmpty();
+            View.announce(isReplace ? 'Picture replaced' : 'Site map added');
+            if (isReplace) {
+                setBar(notice ? 'Markers kept. Check they still line up.' : 'Picture replaced.', notice ? 'info' : 'ok');
+                return Promise.resolve();
+            }
+            return enter();                                          // refreshes the page's data, then switches to Edit mode
+        }
+
+        // --- The three-way replace dialog (knConfirm has one confirm action only) ---
+        // Resolves 'keep' | 'clear' | null (Cancel, Esc, or a click outside).
+        function askReplace(n, trigger) {
+            return new Promise(function (resolve) {
+                var prevFocus = trigger && trigger.isConnected ? trigger : doc.activeElement;
+                var ov = el('div', 'esm-dlg-overlay');
+                ov.id = 'esm-replace-overlay';
+                var dlg = el('div', 'esm-dlg');
+                dlg.id = 'esm-replace-dialog';
+                dlg.setAttribute('role', 'dialog');
+                dlg.setAttribute('aria-modal', 'true');
+                dlg.setAttribute('aria-labelledby', 'esm-replace-title');
+                dlg.setAttribute('aria-describedby', 'esm-replace-text');
+                var t = el('p', 'esm-dlg-title', 'Replace the picture');
+                t.id = 'esm-replace-title';
+                var tx = el('p', 'esm-dlg-text', L.replaceMessage(n));
+                tx.id = 'esm-replace-text';
+                var det = el('p', 'esm-dlg-text esm-dlg-detail', L.replaceDetail(n));
+                var row = el('div', 'esm-dlg-actions');
+                var keep = button('esm-dlg-btn esm-dlg-primary', 'Keep markers');
+                var clear = button('esm-dlg-btn esm-dlg-danger', 'Remove all markers');
+                var cancel = button('esm-dlg-btn', 'Cancel');
+                row.appendChild(cancel); row.appendChild(clear); row.appendChild(keep);
+                dlg.appendChild(t); dlg.appendChild(tx); dlg.appendChild(det); dlg.appendChild(row);
+                ov.appendChild(dlg);
+                var ctls = [cancel, clear, keep];        // visual order, for Tab
+                var finished = false;
+                function finish(v) {
+                    if (finished) return;
+                    finished = true;
+                    ov.removeEventListener('keydown', onKey, true);
+                    if (ov.parentNode) ov.parentNode.removeChild(ov);
+                    if (prevFocus && prevFocus.isConnected && prevFocus.focus) prevFocus.focus({ preventScroll: true });
+                    resolve(v);
+                }
+                function onKey(e) {
+                    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); finish(null); return; }
+                    if (e.key !== 'Tab') return;
+                    e.preventDefault();
+                    var i = L.trapIndex(ctls.indexOf(doc.activeElement), ctls.length, e.shiftKey);
+                    if (i >= 0) ctls[i].focus();
+                }
+                ov.addEventListener('keydown', onKey, true);
+                ov.addEventListener('mousedown', function (e) { if (e.target === ov) finish(null); });
+                keep.addEventListener('click', function () { finish('keep'); });
+                clear.addEventListener('click', function () { finish('clear'); });
+                cancel.addEventListener('click', function () { finish(null); });
+                doc.body.appendChild(ov);
+                keep.focus();
+            });
+        }
+
+        // --- Replace and Remove in the bar ---
+        function buildFileControls(host) {
+            var rep = button('esm-btn', 'Replace image');
+            rep.id = 'esm-replace-btn';
+            rep.setAttribute('data-tip', 'Swap the picture; you choose what happens to the markers');
+            var rem = button('esm-btn esm-btn-danger', 'Remove map');
+            rem.id = 'esm-remove-btn';
+            rem.setAttribute('data-tip', 'Delete the picture and its markers');
+            host.appendChild(rep);
+            host.appendChild(rem);
+            rep.addEventListener('click', function () { pickFile(function (f) { startUpload(f, true, rep); }); });
+            rem.addEventListener('click', function () {
+                if (up) return;
+                var n = markerCount();
+                if (typeof win.knConfirm !== 'function') { setBar("Can't ask for confirmation on this page. Reload and try again.", 'error'); return; }
+                win.knConfirm(L.removeMessage(n), function () { upMsg = null; lastTry = { kind: 'remove' }; doRemove(); }, 'Remove site map');
+            });
+        }
+
+        function doRemove() {
+            if (up) return;
+            if (editing) setBar('', 'info');
+            var ctrl = typeof win.AbortController === 'function' ? new win.AbortController() : null;
+            var state = { phase: 'uploading', ctrl: ctrl, cancelled: false, kind: 'remove' };
+            setUp(state);
+            quiet().then(function (ok) {
+                if (!ok) throw { status: 1, error: "Your marker changes haven't saved yet. Retry them, then remove the map." };
+                return post('sitemap_remove', null, ctrl ? { signal: ctrl.signal } : null);
+            }).then(function (r) {
+                if (+r.status !== 0) throw r;
+                lastTry = null;
+                return View.refresh().then(null, function () {          // the removal is done; draw it even if the page copy is unreachable
+                    win.EvConfig.siteMap.map = null;
+                    setPois([]);
+                    doc.dispatchEvent(new win.CustomEvent('esm:changed', { detail: { pois: [] } }));
+                });
+            }).then(function () {
+                snapshotSaved();
+                setUp(null);
+                renderEmpty();
+                return exit();
+            }).then(function (left) {
+                if (left === false) return;
+                View.announce('Site map removed');
+                var b = $('esm-upload-btn');
+                if (b) b.focus({ preventScroll: true });
+            }, function (e) {
+                var cancelled = state.cancelled;
+                setUp(null);
+                if (cancelled) { lastTry = null; report('Remove cancelled.', 'info', false); }
+                else { var f = L.uploadFailure(e); report(f.text, 'error', f.retry); }
+                return resync();
+            });
+        }
+
+        doc.addEventListener('esm:changed', function () { renderEmpty(); });
+        renderEmpty();
+
         bindOnce();
 
         win.EvSiteMapEdit = {
+            prepareUpload: prepareUpload,
             enter: enter,
             exit: exit,
             post: post,
