@@ -1123,13 +1123,7 @@ class Controller_EventAjax extends Controller
         }
         if (isset($_POST['Aliases'])) {
             $aliases = is_string($_POST['Aliases']) ? json_decode($_POST['Aliases'], true) : null;
-            $valid = is_array($aliases) && array_is_list($aliases);
-            foreach ($valid ? $aliases : [] as $a) {
-                if (!is_string($a)) {
-                    $valid = false;
-                }
-            }
-            if (!$valid) {
+            if (!is_string($_POST['Aliases']) || json_last_error() !== JSON_ERROR_NONE) {
                 echo json_encode(['status' => 1, 'error' => 'Also called: invalid.']);
                 exit;
             }

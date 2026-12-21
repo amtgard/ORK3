@@ -548,6 +548,19 @@ final class EventSiteMapTest extends TestCase
         $this->assertSame(0, $this->countPois());
     }
 
+    public function testSavePoiRefusesAliasesThatAreNotAListOfStrings(): void
+    {
+        $this->upload();
+        foreach ([[['x']], [5], 'abc', ['a' => 'x'], null] as $bad) {
+            $r = $this->map->SavePoi($this->poiReq($this->owner, ['ClientKey' => str_repeat('b', 20), 'Label' => 'Gate', 'X' => 1, 'Y' => 1, 'Aliases' => $bad]));
+            $this->assertSame(ServiceErrorIds::InvalidParameter, $r['Status'], json_encode($bad));
+            $this->assertSame('Also called: invalid.', $r['Detail'], json_encode($bad));
+        }
+        $this->assertSame(0, $this->countPois());
+        $poi = $this->addPoi('Gate', str_repeat('c', 20), ['Aliases' => ['Portcullis']]);
+        $this->assertSame(['Portcullis'], $poi['Aliases']);
+    }
+
     public function testUpdateValidatesAliasAgainstStoredLabel(): void
     {
         $this->upload();

@@ -240,12 +240,15 @@ class EventSiteMap extends Ork3
             $f['label'] = $label;
         }
         if (array_key_exists('Aliases', $in)) {
+            if (!is_array($in['Aliases']) || !array_is_list($in['Aliases'])) {
+                return ['Also called: invalid.', []];
+            }
             $labelKey = self::placeKey($f['label'] ?? self::cleanText($in['Label'] ?? ''));
             $seen = [$labelKey => true];
             $clean = [];
-            foreach ((array) $in['Aliases'] as $alias) {
-                if (!is_scalar($alias) && $alias !== null) {
-                    return ['Also called: each name must be text.', []];
+            foreach ($in['Aliases'] as $alias) {
+                if (!is_string($alias)) {
+                    return ['Also called: invalid.', []];
                 }
                 $a = self::cleanText($alias);
                 if ($a === '') {
