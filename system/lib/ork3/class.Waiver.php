@@ -224,7 +224,7 @@ final class Waiver
         $cfg = [
             'KingdomId' => $kingdomId, 'OwnerKingdomId' => $owner, 'Inherited' => $owner !== $kingdomId,
             'HasRow' => $row !== null, 'Mode' => 'none', 'ExpireDays' => 365, 'WarnDays' => 30,
-            'ParkMovePolicy' => 'clear', 'Instructions' => '', 'Settings' => [], 'SecretMasks' => [],
+            'ParkMovePolicy' => 'keep', 'Instructions' => '', 'Settings' => [], 'SecretMasks' => [],
             'WebhookUrl' => null, 'LastSyncAt' => null, 'LastError' => null, 'LastErrorAt' => null,
             'LegacyDatedAt' => null, 'SecretKeyConfigured' => SecretBox::isConfigured(),
             'ProviderLabel' => 'None', 'Ready' => false,
@@ -260,7 +260,7 @@ final class Waiver
             'Mode' => $mode,
             'ExpireDays' => $row['expire_days'] === null ? null : (int) $row['expire_days'],
             'WarnDays' => (int) $row['warn_days'],
-            'ParkMovePolicy' => $row['park_move_policy'] === 'keep' ? 'keep' : 'clear',
+            'ParkMovePolicy' => $row['park_move_policy'] === 'clear' ? 'clear' : 'keep',
             'Instructions' => (string) $row['instructions'],
             'Settings' => $settings,
             'SecretMasks' => $masks,
@@ -308,7 +308,7 @@ final class Waiver
         } else {
             $warn = $row === null ? 30 : (int) $row['warn_days'];
         }
-        $policy = (string) ($in['ParkMovePolicy'] ?? ($row['park_move_policy'] ?? 'clear'));
+        $policy = (string) ($in['ParkMovePolicy'] ?? ($row['park_move_policy'] ?? 'keep'));
         if (!in_array($policy, ['keep', 'clear'], true)) {
             return ['Error' => 'Unknown park move policy.'];
         }
@@ -564,7 +564,7 @@ final class Waiver
         if ($provider === null) {
             return ['Status' => 1, 'Error' => 'That waiver provider is not available.'];
         }
-        $settings = ['url_template' => trim($urlTemplate), 'confirm' => 'officer'];
+        $settings = ['url_template' => trim($urlTemplate)];
         $errors = $provider->validateSettings($settings, []);
         if ($errors) {
             return ['Status' => 1, 'Error' => implode(' ', $errors)];
@@ -639,7 +639,7 @@ final class Waiver
     }
 
     /**
-     * @return array{MundaneId:int, KingdomId:int, Mode:string, State:string, WaiverId:?int, PendingWaiverId:?int,
+     * @return array{MundaneId:int, KingdomId:int, Mode:string, State:string, WaiverId:?int,
      *   Source:?string, ConfirmMethod:?string, SignedAt:?string, ExpiresOn:?string, WarnDays:int, CanSign:bool,
      *   ProviderLabel:string, Instructions:string, Waivered:int}
      */
@@ -658,7 +658,7 @@ final class Waiver
         $cfg = self::getConfig($kid);
         $out = [
             'MundaneId' => $mundaneId, 'KingdomId' => $kid, 'Mode' => $cfg['Mode'], 'State' => 'none', 'WaiverId' => null,
-            'PendingWaiverId' => null, 'Source' => null, 'ConfirmMethod' => null, 'SignedAt' => null, 'ExpiresOn' => null,
+            'Source' => null, 'ConfirmMethod' => null, 'SignedAt' => null, 'ExpiresOn' => null,
             'WarnDays' => $cfg['WarnDays'],
             'CanSign' => $cfg['Ready'] && in_array($cfg['Mode'], ['link', 'smartwaiver'], true),
             'ProviderLabel' => $cfg['ProviderLabel'], 'Instructions' => $cfg['Instructions'], 'Waivered' => (int) ($m['waivered'] ?? 0),
@@ -678,12 +678,10 @@ final class Waiver
             $out['ExpiresOn'] = $r['expires_on'] !== null ? (string) $r['expires_on'] : null;
         };
         $active = null;
-        $pending = null;
         $newestNonPending = null;
         foreach ($rows as $r) {
             if ($r['status'] === 'pending') {
-                $pending = $pending ?? $r;
-                continue;
+                continue;  // legacy rows from an early build; link mode no longer records anything
             }
             $newestNonPending = $newestNonPending ?? $r;
             if ($active === null && $r['status'] === 'active' && ($r['expires_on'] === null || (string) $r['expires_on'] >= $today)) {
@@ -694,12 +692,6 @@ final class Waiver
             $out['State'] = 'active';
             $out['WaiverId'] = (int) $active['waiver_id'];
             $fill($active);
-        } elseif ($pending !== null) {
-            $out['State'] = 'pending';
-            $out['PendingWaiverId'] = (int) $pending['waiver_id'];
-            $fill($pending);
-            $out['SignedAt'] = null;
-            $out['ExpiresOn'] = null;
         } elseif ($newestNonPending !== null && in_array($newestNonPending['status'], ['active', 'expired'], true)) {
             $out['State'] = 'expired';
             $out['WaiverId'] = (int) $newestNonPending['waiver_id'];
@@ -942,12 +934,12 @@ final class Waiver
         return self::expireWaivers($ids, $byUid, $reason, false);
     }
 
-    /** Trusted. A player moved; park-move policy decides whether a same-kingdom move clears the waiver. Returns the flag. */
+    /** Trusted. A player moved: a same-kingdom move clears the waiver only when the kingdom has a config row with policy 'clear' (default keep). Returns the flag. */
     public static function onPlayerMoved(int $mundaneId, int $oldKingdomId, int $oldParkId, int $newKingdomId, int $newParkId, int $byUid): int
     {
         if ($oldKingdomId === $newKingdomId && $oldParkId !== $newParkId) {
             $cfg = self::getConfig($newKingdomId);
-            if (!$cfg['HasRow'] || $cfg['ParkMovePolicy'] === 'clear') {
+            if ($cfg['HasRow'] && $cfg['ParkMovePolicy'] === 'clear') {
                 self::revokeAll($byUid, $mundaneId, 'park_move');
             }
         }
@@ -1068,7 +1060,7 @@ final class Waiver
             }
             $exp = $i['redirect_expires_at'] === null ? null : strtotime((string) $i['redirect_expires_at']);
             if ($exp === null || $exp - $now > self::INTENT_REUSE_MIN_SECONDS) {
-                return ['Kind' => 'redirect', 'Url' => (string) $i['redirect_url'], 'ConfirmKind' => $cfg['Mode'] === 'link' ? 'attest' : 'provider'] + $base;
+                return ['Kind' => 'redirect', 'Url' => (string) $i['redirect_url'], 'ConfirmKind' => 'provider'] + $base;
             }
             break;  // only the newest is considered
         }
@@ -1114,8 +1106,7 @@ final class Waiver
         } catch (Throwable $e) {
             // The link still works for this request; it just will not be reused.
         }
-        $kind = ($r['ConfirmKind'] ?? '') === 'attest' ? 'attest' : 'provider';
-        return ['Kind' => 'redirect', 'Url' => $url, 'ConfirmKind' => $kind] + $base;
+        return ['Kind' => 'redirect', 'Url' => $url, 'ConfirmKind' => $cfg['Mode'] === 'link' ? 'link' : 'provider'] + $base;
     }
 
     private static function recordError(int $ownerKid, string $msg): void
@@ -1178,121 +1169,6 @@ final class Waiver
         );
     }
 
-    /** @return array{Status:int, State?:string, WaiverId?:int, Error?:string} */
-    public static function attest(int $mundaneId, int $actorUid, string $via): array
-    {
-        if (!in_array($via, self::VIAS, true)) {
-            $via = 'profile';
-        }
-        $signer = self::resolveSigner($mundaneId);
-        if ($signer === null) {
-            return ['Status' => 1, 'Error' => 'That player cannot sign a waiver.'];
-        }
-        $kid = $signer['KingdomId'];
-        $cfg = self::getConfig($kid);
-        if ($cfg['Mode'] !== 'link' || !$cfg['Ready']) {
-            return ['Status' => 1, 'Error' => 'This kingdom does not use a link waiver.'];
-        }
-        $selfAttest = ($cfg['Settings']['confirm'] ?? 'officer') === 'self_attest';
-        $now = self::now();
-        try {
-            self::begin();
-            if (!$selfAttest) {
-                $existing = self::row(
-                    'SELECT waiver_id FROM ' . DB_PREFIX . "waiver WHERE mundane_id = :mid AND kingdom_id = :kid AND status = 'pending' ORDER BY waiver_id DESC LIMIT 1 FOR UPDATE",
-                    ['mid' => $mundaneId, 'kid' => $kid]
-                );
-                if ($existing !== null) {
-                    self::commit();
-                    return ['Status' => 0, 'State' => 'pending', 'WaiverId' => (int) $existing['waiver_id']];
-                }
-                self::write(
-                    'INSERT INTO ' . DB_PREFIX . 'waiver (mundane_id, kingdom_id, park_id, source, status, confirm_method, signed_at, expires_on,'
-                    . " created_by, created_at, updated_at) VALUES (:mid, :kid, :pid, 'link', 'pending', 'officer', NULL, NULL, :by, :now, :now)",
-                    ['mid' => $mundaneId, 'kid' => $kid, 'pid' => $signer['ParkId'], 'by' => $actorUid, 'now' => $now]
-                );
-                $id = self::insertId();
-                self::completeIntent($mundaneId, $kid, $id);
-                self::commit();
-                return ['Status' => 0, 'State' => 'pending', 'WaiverId' => $id];
-            }
-            self::supersede($mundaneId, $kid);
-            self::write(
-                'INSERT INTO ' . DB_PREFIX . 'waiver (mundane_id, kingdom_id, park_id, source, status, confirm_method, signed_at, expires_on,'
-                . " created_by, created_at, updated_at) VALUES (:mid, :kid, :pid, 'link', 'active', 'self_attest', :now, :exp, :by, :now, :now)",
-                ['mid' => $mundaneId, 'kid' => $kid, 'pid' => $signer['ParkId'], 'exp' => self::expiryFor($cfg, substr($now, 0, 10)),
-                    'by' => $actorUid, 'now' => $now]
-            );
-            $id = self::insertId();
-            self::completeIntent($mundaneId, $kid, $id);
-            self::commit();
-        } catch (Throwable $e) {
-            self::rollback();
-            return ['Status' => 1, 'Error' => 'Your waiver could not be recorded. Please try again.'];
-        }
-        self::recompute($mundaneId);
-        return ['Status' => 0, 'State' => 'active', 'WaiverId' => $id];
-    }
-
-    /** @return array{Status:int, WaiverId?:int, State?:string, Error?:string} */
-    public static function approve(int $uid, int $waiverId): array
-    {
-        $w = self::row('SELECT * FROM ' . DB_PREFIX . 'waiver WHERE waiver_id = :id', ['id' => $waiverId]);
-        if ($w === null || $w['status'] !== 'pending') {
-            return ['Status' => 1, 'Error' => 'That waiver is not waiting for verification.'];
-        }
-        $mid = (int) $w['mundane_id'];
-        if (!self::canVerifyPlayer($uid, $mid)) {
-            return ['Status' => 3, 'Error' => 'You are not allowed to verify this player\'s waiver.'];
-        }
-        $cur = self::row('SELECT kingdom_id FROM ' . DB_PREFIX . 'mundane WHERE mundane_id = :mid', ['mid' => $mid]);
-        if ($cur === null || (int) $cur['kingdom_id'] !== (int) $w['kingdom_id']) {
-            return ['Status' => 1, 'Error' => 'This player has moved to another kingdom.'];
-        }
-        $cfg = self::getConfig((int) $w['kingdom_id']);
-        $now = self::now();
-        try {
-            self::begin();
-            self::supersede($mid, (int) $w['kingdom_id'], $waiverId);
-            self::write(
-                'UPDATE ' . DB_PREFIX . "waiver SET status = 'active', verified_by = :uid, verified_at = :now, signed_at = created_at,"
-                . ' expires_on = :exp, updated_at = :now WHERE waiver_id = :id AND status = \'pending\'',
-                ['uid' => $uid, 'now' => $now, 'exp' => self::expiryFor($cfg, substr((string) $w['created_at'], 0, 10)), 'id' => $waiverId]
-            );
-            self::commit();
-        } catch (Throwable $e) {
-            self::rollback();
-            return ['Status' => 1, 'Error' => 'The waiver could not be approved.'];
-        }
-        self::recompute($mid);
-        return ['Status' => 0, 'WaiverId' => $waiverId, 'State' => 'active'];
-    }
-
-    /** @return array{Status:int, WaiverId?:int, Error?:string} */
-    public static function reject(int $uid, int $waiverId, string $reason): array
-    {
-        $w = self::row('SELECT waiver_id, mundane_id, status FROM ' . DB_PREFIX . 'waiver WHERE waiver_id = :id', ['id' => $waiverId]);
-        if ($w === null || $w['status'] !== 'pending') {
-            return ['Status' => 1, 'Error' => 'That waiver is not waiting for verification.'];
-        }
-        $mid = (int) $w['mundane_id'];
-        if (!self::canVerifyPlayer($uid, $mid)) {
-            return ['Status' => 3, 'Error' => 'You are not allowed to verify this player\'s waiver.'];
-        }
-        $now = self::now();
-        try {
-            self::write(
-                'UPDATE ' . DB_PREFIX . "waiver SET status = 'rejected', status_reason = :why, verified_by = :uid, verified_at = :now,"
-                . " updated_at = :now WHERE waiver_id = :id AND status = 'pending'",
-                ['why' => substr(trim($reason), 0, 40), 'uid' => $uid, 'now' => $now, 'id' => $waiverId]
-            );
-        } catch (Throwable $e) {
-            return ['Status' => 1, 'Error' => 'The waiver could not be rejected.'];
-        }
-        self::recompute($mid);
-        return ['Status' => 0, 'WaiverId' => $waiverId];
-    }
-
     /**
      * Trusted. A provider's signed waiver arrives (webhook, poll or sweep). Idempotent.
      *
@@ -1349,9 +1225,9 @@ final class Waiver
             && ($expires === null || $w->providerExpiresOn < $expires)) {
             $expires = $w->providerExpiresOn;
         }
-        $expiredNow = $w->minorExpired || $w->providerExpired;
+        $expiredNow = $w->providerExpired;  // one waiver per player: minor flags never expire it
         $status = $expiredNow ? 'expired' : 'active';
-        $reason = $w->minorExpired ? 'minor_expired' : ($w->providerExpired ? 'provider_expired' : null);
+        $reason = $w->providerExpired ? 'provider_expired' : null;
         $now = self::now();
         try {
             self::begin();
@@ -1365,7 +1241,7 @@ final class Waiver
                 . ' :why, :stage, 0, :now, :now)',
                 ['mid' => $mid, 'kid' => $kid, 'pid' => (int) $m['park_id'], 'src' => $mode, 'st' => $status, 'pw' => $w->providerWaiverId,
                     'ref' => substr($w->reference, 0, 128), 'iid' => (int) $intent['intent_id'], 'sat' => $signedAt, 'exp' => $expires,
-                    'minor' => $w->isMinor ? 1 : 0, 'guard' => $w->guardianName !== null ? substr($w->guardianName, 0, 100) : null,
+                    'minor' => 0, 'guard' => null,
                     'why' => $reason, 'stage' => $expiredNow ? 3 : 0, 'now' => $now]
             );
             $id = self::insertId();
@@ -1637,30 +1513,7 @@ final class Waiver
         return $out;
     }
 
-    /** @return array{Status:int, Rows?:list<array>, Error?:string} */
-    public static function pendingForKingdom(int $uid, int $kingdomId): array
-    {
-        if (!self::canConfigure($uid, $kingdomId)) {
-            return ['Status' => 3, 'Error' => 'Not authorized.'];
-        }
-        $rows = [];
-        foreach (self::rows(
-            'SELECT w.waiver_id, w.mundane_id, m.persona, m.park_id, p.name AS park_name, w.source, w.confirm_method, w.created_at'
-            . ' FROM ' . DB_PREFIX . 'waiver w JOIN ' . DB_PREFIX . 'mundane m ON m.mundane_id = w.mundane_id AND m.kingdom_id = w.kingdom_id'
-            . ' LEFT JOIN ' . DB_PREFIX . "park p ON p.park_id = m.park_id WHERE w.kingdom_id = :kid AND w.status = 'pending' AND m.is_legend = 0"
-            . ' ORDER BY w.created_at ASC, w.waiver_id ASC LIMIT 500',
-            ['kid' => $kingdomId]
-        ) as $r) {
-            $rows[] = [
-                'WaiverId' => (int) $r['waiver_id'], 'MundaneId' => (int) $r['mundane_id'], 'Persona' => (string) $r['persona'],
-                'ParkId' => (int) $r['park_id'], 'ParkName' => (string) ($r['park_name'] ?? ''), 'Source' => (string) $r['source'],
-                'ConfirmMethod' => (string) $r['confirm_method'], 'CreatedAt' => (string) $r['created_at'],
-            ];
-        }
-        return ['Status' => 0, 'Rows' => $rows];
-    }
-
-    /** FROM/WHERE for the three roster filters; @return array{0:string,1:array}|null */
+    /** FROM/WHERE for the expiring/expired roster filters; @return array{0:string,1:array}|null */
     private static function rosterQuery(int $kingdomId, string $filter, int $parkId): ?array
     {
         $w = DB_PREFIX . 'waiver';
@@ -1672,12 +1525,9 @@ final class Waiver
         }
         $base = ' FROM ' . $w . ' w JOIN ' . DB_PREFIX . 'mundane m ON m.mundane_id = w.mundane_id AND m.kingdom_id = w.kingdom_id'
             . ' LEFT JOIN ' . DB_PREFIX . 'park p ON p.park_id = m.park_id WHERE w.kingdom_id = :kid AND m.is_legend = 0' . $park;
-        $noPending = ' AND NOT EXISTS (SELECT 1 FROM ' . $w . " wp WHERE wp.mundane_id = w.mundane_id AND wp.kingdom_id = w.kingdom_id AND wp.status = 'pending')";
         $noValid = ' AND NOT EXISTS (SELECT 1 FROM ' . $w . " wa WHERE wa.mundane_id = w.mundane_id AND wa.kingdom_id = w.kingdom_id AND wa.status = 'active'"
             . ' AND (wa.expires_on IS NULL OR wa.expires_on >= :today))';
         switch ($filter) {
-            case 'pending':
-                return [$base . " AND w.status = 'pending'", $binds];
             case 'expiring':
                 $binds['today'] = date('Y-m-d');
                 $binds['until'] = date('Y-m-d', strtotime('+' . (int) self::getConfig($kingdomId)['WarnDays'] . ' days'));
@@ -1685,7 +1535,7 @@ final class Waiver
             case 'expired':
                 $binds['today'] = date('Y-m-d');
                 $newest = ' AND w.waiver_id = (SELECT MAX(w2.waiver_id) FROM ' . $w . " w2 WHERE w2.mundane_id = w.mundane_id AND w2.kingdom_id = w.kingdom_id AND w2.status <> 'pending')";
-                return [$base . " AND (w.status = 'expired' OR (w.status = 'active' AND w.expires_on < :today))" . $newest . $noPending . $noValid, $binds];
+                return [$base . " AND (w.status = 'expired' OR (w.status = 'active' AND w.expires_on < :today))" . $newest . $noValid, $binds];
         }
         return null;
     }
@@ -1716,11 +1566,11 @@ final class Waiver
         return ['Status' => 0, 'Rows' => $rows];
     }
 
-    /** @return array{Pending:int, Expiring:int, Expired:int} */
+    /** @return array{Expiring:int, Expired:int} */
     public static function counts(int $kingdomId): array
     {
         $out = [];
-        foreach (['Pending' => 'pending', 'Expiring' => 'expiring', 'Expired' => 'expired'] as $k => $f) {
+        foreach (['Expiring' => 'expiring', 'Expired' => 'expired'] as $k => $f) {
             $q = self::rosterQuery($kingdomId, $f, 0);
             $out[$k] = $q === null ? 0 : self::scalar('SELECT COUNT(DISTINCT w.mundane_id)' . $q[0], $q[1]);
         }

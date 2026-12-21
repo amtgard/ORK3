@@ -135,7 +135,7 @@ final class SmartWaiverProviderTest extends TestCase
         $this->assertSame([
             'expiration' => 86400,
             'lockdownPrefill' => true,
-            'anyoneElseHidden' => true,
+            'anyoneElseHidden' => false,
             'participants' => [['firstName' => 'Lance', 'lastName' => 'Lot']],
             'externalId' => 'ork_123_0123456789abcdef',
         ], json_decode((string) $t->requests[0]['body'], true));
@@ -198,20 +198,17 @@ final class SmartWaiverProviderTest extends TestCase
         $this->assertSame('2018-01-24', $w->providerExpiresOn);
         $this->assertFalse($w->providerExpired);
         $this->assertTrue($w->verified);
-        $this->assertFalse($w->isMinor);
-        $this->assertFalse($w->minorExpired);
         $this->assertSame('Kyle Smith II', $w->signerName);
-        $this->assertNull($w->guardianName);
     }
 
-    public function testFetchWaiverMinor(): void
+    public function testFetchWaiverMinorFlagsAreIgnored(): void
     {
         $t = (new FakeWaiverTransport())->queueFixture('GET', self::BASE . '/v4/waivers/6jebdfxzvrdkd', 'waiver-minor.json');
         $w = $this->provider($t)->fetchWaiver(self::SETTINGS, self::SECRETS, '6jebdfxzvrdkd');
-        $this->assertTrue($w->isMinor);
-        $this->assertTrue($w->minorExpired);
+        // One waiver per player: minorExpired / guardian details never change what ORK stores.
+        $this->assertFalse($w->providerExpired);
         $this->assertNull($w->providerExpiresOn);
-        $this->assertSame('Kyle Smith I', $w->guardianName);
+        $this->assertSame('Kyle Smith II', $w->signerName);
     }
 
     public function testSummerTimeConversion(): void
@@ -256,7 +253,6 @@ final class SmartWaiverProviderTest extends TestCase
         $this->assertCount(2, $r['Waivers']);
         $this->assertFalse($r['More']);
         $this->assertSame('ork_123_0123456789abcdef', $r['Waivers'][0]->reference);
-        $this->assertTrue($r['Waivers'][0]->isMinor);
         $this->assertFalse($r['Waivers'][1]->verified);
         $this->assertTrue($r['Waivers'][1]->providerExpired);
         $this->assertSame('2018-02-01', $r['Waivers'][1]->providerExpiresOn);

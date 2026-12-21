@@ -99,14 +99,13 @@ final class WaiverRecomputeTest extends TestCase
         $this->assertSame(1, Waiver::recompute($q['mundane_id']));
     }
 
-    public function testPendingDoesNotSetFlag(): void
+    public function testLegacyPendingRowNeverCounts(): void
     {
         $p = $this->fx->createPlayer($this->park, 'pend');
         $this->insert($p['mundane_id'], $this->kid, 'pending', null, 'link');
         $this->assertSame(0, Waiver::recompute($p['mundane_id']));
         $s = Waiver::statusFor($p['mundane_id']);
-        $this->assertSame('pending', $s['State']);
-        $this->assertNotNull($s['PendingWaiverId']);
+        $this->assertSame('none', $s['State']);
     }
 
     public function testOtherKingdomRowDoesNotCount(): void
@@ -220,12 +219,12 @@ final class WaiverRecomputeTest extends TestCase
 
     public function testOnPlayerMovedSameKingdomKeepVsClearVsNoConfig(): void
     {
-        // No config row: clear.
+        // No config row: keep (owner default, 2026-12-21).
         $a = $this->fx->createPlayer($this->park, 'm1');
         Waiver::recordManual(1, $a['mundane_id'], 'officer');
         $this->fx->movePlayer($a['mundane_id'], $this->park2);
-        $this->assertSame(0, Waiver::onPlayerMoved($a['mundane_id'], $this->kid, $this->park, $this->kid, $this->park2, 1));
-        $this->assertSame('park_move', $this->fx->waiverRows($a['mundane_id'])[0]['status_reason']);
+        $this->assertSame(1, Waiver::onPlayerMoved($a['mundane_id'], $this->kid, $this->park, $this->kid, $this->park2, 1));
+        $this->assertNull($this->fx->waiverRows($a['mundane_id'])[0]['status_reason']);
 
         // Config row with the default 'keep'.
         $this->pdo->exec('INSERT INTO ' . DB_PREFIX . "waiver_config (kingdom_id, mode, created_at, updated_at) VALUES ({$this->kid}, 'manual', NOW(), NOW())");

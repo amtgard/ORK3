@@ -131,7 +131,7 @@ final class SmartWaiverProvider implements WaiverProvider
         $body = [
             'expiration' => self::PREFILL_SECONDS,
             'lockdownPrefill' => $this->flag($settings, 'lock_prefill', true) && $hasName,
-            'anyoneElseHidden' => true,
+            'anyoneElseHidden' => false,  // a parent may add children to the same waiver; it still links to the initiating player
         ];
         if ($hasName) {
             $body['participants'] = [['firstName' => $given, 'lastName' => $surname]];
@@ -277,17 +277,12 @@ final class SmartWaiverProvider implements WaiverProvider
         return $d->setTimezone(new DateTimeZone('America/Chicago'))->format('Y-m-d H:i:s');
     }
 
+    /** One waiver per player: minor/guardian details in the payload are ignored (spec decisions table). */
     private function map(array $w): SignedWaiver
     {
-        $p0 = (isset($w['participants'][0]) && is_array($w['participants'][0])) ? $w['participants'][0] : [];
-        $isMinor = (bool) ($p0['isMinor'] ?? $w['isMinor'] ?? false);
         $exp = trim((string) ($w['expirationDate'] ?? ''));
         $expDate = preg_match('/^\d{4}-\d{2}-\d{2}/', $exp) ? substr($exp, 0, 10) : null;
         $ref = isset($w['externalId']) ? trim((string) $w['externalId']) : '';
-        $guardian = null;
-        if ($isMinor && isset($w['guardian']) && is_array($w['guardian']) && trim((string) ($w['guardian']['firstName'] ?? '')) !== '') {
-            $guardian = trim($w['guardian']['firstName'] . ' ' . (string) ($w['guardian']['lastName'] ?? ''));
-        }
         return new SignedWaiver(
             providerWaiverId: (string) ($w['waiverId'] ?? ''),
             templateId: (string) ($w['templateId'] ?? ''),
@@ -296,10 +291,7 @@ final class SmartWaiverProvider implements WaiverProvider
             providerExpiresOn: $expDate,
             providerExpired: (bool) ($w['expired'] ?? false),
             verified: (bool) ($w['verified'] ?? true),
-            isMinor: $isMinor,
-            minorExpired: (bool) ($p0['minorExpired'] ?? false),
             signerName: trim((string) ($w['firstName'] ?? '') . ' ' . (string) ($w['lastName'] ?? '')),
-            guardianName: $guardian,
         );
     }
 

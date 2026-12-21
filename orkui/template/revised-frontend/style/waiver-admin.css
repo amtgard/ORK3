@@ -24,11 +24,6 @@
 .wv-count:not(:empty)::before { content:'('; }
 .wv-count:not(:empty)::after { content:')'; }
 .wv-link-btn { background:none; border:none; padding:0; color:var(--ork-link, #2b6cb0); cursor:pointer; font-size:12px; text-decoration:underline; }
-.wv-reject-row { display:flex; gap:6px; margin-top:4px; }
-.wv-reject-row input { flex:1; min-width:120px; }
-.wv-mini-btn { padding:3px 10px; font-size:12px; font-weight:600; border-radius:5px; border:1px solid var(--ork-divider, #cbd5e0); background:var(--ork-card-bg, #fff); color:var(--ork-text, #2d3748); cursor:pointer; margin-right:4px; }
-.wv-mini-btn.wv-approve { color:#276749; border-color:#9ae6b4; }
-.wv-mini-btn.wv-reject { color:#9b2c2c; border-color:#feb2b2; }
 
 /* Modals: above the admin modal (--z-modal), below the confirm dialog (--z-modal-top). */
 .wv-overlay { position:fixed; inset:0; background:rgba(0,0,0,0.55); display:none; align-items:center; justify-content:center; z-index:calc(var(--z-modal, 10100) + 50); padding:12px; box-sizing:border-box; }

@@ -2,7 +2,7 @@
 
 /**
  * Player-facing digital waiver flows: sign (from profile, self-registration or a
- * per-player QR link), the post-sign landing page, the poll/attest endpoints and
+ * per-player QR link), the post-sign landing page, the poll endpoint and
  * the provider webhook. All business logic lives in the Waiver domain class
  * (reached through Model_Waiver); this controller only routes and renders.
  */
@@ -66,16 +66,6 @@ class Controller_Waiver extends Controller
         return UIR . 'Player/profile/' . $mid;
     }
 
-    private function attestCsrf(): string
-    {
-        $t = (string)($this->session->waiver_attest_csrf ?? '');
-        if ($t === '') {
-            $t = bin2hex(random_bytes(16));
-            $this->session->waiver_attest_csrf = $t;
-        }
-        return $t;
-    }
-
     // ------------------------------------------------------------------
     // Routes
     // ------------------------------------------------------------------
@@ -100,8 +90,6 @@ class Controller_Waiver extends Controller
         $this->data['StatusMode'] = false;
         $this->data['ProfileUrl'] = $this->profileUrl($mid);
         $this->data['CheckUrl'] = UIR . 'Waiver/check';
-        $this->data['AttestUrl'] = UIR . 'Waiver/attest';
-        $this->data['AttestCsrf'] = $this->attestCsrf();
         $this->data['Flash'] = (string)($this->session->waiver_flash ?? '');
         unset($this->session->waiver_flash);
     }
@@ -126,8 +114,6 @@ class Controller_Waiver extends Controller
         $this->data['StatusMode'] = false;
         $this->data['ProfileUrl'] = UIR;
         $this->data['CheckUrl'] = '';
-        $this->data['AttestUrl'] = '';
-        $this->data['AttestCsrf'] = '';
         $this->data['Flash'] = '';
     }
 
@@ -150,39 +136,6 @@ class Controller_Waiver extends Controller
         ]);
     }
 
-    /** Route: Waiver/attest (POST) — "I've submitted my waiver" for link mode. */
-    public function attest($p = null)
-    {
-        $this->noCacheHeaders();
-        if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
-            header('Location: ' . UIR . 'Waiver/sign');
-            exit;
-        }
-        $player = $this->resolvePlayer();
-        if ($player === null) {
-            header('Location: ' . UIR . 'Login/login/Waiver/sign');
-            exit;
-        }
-        $expected = (string)($this->session->waiver_attest_csrf ?? '');
-        $given = (string)($_POST['csrf'] ?? '');
-        if ($expected === '' || !hash_equals($expected, $given)) {
-            $this->session->waiver_flash = 'Your session expired. Please try again.';
-            header('Location: ' . UIR . 'Waiver/sign');
-            exit;
-        }
-        $via = $player['ViaToken'] ? 'qr_player' : (!empty($_POST['first']) ? 'selfreg' : 'profile');
-        $r = $this->Waiver->attest($player['MundaneId'], (int)($this->session->user_id ?? 0), $via);
-        if (($r['Status'] ?? 1) == 0) {
-            $this->session->waiver_flash = ($r['State'] ?? '') === 'active'
-                ? 'Thanks! Your waiver is on file.'
-                : 'Thanks! An officer will verify your waiver shortly.';
-        } else {
-            $this->session->waiver_flash = (string)($r['Error'] ?? 'Your waiver could not be recorded.');
-        }
-        header('Location: ' . UIR . 'Waiver/sign');
-        exit;
-    }
-
     /** Route: Waiver/done — the provider's return page. */
     public function done($p = null)
     {
@@ -201,8 +154,6 @@ class Controller_Waiver extends Controller
         $this->data['StatusMode'] = true;
         $this->data['ProfileUrl'] = $this->profileUrl($mid);
         $this->data['CheckUrl'] = UIR . 'Waiver/check';
-        $this->data['AttestUrl'] = '';
-        $this->data['AttestCsrf'] = '';
         $this->data['Flash'] = '';
     }
 

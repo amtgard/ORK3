@@ -136,7 +136,7 @@
 	$_pnWaiverCard = function ($asOfficer) use ($_wvStatus, $_wvOfficer, $isOwnProfile, $Player) {
 		if ($_wvStatus === null) return '';
 		$st = (string)$_wvStatus['State'];
-		$stLabel = ['active' => 'Valid', 'expired' => 'Expired', 'pending' => 'Awaiting officer approval', 'none' => 'No waiver on file'][$st] ?? 'No waiver on file';
+		$stLabel = ['active' => 'Valid', 'expired' => 'Expired', 'none' => 'No waiver on file'][$st] ?? 'No waiver on file';
 		$srcMap = ['legacy' => 'On file', 'manual' => 'Recorded by an officer', 'link' => 'Online form', 'smartwaiver' => 'SmartWaiver'];
 		$fmt = function ($d) { return ($d && strtotime($d)) ? date('M j, Y', strtotime($d)) : ''; };
 		ob_start(); ?>
@@ -157,15 +157,6 @@
 			</div>
 			<?php endif; ?>
 			<?php if ($asOfficer && $_wvOfficer): ?>
-				<?php if (!empty($_wvOfficer['CanVerify']) && !empty($_wvOfficer['PendingWaiverId'])): ?>
-				<div class="pn-wv-pending" data-waiver-id="<?= (int)$_wvOfficer['PendingWaiverId'] ?>">
-					<input type="text" class="pn-wv-reason" maxlength="40" placeholder="Reason (if rejecting)" aria-label="Rejection reason" />
-					<div class="pn-wv-actions">
-						<button type="button" class="pn-btn pn-btn-primary pn-wv-approve"><i class="fas fa-check"></i> Approve</button>
-						<button type="button" class="pn-btn pn-btn-secondary pn-wv-reject"><i class="fas fa-times"></i> Reject</button>
-					</div>
-				</div>
-				<?php endif; ?>
 				<div class="pn-wv-actions">
 					<?php if (!empty($_wvStatus['CanSign'])): ?><button type="button" class="pn-btn pn-btn-ghost pn-wv-qr-btn"><i class="fas fa-qrcode"></i> Show waiver QR</button><?php endif; ?>
 					<?php if (!empty($_wvOfficer['ConsoleUrl'])): ?><a class="pn-btn pn-btn-ghost" href="<?= htmlspecialchars($_wvOfficer['ConsoleUrl']) ?>" target="_blank" rel="noopener noreferrer"><i class="fas fa-external-link-alt"></i> Open in <?= htmlspecialchars($_wvStatus['ProviderLabel'] ?: 'provider') ?></a><?php endif; ?>
@@ -1380,8 +1371,6 @@ html[data-theme="dark"] .pna-notif-clearall { color: #718096; }
 					<span class="pn-badge pn-badge-blue"<?= $_wvBadgeTip !== '' ? ' data-tip="' . htmlspecialchars($_wvBadgeTip) . '"' : '' ?>><i class="fas fa-file-signature"></i> Waivered</span>
 				<?php elseif ($_wvBadgeState === 'expired'): ?>
 					<span class="pn-badge pn-badge-red"><i class="fas fa-exclamation-circle"></i> Waiver Expired</span>
-				<?php elseif ($_wvBadgeState === 'pending'): ?>
-					<span class="pn-badge pn-badge-gray"><i class="fas fa-hourglass-half"></i> Waiver Pending</span>
 				<?php else: ?>
 					<span class="pn-badge pn-badge-yellow"><i class="fas fa-exclamation-circle"></i> Needs Waiver</span>
 				<?php endif; ?>
@@ -4940,8 +4929,6 @@ var PnBannerConfig = {
 <script>window.PnWaiver = <?= json_encode([
 	'mid'        => (int)$Player['MundaneId'],
 	'qrUrl'      => UIR . 'QR/waiver/player/' . (int)$Player['MundaneId'],
-	'approveUrl' => UIR . 'WaiverAjax/waiver/{id}/approve',
-	'rejectUrl'  => UIR . 'WaiverAjax/waiver/{id}/reject',
 ], JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_SLASHES) ?>;</script>
 <script src="<?= HTTP_TEMPLATE ?>revised-frontend/script/waiver-profile.js?v=<?= filemtime(__DIR__ . '/script/waiver-profile.js') ?>"></script>
 <?php endif; ?>
@@ -7937,14 +7924,13 @@ function pnOpenTestChooser() {
 <!-- Waiver QR Modal (fetched on open; see script/waiver-profile.js) -->
 <style>
 .pn-wv-status{font-weight:600;margin-bottom:6px}
-.pn-wv-active{color:#276749}.pn-wv-expired{color:#c53030}.pn-wv-pending{color:#2b6cb0}.pn-wv-none{color:var(--ork-text-hint,#718096)}
+.pn-wv-active{color:#276749}.pn-wv-expired{color:#c53030}.pn-wv-none{color:var(--ork-text-hint,#718096)}
 .pn-wv-dl{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;margin:0 0 8px;font-size:12.5px}
 .pn-wv-dl dt{color:var(--ork-text-hint,#718096)}.pn-wv-dl dd{margin:0}
 .pn-wv-actions{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 0}
-.pn-wv-reason{width:100%;box-sizing:border-box;margin-top:8px}
 .pn-wv-error{margin-top:8px;color:#c53030;font-size:12.5px}
 .pn-wv-history{margin-top:10px;font-size:12px}.pn-wv-history ul{margin:6px 0 0;padding-left:18px}
-html[data-theme="dark"] .pn-wv-active{color:#9ae6b4}html[data-theme="dark"] .pn-wv-expired{color:#feb2b2}html[data-theme="dark"] .pn-wv-pending{color:#90cdf4}html[data-theme="dark"] .pn-wv-error{color:#feb2b2}
+html[data-theme="dark"] .pn-wv-active{color:#9ae6b4}html[data-theme="dark"] .pn-wv-expired{color:#feb2b2}html[data-theme="dark"] .pn-wv-error{color:#feb2b2}
 </style>
 <div class="pn-overlay" id="pn-wv-qr-overlay">
 	<div class="pn-modal-box pn-recovery-box">

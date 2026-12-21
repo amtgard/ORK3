@@ -11,7 +11,7 @@ use PHPUnit\Framework\TestCase;
  */
 final class WaiverRoutesTest extends TestCase
 {
-    private const ACTIONS = ['sign', 't', 'check', 'attest', 'done', 'start', 'webhook'];
+    private const ACTIONS = ['sign', 't', 'check', 'done', 'start', 'webhook'];
 
     public function testWaiverActionsAcceptNoArguments(): void
     {

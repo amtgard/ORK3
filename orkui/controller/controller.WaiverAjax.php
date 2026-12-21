@@ -1,13 +1,11 @@
 <?php
 
 /**
- * Officer endpoints for digital waivers (kingdom config panel, pending queue,
- * roster, approve/reject). Domain arrays pass through with their key names
+ * Officer endpoints for digital waivers (kingdom config panel and roster). Domain arrays pass through with their key names
  * unchanged; secrets never leave the server (the domain masks them).
  *
- *   WaiverAjax/kingdom/{kid}/config|pending|roster          GET
+ *   WaiverAjax/kingdom/{kid}/config|roster          GET
  *   WaiverAjax/kingdom/{kid}/saveconfig|test|rotatewebhook|preview   POST
- *   WaiverAjax/waiver/{waiverId}/approve|reject             POST
  */
 class Controller_WaiverAjax extends Controller
 {
@@ -103,46 +101,11 @@ class Controller_WaiverAjax extends Controller
             $r = $this->Waiver->preview_link_url($uid, $kingdom_id, (string) ($_POST['UrlTemplate'] ?? ''));
             $this->reply($r, ['url' => (string) ($r['Url'] ?? '')]);
 
-        } elseif ($action === 'pending') {
-            $r = $this->Waiver->pending_for_kingdom($uid, $kingdom_id);
-            $this->reply($r, ['rows' => $r['Rows'] ?? []]);
-
         } elseif ($action === 'roster') {
-            $filter = (string) ($_GET['filter'] ?? $_POST['filter'] ?? 'pending');
+            $filter = (string) ($_GET['filter'] ?? $_POST['filter'] ?? 'expiring');
             $parkId = (int) ($_GET['park_id'] ?? $_POST['park_id'] ?? 0);
             $r = $this->Waiver->roster($uid, $kingdom_id, $filter, $parkId);
             $this->reply($r, ['rows' => $r['Rows'] ?? []]);
-
-        } else {
-            echo json_encode(['status' => 1, 'error' => 'Unknown action']);
-        }
-    }
-
-    public function waiver($p = null)
-    {
-        header('Content-Type: application/json');
-        $parts     = explode('/', $p ?? '');
-        $waiver_id = (int) preg_replace('/[^0-9]/', '', $parts[0] ?? '');
-        $action    = $parts[1] ?? '';
-
-        if (!isset($this->session->user_id)) {
-            echo json_encode(['status' => 5, 'error' => 'Not logged in']);
-            exit;
-        }
-        if (!valid_id($waiver_id)) {
-            echo json_encode(['status' => 1, 'error' => 'Invalid waiver ID']);
-            exit;
-        }
-        $uid = (int) $this->session->user_id;
-        $this->load_model('Waiver');
-
-        if ($action === 'approve') {
-            $this->postOnly();
-            $this->reply($this->Waiver->approve($uid, $waiver_id));
-
-        } elseif ($action === 'reject') {
-            $this->postOnly();
-            $this->reply($this->Waiver->reject($uid, $waiver_id, trim((string) ($_POST['Reason'] ?? ''))));
 
         } else {
             echo json_encode(['status' => 1, 'error' => 'Unknown action']);

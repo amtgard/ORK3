@@ -5,8 +5,9 @@ require_once __DIR__ . '/SignedWaiver.php';
 
 /**
  * Digital waivers: "online form or PDF link" mode (Google Forms, JotForm, a
- * hosted PDF). ORK cannot ask the provider what was signed, so confirmation is
- * an officer or the player's own attestation. Spec §5.
+ * hosted PDF). ORK cannot ask the provider what was signed, so a link never
+ * records a waiver: it only sends the player to the kingdom's URL. Only waivers
+ * digitally verified by a third-party integration count. Spec §5.
  */
 final class LinkProvider implements WaiverProvider
 {
@@ -27,9 +28,6 @@ final class LinkProvider implements WaiverProvider
         return [
             ['Key' => 'url_template', 'Label' => 'Waiver link', 'Type' => 'url', 'Required' => true, 'Default' => '',
                 'Help' => 'Link to your online form or PDF. Optional placeholders, filled in per player: {' . implode('}, {', self::PLACEHOLDERS) . '}.'],
-            ['Key' => 'confirm', 'Label' => 'Who confirms a signed waiver', 'Type' => 'select', 'Required' => false, 'Default' => 'officer',
-                'Help' => 'Officer: an officer records it. Player: the player confirms they submitted it.',
-                'Options' => [['Value' => 'officer', 'Label' => 'An officer records it'], ['Value' => 'self_attest', 'Label' => 'The player confirms it']]],
         ];
     }
 
@@ -58,10 +56,6 @@ final class LinkProvider implements WaiverProvider
                 }
             }
         }
-        $confirm = (string) ($settings['confirm'] ?? 'officer');
-        if ($confirm !== '' && !in_array($confirm, ['officer', 'self_attest'], true)) {
-            $errors[] = 'Choose who confirms a signed waiver.';
-        }
         return $errors;
     }
 
@@ -82,7 +76,7 @@ final class LinkProvider implements WaiverProvider
         if (!preg_match('#^https?://#i', $url)) {
             throw new RuntimeException('The waiver link is not a valid web address.');
         }
-        return ['Url' => $url, 'ExpiresAt' => null, 'ConfirmKind' => 'attest'];
+        return ['Url' => $url, 'ExpiresAt' => null, 'ConfirmKind' => 'link'];
     }
 
     /** Replaces each known {placeholder} with its URL-encoded value; unknown tokens are left alone. */

@@ -24,9 +24,9 @@ Today ORK records a waiver as one bit, `ork_mundane.waivered`, optionally with a
 |---|---|---|---|
 | D1 | Who owns the waiver configuration? | **Kingdom only**, with no park override in v1. A principality with no config row of its own uses its parent kingdom's config (`OwnerKingdomId`). | — |
 | D2 | What happens to existing `waivered=1` players when a kingdom turns expiry on? | The migration gives each of them a **`legacy` waiver row** with no dates. When a kingdom first saves a mode other than `none` with expiry enabled, every active row of that kingdom that has no expiry date is **dated from today**: `signed_at` keeps its value (NULL for legacy rows), and `expires_on = today + expire_days`. A kingdom-level choice between keep, grace and expire-now is deferred. | Deferred |
-| D3 | Does a pending link-mode waiver count as waivered? | **No.** `pending` never sets `waivered=1`. | — |
-| D4 | Does a waiver follow a transfer? | **Kingdom transfer: no.** The row stays as history; recompute only counts rows for the player's current kingdom, so the player becomes unwaivered. **Park move inside a kingdom:** a kingdom with a config row keeps the waiver (`park_move_policy='keep'`, the default) or clears it (`'clear'`). A kingdom with no config row clears it, which is what happens today: `MovePlayer` writes `waivered = $request['Waivered']`, and no caller sends that key (`class.Player.php:2942`; callers at `controller.KingdomAjax.php:393`, `controller.ParkAjax.php:269`, `controller.PlayerAjax.php:551`, `controller.Admin.php:1462,1537`). | Yes: `park_move_policy` |
-| D5 | Minors and guardians | **One waiver per player in v1.** `is_minor` and `guardian_name` are stored. A SmartWaiver participant whose `minorExpired` is true is stored as `expired`. A guardian signing for several children in one sitting comes later. | — |
+| D3 | Does a link-mode submission count as waivered? | **No.** Link mode never records a waiver (see D21); the `pending` status is no longer written. | — |
+| D4 | Does a waiver follow a transfer? | **Kingdom transfer: no.** The row stays as history; recompute only counts rows for the player's current kingdom, so the player becomes unwaivered. **Park move inside a kingdom (revised 2026-12-21, owner):** the default is now **keep**. The waiver is cleared only when the kingdom has a config row with `park_move_policy='clear'` (admin checkbox "Require a new waiver when a player changes parks within the kingdom", unchecked by default). A kingdom with no config row keeps the waiver. Originally a missing row cleared it, matching how `MovePlayer` behaved: `MovePlayer` writes `waivered = $request['Waivered']`, and no caller sends that key (`class.Player.php:2942`; callers at `controller.KingdomAjax.php:393`, `controller.ParkAjax.php:269`, `controller.PlayerAjax.php:551`, `controller.Admin.php:1462,1537`). | Yes: `park_move_policy` |
+| D5 | Minors and guardians | **One waiver per player, no minor handling (owner, 2026-12-21).** The ORK does not know who minors are. Kingdoms put minor details inside the same waiver an adult signs, so one waiver ID comes back from the provider. `is_minor`/`guardian_name` columns stay but are always written as 0/NULL. A SmartWaiver `minorExpired` flag never expires the waiver; only the provider's expiration and the ORK expiry policy apply. Prefill sends `anyoneElseHidden=false` so a parent can add children to the same waiver; it still links only to the initiating ORK player. | — |
 | D6 | Does a missing waiver block anything? | **Alert only.** Attendance and sign-in are unchanged. | — |
 | D7 | Can the per-player QR be used without an ORK login? | **Yes.** It carries a short-lived HMAC token: 24 h when an officer generates it, 30 days for the player's own printable copy. | — |
 | D8 | There is no SmartWaiver test account | The SmartWaiver client takes an injected HTTP transport. It is covered by unit tests whose fixture JSON is copied from the docs examples. The build never calls an authenticated SmartWaiver endpoint. | — |
@@ -34,14 +34,16 @@ Today ORK records a waiver as one bit, `ork_mundane.waivered`, optionally with a
 | D10 | Webhook trust | The webhook body is an **untrusted hint**. ORK re-fetches the waiver with the kingdom's own key. ORK **never** calls `PUT v4/webhooks/configure`; the admin panel shows the URL to paste instead. | — |
 | D11 | Expiry arithmetic | `expires_on = signed date (America/Chicago) + expire_days`, or the provider's `expirationDate` when that is earlier. `expire_days` NULL means never. Defaults are `expire_days=365` and `warn_days=30`. A change to `expire_days` applies only to new signings (there is no "recalculate existing" in v1). | Yes: `expire_days`, `warn_days` |
 | D12 | Other channels | No email reminders, no site-wide banner (the dues banner in `system/lib/system/class.Controller.php:230` is not extended), no officer "pending" digest. | — |
-| D13 | Confirming link-mode waivers | `officer` (default: the player attests and the waiver is `pending` until an officer approves it) or `self_attest` (the attestation makes it `active` at once). Upload-to-confirm comes later. | Yes: `confirm` |
+| D13 | Confirming link-mode waivers | **Removed (see D21).** There is no attest, `self_attest`, `confirm` setting or officer approval queue. Link mode only sends the player to the kingdom's URL. | — |
 | D14 | SmartWaiver email verification | `accept_unverified_email` defaults on: a waiver whose `verified=false` is still accepted. | Yes |
 | D15 | Legends (In Memoriam) | Excluded from the sweep and from notifications. Their flag is left as it is. `Notification::Add` already refuses Legends (`class.Notification.php:22-27`). | — |
 | D16 | Mode `none` and `manual` | Rows are still written (legacy, officer checkbox, upload). In mode `none` they carry no expiry, and the MyAmtgard text keeps today's copy. In mode `manual` they expire per the config. | — |
 | D17 | Email in SmartWaiver prefill | Off by default (`prefill_email=false`). Legal first and last name are sent when known; the interstitial says so. | Yes |
 | D18 | Expire Waivers: what does "last player sign-in date" mean? | The player's most recent `ork_attendance.date` (any park, kingdom or event), compared **strictly before** the chosen date. Players with no attendance at all match only when **Include players who never signed in** is ticked (default ticked). | Per run (form fields) |
 | D19 | Expire Waivers: what does "waiver signed date" mean? | `ork_waiver.signed_at` of the player's active waiver in their current kingdom, compared strictly before the chosen date. Legacy waivers (`signed_at` NULL) match only when **Include legacy waivers with no signed date** is ticked (default ticked). | Per run |
-| D20 | Expire Waivers: result and notifications | Matching active rows become `expired` with `status_reason='bulk_expire'`; pending rows are left alone. Their bell notifications are suppressed (`notified_stage=3`) unless **Notify affected players** is ticked (default off). The MyAmtgard alert shows "Your waiver has expired." either way. The SOAP/JSON `Player.ResetWaivers` keeps its signature, does the same thing for its whole scope, and also uses `bulk_expire`. | Per run |
+| D20 | Expire Waivers: result and notifications | Matching active rows become `expired` with `status_reason='bulk_expire'`; legacy pending rows are left alone. Their bell notifications are suppressed (`notified_stage=3`) unless **Notify affected players** is ticked (default off). The MyAmtgard alert shows "Your waiver has expired." either way. The SOAP/JSON `Player.ResetWaivers` keeps its signature, does the same thing for its whole scope, and also uses `bulk_expire`. | Per run |
+| D21 | Which waivers count? | **Only waivers digitally verified by a 3P integration count; link mode never records a waiver (owner, 2026-12-21).** Clicking out to a Google Form, JotForm or PDF does not put a waiver on file, and there is no pending record, self-attest or approval queue for link submissions. Officer-recorded manual waivers (manual mode, officer upload, legacy) are unchanged. | — |
+| D22 | One waiver per player | See D5 (owner, 2026-12-21). | — |
 
 ## Current-State Constraints (verified)
 
@@ -224,7 +226,7 @@ interface WaiverProvider
     /** @param array{MundaneId:int,KingdomId:int,ParkId:int,Persona:string,GivenName:string,Surname:string,
      *               Email:string,KingdomName:string,ParkName:string} $signer
      *  @param array{IntentId:int,Nonce:string,Reference:string,ReturnUrl:string} $intent
-     *  @return array{Url:string,ExpiresAt:?string,ConfirmKind:'provider'|'attest'} */
+     *  @return array{Url:string,ExpiresAt:?string,ConfirmKind:'provider'|'link'} */
     public function beginSigning(array $settings, array $secrets, array $signer, array $intent): array;
     public function supportsPull(): bool;   // false for link
     public function fetchWaiver(array $settings, array $secrets, string $providerWaiverId): ?SignedWaiver;
@@ -238,7 +240,7 @@ interface WaiverProvider
 }
 ```
 
-`SignedWaiver` (`waiver/SignedWaiver.php`) is a `final` class of public readonly properties: `providerWaiverId`, `templateId`, `reference` (?string), `signedAt` (`Y-m-d H:i:s`, America/Chicago), `providerExpiresOn` (?`Y-m-d`), `providerExpired` (bool), `verified` (bool), `isMinor` (bool), `minorExpired` (bool), `signerName`, `guardianName` (?string). It is built through a named-argument constructor.
+`SignedWaiver` (`waiver/SignedWaiver.php`) is a `final` class of public readonly properties: `providerWaiverId`, `templateId`, `reference` (?string), `signedAt` (`Y-m-d H:i:s`, America/Chicago), `providerExpiresOn` (?`Y-m-d`), `providerExpired` (bool), `verified` (bool), `signerName`. It is built through a named-argument constructor.
 
 `WaiverProviders` (`waiver/WaiverProviders.php`) is the registry:
 - `get(string $mode): ?WaiverProvider` lazily `require_once`s `LinkProvider.php` or `SmartWaiverProvider.php` + `SmartWaiverClient.php` + `CurlWaiverTransport.php`, and returns null if a file is missing.
@@ -285,9 +287,8 @@ It returns `Url = prefill.url` and `ExpiresAt = now + 86400 s`. The URL must be 
 - `reference` ← `externalId` (null or '' → null)
 - `signedAt` ← `createdOn`, **assumed UTC** (the docs give no zone; responses' `ts` are `+00:00`), converted to America/Chicago
 - `providerExpiresOn` ← date part of `expirationDate` ('' → null); `providerExpired` ← `expired`; `verified` ← `verified`
-- `isMinor` ← `participants[0].isMinor ?? isMinor`; `minorExpired` ← `participants[0].minorExpired ?? false`
+- Minor fields (`isMinor`, `minorExpired`, `guardian`) are ignored (D5).
 - `signerName` ← `firstName . ' ' . lastName`
-- `guardianName` ← the guardian's first and last name, only when `isMinor` and the guardian's `firstName` is non-empty
 
 **Find by reference.** `GET v4/waivers?externalId=<ref>&limit=5`. Take the item with the newest `createdOn` and return `fetchWaiver(item.waiverId)`, because list items lack the participants and guardian.
 
@@ -305,7 +306,7 @@ It returns `Url = prefill.url` and `ExpiresAt = now + 86400 s`. The URL must be 
 ### 5. Link and manual modes
 
 **`link`** (`waiver/LinkProvider.php`):
-- **Settings:** `url_template` (url, required, `https://` or `http://`, at most 1000 characters); `confirm` (select `officer|self_attest`, default `officer`).
+- **Settings:** `url_template` (url, required, `https://` or `http://`, at most 1000 characters). There is no confirm setting (D21); signing only redirects to the URL, and the sign page says the form is completed outside the ORK and does not by itself put a waiver on file.
 - **Placeholders:** each is opt-in, URL-encoded and replaced only where it appears.
 
   | Placeholder | Value |
@@ -319,7 +320,7 @@ It returns `Url = prefill.url` and `ExpiresAt = now + 86400 s`. The URL must be 
 
   This covers a Google Forms prefill (`…/viewform?usp=pp_url&entry.123={persona}&entry.456={mundane_id}`), JotForm (`?orkId={mundane_id}`) and a plain hosted PDF (no placeholders).
 - **Validation and preview:** `validateSettings` rejects unknown `{…}` tokens. The admin panel shows a preview rendered with the officer's own record.
-- **Interface methods:** `beginSigning` returns `ConfirmKind='attest'`; `supportsPull()` is false; fetch, find and list return null or empty; `parseWebhook` returns null.
+- **Interface methods:** `beginSigning` returns `ConfirmKind='link'`; `supportsPull()` is false; fetch, find and list return null or empty; `parseWebhook` returns null.
 
 **`manual`.** There is no provider object. `Waiver/sign` shows the kingdom's `instructions` and "Your officers record waivers in person." Officer checkbox and upload rows expire per the config (D16).
 
@@ -353,7 +354,7 @@ The precise public API is in the plan, under Package 1. Behaviour:
 - **Signing:**
   - `beginSigning($mid, $via)`: resolve the config. For `none` or `manual` return `Kind='info'`. For `link` or `smartwaiver`: check that secrets are configured when needed, reuse or open an intent, call the provider, store `redirect_url`/`redirect_expires_at` and return `Kind='redirect'` with `Url` and `ConfirmKind`. A provider exception becomes `Status=1` with the friendly message "We couldn't reach the waiver provider — please try again in a minute." and sets `last_error`.
   - `checkPending($mid)`: for each open intent of the last 7 days, `findByReference` → `ingest`.
-  - `attest($mid, $actorId, $via)` (link mode): `officer` → a pending row; `self_attest` → an active row with `confirm_method='self_attest'`.
+  - (`attest`, `approve`, `reject` and `pendingForKingdom` were removed under D21.)
   - `approve($uid, $waiverId)` and `reject($uid, $waiverId, $reason)` require kingdom EDIT, or park EDIT on the player's current park.
 - **Ingest** (`ingest($ownerKid, SignedWaiver $w, $via)`). Idempotent on `uq_provider_waiver`. It accepts only when all of these hold:
   1. `templateId` equals the kingdom's `template_id`.
@@ -361,7 +362,7 @@ The precise public API is in the plan, under Package 1. Behaviour:
   3. `verified` is true, or `accept_unverified_email` is on.
 
   A waiver with no reference, or an unknown one, returns `unmatched` and is **not stored** (manual attach comes later). On success:
-  - status `active`, or `expired` when `minorExpired` or `providerExpired`
+  - status `active`, or `expired` when `providerExpired` only
   - `expires_on = min(signed date + expire_days, providerExpiresOn)`
   - mark the intent completed, supersede older rows, recompute
   - `Notification::Add($mid, 'waiver_received', 'Your waiver was received. It is valid until {Mon j, Y}.' | '… It does not expire.', profile link)`
@@ -381,9 +382,8 @@ The precise public API is in the plan, under Package 1. Behaviour:
     - pages through `listSince` (at most 10 pages), fetches and ingests each item whose `reference` starts with `ork_` and is not yet stored
     - sets `last_sync_at` (or `last_error`)
 - **Officer views:**
-  - `pendingForKingdom($uid, $kid)`
-  - `roster($uid, $kid, $filter, $parkId)`, where `$filter` is `pending|expiring|expired` (unwaivered players already have `Reports/unwaivered`)
-  - `officerView($uid, $mid)`: status, source, dates, `ConsoleUrl`, `PendingWaiverId`, `CanVerify`
+  - `roster($uid, $kid, $filter, $parkId)`, where `$filter` is `expiring|expired` (unwaivered players already have `Reports/unwaivered`)
+  - `officerView($uid, $mid)`: status, source, dates, `ConsoleUrl`, `CanVerify`
 
 ### 7. WaiverNotice (`class.WaiverNotice.php`, pure, mirrors DuesNotice)
 
@@ -391,7 +391,6 @@ The precise public API is in the plan, under Package 1. Behaviour:
 |---|---|---|---|---|
 | `none` | no active or pending row; mode `none`/`manual` | info | `No waiver on file at your park.` (today's copy) | none |
 | `none` | no active or pending row; mode `link`/`smartwaiver` | warning | `No waiver on file. Your kingdom asks every player to sign its waiver.` | `Sign your waiver` |
-| `pending` | a pending row | info | `Waiver submitted — awaiting officer verification.` | none |
 | `expiring` | active, 0 ≤ days ≤ `warn_days` | warning | `Your waiver expires today.` / `…tomorrow (Mon j).` / `…in N days (Mon j).` | `Renew now` |
 | `expired` | past `expires_on`, or state `expired` | danger | `Your waiver expired yesterday (Mon j).` / `…N days ago (Mon j).` / `Your waiver has expired.` (no date, or a date not yet past, e.g. after a bulk expire) | `Sign again` |
 
@@ -418,12 +417,10 @@ The precise public API is in the plan, under Package 1. Behaviour:
 | `Waiver/sign` (GET) | `controller.Waiver.php::sign` | logged-in player, or a session waiver token | Resolve the player (session token first, else `session->user_id`). Call `beginSigning`. Render `Waiver_sign.tpl`: "Signing for {Persona}"; the kingdom's instructions; a privacy line; an **Open waiver** button (new tab, the provider URL); **I've signed — check now** (POST `Waiver/check`; auto-polls every 10 s for 10 minutes on provider modes); and for link mode **I've submitted my waiver** (POST `Waiver/attest`). `&first=1` adds "One more step" and **Skip for now** (→ profile). |
 | `Waiver/t/{token}` | `::t` | anyone | Move the token into `session->waiver_token` and redirect to `Waiver/sign` (the Recovery pattern; `no-store`, `no-referrer`). An invalid or expired token shows a friendly "ask for a new code" page. |
 | `Waiver/check` (POST, JSON) | `::check` | as sign | `checkPending` → `{status:0, state, expires_on}` |
-| `Waiver/attest` (POST) | `::attest` | as sign | `attest` → redirect to `Waiver/sign` with the new state shown |
 | `Waiver/done` | `::done` | as sign | Optional return landing (officers can set it as the SmartWaiver template's redirect, and `{return_url}` points here): runs `checkPending` and shows status. |
 | `Waiver/start/{park\|kingdom}/{id}` | `::start` | anyone | Static QR landing. Logged in → `Waiver/sign`. Not logged in → a page with **Log in** (`Login/login/Waiver/sign`) and "New player? Ask a park officer for a registration link." |
 | `Waiver/webhook/{mode}/{kingdomId}/{token}` (POST) | `::webhook` | SmartWaiver | `handleWebhook`; always 200 `ok`, `text/plain`. |
-| `WaiverAjax/kingdom/{kid}/{config\|saveconfig\|test\|rotatewebhook\|pending\|roster}` | `controller.WaiverAjax.php::kingdom` | kingdom EDIT | JSON as specified in the plan, Package 4 |
-| `WaiverAjax/waiver/{waiverId}/{approve\|reject}` (POST) | `::waiver` | kingdom EDIT or park EDIT | JSON `{status:0}` / `{status:3,error}` |
+| `WaiverAjax/kingdom/{kid}/{config\|saveconfig\|test\|rotatewebhook\|roster}` | `controller.WaiverAjax.php::kingdom` | kingdom EDIT | JSON as specified in the plan, Package 4 |
 | `QR/waiver/{player\|park\|kingdom}/{id}` | `controller.QR.php::waiver` (edit) | player: self or park EDIT; park and kingdom: anyone | `{status:0, data:base64png, url, expires_at}`. Player QRs encode `Waiver/t/{token}`; static ones encode `Waiver/start/…`. |
 
 ### 9. UI changes
@@ -436,8 +433,7 @@ The precise public API is in the plan, under Package 1. Behaviour:
   - the webhook URL with **Copy** and **Rotate**
   - last sync and last error
   - for link mode, a URL preview
-  - a **Pending verification** table (approve/reject)
-  - a **Waiver status** roster (pending, expiring, expired; park filter; a link to `Reports/unwaivered`)
+  - a **Waiver status** roster (expiring, expired; park filter; a link to `Reports/unwaivered`)
   - a printable kingdom QR
 
   The Reset Waivers row in Operations becomes **Expire Waivers…** (§14).

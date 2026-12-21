@@ -2,7 +2,7 @@
 
 /**
  * Digital waivers: one signed waiver as a provider reports it, normalised.
- * Built with named arguments; read-only.
+ * Built with named arguments; read-only. One waiver per player: no minor/guardian fields.
  */
 final class SignedWaiver
 {
@@ -14,10 +14,7 @@ final class SignedWaiver
         public readonly ?string $providerExpiresOn = null,  // 'Y-m-d'
         public readonly bool    $providerExpired = false,
         public readonly bool    $verified = true,
-        public readonly bool    $isMinor = false,
-        public readonly bool    $minorExpired = false,
         public readonly string  $signerName = '',
-        public readonly ?string $guardianName = null,
     ) {
     }
 }

@@ -255,7 +255,7 @@
 
     // ══ Kingdom config panel ═════════════════════════════════
     var st = { config: null, modes: [], loaded: false, vals: {}, templates: [], renderedMode: '' };
-    var roster = { filter: 'pending', loaded: false };
+    var roster = { filter: 'expiring', loaded: false };
 
     function modeDef(id) {
         for (var i = 0; i < st.modes.length; i++) if (st.modes[i].Id === id) return st.modes[i];
@@ -418,7 +418,7 @@
         }
         $('wv-expire-days').disabled = $('wv-expire-never-opt').checked;
         $('wv-warn-days').value = c.WarnDays;
-        $('wv-park-move').value = c.ParkMovePolicy;
+        $('wv-park-move').checked = c.ParkMovePolicy === 'clear';
         $('wv-instructions').value = c.Instructions || '';
     }
 
@@ -450,7 +450,7 @@
             st.modes = r.modes || [];
             applyConfig(r.config);
             renderCounts(r.counts);
-            if (r.config.Mode !== 'none') { loadPending(); loadRoster(); }
+            if (r.config.Mode !== 'none') { loadRoster(); }
         });
     }
 
@@ -459,7 +459,7 @@
         var m = curMode(), v = st.vals[m] || {}, d = { Mode: m, Settings: {} };
         d.ExpireDays = $('wv-expire-never-opt').checked ? '' : $('wv-expire-days').value;
         d.WarnDays = $('wv-warn-days').value;
-        d.ParkMovePolicy = $('wv-park-move').value;
+        d.ParkMovePolicy = $('wv-park-move').checked ? 'clear' : 'keep';
         d.Instructions = $('wv-instructions').value;
         Object.keys(v).forEach(function (k) {
             var val = v[k];
@@ -486,7 +486,7 @@
                 }
                 feedback('wv-feedback', msg, true);
                 show($('wv-test-result'), false);
-                if (r.config.Mode !== 'none') { loadPending(); loadRoster(); }
+                if (r.config.Mode !== 'none') { loadRoster(); }
             });
         };
         if ((was === 'link' || was === 'smartwaiver') && d.Mode === 'none') {
@@ -533,50 +533,7 @@
         }, 'Rotate webhook');
     }
 
-    function refreshAll() { loadPending(); loadRoster(); request('GET', WAIVER_AJAX + 'config').then(function (r) { if (r && r.status === 0) renderCounts(r.counts); }); }
-
-    function loadPending() {
-        request('GET', WAIVER_AJAX + 'pending').then(function (r) {
-            var tb = $('wv-pending-tbody');
-            clear(tb);
-            if (!r || r.status !== 0) { return; }
-            var rows = r.rows || [];
-            show($('wv-pending-empty'), rows.length === 0);
-            rows.forEach(function (w) {
-                var actions = el('td');
-                var approve = el('button', { type: 'button', class: 'wv-mini-btn wv-approve', text: 'Approve' });
-                var reject = el('button', { type: 'button', class: 'wv-mini-btn wv-reject', text: 'Reject' });
-                actions.appendChild(approve);
-                actions.appendChild(reject);
-                var reasonRow = null;
-                approve.addEventListener('click', function () {
-                    approve.disabled = true;
-                    request('POST', cfg.uir + 'WaiverAjax/waiver/' + w.WaiverId + '/approve', {}).then(function (x) {
-                        if (x && x.status === 0) refreshAll();
-                        else { approve.disabled = false; feedback('wv-feedback', (x && x.error) || 'Could not approve.', false); }
-                    });
-                });
-                reject.addEventListener('click', function () {
-                    if (reasonRow) return;
-                    var inp = el('input', { type: 'text', maxlength: '200', placeholder: 'Reason (optional)', 'aria-label': 'Reject reason' });
-                    var send = el('button', { type: 'button', class: 'wv-mini-btn wv-reject', text: 'Send' });
-                    reasonRow = el('div', { class: 'wv-reject-row' }, [inp, send]);
-                    actions.appendChild(reasonRow);
-                    inp.focus();
-                    send.addEventListener('click', function () {
-                        send.disabled = true;
-                        request('POST', cfg.uir + 'WaiverAjax/waiver/' + w.WaiverId + '/reject', { Reason: inp.value }).then(function (x) {
-                            if (x && x.status === 0) refreshAll();
-                            else { send.disabled = false; feedback('wv-feedback', (x && x.error) || 'Could not reject.', false); }
-                        });
-                    });
-                });
-                var who = el('a', { href: cfg.uir + 'Player/profile/' + w.MundaneId, text: w.Persona });
-                tb.appendChild(el('tr', {}, [el('td', {}, [who]), el('td', { text: w.ParkName }), el('td', { text: w.Source }),
-                    el('td', { text: fmtDate(w.CreatedAt) }), actions]));
-            });
-        });
-    }
+    function refreshAll() { loadRoster(); request('GET', WAIVER_AJAX + 'config').then(function (r) { if (r && r.status === 0) renderCounts(r.counts); }); }
 
     function loadRoster() {
         roster.loaded = true;

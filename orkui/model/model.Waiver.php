@@ -85,21 +85,6 @@ class Model_Waiver extends Model
         return Waiver::checkPending($mid);
     }
 
-    public function attest(int $mid, int $actorUid, string $via): array
-    {
-        return Waiver::attest($mid, $actorUid, $via);
-    }
-
-    public function approve(int $uid, int $wid): array
-    {
-        return Waiver::approve($uid, $wid);
-    }
-
-    public function reject(int $uid, int $wid, string $reason): array
-    {
-        return Waiver::reject($uid, $wid, $reason);
-    }
-
     public function handle_webhook(string $mode, int $kid, string $token, string $raw, array $post): array
     {
         return Waiver::handleWebhook($mode, $kid, $token, $raw, $post);
@@ -123,11 +108,6 @@ class Model_Waiver extends Model
     }
 
     // ---- Officer lists ---------------------------------------------------
-
-    public function pending_for_kingdom(int $uid, int $kid): array
-    {
-        return Waiver::pendingForKingdom($uid, $kid);
-    }
 
     public function roster(int $uid, int $kid, string $filter, int $parkId = 0): array
     {

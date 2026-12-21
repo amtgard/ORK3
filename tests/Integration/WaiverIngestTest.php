@@ -65,10 +65,10 @@ final class WaiverIngestTest extends TestCase
         $this->assertSame(0, $r['Status'], (string) ($r['Error'] ?? ''));
     }
 
-    private function configureLink(string $confirm = 'officer'): void
+    private function configureLink(): void
     {
         $r = Waiver::saveConfig($this->officer['mundane_id'], $this->kid, [
-            'Mode' => 'link', 'ExpireDays' => 365, 'Settings' => ['url_template' => 'https://forms.example.test/x?id={mundane_id}', 'confirm' => $confirm],
+            'Mode' => 'link', 'ExpireDays' => 365, 'Settings' => ['url_template' => 'https://forms.example.test/x?id={mundane_id}'],
         ]);
         $this->assertSame(0, $r['Status'], (string) ($r['Error'] ?? ''));
     }
@@ -100,10 +100,7 @@ final class WaiverIngestTest extends TestCase
             providerExpiresOn: $o['pexp'] ?? null,
             providerExpired: $o['pexpired'] ?? false,
             verified: $o['verified'] ?? true,
-            isMinor: $o['minor'] ?? false,
-            minorExpired: $o['minorExpired'] ?? false,
             signerName: 'Test Signer',
-            guardianName: $o['guardian'] ?? null,
         );
     }
 
@@ -183,7 +180,7 @@ final class WaiverIngestTest extends TestCase
         $this->configureSmartWaiver();
         $ref = $this->reference($this->player['mundane_id']);
         $signed = date('Y-m-d H:i:s');
-        $res = Waiver::ingest($this->kid, $this->sw($ref, ['id' => 'WID1', 'signed' => $signed, 'guardian' => 'Parent Person', 'minor' => true]), 'webhook');
+        $res = Waiver::ingest($this->kid, $this->sw($ref, ['id' => 'WID1', 'signed' => $signed]), 'webhook');
         $this->assertSame('created', $res['Result']);
         $rows = $this->fx->waiverRows($this->player['mundane_id']);
         $this->assertCount(1, $rows);
@@ -194,8 +191,8 @@ final class WaiverIngestTest extends TestCase
         $this->assertSame('WID1', $row['provider_waiver_id']);
         $this->assertSame($ref, $row['reference']);
         $this->assertSame($this->days(365), $row['expires_on']);
-        $this->assertSame('Parent Person', $row['guardian_name']);
-        $this->assertSame(1, (int) $row['is_minor']);
+        $this->assertNull($row['guardian_name']);
+        $this->assertSame(0, (int) $row['is_minor']);
         $this->assertSame($res['WaiverId'], (int) $row['waiver_id']);
         $this->assertSame(1, $this->fx->flag($this->player['mundane_id']));
         $this->assertSame((int) $row['waiver_id'], (int) $this->pdo->query('SELECT completed_waiver_id FROM ' . DB_PREFIX . 'waiver_intent')->fetchColumn());
@@ -288,17 +285,18 @@ final class WaiverIngestTest extends TestCase
         $this->assertSame('created', Waiver::ingest($this->kid, $this->sw($ref, ['verified' => false]), 'webhook')['Result']);
     }
 
-    public function testMinorExpiredStoredExpired(): void
+    public function testMinorFlagsDoNotExpireTheWaiver(): void
     {
+        // One waiver per player: a provider's minor flags are not even carried into SignedWaiver, so the row is a normal active one.
         $this->configureSmartWaiver();
         $ref = $this->reference($this->player['mundane_id']);
-        $r = Waiver::ingest($this->kid, $this->sw($ref, ['minor' => true, 'minorExpired' => true]), 'webhook');
+        $r = Waiver::ingest($this->kid, $this->sw($ref, []), 'webhook');
         $this->assertSame('created', $r['Result']);
         $row = $this->fx->waiverRows($this->player['mundane_id'])[0];
-        $this->assertSame('expired', $row['status']);
-        $this->assertSame('minor_expired', $row['status_reason']);
-        $this->assertSame(0, $this->fx->flag($this->player['mundane_id']));
-        $this->assertSame('expired', Waiver::statusFor($this->player['mundane_id'])['State']);
+        $this->assertSame('active', $row['status']);
+        $this->assertNull($row['status_reason']);
+        $this->assertSame(1, $this->fx->flag($this->player['mundane_id']));
+        $this->assertSame('active', Waiver::statusFor($this->player['mundane_id'])['State']);
     }
 
     public function testProviderExpiryCapsOrkExpiry(): void
@@ -392,72 +390,21 @@ final class WaiverIngestTest extends TestCase
         $this->assertSame(0, $r['Ingested']);
     }
 
-    public function testAttestOfficerPendingThenApprove(): void
+    public function testLinkModeNeverRecordsAWaiver(): void
     {
-        $this->configureLink('officer');
-        $r = Waiver::attest($this->player['mundane_id'], $this->player['mundane_id'], 'profile');
+        $this->configureLink();
+        $mid = $this->player['mundane_id'];
+        $this->assertFalse(method_exists(Waiver::class, 'attest'));
+        $this->assertFalse(method_exists(Waiver::class, 'approve'));
+        $r = Waiver::beginSigning($mid, 'profile');
         $this->assertSame(0, $r['Status']);
-        $this->assertSame('pending', $r['State']);
-        $this->assertSame(0, $this->fx->flag($this->player['mundane_id']));
-        $again = Waiver::attest($this->player['mundane_id'], $this->player['mundane_id'], 'profile');
-        $this->assertSame($r['WaiverId'], $again['WaiverId']);
-        $this->assertCount(1, $this->fx->waiverRows($this->player['mundane_id']));
-        $this->assertSame('pending', Waiver::statusFor($this->player['mundane_id'])['State']);
-        $this->assertSame('Waiver submitted — awaiting officer verification.', Waiver::noticeFor(Waiver::statusFor($this->player['mundane_id']))['Message']);
-        $pending = Waiver::pendingForKingdom($this->officer['mundane_id'], $this->kid);
-        $this->assertSame(0, $pending['Status']);
-        $this->assertSame($r['WaiverId'], $pending['Rows'][0]['WaiverId']);
-        $this->assertSame(['Pending' => 1, 'Expiring' => 0, 'Expired' => 0], Waiver::counts($this->kid));
-
-        $a = Waiver::approve($this->officer['mundane_id'], $r['WaiverId']);
-        $this->assertSame(0, $a['Status']);
-        $row = $this->fx->waiverRows($this->player['mundane_id'])[0];
-        $this->assertSame('active', $row['status']);
-        $this->assertSame($this->officer['mundane_id'], (int) $row['verified_by']);
-        $this->assertNotNull($row['verified_at']);
-        $this->assertSame($row['created_at'], $row['signed_at']);
-        $this->assertSame($this->days(365), $row['expires_on']);
-        $this->assertSame(1, $this->fx->flag($this->player['mundane_id']));
-        $this->assertSame(1, Waiver::approve($this->officer['mundane_id'], $r['WaiverId'])['Status'], 'not pending any more');
-    }
-
-    public function testAttestSelfAttestActive(): void
-    {
-        $this->configureLink('self_attest');
-        $r = Waiver::attest($this->player['mundane_id'], $this->player['mundane_id'], 'qr_static');
-        $this->assertSame(0, $r['Status']);
-        $this->assertSame('active', $r['State']);
-        $row = $this->fx->waiverRows($this->player['mundane_id'])[0];
-        $this->assertSame('self_attest', $row['confirm_method']);
-        $this->assertSame('link', $row['source']);
-        $this->assertSame($this->days(365), $row['expires_on']);
-        $this->assertSame(1, $this->fx->flag($this->player['mundane_id']));
-    }
-
-    public function testAttestRefusedOutsideLinkMode(): void
-    {
-        $this->configureSmartWaiver();
-        $this->assertSame(1, Waiver::attest($this->player['mundane_id'], $this->player['mundane_id'], 'profile')['Status']);
-    }
-
-    public function testRejectByUnrelatedOfficerRefused(): void
-    {
-        $this->configureLink('officer');
-        $w = Waiver::attest($this->player['mundane_id'], $this->player['mundane_id'], 'profile')['WaiverId'];
-        $otherK = $this->fx->createKingdom('rival');
-        $stranger = $this->fx->createKingdomOfficer($otherK, 'stranger');
-        $this->assertSame(3, Waiver::reject($stranger['mundane_id'], $w, 'nope')['Status']);
-        $this->assertSame(3, Waiver::approve($stranger['mundane_id'], $w)['Status']);
-        $this->assertSame('pending', $this->fx->waiverRows($this->player['mundane_id'])[0]['status']);
-
-        $parkOfficer = $this->fx->createParkOfficer($this->park, 'localpo');
-        $r = Waiver::reject($parkOfficer['mundane_id'], $w, str_repeat('r', 80));
-        $this->assertSame(0, $r['Status']);
-        $row = $this->fx->waiverRows($this->player['mundane_id'])[0];
-        $this->assertSame('rejected', $row['status']);
-        $this->assertSame(40, strlen($row['status_reason']));
-        $this->assertSame(0, $this->fx->flag($this->player['mundane_id']));
-        $this->assertSame('none', Waiver::statusFor($this->player['mundane_id'])['State']);
+        $this->assertSame('redirect', $r['Kind']);
+        $this->assertSame('link', $r['ConfirmKind']);
+        $this->assertNotSame('', (string) $r['Url']);
+        $this->assertSame([], $this->fx->waiverRows($mid), 'clicking out records nothing');
+        $this->assertSame(0, $this->fx->flag($mid));
+        $this->assertSame('none', Waiver::statusFor($mid)['State']);
+        $this->assertSame(0, Waiver::checkPending($mid)['Ingested']);
     }
 
     public function testIssueAndVerifySignToken(): void

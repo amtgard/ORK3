@@ -15,7 +15,7 @@ final class WaiverAjaxRoutesTest extends TestCase
     public function testActionsTakeNoRequiredParameters(): void
     {
         require_once dirname(__DIR__, 2) . '/orkui/controller/controller.WaiverAjax.php';
-        foreach (['kingdom', 'waiver'] as $m) {
+        foreach (['kingdom'] as $m) {
             $this->assertSame(0, (new ReflectionMethod('Controller_WaiverAjax', $m))->getNumberOfRequiredParameters(), $m);
         }
     }
@@ -23,7 +23,7 @@ final class WaiverAjaxRoutesTest extends TestCase
     public function testEveryActionIsHandled(): void
     {
         $src = self::src('orkui/controller/controller.WaiverAjax.php');
-        foreach (['config', 'saveconfig', 'test', 'rotatewebhook', 'preview', 'pending', 'roster', 'approve', 'reject'] as $a) {
+        foreach (['config', 'saveconfig', 'test', 'rotatewebhook', 'preview', 'roster'] as $a) {
             $this->assertStringContainsString("\$action === '$a'", $src, $a);
         }
     }
@@ -32,9 +32,18 @@ final class WaiverAjaxRoutesTest extends TestCase
     {
         $src = self::src('orkui/controller/controller.WaiverAjax.php');
         $this->assertStringContainsString("\$_SERVER['REQUEST_METHOD'] ?? '') !== 'POST'", $src);
-        foreach (['saveconfig', 'test', 'rotatewebhook', 'preview', 'approve', 'reject'] as $a) {
+        foreach (['saveconfig', 'test', 'rotatewebhook', 'preview'] as $a) {
             $this->assertMatchesRegularExpression("/action === '$a'\\) \\{\\s+\\\$this->postOnly\\(\\);/", $src, $a);
         }
+    }
+
+    public function testNoApprovalQueueOrAttestRoutes(): void
+    {
+        $src = self::src('orkui/controller/controller.WaiverAjax.php');
+        foreach (["'pending'", "'approve'", "'reject'"] as $gone) {
+            $this->assertStringNotContainsString("\$action === $gone", $src, $gone);
+        }
+        $this->assertStringNotContainsString('function attest', self::src('orkui/controller/controller.Waiver.php'));
     }
 
     public function testConfigReplyNeverReadsSecrets(): void

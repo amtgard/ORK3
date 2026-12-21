@@ -177,9 +177,19 @@ final class WaiverLegacySyncTest extends TestCase
         $this->assertSame(1, $this->active($p['mundane_id']));
     }
 
-    public function testMovePlayerSameKingdomClearsWithoutConfigRow(): void
+    public function testMovePlayerSameKingdomKeepsWithoutConfigRow(): void
     {
         $p = $this->fx->createPlayer($this->park, 'g', 0);
+        $this->setWaiver($p['mundane_id'], 1);
+        $this->assertSame(0, $this->move($p['mundane_id'], $this->park2)['Status']);
+        $this->assertSame(1, $this->fx->flag($p['mundane_id']));
+        $this->assertSame(1, $this->active($p['mundane_id']));
+    }
+
+    public function testMovePlayerSameKingdomClearsWhenPolicyIsClear(): void
+    {
+        $this->cfg('manual', 'clear');
+        $p = $this->fx->createPlayer($this->park, 'g2', 0);
         $this->setWaiver($p['mundane_id'], 1);
         $this->assertSame(0, $this->move($p['mundane_id'], $this->park2)['Status']);
         $this->assertSame(0, $this->fx->flag($p['mundane_id']));

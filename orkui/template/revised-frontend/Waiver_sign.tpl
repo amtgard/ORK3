@@ -5,8 +5,6 @@
 	$StatusMode = !empty($StatusMode);
 	$ProfileUrl = $ProfileUrl ?? UIR;
 	$CheckUrl   = $CheckUrl   ?? '';
-	$AttestUrl  = $AttestUrl  ?? '';
-	$AttestCsrf = $AttestCsrf ?? '';
 	$Flash      = $Flash      ?? '';
 
 	$_h = static function ($s) { return htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8'); };
@@ -100,13 +98,6 @@ html[data-theme="dark"] .wvs-bad i { color: #fc8181; }
 				<h3>Waiver received</h3>
 				<p><?= $_expiresOn ? 'Valid until ' . $_h($_fmtDate($_expiresOn)) . '.' : 'Your waiver does not expire.' ?></p>
 			</div>
-		<?php elseif ($_state === 'pending'): ?>
-			<div class="wvs-result wvs-warn">
-				<i class="fas fa-hourglass-half"></i>
-				<h3>Waiting for confirmation</h3>
-				<p>Your waiver has not been confirmed yet. It can take a minute to arrive.</p>
-			</div>
-			<div class="wvs-live" id="wvs-live" aria-live="polite"></div>
 		<?php elseif ($_state === 'expired'): ?>
 			<div class="wvs-result wvs-bad">
 				<i class="fas fa-exclamation-circle"></i>
@@ -119,6 +110,7 @@ html[data-theme="dark"] .wvs-bad i { color: #fc8181; }
 				<h3>No waiver on file yet</h3>
 				<p>We haven't received your waiver. If you just signed, give it a minute and refresh.</p>
 			</div>
+			<div class="wvs-live" id="wvs-live" aria-live="polite"></div>
 		<?php endif; ?>
 		<?php if ($_state !== 'active'): ?>
 			<a class="wvs-btn wvs-btn-alt" href="<?= $_h(UIR . 'Waiver/sign') ?>">Sign your waiver</a>
@@ -152,26 +144,23 @@ html[data-theme="dark"] .wvs-bad i { color: #fc8181; }
 				<h3>You have a waiver on file</h3>
 				<p><?= $_expiresOn ? 'Valid until ' . $_h($_fmtDate($_expiresOn)) . '.' : 'It does not expire.' ?> You can sign a new one below if you need to renew.</p>
 			</div>
-		<?php elseif ($_state === 'pending'): ?>
-			<div class="wvs-note">Your waiver has been submitted and is waiting for an officer to verify it.</div>
+		<?php endif; ?>
+		<?php if ($_confirm === 'link'): ?>
+			<div class="wvs-note">This form is completed outside the ORK. Submitting it does not by itself put a waiver on file &mdash; your kingdom's officers record it separately.</div>
 		<?php endif; ?>
 		<?php if (trim((string)($Sign['Instructions'] ?? '')) !== ''): ?>
 			<div class="wvs-instructions"><?= nl2br($_h($Sign['Instructions'])) ?></div>
 		<?php endif; ?>
+		<?php if ($_confirm !== 'link'): ?>
 		<p class="wvs-privacy">
 			Your legal name will be sent to <?= $_h($_kingdom) ?>'s waiver provider (<?= $_h($Sign['ProviderLabel'] ?? '') ?>)<?= !empty($Sign['SendsEmail']) ? ' and your email' : '' ?>.
 		</p>
-		<a class="wvs-btn wvs-btn-alt" id="wvs-open" href="<?= $_h($Sign['Url'] ?? '') ?>" target="_blank" rel="noopener noreferrer"><i class="fas fa-external-link-alt" style="margin-right:6px"></i>Open waiver</a>
+		<?php endif; ?>
+		<a class="wvs-btn wvs-btn-alt" id="wvs-open" href="<?= $_h($Sign['Url'] ?? '') ?>" target="_blank" rel="noopener noreferrer"><i class="fas fa-external-link-alt" style="margin-right:6px"></i><?= $_confirm === 'link' ? 'Open the form' : 'Open waiver' ?></a>
 
 		<?php if ($_confirm === 'provider' && $CheckUrl !== ''): ?>
 			<button type="button" class="wvs-btn" id="wvs-check">I've signed — check now</button>
 			<div class="wvs-live" id="wvs-live" aria-live="polite"></div>
-		<?php elseif ($_confirm === 'attest' && $AttestUrl !== ''): ?>
-			<form method="POST" action="<?= $_h($AttestUrl) ?>">
-				<input type="hidden" name="csrf" value="<?= $_h($AttestCsrf) ?>">
-				<?php if ($First): ?><input type="hidden" name="first" value="1"><?php endif; ?>
-				<button type="submit" class="wvs-btn">I've submitted my waiver</button>
-			</form>
 		<?php endif; ?>
 
 		<a class="wvs-btn wvs-btn-ghost" href="<?= $_h($ProfileUrl) ?>"><?= $First ? 'Skip for now' : 'Back to my profile' ?></a>
@@ -179,7 +168,7 @@ html[data-theme="dark"] .wvs-bad i { color: #fc8181; }
 	</div>
 </div>
 
-<?php if ($CheckUrl !== '' && (($_kind === 'redirect' && $_confirm === 'provider') || ($StatusMode && $_state === 'pending'))): ?>
+<?php if ($CheckUrl !== '' && (($_kind === 'redirect' && $_confirm === 'provider') || ($StatusMode && $_state === 'none'))): ?>
 <script>
 (function () {
 	var checkUrl = <?= json_encode($CheckUrl) ?>;

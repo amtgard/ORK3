@@ -29,13 +29,9 @@
 				<label for="wv-warn-days">Warn players this many days before expiry</label>
 				<input type="number" id="wv-warn-days" min="0" max="365" value="30">
 			</div>
-			<div class="kn-admin-field">
-				<label for="wv-park-move">When a player moves parks</label>
-				<select id="wv-park-move">
-					<option value="clear">Waiver is cleared (must sign again)</option>
-					<option value="keep">Waiver is kept</option>
-				</select>
-			</div>
+		</div>
+		<div class="kn-admin-field">
+			<label class="wv-inline"><input type="checkbox" id="wv-park-move"> Require a new waiver when a player changes parks within the kingdom</label>
 		</div>
 		<div class="kn-admin-field">
 			<label for="wv-instructions">Instructions shown to players (optional)</label>
@@ -59,16 +55,9 @@
 		<div id="wv-test-result" class="wv-note" style="display:none"></div>
 
 		<div id="wv-roster-section" style="display:none">
-			<h4 class="wv-h">Waiting for verification</h4>
-			<div class="kn-admin-table-wrap"><table class="kn-admin-table"><thead><tr>
-				<th>Player</th><th>Park</th><th>Signed via</th><th>Submitted</th><th></th>
-			</tr></thead><tbody id="wv-pending-tbody"></tbody></table></div>
-			<div id="wv-pending-empty" class="wv-help" style="display:none">Nothing is waiting for verification.</div>
-
 			<h4 class="wv-h">Roster</h4>
 			<div class="wv-pills" id="wv-roster-pills">
-				<button type="button" class="wv-pill wv-pill-on" data-filter="pending">Pending <span class="wv-count" data-count="Pending"></span></button>
-				<button type="button" class="wv-pill" data-filter="expiring">Expiring soon <span class="wv-count" data-count="Expiring"></span></button>
+				<button type="button" class="wv-pill wv-pill-on" data-filter="expiring">Expiring soon <span class="wv-count" data-count="Expiring"></span></button>
 				<button type="button" class="wv-pill" data-filter="expired">Expired / none <span class="wv-count" data-count="Expired"></span></button>
 				<select id="wv-roster-park" aria-label="Park"><option value="0">All parks</option></select>
 			</div>

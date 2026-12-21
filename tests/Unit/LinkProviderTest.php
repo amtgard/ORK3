@@ -64,7 +64,7 @@ final class LinkProviderTest extends TestCase
         $errs = $p->validateSettings(['url_template' => 'https://f.test/?a={foo}&b={persona}'], []);
         $this->assertCount(1, $errs);
         $this->assertStringContainsString('{foo}', $errs[0]);
-        $this->assertSame([], $p->validateSettings(['url_template' => 'https://f.test/?b={persona}', 'confirm' => 'self_attest'], []));
+        $this->assertSame([], $p->validateSettings(['url_template' => 'https://f.test/?b={persona}'], []));
     }
 
     public function testNonHttpUrlIsRefused(): void
@@ -74,17 +74,16 @@ final class LinkProviderTest extends TestCase
             $this->assertNotSame([], $p->validateSettings(['url_template' => $bad], []), $bad);
         }
         $this->assertNotSame([], $p->validateSettings(['url_template' => 'https://x.test/' . str_repeat('a', 1000)], []));
-        $this->assertNotSame([], $p->validateSettings(['url_template' => 'https://x.test/', 'confirm' => 'bogus'], []));
         $this->expectException(RuntimeException::class);
         $p->beginSigning(['url_template' => 'javascript:alert(1)'], [], $this->signer(), $this->intent());
     }
 
-    public function testBeginSigningIsAttest(): void
+    public function testBeginSigningRedirectsOnly(): void
     {
         $r = (new LinkProvider())->beginSigning(['url_template' => 'http://f.test/?id={mundane_id}'], [], $this->signer(), $this->intent());
         $this->assertSame('http://f.test/?id=42', $r['Url']);
         $this->assertNull($r['ExpiresAt']);
-        $this->assertSame('attest', $r['ConfirmKind']);
+        $this->assertSame('link', $r['ConfirmKind']);
     }
 
     public function testNoPull(): void
@@ -103,7 +102,7 @@ final class LinkProviderTest extends TestCase
     {
         $p = new LinkProvider();
         $keys = array_column($p->settingsSchema(), 'Key');
-        $this->assertSame(['url_template', 'confirm'], $keys);
+        $this->assertSame(['url_template'], $keys);
         $this->assertTrue($p->testConnection(['url_template' => 'https://f.test/'], [], [])['Ok']);
         $this->assertFalse($p->testConnection(['url_template' => ''], [], [])['Ok']);
     }

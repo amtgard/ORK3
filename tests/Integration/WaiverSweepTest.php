@@ -257,7 +257,6 @@ final class WaiverSweepTest extends TestCase
         $this->assertSame([], Waiver::roster($uid, $this->kid, 'expired', $this->park + 99999)['Rows']);
         $this->assertSame(1, Waiver::roster($uid, $this->kid, 'bogus')['Status']);
         $this->assertSame(3, Waiver::roster($far['mundane_id'], $this->kid, 'expired')['Status']);
-        $this->assertSame(3, Waiver::pendingForKingdom($far['mundane_id'], $this->kid)['Status']);
-        $this->assertSame(['Pending' => 0, 'Expiring' => 1, 'Expired' => 1], Waiver::counts($this->kid));
+        $this->assertSame(['Expiring' => 1, 'Expired' => 1], Waiver::counts($this->kid));
     }
 }

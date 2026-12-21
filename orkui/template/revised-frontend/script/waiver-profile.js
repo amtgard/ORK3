@@ -1,6 +1,5 @@
-/* Digital waivers on the player profile: waiver QR dialog and officer approve / reject.
- * Needs window.PnWaiver = {mid, qrUrl, approveUrl, rejectUrl} (Playernew_index.tpl) and the
- * pnConfirm dialog from revised.js. Every server string is written as text, never as HTML. */
+/* Digital waivers on the player profile: waiver QR dialog.
+ * Needs window.PnWaiver = {mid, qrUrl} (Playernew_index.tpl). Every server string is written as text, never as HTML. */
 (function () {
 	'use strict';
 	var cfg = window.PnWaiver;
@@ -8,24 +7,6 @@
 
 	function gid(id) { return document.getElementById(id); }
 	function show(id, on) { var e = gid(id); if (e) e.style.display = on ? '' : 'none'; }
-
-	function postJson(url, data) {
-		var body = new URLSearchParams();
-		Object.keys(data || {}).forEach(function (k) { body.append(k, data[k]); });
-		return fetch(url, {
-			method: 'POST',
-			credentials: 'same-origin',
-			headers: { 'X-Requested-With': 'XMLHttpRequest', 'Content-Type': 'application/x-www-form-urlencoded' },
-			body: body.toString()
-		}).then(function (r) { return r.json(); });
-	}
-
-	function showCardError(card, msg) {
-		var e = card && card.querySelector('.pn-wv-error');
-		if (!e) return;
-		e.textContent = msg || '';
-		e.style.display = msg ? '' : 'none';
-	}
 
 	/* ---- QR dialog ---- */
 	var qrGen = 0;
@@ -96,35 +77,6 @@
 		if (t.closest('#pn-wv-qr-close-btn, #pn-wv-qr-close')) { closeQr(); return; }
 		if (t.closest('#pn-wv-qr-print')) { printQr(); return; }
 		if (t.id === 'pn-wv-qr-overlay') { closeQr(); return; }
-
-		var act = t.closest('.pn-wv-approve, .pn-wv-reject');
-		if (!act) return;
-		var box = act.closest('.pn-wv-pending');
-		var card = act.closest('.pn-wv-card');
-		var id = box ? parseInt(box.getAttribute('data-waiver-id'), 10) : 0;
-		if (!id) return;
-		var approve = act.classList.contains('pn-wv-approve');
-		var reasonEl = box.querySelector('.pn-wv-reason');
-		showCardError(card, '');
-		window.pnConfirm({
-			title: approve ? 'Approve this waiver?' : 'Reject this waiver?',
-			message: approve ? 'The player will be marked as waivered.' : 'The player will need to sign again.',
-			confirmText: approve ? 'Approve' : 'Reject',
-			danger: !approve
-		}, function () {
-			var url = (approve ? cfg.approveUrl : cfg.rejectUrl).replace('{id}', String(id));
-			act.disabled = true;
-			postJson(url, approve ? {} : { Reason: reasonEl ? reasonEl.value : '' })
-				.then(function (r) {
-					if (r && r.status === 0) { window.location.reload(); return; }
-					act.disabled = false;
-					showCardError(card, (r && r.error) ? r.error : 'That did not work. Please try again.');
-				})
-				.catch(function () {
-					act.disabled = false;
-					showCardError(card, 'Could not reach the server. Please try again.');
-				});
-		});
 	});
 
 	document.addEventListener('keydown', function (e) {

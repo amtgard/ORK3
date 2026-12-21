@@ -33,7 +33,7 @@ interface WaiverProvider
      * @param array{MundaneId:int,KingdomId:int,ParkId:int,Persona:string,GivenName:string,Surname:string,
      *              Email:string,KingdomName:string,ParkName:string} $signer
      * @param array{IntentId:int,Nonce:string,Reference:string,ReturnUrl:string} $intent
-     * @return array{Url:string,ExpiresAt:?string,ConfirmKind:'provider'|'attest'}
+     * @return array{Url:string,ExpiresAt:?string,ConfirmKind:'provider'|'link'}
      */
     public function beginSigning(array $settings, array $secrets, array $signer, array $intent): array;
 

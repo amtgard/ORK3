@@ -9,7 +9,7 @@
 final class WaiverNotice
 {
     /**
-     * @param string      $state     statusFor()['State']: none|pending|active|expired
+     * @param string      $state     statusFor()['State']: none|active|expired
      * @param string|null $expiresOn Y-m-d, '' or null for no date
      * @param string      $mode      the kingdom's waiver mode
      * @param int         $warnDays  days before expiry the "expiring" notice shows
@@ -45,8 +45,6 @@ final class WaiverNotice
             case 'expired':
                 $days = ($delta !== null && $delta < 0) ? -$delta : 0;
                 return ['State' => 'expired', 'Days' => $days, 'Until' => $until, 'Level' => 'danger', 'Mode' => $mode];
-            case 'pending':
-                return ['State' => 'pending', 'Days' => 0, 'Until' => '', 'Level' => 'info', 'Mode' => $mode];
             case 'none':
                 $level = in_array($mode, ['none', 'manual'], true) ? 'info' : 'warning';
                 return ['State' => 'none', 'Days' => 0, 'Until' => '', 'Level' => $level, 'Mode' => $mode];
@@ -64,8 +62,6 @@ final class WaiverNotice
                 return in_array($notice['Mode'] ?? '', ['none', 'manual'], true)
                     ? 'No waiver on file at your park.'
                     : 'No waiver on file. Your kingdom asks every player to sign its waiver.';
-            case 'pending':
-                return 'Waiver submitted — awaiting officer verification.';
             case 'expiring':
                 if ($days === 0) {
                     return 'Your waiver expires today.';

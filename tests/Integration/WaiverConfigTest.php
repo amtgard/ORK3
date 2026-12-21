@@ -70,13 +70,26 @@ final class WaiverConfigTest extends TestCase
         $this->assertSame(3, Waiver::rotateWebhook($po['mundane_id'], $this->kid)['Status']);
     }
 
+    public function testParkMovePolicyDefaultsToKeepAndMapsFromCheckbox(): void
+    {
+        $r = Waiver::saveConfig($this->officer['mundane_id'], $this->kid, [
+            'Mode' => 'manual', 'ExpireDays' => 365, 'WarnDays' => 30,
+        ]);
+        $this->assertSame(0, $r['Status'], (string) ($r['Error'] ?? ''));
+        $this->assertSame('keep', Waiver::getConfig($this->kid)['ParkMovePolicy']);
+        $this->assertSame(0, $this->save(['ParkMovePolicy' => 'clear'])['Status']);
+        $this->assertSame('clear', Waiver::getConfig($this->kid)['ParkMovePolicy']);
+        $this->assertSame(0, $this->save(['ParkMovePolicy' => 'keep'])['Status']);
+        $this->assertSame('keep', Waiver::getConfig($this->kid)['ParkMovePolicy']);
+    }
+
     public function testDefaultsWhenNoRow(): void
     {
         $c = Waiver::getConfig($this->kid);
         $this->assertSame('none', $c['Mode']);
         $this->assertSame(365, $c['ExpireDays']);
         $this->assertSame(30, $c['WarnDays']);
-        $this->assertSame('clear', $c['ParkMovePolicy']);
+        $this->assertSame('keep', $c['ParkMovePolicy']);
         $this->assertFalse($c['HasRow']);
         $this->assertFalse($c['Ready']);
         $this->assertFalse($c['Inherited']);

@@ -50,9 +50,9 @@ final class WaiverNoticeTest extends TestCase
         $this->assertNull(WaiverNotice::classify('active', '2026-13-45', 'link', 30, self::TODAY));
     }
 
-    public function testPendingAndNone(): void
+    public function testNoneLevels(): void
     {
-        $this->assertSame('info', WaiverNotice::classify('pending', null, 'link', 30, self::TODAY)['Level']);
+        $this->assertNull(WaiverNotice::classify('pending', null, 'link', 30, self::TODAY));
         $this->assertSame('info', WaiverNotice::classify('none', null, 'none', 30, self::TODAY)['Level']);
         $this->assertSame('info', WaiverNotice::classify('none', null, 'manual', 30, self::TODAY)['Level']);
         $this->assertSame('warning', WaiverNotice::classify('none', null, 'link', 30, self::TODAY)['Level']);
@@ -66,7 +66,6 @@ final class WaiverNoticeTest extends TestCase
         $this->assertSame('No waiver on file at your park.', $c('none', null, 'none'));
         $this->assertSame('No waiver on file at your park.', $c('none', null, 'manual'));
         $this->assertSame('No waiver on file. Your kingdom asks every player to sign its waiver.', $c('none', null, 'smartwaiver'));
-        $this->assertSame('Waiver submitted — awaiting officer verification.', $c('pending', null));
         $this->assertSame('Your waiver expires today.', $c('active', '2026-12-21'));
         $this->assertSame('Your waiver expires tomorrow (Dec 22).', $c('active', '2026-12-22'));
         $this->assertSame('Your waiver expires in 5 days (Dec 26).', $c('active', '2026-12-26'));
@@ -81,12 +80,10 @@ final class WaiverNoticeTest extends TestCase
         $none = WaiverNotice::classify('none', null, 'link', 30, self::TODAY);
         $exp = WaiverNotice::classify('active', '2026-12-25', 'link', 30, self::TODAY);
         $old = WaiverNotice::classify('expired', null, 'link', 30, self::TODAY);
-        $pend = WaiverNotice::classify('pending', null, 'link', 30, self::TODAY);
         $this->assertSame('Sign your waiver', WaiverNotice::actionLabel($none, true));
         $this->assertSame('Renew now', WaiverNotice::actionLabel($exp, true));
         $this->assertSame('Sign again', WaiverNotice::actionLabel($old, true));
-        $this->assertNull(WaiverNotice::actionLabel($pend, true));
-        foreach ([$none, $exp, $old, $pend] as $n) {
+        foreach ([$none, $exp, $old] as $n) {
             $this->assertNull(WaiverNotice::actionLabel($n, false));
         }
     }
@@ -104,7 +101,6 @@ final class WaiverNoticeTest extends TestCase
     {
         $this->assertSame(0, WaiverNotice::stageFor(null));
         $this->assertSame(0, WaiverNotice::stageFor(WaiverNotice::classify('none', null, 'link', 30, self::TODAY)));
-        $this->assertSame(0, WaiverNotice::stageFor(WaiverNotice::classify('pending', null, 'link', 30, self::TODAY)));
         $this->assertSame(1, WaiverNotice::stageFor(WaiverNotice::classify('active', '2027-01-10', 'link', 30, self::TODAY)));
         $this->assertSame(1, WaiverNotice::stageFor(WaiverNotice::classify('active', '2026-12-29', 'link', 30, self::TODAY)));
         $this->assertSame(2, WaiverNotice::stageFor(WaiverNotice::classify('active', '2026-12-28', 'link', 30, self::TODAY)));
