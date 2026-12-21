@@ -446,6 +446,7 @@
         var DBL_MS = 300;
         var up = null;                   // {phase:'preparing'|'uploading'|'asking', ctrl, cancelled}: an upload or remove in progress
         var upMsg = null;                // {text, kind, retry}: the last upload problem, shown in the empty card
+        var past = null;                 // {phase:'loading'|'list'|'copying'|'error', sources, msg}: the "past event's map" list in the empty card
         var lastTry = null;              // {kind:'upload'|'remove', file, markers, replace}: what Retry repeats
 
         function $(id) { return doc.getElementById(id); }
@@ -1811,7 +1812,8 @@
                 else return;
             }
             if (cfg().canEdit === false) { host.hidden = true; return; }
-            var hadFocus = host.contains(doc.activeElement) && doc.activeElement.id === 'esm-upload-btn';
+            var focusId = host.contains(doc.activeElement) ? doc.activeElement.id : '';
+            var hadFocus = focusId === 'esm-upload-btn';
             host.hidden = false;
             host.textContent = '';
             host.appendChild(el('p', 'esm-empty-h', 'Add a site map'));
@@ -1821,6 +1823,15 @@
             b.disabled = !!up;
             b.addEventListener('click', function () { pickFile(function (f) { startUpload(f, false, b); }); });
             host.appendChild(b);
+            var pb = button('esm-btn esm-past-btn', "Use a past event's map");
+            pb.id = 'esm-past-btn';
+            pb.setAttribute('aria-expanded', past ? 'true' : 'false');
+            pb.setAttribute('aria-controls', 'esm-past-list');
+            pb.disabled = !!up || (past && past.phase === 'copying');
+            pb.addEventListener('click', function () { togglePast(pb); });
+            host.appendChild(doc.createTextNode(' '));
+            host.appendChild(pb);
+            if (past) host.appendChild(renderPast(pb));
             host.appendChild(el('p', 'esm-empty-hint', 'A wide picture with north at the top, and lettering large enough to read on a phone, works best.'));
             var st = el('p', 'esm-empty-status');
             st.setAttribute('role', 'status');
@@ -1836,6 +1847,124 @@
             }
             host.appendChild(st);
             if (hadFocus) b.focus({ preventScroll: true });
+            else if (focusId === 'esm-past-btn') pb.focus({ preventScroll: true });
+        }
+
+        // --- Start from a past event's map ---
+        var MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+        var DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+        // 'YYYY-MM-DD' (what the server sends) as 'Sat Oct 4, 2025'; anything else is left out rather than shown raw.
+        function pastDate(ymd) {
+            var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(ymd || ''));
+            if (!m) return '';
+            var d = new Date(+m[1], +m[2] - 1, +m[3]);
+            if (isNaN(d.getTime()) || d.getMonth() !== +m[2] - 1) return '';
+            return DAYS[d.getDay()] + ' ' + MONTHS[d.getMonth()] + ' ' + d.getDate() + ', ' + d.getFullYear();
+        }
+
+        function closePast(returnFocus) {
+            past = null;
+            renderEmpty();
+            if (returnFocus) { var t = $('esm-past-btn'); if (t) t.focus({ preventScroll: true }); }
+        }
+
+        function togglePast(trigger) {
+            if (past) { closePast(true); return; }
+            if (up) return;
+            past = { phase: 'loading', sources: [], msg: '' };
+            renderEmpty();
+            var mine = past;
+            post('sitemap_copy_sources').then(function (r) {
+                if (past !== mine) return;
+                if (+r.status === 0 && Array.isArray(r.sources)) { mine.sources = r.sources; mine.phase = 'list'; }
+                else { mine.phase = 'error'; mine.msg = pastFailure(r); }
+                renderEmpty();
+                focusPastList();
+            }, function (e) {
+                if (past !== mine) return;
+                mine.phase = 'error'; mine.msg = pastFailure(e);
+                renderEmpty();
+                focusPastList();
+            });
+        }
+
+        function pastFailure(r) {
+            if (r && +r.status === 5) return 'You have been signed out. Sign in again in another tab, then try again.';
+            if (r && +r.status === -1) return "Couldn't reach the server. Check your connection and try again.";
+            return r && r.error ? String(r.error) : "Couldn't load past events.";
+        }
+
+        function focusPastList() {
+            var first = doc.querySelector('#esm-past-list .esm-past-item');
+            if (first) first.focus({ preventScroll: true });
+        }
+
+        function renderPast(trigger) {
+            var box = el('div', 'esm-past');
+            box.id = 'esm-past-list';
+            box.setAttribute('role', 'group');
+            box.setAttribute('aria-label', "Past events with a site map");
+            box.addEventListener('keydown', function (e) {
+                if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); if (past && past.phase !== 'copying') closePast(true); return; }
+                if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+                var items = Array.prototype.slice.call(box.querySelectorAll('.esm-past-item'));
+                var at = items.indexOf(doc.activeElement);
+                if (at < 0 || !items.length) return;
+                e.preventDefault();
+                items[(at + (e.key === 'ArrowDown' ? 1 : items.length - 1)) % items.length].focus();
+            });
+            var st = el('p', 'esm-empty-status');
+            st.setAttribute('role', 'status');
+            box.appendChild(st);
+            if (past.phase === 'loading') { st.textContent = 'Loading past events…'; return box; }
+            if (past.phase === 'copying') {
+                st.textContent = 'Copying the map…';
+            } else if (past.msg) {
+                st.textContent = past.msg;
+                st.setAttribute('data-kind', 'error');
+            } else if (!past.sources.length) {
+                st.textContent = 'No past events with a site map yet.';
+            }
+            past.sources.forEach(function (s) {
+                var row = el('div', 'esm-past-row');
+                var date = pastDate(s.startDate);
+                var b = button('esm-btn esm-past-item', String(s.name || 'Event') + (date ? ' · ' + date : ''));
+                b.disabled = past.phase === 'copying';
+                b.addEventListener('click', function () { copyFrom(s); });
+                row.appendChild(b);
+                box.appendChild(row);
+            });
+            return box;
+        }
+
+        function copyFrom(src) {
+            if (!past || past.phase !== 'list' || up) return;
+            var mine = past;
+            mine.phase = 'copying';
+            renderEmpty();
+            post('sitemap_copy_from', toForm({ SourceDetailId: String(src.detailId) })).then(function (r) {
+                if (+r.status === 0 && r.siteMap && r.siteMap.map) {
+                    if (past === mine) past = null;
+                    return uploadDone(r.siteMap, false, false);        // the same path as an upload: Edit button, announce, then enter()
+                }
+                if (past !== mine) return null;
+                mine.phase = 'list';
+                mine.msg = pastFailure(r);
+                renderEmpty();
+                focusPastList();
+                return null;
+            }, function (e) {
+                // The server may have finished anyway: look before saying it failed.
+                return resync().then(function () {
+                    if (cfg().map) { if (past === mine) past = null; return landedAfterAll(false); }
+                    if (past !== mine) return null;
+                    mine.phase = 'list';
+                    mine.msg = pastFailure(e);
+                    renderEmpty();
+                    focusPastList();
+                    return null;
+                });
+            });
         }
 
         // --- Starting an upload or a replace ---

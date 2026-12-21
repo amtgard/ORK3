@@ -29,6 +29,16 @@ class Model_EventSiteMap extends Model
         return (new EventSiteMap())->RemovePoi($r);
     }
 
+    public function list_copy_sources(array $r): array
+    {
+        return (new EventSiteMap())->ListMapCopySources($r);
+    }
+
+    public function copy_map_from(array $r): array
+    {
+        return (new EventSiteMap())->CopyMapFrom($r);
+    }
+
     public function client_data(array $siteMap, bool $canEdit): array
     {
         return EventSiteMap::clientData($siteMap, $canEdit);

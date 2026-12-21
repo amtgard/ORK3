@@ -905,6 +905,107 @@ class EventSiteMap extends Ork3
     }
 
     /**
+     * Past occurrences whose map the caller may start this one from: the schedule copy
+     * sources (EventPlanning::ListScheduleCopySources, so the same scope and authority)
+     * that have a map. Request: Token, EventId, EventCalendarDetailId (the destination).
+     *
+     * @return array{Status: array|int, Sources?: list<array{EventId: int, EventCalendarDetailId: int, Name: string, StartDate: string, ItemCount: int, SameEvent: bool}>}
+     */
+    public function ListMapCopySources($request): array
+    {
+        [$error, , $eventId, $detailId] = $this->authorizeWrite((array) $request);
+        if ($error !== null) {
+            return $error;
+        }
+        $sources = $this->mapCopySources((string) $request['Token'], $eventId, $detailId);
+        if ($sources === null) {
+            return ProcessingError('The past events could not be listed.');
+        }
+
+        return ['Status' => Success(), 'Sources' => $sources];
+    }
+
+    /**
+     * Start this occurrence's map from another's: the picture and the markers, as new files
+     * with a new token. The source must be one ListMapCopySources offers this caller for this
+     * occurrence (computed here, never taken from the client). Request: Token, EventId,
+     * EventCalendarDetailId (the destination), SourceDetailId.
+     *
+     * @return array{Status: array|int, SiteMap?: array}
+     */
+    public function CopyMapFrom($request): array
+    {
+        [$error, $uid, $eventId, $detailId] = $this->authorizeWrite((array) $request);
+        if ($error !== null) {
+            return $error;
+        }
+        $raw = $request['SourceDetailId'] ?? null;
+        $sourceId = (is_int($raw) || (is_string($raw) && preg_match('/^[1-9][0-9]{0,9}$/', $raw))) ? (int) $raw : 0;
+        if (!valid_id($sourceId)) {
+            return InvalidParameter('Invalid source.');
+        }
+        $sources = $this->mapCopySources((string) $request['Token'], $eventId, $detailId);
+        if ($sources === null) {
+            return ProcessingError('The past events could not be listed.');
+        }
+        if (!in_array($sourceId, array_column($sources, 'EventCalendarDetailId'), true)) {
+            return NoAuthorization();
+        }
+        if ($this->readRow($detailId) !== null) {
+            return InvalidParameter('This event already has a site map.');
+        }
+        if (!$this->copyToOccurrence($sourceId, $detailId, $uid)) {
+            return $this->readRow($detailId) !== null
+                ? InvalidParameter('This event already has a site map.')
+                : ProcessingError('The site map could not be copied.');
+        }
+        Ork3::$Lib->dangeraudit->audit(
+            'EventSiteMap::CopyMapFrom',
+            ['EventCalendarDetailId' => $detailId, 'SourceDetailId' => $sourceId],
+            'Event',
+            $eventId,
+            null,
+            null
+        );
+
+        return ['Status' => Success(), 'SiteMap' => $this->forOccurrence($detailId)];
+    }
+
+    /** The schedule copy sources for the occurrence that have a map; null when they cannot be read. */
+    private function mapCopySources(string $token, int $eventId, int $detailId): ?array
+    {
+        $listed = (new EventPlanning())->ListScheduleCopySources([
+            'Token' => $token,
+            'EventId' => $eventId,
+            'EventCalendarDetailId' => $detailId,
+        ]);
+        if ((int) ($listed['Status']['Status'] ?? -1) !== 0) {
+            return null;
+        }
+        $sources = array_values(array_filter(
+            (array) ($listed['Sources'] ?? []),
+            static fn ($s) => (int) ($s['EventCalendarDetailId'] ?? 0) > 0 && (int) $s['EventCalendarDetailId'] !== $detailId
+        ));
+        if ($sources === []) {
+            return [];
+        }
+        $ids = implode(',', array_map(static fn ($s) => (int) $s['EventCalendarDetailId'], $sources));
+        $this->db->Clear();
+        $rs = $this->db->DataSet(
+            'SELECT event_calendardetail_id FROM ' . DB_PREFIX . 'event_sitemap WHERE event_calendardetail_id IN (' . $ids . ')'
+        );
+        if (!$rs || (isset($rs->__ERROR[0][1]) && $rs->__ERROR[0][1] !== '00000')) {
+            return null;
+        }
+        $withMap = [];
+        while ($rs->Next()) {
+            $withMap[(int) $rs->event_calendardetail_id] = true;
+        }
+
+        return array_values(array_filter($sources, static fn ($s) => isset($withMap[(int) $s['EventCalendarDetailId']])));
+    }
+
+    /**
      * Copy one occurrence's map and markers to another that has none (a copied event).
      * True with nothing copied when the source has no map; false when the destination already
      * has one, or on failure (the copied files are then removed). The copy gets a new token and

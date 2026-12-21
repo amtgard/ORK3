@@ -1155,4 +1155,36 @@ class Controller_EventAjax extends Controller
         echo json_encode(['status' => 0, 'inUse' => (int)($r['InUse'] ?? 0)]);
         exit;
     }
+
+    // POST EventAjax/sitemap_copy_sources/{eventId}/{detailId}: past events whose map this one may start from.
+    public function sitemap_copy_sources($p = null)
+    {
+        $request = $this->sitemap_begin($p);
+        $r = $this->EventSiteMap->list_copy_sources($request);
+        $this->sitemap_fail_or_continue($r);
+        $sources = [];
+        foreach ((array)($r['Sources'] ?? []) as $s) {
+            $sources[] = [
+                'detailId' => (int)$s['EventCalendarDetailId'],
+                'name' => (string)$s['Name'],
+                'startDate' => (string)$s['StartDate'],
+            ];
+        }
+        echo json_encode(['status' => 0, 'sources' => $sources]);
+        exit;
+    }
+
+    // POST EventAjax/sitemap_copy_from/{eventId}/{detailId}: SourceDetailId.
+    public function sitemap_copy_from($p = null)
+    {
+        $request = $this->sitemap_begin($p);
+        $request['SourceDetailId'] = is_string($_POST['SourceDetailId'] ?? null) ? $_POST['SourceDetailId'] : '';
+        $r = $this->EventSiteMap->copy_map_from($request);
+        $this->sitemap_fail_or_continue($r);
+
+        $siteMap = is_array($r['SiteMap'] ?? null) ? $r['SiteMap'] : ['Map' => null, 'Pois' => [], 'Places' => [], 'PlaceKeys' => []];
+        $client = $this->EventSiteMap->client_data($siteMap, true);
+        echo json_encode(['status' => 0, 'siteMap' => ['map' => $client['map'], 'pois' => $client['pois']]]);
+        exit;
+    }
 }

@@ -726,4 +726,123 @@ final class EventSiteMapTest extends TestCase
         $this->assertSame(0, $this->countPois());
         $this->assertSame([], $this->files());
     }
+
+    // ---- Start from a past event's map ---------------------------------------------------
+
+    /** A past event at the destination's park with a map, markers and one schedule item. */
+    private function listedSourceWithMap(): array
+    {
+        [$src] = $this->sourceWithMap();
+        $this->fixture->insertSchedule($src['detail_id'], 'Opening Court');
+
+        return $src;
+    }
+
+    private function copyReq(array $actor, ?int $sourceDetail, ?array $event = null): array
+    {
+        unset($_SESSION['is_authorized_mundane_id']);
+        $e = $event ?? $this->event;
+
+        return ['Token' => $actor['token'], 'EventId' => $e['event_id'], 'EventCalendarDetailId' => $e['detail_id'], 'SourceDetailId' => $sourceDetail];
+    }
+
+    public function testCopyMapMethodsRefuseWithoutTokenOrAuthority(): void
+    {
+        $src = $this->listedSourceWithMap();
+        $stranger = $this->fixture->createGrantorWithoutAuth('esm-cp-stranger');
+        $attOnly = $this->staffActor('cpatt', false, false, true);
+
+        foreach ([['token' => ''], $stranger, $attOnly] as $actor) {
+            $expected = $actor['token'] === '' ? ServiceErrorIds::SecureTokenFailure : ServiceErrorIds::NoAuthorization;
+            $this->assertSame($expected, $this->map->ListMapCopySources($this->copyReq($actor, null))['Status']);
+            $this->assertSame($expected, $this->map->CopyMapFrom($this->copyReq($actor, $src['detail_id']))['Status']);
+        }
+        $this->assertNull($this->row());
+        $this->assertSame([], $this->files());
+    }
+
+    public function testListMapCopySourcesKeepsOnlyOccurrencesWithAMap(): void
+    {
+        $src = $this->listedSourceWithMap();
+        $parkId = $this->fixture->firstParkId();
+        $noMap = $this->fixture->createPastPublishedEventAtPark($parkId, $this->fixture->firstKingdomId(), 'esm-nomap');
+        $this->detailIds[] = $noMap['detail_id'];
+        $this->fixture->insertSchedule($noMap['detail_id'], 'Plain');
+
+        $r = $this->map->ListMapCopySources($this->copyReq($this->owner, null));
+        $this->assertSame(0, $this->code($r), json_encode($r));
+        $ids = array_column($r['Sources'], 'EventCalendarDetailId');
+        $this->assertContains($src['detail_id'], $ids);
+        $this->assertNotContains($noMap['detail_id'], $ids);
+        $this->assertNotContains($this->event['detail_id'], $ids);
+    }
+
+    public function testCopyMapFromFillsAnEmptyDestination(): void
+    {
+        $src = $this->listedSourceWithMap();
+        $srcRow = $this->row($src['detail_id']);
+
+        $r = $this->map->CopyMapFrom($this->copyReq($this->owner, $src['detail_id']));
+        $this->assertSame(0, $this->code($r), json_encode($r));
+        $newRow = $this->row();
+        $this->assertNotNull($newRow);
+        $this->assertNotSame($srcRow['token'], $newRow['token']);
+        $this->assertCount(2, $this->files());
+        $this->assertFileExists(DIR_EVENT_SITEMAP . sprintf('%06d-%s.jpg', $this->event['detail_id'], $newRow['token']));
+        $this->assertSame(2, $this->countPois());
+        $this->assertNotNull($r['SiteMap']['Map']);
+        $this->assertCount(2, $r['SiteMap']['Pois']);
+        $this->assertCount(2, $this->files($src['detail_id']));
+    }
+
+    public function testCopyMapFromRefusesASourceNotInTheList(): void
+    {
+        $src = $this->listedSourceWithMap();
+        $parkId = $this->fixture->firstParkId();
+        $kingdomId = $this->fixture->firstKingdomId();
+
+        // Has a map and a schedule, but at a park and kingdom the caller's event is not in.
+        $otherPark = (int) $this->pdo->query(
+            'SELECT park_id FROM ' . DB_PREFIX . 'park WHERE park_id != ' . $parkId . ' AND kingdom_id != ' . $kingdomId . ' ORDER BY park_id LIMIT 1'
+        )->fetchColumn();
+        if ($otherPark <= 0) {
+            $this->markTestSkipped('The test database has no park outside the first kingdom.');
+        }
+        $otherKingdom = (int) $this->pdo->query('SELECT kingdom_id FROM ' . DB_PREFIX . 'park WHERE park_id = ' . $otherPark)->fetchColumn();
+        $foreign = $this->fixture->createPastPublishedEventAtPark($otherPark, $otherKingdom, 'esm-foreign');
+        $this->detailIds[] = $foreign['detail_id'];
+        $this->fixture->insertSchedule($foreign['detail_id'], 'Foreign');
+        $foreignEditor = $this->fixture->createGrantorWithAuth(AUTH_EVENT, $foreign['event_id'], AUTH_EDIT, 'esm-foreign-edit');
+        $this->assertSame(0, $this->code($this->map->SetImage($this->req($foreignEditor, EventSiteMapImages::jpeg(300, 200), 'keep', $foreign['detail_id'], $foreign['event_id']))));
+
+        // Right park and a map, but no schedule item, so the schedule list does not offer it.
+        $bare = $this->fixture->createPastPublishedEventAtPark($parkId, $kingdomId, 'esm-bare');
+        $this->detailIds[] = $bare['detail_id'];
+        $bareEditor = $this->fixture->createGrantorWithAuth(AUTH_EVENT, $bare['event_id'], AUTH_EDIT, 'esm-bare-edit');
+        $this->assertSame(0, $this->code($this->map->SetImage($this->req($bareEditor, EventSiteMapImages::jpeg(300, 200), 'keep', $bare['detail_id'], $bare['event_id']))));
+
+        foreach ([$foreign['detail_id'], $bare['detail_id'], 999999999, $this->event['detail_id'], 0] as $bad) {
+            $r = $this->map->CopyMapFrom($this->copyReq($this->owner, $bad));
+            $this->assertContains($r['Status'], [ServiceErrorIds::NoAuthorization, ServiceErrorIds::InvalidParameter], 'detail ' . $bad);
+        }
+        $this->assertNull($this->row());
+        $this->assertSame([], $this->files());
+        $this->assertSame(0, $this->countPois());
+        $this->assertNotNull($this->row($src['detail_id']));
+    }
+
+    public function testCopyMapFromRefusesWhenTheDestinationHasAMap(): void
+    {
+        $src = $this->listedSourceWithMap();
+        $this->upload();
+        $before = $this->row();
+        $beforeFiles = $this->files();
+
+        $r = $this->map->CopyMapFrom($this->copyReq($this->owner, $src['detail_id']));
+        $this->assertSame(ServiceErrorIds::InvalidParameter, $r['Status']);
+        $this->assertSame('This event already has a site map.', $r['Detail']);
+        $this->assertSame($before, $this->row());
+        $this->assertSame($beforeFiles, $this->files());
+        $this->assertSame(0, $this->countPois());
+    }
 }
