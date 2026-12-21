@@ -601,11 +601,14 @@ class EventSiteMap extends Ork3
             }
         }
         // The alias check needs the label's own key, so an update that sends no Label borrows the stored one.
+        $borrowedLabel = false;
         if (!$isAdd && !array_key_exists('Label', $in) && array_key_exists('Aliases', $in)) {
             $stored = $this->readPoi((int) $request['Id'], $detailId, false);
             if ($stored !== null) {
                 $in['Label'] = $stored['Label'];
+                $borrowedLabel = true;
             }
+            $this->afterLabelBorrowed((int) $request['Id']);
         }
         [$vError, $fields] = self::normalizePoiFields($in, $isAdd);
         if ($vError !== null) {
@@ -616,7 +619,7 @@ class EventSiteMap extends Ork3
         try {
             [$result, $commit] = $isAdd
                 ? $this->addPoiLocked($detailId, $uid, $clientKey, $fields)
-                : $this->updatePoiLocked($detailId, (int) $request['Id'], $fields, $request['Seen'] ?? null);
+                : $this->updatePoiLocked($detailId, (int) $request['Id'], $fields, $request['Seen'] ?? null, $borrowedLabel ? $in : null);
         } catch (Throwable $e) {
             $this->db->RollbackTrans();
             throw $e;
@@ -680,6 +683,11 @@ class EventSiteMap extends Ork3
         return ['Status' => Success(), 'InUse' => $inUse];
     }
 
+    /** Test seam: runs between borrowing the stored label for validation and taking the row lock. */
+    protected function afterLabelBorrowed(int $poiId): void
+    {
+    }
+
     /** Test seam over EventPlanning::relabelScheduleLocation. */
     protected function relabel(int $detailId, string $fromLabel, string $toLabel): ?int
     {
@@ -705,9 +713,13 @@ class EventSiteMap extends Ork3
         $cnt = $this->db->DataSet(
             'SELECT COUNT(*) AS n FROM ' . DB_PREFIX . 'event_sitemap_poi WHERE event_calendardetail_id = ' . $detailId
         );
-        if ($cnt && $cnt->Next() && (int) $cnt->n >= self::MAX_POIS) {
+        if (!$cnt || (isset($cnt->__ERROR[0][1]) && $cnt->__ERROR[0][1] !== '00000') || !$cnt->Next()) {
+            return [ProcessingError('The marker could not be saved.'), false];
+        }
+        if ((int) $cnt->n >= self::MAX_POIS) {
             return [InvalidParameter('A site map can hold at most ' . self::MAX_POIS . ' markers.'), false];
         }
+        // Fail closed: a count that did not run must not skip the cap.
         $this->db->Clear();
         $this->db->label = (string) $fields['label'];
         $this->db->aliases = implode('|', $fields['aliases'] ?? []);
@@ -731,7 +743,7 @@ class EventSiteMap extends Ork3
     }
 
     /** @return array{0: array, 1: bool} [reply, commit] */
-    private function updatePoiLocked(int $detailId, int $id, array $fields, mixed $seen): array
+    private function updatePoiLocked(int $detailId, int $id, array $fields, mixed $seen, ?array $borrowedInput = null): array
     {
         $stored = $this->readPoi($id, $detailId, true);
         if ($stored === null) {
@@ -740,9 +752,26 @@ class EventSiteMap extends Ork3
         if ($seen !== null && $seen !== '' && trim((string) $seen) !== $stored['Version']) {
             return [['Status' => Success(), 'Conflict' => true, 'Poi' => $stored], false];
         }
+        if ($borrowedInput !== null) {
+            // The label was only borrowed to check the aliases; re-check against the locked row and never write it.
+            $borrowedInput['Label'] = $stored['Label'];
+            [$vError, $again] = self::normalizePoiFields($borrowedInput, false);
+            if ($vError !== null) {
+                return [InvalidParameter($vError), false];
+            }
+            $fields = $again;
+            unset($fields['label']);
+        }
         $renamed = isset($fields['label']) && $fields['label'] !== $stored['Label'];
         if (isset($fields['label']) && !$renamed) {
             unset($fields['label']);
+        }
+        if ($renamed && !isset($fields['aliases'])) {
+            $newKey = self::placeKey($fields['label']);
+            $kept = array_values(array_filter($stored['Aliases'], static fn ($a) => self::placeKey($a) !== $newKey));
+            if (count($kept) !== count($stored['Aliases'])) {
+                $fields['aliases'] = $kept;
+            }
         }
         $sets = [];
         $this->db->Clear();

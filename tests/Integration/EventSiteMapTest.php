@@ -537,4 +537,54 @@ final class EventSiteMapTest extends TestCase
     {
         $this->assertFalse(JsonServer::IsExposed('EventPlanning', 'relabelScheduleLocation'));
     }
+
+    public function testSpellingOnlyRenameRewritesScheduleSpelling(): void
+    {
+        $this->upload();
+        $poi = $this->addPoi('main field', str_repeat('a', 20));
+        $a = $this->scheduleAt('main field');
+        $b = $this->scheduleAt('The Main Field.');
+        $r = $this->map->SavePoi($this->poiReq($this->owner, ['Id' => $poi['Id'], 'Label' => 'Main Field']));
+        $this->assertSame(0, $this->code($r), json_encode($r));
+        $this->assertSame(2, $r['Relabeled']);
+        $this->assertSame('Main Field', $this->location($a));
+        $this->assertSame('Main Field', $this->location($b));
+    }
+
+    public function testRenameDropsStoredAliasWithTheNewLabelKey(): void
+    {
+        $this->upload();
+        $poi = $this->addPoi('Main Field', str_repeat('a', 20), ['Aliases' => ['Battlefield', 'Lists']]);
+        $r = $this->map->SavePoi($this->poiReq($this->owner, ['Id' => $poi['Id'], 'Label' => 'Battlefield']));
+        $this->assertSame(0, $this->code($r), json_encode($r));
+        $this->assertSame('Battlefield', $r['Poi']['Label']);
+        $this->assertSame(['Lists'], $r['Poi']['Aliases']);
+    }
+
+    public function testBorrowedLabelDoesNotRevertAConcurrentRename(): void
+    {
+        $this->upload();
+        $poi = $this->addPoi('Main Field', str_repeat('a', 20));
+        $sid = $this->scheduleAt('Main Field');
+        $pdo = $this->pdo;
+        $racing = new class ($pdo, $poi['Id'], $this->event['detail_id']) extends EventSiteMap {
+            public function __construct(private PDO $pdo, private int $id, private int $detail)
+            {
+                parent::__construct();
+            }
+
+            protected function afterLabelBorrowed(int $poiId): void
+            {
+                // Another organiser renames the place and the schedule after we read the old label.
+                $this->pdo->prepare('UPDATE ' . DB_PREFIX . "event_sitemap_poi SET label = 'Fighting Field' WHERE event_sitemap_poi_id = ?")->execute([$this->id]);
+                $this->pdo->prepare('UPDATE ' . DB_PREFIX . "event_schedule SET location = 'Fighting Field' WHERE event_calendardetail_id = ?")->execute([$this->detail]);
+            }
+        };
+        $r = $racing->SavePoi($this->poiReq($this->owner, ['Id' => $poi['Id'], 'Aliases' => ['Lists']]));
+        $this->assertSame(0, $this->code($r), json_encode($r));
+        $this->assertSame(0, $r['Relabeled']);
+        $this->assertSame('Fighting Field', $this->poiRow($poi['Id'])['label']);
+        $this->assertSame('Lists', $this->poiRow($poi['Id'])['aliases']);
+        $this->assertSame('Fighting Field', $this->location($sid));
+    }
 }
