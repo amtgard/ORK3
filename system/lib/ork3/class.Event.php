@@ -1108,6 +1108,7 @@ class Event extends Ork3
                     'current'     => (int)$this->detail->current,
                 ];
                 $this->detail->delete();
+                (new EventSiteMap())->unlinkFilesForDetails([$_detail_id]);
                 Ork3::$Lib->dangeraudit->audit(
                     __CLASS__ . '::' . __FUNCTION__,
                     $request,

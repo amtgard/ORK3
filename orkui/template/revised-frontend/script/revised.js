@@ -21947,7 +21947,8 @@ window.orkEnsureGoogleMaps = (function() {
             schedule: gid('kn-cfe-mod-schedule').checked,
             staff:    gid('kn-cfe-mod-staff').checked,
             feast:    gid('kn-cfe-mod-feast').checked,
-            banner:   gid('kn-cfe-mod-banner').checked
+            banner:   gid('kn-cfe-mod-banner').checked,
+            sitemap:  (gid('kn-cfe-mod-sitemap') || {}).checked || false
         };
 
         $.post(GO_URL, {
@@ -22209,7 +22210,8 @@ window.orkEnsureGoogleMaps = (function() {
             schedule: gid('pk-cfe-mod-schedule').checked,
             staff:    gid('pk-cfe-mod-staff').checked,
             feast:    gid('pk-cfe-mod-feast').checked,
-            banner:   gid('pk-cfe-mod-banner').checked
+            banner:   gid('pk-cfe-mod-banner').checked,
+            sitemap:  (gid('pk-cfe-mod-sitemap') || {}).checked || false
         };
 
         $.post(GO_URL, {

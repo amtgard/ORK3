@@ -904,6 +904,86 @@ class EventSiteMap extends Ork3
         }
     }
 
+    /**
+     * Copy one occurrence's map and markers to another that has none (a copied event).
+     * True with nothing copied when the source has no map; false when the destination already
+     * has one, or on failure (the copied files are then removed). The copy gets a new token and
+     * its own files, so deleting either occurrence never touches the other.
+     */
+    public function copyToOccurrence(int $srcDetailId, int $dstDetailId, int $actorId): bool
+    {
+        $src = $this->readRow($srcDetailId);
+        if ($src === null) {
+            return true;
+        }
+        if ($this->readRow($dstDetailId) !== null) {
+            return false;
+        }
+        if (!preg_match('/^[0-9a-f]{16}$/', $src['token']) || !preg_match('/^[a-z]{3,4}$/', $src['ext'])) {
+            return false;
+        }
+
+        $dir = $this->imageDir();
+        $token = bin2hex(random_bytes(8));
+        $written = [];
+        $ok = true;
+        foreach ([false, true] as $small) {
+            $from = $dir . $this->fileName($srcDetailId, $src['token'], $src['ext'], $small);
+            if (!is_file($from)) {
+                if (!$small) {
+                    $ok = false;
+                }
+                continue;
+            }
+            $to = $dir . $this->fileName($dstDetailId, $token, $src['ext'], $small);
+            if (!@copy($from, $to)) {
+                $ok = false;
+                break;
+            }
+            $written[] = $to;
+        }
+
+        if ($ok) {
+            $ok = $this->insertCopiedRows($srcDetailId, $dstDetailId, $src, $token, $actorId);
+        }
+        if (!$ok) {
+            foreach ($written as $f) {
+                @unlink($f);
+            }
+        }
+
+        return $ok;
+    }
+
+    /** The map row and its markers (client_key NULL: a copy is not a resend), in one transaction. */
+    private function insertCopiedRows(int $srcDetailId, int $dstDetailId, array $src, string $token, int $actorId): bool
+    {
+        $this->beginTrans();
+        $this->db->Clear();
+        $this->db->ext = $src['ext'];
+        $this->db->token = $token;
+        $ok = $this->db->ExecuteChecked(
+            'INSERT INTO ' . DB_PREFIX . 'event_sitemap (event_calendardetail_id, ext, token, width, height, uploaded_by)
+             VALUES (' . $dstDetailId . ', :ext, :token, ' . (int) $src['width'] . ', ' . (int) $src['height'] . ', ' . $actorId . ')'
+        );
+        if ($ok) {
+            $this->db->Clear();
+            $ok = $this->db->ExecuteChecked(
+                'INSERT INTO ' . DB_PREFIX . 'event_sitemap_poi
+                   (event_calendardetail_id, label, aliases, icon, color, x_pct, y_pct, client_key, created_by)
+                 SELECT ' . $dstDetailId . ', label, aliases, icon, color, x_pct, y_pct, NULL, ' . $actorId . '
+                   FROM ' . DB_PREFIX . 'event_sitemap_poi WHERE event_calendardetail_id = ' . $srcDetailId
+            );
+        }
+        if (!$ok) {
+            $this->db->RollbackTrans();
+
+            return false;
+        }
+
+        return (bool) $this->db->CommitTrans();
+    }
+
     /** @return array{0: ?array, 1: int, 2: int, 3: int} [error, actor id, event id, detail id] */
     protected function authorizeWrite(array $request): array
     {

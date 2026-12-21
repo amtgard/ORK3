@@ -2625,6 +2625,7 @@ class EventPlanning extends Ork3
             'staff' => !empty($modules['staff']),
             'feast' => !empty($modules['feast']),
             'banner' => !empty($modules['banner']),
+            'sitemap' => !empty($modules['sitemap']),
         ];
 
         if ($name === '') {
@@ -2790,6 +2791,12 @@ class EventPlanning extends Ork3
             ]);
             if (($br['Status'] ?? 1) != 0) {
                 $warnings[] = 'Banner could not be copied.';
+            }
+        }
+        if ($mod['sitemap']) {
+            $actorId = (int) Ork3::$Lib->authorization->IsAuthorized($token);
+            if (!(new EventSiteMap())->copyToOccurrence($srcDetailId, $newDetailId, $actorId)) {
+                $warnings[] = 'Site map could not be copied.';
             }
         }
 

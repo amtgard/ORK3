@@ -1765,6 +1765,7 @@ var KnBannerConfig = {
 								<input type="checkbox" class="kn-cfe-mod" id="kn-cfe-mod-banner" onchange="knCfeSyncAll()">
 								<span>Banner <span class="kn-cfe-mod-hint">image + framing config</span></span>
 							</label>
+							<label class="kn-cfe-mod-row"><input type="checkbox" class="kn-cfe-mod" id="kn-cfe-mod-sitemap" onchange="knCfeSyncAll()"><span>Site map <span class="kn-cfe-mod-hint">picture + marked places</span></span></label>
 						</div>
 					</div>
 				</div>

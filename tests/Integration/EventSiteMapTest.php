@@ -613,4 +613,117 @@ final class EventSiteMapTest extends TestCase
         $this->assertSame(ServiceErrorIds::NoAuthorization, $this->code($r));
         $this->assertArrayNotHasKey('SiteMap', $r);
     }
+
+    // ---- Copy and delete ----------------------------------------------------------------
+
+    /** A past event at a park with a map and two markers; returns [source, copier token]. */
+    private function sourceWithMap(): array
+    {
+        $parkId = $this->fixture->firstParkId();
+        $kingdomId = $this->fixture->firstKingdomId();
+        $src = $this->fixture->createPastPublishedEventAtPark($parkId, $kingdomId, 'esm-src');
+        $this->detailIds[] = $src['detail_id'];
+        $editor = $this->fixture->createGrantorWithAuth(AUTH_EVENT, $src['event_id'], AUTH_EDIT, 'esm-src-edit');
+        $r = $this->map->SetImage($this->req($editor, EventSiteMapImages::jpeg(1600, 800), 'keep', $src['detail_id'], $src['event_id']));
+        $this->assertSame(0, $this->code($r), json_encode($r));
+        foreach ([['Lists', str_repeat('k', 20), 'Field'], ['Gate', str_repeat('m', 20), '']] as [$label, $key, $alias]) {
+            $pr = $this->map->SavePoi([
+                'Token' => $editor['token'], 'EventId' => $src['event_id'], 'EventCalendarDetailId' => $src['detail_id'],
+                'ClientKey' => $key, 'Label' => $label, 'Aliases' => $alias === '' ? [] : [$alias], 'X' => 12.5, 'Y' => 33.25,
+            ]);
+            $this->assertSame(0, $this->code($pr), json_encode($pr));
+        }
+
+        return [$src, $parkId, $kingdomId];
+    }
+
+    private function copyEvent(array $src, int $parkId, int $kingdomId, array $modules): array
+    {
+        $creator = $this->fixture->createGrantorWithAuth(AUTH_PARK, $parkId, AUTH_CREATE, 'esm-copy-' . bin2hex(random_bytes(3)));
+        unset($_SESSION['is_authorized_mundane_id']);
+        $r = (new EventPlanning())->CreateEventWithCopy([
+            'Token' => $creator['token'],
+            'Name' => 'T04EVPL Sitemap Copy',
+            'KingdomId' => $kingdomId,
+            'ParkId' => $parkId,
+            'SourceEventId' => $src['event_id'],
+            'NewStart' => date('Y-m-d H:i:s', strtotime('+14 days')),
+            'NewEnd' => date('Y-m-d H:i:s', strtotime('+14 days +6 hours')),
+            'Modules' => $modules,
+            'Status' => 'published',
+        ]);
+        $this->assertSame(0, $this->code($r), json_encode($r));
+        $this->fixture->trackEvent((int) $r['EventId']);
+        $st = $this->pdo->prepare('SELECT event_calendardetail_id FROM ' . DB_PREFIX . 'event_calendardetail WHERE event_id = ?');
+        $st->execute([(int) $r['EventId']]);
+        $newDetail = (int) $st->fetchColumn();
+        $this->detailIds[] = $newDetail;
+
+        return [$r, $newDetail];
+    }
+
+    public function testCreateEventWithCopyBringsSiteMapOnlyWhenTicked(): void
+    {
+        [$src, $parkId, $kingdomId] = $this->sourceWithMap();
+        $srcRow = $this->row($src['detail_id']);
+
+        [$r, $newDetail] = $this->copyEvent($src, $parkId, $kingdomId, ['details' => true, 'sitemap' => true]);
+        $this->assertSame([], $r['Warnings'] ?? []);
+        $newRow = $this->row($newDetail);
+        $this->assertNotNull($newRow);
+        $this->assertNotSame($srcRow['token'], $newRow['token']);
+        $this->assertSame($srcRow['width'], $newRow['width']);
+        $this->assertCount(2, $this->files($newDetail));
+        $this->assertFileExists(DIR_EVENT_SITEMAP . sprintf('%06d-%s.jpg', $newDetail, $newRow['token']));
+        $this->assertCount(2, $this->files($src['detail_id']));
+        $pois = $this->pdo->query(
+            'SELECT label, aliases, x_pct, y_pct, client_key, created_by FROM ' . DB_PREFIX . 'event_sitemap_poi
+             WHERE event_calendardetail_id = ' . $newDetail . ' ORDER BY label'
+        )->fetchAll(PDO::FETCH_ASSOC);
+        $this->assertCount(2, $pois);
+        $this->assertSame('Gate', $pois[0]['label']);
+        $this->assertSame('Field', $pois[1]['aliases']);
+        $this->assertEquals(12.5, $pois[0]['x_pct']);
+        $this->assertEquals(33.25, $pois[0]['y_pct']);
+        $this->assertNull($pois[0]['client_key']);
+        $this->assertNull($pois[1]['client_key']);
+
+        [, $plainDetail] = $this->copyEvent($src, $parkId, $kingdomId, ['details' => true]);
+        $this->assertNull($this->row($plainDetail));
+        $this->assertSame([], $this->files($plainDetail));
+    }
+
+    public function testCopyToOccurrenceRefusesWhenDestinationHasMap(): void
+    {
+        [$src] = $this->sourceWithMap();
+        $this->upload();
+        $before = $this->row();
+        $beforeFiles = $this->files();
+
+        $this->assertFalse($this->map->copyToOccurrence($src['detail_id'], $this->event['detail_id'], $this->owner['mundane_id']));
+        $this->assertSame($before, $this->row());
+        $this->assertSame($beforeFiles, $this->files());
+        $this->assertSame(0, $this->countPois());
+    }
+
+    public function testCopyToOccurrenceWithNoSourceMapIsTrueAndCopiesNothing(): void
+    {
+        $this->assertTrue($this->map->copyToOccurrence($this->event['detail_id'], 999999999, $this->owner['mundane_id']));
+        $this->assertNull($this->row(999999999));
+    }
+
+    public function testDeleteEventDetailUnlinksFiles(): void
+    {
+        $this->upload();
+        $this->addPoi('Lists', str_repeat('q', 20));
+        $this->assertNotEmpty($this->files());
+        $creator = $this->fixture->createGrantorWithAuth(AUTH_EVENT, $this->event['event_id'], AUTH_CREATE, 'esm-del');
+        unset($_SESSION['is_authorized_mundane_id']);
+
+        $r = (new Event())->DeleteEventDetail(['Token' => $creator['token'], 'EventCalendarDetailId' => $this->event['detail_id']]);
+        $this->assertSame(0, $this->code($r), json_encode($r));
+        $this->assertNull($this->row());
+        $this->assertSame(0, $this->countPois());
+        $this->assertSame([], $this->files());
+    }
 }
