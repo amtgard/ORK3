@@ -1483,10 +1483,7 @@ final class Waiver
         if (!in_array($mode, WaiverProviders::PULL_MODES, true)) {
             return $res('rejected', null, 'mode');
         }
-        $dup = self::row(
-            'SELECT * FROM ' . DB_PREFIX . 'waiver WHERE source = :src AND provider_waiver_id = :pw',
-            ['src' => $mode, 'pw' => $w->providerWaiverId]
-        );
+        $dup = self::findProviderWaiver($mode, $ownerKingdomId, $w->providerWaiverId);
         if ($dup !== null) {
             return $res(self::applyProviderState($dup, $w, $via), (int) $dup['waiver_id']);
         }
@@ -1565,10 +1562,7 @@ final class Waiver
             self::commit();
         } catch (Throwable $e) {
             self::rollback();
-            $again = self::row(
-                'SELECT waiver_id FROM ' . DB_PREFIX . 'waiver WHERE source = :src AND provider_waiver_id = :pw',
-                ['src' => $mode, 'pw' => $w->providerWaiverId]
-            );
+            $again = self::findProviderWaiver($mode, $ownerKingdomId, $w->providerWaiverId);
             return $again !== null ? $res('duplicate', (int) $again['waiver_id']) : $res('rejected', null, 'storage');
         }
         self::recompute($mid);
@@ -1672,7 +1666,7 @@ final class Waiver
             return $ignored;
         }
         $id = (string) $hook['Id'];
-        if (self::row('SELECT waiver_id FROM ' . DB_PREFIX . 'waiver WHERE source = :s AND provider_waiver_id = :p', ['s' => $mode, 'p' => $id]) !== null) {
+        if (self::findProviderWaiver($mode, $kingdomId, $id) !== null) {
             return ['Result' => 'duplicate'];
         }
         try {
@@ -1761,6 +1755,21 @@ final class Waiver
     // Reconcile, Sync now and webhook install
     // ------------------------------------------------------------------
 
+    /**
+     * A stored provider waiver by (source, provider_waiver_id), scoped to the kingdoms one config row governs, so
+     * another kingdom's account that happens to reuse an id never matches (spec: unique per owning kingdom).
+     *
+     * @return array<string,mixed>|null a full ork_waiver row
+     */
+    private static function findProviderWaiver(string $mode, int $ownerKid, string $providerWaiverId): ?array
+    {
+        return self::row(
+            'SELECT * FROM ' . DB_PREFIX . 'waiver WHERE source = :src AND provider_waiver_id = :pw AND kingdom_id IN ('
+            . self::intList(self::governedKingdomIds($ownerKid)) . ') ORDER BY waiver_id ASC LIMIT 1',
+            ['src' => $mode, 'pw' => $providerWaiverId]
+        );
+    }
+
     /** The kingdoms whose waivers a config row governs: itself plus principalities without their own row. @return list<int> */
     private static function governedKingdomIds(int $ownerKid): array
     {
@@ -1819,8 +1828,7 @@ final class Waiver
                     if ($item->reference === null || $item->reference === '') {
                         continue;
                     }
-                    if (self::row('SELECT waiver_id FROM ' . DB_PREFIX . 'waiver WHERE source = :s AND provider_waiver_id = :p',
-                        ['s' => $mode, 'p' => $item->providerWaiverId]) !== null) {
+                    if (self::findProviderWaiver($mode, $kid, $item->providerWaiverId) !== null) {
                         continue;  // re-checked below
                     }
                     if (self::resolveIntent($mode, $item->reference) === null) {

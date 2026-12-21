@@ -195,7 +195,7 @@ CREATE TABLE IF NOT EXISTS ork_waiver (
     created_at          DATETIME NOT NULL,
     updated_at          DATETIME NOT NULL,
     PRIMARY KEY (waiver_id),
-    UNIQUE KEY uq_provider_waiver (source, provider_waiver_id),
+    UNIQUE KEY uq_provider_waiver (source, kingdom_id, provider_waiver_id),  -- per owning kingdom: each kingdom has its own provider account (2026-12-22b)
     KEY idx_player (mundane_id, kingdom_id, status, expires_on),
     KEY idx_kingdom_status (kingdom_id, status, expires_on)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
