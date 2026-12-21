@@ -837,8 +837,10 @@
                 grid.setAttribute('role', 'group');
                 grid.setAttribute('aria-label', String(g.label));
                 (g.icons || []).forEach(function (ic) {
-                    var b = button('esm-picker-btn', null, String(ic.name), String(ic.name));
+                    // No data-tip here: the picker scrolls, which clips a pseudo-element tooltip. The name shows in the caption below.
+                    var b = button('esm-picker-btn', null, String(ic.name));
                     b.setAttribute('data-icon', String(ic.key));
+                    b.setAttribute('data-name', String(ic.name));
                     b.setAttribute('aria-pressed', ic.key === currentIcon ? 'true' : 'false');
                     b.innerHTML = View.iconHtml(ic.key, color);                 // catalogue values only
                     b.tabIndex = -1;
@@ -848,6 +850,16 @@
                 wrap.appendChild(head);
                 wrap.appendChild(grid);
             });
+            var cap = el('p', 'esm-picker-name');
+            cap.setAttribute('aria-hidden', 'true');
+            wrap.appendChild(cap);
+            function showName(e) {
+                var b = e.target && e.target.closest ? e.target.closest('.esm-picker-btn') : null;
+                cap.textContent = b ? b.getAttribute('data-name') : '';
+            }
+            wrap.addEventListener('mouseover', showName);
+            wrap.addEventListener('focusin', showName);
+            wrap.addEventListener('mouseleave', function () { cap.textContent = ''; });
             var all = wrap.querySelectorAll('.esm-picker-btn');
             var start = wrap.querySelector('.esm-picker-btn[aria-pressed="true"]') || all[0];
             if (start) start.tabIndex = 0;

@@ -216,6 +216,11 @@ html[data-theme="dark"] .esm-place-count { background: #1a202c; color: #a0aec0; 
 #esm-root .esm-picker-btn[aria-pressed="true"] { border-color: var(--evb-ring); background: var(--ork-bg-secondary); }
 #esm-root .esm-picker-btn:focus-visible, #esm-root .esm-swatch:focus-visible, #esm-root .esm-bar-retry:focus-visible,
 .esm-poi-editor .esm-ed-input:focus-visible, .esm-label-input:focus-visible { outline: 2px solid var(--evb-ring); outline-offset: 2px; }
+.esm-picker-name {
+    position: sticky; bottom: -8px; margin: 6px -8px -8px; padding: 6px 8px; min-height: 1.4em; box-sizing: content-box;
+    font-size: 12px; font-weight: 600; line-height: 1.4; color: var(--ork-text); background: var(--ork-card-bg); border-top: 1px solid var(--ork-border);
+}
+.esm-ed-picker .esm-picker-name { bottom: -6px; margin: 6px -6px -6px; background: var(--ork-bg-secondary); }
 .esm-ed-picker { margin: 0 0 8px; padding: 6px; max-height: 220px; overflow-y: auto; border: 1px solid var(--ork-border); border-radius: 6px; background: var(--ork-bg-secondary); }
 
 /* The marker's panel: beside the marker on a desktop, a sheet at the bottom on a phone */
@@ -265,6 +270,8 @@ html[data-theme="dark"] .esm-help,
 html[data-theme="dark"] .esm-picker-pop,
 html[data-theme="dark"] .esm-poi-editor { box-shadow: 0 8px 28px rgba(0, 0, 0, .6); }
 html[data-theme="dark"] .esm-ed-picker { background: #1a202c; border-color: #4a5568; }
+html[data-theme="dark"] .esm-picker-name { background: #2d3748; border-color: #4a5568; color: #e2e8f0; }
+html[data-theme="dark"] .esm-ed-picker .esm-picker-name { background: #1a202c; }
 html[data-theme="dark"] .esm-bar-label,
 html[data-theme="dark"] .esm-bar-note,
 html[data-theme="dark"] .esm-picker-h,
