@@ -1168,6 +1168,7 @@ class Controller_EventAjax extends Controller
                 'detailId' => (int)$s['EventCalendarDetailId'],
                 'name' => (string)$s['Name'],
                 'startDate' => (string)$s['StartDate'],
+                'park' => (string)($s['ParkName'] ?? ''),
             ];
         }
         echo json_encode(['status' => 0, 'sources' => $sources]);

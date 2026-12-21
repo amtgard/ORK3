@@ -18,6 +18,8 @@ class EventSiteMap extends Ork3
     public const IMAGE_SMALL_EDGE = 1200;
     public const IMAGE_MAX_PIXELS = 40000000;
     public const UPLOAD_BUDGET_BYTES = 921600;
+    /** Most past maps offered to "Use a past event's map" (applied after the map filter). */
+    protected const COPY_SOURCES_LIMIT = 50;
 
     private const SITE_ICONS = [
         ['key' => 'site-parking', 'fa' => 'fa-square-parking', 'suggest' => 'Parking', 'color' => '#1565c0'],
@@ -944,11 +946,11 @@ class EventSiteMap extends Ork3
     }
 
     /**
-     * Past occurrences whose map the caller may start this one from: the schedule copy
-     * sources (EventPlanning::ListScheduleCopySources, so the same scope and authority)
-     * that have a map. Request: Token, EventId, EventCalendarDetailId (the destination).
+     * Past published occurrences with a map that the caller may start this one from, within
+     * the destination's scope (see mapCopySources; the source needs no edit authority of its
+     * own, as a published event's map is public). Request: Token, EventId, EventCalendarDetailId (the destination).
      *
-     * @return array{Status: array|int, Sources?: list<array{EventId: int, EventCalendarDetailId: int, Name: string, StartDate: string, ItemCount: int, SameEvent: bool}>}
+     * @return array{Status: array|int, Sources?: list<array{EventId: int, EventCalendarDetailId: int, Name: string, ParkName: string, StartDate: string, ItemCount: int, MarkerCount: int, SameEvent: bool}>}
      */
     public function ListMapCopySources($request): array
     {
@@ -956,7 +958,7 @@ class EventSiteMap extends Ork3
         if ($error !== null) {
             return $error;
         }
-        $sources = $this->mapCopySources((string) $request['Token'], $eventId, $detailId);
+        $sources = $this->mapCopySources($eventId, $detailId);
         if ($sources === null) {
             return ProcessingError('The past events could not be listed.');
         }
@@ -983,7 +985,7 @@ class EventSiteMap extends Ork3
         if (!valid_id($sourceId)) {
             return InvalidParameter('Invalid source.');
         }
-        $sources = $this->mapCopySources((string) $request['Token'], $eventId, $detailId);
+        $sources = $this->mapCopySources($eventId, $detailId);
         if ($sources === null) {
             return ProcessingError('The past events could not be listed.');
         }
@@ -1014,38 +1016,72 @@ class EventSiteMap extends Ork3
         return ['Status' => Success(), 'SiteMap' => $this->forOccurrence($detailId)];
     }
 
-    /** The schedule copy sources for the occurrence that have a map; null when they cannot be read. */
-    private function mapCopySources(string $token, int $eventId, int $detailId): ?array
+    /**
+     * Past published occurrences that have a map and sit in the destination's scope: for a
+     * kingdom-level event, every event of the kingdom (any park, or none); for a park event,
+     * that park's events plus the kingdom-level events of its kingdom. Newest first, capped
+     * after the map join. Null when they cannot be read.
+     *
+     * @return ?list<array<string, mixed>>
+     */
+    private function mapCopySources(int $eventId, int $detailId): ?array
     {
-        $listed = (new EventPlanning())->ListScheduleCopySources([
-            'Token' => $token,
-            'EventId' => $eventId,
-            'EventCalendarDetailId' => $detailId,
-        ]);
-        if ((int) ($listed['Status']['Status'] ?? -1) !== 0) {
+        $this->db->Clear();
+        $ev = $this->db->DataSet(
+            'SELECT kingdom_id, park_id FROM ' . DB_PREFIX . 'event WHERE event_id = ' . $eventId . ' LIMIT 1'
+        );
+        if (!$ev || (isset($ev->__ERROR[0][1]) && $ev->__ERROR[0][1] !== '00000')) {
             return null;
         }
-        $sources = array_values(array_filter(
-            (array) ($listed['Sources'] ?? []),
-            static fn ($s) => (int) ($s['EventCalendarDetailId'] ?? 0) > 0 && (int) $s['EventCalendarDetailId'] !== $detailId
-        ));
-        if ($sources === []) {
+        if (!$ev->Next()) {
             return [];
         }
-        $ids = implode(',', array_map(static fn ($s) => (int) $s['EventCalendarDetailId'], $sources));
+        $kingdomId = (int) $ev->kingdom_id;
+        $parkId = (int) $ev->park_id;
+        if ($parkId > 0) {
+            $scope = '(e.park_id = ' . $parkId . ' OR (e.kingdom_id = ' . $kingdomId . ' AND (e.park_id IS NULL OR e.park_id = 0)))';
+        } elseif ($kingdomId > 0) {
+            $scope = 'e.kingdom_id = ' . $kingdomId;
+        } else {
+            return [];
+        }
+
         $this->db->Clear();
         $rs = $this->db->DataSet(
-            'SELECT event_calendardetail_id FROM ' . DB_PREFIX . 'event_sitemap WHERE event_calendardetail_id IN (' . $ids . ')'
+            'SELECT cd.event_id, cd.event_calendardetail_id, cd.event_start, e.name, p.name AS park_name,
+                    (SELECT COUNT(*) FROM ' . DB_PREFIX . 'event_schedule s
+                     WHERE s.event_calendardetail_id = cd.event_calendardetail_id) AS item_count,
+                    (SELECT COUNT(*) FROM ' . DB_PREFIX . 'event_sitemap_poi m
+                     WHERE m.event_calendardetail_id = cd.event_calendardetail_id) AS marker_count
+             FROM ' . DB_PREFIX . 'event_sitemap sm
+             JOIN ' . DB_PREFIX . 'event_calendardetail cd ON cd.event_calendardetail_id = sm.event_calendardetail_id
+             JOIN ' . DB_PREFIX . 'event e ON e.event_id = cd.event_id
+             LEFT JOIN ' . DB_PREFIX . 'park p ON p.park_id = e.park_id
+             WHERE ' . $scope . "
+               AND e.status = 'published'
+               AND cd.event_start < NOW()
+               AND cd.event_calendardetail_id != " . $detailId . '
+             ORDER BY cd.event_start DESC, cd.event_calendardetail_id DESC
+             LIMIT ' . (int) static::COPY_SOURCES_LIMIT
         );
         if (!$rs || (isset($rs->__ERROR[0][1]) && $rs->__ERROR[0][1] !== '00000')) {
             return null;
         }
-        $withMap = [];
+        $out = [];
         while ($rs->Next()) {
-            $withMap[(int) $rs->event_calendardetail_id] = true;
+            $out[] = [
+                'EventId' => (int) $rs->event_id,
+                'EventCalendarDetailId' => (int) $rs->event_calendardetail_id,
+                'Name' => (string) $rs->name,
+                'ParkName' => (string) ($rs->park_name ?? ''),
+                'StartDate' => substr((string) $rs->event_start, 0, 10),
+                'ItemCount' => (int) $rs->item_count,
+                'MarkerCount' => (int) $rs->marker_count,
+                'SameEvent' => (int) $rs->event_id === $eventId,
+            ];
         }
 
-        return array_values(array_filter($sources, static fn ($s) => isset($withMap[(int) $s['EventCalendarDetailId']])));
+        return $out;
     }
 
     /**

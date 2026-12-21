@@ -1995,7 +1995,7 @@
             past.sources.forEach(function (s) {
                 var row = el('div', 'esm-past-row');
                 var date = pastDate(s.startDate);
-                var b = button('esm-btn esm-past-item', String(s.name || 'Event') + (date ? ' · ' + date : ''));
+                var b = button('esm-btn esm-past-item', String(s.name || 'Event') + (s.park ? ' · ' + s.park : '') + (date ? ' · ' + date : ''));
                 b.disabled = past.phase === 'copying';
                 b.addEventListener('click', function () { copyFrom(s); });
                 row.appendChild(b);

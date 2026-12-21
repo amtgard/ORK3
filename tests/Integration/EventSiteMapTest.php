@@ -901,13 +901,7 @@ final class EventSiteMapTest extends TestCase
         $foreignEditor = $this->fixture->createGrantorWithAuth(AUTH_EVENT, $foreign['event_id'], AUTH_EDIT, 'esm-foreign-edit');
         $this->assertSame(0, $this->code($this->map->SetImage($this->req($foreignEditor, EventSiteMapImages::jpeg(300, 200), 'keep', $foreign['detail_id'], $foreign['event_id']))));
 
-        // Right park and a map, but no schedule item, so the schedule list does not offer it.
-        $bare = $this->fixture->createPastPublishedEventAtPark($parkId, $kingdomId, 'esm-bare');
-        $this->detailIds[] = $bare['detail_id'];
-        $bareEditor = $this->fixture->createGrantorWithAuth(AUTH_EVENT, $bare['event_id'], AUTH_EDIT, 'esm-bare-edit');
-        $this->assertSame(0, $this->code($this->map->SetImage($this->req($bareEditor, EventSiteMapImages::jpeg(300, 200), 'keep', $bare['detail_id'], $bare['event_id']))));
-
-        foreach ([$foreign['detail_id'], $bare['detail_id'], 999999999, $this->event['detail_id'], 0] as $bad) {
+        foreach ([$foreign['detail_id'], 999999999, $this->event['detail_id'], 0] as $bad) {
             $r = $this->map->CopyMapFrom($this->copyReq($this->owner, $bad));
             $this->assertContains($r['Status'], [ServiceErrorIds::NoAuthorization, ServiceErrorIds::InvalidParameter], 'detail ' . $bad);
         }
@@ -930,5 +924,173 @@ final class EventSiteMapTest extends TestCase
         $this->assertSame($before, $this->row());
         $this->assertSame($beforeFiles, $this->files());
         $this->assertSame(0, $this->countPois());
+    }
+
+    // ---- Scope of "Use a past event's map" (map-bearing events, schedule or not) ---------
+
+    /** A park in the first kingdom other than the first park; null when the test database has none. */
+    private function siblingPark(): ?int
+    {
+        $id = (int) $this->pdo->query(
+            'SELECT park_id FROM ' . DB_PREFIX . 'park WHERE kingdom_id = ' . $this->fixture->firstKingdomId()
+            . ' AND park_id != ' . $this->fixture->firstParkId() . ' ORDER BY park_id LIMIT 1'
+        )->fetchColumn();
+
+        return $id > 0 ? $id : null;
+    }
+
+    /** A park in another kingdom; null when the test database has none. */
+    private function foreignPark(): ?array
+    {
+        $row = $this->pdo->query(
+            'SELECT park_id, kingdom_id FROM ' . DB_PREFIX . 'park WHERE kingdom_id != ' . $this->fixture->firstKingdomId() . ' ORDER BY park_id LIMIT 1'
+        )->fetch(PDO::FETCH_ASSOC);
+
+        return $row ? ['park' => (int) $row['park_id'], 'kingdom' => (int) $row['kingdom_id']] : null;
+    }
+
+    /**
+     * An event with a map row (no files; the list never reads them) placed at $parkId (0 = kingdom-level) in $kingdomId.
+     *
+     * @return array{event_id: int, detail_id: int}
+     */
+    private function mappedEventIn(int $kingdomId, int $parkId, string $suffix, int $daysAgo = 60, string $status = 'published'): array
+    {
+        $e = $this->fixture->createPastPublishedEventAtPark($this->fixture->firstParkId(), $this->fixture->firstKingdomId(), $suffix);
+        $this->detailIds[] = $e['detail_id'];
+        $this->pdo->exec('UPDATE ' . DB_PREFIX . 'event SET kingdom_id = ' . $kingdomId . ', park_id = ' . $parkId
+            . ", status = '" . $status . "' WHERE event_id = " . $e['event_id']);
+        $start = date('Y-m-d H:i:s', strtotime('-' . $daysAgo . ' days'));
+        $end = date('Y-m-d H:i:s', strtotime('-' . $daysAgo . ' days +6 hours'));
+        if ($daysAgo < 0) {
+            $start = date('Y-m-d H:i:s', strtotime('+' . -$daysAgo . ' days'));
+            $end = date('Y-m-d H:i:s', strtotime('+' . -$daysAgo . ' days +6 hours'));
+        }
+        $this->pdo->exec('UPDATE ' . DB_PREFIX . "event_calendardetail SET event_start = '" . $start . "', event_end = '" . $end
+            . "' WHERE event_calendardetail_id = " . $e['detail_id']);
+        $this->pdo->exec('INSERT INTO ' . DB_PREFIX . "event_sitemap (event_calendardetail_id, ext, token, width, height, uploaded_by)
+            VALUES (" . $e['detail_id'] . ", 'jpg', '" . bin2hex(random_bytes(8)) . "', 100, 100, 1)");
+
+        return $e;
+    }
+
+    private function sourceIds(): array
+    {
+        $r = $this->map->ListMapCopySources($this->copyReq($this->owner, null));
+        $this->assertSame(0, $this->code($r), json_encode($r));
+
+        return array_column($r['Sources'], 'EventCalendarDetailId');
+    }
+
+    private function retargetEventTo(int $parkId): void
+    {
+        $this->pdo->exec('UPDATE ' . DB_PREFIX . 'event SET park_id = ' . $parkId . ' WHERE event_id = ' . $this->event['event_id']);
+    }
+
+    public function testMapWithNoScheduleItemsIsListed(): void
+    {
+        [$bare] = $this->sourceWithMap();   // a real map and markers, and no schedule item
+        $this->assertContains($bare['detail_id'], $this->sourceIds());
+        $r = $this->map->CopyMapFrom($this->copyReq($this->owner, $bare['detail_id']));
+        $this->assertSame(0, $this->code($r), json_encode($r));
+    }
+
+    public function testParkTargetSeesItsParkAndKingdomLevelButNotOtherParks(): void
+    {
+        $k = $this->fixture->firstKingdomId();
+        $p = $this->fixture->firstParkId();
+        $mine = $this->mappedEventIn($k, $p, 'esm-sc-mine');
+        $kingdomLevel = $this->mappedEventIn($k, 0, 'esm-sc-kl');
+        $ids = $this->sourceIds();
+        $this->assertContains($mine['detail_id'], $ids);
+        $this->assertContains($kingdomLevel['detail_id'], $ids);
+
+        $sib = $this->siblingPark();
+        if ($sib !== null) {
+            $other = $this->mappedEventIn($k, $sib, 'esm-sc-sib');
+            $this->assertNotContains($other['detail_id'], $this->sourceIds());
+            $this->assertNotSame(0, $this->code($this->map->CopyMapFrom($this->copyReq($this->owner, $other['detail_id']))));
+            $this->assertNull($this->row());
+        }
+        $fp = $this->foreignPark();
+        if ($fp !== null) {
+            $foreign = $this->mappedEventIn($fp['kingdom'], $fp['park'], 'esm-sc-for');
+            $foreignKl = $this->mappedEventIn($fp['kingdom'], 0, 'esm-sc-forkl');
+            $ids = $this->sourceIds();
+            $this->assertNotContains($foreign['detail_id'], $ids);
+            $this->assertNotContains($foreignKl['detail_id'], $ids);
+            $this->assertNotSame(0, $this->code($this->map->CopyMapFrom($this->copyReq($this->owner, $foreign['detail_id']))));
+            $this->assertNull($this->row());
+        }
+    }
+
+    public function testKingdomTargetSeesEveryParkOfItsKingdomButNoOtherKingdom(): void
+    {
+        $k = $this->fixture->firstKingdomId();
+        $this->retargetEventTo(0);
+        $atPark = $this->mappedEventIn($k, $this->fixture->firstParkId(), 'esm-kt-park');
+        $kingdomLevel = $this->mappedEventIn($k, 0, 'esm-kt-kl');
+        $ids = $this->sourceIds();
+        $this->assertContains($atPark['detail_id'], $ids);
+        $this->assertContains($kingdomLevel['detail_id'], $ids);
+        $sib = $this->siblingPark();
+        if ($sib !== null) {
+            $this->assertContains($this->mappedEventIn($k, $sib, 'esm-kt-sib')['detail_id'], $this->sourceIds());
+        }
+        $fp = $this->foreignPark();
+        if ($fp !== null) {
+            $foreign = $this->mappedEventIn($fp['kingdom'], $fp['park'], 'esm-kt-for');
+            $this->assertNotContains($foreign['detail_id'], $this->sourceIds());
+            $this->assertNotSame(0, $this->code($this->map->CopyMapFrom($this->copyReq($this->owner, $foreign['detail_id']))));
+        }
+        // In scope, so the only refusal is the missing file of this fake map, never the scope check.
+        $r = $this->map->CopyMapFrom($this->copyReq($this->owner, $atPark['detail_id']));
+        $this->assertNotSame(ServiceErrorIds::NoAuthorization, $r['Status']);
+    }
+
+    public function testTargetFutureDraftAndNoMapAreNotListedAndSiblingOccurrencesAre(): void
+    {
+        $k = $this->fixture->firstKingdomId();
+        $p = $this->fixture->firstParkId();
+        $future = $this->mappedEventIn($k, $p, 'esm-f', -10);
+        $draft = $this->mappedEventIn($k, $p, 'esm-d', 60, 'draft');
+        $ids = $this->sourceIds();
+        $this->assertNotContains($future['detail_id'], $ids);
+        $this->assertNotContains($draft['detail_id'], $ids);
+        $this->assertNotContains($this->event['detail_id'], $ids);
+        $this->assertNotSame(0, $this->code($this->map->CopyMapFrom($this->copyReq($this->owner, $draft['detail_id']))));
+
+        // The target's own map never lists itself; another past occurrence of the same event does.
+        $this->pdo->exec('INSERT INTO ' . DB_PREFIX . "event_sitemap (event_calendardetail_id, ext, token, width, height, uploaded_by)
+            VALUES (" . $this->event['detail_id'] . ", 'jpg', '" . bin2hex(random_bytes(8)) . "', 100, 100, 1)");
+        $sibling = $this->fixture->createDetailOnEvent($this->event['event_id'], date('Y-m-d H:i:s', strtotime('-30 days')), date('Y-m-d H:i:s', strtotime('-30 days +6 hours')));
+        $this->detailIds[] = $sibling;
+        $this->pdo->exec('INSERT INTO ' . DB_PREFIX . "event_sitemap (event_calendardetail_id, ext, token, width, height, uploaded_by)
+            VALUES (" . $sibling . ", 'jpg', '" . bin2hex(random_bytes(8)) . "', 100, 100, 1)");
+        $ids = $this->sourceIds();
+        $this->assertNotContains($this->event['detail_id'], $ids);
+        $this->assertContains($sibling, $ids);
+    }
+
+    public function testSourcesAreNewestFirstAndCappedAfterTheMapFilter(): void
+    {
+        $k = $this->fixture->firstKingdomId();
+        $p = $this->fixture->firstParkId();
+        $old = $this->mappedEventIn($k, $p, 'esm-o1', 300);
+        $mid = $this->mappedEventIn($k, $p, 'esm-o2', 200);
+        $new = $this->mappedEventIn($k, $p, 'esm-o3', 100);
+        // Newer events without a map must not use up the cap.
+        for ($i = 0; $i < 3; $i++) {
+            $n = $this->fixture->createPastPublishedEventAtPark($p, $k, 'esm-nm' . $i);
+            $this->detailIds[] = $n['detail_id'];
+        }
+        $mine = array_values(array_intersect($this->sourceIds(), [$old['detail_id'], $mid['detail_id'], $new['detail_id']]));
+        $this->assertSame([$new['detail_id'], $mid['detail_id'], $old['detail_id']], $mine);
+
+        $capped = new class () extends EventSiteMap {
+            protected const COPY_SOURCES_LIMIT = 1;
+        };
+        $r = $capped->ListMapCopySources($this->copyReq($this->owner, null));
+        $this->assertCount(1, $r['Sources']);
     }
 }

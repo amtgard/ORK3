@@ -1043,10 +1043,14 @@ include Luna Honeybadger. No location is in use yet.
   "Site map could not be copied." to `Warnings`, as the banner does (2782-2793).
 - **Start a schedule from a past event** (`CopyScheduleInto`) copies no map. The copied items
   keep their location text, so they link by themselves once this event's map has those names.
-- **Use a past event's map**: a second button on the empty state. It lists the same sources as
-  the schedule's "Start from a past event" (`ListScheduleCopySources` 2277) that have a map,
-  and copies the chosen one here. It only fills an occurrence that has no map. Optional; the
-  feature is complete without it, but a yearly event on the same site wants it.
+- **Use a past event's map**: a second button on the empty state. It lists past published
+  occurrences that have a map, whether or not they have schedule items (owner decision), newest
+  first, capped at 50 after the map filter. Scope: a kingdom-level event sees every event of its
+  kingdom (any park, or none); a park event sees that park's events plus its kingdom's
+  kingdom-level events, never another park's. The destination's editor needs authority; the source
+  needs none (a published event's map is public), but a draft or unpublished source is never
+  offered. `CopyMapFrom` recomputes the same list server-side. It copies the chosen one here and
+  only fills an occurrence that has no map.
 - **Deleting an occurrence or an event**: the rows cascade. `Event::DeleteEventDetail`
   (`class.Event.php` 1069) and `Event::DeleteEvent` (1306) read the occurrence's map row
   before deleting and call `unlinkFilesForDetails` after. `rollbackCopiedEvent` (4154) does
