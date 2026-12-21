@@ -24,12 +24,7 @@
 				<label class="wv-inline"><input type="radio" name="wv-expire" id="wv-expire-never-opt" value="never"> Never expires</label>
 			</div>
 		</div>
-		<div class="kn-admin-field-row">
-			<div class="kn-admin-field">
-				<label for="wv-warn-days">Warn players this many days before expiry</label>
-				<input type="number" id="wv-warn-days" min="0" max="365" value="30">
-			</div>
-		</div>
+		<div class="wv-help" id="wv-warn-note">Players are warned 15 days before their waiver expires.</div>
 		<div class="kn-admin-field">
 			<label class="wv-inline"><input type="checkbox" id="wv-park-move"> Require a new waiver when a player changes parks within the kingdom</label>
 		</div>
@@ -45,7 +40,22 @@
 				<button type="button" class="kn-admin-save-btn" id="wv-webhook-copy"><i class="fas fa-copy"></i> Copy</button>
 				<button type="button" class="kn-admin-ops-btn kn-admin-ops-btn-danger" id="wv-webhook-rotate"><i class="fas fa-sync"></i> Rotate</button>
 			</div>
-			<div class="wv-help">Paste the webhook URL in SmartWaiver &rarr; Settings &rarr; Webhooks. Optional: set your template&rsquo;s after-signing redirect to <code id="wv-done-url"></code>.</div>
+			<div class="wv-help" id="wv-webhook-help"></div>
+			<div class="wv-help" id="wv-webhook-status"></div>
+			<div class="wv-note wv-warn" id="wv-webhook-stale" style="display:none">The webhook subscription no longer matches this URL or template. Use Install webhook to refresh it.</div>
+			<div class="wv-note wv-warn" id="wv-webhook-nosecret" style="display:none">No webhook secret is set, so ORK cannot check who sent each delivery. Add the app secret above and save.</div>
+			<div class="wv-btn-row" id="wv-webhook-actions" style="display:none">
+				<button type="button" class="kn-admin-save-btn" id="wv-webhook-install"><i class="fas fa-link"></i> Install webhook</button>
+				<button type="button" class="kn-admin-ops-btn kn-admin-ops-btn-danger" id="wv-webhook-remove"><i class="fas fa-unlink"></i> Remove webhook</button>
+			</div>
+		</div>
+
+		<div id="wv-sync-row" class="kn-admin-field" style="display:none">
+			<div class="wv-btn-row">
+				<button type="button" class="kn-admin-save-btn" id="wv-sync-btn"><i class="fas fa-sync-alt"></i> Sync now</button>
+			</div>
+			<div class="wv-help" id="wv-sync-info"></div>
+			<div class="wv-note" id="wv-sync-result" style="display:none"></div>
 		</div>
 
 		<div class="wv-btn-row">

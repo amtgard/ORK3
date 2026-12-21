@@ -70,6 +70,10 @@
 
     function fmtDate(s) { return s ? String(s).slice(0, 10) : ''; }
 
+    // Modes whose provider ORK can pull from / receive webhooks for (mirrors WaiverProviders::PULL_MODES).
+    var PULL_MODES = ['smartwaiver', 'waiverforever'];
+    function isPull(m) { return PULL_MODES.indexOf(m) !== -1; }
+
     var WAIVER_AJAX = cfg.uir + 'WaiverAjax/kingdom/' + cfg.kingdomId + '/';
 
     // ══ Expire Waivers tool ══════════════════════════════════
@@ -289,7 +293,7 @@
             msg = c.ProviderLabel + ' is connected.' + (c.LastSyncAt ? ' Last sync: ' + c.LastSyncAt + '.' : '');
             cls = 'wv-ok';
         } else {
-            msg = c.ProviderLabel + ' is not set up yet' + (c.SecretKeyConfigured === false && c.Mode === 'smartwaiver'
+            msg = c.ProviderLabel + ' is not set up yet' + (c.SecretKeyConfigured === false && isPull(c.Mode)
                 ? ' (the ORK administrator must set WAIVER_SECRET_KEY first).' : '. Fill in the settings below and save.');
             cls = 'wv-warn';
         }
@@ -370,7 +374,7 @@
         } else {
             show($('wv-link-preview'), false);
         }
-        show($('wv-test-btn'), m === 'link' || m === 'smartwaiver');
+        show($('wv-test-btn'), m === 'link' || isPull(m));
         renderWebhook();
     }
 
@@ -399,13 +403,88 @@
     }
 
     function renderWebhook() {
-        var c = st.config, row = $('wv-webhook-row');
-        var on = curMode() === 'smartwaiver' && c.Mode === 'smartwaiver' && c.WebhookUrl;
+        var c = st.config, row = $('wv-webhook-row'), m = curMode();
+        var saved = c.Mode === m && isPull(m);
+        var on = saved && c.WebhookUrl;
         show(row, !!on);
-        if (on) {
-            $('wv-webhook-url').value = c.WebhookUrl;
-            $('wv-done-url').textContent = cfg.uir + 'Waiver/done';
+        show($('wv-sync-row'), saved && !!c.Ready);
+        if (saved && c.Ready) renderSyncInfo();
+        if (!on) return;
+        var w = c.Webhook || {};
+        $('wv-webhook-url').value = c.WebhookUrl;
+        var help = $('wv-webhook-help');
+        clear(help);
+        if (m === 'waiverforever') {
+            help.appendChild(document.createTextNode('Install webhook subscribes ORK to new waivers for this template, or add the URL above yourself in WaiverForever. Add the app secret so ORK can check each delivery.'));
+        } else {
+            help.appendChild(document.createTextNode('Paste the webhook URL in SmartWaiver \u2192 Settings \u2192 Webhooks. Optional: set your template\u2019s after-signing redirect to '));
+            help.appendChild(el('code', { text: cfg.uir + 'Waiver/done' }));
+            help.appendChild(document.createTextNode('.'));
         }
+        var status = w.LastAt ? 'Last webhook delivery: ' + w.LastAt + (w.LastSignature === 'verified' ? ' (signature verified)'
+            : w.LastSignature === 'failed' ? ' (signature check FAILED)' : w.LastSignature === 'unchecked' ? ' (signature not checked)' : '') + '.'
+            : 'No webhook delivery received yet.';
+        var subs = (w.Subscriptions || []).length;
+        if (m === 'waiverforever') status += ' ' + (subs ? subs + ' ORK-installed subscription' + (subs === 1 ? '' : 's') + '.' : 'No ORK-installed subscription.');
+        $('wv-webhook-status').textContent = status;
+        show($('wv-webhook-stale'), m === 'waiverforever' && !!w.Stale);
+        show($('wv-webhook-nosecret'), m === 'waiverforever' && !w.HasSecret);
+        show($('wv-webhook-actions'), !!w.CanInstall);
+        $('wv-webhook-remove').disabled = subs === 0;
+    }
+
+    function renderSyncInfo() {
+        var c = st.config;
+        $('wv-sync-info').textContent = 'Re-checks recent signatures and stored waivers with ' + c.ProviderLabel + '.'
+            + (c.LastSyncAt ? ' Last sync: ' + c.LastSyncAt + '.' : ' Never synced.');
+    }
+
+    function doInstallWebhook() {
+        confirmDo('ORK will create webhook subscriptions in your WaiverForever account.', function () {
+            var b = $('wv-webhook-install'); b.disabled = true;
+            request('POST', WAIVER_AJAX + 'installwebhook', {}).then(function (r) {
+                b.disabled = false;
+                if (!r || r.status !== 0) { feedback('wv-feedback', (r && r.error) || 'Could not install the webhook.', false); return; }
+                if (r.config) st.config = r.config;
+                renderStatus();
+                renderWebhook();
+                var msg = 'Webhook installed (' + (r.subscriptions || []).length + ' subscription' + ((r.subscriptions || []).length === 1 ? '' : 's') + ').';
+                if (r.secretCaptured) msg += ' The webhook secret was captured automatically.';
+                (r.warnings || []).forEach(function (w) { msg += ' \u26a0 ' + w; });
+                feedback('wv-feedback', msg, !(r.warnings || []).length);
+            });
+        }, 'Install webhook');
+    }
+
+    function doRemoveWebhook() {
+        confirmDo('Remove ORK\u2019s webhook subscriptions from your WaiverForever account? New signatures will only be picked up by Sync now and when players return from signing.', function () {
+            var b = $('wv-webhook-remove'); b.disabled = true;
+            request('POST', WAIVER_AJAX + 'removewebhook', {}).then(function (r) {
+                b.disabled = false;
+                if (!r || r.status !== 0) { feedback('wv-feedback', (r && r.error) || 'Could not remove the webhook.', false); return; }
+                if (r.config) st.config = r.config;
+                renderWebhook();
+                feedback('wv-feedback', 'Removed ' + (r.removed || 0) + ' webhook subscription' + (r.removed === 1 ? '' : 's') + '.', true);
+            });
+        }, 'Remove webhook');
+    }
+
+    function doSyncNow() {
+        var b = $('wv-sync-btn'), out = $('wv-sync-result');
+        b.disabled = true;
+        request('POST', WAIVER_AJAX + 'syncnow', {}).then(function (r) {
+            b.disabled = false;
+            if (!r || r.status !== 0) {
+                out.className = 'wv-note wv-err'; out.textContent = (r && r.error) || 'Sync failed.'; show(out, true); return;
+            }
+            var rp = r.report || {};
+            if (r.config) { st.config = r.config; renderStatus(); renderSyncInfo(); }
+            out.className = 'wv-note ' + (rp.Error ? 'wv-err' : 'wv-ok');
+            out.textContent = 'Fetched ' + (rp.Fetched || 0) + ', recorded ' + (rp.Created || 0) + ' new, re-checked ' + (rp.Rechecked || 0)
+                + ', revoked ' + (rp.Revoked || 0) + ', expired ' + (rp.Expired || 0) + '.' + (rp.Error ? ' Error: ' + rp.Error : '');
+            show(out, true);
+            loadRoster();
+        });
     }
 
     function renderExpiry() {
@@ -417,7 +496,6 @@
             $('wv-expire-days').value = c.ExpireDays;
         }
         $('wv-expire-days').disabled = $('wv-expire-never-opt').checked;
-        $('wv-warn-days').value = c.WarnDays;
         $('wv-park-move').checked = c.ParkMovePolicy === 'clear';
         $('wv-instructions').value = c.Instructions || '';
     }
@@ -458,7 +536,6 @@
         stashFormValues();
         var m = curMode(), v = st.vals[m] || {}, d = { Mode: m, Settings: {} };
         d.ExpireDays = $('wv-expire-never-opt').checked ? '' : $('wv-expire-days').value;
-        d.WarnDays = $('wv-warn-days').value;
         d.ParkMovePolicy = $('wv-park-move').checked ? 'clear' : 'keep';
         d.Instructions = $('wv-instructions').value;
         Object.keys(v).forEach(function (k) {
@@ -489,7 +566,7 @@
                 if (r.config.Mode !== 'none') { loadRoster(); }
             });
         };
-        if ((was === 'link' || was === 'smartwaiver') && d.Mode === 'none') {
+        if ((was === 'link' || isPull(was)) && d.Mode === 'none') {
             confirmDo('Turn off digital waivers? Players will no longer be able to sign online. Waivers already on file stay as they are.', go, 'Turn off waivers');
         } else {
             go();
@@ -527,7 +604,7 @@
                 if (r && r.status === 0) {
                     st.config.WebhookUrl = r.webhookUrl;
                     renderWebhook();
-                    feedback('wv-feedback', 'New webhook URL created. Paste it into SmartWaiver.', true);
+                    feedback('wv-feedback', 'New webhook URL created. ' + (st.config.Mode === 'waiverforever' ? 'Use Install webhook to point WaiverForever at it.' : 'Paste it into SmartWaiver.'), true);
                 } else feedback('wv-feedback', (r && r.error) || 'Could not rotate.', false);
             });
         }, 'Rotate webhook');
@@ -583,6 +660,9 @@
         $('wv-test-btn').addEventListener('click', doTest);
         $('wv-webhook-copy').addEventListener('click', copyWebhook);
         $('wv-webhook-rotate').addEventListener('click', rotateWebhook);
+        $('wv-webhook-install').addEventListener('click', doInstallWebhook);
+        $('wv-webhook-remove').addEventListener('click', doRemoveWebhook);
+        $('wv-sync-btn').addEventListener('click', doSyncNow);
     }
 
     // ── init ────────────────────────────────────────────────

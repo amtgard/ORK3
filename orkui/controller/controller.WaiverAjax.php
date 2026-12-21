@@ -5,7 +5,8 @@
  * unchanged; secrets never leave the server (the domain masks them).
  *
  *   WaiverAjax/kingdom/{kid}/config|roster          GET
- *   WaiverAjax/kingdom/{kid}/saveconfig|test|rotatewebhook|preview   POST
+ *   WaiverAjax/kingdom/{kid}/saveconfig|test|rotatewebhook|preview|syncnow|installwebhook|removewebhook   POST
+ *   WaiverAjax/player/{mid}/sync   POST (officer who can verify the player)
  */
 class Controller_WaiverAjax extends Controller
 {
@@ -31,7 +32,7 @@ class Controller_WaiverAjax extends Controller
     private function configInput(): array
     {
         $in = [];
-        foreach (['Mode', 'ExpireDays', 'WarnDays', 'ParkMovePolicy', 'Instructions'] as $k) {
+        foreach (['Mode', 'ExpireDays', 'ParkMovePolicy', 'Instructions'] as $k) {
             if (isset($_POST[$k])) {
                 $in[$k] = is_array($_POST[$k]) ? '' : (string) $_POST[$k];
             }
@@ -96,6 +97,26 @@ class Controller_WaiverAjax extends Controller
             $r = $this->Waiver->rotate_webhook($uid, $kingdom_id);
             $this->reply($r, ['webhookUrl' => $r['WebhookUrl'] ?? null]);
 
+        } elseif ($action === 'syncnow') {
+            $this->postOnly();
+            $r = $this->Waiver->sync_kingdom($uid, $kingdom_id);
+            $this->reply($r, ['report' => $r['Report'] ?? null, 'config' => $this->Waiver->get_config($kingdom_id)]);
+
+        } elseif ($action === 'installwebhook') {
+            $this->postOnly();
+            $r = $this->Waiver->install_webhook($uid, $kingdom_id);
+            $this->reply($r, [
+                'subscriptions' => $r['Subscriptions'] ?? [],
+                'secretCaptured' => (bool) ($r['SecretCaptured'] ?? false),
+                'warnings' => $r['Warnings'] ?? [],
+                'config' => $this->Waiver->get_config($kingdom_id),
+            ]);
+
+        } elseif ($action === 'removewebhook') {
+            $this->postOnly();
+            $r = $this->Waiver->remove_webhook($uid, $kingdom_id);
+            $this->reply($r, ['removed' => (int) ($r['Removed'] ?? 0), 'config' => $this->Waiver->get_config($kingdom_id)]);
+
         } elseif ($action === 'preview') {
             $this->postOnly();
             $r = $this->Waiver->preview_link_url($uid, $kingdom_id, (string) ($_POST['UrlTemplate'] ?? ''));
@@ -110,5 +131,43 @@ class Controller_WaiverAjax extends Controller
         } else {
             echo json_encode(['status' => 1, 'error' => 'Unknown action']);
         }
+    }
+
+    /** WaiverAjax/player/{mid}/sync: officer re-checks one player's waiver with the provider. */
+    public function player($p = null)
+    {
+        header('Content-Type: application/json');
+        $parts  = explode('/', $p ?? '');
+        $mid    = (int) preg_replace('/[^0-9]/', '', $parts[0] ?? '');
+        $action = $parts[1] ?? '';
+
+        if (!isset($this->session->user_id)) {
+            echo json_encode(['status' => 5, 'error' => 'Not logged in']);
+            exit;
+        }
+        if (!valid_id($mid)) {
+            echo json_encode(['status' => 1, 'error' => 'Invalid player ID']);
+            exit;
+        }
+        if ($action !== 'sync') {
+            echo json_encode(['status' => 1, 'error' => 'Unknown action']);
+            return;
+        }
+        $this->postOnly();
+        $uid = (int) $this->session->user_id;
+        $this->load_model('Waiver');
+        $r = $this->Waiver->sync_player($uid, $mid);
+        $officer = null;
+        if ((int) ($r['Status'] ?? 1) === 0) {
+            $officer = $this->Waiver->officer_view($uid, $mid);
+        }
+        $this->reply($r, [
+            'state'     => $r['State'] ?? null,
+            'expiresOn' => $r['ExpiresOn'] ?? null,
+            'ingested'  => (int) ($r['Ingested'] ?? 0),
+            'rechecked' => (int) ($r['Rechecked'] ?? 0),
+            'changes'   => $r['Changes'] ?? [],
+            'officer'   => $officer,
+        ]);
     }
 }
