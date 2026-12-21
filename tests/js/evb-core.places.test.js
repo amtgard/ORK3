@@ -123,3 +123,22 @@ test('ignore.location turns every tier off', () => {
   assert.equal(pe('Tournament at Main Fighting Field', { ignore: { location: true } }).location, '');
   assert.equal(pe('Tournament @Main Fighting Field', { ignore: { location: true } }).location, '');
 });
+
+test('filler words never make a one-word name look longer', () => {
+  ['Open the Tavern', 'Clean the Tavern', 'Help open the Tavern', 'Bardic - Tavern', 'Hands on - Archery', 'Fight in - Tavern'].forEach(text => {
+    const r = pe(text);
+    assert.deepEqual([r.title, r.location], [text, ''], text);
+  });
+  // The same with only a schedule location and no map places (as master).
+  const r = C.parseEntry('Open the Pavilion', ctx({ locations: ['Pavilion'] }));
+  assert.deepEqual([r.title, r.location], ['Open the Pavilion', '']);
+});
+
+test('without places, an at with too many free words gives no location', () => {
+  const r = C.parseEntry('Class in the Pavilion meet at #bg', ctx({ locations: ['Pavilion'] }));
+  assert.equal(r.location, '');
+});
+
+test('placesFromPois result is frozen', () => {
+  assert.ok(Object.isFrozen(C.placesFromPois([{ id: 1, label: 'X', aliases: [] }])));
+});

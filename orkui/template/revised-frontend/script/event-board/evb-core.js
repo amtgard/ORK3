@@ -399,6 +399,7 @@
             });
         });
         out.forEach(function (pl) { delete pl.seen; });
+        Object.freeze(out);
         placesMemo.set(pois, out);
         return out;
     }
@@ -1023,12 +1024,16 @@
         var parts = [];
         for (var n = 0; n < MAX_PLACE_WORDS; n++) {
             var v = placeTok(toks[p + n]);
-            if (v === null) break;
+            // A token with no key ('-', '@') ends the run (a leading 'the' is dropped by the key, and not counted in words):
+            // filler is never part of a name.
+            if (v === null || !placeKey(v)) break;
             parts.push(v);
         }
         for (var k = parts.length; k >= 1; k--) {
             var hit = idx.map[placeKey(parts.slice(0, k).join(' '))];
-            if (hit && (!mapOnly || hit.onMap)) return { name: hit.name, onMap: hit.onMap, len: k };
+            if (hit && (!mapOnly || hit.onMap)) {
+                return { name: hit.name, onMap: hit.onMap, len: k, words: placeKey(parts.slice(0, k).join(' ')).split(' ').length };
+            }
         }
         return null;
     }
@@ -1172,7 +1177,11 @@
             var j = i + 1;
             while (j < toks.length && isWord(toks[j]) && !/^[#$]/.test(toks[j].value)) j++;
             var count = j - i - 1;
-            if (count < 1 || count > 6) break;
+            if (count < 1 || count > 6) {
+                // Without places, as before: no location at all.
+                if (!(idx.places && idx.places.length)) return { location: '', guess: false, choices: [] };
+                break;
+            }
             var words = [];
             for (var k = i + 1; k < j; k++) words.push(toks[k].value);
             var fit = partialPlaces(words, idx);
@@ -1220,13 +1229,13 @@
             var the = lowerAt(toks, i + 1) === 'the';
             var p = the ? i + 2 : i + 1;
             var hit = matchPlaceAt(toks, p, idx, false);
-            if (!hit || (hit.len < 2 && !the)) continue;
+            if (!hit || (hit.words < 2 && !the)) continue;
             for (var k = i; k < p + hit.len; k++) toks[k].claimed = true;
             return hit.name;
         }
         for (i = 1; i <= last; i++) {
             var end = matchPlaceAt(toks, i, idx, false);
-            if (!end || end.len < 2 || i + end.len - 1 !== last) continue;
+            if (!end || end.words < 2 || i + end.len - 1 !== last) continue;
             var before = false;
             for (var b = 0; b < i && !before; b++) before = isWord(toks[b]);
             if (!before) continue;
