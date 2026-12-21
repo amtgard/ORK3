@@ -1887,7 +1887,7 @@
             host.appendChild(doc.createTextNode(' '));
             host.appendChild(pb);
             if (past) host.appendChild(renderPast(pb));
-            host.appendChild(el('p', 'esm-empty-hint', 'A wide picture with north at the top, and lettering large enough to read on a phone, works best.'));
+            host.appendChild(el('p', 'esm-empty-hint', 'A wide picture with north at the top, and lettering large enough to read on a phone, works best. You can also paste a copied image (Ctrl/Cmd+V).'));
             var st = el('p', 'esm-empty-status');
             st.setAttribute('role', 'status');
             if (up) uploadStatus(st);
@@ -2244,6 +2244,25 @@
 
         doc.addEventListener('esm:changed', function () { renderEmpty(); });      // renderEmpty also syncs the Edit button
         renderEmpty();
+
+        // Paste a picture from the clipboard (screenshot, copied image) while the empty "Add a site map" panel is showing.
+        doc.addEventListener('paste', function (e) {
+            var host = $('esm-empty');
+            if (!host || host.hidden || up || cfg().map || cfg().canEdit === false) return;
+            if (!host.offsetParent) return;                                   // Map tab not showing
+            var t = e.target;
+            if (t && t.closest && t.closest('input, textarea, select, [contenteditable=""], [contenteditable="true"]')) return;
+            var items = (e.clipboardData && e.clipboardData.items) || [];
+            for (var i = 0; i < items.length; i++) {
+                if (items[i].kind === 'file' && /^image\/(png|jpeg|webp)$/.test(items[i].type)) {
+                    var f = items[i].getAsFile();
+                    if (!f) continue;
+                    e.preventDefault();
+                    startUpload(f, false, $('esm-upload-btn'));
+                    return;
+                }
+            }
+        });
 
         bindOnce();
 
