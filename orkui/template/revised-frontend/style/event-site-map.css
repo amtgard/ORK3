@@ -155,3 +155,156 @@ html[data-theme="dark"] .esm-place-count { background: #1a202c; color: #a0aec0; 
     .esm-viewport { overflow: visible; max-height: none; border: 0; }
     .esm-stage { width: 100% !important; }
 }
+
+/* ---- Edit mode ---- */
+/* Everything here belongs to esm-edit.js. The picture and markers are still not themed; only the chrome is. */
+.esm-editing .esm-img { cursor: crosshair; }
+.esm-editing .esm-markers { pointer-events: none; }                     /* clicks on empty space reach the picture */
+.esm-editing .esm-pin,
+.esm-editing .esm-label { pointer-events: auto; }
+.esm-editing .esm-label { cursor: text; }
+#esm-root.esm-editing .esm-marker { touch-action: none; cursor: grab; }
+#esm-root.esm-editing .esm-marker:active { cursor: grabbing; }
+.esm-editing .esm-poi.esm-inline-editing .esm-label { visibility: hidden; }
+.esm-editing .esm-viewport { outline: 2px dashed var(--evb-ring); outline-offset: -2px; }
+
+/* The bar */
+.esm-editbar { position: relative; padding: 8px 10px; border: 1px solid var(--ork-border); border-radius: 8px; background: var(--ork-card-bg); color: var(--ork-text); font-size: 13px; }
+.esm-editbar-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+.esm-bar-status { display: inline; min-width: 0; }
+.esm-bar-status[data-kind="error"] .esm-bar-main { color: var(--ork-red-danger, #c53030); font-weight: 600; }
+.esm-bar-status[data-kind="ok"] .esm-bar-main { color: var(--ork-green, #2f855a); font-weight: 600; }
+.esm-bar-status[data-state="failed"] .esm-bar-main { color: var(--ork-red-danger, #c53030); font-weight: 600; }
+.esm-bar-note { font-weight: 400; color: var(--ork-text-muted); }
+#esm-root .esm-bar-retry {
+    margin: 0; padding: 0 2px; font: inherit; font-weight: 700; text-shadow: none; text-decoration: underline;
+    color: inherit; background: none; border: 0; cursor: pointer; box-shadow: none;
+}
+.esm-bar-group { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-left: auto; }
+.esm-bar-label { color: var(--ork-text-muted); font-weight: 600; }
+#esm-root .esm-next-btn { gap: 8px; }
+.esm-next-pin { display: inline-flex; width: 26px; height: 26px; align-items: center; justify-content: center; }
+.esm-next-pin .esm-pin, .esm-ed-icon .esm-pin, .esm-picker-btn .esm-pin { position: static; transform: none; width: 24px; height: 24px; font-size: 12px; }
+.esm-next-pin .esm-pin--glyph, .esm-ed-icon .esm-pin--glyph, .esm-picker-btn .esm-pin--glyph { font-size: 20px; }
+#esm-root .esm-btn-primary { background: var(--evb-ring); border-color: var(--evb-ring); color: #fff; }
+#esm-root .esm-btn-primary:hover { background: var(--evb-ring); filter: brightness(.92); border-color: var(--evb-ring); }
+#esm-root .esm-btn-primary:disabled { opacity: .6; cursor: default; }
+#esm-root .esm-btn-danger { color: var(--ork-red-danger, #c53030); border-color: var(--ork-red-danger, #c53030); }
+.esm-help {
+    position: absolute; right: 8px; top: calc(100% + 4px); z-index: var(--z-dropdown, 300); box-sizing: border-box; width: 280px; max-width: calc(100% - 16px);
+    padding: 10px 12px; border: 1px solid var(--ork-border); border-radius: 8px; background: var(--ork-card-bg); box-shadow: 0 6px 20px rgba(0, 0, 0, .25);
+}
+.esm-help[hidden], .esm-picker-pop[hidden], .esm-poi-editor[hidden], .esm-ed-picker[hidden] { display: none; }
+.esm-help-h { margin: 0 0 6px; font-weight: 700; }
+.esm-help-row { margin: 0 0 4px; color: var(--ork-text); }
+.esm-help kbd { display: inline-block; min-width: 20px; padding: 0 5px; margin-right: 4px; font: inherit; font-size: 12px; font-weight: 700; text-align: center; border: 1px solid var(--ork-border); border-radius: 4px; background: var(--ork-bg-secondary); }
+
+/* The icon picker (bar popover and inside the marker panel) */
+.esm-picker-pop {
+    position: absolute; z-index: var(--z-dropdown, 300); box-sizing: border-box; width: 300px; max-width: calc(100% - 8px); max-height: 60vh; overflow-y: auto;
+    padding: 8px; border: 1px solid var(--ork-border); border-radius: 8px; background: var(--ork-card-bg); box-shadow: 0 6px 20px rgba(0, 0, 0, .25);
+}
+.esm-picker-h { margin: 6px 0 4px; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--ork-text-muted); }
+.esm-picker-h:first-child { margin-top: 0; }
+.esm-picker-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(36px, 1fr)); gap: 4px; }
+#esm-root .esm-picker-btn {
+    display: flex; align-items: center; justify-content: center; min-width: 36px; min-height: 36px; margin: 0; padding: 2px;
+    background: transparent; border: 1px solid transparent; border-radius: 6px; cursor: pointer; box-shadow: none; text-shadow: none;
+}
+#esm-root .esm-picker-btn:hover { background: var(--ork-bg-secondary); border-color: var(--ork-border); }
+#esm-root .esm-picker-btn[aria-pressed="true"] { border-color: var(--evb-ring); background: var(--ork-bg-secondary); }
+#esm-root .esm-picker-btn:focus-visible, #esm-root .esm-swatch:focus-visible, #esm-root .esm-bar-retry:focus-visible,
+.esm-poi-editor .esm-ed-input:focus-visible, .esm-label-input:focus-visible { outline: 2px solid var(--evb-ring); outline-offset: 2px; }
+.esm-ed-picker { margin: 0 0 8px; padding: 6px; max-height: 220px; overflow-y: auto; border: 1px solid var(--ork-border); border-radius: 6px; background: var(--ork-bg-secondary); }
+
+/* The marker's panel: beside the marker on a desktop, a sheet at the bottom on a phone */
+.esm-poi-editor {
+    position: fixed; z-index: var(--z-modal, 1000); box-sizing: border-box; width: 300px; max-width: calc(100vw - 16px);
+    padding: 12px; border: 1px solid var(--ork-border); border-radius: 8px;
+    background: var(--ork-card-bg); color: var(--ork-text); box-shadow: 0 8px 28px rgba(0, 0, 0, .3); font-size: 13px;
+}
+.esm-ed-field { margin: 0 0 10px; }
+.esm-ed-lbl { display: block; margin: 0 0 4px; font-size: 12px; font-weight: 700; color: var(--ork-text-muted); }
+.esm-ed-row { display: flex; gap: 6px; align-items: center; }
+#esm-root .esm-ed-icon { flex: none; width: 40px; min-width: 40px; padding: 2px; }
+#esm-root .esm-poi-editor .esm-ed-input {
+    flex: 1; width: 100%; min-width: 0; min-height: 36px; margin: 0; padding: 4px 8px; box-sizing: border-box;
+    font: inherit; font-size: 14px; color: var(--ork-text); background: var(--ork-card-bg);
+    border: 1px solid var(--ork-border); border-radius: 6px; box-shadow: none; text-shadow: none;
+}
+#esm-root .esm-poi-editor .esm-ed-input:focus { border-color: var(--evb-ring); box-shadow: 0 0 0 3px rgba(66, 153, 225, .2); }
+.esm-ed-hint { margin: 4px 0 0; font-size: 12px; color: var(--ork-text-muted); }
+.esm-ed-swatches { display: flex; flex-wrap: wrap; gap: 6px; }
+#esm-root .esm-swatch {
+    width: 28px; height: 28px; min-width: 28px; margin: 0; padding: 0; border: 2px solid #fff; border-radius: 50%;
+    box-shadow: 0 0 0 1px var(--ork-border); cursor: pointer;
+}
+#esm-root .esm-swatch[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--ork-text); }
+#esm-root .esm-swatch--default {
+    width: auto; min-width: 0; padding: 0 10px; border-radius: 14px; border: 1px solid var(--ork-border); box-shadow: none;
+    font: inherit; font-size: 12px; font-weight: 600; color: var(--ork-text); background: var(--ork-card-bg);
+}
+#esm-root .esm-swatch--default[aria-pressed="true"] { border-color: var(--ork-text); box-shadow: 0 0 0 1px var(--ork-text); }
+.esm-ed-pos { margin: 0 0 10px; font-size: 12px; color: var(--ork-text-muted); }
+.esm-ed-actions { display: flex; justify-content: space-between; gap: 8px; }
+
+/* Renaming in place */
+.esm-label-input {
+    position: absolute; z-index: 5; box-sizing: border-box; height: 26px; margin: 0; padding: 1px 6px;
+    font: inherit; font-size: 12px; font-weight: 600; color: #1a202c; background: #fff;
+    border: 2px solid var(--evb-ring); border-radius: 3px; box-shadow: 0 1px 4px rgba(0, 0, 0, .4);
+}
+
+/* Dark theme: chrome only. The label input stays a white plate, like every label. */
+html[data-theme="dark"] .esm-editbar,
+html[data-theme="dark"] .esm-help,
+html[data-theme="dark"] .esm-picker-pop,
+html[data-theme="dark"] .esm-poi-editor { background: #2d3748; border-color: #4a5568; color: #e2e8f0; }
+html[data-theme="dark"] .esm-help,
+html[data-theme="dark"] .esm-picker-pop,
+html[data-theme="dark"] .esm-poi-editor { box-shadow: 0 8px 28px rgba(0, 0, 0, .6); }
+html[data-theme="dark"] .esm-ed-picker { background: #1a202c; border-color: #4a5568; }
+html[data-theme="dark"] .esm-bar-label,
+html[data-theme="dark"] .esm-bar-note,
+html[data-theme="dark"] .esm-picker-h,
+html[data-theme="dark"] .esm-ed-lbl,
+html[data-theme="dark"] .esm-ed-hint,
+html[data-theme="dark"] .esm-ed-pos { color: #a0aec0; }
+html[data-theme="dark"] .esm-help-row { color: #e2e8f0; }
+html[data-theme="dark"] .esm-help kbd { background: #1a202c; border-color: #4a5568; }
+html[data-theme="dark"] .esm-bar-status[data-kind="error"] .esm-bar-main,
+html[data-theme="dark"] .esm-bar-status[data-state="failed"] .esm-bar-main { color: #fc8181; }
+html[data-theme="dark"] .esm-bar-status[data-kind="ok"] .esm-bar-main { color: #68d391; }
+html[data-theme="dark"] #esm-root .esm-btn-danger { color: #fc8181; border-color: #fc8181; }
+html[data-theme="dark"] #esm-root .esm-btn-primary { background: var(--evb-ring); border-color: var(--evb-ring); color: #1a202c; }
+html[data-theme="dark"] #esm-root .esm-picker-btn:hover { background: #3b475c; border-color: #4a5568; }
+html[data-theme="dark"] #esm-root .esm-picker-btn[aria-pressed="true"] { background: #3b475c; border-color: var(--evb-ring); }
+html[data-theme="dark"] #esm-root .esm-swatch { border-color: #2d3748; box-shadow: 0 0 0 1px #4a5568; }
+html[data-theme="dark"] #esm-root .esm-swatch[aria-pressed="true"] { box-shadow: 0 0 0 2px #e2e8f0; }
+html[data-theme="dark"] #esm-root .esm-swatch--default { color: #e2e8f0; background: #2d3748; border-color: #4a5568; box-shadow: none; }
+html[data-theme="dark"] #esm-root .esm-swatch--default[aria-pressed="true"] { border-color: #e2e8f0; box-shadow: 0 0 0 1px #e2e8f0; }
+/* The site's dark input rule carries #theme_container, so the panel's inputs need it too. */
+html[data-theme="dark"] #theme_container .esm-poi-editor input { background-color: #1a202c; color: #e2e8f0; border-color: #4a5568; }
+html[data-theme="dark"] #theme_container .esm-poi-editor input:focus { border-color: var(--evb-ring); background-color: #1a202c; }
+html[data-theme="dark"] #theme_container .esm-poi-editor input::placeholder { color: #718096; }
+
+/* Phones: the panel is a sheet at the bottom of the screen; bigger touch targets */
+@media (max-width: 700px) {
+    .esm-poi-editor {
+        left: 0; right: 0; top: auto; bottom: 0; width: auto; max-width: none; max-height: 70vh; overflow-y: auto;
+        border-radius: 12px 12px 0 0; padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+    }
+    .esm-bar-group { margin-left: 0; width: 100%; }
+    .esm-picker-pop { width: auto; left: 8px !important; right: 8px; }
+    #esm-root .esm-picker-btn, #esm-root .esm-poi-editor .esm-ed-input { min-height: 44px; min-width: 44px; }
+    #esm-root .esm-swatch { width: 36px; height: 36px; min-width: 36px; }
+    #esm-root .esm-swatch--default { width: auto; padding: 0 12px; min-width: 0; }
+    .esm-label-input { font-size: 16px; height: 32px; }   /* 16px stops the iOS focus zoom */
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .esm-poi-editor, .esm-picker-pop, .esm-help { transition: none; animation: none; }
+}
+@media print {
+    .esm-poi-editor, .esm-picker-pop, .esm-help { display: none !important; }
+}

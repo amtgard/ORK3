@@ -1,0 +1,1407 @@
+/*
+ * EvSiteMapEdit: the site map's editor core (spec 6.9), for people who can manage the schedule.
+ *
+ * Plugs into esm-view.js (EvSiteMapView): the viewer draws the markers, this file adds Edit mode:
+ * click the picture to drop a marker, drag or arrow-key it, edit its label in place, a small panel
+ * for icon / colour / "Also called", delete through the in-page confirm, and an optimistic save
+ * queue (one request at a time, merged per marker, stale replies ignored).
+ *
+ * Two halves in one file:
+ *   - the pure logic (createQueue, buildFields, parseAliases, deleteMessage, renamedMessage),
+ *     exported for node --test (tests/js/esm-edit.queue.test.js);
+ *   - the DOM wiring, which runs only in a page with EvConfig.siteMap.
+ *
+ * Contract: markers are changed by REPLACING EvConfig.siteMap.pois with a new array and then
+ * dispatching 'esm:changed' {detail:{pois}} on document. User text goes in through textContent only.
+ * Never native alert/confirm/prompt.
+ */
+(function (root) {
+    'use strict';
+
+    // =====================================================================================
+    // Pure logic
+    // =====================================================================================
+    var logic = (function () {
+        var NETWORK = { status: -1, error: 'network' };
+
+        function copy(o) {
+            var out = {}, k;
+            for (k in o) if (Object.prototype.hasOwnProperty.call(o, k)) out[k] = o[k];
+            return out;
+        }
+
+        // Client-shape change {label, aliases, icon, color, x, y} -> the form fields the server reads.
+        // Aliases always go as a JSON array string ("[]" clears), never an empty string.
+        function buildFields(change) {
+            var f = {};
+            if (change.label !== undefined) f.Label = String(change.label);
+            if (change.aliases !== undefined) f.Aliases = JSON.stringify(Array.isArray(change.aliases) ? change.aliases.map(String) : []);
+            if (change.icon !== undefined) f.Icon = String(change.icon);
+            if (change.color !== undefined) f.Color = String(change.color);
+            if (change.x !== undefined) f.X = String(change.x);
+            if (change.y !== undefined) f.Y = String(change.y);
+            return f;
+        }
+
+        function fullChange(poi) {
+            return {
+                label: String(poi.label == null ? '' : poi.label),
+                aliases: Array.isArray(poi.aliases) ? poi.aliases.slice() : [],
+                icon: poi.icon, color: poi.color == null ? '' : poi.color, x: poi.x, y: poi.y
+            };
+        }
+
+        // "a, b ,, A" -> ['a', 'b'] (trimmed, no empties, no case-insensitive repeats, within the limits).
+        function parseAliases(text, limits) {
+            var maxN = limits && limits.aliases > 0 ? limits.aliases : 5;
+            var maxLen = limits && limits.alias > 0 ? limits.alias : 40;
+            var seen = {}, out = [];
+            String(text == null ? '' : text).split(',').forEach(function (part) {
+                var a = part.replace(/\s+/g, ' ').trim().slice(0, maxLen).trim();
+                var k = a.toLowerCase();
+                if (!a || seen[k] || out.length >= maxN) return;
+                seen[k] = true;
+                out.push(a);
+            });
+            return out;
+        }
+
+        function sameList(a, b) {
+            if (a.length !== b.length) return false;
+            for (var i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
+            return true;
+        }
+
+        function deleteMessage(label, count, isLast) {
+            var m = "Delete '" + label + "'?";
+            if (count > 0 && isLast) {
+                m += ' ' + count + (count === 1 ? ' schedule item uses' : ' schedule items use') + ' this location. ' +
+                    (count === 1 ? 'It keeps' : 'They keep') + " the words '" + label + "' but will no longer link to the map.";
+            }
+            return m;
+        }
+
+        function renamedMessage(n, label) {
+            return 'Renamed. ' + n + (n === 1 ? ' schedule item now says' : ' schedule items now say') + " '" + label + "'.";
+        }
+
+        // The save queue. One request at a time; waiting changes to one marker are merged; each marker
+        // has a sequence counter and a reply to an older change never overwrites a newer local state.
+        //   opts.post(action, fields) -> Promise<reply>   (rejects {status:-1, error} when unreachable)
+        //   opts.seen(id) -> version string the client last saw for that marker (or falsy)
+        //   opts.core -> EvSiteMapCore (mergeChange, isStaleReply, newClientKey)
+        //   opts.on: state(s), mapped(tempKey, realId), applied(id, poi, {stale, added}), conflict(id, poi, {stale}),
+        //            gone(id), deleted(id, inUse), rejected(kind, id, error, status), relabeled(n, label), stopped(reply)
+        function createQueue(opts) {
+            var core = opts.core, cb = opts.on || {}, postFn = opts.post, seenFn = opts.seen || function () { return ''; };
+            var seq = {}, alias = {}, queue = [], inflight = null, running = false, stopped = false, state = 'idle', last = null;
+
+            function canon(k) {
+                var n = 0;
+                k = +k;
+                while (alias[k] !== undefined && n++ < 20) k = alias[k];
+                return k;
+            }
+            function setState(s) {
+                if (s === state) return;
+                state = s;
+                if (cb.state) cb.state(s);
+            }
+            function bump(k) { seq[k] = (seq[k] || 0) + 1; return seq[k]; }
+            function queuedFor(k) {
+                for (var i = 0; i < queue.length; i++) if (queue[i].kind !== 'delete' && canon(queue[i].k) === k) return queue[i];
+                return null;
+            }
+            function dropFor(k) { queue = queue.filter(function (e) { return canon(e.k) !== k; }); }
+
+            function request(e) {
+                var f;
+                if (e.kind === 'add') {
+                    f = buildFields(e.change);
+                    f.ClientKey = e.clientKey;
+                    return { action: 'sitemap_poi_save', fields: f };
+                }
+                var id = canon(e.k);
+                if (!(id > 0)) return null;
+                if (e.kind === 'delete') return { action: 'sitemap_poi_delete', fields: { Id: String(id) } };
+                f = buildFields(e.change);
+                f.Id = String(id);
+                var seen = seenFn(id);
+                if (seen) f.Seen = String(seen);
+                return { action: 'sitemap_poi_save', fields: f };
+            }
+
+            function requeue(e) {
+                var q = e.kind === 'delete' ? null : queuedFor(canon(e.k));
+                if (q) {                                     // newer waiting changes win over the failed request's
+                    q.change = core.mergeChange(e.change, q.change);
+                    if (e.kind === 'add') { q.kind = 'add'; q.clientKey = e.clientKey; }
+                    q.seq = Math.max(q.seq, e.seq);
+                    queue.splice(queue.indexOf(q), 1);
+                    queue.unshift(q);
+                } else {
+                    queue.unshift(e);
+                }
+            }
+
+            function stop(e, reply) {
+                stopped = true; running = false; inflight = null; last = reply;
+                requeue(e);
+                setState('failed');
+                if (cb.stopped) cb.stopped(reply);
+            }
+
+            function reject(e, r) {
+                var k = canon(e.k);
+                dropFor(k);
+                if (cb.rejected) cb.rejected(e.kind, e.kind === 'add' ? e.k : k, r.error || 'That change was not accepted.', +r.status);
+            }
+
+            function handle(e, r) {
+                if (!r || typeof r !== 'object') { stop(e, copy(NETWORK)); return; }
+                var st = +r.status;
+                if (st === 1 || st === 3) { reject(e, r); return; }
+                if (st !== 0) { stop(e, r); return; }
+                var id, stale, poi = r.poi;
+                if (e.kind === 'delete') {
+                    id = canon(e.k);
+                    if (cb.deleted) cb.deleted(id, +r.inUse || 0);
+                    return;
+                }
+                if (e.kind === 'update' && r.gone) {
+                    if (cb.gone) cb.gone(canon(e.k));
+                    return;
+                }
+                if (!poi || typeof poi !== 'object' || !(+poi.id > 0)) { stop(e, copy(NETWORK)); return; }
+                if (e.kind === 'add') {
+                    alias[e.k] = +poi.id;
+                    seq[+poi.id] = Math.max(seq[+poi.id] || 0, seq[e.k] || 0);
+                    if (cb.mapped) cb.mapped(e.k, +poi.id);
+                    stale = core.isStaleReply(e.seq, seq[+poi.id]);
+                    if (cb.applied) cb.applied(+poi.id, poi, { stale: stale, added: true });
+                    return;
+                }
+                id = canon(e.k);
+                stale = core.isStaleReply(e.seq, seq[id] || 0);
+                if (r.conflict) {
+                    if (cb.conflict) cb.conflict(id, poi, { stale: stale });
+                    return;
+                }
+                if (cb.applied) cb.applied(id, poi, { stale: stale, added: false });
+                if (+r.relabeled > 0 && cb.relabeled) cb.relabeled(+r.relabeled, String(poi.label));
+            }
+
+            function done(e, reply) {
+                try { handle(e, reply); } catch (ex) { if (typeof console !== 'undefined' && console.error) console.error(ex); }
+                if (!stopped) { running = false; inflight = null; pump(); }
+            }
+
+            function pump() {
+                if (running || stopped) return;
+                var e = queue.shift();
+                if (!e) { setState('idle'); return; }
+                var req = request(e);
+                if (!req) { pump(); return; }
+                running = true; inflight = e;
+                setState('saving');
+                var p;
+                try { p = postFn(req.action, req.fields); } catch (ex) { p = Promise.reject(copy(NETWORK)); }
+                Promise.resolve(p).then(function (r) { done(e, r); }, function (err) {
+                    stop(e, err && typeof err === 'object' ? err : copy(NETWORK));
+                });
+            }
+
+            return {
+                enqueueAdd: function (k, change) {
+                    var n = bump(k);
+                    queue.push({ kind: 'add', k: k, change: copy(change), seq: n, clientKey: core.newClientKey() });
+                    pump();
+                },
+                enqueueUpdate: function (k, change) {
+                    k = canon(k);
+                    var n = bump(k), e = queuedFor(k);
+                    if (e) { e.change = core.mergeChange(e.change, change); e.seq = n; }
+                    else queue.push({ kind: 'update', k: k, change: copy(change), seq: n });
+                    pump();
+                },
+                enqueueDelete: function (k) {
+                    k = canon(k);
+                    var n = bump(k), e = queuedFor(k);
+                    dropFor(k);
+                    if (e && e.kind === 'add') { pump(); return 'dropped'; }   // never sent: nothing to undo
+                    queue.push({ kind: 'delete', k: k, seq: n });
+                    pump();
+                    return 'queued';
+                },
+                retry: function () { if (stopped) { stopped = false; pump(); } },
+                state: function () { return state; },
+                canon: canon,
+                lastReply: function () { return last; },
+                isBusy: function () { return running || queue.length > 0 || stopped; }
+            };
+        }
+
+        return {
+            buildFields: buildFields, fullChange: fullChange, parseAliases: parseAliases, sameList: sameList,
+            deleteMessage: deleteMessage, renamedMessage: renamedMessage, createQueue: createQueue
+        };
+    })();
+
+    if (typeof module === 'object' && module.exports) module.exports = logic;
+    if (root && root.document && root.EvConfig && root.EvConfig.siteMap && !root.EvSiteMapEdit) initDom(root, logic);
+
+    // =====================================================================================
+    // DOM wiring
+    // =====================================================================================
+    function initDom(win, L) {
+        var Core = win.EvSiteMapCore, View = win.EvSiteMapView, Board = win.EvBoardCore, doc = win.document;
+        if (!Core || !View || !Board) return;
+        if (!doc.getElementById('esm-root')) return;
+
+        var DRAG_PX = 5;                 // movement under this is a click, not a drag
+        var KEY_DEBOUNCE = 600;
+        var EDGE_PX = 40;                // auto-scroll band at the viewport's edges
+        var PHONE = '(max-width: 700px)';
+
+        var editing = false;
+        var entering = null;
+        var saved = {};                  // id -> the marker as the server last confirmed it
+        var drafts = {};                 // temp id -> true: dropped, no label yet, nothing sent
+        var tempSeq = 0;
+        var nextKind = { icon: 'shape-pin', color: '' };
+        var editorId = null;             // the marker whose panel is open
+        var inline = null;               // {id, input, finish} while a label is edited in place
+        var kbTimers = {};
+        var drag = null;
+        var drop = null;
+        var dragRaf = 0;
+        var posRaf = 0;
+        var override = null;             // {text, kind}: a notice shown while the queue is idle
+        var refreshing = false;
+        var wasSaving = false;
+        var idleWaiters = [];
+        var unloadOn = false;
+        var focusAfterPublish = null;
+
+        function $(id) { return doc.getElementById(id); }
+        function cfg() { return win.EvConfig.siteMap || {}; }
+        function pois() { return Array.isArray(cfg().pois) ? cfg().pois : []; }
+        function limits() { return cfg().limits || {}; }
+        function catalogue() { return cfg().catalogue && cfg().catalogue.groups ? cfg().catalogue : { groups: [], colors: [] }; }
+        function phone() { return !!(win.matchMedia && win.matchMedia(PHONE).matches); }
+        function reduced() { return !!(win.matchMedia && win.matchMedia('(prefers-reduced-motion: reduce)').matches); }
+        function clamp(v, lo, hi) { return Core.clamp(v, lo, hi); }
+
+        function el(tag, cls, text) {
+            var n = doc.createElement(tag);
+            if (cls) n.className = cls;
+            if (text != null) n.textContent = text;
+            return n;
+        }
+        function button(cls, text, label, tip) {
+            var b = el('button', cls, text);
+            b.type = 'button';
+            if (label) b.setAttribute('aria-label', label);
+            if (tip) b.setAttribute('data-tip', tip);
+            return b;
+        }
+
+        function poiById(id) {
+            var list = pois();
+            for (var i = 0; i < list.length; i++) if (+list[i].id === +id) return list[i];
+            return null;
+        }
+        function clonePoi(p) {
+            var c = {}; for (var k in p) if (Object.prototype.hasOwnProperty.call(p, k)) c[k] = p[k];
+            c.aliases = Array.isArray(p.aliases) ? p.aliases.slice() : [];
+            return c;
+        }
+        function setPois(next) { win.EvConfig.siteMap.pois = next; }   // always a NEW array
+
+        function snapshotSaved() {
+            saved = {};
+            pois().forEach(function (p) { if (+p.id > 0) saved[p.id] = clonePoi(p); });
+        }
+
+        // ---- Changing markers --------------------------------------------------------
+
+        // Replace one marker with a patched copy. silent: no esm:changed (drags and key steps publish at the end).
+        function updatePoi(id, patch, silent) {
+            var out = null;
+            setPois(pois().map(function (p) {
+                if (+p.id !== +id) return p;
+                out = clonePoi(p);
+                for (var k in patch) if (Object.prototype.hasOwnProperty.call(patch, k)) out[k] = patch[k];
+                return out;
+            }));
+            if (out && !silent) publish();
+            return out;
+        }
+
+        function publish() {
+            var ae = doc.activeElement;
+            var keep = null;
+            if (ae && ae.classList && ae.classList.contains('esm-marker') && ae.closest) {
+                var li = ae.closest('.esm-poi');
+                if (li) keep = +li.getAttribute('data-id');
+            }
+            if (focusAfterPublish != null) { keep = focusAfterPublish; focusAfterPublish = null; }
+            doc.dispatchEvent(new win.CustomEvent('esm:changed', { detail: { pois: pois() } }));
+            if (keep != null && doc.activeElement !== ae) {          // the re-render moved or replaced the focused marker
+                var b = markerButton(keep);
+                if (b) b.focus({ preventScroll: true });
+            }
+            syncEditor();
+        }
+
+        function markerLi(id) { return View.markerEl(id); }
+        function markerButton(id) { var li = markerLi(id); return li ? li.querySelector('.esm-marker') : null; }
+
+        function change(id, patch) {                       // a local change that must also be saved
+            id = q.canon(id);
+            var p = updatePoi(id, patch);
+            if (!p || drafts[id]) return p;                // a draft is sent whole when it gets its label
+            q.enqueueUpdate(id, patch);
+            override = null;
+            renderBar();
+            return p;
+        }
+
+        // ---- The save queue ----------------------------------------------------------
+
+        var q = L.createQueue({
+            core: Core,
+            post: function (action, fields) { return post(action, toForm(fields)); },
+            seen: function (id) { return saved[id] ? saved[id].version : ''; },
+            on: {
+                state: onQueueState,
+                mapped: function (k, realId) {
+                    var li = markerLi(k);
+                    if (li) li.setAttribute('data-id', String(realId));       // the viewer reuses this element
+                    if (doc.activeElement && li && li.contains(doc.activeElement)) focusAfterPublish = realId;
+                    setPois(pois().map(function (p) { if (+p.id !== +k) return p; var c = clonePoi(p); c.id = realId; return c; }));
+                    if (editorId === k) editorId = realId;
+                    if (drag && drag.id === k) drag.id = realId;
+                    if (kbTimers[k]) { kbTimers[realId] = kbTimers[k]; delete kbTimers[k]; }
+                },
+                applied: function (id, poi, info) {
+                    saved[id] = clonePoi(poi);
+                    if (poiById(id)) {
+                        if (info.stale) updatePoi(id, { version: poi.version }, true);   // a newer local change is still waiting
+                        else setPois(pois().map(function (p) { return +p.id === +id ? clonePoi(poi) : p; }));
+                    }
+                    publish();
+                },
+                conflict: function (id, poi, info) {
+                    var before = poiById(id);
+                    saved[id] = clonePoi(poi);
+                    if (poiById(id)) {
+                        if (info.stale) updatePoi(id, { version: poi.version }, true);
+                        else {
+                            setPois(pois().map(function (p) { return +p.id === +id ? clonePoi(poi) : p; }));
+                            setBar("Someone else changed '" + String(poi.label || (before && before.label) || '') + "'. Showing their version.", 'info');
+                        }
+                    }
+                    publish();
+                },
+                gone: function (id) {
+                    var p = poiById(id);
+                    var name = p ? String(p.label) : 'A marker';
+                    delete saved[id];
+                    if (editorId === id) hideEditor();
+                    setPois(pois().filter(function (x) { return +x.id !== +id; }));
+                    publish();
+                    setBar("'" + name + "' was removed by someone else.", 'info');
+                },
+                deleted: function (id) { delete saved[id]; },
+                rejected: function (kind, id, error) {
+                    if (kind === 'add') {
+                        if (editorId === id) hideEditor();
+                        setPois(pois().filter(function (x) { return +x.id !== +id; }));
+                    } else if (kind === 'update') {
+                        if (saved[id]) setPois(pois().map(function (p) { return +p.id === +id ? clonePoi(saved[id]) : p; }));
+                    } else if (kind === 'delete') {
+                        if (saved[id] && !poiById(id)) setPois(pois().concat([clonePoi(saved[id])]));
+                    }
+                    publish();
+                    setBar(String(error), 'error');
+                },
+                relabeled: function (n, label) {
+                    setBar(L.renamedMessage(n, label), 'ok');
+                    if (typeof win.evRefreshScheduleGrid === 'function') win.evRefreshScheduleGrid();
+                },
+                stopped: function () { renderBar(); }
+            }
+        });
+
+        function onQueueState(s) {
+            if (s === 'saving') wasSaving = true;
+            if (s === 'idle' && wasSaving) { wasSaving = false; View.announce('Saved'); }
+            setUnload(s !== 'idle');
+            renderBar();
+            if (s === 'idle' || s === 'failed') {
+                var w = idleWaiters; idleWaiters = [];
+                w.forEach(function (fn) { fn(s === 'idle'); });
+            }
+        }
+
+        function setUnload(on) {
+            if (on === unloadOn) return;
+            unloadOn = on;
+            if (on) win.addEventListener('beforeunload', onBeforeUnload);
+            else win.removeEventListener('beforeunload', onBeforeUnload);
+        }
+        function onBeforeUnload(e) { e.preventDefault(); e.returnValue = ''; return ''; }
+
+        function toForm(fields) {
+            var fd = new win.FormData();
+            Object.keys(fields).forEach(function (k) { fd.append(k, fields[k]); });
+            return fd;
+        }
+
+        // POST to EventAjax/<action>/<eventId>/<detailId>. Resolves the parsed JSON reply;
+        // rejects {status:-1, error} when the server cannot be reached or does not answer in JSON.
+        function post(action, formData) {
+            var url = win.EvConfig.uir + 'EventAjax/' + action + '/' + win.EvConfig.eventId + '/' + win.EvConfig.detailId;
+            return win.fetch(url, {
+                method: 'POST', body: formData || new win.FormData(), credentials: 'same-origin',
+                headers: { 'X-Requested-With': 'XMLHttpRequest' }
+            }).then(function (r) {
+                return r.text().then(function (t) {
+                    var j;
+                    try { j = JSON.parse(t); } catch (ex) { j = null; }
+                    if (!j || typeof j !== 'object') {
+                        throw { status: -1, error: action === 'sitemap_image' ? 'That picture is too large to upload.' : 'network' };
+                    }
+                    return j;
+                });
+            }, function () { throw { status: -1, error: 'network' }; });
+        }
+
+        // ---- The status bar ----------------------------------------------------------
+
+        function setBar(text, kind) {
+            override = text ? { text: String(text), kind: kind || 'info' } : null;
+            renderBar();
+        }
+
+        function renderBar() {
+            var host = $('esm-bar-status');
+            if (!host) return;
+            host.textContent = '';
+            var s = q.state();
+            host.setAttribute('data-state', s);
+            var main = el('span', 'esm-bar-main');
+            if (s === 'saving') {
+                main.textContent = 'Saving…';
+            } else if (s === 'failed') {
+                main.appendChild(doc.createTextNode("Couldn't save · "));
+                var retry = button('esm-bar-retry', 'Retry');
+                retry.id = 'esm-retry-btn';
+                retry.addEventListener('click', function () { q.retry(); });
+                main.appendChild(retry);
+                var r = q.lastReply();
+                if (r && +r.status === 5) main.appendChild(el('span', 'esm-bar-note', ' You have been signed out. Sign in again in another tab, then Retry.'));
+                else if (r && r.error && r.error !== 'network') main.appendChild(el('span', 'esm-bar-note', ' ' + String(r.error)));
+            } else if (override) {
+                main.textContent = override.text;
+                host.setAttribute('data-kind', override.kind);
+            } else {
+                main.textContent = 'All changes saved';
+            }
+            if (s !== 'idle' || !override) host.removeAttribute('data-kind');
+            host.appendChild(main);
+        }
+
+        function waitIdle() {
+            if (q.state() === 'idle') return Promise.resolve(true);
+            if (q.state() === 'failed') return Promise.resolve(false);
+            return new Promise(function (resolve) { idleWaiters.push(resolve); });
+        }
+
+        // ---- Building the bar --------------------------------------------------------
+
+        function buildBar() {
+            var bar = $('esm-editbar');
+            if (!bar || $('esm-done-btn')) return;              // built once; Task 11 fills #esm-editbar-file
+            bar.textContent = '';
+            var row = el('div', 'esm-editbar-row');
+            var status = el('div', 'esm-bar-status');
+            status.id = 'esm-bar-status';
+            var title = el('strong', 'esm-bar-title', 'Editing site map');
+            row.appendChild(title);
+            row.appendChild(doc.createTextNode(' · '));
+            row.appendChild(status);
+
+            var group = el('div', 'esm-bar-group');
+            var nextLbl = el('span', 'esm-bar-label', 'Next marker:');
+            var nextBtn = button('esm-btn esm-next-btn');
+            nextBtn.id = 'esm-next-btn';
+            nextBtn.setAttribute('aria-haspopup', 'true');
+            nextBtn.setAttribute('aria-expanded', 'false');
+            nextBtn.setAttribute('data-tip', 'The kind of marker a click on the picture drops');
+            group.appendChild(nextLbl);
+            group.appendChild(nextBtn);
+            var addBtn = button('esm-btn', '+ Add marker');
+            addBtn.id = 'esm-add-btn';
+            addBtn.setAttribute('data-tip', 'Drop a marker in the middle of what you can see');
+            group.appendChild(addBtn);
+            var file = el('span', 'esm-editbar-file');
+            file.id = 'esm-editbar-file';
+            group.appendChild(file);
+            var help = button('esm-btn esm-help-btn', '?', 'Keyboard help', 'Keyboard help');
+            help.id = 'esm-help-btn';
+            help.setAttribute('aria-expanded', 'false');
+            group.appendChild(help);
+            var done = button('esm-btn esm-btn-primary', 'Done');
+            done.id = 'esm-done-btn';
+            group.appendChild(done);
+            row.appendChild(group);
+            bar.appendChild(row);
+
+            var pop = el('div', 'esm-help');
+            pop.id = 'esm-help';
+            pop.hidden = true;
+            pop.appendChild(el('p', 'esm-help-h', 'Keys on a marker'));
+            [
+                ['Tab', 'Move between markers, top to bottom'],
+                ['Arrow keys', 'Move it 1% of the picture (Shift: 0.1%)'],
+                ['Enter', 'Edit its name, icon and colour'],
+                ['Delete', 'Delete it'],
+                ['Esc', 'Close the editor']
+            ].forEach(function (k) {
+                var line = el('p', 'esm-help-row');
+                line.appendChild(el('kbd', '', k[0]));
+                line.appendChild(doc.createTextNode(' ' + k[1]));
+                pop.appendChild(line);
+            });
+            bar.appendChild(pop);
+
+            nextBtn.addEventListener('click', function () { toggleNextPicker(); });
+            addBtn.addEventListener('click', addAtCentre);
+            help.addEventListener('click', function () {
+                var open = pop.hidden;
+                pop.hidden = !open;
+                help.setAttribute('aria-expanded', open ? 'true' : 'false');
+            });
+            done.addEventListener('click', function () { exit(); });
+            refreshNextBtn();
+            renderBar();
+        }
+
+        function refreshNextBtn() {
+            var b = $('esm-next-btn');
+            if (!b) return;
+            var def = View.iconDef(nextKind.icon) || {};
+            b.textContent = '';
+            var pin = el('span', 'esm-next-pin');
+            pin.innerHTML = View.iconHtml(nextKind.icon, nextKind.color);      // catalogue values only
+            b.appendChild(pin);
+            b.appendChild(el('span', 'esm-next-name', String(def.name || 'Pin')));
+            b.appendChild(el('i', 'fas fa-caret-down esm-next-caret'));
+            b.lastChild.setAttribute('aria-hidden', 'true');
+        }
+
+        // ---- The icon picker ----------------------------------------------------------
+
+        // Three headed groups, a grid of buttons (aria-label + data-tip = the name), arrows move within it.
+        function buildPicker(currentIcon, color, onPick) {
+            var wrap = el('div', 'esm-picker');
+            catalogue().groups.forEach(function (g) {
+                var head = el('p', 'esm-picker-h', String(g.label));
+                var grid = el('div', 'esm-picker-grid');
+                grid.setAttribute('role', 'group');
+                grid.setAttribute('aria-label', String(g.label));
+                (g.icons || []).forEach(function (ic) {
+                    var b = button('esm-picker-btn', null, String(ic.name), String(ic.name));
+                    b.setAttribute('data-icon', String(ic.key));
+                    b.setAttribute('aria-pressed', ic.key === currentIcon ? 'true' : 'false');
+                    b.innerHTML = View.iconHtml(ic.key, color);                 // catalogue values only
+                    b.tabIndex = -1;
+                    b.addEventListener('click', function () { onPick(String(ic.key)); });
+                    grid.appendChild(b);
+                });
+                wrap.appendChild(head);
+                wrap.appendChild(grid);
+            });
+            var all = wrap.querySelectorAll('.esm-picker-btn');
+            var start = wrap.querySelector('.esm-picker-btn[aria-pressed="true"]') || all[0];
+            if (start) start.tabIndex = 0;
+            wrap.addEventListener('keydown', function (e) {
+                var btns = Array.prototype.slice.call(wrap.querySelectorAll('.esm-picker-btn'));
+                var cur = btns.indexOf(doc.activeElement);
+                if (cur < 0) return;
+                var cols = 1, grid = doc.activeElement.parentNode, kids = grid.children, top0 = kids[0].offsetTop;
+                for (var i = 1; i < kids.length; i++) { if (kids[i].offsetTop === top0) cols++; else break; }
+                var to = -1;
+                if (e.key === 'ArrowRight') to = cur + 1;
+                else if (e.key === 'ArrowLeft') to = cur - 1;
+                else if (e.key === 'ArrowDown') to = cur + cols;
+                else if (e.key === 'ArrowUp') to = cur - cols;
+                else if (e.key === 'Home') to = 0;
+                else if (e.key === 'End') to = btns.length - 1;
+                else return;
+                e.preventDefault();
+                to = clamp(to, 0, btns.length - 1);
+                btns.forEach(function (b) { b.tabIndex = -1; });
+                btns[to].tabIndex = 0;
+                btns[to].focus();
+            });
+            return wrap;
+        }
+
+        function nextPickerOpen() { var p = $('esm-next-picker'); return !!(p && !p.hidden); }
+
+        function closeNextPicker(refocus) {
+            var p = $('esm-next-picker');
+            if (p) { p.hidden = true; p.textContent = ''; }
+            var b = $('esm-next-btn');
+            if (b) { b.setAttribute('aria-expanded', 'false'); if (refocus) b.focus(); }
+        }
+
+        function toggleNextPicker() {
+            if (nextPickerOpen()) { closeNextPicker(true); return; }
+            var bar = $('esm-editbar'), btn = $('esm-next-btn');
+            if (!bar || !btn) return;
+            var host = $('esm-next-picker');
+            if (!host) {
+                host = el('div', 'esm-picker-pop');
+                host.id = 'esm-next-picker';
+                bar.appendChild(host);
+            }
+            host.textContent = '';
+            host.appendChild(buildPicker(nextKind.icon, nextKind.color, function (key) {
+                nextKind.icon = key;
+                refreshNextBtn();
+                closeNextPicker(true);
+            }));
+            host.hidden = false;
+            btn.setAttribute('aria-expanded', 'true');
+            var br = bar.getBoundingClientRect(), r = btn.getBoundingClientRect();
+            host.style.left = clamp(r.left - br.left, 0, Math.max(0, br.width - 300)) + 'px';
+            host.style.top = (r.bottom - br.top + 4) + 'px';
+            var pressed = host.querySelector('.esm-picker-btn[tabindex="0"]');
+            if (pressed) pressed.focus();
+        }
+
+        // ---- The marker editor panel ----------------------------------------------------
+
+        function isDraft(id) { return !!drafts[id]; }
+
+        function editorEl() { return $('esm-poi-editor'); }
+
+        function ensureEditor() {
+            var p = editorEl();
+            if (p) return p;
+            p = el('div', 'esm-poi-editor');
+            p.id = 'esm-poi-editor';
+            p.setAttribute('role', 'dialog');
+            p.setAttribute('aria-label', 'Edit marker');
+            p.hidden = true;
+            $('esm-root').appendChild(p);
+            return p;
+        }
+
+        function openEditor(id, opt) {
+            opt = opt || {};
+            id = q.canon(id);
+            var poi = poiById(id);
+            if (!poi) return;
+            closeInline(true);
+            if (editorId != null && editorId !== id) closeEditor(false);
+            closeNextPicker(false);
+            editorId = id;
+            var p = ensureEditor();
+            p.hidden = false;
+            buildEditorContents(p, poi);
+            positionEditor();
+            if (phone()) scrollMarkerAboveSheet(id);
+            var input = p.querySelector('.esm-ed-label');
+            if (input && opt.focus !== false) {
+                input.focus({ preventScroll: true });
+                if (opt.select !== false) input.select();
+            }
+        }
+
+        function buildEditorContents(p, poi) {
+            p.textContent = '';
+            var lim = limits();
+
+            var labelWrap = el('div', 'esm-ed-field');
+            var labelLbl = el('label', 'esm-ed-lbl', 'Name');
+            labelLbl.setAttribute('for', 'esm-ed-label');
+            var row = el('div', 'esm-ed-row');
+            var iconBtn = button('esm-btn esm-ed-icon', null, 'Change icon', 'Change icon');
+            iconBtn.id = 'esm-ed-icon';
+            iconBtn.setAttribute('aria-haspopup', 'true');
+            iconBtn.setAttribute('aria-expanded', 'false');
+            var input = el('input', 'esm-ed-input esm-ed-label');
+            input.type = 'text';
+            input.id = 'esm-ed-label';
+            input.maxLength = lim.label > 0 ? lim.label : 60;
+            input.value = String(poi.label || '');
+            input.setAttribute('autocomplete', 'off');
+            row.appendChild(iconBtn);
+            row.appendChild(input);
+            labelWrap.appendChild(labelLbl);
+            labelWrap.appendChild(row);
+            p.appendChild(labelWrap);
+
+            var pickHost = el('div', 'esm-ed-picker');
+            pickHost.id = 'esm-ed-picker';
+            pickHost.hidden = true;
+            p.appendChild(pickHost);
+
+            var colorWrap = el('div', 'esm-ed-field');
+            colorWrap.appendChild(el('span', 'esm-ed-lbl', 'Colour'));
+            var sw = el('div', 'esm-ed-swatches');
+            sw.setAttribute('role', 'group');
+            sw.setAttribute('aria-label', 'Colour');
+            var def = button('esm-swatch esm-swatch--default', 'Default', 'Default colour', 'Default colour');
+            def.setAttribute('data-color', '');
+            sw.appendChild(def);
+            (catalogue().colors || []).forEach(function (c) {
+                var b = button('esm-swatch', null, String(c.name), String(c.name));
+                b.setAttribute('data-color', String(c.key));
+                b.style.background = String(c.hex);
+                sw.appendChild(b);
+            });
+            colorWrap.appendChild(sw);
+            p.appendChild(colorWrap);
+
+            var aliasWrap = el('div', 'esm-ed-field');
+            var aliasLbl = el('label', 'esm-ed-lbl', 'Also called');
+            aliasLbl.setAttribute('for', 'esm-ed-aliases');
+            var aliasIn = el('input', 'esm-ed-input esm-ed-aliases');
+            aliasIn.type = 'text';
+            aliasIn.id = 'esm-ed-aliases';
+            aliasIn.setAttribute('autocomplete', 'off');
+            aliasIn.setAttribute('aria-describedby', 'esm-ed-aliases-hint');
+            aliasIn.value = (poi.aliases || []).join(', ');
+            var hint = el('p', 'esm-ed-hint', 'Other names people use for this place, so the schedule recognises them');
+            hint.id = 'esm-ed-aliases-hint';
+            aliasWrap.appendChild(aliasLbl);
+            aliasWrap.appendChild(aliasIn);
+            aliasWrap.appendChild(hint);
+            p.appendChild(aliasWrap);
+
+            var pos = el('p', 'esm-ed-pos');
+            pos.id = 'esm-ed-pos';
+            p.appendChild(pos);
+
+            var actions = el('div', 'esm-ed-actions');
+            var del = button('esm-btn esm-btn-danger', 'Delete');
+            del.id = 'esm-ed-delete';
+            var done = button('esm-btn esm-btn-primary', 'Done');
+            done.id = 'esm-ed-done';
+            actions.appendChild(del);
+            actions.appendChild(done);
+            p.appendChild(actions);
+
+            // Handlers read editorId when they fire, so a temp id remapped after its add still works.
+            input.addEventListener('keydown', function (e) {
+                if (e.key === 'Enter') { e.preventDefault(); closeEditor(true); }
+                else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeEditor(true, true); }
+            });
+            input.addEventListener('change', function () { applyLabel(editorId, input.value); });
+            aliasIn.addEventListener('change', commitAliases);
+            aliasIn.addEventListener('keydown', function (e) {
+                if (e.key === 'Enter') { e.preventDefault(); commitAliases(); closeEditor(true); }
+            });
+            iconBtn.addEventListener('click', toggleEditorPicker);
+            sw.addEventListener('click', function (e) {
+                var b = e.target.closest ? e.target.closest('.esm-swatch') : null;
+                if (!b || editorId == null) return;
+                setColor(editorId, b.getAttribute('data-color') || '');
+            });
+            del.addEventListener('click', function () { if (editorId != null) requestDelete(editorId); });
+            done.addEventListener('click', function () { closeEditor(true); });
+            syncEditor();
+        }
+
+        // Bring the open panel in step with the marker (after a conflict, a revert, a drag, a key step).
+        function syncEditor() {
+            var p = editorEl();
+            if (!p || p.hidden || editorId == null) return;
+            var poi = poiById(editorId);
+            if (!poi) return;
+            var input = p.querySelector('.esm-ed-label');
+            if (input && doc.activeElement !== input && input.value !== String(poi.label || '')) input.value = String(poi.label || '');
+            var alias = p.querySelector('.esm-ed-aliases');
+            if (alias && doc.activeElement !== alias) alias.value = (poi.aliases || []).join(', ');
+            var iconBtn = $('esm-ed-icon');
+            if (iconBtn) iconBtn.innerHTML = View.iconHtml(poi.icon, poi.color);
+            Array.prototype.forEach.call(p.querySelectorAll('.esm-swatch'), function (b) {
+                b.setAttribute('aria-pressed', (b.getAttribute('data-color') || '') === String(poi.color || '') ? 'true' : 'false');
+            });
+            var pos = $('esm-ed-pos');
+            if (pos) pos.textContent = Core.formatPosition(poi.x, poi.y);
+            Array.prototype.forEach.call(p.querySelectorAll('.esm-picker-btn'), function (b) {
+                b.setAttribute('aria-pressed', b.getAttribute('data-icon') === poi.icon ? 'true' : 'false');
+            });
+        }
+
+        function pickIcon(key) {
+            if (editorId == null) return;
+            nextKind.icon = key;
+            refreshNextBtn();
+            change(editorId, { icon: key });
+            hideEditorPicker(true);
+        }
+
+        function setColor(id, key) {
+            nextKind.color = key;
+            refreshNextBtn();
+            change(id, { color: key });
+        }
+
+        function toggleEditorPicker() {
+            var host = $('esm-ed-picker'), btn = $('esm-ed-icon'), poi = poiById(editorId);
+            if (!host || !btn || !poi) return;
+            if (!host.hidden) { hideEditorPicker(true); return; }
+            host.textContent = '';
+            host.appendChild(buildPicker(poi.icon, poi.color, pickIcon));
+            host.hidden = false;
+            btn.setAttribute('aria-expanded', 'true');
+            var cur = host.querySelector('.esm-picker-btn[tabindex="0"]');
+            if (cur) cur.focus({ preventScroll: true });
+            positionEditor();
+        }
+
+        function editorPickerOpen() { var h = $('esm-ed-picker'); return !!(h && !h.hidden); }
+
+        function hideEditorPicker(refocus) {
+            var host = $('esm-ed-picker'), btn = $('esm-ed-icon');
+            if (host) { host.hidden = true; host.textContent = ''; }
+            if (btn) { btn.setAttribute('aria-expanded', 'false'); if (refocus) btn.focus({ preventScroll: true }); }
+            positionEditor();
+        }
+
+        function hideEditor() {
+            var p = editorEl();
+            if (p) { p.hidden = true; p.textContent = ''; }
+            editorId = null;
+        }
+
+        // Commit what is typed, close the panel. discard: Esc puts the typed text back (a draft is removed).
+        function closeEditor(refocus, discard) {
+            if (editorId == null) return;
+            var id = editorId;
+            var p = editorEl();
+            if (!discard && p && !p.hidden) {
+                var input = p.querySelector('.esm-ed-label');
+                if (input) applyLabel(id, input.value);
+                commitAliases();
+            }
+            id = q.canon(id);
+            if (isDraft(id)) {                              // no label committed: nothing was sent, nothing stays
+                var poi = poiById(id);
+                if (discard || !poi || !String(poi.label || '').trim()) removeDraft(id);
+            }
+            hideEditor();
+            if (refocus) {
+                var b = markerButton(id);
+                if (b) b.focus({ preventScroll: true });
+            }
+        }
+
+        function commitAliases() {
+            var p = editorEl();
+            if (!p || p.hidden || editorId == null) return;
+            var input = p.querySelector('.esm-ed-aliases');
+            var poi = poiById(editorId);
+            if (!input || !poi) return;
+            var list = L.parseAliases(input.value, limits());
+            input.value = list.join(', ');
+            if (!L.sameList(list, poi.aliases || [])) change(editorId, { aliases: list });
+        }
+
+        // The label: a draft is sent as an add on its first non-empty commit; an empty label is never saved.
+        function applyLabel(id, raw) {
+            id = q.canon(id);
+            var poi = poiById(id);
+            if (!poi) return;
+            var max = limits().label > 0 ? limits().label : 60;
+            var val = String(raw == null ? '' : raw).replace(/\s+/g, ' ').trim().slice(0, max).trim();
+            if (isDraft(id)) {
+                if (!val) return;                           // closeEditor / the inline editor drops the draft
+                delete drafts[id];
+                var np = updatePoi(id, { label: val });
+                q.enqueueAdd(id, L.fullChange(np));
+                override = null;
+                renderBar();
+                return;
+            }
+            if (!val) {
+                setBar('A marker needs a name.', 'error');
+                var input = editorEl() && editorEl().querySelector('.esm-ed-label');
+                if (input) input.value = String(poi.label || '');
+                return;
+            }
+            if (val !== poi.label) change(id, { label: val });
+        }
+
+        function removeDraft(id) {
+            delete drafts[id];
+            if (editorId === id) hideEditor();
+            setPois(pois().filter(function (p) { return +p.id !== +id; }));
+            publish();
+        }
+
+        function positionEditor() {
+            var p = editorEl();
+            if (!p || p.hidden || editorId == null) return;
+            if (phone()) { p.style.left = ''; p.style.top = ''; return; }          // a bottom sheet in CSS
+            var li = markerLi(editorId), pin = li && li.querySelector('.esm-pin');
+            if (!pin) return;
+            var pr = pin.getBoundingClientRect();
+            var w = p.offsetWidth, h = p.offsetHeight, vw = win.innerWidth, vh = win.innerHeight;
+            var left = pr.right + 12;
+            if (left + w > vw - 8) left = pr.left - w - 12;
+            left = clamp(left, 8, Math.max(8, vw - w - 8));
+            var top = clamp(pr.top - 8, 8, Math.max(8, vh - h - 8));
+            p.style.left = left + 'px';
+            p.style.top = top + 'px';
+        }
+
+        function schedulePosition() {
+            if (posRaf) return;
+            posRaf = win.requestAnimationFrame(function () { posRaf = 0; positionEditor(); });
+        }
+
+        function scrollMarkerAboveSheet(id) {
+            var p = editorEl(), li = markerLi(id), pin = li && li.querySelector('.esm-pin');
+            if (!p || !pin) return;
+            var over = pin.getBoundingClientRect().bottom - (win.innerHeight - p.offsetHeight) + 24;
+            if (over > 0) win.scrollBy(0, over);
+        }
+
+        // ---- Dropping markers -----------------------------------------------------------
+
+        function imgRect() {
+            var img = View.imgEl();
+            return img ? img.getBoundingClientRect() : null;
+        }
+
+        function createMarker(x, y) {
+            closeEditor(false);
+            closeNextPicker(false);
+            var max = limits().pois > 0 ? limits().pois : 150;
+            if (pois().length >= max) { setBar('This map already has ' + max + ' markers, the most it can hold.', 'error'); return; }
+            var def = View.iconDef(nextKind.icon) || {};
+            var suggest = typeof def.suggest === 'string' ? def.suggest.trim() : '';
+            var id = --tempSeq;
+            var poi = { id: id, label: suggest, aliases: [], icon: nextKind.icon, color: nextKind.color, x: x, y: y, version: '' };
+            setPois(pois().concat([poi]));
+            if (suggest) { q.enqueueAdd(id, L.fullChange(poi)); override = null; renderBar(); }   // saved at once
+            else drafts[id] = true;                                                                // saved with its first label
+            publish();
+            openEditor(id, { select: true });
+        }
+
+        function placeAt(clientX, clientY) {
+            var r = imgRect();
+            if (!r || !r.width || !r.height) return;
+            var pt = Core.percentFromPoint(clientX, clientY, r);
+            createMarker(pt.x, pt.y);
+        }
+
+        function addAtCentre() {
+            var r = imgRect(), vp = View.viewportEl();
+            if (!r) return;
+            var v = vp ? vp.getBoundingClientRect() : r;
+            var l = Math.max(v.left, r.left), rt = Math.min(v.right, r.right);
+            var t = Math.max(v.top, r.top), b = Math.min(v.bottom, r.bottom);
+            if (rt <= l || b <= t) { l = r.left; rt = r.right; t = r.top; b = r.bottom; }
+            var pt = Core.percentFromPoint((l + rt) / 2, (t + b) / 2, r);
+            createMarker(pt.x, pt.y);
+        }
+
+        // ---- Dragging --------------------------------------------------------------------
+
+        function applyDrag() {
+            if (!drag) return;
+            var r = imgRect();
+            if (!r) return;
+            var pt = Core.dragPercent(drag.lastX, drag.lastY, r, drag.grab);
+            drag.cur = pt;
+            var li = markerLi(drag.id);
+            if (li) { li.style.left = pt.x + '%'; li.style.top = pt.y + '%'; }
+            updatePoi(drag.id, { x: pt.x, y: pt.y }, true);
+            View.placeLabels([drag.id]);
+            if (editorId === drag.id) { syncEditor(); positionEditor(); }
+        }
+
+        function autoScrollStep() {
+            dragRaf = 0;
+            if (!drag || !drag.moved) return;
+            var vp = View.viewportEl();
+            if (!vp) return;
+            var v = vp.getBoundingClientRect();
+            var dx = 0, dy = 0;
+            if (drag.lastX < v.left + EDGE_PX) dx = -Math.ceil(clamp((v.left + EDGE_PX - drag.lastX) / EDGE_PX, 0, 1) * 18);
+            else if (drag.lastX > v.right - EDGE_PX) dx = Math.ceil(clamp((drag.lastX - (v.right - EDGE_PX)) / EDGE_PX, 0, 1) * 18);
+            if (drag.lastY < v.top + EDGE_PX) dy = -Math.ceil(clamp((v.top + EDGE_PX - drag.lastY) / EDGE_PX, 0, 1) * 18);
+            else if (drag.lastY > v.bottom - EDGE_PX) dy = Math.ceil(clamp((drag.lastY - (v.bottom - EDGE_PX)) / EDGE_PX, 0, 1) * 18);
+            if (!dx && !dy) return;
+            vp.scrollLeft += dx;
+            vp.scrollTop += dy;
+            applyDrag();
+            dragRaf = win.requestAnimationFrame(autoScrollStep);
+        }
+
+        function onPointerDown(e) {
+            if (!editing) return;
+            var t = e.target;
+            if (drop && e.pointerId !== drop.id) drop = null;               // a second finger: a pinch, not a drop
+            if (e.pointerType === 'mouse' && e.button !== 0) return;
+            var btn = t.closest ? t.closest('.esm-marker') : null;
+            if (btn) {
+                if (inline) return;
+                var li = btn.closest('.esm-poi');
+                var id = li ? +li.getAttribute('data-id') : 0;
+                var poi = poiById(id), r = imgRect();
+                if (!poi || !r) return;
+                drag = {
+                    pointerId: e.pointerId, id: id, btn: btn, sx: e.clientX, sy: e.clientY, lastX: e.clientX, lastY: e.clientY,
+                    grab: Core.grabOffset(e.clientX, e.clientY, r, poi.x, poi.y), moved: false, cur: null, orig: { x: poi.x, y: poi.y }
+                };
+                try { btn.setPointerCapture(e.pointerId); } catch (ex) { /* synthetic pointer */ }
+                e.preventDefault();                                          // no text selection, no scroll start
+                btn.focus({ preventScroll: true });
+                return;
+            }
+            if (t.id === 'esm-img') drop = { id: e.pointerId, x: e.clientX, y: e.clientY };
+        }
+
+        function onPointerMove(e) {
+            if (!drag || e.pointerId !== drag.pointerId) return;
+            drag.lastX = e.clientX; drag.lastY = e.clientY;
+            if (!drag.moved) {
+                if (Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) < DRAG_PX) return;
+                drag.moved = true;
+                if (editorId != null && editorId !== drag.id) closeEditor(false);
+                hideEditorPicker(false);
+            }
+            applyDrag();
+            if (!dragRaf) dragRaf = win.requestAnimationFrame(autoScrollStep);
+        }
+
+        function onPointerUp(e) {
+            if (drag && e.pointerId === drag.pointerId) {
+                var d = drag;
+                drag = null;
+                if (dragRaf) { win.cancelAnimationFrame(dragRaf); dragRaf = 0; }
+                if (d.moved && d.cur) {
+                    if (isDraft(d.id)) publish();                              // local only until it has a label
+                    else { publish(); q.enqueueUpdate(d.id, { x: d.cur.x, y: d.cur.y }); override = null; renderBar(); }
+                } else {
+                    openEditor(d.id, { select: false });
+                }
+                return;
+            }
+            if (drop && e.pointerId === drop.id) {
+                var dd = drop;
+                drop = null;
+                if (Math.hypot(e.clientX - dd.x, e.clientY - dd.y) < DRAG_PX && e.target.id === 'esm-img') placeAt(e.clientX, e.clientY);
+            }
+        }
+
+        function onPointerCancel(e) {
+            if (drop && e.pointerId === drop.id) drop = null;
+            if (drag && e.pointerId === drag.pointerId) {
+                var d = drag;
+                drag = null;
+                if (dragRaf) { win.cancelAnimationFrame(dragRaf); dragRaf = 0; }
+                if (d.moved) {                                                 // put it back where it was
+                    updatePoi(d.id, d.orig, true);
+                    var li = markerLi(d.id);
+                    if (li) { li.style.left = d.orig.x + '%'; li.style.top = d.orig.y + '%'; }
+                    View.placeLabels([d.id]);
+                }
+            }
+        }
+
+        // ---- Keyboard on a marker ------------------------------------------------------------
+
+        function flushMove(id) {
+            id = q.canon(id);
+            if (kbTimers[id]) { win.clearTimeout(kbTimers[id]); delete kbTimers[id]; }
+            var poi = poiById(id);
+            if (!poi) return;
+            if (!isDraft(id)) { q.enqueueUpdate(id, { x: poi.x, y: poi.y }); override = null; renderBar(); }
+            publish();
+        }
+
+        function flushAllMoves() {
+            Object.keys(kbTimers).forEach(function (k) { flushMove(+k); });
+        }
+
+        function onKeyDown(e) {
+            if (!editing) return;
+            var btn = e.target.closest ? e.target.closest('.esm-marker') : null;
+            if (!btn) return;
+            var li = btn.closest('.esm-poi');
+            var id = li ? +li.getAttribute('data-id') : 0;
+            var poi = poiById(id);
+            if (!poi) return;
+            var st = Core.keyStep(e.key, e.shiftKey);
+            if (st) {
+                e.preventDefault();
+                var nx = Core.stepPercent(poi.x, st.dx), ny = Core.stepPercent(poi.y, st.dy);
+                if (nx === poi.x && ny === poi.y) return;
+                updatePoi(id, { x: nx, y: ny }, true);
+                li.style.left = nx + '%'; li.style.top = ny + '%';
+                View.placeLabels([id]);
+                View.announce(Core.announcePosition(String(poi.label || 'Marker'), nx, ny));
+                if (editorId === id) { syncEditor(); positionEditor(); }
+                if (kbTimers[id]) win.clearTimeout(kbTimers[id]);
+                kbTimers[id] = win.setTimeout(function () { delete kbTimers[id]; flushMove(id); }, KEY_DEBOUNCE);
+            } else if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                openEditor(id, { select: false });
+            } else if (e.key === 'Delete' || e.key === 'Backspace') {
+                e.preventDefault();
+                requestDelete(id);
+            } else if (e.key === 'Escape' && editorId != null) {
+                e.preventDefault();
+                closeEditor(true, true);
+            }
+        }
+
+        // ---- Label in place ------------------------------------------------------------------
+
+        function closeInline(commit) {
+            if (inline) inline.finish(!!commit);
+        }
+
+        function startInline(id) {
+            id = q.canon(id);
+            var li = markerLi(id), poi = poiById(id);
+            var label = li && li.querySelector('.esm-label');
+            if (!li || !label || !poi) return;
+            closeEditor(false);
+            closeInline(true);
+            var lr = label.getBoundingClientRect(), pr = li.getBoundingClientRect();
+            var input = el('input', 'esm-label-input');
+            input.type = 'text';
+            input.value = String(poi.label || '');
+            input.maxLength = limits().label > 0 ? limits().label : 60;
+            input.setAttribute('aria-label', 'Marker name');
+            input.setAttribute('autocomplete', 'off');
+            input.style.left = (lr.left - pr.left) + 'px';
+            input.style.top = (lr.top - pr.top) + 'px';
+            input.style.minWidth = Math.max(100, lr.width + 8) + 'px';
+            li.classList.add('esm-inline-editing');
+            li.appendChild(input);
+            var finished = false;
+            function finish(commit) {
+                if (finished) return;
+                finished = true;
+                inline = null;
+                var val = input.value;
+                if (input.parentNode) input.parentNode.removeChild(input);
+                li.classList.remove('esm-inline-editing');
+                if (commit) {
+                    applyLabel(id, val);
+                    if (isDraft(q.canon(id))) removeDraft(q.canon(id));       // an empty first label drops the marker
+                } else if (isDraft(q.canon(id))) removeDraft(q.canon(id));
+                var b = markerButton(q.canon(id));
+                if (b && doc.activeElement === doc.body) b.focus({ preventScroll: true });
+            }
+            input.addEventListener('keydown', function (e) {
+                if (e.key === 'Enter') { e.preventDefault(); finish(true); }
+                else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); finish(false); }
+            });
+            input.addEventListener('blur', function () { finish(true); });
+            inline = { id: id, input: input, finish: finish };
+            input.focus();
+            input.select();
+        }
+
+        // ---- Deleting ---------------------------------------------------------------------
+
+        function useCount(poi) {
+            var list = pois();
+            var k = Board.placeKey(poi.label);
+            if (!k) return { n: 0, last: false };
+            var pl = null;
+            Board.placesFromPois(list).forEach(function (x) { if (x.key === k) pl = x; });
+            if (!pl) return { n: 0, last: false };
+            var keys = {};
+            keys[pl.key] = true;
+            (pl.aliases || []).forEach(function (a) { var ak = Board.placeKey(a); if (ak) keys[ak] = true; });
+            var sched = Array.isArray(win.EvConfig.schedule) ? win.EvConfig.schedule : [];
+            var n = sched.filter(function (it) { return keys[Board.placeKey(String(it.Location || ''))]; }).length;
+            return { n: n, last: pl.poiIds.length === 1 && +pl.poiIds[0] === +poi.id };
+        }
+
+        // Always the in-page modal (knConfirm, or the shared banner modal); never a native dialog.
+        function confirmDialog(message, onOk, title) {
+            if (typeof win.knConfirm === 'function' && $('kn-confirm-overlay')) win.knConfirm(message, onOk, title);
+            else if (typeof win.bannerConfirm === 'function') win.bannerConfirm(title, message, onOk, 'Delete');
+            else setBar("Couldn't open the confirmation. Nothing was deleted.", 'error');
+        }
+
+        function requestDelete(id) {
+            id = q.canon(id);
+            var poi = poiById(id);
+            if (!poi) return;
+            if (isDraft(id) && !String(poi.label || '').trim()) { removeDraft(id); return; }
+            var use = useCount(poi);
+            confirmDialog(L.deleteMessage(String(poi.label), use.n, use.last), function () { doDelete(id); }, 'Delete marker');
+        }
+
+        function doDelete(id) {
+            id = q.canon(id);
+            var poi = poiById(id);
+            if (!poi) return;
+            if (kbTimers[id]) { win.clearTimeout(kbTimers[id]); delete kbTimers[id]; }
+            if (editorId === id) hideEditor();
+            closeInline(false);
+            var wasDraft = isDraft(id);
+            delete drafts[id];
+            setPois(pois().filter(function (p) { return +p.id !== +id; }));
+            publish();
+            if (!wasDraft) { q.enqueueDelete(id); override = null; renderBar(); }
+            var next = $('esm-add-btn');
+            if (next) next.focus({ preventScroll: true });
+            View.announce("Deleted '" + String(poi.label || 'marker') + "'");
+        }
+
+        // ---- Entering and leaving ------------------------------------------------------------
+
+        function enter() {
+            if (editing) return Promise.resolve();
+            if (entering) return entering;
+            var failed = false;
+            entering = View.refresh().then(null, function () { failed = true; }).then(function () {
+                entering = null;
+                editing = true;
+                snapshotSaved();
+                View.setMode('edit');
+                buildBar();
+                var bar = $('esm-editbar');
+                if (bar) bar.hidden = false;
+                var eb = $('esm-edit-btn');
+                if (eb) eb.hidden = true;
+                override = null;
+                if (failed) setBar("Couldn't check for newer changes. Showing this page's copy.", 'error');
+                else renderBar();
+                var first = $('esm-next-btn');
+                if (first) first.focus({ preventScroll: true });
+            });
+            return entering;
+        }
+
+        function exit() {
+            if (!editing) return Promise.resolve(true);
+            closeInline(true);
+            closeEditor(false);
+            closeNextPicker(false);
+            flushAllMoves();
+            Object.keys(drafts).forEach(function (k) { removeDraft(+k); });
+            var done = $('esm-done-btn');
+            if (done) done.disabled = true;
+            return waitIdle().then(function (ok) {
+                if (done) done.disabled = false;
+                if (!ok) { renderBar(); return false; }                      // failed: stay here, Retry is showing
+                editing = false;
+                View.setMode('view');
+                var bar = $('esm-editbar');
+                if (bar) bar.hidden = true;
+                var help = $('esm-help');
+                if (help) help.hidden = true;
+                var eb = $('esm-edit-btn');
+                if (eb) { eb.hidden = false; eb.focus({ preventScroll: true }); }
+                return true;
+            });
+        }
+
+        function queueState() { return q.state(); }
+
+        // ---- Wiring ------------------------------------------------------------------------
+
+        function bindOnce() {
+            var root = $('esm-root');
+            if (!root || root.getAttribute('data-esm-edit')) return;
+            root.setAttribute('data-esm-edit', '1');
+            root.addEventListener('pointerdown', onPointerDown);
+            root.addEventListener('pointermove', onPointerMove);
+            root.addEventListener('pointerup', onPointerUp);
+            root.addEventListener('pointercancel', onPointerCancel);
+            root.addEventListener('keydown', onKeyDown);
+            root.addEventListener('dblclick', function (e) {
+                if (!editing) return;
+                var label = e.target.closest ? e.target.closest('.esm-label') : null;
+                if (!label) return;
+                var li = label.closest('.esm-poi');
+                if (li) { e.preventDefault(); startInline(+li.getAttribute('data-id')); }
+            });
+            var eb = $('esm-edit-btn');
+            if (eb) eb.addEventListener('click', function () { enter(); });
+
+            // Outside a panel, a press closes it (a click on a marker or the picture handles itself).
+            doc.addEventListener('pointerdown', function (e) {
+                if (!editing) return;
+                var t = e.target;
+                var inEd = t.closest && (t.closest('#esm-poi-editor') || t.closest('.esm-marker') || t.closest('#esm-img') || t.closest('.esm-label-input'));
+                if (editorId != null && !inEd) closeEditor(false);
+                if (nextPickerOpen() && !(t.closest && (t.closest('#esm-next-picker') || t.closest('#esm-next-btn')))) closeNextPicker(false);
+                var help = $('esm-help');
+                if (help && !help.hidden && !(t.closest && (t.closest('#esm-help') || t.closest('#esm-help-btn')))) {
+                    help.hidden = true;
+                    var hb = $('esm-help-btn');
+                    if (hb) hb.setAttribute('aria-expanded', 'false');
+                }
+            }, true);
+            doc.addEventListener('keydown', function (e) {
+                if (!editing || e.key !== 'Escape') return;
+                if (inline) return;                                           // the inline input handles its own Esc
+                if (nextPickerOpen()) { e.preventDefault(); closeNextPicker(true); return; }
+                if (editorPickerOpen()) { e.preventDefault(); hideEditorPicker(true); return; }
+                var help = $('esm-help');
+                if (help && !help.hidden) {
+                    e.preventDefault(); help.hidden = true;
+                    var hb = $('esm-help-btn');
+                    if (hb) { hb.setAttribute('aria-expanded', 'false'); hb.focus(); }
+                    return;
+                }
+                if (editorId != null) { e.preventDefault(); closeEditor(true, true); }
+            });
+            win.addEventListener('resize', schedulePosition);
+            win.addEventListener('scroll', schedulePosition, { passive: true });
+            var vp = View.viewportEl();
+            if (vp) vp.addEventListener('scroll', schedulePosition, { passive: true });
+            doc.addEventListener('esm:changed', function () { schedulePosition(); });
+
+            // Back on the window with nothing waiting: look for other people's changes.
+            win.addEventListener('focus', function () {
+                if (!editing || q.state() !== 'idle' || refreshing) return;
+                if (editorId != null || inline || drag || Object.keys(drafts).length || Object.keys(kbTimers).length) return;
+                refreshing = true;
+                View.refresh().then(function () { snapshotSaved(); syncEditor(); }, function () { /* offline: keep what we have */ })
+                    .then(function () { refreshing = false; });
+            });
+        }
+
+        // The viewport can appear after the first upload; bind its scroll then.
+        doc.addEventListener('esm:mode', function () {
+            var vp = View.viewportEl();
+            if (vp && !vp.getAttribute('data-esm-edit-scroll')) {
+                vp.setAttribute('data-esm-edit-scroll', '1');
+                vp.addEventListener('scroll', schedulePosition, { passive: true });
+            }
+        });
+
+        bindOnce();
+
+        win.EvSiteMapEdit = {
+            enter: enter,
+            exit: exit,
+            post: post,
+            queueState: queueState,
+            setBar: setBar
+        };
+    }
+})(typeof window !== 'undefined' ? window : this);
