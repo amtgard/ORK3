@@ -611,6 +611,12 @@ class Controller_Event extends Controller
         $this->data['CalendarDetailCount'] = (int)($occurrencePage['CalendarDetailCount'] ?? 1);
         $this->data['StaffList'] = $occurrencePage['StaffList'] ?? [];
         $this->data['ScheduleList'] = $occurrencePage['ScheduleList'] ?? [];
+        $this->load_model('EventSiteMap');
+        $this->data['SiteMap'] = is_array($occurrencePage['SiteMap'] ?? null)
+            ? $occurrencePage['SiteMap']
+            : ['Map' => null, 'Pois' => [], 'Places' => [], 'PlaceKeys' => []];
+        $this->data['CanManageSiteMap'] = $this->data['CanManageSchedule'];
+        $this->data['SiteMapClient'] = $this->EventSiteMap->client_data($this->data['SiteMap'], $this->data['CanManageSiteMap']);
         $this->data['ScheduleCategories'] = $this->Event->schedule_categories();
         $this->data['ScheduleBatchMax'] = $this->Event->schedule_batch_max();
         $this->data['EventFees'] = $occurrencePage['EventFees'] ?? [];

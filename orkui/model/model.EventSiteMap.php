@@ -1,0 +1,46 @@
+<?php
+
+require_once DIR_MODEL . 'model.EventPlanning.php';
+
+class Model_EventSiteMap extends Model
+{
+    public function __construct()
+    {
+        parent::__construct();
+    }
+
+    public function set_image(array $r): array
+    {
+        return (new EventSiteMap())->SetImage($r);
+    }
+
+    public function remove_map(array $r): array
+    {
+        return (new EventSiteMap())->RemoveMap($r);
+    }
+
+    public function save_poi(array $r): array
+    {
+        return (new EventSiteMap())->SavePoi($r);
+    }
+
+    public function remove_poi(array $r): array
+    {
+        return (new EventSiteMap())->RemovePoi($r);
+    }
+
+    public function client_data(array $siteMap, bool $canEdit): array
+    {
+        return EventSiteMap::clientData($siteMap, $canEdit);
+    }
+
+    public function client_poi(array $poi): array
+    {
+        return EventSiteMap::clientPoi($poi);
+    }
+
+    public function json_error(array $response): ?array
+    {
+        return (new Model_EventPlanning())->json_error($response);
+    }
+}

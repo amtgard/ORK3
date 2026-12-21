@@ -1012,4 +1012,147 @@ class Controller_EventAjax extends Controller
             3,
         );
     }
+
+    // ---- Event site map (POST only; X-Requested-With required) ----
+
+    /**
+     * The shared front of every site map action: JSON header, POST + XHR + login checks,
+     * ids from the path, and the base request. Exits on any refusal.
+     *
+     * @return array{Token: mixed, EventId: int, EventCalendarDetailId: int}
+     */
+    private function sitemap_begin($p): array
+    {
+        header('Content-Type: application/json');
+        if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST' || ($_SERVER['HTTP_X_REQUESTED_WITH'] ?? '') !== 'XMLHttpRequest') {
+            echo json_encode(['status' => 1, 'error' => 'Bad request.']);
+            exit;
+        }
+        if (!isset($this->session->user_id)) {
+            echo json_encode(['status' => 5, 'error' => 'Not logged in']);
+            exit;
+        }
+        $params    = explode('/', $p ?? '');
+        $event_id  = (int)preg_replace('/[^0-9]/', '', $params[0] ?? '');
+        $detail_id = (int)preg_replace('/[^0-9]/', '', $params[1] ?? '');
+        if (!valid_id($event_id) || !valid_id($detail_id)) {
+            echo json_encode(['status' => 1, 'error' => 'Invalid Event ID.']);
+            exit;
+        }
+        $this->load_model('EventSiteMap');
+
+        return [
+            'Token' => $this->session->token,
+            'EventId' => $event_id,
+            'EventCalendarDetailId' => $detail_id,
+        ];
+    }
+
+    /** Echo the refusal for a failed domain reply and exit; return when the reply succeeded. */
+    private function sitemap_fail_or_continue(array $r): void
+    {
+        $error = $this->EventSiteMap->json_error($r);
+        if ($error !== null) {
+            echo json_encode($error);
+            exit;
+        }
+    }
+
+    // POST EventAjax/sitemap_image/{eventId}/{detailId}: multipart Image, Markers keep|clear.
+    public function sitemap_image($p = null)
+    {
+        $request = $this->sitemap_begin($p);
+
+        $file = $_FILES['Image'] ?? null;
+        $err = is_array($file) ? (int)($file['error'] ?? UPLOAD_ERR_OK) : UPLOAD_ERR_NO_FILE;
+        if ($err === UPLOAD_ERR_INI_SIZE || $err === UPLOAD_ERR_FORM_SIZE) {
+            echo json_encode(['status' => 1, 'error' => 'That picture is too large to upload.']);
+            exit;
+        }
+        if ($err !== UPLOAD_ERR_OK && $err !== UPLOAD_ERR_NO_FILE) {
+            echo json_encode(['status' => 1, 'error' => 'The upload failed. Try again.']);
+            exit;
+        }
+        if (!is_array($file) || !isset($file['tmp_name']) || !is_uploaded_file($file['tmp_name'])) {
+            echo json_encode(['status' => 1, 'error' => 'No file was uploaded.']);
+            exit;
+        }
+        $bytes = file_get_contents((string)$file['tmp_name']);
+        if ($bytes === false) {
+            echo json_encode(['status' => 1, 'error' => 'The upload failed. Try again.']);
+            exit;
+        }
+
+        $request['Image'] = base64_encode($bytes);
+        $request['Markers'] = ($_POST['Markers'] ?? '') === 'clear' ? 'clear' : 'keep';
+        $r = $this->EventSiteMap->set_image($request);
+        $this->sitemap_fail_or_continue($r);
+
+        $siteMap = is_array($r['SiteMap'] ?? null) ? $r['SiteMap'] : ['Map' => null, 'Pois' => [], 'Places' => [], 'PlaceKeys' => []];
+        $client = $this->EventSiteMap->client_data($siteMap, true);
+        echo json_encode(['status' => 0, 'siteMap' => ['map' => $client['map'], 'pois' => $client['pois']]]);
+        exit;
+    }
+
+    // POST EventAjax/sitemap_remove/{eventId}/{detailId}
+    public function sitemap_remove($p = null)
+    {
+        $request = $this->sitemap_begin($p);
+        $r = $this->EventSiteMap->remove_map($request);
+        $this->sitemap_fail_or_continue($r);
+        echo json_encode(['status' => 0]);
+        exit;
+    }
+
+    // POST EventAjax/sitemap_poi_save/{eventId}/{detailId}: add (ClientKey) or update (Id + Seen).
+    public function sitemap_poi_save($p = null)
+    {
+        $request = $this->sitemap_begin($p);
+
+        foreach (['ClientKey', 'Id', 'Seen', 'Label', 'Icon', 'Color', 'X', 'Y'] as $k) {
+            if (isset($_POST[$k]) && is_string($_POST[$k])) {
+                $request[$k] = $k === 'Id' ? (int)$_POST[$k] : $_POST[$k];
+            }
+        }
+        if (isset($_POST['Aliases'])) {
+            $aliases = is_string($_POST['Aliases']) ? json_decode($_POST['Aliases'], true) : null;
+            $valid = is_array($aliases) && array_is_list($aliases);
+            foreach ($valid ? $aliases : [] as $a) {
+                if (!is_string($a)) {
+                    $valid = false;
+                }
+            }
+            if (!$valid) {
+                echo json_encode(['status' => 1, 'error' => 'Also called: invalid.']);
+                exit;
+            }
+            $request['Aliases'] = $aliases;
+        }
+
+        $r = $this->EventSiteMap->save_poi($request);
+        $this->sitemap_fail_or_continue($r);
+
+        if (!empty($r['Gone'])) {
+            echo json_encode(['status' => 0, 'gone' => true]);
+            exit;
+        }
+        $poi = $this->EventSiteMap->client_poi((array)($r['Poi'] ?? []));
+        if (!empty($r['Conflict'])) {
+            echo json_encode(['status' => 0, 'conflict' => true, 'poi' => $poi]);
+            exit;
+        }
+        echo json_encode(['status' => 0, 'poi' => $poi, 'relabeled' => (int)($r['Relabeled'] ?? 0)]);
+        exit;
+    }
+
+    // POST EventAjax/sitemap_poi_delete/{eventId}/{detailId}: Id.
+    public function sitemap_poi_delete($p = null)
+    {
+        $request = $this->sitemap_begin($p);
+        $request['Id'] = (int)($_POST['Id'] ?? 0);
+        $r = $this->EventSiteMap->remove_poi($request);
+        $this->sitemap_fail_or_continue($r);
+        echo json_encode(['status' => 0, 'inUse' => (int)($r['InUse'] ?? 0)]);
+        exit;
+    }
 }

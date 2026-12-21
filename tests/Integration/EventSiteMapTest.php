@@ -587,4 +587,30 @@ final class EventSiteMapTest extends TestCase
         $this->assertSame('Lists', $this->poiRow($poi['Id'])['aliases']);
         $this->assertSame('Fighting Field', $this->location($sid));
     }
+
+    public function testPageDataCarriesSiteMapAndDraftGateWithholdsIt(): void
+    {
+        $this->upload();
+        $planning = new EventPlanning();
+        unset($_SESSION['is_authorized_mundane_id']);
+        $r = $planning->GetOccurrencePageData([
+            'Token' => '',
+            'EventId' => $this->event['event_id'],
+            'EventCalendarDetailId' => $this->event['detail_id'],
+        ]);
+        $this->assertSame(0, $this->code($r), json_encode($r));
+        $this->assertNotNull($r['SiteMap']['Map']);
+
+        $draft = $this->fixture->createPublishedEvent('esm-draft', 'draft');
+        $this->detailIds[] = $draft['detail_id'];
+        $stranger = $this->fixture->createGrantorWithoutAuth('esm-stranger');
+        unset($_SESSION['is_authorized_mundane_id']);
+        $r = $planning->GetOccurrencePageData([
+            'Token' => $stranger['token'],
+            'EventId' => $draft['event_id'],
+            'EventCalendarDetailId' => $draft['detail_id'],
+        ]);
+        $this->assertSame(ServiceErrorIds::NoAuthorization, $this->code($r));
+        $this->assertArrayNotHasKey('SiteMap', $r);
+    }
 }

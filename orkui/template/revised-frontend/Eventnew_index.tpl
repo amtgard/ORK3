@@ -2355,6 +2355,7 @@ $evbSchedule = array_map(function ($it) {
 }, $scheduleList);
 ?>
 <script type="application/json" id="evb-schedule-data"><?= json_encode($evbSchedule, JSON_HEX_TAG | JSON_HEX_AMP | JSON_INVALID_UTF8_SUBSTITUTE) ?></script>
+<script type="application/json" id="esm-data"><?= json_encode($SiteMapClient ?? ['canEdit' => false, 'map' => null, 'pois' => []], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_INVALID_UTF8_SUBSTITUTE) ?></script>
 <script>
 var EvConfig = {
 	uir:        '<?= UIR ?>',
@@ -2388,6 +2389,7 @@ var EvConfig = {
 	// The schedule as emitted in #evb-schedule-data (naive local datetimes). The board's
 	// now line reads the device's wall clock (evb-view.js), not the server's.
 	schedule:   (function() { try { return JSON.parse(document.getElementById('evb-schedule-data').textContent); } catch (e) { return []; } })(),
+	siteMap:    (function() { try { return JSON.parse(document.getElementById('esm-data').textContent); } catch (e) { return { canEdit: false, map: null, pois: [] }; } })(),
 	// Most operations one schedule batch may carry.
 	scheduleBatchMax: <?= (int)($ScheduleBatchMax ?? 200) ?>,
 	staffList:  <?= json_encode(array_map(function($s) { return ['MundaneId' => (int)$s['MundaneId'], 'Persona' => $s['Persona'], 'RoleName' => $s['RoleName'] ?? '', 'LeadCategories' => array_values($s['LeadCategories'] ?? [])]; }, $StaffList ?? []), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_INVALID_UTF8_SUBSTITUTE) ?>,

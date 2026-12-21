@@ -482,6 +482,7 @@ class EventPlanning extends Ork3
             'StaffCaps' => $staffCaps,
             'StaffList' => $this->fetchStaffList($detailId),
             'ScheduleList' => $this->fetchScheduleList($detailId),
+            'SiteMap' => (new EventSiteMap())->forOccurrence($detailId),
             'EventFees' => $this->fetchFeeList($detailId),
             'ExternalLinks' => $this->fetchLinkList($detailId),
             'AtPark' => $atPark,
