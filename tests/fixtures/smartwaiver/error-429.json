@@ -1,0 +1,7 @@
+{
+    "version": 4,
+    "id": "a0256461ca244278b412ab3238f5efd2",
+    "ts": "2024-05-17T12:00:33+00:00",
+    "type": "rate_limit_error",
+    "message": "Too Many Requests"
+}

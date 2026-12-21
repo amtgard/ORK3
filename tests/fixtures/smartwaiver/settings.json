@@ -1,0 +1,12 @@
+{
+    "version": 4,
+    "id": "a0256461ca244278b412ab3238f5efd2",
+    "ts": "2024-05-20T20:09:53+00:00",
+    "type": "settings",
+    "settings": {
+        "console": {
+            "staticExpiration": "never",
+            "rollingExpiration": "365D"
+        }
+    }
+}

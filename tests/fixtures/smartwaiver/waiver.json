@@ -1,0 +1,47 @@
+{
+    "version": 4,
+    "id": "a0256461ca244278b412ab3238f5efd2",
+    "ts": "2017-01-24T11:14:25+00:00",
+    "type": "waiver",
+    "waiver": {
+        "waiverId": "6jebdfxzvrdkd",
+        "templateId": "sprswrvh2keeh",
+        "title": "Smartwaiver Demo Waiver",
+        "createdOn": "2017-01-24 13:12:29",
+        "expirationDate": "2018-01-24",
+        "expired": false,
+        "verified": true,
+        "kiosk": true,
+        "firstName": "Kyle",
+        "middleName": "",
+        "lastName": "Smith II",
+        "dob": "1980-12-25",
+        "autoTag": "",
+        "email": "example@smartwaiver.com",
+        "marketingAllowed": false,
+        "tags": ["Green Team"],
+        "flags": [],
+        "participants": [
+            {
+                "firstName": "Kyle",
+                "middleName": "",
+                "lastName": "Smith II",
+                "dob": "1980-12-25",
+                "isMinor": false,
+                "gender": "Male",
+                "phone": "",
+                "tags": ["YES"],
+                "flags": []
+            }
+        ],
+        "events": [],
+        "photos": 1,
+        "externalId": "ork_123_0123456789abcdef",
+        "customWaiverFields": {
+            "ha5bs1jy5wdop": {
+                "value": "A friend",
+                "displayText": "How did you hear about Smartwaiver?"
+            }
+        }
+    }
+}

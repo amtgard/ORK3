@@ -1,0 +1,24 @@
+{
+    "version": 4,
+    "id": "a0256461ca244278b412ab3238f5efd2",
+    "ts": "2024-05-20T20:09:53+00:00",
+    "type": "templates",
+    "templates": [
+        {
+            "templateId": "sprswrvh2keeh",
+            "title": "Demo Waiver",
+            "publishedVersion": 78015,
+            "publishedOn": "2016-11-02T21:18:38+00:00",
+            "webUrl": "https://waiver.smartwaiver.com/w/sprswrvh2keeh/web/",
+            "kioskUrl": "https://waiver.smartwaiver.com/w/sprswrvh2keeh/kiosk/",
+            "vanityUrls": [
+                "https://waiver.smartwaiver.com/v/foo/",
+                "https://waiver.smartwaiver.com/v/bar/"
+            ],
+            "webhook": {
+                "endpoint": "https://www.example.org/foo/",
+                "emailValidationRequired": "yes"
+            }
+        }
+    ]
+}
