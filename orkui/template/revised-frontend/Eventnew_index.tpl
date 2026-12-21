@@ -251,6 +251,7 @@
 
 <link rel="stylesheet" href="<?= HTTP_TEMPLATE ?>revised-frontend/style/revised.css?v=<?= filemtime(DIR_TEMPLATE . 'revised-frontend/style/revised.css') ?>">
 <link rel="stylesheet" href="<?= HTTP_TEMPLATE ?>revised-frontend/style/event-board.css?v=<?= filemtime(DIR_TEMPLATE . 'revised-frontend/style/event-board.css') ?>">
+<link rel="stylesheet" href="<?= HTTP_TEMPLATE ?>revised-frontend/style/event-site-map.css?v=<?= filemtime(DIR_TEMPLATE . 'revised-frontend/style/event-site-map.css') ?>">
 <style>
 .ev-export-bar { display: flex; justify-content: flex-end; gap: 6px; margin-bottom: 10px; }
 .ev-checkin-locked { display:flex; align-items:flex-start; gap:10px; background:#fffbeb; border:1px solid #f6e05e; border-radius:7px; padding:11px 14px; margin-bottom:14px; font-size:13px; color:#744210; line-height:1.45; }
@@ -892,6 +893,7 @@ html[data-theme="dark"] .ev-ds-action-btn:hover{background:rgba(72,187,120,.2)}
 		<div class="ev-stat-label">Starts At</div>
 	</div>
 	<?php $hasMapTab = (bool)($locationDisplay ?: $locationFallback); ?>
+	<?php $showMapTab = $hasMapTab || !empty($SiteMap['Map']) || !empty($CanManageSiteMap); ?>
 	<?php $_dispLoc = ($_countryOnly && $locationFallback) ? $locationFallback : ($locationDisplay ?: $locationFallback); ?>
 	<div class="ev-stat-card ev-stat-card-location">
 		<div class="ev-stat-icon"><i class="fas fa-map-marker-alt"></i></div>
@@ -1080,7 +1082,7 @@ html[data-theme="dark"] .ev-ds-action-btn:hover{background:rgba(72,187,120,.2)}
 					<i class="fas fa-id-badge"></i><span class="ev-tab-label"> Staff</span>
 					<span class="ev-tab-count"><?= count($StaffList ?? []) ?></span>
 				</li>
-				<?php if ($hasMapTab): ?>
+				<?php if ($showMapTab): ?>
 				<li data-tab="ev-tab-map" onclick="evShowTab(this,'ev-tab-map')">
 					<i class="fas fa-map-marked-alt"></i><span class="ev-tab-label"> Map</span>
 				</li>
@@ -1843,6 +1845,7 @@ html[data-theme="dark"] .ev-ds-action-btn:hover{background:rgba(72,187,120,.2)}
 
 			</div><!-- /.ev-tab-panel (staff) -->
 
+			<?php if ($showMapTab): ?>
 			<?php if ($hasMapTab): ?>
 			<?php
 				$mapQuery    = urlencode($mapQueryAddress);
@@ -1858,8 +1861,94 @@ html[data-theme="dark"] .ev-ds-action-btn:hover{background:rgba(72,187,120,.2)}
 				}
 				if (!$mapOpenUrl) $mapOpenUrl = 'https://maps.google.com/maps?q=' . $mapQuery;
 			?>
+			<?php endif; ?>
 			<?php // ---- Map Tab ---- ?>
 			<div class="ev-tab-panel" id="ev-tab-map">
+				<?php
+				$esmMap      = $SiteMap['Map'] ?? null;
+				$esmPois     = $SiteMap['Pois'] ?? [];
+				$esmPlaces   = $SiteMap['Places'] ?? [];
+				$esmPlaceKeys = $SiteMap['PlaceKeys'] ?? [];
+				$esmCanEdit  = !empty($CanManageSiteMap);
+				// Schedule items per place name, through the place-key table.
+				$esmCounts = [];
+				foreach (($ScheduleList ?? []) as $_esmIt) {
+					$_esmK = EventSiteMap::placeKey((string)($_esmIt['Location'] ?? ''));
+					if ($_esmK !== '' && isset($esmPlaceKeys[$_esmK])) {
+						$esmCounts[$esmPlaceKeys[$_esmK]] = ($esmCounts[$esmPlaceKeys[$_esmK]] ?? 0) + 1;
+					}
+				}
+				$esmPlaceByPoi = [];
+				foreach ($esmPlaces as $_esmPl) { foreach ($_esmPl['PoiIds'] as $_esmId) { $esmPlaceByPoi[(int)$_esmId] = $_esmPl['Name']; } }
+				$esmFill = function ($icon, $color) {
+					$hex = EventSiteMap::colorHex((string)$color);
+					return $hex !== '' ? $hex : (string)$icon['color'];
+				};
+				?>
+				<?php if ($esmMap || $esmCanEdit): ?>
+				<section id="esm-root" class="esm" aria-labelledby="esm-h">
+					<h3 id="esm-h" class="esm-h">Site map</h3>
+					<div class="esm-bar">
+						<div id="esm-toolbar" class="esm-toolbar" role="group" aria-label="Zoom"<?= $esmMap ? '' : ' hidden' ?>>
+							<button type="button" class="esm-btn" data-esm-zoom="out" aria-label="Zoom out" data-tip="Zoom out"><i class="fas fa-minus" aria-hidden="true"></i></button>
+							<button type="button" class="esm-btn" data-esm-zoom="in" aria-label="Zoom in" data-tip="Zoom in"><i class="fas fa-plus" aria-hidden="true"></i></button>
+							<button type="button" class="esm-btn esm-btn-fit" data-esm-zoom="fit" aria-label="Fit the whole map" data-tip="Fit the whole map">Fit</button>
+						</div>
+						<?php if ($esmCanEdit && $esmMap): ?>
+						<button type="button" id="esm-edit-btn" class="esm-btn esm-btn-edit" data-tip="Add and move markers"><i class="fas fa-pen" aria-hidden="true"></i> Edit site map</button>
+						<?php endif; ?>
+					</div>
+					<div id="esm-editbar" class="esm-editbar" hidden></div>
+					<?php if ($esmCanEdit && !$esmMap): ?>
+					<div id="esm-empty" class="esm-empty"></div>
+					<?php endif; ?>
+					<?php if ($esmMap): ?>
+					<div id="esm-viewport" class="esm-viewport" tabindex="0" role="region" aria-label="Site map, scrollable">
+						<div id="esm-stage" class="esm-stage">
+							<img id="esm-img" class="esm-img" src="<?= htmlspecialchars($esmMap['Url']) ?>"
+								<?php if (!empty($esmMap['SmallUrl'])): ?>srcset="<?= htmlspecialchars($esmMap['SmallUrl']) ?> 1200w, <?= htmlspecialchars($esmMap['Url']) ?> <?= (int)$esmMap['Width'] ?>w" sizes="100vw"<?php endif; ?>
+								width="<?= (int)$esmMap['Width'] ?>" height="<?= (int)$esmMap['Height'] ?>"
+								alt="<?= htmlspecialchars('Site map of ' . ($info['Name'] ?? 'the event')) ?>">
+							<ul id="esm-markers" class="esm-markers">
+								<?php foreach ($esmPois as $_esmP): ?>
+								<?php
+									$_esmIcon = EventSiteMap::iconFor((string)$_esmP['Icon']);
+									$_esmN = (int)($esmCounts[$esmPlaceByPoi[(int)$_esmP['Id']] ?? ''] ?? 0);
+									$_esmId = (int)$_esmP['Id'];
+								?>
+								<li class="esm-poi" data-id="<?= $_esmId ?>" style="left:<?= (float)$_esmP['X'] ?>%;top:<?= (float)$_esmP['Y'] ?>%;z-index:<?= (int)round((float)$_esmP['Y'] * 10) ?>">
+									<button type="button" class="esm-marker" data-anchor="<?= htmlspecialchars($_esmIcon['anchor']) ?>" aria-describedby="esm-poi-<?= $_esmId ?>-desc">
+										<span class="esm-pin esm-pin--<?= htmlspecialchars($_esmIcon['style']) ?>" style="--esm-fill:<?= htmlspecialchars($esmFill($_esmIcon, $_esmP['Color'])) ?>"><i class="fas <?= htmlspecialchars($_esmIcon['fa']) ?>" aria-hidden="true"></i></span>
+										<span class="esm-label"><?= htmlspecialchars($_esmP['Label']) ?></span>
+									</button>
+									<span id="esm-poi-<?= $_esmId ?>-desc" class="esm-sr"><?= $_esmN ?> schedule item<?= $_esmN === 1 ? '' : 's' ?> here</span>
+								</li>
+								<?php endforeach; ?>
+							</ul>
+						</div>
+					</div>
+					<?php if ($esmPlaces): ?>
+					<details id="esm-places" class="esm-places" open>
+						<summary>Places on this map (<?= count($esmPlaces) ?>)</summary>
+						<div class="esm-place-list">
+							<?php foreach ($esmPlaces as $_esmPl): ?>
+							<?php $_esmIcon = EventSiteMap::iconFor((string)$_esmPl['Icon']); $_esmN = (int)($esmCounts[$_esmPl['Name']] ?? 0); ?>
+							<button type="button" class="esm-place-row" data-place="<?= htmlspecialchars($_esmPl['Name']) ?>">
+								<span class="esm-pin esm-pin--<?= htmlspecialchars($_esmIcon['style']) ?> esm-pin--inline" style="--esm-fill:<?= htmlspecialchars($esmFill($_esmIcon, $_esmPl['Color'])) ?>"><i class="fas <?= htmlspecialchars($_esmIcon['fa']) ?>" aria-hidden="true"></i></span>
+								<span class="esm-place-name"><?= htmlspecialchars($_esmPl['Name']) ?></span>
+								<span class="esm-place-count"><?= $_esmN ?></span>
+							</button>
+							<?php endforeach; ?>
+						</div>
+					</details>
+					<?php endif; ?>
+					<?php endif; ?>
+					<div id="esm-popover" class="esm-popover" role="dialog" aria-label="Marker details" hidden></div>
+					<div id="esm-live" class="esm-sr" aria-live="polite"></div>
+				</section>
+				<?php endif; ?>
+				<?php if ($hasMapTab): ?>
+				<h3 class="esm-h esm-h-gettingthere">Getting there</h3>
 				<div style="margin-bottom:10px;display:flex;justify-content:flex-end">
 					<a href="<?= htmlspecialchars($mapOpenUrl) ?>" target="_blank" class="pk-btn pk-btn-secondary" style="font-size:13px;padding:6px 14px;text-decoration:none">
 						<i class="fas fa-external-link-alt" style="margin-right:6px"></i>Open in Maps
@@ -1876,6 +1965,7 @@ html[data-theme="dark"] .ev-ds-action-btn:hover{background:rgba(72,187,120,.2)}
 						referrerpolicy="no-referrer-when-downgrade"
 					></iframe>
 				</div>
+				<?php endif; ?>
 			</div><!-- /.ev-tab-panel -->
 			<?php endif; ?>
 
@@ -2879,6 +2969,11 @@ html[data-theme="dark"] #ev-attendance-table_wrapper .dataTables_paginate .pagin
 <script src="<?= HTTP_TEMPLATE ?>revised-frontend/script/revised.js?v=<?= filemtime(__DIR__ . '/script/revised.js') ?>"></script>
 <script src="<?= HTTP_TEMPLATE ?>revised-frontend/script/event-board/evb-core.js?v=<?= filemtime(__DIR__ . '/script/event-board/evb-core.js') ?>"></script>
 <script src="<?= HTTP_TEMPLATE ?>revised-frontend/script/event-board/evb-view.js?v=<?= filemtime(__DIR__ . '/script/event-board/evb-view.js') ?>"></script>
+<script src="<?= HTTP_TEMPLATE ?>revised-frontend/script/event-site-map/esm-core.js?v=<?= filemtime(__DIR__ . '/script/event-site-map/esm-core.js') ?>"></script>
+<script src="<?= HTTP_TEMPLATE ?>revised-frontend/script/event-site-map/esm-view.js?v=<?= filemtime(__DIR__ . '/script/event-site-map/esm-view.js') ?>"></script>
+<?php if (!empty($CanManageSiteMap) && file_exists(__DIR__ . '/script/event-site-map/esm-edit.js')): ?>
+<script src="<?= HTTP_TEMPLATE ?>revised-frontend/script/event-site-map/esm-edit.js?v=<?= filemtime(__DIR__ . '/script/event-site-map/esm-edit.js') ?>"></script>
+<?php endif; ?>
 <script src="<?= HTTP_TEMPLATE ?>revised-frontend/script/event-board/evb-image.js?v=<?= filemtime(__DIR__ . '/script/event-board/evb-image.js') ?>"></script>
 <?php if ($canManageSchedule): ?>
 <script src="<?= HTTP_TEMPLATE ?>revised-frontend/script/event-board/evb-store.js?v=<?= filemtime(__DIR__ . '/script/event-board/evb-store.js') ?>"></script>
