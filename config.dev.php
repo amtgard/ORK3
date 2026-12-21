@@ -191,3 +191,6 @@ define('IDP_CLIENT_SECRET', 'tt8TTMfSkVUf9fwCdmi8b6G6BCnwVUgB');
 
 // Survey edit links (see config.dist.php). Dev-only value.
 define('SURVEY_EDIT_SECRET', getenv('SURVEY_EDIT_SECRET') ?: 'dev-only-survey-edit-secret-0123456789abcdef');
+
+// Digital waivers secret (see config.dist.php). Dev-only value.
+define('WAIVER_SECRET_KEY', getenv('WAIVER_SECRET_KEY') ?: '6f1d0c9a7b3e5824a1c6d9e0f3b7a25c48e1d6f09b3a7c52e8d4f1a6b0c93e7d');

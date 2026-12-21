@@ -132,6 +132,16 @@ define('IDP_CLIENT_SECRET', 'ORK_CLIENT_SECRET');
 // Empty (or unset, with no SURVEY_EDIT_SECRET environment variable) turns the
 // feature off. Changing it later ends every open survey's edit links.
 define('SURVEY_EDIT_SECRET', '');
+
+// Digital waivers: the master secret that encrypts each kingdom's waiver
+// provider API keys, signs per-player waiver QR links and keys the provider
+// webhook URLs. Exactly 64 hex characters (32 bytes); generate one with
+//   php -r 'echo bin2hex(random_bytes(32)), PHP_EOL;'
+// Empty (or unset, with no WAIVER_SECRET_KEY environment variable) turns off
+// provider modes (SmartWaiver), per-player waiver QR codes and webhooks; link,
+// manual and static park/kingdom QR codes keep working. Changing it later
+// invalidates stored provider keys, open QR links and webhook URLs.
+define('WAIVER_SECRET_KEY', '');
 define('IDP_BASE_URL', 'https://idp.amtgard.com');
 define('IDP_API_URL', 'https://idp.amtgard.com');
 
