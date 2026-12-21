@@ -595,7 +595,13 @@
                 },
                 relabeled: function (n, label) {
                     setBar(L.renamedMessage(n, label), 'ok');
-                    if (typeof win.evRefreshScheduleGrid === 'function') win.evRefreshScheduleGrid();
+                    // The server rewrote the schedule's location text: re-read the page so the List rows (text, place
+                    // link, pin), the board and EvConfig.schedule are current, then redraw the places list's counts.
+                    if (typeof win.evRefreshSchedulePage === 'function') {
+                        win.evRefreshSchedulePage().then(function () { View.render(); }, function () { /* stays as it is */ });
+                    } else if (typeof win.evRefreshScheduleGrid === 'function') {
+                        win.evRefreshScheduleGrid();
+                    }
                 },
                 stopped: function () { renderBar(); }
             }
@@ -668,12 +674,12 @@
             var host = $('esm-bar-status');
             if (!host) return;
             host.textContent = '';
-            var s = q.state();
+            var s = Core.barState(q.state(), Object.keys(kbTimers).length > 0);
             host.setAttribute('data-state', s);
             var main = el('span', 'esm-bar-main');
             if (up) {
                 uploadStatus(main);
-            } else if (s === 'saving') {
+            } else if (s === 'saving' || s === 'pending') {
                 main.textContent = 'Saving…';
             } else if (s === 'failed') {
                 main.appendChild(doc.createTextNode("Couldn't save · "));
@@ -1348,7 +1354,8 @@
             if (kbTimers[id]) { win.clearTimeout(kbTimers[id]); delete kbTimers[id]; }
             var poi = poiById(id);
             if (!poi) return;
-            if (!isDraft(id)) { q.enqueueUpdate(id, { x: poi.x, y: poi.y }); override = null; renderBar(); }
+            if (!isDraft(id)) { q.enqueueUpdate(id, { x: poi.x, y: poi.y }); override = null; }
+            renderBar();
             publish();
             updateUnload();
         }
@@ -1379,6 +1386,7 @@
                 if (kbTimers[id]) win.clearTimeout(kbTimers[id]);
                 kbTimers[id] = win.setTimeout(function () { delete kbTimers[id]; flushMove(id); }, KEY_DEBOUNCE);
                 updateUnload();
+                renderBar();                       // 'Saving…' from the first key step, not only once the move is queued
             } else if (e.key === 'Enter' || e.key === ' ') {
                 e.preventDefault();
                 openEditor(id, { select: false });
@@ -1764,7 +1772,7 @@
         function runAgain() {
             var t = lastTry;
             if (!t || up) return;
-            if (t.kind === 'remove') doRemove(); else sendPicture(t.file, t.markers, t.replace);
+            if (t.kind === 'remove') doRemove(); else sendPicture(t.file, t.markers, t.replace, t.notice);
         }
 
         // After a failure the server may or may not have finished: look, quietly, so the page shows the truth.
@@ -1997,7 +2005,7 @@
                 up.phase = 'asking'; setUp(up);
                 return askReplace(n, trigger).then(function (choice) {
                     if (!choice) throw { message: '', quiet: true };
-                    return { markers: choice, notice: false, prep: prep };
+                    return { markers: choice, notice: choice === 'keep', prep: prep };
                 });
             }).then(function (go) {
                 if (up && up.cancelled) throw { cancelled: true, message: '' };
@@ -2097,10 +2105,10 @@
                 var keep = button('esm-dlg-btn esm-dlg-primary', 'Keep markers');
                 var clear = button('esm-dlg-btn esm-dlg-danger', 'Remove all markers');
                 var cancel = button('esm-dlg-btn', 'Cancel');
-                row.appendChild(cancel); row.appendChild(clear); row.appendChild(keep);
+                row.appendChild(keep); row.appendChild(clear); row.appendChild(cancel);
                 dlg.appendChild(t); dlg.appendChild(tx); dlg.appendChild(det); dlg.appendChild(row);
                 ov.appendChild(dlg);
-                var ctls = [cancel, clear, keep];        // visual order, for Tab
+                var ctls = [keep, clear, cancel];        // visual order, for Tab
                 var finished = false;
                 function finish(v) {
                     if (finished) return;
@@ -2126,7 +2134,7 @@
                 clear.addEventListener('click', function () { finish('clear'); });
                 cancel.addEventListener('click', function () { finish(null); });
                 doc.body.appendChild(ov);
-                keep.focus();
+                cancel.focus();                       // the safest default: Enter does nothing destructive
             });
         }
 

@@ -1108,7 +1108,7 @@
         });
         return refreshes;
     }
-    function refreshPage() { refreshing().page(); }
+    function refreshPage() { return refreshing().page(); }
     function refreshFromServer(change) { refreshing().change(change); }
 
     function init() {
@@ -1232,6 +1232,8 @@
             return '?view=board' + (boardHasDay(state.day) ? '&day=' + state.day.replace(/-/g, '') : '');
         };
         win.evRefreshScheduleGrid = refreshFromServer;
+        // Re-read the whole page: List rows and Feast cards swap in, EvConfig.schedule and the board follow. Resolves when done.
+        win.evRefreshSchedulePage = refreshPage;
         if (typeof win.evOnStaffChanged === 'function') win.evOnStaffChanged(refreshPage);
     }
 

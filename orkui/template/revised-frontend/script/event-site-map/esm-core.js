@@ -80,18 +80,27 @@
         return { left: left, top: clamp(iconBottom + gap, m, H - m - lh), side: 'below' };
     }
 
+    // The stage width is rounded to whole pixels, so a measured zoom drifts a hair off a step:
+    // treat anything within 1% of a step as being on it.
+    var ZOOM_TOL = 0.01;
+
+    // The status bar's state: a queued-but-not-yet-sent arrow-key move counts as pending, never idle.
+    function barState(queueState, keyPending) {
+        return queueState === 'idle' && keyPending ? 'pending' : queueState;
+    }
+
     function nextZoom(z, dir) {
         var i, s;
         if (dir > 0) {
             for (i = 0; i < ZOOM_STEPS.length; i++) {
                 s = ZOOM_STEPS[i];
-                if (s > z + 1e-9) return s;
+                if (s > z * (1 + ZOOM_TOL)) return s;
             }
             return 4;
         }
         for (i = ZOOM_STEPS.length - 1; i >= 0; i--) {
             s = ZOOM_STEPS[i];
-            if (s < z - 1e-9) return s;
+            if (s < z * (1 - ZOOM_TOL)) return s;
         }
         return z;
     }
@@ -166,7 +175,7 @@
         percentFromPoint: percentFromPoint, grabOffset: grabOffset, dragPercent: dragPercent,
         pointFromPercent: pointFromPercent, stepPercent: stepPercent, keyStep: keyStep,
         placeLabel: placeLabel,
-        ZOOM_STEPS: ZOOM_STEPS, nextZoom: nextZoom, fitZoom: fitZoom, zoomScroll: zoomScroll,
+        ZOOM_STEPS: ZOOM_STEPS, nextZoom: nextZoom, barState: barState, fitZoom: fitZoom, zoomScroll: zoomScroll,
         aspectDiffers: aspectDiffers, fitEdge: fitEdge, tabOrder: tabOrder,
         formatPosition: formatPosition, announcePosition: announcePosition,
         mergeChange: mergeChange, isStaleReply: isStaleReply, newClientKey: newClientKey

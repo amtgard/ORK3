@@ -102,3 +102,29 @@ test('client keys', () => {
     }
     assert.equal(s.size, 50);
 });
+
+test('nextZoom tolerates pixel-rounded zoom values', () => {
+    assert.equal(C.nextZoom(1.5004, -1), 1);
+    assert.equal(C.nextZoom(1.4996, 1), 2);
+    assert.equal(C.nextZoom(1.4996, -1), 1);
+    assert.equal(C.nextZoom(1.5004, 1), 2);
+    assert.equal(C.nextZoom(2.004, -1), 1.5);
+    assert.equal(C.nextZoom(0.9999, 1), 1.5);
+    let z = 1;
+    z = C.nextZoom(z, 1); z = C.nextZoom(z, 1);
+    z = C.nextZoom(z, -1); z = C.nextZoom(z, -1);
+    assert.equal(z, 1);
+    // rounded px width round trip (viewport 1247, 1.5x -> 1871px)
+    assert.equal(C.nextZoom(1871 / 1247, -1), 1);
+    // Fit-derived non-step values
+    assert.equal(C.nextZoom(1.2, 1), 1.5);
+    assert.equal(C.nextZoom(1.2, -1), 1);
+    assert.equal(C.nextZoom(0.7, 1), 1);
+});
+
+test('barState: a pending key move is not idle', () => {
+    assert.equal(C.barState('idle', true), 'pending');
+    assert.equal(C.barState('idle', false), 'idle');
+    assert.equal(C.barState('saving', true), 'saving');
+    assert.equal(C.barState('failed', true), 'failed');
+});

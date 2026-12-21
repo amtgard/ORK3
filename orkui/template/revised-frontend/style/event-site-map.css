@@ -30,14 +30,14 @@
 #esm-root .esm-marker:focus-visible .esm-pin,
 .esm-viewport:focus-visible { outline: 2px solid var(--evb-ring); outline-offset: 2px; }
 .esm-editbar { margin-bottom: 8px; }
-.esm-editbar[hidden], .esm-popover[hidden], .esm-toolbar[hidden] { display: none; }
+#esm-root [hidden], .esm [hidden] { display: none !important; }   /* class display rules (.esm-btn flex etc.) must not defeat the hidden attribute */
 
 /* ---- Viewport, stage, picture ---- */
 .esm-viewport {
     isolation: isolate; overflow: auto; max-height: 75vh; border: 1px solid var(--ork-border); border-radius: 8px;
     background: var(--ork-bg-secondary); -webkit-overflow-scrolling: touch; overscroll-behavior: contain;
 }
-.esm-stage { position: relative; padding: var(--esm-frame); box-sizing: border-box; width: 100%; }
+.esm-stage { position: relative; padding: var(--esm-frame); box-sizing: border-box; width: 100%; margin: 0 auto; }   /* auto margins centre a stage narrower than the viewport; a wider one just scrolls */
 .esm-img { display: block; width: 100%; height: auto; -webkit-user-select: none; user-select: none; }
 .esm-markers { position: absolute; inset: var(--esm-frame); margin: 0; padding: 0; list-style: none; }
 

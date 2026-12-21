@@ -324,7 +324,12 @@
 
     function zoomFit() { setZoom(fitValue(), null, null, true); }
 
-    function zoomStep(dir, fx, fy) { setZoom(Core.nextZoom(zoom(), dir), fx, fy, false); }
+    function zoomStep(dir, fx, fy) {
+        // Step from the logical zoom, not the pixel-rounded one, whenever they still agree.
+        var measured = zoom();
+        var base = Math.abs(curZ - measured) / measured < 0.01 ? curZ : measured;
+        setZoom(Core.nextZoom(base, dir), fx, fy, false);
+    }
 
     // After the viewport or the stage changes size: keep Fit fitted, redo label placement.
     function onResize() {
