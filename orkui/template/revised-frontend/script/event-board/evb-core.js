@@ -338,6 +338,113 @@
 
     function squash(s) { return String(s).toLowerCase().replace(/\s+/g, ' ').trim(); }
 
+    // ---- Places: the site map's names for where things happen ----
+    // The key that makes two names the same place (EventSiteMap::placeKey, tested
+    // against tests/fixtures/site-map/place-keys.json): lower-case, '&' as ' and ',
+    // apostrophes dropped, runs of anything but letters and digits as one space,
+    // and a leading 'the ' dropped. No Unicode normalisation.
+    function placeKey(text) {
+        var k = String(text == null ? '' : text).toLowerCase()
+            .replace(/&/g, ' and ')
+            .replace(/['\u2019\u2018]/g, '')
+            .replace(/[^\p{L}\p{N}]+/gu, ' ')
+            .trim();
+        return k.replace(/^the /, '');
+    }
+
+    var MAX_PLACE_WORDS = 8;
+    var DIGITS_ONLY_RE = /^[0-9 ]+$/;
+
+    // One cache per input array: a WeakMap where there is one, else the last input.
+    function memo() {
+        if (typeof WeakMap === 'function') {
+            var wm = new WeakMap();
+            return { get: function (k) { return wm.get(k); }, set: function (k, v) { wm.set(k, v); } };
+        }
+        var lastK = null, lastV;
+        return { get: function (k) { return k === lastK ? lastV : undefined; }, set: function (k, v) { lastK = k; lastV = v; } };
+    }
+    var placesMemo = memo(), indexMemo = memo();
+
+    // Client markers [{ id, label, aliases, icon, color }] -> places [{ name, key,
+    // aliases, icon, color, poiIds }], by the rules of EventSiteMap::buildPlaces:
+    // markers whose labels share a key are one place, named by the lowest id; its
+    // other names are every marker's aliases (deduplicated by key, never the
+    // place's own key); icon and colour are the first marker's.
+    function placesFromPois(pois) {
+        if (!pois || typeof pois !== 'object') return [];
+        var hit = placesMemo.get(pois);
+        if (hit) return hit;
+        var list = Array.prototype.slice.call(pois).map(function (p, n) { return { p: p, n: n }; });
+        list.sort(function (a, b) {
+            var x = +a.p.id, y = +b.p.id;
+            return (x - y) || (a.n - b.n);
+        });
+        var byKey = {}, out = [];
+        list.forEach(function (e) {
+            var p = e.p, key = placeKey(p.label);
+            if (!key) return;
+            var pl = byKey[key];
+            if (!pl) {
+                pl = byKey[key] = { name: String(p.label), key: key, aliases: [], icon: p.icon || '', color: p.color || '', poiIds: [], seen: {} };
+                pl.seen[key] = true;
+                out.push(pl);
+            }
+            pl.poiIds.push(p.id);
+            (p.aliases || []).forEach(function (a) {
+                var ak = placeKey(a);
+                if (!ak || pl.seen[ak]) return;
+                pl.seen[ak] = true;
+                pl.aliases.push(String(a));
+            });
+        });
+        out.forEach(function (pl) { delete pl.seen; });
+        placesMemo.set(pois, out);
+        return out;
+    }
+
+    // The lookup behind every place tier (spec 6.11): key -> { name, onMap }.
+    // Built in order, the first to claim a key keeping it: each place's name;
+    // each place's other names (a key two places both claim is dropped); each
+    // location already used in the schedule. A key of only digits and spaces
+    // never matches ('6' stays a time).
+    function buildPlaceIndex(places, locations) {
+        var map = {}, claimedBy = {}, dropped = {};
+        function usable(key) { return key && !DIGITS_ONLY_RE.test(key); }
+        (places || []).forEach(function (pl) {
+            var k = placeKey(pl.name);
+            if (usable(k) && !map[k]) map[k] = { name: String(pl.name), onMap: true };
+        });
+        var labelKeys = {};
+        Object.keys(map).forEach(function (k) { labelKeys[k] = true; });
+        (places || []).forEach(function (pl, n) {
+            var own = placeKey(pl.name);
+            if (!map[own] || map[own].name !== String(pl.name)) return;
+            (pl.aliases || []).forEach(function (a) {
+                var k = placeKey(a);
+                if (!usable(k) || k === own || labelKeys[k] || dropped[k]) return;
+                if (map[k] && claimedBy[k] !== n) { delete map[k]; delete claimedBy[k]; dropped[k] = true; return; }
+                map[k] = { name: map[own].name, onMap: true };
+                claimedBy[k] = n;
+            });
+        });
+        (locations || []).forEach(function (l) {
+            var k = placeKey(l);
+            if (usable(k) && !map[k]) map[k] = { name: String(l), onMap: false };
+        });
+        return { map: map, places: places || [] };
+    }
+
+    function placeIndex(places, locations) {
+        if (!places || !places.length) return buildPlaceIndex([], locations);
+        var sig = (locations || []).join('\u0001');
+        var hit = indexMemo.get(places);
+        if (hit && hit.sig === sig) return hit.idx;
+        var idx = buildPlaceIndex(places, locations);
+        indexMemo.set(places, { sig: sig, idx: idx });
+        return idx;
+    }
+
     function stringList(v) {
         return Array.isArray(v) ? v.filter(function (s) { return typeof s === 'string' && squash(s); }) : [];
     }
@@ -525,7 +632,24 @@
         return trimmed || v;
     }
 
-    function tokenize(text, staff) {
+    // '@' then a map place's name or other name, longest first, at text[i]:
+    // { text, value, end } or null. Only after staff have had their chance.
+    function placeAtAt(text, i, idx) {
+        var words = [], re = /\S+/g, m;
+        re.lastIndex = i + 1;
+        while (words.length < MAX_PLACE_WORDS && (m = re.exec(text))) {
+            // Only the run of words right after the '@' (a bare '@ ' is no place).
+            if (!words.length && m.index !== i + 1) return null;
+            words.push({ w: canonWord(m[0]), end: m.index + m[0].length });
+        }
+        for (var k = words.length; k >= 1; k--) {
+            var hit = idx.map[placeKey(words.slice(0, k).map(function (x) { return x.w; }).join(' '))];
+            if (hit && hit.onMap) return { text: text.slice(i, words[k - 1].end), value: hit.name, end: words[k - 1].end };
+        }
+        return null;
+    }
+
+    function tokenize(text, staff, idx) {
         var out = [], i = 0, n = text.length;
         while (i < n) {
             var ch = text.charAt(i);
@@ -539,6 +663,14 @@
             }
             // '@' leads claim their whole span first: a persona may hold quotes.
             var lead = ch === '@' ? leadAt(text, i, staff) : null;
+            if (ch === '@' && idx && (!lead || lead.kind !== 'lead')) {
+                var at = placeAtAt(text, i, idx);
+                if (at) {
+                    i = at.end;
+                    out.push({ kind: 'place', text: at.text, value: at.value });
+                    continue;
+                }
+            }
             if (lead) {
                 i = lead.end;
                 delete lead.end;
@@ -875,6 +1007,31 @@
     }
 
     function isAt(t) { return isWord(t) && t.value.toLowerCase() === 'at'; }
+
+    // A token a place name may be made of: a free word, or a '#' tag that is not a
+    // category ('Hall #2').
+    function placeTok(t) {
+        if (!t || t.claimed) return null;
+        if (t.kind === 'word') return t.value;
+        if (t.kind === 'tag' && !resolveCategoryTag(t.value)) return t.text;
+        return null;
+    }
+
+    // The longest indexed name starting at token p: { name, onMap, len } or null.
+    // mapOnly: only a name on the site map.
+    function matchPlaceAt(toks, p, idx, mapOnly) {
+        var parts = [];
+        for (var n = 0; n < MAX_PLACE_WORDS; n++) {
+            var v = placeTok(toks[p + n]);
+            if (v === null) break;
+            parts.push(v);
+        }
+        for (var k = parts.length; k >= 1; k--) {
+            var hit = idx.map[placeKey(parts.slice(0, k).join(' '))];
+            if (hit && (!mapOnly || hit.onMap)) return { name: hit.name, onMap: hit.onMap, len: k };
+        }
+        return null;
+    }
     function isFrom(t) { return isWord(t) && t.value.toLowerCase() === 'from'; }
 
     // A bare hour from 1 to 12: no colon, no marker ('6' in 'Court at 6').
@@ -995,10 +1152,16 @@
 
     var NOT_PLACES = /^(?:dusk|dawn|sunset|sundown|sunrise|nightfall|twilight|night|dark|daybreak)$/;
 
-    // Location: the last free standalone 'at' and the one to six free words
-    // after it, stopping at the end, a non-word token ('#', '$', a quote) or a
-    // token another rule claimed.
-    function claimLocation(toks, locations) {
+    // Location, tiers 3 to 6 (spec 6.11; tiers 1 and 2 are read in parseOne).
+    // Returns { location, guess, choices }; claims what it reads.
+    //  3  after the last free standalone 'at': words that are, in order, some of
+    //     the words of exactly one map place (a guess; two fits are listed in
+    //     choices and nothing is guessed);
+    //  4  those words as typed (one to six, not before a time or 'dusk');
+    //  5  'in' or 'on', an optional 'the', then an indexed name (one word needs the 'the');
+    //  6  an indexed name of two words or more ending the line.
+    function claimLocation(toks, idx) {
+        var choices = [];
         for (var i = toks.length - 1; i >= 0; i--) {
             if (!isAt(toks[i])) continue;
             var after = sideAt(toks, i + 1);
@@ -1009,47 +1172,61 @@
             var j = i + 1;
             while (j < toks.length && isWord(toks[j]) && !/^[#$]/.test(toks[j].value)) j++;
             var count = j - i - 1;
-            if (count < 1 || count > 6) return '';
+            if (count < 1 || count > 6) break;
             var words = [];
-            for (var k = i; k < j; k++) { toks[k].claimed = true; if (k > i) words.push(toks[k].value); }
+            for (var k = i + 1; k < j; k++) words.push(toks[k].value);
+            var fit = partialPlaces(words, idx);
+            if (fit.length === 1) {
+                for (k = i; k < j; k++) toks[k].claimed = true;
+                return { location: fit[0], guess: true, choices: [] };
+            }
+            if (fit.length > 1) choices = fit;
+            for (k = i; k < j; k++) toks[k].claimed = true;
             var loc = words.join(' ');
-            var known = (locations || []).filter(function (l) { return squash(l) === squash(loc); });
-            return known.length ? known[0] : loc;
+            var known = idx.map[placeKey(loc)];
+            return { location: known ? known.name : loc, guess: false, choices: choices };
         }
-        return knownLocation(toks, locations);
+        return { location: knownLocation(toks, idx), guess: false, choices: [] };
     }
 
-    // Without 'at', only a location the schedule already uses: after 'in' or
-    // 'on' (and an optional 'the': 'in the Pavilion'), or ending the line when
-    // it is two words or more ('Battlegame Main Field'; one word, 'Open
-    // Tavern', is too often a title). The longest wins; '' when none.
-    function knownLocation(toks, locations) {
-        var list = (locations || []).map(function (l) { return { name: l, words: squash(l).split(' ') }; })
-            .filter(function (l) { return l.words[0]; })
-            .sort(function (a, b) { return b.words.length - a.words.length; });
-        if (!list.length) return '';
+    // The map places whose name holds these words in order (a leading 'the' is
+    // dropped), when at least one word has three letters or more: their names.
+    function partialPlaces(words, idx) {
+        var ws = [];
+        words.forEach(function (w) { ws = ws.concat(placeKey(w).split(' ').filter(function (x) { return x; })); });
+        if (ws[0] === 'the' && ws.length > 1) ws.shift();
+        if (!ws.length || !ws.some(function (w) { return w.replace(/[^\p{L}]/gu, '').length >= 3; })) return [];
+        var out = [];
+        (idx.places || []).forEach(function (pl) {
+            var key = placeKey(pl.name), hit = idx.map[key];
+            if (!hit || !hit.onMap || hit.name !== String(pl.name) || DIGITS_ONLY_RE.test(key)) return;
+            var kw = key.split(' '), at = 0;
+            var all = ws.every(function (w) {
+                while (at < kw.length && kw[at] !== w) at++;
+                return at++ < kw.length;
+            });
+            if (all) out.push(String(pl.name));
+        });
+        return out;
+    }
+
+    // Without 'at', only a name the map or the schedule already uses (tiers 5 and 6).
+    function knownLocation(toks, idx) {
         var last = -1, i;
         for (i = 0; i < toks.length; i++) if (isWord(toks[i])) last = i;
-        var matchAt = function (p) {
-            for (var n = 0; n < list.length; n++) {
-                var w = list[n].words, ok = true;
-                for (var k = 0; k < w.length && ok; k++) ok = isWord(toks[p + k]) && squash(toks[p + k].value) === w[k];
-                if (ok) return list[n];
-            }
-            return null;
-        };
         for (i = 0; i < toks.length; i++) {
             var w = lowerAt(toks, i);
             if (w !== 'in' && w !== 'on') continue;
-            var p = lowerAt(toks, i + 1) === 'the' ? i + 2 : i + 1;
-            var hit = matchAt(p);
-            if (!hit) continue;
-            for (var k = i; k < p + hit.words.length; k++) toks[k].claimed = true;
+            var the = lowerAt(toks, i + 1) === 'the';
+            var p = the ? i + 2 : i + 1;
+            var hit = matchPlaceAt(toks, p, idx, false);
+            if (!hit || (hit.len < 2 && !the)) continue;
+            for (var k = i; k < p + hit.len; k++) toks[k].claimed = true;
             return hit.name;
         }
         for (i = 1; i <= last; i++) {
-            var end = matchAt(i);
-            if (!end || end.words.length < 2 || i + end.words.length - 1 !== last) continue;
+            var end = matchPlaceAt(toks, i, idx, false);
+            if (!end || end.len < 2 || i + end.len - 1 !== last) continue;
             var before = false;
             for (var b = 0; b < i && !before; b++) before = isWord(toks[b]);
             if (!before) continue;
@@ -1492,14 +1669,21 @@
             var ld = leadingDay(text, dayPool, ctx.eventDays);
             if (ld && ld.date && ld.rest) text = mdOf(ld.day) + ' ' + ld.rest;
         }
-        var toks = tokenize(text, ctx.staff);
+        var idx = placeIndex(ctx.places || [], ctx.locations || []);
+        var toks = tokenize(text, ctx.staff, ign.location ? null : idx);
         var given = { day: false, time: false, category: false, location: false, description: false, cost: false, leads: false, dietary: false };
         var i;
 
         // Leads: '@Persona' for staff, '@word' for anyone else. Both leave the
         // title, unless ctx.keepUnmatchedLeads keeps an unmatched one as text.
-        var leads = [], unmatchedLeads = [];
+        var leads = [], unmatchedLeads = [], atPlace = '';
         toks.forEach(function (t) {
+            if (t.kind === 'place') {
+                // '@Main Fighting Field': a map place, the location when tier 1 finds none.
+                t.claimed = true;
+                if (!atPlace) atPlace = t.value;
+                return;
+            }
             if (t.kind === 'lead') {
                 if (!leads.some(function (l) { return l.MundaneId === t.lead.MundaneId; })) leads.push(t.lead);
             } else if (t.kind === 'unlead') {
@@ -1511,6 +1695,20 @@
             t.claimed = true;
             given.leads = true;
         });
+
+        // Tier 1: the last 'at' followed by an indexed name takes it, before times
+        // are read ('at 9 Acres'). Only the 'at' and the name's words are claimed.
+        var location = '', onMap = false, guess = false, choices = [], tier1 = false;
+        if (!ign.location) {
+            for (i = toks.length - 1; i >= 0 && !tier1; i--) {
+                if (!isAt(toks[i])) continue;
+                var ph = matchPlaceAt(toks, i + 1, idx, false);
+                if (!ph) continue;
+                for (var pk = i; pk <= i + ph.len; pk++) toks[pk].claimed = true;
+                location = ph.name;
+                tier1 = true;
+            }
+        }
 
         var dayOf = dayFree ? function (w) { return resolveDayWord(w, dayPool, ctx.eventDays); } : null;
         var wholeDays = ctx.eventDays && ctx.eventDays.length ? ctx.eventDays : days;
@@ -1635,7 +1833,16 @@
         }
         given.category = !!category;
 
-        var location = ign.location ? '' : claimLocation(toks, ctx.locations);
+        if (!ign.location && !tier1) {
+            if (atPlace) {
+                location = atPlace;
+            } else {
+                var cl = claimLocation(toks, idx);
+                location = cl.location; guess = cl.guess; choices = cl.choices;
+            }
+        }
+        var locHit = location ? idx.map[placeKey(location)] : null;
+        onMap = !!(locHit && locHit.onMap);
         given.location = location !== '';
 
         var costTok = null;
@@ -1776,6 +1983,9 @@
             category: category,
             secondaryCategory: secondary,
             location: location,
+            place: onMap,
+            locationGuess: guess,
+            locationChoices: choices,
             description: description,
             cost: cost,
             leads: leads,
@@ -2265,7 +2475,7 @@
             // form it already reads as the item's day.
             if (lead) line = +lead.day.slice(5, 7) + '/' + +lead.day.slice(8) + ' ' + lead.rest;
             var r = parseEntry(line, { days: days, day: day, lastEnd: lastEnd, lastDuration: lastDuration,
-                staff: ctx.staff, canFeast: ctx.canFeast, locations: ctx.locations, eventDays: ctx.eventDays,
+                staff: ctx.staff, canFeast: ctx.canFeast, locations: ctx.locations, places: ctx.places, eventDays: ctx.eventDays,
                 today: ctx.today, items: (ctx.items || []).concat(items), leadingHour: true, prevStart: prior });
             if (r.setDay) { day = r.setDay; return; }
             if (!r.ok || !r.day || !/[\p{L}\p{N}]/u.test(r.title)) { unread.push({ line: n + 1, text: pasted }); return; }
@@ -2330,7 +2540,7 @@
             if (!sp || sp.end <= sp.start) return;
             var abs = absStart(sp);
             rows.push({ key: key, item: it, start: abs, end: abs + (sp.end - sp.start),
-                loc: String(it.Location || '').trim() });
+                loc: String(it.Location || '').trim(), locKey: placeKey(it.Location || '') });
         });
         rows.sort(function (a, b) { return a.start - b.start; });
         var out = {};
@@ -2343,7 +2553,7 @@
                 if (!l || !(other.item.Leads || []).some(function (o) { return o && +o.MundaneId === +l.MundaneId; })) return;
                 note(row, l.Persona + ' is also on ' + other.item.Title);
             });
-            if (row.loc && squash(row.loc) === squash(other.loc)) {
+            if (row.locKey && row.locKey === other.locKey) {
                 note(row, row.loc + ' is also booked for ' + other.item.Title);
             }
         }
@@ -2443,6 +2653,9 @@
         resolveCategoryTag: resolveCategoryTag,
         guessCategory: guessCategory,
         parseEntry: parseEntry,
+        placeKey: placeKey,
+        placesFromPois: placesFromPois,
+        placeIndex: placeIndex,
         formatEntry: formatEntry,
         entryParts: entryParts,
         splitEntry: splitEntry,

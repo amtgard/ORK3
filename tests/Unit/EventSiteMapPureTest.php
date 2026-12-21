@@ -129,6 +129,19 @@ final class EventSiteMapPureTest extends TestCase
             'bad y update' => [['Y' => 'zz'], false, 'Y: must be a number.'],
             'long alias' => [$ok + ['Aliases' => [str_repeat('b', 41)]], true, 'Also called: each name at most 40 characters.'],
             'six aliases' => [$ok + ['Aliases' => ['a', 'b', 'c', 'd', 'e', 'f']], true, 'Also called: at most 5 names.'],
+            'nan x' => [['Label' => 'a', 'X' => NAN, 'Y' => 1], true, 'X: must be a number.'],
+            'inf x' => [['Label' => 'a', 'X' => INF, 'Y' => 1], true, 'X: must be a number.'],
+            '-inf x' => [['Label' => 'a', 'X' => -INF, 'Y' => 1], true, 'X: must be a number.'],
+            'huge x' => [['Label' => 'a', 'X' => '1e999', 'Y' => 1], true, 'X: must be a number.'],
+            'nan y' => [['Label' => 'a', 'X' => 1, 'Y' => NAN], true, 'Y: must be a number.'],
+            'inf y' => [['Label' => 'a', 'X' => 1, 'Y' => INF], true, 'Y: must be a number.'],
+            '-inf y' => [['Label' => 'a', 'X' => 1, 'Y' => -INF], true, 'Y: must be a number.'],
+            'huge y' => [['Label' => 'a', 'X' => 1, 'Y' => '1e999'], true, 'Y: must be a number.'],
+            'array label' => [['Label' => ['x'], 'X' => 1, 'Y' => 1], true, 'Label: give the place a name.'],
+            'array alias' => [$ok + ['Aliases' => [['x']]], true, 'Also called: each name must be text.'],
+            'array icon' => [$ok + ['Icon' => ['x']], true, 'Icon: unknown marker icon.'],
+            'array color' => [$ok + ['Color' => ['x']], true, 'Color: unknown colour.'],
+            'control-only label' => [['Label' => "\x00\n", 'X' => 1, 'Y' => 1], true, 'Label: give the place a name.'],
             'pipe alias' => [$ok + ['Aliases' => ['a|b']], true, 'Also called: names cannot contain "|".'],
         ];
     }
@@ -162,6 +175,14 @@ final class EventSiteMapPureTest extends TestCase
 
         [$e, $f] = EventSiteMap::normalizePoiFields(['Color' => 'red'], false);
         $this->assertSame(['color' => 'red'], $f);
+    }
+
+    public function testControlCharactersCollapseToASpace(): void
+    {
+        [$e, $f] = EventSiteMap::normalizePoiFields(['Label' => "a\x00\n b", 'Aliases' => ["c\u{200B}\td"], 'X' => 1, 'Y' => 1], true);
+        $this->assertNull($e);
+        $this->assertSame('a b', $f['label']);
+        $this->assertSame(['c d'], $f['aliases']);
     }
 
     public function testExifOps(): void

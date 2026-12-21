@@ -225,7 +225,7 @@ class EventSiteMap extends Ork3
     {
         $f = [];
         if ($isAdd || array_key_exists('Label', $in)) {
-            $label = trim((string) ($in['Label'] ?? ''));
+            $label = self::cleanText($in['Label'] ?? '');
             if ($label === '' || self::placeKey($label) === '') {
                 return ['Label: give the place a name.', []];
             }
@@ -235,11 +235,14 @@ class EventSiteMap extends Ork3
             $f['label'] = $label;
         }
         if (array_key_exists('Aliases', $in)) {
-            $labelKey = self::placeKey((string) ($f['label'] ?? $in['Label'] ?? ''));
+            $labelKey = self::placeKey($f['label'] ?? self::cleanText($in['Label'] ?? ''));
             $seen = [$labelKey => true];
             $clean = [];
             foreach ((array) $in['Aliases'] as $alias) {
-                $a = trim((string) $alias);
+                if (!is_scalar($alias) && $alias !== null) {
+                    return ['Also called: each name must be text.', []];
+                }
+                $a = self::cleanText($alias);
                 if ($a === '') {
                     continue;
                 }
@@ -262,13 +265,13 @@ class EventSiteMap extends Ork3
             $f['aliases'] = $clean;
         }
         if (array_key_exists('Icon', $in)) {
-            if (!self::isIconKey((string) $in['Icon'])) {
+            if (!is_scalar($in['Icon']) || !self::isIconKey((string) $in['Icon'])) {
                 return ['Icon: unknown marker icon.', []];
             }
             $f['icon'] = (string) $in['Icon'];
         }
         if (array_key_exists('Color', $in)) {
-            if (!self::isColorKey((string) $in['Color'])) {
+            if (!is_scalar($in['Color']) || !self::isColorKey((string) $in['Color'])) {
                 return ['Color: unknown colour.', []];
             }
             $f['color'] = (string) $in['Color'];
@@ -276,7 +279,7 @@ class EventSiteMap extends Ork3
         foreach (['X' => 'x', 'Y' => 'y'] as $name => $field) {
             if ($isAdd || array_key_exists($name, $in)) {
                 $v = $in[$name] ?? null;
-                if (!is_numeric($v)) {
+                if (!is_numeric($v) || !is_finite((float) $v)) {
                     return [$name . ': must be a number.', []];
                 }
                 $f[$field] = round(max(0.0, min(100.0, (float) $v)), 3);
@@ -284,6 +287,16 @@ class EventSiteMap extends Ork3
         }
 
         return [null, $f];
+    }
+
+    /** Text with control and format characters turned into spaces, then trimmed; non-text gives ''. */
+    private static function cleanText(mixed $v): string
+    {
+        if (!is_scalar($v)) {
+            return '';
+        }
+
+        return trim((string) preg_replace('/[\p{Cc}\p{Cf}\s]+/u', ' ', (string) $v));
     }
 
     /**
