@@ -385,6 +385,9 @@ test.describe('editor', () => {
       await d.dismiss();
     });
     await signIn(page);
+    // Each test starts clean: a marker or schedule row an earlier test left under the same name would make the
+    // rename test's place "shared" (the server then, correctly, leaves the schedule's wording alone).
+    await sweep(page, true);
   });
 
   test.afterEach(async () => {
