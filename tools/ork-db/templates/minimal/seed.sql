@@ -165,6 +165,8 @@ INSERT INTO ork_authorization (mundane_id, park_id, kingdom_id, event_id, unit_i
 INSERT INTO ork_credential (`key`, expiration, resetrequest) VALUES
   ('QqC8nmZM7n9ELvW4bPo/D4x5OSjT2R4IpHwFS8lCyjqVFMi0N/HzWBbwp2Dvf4VPfeV1..','2030-01-01 00:00:00',0);
 
+-- Start low: Award::pseudoLadderKingdomAwardIds() hardcodes production ids (6045, 6050, 6171, ...) that the grid treats specially.
+ALTER TABLE ork_kingdomaward AUTO_INCREMENT = 1;
 INSERT INTO ork_kingdomaward (kingdom_id, award_id, name, is_ladder, is_title, title_class)
   SELECT k.kingdom_id, a.award_id, a.name, a.is_ladder, a.is_title, a.title_class FROM ork_award a JOIN ork_kingdom k WHERE a.deprecate = 0;
 INSERT INTO ork_kingdomaward (kingdom_id, award_id, name, is_ladder, is_title, title_class) VALUES
