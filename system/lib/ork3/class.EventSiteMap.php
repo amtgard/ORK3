@@ -554,10 +554,16 @@ class EventSiteMap extends Ork3
         return ['Status' => Success()];
     }
 
+    /** The server shape of an occurrence that has no map. */
+    public static function emptySiteMap(): array
+    {
+        return ['Map' => null, 'Pois' => [], 'Places' => [], 'PlaceKeys' => []];
+    }
+
     /** The occurrence's map and markers in the server shape. */
     public function forOccurrence(int $detailId): array
     {
-        $empty = ['Map' => null, 'Pois' => [], 'Places' => [], 'PlaceKeys' => []];
+        $empty = self::emptySiteMap();
         try {
             $row = $this->readRow($detailId);
         } catch (RuntimeException $e) {

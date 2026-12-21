@@ -45,6 +45,12 @@ class Model_EventSiteMap extends Model
         return (new EventSiteMap())->CopyMapFrom($r);
     }
 
+    /** The site-map shape of an occurrence with no map. */
+    public function empty_site_map(): array
+    {
+        return EventSiteMap::emptySiteMap();
+    }
+
     public function client_data(array $siteMap, bool $canEdit): array
     {
         return EventSiteMap::clientData($siteMap, $canEdit);

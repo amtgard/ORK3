@@ -1095,7 +1095,7 @@ class Controller_EventAjax extends Controller
         $r = $this->EventSiteMap->set_image($request);
         $this->sitemap_fail_or_continue($r);
 
-        $siteMap = is_array($r['SiteMap'] ?? null) ? $r['SiteMap'] : ['Map' => null, 'Pois' => [], 'Places' => [], 'PlaceKeys' => []];
+        $siteMap = is_array($r['SiteMap'] ?? null) ? $r['SiteMap'] : $this->EventSiteMap->empty_site_map();
         $client = $this->EventSiteMap->client_data($siteMap, true);
         echo json_encode(['status' => 0, 'siteMap' => ['map' => $client['map'], 'pois' => $client['pois']]]);
         exit;
@@ -1190,7 +1190,7 @@ class Controller_EventAjax extends Controller
         $r = $this->EventSiteMap->copy_map_from($request);
         $this->sitemap_fail_or_continue($r);
 
-        $siteMap = is_array($r['SiteMap'] ?? null) ? $r['SiteMap'] : ['Map' => null, 'Pois' => [], 'Places' => [], 'PlaceKeys' => []];
+        $siteMap = is_array($r['SiteMap'] ?? null) ? $r['SiteMap'] : $this->EventSiteMap->empty_site_map();
         $client = $this->EventSiteMap->client_data($siteMap, true);
         echo json_encode(['status' => 0, 'siteMap' => ['map' => $client['map'], 'pois' => $client['pois']]]);
         exit;

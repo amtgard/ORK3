@@ -614,7 +614,7 @@ class Controller_Event extends Controller
         $this->load_model('EventSiteMap');
         $this->data['SiteMap'] = is_array($occurrencePage['SiteMap'] ?? null)
             ? $occurrencePage['SiteMap']
-            : ['Map' => null, 'Pois' => [], 'Places' => [], 'PlaceKeys' => []];
+            : $this->EventSiteMap->empty_site_map();
         $this->data['CanManageSiteMap'] = $this->data['CanManageSchedule'];
         $this->data['SiteMapClient'] = $this->EventSiteMap->client_data($this->data['SiteMap'], $this->data['CanManageSiteMap']);
         $this->data['ScheduleCategories'] = $this->Event->schedule_categories();

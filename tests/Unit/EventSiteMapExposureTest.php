@@ -29,7 +29,7 @@ final class EventSiteMapExposureTest extends TestCase
     public static function helpers(): array
     {
         $names = [
-            'forOccurrence', 'placeKey', 'markerCatalogue', 'iconFor', 'isIconKey', 'isColorKey', 'colorHex',
+            'forOccurrence', 'emptySiteMap', 'placeKey', 'markerCatalogue', 'iconFor', 'isIconKey', 'isColorKey', 'colorHex',
             'buildPlaces', 'normalizePoiFields', 'exifOps', 'limits', 'clientPoi', 'clientData',
             'unlinkFilesForDetails', 'authorizeWrite', 'writeMapRow', 'relabel', 'imageDir', 'copyToOccurrence',
         ];

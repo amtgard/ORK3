@@ -152,6 +152,12 @@ final class EventSiteMapPureTest extends TestCase
         $this->assertSame($error, EventSiteMap::normalizePoiFields($in, $isAdd)[0]);
     }
 
+    public function testEmptySiteMapHasTheServerShapeKeys(): void
+    {
+        $this->assertSame(['Map', 'Pois', 'Places', 'PlaceKeys'], array_keys(EventSiteMap::emptySiteMap()));
+        $this->assertNull(EventSiteMap::emptySiteMap()['Map']);
+    }
+
     public function testNormalizePoiFieldsAccepts(): void
     {
         [$e, $f] = EventSiteMap::normalizePoiFields(['Label' => ' Main Fighting Field ', 'X' => -3, 'Y' => '100.0004'], true);

@@ -421,6 +421,7 @@ final class EventSiteMapTest extends TestCase
             ['Map' => null, 'Pois' => [], 'Places' => [], 'PlaceKeys' => []],
             $this->map->forOccurrence($this->event['detail_id'])
         );
+        $this->assertSame(EventSiteMap::emptySiteMap(), $this->map->forOccurrence($this->event['detail_id']));
         $this->map->SetImage($this->req($this->owner, EventSiteMapImages::jpeg(3000, 1500)));
         $this->pdo->prepare(
             'INSERT INTO ' . DB_PREFIX . 'event_sitemap_poi (event_calendardetail_id, label, aliases, x_pct, y_pct) VALUES (?, ?, ?, 12.5, 40)'
