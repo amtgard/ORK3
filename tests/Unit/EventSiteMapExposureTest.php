@@ -20,6 +20,8 @@ final class EventSiteMapExposureTest extends TestCase
             'RemoveMap' => ['RemoveMap'],
             'SavePoi' => ['SavePoi'],
             'RemovePoi' => ['RemovePoi'],
+            'ListMapCopySources' => ['ListMapCopySources'],
+            'CopyMapFrom' => ['CopyMapFrom'],
         ];
     }
 
@@ -29,7 +31,7 @@ final class EventSiteMapExposureTest extends TestCase
         $names = [
             'forOccurrence', 'placeKey', 'markerCatalogue', 'iconFor', 'isIconKey', 'isColorKey', 'colorHex',
             'buildPlaces', 'normalizePoiFields', 'exifOps', 'limits', 'clientPoi', 'clientData',
-            'unlinkFilesForDetails', 'authorizeWrite', 'writeMapRow', 'relabel', 'imageDir',
+            'unlinkFilesForDetails', 'authorizeWrite', 'writeMapRow', 'relabel', 'imageDir', 'copyToOccurrence',
         ];
 
         return array_combine($names, array_map(fn (string $n): array => [$n], $names));
@@ -53,6 +55,13 @@ final class EventSiteMapExposureTest extends TestCase
         $map = new EventSiteMap();
         $r = $map->$method(['Token' => 'not-a-real-token', 'EventId' => 1, 'EventCalendarDetailId' => 1]);
         $code = (int) (is_array($r['Status']) ? $r['Status']['Status'] : $r['Status']);
-        $this->assertNotSame(0, $code, "$method must refuse an unknown token");
+        $this->assertSame(ServiceErrorIds::SecureTokenFailure, $code, "$method must refuse an unknown token with the bad-token error");
+    }
+
+    /** The class is reached only through the orkui AJAX controller; it is not in the JSON gateway's class list. */
+    public function testClassIsNotRegisteredInTheJsonGateway(): void
+    {
+        $index = (string) file_get_contents(__DIR__ . '/../../orkservice/Json/index.php');
+        $this->assertStringNotContainsString("'EventSiteMap'", $index);
     }
 }

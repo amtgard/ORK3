@@ -209,7 +209,7 @@ Written in Task 0 (full content there). Read by T1 (PHP) and T3 (JS).
 
 **Interfaces — Produces:** tables `ork_event_sitemap`, `ork_event_sitemap_poi`; constants `DIR_EVENT_SITEMAP`, `HTTP_EVENT_SITEMAP`; the fixture.
 
-- [ ] **Step 1: Write the migration** `db-migrations/2026-12-20-event-site-map.sql`, exactly the two `CREATE TABLE IF NOT EXISTS` statements in spec §6.1 (table names `ork_event_sitemap` and `ork_event_sitemap_poi`, constraint names `fk_sitemap_detail` and `fk_sitemap_poi_map`), preceded by this header comment:
+- [ ] **Step 1: Write the migration** `db-migrations/2026-12-20-event-site-map.sql`, exactly the two `CREATE TABLE IF NOT EXISTS` statements in spec §6.1 (table names `ork_event_sitemap` and `ork_event_sitemap_poi`, constraint names `fk_esm_detail` and `fk_esm_poi_map`), preceded by this header comment:
 
 ```sql
 -- Event site map: one picture per occurrence (ork_event_sitemap) and its labelled

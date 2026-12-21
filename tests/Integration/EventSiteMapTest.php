@@ -217,6 +217,93 @@ final class EventSiteMapTest extends TestCase
         $this->assertSame($filesA, $this->files());
     }
 
+    public function testDiskWriteFailureIsAServerFaultNotABadImage(): void
+    {
+        $a = $this->map->SetImage($this->req($this->owner, EventSiteMapImages::jpeg(3000, 1500)));
+        $this->assertSame(0, $this->code($a));
+        $tokenA = $this->row()['token'];
+        $filesA = $this->files();
+
+        $failing = new class () extends EventSiteMap {
+            protected function saveImage(GdImage $im, string $path, bool $png, int $jpegQuality): bool
+            {
+                file_put_contents($path, 'partial'); // a half-written file that must not survive
+
+                return false;
+            }
+        };
+        $b = $failing->SetImage($this->req($this->owner, EventSiteMapImages::png(3000, 2000)));
+        $this->assertSame(ServiceErrorIds::ProcessingError, $b['Status']);
+        $this->assertStringContainsString('could not be saved', (string) ($b['Detail'] ?? json_encode($b)));
+        $this->assertSame($tokenA, $this->row()['token']);
+        $this->assertSame($filesA, $this->files());
+    }
+
+    public function testUnusableImageDirectoryIsAServerFault(): void
+    {
+        $blocker = tempnam(sys_get_temp_dir(), 'esmdir');
+        $broken = new class ($blocker) extends EventSiteMap {
+            public function __construct(private string $blocker)
+            {
+                parent::__construct();
+            }
+
+            protected function imageDir(): string
+            {
+                return $this->blocker . '/sub/'; // a path under a regular file can never be created
+            }
+        };
+        try {
+            $r = $broken->SetImage($this->req($this->owner, EventSiteMapImages::jpeg(200, 100)));
+            $this->assertSame(ServiceErrorIds::ProcessingError, $r['Status']);
+            $this->assertNull($this->row());
+            $this->assertSame([], $this->files());
+        } finally {
+            @unlink($blocker);
+        }
+    }
+
+    public function testFailedReadIsNotMistakenForNoMap(): void
+    {
+        $this->upload();
+        $oldFiles = $this->files();
+        $oldRow = $this->row();
+        $failing = new class () extends EventSiteMap {
+            protected function readRow(int $detailId): ?array
+            {
+                throw new RuntimeException('read failed');
+            }
+        };
+        $r = $failing->RemoveMap($this->req($this->owner, ''));
+        $this->assertSame(ServiceErrorIds::ProcessingError, $r['Status']);
+        $this->assertSame($oldRow, $this->row());
+        $this->assertSame($oldFiles, $this->files());
+
+        $r = $failing->SetImage($this->req($this->owner, EventSiteMapImages::png(500, 400)));
+        $this->assertSame(ServiceErrorIds::ProcessingError, $r['Status']);
+        $this->assertSame($oldFiles, $this->files());
+
+        [$src] = $this->sourceWithMap();
+        $this->assertFalse($failing->copyToOccurrence($src['detail_id'], 999999999, $this->owner['mundane_id']));
+    }
+
+    public function testRenameFailsWhenTheOtherLabelsCannotBeRead(): void
+    {
+        $this->upload();
+        $poi = $this->addPoi('Main Field', str_repeat('a', 20));
+        $sid = $this->scheduleAt('Main Field');
+        $failing = new class () extends EventSiteMap {
+            protected function labelsOfOthers(int $detailId, int $exceptId): ?array
+            {
+                return null;
+            }
+        };
+        $r = $failing->SavePoi($this->poiReq($this->owner, ['Id' => $poi['Id'], 'Label' => 'Renamed']));
+        $this->assertSame(ServiceErrorIds::ProcessingError, $r['Status']);
+        $this->assertSame('Main Field', $this->poiRow($poi['Id'])['label']);
+        $this->assertSame('Main Field', $this->location($sid));
+    }
+
     public function testReplaceKeepAndClear(): void
     {
         $this->map->SetImage($this->req($this->owner, EventSiteMapImages::jpeg(3000, 1500)));
@@ -463,7 +550,6 @@ final class EventSiteMapTest extends TestCase
         $c = $this->scheduleAt('Feast Hall');
         $modA = $this->fixture->fetchScheduleModified($a);
         $modC = $this->fixture->fetchScheduleModified($c);
-        sleep(1);
 
         $r = $this->map->SavePoi($this->poiReq($this->owner, ['Id' => $poi['Id'], 'Label' => 'Main Fighting Field', 'Seen' => $poi['Version']]));
         $this->assertSame(0, $this->code($r), json_encode($r));

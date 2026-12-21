@@ -2991,7 +2991,7 @@ html[data-theme="dark"] #ev-attendance-table_wrapper .dataTables_paginate .pagin
 <script src="<?= HTTP_TEMPLATE ?>revised-frontend/script/event-board/evb-view.js?v=<?= filemtime(__DIR__ . '/script/event-board/evb-view.js') ?>"></script>
 <script src="<?= HTTP_TEMPLATE ?>revised-frontend/script/event-site-map/esm-core.js?v=<?= filemtime(__DIR__ . '/script/event-site-map/esm-core.js') ?>"></script>
 <script src="<?= HTTP_TEMPLATE ?>revised-frontend/script/event-site-map/esm-view.js?v=<?= filemtime(__DIR__ . '/script/event-site-map/esm-view.js') ?>"></script>
-<?php if (!empty($CanManageSiteMap) && file_exists(__DIR__ . '/script/event-site-map/esm-edit.js')): ?>
+<?php if (!empty($CanManageSiteMap)): ?>
 <script src="<?= HTTP_TEMPLATE ?>revised-frontend/script/event-site-map/esm-edit.js?v=<?= filemtime(__DIR__ . '/script/event-site-map/esm-edit.js') ?>"></script>
 <?php endif; ?>
 <script src="<?= HTTP_TEMPLATE ?>revised-frontend/script/event-board/evb-image.js?v=<?= filemtime(__DIR__ . '/script/event-board/evb-image.js') ?>"></script>

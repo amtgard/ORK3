@@ -6,6 +6,9 @@
  */
 class EventSiteMap extends Ork3
 {
+    /** Shown only for server faults (disk, directory); refusals about the picture itself use their own messages. */
+    private const SAVE_FAULT = 'The site map could not be saved. Please try again, and tell an administrator if it keeps happening.';
+
     public const MAX_POIS = 150;
     public const LABEL_MAX = 60;
     public const ALIAS_MAX = 40;
@@ -397,12 +400,16 @@ class EventSiteMap extends Ork3
 
         $tmp = tempnam(sys_get_temp_dir(), 'esm');
         if ($tmp === false) {
-            return ProcessingError('The site map could not be saved.');
+            return ProcessingError(self::SAVE_FAULT);
         }
         $written = [];
         $im = null;
         try {
-            file_put_contents($tmp, $bytes);
+            if (@file_put_contents($tmp, $bytes) !== strlen($bytes)) {
+                error_log('EventSiteMap::SetImage could not write the upload to ' . $tmp);
+
+                return ProcessingError(self::SAVE_FAULT);
+            }
             unset($bytes);
 
             // 2. JPEG or PNG by magic bytes.
@@ -452,10 +459,16 @@ class EventSiteMap extends Ork3
             $h = imagesy($im);
 
             // 6. New files under a new token; the previous map stays untouched until the commit.
-            $old = $this->readRow($detailId);
+            try {
+                $old = $this->readRow($detailId);
+            } catch (RuntimeException $e) {
+                return ProcessingError(self::SAVE_FAULT);
+            }
             $dir = $this->imageDir();
             if (!is_dir($dir) && !@mkdir($dir, 0775, true) && !is_dir($dir)) {
-                return ProcessingError('The site map could not be saved.');
+                error_log('EventSiteMap::SetImage could not create ' . $dir);
+
+                return ProcessingError(self::SAVE_FAULT);
             }
             $token = bin2hex(random_bytes(8));
             $ext = $isPng ? 'png' : 'jpg';
@@ -463,20 +476,27 @@ class EventSiteMap extends Ork3
             $master = $dir . $this->fileName($detailId, $token, $ext, false);
             $written[] = $master;
             if (!$this->saveImage($im, $master, $isPng, 88)) {
-                return InvalidParameter('That image could not be read.');
+                error_log('EventSiteMap::SetImage could not write ' . $master);
+
+                return ProcessingError(self::SAVE_FAULT);
             }
             if (max($w, $h) > self::IMAGE_SMALL_EDGE) {
                 $small = $this->scaleToEdge($im, self::IMAGE_SMALL_EDGE);
                 $smallPath = $dir . $this->fileName($detailId, $token, $ext, true);
                 $written[] = $smallPath;
-                if ($small === null || !$this->saveImage($small, $smallPath, $isPng, 82)) {
+                if ($small === null) {
                     return InvalidParameter('That image could not be read.');
+                }
+                if (!$this->saveImage($small, $smallPath, $isPng, 82)) {
+                    error_log('EventSiteMap::SetImage could not write ' . $smallPath);
+
+                    return ProcessingError(self::SAVE_FAULT);
                 }
             }
 
             // 7. One transaction: the row, and the markers when asked.
             if (!$this->writeMapRow($detailId, $ext, $token, $w, $h, $uid, $markers === 'clear')) {
-                return ProcessingError('The site map could not be saved.');
+                return ProcessingError(self::SAVE_FAULT);
             }
             $written = [];
 
@@ -504,7 +524,11 @@ class EventSiteMap extends Ork3
         if ($error !== null) {
             return $error;
         }
-        $old = $this->readRow($detailId);
+        try {
+            $old = $this->readRow($detailId);
+        } catch (RuntimeException $e) {
+            return ProcessingError('The site map could not be removed.');
+        }
         if ($old === null) {
             return ['Status' => Success()];
         }
@@ -535,7 +559,11 @@ class EventSiteMap extends Ork3
     public function forOccurrence(int $detailId): array
     {
         $empty = ['Map' => null, 'Pois' => [], 'Places' => [], 'PlaceKeys' => []];
-        $row = $this->readRow($detailId);
+        try {
+            $row = $this->readRow($detailId);
+        } catch (RuntimeException $e) {
+            return $empty; // display only: a failed read shows no map, and nothing is written from it
+        }
         if ($row === null) {
             return $empty;
         }
@@ -659,7 +687,11 @@ class EventSiteMap extends Ork3
             return ProcessingError('The marker could not be removed.');
         }
         $labelKey = self::placeKey($poi['Label']);
-        foreach ($this->labelsOfOthers($detailId, $id) as $label) {
+        $others = $this->labelsOfOthers($detailId, $id);
+        if ($others === null) {
+            return ['Status' => Success(), 'InUse' => 0]; // the marker is gone; the in-use count is only a hint
+        }
+        foreach ($others as $label) {
             if (self::placeKey($label) === $labelKey) {
                 return ['Status' => Success(), 'InUse' => 0]; // another marker still names the place
             }
@@ -808,7 +840,11 @@ class EventSiteMap extends Ork3
         if ($renamed) {
             $oldKey = self::placeKey($stored['Label']);
             $shared = false;
-            foreach ($this->labelsOfOthers($detailId, $id) as $label) {
+            $others = $this->labelsOfOthers($detailId, $id);
+            if ($others === null) {
+                return [ProcessingError('The place could not be renamed.'), false];
+            }
+            foreach ($others as $label) {
                 if (self::placeKey($label) === $oldKey) {
                     $shared = true;
                     break;
@@ -830,16 +866,19 @@ class EventSiteMap extends Ork3
         return [['Status' => Success(), 'Poi' => $poi, 'Relabeled' => $relabeled], true];
     }
 
-    /** @return list<string> labels of the occurrence's markers other than $exceptId */
-    private function labelsOfOthers(int $detailId, int $exceptId): array
+    /** @return ?list<string> labels of the occurrence's markers other than $exceptId; null when the read failed */
+    protected function labelsOfOthers(int $detailId, int $exceptId): ?array
     {
         $this->db->Clear();
         $rs = $this->db->DataSet(
             'SELECT label FROM ' . DB_PREFIX . 'event_sitemap_poi
              WHERE event_calendardetail_id = ' . $detailId . ' AND event_sitemap_poi_id <> ' . $exceptId
         );
+        if (!$rs || (isset($rs->__ERROR[0][1]) && $rs->__ERROR[0][1] !== '00000')) {
+            return null;
+        }
         $out = [];
-        while ($rs && $rs->Next()) {
+        while ($rs->Next()) {
             $out[] = (string) $rs->label;
         }
 
@@ -951,13 +990,17 @@ class EventSiteMap extends Ork3
         if (!in_array($sourceId, array_column($sources, 'EventCalendarDetailId'), true)) {
             return NoAuthorization();
         }
-        if ($this->readRow($detailId) !== null) {
-            return InvalidParameter('This event already has a site map.');
-        }
-        if (!$this->copyToOccurrence($sourceId, $detailId, $uid)) {
-            return $this->readRow($detailId) !== null
-                ? InvalidParameter('This event already has a site map.')
-                : ProcessingError('The site map could not be copied.');
+        try {
+            if ($this->readRow($detailId) !== null) {
+                return InvalidParameter('This event already has a site map.');
+            }
+            if (!$this->copyToOccurrence($sourceId, $detailId, $uid)) {
+                return $this->readRow($detailId) !== null
+                    ? InvalidParameter('This event already has a site map.')
+                    : ProcessingError('The site map could not be copied.');
+            }
+        } catch (RuntimeException $e) {
+            return ProcessingError('The site map could not be copied.');
         }
         Ork3::$Lib->dangeraudit->audit(
             'EventSiteMap::CopyMapFrom',
@@ -1013,12 +1056,16 @@ class EventSiteMap extends Ork3
      */
     public function copyToOccurrence(int $srcDetailId, int $dstDetailId, int $actorId): bool
     {
-        $src = $this->readRow($srcDetailId);
-        if ($src === null) {
-            return true;
-        }
-        if ($this->readRow($dstDetailId) !== null) {
-            return false;
+        try {
+            $src = $this->readRow($srcDetailId);
+            if ($src === null) {
+                return true;
+            }
+            if ($this->readRow($dstDetailId) !== null) {
+                return false;
+            }
+        } catch (RuntimeException $e) {
+            return false; // a failed read is not "no map": report the copy as failed
         }
         if (!preg_match('/^[0-9a-f]{16}$/', $src['token']) || !preg_match('/^[a-z]{3,4}$/', $src['ext'])) {
             return false;
@@ -1163,15 +1210,22 @@ class EventSiteMap extends Ork3
         return sprintf('%06d-%s%s.%s', $detailId, $token, $small ? '-s' : '', $ext);
     }
 
-    /** @return ?array{ext: string, token: string, width: int, height: int, modified: string} */
-    private function readRow(int $detailId): ?array
+    /**
+     * Null when the occurrence has no map. A failed read throws RuntimeException, so it is never mistaken for "no map".
+     *
+     * @return ?array{ext: string, token: string, width: int, height: int, modified: string}
+     */
+    protected function readRow(int $detailId): ?array
     {
         $this->db->Clear();
         $rs = $this->db->DataSet(
             'SELECT ext, token, width, height, modified FROM ' . DB_PREFIX . 'event_sitemap
              WHERE event_calendardetail_id = ' . $detailId
         );
-        if (!$rs || !$rs->Next()) {
+        if (!$rs || (isset($rs->__ERROR[0][1]) && $rs->__ERROR[0][1] !== '00000')) {
+            throw new RuntimeException('site map read failed');
+        }
+        if (!$rs->Next()) {
             return null;
         }
 
@@ -1210,7 +1264,7 @@ class EventSiteMap extends Ork3
         return $out === false ? null : $out;
     }
 
-    private function saveImage(GdImage $im, string $path, bool $png, int $jpegQuality): bool
+    protected function saveImage(GdImage $im, string $path, bool $png, int $jpegQuality): bool
     {
         if ($png) {
             imagealphablending($im, false);
