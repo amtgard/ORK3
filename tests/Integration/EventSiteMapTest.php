@@ -292,4 +292,249 @@ final class EventSiteMapTest extends TestCase
             @unlink($b);
         }
     }
+
+    // ---- Markers ------------------------------------------------------------------------
+
+    private function upload(?array $event = null): void
+    {
+        $e = $event ?? $this->event;
+        $r = $this->map->SetImage($this->req($this->owner, EventSiteMapImages::jpeg(200, 100), 'keep', $e['detail_id'], $e['event_id']));
+        $this->assertSame(0, $this->code($r), json_encode($r));
+    }
+
+    private function poiReq(array $actor, array $fields, ?array $event = null): array
+    {
+        unset($_SESSION['is_authorized_mundane_id']);
+        $e = $event ?? $this->event;
+
+        return ['Token' => $actor['token'], 'EventId' => $e['event_id'], 'EventCalendarDetailId' => $e['detail_id']] + $fields;
+    }
+
+    private function addPoi(string $label, string $key, array $extra = [], ?EventSiteMap $svc = null): array
+    {
+        $r = ($svc ?? $this->map)->SavePoi($this->poiReq($this->owner, ['ClientKey' => $key, 'Label' => $label, 'X' => 20, 'Y' => 10, ...$extra]));
+        $this->assertSame(0, $this->code($r), json_encode($r));
+
+        return $r['Poi'];
+    }
+
+    private function scheduleAt(string $location, ?int $detail = null): int
+    {
+        $sid = $this->fixture->insertSchedule($detail ?? $this->event['detail_id'], 'Item ' . $location);
+        $this->pdo->prepare('UPDATE ' . DB_PREFIX . 'event_schedule SET location = ? WHERE event_schedule_id = ?')->execute([$location, $sid]);
+
+        return $sid;
+    }
+
+    private function location(int $sid): string
+    {
+        return (string) $this->pdo->query('SELECT location FROM ' . DB_PREFIX . 'event_schedule WHERE event_schedule_id = ' . $sid)->fetchColumn();
+    }
+
+    private function poiRow(int $id): ?array
+    {
+        $st = $this->pdo->prepare('SELECT * FROM ' . DB_PREFIX . 'event_sitemap_poi WHERE event_sitemap_poi_id = ?');
+        $st->execute([$id]);
+
+        return $st->fetch(PDO::FETCH_ASSOC) ?: null;
+    }
+
+    public function testPoiMethodsRefuseWithoutAuthority(): void
+    {
+        $this->upload();
+        $stranger = $this->fixture->createGrantorWithoutAuth('esm-stranger2');
+        $feastOnly = $this->staffActor('feast2', false, true, false);
+        $fields = ['ClientKey' => str_repeat('a', 20), 'Label' => 'Main Field', 'X' => 1, 'Y' => 2];
+
+        $this->assertSame(ServiceErrorIds::SecureTokenFailure, $this->map->SavePoi($this->poiReq(['token' => ''], $fields))['Status']);
+        $this->assertSame(ServiceErrorIds::SecureTokenFailure, $this->map->RemovePoi($this->poiReq(['token' => ''], ['Id' => 1]))['Status']);
+        foreach ([$stranger, $feastOnly] as $actor) {
+            $this->assertSame(ServiceErrorIds::NoAuthorization, $this->map->SavePoi($this->poiReq($actor, $fields))['Status']);
+            $this->assertSame(ServiceErrorIds::NoAuthorization, $this->map->RemovePoi($this->poiReq($actor, ['Id' => 1]))['Status']);
+        }
+        $this->assertSame(0, $this->countPois());
+    }
+
+    public function testAddUpdateRemove(): void
+    {
+        $this->upload();
+        $poi = $this->addPoi('Main Field', str_repeat('a', 20), ['X' => 20.4567, 'Y' => 10]);
+        $this->assertSame(20.457, $poi['X']);
+        $this->assertSame('shape-pin', $poi['Icon']);
+
+        $r = $this->map->SavePoi($this->poiReq($this->owner, ['Id' => $poi['Id'], 'Icon' => 'site-gate', 'Seen' => $poi['Version']]));
+        $this->assertSame(0, $this->code($r), json_encode($r));
+        $this->assertSame('site-gate', $r['Poi']['Icon']);
+        $this->assertSame('Main Field', $r['Poi']['Label']);
+        $this->assertSame(0, $r['Relabeled']);
+
+        $r = $this->map->RemovePoi($this->poiReq($this->owner, ['Id' => $poi['Id']]));
+        $this->assertSame(0, $this->code($r), json_encode($r));
+        $this->assertCount(0, $this->map->forOccurrence($this->event['detail_id'])['Pois']);
+    }
+
+    public function testAddWithoutMapRefused(): void
+    {
+        $r = $this->map->SavePoi($this->poiReq($this->owner, ['ClientKey' => str_repeat('b', 20), 'Label' => 'Main Field', 'X' => 1, 'Y' => 2]));
+        $this->assertSame(ServiceErrorIds::InvalidParameter, $r['Status']);
+        $this->assertSame('Upload a site map first.', $r['Detail']);
+    }
+
+    public function testBadClientKeyAndValidationRefused(): void
+    {
+        $this->upload();
+        $r = $this->map->SavePoi($this->poiReq($this->owner, ['ClientKey' => 'short', 'Label' => 'A', 'X' => 1, 'Y' => 2]));
+        $this->assertSame('ClientKey: invalid.', $r['Detail']);
+        $r = $this->map->SavePoi($this->poiReq($this->owner, ['ClientKey' => str_repeat('c', 20), 'Label' => '', 'X' => 1, 'Y' => 2]));
+        $this->assertSame(ServiceErrorIds::InvalidParameter, $r['Status']);
+        $this->assertSame(0, $this->countPois());
+    }
+
+    public function testUpdateValidatesAliasAgainstStoredLabel(): void
+    {
+        $this->upload();
+        $poi = $this->addPoi('Main Field', str_repeat('d', 20));
+        $r = $this->map->SavePoi($this->poiReq($this->owner, ['Id' => $poi['Id'], 'Aliases' => ['the main field']]));
+        $this->assertSame(0, $this->code($r), json_encode($r));
+        $this->assertSame([], $r['Poi']['Aliases']);
+        $r = $this->map->SavePoi($this->poiReq($this->owner, ['Id' => $poi['Id'], 'Aliases' => ['Big Field', 'Lists']]));
+        $this->assertSame(['Big Field', 'Lists'], $r['Poi']['Aliases']);
+    }
+
+    public function testRepeatedClientKeyReturnsSameRow(): void
+    {
+        $this->upload();
+        $a = $this->addPoi('Main Field', str_repeat('a', 20));
+        $b = $this->addPoi('Other Name', str_repeat('a', 20));
+        $this->assertSame($a['Id'], $b['Id']);
+        $this->assertSame('Main Field', $b['Label']);
+        $this->assertSame(1, $this->countPois());
+    }
+
+    public function testCapAt150(): void
+    {
+        $this->upload();
+        $this->insertPois(150);
+        $r = $this->map->SavePoi($this->poiReq($this->owner, ['ClientKey' => str_repeat('e', 20), 'Label' => 'One More', 'X' => 1, 'Y' => 2]));
+        $this->assertSame(ServiceErrorIds::InvalidParameter, $r['Status']);
+        $this->assertSame('A site map can hold at most 150 markers.', $r['Detail']);
+        $this->assertSame(150, $this->countPois());
+    }
+
+    public function testStaleSeenConflictsAndWritesNothing(): void
+    {
+        $this->upload();
+        $poi = $this->addPoi('Main Field', str_repeat('a', 20));
+        $before = $this->poiRow($poi['Id']);
+        $r = $this->map->SavePoi($this->poiReq($this->owner, ['Id' => $poi['Id'], 'Label' => 'Changed', 'Seen' => '2000-01-01 00:00:00']));
+        $this->assertSame(0, $this->code($r), json_encode($r));
+        $this->assertTrue($r['Conflict']);
+        $this->assertSame('Main Field', $r['Poi']['Label']);
+        $this->assertSame($before, $this->poiRow($poi['Id']));
+    }
+
+    public function testForeignIdIsGone(): void
+    {
+        $this->upload();
+        $other = $this->fixture->createPublishedEvent('esm-other2');
+        $this->detailIds[] = $other['detail_id'];
+        $this->pdo->prepare('INSERT INTO ' . DB_PREFIX . "event_sitemap (event_calendardetail_id, ext, token, width, height) VALUES (?, 'jpg', 'aaaaaaaaaaaaaaaa', 10, 10)")
+            ->execute([$other['detail_id']]);
+        $this->pdo->prepare('INSERT INTO ' . DB_PREFIX . 'event_sitemap_poi (event_calendardetail_id, label, x_pct, y_pct) VALUES (?, ?, 1, 1)')
+            ->execute([$other['detail_id'], 'Elsewhere']);
+        $foreign = ['Id' => (int) $this->pdo->lastInsertId()];
+        $before = $this->poiRow($foreign['Id']);
+
+        $r = $this->map->SavePoi($this->poiReq($this->owner, ['Id' => $foreign['Id'], 'Label' => 'Hijack']));
+        $this->assertSame(0, $this->code($r), json_encode($r));
+        $this->assertTrue($r['Gone']);
+        $this->assertSame($before, $this->poiRow($foreign['Id']));
+        $r = $this->map->RemovePoi($this->poiReq($this->owner, ['Id' => $foreign['Id']]));
+        $this->assertSame(0, $r['InUse']);
+        $this->assertSame($before, $this->poiRow($foreign['Id']));
+    }
+
+    public function testRenameRewritesMatchingScheduleRows(): void
+    {
+        $this->upload();
+        $poi = $this->addPoi('Main Field', str_repeat('a', 20));
+        $a = $this->scheduleAt('main field');
+        $b = $this->scheduleAt('The Main Field.');
+        $c = $this->scheduleAt('Feast Hall');
+        $modA = $this->fixture->fetchScheduleModified($a);
+        $modC = $this->fixture->fetchScheduleModified($c);
+        sleep(1);
+
+        $r = $this->map->SavePoi($this->poiReq($this->owner, ['Id' => $poi['Id'], 'Label' => 'Main Fighting Field', 'Seen' => $poi['Version']]));
+        $this->assertSame(0, $this->code($r), json_encode($r));
+        $this->assertSame(2, $r['Relabeled']);
+        $this->assertSame('Main Fighting Field', $this->location($a));
+        $this->assertSame('Main Fighting Field', $this->location($b));
+        $this->assertSame('Feast Hall', $this->location($c));
+        $this->assertGreaterThan($modA, $this->fixture->fetchScheduleModified($a));
+        $this->assertSame($modC, $this->fixture->fetchScheduleModified($c));
+    }
+
+    public function testRenameLeavesAliasTextOtherOccurrencesAndSharedNamesAlone(): void
+    {
+        $this->upload();
+        $poi = $this->addPoi('Main Field', str_repeat('a', 20), ['Aliases' => ['Battlefield']]);
+        $alias = $this->scheduleAt('Battlefield');
+        $other = $this->fixture->createPublishedEvent('esm-other3');
+        $this->detailIds[] = $other['detail_id'];
+        $foreign = $this->scheduleAt('Main Field', $other['detail_id']);
+
+        $r = $this->map->SavePoi($this->poiReq($this->owner, ['Id' => $poi['Id'], 'Label' => 'Fighting Field']));
+        $this->assertSame(0, $this->code($r), json_encode($r));
+        $this->assertSame(0, $r['Relabeled']);
+        $this->assertSame('Battlefield', $this->location($alias));
+        $this->assertSame('Main Field', $this->location($foreign));
+
+        // Two markers with the same label: renaming one leaves the schedule alone.
+        $one = $this->addPoi('Pavilion', str_repeat('p', 20));
+        $this->addPoi('pavilion', str_repeat('q', 20));
+        $row = $this->scheduleAt('Pavilion');
+        $r = $this->map->SavePoi($this->poiReq($this->owner, ['Id' => $one['Id'], 'Label' => 'Big Pavilion']));
+        $this->assertSame(0, $r['Relabeled']);
+        $this->assertSame('Pavilion', $this->location($row));
+    }
+
+    public function testRenameFailureRollsBackMarker(): void
+    {
+        $this->upload();
+        $poi = $this->addPoi('Main Field', str_repeat('a', 20));
+        $failing = new class () extends EventSiteMap {
+            protected function relabel(int $detailId, string $fromLabel, string $toLabel): ?int
+            {
+                return null;
+            }
+        };
+        $r = $failing->SavePoi($this->poiReq($this->owner, ['Id' => $poi['Id'], 'Label' => 'Renamed']));
+        $this->assertSame(ServiceErrorIds::ProcessingError, $r['Status']);
+        $this->assertSame('Main Field', $this->poiRow($poi['Id'])['label']);
+    }
+
+    public function testRemovePoiReportsInUse(): void
+    {
+        $this->upload();
+        $poi = $this->addPoi('Main Field', str_repeat('a', 20));
+        $a = $this->scheduleAt('main field');
+        $b = $this->scheduleAt('Main Field');
+        $this->scheduleAt('Feast Hall');
+
+        $r = $this->map->RemovePoi($this->poiReq($this->owner, ['Id' => $poi['Id']]));
+        $this->assertSame(0, $this->code($r), json_encode($r));
+        $this->assertSame(2, $r['InUse']);
+        $this->assertSame('main field', $this->location($a));
+        $this->assertSame('Main Field', $this->location($b));
+
+        $r = $this->map->RemovePoi($this->poiReq($this->owner, ['Id' => $poi['Id']]));
+        $this->assertSame(0, $this->code($r));
+        $this->assertSame(0, $r['InUse']);
+    }
+
+    public function testRelabelIsNotExposed(): void
+    {
+        $this->assertFalse(JsonServer::IsExposed('EventPlanning', 'relabelScheduleLocation'));
+    }
 }

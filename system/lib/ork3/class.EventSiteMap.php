@@ -573,6 +573,294 @@ class EventSiteMap extends Ork3
         return ['Map' => $map, 'Pois' => $pois, 'Places' => $grouped['Places'], 'PlaceKeys' => $grouped['PlaceKeys']];
     }
 
+    // ---- Markers -------------------------------------------------------------------------
+
+    /**
+     * Add or update one marker (spec 6.4). Request: Token, EventId, EventCalendarDetailId, then
+     * ClientKey (add) or Id and Seen (update), and any of Label, Aliases, Icon, Color, X, Y.
+     */
+    public function SavePoi($request): array
+    {
+        $request = (array) $request;
+        [$error, $uid, , $detailId] = $this->authorizeWrite($request);
+        if ($error !== null) {
+            return $error;
+        }
+        $isAdd = empty($request['Id']);
+        $clientKey = '';
+        if ($isAdd) {
+            $clientKey = is_string($request['ClientKey'] ?? null) ? $request['ClientKey'] : '';
+            if (!preg_match('/^[A-Za-z0-9_-]{16,32}$/D', $clientKey)) {
+                return InvalidParameter('ClientKey: invalid.');
+            }
+        }
+        $in = [];
+        foreach (['Label', 'Aliases', 'Icon', 'Color', 'X', 'Y'] as $k) {
+            if (array_key_exists($k, $request)) {
+                $in[$k] = $request[$k];
+            }
+        }
+        // The alias check needs the label's own key, so an update that sends no Label borrows the stored one.
+        if (!$isAdd && !array_key_exists('Label', $in) && array_key_exists('Aliases', $in)) {
+            $stored = $this->readPoi((int) $request['Id'], $detailId, false);
+            if ($stored !== null) {
+                $in['Label'] = $stored['Label'];
+            }
+        }
+        [$vError, $fields] = self::normalizePoiFields($in, $isAdd);
+        if ($vError !== null) {
+            return InvalidParameter($vError);
+        }
+
+        $this->beginTrans();
+        try {
+            [$result, $commit] = $isAdd
+                ? $this->addPoiLocked($detailId, $uid, $clientKey, $fields)
+                : $this->updatePoiLocked($detailId, (int) $request['Id'], $fields, $request['Seen'] ?? null);
+        } catch (Throwable $e) {
+            $this->db->RollbackTrans();
+            throw $e;
+        }
+        if (!$commit) {
+            $this->db->RollbackTrans();
+
+            return $result;
+        }
+        if (!$this->db->CommitTrans()) {
+            return ProcessingError('The marker could not be saved.');
+        }
+
+        return $result;
+    }
+
+    /** Remove a marker. Schedule text is left as written; InUse says how many items named the place. */
+    public function RemovePoi($request): array
+    {
+        $request = (array) $request;
+        [$error, , , $detailId] = $this->authorizeWrite($request);
+        if ($error !== null) {
+            return $error;
+        }
+        $id = (int) ($request['Id'] ?? 0);
+        if (!valid_id($id)) {
+            return InvalidParameter('Id: invalid.');
+        }
+        $poi = $this->readPoi($id, $detailId, false);
+        if ($poi === null) {
+            return ['Status' => Success(), 'InUse' => 0];
+        }
+        $this->db->Clear();
+        if (!$this->db->ExecuteChecked(
+            'DELETE FROM ' . DB_PREFIX . 'event_sitemap_poi WHERE event_sitemap_poi_id = ' . $id . ' AND event_calendardetail_id = ' . $detailId
+        )) {
+            return ProcessingError('The marker could not be removed.');
+        }
+        $labelKey = self::placeKey($poi['Label']);
+        foreach ($this->labelsOfOthers($detailId, $id) as $label) {
+            if (self::placeKey($label) === $labelKey) {
+                return ['Status' => Success(), 'InUse' => 0]; // another marker still names the place
+            }
+        }
+        $keys = [$labelKey => true];
+        foreach ($poi['Aliases'] as $alias) {
+            $keys[self::placeKey($alias)] = true;
+        }
+        unset($keys['']);
+        $inUse = 0;
+        $this->db->Clear();
+        $rs = $this->db->DataSet(
+            'SELECT location FROM ' . DB_PREFIX . 'event_schedule WHERE event_calendardetail_id = ' . $detailId
+        );
+        while ($rs && $rs->Next()) {
+            if (isset($keys[self::placeKey((string) $rs->location)])) {
+                $inUse++;
+            }
+        }
+
+        return ['Status' => Success(), 'InUse' => $inUse];
+    }
+
+    /** Test seam over EventPlanning::relabelScheduleLocation. */
+    protected function relabel(int $detailId, string $fromLabel, string $toLabel): ?int
+    {
+        return (new EventPlanning())->relabelScheduleLocation($detailId, $fromLabel, $toLabel);
+    }
+
+    /** @return array{0: array, 1: bool} [reply, commit] */
+    private function addPoiLocked(int $detailId, int $uid, string $clientKey, array $fields): array
+    {
+        $existing = $this->readPoiByKey($detailId, $clientKey);
+        if ($existing !== null) {
+            return [['Status' => Success(), 'Poi' => $existing, 'Relabeled' => 0], false];
+        }
+        $this->db->Clear();
+        $lock = $this->db->DataSet(
+            'SELECT event_calendardetail_id FROM ' . DB_PREFIX . 'event_sitemap
+             WHERE event_calendardetail_id = ' . $detailId . ' FOR UPDATE'
+        );
+        if (!$lock || !$lock->Next()) {
+            return [InvalidParameter('Upload a site map first.'), false];
+        }
+        $this->db->Clear();
+        $cnt = $this->db->DataSet(
+            'SELECT COUNT(*) AS n FROM ' . DB_PREFIX . 'event_sitemap_poi WHERE event_calendardetail_id = ' . $detailId
+        );
+        if ($cnt && $cnt->Next() && (int) $cnt->n >= self::MAX_POIS) {
+            return [InvalidParameter('A site map can hold at most ' . self::MAX_POIS . ' markers.'), false];
+        }
+        $this->db->Clear();
+        $this->db->label = (string) $fields['label'];
+        $this->db->aliases = implode('|', $fields['aliases'] ?? []);
+        $this->db->icon = (string) ($fields['icon'] ?? 'shape-pin');
+        $this->db->color = (string) ($fields['color'] ?? '');
+        $this->db->x_pct = number_format((float) $fields['x'], 3, '.', '');
+        $this->db->y_pct = number_format((float) $fields['y'], 3, '.', '');
+        $this->db->client_key = $clientKey;
+        $this->db->ExecuteChecked(
+            'INSERT INTO ' . DB_PREFIX . 'event_sitemap_poi
+               (event_calendardetail_id, label, aliases, icon, color, x_pct, y_pct, client_key, created_by)
+             VALUES (' . $detailId . ', :label, :aliases, :icon, :color, :x_pct, :y_pct, :client_key, ' . $uid . ')'
+        );
+        // A failed insert is a duplicate key (a racing resend) as often as not: the read-back answers both.
+        $poi = $this->readPoiByKey($detailId, $clientKey);
+        if ($poi === null) {
+            return [ProcessingError('The marker could not be saved.'), false];
+        }
+
+        return [['Status' => Success(), 'Poi' => $poi, 'Relabeled' => 0], true];
+    }
+
+    /** @return array{0: array, 1: bool} [reply, commit] */
+    private function updatePoiLocked(int $detailId, int $id, array $fields, mixed $seen): array
+    {
+        $stored = $this->readPoi($id, $detailId, true);
+        if ($stored === null) {
+            return [['Status' => Success(), 'Gone' => true], false];
+        }
+        if ($seen !== null && $seen !== '' && trim((string) $seen) !== $stored['Version']) {
+            return [['Status' => Success(), 'Conflict' => true, 'Poi' => $stored], false];
+        }
+        $renamed = isset($fields['label']) && $fields['label'] !== $stored['Label'];
+        if (isset($fields['label']) && !$renamed) {
+            unset($fields['label']);
+        }
+        $sets = [];
+        $this->db->Clear();
+        if (isset($fields['label'])) {
+            $this->db->label = $fields['label'];
+            $sets[] = 'label = :label';
+        }
+        if (isset($fields['aliases'])) {
+            $this->db->aliases = implode('|', $fields['aliases']);
+            $sets[] = 'aliases = :aliases';
+        }
+        if (isset($fields['icon'])) {
+            $this->db->icon = $fields['icon'];
+            $sets[] = 'icon = :icon';
+        }
+        if (isset($fields['color'])) {
+            $this->db->color = $fields['color'];
+            $sets[] = 'color = :color';
+        }
+        foreach (['x', 'y'] as $axis) {
+            if (isset($fields[$axis])) {
+                $this->db->{$axis . '_pct'} = number_format((float) $fields[$axis], 3, '.', '');
+                $sets[] = $axis . '_pct = :' . $axis . '_pct';
+            }
+        }
+        $sets[] = 'modified = GREATEST(NOW(), modified + INTERVAL 1 SECOND)';
+        if (!$this->db->ExecuteChecked(
+            'UPDATE ' . DB_PREFIX . 'event_sitemap_poi SET ' . implode(', ', $sets) . '
+             WHERE event_sitemap_poi_id = ' . $id . ' AND event_calendardetail_id = ' . $detailId
+        )) {
+            return [ProcessingError('The marker could not be saved.'), false];
+        }
+        $relabeled = 0;
+        if ($renamed) {
+            $oldKey = self::placeKey($stored['Label']);
+            $shared = false;
+            foreach ($this->labelsOfOthers($detailId, $id) as $label) {
+                if (self::placeKey($label) === $oldKey) {
+                    $shared = true;
+                    break;
+                }
+            }
+            if (!$shared) {
+                $n = $this->relabel($detailId, $stored['Label'], $fields['label']);
+                if ($n === null) {
+                    return [ProcessingError('The place could not be renamed.'), false];
+                }
+                $relabeled = $n;
+            }
+        }
+        $poi = $this->readPoi($id, $detailId, false);
+        if ($poi === null) {
+            return [ProcessingError('The marker could not be saved.'), false];
+        }
+
+        return [['Status' => Success(), 'Poi' => $poi, 'Relabeled' => $relabeled], true];
+    }
+
+    /** @return list<string> labels of the occurrence's markers other than $exceptId */
+    private function labelsOfOthers(int $detailId, int $exceptId): array
+    {
+        $this->db->Clear();
+        $rs = $this->db->DataSet(
+            'SELECT label FROM ' . DB_PREFIX . 'event_sitemap_poi
+             WHERE event_calendardetail_id = ' . $detailId . ' AND event_sitemap_poi_id <> ' . $exceptId
+        );
+        $out = [];
+        while ($rs && $rs->Next()) {
+            $out[] = (string) $rs->label;
+        }
+
+        return $out;
+    }
+
+    private function poiSelect(): string
+    {
+        return 'SELECT event_sitemap_poi_id, label, aliases, icon, color, x_pct, y_pct, modified FROM ' . DB_PREFIX . 'event_sitemap_poi';
+    }
+
+    private function readPoiByKey(int $detailId, string $clientKey): ?array
+    {
+        $this->db->Clear();
+        $this->db->client_key = $clientKey;
+        $rs = $this->db->DataSet(
+            $this->poiSelect() . ' WHERE event_calendardetail_id = ' . $detailId . ' AND client_key = :client_key'
+        );
+
+        return ($rs && $rs->Next()) ? $this->poiFromRow($rs) : null;
+    }
+
+    private function readPoi(int $id, int $detailId, bool $forUpdate): ?array
+    {
+        if ($id <= 0) {
+            return null;
+        }
+        $this->db->Clear();
+        $rs = $this->db->DataSet(
+            $this->poiSelect() . ' WHERE event_sitemap_poi_id = ' . $id . ' AND event_calendardetail_id = ' . $detailId
+            . ($forUpdate ? ' FOR UPDATE' : '')
+        );
+
+        return ($rs && $rs->Next()) ? $this->poiFromRow($rs) : null;
+    }
+
+    private function poiFromRow(object $rs): array
+    {
+        return [
+            'Id' => (int) $rs->event_sitemap_poi_id,
+            'Label' => (string) $rs->label,
+            'Aliases' => array_values(array_filter(explode('|', (string) $rs->aliases), static fn ($a) => trim($a) !== '')),
+            'Icon' => (string) $rs->icon,
+            'Color' => (string) $rs->color,
+            'X' => (float) $rs->x_pct,
+            'Y' => (float) $rs->y_pct,
+            'Version' => (string) $rs->modified,
+        ];
+    }
+
     /** Delete every file of the given occurrences' maps (whatever their token). */
     public function unlinkFilesForDetails(array $detailIds): void
     {
