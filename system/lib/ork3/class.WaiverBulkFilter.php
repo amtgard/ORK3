@@ -15,9 +15,11 @@
 final class WaiverBulkFilter
 {
     /**
-     * @param array<string,mixed> $in ParkIds (kingdom scope only), SigninBefore, IncludeNeverSignedIn (default true),
+     * @param array<string,mixed> $in AllParks (kingdom scope only: every player of the kingdom, whatever their park),
+     *   ParkIds (kingdom scope only; a listed park id, active or retired, or 0 = "No park / other": players of the
+     *   kingdom whose park is not one of the kingdom's parks), SigninBefore, IncludeNeverSignedIn (default true),
      *   SignedBefore, IncludeLegacyUnsigned (default true), Notify (default false)
-     * @param list<int> $allowedParkIds the scope's active park ids (park scope: [$parkId])
+     * @param list<int> $allowedParkIds the scope's park ids, active AND retired (park scope: [$parkId])
      * @return array{Status:0, Filter:array<string,mixed>}|array{Status:1, Error:string}
      */
     public static function normalize(array $in, string $scope, int $scopeId, array $allowedParkIds, string $today): array
@@ -41,8 +43,13 @@ final class WaiverBulkFilter
             }
             $dates[$key] = $raw;
         }
+        $allParks = false;
+        $other = false;
         if ($scope === 'park') {
             $parkIds = [$scopeId];
+        } elseif (!empty($in['AllParks'])) {
+            $allParks = true;
+            $parkIds = [];
         } else {
             $allowed = array_map('intval', $allowedParkIds);
             $parkIds = [];
@@ -52,6 +59,10 @@ final class WaiverBulkFilter
                     return ['Status' => 1, 'Error' => 'A selected park is not in this kingdom.'];
                 }
                 $p = (int) $p;
+                if ($p === 0) {
+                    $other = true;  // "No park / other"
+                    continue;
+                }
                 if (!in_array($p, $allowed, true)) {
                     return ['Status' => 1, 'Error' => 'A selected park is not in this kingdom.'];
                 }
@@ -59,7 +70,7 @@ final class WaiverBulkFilter
             }
             $parkIds = array_values($parkIds);
             sort($parkIds);
-            if (!$parkIds) {
+            if (!$parkIds && !$other) {
                 return ['Status' => 1, 'Error' => 'Select at least one park.'];
             }
         }
@@ -67,6 +78,8 @@ final class WaiverBulkFilter
             'Scope' => $scope,
             'ScopeId' => $scopeId,
             'ParkIds' => $parkIds,
+            'AllParks' => $allParks,
+            'IncludeOther' => $other,
             'SigninBefore' => $dates['SigninBefore'],
             'IncludeNeverSignedIn' => array_key_exists('IncludeNeverSignedIn', $in) ? !empty($in['IncludeNeverSignedIn']) : true,
             'SignedBefore' => $dates['SignedBefore'],
@@ -77,6 +90,41 @@ final class WaiverBulkFilter
     }
 
     /**
+     * The player-selection predicate for a normalized filter, on mundane alias $alias.
+     *  - park scope: the park's own players;
+     *  - kingdom AllParks: every player of the kingdom (m.kingdom_id only), so players in retired parks,
+     *    with park_id 0, or with a park outside the kingdom are included -- the legacy full reset's reach;
+     *  - kingdom selective: the chosen parks (active or retired) and/or "No park / other" (a kingdom player
+     *    whose park is not one of the kingdom's parks).
+     *
+     * @param array<string,mixed> $filter
+     */
+    public static function scopePredicate(array $filter, string $alias = 'm'): string
+    {
+        $p = DB_PREFIX;
+        $scopeId = (int) $filter['ScopeId'];
+        if ($filter['Scope'] === 'park') {
+            return "$alias.park_id = $scopeId";
+        }
+        $base = "$alias.kingdom_id = $scopeId";
+        if (!empty($filter['AllParks'])) {
+            return $base;
+        }
+        $parkIds = array_values(array_unique(array_map('intval', (array) ($filter['ParkIds'] ?? []))));
+        $parts = [];
+        if ($parkIds) {
+            $parts[] = "$alias.park_id IN (" . implode(',', $parkIds) . ')';
+        }
+        if (!empty($filter['IncludeOther'])) {
+            $parts[] = "$alias.park_id NOT IN (SELECT kp.park_id FROM {$p}park kp WHERE kp.kingdom_id = $scopeId)";
+        }
+        if (!$parts) {
+            $parts[] = '1 = 0';
+        }
+        return $base . ' AND (' . implode(' OR ', $parts) . ')';
+    }
+
+    /**
      * @param array<string,mixed> $filter a normalized filter
      * @param string $mode 'count' | 'sample' | 'all'
      * @return array{Sql:string, Binds:array<string,string>}
@@ -84,13 +132,8 @@ final class WaiverBulkFilter
     public static function toSql(array $filter, string $mode): array
     {
         $p = DB_PREFIX;
-        $scopeId = (int) $filter['ScopeId'];
-        $parkIds = array_values(array_unique(array_map('intval', (array) $filter['ParkIds'])));
-        $parkList = $parkIds ? implode(',', $parkIds) : '0';
-        $scopePred = $filter['Scope'] === 'park'
-            ? "m.park_id = $scopeId"
-            : "m.kingdom_id = $scopeId AND m.park_id IN ($parkList)";
-        $scopeSub = 'SELECT sm.mundane_id FROM ' . $p . 'mundane sm WHERE ' . str_replace('m.', 'sm.', $scopePred);
+        $scopePred = self::scopePredicate($filter, 'm');
+        $scopeSub = 'SELECT sm.mundane_id FROM ' . $p . 'mundane sm WHERE ' . self::scopePredicate($filter, 'sm');
 
         $binds = ['today' => (string) ($filter['Today'] ?? date('Y-m-d'))];
         $where = ['m.is_legend = 0', $scopePred];

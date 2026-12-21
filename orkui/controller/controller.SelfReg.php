@@ -93,6 +93,7 @@ class Controller_SelfReg extends Controller
                 if ($r['Status'] == 0) {
                     $detail = $r['Detail'];
                     // Log the user in
+                    unset($this->session->waiver_token);
                     $this->session->user_id   = $detail['mundane_id'];
                     $this->session->user_name = $detail['username'];
                     $this->session->token     = $detail['token'];

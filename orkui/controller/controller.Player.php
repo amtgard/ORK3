@@ -125,7 +125,8 @@ class Controller_Player extends Controller
                                 'ImageMimeType' => strlen($pi_imdata) > 0 ? $_FILES['PlayerImage']['type'] : '',
                                 'Heraldry' => strlen($h_imdata) > 0 ? $h_imdata : null,
                                 'HeraldryMimeType' => strlen($h_imdata) > 0 ? $_FILES['Heraldry']['type'] : '',
-                                'Waivered' => strlen($w_imdata),
+                                // null when no file: UpdatePlayer then skips set_waiver (this form has no waiver checkbox).
+                                'Waivered' => strlen($w_imdata) > 0 ? 1 : null,
                                 'Waiver' => strlen($w_imdata) > 0 ? $w_imdata : null,
                                 'WaiverMimeType' => strlen($w_imdata) > 0 ? $_FILES['Waiver']['type'] : '',
                                 'Token' => $this->session->token

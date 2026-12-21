@@ -24,6 +24,33 @@ final class WaiverRoutesTest extends TestCase
         }
     }
 
+    public function testLoggedInUserWinsOverASignToken(): void
+    {
+        require_once DIR_UI . 'controller/controller.Waiver.php';
+        // Token names someone else: the logged-in user is the actor, not via token.
+        $this->assertSame(['MundaneId' => 5, 'ViaToken' => false], Controller_Waiver::pickPlayer(5, 9));
+        // Token names the same player: still that player.
+        $this->assertSame(['MundaneId' => 5, 'ViaToken' => true], Controller_Waiver::pickPlayer(5, 5));
+        // Logged in, no token.
+        $this->assertSame(['MundaneId' => 5, 'ViaToken' => false], Controller_Waiver::pickPlayer(5, null));
+        // Anonymous: the token is used; with no token, nobody.
+        $this->assertSame(['MundaneId' => 9, 'ViaToken' => true], Controller_Waiver::pickPlayer(0, 9));
+        $this->assertNull(Controller_Waiver::pickPlayer(0, null));
+    }
+
+    public function testSignTokenIsClearedAtDoneLoginAndLogout(): void
+    {
+        $w = (string)file_get_contents(DIR_UI . 'controller/controller.Waiver.php');
+        $this->assertStringContainsString('clearSignToken()', $this->methodSource($w, 'done'));
+        $this->assertStringContainsString('clearSignToken()', $this->methodSource($w, 'sign'));
+        $login = (string)file_get_contents(DIR_UI . 'model/model.Login.php');
+        $this->assertStringContainsString('unset($this->session->waiver_token)', $this->methodSource($login, 'login'));
+        $this->assertStringContainsString('unset($this->session->waiver_token)', $this->methodSource($login, 'logout'));
+        foreach (['Login', 'SelfReg', 'Recovery'] as $c) {
+            $this->assertStringContainsString('unset($this->session->waiver_token)', (string)file_get_contents(DIR_UI . "controller/controller.$c.php"), $c);
+        }
+    }
+
     public function testQrWaiverActionAcceptsNoArguments(): void
     {
         require_once DIR_UI . 'controller/controller.QR.php';

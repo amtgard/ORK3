@@ -200,6 +200,9 @@ final class SmartWaiverProvider implements WaiverProvider
 
     public function listSince(array $settings, array $secrets, string $fromDtsIso, int $page): array
     {
+        // SmartWaiver docs (GET /v4/waivers): limit 1-300; "offset: How many pages to paginate
+        // through. Based on the limit. So if limit is 300, offsets to Waivers 301 - 600" -- i.e.
+        // `offset` is a zero-based PAGE index (offset=1 is records 301-600), not a record offset.
         $query = ['fromDts' => $fromDtsIso, 'limit' => self::PAGE_SIZE, 'offset' => max(0, $page)];
         $tpl = trim((string) ($settings['template_id'] ?? ''));
         if ($tpl !== '') {

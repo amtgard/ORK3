@@ -53,10 +53,10 @@ fprintf(
     $errors
 );
 foreach ($recon as $r) {
-    if ($r['Created'] > 0 || $r['Unmatched'] > 0 || $r['Revoked'] > 0 || $r['Expired'] > 0 || $r['Error'] !== null) {
+    if ($r['Created'] > 0 || $r['Unmatched'] > 0 || $r['Revoked'] > 0 || $r['Expired'] > 0 || ($r['Errors'] ?? 0) > 0 || $r['Error'] !== null) {
         fprintf(
             STDOUT,
-            "[%s] kingdom=%d mode=%s fetched=%d created=%d unmatched=%d rechecked=%d revoked=%d expired=%d%s\n",
+            "[%s] kingdom=%d mode=%s fetched=%d created=%d unmatched=%d rechecked=%d revoked=%d expired=%d recheck_errors=%d%s\n",
             $stamp,
             $r['KingdomId'],
             $r['Mode'],
@@ -66,6 +66,7 @@ foreach ($recon as $r) {
             $r['Rechecked'],
             $r['Revoked'],
             $r['Expired'],
+            $r['Errors'] ?? 0,
             $r['Error'] !== null ? ' error=' . $r['Error'] : ''
         );
     }

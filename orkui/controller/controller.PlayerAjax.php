@@ -759,6 +759,7 @@ class Controller_PlayerAjax extends Controller
                 // so non-officers sending them have no effect.
                 'Active'           => isset($_POST['Active']) ? (int)$_POST['Active'] : null,
                 'Waivered'         => isset($_POST['Waivered']) ? (int)$_POST['Waivered'] : null,
+                'WaiverExplicit'   => isset($_POST['Waivered']),
                 'ParkMemberSince'  => isset($_POST['ParkMemberSince']) ? trim($_POST['ParkMemberSince']) : null,
             ];
             $r = $this->Player->update_player($fields);

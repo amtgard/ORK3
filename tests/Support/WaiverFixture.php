@@ -30,6 +30,8 @@ final class WaiverFixture
 
     public static function create(): self
     {
+        // Provider-poll throttling is exercised by WaiverPollThrottleTest; other tests poll back to back.
+        Waiver::$pollThrottleSeconds = 0;
         $pdo = new PDO(
             sprintf('mysql:host=%s;port=%d;dbname=%s;charset=utf8', DB_HOSTNAME, DB_PORT, DB_DATABASE),
             DB_USERNAME,

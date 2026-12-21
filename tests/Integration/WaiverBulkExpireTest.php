@@ -277,6 +277,47 @@ final class WaiverBulkExpireTest extends TestCase
         }
     }
 
+    /** @return array{retired:array,none:array,elsewhere:array,active:array,otherPark:int} */
+    private function awkwardPlayers(): array
+    {
+        $this->pdo->exec('UPDATE ' . DB_PREFIX . "park SET active = 'Retired' WHERE park_id = {$this->parks[2]}");
+        $otherKid = $this->fx->createKingdom('bulkx');
+        $otherPark = $this->fx->createPark($otherKid, 'bkx');
+        $active = $this->player(0, 'aw-act');
+        $retired = $this->player(2, 'aw-ret');
+        $none = $this->player(1, 'aw-none');
+        $this->pdo->exec('UPDATE ' . DB_PREFIX . "mundane SET park_id = 0 WHERE mundane_id = {$none['mundane_id']}");
+        $elsewhere = $this->player(1, 'aw-else');
+        $this->pdo->exec('UPDATE ' . DB_PREFIX . "mundane SET park_id = $otherPark WHERE mundane_id = {$elsewhere['mundane_id']}");
+
+        return ['retired' => $retired, 'none' => $none, 'elsewhere' => $elsewhere, 'active' => $active, 'otherPark' => $otherPark];
+    }
+
+    public function testAllParksReachesRetiredNoParkAndOutOfKingdomParkPlayers(): void
+    {
+        $w = $this->awkwardPlayers();
+        $this->assertSame(4, $this->previewCount(['AllParks' => 1]));
+        $r = WaiverBulkExpire::execute($this->uid(), 'kingdom', $this->kid, ['AllParks' => 1], null);
+        $this->assertSame(0, $r['Status']);
+        $this->assertSame(4, $r['Count']);
+        foreach (['retired', 'none', 'elsewhere', 'active'] as $k) {
+            $this->assertSame(0, $this->fx->flag($w[$k]['mundane_id']), $k);
+        }
+    }
+
+    public function testSelectiveCanPickARetiredParkAndNoParkOther(): void
+    {
+        $w = $this->awkwardPlayers();
+        $this->assertSame(1, $this->previewCount(['ParkIds' => [$this->parks[2]]]), 'retired parks are selectable');
+        $this->assertSame(2, $this->previewCount(['ParkIds' => [0]]), 'No park / other = park_id 0 or a park outside the kingdom');
+        $this->assertSame(3, $this->previewCount(['ParkIds' => [$this->parks[0], 0]]));
+        $this->doExpire(['ParkIds' => [0]]);
+        $this->assertSame(0, $this->fx->flag($w['none']['mundane_id']));
+        $this->assertSame(0, $this->fx->flag($w['elsewhere']['mundane_id']));
+        $this->assertSame(1, $this->fx->flag($w['retired']['mundane_id']));
+        $this->assertSame(1, $this->fx->flag($w['active']['mundane_id']));
+    }
+
     public function testValidationErrorsSurface(): void
     {
         $r = WaiverBulkExpire::preview($this->uid(), 'kingdom', $this->kid, ['ParkIds' => []]);

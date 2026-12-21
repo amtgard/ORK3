@@ -179,6 +179,9 @@ html[data-theme="dark"] .wvs-bad i { color: #fc8181; }
 (function () {
 	var checkUrl = <?= json_encode($CheckUrl) ?>;
 	var profileUrl = <?= json_encode($ProfileUrl) ?>;
+	// The waiver that was current when this page rendered: on a renewal it is already 'active',
+	// so only a different waiver id (or a freshly ingested one) counts as the new signature.
+	var baseWaiverId = <?= (int)(is_array($Status) ? ($Status['WaiverId'] ?? 0) : 0) ?>;
 	var live = document.getElementById('wvs-live');
 	var btn = document.getElementById('wvs-check');
 	var started = Date.now();
@@ -214,20 +217,20 @@ html[data-theme="dark"] .wvs-bad i { color: #fc8181; }
 	function poll(manual) {
 		if (done) return;
 		if (manual) say('Checking…', false);
-		fetch(checkUrl, { method: 'POST', credentials: 'same-origin', headers: { 'Accept': 'application/json' } })
+		fetch(checkUrl, { method: 'POST', credentials: 'same-origin', headers: { 'Accept': 'application/json', 'Content-Type': 'application/x-www-form-urlencoded' }, body: manual ? 'manual=1' : '' })
 			.then(function (r) { return r.json(); })
 			.then(function (j) {
 				if (!j || j.status !== 0) { if (manual) say((j && j.error) || 'Could not check right now.', false); return; }
-				if (j.state === 'active') { success(j.expires_on); }
+				if (j.state === 'active' && (j.ingested > 0 || (j.waiver_id > 0 && j.waiver_id !== baseWaiverId))) { success(j.expires_on); }
 				else if (manual) { say('We have not received your waiver yet. Finish signing, then try again.', false); }
 			})
 			.catch(function () { if (manual) say('Could not check right now. Please try again.', false); });
 	}
 	if (btn) btn.addEventListener('click', function () { poll(true); });
 	timer = setInterval(function () {
-		if (Date.now() - started > 600000) { clearInterval(timer); return; }
+		if (Date.now() - started > 300000) { clearInterval(timer); return; }
 		poll(false);
-	}, 10000);
+	}, 15000);
 })();
 </script>
 <?php endif; ?>

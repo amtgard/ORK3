@@ -270,6 +270,41 @@ final class SmartWaiverProviderTest extends TestCase
         $this->assertCount(300, $r['Waivers']);
     }
 
+    public function testListSincePagesThrough700RecordsByPageIndex(): void
+    {
+        $transport = new class implements WaiverHttpTransport {
+            /** @var list<int> */
+            public array $offsets = [];
+
+            public function request(string $method, string $url, array $headers, ?string $body): array
+            {
+                parse_str((string) parse_url($url, PHP_URL_QUERY), $q);
+                $limit = (int) $q['limit'];
+                $page = (int) $q['offset'];          // documented: a page index, "Based on the limit"
+                $this->offsets[] = $page;
+                $items = [];
+                for ($i = $page * $limit; $i < min(700, ($page + 1) * $limit); $i++) {
+                    $items[] = ['waiverId' => 'w' . $i, 'templateId' => 'sprswrvh2keeh', 'createdOn' => '2026-12-01 10:00:00', 'firstName' => 'A', 'lastName' => 'B'];
+                }
+
+                return ['Status' => 200, 'Headers' => [], 'Body' => json_encode(['waivers' => $items]), 'Error' => null];
+            }
+        };
+        $p = new SmartWaiverProvider($transport);
+        $seen = [];
+        for ($page = 0; $page < 10; $page++) {
+            $r = $p->listSince(self::SETTINGS, self::SECRETS, '2026-12-01T00:00:00+00:00', $page);
+            foreach ($r['Waivers'] as $w) {
+                $seen[$w->providerWaiverId] = true;
+            }
+            if (!$r['More']) {
+                break;
+            }
+        }
+        $this->assertSame([0, 1, 2], $transport->offsets);
+        $this->assertCount(700, $seen);
+    }
+
     public function testParseWebhook(): void
     {
         $p = new SmartWaiverProvider(new FakeWaiverTransport());

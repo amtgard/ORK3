@@ -27,6 +27,8 @@ final class FakeWaiverProvider implements WaiverProvider
     public ?Throwable $throwOnFetch = null;
     public ?SignedWaiver $findResult = null;
     public array $listResult = ['Waivers' => [], 'More' => false];
+    /** @var ?Closure(int):array when set, serves listSince per page (overrides $listResult) */
+    public ?Closure $listFn = null;
     /** @var ?array{Id:string,Verified:?bool,Waiver:?SignedWaiver} */
     public ?array $webhookResult = null;
     public ?Throwable $throwOnBegin = null;
@@ -129,7 +131,7 @@ final class FakeWaiverProvider implements WaiverProvider
             throw $this->throwOnList;
         }
 
-        return $this->listResult;
+        return $this->listFn !== null ? ($this->listFn)($page) : $this->listResult;
     }
 
     public function parseWebhook(string $rawBody, array $post, array $headers, array $secrets): ?array
@@ -169,6 +171,8 @@ final class FakeWaiverForeverProvider implements WaiverProvider, WaiverWebhookIn
     /** @var array<string,?SignedWaiver> per reference; wins over $findResult */
     public array $findByRef = [];
     public array $listResult = ['Waivers' => [], 'More' => false];
+    /** @var ?Closure(int):array when set, serves listSince per page (overrides $listResult) */
+    public ?Closure $listFn = null;
     /** @var ?array{Id:string,Verified:?bool,Waiver:?SignedWaiver} */
     public ?array $webhookResult = null;
     public ?Throwable $throwOnBegin = null;
@@ -281,7 +285,7 @@ final class FakeWaiverForeverProvider implements WaiverProvider, WaiverWebhookIn
             throw $this->throwOnList;
         }
 
-        return $this->listResult;
+        return $this->listFn !== null ? ($this->listFn)($page) : $this->listResult;
     }
 
     public function parseWebhook(string $rawBody, array $post, array $headers, array $secrets): ?array

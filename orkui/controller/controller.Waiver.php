@@ -28,26 +28,54 @@ class Controller_Waiver extends Controller
     }
 
     /**
-     * The player acting on this request. A valid QR sign token wins over the
-     * logged-in user; a token that no longer verifies is dropped.
+     * Pure decision: the logged-in user wins over a QR sign token. The token only
+     * applies when nobody is logged in, or when it names that same player.
+     *
+     * @param int         $uid        logged-in mundane id (0 when anonymous)
+     * @param int|null    $tokenMid   mundane id a verified token names, null when none/invalid
+     * @return array{MundaneId:int, ViaToken:bool}|null
+     */
+    public static function pickPlayer(int $uid, ?int $tokenMid): ?array
+    {
+        if ($uid > 0) {
+            return ['MundaneId' => $uid, 'ViaToken' => ($tokenMid !== null && $tokenMid === $uid)];
+        }
+        if ($tokenMid !== null && $tokenMid > 0) {
+            return ['MundaneId' => $tokenMid, 'ViaToken' => true];
+        }
+        return null;
+    }
+
+    /**
+     * The player acting on this request. The logged-in user wins; a QR sign
+     * token is used only for an anonymous visitor (or when it names the same
+     * player). A token that no longer verifies, or that names someone other
+     * than the logged-in user, is dropped.
      *
      * @return array{MundaneId:int, ViaToken:bool}|null
      */
     private function resolvePlayer(): ?array
     {
+        $uid = (int)($this->session->user_id ?? 0);
+        $tokenMid = null;
         $tok = (string)($this->session->waiver_token ?? '');
         if ($tok !== '') {
             $t = $this->Waiver->verify_sign_token($tok);
             if ($t !== null) {
-                return ['MundaneId' => (int)$t['MundaneId'], 'ViaToken' => true];
+                $tokenMid = (int)$t['MundaneId'];
             }
-            unset($this->session->waiver_token);
+            if ($t === null || ($uid > 0 && $tokenMid !== $uid)) {
+                unset($this->session->waiver_token);
+                $tokenMid = null;
+            }
         }
-        $uid = (int)($this->session->user_id ?? 0);
-        if ($uid > 0) {
-            return ['MundaneId' => $uid, 'ViaToken' => false];
-        }
-        return null;
+        return self::pickPlayer($uid, $tokenMid);
+    }
+
+    /** Forget the QR sign token (called once it has served its purpose). */
+    private function clearSignToken(): void
+    {
+        unset($this->session->waiver_token);
     }
 
     private function jsonOut(array $payload): void
@@ -85,6 +113,12 @@ class Controller_Waiver extends Controller
 
         $this->template = '../revised-frontend/Waiver_sign.tpl';
         $this->data['Sign'] = $this->Waiver->begin_signing($mid, $via);
+        if ($player['ViaToken'] && (int)($this->session->user_id ?? 0) > 0) {
+            // Logged in as the token's own player: the token is redundant. (An
+            // anonymous QR visitor keeps it so Waiver/check and Waiver/done still
+            // resolve them; it is cleared at Waiver/done, on login and on logout.)
+            $this->clearSignToken();
+        }
         $this->data['Status'] = $this->Waiver->status_for($mid);
         $this->data['First'] = $first;
         $this->data['StatusMode'] = false;
@@ -127,11 +161,12 @@ class Controller_Waiver extends Controller
         if ($player === null) {
             $this->jsonOut(['status' => 5, 'error' => 'Not signed in']);
         }
-        $r = $this->Waiver->check_pending($player['MundaneId']);
+        $r = $this->Waiver->check_pending($player['MundaneId'], !empty($_POST['manual']));
         $this->jsonOut([
             'status' => 0,
             'state' => (string)($r['State'] ?? 'none'),
             'expires_on' => $r['ExpiresOn'] ?? null,
+            'waiver_id' => (int)($r['WaiverId'] ?? 0),
             'ingested' => (int)($r['Ingested'] ?? 0),
         ]);
     }
@@ -146,7 +181,8 @@ class Controller_Waiver extends Controller
             exit;
         }
         $mid = $player['MundaneId'];
-        $this->Waiver->check_pending($mid);
+        $this->Waiver->check_pending($mid, true);
+        $this->clearSignToken();
         $this->template = '../revised-frontend/Waiver_sign.tpl';
         $this->data['Sign'] = null;
         $this->data['Status'] = $this->Waiver->status_for($mid);

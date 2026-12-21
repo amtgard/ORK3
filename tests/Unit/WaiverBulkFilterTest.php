@@ -52,6 +52,29 @@ final class WaiverBulkFilterTest extends TestCase
         $this->assertSame(1, $this->norm(['ParkIds' => [10]], 'kingdom', 0)['Status']);
     }
 
+    public function testNoParkOtherAndAllParks(): void
+    {
+        $r = $this->norm(['ParkIds' => [0]]);
+        $this->assertSame(0, $r['Status']);
+        $this->assertSame([], $r['Filter']['ParkIds']);
+        $this->assertTrue($r['Filter']['IncludeOther']);
+        $q = WaiverBulkFilter::toSql($r['Filter'], 'count')['Sql'];
+        $this->assertStringContainsString('m.park_id NOT IN (SELECT kp.park_id FROM ' . DB_PREFIX . 'park kp WHERE kp.kingdom_id = 5)', $q);
+        $this->assertStringNotContainsString('m.park_id IN (', $q);
+
+        $both = $this->norm(['ParkIds' => ['11', 0]])['Filter'];
+        $sql = WaiverBulkFilter::toSql($both, 'count')['Sql'];
+        $this->assertStringContainsString('(m.park_id IN (11) OR m.park_id NOT IN (SELECT', $sql);
+
+        $all = $this->norm(['AllParks' => 1]);
+        $this->assertSame(0, $all['Status']);
+        $this->assertTrue($all['Filter']['AllParks']);
+        $allSql = WaiverBulkFilter::toSql($all['Filter'], 'count')['Sql'];
+        $this->assertStringContainsString('m.kingdom_id = 5', $allSql);
+        $this->assertStringNotContainsString('park_id IN', $allSql);
+        $this->assertStringNotContainsString('park_id NOT IN', $allSql);
+    }
+
     public function testParkScopeForcesOwnPark(): void
     {
         $r = $this->norm(['ParkIds' => [99, 100]], 'park', 77, [77]);

@@ -3635,7 +3635,12 @@ class Player extends Ork3
             } elseif ($request['Waivered'] && $prior === 0) {
                 Waiver::recordManual((int)$mundane_id, $_mid, 'officer');
             } elseif (!$request['Waivered'] && $prior === 1) {
-                Waiver::revokeAll((int)$mundane_id, $_mid, 'officer');
+                // An EXPLICIT un-check is a request carrying 'WaiverExplicit' => true: the
+                // officer actively cleared the Waivered checkbox / posted Waivered=0 (Player
+                // modal, Admin player form). Only that may revoke a provider-verified
+                // (smartwaiver / waiverforever) waiver. Any other falsy Waivered is implicit
+                // (a form that merely has no file to upload) and only retires manual rows.
+                Waiver::revokeAll((int)$mundane_id, $_mid, 'officer', empty($request['WaiverExplicit']));
             }
             // Same value re-posted (the Update Account modal does this on every save): nothing written.
             Waiver::recomputeInto($this->mundane, $_mid);

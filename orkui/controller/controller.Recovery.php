@@ -93,6 +93,7 @@ class Controller_Recovery extends Controller
                     // As Authorization::Authorize does on a normal login, so
                     // DangerAudit cannot stamp a previous user as the actor.
                     unset($_SESSION['is_authorized_mundane_id']);
+                    unset($this->session->waiver_token);
                     $this->session->user_id      = (int) $r['MundaneId'];
                     $this->session->user_name    = (string) $r['UserName'];
                     $this->session->token        = (string) $r['SessionToken'];

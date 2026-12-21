@@ -4,11 +4,13 @@ $wvScope = $wvScope ?? 'kingdom';
 $wvParks = [];
 if ($wvScope === 'kingdom') {
 	foreach (($park_edit_lookup ?? []) as $_p) {
-		if (($_p['Active'] ?? '') === 'Active') {
-			$wvParks[] = ['ParkId' => (int)$_p['ParkId'], 'Name' => (string)$_p['Name']];
-		}
+		// Retired parks still hold players, so they are listed (marked retired) after the active ones.
+		$wvParks[] = ['ParkId' => (int)$_p['ParkId'], 'Name' => (string)$_p['Name'], 'Retired' => (($_p['Active'] ?? '') !== 'Active')];
 	}
-	usort($wvParks, function ($a, $b) { return strcasecmp($a['Name'], $b['Name']); });
+	usort($wvParks, function ($a, $b) {
+		if ($a['Retired'] !== $b['Retired']) { return $a['Retired'] ? 1 : -1; }
+		return strcasecmp($a['Name'], $b['Name']);
+	});
 }
 ?>
 <link rel="stylesheet" href="<?= HTTP_TEMPLATE ?>revised-frontend/style/waiver-admin.css?v=<?= filemtime(__DIR__ . '/style/waiver-admin.css') ?>">

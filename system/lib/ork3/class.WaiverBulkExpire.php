@@ -54,15 +54,14 @@ final class WaiverBulkExpire
         return $out;
     }
 
-    /** @return list<int> */
-    private static function allowedParks(string $scope, int $scopeId, bool $includeRetired = false): array
+    /** @return list<int> the kingdom's park ids, active AND retired (retired parks still hold players) */
+    private static function allowedParks(string $scope, int $scopeId): array
     {
         if ($scope === 'park') {
             return [$scopeId];
         }
         $ids = [];
-        $activeSql = $includeRetired ? '' : " AND active = 'Active'";
-        foreach (self::rows('SELECT park_id FROM ' . DB_PREFIX . 'park WHERE kingdom_id = :kid' . $activeSql, ['kid' => $scopeId]) as $r) {
+        foreach (self::rows('SELECT park_id FROM ' . DB_PREFIX . 'park WHERE kingdom_id = :kid', ['kid' => $scopeId]) as $r) {
             $ids[] = (int) $r['park_id'];
         }
         return $ids;
@@ -78,19 +77,16 @@ final class WaiverBulkExpire
         if (!self::canRun($uid, $scope, $scopeId)) {
             return ['Status' => 3, 'Error' => 'Not authorized.'];
         }
-        // The legacy full reset cleared the whole kingdom, retired parks included; AllParks keeps that.
-        $allowed = self::allowedParks($scope, $scopeId, !empty($in['AllParks']));
-        if (!empty($in['AllParks'])) {  // the legacy full-reset path: every park in scope
-            $in['ParkIds'] = $allowed;
-        }
+        // AllParks (the legacy full reset) selects by kingdom alone: retired parks, park_id 0 and
+        // out-of-kingdom parks included. The selective tool lists retired parks and "No park / other".
+        $allowed = self::allowedParks($scope, $scopeId);
         $n = WaiverBulkFilter::normalize($in, $scope, $scopeId, $allowed, date('Y-m-d'));
         if ($n['Status'] !== 0) {
             return $n;
         }
         $f = $n['Filter'];
         // Self-heal: players with waivered = 1 and no waiver row at all get a legacy row, so they can be selected.
-        $parkList = implode(',', array_map('intval', $f['ParkIds']));
-        $pred = $scope === 'park' ? 'm.park_id = ' . (int) $scopeId : 'm.kingdom_id = ' . (int) $scopeId . " AND m.park_id IN ($parkList)";
+        $pred = WaiverBulkFilter::scopePredicate($f, 'm');
         foreach (self::rows(
             'SELECT m.mundane_id FROM ' . DB_PREFIX . 'mundane m WHERE ' . $pred . ' AND m.is_legend = 0 AND m.waivered = 1'
             . ' AND NOT EXISTS (SELECT 1 FROM ' . DB_PREFIX . 'waiver w WHERE w.mundane_id = m.mundane_id)'

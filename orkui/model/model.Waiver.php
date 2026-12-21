@@ -80,9 +80,9 @@ class Model_Waiver extends Model
         return Waiver::beginSigning($mid, $via);
     }
 
-    public function check_pending(int $mid): array
+    public function check_pending(int $mid, bool $manual = false): array
     {
-        return Waiver::checkPending($mid);
+        return Waiver::checkPending($mid, $manual);
     }
 
     public function handle_webhook(string $mode, int $kid, string $token, string $raw, array $post, array $headers = []): array

@@ -196,6 +196,46 @@ final class WaiverProviderStateTest extends TestCase
         $this->assertNotContains('RC1', $fetched);
     }
 
+    public function testReconcileSurvivesARowThatErrorsAndStampsIt(): void
+    {
+        $a = $this->signed($this->fx->createPlayer($this->park, 'e0'), 'ER0', 'trkEr0');
+        $b = $this->signed($this->fx->createPlayer($this->park, 'e1'), 'ER1', 'trkEr1');
+        $this->pdo->exec('UPDATE ' . DB_PREFIX . "waiver SET provider_checked_at = '2020-01-01 00:00:00' WHERE waiver_id = $a");
+        $this->pdo->exec('UPDATE ' . DB_PREFIX . "waiver SET provider_checked_at = '2020-01-02 00:00:00' WHERE waiver_id = $b");
+        $this->wf->throwOnFetchId['ER0'] = new RuntimeException('boom 500');
+        $this->wf->fetchById['ER1'] = $this->sw('trkEr1', ['id' => 'ER1', 'state' => SignedWaiver::REVOKED]);
+        $rep = Waiver::reconcileAll(time());
+        $mine = array_values(array_filter($rep, fn ($r) => $r['KingdomId'] === $this->kid))[0];
+        $this->assertNull($mine['Error']);
+        $this->assertSame(1, $mine['Errors']);
+        $this->assertSame(2, $mine['Rechecked']);
+        $this->assertSame(1, $mine['Revoked'], 'the row after the failing one is still processed');
+        $ra = $this->row($a);
+        $this->assertSame('error', $ra['provider_status']);
+        $this->assertGreaterThan('2020-01-02', (string) $ra['provider_checked_at'], 'stamped so it no longer heads the queue');
+        $this->assertSame('active', $ra['status']);
+        $this->assertNotNull(Waiver::getConfig($this->kid)['LastSyncAt']);
+    }
+
+    public function testReconcileWalksEveryPageOf700Records(): void
+    {
+        $pages = [];
+        $this->wf->listFn = function (int $page) use (&$pages): array {
+            $pages[] = $page;
+            $n = $page < 2 ? 300 : 100;  // 700 records in SmartWaiver-size pages
+            $w = [];
+            for ($i = 0; $i < $n; $i++) {
+                $w[] = $this->sw(null, ['id' => 'BULK' . $page . '_' . $i]);
+            }
+
+            return ['Waivers' => $w, 'More' => $n === 300];
+        };
+        $rep = Waiver::reconcileAll(time());
+        $mine = array_values(array_filter($rep, fn ($r) => $r['KingdomId'] === $this->kid))[0];
+        $this->assertSame([0, 1, 2], $pages);
+        $this->assertSame(700, $mine['Fetched']);
+    }
+
     public function testReconcileIngestsAMissedWebhookAndCountsRevocations(): void
     {
         $p = $this->fx->createPlayer($this->park, 'rv');

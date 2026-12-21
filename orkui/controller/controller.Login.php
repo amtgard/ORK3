@@ -140,6 +140,7 @@ class Controller_Login extends Controller
         error_log("Amtgard IDP OAuth callback: AuthorizeIdp status " . (int)($result['Status'] ?? -1));
 
         if ($result['Status']['Status'] === 0) {
+            unset($this->session->waiver_token);
             $this->session->user_id = $result['UserId'];
             $this->session->user_name = $result['UserName'];
             $this->session->token = $result['Token'];

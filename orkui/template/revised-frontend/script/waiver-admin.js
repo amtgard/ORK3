@@ -110,12 +110,15 @@
         var list = $('wv-park-list');
         if (!list) return;
         clear(list);
-        (cfg.parks || []).forEach(function (p) {
-            var cb = el('input', { type: 'checkbox', value: String(p.ParkId), checked: 'checked' });
+        var add = function (value, label) {
+            var cb = el('input', { type: 'checkbox', value: String(value), checked: 'checked' });
             cb.checked = true;
             cb.addEventListener('change', invalidatePreview);
-            list.appendChild(el('label', {}, [cb, el('span', { text: p.Name })]));
-        });
+            list.appendChild(el('label', {}, [cb, el('span', { text: label })]));
+        };
+        (cfg.parks || []).forEach(function (p) { add(p.ParkId, p.Name + (p.Retired ? ' (retired)' : '')); });
+        // value 0 = players of this kingdom whose park is not one of its parks (no park, or a park elsewhere)
+        add(0, 'No park / other');
     }
 
     function setAllParks(on) {
@@ -481,7 +484,7 @@
             if (r.config) { st.config = r.config; renderStatus(); renderSyncInfo(); }
             out.className = 'wv-note ' + (rp.Error ? 'wv-err' : 'wv-ok');
             out.textContent = 'Fetched ' + (rp.Fetched || 0) + ', recorded ' + (rp.Created || 0) + ' new, re-checked ' + (rp.Rechecked || 0)
-                + ', revoked ' + (rp.Revoked || 0) + ', expired ' + (rp.Expired || 0) + '.' + (rp.Error ? ' Error: ' + rp.Error : '');
+                + ', revoked ' + (rp.Revoked || 0) + ', expired ' + (rp.Expired || 0) + (rp.Errors ? ', ' + rp.Errors + ' could not be re-checked' : '') + '.' + (rp.Error ? ' Error: ' + rp.Error : '');
             show(out, true);
             loadRoster();
         });

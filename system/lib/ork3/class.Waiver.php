@@ -1034,21 +1034,23 @@ final class Waiver
     }
 
     /** Trusted. Active and pending rows of the current kingdom become revoked; returns how many. */
-    public static function revokeAll(int $byUid, int $mundaneId, string $reason): int
+    public static function revokeAll(int $byUid, int $mundaneId, string $reason, bool $manualOnly = false): int
     {
         $m = self::row('SELECT kingdom_id FROM ' . DB_PREFIX . 'mundane WHERE mundane_id = :mid', ['mid' => $mundaneId]);
         if ($m === null) {
             return 0;
         }
         $kid = (int) $m['kingdom_id'];
+        // $manualOnly: leave provider-verified (smartwaiver / waiverforever) rows alone.
+        $scope = $manualOnly ? " AND source NOT IN ('smartwaiver','waiverforever')" : '';
         $count = self::scalar(
-            'SELECT COUNT(*) FROM ' . DB_PREFIX . "waiver WHERE mundane_id = :mid AND kingdom_id = :kid AND status IN ('active','pending')",
+            'SELECT COUNT(*) FROM ' . DB_PREFIX . "waiver WHERE mundane_id = :mid AND kingdom_id = :kid AND status IN ('active','pending')" . $scope,
             ['mid' => $mundaneId, 'kid' => $kid]
         );
         if ($count > 0) {
             self::write(
                 'UPDATE ' . DB_PREFIX . "waiver SET status = 'revoked', status_reason = :why, updated_at = :now"
-                . " WHERE mundane_id = :mid AND kingdom_id = :kid AND status IN ('active','pending')",
+                . " WHERE mundane_id = :mid AND kingdom_id = :kid AND status IN ('active','pending')" . $scope,
                 ['why' => substr($reason, 0, 40), 'now' => self::now(), 'mid' => $mundaneId, 'kid' => $kid]
             );
         }
@@ -1343,10 +1345,16 @@ final class Waiver
     }
 
     /** @return array{Status:int, State:string, ExpiresOn:?string, Ingested:int} */
-    public static function checkPending(int $mundaneId): array
+    public static function checkPending(int $mundaneId, bool $manual = false): array
     {
         $ingested = 0;
         $signer = self::resolveSigner($mundaneId);
+        // Every open sign page polls this; ask the provider at most once per player per window
+        // (a person pressing "check now" or returning from the provider gets a short 5s window).
+        $win = $manual ? min(5, self::$pollThrottleSeconds) : self::$pollThrottleSeconds;
+        if ($signer !== null && !self::rateAllow('p:' . $mundaneId, max(1, $win), 1, $win > 0)) {
+            $signer = null;
+        }
         if ($signer !== null) {
             $cfg = self::getConfig($signer['KingdomId']);
             $provider = in_array($cfg['Mode'], WaiverProviders::PROVIDER_MODES, true) ? WaiverProviders::get($cfg['Mode']) : null;
@@ -1357,7 +1365,13 @@ final class Waiver
                     . ' AND completed_waiver_id IS NULL AND created_at > :since ORDER BY intent_id DESC LIMIT 5',
                     ['mid' => $mundaneId, 'kid' => $signer['KingdomId'], 'prov' => $cfg['Mode'], 'since' => date('Y-m-d H:i:s', time() - 7 * 86400)]
                 );
+                // Shared per-kingdom-key budget so many players polling at once cannot exhaust the
+                // provider's account-wide limit (SmartWaiver 100/min, WaiverForever 300/min).
+                $budget = self::POLL_BUDGET_PER_MINUTE[$cfg['Mode']] ?? 20;
                 foreach ($intents as $i) {
+                    if (!self::rateAllow('k:' . $cfg['OwnerKingdomId'] . ':' . $cfg['Mode'], 60, $budget, true)) {
+                        break;  // out of budget this minute: the next poll (or the webhook) picks it up
+                    }
                     try {
                         $w = $provider->findByReference($settings, $secrets, self::intentReference($i, $mundaneId));
                         if ($w !== null) {
@@ -1373,7 +1387,42 @@ final class Waiver
             }
         }
         $s = self::statusFor($mundaneId);
-        return ['Status' => 0, 'State' => $s['State'], 'ExpiresOn' => $s['ExpiresOn'], 'Ingested' => $ingested];
+        return ['Status' => 0, 'State' => $s['State'], 'ExpiresOn' => $s['ExpiresOn'], 'WaiverId' => $s['WaiverId'], 'Ingested' => $ingested];
+    }
+
+    /**
+     * Provider polls per minute per kingdom key. One poll attempt costs up to 2 provider requests
+     * (SmartWaiver: list by externalId + fetch), and a fixed window can be hit twice around its
+     * edge, so 20 x 2 x 2 = 80 = 80% of SmartWaiver's 100/min; WaiverForever 60 x 2 x 2 = 240 = 80% of 300/min.
+     */
+    private const POLL_BUDGET_PER_MINUTE = ['smartwaiver' => 20, 'waiverforever' => 60];
+
+    /** Seconds between provider checks for one player (0 disables; tests only). */
+    public static int $pollThrottleSeconds = 25;
+
+    /**
+     * DB-backed fixed-window counter shared by every request (ork_waiver_rate). True when this
+     * attempt is within $max for the current $window-second window. Race-tolerant: an atomic
+     * upsert, then a read of the count; concurrent attempts may over-count (never under-count).
+     * Fails open if the table is unavailable (the per-process client limiter still applies).
+     */
+    private static function rateAllow(string $key, int $window, int $max, bool $enabled = true): bool
+    {
+        if (!$enabled) {
+            return true;
+        }
+        try {
+            $ws = intdiv(time(), $window) * $window;
+            self::write(
+                'INSERT INTO ' . DB_PREFIX . 'waiver_rate (scope_key, window_start, hits) VALUES (:k, :ws, 1)'
+                . ' ON DUPLICATE KEY UPDATE hits = IF(window_start = :ws2, hits + 1, 1), window_start = :ws3',
+                ['k' => substr($key, 0, 64), 'ws' => $ws, 'ws2' => $ws, 'ws3' => $ws]
+            );
+            $hits = self::scalar('SELECT hits FROM ' . DB_PREFIX . 'waiver_rate WHERE scope_key = :k', ['k' => substr($key, 0, 64)]);
+            return $hits <= $max;
+        } catch (Throwable $e) {
+            return true;
+        }
     }
 
     /** The reference the provider knows an intent by: its own key when it minted one, else ORK's. */
@@ -1730,7 +1779,7 @@ final class Waiver
      * Pull recent provider waivers for one config row, then re-check up to 25 stored active rows.
      * Null when the row is not a usable pull-mode config (skipped silently).
      *
-     * @return array{KingdomId:int, Mode:string, Fetched:int, Created:int, Unmatched:int, Rechecked:int, Revoked:int, Expired:int, Error:?string}|null
+     * @return array{KingdomId:int, Mode:string, Fetched:int, Created:int, Unmatched:int, Rechecked:int, Revoked:int, Expired:int, Errors:int, Error:?string}|null
      */
     private static function reconcileKingdom(array $row, int $now, string $via = 'sweep'): ?array
     {
@@ -1746,7 +1795,7 @@ final class Waiver
             return null;
         }
         $report = ['KingdomId' => $kid, 'Mode' => $mode, 'Fetched' => 0, 'Created' => 0, 'Unmatched' => 0,
-            'Rechecked' => 0, 'Revoked' => 0, 'Expired' => 0, 'Error' => null];
+            'Rechecked' => 0, 'Revoked' => 0, 'Expired' => 0, 'Errors' => 0, 'Error' => null];
         $cap = intdiv($now, 3600) * 3600 - 3600;
         $last = $row['last_sync_at'] !== null ? strtotime((string) $row['last_sync_at']) - 86400 : 0;
         $from = min(max($last, $now - 30 * 86400), $cap);
@@ -1801,7 +1850,19 @@ final class Waiver
             );
             foreach ($stored as $sr) {
                 $report['Rechecked']++;
-                $w = $provider->fetchWaiver($settings, $secrets, (string) $sr['provider_waiver_id']);
+                try {
+                    $w = $provider->fetchWaiver($settings, $secrets, (string) $sr['provider_waiver_id']);
+                } catch (Throwable $e) {
+                    // One bad row (a 5xx, a timeout, a malformed body) must not abort the run or pin
+                    // itself at the head of the queue: stamp it checked so the oldest-first ordering
+                    // moves on, and carry on with the rest.
+                    $report['Errors']++;
+                    self::write(
+                        'UPDATE ' . DB_PREFIX . "waiver SET provider_status = 'error', provider_checked_at = :chk WHERE waiver_id = :id",
+                        ['chk' => self::now(), 'id' => (int) $sr['waiver_id']]
+                    );
+                    continue;
+                }
                 $r = self::applyProviderState($sr, $w, $via);
                 if ($r === 'revoked') {
                     $report['Revoked']++;
@@ -1824,7 +1885,7 @@ final class Waiver
      * Optional provider reconcile (bin/waiver-sweep.php): missed webhooks and provider revocations.
      * Nothing depends on it.
      *
-     * @return list<array{KingdomId:int, Mode:string, Fetched:int, Created:int, Unmatched:int, Rechecked:int, Revoked:int, Expired:int, Error:?string}>
+     * @return list<array{KingdomId:int, Mode:string, Fetched:int, Created:int, Unmatched:int, Rechecked:int, Revoked:int, Expired:int, Errors:int, Error:?string}>
      */
     public static function reconcileAll(int $now): array
     {

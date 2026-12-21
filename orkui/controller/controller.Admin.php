@@ -1122,6 +1122,7 @@ class Controller_Admin extends Controller
                                     'Heraldry' => strlen($h_imdata) > 0 ? $h_imdata : null,
                                     'HeraldryMimeType' => strlen($h_imdata) > 0 ? $_FILES['Heraldry']['type'] : '',
                                     'Waivered' => $this->request->Admin_player->Waivered == 'Waivered' || strlen($w_imdata),
+                                    'WaiverExplicit' => true, // the Admin form has a real Waivered checkbox
                                     'Waiver' => strlen($w_imdata) > 0 ? $w_imdata : null,
                                     'WaiverMimeType' => strlen($w_imdata) > 0 ? $_FILES['Waiver']['type'] : '',
                                     'ReeveQualified' => array_key_exists('ReeveQualified', $_POST) ? (($this->request->Admin_player->ReeveQualified == 1) ? 1 : 0) : null,
