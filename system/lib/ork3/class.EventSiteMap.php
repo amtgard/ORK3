@@ -361,4 +361,366 @@ class EventSiteMap extends Ork3
             'limits' => self::limits(),
         ];
     }
+
+    // ---- The picture: upload, replace, remove, read ------------------------------------
+
+    /**
+     * Store (or replace) the occurrence's map picture.
+     * Request: Token, EventId, EventCalendarDetailId, Image (base64), Markers 'keep'|'clear'.
+     */
+    public function SetImage($request): array
+    {
+        [$error, $uid, $eventId, $detailId] = $this->authorizeWrite((array) $request);
+        if ($error !== null) {
+            return $error;
+        }
+        $markers = $request['Markers'] ?? 'keep';
+        if ($markers !== 'keep' && $markers !== 'clear') {
+            return InvalidParameter('Markers must be keep or clear');
+        }
+
+        // 1. Bytes present and at most 2 MB (checked on the base64 text first, so a huge body is never decoded).
+        $b64 = is_string($request['Image'] ?? null) ? $request['Image'] : '';
+        if ($b64 === '') {
+            return InvalidParameter('No image was sent.');
+        }
+        if (strlen($b64) > (int) ceil(self::IMAGE_MAX_BYTES * 4 / 3) + 8) {
+            return InvalidParameter('That image is too large (max 2 MB).');
+        }
+        $bytes = base64_decode($b64, true);
+        if ($bytes === false || $bytes === '') {
+            return InvalidParameter('No image was sent.');
+        }
+        if (strlen($bytes) > self::IMAGE_MAX_BYTES) {
+            return InvalidParameter('That image is too large (max 2 MB).');
+        }
+
+        $tmp = tempnam(sys_get_temp_dir(), 'esm');
+        if ($tmp === false) {
+            return ProcessingError('The site map could not be saved.');
+        }
+        $written = [];
+        $im = null;
+        try {
+            file_put_contents($tmp, $bytes);
+            unset($bytes);
+
+            // 2. JPEG or PNG by magic bytes.
+            $type = @exif_imagetype($tmp);
+            if ($type !== IMAGETYPE_JPEG && $type !== IMAGETYPE_PNG) {
+                return InvalidParameter('Only JPEG and PNG images are supported.');
+            }
+            // 3. The header's pixel count, before GD decodes anything.
+            $size = @getimagesize($tmp);
+            if ($size === false || (int) $size[0] < 1 || (int) $size[1] < 1) {
+                return InvalidParameter('That image could not be read.');
+            }
+            if ((int) $size[0] * (int) $size[1] > self::IMAGE_MAX_PIXELS) {
+                return InvalidParameter('That image has too many pixels (max 40 megapixels).');
+            }
+
+            // 4. Decode; undo a JPEG's EXIF orientation.
+            $isPng = $type === IMAGETYPE_PNG;
+            $im = $isPng ? @imagecreatefrompng($tmp) : @imagecreatefromjpeg($tmp);
+            if ($im === false) {
+                $im = null;
+                return InvalidParameter('That image could not be read.');
+            }
+            if ($isPng) {
+                imagepalettetotruecolor($im);
+            } else {
+                $exif = @exif_read_data($tmp);
+                $ops = self::exifOps((int) (is_array($exif) ? ($exif['Orientation'] ?? 1) : 1));
+                if ($ops['rotate'] !== 0) {
+                    $rot = imagerotate($im, (float) $ops['rotate'], 0);
+                    if ($rot === false) {
+                        return InvalidParameter('That image could not be read.');
+                    }
+                    $im = $rot;
+                }
+                if ($ops['flip']) {
+                    imageflip($im, IMG_FLIP_HORIZONTAL);
+                }
+            }
+
+            // 5. Longest edge at most 2400; never enlarge.
+            $im = $this->scaleToEdge($im, self::IMAGE_MAX_EDGE);
+            if ($im === null) {
+                return InvalidParameter('That image could not be read.');
+            }
+            $w = imagesx($im);
+            $h = imagesy($im);
+
+            // 6. New files under a new token; the previous map stays untouched until the commit.
+            $old = $this->readRow($detailId);
+            $dir = $this->imageDir();
+            if (!is_dir($dir) && !@mkdir($dir, 0775, true) && !is_dir($dir)) {
+                return ProcessingError('The site map could not be saved.');
+            }
+            $token = bin2hex(random_bytes(8));
+            $ext = $isPng ? 'png' : 'jpg';
+
+            $master = $dir . $this->fileName($detailId, $token, $ext, false);
+            $written[] = $master;
+            if (!$this->saveImage($im, $master, $isPng, 88)) {
+                return InvalidParameter('That image could not be read.');
+            }
+            if (max($w, $h) > self::IMAGE_SMALL_EDGE) {
+                $small = $this->scaleToEdge($im, self::IMAGE_SMALL_EDGE);
+                $smallPath = $dir . $this->fileName($detailId, $token, $ext, true);
+                $written[] = $smallPath;
+                if ($small === null || !$this->saveImage($small, $smallPath, $isPng, 82)) {
+                    return InvalidParameter('That image could not be read.');
+                }
+            }
+
+            // 7. One transaction: the row, and the markers when asked.
+            if (!$this->writeMapRow($detailId, $ext, $token, $w, $h, $uid, $markers === 'clear')) {
+                return ProcessingError('The site map could not be saved.');
+            }
+            $written = [];
+
+            // 8. After the commit, the previous token's files.
+            if ($old !== null && $old['token'] !== $token) {
+                $this->unlinkToken($detailId, $old['token']);
+            }
+
+            return ['Status' => Success(), 'SiteMap' => $this->forOccurrence($detailId)];
+        } finally {
+            if ($im !== null) {
+                unset($im);
+            }
+            @unlink($tmp);
+            foreach ($written as $f) {
+                @unlink($f);
+            }
+        }
+    }
+
+    /** Remove the occurrence's map, its markers and its files. Idempotent. */
+    public function RemoveMap($request): array
+    {
+        [$error, $uid, $eventId, $detailId] = $this->authorizeWrite((array) $request);
+        if ($error !== null) {
+            return $error;
+        }
+        $old = $this->readRow($detailId);
+        if ($old === null) {
+            return ['Status' => Success()];
+        }
+        $this->db->Clear();
+        $cnt = $this->db->DataSet(
+            'SELECT COUNT(*) AS n FROM ' . DB_PREFIX . 'event_sitemap_poi WHERE event_calendardetail_id = ' . $detailId
+        );
+        $markerCount = ($cnt && $cnt->Next()) ? (int) $cnt->n : 0;
+
+        $this->db->Clear();
+        if (!$this->db->ExecuteChecked('DELETE FROM ' . DB_PREFIX . 'event_sitemap WHERE event_calendardetail_id = ' . $detailId)) {
+            return ProcessingError('The site map could not be removed.');
+        }
+        $this->unlinkToken($detailId, $old['token']);
+        Ork3::$Lib->dangeraudit->audit(
+            'EventSiteMap::RemoveMap',
+            ['EventCalendarDetailId' => $detailId],
+            'Event',
+            $eventId,
+            ['token' => $old['token'], 'markers' => $markerCount],
+            null
+        );
+
+        return ['Status' => Success()];
+    }
+
+    /** The occurrence's map and markers in the server shape. */
+    public function forOccurrence(int $detailId): array
+    {
+        $empty = ['Map' => null, 'Pois' => [], 'Places' => [], 'PlaceKeys' => []];
+        $row = $this->readRow($detailId);
+        if ($row === null) {
+            return $empty;
+        }
+        $name = fn (bool $small): string => $this->imageBaseUrl() . $this->fileName($detailId, $row['token'], $row['ext'], $small);
+        $edge = max($row['width'], $row['height']);
+        $map = [
+            'Url' => $name(false),
+            'SmallUrl' => $edge > self::IMAGE_SMALL_EDGE ? $name(true) : null,
+            'Width' => $row['width'],
+            'Height' => $row['height'],
+            'Version' => $row['modified'],
+        ];
+
+        $pois = [];
+        $this->db->Clear();
+        $rs = $this->db->DataSet(
+            'SELECT event_sitemap_poi_id, label, aliases, icon, color, x_pct, y_pct, modified
+             FROM ' . DB_PREFIX . 'event_sitemap_poi WHERE event_calendardetail_id = ' . $detailId . '
+             ORDER BY event_sitemap_poi_id'
+        );
+        while ($rs && $rs->Next()) {
+            $pois[] = [
+                'Id' => (int) $rs->event_sitemap_poi_id,
+                'Label' => (string) $rs->label,
+                'Aliases' => array_values(array_filter(explode('|', (string) $rs->aliases), static fn ($a) => trim($a) !== '')),
+                'Icon' => (string) $rs->icon,
+                'Color' => (string) $rs->color,
+                'X' => (float) $rs->x_pct,
+                'Y' => (float) $rs->y_pct,
+                'Version' => (string) $rs->modified,
+            ];
+        }
+        $grouped = self::buildPlaces($pois);
+
+        return ['Map' => $map, 'Pois' => $pois, 'Places' => $grouped['Places'], 'PlaceKeys' => $grouped['PlaceKeys']];
+    }
+
+    /** Delete every file of the given occurrences' maps (whatever their token). */
+    public function unlinkFilesForDetails(array $detailIds): void
+    {
+        foreach ($detailIds as $id) {
+            $id = (int) $id;
+            if ($id <= 0) {
+                continue;
+            }
+            foreach (glob($this->imageDir() . sprintf('%06d-*', $id)) ?: [] as $f) {
+                @unlink($f);
+            }
+        }
+    }
+
+    /** @return array{0: ?array, 1: int, 2: int, 3: int} [error, actor id, event id, detail id] */
+    protected function authorizeWrite(array $request): array
+    {
+        $uid = (int) Ork3::$Lib->authorization->IsAuthorized((string) ($request['Token'] ?? ''));
+        if ($uid <= 0) {
+            return [BadToken(), 0, 0, 0];
+        }
+        $eventId = (int) ($request['EventId'] ?? 0);
+        $detailId = (int) ($request['EventCalendarDetailId'] ?? 0);
+        if (!valid_id($eventId) || !valid_id($detailId)) {
+            return [InvalidParameter('Invalid event or detail id'), $uid, 0, 0];
+        }
+        $planning = new EventPlanning();
+        $belongs = $planning->AssertDetailBelongsToEvent(['EventId' => $eventId, 'EventCalendarDetailId' => $detailId]);
+        if (empty($belongs['Belongs'])) {
+            return [InvalidParameter('Detail does not belong to event'), $uid, $eventId, $detailId];
+        }
+        if (!$planning->CanManageEventDetail($uid, $eventId, $detailId, 'schedule')) {
+            return [NoAuthorization(), $uid, $eventId, $detailId];
+        }
+
+        return [null, $uid, $eventId, $detailId];
+    }
+
+    /** Insert or update the map row (and clear markers) in one transaction. Test seam. */
+    protected function writeMapRow(int $detailId, string $ext, string $token, int $w, int $h, int $uid, bool $clearMarkers): bool
+    {
+        $this->beginTrans();
+        $this->db->Clear();
+        $this->db->ext = $ext;
+        $this->db->token = $token;
+        $ok = $this->db->ExecuteChecked(
+            'INSERT INTO ' . DB_PREFIX . 'event_sitemap (event_calendardetail_id, ext, token, width, height, uploaded_by)
+             VALUES (' . $detailId . ', :ext, :token, ' . $w . ', ' . $h . ', ' . $uid . ')
+             ON DUPLICATE KEY UPDATE ext = VALUES(ext), token = VALUES(token), width = VALUES(width),
+               height = VALUES(height), uploaded_by = VALUES(uploaded_by),
+               modified = GREATEST(NOW(), modified + INTERVAL 1 SECOND)'
+        );
+        if ($ok && $clearMarkers) {
+            $this->db->Clear();
+            $ok = $this->db->ExecuteChecked(
+                'DELETE FROM ' . DB_PREFIX . 'event_sitemap_poi WHERE event_calendardetail_id = ' . $detailId
+            );
+        }
+        if (!$ok) {
+            $this->db->RollbackTrans();
+
+            return false;
+        }
+
+        return (bool) $this->db->CommitTrans();
+    }
+
+    protected function imageDir(): string
+    {
+        return defined('DIR_EVENT_SITEMAP') ? DIR_EVENT_SITEMAP : DIR_ASSETS . 'event-sitemap/';
+    }
+
+    protected function imageBaseUrl(): string
+    {
+        return defined('HTTP_EVENT_SITEMAP') ? HTTP_EVENT_SITEMAP : HTTP_ASSETS . 'event-sitemap/';
+    }
+
+    /** Same as EventPlanning::beginReadCommittedTrans. */
+    private function beginTrans(): void
+    {
+        if (!$this->db->InTrans()) {
+            $this->db->Clear();
+            $this->db->ExecuteChecked('SET TRANSACTION ISOLATION LEVEL READ COMMITTED');
+        }
+        $this->db->BeginTrans();
+    }
+
+    private function fileName(int $detailId, string $token, string $ext, bool $small): string
+    {
+        return sprintf('%06d-%s%s.%s', $detailId, $token, $small ? '-s' : '', $ext);
+    }
+
+    /** @return ?array{ext: string, token: string, width: int, height: int, modified: string} */
+    private function readRow(int $detailId): ?array
+    {
+        $this->db->Clear();
+        $rs = $this->db->DataSet(
+            'SELECT ext, token, width, height, modified FROM ' . DB_PREFIX . 'event_sitemap
+             WHERE event_calendardetail_id = ' . $detailId
+        );
+        if (!$rs || !$rs->Next()) {
+            return null;
+        }
+
+        return [
+            'ext' => (string) $rs->ext,
+            'token' => (string) $rs->token,
+            'width' => (int) $rs->width,
+            'height' => (int) $rs->height,
+            'modified' => (string) $rs->modified,
+        ];
+    }
+
+    private function unlinkToken(int $detailId, string $token): void
+    {
+        if (!preg_match('/^[0-9a-f]{16}$/', $token)) {
+            return;
+        }
+        foreach (glob($this->imageDir() . sprintf('%06d-%s*', $detailId, $token)) ?: [] as $f) {
+            @unlink($f);
+        }
+    }
+
+    /** $im scaled so its longest edge is at most $edge (a copy when scaled; $im itself otherwise). */
+    private function scaleToEdge(GdImage $im, int $edge): ?GdImage
+    {
+        $w = imagesx($im);
+        $h = imagesy($im);
+        if (max($w, $h) <= $edge) {
+            return $im;
+        }
+        $ratio = $edge / max($w, $h);
+        $nw = max(1, (int) round($w * $ratio));
+        $nh = max(1, (int) round($h * $ratio));
+        $out = imagescale($im, $nw, $nh, IMG_BILINEAR_FIXED);
+
+        return $out === false ? null : $out;
+    }
+
+    private function saveImage(GdImage $im, string $path, bool $png, int $jpegQuality): bool
+    {
+        if ($png) {
+            imagealphablending($im, false);
+            imagesavealpha($im, true);
+
+            return @imagepng($im, $path, 6);
+        }
+
+        return @imagejpeg($im, $path, $jpegQuality);
+    }
 }
