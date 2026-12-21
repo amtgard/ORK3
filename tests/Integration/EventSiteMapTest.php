@@ -172,7 +172,7 @@ final class EventSiteMapTest extends TestCase
             'gif' => [fn () => EventSiteMapImages::gif(), 'Only JPEG and PNG images are supported.'],
             'svg' => [fn () => EventSiteMapImages::svg(), 'Only JPEG and PNG images are supported.'],
             'pdf' => [fn () => EventSiteMapImages::pdf(), 'Only JPEG and PNG images are supported.'],
-            'too many pixels' => [fn () => EventSiteMapImages::pngHeaderOnly(8000, 6000), 'That image has too many pixels (max 40 megapixels).'],
+            'too many pixels' => [fn () => EventSiteMapImages::pngHeaderOnly(6000, 4001), 'That image has too many pixels (max 24 megapixels).'],
             'no bytes' => [fn () => '', 'No image was sent.'],
         ];
     }
@@ -196,6 +196,79 @@ final class EventSiteMapTest extends TestCase
         $this->assertSame(40, $r['SiteMap']['Map']['Height']);
         $exif = @exif_read_data($this->files()[0]);
         $this->assertTrue($exif === false || !array_key_exists('Orientation', $exif));
+    }
+
+    public function testMemoryLimitParserAndDecodeGuard(): void
+    {
+        $this->assertSame(-1, EventSiteMap::memoryLimitBytes('-1'));
+        $this->assertSame(-1, EventSiteMap::memoryLimitBytes(''));
+        $this->assertSame(-1, EventSiteMap::memoryLimitBytes('lots'));
+        $this->assertSame(268435456, EventSiteMap::memoryLimitBytes('256M'));
+        $this->assertSame(268435456, EventSiteMap::memoryLimitBytes('256m'));
+        $this->assertSame(1073741824, EventSiteMap::memoryLimitBytes('1G'));
+        $this->assertSame(524288, EventSiteMap::memoryLimitBytes('512K'));
+        $this->assertSame(134217728, EventSiteMap::memoryLimitBytes('134217728'));
+
+        $this->assertTrue(EventSiteMap::decodeFitsInMemory(20000, 20000, -1, 0));
+        // 24 MP needs about 288 MB + slack: it does not fit a 256M limit, and does fit 512M.
+        $this->assertFalse(EventSiteMap::decodeFitsInMemory(6000, 4000, 268435456, 20000000));
+        $this->assertTrue(EventSiteMap::decodeFitsInMemory(6000, 4000, 536870912, 20000000));
+        $this->assertTrue(EventSiteMap::decodeFitsInMemory(1600, 800, 268435456, 20000000));
+    }
+
+    public function testRefusesWhenTheDecodeWouldNotFitTheMemoryLimit(): void
+    {
+        $old = ini_get('memory_limit');
+        // Header says 4000 x 4000 = 16 MP (under the cap) = about 192 MB to decode; allow far less.
+        ini_set('memory_limit', (string) (memory_get_usage() + 64 * 1048576));
+        try {
+            $r = $this->map->SetImage($this->req($this->owner, EventSiteMapImages::pngHeaderOnly(4000, 4000)));
+        } finally {
+            ini_set('memory_limit', (string) $old);
+        }
+        $this->assertSame(ServiceErrorIds::InvalidParameter, $r['Status']);
+        $this->assertSame('That image has too many pixels (max 24 megapixels).', $r['Detail']);
+        $this->assertSame([], $this->files());
+    }
+
+    public function testConcurrentReplacesLeaveNoOrphanFiles(): void
+    {
+        $a = $this->map->SetImage($this->req($this->owner, EventSiteMapImages::jpeg(1600, 800)));
+        $this->assertSame(0, $this->code($a));
+        $t0 = $this->row()['token'];
+        $detailId = $this->event['detail_id'];
+
+        // Another replace commits (and removes T0) after this one has read nothing yet but before its write.
+        $racing = new class ($this->pdo, $detailId) extends EventSiteMap {
+            public ?string $rivalToken = null;
+
+            public function __construct(private PDO $pdo, private int $detailId)
+            {
+                parent::__construct();
+            }
+
+            protected function writeMapRow(int $detailId, string $ext, string $token, int $w, int $h, int $uid, bool $clearMarkers): bool
+            {
+                $old = (string) $this->pdo->query('SELECT token FROM ' . DB_PREFIX . 'event_sitemap WHERE event_calendardetail_id = ' . $detailId)->fetchColumn();
+                $this->rivalToken = bin2hex(random_bytes(8));
+                $dir = $this->imageDir();
+                foreach (glob($dir . sprintf('%06d-%s*', $detailId, $old)) ?: [] as $f) {
+                    rename($f, str_replace($old, $this->rivalToken, $f));
+                }
+                $this->pdo->exec('UPDATE ' . DB_PREFIX . "event_sitemap SET token = '" . $this->rivalToken . "' WHERE event_calendardetail_id = " . $detailId);
+
+                return parent::writeMapRow($detailId, $ext, $token, $w, $h, $uid, $clearMarkers);
+            }
+        };
+        $b = $racing->SetImage($this->req($this->owner, EventSiteMapImages::png(1600, 900)));
+        $this->assertSame(0, $this->code($b), json_encode($b));
+        $row = $this->row();
+        $this->assertNotSame($t0, $row['token']);
+        $this->assertNotSame($racing->rivalToken, $row['token']);
+        foreach ($this->files() as $f) {
+            $this->assertStringContainsString($row['token'], basename($f), 'orphan ' . $f);
+        }
+        $this->assertNotSame([], $this->files());
     }
 
     public function testFailedReplaceKeepsOldMapAndNoStrayFiles(): void
@@ -279,10 +352,7 @@ final class EventSiteMapTest extends TestCase
         $this->assertSame($oldRow, $this->row());
         $this->assertSame($oldFiles, $this->files());
 
-        $r = $failing->SetImage($this->req($this->owner, EventSiteMapImages::png(500, 400)));
-        $this->assertSame(ServiceErrorIds::ProcessingError, $r['Status']);
-        $this->assertSame($oldFiles, $this->files());
-
+        // SetImage reads the current token inside its write transaction (writeMapRow), not through readRow.
         [$src] = $this->sourceWithMap();
         $this->assertFalse($failing->copyToOccurrence($src['detail_id'], 999999999, $this->owner['mundane_id']));
     }

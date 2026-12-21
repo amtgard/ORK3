@@ -330,7 +330,7 @@ git commit -m "Event site map: tables, config folders, shared place-key fixture"
 ```php
 public const MAX_POIS = 150; public const LABEL_MAX = 60; public const ALIAS_MAX = 40; public const ALIASES_MAX = 5;
 public const IMAGE_MAX_BYTES = 2097152; public const IMAGE_MAX_EDGE = 2400; public const IMAGE_SMALL_EDGE = 1200;
-public const IMAGE_MAX_PIXELS = 40000000; public const UPLOAD_BUDGET_BYTES = 921600;
+public const IMAGE_MAX_PIXELS = 24000000; public const UPLOAD_BUDGET_BYTES = 921600;
 public static function placeKey(string $text): string
 public static function markerCatalogue(): array            // ['groups' => [...], 'colors' => [...]] (client key names, lower-case)
 public static function iconFor(string $key): array         // a catalogue icon entry; unknown key -> the 'shape-pin' entry
@@ -561,7 +561,7 @@ private function fileName(int $detailId, string $token, string $ext, bool $small
 - no bytes → `'No image was sent.'`
 - over 2 MB → `'That image is too large (max 2 MB).'`
 - not JPEG or PNG → `'Only JPEG and PNG images are supported.'`
-- over 40 MP → `'That image has too many pixels (max 40 megapixels).'`
+- over 24 MP, or more than the memory limit allows → `'That image has too many pixels (max 24 megapixels).'`
 - GD failure → `'That image could not be read.'`
 
 Decode the base64 into a `tempnam(sys_get_temp_dir(), 'esm')` file and unlink it in a `finally`. The token is `bin2hex(random_bytes(8))`. PNG masters keep alpha (`imagealphablending(false)`, `imagesavealpha(true)`, `imagepng(..., 6)`); JPEG uses `imagejpeg(..., 88)`; the `-s` rendition uses PNG 6 or JPEG 82. Apply `exifOps(exif_read_data(...)['Orientation'] ?? 1)` for JPEGs only (`@exif_read_data`). The `Markers` value must be `'keep'` or `'clear'` (default `'keep'`). After a successful commit, unlink the old token's files. On a failed `writeMapRow`, roll back, unlink the new files and return `ProcessingError('The site map could not be saved.')`.

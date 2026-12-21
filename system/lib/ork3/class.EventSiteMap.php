@@ -16,7 +16,7 @@ class EventSiteMap extends Ork3
     public const IMAGE_MAX_BYTES = 2097152;
     public const IMAGE_MAX_EDGE = 2400;
     public const IMAGE_SMALL_EDGE = 1200;
-    public const IMAGE_MAX_PIXELS = 40000000;
+    public const IMAGE_MAX_PIXELS = 24000000;
     public const UPLOAD_BUDGET_BYTES = 921600;
     /** Most past maps offered to "Use a past event's map" (applied after the map filter). */
     protected const COPY_SOURCES_LIMIT = 50;
@@ -424,8 +424,9 @@ class EventSiteMap extends Ork3
             if ($size === false || (int) $size[0] < 1 || (int) $size[1] < 1) {
                 return InvalidParameter('That image could not be read.');
             }
-            if ((int) $size[0] * (int) $size[1] > self::IMAGE_MAX_PIXELS) {
-                return InvalidParameter('That image has too many pixels (max 40 megapixels).');
+            if ((int) $size[0] * (int) $size[1] > self::IMAGE_MAX_PIXELS
+                || !self::decodeFitsInMemory((int) $size[0], (int) $size[1], self::memoryLimitBytes((string) ini_get('memory_limit')), memory_get_usage())) {
+                return InvalidParameter('That image has too many pixels (max 24 megapixels).');
             }
 
             // 4. Decode; undo a JPEG's EXIF orientation.
@@ -461,11 +462,6 @@ class EventSiteMap extends Ork3
             $h = imagesy($im);
 
             // 6. New files under a new token; the previous map stays untouched until the commit.
-            try {
-                $old = $this->readRow($detailId);
-            } catch (RuntimeException $e) {
-                return ProcessingError(self::SAVE_FAULT);
-            }
             $dir = $this->imageDir();
             if (!is_dir($dir) && !@mkdir($dir, 0775, true) && !is_dir($dir)) {
                 error_log('EventSiteMap::SetImage could not create ' . $dir);
@@ -502,9 +498,10 @@ class EventSiteMap extends Ork3
             }
             $written = [];
 
-            // 8. After the commit, the previous token's files.
-            if ($old !== null && $old['token'] !== $token) {
-                $this->unlinkToken($detailId, $old['token']);
+            // 8. After the commit, the files of the token the row held inside the write transaction
+            //    (read FOR UPDATE, so two racing replaces each remove the other's token, never leaving an orphan).
+            if ($this->replacedToken !== null && $this->replacedToken !== $token) {
+                $this->unlinkToken($detailId, $this->replacedToken);
             }
 
             return ['Status' => Success(), 'SiteMap' => $this->forOccurrence($detailId)];
@@ -1192,10 +1189,24 @@ class EventSiteMap extends Ork3
         return [null, $uid, $eventId, $detailId];
     }
 
+    /** The token the row held when the last writeMapRow replaced it (read under lock); null when there was no row. */
+    protected ?string $replacedToken = null;
+
     /** Insert or update the map row (and clear markers) in one transaction. Test seam. */
     protected function writeMapRow(int $detailId, string $ext, string $token, int $w, int $h, int $uid, bool $clearMarkers): bool
     {
+        $this->replacedToken = null;
         $this->beginTrans();
+        $this->db->Clear();
+        $cur = $this->db->DataSet(
+            'SELECT token FROM ' . DB_PREFIX . 'event_sitemap WHERE event_calendardetail_id = ' . $detailId . ' FOR UPDATE'
+        );
+        if (!$cur || (isset($cur->__ERROR[0][1]) && $cur->__ERROR[0][1] !== '00000')) {
+            $this->db->RollbackTrans();
+
+            return false;
+        }
+        $held = $cur->Next() ? (string) $cur->token : null;
         $this->db->Clear();
         $this->db->ext = $ext;
         $this->db->token = $token;
@@ -1218,7 +1229,42 @@ class EventSiteMap extends Ork3
             return false;
         }
 
-        return (bool) $this->db->CommitTrans();
+        if (!$this->db->CommitTrans()) {
+            return false;
+        }
+        $this->replacedToken = $held;
+
+        return true;
+    }
+
+    /** memory_limit text ('256M', '1G', '512K', '-1', plain bytes) as bytes; -1 for unlimited or unreadable. */
+    public static function memoryLimitBytes(string $limit): int
+    {
+        $limit = trim($limit);
+        if (!preg_match('/^([0-9]+)\s*([kmg]?)b?$/i', $limit, $m)) {
+            return -1;
+        }
+        $n = (int) $m[1];
+        if ($n === 0 && $limit !== '' && $m[1] === '0') {
+            return -1; // 0 is not a real limit
+        }
+        $mult = ['' => 1, 'k' => 1024, 'm' => 1048576, 'g' => 1073741824][strtolower($m[2])];
+
+        return $n * $mult;
+    }
+
+    /**
+     * Whether decoding a $w x $h image fits: GD truecolor is 4 bytes a pixel and the decode, the
+     * EXIF rotate copy and the scaled copy can all be alive at once (3 x), plus a small constant.
+     * $limit is memoryLimitBytes() (-1 = unlimited, always fits).
+     */
+    public static function decodeFitsInMemory(int $w, int $h, int $limit, int $used): bool
+    {
+        if ($limit < 0) {
+            return true;
+        }
+
+        return $w * $h * 4 * 3 + 8388608 <= $limit - $used;
     }
 
     protected function imageDir(): string

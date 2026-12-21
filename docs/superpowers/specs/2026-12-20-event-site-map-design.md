@@ -1071,7 +1071,7 @@ same protection survey images have.
 
 | Case | What happens |
 |---|---|
-| A 12 MB, 48-megapixel phone photo | Shrunk in the browser to 2400 px and under 900 KB before sending. Sent straight to the service, it is refused at 2 MB or 40 megapixels before GD decodes it. |
+| A 12 MB, 48-megapixel phone photo | Shrunk in the browser to 2400 px and under 900 KB before sending. Sent straight to the service, it is refused at 2 MB or 24 megapixels (or more than the memory limit allows) before GD decodes it. |
 | The 1 MB nginx limit | The browser's 900 KB budget stays under it. Should a request still be refused (413, not JSON), the editor says "That picture is too large to upload." instead of failing silently. |
 | A sideways phone photo | The browser step applies the rotation; the server applies it too for files that skipped the browser. |
 | SVG or PDF | Refused, with the message in 6.5. SVG can carry script, and nothing on the server rasterises PDF. |
