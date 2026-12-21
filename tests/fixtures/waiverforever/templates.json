@@ -1,0 +1,23 @@
+{
+  "_source": "docs.txt (WaiverForever API docs, fetched 2026-12-21) lines 852-866; second (disabled) template added by us",
+  "result": true,
+  "msg": "success",
+  "data": [
+    {
+      "title": "Demo Wavier",
+      "id": "oBrbmWnp7X1446531274",
+      "disabled": false,
+      "created_at": 1446531274,
+      "updated_at": 1493594388,
+      "tags": []
+    },
+    {
+      "title": "Retired Waiver",
+      "id": "kQ9sTnLp3Z1500000000",
+      "disabled": true,
+      "created_at": 1500000000,
+      "updated_at": 1500000100,
+      "tags": []
+    }
+  ]
+}

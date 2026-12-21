@@ -57,7 +57,7 @@ Today ORK records a waiver as one bit, `ork_mundane.waivered`, optionally with a
 | D28 | Signer name | Stored in `ork_waiver.signer_name` (the name typed on the waiver), **shown to officers only** (`officerView`), never in `statusFor`, the player card, logs or audit rows. **Pending owner confirmation.** | — |
 | D29 | Expiry without a cron job | **Adopted (owner suggestion, 2026-12-21).** `ork_mundane.waiver_expires DATE NULL` beside `waivered`. A player is waivered when `waivered = 1 AND (waiver_expires IS NULL OR waiver_expires >= today)`. The waiver is valid **through** its date, so the test is `>= today` (PHP `date('Y-m-d')`), not `> now`. Every reader goes through `Waiver::activeSql/inactiveSql/activeExpr/isActive` (§17). | — |
 | D30 | Is a nightly job needed for expiry? Which warnings show? | **No job (owner, 2026-12-21).** Warnings are computed at read time and shown on MyAmtgard alerts and profile badges for exactly three states: (1) a waiver **expiring within 15 days**, (2) a waiver whose **expiration has passed**, (3) **no waiver on file**. The window is the fixed constant `WaiverNotice::WARN_DAYS = 15`; the kingdom `warn_days` setting (default 30) is retired: the admin field is removed, the DB column stays and is ignored. There are **no expiring/expired bell notifications** and no expiry duties in any script; `Waiver::sweepExpiry` and the sweep's flag/label/bell work are removed. `bin/waiver-sweep.php`, if kept, is only an **optional, manually run provider reconciliation** (missed webhooks, provider revocations), alongside the officer **Sync now** buttons and the existing `checkPending` on `Waiver/done`. Supersedes the scheduling in §11 and the stage bells in §7. | — |
-| D31 | Writing the ORK player id back to WaiverForever | An opt-in setting, `write_ork_note` (default **off**). When on, after ORK accepts a WaiverForever waiver it appends `ORK player #<mundane_id>` to that waiver's note (`POST waiver/{id}/note`, WF L2330), keeping any existing note text. It is best-effort and never blocks the ingest. **Pending owner confirmation.** | Yes |
+| D31 | Writing the ORK player id back to WaiverForever | **Dropped (owner, 2026-12-21).** The ORK id is never sent to WaiverForever. The owner needs only the round trip: player X taps Sign in ORK, signs at the provider, and ORK then confirms player X is signed. `tracking_id → intent → player` provides it (§16). | Yes |
 | D32 | Persona round-trip | **Owner, 2026-12-21: required for both providers.** SmartWaiver carries `externalId = ork_<mundane_id>_<nonce>` out and back (verified, §16.1). WaiverForever's API has no field that can carry an ORK id on a signing link, so ORK carries the id itself: `tracking_id → ork_waiver_intent → mundane_id` (§16.2). Either way, ORK accepts a provider waiver only when it carries a reference ORK minted or stored for an intent, and records who, when, which template and version, which signer name and which channel. | — |
 | D33 | New raw readers of `waivered` | Forbidden outside an allow-list; `tests/Unit/WaiverRawFlagGuardTest.php` fails the build when one appears (§17.5). | — |
 | D34 | Readers outside this codebase (exports, BI, ad-hoc SQL) | They read the raw bit and may see an expired waiver as valid until something recomputes that player (profile view, any waiver write). No job tidies it (D30); such readers must apply the same predicate (`waivered = 1 AND (waiver_expires IS NULL OR waiver_expires >= CURRENT_DATE)`). **Pending owner confirmation** (ideation open question 7: does anything outside the codebase read the column?). | — |
@@ -297,7 +297,7 @@ interface WaiverProvider
 
 Adding WaiverForever, WaiverSign or the JotForm API later means one class plus a registry line.
 
-> **Round 2 changes this interface** (§15.3): `disclosure()` is added, `beginSigning` may return a `ProviderReference`, `parseWebhook` receives headers and secrets and returns `{Id, Verified, Waiver}`, and `SignedWaiver` gains `state` and `templateVersion`. Two optional interfaces, `WaiverWebhookInstaller` and `WaiverAnnotator`, sit beside it.
+> **Round 2 changes this interface** (§15.3): `disclosure()` is added, `beginSigning` may return a `ProviderReference`, `parseWebhook` receives headers and secrets and returns `{Id, Verified, Waiver}`, and `SignedWaiver` gains `state` and `templateVersion`. One optional interface, `WaiverWebhookInstaller`, sits beside it (`WaiverAnnotator` was dropped with D31).
 
 ### 4. SmartWaiver adapter
 
@@ -537,7 +537,7 @@ The MyAmtgard alert is computed at read time, so a missed run leaves only the le
 - **Tokens:** HMAC, short TTL, ids only, kingdom re-checked. Moved into the session before render, `no-store`, `no-referrer`.
 - **Open redirect:** `Waiver/sign` redirects only to a provider URL that passes the host check (SmartWaiver) or the stored link template (written by a kingdom EDIT officer).
 - **Outbound:** an `https` host allow-list for `api_base_url`, curl timeouts, and failures degrade to a friendly message.
-- **PII:** ORK stores the waiver id, dates, the template id and version, and (round 2, D28) the signer name typed on the waiver; never PDFs, DOB, signatures, photos, IPs or the other filled fields. The minor flag and guardian name are always 0/NULL (D5). SmartWaiver prefill sends the legal name (and the email only when enabled) to the kingdom's own SmartWaiver account; WaiverForever receives nothing about the player (D23) unless `write_ork_note` is on (D31). The interstitial says which.
+- **PII:** ORK stores the waiver id, dates, the template id and version, and (round 2, D28) the signer name typed on the waiver; never PDFs, DOB, signatures, photos, IPs or the other filled fields. The minor flag and guardian name are always 0/NULL (D5). SmartWaiver prefill sends the legal name (and the email only when enabled) to the kingdom's own SmartWaiver account; WaiverForever receives nothing about the player (D23). The interstitial says which.
 - **Webhook signatures (round 2):** WaiverForever deliveries are checked against `webhook_secret` when one is stored (§15.5); a failed check costs no API call.
 - **Visibility:** the player sees their own status. Officers with edit authority see the queue, the roster and the console link. Everyone else sees only the existing badge.
 - **Never exposed:** `Waiver` is never added to `orkservice/Json/index.php`.
@@ -627,7 +627,7 @@ Mode id `waiverforever`, label `WaiverForever`. Files, all in `system/lib/ork3/w
 
 - `WaiverForeverClient.php`: `WaiverForeverException` (`httpStatus`, `retryAfter`, same shape as `SmartWaiverException`) and `WaiverForeverClient`, a thin REST client over `WaiverHttpTransport`.
 - `WaiverForeverSignature.php`: the pure webhook signature check (§15.5), isolated so it can be corrected after the first real delivery.
-- `WaiverForeverProvider.php`: implements `WaiverProvider`, `WaiverWebhookInstaller` and `WaiverAnnotator`.
+- `WaiverForeverProvider.php`: implements `WaiverProvider` and `WaiverWebhookInstaller`.
 
 The client sends `X-API-Key: <key>`, `Accept: application/json` and, on POST, `Content-Type: application/json`. It unwraps `{result,msg,data}`; `result === false` or a non-2xx status throws `WaiverForeverException` with a message that never contains the key. The waiver endpoints also accept a bare Waiver object (the docs' examples and schema disagree, §Round 2 facts). It keeps a local window of 270 requests per 60 s per key (the documented limit is 300, WF L164) and refuses locally with a 429-style exception, as `SmartWaiverClient` does. Base URL `https://api.waiverforever.com`; `api_base_url` must be `https`, host `waiverforever.com` or `*.waiverforever.com`, with no path, query, port or user info (SSRF guard). Ids (template, waiver, tracking) must match `/^[A-Za-z0-9]{1,64}$/`; subscription ids `/^[A-Za-z0-9_-]{1,64}$/`.
 
@@ -639,7 +639,6 @@ The client sends `X-API-Key: <key>`, `Accept: application/json` and, on POST, `C
 | `template_id` | text | yes | — | Filled by Test connection; `[A-Za-z0-9]{1,64}` |
 | `api_base_url` | url | no | `https://api.waiverforever.com` | Host guard as above |
 | `webhook_secret` | secret | no | — | D25: the dashboard `app_secret`. Optional. |
-| `write_ork_note` | bool | no | false | D31 |
 
 #### 15.3 Interface changes (both providers)
 
@@ -649,7 +648,7 @@ The client sends `X-API-Key: <key>`, `Accept: application/json` and, on POST, `C
 | `beginSigning` returns `ProviderReference: ?string` | WaiverForever mints the key (`tracking_id`). ORK stores it in `ork_waiver_intent.provider_ref`. Link and SmartWaiver return null. |
 | `parseWebhook(string $rawBody, array $post, array $headers, array $secrets): ?array{Id:string, Verified:?bool, Waiver:?SignedWaiver}` | `Verified` is null for a provider with no signature (SmartWaiver), true/false otherwise. `Waiver` is the body's own waiver, set only when `Verified === true`. |
 | `SignedWaiver::$state` (`accepted` \| `pending` \| `revoked`, default `accepted`) and `SignedWaiver::$templateVersion` (?string, default null), appended after `signerName` | D26, §16 |
-| New optional interfaces in `waiver/WaiverProviderExtras.php`: `WaiverWebhookInstaller` (`webhookEvents`, `listWebhooks`, `subscribeWebhook`, `unsubscribeWebhook`) and `WaiverAnnotator` (`annotateWaiver`) | Only WaiverForever implements them; `Waiver` checks `instanceof`. |
+| New optional interfaces in `waiver/WaiverProviderExtras.php`: `WaiverWebhookInstaller` (`webhookEvents`, `listWebhooks`, `subscribeWebhook`, `unsubscribeWebhook`) | Only WaiverForever implements it (`WaiverAnnotator` dropped with D31); `Waiver` checks `instanceof`. |
 | `WaiverProviders::PULL_MODES = ['smartwaiver','waiverforever']`, `PROVIDER_MODES = ['link','smartwaiver','waiverforever']` | Every hardcoded `'smartwaiver'` in `class.Waiver.php` becomes `in_array($mode, WaiverProviders::PULL_MODES)` or `$provider->supportsPull()`. |
 
 `getConfig`'s `Ready` becomes generic: a provider exists, the SecretBox key is configured when the provider has secret fields, and `validateSettings()` returns no errors.
@@ -710,7 +709,7 @@ The ORK id travels in the clear and is bound by a secret 64-bit nonce, so editin
 
 #### 16.2 WaiverForever
 
-`requestWaiver` returns a `tracking_id` that the signed waiver carries back (WF L1862), with a dedicated lookup (WF L2193). ORK stores `ork_waiver_intent.provider_ref = tracking_id` and resolves `tracking_id → intent → mundane_id`. The ORK id never has to leave ORK; the key is server-minted by WaiverForever and unguessable. The API offers no way to put an ORK id on a signing link (`requestWaiver` takes only `ttl` and `pending_enabled`; prefill returns no tracking id; group emails need the player's email), so this mapping is the round-trip. With `write_ork_note` on (D31), ORK also writes `ORK player #<mundane_id>` into the waiver's note after accepting it, so officers in WaiverForever see who it is.
+`requestWaiver` returns a `tracking_id` that the signed waiver carries back (WF L1862), with a dedicated lookup (WF L2193). ORK stores `ork_waiver_intent.provider_ref = tracking_id` and resolves `tracking_id → intent → mundane_id`. The ORK id never has to leave ORK; the key is server-minted by WaiverForever and unguessable. The API offers no way to put an ORK id on a signing link (`requestWaiver` takes only `ttl` and `pending_enabled`; prefill returns no tracking id; group emails need the player's email), so this mapping is the round-trip.
 
 #### 16.3 Matching (shared)
 

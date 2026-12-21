@@ -1,0 +1,10 @@
+{
+  "_source": "docs.txt (WaiverForever API docs, fetched 2026-12-21) lines 646-656 (as documented: no secret_key); placeholder id/event/template_id replaced with realistic values",
+  "result": true,
+  "msg": "success",
+  "data": {
+    "id": "sub_new_1",
+    "event": "new_waiver_submitted",
+    "template_id": "oBrbmWnp7X1446531274"
+  }
+}

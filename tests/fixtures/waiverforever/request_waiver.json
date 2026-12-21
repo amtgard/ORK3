@@ -1,0 +1,12 @@
+{
+  "_source": "docs.txt (WaiverForever API docs, fetched 2026-12-21) lines 990-1001; docs give placeholders for tracking_id and request_waiver_url; the URL shape https://app.waiverforever.com/pending/<tracking_id> comes from the group-email example at docs.txt line 4446",
+  "result": true,
+  "msg": "success",
+  "data": {
+    "tracking_id": "D6RkEV1yUK1512568456",
+    "request_waiver_url": "https://app.waiverforever.com/pending/D6RkEV1yUK1512568456",
+    "ttl": 86400,
+    "pending_enabled": false,
+    "pending_available": true
+  }
+}
