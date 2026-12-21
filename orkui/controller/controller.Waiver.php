@@ -187,9 +187,9 @@ class Controller_Waiver extends Controller
     {
         try {
             if (preg_match('#^([a-z_]+)/(\d+)/([A-Za-z0-9._-]+)$#', trim((string)($p ?? '')), $m)) {
-                $raw = (string)file_get_contents('php://input', false, null, 0, 65536);
+                $raw = (string)file_get_contents('php://input', false, null, 0, 1048576);
                 $post = is_array($_POST) ? $_POST : [];
-                $this->Waiver->handle_webhook($m[1], (int)$m[2], $m[3], $raw, $post);
+                $this->Waiver->handle_webhook($m[1], (int)$m[2], $m[3], $raw, $post, $this->requestHeaders());
             }
         } catch (Throwable $e) {
             // The provider must never see an error, and nothing here is worth leaking.
@@ -201,6 +201,28 @@ class Controller_Waiver extends Controller
         header('Content-Type: text/plain');
         echo 'ok';
         exit;
+    }
+
+    /**
+     * Request headers as a lowercase, dash-separated map (HTTP_X_FOO_BAR => x-foo-bar),
+     * plus content-type / content-length. Providers verify signatures from these.
+     *
+     * @return array<string,string>
+     */
+    private function requestHeaders(): array
+    {
+        $headers = [];
+        foreach ($_SERVER as $k => $v) {
+            if (!is_string($v)) {
+                continue;
+            }
+            if (strncmp($k, 'HTTP_', 5) === 0) {
+                $headers[strtolower(str_replace('_', '-', substr($k, 5)))] = $v;
+            } elseif ($k === 'CONTENT_TYPE' || $k === 'CONTENT_LENGTH') {
+                $headers[strtolower(str_replace('_', '-', $k))] = $v;
+            }
+        }
+        return $headers;
     }
 
     /**

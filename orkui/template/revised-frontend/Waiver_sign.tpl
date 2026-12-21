@@ -153,7 +153,13 @@ html[data-theme="dark"] .wvs-bad i { color: #fc8181; }
 		<?php endif; ?>
 		<?php if ($_confirm !== 'link'): ?>
 		<p class="wvs-privacy">
+			<?php if (!empty($Sign['SendsName'])): ?>
 			Your legal name will be sent to <?= $_h($_kingdom) ?>'s waiver provider (<?= $_h($Sign['ProviderLabel'] ?? '') ?>)<?= !empty($Sign['SendsEmail']) ? ' and your email' : '' ?>.
+			<?php elseif (!empty($Sign['SendsEmail'])): ?>
+			Your email will be sent to <?= $_h($_kingdom) ?>'s waiver provider (<?= $_h($Sign['ProviderLabel'] ?? '') ?>). Type your own name on the form.
+			<?php else: ?>
+			Your kingdom's waiver opens on <?= $_h($Sign['ProviderLabel'] ?? '') ?>. Type your own name on the form; ORK sends only a one-time link.
+			<?php endif; ?>
 		</p>
 		<?php endif; ?>
 		<a class="wvs-btn wvs-btn-alt" id="wvs-open" href="<?= $_h($Sign['Url'] ?? '') ?>" target="_blank" rel="noopener noreferrer"><i class="fas fa-external-link-alt" style="margin-right:6px"></i><?= $_confirm === 'link' ? 'Open the form' : 'Open waiver' ?></a>

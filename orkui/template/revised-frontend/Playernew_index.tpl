@@ -137,7 +137,8 @@
 		if ($_wvStatus === null) return '';
 		$st = (string)$_wvStatus['State'];
 		$stLabel = ['active' => 'Valid', 'expired' => 'Expired', 'none' => 'No waiver on file'][$st] ?? 'No waiver on file';
-		$srcMap = ['legacy' => 'On file', 'manual' => 'Recorded by an officer', 'link' => 'Online form', 'smartwaiver' => 'SmartWaiver'];
+		$srcMap = ['legacy' => 'On file', 'manual' => 'Recorded by an officer', 'link' => 'Online form', 'smartwaiver' => 'SmartWaiver', 'waiverforever' => 'WaiverForever'];
+		$viaMap = ['webhook' => 'Provider notification', 'poll' => 'Player check', 'sweep' => 'Reconciliation', 'sync' => 'Officer sync'];
 		$fmt = function ($d) { return ($d && strtotime($d)) ? date('M j, Y', strtotime($d)) : ''; };
 		ob_start(); ?>
 		<div class="pn-card pn-wv-card">
@@ -161,13 +162,23 @@
 					<?php if (!empty($_wvStatus['CanSign'])): ?><button type="button" class="pn-btn pn-btn-ghost pn-wv-qr-btn"><i class="fas fa-qrcode"></i> Show waiver QR</button><?php endif; ?>
 					<?php if (!empty($_wvOfficer['ConsoleUrl'])): ?><a class="pn-btn pn-btn-ghost" href="<?= htmlspecialchars($_wvOfficer['ConsoleUrl']) ?>" target="_blank" rel="noopener noreferrer"><i class="fas fa-external-link-alt"></i> Open in <?= htmlspecialchars($_wvStatus['ProviderLabel'] ?: 'provider') ?></a><?php endif; ?>
 				</div>
+				<?php if (in_array((string)($_wvStatus['Mode'] ?? ''), ['smartwaiver', 'waiverforever'], true)): ?>
+				<div class="pn-wv-actions"><button type="button" class="pn-btn pn-btn-ghost pn-wv-sync-btn"><i class="fas fa-sync-alt"></i> Sync now</button></div>
+				<?php endif; ?>
+				<dl class="pn-wv-dl pn-wv-officer-dl">
+					<?php if (!empty($_wvOfficer['SignerName'])): ?><dt>Signed by</dt><dd><?= htmlspecialchars($_wvOfficer['SignerName']) ?></dd><?php endif; ?>
+					<?php if (!empty($_wvOfficer['TemplateId'])): ?><dt>Template</dt><dd><?= htmlspecialchars($_wvOfficer['TemplateId']) ?><?= !empty($_wvOfficer['TemplateVersion']) ? ' (version ' . htmlspecialchars($_wvOfficer['TemplateVersion']) . ')' : '' ?></dd><?php endif; ?>
+					<?php if (!empty($_wvOfficer['IngestVia'])): ?><dt>Received via</dt><dd><?= htmlspecialchars($viaMap[$_wvOfficer['IngestVia']] ?? (string)$_wvOfficer['IngestVia']) ?></dd><?php endif; ?>
+					<?php if (($_wvOfficer['ProviderStatus'] ?? '') === 'missing'): ?><dt>Provider status</dt><dd>Not found at the provider at last check<?= $fmt($_wvOfficer['ProviderCheckedAt'] ?? null) ? ' (' . htmlspecialchars($fmt($_wvOfficer['ProviderCheckedAt'])) . ')' : '' ?></dd><?php endif; ?>
+				</dl>
 				<div class="pn-wv-error" role="alert" style="display:none"></div>
+				<div class="pn-wv-sync-result" role="status" style="display:none"></div>
 				<?php if (!empty($_wvOfficer['History'])): ?>
 				<details class="pn-wv-history">
 					<summary>History</summary>
 					<ul>
 					<?php foreach ($_wvOfficer['History'] as $h): ?>
-						<li><?= htmlspecialchars(ucfirst((string)$h['Status'])) ?> &middot; <?= htmlspecialchars($srcMap[$h['Source']] ?? (string)$h['Source']) ?> &middot; <?= htmlspecialchars($fmt($h['SignedAt'] ?: $h['CreatedAt'])) ?><?= !empty($h['ExpiresOn']) ? ' &rarr; ' . htmlspecialchars($fmt($h['ExpiresOn'])) : '' ?></li>
+						<li><?= htmlspecialchars(ucfirst((string)$h['Status'])) ?> &middot; <?= htmlspecialchars($srcMap[$h['Source']] ?? (string)$h['Source']) ?> &middot; <?= htmlspecialchars($fmt($h['SignedAt'] ?: $h['CreatedAt'])) ?><?= !empty($h['ExpiresOn']) ? ' &rarr; ' . htmlspecialchars($fmt($h['ExpiresOn'])) : '' ?><?= !empty($h['ProviderWaiverId']) ? ' &middot; ' . htmlspecialchars($h['ProviderWaiverId']) : '' ?><?= !empty($h['SignerName']) ? ' &middot; ' . htmlspecialchars($h['SignerName']) : '' ?><?= !empty($h['ProviderStatus']) ? ' &middot; ' . htmlspecialchars($h['ProviderStatus']) : '' ?><?= !empty($h['StatusReason']) ? ' &middot; ' . htmlspecialchars($h['StatusReason']) : '' ?></li>
 					<?php endforeach; ?>
 					</ul>
 				</details>
@@ -1366,7 +1377,13 @@ html[data-theme="dark"] .pna-notif-clearall { color: #718096; }
 					<span class="pn-badge pn-badge-red"><i class="fas fa-ban"></i> Suspended</span>
 				<?php endif; ?>
 				<?php $_wvBadgeState = is_array($WaiverStatus ?? null) ? (string)($WaiverStatus['State'] ?? '') : ''; ?>
-				<?php if ($Player['Waivered'] == 1): ?>
+				<?php
+					$_wvExp = (is_array($WaiverStatus ?? null) && !empty($WaiverStatus['ExpiresOn'])) ? strtotime((string)$WaiverStatus['ExpiresOn']) : false;
+					$_wvSoon = ($Player['Waivered'] == 1 && $_wvExp !== false && $_wvExp <= strtotime('+' . WaiverNotice::WARN_DAYS . ' days', strtotime(date('Y-m-d'))));
+				?>
+				<?php if ($Player['Waivered'] == 1 && $_wvSoon): ?>
+					<span class="pn-badge pn-badge-yellow"><i class="fas fa-hourglass-half"></i> Waiver expires <?= htmlspecialchars(date('M j', $_wvExp)) ?></span>
+				<?php elseif ($Player['Waivered'] == 1): ?>
 					<?php $_wvBadgeTip = ($_wvBadgeState !== '') ? (!empty($WaiverStatus['ExpiresOn']) ? 'Valid until ' . date('M j, Y', strtotime($WaiverStatus['ExpiresOn'])) : 'Does not expire') : ''; ?>
 					<span class="pn-badge pn-badge-blue"<?= $_wvBadgeTip !== '' ? ' data-tip="' . htmlspecialchars($_wvBadgeTip) . '"' : '' ?>><i class="fas fa-file-signature"></i> Waivered</span>
 				<?php elseif ($_wvBadgeState === 'expired'): ?>
@@ -4929,6 +4946,10 @@ var PnBannerConfig = {
 <script>window.PnWaiver = <?= json_encode([
 	'mid'        => (int)$Player['MundaneId'],
 	'qrUrl'      => UIR . 'QR/waiver/player/' . (int)$Player['MundaneId'],
+	'syncUrl'    => !empty($WaiverOfficer) ? UIR . 'WaiverAjax/player/' . (int)$Player['MundaneId'] . '/sync' : '',
+	'checkUrl'   => !empty($isOwnProfile) ? UIR . 'Waiver/check' : '',
+	'openIntent' => (!empty($isOwnProfile) && !empty($WaiverStatus['OpenIntent'])),
+	'state'      => (string)($WaiverStatus['State'] ?? 'none'),
 ], JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_SLASHES) ?>;</script>
 <script src="<?= HTTP_TEMPLATE ?>revised-frontend/script/waiver-profile.js?v=<?= filemtime(__DIR__ . '/script/waiver-profile.js') ?>"></script>
 <?php endif; ?>
@@ -7928,6 +7949,7 @@ function pnOpenTestChooser() {
 .pn-wv-dl{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;margin:0 0 8px;font-size:12.5px}
 .pn-wv-dl dt{color:var(--ork-text-hint,#718096)}.pn-wv-dl dd{margin:0}
 .pn-wv-actions{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 0}
+.pn-wv-sync-result{margin-top:8px;font-size:12.5px;white-space:pre-line}
 .pn-wv-error{margin-top:8px;color:#c53030;font-size:12.5px}
 .pn-wv-history{margin-top:10px;font-size:12px}.pn-wv-history ul{margin:6px 0 0;padding-left:18px}
 html[data-theme="dark"] .pn-wv-active{color:#9ae6b4}html[data-theme="dark"] .pn-wv-expired{color:#feb2b2}html[data-theme="dark"] .pn-wv-error{color:#feb2b2}

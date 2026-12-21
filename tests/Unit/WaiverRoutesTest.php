@@ -51,6 +51,31 @@ final class WaiverRoutesTest extends TestCase
         $this->assertStringContainsString("echo 'ok'", $body);
     }
 
+    public function testWebhookPassesHeadersAndReadsOneMebibyte(): void
+    {
+        $src = (string)file_get_contents(DIR_UI . 'controller/controller.Waiver.php');
+        $body = $this->methodSource($src, 'webhook');
+        $this->assertStringContainsString('1048576', $body);
+        $this->assertSame(1, preg_match('/handle_webhook\(\$m\[1\], \(int\)\$m\[2\], \$m\[3\], \$raw, \$post, \$this->requestHeaders\(\)\)/', $body));
+        $hdr = $this->methodSource($src, 'requestHeaders');
+        $this->assertStringContainsString('strtolower', $hdr);
+        $this->assertStringContainsString('CONTENT_TYPE', $hdr);
+    }
+
+    public function testSignerNameOnlyInOfficerBranchOfCard(): void
+    {
+        $tpl = (string)file_get_contents(DIR_TEMPLATE . 'revised-frontend/Playernew_index.tpl');
+        $start = strpos($tpl, '$_pnWaiverCard = function');
+        $end = strpos($tpl, "return ob_get_clean();", $start);
+        $card = substr($tpl, $start, $end - $start);
+        $officer = strpos($card, 'if ($asOfficer && $_wvOfficer)');
+        $this->assertNotFalse($officer);
+        $this->assertStringNotContainsString('SignerName', substr($card, 0, $officer));
+        $sign = (string)file_get_contents(DIR_TEMPLATE . 'revised-frontend/Waiver_sign.tpl');
+        $this->assertStringNotContainsString('SignerName', $sign);
+        $this->assertStringContainsString('SendsName', $sign);
+    }
+
     private function methodSource(string $src, string $name): string
     {
         $pos = strpos($src, 'function ' . $name . '(');

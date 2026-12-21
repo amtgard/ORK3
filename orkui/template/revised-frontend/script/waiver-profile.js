@@ -1,5 +1,5 @@
 /* Digital waivers on the player profile: waiver QR dialog.
- * Needs window.PnWaiver = {mid, qrUrl} (Playernew_index.tpl). Every server string is written as text, never as HTML. */
+ * Needs window.PnWaiver = {mid, qrUrl, syncUrl, checkUrl, openIntent, state} (Playernew_index.tpl). Every server string is written as text, never as HTML. */
 (function () {
 	'use strict';
 	var cfg = window.PnWaiver;
@@ -70,9 +70,39 @@
 		i.onload = function () { w.focus(); w.print(); };
 	}
 
+	/* ---- Officer: Sync now ---- */
+	function postJson(url) {
+		return fetch(url, { method: 'POST', credentials: 'same-origin', headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' } })
+			.then(function (r) { return r.json(); });
+	}
+	function syncNow(btn) {
+		if (!cfg.syncUrl || btn.disabled) return;
+		var err = document.querySelector('.pn-wv-error');
+		var out = document.querySelector('.pn-wv-sync-result');
+		function setErr(msg) { if (err) { err.textContent = msg || ''; err.style.display = msg ? '' : 'none'; } }
+		setErr('');
+		btn.disabled = true;
+		postJson(cfg.syncUrl).then(function (r) {
+			if (!r || r.status !== 0) { btn.disabled = false; setErr((r && r.error) || 'Sync failed. Please try again.'); return; }
+			var lines = (r.changes || []).map(function (c) { return String(c); });
+			if (!lines.length) lines = ['Already up to date.'];
+			if (out) { out.textContent = lines.join('\n'); out.style.display = ''; }
+			setTimeout(function () { window.location.reload(); }, 1800);
+		}).catch(function () { btn.disabled = false; setErr('Could not reach the server. Please try again.'); });
+	}
+
+	/* ---- Own profile: one check after a sign-in trip to the provider ---- */
+	if (cfg.checkUrl && cfg.openIntent && cfg.state !== 'active') {
+		postJson(cfg.checkUrl).then(function (r) {
+			if (r && r.status === 0 && r.ingested > 0) window.location.reload();
+		}).catch(function () { /* silent: the next page load checks again */ });
+	}
+
 	document.addEventListener('click', function (e) {
 		var t = e.target;
 		if (!t || !t.closest) return;
+		var sb = t.closest('.pn-wv-sync-btn');
+		if (sb) { e.preventDefault(); syncNow(sb); return; }
 		if (t.closest('.pn-wv-qr-btn')) { e.preventDefault(); openQr(); return; }
 		if (t.closest('#pn-wv-qr-close-btn, #pn-wv-qr-close')) { closeQr(); return; }
 		if (t.closest('#pn-wv-qr-print')) { printQr(); return; }
