@@ -314,7 +314,7 @@
         // The only browser-bound parts are those three; everything else (which type, which rounds, when to stop) is here.
         function prepareWith(file, deps, core) {
             function fail(m) { return { message: m }; }
-            function clean(e) { return e && typeof e.message === 'string' && (e.message === MSG_TYPE || e.message === MSG_BIG) ? e : fail(MSG_TYPE); }
+            function clean(e) { if (e && e.cancelled) return e; return e && typeof e.message === 'string' && (e.message === MSG_TYPE || e.message === MSG_BIG) ? e : fail(MSG_TYPE); }
             return Promise.resolve().then(function () { return deps.head(file); }).then(function (head) {
                 var type = sniffType(head);
                 if (!type) throw fail(MSG_TYPE);
@@ -322,6 +322,7 @@
                 return Promise.resolve(deps.decode(file)).then(function (src) {
                     function done(v) { try { if (src && src.release) src.release(); } catch (ex) { /* nothing to do */ } return v; }
                     function undone(e) { try { if (src && src.release) src.release(); } catch (ex) { /* nothing to do */ } throw e; }
+                    if (deps.cancelled && deps.cancelled()) return undone({ cancelled: true, message: '' });
                     var w = src && src.width, h = src && src.height;
                     if (!(w > 0 && h > 0)) return undone(fail(MSG_TYPE));
                     if (type === 'png' && file.size <= BUDGET && Math.max(w, h) <= MAX_EDGE) {
@@ -333,6 +334,7 @@
                     jpegPlan().forEach(function (s) { steps.push({ mime: 'image/jpeg', q: s.q, scale: s.scale, fill: true }); });
                     var i = 0;
                     function next() {
+                        if (deps.cancelled && deps.cancelled()) throw { cancelled: true, message: '' };
                         if (i >= steps.length) throw fail(MSG_BIG);
                         var st = steps[i++];
                         var tw = Math.max(1, Math.round(base.w * st.scale)), th = Math.max(1, Math.round(base.h * st.scale));
@@ -375,6 +377,14 @@
             return { text: 'The upload failed. Try again.', retry: true };
         }
 
+        // The Edit site map button: only for editors, only when there is a map to edit, never while editing.
+        function editButtonVisible(o) { return !!(o && o.canEdit && o.hasMap && !o.editing); }
+
+        // After a failure the page was re-read: did the picture change from what it was before the attempt?
+        function uploadLanded(beforeVersion, map) {
+            return !!map && String(map.version == null ? '' : map.version) !== String(beforeVersion == null ? '' : beforeVersion);
+        }
+
         // Tab order inside the replace dialog: index of the next control (wraps both ways).
         function trapIndex(cur, count, backwards) {
             if (count <= 0) return -1;
@@ -389,7 +399,7 @@
             BUDGET: BUDGET, MAX_EDGE: MAX_EDGE, MSG_TYPE: MSG_TYPE, MSG_BIG: MSG_BIG,
             sniffType: sniffType, pngHasAlpha: pngHasAlpha, jpegPlan: jpegPlan, prepareWith: prepareWith,
             replacePlan: replacePlan, replaceMessage: replaceMessage, replaceDetail: replaceDetail, removeMessage: removeMessage,
-            uploadFailure: uploadFailure, trapIndex: trapIndex
+            uploadFailure: uploadFailure, trapIndex: trapIndex, editButtonVisible: editButtonVisible, uploadLanded: uploadLanded
         };
     })();
 
@@ -1502,7 +1512,14 @@
 
         // ---- Entering and leaving ------------------------------------------------------------
 
+        // One rule for the button's visibility (it is in the page for every editor, hidden while there is no map).
+        function syncEditButton() {
+            var b = $('esm-edit-btn');
+            if (b) b.hidden = !L.editButtonVisible({ canEdit: cfg().canEdit !== false, hasMap: !!cfg().map, editing: editing });
+        }
+
         function enter() {
+            if (!cfg().map) { syncEditButton(); renderEmpty(); return Promise.resolve(); }     // nothing to edit yet: the empty card is the way in
             if (editing) return Promise.resolve();
             if (entering) return entering;
             var failed = false;
@@ -1514,8 +1531,7 @@
                 buildBar();
                 var bar = $('esm-editbar');
                 if (bar) bar.hidden = false;
-                var eb = $('esm-edit-btn');
-                if (eb) eb.hidden = true;
+                syncEditButton();
                 override = null;
                 if (failed) setBar("Couldn't check for newer changes. Showing this page's copy.", 'error');
                 else renderBar();
@@ -1544,8 +1560,9 @@
                 if (bar) bar.hidden = true;
                 var help = $('esm-help');
                 if (help) help.hidden = true;
+                syncEditButton();
                 var eb = $('esm-edit-btn');
-                if (eb) { eb.hidden = false; eb.focus({ preventScroll: true }); }
+                if (eb && !eb.hidden) eb.focus({ preventScroll: true });
                 return true;
             });
         }
@@ -1670,6 +1687,7 @@
             head: function (file) {
                 return file.slice(0, 32).arrayBuffer().then(function (buf) { return new Uint8Array(buf); });
             },
+            cancelled: function () { return !!(up && up.cancelled); },
             decode: function (file) {
                 function viaImage() {
                     return new Promise(function (resolve, reject) {
@@ -1709,7 +1727,7 @@
             if (up.phase === 'asking') { host.textContent = 'Replacing the picture…'; return; }
             host.textContent = (up.phase === 'preparing' ? 'Preparing the picture…' : (up.kind === 'remove' ? 'Removing…' : 'Uploading…')) + ' ';
             var c = button('esm-bar-retry esm-up-cancel', 'Cancel');
-            c.addEventListener('click', function () { if (up && up.ctrl) { up.cancelled = true; up.ctrl.abort(); } });
+            c.addEventListener('click', function () { if (!up) return; up.cancelled = true; if (up.ctrl) up.ctrl.abort(); });   // nothing is sent after this
             host.appendChild(c);
         }
 
@@ -1780,6 +1798,7 @@
 
         // --- Empty state ---
         function renderEmpty() {
+            syncEditButton();
             var map = cfg().map;
             var host = $('esm-empty');
             if (map) { if (host) { host.hidden = true; host.textContent = ''; } return; }
@@ -1839,8 +1858,10 @@
             setUp({ phase: 'preparing', ctrl: null, cancelled: false, kind: 'upload' });
             quiet().then(function (ok) {
                 if (!ok) throw { message: "Your marker changes haven't saved yet. Retry them, then replace the picture." };
+                if (up && up.cancelled) throw { cancelled: true, message: '' };
                 return prepareUpload(file);
             }).then(function (prep) {
+                if (up && up.cancelled) throw { cancelled: true, message: '' };
                 var n = markerCount();
                 var plan = isReplace ? L.replacePlan(n, cfg().map, prep.width, prep.height, Core) : { ask: false, notice: false };
                 if (!plan.ask) return { markers: 'keep', notice: plan.notice, prep: prep };
@@ -1850,10 +1871,12 @@
                     return { markers: choice, notice: false, prep: prep };
                 });
             }).then(function (go) {
+                if (up && up.cancelled) throw { cancelled: true, message: '' };
                 return sendPicture(go.prep.blob, go.markers, isReplace, go.notice);
             }).then(null, function (e) {
                 setUp(null);
                 if (e && e.quiet) { restoreFocus(trigger); return; }
+                if (e && e.cancelled) { lastTry = null; report('Upload cancelled.', 'info', false); return; }
                 report(e && e.message ? e.message : L.MSG_TYPE, 'error', false);
             });
         }
@@ -1867,8 +1890,9 @@
         function sendPicture(blob, markers, isReplace, notice) {
             var ctrl = typeof win.AbortController === 'function' ? new win.AbortController() : null;
             lastTry = { kind: 'upload', file: blob, markers: markers, replace: isReplace, notice: !!notice };
+            var before = cfg().map ? cfg().map.version : null;
             var state = { phase: 'uploading', ctrl: ctrl, cancelled: false, kind: 'upload' };
-            if (up) { up.phase = 'uploading'; up.ctrl = ctrl; up.cancelled = false; state = up; setUp(up); }
+            if (up) { up.phase = 'uploading'; up.ctrl = ctrl; state = up; setUp(up); }
             else setUp(state);
             var fd = new win.FormData();
             fd.append('Image', blob, 'site-map.' + (blob.type === 'image/png' ? 'png' : 'jpg'));
@@ -1886,10 +1910,19 @@
             }, function (e) {
                 var cancelled = state.cancelled;
                 setUp(null);
-                if (cancelled) { lastTry = null; report('Upload cancelled.', 'info', false); }
-                else { var f = L.uploadFailure(e); report(f.text, 'error', f.retry); }
-                return resync();
+                // The server may have finished anyway: look before saying it failed.
+                return resync().then(function () {
+                    if (L.uploadLanded(before, cfg().map)) { lastTry = null; return landedAfterAll(isReplace); }
+                    if (cancelled) { lastTry = null; report('Upload cancelled.', 'info', false); }
+                    else { var f = L.uploadFailure(e); report(f.text, 'error', f.retry); }
+                });
             });
+        }
+
+        function landedAfterAll(isReplace) {
+            var msg = 'The upload went through after all.';
+            if (editing || isReplace) { setBar(msg, 'ok'); return Promise.resolve(); }
+            return enter().then(function () { setBar(msg, 'ok'); });
         }
 
         // The server's reply replaces the map and the markers, then everyone is told.
@@ -1898,6 +1931,7 @@
             setPois(Array.isArray(sm.pois) ? sm.pois : []);
             snapshotSaved();
             doc.dispatchEvent(new win.CustomEvent('esm:changed', { detail: { pois: pois() } }));
+            syncEditButton();
         }
 
         function uploadDone(sm, isReplace, notice) {
@@ -1922,6 +1956,7 @@
                 dlg.id = 'esm-replace-dialog';
                 dlg.setAttribute('role', 'dialog');
                 dlg.setAttribute('aria-modal', 'true');
+                dlg.tabIndex = -1;
                 dlg.setAttribute('aria-labelledby', 'esm-replace-title');
                 dlg.setAttribute('aria-describedby', 'esm-replace-text');
                 var t = el('p', 'esm-dlg-title', 'Replace the picture');
@@ -1955,6 +1990,9 @@
                 }
                 ov.addEventListener('keydown', onKey, true);
                 ov.addEventListener('mousedown', function (e) { if (e.target === ov) finish(null); });
+                dlg.addEventListener('mousedown', function (e) {       // a click on the text must not strand focus outside the trap
+                    if (ctls.indexOf(e.target) < 0) { e.preventDefault(); dlg.focus(); }
+                });
                 keep.addEventListener('click', function () { finish('keep'); });
                 clear.addEventListener('click', function () { finish('clear'); });
                 cancel.addEventListener('click', function () { finish(null); });
@@ -2003,7 +2041,9 @@
                 snapshotSaved();
                 setUp(null);
                 renderEmpty();
-                return exit();
+                var left = exit();
+                syncEditButton();
+                return left;
             }).then(function (left) {
                 if (left === false) return;
                 View.announce('Site map removed');
@@ -2018,7 +2058,7 @@
             });
         }
 
-        doc.addEventListener('esm:changed', function () { renderEmpty(); });
+        doc.addEventListener('esm:changed', function () { renderEmpty(); });      // renderEmpty also syncs the Edit button
         renderEmpty();
 
         bindOnce();

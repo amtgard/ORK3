@@ -1910,8 +1910,8 @@ html[data-theme="dark"] .ev-ds-action-btn:hover{background:rgba(72,187,120,.2)}
 							<button type="button" class="esm-btn" data-esm-zoom="in" aria-label="Zoom in" data-tip="Zoom in"><i class="fas fa-plus" aria-hidden="true"></i></button>
 							<button type="button" class="esm-btn esm-btn-fit" data-esm-zoom="fit" aria-label="Fit the whole map" data-tip="Fit the whole map">Fit</button>
 						</div>
-						<?php if ($esmCanEdit && $esmMap): ?>
-						<button type="button" id="esm-edit-btn" class="esm-btn esm-btn-edit" data-tip="Add and move markers"><i class="fas fa-pen" aria-hidden="true"></i> Edit site map</button>
+						<?php if ($esmCanEdit): ?>
+						<button type="button" id="esm-edit-btn" class="esm-btn esm-btn-edit" data-tip="Add and move markers"<?= $esmMap ? '' : ' hidden' ?>><i class="fas fa-pen" aria-hidden="true"></i> Edit site map</button>
 						<?php endif; ?>
 					</div>
 					<div id="esm-editbar" class="esm-editbar" hidden></div>

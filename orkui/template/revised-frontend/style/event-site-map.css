@@ -364,3 +364,4 @@ html[data-theme="dark"] .esm-dlg .esm-dlg-danger { color: #fc8181; border-color:
 @media print {
     .esm-empty, .esm-dlg-overlay { display: none !important; }
 }
+.esm-dlg:focus { outline: none; }

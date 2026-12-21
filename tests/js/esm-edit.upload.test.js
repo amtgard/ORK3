@@ -191,3 +191,36 @@ test('trapIndex wraps both ways', () => {
     assert.equal(L.trapIndex(-1, 3, true), 2);
     assert.equal(L.trapIndex(0, 0, false), -1);
 });
+
+test('editButtonVisible: editors only, with a map, not while editing', () => {
+    assert.equal(L.editButtonVisible({ canEdit: true, hasMap: true, editing: false }), true);
+    assert.equal(L.editButtonVisible({ canEdit: true, hasMap: false, editing: false }), false);
+    assert.equal(L.editButtonVisible({ canEdit: true, hasMap: true, editing: true }), false);
+    assert.equal(L.editButtonVisible({ canEdit: false, hasMap: true, editing: false }), false);
+    assert.equal(L.editButtonVisible(null), false);
+});
+
+test('uploadLanded: a different map version after a failure means it went through', () => {
+    assert.equal(L.uploadLanded('a', { version: 'b' }), true);
+    assert.equal(L.uploadLanded('a', { version: 'a' }), false);
+    assert.equal(L.uploadLanded(null, { version: 'a' }), true);     // first upload: there was no map
+    assert.equal(L.uploadLanded('a', null), false);
+    assert.equal(L.uploadLanded(null, null), false);
+});
+
+test('cancel: nothing is encoded after the cancel flag is set, before or between rounds', async () => {
+    let cancelled = false;
+    const r = rig(JPEG, 4000, 3000, [5e6]);
+    r.deps.cancelled = () => cancelled;
+    r.deps.decode = async () => { cancelled = true; return { width: 4000, height: 3000, release: () => {} }; };
+    await assert.rejects(L.prepareWith(file(9e6), r.deps, core), { cancelled: true });
+    assert.equal(r.calls.length, 0);
+
+    cancelled = false;
+    const r2 = rig(JPEG, 4000, 3000, [5e6]);
+    r2.deps.cancelled = () => cancelled;
+    const enc = r2.deps.encode;
+    r2.deps.encode = async (...a) => { const b = await enc(...a); if (r2.calls.length === 2) cancelled = true; return b; };
+    await assert.rejects(L.prepareWith(file(9e6), r2.deps, core), { cancelled: true });
+    assert.equal(r2.calls.length, 2);
+});
