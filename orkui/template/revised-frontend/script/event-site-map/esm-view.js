@@ -19,7 +19,8 @@
     var doc = win.document;
     if (!Core || !Board) return;
 
-    var PAD = 16;                       // the stage's frame, in px
+    var PINCH_ENABLED = true;           // two-finger pinch zoom; flip to false to disable (unverified on real phones)
+    var PAD = 16;                      // the stage's frame, in px
     var MAX_ITEMS = 6;                  // schedule items the popover lists
     var RING_MS = 2000;
     var PHONE_QUERY = '(max-width: 700px)';
@@ -375,6 +376,80 @@
             else zoomStep(1, e.clientX - r.left, e.clientY - r.top);
         });
         vp.addEventListener('scroll', positionPopover, { passive: true });
+        bindPinch(vp);
+    }
+
+    // ---- Pinch to zoom (touch only; set PINCH_ENABLED false to switch it off) ------
+    //
+    // Two simultaneous touch pointers on the viewport scale the zoom by the ratio of their
+    // distances, keeping the midpoint put (Core.zoomScroll via setZoom). Mouse and pen are
+    // ignored; one finger is untouched (browser pan / editor drag / tap). touch-action is set
+    // on the viewport only, so the rest of the page still pinch-zooms. Listeners never
+    // preventDefault or stop propagation, so esm-edit.js sees every event as before.
+
+    function pinchScale(z0, d0, d) { return d0 > 0 ? z0 * d / d0 : z0; }
+
+    function bindPinch(vp) {
+        if (!PINCH_ENABLED || !win.PointerEvent) return;
+        vp.style.touchAction = 'pan-x pan-y';        // pan yes; the browser's own pinch-zoom no
+        var pts = {};                                // pointerId -> { x, y } (client coords), touch only
+        var g = null;                                // { ids, z0, d0, mx, my } while pinching
+        var raf = 0, lastEnd = 0;
+
+        function two() {
+            var ids = Object.keys(pts);
+            return ids.length === 2 ? ids : null;
+        }
+        function measure(ids) {
+            var a = pts[ids[0]], b = pts[ids[1]];
+            return { d: Math.sqrt(Math.pow(a.x - b.x, 2) + Math.pow(a.y - b.y, 2)), mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2 };
+        }
+        function begin() {
+            var ids = two();
+            if (!ids) return;
+            var m = measure(ids);
+            if (m.d < 10) return;                    // fingers on top of each other: no usable baseline
+            g = { ids: ids, z0: zoom(), d0: m.d, mx: m.mx, my: m.my };
+        }
+        function apply() {
+            raf = 0;
+            if (!g) return;
+            var m = measure(g.ids);
+            var r = vp.getBoundingClientRect();
+            var dx = g.mx - m.mx, dy = g.my - m.my;  // the fingers dragged: follow them
+            g.mx = m.mx; g.my = m.my;
+            setZoom(pinchScale(g.z0, g.d0, m.d), m.mx - r.left, m.my - r.top, false);
+            vp.scrollLeft = Math.max(0, vp.scrollLeft + dx);
+            vp.scrollTop = Math.max(0, vp.scrollTop + dy);
+        }
+        function drop(e) {
+            if (!pts[e.pointerId]) return;
+            delete pts[e.pointerId];
+            if (g) {
+                g = null;
+                lastEnd = Date.now();
+                if (raf) { win.cancelAnimationFrame(raf); raf = 0; }
+            }
+        }
+
+        vp.addEventListener('pointerdown', function (e) {
+            if (e.pointerType !== 'touch') return;
+            // In edit mode a finger on a marker drags it; only the picture pinches.
+            if (isEditing() && e.target.closest && e.target.closest('.esm-marker')) return;
+            pts[e.pointerId] = { x: e.clientX, y: e.clientY };
+            if (!g) begin();
+        });
+        vp.addEventListener('pointermove', function (e) {
+            if (!pts[e.pointerId]) return;
+            pts[e.pointerId].x = e.clientX; pts[e.pointerId].y = e.clientY;
+            if (g && !raf) raf = win.requestAnimationFrame(apply);   // coalesce: one relayout per frame
+        });
+        vp.addEventListener('pointerup', drop);
+        vp.addEventListener('pointercancel', drop);   // the browser took the gesture (e.g. a pan): stop pinching
+        // The lift that ends a pinch must not count as a tap/click on whatever is under the finger.
+        vp.addEventListener('click', function (e) {
+            if (Date.now() - lastEnd < 350) { e.stopPropagation(); e.preventDefault(); }
+        }, true);
     }
 
     // ---- Popover -----------------------------------------------------------------
