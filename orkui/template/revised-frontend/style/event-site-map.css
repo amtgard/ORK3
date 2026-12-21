@@ -161,7 +161,8 @@ html[data-theme="dark"] .esm-place-count { background: #1a202c; color: #a0aec0; 
 .esm-editing .esm-img { cursor: crosshair; }
 .esm-editing .esm-markers { pointer-events: none; }                     /* clicks on empty space reach the picture */
 .esm-editing .esm-pin,
-.esm-editing .esm-label { pointer-events: auto; }
+.esm-editing .esm-label,
+.esm-editing .esm-label-input { pointer-events: auto; }
 .esm-editing .esm-label { cursor: text; }
 #esm-root.esm-editing .esm-marker { touch-action: none; cursor: grab; }
 #esm-root.esm-editing .esm-marker:active { cursor: grabbing; }
@@ -284,9 +285,11 @@ html[data-theme="dark"] #esm-root .esm-swatch[aria-pressed="true"] { box-shadow:
 html[data-theme="dark"] #esm-root .esm-swatch--default { color: #e2e8f0; background: #2d3748; border-color: #4a5568; box-shadow: none; }
 html[data-theme="dark"] #esm-root .esm-swatch--default[aria-pressed="true"] { border-color: #e2e8f0; box-shadow: 0 0 0 1px #e2e8f0; }
 /* The site's dark input rule carries #theme_container, so the panel's inputs need it too. */
-html[data-theme="dark"] #theme_container .esm-poi-editor input { background-color: #1a202c; color: #e2e8f0; border-color: #4a5568; }
-html[data-theme="dark"] #theme_container .esm-poi-editor input:focus { border-color: var(--evb-ring); background-color: #1a202c; }
-html[data-theme="dark"] #theme_container .esm-poi-editor input::placeholder { color: #718096; }
+html[data-theme="dark"] #theme_container #esm-root .esm-poi-editor input { background-color: #1a202c; color: #e2e8f0; border-color: #4a5568; }
+html[data-theme="dark"] #theme_container #esm-root .esm-poi-editor input:focus { border-color: var(--evb-ring); background-color: #1a202c; }
+html[data-theme="dark"] #theme_container #esm-root .esm-poi-editor input::placeholder { color: #718096; }
+/* The in-place rename is a label plate: white with dark text in both themes. */
+html[data-theme="dark"] #theme_container #esm-root .esm-poi .esm-label-input { background-color: #fff; color: #1a202c; border-color: var(--evb-ring); }
 
 /* Phones: the panel is a sheet at the bottom of the screen; bigger touch targets */
 @media (max-width: 700px) {

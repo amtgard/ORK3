@@ -212,3 +212,38 @@ test('state goes saving then idle, failed on a stop', async () => {
     await tick();
     assert.deepEqual(r.ev.filter((e) => e.startsWith('state:')), ['state:saving', 'state:idle']);
 });
+
+test('a reply landing between a silent key step and its flush is stale and the flush sends the newest', async () => {
+    const r = rig((id) => 'ver' + id);
+    r.q.enqueueUpdate(1, { icon: 'tent' });          // in flight
+    r.q.touch(1);                                    // arrow keys moved the marker locally, not queued yet
+    r.reply(0, { status: 0, poi: poi(1, { x: 10, icon: 'tent', version: 'v-new' }) });
+    await tick();
+    assert.ok(r.ev.includes('applied:1:stale'));     // the DOM layer then keeps the local x/y
+    r.q.enqueueUpdate(1, { x: 14, y: 10 });          // the debounce fires
+    assert.equal(r.sent.length, 2);
+    assert.deepEqual(r.sent[1].fields, { X: '14', Y: '10', Id: '1', Seen: 'ver1' });
+});
+
+test('touch on a marker that is still being added follows it to its real id', async () => {
+    const r = rig();
+    r.q.enqueueAdd(-4, { label: 'Hall', aliases: [], icon: 'shape-pin', color: '', x: 1, y: 1 });
+    r.q.touch(-4);
+    r.reply(0, { status: 0, poi: poi(60, { label: 'Hall' }) });
+    await tick();
+    assert.ok(r.ev.includes('applied:60:stale:added'));
+});
+
+test('parseAliasesEx reports what it cut and leaves out the marker\'s own name', () => {
+    const own = (a) => a.toLowerCase() === 'main field';
+    const ex = L.parseAliasesEx('Main Field, Lists, a, b, c, d, e, ' + 'x'.repeat(50), { aliases: 5, alias: 40 }, own);
+    assert.deepEqual(ex.list, ['Lists', 'a', 'b', 'c', 'd']);
+    assert.deepEqual(ex.self, ['Main Field']);
+    assert.equal(ex.excess, 2);
+    assert.equal(ex.long, 1);
+    const msg = L.aliasNotice(ex, { aliases: 5, alias: 40 });
+    assert.match(msg, /'Main Field' is this marker's own name/);
+    assert.match(msg, /Only 5 other names fit/);
+    assert.match(msg, /cut to 40 characters/);
+    assert.equal(L.aliasNotice(L.parseAliasesEx('a, b', {}), {}), '');
+});

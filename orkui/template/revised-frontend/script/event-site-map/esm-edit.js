@@ -52,18 +52,38 @@
         }
 
         // "a, b ,, A" -> ['a', 'b'] (trimmed, no empties, no case-insensitive repeats, within the limits).
-        function parseAliases(text, limits) {
+        // Also reports what it had to cut: {list, long, excess, self}. isSelf(a) is true for a name that is the
+        // marker's own (the server refuses those, and would revert the whole merged change).
+        function parseAliasesEx(text, limits, isSelf) {
             var maxN = limits && limits.aliases > 0 ? limits.aliases : 5;
             var maxLen = limits && limits.alias > 0 ? limits.alias : 40;
-            var seen = {}, out = [];
+            var seen = {}, out = [], res = { list: out, long: 0, excess: 0, self: [] };
             String(text == null ? '' : text).split(',').forEach(function (part) {
-                var a = part.replace(/\s+/g, ' ').trim().slice(0, maxLen).trim();
+                var raw = part.replace(/\s+/g, ' ').trim();
+                if (!raw) return;
+                var a = raw.slice(0, maxLen).trim();
+                if (raw.length > maxLen) res.long++;
+                if (!a) return;
+                if (isSelf && isSelf(a)) { res.self.push(a); return; }
                 var k = a.toLowerCase();
-                if (!a || seen[k] || out.length >= maxN) return;
+                if (seen[k]) return;
+                if (out.length >= maxN) { res.excess++; return; }
                 seen[k] = true;
                 out.push(a);
             });
-            return out;
+            return res;
+        }
+
+        function parseAliases(text, limits) { return parseAliasesEx(text, limits).list; }
+
+        function aliasNotice(ex, limits) {
+            var maxN = limits && limits.aliases > 0 ? limits.aliases : 5;
+            var maxLen = limits && limits.alias > 0 ? limits.alias : 40;
+            var parts = [];
+            if (ex.self.length) parts.push("'" + ex.self[0] + "' is this marker's own name, so it was left out.");
+            if (ex.excess) parts.push('Only ' + maxN + ' other names fit; the rest were left out.');
+            if (ex.long) parts.push('Names are cut to ' + maxLen + ' characters.');
+            return parts.join(' ');
         }
 
         function sameList(a, b) {
@@ -233,6 +253,9 @@
                     pump();
                     return 'queued';
                 },
+                // A local change that is not queued yet (a key step, a drag move): any reply to an older request
+                // for this marker is now stale and must not overwrite the local state.
+                touch: function (k) { bump(canon(k)); },
                 retry: function () { if (stopped) { stopped = false; pump(); } },
                 state: function () { return state; },
                 canon: canon,
@@ -242,7 +265,8 @@
         }
 
         return {
-            buildFields: buildFields, fullChange: fullChange, parseAliases: parseAliases, sameList: sameList,
+            buildFields: buildFields, fullChange: fullChange, parseAliases: parseAliases, parseAliasesEx: parseAliasesEx,
+            aliasNotice: aliasNotice, sameList: sameList,
             deleteMessage: deleteMessage, renamedMessage: renamedMessage, createQueue: createQueue
         };
     })();
@@ -282,6 +306,12 @@
         var idleWaiters = [];
         var unloadOn = false;
         var focusAfterPublish = null;
+        var changeCounter = 0;           // bumped by every local pois change; a refresh that overlaps one is undone
+        var publishDeferred = false;     // a publish held back while a marker is being dragged
+        var clickOpen = 0;               // timer: a click on a marker opens its panel unless a double click follows
+        var editorPristine = false;      // the panel was opened by a drop and nothing in it was touched
+        var dismissPointer = null;       // the press that only dismissed a panel (it must not also drop a marker)
+        var DBL_MS = 300;
 
         function $(id) { return doc.getElementById(id); }
         function cfg() { return win.EvConfig.siteMap || {}; }
@@ -289,7 +319,6 @@
         function limits() { return cfg().limits || {}; }
         function catalogue() { return cfg().catalogue && cfg().catalogue.groups ? cfg().catalogue : { groups: [], colors: [] }; }
         function phone() { return !!(win.matchMedia && win.matchMedia(PHONE).matches); }
-        function reduced() { return !!(win.matchMedia && win.matchMedia('(prefers-reduced-motion: reduce)').matches); }
         function clamp(v, lo, hi) { return Core.clamp(v, lo, hi); }
 
         function el(tag, cls, text) {
@@ -316,7 +345,7 @@
             c.aliases = Array.isArray(p.aliases) ? p.aliases.slice() : [];
             return c;
         }
-        function setPois(next) { win.EvConfig.siteMap.pois = next; }   // always a NEW array
+        function setPois(next) { changeCounter++; win.EvConfig.siteMap.pois = next; }   // always a NEW array
 
         function snapshotSaved() {
             saved = {};
@@ -339,6 +368,8 @@
         }
 
         function publish() {
+            if (drag && drag.moved) { publishDeferred = true; return; }    // re-ordering the dragged <li> would drop its pointer capture
+            publishDeferred = false;
             var ae = doc.activeElement;
             var keep = null;
             if (ae && ae.classList && ae.classList.contains('esm-marker') && ae.closest) {
@@ -437,13 +468,23 @@
         function onQueueState(s) {
             if (s === 'saving') wasSaving = true;
             if (s === 'idle' && wasSaving) { wasSaving = false; View.announce('Saved'); }
-            setUnload(s !== 'idle');
+            updateUnload();
             renderBar();
             if (s === 'idle' || s === 'failed') {
                 var w = idleWaiters; idleWaiters = [];
                 w.forEach(function (fn) { fn(s === 'idle'); });
             }
         }
+
+        function dirty() {
+            if (Object.keys(kbTimers).length) return true;                // an arrow-key move waiting out its debounce
+            if (editorId != null && isDraft(editorId)) {                  // a new marker with a name typed but not committed
+                var i = editorEl() && editorEl().querySelector('.esm-ed-label');
+                if (i && i.value.trim()) return true;
+            }
+            return false;
+        }
+        function updateUnload() { setUnload(q.state() !== 'idle' || dirty()); }
 
         function setUnload(on) {
             if (on === unloadOn) return;
@@ -698,6 +739,7 @@
             p.setAttribute('role', 'dialog');
             p.setAttribute('aria-label', 'Edit marker');
             p.hidden = true;
+            ['pointerdown', 'keydown', 'input'].forEach(function (t) { p.addEventListener(t, function () { editorPristine = false; }); });
             $('esm-root').appendChild(p);
             return p;
         }
@@ -711,6 +753,7 @@
             if (editorId != null && editorId !== id) closeEditor(false);
             closeNextPicker(false);
             editorId = id;
+            editorPristine = false;
             var p = ensureEditor();
             p.hidden = false;
             buildEditorContents(p, poi);
@@ -804,6 +847,7 @@
                 else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeEditor(true, true); }
             });
             input.addEventListener('change', function () { applyLabel(editorId, input.value); });
+            input.addEventListener('input', updateUnload);
             aliasIn.addEventListener('change', commitAliases);
             aliasIn.addEventListener('keydown', function (e) {
                 if (e.key === 'Enter') { e.preventDefault(); commitAliases(); closeEditor(true); }
@@ -881,6 +925,7 @@
             var p = editorEl();
             if (p) { p.hidden = true; p.textContent = ''; }
             editorId = null;
+            updateUnload();
         }
 
         // Commit what is typed, close the panel. discard: Esc puts the typed text back (a draft is removed).
@@ -911,9 +956,13 @@
             var input = p.querySelector('.esm-ed-aliases');
             var poi = poiById(editorId);
             if (!input || !poi) return;
-            var list = L.parseAliases(input.value, limits());
+            var own = Board.placeKey(poi.label);
+            var ex = L.parseAliasesEx(input.value, limits(), function (a) { return own && Board.placeKey(a) === own; });
+            var list = ex.list;
             input.value = list.join(', ');
             if (!L.sameList(list, poi.aliases || [])) change(editorId, { aliases: list });
+            var note = L.aliasNotice(ex, limits());
+            if (note) setBar(note, 'info');
         }
 
         // The label: a draft is sent as an add on its first non-empty commit; an empty label is never saved.
@@ -946,6 +995,7 @@
             if (editorId === id) hideEditor();
             setPois(pois().filter(function (p) { return +p.id !== +id; }));
             publish();
+            updateUnload();
         }
 
         function positionEditor() {
@@ -997,6 +1047,7 @@
             else drafts[id] = true;                                                                // saved with its first label
             publish();
             openEditor(id, { select: true });
+            editorPristine = true;                              // a click on the picture drops the next one
         }
 
         function placeAt(clientX, clientY) {
@@ -1028,6 +1079,7 @@
             var li = markerLi(drag.id);
             if (li) { li.style.left = pt.x + '%'; li.style.top = pt.y + '%'; }
             updatePoi(drag.id, { x: pt.x, y: pt.y }, true);
+            q.touch(drag.id);
             View.placeLabels([drag.id]);
             if (editorId === drag.id) { syncEditor(); positionEditor(); }
         }
@@ -1058,6 +1110,7 @@
             var btn = t.closest ? t.closest('.esm-marker') : null;
             if (btn) {
                 if (inline) return;
+                if (clickOpen) { win.clearTimeout(clickOpen); clickOpen = 0; }
                 var li = btn.closest('.esm-poi');
                 var id = li ? +li.getAttribute('data-id') : 0;
                 var poi = poiById(id), r = imgRect();
@@ -1067,15 +1120,17 @@
                     grab: Core.grabOffset(e.clientX, e.clientY, r, poi.x, poi.y), moved: false, cur: null, orig: { x: poi.x, y: poi.y }
                 };
                 try { btn.setPointerCapture(e.pointerId); } catch (ex) { /* synthetic pointer */ }
+                btn.addEventListener('lostpointercapture', onLostCapture, { once: true });
                 e.preventDefault();                                          // no text selection, no scroll start
                 btn.focus({ preventScroll: true });
                 return;
             }
-            if (t.id === 'esm-img') drop = { id: e.pointerId, x: e.clientX, y: e.clientY };
+            if (t.id === 'esm-img') drop = { id: e.pointerId, x: e.clientX, y: e.clientY, dismiss: dismissPointer === e.pointerId };
         }
 
         function onPointerMove(e) {
             if (!drag || e.pointerId !== drag.pointerId) return;
+            if (e.pointerType === 'mouse' && e.buttons === 0) { finishDrag(false); return; }   // released where we could not hear it
             drag.lastX = e.clientX; drag.lastY = e.clientY;
             if (!drag.moved) {
                 if (Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) < DRAG_PX) return;
@@ -1087,23 +1142,38 @@
             if (!dragRaf) dragRaf = win.requestAnimationFrame(autoScrollStep);
         }
 
-        function onPointerUp(e) {
-            if (drag && e.pointerId === drag.pointerId) {
-                var d = drag;
-                drag = null;
-                if (dragRaf) { win.cancelAnimationFrame(dragRaf); dragRaf = 0; }
-                if (d.moved && d.cur) {
-                    if (isDraft(d.id)) publish();                              // local only until it has a label
-                    else { publish(); q.enqueueUpdate(d.id, { x: d.cur.x, y: d.cur.y }); override = null; renderBar(); }
-                } else {
-                    openEditor(d.id, { select: false });
-                }
-                return;
+        // End the drag exactly once (the first caller clears `drag`): save the position, or for a click open the panel.
+        function finishDrag(asClick) {
+            if (!drag) return;
+            var d = drag;
+            drag = null;
+            if (dragRaf) { win.cancelAnimationFrame(dragRaf); dragRaf = 0; }
+            if (d.moved && d.cur) {
+                if (isDraft(d.id)) publish();                              // local only until it has a label
+                else { publish(); q.enqueueUpdate(d.id, { x: d.cur.x, y: d.cur.y }); override = null; renderBar(); }
+            } else if (publishDeferred) {
+                publish();
             }
+            if (!d.moved && asClick) {
+                if (clickOpen) win.clearTimeout(clickOpen);
+                // Wait out a possible double click, which renames in place instead of opening the panel.
+                clickOpen = win.setTimeout(function () {
+                    clickOpen = 0;
+                    if (editing && poiById(d.id)) openEditor(d.id, { select: false });
+                }, DBL_MS);
+            }
+        }
+
+        function onLostCapture(e) {
+            if (drag && e.pointerId === drag.pointerId) finishDrag(false);
+        }
+
+        function onPointerUp(e) {
+            if (drag && e.pointerId === drag.pointerId) { finishDrag(true); return; }
             if (drop && e.pointerId === drop.id) {
                 var dd = drop;
                 drop = null;
-                if (Math.hypot(e.clientX - dd.x, e.clientY - dd.y) < DRAG_PX && e.target.id === 'esm-img') placeAt(e.clientX, e.clientY);
+                if (!dd.dismiss && Math.hypot(e.clientX - dd.x, e.clientY - dd.y) < DRAG_PX && e.target.id === 'esm-img') placeAt(e.clientX, e.clientY);
             }
         }
 
@@ -1131,6 +1201,7 @@
             if (!poi) return;
             if (!isDraft(id)) { q.enqueueUpdate(id, { x: poi.x, y: poi.y }); override = null; renderBar(); }
             publish();
+            updateUnload();
         }
 
         function flushAllMoves() {
@@ -1151,12 +1222,14 @@
                 var nx = Core.stepPercent(poi.x, st.dx), ny = Core.stepPercent(poi.y, st.dy);
                 if (nx === poi.x && ny === poi.y) return;
                 updatePoi(id, { x: nx, y: ny }, true);
+                q.touch(id);
                 li.style.left = nx + '%'; li.style.top = ny + '%';
                 View.placeLabels([id]);
                 View.announce(Core.announcePosition(String(poi.label || 'Marker'), nx, ny));
                 if (editorId === id) { syncEditor(); positionEditor(); }
                 if (kbTimers[id]) win.clearTimeout(kbTimers[id]);
                 kbTimers[id] = win.setTimeout(function () { delete kbTimers[id]; flushMove(id); }, KEY_DEBOUNCE);
+                updateUnload();
             } else if (e.key === 'Enter' || e.key === ' ') {
                 e.preventDefault();
                 openEditor(id, { select: false });
@@ -1237,8 +1310,24 @@
         }
 
         // Always the in-page modal (knConfirm, or the shared banner modal); never a native dialog.
-        function confirmDialog(message, onOk, title) {
-            if (typeof win.knConfirm === 'function' && $('kn-confirm-overlay')) win.knConfirm(message, onOk, title);
+        var confirmListener = null;
+        function confirmDialog(message, onOk, title, onCancel) {
+            var overlay = $('kn-confirm-overlay');
+            if (typeof win.knConfirm === 'function' && overlay) {
+                win.knConfirm(message, onOk, title);
+                var cancel = $('kn-confirm-cancel-btn');
+                if (cancel) cancel.focus();                                  // knConfirm itself leaves focus behind the modal
+                if (confirmListener) overlay.removeEventListener('click', confirmListener);
+                confirmListener = function (e) {
+                    var hit = e.target === overlay ? 'cancel' : (e.target.closest && e.target.closest('#kn-confirm-ok-btn, #kn-confirm-cancel-btn, #kn-confirm-close-btn'));
+                    if (!hit) return;                                         // a click on the dialog's text keeps it open
+                    overlay.removeEventListener('click', confirmListener);
+                    confirmListener = null;
+                    if (hit !== 'cancel' && hit.id === 'kn-confirm-ok-btn') return;
+                    if (onCancel) onCancel();
+                };
+                overlay.addEventListener('click', confirmListener);
+            }
             else if (typeof win.bannerConfirm === 'function') win.bannerConfirm(title, message, onOk, 'Delete');
             else setBar("Couldn't open the confirmation. Nothing was deleted.", 'error');
         }
@@ -1249,7 +1338,10 @@
             if (!poi) return;
             if (isDraft(id) && !String(poi.label || '').trim()) { removeDraft(id); return; }
             var use = useCount(poi);
-            confirmDialog(L.deleteMessage(String(poi.label), use.n, use.last), function () { doDelete(id); }, 'Delete marker');
+            confirmDialog(L.deleteMessage(String(poi.label), use.n, use.last), function () { doDelete(id); }, 'Delete marker', function () {
+                var b = markerButton(q.canon(id));
+                if (b) b.focus({ preventScroll: true });
+            });
         }
 
         function doDelete(id) {
@@ -1258,6 +1350,7 @@
             if (!poi) return;
             if (kbTimers[id]) { win.clearTimeout(kbTimers[id]); delete kbTimers[id]; }
             if (editorId === id) hideEditor();
+            updateUnload();
             closeInline(false);
             var wasDraft = isDraft(id);
             delete drafts[id];
@@ -1333,10 +1426,13 @@
             root.addEventListener('keydown', onKeyDown);
             root.addEventListener('dblclick', function (e) {
                 if (!editing) return;
-                var label = e.target.closest ? e.target.closest('.esm-label') : null;
-                if (!label) return;
-                var li = label.closest('.esm-poi');
-                if (li) { e.preventDefault(); startInline(+li.getAttribute('data-id')); }
+                if (e.target.closest && e.target.closest('.esm-label-input')) return;
+                // Pointer capture retargets the click to the marker's button, so match the marker, not just its label.
+                var li = e.target.closest ? e.target.closest('.esm-poi') : null;
+                if (!li) return;
+                if (clickOpen) { win.clearTimeout(clickOpen); clickOpen = 0; }
+                e.preventDefault();
+                startInline(+li.getAttribute('data-id'));
             });
             var eb = $('esm-edit-btn');
             if (eb) eb.addEventListener('click', function () { enter(); });
@@ -1345,7 +1441,11 @@
             doc.addEventListener('pointerdown', function (e) {
                 if (!editing) return;
                 var t = e.target;
-                var inEd = t.closest && (t.closest('#esm-poi-editor') || t.closest('.esm-marker') || t.closest('#esm-img') || t.closest('.esm-label-input'));
+                var inEd = t.closest && (t.closest('#esm-poi-editor') || t.closest('.esm-marker') || t.closest('#esm-img') || t.closest('.esm-label-input') || t.closest('#kn-confirm-overlay'));
+                if (t.id === 'esm-img' && (nextPickerOpen() || (editorId != null && !editorPristine))) {
+                    dismissPointer = e.pointerId;                            // this press only dismisses; it must not drop a marker
+                    if (editorId != null) closeEditor(false);
+                }
                 if (editorId != null && !inEd) closeEditor(false);
                 if (nextPickerOpen() && !(t.closest && (t.closest('#esm-next-picker') || t.closest('#esm-next-btn')))) closeNextPicker(false);
                 var help = $('esm-help');
@@ -1357,6 +1457,11 @@
             }, true);
             doc.addEventListener('keydown', function (e) {
                 if (!editing || e.key !== 'Escape') return;
+                var ov = $('kn-confirm-overlay');
+                if (ov && ov.classList.contains('kn-open')) {                // knConfirm has no Esc of its own
+                    var cb = $('kn-confirm-cancel-btn');
+                    if (cb) { e.preventDefault(); cb.click(); return; }
+                }
                 if (inline) return;                                           // the inline input handles its own Esc
                 if (nextPickerOpen()) { e.preventDefault(); closeNextPicker(true); return; }
                 if (editorPickerOpen()) { e.preventDefault(); hideEditorPicker(true); return; }
@@ -1379,8 +1484,19 @@
             win.addEventListener('focus', function () {
                 if (!editing || q.state() !== 'idle' || refreshing) return;
                 if (editorId != null || inline || drag || Object.keys(drafts).length || Object.keys(kbTimers).length) return;
+                var hasTemp = pois().some(function (p) { return +p.id <= 0; });
+                if (hasTemp) return;
                 refreshing = true;
-                View.refresh().then(function () { snapshotSaved(); syncEditor(); }, function () { /* offline: keep what we have */ })
+                var startSite = win.EvConfig.siteMap, startCount = changeCounter;
+                View.refresh().then(function () {
+                    if (changeCounter !== startCount) {                      // something changed locally meanwhile: keep ours
+                        win.EvConfig.siteMap = startSite;
+                        publish();
+                        return;
+                    }
+                    snapshotSaved();
+                    syncEditor();
+                }, function () { /* offline: keep what we have */ })
                     .then(function () { refreshing = false; });
             });
         }
