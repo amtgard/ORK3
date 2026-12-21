@@ -25,7 +25,7 @@
     var PINCH_ENABLED = false;
     var PAD = 16;                      // the stage's frame, in px
     var MAX_ITEMS = 6;                  // schedule items the popover lists
-    var RING_MS = 2000;
+    var RING_MS = 3000;
     var PHONE_QUERY = '(max-width: 700px)';
     var DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
     var FALLBACK_ICON = { key: 'shape-pin', fa: 'fa-location-dot', style: 'glyph', anchor: 'bottom', color: '#c0392b' };
