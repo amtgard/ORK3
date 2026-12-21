@@ -86,6 +86,35 @@
             };
         }
 
+        // Multi-touch bookkeeping. A drop or a marker drag is for ONE finger: once a second touch pointer has
+        // been down, the whole gesture (until every touch is up) is a pinch or a stray, and places nothing.
+        // Mouse and pen are never tracked. A new primary touch starts a fresh gesture (heals a missed pointerup).
+        function createTouchGuard() {
+            var active = {};
+            var count = 0;
+            var multi = false;
+            function isTouch(e) { return !!e && e.pointerType === 'touch'; }
+            function forget(e) {
+                if (!isTouch(e) || !active[e.pointerId]) return;
+                delete active[e.pointerId];
+                count--;
+                if (count <= 0) { count = 0; multi = false; }
+            }
+            return {
+                down: function (e) {
+                    if (!isTouch(e)) return multi;
+                    if (e.isPrimary) { active = {}; count = 0; multi = false; }
+                    if (!active[e.pointerId]) { active[e.pointerId] = true; count++; }
+                    if (count > 1) multi = true;
+                    return multi;
+                },
+                multi: function () { return multi; },
+                // Call AFTER reading multi() for this pointer's own up/cancel.
+                release: forget,
+                reset: function () { active = {}; count = 0; multi = false; }
+            };
+        }
+
         function aliasNotice(ex, limits) {
             var maxN = limits && limits.aliases > 0 ? limits.aliases : 5;
             var maxLen = limits && limits.alias > 0 ? limits.alias : 40;
@@ -394,7 +423,7 @@
 
         return {
             buildFields: buildFields, fullChange: fullChange, parseAliases: parseAliases, parseAliasesEx: parseAliasesEx,
-            aliasNotice: aliasNotice, createDismissLatch: createDismissLatch, sameList: sameList,
+            aliasNotice: aliasNotice, createDismissLatch: createDismissLatch, createTouchGuard: createTouchGuard, sameList: sameList,
             deleteMessage: deleteMessage, renamedMessage: renamedMessage, createQueue: createQueue,
             BUDGET: BUDGET, MAX_EDGE: MAX_EDGE, MSG_TYPE: MSG_TYPE, MSG_BIG: MSG_BIG,
             sniffType: sniffType, pngHasAlpha: pngHasAlpha, jpegPlan: jpegPlan, prepareWith: prepareWith,
@@ -442,6 +471,7 @@
         var publishDeferred = false;     // a publish held back while a marker is being dragged
         var clickOpen = 0;               // timer: a click on a marker opens its panel unless a double click follows
         var editorPristine = false;      // the panel was opened by a drop and nothing in it was touched
+        var touchGuard = L.createTouchGuard();
         var dismissLatch = L.createDismissLatch();   // the press that only dismisses a panel must not also drop a marker
         var DBL_MS = 300;
         var up = null;                   // {phase:'preparing'|'uploading'|'asking', ctrl, cancelled}: an upload or remove in progress
@@ -1259,7 +1289,12 @@
             var dismissed = dismissLatch.take();             // consumed by every press, whatever it hits
             if (!editing) return;
             var t = e.target;
-            if (drop && e.pointerId !== drop.id) drop = null;               // a second finger: a pinch, not a drop
+            if (touchGuard.multi()) {                                        // a second finger: a pinch, not a drop or a drag
+                drop = null;
+                if (drag) cancelDrag();                                      // the marker goes back to its last saved spot
+                return;
+            }
+            if (drop && e.pointerId !== drop.id) drop = null;
             if (e.pointerType === 'mouse' && e.button !== 0) return;
             var btn = t.closest ? t.closest('.esm-marker') : null;
             if (btn) {
@@ -1323,28 +1358,33 @@
         }
 
         function onPointerUp(e) {
-            if (drag && e.pointerId === drag.pointerId) { finishDrag(true); return; }
+            var multi = touchGuard.multi();
+            if (drag && e.pointerId === drag.pointerId) { if (multi) cancelDrag(); else finishDrag(true); return; }
             if (drop && e.pointerId === drop.id) {
                 var dd = drop;
                 drop = null;
-                if (!dd.dismiss && Math.hypot(e.clientX - dd.x, e.clientY - dd.y) < DRAG_PX && e.target.id === 'esm-img') placeAt(e.clientX, e.clientY);
+                if (!multi && !dd.dismiss && Math.hypot(e.clientX - dd.x, e.clientY - dd.y) < DRAG_PX && e.target.id === 'esm-img') placeAt(e.clientX, e.clientY);
             }
         }
 
         function onPointerCancel(e) {
             if (drop && e.pointerId === drop.id) drop = null;
-            if (drag && e.pointerId === drag.pointerId) {
-                var d = drag;
-                drag = null;
-                if (dragRaf) { win.cancelAnimationFrame(dragRaf); dragRaf = 0; }
-                if (d.moved) {                                                 // put it back where it was
-                    updatePoi(d.id, d.orig, true);
-                    var li = markerLi(d.id);
-                    if (li) { li.style.left = d.orig.x + '%'; li.style.top = d.orig.y + '%'; }
-                    View.placeLabels([d.id]);
-                }
-                if (publishDeferred) publish();
+            if (drag && e.pointerId === drag.pointerId) cancelDrag();
+        }
+
+        // Abandon the drag in progress without saving: the marker returns to where it was.
+        function cancelDrag() {
+            if (!drag) return;
+            var d = drag;
+            drag = null;
+            if (dragRaf) { win.cancelAnimationFrame(dragRaf); dragRaf = 0; }
+            if (d.moved) {
+                updatePoi(d.id, d.orig, true);
+                var li = markerLi(d.id);
+                if (li) { li.style.left = d.orig.x + '%'; li.style.top = d.orig.y + '%'; }
+                View.placeLabels([d.id]);
             }
+            if (publishDeferred) publish();
         }
 
         // ---- Keyboard on a marker ------------------------------------------------------------
@@ -1610,6 +1650,13 @@
             });
             var eb = $('esm-edit-btn');
             if (eb) eb.addEventListener('click', function () { enter(); });
+
+            // Count touch pointers anywhere on the page (capture for down, so the root handlers see the new state;
+            // bubble for up/cancel, so they still read this gesture's flag before it is released).
+            doc.addEventListener('pointerdown', function (e) { touchGuard.down(e); }, true);
+            ['pointerup', 'pointercancel'].forEach(function (t) {
+                doc.addEventListener(t, function (e) { touchGuard.release(e); });
+            });
 
             // Outside a panel, a press closes it (a click on a marker or the picture handles itself).
             doc.addEventListener('pointerdown', function (e) {

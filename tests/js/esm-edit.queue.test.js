@@ -258,3 +258,40 @@ test('a dismiss-only press is consumed: the next press drops', () => {
     assert.equal(latch.take(), true);
     assert.equal(latch.take(), false);
 });
+
+test('touch guard: one finger is a plain gesture', () => {
+    const g = L.createTouchGuard();
+    assert.equal(g.down({ pointerType: 'touch', pointerId: 1, isPrimary: true }), false);
+    assert.equal(g.multi(), false);
+    g.release({ pointerType: 'touch', pointerId: 1 });
+    assert.equal(g.multi(), false);
+});
+
+test('touch guard: a second finger poisons the gesture until every touch is up', () => {
+    const g = L.createTouchGuard();
+    g.down({ pointerType: 'touch', pointerId: 1, isPrimary: true });
+    assert.equal(g.down({ pointerType: 'touch', pointerId: 2, isPrimary: false }), true);
+    g.release({ pointerType: 'touch', pointerId: 2 });          // the second finger lifts first
+    assert.equal(g.multi(), true);                              // the still finger's lift must not place a marker
+    g.release({ pointerType: 'touch', pointerId: 1 });
+    assert.equal(g.multi(), false);                             // the next gesture starts clean
+    assert.equal(g.down({ pointerType: 'touch', pointerId: 3, isPrimary: true }), false);
+});
+
+test('touch guard: mouse and pen are never counted', () => {
+    const g = L.createTouchGuard();
+    g.down({ pointerType: 'mouse', pointerId: 1, isPrimary: true });
+    assert.equal(g.down({ pointerType: 'pen', pointerId: 2, isPrimary: true }), false);
+    assert.equal(g.down({ pointerType: 'mouse', pointerId: 1, isPrimary: true }), false);
+    assert.equal(g.multi(), false);
+});
+
+test('touch guard: a new primary touch heals a missed pointerup', () => {
+    const g = L.createTouchGuard();
+    g.down({ pointerType: 'touch', pointerId: 1, isPrimary: true });
+    g.down({ pointerType: 'touch', pointerId: 2, isPrimary: false });
+    // neither pointerup was heard; the next first finger starts over
+    assert.equal(g.down({ pointerType: 'touch', pointerId: 7, isPrimary: true }), false);
+    g.reset();
+    assert.equal(g.multi(), false);
+});

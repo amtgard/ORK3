@@ -19,7 +19,10 @@
     var doc = win.document;
     if (!Core || !Board) return;
 
-    var PINCH_ENABLED = true;           // two-finger pinch zoom; flip to false to disable (unverified on real phones)
+    // Two-finger pinch zoom ships OFF: it was never tried on a real phone, and the touch-action it sets takes
+    // the browser's own page zoom away over a map that can fill the screen. While false, bindPinch returns before
+    // it sets touch-action or adds a single listener. Flip to true only after trying it on real devices.
+    var PINCH_ENABLED = false;
     var PAD = 16;                      // the stage's frame, in px
     var MAX_ITEMS = 6;                  // schedule items the popover lists
     var RING_MS = 2000;
@@ -38,6 +41,8 @@
     var suppressChanged = false;
     var lastWheel = 0;
     var observer = null;
+    var observedStage = null;           // the nodes the observer is attached to
+    var observedViewport = null;
     var firstRenderDone = false;
 
     function cfg() { return win.EvConfig.siteMap || {}; }
@@ -620,6 +625,7 @@
         lookup();
         if (!els.root) return false;
         if (!m) {
+            unobserve();                                    // the observed nodes are about to go; a later upload builds new ones
             if (els.viewport) els.viewport.parentNode.removeChild(els.viewport);
             if (els.places && els.places.parentNode) els.places.parentNode.removeChild(els.places);
             var tb0 = doc.getElementById('esm-toolbar');
@@ -703,11 +709,22 @@
         firstRenderDone = true;
     }
 
+    function unobserve() {
+        if (observer) observer.disconnect();
+        observer = null;
+        observedStage = observedViewport = null;
+    }
+
+    // Observe the CURRENT stage and viewport; when they were rebuilt (remove, then upload) re-attach to the new nodes.
     function observe() {
-        if (observer || !els.stage || !win.ResizeObserver) return;
+        if (!els.stage || !els.viewport || !win.ResizeObserver) return;
+        if (observer && observedStage === els.stage && observedViewport === els.viewport) return;
+        unobserve();
         observer = new win.ResizeObserver(function () { onResize(); });
         observer.observe(els.stage);
         observer.observe(els.viewport);
+        observedStage = els.stage;
+        observedViewport = els.viewport;
     }
 
     // ---- Showing a place ----------------------------------------------------------
