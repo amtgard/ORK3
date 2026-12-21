@@ -3652,11 +3652,20 @@ html[data-theme="dark"] #pk-addday-startdate { color-scheme:dark; }
 					<div id="pk-admin-ops-feedback" class="kn-admin-feedback" style="display:none"></div>
 					<div class="kn-admin-ops-row">
 						<div class="kn-admin-ops-info">
-							<strong>Reset Waivers</strong>
-							<p>Clears all waiver records for this park. This action cannot be undone.</p>
+							<strong>Expire Waivers</strong>
+							<p>Expire waivers by last sign-in date or waiver signed date. You'll see who is affected before anything changes.</p>
 						</div>
 						<button class="kn-admin-ops-btn kn-admin-ops-btn-danger" id="pk-admin-reset-waivers-btn">
-							<i class="fas fa-eraser"></i> Reset Waivers
+							<i class="fas fa-eraser"></i> Expire Waivers&hellip;
+						</button>
+					</div>
+					<div class="kn-admin-ops-row">
+						<div class="kn-admin-ops-info">
+							<strong>Waiver QR</strong>
+							<p>A printable code players scan to sign the waiver (needs digital waivers set up by your kingdom).</p>
+						</div>
+						<button class="kn-admin-ops-btn" id="pk-admin-waiver-qr-btn" type="button">
+							<i class="fas fa-qrcode"></i> Waiver QR
 						</button>
 					</div>
 				</div>
@@ -3850,6 +3859,7 @@ html[data-theme="dark"] #pk-addday-startdate { color-scheme:dark; }
 <?php endif; ?>
 
 <script src="<?= HTTP_TEMPLATE ?>revised-frontend/script/revised.js?v=<?= filemtime(__DIR__ . '/script/revised.js') ?>"></script>
+<?php if (!empty($CanManagePark) || !empty($CanAdminPark)) { $wvScope = 'park'; include __DIR__ . '/_waiver_admin_assets.tpl'; } ?>
 <script src="https://cdn.datatables.net/1.13.8/js/jquery.dataTables.min.js"></script>
 
 <script>

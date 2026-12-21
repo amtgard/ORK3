@@ -7123,28 +7123,7 @@ $(document).ready(function() {
 
     // ── Section: Operations ──────────────────────────────────
     function wireOps() {
-        var btn = gid('kn-admin-reset-waivers-btn');
-        if (!btn) return;
-        btn.addEventListener('click', function() {
-            knConfirm(
-                'This will reset all waivers for this kingdom. This action cannot be undone.',
-                function() {
-                    btn.disabled = true;
-                    $.post(BASE_URL + 'resetwaivers', {}, function(r) {
-                        btn.disabled = false;
-                        if (r && r.status === 0) {
-                            feedback('kn-admin-ops-feedback', r.message || 'Waivers reset.', true);
-                        } else {
-                            feedback('kn-admin-ops-feedback', (r && r.error) ? r.error : 'Reset failed.', false);
-                        }
-                    }, 'json').fail(function() {
-                        btn.disabled = false;
-                        feedback('kn-admin-ops-feedback', 'Request failed.', false);
-                    });
-                },
-                'Reset Waivers'
-            );
-        });
+        // Expire Waivers (kn-admin-reset-waivers-btn) is wired in script/waiver-admin.js
     }
 
     // ── Section: Edit Parks ──────────────────────────────────
@@ -15630,33 +15609,7 @@ function setupPronounPicker(cfg) {
             });
         }
 
-        // Reset Waivers
-        var resetBtn = gid('pk-admin-reset-waivers-btn');
-        if (resetBtn) {
-            resetBtn.addEventListener('click', function() {
-                knConfirm(
-                    'This will reset all waivers for this park. This action cannot be undone.',
-                    function() {
-                        resetBtn.disabled = true;
-                        fetch(AJAX_BASE + 'resetwaivers', { method: 'POST' })
-                        .then(function(r) { return r.json(); })
-                        .then(function(data) {
-                            resetBtn.disabled = false;
-                            if (data.status === 0) {
-                                pkFeedback('pk-admin-ops-feedback', data.message || 'Waivers reset.', true);
-                            } else {
-                                pkFeedback('pk-admin-ops-feedback', data.error || 'Reset failed.', false);
-                            }
-                        })
-                        .catch(function() {
-                            resetBtn.disabled = false;
-                            pkFeedback('pk-admin-ops-feedback', 'Request failed.', false);
-                        });
-                    },
-                    'Reset Waivers'
-                );
-            });
-        }
+        // Expire Waivers (pk-admin-reset-waivers-btn) is wired in script/waiver-admin.js
     });
 })();
 
