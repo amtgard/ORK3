@@ -1284,7 +1284,19 @@ html[data-theme="dark"] .ev-ds-action-btn:hover{background:rgba(72,187,120,.2)}
 								}
 							?></td>
 							<td><i class="fas fa-fw <?= $evCatCfg['icon'] ?>" style="color:<?= $evCatCfg['color'] ?>" data-tip="<?= htmlspecialchars($evCat) ?>"></i><?php if ($evSecCatCfg): ?><i class="fas fa-fw <?= $evSecCatCfg['icon'] ?>" style="color:<?= $evSecCatCfg['color'] ?>;margin-right:4px" data-tip="<?= htmlspecialchars($evSecCat) ?>"></i><?php else: ?><span style="display:inline-block;width:1.25em;margin-right:4px"></span><?php endif; ?><?= htmlspecialchars($item['Title']) ?><?php if (($evCat === 'Feast and Food' || $evSecCat === 'Feast and Food') && !empty($item['Menu'])): ?> <i class="fas fa-scroll" style="color:#e65100;font-size:10px;margin-left:4px;vertical-align:middle" data-tip="Has menu"></i><?php endif; ?></td>
-							<td><?= htmlspecialchars($item['Location']) ?></td>
+							<td><?php
+								// A location that is a place on the site map links to it; anything else stays plain text.
+								$_esmLocName = (!empty($SiteMap['Map']) && trim((string)$item['Location']) !== '') ? ($SiteMap['PlaceKeys'][EventSiteMap::placeKey((string)$item['Location'])] ?? null) : null;
+								if ($_esmLocName !== null) {
+									$_esmLocIcon = 'fa-map-marker-alt';
+									foreach (($SiteMap['Places'] ?? []) as $_esmLocPl) {
+										if ($_esmLocPl['Name'] === $_esmLocName) { $_esmLocIcon = EventSiteMap::iconFor((string)$_esmLocPl['Icon'])['fa']; break; }
+									}
+									echo '<button type="button" class="esm-place-link" data-place="' . htmlspecialchars($_esmLocName, ENT_QUOTES) . '" data-tip="Show on the site map"><i class="fas ' . htmlspecialchars($_esmLocIcon, ENT_QUOTES) . '" aria-hidden="true"></i> ' . htmlspecialchars($item['Location']) . '</button>';
+								} else {
+									echo htmlspecialchars($item['Location']);
+								}
+							?></td>
 							<td><?php foreach ($item['Leads'] ?? [] as $li => $lead) { if ($li > 0) echo ', '; echo '<a href="' . UIR . 'Player/profile/' . (int)$lead['MundaneId'] . '">' . htmlspecialchars($lead['Persona']) . '</a>'; } ?></td>
 							<td class="ev-sched-desc"><?= ev_autolink($item['Description']) ?></td>
 							<?php if ($evRowEditable): ?>
@@ -2854,7 +2866,11 @@ html[data-theme="dark"] #ev-attendance-table_wrapper .dataTables_paginate .pagin
 			<div class="ev-modal-row">
 				<div class="ev-modal-field ev-field-full">
 					<label>Location</label>
-					<input type="text" id="ev-sched-location" maxlength="255" placeholder="Main field, Feast hall, etc." autocomplete="off" style="width:100%">
+					<div class="ev-sched-loc-wrap" style="position:relative">
+						<input type="text" id="ev-sched-location" maxlength="255" placeholder="Main field, Feast hall, etc." autocomplete="off" style="width:100%" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="ev-sched-location-ac">
+						<span class="ev-sched-loc-mark" id="ev-sched-location-mark" hidden></span>
+						<div id="ev-sched-location-ac" class="kn-ac-results ev-sched-loc-ac" role="listbox" style="display:none"></div>
+					</div>
 				</div>
 			</div>
 			<div class="ev-modal-row">

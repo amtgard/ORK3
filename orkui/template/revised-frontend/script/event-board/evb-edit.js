@@ -252,6 +252,11 @@
         return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
     }
 
+    // The site map's places, read from the markers on the page. placesFromPois is
+    // memoised on the array, so a new array (esm:changed) gives fresh places and the
+    // same array costs nothing per keystroke.
+    function places() { return C.placesFromPois(((cfg().siteMap || {}).pois) || []); }
+
     function entryContext(overrides) {
         var c = cfg();
         var f = boardFacts(), items = f.items, days = f.days.slice();
@@ -269,6 +274,7 @@
             lastEnd: t && t.day === day ? { day: t.day, min: t.end } : null,
             lastDuration: t && t.end > t.start ? t.end - t.start : 60,
             locations: f.locations.slice(),
+            places: places(),
             canFeast: !!c.canManageFeast,
             // 'after court', 'before feast' look the items up; 'today' and
             // 'tomorrow' count from this date during the event.
@@ -1224,6 +1230,10 @@
                 if (state.entry && state.entry.getText().trim()) state.entry.reparse();
             });
         }
+        // Markers changed (the Map tab's edit mode): the line being typed reads the new places.
+        doc.addEventListener('esm:changed', function () {
+            if (state.entry && state.entry.getText().trim()) state.entry.reparse();
+        });
         // From the List view it opens the board first, as Build the schedule does.
         doc.querySelectorAll('.evb-edit-btn').forEach(function (b) {
             b.addEventListener('click', function () {
