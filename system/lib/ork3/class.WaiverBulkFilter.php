@@ -72,6 +72,7 @@ final class WaiverBulkFilter
             'SignedBefore' => $dates['SignedBefore'],
             'IncludeLegacyUnsigned' => array_key_exists('IncludeLegacyUnsigned', $in) ? !empty($in['IncludeLegacyUnsigned']) : true,
             'Notify' => !empty($in['Notify']),
+            'Today' => $today,
         ]];
     }
 
@@ -91,7 +92,7 @@ final class WaiverBulkFilter
             : "m.kingdom_id = $scopeId AND m.park_id IN ($parkList)";
         $scopeSub = 'SELECT sm.mundane_id FROM ' . $p . 'mundane sm WHERE ' . str_replace('m.', 'sm.', $scopePred);
 
-        $binds = [];
+        $binds = ['today' => (string) ($filter['Today'] ?? date('Y-m-d'))];
         $where = ['m.is_legend = 0', $scopePred];
         if (!empty($filter['SigninBefore'])) {
             $binds['signin_before'] = (string) $filter['SigninBefore'];
@@ -103,7 +104,7 @@ final class WaiverBulkFilter
         }
 
         $from = ' FROM ' . $p . 'mundane m'
-            . ' JOIN ' . $p . "waiver w ON w.mundane_id = m.mundane_id AND w.kingdom_id = m.kingdom_id AND w.status = 'active'"
+            . ' JOIN ' . $p . "waiver w ON w.mundane_id = m.mundane_id AND w.kingdom_id = m.kingdom_id AND w.status = 'active' AND (w.expires_on IS NULL OR w.expires_on >= :today)"
             . ' LEFT JOIN (SELECT mundane_id, MAX(date) AS last_date FROM ' . $p . 'attendance WHERE mundane_id IN (' . $scopeSub . ')'
             . ' GROUP BY mundane_id) a ON a.mundane_id = m.mundane_id'
             . ' LEFT JOIN ' . $p . 'park pk ON pk.park_id = m.park_id'

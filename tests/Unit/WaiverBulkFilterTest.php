@@ -26,6 +26,7 @@ final class WaiverBulkFilterTest extends TestCase
         $this->assertFalse($f['Notify']);
         $this->assertSame('kingdom', $f['Scope']);
         $this->assertSame(5, $f['ScopeId']);
+        $this->assertSame(self::TODAY, $f['Today']);
     }
 
     public function testExplicitFalseBooleans(): void
@@ -74,7 +75,8 @@ final class WaiverBulkFilterTest extends TestCase
         $this->assertStringContainsString('m.kingdom_id = 5', $q['Sql']);
         $this->assertStringNotContainsString(':signin_before', $q['Sql']);
         $this->assertStringNotContainsString(':signed_before', $q['Sql']);
-        $this->assertSame([], $q['Binds']);
+        $this->assertSame(['today' => self::TODAY], $q['Binds']);
+        $this->assertStringContainsString('(w.expires_on IS NULL OR w.expires_on >= :today)', $q['Sql']);
         $this->assertStringStartsWith('SELECT COUNT(*) AS n', $q['Sql']);
     }
 
@@ -82,14 +84,14 @@ final class WaiverBulkFilterTest extends TestCase
     {
         $q = $this->sql(['ParkIds' => [11]]);
         $this->assertStringContainsString('m.park_id IN (11)', $q['Sql']);
-        $this->assertSame([], $q['Binds']);
+        $this->assertSame(['today' => self::TODAY], $q['Binds']);
     }
 
     public function testSigninNeverSignedInToggle(): void
     {
         $with = $this->sql(['ParkIds' => [10], 'SigninBefore' => '2026-01-01']);
         $this->assertStringContainsString('(a.last_date < :signin_before OR a.last_date IS NULL)', $with['Sql']);
-        $this->assertSame(['signin_before' => '2026-01-01'], $with['Binds']);
+        $this->assertSame(['today' => self::TODAY, 'signin_before' => '2026-01-01'], $with['Binds']);
         $without = $this->sql(['ParkIds' => [10], 'SigninBefore' => '2026-01-01', 'IncludeNeverSignedIn' => false]);
         $this->assertStringContainsString('(a.last_date < :signin_before)', $without['Sql']);
         $this->assertStringNotContainsString('a.last_date IS NULL', $without['Sql']);
@@ -99,7 +101,7 @@ final class WaiverBulkFilterTest extends TestCase
     {
         $with = $this->sql(['ParkIds' => [10], 'SignedBefore' => '2026-02-03']);
         $this->assertStringContainsString('(w.signed_at < :signed_before OR w.signed_at IS NULL)', $with['Sql']);
-        $this->assertSame(['signed_before' => '2026-02-03 00:00:00'], $with['Binds']);
+        $this->assertSame(['today' => self::TODAY, 'signed_before' => '2026-02-03 00:00:00'], $with['Binds']);
         $without = $this->sql(['ParkIds' => [10], 'SignedBefore' => '2026-02-03', 'IncludeLegacyUnsigned' => false]);
         $this->assertStringContainsString('(w.signed_at < :signed_before)', $without['Sql']);
         $this->assertStringNotContainsString('w.signed_at IS NULL', $without['Sql']);
@@ -111,7 +113,7 @@ final class WaiverBulkFilterTest extends TestCase
         $this->assertStringContainsString(':signin_before', $q['Sql']);
         $this->assertStringContainsString(':signed_before', $q['Sql']);
         $this->assertMatchesRegularExpression('/a\.last_date < :signin_before.*\) AND \(w\.signed_at < :signed_before/', $q['Sql']);
-        $this->assertSame(['signin_before', 'signed_before'], array_keys($q['Binds']));
+        $this->assertSame(['today', 'signin_before', 'signed_before'], array_keys($q['Binds']));
     }
 
     public function testModes(): void

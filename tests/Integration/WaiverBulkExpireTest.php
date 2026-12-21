@@ -236,14 +236,34 @@ final class WaiverBulkExpireTest extends TestCase
         $this->assertSame(0, $this->fx->flag($p['mundane_id']));
     }
 
-    public function testNotifyToggleControlsNotifiedStage(): void
+    private function expiredBells(int $mid): int
+    {
+        $s = $this->pdo->prepare('SELECT COUNT(*) FROM ' . DB_PREFIX . "notification WHERE mundane_id = ? AND type = 'waiver_expired'");
+        $s->execute([$mid]);
+        return (int) $s->fetchColumn();
+    }
+
+    public function testNotifyToggleSendsOneBellNow(): void
     {
         $quiet = $this->player(0, 'quiet');
         $loud = $this->player(1, 'loud');
         $this->doExpire(['ParkIds' => [$this->parks[0]]]);
         $this->doExpire(['ParkIds' => [$this->parks[1]], 'Notify' => 1]);
-        $this->assertSame(3, (int) $this->fx->waiverRows($quiet['mundane_id'])[0]['notified_stage']);
-        $this->assertNotSame(3, (int) $this->fx->waiverRows($loud['mundane_id'])[0]['notified_stage']);
+        $this->assertSame(0, $this->expiredBells($quiet['mundane_id']));
+        $this->assertSame(1, $this->expiredBells($loud['mundane_id']));
+        foreach ([$quiet, $loud] as $p) {
+            $this->assertSame(0, $this->fx->flag($p['mundane_id']));
+            $this->assertNull($this->fx->waiverExpires($p['mundane_id']));
+        }
+    }
+
+    public function testLapsedActiveRowIsNotACandidate(): void
+    {
+        $p = $this->player(0, 'lapsed');
+        $this->pdo->prepare('UPDATE ' . DB_PREFIX . 'waiver SET expires_on = ? WHERE mundane_id = ?')
+            ->execute([date('Y-m-d', strtotime('-2 days')), $p['mundane_id']]);
+        $live = $this->player(0, 'live');
+        $this->assertSame(1, $this->previewCount($this->in(['ParkIds' => [$this->parks[0]]])));
     }
 
     public function testAllParksNoFiltersEqualsFullReset(): void

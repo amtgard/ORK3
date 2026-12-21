@@ -447,7 +447,7 @@ class SearchService extends Ork3
             $opt[] = "m.park_id =" . (int)$park_id;
         }
         if (is_numeric($waivered) && $waivered > 0) {
-            $opt[] = "waivered =".($waivered ? 1 : 0);
+            $opt[] = Waiver::activeSql('m');
         }
         $opt[] = "(m.kingdom_id != 15 AND (p.kingdom_id IS NULL OR p.kingdom_id != 15))";
         $order = $order ?? 'order by m.active DESC, persona';
@@ -465,7 +465,7 @@ class SearchService extends Ork3
         );
         $sql = "select 
 						`mundane_id`, m.`active`, `given_name`, `surname`, `other_name`, concat(`given_name`,' ',`surname`) as `mundane`, `username`, `persona`, p.park_id, k.kingdom_id, 
-						`restricted`, `suspended`, `suspended_at`, `suspended_until`, `waivered`, m.`is_legend`, m.`legend_year`, `company_id`, `penalty_box`, k.name as kingdom_name, p.name as park_name, p.abbreviation as p_abbr, k.abbreviation as k_abbr,
+						`restricted`, `suspended`, `suspended_at`, `suspended_until`, " . Waiver::activeExpr('m') . " AS waivered, m.`is_legend`, m.`legend_year`, `company_id`, `penalty_box`, k.name as kingdom_name, p.name as park_name, p.abbreviation as p_abbr, k.abbreviation as k_abbr,
 						(m.email IS NOT NULL AND m.email <> '') as has_email
 					from " . DB_PREFIX . "mundane m
 						left join " . DB_PREFIX . "kingdom k on k.kingdom_id = m.kingdom_id

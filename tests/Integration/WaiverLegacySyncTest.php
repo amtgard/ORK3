@@ -267,4 +267,102 @@ final class WaiverLegacySyncTest extends TestCase
             $this->assertSame(Waiver::recompute($p['mundane_id']), $this->fx->flag($p['mundane_id']));
         }
     }
+
+    // ---- Round 2: waiver_expires and the yapo hazards -------------------------------------------
+
+    /** A player whose active row (and cached flag/date) lapsed the given number of days ago. */
+    private function lapsedPlayer(string $name, int $daysAgo = 1): array
+    {
+        $p = $this->fx->createPlayer($this->park, $name, 1, date('Y-m-d', strtotime("-$daysAgo days")));
+        $this->insertActiveRow($p['mundane_id'], date('Y-m-d', strtotime("-$daysAgo days")));
+        return $p;
+    }
+
+    private function insertActiveRow(int $mid, ?string $expiresOn): void
+    {
+        $now = date('Y-m-d H:i:s');
+        $this->pdo->prepare(
+            'INSERT INTO ' . DB_PREFIX . 'waiver (mundane_id, kingdom_id, park_id, source, status, confirm_method, signed_at, expires_on, created_by, created_at, updated_at)'
+            . ' VALUES (?, ?, ?, \'manual\', \'active\', \'officer\', ?, ?, 0, ?, ?)'
+        )->execute([$mid, $this->kid, $this->park, $now, $expiresOn, $now, $now]);
+    }
+
+    /** @return array{0:int,1:?string} the stored pair */
+    private function pair(int $mid): array
+    {
+        return [$this->fx->flag($mid), $this->fx->waiverExpires($mid)];
+    }
+
+    public function testOfficerRepostForLapsedPlayerMintsNewRowWithFreshDate(): void
+    {
+        $this->cfg('manual');  // mode 'none' never dates a row
+        $p = $this->lapsedPlayer('lp1');
+        $this->updatePlayer($p['mundane_id'], 1);
+        $manual = array_filter($this->fx->waiverRows($p['mundane_id']), fn ($r) => $r['status'] === 'active' && $r['source'] === 'manual' && $r['expires_on'] === date('Y-m-d', strtotime('+365 days')));
+        $this->assertCount(1, $manual);
+        $this->assertSame([1, date('Y-m-d', strtotime('+365 days'))], $this->pair($p['mundane_id']));
+    }
+
+    public function testNeverExpireKingdomLeavesNullDateAfterYapoSave(): void
+    {
+        $this->pdo->exec('INSERT INTO ' . DB_PREFIX . "waiver_config (kingdom_id, mode, expire_days, created_at, updated_at) VALUES ({$this->kid}, 'manual', NULL, NOW(), NOW())");
+        $p = $this->lapsedPlayer('lp2', 5);
+        $this->updatePlayer($p['mundane_id'], 1);
+        $this->assertSame([1, null], $this->pair($p['mundane_id']));
+    }
+
+    public function testOfficerPostingZeroForLapsedPlayerRevokesNothing(): void
+    {
+        $p = $this->lapsedPlayer('lp3');
+        $this->updatePlayer($p['mundane_id'], 0);
+        foreach ($this->fx->waiverRows($p['mundane_id']) as $r) {
+            $this->assertNotSame('revoked', $r['status']);
+        }
+        $this->assertSame([0, null], $this->pair($p['mundane_id']));
+    }
+
+    public function testMoveLeavesThePairEqualToRecompute(): void
+    {
+        $kid2 = $this->fx->createKingdom('ls4');
+        $other = $this->fx->createPark($kid2, 'z');
+        $this->pdo->prepare('INSERT INTO ' . DB_PREFIX . 'authorization (mundane_id, park_id, kingdom_id, event_id, unit_id, role) VALUES (?, ?, 0, 0, 0, \'create\')')
+            ->execute([$this->officer['mundane_id'], $other]);
+        $exp = date('Y-m-d', strtotime('+30 days'));
+        $cases = ['keep' => $this->park2, 'clear' => $this->park2, 'cross' => $other];
+        foreach ($cases as $policy => $dest) {
+            $p = $this->fx->createPlayer($this->park, 'mv' . $policy, 1, $exp);
+            $this->insertActiveRow($p['mundane_id'], $exp);
+            $this->pdo->exec('DELETE FROM ' . DB_PREFIX . "waiver_config WHERE kingdom_id = {$this->kid}");
+            $this->cfg('manual', $policy === 'clear' ? 'clear' : 'keep');
+            $this->assertSame(0, $this->move($p['mundane_id'], $dest)['Status']);
+            $stored = $this->pair($p['mundane_id']);
+            Waiver::recompute($p['mundane_id']);
+            $this->assertSame($stored, $this->pair($p['mundane_id']), "after move ($policy)");
+        }
+        $keepP = $this->fx->createPlayer($this->park, 'mvk2', 1, $exp);
+        $this->insertActiveRow($keepP['mundane_id'], $exp);
+        $this->pdo->exec('DELETE FROM ' . DB_PREFIX . "waiver_config WHERE kingdom_id = {$this->kid}");
+        $this->cfg('manual', 'keep');
+        $this->move($keepP['mundane_id'], $this->park2);
+        $this->assertSame([1, $exp], $this->pair($keepP['mundane_id']));
+    }
+
+    public function testResetWaiversClearsBothColumns(): void
+    {
+        $p = $this->fx->createPlayer($this->park, 'rs', 1, date('Y-m-d', strtotime('+30 days')));
+        $this->insertActiveRow($p['mundane_id'], date('Y-m-d', strtotime('+30 days')));
+        $this->assertSame(0, Ork3::$Lib->player->ResetWaivers(['Token' => $this->officer['token'], 'KingdomId' => $this->kid])['Status']);
+        $this->assertSame([0, null], $this->pair($p['mundane_id']));
+        $this->pdo->exec("DELETE FROM " . DB_PREFIX . "danger_audit WHERE entity_id = {$this->kid} AND method_call LIKE '%ResetWaivers'");
+    }
+
+    public function testUnrelatedUpdatePlayerSaveKeepsTheDate(): void
+    {
+        $exp = date('Y-m-d', strtotime('+40 days'));
+        $p = $this->fx->createPlayer($this->park, 'un', 1, $exp);
+        $this->insertActiveRow($p['mundane_id'], $exp);
+        $this->updatePlayer($p['mundane_id'], 1);
+        $this->assertSame([1, $exp], $this->pair($p['mundane_id']));
+        $this->assertCount(1, $this->fx->waiverRows($p['mundane_id']));
+    }
 }
