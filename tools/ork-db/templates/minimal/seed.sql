@@ -28,16 +28,16 @@ INSERT INTO ork_class (class_id, name, active) VALUES
   (15,'Warrior',1),
   (16,'Wizard',1);
 
-INSERT INTO ork_kingdom (kingdom_id, name, abbreviation, parent_kingdom_id) VALUES (1,'Kingdom of Test Hollow','KTH',0),(2,'Kingdom of Sample Fen','KSF',0);
+INSERT INTO ork_kingdom (kingdom_id, name, abbreviation, parent_kingdom_id) VALUES (10,'Kingdom of Test Hollow','KTH',0),(11,'Kingdom of Sample Fen','KSF',0);
 
 INSERT INTO ork_park (park_id, kingdom_id, name, abbreviation, url, address, city, province, postal_code,
                       google_geocode, latitude, longitude, location, map_url, description, directions) VALUES
-  (1,1,'Barrow Downs','BD','','1 Example Rd','Exampleton','TX','00000','',30.0,-97.0,'','','Synthetic park one.',''),
-  (2,1,'Marsh End','ME','','2 Example Rd','Sampleville','TX','00001','',30.5,-97.5,'','','Synthetic park two.',''),
-  (3,2,'Fen Gate','FG','','3 Example Rd','Fenton','OK','00002','',35.0,-97.0,'','','Synthetic park in the second kingdom.','');
+  (10,10,'Barrow Downs','BD','','1 Example Rd','Exampleton','TX','00000','',30.0,-97.0,'','','Synthetic park one.',''),
+  (11,10,'Marsh End','ME','','2 Example Rd','Sampleville','TX','00001','',30.5,-97.5,'','','Synthetic park two.',''),
+  (12,11,'Fen Gate','FG','','3 Example Rd','Fenton','OK','00002','',35.0,-97.0,'','','Synthetic park in the second kingdom.','');
 
 INSERT INTO ork_parktitle (parktitle_id, kingdom_id, title, class, minimumattendance, minimumcutoff, period, period_length) VALUES
-  (1,1,'Shire',0,5,1,'month',6),(2,1,'Barony',0,10,1,'month',6),(3,1,'Duchy',0,16,1,'month',6);
+  (1,10,'Shire',0,5,1,'month',6),(2,10,'Barony',0,10,1,'month',6),(3,10,'Duchy',0,16,1,'month',6);
 
 INSERT INTO ork_award (award_id, name, proposed_name, deprecate, is_ladder, is_title, title_class, peerage, crown_points, crown_limit, officer_role) VALUES
   (100,'Archduchess','',0,0,1,100,'None',0,0,'none'),
@@ -148,14 +148,19 @@ INSERT INTO ork_award (award_id, name, proposed_name, deprecate, is_ladder, is_t
 
 INSERT INTO ork_mundane (mundane_id, given_name, surname, other_name, username, persona, email, park_id, kingdom_id, token,
                          waiver_ext, password_expires, password_salt, xtoken, reeve_qualified_until, active, pronoun_id) VALUES
-  (1,'Ada','Admin','','admin','Admin Seed','admin@example.invalid',1,1,'','','2030-01-01 00:00:00','790e9f39210cba5d70da29675c0a4db7','','0000-00-00',1,3),
-  (2,'Bryn','Barrow','','bryn_b','Bryn of Barrow','bryn@example.invalid',1,1,'','','2030-01-01 00:00:00','','','0000-00-00',1,1),
-  (3,'Corin','Marsh','','corin_m','Corin Marsh','corin@example.invalid',2,1,'','','2030-01-01 00:00:00','','','0000-00-00',1,2),
-  (4,'Dale','Downs','','dale_d','Dale Downs','dale@example.invalid',1,1,'','','2030-01-01 00:00:00','','','0000-00-00',1,3),
-  (5,'Edda','End','','edda_e','Edda End','edda@example.invalid',2,1,'','','2030-01-01 00:00:00','','','0000-00-00',1,1),
-  (6,'Fenn','Gate','','fenn_g','Fenn Gate','fenn@example.invalid',3,2,'','','2030-01-01 00:00:00','','','0000-00-00',1,3);
+  (1,'Ada','Admin','','admin','Admin Seed','admin@example.invalid',10,10,'','','2030-01-01 00:00:00','790e9f39210cba5d70da29675c0a4db7','','0000-00-00',1,3),
+  (2,'Bryn','Barrow','','bryn_b','Bryn of Barrow','bryn@example.invalid',10,10,'','','2030-01-01 00:00:00','','','0000-00-00',1,1),
+  (3,'Corin','Marsh','','corin_m','Corin Marsh','corin@example.invalid',11,10,'','','2030-01-01 00:00:00','','','0000-00-00',1,2),
+  (4,'Dale','Downs','','dale_d','Dale Downs','dale@example.invalid',10,10,'','','2030-01-01 00:00:00','','','0000-00-00',1,3),
+  (5,'Edda','End','','edda_e','Edda End','edda@example.invalid',11,10,'','','2030-01-01 00:00:00','','','0000-00-00',1,1),
+  (6,'Fenn','Gate','','fenn_g','Fenn Gate','fenn@example.invalid',12,11,'','','2030-01-01 00:00:00','','','0000-00-00',1,3);
 
-INSERT INTO ork_authorization (mundane_id, park_id, kingdom_id, event_id, unit_id, role) VALUES (1,0,1,0,0,'admin');
+-- Kingdom officers (park_id 0 = kingdom level). Roles match the officer directory columns; GMR left vacant on purpose.
+INSERT INTO ork_officer (kingdom_id, park_id, mundane_id, role, system, authorization_id) VALUES
+  (10,0,2,'Monarch',0,0),(10,0,3,'Regent',0,0),(10,0,4,'Prime Minister',0,0),(10,0,5,'Champion',0,0),
+  (11,0,6,'Monarch',0,0);
+
+INSERT INTO ork_authorization (mundane_id, park_id, kingdom_id, event_id, unit_id, role) VALUES (1,0,10,0,0,'admin');
 
 INSERT INTO ork_credential (`key`, expiration, resetrequest) VALUES
   ('QqC8nmZM7n9ELvW4bPo/D4x5OSjT2R4IpHwFS8lCyjqVFMi0N/HzWBbwp2Dvf4VPfeV1..','2030-01-01 00:00:00',0);
@@ -163,31 +168,31 @@ INSERT INTO ork_credential (`key`, expiration, resetrequest) VALUES
 INSERT INTO ork_kingdomaward (kingdom_id, award_id, name, is_ladder, is_title, title_class)
   SELECT k.kingdom_id, a.award_id, a.name, a.is_ladder, a.is_title, a.title_class FROM ork_award a JOIN ork_kingdom k WHERE a.deprecate = 0;
 INSERT INTO ork_kingdomaward (kingdom_id, award_id, name, is_ladder, is_title, title_class) VALUES
-  (1,132,'Master Reeve',0,0,0),
-  (1,37,'Paragon AntiPaladin',0,0,0),
-  (1,126,'Woman-at-Arms',0,0,0),
-  (1,0,'Baronial Guildmaster of Reeves',0,0,0),
-  (1,0,'Baronial Prime Minister',0,0,0),
-  (1,0,'Custom Award',0,0,0),
-  (1,0,'Ducal Champion',0,0,0),
-  (1,0,'Ducal Guildmaster of Reeves',0,0,0),
-  (1,0,'Ducal Prime Minister',0,0,0),
-  (1,0,'Esquire',0,0,0),
-  (1,0,'Grand Ducal Champion',0,0,0),
-  (1,0,'Grand Ducal Guildmaster of Reeves',0,0,0),
-  (1,0,'Grand Ducal Prime Minister',0,0,0),
-  (1,0,'Justicar',0,0,0),
-  (1,0,'Kingdom Guildmaster of Reeves',0,0,0),
-  (1,0,'Kingdom Senator',0,0,0),
-  (1,0,'Kingdom Spotlight',0,0,0),
-  (1,0,'Master',0,0,0),
-  (1,0,'Principality Guildmaster of Reeves',0,0,0),
-  (1,0,'Shire Champion',0,0,0),
-  (1,0,'Shire Guildmaster of Reeves',0,0,0),
-  (1,0,'Shire Prime Minister',0,0,0),
-  (1,0,'Walker In The Middle',0,0,0);
+  (10,132,'Master Reeve',0,0,0),
+  (10,37,'Paragon AntiPaladin',0,0,0),
+  (10,126,'Woman-at-Arms',0,0,0),
+  (10,0,'Baronial Guildmaster of Reeves',0,0,0),
+  (10,0,'Baronial Prime Minister',0,0,0),
+  (10,0,'Custom Award',0,0,0),
+  (10,0,'Ducal Champion',0,0,0),
+  (10,0,'Ducal Guildmaster of Reeves',0,0,0),
+  (10,0,'Ducal Prime Minister',0,0,0),
+  (10,0,'Esquire',0,0,0),
+  (10,0,'Grand Ducal Champion',0,0,0),
+  (10,0,'Grand Ducal Guildmaster of Reeves',0,0,0),
+  (10,0,'Grand Ducal Prime Minister',0,0,0),
+  (10,0,'Justicar',0,0,0),
+  (10,0,'Kingdom Guildmaster of Reeves',0,0,0),
+  (10,0,'Kingdom Senator',0,0,0),
+  (10,0,'Kingdom Spotlight',0,0,0),
+  (10,0,'Master',0,0,0),
+  (10,0,'Principality Guildmaster of Reeves',0,0,0),
+  (10,0,'Shire Champion',0,0,0),
+  (10,0,'Shire Guildmaster of Reeves',0,0,0),
+  (10,0,'Shire Prime Minister',0,0,0),
+  (10,0,'Walker In The Middle',0,0,0);
 
-INSERT INTO ork_event (event_id, kingdom_id, park_id, mundane_id, unit_id, name) VALUES (1,1,1,1,0,'Test Hollow Gathering');
+INSERT INTO ork_event (event_id, kingdom_id, park_id, mundane_id, unit_id, name) VALUES (1,10,10,1,0,'Test Hollow Gathering');
 INSERT INTO ork_event_calendardetail (event_calendardetail_id, event_id, price, event_start, event_end, description, url, url_name,
     address, province, postal_code, city, country, map_url, map_url_name, google_geocode, location, latitude, longitude) VALUES
   (1,1,0.00,DATE_ADD(CURDATE(), INTERVAL 30 DAY),DATE_ADD(CURDATE(), INTERVAL 32 DAY),'Synthetic seed event.','','',
