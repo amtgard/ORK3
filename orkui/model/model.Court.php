@@ -121,6 +121,12 @@ class Model_Court extends Model
         return $this->_court()->getCourtGiverOptions($court_id);
     }
 
+    // A grantor choice as a giver entry, [] for the automatic one, null when refused.
+    public function resolve_grantor($court_id, $choice)
+    {
+        return $this->_court()->resolveGrantor($court_id, $choice);
+    }
+
     public function snapshot_court_givers($court_id)
     {
         return $this->_court()->snapshotCourtGivers($court_id);

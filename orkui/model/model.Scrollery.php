@@ -339,9 +339,8 @@ class Model_Scrollery extends Model
      * no name to print (a court run is an officer printing a new certificate, and
      * compose() refuses the same case for the same reason), then no player record.
      *
-     * The certificate row and its citation: Scroll::CourtLineRow(). The giver is the line's own
-     * when one is set, else the court's default giver — getCourtGiverOptions() is
-     * read once per run, and only if some line needs it.
+     * The certificate row and its citation: Scroll::CourtLineRow(). The giver is
+     * Court::lineGrantor(): the line's captured or planned one, else the court's.
      *
      * Scrolls keeps the court's running order and is capped at
      * Scroll::MAX_PRINT_RUN; printable lines past the cap are counted in Dropped.
@@ -430,7 +429,7 @@ class Model_Scrollery extends Model
             ? []
             : $this->scroll_query()->ScrollRecipients(array_keys($mundaneIds));
 
-        $defaultGiver = null;
+        $giverOptions = null;
         $scrolls      = [];
         $skipped      = [];
         $meta         = [];
@@ -443,12 +442,8 @@ class Model_Scrollery extends Model
             $reason    = Scroll::CourtLineSkipReason($choice, $recipient);
 
             if ($reason === '') {
-                if ((int) ($line['GivenByMundaneId'] ?? 0) > 0) {
-                    $givenBy = (string) ($line['GivenByPersona'] ?? '');
-                } else {
-                    $defaultGiver ??= Ork3::$Lib->court->getCourtGiverOptions($courtId)['default'] ?? [];
-                    $givenBy = (string) (is_array($defaultGiver) ? ($defaultGiver['persona'] ?? '') : '');
-                }
+                $giverOptions ??= Ork3::$Lib->court->getCourtGiverOptions($courtId);
+                $givenBy = (string) (Court::lineGrantor($line, $giverOptions)['persona'] ?? '');
 
                 $context = [
                     'player'      => (string) ($recipient['Persona'] ?? ''),

@@ -523,6 +523,12 @@ html[data-theme="dark"] .cp-send-local-btn[data-tip]:hover::after { background: 
 .cp-script-cite-text { margin-top: 4px; color: #2d3748; line-height: 1.5; }
 .cp-script-cite-artisans { margin-top: 4px; color: #4a5568; font-size: 13px; }
 .cp-script-cite-artisans strong { color: #2d3748; }
+/* Grantor on the printed sheets: outline only, in the sheet's own ink. */
+.cp-script-cite-grantor { margin-top: 3px; font-size: 13px; color: #4a5568; }
+.cp-grantor-pill.cp-script-grantor,
+html[data-theme="dark"] .cp-grantor-pill.cp-script-grantor { background: transparent; border-color: currentColor; color: inherit; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; font-size: 10px; padding: 0 7px; vertical-align: baseline; }
+.cp-prep-grantor { font-size: 12px; }
+html[data-theme="dark"] .cp-script-cite-grantor { color: #a0aec0; }
 /* Item 17: an inherited citation is the RECOMMENDER's wording, not the Crown's — it
    reads on the sheet, but never looks like vetted copy. */
 .cp-script-cite-inherited { font-style: italic; color: #4a5568; }
@@ -868,6 +874,18 @@ button#cp-expand-all i { font-size: 10px; }
 .cp-cell-award .cp-award-name-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .cp-cell-award .cp-award-rank:not(.ladder-rank) { color: #a0aec0; font-size: 11px; flex-shrink: 0; font-weight: 600; }
 .cp-cell-award .cp-award-rank.ladder-rank { font-size: 11px; flex-shrink: 0; font-weight: 600; }
+/* The award over its grantor pill. The pill takes the line the two status chips
+   already give the row, so it costs no height. */
+.cp-cell-awardcol { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; }
+.cp-cell-awardcol > * { max-width: 100%; }
+.cp-grantor-slot { display: flex; min-width: 0; }
+.cp-award-row.cp-skipped .cp-grantor-slot { opacity: .6; }
+.cp-hero-meta .cp-grantor-pill { font-size: 12px; padding: 2px 10px; }
+/* Choose Grantor modal */
+.cp-grantor-group { margin-bottom: 12px; }
+.cp-grantor-label { margin-bottom: 6px; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: #718096; }
+html[data-theme="dark"] .cp-grantor-label { color: #97a3b4; }
+.cp-grantor-group .cp-giver-pills { margin-bottom: 0; }
 .cp-cell-type    { display: flex; align-items: center; }
 .cp-cell-type > * { width: 100%; text-align: center; }
 .cp-cell-flags   { display: flex; gap: 4px; align-items: center; flex-wrap: nowrap; overflow: hidden; }
@@ -1059,12 +1077,18 @@ html[data-theme="dark"] .cp-print-bar-note { color: #e2e8f0; border-top-color: r
 /* Cozy mode: allow recipient to wrap park abbrev underneath */
 .cp-density-cozy .cp-cell-recipient { flex-direction: column; align-items: flex-start; gap: 1px; }
 .cp-density-cozy .cp-cell-recipient .cp-award-park { font-size: 10px; margin-left: 0; }
-.cp-density-cozy .cp-cell-award { flex-direction: column; align-items: flex-start; gap: 1px; line-height: 1.3; }
+/* Award name on its own line, then rank and grantor side by side. */
+.cp-density-cozy .cp-cell-awardcol { flex-flow: row wrap; align-items: center; gap: 2px 5px; line-height: 1.3; }
+.cp-density-cozy .cp-cell-award { display: contents; }
+.cp-density-cozy .cp-cell-award .cp-award-name-text { flex: 1 0 100%; color: #4a5568; }
+html[data-theme="dark"] .cp-density-cozy .cp-cell-award .cp-award-name-text { color: #a0aec0; }
 
 /* Compact mode: shrink padding aggressively */
 .cp-density-compact .cp-cell-recipient { font-size: 12px; }
 .cp-density-compact .cp-cell-recipient .cp-award-park { font-size: 10px; }
 .cp-density-compact .cp-cell-award      { font-size: 12px; }
+.cp-density-compact .cp-cell-awardcol   { gap: 1px; }
+.cp-density-compact .cp-grantor-pill    { font-size: 10px; line-height: 1.35; }
 .cp-density-compact .cp-flag-local,
 .cp-density-compact .cp-flag-rec        { width: 16px; height: 16px; font-size: 8px; }
 .cp-density-comfortable .cp-flag-local,
@@ -1535,7 +1559,8 @@ html[data-theme="dark"] .cp-script-note-title { color: #e2e8f0; }
     .cp-cell-order     { order: 2; flex: 0 0 auto; }
     .cp-cell-recipient { order: 3; flex: 1 1 auto; font-size: 15px; flex-direction: row; align-items: baseline; }
     .cp-cell-chevron   { order: 4; flex: 0 0 auto; margin-left: auto; }
-    .cp-cell-award     { order: 5; flex: 1 1 100%; font-size: 14px; }
+    .cp-cell-awardcol  { order: 5; flex: 1 1 100%; }
+    .cp-cell-award     { font-size: 14px; }
     .cp-cell-type      { order: 6; flex: 0 0 auto; }
     .cp-cell-type > *  { width: auto; }
     .cp-cell-flags     { order: 7; flex: 0 0 auto; }
@@ -1556,6 +1581,7 @@ html[data-theme="dark"] .cp-script-note-title { color: #e2e8f0; }
     .cp-page .cp-row-grid .cp-reorder-btn { width: 44px; height: 36px; font-size: 13px; min-height: 36px; }
     /* Side by side when both labels fit whole (max-content); on a narrower phone
        they wrap to one full-width chip per line rather than ellipsising. */
+    .cp-page .cp-cell-awardcol button.cp-grantor-pill { min-height: 44px; padding: 0 16px; font-size: 13px; }
     .cp-page .cp-cell-tracking button.cp-chip {
         flex: 1 1 0; min-width: max-content; justify-content: center; gap: 6px;
         min-height: 44px; padding: 0 10px; border-radius: 22px;
@@ -2035,6 +2061,8 @@ html[data-theme="dark"] .cp-rp-nomatch { color: #718096; }
                 <?php if (!empty($court['RecorderPersona'])): ?>
                 <span><i class="fas fa-user-check"></i>Recorder: <?= htmlspecialchars($court['RecorderPersona']) ?></span>
                 <?php endif; ?>
+                <!-- Painted by cpPaintCourtGrantor(), like every award row's .cp-grantor-slot -->
+                <span id="cp-court-grantor"></span>
             </div>
         </div>
 
@@ -2220,6 +2248,7 @@ $_stat_html = function ($type) use ($_track_counts) {
                         <li>Pull awards from <strong>Add from Recs</strong>, or use <strong>+ Award</strong> and <strong>+ Title</strong> for anyone. <strong>+ Note</strong> puts non-award business on the order, such as announcements or an officer changeover, and can name the people it is about.</li>
                         <li>The <strong>Sort Order</strong> buttons set a reading order in one click: <strong>By Precedence</strong>, <strong>By Type</strong> or <strong>By Recipient</strong>. Then drag a row by <i class="fas fa-grip-vertical cp-about-arrow"></i> or use its <i class="fas fa-arrow-up cp-about-arrow"></i><i class="fas fa-arrow-down cp-about-arrow"></i> arrows.</li>
                         <li>Expand a row, or use <strong>Expand all</strong>, for the <strong>Public Comment</strong> (published on the Court Report), <strong>Internal Notes</strong>, <strong>Pass to Local</strong> and the <strong>artisans</strong> to thank. Changes save themselves a few seconds after you stop.</li>
+                        <li>The <span class="cp-grantor-pill"><i class="fas fa-hand-holding-heart" aria-hidden="true"></i><span class="cp-grantor-seat"><i class="fas fa-crown" aria-hidden="true"></i> Monarch</span></span> pill is the <strong>grantor</strong>: who gives the award. Click the one under the court&rsquo;s name to choose for the whole court, or the one on an award to change just that award. A crown is a kingdom officer, a tree is a park officer.</li>
                         <li>On a court held at a park, <strong>Edit Details</strong> sets the <strong>Court Type</strong>: a Kingdom Court gives its awards from the kingdom.</li>
                     </ul>
 
@@ -2485,9 +2514,12 @@ $_stat_html = function ($type) use ($_track_counts) {
                     <?php if (!empty($aw['ParkAbbrev'])): ?><span class="cp-award-park"><?= htmlspecialchars($aw['ParkAbbrev']) ?></span><?php endif; ?>
                     <?php if (!empty($aw['Notes'])): ?><button class="cp-note-btn" data-note="<?= htmlspecialchars($aw['Notes']) ?>" onclick="event.stopPropagation();cpShowNote(this)" data-tip="View note" aria-label="View internal note"><i class="fas fa-comment-alt"></i></button><?php endif; ?>
                 </div>
-                <div class="cp-cell cp-cell-award">
+                <div class="cp-cell cp-cell-awardcol">
+                    <div class="cp-cell-award">
                     <span class="cp-award-name-text"><?= htmlspecialchars($aw['AwardName']) ?></span>
                     <?php if ($aw['IsLadder'] && $aw['Rank'] > 0): ?><span class="ladder-rank cp-award-rank" data-lvl="<?= min((int)$aw['Rank'], 10) ?>">Rank <?= (int)$aw['Rank'] ?></span><?php elseif ($aw['IsLadder']): ?><span class="ladder-rank ladder-rank-unset cp-award-rank" data-tip="Ladder award — the rank is chosen when this line is granted.">Rank at grant</span><?php endif; ?>
+                    </div>
+                    <span class="cp-grantor-slot"></span>
                 </div>
                 <div class="cp-cell cp-cell-type">
                     <span class="<?= $typeClass ?>" data-tip="<?= htmlspecialchars($typeTip) ?>"><?= $typeLabel ?></span>
@@ -3017,6 +3049,33 @@ $_stat_html = function ($type) use ($_track_counts) {
             <button class="cp-btn-primary" id="cp-cm-save" onclick="cpSubmitCourtMeta()">
                 <i class="fas fa-check"></i> Save Changes
             </button>
+        </div>
+    </div>
+</div>
+
+<!-- Choose Grantor Modal — one for the court and for a single award -->
+<div class="cp-overlay" id="cp-grantor-modal">
+    <div class="cp-modal cp-modal-sm" role="dialog" aria-modal="true" aria-labelledby="cp-grantor-modal-title">
+        <div class="cp-modal-header">
+            <h3 id="cp-grantor-modal-title"><i class="fas fa-hand-holding-heart" style="color:#b83280;margin-right:8px"></i><span id="cp-grantor-title-text"></span></h3>
+            <button class="cp-modal-close" onclick="cpCloseGrantorModal()" aria-label="Close">&times;</button>
+        </div>
+        <div class="cp-modal-body">
+            <p id="cp-grantor-for" style="margin:0 0 12px;font-size:13px"></p>
+            <div id="cp-grantor-groups"></div>
+            <div class="cp-field">
+                <label for="cp-grantor-text">Other</label>
+                <div class="cp-ac-wrap">
+                    <input type="text" id="cp-grantor-text" placeholder="Search for any player…" autocomplete="off" oninput="cpGrantorSearchInput(this)">
+                    <div class="cp-ac-dropdown" id="cp-grantor-ac"></div>
+                </div>
+                <input type="hidden" id="cp-grantor-id">
+            </div>
+            <div class="cp-error" id="cp-grantor-error"></div>
+        </div>
+        <div class="cp-modal-footer">
+            <button class="cp-btn-outline" onclick="cpCloseGrantorModal()">Cancel</button>
+            <button class="cp-btn-primary" id="cp-grantor-save" onclick="cpSubmitGrantor()"><i class="fas fa-check"></i> Save</button>
         </div>
     </div>
 </div>
@@ -5110,6 +5169,7 @@ window.CP_TRACK_DEF = <?= json_encode(cp_track_def(), JSON_HEX_TAG | JSON_HEX_AM
         }
         var a = courtAwards.find(function(x) { return String(x.CourtAwardId) === String(caid); });
         if (a) a.Status = status;
+        cpPaintGrantor(caid);
         cpSyncRowGuards(caid, status);
         cpRefreshProgress();
         cpRefreshScrolleryButton();   // a skipped line leaves the print count
@@ -5164,7 +5224,7 @@ window.CP_TRACK_DEF = <?= json_encode(cp_track_def(), JSON_HEX_TAG | JSON_HEX_AM
             btn.type = 'button';
             btn.className = 'cp-giver-pill';
             btn.dataset.mundaneId = g.mundane_id;
-            btn.innerHTML = esc(g.persona) + ' <span class="cp-giver-role">' + esc(g.role || '') + '</span>';
+            btn.innerHTML = esc(g.persona) + ' <span class="cp-giver-role">' + cpGrantorSeatHtml(g) + '</span>';
             btn.onclick = function() { cpGrantPickGiver(g.mundane_id, g.persona); };
             wrap.appendChild(btn);
         });
@@ -5235,7 +5295,7 @@ window.CP_TRACK_DEF = <?= json_encode(cp_track_def(), JSON_HEX_TAG | JSON_HEX_AM
         // line's cleared flag says (the rec may have been hidden after it was added).
         gid('cp-grant-reason').value = aw.PublicComment || ((aw.PublicCommentCleared || aw.RecMonarchyOnly) ? '' : (aw.RecReason || ''));
         cpBuildGiverPills();
-        var def = cpGiverOptions && cpGiverOptions.default;
+        var def = cpLineGrantor(aw, cpGiverOptions);
         if (def) {
             gid('cp-grant-giver-text').value = def.persona;
             gid('cp-grant-giver-id').value = def.mundane_id;
@@ -5276,6 +5336,7 @@ window.CP_TRACK_DEF = <?= json_encode(cp_track_def(), JSON_HEX_TAG | JSON_HEX_AM
         var reason  = gid('cp-grant-reason').value.trim();
         var rankWrap = gid('cp-grant-rank-wrap');
         var rank    = rankWrap.style.display !== 'none' ? (parseInt(gid('cp-grant-rank').value, 10) || 0) : 0;
+        var giver   = gid('cp-grant-giver-text').value.trim();
         var err     = gid('cp-grant-error');
         if (!giverId) { err.textContent = 'Please choose who is granting this award.'; err.style.display = 'block'; return; }
         err.style.display = 'none';
@@ -5294,7 +5355,7 @@ window.CP_TRACK_DEF = <?= json_encode(cp_track_def(), JSON_HEX_TAG | JSON_HEX_AM
             if (d && d.status === 9) { cpStale(caid); cpCloseGrantModal(); return; }
             if (d.status === 0) {
                 var a = courtAwards.find(function(x) { return String(x.CourtAwardId) === String(caid); });
-                if (a) { a.PublicComment = reason; a.Rank = rank; a.GivenByMundaneId = giverId; }
+                if (a) { a.PublicComment = reason; a.Rank = rank; a.GivenByMundaneId = giverId; a.GivenByPersona = giver; }
                 cpBumpRowVersion(caid);
                 cpPendingRunAdvance(caid, sentRv, sentRv + 1);
                 cpSetRowStatus(caid, 'staged');
@@ -5313,6 +5374,9 @@ window.CP_TRACK_DEF = <?= json_encode(cp_track_def(), JSON_HEX_TAG | JSON_HEX_AM
         fd.append('CourtAwardId', caid);
         post('CourtAjax/unstage_award', fd).then(function(d) {
             if (d.status === 0) {
+                // The server withdrew the giver with the grant; the planned grantor stands.
+                var a = courtAwards.find(function(x) { return String(x.CourtAwardId) === String(caid); });
+                if (a) { a.GivenByMundaneId = 0; a.GivenByPersona = ''; }
                 cpBumpRowVersion(caid);
                 cpSetRowStatus(caid, 'planned');
                 if (typeof d.staged_count !== 'undefined') cpUpdateStagedIndicator(d.staged_count);
@@ -6210,9 +6274,9 @@ window.CP_TRACK_DEF = <?= json_encode(cp_track_def(), JSON_HEX_TAG | JSON_HEX_AM
                 (aw.ParkAbbrev ? '<span class="cp-award-park">' + esc(aw.ParkAbbrev) + '</span>' : '') +
                 noteBtn +
             '</div>' +
-            '<div class="cp-cell cp-cell-award">' +
+            '<div class="cp-cell cp-cell-awardcol"><div class="cp-cell-award">' +
                 '<span class="cp-award-name-text">' + esc(aw.AwardName) + '</span>' + rankStr +
-            '</div>' +
+            '</div><span class="cp-grantor-slot"></span></div>' +
             '<div class="cp-cell cp-cell-type"><span class="' + typeClass + '" data-tip="' + esc(typeTip) + '">' + typeLabel + '</span></div>' +
             '<div class="cp-cell cp-cell-flags cp-award-flags">' + ptlBadge + recBadge + '</div>' +
             '<div class="cp-cell cp-cell-tracking">' + cpTrackChipHtml('scroll', aw.ScrollStatus, aw.CourtAwardId) + cpTrackChipHtml('regalia', aw.RegaliaStatus, aw.CourtAwardId) + '</div>' +
@@ -6239,6 +6303,7 @@ window.CP_TRACK_DEF = <?= json_encode(cp_track_def(), JSON_HEX_TAG | JSON_HEX_AM
         // Published-mode walk-on: render the Grant/Skip lifecycle actions for the new row
         // (cpSetRowStatus builds them only when courtStatus === 'published').
         if (courtStatus === 'published') cpSetRowStatus(aw.CourtAwardId, aw.Status || 'planned');
+        cpPaintGrantor(aw.CourtAwardId);
         var cnt = gid('cp-award-count');
         if (cnt) cnt.textContent = '(' + document.querySelectorAll('#cp-award-list .cp-award-row').length + ')';
         cpRenumberRows();
@@ -7483,7 +7548,7 @@ window.CP_TRACK_DEF = <?= json_encode(cp_track_def(), JSON_HEX_TAG | JSON_HEX_AM
 
     // ---- Live heartbeat (spec §6.4) ----
     function cpAnyModalOpen() {
-        var ids = ['cp-rec-modal', 'cp-adhoc-modal', 'cp-artisan-modal', 'cp-cn-modal', 'cp-courtmeta-modal', 'cp-grant-modal', 'cp-publish-modal', 'cp-complete-modal'];
+        var ids = ['cp-rec-modal', 'cp-adhoc-modal', 'cp-artisan-modal', 'cp-cn-modal', 'cp-courtmeta-modal', 'cp-grantor-modal', 'cp-grant-modal', 'cp-publish-modal', 'cp-complete-modal'];
         for (var i = 0; i < ids.length; i++) {
             var e = gid(ids[i]);
             if (e && e.style.display && e.style.display !== 'none') return true;
@@ -7611,6 +7676,199 @@ window.CP_TRACK_DEF = <?= json_encode(cp_track_def(), JSON_HEX_TAG | JSON_HEX_AM
         cpRpInvalidate();
     }
 
+    // ---- Grantor: who gives the award ----
+    // Two levels. The court has one (cpGiverOptions.default: its Monarch until an officer
+    // chooses someone else) and an award may name its own; cpLineGrantor() settles it.
+    // Everything that names a giver reads that: the pills, the Grant window's default,
+    // Mark all Given, and every printed sheet.
+    function cpGrantorPill(g, editCall, own, what) {
+        var tip  = what + ': ' + cpGrantorLabel(g) + (own ? ' (this award only)' : '') + (editCall ? '. Click to change.' : '');
+        var tag  = editCall ? 'button' : 'span';
+        return '<' + tag + (editCall ? ' type="button" onclick="event.stopPropagation();' + editCall + '"' : '') +
+            ' class="cp-grantor-pill' + (own ? ' cp-grantor-own' : '') + '" data-tip="' + esc(tip) + '" aria-label="' + esc(tip) + '">' +
+            cpGrantorPillHtml(g) + '</' + tag + '>';
+    }
+    // Unchanged markup is left alone. A repainted pill keeps the focus its old button had,
+    // or was about to be handed back by the closing dialog.
+    function cpSwapGrantorPill(el, html) {
+        if (el._cpHtml === html) return;
+        var focused = el.contains(document.activeElement), owed = cpFocusReturn && el.contains(cpFocusReturn);
+        el.innerHTML = el._cpHtml = html;
+        var btn = el.querySelector('button');
+        if (btn && owed) cpFocusReturn = btn;
+        if (btn && focused) btn.focus();
+    }
+    function cpPaintGrantor(caid) {
+        var row  = gid('cp-aw-' + caid);
+        var slot = row && row.querySelector('.cp-grantor-slot');
+        var a    = courtAwards.find(function(x) { return String(x.CourtAwardId) === String(caid); });
+        if (!slot || !a) return;
+        // Once granted, the pill is a record of who gave it; Undo makes it a plan again.
+        var open = courtStatus !== 'complete' && (a.Status === 'planned' || a.Status === 'announced');
+        var html = cpGrantorPill(cpLineGrantor(a, cpGiverOptions),
+            open ? 'cpOpenGrantorModal(' + (parseInt(caid, 10) || 0) + ')' : '',
+            (parseInt(a.GrantorMundaneId, 10) || 0) > 0 && !(parseInt(a.GivenByMundaneId, 10) > 0), 'Grantor');
+        cpSwapGrantorPill(slot, html);
+    }
+    function cpPaintCourtGrantor() {
+        var el = gid('cp-court-grantor');
+        var g  = cpGiverOptions && cpGiverOptions.default;
+        if (!el) return;
+        var html = cpGrantorPill(g, courtStatus !== 'complete' ? 'cpOpenGrantorModal(0)' : '', false, 'Grantor for this court') +
+            (g && g.scope !== 'other' ? ' ' + esc(g.persona) : '');
+        cpSwapGrantorPill(el, html);
+    }
+    function cpPaintGrantors() {
+        cpPaintCourtGrantor();
+        courtAwards.forEach(function(a) { cpPaintGrantor(a.CourtAwardId); });
+    }
+    function cpSetGiverOptions(o) {
+        if (o) { cpGiverOptions = window.cpGiverOptions = o; }
+        cpPaintGrantors();
+    }
+
+    // The choice as the server reads it (Court::resolveGrantor). '' = the default.
+    function cpGrantorSpec(g) {
+        return g.scope === 'other' ? 'other:' + g.mundane_id : g.scope + ':' + g.mundane_id + ':' + g.title;
+    }
+    var cpGrantorCaid = 0, cpGrantorPicked = null, cpGrantorWas = '';
+    function cpPickGrantor(spec, g) {
+        cpGrantorPicked = spec === null ? null : { spec: spec, giver: g };
+        document.querySelectorAll('#cp-grantor-groups .cp-giver-pill').forEach(function(b) {
+            var on = b.dataset.spec === spec;
+            b.classList.toggle('active', on);
+            b.setAttribute('aria-pressed', on ? 'true' : 'false');
+        });
+        gid('cp-grantor-error').style.display = 'none';
+    }
+    window.cpOpenGrantorModal = function(caid) {
+        var a   = caid ? courtAwards.find(function(x) { return String(x.CourtAwardId) === String(caid); }) : null;
+        if (caid && !a) return;
+        var o   = cpGiverOptions || {};
+        // The choice standing now: the award's own grantor, or the court's designated one.
+        var cur = a ? ((parseInt(a.GrantorMundaneId, 10) || 0) > 0
+                        ? cpGrantorEntry(a.GrantorMundaneId, a.GrantorPersona, a.GrantorScope, a.GrantorTitle) : null)
+                    : (o.designated ? o.default : null);
+        cpGrantorCaid = caid;
+        cpGrantorWas  = cur ? cpGrantorSpec(cur) : '';
+
+        gid('cp-grantor-title-text').textContent = a ? 'Grantor for This Award' : 'Grantor for This Court';
+        gid('cp-grantor-for').textContent = a
+            ? a.Persona + ' \u2014 ' + a.AwardName
+            : 'Gives every award at this court, except awards with a grantor of their own.';
+
+        var wrap = gid('cp-grantor-groups');
+        wrap.innerHTML = '';
+        function group(label, list) {
+            if (!list.length) return;
+            var box = document.createElement('div');
+            box.className = 'cp-grantor-group';
+            box.innerHTML = '<div class="cp-grantor-label">' + esc(label) + '</div><div class="cp-giver-pills"></div>';
+            list.forEach(function(it) {
+                var btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'cp-giver-pill';
+                btn.dataset.spec = it.spec;
+                btn.innerHTML = it.giver
+                    ? esc(it.giver.persona) + ' <span class="cp-giver-role">' + cpGrantorSeatHtml(it.giver) + '</span>'
+                    : 'Monarch (vacant)';
+                btn.onclick = function() {
+                    gid('cp-grantor-text').value = '';
+                    gid('cp-grantor-id').value = '';
+                    cpHideAcDropdowns();
+                    cpPickGrantor(it.spec, it.giver);
+                };
+                box.lastChild.appendChild(btn);
+            });
+            wrap.appendChild(box);
+        }
+        var fallback = a ? (o.default || null) : (o.monarch || null);
+        function seats(scope) {
+            return (o.officers || []).filter(function(g) {
+                // On the court's own list its Monarch is already the Default pill.
+                return g.scope === scope && (a || !o.monarch || cpGrantorSpec(g) !== cpGrantorSpec(o.monarch));
+            }).map(function(g) { return { spec: cpGrantorSpec(g), giver: g }; });
+        }
+        group(a ? 'Same as the court' : 'Default', [{ spec: '', giver: fallback }]);
+        var order = (o.officers || []).length && o.officers[0].scope === 'park' ? ['park', 'kingdom'] : ['kingdom', 'park'];
+        order.forEach(function(scope) { group(scope === 'park' ? 'Park officers' : 'Kingdom officers', seats(scope)); });
+        // Chosen from a seat that has since changed hands: still the grantor, so show it.
+        if (cur && cur.scope !== 'other' && !wrap.querySelector('[data-spec="' + CSS.escape(cpGrantorWas) + '"]')) {
+            group('Chosen earlier', [{ spec: cpGrantorWas, giver: cur }]);
+        }
+
+        gid('cp-grantor-text').value = cur && cur.scope === 'other' ? cur.persona : '';
+        gid('cp-grantor-id').value   = cur && cur.scope === 'other' ? cur.mundane_id : '';
+        cpPickGrantor(cpGrantorWas, cur);
+        gid('cp-grantor-modal').style.display = 'flex';
+        cpSyncScrollLock();
+        setTimeout(function() {
+            var on = wrap.querySelector('.cp-giver-pill.active') || gid('cp-grantor-text');
+            if (on) on.focus();
+        }, 40);
+    };
+    window.cpGrantorSearchInput = function(input) {
+        cpPickGrantor(null);
+        cpAcSearch(input, 'cp-grantor-ac', 'cp-grantor-id', function(p) {
+            var g = cpGrantorEntry(p.MundaneId, p.Persona, 'other', '');
+            cpPickGrantor(cpGrantorSpec(g), g);
+        }, courtMeta.heldBeforeToday);
+    };
+    window.cpCloseGrantorModal = function() {
+        gid('cp-grantor-modal').style.display = 'none';
+        cpHideAcDropdowns();
+        cpSyncScrollLock();
+        if (typeof window.cpRestoreFocus === 'function') window.cpRestoreFocus();
+    };
+    window.cpSubmitGrantor = function() {
+        var err = gid('cp-grantor-error'), btn = gid('cp-grantor-save');
+        var picked = cpGrantorPicked, caid = cpGrantorCaid;
+        function fail(msg) { err.textContent = msg; err.style.display = 'block'; }
+        if (!picked) { fail('Choose an officer, or pick a player from the search results.'); return; }
+        if (picked.spec === cpGrantorWas) { cpCloseGrantorModal(); return; }
+        btn.disabled = true;
+        var fd = new FormData();
+        fd.append('Grantor', picked.spec);
+
+        if (!caid) {
+            fd.append('CourtId', courtId);
+            post('CourtAjax/update_court', fd).then(function(d) {
+                btn.disabled = false;
+                if (d.status === 0) { cpSetGiverOptions(d.giver_options); cpCloseGrantorModal(); return; }
+                fail(d.error || 'Could not change the grantor.');
+            });
+            return;
+        }
+        // Behind any write already queued on this line, which moves its RowVersion.
+        var prev = cpLineWrites[caid] || Promise.resolve();
+        var run = prev.catch(function() {}).then(function() {
+            var sentRv = cpGetRowVersion(caid);
+            fd.append('CourtAwardId', caid);
+            fd.append('RowVersion', sentRv);
+            return post('CourtAjax/update_award', fd).then(function(d) {
+                btn.disabled = false;
+                if (d && d.status === 9) { cpCloseGrantorModal(); cpStale(caid); return; }
+                if (!d || d.status !== 0) { fail((d && d.error) || 'Could not change the grantor.'); return; }
+                var a = courtAwards.find(function(x) { return String(x.CourtAwardId) === String(caid); });
+                var g = picked.spec === '' ? null : picked.giver;
+                if (a) {
+                    a.GrantorMundaneId = g ? g.mundane_id : 0;
+                    a.GrantorPersona   = g ? g.persona : '';
+                    a.GrantorScope     = g ? g.scope : '';
+                    a.GrantorTitle     = g && g.scope !== 'other' ? g.title : '';
+                }
+                cpBumpRowVersion(caid);
+                cpPendingRunAdvance(caid, sentRv, sentRv + 1);
+                cpPaintGrantor(caid);
+                cpCloseGrantorModal();
+            });
+        });
+        cpLineWrites[caid] = run;
+        var settle = function() { if (cpLineWrites[caid] === run) delete cpLineWrites[caid]; };
+        run.then(settle, settle);
+    };
+    cpPaintGrantors();
+
     // Full-field reconcile (S5): drive the row set from awards_full — status, giver,
     // sort_order, row_version AND notes/public_comment/pass_to_local/makers — plus add
     // rows another officer created and remove rows that disappeared.
@@ -7656,6 +7914,11 @@ window.CP_TRACK_DEF = <?= json_encode(cp_track_def(), JSON_HEX_TAG | JSON_HEX_AM
                 // from the model, so a peer's add or remove shows up on the next poll.
                 if (Array.isArray(sa.Artisans)) { a.Artisans = sa.Artisans; cpSyncArtisanList(caid, sa.Artisans); }
                 if (givenByMap[String(caid)] !== undefined) a.GivenByMundaneId = givenByMap[String(caid)];
+                a.GivenByPersona   = sa.GivenByPersona || '';
+                a.GrantorMundaneId = sa.GrantorMundaneId || 0;
+                a.GrantorPersona   = sa.GrantorPersona || '';
+                a.GrantorScope     = sa.GrantorScope || '';
+                a.GrantorTitle     = sa.GrantorTitle || '';
             }
         });
         // Remove rows that disappeared (removed / passed-to-local by another officer).
@@ -7672,6 +7935,7 @@ window.CP_TRACK_DEF = <?= json_encode(cp_track_def(), JSON_HEX_TAG | JSON_HEX_AM
         var notesFull = Array.isArray(d.notes_full) ? d.notes_full : courtNotes.slice();
         cpCnReconcile(notesFull);
         cpApplyServerOrderFull(full, notesFull);
+        cpSetGiverOptions(d.giver_options);
         cpSyncEmptyState();
         if (d.mode && d.mode !== cpMode) { cpMode = window.cpMode = d.mode; cpUpdateModeBadge(d.mode); }
         cpUpdateStagedIndicator(staged);
@@ -7893,7 +8157,7 @@ window.CP_TRACK_DEF = <?= json_encode(cp_track_def(), JSON_HEX_TAG | JSON_HEX_AM
     window.cpRestoreFocus = cpRestoreFocus;
 
     // Close modals on backdrop / Escape
-    ['cp-rec-modal','cp-adhoc-modal','cp-artisan-modal','cp-cn-modal','cp-grant-modal','cp-publish-modal','cp-complete-modal'].forEach(function(id) {
+    ['cp-rec-modal','cp-adhoc-modal','cp-artisan-modal','cp-cn-modal','cp-grantor-modal','cp-grant-modal','cp-publish-modal','cp-complete-modal'].forEach(function(id) {
         var el = gid(id);
         if (el) el.addEventListener('click', function(e) {
             if (e.target !== this) return;
@@ -7907,7 +8171,7 @@ window.CP_TRACK_DEF = <?= json_encode(cp_track_def(), JSON_HEX_TAG | JSON_HEX_AM
         if (e.key === 'Escape') {
             cpCloseTrackMenu(true);
             cpDismissNote();
-            ['cp-rec-modal','cp-adhoc-modal','cp-artisan-modal','cp-cn-modal','cp-grant-modal','cp-publish-modal','cp-complete-modal'].forEach(function(id) {
+            ['cp-rec-modal','cp-adhoc-modal','cp-artisan-modal','cp-cn-modal','cp-grantor-modal','cp-grant-modal','cp-publish-modal','cp-complete-modal'].forEach(function(id) {
                 var el = gid(id); if (el) el.style.display = 'none';
             });
             cpHideAcDropdowns();
@@ -8055,6 +8319,14 @@ window.cpApplyHeroColor = function(img) {
         if (typeof cpRenderSheet === 'function') { cpRenderSheet(); } else { cpSyncSheetPreview(); }
     }
 
+    // Who gives the award, on every sheet: the same pill as the screen, and the name.
+    function cpScriptGrantor(a) {
+        var g = cpLineGrantor(a, cpGiverOptions);
+        if (!g) return '';
+        return '<span class="cp-grantor-pill cp-script-grantor">' + cpGrantorPillHtml(g) + '</span>' +
+            (g.scope === 'other' ? '' : ' ' + esc(g.persona));
+    }
+
     // Sheet 1 — Order of Court: what the herald reads aloud, standing, at arm's
     // length. Existing citation density plus the checkbox it dropped, and skipped
     // rows stay struck through and marked rather than omitted (spec 0.3).
@@ -8087,6 +8359,8 @@ window.cpApplyHeroColor = function(img) {
                     '<span class="cp-script-cite-award">' + cpScriptAwardLabel(a) + cpScriptPtlMark(a) + '</span>' +
                     (skipped ? ' <span class="cp-script-skipmark">(skipped)</span>' : '') +
                 '</div>';
+            var grantor = cpScriptGrantor(a);
+            if (grantor) html += '<div class="cp-script-cite-grantor">' + grantor + '</div>';
             // Item 17: one precedence rule for "what is the citation?" across all three
             // surfaces. Finalize publishes PublicComment ?: RecReason, and the Record view
             // already shows the inherited text and warns it will be published — but Sheet 1
@@ -8111,20 +8385,17 @@ window.cpApplyHeroColor = function(img) {
     // Sheet 2 — Court Record: the instrument the recorder writes on. Every column
     // exists because something has to be typed back in afterwards (spec §4).
     function cpSheetRecord(awards) {
-        // Reuse the existing cpGiverOptions payload — do not add a new global.
-        var defGiver = (window.cpGiverOptions && window.cpGiverOptions.default
-                     && window.cpGiverOptions.default.persona) || '';
         var rows = awards.map(function (a, i) {
             var skipped = a.Status === 'cancelled';
             var given   = a.Status === 'given' || a.Status === 'staged';
             // Item 16: a row that has its OWN captured giver prints that giver, solid;
-            // only a row with no giver of its own gets the court default, pre-printed
+            // only a row with no giver of its own gets its planned grantor, pre-printed
             // faintly as a pre-fill. Hoisting the default onto every line printed a court
             // where the Regent conferred some awards as if the Monarch gave everything —
             // and the recorder transcribing that paper confirms it into the permanent
             // record. Same hasOwn test Court_record.tpl uses on screen.
             var hasOwnGiver = (parseInt(a.GivenByMundaneId, 10) || 0) > 0 && a.GivenByPersona;
-            var giverCell   = hasOwnGiver ? esc(a.GivenByPersona) : esc(defGiver);
+            var giverCell   = cpScriptGrantor(a);
             return '<tr' + (skipped ? ' class="cp-script-skipped"' : '') + '>' +
                 '<td class="cp-rec-num">' + (i + 1) + '</td>' +
                 '<td class="cp-rec-box">' + (given ? '&#9745;' : '&#9744;') + '</td>' +
@@ -8209,6 +8480,8 @@ window.cpApplyHeroColor = function(img) {
                         '<td class="cp-rec-box">' + (it.e.group === 'done' ? '&#9745;' : '&#9744;') + '</td>' +
                         '<td>' + cpScriptRecipient(it.a) + '</td>' +
                         '<td>' + cpScriptAwardLabel(it.a) + '</td>' +
+                        // The scribe letters this name and leaves room for their signature.
+                        '<td class="cp-prep-grantor">' + cpScriptGrantor(it.a) + '</td>' +
                         '<td class="cp-prep-status">' + esc(it.e.label) + '</td>' +
                         '</tr>';
                 }).join('');
@@ -8319,6 +8592,7 @@ window.cpApplyHeroColor = function(img) {
                     (say.length ? '<div class="cp-card-say">' + say.join(' &middot; ') + '</div>' : '') +
                     (park ? '<div class="cp-card-park"><span class="cp-card-label">Home park</span> ' + esc(park) + '</div>' : '') +
                     '<div class="cp-card-award">' + cpScriptAwardLabel(a) + cpScriptPtlMark(a) + '</div>' +
+                    (cpLineGrantor(a, cpGiverOptions) ? '<div class="cp-card-park"><span class="cp-card-label">Grantor</span> ' + cpScriptGrantor(a) + '</div>' : '') +
                     cpCardReason(a) + cpCardArtisans(a);
             }
             return '<article class="cp-card' + (line.note ? ' cp-card-business' : '') + '">' + head +

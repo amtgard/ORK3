@@ -244,7 +244,8 @@ class Controller_CourtAjax extends Controller
     // -----------------------------------------------------------------------
     // update_court
     // POST: CourtId, Name (opt), CourtDate (opt), EventCalendarDetailId (opt),
-    //       RecorderMundaneId (opt) — only the keys present are written.
+    //       RecorderMundaneId (opt), Grantor (opt; Court::resolveGrantor choice)
+    //       — only the keys present are written.
     // -----------------------------------------------------------------------
     public function update_court($p = null)
     {
@@ -257,7 +258,7 @@ class Controller_CourtAjax extends Controller
 
         // Partial: only the keys the client actually sent are written.
         $fields = [];
-        foreach (['Name', 'CourtDate', 'EventCalendarDetailId', 'RecorderMundaneId', 'IssuedBy'] as $key) {
+        foreach (['Name', 'CourtDate', 'EventCalendarDetailId', 'RecorderMundaneId', 'IssuedBy', 'Grantor'] as $key) {
             if (array_key_exists($key, $_POST)) {
                 $fields[$key] = $_POST[$key];
             }
@@ -276,6 +277,13 @@ class Controller_CourtAjax extends Controller
             if (!$this->Court->can_set_issued_by($uid, $court)) {
                 $this->jsonOut(['status' => 1, 'error' => 'Only kingdom officers can change whether this is a Kingdom Court.']);
             }
+        }
+
+        if (array_key_exists('Grantor', $fields)) {
+            if (array_key_exists('IssuedBy', $fields)) {
+                $this->jsonOut(['status' => 1, 'error' => 'Save the court type first, then choose the grantor.']);
+            }
+            $this->requireGrantor($court_id, $fields['Grantor']);
         }
 
         if (array_key_exists('CourtDate', $fields) && !$this->validCourtDate($fields['CourtDate'])) {
@@ -306,7 +314,21 @@ class Controller_CourtAjax extends Controller
             $this->jsonOut(['status' => 1, 'error' => 'This court could not be updated. A completed court cannot be edited.']);
         }
 
-        $this->jsonOut(['status' => 0, 'heldBeforeToday' => !empty($this->Court->get_court_detail($court_id)['HeldBeforeToday'])]);
+        $this->jsonOut([
+            'status'          => 0,
+            'heldBeforeToday' => !empty($this->Court->get_court_detail($court_id)['HeldBeforeToday']),
+            'giver_options'   => $this->Court->get_court_giver_options($court_id),
+        ]);
+    }
+
+    /** Refuse a grantor choice Court would refuse, saying why; else its giver entry ([] = automatic). */
+    private function requireGrantor($court_id, $choice)
+    {
+        $grantor = $this->Court->resolve_grantor($court_id, $choice);
+        if ($grantor === null) {
+            $this->jsonOut(['status' => 1, 'error' => 'That grantor could not be set. The office may have changed hands, or the player is a Legend and this court has not been held yet. Reload and choose again.']);
+        }
+        return $grantor;
     }
 
     // -----------------------------------------------------------------------
@@ -545,7 +567,7 @@ class Controller_CourtAjax extends Controller
     // -----------------------------------------------------------------------
     // update_award
     // POST: CourtAwardId, Notes, PublicComment, PublicCommentCleared,
-    //       PassToLocal, ScrollMakerId, RegaliaMakerId, RowVersion (opt). Field edits only — never status (QW#4).
+    //       PassToLocal, ScrollMakerId, RegaliaMakerId, Grantor, RowVersion (opt). Field edits only — never status (QW#4).
     // -----------------------------------------------------------------------
     public function update_award($p = null)
     {
@@ -585,6 +607,10 @@ class Controller_CourtAjax extends Controller
         }
         if (array_key_exists('RegaliaMakerId', $_POST)) {
             $fields['RegaliaMakerId'] = (int)$_POST['RegaliaMakerId'];
+        }
+        if (array_key_exists('Grantor', $_POST)) {
+            $fields['Grantor'] = trim((string)$_POST['Grantor']);
+            $this->requireGrantor($court_id, $fields['Grantor']);
         }
 
         if (!$fields) {
@@ -1072,7 +1098,7 @@ class Controller_CourtAjax extends Controller
 
     // -----------------------------------------------------------------------
     // bulk_record_grants  (Plan-mode batch stage — spec 6)
-    // Stages every 'planned' row using defaults (court-level Monarch as giver).
+    // Stages every 'planned' row under its planned grantor (its own, else the court's).
     // POST: CourtId
     // -----------------------------------------------------------------------
     public function bulk_record_grants($p = null)
@@ -1092,7 +1118,7 @@ class Controller_CourtAjax extends Controller
         $default_giver = (int)($givers['default']['mundane_id'] ?? 0);
 
         if ($default_giver <= 0) {
-            $this->jsonOut(['status' => 1, 'error' => 'No Monarch is set for this court, so awards can\'t be bulk-recorded under a giver. Grant awards individually (choosing a giver), or set the Monarch officer for this ' . ($court['ParkId'] ? 'park' : 'kingdom') . '.']);
+            $this->jsonOut(['status' => 1, 'error' => 'No Monarch is set for this court, so awards can\'t be bulk-recorded under a giver. Choose a grantor for this court, grant awards individually (choosing a giver), or set the Monarch officer for this ' . ($court['ParkId'] ? 'park' : 'kingdom') . '.']);
         }
 
         $staged = $this->Court->bulk_stage_planned($court_id, $default_giver);
@@ -1162,6 +1188,7 @@ class Controller_CourtAjax extends Controller
     //   awards       light per-row state (court_award_id/status/sort_order/
     //                given_by/row_version) folded into the version stamp
     //   notes_full   the court's notes (non-award line items), sent with awards_full
+    //   giver_options the court's grantor and officer roster, sent with awards_full
     //   awards_full  FULL per-award payload (same shape as the initial render) so the
     //                client can do a full-field reconcile — add/remove rows plus
     //                notes/public_comment/pass_to_local/makers/status/giver/row_version
@@ -1197,6 +1224,7 @@ class Controller_CourtAjax extends Controller
                 (int)$court['KingdomId']
             );
             $state['notes_full']  = $this->Court->get_court_notes($court_id);
+            $state['giver_options'] = $this->Court->get_court_giver_options($court_id);
         }
         $state['unchanged'] = $unchanged;
 
