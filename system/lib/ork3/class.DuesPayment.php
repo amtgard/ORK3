@@ -20,6 +20,10 @@ class DuesPayment extends Ork3
 
     private const NOT_SAVED = 'The dues could not be saved. Nothing was recorded.';
     private const CANT_LINK = "That entry can't be linked to these dues.";
+    private const NOT_REVOKED = 'The dues could not be revoked. Nothing was changed.';
+    private const NOT_VOIDED = 'The entry could not be voided. Nothing was changed.';
+    private const NOT_RESTORED = 'The entry could not be restored. Nothing was changed.';
+    private const NOT_DUES_ENTRY = "This entry isn't linked to dues.";
 
     private $link;
 
@@ -173,6 +177,316 @@ class DuesPayment extends Ork3
         }
 
         return $this->saveRows($token, $uid, $plan, $type, $ledger_id, $key);
+    }
+
+    /** What there is to undo for one dues record: the dues, and the money if any. */
+    public function GetPayment($token, $dues_id)
+    {
+        $uid = $this->actor($token);
+        if (!$uid) {
+            return NoAuthorization();
+        }
+        $dues = $this->duesRow($dues_id);
+        if (!$dues) {
+            return InvalidParameter('Dues not found.');
+        }
+        $link = $this->linkFor($dues_id);
+        $entry = $link && $link['entry_id'] ? $this->entryRow($link['entry_id']) : null;
+        $canEdit = $entry && $this->mayEdit($uid, $entry['owner_type'], $entry['owner_id']);
+        if (!$canEdit && !$this->mayEditPlayer($uid, $dues['mundane_id'])) {
+            return NoAuthorization();
+        }
+        $refund = $link && $link['refund_entry_id'] ? $this->entryRow($link['refund_entry_id']) : null;
+        $out = array(
+            'MundaneId'     => (int)$dues['mundane_id'],
+            'Linked'        => (bool)$entry,
+            'EntryId'       => $entry ? (int)$entry['id'] : 0,
+            'Voided'        => $entry && $entry['deleted_at'] !== null,
+            'Refunded'      => $refund && $refund['deleted_at'] === null,
+            'LedgerType'    => $entry ? (string)$entry['owner_type'] : '',
+            'LedgerId'      => $entry ? (int)$entry['owner_id'] : 0,
+            'LedgerName'    => $entry ? $this->orgName($entry['owner_type'], $entry['owner_id']) : '',
+            'CanEditLedger' => (bool)$canEdit,
+            'DuesRevoked'   => (bool)(int)$dues['revoked'],
+        );
+        // Amounts are for the treasury's own officers.
+        if ($canEdit) {
+            $out += array('Amount' => (float)$entry['amount'], 'EntryDate' => (string)$entry['entry_date'],
+                'Method' => (string)$entry['payment_method']);
+        }
+        return Success($out);
+    }
+
+    /**
+     * Revoke dues and deal with their money, or deal with the money of dues already revoked.
+     * $data: DuesId, Money ''|void|refund|keep, RefundDate and RefundMethod (for refund).
+     */
+    public function RevokeDues($token, $data)
+    {
+        $uid = $this->actor($token);
+        if (!$uid) {
+            return NoAuthorization();
+        }
+        $money = $this->text($data, 'Money');
+        if (!in_array($money, array('', 'void', 'refund', 'keep'), true)) {
+            return InvalidParameter('Choose what happened to the money.');
+        }
+        $this->beginTx();
+        $done = $this->revokeInTx($token, $uid, (int)$this->text($data, 'DuesId'), $money, $data);
+        if ($done['Status'] != 0) {
+            return $done;
+        }
+        return $this->commitTx() ? $done : $this->failTx(self::NOT_REVOKED);
+    }
+
+    /** Void a dues entry, and either revoke the dues with it or keep them. */
+    public function VoidEntry($token, $ledger_type, $ledger_id, $entry_id, $also_revoke)
+    {
+        $uid = $this->actor($token);
+        if (!$uid || !$this->mayEdit($uid, $ledger_type, $ledger_id)) {
+            return NoAuthorization();
+        }
+        $dues_id = $this->duesOfEntry($ledger_type, $ledger_id, $entry_id);
+        if (!$dues_id) {
+            return InvalidParameter(self::NOT_DUES_ENTRY);
+        }
+
+        $this->beginTx();
+        // Locking reads only until the writes start, so nothing is read from an old snapshot.
+        $this->duesRow($dues_id, true);
+        $link = $this->linkFor($dues_id, true);
+        if (!$link || (int)$link['entry_id'] !== (int)$entry_id) {
+            return $this->abortTx(self::NOT_DUES_ENTRY);
+        }
+        $entry = $this->entryRow($entry_id, true);
+        if (!$entry || $entry['deleted_at'] !== null) {
+            return $this->abortTx('Entry not found.');
+        }
+        $refund = $link['refund_entry_id'] ? $this->entryRow($link['refund_entry_id'], true) : null;
+        if ($refund && $refund['deleted_at'] === null) {
+            return $this->abortTx('These dues were refunded. Void the refund first.');
+        }
+
+        if (!empty($also_revoke)) {
+            $done = $this->revokeInTx($token, $uid, $dues_id, 'void', array());
+            if ($done['Status'] != 0) {
+                return $done;
+            }
+        } else {
+            $voided = Ork3::$Lib->treasury->DeleteEntry($token, $ledger_type, (int)$ledger_id, (int)$entry_id);
+            if ($voided['Status'] != 0) {
+                $this->rollbackTx();
+                return $voided;
+            }
+            if (!$this->updateLink($link, array('accepted' => 'dues_only'))) {
+                return $this->failTx(self::NOT_VOIDED);
+            }
+            $done = Success(array('DuesId' => $dues_id, 'EntryId' => (int)$entry_id, 'RefundEntryId' => 0,
+                'Money' => 'void'));
+        }
+        return $this->commitTx() ? $done : $this->failTx(self::NOT_VOIDED);
+    }
+
+    /** Restore a voided dues entry, and the dues too when the same action had revoked them. */
+    public function RestoreEntry($token, $ledger_type, $ledger_id, $entry_id)
+    {
+        $uid = $this->actor($token);
+        if (!$uid || !$this->mayEdit($uid, $ledger_type, $ledger_id)) {
+            return NoAuthorization();
+        }
+        $dues_id = $this->duesOfEntry($ledger_type, $ledger_id, $entry_id);
+        if (!$dues_id) {
+            return InvalidParameter(self::NOT_DUES_ENTRY);
+        }
+
+        $this->beginTx();
+        $dues = $this->duesRow($dues_id, true);
+        $link = $this->linkFor($dues_id, true);
+        if (!$link || (int)$link['entry_id'] !== (int)$entry_id) {
+            return $this->abortTx(self::NOT_DUES_ENTRY);
+        }
+        $restored = Ork3::$Lib->treasury->RestoreEntry($token, $ledger_type, (int)$ledger_id, (int)$entry_id);
+        if ($restored['Status'] != 0) {
+            $this->rollbackTx();
+            return $restored;
+        }
+
+        $unrevoke = $dues && (int)$dues['revoked'] === 1 && (int)$link['revoked_with_void'] === 1
+            && $this->mayEditPlayer($uid, $dues['mundane_id'])
+            && !Legend::blocksEdit($uid, (int)$dues['mundane_id']);
+        if ($unrevoke && !$this->unrevoke($uid, $dues)) {
+            return $this->failTx(self::NOT_RESTORED);
+        }
+        if (!$this->updateLink($link, array('accepted' => '', 'revoked_with_void' => 0)) || !$this->commitTx()) {
+            return $this->failTx(self::NOT_RESTORED);
+        }
+        return Success(array('DuesRestored' => $unrevoke));
+    }
+
+    /** Accept that only one side of a dues record was undone, so it stops asking for attention. */
+    public function KeepAsIs($token, $ledger_type, $ledger_id, $dues_id)
+    {
+        $uid = $this->actor($token);
+        if (!$uid || !$this->mayEdit($uid, $ledger_type, $ledger_id)) {
+            return NoAuthorization();
+        }
+        $this->beginTx();
+        $dues = $this->duesRow($dues_id, true);
+        $link = $this->linkFor($dues_id, true);
+        $entry = $link && $link['entry_id'] ? $this->entryRow($link['entry_id'], true) : null;
+        $refund = $link && $link['refund_entry_id'] ? $this->entryRow($link['refund_entry_id'], true) : null;
+        $accepted = '';
+        if ($dues && $entry && $entry['owner_type'] === $ledger_type && (int)$entry['owner_id'] === (int)$ledger_id) {
+            $revoked = (int)$dues['revoked'] === 1;
+            $live = $entry['deleted_at'] === null;
+            if (!$live && !$revoked) {
+                $accepted = 'dues_only';
+            } elseif ($live && $revoked && !($refund && $refund['deleted_at'] === null)) {
+                $accepted = 'money_only';
+            }
+        }
+        if ($accepted === '') {
+            return $this->abortTx('There is nothing to settle here.');
+        }
+        if (!$this->updateLink($link, array('accepted' => $accepted)) || !$this->commitTx()) {
+            return $this->failTx();
+        }
+        return Success(array('DuesId' => (int)$dues_id));
+    }
+
+    /* ---- Undoing ---- */
+
+    /**
+     * RevokeDues() inside the caller's transaction. An error response means it was already rolled back;
+     * on success the caller commits.
+     */
+    private function revokeInTx($token, $uid, $dues_id, $money, $data)
+    {
+        // Every row is locked before the first plain read.
+        $dues = $this->duesRow($dues_id, true);
+        if (!$dues) {
+            return $this->abortTx('Dues not found.');
+        }
+        $link = $this->linkFor($dues_id, true);
+        $entry = $link && $link['entry_id'] ? $this->entryRow($link['entry_id'], true) : null;
+        $refund = $link && $link['refund_entry_id'] ? $this->entryRow($link['refund_entry_id'], true) : null;
+        $mayLedger = $entry && $this->mayEdit($uid, $entry['owner_type'], $entry['owner_id']);
+        // Money can only be dealt with while the entry is on the books and hasn't been refunded.
+        $open = $entry && $entry['deleted_at'] === null && !($refund && $refund['deleted_at'] === null);
+        $revoke = (int)$dues['revoked'] !== 1;
+
+        if (!$revoke) {
+            $nothing = !$open || $money === '';
+            if (!$mayLedger && !($nothing && $this->mayEditPlayer($uid, $dues['mundane_id']))) {
+                $this->rollbackTx();
+                return NoAuthorization();
+            }
+            if ($nothing) {
+                return $this->abortTx('These dues are already revoked.');
+            }
+        }
+        if ($open && ($money === 'void' || $money === 'refund') && !$mayLedger) {
+            $this->rollbackTx();
+            return NoAuthorization("You can't change that treasury. Choose to leave the money as it is.");
+        }
+        if ($open && $money === 'refund' && $link['refund_entry_id']) {
+            return $this->abortTx('An earlier refund was voided. Restore it in the ledger instead.');
+        }
+
+        if ($revoke) {
+            $revoked = Ork3::$Lib->player->RevokeDues(array('Token' => $token, 'DuesId' => (int)$dues_id));
+            if ($revoked['Status'] != 0) {
+                $this->rollbackTx();
+                return $revoked;
+            }
+            // RevokeDues doesn't check its own save.
+            $after = $this->duesRow($dues_id);
+            if (!$after || (int)$after['revoked'] !== 1) {
+                return $this->failTx(self::NOT_REVOKED);
+            }
+        }
+
+        $out = array('DuesId' => (int)$dues_id, 'EntryId' => $entry ? (int)$entry['id'] : 0, 'RefundEntryId' => 0,
+            'Money' => '');
+        // keep without authority over the treasury changes nothing, so its officers still see it.
+        if (!$open || $money === '' || !$mayLedger) {
+            return Success($out);
+        }
+        $set = array('accepted' => 'money_only');
+        if ($money === 'void') {
+            $voided = Ork3::$Lib->treasury->DeleteEntry(
+                $token,
+                $entry['owner_type'],
+                (int)$entry['owner_id'],
+                (int)$entry['id']
+            );
+            if ($voided['Status'] != 0) {
+                $this->rollbackTx();
+                return $voided;
+            }
+            $set = array('accepted' => '', 'revoked_with_void' => $revoke ? 1 : 0);
+        } elseif ($money === 'refund') {
+            $saved = Ork3::$Lib->treasury->SaveEntry($token, array(
+                'owner_type' => $entry['owner_type'], 'owner_id' => (int)$entry['owner_id'],
+                'entry_date' => $this->text($data, 'RefundDate'), 'direction' => 'debit', 'amount' => $entry['amount'],
+                'category' => 'dues_refund', 'payment_method' => $this->text($data, 'RefundMethod'),
+                'description' => 'Dues refund', 'counterparty' => $entry['counterparty'],
+                'counterparty_player_id' => (int)$entry['counterparty_player_id'],
+            ));
+            if ($saved['Status'] != 0) {
+                $this->rollbackTx();
+                return $saved;
+            }
+            $out['RefundEntryId'] = (int)$saved['Detail']['Id'];
+            $set = array('accepted' => '', 'refund_entry_id' => $out['RefundEntryId']);
+        }
+        if (!$this->updateLink($link, $set)) {
+            return $this->failTx(self::NOT_REVOKED);
+        }
+        $out['Money'] = $money;
+        return Success($out);
+    }
+
+    /** Make revoked dues active again, with its own audit row. Player has no call for this. */
+    private function unrevoke($uid, array $before): bool
+    {
+        global $DB;
+        $id = (int)$before['dues_id'];
+        $DB->Clear();
+        $DB->id = $id;
+        $DB->Execute("UPDATE " . DB_PREFIX . "dues SET revoked = 0, revoked_on = NULL, revoked_by = NULL WHERE dues_id = :id");
+        $after = $this->duesRow($id);
+        if (!$after || (int)$after['revoked'] !== 0) {
+            return false;
+        }
+        Ork3::$Lib->dangeraudit->audit(
+            'DuesPayment::RestoreEntry',
+            array('DuesId' => $id, 'by_whom_id' => (int)$uid),
+            'Player',
+            (int)$before['mundane_id'],
+            $before,
+            $after
+        );
+        return true;
+    }
+
+    /** The dues record whose money is this entry of this ledger, or 0. Call before the transaction. */
+    private function duesOfEntry($ledger_type, $ledger_id, $entry_id): int
+    {
+        global $DB;
+        $entry = $this->entryRow($entry_id);
+        if (!$entry || $entry['owner_type'] !== $ledger_type || (int)$entry['owner_id'] !== (int)$ledger_id) {
+            return 0;
+        }
+        $DB->Clear();
+        $rs = $DB->DataSet("SELECT dues_id FROM " . DB_PREFIX . "dues_payment WHERE entry_id = " . (int)$entry_id . " LIMIT 1");
+        return ($rs && $rs->Next()) ? (int)$rs->dues_id : 0;
+    }
+
+    /** Change a link row and check that it took. */
+    private function updateLink(array $link, array $set): bool
+    {
+        return (bool)$this->updateRow('dues_payment', $link['id'], $set + array('updated_at' => date('Y-m-d H:i:s')));
     }
 
     /* ---- Recording: the checks before anything is written ---- */
@@ -482,6 +796,13 @@ class DuesPayment extends Ork3
             (int)$ledger_id,
             AUTH_EDIT
         );
+    }
+
+    /** EDIT on the park the player is in now. */
+    private function mayEditPlayer($uid, $mundane_id): bool
+    {
+        $player = Ork3::$Lib->player->player_info((int)$mundane_id);
+        return $player && $this->mayEdit($uid, 'park', (int)$player['ParkId']);
     }
 
     /** The opening balance date (Y-m-d), or null when this treasury is not in use. */
