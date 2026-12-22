@@ -133,7 +133,7 @@ include_once __DIR__ . '/_monarchy_only_badge.tpl';
           ?><span class="rm-badge <?= $granted ? 'rm-badge-granted' : 'rm-badge-dismissed' ?>" data-tip="<?= htmlspecialchars($dTip) ?>"><?= $granted ? 'Granted' : 'Dismissed' ?></span><?php } ?>
         </td>
         <td class="rm-col-rank">
-          <?php if ($isLad) { ?><span class="ladder-rank" data-lvl="<?= min($gRank, 10) ?>"><?= $gRank ?></span><?php } else { ?><span class="rm-rank rm-nonladder">non-ladder</span><?php } ?>
+          <?php if (!empty($group['IsMaster'])) { ?><span class="ladder-rank ladder-rank-master" data-tip="Master award">M</span><?php } elseif ($isLad) { ?><span class="ladder-rank" data-lvl="<?= min($gRank, 10) ?>"><?= $gRank ?></span><?php } else { ?><span class="rm-rank rm-nonladder">non-ladder</span><?php } ?>
         </td>
         <td class="rm-col-rec">
           <span class="rm-date"><?= htmlspecialchars(rmNiceDate($group['OldestDate'] ?? '')) ?></span>

@@ -3605,6 +3605,10 @@ $.fn.dataTable.ext.search.push(function(settings, data, dataIndex) {
 	if (filter === 'all') return true;
 	var row = settings.aoData[dataIndex].nTr;
 	var rowFilter = row ? row.getAttribute('data-filter') : '';
+	// Snoozed (officers only see the attribute): its own bucket, excluded from the rest.
+	var snoozed = row && row.getAttribute('data-snoozed') === '1';
+	if (filter === 'snoozed') return snoozed;
+	if (snoozed) return false;
 	if (filter === 'open') return rowFilter !== 'already';
 	if (filter === 'mycircles') {
 		if (rowFilter === 'already') return false;
