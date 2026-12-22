@@ -58,6 +58,7 @@ $js = fn($v) => json_encode($v, JSON_HEX_TAG | JSON_HEX_AMP | JSON_INVALID_UTF8_
 .tr-firstrun[hidden] { display: none; }
 .tr-firstrun p { margin: 0; font-size: 0.92rem; }
 
+@media (min-width: 641px) { .tr-root td.tr-td-date { white-space: nowrap; } }
 .tr-root .rp-btn:disabled, .rp-modal .rp-btn:disabled { opacity: .45; cursor: not-allowed; }
 
 /* Reconcile chip: the action reads as a link beside its date */
@@ -173,7 +174,7 @@ $js = fn($v) => json_encode($v, JSON_HEX_TAG | JSON_HEX_AMP | JSON_INVALID_UTF8_
     .rp-modal .rp-field-row > .rp-field { flex: 1 1 200px; }
     .rp-modal .rp-modal-foot { flex-wrap: wrap; }
 }
-@media (pointer: coarse) {
+@media (pointer: coarse), (max-width: 640px) {
     .tr-toggle, .tr-check, .tr-toast button,
     .rp-modal .rp-seg button, .rp-modal :is(.rp-input, .rp-select),
     .tr-root .rp-filter-panel .rp-form-input,
@@ -203,6 +204,9 @@ $js = fn($v) => json_encode($v, JSON_HEX_TAG | JSON_HEX_AMP | JSON_INVALID_UTF8_
                 <?php endif; ?>
             </div>
         </div>
+        <div class="rp-header-actions rp-header-sibling">
+            <a class="rp-btn-ghost" href="<?= htmlspecialchars($siblingLink) ?>"><i class="fas fa-boxes" aria-hidden="true"></i> Go to Inventory <i class="fas fa-arrow-right rp-btn-arrow" aria-hidden="true"></i></a>
+        </div>
     </div>
 
     <div class="tr-firstrun" id="tr-firstrun"<?= $has_opening ? ' hidden' : '' ?>>
@@ -218,16 +222,20 @@ $js = fn($v) => json_encode($v, JSON_HEX_TAG | JSON_HEX_AMP | JSON_INVALID_UTF8_
                 <span class="rp-status-value" id="tr-bal">&mdash;</span>
             </div>
             <div class="rp-status-fig">
-                <span class="rp-status-label">In</span>
+                <span class="rp-status-label">Opening balance</span>
+                <span class="rp-status-value" id="tr-open">&mdash;</span>
+            </div>
+            <div class="rp-status-fig">
+                <span class="rp-status-label" id="tr-in-label">In</span>
                 <span class="rp-status-value rp-tone-pos" id="tr-in">&mdash;</span>
             </div>
             <div class="rp-status-fig">
-                <span class="rp-status-label">Out</span>
+                <span class="rp-status-label" id="tr-out-label">Out</span>
                 <span class="rp-status-value rp-tone-neg" id="tr-out">&mdash;</span>
             </div>
-            <button class="rp-status-chip" type="button" id="tr-reconcile">
+            <button class="rp-status-chip rp-status-wide" type="button" id="tr-reconcile">
                 <span class="rp-status-label">Last reconciled</span>
-                <span><span class="rp-status-value" id="tr-last-recon">&mdash;</span> <span class="tr-chip-act">Reconcile</span></span>
+                <span><span class="rp-status-value" id="tr-last-recon">&mdash;</span> <span class="rp-status-value rp-tone-warn" id="tr-recon-off" hidden></span> <span class="tr-chip-act">Reconcile</span></span>
             </button>
         </div>
         <p class="rp-status-note" id="tr-status-note"></p>
@@ -258,6 +266,7 @@ $js = fn($v) => json_encode($v, JSON_HEX_TAG | JSON_HEX_AMP | JSON_INVALID_UTF8_
                 <i class="fas fa-chevron-down rp-filter-chevron" aria-hidden="true"></i>
             </button>
             <label class="tr-toggle"><input type="checkbox" id="tr-f-voided"> <span>Show voided<span id="tr-voided-count"></span></span></label>
+            <div class="rp-toolbar-chips" id="tr-chips"></div>
         </div>
 
         <div class="rp-filter-panel" id="tr-filter-panel" hidden>
@@ -350,8 +359,8 @@ $js = fn($v) => json_encode($v, JSON_HEX_TAG | JSON_HEX_AMP | JSON_INVALID_UTF8_
 
 <!-- Phones: the primary action and More move here -->
 <div class="rp-sticky-bar">
+    <button class="rp-btn" type="button" data-tr-more aria-haspopup="menu" aria-expanded="false">More</button>
     <button class="rp-btn rp-btn-primary" type="button" data-tr-add><i class="fas fa-plus" aria-hidden="true"></i> Add entry</button>
-    <button class="rp-btn" type="button" data-tr-more aria-haspopup="menu" aria-expanded="false">More <i class="fas fa-chevron-up" aria-hidden="true"></i></button>
 </div>
 
 <div class="tr-toasts" id="tr-toasts" aria-live="polite" aria-atomic="false"></div>
@@ -710,7 +719,13 @@ window.TrConfig = {
         };
     }
     function filterCount() {
-        return ['from', 'to', 'category', 'direction'].filter(function (k) { return state[k] !== ''; }).length;
+        return filterChips().length;
+    }
+    function filterChips() {
+        return [
+            ['from', 'From', fmtDate(state.from)], ['to', 'To', fmtDate(state.to)], ['category', 'Category', catLabel(state.category)],
+            ['direction', 'Direction', state.direction === 'debit' ? 'Out only' : 'In only']
+        ].filter(function (c) { return state[c[0]] !== ''; });
     }
     function entryName(r) {
         return (catLabel(r.Category) || 'Entry') + ', ' + money(r.Amount) + (r.Direction === 'debit' ? ' out' : ' in');
@@ -785,7 +800,7 @@ window.TrConfig = {
             language: Object.assign({ info: '_START_ to _END_ of _TOTAL_ entries', infoEmpty: '', zeroRecords: '' }, DT_LANG),
             columns: [
                 // Sorts by ledger position, so same-day entries keep their running-balance order.
-                { data: null, render: function (d, type, r) { return type === 'display' ? esc(fmtDate(r.Date)) : r._seq; } },
+                { data: null, className: 'tr-td-date', render: function (d, type, r) { return type === 'display' ? esc(fmtDate(r.Date)) : r._seq; } },
                 { data: null, className: 'rp-td-primary', render: byText(function (r) { return r.Description || ''; }, descCell) },
                 { data: null, render: byText(function (r) { return catLabel(r.Category); }, function (r) { return esc(catLabel(r.Category)); }) },
                 { data: null, render: byText(function (r) { return r.Counterparty || ''; }, cpCell) },
@@ -815,12 +830,17 @@ window.TrConfig = {
 
         $id('tr-bal').textContent = money(d.CurrentBalance);
         $id('tr-bal').classList.toggle('rp-tone-neg', Number(d.CurrentBalance) < 0);
+        cfg.openingDate = String(d.OpeningDate || '').slice(0, 10);
+        $id('tr-open').textContent = d.OpeningBalance == null ? 'Not set' : money(d.OpeningBalance);
         $id('tr-in').textContent = money(d.TotalIn);
         $id('tr-out').textContent = money(d.TotalOut);
         $id('tr-voided-count').textContent = d.VoidedCount ? ' (' + d.VoidedCount + ')' : '';
         var filtered = filterCount() > 0 || state.q !== '';
-        $id('tr-status-note').textContent = filtered ? 'In and Out cover the filtered entries only.'
-            : (cfg.openingDate ? 'Since the opening balance on ' + fmtDate(cfg.openingDate) + '.' : '');
+        // In and Out follow the filters; the two balances never do. Only claim the sum when it holds.
+        $id('tr-in-label').textContent = filtered ? 'In (filtered)' : 'In';
+        $id('tr-out-label').textContent = filtered ? 'Out (filtered)' : 'Out';
+        $id('tr-status-note').textContent = filtered ? 'In and Out cover the filtered entries only. The balances cover everything.'
+            : (cfg.openingDate ? 'Opening balance on ' + fmtDate(cfg.openingDate) + ', plus In, minus Out, is the Balance.' : '');
 
         if (!rows.length) {
             if (filtered) {
@@ -853,7 +873,7 @@ window.TrConfig = {
             })
             .catch(function (e) {
                 if (token !== ledgerToken) { return; }
-                ['tr-bal', 'tr-in', 'tr-out'].forEach(function (id) { $id(id).textContent = '\u2014'; });
+                ['tr-bal', 'tr-open', 'tr-in', 'tr-out'].forEach(function (id) { $id(id).textContent = '\u2014'; });
                 $id('tr-status-note').textContent = '';
                 showState('tr-ledger-state', 'tr-ledger-wrap', e.message, { error: true, action: { label: 'Try again', onClick: function () { loadLedger(); } } });
             });
@@ -886,15 +906,20 @@ window.TrConfig = {
     var fpFrom = null, fpTo = null;
     function filtersChanged() {
         RpFilters.setCount('tr-filter-toggle', filterCount());
+        RpFilters.setChips('tr-chips', 'tr-filter-toggle', filterChips(), function (key) { clearFilter(key); filtersChanged(); });
         summaryStale = true;
         loadLedger();
     }
+    /* Drop one filter and empty its field; the caller reloads. */
+    function clearFilter(key) {
+        var fp = { from: fpFrom, to: fpTo }[key];
+        // clear(false) — don't fire onChange, the caller reloads once at the end.
+        if (fp) { fp.clear(false); } else { $id({ from: 'tr-f-from', to: 'tr-f-to', category: 'tr-f-cat', direction: 'tr-f-dir' }[key]).value = ''; }
+        state[key] = '';
+    }
     function resetFilters() {
-        // clear(false) — don't fire onChange, we reload once at the end.
-        if (fpFrom) { fpFrom.clear(false); } else { $id('tr-f-from').value = ''; }
-        if (fpTo) { fpTo.clear(false); } else { $id('tr-f-to').value = ''; }
-        $id('tr-f-cat').value = ''; $id('tr-f-dir').value = ''; $id('tr-f-q').value = '';
-        state.from = state.to = state.category = state.direction = state.q = '';
+        ['from', 'to', 'category', 'direction'].forEach(clearFilter);
+        $id('tr-f-q').value = ''; state.q = '';
         filtersChanged();
     }
     (function bindFilters() {
@@ -1382,7 +1407,10 @@ window.TrConfig = {
         $id('tr-firstrun').hidden = cfg.hasOpening;
         // Rows are newest first; the opening balance is a starting point, not a reconciliation.
         var last = (rows || []).filter(function (r) { return Number(r.IsOpening) !== 1; })[0];
-        $id('tr-last-recon').textContent = !rows ? '\u2014' : (last ? fmtDate(last.AsOfDate) : 'Not yet');
+        var diff = last ? Number(last.Variance) || 0 : 0, off = Math.abs(diff) >= 0.005, offEl = $id('tr-recon-off');
+        $id('tr-last-recon').textContent = !rows ? '\u2014' : (last ? fmtDate(last.AsOfDate) + (off ? ' \u00b7' : '') : 'Not yet');
+        offEl.hidden = !off;
+        offEl.innerHTML = off ? '<i class="fas fa-exclamation-triangle" aria-hidden="true"></i> off by ' + esc(money(diff, { plus: true })) : '';
         // DataTables needs a visible table to size itself, so build it only on the Summary tab.
         if (!tabs || tabs.current() !== 'tr-panel-summary') { return; }
         if (reconError || !rows) {
@@ -1626,7 +1654,7 @@ window.TrConfig = {
                 window.location.href = cfg.ajax + 'export&' + new URLSearchParams(filterParams()).toString();
             } },
             { divider: true },
-            { label: 'Go to Inventory', icon: 'fa-boxes', onClick: function () { window.location.href = cfg.inventoryUrl; } },
+            !RpToolpage.phone.matches ? null : { label: 'Go to Inventory', icon: 'fa-boxes', onClick: function () { window.location.href = cfg.inventoryUrl; } },
             { label: 'How this works', icon: 'fa-circle-question', onClick: function () {
                 RpDrawer.open({ title: 'How the treasury works', node: $id('tr-help-tpl').content.cloneNode(true) });
             } }

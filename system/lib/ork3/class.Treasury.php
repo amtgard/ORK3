@@ -422,7 +422,9 @@ class Treasury extends Ork3
 
     /** Paged ledger with running balance. $filters: from, to, category, direction, q (text search),
      *  include_deleted (also return voided rows; they never move a balance or total), page, per.
-     *  TotalIn / TotalOut / VoidedCount cover every row matching the filters, not just the page. */
+     *  TotalIn / TotalOut / VoidedCount cover every row matching the filters, not just the page.
+     *  OpeningBalance (null when none is set) and CurrentBalance ignore the filters, so unfiltered:
+     *  OpeningBalance + TotalIn - TotalOut = CurrentBalance. */
     public function GetLedger($token, $owner_type, $owner_id, $filters = array())
     {
         global $DB;
@@ -532,6 +534,8 @@ class Treasury extends Ork3
             'TotalIn'        => round($totalIn, 2),
             'TotalOut'       => round($totalOut, 2),
             'VoidedCount'    => $voidedCount,
+            'OpeningBalance' => $open ? round($base, 2) : null,
+            'OpeningDate'    => $openDate,
             'CurrentBalance' => $this->ComputeBalanceAsOf($owner_type, $owner_id),
         ));
     }

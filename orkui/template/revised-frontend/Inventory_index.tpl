@@ -54,7 +54,7 @@ $toolV   = filemtime(__DIR__ . '/../default/script/rp-toolpage.js');
 /* =====================================================
    Inventory — .inv-* additions on top of the shared working-record
    layer (.rp-wr, reports.css): grouping, count mode, the hand-over
-   popover, the player/location dropdown, chips and toasts.
+   popover, the player/location dropdown and toasts.
    ===================================================== */
 .inv-root { width: 100%; margin: 0; padding: 16px 16px 48px; box-sizing: border-box; color: var(--ork-text); }
 .inv-root [hidden], .inv-pop[hidden], .inv-pop [hidden], .rp-modal [hidden] { display: none !important; }
@@ -62,12 +62,14 @@ $toolV   = filemtime(__DIR__ . '/../default/script/rp-toolpage.js');
 
 /* Register bar: status toggle, grouping, count */
 .inv-reg-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 10px; }
-.inv-reg-bar .rp-btn { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; box-sizing: border-box; }
-.inv-reg-bar .rp-btn[aria-pressed="true"] { background: var(--rp-wr-selected); border-color: var(--rp-primary); }
+:is(.inv-reg-bar, #inv-slot-group) .rp-btn { display: inline-flex; justify-content: center; align-items: center; gap: 6px; min-height: 36px; box-sizing: border-box; }
+#inv-group[aria-pressed="true"] { background: var(--rp-wr-selected); border-color: var(--rp-primary); }
 .inv-reg-end { margin-left: auto; }
 .inv-seg-count { font-weight: 400; }
 .inv-seg button:focus-visible { outline-offset: -2px; }
-.inv-sort-m { display: none; }
+/* Phones: status, grouping and sort live in the filter panel (placeControls moves the first two). */
+.inv-only-m { display: none; }
+.inv-slot-label { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--rp-text-muted); }
 
 .inv-banner {
     display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; margin-bottom: 10px; padding: 8px 12px;
@@ -85,6 +87,7 @@ $toolV   = filemtime(__DIR__ . '/../default/script/rp-toolpage.js');
 
 /* Table bits */
 .inv-badge-repair { background: var(--ork-badge-orange-bg); color: var(--ork-badge-orange-text); }
+.inv-badge-repair, .inv-badge-reason { white-space: nowrap; }
 .inv-badge-reason { background: var(--ork-badge-gray-bg); color: var(--ork-badge-gray-text); }
 .inv-name { font-weight: 600; overflow-wrap: anywhere; }
 .inv-holder-profile { display: inline-flex; align-items: center; justify-content: center; margin-left: 6px; font-size: 0.75rem; }
@@ -115,17 +118,6 @@ $toolV   = filemtime(__DIR__ . '/../default/script/rp-toolpage.js');
     background: var(--ork-card-bg); border: 1px solid var(--ork-border); border-radius: 8px; box-shadow: 0 -4px 16px rgba(15, 23, 42, .12);
 }
 .inv-count-text { flex: 1 1 auto; font-weight: 600; font-variant-numeric: tabular-nums; }
-
-/* Filter chips */
-.inv-chip {
-    display: inline-flex; align-items: center; gap: 4px; max-width: 100%; box-sizing: border-box;
-    padding: 2px 3px 2px 10px; border-radius: 999px; font-size: 0.8rem;
-    background: var(--ork-bg-secondary); border: 1px solid var(--ork-border); color: var(--ork-text);
-}
-.inv-chip-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.inv-chip-text b { color: var(--rp-wr-muted); font-weight: 600; }
-.inv-chip button { flex: 0 0 auto; width: 24px; height: 24px; padding: 0; border-radius: 50%; border: 0; cursor: pointer; background: transparent; color: var(--rp-wr-muted); font-size: 1rem; line-height: 1; }
-.inv-chip button:hover { background: var(--ork-bg-tertiary); color: var(--ork-text); }
 
 /* Summary tab */
 .inv-summary-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: 16px; align-items: start; }
@@ -209,11 +201,11 @@ $toolV   = filemtime(__DIR__ . '/../default/script/rp-toolpage.js');
 .inv-toast-act:hover { text-decoration: underline; }
 .inv-toast-close { flex: 0 0 auto; background: none; border: 0; cursor: pointer; font-size: 1.1rem; line-height: 1; color: var(--rp-wr-muted); padding: 0 4px; }
 
-@media (pointer: coarse) {
-    .inv-reg-bar .rp-btn, .inv-reg-bar .rp-select, .inv-seg button, .inv-cond button, .inv-tally button,
+@media (pointer: coarse), (max-width: 640px) {
+    .inv-reg-bar .rp-btn, #inv-slot-group .rp-btn, .inv-seg button, .inv-cond button, .inv-tally button,
     .inv-group-btn, .inv-toast-act, .inv-link, .inv-pop .rp-btn, .inv-check, .inv-root .rp-form-input,
-    .inv-root .rp-filter-reset, .inv-root .rp-form-check, :is(.rp-modal, .inv-pop) :is(.rp-input, .rp-select) { min-height: 44px; }
-    .inv-chip button, .inv-holder-profile, .inv-toast-close { min-width: 44px; min-height: 44px; }
+    .inv-root .rp-filter-reset, .inv-root .rp-form-check, .inv-root .dataTables_wrapper .dataTables_length select, :is(.rp-modal, .inv-pop) :is(.rp-input, .rp-select) { min-height: 44px; }
+    .inv-holder-profile, .inv-toast-close { min-width: 44px; min-height: 44px; }
     .inv-root .rp-table-area .dataTables_wrapper .dataTables_paginate .paginate_button { min-width: 44px; min-height: 44px; box-sizing: border-box; line-height: 34px; }
     .inv-ac .kn-ac-item { padding: 13px 12px; }
 }
@@ -221,10 +213,12 @@ $toolV   = filemtime(__DIR__ . '/../default/script/rp-toolpage.js');
     .inv-root { padding-left: 10px; padding-right: 10px; }
     .inv-root .rp-table-area { padding: 0; border: 0; background: transparent; box-shadow: none; }
     .inv-root .dataTables_wrapper { background: transparent !important; }
-    .inv-seg { display: flex; flex: 1 1 100%; flex-wrap: nowrap; }
+    .inv-only-m { display: flex; }
+    .inv-seg { display: flex; width: 100%; flex-wrap: nowrap; box-sizing: border-box; }
     .inv-seg button { flex: 1 1 0; padding: 7px 6px; }
-    .inv-reg-end { margin-left: 0; }
-    .inv-reg-bar > .inv-sort-m { display: inline-block; width: auto; flex: 1 1 140px; }
+    /* All that stays above the list is Collapse all, and only while grouped. */
+    .inv-reg-bar { display: none; margin-bottom: 4px; }
+    .inv-reg-bar:has(#inv-group-all:not([hidden])) { display: flex; }
     .inv-count-bar, .inv-reg-bar .inv-hide-m { display: none !important; }
     /* 16px stops iOS zooming the page when a field takes focus. */
     :is(.inv-root, .rp-modal, .inv-pop) :is(.rp-input, .rp-select, .rp-textarea, .rp-form-input) { font-size: 16px; }
@@ -267,7 +261,7 @@ $toolV   = filemtime(__DIR__ . '/../default/script/rp-toolpage.js');
                 <?php endif; ?>
             </div>
         </div>
-        <div class="rp-header-actions">
+        <div class="rp-header-actions rp-header-sibling">
             <a class="rp-btn-ghost" href="<?= htmlspecialchars($siblingLink) ?>"><i class="fas fa-coins" aria-hidden="true"></i> Go to Treasury <i class="fas fa-arrow-right rp-btn-arrow" aria-hidden="true"></i></a>
         </div>
     </div>
@@ -275,15 +269,14 @@ $toolV   = filemtime(__DIR__ . '/../default/script/rp-toolpage.js');
     <!-- ── Status strip ───────────────────────────────── -->
     <div class="rp-status-strip">
         <div class="rp-status-figures">
-            <div class="rp-status-fig"><span class="rp-status-label">Units</span><span class="rp-status-value" id="inv-s-units-total">&mdash;</span></div>
-            <div class="rp-status-fig"><span class="rp-status-label">Line items</span><span class="rp-status-value" id="inv-s-lines">&mdash;</span></div>
+            <div class="rp-status-fig"><span class="rp-status-label">Active items</span><span class="rp-status-value" id="inv-s-active">&mdash;</span></div>
             <button type="button" class="rp-status-chip" id="inv-chip-repair" aria-pressed="false">
                 <span class="rp-status-label">Needs repair</span><span class="rp-status-value" id="inv-s-repair">&mdash;</span></button>
             <button type="button" class="rp-status-chip" id="inv-chip-stale" aria-pressed="false">
                 <span class="rp-status-label">Not verified in 12 months</span><span class="rp-status-value" id="inv-s-stale">&mdash;</span></button>
             <div class="rp-status-fig"><span class="rp-status-label">Total value</span><span class="rp-status-value" id="inv-s-value">&mdash;</span></div>
         </div>
-        <p class="rp-status-note" id="inv-s-note">Active items</p>
+        <p class="rp-status-note" id="inv-s-note"></p>
     </div>
 
     <!-- ── Tabs ───────────────────────────────────────── -->
@@ -313,6 +306,7 @@ $toolV   = filemtime(__DIR__ . '/../default/script/rp-toolpage.js');
     </div>
     <div class="rp-filter-panel" id="inv-filters" hidden>
         <div class="rp-filter-panel-grid">
+            <div class="rp-form-group inv-only-m" id="inv-slot-status"><span class="inv-slot-label">Status</span></div>
             <div class="rp-form-group">
                 <label for="inv-f-cat">Category</label>
                 <select id="inv-f-cat" class="rp-form-input">
@@ -338,6 +332,18 @@ $toolV   = filemtime(__DIR__ . '/../default/script/rp-toolpage.js');
             <div class="rp-form-group">
                 <label class="rp-form-check" for="inv-f-stale"><input type="checkbox" id="inv-f-stale"> Not verified in 12 months</label>
             </div>
+            <div class="rp-form-group inv-only-m" id="inv-slot-sort">
+                <label for="inv-sort-m">Sort by</label>
+                <select class="rp-form-input" id="inv-sort-m">
+                    <option value="1:asc">Name</option>
+                    <option value="4:asc">Location</option>
+                    <option value="5:asc">Held by</option>
+                    <option value="3:desc">Worst condition first</option>
+                    <option value="6:asc">Longest since verified</option>
+                    <option value="2:desc">Most units first</option>
+                </select>
+            </div>
+            <div class="rp-form-group inv-only-m" id="inv-slot-group"></div>
         </div>
         <div class="rp-filter-panel-foot"><button type="button" class="rp-filter-reset" data-inv-clear>Clear search and filters</button></div>
     </div>
@@ -351,7 +357,7 @@ $toolV   = filemtime(__DIR__ . '/../default/script/rp-toolpage.js');
     <!-- ── Register ───────────────────────────────────── -->
     <section class="rp-tabpanel" id="inv-panel-register">
         <div class="inv-data">
-            <div class="inv-reg-bar">
+            <div class="inv-reg-bar" id="inv-reg-bar">
                 <div class="rp-seg inv-seg" id="inv-status-seg" role="group" aria-label="Item status">
                     <button type="button" data-status="active" class="rp-seg-on" aria-pressed="true">Active <span class="inv-seg-count" data-n="Active"></span></button>
                     <button type="button" data-status="removed" aria-pressed="false">Removed <span class="inv-seg-count" data-n="Removed"></span></button>
@@ -359,14 +365,6 @@ $toolV   = filemtime(__DIR__ . '/../default/script/rp-toolpage.js');
                 </div>
                 <button type="button" class="rp-btn" id="inv-group" aria-pressed="false"><i class="fas fa-map-marker-alt" aria-hidden="true"></i> Group by location</button>
                 <button type="button" class="inv-link" id="inv-group-all" hidden>Collapse all</button>
-                <select class="rp-select inv-sort-m" id="inv-sort-m" aria-label="Sort by">
-                    <option value="1:asc">Name</option>
-                    <option value="4:asc">Location</option>
-                    <option value="5:asc">Held by</option>
-                    <option value="3:desc">Worst condition first</option>
-                    <option value="6:asc">Longest since verified</option>
-                    <option value="2:desc">Most units first</option>
-                </select>
                 <button type="button" class="rp-btn inv-reg-end inv-hide-m" id="inv-count-start" data-inv-count><i class="fas fa-clipboard-check" aria-hidden="true"></i> Start a count</button>
             </div>
             <div class="inv-banner" id="inv-banner" hidden></div>
@@ -535,7 +533,7 @@ $toolV   = filemtime(__DIR__ . '/../default/script/rp-toolpage.js');
                     <input type="hidden" id="inv-i-heldby-player-id" name="held_by_player_id" value="0">
                     <div class="inv-ac kn-ac-results" id="inv-i-heldby-results"></div>
                     <div class="inv-heldby-chip" id="inv-i-heldby-chip" hidden>
-                        <span class="inv-chip"><i class="fas fa-user" aria-hidden="true"></i><span class="inv-chip-text" id="inv-i-heldby-chip-label"></span><button type="button" id="inv-i-heldby-unlink" aria-label="Unlink player" data-tip="Unlink this player (keeps the name as free text)">&times;</button></span>
+                        <span class="rp-filter-chip"><i class="fas fa-user" aria-hidden="true"></i><span class="rp-filter-chip-text" id="inv-i-heldby-chip-label"></span><button type="button" id="inv-i-heldby-unlink" aria-label="Unlink player" data-tip="Unlink this player (keeps the name as free text)">&times;</button></span>
                     </div>
                 </div>
                 <div class="rp-field">
@@ -721,7 +719,7 @@ $toolV   = filemtime(__DIR__ . '/../default/script/rp-toolpage.js');
     <p>The <?= $ownerLabelLower ?>&rsquo;s durable goods: loaner gear, regalia, pavilions, event equipment. What there is, what condition it&rsquo;s in, where it lives, and who has it.</p>
     <h3 class="rp-wr-section-title">Remove or delete?</h3>
     <p><strong>Remove from inventory</strong> is about the item: the <?= $ownerLabelLower ?> had it and no longer does (sold, lost, donated, worn out).
-        It keeps its history. Find it under <strong>Removed</strong>, above the register, and restore it from there.</p>
+        It keeps its history. Find it under <strong>Removed</strong>, above the register (on a phone, under Filters), and restore it from there.</p>
     <p><strong>Delete record</strong> is about the row: a typo or a duplicate added in the last 7 days that should never have existed.
         It leaves the register, stays in the change log, and can be undeleted from <strong>Deleted</strong>.</p>
     <h3 class="rp-wr-section-title">Handing gear out</h3>
@@ -786,7 +784,7 @@ window.InvConfig = {
     function plural(n, one, many) { return n.toLocaleString('en-US') + ' ' + (n === 1 ? one : (many || one + 's')); }
     function quoted(name) { return '\u201c' + (name || 'Item') + '\u201d'; }
     function units(r) { return Number(r.Quantity) || 0; }
-    function sum(rows, fn) { return rows.reduce(function (t, r) { return t + fn(r); }, 0); }
+    function isOut(r) { return !!String(r.HeldBy || '').trim(); }
     function todayYmd() {
         var d = new Date();
         return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2);
@@ -893,6 +891,22 @@ window.InvConfig = {
     }
     function filtersActive() { return !!state.q || filterChips().length > 0; }
 
+    /* Phones keep status, grouping and sort in the filter panel. The controls themselves move,
+       so there is one of each and `state` stays the only truth. */
+    var phone = RpToolpage.phone;
+    function onRegister() { return !tabs || tabs.current() === 'inv-panel-register'; }
+    function placeControls() {
+        var seg = byId('inv-status-seg'), grp = byId('inv-group'), bar = byId('inv-reg-bar');
+        if (phone.matches) {
+            byId('inv-slot-status').appendChild(seg);
+            byId('inv-slot-group').appendChild(grp);
+        } else {
+            bar.insertBefore(grp, bar.firstChild);
+            bar.insertBefore(seg, grp);
+        }
+    }
+    phone.addEventListener('change', function () { placeControls(); syncFilterUi(); });
+
     /* Everything that mirrors `state`: selects, chips, badge, strip chips, status toggle. */
     function syncFilterUi() {
         var chips = filterChips();
@@ -900,14 +914,16 @@ window.InvConfig = {
         byId('inv-f-cond').value = state.condition;
         byId('inv-f-loc').value = state.location;
         byId('inv-f-stale').checked = state.stale;
+        // Those three only act on the register. With the status toggle folded away, a chip has to say it isn't Active.
+        ['status', 'sort', 'group'].forEach(function (k) { byId('inv-slot-' + k).hidden = !onRegister(); });
+        if (phone.matches && onRegister() && state.status !== 'active') {
+            chips.unshift(['status', 'Status', state.status === 'removed' ? 'Removed' : 'Deleted']);
+        }
         RpFilters.setCount('inv-filter-btn', chips.length);
-        byId('inv-chips').innerHTML = chips.map(function (c) {
-            return '<span class="inv-chip"><span class="inv-chip-text"><b>' + esc(c[1]) + ':</b> ' + esc(c[2]) +
-                '</span><button type="button" data-chip-clear="' + c[0] + '" aria-label="Remove ' + esc(c[1]) + ' filter">&times;</button></span>';
-        }).join('');
+        RpFilters.setChips('inv-chips', 'inv-filter-btn', chips, function (k) { clearFilter(k); applyFilters(); });
         byId('inv-chip-repair').setAttribute('aria-pressed', state.condition === 'needs_repair' ? 'true' : 'false');
         byId('inv-chip-stale').setAttribute('aria-pressed', state.stale ? 'true' : 'false');
-        byId('inv-s-note').textContent = filtersActive() ? 'Active items matching your filters' : 'Active items';
+        byId('inv-s-note').textContent = filtersActive() ? 'Active items matching your filters' : '';
         each(byId('inv-status-seg').querySelectorAll('button'), function (b) {
             var on = b.getAttribute('data-status') === state.status;
             b.classList.toggle('rp-seg-on', on);
@@ -918,13 +934,15 @@ window.InvConfig = {
     function clearFilter(k) {
         if (k === 'holder') { state.held_by_player_id = 0; state.held_by = ''; state.holderLabel = ''; }
         else if (k === 'stale') { state.stale = false; }
+        else if (k === 'status') { state.status = 'active'; }
         else { state[k] = ''; }
     }
     var qTimer = null;
-    function clearFilters() {
+    function clearFilters(fromPanel) {
         clearTimeout(qTimer);
         byId('inv-f-q').value = ''; state.q = '';
         ['category', 'condition', 'location', 'holder', 'stale'].forEach(clearFilter);
+        if (fromPanel && phone.matches) { clearFilter('status'); }   // there, status is one of the panel's filters
         applyFilters();
     }
     function setStatus(st) {
@@ -950,13 +968,6 @@ window.InvConfig = {
     byId('inv-f-cond').addEventListener('change', function () { state.condition = this.value; applyFilters(); });
     byId('inv-f-loc').addEventListener('change', function () { state.location = this.value; applyFilters(); });
     byId('inv-f-stale').addEventListener('change', function () { state.stale = this.checked; applyFilters(); });
-    byId('inv-chips').addEventListener('click', function (e) {
-        var b = e.target.closest('[data-chip-clear]');
-        if (!b) { return; }
-        clearFilter(b.getAttribute('data-chip-clear'));
-        applyFilters();
-        (byId('inv-chips').querySelector('button') || byId('inv-filter-btn')).focus();
-    });
     /* Strip chips are shortcuts to the same two filters; they describe active items. */
     function stripChip(id, isOn, set) {
         byId(id).addEventListener('click', function () {
@@ -1007,13 +1018,15 @@ window.InvConfig = {
         showLoadError('');
         renderRegister(firstPage);
         renderOut();
-        renderStripFromRows();
+        // Lines, like the rows on that tab.
+        var out = active.rows.filter(isOut).length;
+        byId('inv-out-count').textContent = out ? plural(out, 'line') : '';
     }
     function showLoadError(msg) {
         byId('inv-error').hidden = !msg;
         byId('inv-error-text').textContent = msg ? 'The inventory couldn\u2019t be loaded. ' + msg : '';
         each(app.querySelectorAll('.inv-data'), function (el) { el.hidden = !!msg; });
-        if (msg) { byId('inv-out-count').textContent = ''; byId('inv-s-stale').textContent = '\u2014'; }
+        if (msg) { byId('inv-out-count').textContent = ''; }
         syncErrorTab();
     }
     /* The error belongs to the two list tabs; Summary has its own. */
@@ -1051,27 +1064,20 @@ window.InvConfig = {
     function renderStrip() {
         var s = cfg.summary;
         function set(id, v) { byId(id).textContent = s ? v(s) : '\u2014'; }
-        var n = function (k) { return function (x) { return (Number(x[k]) || 0).toLocaleString('en-US'); }; };
-        set('inv-s-units-total', n('TotalUnits'));
-        set('inv-s-lines', n('LineItems'));
-        set('inv-s-repair', n('NeedsRepair'));
+        // A line can hold many units, so say both; the lines are what each filter lists.
+        function both(lines, unitCount) {
+            return function (x) { return Number(x[lines]) ? plural(Number(x[lines]), 'line') + ', ' + plural(Number(x[unitCount]) || 0, 'unit') : 'None'; };
+        }
+        set('inv-s-active', both('LineItems', 'TotalUnits'));
+        set('inv-s-repair', both('NeedsRepairLines', 'NeedsRepair'));
+        set('inv-s-stale', both('StaleLines', 'StaleUnits'));
         set('inv-s-value', function (x) { return money(x.TotalValue); });
-        byId('inv-s-repair').classList.toggle('rp-tone-warn', !!s && Number(s.NeedsRepair) > 0);
+        byId('inv-s-repair').classList.toggle('rp-tone-warn', !!s && Number(s.NeedsRepairLines) > 0);
         each(app.querySelectorAll('[data-n]'), function (el) {
             var c = s && s.Counts ? s.Counts[el.getAttribute('data-n')] : null;
             el.textContent = c == null ? '' : '(' + (Number(c) || 0) + ')';
         });
     }
-    function renderStripFromRows() {
-        var d = new Date(); d.setDate(d.getDate() - 365);
-        var cut = d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2);
-        byId('inv-s-stale').textContent = sum(active.rows, function (r) {
-            return !r.LastVerifiedAt || String(r.LastVerifiedAt).slice(0, 10) < cut ? units(r) : 0;
-        }).toLocaleString('en-US');
-        var out = sum(active.rows, function (r) { return r.HeldBy ? units(r) : 0; });
-        byId('inv-out-count').innerHTML = out ? out.toLocaleString('en-US') + '<span class="rp-sr-only"> units</span>' : '';
-    }
-
     /* =====================================================
        Tables
        ===================================================== */
@@ -1326,7 +1332,7 @@ window.InvConfig = {
     }
     function renderOut() {
         if (!outDt) { return; }
-        var tok = focusToken(), rows = active.rows.filter(function (r) { return !!String(r.HeldBy || '').trim(); });
+        var tok = focusToken(), rows = active.rows.filter(isOut);
         holderNames = {};
         rows.forEach(function (r) { var k = holderKey(r); if (!holderNames[k]) { holderNames[k] = String(r.HeldBy).trim(); } });
         outDt.clear().rows.add(rows).draw();
@@ -1341,10 +1347,14 @@ window.InvConfig = {
         restoreFocus(tok);
     }
 
-    byId('inv-group').addEventListener('click', function () {
-        state.grouped = !state.grouped;
+    function setGrouped(on) {
+        state.grouped = !!on;
         locGroup.collapsed = {};
-        this.setAttribute('aria-pressed', state.grouped ? 'true' : 'false');
+        byId('inv-group').setAttribute('aria-pressed', on ? 'true' : 'false');
+    }
+    byId('inv-group').addEventListener('click', function () {
+        setGrouped(!state.grouped);
+        if (count.on) { count.autoGroup = false; saveCount(); }   // now it's the user's choice; keep it after the count
         renderRegister(true);
     });
     byId('inv-group-all').addEventListener('click', function () {
@@ -1352,6 +1362,8 @@ window.InvConfig = {
         else { register.rows.forEach(function (r) { locGroup.collapsed[locGroup.key(r)] = 1; }); }
         dt.draw('page');
     });
+    /* The table's order is the truth; the phone select shows it (blank for an order it doesn't offer). */
+    $ && $('#inv-register').on('order.dt', function () { if (dt) { byId('inv-sort-m').value = (dt.order()[0] || []).slice(0, 2).join(':'); } });
     byId('inv-sort-m').addEventListener('change', function () {
         var p = this.value.split(':');
         dt.order([[Number(p[0]), p[1]]]).draw();
@@ -1971,11 +1983,11 @@ window.InvConfig = {
        Count mode: mark lines Here / Missing, then stamp the Here lines as verified.
        Marks survive filter changes, refreshes and a page reload (this tab, one day).
        ===================================================== */
-    var count = { on: false, marks: {}, busy: false };
+    var count = { on: false, marks: {}, busy: false, autoGroup: false };   // autoGroup: the count turned grouping on
     var COUNT_KEY = 'inv-count-' + cfg.ownerType + '-' + cfg.ownerId;
     function saveCount() {
         try {
-            if (count.on) { sessionStorage.setItem(COUNT_KEY, JSON.stringify({ t: Date.now(), marks: count.marks })); }
+            if (count.on) { sessionStorage.setItem(COUNT_KEY, JSON.stringify({ t: Date.now(), marks: count.marks, grouped: state.grouped, autoGroup: count.autoGroup })); }
             else { sessionStorage.removeItem(COUNT_KEY); }
         } catch (e) { /* private mode: the count just won't survive a reload */ }
     }
@@ -1998,11 +2010,17 @@ window.InvConfig = {
         tabs.show('inv-panel-register');
         if (count.on) { return; }
         count.on = true;
+        count.autoGroup = !state.grouped;   // people count a place at a time
+        setGrouped(true);
         saveCount();
         if (state.status !== 'active') { setStatus('active'); } else { renderRegister(true); }
         syncCountUi();
     }
-    function endCount() { count.on = false; count.marks = {}; saveCount(); renderRegister(true); }
+    function endCount() {
+        count.on = false; count.marks = {};
+        if (count.autoGroup) { count.autoGroup = false; setGrouped(false); }
+        saveCount(); renderRegister(true);
+    }
     function stopCount(then) {
         function go() { endCount(); if (typeof then === 'function') { then(); } }
         var n = Object.keys(count.marks).length;
@@ -2217,6 +2235,7 @@ window.InvConfig = {
                 onClick: function () { location.href = cfg.ajax + 'export&full=1'; } },
             { divider: true },
             { label: 'Change log', icon: 'fa-history', onClick: function () { log.page = 1; logModal.open(); loadLog(); } },
+            !phone.matches ? null : { label: 'Go to Treasury', icon: 'fa-coins', onClick: function () { location.href = treasuryUrl; } },
             { label: 'About Inventory', icon: 'fa-info-circle', onClick: openAbout }
         ];
     }
@@ -2225,7 +2244,7 @@ window.InvConfig = {
         if (!t) { return; }
         if (t.hasAttribute('data-inv-more')) { RpRowMenu.open(t, moreMenu()); }
         else if (t.hasAttribute('data-inv-add')) { openAdd(); }
-        else if (t.hasAttribute('data-inv-clear')) { clearFilters(); }
+        else if (t.hasAttribute('data-inv-clear')) { clearFilters(!!t.closest('#inv-filters')); }
         else if (t.hasAttribute('data-inv-count')) { if (active.rows.length) { startCount(); } }
         else { openAbout(); }
     });
@@ -2253,12 +2272,16 @@ window.InvConfig = {
     var tabs = null;
     tabs = RpTabs.init('#inv-tabs', { onShow: function (id) {
         // The first call happens inside init(), before `tabs` exists; Register needs nothing then.
-        if (tabs) { syncErrorTab(); closePop(false); renderSummary(); }
+        if (tabs) { syncErrorTab(); syncFilterUi(); closePop(false); renderSummary(); }
     } });
     try {
         var saved = JSON.parse(sessionStorage.getItem(COUNT_KEY) || 'null');
-        if (saved && saved.marks && Date.now() - saved.t < 86400000) { count.on = true; count.marks = saved.marks; }
+        if (saved && saved.marks && Date.now() - saved.t < 86400000) {
+            count.on = true; count.marks = saved.marks; count.autoGroup = !!saved.autoGroup;
+            setGrouped(saved.grouped !== false);
+        }
     } catch (e) { /* no stored count */ }
+    placeControls();
     syncFilterUi();
     renderStrip();
     syncCountUi();

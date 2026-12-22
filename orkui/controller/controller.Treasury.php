@@ -35,6 +35,9 @@ class Controller_Treasury extends Controller
         $nameRes = $this->Treasury->get_owner_name($tok, $owner_type, $owner_id);
         $this->data['org_name']   = ($nameRes['Status'] ?? 4) === 0 ? $nameRes['Detail']['Name'] : '';
         $this->data['kingdom_id'] = ($nameRes['Status'] ?? 4) === 0 ? (int)$nameRes['Detail']['KingdomId'] : 0;
+        // default.theme prints this into <title> unescaped; verbatim skips its ucwords().
+        $this->data['page_title'] = htmlspecialchars('Treasury' . ($this->data['org_name'] !== '' ? ' · ' . $this->data['org_name'] : ''), ENT_QUOTES, 'UTF-8');
+        $this->data['page_title_verbatim'] = true;
 
         $hasOpen = $this->Treasury->has_opening($tok, $owner_type, $owner_id);
         $this->data['has_opening'] = ($hasOpen['Status'] ?? 4) === 0 ? (bool)$hasOpen['Detail']['HasOpening'] : false;

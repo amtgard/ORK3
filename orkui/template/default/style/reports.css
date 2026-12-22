@@ -2673,8 +2673,8 @@ html[data-theme="dark"] {
 }
 .rp-drawer:focus-visible, .rp-modal:focus-visible, .rp-tabpanel:focus-visible { outline-offset: -2px; }
 
-/* Touch targets on coarse pointers */
-@media (pointer: coarse) {
+/* Touch targets: coarse pointers, and every phone-width window */
+@media (pointer: coarse), (max-width: 640px) {
     :is(.rp-wr, .rp-modal, .rp-drawer, .rp-sticky-bar) .rp-btn { min-height: var(--rp-wr-touch); }
     .rp-modal-close, .rp-drawer-close { min-width: var(--rp-wr-touch); min-height: var(--rp-wr-touch); }
 }
@@ -2694,9 +2694,11 @@ html[data-theme="dark"] {
 }
 .rp-status-figures {
     display    : flex;
+    flex-wrap  : wrap;
     align-items: stretch;
     flex       : 1 1 auto;
     min-width  : 0;
+    overflow   : hidden;   /* clips the hairline of the first figure on each line */
 }
 .rp-status-fig,
 .rp-status-chip {
@@ -2715,12 +2717,14 @@ html[data-theme="dark"] {
 .rp-status-figures > * + *::before {
     content   : "";
     position  : absolute;
-    left      : 0;
+    left      : -1px;
     top       : 22%;
     bottom    : 22%;
     width     : 1px;
     background: var(--rp-border, var(--ork-border));
 }
+.rp-status-figures > .rp-status-chip::before { left: -2px; }   /* past the chip's own border */
+.rp-status-strip .rp-status-chip:focus-visible { outline-offset: -2px; }
 .rp-status-label {
     font-size  : 12px;
     font-weight: 600;
@@ -2762,21 +2766,20 @@ html[data-theme="dark"] {
     color    : var(--rp-wr-muted);
     text-align: right;
 }
+.rp-status-note:empty { display: none; }
 
 @media (max-width: 640px) {
-    .rp-status-strip { padding: 4px; gap: 2px; }
-    /* One line of figures; scroll sideways rather than wrap into a grid. */
-    .rp-status-figures {
-        flex           : 1 1 100%;
-        overflow-x     : auto;
-        scrollbar-width: none;
-        overscroll-behavior-x: contain;
-        -webkit-overflow-scrolling: touch;
-    }
-    .rp-status-figures::-webkit-scrollbar { display: none; }
-    .rp-status-fig, .rp-status-chip { padding: 6px 12px; flex: 0 0 auto; }
-    .rp-status-note { flex: 1 1 100%; margin: 0; padding: 2px 12px 6px; text-align: left; }
+    .rp-status-strip { margin: 10px 0; padding: 4px; gap: 2px; }
+    /* Two columns, so no figure or action is ever off-screen. */
+    .rp-status-figures { flex: 1 1 100%; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .rp-status-fig, .rp-status-chip { padding: 6px 10px; white-space: normal; overflow-wrap: anywhere; }
+    .rp-status-value { font-size: 0.95rem; }
+    .rp-status-wide { grid-column: 1 / -1; }
+    .rp-status-note { flex: 1 1 100%; margin: 0; padding: 2px 10px 6px; text-align: left; }
 }
+
+/* Header link to the sibling tool; on phones it is in the More menu instead. */
+@media (max-width: 640px) { .rp-wr .rp-header-sibling { display: none; } }
 
 
 /* ── 2. Tabs ─────────────────────────────────────────────── */
@@ -2835,7 +2838,12 @@ html[data-theme="dark"] {
 }
 .rp-tabs-aside { margin-left: auto; padding-bottom: 6px; display: flex; gap: 8px; align-items: center; }
 .rp-tabpanel[hidden] { display: none; }
-@media (pointer: coarse) { .rp-tab { min-height: var(--rp-wr-touch); } }
+@media (pointer: coarse), (max-width: 640px) { .rp-tab { min-height: var(--rp-wr-touch); } }
+@media (max-width: 640px) {
+    .rp-tabs { margin-bottom: 10px; }
+    .rp-tablist { gap: 0; }
+    .rp-tab { padding: 0 10px; }
+}
 
 
 /* ── 7. Toolbar ──────────────────────────────────────────── */
@@ -2869,12 +2877,46 @@ html[data-theme="dark"] {
 .rp-toolbar-spacer { margin-left: auto; }
 .rp-toolbar-chips { display: flex; flex-wrap: wrap; gap: 6px; flex: 1 1 100%; }
 .rp-toolbar-chips:empty { display: none; }
+/* One removable chip per active filter (RpFilters.setChips) */
+.rp-filter-chip {
+    display      : inline-flex;
+    align-items  : center;
+    gap          : 4px;
+    max-width    : 100%;
+    box-sizing   : border-box;
+    padding      : 2px 3px 2px 10px;
+    border-radius: 999px;
+    font-size    : 0.8rem;
+    background   : var(--ork-bg-secondary);
+    border       : 1px solid var(--ork-border);
+    color        : var(--ork-text);
+}
+.rp-filter-chip-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rp-filter-chip-text b { color: var(--rp-wr-muted); font-weight: 600; }
+.rp-filter-chip button {
+    flex         : 0 0 auto;
+    width        : 24px;
+    height       : 24px;
+    padding      : 0;
+    border-radius: 50%;
+    border       : 0;
+    cursor       : pointer;
+    background   : transparent;
+    color        : var(--rp-wr-muted);
+    font-size    : 1rem;
+    line-height  : 1;
+}
+.rp-filter-chip button:hover { background: var(--ork-bg-tertiary); color: var(--ork-text); }
 @media (max-width: 640px) {
-    .rp-toolbar-search { flex: 1 1 100%; max-width: none; }
+    /* Search and Filters share the first line; the gap left beside them is too narrow for anything else. */
+    .rp-toolbar { margin-bottom: 10px; }
+    .rp-toolbar-search { flex: 1 1 calc(100% - 156px); max-width: none; }
+    .rp-toolbar .rp-filter-toggle { flex: 0 0 auto; white-space: nowrap; }
     .rp-toolbar-spacer { display: none; }
 }
-@media (pointer: coarse) {
+@media (pointer: coarse), (max-width: 640px) {
     .rp-toolbar-search .rp-input, .rp-toolbar .rp-select, .rp-toolbar .rp-btn { min-height: var(--rp-wr-touch); }
+    .rp-filter-chip button { min-width: var(--rp-wr-touch); min-height: var(--rp-wr-touch); }
 }
 
 
@@ -2958,7 +3000,7 @@ html[data-theme="dark"] {
     border-color: var(--rp-border, var(--ork-border));
     color       : var(--ork-text);
 }
-@media (pointer: coarse) {
+@media (pointer: coarse), (max-width: 640px) {
     .rp-row-menu-btn { width: var(--rp-wr-touch); height: var(--rp-wr-touch); }
 }
 /* Actions column: right-anchored, as narrow as its content. */
@@ -3012,7 +3054,7 @@ html[data-theme="dark"] {
 .rp-row-menu-item[aria-disabled="true"] { opacity: .5; cursor: default; }
 .rp-row-menu-item[aria-disabled="true"]:hover { background: none; }
 .rp-row-menu-divider { height: 1px; margin: 4px 6px; background: var(--rp-border, var(--ork-border)); }
-@media (pointer: coarse) { .rp-row-menu-item { min-height: var(--rp-wr-touch); } }
+@media (pointer: coarse), (max-width: 640px) { .rp-row-menu-item { min-height: var(--rp-wr-touch); } }
 
 
 /* ── Record table (shared ledger/register table) ───────────
@@ -3074,6 +3116,8 @@ html[data-theme="dark"] {
 .rp-wr .rp-table-area table.dataTable.rp-record-table tbody td.rp-col-actions { vertical-align: middle; padding-top: 4px; padding-bottom: 4px; }
 .rp-wr .rp-table-area .dataTables_wrapper .dataTables_info { color: var(--rp-wr-muted); }
 .rp-record-table tbody tr[hidden] { display: none !important; }
+/* Three tabs have to fit a 360px phone without scrolling the last one off. */
+@media (max-width: 400px) { .rp-wr .rp-tablist { gap: 0; } .rp-wr .rp-tab { padding-left: 8px; padding-right: 8px; gap: 5px; } }
 .rp-wr .rp-btn:disabled, .rp-sticky-bar .rp-btn:disabled { opacity: .45; cursor: not-allowed; }
 :is(.rp-wr, .rp-modal, .inv-pop) .rp-input::placeholder { color: var(--rp-wr-muted); opacity: 1; }
 /* Outrank the older dark rules for the table count and for links in the header. */
@@ -3132,6 +3176,9 @@ html[data-theme="dark"] #theme_container .rp-wr .rp-header a.rp-btn-ghost { colo
         padding : 0;
     }
     .rp-record-table.rp-cards-m .rp-td-hide-m { display: none; }
+    /* Links in a card are full-height targets, lined up with their label. */
+    .rp-wr .rp-record-table.rp-cards-m tbody td a { display: inline-flex; align-items: center; min-height: var(--rp-wr-touch); }
+    .rp-record-table.rp-cards-m tbody td:not(.rp-td-primary):has(a, button) { align-items: center; }
     .rp-record-table.rp-cards-m .rp-record-empty td { display: block; text-align: center; }
     .rp-record-table.rp-cards-m .rp-record-empty td::before { content: none; }
     .rp-record-table.rp-cards-m tr.rp-record-empty { border: 0; background: transparent; }

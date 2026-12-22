@@ -42,6 +42,9 @@ class Controller_Inventory extends Controller
         $nameRes = $this->Inventory->get_owner_name($tok, $owner_type, $owner_id);
         $this->data['org_name']   = ($nameRes['Status'] ?? 4) === 0 ? $nameRes['Detail']['Name'] : '';
         $this->data['kingdom_id'] = ($nameRes['Status'] ?? 4) === 0 ? (int)$nameRes['Detail']['KingdomId'] : 0;
+        // default.theme prints this into <title> unescaped; verbatim skips its ucwords().
+        $this->data['page_title'] = htmlspecialchars('Inventory' . ($this->data['org_name'] !== '' ? ' · ' . $this->data['org_name'] : ''), ENT_QUOTES, 'UTF-8');
+        $this->data['page_title_verbatim'] = true;
 
         $sum = $this->Inventory->get_summary($tok, $owner_type, $owner_id, []);
         // null = could not be loaded; the page then retries and shows an error instead of zeros.

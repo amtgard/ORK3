@@ -338,6 +338,9 @@
     /* ---------------------------------------------------------------
        RpFilters — [data-rp-filter-toggle] buttons toggle the panel named by aria-controls.
        RpFilters.setCount(button|id, n) updates the badge and the accessible name.
+       RpFilters.setChips(host|id, button|id, chips, onClear) draws one removable chip per
+       active filter; chips: [[key, label, value]]. onClear(key) must drop that filter and call
+       setChips again; focus then goes to the next chip, or to the filter button.
        --------------------------------------------------------------- */
     document.addEventListener('click', function (e) {
         var b = e.target.closest && e.target.closest('[data-rp-filter-toggle]');
@@ -368,6 +371,25 @@
             btn.classList.toggle('rp-filter-toggle-active', n > 0);
             var sr = btn.querySelector('.rp-filter-count-sr');
             if (sr) { sr.textContent = n ? (n === 1 ? ', 1 active' : ', ' + n + ' active') : ''; }
+        },
+        setChips: function (host, btn, chips, onClear) {
+            if (typeof host === 'string') { host = document.getElementById(host); }
+            if (typeof btn === 'string') { btn = document.getElementById(btn); }
+            if (!host) { return; }
+            if (!host._rpClear) {
+                host.addEventListener('click', function (e) {
+                    var b = e.target.closest('[data-chip-clear]');
+                    if (!b) { return; }
+                    host._rpClear(b.getAttribute('data-chip-clear'));
+                    var next = host.querySelector('button') || btn;
+                    if (next) { next.focus(); }
+                });
+            }
+            host._rpClear = onClear;
+            host.innerHTML = chips.map(function (c) {
+                return '<span class="rp-filter-chip"><span class="rp-filter-chip-text"><b>' + esc(c[1]) + ':</b> ' + esc(c[2]) +
+                    '</span><button type="button" data-chip-clear="' + esc(c[0]) + '" aria-label="Remove ' + esc(c[1]) + ' filter">&times;</button></span>';
+            }).join('');
         }
     };
 
@@ -608,5 +630,6 @@
     window.RpFilters = RpFilters;
     window.RpDrawer = RpDrawer;
     window.RpModal = RpModal;
-    window.RpToolpage = { version: 1 };
+    // phone: the media query behind the phone layout in reports.css (sticky bar, cards, wrapped strip).
+    window.RpToolpage = { version: 2, phone: window.matchMedia('(max-width: 640px)') };
 })();

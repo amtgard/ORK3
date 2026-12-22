@@ -108,9 +108,15 @@ class Inventory extends Ork3
             $where .= " AND {$p}held_by = '" . addslashes($hb) . "'";
         }
         if ((string)($filters['stale'] ?? '') === '1') {
-            $where .= " AND ({$p}last_verified_at IS NULL OR {$p}last_verified_at < NOW() - INTERVAL 365 DAY)";
+            $where .= ' AND ' . $this->staleSql($p);
         }
         return $where;
+    }
+
+    /** "Not verified in 12 months", shared by the filter and the summary count so they always agree. */
+    private function staleSql($p = '')
+    {
+        return "({$p}last_verified_at IS NULL OR {$p}last_verified_at < NOW() - INTERVAL 365 DAY)";
     }
 
     /** Display name of the org (park/kingdom) by id; also returns KingdomId for player-search scope
@@ -188,12 +194,16 @@ class Inventory extends Ork3
         $base  = $this->buildWhere($owner_type, $owner_id, $filters);
         $where = $base . " AND deleted_at IS NULL AND removed_at IS NULL";
 
+        $stale = $this->staleSql();
         $DB->Clear();
         $rs = $DB->DataSet("SELECT
             COALESCE(SUM(quantity * unit_value),0) AS total_value,
             COALESCE(SUM(quantity),0)              AS total_units,
             COUNT(*)                               AS line_items,
-            COALESCE(SUM(CASE WHEN `condition`='needs_repair' THEN quantity ELSE 0 END),0) AS needs_repair
+            COALESCE(SUM(CASE WHEN `condition`='needs_repair' THEN quantity ELSE 0 END),0) AS needs_repair,
+            COALESCE(SUM(CASE WHEN `condition`='needs_repair' THEN 1 ELSE 0 END),0) AS needs_repair_lines,
+            COALESCE(SUM(CASE WHEN $stale THEN quantity ELSE 0 END),0) AS stale_units,
+            COALESCE(SUM(CASE WHEN $stale THEN 1 ELSE 0 END),0) AS stale_lines
             FROM " . DB_PREFIX . "inventory_item WHERE $where");
         // An aggregate always returns a row, so none means the query failed: don't report an empty register.
         if (!$rs || !$rs->Next()) {
@@ -203,6 +213,9 @@ class Inventory extends Ork3
         $tu = (int)$rs->total_units;
         $li = (int)$rs->line_items;
         $nr = (int)$rs->needs_repair;
+        $nrLines = (int)$rs->needs_repair_lines;
+        $staleUnits = (int)$rs->stale_units;
+        $staleLines = (int)$rs->stale_lines;
 
         $DB->Clear();
         $rs2 = $DB->DataSet("SELECT category, COALESCE(SUM(quantity * unit_value),0) AS v, COALESCE(SUM(quantity),0) AS n
@@ -239,6 +252,9 @@ class Inventory extends Ork3
             'TotalUnits'  => $tu,
             'LineItems'   => $li,
             'NeedsRepair' => $nr,
+            'NeedsRepairLines' => $nrLines,
+            'StaleUnits'  => $staleUnits,
+            'StaleLines'  => $staleLines,
             'ByCategory'  => $byCat,
             'ByCategoryUnits' => $byCatUnits,
             'ByCondition' => $byCond,

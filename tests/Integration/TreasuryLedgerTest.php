@@ -122,6 +122,8 @@ final class TreasuryLedgerTest extends TestCase
         $this->assertSame(50.0, $all['TotalIn']);
         $this->assertSame(10.0, $all['TotalOut']);
         $this->assertSame(140.0, $all['CurrentBalance']);
+        $this->assertSame(100.0, $all['OpeningBalance']);
+        $this->assertSame('2026-01-01', $all['OpeningDate']);
     }
 
     public function testFiltersNarrowRowsAndTotalsButNotRunningBalances(): void
@@ -135,6 +137,7 @@ final class TreasuryLedgerTest extends TestCase
         $this->assertSame(130.0, $d['Rows'][0]['RunningBalance']);
         $this->assertSame(0.0, $d['TotalIn']);
         $this->assertSame(20.0, $d['TotalOut']);
+        $this->assertSame(100.0, $d['OpeningBalance']);
         $this->assertCount(1, $this->ledger(['q' => '50.00'])['Rows']);
         $this->assertCount(1, $this->ledger(['q' => 'Dues'])['Rows']);
     }
