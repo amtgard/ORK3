@@ -1,5 +1,5 @@
-ALTER TABLE ork_class ADD COLUMN color varchar(255) NOT NULL DEFAULT '' AFTER active;
-ALTER TABLE ork_class ADD COLUMN icon varchar(50) NOT NULL DEFAULT '' AFTER color;
+ALTER TABLE ork_class ADD COLUMN IF NOT EXISTS color varchar(255) NOT NULL DEFAULT '' AFTER active;
+ALTER TABLE ork_class ADD COLUMN IF NOT EXISTS icon varchar(50) NOT NULL DEFAULT '' AFTER color;
 
 UPDATE ork_class SET color = 'linear-gradient(135deg, #f0f0f0, #a0a0a0, #e0e0e0)'                          WHERE name = 'Anti-Paladin';
 UPDATE ork_class SET color = '#FFA500'                                                                         WHERE name = 'Archer';

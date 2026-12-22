@@ -16,10 +16,7 @@ $guild_names = array_keys($unique_guilds);
 sort($guild_names);
 
 /* Class color/icon lookup keyed by class name */
-global $DB;
-$_cr = $DB->DataSet("SELECT name, color, icon FROM ork_class");
-$classInfo = [];
-if ($_cr) { while ($_cr->Next()) { $classInfo[$_cr->name] = ['color' => $_cr->color, 'icon' => $_cr->icon]; } }
+$classInfo = $ClassStyles ?? [];
 /* Normalize award-name variants → canonical ork_class names */
 $classAliases = ['AntiPaladin' => 'Anti-Paladin'];
 
@@ -251,6 +248,7 @@ html[data-theme="dark"] .rp-guild-pill.rp-guild-pill-active { background: #4338c
 <script src="https://cdn.datatables.net/buttons/2.4.2/js/buttons.print.min.js"></script>
 <script src="https://cdn.datatables.net/fixedheader/3.4.0/js/dataTables.fixedHeader.min.js"></script>
 <script src="https://cdn.datatables.net/fixedcolumns/4.3.0/js/dataTables.fixedColumns.min.js"></script>
+<script src="<?=HTTP_TEMPLATE?>default/script/ork-print.js"></script>
 
 <script>
 $(function() {
@@ -292,6 +290,6 @@ $(function() {
 	});
 
 	$('.rp-btn-export').on('click', function() { table.button(0).trigger(); });
-	$('.rp-btn-print' ).on('click', function() { table.button(1).trigger(); });
+	$('.rp-btn-print' ).on('click', function() { orkPrintTable(table); });
 });
 </script>

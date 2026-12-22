@@ -14,10 +14,7 @@ $class_names  = array_keys($unique_classes);
 sort($class_names);
 
 /* Class color/icon lookup keyed by class name */
-global $DB;
-$_cr = $DB->DataSet("SELECT name, color, icon FROM ork_class");
-$classInfo = [];
-if ($_cr) { while ($_cr->Next()) { $classInfo[$_cr->name] = ['color' => $_cr->color, 'icon' => $_cr->icon]; } }
+$classInfo = $ClassStyles ?? [];
 /* Normalize award-name variants → canonical ork_class names */
 $classAliases = ['AntiPaladin' => 'Anti-Paladin'];
 
@@ -222,14 +219,14 @@ html[data-theme="dark"] .rp-guild-pill.rp-guild-pill-active {
 				<tbody>
 <?php if (is_array($Awards)) : ?>
 <?php 	foreach ($Awards as $award) : ?>
-				<tr>
+				<tr<?=!empty($award['Suspended']) ? ' class="rp-row-suspended" title="This player is currently under suspension"' : ''?>>
 <?php 		if (($report_type ?? null) !== 'Kingdom') : ?>
 					<td><a href='<?=UIR.'Kingdom/profile/'.$award['KingdomId']?>'><?=htmlspecialchars($award['KingdomName'])?></a></td>
 <?php 		endif; ?>
 <?php 		if (($report_type ?? null) !== 'Park') : ?>
 					<td><a href='<?=UIR.'Park/profile/'.$award['ParkId']?>'><?=htmlspecialchars($award['ParkName'])?></a></td>
 <?php 		endif; ?>
-					<td><a href='<?=UIR.'Player/profile/'.$award['MundaneId']?>'><?=htmlspecialchars($award['Persona'])?></a></td>
+					<td><a href='<?=UIR.'Player/profile/'.$award['MundaneId']?>'><?=htmlspecialchars($award['Persona'])?></a> <?php if (!empty($award['IsLegend'])): ?><span class="legend-pill">Legend</span><?php endif; ?></td>
 					<td style="white-space:nowrap;"><?php
 				$_base = preg_replace('/^Paragon\s+/i', '', $award['AwardName']);
 				$_base = $classAliases[$_base] ?? $_base;
@@ -264,6 +261,7 @@ html[data-theme="dark"] .rp-guild-pill.rp-guild-pill-active {
 <script src="https://cdn.datatables.net/buttons/2.4.2/js/buttons.print.min.js"></script>
 <script src="https://cdn.datatables.net/fixedheader/3.4.0/js/dataTables.fixedHeader.min.js"></script>
 <script src="https://cdn.datatables.net/fixedcolumns/4.3.0/js/dataTables.fixedColumns.min.js"></script>
+<script src="<?=HTTP_TEMPLATE?>default/script/ork-print.js"></script>
 
 <script>
 $(function() {
@@ -319,6 +317,6 @@ $(function() {
 	});
 
 	$('.rp-btn-export').on('click', function() { table.button(0).trigger(); });
-	$('.rp-btn-print' ).on('click', function() { table.button(1).trigger(); });
+	$('.rp-btn-print' ).on('click', function() { orkPrintTable(table); });
 });
 </script>

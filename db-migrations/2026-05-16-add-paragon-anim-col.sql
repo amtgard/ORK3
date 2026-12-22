@@ -3,4 +3,4 @@
 -- supported Paragon classes; defaults to 1 so eligible players see the new
 -- animation on first load.
 ALTER TABLE ork_mundane_design
-  ADD COLUMN display_paragon_animation TINYINT(1) NOT NULL DEFAULT 1 AFTER display_master_phoenix;
+  ADD COLUMN IF NOT EXISTS display_paragon_animation TINYINT(1) NOT NULL DEFAULT 1 AFTER display_master_phoenix;

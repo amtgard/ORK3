@@ -22,11 +22,11 @@ html[data-theme="dark"] .sr-header-title,
 html:not([data-theme="light"]):not([data-theme="dark"]) .sr-header-title {
 	background:transparent; border:none; color:#e2e8f0; text-shadow:none;
 }
-.sr-header-sub { font-size:13px; color:#718096; margin-top:1px; }
+.sr-header-sub { font-size:13px; color:var(--ork-text-on-ground); margin-top:1px; }
 
 /* ── Search bar ── */
 .sr-search-card {
-	background:#fff; border:1px solid #e2e8f0; border-radius:8px;
+	background:var(--ork-card-bg); border:1px solid var(--ork-border); border-radius:8px;
 	padding:16px 20px; display:flex; align-items:center; gap:14px;
 }
 .sr-search-label {
@@ -39,13 +39,13 @@ html:not([data-theme="light"]):not([data-theme="dark"]) .sr-header-title {
 }
 .sr-search-input {
 	width:100%; padding:8px 12px 8px 36px;
-	border:1px solid #cbd5e0; border-radius:6px;
-	font-size:14px; color:#2d3748;
+	border:1px solid var(--ork-input-border); border-radius:6px;
+	font-size:14px; color:#2d3748; background:var(--ork-input-bg);
 	outline:none; box-sizing:border-box;
 	transition:border-color .15s, box-shadow .15s;
 }
 .sr-search-input:focus {
-	border-color:#3182ce;
+	border-color:#3182ce; background:var(--ork-card-bg);
 	box-shadow:0 0 0 3px rgba(49,130,206,.15);
 }
 .sr-search-icon {
@@ -58,13 +58,13 @@ html:not([data-theme="light"]):not([data-theme="dark"]) .sr-header-title {
 
 /* ── Results card ── */
 .sr-results-card {
-	background:#fff; border:1px solid #e2e8f0; border-radius:8px;
+	background:var(--ork-card-bg); border:1px solid var(--ork-border); border-radius:8px;
 	overflow:hidden;
 }
 .sr-results-header {
 	display:flex; align-items:center; justify-content:space-between;
-	padding:10px 16px; border-bottom:1px solid #e2e8f0;
-	background:#f7fafc;
+	padding:10px 16px; border-bottom:1px solid var(--ork-divider);
+	background:var(--ork-bg-secondary);
 }
 .sr-results-title {
 	font-size:13px; font-weight:700; color:#2d3748;
@@ -79,13 +79,13 @@ html:not([data-theme="light"]):not([data-theme="dark"]) .sr-header-title {
 	width:100%; border-collapse:collapse;
 }
 .sr-table thead tr {
-	background:#f7fafc;
+	background:var(--ork-bg-secondary);
 }
 .sr-table th {
 	font-size:11px; font-weight:700; text-transform:uppercase;
 	letter-spacing:.06em; color:#718096;
 	padding:9px 14px; text-align:left;
-	border-bottom:1px solid #e2e8f0;
+	border-bottom:1px solid var(--ork-divider);
 }
 .sr-table td {
 	padding:10px 14px; font-size:13px; color:#4a5568;
@@ -240,8 +240,8 @@ html[data-theme="dark"] .sr-overflow-warning { background: #744210; color: #fbd3
 
 		// Sort: active first, then inactive, banned last
 		data.sort(function(a, b) {
-			var aBanned = a.Suspended == 1 ? 1 : 0;
-			var bBanned = b.Suspended == 1 ? 1 : 0;
+			var aBanned = (a.Suspended == 1 && !a.Legend) ? 1 : 0;
+			var bBanned = (b.Suspended == 1 && !b.Legend) ? 1 : 0;
 			if (aBanned !== bBanned) return aBanned - bBanned;
 			if (b.Active !== a.Active) return b.Active - a.Active;
 			var pa = (a.Persona || '').toLowerCase();
@@ -253,13 +253,14 @@ html[data-theme="dark"] .sr-overflow-warning { background: #744210; color: #fbd3
 		for (var i = 0; i < data.length; i++) {
 			var v       = data[i];
 			var active  = v.Active !== 0;
-			var banned  = v.Suspended == 1;
+			var banned  = v.Suspended == 1 && !v.Legend;
 			var rowCls  = banned ? ' sr-row-banned' : (active ? '' : ' sr-row-inactive');
 			var kingdom = v.KingdomName || '';
 			var park    = v.ParkName    || '';
 			var persona = v.Persona     || v.UserName || '';
 			var badge   = banned ? '<span class="sr-badge-banned">Banned</span>'
-			            : (active ? '' : '<span class="sr-badge-inactive">Inactive</span>');
+			            : (v.Legend ? '<span class="legend-pill">Legend</span>'
+			            : (active ? '' : '<span class="sr-badge-inactive">Inactive</span>'));
 			var url     = '<?= UIR ?>Player/profile/' + v.MundaneId;
 
 			html += '<tr class="sr-row' + rowCls + '" onclick="window.location.href=\'' + url + '\'">'
@@ -285,6 +286,7 @@ html[data-theme="dark"] .sr-overflow-warning { background: #744210; color: #fbd3
 			Action:  'Search/Player',
 			search:  term.trim(),
 			type:    'all',
+			IncludeLegend: 1,
 			limit:   100,
 			token:   '<?= htmlspecialchars($Token ?? '', ENT_QUOTES) ?>'
 		};
