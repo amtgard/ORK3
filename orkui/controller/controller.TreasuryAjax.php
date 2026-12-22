@@ -26,6 +26,8 @@ class Controller_TreasuryAjax extends Controller
             case 'ledger':
                 $filters = $this->ledgerFilters() + ['page' => $_GET['page'] ?? 1, 'per' => $_GET['per'] ?? 25];
                 return $this->out($this->Treasury->get_ledger($tok, $owner_type, $owner_id, $filters));
+            case 'balanceasof':
+                return $this->out($this->Treasury->get_balance_as_of($tok, $owner_type, $owner_id, $_GET['date'] ?? null));
             case 'summary':
                 return $this->out($this->Treasury->get_summary($tok, $owner_type, $owner_id, $_GET['from'] ?? null, $_GET['to'] ?? null));
             case 'series':

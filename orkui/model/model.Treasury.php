@@ -20,6 +20,10 @@ class Model_Treasury extends Model
     {
         return $this->Treasury->GetRevision($token, $ot, $oid);
     }
+    public function get_balance_as_of($token, $ot, $oid, $date)
+    {
+        return $this->Treasury->GetBalanceAsOf($token, $ot, $oid, $date);
+    }
     public function get_ledger($token, $ot, $oid, $filters)
     {
         return $this->Treasury->GetLedger($token, $ot, $oid, $filters);

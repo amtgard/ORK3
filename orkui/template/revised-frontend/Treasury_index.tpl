@@ -59,7 +59,6 @@ $js = fn($v) => json_encode($v, JSON_HEX_TAG | JSON_HEX_AMP | JSON_INVALID_UTF8_
 .tr-firstrun p { margin: 0; font-size: 0.92rem; }
 
 @media (min-width: 641px) { .tr-root td.tr-td-date { white-space: nowrap; } }
-.tr-root .rp-btn:disabled, .rp-modal .rp-btn:disabled { opacity: .45; cursor: not-allowed; }
 
 /* Reconcile chip: the action reads as a link beside its date */
 .tr-chip-act { margin-left: 6px; font-size: 0.82rem; font-weight: 600; color: var(--ork-link); }
@@ -77,7 +76,7 @@ $js = fn($v) => json_encode($v, JSON_HEX_TAG | JSON_HEX_AMP | JSON_INVALID_UTF8_
 /* Ledger */
 .tr-badge-void { background: var(--ork-bg-tertiary); color: var(--ork-text); margin-left: 6px; }
 .tr-badge-opening { background: var(--rp-primary); color: #fff; margin-left: 6px; }
-.rp-table-area table.dataTable tbody tr.tr-voided > td { color: var(--rp-wr-muted); }
+.rp-wr .rp-table-area table.dataTable.rp-record-table tbody tr.tr-voided > td { color: var(--rp-wr-muted); }
 .tr-voided .tr-amt { text-decoration: line-through; color: var(--rp-wr-muted); }
 .tr-desc { overflow-wrap: anywhere; }
 .tr-dt-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding-top: 6px; }
@@ -114,7 +113,7 @@ $js = fn($v) => json_encode($v, JSON_HEX_TAG | JSON_HEX_AMP | JSON_INVALID_UTF8_
 /* Player-search autocomplete — canonical kn-ac-results dropdown. revised.css (which
    carries the shared kn-ac-* rules) is not loaded on this page, so they are defined
    here. Inside the scrolling modal it is position:fixed and placed by
-   tnFixedAcPosition() so the modal's overflow never clips it. */
+   tnPositionAcFixed() (rp-toolpage.js) so the modal's overflow never clips it. */
 #tr-entry-overlay .kn-ac-results {
     position: fixed; z-index: 10001;
     margin-top: 0; max-height: 220px; overflow-y: auto; display: none;
@@ -1087,14 +1086,7 @@ window.TrConfig = {
         if (/[-()\u2212]/.test(raw) && dirHidden.value === 'debit') { amountHint.classList.add('tr-hint-show'); }
     });
 
-    // Canonical fixed-position placement for autocomplete dropdowns inside modals.
-    function tnFixedAcPosition(inputEl, dropdownEl) {
-        var rect = inputEl.getBoundingClientRect();
-        dropdownEl.style.top   = (rect.bottom + 2) + 'px';
-        dropdownEl.style.left  = rect.left + 'px';
-        dropdownEl.style.width = rect.width + 'px';
-    }
-    function openPlayerResults() { tnFixedAcPosition(playerText, playerRes); playerRes.classList.add('kn-ac-open'); }
+    function openPlayerResults() { window.tnPositionAcFixed(playerText, playerRes); playerRes.classList.add('kn-ac-open'); }
     function closePlayerResults() { clearTimeout(playerTimer); playerRes.classList.remove('kn-ac-open'); playerRes.innerHTML = ''; }
     function setPlayerMode(on) {
         toPlayerCb.checked = !!on;
@@ -1166,7 +1158,7 @@ window.TrConfig = {
     });
     // The fixed dropdown must follow its input when the modal overlay scrolls.
     overlay.addEventListener('scroll', function () {
-        if (playerRes.classList.contains('kn-ac-open')) { tnFixedAcPosition(playerText, playerRes); }
+        if (playerRes.classList.contains('kn-ac-open')) { window.tnPositionAcFixed(playerText, playerRes); }
     });
     toPlayerCb.addEventListener('change', function () {
         setPlayerMode(this.checked);
@@ -1316,21 +1308,16 @@ window.TrConfig = {
         explanation: function () { return Math.abs(variance()) >= 0.01 && rExpl.value.trim() === '' ? 'Explain why the balances don\u2019t match.' : ''; }
     });
 
-    /* The book balance through a date is the running balance on the newest entry up to it. */
+    /* The server computes the book balance, the same way it does when saving. */
     function loadBookBalance() {
         if (isOpening) { return; }
         var token = ++bookToken, asOf = rDate.value;
         bookBalance = null;
         if (!DATE_RE.test(asOf)) { updateCompare('Choose a date to compare.'); return; }
         updateCompare('Loading the book balance\u2026');
-        getJson('ledger', { to: asOf, per: 1, page: 1 }, 'The book balance could not be loaded.').then(function (d) {
+        getJson('balanceasof', { date: asOf }, 'The book balance could not be loaded.').then(function (d) {
             if (token !== bookToken) { return; }
-            if (d.Rows && d.Rows.length) { bookBalance = Number(d.Rows[0].RunningBalance) || 0; }
-            else {
-                // No entries up to the date: the balance is still the opening one.
-                var o = (cfg.reconciliations || []).filter(function (r) { return Number(r.IsOpening) === 1; })[0];
-                bookBalance = o ? Number(o.ActualBalance) || 0 : 0;
-            }
+            bookBalance = Number(d.Balance) || 0;
             updateCompare();
         }).catch(function (e) { if (token === bookToken) { updateCompare(e.message); } });
     }

@@ -38,6 +38,9 @@ class Inventory extends Ork3
 
     public static $AUDIT_ACTIONS = ['create', 'edit', 'remove', 'restore', 'delete', 'undelete', 'split', 'verify'];
 
+    /** A record can only be deleted this many days after its 'create' audit. */
+    public const DELETE_WINDOW_DAYS = 7;
+
     public function __construct()
     {
         parent::__construct();
@@ -73,6 +76,12 @@ class Inventory extends Ork3
     private function validCondition($c)
     {
         return in_array($c, self::$CONDITIONS, true);
+    }
+
+    /** Oldest 'create' audit changed_at that still allows deleting the record (DeleteItem and GetItems). */
+    private function deleteCutoff()
+    {
+        return date('Y-m-d H:i:s', time() - self::DELETE_WINDOW_DAYS * 86400);
     }
 
     /** Shared owner + filter WHERE for GetSummary/GetItems/VerifyItems. Invalid category/condition
@@ -727,7 +736,7 @@ class Inventory extends Ork3
             if (!isset(Treasury::$CATEGORIES['income'][$tCat])) {
                 return InvalidParameter('Unknown Treasury category.');
             }
-            if (!in_array($tMethod, ['cash', 'check', 'digital'], true)) {
+            if (!isset(Treasury::$METHODS[$tMethod])) {
                 return InvalidParameter('Choose how the sale was paid (cash, check, or digital).');
             }
         }
@@ -799,21 +808,11 @@ class Inventory extends Ork3
                 'direction' => 'credit', 'amount' => $dValue, 'category' => $tCat, 'payment_method' => $tMethod,
                 'entry_date' => $dDate, 'description' => $desc, 'counterparty' => $dTo,
             ]);
-            $tid = (int)($tres['Detail']['Id'] ?? 0);
-            if (($tres['Status'] ?? 1) !== 0 || $tid <= 0) {
+            if (($tres['Status'] ?? 1) !== 0) {
                 $this->rollbackTx();
-                return (($tres['Status'] ?? 1) !== 0) ? $tres : ProcessingError('The Treasury entry could not be saved.');
+                return $tres;
             }
-            // Yapo sets the PK from lastInsertId even when the insert failed (on a partial removal that is
-            // the inventory row's id), so re-read the entry and require every field this sale wrote.
-            $DB->Clear();
-            $trs = $DB->DataSet("SELECT * FROM " . DB_PREFIX . "treasury_entry WHERE id=$tid LIMIT 1");
-            $trow = ($trs && $trs->Next()) ? $trs->CurrentFieldSet() : null;
-            if (!$this->rowMatches($trow, ['owner_type' => $this->normType($owner_type), 'owner_id' => (int)$owner_id,
-                'direction' => 'credit', 'amount' => $dValue, 'category' => $tCat, 'entry_date' => $dDate,
-                'description' => $desc, 'created_by' => (int)$mundane_id, 'deleted_at' => null])) {
-                return $this->failTx('The Treasury entry could not be saved.');
-            }
+            $tid = (int)$tres['Detail']['Id'];
             $DB->Clear();
             $DB->tid = $tid;
             $DB->Execute("UPDATE " . DB_PREFIX . "inventory_item SET treasury_entry_id = :tid WHERE id = $removedId");
@@ -880,6 +879,98 @@ class Inventory extends Ork3
         }
         $this->commitTx();
         return Success(['Id' => (int)$new['id']]);
+    }
+
+    /** Hand to / Return in one transaction: when $units is less than the line's quantity they split onto
+     *  their own row first. $change holds held_by, held_by_player_id and/or location; only those columns
+     *  are written. $expected_quantity is the quantity the client loaded. Returns the changed row's Id and
+     *  Before, the source row as it was. */
+    public function HandOverItem($token, $owner_type, $owner_id, $id, $units, $expected_quantity, $change = [])
+    {
+        global $DB;
+        $mundane_id = $this->authFor($token, $owner_type, $owner_id);
+        if (!$mundane_id) {
+            return NoAuthorization();
+        }
+        $change = is_array($change) ? $change : [];
+        $set = [];
+        foreach (['held_by', 'location'] as $k) {
+            if (isset($change[$k])) {
+                $set[$k] = (string)$change[$k];
+            }
+        }
+        if (isset($change['held_by_player_id'])) {
+            $set['held_by_player_id'] = max(0, (int)$change['held_by_player_id']);
+        }
+        if (!$set) {
+            return InvalidParameter('Nothing to change.');
+        }
+        $lenErr = $this->checkLengths(array_intersect_key($set, ['held_by' => 1, 'location' => 1]));
+        if ($lenErr) {
+            return $lenErr;
+        }
+        // Only link a held-by player that actually exists; otherwise keep the free-text label with no link.
+        if (!empty($set['held_by_player_id'])) {
+            $DB->Clear();
+            $prs = $DB->DataSet("SELECT mundane_id FROM " . DB_PREFIX . "mundane WHERE mundane_id=" . $set['held_by_player_id'] . " LIMIT 1");
+            if (!$prs || !$prs->Next()) {
+                $set['held_by_player_id'] = 0;
+            }
+        }
+        if (!$this->loadOwnedItem($id, $owner_type, $owner_id)) {
+            return InvalidParameter('Item not found.');
+        }
+        $units = (int)$units;
+        $now = date('Y-m-d H:i:s');
+
+        $this->beginTx();
+        $locked = $this->lockRow($id);
+        if (!$locked || $locked['deleted_at'] !== null) {
+            return $this->abortTx('Item not found.');
+        }
+        if ($locked['removed_at'] !== null) {
+            return $this->abortTx('Item is removed; restore it before handing it out.');
+        }
+        $qty = (int)$locked['quantity'];
+        if ($qty !== (int)$expected_quantity) {
+            return $this->abortTx($this->changedMsg($qty));
+        }
+        if ($units < 1 || $units > $qty) {
+            return $this->abortTx("Units must be between 1 and $qty.");
+        }
+        $target = $locked;
+        if ($units < $qty) {
+            $src = $this->decrementQuantity($id, $qty, $units, $now);
+            if (!$src) {
+                return $this->failTx();
+            }
+            $target = $this->insertCopy($src, $units, $mundane_id, $now);
+            if (!$target) {
+                return $this->failTx();
+            }
+            $after = ['source' => $src, 'new_row' => $target, 'units' => $units];
+            if (!$this->writeAudit((int)$id, 'split', $mundane_id, $locked, $after)) {
+                return $this->failTx();
+            }
+        }
+        $targetId = (int)$target['id'];
+        $set['updated_at'] = $now;
+        $assign = [];
+        $DB->Clear();
+        foreach ($set as $k => $v) {
+            $assign[] = "$k = :$k";
+            $DB->$k = $v;
+        }
+        $DB->Execute("UPDATE " . DB_PREFIX . "inventory_item SET " . implode(', ', $assign) . " WHERE id = $targetId");
+        $after = $this->readRow($targetId);
+        if (!$this->rowMatches($after, $set)) {
+            return $this->failTx();
+        }
+        if (!$this->writeAudit($targetId, 'edit', $mundane_id, $target, $after)) {
+            return $this->failTx();
+        }
+        $this->commitTx();
+        return Success(['Id' => $targetId, 'Before' => $locked]);
     }
 
     /** Un-remove: return a disposed item to active inventory and clear its disposal details.
@@ -959,12 +1050,12 @@ class Inventory extends Ork3
         // Age is judged by this row's own 'create' audit, not created_at: rows born from a split or
         // partial remove have no 'create' audit, so they can never be deleted (use Remove instead).
         global $DB;
-        $cutoff = date('Y-m-d H:i:s', time() - 7 * 86400);
+        $cutoff = $this->deleteCutoff();
         $DB->Clear();
         $crs = $DB->DataSet("SELECT id FROM " . DB_PREFIX . "inventory_audit WHERE item_id=" . (int)$id
             . " AND action='create' AND changed_at >= '$cutoff' LIMIT 1");
         if (!$crs || !$crs->Next()) {
-            return InvalidParameter('Only items added in the last 7 days can be deleted — use Remove from Inventory instead.');
+            return InvalidParameter('Only items added in the last ' . self::DELETE_WINDOW_DAYS . ' days can be deleted — use Remove from Inventory instead.');
         }
         $before = $this->itemToArray();
         $now = date('Y-m-d H:i:s');
@@ -1274,13 +1365,16 @@ class Inventory extends Ork3
         $page = min($page, max(1, (int)ceil($total / $per)));
         $off  = ($page - 1) * $per;
 
+        $cutoff = $this->deleteCutoff();
         $DB->Clear();
         $rs = $DB->DataSet("SELECT i.id, i.name, i.category, i.quantity, i.`condition` AS cond,
             i.unit_value, i.location, i.held_by, i.held_by_player_id,
             i.acquired_date, i.notes, i.removed_at, i.removal_reason, i.removal_note, i.deleted_at,
             i.disposal_date, i.disposal_value, i.disposed_to, i.treasury_entry_id, i.last_verified_at,
             i.created_at, i.created_by, COALESCE(m.persona, '') AS created_by_name,
-            COALESCE(v.persona, '') AS last_verified_by_name
+            COALESCE(v.persona, '') AS last_verified_by_name,
+            EXISTS(SELECT 1 FROM " . DB_PREFIX . "inventory_audit a WHERE a.item_id = i.id
+              AND a.action = 'create' AND a.changed_at >= '$cutoff') AS deletable
             FROM " . DB_PREFIX . "inventory_item i
             LEFT JOIN " . DB_PREFIX . "mundane m ON m.mundane_id = i.created_by
             LEFT JOIN " . DB_PREFIX . "mundane v ON v.mundane_id = i.last_verified_by AND i.last_verified_by > 0
@@ -1323,6 +1417,8 @@ class Inventory extends Ork3
                 'CreatedAt'      => $rs->created_at,
                 'CreatedBy'      => (int)$rs->created_by,
                 'CreatedByName'  => (string)$rs->created_by_name,
+                // Same rule DeleteItem enforces, so the UI never offers a delete that will be refused.
+                'Deletable'      => $rs->removed_at === null && $rs->deleted_at === null && (int)$rs->deletable === 1,
             ];
         }
         // $page is clamped to the last page, so a counted-but-empty result is a failed query.

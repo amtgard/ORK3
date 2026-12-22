@@ -22,7 +22,8 @@ class Controller_Inventory extends Controller
             header('Location: ' . UIR);
             exit;
         }
-        if (!$uid || !Ork3::$Lib->authorization->HasAuthority($uid, $authType, $owner_id, AUTH_EDIT)) {
+        $this->load_model('Authorization');
+        if (!$uid || !$this->Authorization->has_authority($uid, $authType, $owner_id, AUTH_EDIT)) {
             header('Location: ' . UIR . 'Login/login/Inventory/' . $owner_type . '/' . $owner_id);
             exit;
         }
@@ -37,7 +38,7 @@ class Controller_Inventory extends Controller
         $this->data['removal_reasons'] = Inventory::$REMOVAL_REASONS;
         $this->data['conditions']      = Inventory::$CONDITIONS;
         $this->data['treasury_income_categories'] = Treasury::$CATEGORIES['income'];
-        $this->data['treasury_methods'] = ['cash' => 'Cash', 'check' => 'Check', 'digital' => 'Digital'];
+        $this->data['treasury_methods'] = Treasury::$METHODS;
 
         $nameRes = $this->Inventory->get_owner_name($tok, $owner_type, $owner_id);
         $this->data['org_name']   = ($nameRes['Status'] ?? 4) === 0 ? $nameRes['Detail']['Name'] : '';

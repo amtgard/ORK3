@@ -27,7 +27,6 @@ $removal_reasons = (array)($removal_reasons ?? []);
 $treasury_income_categories = (array)($treasury_income_categories ?? []);
 if (!$treasury_income_categories) { $treasury_income_categories = ['income_other' => 'Other Income']; }
 $treasury_methods = (array)($treasury_methods ?? []);
-if (!$treasury_methods) { $treasury_methods = ['cash' => 'Cash', 'check' => 'Check', 'digital' => 'Digital']; }
 
 // Header scope chip — links back to the org this register belongs to.
 $isPark          = ($owner_type === 'park');
@@ -66,7 +65,6 @@ $toolV   = filemtime(__DIR__ . '/../default/script/rp-toolpage.js');
 #inv-group[aria-pressed="true"] { background: var(--rp-wr-selected); border-color: var(--rp-primary); }
 .inv-reg-end { margin-left: auto; }
 .inv-seg-count { font-weight: 400; }
-.inv-seg button:focus-visible { outline-offset: -2px; }
 /* Phones: status, grouping and sort live in the filter panel (placeControls moves the first two). */
 .inv-only-m { display: none; }
 .inv-slot-label { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--rp-text-muted); }
@@ -1842,9 +1840,8 @@ window.InvConfig = {
     });
 
     /* =====================================================
-       Hand to… / Return. No single server action does this, so a partial hand-over is
-       splititem, then edititem on the new line. If the second fails the first has already
-       happened: say exactly that, and let "Try again" repeat only the second step.
+       Hand to… / Return. One server action, so a partial hand-over (the units move to their
+       own line) either fully happens or not at all.
        ===================================================== */
     var popEl = byId('inv-pop'), popForm = byId('inv-pop-form'), popBtn = byId('inv-pop-save');
     var popErr = fieldErrors(popForm), pop = null;
@@ -1871,7 +1868,7 @@ window.InvConfig = {
         if (!r) { return; }
         closePop(false);
         var q = units(r);
-        pop = { id: r.Id, mode: mode, qty: q, name: r.Name, holder: r.HeldBy, trigger: trigger, busy: false, split: null };
+        pop = { id: r.Id, mode: mode, qty: q, name: r.Name, holder: r.HeldBy, trigger: trigger, busy: false };
         popForm.reset(); popErr.clear(); popLinked('');
         pPersonId.value = '0'; pUnits.disabled = false; pUnits.max = q; pUnits.value = q;
         pLoc.value = mode === 'return' ? (r.Location || '') : '';
@@ -1895,13 +1892,8 @@ window.InvConfig = {
             var t = document.contains(p.trigger) ? p.trigger : app.querySelector('tr[data-id="' + p.id + '"] [data-rp-row-menu]');
             if (t) { t.focus(); }
         }
-        if (p.split) {
-            toast(plural(p.split.n, 'unit') + ' of ' + quoted(p.name) + (p.split.n === 1 ? ' was' : ' were') + ' moved to a separate line, but ' +
-                (p.mode === 'hand' ? 'no holder was saved.' : 'the return wasn\u2019t saved.') +
-                ' Use the \u22ef menu on that line to finish.', { warn: true, sticky: true });
-        }
     }
-    function popDirty() { return !!pop && (pPerson.value.trim() !== '' || String(pUnits.value) !== String(pop.qty) || !!pop.split || pLoc.value !== ((rowsById[pop.id] || {}).Location || '') && pop.mode === 'return'); }
+    function popDirty() { return !!pop && (pPerson.value.trim() !== '' || String(pUnits.value) !== String(pop.qty) || pLoc.value !== ((rowsById[pop.id] || {}).Location || '') && pop.mode === 'return'); }
     byId('inv-pop-cancel').addEventListener('click', function () { closePop(true); });
     popEl.addEventListener('keydown', function (e) {
         if (e.defaultPrevented) { return; }
@@ -1928,7 +1920,7 @@ window.InvConfig = {
     popForm.addEventListener('submit', function (ev) {
         ev.preventDefault();
         if (!pop || pop.busy || popBtn.disabled) { return; }
-        var p = pop, n = p.split ? p.split.n : (p.qty < 2 ? p.qty : Number(pUnits.value));
+        var p = pop, n = p.qty < 2 ? p.qty : Number(pUnits.value);
         popErr.clear();
         if (p.mode === 'hand' && !pPerson.value.trim()) { popErr.mark('person'); }
         if (!(n >= 1 && n <= p.qty) || n % 1) { popErr.mark('units', 'Enter a whole number from 1 to ' + p.qty + '.'); }
@@ -1936,47 +1928,26 @@ window.InvConfig = {
         var change = p.mode === 'hand'
             ? { held_by: pPerson.value.trim(), held_by_player_id: pPersonId.value || '0' }
             : { held_by: '', held_by_player_id: 0, location: pLoc.value.trim() };
-        var label = popBtn.textContent, before = null;
+        var label = popBtn.textContent;
         function busy(on) { p.busy = on; popBtn.disabled = on; popBtn.textContent = on ? 'Saving\u2026' : label; }
-        function fail(msg, lock) { busy(false); popBtn.disabled = !!lock; popErr.form(msg); placePop(); refreshAll(); }
-        function saveHolder(item, id) {
-            before = item;
-            postForm('edititem', editPayload(item, id, n, change)).then(function (j) {
-                if (j.status !== 0) { failSecond(errText(j, 'The server refused the change.')); return; }
-                busy(false); p.split = null; closePop(true);
-                var what = (n > 1 || p.qty > 1 ? n + ' \u00d7 ' : '') + quoted(p.name);
-                var opts = n === p.qty ? { actions: [{ label: 'Undo', fn: function () {
-                    undoPost('edititem', editPayload(before, id, n), 'That couldn\u2019t be undone.');
-                } }] } : {};   // a split can't be merged back, so it has no undo
-                toast(p.mode === 'hand' ? 'Handed ' + what + ' to ' + change.held_by + '.' : 'Returned ' + what + ' from ' + p.holder + '.', opts);
-                refreshAll(); loadLocations();
-            }, function () { failSecond('The server didn\u2019t answer.'); });
-        }
-        function failSecond(why) {
-            if (p.split) {
-                label = 'Try again'; pUnits.disabled = true;
-                fail('Half done. ' + plural(n, 'unit') + (n === 1 ? ' is' : ' are') + ' now on a separate line, but ' +
-                    (p.mode === 'hand' ? 'who has them wasn\u2019t saved. ' : 'the return wasn\u2019t saved. ') + why + ' Try again repeats only that step.');
-            } else { fail((p.mode === 'hand' ? 'The hand-over' : 'The return') + ' wasn\u2019t confirmed. ' + why + ' It\u2019s safe to try again.'); }
-        }
+        function fail(msg) { busy(false); popErr.form(msg); placePop(); refreshAll(); }
+        var data = { id: p.id, units: n, expected_quantity: p.qty };
+        Object.keys(change).forEach(function (k) { data[k] = change[k]; });
         busy(true);
-        if (p.split) { saveHolder(p.split.item, p.split.id); return; }
-        getJson('getitem&id=' + encodeURIComponent(p.id)).then(function (item) {
-            if (Number(item.quantity) !== p.qty) {
-                fail('Nothing was changed. This line now has ' + plural(Number(item.quantity) || 0, 'unit') + ', not ' + p.qty + '. Close this and start again.', true);
-                return;
-            }
-            if (n === p.qty) { saveHolder(item, p.id); return; }
-            postForm('splititem', { id: p.id, units: n }).then(function (j) {
-                var nid = j.status === 0 ? Number((j.detail || {}).Id) || 0 : 0;
-                if (!nid) { fail('Nothing was changed. ' + errText(j, 'The units couldn\u2019t be moved to their own line.')); return; }
-                p.split = { id: nid, n: n, item: item };
-                saveHolder(item, nid);
-            }, function () {
-                // Unknown outcome: repeating could split twice, so stop here.
-                fail('The server didn\u2019t answer, so the split may or may not have happened. Close this and look for a new line with ' + plural(n, 'unit') + ' before trying again.', true);
-            });
-        }, function (e) { fail('Nothing was changed. ' + e.message); });
+        postForm('handover', data).then(function (j) {
+            if (j.status !== 0) { fail('Nothing was changed. ' + errText(j, 'The server refused the change.')); return; }
+            busy(false); closePop(true);
+            var what = (n > 1 || p.qty > 1 ? n + ' \u00d7 ' : '') + quoted(p.name);
+            var before = (j.detail || {}).Before;
+            var opts = n === p.qty && before ? { actions: [{ label: 'Undo', fn: function () {
+                undoPost('edititem', editPayload(before, p.id, n), 'That couldn\u2019t be undone.');
+            } }] } : {};   // a split can't be merged back, so it has no undo
+            toast(p.mode === 'hand' ? 'Handed ' + what + ' to ' + change.held_by + '.' : 'Returned ' + what + ' from ' + p.holder + '.', opts);
+            refreshAll(); loadLocations();
+        }, function () {
+            // A repeat can't split twice: the server refuses it once the quantity has changed.
+            fail((p.mode === 'hand' ? 'The hand-over' : 'The return') + ' wasn\u2019t confirmed. The server didn\u2019t answer. It\u2019s safe to try again.');
+        });
     });
 
     /* =====================================================
@@ -2195,11 +2166,6 @@ window.InvConfig = {
     /* =====================================================
        Menus
        ===================================================== */
-    /* The server only deletes rows created in the last 7 days; an unreadable date fails open. */
-    function deletable(r) {
-        var m = String(r.CreatedAt || '').match(/^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2}):(\d{2})/);
-        return !m || Date.now() - new Date(+m[1], m[2] - 1, +m[3], +m[4], +m[5], +m[6]).getTime() <= 7 * 86400000;
-    }
     function rowMenu(btn) {
         var id = btn.closest('tr').getAttribute('data-id'), r = rowsById[id];
         if (!r) { return []; }
@@ -2214,7 +2180,7 @@ window.InvConfig = {
             hist,
             { divider: true },
             { label: 'Remove from inventory\u2026', icon: 'fa-box-open', tip: 'The ' + orgWord + ' no longer has it: sold, lost, donated, worn out. Kept under Removed.', onClick: function () { openRemove(id); } },
-            deletable(r) ? { label: 'Delete record\u2026', icon: 'fa-trash-alt', danger: true, tip: 'The row was a mistake: a typo or duplicate added in the last 7 days.', onClick: function () { openDelete(id); } } : null
+            r.Deletable ? { label: 'Delete record\u2026', icon: 'fa-trash-alt', danger: true, tip: 'The row was a mistake: a typo or duplicate added in the last 7 days.', onClick: function () { openDelete(id); } } : null
         ];
     }
     RpRowMenu.bind(app, rowMenu);

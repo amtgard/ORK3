@@ -123,6 +123,19 @@ class Treasury extends Ork3
         return round($base + $credits - $debits, 2);
     }
 
+    /** Book balance through a date: the figure SaveReconciliation compares against. */
+    public function GetBalanceAsOf($token, $owner_type, $owner_id, $date)
+    {
+        if (!$this->authFor($token, $owner_type, $owner_id)) {
+            return NoAuthorization();
+        }
+        $date = $this->cleanDate($date);
+        if ($date === null) {
+            return InvalidParameter('Invalid date.');
+        }
+        return Success(array('Balance' => $this->ComputeBalanceAsOf($owner_type, $owner_id, $date)));
+    }
+
     public function HasOpeningBalance($token, $owner_type, $owner_id)
     {
         if (!$this->authFor($token, $owner_type, $owner_id)) {
@@ -195,7 +208,7 @@ class Treasury extends Ork3
 
     /* ---- Treasury module: entry CRUD + audit ---- */
 
-    private static $VALID_METHODS = array('cash', 'check', 'digital');
+    public static $METHODS = array('cash' => 'Cash', 'check' => 'Check', 'digital' => 'Digital');
 
     private function validCategory($cat)
     {
@@ -234,6 +247,30 @@ class Treasury extends Ork3
         );
     }
 
+    /** True when row $id holds the values SaveEntry just wrote. */
+    private function entryWasWritten($id, $expect)
+    {
+        global $DB;
+        $id = (int)$id;
+        $DB->Clear();
+        $rs = $DB->DataSet("SELECT * FROM " . DB_PREFIX . "treasury_entry WHERE id=$id LIMIT 1");
+        if (!$rs || !$rs->Next()) {
+            return false;
+        }
+        $row = $rs->CurrentFieldSet();
+        foreach ($expect as $k => $v) {
+            $got = $row[$k] ?? null;
+            if ($k === 'amount') {
+                if (!is_numeric($got) || abs((float)$got - (float)$v) > 0.001) {
+                    return false;
+                }
+            } elseif ((string)$got !== (string)$v) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     /** Create or edit. $data: owner_type, owner_id, [id], entry_date, direction, amount,
      *  category, payment_method, description, counterparty, reference_no. */
     public function SaveEntry($token, $data)
@@ -252,10 +289,14 @@ class Treasury extends Ork3
         if ($amount <= 0) {
             return InvalidParameter('Amount must be greater than zero.');
         }
+        // decimal(12,2): a larger value would be clamped and fail the read-back below.
+        if ($amount > 9999999999.99) {
+            return InvalidParameter('Amount is too large.');
+        }
         if (!$this->validCategory($cat)) {
             return InvalidParameter('Unknown category.');
         }
-        if (!in_array($method, self::$VALID_METHODS, true)) {
+        if (!isset(self::$METHODS[$method])) {
             return InvalidParameter('Payment method is required.');
         }
         if ($this->cleanDate($entryDate) === null) {
@@ -284,14 +325,16 @@ class Treasury extends Ork3
             $this->entry->owner_type = $this->normType($data['owner_type']);
             $this->entry->owner_id   = (int)$data['owner_id'];
             $this->entry->created_by = $mundane_id;
-            $this->entry->created_at = date('Y-m-d H:i:s');
+            $createdAt = date('Y-m-d H:i:s');
+            $this->entry->created_at = $createdAt;
         }
         $this->entry->entry_date     = $entryDate;
         $this->entry->direction      = $direction;
         $this->entry->amount         = $amount;
         $this->entry->category       = $cat;
         $this->entry->payment_method = $method;
-        $this->entry->description    = (string)($data['description'] ?? '');
+        // Cut to the column width so the read-back below compares what can be stored.
+        $this->entry->description    = mb_substr((string)($data['description'] ?? ''), 0, 255);
         // yapo drops null fields; assign '' to clear an optional column rather than leave it stale.
         $this->entry->counterparty   = ($data['counterparty'] ?? '') !== '' ? $data['counterparty'] : '';
         $this->entry->reference_no   = ($data['reference_no'] ?? '') !== '' ? $data['reference_no'] : '';
@@ -299,9 +342,22 @@ class Treasury extends Ork3
         if ($isEdit) {
             $this->entry->updated_at = date('Y-m-d H:i:s');
         }
+        // Captured before save(): an unsaved yapo row can't be read back through entryToArray().
+        $expect = array(
+            'owner_type' => $this->normType($data['owner_type']), 'owner_id' => (int)$data['owner_id'],
+            'direction' => $direction, 'amount' => $amount, 'category' => $cat, 'entry_date' => $entryDate,
+            'description' => mb_substr((string)($data['description'] ?? ''), 0, 255),
+        );
+        if (!$isEdit) {
+            $expect += array('created_by' => $mundane_id, 'created_at' => $createdAt);
+        }
         $this->entry->save();
 
+        // Yapo save failures are silent and the id can be a stale lastInsertId, so re-read the row.
         $id = (int)$this->entry->id;
+        if (!$this->entryWasWritten($id, $expect)) {
+            return ProcessingError('The Treasury entry could not be saved.');
+        }
         $this->writeAudit($id, $isEdit ? 'edit' : 'create', $mundane_id, $before, $this->entryToArray());
         return Success(array('Id' => $id));
     }

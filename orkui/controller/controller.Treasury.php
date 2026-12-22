@@ -20,7 +20,8 @@ class Controller_Treasury extends Controller
             header('Location: ' . UIR);
             exit;
         }
-        if (!$uid || !Ork3::$Lib->authorization->HasAuthority($uid, $authType, $owner_id, AUTH_EDIT)) {
+        $this->load_model('Authorization');
+        if (!$uid || !$this->Authorization->has_authority($uid, $authType, $owner_id, AUTH_EDIT)) {
             header('Location: ' . UIR . 'Login/login/Treasury/' . $owner_type . '/' . $owner_id);
             exit;
         }

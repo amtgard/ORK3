@@ -83,6 +83,17 @@ class Controller_InventoryAjax extends Controller
                 ]));
             case 'splititem':
                 return $this->out($this->Inventory->split_item($tok, $owner_type, $owner_id, (int)($_POST['id'] ?? 0), (int)($_POST['units'] ?? 0)));
+            case 'handover':
+                // Only the posted columns are changed (Hand to sends no location).
+                return $this->out($this->Inventory->hand_over_item(
+                    $tok,
+                    $owner_type,
+                    $owner_id,
+                    (int)($_POST['id'] ?? 0),
+                    (int)($_POST['units'] ?? 0),
+                    (int)($_POST['expected_quantity'] ?? 0),
+                    array_intersect_key($_POST, ['held_by' => 1, 'held_by_player_id' => 1, 'location' => 1])
+                ));
             case 'restoreitem':
                 return $this->out($this->Inventory->restore_item($tok, $owner_type, $owner_id, (int)($_POST['id'] ?? 0)));
             case 'deleteitem':
@@ -145,7 +156,9 @@ class Controller_InventoryAjax extends Controller
     private function exportCsv($tok, $owner_type, $owner_id)
     {
         $filters = $this->itemFilters();
-        if (($_GET['full'] ?? '') === '1') { $filters['status'] = 'all'; }
+        if (($_GET['full'] ?? '') === '1') {
+            $filters['status'] = 'all';
+        }
         $filters['per'] = 100000;
         $filters['page'] = 1;
         $res = $this->Inventory->get_items($tok, $owner_type, $owner_id, $filters);
@@ -161,7 +174,9 @@ class Controller_InventoryAjax extends Controller
         fputcsv($out, $this->csvSafe(['Inventory Register', $orgName]));
         fputcsv($out, ['Exported', date('Y-m-d H:i')]);
         $exportedBy = (string)($org['Detail']['ViewerPersona'] ?? '');
-        if ($exportedBy === '') { $exportedBy = 'Player #' . (int)$this->session->user_id; }
+        if ($exportedBy === '') {
+            $exportedBy = 'Player #' . (int)$this->session->user_id;
+        }
         fputcsv($out, $this->csvSafe(['Exported By', $exportedBy]));
         fputcsv($out, ['Status Filter', $res['Detail']['Status']]);
         fputcsv($out, []);
@@ -171,7 +186,9 @@ class Controller_InventoryAjax extends Controller
             'Added On', 'Added By']);
         $activeTotal = 0.0;
         foreach ($res['Detail']['Rows'] as $r) {
-            if (!$r['RemovedAt'] && !$r['DeletedAt']) { $activeTotal += $r['TotalValue']; }
+            if (!$r['RemovedAt'] && !$r['DeletedAt']) {
+                $activeTotal += $r['TotalValue'];
+            }
             fputcsv($out, $this->csvSafe([$r['Id'], $r['Name'], $r['CategoryLabel'], $r['Quantity'], $r['ConditionLabel'],
                 number_format($r['UnitValue'], 2, '.', ''), number_format($r['TotalValue'], 2, '.', ''),
                 $r['Location'], $r['HeldBy'], $r['HeldByPlayerId'], $r['AcquiredDate'], $r['Notes'],

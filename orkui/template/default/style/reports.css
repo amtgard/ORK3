@@ -2671,6 +2671,9 @@ html[data-theme="dark"] {
     outline       : 2px solid var(--rp-wr-ring);
     outline-offset: 2px;
 }
+/* These containers clip an outset ring, so theirs is drawn inside the button. */
+:root :is(.rp-seg, .rp-status-figures, .rp-tablist) > button:focus-visible { outline: 2px solid var(--rp-wr-ring); outline-offset: -2px; }
+:root .rp-seg button.rp-seg-on:focus-visible { outline-color: #fff; }
 .rp-drawer:focus-visible, .rp-modal:focus-visible, .rp-tabpanel:focus-visible { outline-offset: -2px; }
 
 /* Touch targets: coarse pointers, and every phone-width window */
@@ -2724,7 +2727,6 @@ html[data-theme="dark"] {
     background: var(--rp-border, var(--ork-border));
 }
 .rp-status-figures > .rp-status-chip::before { left: -2px; }   /* past the chip's own border */
-.rp-status-strip .rp-status-chip:focus-visible { outline-offset: -2px; }
 .rp-status-label {
     font-size  : 12px;
     font-weight: 600;
@@ -3114,11 +3116,26 @@ html[data-theme="dark"] {
     vertical-align: top;
 }
 .rp-wr .rp-table-area table.dataTable.rp-record-table tbody td.rp-col-actions { vertical-align: middle; padding-top: 4px; padding-bottom: 4px; }
+/* Unfolded foldables and split screens: keep the row actions on screen while the table scrolls sideways. */
+@media (min-width: 641px) and (max-width: 1024px) {
+    .rp-wr .rp-table-area table.rp-record-table thead th.rp-col-actions,
+    .rp-wr .rp-table-area table.rp-record-table tbody td.rp-col-actions { position: sticky; right: -16px; z-index: 1; } /* -16px: .rp-table-area's side padding */
+    .rp-wr .rp-table-area table.rp-record-table tbody td.rp-col-actions { background-color: var(--ork-card-bg); box-shadow: -6px 0 8px -6px rgba(15,23,42,.25); }
+    .rp-wr .rp-table-area table.rp-record-table tbody tr:hover > td.rp-col-actions { background-color: var(--ork-bg-secondary); }
+    html[data-theme="dark"] .rp-wr .rp-table-area table.dataTable.rp-record-table tbody tr:hover > td { background: var(--ork-bg-secondary); }
+    .rp-wr .rp-table-area table.rp-record-table tbody tr.rp-row-selected > td.rp-col-actions { background-image: linear-gradient(var(--rp-wr-selected), var(--rp-wr-selected)); }
+}
 .rp-wr .rp-table-area .dataTables_wrapper .dataTables_info { color: var(--rp-wr-muted); }
 .rp-record-table tbody tr[hidden] { display: none !important; }
 /* Three tabs have to fit a 360px phone without scrolling the last one off. */
 @media (max-width: 400px) { .rp-wr .rp-tablist { gap: 0; } .rp-wr .rp-tab { padding-left: 8px; padding-right: 8px; gap: 5px; } }
-.rp-wr .rp-btn:disabled, .rp-sticky-bar .rp-btn:disabled { opacity: .45; cursor: not-allowed; }
+/* Narrow fold cover screens: share the width and let labels wrap. */
+@media (max-width: 340px) {
+    .rp-wr .rp-tabs { gap: 0; }
+    .rp-wr .rp-tablist { flex: 1 1 100%; }
+    .rp-wr .rp-tab { flex: 1 1 auto; justify-content: center; white-space: normal; text-align: center; padding-left: 4px; padding-right: 4px; font-size: 0.82rem; min-width: 0; }
+}
+.rp-wr .rp-btn:disabled, .rp-sticky-bar .rp-btn:disabled, .rp-modal .rp-btn:disabled, .inv-pop .rp-btn:disabled { opacity: .45; cursor: not-allowed; }
 :is(.rp-wr, .rp-modal, .inv-pop) .rp-input::placeholder { color: var(--rp-wr-muted); opacity: 1; }
 /* Outrank the older dark rules for the table count and for links in the header. */
 :root .rp-wr .rp-table-area .dataTables_wrapper .dataTables_info { color: var(--rp-wr-muted); }
