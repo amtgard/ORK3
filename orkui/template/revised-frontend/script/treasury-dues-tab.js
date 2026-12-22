@@ -29,7 +29,7 @@
     function nameOf(item) { return item.Persona || 'Player #' + item.MundaneId; }
     function playerLink(item) {
         return item.MundaneId > 0
-            ? '<a href="' + esc(cfg.uir + 'Playernew/index/' + Number(item.MundaneId)) + '">' + esc(nameOf(item)) + '</a>'
+            ? '<a href="' + esc(cfg.uir + 'Player/profile/' + Number(item.MundaneId)) + '">' + esc(nameOf(item)) + '</a>'
             : esc(nameOf(item));
     }
     function postDues(action, data, fallback) {
@@ -104,7 +104,7 @@
             ? '<label class="tr-d-pick"><input type="checkbox" data-dues="' + Number(r.DuesId) + '"' +
                 (selected[r.DuesId] ? ' checked' : '') + ' aria-label="Select ' + esc(nameOf(r)) + ', ' + esc(duesText(r)) + '"></label>'
             : '';
-        return pick + playerLink(r);
+        return pick ? '<span class="tr-d-who">' + pick + playerLink(r) + '</span>' : playerLink(r);
     }
     function menuCell(r) {
         return '<button class="rp-row-menu-btn" type="button" data-rp-row-menu data-key="' + r._key + '" aria-haspopup="menu" aria-expanded="false" ' +

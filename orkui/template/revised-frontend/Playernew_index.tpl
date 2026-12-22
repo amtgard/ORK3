@@ -3276,6 +3276,7 @@ html[data-theme="dark"] .pna-notif-clearall { color: #718096; }
 #pn-dues-revoke-overlay legend { padding: 0; margin-bottom: 4px; font-size: 12px; font-weight: 600; color: var(--ork-text-secondary); }
 #pn-dues-revoke-overlay .pn-dues-choice { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: 14px; color: var(--ork-text); cursor: pointer; }
 #pn-dues-revoke-overlay .pn-dues-choice input { flex: none; margin: 0; }
+#pn-dues-revoke-overlay p, #pn-dues-overlay .pn-dues-confirm p { text-align: left; }
 #pn-dues-revoke-overlay p { margin: 0 0 12px; font-size: 14px; color: var(--ork-text-secondary); }
 #pn-dues-overlay .pn-form-error, #pn-dues-revoke-overlay .pn-form-error { margin-bottom: 10px; }
 #pn-dues-overlay .pn-dues-start { margin-top: 6px; }

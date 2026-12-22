@@ -2393,6 +2393,9 @@ if (PnConfig.recError) {
                         return;
                     }
                     ctx = j.detail;
+                    // A park that doesn't use Treasury keeps the plain form. Without this, a kingdom officer's
+                    // save would put the park's money in the kingdom treasury, the only one left to offer.
+                    if (!(ctx.Ledgers || []).some(function(l) { return l.Type === 'park'; })) ctx.Ledgers = [];
                     state.hidden = true;
                     gid('pn-dues-months-label').textContent = ctx.PeriodType === 'week' ? 'Weeks' : 'Months';
                     if (!monthsTouched) gid('pn-dues-months').value = ctx.Period;

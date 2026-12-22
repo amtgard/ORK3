@@ -1129,7 +1129,7 @@ window.InvConfig = {
         return r.Condition === 'needs_repair' ? '<span class="rp-badge inv-badge-repair">Needs repair</span>' : esc(condLabel(r.Condition));
     }
     function profileLink(pid, name) {
-        return pid > 0 ? '<a class="inv-holder-profile" href="' + esc(cfg.uir) + 'Playernew/index/' + pid + '" aria-label="Open ' + esc(name) +
+        return pid > 0 ? '<a class="inv-holder-profile" href="' + esc(cfg.uir) + 'Player/profile/' + pid + '" aria-label="Open ' + esc(name) +
             '\u2019s player profile" data-tip="Open player profile"><i class="fas fa-external-link-alt" aria-hidden="true"></i></a>' : '';
     }
     function heldByCell(r) {

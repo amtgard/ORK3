@@ -37,6 +37,8 @@
         '.tr-rd-msg:empty { display: none; }',
         '.tr-rd-msg .tr-rd-err { margin: 4px 0 0; color: var(--rp-danger-text); }',
         '.tr-rd-ask { margin-top: 6px; padding: 8px 10px; border: 1px solid var(--ork-border-dark); border-radius: 8px; background: var(--ork-bg-secondary); color: var(--ork-text); }',
+        '.tr-rd-ask p, .tr-rd-err, .tr-rd-total { text-align: left; }',
+        '.tr-rd-row .rp-input[name$="_amount"][readonly] { opacity: .6; cursor: not-allowed; }',
         '.tr-rd-ask p { margin: 0 0 6px; }',
         '.tr-rd-ask .rp-btn { margin: 0 6px 4px 0; }',
         '.tr-rd-total { margin: 0 0 8px; font-weight: 700; font-variant-numeric: tabular-nums; }',

@@ -903,7 +903,7 @@ window.TrConfig = {
     function cpCell(r) {
         var name = esc(r.Counterparty || '');
         if (name && r.CounterpartyPlayerId > 0) {
-            return '<a href="' + esc(cfg.uir + 'Playernew/index/' + Number(r.CounterpartyPlayerId)) + '">' + name + '</a>';
+            return '<a href="' + esc(cfg.uir + 'Player/profile/' + Number(r.CounterpartyPlayerId)) + '">' + name + '</a>';
         }
         return name;
     }
@@ -1346,14 +1346,19 @@ window.TrConfig = {
     methodSeg.addEventListener('click', function (e) { var b = e.target.closest('button[data-method]'); if (b) { setMethod(b.getAttribute('data-method')); } });
 
     var linkedNote = $id('tr-e-linked'), duesHint = $id('tr-e-dues-hint'), entryOpener = null;
-    /* A dues entry or its refund keeps its type, category and player; the values are still sent. */
+    /* A dues entry or its refund keeps its type, category and player, and a payment the kingdom confirmed
+       keeps its type, category, date and amount. The values are still sent. */
     function lockLinked(row) {
         var why = row && row.DuesId ? 'This entry is linked to a dues record, so its type, category and player can\u2019t change.'
-            : (row && row.RefundOf ? 'This entry is a dues refund, so its type, category and player can\u2019t change.' : '');
+            : (row && row.RefundOf ? 'This entry is a dues refund, so its type, category and player can\u2019t change.'
+                : (row && row.Received ? 'The kingdom confirmed this payment, so its type, category, date and amount can\u2019t change.' : ''));
+        var received = !!(row && row.Received);
         linkedNote.textContent = why;
         linkedNote.hidden = !why;
         Array.prototype.forEach.call(dirSeg.querySelectorAll('button'), function (b) { b.disabled = !!why; });
-        catSelect.disabled = toPlayerCb.disabled = playerText.disabled = !!why;
+        catSelect.disabled = !!why;
+        toPlayerCb.disabled = playerText.disabled = !!why && !received;
+        amountInput.disabled = (fpEntry && fpEntry.altInput || dateInput).disabled = received;
     }
     function syncDuesHint() { duesHint.hidden = !!idInput.value || catSelect.value !== 'dues' || !cfg.hasOpening; }
     function recordDues(opener) {
@@ -1395,6 +1400,7 @@ window.TrConfig = {
         anotherBtn.hidden = isEdit;
         entryOpener = opener;
         entryModal.open(opener);
+        if (amountInput.disabled) { $id('tr-e-description').focus(); }   // a disabled field can't take the initial focus
     }
     function openAdd(opener, prefill) {
         fillForm(Object.assign({ direction: 'credit', entry_date: todayIso() }, prefill || {}));

@@ -10,10 +10,13 @@
 .tr-d-section { margin-bottom: 16px; }
 .tr-d-card { margin-bottom: 16px; padding: 14px 16px; background: var(--ork-card-bg); border: 1px solid var(--ork-border); border-radius: 8px; color: var(--ork-text); }
 .tr-d-owed { margin: 0 0 4px; font-size: 1.3rem; font-weight: 700; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+#tr-panel-dues p, .tr-d-intro, .tr-d-ask p { text-align: left; }   /* the site justifies every paragraph */
 .tr-d-note { margin: 0 0 10px; font-size: 0.86rem; color: var(--rp-wr-muted); }
 .tr-d-card .tr-d-note:last-child { margin-bottom: 0; }
 .tr-d-bulk { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin: 0 0 10px; }
-.tr-d-pick { display: inline-flex; align-items: center; justify-content: center; min-width: 32px; min-height: 32px; margin: -6px 4px -6px -6px; vertical-align: middle; cursor: pointer; }
+.tr-d-pick { display: inline-flex; align-items: center; justify-content: center; min-width: 32px; min-height: 32px; flex: none; margin: -6px 4px -6px -6px; cursor: pointer; }
+.tr-d-who { display: flex; align-items: center; min-width: 0; }
+.tr-d-who a { min-width: 0; overflow-wrap: anywhere; }
 .tr-d-pick input, .tr-d-all input { margin: 0; width: 18px; height: 18px; cursor: pointer; }
 .tr-d-all { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; margin: 0; font-size: 0.86rem; color: var(--ork-text); cursor: pointer; }
 .tr-d-ask { margin: 0 0 13px; padding: 10px 12px; border: 1px solid var(--ork-border-dark); border-radius: 8px; background: var(--ork-bg-secondary); color: var(--ork-text); font-size: 0.86rem; }
