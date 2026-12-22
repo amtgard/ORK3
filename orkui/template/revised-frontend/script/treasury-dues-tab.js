@@ -215,7 +215,9 @@
         if (r.Kind === 'dues_revoked') {
             return [
                 { label: 'Void entry', icon: 'fa-ban', danger: true, onClick: function () { voidEntry(r); } },
-                { label: 'Record refund', icon: 'fa-rotate-left', onClick: function (t) { openRefund(r, t); } },
+                { label: 'Record refund', icon: 'fa-rotate-left', disabled: r.RefundVoided,
+                    tip: r.RefundVoided ? 'An earlier refund was voided. Restore it in the ledger instead.' : '',
+                    onClick: function (t) { openRefund(r, t); } },
                 { label: 'Keep as is', icon: 'fa-check', onClick: function () { keep(r); } }
             ];
         }
@@ -634,9 +636,11 @@
         });
     }
 
+    // Another org's changes don't move this ledger's revision, so read again each time the tab is shown.
     page.onTab('tr-panel-dues', function () {
-        if (!owedWanted) { owedWanted = true; loadOwed(); }
-        if (attFailed) { retryAttention(); }
+        owedWanted = true;
+        loadOwed();
+        if (attFailed) { retryAttention(); } else { loadAttention(); }
     });
     page.onRefresh(function () {
         return Promise.all([loadAttention(), owedWanted ? loadOwed() : null]);

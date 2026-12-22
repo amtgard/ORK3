@@ -108,7 +108,7 @@ final class DuesPaymentAttentionTest extends TestCase
         $this->assertSame([[
             'Kind' => 'dues_unbooked', 'DuesId' => $dues, 'EntryId' => 0, 'MatchEntryId' => 0, 'MundaneId' => 501,
             'Persona' => 'Aldric', 'DuesFrom' => '2026-03-01', 'DuesUntil' => '2026-09-01', 'Lifetime' => false,
-            'RecordedOn' => date('Y-m-d'), 'Amount' => null, 'EntryDate' => '', 'SuggestedAmount' => 6.0,
+            'RecordedOn' => date('Y-m-d'), 'Amount' => null, 'EntryDate' => '', 'SuggestedAmount' => 6.0, 'RefundVoided' => false,
         ]], $detail['Items']);
 
         $booked = $this->ok($this->book($dues));
@@ -293,6 +293,12 @@ final class DuesPaymentAttentionTest extends TestCase
         $revoke($b);
         $money($b, 'refund');
         $this->assertSame([], $this->kinds());
+
+        // A voided refund can only be restored, so the screen must not offer to record another.
+        $refund = (int)$this->row('dues_payment', 'dues_id', $b)['refund_entry_id'];
+        $this->ok(Ork3::$Lib->treasury->DeleteEntry('park77', 'park', 77, $refund));
+        $this->assertSame([true], array_column($this->attention()['Items'], 'RefundVoided'));
+        $this->ok(Ork3::$Lib->treasury->RestoreEntry('park77', 'park', 77, $refund));
 
         [$c] = $this->paid(['MundaneId' => 503]);
         $revoke($c);

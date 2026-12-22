@@ -119,7 +119,8 @@ class Controller_TreasuryAjax extends Controller
     {
         $res = $this->Treasury->get_ledger($tok, $owner_type, $owner_id, $this->ledgerFilters() + ['per' => 100000, 'page' => 1]);
         if (($res['Status'] ?? 4) !== 0) {
-            echo json_encode(['status' => $res['Status'] ?? 4, 'error' => 'Denied']);
+            $why = is_string($res['Detail'] ?? null) && $res['Detail'] !== '' ? $res['Detail'] : 'Denied';
+            echo json_encode(['status' => $res['Status'] ?? 4, 'error' => $why]);
             exit;
         }
         header('Content-Type: text/csv');

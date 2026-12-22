@@ -24,6 +24,8 @@ class DuesPayment extends Ork3
     private const NOT_VOIDED = 'The entry could not be voided. Nothing was changed.';
     private const NOT_RESTORED = 'The entry could not be restored. Nothing was changed.';
     private const NOT_DUES_ENTRY = "This entry isn't linked to dues.";
+    private const PLAYER_ELSEWHERE = "This player now belongs to a park you can't edit, so their new park has to revoke "
+        . "these dues. You can still void the entry and keep the dues.";
     /** The most unbooked dues one list shows, and the most that can be marked at once. */
     private const MAX_LISTED = 500;
     private const NOT_BOOKED = 'That could not be saved. Nothing was changed.';
@@ -705,7 +707,8 @@ class DuesPayment extends Ork3
     private function halfUndone($opening, $where): array
     {
         $rs = $this->read("SELECT p.dues_id, e.id AS entry_id, e.amount, e.entry_date, d.mundane_id, m.persona,
-			d.dues_from, d.dues_until, d.dues_for_life, (e.deleted_at IS NOT NULL) AS voided
+			d.dues_from, d.dues_until, d.dues_for_life, (e.deleted_at IS NOT NULL) AS voided,
+			(p.refund_entry_id IS NOT NULL AND r.id IS NULL) AS refund_voided
 			FROM " . DB_PREFIX . "dues_payment p
 			JOIN " . DB_PREFIX . "treasury_entry e ON e.id = p.entry_id
 			JOIN " . DB_PREFIX . "dues d ON d.dues_id = p.dues_id
@@ -722,6 +725,7 @@ class DuesPayment extends Ork3
                 'Persona' => (string)$rs->persona, 'DuesFrom' => (string)$rs->dues_from,
                 'DuesUntil' => (string)$rs->dues_until, 'Lifetime' => (bool)(int)$rs->dues_for_life,
                 'Amount' => (float)$rs->amount, 'EntryDate' => (string)$rs->entry_date,
+                'RefundVoided' => (bool)(int)$rs->refund_voided,
             ));
         }
         return $items;
@@ -755,7 +759,7 @@ class DuesPayment extends Ork3
         return array_merge(array(
             'Kind' => $kind, 'DuesId' => 0, 'EntryId' => 0, 'MatchEntryId' => 0, 'MundaneId' => 0, 'Persona' => '',
             'DuesFrom' => '', 'DuesUntil' => '', 'Lifetime' => false, 'RecordedOn' => '', 'Amount' => null,
-            'EntryDate' => '', 'SuggestedAmount' => null,
+            'EntryDate' => '', 'SuggestedAmount' => null, 'RefundVoided' => false,
         ), $values);
     }
 
@@ -804,6 +808,10 @@ class DuesPayment extends Ork3
         if ($open && ($money === 'void' || $money === 'refund') && !$mayLedger) {
             $this->rollbackTx();
             return NoAuthorization("You can't change that treasury. Choose to leave the money as it is.");
+        }
+        // The treasury's officers may not be the player's any more.
+        if ($revoke && $mayLedger && !$this->mayEditPlayer($uid, $dues['mundane_id'])) {
+            return $this->abortTx(self::PLAYER_ELSEWHERE);
         }
         if ($open && $money === 'refund' && $link['refund_entry_id']) {
             return $this->abortTx('An earlier refund was voided. Restore it in the ledger instead.');
@@ -973,7 +981,8 @@ class DuesPayment extends Ork3
         }
         // Before the authority check: this is the message that tells the officer what is wrong.
         if ($type !== '' && $ledger_id !== (int)$player[$type === 'park' ? 'ParkId' : 'KingdomId']) {
-            return "$persona belongs to another park, so their dues can't be recorded here.";
+            return "$persona belongs to another " . ($type === 'park' ? 'park' : 'kingdom')
+                . ", so their dues can't be recorded here.";
         }
         if (!$this->mayEdit($uid, 'park', $park_id)) {
             return "You can't record dues for $persona.";

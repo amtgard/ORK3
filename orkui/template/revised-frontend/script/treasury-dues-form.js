@@ -636,7 +636,9 @@
     }
 
     function showState(message, retry) {
-        page.showState('tr-rd-state', 'tr-rd-fields', message, retry ? { error: true, action: { label: 'Try again', onClick: retry } } : null);
+        // showState moves focus to the page behind when its button goes away, so take it off that button first.
+        var again = function () { overlay.querySelector('.rp-modal-close').focus(); retry(); };
+        page.showState('tr-rd-state', 'tr-rd-fields', message, retry ? { error: true, action: { label: 'Try again', onClick: again } } : null);
     }
 
     function load() {

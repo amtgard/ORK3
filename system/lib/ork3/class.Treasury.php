@@ -590,7 +590,8 @@ class Treasury extends Ork3
         $rs = $this->read("SELECT e.id, e.entry_date, e.direction, e.amount, e.category, e.payment_method,
 			e.description, e.counterparty, e.counterparty_player_id, e.reference_no, e.deleted_at,
 			COALESCE(p.dues_id, 0) AS dues_id, COALESCE(d.revoked, 0) AS dues_revoked,
-			COALESCE(f.dues_id, 0) AS refund_of, COALESCE(r.id, 0) AS refund_id, COALESCE(ke.id, 0) AS receipt_id
+			COALESCE(f.dues_id, 0) AS refund_of, COALESCE(r.id, 0) AS refund_id, COALESCE(ke.id, 0) AS receipt_id,
+			COALESCE(kt.id, 0) AS confirms_id
 			FROM " . DB_PREFIX . "treasury_entry e
 			LEFT JOIN " . DB_PREFIX . "dues_payment p ON p.entry_id = e.id
 			LEFT JOIN " . DB_PREFIX . "dues d ON d.dues_id = p.dues_id
@@ -598,6 +599,7 @@ class Treasury extends Ork3
 			LEFT JOIN " . DB_PREFIX . "dues_payment f ON f.refund_entry_id = e.id
 			LEFT JOIN " . DB_PREFIX . "treasury_transfer t ON t.park_entry_id = e.id
 			LEFT JOIN " . DB_PREFIX . "treasury_entry ke ON ke.id = t.kingdom_entry_id AND ke.deleted_at IS NULL
+			LEFT JOIN " . DB_PREFIX . "treasury_transfer kt ON kt.kingdom_entry_id = e.id
 			WHERE $balWhere
 			ORDER BY e.entry_date ASC, e.id ASC");
         if ($this->readFailed) {
@@ -675,6 +677,7 @@ class Treasury extends Ork3
                 'RefundOf'       => (int)$rs->refund_of,
                 'Refunded'       => (int)$rs->refund_id > 0,
                 'Received'       => (int)$rs->receipt_id > 0,
+                'ConfirmsPayment' => (int)$rs->confirms_id > 0,
             );
         }
         // Newest first for display, then page.

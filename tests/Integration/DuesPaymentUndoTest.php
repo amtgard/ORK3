@@ -232,8 +232,9 @@ final class DuesPaymentUndoTest extends TestCase
         [$dues, $entry] = $this->paid();
         $this->movePlayer(501, 78);
         $before = $this->snapshot();
-        $this->refused($this->revoke($dues, 'void'));
-        $this->refused($this->voidEntry($entry, true));
+        foreach ([$this->revoke($dues, 'void'), $this->voidEntry($entry, true)] as $response) {
+            $this->assertStringContainsString('keep the dues', $this->refused($response));
+        }
         $this->assertSame($before, $this->snapshot());
 
         $this->ok($this->voidEntry($entry, false));

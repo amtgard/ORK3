@@ -172,6 +172,10 @@ final class TreasuryTransferTest extends TestCase
         $this->assertSame('Dues from Iron Keep', $entry['description']);
         $this->assertSame('Iron Keep', $entry['counterparty']);
 
+        // The ledger screen locks the receipt's type and category.
+        $rows = $this->ok(Ork3::$Lib->treasury->GetLedger('king7', 'kingdom', 7))['Rows'];
+        $this->assertSame([$d['EntryId']], array_column(array_filter($rows, fn ($r) => $r['ConfirmsPayment']), 'Id'));
+
         $p = $this->kingdomOwed()['Payments'][0];
         $this->assertSame('received', $p['State']);
         $this->assertSame(10.0, $p['Amount']);
