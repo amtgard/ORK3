@@ -44,6 +44,22 @@ class YapoMysql extends YapoDb
         return array(trim((string) $host, " \t;"), $port);
     }
 
+    /**
+     * Escapes a value for use between single quotes in hand-built SQL, using the
+     * connection's own rules (character set, sql_mode). PDO::quote() returns the
+     * value WITH its surrounding quotes; callers here already write their own,
+     * so those are stripped. Returns null if the driver cannot quote, and the
+     * caller falls back. Prefer bound parameters in new code.
+     */
+    public function EscapeString($value)
+    {
+        $quoted = $this->DBH->quote((string) $value);
+        if (!is_string($quoted) || strlen($quoted) < 2 || $quoted[0] !== "'" || substr($quoted, -1) !== "'") {
+            return null;
+        }
+        return substr($quoted, 1, -1);
+    }
+
     public function TableDescription($table)
     {
         if (isset(self::$schema_cache[$table])) {
@@ -248,6 +264,37 @@ class YapoMysql extends YapoDb
     public function InTrans()
     {
         return $this->DBH->inTransaction();
+    }
+
+    // Read-only consistent snapshot (InnoDB): every SELECT on this connection until
+    // EndReadSnapshot() reads the database as it was at this call, so several
+    // statements that make up one answer agree with each other. Writes are refused
+    // (error 1792) until it ends. Per-statement limits such as
+    // SET STATEMENT max_statement_time still apply inside it.
+    // Returns false and starts nothing when a transaction is already open here:
+    // START TRANSACTION would silently commit it. The caller then simply reads
+    // without the snapshot.
+    public function BeginReadSnapshot()
+    {
+        if ($this->__trans_depth > 0 || $this->DBH->inTransaction()) {
+            return false;
+        }
+        // The snapshot only holds across statements under REPEATABLE READ; this
+        // SET applies to the next transaction only, so the session default is kept.
+        if ($this->DBH->exec('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ') === false) {
+            return false;
+        }
+        return $this->DBH->exec('START TRANSACTION WITH CONSISTENT SNAPSHOT, READ ONLY') !== false;
+    }
+
+    // Ends a snapshot from BeginReadSnapshot(). Nothing was written, so COMMIT and
+    // ROLLBACK are equivalent; a no-op when no transaction is open.
+    public function EndReadSnapshot()
+    {
+        if (!$this->DBH->inTransaction()) {
+            return true;
+        }
+        return $this->DBH->exec('COMMIT') !== false;
     }
 
     public function Clear()
