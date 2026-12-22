@@ -30,7 +30,7 @@ function assertNoGoClean(fx, rep) {
 }
 
 test('the fixture set is the one the plan names', () => {
-  assert.deepEqual(NAMES.sort(), ['fit-as-drawn', 'fit-cut-keeps-orientation-best', 'fit-early-stop-zone', 'fit-nogo-blocks-centre', 'fit-only-mirrored', 'fit-only-rotated', 'fit-team-start-out', 'fit-too-large', 'fit-two-out']);
+  assert.deepEqual(NAMES.sort(), ['fit-as-drawn', 'fit-cut-keeps-orientation-best', 'fit-early-stop-zone', 'fit-marker-in-structure', 'fit-nogo-blocks-centre', 'fit-objective-lost', 'fit-only-mirrored', 'fit-only-rotated', 'fit-team-start-out', 'fit-too-large', 'fit-two-out']);
 });
 
 NAMES.forEach((name) => {
@@ -41,6 +41,8 @@ NAMES.forEach((name) => {
     if (ex.not_transform) assert.notDeepEqual(rep.transform, ex.not_transform);
     if (ex.misfit_ids) assert.deepEqual(rep.misfits.map((m) => m.id).sort(), ex.misfit_ids);
     if (ex.inside !== undefined) assert.equal(rep.inside, ex.inside);
+    if (ex.terrain) assert.deepEqual(rep.terrain.map((t) => ({ id: t.id, type: t.terrain.type, name: t.terrain.name })), ex.terrain);
+    if (ex.unplaced_objectives) assert.deepEqual(rep.unplaced_objectives, ex.unplaced_objectives);
     if (ex.needs) { assert.deepEqual(rep.needs, ex.needs); assert.deepEqual(rep.have, ex.have); }
     assert.equal(rep.distances_preserved, true);
     assertNoGoClean(fx, rep);
@@ -143,7 +145,7 @@ test('the generator yields at least once per orientation', () => {
   let yields = 0, r = g.next();
   while (!r.done) { yields++; assert.ok(r.value.done <= r.value.total); r = g.next(); }
   assert.ok(yields >= 8, 'yields: ' + yields);
-  assert.equal(r.value.verdict, 'fits_with_changes');
+  assert.equal(r.value.verdict, 'does_not_fit');
 });
 
 test('runFitCheck gives the same report in slices, and cancel stops further slices', async (t) => {

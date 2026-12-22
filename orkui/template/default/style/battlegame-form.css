@@ -1,0 +1,2 @@
+/* The game form. A section that still holds something sharing needs says so on its heading. */
+.bgl-sec-status.is-needed { color: var(--rp-accent); font-weight: var(--ork-font-weight-semibold); }

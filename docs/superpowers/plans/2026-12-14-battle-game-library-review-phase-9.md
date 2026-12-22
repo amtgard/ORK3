@@ -1,6 +1,6 @@
 # Battle game library, phase 9: review findings
 
-Reviewer: Opus. Scope: commits `0f729a0^..c8162b6` on `feature/battle-game-library`. That is the phase 8 review-fix
+Reviewer: Opus. Scope: commits `0f729a0^..c8162b6` on `feature/battlegame-library`. That is the phase 8 review-fix
 commit and phase 9 wave A:
 
 - the shared frame (`BattleGameFeatures`, `bgl_slot` / `bgl_addons`, `BglSlots`, `battlegame-x-slots.js`,

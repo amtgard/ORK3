@@ -99,6 +99,20 @@ final class BattleGameSuggest
         return self::evaluate($g, $n)['tier'];
     }
 
+    /** A game the park plays by choice every week: the tag 'staple' (P7 also sends is_staple). Exempt from the played-recently penalty. */
+    public static function isStaple(array $g): bool
+    {
+        if (!empty($g['is_staple'])) {
+            return true;
+        }
+        foreach ((array) ($g['tags'] ?? []) as $t) {
+            if (is_string($t) && strtolower(trim($t)) === 'staple') {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /** Players the game fixes in advance: roles filled by players with a set count, given $teams teams. */
     private static function fixedPlayers(array $roles, int $teams): int
     {
@@ -123,7 +137,7 @@ final class BattleGameSuggest
 
     /**
      * Can $n players split into this game's teams? ['ok' => bool, 'penalty' => int, 'note' => ?string].
-     * Not ok: too few for even teams (per-team counts only). An uneven split costs 5 points and a note.
+     * Not ok: too few for even teams (per-team counts only). An uneven split costs 5 points and a note, only when the game says uneven_ok = 0.
      */
     public static function teamArithmetic(array $g, int $n): array
     {
@@ -133,7 +147,8 @@ final class BattleGameSuggest
             return $none;
         }
         $roles = is_array($g['roles'] ?? null) ? $g['roles'] : [];
-        $uneven = (int) ($g['uneven_ok'] ?? 0) === 1;
+        // Only a write-up that says uneven teams are NOT fine (uneven_ok = 0) earns the odd-number penalty; unset means "not said": no penalty, no note.
+        $uneven = !(isset($g['uneven_ok']) && $g['uneven_ok'] !== '' && (int) $g['uneven_ok'] === 0);
 
         $k = self::posInt($g['team_size_fixed'] ?? null);
         if ($k !== null) {
@@ -243,11 +258,12 @@ final class BattleGameSuggest
             // Recently played at this park (a play log row): down-ranked, never hidden. Wording by the day count.
             $days = isset($g['last_played_days']) && $g['last_played_days'] !== '' ? max(0, (int) $g['last_played_days']) : null;
             if ($days !== null) {
+                $staple = self::isStaple($g);   // a staple is played again by choice: the chip stays, the penalty does not
                 if ($days <= (int) BattleGameCatalog::LIMITS['suggest_recent_days']) {
-                    $score -= 40;
-                    $why[] = $days === 0 ? 'Played here today' : ($days <= 7 ? 'Played here last week' : 'Played here in the last two weeks');
+                    $score -= $staple ? 0 : 40;
+                    $why[] = $days === 0 ? 'Played here today' : ($days === 1 ? 'Played here yesterday' : ($days <= 7 ? 'Played here this week' : 'Played here in the last two weeks'));
                 } elseif ($days <= (int) BattleGameCatalog::LIMITS['suggest_recent_mild_days']) {
-                    $score -= 10;
+                    $score -= $staple ? 0 : 10;
                     $why[] = 'Played here recently';
                 }
             }

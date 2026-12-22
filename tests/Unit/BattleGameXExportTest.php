@@ -74,4 +74,28 @@ final class BattleGameXExportTest extends TestCase
         $this->assertDoesNotMatchRegularExpression('/-\.md$/', $long);
         $this->assertSame('x.md', BattleGameExport::filename('x', '../m d'));
     }
+
+    /** Review gatekeeper-18: a credit its player has not confirmed never leaves the ORK in an export. */
+    public function testExportsLeaveUnconfirmedPlayerCreditsOut(): void
+    {
+        $game = [
+            'core' => ['title' => 'BGLTEST consent', 'summary' => '', 'origin_kind' => 'unset'],
+            'credits' => [
+                ['id' => 1, 'role' => 'original_author', 'person_name' => 'Amtgard', 'mundane_id' => null, 'pending' => false, 'is_me' => false],
+                ['id' => 2, 'role' => 'adapter', 'person_name' => 'Five', 'mundane_id' => 5, 'pending' => false, 'is_me' => false],
+                ['id' => 3, 'role' => 'editor', 'person_name' => 'Six', 'mundane_id' => 6, 'pending' => true, 'is_me' => false],
+            ],
+            'summary_line' => '',
+        ];
+        $d = json_decode(BattleGameExport::json($game, [], [], '2026-12-22T00:00:00+00:00'), true);
+        $this->assertSame(['Amtgard', 'Five'], array_column($d['game']['credits'], 'person_name'));
+        foreach ($d['game']['credits'] as $c) {
+            $this->assertArrayNotHasKey('pending', $c);
+            $this->assertArrayNotHasKey('is_me', $c);
+        }
+        $md = BattleGameExport::markdown($game);
+        $this->assertStringContainsString('Five', $md);
+        $this->assertStringNotContainsString('Six', $md);
+        $this->assertStringNotContainsString('Six', BattleGameExport::easygard($game));
+    }
 }

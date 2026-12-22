@@ -18,7 +18,7 @@ final class BattleGamePureTest extends TestCase
     private static function viewers(): array
     {
         $base = BattleGame::emptyViewer();
-        $in = static fn(array $over) => $over + $base;
+        $in = static fn (array $over) => $over + $base;
         return [
             'owner'            => $in(['uid' => 1, 'park_id' => 77, 'kingdom_id' => 88, 'kingdom_match_ids' => [88]]),
             'samePark'         => $in(['uid' => 2, 'park_id' => 10, 'kingdom_id' => 20, 'kingdom_match_ids' => [20, 21]]),
@@ -197,7 +197,7 @@ final class BattleGamePureTest extends TestCase
     {
         foreach (['[x](https://e.org)', '<https://e.org>', 'see https://e.org/page now', '[m](mailto:a@e.org)', '[ref][r]' . "\n\n[r]: https://e.org"] as $md) {
             $html = $this->md($md);
-            $this->assertStringContainsString('rel="noopener nofollow ugc"', $html, $md);
+            $this->assertStringContainsString('rel="noopener nofollow noreferrer ugc"', $html, $md);
             $this->assertMatchesRegularExpression('/href="(https?:\/\/|mailto:)/', $html, $md);
         }
     }
@@ -230,7 +230,7 @@ final class BattleGamePureTest extends TestCase
         $this->assertSame(1, self::param('pageParam', null));
         $this->assertSame(1, self::param('pageParam', 'abc'));
         $this->assertSame(1, self::param('pageParam', '-5'));
-        $this->assertSame(1, self::param('pageParam', ['x']) );
+        $this->assertSame(1, self::param('pageParam', ['x']));
         $this->assertSame(7, self::param('pageParam', '7'));
         $this->assertSame(100000, self::param('pageParam', '9999999999999999999'));
         $this->assertSame(100000, self::param('pageParam', '100001'));
@@ -332,15 +332,15 @@ final class BattleGamePureTest extends TestCase
 
     public function testControllerHelpersAreNotRoutable(): void
     {
-        foreach (['jsonOut', 'requireLogin', 'decideCsrf', 'wireFromDomain', 'gameField', 'sessionUid', 'getBody', 'searchBody', 'tagsBody', 'setVisibilityBody', 'shareLinkBody', 'copyBody', 'saveBody', 'unsaveBody', 'slugField', 'unshareBody', 'releaseBody', 'removeBody', 'restoreBody', 'activityBody', 'subjectField', 'textField', 'moderationBody', 'jsonListOrError', 'docOrError', 'ownerTypeField', 'fieldListBody', 'fieldGetBody', 'fieldCreateBody', 'fieldSaveBody', 'fieldMetaBody', 'fieldRulesBody', 'fieldShareLinkBody'] as $m) {
+        foreach (['jsonOut', 'requireLogin', 'decideCsrf', 'wireFromDomain', 'gameField', 'sessionUid', 'getBody', 'searchBody', 'tagsBody', 'setVisibilityBody', 'shareLinkBody', 'copyBody', 'saveBody', 'unsaveBody', 'slugField', 'unshareBody', 'releaseBody', 'removeBody', 'restoreBody', 'activityBody', 'subjectField', 'textField', 'moderationBody', 'jsonListOrError', 'docOrError', 'ownerTypeField', 'fieldListBody', 'fieldGetBody', 'fieldCreateBody', 'fieldSaveBody', 'fieldMetaBody', 'fieldRulesBody', 'fieldShareLinkBody', 'linkOffBody'] as $m) {
             $this->assertTrue((new ReflectionMethod($this->ajax(), $m))->isPrivate(), $m);
         }
         $public = array_map(
-            static fn($m) => $m->getName(),
-            array_filter((new ReflectionClass($this->ajax()))->getMethods(ReflectionMethod::IS_PUBLIC), static fn($m) => $m->getDeclaringClass()->getName() === Controller_BattleGameAjax::class)
+            static fn ($m) => $m->getName(),
+            array_filter((new ReflectionClass($this->ajax()))->getMethods(ReflectionMethod::IS_PUBLIC), static fn ($m) => $m->getDeclaringClass()->getName() === Controller_BattleGameAjax::class)
         );
         sort($public);
-        $this->assertSame(['__construct', 'activity', 'copy', 'create', 'delete', 'field_clone', 'field_create', 'field_delete', 'field_get', 'field_list', 'field_meta', 'field_owners', 'field_rules', 'field_save', 'field_share_link', 'field_transfer', 'field_visibility', 'get', 'layout_ack', 'layout_adopt', 'layout_create', 'layout_delete', 'layout_dismiss_rebase', 'layout_list', 'layout_rebase', 'layout_rebase_preview', 'layout_rename', 'layout_reorder', 'layout_save', 'play_log', 'play_parks', 'play_undo', 'plays', 'preview_md', 'release', 'remove', 'restore', 'save', 'search', 'set_visibility', 'share_link', 'suggest', 'tags', 'transfer', 'unsave', 'unshare', 'update'], $public);
+        $this->assertSame(['__construct', 'activity', 'copy', 'create', 'credit_confirm', 'credit_remove', 'delete', 'field_clone', 'field_create', 'field_delete', 'field_get', 'field_list', 'field_meta', 'field_owners', 'field_rules', 'field_save', 'field_share_link', 'field_transfer', 'field_visibility', 'get', 'layout_ack', 'layout_adopt', 'layout_create', 'layout_delete', 'layout_dismiss_rebase', 'layout_list', 'layout_rebase', 'layout_rebase_preview', 'layout_rename', 'layout_reorder', 'layout_save', 'link_off', 'play_log', 'play_parks', 'play_undo', 'plays', 'preview_md', 'release', 'remove', 'restore', 'save', 'search', 'set_visibility', 'share_link', 'suggest', 'tags', 'transfer', 'unsave', 'unshare', 'update'], $public);
     }
 
     public function testCreditLine(): void
@@ -408,7 +408,7 @@ final class BattleGamePureTest extends TestCase
 
     public function testCanReleaseMatrix(): void
     {
-        $held = static fn(string $level, array $over = []) => self::modRow('private', ['hold_by' => 4, 'hold_level' => $level] + $over);
+        $held = static fn (string $level, array $over = []) => self::modRow('private', ['hold_by' => 4, 'hold_level' => $level] + $over);
         $parkOff = self::modViewer(['uid' => 1, 'officer_park_ids' => [5]]);
         $kingOff = self::modViewer(['uid' => 2, 'officer_kingdom_ids' => [2]]);
         $otherK  = self::modViewer(['uid' => 3, 'officer_kingdom_ids' => [3], 'officer_park_ids' => [6]]);

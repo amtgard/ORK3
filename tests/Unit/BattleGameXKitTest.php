@@ -88,4 +88,30 @@ final class BattleGameXKitTest extends TestCase
         $this->assertIsArray(BattleGameKit::cleanRows($sixty));
         $this->assertIsString(BattleGameKit::cleanRows(array_merge($sixty, [['kind' => 'flag', 'label' => 'x']])), 'the 61st');
     }
+
+
+    public function testEnoughForIsTheMostPlayersTheSashesCover(): void
+    {
+        $kit = [['kind' => 'team_marker', 'label' => 'Sashes', 'quantity' => 24], ['kind' => 'flag', 'label' => 'Flags', 'quantity' => 2]];
+        $props = [self::prop('team_marker', 1, 'player'), self::prop('flag', 1, 'team')];
+        $this->assertSame(24, BattleGameKit::enoughFor($props, $kit, 2));
+        $this->assertTrue(BattleGameKit::canRun($props, $kit, 2, 24)['ok']);
+        $this->assertFalse(BattleGameKit::canRun($props, $kit, 2, 25)['ok']);
+        $this->assertSame(12, BattleGameKit::enoughFor([self::prop('team_marker', 2, 'player')], $kit, 2), 'two sashes each');
+    }
+
+    public function testNothingPerPlayerMeansNoLimitAndAShortFixedPropMeansZero(): void
+    {
+        $kit = [['kind' => 'flag', 'label' => 'Flags', 'quantity' => 2]];
+        $this->assertNull(BattleGameKit::enoughFor([self::prop('flag', 1, 'team')], $kit, 2), 'two flags for two teams: no limit from the kit');
+        $this->assertSame(0, BattleGameKit::enoughFor([self::prop('flag', 1, 'team')], $kit, 3), 'a third team has no flag');
+        $this->assertSame(0, BattleGameKit::enoughFor([self::prop('bell')], [], 2));
+        $some = [['kind' => 'team_marker', 'label' => 'Sashes', 'quantity' => null]];
+        $this->assertNull(BattleGameKit::enoughFor([self::prop('team_marker', 1, 'player')], $some, 2), '"some" covers any number');
+    }
+
+    public function testASubstituteDoesNotLimitTheHeadcount(): void
+    {
+        $this->assertNull(BattleGameKit::enoughFor([self::prop('bell', 1, 'game', ['substitute' => 'A shield'])], [], 2));
+    }
 }

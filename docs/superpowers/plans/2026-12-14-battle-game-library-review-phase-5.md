@@ -1,6 +1,6 @@
 # Battle game library, phase 5: review findings
 
-Reviewer: Opus. Scope: commits `013f840^..4a0aedb` on `feature/battle-game-library`. That is 13 commits: the
+Reviewer: Opus. Scope: commits `013f840^..4a0aedb` on `feature/battlegame-library`. That is 13 commits: the
 phase 3-4 review fixes (`013f840`), phase 5 (`4e33938` tables and catalogue, `0085f1f` validator and fixtures,
 `64fb387` map core, `ee791ba` BattleGameField, `ddafc02` JSON actions and pages, `22c319d` renderer, `7afaf5d`
 store, `46c500e` editor, `2e78152` export, `e25e941` list and pages, `86c7c93` editor polish) and the guide and

@@ -433,7 +433,7 @@ Routes `BattleGameX/export/{id}/{md|json|easygard}` and `BattleGameX/export/s/{s
 
 ### Task 11: Cut test and wave review
 
-- [ ] **Step 1:** On a scratch branch **created locally from `feature/battle-game-library` and deleted afterwards** (never pushed), delete CA-03's files and method groups, run both-ways suites; expected all green. Delete the scratch branch. Record the result in the next commit message (this task commits nothing else).
+- [ ] **Step 1:** On a scratch branch **created locally from `feature/battlegame-library` and deleted afterwards** (never pushed), delete CA-03's files and method groups, run both-ways suites; expected all green. Delete the scratch branch. Record the result in the next commit message (this task commits nothing else).
 - [ ] **Step 2:** With all flags on, run `npm run test:js`, the `BattleGame` PHP suites and the phase 2 and phase 8 e2e specs; with `BGL_CA_OFF=1` run the PHP suites again.
 - [ ] **Step 3:** Add a "Creative additions" section to `docs/battle-game-library-guide.md` listing each addition, its flag and what it does; note that `config.dist.php` ships them off.
 - [ ] **Step 4: Commit**: `… creative additions guide`.

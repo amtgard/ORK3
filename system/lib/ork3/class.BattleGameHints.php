@@ -17,6 +17,8 @@ final class BattleGameHints
     /** Objective types where the fastest runner can decide the game. */
     private const FOOTRACE_TYPES = ['capture_flag', 'plant_deliver', 'payload_distance', 'collect_tokens'];
 
+    /** A one-life game shorter than this does not keep the first players out waiting. */
+    private const LONG_GAME_MINUTES = 8;
     private const WORDS_PER_MINUTE = 150;
     private const SECONDS_PER_ITEM = 20;
     private const DEFAULT_BRIEFING_MINUTES = 5;
@@ -42,19 +44,42 @@ final class BattleGameHints
             $add('sitout_per_death', 'Each death sits a player out about ' . self::duration($secs) . ' plus the walk back.');
         }
 
-        // 2. One life and no rounds.
+        // 2. One life and no rounds. Only a long game makes the first players out wait: a two-minute Ditch does not.
         if ($enum($core['lives_mode'] ?? null) === 'single' && in_array($enum($core['round_structure'] ?? null), ['single_continuous', 'unset'], true)) {
-            $add('one_life_long_wait', 'One life and no rounds: the first players out wait for the whole game.');
+            $known = array_filter([$int($core['duration_max'] ?? null), $int($core['time_limit'] ?? null), $int($core['round_minutes_max'] ?? null)], static fn ($v) => $v !== null);
+            if ($known) {
+                if (max($known) > self::LONG_GAME_MINUTES) {
+                    $add('one_life_long_wait', 'One life and no rounds: the first players out may wait up to ' . max($known) . ' minutes.');
+                }
+            } elseif (is_array($game['modes'] ?? null)) {
+                // No length written down: a game played as Ditch is short. Without the modes list (the edit form does not send it) say nothing.
+                $ditch = false;
+                foreach ($game['modes'] as $m) {
+                    if (is_array($m) && ($m['mode'] ?? null) === 'ditch') {
+                        $ditch = true;
+                    }
+                }
+                if (!$ditch) {
+                    $add('one_life_long_wait', 'One life and no rounds: the first players out wait for the whole game.');
+                }
+            }
         }
 
-        // 3. A team pool smaller than the team.
-        $pool = $int($core['lives_count'] ?? null);
-        $max  = $int($core['players_max'] ?? null);
-        if ($enum($core['lives_mode'] ?? null) === 'team_pool' && $pool !== null && $max !== null && $max > 0) {
-            $teams = $int($core['team_count_max'] ?? null) ?: ($int($core['team_count_min'] ?? null) ?: 0);
-            $per   = $teams >= 2 ? (int) ceil($max / $teams) : $max;
+        // 3. A team pool smaller than the team. players_max is per side when count_basis is per_team, and means nothing per role.
+        $pool  = $int($core['lives_count'] ?? null);
+        $basis = $enum($core['count_basis'] ?? null);
+        $max   = $int($core['players_max'] ?? null);
+        if ($enum($core['lives_mode'] ?? null) === 'team_pool' && $pool !== null && $max !== null && $max > 0 && $basis !== 'per_role') {
+            $teams = $int($core['team_count_max'] ?? null) ?: ($int($core['team_count_min'] ?? null) ?: count(array_filter((array) ($game['teams'] ?? []), 'is_array')));
+            if ($basis === 'per_team') {
+                $per = $max;
+            } else {
+                [, $total] = BattleGameCatalog::deriveTotals($core, array_values(array_filter((array) ($game['teams'] ?? []), 'is_array')), array_values(array_filter((array) ($game['roles'] ?? []), 'is_array')));
+                $total = $total ?? $max;
+                $per   = $teams >= 2 ? (int) ceil($total / $teams) : $total;
+            }
             if ($pool < $per) {
-                $add('pool_vs_players', 'A pool of ' . $pool . ' for up to ' . $per . ' players' . ($teams >= 2 ? ' a side' : '') . ' is under one life each.');
+                $add('pool_vs_players', 'A pool of ' . $pool . ' for up to ' . $per . ' players' . ($teams >= 2 || $basis === 'per_team' ? ' a side' : '') . ' is under one life each.');
             }
         }
 

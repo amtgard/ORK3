@@ -461,7 +461,7 @@ hold text. Visitors via slug see a small "You're viewing this by a shared link" 
   a kingdom-shared game (Nine Blades); a link opens signed out and shows the "shared link" note; "Include games
   that don't say (N)" appears with the no-archery switch on; 390 px viewport on the library page. Clean up.
 - [ ] **Step 3:** Full checks (README §9). **Step 4: Commit** `Battle games: guide, release notes proposal, browser spec`.
-- [ ] **Step 5: Push** `git push origin feature/battle-game-library`.
+- [ ] **Step 5: Push** `git push origin feature/battlegame-library`.
 
 ## Acceptance criteria
 

@@ -63,7 +63,7 @@ final class BattleGameSuggestAttendanceTest extends TestCase
 
     private function titles(array $tier): array
     {
-        return array_map(static fn($c) => substr((string) $c['title'], 8), $tier);
+        return array_map(static fn ($c) => substr((string) $c['title'], 8), $tier);
     }
 
     public function testTheHeadcountCountsDistinctPlayersAtTheParkOnThatDayOnly(): void
@@ -163,8 +163,11 @@ final class BattleGameSuggestAttendanceTest extends TestCase
     public function testTheCapKeepsTheBestFitsNotTheNewestEdits(): void
     {
         // Review 8 I1: one older park-shared game ideal for 8, plus 510 newer wide public games; the park's own game must stay in "great".
-        $park = $this->game($this->o['owner'], ['total_min' => 6, 'total_max' => 10, 'players_ideal_min' => 8, 'players_ideal_max' => 8, 'summary' => 'x'],
-            ['title' => 'BGLTEST ParkGreat', 'visibility' => 'park', 'scope_park_id' => $this->o['A'], 'scope_kingdom_id' => $this->o['K']]);
+        $park = $this->game(
+            $this->o['owner'],
+            ['total_min' => 6, 'total_max' => 10, 'players_ideal_min' => 8, 'players_ideal_max' => 8, 'summary' => 'x'],
+            ['title' => 'BGLTEST ParkGreat', 'visibility' => 'park', 'scope_park_id' => $this->o['A'], 'scope_kingdom_id' => $this->o['K']]
+        );
         $this->pdo->exec('UPDATE ' . DB_PREFIX . "battlegame SET updated_at = '2025-01-01 00:00:00' WHERE battlegame_id = $park");
         $now  = date('Y-m-d H:i:s');
         $rows = [];
@@ -218,12 +221,12 @@ final class BattleGameSuggestAttendanceTest extends TestCase
         $rows = array_merge($r['Tiers']['great'], $r['Tiers']['fits']);
         $order = $this->titles($rows);
         $this->assertLessThan(array_search('Alpha', $order, true), array_search('Bravo', $order, true));
-        $alpha = array_values(array_filter($rows, static fn($c) => $c['title'] === 'BGLTEST Alpha'))[0];
-        $this->assertContains('Played here last week', $alpha['why']);
+        $alpha = array_values(array_filter($rows, static fn ($c) => $c['title'] === 'BGLTEST Alpha'))[0];
+        $this->assertContains('Played here this week', $alpha['why']);
         // Another park's play does not count.
         $this->bgaPlay($b, $this->o['A2'], $this->today, $this->o['parkOfficer']);
         $r = $this->suggest($this->o['owner']);
-        $bravo = array_values(array_filter(array_merge($r['Tiers']['great'], $r['Tiers']['fits']), static fn($c) => $c['title'] === 'BGLTEST Bravo'))[0];
+        $bravo = array_values(array_filter(array_merge($r['Tiers']['great'], $r['Tiers']['fits']), static fn ($c) => $c['title'] === 'BGLTEST Bravo'))[0];
         $this->assertNotContains('Played here today', $bravo['why']);
     }
 
@@ -250,7 +253,7 @@ final class BattleGameSuggestAttendanceTest extends TestCase
     {
         $this->signIn(2);
         $rows = $this->pdo->query('EXPLAIN ' . BattleGame::headcountSql($this->o['A'], $this->today))->fetchAll(PDO::FETCH_ASSOC);
-        $att = array_values(array_filter($rows, static fn($r) => ($r['table'] ?? '') === 'a'))[0];
+        $att = array_values(array_filter($rows, static fn ($r) => ($r['table'] ?? '') === 'a'))[0];
         $this->assertNotSame('ALL', $att['type'], json_encode($att));
         $this->assertNotEmpty($att['key'], json_encode($att));
     }

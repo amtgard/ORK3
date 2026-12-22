@@ -1,6 +1,6 @@
 # Battle game library, phase 8: review findings
 
-Reviewer: Opus. Scope: commits `7945bbd^..7218f5e` on `feature/battle-game-library`. That is the phase 7 review-fix commit
+Reviewer: Opus. Scope: commits `7945bbd^..7218f5e` on `feature/battlegame-library`. That is the phase 7 review-fix commit
 (`7945bbd`) and phase 8: the play log table, the ranking (recency and park boosts), `suggest` / `plays` / `play_parks` /
 `play_log` / `play_undo`, the lazy panel on `Attendance_park.tpl`, `battlegame-suggest.js`, "We played this" on the game
 page, the guide, and README D51 to D60. I read them against the phase 8 plan, the README (authoritative), the build notes

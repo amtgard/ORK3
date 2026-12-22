@@ -1,6 +1,6 @@
 # Battle game library: final review (whole feature)
 
-Reviewer: Opus, 2026-12-15. Branch `feature/battle-game-library` at `4104e80`. I changed no source file. All probes, worktrees and
+Reviewer: Opus, 2026-12-15. Branch `feature/battlegame-library` at `4104e80`. I changed no source file. All probes, worktrees and
 scratch databases lived in `/tmp/claude-0/s/724270568015/scratchpad/final/`. The three worktrees and the two scratch databases
 (`bgl_fresh_empty`, `bgl_fresh_suite`) were removed afterwards. `ork_test` was used only for test runs.
 

@@ -53,6 +53,13 @@ final class BattleGameXFeedbackTest extends TestCase
         return $id;
     }
 
+    /** The i-th of several different people who can log a play (each one counts once toward a summary, gatekeeper-12). */
+    private function person(int $i): int
+    {
+        $who = ['parkOfficer', 'kingOfficer', 'admin', 'owner', 'aMate', 'kMate'];
+        return $this->o[$who[$i % count($who)]];
+    }
+
     public function testOnlyTheLoggerSavesAndReadsAnEntry(): void
     {
         $x = new Model_BattleGameX();
@@ -96,8 +103,8 @@ final class BattleGameXFeedbackTest extends TestCase
         $g = $this->pub();
         $secret = 'SECRETNOTE';
         foreach ([12, 14, 16, 18] as $i => $n) {
-            $p = $this->play($g, $this->o['parkOfficer'], $n, $i);
-            $this->assertSame(0, $x->feedback_save($this->o['parkOfficer'], $p, ['verdict' => 'worked', 'balanced' => 'yes', 'minutes' => 20 + $i, 'note' => $secret . $i])['Status']);
+            $p = $this->play($g, $this->person($i), $n, $i);
+            $this->assertSame(0, $x->feedback_save($this->person($i), $p, ['verdict' => 'worked', 'balanced' => 'yes', 'minutes' => 20 + $i, 'note' => $secret . $i])['Status']);
             $r = $x->feedback_summary($this->o['aMate'], $g, null);
             $this->assertSame(0, $r['Status']);
             if ($i < 2) {
@@ -109,7 +116,7 @@ final class BattleGameXFeedbackTest extends TestCase
         $this->assertSame(4, $s['plays']);
         $this->assertSame([12, 16, 4], [$s['best_min'], $s['best_max'], $s['best_from']]);
         $this->assertSame(22, $s['typical_minutes'], 'median of 20 21 22 23 is 21.5, rounded half up');
-        $this->assertStringContainsString('Feedback from 4 plays', $s['line']);
+        $this->assertStringContainsString('Feedback from 4 people', $s['line']);
         $this->assertStringNotContainsString($secret, json_encode($s));
         $this->assertArrayNotHasKey('note', $s);
     }
@@ -129,12 +136,12 @@ final class BattleGameXFeedbackTest extends TestCase
         $g = $this->pub();
         $ids = [];
         foreach ([1, 2, 3] as $i => $d) {
-            $ids[] = $p = $this->play($g, $this->o['parkOfficer'], 10 + $i, $i);
-            $x->feedback_save($this->o['parkOfficer'], $p, ['verdict' => 'worked']);
+            $ids[] = $p = $this->play($g, $this->person($i), 10 + $i, $i);
+            $x->feedback_save($this->person($i), $p, ['verdict' => 'worked']);
         }
         $this->assertSame(3, $x->feedback_summary(0, $g, null)['Summary']['plays']);
         // The library's own undo (today's plays only; the first row is today's).
-        $this->assertSame(0, (new BattleGamePlay())->undo($this->o['parkOfficer'], $ids[0])['Status']);
+        $this->assertSame(0, (new BattleGamePlay())->undo($this->person(0), $ids[0])['Status']);
         $orphan = (int) $this->pdo->query('SELECT COUNT(*) FROM ' . DB_PREFIX . 'battlegame_play_feedback WHERE play_id = ' . $ids[0])->fetchColumn();
         $this->assertSame(0, $orphan, 'the play_undone hook deleted the entry (review m-2)');
         $this->assertSame(2, (int) $this->pdo->query('SELECT COUNT(*) FROM ' . DB_PREFIX . 'battlegame_play_feedback WHERE play_id IN (' . implode(',', $ids) . ')')->fetchColumn(), 'the other two entries stay');
@@ -142,7 +149,7 @@ final class BattleGameXFeedbackTest extends TestCase
         // An older orphan row (from before the hook) is still ignored by the reads.
         $this->pdo->exec('INSERT INTO ' . DB_PREFIX . "battlegame_play_feedback (play_id, verdict, balanced, minutes, note, created_at, updated_at) VALUES ({$ids[0]}, 'worked', 'yes', 10, '', NOW(), NOW())");
         $this->assertSame([], $x->feedback_summary(0, $g, null)['Summary'], 'an orphan is not counted');
-        $this->assertSame(1, $x->feedback_mine($this->o['parkOfficer'], $ids[0])['Status'], 'the play is gone');
+        $this->assertSame(1, $x->feedback_mine($this->person(0), $ids[0])['Status'], 'the play is gone');
     }
 
     public function testNothingTouchesThePlayTable(): void
@@ -159,11 +166,11 @@ final class BattleGameXFeedbackTest extends TestCase
         $g = $this->pub();
         $this->assertSame('', BattleGameFeatures::render('game_view_stats', ['game' => ['id' => $g], 'uid' => 0]));
         foreach ([1, 2, 3] as $i => $d) {
-            $p = $this->play($g, $this->o['parkOfficer'], 12, $i);
-            $x->feedback_save($this->o['parkOfficer'], $p, ['verdict' => 'worked']);
+            $p = $this->play($g, $this->person($i), 12, $i);
+            $x->feedback_save($this->person($i), $p, ['verdict' => 'worked']);
         }
         $html = BattleGameFeatures::render('game_view_stats', ['game' => ['id' => $g], 'uid' => 0]);
-        $this->assertStringContainsString('Feedback from 3 plays', $html);
+        $this->assertStringContainsString('Feedback from 3 people', $html);
         BattleGameFeatures::allOff();
         $this->assertSame('', BattleGameFeatures::render('game_view_stats', ['game' => ['id' => $g], 'uid' => 0]));
     }
@@ -174,31 +181,55 @@ final class BattleGameXFeedbackTest extends TestCase
         $x = new Model_BattleGameX();
         $g = $this->pub();
         foreach ([0, 1, 2] as $i) {
-            $p = $this->play($g, $this->o['parkOfficer'], 12, $i);
-            $this->assertSame(0, $x->feedback_save($this->o['parkOfficer'], $p, ['note' => 'only a note ' . $i])['Status']);
+            $p = $this->play($g, $this->person($i), 12, $i);
+            $this->assertSame(0, $x->feedback_save($this->person($i), $p, ['note' => 'only a note ' . $i])['Status']);
         }
         $this->assertSame([], $x->feedback_summary($this->o['aMate'], $g, null)['Summary'], 'three note-only entries say nothing');
-        $p = $this->play($g, $this->o['parkOfficer'], 12, 3);
-        $x->feedback_save($this->o['parkOfficer'], $p, ['verdict' => 'worked']);
+        $p = $this->play($g, $this->person(3), 12, 3);
+        $x->feedback_save($this->person(3), $p, ['verdict' => 'worked']);
         $this->assertSame([], $x->feedback_summary($this->o['aMate'], $g, null)['Summary'], 'one tapped entry is still below three');
         foreach ([4, 5] as $i) {
-            $p = $this->play($g, $this->o['parkOfficer'], 12, $i);
-            $x->feedback_save($this->o['parkOfficer'], $p, ['balanced' => 'yes']);
+            $p = $this->play($g, $this->person($i), 12, $i);
+            $x->feedback_save($this->person($i), $p, ['balanced' => 'yes']);
         }
         $s = $x->feedback_summary($this->o['aMate'], $g, null)['Summary'];
         $this->assertSame(3, $s['plays']);
     }
 
-    /** Review N2: a logger cannot save feedback on a game that has since gone private. */
-    public function testFeedbackOnAGameThatWentPrivateIsRefused(): void
+    /** gatekeeper-09: a logger keeps feedback on a play of a game that went private (they logged it, only they read it); a removed game is gone. */
+    public function testFeedbackFollowsTheLoggerWhileTheGameIsActive(): void
     {
         $x = new Model_BattleGameX();
         $g = $this->pub();
         $p = $this->play($g, $this->o['parkOfficer'], 12);
         $this->assertSame(0, $x->feedback_save($this->o['parkOfficer'], $p, ['verdict' => 'worked'])['Status']);
         $this->pdo->exec('UPDATE ' . DB_PREFIX . "battlegame SET visibility = 'private' WHERE battlegame_id = " . (int) $g);
-        $r = $x->feedback_save($this->o['parkOfficer'], $p, ['verdict' => 'fine']);
+        $this->assertSame(0, $x->feedback_save($this->o['parkOfficer'], $p, ['verdict' => 'fine'])['Status'], 'a link-holder who logged a private game keeps their feedback');
+        $this->assertSame('fine', $x->feedback_mine($this->o['parkOfficer'], $p)['Feedback']['verdict']);
+        $this->assertSame(1, $x->feedback_save($this->o['kingOfficer'], $p, ['verdict' => 'fine'])['Status'], 'still only the logger');
+        $this->pdo->exec('UPDATE ' . DB_PREFIX . "battlegame SET status = 'deleted' WHERE battlegame_id = " . (int) $g);
+        $r = $x->feedback_save($this->o['parkOfficer'], $p, ['verdict' => 'worked']);
         $this->assertSame(1, $r['Status']);
         $this->assertSame('That play is not in your log.', $r['Error']);
+    }
+
+    /** gatekeeper-12: one person logging the same game on three days is one voice, not a community verdict. */
+    public function testOnePersonCannotMakeASummaryAlone(): void
+    {
+        $x = new Model_BattleGameX();
+        $g = $this->pub();
+        foreach ([0, 1, 2, 3] as $i) {
+            $p = $this->play($g, $this->o['parkOfficer'], 12, $i);
+            $x->feedback_save($this->o['parkOfficer'], $p, ['verdict' => 'not_again', 'balanced' => 'one_sided']);
+        }
+        $this->assertSame([], $x->feedback_summary($this->o['aMate'], $g, null)['Summary'], 'four plays by one person');
+        foreach ([1, 2] as $i) {
+            $p = $this->play($g, $this->person($i), 12, $i);
+            $x->feedback_save($this->person($i), $p, ['verdict' => 'worked', 'balanced' => 'yes']);
+        }
+        $s = $x->feedback_summary($this->o['aMate'], $g, null)['Summary'];
+        $this->assertSame(3, $s['plays'], 'three people');
+        $this->assertSame(2, $s['worked']);
+        $this->assertSame(1, $s['not_again']);
     }
 }

@@ -44,3 +44,12 @@ test('the game page uses the play_logged slot and nothing wraps fetch (review M6
     assert.strictEqual(touched, 0, 'no token or no play id: nothing is drawn');
 });
 
+
+test('prefillMinutes offers the runner time as whole minutes from 1 to 600, else nothing', () => {
+    assert.strictEqual(F.prefillMinutes(24), '24');
+    assert.strictEqual(F.prefillMinutes(24.6), '25');
+    assert.strictEqual(F.prefillMinutes(0), '');
+    assert.strictEqual(F.prefillMinutes(601), '');
+    assert.strictEqual(F.prefillMinutes(null), '');
+    assert.strictEqual(F.prefillMinutes('abc'), '');
+});

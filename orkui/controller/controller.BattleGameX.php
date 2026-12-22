@@ -38,6 +38,9 @@ class Controller_BattleGameX extends Controller
         $this->load_model('BattleGame');
         $this->data['BglEnabled'] = $this->BattleGame->enabled();
         $this->data['BglUid']     = $this->uid();
+        if ($this->data['BglEnabled']) {
+            $this->data['BglNav'] = $this->BattleGame->nav($this->uid());   // BattleGame_shell.tpl
+        }
         if ($this->uid() > 0) {
             $this->data['BattleGameCsrf'] = $this->BattleGame->csrf_token();
         }
@@ -59,8 +62,12 @@ class Controller_BattleGameX extends Controller
         $this->data['page_title_verbatim'] = true;
     }
 
-    /** True when the addition and the library are on. Otherwise the page becomes "Not found." and false is returned. */
-    private function requireFeature(string $feature): bool
+    /**
+     * True when the addition and the library are on. Otherwise the page becomes "Not found." (library off) or, with the library on and only
+     * this addition off, says so and, for a route that names a game the viewer may see ($gameRoute: `12`, `12/...` or `s/{slug}`), links to
+     * the game itself (newcomer-advocate-16). A game the viewer cannot see gets the plain not-found text.
+     */
+    private function requireFeature(string $feature, $gameRoute = null): bool
     {
         if ($this->BattleGame->enabled() && $this->BattleGameX->on($feature)) {
             return true;
@@ -69,7 +76,31 @@ class Controller_BattleGameX extends Controller
         $this->data['Error']    = 'Not found.';
         $this->data['no_index'] = true;
         $this->setPageTitle('Not found');
+        if ($gameRoute !== null && $this->BattleGame->enabled()) {
+            $slug = self::slugParam($gameRoute);
+            if ($slug !== null) {
+                $row = $this->BattleGame->get_by_slug($slug);
+                $id  = $row === null ? 0 : (int) $row['battlegame_id'];
+            } else {
+                $id = self::idParam($gameRoute);
+            }
+            if ($id > 0) {
+                $r = $this->BattleGame->get($id, $this->uid(), $slug);
+                if ((int) $r['Status'] === 0) {
+                    $this->data['Error']    = 'This part of the battle game library is switched off right now.';
+                    $this->data['OpenGame'] = UIR . 'BattleGame/' . ($slug !== null ? 's/' . rawurlencode($slug) : 'game/' . (int) $id);
+                }
+            }
+        }
         return false;
+    }
+
+    /** A share-link address must not leak its slug in a Referer header (gatekeeper-17). */
+    private function noReferrer(): void
+    {
+        if (!headers_sent()) {
+            header('Referrer-Policy: no-referrer');
+        }
     }
 
     /** A game the viewer cannot see is answered exactly as a missing one. */
@@ -98,10 +129,13 @@ class Controller_BattleGameX extends Controller
     /** Route=BattleGameX/card/{id} or card/s/{slug}; ?mode=<mode key>&layout=<layout id>. The game card and briefing sheet (CA-01). */
     public function card($p = null)
     {
-        if (!$this->requireFeature('card')) {
+        $slug = self::slugParam($p);
+        if ($slug !== null) {
+            $this->noReferrer();
+        }
+        if (!$this->requireFeature('card', $p)) {
             return;
         }
-        $slug = self::slugParam($p);
         $id   = 0;
         if ($slug !== null) {
             $row = $this->BattleGame->get_by_slug($slug);
@@ -130,10 +164,13 @@ class Controller_BattleGameX extends Controller
     /** Route=BattleGameX/run/{id} or run/s/{slug}; ?mode=<mode key>. The game runner (CA-04): no server writes, the run lives in the browser. */
     public function run($p = null)
     {
-        if (!$this->requireFeature('runner')) {
+        $slug = self::slugParam($p);
+        if ($slug !== null) {
+            $this->noReferrer();
+        }
+        if (!$this->requireFeature('runner', $p)) {
             return;
         }
-        $slug = self::slugParam($p);
         if ($slug !== null) {
             $row = $this->BattleGame->get_by_slug($slug);
             $id  = $row === null ? 0 : (int) $row['battlegame_id'];
@@ -158,7 +195,11 @@ class Controller_BattleGameX extends Controller
         ];
         $this->data['RunConfig'] = [
             'uir' => UIR, 'csrf' => $uid > 0 ? ($this->data['BattleGameCsrf'] ?? '') : '', 'gameId' => (int) $game['id'], 'slug' => $slug,
-            'mode' => $mode, 'today' => date('Y-m-d'), 'game' => BattleGameRunner::payload($game),
+            'mode' => $mode, 'modes' => $labels, 'today' => date('Y-m-d'), 'game' => BattleGameRunner::payload($game),
+            // The card's front as plain text for the "Quick reference" under the clock (head-reeve-14); none when the card addition is cut.
+            'ref' => method_exists($this->BattleGameX, 'card_front') ? $this->BattleGameX->card_front($game, $mode) : null,
+            'feedback' => $this->BattleGameX->on('feedback'),
+            'layoutId' => isset($_GET['layout']) ? max(0, (int) $_GET['layout']) : 0,
         ];
         $this->setPageTitle((string) $game['core']['title'] . ' runner');
     }
@@ -171,6 +212,19 @@ class Controller_BattleGameX extends Controller
         return isset(self::ROUTES['card']) && $this->BattleGameX->on('card');
     }
 
+    /** The same for the runner (CA-04). */
+    private function runnerLinks(): bool
+    {
+        return isset(self::ROUTES['run']) && $this->BattleGameX->on('runner');
+    }
+
+    /** The viewer's home park when it is one of $parks (a new plan starts there), else 0. */
+    private function homePark(int $uid, array $parks): int
+    {
+        $home = (int) $this->BattleGame->viewer($uid)['park_id'];
+        return in_array($home, array_map('intval', array_column($parks, 'id')), true) ? $home : 0;
+    }
+
     /** Route=BattleGameX/plans. The caller's game-day plans (signed in only). */
     public function plans($p = null)
     {
@@ -179,13 +233,14 @@ class Controller_BattleGameX extends Controller
         }
         $uid = $this->uid();
         $r   = $this->BattleGameX->plan_list($uid);
+        $parks                  = $this->BattleGameX->plan_parks($uid);
         $this->template         = 'BattleGameX_plans.tpl';
         $this->data['no_index'] = true;
         $this->data['PlanConfig'] = [
-            'uir' => UIR, 'csrf' => $this->data['BattleGameCsrf'] ?? '', 'today' => date('Y-m-d'), 'parks' => $this->BattleGameX->plan_parks($uid),
-            'initial' => ['plans' => (int) $r['Status'] === 0 ? $r['Plans'] : []], 'cards' => $this->cardLinks(),
+            'uir' => UIR, 'csrf' => $this->data['BattleGameCsrf'] ?? '', 'today' => date('Y-m-d'), 'parks' => $parks, 'homePark' => $this->homePark($uid, $parks),
+            'initial' => ['plans' => (int) $r['Status'] === 0 ? $r['Plans'] : []], 'cards' => $this->cardLinks(), 'runner' => $this->runnerLinks(),
         ];
-        $this->setPageTitle('Game-day plans');
+        $this->setPageTitle('Plans');
     }
 
     /** Route=BattleGameX/plan/{id}. One plan; officers of the park may read a shared one. */
@@ -201,11 +256,12 @@ class Controller_BattleGameX extends Controller
             $this->notFound();
             return;
         }
+        $parks                  = $this->BattleGameX->plan_parks($uid);
         $this->template         = 'BattleGameX_plan.tpl';
         $this->data['no_index'] = true;
         $this->data['PlanConfig'] = [
-            'uir' => UIR, 'csrf' => $this->data['BattleGameCsrf'] ?? '', 'today' => date('Y-m-d'), 'parks' => $this->BattleGameX->plan_parks($uid),
-            'initial' => ['plan' => $r['Plan'], 'items' => $r['Items'], 'analysis' => $r['Analysis']], 'cards' => $this->cardLinks(),
+            'uir' => UIR, 'csrf' => $this->data['BattleGameCsrf'] ?? '', 'today' => date('Y-m-d'), 'parks' => $parks, 'homePark' => $this->homePark($uid, $parks),
+            'initial' => ['plan' => $r['Plan'], 'items' => $r['Items'], 'analysis' => $r['Analysis']], 'cards' => $this->cardLinks(), 'runner' => $this->runnerLinks(),
         ];
         $this->setPageTitle((string) $r['Plan']['title']);
     }
@@ -253,6 +309,7 @@ class Controller_BattleGameX extends Controller
     public function c($p = null)
     {
         $slug = trim((string) strtok((string) $p, '/'));
+        $this->noReferrer();
         $this->collectionPage(0, preg_match('/^[a-z0-9]{16}$/', $slug) ? $slug : '');
     }
 
@@ -298,7 +355,7 @@ class Controller_BattleGameX extends Controller
         $this->data['no_index'] = true;
         $this->data['KitConfig'] = [
             'uir' => UIR, 'csrf' => $this->data['BattleGameCsrf'] ?? '', 'park' => $r['Park'], 'canEdit' => $r['CanEdit'], 'items' => $r['Items'],
-            'kinds' => array_map(static fn($k, $v) => [$k, $v], array_keys(BattleGameCatalog::PROP_KINDS), array_values(BattleGameCatalog::PROP_KINDS)),
+            'kinds' => array_map(static fn ($k, $v) => [$k, $v], array_keys(BattleGameCatalog::PROP_KINDS), array_values(BattleGameCatalog::PROP_KINDS)),
             'max' => BattleGameKit::MAX_ROWS,
         ];
         $this->setPageTitle((string) $r['Park']['name'] . ' prop kit');

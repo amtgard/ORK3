@@ -69,6 +69,25 @@ final class BattleGameXFeedbackTest extends TestCase
         }
         $rows[] = self::row('fine', 10, 25);
         $line = BattleGameFeedback::line(BattleGameFeedback::aggregate($rows));
-        $this->assertSame('Feedback from 5 plays · worked well 4 · best with 12 to 16 players (from 4 plays) · usually balanced · usually 25 min', $line);
+        $this->assertSame('Feedback from 5 people · worked well 4 · best with 12 to 16 players (from 4 people) · usually balanced · usually 25 min', $line);
+    }
+
+    public function testOnlyEachLoggersLatestEntryCountsAndTheyCountOnce(): void
+    {
+        $rows = [
+            ['logged_by' => 5, 'play_id' => 1, 'updated_at' => '2026-12-01 10:00:00', 'verdict' => 'not_again', 'balanced' => 'one_sided', 'minutes' => null, 'player_count' => 10],
+            ['logged_by' => 5, 'play_id' => 2, 'updated_at' => '2026-12-02 10:00:00', 'verdict' => 'worked', 'balanced' => 'yes', 'minutes' => null, 'player_count' => 12],
+            ['logged_by' => 5, 'play_id' => 3, 'updated_at' => '2026-12-02 10:00:00', 'verdict' => 'fine', 'balanced' => 'yes', 'minutes' => null, 'player_count' => 14],
+            ['logged_by' => 6, 'play_id' => 4, 'updated_at' => '2026-12-01 10:00:00', 'verdict' => 'worked', 'balanced' => null, 'minutes' => null, 'player_count' => 8],
+            ['logged_by' => 0, 'play_id' => 9, 'updated_at' => '2026-12-01 10:00:00', 'verdict' => 'worked', 'balanced' => null, 'minutes' => null, 'player_count' => 8],
+        ];
+        $latest = BattleGameFeedback::latestPerLogger($rows);
+        $this->assertCount(2, $latest, 'one entry per person, no anonymous rows');
+        $byUser = [];
+        foreach ($latest as $r) {
+            $byUser[$r['logged_by']] = $r['play_id'];
+        }
+        $this->assertSame([5 => 3, 6 => 4], $byUser, 'the latest entry wins, a tie goes to the later play');
+        $this->assertSame('', BattleGameFeedback::line(BattleGameFeedback::aggregate($latest)), 'two people are too few for a line');
     }
 }

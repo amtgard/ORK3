@@ -25,7 +25,7 @@ final class BattleGameRandom
         $w = self::WEIGHTS[(string) ($row['tier'] ?? '')] ?? self::WEIGHTS[''];
         $d = $row['last_played'] ?? null;
         if (is_int($d) || (is_string($d) && ctype_digit($d))) {
-            if ((int) $d <= self::RECENT_DAYS) {
+            if ((int) $d <= self::RECENT_DAYS && !BattleGameSuggest::isStaple($row)) {
                 $w = max(1, intdiv($w, 4));
             }
         }
@@ -130,7 +130,7 @@ final class BattleGameRandom
             return ['Status' => 1, 'Error' => 'Bad request.'];
         }
         $skip = array_flip($exclude);
-        $left = count(array_filter($rows, static fn($x) => !isset($skip[(int) ($x['id'] ?? 0)])));
+        $left = count(array_filter($rows, static fn ($x) => !isset($skip[(int) ($x['id'] ?? 0)])));
         $one  = self::pick($rows, $exclude, $rand);
         if ($one === null) {
             return ['Status' => 0, 'Error' => '', 'Game' => null, 'Remaining' => 0, 'Seen' => count($rows) > 0];

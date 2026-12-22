@@ -25,7 +25,7 @@ the fixture).
 
 ## Prerequisites
 
-- Branch `feature/battle-game-library` checked out, clean (`git status`).
+- Branch `feature/battlegame-library` checked out, clean (`git status`).
 - README §2.1 setup done: `vendor/bin/phpunit` exists; MariaDB on 127.0.0.1:19307 answers;
   `ork_test` has the composed schema (check: `mariadb -uroot ork_test -e "SHOW TABLES LIKE 'ork_mundane'"` prints one row).
 - `npm run test:js` passes before you start (record the count).
@@ -1125,7 +1125,7 @@ wires Delete (POST `delete`, then go to `BattleGame/index`) behind
 - [ ] **Step 3: Full checks** (README §9): unit suite, all `BattleGame*` integration files, `npm run test:js`,
   the grep checks, `git status` shows only intended files.
 - [ ] **Step 4: Commit** `Battle games: phase 1 browser spec`.
-- [ ] **Step 5: Push** `git push origin feature/battle-game-library` (that branch only; no pull request).
+- [ ] **Step 5: Push** `git push origin feature/battlegame-library` (that branch only; no pull request).
 
 ## Acceptance criteria
 

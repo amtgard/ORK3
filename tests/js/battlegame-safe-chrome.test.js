@@ -48,7 +48,7 @@ for (const blocked of [false, true]) {
     assert.match(out, /Rules: <strong>hold the line<\/strong> and <em>smile<\/em>/);
     assert.match(out, /<li>item one<\/li>/);
     assert.match(out, /Variant <b>text<\/b>/);
-    assert.match(out, /<a href="https:\/\/example\.org\/ok" rel="noopener nofollow ugc">good link<\/a>/);
+    assert.match(out, /<a href="https:\/\/example\.org\/ok" rel="noopener nofollow noreferrer ugc">good link<\/a>/);
     assert.match(out, /bad link/);
     assert.match(full, /<title>fixture<\/title>/, 'no injected script, handler or javascript: link ran');
     assert.doesNotMatch(out, /<script>document\.title|onerror|onclick|onmouseover|javascript:|<iframe|<img|<style>body/);

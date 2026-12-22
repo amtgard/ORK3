@@ -25,6 +25,16 @@ define('CFG_ADD', 'Add');
 define('CFG_REMOVE', 'Remove');
 define('CFG_EDIT', 'Edit');
 
+/**
+ * Whether the Battle Game Library is switched on. BGL_ENABLED is set by the
+ * config file (config.dist.php: true; config.dev/test: off when BGL_LIB_OFF=1).
+ * A config that does not define it at all leaves the library OFF.
+ */
+function bgl_enabled(): bool
+{
+    return defined('BGL_ENABLED') && (bool) constant('BGL_ENABLED');
+}
+
 function html_encode($string)
 {
     return htmlentities($string, ENT_QUOTES | ENT_HTML5, "UTF-8", false);

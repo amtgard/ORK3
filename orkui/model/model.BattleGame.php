@@ -43,6 +43,12 @@ class Model_BattleGame extends Model
         return $this->game()->create($uid, $doc, $ownerType, $ownerId);
     }
 
+    /** The starter games anyone may start from: [{id, title, summary}]. */
+    public function starters(): array
+    {
+        return $this->game()->starters();
+    }
+
     /** Move a game to a player, park or kingdom (the caller must keep it and be allowed at the target). */
     public function transfer(int $id, int $uid, string $ownerType, int $ownerId): array
     {
@@ -53,6 +59,16 @@ class Model_BattleGame extends Model
     public function owners_for(int $uid): array
     {
         return $this->game()->ownersFor($uid);
+    }
+
+    /** What the pages' navigation needs to know about the viewer: {uid, park_id (home park), ours (keeps games for a park or kingdom)}. */
+    public function nav(int $uid): array
+    {
+        if ($uid <= 0) {
+            return ['uid' => 0, 'park_id' => 0, 'ours' => false];
+        }
+        $org = array_filter($this->owners_for($uid), static fn ($o) => $o['type'] !== 'player');
+        return ['uid' => $uid, 'park_id' => (int) $this->viewer($uid)['park_id'], 'ours' => $org !== []];
     }
 
     public function org_games_enabled(): bool
@@ -169,6 +185,26 @@ class Model_BattleGame extends Model
         return $this->game()->unshare($id, $uid, $reason, $subject);
     }
 
+    public function link_off(int $id, int $uid, string $reason, string $subject = 'game'): array
+    {
+        return $this->game()->linkOff($id, $uid, $reason, $subject);
+    }
+
+    public function credits_waiting(int $uid): array
+    {
+        return $this->game()->creditsWaiting($uid);
+    }
+
+    public function confirm_credit(int $creditId, int $uid): array
+    {
+        return $this->game()->confirmCredit($creditId, $uid);
+    }
+
+    public function remove_credit(int $creditId, int $uid): array
+    {
+        return $this->game()->removeCredit($creditId, $uid);
+    }
+
     public function release(int $id, int $uid, string $subject = 'game'): array
     {
         return $this->game()->release($id, $uid, $subject);
@@ -271,6 +307,12 @@ class Model_BattleGame extends Model
     public function layout_list(int $gameId, int $uid, ?string $slug = null): array
     {
         return $this->layouts()->listForGame($gameId, $this->viewer($uid, $slug));
+    }
+
+    /** What the fit page's checks read about a game (from the get() payload's 'Game'). */
+    public function fit_context(array $gamePayload): array
+    {
+        return BattleGameLayout::fitContext($gamePayload);
     }
 
     public function layout_create(int $gameId, int $uid, string $name, string $kind, ?int $baseFieldId, ?array $grid, ?int $variantId): array

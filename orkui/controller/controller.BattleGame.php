@@ -5,7 +5,8 @@
  *
  * Route=BattleGame/index           the library: tabs, search and filters from the query string
  * Route=BattleGame/s/{slug}        the game page through its share link
- * Route=BattleGame/create          the form, empty
+ * Route=BattleGame/create          quick add: one screen (BattleGame_new.tpl)
+ * Route=BattleGame/create/full     the full form, empty
  * Route=BattleGame/edit/{id}       the form, loaded
  * Route=BattleGame/game/{id}       the read view (never an action named `view`: that overrides
  *                                  Controller::view(), the page renderer)
@@ -25,6 +26,10 @@ class Controller_BattleGame extends Controller
         $this->load_model('BattleGame');
         $this->data['BglEnabled'] = $this->BattleGame->enabled();
         $this->data['BglUid']     = $this->uid();   // for the creative-addition slots (README D67)
+        $this->data['SignedIn']   = $this->uid() > 0;   // the not-found pages offer a sign-in when this is false
+        if ($this->data['BglEnabled']) {
+            $this->data['BglNav'] = $this->BattleGame->nav($this->uid());   // BattleGame_shell.tpl
+        }
         // Only signed-in visitors can mutate, so only they get a token (and a session).
         if ($this->uid() > 0) {
             $this->data['BattleGameCsrf'] = $this->BattleGame->csrf_token();
@@ -158,6 +163,9 @@ class Controller_BattleGame extends Controller
         $this->data['Tabs']      = $tabs;
         $this->data['OrgOwners'] = $orgOwners;
         $result = $this->BattleGame->search($viewer, $f);
+        // Credits naming the signed-in player that wait for their yes or no (review gatekeeper-18).
+        $waiting = $uid > 0 ? $this->BattleGame->credits_waiting($uid) : ['Status' => 1];
+        $this->data['CreditsWaiting'] = (int) $waiting['Status'] === 0 ? $waiting['Rows'] : [];
         $this->data['Result']    = (int) $result['Status'] === 0 ? $result : ['Rows' => [], 'Total' => 0, 'UnsetCount' => null, 'Page' => 1, 'PerPage' => $f['per_page']];
         $this->data['Catalog']   = $this->BattleGame->catalog();
         $this->data['Classes']   = $this->BattleGame->active_classes();
@@ -165,21 +173,23 @@ class Controller_BattleGame extends Controller
     }
 
     // -----------------------------------------------------------------------
-    // create — the form, empty
+    // create — quick add; create/full is the form, empty
     // -----------------------------------------------------------------------
     public function create($p = null)
     {
-        $this->template = 'BattleGame_edit.tpl';
+        $full = strtok((string) $p, '/') === 'full';
+        $this->template = $full ? 'BattleGame_edit.tpl' : 'BattleGame_new.tpl';
         $this->data['no_index'] = true;
         $this->setPageTitle('New Battle Game');
         if ($this->disabled()) {
             return;
         }
-        if (!$this->require_login('BattleGame/create')) {
+        if (!$this->require_login($full ? 'BattleGame/create/full' : 'BattleGame/create')) {
             return;
         }
-        $uid = $this->uid();
-        if ($this->BattleGame->viewer($uid)['read_only']) {
+        $uid    = $this->uid();
+        $viewer = $this->BattleGame->viewer($uid);
+        if ($viewer['read_only']) {
             $this->data['Error'] = "Your account can't create battle games right now.";
             return;
         }
@@ -195,6 +205,12 @@ class Controller_BattleGame extends Controller
             }
         }
         $config['preset_owner'] = $preset;
+        if (!$full) {
+            $park = (int) $viewer['park_id'];
+            $name = $park > 0 ? $this->BattleGame->park_name($park) : null;
+            $config['starters']  = $this->BattleGame->starters();
+            $config['home_park'] = $name === null ? null : ['id' => $park, 'name' => $name];
+        }
         $this->data['BglConfig'] = $config;
     }
 
@@ -221,6 +237,7 @@ class Controller_BattleGame extends Controller
         }
         if (empty($r['Game']['can_edit'])) {
             $this->data['Error'] = "You can't edit this game.";
+            $this->data['ErrorGameId'] = $id;   // the page links to the read view instead
             return;
         }
         $this->setPageTitle('Edit: ' . (string) $r['Game']['core']['title']);
@@ -251,10 +268,17 @@ class Controller_BattleGame extends Controller
         if ($this->disabled()) {
             return;
         }
+        if ($slug !== null) {
+            header('Referrer-Policy: no-referrer');   // the link is the secret: keep it out of outbound referrers (review gatekeeper-17)
+        }
         $uid = $this->uid();
         $r   = $this->BattleGame->get($id, $uid, $slug);
         if ((int) $r['Status'] !== 0) {
             $this->data['Error'] = 'Battle game not found.';
+            if ($uid <= 0) {
+                // Same wording for every missing game; the template offers a sign-in that returns here.
+                $this->session->location = $slug !== null ? 'BattleGame/s/' . $slug : 'BattleGame/game/' . $id;
+            }
             return;
         }
         $game = $r['Game'];
@@ -271,14 +295,15 @@ class Controller_BattleGame extends Controller
                 'id' => $game['id'], 'html' => $game['html'], 'can_edit' => $game['can_edit'],
                 'can_moderate' => !empty($game['can_moderate']), 'can_unshare' => !empty($game['can_unshare']), 'can_release' => !empty($game['can_release']),
                 'can_remove' => !empty($game['can_remove']), 'can_restore' => !empty($game['can_restore']),
+                'can_link_off' => !empty($game['can_link_off']), 'my_credits' => $game['my_credits'] ?? [],
                 'can_copy' => $game['can_copy'], 'can_save' => $game['can_save'], 'saved' => $game['saved'], 'save_count' => $game['save_count'],
                 // The slug the visitor already presented, so copy and save can send it back. Never a stored slug.
                 'slug' => !empty($game['via_slug']) ? $slug : null,
                 'layout_count' => count($game['layouts_summary']),
                 'players_max' => $game['totals']['max'],
-                'teams' => array_map(static fn($i, $t) => ['id' => $t['id'], 'name' => $t['name'], 'color' => $t['color'] ?? '', 'sort' => $i], array_keys($game['teams']), $game['teams']),
-                'objectives' => array_map(static fn($o) => ['id' => $o['id'], 'label' => (string) ($o['label'] ?? ''), 'name' => (string) (($o['label'] ?? '') !== '' ? $o['label'] : ($objectiveTypes[$o['type']]['label'] ?? 'Objective'))], $game['objectives']),
-                'zones' => array_map(static fn($z) => ['id' => $z['id'], 'name' => (string) ($z['name'] ?? '')], $game['zones'] ?? []),
+                'teams' => array_map(static fn ($i, $t) => ['id' => $t['id'], 'name' => $t['name'], 'color' => $t['color'] ?? '', 'sort' => $i], array_keys($game['teams']), $game['teams']),
+                'objectives' => array_map(static fn ($o) => ['id' => $o['id'], 'label' => (string) ($o['label'] ?? ''), 'name' => (string) (($o['label'] ?? '') !== '' ? $o['label'] : ($objectiveTypes[$o['type']]['label'] ?? 'Objective'))], $game['objectives']),
+                'zones' => array_map(static fn ($z) => ['id' => $z['id'], 'name' => (string) ($z['name'] ?? '')], $game['zones'] ?? []),
             ],
             'mapCatalog'    => $this->BattleGame->catalog()['map'],
             'layoutsOwner'  => !empty($game['can_edit']),
@@ -327,7 +352,7 @@ class Controller_BattleGame extends Controller
     {
         $this->template = 'BattleGame_fields.tpl';
         $this->data['no_index'] = true;
-        $this->setPageTitle('Battle Game Fields');
+        $this->setPageTitle('Fields');
         if ($this->disabled()) {
             return;
         }
@@ -390,9 +415,12 @@ class Controller_BattleGame extends Controller
     {
         $this->template = 'BattleGame_field.tpl';
         $this->data['no_index'] = true;
-        $this->setPageTitle('Battle Game Field');
+        $this->setPageTitle('Field');
         if ($this->disabled()) {
             return;
+        }
+        if ($slug !== null) {
+            header('Referrer-Policy: no-referrer');
         }
         $uid = $this->uid();
         // An older version is read by its managers only (the domain says not found to anyone else).
@@ -453,7 +481,7 @@ class Controller_BattleGame extends Controller
                 return;
             }
             $config['owners'] = $this->BattleGame->field_owners($uid);
-            $this->setPageTitle('New Field');
+            $this->setPageTitle('New field');
         } else {
             $r = $this->BattleGame->field_get($id, $uid);
             if ((int) $r['Status'] !== 0) {
@@ -467,6 +495,8 @@ class Controller_BattleGame extends Controller
             $field = $r['Field'];
             unset($field['share_slug']);
             $config['field'] = $field;
+            // Where this field could live (Personal, parks and kingdoms the editor officers): drives the Ownership box.
+            $config['owners'] = $this->BattleGame->field_owners($uid);
             $this->setPageTitle('Edit: ' . (string) $field['meta']['name']);
         }
         $this->data['BglConfig'] = $config;
@@ -476,12 +506,12 @@ class Controller_BattleGame extends Controller
     // Layouts (phase 6)
     // -----------------------------------------------------------------------
 
-    /** BattleGame/layout/{layoutId}: the layout editor. The game's owner only; anyone else gets the same "not found". */
+    /** BattleGame/layout/{layoutId}: the map editor. The game's owner only; anyone else gets the same "not found". */
     public function layout($p = null)
     {
         $this->template = 'BattleGame_map.tpl';
         $this->data['no_index'] = true;
-        $this->setPageTitle('Layout Editor');
+        $this->setPageTitle('Map editor');
         if ($this->disabled()) {
             return;
         }
@@ -493,7 +523,7 @@ class Controller_BattleGame extends Controller
         $row = $this->BattleGame->layout_row($id);
         $r   = $row === null ? ['Status' => 1] : $this->BattleGame->get((int) $row['battlegame_id'], $uid);
         if ($row === null || (int) $r['Status'] !== 0 || empty($r['Game']['can_edit'])) {
-            $this->data['Error'] = 'Layout not found.';
+            $this->data['Error'] = 'Map not found.';
             return;
         }
         $game = $r['Game'];
@@ -506,27 +536,28 @@ class Controller_BattleGame extends Controller
         }
         $ctx = $this->BattleGame->layout_context($id, $uid);
         if ($entry === null || $ctx === null) {
-            $this->data['Error'] = 'Layout not found.';
+            $this->data['Error'] = 'Map not found.';
             return;
         }
         $teams = [];
         foreach ($game['teams'] as $i => $t) {
-            $teams[] = ['id' => $t['id'], 'name' => $t['name'], 'color' => $t['color'] ?? '', 'sort' => $i];
+            $teams[] = ['id' => $t['id'], 'name' => $t['name'], 'color' => $t['color'] ?? '', 'sort' => $i, 'side' => $t['side'] ?? null];
         }
         $objectives = [];
         foreach ($game['objectives'] as $i => $o) {
-            $objectives[] = ['id' => $o['id'], 'type' => $o['type'], 'label' => $o['label'] ?? '', 'sort' => $i, 'team_id' => $o['team_id'] ?? null];
+            $objectives[] = ['id' => $o['id'], 'type' => $o['type'], 'label' => $o['label'] ?? '', 'sort' => $i, 'team_id' => $o['team_id'] ?? null,
+                'stage' => isset($o['stage']) && (int) $o['stage'] > 0 ? (int) $o['stage'] : null];
         }
         $zones = [];
         foreach ($game['zones'] as $z) {
             $zones[] = ['id' => $z['id'], 'kind' => $z['kind'], 'name' => $z['name'], 'team_id' => $z['team_id'] ?? null];
         }
-        $this->setPageTitle('Layout: ' . (string) $entry['name']);
+        $this->setPageTitle('Map: ' . (string) $entry['name']);
         $this->data['BglConfig'] = [
             'uir' => UIR, 'csrf' => $this->data['BattleGameCsrf'] ?? '', 'catalog' => $this->BattleGame->catalog(),
             'mode' => 'layout', 'layout' => $entry,
             'game' => [
-                'id' => $game['id'], 'title' => (string) $game['core']['title'], 'teams' => $teams, 'objectives' => $objectives, 'zones' => $zones,
+                'id' => $game['id'], 'title' => (string) $game['core']['title'], 'team_structure' => $game['core']['team_structure'] ?? null, 'teams' => $teams, 'objectives' => $objectives, 'zones' => $zones,
                 'players_max' => $ctx['players_max'], 'suitability' => $ctx['suitability'], 'props' => $ctx['props'],
             ],
             'site' => $ctx['site'], 'conflicts' => $ctx['conflicts'], 'persona' => $this->BattleGame->persona($uid), 'uid' => $uid,
@@ -576,29 +607,21 @@ class Controller_BattleGame extends Controller
             if (!empty($l['base']['can_view'])) {
                 $fr = $this->BattleGame->field_get((int) $l['base']['field_id'], $uid);
                 if ((int) $fr['Status'] === 0) {
-                    $rules = array_map(static fn($x) => ['rule' => $x['rule'], 'value_int' => $x['value_int'], 'value_text' => $x['value_text']], $fr['Field']['rules']);
+                    $rules = array_map(static fn ($x) => ['rule' => $x['rule'], 'value_int' => $x['value_int'], 'value_text' => $x['value_text']], $fr['Field']['rules']);
                 }
             }
             $l['base_rules'] = $rules;
-            unset($l['acks']);   // another author's acknowledgements are never sent to a reader
             $layouts[] = $l;
         }
         if (!$layouts) {
-            $this->data['Error'] = 'This game has no maps to check. You can copy it from its page.';
+            $this->data['Error'] = 'This game has no maps, so there is nothing to check against your field. You can copy the game from its page.';
             return;
         }
         $objectiveTypes = $this->BattleGame->catalog()['OBJECTIVE_TYPES'] ?? [];
         $core = $game['core'];
-        $props = array_map(static fn($pr) => ['kind' => (string) $pr['kind'], 'required' => (int) ($pr['required'] ?? 0)], $game['props'] ?? []);
-        $fitGame = ['props' => $props, 'total_min' => $game['totals']['min'], 'total_max' => $game['totals']['max'], 'players_max' => $game['totals']['max'],
-            'anchored_props' => BattleGameCatalog::deriveAnchored($game['props'] ?? [])];
-        foreach (['projectiles', 'spell_balls', 'siege', 'running_heavy', 'intensity', 'field_w_ft', 'field_h_ft', 'battle_category'] as $k) {
-            $fitGame[$k] = $core[$k] ?? null;
-        }
-        $teams = array_map(static fn($i, $t) => ['id' => $t['id'], 'name' => (string) $t['name'], 'color' => $t['color'] ?? '', 'sort' => $i], array_keys($game['teams']), $game['teams']);
-        $objectives = array_map(static fn($o) => ['id' => $o['id'], 'name' => (string) (($o['label'] ?? '') !== '' ? $o['label'] : ($objectiveTypes[$o['type']]['label'] ?? 'Objective'))], $game['objectives']);
-        $fitGame['teams'] = array_map(static fn($t) => ['id' => $t['id']], $teams);
-        $fitGame['objective_ids'] = array_map(static fn($o) => $o['id'], $objectives);
+        $fitGame = $this->BattleGame->fit_context($game);
+        $teams = array_map(static fn ($i, $t) => ['id' => $t['id'], 'name' => (string) $t['name'], 'color' => $t['color'] ?? '', 'sort' => $i], array_keys($game['teams']), $game['teams']);
+        $objectives = array_map(static fn ($o) => ['id' => $o['id'], 'name' => (string) (($o['label'] ?? '') !== '' ? $o['label'] : ($objectiveTypes[$o['type']]['label'] ?? 'Objective'))], $game['objectives']);
         $viewer = $this->BattleGame->viewer($uid);
         $this->setPageTitle('Use at my field: ' . (string) $core['title']);
         $this->data['BglConfig'] = [
@@ -607,7 +630,7 @@ class Controller_BattleGame extends Controller
                 'id' => $game['id'], 'title' => (string) $core['title'], 'slug' => !empty($game['via_slug']) ? $slug : null,
                 'can_edit' => !empty($game['can_edit']), 'can_copy' => !empty($game['can_copy']),
                 'teams' => $teams, 'objectives' => $objectives,
-                'zones' => array_map(static fn($z) => ['id' => $z['id'], 'name' => (string) ($z['name'] ?? '')], $game['zones'] ?? []),
+                'zones' => array_map(static fn ($z) => ['id' => $z['id'], 'name' => (string) ($z['name'] ?? '')], $game['zones'] ?? []),
                 'fit' => $fitGame,
             ],
             'layouts' => $layouts,
@@ -638,6 +661,6 @@ class Controller_BattleGame extends Controller
     /** The parks and kingdoms the caller keeps games for ("Our games"); [] while org games are off. */
     private function orgOwners(int $uid): array
     {
-        return array_values(array_filter($this->BattleGame->owners_for($uid), static fn($o) => $o['type'] !== 'player'));
+        return array_values(array_filter($this->BattleGame->owners_for($uid), static fn ($o) => $o['type'] !== 'player'));
     }
 }

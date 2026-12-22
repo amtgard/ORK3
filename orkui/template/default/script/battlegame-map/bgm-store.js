@@ -31,6 +31,7 @@
         var savedJson = JSON.stringify(doc);   // what the server is known to hold
         var listeners = { change: [], status: [] };
         var stale = false;
+        var readOnly = false;          // set by the editor once a save went stale: no more edits pile up on a version that cannot be saved
 
         function emit(name, arg) { listeners[name].forEach(function (fn) { fn(arg); }); }
         function setState(s, msg) {
@@ -94,7 +95,11 @@
         return {
             doc: function () { return doc; },
             rev: function () { return rev; },
+            /** Refuse apply/undo/redo while true (a stale document keeps what it has; the editor offers a download). */
+            setReadOnly: function (on) { readOnly = !!on; },
+            isReadOnly: function () { return readOnly; },
             apply: function (next, label) {
+                if (readOnly) return false;
                 var before = JSON.stringify(doc), after = JSON.stringify(next);
                 if (before === after) return false;
                 history.push(before, after, label || '');
@@ -103,6 +108,7 @@
                 return true;
             },
             undo: function () {
+                if (readOnly) return false;
                 var j = history.undo();
                 if (j === null) return false;
                 doc = JSON.parse(j);
@@ -110,6 +116,7 @@
                 return true;
             },
             redo: function () {
+                if (readOnly) return false;
                 var j = history.redo();
                 if (j === null) return false;
                 doc = JSON.parse(j);

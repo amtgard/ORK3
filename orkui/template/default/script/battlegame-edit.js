@@ -5,6 +5,7 @@
  */
 (function () {
     'use strict';
+    var scriptEl = document.currentScript;
     var cfg = window.BglConfig || {};
     var C = window.BglCore;
     var cat = cfg.catalog;
@@ -42,7 +43,7 @@
         weapon_rule: 'Weapons', weapon_note: 'Weapon note', battle_category: 'Setting', field_w_ft: 'Field width (feet)', field_h_ft: 'Field length (feet)',
         field_needs: 'What the field needs', flavor_md: 'Flavor', description_md: 'Overview', setup_md: 'Setup', rules_md: 'Rules', win_md: 'Winning',
         reeve_md: 'Notes for the reeve', safety_md: 'Safety', balance_md: 'Balance notes', complexity: 'Complexity (1 to 5)',
-        intensity: 'Intensity (1 to 5)', running_heavy: 'Heavy to run', roleplay: 'Roleplay', audience: 'Best for'
+        intensity: 'Intensity (1 to 5)', running_heavy: 'Heavy to run', roleplay: 'Roleplay', newcomer_ok: 'Suits newcomers', youth_ok: 'Suits youth'
     };
     var LIST_TITLES = {
         modes: 'Modes', purposes: 'Purposes', tags: 'Tags', staff: 'Staff', teams: 'Teams', roles: 'Roles', objectives: 'Objectives',
@@ -63,7 +64,7 @@
         title: 'Title', credit: 'Credit', players_min: 'Fewest players', players_max: 'Most players', description_md: 'Description',
         person_name: 'Name', person_title: 'Title', group_text: 'Group', mundane_id: 'ORK player id', kingdom_id: 'Kingdom id', park_id: 'Park id',
         indestructible: 'Indestructible', heavy: 'Heavy', who_can_touch: 'Who can touch it', drop_rule: 'If dropped', effect: 'Effect',
-        size_note: 'Size', rule_note: 'Rule note', fit: 'This game is', mode: 'Mode'
+        size_note: 'Size', rule_note: 'Rule note', fit: 'This game is', mode: 'Mode', stage: 'Stage (1 to 12, for quests in steps)'
     };
     // Per-row groups of fields behind a "Different for this ..." toggle (spec 8.3).
     var OVERRIDES = {
@@ -85,6 +86,19 @@
     var modeBox, modeNote, tagBox, undoApplied = null;
     var edits = C.editTracker();
     var summaryTimer = null;
+    var draftTimer = null;
+    var purposeBox = null, checklistBody = null, checklistSummary = null;
+    var undoBuf = null;        // one step: the last row removed, and the team links that removal cleared
+    var vipSelects = [];       // [{sel, row}] the VIP role selects, refilled when the roles change
+    var vipHadRoles = null;
+
+    // The extra styles of this script (draft banner, checklist) are carried here, so no separate stylesheet can be missed.
+    if (document.head && !document.getElementById('bgl-edit-extras')) {
+        var extras = document.createElement('style');
+        extras.id = 'bgl-edit-extras';
+        extras.textContent = ".bgl-draft-banner { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0; padding: 10px 12px; background: var(--ork-bg-secondary); color: var(--ork-text); border: 1px solid var(--ork-border-dark); border-radius: var(--ork-radius-md); } .bgl-checklist { margin: 8px 0; padding: 0 12px; background: var(--ork-card-bg); color: var(--ork-text); border: 1px solid var(--ork-border); border-radius: var(--ork-radius-md); } .bgl-checklist-summary { cursor: pointer; padding: 10px 0; font-weight: var(--ork-font-weight-semibold); min-height: 24px; } .bgl-checklist-summary:focus-visible { outline: 2px solid var(--ork-link); outline-offset: 2px; } .bgl-checklist-body { padding-bottom: 10px; } .bgl-checklist-group h3 { margin: 8px 0 4px; font-size: var(--ork-font-size-sm); color: var(--ork-text-secondary); } .bgl-checklist-list { margin: 0; padding-left: 20px; } .bgl-checklist-list li { margin: 2px 0; } .bgl-checklist-list a { color: var(--ork-link); } html[data-theme=\"dark\"] .bgl-draft-banner { background: var(--ork-bg-secondary); border-color: var(--ork-border-dark); } html[data-theme=\"dark\"] .bgl-checklist { background: var(--ork-card-bg); border-color: var(--ork-border); }";
+        document.head.appendChild(extras);
+    }
 
     function mk(tag, attrs, kids) {
         var e = document.createElement(tag);
@@ -147,6 +161,18 @@
     function setStatus(msg, isErr) {
         statusEl.textContent = msg || '';
         statusEl.classList.toggle('bgl-status-err', !!isErr);
+    }
+
+    // A status line that carries one button (Undo). Text goes in with textContent; the line is a polite live region.
+    function setStatusUndo(msg, label, fn) {
+        statusEl.textContent = '';
+        statusEl.classList.remove('bgl-status-err');
+        statusEl.appendChild(document.createTextNode(msg + ' '));
+        statusEl.appendChild(mk('button', { type: 'button', class: 'bgl-linkbtn', text: label, onclick: fn }));
+    }
+
+    function store() {
+        try { return window.localStorage || null; } catch (e) { return null; }
     }
 
     function enumMap(constName) {
@@ -245,6 +271,7 @@
     function fieldWrap(labelText, ctl, hint, id) {
         var w = mk('div', { class: 'bgl-field' });
         var isGroup = ctl.input && (ctl.input.type === 'radio');
+        if (ctl.input && ctl.input.type === 'checkbox' && ctl.el === ctl.input) w.className += ' bgl-field-flag';   // box beside its label
         w.appendChild(mk(isGroup ? 'span' : 'label', isGroup ? { class: 'bgl-label', text: labelText } : { for: id, text: labelText }));
         w.appendChild(ctl.el);
         if (hint) w.appendChild(mk('div', { class: 'bgl-hint', text: hint }));
@@ -274,10 +301,12 @@
         return null;
     }
 
+    var coreDefaults = {};
     function loadCore() {
         Object.keys(cat.CORE_FIELDS).forEach(function (k) {
             var v = game && game.core && game.core[k] !== undefined ? game.core[k] : coreDefault(k, cat.CORE_FIELDS[k]);
             core[k] = v;
+            coreDefaults[k] = coreDefault(k, cat.CORE_FIELDS[k]);
         });
     }
 
@@ -328,11 +357,26 @@
         if (coreCtl[name]) coreCtl[name].set(v);
     }
 
+    // The page heading follows the title being typed; with no title it says what the page is.
+    var headingEl = document.querySelector('.rp-header .bgl-title');
+    var headingDefault = headingEl ? headingEl.textContent : '';
+    function updateHeading() {
+        if (!headingEl) return;
+        var t = String(core.title || '').trim();
+        headingEl.textContent = t || headingDefault;
+    }
+
     function afterCoreChange(name) {
+        if (name === 'title') updateHeading();
         if (name === 'team_structure') onStructureChange();
         if (name === 'lives_mode') {
             if (core.lives_mode === 'single' && core.respawn_trigger === 'unset') setCore('respawn_trigger', 'none');
             if (core.lives_mode === 'single_per_round' && core.respawn_trigger === 'unset') setCore('respawn_trigger', 'next_round');
+        }
+        if (name === 'win_metric' && core.win_metric === 'points' && (core.win_score_target === null || core.win_score_target === undefined || core.win_score_target === '')) {
+            // A capture-the-flag or bell game already says how many it takes: carry that number over.
+            var target = C.objectiveTarget(lists.objectives, cat);
+            if (target !== null) setCore('win_score_target', target);
         }
         if (name === 'refresh_trigger' && core.refresh_trigger === 'catch_up_losing_team' && core.refresh_scope === 'unset') {
             setCore('refresh_scope', 'losing_team');
@@ -356,11 +400,17 @@
         });
     }
 
+    // Three or more teams: the fewest-teams field starts at 3, but only while it is empty.
+    function seedExtras(seed) {
+        if (seed.team_count_min && (core.team_count_min === null || core.team_count_min === undefined || core.team_count_min === '')) setCore('team_count_min', seed.team_count_min);
+    }
+
     function onStructureChange() {
         var seed = C.seedTeams(core.team_structure);
         if (seed.teams.length + seed.roles.length === 0) return;
         function apply() {
             seed = rekey(C.seedTeams(core.team_structure));
+            seedExtras(seed);
             lists.teams = seed.teams;
             lists.roles = seed.roles;
             dropDeadRefs();
@@ -368,7 +418,7 @@
         }
         if (lists.teams.length === 0 && lists.roles.length === 0) { apply(); return; }
         if (lists.teams.length === 0) {
-            if (seed.teams.length) { lists.teams = rekey(C.seedTeams(core.team_structure)).teams; renderList('teams'); REF_ARR.forEach(renderList); dirty(); }
+            if (seed.teams.length) { seedExtras(seed); lists.teams = rekey(C.seedTeams(core.team_structure)).teams; renderList('teams'); REF_ARR.forEach(renderList); dirty(); }
             return;
         }
         if (!window.orkConfirm) return;
@@ -471,9 +521,9 @@
         var max = cat.SET_LISTS.tags.max;
         var chips = mk('div', { class: 'bgl-chipbar' });
         lists.tags.forEach(function (t, i) {
-            chips.appendChild(mk('span', { class: 'bgl-chip' }, ['#' + t + ' ', mk('button', { type: 'button', class: 'bgl-linkbtn', 'aria-label': 'Remove tag ' + t, text: 'x', onclick: function () {
+            chips.appendChild(mk('span', { class: 'bgl-chip bgl-chip-removable' }, ['#' + t + ' ', mk('button', { type: 'button', class: 'bgl-linkbtn bgl-chip-x', 'aria-label': 'Remove tag ' + t, onclick: function () {
                 lists.tags.splice(i, 1); renderTags(box); dirty();
-            } })]));
+            } }, [mk('i', { class: 'fas fa-times', 'aria-hidden': 'true' })])]));
         });
         var input = mk('input', { type: 'text', maxlength: (cat.LIMITS.tag_chars || 30), 'aria-label': 'Add a tag', placeholder: 'Add a tag, press Enter' });
         var dl = mk('datalist', { id: 'bgl-tag-suggest' });
@@ -538,8 +588,55 @@
         return (noun.charAt(0).toUpperCase() + noun.slice(1)) + ' ' + (i + 1) + (name ? ': ' + name : '');
     }
 
+    function rowLabel(list, row, i) {
+        var name = row.name || row.title || row.label || '';
+        if (list === 'objectives' && !name && row.type && cat.OBJECTIVE_TYPES[row.type]) name = cat.OBJECTIVE_TYPES[row.type].label;
+        return name || ('row ' + (i + 1));
+    }
+    function rowKey(row) { return row.id != null ? 'id' + row.id : 'k' + row.key; }
+
+    // The distinct role names, in order.
+    function roleNames() {
+        var seen = {}, out = [];
+        lists.roles.forEach(function (r) {
+            var n = String(r.name == null ? '' : r.name).trim();
+            if (n !== '' && !seen[n.toLowerCase()]) { seen[n.toLowerCase()] = true; out.push(n); }
+        });
+        return out;
+    }
+    function fillVipOptions(sel, value) {
+        var names = roleNames(), v = value == null ? '' : String(value);
+        sel.textContent = '';
+        sel.appendChild(mk('option', { value: '', text: 'Choose a role' }));
+        names.forEach(function (n) { sel.appendChild(mk('option', { value: n, text: n })); });
+        if (v !== '' && names.indexOf(v) < 0) sel.appendChild(mk('option', { value: v, text: v + ' (not a role)' }));
+        sel.value = v;
+    }
+    // After the roles change: refill the VIP selects, or redraw the objectives when roles appear or all go (select versus text).
+    function refreshVip() {
+        var has = roleNames().length > 0;
+        if (vipHadRoles !== null && vipHadRoles !== has && lists.objectives.some(function (o) { return o.type === 'vip_assassination'; })) {
+            vipHadRoles = has;
+            renderList('objectives');
+            return;
+        }
+        vipHadRoles = has;
+        vipSelects = vipSelects.filter(function (v) { return document.body.contains(v.sel); });
+        vipSelects.forEach(function (v) { fillVipOptions(v.sel, v.row.params.vip_role); });
+    }
+
     function paramControl(row, key, def, idBase) {
         var id = idBase + '-' + key;
+        if (row.type === 'vip_assassination' && key === 'vip_role' && roleNames().length > 0) {
+            // The VIP is one of the game's roles: pick it, so renaming a role cannot leave the objective naming a ghost.
+            var vc = control(['enum', 'X', true], id, undefined, function (v) { setParam(row, key, v, def); });
+            fillVipOptions(vc.input, row.params[key]);
+            var vg = vc.get;
+            vc.get = function () { var v = vg(); return v === '' ? null : v; };
+            vc.set = function (v) { vc.input.value = v == null ? '' : v; };
+            vipSelects.push({ sel: vc.input, row: row });
+            return fieldWrap(def.label, vc, null, id);
+        }
         var spec = def.type === 'int' ? ['int', def.min, def.max] : def.type === 'text' ? ['text', def.max || 120] : null;
         var ctl;
         function onChange(v) { setParam(row, key, v, def); }
@@ -559,7 +656,8 @@
     }
 
     function setParam(row, key, v, def) {
-        if (v === null || v === '' || v === undefined) delete row.params[key]; else row.params[key] = v;
+        // null, not a missing key: the server fills a missing key with the catalogue's default, so "Not stated" would come back as an answer.
+        row.params[key] = v === '' || v === undefined ? null : v;
     }
 
     function renderParams(box, row, i) {
@@ -580,6 +678,7 @@
             if (list === 'objectives' && name === 'type') return; // onTypeChange owns it (it needs the old value)
             row[name] = v;
             if (list === 'teams' && name === 'name') refreshRefs();
+            if (list === 'roles' && name === 'name') refreshVip();
             if (list === 'teams' && (name === 'size_mode')) { updateTeamSize(row, i); }
             if (list === 'restrictions' && name === 'kind') { renderList('restrictions'); }
             refreshVisibility();
@@ -690,10 +789,13 @@
             renderParams(pbox, row, i);
         }
         if (list === 'teams') updateTeamSizeLater(row, i, card);
+        // Each button names its row ("Move up: Team 3") and carries the row's key so focus can come back to it after a redraw.
+        var label = rowLabel(list, row, i), rk = rowKey(row);
+        card.setAttribute('data-row-key', rk);
         var acts = mk('div', { class: 'bgl-row-actions' }, [
-            mk('button', { type: 'button', class: 'bgl-btn', text: 'Move up', disabled: i === 0, onclick: function () { moveRow(list, i, -1); } }),
-            mk('button', { type: 'button', class: 'bgl-btn', text: 'Move down', disabled: i === lists[list].length - 1, onclick: function () { moveRow(list, i, 1); } }),
-            mk('button', { type: 'button', class: 'bgl-btn bgl-btn-danger', text: 'Remove', onclick: function () { removeRow(list, i); } })
+            mk('button', { type: 'button', class: 'bgl-btn', text: 'Move up', 'aria-label': 'Move up: ' + label, 'data-row-key': rk, 'data-act': 'up', disabled: i === 0, onclick: function () { moveRow(list, i, -1); } }),
+            mk('button', { type: 'button', class: 'bgl-btn', text: 'Move down', 'aria-label': 'Move down: ' + label, 'data-row-key': rk, 'data-act': 'down', disabled: i === lists[list].length - 1, onclick: function () { moveRow(list, i, 1); } }),
+            mk('button', { type: 'button', class: 'bgl-btn bgl-btn-danger', text: 'Remove', 'aria-label': 'Remove ' + label, 'data-row-key': rk, 'data-act': 'remove', onclick: function () { removeRow(list, i); } })
         ]);
         card.appendChild(acts);
         return card;
@@ -743,23 +845,66 @@
         add.textContent = 'Add ' + (lists[list].length ? 'another ' : 'a ') + ROW_NOUN[list];
         box.querySelector('.bgl-count').textContent = lists[list].length + ' of ' + max;
         if (list === 'teams') refreshRefs();
+        if (list === 'roles') refreshVip();
         refreshVisibility();
+    }
+
+    // Put focus on a row's button (or its partner when that one is now disabled) after the list was redrawn.
+    function focusRowButton(list, key, act) {
+        var box = listBoxes[list];
+        if (!box) return;
+        var order = act === 'up' ? ['up', 'down', 'remove'] : act === 'down' ? ['down', 'up', 'remove'] : ['remove'];
+        for (var n = 0; n < order.length; n++) {
+            var btn = box.querySelector('button[data-row-key="' + key + '"][data-act="' + order[n] + '"]');
+            if (btn && !btn.disabled) { btn.focus(); return; }
+        }
     }
 
     function moveRow(list, i, d) {
         var a = lists[list], j = i + d;
         if (j < 0 || j >= a.length) return;
-        var t = a[i]; a[i] = a[j]; a[j] = t;
+        var row = a[i], t = a[j]; a[j] = row; a[i] = t;
         renderList(list); dirty();
+        focusRowButton(list, rowKey(row), d < 0 ? 'up' : 'down');
+        setStatus(rowLabel(list, row, j) + ' moved to position ' + (j + 1) + ' of ' + a.length + '.');
     }
 
     function removeRow(list, i) {
         var removed = lists[list].splice(i, 1)[0];
+        var label = rowLabel(list, removed, i), cleared = [], ref = null;
         if (list === 'teams') {
-            var ref = teamRef(removed);
-            REF_ARR.forEach(function (l) { lists[l].forEach(function (r) { if (r.team_id === ref) r.team_id = null; }); renderList(l); });
+            ref = teamRef(removed);
+            REF_ARR.forEach(function (l) { lists[l].forEach(function (r) { if (r.team_id === ref) { r.team_id = null; cleared.push({ list: l, row: r }); } }); renderList(l); });
         }
         renderList(list); dirty();
+        undoBuf = { list: list, index: i, row: removed, label: label, ref: ref, cleared: cleared };
+        // Focus the row that moved up into this place, else the one before it, else the Add button.
+        var rows = lists[list], next = rows[i] || rows[i - 1];
+        if (next) focusRowButton(list, rowKey(next), 'remove');
+        else { var add = listBoxes[list] && listBoxes[list].querySelector('.bgl-add'); if (add) add.focus(); }
+        var msg = 'Removed ' + label + '.';
+        if (cleared.length) {
+            var counts = {}, total = 0;
+            cleared.forEach(function (c) { counts[c.list] = (counts[c.list] || 0) + 1; total++; });
+            var parts = Object.keys(counts).map(function (l) { return counts[l] + ' ' + (counts[l] === 1 ? ROW_NOUN[l] : ROW_NOUN[l] + 's'); });
+            msg += ' ' + parts.join(' and ') + ' no longer name' + (total === 1 ? 's' : '') + ' a team.';
+        }
+        setStatusUndo(msg, 'Undo', undoRemove);
+    }
+
+    // Put the last removed row back where it was, with the team links its removal cleared.
+    function undoRemove() {
+        var u = undoBuf;
+        if (!u) return;
+        var arr = lists[u.list];
+        if (arr.length >= cat.CHILD_LISTS[u.list].max) { setStatus('There is no room to put it back. Remove another row first.', true); return; }
+        undoBuf = null;
+        arr.splice(Math.min(u.index, arr.length), 0, u.row);
+        u.cleared.forEach(function (c) { c.row.team_id = u.ref; });
+        if (u.list === 'teams') REF_ARR.forEach(renderList);
+        renderList(u.list); dirty();
+        focusRowButton(u.list, rowKey(u.row), 'remove');
+        setStatus('Put back ' + u.label + '.');
     }
     var REF_ARR = Object.keys(REF_LISTS);
 
@@ -772,6 +917,11 @@
             lists[list].push(newRow(list));
             if (list === 'teams') REF_ARR.forEach(renderList);
             renderList(list); dirty();
+            // Land on the new row's first field, and say so.
+            var holder = box.querySelector('.bgl-rows-holder'), card = holder && holder.lastElementChild;
+            var first = card && card.querySelector('input,select,textarea');
+            if (first) first.focus();
+            setStatus('Added ' + rowTitle(list, lists[list][lists[list].length - 1], lists[list].length - 1) + '.');
         } }));
         listBoxes[list] = box;
         return box;
@@ -782,6 +932,7 @@
     function scheduleSummary() {
         clearTimeout(summaryTimer);
         summaryTimer = setTimeout(updateSummary, 150);
+        scheduleDraft();
     }
 
     function updateSummary() {
@@ -790,8 +941,109 @@
         Object.keys(core).forEach(function (k) { c[k] = core[k]; });
         c.total_min = t[0]; c.total_max = t[1];
         var line = C.summaryLine(c, lists.modes, lists.teams, lists.objectives, cat);
-        strip.textContent = line || 'The summary appears here as you fill in the form.';
+        updateHeading();
+        strip.textContent = line || '';
+        strip.hidden = !line;
         refreshVisibility();
+        var doc = buildDoc();
+        refreshSectionStatus(doc);
+        refreshChecklist(doc);
+    }
+
+    // ------------------------------------------------------- share checklist
+
+    // "Before you share": what the game still needs, contradictions that block a save, and the softer "worth a look" notes.
+    function buildChecklist() {
+        var det = mk('details', { class: 'bgl-checklist', id: 'bgl-checklist' });
+        checklistSummary = mk('summary', { class: 'bgl-checklist-summary' });
+        checklistBody = mk('div', { class: 'bgl-checklist-body' });
+        det.appendChild(checklistSummary);
+        det.appendChild(checklistBody);
+        strip.parentNode.insertBefore(det, strip.nextSibling);
+    }
+
+    function checklistGroup(title, items) {
+        if (!items.length) return null;
+        var ul = mk('ul', { class: 'bgl-checklist-list' });
+        items.forEach(function (it) {
+            var sec = C.sectionOfField(it.field), li = mk('li');
+            var text = (C.fieldLabel(it.field) ? C.fieldLabel(it.field) + ': ' : '') + it.message;
+            if (sec) {
+                li.appendChild(mk('a', { href: '#bgl-sec-' + sec, text: text, onclick: function (e) { e.preventDefault(); goToField(it.field, sec); } }));
+            } else {
+                li.textContent = text;
+            }
+            ul.appendChild(li);
+        });
+        return mk('div', { class: 'bgl-checklist-group' }, [mk('h3', { text: title }), ul]);
+    }
+
+    function goToField(path, sec) {
+        setSectionOpen(sec, true);
+        var t = findTarget(path), el = t && t.el;
+        var target = el && !el.closest('[hidden]') ? el : sectionEls[sec];
+        if (target && target.scrollIntoView) target.scrollIntoView({ block: 'center' });
+        var inp = el && el.querySelector ? el.querySelector('input,select,textarea') : null;
+        if (inp && !inp.closest('[hidden]')) inp.focus();
+    }
+
+    function refreshChecklist(doc) {
+        if (!checklistBody) return;
+        var probs = C.shareProblems(doc);
+        var errMap = C.consistencyErrors(doc.core, doc.modes);
+        var errs = Object.keys(errMap).map(function (k) { return { field: k, message: errMap[k] }; });
+        var warns = C.consistencyWarnings(doc, cat);
+        var bits = [];
+        if (probs.length) bits.push(probs.length + ' to add before sharing');
+        if (errs.length) bits.push(errs.length + ' to fix before saving');
+        if (warns.length) bits.push(warns.length + ' worth a look');
+        checklistSummary.textContent = bits.length ? 'Before you share: ' + bits.join(', ') : 'Before you share: nothing missing';
+        checklistBody.textContent = '';
+        [checklistGroup('To add before sharing', probs), checklistGroup('To fix before saving', errs), checklistGroup('Worth a look', warns)].forEach(function (g) {
+            if (g) checklistBody.appendChild(g);
+        });
+        if (!bits.length) checklistBody.appendChild(mk('p', { class: 'bgl-hint', text: 'Everything a shared game needs is filled in.' }));
+    }
+
+    // ------------------------------------------------------------- sections
+
+    function isSectionOpen(id) { var t = sectionEls[id] && sectionEls[id].querySelector('.bgl-sec-toggle'); return !!t && t.getAttribute('aria-expanded') === 'true'; }
+    function setSectionOpen(id, open) {
+        var s = sectionEls[id];
+        if (!s) return;
+        s.querySelector('.bgl-sec-toggle').setAttribute('aria-expanded', open ? 'true' : 'false');
+        s.querySelector('.bgl-sec-body').hidden = !open;
+        s.classList.toggle('is-open', open);
+        syncToggleAll();
+    }
+    function syncToggleAll() {
+        var b = document.getElementById('bgl-toggle-all');
+        if (!b) return;
+        var ids = Object.keys(sectionEls), all = ids.length > 0 && ids.every(isSectionOpen);
+        b.textContent = all ? 'Collapse all' : 'Expand all';
+        b.setAttribute('aria-pressed', all ? 'true' : 'false');
+    }
+    // How much of a section is filled in: shown on its heading and in the side list so a closed section still says what it holds.
+    function sectionCount(sec) {
+        var n = 0;
+        // A value counts once it differs from what the form starts with (a new game already carries catalogue defaults).
+        sec.fields.forEach(function (f) { if (hasValue(core[f]) && core[f] !== coreDefaults[f] && !(coreCtl[f] && coreCtl[f].wrap.hidden)) n++; });
+        sec.lists.forEach(function (l) { var a = lists[l]; if (Array.isArray(a)) n += a.length; });
+        return n;
+    }
+    function refreshSectionStatus(doc) {
+        var needed = C.sectionsNeeded(doc);
+        C.FORM_SECTIONS.forEach(function (sec) {
+            var n = sectionCount(sec), s = sectionEls[sec.id];
+            if (!s) return;
+            var st = s.querySelector('.bgl-sec-status');
+            var need = needed.indexOf(sec.id) >= 0;
+            st.textContent = need ? 'Needed to share' : (n ? n + ' filled in' : (sec.id === 'basics' ? '' : 'Optional'));
+            st.classList.toggle('is-needed', need);
+            st.classList.toggle('has-count', !need && n > 0);
+            var link = document.querySelector('.bgl-sections a[href="#bgl-sec-' + sec.id + '"] .bgl-nav-count');
+            if (link) { link.textContent = n ? String(n) : ''; link.hidden = !n; }
+        });
     }
 
     // ------------------------------------------------------------------ build
@@ -814,8 +1066,15 @@
         }
 
         C.FORM_SECTIONS.forEach(function (sec) {
-            var el = mk('section', { class: 'bgl-form-section', id: 'bgl-sec-' + sec.id }, [mk('h2', { text: sec.title })]);
-            sectionEls[sec.id] = el;
+            // Each section is a card whose heading opens and closes it; only Basics starts open, so the form is not one 10,000px scroll.
+            var bodyId = 'bgl-secbody-' + sec.id;
+            var status = mk('span', { class: 'bgl-sec-status' });
+            var toggle = mk('button', { type: 'button', class: 'bgl-sec-toggle', 'aria-expanded': 'false', 'aria-controls': bodyId, onclick: function () { setSectionOpen(sec.id, !isSectionOpen(sec.id)); } },
+                [mk('span', { class: 'bgl-sec-title', text: sec.title }), status, mk('i', { class: 'fas fa-chevron-down bgl-sec-chev', 'aria-hidden': 'true' })]);
+            var wrapEl = mk('section', { class: 'bgl-form-section', id: 'bgl-sec-' + sec.id }, [mk('h2', {}, [toggle])]);
+            var el = mk('div', { class: 'bgl-sec-body', id: bodyId, hidden: true });
+            wrapEl.appendChild(el);
+            sectionEls[sec.id] = wrapEl;
             sec.fields.forEach(function (name) {
                 buildCoreField(name).forEach(function (n) { el.appendChild(n); });
             });
@@ -828,7 +1087,7 @@
                     el.appendChild(mb);
                 } else if (l === 'purposes') {
                     var pb = mk('div', { class: 'bgl-field' }, [mk('span', { class: 'bgl-label', text: 'What it is good for' })]);
-                    var pc = mk('div', { class: 'bgl-checks' }); pb.appendChild(pc);
+                    var pc = mk('div', { class: 'bgl-checks' }); purposeBox = pc; pb.appendChild(pc);
                     el.appendChild(pb); renderPurposes(pc);
                 } else if (l === 'tags') {
                     var tb = mk('div', { class: 'bgl-field' }, [mk('span', { class: 'bgl-label', text: 'Tags' })]);
@@ -837,14 +1096,82 @@
                     el.appendChild(buildListSection(l));
                 }
             });
-            body.appendChild(el);
+            body.appendChild(wrapEl);
         });
+        setSectionOpen('basics', true);
+        buildChecklist();
         renderModes();
         Object.keys(cat.CHILD_LISTS).forEach(renderList);
         // Show the saved modes without re-applying defaults to a loaded game.
         refreshVisibility();
         updateSummary();
         state.dirty = false;
+    }
+
+    // ------------------------------------------------------------ drafts
+
+    // The form keeps a copy of its document on this device, so a stale save, an expired session or a tab the phone discarded loses nothing.
+    function writeDraft() {
+        var st = store();
+        if (st) C.draftWrite(st, state.id, JSON.stringify(buildDoc()), Date.now());
+    }
+    function scheduleDraft() {
+        clearTimeout(draftTimer);
+        draftTimer = setTimeout(function () { if (state.dirty && !state.saving) writeDraft(); }, 1200);
+    }
+    function clearDrafts() {
+        clearTimeout(draftTimer);
+        var st = store();
+        if (!st) return;
+        C.draftClear(st, null);
+        C.draftClear(st, state.id);
+    }
+
+    // Load a saved document back into the form (the lists, then every control).
+    function applyDoc(doc) {
+        doc = doc || {};
+        var c = doc.core || {};
+        Object.keys(cat.CORE_FIELDS).forEach(function (k) { if (Object.prototype.hasOwnProperty.call(c, k)) setCore(k, c[k]); });
+        lists.modes = (doc.modes || []).map(function (m) { return { mode: m.mode, fit: m.fit, rule_note: m.rule_note || '', respawn_seconds: m.respawn_seconds == null ? null : m.respawn_seconds }; });
+        lists.purposes = (doc.purposes || []).slice();
+        lists.tags = (doc.tags || []).slice();
+        Object.keys(cat.CHILD_LISTS).forEach(function (l) {
+            lists[l] = (doc[l] || []).map(function (r) {
+                var o = {};
+                Object.keys(r).forEach(function (k) { o[k] = r[k]; });
+                if (!o.params || Array.isArray(o.params)) o.params = {};
+                return o;
+            });
+        });
+        renderModes();
+        if (purposeBox) renderPurposes(purposeBox);
+        if (tagBox) renderTags(tagBox);
+        Object.keys(cat.CHILD_LISTS).forEach(renderList);
+        refreshVisibility();
+        updateSummary();
+        dirty();
+    }
+
+    function offerDraft() {
+        var st = store();
+        if (!st) return;
+        var draft = C.draftRead(st, state.id);
+        var offered = C.draftOffer(draft, JSON.stringify(buildDoc()));
+        if (!offered) { if (draft) C.draftClear(st, state.id); return; }
+        var when = offered.t ? new Date(offered.t).toLocaleString() : 'an earlier visit';
+        var banner = mk('div', { class: 'bgl-draft-banner', id: 'bgl-draft-banner', role: 'status' }, [
+            mk('span', { text: 'You have unsaved changes from ' + when + '. ' }),
+            mk('button', { type: 'button', class: 'bgl-btn bgl-btn-primary', text: 'Restore them', onclick: function () {
+                var doc = null;
+                try { doc = JSON.parse(offered.doc); } catch (e) { doc = null; }
+                if (!doc) { setStatus('That draft could not be read.', true); C.draftClear(st, state.id); banner.remove(); return; }
+                applyDoc(doc);
+                banner.remove();
+                setStatus('Your unsaved changes are back. Save to keep them.');
+            } }),
+            mk('button', { type: 'button', class: 'bgl-btn', text: 'Discard', onclick: function () { C.draftClear(st, state.id); banner.remove(); } })
+        ]);
+        strip.parentNode.insertBefore(banner, strip);
     }
 
     // ----------------------------------------------------------------- saving
@@ -923,6 +1250,8 @@
             if (!placeError(t, errors[path])) unplaced.push(errors[path]);
             if (!first) first = t.el;
         });
+        Object.keys(errors).forEach(function (path) { var sid = C.sectionOfField(path); if (sid) setSectionOpen(sid, true); });
+        document.querySelectorAll('.bgl-field-error').forEach(function (w) { var s = w.closest('.bgl-form-section'); if (s) setSectionOpen(s.id.replace('bgl-sec-', ''), true); });
         if (first) {
             var sec = first.closest('.bgl-form-section');
             if (sec) sec.scrollIntoView({ block: 'start' });
@@ -949,7 +1278,16 @@
         });
     }
 
-    function save() {
+    // Once the game exists: offer to share it, and let the way out lead back to it.
+    function syncSaveLinks() {
+        if (state.id == null) return;
+        var share = document.getElementById('bgl-view-share'), cancel = document.getElementById('bgl-cancel');
+        var href = cfg.uir + 'BattleGame/game/' + state.id;
+        if (share) { share.href = href + '#bgl-share'; share.hidden = false; }
+        if (cancel) { cancel.href = href; cancel.textContent = 'Close'; }
+    }
+
+    function save(retried) {
         if (state.saving) return;
         state.saving = true; saveBtn.disabled = true;
         setStatus('Saving...');
@@ -965,11 +1303,14 @@
                 clearErrors();
                 if (isNew) { state.id = r.id; }
                 state.rev = r.rev;
+                syncSaveLinks();
+                undoBuf = null;          // a removed row's id may be gone from the server now: Undo would post a row it no longer has
                 adoptIds(r.ids);
-                try { document.dispatchEvent(new CustomEvent('bgl:saved', { detail: r })); } catch (e) { /* old browsers: the layout notes just do not appear */ }
+                try { document.dispatchEvent(new CustomEvent('bgl:saved', { detail: r })); } catch (e) { /* old browsers: the map notes just do not appear */ }
                 Object.keys(cat.CHILD_LISTS).forEach(renderList);
                 // Edits made while the request was in flight were not sent: stay dirty for them.
                 state.dirty = !edits.settled(seq);
+                clearDrafts();
                 setStatus(state.dirty ? 'Saved (you have newer changes)' : 'Saved');
                 if (isNew && window.history && history.replaceState) history.replaceState(null, '', cfg.uir + 'BattleGame/edit/' + state.id);
                 if (isNew) syncWithServer(seq);
@@ -977,17 +1318,33 @@
             }
             if (outcome === 'stale') {
                 setStatus('');
-                reloadAfter({ title: 'Changed elsewhere', body: r.error || 'This game was changed somewhere else.' });
+                writeDraft();
+                staleDialog(r.error || 'This game was changed somewhere else.');
                 return;
             }
             if (outcome === 'csrf') {
+                // A signed-in user's refusal carries a fresh token: use it and send the save once more.
+                var token = C.csrfToken(r);
+                if (token && !retried) { cfg.csrf = token; save(true); return; }
                 setStatus('');
-                reloadAfter({ title: 'Session expired', body: r.error || 'Your session expired. Reload the page and try again.' });
+                writeDraft();
+                reloadAfter({ title: 'Session expired', body: 'Your session expired. Your changes are kept on this device as a draft. Reload the page, sign in again if asked, then choose Restore.' });
                 return;
             }
             if (outcome === 'errors') { showErrors(r.errors); return; }
             setStatus(r.error || 'Could not save.', true);
         });
+    }
+
+    // Someone saved the game since this form loaded: reload and offer this form's edits back as a draft, or stay and keep working.
+    function staleDialog(body) {
+        function go() { state.dirty = false; location.reload(); }
+        if (!window.orkConfirm) { go(); return; }
+        window.orkConfirm({
+            title: 'Changed elsewhere',
+            body: body + ' Your edits are kept on this device; after the reload you can restore them.',
+            confirmLabel: 'Reload and keep my changes as a draft', cancelLabel: 'Cancel'
+        }).then(function (ok) { if (ok) go(); });
     }
 
     function reloadAfter(opts) {
@@ -1011,19 +1368,58 @@
         });
     }
 
-    saveBtn.addEventListener('click', save);
+    saveBtn.addEventListener('click', function () { save(false); });
+    syncSaveLinks();
     window.addEventListener('beforeunload', function (e) {
         if (state.dirty && !state.saving) { e.preventDefault(); e.returnValue = ''; }
     });
+    // A phone may discard a background tab without a beforeunload: keep the draft current whenever the page is hidden.
+    window.addEventListener('pagehide', function () { if (state.dirty) writeDraft(); });
+    document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden' && state.dirty) writeDraft(); });
     document.getElementById('bgl-form').addEventListener('submit', function (e) { e.preventDefault(); });
 
     // Highlight the section being read in the side list.
     var navLinks = document.querySelectorAll('.bgl-sections a');
+    // The side list marks the section being read (scrolled into view) or worked in (a field inside it has focus).
+    var lastFocusAt = 0;
+    function markActive(secId) {
+        navLinks.forEach(function (a) {
+            var on = a.getAttribute('href') === '#' + secId;
+            a.classList.toggle('bgl-active', on);
+            if (on) a.setAttribute('aria-current', 'location'); else a.removeAttribute('aria-current');
+        });
+    }
+    document.getElementById('bgl-form').addEventListener('focusin', function (e) {
+        var s = e.target.closest && e.target.closest('.bgl-form-section');
+        if (s) { lastFocusAt = Date.now(); markActive(s.id); }
+    });
+    navLinks.forEach(function (a) {
+        a.appendChild(mk('span', { class: 'bgl-nav-count', hidden: true }));
+        // Opening a section from the side list: it must be open before the browser scrolls to it.
+        a.addEventListener('click', function () { setSectionOpen((a.getAttribute('href') || '').replace('#bgl-sec-', ''), true); });
+    });
+    var toggleAll = document.getElementById('bgl-toggle-all');
+    if (toggleAll) toggleAll.addEventListener('click', function () {
+        var open = toggleAll.getAttribute('aria-pressed') !== 'true';
+        Object.keys(sectionEls).forEach(function (id) { setSectionOpen(id, open); });
+    });
+    // A link to #bgl-sec-<id> (the share panel's "what is missing", Adopt and adjust) opens that section, which starts closed.
+    function showSectionFromHash() {
+        var id = C.sectionFromHash(location.hash);
+        if (!id || !sectionEls[id]) return;
+        setSectionOpen(id, true);
+        sectionEls[id].scrollIntoView({ block: 'start' });
+    }
+    window.addEventListener('hashchange', showSectionFromHash);
+    function afterBuild() { showSectionFromHash(); offerDraft(); }
+
     if ('IntersectionObserver' in window) {
         var io = new IntersectionObserver(function (entries) {
             entries.forEach(function (en) {
                 if (!en.isIntersecting) return;
-                navLinks.forEach(function (a) { a.classList.toggle('bgl-active', a.getAttribute('href') === '#' + en.target.id); });
+                // Focusing a field scrolls its section into view; that scroll must not hand the marker to a neighbour.
+                if (Date.now() - lastFocusAt < 800) return;
+                markActive(en.target.id);
             });
         }, { rootMargin: '-20% 0px -70% 0px' });
         buildForm();
@@ -1033,4 +1429,5 @@
         buildForm();
         renderOwner();
     }
+    afterBuild();
 })();

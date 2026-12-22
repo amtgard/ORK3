@@ -21,7 +21,7 @@ class BattleGameLayout
     private ?BattleGame $game = null;
     private ?BattleGameField $field = null;
 
-    private const NOT_FOUND = 'Layout not found.';
+    private const NOT_FOUND = 'Map not found.';
 
     public function __construct()
     {
@@ -65,6 +65,7 @@ class BattleGameLayout
             return $this->fail('Game not found.');
         }
         $out = [];
+        $editor = BattleGame::canEdit($g, $viewer);   // acknowledgements name the player who ticked them: editors only
         foreach ($this->fetchAll('SELECT * FROM ' . DB_PREFIX . 'battlegame_layout WHERE battlegame_id = ' . (int) $gameId . ' ORDER BY sort, layout_id') as $r) {
             $doc = json_decode((string) $r['doc'], true);
             if (!is_array($doc)) {
@@ -79,13 +80,21 @@ class BattleGameLayout
                 $fr  = $this->field()->getRow($fid);
                 $can = $fr !== null && BattleGameField::canViewField($fr, $viewer, $this->field()->administers($viewer, $fr)) && $fr['status'] === 'active';
                 $bdoc = $vr === null ? null : json_decode((string) $vr['doc'], true);
-                if (!$can && is_array($bdoc)) {
+                // A removed field, or one on hold that the viewer cannot release, is never drawn: the layout shows on a blank grid
+                // (review gatekeeper-01). An owner-deleted field still shows its drawing without notes.
+                $withheld = $fr !== null && ($fr['status'] === 'removed' || ($fr['hold_by'] !== null && !BattleGame::mayReadHeld($fr, $viewer)));
+                if ($withheld) {
+                    $bdoc = null;
+                } elseif (!$can && is_array($bdoc)) {
                     $bdoc = self::withoutNotes($bdoc);   // notes are never drawn; the drawn names and labels stay (phase 7 review M7)
                 }
                 $base = [
                     'field_id' => $fid, 'version' => $ver, 'doc' => $bdoc,
                     'grid' => ['w' => (int) $r['grid_w'], 'h' => (int) $r['grid_h']], 'can_view' => $can,
                 ];
+                if ($withheld) {
+                    $base['withheld'] = true;
+                }
                 if ($can) {
                     $base['name'] = (string) $fr['name'];
                     $base['current_version'] = (int) $fr['current_version'];
@@ -101,11 +110,45 @@ class BattleGameLayout
                 'id' => (int) $r['layout_id'], 'name' => (string) $r['name'], 'kind' => (string) $r['kind'], 'sort' => (int) $r['sort'],
                 'variant_id' => $r['variant_id'] === null ? null : (int) $r['variant_id'], 'doc' => $doc, 'rev' => (int) $r['rev'],
                 'needs_review' => (int) $r['needs_review'] === 1, 'site_rules' => $r['site_rules'] === '' ? [] : explode(',', (string) $r['site_rules']),
-                'acks' => $this->acksOf($r), 'element_count' => (int) $r['element_count'], 'base' => $base, 'base_newer' => $newer,
+                'acks' => $editor ? $this->acksOf($r) : [], 'element_count' => (int) $r['element_count'], 'base' => $base, 'base_newer' => $newer,
                 'dismissed' => $r['dismissed_version'] === null ? null : (int) $r['dismissed_version'],
             ];
         }
         return $this->ok(['Layouts' => $out]);
+    }
+
+    /**
+     * What the fit page's checks read about a game, from the page payload that BattleGame::get() returns (so the controller
+     * assembles nothing): the game's switches, props, totals, the anchored-prop flag, and the ids of its teams and objectives.
+     *
+     * @param array $game the 'Game' payload of BattleGame::get()
+     */
+    public static function fitContext(array $game): array
+    {
+        $core  = (array) ($game['core'] ?? []);
+        $props = array_map(static fn ($pr) => ['kind' => (string) $pr['kind'], 'required' => (int) ($pr['required'] ?? 0), 'anchored' => (int) ($pr['anchored'] ?? 0)], $game['props'] ?? []);
+        if (!isset($core['anchored_props'])) {
+            $core['anchored_props'] = BattleGameCatalog::deriveAnchored($game['props'] ?? []);
+        }
+        $min   = $game['totals']['min'] ?? null;
+        $max   = $game['totals']['max'] ?? null;
+        if (method_exists('BattleGameFit', 'gameFrom')) {
+            $fit = BattleGameFit::gameFrom($core + ['total_min' => $min, 'total_max' => $max], $props);
+        } else {
+            $fit = ['props' => $props, 'total_min' => $min, 'total_max' => $max, 'anchored_props' => BattleGameCatalog::deriveAnchored($game['props'] ?? [])];
+            foreach (['projectiles', 'spell_balls', 'siege', 'running_heavy', 'intensity', 'field_w_ft', 'field_h_ft', 'battle_category'] as $k) {
+                $fit[$k] = $core[$k] ?? null;
+            }
+        }
+        $fit['players_max'] = $max;
+        $fit['teams'] = array_map(static fn ($t) => ['id' => $t['id'], 'side' => isset($t['side']) ? (string) $t['side'] : null], array_values($game['teams'] ?? []));
+        $fit['objective_ids'] = array_map(static fn ($o) => $o['id'], array_values($game['objectives'] ?? []));
+        $fit['objective_types'] = [];
+        foreach ($game['objectives'] ?? [] as $o) {
+            $fit['objective_types'][(int) $o['id']] = (string) ($o['type'] ?? '');
+        }
+        $fit['team_structure'] = $core['team_structure'] ?? null;
+        return $fit;
     }
 
     /** A field drawing without the free-text notes of its no-go zones and elements (the drawn names and labels stay). */
@@ -191,19 +234,19 @@ class BattleGameLayout
         }
         $name = $this->cleanName($name);
         if ($name === '') {
-            return $this->fail('Give the layout a name.') + ['Errors' => ['name' => 'Required.']];
+            return $this->fail('Give the map a name.') + ['Errors' => ['name' => 'Required.']];
         }
         if (mb_strlen($name) > (int) BattleGameCatalog::LIMITS['layout_name']) {
             return $this->fail('Use at most ' . (int) BattleGameCatalog::LIMITS['layout_name'] . ' characters for the name.') + ['Errors' => ['name' => 'Too long.']];
         }
         if (!in_array($kind, ['site', 'generic'], true)) {
-            return $this->fail('Unknown layout kind.');
+            return $this->fail('Unknown map kind.');
         }
         if (($bad = $this->profanityRefusal($g, ['name' => $name], null)) !== null) {
             return $bad;
         }
         if ($kind === 'generic' && $baseFieldId !== null) {
-            return $this->fail('A generic layout has no field base.');
+            return $this->fail('A map with no field can\'t be drawn on one.');
         }
         $baseDoc = null;
         $version = null;
@@ -229,11 +272,14 @@ class BattleGameLayout
             }
         }
         if (!$this->exec('START TRANSACTION')) {
-            return $this->fail('Could not create the layout.');
+            return $this->fail('Could not create the map.');
         }
         $locked = $this->lockGame($gameId, $uid);
         if ($locked === null) {
             return $this->abortWith($this->fail('Game not found.'));
+        }
+        if (self::gameShared($locked) && ($bad = $this->fieldNameRefusal($name, $baseFieldId)) !== null) {
+            return $this->abortWith($bad);
         }
         if ($baseFieldId !== null) {
             // Pin under a share lock of the version row (review M1), and take the grid from the locked read.
@@ -246,10 +292,10 @@ class BattleGameLayout
         }
         $count = (int) ($this->fetchRow('SELECT COUNT(*) AS n FROM ' . DB_PREFIX . 'battlegame_layout WHERE battlegame_id = ' . (int) $gameId)['n'] ?? 0);
         if ($count >= (int) BattleGameCatalog::LIMITS['layouts_per_game']) {
-            return $this->abortWith($this->fail('A game can have at most ' . (int) BattleGameCatalog::LIMITS['layouts_per_game'] . ' layouts.'));
+            return $this->abortWith($this->fail('A game can have up to ' . (int) BattleGameCatalog::LIMITS['layouts_per_game'] . ' maps.'));
         }
         if ($kind === 'generic' && $this->fetchRow('SELECT 1 AS x FROM ' . DB_PREFIX . 'battlegame_layout WHERE battlegame_id = ' . (int) $gameId . ' AND kind = \'generic\'') !== null) {
-            return $this->abortWith($this->fail('This game already has a generic layout.'));
+            return $this->abortWith($this->fail('This game already has a map with no field.'));
         }
         if ($variantId !== null && $this->fetchRow('SELECT 1 AS x FROM ' . DB_PREFIX . 'battlegame_variant WHERE variant_id = ' . (int) $variantId . ' AND battlegame_id = ' . (int) $gameId) === null) {
             return $this->abortWith($this->fail('Unknown variant.'));
@@ -261,18 +307,22 @@ class BattleGameLayout
             'layers' => [['id' => 'zones', 'elements' => []], ['id' => 'structures', 'elements' => []], ['id' => 'markers', 'elements' => []]],
             'labels' => [], 'annotations' => [],
         ];
+        $docJson = $this->encode($doc);
+        if ($docJson === null) {
+            return $this->abort('Could not create the map.');
+        }
         $now = self::nowSql();
         if (!$this->exec(
             'INSERT INTO ' . DB_PREFIX . 'battlegame_layout (battlegame_id, sort, name, kind, variant_id, base_field_id, base_version, grid_w, grid_h, doc, doc_schema, element_count, needs_review, site_rules, acks, rev, created_at, updated_at) VALUES ('
             . (int) $gameId . ', ' . (int) $count . ', \'' . $this->esc($name) . '\', \'' . $kind . '\', ' . ($variantId === null ? 'NULL' : (int) $variantId) . ', '
             . ($baseFieldId === null ? 'NULL' : (int) $baseFieldId) . ', ' . ($version === null ? 'NULL' : (int) $version) . ', ' . (int) $w . ', ' . (int) $h . ', \''
-            . $this->esc(json_encode($doc, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)) . '\', 1, 0, 0, \'' . $this->esc(BattleGameFit::layoutSiteRules($rules)) . '\', \'[]\', 1, ' . $now . ', ' . $now . ')'
+            . $this->esc($docJson) . '\', 1, 0, 0, \'' . $this->esc(BattleGameFit::layoutSiteRules($rules)) . '\', \'[]\', 1, ' . $now . ', ' . $now . ')'
         )) {
-            return $this->abort('Could not create the layout.');
+            return $this->abort('Could not create the map.');
         }
         $id = $this->lastInsertId();
         if ($id <= 0 || !$this->recountLayouts($gameId) || !$this->recomputeRollUp($gameId) || !$this->exec('COMMIT')) {
-            return $this->abort('Could not create the layout.');
+            return $this->abort('Could not create the map.');
         }
         $conflicts = [];
         if ($baseFieldId !== null) {
@@ -365,7 +415,7 @@ class BattleGameLayout
             }
             $count = (int) ($this->fetchRow('SELECT COUNT(*) AS n FROM ' . DB_PREFIX . 'battlegame_layout WHERE battlegame_id = ' . (int) $gameId)['n'] ?? 0);
             if ($count >= (int) BattleGameCatalog::LIMITS['layouts_per_game']) {
-                return $this->abortWith($this->fail('This game already has ' . (int) BattleGameCatalog::LIMITS['layouts_per_game'] . ' layouts.'));
+                return $this->abortWith($this->fail('A game can have up to ' . (int) BattleGameCatalog::LIMITS['layouts_per_game'] . ' maps.'));
             }
             $targetId = $gameId;
             $ctx      = $this->gameContext($targetId);
@@ -399,7 +449,7 @@ class BattleGameLayout
         $bad = [];
         foreach ($doc['layers'] as $layer) {
             foreach ($layer['elements'] as $el) {
-                if (BattleGameMap::containmentProblem($el['shape'], $layer['id'], (int) $roles['w'], (int) $roles['h'], $roles['playable'], $roles['nogo']) !== null) {
+                if (BattleGameMap::containmentProblem($el['shape'], $layer['id'], (int) $roles['w'], (int) $roles['h'], $roles['playable'], $roles['nogo'], (string) ($el['type'] ?? '')) !== null) {
                     $bad[] = (string) $el['id'];
                 }
             }
@@ -410,9 +460,16 @@ class BattleGameLayout
         }
         // The layout's name shows to everyone who can see the game, and the game may be shared later: a private field's name (often a street
         // or a backyard) never goes into it. The owner can rename the layout.
-        $name = $fr['visibility'] === 'private' ? 'At my field' : mb_substr($this->cleanName((string) $fr['name']), 0, (int) BattleGameCatalog::LIMITS['layout_name']);
+        // Only a public field's name may travel with a game that has a wider audience (review gatekeeper-04).
+        if ($fr['visibility'] === 'public') {
+            $name = mb_substr($this->cleanName((string) $fr['name']), 0, (int) BattleGameCatalog::LIMITS['layout_name']);
+        } elseif ($fr['owner_type'] === 'park' && ($parkName = $this->game()->parkName((int) $fr['owner_id'])) !== null) {
+            $name = mb_substr($this->cleanName('At ' . $parkName), 0, (int) BattleGameCatalog::LIMITS['layout_name']);
+        } else {
+            $name = 'At my field';
+        }
         if ($name === '') {
-            $name = 'Layout';
+            $name = 'Map';
         }
         $made = $this->createWithDoc($targetId, $uid, $tg ?? [], $name, $fieldId, $ver, $base, $doc, $ctx, $count, $ackKeys, $dropped !== [] || $refsDropped > 0);
         if ((int) $made['Status'] !== 0) {
@@ -432,7 +489,7 @@ class BattleGameLayout
         }
         $gone = array_flip(array_map('strval', $ids));
         foreach ($doc['layers'] as $li => $layer) {
-            $doc['layers'][$li]['elements'] = array_values(array_filter($layer['elements'], static fn($e) => !isset($gone[(string) $e['id']])));
+            $doc['layers'][$li]['elements'] = array_values(array_filter($layer['elements'], static fn ($e) => !isset($gone[(string) $e['id']])));
         }
         $labels = [];
         foreach ($doc['labels'] as $lab) {
@@ -456,13 +513,13 @@ class BattleGameLayout
     private function createWithDoc(int $gameId, int $uid, array $gameRow, string $name, int $fieldId, int $version, array $base, array $doc, array $ctx, int $count, array $ackKeys, bool $review): array
     {
         if ($count >= (int) BattleGameCatalog::LIMITS['layouts_per_game']) {
-            return $this->fail('A game can have at most ' . (int) BattleGameCatalog::LIMITS['layouts_per_game'] . ' layouts.');
+            return $this->fail('A game can have up to ' . (int) BattleGameCatalog::LIMITS['layouts_per_game'] . ' maps.');
         }
         [$clean, $errors, , $summary] = BattleGameMap::validateLayout($doc, $base, $ctx['refs']);
         if ($errors) {
             return $this->docRefusal($errors);
         }
-        if (($bad = $this->profanityRefusal($gameRow, ['name' => $name], $clean)) !== null) {
+        if (($bad = $this->profanityRefusal($gameRow, ['name' => $name], $clean, $base)) !== null) {
             return $bad;
         }
         $rules     = $this->rulesOf($fieldId);
@@ -480,18 +537,23 @@ class BattleGameLayout
         if (BattleGameFit::unackedConflicts($conflicts, $acks) !== []) {
             $review = true;
         }
+        $docJson  = $this->encode($clean);
+        $acksJson = $this->encode($acks, false);
+        if ($docJson === null || $acksJson === null) {
+            return $this->fail('Could not save the map.');
+        }
         $now = self::nowSql();
         if (!$this->exec(
             'INSERT INTO ' . DB_PREFIX . 'battlegame_layout (battlegame_id, sort, name, kind, variant_id, base_field_id, base_version, grid_w, grid_h, doc, doc_schema, element_count, needs_review, site_rules, acks, rev, created_at, updated_at) VALUES ('
             . (int) $gameId . ', ' . (int) $count . ', \'' . $this->esc($name) . '\', \'site\', NULL, ' . (int) $fieldId . ', ' . (int) $version . ', ' . (int) $clean['grid']['w'] . ', ' . (int) $clean['grid']['h'] . ', \''
-            . $this->esc(json_encode($clean, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)) . '\', 1, ' . (int) $summary['element_count'] . ', ' . ($review ? 1 : 0) . ', \''
-            . $this->esc(BattleGameFit::layoutSiteRules($rules)) . '\', \'' . $this->esc(json_encode($acks)) . '\', 1, ' . $now . ', ' . $now . ')'
+            . $this->esc($docJson) . '\', 1, ' . (int) $summary['element_count'] . ', ' . ($review ? 1 : 0) . ', \''
+            . $this->esc(BattleGameFit::layoutSiteRules($rules)) . '\', \'' . $this->esc($acksJson) . '\', 1, ' . $now . ', ' . $now . ')'
         )) {
-            return $this->fail('Could not create the layout.');
+            return $this->fail('Could not create the map.');
         }
         $id = $this->lastInsertId();
         if ($id <= 0 || !$this->recountLayouts($gameId) || !$this->recomputeRollUp($gameId)) {
-            return $this->fail('Could not create the layout.');
+            return $this->fail('Could not create the map.');
         }
         return $this->ok(['Id' => $id, 'Conflicts' => $conflicts]);
     }
@@ -523,7 +585,7 @@ class BattleGameLayout
         }
         if ($toVersion !== null) {
             if ($row['base_field_id'] === null) {
-                return $this->fail('This layout has no field base.');
+                return $this->fail('This map has no field.');
             }
             $fr = $this->field()->getRow((int) $row['base_field_id']);
             if ($fr === null || $fr['status'] !== 'active' || !BattleGameField::canViewField($fr, $viewer, $this->field()->administers($viewer, $fr))) {
@@ -534,7 +596,7 @@ class BattleGameLayout
                 return $this->fail('That version of the field does not exist.');
             }
             if ((int) $newBase['grid']['w'] !== (int) $row['grid_w'] || (int) $newBase['grid']['h'] !== (int) $row['grid_h']) {
-                return $this->fail('That version has a different grid. Draw this layout again on it.') + ['Errors' => ['grid_mismatch grid']];
+                return $this->fail('That version has a different grid. Draw this map again on it.') + ['Errors' => ['grid_mismatch grid']];
             }
         }
         $d = BattleGameMap::decode($rawDoc);
@@ -542,7 +604,7 @@ class BattleGameLayout
             return $this->docRefusal($d['errors']);
         }
         if (!$this->exec('START TRANSACTION')) {
-            return $this->fail('Could not save the layout.');
+            return $this->fail('Could not save the map.');
         }
         $lockedGame = $this->lockGame((int) $row['battlegame_id'], $uid);
         if ($lockedGame === null) {
@@ -553,7 +615,7 @@ class BattleGameLayout
             return $this->abortWith($this->fail(self::NOT_FOUND));
         }
         if ((int) $locked['rev'] !== $loadedRev) {
-            return $this->abortWith($this->fail('This layout was changed elsewhere. Reload to see it.') + ['Stale' => true]);
+            return $this->abortWith($this->fail('This map was changed elsewhere. Reload to see it.') + ['Stale' => true]);
         }
         $ctx    = $this->gameContext((int) $locked['battlegame_id']);
         $baseId = $locked['base_field_id'] === null ? null : (int) $locked['base_field_id'];
@@ -563,20 +625,20 @@ class BattleGameLayout
             $baseDoc = $this->versionDoc($baseId, $ver, true);   // share-locked until commit (review M1)
             $posted  = $d['doc']['base'] ?? null;
             if ($baseDoc === null || !is_array($posted) || (int) ($posted['field_id'] ?? 0) !== $baseId || (int) ($posted['version'] ?? 0) !== $ver) {
-                return $this->abortWith($this->fail('The field base of a layout cannot be changed here.') + ['Errors' => ['bad_base base']]);
+                return $this->abortWith($this->fail('The field of a map cannot be changed here.') + ['Errors' => ['bad_base base']]);
             }
         } elseif (($d['doc']['base'] ?? null) !== null) {
-            return $this->abortWith($this->fail('The field base of a layout cannot be changed here.') + ['Errors' => ['bad_base base']]);
+            return $this->abortWith($this->fail('The field of a map cannot be changed here.') + ['Errors' => ['bad_base base']]);
         }
         [$clean, $errors, , $summary] = BattleGameMap::validateLayout($d['doc'], $baseDoc, $ctx['refs']);
         if ($errors) {
             return $this->abortWith($this->docRefusal($errors));
         }
-        if (($bad = $this->profanityRefusal($lockedGame, ['name' => (string) $locked['name']], $clean)) !== null) {
+        if (($bad = $this->profanityRefusal($lockedGame, ['name' => (string) $locked['name']], $clean, $baseDoc)) !== null) {
             return $this->abortWith($bad);
         }
         if ((int) $clean['grid']['w'] !== (int) $locked['grid_w'] || (int) $clean['grid']['h'] !== (int) $locked['grid_h']) {
-            return $this->abortWith($this->fail('The grid of a layout cannot be changed.') + ['Errors' => ['grid_mismatch grid']]);
+            return $this->abortWith($this->fail('The grid of a map cannot be changed.') + ['Errors' => ['grid_mismatch grid']]);
         }
         $rules = $baseId === null ? [] : $this->rulesOf($baseId);
         $acks  = BattleGameFit::validAcks($this->acksOf($locked), $rules);
@@ -588,33 +650,38 @@ class BattleGameLayout
             $unacked   = BattleGameFit::unackedConflicts($conflicts, $acks);
         }
         if ($unacked) {
-            return $this->abortWith($this->fail('This layout conflicts with the site rules. Change the game or tick "I have permission".') + ['Conflicts' => $conflicts]);
+            return $this->abortWith($this->fail('This map conflicts with the site rules. Change the game or tick "I have permission".') + ['Conflicts' => $conflicts]);
         }
         $roles    = BattleGameMap::layoutRoles($clean, $baseDoc);
-        $warnings = BattleGameMap::layoutWarnings($clean, $roles, $ctx['game']);
+        $warnings = BattleGameMap::layoutWarnings($clean, $roles, $ctx['game'], $baseDoc);
         $review   = 0;
         foreach ($warnings as $wn) {
             if ($wn['code'] === 'marker_unassigned') {
                 $review = 1;
             }
         }
+        $docJson  = $this->encode($clean);
+        $acksJson = $this->encode($acks, false);
+        if ($docJson === null || $acksJson === null) {
+            return $this->abort('Could not save the map.');
+        }
         if (!$this->exec(
-            'UPDATE ' . DB_PREFIX . 'battlegame_layout SET doc = \'' . $this->esc(json_encode($clean, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)) . '\', element_count = ' . (int) $summary['element_count']
-            . ', needs_review = ' . $review . ', rev = rev + 1, site_rules = \'' . $this->esc(BattleGameFit::layoutSiteRules($rules)) . '\', acks = \'' . $this->esc(json_encode($acks)) . '\''
+            'UPDATE ' . DB_PREFIX . 'battlegame_layout SET doc = \'' . $this->esc($docJson) . '\', element_count = ' . (int) $summary['element_count']
+            . ', needs_review = ' . $review . ', rev = rev + 1, site_rules = \'' . $this->esc(BattleGameFit::layoutSiteRules($rules)) . '\', acks = \'' . $this->esc($acksJson) . '\''
             . ($toVersion !== null ? ', base_version = ' . (int) $toVersion . ', dismissed_version = NULL' : '')
             . ', updated_at = ' . self::nowSql() . ' WHERE layout_id = ' . (int) $layoutId
         )) {
-            return $this->abort('Could not save the layout.');
+            return $this->abort('Could not save the map.');
         }
         // Only a rebase can change the base's rules (the roll-up reads the field's rules, which a plain save leaves as they were),
         // so only a rebase rebuilds the roll-up here. If a save ever changes the base, rebuild it for that case too (review N4).
         if ($toVersion !== null && !$this->recomputeRollUp((int) $locked['battlegame_id'])) {
-            return $this->abort('Could not save the layout.');
+            return $this->abort('Could not save the map.');
         }
         if (!$this->exec('COMMIT')) {
-            return $this->abort('Could not save the layout.');
+            return $this->abort('Could not save the map.');
         }
-        return $this->ok(['Rev' => (int) $locked['rev'] + 1, 'Warnings' => array_map(static fn($e) => trim($e['code'] . ' ' . $e['path']), $warnings), 'Conflicts' => $conflicts]);
+        return $this->ok(['Rev' => (int) $locked['rev'] + 1, 'Warnings' => array_map(static fn ($e) => trim($e['code'] . ' ' . $e['path']), $warnings), 'Conflicts' => $conflicts]);
     }
 
     /** What a rebase would report, writing nothing: Errors, Warnings, Conflicts. */
@@ -628,7 +695,7 @@ class BattleGameLayout
             return $refused;
         }
         if ($row['base_field_id'] === null) {
-            return $this->fail('This layout has no field base.');
+            return $this->fail('This map has no field.');
         }
         $fid = (int) $row['base_field_id'];
         $fr  = $this->field()->getRow($fid);
@@ -648,8 +715,8 @@ class BattleGameLayout
         [$clean, $errors] = BattleGameMap::validateLayout($doc, $newBase, $ctx['refs']);
         $rules = $this->rulesOf($fid);
         $conflicts = BattleGameFit::siteConflicts($ctx['fit'], $rules, $this->siteOf($fid, $newBase));   // the field is viewable here (checked above)
-        $warnings = $clean === null ? [] : BattleGameMap::layoutWarnings($clean, BattleGameMap::layoutRoles($clean, $newBase), $ctx['game']);
-        $fmt = static fn(array $l) => array_map(static fn($e) => trim($e['code'] . ' ' . $e['path']), $l);
+        $warnings = $clean === null ? [] : BattleGameMap::layoutWarnings($clean, BattleGameMap::layoutRoles($clean, $newBase), $ctx['game'], $newBase);
+        $fmt = static fn (array $l) => array_map(static fn ($e) => trim($e['code'] . ' ' . $e['path']), $l);
         return $this->ok(['Errors' => $fmt($errors), 'Warnings' => $fmt($warnings), 'Conflicts' => $conflicts, 'NewBase' => $newBase]);
     }
 
@@ -691,7 +758,7 @@ class BattleGameLayout
             return $refused;
         }
         if ($row['base_field_id'] === null) {
-            return $this->fail('This layout has no field base.');
+            return $this->fail('This map has no field.');
         }
         if (!$this->exec('START TRANSACTION')) {
             return $this->fail('Could not save that.');
@@ -707,7 +774,7 @@ class BattleGameLayout
         $rules = $this->rulesOf($fid);
         $acks  = BattleGameFit::validAcks($this->acksOf($locked), $rules);
         $ev    = $this->evaluate($locked, $this->gameContext((int) $locked['battlegame_id']), $uid);
-        $acks  = array_values(array_filter($acks, static fn($a) => $a['rule'] !== $rule));
+        $acks  = array_values(array_filter($acks, static fn ($a) => $a['rule'] !== $rule));
         if ($on) {
             $cur = null;
             foreach ($rules as $r) {
@@ -735,13 +802,17 @@ class BattleGameLayout
             $open = false;
             if (is_array($doc) && $base !== null) {
                 $roles = BattleGameMap::layoutRoles($doc, $base);
-                foreach (BattleGameMap::layoutWarnings($doc, $roles, $this->gameContext((int) $locked['battlegame_id'])['game']) as $wn) {
+                foreach (BattleGameMap::layoutWarnings($doc, $roles, $this->gameContext((int) $locked['battlegame_id'])['game'], $base) as $wn) {
                     $open = $open || $wn['code'] === 'marker_unassigned';
                 }
             }
             $clear = $open ? '' : ', needs_review = 0';
         }
-        if (!$this->exec('UPDATE ' . DB_PREFIX . 'battlegame_layout SET acks = \'' . $this->esc(json_encode($acks)) . '\'' . $clear . ', updated_at = ' . self::nowSql() . ' WHERE layout_id = ' . (int) $layoutId)
+        $acksJson = $this->encode($acks, false);
+        if ($acksJson === null) {
+            return $this->abort('Could not save the map.');
+        }
+        if (!$this->exec('UPDATE ' . DB_PREFIX . 'battlegame_layout SET acks = \'' . $this->esc($acksJson) . '\'' . $clear . ', updated_at = ' . self::nowSql() . ' WHERE layout_id = ' . (int) $layoutId)
             || !$this->exec('COMMIT')) {
             return $this->abort('Could not save that.');
         }
@@ -762,7 +833,7 @@ class BattleGameLayout
             return $this->fail('Use 1 to ' . (int) BattleGameCatalog::LIMITS['layout_name'] . ' characters for the name.') + ['Errors' => ['name' => 'Invalid.']];
         }
         if (!$this->exec('START TRANSACTION')) {
-            return $this->fail('Could not rename the layout.');
+            return $this->fail('Could not rename the map.');
         }
         $lockedGame = $this->lockGame((int) $row['battlegame_id'], $uid);
         if ($lockedGame === null) {
@@ -771,9 +842,12 @@ class BattleGameLayout
         if (($bad = $this->profanityRefusal($lockedGame, ['name' => $name], null)) !== null) {
             return $this->abortWith($bad);
         }
+        if (self::gameShared($lockedGame) && ($bad = $this->fieldNameRefusal($name, $row['base_field_id'])) !== null) {
+            return $this->abortWith($bad);
+        }
         if (!$this->exec('UPDATE ' . DB_PREFIX . 'battlegame_layout SET name = \'' . $this->esc($name) . '\', updated_at = ' . self::nowSql() . ' WHERE layout_id = ' . (int) $layoutId)
             || !$this->exec('COMMIT')) {
-            return $this->abort('Could not rename the layout.');
+            return $this->abort('Could not rename the map.');
         }
         return $this->ok(['Name' => $name]);
     }
@@ -794,14 +868,14 @@ class BattleGameLayout
         if ($this->lockGame($gameId, $uid) === null) {
             return $this->abortWith($this->fail('Game not found.'));
         }
-        $have = array_map(static fn($r) => (int) $r['layout_id'], $this->fetchAll('SELECT layout_id FROM ' . DB_PREFIX . 'battlegame_layout WHERE battlegame_id = ' . (int) $gameId . ' FOR UPDATE'));
+        $have = array_map(static fn ($r) => (int) $r['layout_id'], $this->fetchAll('SELECT layout_id FROM ' . DB_PREFIX . 'battlegame_layout WHERE battlegame_id = ' . (int) $gameId . ' FOR UPDATE'));
         $want = array_map('intval', $layoutIds);
         $a = $have;
         $b = $want;
         sort($a);
         sort($b);
         if ($a !== $b) {
-            return $this->abortWith($this->fail('Send every layout of the game exactly once.'));
+            return $this->abortWith($this->fail('Send every map of the game exactly once.'));
         }
         foreach (array_values($want) as $i => $id) {
             if (!$this->exec('UPDATE ' . DB_PREFIX . 'battlegame_layout SET sort = ' . (int) $i . ' WHERE layout_id = ' . (int) $id)) {
@@ -825,14 +899,14 @@ class BattleGameLayout
         }
         $gameId = (int) $row['battlegame_id'];
         if (!$this->exec('START TRANSACTION')) {
-            return $this->fail('Could not delete the layout.');
+            return $this->fail('Could not delete the map.');
         }
         if ($this->lockGame($gameId, $uid) === null) {
             return $this->abortWith($this->fail('Game not found.'));
         }
         if (!$this->exec('DELETE FROM ' . DB_PREFIX . 'battlegame_layout WHERE layout_id = ' . (int) $layoutId)
             || !$this->recountLayouts($gameId) || !$this->recomputeRollUp($gameId) || !$this->exec('COMMIT')) {
-            return $this->abort('Could not delete the layout.');
+            return $this->abort('Could not delete the map.');
         }
         return $this->ok();
     }
@@ -862,8 +936,12 @@ class BattleGameLayout
             if ($n === 0) {
                 continue;
             }
+            $docJson = $this->encode($out);
+            if ($docJson === null) {
+                return -1;
+            }
             if (!$this->exec(
-                'UPDATE ' . DB_PREFIX . 'battlegame_layout SET doc = \'' . $this->esc(json_encode($out, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)) . '\', needs_review = 1, rev = rev + 1, updated_at = ' . self::nowSql()
+                'UPDATE ' . DB_PREFIX . 'battlegame_layout SET doc = \'' . $this->esc($docJson) . '\', needs_review = 1, rev = rev + 1, updated_at = ' . self::nowSql()
                 . ' WHERE layout_id = ' . (int) $r['layout_id']
             )) {
                 return -1;
@@ -916,18 +994,91 @@ class BattleGameLayout
             [$out, $dropped] = BattleGameMap::remapRefs($doc, $maps);
             $row = ['acks' => '[]', 'base_field_id' => $r['base_field_id'], 'base_version' => $r['base_version'], 'battlegame_id' => $toGameId];
             $review = $dropped > 0 || ($r['base_field_id'] !== null && $this->evaluate($row, $ctx)['unacked'] !== []);
+            $docJson = $this->encode($out);
+            if ($docJson === null) {
+                return false;
+            }
             $now = self::nowSql();
             if (!$this->exec(
                 'INSERT INTO ' . DB_PREFIX . 'battlegame_layout (battlegame_id, sort, name, kind, variant_id, base_field_id, base_version, grid_w, grid_h, doc, doc_schema, element_count, needs_review, site_rules, acks, dismissed_version, rev, created_at, updated_at) VALUES ('
                 . (int) $toGameId . ', ' . (int) $r['sort'] . ', \'' . $this->esc($r['name']) . '\', \'' . $this->esc($r['kind']) . '\', NULL, '
                 . ($r['base_field_id'] === null ? 'NULL' : (int) $r['base_field_id']) . ', ' . ($r['base_version'] === null ? 'NULL' : (int) $r['base_version']) . ', '
-                . (int) $r['grid_w'] . ', ' . (int) $r['grid_h'] . ', \'' . $this->esc(json_encode($out, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)) . '\', ' . (int) $r['doc_schema'] . ', '
+                . (int) $r['grid_w'] . ', ' . (int) $r['grid_h'] . ', \'' . $this->esc($docJson) . '\', ' . (int) $r['doc_schema'] . ', '
                 . (int) $r['element_count'] . ', ' . ($review ? 1 : 0) . ', \'' . $this->esc($r['site_rules']) . '\', \'[]\', NULL, 1, ' . $now . ', ' . $now . ')'
             )) {
                 return false;
             }
         }
         return $this->recountLayouts($toGameId) && $this->recomputeRollUp($toGameId);
+    }
+
+    /** Element reference => [the document's list, the ref kind]. */
+    private const STARTER_REFS = ['team_id' => ['teams', 'team'], 'objective_id' => ['objectives', 'objective'], 'zone_id' => ['zones', 'zone']];
+
+    /** Whether addStarterMap would draw: 'add', 'has_map', or 'counts_differ' (the game's children no longer pair with the file). Reads only. */
+    public function starterMapState(int $gameId, array $doc): string
+    {
+        if ($this->fetchRow('SELECT 1 AS x FROM ' . DB_PREFIX . 'battlegame_layout WHERE battlegame_id = ' . (int) $gameId . ' LIMIT 1') !== null) {
+            return 'has_map';
+        }
+        $refs = $this->gameContext($gameId)['refs'];
+        foreach (self::STARTER_REFS as [$list, $kind]) {
+            if (count($doc[$list] ?? []) !== count($refs[$kind])) {
+                return 'counts_differ';
+            }
+        }
+        return 'add';
+    }
+
+    /**
+     * Give a starter game its map, when it has none. `$map` is {name, grid, layers} with team_id, objective_id and zone_id
+     * naming the keys of `$doc`'s teams, objectives and zones; the game's rows are paired with them by position. Runs inside the
+     * caller's transaction; only BattleGame::importStandard calls it.
+     *
+     * @return ?bool true added, false nothing to do (a map already, or the game's children no longer match), null failed
+     */
+    public function addStarterMap(int $gameId, array $map, array $doc): ?bool
+    {
+        $g = (int) $gameId;
+        if ($this->starterMapState($g, $doc) !== 'add') {
+            return false;
+        }
+        $ctx = $this->gameContext($g);
+        $ids = [];
+        foreach (self::STARTER_REFS as $ref => [$list, $kind]) {
+            $keys = array_column(array_values($doc[$list] ?? []), 'key');
+            $ids[$ref] = $keys ? array_combine($keys, $ctx['refs'][$kind]) : [];
+        }
+        $layers = $map['layers'] ?? [];
+        foreach ($layers as $li => $layer) {
+            foreach ($layer['elements'] ?? [] as $ei => $el) {
+                foreach ($ids as $ref => $byKey) {
+                    if (isset($el[$ref], $byKey[$el[$ref]])) {
+                        $layers[$li]['elements'][$ei][$ref] = $byKey[$el[$ref]];
+                    }
+                }
+            }
+        }
+        [$clean, $errors, , $summary] = BattleGameMap::validateLayout([
+            'schema' => 1, 'kind' => 'layout', 'cell_ft' => BattleGameCatalog::CELL_FT, 'grid' => $map['grid'] ?? null,
+            'base' => null, 'playable' => null, 'layers' => $layers, 'labels' => [], 'annotations' => [],
+        ], null, $ctx['refs']);
+        if ($errors) {
+            return null;
+        }
+        $docJson = $this->encode($clean);
+        if ($docJson === null) {
+            return null;
+        }
+        $now = self::nowSql();
+        if (!$this->exec(
+            'INSERT INTO ' . DB_PREFIX . 'battlegame_layout (battlegame_id, sort, name, kind, variant_id, base_field_id, base_version, grid_w, grid_h, doc, doc_schema, element_count, needs_review, site_rules, acks, rev, created_at, updated_at) VALUES ('
+            . $g . ', 0, \'' . $this->esc($this->cleanName((string) ($map['name'] ?? ''))) . '\', \'generic\', NULL, NULL, NULL, ' . (int) $clean['grid']['w'] . ', ' . (int) $clean['grid']['h']
+            . ', \'' . $this->esc($docJson) . '\', 1, ' . (int) $summary['element_count'] . ', 0, \'' . $this->esc(BattleGameFit::layoutSiteRules([])) . '\', \'[]\', 1, ' . $now . ', ' . $now . ')'
+        )) {
+            return null;
+        }
+        return $this->recountLayouts($g) && $this->recomputeRollUp($g) ? true : null;
     }
 
     /**
@@ -940,7 +1091,7 @@ class BattleGameLayout
     {
         $fid = (int) $fieldId;
         $p   = DB_PREFIX;
-        $games = array_map(static fn($r) => (int) $r['battlegame_id'], $this->fetchAll(
+        $games = array_map(static fn ($r) => (int) $r['battlegame_id'], $this->fetchAll(
             'SELECT battlegame_id FROM ' . $p . 'battlegame WHERE battlegame_id IN (SELECT battlegame_id FROM ' . $p . 'battlegame_layout WHERE base_field_id = ' . $fid . ') ORDER BY battlegame_id FOR UPDATE'
         ));
         if (!$games) {
@@ -965,8 +1116,12 @@ class BattleGameLayout
                 $site = $this->siteOf($fid, $this->versionDoc($fid, (int) $r['base_version']));
                 $conf = BattleGameFit::siteConflicts($ctxs[$gid]['fit'], $rules, $site);
                 $bad  = BattleGameFit::unackedConflicts($conf, $acks) !== [];
+                $acksJson = $this->encode($acks, false);
+                if ($acksJson === null) {
+                    return ['layouts' => -1, 'conflicts' => 0];
+                }
                 if (!$this->exec(
-                    'UPDATE ' . $p . 'battlegame_layout SET site_rules = \'' . $this->esc(BattleGameFit::layoutSiteRules($rules)) . '\', acks = \'' . $this->esc(json_encode($acks)) . '\''
+                    'UPDATE ' . $p . 'battlegame_layout SET site_rules = \'' . $this->esc(BattleGameFit::layoutSiteRules($rules)) . '\', acks = \'' . $this->esc($acksJson) . '\''
                     . ($bad ? ', needs_review = 1' : '') . ' WHERE layout_id = ' . $last
                 )) {
                     return ['layouts' => -1, 'conflicts' => 0];
@@ -991,13 +1146,13 @@ class BattleGameLayout
     {
         $g = (int) $gameId;
         $p = DB_PREFIX;
-        $roll = BattleGameFit::rollUp(array_map(static fn($r) => (string) $r['site_rules'], $this->fetchAll('SELECT site_rules FROM ' . $p . 'battlegame_layout WHERE battlegame_id = ' . $g)));
+        $roll = BattleGameFit::rollUp(array_map(static fn ($r) => (string) $r['site_rules'], $this->fetchAll('SELECT site_rules FROM ' . $p . 'battlegame_layout WHERE battlegame_id = ' . $g)));
         foreach ($roll as $rule => $n) {
             if (!$this->exec('INSERT INTO ' . $p . 'battlegame_site_rule (battlegame_id, rule, layouts) VALUES (' . $g . ', \'' . $this->esc($rule) . '\', ' . (int) $n . ') ON DUPLICATE KEY UPDATE layouts = VALUES(layouts)')) {
                 return false;
             }
         }
-        $keep = $roll ? ' AND rule NOT IN (' . implode(',', array_map(fn($k) => '\'' . $this->esc($k) . '\'', array_keys($roll))) . ')' : '';
+        $keep = $roll ? ' AND rule NOT IN (' . implode(',', array_map(fn ($k) => '\'' . $this->esc($k) . '\'', array_keys($roll))) . ')' : '';
         return $this->exec('DELETE FROM ' . $p . 'battlegame_site_rule WHERE battlegame_id = ' . $g . $keep);
     }
 
@@ -1066,24 +1221,39 @@ class BattleGameLayout
         $g = (int) $gameId;
         $teams = [];
         $teamIds = [];
-        foreach ($this->fetchAll('SELECT team_id, name FROM ' . $p . 'battlegame_team WHERE battlegame_id = ' . $g . ' ORDER BY sort, team_id') as $r) {
-            $teams[] = ['id' => (int) $r['team_id'], 'name' => (string) $r['name']];
+        foreach ($this->fetchAll('SELECT team_id, name, side FROM ' . $p . 'battlegame_team WHERE battlegame_id = ' . $g . ' ORDER BY sort, team_id') as $r) {
+            $teams[] = ['id' => (int) $r['team_id'], 'name' => (string) $r['name'], 'side' => isset($r['side']) ? (string) $r['side'] : null];
             $teamIds[] = (int) $r['team_id'];
         }
-        $objs = array_map(static fn($r) => (int) $r['objective_id'], $this->fetchAll('SELECT objective_id FROM ' . $p . 'battlegame_objective WHERE battlegame_id = ' . $g . ' ORDER BY sort, objective_id'));
-        $zones = array_map(static fn($r) => (int) $r['zone_id'], $this->fetchAll('SELECT zone_id FROM ' . $p . 'battlegame_zone WHERE battlegame_id = ' . $g . ' ORDER BY sort, zone_id'));
+        $objs = [];
+        $objTypes = [];
+        $objStages = [];
+        // SELECT *: the stage column arrives with migration 2026-12-20-battle-game-objective-stage.sql; before it, no stage is read.
+        foreach ($this->fetchAll('SELECT * FROM ' . $p . 'battlegame_objective WHERE battlegame_id = ' . $g . ' ORDER BY sort, objective_id') as $r) {
+            $objs[] = (int) $r['objective_id'];
+            $objTypes[(int) $r['objective_id']] = (string) $r['type'];
+            if (isset($r['stage']) && (int) $r['stage'] > 0) {
+                $objStages[(int) $r['objective_id']] = (int) $r['stage'];
+            }
+        }
+        $zones = array_map(static fn ($r) => (int) $r['zone_id'], $this->fetchAll('SELECT zone_id FROM ' . $p . 'battlegame_zone WHERE battlegame_id = ' . $g . ' ORDER BY sort, zone_id'));
         $row = $this->game()->getRow($gameId) ?? [];
         $props = [];
         foreach ($this->fetchAll('SELECT kind, required FROM ' . $p . 'battlegame_prop WHERE battlegame_id = ' . $g) as $r) {
             $props[] = ['kind' => (string) $r['kind'], 'required' => (int) $r['required']];
         }
-        $fit = ['props' => $props];
-        foreach (['projectiles', 'spell_balls', 'siege', 'anchored_props', 'running_heavy', 'intensity', 'total_min', 'total_max', 'field_w_ft', 'field_h_ft', 'battle_category'] as $k) {
-            $fit[$k] = $row[$k] ?? null;
+        if (method_exists('BattleGameFit', 'gameFrom')) {
+            $fit = BattleGameFit::gameFrom($row, $props);
+        } else {
+            $fit = ['props' => $props];
+            foreach (['projectiles', 'spell_balls', 'siege', 'anchored_props', 'running_heavy', 'intensity', 'total_min', 'total_max', 'field_w_ft', 'field_h_ft', 'battle_category'] as $k) {
+                $fit[$k] = $row[$k] ?? null;
+            }
         }
         return [
-            'refs' => ['team' => $teamIds, 'objective' => $objs, 'zone' => $zones],
-            'game' => ['teams' => $teams, 'objective_ids' => $objs, 'players_max' => ($row['total_max'] ?? null) === null ? null : (int) $row['total_max']],
+            'refs' => ['team' => $teamIds, 'objective' => $objs, 'zone' => $zones, 'objective_stage' => $objStages],
+            'game' => ['teams' => $teams, 'objective_ids' => $objs, 'objective_types' => $objTypes, 'team_structure' => $row['team_structure'] ?? null,
+                'players_max' => ($row['total_max'] ?? null) === null ? null : (int) $row['total_max']],
             'fit'  => $fit,
         ];
     }
@@ -1117,7 +1287,8 @@ class BattleGameLayout
     private function siteOf(int $fieldId, ?array $baseDoc, bool $showName = true): array
     {
         $fr = $this->field()->getRow($fieldId);
-        $site = ['name' => $fr === null || !$showName ? null : (string) $fr['name'], 'playable_box' => null, 'has_water' => false];
+        $site = ['name' => $fr === null || !$showName ? null : (string) $fr['name'], 'surface' => $fr === null ? null : (string) ($fr['surface'] ?? ''),
+            'playable_box' => null, 'has_water' => false];
         if ($baseDoc === null) {
             return $site;
         }
@@ -1178,7 +1349,7 @@ class BattleGameLayout
     /** The rules with their free text blanked (keys and numbers stay, so conflicts still compute). */
     private static function redactRules(array $rules): array
     {
-        return array_map(static fn($r) => array_merge($r, ['value_text' => '', 'note' => '']), $rules);
+        return array_map(static fn ($r) => array_merge($r, ['value_text' => '', 'note' => '']), $rules);
     }
 
     private function acksOf(array $row): array
@@ -1193,23 +1364,70 @@ class BattleGameLayout
         return trim(preg_replace('/\s+/u', ' ', $s) ?? '');
     }
 
+    public const FIELD_NAME_MESSAGE = 'This map carries the name of a field that is not public. Rename the map before the game is shared.';
+
+    /**
+     * A layout pinned to a field that is not public must not carry that field's name once the game is shared: the layout's name
+     * shows to everyone who can see the game, and a private or park-only field's name is often a street or a backyard (review
+     * gatekeeper-04; adopt() already names such layouts "At <park>" or "At my field"). Returns a refusal keyed $path, or null.
+     */
+    private function fieldNameRefusal(string $name, $baseFieldId, string $path = 'name'): ?array
+    {
+        if ($baseFieldId === null || (int) $baseFieldId <= 0) {
+            return null;
+        }
+        $f = $this->fetchRow('SELECT name, visibility FROM ' . DB_PREFIX . 'battlegame_field WHERE field_id = ' . (int) $baseFieldId);
+        if ($f === null || (string) $f['visibility'] === 'public') {
+            return null;
+        }
+        $limit = (int) BattleGameCatalog::LIMITS['layout_name'];
+        $field = mb_strtolower(mb_substr($this->cleanName((string) $f['name']), 0, $limit));
+        if ($field === '' || mb_strtolower($this->cleanName($name)) !== $field) {
+            return null;
+        }
+        return $this->fail(self::FIELD_NAME_MESSAGE) + ['Errors' => [$path => self::FIELD_NAME_MESSAGE]];
+    }
+
+    /** True when the game row is seen by anyone but its keepers: visibility above private, or a share link on. */
+    private static function gameShared(array $gameRow): bool
+    {
+        return ($gameRow['visibility'] ?? 'private') !== 'private' || !empty($gameRow['share_slug']);
+    }
+
     /**
      * Profanity over the layout's name and, when given, the cleaned drawing's label texts, element names and notes. Only for a
      * game that is shared (visibility above private, or a share link on), as game and field texts are (review M3).
      * Returns the refusal envelope, or null.
      */
-    private function profanityRefusal(array $gameRow, array $meta, ?array $doc): ?array
+    private function profanityRefusal(array $gameRow, array $meta, ?array $doc, ?array $baseDoc = null): ?array
     {
         if (($gameRow['visibility'] ?? 'private') === 'private' && empty($gameRow['share_slug'])) {
             return null;
         }
         $pf = new ProfanityFilter();
-        foreach (BattleGameField::documentTexts($meta, $doc ?? []) as $path => $text) {
+        foreach (BattleGameField::documentTexts($meta, $doc ?? []) + self::baseTexts($baseDoc) as $path => $text) {
             if ($text !== '' && $pf->containsProfanity($text)) {
                 return $this->fail(ProfanityFilter::ERROR_MESSAGE) + ['Errors' => [$path => ProfanityFilter::ERROR_MESSAGE]];
             }
         }
         return null;
+    }
+
+    /**
+     * The texts of a pinned field drawing that a reader of the game sees drawn: labels and element or no-go names, under a
+     * `base.` path. Notes are never drawn for outsiders, so they are not checked (review gatekeeper-02).
+     *
+     * @return array<string, string>
+     */
+    private static function baseTexts(?array $baseDoc): array
+    {
+        $out = [];
+        foreach (BattleGameField::documentTexts([], $baseDoc ?? []) as $path => $text) {
+            if ($path !== 'name' && substr($path, -5) !== '.note') {
+                $out['base.' . $path] = $text;
+            }
+        }
+        return $out;
     }
 
     /**
@@ -1220,9 +1438,13 @@ class BattleGameLayout
     public function textsRefusal(int $gameId): ?array
     {
         $pf = new ProfanityFilter();
-        foreach ($this->fetchAll('SELECT layout_id, name, doc FROM ' . DB_PREFIX . 'battlegame_layout WHERE battlegame_id = ' . (int) $gameId . ' ORDER BY sort, layout_id') as $r) {
+        foreach ($this->fetchAll('SELECT layout_id, name, doc, base_field_id, base_version FROM ' . DB_PREFIX . 'battlegame_layout WHERE battlegame_id = ' . (int) $gameId . ' ORDER BY sort, layout_id') as $r) {
+            if (($bad = $this->fieldNameRefusal((string) $r['name'], $r['base_field_id'], 'layouts.' . (int) $r['layout_id'] . '.name')) !== null) {
+                return $bad;
+            }
             $doc = json_decode((string) $r['doc'], true);
-            foreach (BattleGameField::documentTexts(['name' => (string) $r['name']], is_array($doc) ? $doc : []) as $path => $text) {
+            $baseDoc = $r['base_field_id'] === null ? null : $this->versionDoc((int) $r['base_field_id'], (int) $r['base_version']);
+            foreach (BattleGameField::documentTexts(['name' => (string) $r['name']], is_array($doc) ? $doc : []) + self::baseTexts($baseDoc) as $path => $text) {
                 if ($text !== '' && $pf->containsProfanity($text)) {
                     return $this->fail(ProfanityFilter::ERROR_MESSAGE) + ['Errors' => ['layouts.' . (int) $r['layout_id'] . '.' . $path => ProfanityFilter::ERROR_MESSAGE]];
                 }
@@ -1231,11 +1453,21 @@ class BattleGameLayout
         return null;
     }
 
+    /** JSON for a document or acks column, or null when it cannot be encoded (bad UTF-8, INF or NAN). */
+    private function encode(array $v, bool $doc = true): ?string
+    {
+        try {
+            return json_encode($v, ($doc ? JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES : 0) | JSON_THROW_ON_ERROR);
+        } catch (\JsonException $e) {
+            return null;
+        }
+    }
+
     /** @param list<array{code: string, path: string}> $errors */
     private function docRefusal(array $errors): array
     {
-        $list = array_map(static fn($e) => trim($e['code'] . ' ' . $e['path']), $errors);
-        return $this->fail('This layout has a problem: ' . ($list[0] ?? 'invalid') . '.') + ['Errors' => $list];
+        $list = array_map(static fn ($e) => trim($e['code'] . ' ' . $e['path']), $errors);
+        return $this->fail('This map has a problem: ' . ($list[0] ?? 'invalid') . '.') + ['Errors' => $list];
     }
 
     // -----------------------------------------------------------------------

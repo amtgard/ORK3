@@ -21,6 +21,14 @@
             .catch(function () { return { status: 1, error: 'Could not reach the server.' }; });
     }
 
+    /** How a save answer should be treated: ok | stale (someone else saved first) | csrf | error. */
+    function outcome(r) {
+        if (!r) return 'error';
+        if (r.status === 0) return 'ok';
+        if (r.stale) return 'stale';
+        return r.csrf ? 'csrf' : 'error';
+    }
+
     function safeHtml(win, html) {
         if (!win.DOMPurify) return null;   // never insert unsanitised markup
         return win.DOMPurify.sanitize(html, { USE_PROFILES: { html: true } });
@@ -52,9 +60,16 @@
         var pitch = box.querySelector('#bgx-pitch-md'), teach = box.querySelector('#bgx-teach-md');
         var status = box.querySelector('#bgx-pitch-status'), preview = box.querySelector('#bgx-pitch-preview');
         var save = box.querySelector('#bgx-pitch-save'), reset = box.querySelector('#bgx-pitch-reset');
+        var token = '';
         function say(msg) { status.textContent = msg; }
+        function stale() {
+            var body = 'This text was changed somewhere else. Reload to see the latest, then make your change again.';
+            if (win.orkAlert) { win.orkAlert({ title: 'Changed elsewhere', body: body, confirmLabel: 'Reload' }).then(function () { win.location.reload(); }); return; }
+            say(body + ' Reload the page.');
+        }
         call(cfg, 'pitch_get', { id: id }, false).then(function (r) {
             if (r.status !== 0) { say('Could not load your summary.'); return; }
+            token = r.token ? String(r.token) : '';
             pitch.value = r.pitch_md || '';
             teach.value = r.teach_md || '';
             preview.textContent = r.auto_pitch ? 'Automatic summary: ' + r.auto_pitch : '';
@@ -62,8 +77,10 @@
         function send(doReset) {
             save.disabled = true; reset.disabled = true;
             say('Saving...');
-            call(cfg, 'pitch_save', { id: id, pitch_md: pitch.value, teach_md: teach.value, reset: doReset ? '1' : '' }, true).then(function (r) {
+            call(cfg, 'pitch_save', { id: id, pitch_md: pitch.value, teach_md: teach.value, reset: doReset ? '1' : '', token: token }, true).then(function (r) {
                 save.disabled = false; reset.disabled = false;
+                if (outcome(r) === 'stale') { say(''); stale(); return; }
+                if (r.status === 0 && r.token) token = String(r.token);
                 if (r.status !== 0) { say(r.error || 'Could not save.'); if (r.csrf) say('Your session expired. Reload the page.'); return; }
                 if (doReset) { pitch.value = ''; teach.value = ''; }
                 say(doReset ? 'Back to the automatic summary.' : 'Saved.');
@@ -86,5 +103,5 @@
         if (e) edit(win, cfg, e);
     }
 
-    return { call: call, safeHtml: safeHtml, start: start };
+    return { call: call, outcome: outcome, safeHtml: safeHtml, start: start };
 }));

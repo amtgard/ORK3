@@ -1,5 +1,7 @@
 <?php
 
+require_once __DIR__ . '/BattleGameDb.php';
+
 /**
  * BattleGameCollection — CA-06: named, shareable sets of games. All SQL of the addition lives here (ork_battlegame_collection,
  * ork_battlegame_collection_item, db-migrations/2026-12-15f). Reads the library only through its public API (viewer, canView,
@@ -15,6 +17,8 @@
  */
 class BattleGameCollection
 {
+    use BattleGameDb;
+
     public const MAX_COLLECTIONS = 50;
     public const MAX_ITEMS       = 100;
     public const MAX_TITLE       = 120;
@@ -127,7 +131,7 @@ class BattleGameCollection
             }
             $where[] = 'c.visibility IN (\'park\', \'kingdom\') AND c.scope_park_id = ' . (int) $viewer['park_id'];
         } elseif ($tab === 'kingdom') {
-            $ids = array_filter(array_map('intval', (array) $viewer['kingdom_match_ids']), static fn($i) => $i > 0);
+            $ids = array_filter(array_map('intval', (array) $viewer['kingdom_match_ids']), static fn ($i) => $i > 0);
             if (!$ids) {
                 return $this->ok(['Tab' => $tab, 'Collections' => [], 'HasMore' => false]);
             }
@@ -141,7 +145,7 @@ class BattleGameCollection
             . implode(' AND ', $where) . ' ORDER BY c.updated_at DESC, c.collection_id DESC LIMIT ' . $offset . ', ' . (self::PAGE + 1));
         $more = count($rows) > self::PAGE;
         $rows = array_slice($rows, 0, self::PAGE);
-        $names = $this->personas(array_map(static fn($r) => (int) $r['owner_mundane_id'], $rows));
+        $names = $this->personas(array_map(static fn ($r) => (int) $r['owner_mundane_id'], $rows));
         $out = [];
         foreach ($rows as $r) {
             $mine = (int) $r['owner_mundane_id'] === $uid;
@@ -207,17 +211,30 @@ class BattleGameCollection
         if (is_string($clean)) {
             return $this->fail($clean);
         }
+        // The count and the insert share one transaction behind a lock on the owner's row, so two tabs cannot both slip under the cap.
+        if (!$this->exec('START TRANSACTION')) {
+            return $this->fail('Could not save. Try again.');
+        }
+        if ($this->fetchRow('SELECT mundane_id FROM ' . DB_PREFIX . 'mundane WHERE mundane_id = ' . (int) $uid . ' FOR UPDATE') === null) {
+            return $this->abort('Could not save. Try again.');
+        }
         $mine = $this->fetchRow('SELECT COUNT(*) AS n FROM ' . DB_PREFIX . 'battlegame_collection WHERE owner_mundane_id = ' . (int) $uid . ' AND status = \'active\'');
         if ((int) ($mine['n'] ?? 0) >= self::MAX_COLLECTIONS) {
-            return $this->fail('You have ' . self::MAX_COLLECTIONS . ' collections. Delete one first.');
+            return $this->abort('You have ' . self::MAX_COLLECTIONS . ' collections. Delete one first.');
         }
         $now = $this->now();
         if (!$this->exec('INSERT INTO ' . DB_PREFIX . 'battlegame_collection (owner_mundane_id, title, description, visibility, status, created_at, updated_at) VALUES ('
             . (int) $uid . ', ' . $this->val($clean['title']) . ', ' . $this->val($clean['description']) . ', \'private\', \'active\', ' . $now . ', ' . $now . ')')) {
-            return $this->fail('Could not save. Try again.');
+            return $this->abort('Could not save. Try again.');
         }
-        $id = $this->fetchRow('SELECT LAST_INSERT_ID() AS id');
-        return $this->ok(['CollectionId' => (int) ($id['id'] ?? 0)]);
+        $id = $this->lastInsertId();
+        if ($id <= 0) {
+            return $this->abort('Could not save. Try again.');
+        }
+        if (!$this->exec('COMMIT')) {
+            return $this->abort('Could not save. Try again.');
+        }
+        return $this->ok(['CollectionId' => $id]);
     }
 
     public function update(int $uid, int $id, string $title, string $description): array
@@ -325,7 +342,7 @@ class BattleGameCollection
         foreach ($this->fetchAll('SELECT battlegame_id, note FROM ' . DB_PREFIX . 'battlegame_collection_item WHERE collection_id = ' . (int) $id) as $r) {
             $existing[(int) $r['battlegame_id']] = (string) $r['note'];
         }
-        $ids = array_map(static fn($c) => $c['game_id'], $clean);
+        $ids = array_map(static fn ($c) => $c['game_id'], $clean);
         $visible = [];
         $all = array_values(array_unique(array_merge($ids, array_keys($existing))));
         if ($all) {
@@ -352,6 +369,10 @@ class BattleGameCollection
         if (!$this->exec('START TRANSACTION')) {
             return $this->fail('Could not save. Try again.');
         }
+        // Lock the collection row so a one-game add() waits for this replace instead of interleaving with it.
+        if ($this->fetchRow('SELECT collection_id FROM ' . DB_PREFIX . 'battlegame_collection WHERE collection_id = ' . (int) $id . ' AND status = \'active\' FOR UPDATE') === null) {
+            return $this->abort('Collection not found.');
+        }
         $ok = $this->exec('DELETE FROM ' . DB_PREFIX . 'battlegame_collection_item WHERE collection_id = ' . (int) $id);
         foreach ($rows as $c) {
             $ok = $ok && $this->exec('INSERT INTO ' . DB_PREFIX . 'battlegame_collection_item (collection_id, battlegame_id, sort, note) VALUES ('
@@ -359,10 +380,11 @@ class BattleGameCollection
         }
         $ok = $ok && $this->exec('UPDATE ' . DB_PREFIX . 'battlegame_collection SET updated_at = ' . $this->now() . ' WHERE collection_id = ' . (int) $id);
         if (!$ok) {
-            $this->exec('ROLLBACK');
-            return $this->fail('Could not save. Try again.');
+            return $this->abort('Could not save. Try again.');
         }
-        $this->exec('COMMIT');
+        if (!$this->exec('COMMIT')) {
+            return $this->abort('Could not save. Try again.');
+        }
         return $this->ok();
     }
 
@@ -378,17 +400,27 @@ class BattleGameCollection
         if ($g === null) {
             return $this->fail('Battle game not found.');
         }
+        // The duplicate check, the count and the insert run behind a lock on the collection row, so two adds at 99 cannot make 101.
+        if (!$this->exec('START TRANSACTION')) {
+            return $this->fail('Could not add it. Try again.');
+        }
+        $locked = $this->fetchRow('SELECT status, owner_mundane_id FROM ' . DB_PREFIX . 'battlegame_collection WHERE collection_id = ' . (int) $id . ' FOR UPDATE');
+        if ($locked === null || $locked['status'] !== 'active' || (int) $locked['owner_mundane_id'] !== $uid) {
+            return $this->abort('Collection not found.');
+        }
         if ($this->fetchRow('SELECT 1 AS x FROM ' . DB_PREFIX . 'battlegame_collection_item WHERE collection_id = ' . (int) $id . ' AND battlegame_id = ' . (int) $gameId) !== null) {
+            $this->exec('ROLLBACK');
             return $this->ok(['Existing' => true]);
         }
         $n = $this->fetchRow('SELECT COUNT(*) AS n, COALESCE(MAX(sort), -1) AS top FROM ' . DB_PREFIX . 'battlegame_collection_item WHERE collection_id = ' . (int) $id);
         if ((int) ($n['n'] ?? 0) >= self::MAX_ITEMS) {
-            return $this->fail('A collection holds at most ' . self::MAX_ITEMS . ' games.');
+            return $this->abort('A collection holds at most ' . self::MAX_ITEMS . ' games.');
         }
-        if (!$this->exec('INSERT INTO ' . DB_PREFIX . 'battlegame_collection_item (collection_id, battlegame_id, sort, note) VALUES (' . (int) $id . ', ' . (int) $gameId . ', ' . ((int) $n['top'] + 1) . ', \'\')')) {
-            return $this->fail('Could not add it. Try again.');
+        if (!$this->exec('INSERT INTO ' . DB_PREFIX . 'battlegame_collection_item (collection_id, battlegame_id, sort, note) VALUES (' . (int) $id . ', ' . (int) $gameId . ', ' . ((int) $n['top'] + 1) . ', \'\')')
+            || !$this->exec('UPDATE ' . DB_PREFIX . 'battlegame_collection SET updated_at = ' . $this->now() . ' WHERE collection_id = ' . (int) $id)
+            || !$this->exec('COMMIT')) {
+            return $this->abort('Could not add it. Try again.');
         }
-        $this->exec('UPDATE ' . DB_PREFIX . 'battlegame_collection SET updated_at = ' . $this->now() . ' WHERE collection_id = ' . (int) $id);
         return $this->ok(['Existing' => false]);
     }
 
@@ -469,7 +501,7 @@ class BattleGameCollection
     /** @return list<string> the notes stored on a collection's items (review M2: they are shared text too) */
     private function storedNotes(int $id): array
     {
-        return array_values(array_filter(array_map(static fn($r) => (string) $r['note'], $this->fetchAll('SELECT note FROM ' . DB_PREFIX . 'battlegame_collection_item WHERE collection_id = ' . (int) $id)), static fn($n) => $n !== ''));
+        return array_values(array_filter(array_map(static fn ($r) => (string) $r['note'], $this->fetchAll('SELECT note FROM ' . DB_PREFIX . 'battlegame_collection_item WHERE collection_id = ' . (int) $id)), static fn ($n) => $n !== ''));
     }
 
     private function row(int $id): ?array
@@ -484,7 +516,7 @@ class BattleGameCollection
 
     private function personas(array $ids): array
     {
-        $ids = array_values(array_unique(array_filter(array_map('intval', $ids), static fn($i) => $i > 0)));
+        $ids = array_values(array_unique(array_filter(array_map('intval', $ids), static fn ($i) => $i > 0)));
         $out = [];
         if ($ids) {
             foreach ($this->fetchAll('SELECT mundane_id, persona FROM ' . DB_PREFIX . 'mundane WHERE mundane_id IN (' . implode(',', $ids) . ')') as $r) {
@@ -502,55 +534,5 @@ class BattleGameCollection
     private function val($s): string
     {
         return $s === null ? 'NULL' : '\'' . str_replace(["'", '\\'], ["''", '\\\\'], (string) $s) . '\'';
-    }
-
-    /** @return list<array<string, mixed>> */
-    private function fetchAll(string $sql): array
-    {
-        $this->db->Clear();
-        $rs  = $this->db->DataSet($sql);
-        $out = [];
-        if ($rs) {
-            while ($rs->Next()) {
-                $out[] = $rs->CurrentFieldSet();
-            }
-        }
-        return $out;
-    }
-
-    /** @return array<string, mixed>|null */
-    private function fetchRow(string $sql): ?array
-    {
-        $this->db->Clear();
-        $rs = $this->db->DataSet($sql);
-        if ($rs && $rs->Next()) {
-            return $rs->CurrentFieldSet();
-        }
-        return null;
-    }
-
-    private function exec(string $sql): bool
-    {
-        $this->db->Clear();
-        if (method_exists($this->db, 'ExecuteChecked')) {
-            return (bool) $this->db->ExecuteChecked($sql);
-        }
-        $this->db->Execute($sql);
-        return true;
-    }
-
-    private function ok(array $payload = []): array
-    {
-        return ['Status' => 0, 'Error' => ''] + $payload;
-    }
-
-    private function fail(string $error): array
-    {
-        return ['Status' => 1, 'Error' => $error];
-    }
-
-    private function denied(string $error): array
-    {
-        return ['Status' => 3, 'Error' => $error];
     }
 }

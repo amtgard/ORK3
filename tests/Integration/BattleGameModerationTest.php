@@ -137,6 +137,22 @@ final class BattleGameModerationTest extends TestCase
         $this->notFound($this->bg()->unshare($priv, $this->o['outsider'], 'Reason'));
     }
 
+    public function testUnshareAndRemoveStoreTheReasonAsOneCleanLine(): void
+    {
+        $id = $this->shared();
+        $r  = $this->bg()->unshare($id, $this->o['parkOfficer'], "  Bad\nfit\x07 here  ");
+        $this->assertSame(0, $r['Status']);
+        $this->assertSame('Badfit here', $this->gameRow($id)['hold_reason'], 'no newline or control byte reaches hold_reason');
+        $detail = $this->pdo->query("SELECT detail FROM ork_battlegame_activity WHERE subject_id = $id AND action = 'unshare'")->fetchColumn();
+        $this->assertSame('Badfit here', $detail);
+
+        $id2 = $this->shared();
+        $r   = $this->bg()->remove($id2, $this->o['admin'], "Spam\r\nlink\x07");
+        $this->assertSame(0, $r['Status']);
+        $detail = $this->pdo->query("SELECT detail FROM ork_battlegame_activity WHERE subject_id = $id2 AND action = 'remove'")->fetchColumn();
+        $this->assertSame('Spamlink', $detail);
+    }
+
     public function testReasonIsRequiredAndCapped(): void
     {
         $id = $this->shared();
@@ -265,7 +281,7 @@ final class BattleGameModerationTest extends TestCase
         $this->assertTrue($g['Game']['can_restore']);
         $this->assertFalse($g['Game']['can_remove']);
 
-        $names = fn(string $who, array $f) => array_column($this->bg()->search($this->bg()->viewer($this->o[$who]), $f + ['per_page' => 100])['Rows'], 'id');
+        $names = fn (string $who, array $f) => array_column($this->bg()->search($this->bg()->viewer($this->o[$who]), $f + ['per_page' => 100])['Rows'], 'id');
         $this->assertNotContains($id, $names('owner', ['scope' => 'mine']));
         $this->assertNotContains($id, $names('outsider', []));
         $this->assertContains($id, $names('admin', ['scope' => 'removed']), 'the admin Removed tab lists it');
@@ -279,7 +295,8 @@ final class BattleGameModerationTest extends TestCase
         $this->assertNull($this->gameRow($id)['share_slug'], 'the link stays off');
         $this->assertSame(0, $this->bg()->get($id, $this->o['outsider'])['Status']);
         $this->assertNotContains($id, $names('admin', ['scope' => 'removed']));
-        $this->assertSame(['remove', 'restore'], array_slice($this->actions($id), -2));
+        // The admin's read of the removed game is on the record too (review gatekeeper-10).
+        $this->assertSame(['remove', 'admin_read', 'restore'], array_slice($this->actions($id), -3));
         $this->assertSame('Spam', $this->scalar("SELECT detail FROM ork_battlegame_activity WHERE subject_id = $id AND action = 'remove'"));
     }
 
@@ -435,7 +452,7 @@ final class BattleGameModerationTest extends TestCase
     public function testGetFlagsForModeratorsAndPlainPlayers(): void
     {
         $id = $this->shared();
-        $by = fn(string $who) => $this->bg()->get($id, $this->o[$who])['Game'];
+        $by = fn (string $who) => $this->bg()->get($id, $this->o[$who])['Game'];
         $g = $by('parkOfficer');
         $this->assertSame([true, false, false, false], [$g['can_moderate'], $g['can_release'], $g['can_remove'], $g['can_restore']]);
         $this->notFound($this->bg()->get($id, $this->o['admin']), 'an admin is not a reader of a park game');

@@ -63,44 +63,44 @@ final class BattleGameSearchTest extends TestCase
     {
         $this->mk('bell', 'Ring the Bell', [
             'summary' => 'Strike the bell first', 'total_min' => 6, 'total_max' => 20, 'team_structure' => 'two_team', 'lives_mode' => 'single',
-            'win_metric' => 'points', 'battle_category' => 'open_field', 'audience' => 'all_ages', 'setup_effort' => 'minimal',
+            'win_metric' => 'points', 'battle_category' => 'open_field', 'newcomer_ok' => 1, 'youth_ok' => 1, 'setup_effort' => 'minimal',
             'projectiles' => 'none', 'spell_balls' => 'none', 'siege' => 'none', 'magic' => 'none', 'anchored_props' => 0,
             'complexity' => 2, 'intensity' => 3, 'reeves_min' => 2, 'duration_min' => 20,
         ], ['modes' => ['ditch'], 'purposes' => ['casual'], 'tags' => ['flag', 'bell'], 'objectives' => ['strike_target'],
             'credits' => [['role' => 'original_author', 'person_name' => 'Dex Alden']]]);
         $this->mk('ctf', 'Capture the Flag', [
             'total_min' => 8, 'total_max' => 30, 'team_structure' => 'two_team', 'lives_mode' => 'unlimited', 'win_metric' => 'points',
-            'battle_category' => 'open_field', 'audience' => 'all_ages', 'setup_effort' => 'minimal', 'projectiles' => 'allowed',
+            'battle_category' => 'open_field', 'newcomer_ok' => 1, 'youth_ok' => 1, 'setup_effort' => 'minimal', 'projectiles' => 'allowed',
             'spell_balls' => 'allowed', 'siege' => 'none', 'magic' => 'allowed', 'anchored_props' => 1, 'complexity' => 3, 'intensity' => 4,
             'duration_min' => 45,
         ], ['modes' => ['militia', 'full_class'], 'purposes' => ['competitive'], 'tags' => ['flag'], 'objectives' => ['capture_flag'],
             'credits' => [['role' => 'adapter', 'person_name' => 'Somebody', 'mundane_id' => $this->o['aMate']]]]);
         $this->mk('archery', 'Archery Duel', [
             'total_min' => 2, 'total_max' => 4, 'team_structure' => 'free_for_all', 'lives_mode' => 'single', 'win_metric' => 'kills',
-            'battle_category' => 'sport_pitch', 'audience' => 'veteran', 'setup_effort' => 'none', 'projectiles' => 'required',
+            'battle_category' => 'sport_pitch', 'newcomer_ok' => 0, 'setup_effort' => 'none', 'projectiles' => 'required',
             'spell_balls' => 'none', 'siege' => 'none', 'magic' => 'none', 'anchored_props' => 0, 'complexity' => 1, 'intensity' => 2,
             'reeves_min' => 1, 'duration_min' => 10,
         ], ['modes' => ['tournament_duel'], 'purposes' => ['practice'], 'tags' => ['archery'], 'objectives' => ['elimination'],
             'restrictions' => [['kind' => 'class', 'class_id' => $this->classId, 'rule' => 'banned']]]);
         $this->mk('siege', 'Siege Night', [
             'total_min' => 20, 'total_max' => 60, 'team_structure' => 'multi_team', 'lives_mode' => 'team_pool', 'win_metric' => 'hold_time',
-            'battle_category' => 'castle_structure', 'audience' => 'veteran', 'setup_effort' => 'heavy', 'projectiles' => 'allowed',
+            'battle_category' => 'castle_structure', 'newcomer_ok' => 0, 'youth_ok' => 0, 'setup_effort' => 'heavy', 'projectiles' => 'allowed',
             'spell_balls' => 'required', 'siege' => 'required', 'magic' => 'required', 'anchored_props' => 1, 'complexity' => 5, 'intensity' => 5,
             'reeves_min' => 4, 'duration_min' => 90,
         ], ['modes' => ['full_class', 'scenario'], 'purposes' => ['war_event'], 'tags' => ['siege'], 'objectives' => ['defend_structure']]);
         $this->mk('mystery', 'Mystery Game', [], []);
         $this->mk('drill', 'Zeta Drill', [
             'total_min' => 4, 'total_max' => 12, 'players_ideal_min' => 7, 'players_ideal_max' => 9, 'team_structure' => 'two_team', 'lives_mode' => 'single',
-            'audience' => 'teaching', 'projectiles' => 'none', 'magic' => 'none', 'complexity' => 1, 'intensity' => 1, 'duration_min' => 15,
+            'newcomer_ok' => 1, 'projectiles' => 'none', 'magic' => 'none', 'complexity' => 1, 'intensity' => 1, 'duration_min' => 15,
         ], ['modes' => ['ditch'], 'purposes' => ['teaching_drill'], 'tags' => ['drill'], 'objectives' => ['skill_drill']]);
         $this->mk('rush', 'Flag Rush', [
             'total_min' => 4, 'total_max' => 10, 'players_ideal_min' => 4, 'players_ideal_max' => 5, 'team_structure' => 'free_for_all',
-            'audience' => 'youth', 'setup_effort' => 'minimal', 'projectiles' => 'none', 'spell_balls' => 'none', 'siege' => 'none',
+            'youth_ok' => 1, 'setup_effort' => 'minimal', 'projectiles' => 'none', 'spell_balls' => 'none', 'siege' => 'none',
             'magic' => 'none', 'anchored_props' => 0, 'complexity' => 2, 'intensity' => 4, 'duration_min' => 12,
         ], ['modes' => ['ditch'], 'purposes' => ['casual'], 'tags' => ['flag', 'fast'], 'objectives' => ['capture_flag']]);
         $this->mk('fort', 'Fortress', [
             'total_min' => 10, 'total_max' => 40, 'team_structure' => 'two_team', 'lives_mode' => 'single', 'win_metric' => 'hold_time',
-            'battle_category' => 'castle_structure', 'audience' => 'newcomer', 'siege' => 'allowed', 'magic' => 'allowed', 'anchored_props' => 1,
+            'battle_category' => 'castle_structure', 'newcomer_ok' => 1, 'siege' => 'allowed', 'magic' => 'allowed', 'anchored_props' => 1,
             'complexity' => 3, 'intensity' => 3, 'duration_min' => 60,
         ], ['modes' => ['scenario'], 'purposes' => ['quest'], 'tags' => ['fortress'], 'objectives' => ['defend_structure']]);
         // Not visible to a stranger:
@@ -113,7 +113,7 @@ final class BattleGameSearchTest extends TestCase
     private function names(array $result): array
     {
         $this->assertSame(0, $result['Status'], json_encode($result));
-        return array_map(static fn($r) => substr($r['title'], 8), $result['Rows']);
+        return array_map(static fn ($r) => substr($r['title'], 8), $result['Rows']);
     }
 
     private function find(string $who, array $filters): array
@@ -185,7 +185,10 @@ final class BattleGameSearchTest extends TestCase
             'lives'              => [['lives_mode' => 'single'], ['Ring the Bell', 'Archery Duel', 'Zeta Drill', 'Fortress']],
             'win metric'         => [['win_metric' => 'points'], ['Ring the Bell', 'Capture the Flag']],
             'battle category'    => [['battle_category' => 'castle_structure'], ['Siege Night', 'Fortress']],
-            'audience'           => [['audience' => 'veteran'], ['Archery Duel', 'Siege Night']],
+            // game-wright-09: "Best for" is two flags; "not for youth" (Siege Night) stays out even with games that don't say.
+            'youth unset too'    => [['youth' => '1', 'include_unset' => '1'], ['Ring the Bell', 'Capture the Flag', 'Archery Duel', 'Mystery Game', 'Zeta Drill', 'Flag Rush', 'Fortress']],
+            'newcomer unset too' => [['newcomer' => '1', 'include_unset' => '1'], ['Ring the Bell', 'Capture the Flag', 'Mystery Game', 'Zeta Drill', 'Flag Rush', 'Fortress']],
+            'newcomer and youth' => [['newcomer' => '1', 'youth' => '1'], ['Ring the Bell', 'Capture the Flag']],
             'setup effort'       => [['setup_effort' => 'minimal'], ['Ring the Bell', 'Capture the Flag', 'Flag Rush']],
             'mode'               => [['mode' => 'ditch'], ['Ring the Bell', 'Zeta Drill', 'Flag Rush']],
             'two modes'          => [['mode' => 'ditch,militia'], ['Ring the Bell', 'Capture the Flag', 'Zeta Drill', 'Flag Rush']],
@@ -251,6 +254,103 @@ final class BattleGameSearchTest extends TestCase
         $this->assertNotContains('Siege Night', $thrown);
         $youth = $this->names($this->find('outsider', ['youth' => '1', 'include_unset' => '1']));
         $this->assertContains('Mystery Game', $youth);
+    }
+
+    public function testLimitsKeepGamesThatDoNotSayOnlyWhenAsked(): void
+    {
+        // Complexity: Ring 2, Archery 1, Zeta 1, Rush 2; Mystery does not say.
+        $base = $this->find('outsider', ['complexity_max' => '2']);
+        $this->assertSame($this->sorted(['Ring the Bell', 'Archery Duel', 'Zeta Drill', 'Flag Rush']), $this->sorted($this->names($base)));
+        $this->assertSame(1, $base['UnsetCount'], 'the link offers the game that does not say');
+        $with = $this->find('outsider', ['complexity_max' => '2', 'include_unset' => '1']);
+        $this->assertSame($this->sorted(['Ring the Bell', 'Archery Duel', 'Zeta Drill', 'Flag Rush', 'Mystery Game']), $this->sorted($this->names($with)));
+        $this->assertNull($with['UnsetCount']);
+        $this->assertContains('Mystery Game', $this->names($this->find('outsider', ['intensity_max' => '2', 'include_unset' => '1'])));
+        $this->assertNotContains('Mystery Game', $this->names($this->find('outsider', ['intensity_max' => '2'])));
+        $this->assertSame(1, $this->find('outsider', ['intensity_max' => '2'])['UnsetCount']);
+    }
+
+    public function testMaxMinutesCountsSetupAndKeepsGamesThatDoNotSayWhenAsked(): void
+    {
+        // Ring 20, Archery 10, Zeta 15, Rush 12 minutes; Mystery does not say. Long Setup is 20 + 15 setup.
+        $this->mk('longsetup', 'Long Setup', ['total_min' => 4, 'total_max' => 10, 'duration_min' => 20, 'setup_minutes' => 15], ['modes' => ['ditch']]);
+        $base = $this->find('outsider', ['max_minutes' => '30']);
+        $names = $this->names($base);
+        $this->assertSame($this->sorted(['Ring the Bell', 'Archery Duel', 'Zeta Drill', 'Flag Rush']), $this->sorted($names));
+        $this->assertNotContains('Long Setup', $names, '20 + 15 setup is over 30');
+        $this->assertSame(1, $base['UnsetCount']);
+        $this->assertContains('Long Setup', $this->names($this->find('outsider', ['max_minutes' => '35'])));
+        $with = $this->names($this->find('outsider', ['max_minutes' => '30', 'include_unset' => '1']));
+        $this->assertContains('Mystery Game', $with);
+        $this->assertNotContains('Long Setup', $with);
+    }
+
+    public function testHideModifiersLeavesBaseGames(): void
+    {
+        $this->mk('zombie', 'Zombie Rule', ['is_modifier' => 1, 'total_min' => 6, 'total_max' => 30], ['modes' => ['militia']]);
+        $this->assertContains('Zombie Rule', $this->names($this->find('outsider', [])));
+        $hidden = $this->names($this->find('outsider', ['hide_modifiers' => '1']));
+        $this->assertNotContains('Zombie Rule', $hidden);
+        $this->assertContains('Ring the Bell', $hidden);
+    }
+
+    public function testModifiersAreNotSuggestedButStaplesAreMarked(): void
+    {
+        $this->mk('zombie', 'Zombie Rule', ['is_modifier' => 1, 'total_min' => 6, 'total_max' => 30], ['modes' => ['militia']]);
+        $this->mk('staple', 'House Staple', ['total_min' => 6, 'total_max' => 30], ['modes' => ['ditch'], 'tags' => ['staple']]);
+        $viewer = $this->bg()->viewer($this->o['outsider']);
+        $f = BattleGame::normalizeFilters([]);
+        $f['props'] = [];
+        $r = $this->bg()->suggestCandidates($viewer, 10, $f, false);
+        $byId = [];
+        foreach ($r['rows'] as $row) {
+            $byId[(int) $row['battlegame_id']] = $row;
+        }
+        $this->assertArrayNotHasKey($this->g['zombie'], $byId, 'a modifier is not a game on its own');
+        $this->assertTrue($byId[$this->g['staple']]['is_staple']);
+        $this->assertFalse($byId[$this->g['bell']]['is_staple']);
+        $this->assertGreaterThanOrEqual(1, $r['unknown'], 'Mystery Game states no player count');
+        $this->assertNull($r['unset'], 'no rule switch is on');
+    }
+
+    public function testSuggestionUnsetCountIsTheGamesASwitchDroppedOnlyForNotSaying(): void
+    {
+        $viewer = $this->bg()->viewer($this->o['outsider']);
+        $strict = BattleGame::normalizeFilters(['no_archery' => '1']);
+        $strict['props'] = [];
+        $loose = BattleGame::normalizeFilters(['no_archery' => '1', 'include_unset' => '1']);
+        $loose['props'] = [];
+        $a = $this->bg()->suggestCandidates($viewer, 8, $strict, false);
+        $b = $this->bg()->suggestCandidates($viewer, 8, $loose, false);
+        $this->assertNull($b['unset']);
+        $this->assertGreaterThanOrEqual(1, $a['unset'], 'Fortress does not say about archery');
+        $this->assertSame(count($b['rows']) - count($a['rows']), $a['unset']);
+    }
+
+    public function testModeGroupsReadTheMagicSwitchOfScenariosAndQuests(): void
+    {
+        // A scenario with no magic belongs with "Classes, no casters"; one that allows magic with "Full magic".
+        $this->mk('quest_none', 'Quiet Quest', ['magic' => 'none', 'classes_mode' => 'all'], ['modes' => ['team_quest']]);
+        $this->mk('quest_none_classless', 'Classless Quest', ['magic' => 'none', 'classes_mode' => 'none'], ['modes' => ['adventure_quest']]);
+        $this->mk('quest_magic', 'Magic Quest', ['magic' => 'allowed', 'classes_mode' => 'all'], ['modes' => ['adventure_quest']]);
+        $this->mk('nomagic', 'Plain Classes', ['magic' => 'none'], ['modes' => ['full_class_no_magic']]);
+        $noCasters = $this->names($this->find('outsider', ['mode_group' => 'classes_no_casters']));
+        $this->assertContains('Quiet Quest', $noCasters);
+        $this->assertContains('Plain Classes', $noCasters);
+        $this->assertNotContains('Classless Quest', $noCasters, 'classes_mode none is not a classes game');
+        $this->assertNotContains('Magic Quest', $noCasters);
+        $this->assertNotContains('Fortress', $noCasters, 'a scenario that allows magic');
+        $magic = $this->names($this->find('outsider', ['mode_group' => 'full_magic']));
+        $this->assertContains('Magic Quest', $magic);
+        $this->assertContains('Fortress', $magic);
+        $this->assertContains('Capture the Flag', $magic, 'full class is always full magic');
+        $this->assertNotContains('Quiet Quest', $magic);
+        $this->assertNotContains('Classless Quest', $magic);
+        $this->assertNotContains('Plain Classes', $magic);
+        // Two groups together are a union.
+        $both = $this->names($this->find('outsider', ['mode_group' => 'classes_no_casters,classless']));
+        $this->assertContains('Quiet Quest', $both);
+        $this->assertContains('Ring the Bell', $both);
     }
 
     // ------------------------------------------------------------------ text search
@@ -324,6 +424,20 @@ final class BattleGameSearchTest extends TestCase
         $this->assertArrayHasKey('why', $r['Rows'][0]);
         $this->assertNotContains('Archery Duel', $names, 'never a game outside the range');
         $this->assertNotContains('Siege Night', $names);
+    }
+
+    public function testFitSortListsUnsaidGamesAfterTheFittingOnesWhenAsked(): void
+    {
+        $fitting = ['Zeta Drill', 'Capture the Flag', 'Flag Rush', 'Ring the Bell'];
+        foreach ([['sort' => 'fit'], []] as $sort) {
+            $r = $this->find('outsider', $sort + ['players' => '8', 'include_unset' => '1']);
+            $this->assertSame([...$fitting, 'Mystery Game'], $this->names($r));
+            $this->assertSame(5, $r['Total']);
+            $this->assertArrayNotHasKey('tier', $r['Rows'][4], 'a game that does not say is not called a fit');
+            $this->assertSame($fitting, $this->names($this->find('outsider', $sort + ['players' => '8'])));
+        }
+        $r = $this->bg()->search($this->bg()->viewer($this->o['outsider']), ['players' => '8', 'include_unset' => '1', 'per_page' => 2, 'page' => 3]);
+        $this->assertSame(['Mystery Game'], $this->names($r));
     }
 
     public function testFitSortPages(): void

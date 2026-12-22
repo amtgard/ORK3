@@ -580,11 +580,11 @@ html[data-theme="dark"] .att-qa-empty { color: var(--ork-text-muted); }
 
 		<!-- Table area -->
 		<div class="rp-table-area">
-<?php if ((int)$Id > 0 && (!defined('BGL_ENABLED') || BGL_ENABLED)) : ?>
+<?php if ((int)$Id > 0 && bgl_enabled()) : ?>
 			<?php /* Battle game suggestions: closed and empty until opened. Nothing is fetched, parsed or queried before then. */ ?>
 			<details class="bgl-suggest" id="bgl-suggest" data-park="<?=(int)$Id?>" data-date="<?=htmlspecialchars($AttendanceDate)?>" data-listed="<?=(int)$total?>" data-base="<?=UIR?>">
-				<summary class="bgl-suggest-summary"><i class="fas fa-chess-knight"></i> Battle games for today<span class="bgl-suggest-n"></span></summary>
-				<div class="bgl-suggest-body" id="bgl-suggest-body" aria-live="polite"></div>
+				<summary class="bgl-suggest-summary"><i class="fas fa-chess-knight" aria-hidden="true"></i> Battle games for today<span class="bgl-suggest-n"></span></summary>
+				<div class="bgl-suggest-body" id="bgl-suggest-body"></div>
 			</details>
 			<script>
 			(function () {
@@ -593,7 +593,10 @@ html[data-theme="dark"] .att-qa-empty { color: var(--ork-text-muted); }
 				var loaded = false;
 				var listed = parseInt(d.getAttribute('data-listed'), 10), sn = d.querySelector('.bgl-suggest-n');
 				if (sn && listed > 0) sn.textContent = ' (' + listed + ' signed in)';
+				// The sign-in form posts and reloads the page: keep the panel open across it (this tab, this park and day).
+				var openKey = 'bgl-suggest-open:' + parseInt(d.getAttribute('data-park'), 10) + ':' + d.getAttribute('data-date');
 				d.addEventListener('toggle', function () {
+					try { if (d.open) sessionStorage.setItem(openKey, '1'); else sessionStorage.removeItem(openKey); } catch (e) { /* storage may be blocked */ }
 					if (!d.open || loaded) return;
 					loaded = true;
 					var css = document.createElement('link');
@@ -609,6 +612,7 @@ html[data-theme="dark"] .att-qa-empty { color: var(--ork-text-muted); }
 					};
 					document.head.appendChild(s);
 				});
+				try { if (sessionStorage.getItem(openKey) === '1') d.open = true; } catch (e) { /* storage may be blocked */ }
 			})();
 			</script>
 <?php endif; ?>

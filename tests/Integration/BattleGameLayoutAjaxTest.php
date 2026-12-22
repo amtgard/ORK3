@@ -121,9 +121,9 @@ final class BattleGameLayoutAjaxTest extends TestCase
         $hiddenGame = $this->completeGame($this->o['owner']);
         $hid = $this->makeLayout($hiddenGame);
         $r = $this->body('layoutSaveBody', ['id' => (string) $hid, 'rev' => '1', 'doc' => json_encode($doc)], $this->o['outsider']);
-        $this->assertSame(['status' => 1, 'error' => 'Layout not found.'], $r);
+        $this->assertSame(['status' => 1, 'error' => 'Map not found.'], $r);
         $r = $this->body('layoutSaveBody', ['id' => '99999999', 'rev' => '1', 'doc' => json_encode($doc)], $this->o['outsider']);
-        $this->assertSame(['status' => 1, 'error' => 'Layout not found.'], $r);
+        $this->assertSame(['status' => 1, 'error' => 'Map not found.'], $r);
     }
 
     public function testFieldRulesBodyReportsRealLayoutCounts(): void
@@ -169,7 +169,7 @@ final class BattleGameLayoutAjaxTest extends TestCase
         $this->assertArrayHasKey('suitability', $c['game']);
         $this->assertStringNotContainsString('<red>', substr($html, (int) strpos($html, 'window.BglConfig'), 200000));
         // Anyone else, even a viewer of the public game, is told the same thing as for a missing layout.
-        $this->assertStringContainsString('Layout not found.', $this->page((string) $id, $this->o['outsider'])[0]);
-        $this->assertStringContainsString('Layout not found.', $this->page('99999999', $this->o['owner'])[0]);
+        $this->assertStringContainsString('Map not found.', $this->page((string) $id, $this->o['outsider'])[0]);
+        $this->assertStringContainsString('Map not found.', $this->page('99999999', $this->o['owner'])[0]);
     }
 }

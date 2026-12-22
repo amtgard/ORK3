@@ -47,12 +47,13 @@
         "elements": [
           {
             "id": "m1",
-            "type": "reeve",
+            "type": "team_start",
             "shape": {
               "kind": "point",
               "x": 15,
               "y": 10
-            }
+            },
+            "team_id": 1
           }
         ]
       }

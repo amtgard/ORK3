@@ -271,6 +271,36 @@ final class BattleGameShareTest extends TestCase
         $this->assertSame(1, $this->bg()->setShareLink($id, $this->o['owner'], 'sideways')['Status']);
     }
 
+    public function testALinkNeedsOnlyTitleSummaryAndRules(): void
+    {
+        $id = $this->game($this->o['owner'], ['summary' => 'BGLTEST one line', 'rules_md' => 'BGLTEST rules']);
+        $on = $this->bg()->setShareLink($id, $this->o['owner'], 'on');
+        $this->assertSame(0, $on['Status'], json_encode($on));
+        $this->assertNotNull($this->bg()->getBySlug($on['Slug']));
+        // The other levels keep their rules, and the link outlives the refusal.
+        $park = $this->bg()->setVisibility($id, $this->o['owner'], 'park');
+        $this->assertSame(1, $park['Status']);
+        $this->assertContains('modes', array_column($park['Problems'], 'field'));
+        $this->assertNotNull($this->bg()->getBySlug($on['Slug']));
+    }
+
+    public function testALinkWithoutRulesIsRefusedAndSaysWhatIsMissing(): void
+    {
+        $id = $this->game($this->o['owner'], ['summary' => 'BGLTEST one line']);
+        $r = $this->bg()->setShareLink($id, $this->o['owner'], 'on');
+        $this->assertSame([1, 'Add these before making a link:'], [$r['Status'], $r['Error']]);
+        $this->assertSame(['core.rules_md'], array_column($r['Problems'], 'field'));
+        $this->assertNull($this->gameRow($id)['share_slug']);
+    }
+
+    public function testALinkStillPassesTheLanguageCheck(): void
+    {
+        $id = $this->game($this->o['owner'], ['summary' => 'BGLTEST one line', 'rules_md' => 'BGLTEST ' . self::badWord()]);
+        $r = $this->bg()->setShareLink($id, $this->o['owner'], 'on');
+        $this->assertSame([1, ProfanityFilter::ERROR_MESSAGE], [$r['Status'], $r['Error']]);
+        $this->assertNull($this->gameRow($id)['share_slug']);
+    }
+
     public function testGetBySlug(): void
     {
         $id = $this->completeGame($this->o['owner']);
@@ -316,6 +346,24 @@ final class BattleGameShareTest extends TestCase
         $this->bg()->setShareLink($id, $this->o['owner'], 'on');
         $r = $this->bg()->update($id, $this->o['owner'], $this->updateDoc(self::badWord()), 1);
         $this->assertArrayHasKey('roles.0.name', $r['Errors']);
+    }
+
+    public function testALinkedGameCannotGainBannedWordsInItsRules(): void
+    {
+        $doc = ['core' => ['title' => 'BGLTEST edited', 'summary' => 'BGLTEST one line', 'rules_md' => 'BGLTEST ' . self::badWord()]];
+        foreach (['private', 'public'] as $visibility) {
+            $id = $this->completeGame($this->o['owner']);
+            $this->bg()->setVisibility($id, $this->o['owner'], $visibility);
+            $this->assertSame(0, $this->bg()->setShareLink($id, $this->o['owner'], 'on')['Status']);
+            $r = $this->bg()->update($id, $this->o['owner'], $doc, 1);
+            $this->assertSame([1, ProfanityFilter::ERROR_MESSAGE], [$r['Status'], $r['Error']], $visibility);
+            $this->assertArrayHasKey('core.rules_md', $r['Errors']);
+            $this->assertSame('BGLTEST rules', $this->gameRow($id)['rules_md'], 'nothing was saved');
+            // With the link off the rules text is not read, as before.
+            $this->bg()->setShareLink($id, $this->o['owner'], 'off');
+            $r = $this->bg()->update($id, $this->o['owner'], $doc, 1);
+            $this->assertSame(0, $r['Status'], json_encode($r));
+        }
     }
 
     public function testPrivateGameWithoutLinkAcceptsAnyWords(): void

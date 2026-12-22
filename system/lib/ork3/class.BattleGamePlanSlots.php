@@ -16,7 +16,12 @@ final class BattleGamePlanSlots
         if ($id <= 0 || (int) ($ctx['uid'] ?? 0) <= 0) {
             return '';
         }
-        return "\t\t\t\t" . '<button type="button" class="bgl-btn" id="bgx-plan-add" data-game="' . $id . '"><i class="fas fa-clipboard-list" aria-hidden="true"></i> Add to plan</button>' . "\n"
-            . "\t\t\t\t" . '<a class="bgl-btn" href="' . htmlspecialchars(UIR . 'BattleGameX/plans', ENT_QUOTES, 'UTF-8') . '">My plans</a>' . "\n";
+        return "\t\t\t\t" . '<button type="button" class="bgl-btn" id="bgx-plan-add" data-game="' . $id . '"><i class="fas fa-clipboard-list" aria-hidden="true"></i> Add to plan</button>' . "\n";
+    }
+
+    /** The plans entry of the module navigation (signed-in viewers). @param array $ctx {uid, section, exact, park_id} */
+    public static function nav(array $ctx): string
+    {
+        return (int) ($ctx['uid'] ?? 0) > 0 ? BattleGameFeatures::navLink($ctx, 'plans', 'Plans', 'BattleGameX/plans') : '';
     }
 }

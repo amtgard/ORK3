@@ -1,7 +1,7 @@
 <?php
 
 /**
- * BattleGameCollectionSlots — CA-06's server slots: a "Collections" link under the library's tabs (library_tabs) and an "Add to collection"
+ * BattleGameCollectionSlots — CA-06's server slots: the "Collections" entry of the module navigation (library_nav) and an "Add to collection"
  * button among the game page's actions (game_view_actions, signed-in visitors). The picker is drawn by battlegame-x-collections.js.
  * Cuttable with CA-06: BattleGameFeatures::slots() names these only inside the CA-06 block.
  *
@@ -9,11 +9,10 @@
  */
 final class BattleGameCollectionSlots
 {
-    /** @param array $ctx {scope, filters, uid, route} */
-    public static function tabs(array $ctx): string
+    /** The Collections entry of the module navigation; public collections are open to everyone. @param array $ctx {uid, section, exact, park_id} */
+    public static function nav(array $ctx): string
     {
-        return "\t" . '<p class="bgl-hint bgx-col-link"><a class="bgl-btn" href="' . htmlspecialchars(UIR . 'BattleGameX/collections', ENT_QUOTES, 'UTF-8')
-            . '"><i class="fas fa-layer-group" aria-hidden="true"></i> Collections</a></p>' . "\n";
+        return BattleGameFeatures::navLink($ctx, 'collections', 'Collections', 'BattleGameX/collections');
     }
 
     /** @param array $ctx {game: the BattleGame::get payload, uid: int, slug: ?string} */

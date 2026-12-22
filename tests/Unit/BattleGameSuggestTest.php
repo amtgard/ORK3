@@ -13,7 +13,7 @@ final class BattleGameSuggestTest extends TestCase
         return $over + [
             'title' => 'Game', 'total_min' => 6, 'total_max' => 20, 'players_min' => null, 'players_max' => null,
             'players_ideal_min' => null, 'players_ideal_max' => null, 'count_basis' => 'total', 'team_structure' => 'two_team',
-            'team_count_min' => null, 'team_count_max' => null, 'team_size_fixed' => null, 'uneven_ok' => null,
+            'team_count_min' => null, 'team_count_max' => null, 'team_size_fixed' => null, 'uneven_ok' => 0,
             'reeves_min' => null, 'duration_min' => null, 'setup_minutes' => null, 'roles' => [],
         ];
     }
@@ -138,6 +138,38 @@ final class BattleGameSuggestTest extends TestCase
         $row = $r['fits'][0] ?? $r['great'][0];
         $this->assertSame('Odd number: one side will be short.', $row['note']);
         $this->assertSame(55, $row['score'], 'fits is 60, minus 5');
+    }
+
+    public function testUnsetUnevenOkIsNotSaidSoNoPenaltyAndNoNote(): void
+    {
+        foreach ([null, ''] as $unset) {
+            $g = self::g(['players_min' => 4, 'total_min' => 4, 'uneven_ok' => $unset]);
+            $this->assertSame(['ok' => true, 'penalty' => 0, 'note' => null], BattleGameSuggest::teamArithmetic($g, 7));
+            $row = BattleGameSuggest::rank([$g], 7)['fits'][0] ?? BattleGameSuggest::rank([$g], 7)['great'][0];
+            $this->assertSame(60, $row['score']);
+            $this->assertNull($row['note']);
+        }
+        // An explicit 0 still penalises, and "too few for even teams" is unchanged.
+        $a = BattleGameSuggest::teamArithmetic(self::g(['uneven_ok' => '0', 'players_min' => 4, 'total_min' => 4]), 7);
+        $this->assertSame(-5, $a['penalty']);
+        $per = self::g(['uneven_ok' => null, 'count_basis' => 'per_team', 'players_min' => 3, 'players_max' => 10, 'total_min' => 6, 'total_max' => 20]);
+        $this->assertSame('Too few for even teams', BattleGameSuggest::teamArithmetic($per, 5)['note']);
+    }
+
+    public function testStapleIsExemptFromThePlayedRecentlyPenalty(): void
+    {
+        foreach ([['is_staple' => true], ['tags' => ['Staple']], ['tags' => ['ditch', ' staple ']]] as $mark) {
+            foreach ([0, 5, 14, 30] as $days) {
+                $row = BattleGameSuggest::rank([self::ffa($mark + ['last_played_days' => $days])], 12, [])['fits'][0];
+                $this->assertSame(60, $row['score'], 'staple, ' . $days . ' days');
+            }
+        }
+        $row = BattleGameSuggest::rank([self::ffa(['is_staple' => true, 'last_played_days' => 0])], 12, [])['fits'][0];
+        $this->assertContains('Played here today', $row['why'], 'the chip stays');
+        $row = BattleGameSuggest::rank([self::ffa(['tags' => ['other'], 'is_staple' => false, 'last_played_days' => 0])], 12, [])['fits'][0];
+        $this->assertSame(20, $row['score'], 'not a staple');
+        $this->assertTrue(BattleGameSuggest::isStaple(['tags' => ['staple']]));
+        $this->assertFalse(BattleGameSuggest::isStaple(['tags' => ['staples']]));
     }
 
     public function testUnevenOkHasNoPenalty(): void
@@ -281,7 +313,7 @@ final class BattleGameSuggestTest extends TestCase
         $this->assertSame(['Fresh', 'Aaa Played'], array_column($r['fits'], 'title'), 'the played game sorts below an equal one even though it sorts first by title');
         $row = $r['fits'][1];
         $this->assertSame(20, $row['score']);
-        $this->assertContains('Played here last week', $row['why']);
+        $this->assertContains('Played here this week', $row['why']);
         $this->assertSame(3, $row['last_played']);
         $this->assertNull($r['fits'][0]['last_played']);
     }
@@ -291,11 +323,14 @@ final class BattleGameSuggestTest extends TestCase
         $score = static function (?int $days): array {
             $g = self::ffa(['last_played_days' => $days]);
             $row = BattleGameSuggest::rank([$g], 12, [])['fits'][0];
-            return [$row['score'], array_values(array_filter($row['why'], static fn($w) => str_starts_with($w, 'Played here')))];
+            return [$row['score'], array_values(array_filter($row['why'], static fn ($w) => str_starts_with($w, 'Played here')))];
         };
         $this->assertSame([60, []], $score(null));
         $this->assertSame([20, ['Played here today']], $score(0));
-        $this->assertSame([20, ['Played here last week']], $score(7));
+        $this->assertSame([20, ['Played here yesterday']], $score(1));
+        $this->assertSame([20, ['Played here this week']], $score(2));
+        $this->assertSame([20, ['Played here this week']], $score(7));
+        $this->assertSame([20, ['Played here in the last two weeks']], $score(8));
         $this->assertSame([20, ['Played here in the last two weeks']], $score(14));
         $this->assertSame([50, ['Played here recently']], $score(15));
         $this->assertSame([50, ['Played here recently']], $score(42));

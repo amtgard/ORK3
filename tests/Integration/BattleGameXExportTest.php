@@ -61,6 +61,38 @@ final class BattleGameXExportTest extends TestCase
         return $ctl->data + ['template' => $ctl->template];
     }
 
+    /** Review gatekeeper-08: get() withholds a variant's Markdown from non-editors; the export of a public game still carries it. */
+    public function testAnOutsiderExportKeepsEveryVariantsDescription(): void
+    {
+        $g = $this->full($this->o['owner'], ['visibility' => 'public']);
+        $this->child('variants', $g, ['title' => 'Night rules', 'description_md' => 'Torches only after **dusk**.']);
+        $x = new Model_BattleGameX();
+        $md = $x->export_get($g, $this->o['outsider'], null, 'md');
+        $this->assertSame(0, $md['Status'], json_encode($md));
+        $this->assertStringContainsString('## Variant: Night rules', $md['Body']);
+        $this->assertStringContainsString('Torches only after **dusk**.', $md['Body']);
+        $json = json_decode($x->export_get($g, 0, null, 'json')['Body'], true);
+        $this->assertSame('Torches only after **dusk**.', $json['game']['variants'][0]['description_md'] ?? ($json['variants'][0]['description_md'] ?? null), 'signed out');
+    }
+
+    /** Review gatekeeper-01: a removed or held field's drawing is not in the JSON export of a game with a layout on it. */
+    public function testJsonExportCarriesNoDrawingOfARemovedOrHeldField(): void
+    {
+        $doc = json_encode(['schema' => 1, 'kind' => 'field', 'grid' => ['w' => 20, 'h' => 14], 'playable' => [[2, 2, 17]], 'nogo' => [], 'layers' => [['id' => 'features', 'elements' => [['id' => 'e1', 'type' => 'tree', 'name' => 'BGLTEST SecretOak']]]], 'labels' => [['id' => 'l1', 'text' => 'BGLTEST SecretLabel']]]);
+        $f = $this->fieldRowInsert($this->o['owner'], [], 'field-valid-rect');
+        $this->pdo->exec('UPDATE ' . DB_PREFIX . "battlegame_field_version SET doc = '" . str_replace("'", "''", $doc) . "' WHERE field_id = $f");
+        $g = $this->full($this->o['owner'], ['visibility' => 'public']);
+        $this->layout($g, $f);
+        $x = new Model_BattleGameX();
+        $this->assertStringContainsString('SecretOak', $x->export_get($g, $this->o['outsider'], null, 'json')['Body'], 'visible to begin with (the field is drawn, notes aside)');
+        foreach (["hold_by = " . (int) $this->o['owner'] . ", hold_level = 'admin', hold_at = NOW()" => 'held', "hold_by = NULL, hold_level = NULL, hold_at = NULL, status = 'removed'" => 'removed'] as $set => $why) {
+            $this->pdo->exec('UPDATE ' . DB_PREFIX . "battlegame_field SET $set WHERE field_id = $f");
+            $body = $x->export_get($g, $this->o['outsider'], null, 'json')['Body'];
+            $this->assertStringNotContainsString('SecretOak', $body, $why);
+            $this->assertStringNotContainsString('SecretLabel', $body, $why);
+        }
+    }
+
     public function testAPrivateGameIsNotFoundForAnotherPlayerAndTheOwnerGetsAFile(): void
     {
         $g = $this->full($this->o['owner']);
@@ -162,6 +194,6 @@ final class BattleGameXExportTest extends TestCase
         BattleGameFeatures::allOff();
         $this->assertStringNotContainsString('export', BattleGameFeatures::render('game_view_actions', $ctx));
         $this->assertSame('BattleGameX_notfound.tpl', $this->page('12/md', 0)['template'], 'flag off: the route is not there');
-        $this->assertSame([], array_filter(BattleGameFeatures::clientAddons('game_view'), static fn($a) => $a['name'] === 'export'));
+        $this->assertSame([], array_filter(BattleGameFeatures::clientAddons('game_view'), static fn ($a) => $a['name'] === 'export'));
     }
 }

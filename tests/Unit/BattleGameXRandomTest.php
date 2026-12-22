@@ -27,7 +27,7 @@ final class BattleGameXRandomTest extends TestCase
 
     public function testASeededPickIsDeterministic(): void
     {
-        $a = array_map(fn($i) => BattleGameRandom::pick(self::rows(), [], self::rng(42))['id'], range(1, 3));
+        $a = array_map(fn ($i) => BattleGameRandom::pick(self::rows(), [], self::rng(42))['id'], range(1, 3));
         $this->assertSame([$a[0], $a[0], $a[0]], $a);
         $seq1 = [];
         $seq2 = [];
@@ -61,6 +61,10 @@ final class BattleGameXRandomTest extends TestCase
         $this->assertSame(1, BattleGameRandom::weight(['tier' => 'stretch', 'last_played' => 0]), 'never below one');
         $this->assertSame(6, BattleGameRandom::weight(['tier' => 'great', 'last_played' => 15]));
         $this->assertSame(6, BattleGameRandom::weight(['tier' => 'great', 'last_played' => null]));
+        // game-wright-21: a staple (is_staple or the tag) keeps its weight when played recently.
+        $this->assertSame(6, BattleGameRandom::weight(['tier' => 'great', 'last_played' => 0, 'is_staple' => true]));
+        $this->assertSame(6, BattleGameRandom::weight(['tier' => 'great', 'last_played' => 3, 'tags' => ['Staple']]));
+        $this->assertSame(1, BattleGameRandom::weight(['tier' => 'great', 'last_played' => 3, 'tags' => ['other']]));
     }
 
     public function testOverTenThousandPicksTheSharesAreWithinTenPercentOfExpected(): void
@@ -81,9 +85,9 @@ final class BattleGameXRandomTest extends TestCase
     public function testADuplicateIdIsOneEntryAndAWildRandIsClamped(): void
     {
         $rows = [['id' => 1, 'tier' => 'great'], ['id' => 1, 'tier' => 'stretch']];
-        $this->assertSame('great', BattleGameRandom::pick($rows, [], static fn(int $m) => 0)['tier']);
-        $this->assertSame(1, BattleGameRandom::pick($rows, [], static fn(int $m) => 999)['id']);
-        $this->assertSame(1, BattleGameRandom::pick($rows, [], static fn(int $m) => -5)['id']);
+        $this->assertSame('great', BattleGameRandom::pick($rows, [], static fn (int $m) => 0)['tier']);
+        $this->assertSame(1, BattleGameRandom::pick($rows, [], static fn (int $m) => 999)['id']);
+        $this->assertSame(1, BattleGameRandom::pick($rows, [], static fn (int $m) => -5)['id']);
     }
 
     public function testTheExcludeListIsCleanedAndCapped(): void

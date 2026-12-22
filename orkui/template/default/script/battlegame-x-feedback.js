@@ -26,6 +26,11 @@
         out[key] = state[key] === value ? '' : value;
         return out;
     }
+    /** Minutes the page already knows (the runner times the game): a whole number from 1 to 600 as text, else ''. */
+    function prefillMinutes(v) {
+        var n = Math.round(Number(v));
+        return isFinite(n) && n >= 1 && n <= 600 ? String(n) : '';
+    }
     function fromServer(fb) {
         var s = blank();
         if (fb) {
@@ -56,7 +61,7 @@
     }
 
     /** Draw the taps for one play inside $host (replacing an earlier set). */
-    function renderTaps(win, cfg, playId, host) {
+    function renderTaps(win, cfg, playId, host, minutes) {
         var doc = win.document;
         var old = host.querySelector ? host.querySelector('.bgx-fb') : null;
         if (old) old.remove();
@@ -64,6 +69,7 @@
         box.setAttribute('role', 'group'); box.setAttribute('aria-label', 'How did it go?');
         host.appendChild(box);
         var state = blank();
+        state.minutes = prefillMinutes(minutes);
         var status = el(doc, 'span', 'bgx-fb-msg'); status.setAttribute('role', 'status');
         var timer = null;
 
@@ -71,6 +77,7 @@
             status.textContent = 'Saving...'; status.className = 'bgx-fb-msg';
             call(win, cfg, 'feedback_save', payload(playId, state)).then(function (r) {
                 if (r.status === 0) { status.textContent = 'Saved. Thank you.'; return; }
+                if (r.csrf_token) cfg.csrf = r.csrf_token;   // a stale token comes back with a fresh one: the next tap just works
                 status.textContent = r.csrf ? 'Your session expired. Reload the page.' : (r.error || 'Could not save that.');
                 status.className = 'bgx-fb-msg bgx-fb-bad';
             });
@@ -101,7 +108,11 @@
         }
         draw();
         call(win, cfg, 'feedback_mine', { play_id: playId }).then(function (r) {
-            if (r.status === 0 && r.feedback) { state = fromServer(r.feedback); draw(); }
+            if (r.status === 0 && r.feedback) {
+                var shown = fromServer(r.feedback);
+                if (!shown.minutes) shown.minutes = state.minutes;   // an earlier entry without minutes keeps the one the page offered
+                state = shown; draw();
+            }
         });
         return box;
     }
@@ -121,10 +132,10 @@
                 if (!token) return;
                 var panel = host.closest ? host.closest('[data-base]') : null;
                 var uir = ctx.uir || (panel ? panel.getAttribute('data-base') : '');
-                renderTaps(win, { uir: uir, csrf: token }, ctx.play_id, host);
+                renderTaps(win, { uir: uir, csrf: token }, ctx.play_id, host, ctx.minutes);
             });
         }
     }
 
-    return { blank: blank, toggle: toggle, fromServer: fromServer, payload: payload, start: start };
+    return { blank: blank, toggle: toggle, fromServer: fromServer, payload: payload, prefillMinutes: prefillMinutes, start: start };
 }));

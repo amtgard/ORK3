@@ -34,11 +34,30 @@ final class BattleGameFitTest extends TestCase
     #[DataProvider('cases')]
     public function testSiteConflicts(array $c): void
     {
-        $got = array_map(static fn($e) => ['rule' => $e['rule'], 'level' => $e['level']], BattleGameFit::siteConflicts($c['game'], $c['rules'], $c['site']));
+        $got = array_map(static fn ($e) => ['rule' => $e['rule'], 'level' => $e['level']], BattleGameFit::siteConflicts($c['game'], $c['rules'], $c['site']));
         $this->assertSame($c['expect'], $got, $c['name']);
         foreach (BattleGameFit::siteConflicts($c['game'], $c['rules'], $c['site']) as $e) {
             $this->assertNotSame('', $e['message']);
         }
+        if (isset($c['messages'])) {
+            $this->assertSame($c['messages'], array_column(BattleGameFit::siteConflicts($c['game'], $c['rules'], $c['site']), 'message'), $c['name']);
+        }
+    }
+
+    public function testGameFromReturnsEveryFitColumnAndTheProps(): void
+    {
+        $row = ['projectiles' => 'allowed', 'total_min' => 8, 'unrelated' => 'x'];
+        $props = [['kind' => 'structure', 'required' => 1]];
+        $g = BattleGameFit::gameFrom($row, $props);
+        foreach (BattleGameFit::FIT_COLUMNS as $col) {
+            $this->assertArrayHasKey($col, $g, $col);
+        }
+        $this->assertSame('allowed', $g['projectiles']);
+        $this->assertSame(8, $g['total_min']);
+        $this->assertNull($g['siege']);
+        $this->assertSame($props, $g['props']);
+        $this->assertArrayNotHasKey('unrelated', $g);
+        $this->assertSame(count(BattleGameFit::FIT_COLUMNS) + 1, count($g));
     }
 
     public function testMessagesUseTheSiteName(): void
@@ -53,7 +72,7 @@ final class BattleGameFitTest extends TestCase
     #[DataProvider('ackCases')]
     public function testValidAcks(array $c): void
     {
-        $got = array_map(static fn($a) => $a['rule'], BattleGameFit::validAcks($c['acks'], $c['rules']));
+        $got = array_map(static fn ($a) => $a['rule'], BattleGameFit::validAcks($c['acks'], $c['rules']));
         $this->assertSame($c['expectValid'], $got, $c['name']);
     }
 
@@ -75,5 +94,13 @@ final class BattleGameFitTest extends TestCase
     {
         $this->assertSame('16|', BattleGameFit::ruleSignature(['value_int' => 16, 'value_text' => null]));
         $this->assertSame('|after 9', BattleGameFit::ruleSignature(['value_int' => null, 'value_text' => 'after 9']));
+    }
+
+    public function testGameFromDerivesAnchoredPropsFromAnchoredProps(): void
+    {
+        $g = BattleGameFit::gameFrom([], [['kind' => 'flag', 'required' => 1, 'anchored' => 1]]);
+        $this->assertSame(1, $g['anchored_props']);
+        $this->assertNull(BattleGameFit::gameFrom([], [])['anchored_props']);
+        $this->assertSame(0, BattleGameFit::gameFrom(['anchored_props' => 0], [['kind' => 'flag', 'anchored' => 1]])['anchored_props']);
     }
 }

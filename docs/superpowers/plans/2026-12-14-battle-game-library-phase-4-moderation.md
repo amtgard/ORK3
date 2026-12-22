@@ -154,7 +154,7 @@ public function activity(int $gameId, int $uid): array;                // Status
   can share it again. (Admin remove/restore is covered by integration tests only; never sign in as `admin` in a
   browser.)
 - [ ] **Step 5:** Full checks (README §9). **Step 6: Commit** `Battle games: moderation UI, hold banner, history, removed tab`.
-- [ ] **Step 7: Push** `git push origin feature/battle-game-library`.
+- [ ] **Step 7: Push** `git push origin feature/battlegame-library`.
 
 ## Acceptance criteria
 

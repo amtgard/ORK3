@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 use PHPUnit\Framework\TestCase;
 
-/** Phase 8 review fixes that are pure (M1 date validation, M2 the page config key, M5 print scope). */
-final class BattleGameReview8Test extends TestCase
+/** The headcount SQL only takes a validated calendar date (phase 8 review M1). */
+final class BattleGameHeadcountSqlTest extends TestCase
 {
     public function testHeadcountSqlRefusesAnUnvalidatedDate(): void
     {
@@ -32,19 +32,5 @@ final class BattleGameReview8Test extends TestCase
         $this->assertSame(['signed_in' => 0, 'casters' => 0], $bg->headcount(1, "2026-01-01' OR '1'='1"));
         $this->assertSame([], $bg->classTallies(1, "2026-01-01' OR '1'='1"));
         $this->assertSame(['signed_in' => 0, 'casters' => 0], $bg->headcount(1, ''));
-    }
-
-    public function testThePrintRulesLiveInTheirOwnFileLinkedByLibraryPagesOnly(): void
-    {
-        $dir = __DIR__ . '/../../orkui/template/default/';
-        $this->assertStringNotContainsString('@media print', (string) file_get_contents($dir . 'style/battlegame.css'), 'the file the attendance panel loads has no print rules');
-        $this->assertStringContainsString('@media print', (string) file_get_contents($dir . 'style/battlegame-print.css'));
-        $this->assertStringNotContainsString('battlegame-print', (string) file_get_contents($dir . 'Attendance_park.tpl'));
-        foreach (glob($dir . 'BattleGame_*.tpl') as $tpl) {
-            $src = (string) file_get_contents($tpl);
-            if (strpos($src, 'style/battlegame.css') !== false) {
-                $this->assertMatchesRegularExpression('/<link rel="stylesheet" media="print".*battlegame-print\.css/', $src, basename($tpl));
-            }
-        }
     }
 }

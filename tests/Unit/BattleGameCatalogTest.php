@@ -23,7 +23,7 @@ final class BattleGameCatalogTest extends TestCase
             'RESPAWN_TRIGGERS' => 24, 'RESPAWN_LOCATIONS' => 20, 'RESPAWN_STARTS' => 24, 'DEAD_ZONES' => 24,
             'REFRESH_TRIGGERS' => 24, 'REFRESH_SCOPES' => 20, 'HEALING' => 20, 'CLASSES_MODES' => 16,
             'TRISTATE' => 10, 'ARMOR' => 14, 'SHIELDS' => 14, 'WEAPON_RULES' => 20, 'BATTLE_CATEGORIES' => 18,
-            'ROLEPLAY' => 10, 'AUDIENCES' => 12, 'TEAM_COLORS' => 12, 'TEAM_SIDES' => 12, 'TEAM_SIZE_MODES' => 12,
+            'ROLEPLAY' => 10, 'TEAM_COLORS' => 12, 'TEAM_SIDES' => 12, 'TEAM_SIZE_MODES' => 12,
             'ROLE_FILLED_BY' => 16, 'ROLE_COUNT_MODES' => 16, 'OBJECTIVE_TYPES' => 24, 'OBJECTIVE_ROLES' => 12,
             'RESTRICTION_KINDS' => 16, 'RESTRICTION_RULES' => 12, 'PER' => 8, 'PROP_KINDS' => 16, 'ZONE_KINDS' => 16,
             'STAFF_ROLES' => 20, 'CREDIT_ROLES' => 16, 'MODES' => 20, 'PURPOSES' => 24,
@@ -88,7 +88,7 @@ final class BattleGameCatalogTest extends TestCase
     public function testEveryLabelNonEmpty(): void
     {
         foreach (BattleGameCatalog::forClient() as $name => $value) {
-            if ($name === 'unset' || !is_array($value) || in_array($name, ['MODE_ALL', 'LIMITS', 'CORE_FIELDS', 'CORE_ORDERED_PAIRS', 'CHILD_LISTS', 'SET_LISTS', 'MODE_DEFAULTS', 'MODE_GROUPS', 'TRISTATE_ORDER', 'REFRESH_VALUE_UNITS', 'VISIBILITY_RANK', 'WIN_TARGET_METRICS', 'OBJECTIVE_TYPES', 'TEAM_COLORS', 'FIELD_ELEMENT_TYPES', 'LAYOUT_ELEMENT_TYPES', 'OBJECTIVE_MARKER', 'ZONE_LAYOUT_TYPE', 'SITE_RULE_CHECKS', 'SITE_RULES', 'MAP_SHAPES_AREA', 'map'], true)) {
+            if ($name === 'unset' || !is_array($value) || in_array($name, ['MODE_ALL', 'LIMITS', 'CORE_FIELDS', 'CORE_ORDERED_PAIRS', 'CHILD_LISTS', 'SET_LISTS', 'MODE_DEFAULTS', 'MODE_GROUPS', 'TRISTATE_ORDER', 'REFRESH_VALUE_UNITS', 'VISIBILITY_RANK', 'WIN_TARGET_METRICS', 'OBJECTIVE_TYPES', 'TEAM_COLORS', 'FIELD_ELEMENT_TYPES', 'LAYOUT_ELEMENT_TYPES', 'OBJECTIVE_MARKER', 'ZONE_LAYOUT_TYPE', 'SITE_RULE_CHECKS', 'SITE_RULES', 'MAP_SHAPES_AREA', 'MAP_COLORS', 'map'], true)) {
                 continue;
             }
             foreach ($value as $k => $label) {
@@ -434,7 +434,7 @@ final class BattleGameCatalogTest extends TestCase
         $this->assertSame(str_repeat('a', 30), BattleGameCatalog::normalizeTag(str_repeat('a', 30)));
         $this->assertNull(BattleGameCatalog::normalizeTag('!!!'));
         $this->assertSame('re-enactment 2', BattleGameCatalog::normalizeTag('Re-enactment 2'));
-        $tags = array_map(static fn($i) => 'tag' . $i, range(1, 9));
+        $tags = array_map(static fn ($i) => 'tag' . $i, range(1, 9));
         $r = BattleGameCatalog::validateDocument(['core' => ['title' => 'x'], 'tags' => $tags], []);
         $this->assertSame('At most 8 tags.', $r['errors']['tags']);
         $this->assertCount(8, $r['doc']['tags']);
@@ -723,7 +723,7 @@ final class BattleGameCatalogTest extends TestCase
     {
         $sql = (string) file_get_contents(__DIR__ . '/../../db-migrations/2026-12-18-battle-game-org-owned-games.sql');
         $this->assertSame(1, preg_match("/owner_type ENUM\\(([^)]*)\\)/", $sql, $m));
-        $values = array_map(static fn(string $v): string => trim($v, " '"), explode(',', $m[1]));
+        $values = array_map(static fn (string $v): string => trim($v, " '"), explode(',', $m[1]));
         $this->assertSame($values, array_keys(BattleGameCatalog::OWNER_TYPES));
     }
 
@@ -732,5 +732,186 @@ final class BattleGameCatalogTest extends TestCase
         $this->assertArrayHasKey('games_per_org', BattleGameCatalog::LIMITS);
         $this->assertSame(500, BattleGameCatalog::LIMITS['games_per_org']);
         $this->assertSame(300, BattleGameCatalog::LIMITS['games_per_owner']);
+    }
+
+    // ----- Review package P7 -------------------------------------------------------------------
+
+    public function testFullClassModesImplyAllClasses(): void
+    {
+        $this->assertSame('all', BattleGameCatalog::MODE_DEFAULTS['full_class']['classes_mode']);
+        $this->assertSame('all', BattleGameCatalog::MODE_DEFAULTS['full_class_no_magic']['classes_mode']);
+        $r = BattleGameCatalog::applyModeDefaults([], ['full_class']);
+        $this->assertSame('all', $r['set']['classes_mode']);
+        // Mixed with a classless mode the two disagree, so the switch is left alone.
+        $this->assertArrayNotHasKey('classes_mode', BattleGameCatalog::applyModeDefaults([], ['militia', 'full_class'])['set']);
+    }
+
+    public function testMagicCannotBeRequiredWhereNoModeAllowsCasters(): void
+    {
+        $this->assertArrayHasKey('core.magic', BattleGameCatalog::consistencyErrors(['magic' => 'required'], ['full_class_no_magic']));
+        $this->assertArrayHasKey('core.magic', BattleGameCatalog::consistencyErrors(['magic' => 'required'], ['ditch', 'full_class_no_magic']));
+        $this->assertSame([], BattleGameCatalog::consistencyErrors(['magic' => 'required'], ['full_class_no_magic', 'full_class']));
+        $this->assertSame([], BattleGameCatalog::consistencyErrors(['magic' => 'required'], ['scenario']));
+    }
+
+    public function testConsistencyWarningsWinTarget(): void
+    {
+        $doc = ['core' => ['win_score_target' => 5], 'objectives' => [['type' => 'strike_target', 'role' => 'win', 'params' => ['strikes_to_win' => 3]]]];
+        $this->assertSame(['core.win_score_target'], array_keys(BattleGameCatalog::consistencyWarnings($doc)));
+        $doc['core']['win_score_target'] = 3;
+        $this->assertSame([], BattleGameCatalog::consistencyWarnings($doc));
+        $doc['core']['win_score_target'] = null;
+        $this->assertSame([], BattleGameCatalog::consistencyWarnings($doc));
+        // Only a win objective counts, and params may be the empty object a stored game carries.
+        $doc = ['core' => ['win_score_target' => 5], 'objectives' => [['type' => 'strike_target', 'role' => 'secondary', 'params' => ['strikes_to_win' => 3]], ['type' => 'last_player_standing', 'params' => (object) []]]];
+        $this->assertSame([], BattleGameCatalog::consistencyWarnings($doc));
+    }
+
+    public function testConsistencyWarningsVipRole(): void
+    {
+        $doc = fn (string $role) => ['core' => [], 'roles' => [['name' => 'King']], 'objectives' => [['type' => 'vip_assassination', 'params' => ['vip_role' => $role]]]];
+        $this->assertSame(['objectives.0.params.vip_role'], array_keys(BattleGameCatalog::consistencyWarnings($doc('Captain'))));
+        $this->assertSame([], BattleGameCatalog::consistencyWarnings($doc('king')));
+        $this->assertSame([], BattleGameCatalog::consistencyWarnings(['core' => [], 'roles' => [], 'objectives' => [['type' => 'vip_assassination', 'params' => ['vip_role' => 'Captain']]]]));
+    }
+
+    public function testConsistencyWarningsDeadZoneAndRotation(): void
+    {
+        $w = static fn (array $core, array $zones = []) => array_keys(BattleGameCatalog::consistencyWarnings(['core' => $core, 'zones' => $zones]));
+        $this->assertSame(['core.dead_zone'], $w(['dead_zone' => 'nirvana']));
+        $this->assertSame(['core.dead_zone'], $w(['dead_zone' => 'jail'], [['kind' => 'nirvana']]));
+        $this->assertSame([], $w(['dead_zone' => 'jail'], [['kind' => 'jail']]));
+        $this->assertSame(['core.dead_zone'], $w(['dead_zone' => 'in_place'], [['kind' => 'nirvana']]));
+        $this->assertSame([], $w(['dead_zone' => 'unset'], [['kind' => 'nirvana']]));
+        $this->assertSame(['core.role_rotation'], $w(['round_structure' => 'role_rotation', 'role_rotation' => 'none']));
+        $this->assertSame([], $w(['round_structure' => 'role_rotation', 'role_rotation' => 'per_round']));
+    }
+
+    public function testConsistencyWarningsFullClassWithNoMagic(): void
+    {
+        $this->assertSame(['core.magic'], array_keys(BattleGameCatalog::consistencyWarnings(['core' => ['magic' => 'none'], 'modes' => [['mode' => 'full_class']]])));
+        $this->assertSame([], BattleGameCatalog::consistencyWarnings(['core' => ['magic' => 'none'], 'modes' => [['mode' => 'full_class'], ['mode' => 'ditch']]]));
+        $this->assertSame([], BattleGameCatalog::consistencyWarnings(['core' => ['magic' => 'allowed'], 'modes' => [['mode' => 'full_class']]]));
+    }
+
+    public function testNewRoundStructures(): void
+    {
+        $this->assertSame('Winner stays on', BattleGameCatalog::ROUND_STRUCTURES['winner_stays']);
+        $this->assertSame('Round robin', BattleGameCatalog::ROUND_STRUCTURES['round_robin']);
+        [$clean, $e] = BattleGameCatalog::validateCore(['title' => 'x', 'round_structure' => 'round_robin']);
+        $this->assertArrayNotHasKey('core.round_structure', $e);
+        $this->assertSame('round_robin', $clean['round_structure']);
+    }
+
+    public function testObjectiveStageIsOneToTwelve(): void
+    {
+        $this->assertSame(['int', 1, 12], BattleGameCatalog::CHILD_LISTS['objectives']['fields']['stage']);
+        $row = fn ($stage) => [['key' => 'a', 'type' => 'elimination', 'stage' => $stage]];
+        [$clean, $e] = BattleGameCatalog::validateList('objectives', $row(3), []);
+        $this->assertSame([], $e);
+        $this->assertSame(3, $clean[0]['stage']);
+        [$clean, $e] = BattleGameCatalog::validateList('objectives', $row(null), []);
+        $this->assertSame([], $e);
+        $this->assertNull($clean[0]['stage']);
+        foreach ([0, 13, -1, 'x'] as $bad) {
+            [, $e] = BattleGameCatalog::validateList('objectives', $row($bad), []);
+            $this->assertArrayHasKey('0.stage', $e, (string) $bad);
+        }
+    }
+
+    public function testMarkdownByteCap(): void
+    {
+        // 16,400 four-byte characters pass the 20,000 character cap and would overflow a TEXT column.
+        $wide = str_repeat("\u{1F600}", 16400);
+        [, $e] = BattleGameCatalog::validateCore(['title' => 'x', 'rules_md' => $wide]);
+        $this->assertSame('This text is too long to save. Shorten it.', $e['core.rules_md']);
+        [, $e] = BattleGameCatalog::validateCore(['title' => 'x', 'rules_md' => str_repeat("\u{1F600}", 16000)]);
+        $this->assertArrayNotHasKey('core.rules_md', $e);
+        [, $e] = BattleGameCatalog::validateCore(['title' => 'x', 'rules_md' => str_repeat('a', 20001)]);
+        $this->assertSame('Keep this under 20000 characters.', $e['core.rules_md']);
+    }
+
+    public function testCleanLineStripsControlsAndTrims(): void
+    {
+        $this->assertSame('Badfit here', BattleGameCatalog::cleanLine("  Bad\nfit\x07 here \t"));
+        $this->assertSame('', BattleGameCatalog::cleanLine("\r\n \x00"));
+        $this->assertSame('é ok', BattleGameCatalog::cleanLine('é ok'));
+    }
+
+    public function testNewLimitsAndMapIcons(): void
+    {
+        $L = BattleGameCatalog::LIMITS;
+        $this->assertSame(15, $L['warn_nogo_buffer_ft']);
+        $this->assertSame(20, $L['fields_per_day']);
+        $this->assertSame(200, $L['field_versions_max']);
+        $this->assertSame(15, BattleGameCatalog::mapCatalog()['limits']['warn_nogo_buffer_ft']);
+        $this->assertSame(BattleGameCatalog::MAP_COLORED_TYPES, BattleGameCatalog::mapCatalog()['colored_types']);
+        $this->assertSame('Fence or wall', BattleGameCatalog::FIELD_ELEMENT_TYPES['features']['fence'][0]);
+        foreach (['stopwatch', 'trophy', 'flag', 'dumbbell', 'football', 'volleyball'] as $gone) {
+            $this->assertArrayNotHasKey($gone, BattleGameCatalog::MAP_ICONS);
+        }
+        $this->assertSame('Playground', BattleGameCatalog::MAP_ICONS['children']);
+        $this->assertSame('Pavilion or shelter', BattleGameCatalog::MAP_ICONS['person-shelter']);
+        $this->assertSame('Power outlet', BattleGameCatalog::MAP_ICONS['plug']);
+        $this->assertSame('Drop-off or loading', BattleGameCatalog::MAP_ICONS['car']);
+        $this->assertSame('Storage shed', BattleGameCatalog::MAP_ICONS['warehouse']);
+        $this->assertCount(29, BattleGameCatalog::MAP_ICONS);
+    }
+
+    public function testObjectiveStageMigrationIsIdempotentAndClassified(): void
+    {
+        $sql = (string) file_get_contents(__DIR__ . '/../../db-migrations/2026-12-20-battle-game-objective-stage.sql');
+        $this->assertStringContainsString('ADD COLUMN IF NOT EXISTS stage TINYINT UNSIGNED NULL', $sql);
+        $class = (string) file_get_contents(__DIR__ . '/../../tools/ork-db/manifests/migration-classification.json5');
+        $this->assertStringContainsString('"2026-12-20-battle-game-objective-stage.sql"', $class);
+    }
+
+    // ---- game-wright-09: "Best for" is two yes/no flags ----
+
+    public function testAudienceIsTwoFlagsNotOneEnum(): void
+    {
+        $this->assertSame(['bool'], BattleGameCatalog::CORE_FIELDS['newcomer_ok']);
+        $this->assertSame(['bool'], BattleGameCatalog::CORE_FIELDS['youth_ok']);
+        $this->assertArrayNotHasKey('audience', BattleGameCatalog::CORE_FIELDS);
+        $this->assertFalse(defined('BattleGameCatalog::AUDIENCES'));
+        $this->assertArrayNotHasKey('LEGACY_AUDIENCE_FLAGS', BattleGameCatalog::forClient(), 'the legacy map stays on the server');
+        [$clean, $err] = BattleGameCatalog::validateCore(['title' => 'x', 'newcomer_ok' => '1', 'youth_ok' => '0']);
+        $this->assertSame([], $err);
+        $this->assertSame(1, $clean['newcomer_ok']);
+        $this->assertSame(0, $clean['youth_ok']);
+        [$clean] = BattleGameCatalog::validateCore(['title' => 'x', 'newcomer_ok' => '']);
+        $this->assertNull($clean['newcomer_ok'], 'blank is not stated');
+        $this->assertNull($clean['youth_ok']);
+        $this->assertArrayHasKey('core.youth_ok', BattleGameCatalog::validateCore(['title' => 'x', 'youth_ok' => 'maybe'])[1]);
+    }
+
+    public function testAnOldAudienceValueBecomesTheFlags(): void
+    {
+        $cases = ['newcomer' => [1, null], 'youth' => [null, 1], 'all_ages' => [1, 1], 'teaching' => [1, null],
+            'veteran' => [0, null], 'competitive' => [0, null], 'unset' => [null, null], 'bogus' => [null, null]];
+        foreach ($cases as $old => [$n, $y]) {
+            [$clean, $err] = BattleGameCatalog::validateCore(['title' => 'x', 'audience' => $old]);
+            $this->assertSame([], $err, $old);
+            $this->assertSame([$n, $y], [$clean['newcomer_ok'], $clean['youth_ok']], $old);
+            $this->assertArrayNotHasKey('audience', $clean, $old);
+        }
+        // A document that states either flag is taken as it is: the old value never overrides it.
+        [$clean] = BattleGameCatalog::validateCore(['title' => 'x', 'audience' => 'all_ages', 'youth_ok' => 0]);
+        $this->assertSame([null, 0], [$clean['newcomer_ok'], $clean['youth_ok']]);
+    }
+
+    public function testAudienceFlagsMigrationIsIdempotentAndClassified(): void
+    {
+        $sql = (string) file_get_contents(__DIR__ . '/../../db-migrations/2026-12-22-battle-game-audience-flags.sql');
+        $this->assertStringContainsString('ADD COLUMN IF NOT EXISTS newcomer_ok TINYINT(1) NULL', $sql);
+        $this->assertStringContainsString('ADD COLUMN IF NOT EXISTS youth_ok TINYINT(1) NULL', $sql);
+        $this->assertSame(2, preg_match_all('/WHERE (newcomer|youth)_ok IS NULL/', $sql), 'the backfill only fills flags not yet stated');
+        $this->assertStringNotContainsString('DROP', preg_replace('/^--.*$/m', '', $sql), 'the old audience column stays');
+        $class = (string) file_get_contents(__DIR__ . '/../../tools/ork-db/manifests/migration-classification.json5');
+        $this->assertStringContainsString('"2026-12-22-battle-game-audience-flags.sql"', $class);
+        $this->assertStringContainsString('"2026-12-22-battle-game-plays-per-day.sql"', $class);
+        $plays = (string) file_get_contents(__DIR__ . '/../../db-migrations/2026-12-22-battle-game-plays-per-day.sql');
+        $this->assertStringContainsString('DROP INDEX IF EXISTS uq_once', $plays);
+        $this->assertStringContainsString('ADD INDEX IF NOT EXISTS idx_logger_day', $plays);
     }
 }

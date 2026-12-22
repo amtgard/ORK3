@@ -24,7 +24,7 @@ final class BattleGameFeaturesTest extends TestCase
 
     public function testAnUndefinedConstantIsOff(): void
     {
-        $sub = new class extends BattleGameFeatures {
+        $sub = new class () extends BattleGameFeatures {
             protected static function flagConstant(string $name): ?string
             {
                 return $name === 'card' ? 'BGL_CA_NEVER_DEFINED' : parent::flagConstant($name);
@@ -35,7 +35,7 @@ final class BattleGameFeaturesTest extends TestCase
 
     public function testOnlyTrueSwitchesAnAdditionOn(): void
     {
-        $sub = new class extends BattleGameFeatures {
+        $sub = new class () extends BattleGameFeatures {
             protected static function flagConstant(string $name): ?string
             {
                 return $name === 'card' ? 'BGL_CA_TEST_STRING' : parent::flagConstant($name);
@@ -61,19 +61,23 @@ final class BattleGameFeaturesTest extends TestCase
         $this->assertSame([], BattleGameFeatures::enabled());
     }
 
-    public function testEveryFlagIsDefinedInTheConfigFilesAndOnlyThereTheyShipOff(): void
+    public function testEveryFlagIsDefinedInTheConfigFilesWithItsLaunchValue(): void
     {
+        $launch = ['card', 'random', 'runner', 'plan', 'kit'];
         $root = dirname(__DIR__, 2) . '/';
         $dist = (string) file_get_contents($root . 'config.dist.php');
+        $dev  = (string) file_get_contents($root . 'config.dev.php');
+        $test = (string) file_get_contents($root . 'config.test.php');
         foreach (BattleGameFeatures::FLAGS as $name => $const) {
-            $this->assertMatchesRegularExpression('/define\(\'' . $const . '\', false\);/', $dist, "$const ships off in config.dist.php");
-            foreach (['config.dev.php', 'config.test.php'] as $f) {
-                $this->assertMatchesRegularExpression('/define\(\'' . $const . '\', \$bglCaOn\);/', (string) file_get_contents($root . $f), "$const in $f");
-            }
+            $on = in_array($name, $launch, true);
+            $this->assertMatchesRegularExpression('/define\(\'' . $const . '\', ' . ($on ? 'true' : 'false') . '\);/', $dist, "$const in config.dist.php");
+            $this->assertMatchesRegularExpression('/define\(\'' . $const . '\', ' . ($on ? '\$bglCaOn' : '\$bglCaHeld') . '\);/', $dev, "$const in config.dev.php");
+            $this->assertMatchesRegularExpression('/define\(\'' . $const . '\', \$bglCaOn\);/', $test, "$const in config.test.php");
             $this->assertTrue(defined($const), $const . ' is defined in the test config');
             $this->assertIsBool(constant($const));
         }
-        $this->assertStringContainsString("getenv('BGL_CA_OFF') !== '1'", (string) file_get_contents($root . 'config.test.php'));
+        $this->assertStringContainsString("\$bglCaHeld = \$bglCaOn && getenv('BGL_CA_HELD') === '1';", $dev);
+        $this->assertStringContainsString("getenv('BGL_CA_OFF') !== '1'", $test);
     }
 
     public function testNothingIsRenderedWhenEveryFlagIsOff(): void
@@ -113,6 +117,24 @@ final class BattleGameFeaturesTest extends TestCase
                 $this->assertMatchesRegularExpression('#/default/script/battlegame-x-[a-z-]+\.js\?v=\d+$#', $a['src']);
                 $this->assertStringStartsNotWith('javascript:', $a['src']);
             }
+        }
+    }
+
+    public function testTheSuggestionPanelLoadsTheCardAndRunRowLinksOnlyWhileTheirAdditionsAreOn(): void
+    {
+        $srcs = static fn () => implode(' ', array_column(BattleGameFeatures::clientAddons('suggest'), 'src'));
+        BattleGameFeatures::override(['card' => true, 'runner' => true]);
+        $this->assertStringContainsString('/default/script/battlegame-x-card-row.js?v=', $srcs());
+        $this->assertStringContainsString('/default/script/battlegame-x-runner-row.js?v=', $srcs());
+        BattleGameFeatures::override(['card' => false, 'runner' => true]);
+        $this->assertStringNotContainsString('battlegame-x-card-row.js', $srcs());
+        $this->assertStringContainsString('battlegame-x-runner-row.js', $srcs());
+        BattleGameFeatures::override(['card' => true, 'runner' => false]);
+        $this->assertStringContainsString('battlegame-x-card-row.js', $srcs());
+        $this->assertStringNotContainsString('battlegame-x-runner-row.js', $srcs());
+        foreach (['game_view', 'game_edit', 'library'] as $page) {
+            BattleGameFeatures::override(['card' => true, 'runner' => true]);
+            $this->assertDoesNotMatchRegularExpression('/-row\.js/', implode(' ', array_column(BattleGameFeatures::clientAddons($page), 'src')), $page);
         }
     }
 

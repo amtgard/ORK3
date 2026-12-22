@@ -64,16 +64,70 @@
         return describe(m) + ' ' + (f ? f(m) : 'does not fit');
     }
     function terrainText(t) {
-        var tt = cfg.catalog.field_types && cfg.catalog.field_types.terrain && cfg.catalog.field_types.terrain[t.terrain.type];
+        var ft = cfg.catalog.field_types || {};
+        var tt = (ft.terrain && ft.terrain[t.terrain.type]) || (ft.features && ft.features[t.terrain.type]);
         var what = tt ? tt.label.toLowerCase() : String(t.terrain.type).replace(/_/g, ' ');
         return describe({ layer: 'markers', type: t.type, team_id: t.team_id, objective_id: t.objective_id }) + ' lands in ' + what + (t.terrain.name ? ' (' + t.terrain.name + ')' : '');
     }
+    var GROUND_WORD = { water: 'water', structure: 'a structure', hazard: 'a hazard', road: 'a road', mud: 'mud' };
+    function teamName(id) { var t = byId(game.teams, id); return t ? t.name : 'A team'; }
+    function objectiveName(id) { var o = byId(game.objectives, id); return o ? o.name : 'An objective'; }
+    /** The placed element a warning path ("layers[2].elements[0]") points at, with its layer id, or null. */
+    function elementAt(rep, path) {
+        var m = /^layers\[(\d+)\]\.elements\[(\d+)\]$/.exec(String(path || ''));
+        var layer = m && rep.doc && rep.doc.layers[Number(m[1])];
+        var e = layer && layer.elements[Number(m[2])];
+        return e ? { layer: layer.id, el: e } : null;
+    }
+    function describeAt(rep, path) {
+        var at = elementAt(rep, path);
+        return at ? describe({ layer: at.layer, type: at.el.type, team_id: at.el.team_id, objective_id: at.el.objective_id }) : 'A marker';
+    }
+    /** Each is (warning, report) => sentence. The numbers come from BgmCore.layoutWarnings. */
     var WARN = {
-        spawns_close: 'Spawn points of different teams are very close together.', spawn_near_enemy_start: 'A spawn is right beside an enemy start.',
-        start_imbalance: 'An objective is much nearer one team start than another.', team_missing_start: 'A team has no start or respawn point.',
-        objective_missing: 'An objective is not on the map.', marker_unassigned: 'A marker has no team or objective chosen.',
-        markers_stacked: 'Two markers sit on the same square.', density_low: 'Very little room per player.'
+        spawns_close: function (w) {
+            if (w.ft === undefined) return 'Spawn points of different teams are very close together.';
+            return teamName(w.team) + ' and ' + teamName(w.other) + ' spawns are ' + w.ft + ' ft apart (at least ' + w.min_ft + ' ft is safer).';
+        },
+        spawn_near_enemy_start: function (w) {
+            if (w.ft === undefined) return 'A spawn is right beside an enemy start.';
+            return 'A ' + teamName(w.team) + ' spawn is ' + w.ft + ' ft from the ' + teamName(w.other) + ' start (at least ' + w.min_ft + ' ft is safer).';
+        },
+        start_imbalance: function () { return 'An objective is much nearer one team start than another.'; },
+        owned_imbalance: function (w) {
+            return objectiveName(w.objective) + ' is ' + w.ft_min + ' ft from the nearest enemy start on one side and ' + w.ft_max + ' ft on the other. Move one for a fairer game.';
+        },
+        team_missing_start: function (w) {
+            var m = /^teams\.(\d+)$/.exec(String(w.path)), t = m ? byId(game.teams, Number(m[1])) : null;
+            return (t ? t.name : 'A team') + ' has no start, respawn, spawn or base point.';
+        },
+        objective_missing: function (w) {
+            var m = /^objectives\.(\d+)$/.exec(String(w.path)), o = m ? byId(game.objectives, Number(m[1])) : null;
+            return (o ? o.name : 'An objective') + ' is not on the map.';
+        },
+        marker_unassigned: function () { return 'A marker has no team or objective chosen.'; },
+        markers_stacked: function () { return 'Two markers sit on the same square.'; },
+        density_low: function (w) {
+            if (w.sqft === undefined) return 'Very little room per player.';
+            return 'About ' + w.sqft + ' sq ft per player at ' + w.players + ' players.';
+        },
+        marker_on_ground: function (w, rep) {
+            var at = elementAt(rep, w.path), word = GROUND_WORD[w.ground] || String(w.ground);
+            return describeAt(rep, w.path) + (at && at.layer === 'structures' ? ' runs through ' : ' is on ') + word + ' on your field.';
+        },
+        spawn_near_nogo: function (w, rep) {
+            return describeAt(rep, w.path) + ' is ' + w.ft + ' ft from ' + (w.near === 'hazard' ? 'a hazard' : 'a no-go zone') + ' (keep at least ' + w.min_ft + ' ft clear).';
+        }
     };
+    /** Warnings worth showing: a marker on water, a structure, a hazard or mud is already a terrain note, so it is not said twice. */
+    function shownWarnings(rep) {
+        return rep.warnings.filter(function (w) {
+            if (w.code !== 'marker_on_ground') return true;
+            var at = elementAt(rep, w.path);
+            if (!at || at.layer !== 'markers') return true;
+            return !rep.terrain.some(function (t) { return t.id === String(at.el.id) && t.terrain.type === w.ground; });
+        });
+    }
     function ruleLabel(key) { var r = cfg.catalog.site_rules[key]; return r ? r.label : String(key); }
     function ruleDiffText(d, srcName, dstName) {
         var lab = ruleLabel(d.rule).toLowerCase();
@@ -89,6 +143,8 @@
         if (rep.needs && rep.have && rep.skipped && rep.skipped.length === 8) {
             return 'Does not fit: needs about ' + rep.needs.w_ft + ' x ' + rep.needs.h_ft + ' ft; the map of your field is ' + rep.have.w_ft + ' x ' + rep.have.h_ft + ' ft.';
         }
+        var lost = (rep.unplaced_objectives || []).map(function (id) { return objectiveName(id); });
+        if (lost.length) return 'Does not fit: ' + lost.join(' and ') + ' could not be placed on your field (' + rep.inside + ' of ' + rep.total + ' items land).';
         return 'Does not fit well: only ' + rep.inside + ' of ' + rep.total + ' items land on your field.' + (cf ? '' : '');
     }
 
@@ -116,24 +172,24 @@
 
     function build() {
         clear(root);
-        var head = el('header', 'bgf-head');
-        head.appendChild(el('h1', 'bgl-title', 'Use at my field'));
-        head.appendChild(el('p', 'bgl-muted', game.title));
-        root.appendChild(head);
-
-        ui.s1 = el('section', 'bgl-section bgf-section');
-        ui.s1.appendChild(el('h2', '', '1. The original map'));
+        ui.s1 = el('section', 'rp-chart-card bgf-section');
+        ui.s1.appendChild(el('h2', 'rp-chart-card-title', '1. The original map'));
         ui.tabs = el('div', 'bgl-layout-tabs');
         ui.tabs.setAttribute('role', 'tablist');
+        ui.tabs.setAttribute('aria-label', 'Maps of this game');
         ui.s1.appendChild(ui.tabs);
+        var src = el('div', 'bgf-src');
+        src.id = 'bgf-src';
+        src.setAttribute('role', 'tabpanel');
         ui.srcNote = el('p', 'bgl-muted bgf-note');
-        ui.s1.appendChild(ui.srcNote);
+        src.appendChild(ui.srcNote);
         ui.srcMap = el('div', 'bgf-map');
-        ui.s1.appendChild(ui.srcMap);
+        src.appendChild(ui.srcMap);
+        ui.s1.appendChild(src);
         root.appendChild(ui.s1);
 
-        ui.s2 = el('section', 'bgl-section bgf-section');
-        ui.s2.appendChild(el('h2', '', '2. Pick one of my fields'));
+        ui.s2 = el('section', 'rp-chart-card bgf-section');
+        ui.s2.appendChild(el('h2', 'rp-chart-card-title', '2. Pick one of my fields'));
         var search = el('input', 'bgf-search');
         search.type = 'search';
         search.placeholder = 'Search my fields';
@@ -151,15 +207,15 @@
         ui.s2.appendChild(ui.fieldList);
         root.appendChild(ui.s2);
 
-        ui.s3 = el('section', 'bgl-section bgf-section');
-        ui.s3.appendChild(el('h2', '', '3. Does it fit?'));
+        ui.s3 = el('section', 'rp-chart-card bgf-section');
+        ui.s3.appendChild(el('h2', 'rp-chart-card-title', '3. Does it fit?'));
         ui.report = el('div', 'bgf-report');
         ui.report.setAttribute('aria-live', 'polite');
         ui.report.appendChild(el('p', 'bgl-muted', 'Pick a field to check the map against it.'));
         ui.s3.appendChild(ui.report);
         root.appendChild(ui.s3);
 
-        ui.s4 = el('section', 'bgl-section bgf-section bgf-actions');
+        ui.s4 = el('section', 'rp-chart-card bgf-section bgf-actions');
         root.appendChild(ui.s4);
         paintActions();
         paintTabs();
@@ -168,12 +224,27 @@
 
     function paintTabs() {
         clear(ui.tabs);
-        orderedLayouts().forEach(function (l) {
-            var b = el('button', 'bgl-btn bgl-layout-tab', l.name + (l.kind === 'generic' ? ' (generic)' : ''));
+        var all = orderedLayouts();
+        var choose = function (l, focus) {
+            S.layout = l; paintTabs(); paintSource(); startFit();
+            if (focus) { var t = document.getElementById('bgf-tab-' + l.id); if (t) t.focus(); }
+        };
+        all.forEach(function (l, i) {
+            var on = !!(S.layout && S.layout.id === l.id);
+            var b = el('button', 'bgl-btn bgl-layout-tab', l.name + (l.kind === 'generic' ? ' (no field)' : ''));
             b.type = 'button';
+            b.id = 'bgf-tab-' + l.id;
             b.setAttribute('role', 'tab');
-            b.setAttribute('aria-selected', S.layout && S.layout.id === l.id ? 'true' : 'false');
-            b.addEventListener('click', function () { S.layout = l; paintTabs(); paintSource(); startFit(); });
+            b.setAttribute('aria-selected', on ? 'true' : 'false');
+            b.setAttribute('aria-controls', 'bgf-src');
+            b.tabIndex = on ? 0 : -1;
+            b.addEventListener('click', function () { choose(l, false); });
+            b.addEventListener('keydown', function (e) {
+                var d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+                if (!d) return;
+                e.preventDefault();
+                choose(all[(i + d + all.length) % all.length], true);
+            });
             ui.tabs.appendChild(b);
         });
     }
@@ -187,7 +258,7 @@
     function paintSource() {
         var l = S.layout;
         clear(ui.srcMap);
-        if (l.kind === 'generic' || !l.base) ui.srcNote.textContent = 'A generic map: not drawn for one site.';
+        if (l.kind === 'generic' || !l.base) ui.srcNote.textContent = 'A map with no field: not drawn for one site.';
         else if (l.base.name) ui.srcNote.textContent = 'Drawn for ' + l.base.name + '.';
         else ui.srcNote.textContent = 'Drawn for a site you cannot view.';
         var base = l.base && l.base.doc ? l.base.doc : null;
@@ -202,7 +273,7 @@
 
     function mountMap(host, input, misfitBoxes, label) {
         clear(host);
-        var vnode = R.render(input, { mode: 'view', showGrid: true, showLabels: true, showRings: true, scaleBar: true, crop: false, omitUi: true });
+        var vnode = R.render(input, { mode: 'view', showGrid: true, showLabels: true, showRings: true, scaleBar: true, crop: false, omitUi: true, idPrefix: (R.nextPrefix ? R.nextPrefix() : undefined) });
         var svg = R.mount(vnode, document);
         svg.setAttribute('aria-label', label);
         (misfitBoxes || []).forEach(function (b) {
@@ -243,7 +314,7 @@
             });
         });
         if (!any) {
-            var p = el('p', 'bgl-muted', S.fieldsLoaded ? 'You have no field bases to check against yet.' : 'Loading your fields...');
+            var p = el('p', 'bgl-muted', S.fieldsLoaded ? 'You have no fields to check against yet.' : 'Loading your fields...');
             ui.fieldList.appendChild(p);
             if (S.fieldsLoaded && !S.query) {
                 var a = el('a', 'bgl-btn', 'Draw a field');
@@ -332,7 +403,7 @@
         var fd = S.fieldData, l = S.layout;
         var input = {
             layout: l.doc, source_base: l.base && l.base.doc ? l.base.doc : null, target: fd.doc, target_rules: fd.rules || [],
-            source_rules: l.base_rules || null, game: game.fit, target_site: { name: fd.meta && fd.meta.name ? fd.meta.name : null },
+            source_rules: l.base_rules || null, game: game.fit, target_site: { name: fd.meta && fd.meta.name ? fd.meta.name : null, surface: fd.meta && fd.meta.surface ? fd.meta.surface : null },
             target_field_id: fd.id, target_version: fd.current_version
         };
         var mine = S.run = Core.runFitCheck(input, { onProgress: function (p) { bar.max = p.total || 1; bar.value = p.done; } });
@@ -369,7 +440,7 @@
         var srcName = sourceBaseName();
         list('Site rules', rep.conflicts.filter(function (c) { return c.level === 'conflict' || c.level === 'adjust' || c.level === 'warn'; }).map(function (c) { return c.message; })
             .concat(rep.rule_diff.map(function (d) { return ruleDiffText(d, srcName); })));
-        list('Worth a look', rep.warnings.map(function (w) { return WARN[w.code] || 'Something on the map needs a look.'; }));
+        list('Worth a look', shownWarnings(rep).map(function (w) { return WARN[w.code] ? WARN[w.code](w, rep) : 'Something on the map needs a look.'; }));
         if (rep.dropped && rep.dropped.length) ui.report.appendChild(el('p', 'bgl-muted', droppedNote(rep.dropped.length)));
         if (rep.distances_preserved && rep.transform) ui.report.appendChild(el('p', 'bgl-muted', 'Distances between items are unchanged. Nothing is scaled.'));
         if (rep.skipped && rep.skipped.length && rep.skipped.length < 8) ui.report.appendChild(el('p', 'bgl-muted', 'Some turns of the map are bigger than your field and were not tried.'));
@@ -423,7 +494,7 @@
         clear(ui.ask);
         ui.ask.hidden = false;
         ui.ask.appendChild(el('h3', 'bgf-h3', 'This game conflicts with the rules at your field'));
-        ui.ask.appendChild(el('p', 'bgl-muted', 'Tick "I have permission" for each one you have cleared with the site, then adopt. Anything you leave unticked is flagged on the layout for you to fix.'));
+        ui.ask.appendChild(el('p', 'bgl-muted', 'Tick "I have permission" for each one you have cleared with the site, then adopt. Anything you leave unticked is flagged on the map for you to fix.'));
         list.forEach(function (c) {
             var lab = el('label', 'bgf-conflict');
             var cb = el('input');

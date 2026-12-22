@@ -1,0 +1,139 @@
+{
+  "name": "A hazard with neither a name nor a note warns; a named or noted one does not",
+  "kind": "field",
+  "doc": {
+    "schema": 1,
+    "kind": "field",
+    "cell_ft": 5,
+    "grid": {
+      "w": 16,
+      "h": 12
+    },
+    "north": 0,
+    "playable": [
+      [
+        2,
+        2,
+        13
+      ],
+      [
+        3,
+        2,
+        13
+      ],
+      [
+        4,
+        2,
+        13
+      ],
+      [
+        5,
+        2,
+        13
+      ],
+      [
+        6,
+        2,
+        13
+      ],
+      [
+        7,
+        2,
+        13
+      ],
+      [
+        8,
+        2,
+        13
+      ],
+      [
+        9,
+        2,
+        13
+      ]
+    ],
+    "nogo": [],
+    "layers": [
+      {
+        "id": "terrain",
+        "elements": []
+      },
+      {
+        "id": "features",
+        "elements": [
+          {
+            "id": "e1",
+            "type": "hazard",
+            "shape": {
+              "kind": "point",
+              "x": 5,
+              "y": 5
+            }
+          },
+          {
+            "id": "e2",
+            "type": "hazard",
+            "name": "Sinkhole",
+            "shape": {
+              "kind": "rect",
+              "x": 8,
+              "y": 4,
+              "w": 2,
+              "h": 2
+            },
+            "show_label": true
+          },
+          {
+            "id": "e3",
+            "type": "hazard",
+            "note": "Loose gravel",
+            "shape": {
+              "kind": "cells",
+              "runs": [
+                [
+                  7,
+                  3,
+                  4
+                ]
+              ]
+            }
+          },
+          {
+            "id": "e4",
+            "type": "hazard",
+            "shape": {
+              "kind": "polygon",
+              "points": [
+                [
+                  10,
+                  7
+                ],
+                [
+                  13,
+                  7
+                ],
+                [
+                  13,
+                  9
+                ]
+              ],
+              "fill": true
+            }
+          }
+        ]
+      }
+    ],
+    "labels": []
+  },
+  "expect": {
+    "errors": [],
+    "warnings": [
+      "hazard_unnamed layers[1].elements[0]",
+      "hazard_unnamed layers[1].elements[3]"
+    ],
+    "summary": {
+      "playable_cells": 96,
+      "element_count": 4
+    }
+  }
+}

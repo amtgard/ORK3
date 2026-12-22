@@ -192,20 +192,23 @@ define('IDP_CLIENT_SECRET', 'tt8TTMfSkVUf9fwCdmi8b6G6BCnwVUgB');
 // Survey edit links (see config.dist.php). Dev-only value.
 define('SURVEY_EDIT_SECRET', getenv('SURVEY_EDIT_SECRET') ?: 'dev-only-survey-edit-secret-0123456789abcdef');
 
-// Battle game library creative additions (see config.dist.php): on here so they can be built and tested. Set the environment
-// variable BGL_CA_OFF=1 to run the same code with every one of them off (the suites are run both ways).
+// Battle game library creative additions (see config.dist.php): the same ones are on here as at launch (card, random, runner,
+// plan, kit); narrate, collections, feedback, hints and export are off unless the environment variable BGL_CA_HELD=1.
+// BGL_CA_OFF=1 runs the same code with every one of them off (the suites are run both ways).
 // BGL_LIB_OFF=1 turns the whole library off (BGL_ENABLED false), to test the kill switch.
 define('BGL_ENABLED', getenv('BGL_LIB_OFF') !== '1');
 // BGL_ORG_OFF=1 turns off games kept by a park or kingdom (BGL_ORG_GAMES false), to test that switch.
 define('BGL_ORG_GAMES', getenv('BGL_ORG_OFF') !== '1');
 $bglCaOn = getenv('BGL_CA_OFF') !== '1';
+// Held back at launch, off here too so the local site looks like the live one. BGL_CA_HELD=1 turns them on.
+$bglCaHeld = $bglCaOn && getenv('BGL_CA_HELD') === '1';
 define('BGL_CA_CARD', $bglCaOn);
-define('BGL_CA_NARRATE', $bglCaOn);
+define('BGL_CA_NARRATE', $bglCaHeld);
 define('BGL_CA_RANDOM', $bglCaOn);
 define('BGL_CA_RUNNER', $bglCaOn);
 define('BGL_CA_PLAN', $bglCaOn);
-define('BGL_CA_COLLECTIONS', $bglCaOn);
-define('BGL_CA_FEEDBACK', $bglCaOn);
-define('BGL_CA_HINTS', $bglCaOn);
+define('BGL_CA_COLLECTIONS', $bglCaHeld);
+define('BGL_CA_FEEDBACK', $bglCaHeld);
+define('BGL_CA_HINTS', $bglCaHeld);
 define('BGL_CA_KIT', $bglCaOn);
-define('BGL_CA_EXPORT', $bglCaOn);
+define('BGL_CA_EXPORT', $bglCaHeld);

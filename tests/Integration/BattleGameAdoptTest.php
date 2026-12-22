@@ -38,7 +38,7 @@ final class BattleGameAdoptTest extends TestCase
     {
         $st = $this->pdo->prepare('SELECT * FROM ' . DB_PREFIX . 'battlegame_layout WHERE layout_id = ?');
         $st->execute([$id]);
-        return array_map(static fn($v) => $v === null ? null : (string) $v, $st->fetch(PDO::FETCH_ASSOC) ?: []);
+        return array_map(static fn ($v) => $v === null ? null : (string) $v, $st->fetch(PDO::FETCH_ASSOC) ?: []);
     }
 
     private function docOf(int $id): array
@@ -103,7 +103,29 @@ final class BattleGameAdoptTest extends TestCase
 
     private function markerIds(array $doc): array
     {
-        return array_map(static fn($e) => $e['id'], $doc['layers'][2]['elements']);
+        return array_map(static fn ($e) => $e['id'], $doc['layers'][2]['elements']);
+    }
+
+    /** Review gatekeeper-04: only a public field's name goes into the layout name; the game's wider audience never sees a park-only name. */
+    public function testAdoptedLayoutNamesOnlyUsePublicFieldNames(): void
+    {
+        $s = $this->source();
+        $park = $this->fieldRowInsert($this->o['owner'], ['name' => 'BGLTEST Dex backyard 14 Elm', 'visibility' => 'park', 'scope_park_id' => $this->o['A']], 'field-valid-l-shape');
+        $this->pdo->exec('UPDATE ' . DB_PREFIX . "battlegame_field SET grid_w = 24, grid_h = 16 WHERE field_id = $park");
+        $r = $this->adopt($s, $this->o['owner'], $park, $this->t(4, 4));
+        $this->trackCopy($r);
+        $this->assertSame(0, $r['Status'], json_encode($r));
+        $this->assertSame($s['game'], $r['GameId'], 'the owner adds it to their own public game');
+        $this->assertSame('At my field', $this->row($r['LayoutId'])['name']);
+        $names = array_column($this->l()->listForGame($s['game'], (new BattleGame())->viewer($this->o['outsider']))['Layouts'], 'name');
+        $this->assertNotContains('BGLTEST Dex backyard 14 Elm', $names);
+        $this->assertStringNotContainsString('Dex backyard', json_encode((new BattleGame())->get($s['game'], $this->o['outsider'])['Game']['layouts_summary'] ?? []));
+        // A public field keeps its own name.
+        $pub = $this->lField($this->o['owner']);
+        $this->pdo->exec('UPDATE ' . DB_PREFIX . "battlegame_field SET visibility = 'public', name = 'BGLTEST Public Meadow' WHERE field_id = $pub");
+        $r2 = $this->adopt($s, $this->o['owner'], $pub, $this->t(4, 4));
+        $this->assertSame(0, $r2['Status'], json_encode($r2));
+        $this->assertSame('BGLTEST Public Meadow', $this->row($r2['LayoutId'])['name']);
     }
 
     public function testAdoptingAnotherPlayersGameMakesAPrivateCopyWithOnePlacedLayout(): void
@@ -153,11 +175,11 @@ final class BattleGameAdoptTest extends TestCase
         $this->assertSame(0, $r['Status'], json_encode($r));
         $expect = BattleGameMap::place($this->docOf($s['layout']), $t, ['w' => 24, 'h' => 16], ['field_id' => $mine, 'version' => 1]);
         $got = $this->docOf($r['LayoutId']);
-        $coords = static fn(array $d) => array_map(static fn($e) => [$e['id'], $e['shape']['x'], $e['shape']['y']], $d['layers'][2]['elements']);
+        $coords = static fn (array $d) => array_map(static fn ($e) => [$e['id'], $e['shape']['x'], $e['shape']['y']], $d['layers'][2]['elements']);
         $kept = array_diff($this->markerIds($expect['doc']), $r['Dropped']);
         $this->assertSame(array_values($kept), $this->markerIds($got));
         $this->assertEquals(
-            array_values(array_filter($coords($expect['doc']), static fn($c) => in_array($c[0], $kept, true))),
+            array_values(array_filter($coords($expect['doc']), static fn ($c) => in_array($c[0], $kept, true))),
             $coords($got)
         );
     }
@@ -252,7 +274,7 @@ final class BattleGameAdoptTest extends TestCase
         }
         $games = $this->scalar('SELECT COUNT(*) FROM ' . DB_PREFIX . 'battlegame');
         $r = $this->adopt($s, $this->o['owner'], $f2, $this->t(4, 4));
-        $this->assertSame([1, 'This game already has 6 layouts.'], [$r['Status'], $r['Error']]);
+        $this->assertSame([1, 'A game can have up to 6 maps.'], [$r['Status'], $r['Error']]);
         $this->assertSame($games, $this->scalar('SELECT COUNT(*) FROM ' . DB_PREFIX . 'battlegame'), 'no copy is made');
         $this->assertSame(6, $this->scalar('SELECT COUNT(*) FROM ' . DB_PREFIX . 'battlegame_layout WHERE battlegame_id = ?', [$s['game']]));
     }
@@ -401,7 +423,7 @@ final class BattleGameAdoptTest extends TestCase
         $c = $data['BglConfig'];
         $this->assertSame($s['game'], $c['game']['id']);
         $this->assertSame([$s['layout']], array_column($c['layouts'], 'id'));
-        $this->assertArrayNotHasKey('acks', $c['layouts'][0], 'another author\'s acknowledgements are not sent');
+        $this->assertSame([], $c['layouts'][0]['acks'], 'another author\'s acknowledgements are not sent');
         $this->assertSame('no_siege', $c['layouts'][0]['base_rules'][0]['rule']);
         $this->assertSame([$s['team']], array_column($c['game']['teams'], 'id'));
         $this->assertSame(12, $c['preselect']['field_id']);
@@ -419,6 +441,6 @@ final class BattleGameAdoptTest extends TestCase
         $private = $this->source(['visibility' => 'private']);
         $this->assertStringContainsString('Battle game not found.', $this->fitPage($private['game'], $this->o['aMate'])[0]);
         $none = $this->completeGame($this->o['owner'], ['visibility' => 'public']);
-        $this->assertStringContainsString('no maps to check', $this->fitPage($none, $this->o['aMate'])[0]);
+        $this->assertStringContainsString('This game has no maps, so there is nothing to check', $this->fitPage($none, $this->o['aMate'])[0]);
     }
 }

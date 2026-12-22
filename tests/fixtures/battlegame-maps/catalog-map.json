@@ -57,6 +57,14 @@
                     "rect",
                     "polygon"
                 ]
+            },
+            "parking_lot": {
+                "label": "Parking lot",
+                "shapes": [
+                    "cells",
+                    "rect",
+                    "polygon"
+                ]
             }
         },
         "features": {
@@ -73,13 +81,13 @@
                 ]
             },
             "fence": {
-                "label": "Fence",
+                "label": "Fence or wall",
                 "shapes": [
                     "line"
                 ]
             },
             "structure": {
-                "label": "Structure",
+                "label": "Building",
                 "shapes": [
                     "cells",
                     "rect",
@@ -116,6 +124,12 @@
                     "line"
                 ]
             },
+            "cone": {
+                "label": "Cone",
+                "shapes": [
+                    "point"
+                ]
+            },
             "gate": {
                 "label": "Gate",
                 "shapes": [
@@ -124,7 +138,7 @@
                 ]
             },
             "context_area": {
-                "label": "Context area",
+                "label": "Other Space",
                 "shapes": [
                     "cells",
                     "rect",
@@ -132,7 +146,7 @@
                 ]
             },
             "other": {
-                "label": "Other",
+                "label": "Other Object",
                 "shapes": [
                     "point",
                     "line",
@@ -245,7 +259,8 @@
         "warn_density_sqft": 100,
         "ring_ft_max": 300,
         "seq_max": 99,
-        "layout_name": 80
+        "layout_name": 80,
+        "warn_nogo_buffer_ft": 15
     },
     "layout_types": {
         "zones": {
@@ -346,6 +361,13 @@
                 "label": "Wall",
                 "shapes": [
                     "line"
+                ],
+                "refs": []
+            },
+            "cone": {
+                "label": "Cone",
+                "shapes": [
+                    "point"
                 ],
                 "refs": []
             },
@@ -575,5 +597,95 @@
             "running_heavy",
             "intensity"
         ]
-    }
+    },
+    "map_colors": {
+        "black": {
+            "label": "Black",
+            "hex": "#1a1a1a"
+        },
+        "gray": {
+            "label": "Gray",
+            "hex": "#8a8f98"
+        },
+        "white": {
+            "label": "White",
+            "hex": "#ffffff"
+        },
+        "red": {
+            "label": "Red",
+            "hex": "#d93025"
+        },
+        "orange": {
+            "label": "Orange",
+            "hex": "#f57c00"
+        },
+        "yellow": {
+            "label": "Yellow",
+            "hex": "#f9c800"
+        },
+        "green": {
+            "label": "Green",
+            "hex": "#2e9e44"
+        },
+        "blue": {
+            "label": "Blue",
+            "hex": "#1f6fd0"
+        },
+        "violet": {
+            "label": "Violet",
+            "hex": "#7b3fb5"
+        },
+        "brown": {
+            "label": "Brown",
+            "hex": "#7a4a24"
+        },
+        "pink": {
+            "label": "Pink",
+            "hex": "#f48fb1"
+        }
+    },
+    "cone_anchors": [
+        "c",
+        "nw",
+        "ne",
+        "sw",
+        "se"
+    ],
+    "map_icons": {
+        "tree": "Tree (park)",
+        "bicycle": "Bike rack",
+        "dog": "Dog area",
+        "faucet-drip": "Water fountain",
+        "trash-can": "Trash can",
+        "restroom": "Restrooms",
+        "campground": "Tent or shelter",
+        "fire-flame-curved": "Fire pit",
+        "signs-post": "Sign post",
+        "square-parking": "Parking",
+        "graduation-cap": "Campus hall",
+        "book": "Library",
+        "building-columns": "Columned building",
+        "school": "School building",
+        "wheelchair": "Accessible entrance",
+        "bus": "Bus stop",
+        "utensils": "Dining",
+        "mug-hot": "Coffee",
+        "futbol": "Soccer ball",
+        "basketball": "Basketball",
+        "baseball": "Baseball",
+        "person-running": "Track or running",
+        "kit-medical": "First aid",
+        "fire-extinguisher": "Fire extinguisher",
+        "children": "Playground",
+        "person-shelter": "Pavilion or shelter",
+        "plug": "Power outlet",
+        "car": "Drop-off or loading",
+        "warehouse": "Storage shed"
+    },
+    "colored_types": [
+        "wall",
+        "cone",
+        "context_area",
+        "other"
+    ]
 }

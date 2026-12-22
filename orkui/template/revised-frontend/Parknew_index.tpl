@@ -1312,13 +1312,12 @@
 						</ul>
 					</div>
 					<?php endif; ?>
-					<?php if (!defined('BGL_ENABLED') || BGL_ENABLED): ?>
+					<?php if (bgl_enabled()): ?>
 					<div class="kn-report-group">
 						<h5><i class="fas fa-chess-knight"></i> Battle Games</h5>
 						<ul>
 							<?php if ($IsLoggedIn): ?>
 							<li><a href="<?= UIR ?>BattleGame/index/Park/<?= (int) $park_id ?>">Battle games of this park</a></li>
-							<li><a href="<?= UIR ?>BattleGame/fields&amp;scope=all&amp;park_id=<?= (int) $park_id ?>">Fields of this park</a></li>
 							<?php endif; ?>
 							<li><a href="<?= UIR ?>BattleGame/index">Battle Game Library</a></li>
 						</ul>
@@ -1367,6 +1366,14 @@
 						<h5><i class="fas fa-poll"></i> Surveys</h5>
 						<ul>
 							<li><a href="<?= UIR ?>Survey/index/Park/<?= $park_id ?>">Manage Surveys</a></li>
+						</ul>
+					</div>
+					<?php endif; ?>
+					<?php if (bgl_enabled() && $IsLoggedIn): ?>
+					<div class="kn-report-group">
+						<h5><i class="fas fa-chess-knight"></i> Battle Games</h5>
+						<ul>
+							<li><a href="<?= UIR ?>BattleGame/fields&amp;scope=all&amp;park_id=<?= (int) $park_id ?>">Fields of this park</a></li>
 						</ul>
 					</div>
 					<?php endif; ?>

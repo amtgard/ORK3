@@ -157,7 +157,7 @@ final class BattleGameXCardTest extends TestCase
         BattleGameFeatures::allOff();
         [$html, $d] = $this->card((string) $g, $this->o['owner']);
         $this->assertSame('BattleGameX_notfound.tpl', $d['template']);
-        $this->assertStringContainsString('Not found.', $html);
+        $this->assertStringContainsString('switched off right now', $html);
     }
 
     public function testTheGamePageGetsTheCardLinkOnlyWhenOn(): void

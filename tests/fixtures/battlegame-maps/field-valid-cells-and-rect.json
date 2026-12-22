@@ -1,5 +1,5 @@
 {
-  "name": "Cell, rect, line and point elements",
+  "name": "Cell, rect, line and point elements (a road and water inside the playable ground warn)",
   "kind": "field",
   "doc": {
     "schema": 1,
@@ -141,7 +141,10 @@
   },
   "expect": {
     "errors": [],
-    "warnings": [],
+    "warnings": [
+      "playable_near_traffic layers[1].elements[0]",
+      "playable_over_water layers[0].elements[1]"
+    ],
     "summary": {
       "playable_cells": 160,
       "element_count": 4

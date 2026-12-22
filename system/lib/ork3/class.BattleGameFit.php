@@ -6,7 +6,11 @@
  */
 final class BattleGameFit
 {
-    /** Switch => [noun used in messages]. */
+    /** The game columns a site rule can read: the fit context (and, with magic, monsters and magic_items, the layout suitability signature) is built from these. */
+    public const FIT_COLUMNS = ['projectiles', 'spell_balls', 'siege', 'anchored_props', 'running_heavy', 'intensity', 'total_min', 'total_max', 'field_w_ft', 'field_h_ft', 'battle_category'];
+    /** Field surfaces that count as a hard surface for the soft hard-surface warning even when the rule is not ticked. */
+    public const HARD_SURFACES = ['pavement', 'indoor_floor', 'gravel'];
+    /** Switch => [noun used in messages]. Projectiles are named by the rule: archery under no_projectiles, thrown weapons under no_thrown. */
     private const NOUN = [
         'projectiles' => 'archery', 'spell_balls' => 'thrown spell balls', 'siege' => 'siege weapons',
         'anchored_props' => 'staked props', 'props.structure' => 'structures',
@@ -17,11 +21,33 @@ final class BattleGameFit
         'no_stakes' => 'staking things in the ground', 'no_structures' => 'structures',
     ];
 
+    /** The game facts siteConflicts reads: the props plus every FIT_COLUMNS value of $row (null when absent). */
+    public static function gameFrom(array $row, array $props): array
+    {
+        $out = ['props' => $props];
+        foreach (self::FIT_COLUMNS as $c) {
+            $out[$c] = $row[$c] ?? null;
+        }
+        // A core row has no anchored_props column value: derive it from the props when they still carry their anchored flag.
+        if ($out['anchored_props'] === null && $props && class_exists('BattleGameCatalog')) {
+            $out['anchored_props'] = BattleGameCatalog::deriveAnchored($props);
+        }
+        return $out;
+    }
+
+    private static function noun(string $rule, string $sw): string
+    {
+        if ($sw === 'projectiles' && $rule === 'no_thrown') {
+            return 'thrown weapons';
+        }
+        return self::NOUN[$sw];
+    }
+
     /**
      * $game: the core row (projectiles, spell_balls, siege, anchored_props, running_heavy, intensity, total_min, total_max,
      * field_w_ft, field_h_ft, battle_category) plus 'props' (list of kind, required).
      * $rules: list of {rule, value_int, value_text, note}.
-     * $site: ['name' => ?string, 'playable_box' => ?[wFt, hFt], 'has_water' => bool].
+     * $site: ['name' => ?string, 'playable_box' => ?[wFt, hFt], 'has_water' => bool, 'surface' => ?string].
      *
      * @return list<array{rule: string, level: string, field: string, message: string}>
      */
@@ -38,6 +64,10 @@ final class BattleGameFit
         $add  = static function (string $rule, string $level, string $field, string $msg) use (&$out): void {
             $out[] = ['rule' => $rule, 'level' => $level, 'field' => $field, 'message' => $msg];
         };
+        // A pavement, indoor floor or gravel surface is a hard surface even when the rule was not ticked.
+        if (!isset($by['hard_surface']) && in_array($site['surface'] ?? null, self::HARD_SURFACES, true)) {
+            $by['hard_surface'] = ['rule' => 'hard_surface', 'value_int' => null, 'value_text' => '', 'note' => ''];
+        }
         foreach (BattleGameCatalog::SITE_RULES as $key => [$label, $kind, $valType]) {
             if (!isset($by[$key])) {
                 continue;
@@ -45,12 +75,12 @@ final class BattleGameFit
             $r = $by[$key];
             if (isset(self::FORBIDS[$key])) {
                 foreach (BattleGameCatalog::SITE_RULE_CHECKS[$key] as $sw) {
-                    $noun = self::NOUN[$sw];
+                    $noun = self::noun($key, $sw);
                     $v    = self::switchLevel($game, $sw);   // required | allowed | none | unset
                     if ($v === 'required') {
                         $add($key, 'conflict', $sw, 'This game needs ' . $noun . '. ' . $It . ' does not allow ' . self::FORBIDS[$key] . '.');
                     } elseif ($v === 'allowed') {
-                        $add($key, 'adjust', $sw, ucfirst($noun) . " is optional in this game and not allowed here. This layout will be marked 'no " . $noun . " at this site'.");
+                        $add($key, 'adjust', $sw, ucfirst($noun) . " is optional in this game and not allowed here. This map will be marked 'no " . $noun . " at this site'.");
                     } elseif ($v === 'none') {
                         $add($key, 'fits', $sw, 'No ' . $noun . ' needed. Fits ' . $it . "'s rule.");
                     } else {
@@ -68,7 +98,7 @@ final class BattleGameFit
                 if ($min !== null && (int) $min > $cap) {
                     $add($key, 'conflict', 'total_min', 'Needs at least ' . (int) $min . ' players. ' . $It . ' holds ' . $cap . '.');
                 } elseif ($max === null || (int) $max > $cap) {
-                    $add($key, 'adjust', 'total_max', 'Cap this layout at ' . $cap . ' players.');
+                    $add($key, 'adjust', 'total_max', 'Cap this map at ' . $cap . ' players.');
                 } else {
                     $add($key, 'fits', 'total_max', 'Fits the ' . $cap . ' player limit.');
                 }
@@ -132,7 +162,7 @@ final class BattleGameFit
     /** Sorted, comma-joined rule keys, at most 200 characters. */
     public static function layoutSiteRules(array $rules): string
     {
-        $keys = array_values(array_unique(array_map(static fn($r) => (string) $r['rule'], $rules)));
+        $keys = array_values(array_unique(array_map(static fn ($r) => (string) $r['rule'], $rules)));
         sort($keys);
         return substr(implode(',', $keys), 0, 200);
     }
@@ -175,7 +205,7 @@ final class BattleGameFit
     /** Conflicts with no acknowledgement. $acks should already be valid (validAcks). */
     public static function unackedConflicts(array $conflicts, array $acks): array
     {
-        $ok = array_flip(array_map(static fn($a) => (string) $a['rule'], $acks));
-        return array_values(array_filter($conflicts, static fn($c) => $c['level'] === 'conflict' && !isset($ok[$c['rule']])));
+        $ok = array_flip(array_map(static fn ($a) => (string) $a['rule'], $acks));
+        return array_values(array_filter($conflicts, static fn ($c) => $c['level'] === 'conflict' && !isset($ok[$c['rule']])));
     }
 }

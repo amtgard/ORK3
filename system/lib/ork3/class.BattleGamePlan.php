@@ -1,5 +1,7 @@
 <?php
 
+require_once __DIR__ . '/BattleGameDb.php';
+
 /**
  * BattleGamePlan — CA-05: game-day plans (run sheets). All SQL of the addition lives here (ork_battlegame_plan, ork_battlegame_plan_item,
  * db-migrations/2026-12-15e). Reads the library only through its public API (get / visibleWhere / suggest / search); writes only its own
@@ -12,6 +14,8 @@
  */
 class BattleGamePlan
 {
+    use BattleGameDb;
+
     public const MAX_PLANS = 50;
     public const MAX_ITEMS = 20;
     public const MAX_TITLE = 120;
@@ -57,7 +61,7 @@ class BattleGamePlan
                 . DB_PREFIX . 'battlegame_plan p WHERE p.shared_with_park = 1 AND p.owner_mundane_id <> ' . (int) $uid . ' AND p.park_id IN (' . implode(',', array_keys($parks))
                 . ') ORDER BY (p.plan_date IS NULL), p.plan_date DESC, p.plan_id DESC LIMIT ' . self::MAX_PLANS));
         }
-        $owners = $this->personas(array_map(static fn($r) => (int) $r['owner_mundane_id'], $rows));
+        $owners = $this->personas(array_map(static fn ($r) => (int) $r['owner_mundane_id'], $rows));
         $out = [];
         foreach ($rows as $r) {
             $mine = (int) $r['owner_mundane_id'] === $uid;
@@ -72,11 +76,12 @@ class BattleGamePlan
     }
 
     /**
-     * One plan with its items and the analysis, as the caller may see it.
+     * One plan with its items and the analysis, as the caller may see it. $opts (headcount, changeover) are passed to the check; the stored plan
+     * has no column for them, so the page keeps them on the client.
      *
      * @return array Status, Plan, Items, Analysis | Status 1 not found (also for a plan the caller may not read)
      */
-    public function get(int $planId, int $uid): array
+    public function get(int $planId, int $uid, array $opts = []): array
     {
         $row = $this->readable($planId, $uid);
         if ($row === null) {
@@ -88,7 +93,7 @@ class BattleGamePlan
         $items   = $this->itemsFor($planId, $viewer);
         $forCheck = [];
         foreach ($items as $it) {
-            $forCheck[] = ['sort' => $it['sort'], 'minutes' => $it['minutes'], 'game' => $it['facts']];
+            $forCheck[] = ['sort' => $it['sort'], 'minutes' => $it['minutes'], 'players' => $it['players'], 'game' => $it['facts']];
         }
         $outItems = [];
         foreach ($items as $it) {
@@ -104,7 +109,7 @@ class BattleGamePlan
                 'owner' => $owner ? '' : (string) ($names[(int) $row['owner_mundane_id']] ?? ''),
             ],
             'Items'    => $outItems,
-            'Analysis' => BattleGamePlanCheck::analyze($forCheck),
+            'Analysis' => BattleGamePlanCheck::analyze($forCheck, $opts),
         ]);
     }
 
@@ -148,14 +153,14 @@ class BattleGamePlan
             }
             $rows = (array) ($r['Rows'] ?? []);
         }
-        $rows = array_values(array_filter($rows, static fn($x) => !isset($skip[(int) ($x['id'] ?? 0)])));
+        $rows = array_values(array_filter($rows, static fn ($x) => !isset($skip[(int) ($x['id'] ?? 0)])));
         return $this->ok(['Proposals' => self::proposals($rows)]);
     }
 
     /** Pure: the warm-up, then the highest ranked game that is neither warm-up nor filler, then a filler; each game once. */
     public static function proposals(array $rows): array
     {
-        $has = static fn(array $r, string $p): bool => in_array($p, (array) ($r['purposes'] ?? []), true);
+        $has = static fn (array $r, string $p): bool => in_array($p, (array) ($r['purposes'] ?? []), true);
         $out = [];
         $used = [];
         $take = static function (string $slot, ?array $r) use (&$out, &$used): void {
@@ -176,9 +181,9 @@ class BattleGamePlan
             }
             return null;
         };
-        $take('warm_up', $first($rows, static fn($r) => $has($r, 'warm_up')));
-        $take('main', $first($rows, static fn($r) => !$has($r, 'warm_up') && !$has($r, 'filler')));
-        $take('filler', $first($rows, static fn($r) => $has($r, 'filler')));
+        $take('warm_up', $first($rows, static fn ($r) => $has($r, 'warm_up')));
+        $take('main', $first($rows, static fn ($r) => !$has($r, 'warm_up') && !$has($r, 'filler')));
+        $take('filler', $first($rows, static fn ($r) => $has($r, 'filler')));
         return $out;
     }
 
@@ -197,17 +202,30 @@ class BattleGamePlan
         if (isset($clean['Status'])) {
             return $clean;
         }
+        // The count and the insert share one transaction behind a lock on the owner's row, so two tabs cannot both slip under the cap.
+        if (!$this->exec('START TRANSACTION')) {
+            return $this->fail('Could not save. Try again.');
+        }
+        if ($this->fetchRow('SELECT mundane_id FROM ' . DB_PREFIX . 'mundane WHERE mundane_id = ' . (int) $uid . ' FOR UPDATE') === null) {
+            return $this->abort('Could not save. Try again.');
+        }
         $mine = $this->fetchRow('SELECT COUNT(*) AS n FROM ' . DB_PREFIX . 'battlegame_plan WHERE owner_mundane_id = ' . (int) $uid);
         if ((int) ($mine['n'] ?? 0) >= self::MAX_PLANS) {
-            return $this->fail('You have ' . self::MAX_PLANS . ' plans. Delete one first.');
+            return $this->abort('You have ' . self::MAX_PLANS . ' plans. Delete one first.');
         }
         $now = $this->now();
         if (!$this->exec('INSERT INTO ' . DB_PREFIX . 'battlegame_plan (owner_mundane_id, park_id, plan_date, title, shared_with_park, created_at, updated_at) VALUES ('
             . (int) $uid . ', ' . $clean['park_id'] . ', ' . $this->val($clean['date']) . ', ' . $this->val($clean['title']) . ', ' . ($clean['shared'] ? 1 : 0) . ', ' . $now . ', ' . $now . ')')) {
-            return $this->fail('Could not save. Try again.');
+            return $this->abort('Could not save. Try again.');
         }
-        $id = $this->fetchRow('SELECT LAST_INSERT_ID() AS id');
-        return $this->ok(['PlanId' => (int) ($id['id'] ?? 0)]);
+        $id = $this->lastInsertId();
+        if ($id <= 0) {
+            return $this->abort('Could not save. Try again.');
+        }
+        if (!$this->exec('COMMIT')) {
+            return $this->abort('Could not save. Try again.');
+        }
+        return $this->ok(['PlanId' => $id]);
     }
 
     /** Change title, park, day or sharing. */
@@ -232,8 +250,16 @@ class BattleGamePlan
         if (isset($row['Status'])) {
             return $row;
         }
-        $this->exec('DELETE FROM ' . DB_PREFIX . 'battlegame_plan_item WHERE plan_id = ' . (int) $planId);
-        $this->exec('DELETE FROM ' . DB_PREFIX . 'battlegame_plan WHERE plan_id = ' . (int) $planId);
+        if (!$this->exec('START TRANSACTION')) {
+            return $this->fail('Could not delete. Try again.');
+        }
+        if (!$this->exec('DELETE FROM ' . DB_PREFIX . 'battlegame_plan_item WHERE plan_id = ' . (int) $planId)
+            || !$this->exec('DELETE FROM ' . DB_PREFIX . 'battlegame_plan WHERE plan_id = ' . (int) $planId)) {
+            return $this->abort('Could not delete. Try again.');
+        }
+        if (!$this->exec('COMMIT')) {
+            return $this->abort('Could not delete. Try again.');
+        }
         return $this->ok();
     }
 
@@ -282,7 +308,7 @@ class BattleGamePlan
         if ((int) $row['shared_with_park'] === 1 && ($p = $this->profanity((string) $row['title'], array_column($clean, 'note'))) !== null) {
             return $this->fail($p);
         }
-        $fresh = array_values(array_unique(array_filter(array_map(static fn($c) => $c['game_id'], $clean), static fn($g) => !isset($existing[$g]))));
+        $fresh = array_values(array_unique(array_filter(array_map(static fn ($c) => $c['game_id'], $clean), static fn ($g) => !isset($existing[$g]))));
         if ($fresh) {
             $seen = [];
             foreach ($this->fetchAll('SELECT g.battlegame_id FROM ' . DB_PREFIX . 'battlegame g WHERE g.battlegame_id IN (' . implode(',', $fresh) . ') AND ' . $this->game()->visibleWhere($viewer, 'g')) as $r) {
@@ -304,10 +330,11 @@ class BattleGamePlan
         }
         $ok = $ok && $this->exec('UPDATE ' . DB_PREFIX . 'battlegame_plan SET updated_at = ' . $this->now() . ' WHERE plan_id = ' . (int) $planId);
         if (!$ok) {
-            $this->exec('ROLLBACK');
-            return $this->fail('Could not save. Try again.');
+            return $this->abort('Could not save. Try again.');
         }
-        $this->exec('COMMIT');
+        if (!$this->exec('COMMIT')) {
+            return $this->abort('Could not save. Try again.');
+        }
         return $this->ok();
     }
 
@@ -407,7 +434,7 @@ class BattleGamePlan
     /** @return list<string> the notes stored on a plan's items */
     private function storedNotes(int $planId): array
     {
-        return array_values(array_filter(array_map(static fn($r) => (string) $r['note'], $this->fetchAll('SELECT note FROM ' . DB_PREFIX . 'battlegame_plan_item WHERE plan_id = ' . (int) $planId)), static fn($n) => $n !== ''));
+        return array_values(array_filter(array_map(static fn ($r) => (string) $r['note'], $this->fetchAll('SELECT note FROM ' . DB_PREFIX . 'battlegame_plan_item WHERE plan_id = ' . (int) $planId)), static fn ($n) => $n !== ''));
     }
 
     /**
@@ -421,10 +448,10 @@ class BattleGamePlan
         if (!$rows) {
             return [];
         }
-        $ids = array_values(array_unique(array_map(static fn($r) => (int) $r['battlegame_id'], $rows)));
+        $ids = array_values(array_unique(array_map(static fn ($r) => (int) $r['battlegame_id'], $rows)));
         $in  = implode(',', $ids);
         $games = [];
-        foreach ($this->fetchAll('SELECT g.battlegame_id, g.title, g.intensity, g.audience, g.duration_min, g.setup_minutes, g.total_min, g.total_max FROM ' . DB_PREFIX
+        foreach ($this->fetchAll('SELECT g.battlegame_id, g.title, g.intensity, g.newcomer_ok, g.duration_min, g.duration_max, g.setup_minutes, g.briefing_minutes, g.reeves_min, g.total_min, g.total_max FROM ' . DB_PREFIX
             . 'battlegame g WHERE g.battlegame_id IN (' . $in . ') AND ' . $this->game()->visibleWhere($viewer, 'g')) as $r) {
             $games[(int) $r['battlegame_id']] = $r;
         }
@@ -445,14 +472,18 @@ class BattleGamePlan
             $g   = $games[$gid] ?? null;
             $minutes = $r['minutes'] === null ? null : (int) $r['minutes'];
             $facts = $g === null ? null : [
-                'title' => (string) $g['title'], 'duration_min' => $g['duration_min'] === null ? null : (int) $g['duration_min'], 'setup_minutes' => $g['setup_minutes'] === null ? null : (int) $g['setup_minutes'],
-                'intensity' => $g['intensity'] === null ? null : (int) $g['intensity'], 'audience' => $g['audience'] === null ? null : (string) $g['audience'],
+                'title' => (string) $g['title'], 'duration_min' => $g['duration_min'] === null ? null : (int) $g['duration_min'],
+                'duration_max' => $g['duration_max'] === null ? null : (int) $g['duration_max'], 'briefing_minutes' => $g['briefing_minutes'] === null ? null : (int) $g['briefing_minutes'],
+                'reeves_min' => $g['reeves_min'] === null ? null : (int) $g['reeves_min'], 'setup_minutes' => $g['setup_minutes'] === null ? null : (int) $g['setup_minutes'],
+                'intensity' => $g['intensity'] === null ? null : (int) $g['intensity'], 'newcomer_ok' => $g['newcomer_ok'] === null ? null : (int) $g['newcomer_ok'],
                 'modes' => $modes[$gid] ?? [], 'objective_types' => $objs[$gid] ?? [], 'props' => $props[$gid] ?? [],
             ];
             $out[] = [
                 'id' => (int) $r['plan_item_id'], 'sort' => $i, 'game_id' => $g === null ? null : $gid, 'hidden' => $g === null,
                 'title' => $g === null ? 'A game you cannot see' : (string) $g['title'],
                 'minutes' => $minutes, 'default_minutes' => $facts === null ? null : BattleGamePlanCheck::minutesOf(['game' => $facts]),
+                'default_minutes_max' => $facts === null ? null : BattleGamePlanCheck::minutesRange(['game' => $facts])[1],
+                'reeves_min' => $facts === null ? null : $facts['reeves_min'],
                 'note' => (string) $r['note'],
                 'players' => $g === null ? null : ['min' => $g['total_min'] === null ? null : (int) $g['total_min'], 'max' => $g['total_max'] === null ? null : (int) $g['total_max']],
                 'facts' => $facts,
@@ -463,7 +494,7 @@ class BattleGamePlan
 
     private function personas(array $ids): array
     {
-        $ids = array_values(array_unique(array_filter(array_map('intval', $ids), static fn($i) => $i > 0)));
+        $ids = array_values(array_unique(array_filter(array_map('intval', $ids), static fn ($i) => $i > 0)));
         $out = [];
         if ($ids) {
             foreach ($this->fetchAll('SELECT mundane_id, persona FROM ' . DB_PREFIX . 'mundane WHERE mundane_id IN (' . implode(',', $ids) . ')') as $r) {
@@ -481,55 +512,5 @@ class BattleGamePlan
     private function val($s): string
     {
         return $s === null ? 'NULL' : '\'' . str_replace(["'", '\\'], ["''", '\\\\'], (string) $s) . '\'';
-    }
-
-    /** @return list<array<string, mixed>> */
-    private function fetchAll(string $sql): array
-    {
-        $this->db->Clear();
-        $rs  = $this->db->DataSet($sql);
-        $out = [];
-        if ($rs) {
-            while ($rs->Next()) {
-                $out[] = $rs->CurrentFieldSet();
-            }
-        }
-        return $out;
-    }
-
-    /** @return array<string, mixed>|null */
-    private function fetchRow(string $sql): ?array
-    {
-        $this->db->Clear();
-        $rs = $this->db->DataSet($sql);
-        if ($rs && $rs->Next()) {
-            return $rs->CurrentFieldSet();
-        }
-        return null;
-    }
-
-    private function exec(string $sql): bool
-    {
-        $this->db->Clear();
-        if (method_exists($this->db, 'ExecuteChecked')) {
-            return (bool) $this->db->ExecuteChecked($sql);
-        }
-        $this->db->Execute($sql);
-        return true;
-    }
-
-    private function ok(array $payload = []): array
-    {
-        return ['Status' => 0, 'Error' => ''] + $payload;
-    }
-
-    private function fail(string $error): array
-    {
-        return ['Status' => 1, 'Error' => $error];
-    }
-
-    private function denied(string $error): array
-    {
-        return ['Status' => 3, 'Error' => $error];
     }
 }

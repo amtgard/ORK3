@@ -56,14 +56,49 @@ final class BattleGamePlayTest extends TestCase
         $this->assertSame(3, $this->pl()->log($this->o['parkOfficer'], $g, $this->o['A2'], $this->today, 6, null, null)['Status']);
     }
 
-    public function testLoggingTwiceIsIdempotent(): void
+    /** A double tap (the same log again within REPEAT_SECONDS) is the same play, not a second one. */
+    public function testADoubleTapIsTheSamePlay(): void
     {
         $g = $this->pubGame();
         $a = $this->pl()->log($this->o['parkOfficer'], $g, $this->o['A'], $this->today, 6, null, null);
         $b = $this->pl()->log($this->o['parkOfficer'], $g, $this->o['A'], $this->today, 7, null, null);
+        $this->assertFalse($a['Existing']);
         $this->assertSame($a['PlayId'], $b['PlayId']);
         $this->assertTrue($b['Existing']);
         $this->assertSame(1, $this->pl()->countForGame($g));
+    }
+
+    /** Review head-reeve-10: the same game can be played (and logged) several times in one day, and Undo takes back one play. */
+    public function testTheSameGameCanBeLoggedSeveralTimesADayAndUndoTakesBackOne(): void
+    {
+        $g = $this->pubGame();
+        $o = $this->o['parkOfficer'];
+        $back = date('Y-m-d H:i:s', time() - BattleGamePlay::REPEAT_SECONDS - 60);
+        $first = $this->pl()->log($o, $g, $this->o['A'], $this->today, 6, null, null);
+        $this->pdo->exec('UPDATE ' . DB_PREFIX . "battlegame_play SET created_at = '$back' WHERE play_id = " . (int) $first['PlayId']);
+        $second = $this->pl()->log($o, $g, $this->o['A'], $this->today, 8, null, null);
+        $this->assertSame(0, $second['Status']);
+        $this->assertFalse($second['Existing'], 'a later log the same day is another play');
+        $this->assertNotSame($first['PlayId'], $second['PlayId']);
+        $this->assertSame(2, $this->pl()->countForGame($g));
+        // Another officer logging the same game the same day is a play of its own too.
+        $third = $this->pl()->log($this->o['kingOfficer'], $g, $this->o['A'], $this->today, null, null, null);
+        $this->assertSame(0, $third['Status']);
+        $this->assertFalse($third['Existing']);
+        $this->assertSame(3, $this->pl()->countForGame($g));
+
+        $this->assertSame(0, $this->pl()->undo($o, $second['PlayId'])['Status']);
+        $left = array_map(static fn ($r) => $r['play_id'], $this->pl()->listForPark($o, $this->o['A'], $this->today, $this->today)['Plays']);
+        $this->assertContains($first['PlayId'], $left, 'Undo took back only the play it named');
+        $this->assertNotContains($second['PlayId'], $left);
+        $this->assertContains($third['PlayId'], $left);
+        $this->assertSame(0, $this->pl()->lastPlayedDays($this->o['A'], [$g], $this->today)[$g], 'played today still');
+    }
+
+    public function testThePlayLogHasNoOnePlayADayKey(): void
+    {
+        $keys = $this->pdo->query('SHOW INDEX FROM ' . DB_PREFIX . 'battlegame_play WHERE Non_unique = 0')->fetchAll(PDO::FETCH_ASSOC);
+        $this->assertSame(['PRIMARY'], array_values(array_unique(array_column($keys, 'Key_name'))), 'run db-migrations/2026-12-22-battle-game-plays-per-day.sql');
     }
 
     public function testALayoutMustBelongToTheGame(): void
@@ -128,7 +163,7 @@ final class BattleGamePlayTest extends TestCase
         $this->assertSame(3, $this->pl()->listForPark(0, $this->o['A'], null, null)['Status']);
         $r = $this->pl()->listForPark($this->o['parkOfficer'], $this->o['A'], null, null);
         $this->assertSame(0, $r['Status']);
-        $titles = array_map(static fn($p) => $p['game']['title'], $r['Plays']);
+        $titles = array_map(static fn ($p) => $p['game']['title'], $r['Plays']);
         $this->assertContains('A game you cannot see', $titles);
         $this->assertNotContains('BGLTEST Secret', $titles);
         $this->assertStringNotContainsString('Secret', json_encode($r));
@@ -138,7 +173,7 @@ final class BattleGamePlayTest extends TestCase
     {
         $this->assertSame([], $this->pl()->parksFor($this->o['aMate']));
         $this->assertSame([], $this->pl()->parksFor(0));
-        $ids = array_map(static fn($p) => $p['id'], $this->pl()->parksFor($this->o['parkOfficer']));
+        $ids = array_map(static fn ($p) => $p['id'], $this->pl()->parksFor($this->o['parkOfficer']));
         $this->assertSame([$this->o['A']], $ids);
     }
 

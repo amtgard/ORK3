@@ -300,11 +300,176 @@
             case 'win_score_target': case 'win_margin': return inList(core.win_metric, catalog.WIN_TARGET_METRICS);
             case 'tie_breaker': return core.win_metric != null && core.win_metric !== 'none';
             case 'rounds_count':
-                return inList(core.round_structure, ['best_of_n', 'rounds_until_elimination', 'timed_rounds', 'halves']);
-            case 'round_minutes_min': case 'round_minutes_max': return inList(core.round_structure, ['timed_rounds', 'halves']);
+                return inList(core.round_structure, ['best_of_n', 'rounds_until_elimination', 'timed_rounds', 'halves', 'role_rotation',
+                    'repeat_as_necessary', 'campaign', 'winner_stays', 'round_robin']);
+            case 'round_minutes_min': case 'round_minutes_max':
+                return inList(core.round_structure, ['timed_rounds', 'halves', 'role_rotation', 'best_of_n']);
             case 'armor_cap': return core.armor === 'capped';
             default: return true;
         }
+    }
+
+    // ------------------------------------------------------- share checklist
+
+    function isFlagOn(v) { return v === 1 || v === true || v === '1'; }
+    function hasPositive(v) { return v !== null && v !== undefined && v !== '' && parseInt(v, 10) > 0; }
+
+    // What a game needs before it can leave "private". Mirrors BattleGame::shareProblems; [{field, message}].
+    function shareProblems(doc) {
+        doc = doc || {};
+        var core = doc.core || {}, out = [];
+        function unset(v) { return v === null || v === undefined || v === '' || v === UNSET; }
+        function add(field, message) { out.push({ field: field, message: message }); }
+        if (String(core.title == null ? '' : core.title).trim() === '') add('core.title', 'Add a title.');
+        if (String(core.summary == null ? '' : core.summary).trim() === '') add('core.summary', 'Add the objective in one line.');
+        if (!Array.isArray(doc.modes) || doc.modes.length === 0) add('modes', 'Pick at least one mode.');
+        // A modifier changes a base game: title, summary and one mode are enough.
+        if (isFlagOn(core.is_modifier)) return out;
+        if (core.players_min === null || core.players_min === undefined || core.players_min === '') add('core.players_min', 'Say the minimum number of players.');
+        if (unset(core.team_structure)) add('core.team_structure', 'Say how the teams work.');
+        if (unset(core.lives_mode)) add('core.lives_mode', 'Say how many lives players have.');
+        if (unset(core.respawn_trigger)) add('core.respawn_trigger', "Say how players come back (or that they don't).");
+        if (!Array.isArray(doc.objectives) || doc.objectives.length === 0) add('objectives', 'Add at least one objective.');
+        var lives = String(core.lives_mode || '');
+        if (lives === 'fixed_per_player' && !hasPositive(core.lives_count)) add('core.lives_count', 'Say how many lives.');
+        if (lives === 'team_pool' && !hasPositive(core.lives_count) && String(core.lives_formula == null ? '' : core.lives_formula).trim() === '') add('core.lives_count', 'Say how big the pool is.');
+        var trigger = String(core.respawn_trigger || '');
+        if (['count', 'count_by_hit_severity', 'timed_wave'].indexOf(trigger) >= 0 && (core.respawn_seconds === null || core.respawn_seconds === undefined || core.respawn_seconds === '')) add('core.respawn_seconds', 'Say how long the count is.');
+        if (trigger === 'group_size' && !hasPositive(core.respawn_group)) add('core.respawn_group', 'Say how many dead gather.');
+        return out;
+    }
+
+    // What a game needs before a share link can be made. Mirrors BattleGame::linkProblems; [{field, message}].
+    function linkProblems(doc) {
+        var core = (doc || {}).core || {};
+        return [['title', 'Add a title.'], ['summary', 'Add the objective in one line.'], ['rules_md', 'Write the rules text.']]
+            .filter(function (p) { return String(core[p[0]] == null ? '' : core[p[0]]).trim() === ''; })
+            .map(function (p) { return { field: 'core.' + p[0], message: p[1] }; });
+    }
+
+    // Save-blocking contradictions (BattleGameCatalog::consistencyErrors). modes: keys or {mode} rows.
+    function consistencyErrors(core, modes) {
+        core = core || {};
+        var keys = [];
+        (modes || []).forEach(function (m) { var k = modeKeyOf(m); if (typeof k === 'string' && k !== '' && keys.indexOf(k) < 0) keys.push(k); });
+        var errors = {};
+        if (keys.length === 0) return errors;
+        function only(list) { return keys.every(function (k) { return list.indexOf(k) >= 0; }); }
+        var classless = only(['ditch', 'militia']);
+        if (core.magic === 'required' && classless) errors['core.magic'] = "Spellcasting can't be required in Ditch or Militia only.";
+        if (core.projectiles === 'required' && keys.length === 1 && keys[0] === 'ditch') errors['core.projectiles'] = 'Ditch has no archery or thrown weapons.';
+        var cm = core.classes_mode == null ? UNSET : core.classes_mode;
+        if (cm !== 'none' && cm !== UNSET && classless) errors['core.classes_mode'] = 'Ditch and Militia have no classes.';
+        if (!classless && core.magic === 'required' && only(['ditch', 'militia', 'full_class_no_magic'])) {
+            errors['core.magic'] = "Spellcasting can't be required when every mode is Ditch, Militia or Full class, no magic.";
+        }
+        return errors;
+    }
+
+    function paramsOf(o) {
+        var p = o && o.params;
+        if (typeof p === 'string') { try { p = JSON.parse(p); } catch (e) { p = {}; } }
+        return p && typeof p === 'object' && !Array.isArray(p) ? p : {};
+    }
+
+    // The number a win objective states for itself (captures to win, strikes to win, ...), or null.
+    function objectiveTarget(objectives, catalog) {
+        var list = objectives || [];
+        for (var i = 0; i < list.length; i++) {
+            var o = list[i];
+            if (!o || (o.role || 'win') !== 'win') continue;
+            var def = (catalog.OBJECTIVE_TYPES || {})[o.type];
+            if (!def || !def.summary) continue;
+            var n = intOrNull(paramsOf(o)[def.summary[0]]);
+            if (n !== null) return n;
+        }
+        return null;
+    }
+
+    // Non-blocking cross-checks (BattleGameCatalog::consistencyWarnings): [{field, message}], keyed like the server's.
+    function consistencyWarnings(doc, catalog) {
+        doc = doc || {};
+        var core = doc.core || {}, out = {};
+        var modes = [];
+        (doc.modes || []).forEach(function (m) { var k = modeKeyOf(m); if (typeof k === 'string' && k !== '' && modes.indexOf(k) < 0) modes.push(k); });
+        if (modes.length === 1 && modes[0] === 'full_class' && core.magic === 'none') {
+            out['core.magic'] = 'Full class allows spellcasting, but this says none. Choose Full class, no magic if that is the intent.';
+        }
+        var target = intOrNull(core.win_score_target);
+        if (target !== null) {
+            var n = objectiveTarget(doc.objectives, catalog);
+            if (n !== null && n !== target) out['core.win_score_target'] = 'The win target is ' + target + ' but the objective says ' + n + '. Make them match.';
+        }
+        var names = {}, nameCount = 0;
+        (doc.roles || []).forEach(function (r) {
+            var nm = String(r && r.name != null ? r.name : '').trim().toLowerCase();
+            if (nm !== '') { names[nm] = true; nameCount++; }
+        });
+        (doc.objectives || []).forEach(function (o, i) {
+            if (!o || o.type !== 'vip_assassination' || nameCount === 0) return;
+            var raw = String(paramsOf(o).vip_role == null ? '' : paramsOf(o).vip_role).trim();
+            if (raw !== '' && !has(names, raw.toLowerCase())) out['objectives.' + i + '.params.vip_role'] = 'No role is named "' + raw + '". Pick one of the roles.';
+        });
+        var dead = core.dead_zone == null ? UNSET : core.dead_zone;
+        var kinds = {}, kindCount = 0;
+        (doc.zones || []).forEach(function (z) {
+            var k = z && z.kind;
+            if (k === 'nirvana' || k === 'jail') { if (!kinds[k]) kindCount++; kinds[k] = true; }
+        });
+        if ((dead === 'nirvana' || dead === 'jail') && !kinds[dead]) {
+            out['core.dead_zone'] = 'The dead go to ' + lcfirst(constLabel(catalog, 'DEAD_ZONES', dead)) + ' but no zone of that kind is listed. Add one under Field and zones.';
+        } else if (dead === 'in_place' && kindCount > 0) {
+            out['core.dead_zone'] = 'A Nirvana or jail zone is listed, but the dead stay where they fell. Make them agree.';
+        }
+        if (core.round_structure === 'role_rotation' && (core.role_rotation == null ? 'none' : core.role_rotation) === 'none') {
+            out['core.role_rotation'] = 'Rounds rotate roles, but role rotation is set to none. Choose when roles rotate.';
+        }
+        return Object.keys(out).map(function (k) { return { field: k, message: out[k] }; });
+    }
+
+    // ----------------------------------------------------------- form drafts
+
+    function draftKey(id) { return 'bgl-draft-' + (id || 'new'); }
+
+    // Remember the form's document (a JSON string) so an expired session, a stale save or a discarded tab loses nothing.
+    function draftWrite(storage, id, docJson, now) {
+        try {
+            if (!storage || typeof docJson !== 'string') return false;
+            storage.setItem(draftKey(id), JSON.stringify({ t: now || 0, doc: docJson }));
+            return true;
+        } catch (e) { return false; }
+    }
+
+    function draftRead(storage, id) {
+        try {
+            var raw = storage && storage.getItem(draftKey(id));
+            if (!raw) return null;
+            var d = JSON.parse(raw);
+            if (!d || typeof d !== 'object' || typeof d.doc !== 'string') return null;
+            return { t: Number(d.t) || 0, doc: d.doc };
+        } catch (e) { return null; }
+    }
+
+    function draftClear(storage, id) {
+        try { if (storage) storage.removeItem(draftKey(id)); } catch (e) { /* storage may be blocked */ }
+    }
+
+    // The draft worth offering: one that differs from the copy the server just gave us, else null.
+    function draftOffer(draft, serverDocJson) {
+        return draft && draft.doc !== serverDocJson ? draft : null;
+    }
+
+    // A save refused for its CSRF token carries a fresh one for a signed-in user: that token, or null.
+    function csrfToken(r) {
+        return r && r.csrf && typeof r.csrf_token === 'string' && r.csrf_token !== '' ? r.csrf_token : null;
+    }
+
+    // "#bgl-sec-lives" -> "lives" when that section exists, else null.
+    function sectionFromHash(hash) {
+        var m = /^#?bgl-sec-([a-z0-9_-]+)$/.exec(String(hash == null ? '' : hash));
+        if (!m) return null;
+        for (var i = 0; i < FORM_SECTIONS.length; i++) if (FORM_SECTIONS[i].id === m[1]) return m[1];
+        return null;
     }
 
     // ------------------------------------------------------------- objectives
@@ -358,8 +523,11 @@
             roles.push({ key: k(), name: name, team_id: teamKey || null, filled_by: filledBy || 'player', count_mode: 'per_team' });
         }
         switch (structure) {
-            case 'two_team': case 'multi_team':
+            case 'two_team':
                 team('Team 1', 'red'); team('Team 2', 'blue');
+                break;
+            case 'multi_team':
+                team('Team 1', 'red'); team('Team 2', 'blue'); team('Team 3', 'green');
                 break;
             case 'asymmetric_attack_defense':
                 team('Attackers', 'red', 'attackers'); team('Defenders', 'blue', 'defenders');
@@ -380,7 +548,10 @@
                 role('NPCs', npc.key, 'reeve');
                 break;
         }
-        return { teams: teams, roles: roles };
+        var seeded = { teams: teams, roles: roles };
+        // Three or more teams: the fewest-teams field starts at 3 (the caller fills it only while it is empty).
+        if (structure === 'multi_team') seeded.team_count_min = 3;
+        return seeded;
     }
 
     // ------------------------------------------------------------------- form
@@ -397,7 +568,7 @@
         { id: 'props', title: 'Props and objects', fields: [], lists: ['props', 'objects'] },
         { id: 'field', title: 'Field and zones', fields: ['battle_category', 'field_w_ft', 'field_h_ft', 'field_needs'], lists: ['zones'] },
         { id: 'text', title: 'Rules text', fields: ['flavor_md', 'description_md', 'setup_md', 'rules_md', 'win_md'], lists: [] },
-        { id: 'feel', title: 'Notes and feel', fields: ['reeve_md', 'safety_md', 'balance_md', 'complexity', 'intensity', 'running_heavy', 'roleplay', 'audience'], lists: [] },
+        { id: 'feel', title: 'Notes and feel', fields: ['reeve_md', 'safety_md', 'balance_md', 'complexity', 'intensity', 'running_heavy', 'roleplay', 'newcomer_ok', 'youth_ok'], lists: [] },
         { id: 'variants', title: 'Variants', fields: [], lists: ['variants'] },
         { id: 'credits', title: 'Credits and origin', fields: ['origin_kind', 'origin_text', 'rules_version', 'rules_url', 'rules_maintainer'], lists: ['credits'] }
     ];
@@ -527,6 +698,13 @@
         return null;
     }
 
+    /** The form sections that still hold something sharing needs, in form order. */
+    function sectionsNeeded(doc) {
+        var want = {};
+        shareProblems(doc).forEach(function (p) { want[sectionOfField(p.field)] = true; });
+        return FORM_SECTIONS.filter(function (s) { return want[s.id]; }).map(function (s) { return s.id; });
+    }
+
     var LIST_NOUNS = {
         teams: 'Team', roles: 'Role', objectives: 'Objective', restrictions: 'Restriction', props: 'Prop', variants: 'Variant',
         credits: 'Credit', objects: 'Object', zones: 'Zone', staff: 'Staff', tags: 'Tag', modes: 'Mode', purposes: 'Purpose'
@@ -544,12 +722,26 @@
         var noun = LIST_NOUNS[parts[0]] || words(parts[0]);
         var out = noun;
         if (parts.length > 1 && /^\d+$/.test(parts[1])) out += ' ' + (parseInt(parts[1], 10) + 1);
-        if (parts.length > 2) out += ' ' + words(parts[2]);
+        // An objective's own setting ('objectives.0.params.vip_role') is named by the setting, not by 'params'.
+        if (parts.length > 3 && parts[2] === 'params') out += ' ' + words(parts[3]);
+        else if (parts.length > 2) out += ' ' + words(parts[2]);
         return out;
     }
 
     return {
         UNSET: UNSET,
+        shareProblems: shareProblems,
+        linkProblems: linkProblems,
+        consistencyErrors: consistencyErrors,
+        consistencyWarnings: consistencyWarnings,
+        objectiveTarget: objectiveTarget,
+        draftKey: draftKey,
+        draftWrite: draftWrite,
+        draftRead: draftRead,
+        draftClear: draftClear,
+        draftOffer: draftOffer,
+        csrfToken: csrfToken,
+        sectionFromHash: sectionFromHash,
         fieldLabel: fieldLabel,
         undoableFields: undoableFields,
         editTracker: editTracker,
@@ -572,6 +764,7 @@
         storedConstraints: storedConstraints,
         storeConstraints: storeConstraints,
         sectionOfField: sectionOfField,
+        sectionsNeeded: sectionsNeeded,
         ownerKey: ownerKey,
         parseOwnerKey: parseOwnerKey,
         ownerBadge: ownerBadge,

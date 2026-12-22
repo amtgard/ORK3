@@ -55,13 +55,17 @@ final class BattleGameNarrator
     {
         $core = (array) ($game['core'] ?? []);
         $out  = [];
-        foreach ([self::teams($game), self::lives($core), self::respawn($core), self::refresh($core)] as $s) {
+        foreach ([self::teams($game), self::lives($game), self::respawn($core), self::refresh($core)] as $s) {
             if ($s !== '') {
                 $out[] = $s;
             }
         }
         foreach (self::objectives($game) as $s) {
             $out[] = $s;
+        }
+        $rounds = self::matchups($game);
+        if ($rounds !== '') {
+            $out[] = $rounds;
         }
         if (($core['time_limit'] ?? null) !== null) {
             $out[] = 'The game lasts ' . self::minutes((int) $core['time_limit'], $core['time_limit_max'] ?? null) . '.';
@@ -101,7 +105,7 @@ final class BattleGameNarrator
 
     private static function minutes(int $min, $max): string
     {
-        $unit = static fn(int $n) => self::word($n) . ' minute' . ($n === 1 ? '' : 's');
+        $unit = static fn (int $n) => self::word($n) . ' minute' . ($n === 1 ? '' : 's');
         return $max !== null && (int) $max > $min ? self::word($min) . ' to ' . $unit((int) $max) : $unit($min);
     }
 
@@ -144,22 +148,149 @@ final class BattleGameNarrator
         return $label . '.';
     }
 
-    private static function lives(array $core): string
+    /**
+     * Who meets whom, for the round structures that pair teams (review game-wright-23; the runner names its rounds the same way):
+     * round robin "Every team plays every other team: A v B, A v C and B v C."; winner stays "A v B first, then the winner plays C, then D."
+     * Needs three or more named teams; with two there is only one match.
+     */
+    private static function matchups(array $game): string
     {
-        $n = ($core['lives_count'] ?? null) !== null ? (int) $core['lives_count'] : null;
-        switch ((string) ($core['lives_mode'] ?? '')) {
-            case 'unlimited':
-                return 'Everyone has unlimited lives.';
-            case 'single':
-                return 'Everyone has one life.';
-            case 'single_per_round':
-                return 'Everyone has one life each round.';
-            case 'fixed_per_player':
-                return $n !== null ? 'Everyone has ' . self::word($n) . ' ' . ($n === 1 ? 'life' : 'lives') . '.' : '';
-            case 'team_pool':
-                return $n !== null ? 'Each team shares a pool of ' . self::word($n) . ' ' . ($n === 1 ? 'life' : 'lives') . '.' : '';
+        $rs = (string) (((array) ($game['core'] ?? []))['round_structure'] ?? '');
+        if ($rs !== 'round_robin' && $rs !== 'winner_stays') {
+            return '';
         }
-        return '';
+        $names = [];
+        foreach ((array) ($game['teams'] ?? []) as $t) {
+            $n = trim((string) ($t['name'] ?? ''));
+            if ($n === '') {
+                $names = [];
+                break;
+            }
+            $names[] = $n;
+        }
+        if (count($names) < 3) {
+            return $rs === 'winner_stays' ? 'The winner of each round stays on to meet the next team.' : 'Every team plays every other team once.';
+        }
+        $list = static function (array $items): string {
+            $last = array_pop($items);
+            return ($items ? implode(', ', $items) . ' and ' : '') . $last;
+        };
+        if ($rs === 'round_robin') {
+            $pairs = [];
+            for ($i = 0; $i < count($names); $i++) {
+                for ($j = $i + 1; $j < count($names); $j++) {
+                    $pairs[] = $names[$i] . ' v ' . $names[$j];
+                }
+            }
+            return count($pairs) <= 6 ? 'Every team plays every other team: ' . $list($pairs) . '.' : 'Every team plays every other team once.';
+        }
+        $then = array_slice($names, 2);
+        $out = $names[0] . ' v ' . $names[1] . ' first, then the winner plays ' . array_shift($then);
+        foreach ($then as $n) {
+            $out .= ', then ' . $n;
+        }
+        return $out . '.';
+    }
+
+    /**
+     * [singular verb, plural verb, tail] for a lives mode, or null when the mode has no sentence of its own.
+     *
+     * @return array{0: string, 1: string, 2: string}|null
+     */
+    private static function livesPhrase(string $mode, ?int $n, string $formula = ''): ?array
+    {
+        $lives = static fn (int $k): string => self::word($k) . ' ' . ($k === 1 ? 'life' : 'lives');
+        switch ($mode) {
+            case 'unlimited':
+                return ['has', 'have', 'unlimited lives'];
+            case 'single':
+                return ['has', 'have', 'one life'];
+            case 'single_per_round':
+                return ['has', 'have', 'one life each round'];
+            case 'fixed_per_player':
+                return $n !== null ? ['has', 'have', $lives($n)] : ($formula !== '' ? ['has', 'have', 'lives (' . $formula . ')'] : null);
+            case 'team_pool':
+                return $n !== null ? ['shares', 'share', 'a pool of ' . $lives($n)] : ($formula !== '' ? ['shares', 'share', 'a pool of lives (' . $formula . ')'] : null);
+        }
+        return null;
+    }
+
+    /** "Captain" -> "Captains", "Mercenary" -> "Mercenaries", "Guards" stays. */
+    private static function plural(string $name): string
+    {
+        if (preg_match('/[^aeiou]y$/i', $name)) {
+            return substr($name, 0, -1) . 'ies';
+        }
+        return preg_match('/s$/i', $name) ? $name : $name . 's';
+    }
+
+    /**
+     * Lives for the whole game: the core sentence (about everyone the rows below do not name), then one clause for every team or role
+     * whose own lives_mode or lives_count differs from the core. A core of "depends on role" has no sentence of its own; the rows say it.
+     */
+    private static function lives(array $game): string
+    {
+        $core = (array) ($game['core'] ?? []);
+        $mode = (string) ($core['lives_mode'] ?? '');
+        $n    = ($core['lives_count'] ?? null) !== null ? (int) $core['lives_count'] : null;
+        // [subject, plural?, mode, count] for each team and role that differs.
+        $over = [];
+        foreach (['teams' => 'team', 'roles' => 'role'] as $list => $kind) {
+            foreach ((array) ($game[$list] ?? []) as $row) {
+                $name = trim((string) ($row['name'] ?? ''));
+                $rm   = (string) ($row['lives_mode'] ?? '');
+                $rn   = ($row['lives_count'] ?? null) !== null ? (int) $row['lives_count'] : null;
+                if ($name === '' || ($rm === '' && $rn === null)) {
+                    continue;
+                }
+                $em = $rm !== '' ? $rm : $mode;
+                $en = $rn ?? $n;
+                if ($rm === '' && $mode === 'role_specific' && $rn !== null) {
+                    $em = 'fixed_per_player';   // a count on a role of a "depends on role" game is that role's own lives
+                } elseif ($rm === '' && $rn !== null && !in_array($mode, ['fixed_per_player', 'team_pool'], true)) {
+                    $em = 'fixed_per_player';   // a mode with no count of its own (unlimited, one life) cannot carry one: the count is the row's lives
+                }
+                if ($em === 'role_specific' || ($em === $mode && $en === $n && $mode !== 'role_specific')) {
+                    continue;
+                }
+                $fm = trim((string) ($row['lives_formula'] ?? ''));
+                if (self::livesPhrase($em, $en, $fm) === null) {
+                    continue;
+                }
+                $over[] = [$kind === 'team' ? 'The ' . $name : self::plural($name), true, $em, $en, $kind, $row, $fm];
+            }
+        }
+        $out = [];
+        $core = self::livesPhrase($mode, $n);
+        if ($core !== null) {
+            if ($over) {
+                $teamsLeft = [];
+                $named = [];
+                foreach ($over as $o) {
+                    if ($o[4] === 'team') {
+                        $named[$o[0]] = true;
+                    }
+                }
+                foreach ((array) ($game['teams'] ?? []) as $t) {
+                    if (empty($named['The ' . trim((string) ($t['name'] ?? ''))]) && trim((string) ($t['name'] ?? '')) !== '') {
+                        $teamsLeft[] = trim((string) $t['name']);
+                    }
+                }
+                $onlyTeams = count(array_filter($over, static fn ($o) => $o[4] === 'role')) === 0;
+                if ($onlyTeams && count($teamsLeft) === 1) {
+                    $out[] = 'The ' . $teamsLeft[0] . ' ' . $core[1] . ' ' . $core[2] . '.';
+                } else {
+                    $out[] = ($mode === 'team_pool' ? 'Each other team' : 'Every other player') . ' ' . ($mode === 'team_pool' ? 'shares' : 'has') . ' ' . $core[2] . '.';
+                }
+            } else {
+                $out[] = $mode === 'team_pool' ? 'Each team shares ' . $core[2] . '.' : 'Everyone has ' . $core[2] . '.';
+            }
+        }
+        foreach ($over as $o) {
+            $p = self::livesPhrase($o[2], $o[3], $o[6]);
+            $out[] = $o[0] . ' ' . $p[1] . ' ' . $p[2] . '.';
+        }
+        return implode(' ', array_values(array_unique($out)));   // two Captain roles, one a side, say it once
     }
 
     private static function respawn(array $core): string
@@ -190,17 +321,30 @@ final class BattleGameNarrator
     {
         $t = (string) ($core['refresh_trigger'] ?? '');
         $v = ($core['refresh_value'] ?? null) !== null ? (int) $core['refresh_value'] : null;
+        // Who refreshes is the balance lever of a class battle, so the scope is read, not assumed.
+        $who = [
+            'scoring_team' => 'The side that scored', 'losing_team' => 'The losing side', 'per_team_threshold' => 'Each team',
+        ][(string) ($core['refresh_scope'] ?? '')] ?? 'Everyone';
         if ($t === 'interval_minutes' && $v !== null) {
             return 'Refresh every ' . self::word($v) . ' minute' . ($v === 1 ? '' : 's') . '.';
         }
         if ($t === 'half_time') {
-            return 'Everyone refreshes at half time.';
+            return $who . ' refreshes at half time.';
         }
         if ($t === 'per_point_scored') {
-            return 'Everyone refreshes after each point.';
+            return $who . ' refreshes after each point.';
         }
         if ($t === 'every_n_points' && $v !== null) {
             return 'Refresh every ' . self::word($v) . ' point' . ($v === 1 ? '' : 's') . '.';
+        }
+        if ($t === 'catch_up_losing_team') {
+            return 'The losing side refreshes to catch up.';
+        }
+        if ($t === 'count_interval' && $v !== null) {
+            return 'Refresh every ' . self::word($v) . ' count.';
+        }
+        if ($t === 'standard_rules') {
+            return 'Refresh as the rules of play say.';
         }
         if ($t === 'none') {
             return 'There is no refresh.';
@@ -208,11 +352,24 @@ final class BattleGameNarrator
         return '';
     }
 
-    /** @return list<string> */
+    /**
+     * One sentence per winning objective. An objective that belongs to a team says so ("Attackers: strike the target to win."). When any
+     * win objective carries a stage the sentences are ordered by stage and read "First, ... Then, ...".
+     *
+     * @return list<string>
+     */
     private static function objectives(array $game): array
     {
-        $out = [];
-        foreach ((array) ($game['objectives'] ?? []) as $o) {
+        $teamName = [];
+        foreach ((array) ($game['teams'] ?? []) as $t) {
+            if (trim((string) ($t['name'] ?? '')) !== '') {
+                if ((int) ($t['id'] ?? 0) > 0) {
+                    $teamName[(int) $t['id']] = trim((string) $t['name']);
+                }
+            }
+        }
+        $rows = [];
+        foreach ((array) ($game['objectives'] ?? []) as $i => $o) {
             if (($o['role'] ?? 'win') !== 'win') {
                 continue;
             }
@@ -231,9 +388,39 @@ final class BattleGameNarrator
             }
             $times = $n !== null ? ' ' . self::word($n) . ' time' . ($n === 1 ? '' : 's') : '';
             $tpl = str_replace(['{n}', '{n_times}', '{n_captures}'], [$n !== null ? self::word($n) : '', $times, $n !== null ? ' ' . self::word($n) . ' time' . ($n === 1 ? '' : 's') : ''], $tpl);
-            $out[] = $tpl;
+            $team = (int) ($o['team_id'] ?? 0) > 0 ? ($teamName[(int) $o['team_id']] ?? '') : '';
+            if ($team !== '') {
+                // The template already speaks of "the other side" for a flag or a VIP, which is relative to this team.
+                $tpl = $team . ': ' . self::lcFirst($tpl);
+            }
+            $stage = isset($o['stage']) && is_numeric($o['stage']) && (int) $o['stage'] > 0 ? (int) $o['stage'] : null;
+            $rows[] = ['i' => $i, 'stage' => $stage, 'text' => $tpl, 'team' => $team !== ''];
         }
-        return array_values(array_unique($out));
+        $staged = array_filter($rows, static fn ($r) => $r['stage'] !== null);
+        if ($staged) {
+            usort($rows, static fn ($a, $b) => [$a['stage'] ?? PHP_INT_MAX, $a['i']] <=> [$b['stage'] ?? PHP_INT_MAX, $b['i']]);
+            $seen = [];
+            $first = true;
+            foreach ($rows as &$r) {
+                if ($r['stage'] === null) {
+                    continue;
+                }
+                if (isset($seen[$r['stage']])) {
+                    $r['text'] = 'At the same time, ' . ($r['team'] ? $r['text'] : self::lcFirst($r['text']));
+                } else {
+                    $r['text'] = ($first ? 'First, ' : 'Then, ') . ($r['team'] ? $r['text'] : self::lcFirst($r['text']));
+                    $first = false;
+                }
+                $seen[$r['stage']] = true;
+            }
+            unset($r);
+        }
+        return array_values(array_unique(array_column($rows, 'text')));
+    }
+
+    private static function lcFirst(string $s): string
+    {
+        return $s === '' ? '' : mb_strtolower(mb_substr($s, 0, 1)) . mb_substr($s, 1);
     }
 
     private static function winLine(array $core): string
@@ -256,7 +443,17 @@ final class BattleGameNarrator
     {
         foreach ((array) ($game['restrictions'] ?? []) as $r) {
             if (in_array($r['rule'] ?? '', ['banned', 'required'], true) && trim((string) ($r['subject'] ?? '')) !== '') {
-                return trim((string) $r['subject']) . ' ' . ($r['rule'] === 'banned' ? 'is not allowed.' : 'is required.');
+                $who = '';
+                $tid = (int) ($r['team_id'] ?? 0);
+                if ($tid > 0) {
+                    foreach ((array) ($game['teams'] ?? []) as $t) {
+                        if ((int) ($t['id'] ?? 0) === $tid && trim((string) ($t['name'] ?? '')) !== '') {
+                            $who = ' for the ' . trim((string) $t['name']);
+                            break;
+                        }
+                    }
+                }
+                return trim((string) $r['subject']) . ' ' . ($r['rule'] === 'banned' ? 'is not allowed' : 'is required') . $who . '.';
             }
         }
         foreach ((array) ($game['zones'] ?? []) as $z) {

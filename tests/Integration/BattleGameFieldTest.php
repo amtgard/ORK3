@@ -108,11 +108,87 @@ final class BattleGameFieldTest extends TestCase
         for ($i = 0; $i < 50; $i++) {
             $this->fieldRowInsert($p);
         }
+        // The daily cap counts rows made in the last 24 hours; these were "made" long ago so the per-player cap is what answers.
+        $this->pdo->exec("UPDATE ork_battlegame_field SET created_at = created_at - INTERVAL 3 DAY WHERE owner_id = $p");
         $r = $this->f()->create($p, 'player', $p, $this->fieldMeta(), $this->mapRaw());
         $this->assertSame(1, $r['Status'], json_encode($r));
         $this->assertStringContainsString('50 fields', $r['Error']);
         $this->pdo->exec("UPDATE ork_battlegame_field SET status = 'deleted' WHERE owner_id = $p LIMIT 1");
         $this->assertSame(0, $this->f()->create($p, 'player', $p, $this->fieldMeta(), $this->mapRaw())['Status'], 'a deleted field frees a slot');
+    }
+
+    /** Review gatekeeper-14: a daily create cap, counted by who made the rows (any status), and a cap on versions per field. */
+    public function testDailyCreateCapAndVersionCap(): void
+    {
+        $p = $this->player('daily', $this->o['A'], $this->o['K']);
+        $perDay = (int) (BattleGameCatalog::LIMITS['fields_per_day'] ?? 20);
+        for ($i = 0; $i < $perDay; $i++) {
+            $this->fieldRowInsert($p);
+        }
+        $this->pdo->exec("UPDATE ork_battlegame_field SET status = 'deleted' WHERE created_by = $p");   // create, delete, create again does not dodge it
+        $r = $this->f()->create($p, 'player', $p, $this->fieldMeta(), $this->mapRaw());
+        $this->assertSame(1, $r['Status'], json_encode($r));
+        $this->assertStringContainsString('in the last day', $r['Error']);
+        $this->pdo->exec("UPDATE ork_battlegame_field SET created_at = created_at - INTERVAL 2 DAY WHERE created_by = $p");
+        $ok = $this->f()->create($p, 'player', $p, $this->fieldMeta(), $this->mapRaw());
+        $this->assertSame(0, $ok['Status'], json_encode($ok));
+        $this->trackField($ok['Id']);
+        // A pinned current version makes every save a new version; the cap refuses the one past it.
+        $id = $ok['Id'];
+        $max = (int) (BattleGameCatalog::LIMITS['field_versions_max'] ?? 200);
+        $this->pdo->exec("INSERT INTO ork_battlegame_field_version (field_id, version, doc, doc_schema, change_note, created_by, created_at)
+            SELECT $id, seq.n, v.doc, 1, '', $p, NOW() FROM ork_battlegame_field_version v
+            JOIN (SELECT a.n + b.n * 10 + c.n * 100 + 2 AS n FROM (SELECT 0 n UNION SELECT 1 UNION SELECT 2 UNION SELECT 3 UNION SELECT 4 UNION SELECT 5 UNION SELECT 6 UNION SELECT 7 UNION SELECT 8 UNION SELECT 9) a,
+                (SELECT 0 n UNION SELECT 1 UNION SELECT 2 UNION SELECT 3 UNION SELECT 4 UNION SELECT 5 UNION SELECT 6 UNION SELECT 7 UNION SELECT 8 UNION SELECT 9) b,
+                (SELECT 0 n UNION SELECT 1 UNION SELECT 2) c) seq ON seq.n <= $max
+            WHERE v.field_id = $id AND v.version = 1");
+        $f = new class () extends BattleGameField {
+            protected function pinnedVersions(int $fieldId): array
+            {
+                return [(int) (new BattleGameField())->getRow($fieldId)['current_version']];
+            }
+        };
+        $row = $this->fieldRow($id);
+        $r = $f->saveDoc($id, $p, $this->mapRaw('field-valid-l-shape'), (int) $row['rev']);
+        $this->assertSame([1, 'This field has too many versions; clone it to start fresh.'], [$r['Status'], $r['Error']], json_encode($r));
+        $this->assertSame($row['rev'], $this->fieldRow($id)['rev'], 'nothing was written');
+    }
+
+    /** Review gatekeeper-06: a field shared only by its link is shared text, so later saves are checked. */
+    public function testLinkOnFieldChecksProfanityOnLaterSaves(): void
+    {
+        $o = $this->o['owner'];
+        $id = $this->make($o);
+        $this->assertSame(0, $this->f()->setShareLink($id, $o, 'on')['Status']);
+        $this->assertSame('private', $this->fieldRow($id)['visibility']);
+        $dirty = $this->mapDoc('field-valid-l-shape');
+        $dirty['nogo'][0]['name'] = 'Fuck pit';
+        $r = $this->f()->saveDoc($id, $o, json_encode($dirty), (int) $this->fieldRow($id)['rev']);
+        $this->assertSame([1, ProfanityFilter::ERROR_MESSAGE], [$r['Status'], $r['Error']], json_encode($r));
+        $r = $this->f()->updateMeta($id, $o, array_merge($this->fieldMeta(), ['notes' => 'Fuck lane']));
+        $this->assertSame([1, ProfanityFilter::ERROR_MESSAGE], [$r['Status'], $r['Error']], json_encode($r));
+        $r = $this->f()->setRules($id, $o, [['rule' => 'no_projectiles', 'note' => 'Fuck lane']]);
+        $this->assertSame([1, ProfanityFilter::ERROR_MESSAGE], [$r['Status'], $r['Error']], json_encode($r));
+        // With the link off it is a private draft again.
+        $this->assertSame(0, $this->f()->setShareLink($id, $o, 'off')['Status']);
+        $this->assertSame(0, $this->f()->saveDoc($id, $o, json_encode($dirty), (int) $this->fieldRow($id)['rev'])['Status']);
+    }
+
+    /** Review gatekeeper-16: visibility and link changes re-check who manages the locked row. */
+    public function testVisibilityAndLinkNeedManagementOfTheLockedRow(): void
+    {
+        $src = (string) file_get_contents(__DIR__ . '/../../system/lib/ork3/class.BattleGameField.php');
+        $this->assertSame(0, preg_match("/SELECT status, hold_by FROM/", $src), 'the bare locked SELECT is gone');
+        $this->assertGreaterThanOrEqual(4, substr_count($src, 'lockManaged($id, $uid)'));
+    }
+
+    /** Review domain-engineer-16: the viewer's own manage_park_ids are used when present. */
+    public function testOfficerParkIdsUseTheViewersManageParkIds(): void
+    {
+        $f = $this->f();
+        $m = new ReflectionMethod($f, 'officerParkIds');
+        $m->setAccessible(true);
+        $this->assertSame([5, 9], $m->invoke($f, ['uid' => 777001, 'manage_park_ids' => [5, 9], 'officer_kingdom_ids' => [1]], false));
     }
 
     // ------------------------------------------------------------------ owners and who manages
@@ -144,14 +220,14 @@ final class BattleGameFieldTest extends TestCase
     public function testOwnersFor(): void
     {
         $owners = $this->f()->ownersFor($this->o['kingOfficer']);
-        $types = array_map(static fn($o) => $o['type'] . ':' . $o['id'], $owners);
+        $types = array_map(static fn ($o) => $o['type'] . ':' . $o['id'], $owners);
         $this->assertContains('player:' . $this->o['kingOfficer'], $types);
         $this->assertContains('kingdom:' . $this->o['K'], $types);
         $this->assertContains('kingdom:' . $this->o['P'], $types, 'a principality');
         foreach (['A', 'A2', 'B'] as $park) {
             $this->assertContains('park:' . $this->o[$park], $types, 'every park of the kingdom and its principality: ' . $park);
         }
-        $po = array_map(static fn($o) => $o['type'] . ':' . $o['id'], $this->f()->ownersFor($this->o['parkOfficer']));
+        $po = array_map(static fn ($o) => $o['type'] . ':' . $o['id'], $this->f()->ownersFor($this->o['parkOfficer']));
         $this->assertSame(['player:' . $this->o['parkOfficer'], 'park:' . $this->o['A']], $po);
         $this->assertSame([], $this->f()->ownersFor(0));
     }
@@ -344,7 +420,7 @@ final class BattleGameFieldTest extends TestCase
         $this->assertContains($id, array_column($mine['Rows'], 'id'), 'and the SQL side agrees');
         $this->assertSame(0, $this->f()->setRules($id, $this->o['kingOfficer'], [])['Status']);
         // It is not offered as a place to make new fields.
-        $this->assertNotContains($this->o['A2'], array_column(array_filter($this->f()->ownersFor($this->o['kingOfficer']), static fn($o) => $o['type'] === 'park'), 'id'));
+        $this->assertNotContains($this->o['A2'], array_column(array_filter($this->f()->ownersFor($this->o['kingOfficer']), static fn ($o) => $o['type'] === 'park'), 'id'));
     }
 
     public function testListAgreesWithTheViewRule(): void
@@ -393,7 +469,7 @@ final class BattleGameFieldTest extends TestCase
         $c = $this->fieldRowInsert($o['aMate'], ['name' => 'BGLTEST Mine only']);
         $bg = new BattleGame();
         $v = $bg->viewer($o['aMate']);
-        $ids = fn(array $filters) => array_values(array_intersect(array_column($this->f()->listFor($v, $filters, 0, 100)['Rows'], 'id'), [$a, $b, $c]));
+        $ids = fn (array $filters) => array_values(array_intersect(array_column($this->f()->listFor($v, $filters, 0, 100)['Rows'], 'id'), [$a, $b, $c]));
         $this->assertSame([$a], $ids(['scope' => 'park']), 'park scope lists park shares');
         $this->assertSame([$c], $ids(['scope' => 'mine']));
         $this->assertSame([$b], $ids(['scope' => 'public']));
@@ -495,6 +571,21 @@ final class BattleGameFieldTest extends TestCase
         $this->assertSame([(string) $this->o['A2'], (string) $this->o['K'], 'public'], [$row['scope_park_id'], $row['scope_kingdom_id'], $row['visibility']]);
     }
 
+    public function testMoveBetweenPersonalParkAndKingdomAndLoseAccessWhenNoLongerAnOfficer(): void
+    {
+        $id = $this->make($this->o['kingOfficer']);
+        $this->assertSame(0, $this->f()->transfer($id, $this->o['kingOfficer'], 'park', $this->o['A'])['Status'], 'kingdom officer reaches the kingdom\'s park');
+        $this->assertSame(0, $this->f()->transfer($id, $this->o['kingOfficer'], 'kingdom', $this->o['K'])['Status'], 'park to kingdom');
+        $this->assertTrue($this->f()->get($id, $this->o['kingOfficer'])['Field']['created_by_me']);
+        $this->assertNotSame(0, $this->f()->transfer($id, $this->o['parkOfficer'], 'player', $this->o['parkOfficer'])['Status'], 'a park officer neither manages a kingdom field nor takes it');
+        $this->assertSame(0, $this->f()->transfer($id, $this->o['kingOfficer'], 'player', $this->o['kingOfficer'])['Status'], 'the maker takes it back');
+        $this->assertSame(['player', (string) $this->o['kingOfficer']], [$this->fieldRow($id)['owner_type'], $this->fieldRow($id)['owner_id']]);
+        // A field a park officer put in the park stops being theirs to edit once they stop officering it.
+        $mine = $this->make($this->o['parkOfficer']);
+        $this->assertSame(0, $this->f()->transfer($mine, $this->o['parkOfficer'], 'park', $this->o['A'])['Status']);
+        $this->assertNotSame(0, $this->f()->transfer($mine, $this->o['aMate'], 'player', $this->o['aMate'])['Status'], 'not an officer, not the maker');
+    }
+
     public function testDeleteKeepsVersions(): void
     {
         $id = $this->make($this->o['owner']);
@@ -517,7 +608,7 @@ final class BattleGameFieldTest extends TestCase
     public function testOfficerUnsharesAndReleasesAField(): void
     {
         $id = $this->shared();
-        $bg = fn() => new BattleGame();
+        $bg = fn () => new BattleGame();
         $this->assertSame(3, $bg()->unshare($id, $this->o['aMate'], 'Reason', 'field')['Status'], 'a park-mate may not');
         $this->notFound($bg()->unshare($id, $this->o['a2Officer'], 'Reason', 'field'));
         $r = $bg()->unshare($id, $this->o['parkOfficer'], '  Not for the park  ', 'field');

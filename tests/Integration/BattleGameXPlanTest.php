@@ -154,7 +154,7 @@ final class BattleGameXPlanTest extends TestCase
         $this->assertSame([$b, $a], array_column($x->plan_get($this->o['aMate'], $plan)['Items'], 'game_id'));
         $f = $x->plan_fill($this->o['aMate'], 10, 0, null, $plan);
         $this->assertSame(0, $f['Status']);
-        $ids = array_map(static fn($p) => $p['game']['id'], $f['Proposals']);
+        $ids = array_map(static fn ($p) => $p['game']['id'], $f['Proposals']);
         $this->assertNotContains($hidden, $ids);
         $this->assertNotContains($a, $ids, 'already in the plan');
         $this->assertSame(1, $x->plan_fill($this->o['aMate'], 0, 0, null, 0)['Status']);
@@ -202,5 +202,99 @@ final class BattleGameXPlanTest extends TestCase
         $this->assertSame(0, $x->plan_items_save($this->o['aMate'], $private, [['game_id' => $g, 'note' => 'what the fuck']])['Status']);
         $this->assertSame($bad, $x->plan_update($this->o['aMate'], $private, 'Fine', $this->o['A'], null, true)['Error'], 'raising sharing checks the stored notes');
         $this->assertSame($bad, $x->plan_update($this->o['aMate'], $plan, 'BGLTEST fuck', $this->o['A'], null, true)['Error'], 'and the new title');
+    }
+
+    // ---- the pages' config (the real controllers, one child process per request) ----
+
+    /** window.BglPlan of BattleGameX/$route as $uid sees it. */
+    private function pageConfig(string $route, int $uid): array
+    {
+        $token = md5('bgltestplan' . $uid . microtime(true));
+        $this->pdo->exec('INSERT INTO ' . DB_PREFIX . "session (mundane_id, token, created, last_seen, expires, user_agent, ip) VALUES ($uid, '$token', NOW(), NOW(), NOW() + INTERVAL 1 HOUR, 'BGLTEST', '127.0.0.1')");
+        try {
+            $in = ['route' => $route, 'uid' => $uid, 'view' => true, 'session' => ['token' => $token, 'user_name' => 'BGLTEST persona']];
+            $env = array_merge(getenv(), ['ENVIRONMENT' => 'TEST', 'BGL_CA_OFF' => '0', 'BGL_LIB_OFF' => '0']);
+            $proc = proc_open([PHP_BINARY, '-d', 'display_errors=0', ORK3_ROOT . '/tests/Support/bgl_controller_driver.php'], [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes, ORK3_ROOT, $env);
+            $this->assertIsResource($proc);
+            fwrite($pipes[0], (string) json_encode($in));
+            fclose($pipes[0]);
+            $out = (string) stream_get_contents($pipes[1]);
+            stream_get_contents($pipes[2]);
+            proc_close($proc);
+        } finally {
+            $this->pdo->exec('DELETE FROM ' . DB_PREFIX . "session WHERE token = '$token'");
+        }
+        $parts = explode('@@BGLSMOKE@@', $out);
+        $res = json_decode(trim((string) end($parts)), true);
+        $this->assertIsArray($res, substr($out, 0, 600));
+        $this->assertSame(1, preg_match('/window\.BglPlan = (\{.*?\});<\/script>/s', (string) $res['body'], $m), 'no plan config in ' . substr((string) $res['body'], 0, 600));
+        return json_decode($m[1], true, 512, JSON_THROW_ON_ERROR);
+    }
+
+    public function testThePagesCarryTheHomeParkWhenTheViewerMayLogThereAndTheRunnerFlag(): void
+    {
+        $home = $this->player('homeoff', $this->o['A'], $this->o['K']);
+        $this->officer($home, 'park', $this->o['A']);
+        $plans = $this->pageConfig('BattleGameX/plans', $home);
+        $this->assertSame($this->o['A'], $plans['homePark']);
+        $this->assertTrue($plans['runner']);
+        // An officer of another park: their home park is not one they may log at.
+        $this->assertSame(0, $this->pageConfig('BattleGameX/plans', $this->o['parkOfficer'])['homePark']);
+        $plan = $this->mkPlan($home);
+        $one = $this->pageConfig('BattleGameX/plan/' . $plan, $home);
+        $this->assertSame($this->o['A'], $one['homePark']);
+        $this->assertTrue($one['runner']);
+        (new Model_BattleGameX())->plan_delete($home, $plan);
+    }
+
+    // ---- Review gatekeeper-15: the caps hold when two requests race (two real PHP processes, one shared start instant) ----
+
+    /**
+     * Run each PHP expression in its own process, all starting at the same wall-clock instant, and return what each evaluated to.
+     *
+     * @param list<string> $calls PHP expressions over the bootstrapped domain classes
+     * @return list<array>
+     */
+    private function raceCalls(array $calls): array
+    {
+        $env = ['ENVIRONMENT' => 'TEST', 'PATH' => (string) getenv('PATH')];
+        foreach (['ORK3_TEST_DB_HOST', 'ORK3_TEST_DB_PORT'] as $k) {
+            if (getenv($k) !== false) {
+                $env[$k] = (string) getenv($k);
+            }
+        }
+        $barrier = sprintf('%.4f', microtime(true) + 1.5);
+        $procs   = [];
+        foreach ($calls as $i => $call) {
+            $code = 'require ' . var_export(dirname(__DIR__) . '/bootstrap.php', true) . '; while (microtime(true) < ' . $barrier . ') { usleep(200); } echo json_encode(' . $call . '), "\n";';
+            $p = proc_open([PHP_BINARY, '-r', $code], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes, null, $env);
+            $this->assertIsResource($p);
+            $procs[$i] = [$p, $pipes];
+        }
+        $out = [];
+        foreach ($procs as $i => [$p, $pipes]) {
+            $stdout = stream_get_contents($pipes[1]);
+            $stderr = stream_get_contents($pipes[2]);
+            proc_close($p);
+            $d = json_decode(trim((string) $stdout), true);
+            $this->assertIsArray($d, 'worker output: ' . $stdout . ' ' . $stderr);
+            $out[$i] = $d;
+        }
+        return $out;
+    }
+
+    public function testTwoPlanCreatesAtTheCapMinusOneCannotBothSucceed(): void
+    {
+        $uid = $this->o['aMate'];
+        $now = date('Y-m-d H:i:s');
+        for ($i = 1; $i < BattleGamePlan::MAX_PLANS; $i++) {
+            $this->bglInsert('battlegame_plan', ['owner_mundane_id' => $uid, 'park_id' => 0, 'title' => 'BGLTEST p' . $i, 'shared_with_park' => 0, 'created_at' => $now, 'updated_at' => $now]);
+        }
+        $res = $this->raceCalls([
+            '(new BattleGamePlan())->create(' . $uid . ', "BGLTEST race 1", 0, null, false)',
+            '(new BattleGamePlan())->create(' . $uid . ', "BGLTEST race 2", 0, null, false)',
+        ]);
+        $this->assertSame(1, count(array_filter($res, static fn ($r) => $r['Status'] === 0)), json_encode($res));
+        $this->assertSame(BattleGamePlan::MAX_PLANS, (int) $this->scalar("SELECT COUNT(*) FROM ork_battlegame_plan WHERE owner_mundane_id = $uid"));
     }
 }

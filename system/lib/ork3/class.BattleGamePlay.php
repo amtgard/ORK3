@@ -1,9 +1,11 @@
 <?php
 
+require_once __DIR__ . '/BattleGameDb.php';
+
 /**
  * BattleGamePlay: the play log ("We played this", spec 14.4, phase 8). All play-log SQL lives here.
  *
- * A play is one row in ork_battlegame_play: a game, a park, a day. It is tied to attendance by (park_id, played_on) only and
+ * A play is one row in ork_battlegame_play: a game, a park, a day (several plays of a game on one day are several rows). It is tied to attendance by (park_id, played_on) only and
  * never reads or writes ork_attendance, and it grants no credit. Logging needs the bar `CanAddAttendance` uses for the park
  * (HasAuthority AUTH_PARK AUTH_EDIT) and a game the logger may view. Envelope as README 5.3: Status 0 ok; 1 bad request and
  * not found; 3 not allowed.
@@ -13,6 +15,8 @@
  */
 class BattleGamePlay
 {
+    use BattleGameDb;
+
     private $db;
     private ?BattleGame $game = null;
 
@@ -20,6 +24,8 @@ class BattleGamePlay
     public const BACKDATE_DAYS = 30;
     /** Rows the officer list returns. */
     public const LIST_MAX = 200;
+    /** The same log by the same person this soon after is a double tap or a retry, not another play. */
+    public const REPEAT_SECONDS = 10;
 
     public function __construct()
     {
@@ -51,8 +57,8 @@ class BattleGamePlay
     // -----------------------------------------------------------------------
 
     /**
-     * Log that $gameId was played at $parkId on $playedOn. Idempotent per (game, park, day, logger): a second call answers the
-     * first row's id and changes nothing.
+     * Log that $gameId was played at $parkId on $playedOn. Each call logs another play (a game can be played several times a
+     * day); the same call again within REPEAT_SECONDS answers that play's id with Existing true and changes nothing.
      *
      * @return array Status, PlayId, Existing | Status 1 bad request or not found | Status 3 not allowed
      */
@@ -101,8 +107,11 @@ class BattleGamePlay
         } else {
             $layoutId = null;
         }
-        $once = 'battlegame_id = ' . (int) $gameId . ' AND park_id = ' . (int) $parkId . ' AND played_on = \'' . $date . '\' AND logged_by = ' . (int) $uid;
-        $have = $this->fetchRow('SELECT play_id FROM ' . DB_PREFIX . 'battlegame_play WHERE ' . $once);
+        // A park may play the same game several times in a day (review head-reeve-10), so every log is a new play. Only a
+        // repeat of the same log by the same person within REPEAT_SECONDS (a double tap, a retried request) answers that play.
+        $same = 'logged_by = ' . (int) $uid . ' AND battlegame_id = ' . (int) $gameId . ' AND park_id = ' . (int) $parkId . ' AND played_on = \'' . $date . '\'';
+        $have = $this->fetchRow('SELECT play_id FROM ' . DB_PREFIX . 'battlegame_play WHERE ' . $same . ' AND created_at >= \''
+            . date('Y-m-d H:i:s', time() - self::REPEAT_SECONDS) . '\' ORDER BY play_id DESC LIMIT 1');
         if ($have !== null) {
             return $this->ok(['PlayId' => (int) $have['play_id'], 'Existing' => true]);
         }
@@ -111,21 +120,16 @@ class BattleGamePlay
             . (int) $gameId . ', ' . (int) $parkId . ', \'' . $date . '\', 0, ' . ($playerCount === null ? 'NULL' : (int) $playerCount) . ', '
             . ($layoutId === null ? 'NULL' : (int) $layoutId) . ', ' . (int) $uid . ', ' . self::nowSql() . ')'
         );
-        $row = $this->fetchRow('SELECT play_id FROM ' . DB_PREFIX . 'battlegame_play WHERE ' . $once);
-        if ($row === null && !$ok) {
-            // The unique key refused our insert and the winner's row was undone before we read it: try once more (review phase 8 N8).
-            $ok  = $this->exec(
-                'INSERT INTO ' . DB_PREFIX . 'battlegame_play (battlegame_id, park_id, played_on, event_calendardetail_id, player_count, layout_id, logged_by, created_at) VALUES ('
-                . (int) $gameId . ', ' . (int) $parkId . ', \'' . $date . '\', 0, ' . ($playerCount === null ? 'NULL' : (int) $playerCount) . ', '
-                . ($layoutId === null ? 'NULL' : (int) $layoutId) . ', ' . (int) $uid . ', ' . self::nowSql() . ')'
-            );
-            $row = $this->fetchRow('SELECT play_id FROM ' . DB_PREFIX . 'battlegame_play WHERE ' . $once);
+        $id = $ok ? $this->lastInsertId() : 0;
+        if ($ok && $id <= 0) {
+            // lastInsertId() can read 0 on the shared handle: the newest row of this exact log is ours.
+            $row = $this->fetchRow('SELECT play_id FROM ' . DB_PREFIX . 'battlegame_play WHERE ' . $same . ' ORDER BY play_id DESC LIMIT 1');
+            $id  = $row === null ? 0 : (int) $row['play_id'];
         }
-        if ($row === null) {
+        if (!$ok || $id <= 0) {
             return $this->fail('Could not log this game.');
         }
-        // A concurrent identical call may have won the insert: the answer is the same row either way.
-        return $this->ok(['PlayId' => (int) $row['play_id'], 'Existing' => !$ok]);
+        return $this->ok(['PlayId' => $id, 'Existing' => false]);
     }
 
     /**
@@ -212,14 +216,21 @@ class BattleGamePlay
              WHERE ' . implode(' AND ', $where) . ' ORDER BY p.played_on DESC, p.play_id DESC LIMIT ' . self::LIST_MAX
         );
         $viewer = $this->game()->viewer($uid);
-        $titles = [];
         $out    = [];
+        // One query for every distinct game (only the columns canView reads, no Markdown text), not one SELECT * per game.
+        $ids = array_values(array_unique(array_map(static fn ($r) => (int) $r['battlegame_id'], $rows)));
+        $titles = [];
+        if ($ids) {
+            foreach ($this->fetchAll(
+                'SELECT battlegame_id, title, status, visibility, scope_park_id, scope_kingdom_id, share_slug, owner_type, owner_id, owner_mundane_id FROM '
+                . DB_PREFIX . 'battlegame WHERE battlegame_id IN (' . implode(',', $ids) . ')'
+            ) as $g) {
+                $titles[(int) $g['battlegame_id']] = BattleGame::canView($g, $viewer) ? (string) $g['title'] : null;
+            }
+        }
         foreach ($rows as $r) {
             $gid = (int) $r['battlegame_id'];
-            if (!array_key_exists($gid, $titles)) {
-                $g = $this->game()->getRow($gid);
-                $titles[$gid] = $g !== null && BattleGame::canView($g, $viewer) ? (string) $g['title'] : null;
-            }
+            $titles[$gid] = $titles[$gid] ?? null;
             $out[] = [
                 'play_id'      => (int) $r['play_id'],
                 'game'         => $titles[$gid] === null ? ['id' => null, 'title' => 'A game you cannot see'] : ['id' => $gid, 'title' => $titles[$gid]],
@@ -239,7 +250,7 @@ class BattleGamePlay
      */
     public function lastPlayedDays(int $parkId, array $gameIds, string $onDate): array
     {
-        $ids  = array_values(array_unique(array_filter(array_map('intval', $gameIds), static fn($i) => $i > 0)));
+        $ids  = array_values(array_unique(array_filter(array_map('intval', $gameIds), static fn ($i) => $i > 0)));
         $date = self::validDate($onDate);
         if (!$ids || $date === null || $parkId <= 0) {
             return [];
@@ -289,67 +300,16 @@ class BattleGamePlay
                 $out[] = ['id' => $pid, 'name' => $name];
             }
         }
-        usort($out, static fn($a, $b) => strcasecmp($a['name'], $b['name']));
+        usort($out, static fn ($a, $b) => strcasecmp($a['name'], $b['name']));
         return $out;
     }
 
     // -----------------------------------------------------------------------
-    // Plumbing (copied per class, README 5.3)
+    // Plumbing (the shared BattleGameDb trait, plus the clock)
     // -----------------------------------------------------------------------
 
     private static function nowSql(): string
     {
         return '\'' . date('Y-m-d H:i:s') . '\'';
-    }
-
-    /** @return list<array<string, mixed>> */
-    private function fetchAll(string $sql): array
-    {
-        $this->db->Clear();
-        $rs  = $this->db->DataSet($sql);
-        $out = [];
-        if ($rs) {
-            while ($rs->Next()) {
-                $out[] = $rs->CurrentFieldSet();
-            }
-        }
-        return $out;
-    }
-
-    /** @return array<string, mixed>|null */
-    private function fetchRow(string $sql): ?array
-    {
-        $this->db->Clear();
-        $rs = $this->db->DataSet($sql);
-        if ($rs && $rs->Next()) {
-            return $rs->CurrentFieldSet();
-        }
-        return null;
-    }
-
-    private function exec(string $sql): bool
-    {
-        $this->db->Clear();
-        if (method_exists($this->db, 'ExecuteChecked')) {
-            return (bool) $this->db->ExecuteChecked($sql);
-        }
-        $this->db->Execute($sql);
-        return true;
-    }
-
-    /** @param array<string, mixed> $payload */
-    private function ok(array $payload = []): array
-    {
-        return ['Status' => 0, 'Error' => ''] + $payload;
-    }
-
-    private function fail(string $error): array
-    {
-        return ['Status' => 1, 'Error' => $error];
-    }
-
-    private function denied(string $error): array
-    {
-        return ['Status' => 3, 'Error' => $error];
     }
 }

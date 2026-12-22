@@ -158,3 +158,34 @@ test('adopt replaces the document without making it dirty or undoable', () => {
   assert.deepEqual(store.doc(), other);
   assert.notDeepEqual(store.doc(), doc);
 });
+
+test('a read-only store (a stale save) refuses edits, undo and redo and keeps what it has', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const { store, calls, edit } = setup(async () => ({ status: 0, rev: 1, warnings: [] }));
+  assert.equal(store.apply(edit(10), 'a'), true);
+  store.setReadOnly(true);
+  assert.equal(store.isReadOnly(), true);
+  const kept = JSON.stringify(store.doc());
+  assert.equal(store.apply(edit(11), 'b'), false);
+  assert.equal(store.undo(), false);
+  assert.equal(store.redo(), false);
+  assert.equal(JSON.stringify(store.doc()), kept);
+  store.setReadOnly(false);
+  assert.equal(store.undo(), true);
+  assert.equal(calls.length, 0);
+});
+
+test('a stale answer stops saving and leaves the local document intact for a recovery copy', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const { store, calls, edit } = setup(async () => ({ status: 1, stale: true, error: 'Changed elsewhere.' }));
+  store.apply(edit(10), 'a');
+  t.mock.timers.tick(800);
+  await settle();
+  assert.equal(store.status().state, 'stale');
+  const local = JSON.stringify(store.doc());
+  assert.equal(JSON.parse(local).layers[1].elements.length, 1, 'the local version is still there to be saved to storage');
+  assert.equal(store.hasUnsaved(), true);
+  store.apply(edit(12), 'b');
+  t.mock.timers.tick(5000);
+  assert.equal(calls.length, 1, 'nothing more is sent');
+});

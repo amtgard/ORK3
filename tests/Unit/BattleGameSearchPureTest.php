@@ -149,7 +149,7 @@ final class BattleGameSearchPureTest extends TestCase
     {
         $many = implode(',', array_fill(0, 40, 'ditch'));
         $this->assertSame(['ditch'], self::nf(['mode' => $many])['mode']);
-        $tags = implode(',', array_map(static fn($i) => 'tag' . $i, range(1, 40)));
+        $tags = implode(',', array_map(static fn ($i) => 'tag' . $i, range(1, 40)));
         $this->assertLessThanOrEqual(8, count(self::nf(['tag' => $tags])['tag']));
         $purposes = array_keys(BattleGameCatalog::PURPOSES);
         $this->assertLessThanOrEqual(20, count(self::nf(['purpose' => $purposes])['purpose']));
@@ -177,11 +177,12 @@ final class BattleGameSearchPureTest extends TestCase
     {
         $f = self::nf(['team_structure' => 'two_team', 'lives_mode' => 'bogus', 'win_metric' => 'points', 'battle_category' => 'woods',
             'audience' => 'newcomer', 'setup_effort' => 'heavy', 'class_rule' => 'banned']);
+        // "Best for" is two yes/no flags now (game-wright-09): the old single audience filter is gone, the switches remain.
+        $this->assertArrayNotHasKey('audience', $f);
         $this->assertSame('two_team', $f['team_structure']);
         $this->assertNull($f['lives_mode']);
         $this->assertSame('points', $f['win_metric']);
         $this->assertSame('woods', $f['battle_category']);
-        $this->assertSame('newcomer', $f['audience']);
         $this->assertSame('heavy', $f['setup_effort']);
         $this->assertSame('banned', $f['class_rule']);
         $this->assertNull(self::nf(['class_rule' => 'x'])['class_rule']);
@@ -191,7 +192,7 @@ final class BattleGameSearchPureTest extends TestCase
 
     public function testFilterSwitches(): void
     {
-        $names = ['no_archery', 'nothing_thrown', 'no_siege', 'no_casters', 'wants_archery', 'nothing_staked', 'youth', 'newcomer', 'include_unset'];
+        $names = ['no_archery', 'nothing_thrown', 'no_siege', 'no_casters', 'wants_archery', 'nothing_staked', 'youth', 'newcomer', 'include_unset', 'hide_modifiers'];
         foreach ($names as $n) {
             foreach (['1', 1, true, 'on'] as $yes) {
                 $this->assertTrue(self::nf([$n => $yes])[$n], $n);
@@ -222,6 +223,19 @@ final class BattleGameSearchPureTest extends TestCase
         $this->assertSame(1, self::nf(['page' => '0'])['page']);
         $this->assertSame(3, self::nf(['page' => '3'])['page']);
         $this->assertSame(100000, self::nf(['page' => '99999999999999999999'])['page']);
+    }
+
+    public function testTheDefaultSortIsBestFitOnceAPlayerCountIsSet(): void
+    {
+        $n = fn (array $raw) => BattleGame::normalizeFilters($raw)['sort'];
+        $this->assertSame('recent', $n([]));
+        $this->assertSame('fit', $n(['players' => '14']));
+        $this->assertSame('fit', $n(['players' => '14', 'sort' => '']));
+        $this->assertSame('recent', $n(['players' => '14', 'sort' => 'recent']));
+        $this->assertSame('title', $n(['players' => '14', 'sort' => 'title']));
+        $this->assertSame('recent', $n(['sort' => 'fit']));
+        $this->assertSame('fit', $n(['players' => '14', 'sort' => 'nonsense']));
+        $this->assertSame('recent', $n(['players' => '0']));
     }
 
     public function testFilterNormalisationIsIdempotent(): void
@@ -304,5 +318,19 @@ final class BattleGameSearchPureTest extends TestCase
     public function testCleanDocumentHasNoProfanityErrors(): void
     {
         $this->assertSame([], BattleGame::profanityErrors(self::complete()));
+    }
+
+    public function testFitSortOrdersItsCandidatesByHowWellTheyHoldTheHeadcount(): void
+    {
+        $m = new ReflectionMethod(BattleGame::class, 'fitHoldsSql');
+        $m->setAccessible(true);
+        $sql = $m->invoke(null, 20);
+        // The range holding 20 comes first, then the ideal range holding 20; both are descending booleans ending in a comma.
+        $this->assertStringContainsString('g.total_min <= 20', $sql);
+        $this->assertStringContainsString('g.total_max >= 20', $sql);
+        $this->assertStringContainsString('COALESCE(g.players_ideal_min, 0) <= 20', $sql);
+        $this->assertStringContainsString('COALESCE(g.players_ideal_max, 65535) >= 20', $sql);
+        $this->assertSame(2, substr_count($sql, ') DESC, '));
+        $this->assertStringEndsWith(', ', $sql);
     }
 }

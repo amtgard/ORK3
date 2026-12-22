@@ -27,6 +27,9 @@ const DEX = { u: 'Dex_FF' };
 const CARTER = { u: 'Carter_EtH' };
 
 const made: number[] = [];
+// Games and layouts made by a case are registered the moment they exist, so afterAll removes them even when a serial run stops early.
+const madeGames: { who: string; id: number }[] = [];
+const madeLayouts: { who: string; id: number }[] = [];
 let sessions: Record<string, { ctx: BrowserContext; page: Page }> = {};
 
 async function loginAs(browser: Browser, who: { u: string }, viewport = { width: 1280, height: 900 }, touch = false) {
@@ -49,6 +52,12 @@ async function dismissWhatsNew(page: Page) {
     await done;
     await expect(overlay).toHaveCount(0);
   }
+}
+
+/** The rarer palette entries (Reeve, woods, Other Object, spawn, base) sit in the "More" group, closed at first. */
+async function openPaletteMore(page: Page) {
+  const more = page.locator('.bgm-palgroup[data-group="More"]');
+  if ((await more.getAttribute('open')) === null) await more.locator('> summary').click();
 }
 
 /** Client coordinates of the middle of a cell in the editor's current view. */
@@ -102,8 +111,19 @@ test.beforeAll(async ({ browser }) => {
 });
 
 test.afterAll(async () => {
+  // Layouts first, then games, then the fields they sat on.
+  for (const [list, action] of [[madeLayouts, 'layout_delete'], [madeGames, 'delete']] as const) {
+    for (const item of list) {
+      const sess = sessions[item.who];
+      if (!sess) continue;
+      try {
+        await sess.page.goto('./index.php?Route=BattleGame/create');
+        await ajax(sess.page, action, { id: String(item.id) });
+      } catch (e) { /* already gone */ }
+    }
+  }
   for (const id of made) {
-    for (const s of [sessions.emily, sessions.loulee]) {
+    for (const s of [sessions.emily, sessions.loulee, sessions.dex]) {
       try { await deleteViaApi(s.page, id); } catch (e) { /* already gone or not theirs */ }
     }
   }
@@ -154,6 +174,7 @@ test.describe('the map editor', () => {
 
   test('a polygon of woods and a line of fence', async () => {
     const page = sessions.emily.page;
+    await openPaletteMore(page);
     await page.click('[data-armed="type:terrain:woods"]');
     await page.keyboard.press('p');
     for (const [x, y] of [[30, 8], [40, 8], [40, 16], [34, 16]]) {
@@ -212,7 +233,7 @@ test.describe('field pages and sharing', () => {
   test('a player of that park finds it under My park, another kingdom gets the not-found page', async () => {
     const dex = sessions.dex.page;
     await dex.goto('./index.php?Route=BattleGame/fields&scope=park');
-    await expect(dex.locator('.bgl-card-title a', { hasText: 'Park Field ' + STAMP })).toBeVisible();
+    await expect(dex.locator('.bgl-cell-name a', { hasText: 'Park Field ' + STAMP })).toBeVisible();
     const carter = sessions.carter.page;
     await carter.goto('./index.php?Route=BattleGame/field/' + parkFieldId);
     await expect(carter.locator('.bgl-error')).toHaveText('Field not found.');
@@ -240,7 +261,7 @@ test.describe('field pages and sharing', () => {
     made.push(parseInt(emily.url().match(/field\/(\d+)/)![1], 10));
     await expect(emily.locator('.bgl-lineage')).toContainText('Copied from');
     await emily.goto('./index.php?Route=BattleGame/fields&scope=mine');
-    await expect(emily.locator('.bgl-card-title a', { hasText: 'Park Field ' + STAMP })).toBeVisible();
+    await expect(emily.locator('.bgl-cell-name a', { hasText: 'Park Field ' + STAMP })).toBeVisible();
   });
 
   test('the field exports to SVG with the no-go zone named in it', async () => {
@@ -256,7 +277,7 @@ test.describe('field pages and sharing', () => {
 });
 
 // ---------------------------------------------------------------------------------------------------------------
-// Phase 6: the editor in layout mode. NOT RUN in the build container (needs the docker stack); the same steps were
+// Phase 6: the editor in map mode. NOT RUN in the build container (needs the docker stack); the same steps were
 // driven in headless Chrome against stubbed endpoints (see the build notes).
 // ---------------------------------------------------------------------------------------------------------------
 
@@ -269,11 +290,11 @@ async function ajax(page: Page, action: string, data: Record<string, string>) {
   }, [action, data] as [string, Record<string, string>]);
 }
 
-test.describe('layout mode', () => {
+test.describe('map mode', () => {
   let fieldId = 0, gameId = 0, layoutId = 0;
   const markers = async (page: Page) => (await doc(page)).layers[2].elements.map((e: any) => [e.type, e.team_id || null, e.shape.x, e.shape.y]);
 
-  test('set up: a field with a no-go zone, a game with two teams and a flag, and a layout on the field', async () => {
+  test('set up: a field with a no-go zone, a game with two teams and a flag, and a map on the field', async () => {
     const { page } = sessions.emily;
     fieldId = await newField(page, 'BGLTEST layout base ' + STAMP, { start: 'l' });
     await waitSaved(page);
@@ -281,9 +302,11 @@ test.describe('layout mode', () => {
     const g = await ajax(page, 'create', { game: JSON.stringify({ core: { title: 'BGLTEST layout game ' + STAMP }, teams: [{ key: 'r', name: 'Red', color: 'red' }, { key: 'b', name: 'Blue', color: 'blue' }], objectives: [{ key: 'o', type: 'capture_flag', label: 'Flag' }] }) });
     expect(g.status).toBe(0);
     gameId = g.id;
+    madeGames.push({ who: 'emily', id: gameId });
     const l = await ajax(page, 'layout_create', { game_id: String(gameId), name: 'Main', kind: 'site', base_field_id: String(fieldId) });
     expect(l.status).toBe(0);
     layoutId = l.id;
+    madeLayouts.push({ who: 'emily', id: layoutId });
     await page.goto('./index.php?Route=BattleGame/layout/' + layoutId);
     await expect(page.locator('.bgm-app')).toBeVisible();
     await expect(page.locator('.bgm-sitestrip')).toBeVisible();
@@ -336,6 +359,7 @@ test.describe('layout mode', () => {
     expect(up.status).toBe(0);
     await page.goto('./index.php?Route=BattleGame/layout/' + layoutId);
     await expect(page.locator('[data-conflict="no_projectiles"]')).toBeVisible();
+    await openPaletteMore(page);
     await page.click('.bgm-palitem:has-text("Reeve")');
     const at = await cellPx(page, 9, 8);
     await page.mouse.click(at.x, at.y);
@@ -344,27 +368,46 @@ test.describe('layout mode', () => {
     await waitSaved(page);
   });
 
-  test('clean up', async () => {
+  test('a cone takes a colour and survives a reload, and a field takes an Other Object with an icon', async () => {
     const { page } = sessions.emily;
     await page.goto('./index.php?Route=BattleGame/layout/' + layoutId);
-    await ajax(page, 'layout_delete', { id: String(layoutId) });
-    await ajax(page, 'delete', { id: String(gameId) });
-    made.push(fieldId);
+    await expect(page.locator('.bgm-app')).toBeVisible();
+    await page.click('.bgm-palitem:has-text("Cone")');
+    const at = await cellPx(page, 6, 4);
+    await page.mouse.click(at.x, at.y);
+    await page.click('.bgm-colorbtn[aria-label="Red"]');
+    await waitSaved(page);
+    await page.reload();
+    await expect(page.locator('.bgm-app')).toBeVisible();
+    const cone = (await doc(page)).layers.flatMap((l: any) => l.elements).find((e: any) => e.type === 'cone');
+    expect(cone?.color).toBe('red');
+    // On the field itself: an Other Object, with the first icon of the picker.
+    await page.goto('./index.php?Route=BattleGame/fieldedit/' + fieldId);
+    await expect(page.locator('.bgm-app')).toBeVisible();
+    await openPaletteMore(page);
+    await page.click('.bgm-palitem:has-text("Other Object")');
+    const spot = await cellPx(page, 8, 8);
+    await page.mouse.click(spot.x, spot.y);
+    await page.locator('.bgm-iconbtn').nth(1).click();
+    await waitSaved(page);
+    await page.reload();
+    await expect(page.locator('.bgm-app')).toBeVisible();
+    const obj = (await doc(page)).layers.flatMap((l: any) => l.elements).find((e: any) => e.type === 'other');
+    expect(typeof obj?.icon).toBe('string');
+    expect(obj?.icon).not.toBe('');
   });
 });
 
 // ---------------------------------------------------------------------------------------------------------------
 // Phase 7: "Use at my field" (fit check, adopt, continue without a map). NOT RUN in the build container (needs the docker
 // stack); the fit page and the editor tray were driven in headless Chrome against stubbed endpoints (see the build notes).
-// Emily publishes a game with a layout on an L-shaped field; Dex (same kingdom) uses it at his own fields.
+// Emily publishes a game with a map on an L-shaped field; Dex (same kingdom) uses it at his own fields.
 // ---------------------------------------------------------------------------------------------------------------
 
 test.describe('use at my field', () => {
   let srcField = 0, srcGame = 0, srcLayout = 0;
-  const dexFields: number[] = [];
-  const dexGames: number[] = [];
 
-  test('set up: Emily shares a game with a layout of a Red start, a Blue start and a flag on her L-shaped field', async () => {
+  test('set up: Emily shares a game with a map of a Red start, a Blue start and a flag on her L-shaped field', async () => {
     const { page } = sessions.emily;
     srcField = await newField(page, 'BGLTEST fit source ' + STAMP, { start: 'l' });
     await waitSaved(page);
@@ -373,9 +416,11 @@ test.describe('use at my field', () => {
     const g = await ajax(page, 'create', { game: JSON.stringify({ core: { title: 'BGLTEST fit game ' + STAMP }, teams: [{ key: 'r', name: 'Red', color: 'red' }, { key: 'b', name: 'Blue', color: 'blue' }], objectives: [{ key: 'o', type: 'capture_flag', label: 'Flag' }] }) });
     expect(g.status).toBe(0);
     srcGame = g.id;
+    madeGames.push({ who: 'emily', id: srcGame });
     const l = await ajax(page, 'layout_create', { game_id: String(srcGame), name: 'Main', kind: 'site', base_field_id: String(srcField) });
     expect(l.status).toBe(0);
     srcLayout = l.id;
+    madeLayouts.push({ who: 'emily', id: srcLayout });
     await page.goto('./index.php?Route=BattleGame/layout/' + srcLayout);
     for (const [label, x, y] of [['Red start', 6, 6], ['Blue start', 12, 6], ['Flag', 9, 8]] as [string, number, number][]) {
       await page.click(`.bgm-palitem:has-text("${label}")`);
@@ -389,16 +434,16 @@ test.describe('use at my field', () => {
   test('a signed-in reader sees "Use at my field" on the game page; the fit page lists their fields', async () => {
     const { page } = sessions.dex;
     await page.goto('./index.php?Route=BattleGame/game/' + srcGame);
+    await page.locator('#bgl-more-actions > summary').click();
     await page.click('#bgl-fit');
     await expect(page).toHaveURL(/BattleGame\/fit\/\d+/);
-    await expect(page.locator('#bgf-root h1')).toHaveText('Use at my field');
+    await expect(page.locator('.rp-header h1')).toHaveText('Use at my field');
     await expect(page.locator('.bgl-layout-tab[aria-selected="true"]')).toBeVisible();
   });
 
   test('a field the same size as the original: "Fits", and Adopt lands in the editor of a new private copy with every marker placed', async () => {
     const { page } = sessions.dex;
     const f = await newField(page, 'BGLTEST fit same ' + STAMP, { start: 'l' });
-    dexFields.push(f);
     await waitSaved(page);
     await page.goto('./index.php?Route=BattleGame/fit/' + srcGame);
     await page.click('label.bgf-field:has-text("BGLTEST fit same")');
@@ -410,13 +455,12 @@ test.describe('use at my field', () => {
     expect(placed).toBe(3);
     const gid = await page.evaluate(() => (window as any).BglConfig.game.id);
     expect(gid).not.toBe(srcGame);
-    dexGames.push(gid);
+    madeGames.push({ who: 'dex', id: gid });
   });
 
   test('a smaller field: "Fits with changes" lists what does not fit; Adopt puts it in the tray; placing one removes it from the tray', async () => {
     const { page } = sessions.dex;
     const f = await newField(page, 'BGLTEST fit small ' + STAMP, { start: 'rect' });
-    dexFields.push(f);
     await waitSaved(page);
     await page.goto('./index.php?Route=BattleGame/fit/' + srcGame + '?field=' + f);
     await expect(page.locator('.bgf-verdict')).toContainText(/Fits with changes|Does not fit/, { timeout: 20_000 });
@@ -429,14 +473,13 @@ test.describe('use at my field', () => {
       const at = await cellPx(page, 6, 6);
       await page.mouse.click(at.x, at.y);
       await expect(page.locator('.bgm-trayitem')).toHaveCount(before - 1);
-      dexGames.push(await page.evaluate(() => (window as any).BglConfig.game.id));
+      madeGames.push({ who: 'dex', id: await page.evaluate(() => (window as any).BglConfig.game.id) });
     }
   });
 
-  test('a tiny field: "Does not fit", "Continue without a map" is the default button and makes a copy with no layouts', async () => {
+  test('a tiny field: "Does not fit", "Continue without a map" is the default button and makes a copy with no maps', async () => {
     const { page } = sessions.dex;
     const f = await newField(page, 'BGLTEST fit tiny ' + STAMP, { start: 'rect' });
-    dexFields.push(f);
     await waitSaved(page);
     await ajax(page, 'field_save', { id: String(f), rev: '1', doc: JSON.stringify({ schema: 1, kind: 'field', cell_ft: 5, grid: { w: 6, h: 6 }, north: 0, playable: [[1, 1, 4], [2, 1, 4], [3, 1, 4]], nogo: [], layers: [{ id: 'terrain', elements: [] }, { id: 'features', elements: [] }], labels: [] }), note: '' }).catch(() => null);
     await page.goto('./index.php?Route=BattleGame/fit/' + srcGame + '?field=' + f);
@@ -445,17 +488,8 @@ test.describe('use at my field', () => {
     await page.click('#bgf-continue');
     await expect(page).toHaveURL(/BattleGame\/edit\/\d+/);
     const id = parseInt(page.url().match(/edit\/(\d+)/)![1], 10);
-    dexGames.push(id);
+    madeGames.push({ who: 'dex', id });
     const list = await ajax(page, 'layout_list', { game_id: String(id) });
     expect(list.layouts.length).toBe(0);
-  });
-
-  test('clean up', async () => {
-    const dex = sessions.dex.page, emily = sessions.emily.page;
-    for (const id of dexGames) await ajax(dex, 'delete', { id: String(id) }).catch(() => null);
-    for (const id of dexFields) await ajax(dex, 'field_delete', { id: String(id) }).catch(() => null);
-    await ajax(emily, 'layout_delete', { id: String(srcLayout) }).catch(() => null);
-    await ajax(emily, 'delete', { id: String(srcGame) }).catch(() => null);
-    made.push(srcField);
   });
 });

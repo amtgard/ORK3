@@ -74,6 +74,10 @@ class Controller_BattleGameXAjax extends Controller
         $this->load_model('BattleGame');
         $body = $this->gate(strtolower((string) $this->method), $this->sessionUid(), $_SERVER['HTTP_X_CSRF_TOKEN'] ?? null, $this->BattleGame->csrf_current());
         if ($body !== null) {
+            // A stale token on a signed-in session: hand the page a fresh one so it can retry without a reload (map-engineer-09).
+            if (($body['status'] ?? 0) === 3 && $this->sessionUid() > 0) {
+                $body['csrf_token'] = $this->BattleGame->csrf_token();
+            }
             $this->jsonOut($body);
         }
     }
@@ -162,6 +166,13 @@ class Controller_BattleGameXAjax extends Controller
         return is_string($raw) ? mb_substr($raw, 0, $max) : '';
     }
 
+    /** The optional concurrency `token` of a save (the version the page read), or null; the domain answers a stale one with Stale. */
+    private function tokenField(): ?string
+    {
+        $t = $_POST['token'] ?? null;
+        return is_string($t) && $t !== '' ? mb_substr($t, 0, 128) : null;
+    }
+
     // ---- CA-02 narrate ----
     /** POST id, slug?. Read-only: the automatic summary, the author's pitch and teaching tips (anyone who may see the game). */
     public function pitch_get($p = null)
@@ -170,12 +181,17 @@ class Controller_BattleGameXAjax extends Controller
         $this->jsonOut($this->wireFromDomain($this->BattleGameX->pitch_get($this->sessionUid(), (int) ($_POST['id'] ?? 0), is_string($slug) ? $slug : null)));
     }
 
-    /** POST id, pitch_md, teach_md, reset?. The game's owner only. */
+    /** POST id, pitch_md, teach_md, reset?, token?. The game's owner only. */
     public function pitch_save($p = null)
     {
         $uid = $this->requireLogin();
         $this->jsonOut($this->wireFromDomain($this->BattleGameX->pitch_save(
-            $uid, (int) ($_POST['id'] ?? 0), $this->textField('pitch_md', 6000), $this->textField('teach_md', 6000), !empty($_POST['reset'])
+            $uid,
+            (int) ($_POST['id'] ?? 0),
+            $this->textField('pitch_md', 6000),
+            $this->textField('teach_md', 6000),
+            !empty($_POST['reset']),
+            $this->tokenField()
         )));
     }
     // ---- end CA-02 ----
@@ -190,7 +206,10 @@ class Controller_BattleGameXAjax extends Controller
         $mode    = is_string($_POST['mode'] ?? null) ? $_POST['mode'] : '';
         $filters = $mode === 'library' ? $this->jsonField('filters', 4000) : $_POST;
         $this->jsonOut($this->wireFromDomain($this->BattleGameX->random(
-            $this->BattleGame->viewer($this->sessionUid()), $mode, $filters, BattleGameRandom::cleanExclude($_POST['exclude'] ?? [])
+            $this->BattleGame->viewer($this->sessionUid()),
+            $mode,
+            $filters,
+            BattleGameRandom::cleanExclude($_POST['exclude'] ?? [])
         )));
     }
     // ---- end CA-03 ----
@@ -216,7 +235,11 @@ class Controller_BattleGameXAjax extends Controller
     {
         $date = is_string($_POST['date'] ?? null) && $_POST['date'] !== '' ? $_POST['date'] : null;
         $this->jsonOut($this->wireFromDomain($this->BattleGameX->plan_fill(
-            $this->requireLogin(), (int) ($_POST['n'] ?? 0), (int) ($_POST['park_id'] ?? 0), $date, (int) ($_POST['plan_id'] ?? 0)
+            $this->requireLogin(),
+            (int) ($_POST['n'] ?? 0),
+            (int) ($_POST['park_id'] ?? 0),
+            $date,
+            (int) ($_POST['plan_id'] ?? 0)
         )));
     }
 
@@ -225,7 +248,11 @@ class Controller_BattleGameXAjax extends Controller
     {
         $uid = $this->requireLogin();
         $this->jsonOut($this->wireFromDomain($this->BattleGameX->plan_create(
-            $uid, $this->textField('title', 300), (int) ($_POST['park_id'] ?? 0), $this->dateField(), !empty($_POST['shared_with_park'])
+            $uid,
+            $this->textField('title', 300),
+            (int) ($_POST['park_id'] ?? 0),
+            $this->dateField(),
+            !empty($_POST['shared_with_park'])
         )));
     }
 
@@ -234,7 +261,12 @@ class Controller_BattleGameXAjax extends Controller
     {
         $uid = $this->requireLogin();
         $this->jsonOut($this->wireFromDomain($this->BattleGameX->plan_update(
-            $uid, (int) ($_POST['id'] ?? 0), $this->textField('title', 300), (int) ($_POST['park_id'] ?? 0), $this->dateField(), !empty($_POST['shared_with_park'])
+            $uid,
+            (int) ($_POST['id'] ?? 0),
+            $this->textField('title', 300),
+            (int) ($_POST['park_id'] ?? 0),
+            $this->dateField(),
+            !empty($_POST['shared_with_park'])
         )));
     }
 
@@ -373,12 +405,12 @@ class Controller_BattleGameXAjax extends Controller
         $this->jsonOut($this->wireFromDomain($this->BattleGameX->kit_get($this->requireLogin(), (int) ($_POST['park_id'] ?? 0))));
     }
 
-    /** POST park_id, items (JSON list of {kind, label, quantity?, note?}). Officers who may sign players in at the park; replaces the list. */
+    /** POST park_id, token?, items (JSON list of {kind, label, quantity?, note?}). Officers who may sign players in at the park; replaces the list. */
     public function kit_save($p = null)
     {
         $uid   = $this->requireLogin();
         $items = $this->jsonField('items', 40000);
-        $this->jsonOut($this->wireFromDomain($this->BattleGameX->kit_save($uid, (int) ($_POST['park_id'] ?? 0), $items)));
+        $this->jsonOut($this->wireFromDomain($this->BattleGameX->kit_save($uid, (int) ($_POST['park_id'] ?? 0), $items, $this->tokenField())));
     }
     // ---- end CA-09 ----
 }

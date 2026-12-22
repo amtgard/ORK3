@@ -24,8 +24,8 @@ class BattleGameFeatures
 
     /** Slot names the core exposes: server (template) slots first, then the client slots of the suggestions panel. */
     public const SLOTS = [
-        'game_view_top', 'game_view_actions', 'game_view_notes', 'game_view_stats', 'game_view_props', 'game_view_credit',
-        'game_edit_extra', 'game_edit_side', 'library_toolbar', 'library_tabs', 'library_scope_top',
+        'game_view_top', 'game_view_primary', 'game_view_actions', 'game_view_notes', 'game_view_stats', 'game_view_props', 'game_view_credit',
+        'game_edit_extra', 'game_edit_side', 'library_toolbar', 'library_tabs', 'library_scope_top', 'library_nav', 'library_card_actions',
         'suggest_filters', 'suggest_row_actions', 'suggest_row_notes', 'play_logged',
     ];
 
@@ -66,7 +66,7 @@ class BattleGameFeatures
     /** Names of the additions that are on. */
     public static function enabled(): array
     {
-        return array_values(array_filter(array_keys(self::FLAGS), static fn($n) => self::on($n)));
+        return array_values(array_filter(array_keys(self::FLAGS), static fn ($n) => self::on($n)));
     }
 
     /**
@@ -95,17 +95,19 @@ class BattleGameFeatures
         // ---- end CA-03 ----
         // ---- CA-04 runner ----
         if (self::on('runner')) {
-            $s['game_view_actions'][] = [BattleGameRunnerSlots::class, 'actions'];
+            $s['game_view_primary'][]    = [BattleGameRunnerSlots::class, 'primary'];
+            $s['library_card_actions'][] = [BattleGameRunnerSlots::class, 'card'];
         }
         // ---- end CA-04 ----
         // ---- CA-05 plan ----
         if (self::on('plan')) {
             $s['game_view_actions'][] = [BattleGamePlanSlots::class, 'actions'];
+            $s['library_nav'][]       = [BattleGamePlanSlots::class, 'nav'];
         }
         // ---- end CA-05 ----
         // ---- CA-06 collections ----
         if (self::on('collections')) {
-            $s['library_tabs'][]       = [BattleGameCollectionSlots::class, 'tabs'];
+            $s['library_nav'][]        = [BattleGameCollectionSlots::class, 'nav'];
             $s['game_view_actions'][]  = [BattleGameCollectionSlots::class, 'actions'];
         }
         // ---- end CA-06 ----
@@ -148,6 +150,14 @@ class BattleGameFeatures
         return $h;
     }
 
+    /** One entry of the battle game pages' navigation (slot library_nav): $ctx is {uid, section, exact, park_id}. */
+    public static function navLink(array $ctx, string $key, string $label, string $route): string
+    {
+        $on = ($ctx['section'] ?? '') === $key;
+        return "\t\t\t" . '<a class="bgl-nav-link' . ($on ? ' is-active' : '') . '"' . ($on ? ' aria-current="' . (!empty($ctx['exact']) ? 'page' : 'true') . '"' : '')
+            . ' href="' . htmlspecialchars(UIR . $route, ENT_QUOTES, 'UTF-8') . '">' . htmlspecialchars($label, ENT_QUOTES, 'UTF-8') . '</a>' . "\n";
+    }
+
     /** Run every handler of a hook; a handler that throws is skipped (an addition must never break a core action). */
     public static function fire(string $hook, array $ctx): void
     {
@@ -173,6 +183,9 @@ class BattleGameFeatures
         }
         $a = [];
         // ---- CA-01 card ----
+        if (self::on('card')) {
+            $a['suggest'][] = self::script('card', 'battlegame-x-card-row.js');
+        }
         // ---- end CA-01 ----
         // ---- CA-02 narrate ----
         if (self::on('narrate')) {
@@ -189,6 +202,9 @@ class BattleGameFeatures
         }
         // ---- end CA-03 ----
         // ---- CA-04 runner ----
+        if (self::on('runner')) {
+            $a['suggest'][] = self::script('runner', 'battlegame-x-runner-row.js');
+        }
         // ---- end CA-04 ----
         // ---- CA-05 plan ----
         if (self::on('plan')) {

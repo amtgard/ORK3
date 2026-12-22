@@ -107,7 +107,7 @@ final class BattleGameXCollectionsTest extends TestCase
         $r = $x->collection_get($this->o['outsider'], $c, null);
         $this->assertSame([$a, $b], array_column($r['Items'], 'id'));
         $list = $x->collection_list($this->o['outsider'], 'public', 0)['Collections'];
-        $row = array_values(array_filter($list, static fn($l) => $l['id'] === $c))[0];
+        $row = array_values(array_filter($list, static fn ($l) => $l['id'] === $c))[0];
         $this->assertSame(2, $row['item_count']);
         $this->assertSame(3, count($x->collection_get($this->o['aMate'], $c, null)['Items']), 'the owner sees all three');
         // The owner who saves the visible list keeps the member they cannot reorder (other owners' hidden games stay).
@@ -191,7 +191,7 @@ final class BattleGameXCollectionsTest extends TestCase
         $x->collection_visibility($this->o['aMate'], $p, 'park');
         $x->collection_visibility($this->o['aMate'], $k, 'kingdom');
         $x->collection_visibility($this->o['aMate'], $u, 'public');
-        $ids = static fn(array $r) => array_column($r['Collections'], 'id');
+        $ids = static fn (array $r) => array_column($r['Collections'], 'id');
         $this->assertEqualsCanonicalizing([$p, $k, $u, $p + 3], $ids($x->collection_list($this->o['aMate'], 'mine', 0)));
         $this->assertEqualsCanonicalizing([$p, $k], array_intersect($ids($x->collection_list($this->o['owner'], 'park', 0)), [$p, $k, $u]), 'a park-mate');
         $this->assertSame([$k], array_values(array_intersect($ids($x->collection_list($this->o['kMate'], 'kingdom', 0)), [$p, $k, $u])), 'a kingdom-mate: the kingdom one, not the park one');
@@ -208,7 +208,7 @@ final class BattleGameXCollectionsTest extends TestCase
         for ($i = 0; $i < 100; $i++) {
             $ids[] = $this->pub();
         }
-        $rows = array_map(static fn($id) => ['game_id' => $id], $ids);
+        $rows = array_map(static fn ($id) => ['game_id' => $id], $ids);
         $this->assertSame(0, $x->collection_items_save($this->o['aMate'], $c, $rows)['Status']);
         $this->assertSame(1, $x->collection_items_save($this->o['aMate'], $c, array_merge($rows, [['game_id' => $g]]))['Status'], 'the 101st');
         $this->assertSame(1, $x->collection_add($this->o['aMate'], $c, $g)['Status'], 'adding past the cap');
@@ -237,7 +237,7 @@ final class BattleGameXCollectionsTest extends TestCase
     public function testTheFeatureOffMakesEverythingInvisible(): void
     {
         BattleGameFeatures::allOff();
-        $this->assertSame('', BattleGameFeatures::render('library_tabs', ['uid' => 1]));
+        $this->assertSame('', BattleGameFeatures::render('library_nav', ['uid' => 1]));
         $this->assertSame('', BattleGameFeatures::render('game_view_actions', ['game' => ['id' => 1], 'uid' => 1]));
     }
 
@@ -300,7 +300,7 @@ final class BattleGameXCollectionsTest extends TestCase
     public function testTheGameLinkAndTabLinkShowOnlyWhenOnAndSignedIn(): void
     {
         $g = $this->pub();
-        $this->assertStringContainsString('BattleGameX/collections', BattleGameFeatures::render('library_tabs', ['uid' => 0]));
+        $this->assertStringContainsString('BattleGameX/collections', BattleGameFeatures::render('library_nav', ['uid' => 0]));
         $this->assertStringContainsString('Add to collection', BattleGameFeatures::render('game_view_actions', ['game' => ['id' => $g], 'uid' => $this->o['aMate']]));
         $this->assertSame('', BattleGameFeatures::render('game_view_actions', ['game' => ['id' => $g], 'uid' => 0]));
     }
@@ -318,5 +318,76 @@ final class BattleGameXCollectionsTest extends TestCase
         $this->assertSame(0, $x->collection_items_save($this->o['aMate'], $private, [['game_id' => $g, 'note' => 'what the fuck']])['Status'], 'private notes are the owner\'s own');
         $this->assertSame($bad, $x->collection_visibility($this->o['aMate'], $private, 'public')['Error'], 'raising checks the stored notes');
         $this->assertSame($bad, $x->collection_share_link($this->o['aMate'], $private, 'on')['Error'], 'so does a share link');
+    }
+
+    // ---- Review gatekeeper-15: the caps hold when two requests race (two real PHP processes, one shared start instant) ----
+
+    /**
+     * Run each PHP expression in its own process, all starting at the same wall-clock instant, and return what each evaluated to.
+     *
+     * @param list<string> $calls PHP expressions over the bootstrapped domain classes
+     * @return list<array>
+     */
+    private function raceCalls(array $calls): array
+    {
+        $env = ['ENVIRONMENT' => 'TEST', 'PATH' => (string) getenv('PATH')];
+        foreach (['ORK3_TEST_DB_HOST', 'ORK3_TEST_DB_PORT'] as $k) {
+            if (getenv($k) !== false) {
+                $env[$k] = (string) getenv($k);
+            }
+        }
+        $barrier = sprintf('%.4f', microtime(true) + 1.5);
+        $procs   = [];
+        foreach ($calls as $i => $call) {
+            $code = 'require ' . var_export(dirname(__DIR__) . '/bootstrap.php', true) . '; while (microtime(true) < ' . $barrier . ') { usleep(200); } echo json_encode(' . $call . '), "\n";';
+            $p = proc_open([PHP_BINARY, '-r', $code], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes, null, $env);
+            $this->assertIsResource($p);
+            $procs[$i] = [$p, $pipes];
+        }
+        $out = [];
+        foreach ($procs as $i => [$p, $pipes]) {
+            $stdout = stream_get_contents($pipes[1]);
+            $stderr = stream_get_contents($pipes[2]);
+            proc_close($p);
+            $d = json_decode(trim((string) $stdout), true);
+            $this->assertIsArray($d, 'worker output: ' . $stdout . ' ' . $stderr);
+            $out[$i] = $d;
+        }
+        return $out;
+    }
+
+    public function testTwoCollectionCreatesAtTheCapMinusOneCannotBothSucceed(): void
+    {
+        $uid = $this->o['aMate'];
+        $now = date('Y-m-d H:i:s');
+        for ($i = 1; $i < BattleGameCollection::MAX_COLLECTIONS; $i++) {
+            $this->bglInsert('battlegame_collection', ['owner_mundane_id' => $uid, 'title' => 'BGLTEST c' . $i, 'description' => '', 'visibility' => 'private', 'status' => 'active', 'created_at' => $now, 'updated_at' => $now]);
+        }
+        $res = $this->raceCalls([
+            '(new BattleGameCollection())->create(' . $uid . ', "BGLTEST race 1", "")',
+            '(new BattleGameCollection())->create(' . $uid . ', "BGLTEST race 2", "")',
+        ]);
+        $this->assertSame(1, count(array_filter($res, static fn ($r) => $r['Status'] === 0)), json_encode($res));
+        $this->assertSame(BattleGameCollection::MAX_COLLECTIONS, (int) $this->scalar("SELECT COUNT(*) FROM ork_battlegame_collection WHERE owner_mundane_id = $uid AND status = 'active'"));
+    }
+
+    /** Two one-game adds racing at 99 items: the collection row lock makes the second count the first. */
+    public function testTwoAddsToACollectionAtTheItemCapMinusOneCannotBothSucceed(): void
+    {
+        $uid = $this->o['aMate'];
+        $c   = $this->mk($uid);
+        $now = date('Y-m-d H:i:s');
+        for ($i = 1; $i < BattleGameCollection::MAX_ITEMS; $i++) {
+            // Not BGLTEST titles: a parallel suite's stray sweep must not thin the collection mid-race. Teardown removes them by id.
+            $this->bglInsert('battlegame_collection_item', ['collection_id' => $c, 'battlegame_id' => $this->game($uid, [], ['title' => 'BGLRACE ' . $i]), 'sort' => $i, 'note' => '']);
+        }
+        $g1  = $this->game($uid, [], ['title' => 'BGLRACE a']);
+        $g2  = $this->game($uid, [], ['title' => 'BGLRACE b']);
+        $res = $this->raceCalls([
+            '(new BattleGameCollection())->add(' . $uid . ', ' . $c . ', ' . $g1 . ')',
+            '(new BattleGameCollection())->add(' . $uid . ', ' . $c . ', ' . $g2 . ')',
+        ]);
+        $this->assertSame(1, count(array_filter($res, static fn ($r) => $r['Status'] === 0)), json_encode($res));
+        $this->assertSame(BattleGameCollection::MAX_ITEMS, (int) $this->scalar("SELECT COUNT(*) FROM ork_battlegame_collection_item WHERE collection_id = $c"));
     }
 }

@@ -50,26 +50,43 @@
         host.textContent = '';
         if (!layouts.length) return;
         var section = el('section', 'bgl-section');
-        section.appendChild(el('h2', '', layouts.length === 1 ? 'Layout' : 'Layouts'));
+        section.appendChild(el('h2', '', layouts.length === 1 ? 'Map' : 'Maps'));
         var tabs = el('div', 'bgl-layout-tabs');
         tabs.setAttribute('role', 'tablist');
+        tabs.setAttribute('aria-label', 'Maps');
         var body = el('div', 'bgl-layout-body');
+        body.id = 'bgl-layout-panel';
         var current = null;
         layouts.forEach(function (l, i) {
             var b = el('button', 'bgl-btn bgl-layout-tab', l.name);
             b.type = 'button';
+            b.id = 'bgl-layout-tab-' + l.id;
             b.setAttribute('role', 'tab');
             b.setAttribute('aria-selected', 'false');
+            b.setAttribute('aria-controls', body.id);
             b.setAttribute('data-layout', l.id);
             b.addEventListener('click', function () { pick(i); });
+            // Arrow keys move between tabs (the tab pattern); Tab itself goes on into the panel.
+            b.addEventListener('keydown', function (e) {
+                var d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+                if (!d) return;
+                e.preventDefault();
+                var j = (i + d + layouts.length) % layouts.length;
+                pick(j);
+                tabs.children[j].focus();
+            });
             tabs.appendChild(b);
         });
         function pick(i) {
             current = i;
-            Array.prototype.forEach.call(tabs.children, function (b, k) { b.setAttribute('aria-selected', k === i ? 'true' : 'false'); });
+            Array.prototype.forEach.call(tabs.children, function (b, k) {
+                b.setAttribute('aria-selected', k === i ? 'true' : 'false');
+                b.tabIndex = k === i ? 0 : -1;
+            });
+            if (layouts.length > 1) body.setAttribute('aria-labelledby', tabs.children[i].id);
             draw(body, layouts[i]);
         }
-        if (layouts.length > 1) section.appendChild(tabs);
+        if (layouts.length > 1) { section.appendChild(tabs); body.setAttribute('role', 'tabpanel'); }
         section.appendChild(body);
         host.appendChild(section);
         pick(0);
@@ -109,43 +126,101 @@
         popup.hidden = false;
     }
 
+    /** A legend swatch: a plain coloured box or line, or a small inline drawing for a cone or an icon. Colours come from the renderer's own tables. */
+    function swatchEl(sw) {
+        var span = el('span', 'bgl-swatch');
+        var PR = R.PRINT;
+        var drawn = function (kids) {
+            span.style.background = 'transparent'; span.style.border = '0';
+            span.appendChild(R.mount({ tag: 'svg', attrs: { viewBox: '-0.7 -0.7 1.4 1.4', width: 16, height: 16, 'aria-hidden': 'true' }, children: kids, text: null }, document));
+        };
+        if (sw.shape === 'cone' || (sw.shape === 'point' && sw.key === 'cone' && sw.hex)) {
+            var fill = sw.fill || sw.hex;
+            drawn([{ tag: 'path', attrs: { d: 'M0 -0.45L0.3 0.25H-0.3Z', fill: fill, stroke: '#333333', 'stroke-width': 0.06 }, children: [], text: null },
+                { tag: 'rect', attrs: { x: -0.45, y: 0.25, width: 0.9, height: 0.18, fill: fill, stroke: '#333333', 'stroke-width': 0.06 }, children: [], text: null }]);
+        } else if (sw.shape === 'icon' && R.icons.get(sw.key)) {
+            var ic = R.icons.get(sw.key), k = 1.3 / Math.max(ic.w, ic.h);
+            drawn([{ tag: 'path', attrs: { d: ic.d, fill: sw.hex || '#444444', transform: 'scale(' + k + ') translate(' + (-ic.w / 2) + ' ' + (-ic.h / 2) + ')' }, children: [], text: null }]);
+        } else if (sw.shape === 'line') {
+            if (sw.stroke || /^#[0-9a-fA-F]{6}$/.test(sw.hex || '')) { span.style.borderTop = '3px solid ' + (sw.stroke || sw.hex); span.style.height = '0'; }
+            else { var lt = PR.line[sw.key] || PR.line.other; span.style.borderTop = '3px solid ' + lt.stroke; span.style.height = '0'; }
+        } else if (sw.type === 'nogo') {
+            span.style.background = '#fbe3e0'; span.style.borderColor = PR.nogoStroke;
+        } else if (sw.type === 'terrain') {
+            var tt = PR.terrain[sw.key] || PR.terrain.rough;
+            span.style.background = tt.bg; span.style.borderColor = tt.ink;
+        } else if (sw.type === 'feature') {
+            var ar = PR.area[sw.key] || PR.area.other;
+            span.style.background = sw.hex || ar.fill; span.style.borderColor = ar.stroke;
+            if (sw.shape === 'point') span.style.borderRadius = '50%';
+        } else {
+            span.style.background = (sw.fill || '').indexOf('url(') === 0 ? '#ddd' : sw.fill;
+            span.style.borderColor = sw.stroke;
+            if (sw.shape === 'marker') span.style.borderRadius = '50%';
+        }
+        return span;
+    }
+
     function draw(body, l) {
         body.textContent = '';
         var doc = l.doc, base = l.base && l.base.doc ? l.base.doc : null;
         var game2 = gameLookup();
         var head = el('div', 'bgl-layout-head');
         head.appendChild(el('h3', '', l.name));
-        if (l.kind === 'generic') head.appendChild(el('span', 'bgl-badge', 'Generic'));
+        if (l.kind === 'generic') head.appendChild(el('span', 'bgl-badge', 'No field'));
         if (l.base && l.base.name) head.appendChild(el('span', 'bgl-muted', 'on ' + l.base.name));
-        else if (!l.base) head.appendChild(el('span', 'bgl-muted', 'Free grid'));
         (l.site_rules || []).forEach(function (r) { var t = badgeText(r, l); if (t) head.appendChild(el('span', 'bgl-badge bgl-badge-site', t)); });
         body.appendChild(head);
         (l.acks || []).forEach(function (a) {
             var what = { no_projectiles: 'Archery', no_thrown: 'Thrown items', no_siege: 'Siege weapons', no_stakes: 'Staked props', no_structures: 'Structures', max_players: 'This many players' }[a.rule] || 'This';
             body.appendChild(el('p', 'bgl-ack-note', what + ' used here by permission.'));
         });
-        if (cfg.layoutsOwner && l.base_newer) body.appendChild(el('p', 'bgl-notice', 'The field this layout is drawn on has changed. Open the layout to review it.'));
+        if (cfg.layoutsOwner && l.base_newer) body.appendChild(el('p', 'bgl-notice', 'The field this map is drawn on has changed. Open the map to review it.'));
         if (cfg.layoutsOwner) {
-            var edit = el('a', 'bgl-btn', 'Edit layout');
+            var edit = el('a', 'bgl-btn', 'Edit map');
             edit.href = cfg.uir + 'BattleGame/layout/' + l.id;
             body.appendChild(edit);
         }
         var view = el('div', 'bgl-layout-map');
         var state = { hidden: new Set(), rings: true };
-        var svg = null, vb = null;
+        var svg = null, vb = null;   // vb is the current view as a number array [x, y, w, h]
+        var legendId = 'bgl-layout-legend-' + l.id;
+        var MIN_SCALE = 2, MAX_SCALE = 90;
+        function setView(next) {
+            vb = next;
+            svg.setAttribute('viewBox', vb.map(function (q) { return Math.round(q * 1000) / 1000; }).join(' '));
+        }
+        // One finger or the mouse pans, two fingers pinch, the wheel zooms: the same viewer controls as the field page.
+        function attachTools() {
+            if (!window.BgmTools) return;
+            var noop = { down: function () {}, move: function () {}, up: function () {}, cancel: function () {} };
+            window.BgmTools.attach(svg, {
+                getTool: function () { return noop; },
+                toPoint: function () { return {}; },
+                panBy: function (dx, dy) { setView(Core.panView(svg.getBoundingClientRect(), vb, dx, dy)); },
+                zoomAt: function (f, cx, cy) { setView(Core.zoomView(svg.getBoundingClientRect(), vb, f, cx, cy, MIN_SCALE, MAX_SCALE)); },
+                isPanKey: function () { return true; }
+            });
+        }
+        // The map sits inside a long scrolling page: a plain wheel or trackpad scroll over it must scroll the page. Only ctrl / cmd + wheel
+        // (and a trackpad pinch, which browsers send as ctrl + wheel) reaches the map's zoom handler; the +/- buttons and drag still work.
+        view.addEventListener('wheel', function (e) { if (!(e.ctrlKey || e.metaKey)) e.stopPropagation(); }, true);
         function redraw() {
-            var v = R.render({ layout: doc, base: base, game: game2 }, { mode: 'view', layersHidden: state.hidden, showRings: state.rings });
-            vb = vb || v.attrs.viewBox;
+            var v = R.render({ layout: doc, base: base, game: game2 }, { mode: 'view', layersHidden: state.hidden, showRings: state.rings, idPrefix: R.nextPrefix(), describedBy: legendId });
+            vb = vb || v.attrs.viewBox.split(' ').map(Number);
             var node = R.mount(v, document);
-            node.setAttribute('viewBox', vb);
+            node.setAttribute('viewBox', vb.join(' '));
             node.setAttribute('class', node.getAttribute('class') + ' bgl-layout-svg');
             if (svg) view.replaceChild(node, svg); else view.appendChild(node);
             svg = node;
+            attachTools();
         }
         redraw();
         body.appendChild(view);
+        body.appendChild(el('p', 'bgl-layout-summary bgl-muted', R.summary({ layout: doc, base: base, game: game2 })));
 
         // Tap an element for its name, note and what it is for (the notes were never visible before). A drag does not count.
+        body.appendChild(el('p', 'bgl-hint', 'Tap anything on the map for its name and notes.'));
         var popup = el('div', 'bgl-layout-popup');
         popup.hidden = true;
         popup.setAttribute('role', 'status');
@@ -156,19 +231,18 @@
             var moved = Math.hypot(e.clientX - down.x, e.clientY - down.y), quick = Date.now() - down.t < 700;
             down = null;
             if (moved > 6 || !quick) return;
-            var rect = svg.getBoundingClientRect(), p = Core.pointerCell(rect, vb.split(' ').map(Number), e.clientX, e.clientY);
+            var rect = svg.getBoundingClientRect(), p = Core.pointerCell(rect, vb, e.clientX, e.clientY);
             var locked = {};
             state.hidden.forEach(function (k) { locked[k] = true; });
             Core.setMode('layout');   // this page draws only layouts, so the editor's mode is the right one for hit tests
-            showDetails(popup, doc, Core.hitTest(doc, p.x, p.y, { locked: locked, tolerance: 12 / Math.max(1, rect.width / (vb.split(' ').map(Number)[2] || 1)) }));
+            showDetails(popup, doc, Core.hitTest(doc, p.x, p.y, { locked: locked, tolerance: 12 / Math.max(1, rect.width / (vb[2] || 1)) }));
         });
         body.appendChild(popup);
 
         var tools = el('div', 'bgl-layout-tools');
         var zoom = function (f) {
-            var p = vb.split(' ').map(Number), cx = p[0] + p[2] / 2, cy = p[1] + p[3] / 2, w = p[2] / f, h = p[3] / f;
-            vb = [cx - w / 2, cy - h / 2, w, h].join(' ');
-            svg.setAttribute('viewBox', vb);
+            var r = svg.getBoundingClientRect();
+            setView(Core.zoomView(r, vb, f, r.left + r.width / 2, r.top + r.height / 2, MIN_SCALE, MAX_SCALE));
         };
         [['Zoom in', function () { zoom(1.25); }], ['Zoom out', function () { zoom(1 / 1.25); }], ['Fit', function () { vb = null; redraw(); }]].forEach(function (b) {
             var btn = el('button', 'bgl-btn', b[0]);
@@ -192,17 +266,16 @@
         tools.appendChild(rl);
         body.appendChild(tools);
 
-        // Legend.
-        var legend = R.layoutLegend({ layout: doc, game: game2 });
+        // Legend (the base field's no-go zones and their safety notes first, then terrain, then this layout's own markers, walls and zones).
+        var legend = R.layoutLegend({ layout: doc, base: base, game: game2 });
         if (legend.length) {
             var ul = el('ul', 'bgl-layout-legend');
+            ul.id = legendId;
             legend.forEach(function (e) {
                 var li = el('li', '');
-                var sw = el('span', 'bgl-swatch');
-                if (e.swatch.shape === 'line') { sw.style.borderTop = '3px solid ' + e.swatch.stroke; sw.style.height = '0'; }
-                else { sw.style.background = (e.swatch.fill || '').indexOf('url(') === 0 ? '#ddd' : e.swatch.fill; sw.style.borderColor = e.swatch.stroke; if (e.swatch.shape === 'marker') sw.style.borderRadius = '50%'; }
-                li.appendChild(sw);
+                li.appendChild(swatchEl(e.swatch));
                 li.appendChild(document.createTextNode(' ' + e.label));
+                if (e.note) li.appendChild(el('small', 'bgl-muted', ' ' + e.note));
                 ul.appendChild(li);
             });
             body.appendChild(ul);
@@ -227,14 +300,25 @@
         if (X) {
             var ex = el('div', 'bgl-layout-export');
             var input = { layout: doc, base: base, game: game2, id: l.id, name: l.name };
-            [['Download SVG', function () { X.downloadSvg(input); }], ['Download PNG', function () { X.downloadPng(input); }], ['Print, fit to one page', function () { X.print(input); }],
-                ['Print true scale, 1 in = 10 ft', function () { X.printTrueScale(input, 10); }], ['Print true scale, 1 in = 20 ft', function () { X.printTrueScale(input, 20); }],
-                ['Print true scale, 1 in = 40 ft', function () { X.printTrueScale(input, 40); }]].forEach(function (b) {
+            var flash = el('p', 'bgl-notice');
+            flash.setAttribute('role', 'status');
+            flash.hidden = true;
+            var buttons = [['Download SVG', function () { X.downloadSvg(input); }],
+                ['Download PNG', function () {
+                    flash.hidden = true;
+                    X.downloadPng(input).catch(function () { flash.textContent = 'Could not make the PNG. Try the SVG.'; flash.hidden = false; });
+                }],
+                ['Print, fit to one page', function () { X.print(input); }]];
+            [10, 20, 40].forEach(function (ft) {
+                buttons.push([X.trueScaleLabel ? X.trueScaleLabel(input, ft) : 'Print true scale, 1 in = ' + ft + ' ft', function () { X.printTrueScale(input, ft); }]);
+            });
+            buttons.forEach(function (b) {
                 var btn = el('button', 'bgl-btn', b[0]);
                 btn.type = 'button';
                 btn.addEventListener('click', b[1]);
                 ex.appendChild(btn);
             });
+            ex.appendChild(flash);
             body.appendChild(ex);
         }
     }

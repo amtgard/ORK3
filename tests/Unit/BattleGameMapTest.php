@@ -52,7 +52,7 @@ final class BattleGameMapTest extends TestCase
 
     private static function fmt(array $list): array
     {
-        $s = array_map(static fn($e) => trim($e['code'] . ' ' . $e['path']), $list);
+        $s = array_map(static fn ($e) => trim($e['code'] . ' ' . $e['path']), $list);
         sort($s);
         return $s;
     }
@@ -82,8 +82,22 @@ final class BattleGameMapTest extends TestCase
                 $this->assertSame($v, $summary[$k], "$k in {$fx['name']}");
             }
             $this->assertNotNull($clean);
+            self::assertCleanKeeps($clean, $fx);
         } else {
             $this->assertNull($clean);
+        }
+    }
+
+    /** expect.clean: [{layer, el, key, value | absent}] checked against the clean document. */
+    private static function assertCleanKeeps(array $clean, array $fx): void
+    {
+        foreach ($fx['expect']['clean'] ?? [] as $c) {
+            $el = $clean['layers'][$c['layer']]['elements'][$c['el']];
+            if (!empty($c['absent'])) {
+                self::assertArrayNotHasKey($c['key'], $el, $fx['name'] . ' ' . $c['key']);
+            } else {
+                self::assertSame($c['value'], $el[$c['key']] ?? null, $fx['name'] . ' ' . $c['key']);
+            }
         }
     }
 
@@ -110,6 +124,7 @@ final class BattleGameMapTest extends TestCase
         foreach ($fx['expect']['summary'] ?? [] as $k => $v) {
             $this->assertSame($v, $summary[$k], "$k in {$fx['name']}");
         }
+        self::assertCleanKeeps($clean, $fx);
         // Idempotent: the clean document validates again to itself.
         [$again, $e2] = BattleGameMap::validateLayout(json_decode(json_encode($clean), true), $base, $fx['refs']);
         $this->assertSame([], $e2);
@@ -118,7 +133,7 @@ final class BattleGameMapTest extends TestCase
             $wantW = $fx['expect']['warnings'];
             sort($wantW);
             $roles = BattleGameMap::layoutRoles($clean, $base);
-            $this->assertSame($wantW, self::fmt(BattleGameMap::layoutWarnings($clean, $roles, $fx['game'])), $fx['name']);
+            $this->assertSame($wantW, self::fmt(BattleGameMap::layoutWarnings($clean, $roles, $fx['game'], $base)), $fx['name']);
         }
     }
 
@@ -382,5 +397,184 @@ final class BattleGameMapTest extends TestCase
     public function testStripText(): void
     {
         $this->assertSame('a b', BattleGameMap::stripText("  a\x01 b\x7F \u{2003}"));
+    }
+
+    public function testTerrainShowLabelIsKeptOnTerrainDroppedElsewhereAndMustBeBoolean(): void
+    {
+        $doc = json_decode((string) file_get_contents(ORK3_ROOT . '/tests/fixtures/battlegame-maps/field-valid-l-shape.json'), true)['doc'];
+        $lot = ['id' => 'e9', 'type' => 'parking_lot', 'shape' => ['kind' => 'rect', 'x' => 4, 'y' => 4, 'w' => 6, 'h' => 6], 'name' => '', 'note' => '', 'show_label' => true];
+        $doc['layers'][0]['elements'][] = $lot;
+        $doc['layers'][1]['elements'][0]['show_label'] = true; // a feature: ignored
+        [$clean, $errors] = BattleGameMap::validateField($doc);
+        $this->assertSame([], $errors);
+        $this->assertTrue($clean['layers'][0]['elements'][0]['show_label']);
+        $this->assertArrayNotHasKey('show_label', $clean['layers'][1]['elements'][0]);
+
+        $doc['layers'][0]['elements'][0]['show_label'] = 'yes';
+        [, $errors] = BattleGameMap::validateField($doc);
+        $this->assertContains('bad_value', array_column($errors, 'code'));
+    }
+
+    public function testWallAndConeColoursAndConeAnchor(): void
+    {
+        $doc = json_decode((string) file_get_contents(ORK3_ROOT . '/tests/fixtures/battlegame-maps/field-valid-l-shape.json'), true)['doc'];
+        $this->assertCount(11, BattleGameCatalog::MAP_COLORS);
+        $doc['layers'][1]['elements'][] = ['id' => 'e8', 'type' => 'cone', 'shape' => ['kind' => 'point', 'x' => 5, 'y' => 5], 'name' => '', 'note' => '', 'color' => 'pink', 'anchor' => 'sw'];
+        $doc['layers'][1]['elements'][] = ['id' => 'e9', 'type' => 'cone', 'shape' => ['kind' => 'point', 'x' => 6, 'y' => 5], 'name' => '', 'note' => '', 'anchor' => 'c'];
+        $doc['layers'][1]['elements'][1]['color'] = 'black'; // the fence: ignored
+        $doc['layers'][1]['elements'][0]['color'] = 'red';   // the tree: ignored
+        [$clean, $errors] = BattleGameMap::validateField($doc);
+        $this->assertSame([], $errors);
+        $els = $clean['layers'][1]['elements'];
+        $this->assertArrayNotHasKey('color', $els[0]);
+        $this->assertSame('pink', $els[2]['color']);
+        $this->assertSame('sw', $els[2]['anchor']);
+        $this->assertArrayNotHasKey('anchor', $els[3]);
+
+        $doc['layers'][1]['elements'][2]['color'] = 'chartreuse';
+        [, $errors] = BattleGameMap::validateField($doc);
+        $this->assertContains('bad_value', array_column($errors, 'code'));
+    }
+
+    public function testOtherSpaceLabelDefaultOnOtherObjectIconAndColours(): void
+    {
+        $doc = json_decode((string) file_get_contents(ORK3_ROOT . '/tests/fixtures/battlegame-maps/field-valid-l-shape.json'), true)['doc'];
+        $area = ['id' => 'e7', 'type' => 'context_area', 'shape' => ['kind' => 'rect', 'x' => 4, 'y' => 4, 'w' => 4, 'h' => 4], 'name' => '', 'note' => '', 'color' => 'gray'];
+        $obj  = ['id' => 'e8', 'type' => 'other', 'shape' => ['kind' => 'point', 'x' => 9, 'y' => 9], 'name' => '', 'note' => '', 'color' => 'blue', 'icon' => 'basketball'];
+        $doc['layers'][1]['elements'][] = $area + ['show_label' => false];
+        $doc['layers'][1]['elements'][] = $obj;
+        [$clean, $errors] = BattleGameMap::validateField($doc);
+        $this->assertSame([], $errors);
+        $els = $clean['layers'][1]['elements'];
+        $this->assertSame('gray', $els[2]['color']);
+        $this->assertFalse($els[2]['show_label']);
+        $this->assertSame(['blue', 'basketball'], [$els[3]['color'], $els[3]['icon']]);
+        // Labels are on by default for an Other Space, so true is not stored.
+        $doc['layers'][1]['elements'][2]['show_label'] = true;
+        [$clean] = BattleGameMap::validateField($doc);
+        $this->assertArrayNotHasKey('show_label', $clean['layers'][1]['elements'][2]);
+        $doc['layers'][1]['elements'][3]['icon'] = 'not-an-icon';
+        [, $errors] = BattleGameMap::validateField($doc);
+        $this->assertContains('bad_value', array_column($errors, 'code'));
+        $this->assertSame('Other Space', BattleGameCatalog::FIELD_ELEMENT_TYPES['features']['context_area'][0]);
+        $this->assertSame('Other Object', BattleGameCatalog::FIELD_ELEMENT_TYPES['features']['other'][0]);
+        $this->assertCount(29, BattleGameCatalog::MAP_ICONS);
+    }
+
+    private static function warningsOf(string $name): array
+    {
+        $fx = json_decode((string) file_get_contents(ORK3_ROOT . '/tests/fixtures/battlegame-maps/' . $name . '.json'), true);
+        $base = self::baseDoc($fx['base'] ?? null);
+        [$clean, $errors] = BattleGameMap::validateLayout($fx['doc'], $base, $fx['refs']);
+        self::assertSame([], $errors);
+        return BattleGameMap::layoutWarnings($clean, BattleGameMap::layoutRoles($clean, $base), $fx['game'], $base);
+    }
+
+    public function testSpawnAndRoomWarningsCarryTheNumbers(): void
+    {
+        $w = array_values(array_filter(self::warningsOf('layout-warn-spawns-close'), static fn ($e) => $e['code'] === 'spawns_close'))[0];
+        $this->assertIsInt($w['ft']);
+        $this->assertLessThan(50, $w['ft']);
+        $this->assertSame(50, $w['min_ft']);
+        $e = array_values(array_filter(self::warningsOf('layout-warn-spawn-near-enemy-start'), static fn ($x) => $x['code'] === 'spawn_near_enemy_start'))[0];
+        $this->assertLessThan(20, $e['ft']);
+        $this->assertSame(20, $e['min_ft']);
+        $d = array_values(array_filter(self::warningsOf('layout-warn-density'), static fn ($x) => $x['code'] === 'density_low'))[0];
+        $this->assertIsInt($d['sqft']);
+        $this->assertLessThan(100, $d['sqft']);
+        $this->assertGreaterThan(0, $d['players']);
+    }
+
+    public function testGroundAndNearNogoWarningsNameTheGroundAndDistance(): void
+    {
+        $g = array_map(static fn ($e) => $e['ground'], array_filter(self::warningsOf('layout-warn-marker-on-water'), static fn ($e) => $e['code'] === 'marker_on_ground'));
+        sort($g);
+        $this->assertSame(['hazard', 'mud', 'structure', 'structure', 'water'], $g);
+        $n = array_map(static fn ($e) => [$e['ft'], $e['near']], array_filter(self::warningsOf('layout-warn-spawn-near-nogo'), static fn ($e) => $e['code'] === 'spawn_near_nogo'));
+        sort($n);
+        $this->assertSame([[5, 'hazard'], [10, 'nogo']], array_values($n));
+    }
+
+    public function testNoGroundChecksWithoutABase(): void
+    {
+        $fx = json_decode((string) file_get_contents(ORK3_ROOT . '/tests/fixtures/battlegame-maps/layout-warn-marker-on-water.json'), true);
+        $base = self::baseDoc($fx['base']);
+        [$clean] = BattleGameMap::validateLayout($fx['doc'], $base, $fx['refs']);
+        $codes = array_column(BattleGameMap::layoutWarnings($clean, BattleGameMap::layoutRoles($clean, $base), $fx['game']), 'code');
+        $this->assertNotContains('marker_on_ground', $codes);
+    }
+
+    public function testOwnedImbalanceIsReportedOncePerObjective(): void
+    {
+        $w = array_values(array_filter(self::warningsOf('layout-warn-owned-imbalance'), static fn ($e) => $e['code'] === 'owned_imbalance'));
+        $this->assertCount(1, $w);
+        $this->assertSame(10, $w[0]['objective']);
+        $this->assertLessThan($w[0]['ft_max'], $w[0]['ft_min']);
+    }
+
+    public function testAReeveMayStandOnContextButNeverInNogo(): void
+    {
+        $base  = self::baseDoc('field-valid-l-shape');
+        $roles = BattleGameMap::cellRoles($base);
+        $w     = (int) $base['grid']['w'];
+        $h     = (int) $base['grid']['h'];
+        $off   = ['kind' => 'point', 'x' => 15, 'y' => 10];
+        $this->assertSame('outside_playable', BattleGameMap::containmentProblem($off, 'markers', $w, $h, $roles['playable'], $roles['nogo']));
+        $this->assertNull(BattleGameMap::containmentProblem($off, 'markers', $w, $h, $roles['playable'], $roles['nogo'], 'reeve'));
+        $this->assertNull(BattleGameMap::containmentProblem($off, 'markers', $w, $h, $roles['playable'], $roles['nogo'], 'monster_start'));
+        $this->assertSame('outside_playable', BattleGameMap::containmentProblem($off, 'markers', $w, $h, $roles['playable'], $roles['nogo'], 'flag'));
+        $this->assertSame('in_nogo', BattleGameMap::containmentProblem(['kind' => 'point', 'x' => 1, 'y' => 14], 'markers', $w, $h, $roles['playable'], $roles['nogo'], 'reeve'));
+    }
+
+    public function testShowLabelIsKeptOnHazardsAndDroppedOnATree(): void
+    {
+        $doc = json_decode((string) file_get_contents(ORK3_ROOT . '/tests/fixtures/battlegame-maps/field-valid-element-styles.json'), true)['doc'];
+        [$clean] = BattleGameMap::validateField($doc);
+        $this->assertTrue($clean['layers'][1]['elements'][5]['show_label']);
+        $this->assertArrayNotHasKey('show_label', $clean['layers'][1]['elements'][6]);
+    }
+
+    public function testNonSpatialObjectivesAreRealCatalogueTypes(): void
+    {
+        foreach (BattleGameMap::NON_SPATIAL_OBJECTIVES as $type) {
+            $this->assertArrayHasKey($type, BattleGameCatalog::OBJECTIVE_TYPES, $type);
+        }
+        foreach (BattleGameMap::ASYMMETRIC_STRUCTURES as $type) {
+            $this->assertArrayHasKey($type, BattleGameCatalog::TEAM_STRUCTURES, $type);
+        }
+        foreach (array_merge(BattleGameMap::START_MARKERS, BattleGameMap::CONTEXT_MARKERS) as $type) {
+            $this->assertArrayHasKey($type, BattleGameCatalog::LAYOUT_ELEMENT_TYPES['markers'], $type);
+        }
+    }
+
+    /** Review game-wright-22: a marker linked to a staged objective defaults its seq to the stage; a seq of its own wins (bgm-core.js twin). */
+    public function testAMarkerOnAStagedObjectiveTakesTheStageAsItsSeq(): void
+    {
+        $doc = [
+            'schema' => 1, 'kind' => 'layout', 'cell_ft' => 5, 'grid' => ['w' => 20, 'h' => 14], 'base' => null, 'playable' => null,
+            'layers' => [
+                ['id' => 'zones', 'elements' => []],
+                ['id' => 'structures', 'elements' => []],
+                ['id' => 'markers', 'elements' => [
+                    ['id' => 'm1', 'type' => 'objective', 'objective_id' => 30, 'shape' => ['kind' => 'point', 'x' => 3, 'y' => 3]],
+                    ['id' => 'm2', 'type' => 'flag', 'objective_id' => 31, 'seq' => 5, 'shape' => ['kind' => 'point', 'x' => 5, 'y' => 3]],
+                    ['id' => 'm3', 'type' => 'item', 'objective_id' => 32, 'shape' => ['kind' => 'point', 'x' => 7, 'y' => 3]],
+                    ['id' => 'm4', 'type' => 'reeve', 'shape' => ['kind' => 'point', 'x' => 9, 'y' => 3]],
+                ]],
+            ],
+            'labels' => [], 'annotations' => [],
+        ];
+        $refs = ['team' => [], 'objective' => [30, 31, 32], 'zone' => [], 'objective_stage' => [30 => 2, 31 => 1]];
+        [$clean, $errors] = BattleGameMap::validateLayout($doc, null, $refs);
+        $this->assertSame([], $errors);
+        $m = array_column($clean['layers'][2]['elements'], null, 'id');
+        $this->assertSame(2, $m['m1']['seq'], 'stage 2 objective: seq 2');
+        $this->assertSame(5, $m['m2']['seq'], 'its own seq is kept');
+        $this->assertArrayNotHasKey('seq', $m['m3'], 'an unstaged objective sets no seq');
+        $this->assertArrayNotHasKey('seq', $m['m4']);
+        [$plain] = BattleGameMap::validateLayout($doc, null, ['team' => [], 'objective' => [30, 31, 32], 'zone' => []]);
+        $this->assertArrayNotHasKey('seq', array_column($plain['layers'][2]['elements'], null, 'id')['m1'], 'no stages known: nothing defaulted');
+        [$again] = BattleGameMap::validateLayout(json_decode((string) json_encode($clean), true), null, $refs);
+        $this->assertEquals($clean, $again, 'clean is stable');
     }
 }

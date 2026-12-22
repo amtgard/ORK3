@@ -10,7 +10,7 @@
 
 **Spec:** `docs/superpowers/specs/2026-12-14-battle-game-library-design.md`: §4 calls 18-24 and 27-29, §7.1, §7.3, §7.4, §9.1-9.3 (field rows), §10, §11.1 (field bases table), §11.2, §11.3 (field warnings), §11.4, §12.2, §15 (phase 5 rows), §16 item 5. Read those sections before starting.
 
-**Prerequisites:** Phases 1 to 4 are built and merged into `feature/battle-game-library` (`BattleGameCatalog`, `BattleGame` with `canView` / `visibleWhere` / `viewer()`, `Model_BattleGame` with its CSRF token, `Controller_BattleGame`, `Controller_BattleGameAjax`, `battlegame.css`, the activity table with `subject_type = 'field'`, the unshare/release/remove/restore actions taking `subject`). The master conventions file `docs/superpowers/plans/2026-12-14-battle-game-library-README.md` is binding; where this plan and the README disagree on a shared name (commit prefix, helper names, wire shape), **the README wins** and the builder notes the difference in the task's commit message.
+**Prerequisites:** Phases 1 to 4 are built and merged into `feature/battlegame-library` (`BattleGameCatalog`, `BattleGame` with `canView` / `visibleWhere` / `viewer()`, `Model_BattleGame` with its CSRF token, `Controller_BattleGame`, `Controller_BattleGameAjax`, `battlegame.css`, the activity table with `subject_type = 'field'`, the unshare/release/remove/restore actions taking `subject`). The master conventions file `docs/superpowers/plans/2026-12-14-battle-game-library-README.md` is binding; where this plan and the README disagree on a shared name (commit prefix, helper names, wire shape), **the README wins** and the builder notes the difference in the task's commit message.
 
 ## Global Constraints
 
@@ -22,7 +22,7 @@
 - Not-found and not-allowed answer the same (`{status:1, error:'Field not found.'}`), for a missing id, a hidden id and a deleted id.
 - The SVG renderer builds nodes only through its vnode tree and `document.createElementNS`; text through `textContent`; class names and pattern ids only from catalogue keys. No document value is ever concatenated into markup, an attribute name, a `style` string, a URL or a CSS class.
 - UI: no native `alert` / `confirm` / `prompt` (the browser's own `beforeunload` prompt is the one exception); tooltips via `data-tip`; dark mode via `html[data-theme="dark"]` or `--ork-*` variables; new CSS classes prefixed `bgm-` (map) or `bgl-` (library pages); tap targets at least 44 px; text inputs 16 px.
-- Git: branch `feature/battle-game-library` only. Stage explicit paths; run `git diff --cached --stat` before every commit; never `git add -A`; never stage `system/lib/ork3/class.Authorization.php`; never push; never open a PR. Before editing an existing PHP file run `awk '/^\t/{c++}END{print c+0}' <file>`; if non-zero, run the repo's php-cs-fixer on it first and commit that separately (the pre-commit hook reformats staged PHP anyway).
+- Git: branch `feature/battlegame-library` only. Stage explicit paths; run `git diff --cached --stat` before every commit; never `git add -A`; never stage `system/lib/ork3/class.Authorization.php`; never push; never open a PR. Before editing an existing PHP file run `awk '/^\t/{c++}END{print c+0}' <file>`; if non-zero, run the repo's php-cs-fixer on it first and commit that separately (the pre-commit hook reformats staged PHP anyway).
 - Commit messages use the README's prefix (if it gives none: `Battle games: <what>`) and end with the session's attribution trailer.
 
 ## Dev Runbook

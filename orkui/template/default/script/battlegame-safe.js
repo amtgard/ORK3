@@ -30,7 +30,7 @@
                         var href = String(n.getAttribute('href') || '');
                         if (/^(https?:|mailto:)/i.test(href.trim())) {
                             el.setAttribute('href', href.trim());
-                            el.setAttribute('rel', 'noopener nofollow ugc');
+                            el.setAttribute('rel', 'noopener nofollow noreferrer ugc');
                         }
                     }
                     copyInto(doc, n, el);

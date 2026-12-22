@@ -35,7 +35,8 @@ final class BattleGameFeaturesCutTest extends TestCase
         'card' => ['id' => 'CA-01', 'files' => [
             'system/lib/ork3/class.BattleGameCard.php', 'system/lib/ork3/class.BattleGameCardSlots.php',
             'orkui/template/default/BattleGameX_card.tpl', 'orkui/template/default/script/battlegame-x-card.js', 'orkui/template/default/style/battlegame-x-card.css',
-            'tests/Unit/BattleGameXCardTest.php', 'tests/Integration/BattleGameXCardTest.php',
+            'orkui/template/default/script/battlegame-x-card-row.js',
+            'tests/Unit/BattleGameXCardTest.php', 'tests/Integration/BattleGameXCardTest.php', 'tests/js/battlegame-x-card-row.test.js',
         ], 'symbols' => ['BattleGameCard', 'BattleGameCardSlots', 'BattleGameX_card', 'bgx-card', 'card_page']],
         'narrate' => ['id' => 'CA-02', 'files' => [
             'db-migrations/2026-12-15d-battle-game-ca-narrate.sql',
@@ -51,8 +52,9 @@ final class BattleGameFeaturesCutTest extends TestCase
         'runner' => ['id' => 'CA-04', 'files' => [
             'system/lib/ork3/class.BattleGameRunner.php', 'system/lib/ork3/class.BattleGameRunnerSlots.php',
             'orkui/template/default/BattleGameX_run.tpl', 'orkui/template/default/script/battlegame-x-runner-core.js', 'orkui/template/default/script/battlegame-x-runner.js',
-            'orkui/template/default/style/battlegame-x-runner.css',
+            'orkui/template/default/style/battlegame-x-runner.css', 'orkui/template/default/script/battlegame-x-runner-row.js',
             'tests/Unit/BattleGameXRunnerTest.php', 'tests/Integration/BattleGameXRunnerTest.php', 'tests/js/battlegame-x-runner-core.test.js',
+            'tests/js/battlegame-x-runner-row.test.js',
         ], 'symbols' => ['BattleGameRunner', 'BattleGameRunnerSlots', 'BattleGameX_run', 'BglRunnerCore', 'bgl-run']],
         'plan' => ['id' => 'CA-05', 'files' => [
             'db-migrations/2026-12-15e-battle-game-ca-plan.sql',
@@ -178,13 +180,13 @@ final class BattleGameFeaturesCutTest extends TestCase
             // Comments may explain the seam; code may not use it, except the named seams below.
             $code = preg_replace('~^\s*(//|\*|/\*).*$~m', '', $src);
             if ($rel === 'system/lib/ork3/class.BattleGame.php') {
-                $lines = array_filter(explode("\n", $code), static fn($l) => preg_match('/BattleGameFeatures|BattleGameX|BGL_CA_/', $l) === 1);
+                $lines = array_filter(explode("\n", $code), static fn ($l) => preg_match('/BattleGameFeatures|BattleGameX|BGL_CA_/', $l) === 1);
                 $this->assertCount(1, $lines, 'the one seam in the core domain: addonScripts()');
                 $this->assertStringContainsString("class_exists('BattleGameFeatures', false) ? BattleGameFeatures::clientAddons(\$page) : []", $code);
                 continue;
             }
             if ($rel === 'system/lib/ork3/class.BattleGamePlay.php') {
-                $lines = array_filter(explode("\n", $code), static fn($l) => preg_match('/BattleGameFeatures|BattleGameX|BGL_CA_/', $l) === 1);
+                $lines = array_filter(explode("\n", $code), static fn ($l) => preg_match('/BattleGameFeatures|BattleGameX|BGL_CA_/', $l) === 1);
                 $this->assertCount(1, $lines, 'the one seam in the play log: the play_undone hook');
                 $this->assertStringContainsString("class_exists('BattleGameFeatures', false) && BattleGameFeatures::fire('play_undone'", $code);
                 continue;
@@ -235,7 +237,7 @@ final class BattleGameFeaturesCutTest extends TestCase
             $this->assertDoesNotMatchRegularExpression($pattern, $src, "$rel still names {$a['id']} after the cut");
         }
         // 3. Its own tests are in its own files (so deleting it deletes them).
-        $this->assertNotSame([], array_filter($own, static fn($f) => str_starts_with($f, 'tests/')), "$name has its own tests");
+        $this->assertNotSame([], array_filter($own, static fn ($f) => str_starts_with($f, 'tests/')), "$name has its own tests");
     }
 
     public static function additions(): array

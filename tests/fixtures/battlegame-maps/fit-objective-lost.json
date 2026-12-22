@@ -1,0 +1,392 @@
+{
+  "name": "Two flags and eighteen cones: both flags fall outside the field but 90 percent of the items land, so it does not fit",
+  "game": {
+    "teams": [
+      {
+        "id": 1
+      },
+      {
+        "id": 2
+      }
+    ],
+    "objective_ids": [
+      1,
+      2
+    ],
+    "players_max": null
+  },
+  "source_base": null,
+  "source_rules": null,
+  "target_rules": [],
+  "layout": {
+    "schema": 1,
+    "kind": "layout",
+    "cell_ft": 5,
+    "grid": {
+      "w": 30,
+      "h": 20
+    },
+    "base": {
+      "field_id": 1,
+      "version": 1
+    },
+    "playable": null,
+    "layers": [
+      {
+        "id": "zones",
+        "elements": []
+      },
+      {
+        "id": "structures",
+        "elements": [
+          {
+            "id": "s1",
+            "type": "cone",
+            "shape": {
+              "kind": "point",
+              "x": 3,
+              "y": 10
+            }
+          },
+          {
+            "id": "s2",
+            "type": "cone",
+            "shape": {
+              "kind": "point",
+              "x": 4,
+              "y": 10
+            }
+          },
+          {
+            "id": "s3",
+            "type": "cone",
+            "shape": {
+              "kind": "point",
+              "x": 5,
+              "y": 10
+            }
+          },
+          {
+            "id": "s4",
+            "type": "cone",
+            "shape": {
+              "kind": "point",
+              "x": 6,
+              "y": 10
+            }
+          },
+          {
+            "id": "s5",
+            "type": "cone",
+            "shape": {
+              "kind": "point",
+              "x": 7,
+              "y": 10
+            }
+          },
+          {
+            "id": "s6",
+            "type": "cone",
+            "shape": {
+              "kind": "point",
+              "x": 8,
+              "y": 10
+            }
+          },
+          {
+            "id": "s7",
+            "type": "cone",
+            "shape": {
+              "kind": "point",
+              "x": 9,
+              "y": 10
+            }
+          },
+          {
+            "id": "s8",
+            "type": "cone",
+            "shape": {
+              "kind": "point",
+              "x": 10,
+              "y": 10
+            }
+          },
+          {
+            "id": "s9",
+            "type": "cone",
+            "shape": {
+              "kind": "point",
+              "x": 11,
+              "y": 10
+            }
+          },
+          {
+            "id": "s10",
+            "type": "cone",
+            "shape": {
+              "kind": "point",
+              "x": 12,
+              "y": 10
+            }
+          },
+          {
+            "id": "s11",
+            "type": "cone",
+            "shape": {
+              "kind": "point",
+              "x": 13,
+              "y": 10
+            }
+          },
+          {
+            "id": "s12",
+            "type": "cone",
+            "shape": {
+              "kind": "point",
+              "x": 14,
+              "y": 10
+            }
+          },
+          {
+            "id": "s13",
+            "type": "cone",
+            "shape": {
+              "kind": "point",
+              "x": 15,
+              "y": 10
+            }
+          },
+          {
+            "id": "s14",
+            "type": "cone",
+            "shape": {
+              "kind": "point",
+              "x": 16,
+              "y": 10
+            }
+          },
+          {
+            "id": "s15",
+            "type": "cone",
+            "shape": {
+              "kind": "point",
+              "x": 17,
+              "y": 10
+            }
+          },
+          {
+            "id": "s16",
+            "type": "cone",
+            "shape": {
+              "kind": "point",
+              "x": 18,
+              "y": 10
+            }
+          },
+          {
+            "id": "s17",
+            "type": "cone",
+            "shape": {
+              "kind": "point",
+              "x": 19,
+              "y": 10
+            }
+          },
+          {
+            "id": "s18",
+            "type": "cone",
+            "shape": {
+              "kind": "point",
+              "x": 20,
+              "y": 10
+            }
+          }
+        ]
+      },
+      {
+        "id": "markers",
+        "elements": [
+          {
+            "id": "m1",
+            "type": "team_start",
+            "shape": {
+              "kind": "point",
+              "x": 3,
+              "y": 3
+            },
+            "team_id": 1
+          },
+          {
+            "id": "m2",
+            "type": "team_start",
+            "shape": {
+              "kind": "point",
+              "x": 12,
+              "y": 3
+            },
+            "team_id": 2
+          },
+          {
+            "id": "m3",
+            "type": "flag",
+            "shape": {
+              "kind": "point",
+              "x": 25,
+              "y": 16
+            },
+            "objective_id": 1
+          },
+          {
+            "id": "m4",
+            "type": "flag",
+            "shape": {
+              "kind": "point",
+              "x": 26,
+              "y": 16
+            },
+            "objective_id": 2
+          }
+        ]
+      }
+    ],
+    "labels": [],
+    "annotations": []
+  },
+  "target": {
+    "schema": 1,
+    "kind": "field",
+    "cell_ft": 5,
+    "grid": {
+      "w": 30,
+      "h": 20
+    },
+    "north": 0,
+    "playable": [
+      [
+        0,
+        0,
+        21
+      ],
+      [
+        1,
+        0,
+        21
+      ],
+      [
+        2,
+        0,
+        21
+      ],
+      [
+        3,
+        0,
+        21
+      ],
+      [
+        4,
+        0,
+        21
+      ],
+      [
+        5,
+        0,
+        21
+      ],
+      [
+        6,
+        0,
+        21
+      ],
+      [
+        7,
+        0,
+        21
+      ],
+      [
+        8,
+        0,
+        21
+      ],
+      [
+        9,
+        0,
+        21
+      ],
+      [
+        10,
+        0,
+        21
+      ],
+      [
+        11,
+        0,
+        21
+      ],
+      [
+        12,
+        0,
+        21
+      ],
+      [
+        13,
+        0,
+        21
+      ],
+      [
+        14,
+        0,
+        21
+      ],
+      [
+        15,
+        0,
+        21
+      ],
+      [
+        16,
+        0,
+        21
+      ],
+      [
+        17,
+        0,
+        21
+      ],
+      [
+        18,
+        0,
+        21
+      ],
+      [
+        19,
+        0,
+        21
+      ]
+    ],
+    "nogo": [],
+    "layers": [
+      {
+        "id": "terrain",
+        "elements": []
+      },
+      {
+        "id": "features",
+        "elements": []
+      }
+    ],
+    "labels": [],
+    "annotations": []
+  },
+  "expect": {
+    "verdict": "does_not_fit",
+    "unplaced_objectives": [
+      1,
+      2
+    ],
+    "misfit_ids": [
+      "m3",
+      "m4"
+    ],
+    "inside": 20
+  }
+}

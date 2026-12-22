@@ -11,8 +11,8 @@
     'use strict';
 
     var CORE = ['respawn_trigger', 'respawn_seconds', 'lives_mode', 'lives_count', 'players_max', 'round_structure', 'team_count_min', 'team_count_max',
-        'running_heavy', 'briefing_minutes', 'rules_md', 'win_md'];
-    var ROWS = { objectives: ['type'], restrictions: ['note'], zones: ['effect'] };
+        'running_heavy', 'briefing_minutes', 'rules_md', 'win_md', 'count_basis', 'players_min', 'duration_max', 'time_limit', 'round_minutes_max'];
+    var ROWS = { objectives: ['type'], restrictions: ['note'], zones: ['effect'], roles: ['count_mode', 'count_value', 'filled_by'] };
     var DELAY = 800;
 
     // ------------------------------------------------------------------ pure helpers

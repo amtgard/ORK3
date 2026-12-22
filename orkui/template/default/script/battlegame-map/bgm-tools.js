@@ -22,6 +22,32 @@
 
     var BRUSHES = [1, 2, 4];
 
+    var LAYER_KEYS = ['playable', 'nogo', 'terrain', 'features', 'labels', 'zones', 'structures', 'markers'];
+
+    /** The lock/hide key an id lives under: its element layer id, 'nogo' or 'labels'; null when the id is not in the document. */
+    function layerKeyOf(d, id) {
+        var f = Core.findElement(d, id);
+        if (f) return f.layer.id;
+        if (Core.findNogo(d, id)) return 'nogo';
+        if (Core.findLabel(d, id)) return 'labels';
+        return null;
+    }
+    /** Lock and hide merged into one map over every layer key, as the select tool's hit tests want it. */
+    function blockedMap(locked, hidden) {
+        var b = {}, l = locked || {}, h = hidden || {};
+        LAYER_KEYS.forEach(function (k) { b[k] = !!(l[k] || h[k]); });
+        return b;
+    }
+    /** Split ids into those whose layer is neither locked nor hidden and those that are not: {ids, skipped}. */
+    function editableIds(d, ids, locked, hidden) {
+        var b = blockedMap(locked, hidden), out = [], skipped = [];
+        ids.forEach(function (id) {
+            var k = layerKeyOf(d, id);
+            if (k !== null && !b[k]) out.push(id); else skipped.push(id);
+        });
+        return { ids: out, skipped: skipped };
+    }
+
     function createHandlers(ctx) {
         var tools = {};
 
@@ -39,9 +65,7 @@
         function extra(armed, el) { var x = armed.extra || {}; Object.keys(x).forEach(function (k) { if (x[k] !== null && x[k] !== undefined) el[k] = x[k]; }); return el; }
         function inGrid(cx, cy) { return cx >= 0 && cy >= 0 && cx < W() && cy < H(); }
         function blocked() {
-            var b = {}, l = ctx.locked ? ctx.locked() : {}, hid = ctx.hidden ? ctx.hidden() : {};
-            ['playable', 'nogo', 'terrain', 'features', 'labels', 'zones', 'structures', 'markers'].forEach(function (k) { b[k] = !!(l[k] || hid[k]); });
-            return b;
+            return blockedMap(ctx.locked ? ctx.locked() : {}, ctx.hidden ? ctx.hidden() : {});
         }
         function layerKey(armed) { return armed.kind === 'role' ? armed.role : armed.layer; }
         function layerName(k) { return { playable: 'Playable', nogo: 'No-go', terrain: 'Terrain', features: 'Features', labels: 'Labels', zones: 'Zones', structures: 'Structures', markers: 'Markers' }[k]; }
@@ -158,17 +182,23 @@
             return true;
         }
 
-        function placePoints(armed, cells) {
+        // Where in its cell a cone lands: the nearest of the centre and four corners to the click (the editor's hover dot shows the same spot).
+        function anchorAt(pt) { return pt ? Core.coneSnap(pt.x, pt.y).anchor : 'c'; }
+        function placePoints(armed, cells, pt) {
             var d = doc(), next = d, n = 0;
-            var seen = {};
+            var seen = {}, isCone = armed.type === 'cone';
+            var anchor = isCone && cells.length === 1 ? anchorAt(pt) : 'c';
+            var keyOf = function (x, y, a) { return x + ',' + y + (isCone ? '/' + (a || 'c') : ''); };
             d.layers.forEach(function (l) {
-                l.elements.forEach(function (e) { if (e.shape.kind === 'point' && e.type === armed.type && (e.team_id || null) === ((armed.extra && armed.extra.team_id) || null)) seen[e.shape.x + ',' + e.shape.y] = true; });
+                l.elements.forEach(function (e) { if (e.shape.kind === 'point' && e.type === armed.type && (e.team_id || null) === ((armed.extra && armed.extra.team_id) || null)) seen[keyOf(e.shape.x, e.shape.y, e.anchor)] = true; });
             });
             var lastId = null;
             cells.forEach(function (c) {
-                if (seen[c[0] + ',' + c[1]]) return;
-                seen[c[0] + ',' + c[1]] = true;
-                var r = Core.addElement(next, armed.layer, extra(armed, { type: armed.type, shape: { kind: 'point', x: c[0], y: c[1] } }));
+                if (seen[keyOf(c[0], c[1], anchor)]) return;
+                seen[keyOf(c[0], c[1], anchor)] = true;
+                var shapeEl = { type: armed.type, shape: { kind: 'point', x: c[0], y: c[1] } };
+                if (isCone && anchor !== 'c') shapeEl.anchor = anchor;
+                var r = Core.addElement(next, armed.layer, extra(armed, shapeEl));
                 next = r.doc; lastId = r.id; n++;
             });
             if (!n) { ctx.status('There is already one there.'); return false; }
@@ -206,13 +236,13 @@
                 hint: function () {
                     var a = ctx.armed();
                     if (!a) return 'Pick something in the palette, then drag on the grid.';
-                    if (a.kind === 'type' && shapesOf(a).indexOf('cells') < 0) return shapesOf(a).indexOf('point') >= 0 ? 'Click to place a ' + typeLabel(a).toLowerCase() + '. Drag to place a row.' : 'This needs the Line tool.';
+                    if (a.kind === 'type' && shapesOf(a).indexOf('cells') < 0) return shapesOf(a).indexOf('point') >= 0 ? 'Click to place a ' + typeLabel(a).toLowerCase() + (a.type === 'cone' ? ' (click near a corner of a square to sit in that corner, or the middle for the centre)' : '') + '. Drag to place a row.' : 'This needs the Line tool.';
                     return (erasing() ? 'Drag to erase cells.' : 'Drag to paint cells.') + ' Brush ' + (ctx.brush ? ctx.brush() : 1) + '.';
                 },
                 down: function (p) {
                     if (!ctx.armed()) { ctx.status('Pick what to draw in the palette first.'); return; }
                     if (!inGrid(p.cx, p.cy)) return;
-                    stroke = { cells: new Map(), last: null };
+                    stroke = { cells: new Map(), last: null, pt: { x: p.x, y: p.y } };
                     add(p.cx, p.cy);
                     ghost();
                 },
@@ -228,10 +258,11 @@
                     var armed = ctx.armed(), cells = []; s.cells.forEach(function (c) { cells.push(c); });
                     if (!armed || !cells.length) return;
                     var shapes = shapesOf(armed);
-                    if (armed.kind === 'type' && shapes.indexOf('cells') < 0 && shapes.indexOf('point') >= 0) {
+                    // An Other Object is a marker with an icon, so painting places points; its areas and lines come from the rectangle, polygon and line tools.
+                    if (armed.kind === 'type' && shapes.indexOf('point') >= 0 && (shapes.indexOf('cells') < 0 || (armed.layer === 'features' && armed.type === 'other'))) {
                         var bl = blocked();
                         if (bl[armed.layer]) { ctx.status(layerName(armed.layer) + ' is locked or hidden.'); return; }
-                        if (erasing()) removePoints(armed, cells); else placePoints(armed, cells);
+                        if (erasing()) removePoints(armed, cells); else placePoints(armed, cells, s.pt);
                         return;
                     }
                     paintInto(armed, cellSet(cells), erasing());
@@ -350,7 +381,17 @@
                     return false;
                 },
                 cancel: function () { pts = []; hover = null; ctx.ghost(null); },
-                finish: function () { return pts.length ? close() : false; }
+                // A pinch or a lifted finger must not throw the corners away: a polygon's down() records nothing, so there is nothing to abort.
+                abortPress: function () {},
+                pending: function () { return pts.length; },
+                undoPoint: function () { if (pts.length) { pts.pop(); ghost(); return true; } return false; },
+                // Unlike Enter, finishing from a button keeps the corners when the shape is not valid yet, so nothing is lost silently.
+                finish: function () {
+                    if (!pts.length) return false;
+                    if (pts.length < 3) { ctx.status('A polygon needs at least 3 corners.'); return false; }
+                    if (!Core.isSimplePolygon(pts)) { ctx.status('Not done: a polygon\'s edges can\'t cross or touch.'); return false; }
+                    return close();
+                }
             };
         })();
 
@@ -414,7 +455,15 @@
                     return false;
                 },
                 cancel: function () { pts = []; hover = null; down = null; lastUp = null; ctx.ghost(null); },
-                finish: function () { return pts.length ? done() : false; }
+                // Only the press in progress is dropped; the points already placed stay (a pinch while tracing a line).
+                abortPress: function () { down = null; hover = null; ghost(); },
+                pending: function () { return pts.length; },
+                undoPoint: function () { if (pts.length) { pts.pop(); ghost(); return true; } return false; },
+                finish: function () {
+                    if (!pts.length) return false;
+                    if (pts.length < 2) { ctx.status('A line needs at least 2 points.'); return false; }
+                    return done();
+                }
             };
         })();
 
@@ -450,7 +499,7 @@
         // ---------------------------------------------------------------- measure (never edits the drawing)
 
         tools.measure = (function () {
-            var a = null, b = null, rings = [];
+            var a = null, b = null, rings = [], ringNext = false;
             function draw() {
                 var g = [];
                 if (a && b) g.push({ type: 'measure', a: [a.cx + 0.5, a.cy + 0.5], b: [b.cx + 0.5, b.cy + 0.5], text: Math.round(Core.distanceFt({ x: a.cx, y: a.cy }, { x: b.cx, y: b.cy })) + ' ft' });
@@ -460,11 +509,15 @@
             }
             return {
                 keyboardMode: function () { return 'click'; },
-                hint: function () { return 'Click two cells to measure. Shift-click a cell for a ' + (ctx.ring ? ctx.ring() : 20) + ' ft ring.'; },
+                hint: function () { return 'Click two cells to measure. ' + (ringNext ? 'Tap a cell for a ' : 'Shift-click a cell, or use Ring, for a ') + (ctx.ring ? ctx.ring() : 20) + ' ft ring.'; },
+                // The Ring chip: the next tap acts as a shift-click (a touch screen has no Shift).
+                armRing: function (on) { ringNext = on === undefined ? !ringNext : !!on; return ringNext; },
+                ringArmed: function () { return ringNext; },
                 down: function () {},
                 move: function () {},
                 up: function (p) {
                     var cell = { cx: Math.max(0, Math.min(W() - 1, p.cx)), cy: Math.max(0, Math.min(H() - 1, p.cy)) };
+                    if (ringNext) { p = Object.assign({}, p, { shift: true }); ringNext = false; if (ctx.ringDone) ctx.ringDone(); }
                     if (p.shift) {
                         var ft = ctx.ring ? ctx.ring() : 20, i = -1;
                         rings.forEach(function (r, j) { if (r.cx === cell.cx && r.cy === cell.cy && r.ft === ft) i = j; });
@@ -479,7 +532,7 @@
                     draw();
                 },
                 key: function () { return false; },
-                cancel: function () { a = null; b = null; rings = []; ctx.ghost(null); },
+                cancel: function () { a = null; b = null; rings = []; ringNext = false; ctx.ghost(null); },
                 finish: function () { return false; }
             };
         })();
@@ -643,20 +696,30 @@
             return arr.length >= 2 ? Math.hypot(arr[0].x - arr[1].x, arr[0].y - arr[1].y) : 0;
         }
 
+        /** Drop only the press in progress: a tool that builds a shape over many taps (line, polygon) keeps its points. */
+        function abortPress() {
+            var t = opts.getTool();
+            if (typeof t.abortPress === 'function') t.abortPress(); else t.cancel();
+        }
+        function grab(on) { if (svg.classList) svg.classList[on ? 'add' : 'remove']('bgm-grabbing'); }
+
         function down(e) {
-            if (e.pointerType === 'mouse' && e.button !== 0 && e.button !== 1) return;
+            if (e.pointerType === 'mouse' && e.button !== 0 && e.button !== 1 && e.button !== 2) return;
+            // A right-click grabs the canvas to pan it; one landing in the middle of a drawing gesture must not cancel that gesture.
+            if (e.pointerType === 'mouse' && e.button === 2 && (drawing !== null || pointers.size)) { e.preventDefault(); return; }
             pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
             try { svg.setPointerCapture(e.pointerId); } catch (err) { /* synthetic events */ }
             e.preventDefault();
             if (pointers.size >= 2) {
                 // A second finger: stop drawing, pan and pinch instead.
-                if (drawing !== null) { opts.getTool().cancel(); drawing = null; }
+                if (drawing !== null) { abortPress(); drawing = null; }
                 var c = centroid();
                 nav = { panning: true, last: c, dist: spread() };
                 return;
             }
-            if (e.button === 1 || (opts.isPanKey && opts.isPanKey())) {
+            if (e.button === 1 || (e.pointerType === 'mouse' && e.button === 2) || (opts.isPanKey && opts.isPanKey())) {
                 nav = { panning: true, last: [e.clientX, e.clientY], dist: 0 };
+                grab(true);
                 return;
             }
             drawing = e.pointerId;
@@ -683,7 +746,7 @@
             var had = pointers.delete(e.pointerId);
             try { svg.releasePointerCapture(e.pointerId); } catch (err) { /* ignore */ }
             if (nav) {
-                if (pointers.size === 0) nav = null;
+                if (pointers.size === 0) { nav = null; grab(false); }
                 else nav.last = centroid();
                 return;
             }
@@ -694,12 +757,19 @@
         }
         function cancel(e) {
             pointers.delete(e.pointerId);
-            if (drawing === e.pointerId) { drawing = null; opts.getTool().cancel(); }
-            if (nav && pointers.size === 0) nav = null;
+            if (drawing === e.pointerId) { drawing = null; abortPress(); }
+            if (nav && pointers.size === 0) { nav = null; grab(false); }
         }
+        /**
+         * A mouse wheel zooms; so does a trackpad pinch (browsers send it as ctrl + wheel). A two-finger trackpad scroll pans: it arrives as
+         * many small pixel deltas, often with a sideways part, where a wheel notch is one big step or a line-mode delta.
+         */
         function wheel(e) {
             e.preventDefault();
-            var f = Math.exp(-e.deltaY * (e.deltaMode === 1 ? 0.05 : 0.0015));
+            var dx = e.deltaX || 0, dy = e.deltaY || 0;
+            var trackpadScroll = !e.ctrlKey && e.deltaMode === 0 && (dx !== 0 || Math.abs(dy) < 50);
+            if (trackpadScroll) { opts.panBy(0 - dx, 0 - dy); return; }
+            var f = Math.exp(-e.deltaY * (e.deltaMode === 1 ? 0.05 : (e.ctrlKey ? 0.01 : 0.0015)));
             opts.zoomAt(f, e.clientX, e.clientY);
         }
         function hoverMove(e) {
@@ -717,5 +787,5 @@
         return { detach: function () { /* the page owns the svg; listeners go with it */ } };
     }
 
-    return { createHandlers: createHandlers, attach: attach, BRUSHES: BRUSHES };
+    return { createHandlers: createHandlers, attach: attach, BRUSHES: BRUSHES, layerKeyOf: layerKeyOf, blockedMap: blockedMap, editableIds: editableIds };
 });

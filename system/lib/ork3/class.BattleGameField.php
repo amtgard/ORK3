@@ -1,5 +1,7 @@
 <?php
 
+require_once __DIR__ . '/BattleGameDb.php';
+
 /**
  * BattleGameField: reusable playing-site drawings ("field bases"), their versions, site rules, sharing,
  * clone, transfer and moderation (phase 5, spec 7.1, 7.3, 11.1).
@@ -18,6 +20,8 @@
  */
 class BattleGameField
 {
+    use BattleGameDb;   // fetchAll, fetchRow, exec, execAll, abort, lastInsertId, ok, fail, denied, esc (review domain-engineer-06)
+
     private $db;
     private ?BattleGame $game = null;
     /** @var array<int, array> */
@@ -96,7 +100,7 @@ class BattleGameField
     {
         $L = BattleGameCatalog::LIMITS;
         $errors = [];
-        $str = static fn($v) => is_string($v) ? $v : '';
+        $str = static fn ($v) => is_string($v) ? $v : '';
         $name = self::cleanLine($str($meta['name'] ?? ''));
         if ($name === '') {
             $errors['name'] = 'Give the field a name.';
@@ -257,6 +261,22 @@ class BattleGameField
         return false;
     }
 
+    /** Shared means above private OR reachable by a link: both put the texts in front of other people. */
+    private function isShared(array $row): bool
+    {
+        return (string) $row['visibility'] !== 'private' || ($row['share_slug'] ?? null) !== null;
+    }
+
+    /** JSON for a document column, or null when it cannot be encoded (bad UTF-8, INF or NAN). */
+    private function encodeDoc(array $doc): ?string
+    {
+        try {
+            return json_encode($doc, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
+        } catch (\JsonException $e) {
+            return null;
+        }
+    }
+
     /**
      * Parks the viewer holds directly, plus every park of a kingdom they hold (principalities included).
      * Retired parks count for managing what they already own (review n6); `$activeOnly` drops them, for the
@@ -273,12 +293,22 @@ class BattleGameField
             return $this->ownersCache[$uid][$cacheKey];
         }
         $ids = [];
-        foreach ((array) ($viewer['officer_park_ids'] ?? []) as $p) {
-            if ((int) $p > 0) {
-                $ids[(int) $p] = true;
+        if (isset($viewer['manage_park_ids']) && is_array($viewer['manage_park_ids'])) {
+            // BattleGame::viewer() already worked out held parks plus every park of a held kingdom.
+            foreach ($viewer['manage_park_ids'] as $p) {
+                if ((int) $p > 0) {
+                    $ids[(int) $p] = true;
+                }
             }
+            $kingdoms = [];
+        } else {
+            foreach ((array) ($viewer['officer_park_ids'] ?? []) as $p) {
+                if ((int) $p > 0) {
+                    $ids[(int) $p] = true;
+                }
+            }
+            $kingdoms = array_values(array_filter(array_map('intval', (array) ($viewer['officer_kingdom_ids'] ?? [])), static fn ($k) => $k > 0));
         }
-        $kingdoms = array_values(array_filter(array_map('intval', (array) ($viewer['officer_kingdom_ids'] ?? [])), static fn($k) => $k > 0));
         if ($kingdoms) {
             foreach ($this->fetchAll('SELECT park_id FROM ' . DB_PREFIX . 'park WHERE kingdom_id IN (' . implode(',', $kingdoms) . ')') as $r) {
                 $ids[(int) $r['park_id']] = true;
@@ -314,11 +344,12 @@ class BattleGameField
         $out = [['type' => 'player', 'id' => $uid, 'label' => 'Me']];
         $parkIds = $this->officerParkIds($viewer, true);
         if ($parkIds) {
-            foreach ($this->fetchAll('SELECT park_id, name FROM ' . DB_PREFIX . 'park WHERE park_id IN (' . implode(',', $parkIds) . ') ORDER BY name') as $r) {
-                $out[] = ['type' => 'park', 'id' => (int) $r['park_id'], 'label' => (string) $r['name']];
+            foreach ($this->fetchAll('SELECT p.park_id, p.name, p.kingdom_id, k.name AS kingdom_name FROM ' . DB_PREFIX . 'park p LEFT JOIN ' . DB_PREFIX . 'kingdom k ON k.kingdom_id = p.kingdom_id WHERE p.park_id IN (' . implode(',', $parkIds) . ') ORDER BY p.name') as $r) {
+                // kingdom_id and kingdom say which kingdom a park belongs to, so a picker can group a kingdom officer's parks under it.
+                $out[] = ['type' => 'park', 'id' => (int) $r['park_id'], 'label' => (string) $r['name'], 'kingdom_id' => (int) $r['kingdom_id'], 'kingdom' => (string) ($r['kingdom_name'] ?? '')];
             }
         }
-        $kids = array_values(array_filter(array_map('intval', $viewer['officer_kingdom_ids']), static fn($k) => $k > 0));
+        $kids = array_values(array_filter(array_map('intval', $viewer['officer_kingdom_ids']), static fn ($k) => $k > 0));
         if ($kids) {
             foreach ($this->fetchAll('SELECT kingdom_id, name FROM ' . DB_PREFIX . 'kingdom WHERE kingdom_id IN (' . implode(',', $kids) . ') ORDER BY name') as $r) {
                 $out[] = ['type' => 'kingdom', 'id' => (int) $r['kingdom_id'], 'label' => (string) $r['name']];
@@ -360,7 +391,7 @@ class BattleGameField
             if ($parks = $this->officerParkIds($viewer)) {
                 $parts[] = '(' . $alias . '.owner_type = \'park\' AND ' . $alias . '.owner_id IN (' . implode(',', array_map('intval', $parks)) . '))';
             }
-            if ($kingdoms = array_values(array_filter(array_map('intval', (array) $viewer['officer_kingdom_ids']), static fn($k) => $k > 0))) {
+            if ($kingdoms = array_values(array_filter(array_map('intval', (array) $viewer['officer_kingdom_ids']), static fn ($k) => $k > 0))) {
                 $parts[] = '(' . $alias . '.owner_type = \'kingdom\' AND ' . $alias . '.owner_id IN (' . implode(',', $kingdoms) . '))';
             }
             $ownerSql = '(' . implode(' OR ', $parts) . ')';
@@ -376,7 +407,7 @@ class BattleGameField
     protected function pinnedVersions(int $fieldId): array
     {
         return array_map(
-            static fn($r) => (int) $r['base_version'],
+            static fn ($r) => (int) $r['base_version'],
             $this->fetchAll('SELECT DISTINCT base_version FROM ' . DB_PREFIX . 'battlegame_layout WHERE base_field_id = ' . (int) $fieldId . ' LOCK IN SHARE MODE')
         );
     }
@@ -441,6 +472,8 @@ class BattleGameField
         if ($row === null) {
             return $this->notFound();
         }
+        // An admin reading a removed or deleted field (private ones included) is on the record (review gatekeeper-10).
+        $this->game()->recordAdminRead('field', (int) $id, $row, $viewer, $manages);
         $canManage = $manages && !$viewer['read_only'] && $row['status'] === 'active';
         $current = (int) $row['current_version'];
         $want = $version ?? $current;
@@ -480,6 +513,7 @@ class BattleGameField
                 'park_id' => (int) $row['park_id'], 'park_name' => $parkName,
             ],
             'owner'           => ['type' => (string) $row['owner_type'], 'id' => (int) $row['owner_id'], 'label' => $this->ownerLabel($row)],
+            'created_by_me'   => (int) $row['created_by'] === (int) $viewer['uid'],
             'visibility'      => (string) $row['visibility'],
             'scope_label'     => $this->game()->scopeLabel($row),
             'status'          => (string) $row['status'],
@@ -502,6 +536,7 @@ class BattleGameField
             'can_moderate'    => false,
             'can_remove'      => !empty($viewer['is_admin']) && $active,
             'can_restore'     => !empty($viewer['is_admin']) && $row['status'] === 'removed',
+            'can_link_off'    => $this->game()->linkOffReach($row, $viewer),
             'pinned_by'       => (int) ($this->fetchRow('SELECT COUNT(*) AS n FROM ' . DB_PREFIX . 'battlegame_layout WHERE base_field_id = ' . (int) $id)['n'] ?? 0),
             'parent'          => $parent,
             'via_slug'        => $slug !== null && $slug !== '' && $row['share_slug'] !== null && hash_equals((string) $row['share_slug'], $slug),
@@ -549,7 +584,7 @@ class BattleGameField
                 $kid = (int) ($filters['scope_kingdom_id'] ?? 0);
                 $ks  = $kid > 0
                     ? array_merge([$kid], $this->game()->principalitiesOf($kid))
-                    : array_values(array_filter(array_map('intval', $viewer['kingdom_match_ids'] ?? []), static fn($i) => $i > 0));
+                    : array_values(array_filter(array_map('intval', $viewer['kingdom_match_ids'] ?? []), static fn ($i) => $i > 0));
                 $w[] = $ks ? 'f.scope_kingdom_id IN (' . implode(',', $ks) . ') AND f.visibility <> \'private\'' : '0 = 1';
                 break;
             case 'public':
@@ -606,7 +641,7 @@ class BattleGameField
         if ($parks = $this->officerParkIds($viewer)) {
             $parts[] = '(' . $alias . '.owner_type = \'park\' AND ' . $alias . '.owner_id IN (' . implode(',', array_map('intval', $parks)) . '))';
         }
-        if ($kingdoms = array_values(array_filter(array_map('intval', (array) $viewer['officer_kingdom_ids']), static fn($k) => $k > 0))) {
+        if ($kingdoms = array_values(array_filter(array_map('intval', (array) $viewer['officer_kingdom_ids']), static fn ($k) => $k > 0))) {
             $parts[] = '(' . $alias . '.owner_type = \'kingdom\' AND ' . $alias . '.owner_id IN (' . implode(',', $kingdoms) . '))';
         }
         return '(' . implode(' OR ', $parts) . ')';
@@ -633,7 +668,7 @@ class BattleGameField
     /** @param list<array{code: string, path: string}> $errors */
     private function docRefusal(array $errors): array
     {
-        $list = array_map(static fn($e) => trim($e['code'] . ' ' . $e['path']), $errors);
+        $list = array_map(static fn ($e) => trim($e['code'] . ' ' . $e['path']), $errors);
         return $this->fail('This drawing has a problem: ' . ($list[0] ?? 'invalid') . '.') + ['Errors' => $list];
     }
 
@@ -642,12 +677,39 @@ class BattleGameField
         $L = BattleGameCatalog::LIMITS;
         $n = (int) ($this->fetchRow('SELECT COUNT(*) AS n FROM ' . DB_PREFIX . 'battlegame_field WHERE owner_type = \'' . $this->esc($ownerType) . '\' AND owner_id = ' . (int) $ownerId . ' AND status = \'active\'')['n'] ?? 0);
         $cap = $ownerType === 'player' ? (int) $L['fields_per_player'] : (int) $L['fields_per_org'];
+        $perDay = (int) ($L['fields_per_day'] ?? 20);
+        $today = (int) ($this->fetchRow('SELECT COUNT(*) AS n FROM ' . DB_PREFIX . 'battlegame_field WHERE created_by = ' . (int) $uid . ' AND created_at > \'' . date('Y-m-d H:i:s', time() - 86400) . '\'')['n'] ?? 0);
+        if ($today >= $perDay) {
+            return $this->fail('You have made ' . $perDay . ' fields in the last day. Try again tomorrow.');
+        }
         if ($n >= $cap) {
             return $this->fail($ownerType === 'player'
                 ? 'You have ' . $cap . ' fields already. Delete one to make room.'
                 : 'That ' . $ownerType . ' has ' . $cap . ' fields already. Delete one to make room.');
         }
         return null;
+    }
+
+    /**
+     * Inside the write transaction: lock the author's row (it serialises the daily cap) and, for a park or kingdom owner, that
+     * row too (it serialises the owner cap), then count again, so two requests at cap minus one cannot both pass. Always lock in
+     * this order (author, then org), as BattleGame::lockedLimitRefusal does. Returns a refusal envelope, or null when there is room.
+     */
+    private function lockedCreateLimitRefusal(int $uid, string $ownerType, int $ownerId): ?array
+    {
+        $p     = DB_PREFIX;
+        $locks = ['SELECT mundane_id AS id FROM ' . $p . 'mundane WHERE mundane_id = ' . (int) $uid . ' FOR UPDATE'];
+        if ($ownerType === 'park') {
+            $locks[] = 'SELECT park_id AS id FROM ' . $p . 'park WHERE park_id = ' . (int) $ownerId . ' FOR UPDATE';
+        } elseif ($ownerType === 'kingdom') {
+            $locks[] = 'SELECT kingdom_id AS id FROM ' . $p . 'kingdom WHERE kingdom_id = ' . (int) $ownerId . ' FOR UPDATE';
+        }
+        foreach ($locks as $sql) {
+            if ($this->fetchRow($sql) === null) {
+                return $this->fail('Could not save the field.');
+            }
+        }
+        return $this->createLimitRefusal($uid, $ownerType, $ownerId);
     }
 
     /**
@@ -690,6 +752,10 @@ class BattleGameField
         if (!$this->exec('START TRANSACTION')) {
             return $this->fail('Could not save the field.');
         }
+        // Lock the author row, then the owner's org row, and run the caps again (review gatekeeper-15, domain-engineer-13).
+        if (($refusal = $this->lockedCreateLimitRefusal($uid, $ownerType, $ownerId)) !== null) {
+            return $this->abortWith($refusal);
+        }
         $now = self::nowSql();
         if (!$this->exec(
             'INSERT INTO ' . DB_PREFIX . 'battlegame_field (owner_type, owner_id, created_by, name, park_id, address, notes, surface, environment,
@@ -708,14 +774,18 @@ class BattleGameField
             || !$this->exec('COMMIT')) {
             return $this->abort('Could not save the field.');
         }
-        return $this->ok(['Id' => $id, 'Warnings' => array_map(static fn($e) => trim($e['code'] . ' ' . $e['path']), $warnings)]);
+        return $this->ok(['Id' => $id, 'Warnings' => array_map(static fn ($e) => trim($e['code'] . ' ' . $e['path']), $warnings)]);
     }
 
     private function insertVersion(int $fieldId, int $version, array $clean, string $note, int $uid): bool
     {
+        $json = $this->encodeDoc($clean);
+        if ($json === null) {
+            return false;
+        }
         return $this->exec(
             'INSERT INTO ' . DB_PREFIX . 'battlegame_field_version (field_id, version, doc, doc_schema, change_note, created_by, created_at)
-             VALUES (' . (int) $fieldId . ', ' . (int) $version . ', \'' . $this->esc(json_encode($clean, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)) . '\', 1, \''
+             VALUES (' . (int) $fieldId . ', ' . (int) $version . ', \'' . $this->esc($json) . '\', 1, \''
             . $this->esc(mb_substr($note, 0, (int) BattleGameCatalog::LIMITS['field_change_note'])) . '\', ' . (int) $uid . ', ' . self::nowSql() . ')'
         );
     }
@@ -784,10 +854,17 @@ class BattleGameField
         $this->fetchRow('SELECT version FROM ' . DB_PREFIX . 'battlegame_field_version WHERE field_id = ' . (int) $id . ' AND version = ' . $current . ' FOR UPDATE');
         $created = in_array($current, array_map('intval', $this->pinnedVersions($id)), true);
         $version = $created ? $current + 1 : $current;
-        if ($locked['visibility'] !== 'private' && ($bad = $this->profanityRefusal($row, $clean)) !== null) {
+        if ($this->isShared($locked) && ($bad = $this->profanityRefusal($row, $clean)) !== null) {
             return $this->abortWith($bad);
         }
-        $json = $this->esc(json_encode($clean, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+        $encoded = $this->encodeDoc($clean);
+        if ($encoded === null) {
+            return $this->abort('Could not save the field.');
+        }
+        $json = $this->esc($encoded);
+        if ($created && $this->versionCount($id) >= (int) (BattleGameCatalog::LIMITS['field_versions_max'] ?? 200)) {
+            return $this->abortWith($this->fail('This field has too many versions; clone it to start fresh.'));
+        }
         $ok = $created
             ? $this->insertVersion($id, $version, $clean, $note, $uid)
             : $this->exec('UPDATE ' . DB_PREFIX . 'battlegame_field_version SET doc = \'' . $json . '\', change_note = \'' . $this->esc($note) . '\', created_by = ' . (int) $uid
@@ -800,8 +877,13 @@ class BattleGameField
         }
         return $this->ok([
             'Version' => $version, 'Rev' => $rev + 1, 'Created' => $created,
-            'Warnings' => array_map(static fn($e) => trim($e['code'] . ' ' . $e['path']), $warnings),
+            'Warnings' => array_map(static fn ($e) => trim($e['code'] . ' ' . $e['path']), $warnings),
         ]);
+    }
+
+    private function versionCount(int $fieldId): int
+    {
+        return (int) ($this->fetchRow('SELECT COUNT(*) AS n FROM ' . DB_PREFIX . 'battlegame_field_version WHERE field_id = ' . (int) $fieldId)['n'] ?? 0);
     }
 
     /** ROLLBACK and return an envelope. */
@@ -845,7 +927,7 @@ class BattleGameField
         if ($errors) {
             return $this->fail('Please fix the highlighted fields.') + ['Errors' => $errors];
         }
-        if ($row['visibility'] !== 'private') {
+        if ($this->isShared($row)) {
             $pf = new ProfanityFilter();
             foreach (['name' => $m['name'], 'address' => $m['address'], 'notes' => $m['notes']] as $k => $t) {
                 if ($t !== '' && $pf->containsProfanity($t)) {
@@ -888,7 +970,7 @@ class BattleGameField
         if ($errors) {
             return $this->fail('Please fix the highlighted fields.') + ['Errors' => $errors];
         }
-        if ($row['visibility'] !== 'private' && ($bad = $this->firstProfane($this->ruleTexts($clean))) !== null) {
+        if ($this->isShared($row) && ($bad = $this->firstProfane($this->ruleTexts($clean))) !== null) {
             return $bad;
         }
         if (!$this->exec('START TRANSACTION')) {
@@ -1028,9 +1110,9 @@ class BattleGameField
         if (!$this->exec('START TRANSACTION')) {
             return $this->fail('Could not change who can see this field.');
         }
-        $locked = $this->fetchRow('SELECT status, hold_by FROM ' . DB_PREFIX . 'battlegame_field WHERE field_id = ' . (int) $id . ' FOR UPDATE');
-        if ($locked === null || $locked['status'] !== 'active') {
-            return $this->abortWith($this->notFound());
+        [$locked, $refusal] = $this->lockManaged($id, $uid);
+        if ($refusal !== null) {
+            return $refusal;
         }
         if ($raising && $locked['hold_by'] !== null) {
             return $this->abortWith($this->denied(self::HOLD_MESSAGE));
@@ -1100,9 +1182,9 @@ class BattleGameField
         if (!$this->exec('START TRANSACTION')) {
             return $this->fail('Could not change the share link.');
         }
-        $locked = $this->fetchRow('SELECT status, hold_by FROM ' . DB_PREFIX . 'battlegame_field WHERE field_id = ' . (int) $id . ' FOR UPDATE');
-        if ($locked === null || $locked['status'] !== 'active') {
-            return $this->abortWith($this->notFound());
+        [$locked, $refusal] = $this->lockManaged($id, $uid);
+        if ($refusal !== null) {
+            return $refusal;
         }
         if ($mode !== 'off' && $locked['hold_by'] !== null) {
             return $this->abortWith($this->denied(self::HOLD_MESSAGE));
@@ -1165,6 +1247,9 @@ class BattleGameField
         if (!$this->exec('START TRANSACTION')) {
             return $this->fail('Could not clone the field.');
         }
+        if (($refusal = $this->lockedCreateLimitRefusal($uid, $ownerType, $ownerId)) !== null) {
+            return $this->abortWith($refusal);
+        }
         $locked = $this->fetchRow('SELECT * FROM ' . DB_PREFIX . 'battlegame_field WHERE field_id = ' . (int) $id . ' FOR UPDATE');
         if ($locked === null || $locked['status'] !== 'active' || !(self::canViewField($locked, $viewer, $this->administers($viewer, $locked)) || BattleGame::mayReadHeld($locked, $viewer))) {
             return $this->abortWith($this->notFound());
@@ -1202,7 +1287,9 @@ class BattleGameField
     }
 
     /**
-     * Move a player's field to a park or kingdom they officer. Only the field's own player-owner; the
+     * Move a field between the owners the caller holds: Personal, a park they officer or a kingdom they officer (a kingdom
+     * officer reaches the kingdom's parks). Only someone who manages the field as it stands may move it, so an officer who
+     * stops being one can no longer edit or move an org field. Back to Personal is only for the player who made it. The
      * scope is re-snapshotted for the new owner when the field is shared.
      */
     public function transfer(int $id, int $uid, string $ownerType, int $ownerId): array
@@ -1214,11 +1301,21 @@ class BattleGameField
         if ($refused !== null) {
             return $refused;
         }
-        if ($row['owner_type'] !== 'player' || (int) $row['owner_id'] !== $uid) {
-            return $this->denied('Only a player can move their own field to a park or kingdom.');
+        if (!in_array($ownerType, ['player', 'park', 'kingdom'], true)) {
+            return $this->denied("You can't move fields to that owner.");
         }
-        if (!in_array($ownerType, ['park', 'kingdom'], true) || !$this->ownerAllowed($uid, $ownerType, $ownerId)) {
+        if ($ownerType === 'player') {
+            if ($ownerId !== $uid) {
+                return $this->denied('A field can only be moved to yourself.');
+            }
+            if ((int) $row['created_by'] !== $uid && !($row['owner_type'] === 'player' && (int) $row['owner_id'] === $uid)) {
+                return $this->denied('Only the player who made a field can take it back as personal.');
+            }
+        } elseif (!$this->ownerAllowed($uid, $ownerType, $ownerId)) {
             return $this->denied("You can't move fields to that " . ($ownerType === 'kingdom' ? 'kingdom' : 'park') . '.');
+        }
+        if ((string) $row['owner_type'] === $ownerType && (int) $row['owner_id'] === $ownerId) {
+            return $this->ok();
         }
         if (($refusal = $this->createLimitRefusal($uid, $ownerType, $ownerId)) !== null) {
             return $refusal;
@@ -1226,22 +1323,38 @@ class BattleGameField
         if (!$this->exec('START TRANSACTION')) {
             return $this->fail('Could not move the field.');
         }
+        if (($refusal = $this->lockedCreateLimitRefusal($uid, $ownerType, $ownerId)) !== null) {
+            return $this->abortWith($refusal);
+        }
         $locked = $this->fetchRow('SELECT * FROM ' . DB_PREFIX . 'battlegame_field WHERE field_id = ' . (int) $id . ' FOR UPDATE');
-        if ($locked === null || $locked['status'] !== 'active' || $locked['owner_type'] !== 'player' || (int) $locked['owner_id'] !== $uid) {
+        if ($locked === null || $locked['status'] !== 'active'
+            || $locked['owner_type'] !== $row['owner_type'] || (int) $locked['owner_id'] !== (int) $row['owner_id']
+            || !$this->administers($this->game()->viewer($uid), $locked)) {
             return $this->abortWith($this->notFound());
         }
         $set = ['owner_type = \'' . $ownerType . '\'', 'owner_id = ' . (int) $ownerId];
         if ($locked['visibility'] !== 'private') {
-            $kingdomId = $ownerType === 'kingdom' ? $ownerId : (int) ($this->fetchRow('SELECT kingdom_id FROM ' . DB_PREFIX . 'park WHERE park_id = ' . (int) $ownerId)['kingdom_id'] ?? 0);
-            [$sp, $sk] = self::scopeFor($ownerType, $ownerId, $ownerType === 'park' ? $ownerId : 0, $kingdomId, (string) $locked['visibility']);
-            if ($ownerType === 'kingdom' && $locked['visibility'] === 'park') {
-                $set[] = 'visibility = \'kingdom\'';
+            $visibility = (string) $locked['visibility'];
+            if ($ownerType === 'player') {
+                [$homePark, $homeKingdom] = $this->homeOf($uid);
+                $kingdomId = $homeKingdom;
+                if (($visibility === 'park' && $homePark <= 0) || ($visibility === 'kingdom' && $homeKingdom <= 0)) {
+                    $visibility = 'private';
+                    $set[] = 'visibility = \'private\'';
+                }
+                [$sp, $sk] = self::scopeFor('player', $uid, $homePark, $kingdomId, $visibility);
+            } else {
+                $kingdomId = $ownerType === 'kingdom' ? $ownerId : (int) ($this->fetchRow('SELECT kingdom_id FROM ' . DB_PREFIX . 'park WHERE park_id = ' . (int) $ownerId)['kingdom_id'] ?? 0);
+                [$sp, $sk] = self::scopeFor($ownerType, $ownerId, $ownerType === 'park' ? $ownerId : 0, $kingdomId, $visibility);
+                if ($ownerType === 'kingdom' && $visibility === 'park') {
+                    $set[] = 'visibility = \'kingdom\'';
+                }
             }
             $set[] = 'scope_park_id = ' . (int) $sp;
             $set[] = 'scope_kingdom_id = ' . (int) $sk;
         }
         if (!$this->exec('UPDATE ' . DB_PREFIX . 'battlegame_field SET ' . implode(', ', $set) . ' WHERE field_id = ' . (int) $id)
-            || !$this->logActivity($id, $uid, 'transfer', 'player -> ' . $ownerType . ' #' . (int) $ownerId)
+            || !$this->logActivity($id, $uid, 'transfer', $row['owner_type'] . ' -> ' . $ownerType . ' #' . (int) $ownerId)
             || !$this->exec('COMMIT')) {
             return $this->abort('Could not move the field.');
         }
@@ -1281,6 +1394,53 @@ class BattleGameField
             return ['Status' => 1, 'Error' => 'Please fix the highlighted fields.', 'Errors' => ['reason' => 'Say why, for the owner (up to ' . $cap . ' characters).']];
         }
         return null;
+    }
+
+    /**
+     * Switch off the share link of a field someone else keeps (review gatekeeper-07): an officer of its keeper or an ORK admin
+     * (BattleGame::linkOffReach), with a reason the keeper reads in the history. Nothing else changes and no hold is placed.
+     *
+     * @return array Status, Slug (null) | Errors['reason'] | 3 not allowed
+     */
+    public function linkOff(int $id, int $uid, string $reason): array
+    {
+        if (!BattleGame::enabled()) {
+            return $this->fail('Not available.');
+        }
+        $viewer = $this->game()->viewer($uid);
+        $row = $this->getRow($id);
+        if ($uid <= 0 || $row === null || $row['status'] !== 'active') {
+            return $this->notFound();
+        }
+        if (!$this->game()->linkOffReach($row, $viewer)) {
+            if (!self::canViewField($row, $viewer, $this->administers($viewer, $row))) {
+                return $this->notFound();
+            }
+            return $row['share_slug'] === null ? $this->ok(['Slug' => null]) : $this->denied("You can't turn off this field's link.");
+        }
+        $reason = self::cleanLine($reason);
+        if (($bad = $this->reasonProblem($reason)) !== null) {
+            return $bad;
+        }
+        if (!$this->exec('START TRANSACTION')) {
+            return $this->fail('Could not turn off the link.');
+        }
+        $locked = $this->fetchRow('SELECT * FROM ' . DB_PREFIX . 'battlegame_field WHERE field_id = ' . (int) $id . ' FOR UPDATE');
+        if ($locked === null || $locked['status'] !== 'active') {
+            return $this->abortWith($this->notFound());
+        }
+        if ($locked['share_slug'] === null) {
+            return $this->abortWith($this->ok(['Slug' => null]));
+        }
+        if (!$this->game()->linkOffReach($locked, $viewer)) {
+            return $this->abortWith($this->denied("You can't turn off this field's link."));
+        }
+        if (!$this->exec('UPDATE ' . DB_PREFIX . 'battlegame_field SET share_slug = NULL WHERE field_id = ' . (int) $id)
+            || !$this->logActivity($id, $uid, 'mod_link_off', $reason)
+            || !$this->exec('COMMIT')) {
+            return $this->abort('Could not turn off the link.');
+        }
+        return $this->ok(['Slug' => null]);
     }
 
     /** Take a shared field back to private and hold it there (officers of its scope, and admins for public ones). */
@@ -1494,87 +1654,5 @@ class BattleGameField
     private static function nowSql(): string
     {
         return '\'' . date('Y-m-d H:i:s') . '\'';
-    }
-
-    /** @return list<array<string, mixed>> */
-    private function fetchAll(string $sql): array
-    {
-        $this->db->Clear();
-        $rs  = $this->db->DataSet($sql);
-        $out = [];
-        if ($rs) {
-            while ($rs->Next()) {
-                $out[] = $rs->CurrentFieldSet();
-            }
-        }
-        return $out;
-    }
-
-    /** @return array<string, mixed>|null */
-    private function fetchRow(string $sql): ?array
-    {
-        $this->db->Clear();
-        $rs = $this->db->DataSet($sql);
-        if ($rs && $rs->Next()) {
-            return $rs->CurrentFieldSet();
-        }
-        return null;
-    }
-
-    private function exec(string $sql): bool
-    {
-        $this->db->Clear();
-        if (method_exists($this->db, 'BeginTrans')) {
-            switch ($sql) {
-                case 'START TRANSACTION':
-                    if ($this->db->BeginTrans() && $this->db->InTrans()) {
-                        return true;
-                    }
-                    $this->db->RollbackTrans();
-                    return false;
-                case 'COMMIT':
-                    return (bool) $this->db->CommitTrans();
-                case 'ROLLBACK':
-                    return $this->db->RollbackTrans() || !$this->db->InTrans() || (bool) $this->db->ExecuteChecked('ROLLBACK');
-            }
-        }
-        if (method_exists($this->db, 'ExecuteChecked')) {
-            return (bool) $this->db->ExecuteChecked($sql);
-        }
-        $this->db->Execute($sql);
-        return true;
-    }
-
-    private function abort(string $error): array
-    {
-        $this->exec('ROLLBACK');
-        return $this->fail($error);
-    }
-
-    private function lastInsertId(): int
-    {
-        $r = $this->fetchRow('SELECT LAST_INSERT_ID() AS new_id');
-        return $r === null ? 0 : (int) $r['new_id'];
-    }
-
-    /** @param array<string, mixed> $payload */
-    private function ok(array $payload = []): array
-    {
-        return ['Status' => 0, 'Error' => ''] + $payload;
-    }
-
-    private function fail(string $error): array
-    {
-        return ['Status' => 1, 'Error' => $error];
-    }
-
-    private function denied(string $error): array
-    {
-        return ['Status' => 3, 'Error' => $error];
-    }
-
-    private function esc($v)
-    {
-        return str_replace(["'", '\\'], ["''", '\\\\'], (string) $v);
     }
 }

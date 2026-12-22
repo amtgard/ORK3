@@ -931,6 +931,258 @@
     "has_water": true
    },
    "expect": []
+  },
+  {
+   "name": "no_thrown names thrown weapons for projectiles",
+   "game": {
+    "projectiles": "required",
+    "spell_balls": "none",
+    "siege": "none",
+    "anchored_props": 0,
+    "running_heavy": 0,
+    "intensity": 2,
+    "total_min": 10,
+    "total_max": 30,
+    "field_w_ft": null,
+    "field_h_ft": null,
+    "battle_category": "field_battle",
+    "props": []
+   },
+   "rules": [
+    {
+     "rule": "no_thrown",
+     "value_int": null,
+     "value_text": null,
+     "note": ""
+    }
+   ],
+   "site": {
+    "name": null,
+    "playable_box": null,
+    "has_water": false
+   },
+   "expect": [
+    {
+     "rule": "no_thrown",
+     "level": "fits"
+    },
+    {
+     "rule": "no_thrown",
+     "level": "conflict"
+    }
+   ],
+   "messages": [
+    "No thrown spell balls needed. Fits this site's rule.",
+    "This game needs thrown weapons. This site does not allow thrown items."
+   ]
+  },
+  {
+   "name": "no_projectiles still says archery",
+   "game": {
+    "projectiles": "required",
+    "spell_balls": "none",
+    "siege": "none",
+    "anchored_props": 0,
+    "running_heavy": 0,
+    "intensity": 2,
+    "total_min": 10,
+    "total_max": 30,
+    "field_w_ft": null,
+    "field_h_ft": null,
+    "battle_category": "field_battle",
+    "props": []
+   },
+   "rules": [
+    {
+     "rule": "no_projectiles",
+     "value_int": null,
+     "value_text": null,
+     "note": ""
+    }
+   ],
+   "site": {
+    "name": null,
+    "playable_box": null,
+    "has_water": false
+   },
+   "expect": [
+    {
+     "rule": "no_projectiles",
+     "level": "conflict"
+    }
+   ],
+   "messages": [
+    "This game needs archery. This site does not allow projectiles."
+   ]
+  },
+  {
+   "name": "no_thrown optional projectiles are thrown weapons",
+   "game": {
+    "projectiles": "allowed",
+    "spell_balls": "none",
+    "siege": "none",
+    "anchored_props": 0,
+    "running_heavy": 0,
+    "intensity": 2,
+    "total_min": 10,
+    "total_max": 30,
+    "field_w_ft": null,
+    "field_h_ft": null,
+    "battle_category": "field_battle",
+    "props": []
+   },
+   "rules": [
+    {
+     "rule": "no_thrown",
+     "value_int": null,
+     "value_text": null,
+     "note": ""
+    }
+   ],
+   "site": {
+    "name": null,
+    "playable_box": null,
+    "has_water": false
+   },
+   "expect": [
+    {
+     "rule": "no_thrown",
+     "level": "fits"
+    },
+    {
+     "rule": "no_thrown",
+     "level": "adjust"
+    }
+   ],
+   "messages": [
+    "No thrown spell balls needed. Fits this site's rule.",
+    "Thrown weapons is optional in this game and not allowed here. This map will be marked 'no thrown weapons at this site'."
+   ]
+  },
+  {
+   "name": "pavement surface is an implicit hard surface",
+   "game": {
+    "projectiles": "none",
+    "spell_balls": "none",
+    "siege": "none",
+    "anchored_props": 0,
+    "running_heavy": 1,
+    "intensity": 2,
+    "total_min": 10,
+    "total_max": 30,
+    "field_w_ft": null,
+    "field_h_ft": null,
+    "battle_category": "field_battle",
+    "props": []
+   },
+   "rules": [],
+   "site": {
+    "name": null,
+    "playable_box": null,
+    "has_water": false,
+    "surface": "pavement"
+   },
+   "expect": [
+    {
+     "rule": "hard_surface",
+     "level": "warn"
+    }
+   ],
+   "messages": [
+    "This game has heavy running or high intensity. This site has a hard surface."
+   ]
+  },
+  {
+   "name": "indoor floor and gravel count too",
+   "game": {
+    "projectiles": "none",
+    "spell_balls": "none",
+    "siege": "none",
+    "anchored_props": 0,
+    "running_heavy": 0,
+    "intensity": 5,
+    "total_min": 10,
+    "total_max": 30,
+    "field_w_ft": null,
+    "field_h_ft": null,
+    "battle_category": "field_battle",
+    "props": []
+   },
+   "rules": [],
+   "site": {
+    "name": null,
+    "playable_box": null,
+    "has_water": false,
+    "surface": "gravel"
+   },
+   "expect": [
+    {
+     "rule": "hard_surface",
+     "level": "warn"
+    }
+   ]
+  },
+  {
+   "name": "grass is not a hard surface",
+   "game": {
+    "projectiles": "none",
+    "spell_balls": "none",
+    "siege": "none",
+    "anchored_props": 0,
+    "running_heavy": 1,
+    "intensity": 2,
+    "total_min": 10,
+    "total_max": 30,
+    "field_w_ft": null,
+    "field_h_ft": null,
+    "battle_category": "field_battle",
+    "props": []
+   },
+   "rules": [],
+   "site": {
+    "name": null,
+    "playable_box": null,
+    "has_water": false,
+    "surface": "grass"
+   },
+   "expect": []
+  },
+  {
+   "name": "hard surface rule and pavement warn once",
+   "game": {
+    "projectiles": "none",
+    "spell_balls": "none",
+    "siege": "none",
+    "anchored_props": 0,
+    "running_heavy": 1,
+    "intensity": 2,
+    "total_min": 10,
+    "total_max": 30,
+    "field_w_ft": null,
+    "field_h_ft": null,
+    "battle_category": "field_battle",
+    "props": []
+   },
+   "rules": [
+    {
+     "rule": "hard_surface",
+     "value_int": null,
+     "value_text": null,
+     "note": ""
+    }
+   ],
+   "site": {
+    "name": null,
+    "playable_box": null,
+    "has_water": false,
+    "surface": "pavement"
+   },
+   "expect": [
+    {
+     "rule": "hard_surface",
+     "level": "warn"
+    }
+   ]
   }
  ],
  "ack_cases": [

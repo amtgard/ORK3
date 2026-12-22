@@ -1,0 +1,113 @@
+{
+  "name": "A no-go strip between the playable ground and the road: no traffic warning",
+  "kind": "field",
+  "doc": {
+    "schema": 1,
+    "kind": "field",
+    "cell_ft": 5,
+    "grid": {
+      "w": 20,
+      "h": 14
+    },
+    "north": 0,
+    "playable": [
+      [
+        2,
+        2,
+        17
+      ],
+      [
+        3,
+        2,
+        17
+      ],
+      [
+        4,
+        2,
+        17
+      ],
+      [
+        5,
+        2,
+        17
+      ],
+      [
+        6,
+        2,
+        17
+      ],
+      [
+        7,
+        2,
+        17
+      ],
+      [
+        8,
+        2,
+        17
+      ],
+      [
+        9,
+        2,
+        17
+      ]
+    ],
+    "nogo": [
+      {
+        "id": "n1",
+        "name": "Road verge",
+        "note": "Stay off the road.",
+        "runs": [
+          [
+            10,
+            2,
+            17
+          ],
+          [
+            11,
+            2,
+            17
+          ]
+        ]
+      }
+    ],
+    "layers": [
+      {
+        "id": "terrain",
+        "elements": []
+      },
+      {
+        "id": "features",
+        "elements": [
+          {
+            "id": "e1",
+            "type": "road",
+            "name": "Mill Road",
+            "shape": {
+              "kind": "line",
+              "points": [
+                [
+                  0,
+                  12
+                ],
+                [
+                  20,
+                  12
+                ]
+              ]
+            }
+          }
+        ]
+      }
+    ],
+    "labels": []
+  },
+  "expect": {
+    "errors": [],
+    "warnings": [],
+    "summary": {
+      "playable_cells": 128,
+      "nogo_cells": 32
+    }
+  }
+}

@@ -1,0 +1,107 @@
+{
+  "name": "A start two cells from the parking lot no-go, a respawn next to a hazard",
+  "kind": "layout",
+  "expect": {
+    "errors": [],
+    "warnings": [
+      "spawn_near_nogo layers[2].elements[0]",
+      "spawn_near_nogo layers[2].elements[1]"
+    ]
+  },
+  "refs": {
+    "team": [
+      1,
+      2
+    ],
+    "objective": [
+      10,
+      11
+    ],
+    "zone": [
+      5
+    ]
+  },
+  "base": "field-warn-ground-base",
+  "game": {
+    "teams": [
+      {
+        "id": 1
+      },
+      {
+        "id": 2
+      }
+    ],
+    "objective_ids": [],
+    "players_max": null
+  },
+  "doc": {
+    "schema": 1,
+    "kind": "layout",
+    "cell_ft": 5,
+    "grid": {
+      "w": 24,
+      "h": 16
+    },
+    "base": {
+      "field_id": 1,
+      "version": 1
+    },
+    "playable": null,
+    "layers": [
+      {
+        "id": "zones",
+        "elements": []
+      },
+      {
+        "id": "structures",
+        "elements": []
+      },
+      {
+        "id": "markers",
+        "elements": [
+          {
+            "id": "m1",
+            "type": "team_start",
+            "shape": {
+              "kind": "point",
+              "x": 5,
+              "y": 8
+            },
+            "team_id": 1
+          },
+          {
+            "id": "m2",
+            "type": "respawn",
+            "shape": {
+              "kind": "point",
+              "x": 10,
+              "y": 10
+            },
+            "team_id": 2
+          },
+          {
+            "id": "m3",
+            "type": "team_start",
+            "shape": {
+              "kind": "point",
+              "x": 20,
+              "y": 4
+            },
+            "team_id": 2
+          },
+          {
+            "id": "m4",
+            "type": "reeve",
+            "shape": {
+              "kind": "point",
+              "x": 4,
+              "y": 12
+            }
+          }
+        ]
+      }
+    ],
+    "labels": [],
+    "annotations": []
+  }
+}

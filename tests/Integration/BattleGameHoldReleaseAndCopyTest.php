@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 use PHPUnit\Framework\TestCase;
 
-/** Regression tests for the phase 3 and 4 review (I1, I2, M1, M3, M4). */
-final class BattleGameReviewFixes34Test extends TestCase
+/** Holds, releases, copying a held game, principality officers and link-only saves (phase 3 and 4 review). */
+final class BattleGameHoldReleaseAndCopyTest extends TestCase
 {
     use BattleGameFixture;
 

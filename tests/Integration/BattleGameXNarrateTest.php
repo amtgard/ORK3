@@ -140,4 +140,82 @@ final class BattleGameXNarrateTest extends TestCase
         $private = $this->full($this->o['owner'], ['visibility' => 'private']);
         $this->assertSame(0, $x->pitch_save($this->o['owner'], $private, 'you fuck', '', false)['Status'], 'a private draft is the owner\'s own');
     }
+
+    public function testTextsRefusalIsNullWhenCleanOrAbsentAndKeysTheBadField(): void
+    {
+        $g = $this->full($this->o['owner'], ['visibility' => 'private']);
+        $this->assertNull(BattleGamePitch::textsRefusal($g), 'no row');
+        $p = new BattleGamePitch();
+        $p->save($this->o['owner'], $g, 'Fine', 'Also fine', false);
+        $this->assertNull(BattleGamePitch::textsRefusal($g));
+        $p->save($this->o['owner'], $g, 'Fine', 'what the fuck', false);
+        $r = BattleGamePitch::textsRefusal($g);
+        $this->assertSame(1, $r['Status']);
+        $this->assertSame(ProfanityFilter::ERROR_MESSAGE, $r['Error']);
+        $this->assertSame(['pitch.teach_md' => ProfanityFilter::ERROR_MESSAGE], $r['Errors']);
+    }
+
+    /** Review game-wright-25: a copied game keeps the author's pitch and teaching tips. */
+    public function testCopyToCarriesThePitchAndSaysTrueWhenThereIsNothing(): void
+    {
+        $from = $this->full($this->o['owner'], ['visibility' => 'public']);
+        $to   = $this->full($this->o['owner'], ['visibility' => 'private']);
+        $this->assertTrue(BattleGamePitch::copyTo($from, $to), 'nothing to copy');
+        $this->assertFalse((new BattlegamePitch())->exists($to));
+        (new BattleGamePitch())->save($this->o['owner'], $from, 'Say it fast', 'Teach slowly', false);
+        $this->assertTrue(BattleGamePitch::copyTo($from, $to));
+        $r = (new BattleGamePitch())->get($to, $this->o['owner']);
+        $this->assertSame('Say it fast', $r['PitchMd']);
+        $this->assertSame('Teach slowly', $r['TeachMd']);
+        $this->assertTrue(BattleGamePitch::copyTo($from, $to), 'twice is not an error');
+        $this->assertTrue(BattleGamePitch::copyTo(0, $to));
+    }
+
+    /** Review gatekeeper-13: two people editing the same pitch; the second save is refused instead of silently winning. */
+    public function testASaveWithAStaleTokenIsRefusedAndTheFirstTextStays(): void
+    {
+        $g = $this->full($this->o['owner'], ['visibility' => 'public']);
+        $p = new BattleGamePitch();
+        $t0 = $p->get($g, $this->o['owner'])['Token'];
+        $this->assertSame('none', $t0, 'no pitch yet');
+        $a = $p->save($this->o['owner'], $g, 'First officer', '', false, $t0);
+        $this->assertSame(0, $a['Status']);
+        $this->assertNotSame('none', $a['Token']);
+        $b = $p->save($this->o['owner'], $g, 'Second officer', '', false, $t0);
+        $this->assertSame(1, $b['Status']);
+        $this->assertTrue($b['Stale']);
+        $this->assertSame('First officer', $p->get($g, $this->o['owner'])['PitchMd']);
+        $c = $p->save($this->o['owner'], $g, 'Second officer, reloaded', '', false, $a['Token']);
+        $this->assertSame(0, $c['Status']);
+        $this->assertSame($c['Token'], $p->get($g, $this->o['owner'])['Token']);
+        $this->assertSame(0, $p->save($this->o['owner'], $g, 'No token: as before', '', false)['Status'], 'a save with no token is unchecked');
+        // A reset is checked too, and leaves "none".
+        $t = $p->get($g, $this->o['owner'])['Token'];
+        $this->assertTrue($p->save($this->o['owner'], $g, '', '', true, 'stale-token')['Stale']);
+        $this->assertSame('none', $p->save($this->o['owner'], $g, '', '', true, $t)['Token']);
+    }
+
+    /** Review gatekeeper-13: the page's token reaches BattleGamePitch::save through the ajax controller and the model, and Stale comes back on the wire. */
+    public function testThePitchTokenIsForwardedThroughTheControllerAndModel(): void
+    {
+        $g = $this->full($this->o['owner'], ['visibility' => 'public']);
+        $x = new Model_BattleGameX();
+        $t0 = $x->pitch_get($this->o['owner'], $g, null)['Token'];
+        $first = $x->pitch_save($this->o['owner'], $g, 'First tab', '', false, $t0);
+        $this->assertSame(0, $first['Status']);
+        $stale = $x->pitch_save($this->o['owner'], $g, 'Second tab', '', false, $t0);
+        $this->assertSame(1, $stale['Status']);
+        $this->assertTrue($stale['Stale']);
+        $this->assertSame('First tab', $x->pitch_get($this->o['owner'], $g, null)['PitchMd']);
+
+        $ctl = (new ReflectionClass(Controller_BattleGameXAjax::class))->newInstanceWithoutConstructor();
+        $wire = new ReflectionMethod(Controller_BattleGameXAjax::class, 'wireFromDomain');
+        $wire->setAccessible(true);
+        $body = $wire->invoke($ctl, $stale);
+        $this->assertSame(1, $body['status']);
+        $this->assertTrue($body['stale']);
+        $this->assertSame($first['Token'], $wire->invoke($ctl, $first)['token']);
+        $src = (string) file_get_contents(DIR_UI . 'controller/controller.BattleGameXAjax.php');
+        $this->assertMatchesRegularExpression('/pitch_save\([^;]*\$this->tokenField\(\)\s*\)/s', $src, 'pitch_save forwards the posted token');
+    }
 }

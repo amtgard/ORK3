@@ -1,5 +1,7 @@
 <?php
 
+require_once __DIR__ . '/BattleGameDb.php';
+
 /**
  * BattleGame — the battle game library's domain class: all SQL and all authorization.
  *
@@ -17,7 +19,17 @@
  */
 class BattleGame
 {
+    use BattleGameDb;   // fetchAll, fetchRow, exec, execAll, abort, lastInsertId, ok, fail, denied, esc (review domain-engineer-06)
+
     private $db;
+
+    /** @var BattleGameField|null one helper per request for suggest(), made on first use */
+    private ?BattleGameField $fieldHelper = null;
+
+    private function fieldHelper(): BattleGameField
+    {
+        return $this->fieldHelper ??= new BattleGameField();
+    }
 
     /** @var array<string, array> viewer arrays by "uid|slug" */
     private array $viewerCache = [];
@@ -32,10 +44,10 @@ class BattleGame
     // Kill switch (README 5.10)
     // -----------------------------------------------------------------------
 
-    /** Undefined means on. */
+    /** Undefined means off: config.dist.php opts in. */
     public static function enabled(): bool
     {
-        return !defined('BGL_ENABLED') || (bool) constant('BGL_ENABLED');
+        return defined('BGL_ENABLED') && (bool) constant('BGL_ENABLED');
     }
 
     /**
@@ -108,7 +120,7 @@ class BattleGame
         if ($uid <= 0 || $id <= 0) {
             return false;
         }
-        $ints = static fn($l): array => array_map('intval', (array) $l);
+        $ints = static fn ($l): array => array_map('intval', (array) $l);
         switch ($type) {
             case 'player':
                 return $id === $uid;
@@ -276,7 +288,7 @@ class BattleGame
                 $ids[(int) $p] = true;
             }
         }
-        $kingdoms = array_values(array_filter(array_map('intval', $kingdomIds), static fn($k) => $k > 0));
+        $kingdoms = array_values(array_filter(array_map('intval', $kingdomIds), static fn ($k) => $k > 0));
         if ($kingdoms) {
             foreach ($this->fetchAll('SELECT park_id FROM ' . DB_PREFIX . 'park WHERE kingdom_id IN (' . implode(',', $kingdoms) . ')') as $r) {
                 if ((int) $r['park_id'] > 0) {
@@ -355,7 +367,7 @@ class BattleGame
             }
         }
         // Only ids the viewer really has authority over count as "through a parent".
-        $via = array_values(array_filter(array_keys($viaParent), static fn($k) => in_array($k, $kingdoms, true)));
+        $via = array_values(array_filter(array_keys($viaParent), static fn ($k) => in_array($k, $kingdoms, true)));
         return [$parks, $kingdoms, $via];
     }
 
@@ -365,7 +377,7 @@ class BattleGame
 
     /**
      * Render Markdown to safe HTML. Safe mode (no raw HTML), no images (each becomes its
-     * escaped alt text), only http, https and mailto links, every link rel="noopener nofollow ugc".
+     * escaped alt text), only http, https and mailto links, every link rel="noopener nofollow noreferrer ugc".
      * Anything else that looks like a link is shown as text. PURE (no DB).
      */
     public function renderMarkdown(?string $md): string
@@ -392,7 +404,7 @@ class BattleGame
                 }
                 $href = (string) ($inline['element']['attributes']['href'] ?? '');
                 if ($this->allowed($href)) {
-                    $inline['element']['attributes']['rel'] = 'noopener nofollow ugc';
+                    $inline['element']['attributes']['rel'] = 'noopener nofollow noreferrer ugc';
                     unset($inline['element']['attributes']['title']);
                     return $inline;
                 }
@@ -587,13 +599,34 @@ class BattleGame
         'la', 'of', 'on', 'or', 'that', 'the', 'this', 'to', 'und', 'was', 'what', 'when', 'where', 'who', 'will', 'with', 'www'];
 
     /** Switches the filter form offers (all boolean). */
-    private const FILTER_SWITCHES = ['no_archery', 'nothing_thrown', 'no_siege', 'no_casters', 'wants_archery', 'nothing_staked', 'youth', 'newcomer', 'include_unset'];
+    private const FILTER_SWITCHES = ['no_archery', 'nothing_thrown', 'no_siege', 'no_casters', 'wants_archery', 'nothing_staked', 'youth', 'newcomer', 'include_unset', 'hide_modifiers'];
+
+    /** Scenario and quest modes name a game's shape, not its equipment, so the magic filters read the game's own magic switch for them. */
+    private const QUEST_MODES = ['scenario', 'team_quest', 'adventure_quest'];
 
     /** Single-choice filters: filter key => catalogue constant of its keys. */
     private const FILTER_ENUMS = [
         'team_structure' => 'TEAM_STRUCTURES', 'lives_mode' => 'LIVES_MODES', 'win_metric' => 'WIN_METRICS',
-        'battle_category' => 'BATTLE_CATEGORIES', 'audience' => 'AUDIENCES', 'setup_effort' => 'SETUP_EFFORT',
+        'battle_category' => 'BATTLE_CATEGORIES', 'setup_effort' => 'SETUP_EFFORT',
     ];
+
+    /**
+     * What a game needs before a share link can be made: less than shareProblems(), because the person
+     * handing out the link picks who reads it. Same row shape.
+     */
+    public static function linkProblems(array $doc): array
+    {
+        $core = is_array($doc['core'] ?? null) ? $doc['core'] : [];
+        $out = [];
+        foreach ([
+            'title' => 'Add a title.', 'summary' => 'Add the objective in one line.', 'rules_md' => 'Write the rules text.',
+        ] as $field => $message) {
+            if (trim((string) ($core[$field] ?? '')) === '') {
+                $out[] = ['field' => 'core.' . $field, 'message' => $message];
+            }
+        }
+        return $out;
+    }
 
     /**
      * What a game needs before it can leave "private" (README 6). $doc is a get() payload or a stored
@@ -602,7 +635,7 @@ class BattleGame
     public static function shareProblems(array $doc): array
     {
         $core = is_array($doc['core'] ?? null) ? $doc['core'] : [];
-        $unset = static fn($v): bool => $v === null || $v === '' || $v === BattleGameCatalog::UNSET;
+        $unset = static fn ($v): bool => $v === null || $v === '' || $v === BattleGameCatalog::UNSET;
         $out = [];
         $add = static function (string $field, string $message) use (&$out): void {
             $out[] = ['field' => $field, 'message' => $message];
@@ -616,6 +649,10 @@ class BattleGame
         if (empty($doc['modes']) || !is_array($doc['modes'])) {
             $add('modes', 'Pick at least one mode.');
         }
+        // A modifier ("Blood and Steel", "one-handed only") changes a base game; it has no teams, lives or objective of its own.
+        if (($core['is_modifier'] ?? 0) === 1 || ($core['is_modifier'] ?? 0) === '1' || ($core['is_modifier'] ?? 0) === true) {
+            return $out;
+        }
         if (!isset($core['players_min']) || $core['players_min'] === '') {
             $add('core.players_min', 'Say the minimum number of players.');
         }
@@ -627,6 +664,22 @@ class BattleGame
         }
         if ($unset($core['respawn_trigger'] ?? null)) {
             $add('core.respawn_trigger', "Say how players come back (or that they don't).");
+        }
+        // The numbers a reeve asks first: how many lives, how long the count is.
+        $has = static fn ($v): bool => $v !== null && $v !== '' && (int) $v > 0;
+        $lives = (string) ($core['lives_mode'] ?? '');
+        if ($lives === 'fixed_per_player' && !$has($core['lives_count'] ?? null)) {
+            $add('core.lives_count', 'Say how many lives.');
+        }
+        if ($lives === 'team_pool' && !$has($core['lives_count'] ?? null) && trim((string) ($core['lives_formula'] ?? '')) === '') {
+            $add('core.lives_count', 'Say how big the pool is.');
+        }
+        $trigger = (string) ($core['respawn_trigger'] ?? '');
+        if (in_array($trigger, ['count', 'count_by_hit_severity', 'timed_wave'], true) && ($core['respawn_seconds'] ?? null) === null) {
+            $add('core.respawn_seconds', 'Say how long the count is.');
+        }
+        if ($trigger === 'group_size' && !$has($core['respawn_group'] ?? null)) {
+            $add('core.respawn_group', 'Say how many dead gather.');
         }
         if (empty($doc['objectives']) || !is_array($doc['objectives'])) {
             $add('objectives', 'Add at least one objective.');
@@ -764,9 +817,10 @@ class BattleGame
         $f['class_rule']  = (is_string($rule) && isset(BattleGameCatalog::RESTRICTION_RULES[$rule])) ? $rule : null;
         $f['max_minutes'] = self::intIn($raw['max_minutes'] ?? null, 1, (int) $L['minutes_max']);
 
-        $sort = (string) ($raw['sort'] ?? 'recent');
+        $auto = $f['players'] !== null ? 'fit' : 'recent';
+        $sort = (string) ($raw['sort'] ?? '');
         if (!in_array($sort, ['recent', 'title', 'fit', 'copies', 'saves'], true) || ($sort === 'fit' && $f['players'] === null)) {
-            $sort = 'recent';
+            $sort = $auto;
         }
         $f['sort'] = $sort;
         $f['page']     = self::clampedInt($raw['page'] ?? null, 1, 100000) ?? 1;
@@ -800,13 +854,13 @@ class BattleGame
 
     /**
      * Profanity in the shared short text of a document (README 6). Returns [errorKey => message].
-     * Markdown and notes are never scanned.
+     * Markdown and most notes are never scanned (team and role notes are).
      */
     public static function profanityErrors(array $doc): array
     {
         $pf  = new ProfanityFilter();
         $err = [];
-        $bad = static fn($v): bool => is_string($v) && $v !== '' && $pf->firstMatch($v) !== null;
+        $bad = static fn ($v): bool => is_string($v) && $v !== '' && $pf->firstMatch($v) !== null;
         $core = is_array($doc['core'] ?? null) ? $doc['core'] : [];
         foreach (['title', 'aliases', 'summary', 'origin_text', 'tie_breaker', 'out_term', 'alive_call'] as $f) {
             if ($bad($core[$f] ?? null)) {
@@ -819,8 +873,8 @@ class BattleGame
             }
         }
         $fields = [
-            'teams' => ['name'], 'roles' => ['name'], 'objects' => ['name'], 'zones' => ['name'],
-            'objectives' => ['label'], 'props' => ['label'], 'variants' => ['title'],
+            'teams' => ['name', 'note'], 'roles' => ['name', 'note'], 'objects' => ['name'], 'zones' => ['name', 'effect'],
+            'objectives' => ['label'], 'props' => ['label'], 'variants' => ['title'], 'restrictions' => ['subject'],
             'credits' => ['person_name', 'person_title', 'group_text'],
         ];
         foreach ($fields as $list => $names) {
@@ -832,12 +886,62 @@ class BattleGame
                 }
             }
         }
+        // Objective text parameters (vip_role, carrier_rule, capture_by, ...) reach the card, the summary and the read-aloud pitch.
+        foreach (array_values(is_array($doc['objectives'] ?? null) ? $doc['objectives'] : []) as $i => $row) {
+            if (!is_array($row)) {
+                continue;
+            }
+            $def    = BattleGameCatalog::OBJECTIVE_TYPES[(string) ($row['type'] ?? '')]['params'] ?? [];
+            $params = $row['params'] ?? [];
+            if (is_object($params)) {
+                $params = (array) $params;
+            }
+            foreach (is_array($params) ? $params : [] as $k => $v) {
+                if (($def[$k]['type'] ?? '') === 'text' && $bad($v)) {
+                    $err['objectives.' . $i . '.params.' . $k] = ProfanityFilter::ERROR_MESSAGE;
+                }
+            }
+        }
         return $err;
     }
 
     // -----------------------------------------------------------------------
     // Reads
     // -----------------------------------------------------------------------
+
+    /** @var bool|null does ork_battlegame_objective have the stage column yet (migration 2026-12-20-battle-game-objective-stage.sql)? */
+    private static ?bool $stageColumn = null;
+
+    /** Does ork_battlegame_credit have confirmed_at yet (2026-12-22-battle-game-credit-confirm.sql)? Null until first asked. */
+    private static ?bool $creditConfirmColumn = null;
+
+    /** Credit consent (review gatekeeper-18) needs the confirmed_at column; until the migration runs every credit reads as confirmed. */
+    private function creditConfirmColumn(): bool
+    {
+        if (self::$creditConfirmColumn === null) {
+            self::$creditConfirmColumn = $this->fetchRow('SHOW COLUMNS FROM ' . DB_PREFIX . 'battlegame_credit LIKE \'confirmed_at\'') !== null;
+        }
+        return self::$creditConfirmColumn;
+    }
+
+    /**
+     * The writable fields of a child list. Until the objective stage migration has run, `stage` is left out of the objective
+     * writes and copy, so code that deploys first keeps saving games (the stage is then not stored).
+     */
+    private function childFields(string $list): array
+    {
+        $fields = BattleGameCatalog::CHILD_LISTS[$list]['fields'];
+        if ($list === 'objectives' && isset($fields['stage'])) {
+            if (self::$stageColumn === null) {
+                $r = $this->fetchRow('SHOW COLUMNS FROM ' . DB_PREFIX . 'battlegame_objective LIKE \'stage\'');
+                self::$stageColumn = $r !== null;
+            }
+            if (!self::$stageColumn) {
+                unset($fields['stage']);
+            }
+        }
+        return $fields;
+    }
 
     /** The child lists in the order they are written: teams first so new team ids exist for references. */
     private const WRITE_ORDER = ['teams', 'roles', 'objectives', 'restrictions', 'props', 'variants', 'credits', 'objects', 'zones', 'staff'];
@@ -868,7 +972,7 @@ class BattleGame
         if (self::orgGamesEnabled()) {
             return $all;
         }
-        return array_values(array_filter($all, static fn($o) => $o['type'] === 'player'));
+        return array_values(array_filter($all, static fn ($o) => $o['type'] === 'player'));
     }
 
     private function ownerAllowed(int $uid, string $type, int $id): bool
@@ -891,6 +995,10 @@ class BattleGame
             case 'kingdom':
                 return (string) ($this->kingdomName($id) ?? '');
             case 'player':
+                if ($id <= 0) {
+                    // A starter game from the admin import (importStandard) has no owner: it is the Amtgard standard game.
+                    return ($row['origin_kind'] ?? '') === 'amtgard_standard' ? 'Amtgard standard' : '';
+                }
                 return $this->persona($id);
         }
         return '';
@@ -1033,7 +1141,7 @@ class BattleGame
     /** persona by mundane id, one query. */
     private function personas(array $ids): array
     {
-        $ids = array_values(array_unique(array_filter(array_map('intval', $ids), static fn($i) => $i > 0)));
+        $ids = array_values(array_unique(array_filter(array_map('intval', $ids), static fn ($i) => $i > 0)));
         $out = [];
         if ($ids) {
             foreach ($this->fetchAll('SELECT mundane_id, persona FROM ' . DB_PREFIX . 'mundane WHERE mundane_id IN (' . implode(',', $ids) . ')') as $r) {
@@ -1104,9 +1212,14 @@ class BattleGame
         if (!self::canView($row, $viewer) && !$this->mayReadHeld($row, $viewer)) {
             return $this->notFound();
         }
+        // An admin reading a removed or deleted game (private ones included) is written down for its owner (review gatekeeper-10).
+        $this->recordAdminRead('game', (int) $gameId, $row, $viewer, self::isOwnerOf($row, $viewer));
         $canEdit  = self::canEdit($row, $viewer);
         $core     = $this->typedCore($row);
         $children = $this->loadChildren($gameId);
+        // Credit consent (review gatekeeper-18): a credit naming a player shows only once they confirm it, except to the game's
+        // keepers and to that player.
+        $children['credits'] = self::creditsForViewer($children['credits'], $this->creditConsent($gameId), (int) $viewer['uid'], self::isOwnerOf($row, $viewer));
 
         $html = [];
         foreach (self::MD_HTML_KEYS as $col => $key) {
@@ -1204,6 +1317,14 @@ class BattleGame
         $game['can_moderate'] = $game['can_unshare'] || $game['can_release'];
         $game['can_remove']   = !empty($viewer['is_admin']) && $row['status'] === 'active';
         $game['can_restore']  = !empty($viewer['is_admin']) && $row['status'] === 'removed';
+        // Officers of the keeper and admins may switch off the link of a game they do not keep (review gatekeeper-07).
+        $game['can_link_off'] = $this->linkOffReach($row, $viewer);
+        $game['my_credits']   = [];
+        foreach ($children['credits'] as $c) {
+            if ($c['is_me']) {
+                $game['my_credits'][] = ['id' => (int) $c['id'], 'role' => (string) $c['role'], 'pending' => (bool) $c['pending']];
+            }
+        }
         if ($canEdit) {
             // Only the owner learns the slug (the controller turns it into share_url).
             $game['share_slug'] = $row['share_slug'] === null ? null : (string) $row['share_slug'];
@@ -1237,7 +1358,7 @@ class BattleGame
         if (!$rows) {
             return [];
         }
-        $ids = array_map(static fn($r) => (int) $r['battlegame_id'], $rows);
+        $ids = array_map(static fn ($r) => (int) $r['battlegame_id'], $rows);
         $in  = implode(',', $ids);
         $modes = $purposes = $tags = $teams = $objectives = [];
         foreach ($this->fetchAll('SELECT battlegame_id, mode, fit FROM ' . DB_PREFIX . 'battlegame_mode WHERE battlegame_id IN (' . $in . ')') as $r) {
@@ -1257,7 +1378,7 @@ class BattleGame
             $objectives[(int) $r['battlegame_id']][] = ['type' => (string) $r['type'], 'role' => (string) $r['role'], 'label' => (string) $r['label'], 'params' => is_array($p) ? $p : []];
         }
         $viewer   = $this->viewer($uid);
-        $personas = $this->personas(array_map(static fn($r) => self::ownerRef($r)[0] === 'player' ? self::ownerRef($r)[1] : 0, $rows));
+        $personas = $this->personas(array_map(static fn ($r) => self::ownerRef($r)[0] === 'player' ? self::ownerRef($r)[1] : 0, $rows));
         $orgNames = $this->orgNames($rows);
         $saved = [];
         if ($uid > 0) {
@@ -1270,6 +1391,9 @@ class BattleGame
             $id    = (int) $r['battlegame_id'];
             [$ownerType, $owner] = self::ownerRef($r);
             $ownerLabel = $ownerType === 'player' ? ($personas[$owner] ?? '') : (string) ($orgNames[$ownerType][$owner] ?? '');
+            if ($ownerType === 'player' && $owner <= 0 && ($r['origin_kind'] ?? '') === 'amtgard_standard') {
+                $ownerLabel = 'Amtgard standard';   // an owner-less starter game (importStandard)
+            }
             $gm    = $this->sortModes($modes[$id] ?? []);
             $core  = $this->typedCore($r) + ['total_min' => $r['total_min'], 'total_max' => $r['total_max']];
             $out[] = [
@@ -1280,6 +1404,7 @@ class BattleGame
                 'total_min'    => $r['total_min'] === null ? null : (int) $r['total_min'],
                 'total_max'    => $r['total_max'] === null ? null : (int) $r['total_max'],
                 'team_structure' => (string) $r['team_structure'],
+                'is_modifier'  => (int) ($r['is_modifier'] ?? 0),
                 'modes'        => array_column($gm, 'mode'),
                 'purposes'     => $purposes[$id] ?? [],
                 'tags'         => $tags[$id] ?? [],
@@ -1419,7 +1544,7 @@ class BattleGame
      * Insert, update and delete every child row and replace the set lists. Runs inside the
      * caller's transaction. Returns ['ids' => [list => [key => id]], 'gone' => [...]] or null on a failed statement.
      */
-    private function writeChildren(int $gameId, array $doc, array $existing): ?array
+    private function writeChildren(int $gameId, array $doc, array $existing, int $actorUid = 0): ?array
     {
         $g      = (int) $gameId;
         $idMap  = [];
@@ -1432,7 +1557,7 @@ class BattleGame
             $keep = [];
             foreach (array_values($doc[$list] ?? []) as $i => $row) {
                 $cols = ['sort' => (string) (int) $i];
-                foreach ($def['fields'] as $name => $spec) {
+                foreach ($this->childFields($list) as $name => $spec) {
                     $v = $row[$name] ?? null;
                     if ($spec[0] === 'ref') {
                         $v = $this->resolveRef($v, $idMap['teams'] ?? []);
@@ -1445,6 +1570,11 @@ class BattleGame
                 }
                 if (isset($row['id'])) {
                     $set = [];
+                    if ($list === 'credits' && $this->creditConfirmColumn()) {
+                        // A credit that now names another player (or none) loses its consent. First in the SET list: MariaDB reads
+                        // the old mundane_id here, before the assignment below changes it.
+                        $set[] = '`confirmed_at` = IF(`mundane_id` <=> ' . $cols['mundane_id'] . ', `confirmed_at`, NULL)';
+                    }
                     foreach ($cols as $c => $sql) {
                         $set[] = '`' . $c . '` = ' . $sql;
                     }
@@ -1453,7 +1583,7 @@ class BattleGame
                     }
                     $keep[] = (int) $row['id'];
                 } else {
-                    $names = array_map(static fn($c) => '`' . $c . '`', array_keys($cols));
+                    $names = array_map(static fn ($c) => '`' . $c . '`', array_keys($cols));
                     if (!$this->exec('INSERT INTO ' . $table . ' (battlegame_id, ' . implode(', ', $names) . ') VALUES (' . $g . ', ' . implode(', ', $cols) . ')')) {
                         return null;
                     }
@@ -1474,6 +1604,10 @@ class BattleGame
                     $gone[$goneOf[$list]] = $missing;
                 }
             }
+        }
+        // Whoever saves needs no one's consent to credit themselves (the default "Original author" credit is theirs).
+        if (!$this->confirmOwnCredits($g, $actorUid)) {
+            return null;
         }
         $p = DB_PREFIX;
         foreach (['battlegame_mode', 'battlegame_purpose', 'battlegame_tag'] as $t) {
@@ -1564,6 +1698,28 @@ class BattleGame
     }
 
     /**
+     * Inside the insert transaction: lock the author's row (it serialises the daily cap) and, for a park or kingdom owner, that
+     * row too (it serialises the owner cap), then count again. Two requests at cap minus one queue here, so the second sees the first.
+     * Always lock in this order (author, then org). Returns a refusal envelope, or null when there is still room.
+     */
+    private function lockedLimitRefusal(int $uid, string $ownerType, int $ownerId): ?array
+    {
+        $p     = DB_PREFIX;
+        $locks = ['SELECT mundane_id FROM ' . $p . 'mundane WHERE mundane_id = ' . (int) $uid . ' FOR UPDATE'];
+        if ($ownerType === 'park') {
+            $locks[] = 'SELECT park_id FROM ' . $p . 'park WHERE park_id = ' . (int) $ownerId . ' FOR UPDATE';
+        } elseif ($ownerType === 'kingdom') {
+            $locks[] = 'SELECT kingdom_id FROM ' . $p . 'kingdom WHERE kingdom_id = ' . (int) $ownerId . ' FOR UPDATE';
+        }
+        foreach ($locks as $sql) {
+            if ($this->fetchRow($sql) === null) {
+                return $this->fail('Could not save the game.');
+            }
+        }
+        return $this->ownerLimitRefusal($ownerType, $ownerId) ?? $this->dailyLimitRefusal($uid);
+    }
+
+    /**
      * Where a create or a copy may put a game (S9): the type is known, org types need the switch, a player owner must be the
      * caller and an org must be one the caller may keep games for. Returns [type, id] or a refusal.
      *
@@ -1632,6 +1788,9 @@ class BattleGame
         if (!$this->exec('START TRANSACTION')) {
             return $this->fail('Could not save the game.');
         }
+        if (($refusal = $this->lockedLimitRefusal($uid, $ownerType, $ownerId)) !== null) {
+            return $this->abortWith($refusal);
+        }
         $cols = $this->coreAssignments($clean['core']) + [
             'owner_mundane_id' => (string) (int) $uid,   // author
             'owner_type'       => '\'' . $ownerType . '\'',
@@ -1645,7 +1804,7 @@ class BattleGame
             'created_at'       => self::nowSql(),
             'updated_at'       => self::nowSql(),
         ];
-        $names = array_map(static fn($c) => '`' . $c . '`', array_keys($cols));
+        $names = array_map(static fn ($c) => '`' . $c . '`', array_keys($cols));
         if (!$this->exec('INSERT INTO ' . DB_PREFIX . 'battlegame (' . implode(', ', $names) . ') VALUES (' . implode(', ', $cols) . ')')) {
             return $this->abort('Could not save the game.');
         }
@@ -1653,7 +1812,7 @@ class BattleGame
         if ($id <= 0) {
             return $this->abort('Could not save the game.');
         }
-        $written = $this->writeChildren($id, $clean, []);
+        $written = $this->writeChildren($id, $clean, [], $uid);
         if ($written === null || !$this->logActivity('game', $id, $uid, 'create', $ownerType === 'player' ? null : 'for ' . $ownerType . ' #' . $ownerId)) {
             return $this->abort('Could not save the game.');
         }
@@ -1708,6 +1867,9 @@ class BattleGame
         if ($locked['visibility'] !== 'private' || $locked['share_slug'] !== null) {
             // A shared game (or one reachable by link) gets the profanity check on every save.
             $bad = self::profanityErrors($clean);
+            if ($locked['share_slug'] !== null) {
+                $bad += self::linkedRulesErrors($clean);
+            }
             if ($bad) {
                 return $this->abortWith($this->fail(ProfanityFilter::ERROR_MESSAGE) + ['Errors' => $bad]);
             }
@@ -1729,7 +1891,7 @@ class BattleGame
         if (!$this->exec('UPDATE ' . DB_PREFIX . 'battlegame SET ' . implode(', ', $set) . ' WHERE battlegame_id = ' . (int) $gameId)) {
             return $this->abort('Could not save the game.');
         }
-        $written = $this->writeChildren($gameId, $clean, $existing);
+        $written = $this->writeChildren($gameId, $clean, $existing, $uid);
         if ($written === null) {
             return $this->abort('Could not save the game.');
         }
@@ -1775,7 +1937,12 @@ class BattleGame
     /** What the layouts' site checks read: the game's suitability switches and its structure props, as one comparable string. */
     private function suitabilitySignature(int $gameId): string
     {
-        $cols = ['projectiles', 'spell_balls', 'siege', 'magic', 'monsters', 'magic_items', 'anchored_props', 'running_heavy', 'intensity', 'total_min', 'total_max', 'field_w_ft', 'field_h_ft', 'battle_category'];
+        // The columns the fit checks read (BattleGameFit::FIT_COLUMNS once it exists), plus the switches the site rules check.
+        $fit  = class_exists('BattleGameFit') && defined('BattleGameFit::FIT_COLUMNS') ? (array) constant('BattleGameFit::FIT_COLUMNS') : [];
+        $cols = array_values(array_unique(array_merge(
+            $fit ?: ['projectiles', 'spell_balls', 'siege', 'anchored_props', 'running_heavy', 'intensity', 'total_min', 'total_max', 'field_w_ft', 'field_h_ft', 'battle_category'],
+            ['magic', 'monsters', 'magic_items']
+        )));
         $row  = $this->fetchRow('SELECT ' . implode(', ', $cols) . ' FROM ' . DB_PREFIX . 'battlegame WHERE battlegame_id = ' . (int) $gameId) ?? [];
         $structs = [];
         foreach ($this->fetchAll('SELECT required FROM ' . DB_PREFIX . 'battlegame_prop WHERE battlegame_id = ' . (int) $gameId . ' AND kind = \'structure\' ORDER BY required, prop_id') as $r) {
@@ -1957,10 +2124,14 @@ class BattleGame
         if ($root !== $rootGuess) {
             return $this->abortWith($this->fail('Could not copy the game.'));
         }
+        // The caps again, under the author's and the owner's row locks (taken after the lineage locks, the order every path uses).
+        if (($refusal = $this->lockedLimitRefusal($uid, $ownerType, $ownerId)) !== null) {
+            return $this->abortWith($refusal);
+        }
         $now  = self::nowSql();
 
         $copied = array_merge(array_keys(BattleGameCatalog::CORE_FIELDS), ['total_min', 'total_max', 'anchored_props']);
-        $names  = implode(', ', array_map(static fn($c) => '`' . $c . '`', $copied));
+        $names  = implode(', ', array_map(static fn ($c) => '`' . $c . '`', $copied));
         if (!$this->exec(
             'INSERT INTO ' . DB_PREFIX . 'battlegame (' . $names . ', owner_mundane_id, '   // author
             . 'owner_type, owner_id, updated_by, visibility, scope_park_id, scope_kingdom_id, share_slug,
@@ -1981,8 +2152,8 @@ class BattleGame
         foreach (self::WRITE_ORDER as $list) {
             $def   = BattleGameCatalog::CHILD_LISTS[$list];
             $table = DB_PREFIX . $def['table'];
-            $cols  = array_merge(['sort'], array_keys($def['fields']));
-            $names = implode(', ', array_map(static fn($c) => '`' . $c . '`', $cols));
+            $cols  = array_merge(['sort'], array_keys($this->childFields($list)));
+            $names = implode(', ', array_map(static fn ($c) => '`' . $c . '`', $cols));
             $hasTeamRef = isset($def['fields']['team_id']);
             // fetchAll() cannot tell a failed read from an empty one; a COUNT that fails returns null.
             $expect = $this->fetchRow('SELECT COUNT(*) AS n FROM ' . $table . ' WHERE battlegame_id = ' . (int) $gameId);
@@ -2031,6 +2202,7 @@ class BattleGame
         }
         if (($withLayouts && !$this->copyLayouts((int) $gameId, $newId, $maps))
             || !$this->recountCopies($root)
+            || !$this->confirmOwnCredits($newId, $uid)
             || !$this->logActivity('game', $newId, $uid, 'copy', 'from #' . (int) $gameId)
             || (!$inTx && !$this->exec('COMMIT'))) {
             return $this->abort('Could not copy the game.');
@@ -2259,7 +2431,7 @@ class BattleGame
         if (self::holdLevelFor($row, $viewer) === null) {
             return $this->denied("You can't unshare this game.");
         }
-        $reason = trim($reason);
+        $reason = BattleGameCatalog::cleanLine($reason);
         if (($bad = $this->reasonProblem($reason)) !== null) {
             return $bad;
         }
@@ -2345,7 +2517,7 @@ class BattleGame
         if (empty($viewer['is_admin'])) {
             return $this->denied("You can't remove this game.");
         }
-        $reason = trim($reason);
+        $reason = BattleGameCatalog::cleanLine($reason);
         if (($bad = $this->reasonProblem($reason)) !== null) {
             return $bad;
         }
@@ -2409,6 +2581,124 @@ class BattleGame
         return $this->ok(['Visibility' => (string) $row['visibility'], 'GameStatus' => 'active']);
     }
 
+    /** @var array<string, true> admin reads already written down by this instance (one entry per request and subject) */
+    private array $adminReadsLogged = [];
+
+    /**
+     * Write an `admin_read` entry when an ORK admin reads a game or field that is not active (removed or deleted, private ones
+     * included) and is not theirs to manage: the accepted exception to "an admin never opens a private game" (review gatekeeper-10)
+     * is always on the record. Outside any transaction; a failed write never blocks the read.
+     */
+    public function recordAdminRead(string $subject, int $id, array $row, array $viewer, bool $manages): void
+    {
+        if (empty($viewer['is_admin']) || ($row['status'] ?? 'active') === 'active' || $manages || $id <= 0) {
+            return;
+        }
+        $key = $subject . '|' . $id . '|' . (int) $viewer['uid'];
+        if (isset($this->adminReadsLogged[$key])) {
+            return;
+        }
+        $this->adminReadsLogged[$key] = true;
+        $this->logActivity($subject === 'field' ? 'field' : 'game', $id, (int) $viewer['uid'], 'admin_read', (string) ($row['status'] ?? '') . ', ' . (string) ($row['visibility'] ?? ''));
+    }
+
+    /**
+     * May this viewer switch off the share link of a row they do not keep (review gatekeeper-07)? The row is active and its link
+     * is on; the viewer is signed in, not read-only and does not manage it (keepers use their own switch); and they are an ORK
+     * admin, or an officer of its keeper: for a player's game or field, of the player's home park (or that park's kingdom, or
+     * the player's kingdom); for a park's, of the park or its kingdom; for a kingdom's, of that kingdom. Only the link goes: the
+     * visibility, the content and any hold stay as they are. Works for game and field rows alike (both carry owner_type/owner_id).
+     */
+    public function linkOffReach(array $row, array $viewer): bool
+    {
+        if (($row['status'] ?? '') !== 'active' || ($row['share_slug'] ?? null) === null || (string) $row['share_slug'] === ''
+            || (int) ($viewer['uid'] ?? 0) <= 0 || !empty($viewer['read_only']) || self::manages($row, $viewer)) {
+            return false;
+        }
+        if (!empty($viewer['is_admin'])) {
+            return true;
+        }
+        [$type, $id] = self::ownerRef($row);
+        if ($id <= 0) {
+            return false;
+        }
+        $park = 0;
+        $kingdoms = [];
+        if ($type === 'player') {
+            $home = $this->fetchRow('SELECT m.park_id, m.kingdom_id, p.kingdom_id AS park_kingdom_id FROM ' . DB_PREFIX . 'mundane m
+                LEFT JOIN ' . DB_PREFIX . 'park p ON p.park_id = m.park_id WHERE m.mundane_id = ' . (int) $id);
+            $park = (int) ($home['park_id'] ?? 0);
+            $kingdoms = [(int) ($home['kingdom_id'] ?? 0), (int) ($home['park_kingdom_id'] ?? 0)];
+        } elseif ($type === 'park') {
+            $park = $id;
+            $kingdoms = [$this->parkKingdom($id)];
+        } elseif ($type === 'kingdom') {
+            $kingdoms = [$id];
+        }
+        $ints = static fn ($l): array => array_map('intval', (array) $l);
+        if ($park > 0 && (in_array($park, $ints($viewer['officer_park_ids'] ?? []), true) || in_array($park, $ints($viewer['manage_park_ids'] ?? []), true))) {
+            return true;
+        }
+        foreach ($kingdoms as $k) {
+            if ($k > 0 && in_array($k, $ints($viewer['officer_kingdom_ids'] ?? []), true)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Switch off the share link of a game someone else keeps (review gatekeeper-07): an officer of its keeper or an ORK admin
+     * (linkOffReach), with a reason the keeper reads in the history. Never turns a link on and changes nothing else: no hold,
+     * so the keeper may make a new link. Logged as `mod_link_off`.
+     *
+     * @return array Status, Slug (null) | Errors['reason'] | 3 not allowed
+     */
+    public function linkOff(int $gameId, int $uid, string $reason, string $subject = 'game'): array
+    {
+        if (!self::enabled() || !in_array($subject, ['game', 'field'], true)) {
+            return $this->fail('Not available.');
+        }
+        if ($subject === 'field') {
+            return (new BattleGameField())->linkOff($gameId, $uid, $reason);
+        }
+        $viewer = $this->viewer($uid);
+        $row    = $this->getRow($gameId);
+        // The caller reached the game through its link; a row they cannot see that way is answered as missing.
+        if ($uid <= 0 || $row === null || $row['status'] !== 'active') {
+            return $this->notFound();
+        }
+        if (!$this->linkOffReach($row, $viewer)) {
+            if (!self::canView($row, $viewer)) {
+                return $this->notFound();
+            }
+            return $row['share_slug'] === null ? $this->ok(['Slug' => null]) : $this->denied("You can't turn off this game's link.");
+        }
+        $reason = BattleGameCatalog::cleanLine($reason);
+        if (($bad = $this->reasonProblem($reason)) !== null) {
+            return $bad;
+        }
+        if (!$this->exec('START TRANSACTION')) {
+            return $this->fail('Could not turn off the link.');
+        }
+        $locked = $this->fetchRow('SELECT * FROM ' . DB_PREFIX . 'battlegame WHERE battlegame_id = ' . (int) $gameId . ' FOR UPDATE');
+        if ($locked === null || $locked['status'] !== 'active') {
+            return $this->abortWith($this->notFound());
+        }
+        if ($locked['share_slug'] === null) {
+            return $this->abortWith($this->ok(['Slug' => null]));
+        }
+        if (!$this->linkOffReach($locked, $viewer)) {
+            return $this->abortWith($this->denied("You can't turn off this game's link."));
+        }
+        if (!$this->exec('UPDATE ' . DB_PREFIX . 'battlegame SET share_slug = NULL WHERE battlegame_id = ' . (int) $gameId)
+            || !$this->logActivity('game', $gameId, $uid, 'mod_link_off', $reason)
+            || !$this->exec('COMMIT')) {
+            return $this->abort('Could not turn off the link.');
+        }
+        return $this->ok(['Slug' => null]);
+    }
+
     /**
      * Sharing and moderation history, newest first. For the owner, admins, anyone who may moderate the
      * game and anyone who may release its hold. A game that is not active shows its history to admins only.
@@ -2467,6 +2757,185 @@ class BattleGame
             $out[] = $entry;
         }
         return $this->ok(['Rows' => $out]);
+    }
+
+    // -----------------------------------------------------------------------
+    // Credit consent (review gatekeeper-18): a credited player confirms or removes their credit
+    // -----------------------------------------------------------------------
+
+    /**
+     * Confirm every pending credit naming $uid on this game: the person saving or copying it credits themselves freely. Runs inside
+     * the caller's transaction. True when there is nothing to do.
+     */
+    private function confirmOwnCredits(int $gameId, int $uid): bool
+    {
+        if ($uid <= 0 || !$this->creditConfirmColumn()) {
+            return true;
+        }
+        return $this->exec('UPDATE ' . DB_PREFIX . 'battlegame_credit SET confirmed_at = ' . self::nowSql()
+            . ' WHERE battlegame_id = ' . (int) $gameId . ' AND mundane_id = ' . (int) $uid . ' AND confirmed_at IS NULL');
+    }
+
+    /** credit_id => confirmed (bool) for a game's credits that name a player. Every credit reads as confirmed before the migration. */
+    private function creditConsent(int $gameId): array
+    {
+        $out = [];
+        $col = $this->creditConfirmColumn() ? 'confirmed_at' : 'NOW()';
+        foreach ($this->fetchAll('SELECT credit_id, ' . $col . ' AS confirmed_at FROM ' . DB_PREFIX . 'battlegame_credit WHERE battlegame_id = ' . (int) $gameId . ' AND mundane_id IS NOT NULL') as $r) {
+            $out[(int) $r['credit_id']] = $r['confirmed_at'] !== null;
+        }
+        return $out;
+    }
+
+    /**
+     * Pure: the credits a viewer may see. Each credit gains `pending` (names a player who has not confirmed) and `is_me` (names
+     * the viewer). Keepers ($canSeePending) see every credit; the credited player sees their own; everyone else sees a
+     * player-naming credit only once that player has confirmed it.
+     *
+     * @param array<int, bool> $consent credit_id => confirmed
+     */
+    public static function creditsForViewer(array $credits, array $consent, int $uid, bool $canSeePending): array
+    {
+        $out = [];
+        foreach ($credits as $c) {
+            $mid     = isset($c['mundane_id']) && $c['mundane_id'] !== null ? (int) $c['mundane_id'] : 0;
+            $pending = $mid > 0 && !($consent[(int) ($c['id'] ?? 0)] ?? false);
+            $isMe    = $mid > 0 && $uid > 0 && $mid === $uid;
+            if ($pending && !$canSeePending && !$isMe) {
+                continue;
+            }
+            $out[] = $c + ['pending' => $pending, 'is_me' => $isMe];
+        }
+        return $out;
+    }
+
+    /** SQL: credit alias $a is public (names no player, or its player confirmed it). */
+    private function creditPublicSql(string $a = 'x'): string
+    {
+        $this->checkAlias($a);
+        return $this->creditConfirmColumn() ? '(' . $a . '.mundane_id IS NULL OR ' . $a . '.confirmed_at IS NOT NULL)' : '1 = 1';
+    }
+
+    /**
+     * Credits naming the caller that wait for their answer, newest game first, on games that still exist (any visibility: the
+     * credited player learns the title of a private game that names them, and nothing else of it).
+     *
+     * @return array Status, Rows [{credit_id, game_id, title, role, viewable}]
+     */
+    public function creditsWaiting(int $uid): array
+    {
+        if (!self::enabled()) {
+            return $this->fail('Not available.');
+        }
+        if ($uid <= 0) {
+            return $this->denied('Sign in to see your credits.');
+        }
+        if (!$this->creditConfirmColumn()) {
+            return $this->ok(['Rows' => []]);
+        }
+        $viewer = $this->viewer($uid);
+        $rows   = $this->fetchAll(
+            'SELECT c.credit_id, c.role, g.* FROM ' . DB_PREFIX . 'battlegame_credit c
+             JOIN ' . DB_PREFIX . 'battlegame g ON g.battlegame_id = c.battlegame_id
+             WHERE c.mundane_id = ' . (int) $uid . ' AND c.confirmed_at IS NULL AND g.status = \'active\'
+             ORDER BY g.updated_at DESC, c.credit_id DESC LIMIT 50'
+        );
+        $out = [];
+        foreach ($rows as $r) {
+            $out[] = [
+                'credit_id' => (int) $r['credit_id'],
+                'game_id'   => (int) $r['battlegame_id'],
+                'title'     => (string) $r['title'],
+                'role'      => (string) $r['role'],
+                'viewable'  => self::canView($r, $viewer),
+            ];
+        }
+        return $this->ok(['Rows' => $out]);
+    }
+
+    /** The credit row naming $uid, with its game's status, or null (any other credit looks missing). */
+    private function ownCredit(int $creditId, int $uid): ?array
+    {
+        if ($creditId <= 0 || $uid <= 0) {
+            return null;
+        }
+        return $this->fetchRow(
+            'SELECT c.credit_id, c.battlegame_id, c.role, c.mundane_id, ' . ($this->creditConfirmColumn() ? 'c.confirmed_at' : 'NOW() AS confirmed_at') . ', g.status
+             FROM ' . DB_PREFIX . 'battlegame_credit c JOIN ' . DB_PREFIX . 'battlegame g ON g.battlegame_id = c.battlegame_id
+             WHERE c.credit_id = ' . (int) $creditId . ' AND c.mundane_id = ' . (int) $uid . ' AND g.status <> \'deleted\''
+        );
+    }
+
+    /**
+     * The credited player says yes: their name shows on the game from now on. Only the player the credit names; a read-only account
+     * may not. Logged in the game's history.
+     *
+     * @return array Status, CreditId, GameId
+     */
+    public function confirmCredit(int $creditId, int $uid): array
+    {
+        if (!self::enabled() || !$this->creditConfirmColumn()) {
+            return $this->fail('Not available.');
+        }
+        $viewer = $this->viewer($uid);
+        if ($viewer['uid'] <= 0) {
+            return $this->denied('Sign in to confirm a credit.');
+        }
+        if ($viewer['read_only']) {
+            return $this->denied("Your account can't confirm credits right now.");
+        }
+        $c = $this->ownCredit($creditId, $uid);
+        if ($c === null || $c['status'] !== 'active') {
+            return $this->fail('Credit not found.');
+        }
+        if ($c['confirmed_at'] !== null) {
+            return $this->ok(['CreditId' => (int) $creditId, 'GameId' => (int) $c['battlegame_id']]);
+        }
+        $gid = (int) $c['battlegame_id'];
+        if (!$this->exec('START TRANSACTION')) {
+            return $this->fail('Could not confirm the credit.');
+        }
+        if (!$this->exec('UPDATE ' . DB_PREFIX . 'battlegame_credit SET confirmed_at = ' . self::nowSql()
+                . ' WHERE credit_id = ' . (int) $creditId . ' AND mundane_id = ' . (int) $uid . ' AND confirmed_at IS NULL')
+            || !$this->logActivity('game', $gid, $uid, 'credit_confirm', (string) $c['role'])
+            || !$this->exec('COMMIT')) {
+            return $this->abort('Could not confirm the credit.');
+        }
+        return $this->ok(['CreditId' => (int) $creditId, 'GameId' => $gid]);
+    }
+
+    /**
+     * The credited player takes their name off a game, at any time (pending or confirmed, any visibility, read-only accounts too).
+     * The game's rev moves on, so an editor open with the old credit list is refused as stale instead of putting it back.
+     *
+     * @return array Status, CreditId, GameId
+     */
+    public function removeCredit(int $creditId, int $uid): array
+    {
+        if (!self::enabled()) {
+            return $this->fail('Not available.');
+        }
+        if ($uid <= 0) {
+            return $this->denied('Sign in to remove a credit.');
+        }
+        $c = $this->ownCredit($creditId, $uid);
+        if ($c === null) {
+            return $this->fail('Credit not found.');
+        }
+        $gid = (int) $c['battlegame_id'];
+        if (!$this->exec('START TRANSACTION')) {
+            return $this->fail('Could not remove the credit.');
+        }
+        if ($this->fetchRow('SELECT battlegame_id FROM ' . DB_PREFIX . 'battlegame WHERE battlegame_id = ' . $gid . ' FOR UPDATE') === null) {
+            return $this->abortWith($this->fail('Credit not found.'));
+        }
+        if (!$this->exec('DELETE FROM ' . DB_PREFIX . 'battlegame_credit WHERE credit_id = ' . (int) $creditId . ' AND mundane_id = ' . (int) $uid)
+            || !$this->exec('UPDATE ' . DB_PREFIX . 'battlegame SET rev = rev + 1 WHERE battlegame_id = ' . $gid)
+            || !$this->logActivity('game', $gid, $uid, 'credit_remove', (string) $c['role'])
+            || !$this->exec('COMMIT')) {
+            return $this->abort('Could not remove the credit.');
+        }
+        return $this->ok(['CreditId' => (int) $creditId, 'GameId' => $gid]);
     }
 
     // -----------------------------------------------------------------------
@@ -2565,7 +3034,7 @@ class BattleGame
      */
     public static function visibilityOptions(string $ownerType, string $ownerLabel, string $parkName, string $kingdomName, bool $hasPark, bool $hasKingdom): array
     {
-        $paren = static fn(string $n): string => $n !== '' ? ' (' . $n . ')' : '';
+        $paren = static fn (string $n): string => $n !== '' ? ' (' . $n . ')' : '';
         if ($ownerType === 'park') {
             return [
                 ['key' => 'private', 'label' => 'Officers of ' . ($ownerLabel !== '' ? $ownerLabel : 'this park'), 'enabled' => true],
@@ -2619,6 +3088,16 @@ class BattleGame
         return $r === null ? 0 : (int) $r['kingdom_id'];
     }
 
+    /**
+     * The rules text is all a share link asks a person to write, so it is language-checked when a link is made and on every save
+     * while the link is live. profanityErrors() covers short text only. Returns [errorKey => message].
+     */
+    private static function linkedRulesErrors(array $doc): array
+    {
+        return (new ProfanityFilter())->firstMatch((string) ($doc['core']['rules_md'] ?? '')) === null
+            ? [] : ['core.rules_md' => ProfanityFilter::ERROR_MESSAGE];
+    }
+
     /** The game as the share and profanity checks read it: core and every list, typed. */
     private function documentFor(int $gameId): array
     {
@@ -2627,17 +3106,20 @@ class BattleGame
     }
 
     /**
-     * The checks every step above "private" needs: the share list, then profanity.
+     * The checks every step above "private" needs: the share list (the shorter link list for a share link), then profanity.
      * Returns an envelope to hand back, or null when the game may be shared.
      */
-    private function shareRefusal(int $gameId): ?array
+    private function shareRefusal(int $gameId, bool $linkOnly = false): ?array
     {
         $doc      = $this->documentFor($gameId);
-        $problems = self::shareProblems($doc);
+        $problems = $linkOnly ? self::linkProblems($doc) : self::shareProblems($doc);
         if ($problems) {
-            return $this->fail('Add these before sharing:') + ['Problems' => $problems];
+            return $this->fail($linkOnly ? 'Add these before making a link:' : 'Add these before sharing:') + ['Problems' => $problems];
         }
         $bad = self::profanityErrors($doc);
+        if ($linkOnly) {
+            $bad += self::linkedRulesErrors($doc);
+        }
         if ($bad) {
             return $this->fail(ProfanityFilter::ERROR_MESSAGE) + ['Errors' => $bad];
         }
@@ -2795,7 +3277,7 @@ class BattleGame
             if ($row['hold_by'] !== null) {
                 return $this->denied(self::HOLD_MESSAGE);
             }
-            if (($refusal = $this->shareRefusal($gameId)) !== null) {
+            if (($refusal = $this->shareRefusal($gameId, true)) !== null) {
                 return $refusal;
             }
         }
@@ -2954,7 +3436,7 @@ class BattleGame
     /** Adds `site_rules` [{rule, layouts}] to each card: one query for the page's ids (spec 12.4 rule 3). */
     public function decorateCards(array $rows): array
     {
-        $ids = array_values(array_filter(array_map(static fn($r) => (int) ($r['id'] ?? 0), $rows)));
+        $ids = array_values(array_filter(array_map(static fn ($r) => (int) ($r['id'] ?? 0), $rows)));
         $by  = [];
         if ($ids) {
             foreach ($this->fetchAll('SELECT battlegame_id, rule, layouts FROM ' . DB_PREFIX . 'battlegame_site_rule WHERE battlegame_id IN (' . implode(',', $ids) . ') ORDER BY rule') as $r) {
@@ -2994,11 +3476,14 @@ class BattleGame
         if ($f['nothing_staked']) {
             $out[] = $includeUnset ? '(g.anchored_props = 0 OR g.anchored_props IS NULL)' : 'g.anchored_props = 0';
         }
+        // Two yes/no flags (review game-wright-09): "Suitable for youth" keeps games that say yes (and, with "include games
+        // that don't say", games that do not say). A game marked "not for youth" is never kept.
+        $flag = static fn (string $c): string => $includeUnset ? "(g.$c = 1 OR g.$c IS NULL)" : "g.$c = 1";
         if ($f['youth']) {
-            $out[] = $col('audience', ['all_ages', 'youth']);
+            $out[] = $flag('youth_ok');
         }
         if ($f['newcomer']) {
-            $out[] = $col('audience', ['all_ages', 'newcomer', 'teaching']);
+            $out[] = $flag('newcomer_ok');
         }
         return $out;
     }
@@ -3010,13 +3495,14 @@ class BattleGame
                 return true;
             }
         }
-        return false;
+        // The three limits drop games that do not say as well.
+        return ($f['complexity_max'] ?? null) !== null || ($f['intensity_max'] ?? null) !== null || ($f['max_minutes'] ?? null) !== null;
     }
 
     /** A quoted, escaped SQL list of catalogue keys (already whitelisted by normalizeFilters). */
     private function inList(array $keys): string
     {
-        return implode(', ', array_map(fn($k) => '\'' . $this->esc($k) . '\'', $keys));
+        return implode(', ', array_map(fn ($k) => '\'' . $this->esc($k) . '\'', $keys));
     }
 
     /** The WHERE of a library search (without the word WHERE). $f is a normalised filter array. */
@@ -3057,7 +3543,7 @@ class BattleGame
                 $w[]  = $park > 0 ? '((g.scope_park_id = ' . $park . ' AND g.visibility <> \'private\') OR (g.owner_type = \'park\' AND g.owner_id = ' . $park . '))' : '0 = 1';
                 break;
             case 'kingdom':
-                $ks = $f['scope_kingdom_id'] ? array_merge([$f['scope_kingdom_id']], $this->principalitiesOf((int) $f['scope_kingdom_id'])) : array_values(array_filter(array_map('intval', $viewer['kingdom_match_ids'] ?? []), static fn($i) => $i > 0));
+                $ks = $f['scope_kingdom_id'] ? array_merge([$f['scope_kingdom_id']], $this->principalitiesOf((int) $f['scope_kingdom_id'])) : array_values(array_filter(array_map('intval', $viewer['kingdom_match_ids'] ?? []), static fn ($i) => $i > 0));
                 $w[] = $ks ? '((g.scope_kingdom_id IN (' . implode(',', $ks) . ') AND g.visibility <> \'private\') OR (g.owner_type = \'kingdom\' AND g.owner_id IN (' . implode(',', $ks) . ')))' : '0 = 1';
                 break;
             case 'public':
@@ -3094,31 +3580,45 @@ class BattleGame
             $w[] = 'EXISTS (SELECT 1 FROM ' . $p . 'battlegame_mode x WHERE x.battlegame_id = g.battlegame_id AND x.mode IN (' . $this->inList($f['mode']) . '))';
         }
         if ($f['mode_group']) {
-            $modes = [];
+            $hasMode = fn (array $modes): string => 'EXISTS (SELECT 1 FROM ' . $p . 'battlegame_mode x WHERE x.battlegame_id = g.battlegame_id AND x.mode IN (' . $this->inList($modes) . '))';
+            $parts = [];
             foreach ($f['mode_group'] as $grp) {
-                $modes = array_merge($modes, BattleGameCatalog::MODE_GROUPS[$grp]['modes']);
+                if ($grp === 'full_magic') {
+                    // Full class, or a scenario or quest that says casters are allowed (a quest's mode names its shape, not its magic rule).
+                    $parts[] = '(' . $hasMode(['full_class']) . ' OR (' . $hasMode(self::QUEST_MODES) . " AND g.magic IN ('allowed', 'required')))";
+                } elseif ($grp === 'classes_no_casters') {
+                    $parts[] = '(' . $hasMode(['full_class_no_magic']) . ' OR (' . $hasMode(self::QUEST_MODES) . " AND g.magic = 'none' AND g.classes_mode <> 'none'))";
+                } else {
+                    $parts[] = $hasMode(array_values(array_unique(BattleGameCatalog::MODE_GROUPS[$grp]['modes'])));
+                }
             }
-            $w[] = 'EXISTS (SELECT 1 FROM ' . $p . 'battlegame_mode x WHERE x.battlegame_id = g.battlegame_id AND x.mode IN (' . $this->inList(array_values(array_unique($modes))) . '))';
+            $w[] = '(' . implode(' OR ', $parts) . ')';
         }
         foreach ($this->switchPredicates($f, $includeUnset) as $pred) {
             $w[] = $pred;
         }
+        if (!empty($f['hide_modifiers'])) {
+            $w[] = 'g.is_modifier = 0';
+        }
+        // A game that does not say is left out unless "include games that don't say" is on (and counted for the link that turns it on).
         foreach (['complexity_max' => 'complexity', 'intensity_max' => 'intensity'] as $key => $col) {
             if ($f[$key] !== null) {
-                $w[] = 'g.' . $col . ' IS NOT NULL AND g.' . $col . ' <= ' . (int) $f[$key];
+                $w[] = $includeUnset ? '(g.' . $col . ' IS NULL OR g.' . $col . ' <= ' . (int) $f[$key] . ')' : 'g.' . $col . ' IS NOT NULL AND g.' . $col . ' <= ' . (int) $f[$key];
             }
         }
         if ($f['reeves'] !== null) {
             $w[] = '(g.reeves_min IS NULL OR g.reeves_min <= ' . (int) $f['reeves'] . ')';
         }
         if ($f['max_minutes'] !== null) {
-            $w[] = 'g.duration_min IS NOT NULL AND g.duration_min <= ' . (int) $f['max_minutes'];
+            // Same sum the suggestions panel ranks by: the game's length plus its setup.
+            $sum = '(COALESCE(g.duration_min, 0) + COALESCE(g.setup_minutes, 0)) <= ' . (int) $f['max_minutes'];
+            $w[] = $includeUnset ? '(g.duration_min IS NULL OR ' . $sum . ')' : 'g.duration_min IS NOT NULL AND ' . $sum;
         }
         if ($f['credit'] !== '') {
-            $w[] = 'EXISTS (SELECT 1 FROM ' . $p . 'battlegame_credit x WHERE x.battlegame_id = g.battlegame_id AND x.person_name LIKE \'%' . $this->esc(addcslashes($f['credit'], '%_\\')) . '%\')';
+            $w[] = 'EXISTS (SELECT 1 FROM ' . $p . 'battlegame_credit x WHERE x.battlegame_id = g.battlegame_id AND ' . $this->creditPublicSql('x') . ' AND x.person_name LIKE \'%' . $this->esc(addcslashes($f['credit'], '%_\\')) . '%\')';
         }
         if ($f['credit_id'] !== null) {
-            $w[] = 'EXISTS (SELECT 1 FROM ' . $p . 'battlegame_credit x WHERE x.battlegame_id = g.battlegame_id AND x.mundane_id = ' . (int) $f['credit_id'] . ')';
+            $w[] = 'EXISTS (SELECT 1 FROM ' . $p . 'battlegame_credit x WHERE x.battlegame_id = g.battlegame_id AND x.mundane_id = ' . (int) $f['credit_id'] . ' AND ' . $this->creditPublicSql('x') . ')';
         }
         if ($f['objective']) {
             $w[] = 'EXISTS (SELECT 1 FROM ' . $p . 'battlegame_objective x WHERE x.battlegame_id = g.battlegame_id AND x.type IN (' . $this->inList($f['objective']) . '))';
@@ -3161,10 +3661,12 @@ class BattleGame
         $uid   = (int) ($viewer['uid'] ?? 0);
         $from  = ' FROM ' . DB_PREFIX . 'battlegame g WHERE ';
         $where = $this->searchWhere($viewer, $f, $f['include_unset']);
-        $total = (int) ($this->fetchRow('SELECT COUNT(*) AS n' . $from . $where)['n'] ?? 0);
+        // The fit sort lists only its own ranked rows (the count below is replaced), so it needs the strict count only for the unset link.
+        $needUnset = self::anySwitch($f) && !$f['include_unset'];
+        $total = $f['sort'] === 'fit' && !$needUnset ? 0 : (int) ($this->fetchRow('SELECT COUNT(*) AS n' . $from . $where)['n'] ?? 0);
 
         $unset = null;
-        if (self::anySwitch($f) && !$f['include_unset']) {
+        if ($needUnset) {
             $with  = (int) ($this->fetchRow('SELECT COUNT(*) AS n' . $from . $this->searchWhere($viewer, $f, true))['n'] ?? 0);
             $unset = max(0, $with - $total);
         }
@@ -3195,8 +3697,9 @@ class BattleGame
 
     /**
      * "Best fit for N": up to the candidate cap of matching rows, ranked in PHP. Only great and fits
-     * games are listed (a stretch is outside the range the player asked for). Returns the page's raw
-     * rows in order plus each one's tier, why and note.
+     * games are listed (a stretch is outside the range the player asked for), then, with "Include games
+     * that don't say" on, the games with no player numbers. Returns the page's raw rows in order plus
+     * each ranked one's tier, why and note.
      */
     private function fitPage(array $viewer, array $f, string $where, int $offset, int $limit): array
     {
@@ -3206,13 +3709,15 @@ class BattleGame
             'SELECT g.battlegame_id, g.title, g.total_min, g.total_max, g.players_min, g.players_ideal_min, g.players_ideal_max, g.count_basis,
                     g.team_structure, g.team_count_min, g.team_count_max, g.team_size_fixed, g.uneven_ok, g.reeves_min, g.duration_min,
                     g.setup_minutes, g.complexity, g.intensity, g.updated_at
-             FROM ' . DB_PREFIX . 'battlegame g WHERE ' . $where . ' ORDER BY g.updated_at DESC, g.battlegame_id DESC LIMIT ' . $cap
+             FROM ' . DB_PREFIX . 'battlegame g WHERE ' . $where
+            // Games that don't say go last, so they never push a fitting game past the cap.
+            . ' ORDER BY (g.total_min IS NULL AND g.total_max IS NULL) ASC, ' . self::fitHoldsSql((int) $f['players']) . 'g.updated_at DESC, g.battlegame_id DESC LIMIT ' . $cap
         );
         $capped = count($rows) >= $cap;
         if (!$rows) {
             return ['rows' => [], 'rank' => [], 'listed' => 0, 'capped' => false];
         }
-        $ids   = array_map(static fn($r) => (int) $r['battlegame_id'], $rows);
+        $ids   = array_map(static fn ($r) => (int) $r['battlegame_id'], $rows);
         $roles = [];
         foreach ($this->fetchAll('SELECT battlegame_id, count_mode, count_value, filled_by FROM ' . DB_PREFIX . 'battlegame_role WHERE battlegame_id IN (' . implode(',', $ids) . ')') as $r) {
             $roles[(int) $r['battlegame_id']][] = ['count_mode' => (string) $r['count_mode'], 'count_value' => $r['count_value'], 'filled_by' => (string) $r['filled_by']];
@@ -3224,11 +3729,15 @@ class BattleGame
         }
         $ranked = BattleGameSuggest::rank($input, (int) $f['players'], []);
         $order  = array_merge($ranked['great'], $ranked['fits']);
+        if ($f['include_unset']) {
+            // rank() drops these; they carry no tier, so the card does not call them a fit.
+            $order = array_merge($order, array_values(array_filter($input, static fn ($r) => BattleGameSuggest::tier($r, (int) $f['players']) === 'unknown')));
+        }
         $page   = array_slice($order, $offset, $limit);
         $out    = ['rows' => [], 'rank' => [], 'listed' => count($order), 'capped' => $capped];
         if ($page) {
             $full = [];
-            $pageIds = array_map(static fn($r) => (int) $r['id'], $page);
+            $pageIds = array_map(static fn ($r) => (int) $r['id'], $page);
             foreach ($this->fetchAll('SELECT g.* FROM ' . DB_PREFIX . 'battlegame g WHERE g.battlegame_id IN (' . implode(',', $pageIds) . ')') as $r) {
                 $full[(int) $r['battlegame_id']] = $r;
             }
@@ -3236,11 +3745,21 @@ class BattleGame
                 $id = (int) $r['id'];
                 if (isset($full[$id])) {
                     $out['rows'][]  = $full[$id];
-                    $out['rank'][$id] = ['tier' => $r['tier'], 'why' => $r['why'], 'note' => $r['note']];
+                    if (isset($r['tier'])) {
+                        $out['rank'][$id] = ['tier' => $r['tier'], 'why' => $r['why'], 'note' => $r['note']];
+                    }
                 }
             }
         }
         return $out;
+    }
+
+    /** ORDER BY terms (with a trailing comma): the range holds $n, then the ideal range holds $n. suggestCandidates and fitPage cut their cap by these. */
+    private static function fitHoldsSql(int $n): string
+    {
+        return '((g.total_min IS NULL OR g.total_min <= ' . $n . ') AND (g.total_max IS NULL OR g.total_max >= ' . $n . ')) DESC, '
+            . '((g.players_ideal_min IS NOT NULL OR g.players_ideal_max IS NOT NULL) AND COALESCE(g.players_ideal_min, 0) <= ' . $n
+            . ' AND COALESCE(g.players_ideal_max, 65535) >= ' . $n . ') DESC, ';
     }
 
     /** Tags of games the viewer can see that start with $prefix, most used first. */
@@ -3285,7 +3804,7 @@ class BattleGame
             throw new InvalidArgumentException('headcountSql needs a real Y-m-d date.');
         }
         $date  = $valid;
-        $names = implode(', ', array_map(static fn($n) => '\'' . str_replace(["'", '\\'], ["''", '\\\\'], strtolower($n)) . '\'', BattleGameCatalog::CASTER_CLASS_NAMES));
+        $names = implode(', ', array_map(static fn ($n) => '\'' . str_replace(["'", '\\'], ["''", '\\\\'], strtolower($n)) . '\'', BattleGameCatalog::CASTER_CLASS_NAMES));
         return 'SELECT COUNT(DISTINCT a.mundane_id) AS n, COUNT(DISTINCT CASE WHEN LOWER(c.name) IN (' . $names . ') THEN a.mundane_id END) AS casters'
             . ' FROM ' . DB_PREFIX . 'attendance a LEFT JOIN ' . DB_PREFIX . 'class c ON c.class_id = a.class_id'
             . ' WHERE a.park_id = ' . (int) $parkId . ' AND a.date = \'' . $date . '\' AND a.event_id = 0 AND a.online = 0 AND a.mundane_id > 0';
@@ -3337,7 +3856,7 @@ class BattleGame
         $fields = [];
         foreach ($this->fetchAll(
             'SELECT f.field_id, f.name FROM ' . DB_PREFIX . 'battlegame_field f WHERE f.status = \'active\' AND (f.park_id = ' . (int) $parkId
-            . ' OR (f.owner_type = \'park\' AND f.owner_id = ' . (int) $parkId . ')) AND ' . (new BattleGameField())->visibleWhere($viewer, 'f') . ' ORDER BY f.name, f.field_id'
+            . ' OR (f.owner_type = \'park\' AND f.owner_id = ' . (int) $parkId . ')) AND ' . $this->fieldHelper()->visibleWhere($viewer, 'f') . ' ORDER BY f.name, f.field_id'
         ) as $r) {
             $fields[(int) $r['field_id']] = (string) $r['name'];
         }
@@ -3347,7 +3866,7 @@ class BattleGame
         $has = [];
         foreach ($this->fetchAll(
             'SELECT field_id, rule FROM ' . DB_PREFIX . 'battlegame_field_rule WHERE field_id IN (' . implode(',', array_keys($fields)) . ') AND rule IN ('
-            . implode(',', array_map(static fn($k) => '\'' . $k . '\'', array_keys(self::RULE_TO_SWITCH))) . ')'
+            . implode(',', array_map(static fn ($k) => '\'' . $k . '\'', array_keys(self::RULE_TO_SWITCH))) . ')'
         ) as $r) {
             $has[(string) $r['rule']][(int) $r['field_id']] = true;
         }
@@ -3384,7 +3903,7 @@ class BattleGame
      */
     public static function normalizeSuggest(array $raw): array
     {
-        $flag = static fn($v): bool => $v === true || $v === 1 || $v === '1' || $v === 'on' || $v === 'true';
+        $flag = static fn ($v): bool => $v === true || $v === 1 || $v === '1' || $v === 'on' || $v === 'true';
         $rules = [];
         foreach (self::keyList($raw['rules'] ?? [], BattleGameCatalog::SITE_RULES) as $k) {
             if (isset(self::RULE_TO_SWITCH[$k])) {
@@ -3422,8 +3941,12 @@ class BattleGame
         $cap   = (int) (BattleGameCatalog::LIMITS['suggest_candidates'] ?? 500);
         $pct   = (int) BattleGameCatalog::LIMITS['suggest_stretch_pct'];
         $min   = (int) BattleGameCatalog::LIMITS['suggest_stretch_min'];
-        $slack = static fn(string $col): string => '(GREATEST(' . $min . ', CEIL(' . $col . ' * ' . $pct . ' / 100)) + 1)';
+        $slack = static fn (string $col): string => '(GREATEST(' . $min . ', CEIL(' . $col . ' * ' . $pct . ' / 100)) + 1)';
+        // Sargable pre-filter: total_min <= n + max(min, ceil(total_min * pct / 100)) + 1 implies total_min <= floor((n + 1) / (1 - pct / 100)) + max(min, 2),
+        // so an index on (status, total_min) can prune before the exact window runs.
+        $ceil   = (int) floor(((int) $n + 1) / (1 - $pct / 100)) + max($min, 2);
         $window = '(g.total_min IS NOT NULL OR g.total_max IS NOT NULL)'
+            . ' AND (g.total_min IS NULL OR g.total_min <= ' . $ceil . ')'
             . ' AND (g.total_min IS NULL OR g.total_min <= ' . (int) $n . ' + ' . $slack('g.total_min') . ')'
             . ' AND (g.total_max IS NULL OR g.total_max + ' . $slack('g.total_max') . ($reevesIn ? ' + COALESCE(g.reeves_min, 0)' : '') . ' >= ' . (int) $n . ')';
         $propSql = '';
@@ -3445,24 +3968,31 @@ class BattleGame
         if ($kingdomId > 0) {
             $fitOrder .= '(g.visibility = \'kingdom\' AND g.scope_kingdom_id = ' . $kingdomId . ') DESC, ';
         }
-        $fitOrder .= '((g.total_min IS NULL OR g.total_min <= ' . (int) $n . ') AND (g.total_max IS NULL OR g.total_max >= ' . (int) $n . ')) DESC, '
-            . '((g.players_ideal_min IS NOT NULL OR g.players_ideal_max IS NOT NULL) AND COALESCE(g.players_ideal_min, 0) <= ' . (int) $n
-            . ' AND COALESCE(g.players_ideal_max, 65535) >= ' . (int) $n . ') DESC, ';
+        $fitOrder .= self::fitHoldsSql($n);
         $from  = ' FROM ' . DB_PREFIX . 'battlegame g WHERE ';
-        $base  = $this->searchWhere($viewer, $f, !empty($f['include_unset']));
+        // A modifier changes a base game; it is not something to play on its own.
+        $base  = $this->searchWhere($viewer, $f, !empty($f['include_unset'])) . ' AND g.is_modifier = 0';
         $rows  = $this->fetchAll(
             'SELECT g.battlegame_id, g.title, g.total_min, g.total_max, g.players_min, g.players_ideal_min, g.players_ideal_max, g.count_basis,
                     g.team_structure, g.team_count_min, g.team_count_max, g.team_size_fixed, g.uneven_ok, g.reeves_min, g.duration_min,
-                    g.setup_minutes, g.visibility, g.scope_park_id, g.scope_kingdom_id, g.owner_type, g.owner_id, g.updated_at' . $from . $base . ' AND ' . $window . $propSql
+                    g.setup_minutes, g.visibility, g.scope_park_id, g.scope_kingdom_id, g.owner_type, g.owner_id, g.updated_at,
+                    EXISTS (SELECT 1 FROM ' . DB_PREFIX . 'battlegame_tag stp WHERE stp.battlegame_id = g.battlegame_id AND stp.tag = \'staple\') AS is_staple' . $from . $base . ' AND ' . $window . $propSql
             . ' ORDER BY ' . $fitOrder . 'g.updated_at DESC, g.battlegame_id DESC LIMIT ' . $cap
         );
-        $unknown = (int) ($this->fetchRow('SELECT COUNT(*) AS n' . $from . $base . ' AND g.total_min IS NULL AND g.total_max IS NULL' . $propSql)['n'] ?? 0);
-        $unset = null;
-        if (self::anySwitch($f) && empty($f['include_unset'])) {
-            $with  = (int) ($this->fetchRow('SELECT COUNT(*) AS n' . $from . $this->searchWhere($viewer, $f, true) . ' AND ' . $window . $propSql)['n'] ?? 0);
-            $got   = (int) ($this->fetchRow('SELECT COUNT(*) AS n' . $from . $base . ' AND ' . $window . $propSql)['n'] ?? 0);
-            $unset = max(0, $with - $got);
+        foreach ($rows as $i => $r) {
+            $rows[$i]['is_staple'] = (int) ($r['is_staple'] ?? 0) === 1;
         }
+        // One pass for the three counts: games that do not say a count, and (with a rule switch on) the games it left out only for not saying.
+        $needUnset = self::anySwitch($f) && empty($f['include_unset']);
+        $loose = $needUnset ? $this->searchWhere($viewer, $f, true) . ' AND g.is_modifier = 0' : $base;
+        $agg = $this->fetchRow(
+            'SELECT SUM(CASE WHEN (' . $base . ') AND g.total_min IS NULL AND g.total_max IS NULL' . $propSql . ' THEN 1 ELSE 0 END) AS unknown_n,'
+            . ' SUM(CASE WHEN (' . $base . ') AND (' . $window . ')' . $propSql . ' THEN 1 ELSE 0 END) AS got_n,'
+            . ' SUM(CASE WHEN (' . $window . ')' . $propSql . ' THEN 1 ELSE 0 END) AS with_n'
+            . $from . $loose
+        ) ?? [];
+        $unknown = (int) ($agg['unknown_n'] ?? 0);
+        $unset = $needUnset ? max(0, (int) ($agg['with_n'] ?? 0) - (int) ($agg['got_n'] ?? 0)) : null;
         return ['rows' => $rows, 'unknown' => $unknown, 'unset' => $unset, 'capped' => count($rows) >= $cap];
     }
 
@@ -3518,7 +4048,7 @@ class BattleGame
         }
 
         // Filters: the park's rules (the user's own choice once touched, else the defaults that are on), youth, modes, purposes.
-        $chosen = $req['rules_touched'] ? $req['rules'] : array_values(array_map(static fn($r) => $r['rule'], array_filter($site['rules'], static fn($r) => $r['on'])));
+        $chosen = $req['rules_touched'] ? $req['rules'] : array_values(array_map(static fn ($r) => $r['rule'], array_filter($site['rules'], static fn ($r) => $r['on'])));
         $raw = ['mode' => $req['modes'], 'mode_group' => $req['mode_groups'], 'purpose' => $req['purpose'], 'youth' => $req['youth'], 'include_unset' => $req['include_unset']];
         foreach ($chosen as $rule) {
             if (isset(self::RULE_TO_SWITCH[$rule])) {
@@ -3533,7 +4063,7 @@ class BattleGame
 
         $rows = [];
         if ($cand['rows']) {
-            $ids = array_map(static fn($r) => (int) $r['battlegame_id'], $cand['rows']);
+            $ids = array_map(static fn ($r) => (int) $r['battlegame_id'], $cand['rows']);
             $in  = implode(',', $ids);
             $roles = [];
             foreach ($this->fetchAll('SELECT battlegame_id, count_mode, count_value, filled_by FROM ' . DB_PREFIX . 'battlegame_role WHERE battlegame_id IN (' . $in . ')') as $r) {
@@ -3545,7 +4075,7 @@ class BattleGame
             foreach ($this->fetchAll(
                 'SELECT DISTINCT l.battlegame_id FROM ' . DB_PREFIX . 'battlegame_layout l JOIN ' . DB_PREFIX . 'battlegame_field f ON f.field_id = l.base_field_id'
                 . ' WHERE l.battlegame_id IN (' . $in . ') AND f.status = \'active\' AND (f.park_id = ' . $parkId . ' OR (f.owner_type = \'park\' AND f.owner_id = ' . $parkId . '))'
-                . ' AND ' . (new BattleGameField())->visibleWhere($viewer, 'f')
+                . ' AND ' . $this->fieldHelper()->visibleWhere($viewer, 'f')
             ) as $r) {
                 $onField[(int) $r['battlegame_id']] = true;
             }
@@ -3592,6 +4122,284 @@ class BattleGame
     }
 
     // -----------------------------------------------------------------------
+    // Starter games (review game-wright-20): tools/battlegame/import-starter-games.php
+    // -----------------------------------------------------------------------
+
+    /**
+     * Import one Amtgard standard game into the library: public, origin amtgard_standard and kept by nobody (owner_type 'player',
+     * owner_id 0, owner_mundane_id 0, so no one manages it and only admin moderation reaches it). Idempotent: a game with the
+     * same title and origin that nobody owns is brought up to date (core fields, and `$map` when the game has no map at all;
+     * teams, objectives, props and zones are never touched), and skipped when nothing differs. One that is not active is skipped,
+     * so a removed starter game is never brought back. Only the CLI importer or an ORK admin may call it. Credits must not name players (a starter game has no author).
+     * No author caps apply. The actor is recorded in the activity log ('create' or 'update', 'amtgard_standard import').
+     * `$map` is {name, grid, layers} whose team_id, objective_id and zone_id are the keys of the game's own children.
+     *
+     * @return array Status, Id, Skipped, Updated, MapNote (why the file's map was left out, or null)
+     *               | Errors (validation, share problems, a credited player or a bad map)
+     */
+    public function importStandard(array $doc, int $actorUid = 0, ?array $map = null): array
+    {
+        if (!self::enabled()) {
+            return $this->fail('Not available.');
+        }
+        if (PHP_SAPI !== 'cli' && !$this->isOrkAdmin($actorUid)) {
+            return $this->denied('Only an ORK admin can import starter games.');
+        }
+        [$clean, $errors] = $this->checkStandard($doc, $map);
+        if ($errors) {
+            return $this->formErrors($errors);
+        }
+        // A named lock serialises importers (no row lock: a FOR UPDATE on the unindexed title would lock the whole table).
+        $lock = $this->fetchRow('SELECT GET_LOCK(\'bgl_starter_import\', 10) AS got');
+        if ((int) ($lock['got'] ?? 0) !== 1) {
+            return $this->fail('Another import is running. Try again.');
+        }
+        try {
+            $have = $this->findStandard((string) $clean['core']['title']);
+            if ($have === null) {
+                return $this->insertStandard($clean, $actorUid, $map);
+            }
+            $id = (int) $have['battlegame_id'];
+            if ((string) $have['status'] !== 'active') {
+                return $this->ok(['Id' => $id, 'Skipped' => true, 'Updated' => false, 'MapNote' => null]);
+            }
+            return $this->updateStandard($id, $clean, $actorUid, $map);
+        } finally {
+            $this->fetchRow('SELECT RELEASE_LOCK(\'bgl_starter_import\') AS released');
+        }
+    }
+
+    /**
+     * What importStandard would do with this game, reading only (the importer's --dry-run). Same callers, same refusals.
+     *
+     * @return array Status, Action ('create'|'update'|'skip'), Id (0 for create), Removed, AddMap, MapNote | Errors
+     */
+    public function previewStandard(array $doc, int $actorUid = 0, ?array $map = null): array
+    {
+        if (!self::enabled()) {
+            return $this->fail('Not available.');
+        }
+        if (PHP_SAPI !== 'cli' && !$this->isOrkAdmin($actorUid)) {
+            return $this->denied('Only an ORK admin can import starter games.');
+        }
+        [$clean, $errors] = $this->checkStandard($doc, $map);
+        if ($errors) {
+            return $this->formErrors($errors);
+        }
+        $out  = ['Action' => 'create', 'Id' => 0, 'Removed' => false, 'AddMap' => $map !== null, 'MapNote' => null];
+        $have = $this->findStandard((string) $clean['core']['title']);
+        if ($have === null) {
+            return $this->ok($out);
+        }
+        $out = ['Action' => 'skip', 'Id' => (int) $have['battlegame_id'], 'AddMap' => false] + $out;
+        if ((string) $have['status'] !== 'active') {
+            return $this->ok(['Removed' => true] + $out);
+        }
+        // The same test as the UPDATE's ROW_COUNT(): exact, so a change of case alone counts.
+        $same = [];
+        foreach ($this->coreAssignments($clean['core']) as $col => $value) {
+            $bin    = is_string($clean['core'][$col] ?? null) ? 'BINARY ' : '';
+            $same[] = $bin . '`' . $col . '` <=> ' . $bin . $value;
+        }
+        $changed = $this->fetchRow(
+            'SELECT 1 AS x FROM ' . DB_PREFIX . 'battlegame WHERE battlegame_id = ' . $out['Id'] . ' AND ' . implode(' AND ', $same)
+        ) === null;
+        if ($map !== null) {
+            $state          = (new BattleGameLayout())->starterMapState($out['Id'], $clean);
+            $out['AddMap']  = $state === 'add';
+            $out['MapNote'] = self::starterMapNote($state);
+        }
+        if ($changed || $out['AddMap']) {
+            $out['Action'] = 'update';
+        }
+        return $this->ok($out);
+    }
+
+    /** The file's game, validated as the importer needs it: [clean document, errors by field]. */
+    private function checkStandard(array $doc, ?array $map): array
+    {
+        $doc['core'] = (is_array($doc['core'] ?? null) ? $doc['core'] : []);
+        $doc['core']['origin_kind'] = 'amtgard_standard';
+        $v      = BattleGameCatalog::validateDocument($doc, []);
+        $errors = $v['errors'] + $this->checkReferences($v['doc']);
+        foreach ($v['doc']['credits'] ?? [] as $i => $c) {
+            if (($c['mundane_id'] ?? null) !== null) {
+                $errors['credits.' . $i . '.mundane_id'] = 'A starter game names no player.';
+            }
+        }
+        foreach (self::shareProblems($v['doc']) as $p) {
+            $errors[$p['field']] = $p['message'];
+        }
+        $errors += self::profanityErrors($v['doc']);
+        if ($map !== null) {
+            $errors += self::starterMapErrors($map, $v['doc']);
+        }
+        return [$v['doc'], $errors];
+    }
+
+    /** A map's name and drawing, checked against placeholder ids for the game's own teams, objectives and zones. */
+    private static function starterMapErrors(array $map, array $doc): array
+    {
+        $errors = [];
+        if (!is_string($map['name'] ?? null) || preg_replace('/[\x00-\x20\x7F\s]+/u', '', $map['name']) === '') {
+            $errors['map.name'] = 'Give the map a name.';
+        }
+        $refs = [];
+        $ids  = [];
+        $next = 1;
+        foreach (['team' => 'teams', 'objective' => 'objectives', 'zone' => 'zones'] as $kind => $list) {
+            $refs[$kind] = [];
+            foreach ($doc[$list] ?? [] as $row) {
+                $ids[$kind . '_id'][$row['key'] ?? ''] = $next;
+                $refs[$kind][] = $next++;
+            }
+        }
+        $layers = $map['layers'] ?? [];
+        foreach ($layers as $li => $layer) {
+            foreach ($layer['elements'] ?? [] as $ei => $el) {
+                foreach ($ids as $ref => $byKey) {
+                    if (isset($el[$ref], $byKey[$el[$ref]])) {
+                        $layers[$li]['elements'][$ei][$ref] = $byKey[$el[$ref]];
+                    }
+                }
+            }
+        }
+        [, $bad] = BattleGameMap::validateLayout([
+            'schema' => 1, 'kind' => 'layout', 'cell_ft' => BattleGameCatalog::CELL_FT, 'grid' => $map['grid'] ?? null,
+            'base' => null, 'playable' => null, 'layers' => $layers, 'labels' => [], 'annotations' => [],
+        ], null, $refs);
+        if ($bad) {
+            $errors['map'] = implode(', ', array_map(static fn ($e) => trim($e['code'] . ' ' . $e['path']), $bad));
+        }
+        return $errors;
+    }
+
+    /** The imported game of this title that nobody owns, any status. */
+    private function findStandard(string $title): ?array
+    {
+        return $this->fetchRow(
+            'SELECT battlegame_id, status FROM ' . DB_PREFIX . 'battlegame WHERE title = \'' . $this->esc($title) . '\' AND origin_kind = \'amtgard_standard\''
+            . ' AND owner_type = \'player\' AND owner_id = 0 AND owner_mundane_id = 0 ORDER BY battlegame_id LIMIT 1'   // author
+        );
+    }
+
+    private static function starterMapNote(string $state): ?string
+    {
+        return $state === 'counts_differ' ? 'map not added: the teams, objectives or zones of this game no longer match the file' : null;
+    }
+
+    /** importStandard's update of a game already imported, under its named lock. */
+    private function updateStandard(int $id, array $clean, int $actorUid, ?array $map): array
+    {
+        if (!$this->exec('START TRANSACTION')) {
+            return $this->fail('Could not save the game.');
+        }
+        $set = [];
+        foreach ($this->coreAssignments($clean['core']) as $col => $value) {
+            $set[] = '`' . $col . '` = ' . $value;
+        }
+        $where = ' WHERE battlegame_id = ' . $id;
+        // The importers' lock does not stop a moderator: lock the row and look at its status again.
+        $row = $this->fetchRow('SELECT status FROM ' . DB_PREFIX . 'battlegame' . $where . ' FOR UPDATE');
+        if (($row['status'] ?? null) !== 'active') {
+            $this->exec('ROLLBACK');
+            return $this->ok(['Id' => $id, 'Skipped' => true, 'Updated' => false, 'MapNote' => null]);
+        }
+        if (!$this->exec('UPDATE ' . DB_PREFIX . 'battlegame SET ' . implode(', ', $set) . $where)) {
+            return $this->abort('Could not save the game.');
+        }
+        // Read at once: MariaDB counts 0 rows when every value was already there.
+        $changed = (int) ($this->fetchRow('SELECT ROW_COUNT() AS n')['n'] ?? 0) > 0;
+        $added = false;
+        $note  = null;
+        if ($map !== null) {
+            $layouts = new BattleGameLayout();
+            $note    = self::starterMapNote($layouts->starterMapState($id, $clean));
+            $added   = $layouts->addStarterMap($id, $map, $clean);
+        }
+        if ($added === null) {
+            return $this->abort('Could not save the map.');
+        }
+        if (!$changed && !$added) {
+            $this->exec('ROLLBACK');
+            return $this->ok(['Id' => $id, 'Skipped' => true, 'Updated' => false, 'MapNote' => $note]);
+        }
+        if ($changed) {
+            // Totals come from the game's own teams and roles, which the import leaves as they are.
+            [$tmin, $tmax] = BattleGameCatalog::deriveTotals(
+                $clean['core'],
+                $this->fetchAll('SELECT team_id FROM ' . DB_PREFIX . 'battlegame_team' . $where),
+                $this->fetchAll('SELECT count_mode, count_value, filled_by FROM ' . DB_PREFIX . 'battlegame_role' . $where)
+            );
+            if (!$this->exec(
+                'UPDATE ' . DB_PREFIX . 'battlegame SET total_min = ' . $this->sqlValue($tmin) . ', total_max = ' . $this->sqlValue($tmax)
+                . ', rev = rev + 1, updated_at = ' . self::nowSql() . ', updated_by = ' . ($actorUid > 0 ? (string) $actorUid : 'NULL') . $where
+            )) {
+                return $this->abort('Could not save the game.');
+            }
+        }
+        if (!$this->logActivity('game', $id, max(0, $actorUid), 'update', 'amtgard_standard import') || !$this->exec('COMMIT')) {
+            return $this->abort('Could not save the game.');
+        }
+        return $this->ok(['Id' => $id, 'Skipped' => false, 'Updated' => true, 'MapNote' => $note]);
+    }
+
+    /** importStandard's insert, under its named lock. */
+    private function insertStandard(array $clean, int $actorUid, ?array $map): array
+    {
+        if (!$this->exec('START TRANSACTION')) {
+            return $this->fail('Could not save the game.');
+        }
+        [$tmin, $tmax] = BattleGameCatalog::deriveTotals($clean['core'], $clean['teams'], $clean['roles']);
+        $cols = $this->coreAssignments($clean['core']) + [
+            'owner_mundane_id' => '0',   // author: none
+            'owner_type'       => '\'player\'',
+            'owner_id'         => '0',
+            'updated_by'       => $actorUid > 0 ? (string) (int) $actorUid : 'NULL',
+            'total_min'        => $this->sqlValue($tmin),
+            'total_max'        => $this->sqlValue($tmax),
+            'anchored_props'   => $this->sqlValue(BattleGameCatalog::deriveAnchored($clean['props'])),
+            'visibility'       => '\'public\'',
+            'scope_park_id'    => '0',
+            'scope_kingdom_id' => '0',
+            'rev'              => '1',
+            'created_at'       => self::nowSql(),
+            'updated_at'       => self::nowSql(),
+            'published_at'     => self::nowSql(),
+        ];
+        $names = array_map(static fn ($c) => '`' . $c . '`', array_keys($cols));
+        if (!$this->exec('INSERT INTO ' . DB_PREFIX . 'battlegame (' . implode(', ', $names) . ') VALUES (' . implode(', ', $cols) . ')')) {
+            return $this->abort('Could not save the game.');
+        }
+        $id = $this->lastInsertId();
+        if ($id <= 0 || $this->writeChildren($id, $clean, []) === null
+            || ($map !== null && (new BattleGameLayout())->addStarterMap($id, $map, $clean) === null)
+            || !$this->logActivity('game', $id, max(0, $actorUid), 'create', 'amtgard_standard import')
+            || !$this->exec('COMMIT')) {
+            return $this->abort('Could not save the game.');
+        }
+        return $this->ok(['Id' => $id, 'Skipped' => false, 'Updated' => false, 'MapNote' => null]);
+    }
+
+    /**
+     * The starter games anyone may start from, by title: active, public, not held, kept by nobody, not a modifier.
+     *
+     * @return list<array{id: int, title: string, summary: string}>
+     */
+    public function starters(): array
+    {
+        if (!self::enabled()) {
+            return [];
+        }
+        $rows = $this->fetchAll(
+            'SELECT battlegame_id, title, summary FROM ' . DB_PREFIX . 'battlegame WHERE status = \'active\' AND visibility = \'public\' AND hold_by IS NULL'
+            . ' AND origin_kind = \'amtgard_standard\' AND is_modifier = 0 AND owner_type = \'player\' AND owner_id = 0'
+            . ' AND owner_mundane_id = 0 ORDER BY title, battlegame_id'   // author: none
+        );
+        return array_map(static fn ($r) => ['id' => (int) $r['battlegame_id'], 'title' => (string) $r['title'], 'summary' => (string) $r['summary']], $rows);
+    }
+
+    // -----------------------------------------------------------------------
     // Internals (copied from class.Survey.php, README 5.2)
     // -----------------------------------------------------------------------
 
@@ -3602,104 +4410,5 @@ class BattleGame
     private static function nowSql(): string
     {
         return '\'' . date('Y-m-d H:i:s') . '\'';
-    }
-
-    /** @return list<array<string, mixed>> */
-    private function fetchAll(string $sql): array
-    {
-        $this->db->Clear();
-        $rs  = $this->db->DataSet($sql);
-        $out = [];
-        if ($rs) {
-            while ($rs->Next()) {
-                $out[] = $rs->CurrentFieldSet();
-            }
-        }
-        return $out;
-    }
-
-    /** @return array<string, mixed>|null */
-    private function fetchRow(string $sql): ?array
-    {
-        $this->db->Clear();
-        $rs = $this->db->DataSet($sql);
-        if ($rs && $rs->Next()) {
-            return $rs->CurrentFieldSet();
-        }
-        return null;
-    }
-
-    /**
-     * Run one write. Returns false when the statement really failed, so a transactional
-     * block can ROLLBACK instead of committing a half-mutation (Execute() alone reports
-     * nothing: PDO runs in ERRMODE_WARNING).
-     */
-    private function exec(string $sql): bool
-    {
-        $this->db->Clear();
-        if (method_exists($this->db, 'BeginTrans')) {
-            switch ($sql) {
-                case 'START TRANSACTION':
-                    if ($this->db->BeginTrans() && $this->db->InTrans()) {
-                        return true;
-                    }
-                    $this->db->RollbackTrans();
-                    return false;
-                case 'COMMIT':
-                    return (bool) $this->db->CommitTrans();
-                case 'ROLLBACK':
-                    return $this->db->RollbackTrans() || !$this->db->InTrans() || (bool) $this->db->ExecuteChecked('ROLLBACK');
-            }
-        }
-        if (method_exists($this->db, 'ExecuteChecked')) {
-            return (bool) $this->db->ExecuteChecked($sql);
-        }
-        $this->db->Execute($sql);
-        return true;
-    }
-
-    /** @param list<string> $statements */
-    private function execAll(array $statements): bool
-    {
-        foreach ($statements as $sql) {
-            if (!$this->exec($sql)) {
-                return false;
-            }
-        }
-        return true;
-    }
-
-    /** ROLLBACK the open transaction and report $error. */
-    private function abort(string $error): array
-    {
-        $this->exec('ROLLBACK');
-        return $this->fail($error);
-    }
-
-    private function lastInsertId(): int
-    {
-        $r = $this->fetchRow('SELECT LAST_INSERT_ID() AS new_id');
-        return $r === null ? 0 : (int) $r['new_id'];
-    }
-
-    /** @param array<string, mixed> $payload */
-    private function ok(array $payload = []): array
-    {
-        return ['Status' => 0, 'Error' => ''] + $payload;
-    }
-
-    private function fail(string $error): array
-    {
-        return ['Status' => 1, 'Error' => $error];
-    }
-
-    private function denied(string $error): array
-    {
-        return ['Status' => 3, 'Error' => $error];
-    }
-
-    private function esc($v)
-    {
-        return str_replace(["'", '\\'], ["''", '\\\\'], (string) $v);
     }
 }

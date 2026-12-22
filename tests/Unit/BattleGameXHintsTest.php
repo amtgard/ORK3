@@ -43,11 +43,42 @@ final class BattleGameXHintsTest extends TestCase
 
     public function testOneLifeAndNoRounds(): void
     {
-        $this->assertContains('one_life_long_wait', self::codes(self::quiet(['lives_mode' => 'single', 'round_structure' => 'single_continuous'])));
-        $this->assertContains('one_life_long_wait', self::codes(self::quiet(['lives_mode' => 'single', 'round_structure' => 'unset'])));
-        $this->assertContains('one_life_long_wait', self::codes(['core' => ['lives_mode' => 'single']]), 'a missing structure is unset');
+        $this->assertContains('one_life_long_wait', self::codes(self::quiet(['lives_mode' => 'single', 'round_structure' => 'single_continuous', 'duration_max' => 30])));
+        $this->assertContains('one_life_long_wait', self::codes(self::quiet(['lives_mode' => 'single', 'round_structure' => 'unset', 'time_limit' => 20])));
+        $this->assertContains('one_life_long_wait', self::codes(['core' => ['lives_mode' => 'single', 'round_minutes_max' => 15]]), 'a missing structure is unset');
+        $this->assertContains('one_life_long_wait', self::codes(['core' => ['lives_mode' => 'single'], 'modes' => []]), 'no length written, not played as Ditch');
         $this->assertNotContains('one_life_long_wait', self::codes(self::quiet(['lives_mode' => 'single', 'round_structure' => 'timed_rounds'])));
         $this->assertNotContains('one_life_long_wait', self::codes(self::quiet(['lives_mode' => 'single_per_round', 'round_structure' => 'single_continuous'])));
+    }
+
+    /** Review game-wright-18: a short one-life game (Ditch) does not make the first players out wait. */
+    public function testAShortOneLifeGameDoesNotKeepPlayersWaiting(): void
+    {
+        $single = ['lives_mode' => 'single', 'round_structure' => 'single_continuous'];
+        $this->assertNotContains('one_life_long_wait', self::codes(self::quiet($single + ['duration_max' => 8])), 'eight minutes is not long');
+        $this->assertNotContains('one_life_long_wait', self::codes(self::quiet($single + ['time_limit' => 2])));
+        $this->assertSame('One life and no rounds: the first players out may wait up to 20 minutes.', self::texts(self::quiet($single + ['time_limit' => 20, 'round_minutes_max' => 5]))['one_life_long_wait']);
+        $ditch = self::quiet($single);
+        $ditch['modes'] = [['mode' => 'ditch']];
+        $this->assertNotContains('one_life_long_wait', self::codes($ditch), 'no length written, played as Ditch');
+        $this->assertNotContains('one_life_long_wait', self::codes(self::quiet($single)), 'the edit form sends no modes: say nothing rather than guess');
+        $other = self::quiet($single);
+        $other['modes'] = [['mode' => 'militia']];
+        $this->assertContains('one_life_long_wait', self::codes($other));
+    }
+
+    /** Review game-wright-12 / domain-engineer-02: players_max is per side when count_basis is per_team, and means nothing per role. */
+    public function testThePoolHintReadsCountBasis(): void
+    {
+        $pool = ['lives_mode' => 'team_pool', 'lives_count' => 8];
+        $this->assertSame('A pool of 8 for up to 10 players a side is under one life each.', self::texts(self::quiet($pool + ['count_basis' => 'per_team', 'players_max' => 10, 'team_count_min' => 2, 'team_count_max' => 2]))['pool_vs_players'], 'per team: players_max is the side');
+        $this->assertSame('A pool of 8 for up to 15 players a side is under one life each.', self::texts(self::quiet($pool + ['count_basis' => 'per_team', 'players_max' => 15, 'team_count_max' => 2]))['pool_vs_players']);
+        $this->assertNotContains('pool_vs_players', self::codes(self::quiet($pool + ['count_basis' => 'per_team', 'players_max' => 8, 'team_count_max' => 2])), 'eight a side, eight lives');
+        $this->assertSame('A pool of 8 for up to 10 players a side is under one life each.', self::texts(self::quiet($pool + ['count_basis' => 'total', 'players_max' => 20, 'team_count_max' => 2]))['pool_vs_players'], 'in total it is shared by the sides');
+        $g = self::quiet($pool + ['count_basis' => 'per_role', 'players_max' => 40, 'team_count_max' => 2]);
+        $g['roles'] = [['count_mode' => 'per_team', 'count_value' => 20, 'filled_by' => 'player']];
+        $this->assertNotContains('pool_vs_players', self::codes($g), 'per role the number is meaningless');
+        $this->assertSame('A pool of 8 for up to 10 players a side is under one life each.', self::texts(self::quiet($pool + ['count_basis' => 'per_team', 'players_max' => '10', 'team_count_min' => '2']))['pool_vs_players'], 'strings from the form');
     }
 
     public function testAPoolSmallerThanTheTeam(): void
@@ -124,7 +155,7 @@ final class BattleGameXHintsTest extends TestCase
 
     public function testNeverMoreThanOneEntryPerCodeAndTheOrderIsFixed(): void
     {
-        $g = self::quiet(['respawn_trigger' => 'count', 'respawn_seconds' => 30, 'lives_mode' => 'single', 'round_structure' => 'unset', 'running_heavy' => 1]);
+        $g = self::quiet(['respawn_trigger' => 'count', 'respawn_seconds' => 30, 'lives_mode' => 'single', 'round_structure' => 'unset', 'running_heavy' => 1, 'duration_max' => 40]);
         $g['objectives'] = [['type' => 'capture_flag'], ['type' => 'collect_tokens']];
         $g['zones'] = [['effect' => '60 count'], ['effect' => '90 count']];
         $g['restrictions'] = [['note' => '100 count']];

@@ -1,5 +1,5 @@
 {
- "name": "A field a little too narrow: the two outer capture points do not fit",
+ "name": "A field a little too narrow: the two outer capture points do not fit, so the game cannot be played as drawn",
  "game": {
   "teams": [
    {
@@ -248,7 +248,7 @@
   "annotations": []
  },
  "expect": {
-  "verdict": "fits_with_changes",
+  "verdict": "does_not_fit",
   "transform": {
    "rot": 0,
    "mirror": false,

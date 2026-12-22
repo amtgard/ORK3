@@ -383,6 +383,27 @@
         return out;
     }
 
+    /** The cells an element of a clean field covers, for ground checks: a point one cell, a line the cells along it (both sides of each step), an area its rasterised cells. */
+    function groundCells(shape, w, h) {
+        var set;
+        if (shape.kind === 'point') { set = makeSet(w, h); set[shape.y * w + shape.x] = 1; return set; }
+        if (shape.kind === 'line') {
+            set = makeSet(w, h);
+            edgeSamples(shape.points, false, w, h).forEach(function (cells) { cells.forEach(function (c) { set[c[1] * w + c[0]] = 1; }); });
+            return set;
+        }
+        return rasterizeArea(shape, w, h);
+    }
+
+    /** The types that take a colour: the catalogue's colored_types (BattleGameCatalog::MAP_COLORED_TYPES), else the list as of writing. */
+    function coloredTypes() { return cat().colored_types || ['wall', 'cone', 'context_area', 'other']; }
+
+    // Mirrored in BattleGameMap (NON_SPATIAL_OBJECTIVES, CONTEXT_MARKERS, ASYMMETRIC_STRUCTURES, START_MARKERS).
+    var NON_SPATIAL_OBJECTIVES = ['elimination', 'last_player_standing', 'kill_count', 'vip_assassination', 'infection_conversion', 'no_winner_practice', 'skill_drill', 'brawl'];
+    var CONTEXT_MARKERS = ['reeve', 'monster_start'];
+    var ASYMMETRIC_STRUCTURES = ['asymmetric_attack_defense', 'pve_roles', 'vip'];
+    var START_MARKERS = ['team_start', 'respawn', 'spawn', 'base', 'monster_start'];
+
     function cleanElement(el, layer, path, w, h, errs, typeTable) {
         var types = typeTable || typesOf(layer);
         var type = el.type;
@@ -423,7 +444,37 @@
             if (runs.length === 0) { errs.push({ code: 'bad_runs', path: sp + '.runs' }); return null; }
             s.runs = runs;
         }
-        return { id: null, type: type, shape: s, name: name, note: note };
+        var out = { id: null, type: type, shape: s, name: name, note: note };
+        // Terrain areas and hazards (areas and points) may ask the map to print their name (or type) on them; stored only when on.
+        var showLabel = dflt(el.show_label, null);
+        if (showLabel !== null && typeof showLabel !== 'boolean') { errs.push({ code: 'bad_value', path: path + '.show_label' }); return null; }
+        if (showLabel === true && (layer === 'terrain' || (layer === 'features' && type === 'hazard'))) out.show_label = true;
+        // An Other Space shows its label unless switched off (stored only when off).
+        if (showLabel === false && layer === 'features' && type === 'context_area') out.show_label = false;
+        // An Other Object can show one of the catalogue's icons.
+        if (layer === 'features' && type === 'other') {
+            var icon = dflt(el.icon, null);
+            if (icon !== null && icon !== '') {
+                if (typeof icon !== 'string' || !has(cat().map_icons || {}, icon)) { errs.push({ code: 'bad_value', path: path + '.icon' }); return null; }
+                out.icon = icon;
+            }
+        }
+        // Walls and cones take one of the eleven palette colours; a cone also sits in the centre or a corner of its space.
+        if ((layer === 'features' || layer === 'structures') && coloredTypes().indexOf(type) >= 0) {
+            var color = dflt(el.color, null);
+            if (color !== null && color !== '') {
+                if (typeof color !== 'string' || !has(cat().map_colors || {}, color)) { errs.push({ code: 'bad_value', path: path + '.color' }); return null; }
+                out.color = color;
+            }
+            if (type === 'cone') {
+                var anchor = dflt(el.anchor, null);
+                if (anchor !== null && anchor !== '') {
+                    if (typeof anchor !== 'string' || (cat().cone_anchors || []).indexOf(anchor) < 0) { errs.push({ code: 'bad_value', path: path + '.anchor' }); return null; }
+                    if (anchor !== 'c') out.anchor = anchor;
+                }
+            }
+        }
+        return out;
     }
 
     /** The labels of a document (field or layout): same rules, same error codes as BattleGameMap::cleanLabels. */
@@ -600,7 +651,7 @@
         });
 
         // 8. Elements
-        var elementIds = {}, cleanLayers = [];
+        var elementIds = {}, cleanLayers = [], outPaths = { terrain: [], features: [] };
         ['terrain', 'features'].forEach(function (layerId) {
             var out = [], info = layerEls[layerId];
             ((info && info.elements) || []).forEach(function (el, ei) {
@@ -609,7 +660,7 @@
                 var id = okId(path + '.id', el.id);
                 if (id !== null) elementIds[id] = true;
                 var c = cleanElement(el, layerId, path, w, h, errs);
-                if (c !== null) { c.id = id; out.push(c); }
+                if (c !== null) { c.id = id; out.push(c); outPaths[layerId].push(path); }
             });
             cleanLayers.push({ id: layerId, elements: out });
         });
@@ -626,7 +677,30 @@
                 var r = cleanPlayable[k];
                 if (r[0] === 0 || r[0] === h - 1 || r[1] === 0 || r[2] === w - 1) { warnings.push({ code: 'playable_on_edge', path: 'playable' }); break; }
             }
+            // Playable ground running up to (or over) a road, a parking lot or water. No-go cells are not playable.
+            var walk = makeSet(w, h), nn = w * h;
+            for (k = 0; k < nn; k++) walk[k] = playableSet[k] && !nogoSet[k] ? 1 : 0;
+            cleanLayers.forEach(function (cl) {
+                cl.elements.forEach(function (e, ek) {
+                    var traffic = (cl.id === 'features' && e.type === 'road') || (cl.id === 'terrain' && e.type === 'parking_lot');
+                    var water = cl.id === 'terrain' && e.type === 'water';
+                    if (!traffic && !water) return;
+                    var cells = groundCells(e.shape, w, h), hit = false;
+                    for (var i = 0; i < nn && !hit; i++) {
+                        if (!cells[i]) continue;
+                        var x = i % w, y = Math.floor(i / w);
+                        hit = !!walk[i] || (traffic && ((x > 0 && walk[i - 1]) || (x < w - 1 && walk[i + 1]) || (y > 0 && walk[i - w]) || (y < h - 1 && walk[i + w])));
+                    }
+                    if (hit) warnings.push({ code: traffic ? 'playable_near_traffic' : 'playable_over_water', path: outPaths[cl.id][ek] });
+                });
+            });
         }
+        // A hazard with neither a name nor a note says nothing about what it is.
+        cleanLayers.forEach(function (cl) {
+            cl.elements.forEach(function (e, ek) {
+                if (cl.id === 'features' && e.type === 'hazard' && e.name === '' && e.note === '') warnings.push({ code: 'hazard_unnamed', path: outPaths.features[ek] });
+            });
+        });
         var summary = {
             grid_w: w, grid_h: h, playable_cells: setCount(playableSet), nogo_cells: setCount(nogoSet),
             element_count: elementCount, label_count: cleanLabelList.length
@@ -647,7 +721,7 @@
         return r;
     }
 
-    function containmentProblem(shape, layer, w, h, playable, nogo) {
+    function containmentProblem(shape, layer, w, h, playable, nogo, type) {
         var kind = shape.kind, i;
         if (layer === 'structures' && (kind === 'line' || kind === 'polygon')) {
             var samples = edgeSamples(shape.points, kind === 'polygon', w, h), outside = false;
@@ -672,7 +746,7 @@
             if (!playable[i]) offPlay = true;
         }
         if (hitNogo) return 'in_nogo';
-        if (layer !== 'zones' && offPlay) return 'outside_playable';
+        if (layer !== 'zones' && offPlay && !(layer === 'markers' && CONTEXT_MARKERS.indexOf(type) >= 0)) return 'outside_playable';
         return null;
     }
 
@@ -784,9 +858,13 @@
                 if (refKinds.indexOf('seq') >= 0 && has(el, 'seq') && el.seq !== null) {
                     if (!isInt(el.seq) || el.seq < 1 || el.seq > L.seq_max) errs.push({ code: 'bad_seq', path: path + '.seq' });
                     else c.seq = el.seq;
+                } else if (refKinds.indexOf('seq') >= 0 && c.objective_id !== undefined) {
+                    // Review game-wright-22: a marker linked to a staged objective takes the stage as its order when it has none of its own.
+                    var st = (refs.objective_stage || {})[c.objective_id];
+                    if (isInt(st) && st >= 1 && st <= L.seq_max) c.seq = st;
                 }
                 if (roles.playable !== null) {
-                    var why = containmentProblem(c.shape, layerId, w, h, roles.playable, roles.nogo);
+                    var why = containmentProblem(c.shape, layerId, w, h, roles.playable, roles.nogo, c.type);
                     if (why !== null) errs.push({ code: why, path: path + '.shape' });
                 }
                 out.push(c);
@@ -839,11 +917,48 @@
         return (dx * dx + dy * dy) * cf * cf < ft * ft;
     }
 
-    /** Soft checks, same list and order as BattleGameMap::layoutWarnings. game: {teams: [{id}], objective_ids, players_max}. */
-    function layoutWarnings(doc, roles, game) {
-        var L = cat().limits, out = [], markers = [], cf = cat().cell_ft;
+    /** The ground of a clean base field as cell sets: water and mud (terrain), structure, hazard and road (features). */
+    function groundSets(base, w, h) {
+        var sets = { water: makeSet(w, h), structure: makeSet(w, h), hazard: makeSet(w, h), road: makeSet(w, h), mud: makeSet(w, h) };
+        (base.layers || []).forEach(function (layer) {
+            layer.elements.forEach(function (e) {
+                var g = null;
+                if (layer.id === 'terrain') g = e.type === 'water' || e.type === 'mud' ? e.type : null;
+                else if (layer.id === 'features') g = e.type === 'structure' || e.type === 'hazard' || e.type === 'road' ? e.type : null;
+                if (g === null) return;
+                var cells = groundCells(e.shape, w, h);
+                for (var i = 0; i < cells.length; i++) if (cells[i]) sets[g][i] = 1;
+            });
+        });
+        return sets;
+    }
+
+    var GROUND_ORDER = ['water', 'structure', 'hazard', 'road', 'mud'];
+    function groundAt(sets, i) {
+        for (var g = 0; g < GROUND_ORDER.length; g++) if (sets[GROUND_ORDER[g]][i]) return GROUND_ORDER[g];
+        return null;
+    }
+
+    /** Measured distance between two cells in whole feet. */
+    function ftBetween(a, b) {
+        var dx = a[0] - b[0], dy = a[1] - b[1];
+        return Math.round(Math.sqrt(dx * dx + dy * dy) * cat().cell_ft);
+    }
+
+    /**
+     * Soft checks, same list and order as BattleGameMap::layoutWarnings. game: {teams: [{id, side?}], objective_ids, objective_types?: {id: type},
+     * team_structure?, players_max}. base: the clean pinned field document, or null for a generic playfield.
+     * Spacing and room warnings carry the measured number (ft and min_ft, or sqft per player and players).
+     */
+    function layoutWarnings(doc, roles, game, base) {
+        var L = cat().limits, out = [], markers = [], lines = [], cf = cat().cell_ft, w = doc.grid.w, h = doc.grid.h;
         var mtypes = cat().layout_types.markers;
         doc.layers.forEach(function (layer, li) {
+            if (layer.id === 'structures') {
+                layer.elements.forEach(function (e, ei) {
+                    if (e.shape.kind === 'line') lines.push({ path: 'layers[' + li + '].elements[' + ei + ']', shape: e.shape });
+                });
+            }
             if (layer.id !== 'markers') return;
             layer.elements.forEach(function (e, ei) {
                 markers.push({
@@ -855,46 +970,82 @@
         var isSpawn = function (m) { return m.type === 'spawn' || m.type === 'respawn'; };
         markers.forEach(function (m, i) {
             if (!isSpawn(m) || m.team === null) return;
+            var best = null, withTeam = null;
             for (var j = 0; j < i; j++) {
                 var o = markers[j];
-                if (isSpawn(o) && o.team !== null && o.team !== m.team && closerThanFt(m.cell, o.cell, L.warn_spawn_ft)) { out.push({ code: 'spawns_close', path: m.path }); break; }
+                if (isSpawn(o) && o.team !== null && o.team !== m.team && closerThanFt(m.cell, o.cell, L.warn_spawn_ft)) {
+                    var d = ftBetween(m.cell, o.cell);
+                    if (best === null || d < best) { best = d; withTeam = o.team; }
+                }
             }
+            if (best !== null) out.push({ code: 'spawns_close', path: m.path, ft: best, min_ft: L.warn_spawn_ft, team: m.team, other: withTeam });
         });
         markers.forEach(function (m) {
             if (!isSpawn(m) || m.team === null) return;
+            var best = null, withTeam = null;
             for (var j = 0; j < markers.length; j++) {
                 var o = markers[j];
-                if (o.type === 'team_start' && o.team !== null && o.team !== m.team && closerThanFt(m.cell, o.cell, L.warn_spawn_enemy_ft)) { out.push({ code: 'spawn_near_enemy_start', path: m.path }); break; }
+                if (o.type === 'team_start' && o.team !== null && o.team !== m.team && closerThanFt(m.cell, o.cell, L.warn_spawn_enemy_ft)) {
+                    var d = ftBetween(m.cell, o.cell);
+                    if (best === null || d < best) { best = d; withTeam = o.team; }
+                }
             }
+            if (best !== null) out.push({ code: 'spawn_near_enemy_start', path: m.path, ft: best, min_ft: L.warn_spawn_enemy_ft, team: m.team, other: withTeam });
         });
-        var starts = {}, startTeams = 0;
+        // Where one side starting nearer an objective is the design (attack and defend, players against NPCs, protect the VIP), the two fairness checks are skipped.
+        var asym = ASYMMETRIC_STRUCTURES.indexOf(game.team_structure) >= 0;
+        (game.teams || []).forEach(function (t) { if (['attackers', 'defenders', 'npc'].indexOf(t.side) >= 0) asym = true; });
+        var starts = {}, startTeams = 0, objTypes = ['flag', 'capture_point', 'objective'];
         markers.forEach(function (m) {
             if (m.type === 'team_start' && m.team !== null) {
                 if (!starts[m.team]) { starts[m.team] = []; startTeams++; }
                 starts[m.team].push(m.cell);
             }
         });
-        if (startTeams >= 2) {
+        var nearestFt = function (cell, cells, best) {
+            cells.forEach(function (c) {
+                var dx = cell[0] - c[0], dy = cell[1] - c[1], d = Math.sqrt(dx * dx + dy * dy) * cf;
+                best = best === null ? d : Math.min(best, d);
+            });
+            return best;
+        };
+        if (startTeams >= 2 && !asym) {
             markers.forEach(function (m) {
-                if (['flag', 'capture_point', 'objective'].indexOf(m.type) < 0 || m.team !== null) return;
+                if (objTypes.indexOf(m.type) < 0 || m.team !== null) return;
                 var ds = [];
-                Object.keys(starts).forEach(function (t) {
-                    var best = null;
-                    starts[t].forEach(function (c) {
-                        var dx = m.cell[0] - c[0], dy = m.cell[1] - c[1], d = Math.sqrt(dx * dx + dy * dy) * cf;
-                        best = best === null ? d : Math.min(best, d);
-                    });
-                    ds.push(best);
-                });
+                Object.keys(starts).forEach(function (t) { ds.push(nearestFt(m.cell, starts[t], null)); });
                 var mx = Math.max.apply(null, ds), mn = Math.min.apply(null, ds);
                 if (mx > 0 && (mx - mn) * 100 > L.warn_imbalance_pct * mx) out.push({ code: 'start_imbalance', path: m.path });
             });
+            // owned_imbalance: an objective with markers owned by two or more teams; each marker's distance to the nearest enemy start
+            // should be about the same. Reported once per objective, on its most exposed marker.
+            var owned = {}, order = [];
+            markers.forEach(function (m) {
+                if (objTypes.indexOf(m.type) < 0 || m.team === null || m.objective === null) return;
+                var best = null;
+                Object.keys(starts).forEach(function (t) { if (Number(t) !== m.team) best = nearestFt(m.cell, starts[t], best); });
+                if (best === null) return;
+                if (!has(owned, m.objective)) { owned[m.objective] = []; order.push(m.objective); }
+                owned[m.objective].push({ path: m.path, team: m.team, d: best });
+            });
+            order.forEach(function (oid) {
+                var list = owned[oid], teams = {}, nt = 0;
+                list.forEach(function (e) { if (!teams[e.team]) { teams[e.team] = 1; nt++; } });
+                if (nt < 2) return;
+                var ds = list.map(function (e) { return e.d; }), mx = Math.max.apply(null, ds), mn = Math.min.apply(null, ds);
+                if (mx > 0 && (mx - mn) * 100 > L.warn_imbalance_pct * mx) {
+                    out.push({ code: 'owned_imbalance', path: list[ds.indexOf(mn)].path, objective: oid, ft_min: Math.round(mn), ft_max: Math.round(mx) });
+                }
+            });
         }
         (game.teams || []).forEach(function (t) {
-            var ok = markers.some(function (m) { return (m.type === 'team_start' || m.type === 'respawn') && m.team === t.id; });
+            var ok = markers.some(function (m) { return START_MARKERS.indexOf(m.type) >= 0 && m.team === t.id; });
             if (!ok) out.push({ code: 'team_missing_start', path: 'teams.' + t.id });
         });
+        var otypes = game.objective_types || {};
         (game.objective_ids || []).forEach(function (oid) {
+            var otype = has(otypes, oid) ? otypes[oid] : null;
+            if (otype !== null && NON_SPATIAL_OBJECTIVES.indexOf(otype) >= 0) return;
             if (!markers.some(function (m) { return m.objective === oid; })) out.push({ code: 'objective_missing', path: 'objectives.' + oid });
         });
         markers.forEach(function (m) {
@@ -909,8 +1060,48 @@
             if (seen[k]) out.push({ code: 'markers_stacked', path: m.path });
             seen[k] = true;
         });
+        // Against the ground of the pinned field: marker_on_ground and spawn_near_nogo (the hazard half).
+        var sets = base ? groundSets(base, w, h) : null, ground = {};
+        if (sets) {
+            markers.forEach(function (m) {
+                var g = groundAt(sets, m.cell[1] * w + m.cell[0]);
+                if (g !== null) { ground[m.path] = g; out.push({ code: 'marker_on_ground', path: m.path, ground: g }); }
+            });
+            // A wall, boundary or barricade run wholly through a structure or water is on the ground too.
+            lines.forEach(function (ln) {
+                var hit = null, samples = edgeSamples(ln.shape.points, false, w, h);
+                ['water', 'structure'].forEach(function (g) {
+                    if (hit !== null) return;
+                    for (var si = 0; si < samples.length; si++) {
+                        var cells = samples[si], all = cells.length > 0;
+                        for (var ci = 0; ci < cells.length; ci++) if (!sets[g][cells[ci][1] * w + cells[ci][0]]) all = false;
+                        if (all) { hit = g; return; }
+                    }
+                });
+                if (hit !== null) out.push({ code: 'marker_on_ground', path: ln.path, ground: hit });
+            });
+        }
+        // spawn_near_nogo: a start, spawn, respawn or base within warn_nogo_buffer_ft of a no-go cell (or a hazard, with a base).
+        var buf = L.warn_nogo_buffer_ft || 15, rad = Math.floor((buf + cf - 1) / cf);
+        markers.forEach(function (m) {
+            if (['team_start', 'spawn', 'respawn', 'base'].indexOf(m.type) < 0) return;
+            var useHaz = !!sets && ground[m.path] !== 'hazard', best = null, near = null;
+            for (var dy = -rad; dy <= rad; dy++) {
+                for (var dx = -rad; dx <= rad; dx++) {
+                    var x = m.cell[0] + dx, y = m.cell[1] + dy, d2 = dx * dx + dy * dy;
+                    if (x < 0 || y < 0 || x >= w || y >= h || d2 * cf * cf > buf * buf || (best !== null && d2 >= best)) continue;
+                    var i = y * w + x;
+                    if (roles.nogo[i]) { best = d2; near = 'nogo'; }
+                    else if (useHaz && sets.hazard[i]) { best = d2; near = 'hazard'; }
+                }
+            }
+            if (best !== null) out.push({ code: 'spawn_near_nogo', path: m.path, ft: Math.round(Math.sqrt(best) * cf), min_ft: buf, near: near });
+        });
         var pm = game.players_max;
-        if (pm !== null && pm !== undefined && pm > 0 && setCount(roles.playable) * cf * cf < L.warn_density_sqft * pm) out.push({ code: 'density_low', path: 'playable' });
+        if (pm !== null && pm !== undefined && pm > 0) {
+            var sq = setCount(roles.playable) * cf * cf;
+            if (sq < L.warn_density_sqft * pm) out.push({ code: 'density_low', path: 'playable', sqft: Math.floor(sq / pm), players: pm });
+        }
         return out;
     }
 
@@ -1236,6 +1427,7 @@
         var sw = layout.grid.w, sh0 = layout.grid.h, fms = makeSet(sw, sh0);
         items.forEach(function (it) {
             if (it.layer === 'zones') return;
+            if (it.layer === 'markers' && CONTEXT_MARKERS.indexOf(it.el.type) >= 0) return; // a reeve or monster start may stand off the playable ground
             var s = requirementCells(it.el, it.layer, sw, sh0);
             for (var i = 0; i < s.length; i++) if (s[i]) fms[i] = 1;
         });
@@ -1308,7 +1500,7 @@
             if (!placed) return null;
             var pitems = listElements(placed.doc), bad = [], inside = 0;
             pitems.forEach(function (it, idx) {
-                var prob = containmentProblem(it.el.shape, it.layer, gw, gh, roles.playable, roles.nogo);
+                var prob = containmentProblem(it.el.shape, it.layer, gw, gh, roles.playable, roles.nogo, it.el.type);
                 if (prob) bad.push({ idx: idx, problem: prob }); else inside++;
             });
             return { cd: cd, t: t, placed: placed, pitems: pitems, bad: bad, inside: inside };
@@ -1402,11 +1594,14 @@
             badIdx[b.idx] = true;
             report.misfits.push(misfitRow(it, b.problem, b.problem === 'in_nogo' ? nogoZoneOf(it, nogoSets, gw, gh) : null));
         });
-        // Terrain under placed markers (water, woods and the like drawn on the target).
+        // Ground under placed markers: terrain drawn on the target (water, woods and the like), and its structures and hazards.
         var tset = [];
         (tgt.layers || []).forEach(function (layer) {
-            if (layer.id !== 'terrain') return;
-            layer.elements.forEach(function (te) { tset.push({ id: te.id, type: te.type, name: te.name || '', set: rasterizeArea(te.shape, gw, gh) }); });
+            layer.elements.forEach(function (te) {
+                if (layer.id === 'terrain' || (layer.id === 'features' && (te.type === 'structure' || te.type === 'hazard'))) {
+                    tset.push({ id: te.id, type: te.type, name: te.name || '', set: groundCells(te.shape, gw, gh) });
+                }
+            });
         });
         best.pitems.forEach(function (it, idx) {
             if (badIdx[idx] || it.layer !== 'markers') return;
@@ -1423,7 +1618,7 @@
                 }
             });
         });
-        report.warnings = layoutWarnings(report.doc, roles, input.game || { teams: [], objective_ids: [], players_max: null });
+        report.warnings = layoutWarnings(report.doc, roles, input.game || { teams: [], objective_ids: [], players_max: null }, tgt);
         function centre2(sh) { return [2 * sh.x + (sh.w || 1), 2 * sh.y + (sh.h || 1)]; }
         // Rigid placement keeps distances; verify on the markers anyway (the report states it).
         var srcPts = items.filter(function (it) { return it.layer === 'markers'; }).slice(0, 60);
@@ -1444,8 +1639,15 @@
             if (it.el.type === 'team_start' && !badIdx[idx] && it.el.team_id !== null && it.el.team_id !== undefined) startsIn[it.el.team_id] = true;
         });
         var startsOk = Object.keys(startTeams).every(function (tid) { return startsIn[tid]; });
+        // Every marker that stands for an objective (a flag, a capture point) must be placed too, however many cones come with it.
+        var lostObjectives = [];
+        best.pitems.forEach(function (it, idx) {
+            if (!badIdx[idx] || it.layer !== 'markers' || it.el.objective_id === null || it.el.objective_id === undefined) return;
+            if (lostObjectives.indexOf(it.el.objective_id) < 0) lostObjectives.push(it.el.objective_id);
+        });
+        report.unplaced_objectives = lostObjectives;
         if (best.inside === total) report.verdict = 'fits';
-        else if (best.inside * 100 >= okPct * total && startsOk) report.verdict = 'fits_with_changes';
+        else if (best.inside * 100 >= okPct * total && startsOk && !lostObjectives.length) report.verdict = 'fits_with_changes';
         else report.verdict = 'does_not_fit';
         return report;
     }
@@ -1552,6 +1754,9 @@
     // ------------------------------------------------------------------ site rules (mirror BattleGameFit)
 
     var FIT_NOUN = { projectiles: 'archery', spell_balls: 'thrown spell balls', siege: 'siege weapons', anchored_props: 'staked props', 'props.structure': 'structures' };
+    var FIT_HARD_SURFACES = ['pavement', 'indoor_floor', 'gravel']; // BattleGameFit::HARD_SURFACES
+    /** The noun a message uses: projectiles are archery under no_projectiles and thrown weapons under no_thrown. */
+    function fitNoun(rule, sw) { return sw === 'projectiles' && rule === 'no_thrown' ? 'thrown weapons' : FIT_NOUN[sw]; }
     var FIT_FORBIDS = { no_projectiles: 'projectiles', no_thrown: 'thrown items', no_siege: 'siege weapons', no_stakes: 'staking things in the ground', no_structures: 'structures' };
 
     function switchLevel(game, sw) {
@@ -1579,6 +1784,8 @@
         site = site || {};
         var by = {}, out = [], checks = cat().site_rule_checks;
         rules.forEach(function (r) { by[r.rule] = r; });
+        // A pavement, indoor floor or gravel surface is a hard surface even when the rule was not ticked.
+        if (!has(by, 'hard_surface') && FIT_HARD_SURFACES.indexOf(site.surface) >= 0) by.hard_surface = { rule: 'hard_surface', value_int: null, value_text: '', note: '' };
         var name = site.name ? String(site.name) : null, it = name || 'this site', It = name || 'This site';
         var add = function (rule, level, field, message) { out.push({ rule: rule, level: level, field: field, message: message }); };
         var cap1 = function (s) { return s.charAt(0).toUpperCase() + s.slice(1); };
@@ -1587,9 +1794,9 @@
             var r = by[key], def = cat().site_rules[key];
             if (has(FIT_FORBIDS, key)) {
                 checks[key].forEach(function (sw) {
-                    var noun = FIT_NOUN[sw], v = switchLevel(game, sw);
+                    var noun = fitNoun(key, sw), v = switchLevel(game, sw);
                     if (v === 'required') add(key, 'conflict', sw, 'This game needs ' + noun + '. ' + It + ' does not allow ' + FIT_FORBIDS[key] + '.');
-                    else if (v === 'allowed') add(key, 'adjust', sw, cap1(noun) + " is optional in this game and not allowed here. This layout will be marked 'no " + noun + " at this site'.");
+                    else if (v === 'allowed') add(key, 'adjust', sw, cap1(noun) + " is optional in this game and not allowed here. This map will be marked 'no " + noun + " at this site'.");
                     else if (v === 'none') add(key, 'fits', sw, 'No ' + noun + ' needed. Fits ' + it + "'s rule.");
                     else add(key, 'ask', sw, 'Does this game use ' + noun + '? ' + It + ' does not allow ' + FIT_FORBIDS[key] + '.');
                 });
@@ -1597,7 +1804,7 @@
                 if (r.value_int === null || r.value_int === undefined) return;
                 var cap = Number(r.value_int), mn = game.total_min, mx = game.total_max;
                 if (mn !== null && mn !== undefined && Number(mn) > cap) add(key, 'conflict', 'total_min', 'Needs at least ' + Number(mn) + ' players. ' + It + ' holds ' + cap + '.');
-                else if (mx === null || mx === undefined || Number(mx) > cap) add(key, 'adjust', 'total_max', 'Cap this layout at ' + cap + ' players.');
+                else if (mx === null || mx === undefined || Number(mx) > cap) add(key, 'adjust', 'total_max', 'Cap this map at ' + cap + ' players.');
                 else add(key, 'fits', 'total_max', 'Fits the ' + cap + ' player limit.');
             } else if (def.level === 'soft') {
                 var heavy = Number(game.running_heavy || 0) === 1;
@@ -1781,6 +1988,45 @@
         if (e.note === undefined) e.note = '';
         layerOf(d, layer).elements.push(e);
         return { doc: d, id: e.id };
+    }
+    /**
+     * Both teams' starts and respawns at the two ends of the longer side of the open ground, on the centre line. teamIds is two ids,
+     * roles is cellRoles(doc). A new document, or null when there are not two teams or under 10 open squares along that side.
+     */
+    function placeStarts(doc, teamIds, roles) {
+        if (!teamIds || teamIds.length !== 2) return null;
+        var w = roles.w, h = roles.h, cells = [], x, y, i;
+        var x0 = w, x1 = -1, y0 = h, y1 = -1;
+        for (y = 0; y < h; y++) for (x = 0; x < w; x++) {
+            i = y * w + x;
+            if (!roles.playable[i] || roles.nogo[i]) continue;
+            cells.push({ x: x, y: y });
+            x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y);
+        }
+        if (!cells.length) return null;
+        var wide = x1 - x0 >= y1 - y0;
+        var lo = wide ? x0 : y0, hi = wide ? x1 : y1, mid = wide ? (y0 + y1) / 2 : (x0 + x1) / 2;
+        if (hi - lo + 1 < 10) return null;
+        var step = Math.max(2, Math.round((hi - lo) * 0.15));
+        var used = {};
+        (doc.layers || []).forEach(function (l) {
+            if (l.id !== 'markers') return;
+            l.elements.forEach(function (e) { if (e.shape && e.shape.kind === 'point') used[e.shape.x + ',' + e.shape.y] = true; });
+        });
+        var targets = [['team_start', 0, lo + 1 + step], ['team_start', 1, hi - 1 - step], ['respawn', 0, lo + 1], ['respawn', 1, hi - 1]];
+        var out = doc;
+        for (var t = 0; t < targets.length; t++) {
+            var tx = wide ? targets[t][2] : mid, ty = wide ? mid : targets[t][2], best = null, bestD = Infinity;
+            for (var c = 0; c < cells.length; c++) {
+                if (used[cells[c].x + ',' + cells[c].y]) continue;
+                var d = (cells[c].x - tx) * (cells[c].x - tx) + (cells[c].y - ty) * (cells[c].y - ty);
+                if (d < bestD) { bestD = d; best = cells[c]; }
+            }
+            if (!best) return null;
+            used[best.x + ',' + best.y] = true;
+            out = addElement(out, 'markers', { type: targets[t][0], shape: { kind: 'point', x: best.x, y: best.y }, team_id: teamIds[targets[t][1]] }).doc;
+        }
+        return out;
     }
     function updateElement(doc, id, patch) {
         var d = clone(doc), f = findElement(d, id);
@@ -2131,6 +2377,18 @@
     }
 
     /** What a pointer is over: fractional position, the cell, the nearest grid corner, in cell units. */
+    /** Where a cone sits in its square, in cells from the square's top-left: the centre or 0.22 in from a corner. */
+    var CONE_AT = { c: [0.5, 0.5], nw: [0.22, 0.22], ne: [0.78, 0.22], sw: [0.22, 0.78], se: [0.78, 0.78] };
+    /** The spot a cone would snap to for a pointer at document point (px, py): the nearest of the centre and four corners of its square. */
+    function coneSnap(px, py) {
+        var cx = Math.floor(px), cy = Math.floor(py), fx = px - cx, fy = py - cy, best = 'c', bd = Infinity;
+        Object.keys(CONE_AT).forEach(function (k) {
+            var dx = fx - CONE_AT[k][0], dy = fy - CONE_AT[k][1], dd = dx * dx + dy * dy;
+            if (dd < bd) { bd = dd; best = k; }
+        });
+        return { cx: cx, cy: cy, anchor: best, x: cx + CONE_AT[best][0], y: cy + CONE_AT[best][1] };
+    }
+
     function pointerCell(rect, vb, clientX, clientY) {
         var d = screenToDoc(rect, vb, clientX, clientY);
         return { x: d[0], y: d[1], cx: Math.floor(d[0]), cy: Math.floor(d[1]), kx: Math.round(d[0]), ky: Math.round(d[1]) };
@@ -2204,8 +2462,15 @@
         };
     }
 
+    // The palette entries shown outside "More" (armed keys, without a team or objective suffix).
+    var PALETTE_BASIC = {
+        field: ['role:playable', 'role:nogo', 'type:features:tree', 'type:terrain:water', 'type:features:structure', 'type:features:path'],
+        layout: ['type:markers:team_start', 'type:markers:respawn', 'type:structures:wall', 'type:structures:cone', 'type:zones:out_of_bounds']
+    };
+
     return {
         configure: configure, catalog: cat,
+        PALETTE_BASIC: PALETTE_BASIC, placeStarts: placeStarts,
         // sets
         makeSet: makeSet, runsToSet: runsToSet, toRuns: toRuns, setCount: setCount, setUnion: setUnion,
         setSubtract: setSubtract, setIntersects: setIntersects, components: components,
@@ -2216,11 +2481,11 @@
         setMode: setMode, setLayoutContext: setLayoutContext, layoutContext: layoutContext, typesOf: typesOf,
         decode: decode, capErrors: capErrors, validateField: validateField, validateLayout: validateLayout, layoutRoles: layoutRoles,
         layoutWarnings: layoutWarnings, clearRefs: clearRefs, remapRefs: remapRefs, transform: transform,
-        footprintBox: footprintBox, place: place, fitCheck: fitCheck, fitCheckSteps: fitCheckSteps, runFitCheck: runFitCheck, ruleDiff: ruleDiff, placer: placer, containmentProblem: containmentProblem,
+        NON_SPATIAL_OBJECTIVES: NON_SPATIAL_OBJECTIVES, footprintBox: footprintBox, place: place, fitCheck: fitCheck, fitCheckSteps: fitCheckSteps, runFitCheck: runFitCheck, ruleDiff: ruleDiff, placer: placer, containmentProblem: containmentProblem,
         siteConflicts: siteConflicts, ruleSignature: ruleSignature, validAcks: validAcks, unackedConflicts: unackedConflicts,
         mirrorForTeam: mirrorForTeam, snapToElements: snapToElements, cellRoles: cellRoles, stripText: stripText, newProblems: newProblems,
         // editing
-        newField: newField, paintCells: paintCells, addElement: addElement, updateElement: updateElement,
+        CONE_AT: CONE_AT, coneSnap: coneSnap, newField: newField, paintCells: paintCells, addElement: addElement, updateElement: updateElement,
         removeElements: removeElements, addNogo: addNogo, updateNogo: updateNogo, removeNogo: removeNogo,
         addLabel: addLabel, updateLabel: updateLabel, removeLabels: removeLabels, moveElements: moveElements,
         resizeCanvas: resizeCanvas, nextId: nextId, copyElements: copyElements, pasteElements: pasteElements,

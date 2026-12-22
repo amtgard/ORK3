@@ -26,7 +26,7 @@ const RULES = {
   win_margin: [{ win_metric: 'kills' }, { win_metric: 'none' }],
   tie_breaker: [{ win_metric: 'points' }, { win_metric: 'none' }],
   rounds_count: [{ round_structure: 'best_of_n' }, { round_structure: 'single_continuous' }],
-  round_minutes_min: [{ round_structure: 'halves' }, { round_structure: 'best_of_n' }],
+  round_minutes_min: [{ round_structure: 'halves' }, { round_structure: 'campaign' }],
   round_minutes_max: [{ round_structure: 'timed_rounds' }, { round_structure: 'campaign' }],
   armor_cap: [{ armor: 'capped' }, { armor: 'none' }]
 };
@@ -137,4 +137,25 @@ test('specOf reads both the array and the object encoding', () => {
   assert.deepEqual(C.specOf(catalog.CORE_FIELDS.title), { type: 'text', required: true, max: 120 });
   assert.deepEqual(C.specOf(catalog.CORE_FIELDS.players_min), { type: 'int', required: false, min: 1, max: 2000 });
   assert.equal(C.specOf(catalog.CORE_FIELDS.magic).options, 'TRISTATE');
+});
+
+test('fieldVisible: the rounds count shows for every round structure that repeats, minutes for rotating and best-of rounds', () => {
+  for (const rs of ['role_rotation', 'best_of_n', 'repeat_as_necessary', 'campaign', 'winner_stays', 'round_robin', 'halves', 'timed_rounds', 'rounds_until_elimination']) {
+    assert.equal(vis('rounds_count', { round_structure: rs }), true, rs);
+  }
+  assert.equal(vis('rounds_count', { round_structure: 'single_continuous' }), false);
+  for (const rs of ['role_rotation', 'best_of_n', 'halves', 'timed_rounds']) {
+    assert.equal(vis('round_minutes_min', { round_structure: rs }), true, rs);
+    assert.equal(vis('round_minutes_max', { round_structure: rs }), true, rs);
+  }
+  assert.equal(vis('round_minutes_max', { round_structure: 'winner_stays' }), false);
+});
+
+test('seedTeams: three or more teams seed Team 1, 2 and 3 (red, blue, green) and a fewest-teams of 3', () => {
+  const s = C.seedTeams('multi_team');
+  assert.deepEqual(s.teams.map((t) => [t.name, t.color]), [['Team 1', 'red'], ['Team 2', 'blue'], ['Team 3', 'green']]);
+  assert.equal(s.team_count_min, 3);
+  assert.equal(new Set(s.teams.map((t) => t.key)).size, 3);
+  assert.equal(C.seedTeams('two_team').team_count_min, undefined);
+  assert.equal(C.seedTeams('two_team').teams.length, 2);
 });

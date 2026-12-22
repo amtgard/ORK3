@@ -201,7 +201,7 @@ The Print button already calls `window.print()`.
   Saved tab no longer shows it to `Emily_BH`; the park page's Reports tab shows "Battle games of this park" and
   it opens the scoped list; print emulation (`page.emulateMedia({media:'print'})`) hides `.bgl-actions`.
 - [ ] **Step 4:** Full checks (README §9). **Step 5: Commit** `Battle games: copy and save UI, park and kingdom links, print`.
-- [ ] **Step 6: Push** `git push origin feature/battle-game-library`.
+- [ ] **Step 6: Push** `git push origin feature/battlegame-library`.
 
 ## Acceptance criteria
 

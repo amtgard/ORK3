@@ -34,7 +34,7 @@ final class BattleGameFeaturesPagesTest extends TestCase
     }
 
     /** Render one core page; $strip renders the template with its bgl_slot / bgl_addons lines removed (the page "without the frame"). */
-    private function core(string $method, string $param, int $uid, bool $strip = false): string
+    private function core(string $method, string $param, int $uid, bool $strip = false, array $get = []): string
     {
         $ctl = (new ReflectionClass(Controller_BattleGame::class))->newInstanceWithoutConstructor();
         $ctl->BattleGame = new Model_BattleGame();
@@ -42,7 +42,7 @@ final class BattleGameFeaturesPagesTest extends TestCase
         $ctl->data = ['BattleGameCsrf' => str_repeat('c', 64), 'BglEnabled' => true, 'BglUid' => $uid];
         $ctl->template = '';
         $saved = $_GET;
-        $_GET = [];
+        $_GET = $get;
         try {
             $ctl->$method($param);
             $data = $ctl->data;
@@ -78,8 +78,8 @@ final class BattleGameFeaturesPagesTest extends TestCase
 
     public function testTheCorePagesCarryEverySlotSiteOnce(): void
     {
-        $sites = ['game' => ['game_view_top', 'game_view_actions', 'game_view_notes', 'game_view_stats', 'game_view_props', 'game_view_credit'],
-            'edit' => ['game_edit_extra', 'game_edit_side'], 'index' => ['library_toolbar', 'library_tabs', 'library_scope_top']];
+        $sites = ['game' => ['game_view_top', 'game_view_primary', 'game_view_actions', 'game_view_notes', 'game_view_stats', 'game_view_props', 'game_view_credit'],
+            'edit' => ['game_edit_extra', 'game_edit_side'], 'index' => ['library_toolbar', 'library_tabs', 'library_scope_top', 'library_card_actions']];
         foreach ($sites as $page => $slots) {
             $src = (string) file_get_contents(DIR_UI . 'template/default/BattleGame_' . $page . '.tpl');
             foreach ($slots as $slot) {
@@ -88,6 +88,17 @@ final class BattleGameFeaturesPagesTest extends TestCase
             $this->assertSame(1, substr_count($src, "bgl_addons('" . ($page === 'index' ? 'library' : 'game_' . ($page === 'game' ? 'view' : 'edit')) . "')"));
         }
         $this->assertSame([], array_diff(array_merge(...array_values($sites)), BattleGameFeatures::SLOTS));
+    }
+
+    public function testEveryLibraryCardButAModifiersHasRun(): void
+    {
+        BattleGameFeatures::override(array_fill_keys(array_keys(BattleGameFeatures::FLAGS), true));
+        $game = $this->completeGame($this->o['owner'], ['visibility' => 'public', 'title' => 'BGLTESTrun one']);
+        $mod  = $this->completeGame($this->o['owner'], ['visibility' => 'public', 'title' => 'BGLTESTrun two', 'is_modifier' => 1]);
+        $html = $this->core('index', '', 0, false, ['q' => 'BGLTESTrun']);
+        $this->assertSame(1, substr_count($html, 'bgl-card-run'));
+        $this->assertStringContainsString('BattleGameX/run/' . $game . '"', $html);
+        $this->assertStringNotContainsString('BattleGameX/run/' . $mod . '"', $html);
     }
 
     public function testEveryCreativeRouteIsNotFoundWhenItsAdditionIsOff(): void

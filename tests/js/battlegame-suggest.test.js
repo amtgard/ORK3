@@ -162,10 +162,33 @@ test('the panel renders slots on the one shared registry, with the planned conte
     await new Promise((r) => setTimeout(r, 20));
     assert.deepEqual(Object.assign({}, seen.play_logged, { game: undefined }), { play_id: 44, game: undefined, park_id: 5, date: '2026-12-15' });
     assert.equal(seen.play_logged.game.id, 9);
+    // head-reeve-10: a game can be played again the same day; Undo takes back only the latest play.
+    const find = (label) => { let f = null; walk(body, (e) => { if (e.tagName === 'button' && e.textContent === label) f = e; }); return f; };
+    const posts = [];
+    globalThis.fetch = async (url, o) => { posts.push([url.split('/').pop(), o.body]); return { json: async () => ({ status: 0, play_id: 45 }) }; };
+    find('Played it again').listeners.click[0]();
+    await new Promise((r) => setTimeout(r, 20));
+    assert.equal(posts[0][0], 'play_log');
+    assert.equal(seen.play_logged.play_id, 45, 'the feedback slot follows the newest play');
+    let done = ''; walk(body, (e) => { if (e.className === 'bgl-suggest-done') done = e.textContent; });
+    assert.equal(done, 'Logged 2 times for 15 Dec 2026.');
+    globalThis.fetch = async (url, o) => { posts.push([url.split('/').pop(), o.body]); return { json: async () => ({ status: 0 }) }; };
+    find('Undo').listeners.click[0]();
+    await new Promise((r) => setTimeout(r, 20));
+    assert.equal(posts[1][0], 'play_undo');
+    assert.equal(seen.play_logged.play_id, 44, 'after Undo the earlier play is still logged');
+    walk(body, (e) => { if (e.className === 'bgl-suggest-done') done = e.textContent; });
+    assert.equal(done, 'Logged for 15 Dec 2026.');
   } finally {
     globalThis.BglSlots = saved.BglSlots; globalThis.fetch = saved.fetch; globalThis.addEventListener = saved.addEventListener;
     delete require.cache[require.resolve('../../orkui/template/default/script/battlegame-suggest.js')];
   }
+});
+
+test('parseLogged keeps a list of plays per game and reads the older single-play entries', () => {
+  assert.deepEqual(S.parseLogged('{"9":[44,45],"3":12}'), { 9: [44, 45], 3: [12] });
+  assert.deepEqual(S.parseLogged('{"9":[44,44,0,-1,2.5,"7"],"x":[1],"0":[2],"4":[]}'), { 9: [44] });
+  for (const bad of [null, '', 'not json', '[]', '5']) assert.deepEqual(S.parseLogged(bad), {}, String(bad));
 });
 
 test('loadAddons loads each address once and calls back when the new ones are done', () => {

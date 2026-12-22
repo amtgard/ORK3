@@ -18,6 +18,14 @@ final class BattleGameMap
 {
     /** Key added to an array that came from a JSON object but would otherwise read as a list. */
     private const OBJ_MARK = "\0obj";
+    /** Objectives with no place on the field: a layout is never missing a marker for these. Mirrored in bgm-core.js (NON_SPATIAL_OBJECTIVES). */
+    public const NON_SPATIAL_OBJECTIVES = ['elimination', 'last_player_standing', 'kill_count', 'vip_assassination', 'infection_conversion', 'no_winner_practice', 'skill_drill', 'brawl'];
+    /** Marker types that may sit on context (non-playable) ground. */
+    public const CONTEXT_MARKERS = ['reeve', 'monster_start'];
+    /** Team structures where one side starting nearer an objective is the design. */
+    public const ASYMMETRIC_STRUCTURES = ['asymmetric_attack_defense', 'pve_roles', 'vip'];
+    /** Marker types that count as a team's start. */
+    public const START_MARKERS = ['team_start', 'respawn', 'spawn', 'base', 'monster_start'];
 
     // -----------------------------------------------------------------------
     // Decoding
@@ -234,7 +242,7 @@ final class BattleGameMap
                 }
             }
         } elseif ($kind === 'polygon') {
-            $pts = array_map(static fn($p) => [2 * (int) $p[0], 2 * (int) $p[1]], $shape['points'] ?? []);
+            $pts = array_map(static fn ($p) => [2 * (int) $p[0], 2 * (int) $p[1]], $shape['points'] ?? []);
             $n   = count($pts);
             if ($n < 3) {
                 return $set;
@@ -328,7 +336,7 @@ final class BattleGameMap
                         $cells[] = [$p[0] - 1, $my];
                         $cells[] = [$p[0], $my];
                     }
-                    $out[] = array_values(array_filter($cells, static fn($c) => $c[0] >= 0 && $c[1] >= 0 && $c[0] < $w && $c[1] < $h));
+                    $out[] = array_values(array_filter($cells, static fn ($c) => $c[0] >= 0 && $c[1] >= 0 && $c[0] < $w && $c[1] < $h));
                 }
                 $prev = $p;
             }
@@ -370,7 +378,7 @@ final class BattleGameMap
         if ($n < 3) {
             return false;
         }
-        $p = array_map(static fn($q) => [(int) $q[0], (int) $q[1]], array_values($points));
+        $p = array_map(static fn ($q) => [(int) $q[0], (int) $q[1]], array_values($points));
         for ($i = 0; $i < $n; $i++) {
             if ($p[$i] === $p[($i + 1) % $n]) {
                 return false;
@@ -578,6 +586,7 @@ final class BattleGameMap
         // 8. Elements. First pass: ids and the set of ids labels may attach to.
         $elementIds = [];
         $cleanLayers = [];
+        $outPaths = ['terrain' => [], 'features' => []];
         foreach (['terrain', 'features'] as $layerId) {
             $out = [];
             $info = $layerEls[$layerId];
@@ -595,6 +604,7 @@ final class BattleGameMap
                 if ($c !== null) {
                     $c['id'] = $id;
                     $out[]   = $c;
+                    $outPaths[$layerId][] = $path;
                 }
             }
             $cleanLayers[] = ['id' => $layerId, 'elements' => $out];
@@ -617,6 +627,41 @@ final class BattleGameMap
                 if ($ry === 0 || $ry === $h - 1 || $rx0 === 0 || $rx1 === $w - 1) {
                     $warnings[] = self::err('playable_on_edge', 'playable');
                     break;
+                }
+            }
+            // Playable ground running up to (or over) a road, a parking lot or water. No-go cells are not playable.
+            $walk = $playableSet & ~$nogoSet;
+            $n    = $w * $h;
+            foreach ($cleanLayers as $cl) {
+                foreach ($cl['elements'] as $k => $e) {
+                    $traffic = ($cl['id'] === 'features' && $e['type'] === 'road') || ($cl['id'] === 'terrain' && $e['type'] === 'parking_lot');
+                    $water   = $cl['id'] === 'terrain' && $e['type'] === 'water';
+                    if (!$traffic && !$water) {
+                        continue;
+                    }
+                    $cells = self::groundCells($e['shape'], $w, $h);
+                    $hit   = false;
+                    for ($i = 0; $i < $n && !$hit; $i++) {
+                        if ($cells[$i] === "\0") {
+                            continue;
+                        }
+                        $x = $i % $w;
+                        $y = intdiv($i, $w);
+                        $hit = $walk[$i] !== "\0"
+                            || ($traffic && (($x > 0 && $walk[$i - 1] !== "\0") || ($x < $w - 1 && $walk[$i + 1] !== "\0")
+                                || ($y > 0 && $walk[$i - $w] !== "\0") || ($y < $h - 1 && $walk[$i + $w] !== "\0")));
+                    }
+                    if ($hit) {
+                        $warnings[] = self::err($traffic ? 'playable_near_traffic' : 'playable_over_water', $outPaths[$cl['id']][$k]);
+                    }
+                }
+            }
+        }
+        // A hazard with neither a name nor a note says nothing about what it is.
+        foreach ($cleanLayers as $cl) {
+            foreach ($cl['elements'] as $k => $e) {
+                if ($cl['id'] === 'features' && $e['type'] === 'hazard' && $e['name'] === '' && $e['note'] === '') {
+                    $warnings[] = self::err('hazard_unnamed', $outPaths['features'][$k]);
                 }
             }
         }
@@ -886,7 +931,55 @@ final class BattleGameMap
                 $s += ['runs' => $runs];
                 break;
         }
-        return ['id' => null, 'type' => $type, 'shape' => $s, 'name' => $name, 'note' => $note];
+        $clean = ['id' => null, 'type' => $type, 'shape' => $s, 'name' => $name, 'note' => $note];
+        // Terrain areas and hazards (areas and points) may ask the map to print their name (or type) on them; stored only when on.
+        $showLabel = $el['show_label'] ?? null;
+        if ($showLabel !== null && !is_bool($showLabel)) {
+            $v->e('bad_value', $path . '.show_label');
+            return null;
+        }
+        if ($showLabel === true && ($layer === 'terrain' || ($layer === 'features' && $type === 'hazard'))) {
+            $clean['show_label'] = true;
+        }
+        // An Other Space shows its label unless switched off (stored only when off).
+        if ($showLabel === false && $layer === 'features' && $type === 'context_area') {
+            $clean['show_label'] = false;
+        }
+        // An Other Object (a point) can show one of the catalogue's icons.
+        if ($layer === 'features' && $type === 'other') {
+            $icon = $el['icon'] ?? null;
+            if ($icon !== null && $icon !== '') {
+                if (!is_string($icon) || !isset(BattleGameCatalog::MAP_ICONS[$icon])) {
+                    $v->e('bad_value', $path . '.icon');
+                    return null;
+                }
+                $clean['icon'] = $icon;
+            }
+        }
+        // Walls and cones take one of the eleven palette colours; a cone also sits in the centre or a corner of its space.
+        if (in_array($layer, ['features', 'structures'], true) && in_array($type, BattleGameCatalog::MAP_COLORED_TYPES, true)) {
+            $color = $el['color'] ?? null;
+            if ($color !== null && $color !== '') {
+                if (!is_string($color) || !isset(BattleGameCatalog::MAP_COLORS[$color])) {
+                    $v->e('bad_value', $path . '.color');
+                    return null;
+                }
+                $clean['color'] = $color;
+            }
+            if ($type === 'cone') {
+                $anchor = $el['anchor'] ?? null;
+                if ($anchor !== null && $anchor !== '') {
+                    if (!is_string($anchor) || !in_array($anchor, BattleGameCatalog::MAP_CONE_ANCHORS, true)) {
+                        $v->e('bad_value', $path . '.anchor');
+                        return null;
+                    }
+                    if ($anchor !== 'c') {
+                        $clean['anchor'] = $anchor;
+                    }
+                }
+            }
+        }
+        return $clean;
     }
 
     /** Corner points [x, y], 0..w by 0..h, between $min and map_points of them; null (after reporting) on any error. */
@@ -926,7 +1019,8 @@ final class BattleGameMap
 
     /**
      * Validate a decoded layout document against the pinned base document (null for a free grid) and the
-     * game's reference ids ($refs = ['team' => int[], 'objective' => int[], 'zone' => int[]]).
+     * game's reference ids ($refs = ['team' => int[], 'objective' => int[], 'zone' => int[], 'objective_stage'? => [objective id => stage]]).
+     * A marker linked to an objective with a stage and no seq of its own gets the stage as its seq.
      * Same shape as validateField: [clean ?array, errors, warnings (always empty: see layoutWarnings), summary].
      *
      * @return array{0: ?array, 1: list<array{code: string, path: string}>, 2: list<array{code: string, path: string}>, 3: array}
@@ -1132,8 +1226,14 @@ final class BattleGameMap
                     } else {
                         $c['seq'] = (int) $el['seq'];
                     }
+                } elseif (in_array('seq', $refKinds, true) && isset($c['objective_id'])) {
+                    // Review game-wright-22: a marker linked to a staged objective takes the stage as its order when it has none of its own.
+                    $st = ($refs['objective_stage'] ?? [])[$c['objective_id']] ?? null;
+                    if (self::isInt($st) && (int) $st >= 1 && (int) $st <= (int) $L['seq_max']) {
+                        $c['seq'] = (int) $st;
+                    }
                 }
-                if ($roles['playable'] !== null && ($why = self::containmentProblem($c['shape'], $layerId, $w, $h, $roles['playable'], $roles['nogo'])) !== null) {
+                if ($roles['playable'] !== null && ($why = self::containmentProblem($c['shape'], $layerId, $w, $h, $roles['playable'], $roles['nogo'], $c['type'])) !== null) {
                     $v->e($why, $path . '.shape');
                 }
                 $out[] = $c;
@@ -1195,9 +1295,10 @@ final class BattleGameMap
     /**
      * Why a clean element shape may not sit where it is: 'in_nogo' (any covered cell, or any edge sample lying wholly in a
      * no-go cell) wins over 'outside_playable' (a marker or structure cell, or an edge sample, outside the playable area).
-     * Zones only refuse no-go; they may cover context. Null when the shape is fine.
+     * Zones only refuse no-go; they may cover context. A reeve or a monster start ($type) may also stand on context, where
+     * reeves stand and monsters wait, but is still refused in no-go. Null when the shape is fine.
      */
-    public static function containmentProblem(array $shape, string $layer, int $w, int $h, string $playable, string $nogo): ?string
+    public static function containmentProblem(array $shape, string $layer, int $w, int $h, string $playable, string $nogo, ?string $type = null): ?string
     {
         $zero = str_repeat("\0", $w * $h);
         $kind = $shape['kind'];
@@ -1236,7 +1337,8 @@ final class BattleGameMap
         if (($set & $nogo) !== $zero) {
             return 'in_nogo';
         }
-        if ($layer !== 'zones' && ($set & ~$playable) !== $zero) {
+        $onContext = $layer === 'markers' && in_array($type, self::CONTEXT_MARKERS, true);
+        if ($layer !== 'zones' && !$onContext && ($set & ~$playable) !== $zero) {
             return 'outside_playable';
         }
         return null;
@@ -1274,16 +1376,94 @@ final class BattleGameMap
     }
 
     /**
-     * Soft checks on a clean layout (never block). $game = ['teams' => [{id, name}], 'objective_ids' => int[], 'players_max' => ?int].
-     *
-     * @return list<array{code: string, path: string}>
+     * The cells an element of a clean base field covers, for ground checks: a point is one cell, a line the cells along it
+     * (both sides of each step), an area its rasterised cells.
      */
-    public static function layoutWarnings(array $doc, array $roles, array $game): array
+    private static function groundCells(array $shape, int $w, int $h): string
+    {
+        $kind = $shape['kind'] ?? '';
+        if ($kind === 'point') {
+            $s = str_repeat("\0", $w * $h);
+            $s[(int) $shape['y'] * $w + (int) $shape['x']] = "\1";
+            return $s;
+        }
+        if ($kind === 'line') {
+            $s = str_repeat("\0", $w * $h);
+            foreach (self::edgeSamples($shape['points'], false, $w, $h) as $cells) {
+                foreach ($cells as [$x, $y]) {
+                    $s[$y * $w + $x] = "\1";
+                }
+            }
+            return $s;
+        }
+        return self::rasterizeArea($shape, $w, $h);
+    }
+
+    /**
+     * What the ground of a clean base field is made of, as cell sets: water and mud (terrain), structure, hazard and road (features).
+     *
+     * @return array<string, string>
+     */
+    private static function groundSets(array $base, int $w, int $h): array
+    {
+        $sets = [];
+        foreach (['water', 'structure', 'hazard', 'road', 'mud'] as $g) {
+            $sets[$g] = str_repeat("\0", $w * $h);
+        }
+        foreach ($base['layers'] ?? [] as $layer) {
+            foreach ($layer['elements'] as $e) {
+                $g = $layer['id'] === 'terrain' ? (in_array($e['type'], ['water', 'mud'], true) ? $e['type'] : null)
+                    : ($layer['id'] === 'features' && in_array($e['type'], ['structure', 'hazard', 'road'], true) ? $e['type'] : null);
+                if ($g !== null) {
+                    $sets[$g] |= self::groundCells($e['shape'], $w, $h);
+                }
+            }
+        }
+        return $sets;
+    }
+
+    /** The ground a cell is on ('water', 'structure', 'hazard', 'road' or 'mud', in that order of precedence), or null. */
+    private static function groundAt(array $sets, int $i): ?string
+    {
+        foreach (['water', 'structure', 'hazard', 'road', 'mud'] as $g) {
+            if ($sets[$g][$i] !== "\0") {
+                return $g;
+            }
+        }
+        return null;
+    }
+
+    /** Measured distance between two cells in whole feet. */
+    private static function ftBetween(array $a, array $b): int
+    {
+        return (int) round(sqrt((float) self::d2($a, $b)) * BattleGameCatalog::CELL_FT);
+    }
+
+    /**
+     * Soft checks on a clean layout (never block).
+     * $game = ['teams' => [{id, name, side?}], 'objective_ids' => int[], 'objective_types' => [id => type]?, 'team_structure' => ?string, 'players_max' => ?int].
+     * $base is the clean pinned field document (or null for a generic playfield); with it the layout is checked against the ground.
+     * Spacing and room warnings carry the measured number: ft and min_ft, or sqft (per player) and players.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public static function layoutWarnings(array $doc, array $roles, array $game, ?array $base = null): array
     {
         $L   = BattleGameCatalog::LIMITS;
+        $cf  = BattleGameCatalog::CELL_FT;
+        $w   = (int) $doc['grid']['w'];
+        $h   = (int) $doc['grid']['h'];
         $out = [];
         $markers = [];   // [path, type, team_id, objective_id, cell]
+        $lines   = [];   // [path, shape] of structure-layer lines
         foreach ($doc['layers'] as $li => $layer) {
+            if ($layer['id'] === 'structures') {
+                foreach ($layer['elements'] as $ei => $e) {
+                    if (($e['shape']['kind'] ?? '') === 'line') {
+                        $lines[] = ['path' => 'layers[' . $li . '].elements[' . $ei . ']', 'shape' => $e['shape']];
+                    }
+                }
+            }
             if ($layer['id'] !== 'markers') {
                 continue;
             }
@@ -1293,17 +1473,25 @@ final class BattleGameMap
             }
         }
         $spawnTypes = ['spawn', 'respawn'];
-        // spawns_close: spawn or respawn markers of two different teams closer than warn_spawn_ft.
+        // spawns_close: spawn or respawn markers of two different teams closer than warn_spawn_ft (the nearest pair is reported).
         foreach ($markers as $i => $m) {
             if (!in_array($m['type'], $spawnTypes, true) || $m['team'] === null) {
                 continue;
             }
+            $best = null;
+            $with = null;
             for ($j = 0; $j < $i; $j++) {
                 $o = $markers[$j];
                 if (in_array($o['type'], $spawnTypes, true) && $o['team'] !== null && $o['team'] !== $m['team'] && self::closerThanFt($m['cell'], $o['cell'], (int) $L['warn_spawn_ft'])) {
-                    $out[] = self::err('spawns_close', $m['path']);
-                    break;
+                    $d = self::ftBetween($m['cell'], $o['cell']);
+                    if ($best === null || $d < $best) {
+                        $best = $d;
+                        $with = $o['team'];
+                    }
                 }
+            }
+            if ($best !== null) {
+                $out[] = self::err('spawns_close', $m['path']) + ['ft' => $best, 'min_ft' => (int) $L['warn_spawn_ft'], 'team' => $m['team'], 'other' => $with];
             }
         }
         // spawn_near_enemy_start.
@@ -1311,11 +1499,27 @@ final class BattleGameMap
             if (!in_array($m['type'], $spawnTypes, true) || $m['team'] === null) {
                 continue;
             }
+            $best = null;
+            $with = null;
             foreach ($markers as $o) {
                 if ($o['type'] === 'team_start' && $o['team'] !== null && $o['team'] !== $m['team'] && self::closerThanFt($m['cell'], $o['cell'], (int) $L['warn_spawn_enemy_ft'])) {
-                    $out[] = self::err('spawn_near_enemy_start', $m['path']);
-                    break;
+                    $d = self::ftBetween($m['cell'], $o['cell']);
+                    if ($best === null || $d < $best) {
+                        $best = $d;
+                        $with = $o['team'];
+                    }
                 }
+            }
+            if ($best !== null) {
+                $out[] = self::err('spawn_near_enemy_start', $m['path']) + ['ft' => $best, 'min_ft' => (int) $L['warn_spawn_enemy_ft'], 'team' => $m['team'], 'other' => $with];
+            }
+        }
+        // Where one side starting nearer an objective is the design (attack and defend, players against NPCs, protect the VIP),
+        // the two fairness checks below are skipped.
+        $asym = in_array($game['team_structure'] ?? null, self::ASYMMETRIC_STRUCTURES, true);
+        foreach ($game['teams'] ?? [] as $t) {
+            if (in_array($t['side'] ?? null, ['attackers', 'defenders', 'npc'], true)) {
+                $asym = true;
             }
         }
         // start_imbalance: an unowned objective marker much nearer one team's start than another's.
@@ -1325,16 +1529,17 @@ final class BattleGameMap
                 $starts[$m['team']][] = $m['cell'];
             }
         }
-        if (count($starts) >= 2) {
+        $objTypes = ['flag', 'capture_point', 'objective'];
+        if (count($starts) >= 2 && !$asym) {
             foreach ($markers as $m) {
-                if (!in_array($m['type'], ['flag', 'capture_point', 'objective'], true) || $m['team'] !== null) {
+                if (!in_array($m['type'], $objTypes, true) || $m['team'] !== null) {
                     continue;
                 }
                 $ds = [];
                 foreach ($starts as $cells) {
                     $best = null;
                     foreach ($cells as $c) {
-                        $d = sqrt((float) self::d2($m['cell'], $c)) * BattleGameCatalog::CELL_FT;
+                        $d = sqrt((float) self::d2($m['cell'], $c)) * $cf;
                         $best = $best === null ? $d : min($best, $d);
                     }
                     $ds[] = $best;
@@ -1345,12 +1550,53 @@ final class BattleGameMap
                     $out[] = self::err('start_imbalance', $m['path']);
                 }
             }
+            // owned_imbalance: an objective with markers owned by two or more teams; each marker's distance to the nearest enemy
+            // start should be about the same. Reported once per objective, on its most exposed marker.
+            $owned = [];
+            $order = [];
+            foreach ($markers as $m) {
+                if (!in_array($m['type'], $objTypes, true) || $m['team'] === null || $m['objective'] === null) {
+                    continue;
+                }
+                $best = null;
+                foreach ($starts as $team => $cells) {
+                    if ($team === $m['team']) {
+                        continue;
+                    }
+                    foreach ($cells as $c) {
+                        $d = sqrt((float) self::d2($m['cell'], $c)) * $cf;
+                        $best = $best === null ? $d : min($best, $d);
+                    }
+                }
+                if ($best === null) {
+                    continue;
+                }
+                if (!isset($owned[$m['objective']])) {
+                    $owned[$m['objective']] = [];
+                    $order[] = $m['objective'];
+                }
+                $owned[$m['objective']][] = ['path' => $m['path'], 'team' => $m['team'], 'd' => $best];
+            }
+            foreach ($order as $oid) {
+                $list  = $owned[$oid];
+                $teams = array_unique(array_column($list, 'team'));
+                if (count($teams) < 2) {
+                    continue;
+                }
+                $ds  = array_column($list, 'd');
+                $max = max($ds);
+                $min = min($ds);
+                if ($max > 0 && ($max - $min) * 100 > (int) $L['warn_imbalance_pct'] * $max) {
+                    $at = array_search($min, $ds, true);
+                    $out[] = self::err('owned_imbalance', $list[$at]['path']) + ['objective' => $oid, 'ft_min' => (int) round($min), 'ft_max' => (int) round($max)];
+                }
+            }
         }
-        // team_missing_start.
+        // team_missing_start: a team has a start, respawn, spawn, base or monster start.
         foreach ($game['teams'] ?? [] as $t) {
             $has = false;
             foreach ($markers as $m) {
-                if (($m['type'] === 'team_start' || $m['type'] === 'respawn') && $m['team'] === (int) $t['id']) {
+                if (in_array($m['type'], self::START_MARKERS, true) && $m['team'] === (int) $t['id']) {
                     $has = true;
                     break;
                 }
@@ -1359,8 +1605,13 @@ final class BattleGameMap
                 $out[] = self::err('team_missing_start', 'teams.' . (int) $t['id']);
             }
         }
-        // objective_missing.
+        // objective_missing: objectives with a place on the field (killing, brawling and the like have none).
+        $objectiveTypes = is_array($game['objective_types'] ?? null) ? $game['objective_types'] : [];
         foreach ($game['objective_ids'] ?? [] as $oid) {
+            $otype = $objectiveTypes[(int) $oid] ?? null;
+            if ($otype !== null && in_array($otype, self::NON_SPATIAL_OBJECTIVES, true)) {
+                continue;
+            }
             $has = false;
             foreach ($markers as $m) {
                 if ($m['objective'] === (int) $oid) {
@@ -1395,10 +1646,78 @@ final class BattleGameMap
             }
             $seen[$key] = true;
         }
+        // Against the ground of the pinned field: marker_on_ground and spawn_near_nogo (the hazard half).
+        $sets   = $base !== null ? self::groundSets($base, $w, $h) : null;
+        $ground = [];
+        if ($sets !== null) {
+            foreach ($markers as $m) {
+                $g = self::groundAt($sets, $m['cell'][1] * $w + $m['cell'][0]);
+                if ($g !== null) {
+                    $ground[$m['path']] = $g;
+                    $out[] = self::err('marker_on_ground', $m['path']) + ['ground' => $g];
+                }
+            }
+            // A wall, boundary or barricade run wholly through a structure or water is on the ground too.
+            foreach ($lines as $ln) {
+                $hit = null;
+                foreach (['water', 'structure'] as $g) {
+                    foreach (self::edgeSamples($ln['shape']['points'], false, $w, $h) as $cells) {
+                        $all = $cells !== [];
+                        foreach ($cells as [$x, $y]) {
+                            if ($sets[$g][$y * $w + $x] === "\0") {
+                                $all = false;
+                            }
+                        }
+                        if ($all) {
+                            $hit = $g;
+                            break 2;
+                        }
+                    }
+                }
+                if ($hit !== null) {
+                    $out[] = self::err('marker_on_ground', $ln['path']) + ['ground' => $hit];
+                }
+            }
+        }
+        // spawn_near_nogo: a start, spawn, respawn or base within warn_nogo_buffer_ft of a no-go cell (or a hazard, with a base).
+        $buf = (int) ($L['warn_nogo_buffer_ft'] ?? 15);
+        $rad = intdiv($buf + $cf - 1, $cf);
+        foreach ($markers as $m) {
+            if (!in_array($m['type'], ['team_start', 'spawn', 'respawn', 'base'], true)) {
+                continue;
+            }
+            $useHaz = $sets !== null && ($ground[$m['path']] ?? null) !== 'hazard';
+            $best   = null;
+            $near   = null;
+            for ($dy = -$rad; $dy <= $rad; $dy++) {
+                for ($dx = -$rad; $dx <= $rad; $dx++) {
+                    $x = $m['cell'][0] + $dx;
+                    $y = $m['cell'][1] + $dy;
+                    $d2 = $dx * $dx + $dy * $dy;
+                    if ($x < 0 || $y < 0 || $x >= $w || $y >= $h || $d2 * $cf * $cf > $buf * $buf || ($best !== null && $d2 >= $best)) {
+                        continue;
+                    }
+                    $i = $y * $w + $x;
+                    if ($roles['nogo'][$i] !== "\0") {
+                        $best = $d2;
+                        $near = 'nogo';
+                    } elseif ($useHaz && $sets['hazard'][$i] !== "\0") {
+                        $best = $d2;
+                        $near = 'hazard';
+                    }
+                }
+            }
+            if ($best !== null) {
+                $out[] = self::err('spawn_near_nogo', $m['path']) + ['ft' => (int) round(sqrt((float) $best) * $cf), 'min_ft' => $buf, 'near' => $near];
+            }
+        }
         // density_low.
         $pm = $game['players_max'] ?? null;
-        if ($pm !== null && (int) $pm > 0 && self::setCount((string) $roles['playable']) * BattleGameCatalog::CELL_FT * BattleGameCatalog::CELL_FT < (int) $L['warn_density_sqft'] * (int) $pm) {
-            $out[] = self::err('density_low', 'playable');
+        if ($pm !== null && (int) $pm > 0) {
+            $sq = self::setCount((string) $roles['playable']) * $cf * $cf;
+            if ($sq < (int) $L['warn_density_sqft'] * (int) $pm) {
+                $out[] = self::err('density_low', 'playable') + ['sqft' => intdiv($sq, (int) $pm), 'players' => (int) $pm];
+            }
         }
         return $out;
     }
@@ -1489,12 +1808,12 @@ final class BattleGameMap
         $sx = $minX + $maxX;
         $sy = $minY + $maxY;
         // Cell index flip, and corner (grid line) flip.
-        $cx = static fn(int $x): int => $fx ? $sx - $x : $x;
-        $cy = static fn(int $y): int => $fy ? $sy - $y : $y;
-        $px = static fn($x) => $fx ? $sx + 1 - $x : $x;
-        $py = static fn($y) => $fy ? $sy + 1 - $y : $y;
-        $cellOk   = static fn(int $x, int $y): bool => $x >= 0 && $x < $w && $y >= 0 && $y < $h;
-        $cornerOk = static fn($x, $y): bool => $x >= 0 && $x <= $w && $y >= 0 && $y <= $h;
+        $cx = static fn (int $x): int => $fx ? $sx - $x : $x;
+        $cy = static fn (int $y): int => $fy ? $sy - $y : $y;
+        $px = static fn ($x) => $fx ? $sx + 1 - $x : $x;
+        $py = static fn ($y) => $fy ? $sy + 1 - $y : $y;
+        $cellOk   = static fn (int $x, int $y): bool => $x >= 0 && $x < $w && $y >= 0 && $y < $h;
+        $cornerOk = static fn ($x, $y): bool => $x >= 0 && $x <= $w && $y >= 0 && $y <= $h;
         foreach ($doc['layers'] as $li => $layer) {
             foreach ($layer['elements'] as $ei => $el) {
                 $sh = $el['shape'];
@@ -1529,7 +1848,7 @@ final class BattleGameMap
                         $sh['runs'] = self::toRuns($out, $w, $h);
                         break;
                     default:
-                        $sh['points'] = array_map(static fn($p) => [$px($p[0]), $py($p[1])], $sh['points']);
+                        $sh['points'] = array_map(static fn ($p) => [$px($p[0]), $py($p[1])], $sh['points']);
                         foreach ($sh['points'] as $p) {
                             if (!$cornerOk($p[0], $p[1])) {
                                 return null;
@@ -1539,7 +1858,7 @@ final class BattleGameMap
                 $doc['layers'][$li]['elements'][$ei]['shape'] = $sh;
             }
         }
-        $flipRot = static fn(int $r): int => $op === 'rot180' ? ($r + 180) % 360 : (360 - $r) % 360;
+        $flipRot = static fn (int $r): int => $op === 'rot180' ? ($r + 180) % 360 : (360 - $r) % 360;
         foreach ($doc['labels'] as $i => $lab) {
             if (isset($lab['at'])) {
                 $doc['labels'][$i]['at'] = [$px($lab['at'][0]), $py($lab['at'][1])];
@@ -1615,8 +1934,8 @@ final class BattleGameMap
                         }
                         break;
                     default:
-                        $xs = array_map(static fn($p) => (int) $p[0], $sh['points']);
-                        $ys = array_map(static fn($p) => (int) $p[1], $sh['points']);
+                        $xs = array_map(static fn ($p) => (int) $p[0], $sh['points']);
+                        $ys = array_map(static fn ($p) => (int) $p[1], $sh['points']);
                         $ax = min($xs);
                         $bx = max($xs);
                         $ay = min($ys);
@@ -1694,7 +2013,7 @@ final class BattleGameMap
             }
             return [$a, $b];
         };
-        $r1 = static fn($v) => (float) (round($v * 10) / 10) + 0.0;
+        $r1 = static fn ($v) => (float) (round($v * 10) / 10) + 0.0;
         $out = $doc;
         $out['grid'] = ['w' => $gw, 'h' => $gh];
         $out['base'] = $base;
@@ -1726,7 +2045,7 @@ final class BattleGameMap
                         $sh['runs'] = self::toRuns($res, $gw, $gh);
                         break;
                     default:
-                        $sh['points'] = array_map(static fn($p) => $pt((int) $p[0], (int) $p[1], true), $sh['points']);
+                        $sh['points'] = array_map(static fn ($p) => $pt((int) $p[0], (int) $p[1], true), $sh['points']);
                 }
                 $out['layers'][$li]['elements'][$ei]['shape'] = $sh;
             }

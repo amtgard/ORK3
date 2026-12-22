@@ -107,12 +107,29 @@ final class BattleGameXRunnerTest extends TestCase
     public function testTheRunnerIsNotFoundWhenOffAndTheLinkOnlyShowsWhenOn(): void
     {
         $g = $this->full($this->o['owner']);
-        $link = BattleGameFeatures::render('game_view_actions', ['game' => ['id' => $g, 'via_slug' => true], 'slug' => self::SLUG]);
+        $link = BattleGameFeatures::render('game_view_primary', ['game' => ['id' => $g, 'via_slug' => true], 'slug' => self::SLUG]);
         $this->assertStringContainsString('BattleGameX/run/s/' . self::SLUG, $link);
-        $this->assertStringContainsString('Run this game', BattleGameFeatures::render('game_view_actions', ['game' => ['id' => $g], 'slug' => null]));
+        $this->assertStringContainsString('Run this game', BattleGameFeatures::render('game_view_primary', ['game' => ['id' => $g], 'slug' => null]));
+        $this->assertStringContainsString('class="bgl-btn bgl-btn-primary" id="bgx-run-link"', $link);
+        $this->assertSame('', BattleGameFeatures::render('game_view_actions', ['game' => ['id' => $g], 'slug' => null]), 'Run is not among the other actions');
         BattleGameFeatures::allOff();
         $this->assertSame('BattleGameX_notfound.tpl', $this->page((string) $g, $this->o['owner'])[1]['template']);
-        $this->assertSame('', BattleGameFeatures::render('game_view_actions', ['game' => ['id' => $g], 'slug' => null]));
+        $this->assertSame('', BattleGameFeatures::render('game_view_primary', ['game' => ['id' => $g], 'slug' => null]));
+    }
+
+    public function testRunIsOnEveryCardButNotOnAModifier(): void
+    {
+        $card = static fn (int $id, bool $mod) => BattleGameFeatures::render('library_card_actions', ['game' => ['id' => $id, 'is_modifier' => $mod], 'uid' => 0]);
+        $html = $card(7, false);
+        $this->assertSame(1, substr_count($html, 'BattleGameX/run/7"'));
+        $this->assertSame(1, substr_count($html, '>Run<'));
+        $this->assertStringContainsString('class="bgl-btn bgl-btn-primary bgl-card-run"', $html);
+        $this->assertSame('', $card(7, true));
+        $this->assertSame('', $card(0, false));
+        $this->assertSame('', BattleGameFeatures::render('game_view_primary', ['game' => ['id' => 7, 'core' => ['is_modifier' => 1]], 'slug' => null]));
+        BattleGameFeatures::allOff();
+        $this->assertSame('', $card(7, false));
+        $this->assertSame('', BattleGameFeatures::render('game_view_primary', ['game' => ['id' => 7], 'slug' => null]));
     }
 
     public function testTheRunnerWritesNothingToTheServer(): void
@@ -122,7 +139,7 @@ final class BattleGameXRunnerTest extends TestCase
         $core = (string) file_get_contents($dir . 'battlegame-x-runner-core.js');
         $this->assertDoesNotMatchRegularExpression('/fetch|XMLHttpRequest|localStorage|sendBeacon/', $core, 'the reducer is pure');
         preg_match_all("/post\('([a-z_]+)'/", $ui, $m);
-        $this->assertEqualsCanonicalizing(['play_parks', 'play_log'], array_values(array_unique($m[1])), "only the library's own play endpoints, and only from the finish screen");
+        $this->assertEqualsCanonicalizing(['play_parks', 'play_log', 'play_undo'], array_values(array_unique($m[1])), "only the library's own play endpoints, and only from the finish screen");
         preg_match_all("/BattleGame[A-Za-z]*Ajax\/[^'\"]*/", $ui, $u);
         $this->assertSame(['BattleGameAjax/'], array_values(array_unique($u[0])), 'the library\'s own endpoint only');
         $this->assertDoesNotMatchRegularExpression('/\balert\(|\bconfirm\(|\bprompt\(/', (string) preg_replace('/orkConfirm|orkAlert/', '', $ui . $core));

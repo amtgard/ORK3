@@ -423,7 +423,7 @@ test('attach: a pointer that is lost without pointerup ends its gesture and leav
   assert.deepEqual(log, ['down', 'up'], 'and a normal release followed by its lostpointercapture does nothing extra');
 });
 
-test('attach: wheel zooms about the pointer, the right mouse button does nothing', () => {
+test('attach: wheel zooms about the pointer, and the right mouse button never reaches the tool', () => {
   const svg = fakeSvg();
   const zooms = [];
   Tools.attach(svg, { getTool: () => ({ down() { throw new Error('no'); }, move() {}, up() {}, cancel() {} }), toPoint: () => ({}), panBy() {}, zoomAt: (f, x, y) => zooms.push([f, x, y]) });
@@ -433,4 +433,129 @@ test('attach: wheel zooms about the pointer, the right mouse button does nothing
   assert.ok(zooms[0][0] > 1);
   assert.deepEqual(zooms[0].slice(1), [40, 50]);
   svg.listeners.pointerdown(ev({ pointerType: 'mouse', button: 2 }));
+});
+
+test('attach: a right-click drag grabs the canvas and pans it, without drawing or cancelling a stroke in progress', () => {
+  const svg = fakeSvg();
+  const log = [];
+  const tool = { down: () => log.push('down'), move: () => log.push('move'), up: () => log.push('up'), cancel: () => log.push('cancel') };
+  const pans = [];
+  Tools.attach(svg, { getTool: () => tool, toPoint: (x, y) => ({ x, y }), panBy: (dx, dy) => pans.push([dx, dy]), zoomAt() {}, isPanKey: () => false });
+  svg.listeners.pointerdown(ev({ pointerType: 'mouse', button: 2, clientX: 50, clientY: 50 }));
+  svg.listeners.pointermove(ev({ pointerType: 'mouse', button: 2, clientX: 80, clientY: 40 }));
+  svg.listeners.pointerup(ev({ pointerType: 'mouse', button: 2, clientX: 80, clientY: 40 }));
+  assert.deepEqual(log, [], 'the tool saw nothing');
+  assert.deepEqual(pans, [[30, -10]], 'the canvas follows the hand');
+  // A stroke already under way is left alone by a right-click.
+  svg.listeners.pointerdown(ev({ pointerType: 'mouse', button: 0, pointerId: 1, clientX: 5, clientY: 5 }));
+  svg.listeners.pointerdown(ev({ pointerType: 'mouse', button: 2, pointerId: 2, clientX: 9, clientY: 9 }));
+  assert.deepEqual(log, ['down']);
+  svg.listeners.pointerup(ev({ pointerType: 'mouse', button: 0, pointerId: 1 }));
+  assert.deepEqual(log, ['down', 'up']);
+});
+
+test('attach: a trackpad two-finger scroll pans, a pinch (ctrl + wheel) and a mouse wheel notch zoom', () => {
+  const svg = fakeSvg();
+  const pans = [], zooms = [];
+  Tools.attach(svg, { getTool: () => ({ down() {}, move() {}, up() {}, cancel() {} }), toPoint: () => ({}), panBy: (dx, dy) => pans.push([dx, dy]), zoomAt: (f) => zooms.push(f), isPanKey: () => false });
+  const wheel = (extra) => svg.listeners.wheel(Object.assign({ deltaX: 0, deltaY: 0, deltaMode: 0, ctrlKey: false, clientX: 0, clientY: 0, preventDefault() {} }, extra));
+  wheel({ deltaX: 12, deltaY: 4 });
+  wheel({ deltaX: 0, deltaY: -9 });
+  assert.deepEqual(pans, [[-12, -4], [0, 9]], 'content follows the fingers');
+  assert.equal(zooms.length, 0);
+  wheel({ deltaY: -120 });
+  wheel({ deltaY: 3, ctrlKey: true });
+  wheel({ deltaY: 3, deltaMode: 1 });
+  assert.equal(zooms.length, 3);
+  assert.ok(zooms[0] > 1 && zooms[1] < 1);
+  assert.equal(pans.length, 2, 'none of those panned');
+});
+
+// ---- review additions: a pinch keeps the corners, pending/finish/undo chips, ring chip, locked layers
+
+test('attach: a second finger while tracing a polygon keeps every corner placed so far', () => {
+  const s = setup();
+  s.state.armed = T('terrain', 'water');
+  [[10, 10], [20, 10], [20, 20]].forEach(([x, y]) => { s.tools.polygon.down(s.K(x, y)); s.tools.polygon.up(s.K(x, y)); });
+  assert.equal(s.tools.polygon.pending(), 3);
+  const svg = fakeSvg();
+  Tools.attach(svg, { getTool: () => s.tools.polygon, toPoint: (x, y) => s.K(x, y), panBy() {}, zoomAt() {}, isPanKey: () => false });
+  svg.listeners.pointerdown(ev({ pointerId: 1, clientX: 30, clientY: 30 }));
+  svg.listeners.pointerdown(ev({ pointerId: 2, clientX: 40, clientY: 30 }));
+  assert.equal(s.tools.polygon.pending(), 3, 'the pinch must not throw the outline away');
+  svg.listeners.pointercancel(ev({ pointerId: 2 }));
+  assert.equal(s.tools.polygon.pending(), 3);
+  s.tools.polygon.cancel();
+  assert.equal(s.tools.polygon.pending(), 0, 'Escape still cancels the whole shape');
+});
+
+test('attach: a second finger drops a line press but keeps its points', () => {
+  const s = setup();
+  s.state.armed = T('features', 'fence');
+  s.tools.line.down(s.K(10, 10)); s.tools.line.up(s.K(10, 10));
+  s.tools.line.down(s.K(20, 10)); s.tools.line.up(s.K(20, 12));
+  const before = s.tools.line.pending();
+  assert.ok(before >= 1);
+  s.tools.line.down(s.K(30, 10));
+  s.tools.line.abortPress();
+  assert.equal(s.tools.line.pending(), before, 'the points placed so far stay; only the press is dropped');
+});
+
+test('pending, undoPoint and finish: a short or crossing shape stays so nothing is lost', () => {
+  const s = setup();
+  s.state.armed = T('terrain', 'water');
+  s.tools.polygon.up(s.K(10, 10)); s.tools.polygon.up(s.K(20, 10));
+  assert.equal(s.tools.polygon.pending(), 2);
+  assert.equal(s.tools.polygon.finish(), false);
+  assert.equal(s.tools.polygon.pending(), 2, 'two corners are not a polygon yet: they stay');
+  assert.ok(s.state.status.some((m) => /at least 3/.test(m)));
+  s.tools.polygon.up(s.K(20, 20));
+  assert.equal(s.tools.polygon.undoPoint(), true);
+  assert.equal(s.tools.polygon.pending(), 2);
+  s.tools.polygon.up(s.K(20, 20)); s.tools.polygon.up(s.K(10, 20));
+  assert.equal(s.tools.polygon.finish(), true);
+  assert.equal(s.tools.polygon.pending(), 0);
+  assert.equal(s.store.canUndo(), true);
+  // A bow-tie keeps its corners too.
+  s.tools.polygon.up(s.K(22, 22)); s.tools.polygon.up(s.K(30, 30)); s.tools.polygon.up(s.K(30, 22)); s.tools.polygon.up(s.K(22, 30));
+  assert.equal(s.tools.polygon.finish(), false);
+  assert.equal(s.tools.polygon.pending(), 4);
+  assert.equal(s.tools.line.pending(), 0);
+});
+
+test('measure: the Ring chip makes the next tap a ring, once', () => {
+  const s = setup();
+  const m = s.tools.measure;
+  assert.equal(m.ringArmed(), false);
+  m.armRing();
+  assert.equal(m.ringArmed(), true);
+  m.up(s.P(10, 10));
+  assert.equal(m.ringArmed(), false, 'one tap only');
+  assert.equal(s.state.ghost.filter((g) => g.type === 'ring').length, 1);
+  assert.equal(s.state.ghost.find((g) => g.type === 'ring').text, '20 ft');
+  s.state.ring = 35;
+  m.armRing(); m.up(s.P(12, 10));
+  assert.deepEqual(s.state.ghost.filter((g) => g.type === 'ring').map((g) => g.text), ['20 ft', '35 ft'], 'the size follows ctx.ring()');
+  m.armRing(); m.cancel();
+  assert.equal(m.ringArmed(), false);
+});
+
+test('editableIds: locked and hidden layers are skipped for every kind of thing', () => {
+  const s = setup();
+  s.state.armed = T('features', 'tree');
+  s.tools.paint.down(s.P(12, 12)); s.tools.paint.up(s.P(12, 12));
+  const d0 = s.store.doc();
+  const treeId = d0.layers.find((l) => l.id === 'features').elements[0].id;
+  const terrain = Core.addElement(d0, 'terrain', { type: 'water', shape: { kind: 'rect', x: 1, y: 1, w: 3, h: 3 } });
+  const nogo = Core.addNogo(terrain.doc, { name: 'Road', runs: [[2, 2, 3]] });
+  const all = [treeId, terrain.id, nogo.id];
+  let r = Tools.editableIds(nogo.doc, all, {}, {});
+  assert.deepEqual(r.ids, all);
+  r = Tools.editableIds(nogo.doc, all, { features: true }, { nogo: true });
+  assert.deepEqual(r.ids, [terrain.id]);
+  assert.deepEqual(r.skipped.sort(), [treeId, nogo.id].sort());
+  assert.deepEqual(Tools.editableIds(nogo.doc, ['nope'], {}, {}).ids, [], 'an unknown id is never editable');
+  const b = Tools.blockedMap({ markers: true }, { zones: true });
+  assert.deepEqual(Object.keys(b).sort(), ['features', 'labels', 'markers', 'nogo', 'playable', 'structures', 'terrain', 'zones']);
+  assert.equal(b.markers, true); assert.equal(b.zones, true); assert.equal(b.terrain, false);
 });

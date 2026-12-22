@@ -157,7 +157,7 @@ Commits: domain methods; Ajax endpoints; UI.
 ## Review fixes (3-4)
 
 Commit "Battle games: review fixes (phases 3-4)". Regression tests came first for every behavioural fix
-(`BattleGameReviewFixes34Test`, `BattleGameConcurrencyTest`, and edits to the pure and moderation tests).
+(`BattleGameHoldReleaseAndCopyTest`, `BattleGameConcurrencyTest`, and edits to the pure and moderation tests).
 
 - **I1** `copy()` refuses a held game (Status 3, checked on the first read and again on the locked row); a releasing officer who may read the held game gets the same answer as the owner; everyone who cannot see it still gets not found. `can_copy` and `can_save` are false while held. README D23.
 - **I2** Decision (a), tightened. `scope=held` (admin-only Held tab, admin-held games only), `mayReadHeld` admits an admin for `hold_level = 'admin'` only, D21 reworded (also covers N1). **Deviation from the review's wording:** an admin can no longer unshare a *private* game (it looks missing to them, `holdLevelFor` returns null for admin on a private row). Without that, an admin could "hold" any private draft and then read it through the new admin-level reader, which would have broken the guarantee that admin authority alone never opens somebody's private game. Removing a private game (and then reading it as removed) and the history endpoint stay admin powers by design (D21). The earlier note "admin may unshare private ones" no longer holds.
@@ -403,7 +403,7 @@ D53 to D60 in the README.
 
 ## Review fixes (8)
 
-Commit "Battle games: review fixes (phase 8)". Regression tests first for the behavioural fixes (`BattleGameReview8Test` unit and integration, extra cases in `BattleGameSuggestAttendanceTest`, `tests/js/battlegame-suggest.test.js`).
+Commit "Battle games: review fixes (phase 8)". Regression tests first for the behavioural fixes (`BattleGameHeadcountSqlTest` and `BattleGamePrintStylesheetTest` (unit, split from the old `BattleGameReview8Test`) and the integration `BattleGameReview8Test`, extra cases in `BattleGameSuggestAttendanceTest`, `tests/js/battlegame-suggest.test.js`).
 
 - **I1** `suggestCandidates` orders by this park's own games, this kingdom's own, "range holds n", "ideal range holds n", then recency (README D65). The reviewer's probe (510 newer wide games, one older park game ideal for 8) is `testTheCapKeepsTheBestFitsNotTheNewestEdits`: the park's game is in "great"; a signed-out viewer correctly does not see it. The "capped" hint says "the best matches of many". The optional second query for recently played games was not added (recency chips only apply to candidates; the cap now keeps the park's own games first).
 - **I2** One shared `BglSlots` registry with the planned `render(name, ctx, el)` and context keys, an `Addons` list in the `suggest` response and a loader (README D61). The build is corrected to the plan, so phase 9's `battlegame-x-slots.js` only has to create the registry when the panel has not (the panel does the same the other way round). Node tests drive `init()` with a fake DOM: a pre-existing registry receives the slots and the keys are present.
@@ -411,7 +411,7 @@ Commit "Battle games: review fixes (phase 8)". Regression tests first for the be
 - **M2** The game page config carries `today` (the server's date); the picker's value, `max` and `min` (30 days) use it. The `post()` helper already turned a failed fetch into a `{status: 1}` answer (so "Log it" was re-enabled); a `.catch` was added anyway.
 - **M3** D62: the count in the summary, remembered filters (per park), the empty-state library link, the "Doesn't say" link with `players`, and the e2e scenario (listed, absent, stretch) added to `battle-game-suggest.spec.ts` (type-checks; not run here).
 - **M4** Decision recorded as D63 (chips stay for every viewer; guide corrected).
-- **M5** Print rules moved to `battlegame-print.css` (D64); `BattleGameReview8Test` pins that the panel's CSS has none and every library page links the print file.
+- **M5** Print rules moved to `battlegame-print.css` (D64); `BattleGamePrintStylesheetTest` pins that the panel's CSS has none and every library page links the print file.
 - **M6** D66, with the login return route carrying `field`, `layout` and `slug`. The same `?` bug existed in the game page's "Use at my field" link (phase 7) and is fixed.
 - **Nits done:** N1 (undo refuses a read-only account), N3 (docblock), N4 (note corrected above), N5 (wording: "Logged for 15 Dec 2026", "Shared in this kingdom", guide says the game page has no Undo), N7 (the wrapper line of the panel is pinned), N8 (one retry of the insert).
 - **Skipped, with reasons:** N2 (team-row counts for `multi_team` games change ranking semantics; needs its own fuzz against the reference); N6 (deferring `play_parks` to a click would show a useless button to every non-officer, and the cost is one `HasAuthority` per authorization row on a game page view); N9 (accepted: a layout adopted onto a park- or kingdom-visible field keeps the field's name, which is visible to anyone who can see the game, the same as the field name shown to the people the field is shared with; rename is the remedy).

@@ -1,0 +1,23 @@
+/* The library page: the find row, its quick switches, the Filters drawer and the card actions. Linked after battlegame.css. */
+.bgl-root .bgl-find { margin: 14px 0 12px; }
+.bgl-root .bgl-find-row { display: grid; grid-template-columns: 5.5em minmax(0, 1fr) auto; gap: 8px; align-items: end; }
+.bgl-root .bgl-find-row .bgl-field { margin: 0; min-width: 0; }
+.bgl-root .bgl-find-row input { height: var(--bgl-ctl-h); }
+.bgl-root .bgl-find-row .bgl-btn { height: var(--bgl-ctl-h); }
+.bgl-root .bgl-find-quick { display: flex; flex-wrap: wrap; gap: 0 20px; margin-top: 4px; }
+.bgl-root .bgl-use-constraints { margin: 4px 0; }
+.bgl-root .bgl-use-constraints[hidden] { display: none; }
+.bgl-root .bgl-find summary { display: flex; align-items: center; gap: 8px; min-height: var(--bgl-row-h); cursor: pointer; font-size: 13px; font-weight: var(--ork-font-weight-semibold); }
+.bgl-root .bgl-find summary::before { content: "\25B8"; color: var(--ork-text-secondary); }
+.bgl-root .bgl-find details[open] > summary::before { content: "\25BE"; }
+.bgl-root .bgl-find summary:focus-visible { outline: 2px solid var(--ork-link); outline-offset: 2px; }
+.bgl-root #bgl-more { margin: 8px 0; border-top: 1px solid var(--ork-divider); }
+.bgl-root .bgl-find .bgl-checks { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 0 16px; }
+.bgl-root .bgl-find .bgl-fieldset .bgl-checks { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
+.bgl-root .bgl-find .bgl-filter-grid { grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); }
+.bgl-root .bgl-group-h { margin: 14px 0 0; font-size: 1.1rem; }
+.bgl-root .bgl-card-actions { display: flex; gap: 8px; margin-top: 8px; }
+@media (max-width: 640px) {
+    /* The first result belongs on the first screen. */
+    .bgl-root .bgl-context-find { display: none; }
+}

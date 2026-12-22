@@ -13,6 +13,7 @@ for (const c of data.cases) {
   test('site conflicts: ' + c.name, () => {
     const got = C.siteConflicts(c.game, c.rules, c.site).map((e) => ({ rule: e.rule, level: e.level }));
     assert.deepEqual(got, c.expect);
+    if (c.messages) assert.deepEqual(C.siteConflicts(c.game, c.rules, c.site).map((e) => e.message), c.messages);
   });
 }
 for (const c of data.ack_cases) {

@@ -59,7 +59,7 @@ final class BattleGameLayoutTest extends TestCase
     {
         $st = $this->pdo->prepare('SELECT * FROM ' . DB_PREFIX . 'battlegame_layout WHERE layout_id = ?');
         $st->execute([$id]);
-        return array_map(static fn($v) => $v === null ? null : (string) $v, $st->fetch(PDO::FETCH_ASSOC) ?: []);
+        return array_map(static fn ($v) => $v === null ? null : (string) $v, $st->fetch(PDO::FETCH_ASSOC) ?: []);
     }
 
     private function docOf(int $id): array
@@ -128,7 +128,7 @@ final class BattleGameLayoutTest extends TestCase
         $this->layout($g, null, 'generic');
         $r = $this->l()->create($g, $this->o['owner'], 'BGLTEST again', 'generic', null, ['w' => 10, 'h' => 10], null);
         $this->assertSame(1, $r['Status']);
-        $this->assertStringContainsString('generic', $r['Error']);
+        $this->assertSame('This game already has a map with no field.', $r['Error']);
         for ($i = 0; $i < 5; $i++) {
             $this->layout($g, null);
         }
@@ -185,6 +185,25 @@ final class BattleGameLayoutTest extends TestCase
         $this->assertSame(0, $r['Status'], json_encode($r));
     }
 
+    /** Review game-wright-22: a marker linked to a staged objective is stored with the stage as its seq unless it names one. */
+    public function testAMarkerOnAStagedObjectiveIsStoredWithTheStageAsItsSeq(): void
+    {
+        $g = $this->myGame();
+        $id = $this->layout($g, $this->base());
+        $staged = $this->child('objectives', $g, ['type' => 'capture_flag', 'role' => 'win', 'stage' => 3]);
+        $plain  = $this->child('objectives', $g, ['type' => 'capture_flag', 'role' => 'win']);
+        $r = $this->l()->saveDoc($id, $this->o['owner'], $this->withMarker($id, $this->marker(3, 4, 'objective', ['objective_id' => $staged])), 1);
+        $this->assertSame(0, $r['Status'], json_encode($r));
+        $this->assertSame(3, $this->docOf($id)['layers'][2]['elements'][0]['seq']);
+        $d = $this->docOf($id);
+        $d['layers'][2]['elements'][0] = $this->marker(3, 4, 'objective', ['objective_id' => $staged, 'seq' => 1]);
+        $this->assertSame(0, $this->l()->saveDoc($id, $this->o['owner'], json_encode($d), 2)['Status']);
+        $this->assertSame(1, $this->docOf($id)['layers'][2]['elements'][0]['seq'], 'a seq of its own wins');
+        $d['layers'][2]['elements'][0] = $this->marker(3, 4, 'objective', ['objective_id' => $plain]);
+        $this->assertSame(0, $this->l()->saveDoc($id, $this->o['owner'], json_encode($d), 3)['Status']);
+        $this->assertArrayNotHasKey('seq', $this->docOf($id)['layers'][2]['elements'][0], 'no stage, no seq');
+    }
+
     public function testTheBaseCannotBeChangedBySave(): void
     {
         $g = $this->myGame();
@@ -227,9 +246,9 @@ final class BattleGameLayoutTest extends TestCase
         $g = $this->myGame();
         $f = $this->base();
         $id = $this->layout($g, $f);
-        $this->assertSame(0, $this->l()->saveDoc($id, $this->o['owner'], $this->withMarker($id, $this->marker(15, 10)), 1)['Status']);
+        $this->assertSame(0, $this->l()->saveDoc($id, $this->o['owner'], $this->withMarker($id, $this->marker(15, 10, 'team_start')), 1)['Status']);   // a reeve marker may stand on context ground, a team start may not
         $doc = $this->mapDoc();
-        $doc['playable'] = array_map(static fn($r) => [$r[0], $r[1], 9], $doc['playable']);   // the right half goes
+        $doc['playable'] = array_map(static fn ($r) => [$r[0], $r[1], 9], $doc['playable']);   // the right half goes
         $this->assertSame(0, $this->f()->saveDoc($f, $this->o['owner'], json_encode($doc), 1)['Status']);
         $before = $this->row($id);
         $p = $this->l()->previewRebase($id, $this->o['owner'], 2);
@@ -286,6 +305,65 @@ final class BattleGameLayoutTest extends TestCase
         $this->assertNotNull($b['doc']);
     }
 
+    /** Review gatekeeper-01: a removed field, or one held where the viewer cannot release it, is never drawn under a layout. */
+    public function testRemovedAndHeldFieldsAreWithheldFromReaders(): void
+    {
+        $g = $this->myGame(['visibility' => 'public']);
+        $f = $this->base();
+        $this->layout($g, $f);
+        $outsider = $this->viewerOf($this->o['outsider']);
+        $this->assertNotNull($this->l()->listForGame($g, $outsider)['Layouts'][0]['base']['doc']);
+        // Held by an admin: an outsider and the owner (who cannot release it) get a blank grid.
+        $this->pdo->exec("UPDATE ork_battlegame_field SET hold_by = " . (int) $this->o['owner'] . ", hold_level = 'admin', hold_at = NOW() WHERE field_id = $f");
+        foreach (['outsider', 'owner'] as $who) {
+            $b = $this->l()->listForGame($g, $this->viewerOf($this->o[$who]))['Layouts'][0]['base'];
+            $this->assertNull($b['doc'], $who . ' held');
+            $this->assertTrue($b['withheld']);
+            $this->assertSame(['w' => 20, 'h' => 14], $b['grid'], 'the grid size stays so the layout still draws');
+        }
+        // Removed by a moderator.
+        $this->pdo->exec("UPDATE ork_battlegame_field SET hold_by = NULL, hold_level = NULL, hold_at = NULL, status = 'removed' WHERE field_id = $f");
+        $b = $this->l()->listForGame($g, $outsider)['Layouts'][0]['base'];
+        $this->assertNull($b['doc']);
+        $this->assertTrue($b['withheld']);
+    }
+
+    /** Review domain-engineer-04: the acknowledgements name a player and go to editors only. */
+    public function testAcksReachEditorsOnly(): void
+    {
+        $g = $this->myGame(['visibility' => 'public']);
+        $f = $this->base();
+        $id = $this->layout($g, $f);
+        $this->pdo->exec('UPDATE ' . DB_PREFIX . "battlegame_layout SET acks = '[{\"rule\":\"no_siege\",\"sig\":\"|\",\"by\":" . (int) $this->o['owner'] . ",\"at\":\"x\"}]' WHERE layout_id = $id");
+        $this->assertCount(1, $this->l()->listForGame($g, $this->viewerOf($this->o['owner']))['Layouts'][0]['acks']);
+        $this->assertSame([], $this->l()->listForGame($g, $this->viewerOf($this->o['outsider']))['Layouts'][0]['acks']);
+        $this->assertSame([], $this->l()->listForGame($g, $this->bg()->viewer(0))['Layouts'][0]['acks'], 'signed out');
+    }
+
+    /** Review gatekeeper-02: the pinned field's labels and names are checked before they travel with a shared game. */
+    public function testPinnedFieldTextIsCheckedWhenAGameIsSharedOrSaved(): void
+    {
+        $dirty = $this->mapDoc();
+        $dirty['labels'] = [['id' => 'fl1', 'text' => 'Fuck pit', 'at' => [2.5, 2.5], 'size' => 'm', 'rot' => 0]];
+        $f = $this->base();
+        $this->pdo->exec('UPDATE ' . DB_PREFIX . "battlegame_field_version SET doc = '" . str_replace("'", "''", json_encode($dirty)) . "' WHERE field_id = $f");
+        $g = $this->myGame();
+        $id = $this->layout($g, $f);
+        $r = $this->bg()->setVisibility($g, $this->o['owner'], 'public');
+        $this->assertSame([1, ProfanityFilter::ERROR_MESSAGE], [$r['Status'], $r['Error']], json_encode($r));
+        $this->assertArrayHasKey('layouts.' . $id . '.base.labels.0.text', $r['Errors']);
+        $this->assertSame('private', $this->gameRow($g)['visibility']);
+        // On a game that is already shared, saving a layout pinned to such a field is refused too.
+        $pub = $this->myGame(['visibility' => 'public']);
+        $clean = $this->base();
+        $lid = $this->layout($pub, $clean);
+        $this->pdo->exec('UPDATE ' . DB_PREFIX . "battlegame_field_version SET doc = '" . str_replace("'", "''", json_encode($dirty)) . "' WHERE field_id = $clean");
+        $d = $this->docOf($lid);
+        $r = $this->l()->saveDoc($lid, $this->o['owner'], json_encode($d), 1);
+        $this->assertSame([1, ProfanityFilter::ERROR_MESSAGE], [$r['Status'], $r['Error']], json_encode($r));
+        $this->assertArrayHasKey('base.labels.0.text', $r['Errors']);
+    }
+
     /** Phase 6 review I1: a copied layout pinned to somebody else's private field leaks neither its name nor its rule texts. */
     public function testACopiedLayoutOnAPrivateFieldHidesTheFieldNameAndRuleTexts(): void
     {
@@ -304,7 +382,7 @@ final class BattleGameLayoutTest extends TestCase
         $secrets = ['SecretName', 'gate code', '4321', 'secret lot'];
         $leaks = static function ($v) use ($secrets): array {
             $json = json_encode($v);
-            return array_values(array_filter($secrets, static fn($s) => stripos($json, $s) !== false));
+            return array_values(array_filter($secrets, static fn ($s) => stripos($json, $s) !== false));
         };
         $ctx = $this->l()->editorContext($lid, $this->o['outsider']);
         $this->assertSame([], $leaks($ctx), 'editorContext');
@@ -375,9 +453,18 @@ final class BattleGameLayoutTest extends TestCase
         $id = $this->layout($pub, null);
         $d = $this->docOf($id);
         $variants = [
-            function (array $d) use ($bad) { $d['labels'] = [['id' => 'l1', 'text' => $bad, 'at' => [2.5, 2.5], 'size' => 'm', 'rot' => 0]]; return $d; },
-            function (array $d) use ($bad) { $d['layers'][2]['elements'][] = $this->marker(3, 4) + ['name' => $bad]; return $d; },
-            function (array $d) use ($bad) { $d['layers'][2]['elements'][] = $this->marker(3, 4) + ['note' => $bad]; return $d; },
+            function (array $d) use ($bad) {
+                $d['labels'] = [['id' => 'l1', 'text' => $bad, 'at' => [2.5, 2.5], 'size' => 'm', 'rot' => 0]];
+                return $d;
+            },
+            function (array $d) use ($bad) {
+                $d['layers'][2]['elements'][] = $this->marker(3, 4) + ['name' => $bad];
+                return $d;
+            },
+            function (array $d) use ($bad) {
+                $d['layers'][2]['elements'][] = $this->marker(3, 4) + ['note' => $bad];
+                return $d;
+            },
         ];
         foreach ($variants as $i => $mk) {
             $r = $this->l()->saveDoc($id, $this->o['owner'], json_encode($mk($d)), 1);
@@ -399,7 +486,7 @@ final class BattleGameLayoutTest extends TestCase
     public function testSharingAPrivateGameChecksItsLayoutText(): void
     {
         $bad = 'Fuck pit';
-        $g = $this->myGame();
+        $g = $this->myGame(['summary' => 'BGLTEST one line', 'rules_md' => 'BGLTEST rules']);   // what a link needs, so the text check is reached
         $id = $this->layout($g, null);
         $d = $this->docOf($id);
         $d['labels'] = [['id' => 'l1', 'text' => $bad, 'at' => [2.5, 2.5], 'size' => 'm', 'rot' => 0]];
@@ -607,7 +694,7 @@ final class BattleGameLayoutTest extends TestCase
         $copy = $this->myGame(['projectiles' => 'required']);
         $newTeam = $this->child('teams', $copy, ['name' => 'BGLTEST red']);
         $this->assertTrue($this->l()->copyForGame($g, $copy, ['team' => [$team => $newTeam], 'objective' => [], 'zone' => []]));
-        $rows = array_map(static fn($r) => array_map(static fn($v) => $v === null ? null : (string) $v, $r), $this->pdo->query('SELECT * FROM ' . DB_PREFIX . 'battlegame_layout WHERE battlegame_id = ' . $copy)->fetchAll(PDO::FETCH_ASSOC));
+        $rows = array_map(static fn ($r) => array_map(static fn ($v) => $v === null ? null : (string) $v, $r), $this->pdo->query('SELECT * FROM ' . DB_PREFIX . 'battlegame_layout WHERE battlegame_id = ' . $copy)->fetchAll(PDO::FETCH_ASSOC));
         $this->assertCount(1, $rows);
         $r = $rows[0];
         $this->assertSame([(string) $f, '1', 'no_projectiles', '[]', '1'], [$r['base_field_id'], $r['base_version'], $r['site_rules'], $r['acks'], $r['rev']]);
@@ -677,7 +764,7 @@ final class BattleGameLayoutTest extends TestCase
             $this->assertSame('1', $this->row($id)['needs_review']);
         }
         $after = $this->docOf($a)['layers'][2]['elements'];
-        $this->assertSame([[3, 4], [5, 4]], array_map(static fn($e) => [$e['shape']['x'], $e['shape']['y']], $after));
+        $this->assertSame([[3, 4], [5, 4]], array_map(static fn ($e) => [$e['shape']['x'], $e['shape']['y']], $after));
         $this->assertStringNotContainsString('team_id', $this->row($a)['doc']);
         $this->assertStringContainsString('"team_id":' . $t2, $this->row($b)['doc']);
     }
@@ -722,7 +809,7 @@ final class BattleGameLayoutTest extends TestCase
         $id = $this->layout($g, $f);
         $doc = $this->docFor($g);
         $doc['core']['siege'] = 'required';
-        $r = $this->withFailingReviewMark(fn() => $this->bg()->update($g, $this->o['owner'], $doc, 1));
+        $r = $this->withFailingReviewMark(fn () => $this->bg()->update($g, $this->o['owner'], $doc, 1));
         $this->assertSame(1, $r['Status'], json_encode($r));
         $this->assertSame('Could not save the game.', $r['Error']);
         $this->assertSame('none', $this->gameRow($g)['siege'], 'the game save rolled back');
@@ -758,7 +845,7 @@ final class BattleGameLayoutTest extends TestCase
         $this->assertSame(0, $this->l()->saveDoc($id, $this->o['owner'], json_encode($d), 1)['Status']);
         $doc = $this->docFor($g);
         $doc['teams'] = [$doc['teams'][1]];
-        $r = $this->withFailingReviewMark(fn() => $this->bg()->update($g, $this->o['owner'], $doc, 1));
+        $r = $this->withFailingReviewMark(fn () => $this->bg()->update($g, $this->o['owner'], $doc, 1));
         $this->assertSame(1, $r['Status'], json_encode($r));
         $this->assertSame(2, (int) $this->scalar('SELECT COUNT(*) FROM ' . DB_PREFIX . 'battlegame_team WHERE battlegame_id = ' . $g), 'both teams survive');
         $this->assertSame(1, (int) $this->gameRow($g)['rev']);

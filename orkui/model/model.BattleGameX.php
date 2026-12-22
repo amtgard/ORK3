@@ -22,6 +22,12 @@ class Model_BattleGameX extends Model
     {
         return BattleGameCard::forPage($id, $uid, $slug, $mode, $layoutId, UIR);
     }
+
+    /** The card's front (objective, teams, lives, respawn, refresh, win, zones, chants and whatever the card adds) as plain text, for the runner's quick reference. */
+    public function card_front(array $game, string $mode): array
+    {
+        return BattleGameCard::build($game, $mode)['front'];
+    }
     // ---- end CA-01 ----
 
     // ---- CA-02 narrate ----
@@ -30,16 +36,17 @@ class Model_BattleGameX extends Model
         return (new BattleGamePitch())->get($gameId, $uid, $slug);
     }
 
-    public function pitch_save(int $uid, int $gameId, string $pitchMd, string $teachMd, bool $reset): array
+    /** $token: the version the page read (optional); BattleGamePitch::save answers a stale one with Stale. */
+    public function pitch_save(int $uid, int $gameId, string $pitchMd, string $teachMd, bool $reset, ?string $token = null): array
     {
-        return (new BattleGamePitch())->save($uid, $gameId, $pitchMd, $teachMd, $reset);
+        return (new BattleGamePitch())->save($uid, $gameId, $pitchMd, $teachMd, $reset, $token);
     }
     // ---- end CA-02 ----
 
     // ---- CA-03 random ----
     public function random(array $viewer, string $mode, array $input, array $exclude): array
     {
-        return BattleGameRandom::draw($viewer, $mode, $input, $exclude, static fn(int $max): int => random_int(0, $max - 1));
+        return BattleGameRandom::draw($viewer, $mode, $input, $exclude, static fn (int $max): int => random_int(0, $max - 1));
     }
     // ---- end CA-03 ----
 
@@ -172,9 +179,10 @@ class Model_BattleGameX extends Model
         return (new BattleGameKit())->get($uid, $parkId);
     }
 
-    public function kit_save(int $uid, int $parkId, array $items): array
+    /** $token: the version the page read (optional); BattleGameKit::save answers a stale one with Stale. */
+    public function kit_save(int $uid, int $parkId, array $items, ?string $token = null): array
     {
-        return (new BattleGameKit())->save($uid, $parkId, $items);
+        return (new BattleGameKit())->save($uid, $parkId, $items, $token);
     }
     // ---- end CA-09 ----
 

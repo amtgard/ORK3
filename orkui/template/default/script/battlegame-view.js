@@ -1,7 +1,7 @@
 /*
  * Battle game read view. Fills the empty Markdown containers from BglConfig.game.html through
  * BglSafe: DOMPurify when it loaded, otherwise an allowlist rebuild (text and basic formatting), so the rules stay readable
- * when the CDN does not load. Also wires Delete and Print.
+ * when the CDN does not load. Also wires the action buttons (More holds Print and Delete) and the Share jump.
  */
 (function () {
     'use strict';
@@ -29,6 +29,51 @@
     var C = window.BglCore;
     var panel = document.getElementById('bgl-share');
     if (panel && share && game.can_edit) initShare();
+
+    // ---------------------------------------------------------------- "Share" jumps to the panel
+
+    var shareHead = document.getElementById('bgl-share-h');
+    function jumpToShare() {
+        var still = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        panel.scrollIntoView({ behavior: still ? 'auto' : 'smooth', block: 'start' });
+        if (shareHead) shareHead.focus({ preventScroll: true });
+        holdOnShare();
+    }
+    // Maps and the play row load late and sit above the panel on a phone: keep it in view until the reader takes over.
+    function holdOnShare() {
+        var page = document.querySelector('.bgl-game');
+        if (!page || !window.ResizeObserver) return;
+        var first = true, events = ['wheel', 'touchstart', 'pointerdown', 'keydown'];
+        // Dragging the scrollbar sends no input event, only scrolls: one that leaves the panel farther away, on a page that
+        // has not changed height, is the reader.
+        var away = Infinity, height = page.offsetHeight;
+        function distance() { return Math.abs(panel.getBoundingClientRect().top); }
+        function scrolled() {
+            var d = distance(), h = page.offsetHeight;
+            if (h === height && d > away + 2) { stop(); return; }
+            away = d; height = h;
+        }
+        var ro = new ResizeObserver(function () {
+            if (first) { first = false; return; }   // the observer reports once on start, before anything moved
+            panel.scrollIntoView({ block: 'start' });
+            away = distance(); height = page.offsetHeight;
+        });
+        var stop = function () {
+            ro.disconnect();
+            clearTimeout(timer);
+            window.removeEventListener('scroll', scrolled);
+            events.forEach(function (e) { window.removeEventListener(e, stop); });
+        };
+        var timer = setTimeout(stop, 4000);
+        events.forEach(function (e) { window.addEventListener(e, stop, { passive: true }); });
+        window.addEventListener('scroll', scrolled, { passive: true });
+        ro.observe(page);
+    }
+    var jump = document.getElementById('bgl-share-jump');
+    if (panel && jump) {
+        jump.addEventListener('click', function (e) { e.preventDefault(); jumpToShare(); });
+    }
+    if (panel && window.location && window.location.hash === '#bgl-share') jumpToShare();
 
     function post(action, data) {
         var fd = new FormData();
@@ -234,7 +279,8 @@
                 post('play_log', f).then(function (res) {
                     go.disabled = false;
                     if (res.status === 0) {
-                        msg.textContent = res.existing ? 'Already logged for that day.' : 'Logged.';
+                        // A game can be played several times a day: each tap logs one more play (a double tap within seconds is one).
+                        msg.textContent = res.existing ? 'Already logged a moment ago.' : 'Logged. Play it again later? Log it again.';
                         // The slot is a no-op unless an addition registered for it (no registry, no addition: nothing happens).
                         if (res.play_id && window.BglSlots && typeof window.BglSlots.render === 'function') {
                             window.BglSlots.render('play_logged', { play_id: res.play_id, game: game, park_id: sel.value, date: day.value, uir: cfg.uir, csrf: cfg.csrf || '' }, playBox);
@@ -331,6 +377,14 @@
             });
         });
     }
+    var linkOffBtn = document.getElementById('bgl-link-off-mod');
+    if (linkOffBtn && game.can_link_off) {
+        linkOffBtn.addEventListener('click', function () {
+            askReason({ title: 'Turn off the share link?', body: "The link stops working. Nothing else changes: the game keeps its sharing and its keeper can make a new link. The keeper will see your reason.", confirmLabel: 'Turn off the link', danger: false }).then(function (reason) {
+                if (reason !== null) moderate(linkOffBtn, 'link_off', { id: game.id, reason: reason, subject: 'game' }, 'Could not turn off the link');
+            });
+        });
+    }
     var restoreBtn = document.getElementById('bgl-restore');
     if (restoreBtn && game.can_restore && window.orkConfirm) {
         restoreBtn.addEventListener('click', function () {
@@ -351,7 +405,9 @@
     var ACTION_WORDS = {
         create: 'Created', copy: 'Copied', delete: 'Deleted', visibility: 'Changed who can see it',
         link_on: 'Turned on the share link', link_off: 'Turned off the share link', link_regen: 'Made a new share link',
-        unshare: 'Unshared', release: 'Released the hold', remove: 'Removed', restore: 'Restored'
+        unshare: 'Unshared', release: 'Released the hold', remove: 'Removed', restore: 'Restored',
+        mod_link_off: 'An officer or admin turned off the share link', admin_read: 'An ORK admin read it while it was not active',
+        credit_confirm: 'Confirmed their credit', credit_remove: 'Removed their credit'
     };
     var VIS_WORDS = { private: 'private', park: 'park', kingdom: 'kingdom', public: 'everyone' };
     function visWord(k) { return VIS_WORDS[k] || k; }
@@ -361,7 +417,7 @@
         var d = row.detail || '';
         if (row.action === 'copy') words = d !== '' ? 'Copied ' + d : 'Copied from another game';
         else if (row.action === 'visibility' && /^(\w+) -> (\w+)$/.test(d)) words = 'Shared with ' + visWord(d.split(' -> ')[0]) + ' \u2192 ' + visWord(d.split(' -> ')[1]);
-        else if (d !== '' && (row.action === 'unshare' || row.action === 'remove' || row.action === 'visibility')) words += ': ' + d;
+        else if (d !== '' && (row.action === 'unshare' || row.action === 'remove' || row.action === 'visibility' || row.action === 'mod_link_off')) words += ': ' + d;
         var when = row.at ? new Date(String(row.at).replace(' ', 'T')) : null;
         var dateText = when && !isNaN(when) ? when.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : '';
         var who = row.by && row.by.persona ? row.by.persona : '';
@@ -384,6 +440,31 @@
             });
         });
     }
+
+    // ---------------------------------------------------------------- credits that name the viewer (review gatekeeper-18)
+
+    document.querySelectorAll('.bgl-my-credit[data-credit-id]').forEach(function (box) {
+        var creditId = box.getAttribute('data-credit-id');
+        var statusEl = box.querySelector('.bgl-status');
+        box.querySelectorAll('.bgl-credit-act').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                var act = btn.getAttribute('data-act') === 'confirm' ? 'confirm' : 'remove';
+                var run = function () {
+                    btn.disabled = true;
+                    if (statusEl) statusEl.textContent = act === 'confirm' ? 'Confirming...' : 'Removing...';
+                    post('credit_' + act, { credit_id: creditId }).then(function (r) {
+                        if (r && r.status === 0) { window.location.reload(); return; }
+                        btn.disabled = false;
+                        if (statusEl) statusEl.textContent = r && r.csrf ? 'Your session expired. Reload the page and try again.' : ((r && r.error) || 'Could not save. Try again.');
+                    });
+                };
+                if (act === 'confirm' || !window.orkConfirm) { run(); return; }
+                window.orkConfirm({ title: 'Remove your credit?', body: "Your name comes off this game. Its keepers can see in the game's history that you removed it.", confirmLabel: 'Remove', danger: true }).then(function (ok) {
+                    if (ok) run();
+                });
+            });
+        });
+    });
 
     var printBtn = document.getElementById('bgl-print');
     if (printBtn) printBtn.addEventListener('click', function () { window.print(); });

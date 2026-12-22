@@ -1,6 +1,6 @@
 # Battle game library, phase 1: review findings
 
-Reviewer: Opus. Scope: commits `10da2b2..5820e37` on `feature/battle-game-library` (8 commits, 32 files).
+Reviewer: Opus. Scope: commits `10da2b2..5820e37` on `feature/battlegame-library` (8 commits, 32 files).
 Read against the phase 1 plan, the README (authoritative) and the build notes.
 
 ## Verdict

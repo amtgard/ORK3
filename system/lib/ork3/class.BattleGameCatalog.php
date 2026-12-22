@@ -43,8 +43,8 @@ final class BattleGameCatalog
         'ditch'               => ['magic' => 'none', 'projectiles' => 'none', 'spell_balls' => 'none', 'siege' => 'none',
                                   'armor' => 'none', 'shields' => 'unbreakable', 'classes_mode' => 'none'],
         'militia'             => ['magic' => 'none', 'spell_balls' => 'none', 'classes_mode' => 'none', 'projectiles' => 'allowed'],
-        'full_class_no_magic' => ['magic' => 'none', 'spell_balls' => 'none'],
-        'full_class'          => ['magic' => 'allowed', 'spell_balls' => 'allowed'],
+        'full_class_no_magic' => ['magic' => 'none', 'spell_balls' => 'none', 'classes_mode' => 'all'],
+        'full_class'          => ['magic' => 'allowed', 'spell_balls' => 'allowed', 'classes_mode' => 'all'],
     ];
 
     // ----- Identity ---------------------------------------------------------
@@ -89,7 +89,8 @@ final class BattleGameCatalog
         'on_score' => 'When a side scores',
     ];
     public const TEAM_SIDES = ['team' => 'Team', 'attackers' => 'Attackers', 'defenders' => 'Defenders', 'npc' => 'NPCs', 'neutral' => 'Neutral'];
-    public const TEAM_SIZE_MODES = ['even' => 'Even split', 'fixed' => 'Fixed size', 'ratio' => 'Ratio', 'remainder' => 'Everyone else'];
+    /** 'unstated': the split was not asked (quick add). A row that leaves size_mode out still takes 'even' (CHILD_ENUM_DEFAULTS), as stored games did. */
+    public const TEAM_SIZE_MODES = ['even' => 'Even split', 'fixed' => 'Fixed size', 'ratio' => 'Ratio', 'remainder' => 'Everyone else', 'unstated' => 'Not stated'];
     public const ROLE_FILLED_BY = ['player' => 'A player', 'reeve' => 'A reeve', 'npc_volunteer' => 'An NPC volunteer', 'non_combatant' => 'A non-combatant'];
     public const ROLE_COUNT_MODES = ['per_team' => 'Per team', 'total' => 'In total', 'per_n_players' => 'One per N players'];
     /** Eight colour-blind-separable team colours (Okabe-Ito based), each with a shape so colour is never the only signal. */
@@ -117,6 +118,7 @@ final class BattleGameCatalog
         'single_continuous' => 'One continuous game', 'rounds_until_elimination' => 'Rounds until a side is out',
         'timed_rounds' => 'Timed rounds', 'halves' => 'Halves', 'role_rotation' => 'Rounds that rotate roles',
         'best_of_n' => 'Best of N', 'repeat_as_necessary' => 'Repeat as needed', 'campaign' => 'Campaign',
+        'winner_stays' => 'Winner stays on', 'round_robin' => 'Round robin',
     ];
     public const ROUND_RESETS = [
         'none' => 'No reset', 'positions_reset_only' => 'Positions reset (not a Refresh)',
@@ -185,9 +187,14 @@ final class BattleGameCatalog
         'indoor' => 'Indoor', 'mixed' => 'Mixed',
     ];
     public const ROLEPLAY = ['none' => 'None', 'light' => 'Light', 'expected' => 'Expected', 'heavy' => 'Heavy'];
-    public const AUDIENCES = [
-        'newcomer' => 'Newcomers', 'youth' => 'Youth', 'all_ages' => 'All ages', 'veteran' => 'Veterans',
-        'competitive' => 'Competitive players', 'teaching' => 'Teaching',
+    /**
+     * Who a game suits is two yes/no questions (newcomer_ok, youth_ok), not one pick (review game-wright-09). The old single
+     * "Best for" value still arrives in imported and older exported documents: value => [newcomer_ok, youth_ok], null = not
+     * stated. validateCore maps it when the document states neither flag. The 2026-12-22 migration backfills the same way.
+     */
+    private const LEGACY_AUDIENCE_FLAGS = [
+        'newcomer' => [1, null], 'youth' => [null, 1], 'all_ages' => [1, 1], 'teaching' => [1, null],
+        'veteran' => [0, null], 'competitive' => [0, null],
     ];
 
     // ----- Objectives -------------------------------------------------------
@@ -354,6 +361,10 @@ final class BattleGameCatalog
         'layouts_per_game' => 6, 'fit_ok_pct' => 70, 'fit_keep' => 64, 'warn_spawn_ft' => 50, 'warn_spawn_enemy_ft' => 20, 'warn_imbalance_pct' => 20,
         'warn_density_sqft' => 100, 'ring_ft_max' => 300, 'seq_max' => 99, 'field_rule_batch' => 500,
         'layout_name' => 80,
+        // Review: a no-go zone this close to a base, spawn or the like is warned about; field create caps per day and kept versions per field.
+        'warn_nogo_buffer_ft' => 15, 'fields_per_day' => 20, 'field_versions_max' => 200,
+        // Objective stage (multi-stage quests): 1 to this.
+        'stage_max' => 12,
     ];
 
     /**
@@ -379,21 +390,67 @@ final class BattleGameCatalog
             'mud'      => ['Mud',          ['cells', 'rect', 'polygon']],
             'sand'     => ['Sand',         ['cells', 'rect', 'polygon']],
             'pavement' => ['Pavement',     ['cells', 'rect', 'polygon']],
+            'parking_lot' => ['Parking lot', ['cells', 'rect', 'polygon']],
         ],
         'features' => [
             'tree'         => ['Tree',          ['point']],
             'wall'         => ['Wall',          ['line']],
-            'fence'        => ['Fence',         ['line']],
-            'structure'    => ['Structure',     ['cells', 'rect', 'polygon']],
+            'fence'        => ['Fence or wall', ['line']],
+            'structure'    => ['Building',      ['cells', 'rect', 'polygon']],
             'path'         => ['Path',          ['line']],
             'road'         => ['Road',          ['line', 'cells', 'rect']],
             'hazard'       => ['Hazard',        ['point', 'cells', 'rect', 'polygon']],
             'bench'        => ['Bench',         ['point', 'line']],
+            'cone'         => ['Cone',          ['point']],
             'gate'         => ['Gate',          ['point', 'line']],
-            'context_area' => ['Context area',  ['cells', 'rect', 'polygon']],
-            'other'        => ['Other',         ['point', 'line', 'cells', 'rect', 'polygon']],
+            'context_area' => ['Other Space',   ['cells', 'rect', 'polygon']],
+            'other'        => ['Other Object',  ['point', 'line', 'cells', 'rect', 'polygon']],
         ],
     ];
+
+    /** The eleven colours a wall, cone, other space or other object can take: key => [label, hex]. Black, grey and white, the rainbow, brown and pink. The CSS --bgm-c rules mirror the hexes. */
+    public const MAP_COLORS = [
+        'black'  => ['Black',  '#1a1a1a'], 'gray'   => ['Gray',   '#8a8f98'], 'white'  => ['White',  '#ffffff'], 'red'    => ['Red',    '#d93025'], 'orange' => ['Orange', '#f57c00'],
+        'yellow' => ['Yellow', '#f9c800'], 'green'  => ['Green',  '#2e9e44'], 'blue'   => ['Blue',   '#1f6fd0'], 'violet' => ['Violet', '#7b3fb5'],
+        'brown'  => ['Brown',  '#7a4a24'], 'pink'   => ['Pink',   '#f48fb1'],
+    ];
+
+    /** Element types (on a field's features layer or a layout's structures layer) that take a colour, and where a cone sits inside its grid space (c = centre, else a corner). */
+    public const MAP_COLORED_TYPES = ['wall', 'cone', 'context_area', 'other'];
+
+    /** The icons an "Other Object" can show (Font Awesome Free solid; the path data is in bgm-icons.js, and a test keeps the keys in step). */
+    public const MAP_ICONS = [
+        'tree' => 'Tree (park)',
+        'bicycle' => 'Bike rack',
+        'dog' => 'Dog area',
+        'faucet-drip' => 'Water fountain',
+        'trash-can' => 'Trash can',
+        'restroom' => 'Restrooms',
+        'campground' => 'Tent or shelter',
+        'fire-flame-curved' => 'Fire pit',
+        'signs-post' => 'Sign post',
+        'square-parking' => 'Parking',
+        'graduation-cap' => 'Campus hall',
+        'book' => 'Library',
+        'building-columns' => 'Columned building',
+        'school' => 'School building',
+        'wheelchair' => 'Accessible entrance',
+        'bus' => 'Bus stop',
+        'utensils' => 'Dining',
+        'mug-hot' => 'Coffee',
+        'futbol' => 'Soccer ball',
+        'basketball' => 'Basketball',
+        'baseball' => 'Baseball',
+        'person-running' => 'Track or running',
+        'kit-medical' => 'First aid',
+        'fire-extinguisher' => 'Fire extinguisher',
+        'children' => 'Playground',
+        'person-shelter' => 'Pavilion or shelter',
+        'plug' => 'Power outlet',
+        'car' => 'Drop-off or loading',
+        'warehouse' => 'Storage shed',
+    ];
+    public const MAP_CONE_ANCHORS  = ['c', 'nw', 'ne', 'sw', 'se'];
 
     /** Layout document layers => type => [label, allowed shape kinds, references: subset of team|objective|zone|seq]. */
     public const LAYOUT_ELEMENT_TYPES = [
@@ -409,6 +466,7 @@ final class BattleGameCatalog
         ],
         'structures' => [
             'wall'      => ['Wall', ['line'], []],
+            'cone'      => ['Cone', ['point'], []],
             'boundary'  => ['Boundary', ['line', 'polygon'], []],
             'gate'      => ['Gate', ['point', 'line'], []],
             'barricade' => ['Barricade', ['line'], []],
@@ -573,7 +631,8 @@ final class BattleGameCatalog
         'intensity'           => ['int', 1, 5],
         'running_heavy'       => ['bool'],
         'roleplay'            => ['enum', 'ROLEPLAY', true],
-        'audience'            => ['enum', 'AUDIENCES', true],
+        'newcomer_ok'         => ['bool'],
+        'youth_ok'            => ['bool'],
     ];
     /** Pairs where the second must be >= the first when both are set. */
     public const CORE_ORDERED_PAIRS = [
@@ -607,7 +666,7 @@ final class BattleGameCatalog
         ]],
         'objectives' => ['table' => 'battlegame_objective', 'id' => 'objective_id', 'max' => 12, 'fields' => [
             'type' => ['enum', 'OBJECTIVE_TYPES', false, 'required' => true], 'role' => ['enum', 'OBJECTIVE_ROLES', false],
-            'team_id' => ['ref'], 'label' => ['text', 80], 'points' => ['int', 0, 9999], 'params' => ['params'], 'note' => ['text', 300],
+            'team_id' => ['ref'], 'label' => ['text', 80], 'points' => ['int', 0, 9999], 'stage' => ['int', 1, 12], 'params' => ['params'], 'note' => ['text', 300],
         ]],
         'restrictions' => ['table' => 'battlegame_restriction', 'id' => 'restriction_id', 'max' => 40, 'fields' => [
             'team_id' => ['ref'], 'kind' => ['enum', 'RESTRICTION_KINDS', false, 'required' => true], 'class_id' => ['class'],
@@ -813,7 +872,7 @@ final class BattleGameCatalog
                 }
                 if (strlen($s) > 65535) {
                     // Wide characters (emoji) can exceed a TEXT column before the character cap.
-                    return [$s, 'This text is too long to store. Shorten it.'];
+                    return [$s, 'This text is too long to save. Shorten it.'];
                 }
                 return [$s, null];
             case 'int':
@@ -898,6 +957,7 @@ final class BattleGameCatalog
     {
         $clean = [];
         $errors = [];
+        $core = self::withLegacyAudience($core);
         foreach (self::CORE_FIELDS as $name => $spec) {
             $present = array_key_exists($name, $core);
             [$val, $err] = self::cleanField($spec, $core[$name] ?? null, $name, 'core', $present);
@@ -912,6 +972,22 @@ final class BattleGameCatalog
             }
         }
         return [$clean, $errors];
+    }
+
+    /**
+     * A document from before game-wright-09 says "Best for" in one `audience` value. When it states neither flag, the value
+     * becomes the two flags (LEGACY_AUDIENCE_FLAGS); a document that states either flag is taken as it is.
+     */
+    public static function withLegacyAudience(array $core): array
+    {
+        $old = $core['audience'] ?? null;
+        unset($core['audience']);
+        if (!is_string($old) || !isset(self::LEGACY_AUDIENCE_FLAGS[$old])
+            || array_key_exists('newcomer_ok', $core) || array_key_exists('youth_ok', $core)) {
+            return $core;
+        }
+        [$core['newcomer_ok'], $core['youth_ok']] = self::LEGACY_AUDIENCE_FLAGS[$old];
+        return $core;
     }
 
     /**
@@ -934,6 +1010,11 @@ final class BattleGameCatalog
         foreach (self::OBJECTIVE_TYPES[$type]['params'] as $key => $p) {
             $v = $params[$key] ?? null;
             $default = $p['default'] ?? null;
+            // A posted null says "not answered" (quick add): it is not filled with the default a missing key takes.
+            if ($v === null && array_key_exists($key, $params)) {
+                $clean[$key] = null;
+                continue;
+            }
             if ($v === null || $v === '') {
                 $clean[$key] = $default;
                 continue;
@@ -1382,7 +1463,7 @@ final class BattleGameCatalog
             }
             $distinct = array_values(array_unique($values));
             if (array_key_exists($f, self::TRISTATE_FIELDS)) {
-                usort($distinct, static fn($a, $b) => self::TRISTATE_ORDER[$b] <=> self::TRISTATE_ORDER[$a]);
+                usort($distinct, static fn ($a, $b) => self::TRISTATE_ORDER[$b] <=> self::TRISTATE_ORDER[$a]);
                 $value = $distinct[0];
                 $disagree = count($distinct) > 1;
             } else {
@@ -1421,7 +1502,103 @@ final class BattleGameCatalog
         if (!in_array($core['classes_mode'] ?? 'unset', ['none', 'unset'], true) && $classless) {
             $errors['core.classes_mode'] = 'Ditch and Militia have no classes.';
         }
+        // Full class, no magic joins them: none of these three modes allows a caster to be required.
+        if (!$classless && ($core['magic'] ?? '') === 'required' && count(array_diff($keys, ['ditch', 'militia', 'full_class_no_magic'])) === 0) {
+            $errors['core.magic'] = "Spellcasting can't be required when every mode is Ditch, Militia or Full class, no magic.";
+        }
         return $errors;
+    }
+
+    /**
+     * Non-blocking cross-checks: the same fact entered twice that now disagrees (game-wright-10, -11).
+     * $doc is a game document (core + lists, as the form posts it). Returns [key => message], keys like the error keys.
+     */
+    public static function consistencyWarnings(array $doc): array
+    {
+        $core = is_array($doc['core'] ?? null) ? $doc['core'] : [];
+        $list = static fn (string $k): array => is_array($doc[$k] ?? null) ? array_values($doc[$k]) : [];
+        $out = [];
+        $keys = self::modeKeysOf($list('modes'));
+
+        if ($keys === ['full_class'] && ($core['magic'] ?? '') === 'none') {
+            $out['core.magic'] = 'Full class allows spellcasting, but this says none. Choose Full class, no magic if that is the intent.';
+        }
+
+        // win_score_target against the win objective's own number.
+        $target = self::intOrNull($core['win_score_target'] ?? null);
+        if ($target !== null) {
+            foreach ($list('objectives') as $o) {
+                if (!is_array($o) || (($o['role'] ?? 'win') !== 'win')) {
+                    continue;
+                }
+                $type = (string) ($o['type'] ?? '');
+                $sum = self::OBJECTIVE_TYPES[$type]['summary'] ?? null;
+                if (!$sum) {
+                    continue;
+                }
+                $params = $o['params'] ?? [];
+                if (is_object($params)) {
+                    $params = (array) $params;
+                }
+                $n = is_array($params) ? self::intOrNull($params[$sum[0]] ?? null) : null;
+                if ($n !== null) {
+                    if ($n !== $target) {
+                        $out['core.win_score_target'] = 'The win target is ' . $target . ' but the objective says ' . $n . '. Make them match.';
+                    }
+                    break;
+                }
+            }
+        }
+
+        // The VIP role should be one of the roles.
+        $roleNames = [];
+        foreach ($list('roles') as $r) {
+            $n = mb_strtolower(trim((string) (is_array($r) ? ($r['name'] ?? '') : '')));
+            if ($n !== '') {
+                $roleNames[$n] = true;
+            }
+        }
+        foreach ($list('objectives') as $i => $o) {
+            if (!is_array($o) || ($o['type'] ?? '') !== 'vip_assassination' || count($roleNames) === 0) {
+                continue;
+            }
+            $params = $o['params'] ?? [];
+            if (is_object($params)) {
+                $params = (array) $params;
+            }
+            $vip = mb_strtolower(trim((string) (is_array($params) ? ($params['vip_role'] ?? '') : '')));
+            if ($vip !== '' && !isset($roleNames[$vip])) {
+                $out['objectives.' . $i . '.params.vip_role'] = 'No role is named "' . trim((string) $params['vip_role']) . '". Pick one of the roles.';
+            }
+        }
+
+        // Nirvana or jail said in the rules and in the zones.
+        $dead = (string) ($core['dead_zone'] ?? self::UNSET);
+        $zoneKinds = [];
+        foreach ($list('zones') as $z) {
+            $k = is_array($z) ? (string) ($z['kind'] ?? '') : '';
+            if ($k === 'nirvana' || $k === 'jail') {
+                $zoneKinds[$k] = true;
+            }
+        }
+        if (($dead === 'nirvana' || $dead === 'jail') && !isset($zoneKinds[$dead])) {
+            $out['core.dead_zone'] = 'The dead go to ' . self::lcfirstMb(self::DEAD_ZONES[$dead]) . ' but no zone of that kind is listed. Add one under Field and zones.';
+        } elseif ($dead === 'in_place' && count($zoneKinds) > 0) {
+            $out['core.dead_zone'] = 'A Nirvana or jail zone is listed, but the dead stay where they fell. Make them agree.';
+        }
+
+        // Round structure and role rotation say the same thing.
+        if (($core['round_structure'] ?? '') === 'role_rotation' && ($core['role_rotation'] ?? 'none') === 'none') {
+            $out['core.role_rotation'] = 'Rounds rotate roles, but role rotation is set to none. Choose when roles rotate.';
+        }
+        return $out;
+    }
+
+    /** Strip control characters and newlines, then trim: one line of free text (a moderation reason). */
+    public static function cleanLine(string $s): string
+    {
+        $s = (string) preg_replace('/[\x00-\x1F\x7F]/', '', $s);
+        return (string) preg_replace('/^\p{Z}+|\p{Z}+$/u', '', $s);
     }
 
     // =========================================================================
@@ -1443,7 +1620,7 @@ final class BattleGameCatalog
         $parts[] = self::modesPart($modes);
         $parts[] = self::livesRespawnPart($core);
         $parts[] = self::objectivePart($objectives);
-        return implode(' · ', array_values(array_filter($parts, static fn($p) => $p !== '')));
+        return implode(' · ', array_values(array_filter($parts, static fn ($p) => $p !== '')));
     }
 
     private static function playersPart(?int $min, ?int $max): string
@@ -1632,7 +1809,7 @@ final class BattleGameCatalog
         }
         $limitKeys = ['map_doc_bytes', 'map_depth', 'grid_min', 'grid_max', 'map_elements', 'map_labels', 'map_nogo',
             'map_annotations', 'map_runs', 'map_points', 'label_margin', 'text_name', 'text_note', 'text_label', 'map_errors_max',
-            'layouts_per_game', 'fit_ok_pct', 'fit_keep', 'warn_spawn_ft', 'warn_spawn_enemy_ft', 'warn_imbalance_pct', 'warn_density_sqft', 'ring_ft_max', 'seq_max', 'layout_name'];
+            'layouts_per_game', 'fit_ok_pct', 'fit_keep', 'warn_spawn_ft', 'warn_spawn_enemy_ft', 'warn_imbalance_pct', 'warn_density_sqft', 'ring_ft_max', 'seq_max', 'layout_name', 'warn_nogo_buffer_ft'];
         $limits = [];
         foreach ($limitKeys as $k) {
             $limits[$k] = self::LIMITS[$k];
@@ -1651,6 +1828,10 @@ final class BattleGameCatalog
             'cell_ft' => self::CELL_FT, 'field_types' => $types, 'site_rules' => $rules, 'limits' => $limits,
             'layout_types' => $layoutTypes, 'objective_marker' => self::OBJECTIVE_MARKER, 'zone_layout_type' => self::ZONE_LAYOUT_TYPE,
             'team_colors' => $colors, 'site_rule_checks' => self::SITE_RULE_CHECKS,
+            'map_colors' => array_map(static fn ($c) => ['label' => $c[0], 'hex' => $c[1]], self::MAP_COLORS),
+            'cone_anchors' => self::MAP_CONE_ANCHORS,
+            'map_icons' => self::MAP_ICONS,
+            'colored_types' => self::MAP_COLORED_TYPES,
         ];
     }
 

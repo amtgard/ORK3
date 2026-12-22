@@ -1,0 +1,141 @@
+{
+  "name": "Markers on water, a structure, a hazard and mud, and a wall through a pavilion",
+  "kind": "layout",
+  "expect": {
+    "errors": [],
+    "warnings": [
+      "marker_on_ground layers[1].elements[0]",
+      "marker_on_ground layers[2].elements[0]",
+      "marker_on_ground layers[2].elements[1]",
+      "marker_on_ground layers[2].elements[2]",
+      "marker_on_ground layers[2].elements[3]",
+      "start_imbalance layers[2].elements[1]"
+    ]
+  },
+  "refs": {
+    "team": [
+      1,
+      2
+    ],
+    "objective": [
+      10,
+      11
+    ],
+    "zone": [
+      5
+    ]
+  },
+  "base": "field-warn-ground-base",
+  "game": {
+    "teams": [
+      {
+        "id": 1
+      },
+      {
+        "id": 2
+      }
+    ],
+    "objective_ids": [
+      10
+    ],
+    "players_max": null
+  },
+  "doc": {
+    "schema": 1,
+    "kind": "layout",
+    "cell_ft": 5,
+    "grid": {
+      "w": 24,
+      "h": 16
+    },
+    "base": {
+      "field_id": 1,
+      "version": 1
+    },
+    "playable": null,
+    "layers": [
+      {
+        "id": "zones",
+        "elements": []
+      },
+      {
+        "id": "structures",
+        "elements": [
+          {
+            "id": "s1",
+            "type": "wall",
+            "shape": {
+              "kind": "line",
+              "points": [
+                [
+                  5,
+                  5
+                ],
+                [
+                  10,
+                  5
+                ]
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "id": "markers",
+        "elements": [
+          {
+            "id": "m1",
+            "type": "team_start",
+            "shape": {
+              "kind": "point",
+              "x": 15,
+              "y": 4
+            },
+            "team_id": 1
+          },
+          {
+            "id": "m2",
+            "type": "flag",
+            "shape": {
+              "kind": "point",
+              "x": 7,
+              "y": 5
+            },
+            "objective_id": 10
+          },
+          {
+            "id": "m3",
+            "type": "spawn",
+            "shape": {
+              "kind": "point",
+              "x": 11,
+              "y": 10
+            },
+            "team_id": 2
+          },
+          {
+            "id": "m4",
+            "type": "team_start",
+            "shape": {
+              "kind": "point",
+              "x": 19,
+              "y": 9
+            },
+            "team_id": 2
+          },
+          {
+            "id": "m5",
+            "type": "reeve",
+            "shape": {
+              "kind": "point",
+              "x": 12,
+              "y": 12
+            }
+          }
+        ]
+      }
+    ],
+    "labels": [],
+    "annotations": []
+  }
+}

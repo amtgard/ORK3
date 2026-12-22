@@ -66,11 +66,13 @@
         },
         "full_class_no_magic": {
             "magic": "none",
-            "spell_balls": "none"
+            "spell_balls": "none",
+            "classes_mode": "all"
         },
         "full_class": {
             "magic": "allowed",
-            "spell_balls": "allowed"
+            "spell_balls": "allowed",
+            "classes_mode": "all"
         }
     },
     "PURPOSES": {
@@ -161,7 +163,8 @@
         "even": "Even split",
         "fixed": "Fixed size",
         "ratio": "Ratio",
-        "remainder": "Everyone else"
+        "remainder": "Everyone else",
+        "unstated": "Not stated"
     },
     "ROLE_FILLED_BY": {
         "player": "A player",
@@ -251,7 +254,9 @@
         "role_rotation": "Rounds that rotate roles",
         "best_of_n": "Best of N",
         "repeat_as_necessary": "Repeat as needed",
-        "campaign": "Campaign"
+        "campaign": "Campaign",
+        "winner_stays": "Winner stays on",
+        "round_robin": "Round robin"
     },
     "ROUND_RESETS": {
         "none": "No reset",
@@ -408,14 +413,6 @@
         "light": "Light",
         "expected": "Expected",
         "heavy": "Heavy"
-    },
-    "AUDIENCES": {
-        "newcomer": "Newcomers",
-        "youth": "Youth",
-        "all_ages": "All ages",
-        "veteran": "Veterans",
-        "competitive": "Competitive players",
-        "teaching": "Teaching"
     },
     "OBJECTIVE_ROLES": {
         "win": "Wins the game",
@@ -1077,7 +1074,11 @@
         "ring_ft_max": 300,
         "seq_max": 99,
         "field_rule_batch": 500,
-        "layout_name": 80
+        "layout_name": 80,
+        "warn_nogo_buffer_ft": 15,
+        "fields_per_day": 20,
+        "field_versions_max": 200,
+        "stage_max": 12
     },
     "CASTER_CLASS_NAMES": [
         "Bard",
@@ -1148,6 +1149,14 @@
                     "rect",
                     "polygon"
                 ]
+            ],
+            "parking_lot": [
+                "Parking lot",
+                [
+                    "cells",
+                    "rect",
+                    "polygon"
+                ]
             ]
         },
         "features": {
@@ -1164,13 +1173,13 @@
                 ]
             ],
             "fence": [
-                "Fence",
+                "Fence or wall",
                 [
                     "line"
                 ]
             ],
             "structure": [
-                "Structure",
+                "Building",
                 [
                     "cells",
                     "rect",
@@ -1207,6 +1216,12 @@
                     "line"
                 ]
             ],
+            "cone": [
+                "Cone",
+                [
+                    "point"
+                ]
+            ],
             "gate": [
                 "Gate",
                 [
@@ -1215,7 +1230,7 @@
                 ]
             ],
             "context_area": [
-                "Context area",
+                "Other Space",
                 [
                     "cells",
                     "rect",
@@ -1223,7 +1238,7 @@
                 ]
             ],
             "other": [
-                "Other",
+                "Other Object",
                 [
                     "point",
                     "line",
@@ -1234,6 +1249,96 @@
             ]
         }
     },
+    "MAP_COLORS": {
+        "black": [
+            "Black",
+            "#1a1a1a"
+        ],
+        "gray": [
+            "Gray",
+            "#8a8f98"
+        ],
+        "white": [
+            "White",
+            "#ffffff"
+        ],
+        "red": [
+            "Red",
+            "#d93025"
+        ],
+        "orange": [
+            "Orange",
+            "#f57c00"
+        ],
+        "yellow": [
+            "Yellow",
+            "#f9c800"
+        ],
+        "green": [
+            "Green",
+            "#2e9e44"
+        ],
+        "blue": [
+            "Blue",
+            "#1f6fd0"
+        ],
+        "violet": [
+            "Violet",
+            "#7b3fb5"
+        ],
+        "brown": [
+            "Brown",
+            "#7a4a24"
+        ],
+        "pink": [
+            "Pink",
+            "#f48fb1"
+        ]
+    },
+    "MAP_COLORED_TYPES": [
+        "wall",
+        "cone",
+        "context_area",
+        "other"
+    ],
+    "MAP_ICONS": {
+        "tree": "Tree (park)",
+        "bicycle": "Bike rack",
+        "dog": "Dog area",
+        "faucet-drip": "Water fountain",
+        "trash-can": "Trash can",
+        "restroom": "Restrooms",
+        "campground": "Tent or shelter",
+        "fire-flame-curved": "Fire pit",
+        "signs-post": "Sign post",
+        "square-parking": "Parking",
+        "graduation-cap": "Campus hall",
+        "book": "Library",
+        "building-columns": "Columned building",
+        "school": "School building",
+        "wheelchair": "Accessible entrance",
+        "bus": "Bus stop",
+        "utensils": "Dining",
+        "mug-hot": "Coffee",
+        "futbol": "Soccer ball",
+        "basketball": "Basketball",
+        "baseball": "Baseball",
+        "person-running": "Track or running",
+        "kit-medical": "First aid",
+        "fire-extinguisher": "Fire extinguisher",
+        "children": "Playground",
+        "person-shelter": "Pavilion or shelter",
+        "plug": "Power outlet",
+        "car": "Drop-off or loading",
+        "warehouse": "Storage shed"
+    },
+    "MAP_CONE_ANCHORS": [
+        "c",
+        "nw",
+        "ne",
+        "sw",
+        "se"
+    ],
     "LAYOUT_ELEMENT_TYPES": {
         "zones": {
             "out_of_bounds": [
@@ -1333,6 +1438,13 @@
                 "Wall",
                 [
                     "line"
+                ],
+                []
+            ],
+            "cone": [
+                "Cone",
+                [
+                    "point"
                 ],
                 []
             ],
@@ -2039,10 +2151,11 @@
             "ROLEPLAY",
             true
         ],
-        "audience": [
-            "enum",
-            "AUDIENCES",
-            true
+        "newcomer_ok": [
+            "bool"
+        ],
+        "youth_ok": [
+            "bool"
         ]
     },
     "CORE_ORDERED_PAIRS": [
@@ -2253,6 +2366,11 @@
                     "int",
                     0,
                     9999
+                ],
+                "stage": [
+                    "int",
+                    1,
+                    12
                 ],
                 "params": [
                     "params"
@@ -2614,6 +2732,14 @@
                         "rect",
                         "polygon"
                     ]
+                },
+                "parking_lot": {
+                    "label": "Parking lot",
+                    "shapes": [
+                        "cells",
+                        "rect",
+                        "polygon"
+                    ]
                 }
             },
             "features": {
@@ -2630,13 +2756,13 @@
                     ]
                 },
                 "fence": {
-                    "label": "Fence",
+                    "label": "Fence or wall",
                     "shapes": [
                         "line"
                     ]
                 },
                 "structure": {
-                    "label": "Structure",
+                    "label": "Building",
                     "shapes": [
                         "cells",
                         "rect",
@@ -2673,6 +2799,12 @@
                         "line"
                     ]
                 },
+                "cone": {
+                    "label": "Cone",
+                    "shapes": [
+                        "point"
+                    ]
+                },
                 "gate": {
                     "label": "Gate",
                     "shapes": [
@@ -2681,7 +2813,7 @@
                     ]
                 },
                 "context_area": {
-                    "label": "Context area",
+                    "label": "Other Space",
                     "shapes": [
                         "cells",
                         "rect",
@@ -2689,7 +2821,7 @@
                     ]
                 },
                 "other": {
-                    "label": "Other",
+                    "label": "Other Object",
                     "shapes": [
                         "point",
                         "line",
@@ -2802,7 +2934,8 @@
             "warn_density_sqft": 100,
             "ring_ft_max": 300,
             "seq_max": 99,
-            "layout_name": 80
+            "layout_name": 80,
+            "warn_nogo_buffer_ft": 15
         },
         "layout_types": {
             "zones": {
@@ -2903,6 +3036,13 @@
                     "label": "Wall",
                     "shapes": [
                         "line"
+                    ],
+                    "refs": []
+                },
+                "cone": {
+                    "label": "Cone",
+                    "shapes": [
+                        "point"
                     ],
                     "refs": []
                 },
@@ -3132,6 +3272,96 @@
                 "running_heavy",
                 "intensity"
             ]
-        }
+        },
+        "map_colors": {
+            "black": {
+                "label": "Black",
+                "hex": "#1a1a1a"
+            },
+            "gray": {
+                "label": "Gray",
+                "hex": "#8a8f98"
+            },
+            "white": {
+                "label": "White",
+                "hex": "#ffffff"
+            },
+            "red": {
+                "label": "Red",
+                "hex": "#d93025"
+            },
+            "orange": {
+                "label": "Orange",
+                "hex": "#f57c00"
+            },
+            "yellow": {
+                "label": "Yellow",
+                "hex": "#f9c800"
+            },
+            "green": {
+                "label": "Green",
+                "hex": "#2e9e44"
+            },
+            "blue": {
+                "label": "Blue",
+                "hex": "#1f6fd0"
+            },
+            "violet": {
+                "label": "Violet",
+                "hex": "#7b3fb5"
+            },
+            "brown": {
+                "label": "Brown",
+                "hex": "#7a4a24"
+            },
+            "pink": {
+                "label": "Pink",
+                "hex": "#f48fb1"
+            }
+        },
+        "cone_anchors": [
+            "c",
+            "nw",
+            "ne",
+            "sw",
+            "se"
+        ],
+        "map_icons": {
+            "tree": "Tree (park)",
+            "bicycle": "Bike rack",
+            "dog": "Dog area",
+            "faucet-drip": "Water fountain",
+            "trash-can": "Trash can",
+            "restroom": "Restrooms",
+            "campground": "Tent or shelter",
+            "fire-flame-curved": "Fire pit",
+            "signs-post": "Sign post",
+            "square-parking": "Parking",
+            "graduation-cap": "Campus hall",
+            "book": "Library",
+            "building-columns": "Columned building",
+            "school": "School building",
+            "wheelchair": "Accessible entrance",
+            "bus": "Bus stop",
+            "utensils": "Dining",
+            "mug-hot": "Coffee",
+            "futbol": "Soccer ball",
+            "basketball": "Basketball",
+            "baseball": "Baseball",
+            "person-running": "Track or running",
+            "kit-medical": "First aid",
+            "fire-extinguisher": "Fire extinguisher",
+            "children": "Playground",
+            "person-shelter": "Pavilion or shelter",
+            "plug": "Power outlet",
+            "car": "Drop-off or loading",
+            "warehouse": "Storage shed"
+        },
+        "colored_types": [
+            "wall",
+            "cone",
+            "context_area",
+            "other"
+        ]
     }
 }

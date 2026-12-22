@@ -1,6 +1,6 @@
 # Battle game library, phase 7: review findings
 
-Reviewer: Opus. Scope: commits `b692f34^..78487f1` on `feature/battle-game-library`: the phase 6 review-fix commit
+Reviewer: Opus. Scope: commits `b692f34^..78487f1` on `feature/battlegame-library`: the phase 6 review-fix commit
 (`b692f34`) and phase 7 (rigid placement `place` / `footprintBox`, `fitCheck` / `fitCheckSteps` / `runFitCheck`,
 `BattleGameLayout::adopt`, `BattleGame::copy` options, the `BattleGame/fit` page, the editor "To place" tray, the guide),
 plus the build notes and README D44 to D50. I read them against the phase 7 plan, the README (authoritative), the build

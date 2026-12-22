@@ -6,7 +6,7 @@
  * (BattleGameFeatures::fire) deletes its entry here, and any older orphan row is ignored by every read (they join on the play). Cuttable with CA-07. Envelope as README 5.3: Status 0 ok; 1 bad request or not found; 3 not allowed.
  *
  * Privacy: only the person who logged a play writes or reads its entry (`mine`, note included). Everyone who may see the game gets
- * aggregates only (`summary`), and only from 3 plays with feedback up; a note never leaves `mine`.
+ * aggregates only (`summary`), and only from 3 different people with feedback up (each one's latest entry); a note never leaves `mine`.
  *
  * NOTE: startup.php instantiates every class in system/lib/ork3 with no arguments: public no-arg constructor, no I/O beyond `global $DB`.
  */
@@ -104,13 +104,35 @@ class BattleGameFeedback
         return $a;
     }
 
+    /**
+     * One entry per person: of the rows {logged_by, play_id, updated_at, ...} only each logger's latest (by updated_at, then play id) is kept,
+     * so one person logging the same game on several days counts once (gatekeeper-12). Rows without a logger are dropped.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public static function latestPerLogger(array $rows): array
+    {
+        $best = [];
+        foreach ($rows as $r) {
+            $by = (int) ($r['logged_by'] ?? 0);
+            if ($by <= 0) {
+                continue;
+            }
+            $key = (string) ($r['updated_at'] ?? '') . '|' . str_pad((string) (int) ($r['play_id'] ?? 0), 12, '0', STR_PAD_LEFT);
+            if (!isset($best[$by]) || strcmp($key, $best[$by][0]) > 0) {
+                $best[$by] = [$key, $r];
+            }
+        }
+        return array_values(array_map(static fn (array $b): array => $b[1], $best));
+    }
+
     /** The one line the game page shows, from aggregate() output ('' when it has too few plays). Plain text; the caller escapes. */
     public static function line(array $a): string
     {
         if ((int) ($a['plays'] ?? 0) < self::MIN_PLAYS) {
             return '';
         }
-        $bits = ['Feedback from ' . (int) $a['plays'] . ' plays'];
+        $bits = ['Feedback from ' . (int) $a['plays'] . ' people'];
         if ((int) $a['worked'] > 0) {
             $bits[] = 'worked well ' . (int) $a['worked'];
         }
@@ -118,7 +140,7 @@ class BattleGameFeedback
             $bits[] = 'not again ' . (int) $a['not_again'];
         }
         if ($a['best_min'] !== null) {
-            $bits[] = 'best with ' . ($a['best_min'] === $a['best_max'] ? $a['best_min'] : $a['best_min'] . ' to ' . $a['best_max']) . ' players (from ' . (int) $a['best_from'] . ' plays)';
+            $bits[] = 'best with ' . ($a['best_min'] === $a['best_max'] ? $a['best_min'] : $a['best_min'] . ' to ' . $a['best_max']) . ' players (from ' . (int) $a['best_from'] . ' people)';
         }
         if ((int) $a['one_sided'] > (int) $a['balanced_yes']) {
             $bits[] = 'often one-sided';
@@ -199,17 +221,19 @@ class BattleGameFeedback
     }
 
     /**
-     * Aggregates for a game, no notes, [] below 3 plays with feedback. Plays that were taken back are ignored (the join).
+     * Aggregates for a game, no notes, [] below 3 different people with feedback (each person's latest entry counts once). Plays that were taken back are ignored (the join).
      * The caller has already checked canView (summaryFor does it).
      *
      * @return array aggregate() output plus Line, or [] when there is too little
      */
     public function summary(int $gameId): array
     {
-        $rows = $this->fetchAll('SELECT f.verdict, f.balanced, f.minutes, p.player_count FROM ' . DB_PREFIX . 'battlegame_play_feedback f JOIN ' . DB_PREFIX
+        $rows = $this->fetchAll('SELECT f.verdict, f.balanced, f.minutes, f.updated_at, p.play_id, p.logged_by, p.player_count FROM ' . DB_PREFIX . 'battlegame_play_feedback f JOIN ' . DB_PREFIX
             . 'battlegame_play p ON p.play_id = f.play_id WHERE p.battlegame_id = ' . (int) $gameId
             // An entry with only a note says nothing about the game and is not counted toward the threshold (review M4).
             . ' AND (f.verdict IS NOT NULL OR f.balanced IS NOT NULL OR f.minutes IS NOT NULL)');
+        // One entry per person (their latest for this game), and at least MIN_PLAYS different people (gatekeeper-12).
+        $rows = self::latestPerLogger($rows);
         if (count($rows) < self::MIN_PLAYS) {
             return [];
         }
@@ -244,9 +268,10 @@ class BattleGameFeedback
         if ($r === null || (int) $r['logged_by'] !== $uid) {
             return $this->fail('That play is not in your log.');
         }
-        // A game that has since gone private (or been removed) is not one the logger can see any more: no feedback on it (review N2).
+        // The logger may write on any play of theirs whose game is still active, however they reached it (a share link included, gatekeeper-09):
+        // only they ever read the entry. A removed or deleted game is gone for them too (review N2).
         $game = $this->game()->getRow((int) $r['battlegame_id']);
-        if ($game === null || !BattleGame::canView($game, $this->game()->viewer($uid))) {
+        if ($game === null || ($game['status'] ?? 'active') !== 'active') {
             return $this->fail('That play is not in your log.');
         }
         return $r;

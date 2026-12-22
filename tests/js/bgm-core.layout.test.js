@@ -97,3 +97,29 @@ test('transform refuses to push cells off the grid, as PHP does (shared fixture)
   // mirrorForTeam refuses too, instead of placing copies on another row.
   assert.equal(C.mirrorForTeam(clean, ['z1'], 'mirror_x', 1, 2, roles), null);
 });
+
+test('a marker on a staged objective takes the stage as its seq (twin of BattleGameMapTest)', () => {
+  const doc = {
+    schema: 1, kind: 'layout', cell_ft: 5, grid: { w: 20, h: 14 }, base: null, playable: null,
+    layers: [
+      { id: 'zones', elements: [] },
+      { id: 'structures', elements: [] },
+      { id: 'markers', elements: [
+        { id: 'm1', type: 'objective', objective_id: 30, shape: { kind: 'point', x: 3, y: 3 } },
+        { id: 'm2', type: 'flag', objective_id: 31, seq: 5, shape: { kind: 'point', x: 5, y: 3 } },
+        { id: 'm3', type: 'item', objective_id: 32, shape: { kind: 'point', x: 7, y: 3 } },
+        { id: 'm4', type: 'reeve', shape: { kind: 'point', x: 9, y: 3 } }] }],
+    labels: [], annotations: []
+  };
+  const refs = { team: [], objective: [30, 31, 32], zone: [], objective_stage: { 30: 2, 31: 1 } };
+  const r = C.validateLayout(JSON.parse(JSON.stringify(doc)), null, refs);
+  assert.deepEqual(r.errors, []);
+  const m = Object.fromEntries(r.clean.layers[2].elements.map((e) => [e.id, e]));
+  assert.equal(m.m1.seq, 2, 'stage 2 objective: seq 2');
+  assert.equal(m.m2.seq, 5, 'its own seq is kept');
+  assert.equal('seq' in m.m3, false, 'an unstaged objective sets no seq');
+  assert.equal('seq' in m.m4, false);
+  const plain = C.validateLayout(JSON.parse(JSON.stringify(doc)), null, { team: [], objective: [30, 31, 32], zone: [] }).clean;
+  assert.equal('seq' in plain.layers[2].elements[0], false, 'no stages known: nothing defaulted');
+  assert.deepEqual(C.validateLayout(JSON.parse(JSON.stringify(r.clean)), null, refs).clean, r.clean, 'clean is stable');
+});

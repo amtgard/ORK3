@@ -1,0 +1,1582 @@
+{
+  "about": "Starter games for the battle game library: well-known Amtgard standard games, written generically. Imported by tools/battlegame/import-starter-games.php (idempotent, keyed on title + origin amtgard_standard).",
+  "games": [
+    {
+      "name": "Capture the Flag",
+      "doc": {
+        "core": {
+          "title": "Capture the Flag",
+          "summary": "Take the other team's flag and carry it back to your own base.",
+          "team_structure": "two_team",
+          "count_basis": "per_team",
+          "players_min": 3,
+          "lives_mode": "unlimited",
+          "respawn_trigger": "count",
+          "respawn_location": "base",
+          "respawn_seconds": 60,
+          "win_metric": "points",
+          "win_score_target": 3,
+          "refresh_trigger": "optional",
+          "battle_category": "open_field",
+          "projectiles": "allowed",
+          "spell_balls": "allowed",
+          "magic": "allowed",
+          "siege": "none",
+          "youth_ok": true,
+          "newcomer_ok": true,
+          "duration_min": 20,
+          "duration_max": 40,
+          "setup_minutes": 5,
+          "players_ideal_min": 6,
+          "players_ideal_max": 15,
+          "setup_md": "Mark two bases at opposite ends of the field and set one flag in each base.",
+          "rules_md": "- Each team defends its own flag and tries to take the other team's.\n- A player who picks up the enemy flag carries it in hand. If the carrier is killed, the flag is dropped where they fell.\n- A dropped flag stays where it fell until a player picks it up. A team may not move its own dropped flag except to return it to base, if the reeve allows that.\n- Dead players go back to their base and return to play after the count.",
+          "win_md": "A team scores when it brings the enemy flag into its own base while its own flag is still there. The first team to the target score wins.",
+          "safety_md": "No tackling or grabbing the flag carrier. Fight the carrier only with weapons.",
+          "origin_kind": "amtgard_standard",
+          "rules_version": "system_agnostic"
+        },
+        "modes": [
+          {
+            "mode": "ditch",
+            "fit": "designed"
+          },
+          {
+            "mode": "militia",
+            "fit": "designed"
+          },
+          {
+            "mode": "full_class",
+            "fit": "designed"
+          }
+        ],
+        "purposes": [
+          "casual"
+        ],
+        "tags": [],
+        "teams": [
+          {
+            "key": "t1",
+            "name": "Red",
+            "color": "red",
+            "side": "team",
+            "size_mode": "even"
+          },
+          {
+            "key": "t2",
+            "name": "Blue",
+            "color": "blue",
+            "side": "team",
+            "size_mode": "even"
+          }
+        ],
+        "roles": [],
+        "objectives": [
+          {
+            "key": "o1",
+            "type": "capture_flag",
+            "role": "win",
+            "team_id": null,
+            "label": "",
+            "params": {
+              "flags_per_team": 1,
+              "captures_to_win": 3,
+              "own_flag_home": true
+            }
+          }
+        ],
+        "restrictions": [],
+        "props": [
+          {
+            "key": "p1",
+            "kind": "flag",
+            "label": "Flag",
+            "quantity": 1,
+            "quantity_per": "team",
+            "substitute": "A tabard or a bright cloth"
+          }
+        ],
+        "variants": [],
+        "credits": [
+          {
+            "key": "c1",
+            "role": "original_author",
+            "group_text": "Amtgard (traditional)"
+          }
+        ],
+        "objects": [],
+        "zones": [
+          {
+            "key": "z1",
+            "kind": "base",
+            "name": "Red base",
+            "team_id": "t1"
+          },
+          {
+            "key": "z2",
+            "kind": "base",
+            "name": "Blue base",
+            "team_id": "t2"
+          }
+        ],
+        "staff": []
+      },
+      "map": {
+        "name": "Suggested map",
+        "grid": {
+          "w": 30,
+          "h": 16
+        },
+        "layers": [
+          {
+            "id": "zones",
+            "elements": [
+              {
+                "id": "z1",
+                "type": "game_zone",
+                "shape": {
+                  "kind": "rect",
+                  "x": 1,
+                  "y": 5,
+                  "w": 4,
+                  "h": 6
+                },
+                "zone_id": "z1",
+                "team_id": "t1"
+              },
+              {
+                "id": "z2",
+                "type": "game_zone",
+                "shape": {
+                  "kind": "rect",
+                  "x": 25,
+                  "y": 5,
+                  "w": 4,
+                  "h": 6
+                },
+                "zone_id": "z2",
+                "team_id": "t2"
+              }
+            ]
+          },
+          {
+            "id": "structures",
+            "elements": []
+          },
+          {
+            "id": "markers",
+            "elements": [
+              {
+                "id": "m1",
+                "type": "flag",
+                "shape": {
+                  "kind": "point",
+                  "x": 3,
+                  "y": 8
+                },
+                "objective_id": "o1",
+                "team_id": "t1"
+              },
+              {
+                "id": "m2",
+                "type": "flag",
+                "shape": {
+                  "kind": "point",
+                  "x": 26,
+                  "y": 8
+                },
+                "objective_id": "o1",
+                "team_id": "t2"
+              },
+              {
+                "id": "m3",
+                "type": "team_start",
+                "shape": {
+                  "kind": "point",
+                  "x": 6,
+                  "y": 8
+                },
+                "team_id": "t1"
+              },
+              {
+                "id": "m4",
+                "type": "team_start",
+                "shape": {
+                  "kind": "point",
+                  "x": 23,
+                  "y": 8
+                },
+                "team_id": "t2"
+              },
+              {
+                "id": "m5",
+                "type": "respawn",
+                "shape": {
+                  "kind": "point",
+                  "x": 2,
+                  "y": 6
+                },
+                "team_id": "t1"
+              },
+              {
+                "id": "m6",
+                "type": "respawn",
+                "shape": {
+                  "kind": "point",
+                  "x": 27,
+                  "y": 6
+                },
+                "team_id": "t2"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "Castle Defense",
+      "doc": {
+        "core": {
+          "title": "Castle Defense",
+          "summary": "One team holds the castle as long as it can; then the teams swap sides.",
+          "team_structure": "asymmetric_attack_defense",
+          "count_basis": "per_team",
+          "players_min": 3,
+          "team_count_min": 2,
+          "lives_mode": "role_specific",
+          "respawn_trigger": "group_size",
+          "respawn_group": 3,
+          "respawn_location": "base",
+          "win_metric": "defense_time",
+          "round_structure": "role_rotation",
+          "role_rotation": "per_round",
+          "refresh_trigger": "per_role_change",
+          "battle_category": "castle_structure",
+          "projectiles": "allowed",
+          "spell_balls": "allowed",
+          "magic": "allowed",
+          "siege": "allowed",
+          "youth_ok": true,
+          "newcomer_ok": true,
+          "duration_min": 30,
+          "duration_max": 60,
+          "setup_minutes": 15,
+          "players_ideal_min": 8,
+          "players_ideal_max": 20,
+          "setup_md": "Mark out a castle with walls and one or more doors. The attackers' base sits a fair distance away.",
+          "rules_md": "- The defenders start inside the castle. The attackers start at their base.\n- Players cross the castle walls only through a door.\n- Dead attackers go back to base and return in groups once enough dead have gathered there.\n- The defenders have a limited number of lives; when the last defender is out, the round ends.\n- After each round the teams swap roles and everyone refreshes.",
+          "win_md": "Time how long each team holds the castle. The team that defends longest wins.",
+          "origin_kind": "amtgard_standard",
+          "rules_version": "system_agnostic"
+        },
+        "modes": [
+          {
+            "mode": "full_class",
+            "fit": "designed"
+          },
+          {
+            "mode": "militia",
+            "fit": "works"
+          }
+        ],
+        "purposes": [
+          "casual"
+        ],
+        "tags": [],
+        "teams": [
+          {
+            "key": "t1",
+            "name": "Attackers",
+            "color": "red",
+            "side": "attackers",
+            "size_mode": "even",
+            "lives_mode": "unlimited",
+            "respawn_trigger": "group_size",
+            "respawn_group": 3
+          },
+          {
+            "key": "t2",
+            "name": "Defenders",
+            "color": "blue",
+            "side": "defenders",
+            "size_mode": "even",
+            "lives_mode": "single",
+            "respawn_trigger": "none"
+          }
+        ],
+        "roles": [],
+        "objectives": [
+          {
+            "key": "o1",
+            "type": "defend_structure",
+            "role": "win",
+            "team_id": null,
+            "label": "",
+            "params": {
+              "scoring": "longest_defense"
+            }
+          }
+        ],
+        "restrictions": [],
+        "props": [],
+        "variants": [],
+        "credits": [
+          {
+            "key": "c1",
+            "role": "original_author",
+            "group_text": "Amtgard (traditional)"
+          }
+        ],
+        "objects": [],
+        "zones": [
+          {
+            "key": "z1",
+            "kind": "castle",
+            "name": "The castle",
+            "team_id": "t2"
+          },
+          {
+            "key": "z2",
+            "kind": "base",
+            "name": "Attackers' base",
+            "team_id": "t1"
+          }
+        ],
+        "staff": []
+      },
+      "map": {
+        "name": "Suggested map",
+        "grid": {
+          "w": 30,
+          "h": 18
+        },
+        "layers": [
+          {
+            "id": "zones",
+            "elements": [
+              {
+                "id": "z1",
+                "type": "game_zone",
+                "shape": {
+                  "kind": "rect",
+                  "x": 19,
+                  "y": 5,
+                  "w": 8,
+                  "h": 8
+                },
+                "zone_id": "z1",
+                "team_id": "t2"
+              },
+              {
+                "id": "z2",
+                "type": "game_zone",
+                "shape": {
+                  "kind": "rect",
+                  "x": 1,
+                  "y": 6,
+                  "w": 4,
+                  "h": 6
+                },
+                "zone_id": "z2",
+                "team_id": "t1"
+              }
+            ]
+          },
+          {
+            "id": "structures",
+            "elements": [
+              {
+                "id": "s1",
+                "type": "wall",
+                "shape": {
+                  "kind": "line",
+                  "points": [
+                    [
+                      19,
+                      8
+                    ],
+                    [
+                      19,
+                      5
+                    ],
+                    [
+                      27,
+                      5
+                    ],
+                    [
+                      27,
+                      13
+                    ],
+                    [
+                      19,
+                      13
+                    ],
+                    [
+                      19,
+                      10
+                    ]
+                  ]
+                }
+              },
+              {
+                "id": "s2",
+                "type": "gate",
+                "shape": {
+                  "kind": "line",
+                  "points": [
+                    [
+                      19,
+                      8
+                    ],
+                    [
+                      19,
+                      10
+                    ]
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "id": "markers",
+            "elements": [
+              {
+                "id": "m1",
+                "type": "team_start",
+                "shape": {
+                  "kind": "point",
+                  "x": 6,
+                  "y": 9
+                },
+                "team_id": "t1"
+              },
+              {
+                "id": "m2",
+                "type": "respawn",
+                "shape": {
+                  "kind": "point",
+                  "x": 2,
+                  "y": 9
+                },
+                "team_id": "t1"
+              },
+              {
+                "id": "m3",
+                "type": "team_start",
+                "shape": {
+                  "kind": "point",
+                  "x": 23,
+                  "y": 9
+                },
+                "team_id": "t2"
+              },
+              {
+                "id": "m4",
+                "type": "objective",
+                "shape": {
+                  "kind": "point",
+                  "x": 25,
+                  "y": 9
+                },
+                "objective_id": "o1",
+                "team_id": null
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "Regicide",
+      "doc": {
+        "core": {
+          "title": "Regicide",
+          "summary": "Protect your own Captain and kill the other team's.",
+          "team_structure": "vip",
+          "count_basis": "per_team",
+          "players_min": 3,
+          "lives_mode": "unlimited",
+          "respawn_trigger": "count",
+          "respawn_location": "base",
+          "respawn_seconds": 60,
+          "win_metric": "last_standing",
+          "battle_category": "open_field",
+          "projectiles": "allowed",
+          "spell_balls": "allowed",
+          "magic": "allowed",
+          "siege": "none",
+          "youth_ok": true,
+          "newcomer_ok": true,
+          "duration_min": 15,
+          "duration_max": 30,
+          "setup_minutes": 5,
+          "players_ideal_min": 5,
+          "players_ideal_max": 15,
+          "setup_md": "Each team picks a Captain and makes them easy to spot (a sash or tabard). Mark a base for each team.",
+          "rules_md": "- Everyone but the Captains has unlimited lives and returns from base after the count.\n- Each Captain has a set number of lives (three is usual).\n- A Captain who dies goes back to base for the count like everyone else.",
+          "win_md": "The first team to take all of the other Captain's lives wins.",
+          "origin_kind": "amtgard_standard",
+          "rules_version": "system_agnostic"
+        },
+        "modes": [
+          {
+            "mode": "full_class",
+            "fit": "designed"
+          },
+          {
+            "mode": "militia",
+            "fit": "works"
+          },
+          {
+            "mode": "ditch",
+            "fit": "works"
+          }
+        ],
+        "purposes": [
+          "casual"
+        ],
+        "tags": [],
+        "teams": [
+          {
+            "key": "t1",
+            "name": "Red",
+            "color": "red",
+            "side": "team",
+            "size_mode": "even"
+          },
+          {
+            "key": "t2",
+            "name": "Blue",
+            "color": "blue",
+            "side": "team",
+            "size_mode": "even"
+          }
+        ],
+        "roles": [
+          {
+            "key": "r1",
+            "name": "Captain",
+            "team_id": "t1",
+            "count_mode": "per_team",
+            "count_value": 1,
+            "lives_mode": "fixed_per_player",
+            "lives_count": 3
+          },
+          {
+            "key": "r2",
+            "name": "Captain",
+            "team_id": "t2",
+            "count_mode": "per_team",
+            "count_value": 1,
+            "lives_mode": "fixed_per_player",
+            "lives_count": 3
+          }
+        ],
+        "objectives": [
+          {
+            "key": "o1",
+            "type": "vip_assassination",
+            "role": "win",
+            "team_id": null,
+            "label": "",
+            "params": {
+              "vip_role": "Captain",
+              "ends_when": "vip_out_of_lives"
+            }
+          }
+        ],
+        "restrictions": [],
+        "props": [
+          {
+            "key": "p1",
+            "kind": "team_marker",
+            "label": "Captain's sash",
+            "quantity": 1,
+            "quantity_per": "team"
+          }
+        ],
+        "variants": [],
+        "credits": [
+          {
+            "key": "c1",
+            "role": "original_author",
+            "group_text": "Amtgard (traditional)"
+          }
+        ],
+        "objects": [],
+        "zones": [],
+        "staff": []
+      }
+    },
+    {
+      "name": "Zombies",
+      "doc": {
+        "core": {
+          "title": "Zombies",
+          "summary": "A few zombies hunt everyone else; each human they kill joins the horde.",
+          "team_structure": "predator_prey",
+          "count_basis": "total",
+          "players_min": 6,
+          "team_switching": "converted_on_death",
+          "lives_mode": "role_specific",
+          "respawn_trigger": "count",
+          "respawn_seconds": 30,
+          "respawn_location": "where_died",
+          "round_structure": "repeat_as_necessary",
+          "win_metric": "survivors",
+          "respawn_note": "Zombies only. A human who dies becomes a zombie.",
+          "projectiles": "none",
+          "spell_balls": "none",
+          "magic": "none",
+          "siege": "none",
+          "youth_ok": true,
+          "newcomer_ok": true,
+          "duration_min": 10,
+          "duration_max": 20,
+          "setup_minutes": 2,
+          "players_ideal_min": 10,
+          "players_ideal_max": 30,
+          "setup_md": "The reeve picks one or two starting zombies and marks them (a headband or sash). Everyone else is human.",
+          "rules_md": "- Humans have one life. A human who is killed takes a zombie marker and becomes a zombie.\n- Zombies have unlimited lives. A killed zombie takes a slow count where it fell, then gets up again.\n- Zombies walk; they do not run.\n- Zombies fight with short weapons only, unless the reeve says otherwise.",
+          "win_md": "The last human standing wins the round. Play again with new starting zombies.",
+          "origin_kind": "amtgard_standard",
+          "rules_version": "system_agnostic"
+        },
+        "modes": [
+          {
+            "mode": "ditch",
+            "fit": "designed"
+          },
+          {
+            "mode": "militia",
+            "fit": "works"
+          }
+        ],
+        "purposes": [
+          "casual",
+          "novelty"
+        ],
+        "tags": [],
+        "teams": [
+          {
+            "key": "t1",
+            "name": "Humans",
+            "color": "blue",
+            "side": "team",
+            "size_mode": "remainder",
+            "lives_mode": "single",
+            "respawn_trigger": "none"
+          },
+          {
+            "key": "t2",
+            "name": "Zombies",
+            "color": "green",
+            "side": "team",
+            "size_mode": "fixed",
+            "size_min": 2,
+            "size_max": 2,
+            "lives_mode": "unlimited",
+            "respawn_trigger": "count",
+            "respawn_seconds": 30
+          }
+        ],
+        "roles": [],
+        "objectives": [
+          {
+            "key": "o1",
+            "type": "infection_conversion",
+            "role": "win",
+            "team_id": null,
+            "label": "",
+            "params": {
+              "starting_infected": 2,
+              "ends_when": "one_left"
+            }
+          }
+        ],
+        "restrictions": [],
+        "props": [
+          {
+            "key": "p1",
+            "kind": "team_marker",
+            "label": "Zombie markers",
+            "quantity_note": "One per player",
+            "substitute": "Headbands or ribbon"
+          }
+        ],
+        "variants": [],
+        "credits": [
+          {
+            "key": "c1",
+            "role": "original_author",
+            "group_text": "Amtgard (traditional)"
+          }
+        ],
+        "objects": [],
+        "zones": [],
+        "staff": []
+      }
+    },
+    {
+      "name": "Ditch (Last Team Standing)",
+      "doc": {
+        "core": {
+          "title": "Ditch (Last Team Standing)",
+          "summary": "Two lines fight until one team has nobody left; then reset and go again.",
+          "aliases": "Last Man Standing, Ditch battle",
+          "team_structure": "two_team",
+          "count_basis": "per_team",
+          "players_min": 2,
+          "lives_mode": "single_per_round",
+          "respawn_trigger": "next_round",
+          "win_metric": "last_standing",
+          "round_structure": "repeat_as_necessary",
+          "round_reset": "positions_reset_only",
+          "battle_category": "open_field",
+          "projectiles": "allowed",
+          "spell_balls": "none",
+          "magic": "none",
+          "siege": "none",
+          "youth_ok": true,
+          "newcomer_ok": true,
+          "duration_min": 10,
+          "duration_max": 20,
+          "setup_minutes": 0,
+          "players_ideal_min": 4,
+          "players_ideal_max": 15,
+          "setup_md": "Split into two even teams and line up facing each other across the field.",
+          "rules_md": "- Each player has one life a round.\n- On the reeve's lay on, the lines close and fight.\n- Dead players leave the field and wait for the next round.\n- After each round, rebalance the teams if one side keeps winning.",
+          "win_md": "A round ends when one team has no one left standing. Play as many rounds as time allows.",
+          "origin_kind": "amtgard_standard",
+          "rules_version": "system_agnostic"
+        },
+        "modes": [
+          {
+            "mode": "ditch",
+            "fit": "designed"
+          },
+          {
+            "mode": "militia",
+            "fit": "works"
+          },
+          {
+            "mode": "full_class_no_magic",
+            "fit": "works"
+          }
+        ],
+        "purposes": [
+          "casual",
+          "warm_up",
+          "practice"
+        ],
+        "tags": [],
+        "teams": [
+          {
+            "key": "t1",
+            "name": "Red",
+            "color": "red",
+            "side": "team",
+            "size_mode": "even"
+          },
+          {
+            "key": "t2",
+            "name": "Blue",
+            "color": "blue",
+            "side": "team",
+            "size_mode": "even"
+          }
+        ],
+        "roles": [],
+        "objectives": [
+          {
+            "key": "o1",
+            "type": "elimination",
+            "role": "win",
+            "team_id": null,
+            "label": "",
+            "params": {
+              "scope": "team"
+            }
+          }
+        ],
+        "restrictions": [],
+        "props": [],
+        "variants": [],
+        "credits": [
+          {
+            "key": "c1",
+            "role": "original_author",
+            "group_text": "Amtgard (traditional)"
+          }
+        ],
+        "objects": [],
+        "zones": [],
+        "staff": []
+      }
+    },
+    {
+      "name": "Bridge Battle",
+      "doc": {
+        "core": {
+          "title": "Bridge Battle",
+          "summary": "Two teams fight across a narrow bridge; step off it and you are dead.",
+          "team_structure": "two_team",
+          "count_basis": "per_team",
+          "players_min": 2,
+          "lives_mode": "single_per_round",
+          "respawn_trigger": "next_round",
+          "win_metric": "last_standing",
+          "round_structure": "repeat_as_necessary",
+          "battle_category": "bridge_pass",
+          "field_needs": "A long, narrow lane marked with cones or rope",
+          "projectiles": "allowed",
+          "spell_balls": "allowed",
+          "magic": "allowed",
+          "siege": "none",
+          "youth_ok": true,
+          "newcomer_ok": true,
+          "duration_min": 15,
+          "duration_max": 30,
+          "setup_minutes": 5,
+          "players_ideal_min": 4,
+          "players_ideal_max": 12,
+          "setup_md": "Mark a bridge: a narrow lane a few players wide. Each team starts at one end.",
+          "rules_md": "- Players fight only on the bridge.\n- A player who steps off the bridge, even with one foot, is dead.\n- Each player has one life a round.\n- Dead players leave the bridge on the side and wait for the next round.",
+          "win_md": "The team with players still on the bridge when the other team has none wins the round.",
+          "safety_md": "Do not push or shove anyone off the bridge. Only weapon hits and a player's own steps count.",
+          "origin_kind": "amtgard_standard",
+          "rules_version": "system_agnostic"
+        },
+        "modes": [
+          {
+            "mode": "ditch",
+            "fit": "designed"
+          },
+          {
+            "mode": "militia",
+            "fit": "works"
+          },
+          {
+            "mode": "full_class",
+            "fit": "works"
+          }
+        ],
+        "purposes": [
+          "casual"
+        ],
+        "tags": [],
+        "teams": [
+          {
+            "key": "t1",
+            "name": "Red",
+            "color": "red",
+            "side": "team",
+            "size_mode": "even"
+          },
+          {
+            "key": "t2",
+            "name": "Blue",
+            "color": "blue",
+            "side": "team",
+            "size_mode": "even"
+          }
+        ],
+        "roles": [],
+        "objectives": [
+          {
+            "key": "o1",
+            "type": "elimination",
+            "role": "win",
+            "team_id": null,
+            "label": "",
+            "params": {
+              "scope": "team"
+            }
+          }
+        ],
+        "restrictions": [],
+        "props": [
+          {
+            "key": "p1",
+            "kind": "boundary",
+            "label": "Bridge edges",
+            "quantity_note": "Enough to mark both sides",
+            "substitute": "Rope, ribbon or garb laid on the ground"
+          }
+        ],
+        "variants": [],
+        "credits": [
+          {
+            "key": "c1",
+            "role": "original_author",
+            "group_text": "Amtgard (traditional)"
+          }
+        ],
+        "objects": [],
+        "zones": [
+          {
+            "key": "z1",
+            "kind": "bridge",
+            "name": "The bridge",
+            "effect": "Off the bridge is dead"
+          }
+        ],
+        "staff": []
+      },
+      "map": {
+        "name": "Suggested map",
+        "grid": {
+          "w": 24,
+          "h": 8
+        },
+        "layers": [
+          {
+            "id": "zones",
+            "elements": [
+              {
+                "id": "z1",
+                "type": "game_zone",
+                "shape": {
+                  "kind": "rect",
+                  "x": 4,
+                  "y": 3,
+                  "w": 16,
+                  "h": 2
+                },
+                "zone_id": "z1"
+              }
+            ]
+          },
+          {
+            "id": "structures",
+            "elements": [
+              {
+                "id": "s1",
+                "type": "boundary",
+                "shape": {
+                  "kind": "line",
+                  "points": [
+                    [
+                      4,
+                      3
+                    ],
+                    [
+                      20,
+                      3
+                    ]
+                  ]
+                }
+              },
+              {
+                "id": "s2",
+                "type": "boundary",
+                "shape": {
+                  "kind": "line",
+                  "points": [
+                    [
+                      4,
+                      5
+                    ],
+                    [
+                      20,
+                      5
+                    ]
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "id": "markers",
+            "elements": [
+              {
+                "id": "m1",
+                "type": "team_start",
+                "shape": {
+                  "kind": "point",
+                  "x": 2,
+                  "y": 4
+                },
+                "team_id": "t1"
+              },
+              {
+                "id": "m2",
+                "type": "team_start",
+                "shape": {
+                  "kind": "point",
+                  "x": 21,
+                  "y": 4
+                },
+                "team_id": "t2"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "Reeve's Choice",
+      "doc": {
+        "core": {
+          "title": "Reeve's Choice",
+          "summary": "The reeve picks the objective and the rules right before lay on.",
+          "team_structure": "two_team",
+          "count_basis": "per_team",
+          "players_min": 2,
+          "team_formation": "reeve_balanced",
+          "lives_mode": "as_desired",
+          "respawn_trigger": "count",
+          "respawn_seconds": 60,
+          "respawn_location": "base",
+          "refresh_trigger": "reeve_discretion",
+          "lives_note": "Set by the reeve before the game",
+          "respawn_note": "The reeve may change the count",
+          "projectiles": "allowed",
+          "spell_balls": "allowed",
+          "magic": "allowed",
+          "siege": "none",
+          "youth_ok": true,
+          "newcomer_ok": true,
+          "duration_min": 20,
+          "duration_max": 40,
+          "setup_minutes": 5,
+          "players_ideal_min": 5,
+          "players_ideal_max": 20,
+          "rules_md": "- The reeve balances the teams.\n- Before lay on, the reeve announces the objective, the number of lives, how players come back and any special rules.\n- The reeve may change a rule between rounds to keep the game even, and says so out loud before play resumes.",
+          "win_md": "Whatever the reeve announced at the start.",
+          "origin_kind": "amtgard_standard",
+          "rules_version": "system_agnostic"
+        },
+        "modes": [
+          {
+            "mode": "ditch",
+            "fit": "works"
+          },
+          {
+            "mode": "militia",
+            "fit": "works"
+          },
+          {
+            "mode": "full_class",
+            "fit": "works"
+          }
+        ],
+        "purposes": [
+          "casual",
+          "filler"
+        ],
+        "tags": [],
+        "teams": [
+          {
+            "key": "t1",
+            "name": "Red",
+            "color": "red",
+            "side": "team",
+            "size_mode": "even"
+          },
+          {
+            "key": "t2",
+            "name": "Blue",
+            "color": "blue",
+            "side": "team",
+            "size_mode": "even"
+          }
+        ],
+        "roles": [],
+        "objectives": [
+          {
+            "key": "o1",
+            "type": "custom",
+            "role": "win",
+            "team_id": null,
+            "label": "",
+            "params": {
+              "description": "The reeve names the objective before lay on."
+            }
+          }
+        ],
+        "restrictions": [],
+        "props": [],
+        "variants": [],
+        "credits": [
+          {
+            "key": "c1",
+            "role": "original_author",
+            "group_text": "Amtgard (traditional)"
+          }
+        ],
+        "objects": [],
+        "zones": [],
+        "staff": []
+      }
+    },
+    {
+      "name": "Ring the Bell",
+      "doc": {
+        "core": {
+          "title": "Ring the Bell",
+          "summary": "Fight your way to the other team's bell and ring it.",
+          "team_structure": "two_team",
+          "count_basis": "per_team",
+          "players_min": 2,
+          "lives_mode": "unlimited",
+          "respawn_trigger": "count",
+          "respawn_location": "base",
+          "respawn_seconds": 30,
+          "win_metric": "points",
+          "win_score_target": 3,
+          "projectiles": "allowed",
+          "spell_balls": "allowed",
+          "magic": "allowed",
+          "siege": "none",
+          "youth_ok": true,
+          "newcomer_ok": true,
+          "duration_min": 15,
+          "duration_max": 30,
+          "setup_minutes": 5,
+          "players_ideal_min": 5,
+          "players_ideal_max": 12,
+          "setup_md": "Each team sets a bell (or a shield to strike) in its base at opposite ends of the field.",
+          "rules_md": "- Each team guards its own bell.\n- A living player rings the enemy bell by striking it with a weapon.\n- After a ring, everyone returns to their base and play restarts on the reeve's call.\n- Dead players go back to base and return after the count.",
+          "win_md": "The first team to ring the enemy bell the target number of times wins.",
+          "origin_kind": "amtgard_standard",
+          "rules_version": "system_agnostic"
+        },
+        "modes": [
+          {
+            "mode": "ditch",
+            "fit": "designed"
+          },
+          {
+            "mode": "militia",
+            "fit": "designed"
+          },
+          {
+            "mode": "full_class",
+            "fit": "designed"
+          }
+        ],
+        "purposes": [
+          "casual"
+        ],
+        "tags": [],
+        "teams": [
+          {
+            "key": "t1",
+            "name": "Red",
+            "color": "red",
+            "side": "team",
+            "size_mode": "even"
+          },
+          {
+            "key": "t2",
+            "name": "Blue",
+            "color": "blue",
+            "side": "team",
+            "size_mode": "even"
+          }
+        ],
+        "roles": [],
+        "objectives": [
+          {
+            "key": "o1",
+            "type": "strike_target",
+            "role": "win",
+            "team_id": null,
+            "label": "",
+            "params": {
+              "target": "bell",
+              "strikes_to_win": 3
+            }
+          }
+        ],
+        "restrictions": [],
+        "props": [
+          {
+            "key": "p1",
+            "kind": "bell",
+            "label": "Bell",
+            "quantity": 1,
+            "quantity_per": "team",
+            "substitute": "A shield"
+          }
+        ],
+        "variants": [],
+        "credits": [
+          {
+            "key": "c1",
+            "role": "original_author",
+            "group_text": "Amtgard (traditional)"
+          }
+        ],
+        "objects": [],
+        "zones": [],
+        "staff": []
+      },
+      "map": {
+        "name": "Suggested map",
+        "grid": {
+          "w": 28,
+          "h": 14
+        },
+        "layers": [
+          {
+            "id": "zones",
+            "elements": []
+          },
+          {
+            "id": "structures",
+            "elements": []
+          },
+          {
+            "id": "markers",
+            "elements": [
+              {
+                "id": "m1",
+                "type": "objective",
+                "shape": {
+                  "kind": "point",
+                  "x": 2,
+                  "y": 7
+                },
+                "objective_id": "o1",
+                "team_id": "t1"
+              },
+              {
+                "id": "m2",
+                "type": "objective",
+                "shape": {
+                  "kind": "point",
+                  "x": 25,
+                  "y": 7
+                },
+                "objective_id": "o1",
+                "team_id": "t2"
+              },
+              {
+                "id": "m3",
+                "type": "team_start",
+                "shape": {
+                  "kind": "point",
+                  "x": 5,
+                  "y": 7
+                },
+                "team_id": "t1"
+              },
+              {
+                "id": "m4",
+                "type": "team_start",
+                "shape": {
+                  "kind": "point",
+                  "x": 22,
+                  "y": 7
+                },
+                "team_id": "t2"
+              },
+              {
+                "id": "m5",
+                "type": "respawn",
+                "shape": {
+                  "kind": "point",
+                  "x": 2,
+                  "y": 4
+                },
+                "team_id": "t1"
+              },
+              {
+                "id": "m6",
+                "type": "respawn",
+                "shape": {
+                  "kind": "point",
+                  "x": 25,
+                  "y": 4
+                },
+                "team_id": "t2"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "King of the Hill",
+      "doc": {
+        "core": {
+          "title": "King of the Hill",
+          "summary": "Hold the hill; the team that holds it longest wins.",
+          "team_structure": "two_team",
+          "count_basis": "per_team",
+          "players_min": 2,
+          "lives_mode": "unlimited",
+          "respawn_trigger": "count",
+          "respawn_location": "base",
+          "respawn_seconds": 30,
+          "win_metric": "hold_time",
+          "time_limit": 15,
+          "projectiles": "allowed",
+          "spell_balls": "allowed",
+          "magic": "allowed",
+          "siege": "none",
+          "youth_ok": true,
+          "newcomer_ok": true,
+          "duration_min": 15,
+          "duration_max": 25,
+          "setup_minutes": 5,
+          "players_ideal_min": 5,
+          "players_ideal_max": 15,
+          "setup_md": "Mark a hill (a circle) in the middle of the field and a base for each team at the edges.",
+          "rules_md": "- A team holds the hill while it has living players inside the circle and the other team has none.\n- The reeve keeps time for each team while it holds the hill.\n- Dead players go back to base and return after the count.",
+          "win_md": "When the time limit runs out, the team that held the hill longest wins.",
+          "origin_kind": "amtgard_standard",
+          "rules_version": "system_agnostic"
+        },
+        "modes": [
+          {
+            "mode": "ditch",
+            "fit": "designed"
+          },
+          {
+            "mode": "militia",
+            "fit": "works"
+          },
+          {
+            "mode": "full_class",
+            "fit": "works"
+          }
+        ],
+        "purposes": [
+          "casual"
+        ],
+        "tags": [],
+        "teams": [
+          {
+            "key": "t1",
+            "name": "Red",
+            "color": "red",
+            "side": "team",
+            "size_mode": "even"
+          },
+          {
+            "key": "t2",
+            "name": "Blue",
+            "color": "blue",
+            "side": "team",
+            "size_mode": "even"
+          }
+        ],
+        "roles": [],
+        "objectives": [
+          {
+            "key": "o1",
+            "type": "timed_hold",
+            "role": "win",
+            "team_id": null,
+            "label": "",
+            "params": {
+              "zones": 1,
+              "scoring": "most_total_time"
+            }
+          }
+        ],
+        "restrictions": [],
+        "props": [],
+        "variants": [],
+        "credits": [
+          {
+            "key": "c1",
+            "role": "original_author",
+            "group_text": "Amtgard (traditional)"
+          }
+        ],
+        "objects": [],
+        "zones": [
+          {
+            "key": "z1",
+            "kind": "control_point",
+            "name": "The hill"
+          }
+        ],
+        "staff": []
+      },
+      "map": {
+        "name": "Suggested map",
+        "grid": {
+          "w": 25,
+          "h": 17
+        },
+        "layers": [
+          {
+            "id": "zones",
+            "elements": [
+              {
+                "id": "z1",
+                "type": "game_zone",
+                "shape": {
+                  "kind": "rect",
+                  "x": 10,
+                  "y": 6,
+                  "w": 5,
+                  "h": 5
+                },
+                "zone_id": "z1"
+              }
+            ]
+          },
+          {
+            "id": "structures",
+            "elements": []
+          },
+          {
+            "id": "markers",
+            "elements": [
+              {
+                "id": "m1",
+                "type": "capture_point",
+                "shape": {
+                  "kind": "point",
+                  "x": 12,
+                  "y": 8
+                },
+                "objective_id": "o1"
+              },
+              {
+                "id": "m2",
+                "type": "team_start",
+                "shape": {
+                  "kind": "point",
+                  "x": 3,
+                  "y": 8
+                },
+                "team_id": "t1"
+              },
+              {
+                "id": "m3",
+                "type": "team_start",
+                "shape": {
+                  "kind": "point",
+                  "x": 21,
+                  "y": 8
+                },
+                "team_id": "t2"
+              },
+              {
+                "id": "m4",
+                "type": "respawn",
+                "shape": {
+                  "kind": "point",
+                  "x": 1,
+                  "y": 8
+                },
+                "team_id": "t1"
+              },
+              {
+                "id": "m5",
+                "type": "respawn",
+                "shape": {
+                  "kind": "point",
+                  "x": 23,
+                  "y": 8
+                },
+                "team_id": "t2"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "Mutual Annihilation",
+      "doc": {
+        "core": {
+          "title": "Mutual Annihilation",
+          "summary": "Every player has a few lives; the last team with anyone left wins.",
+          "team_structure": "two_team",
+          "count_basis": "per_team",
+          "players_min": 2,
+          "lives_mode": "fixed_per_player",
+          "lives_count": 3,
+          "respawn_trigger": "count",
+          "respawn_seconds": 30,
+          "respawn_location": "base",
+          "win_metric": "last_standing",
+          "projectiles": "allowed",
+          "spell_balls": "allowed",
+          "magic": "allowed",
+          "siege": "none",
+          "youth_ok": true,
+          "newcomer_ok": true,
+          "duration_min": 15,
+          "duration_max": 30,
+          "setup_minutes": 2,
+          "players_ideal_min": 5,
+          "players_ideal_max": 15,
+          "setup_md": "Split into two even teams and mark a base for each.",
+          "rules_md": "- Each player has a set number of lives (three is usual). Players keep track of their own lives.\n- A dead player goes back to base and returns after the count while they have lives left.\n- A player out of lives leaves the field.",
+          "win_md": "The last team with a player still in the game wins.",
+          "origin_kind": "amtgard_standard",
+          "rules_version": "system_agnostic"
+        },
+        "modes": [
+          {
+            "mode": "ditch",
+            "fit": "designed"
+          },
+          {
+            "mode": "militia",
+            "fit": "designed"
+          },
+          {
+            "mode": "full_class",
+            "fit": "designed"
+          }
+        ],
+        "purposes": [
+          "casual"
+        ],
+        "tags": [],
+        "teams": [
+          {
+            "key": "t1",
+            "name": "Red",
+            "color": "red",
+            "side": "team",
+            "size_mode": "even"
+          },
+          {
+            "key": "t2",
+            "name": "Blue",
+            "color": "blue",
+            "side": "team",
+            "size_mode": "even"
+          }
+        ],
+        "roles": [],
+        "objectives": [
+          {
+            "key": "o1",
+            "type": "elimination",
+            "role": "win",
+            "team_id": null,
+            "label": "",
+            "params": {
+              "scope": "team"
+            }
+          }
+        ],
+        "restrictions": [],
+        "props": [],
+        "variants": [],
+        "credits": [
+          {
+            "key": "c1",
+            "role": "original_author",
+            "group_text": "Amtgard (traditional)"
+          }
+        ],
+        "objects": [],
+        "zones": [],
+        "staff": []
+      }
+    }
+  ]
+}

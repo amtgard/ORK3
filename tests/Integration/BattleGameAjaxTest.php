@@ -296,7 +296,7 @@ final class BattleGameAjaxTest extends TestCase
 
     public function testModelDelegatesAreExplicit(): void
     {
-        foreach (['enabled', 'viewer', 'get', 'get_row', 'create', 'update', 'delete', 'list_mine', 'render_markdown', 'active_classes', 'catalog', 'can_view', 'can_edit', 'csrf_token', 'csrf_valid', 'set_visibility', 'set_share_link', 'get_by_slug', 'search', 'tag_suggest', 'scope_label', 'share_url', 'copy', 'save', 'unsave', 'park_name', 'kingdom_name', 'can_moderate', 'unshare', 'release', 'remove', 'restore', 'activity', 'transfer', 'owners_for', 'org_games_enabled', 'visibility_options', 'share_options'] as $name) {
+        foreach (['enabled', 'viewer', 'get', 'get_row', 'create', 'update', 'delete', 'list_mine', 'render_markdown', 'active_classes', 'catalog', 'can_view', 'can_edit', 'csrf_token', 'csrf_valid', 'set_visibility', 'set_share_link', 'get_by_slug', 'search', 'tag_suggest', 'scope_label', 'share_url', 'copy', 'save', 'unsave', 'park_name', 'kingdom_name', 'can_moderate', 'unshare', 'release', 'remove', 'restore', 'activity', 'transfer', 'owners_for', 'org_games_enabled', 'visibility_options', 'share_options', 'starters'] as $name) {
             $this->assertTrue(method_exists(Model_BattleGame::class, $name), $name);
         }
         $this->assertArrayHasKey('OBJECTIVE_TYPES', $this->model()->catalog());

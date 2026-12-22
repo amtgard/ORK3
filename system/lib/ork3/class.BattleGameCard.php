@@ -18,6 +18,10 @@ final class BattleGameCard
     /** Rows of the blank tally grid on the back. */
     public const TALLY_ROWS = 10;
     public const FFA_ROWS = 8;
+    /** Longest "Rules" block on the front, in lines, so the front stays one page. */
+    public const RULES_LINES = 5;
+    /** Longest walk checklist on the back. */
+    public const WALK_LINES = 24;
 
     // -----------------------------------------------------------------------
     // Pure
@@ -60,18 +64,26 @@ final class BattleGameCard
             'title'     => (string) ($core['title'] ?? ''),
             'objective' => self::objective($game),
             'teams'     => $teamRows,
-            'lives'     => self::lives($core, (array) ($game['roles'] ?? [])),
+            'modifier'  => !empty($core['is_modifier']) && (string) $core['is_modifier'] !== '0',
+            'objectives' => self::objectiveLines($game),
+            'lives'     => self::lives($core, (array) ($game['roles'] ?? []), $teams),
             'respawn'   => self::respawn($core, $modes, $mode),
             'refresh'   => self::refresh($core),
             'win'       => self::win($core),
+            'ends'      => self::ends($core),
+            'restrictions' => self::restrictions($game),
             'zones'     => $zones,
             'chants'    => self::chants($game),
         ];
-        $lines = count($front['teams']) + count($front['zones']) + count($front['chants']);
-        foreach (['objective', 'lives', 'respawn', 'refresh', 'win'] as $k) {
+        $html  = (array) ($game['html'] ?? []);
+        // What a reeve says before lay on, and the short rules, belong on the front with the other things read aloud.
+        $front['safety'] = self::plainLines((string) ($html['safety'] ?? ''));
+        $front['rules']  = array_slice(self::plainLines((string) ($html['rules'] ?? '')), 0, self::RULES_LINES);
+        $lines = count($front['teams']) + count($front['zones']) + count($front['chants']) + count($front['objectives']) + count($front['restrictions'])
+            + count($front['safety']) + count($front['rules']);
+        foreach (['objective', 'lives', 'respawn', 'refresh', 'win', 'ends'] as $k) {
             $lines += $front[$k] !== '' ? 1 : 0;
         }
-        $html  = (array) ($game['html'] ?? []);
         $props = [];
         foreach ((array) ($game['props'] ?? []) as $p) {
             $qty = '';
@@ -94,7 +106,7 @@ final class BattleGameCard
                 'props'      => $props,
                 'staff'      => $staff,
                 'score_grid' => self::scoreGrid($game),
-                'safety'     => self::plainLines((string) ($html['safety'] ?? '')),
+                'safety'     => $front['safety'],   // kept for readers of the old shape; the card prints it on the front
             ],
             'long_briefing' => $lines > self::LONG_BRIEFING_LINES,
             'front_lines'   => $lines,
@@ -125,6 +137,70 @@ final class BattleGameCard
             $cols = ['Team A', 'Team B'];
         }
         return ['columns' => $cols, 'rows' => self::TALLY_ROWS, 'time_column' => $time];
+    }
+
+    /**
+     * The walk before lay on: a checkbox line for each labelled hazard and no-go zone of the field, each boundary, wall, barricade or cone
+     * of the layout, and each team's start, spawn, respawn or base. Labels only, never a note; unlabelled boundaries are counted by type.
+     * Either document may be null. $teams maps team id to name for the spawn lines.
+     *
+     * @param array<int, string> $teams
+     * @return list<string> e.g. "[ ] Hazard: Creek", "[ ] No-go: Parking lot", "[ ] Red spawn placed"
+     */
+    public static function walkList(?array $layoutDoc, ?array $baseDoc, array $teams = []): array
+    {
+        $clean = static fn ($v): string => mb_substr(trim((string) preg_replace('/[\x00-\x1F\x7F]/u', ' ', is_scalar($v) ? (string) $v : '')), 0, 60);
+        $lines = [];
+        $add   = static function (string $l) use (&$lines): void {
+            if (!in_array($l, $lines, true)) {
+                $lines[] = $l;
+            }
+        };
+        foreach ((array) ($baseDoc['nogo'] ?? []) as $z) {
+            if (is_array($z) && $clean($z['name'] ?? '') !== '') {
+                $add('[ ] No-go: ' . $clean($z['name']));
+            }
+        }
+        foreach ((array) ($baseDoc['layers'] ?? []) as $layer) {
+            foreach ((array) ($layer['elements'] ?? []) as $e) {
+                if (is_array($e) && ($e['type'] ?? '') === 'hazard' && $clean($e['name'] ?? '') !== '') {
+                    $add('[ ] Hazard: ' . $clean($e['name']));
+                }
+            }
+        }
+        $kinds = ['boundary' => 'Boundary', 'wall' => 'Wall', 'barricade' => 'Barricade', 'cone' => 'Cone'];
+        $unnamed = [];
+        $starts  = [];
+        foreach (['base' => $baseDoc, 'layout' => $layoutDoc] as $which => $doc) {
+            foreach ((array) ($doc['layers'] ?? []) as $layer) {
+                foreach ((array) ($layer['elements'] ?? []) as $e) {
+                    if (!is_array($e)) {
+                        continue;
+                    }
+                    $type = (string) ($e['type'] ?? '');
+                    if (isset($kinds[$type])) {
+                        if ($clean($e['name'] ?? '') !== '') {
+                            $add('[ ] ' . $kinds[$type] . ': ' . $clean($e['name']));
+                        } else {
+                            $unnamed[$type] = ($unnamed[$type] ?? 0) + 1;
+                        }
+                    } elseif ($which === 'layout' && in_array($type, ['team_start', 'spawn', 'respawn', 'base'], true) && ($e['team_id'] ?? null) !== null) {
+                        $tid  = (int) $e['team_id'];
+                        $name = isset($teams[$tid]) && trim((string) $teams[$tid]) !== '' ? $clean($teams[$tid]) : 'Team ' . $tid;
+                        $starts[$name . '|' . $type] = $name . ' ' . ['team_start' => 'start', 'spawn' => 'spawn', 'respawn' => 'respawn', 'base' => 'base'][$type] . ' placed';
+                    }
+                }
+            }
+        }
+        foreach ($kinds as $type => $label) {
+            if (!empty($unnamed[$type])) {
+                $add('[ ] ' . $label . ($unnamed[$type] > 1 ? 's' : '') . ' set' . ($unnamed[$type] > 1 ? ' (' . $unnamed[$type] . ')' : ''));
+            }
+        }
+        foreach ($starts as $l) {
+            $add('[ ] ' . $l);
+        }
+        return array_slice($lines, 0, self::WALK_LINES);
     }
 
     /** Plain text lines of rendered Markdown HTML (list markers and tags removed), at most 40 lines of 300 characters. */
@@ -197,14 +273,192 @@ final class BattleGameCard
         return '';
     }
 
-    private static function lives(array $core, array $roles): string
+    /**
+     * One line per win objective when they differ by team ("Attackers: Strike the target") or are staged ("First: ...", "Then: ..."),
+     * else none: a single objective is the front's objective line. Secondary objectives are listed only when they carry a stage.
+     *
+     * @return list<string>
+     */
+    private static function objectiveLines(array $game): array
+    {
+        $teamName = [];
+        foreach ((array) ($game['teams'] ?? []) as $t) {
+            if (trim((string) ($t['name'] ?? '')) !== '') {
+                if ((int) ($t['id'] ?? 0) > 0) {
+                    $teamName[(int) $t['id']] = trim((string) $t['name']);
+                }
+            }
+        }
+        $rows = [];
+        $teams = [];
+        $staged = false;
+        foreach ((array) ($game['objectives'] ?? []) as $i => $o) {
+            $role  = (string) ($o['role'] ?? 'win');
+            $stage = isset($o['stage']) && is_numeric($o['stage']) && (int) $o['stage'] > 0 ? (int) $o['stage'] : null;
+            if ($role !== 'win' && ($role !== 'secondary' || $stage === null)) {
+                continue;
+            }
+            $label = (string) ($o['label'] ?? '') !== '' ? (string) $o['label'] : self::label('OBJECTIVE_TYPES', (string) ($o['type'] ?? ''));
+            if ($label === '') {
+                continue;
+            }
+            $team = (int) ($o['team_id'] ?? 0) > 0 ? ($teamName[(int) $o['team_id']] ?? '') : '';
+            if ($role === 'win') {
+                $teams[$team] = true;
+            }
+            $staged = $staged || $stage !== null;
+            $rows[] = ['i' => $i, 'stage' => $stage, 'team' => $team, 'label' => $label, 'role' => $role];
+        }
+        $differ = count($teams) > 1 || (count($teams) === 1 && !isset($teams['']) && count(array_filter($rows, static fn ($r) => $r['role'] === 'win')) > 1);
+        if (!$staged && !$differ) {
+            return [];
+        }
+        usort($rows, static fn ($a, $b) => [$a['stage'] ?? PHP_INT_MAX, $a['i']] <=> [$b['stage'] ?? PHP_INT_MAX, $b['i']]);
+        $out = [];
+        $seen = [];
+        $first = true;
+        foreach ($rows as $r) {
+            $text = ($r['team'] !== '' ? $r['team'] . ': ' : '') . $r['label'] . ($r['role'] === 'secondary' ? ' (bonus)' : '');
+            if ($r['stage'] !== null) {
+                $head = isset($seen[$r['stage']]) ? 'At the same time' : ($first ? 'First' : 'Then');
+                $first = false;
+                $seen[$r['stage']] = true;
+                $text = $head . ': ' . $text;
+            }
+            $out[] = $text;
+        }
+        return $out;
+    }
+
+    /** "Banned: Archer (class)", "Limited: Shield (equipment), 2 per team, Defenders only", one line per rule. @return list<string> */
+    private static function restrictions(array $game): array
+    {
+        $teamName = [];
+        foreach ((array) ($game['teams'] ?? []) as $t) {
+            if (trim((string) ($t['name'] ?? '')) !== '') {
+                if ((int) ($t['id'] ?? 0) > 0) {
+                    $teamName[(int) $t['id']] = trim((string) $t['name']);
+                }
+            }
+        }
+        $out = [];
+        foreach ((array) ($game['restrictions'] ?? []) as $r) {
+            $rule = self::label('RESTRICTION_RULES', (string) ($r['rule'] ?? ''));
+            $kind = self::label('RESTRICTION_KINDS', (string) ($r['kind'] ?? ''));
+            $subj = trim((string) ($r['subject'] ?? ''));
+            if ($rule === '' || ($subj === '' && $kind === '')) {
+                continue;
+            }
+            $line = $rule . ': ' . ($subj !== '' ? $subj . ($kind !== '' ? ' (' . self::lcFirst($kind) . ')' : '') : $kind);
+            if (($r['limit_count'] ?? null) !== null) {
+                $line .= ', ' . (int) $r['limit_count'] . ' per ' . preg_replace('/^an? /', '', (string) (BattleGameCatalog::PER[$r['limit_per'] ?? 'game'] ?? 'game'));
+            }
+            if (($r['max_level'] ?? null) !== null) {
+                $line .= ', up to level ' . (int) $r['max_level'];
+            }
+            $team = (int) ($r['team_id'] ?? 0) > 0 ? ($teamName[(int) $r['team_id']] ?? '') : '';
+            if ($team !== '') {
+                $line .= ', ' . $team . ' only';
+            }
+            if (trim((string) ($r['note'] ?? '')) !== '') {
+                $line .= ' (' . trim((string) $r['note']) . ')';
+            }
+            $out[] = $line;
+        }
+        return array_slice($out, 0, 20);
+    }
+
+    /** How it ends: the round structure, the number of rounds, the time limit. "Halves, 2 rounds; time limit 15 minutes". */
+    private static function ends(array $core): string
+    {
+        $parts = [];
+        $rs = $core['round_structure'] ?? null;
+        $rounds = ($core['rounds_count'] ?? null) !== null ? (int) $core['rounds_count'] : null;
+        if (!self::unset($rs)) {
+            $label = self::label('ROUND_STRUCTURES', (string) $rs);
+            if ($label !== '') {
+                if ($rounds !== null && $rs === 'best_of_n') {
+                    $label = 'Best of ' . $rounds;
+                    $rounds = null;
+                }
+                $parts[] = $label . ($rounds !== null ? ', ' . $rounds . ' round' . ($rounds === 1 ? '' : 's') : '');
+                $rounds = null;
+            }
+        }
+        if ($rounds !== null) {
+            $parts[] = $rounds . ' round' . ($rounds === 1 ? '' : 's');
+        }
+        // win() already says the time limit when the game is won on a metric.
+        if (($core['time_limit'] ?? null) !== null && !str_contains(self::win($core), 'time limit')) {
+            $max = ($core['time_limit_max'] ?? null) !== null && (int) $core['time_limit_max'] > (int) $core['time_limit'] ? ' to ' . (int) $core['time_limit_max'] : '';
+            $parts[] = 'time limit ' . (int) $core['time_limit'] . $max . ' minutes';
+        }
+        return implode('; ', $parts);
+    }
+
+    /** Lives overrides: [name, mode, count] for each team or role whose own lives differ from the core's. */
+    private static function livesOverrides(array $core, array $rows): array
+    {
+        $mode = (string) ($core['lives_mode'] ?? '');
+        $n    = ($core['lives_count'] ?? null) !== null ? (int) $core['lives_count'] : null;
+        $out  = [];
+        foreach ($rows as $r) {
+            $name = trim((string) ($r['name'] ?? ''));
+            $rm   = (string) ($r['lives_mode'] ?? '');
+            $rn   = ($r['lives_count'] ?? null) !== null ? (int) $r['lives_count'] : null;
+            if ($name === '' || ($rm === '' && $rn === null)) {
+                continue;
+            }
+            $em = $rm !== '' ? $rm : $mode;
+            $en = $rn ?? $n;
+            if ($rm === '' && $mode === 'role_specific' && $rn !== null) {
+                $em = 'fixed_per_player';   // a count on a role of a "depends on role" game is that role's own lives
+            } elseif ($rm === '' && $rn !== null && !in_array($mode, ['fixed_per_player', 'team_pool'], true)) {
+                $em = 'fixed_per_player';   // a mode with no count of its own cannot carry one: the count is the row's lives
+            }
+            if ($em === 'role_specific' || ($em === $mode && $en === $n && $mode !== 'role_specific')) {
+                continue;
+            }
+            $out[] = [$name, $em, $en, trim((string) ($r['lives_formula'] ?? ''))];
+        }
+        return $out;
+    }
+
+    private static function livesText(string $mode, ?int $n, string $formula = ''): string
+    {
+        switch ($mode) {
+            case 'unlimited':
+                return 'unlimited lives';
+            case 'single':
+                return 'one life';
+            case 'single_per_round':
+                return 'one life a round';
+            case 'fixed_per_player':
+                return $n !== null ? ($n === 1 ? 'one life' : $n . ' lives') : ($formula !== '' ? 'lives (' . $formula . ')' : '');
+            case 'team_pool':
+                return $n !== null ? 'a pool of ' . $n . ' lives' : ($formula !== '' ? 'a pool of lives (' . $formula . ')' : '');
+        }
+        return '';
+    }
+
+    private static function lives(array $core, array $roles, array $teams = []): string
     {
         $mode = $core['lives_mode'] ?? null;
-        if (self::unset($mode)) {
-            return '';
-        }
         $n       = ($core['lives_count'] ?? null) !== null ? (int) $core['lives_count'] : null;
         $formula = trim((string) ($core['lives_formula'] ?? ''));
+        $byTeam = self::livesOverrides($core, $teams);
+        $byRole = self::livesOverrides($core, $roles);
+        $over = array_merge($byTeam, $byRole);
+        $clauses = [];
+        foreach ($over as $o) {
+            $t = self::livesText((string) $o[1], $o[2], (string) $o[3]);
+            if ($t !== '' && !in_array($o[0] . ' ' . $t, $clauses, true)) {
+                $clauses[] = $o[0] . ' ' . $t;
+            }
+        }
+        if (self::unset($mode)) {
+            return $clauses ? implode('; ', $clauses) : '';
+        }
         switch ($mode) {
             case 'unlimited':
                 $s = 'Unlimited lives';
@@ -222,18 +476,19 @@ final class BattleGameCard
                 $s = $n !== null ? 'A shared pool of ' . $n . ' lives per team' : 'A shared pool of lives per team';
                 break;
             case 'role_specific':
-                $parts = [];
-                foreach ($roles as $r) {
-                    if (($r['lives_count'] ?? null) !== null && (string) ($r['name'] ?? '') !== '') {
-                        $parts[] = $r['name'] . ' ' . (int) $r['lives_count'];
-                    }
-                }
-                $s = 'Lives depend on role' . ($parts ? ': ' . implode(', ', $parts) : '');
+                // Review game-wright-01: Castle Defense sets its lives per team, so "depend on role" named the wrong thing.
+                $s = $byTeam && !$byRole ? 'Lives depend on team' : ($byTeam ? 'Lives depend on team and role' : 'Lives depend on role');
                 break;
             default:
                 $s = self::label('LIVES_MODES', (string) $mode);
         }
-        return $formula !== '' ? $s . ' (' . $formula . ')' : $s;
+        if ($formula !== '') {
+            $s .= ' (' . $formula . ')';
+        }
+        if ($clauses) {
+            $s .= ($mode === 'role_specific' ? ': ' : '; ') . implode('; ', $clauses);
+        }
+        return $s;
     }
 
     private static function countText($seconds, $max): string
@@ -253,6 +508,11 @@ final class BattleGameCard
         }
         $count = $trigger === 'count' ? self::countText($core['respawn_seconds'] ?? null, $core['respawn_seconds_max'] ?? null) : '';
         $base  = $count !== '' ? $count : self::label('RESPAWN_TRIGGERS', (string) $trigger);
+        if ($trigger === 'timed_wave' && ($core['respawn_seconds'] ?? null) !== null && (int) $core['respawn_seconds'] > 0) {
+            $base = 'A wave every ' . (int) $core['respawn_seconds'] . ' seconds';
+        } elseif ($trigger === 'count_by_hit_severity' && ($core['respawn_seconds'] ?? null) !== null) {
+            $base = self::countText($core['respawn_seconds'], $core['respawn_seconds_max'] ?? null) . ' by hit';
+        }
         $by    = [];
         foreach ($modes as $m) {
             if (($m['respawn_seconds'] ?? null) !== null && isset($m['mode'])) {
@@ -380,9 +640,19 @@ final class BattleGameCard
                 $layout = ['id' => (int) $l['id'], 'name' => (string) $l['name'], 'doc' => $l['doc'], 'base_doc' => $l['base']['doc'] ?? null];
             }
         }
+        $teamNames = [];
+        foreach ((array) ($game['teams'] ?? []) as $t) {
+            $teamNames[(int) ($t['id'] ?? 0)] = (string) ($t['name'] ?? '');
+        }
+        $qr = $shareSlug !== null ? self::qrDataUri($shareBase . 'BattleGame/s/' . rawurlencode($shareSlug)) : null;
+        $ldoc = $layout !== null ? (is_string($layout['doc']) ? json_decode($layout['doc'], true) : $layout['doc']) : null;
+        $bdoc = $layout !== null ? (is_string($layout['base_doc']) ? json_decode($layout['base_doc'], true) : $layout['base_doc']) : null;
         return [
             'Status' => 0, 'Error' => '', 'Game' => $game, 'Card' => self::build($game, $mode), 'Layout' => $layout, 'Layouts' => $layouts,
-            'ShareSlug' => $shareSlug, 'Qr' => $shareSlug !== null ? self::qrDataUri($shareBase . 'BattleGame/s/' . rawurlencode($shareSlug)) : null,
+            'ShareSlug' => $shareSlug, 'Qr' => $qr,
+            // Without a QR the card still says where the full rules are: the game's address, printed as text (for a link holder, the link).
+            'Address' => $qr === null ? $shareBase . 'BattleGame/' . ($shareSlug !== null ? 's/' . rawurlencode($shareSlug) : 'game/' . (int) $gameId) : null,
+            'Walk' => $layout !== null ? self::walkList(is_array($ldoc) ? $ldoc : null, is_array($bdoc) ? $bdoc : null, $teamNames) : [],
         ];
     }
 

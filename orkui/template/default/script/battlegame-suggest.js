@@ -36,6 +36,39 @@
         return 'bgl-suggest:' + parseInt(park, 10) + ':' + String(date);
     }
 
+    /** sessionStorage keys of one park day: whether the panel is open, and the plays logged from it (so Undo survives a reload). */
+    function openKey(park, date) { return 'bgl-suggest-open:' + parseInt(park, 10) + ':' + String(date); }
+    function loggedKey(park, date) { return 'bgl-suggest-logged:' + parseInt(park, 10) + ':' + String(date); }
+
+    /**
+     * The stored {gameId: [playId, ...]} map, oldest play first (a game can be played several times a day, review head-reeve-10).
+     * Only positive whole numbers are kept; an older single {gameId: playId} entry becomes a list of one.
+     */
+    function parseLogged(raw) {
+        var o = null, out = {};
+        try { o = raw ? JSON.parse(raw) : null; } catch (e) { o = null; }
+        if (!o || typeof o !== 'object' || Array.isArray(o)) return out;
+        var whole = function (p) { return typeof p === 'number' && p > 0 && Math.floor(p) === p; };
+        Object.keys(o).forEach(function (k) {
+            var g = parseInt(k, 10), list = Array.isArray(o[k]) ? o[k] : [o[k]];
+            if (!/^\d+$/.test(k) || g <= 0) return;
+            list = list.filter(whole).filter(function (p, i, a) { return a.indexOf(p) === i; });
+            if (list.length) out[g] = list;
+        });
+        return out;
+    }
+
+    /** One short line for the status region: "6 games fit 23 players: 2 great fits". */
+    function summaryLine(d, n) {
+        var t = (d && d.tiers) || {}, tot = t.totals || {};
+        var great = tot.great !== undefined ? tot.great : (t.great || []).length;
+        var fits = tot.fits !== undefined ? tot.fits : (t.fits || []).length;
+        var fit = great + fits;
+        var who = n ? n + (n === 1 ? ' player' : ' players') : 'this many players';
+        if (!fit) return 'No games fit ' + who + ' yet.';
+        return fit + (fit === 1 ? ' game fits ' : ' games fit ') + who + (great ? ': ' + great + (great === 1 ? ' great fit' : ' great fits') : '');
+    }
+
     /**
      * Combine the stored override with what the server counted. The override wins; `n` null means "use the count".
      * A stored value that is not a whole number from 1 to 2000 is ignored.
@@ -198,6 +231,20 @@
         var key = storageKey(st.park, st.date);
         var busy = false, lastAt = 0, timer = null, csrf = '', data = null, seq = 0, stretchOpen = false;
         var logged = {};
+        function session() { try { return root.sessionStorage; } catch (e) { return null; } }
+        (function loadLogged() {
+            var s = session(), raw = null;
+            try { raw = s ? s.getItem(loggedKey(st.park, st.date)) : null; } catch (e) { raw = null; }
+            logged = parseLogged(raw);
+        }());
+        function saveLogged() {
+            var s = session();
+            try {
+                if (!s) return;
+                if (Object.keys(logged).length) s.setItem(loggedKey(st.park, st.date), JSON.stringify(logged));
+                else s.removeItem(loggedKey(st.park, st.date));
+            } catch (e) { /* storage may be blocked */ }
+        }
 
         function store() { try { return root.localStorage; } catch (e) { return null; } }
         (function loadOverride() {
@@ -247,6 +294,7 @@
             var c = doc.createElement('input');
             c.type = 'checkbox';
             c.checked = !!checked;
+            c.setAttribute('data-k', label);
             c.addEventListener('change', function () { onchange(c.checked); });
             l.appendChild(c);
             l.appendChild(el('span', '', label));
@@ -286,7 +334,26 @@
         });
         if (st.n !== null) num.value = String(st.n);
 
+        // The filters are rebuilt after every answer: keep the open "Props we have" / "What kind of game" boxes open
+        // and put focus back on the control that had it, so a tick or a typed number does not throw the person out.
+        function keyOf(e) { return e ? (e.getAttribute('data-k') || e.id || '') : ''; }
         function renderFilters() {
+            if (typeof filters.querySelectorAll !== 'function') { renderFiltersNow(); return; } // a bare test DOM
+            var act = doc.activeElement && filters.contains(doc.activeElement) ? keyOf(doc.activeElement) : '';
+            var opened = {};
+            Array.prototype.forEach.call(filters.querySelectorAll('details[data-k]'), function (dd) { if (dd.open) opened[dd.getAttribute('data-k')] = true; });
+            renderFiltersNow();
+            Array.prototype.forEach.call(filters.querySelectorAll('details[data-k]'), function (dd) { if (opened[dd.getAttribute('data-k')]) dd.open = true; });
+            if (act) {
+                var back = null;
+                Array.prototype.forEach.call(filters.querySelectorAll('input, select, summary'), function (x) { if (!back && keyOf(x) === act) back = x; });
+                if (back) {
+                    back.focus();
+                    if (back.type === 'number') { try { var v = back.value; back.value = ''; back.value = v; } catch (e) { /* caret only */ } }
+                }
+            }
+        }
+        function renderFiltersNow() {
             filters.textContent = '';
             var d = data || {};
             // Park site rules (from the park's saved fields).
@@ -295,7 +362,7 @@
                 g.appendChild(el('legend', '', 'Our field'));
                 if ((d.fields || []).length > 1) {
                     var sel = doc.createElement('select');
-                    sel.setAttribute('aria-label', 'Which field');
+                    sel.setAttribute('aria-label', 'Which field'); sel.id = 'bgl-suggest-field';
                     var all = doc.createElement('option'); all.value = ''; all.textContent = "All of this park's fields"; sel.appendChild(all);
                     d.fields.forEach(function (f) { var o = doc.createElement('option'); o.value = String(f.id); o.textContent = f.name; if (st.fieldId === f.id) o.selected = true; sel.appendChild(o); });
                     sel.addEventListener('change', function () { st.fieldId = sel.value ? parseInt(sel.value, 10) : null; st.rulesTouched = false; fetchNow(); });
@@ -337,18 +404,19 @@
             });
             misc.appendChild(mrow);
             filters.appendChild(misc);
-            var pr = doc.createElement('details'); pr.className = 'bgl-suggest-more';
-            pr.appendChild(el('summary', '', 'Props we have' + (st.props.length ? ' (' + st.props.length + ')' : '')));
+            var pr = doc.createElement('details'); pr.className = 'bgl-suggest-more'; pr.setAttribute('data-k', 'props');
+            pr.appendChild(summ('props', 'Props we have' + (st.props.length ? ' (' + st.props.length + ')' : '')));
             PROPS.forEach(function (p) { pr.appendChild(check(p[1], st.props.indexOf(p[0]) >= 0, function (v) { toggle(st.props, p[0], v); fetchNow(); })); });
             filters.appendChild(pr);
-            var pu = doc.createElement('details'); pu.className = 'bgl-suggest-more';
-            pu.appendChild(el('summary', '', 'What kind of game' + (st.purpose.length ? ' (' + st.purpose.length + ')' : '')));
+            var pu = doc.createElement('details'); pu.className = 'bgl-suggest-more'; pu.setAttribute('data-k', 'purpose');
+            pu.appendChild(summ('purpose', 'What kind of game' + (st.purpose.length ? ' (' + st.purpose.length + ')' : '')));
             PURPOSES.forEach(function (p) { pu.appendChild(check(p[1], st.purpose.indexOf(p[0]) >= 0, function (v) { toggle(st.purpose, p[0], v); fetchNow(); })); });
             filters.appendChild(pu);
             var slotHost = el('div', 'bgl-suggest-slot');
             filters.appendChild(slotHost);
             BglSlots.render('suggest_filters', { park_id: st.park, date: st.date, n: usedCount(), state: st, data: data, refresh: fetchNow }, slotHost);
         }
+        function summ(k, text) { var sm = el('summary', '', text); sm.setAttribute('data-k', 'summary-' + k); return sm; }
         function toggle(list, v, on) {
             var i = list.indexOf(v);
             if (on && i < 0) list.push(v);
@@ -395,24 +463,35 @@
             var wrap = el('span', 'bgl-suggest-play');
             function idle() {
                 wrap.textContent = '';
-                var played = logged[row.id];
+                var plays = logged[row.id] || [];
+                var played = plays.length ? plays[plays.length - 1] : null;   // Undo takes back the latest play only
+                function logPlay() {
+                    var f = [['id', row.id], ['park_id', st.park], ['date', st.date]];
+                    var used = data && data.count ? data.count.used : null;
+                    if (used) f.push(['count', used]);
+                    post('play_log', f).then(function (r) {
+                        if (r && r.status === 0) {
+                            var list = logged[row.id] || [];
+                            if (list.indexOf(r.play_id) === -1) list.push(r.play_id);   // a double tap answers the same play
+                            logged[row.id] = list; saveLogged(); idle();
+                        } else say((r && r.error) || FAIL);
+                    }).catch(function () { say(FAIL); });
+                }
                 if (played) {
-                    wrap.appendChild(el('span', 'bgl-suggest-done', 'Logged for ' + nice(st.date) + '.'));
+                    wrap.appendChild(el('span', 'bgl-suggest-done', (plays.length > 1 ? 'Logged ' + plays.length + ' times for ' : 'Logged for ') + nice(st.date) + '.'));
                     wrap.appendChild(btn('Undo', 'bgl-btn-quiet', function () {
                         post('play_undo', [['play_id', played]]).then(function (r) {
-                            if (r && r.status === 0) { delete logged[row.id]; idle(); } else say((r && r.error) || FAIL);
+                            if (r && r.status === 0) {
+                                var list = (logged[row.id] || []).filter(function (p) { return p !== played; });
+                                if (list.length) logged[row.id] = list; else delete logged[row.id];
+                                saveLogged(); idle();
+                            } else say((r && r.error) || FAIL);
                         }).catch(function () { say(FAIL); });
                     }));
+                    wrap.appendChild(btn('Played it again', 'bgl-btn-quiet', logPlay));
                     BglSlots.render('play_logged', { play_id: played, game: row, park_id: st.park, date: st.date }, wrap);
                 } else {
-                    wrap.appendChild(btn('We played this', '', function () {
-                        var f = [['id', row.id], ['park_id', st.park], ['date', st.date]];
-                        var used = data && data.count ? data.count.used : null;
-                        if (used) f.push(['count', used]);
-                        post('play_log', f).then(function (r) {
-                            if (r && r.status === 0) { logged[row.id] = r.play_id; idle(); } else say((r && r.error) || FAIL);
-                        }).catch(function () { say(FAIL); });
-                    }));
+                    wrap.appendChild(btn('We played this', '', logPlay));
                 }
             }
             idle();
@@ -431,7 +510,7 @@
             results.textContent = '';
             var d = data;
             if (!d) return;
-            say(d.message || '');
+            say(d.message || summaryLine(d, usedCount()));
             var t = d.tiers || {};
             var firstTwo = ((t.great || []).length) + ((t.fits || []).length);
             TIERS.forEach(function (tt) {
@@ -518,7 +597,7 @@
 
     return {
         init: init, storageKey: storageKey, mergeOverride: mergeOverride, chipsFor: chipsFor, shouldRefetch: shouldRefetch, buildRequest: buildRequest,
-        filterKey: filterKey, mergeFilters: mergeFilters, packFilters: packFilters, safeAddonSrc: safeAddonSrc, loadAddons: loadAddons, makeSlots: makeSlots,
+        openKey: openKey, loggedKey: loggedKey, parseLogged: parseLogged, summaryLine: summaryLine, filterKey: filterKey, mergeFilters: mergeFilters, packFilters: packFilters, safeAddonSrc: safeAddonSrc, loadAddons: loadAddons, makeSlots: makeSlots,
         BglSlots: BglSlots, FAIL: FAIL
     };
 }));

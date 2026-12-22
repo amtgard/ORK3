@@ -1,6 +1,6 @@
 # Battle game library, phase 6: review findings
 
-Reviewer: Opus. Scope: commits `1f3ebb5^..27688fc` on `feature/battle-game-library`: the phase 5 review fixes
+Reviewer: Opus. Scope: commits `1f3ebb5^..27688fc` on `feature/battlegame-library`: the phase 5 review fixes
 and phase 6 (game layouts on field bases: `battlegame_layout`, `battlegame_site_rule`, `BattleGameLayout`,
 the layout actions and page, the layout editor mode, game page layouts, list badges and filters, exports and true
 scale print), plus the build notes. I read them against the phase 6 plan, the README (authoritative, D37 to D43),

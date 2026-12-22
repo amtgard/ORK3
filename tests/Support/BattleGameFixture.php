@@ -32,7 +32,8 @@ trait BattleGameFixture
         'restrictions' => ['battlegame_restriction', ['kind' => 'equipment', 'rule' => 'banned', 'subject' => 'BGLTEST']],
         'props'        => ['battlegame_prop', ['kind' => 'other', 'label' => 'BGLTEST prop']],
         'variants'     => ['battlegame_variant', ['title' => 'BGLTEST variant', 'description_md' => '']],
-        'credits'      => ['battlegame_credit', ['role' => 'original_author', 'person_name' => 'BGLTEST']],
+        // Confirmed by default (review gatekeeper-18); a test of consent passes 'confirmed_at' => null.
+        'credits'      => ['battlegame_credit', ['role' => 'original_author', 'person_name' => 'BGLTEST', 'confirmed_at' => '2026-01-01 00:00:00']],
         'objects'      => ['battlegame_object', ['name' => 'BGLTEST object']],
         'zones'        => ['battlegame_zone', ['kind' => 'other', 'name' => 'BGLTEST zone']],
         'staff'        => ['battlegame_staff', ['role' => 'head_reeve']],
@@ -253,7 +254,7 @@ trait BattleGameFixture
     private function completeGame(int $ownerUid, array $core = [], array $sqlSet = []): int
     {
         $id = $this->game($ownerUid, $core + [
-            'summary' => 'BGLTEST objective', 'players_min' => 6, 'team_structure' => 'two_team',
+            'summary' => 'BGLTEST objective', 'rules_md' => 'BGLTEST rules', 'players_min' => 6, 'team_structure' => 'two_team',
             'lives_mode' => 'single', 'respawn_trigger' => 'none',
         ], $sqlSet);
         $this->bglInsert('battlegame_mode', ['battlegame_id' => $id, 'mode' => 'ditch', 'fit' => 'designed', 'rule_note' => '']);

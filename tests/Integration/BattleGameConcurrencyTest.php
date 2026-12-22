@@ -172,6 +172,25 @@ final class BattleGameConcurrencyTest extends TestCase
         $this->assertSame('26', (string) $this->gameRow($root)['copy_count']);
     }
 
+    /** Review (limits): two copies racing at the daily cap minus one used to both pass the count and both insert. */
+    public function testTwoCopiesAtTheDailyCapMinusOneCannotBothSucceed(): void
+    {
+        $src = $this->completeGame($this->o['owner'], [], ['visibility' => 'public', 'title' => 'BGLRACE source']);   // not BGLTEST: a parallel suite's stray sweep must not remove it mid-race
+        $uid = $this->player('capped', $this->o['XP'], $this->o['X']);
+        $cap = (int) BattleGameCatalog::LIMITS['creates_per_day'];
+        for ($i = 0; $i < $cap - 1; $i++) {
+            $this->game($uid, [], ['title' => 'BGLRACE seed ' . $i]);
+        }
+        [$a, $b] = $this->race([['copy', $uid, [$src], 1], ['copy', $uid, [$src], 1]]);
+        foreach ($this->pdo->query('SELECT battlegame_id FROM ork_battlegame WHERE owner_mundane_id = ' . (int) $uid)->fetchAll(PDO::FETCH_COLUMN) as $gid) {
+            $this->trackGame((int) $gid);
+        }
+        $this->assertSame(1, $a['ok'] + $b['ok'], 'exactly one copy fits under the cap: ' . json_encode([$a, $b]));
+        $this->assertSame(1, $a['fail'] + $b['fail']);
+        $mine = (int) $this->pdo->query('SELECT COUNT(*) FROM ork_battlegame WHERE owner_mundane_id = ' . (int) $uid)->fetchColumn();
+        $this->assertSame($cap, $mine, 'the author ends at the cap, not over it');
+    }
+
     /** Review I1: N managers who all loaded revision 1 race to save; exactly one wins. */
     public function testOnlyOneOfSeveralManagersPostingTheSameRevisionSaves(): void
     {
@@ -239,5 +258,34 @@ final class BattleGameConcurrencyTest extends TestCase
         $this->assertSame(1, json_decode(trim((string) $out), true)["ok"] ?? null, $out);
         $this->assertSame(2, (int) $this->scalar("SELECT COUNT(*) FROM ork_battlegame_field_version WHERE field_id = $f"), 'a new version was made');
         $this->assertSame($before, (string) $this->scalar("SELECT doc FROM ork_battlegame_field_version WHERE field_id = $f AND version = 1"), 'the pinned version keeps its drawing');
+    }
+
+    // ---- Review gatekeeper-15 / domain-engineer-13: every capped create counts again under the author lock, then the org lock ----
+
+    /** One author making a park field and a kingdom field at the daily cap minus one: the org rows differ, the author row does not. */
+    public function testTwoFieldCreatesForTwoOrgsAtTheDailyCapMinusOneCannotBothSucceed(): void
+    {
+        $uid    = $this->o['kingOfficer'];
+        $perDay = (int) BattleGameCatalog::LIMITS['fields_per_day'];
+        for ($i = 0; $i < $perDay - 1; $i++) {
+            $this->fieldRowInsert($uid, ['name' => 'BGLRACE seed ' . $i]);   // not BGLTEST: a parallel suite's stray sweep must not thin the seed
+        }
+        [$a, $b] = $this->race([['field_create_park', $uid, [$this->o['A']], 1], ['field_create_kingdom', $uid, [$this->o['K']], 1]]);
+        $this->assertSame(1, $a['ok'] + $b['ok'], 'exactly one field fits under the daily cap: ' . json_encode([$a, $b]));
+        $this->assertSame(1, $a['fail'] + $b['fail']);
+        $this->assertSame($perDay, (int) $this->scalar('SELECT COUNT(*) FROM ork_battlegame_field WHERE created_by = ' . (int) $uid), 'the author ends at the cap, not over it');
+    }
+
+    /** Two officers making a field for the same park at the park's cap minus one. */
+    public function testTwoFieldCreatesForOneParkAtTheOrgCapMinusOneCannotBothSucceed(): void
+    {
+        $cap  = (int) BattleGameCatalog::LIMITS['fields_per_org'];
+        $seed = $this->player('fseed', $this->o['XP'], $this->o['X']);
+        for ($i = 0; $i < $cap - 1; $i++) {
+            $this->fieldRowInsert($seed, ['owner_type' => 'park', 'owner_id' => $this->o['A'], 'name' => 'BGLRACE seed ' . $i]);
+        }
+        [$a, $b] = $this->race([['field_create_park', $this->o['parkOfficer'], [$this->o['A']], 1], ['field_create_park', $this->o['kingOfficer'], [$this->o['A']], 1]]);
+        $this->assertSame(1, $a['ok'] + $b['ok'], 'exactly one field fits under the park cap: ' . json_encode([$a, $b]));
+        $this->assertSame($cap, (int) $this->scalar("SELECT COUNT(*) FROM ork_battlegame_field WHERE owner_type = 'park' AND owner_id = " . (int) $this->o['A'] . " AND status = 'active'"));
     }
 }

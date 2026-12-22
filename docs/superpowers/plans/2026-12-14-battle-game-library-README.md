@@ -1,6 +1,6 @@
 # Battle Game Library: plan index and shared conventions
 
-Date: 2026-12-14. Branch: `feature/battle-game-library`.
+Date: 2026-12-14. Branch: `feature/battlegame-library`.
 Spec: `docs/superpowers/specs/2026-12-14-battle-game-library-design.md` (called "the spec").
 Research: `docs/superpowers/research/2026-12-14-amtgard-battlegame-structure.md` (called "the research").
 
@@ -115,8 +115,8 @@ and the deprecation count. Do not run `bin/run-unit-tests.sh`, `bin/run-ork-db-c
 
 ## 3. Git rules (every phase)
 
-- Work on `feature/battle-game-library` only. Never push anything except that branch
-  (`git push origin feature/battle-game-library`), never open a pull request, never merge,
+- Work on `feature/battlegame-library` only. Never push anything except that branch
+  (`git push origin feature/battlegame-library`), never open a pull request, never merge,
   never rebase shared history, never force-push.
 - Stage explicit paths only (never `git add -A` or `git add .`). Run `git diff --cached --stat`
   before every commit. Never stage `system/lib/ork3/class.Authorization.php`.
@@ -1220,7 +1220,7 @@ staff.role 20, credit.role 16, mode 20, purpose 24, activity.action 16`.
 A phase is done when all of these hold:
 
 1. Every task's checklist is ticked and each task is its own commit on
-   `feature/battle-game-library` (pushed only to that branch, no pull request).
+   `feature/battlegame-library` (pushed only to that branch, no pull request).
 2. `php -l` passes on every PHP file the phase touched.
 3. The phase's own PHPUnit files pass, and the whole unit suite passes
    (`--testsuite unit`). The integration files the phase added pass against the local DB (§2).

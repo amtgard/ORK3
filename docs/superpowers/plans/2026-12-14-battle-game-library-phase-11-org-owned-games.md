@@ -5,7 +5,7 @@
 > authoritative and this plan follows its conventions (§2 environment, §3 git, §4 layering, §5 shared
 > conventions, §8 deviations D1 to D88, §9 definition of done). Then read this plan, then the spec
 > sections named below. Steps use checkbox (`- [ ]`) syntax. Every line reference below was checked
-> against `feature/battle-game-library` at `b80b17d7`; if a line moved, find the named method.
+> against `feature/battlegame-library` at `b80b17d7`; if a line moved, find the named method.
 
 **Goal:** A battle game can be kept by a person (as today), a **park** or a **kingdom**. Officers of the
 owning org edit, share, delete and hand it over; a game can move person to org, org to the acting
@@ -54,7 +54,7 @@ Then apply migrations 1 to 10 (HANDOFF §4) to `ork_test` if `SHOW TABLES LIKE '
   `// legacy owner`).
 - **Callees never begin or commit** (README §5.12 "Transactions across classes").
 - Stage explicit paths; `git diff --cached --stat` before each commit; never stage
-  `system/lib/ork3/class.Authorization.php`; never push except `feature/battle-game-library` if the owner
+  `system/lib/ork3/class.Authorization.php`; never push except `feature/battlegame-library` if the owner
   asks; **do not open a PR**. Commit subjects start `Battle games: `; end each message with your session's
   attribution lines.
 - Before editing an existing PHP file, run `awk '/^\t/{c++}END{print c+0}' <file>`; if non-zero the
@@ -697,7 +697,7 @@ row, or a collection row; fix any partial select):** `BattleGame` `get` 860/894/
   `Only the game's keepers can change who sees it.` for org rows and stays unchanged for player rows (a
   test may pin it: `grep -rn "Only the owner can change who sees" tests/` and keep it for players).
 - [ ] **Step 4: Run** the new tests, `BattleGameShareTest`, `BattleGameModerationTest`,
-  `BattleGameReviewFixes34Test`: pass.
+  `BattleGameHoldReleaseAndCopyTest`: pass.
 - [ ] **Step 5: Commit**: `Battle games: sharing and holds for games kept by a park or kingdom`.
 
 ### Task 6: Transfer

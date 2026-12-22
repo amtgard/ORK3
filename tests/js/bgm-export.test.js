@@ -41,13 +41,13 @@ test('a hostile label comes out escaped, balanced, and with no script, foreignOb
   assert.ok(svg.includes('A &quot;quoted&quot; &lt;b&gt;name&lt;/b&gt; &amp; more'));
   assert.ok(!svg.includes('<script') && !svg.includes('<foreignObject') && !svg.includes('<img') && !svg.includes('<b>'));
   const tags = parse(svg);
-  const okAttrs = new Set(R.ATTRS.concat(['xmlns']));
+  const okAttrs = new Set(R.ATTRS.concat(['xmlns', 'xmlns:xlink', 'xlink:href']));
   tags.forEach((t) => {
     assert.ok(R.TAGS.includes(t.name), t.name);
     t.attrs.forEach(([k, v]) => {
       assert.ok(okAttrs.has(k), 'attribute ' + k);
       assert.ok(!/^on/i.test(k));
-      if (k === 'href') assert.match(v, /^#bgm-[a-z0-9-]+$/);
+      if (k === 'href' || k === 'xlink:href') assert.match(v, /^#bgm-[a-z0-9-]+$/);
     });
   });
   const withGlyph = parse(X.svgString({ field: fx('field-valid-l-shape'), id: 1, version: 1 }));
@@ -74,7 +74,7 @@ test('every pattern, marker and glyph the export uses is defined inside it, and 
   svg.replace(/\shref="#([^"]+)"/g, (_, i) => { used.add(i); return ''; });
   used.forEach((i) => assert.ok(defined.has(i), 'defined: ' + i));
   assert.match(svg, /class="bgm-legend"/);
-  assert.ok(svg.includes('Parking lot') && svg.includes('Cars. Stay out.') && svg.includes('>Tree<') && svg.includes('>Fence<'));
+  assert.ok(svg.includes('Parking lot') && svg.includes('Cars. Stay out.') && svg.includes('>Tree<') && svg.includes('>Fence or wall<'));
   assert.ok(svg.includes('City Park'));
   assert.ok(svg.includes('50 ft'), 'the scale bar');
   assert.ok(svg.includes('fill="#f8fbf2"'), 'explicit print colours, no stylesheet needed');
@@ -110,4 +110,32 @@ test('every fixture exports without error', () => {
     const d = JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8')).doc;
     parse(X.svgString({ field: d, id: 1, version: 1, name: f }));
   });
+});
+
+test('every href is written again as xlink:href, with the xlink namespace on the root', () => {
+  const svg = X.svgString({ field: fx('field-valid-l-shape'), id: 1, version: 1 });
+  assert.match(svg, /<svg [^>]*xmlns:xlink="http:\/\/www\.w3\.org\/1999\/xlink"/);
+  const hrefs = svg.match(/\shref="#[^"]+"/g) || [], xl = svg.match(/\sxlink:href="#[^"]+"/g) || [];
+  assert.ok(hrefs.length > 0);
+  assert.equal(xl.length, hrefs.length);
+  assert.deepEqual(xl.map((q) => q.replace('xlink:', '').trim()), hrefs.map((q) => q.trim()));
+  const bad = X.toSvgString({ tag: 'svg', attrs: {}, children: [{ tag: 'use', attrs: { href: 'http://evil/x.svg#a' }, children: [], text: null }], text: null });
+  assert.ok(!bad.includes('evil'));
+});
+
+test('the PNG area cap is what iOS Safari can hold: 16,777,216 pixels', () => {
+  assert.equal(X.MAX_AREA, 16777216);
+  const [w, h] = X.pngSize({ attrs: { width: 6000, height: 6000 } }, 1);
+  assert.ok(w * h <= 16777216 && w < 6000, w + 'x' + h);
+  const [sw, sh] = X.pngSize({ attrs: { width: 1000, height: 800 } }, 2);
+  assert.deepEqual([sw, sh], [2000, 1600]);
+});
+
+test('each export gets its own id prefix, so two exports on one page never share pattern ids', () => {
+  const a = X.svgString({ field: fx('field-valid-l-shape'), id: 1, version: 1 });
+  const b = X.svgString({ field: fx('field-valid-l-shape'), id: 1, version: 1 });
+  const idsOf = (t) => new Set((t.match(/\sid="[^"]+"/g) || []).filter((q) => /pat-|g-/.test(q)));
+  const ia = idsOf(a), ib = idsOf(b);
+  assert.ok(ia.size > 0);
+  ia.forEach((i) => assert.ok(!ib.has(i), i));
 });

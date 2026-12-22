@@ -25,7 +25,7 @@ test('collect reads core controls, a radio group and list rows', () => {
 
 test('collect names only the fields the hints need', () => {
     const doc = H.collect(reader({}, {}, {}));
-    assert.deepStrictEqual(Object.keys(doc).sort(), ['core', 'objectives', 'restrictions', 'zones']);
+    assert.deepStrictEqual(Object.keys(doc).sort(), ['core', 'objectives', 'restrictions', 'roles', 'zones']);
     assert.ok(!('title' in doc.core));
 });
 
@@ -37,4 +37,20 @@ test('domReader sees checkboxes as 1 and 0 and finds sparse rows', () => {
     assert.strictEqual(r.byId('nope'), undefined);
     assert.strictEqual(r.radio('x'), undefined);
     assert.deepStrictEqual(r.rows('zones', 'effect'), ['e0', undefined, 'e2']);
+});
+
+test('collect sends the count basis, the team counts and the role rows deriveTotals needs', () => {
+    const doc = H.collect(reader(
+        { 'bgl-f-count_basis': 'per_team', 'bgl-f-players_max': '10', 'bgl-f-team_count_min': '2', 'bgl-f-team_count_max': '2', 'bgl-f-duration_max': '30' },
+        {},
+        { roles: { count_mode: ['per_team', 'total'], count_value: ['5', ''], filled_by: ['player', 'reeve'] } }
+    ));
+    assert.strictEqual(doc.core.count_basis, 'per_team');
+    assert.strictEqual(doc.core.team_count_min, '2');
+    assert.strictEqual(doc.core.team_count_max, '2');
+    assert.strictEqual(doc.core.duration_max, '30');
+    assert.deepStrictEqual(doc.roles, [
+        { count_mode: 'per_team', count_value: '5', filled_by: 'player' },
+        { count_mode: 'total', count_value: null, filled_by: 'reeve' },
+    ]);
 });

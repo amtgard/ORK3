@@ -255,7 +255,7 @@ final class BattleGameFeaturesRealControllerSmokeTest extends TestCase
     /** @param list<array<string, mixed>> $results */
     private function assertAllSane(array $results, string $kind): void
     {
-        $bad = array_values(array_filter(array_map(fn($r) => $this->problems($r, $kind), $results)));
+        $bad = array_values(array_filter(array_map(fn ($r) => $this->problems($r, $kind), $results)));
         $this->assertSame([], array_slice($bad, 0, 25), count($bad) . ' of ' . count($results) . ' requests were not sane');
     }
 
@@ -280,7 +280,7 @@ final class BattleGameFeaturesRealControllerSmokeTest extends TestCase
     {
         $i = $this->ids;
         return [
-            'BattleGame/index' => '', 'BattleGame/create' => '', 'BattleGame/edit' => (string) $i['game'], 'BattleGame/game' => (string) $i['game'],
+            'BattleGame/index' => '', 'BattleGame/create' => '', 'BattleGame/create/full' => '', 'BattleGame/edit' => (string) $i['game'], 'BattleGame/game' => (string) $i['game'],
             'BattleGame/s' => $i['slug'], 'BattleGame/fields' => '', 'BattleGame/field' => (string) $i['field'], 'BattleGame/f' => $i['fieldSlug'],
             'BattleGame/fieldedit' => (string) $i['field'], 'BattleGame/layout' => (string) $i['layout'], 'BattleGame/fit' => (string) $i['game'],
             'BattleGameX/card' => (string) $i['game'], 'BattleGameX/run' => (string) $i['game'], 'BattleGameX/plans' => '', 'BattleGameX/plan' => (string) $i['plan'],
@@ -300,7 +300,7 @@ final class BattleGameFeaturesRealControllerSmokeTest extends TestCase
             }
         }
         $this->assertSame([], array_values(array_diff($found, array_keys($args))), 'a page route has no smoke argument: add it to pageArgs()');
-        $this->assertSame([], array_values(array_diff(array_keys($args), $found)), 'pageArgs() names a route that no longer exists');
+        $this->assertSame([], array_values(array_diff(array_keys($args), $found, ['BattleGame/create/full'])), 'pageArgs() names a route that no longer exists');
         $cases = [];
         foreach ($this->viewers() as $vl => $uid) {
             foreach ($args as $route => $arg) {
@@ -428,8 +428,8 @@ final class BattleGameFeaturesRealControllerSmokeTest extends TestCase
                 $cases[] = ['label' => "owner $ctl/$a with no parameters", 'route' => "$ctl/$a", 'uid' => $uid, 'post' => ['x' => '1']];
                 $cases[] = ['label' => "owner $ctl/$a without the token", 'route' => "$ctl/$a", 'uid' => $uid, 'post' => $post, 'header' => ''];
                 // Hostile shapes: every value an array, then every value a very long string.
-                $cases[] = ['label' => "owner $ctl/$a with array values", 'route' => "$ctl/$a", 'uid' => $uid, 'post' => array_map(static fn($v) => [$v, ['x' => 1]], $post)];
-                $cases[] = ['label' => "owner $ctl/$a with long strings", 'route' => "$ctl/$a", 'uid' => $uid, 'post' => array_map(static fn($v) => is_string($v) ? str_repeat('é', 60000) : $v, $post)];
+                $cases[] = ['label' => "owner $ctl/$a with array values", 'route' => "$ctl/$a", 'uid' => $uid, 'post' => array_map(static fn ($v) => [$v, ['x' => 1]], $post)];
+                $cases[] = ['label' => "owner $ctl/$a with long strings", 'route' => "$ctl/$a", 'uid' => $uid, 'post' => array_map(static fn ($v) => is_string($v) ? str_repeat('é', 60000) : $v, $post)];
             }
         }
         return $cases;
@@ -486,6 +486,7 @@ final class BattleGameFeaturesRealControllerSmokeTest extends TestCase
             }
         }
         $all = array_map('basename', array_merge(glob(DIR_UI . 'template/default/BattleGame_*.tpl') ?: [], glob(DIR_UI . 'template/default/BattleGameX_*.tpl') ?: []));
+        $all = array_diff($all, ['BattleGame_shell.tpl']);   // the header and navigation the others include, never a page itself
         $this->assertSame([], array_values(array_diff($all, array_keys($rendered))), 'every BattleGame*.tpl is rendered with real controller data');
         // A page that is not the not-found page carries real content for the owner.
         foreach ($results as $r) {
@@ -553,23 +554,27 @@ final class BattleGameFeaturesRealControllerSmokeTest extends TestCase
     {
         $A = (int) $this->o['A'];
         $K = (int) $this->o['K'];
-        $routes = ['BattleGame/index', 'BattleGame/create', 'Attendance/park/' . $A, 'Park/profile/' . $A, 'Kingdom/profile/' . $K, 'Player/profile/' . $this->o['owner']];
+        $routes = ['BattleGame/index', 'BattleGame/create', 'BattleGame/create/full', 'Attendance/park/' . $A, 'Park/profile/' . $A, 'Kingdom/profile/' . $K, 'Player/profile/' . $this->o['owner']];
         $cases = [];
         foreach (['signed out' => 0, 'owner' => $this->o['owner'], 'outsider' => $this->o['outsider']] as $vl => $uid) {
             foreach ($routes as $r) {
                 $cases[] = ['label' => "$vl GET $r", 'route' => $r, 'uid' => $uid, 'view' => true];
             }
         }
+        // Field templates live in Admin Tasks, so an officer of the park / kingdom views its page too.
+        $cases[] = ['label' => "parkOfficer GET Park/profile/$A", 'route' => 'Park/profile/' . $A, 'uid' => $this->o['parkOfficer'], 'view' => true];
+        $cases[] = ['label' => "kingOfficer GET Kingdom/profile/$K", 'route' => 'Kingdom/profile/' . $K, 'uid' => $this->o['kingOfficer'], 'view' => true];
         $results = $this->runCases($cases, false);
         // The Player page prints the word "Notice:" in its own copy, so the page-text diagnostic scan skips it; PHP warnings still count.
-        $this->assertAllSane(array_values(array_filter($results, static fn($r) => !str_contains($r['label'], 'Player/profile'))), 'page');
+        $this->assertAllSane(array_values(array_filter($results, static fn ($r) => !str_contains($r['label'], 'Player/profile'))), 'page');
         foreach ($results as $r) {
             if (str_contains($r['label'], 'Player/profile')) {
                 $this->assertSame([], $r['warnings'], $r['label']);
                 $this->assertNull($r['fatal'], $r['label']);
             }
         }
-        $navEntry = "<i class='fas fa-chess-knight'></i> Battle Games";
+        // The nav entry is matched by its link and label, not by the icon markup next to them (review release-warden-12).
+        $navEntry = "~href='[^']*BattleGame/index'[^>]*>.*Battle Games~s";
         $by = [];
         foreach ($results as $r) {
             $by[$r['label']] = $r;
@@ -580,21 +585,33 @@ final class BattleGameFeaturesRealControllerSmokeTest extends TestCase
                 $this->has('nav-login-btn', $out, "signed out $route shows Login");
             }
             $this->lacks(false, 'nav-avatar-btn', $out, "signed out $route");
-            $this->lacks(false, $navEntry, $out, "signed out $route has no avatar menu");
+            $this->assertSame(0, preg_match($navEntry, $out), "signed out $route has no avatar menu");
             foreach (['owner', 'outsider'] as $vl) {
                 $in = (string) $by["$vl GET $route"]['body'];
                 $this->has('nav-avatar-btn', $in, "$vl $route renders the logged-in theme (the real session validated)");
-                $this->has($navEntry, $in, "$vl $route has the Battle Games nav entry");
+                $this->assertSame(1, preg_match($navEntry, $in), "$vl $route has the Battle Games nav entry");
                 $this->has('BattleGame/index\'>', $in, "$vl $route links the library");
             }
         }
-        // Reports tab: the park and kingdom links appear for a signed-in viewer only; the library link is for everyone.
+        // A signed-in library page links the fields list; a signed-out one does not (the list needs a login).
+        foreach (['owner', 'outsider'] as $vl) {
+            $this->has('BattleGame/fields', (string) $by["$vl GET BattleGame/index"]['body'], "$vl library page links the fields");
+        }
+        $this->lacks(false, 'BattleGame/fields', (string) $by['signed out GET BattleGame/index']['body'], 'signed out library page');
+        // Reports tab: the park and kingdom games links appear for any signed-in viewer; the library link is for everyone.
+        // Field templates sit in Admin Tasks: an officer sees them, a member without admin rights does not.
         $park = (string) $by["owner GET Park/profile/$A"]['body'];
         $this->has("BattleGame/index/Park/$A", $park, 'park page: park games link');
-        $this->has("BattleGame/fields&amp;scope=all&amp;park_id=$A", $park, 'park page: park fields link');
+        $this->lacks(false, "BattleGame/fields&amp;scope=all&amp;park_id=$A", $park, 'park page: fields link is in Admin Tasks');
         $kingdom = (string) $by["owner GET Kingdom/profile/$K"]['body'];
         $this->has("BattleGame/index/Kingdom/$K", $kingdom, 'kingdom page: games link');
-        $this->has("BattleGame/fields&amp;scope=kingdom&amp;scope_kingdom_id=$K", $kingdom, 'kingdom page: fields link');
+        $this->lacks(false, "BattleGame/fields&amp;scope=kingdom&amp;scope_kingdom_id=$K", $kingdom, 'kingdom page: fields link is in Admin Tasks');
+        $park = (string) $by["parkOfficer GET Park/profile/$A"]['body'];
+        $this->has("BattleGame/index/Park/$A", $park, 'park page, officer: park games link');
+        $this->has("BattleGame/fields&amp;scope=all&amp;park_id=$A", $park, 'park page, officer: park fields link');
+        $kingdom = (string) $by["kingOfficer GET Kingdom/profile/$K"]['body'];
+        $this->has("BattleGame/index/Kingdom/$K", $kingdom, 'kingdom page, officer: games link');
+        $this->has("BattleGame/fields&amp;scope=kingdom&amp;scope_kingdom_id=$K", $kingdom, 'kingdom page, officer: fields link');
         foreach ([["Park/profile/$A", "BattleGame/index/Park/$A"], ["Kingdom/profile/$K", "BattleGame/index/Kingdom/$K"]] as [$route, $link]) {
             $out = (string) $by["signed out GET $route"]['body'];
             $this->has('Battle Game Library', $out, "$route: the library link is public");
@@ -784,7 +801,7 @@ final class BattleGameFeaturesRealControllerSmokeTest extends TestCase
         }
         // The author keeps nothing: the game they made for the park does not appear in their own list.
         $mine = json_decode((string) $this->one('author list', 'BattleGameAjax/search', $o['owner'], ['scope' => 'mine'])['body'], true);
-        $this->assertNotContains($pg, array_map(static fn($c) => (int) $c['id'], $mine['rows'] ?? []));
+        $this->assertNotContains($pg, array_map(static fn ($c) => (int) $c['id'], $mine['rows'] ?? []));
     }
 
     public function testTransferThroughTheRealControllers(): void
@@ -912,6 +929,8 @@ final class BattleGameFeaturesRealControllerSmokeTest extends TestCase
         $this->assertSame('park', $this->scalarStr("SELECT owner_type FROM ork_battlegame WHERE battlegame_id = $pg"));
         $page = $this->one('off: create page', 'BattleGame/create', $o['parkOfficer'], [], null, $env, true);
         $this->assertSame(200, $page['http']);
+        $full = $this->one('off: full create page', 'BattleGame/create/full', $o['parkOfficer'], [], null, $env, true);
+        $this->assertSame(200, $full['http']);
     }
 
     /** The first column of a one-row query as a string. */

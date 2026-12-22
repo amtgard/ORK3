@@ -1,6 +1,6 @@
 # Battle game library: phase 11 review (org-owned games, vendored DOMPurify)
 
-Reviewer: Opus, 2026-12-18. Branch `feature/battle-game-library` at `04bfdd7f`. Scope `598f3c88^..04bfdd7f` (12 commits). I changed no
+Reviewer: Opus, 2026-12-18. Branch `feature/battlegame-library` at `04bfdd7f`. Scope `598f3c88^..04bfdd7f` (12 commits). I changed no
 source file. All probes, worktrees and scratch databases lived in `/tmp/claude-0/s/724270568015/scratchpad/p11/`. The two scratch
 worktrees and the four scratch databases (`bgl11_fresh_empty`, `bgl11_fresh_suite`, `bgl11_backfill`, `bgl11_no11`) were removed
 afterwards, and the `ork` grant on `bgl11_fresh_suite` was revoked. `ork_test` was used only for test runs and fixture-based probes

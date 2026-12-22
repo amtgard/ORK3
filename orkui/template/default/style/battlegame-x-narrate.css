@@ -1,10 +1,18 @@
 /* CA-02: the "In short" box on the game page and the author's editor. */
+.bgx-pitch-text, .bgx-pitch-md { max-width: 75ch; }
 .bgx-pitch-text { font-size: 1.1rem; line-height: 1.5; margin: 4px 0; }
 .bgx-pitch-auto { font-size: 0.85rem; margin: 2px 0 6px; }
 .bgx-pitch-md { line-height: 1.5; overflow-wrap: anywhere; }
 .bgx-teach { margin-top: 8px; }
-.bgx-teach summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; font-weight: 600; }
+.bgx-teach summary { cursor: pointer; min-height: var(--bgl-ctl-h); display: flex; align-items: center; font-weight: 600; }
 .bgx-pitch-edit textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 8px; border: 1px solid var(--ork-border-dark); border-radius: var(--ork-radius-md); background: var(--ork-card-bg); color: var(--ork-text); }
 .bgx-pitch-edit label { display: block; font-weight: 600; margin: 10px 0 4px; }
 .bgx-pitch-buttons { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 10px; }
 @media print { .bgx-pitch-edit { display: none; } }
+
+/* The summary / teaching-text block (an add-on slot below the form) is drawn as one more section card. */
+.bgl-root .bgx-pitch-edit { margin: 12px 0 0; padding: 0 18px 16px; background: var(--ork-card-bg); border: 1px solid var(--ork-border); border-radius: 8px; box-shadow: var(--ork-shadow-card); }
+.bgl-root .bgx-pitch-edit > h2 { margin: 0 -18px 12px; padding: 14px 18px; border: 0; border-bottom: 1px solid var(--ork-divider); font-size: 1.05rem; }
+.bgl-root .bgx-pitch-edit > label { display: block; margin: 10px 0 2px; font-weight: var(--ork-font-weight-semibold); }
+.bgl-root .bgx-pitch-edit > textarea { width: 100%; box-sizing: border-box; font-family: inherit; font-size: var(--bgl-ctl-fs); padding: 8px 10px; background: var(--ork-input-bg); color: var(--ork-text); border: 1px solid var(--ork-border-dark, var(--ork-border)); border-radius: var(--ork-radius-md); }
+.bgl-root .bgx-pitch-buttons { margin-top: 10px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }

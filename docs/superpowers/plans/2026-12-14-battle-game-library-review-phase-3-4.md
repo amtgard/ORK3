@@ -1,6 +1,6 @@
 # Battle game library, phases 3 and 4: review findings
 
-Reviewer: Opus. Scope: commits `5df52a5^..85385a1` on `feature/battle-game-library`. That is 8 commits: the
+Reviewer: Opus. Scope: commits `5df52a5^..85385a1` on `feature/battlegame-library`. That is 8 commits: the
 phase 2 review fixes (`5df52a5`), phase 3 (`5275afb`, `213f661`, `8057021`), phase 4 (`c497482`, `b8c3f66`,
 `dc94eab`) and the build notes (`85385a1`), 29 files.
 I read them against the phase 3 and phase 4 plans, the README (authoritative, including D21 and D22), the build

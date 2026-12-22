@@ -12,6 +12,14 @@ function raw(fx) {
   if (fx.raw === '@oversize') return '{"schema":1,"pad":"' + 'x'.repeat(262200) + '"}';
   return fx.raw !== undefined && fx.raw !== null ? fx.raw : JSON.stringify(fx.doc);
 }
+/** expect.clean: [{layer, el, key, value | absent}] checked against the clean document. */
+function assertCleanKeeps(clean, fx) {
+  for (const c of fx.expect.clean || []) {
+    const el = clean.layers[c.layer].elements[c.el];
+    if (c.absent) assert.ok(!Object.prototype.hasOwnProperty.call(el, c.key), fx.name + ' ' + c.key);
+    else assert.deepEqual(el[c.key], c.value, fx.name + ' ' + c.key);
+  }
+}
 const fmt = (list) => list.map((e) => (e.code + ' ' + e.path).trim()).sort();
 
 const files = fs.readdirSync(dir).filter((f) => f.endsWith('.json') && f !== 'catalog-map.json');
@@ -30,6 +38,7 @@ for (const f of files) {
     if (!r.errors.length) {
       for (const [k, v] of Object.entries(fx.expect.summary || {})) assert.equal(r.summary[k], v, k + ' in ' + fx.name);
       assert.ok(r.clean);
+      assertCleanKeeps(r.clean, fx);
     } else {
       assert.equal(r.clean, null);
     }
@@ -51,12 +60,13 @@ for (const f of files) {
     assert.deepEqual(fmt(r.errors), want, fx.name);
     if (r.errors.length) { assert.equal(r.clean, null); return; }
     for (const [k, v] of Object.entries(fx.expect.summary || {})) assert.equal(r.summary[k], v, k + ' in ' + fx.name);
+    assertCleanKeeps(r.clean, fx);
     const again = C.validateLayout(JSON.parse(JSON.stringify(r.clean)), base, fx.refs);
     assert.deepEqual(again.errors, []);
     assert.deepEqual(again.clean, r.clean);
     if (fx.game) {
       const roles = C.layoutRoles(r.clean, base);
-      assert.deepEqual(fmt(C.layoutWarnings(r.clean, roles, fx.game)), fx.expect.warnings.slice().sort(), fx.name);
+      assert.deepEqual(fmt(C.layoutWarnings(r.clean, roles, fx.game, base)), fx.expect.warnings.slice().sort(), fx.name);
     }
   });
 }

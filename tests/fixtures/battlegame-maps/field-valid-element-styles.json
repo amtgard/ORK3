@@ -1,0 +1,262 @@
+{
+  "name": "Element styles: show_label, icon, colours and cone anchors",
+  "kind": "field",
+  "doc": {
+    "schema": 1,
+    "kind": "field",
+    "cell_ft": 5,
+    "grid": {
+      "w": 20,
+      "h": 14
+    },
+    "north": 0,
+    "playable": [
+      [
+        2,
+        2,
+        17
+      ],
+      [
+        3,
+        2,
+        17
+      ],
+      [
+        4,
+        2,
+        17
+      ],
+      [
+        5,
+        2,
+        17
+      ],
+      [
+        6,
+        2,
+        17
+      ],
+      [
+        7,
+        2,
+        17
+      ],
+      [
+        8,
+        2,
+        17
+      ],
+      [
+        9,
+        2,
+        17
+      ],
+      [
+        10,
+        2,
+        17
+      ],
+      [
+        11,
+        2,
+        17
+      ]
+    ],
+    "nogo": [],
+    "layers": [
+      {
+        "id": "terrain",
+        "elements": [
+          {
+            "id": "t1",
+            "type": "mud",
+            "name": "Boggy",
+            "shape": {
+              "kind": "rect",
+              "x": 3,
+              "y": 3,
+              "w": 3,
+              "h": 2
+            },
+            "show_label": true
+          }
+        ]
+      },
+      {
+        "id": "features",
+        "elements": [
+          {
+            "id": "e1",
+            "type": "context_area",
+            "name": "Picnic",
+            "shape": {
+              "kind": "rect",
+              "x": 8,
+              "y": 3,
+              "w": 3,
+              "h": 3
+            },
+            "show_label": false,
+            "color": "green"
+          },
+          {
+            "id": "e2",
+            "type": "other",
+            "name": "Old oak",
+            "shape": {
+              "kind": "point",
+              "x": 12,
+              "y": 4
+            },
+            "icon": "tree",
+            "color": "brown"
+          },
+          {
+            "id": "e3",
+            "type": "wall",
+            "shape": {
+              "kind": "line",
+              "points": [
+                [
+                  2,
+                  8
+                ],
+                [
+                  10,
+                  8
+                ]
+              ]
+            },
+            "color": "red"
+          },
+          {
+            "id": "e4",
+            "type": "cone",
+            "shape": {
+              "kind": "point",
+              "x": 12,
+              "y": 8
+            },
+            "color": "blue",
+            "anchor": "sw"
+          },
+          {
+            "id": "e5",
+            "type": "cone",
+            "shape": {
+              "kind": "point",
+              "x": 14,
+              "y": 8
+            },
+            "anchor": "c"
+          },
+          {
+            "id": "e6",
+            "type": "hazard",
+            "name": "Hole",
+            "shape": {
+              "kind": "point",
+              "x": 15,
+              "y": 5
+            },
+            "show_label": true
+          },
+          {
+            "id": "e7",
+            "type": "tree",
+            "shape": {
+              "kind": "point",
+              "x": 16,
+              "y": 9
+            },
+            "show_label": true,
+            "color": "red"
+          }
+        ]
+      }
+    ],
+    "labels": []
+  },
+  "expect": {
+    "errors": [],
+    "warnings": [],
+    "summary": {
+      "playable_cells": 160,
+      "element_count": 8
+    },
+    "clean": [
+      {
+        "layer": 0,
+        "el": 0,
+        "key": "show_label",
+        "value": true
+      },
+      {
+        "layer": 1,
+        "el": 0,
+        "key": "show_label",
+        "value": false
+      },
+      {
+        "layer": 1,
+        "el": 0,
+        "key": "color",
+        "value": "green"
+      },
+      {
+        "layer": 1,
+        "el": 1,
+        "key": "icon",
+        "value": "tree"
+      },
+      {
+        "layer": 1,
+        "el": 1,
+        "key": "color",
+        "value": "brown"
+      },
+      {
+        "layer": 1,
+        "el": 2,
+        "key": "color",
+        "value": "red"
+      },
+      {
+        "layer": 1,
+        "el": 3,
+        "key": "color",
+        "value": "blue"
+      },
+      {
+        "layer": 1,
+        "el": 3,
+        "key": "anchor",
+        "value": "sw"
+      },
+      {
+        "layer": 1,
+        "el": 4,
+        "key": "anchor",
+        "absent": true
+      },
+      {
+        "layer": 1,
+        "el": 5,
+        "key": "show_label",
+        "value": true
+      },
+      {
+        "layer": 1,
+        "el": 6,
+        "key": "show_label",
+        "absent": true
+      },
+      {
+        "layer": 1,
+        "el": 6,
+        "key": "color",
+        "absent": true
+      }
+    ]
+  }
+}

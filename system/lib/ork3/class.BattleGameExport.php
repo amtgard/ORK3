@@ -2,7 +2,7 @@
 
 /**
  * BattleGameExport — CA-10. Pure text builders for a game: markdown (the read view as text), json (a portable document), easygard (a plain
- * field list) and a safe file name. It never touches the database: the caller hands it a game already read through BattleGame::get (plus
+ * field list) and a safe file name. Only build() reads (the variants' Markdown that get() withholds); the other builders never touch the database: the caller hands them a game already read through BattleGame::get (plus
  * the raw Markdown columns, which `get` withholds from non-editors) and layouts read through BattleGameLayout::listForGame.
  * Cuttable with CA-10: only BattleGameExportSlots and the `export` route name it.
  *
@@ -54,6 +54,13 @@ final class BattleGameExport
             return ['Status' => 1, 'Error' => 'Battle game not found.'];
         }
         $game = $r['Game'];
+        // get() drops each variant's Markdown for a viewer who cannot edit; the game is authorised above, so read it back (review gatekeeper-08).
+        $desc = self::variantDescriptions($gameId);
+        foreach ((array) ($game['variants'] ?? []) as $i => $v) {
+            if (isset($v['id'], $desc[(int) $v['id']]) && trim((string) ($v['description_md'] ?? '')) === '') {
+                $game['variants'][$i]['description_md'] = $desc[(int) $v['id']];
+            }
+        }
         $md   = [];
         foreach (array_keys(self::MD) as $col) {
             $md[$col] = (string) ($row[$col] ?? '');
@@ -65,6 +72,22 @@ final class BattleGameExport
         }
         $body = $format === 'md' ? self::markdown($game, $layouts, $md) : ($format === 'json' ? self::json($game, $layouts, $md) : self::easygard($game, $md));
         return ['Status' => 0, 'Body' => $body, 'Type' => $types[$format], 'File' => self::filename((string) ($game['core']['title'] ?? ''), $exts[$format])];
+    }
+
+    /** @return array<int, string> variant_id => description_md for one game (the caller has already authorised the read) */
+    private static function variantDescriptions(int $gameId): array
+    {
+        global $DB;
+        $out = [];
+        $DB->Clear();
+        $rs = $DB->DataSet('SELECT variant_id, description_md FROM ' . DB_PREFIX . 'battlegame_variant WHERE battlegame_id = ' . (int) $gameId);
+        if ($rs) {
+            while ($rs->Next()) {
+                $row = $rs->CurrentFieldSet();
+                $out[(int) $row['variant_id']] = (string) $row['description_md'];
+            }
+        }
+        return $out;
     }
 
     /** `Hunt!` -> `hunt.md`: lower-case letters, digits and single hyphens, at most 60 characters before the extension. */
@@ -140,8 +163,16 @@ final class BattleGameExport
         // A credit's kingdom and park ids mean nothing outside this ORK (review N7); the credit text and group name stay.
         foreach ((array) ($doc['game']['credits'] ?? []) as $i => $c) {
             if (is_array($c)) {
-                unset($doc['game']['credits'][$i]['kingdom_id'], $doc['game']['credits'][$i]['park_id']);
+                // A player who has not confirmed their credit is never named in a file that leaves the ORK (review gatekeeper-18).
+                if (!empty($c['pending'])) {
+                    unset($doc['game']['credits'][$i]);
+                    continue;
+                }
+                unset($doc['game']['credits'][$i]['kingdom_id'], $doc['game']['credits'][$i]['park_id'], $doc['game']['credits'][$i]['pending'], $doc['game']['credits'][$i]['is_me']);
             }
+        }
+        if (isset($doc['game']['credits']) && is_array($doc['game']['credits'])) {
+            $doc['game']['credits'] = array_values($doc['game']['credits']);
         }
         return (string) json_encode($doc, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PARTIAL_OUTPUT_ON_ERROR);
     }
@@ -193,9 +224,9 @@ final class BattleGameExport
             $o .= "## Credits\n\n" . $credits . "\n\n";
         }
         if ($layouts) {
-            $o .= "## Layouts\n\n";
+            $o .= "## Maps\n\n";
             foreach ($layouts as $l) {
-                $o .= '- ' . self::line((string) ($l['name'] ?? '')) . ' (' . self::line((string) ($l['kind'] ?? '')) . ")\n";
+                $o .= '- ' . self::line((string) ($l['name'] ?? '')) . ' (' . self::line((string) (($l['kind'] ?? '') === 'generic' ? 'no field' : ($l['kind'] ?? ''))) . ")\n";
             }
             $o .= "\n";
         }
@@ -206,6 +237,9 @@ final class BattleGameExport
     {
         $parts = [];
         foreach ((array) ($game['credits'] ?? []) as $c) {
+            if (!empty($c['pending'])) {
+                continue;   // not confirmed by the player it names (review gatekeeper-18)
+            }
             $who = self::line((string) ($c['person_name'] ?? ''));
             if ($who === '') {
                 $who = self::line((string) ($c['group_text'] ?? ''));
@@ -236,7 +270,7 @@ final class BattleGameExport
         foreach ((array) ($game['teams'] ?? []) as $t) {
             $names[] = self::line((string) ($t['name'] ?? ''));
         }
-        $o[] = 'Teams: ' . implode(', ', array_filter($names, static fn($n) => $n !== ''));
+        $o[] = 'Teams: ' . implode(', ', array_filter($names, static fn ($n) => $n !== ''));
         $lives = self::label(BattleGameCatalog::LIVES_MODES, $core['lives_mode'] ?? '');
         if (!empty($core['lives_count']) && in_array($core['lives_mode'] ?? '', ['fixed_per_player', 'team_pool'], true)) {
             $lives .= ' (' . (int) $core['lives_count'] . ')';

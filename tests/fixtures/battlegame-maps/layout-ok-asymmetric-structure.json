@@ -1,0 +1,97 @@
+{
+  "name": "Attack and defend: an objective nearer one start is the design",
+  "kind": "layout",
+  "expect": {
+    "errors": [],
+    "warnings": []
+  },
+  "refs": {
+    "team": [
+      1,
+      2
+    ],
+    "objective": [
+      10
+    ],
+    "zone": [
+      5
+    ]
+  },
+  "base": "field-valid-l-shape",
+  "game": {
+    "teams": [
+      {
+        "id": 1
+      },
+      {
+        "id": 2
+      }
+    ],
+    "objective_ids": [
+      10
+    ],
+    "players_max": null,
+    "team_structure": "asymmetric_attack_defense"
+  },
+  "doc": {
+    "schema": 1,
+    "kind": "layout",
+    "cell_ft": 5,
+    "grid": {
+      "w": 24,
+      "h": 16
+    },
+    "base": {
+      "field_id": 1,
+      "version": 1
+    },
+    "playable": null,
+    "layers": [
+      {
+        "id": "zones",
+        "elements": []
+      },
+      {
+        "id": "structures",
+        "elements": []
+      },
+      {
+        "id": "markers",
+        "elements": [
+          {
+            "id": "m1",
+            "type": "team_start",
+            "shape": {
+              "kind": "point",
+              "x": 3,
+              "y": 3
+            },
+            "team_id": 1
+          },
+          {
+            "id": "m2",
+            "type": "team_start",
+            "shape": {
+              "kind": "point",
+              "x": 21,
+              "y": 3
+            },
+            "team_id": 2
+          },
+          {
+            "id": "m3",
+            "type": "flag",
+            "shape": {
+              "kind": "point",
+              "x": 5,
+              "y": 3
+            },
+            "objective_id": 10
+          }
+        ]
+      }
+    ],
+    "labels": [],
+    "annotations": []
+  }
+}

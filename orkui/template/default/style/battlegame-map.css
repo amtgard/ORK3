@@ -1,73 +1,105 @@
 /* Battle game map: the drawn field (renderer) and the editor. Every class is prefixed bgm-. */
 
-/* ---- The drawing. Colours are variables, so the dark theme only swaps a block. ---- */
-.bgm-svg {
-	--bgm-context: #ece9df; --bgm-playable: #f6faee; --bgm-playable-line: #2f5d1c;
-	--bgm-grid-minor: rgba(60, 80, 50, 0.16); --bgm-grid-major: rgba(60, 80, 50, 0.38);
-	--bgm-nogo-line: #b3261e; --bgm-nogo-bg: #fbe3e0; --bgm-label: #1a1a1a; --bgm-halo: #ffffff;
-	--bgm-select: #1d6fe0; --bgm-ghost-add: rgba(29, 111, 224, 0.35); --bgm-ghost-erase: rgba(179, 38, 30, 0.35);
-	display: block; width: 100%; height: 100%; touch-action: none; user-select: none; -webkit-user-select: none;
-	font-family: var(--ork-font-body, sans-serif);
+/* ---- The drawing. Every colour is a variable, so the dark theme swaps one block. It has to be a variable and not a dark rule per class: a
+   point is drawn with <use>, and a rule keyed on the page's theme cannot reach inside the copy <use> makes, while a variable is inherited by it.
+   Print and export carry their own colours (BgmRender.PRINT; keep the light values in step). ---- */
+:root {
+    --bgm-context: #ece9df; --bgm-playable: #f6faee; --bgm-playable-line: #2f5d1c;
+    --bgm-grid-minor: rgba(60, 80, 50, 0.16); --bgm-grid-major: rgba(60, 80, 50, 0.34);
+    --bgm-nogo-line: #b3261e; --bgm-nogo-bg: #fbe3e0; --bgm-nogo-ink: #e08a83; --bgm-label: #1a1a1a; --bgm-halo: #ffffff;
+    --bgm-select: #1d6fe0; --bgm-ghost-add: rgba(29, 111, 224, 0.35); --bgm-ghost-erase: rgba(179, 38, 30, 0.35);
+    --bgm-rough-bg: #e6e3bd; --bgm-rough: #6f7a2e; --bgm-water-bg: #cfe6f5; --bgm-water: #2a74a8;
+    --bgm-woods-bg: #cfe3c0; --bgm-woods: #2f6b2a; --bgm-woods-mid: #a5cb93; --bgm-hill-bg: #eadcb4; --bgm-hill: #8a6a2c;
+    --bgm-mud-bg: #dcc7ad; --bgm-mud: #6e4a24; --bgm-sand-bg: #f5e9c6; --bgm-sand: #a8842a; --bgm-pavement-bg: #e0e0e0; --bgm-pavement: #9a9a9a;
+    --bgm-lot-bg: #565a61; --bgm-lot: #6b6f77; --bgm-lot-line: #ffffff; --bgm-oob-bg: #e9e9e9; --bgm-oob: #aaaaaa; --bgm-dead-bg: #d2d2d2; --bgm-dead: #8a8a8a;
+    --bgm-area-line: rgba(70, 70, 70, 0.6); --bgm-wall: #333333; --bgm-fence: #4a4a4a; --bgm-path: #8a6a3a; --bgm-road: #a9a9a9; --bgm-road-edge: #5f5f5f; --bgm-road-mid: #ffffff;
+    --bgm-bench: #6b4a2a; --bgm-bench-bg: #dcc3a3; --bgm-gate: #1f5fa8; --bgm-gate-bg: #ffffff; --bgm-tree: #2f6b2a; --bgm-tree-bg: #8fc07d;
+    --bgm-hazard: #b3261e; --bgm-hazard-bg: #f5d6d0; --bgm-structure: #4a3a2a; --bgm-structure-bg: #c9b8a6; --bgm-other: #444444; --bgm-other-bg: #e3dff0;
+    --bgm-space: #888888; --bgm-space-bg: #e2e2e2; --bgm-barricade: #6b4a2a; --bgm-zone-safe: #9fd8a2; --bgm-zone-game: #a9c8ee; --bgm-zone-line: #555555; --bgm-cone-line: #333333;
 }
-html[data-theme="dark"] .bgm-svg {
-	--bgm-context: #232a31; --bgm-playable: #2f3b2b; --bgm-playable-line: #86c46a;
-	--bgm-grid-minor: rgba(220, 235, 210, 0.12); --bgm-grid-major: rgba(220, 235, 210, 0.3);
-	--bgm-nogo-line: #ff8a80; --bgm-nogo-bg: #4a2522; --bgm-label: #f1f1f1; --bgm-halo: #11161a;
-	--bgm-select: #6aa9ff; --bgm-ghost-add: rgba(106, 169, 255, 0.4); --bgm-ghost-erase: rgba(255, 138, 128, 0.4);
+html[data-theme="dark"] {
+    --bgm-context: #232a31; --bgm-playable: #2f3b2b; --bgm-playable-line: #86c46a;
+    --bgm-grid-minor: rgba(220, 235, 210, 0.1); --bgm-grid-major: rgba(220, 235, 210, 0.24);
+    --bgm-nogo-line: #ff8a80; --bgm-nogo-bg: #4a2522; --bgm-nogo-ink: #a85a53; --bgm-label: #f1f1f1; --bgm-halo: #11161a;
+    --bgm-select: #6aa9ff; --bgm-ghost-add: rgba(106, 169, 255, 0.4); --bgm-ghost-erase: rgba(255, 138, 128, 0.4);
+    --bgm-rough-bg: #3b3f26; --bgm-rough: #a9b566; --bgm-water-bg: #1f3a4d; --bgm-water: #6cb8ea;
+    --bgm-woods-bg: #1f3325; --bgm-woods: #7fcf7a; --bgm-woods-mid: #35583a; --bgm-hill-bg: #453b25; --bgm-hill: #d3b468;
+    --bgm-mud-bg: #43342a; --bgm-mud: #c9996a; --bgm-sand-bg: #55492b; --bgm-sand: #e6c566; --bgm-pavement-bg: #3f4347; --bgm-pavement: #7c838a;
+    --bgm-lot-bg: #2a2c30; --bgm-lot: #44474d; --bgm-lot-line: #d8d8d8; --bgm-oob-bg: #3a3d40; --bgm-oob: #6d7378; --bgm-dead-bg: #33363a; --bgm-dead: #8d939a;
+    --bgm-area-line: rgba(200, 205, 210, 0.5); --bgm-wall: #d6d6d6; --bgm-fence: #c9c9c9; --bgm-path: #cfa874; --bgm-road: #6d7278; --bgm-road-edge: #b4b9be; --bgm-road-mid: #f0f0f0;
+    --bgm-bench: #d4a76a; --bgm-bench-bg: #5a432a; --bgm-gate: #6aa9ff; --bgm-gate-bg: #1c2b3d; --bgm-tree: #8fdc8a; --bgm-tree-bg: #2f6b35;
+    --bgm-hazard: #ff8a80; --bgm-hazard-bg: #4a2522; --bgm-structure: #cdb89c; --bgm-structure-bg: #5a4d40; --bgm-other: #d0d0d0; --bgm-other-bg: #3b3753;
+    --bgm-space: #9aa0a6; --bgm-space-bg: #3a3d40; --bgm-barricade: #d4a76a; --bgm-zone-safe: #3f7a45; --bgm-zone-game: #3b639a; --bgm-zone-line: #b4b9be; --bgm-cone-line: #e8e8e8;
 }
+.bgm-svg { display: block; width: 100%; height: 100%; touch-action: none; user-select: none; -webkit-user-select: none; font-family: var(--ork-font-body, sans-serif); background: var(--bgm-context); }
+.bgm-svg.bgm-print { background: none; }
 .bgm-context { fill: var(--bgm-context); }
 .bgm-playable { fill: var(--bgm-playable); stroke: var(--bgm-playable-line); stroke-width: 2; }
+.bgm-playedge { stroke: var(--bgm-playable-line); stroke-width: 2; pointer-events: none; }
 .bgm-grid { stroke-linecap: butt; }
 .bgm-grid-minor { stroke: var(--bgm-grid-minor); stroke-width: 0.5; }
 .bgm-grid-major { stroke: var(--bgm-grid-major); stroke-width: 0.8; }
-.bgm-label { fill: var(--bgm-label); stroke: var(--bgm-halo); stroke-width: 0.22; paint-order: stroke; stroke-linejoin: round; font-weight: 600; cursor: default; }
+.bgm-label { fill: var(--bgm-label); stroke: var(--bgm-halo); stroke-width: 0.24em; paint-order: stroke; stroke-linejoin: round; font-weight: 600; cursor: default; }
 .bgm-label.is-selected { fill: var(--bgm-select); }
-.bgm-leader, .bgm-scale-line { stroke: var(--bgm-label); stroke-width: 1; }
-.bgm-scale-text, .bgm-north-text { fill: var(--bgm-label); }
-.bgm-arrow-head, .bgm-north-arrow { fill: var(--bgm-label); stroke: var(--bgm-label); }
+.bgm-leader { stroke: var(--bgm-label); stroke-width: 1.5; }
+.bgm-scale-text, .bgm-north-text { fill: var(--bgm-label); font-weight: 600; }
+.bgm-scale-on, .bgm-north-arrow { fill: var(--bgm-label); stroke: var(--bgm-label); stroke-width: 1; }
+.bgm-scale-off, .bgm-north-half, .bgm-north-ring { fill: var(--bgm-halo); stroke: var(--bgm-label); stroke-width: 1; }
+.bgm-arrow-head { fill: var(--bgm-label); stroke: none; }
 .bgm-nogo-area { stroke: var(--bgm-nogo-line); stroke-width: 2; }
-.bgm-nogo-name { fill: var(--bgm-nogo-line); stroke: var(--bgm-halo); stroke-width: 0.2; paint-order: stroke; font-weight: 700; }
+.bgm-nogo-name { fill: var(--bgm-nogo-line); stroke: var(--bgm-halo); stroke-width: 0.24em; paint-order: stroke; stroke-linejoin: round; font-weight: 700; }
 .bgm-nogo-zone.is-selected .bgm-nogo-area { stroke: var(--bgm-select); }
 
-/* Patterns (inside <defs>, so each terrain is told apart by shape, never by colour alone). */
-.bgm-pb-rough { fill: #e7dcc4; } .bgm-pi-rough { fill: #8a6f3c; stroke: none; }
-.bgm-pb-water { fill: #cfe6f5; } .bgm-pi-water { stroke: #2a74a8; fill: none; }
-.bgm-pb-woods { fill: #d4e8c8; } .bgm-pi-woods { stroke: #2f6b2a; fill: none; }
-.bgm-pb-hill { fill: #e8dfb8; } .bgm-pi-hill { stroke: #8a7a2c; fill: none; }
-.bgm-pb-mud { fill: #e0cdb4; } .bgm-pi-mud { stroke: #6e4a24; fill: none; }
-.bgm-pb-sand { fill: #f3e6bf; } .bgm-pi-sand { fill: #b08a2a; stroke: none; }
-.bgm-pb-pavement { fill: #dcdcdc; } .bgm-pi-pavement { stroke: #6b6b6b; fill: none; }
-.bgm-pb-nogo { fill: var(--bgm-nogo-bg); } .bgm-pi-nogo { stroke: var(--bgm-nogo-line); fill: none; }
-.bgm-pb-oob { fill: #e9e9e9; } .bgm-pi-oob { stroke: #aaaaaa; fill: none; }
-html[data-theme="dark"] .bgm-pb-rough { fill: #4a4130; } html[data-theme="dark"] .bgm-pi-rough { fill: #cdb27a; }
-html[data-theme="dark"] .bgm-pb-water { fill: #1f3a4d; } html[data-theme="dark"] .bgm-pi-water { stroke: #6cb8ea; }
-html[data-theme="dark"] .bgm-pb-woods { fill: #23382a; } html[data-theme="dark"] .bgm-pi-woods { stroke: #7fcf7a; }
-html[data-theme="dark"] .bgm-pb-hill { fill: #43402a; } html[data-theme="dark"] .bgm-pi-hill { stroke: #d4c466; }
-html[data-theme="dark"] .bgm-pb-mud { fill: #43342a; } html[data-theme="dark"] .bgm-pi-mud { stroke: #c9996a; }
-html[data-theme="dark"] .bgm-pb-sand { fill: #4d452c; } html[data-theme="dark"] .bgm-pi-sand { fill: #e6c566; }
-html[data-theme="dark"] .bgm-pb-pavement { fill: #3a3d40; } html[data-theme="dark"] .bgm-pi-pavement { stroke: #9aa0a6; }
+/* Patterns (inside <defs>): each terrain has its own mark, so it is told apart by shape, never by colour alone. */
+.bgm-pat-ink { fill: none; stroke-width: 0.055; }
+.bgm-pat-dot { stroke: none; }
+.bgm-pat-mid { stroke-width: 0.055; }
+.bgm-pb-rough { fill: var(--bgm-rough-bg); } .bgm-pi-rough { stroke: var(--bgm-rough); }
+.bgm-pb-water { fill: var(--bgm-water-bg); } .bgm-pi-water { stroke: var(--bgm-water); }
+.bgm-pb-woods { fill: var(--bgm-woods-bg); } .bgm-pat-mid.bgm-pi-woods { fill: var(--bgm-woods-mid); stroke: var(--bgm-woods); } .bgm-pat-dot.bgm-pi-woods { fill: var(--bgm-woods); }
+.bgm-pb-hill, .bgm-sw-hill { fill: var(--bgm-hill-bg); } .bgm-pi-hill, .bgm-hill-slope { stroke: var(--bgm-hill); }
+.bgm-pb-mud { fill: var(--bgm-mud-bg); } .bgm-pi-mud { stroke: var(--bgm-mud); }
+.bgm-pb-sand { fill: var(--bgm-sand-bg); } .bgm-pi-sand { fill: var(--bgm-sand); }
+.bgm-pb-pavement { fill: var(--bgm-pavement-bg); } .bgm-pi-pavement { stroke: var(--bgm-pavement); }
+.bgm-pb-parking_lot { fill: var(--bgm-lot-bg); } .bgm-pi-parking_lot { fill: var(--bgm-lot); }
+.bgm-pb-nogo { fill: var(--bgm-nogo-bg); } .bgm-pi-nogo { stroke: var(--bgm-nogo-ink); }
+.bgm-pb-oob { fill: var(--bgm-oob-bg); } .bgm-pi-oob { stroke: var(--bgm-oob); }
+.bgm-pb-dead { fill: var(--bgm-dead-bg); } .bgm-pi-dead { stroke: var(--bgm-dead); }
+
+/* Parking lot stall lines (BgmRender.stallPath) and hill slope marks (hachurePath): drawn to fit each area, not clickable. */
+.bgm-lot-line { stroke: var(--bgm-lot-line); stroke-width: 1.5; stroke-linecap: butt; pointer-events: none; }
+.bgm-hill-slope { stroke-width: 0.055; pointer-events: none; }
+.bgm-lot-asphalt, .bgm-hill-ground { pointer-events: all; }
+/* Terrain names switched on per area (Show label): a halo keeps them readable over any pattern. */
+.bgm-terrain-label { fill: var(--bgm-label); stroke: var(--bgm-halo); stroke-width: 0.24em; paint-order: stroke; stroke-linejoin: round; font-weight: 600; pointer-events: none; }
 
 /* Elements: the outline of an area, the stroke of a line, the glyph of a point. */
-.bgm-el { stroke: rgba(60, 60, 60, 0.7); stroke-width: 1; cursor: pointer; }
-.bgm-el.is-selected { stroke: var(--bgm-select); stroke-width: 2; }
-.bgm-layer-terrain .bgm-el { stroke: rgba(70, 70, 70, 0.55); }
-.bgm-t-structure { fill: #c9b8a6; stroke: #4a3a2a; } .bgm-t-road.bgm-el { fill: #c4c4c4; }
-.bgm-t-hazard { fill: #f5d6d0; stroke: #b3261e; } .bgm-t-context_area { fill: #e2e2e2; stroke: #888; } .bgm-t-other { fill: #e3dff0; }
-path.bgm-t-wall, path.bgm-t-fence, path.bgm-t-path, path.bgm-t-road, path.bgm-t-bench, path.bgm-t-gate, path.bgm-t-other { fill: none; }
-path.bgm-t-wall { stroke: #333; stroke-width: 4; } path.bgm-t-fence { stroke: #4a4a4a; stroke-width: 1.6; stroke-dasharray: 6 4; }
-path.bgm-t-path { stroke: #8a6a3a; stroke-width: 2; stroke-dasharray: 2 4; } path.bgm-t-road { stroke: #777; stroke-width: 6; }
-path.bgm-t-bench { stroke: #6b4a2a; stroke-width: 3; } path.bgm-t-gate { stroke: #1f5fa8; stroke-width: 3; stroke-dasharray: 4 2; }
-html[data-theme="dark"] .bgm-t-structure { fill: #5a4d40; stroke: #cdb89c; } html[data-theme="dark"] .bgm-t-hazard { fill: #4a2522; stroke: #ff8a80; }
-html[data-theme="dark"] .bgm-t-context_area { fill: #3a3d40; stroke: #9aa0a6; } html[data-theme="dark"] .bgm-t-other { fill: #3b3753; }
-html[data-theme="dark"] path.bgm-t-wall { stroke: #d0d0d0; } html[data-theme="dark"] path.bgm-t-fence { stroke: #c9c9c9; }
-html[data-theme="dark"] path.bgm-t-path { stroke: #cfa874; } html[data-theme="dark"] path.bgm-t-road { stroke: #9a9a9a; }
-html[data-theme="dark"] path.bgm-t-bench { stroke: #d4a76a; } html[data-theme="dark"] path.bgm-t-gate { stroke: #6aa9ff; }
+.bgm-el { stroke: var(--bgm-area-line); stroke-width: 1; cursor: pointer; }
+.bgm-t-structure { fill: var(--bgm-structure-bg); stroke: var(--bgm-structure); stroke-width: 1.5; }
+.bgm-t-road { fill: var(--bgm-road); stroke: var(--bgm-road-edge); stroke-width: 1.5; }
+.bgm-t-hazard { fill: var(--bgm-hazard-bg); stroke: var(--bgm-hazard); stroke-width: 1.5; }
+.bgm-t-context_area { fill: var(--bgm-c, var(--bgm-space-bg)); fill-opacity: 0.5; stroke: var(--bgm-space); }
+.bgm-t-other { fill: var(--bgm-c, var(--bgm-other-bg)); stroke: var(--bgm-other); }
+.bgm-hollow { stroke-width: 2.5; } .bgm-hollow.bgm-t-context_area, .bgm-hollow.bgm-t-other { stroke: var(--bgm-c, var(--bgm-other)); }
+path.bgm-t-wall, path.bgm-t-fence, path.bgm-t-path, path.bgm-t-bench, path.bgm-t-gate, path.bgm-t-other[stroke-linecap] { fill: none; }
+path.bgm-t-wall { stroke: var(--bgm-wall); stroke-width: 4; }
+path.bgm-t-path { stroke: var(--bgm-path); stroke-width: 3; stroke-dasharray: 0.1 6; }
+path.bgm-t-bench { stroke: var(--bgm-bench); stroke-width: 4; }
+path.bgm-t-gate { stroke: var(--bgm-gate); stroke-width: 3; stroke-dasharray: 5 3; }
+path.bgm-t-other[stroke-linecap] { stroke: var(--bgm-c, var(--bgm-other)); stroke-width: 2; }
+.bgm-fence-rail, .bgm-fence-post { stroke: var(--bgm-fence); stroke-width: 1.6; }
+.bgm-road-case { stroke: var(--bgm-road-edge); stroke-width: 9; } .bgm-road-line { stroke: var(--bgm-road); stroke-width: 7; } .bgm-road-mid { stroke: var(--bgm-road-mid); stroke-width: 1.2; stroke-dasharray: 7 6; }
 .bgm-glyph { stroke-width: 1.2; }
-.bgm-gl-tree { fill: #fff; stroke: #2f6b2a; } .bgm-gl-bench { fill: #fff; stroke: #6b4a2a; } .bgm-gl-gate { fill: none; stroke: #1f5fa8; }
-.bgm-gl-hazard { fill: #fff; stroke: #b3261e; } .bgm-gl-other { fill: #fff; stroke: #444; }
-html[data-theme="dark"] .bgm-gl-tree { fill: #16301a; stroke: #7fcf7a; } html[data-theme="dark"] .bgm-gl-bench { fill: #2b2118; stroke: #d4a76a; }
-html[data-theme="dark"] .bgm-gl-gate { stroke: #6aa9ff; } html[data-theme="dark"] .bgm-gl-hazard { fill: #3a1f1d; stroke: #ff8a80; }
-html[data-theme="dark"] .bgm-gl-other { fill: #2a2a2a; stroke: #d0d0d0; }
+.bgm-gl-tree { --bgm-gl: var(--bgm-tree); fill: var(--bgm-tree-bg); stroke: var(--bgm-tree); }
+.bgm-gl-bench { --bgm-gl: var(--bgm-bench); fill: var(--bgm-bench-bg); stroke: var(--bgm-bench); }
+.bgm-gl-gate { --bgm-gl: var(--bgm-gate); fill: var(--bgm-gate-bg); stroke: var(--bgm-gate); }
+.bgm-gl-hazard { --bgm-gl: var(--bgm-hazard); fill: var(--bgm-hazard-bg); stroke: var(--bgm-hazard); }
+.bgm-gl-other { --bgm-gl: var(--bgm-other); fill: var(--bgm-c, var(--bgm-other-bg)); stroke: var(--bgm-other); }
+.bgm-gl-solid { fill: var(--bgm-gl); stroke-width: 0.5; }
+.bgm-gl-cone { fill: #f57c00; stroke: var(--bgm-cone-line); }
+/* What is selected takes the selection colour whatever it is made of. */
+.bgm-el.is-selected { stroke: var(--bgm-select); stroke-width: 2.5; }
+g.bgm-el.is-selected > .bgm-wall-case, g.bgm-el.is-selected > .bgm-road-case, g.bgm-el.is-selected > .bgm-fence-rail, g.bgm-el.is-selected > .bgm-fence-post, g.bgm-el.is-selected > .bgm-mark-body, g.bgm-el.is-selected > .bgm-obj-badge { stroke: var(--bgm-select); }
 
 /* Editor overlays */
 .bgm-selframe { stroke: var(--bgm-select); stroke-width: 1.5; stroke-dasharray: 5 3; }
@@ -80,174 +112,292 @@ html[data-theme="dark"] .bgm-gl-other { fill: #2a2a2a; stroke: #d0d0d0; }
 .bgm-marquee { fill: var(--bgm-ghost-add); stroke: var(--bgm-select); stroke-width: 1; stroke-dasharray: 4 3; }
 .bgm-cursor { stroke: var(--bgm-select); stroke-width: 2; }
 .bgm-ring { stroke: var(--bgm-select); stroke-width: 2; stroke-dasharray: 6 4; }
-.bgm-ring-text, .bgm-measure-text { fill: var(--bgm-label); stroke: var(--bgm-halo); stroke-width: 0.2; paint-order: stroke; font-weight: 700; }
+.bgm-ring-text, .bgm-measure-text { fill: var(--bgm-label); stroke: var(--bgm-halo); stroke-width: 0.24em; stroke-linejoin: round; paint-order: stroke; font-weight: 700; }
 .bgm-measure { stroke: var(--bgm-select); stroke-width: 2; }
 .bgm-svg .bgm-ui { pointer-events: none; }
 .bgm-svg .bgm-ui .bgm-handle { pointer-events: all; }
 
 /* Print: the exported tree carries its own colours; this only sizes the sheet. */
 @media print {
-	.bgm-print-only { display: block !important; }
+    .bgm-print-only { display: block !important; }
 }
 
 /* ---- The editor screen ---- */
 .bgm-page.bgl-root { max-width: none; padding: 8px 12px; }
 .bgm-root { color: var(--ork-text); }
-.bgm-app { display: flex; flex-direction: column; gap: 6px; height: calc(100vh - 150px); min-height: 520px; }
-.bgm-topbar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-.bgm-app .bgm-title { margin: 0; padding: 0; background: none; border: none; box-shadow: none; text-transform: none; color: var(--ork-text); font-size: 1.15rem; flex: 1 1 140px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.bgm-savestate { font-size: var(--ork-font-size-sm, 12px); color: var(--ork-text-muted); padding: 2px 10px; border-radius: 999px; border: 1px solid var(--ork-border); background: var(--ork-card-bg); }
-.bgm-savestate[data-state="saved"] { color: #1f7a3d; border-color: #1f7a3d; }
-.bgm-savestate[data-state="error"], .bgm-savestate[data-state="stale"] { color: #b3261e; border-color: #b3261e; font-weight: 600; }
-html[data-theme="dark"] .bgm-savestate[data-state="saved"] { color: #7fd69a; border-color: #7fd69a; }
-html[data-theme="dark"] .bgm-savestate[data-state="error"], html[data-theme="dark"] .bgm-savestate[data-state="stale"] { color: #ff8a80; border-color: #ff8a80; }
+.bgm-app { display: flex; flex-direction: column; gap: 6px; height: calc(100vh - 150px); height: calc(100dvh - 150px); min-height: 520px; }
+/* The save state and Done sit in the page header (.rp-header, dark in both themes), so their colours do not follow the theme. */
+.bgm-headactions { align-items: center; flex-shrink: 1; min-width: 0; }
+.bgm-savestate { font-size: 12px; font-weight: 600; color: #e2e8f0; padding: 2px 10px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, .3); background: rgba(255, 255, 255, .08); }
+.bgm-savestate[data-state="saved"] { color: #9ae6b4; border-color: #9ae6b4; }
+.bgm-savestate[data-state="error"], .bgm-savestate[data-state="stale"] { color: #fed7d7; border-color: #feb2b2; border-radius: 6px; }
 .bgm-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 4px; background: var(--ork-bg-secondary); border: 1px solid var(--ork-border); border-radius: var(--ork-radius-md); }
-.bgm-tool { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 44px; min-height: 44px; padding: 4px 10px; border: 1px solid transparent; border-radius: var(--ork-radius-md); background: transparent; color: var(--ork-text); font: inherit; cursor: pointer; }
+.bgm-tool { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: var(--bgl-ctl-h); min-height: var(--bgl-ctl-h); padding: 4px 10px; border: 1px solid transparent; border-radius: var(--ork-radius-md); background: transparent; color: var(--ork-text); font: inherit; cursor: pointer; }
 .bgm-tool:hover:not(:disabled) { background: var(--ork-surface-hover); }
 .bgm-tool[aria-pressed="true"] { background: var(--ork-link); border-color: var(--ork-link); color: #fff; }
 .bgm-tool:disabled { opacity: 0.4; cursor: default; }
+/* Dark --ork-link is a light blue: white on it fails contrast, so selected states take the page ground as ink (as .bgl-btn-primary does). */
+html[data-theme="dark"] .bgm-tool[aria-pressed="true"], html[data-theme="dark"] .bgm-chip[aria-pressed="true"], html[data-theme="dark"] .bgm-emptyhint { color: var(--ork-bg); }
 .bgm-tool:focus-visible, .bgm-palitem:focus-visible, .bgm-chip:focus-visible, .bgm-canvas:focus-visible, .bgm-linkbtn:focus-visible, .bgl-btn:focus-visible { outline: 3px solid var(--ork-link); outline-offset: 2px; }
 .bgm-tool-text { font-size: var(--ork-font-size-sm, 12px); }
 .bgm-sep { width: 1px; align-self: stretch; margin: 4px 4px; background: var(--ork-border); }
 .bgm-zoomtext { min-width: 3.2em; text-align: center; font-variant-numeric: tabular-nums; }
 .bgm-sheetbuttons { display: none; margin-left: auto; }
-.bgm-options { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-height: 40px; font-size: var(--ork-font-size-sm, 12px); }
-.bgm-optlabel { color: var(--ork-text-muted); }
-.bgm-chip { min-height: 36px; padding: 2px 12px; border: 1px solid var(--ork-border-dark); border-radius: 999px; background: var(--ork-card-bg); color: var(--ork-text); font: inherit; cursor: pointer; }
+.bgm-options { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-height: var(--bgl-ctl-h); font-size: var(--ork-font-size-sm, 12px); }
+.bgm-optlabel { color: var(--ork-text-secondary); }
+.bgm-chip { min-height: 30px; padding: 2px 12px; border: 1px solid var(--ork-border-dark); border-radius: 999px; background: var(--ork-card-bg); color: var(--ork-text); font: inherit; cursor: pointer; }
 .bgm-chip[aria-pressed="true"] { background: var(--ork-link); border-color: var(--ork-link); color: #fff; }
-.bgm-hinttext { color: var(--ork-text-secondary); margin-left: auto; }
+.bgm-hinttext { color: var(--ork-text-secondary); padding: 0 4px; }
 
 .bgm-main { position: relative; display: grid; grid-template-columns: 190px minmax(0, 1fr) 300px; gap: 8px; flex: 1 1 auto; min-height: 0; }
 .bgm-palette, .bgm-panel { overflow-y: auto; background: var(--ork-card-bg); border: 1px solid var(--ork-border); border-radius: var(--ork-radius-md); padding: 8px; }
-.bgm-palhead { margin: 8px 0 4px; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--ork-text-muted); }
+.bgm-palhead { margin: 4px 0; min-height: 32px; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 4px; border-radius: var(--ork-radius-sm); cursor: pointer; list-style: none; font-size: 0.8rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--ork-text-on-ground, var(--ork-text-secondary)); }
+.bgm-palhead::-webkit-details-marker { display: none; }
+.bgm-palhead:hover { background: var(--ork-surface-hover); }
+.bgm-palhead:focus-visible { outline: 3px solid var(--ork-link); outline-offset: 2px; }
+/* A chevron on the right says the heading opens and closes its group. */
+.bgm-palhead::after { content: ""; flex: 0 0 auto; width: 7px; height: 7px; margin-right: 4px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(-45deg); transition: transform .15s ease-out; }
+.bgm-palgroup[open] > .bgm-palhead::after { transform: rotate(45deg); }
 .bgm-palgroup:first-child .bgm-palhead { margin-top: 0; }
-.bgm-palitem { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; padding: 4px 8px; margin-bottom: 3px; border: 1px solid var(--ork-border); border-radius: var(--ork-radius-md); background: var(--ork-bg-secondary); color: var(--ork-text); font: inherit; text-align: left; cursor: pointer; }
+@media (prefers-reduced-motion: reduce) { .bgm-palhead::after { transition: none; } }
+.bgm-palitem { display: flex; align-items: center; gap: 8px; width: 100%; min-height: var(--bgl-ctl-h); padding: 3px 8px; margin-bottom: 3px; border: 1px solid var(--ork-border); border-radius: var(--ork-radius-md); background: var(--ork-bg-secondary); color: var(--ork-text); font: inherit; text-align: left; cursor: pointer; }
 .bgm-palitem:hover { background: var(--ork-surface-hover); }
 .bgm-palitem[aria-pressed="true"] { border-color: var(--ork-link); box-shadow: inset 0 0 0 2px var(--ork-link); font-weight: 600; }
-.bgm-sw { width: 28px; height: 28px; flex: 0 0 28px; border-radius: 4px; border: 1px solid var(--ork-border-dark); background: #fff; }
-.bgm-sw .bgm-glyph { stroke-width: 0.12; }
-.bgm-sw-playable { fill: #f6faee; stroke: #2f5d1c; stroke-width: 0.3; }
-html[data-theme="dark"] .bgm-sw { background: #232a31; } html[data-theme="dark"] .bgm-sw-playable { fill: #2f3b2b; stroke: #86c46a; }
+.bgm-sw { width: 28px; height: 28px; flex: 0 0 28px; border-radius: 4px; border: 1px solid var(--ork-border-dark); background: var(--bgm-playable); }
+.bgm-sw .bgm-el { cursor: inherit; }
 
-.bgm-canvas { position: relative; min-width: 0; min-height: 0; border: 1px solid var(--ork-border-dark); border-radius: var(--ork-radius-md); overflow: hidden; background: var(--ork-card-bg); touch-action: none; }
+.bgm-canvas { position: relative; min-width: 0; min-height: 0; border: 1px solid var(--ork-border-dark); border-radius: var(--ork-radius-md); overflow: hidden; background: var(--bgm-context); touch-action: none; }
 .bgm-canvas > svg { position: absolute; inset: 0; }
-.bgm-hint { position: absolute; left: 8px; bottom: 6px; max-width: 70%; padding: 2px 8px; border-radius: 6px; background: rgba(0, 0, 0, 0.55); color: #fff; font-size: var(--ork-font-size-sm, 12px); pointer-events: none; }
 .bgm-emptyhint { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); padding: 6px 14px; border-radius: 999px; background: var(--ork-link); color: #fff; font-weight: 600; pointer-events: none; }
 .bgm-mode-edit .bgm-el { cursor: pointer; }
 
 .bgm-section { border: 1px solid var(--ork-border); border-radius: var(--ork-radius-md); margin-bottom: 8px; background: var(--ork-bg-secondary); }
-.bgm-section > summary { min-height: 44px; display: flex; align-items: center; padding: 0 10px; cursor: pointer; font-weight: 600; }
+.bgm-section > summary { min-height: var(--bgl-ctl-h); display: flex; align-items: center; padding: 0 10px; cursor: pointer; font-weight: 600; }
 .bgm-sectionbody { padding: 4px 10px 10px; }
 .bgm-field { display: flex; flex-direction: column; gap: 2px; margin-bottom: 8px; font-size: var(--ork-font-size-sm, 12px); color: var(--ork-text-secondary); }
-.bgm-input { width: 100%; min-height: 40px; padding: 6px 8px; font: inherit; font-size: 16px; color: var(--ork-text); background: var(--ork-card-bg); border: 1px solid var(--ork-border-dark); border-radius: var(--ork-radius-sm); box-sizing: border-box; }
+.bgm-input { width: 100%; min-height: var(--bgl-ctl-h); padding: 6px 8px; font: inherit; font-size: var(--bgl-ctl-fs); color: var(--ork-text); background: var(--ork-card-bg); border: 1px solid var(--ork-border-dark); border-radius: var(--ork-radius-sm); box-sizing: border-box; }
 .bgm-small { min-height: 36px; }
 .bgm-row { display: flex; gap: 8px; flex-wrap: wrap; }
 .bgm-row > .bgm-field { flex: 1 1 100px; }
-.bgm-muted { color: var(--ork-text-muted); font-size: var(--ork-font-size-sm, 12px); margin: 4px 0; }
+.bgm-muted { color: var(--ork-text-secondary); font-size: 13px; margin: 4px 0; }
 .bgm-ok { color: #1f7a3d; margin: 4px 0; } html[data-theme="dark"] .bgm-ok { color: #7fd69a; }
-.bgm-layerrow { display: flex; align-items: center; gap: 10px; min-height: 40px; }
+.bgm-layerrow { display: flex; align-items: center; gap: 10px; min-height: var(--bgl-row-h); }
 .bgm-layername { flex: 1; }
-.bgm-mini { display: inline-flex; align-items: center; gap: 4px; min-height: 36px; font-size: var(--ork-font-size-sm, 12px); }
-.bgm-mini input { width: 20px; height: 20px; }
+.bgm-mini { display: inline-flex; align-items: center; gap: 6px; min-height: var(--bgl-row-h); font-size: var(--ork-font-size-sm, 12px); }
+.bgm-mini input { flex: none; width: var(--bgl-box); height: var(--bgl-box); margin: 0; }
 .bgm-checks { list-style: none; margin: 0; padding: 0; }
 .bgm-check { padding: 6px 0; border-bottom: 1px solid var(--ork-divider); font-size: var(--ork-font-size-sm, 12px); }
 .bgm-check-error { color: #b3261e; } html[data-theme="dark"] .bgm-check-error { color: #ff8a80; }
 .bgm-linkbtn { background: none; border: none; padding: 0; color: inherit; font: inherit; text-align: left; text-decoration: underline; cursor: pointer; min-height: 32px; }
-.bgm-rulerow { padding: 6px 0; border-bottom: 1px solid var(--ork-divider); display: flex; flex-direction: column; gap: 4px; }
-.bgm-badge { margin-left: 6px; padding: 0 6px; border-radius: 999px; font-size: 0.7rem; border: 1px solid var(--ork-border-dark); }
+.bgm-rulerow { padding: 4px 0; border-bottom: 1px solid var(--ork-divider); display: flex; flex-direction: column; }
+.bgm-rulerow:last-of-type { border-bottom: 0; }
+.bgm-rulehead { display: flex; align-items: center; gap: 8px; min-height: 40px; cursor: pointer; font-size: var(--ork-font-size-sm, 13px); }
+.bgm-rulehead input { width: 18px; height: 18px; flex: none; margin: 0; }
+.bgm-rulename { flex: 1; min-width: 0; line-height: 1.25; }
+.bgm-rulehead .bgm-badge { margin-left: 0; flex: none; white-space: nowrap; line-height: 1.5; }
+.bgm-rulemore { display: flex; flex-direction: column; gap: 6px; padding: 2px 0 8px 26px; }
+.bgm-rulemore[hidden] { display: none; }
+.bgm-own { display: flex; flex-direction: column; gap: 2px; margin-bottom: 10px; }
+.bgm-own-opt { display: flex; align-items: flex-start; gap: 8px; min-height: 40px; padding: 6px 0; cursor: pointer; font-size: var(--ork-font-size-sm, 13px); }
+.bgm-own-opt input { width: 18px; height: 18px; margin: 1px 0 0; flex: none; }
+.bgm-own-text { display: flex; flex-direction: column; min-width: 0; }
+.bgm-own-parks { margin: 0 0 4px 26px; padding-left: 10px; border-left: 2px solid var(--ork-divider); }
+.bgm-own-parks > summary { cursor: pointer; min-height: 36px; display: flex; align-items: center; font-size: var(--ork-font-size-sm, 13px); color: var(--ork-text-secondary); }
+.bgm-badge { margin-left: 6px; padding: 0 6px; border-radius: 999px; font-size: var(--ork-font-size-sm, 12px); border: 1px solid var(--ork-border-dark); }
 .bgm-badge-hard { color: #b3261e; border-color: #b3261e; } .bgm-badge-soft { color: #8a5a00; border-color: #8a5a00; }
+html[data-theme="dark"] .bgm-badge-hard { color: #ff8a80; border-color: #ff8a80; } html[data-theme="dark"] .bgm-badge-soft { color: #f6c76a; border-color: #f6c76a; }
 .bgm-sidegrid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 6px 0; }
 .bgm-statusbar { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; min-height: 28px; font-size: var(--ork-font-size-sm, 12px); color: var(--ork-text-secondary); }
 .bgm-status-msg { margin-left: auto; text-align: right; }
 
 .bgm-modal-overlay { position: fixed; inset: 0; z-index: 10100; display: flex; align-items: center; justify-content: center; padding: 12px; background: rgba(0, 0, 0, 0.5); }
 .bgm-modal { width: min(460px, 100%); max-height: 90vh; overflow: auto; padding: 16px; border-radius: var(--ork-radius-lg); background: var(--ork-card-bg); color: var(--ork-text); box-shadow: var(--ork-shadow-dropdown); }
-.bgm-modal-title { margin: 0 0 10px; font-size: 1.15rem; }
+.bgm-modal-title { margin: 0 0 10px; padding: 0; font-size: 16px; font-weight: 700; background: none; border: none; box-shadow: none; text-shadow: none; text-transform: none; color: var(--ork-text); }
+html[data-theme="dark"] .bgm-modal .bgm-modal-title { background: none; border: none; box-shadow: none; text-shadow: none; color: var(--ork-text); }
 .bgm-modal-error { min-height: 1.2em; margin: 6px 0; color: #b3261e; } html[data-theme="dark"] .bgm-modal-error { color: #ff8a80; }
 .bgm-modal-buttons { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
 .bgm-fieldset { border: 1px solid var(--ork-border); border-radius: var(--ork-radius-sm); margin: 6px 0; }
-.bgm-radio { display: block; min-height: 36px; padding: 6px 0; }
+.bgm-radio { display: flex; align-items: center; gap: 8px; min-height: var(--bgl-row-h); font-size: 13px; }
+.bgm-radio input { width: var(--bgl-box); height: var(--bgl-box); margin: 0; }
+.bgm-modal p { text-align: start; }
 .bgm-shortcuts { display: grid; grid-template-columns: max-content 1fr; gap: 6px 14px; margin: 0; }
 .bgm-shortcuts dt { font-weight: 600; font-family: monospace; } .bgm-shortcuts dd { margin: 0; }
 .bgm-exportlist { display: flex; flex-direction: column; gap: 8px; }
 
-/* Narrow screens: the palette and the panel become bottom sheets, the toolbar scrolls sideways. */
-@media (max-width: 767px) {
-	.bgm-app { height: calc(100vh - 120px); }
-	.bgm-toolbar { flex-wrap: nowrap; overflow-x: auto; -webkit-overflow-scrolling: touch; }
-	.bgm-tool-text { display: none; }
-	.bgm-sheetbuttons { display: inline-flex; margin-left: 0; }
-	.bgm-sheetbuttons .bgm-tool-text { display: inline; }
-	.bgm-main { grid-template-columns: minmax(0, 1fr); }
-	.bgm-palette, .bgm-panel { display: none; position: absolute; left: 0; right: 0; bottom: 0; z-index: 6; max-height: 58%; box-shadow: 0 -6px 18px rgba(0, 0, 0, 0.25); }
-	.bgm-main.bgm-sheet-palette .bgm-palette, .bgm-main.bgm-sheet-panel .bgm-panel { display: block; }
-	.bgm-hint { display: none; }
-	.bgm-hinttext { margin-left: 0; flex-basis: 100%; }
-	.bgm-status-pos { display: none; }
+/* Narrow screens (the width at which the report shell drops to one column): the palette and the panel become bottom sheets, the toolbar scrolls sideways. */
+@media (max-width: 899px) {
+    .bgm-app { height: calc(100vh - 120px); height: calc(100dvh - 120px); }
+    .bgm-toolbar { flex-wrap: nowrap; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+    .bgm-tool-text { display: none; }
+    /* The palette and panel are the phone's only way to pick what to draw: first in the strip, not past its scroll edge. */
+    .bgm-sheetbuttons { display: inline-flex; margin-left: 0; order: -1; flex: 0 0 auto; border-right: 1px solid var(--ork-border); padding-right: 4px; }
+    .bgm-mini { min-height: 44px; }
+    .bgm-sheetbuttons .bgm-tool-text { display: inline; }
+    .bgm-main { grid-template-columns: minmax(0, 1fr); }
+    .bgm-palette, .bgm-panel { display: none; position: absolute; left: 0; right: 0; bottom: 0; z-index: 6; max-height: 58%; box-shadow: 0 -6px 18px rgba(0, 0, 0, 0.25); }
+    .bgm-main.bgm-sheet-palette .bgm-palette, .bgm-main.bgm-sheet-panel .bgm-panel { display: block; }
+    .bgm-hinttext { padding: 0; flex-basis: 100%; }
+    .bgm-status-pos { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { .bgm-app * { transition: none !important; } }
 
 /* Printing a map: only the sheet, fitted to one page. */
 .bgm-print-sheet { display: none; }
 @media print {
-	html.bgm-printing body > *:not(.bgm-print-sheet) { display: none !important; }
-	html.bgm-printing .bgm-print-sheet { display: block !important; padding: 0; }
-	html.bgm-printing .bgm-print-sheet svg { width: 100%; height: auto; max-height: 96vh; }
-	html.bgm-printing body { background: #fff !important; margin: 0 !important; }
-	html.bgm-printing .bgm-print-tiles .bgm-print-page { page-break-after: always; break-after: page; }
-	html.bgm-printing .bgm-print-tiles .bgm-print-page svg { width: auto; height: auto; max-height: none; }
+    @page { margin: 0.375in; }
+    html.bgm-printing body > *:not(.bgm-print-sheet) { display: none !important; }
+    html.bgm-printing .bgm-print-sheet { display: block !important; padding: 0; }
+    html.bgm-printing .bgm-print-sheet svg { width: 100%; height: auto; max-height: 96vh; }
+    html.bgm-printing body { background: #fff !important; margin: 0 !important; }
+    html.bgm-printing .bgm-print-tiles .bgm-print-page { page-break-after: always; break-after: page; }
+    html.bgm-printing .bgm-print-tiles .bgm-print-page svg { width: auto; height: auto; max-height: none; }
 }
 
 /* ---- The read-only field page ---- */
 .bgm-viewer { margin: 0 0 16px; }
 .bgm-viewbar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 4px; background: var(--ork-bg-secondary); border: 1px solid var(--ork-border); border-bottom: 0; border-radius: var(--ork-radius-md) var(--ork-radius-md) 0 0; }
-.bgm-viewcanvas { position: relative; height: min(68vh, 640px); min-height: 280px; border: 1px solid var(--ork-border-dark); border-radius: 0 0 var(--ork-radius-md) var(--ork-radius-md); overflow: hidden; background: var(--ork-card-bg); touch-action: none; }
+.bgm-viewcanvas { position: relative; height: min(68vh, 640px); min-height: 280px; border: 1px solid var(--ork-border-dark); border-radius: 0 0 var(--ork-radius-md) var(--ork-radius-md); overflow: hidden; background: var(--bgm-context); touch-action: none; }
 .bgm-viewcanvas:focus-visible { outline: 3px solid var(--ork-link); outline-offset: 2px; }
 .bgm-viewcanvas > svg { position: absolute; inset: 0; cursor: grab; }
 .bgm-viewcanvas > svg:active { cursor: grabbing; }
 .bgm-popup { margin-top: 6px; padding: 8px 12px; border: 1px solid var(--ork-border); border-radius: var(--ork-radius-md); background: var(--ork-card-bg); }
 .bgm-popup p { margin: 4px 0 0; }
-.bgm-legend-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 6px 14px; }
+.bgm-legend-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 8px 14px; align-items: start; }
 .bgm-legend-item { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
-.bgm-legend-note { color: var(--ork-text-secondary); flex-basis: 100%; margin-left: 36px; }
-.bgm-legend-sw { width: 28px; height: 20px; border: 1px solid var(--ork-border-dark); border-radius: 3px; background: var(--ork-bg-secondary); flex: 0 0 28px; }
-.bgm-legend-playable { background: #f6faee; border-color: #2f5d1c; } .bgm-legend-nogo { background: repeating-linear-gradient(45deg, #fbe3e0, #fbe3e0 3px, #b3261e 3px, #b3261e 4px); border-color: #b3261e; }
-.bgm-legend-terrain.bgm-sw-rough { background: #e7dcc4; } .bgm-legend-terrain.bgm-sw-water { background: #cfe6f5; } .bgm-legend-terrain.bgm-sw-woods { background: #d4e8c8; }
-.bgm-legend-terrain.bgm-sw-hill { background: #e8dfb8; } .bgm-legend-terrain.bgm-sw-mud { background: #e0cdb4; } .bgm-legend-terrain.bgm-sw-sand { background: #f3e6bf; } .bgm-legend-terrain.bgm-sw-pavement { background: #dcdcdc; }
-.bgm-legend-feature { background: var(--ork-card-bg); }
+.bgm-legend-note { color: var(--ork-text-secondary); flex-basis: 100%; margin: -6px 0 0 38px; }
+.bgm-legend-sw { position: relative; display: flex; align-items: center; justify-content: center; box-sizing: border-box; width: 30px; height: 22px; border: 1px solid var(--bgm-lg-line, var(--ork-border-dark)); border-radius: var(--ork-radius-sm); background: var(--bgm-lg-bg, var(--bgm-playable)); flex: 0 0 30px; overflow: hidden; }
+/* The mark of a terrain or a feature, cut out of its ink, so one drawing serves both themes. A row that brings its own drawing (an icon, a cone) has none. */
+.bgm-legend-terrain::before, .bgm-legend-feature:not(:has(svg)):not([style])::before { content: ""; position: absolute; inset: 0; background: var(--bgm-lg-ink); -webkit-mask: var(--bgm-lg-mark) center / 100% 100% no-repeat; mask: var(--bgm-lg-mark) center / 100% 100% no-repeat; }
+.bgm-legend-playable { border: 2px solid var(--bgm-playable-line); }
+.bgm-legend-nogo { border: 2px solid var(--bgm-nogo-line); background: repeating-linear-gradient(135deg, var(--bgm-nogo-bg) 0 4px, var(--bgm-nogo-ink) 4px 5px); }
+.bgm-legend-feature { --bgm-lg-ink: transparent; --bgm-lg-mark: none; }
+.bgm-legend-terrain.bgm-sw-rough { --bgm-lg-bg: var(--bgm-rough-bg); --bgm-lg-ink: var(--bgm-rough); --bgm-lg-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 20'%3E%3Cpath d='M5 9L4 5M7 9V4M9 9L10 5M19 16L18 12M21 16V11M23 16L24 12' fill='none' stroke='%23000' stroke-width='1.3' stroke-linecap='round'/%3E%3C/svg%3E"); }
+.bgm-legend-terrain.bgm-sw-water { --bgm-lg-bg: var(--bgm-water-bg); --bgm-lg-ink: var(--bgm-water); --bgm-lg-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 20'%3E%3Cpath d='M3 7Q5.5 3.5 8 7T13 7M15 14Q17.5 10.5 20 14T25 14' fill='none' stroke='%23000' stroke-width='1.3' stroke-linecap='round'/%3E%3C/svg%3E"); }
+.bgm-legend-terrain.bgm-sw-woods { --bgm-lg-bg: var(--bgm-woods-bg); --bgm-lg-ink: var(--bgm-woods); --bgm-lg-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 20'%3E%3Ccircle cx='8' cy='8' r='5'/%3E%3Ccircle cx='19' cy='12' r='5.5'/%3E%3Ccircle cx='21.5' cy='3.5' r='2.5'/%3E%3Ccircle cx='10' cy='17' r='2.5'/%3E%3C/svg%3E"); }
+.bgm-legend-terrain.bgm-sw-hill { --bgm-lg-bg: var(--bgm-hill-bg); --bgm-lg-ink: var(--bgm-hill); --bgm-lg-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 20'%3E%3Cpath d='M4 0V5M8 0V3M12 0V5M16 0V3M20 0V5M24 0V3M9 15Q14 6 19 15' fill='none' stroke='%23000' stroke-width='1.3' stroke-linecap='round'/%3E%3C/svg%3E"); }
+.bgm-legend-terrain.bgm-sw-mud { --bgm-lg-bg: var(--bgm-mud-bg); --bgm-lg-ink: var(--bgm-mud); --bgm-lg-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 20'%3E%3Cpath d='M4 6H12M6 9H10M16 13H24M18 16H22' fill='none' stroke='%23000' stroke-width='1.3' stroke-linecap='round'/%3E%3C/svg%3E"); }
+.bgm-legend-terrain.bgm-sw-sand { --bgm-lg-bg: var(--bgm-sand-bg); --bgm-lg-ink: var(--bgm-sand); --bgm-lg-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 20'%3E%3Ccircle cx='4' cy='4' r='.9'/%3E%3Ccircle cx='10' cy='7' r='.9'/%3E%3Ccircle cx='16' cy='3' r='.9'/%3E%3Ccircle cx='23' cy='6' r='.9'/%3E%3Ccircle cx='6' cy='12' r='.9'/%3E%3Ccircle cx='13' cy='13' r='.9'/%3E%3Ccircle cx='20' cy='11' r='.9'/%3E%3Ccircle cx='25' cy='15' r='.9'/%3E%3Ccircle cx='9' cy='17' r='.9'/%3E%3Ccircle cx='17' cy='17' r='.9'/%3E%3C/svg%3E"); }
+.bgm-legend-terrain.bgm-sw-pavement { --bgm-lg-bg: var(--bgm-pavement-bg); --bgm-lg-ink: var(--bgm-pavement); --bgm-lg-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 20'%3E%3Cpath d='M0 7H28M0 14H28M9 0V7M20 0V7M4 7V14M15 7V14M25 7V14M9 14V20M20 14V20' fill='none' stroke='%23000' stroke-width='1' stroke-linecap='round'/%3E%3C/svg%3E"); }
+.bgm-legend-terrain.bgm-sw-parking_lot { --bgm-lg-bg: var(--bgm-lot-bg); --bgm-lg-ink: var(--bgm-lot-line); --bgm-lg-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 20'%3E%3Cpath d='M7 0V12M14 0V12M21 0V12' fill='none' stroke='%23000' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E"); }
+.bgm-legend-feature.bgm-sw-tree { --bgm-lg-ink: var(--bgm-tree); --bgm-lg-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 20'%3E%3Cpath d='M10 6a4 4 0 0 1 8 0a4 4 0 0 1 2 7a4 4 0 0 1-6 3a4 4 0 0 1-6-3a4 4 0 0 1 2-7z'/%3E%3C/svg%3E"); }
+.bgm-legend-feature.bgm-sw-hazard { --bgm-lg-ink: var(--bgm-hazard); --bgm-lg-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 20'%3E%3Cpath fill-rule='evenodd' d='M14 2L23 17H5ZM13.2 7V12H14.8V7ZM13.2 13.5V15H14.8V13.5Z'/%3E%3C/svg%3E"); }
+.bgm-legend-feature.bgm-sw-other { --bgm-lg-ink: var(--bgm-other); --bgm-lg-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 20'%3E%3Cpath d='M14 3L21 10L14 17L7 10Z'/%3E%3C/svg%3E"); }
+.bgm-legend-feature.bgm-sw-gate { --bgm-lg-ink: var(--bgm-gate); --bgm-lg-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 20'%3E%3Cpath d='M8 8H20M8 12H20M8 12L20 8' fill='none' stroke='%23000' stroke-width='1.3' stroke-linecap='round'/%3E%3Cpath d='M5 4H8V16H5ZM20 4H23V16H20Z'/%3E%3C/svg%3E"); }
+.bgm-legend-feature.bgm-sw-fence { --bgm-lg-ink: var(--bgm-fence); --bgm-lg-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 20'%3E%3Cpath d='M1 10H27M6 6V14M14 6V14M22 6V14' fill='none' stroke='%23000' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E"); }
+.bgm-legend-feature.bgm-sw-path { --bgm-lg-ink: var(--bgm-path); --bgm-lg-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 20'%3E%3Ccircle cx='3' cy='10' r='1.6'/%3E%3Ccircle cx='8' cy='10' r='1.6'/%3E%3Ccircle cx='13' cy='10' r='1.6'/%3E%3Ccircle cx='18' cy='10' r='1.6'/%3E%3Ccircle cx='23' cy='10' r='1.6'/%3E%3C/svg%3E"); }
+.bgm-legend-feature.bgm-sw-wall { --bgm-lg-ink: var(--bgm-wall); --bgm-lg-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 20'%3E%3Crect x='2' y='8' width='24' height='4' rx='2'/%3E%3C/svg%3E"); }
+.bgm-legend-feature.bgm-sw-bench { --bgm-lg-ink: var(--bgm-bench); --bgm-lg-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 20'%3E%3Crect x='2' y='8' width='24' height='4' rx='2'/%3E%3C/svg%3E"); }
+.bgm-legend-feature.bgm-sw-road { --bgm-lg-ink: var(--bgm-road); --bgm-lg-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 20'%3E%3Cpath fill-rule='evenodd' d='M0 6H28V14H0ZM3 9.4V10.6H8V9.4ZM12 9.4V10.6H17V9.4ZM21 9.4V10.6H26V9.4Z'/%3E%3C/svg%3E"); }
+.bgm-legend-feature.bgm-sw-structure { --bgm-lg-bg: var(--bgm-structure-bg); --bgm-lg-line: var(--bgm-structure); } .bgm-legend-feature.bgm-sw-context_area { --bgm-lg-bg: var(--bgm-space-bg); --bgm-lg-line: var(--bgm-space); }
+/* A coloured wall is the bar itself, cased as it is on the map: a white one shows on pale ground and a black one on dark. */
+.bgm-legend-feature.bgm-sw-wall[style] { height: 7px; margin: 7px 0; border-color: var(--bgm-cone-line); border-radius: 4px; }
+/* A white or yellow icon needs a darker ground than the page's. */
+.bgm-legend-sw:has(svg > path[fill="#ffffff"]:only-child), .bgm-legend-sw:has(svg > path[fill="#f9c800"]:only-child), .bgm-legend-sw:has(svg > path[fill="#f48fb1"]:only-child) { background: #444444; }
+html[data-theme="dark"] .bgm-legend-sw:has(svg > path:only-child) { background: #e6e9ec; }
+html[data-theme="dark"] .bgm-legend-sw:has(svg > path[fill="#ffffff"]:only-child), html[data-theme="dark"] .bgm-legend-sw:has(svg > path[fill="#f9c800"]:only-child), html[data-theme="dark"] .bgm-legend-sw:has(svg > path[fill="#f48fb1"]:only-child) { background: #2b3036; }
 .bgm-rules { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 .bgm-notes { white-space: normal; color: var(--ork-text-secondary); }
 .bgm-linkrow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0; }
-.bgm-linkrow input { flex: 1 1 220px; min-height: 44px; font-size: 16px; padding: 4px 8px; }
+.bgm-linkrow .bgl-label { flex: 1 1 100%; margin-bottom: -6px; font-size: 13px; font-weight: var(--ork-font-weight-semibold); }
+.bgm-linkrow input { flex: 1 1 100%; box-sizing: border-box; min-width: 0; min-height: var(--bgl-ctl-h); font-family: inherit; font-size: var(--bgl-ctl-fs); padding: 6px 10px; background: var(--ork-input-bg); color: var(--ork-text); border: 1px solid var(--ork-input-border); border-radius: var(--ork-radius-sm); }
 .bgm-transfer { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; margin: 10px 0; }
 .bgm-fieldpage .bgm-tool-text { display: inline; }
-@media (max-width: 767px) { .bgm-viewcanvas { height: 55vh; } .bgm-viewbar .bgm-tool-text { display: inline; } }
+@media (max-width: 767px) { .bgm-viewcanvas { height: min(55dvh, 90vw); } .bgm-viewbar .bgm-tool-text { display: inline; } }
 
 /* ---- layout mode (phase 6) ---- */
-.bgm-sitestrip { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 6px 12px; background: var(--bgl-surface-2, #f3f1ea); border-bottom: 1px solid var(--bgl-border, #d8d4c8); font-size: 0.9em; }
+.bgm-sitestrip { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 6px 12px; background: var(--ork-bg-secondary); border: 1px solid var(--ork-border); border-radius: var(--ork-radius-md); font-size: 0.9em; }
 .bgm-sitestrip[hidden], .bgm-rebasenotice[hidden] { display: none; }
-.bgm-rebasenotice { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 12px; background: #fff4d6; border-bottom: 1px solid #e0c36a; }
+.bgm-rebasenotice { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 12px; background: var(--ork-alert-warning-bg); color: var(--ork-alert-warning-text); border: 1px solid var(--ork-alert-warning-border); border-radius: var(--ork-radius-md); }
 .bgm-siteconflicts { margin-bottom: 8px; }
 .bgm-base-dim { pointer-events: none; }
 .bgm-mark-text { pointer-events: none; user-select: none; }
-/* The element rule above beats presentation attributes, so a layout's walls carry their look as classes too (exports use the attributes). */
-.bgm-el.bgm-lt-wall { stroke: #333333; stroke-width: 3.5; }
-.bgm-el.bgm-lt-boundary { stroke: #b3261e; stroke-width: 2.2; stroke-dasharray: 8 5; }
-.bgm-el.bgm-lt-gate { stroke: #1f5fa8; stroke-width: 3; stroke-dasharray: 5 3; }
-.bgm-el.bgm-lt-barricade { stroke: #6b4a2a; stroke-width: 3; stroke-dasharray: 2 3; }
-.bgm-layer-zones .bgm-el { stroke-width: 1.5; }
-.bgm-layer-markers rect.bgm-el { stroke-width: 2; }
-.bgm-el.is-selected { stroke: var(--bgm-select); }
+/* The element rule above beats presentation attributes, so a layout's own things carry their look as classes too (exports use the attributes). */
+.bgm-el.bgm-lt-wall { stroke: var(--bgm-wall); stroke-width: 4; }
+.bgm-el.bgm-lt-boundary { stroke: var(--bgm-nogo-line); stroke-width: 2.2; stroke-dasharray: 8 5; }
+.bgm-el.bgm-lt-gate { stroke: var(--bgm-gate); stroke-width: 4; stroke-dasharray: 6 3; }
+.bgm-el.bgm-lt-barricade { stroke: var(--bgm-barricade); stroke-width: 6; stroke-dasharray: 3 2; }
+.bgm-layer-zones .bgm-el { stroke: var(--bgm-zone-line); stroke-width: 1.5; }
+.bgm-lt-safe_zone { fill: var(--bgm-zone-safe); } .bgm-lt-game_zone { fill: var(--bgm-zone-game); }
+.bgm-layer .bgm-el[class*="bgm-lt-"].is-selected { stroke: var(--bgm-select); }
 .bgm-modal:has(.bgm-rebase-compare) { width: min(760px, 100%); }
-.bgm-rebase-map { border: 1px solid var(--ork-border); border-radius: var(--ork-radius-md); overflow: hidden; background: #ece9de; }
+.bgm-rebase-map { border: 1px solid var(--ork-border); border-radius: var(--ork-radius-md); overflow: hidden; background: var(--bgm-context); }
 .bgm-rebase-svg { display: block; width: 100%; height: auto; max-height: 50vh; }
-.bgm-rebase-map .bgm-el.is-selected { stroke: #c0392b; stroke-width: 3; }
+.bgm-rebase-map .bgm-layer .bgm-el[class*="bgm-lt-"].is-selected, .bgm-rebase-map .bgm-el.is-selected > .bgm-mark-body { stroke: #c0392b; stroke-width: 3; }
 .bgm-rebase-compare [aria-pressed="true"] { font-weight: 700; outline: 2px solid var(--ork-link, #2563eb); }
 
 /* ---- the tray of items to place by hand (phase 7) ---- */
 .bgm-tray { border: 1px solid var(--ork-alert-warning-border); border-radius: var(--ork-radius-md); padding: 6px; margin-bottom: 10px; }
-.bgm-tray .bgm-hinttext { display: block; margin: 2px 0 6px; font-size: var(--ork-font-size-sm); color: var(--ork-text-muted); }
+.bgm-tray .bgm-hinttext { display: block; margin: 2px 0 6px; font-size: 13px; color: var(--ork-text-secondary); }
 .bgm-trayitem { cursor: grab; }
 .bgm-trayitem[aria-pressed="true"] { outline: 2px solid var(--ork-link); }
 .bgm-tray-discard { margin-top: 6px; }
 .bgm-canvas.bgm-tray-armed { cursor: copy; outline: 2px dashed var(--ork-link); outline-offset: -2px; }
+
+/* Sidebar sections open and close: show a chevron on the right so the row reads as clickable (display:flex had dropped the marker). */
+.bgm-section > summary { list-style: none; justify-content: space-between; gap: 8px; }
+.bgm-section > summary::-webkit-details-marker { display: none; }
+.bgm-section > summary::after { content: ""; flex: 0 0 auto; width: 8px; height: 8px; margin-right: 4px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(-45deg); transition: transform .15s ease-out; }
+.bgm-section[open] > summary::after { transform: rotate(45deg); }
+.bgm-section > summary:hover { background: var(--ork-bg-tertiary, rgba(0, 0, 0, 0.04)); }
+.bgm-section > summary:focus-visible { outline: 2px solid var(--ork-link); outline-offset: -2px; }
+.bgm-field.bgm-field-check { flex-direction: row; align-items: center; gap: 8px; min-height: 32px; }
+@media (prefers-reduced-motion: reduce) { .bgm-section > summary::after { transition: none; } }
+
+/* Walls and cones take one of eleven colours (BattleGameCatalog::MAP_COLORS; keep these hexes in step). */
+.bgm-c-black { --bgm-c: #1a1a1a; } .bgm-c-gray { --bgm-c: #8a8f98; } .bgm-c-white { --bgm-c: #ffffff; } .bgm-c-red { --bgm-c: #d93025; } .bgm-c-orange { --bgm-c: #f57c00; } .bgm-c-yellow { --bgm-c: #f9c800; }
+.bgm-c-green { --bgm-c: #2e9e44; } .bgm-c-blue { --bgm-c: #1f6fd0; } .bgm-c-violet { --bgm-c: #7b3fb5; } .bgm-c-brown { --bgm-c: #7a4a24; } .bgm-c-pink { --bgm-c: #f48fb1; }
+.bgm-wall-line { fill: none; stroke: var(--bgm-c, #333); stroke-width: 4; }
+g.bgm-el > .bgm-wall-line { stroke: var(--bgm-c); }
+.bgm-wall-case { fill: none; stroke: #222222; stroke-width: 6; }
+.bgm-wall-case.bgm-c-black { stroke: #ffffff; }
+.bgm-cone-part { fill: var(--bgm-c, #f57c00); stroke: var(--bgm-cone-line); stroke-width: 1; }
+/* The colour picker in the selection panel: eleven swatches, the chosen one ringed and ticked. */
+.bgm-colors { display: flex; flex-wrap: wrap; gap: 6px; margin: 2px 0 8px; }
+.bgm-colorbtn { width: 32px; height: 32px; border-radius: 50%; border: 2px solid var(--ork-border-dark); background: var(--bgm-c); cursor: pointer; padding: 0; position: relative; }
+.bgm-colorbtn[aria-pressed="true"] { outline: 3px solid var(--bgm-select, #2c5282); outline-offset: 2px; }
+.bgm-colorbtn[aria-pressed="true"]::after { content: ""; position: absolute; left: 10px; top: 5px; width: 6px; height: 12px; border-right: 3px solid #fff; border-bottom: 3px solid #fff; transform: rotate(45deg); filter: drop-shadow(0 0 1px #000); }
+.bgm-colorbtn:focus-visible { outline: 3px solid var(--ork-link); outline-offset: 2px; }
+.bgm-colorbtn.bgm-c-default { background: repeating-linear-gradient(45deg, var(--ork-bg-secondary), var(--ork-bg-secondary) 4px, var(--ork-border) 4px, var(--ork-border) 5px); }
+@media (pointer: coarse) { .bgm-colorbtn { width: 44px; height: 44px; } .bgm-colorbtn[aria-pressed="true"]::after { left: 15px; top: 9px; } }
+
+/* A cone's landing spot while it is armed: five faint dots in the square under the pointer, the chosen one bold. */
+.bgm-snapdot { fill: var(--bgm-select); fill-opacity: 0.35; stroke: none; pointer-events: none; }
+.bgm-snapdot.is-on { fill-opacity: 1; stroke: #ffffff; stroke-width: 1.5; }
+
+/* While the canvas is grabbed (right-click, middle-click, Space or two fingers) the pointer shows a closed hand. */
+.bgm-svg.bgm-grabbing, .bgm-svg.bgm-grabbing * { cursor: grabbing !important; }
+
+.bgm-iconpick { display: grid; grid-template-columns: repeat(auto-fill, minmax(40px, 1fr)); gap: 4px; margin: 2px 0 8px; }
+.bgm-iconbtn { height: 40px; min-width: 40px; display: flex; align-items: center; justify-content: center; border: 1px solid var(--ork-border); border-radius: var(--ork-radius-md); background: var(--ork-bg-secondary); color: var(--ork-text); cursor: pointer; padding: 4px; }
+.bgm-iconbtn svg { width: 24px; height: 24px; fill: currentColor; }
+.bgm-iconbtn:hover { background: var(--ork-surface-hover); }
+.bgm-iconbtn[aria-pressed="true"] { border-color: var(--ork-link); box-shadow: inset 0 0 0 2px var(--ork-link); }
+.bgm-iconbtn:focus-visible { outline: 3px solid var(--ork-link); outline-offset: 2px; }
+@media (pointer: coarse) { .bgm-iconbtn { height: 44px; min-width: 44px; } }
+
+/* ---- Map editor review additions: pending-shape chips, ring size, sheets, other-tab and stale notices ---- */
+.bgm-chip:disabled { opacity: 0.4; cursor: default; }
+.bgm-ringinput { width: 5.5em; }
+.bgm-ringrow { align-items: center; }
+.bgm-ringrow .bgm-input { width: 6em; }
+.bgm-palhint { margin: 4px 0 0; }
+.bgm-palsub { margin: 8px 0 4px; padding: 0 4px; font-size: 0.75rem; font-weight: 700; color: var(--ork-text-secondary); }
+.bgm-palsub:first-child { margin-top: 0; }
+#bgm-place-starts { width: 100%; margin-bottom: 6px; white-space: normal; }
+#bgm-place-starts[hidden] { display: none; }
+/* With a mouse, the short palette fits beside the canvas without scrolling. Touch keeps the full tap targets. */
+@media (min-width: 900px) and (pointer: fine) {
+    .bgm-palette .bgm-palhead { min-height: 24px; margin: 2px 0 1px; }
+    .bgm-palette .bgm-palitem { padding-top: 1px; padding-bottom: 1px; margin-bottom: 2px; }
+    .bgm-palette .bgm-palitem .bgm-sw { width: 26px; height: 26px; }
+}
+.bgm-tabnotice, .bgm-stalebar { align-items: center; }
+.bgm-sheet-done { display: none; }
+@media (pointer: coarse), (max-width: 767px) {
+    .bgm-chip { min-height: 44px; }
+    .bgm-ringinput { min-height: 44px; }
+}
+@media (max-width: 899px) {
+    /* A sticky Done button at the top of each bottom sheet, so a thumb can always get back to the map. */
+    .bgm-sheet-done { display: flex; align-items: center; justify-content: center; position: sticky; top: 0; z-index: 2; width: 100%; min-height: 44px; margin-bottom: 6px; background: var(--ork-card-bg); }
+}

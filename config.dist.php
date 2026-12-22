@@ -138,18 +138,18 @@ define('SURVEY_EDIT_SECRET', '');
 define('BGL_ENABLED', true);
 define('BGL_ORG_GAMES', true);   // games kept by a park or kingdom (phase 11)
 
-// Battle game library creative additions (spec 17.1). One switch each; they ship OFF. An addition that is off is invisible:
+// Battle game library creative additions (spec 17.1). One switch each. Five ship on; the rest are held back. Plan and kit need their migrations (db-migrations/2026-12-15e and 2026-12-15h) first. An addition that is off is invisible:
 // its routes answer "not found", its endpoints "Not available.", its slots print nothing and none of its scripts load.
 // Only BattleGameFeatures::on() reads these. Absent means off.
-define('BGL_CA_CARD', false);   // CA-01 game card and briefing sheet
+define('BGL_CA_CARD', true);   // CA-01 game card and briefing sheet
 define('BGL_CA_NARRATE', false);   // CA-02 auto-written rules summary
-define('BGL_CA_RANDOM', false);   // CA-03 surprise me
-define('BGL_CA_RUNNER', false);   // CA-04 game runner
-define('BGL_CA_PLAN', false);   // CA-05 game-day plan
+define('BGL_CA_RANDOM', true);   // CA-03 surprise me
+define('BGL_CA_RUNNER', true);   // CA-04 game runner
+define('BGL_CA_PLAN', true);   // CA-05 game-day plan
 define('BGL_CA_COLLECTIONS', false);   // CA-06 collections
 define('BGL_CA_FEEDBACK', false);   // CA-07 after-game feedback
 define('BGL_CA_HINTS', false);   // CA-08 design hints
-define('BGL_CA_KIT', false);   // CA-09 park prop kit
+define('BGL_CA_KIT', true);   // CA-09 park prop kit
 define('BGL_CA_EXPORT', false);   // CA-10 export
 define('IDP_BASE_URL', 'https://idp.amtgard.com');
 define('IDP_API_URL', 'https://idp.amtgard.com');

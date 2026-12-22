@@ -31,6 +31,10 @@ class Controller_BattleGameAjax extends Controller
             $this->BattleGame->csrf_current()
         );
         if ($verdict !== null) {
+            // A stale token (a new session, a second tab) gets a fresh one with the refusal so the page can retry once.
+            if (!empty($verdict['csrf']) && $this->sessionUid() > 0) {
+                $verdict['csrf_token'] = $this->BattleGame->csrf_token();
+            }
             $this->jsonOut($verdict);
         }
     }
@@ -209,8 +213,13 @@ class Controller_BattleGameAjax extends Controller
         $lid = $_POST['layout_id'] ?? null;
         $slug = $_POST['slug'] ?? null;
         $this->jsonOut($this->wireFromDomain($this->BattleGame->play_log(
-            $uid, (int) ($_POST['id'] ?? 0), (int) ($_POST['park_id'] ?? 0), is_string($_POST['date'] ?? null) ? $_POST['date'] : '',
-            is_scalar($n) && (int) $n > 0 ? (int) $n : null, is_scalar($lid) && (int) $lid > 0 ? (int) $lid : null, is_string($slug) ? $slug : null
+            $uid,
+            (int) ($_POST['id'] ?? 0),
+            (int) ($_POST['park_id'] ?? 0),
+            is_string($_POST['date'] ?? null) ? $_POST['date'] : '',
+            is_scalar($n) && (int) $n > 0 ? (int) $n : null,
+            is_scalar($lid) && (int) $lid > 0 ? (int) $lid : null,
+            is_string($slug) ? $slug : null
         )));
     }
 
@@ -350,6 +359,35 @@ class Controller_BattleGameAjax extends Controller
     private function unshareBody(int $uid): array
     {
         return $this->moderationBody($this->BattleGame->unshare((int) ($_POST['id'] ?? 0), $uid, $this->textField('reason'), $this->subjectField()));
+    }
+
+    /**
+     * POST id, reason, subject. Switch off the share link of a game or field the caller does not keep: an officer of its keeper or
+     * an ORK admin (review gatekeeper-07). Never turns a link on. Answers slug (null).
+     */
+    public function link_off($p = null)
+    {
+        $uid = $this->requireLogin();
+        $this->jsonOut($this->linkOffBody($uid));
+    }
+
+    private function linkOffBody(int $uid): array
+    {
+        return $this->moderationBody($this->BattleGame->link_off((int) ($_POST['id'] ?? 0), $uid, $this->textField('reason'), $this->subjectField()));
+    }
+
+    /** POST credit_id. The player a credit names confirms it (review gatekeeper-18). */
+    public function credit_confirm($p = null)
+    {
+        $uid = $this->requireLogin();
+        $this->jsonOut($this->wireFromDomain($this->BattleGame->confirm_credit((int) ($_POST['credit_id'] ?? 0), $uid)));
+    }
+
+    /** POST credit_id. The player a credit names takes it off the game, at any time. */
+    public function credit_remove($p = null)
+    {
+        $uid = $this->requireLogin();
+        $this->jsonOut($this->wireFromDomain($this->BattleGame->remove_credit((int) ($_POST['credit_id'] ?? 0), $uid)));
     }
 
     /** POST id, subject. Whoever may release the hold. */
@@ -754,7 +792,7 @@ class Controller_BattleGameAjax extends Controller
         $body = $this->wireFromDomain($r);
         if (isset($body['maps']) && is_array($body['maps'])) {
             // id => id maps must stay JSON objects even when empty.
-            $body['maps'] = array_map(static fn($m) => (object) $m, $body['maps']);
+            $body['maps'] = array_map(static fn ($m) => (object) $m, $body['maps']);
         }
         return $body;
     }
