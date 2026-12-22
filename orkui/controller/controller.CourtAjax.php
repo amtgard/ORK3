@@ -444,6 +444,36 @@ class Controller_CourtAjax extends Controller
     }
 
     // -----------------------------------------------------------------------
+    // move_award
+    // POST: CourtAwardId, TargetCourtId
+    // Move an open (planned/announced) line to another court of the same kingdom.
+    // The caller must be able to manage BOTH courts.
+    // -----------------------------------------------------------------------
+    public function move_award($p = null)
+    {
+        $court_award_id  = (int)($_POST['CourtAwardId'] ?? 0);
+        $target_court_id = (int)($_POST['TargetCourtId'] ?? 0);
+        if (!valid_id($court_award_id) || !valid_id($target_court_id)) {
+            $this->jsonOut(['status' => 1, 'error' => 'Invalid award or court.']);
+        }
+        $source_court_id = $this->Court->get_court_award_court_id($court_award_id);
+        if (!$source_court_id) {
+            $this->jsonOut(['status' => 1, 'error' => 'Award not found.']);
+        }
+        list(, $source) = $this->requireCourtAuth($source_court_id);
+        list(, $target) = $this->requireCourtAuth($target_court_id);
+        if ((int)$source['KingdomId'] !== (int)$target['KingdomId']) {
+            $this->jsonOut(['status' => 1, 'error' => 'An award can only move to a court in the same kingdom.']);
+        }
+
+        $res = $this->Court->move_award($court_award_id, $target_court_id);
+        if (empty($res['ok'])) {
+            $this->jsonOut(['status' => 1, 'error' => $res['error'] ?? 'Could not move the award.']);
+        }
+        $this->jsonOut(['status' => 0, 'targetName' => $target['Name']]);
+    }
+
+    // -----------------------------------------------------------------------
     // pass_award_to_local
     // POST: CourtAwardId
     // Kingdom/principality-side action: hand a rec-backed award down to the
