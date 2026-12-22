@@ -2821,6 +2821,13 @@ class Player extends Ork3
             $this->db->query($sql);
             $sql = "UPDATE " . DB_PREFIX . "dues SET mundane_id = '" . mysql_real_escape_string($toMundane['id']) . "' WHERE mundane_id = '" . mysql_real_escape_string($fromMundane['id']) . "'";
             $this->db->query($sql);
+            // Names on money and equipment (Treasury, Inventory) follow the surviving record.
+            $this->db->Clear();
+            $sql = "UPDATE " . DB_PREFIX . "treasury_entry SET counterparty_player_id = " . (int)$toMundane['id'] . " WHERE counterparty_player_id = " . (int)$fromMundane['id'];
+            $this->db->query($sql);
+            $this->db->Clear();
+            $sql = "UPDATE " . DB_PREFIX . "inventory_item SET held_by_player_id = " . (int)$toMundane['id'] . " WHERE held_by_player_id = " . (int)$fromMundane['id'];
+            $this->db->query($sql);
             $sql = "UPDATE " . DB_PREFIX . "bracket_officiant SET mundane_id = '" . mysql_real_escape_string($toMundane['id']) . "' WHERE mundane_id = '" . mysql_real_escape_string($fromMundane['id']) . "'";
             $this->db->query($sql);
             $sql = "UPDATE " . DB_PREFIX . "participant_mundane SET mundane_id = '" . mysql_real_escape_string($toMundane['id']) . "' WHERE mundane_id = '" . mysql_real_escape_string($fromMundane['id']) . "'";
