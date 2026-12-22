@@ -24,6 +24,7 @@ trait DuesTreasuryFixture
     private mixed $duesRealTreasury = null;
     private mixed $duesRealPlayer = null;
     private mixed $duesRealDb = null;
+    private ?string $duesSqlMode = null;
 
     protected function setUpDues(): void
     {
@@ -31,6 +32,13 @@ trait DuesTreasuryFixture
             $this->markTestSkipped('Test database is not available.');
         }
         $this->dropDuesTables();
+
+        // The setup changes the session's sql_mode; later tests must get the original back.
+        global $DB;
+        $DB->Clear();
+        $mode = $DB->DataSet('SELECT @@SESSION.sql_mode AS mode');
+        $this->assertTrue($mode->Next());
+        $this->duesSqlMode = (string)$mode->mode;
 
         foreach (self::DUES_SHADOWS as $t) {
             $real = DB_PREFIX . $t;
@@ -98,6 +106,10 @@ trait DuesTreasuryFixture
                 $this->sql('ROLLBACK');
             }
             $this->dropDuesTables();
+            if ($this->duesSqlMode !== null) {
+                $this->sql("SET SESSION sql_mode='{$this->duesSqlMode}'");
+                $this->duesSqlMode = null;
+            }
         }
     }
 
