@@ -631,7 +631,7 @@ class Authorization extends Ork3
 		$DB->query("delete from " . DB_PREFIX . "credential where expiration <= now()");
 		$credential = new yapo($DB, DB_PREFIX . 'credential');
 		$credential->clear();
-		$key = Authorization::CryptStrip512(trim($salt) . mysql_real_escape_string(trim($password)), $salt);
+		$key = Authorization::CryptStrip512(trim($salt) . trim($password), $salt);
 		$credential->key = $key;
 		//echo "<!-- $key -->";
 		if ($credential->find()) {
@@ -658,9 +658,9 @@ class Authorization extends Ork3
 		}
 
 		if ($resetrequest == 1)
-			$sql = "insert into " . DB_PREFIX . "credential (`key`, `expiration`,`resetrequest`) values ('" . Authorization::CryptStrip512(trim($salt) . mysql_real_escape_string(trim($password)), $salt) . "', '" . (date("Y-m-d H:i:s", time() + 24 * 60 * 60)) . "', $resetrequest)";
+			$sql = "insert into " . DB_PREFIX . "credential (`key`, `expiration`,`resetrequest`) values ('" . Authorization::CryptStrip512(trim($salt) . trim($password), $salt) . "', '" . (date("Y-m-d H:i:s", time() + 24 * 60 * 60)) . "', $resetrequest)";
 		else
-			$sql = "insert into " . DB_PREFIX . "credential (`key`, `expiration`,`resetrequest`) values ('" . Authorization::CryptStrip512(trim($salt) . mysql_real_escape_string(trim($password)), $salt) . "', '" . (date("Y-m-d H:i:s", $timestamp)) . "', $resetrequest)";
+			$sql = "insert into " . DB_PREFIX . "credential (`key`, `expiration`,`resetrequest`) values ('" . Authorization::CryptStrip512(trim($salt) . trim($password), $salt) . "', '" . (date("Y-m-d H:i:s", $timestamp)) . "', $resetrequest)";
 		$DB->query($sql);
 
 		//$DB->query("insert into " . DB_PREFIX . "credential (`key`, `expiration`) values ('" .Authorization::CryptStrip512(rand().microtime(), $salt). "', '" .(date("Y-m-d H:i:s", $timestamp + rand(-60 * 60 * 24 * 182.5, 0))). "')");

@@ -159,6 +159,12 @@ class Controller_Recommendations extends Controller
         $this->data['Context']      = $context;
         $this->data['LocationName'] = $locationName;
         $this->data['Uid']          = $uid;
+        // Whether this viewer may CLOSE recommendations here (grant, dismiss,
+        // restore). The screen opens at park/kingdom EDIT, but the lib closes a
+        // rec only with CREATE on the recipient's park (Monarch, Regent, Prime
+        // Minister), so an Edit-only officer must see those buttons as locked
+        // rather than click them and be refused per row.
+        $this->data['CanCloseRecs'] = $this->rmCanCloseRecs($uid, $kingdom_id, $park_id);
         // Granting officer's persona — the default "Given By" in the Grant Award modal.
         $me = $uid > 0 ? $this->Player->player_info($uid) : false;
         $this->data['UserName'] = is_array($me) ? ($me['Persona'] ?? '') : '';
@@ -252,6 +258,10 @@ class Controller_Recommendations extends Controller
         $CourtMap = $this->rmCourtMap($kingdom_id, $park_id);
         $Parks    = $this->rmParkMap($kingdom_id);
         $Context  = $context;
+        // The partial locks Grant/Dismiss/Restore for viewers who cannot close
+        // recs here; same flag manage() hands the first batch.
+        $CanCloseRecs = $this->rmCanCloseRecs($uid, $kingdom_id, $park_id);
+        $Uid          = $uid;
         // Granted rows offer View/Print scroll only where this viewer may print it.
         $GrantedPrintable = $this->rmGrantedPrintable($page['Groups'], $uid);
         $TrackingDefs     = $this->Court->tracking_status_definitions();
@@ -643,6 +653,26 @@ class Controller_Recommendations extends Controller
             $status = 'forbidden';
         }
         return [$kingdom_id, $park_id, $context, $uid, $status];
+    }
+
+    /**
+     * May $uid close (grant, dismiss, restore) recommendations in this scope?
+     * Mirrors the lib's rule for every close path (Player::load_rec_for_close,
+     * RestoreAwardRecommendation, AddAward): CREATE on the recipient's park.
+     * Park scope asks for CREATE on that park, which HasAuthority satisfies
+     * from the park's own kingdom too; kingdom scope asks for CREATE on the
+     * kingdom, which covers every park listed. A giver dismissing their own
+     * filing is the one exception, and the partial handles that per row.
+     */
+    private function rmCanCloseRecs(int $uid, int $kingdom_id, int $park_id): bool
+    {
+        if ($uid <= 0) {
+            return false;
+        }
+        $this->load_model('Authorization');
+        return $park_id > 0
+            ? $this->Authorization->has_authority($uid, AUTH_PARK, $park_id, AUTH_CREATE)
+            : $this->Authorization->has_authority($uid, AUTH_KINGDOM, $kingdom_id, AUTH_CREATE);
     }
 
     // Court-membership map for the scope. DB lives in the lib

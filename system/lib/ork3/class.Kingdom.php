@@ -304,7 +304,7 @@ class Kingdom extends Ork3
 
     public function create_kingdom_awards($kingdom_id)
     {
-        $sql = "insert into " . DB_PREFIX . "kingdomaward (kingdom_id, award_id, name, is_title, title_class) select " . mysql_real_escape_string($kingdom_id) .", award_id, name, is_title, title_class from " . DB_PREFIX . "award";
+        $sql = "insert into " . DB_PREFIX . "kingdomaward (kingdom_id, award_id, name, is_title, title_class) select " . (int)$kingdom_id .", award_id, name, is_title, title_class from " . DB_PREFIX . "award";
         $this->db->query($sql);
     }
 
@@ -879,7 +879,12 @@ class Kingdom extends Ork3
             if (Legend::isLegend((int)$request['MundaneId'])) {
                 return NoAuthorization(Legend::REFUSED);
             }
-            if ($mundane['KingdomId'] == $request['KingdomId']) {
+            // A principality is part of its kingdom, so its members may hold the
+            // kingdom's seats. GetFamilyKingdomIds walks downward only: a kingdom
+            // member still cannot be seated on one of its principalities, and a
+            // player from an unrelated kingdom is refused as before.
+            $familyIds = array_map('intval', $this->GetFamilyKingdomIds((int)$request['KingdomId']));
+            if (in_array((int)$mundane['KingdomId'], $familyIds, true)) {
                 // Look up prior holder so the audit can show before/after,
                 // and so we can suppress no-op re-saves of the same assignment.
                 $_priorOfficer = new yapo($this->db, DB_PREFIX . 'officer');
@@ -910,7 +915,7 @@ class Kingdom extends Ork3
                     );
                 }
             } else {
-                return InvalidParameter(null, "The new officer must be a member of this Kingdom.");
+                return InvalidParameter(null, "The new officer must be a member of this Kingdom or one of its principalities.");
             }
         } else {
             $response = NoAuthorization();

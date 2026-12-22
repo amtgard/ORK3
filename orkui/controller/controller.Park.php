@@ -311,6 +311,17 @@ class Controller_Park extends Controller
         $this->data['CanBonusCredits'] = $uid > 0 && $this->BonusCredit->can_grant($uid, (int)$park_id);
         $this->data['CanAdminPark']  = $uid > 0
             && $this->Authorization->has_authority($uid, AUTH_PARK, (int)$park_id, AUTH_CREATE);
+        // The Scrolls links ask Scrollery's own issuing gate (AUTH_EDIT), the one
+        // Scrollery/create and /bulk enforce, not CanAdminPark's AUTH_CREATE.
+        $this->load_model('Scrollery');
+        $this->data['CanIssueScrolls'] = $uid > 0 && $this->Scrollery->may_issue_for($uid, 'park', (int)$park_id);
+        // Park admins can merge two players who both belong to THIS park.
+        // Cross-park or cross-kingdom merges still need higher rights and are
+        // performed from the kingdom profile. The server-side MergePlayer
+        // enforces this scope; the flag is just for showing the UI button.
+        $this->data['CanMergePlayers'] = $uid > 0
+            && $this->Authorization->has_authority($uid, AUTH_PARK, (int)$park_id, AUTH_CREATE);
+
         // Reports-tab link to the Player Recruitment Report: same gate as the report.
         if (!isset($this->Reports)) {
             $this->load_model('Reports');
@@ -324,17 +335,6 @@ class Controller_Park extends Controller
             }
             $this->data['RecruitmentSourceField'] = $this->Player->recruitment_source_field('officer');
         }
-        // The Scrolls links ask Scrollery's own issuing gate (AUTH_EDIT), the one
-        // Scrollery/create and /bulk enforce, not CanAdminPark's AUTH_CREATE.
-        $this->load_model('Scrollery');
-        $this->data['CanIssueScrolls'] = $uid > 0 && $this->Scrollery->may_issue_for($uid, 'park', (int)$park_id);
-        // Park admins can merge two players who both belong to THIS park.
-        // Cross-park or cross-kingdom merges still need higher rights and are
-        // performed from the kingdom profile. The server-side MergePlayer
-        // enforces this scope; the flag is just for showing the UI button.
-        $this->data['CanMergePlayers'] = $uid > 0
-            && $this->Authorization->has_authority($uid, AUTH_PARK, (int)$park_id, AUTH_CREATE);
-
         $knConfigs  = Common::get_configs($this->session->kingdom_id, CFG_KINGDOM);
         $recsPublic = isset($knConfigs['AwardRecsPublic'])
             ? (bool)(int)$knConfigs['AwardRecsPublic']['Value']
@@ -344,25 +344,26 @@ class Controller_Park extends Controller
         $this->data['CallerIsOrkAdmin'] = $uid > 0 && $this->Authorization->has_authority((int) $uid, AUTH_ADMIN, 0, AUTH_EDIT);
 
         $this->data['AwardRecommendations'] = [];
-        $canManagePark = $this->data['CanManagePark'] ?? false;
+        $canManagePark = (bool)($this->data['CanManagePark'] ?? false);
         // An empty list may only mean the viewer isn't allowed to see it.
         $this->data['RecsHiddenBySetting'] = !$recsPublic && !$canManagePark;
-        if ($recsPublic || $canManagePark) {
-            $this->data['ShowRecsTab'] = true;
+        // The tab always renders; signed-out viewers get a log-in notice and no
+        // rows, whatever the kingdom's setting (RecommendationVisibility::listAccess).
+        $access = RecommendationVisibility::listAccess($uid, $recsPublic, $canManagePark);
+        $this->data['ShowRecsTab'] = true;
+        $this->data['RecsLoginRequired'] = $access === 'login';
+        if ($access === 'all') {
             $recs = $this->Reports->recommended_awards(['KingdomId' => 0, 'ParkId' => $park_id, 'PlayerId' => 0, 'RequestedBy' => $uid, 'Token' => $this->session->token]);
             $this->data['AwardRecommendations'] = is_array($recs) ? $recs : [];
-        } elseif ($uid > 0) {
+        } elseif ($access === 'own') {
             $recs = $this->Reports->recommended_awards(['KingdomId' => 0, 'ParkId' => $park_id, 'PlayerId' => 0, 'RequestedBy' => $uid, 'Token' => $this->session->token]);
             $allRecs = is_array($recs) ? $recs : [];
             $myRecs = array_values(array_filter($allRecs, function ($r) use ($uid) {
                 return (int)$r['RecommendedById'] === $uid;
             }));
-            $this->data['AwardRecommendations'] = $myRecs;
             // Shown even with none of their own: the tab then says why it is
             // empty and still offers the Recommend button.
-            $this->data['ShowRecsTab'] = true;
-        } else {
-            $this->data['ShowRecsTab'] = false;
+            $this->data['AwardRecommendations'] = $myRecs;
         }
 
         // "My Circles" filter: the viewer's peerage voting circle, as a set of award_ids.

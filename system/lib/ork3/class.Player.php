@@ -4948,6 +4948,9 @@ class Player extends Ork3
         $awardRec->snoozed_kingdom_id = $scopeKingdomId;
         $awardRec->snoozed_park_id    = $scopeParkId;
         $awardRec->save();
+        // The Kingdom/Park recommendation tabs read a 5-minute cached list; without
+        // this the "snoozed" state lags the button by up to five minutes there.
+        $this->bust_player_award_recs_cache((int)$awardRec->mundane_id);
         return Success('Recommendation snoozed.');
     }
 
@@ -4987,6 +4990,7 @@ class Player extends Ork3
 			     snoozed_kingdom_id = NULL, snoozed_park_id = NULL
 			 WHERE recommendations_id = " . (int)$rec_id
         );
+        $this->bust_player_award_recs_cache((int)$awardRec->mundane_id);
         return Success('Recommendation unsnoozed.');
     }
 

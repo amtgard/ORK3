@@ -123,6 +123,7 @@
     "2026-11-03-survey-option-exclusive.sql": { "class": "S", "render": "full", "notes": "Survey options: adds ork_survey_option.is_exclusive (TINYINT NOT NULL DEFAULT 0) for exclusive checkbox choices; DDL only, no data; idempotent" },
     "2026-11-15-event-staff-category-leads.sql": { "class": "S", "render": "full", "notes": "Category leads on event staff; auto-filled flag on schedule leads. Idempotent." },
     "2026-11-16-event-schedule-batch-tokens.sql": { "class": "S", "render": "full", "notes": "Request tokens for schedule batches and copies, so a retried request applies once; CREATE TABLE IF NOT EXISTS, idempotent" },
+    "2026-11-09-mundane-recruitment-source.sql": { "class": "S", "render": "full", "notes": "How-did-you-find-us code plus via/set_at provenance on ork_mundane; ADD COLUMN IF NOT EXISTS, idempotent" },
     "2026-11-22-recommendation-resolution.sql": { "class": "S", "render": "full", "notes": "ork_recommendations.resolution ENUM granted|dismissed, NULL = live; how a closed rec was closed; ADD COLUMN IF NOT EXISTS, DDL only, idempotent" },
     "2026-11-22b-recommendation-resolution-backfill.sql": { "class": "PB", "render": "skip", "notes": "Classifies historic closed recs as granted (court-linked or a matching held award) or dismissed; only touches resolution IS NULL, re-runnable" },
     "2026-11-23-recommendation-granted-award.sql": { "class": "S", "render": "full", "notes": "ork_recommendations.granted_awards_id INT NOT NULL DEFAULT 0 + index: the award a granted rec was granted as; ADD COLUMN/INDEX IF NOT EXISTS, DDL only, idempotent" },
@@ -131,6 +132,6 @@
     "2026-10-30-legend-status.sql": { "class": "S", "render": "full", "notes": "Legend (deceased player) status: ork_mundane.is_legend/legend_year/legend_wall, ork_legend_log audit snapshots, ork_legend_memory wall; ADD COLUMN/INDEX and CREATE TABLE IF NOT EXISTS, idempotent" },
     "2026-11-22-survey-allow-edit.sql": { "class": "S", "render": "full", "notes": "Survey Update My Answers: ork_survey.allow_edit (TINYINT NOT NULL DEFAULT 0); ork_survey_response.edit_key CHAR(64) (unique uq_edit_key), edit_answers_json MEDIUMTEXT, all nullable and wiped at close; DDL only, no data; idempotent" },
     "2026-11-30-court-note-people.sql": { "class": "S", "render": "full", "notes": "ork_court_note_person: the players a court note is about (court_note_id, mundane_id, sort_order); CREATE TABLE IF NOT EXISTS, DDL only, idempotent" },
-    "2026-11-09-mundane-recruitment-source.sql": { "class": "S", "render": "full", "notes": "How-did-you-find-us code plus via/set_at provenance on ork_mundane; ADD COLUMN IF NOT EXISTS, idempotent" }
+    "2026-12-05-account-recovery.sql": { "class": "S", "render": "full", "notes": "Account Helper: ork_account_recovery (recovery_id, mundane_id, token_hash CHAR(64) unique, created_by, created_at, expires_at, used_at) for in-person QR account recovery codes; CREATE TABLE IF NOT EXISTS, DDL only, idempotent" }
   }
 }

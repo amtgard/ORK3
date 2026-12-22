@@ -480,6 +480,9 @@ class Controller_Player extends Controller
         }
         $this->data['canEditAdmin']    = $canEdit;
         $this->data['canViewAdmin']    = $canView;
+        // In-person account recovery (QR). The domain refuses own profile, Legends and unauthorised viewers.
+        $this->load_model('AccountRecovery');
+        $this->data['canIssueRecovery'] = $uid > 0 && $canEdit && $this->AccountRecovery->may_issue($uid, (int)$id);
         $this->data['canEditAwards']   = $legendView['CanEditAwards'];
         $this->data['IsLegend']        = $legendView['IsLegend'];
         $this->data['LegendYear']      = (int)($this->data['Player']['LegendYear'] ?? 0);
@@ -578,6 +581,8 @@ class Controller_Player extends Controller
         $this->data['KingdomEvents']   = ($uid === (int)$id) ? $this->Event->get_kingdom_upcoming_events((int)$this->session->kingdom_id, (int)$id) : [];
         // A Legend has no login, so there is no "own" view of the memorial (and no My Amtgard tab).
         $this->data['IsOwnProfile']    = $uid === (int)$id && !$legendView['IsLegend'];
+        $this->data['Player']['ParkName'] = $this->session->park_name;
+
         // "How did you find us?" backfill in the Account modal. The domain decides
         // who may see it (self / park EDIT / admin) and returns null otherwise;
         // the field is only rendered when the answer was returned, so a refusal
@@ -590,8 +595,6 @@ class Controller_Player extends Controller
                 $this->data['RecruitmentSourceField'] = $this->Player->recruitment_source_field('self');
             }
         }
-        $this->data['Player']['ParkName'] = $this->session->park_name;
-
         // Awards planned on future courts: only for a logged-in viewer who is not looking at
         // their own profile (an officer is not spoiled on a surprise award). The lookup is
         // skipped outright otherwise, and Court filters it to the courts the viewer manages.
