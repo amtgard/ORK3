@@ -6231,6 +6231,36 @@ class Player extends Ork3
     }
 
     /**
+     * The dues-payment helper for the player's home park, ready for the modal.
+     * Null when the player has no park or the park has not turned it on.
+     *
+     * @return array{ParkId: int, ParkName: string, PmId: int, Presented: array}|null
+     */
+    public function GetDuesPaymentInfo(int $mundaneId): ?array
+    {
+        if (!valid_id($mundaneId)) {
+            return null;
+        }
+        $this->db->Clear();
+        $rs = $this->db->DataSet(
+            'SELECT m.park_id, p.name FROM ' . DB_PREFIX . 'mundane m'
+            . ' INNER JOIN ' . DB_PREFIX . 'park p ON p.park_id = m.park_id'
+            . ' WHERE m.mundane_id = ' . (int) $mundaneId . ' LIMIT 1'
+        );
+        if (!$rs || !$rs->Next()) {
+            return null;
+        }
+        $parkId   = (int) $rs->park_id;
+        $parkName = (string) $rs->name;
+        $dp = (new Park())->GetParkDuesPayment($parkId);
+        if (empty($dp['Presented']['Configured'])) {
+            return null;
+        }
+
+        return ['ParkId' => $parkId, 'ParkName' => $parkName, 'PmId' => (int) $dp['PmId'], 'Presented' => $dp['Presented']];
+    }
+
+    /**
      * Home kingdom context for the logged-in user (T-INF-05).
      *
      * @return array{KingdomId: int, ParentKingdomId: int}
