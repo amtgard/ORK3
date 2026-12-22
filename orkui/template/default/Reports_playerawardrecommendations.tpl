@@ -207,6 +207,10 @@ html[data-theme="dark"] .rp-rec-filter-help-default { color:#718096; }
 						<span class="rp-col-guide-desc">Date the recommendation was submitted.</span>
 					</div>
 					<div class="rp-col-guide-item">
+						<span class="rp-col-guide-name">Last Seconded On</span>
+						<span class="rp-col-guide-desc">Date of the most recent second, or N/A if nobody has seconded it. N/A always sorts last.</span>
+					</div>
+					<div class="rp-col-guide-item">
 						<span class="rp-col-guide-name">Sent By</span>
 						<span class="rp-col-guide-desc">The player who submitted the recommendation.</span>
 					</div>
@@ -245,6 +249,7 @@ html[data-theme="dark"] .rp-rec-filter-help-default { color:#718096; }
 						<th>Award</th>
 						<th>Rank</th>
 						<th>Date</th>
+						<th>Last Seconded On</th>
 						<th>Sent By</th>
 						<th>Reason</th>
 <?php if ($this->__session->user_id) : ?>
@@ -255,6 +260,7 @@ html[data-theme="dark"] .rp-rec-filter-help-default { color:#718096; }
 				<tbody>
 <?php if (is_array($AwardRecommendations)) : ?>
 <?php 	foreach ($AwardRecommendations as $rec) : ?>
+<?php 		$_secondDates = array_filter(array_column($rec['Seconds'] ?? [], 'CreatedAt')); ?>
 				<tr data-filter="<?= !empty($rec['AlreadyHas']) ? 'already' : ((array_key_exists('IsLadder', $rec) ? !empty($rec['IsLadder']) : (int)$rec['Rank'] > 0) ? 'below' : 'nonladder') ?>">
 <?php if ($_showKingdom) : ?>
 					<td><a href="<?=UIR.'Kingdom/profile/'.(int)$rec['KingdomId']?>"><?=htmlspecialchars($rec['KingdomName'])?></a></td>
@@ -266,6 +272,7 @@ html[data-theme="dark"] .rp-rec-filter-help-default { color:#718096; }
 					<td><?=htmlspecialchars($rec['AwardName'])?></td>
 					<td><?=valid_id($rec['Rank'])?htmlspecialchars($rec['Rank']):''?></td>
 					<td><?=htmlspecialchars($rec['DateRecommended'])?></td>
+					<td><?=$_secondDates ? htmlspecialchars(substr(max($_secondDates), 0, 10)) : 'N/A'?></td>
 					<td><a href="<?=UIR.'Player/profile/'.$rec['RecommendedById']?>"><?=htmlspecialchars($rec['RecommendedByName'])?></a></td>
 					<td><?=htmlspecialchars($rec['Reason'])?></td>
 <?php 		if ($this->__session->user_id) : ?>
@@ -356,6 +363,18 @@ $(function() {
 		return rf === f;
 	});
 
+	// Y-m-d dates that may be "N/A": N/A sorts last in both directions, so this needs
+	// its own asc/desc comparators (a "-pre" value would flip with the direction).
+	function dateNaLast(dir) {
+		return function(a, b) {
+			var aNa = a === 'N/A', bNa = b === 'N/A';
+			if (aNa || bNa) return aNa - bNa;
+			return a === b ? 0 : (a < b ? -dir : dir);
+		};
+	}
+	$.fn.dataTable.ext.type.order['date-na-last-asc']  = dateNaLast(1);
+	$.fn.dataTable.ext.type.order['date-na-last-desc'] = dateNaLast(-1);
+
 	var table = $('#rec-report-table').DataTable({
 		dom: 'lfrtip',
 		buttons: [
@@ -371,7 +390,8 @@ $(function() {
 <?php if ($this->__session->user_id) : ?>
 			{ targets: [-1], orderable: false, searchable: false, className: 'dt-center' },
 <?php endif; ?>
-			{ targets: [<?=$_dateColIdx?>], type: 'date', className: 'dt-right' }
+			{ targets: [<?=$_dateColIdx?>], type: 'date', className: 'dt-right' },
+			{ targets: [<?=$_dateColIdx + 1?>], type: 'date-na-last', className: 'dt-right' }
 		],
 		pageLength: 25,
 		order: <?php
