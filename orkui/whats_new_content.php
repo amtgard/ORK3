@@ -19,7 +19,6 @@ if (!defined('ORK_VERSION')) {
 // An array of releases, each with a version, date, and array of items. Each item has an icon (Font Awesome class), title, and body. Make sure the latest
 // version matches the ORK_VERSION above, and that the date is in YYYY-MM-DD format and matches the WHATS_NEW_VERSION above.
 $WHATS_NEW_ITEMS = [
-
     // The 3.5.8 date also lives in WHATS_NEW_VERSION above and in
     // Report::_rfuDragonIIRelease(); keep the three in step.
     ['version' => '3.5.8 Dragon II', 'date' => '2026-12-03', 'items' => [
