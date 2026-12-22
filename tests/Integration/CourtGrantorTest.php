@@ -223,6 +223,30 @@ final class CourtGrantorTest extends TestCase
         $this->assertSame($this->seat['park:Regent'], (int) $givenBy);
     }
 
+    public function test_moving_an_award_to_another_issuer_drops_its_seat_grantor(): void
+    {
+        $from = $this->makeCourt('park');
+        $to   = $this->makeCourt('kingdom');
+        $line = $this->line($from);
+        $this->assertTrue($this->court->updateAward($line, ['Grantor' => $this->choice('park:Champion')], 0));
+
+        $this->assertTrue($this->court->moveAward($line, $to)['ok']);
+
+        $this->assertSame('Kingdom Monarch', $this->giverOf($to, $line)['role']);
+    }
+
+    public function test_moving_an_award_between_courts_of_one_issuer_keeps_its_grantor(): void
+    {
+        $from = $this->makeCourt('kingdom');
+        $to   = $this->makeCourt('kingdom');
+        $line = $this->line($from);
+        $this->assertTrue($this->court->updateAward($line, ['Grantor' => $this->choice('kingdom:Champion')], 0));
+
+        $this->assertTrue($this->court->moveAward($line, $to)['ok']);
+
+        $this->assertSame('Kingdom Champion', $this->giverOf($to, $line)['role']);
+    }
+
     public function test_changing_who_the_court_belongs_to_drops_its_grantor(): void
     {
         $id = $this->makeCourt('visiting');

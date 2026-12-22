@@ -1091,7 +1091,7 @@ class Court
         $this->db->Clear();
         $rs = $this->db->DataSet(
             'SELECT ca.court_id, ca.mundane_id, ca.kingdomaward_id, ca.rank, ca.recommendations_id, ca.status,
-                    c.kingdom_id
+                    ca.grantor_scope, c.kingdom_id, c.park_id, c.issued_by
                FROM ' . DB_PREFIX . 'court_award ca
                JOIN ' . DB_PREFIX . 'court c ON c.court_id = ca.court_id
               WHERE ca.court_award_id = ' . $court_award_id . ' LIMIT 1'
@@ -1102,7 +1102,9 @@ class Court
         $src = ['court_id' => (int)$rs->court_id, 'mundane_id' => (int)$rs->mundane_id,
                 'kingdomaward_id' => (int)$rs->kingdomaward_id, 'rank' => (int)$rs->rank,
                 'rec' => (int)$rs->recommendations_id, 'status' => (string)$rs->status,
-                'kingdom_id' => (int)$rs->kingdom_id];
+                'kingdom_id' => (int)$rs->kingdom_id, 'park_id' => (int)$rs->park_id,
+                'kingdom_court' => self::isKingdomCourt($rs->park_id, $rs->issued_by),
+                'grantor_scope' => (string)$rs->grantor_scope];
 
         if ($src['court_id'] === $target_court_id) {
             return ['ok' => false, 'error' => 'That award is already on this court.'];
@@ -1113,7 +1115,7 @@ class Court
 
         $this->db->Clear();
         $t = $this->db->DataSet(
-            'SELECT kingdom_id, status FROM ' . DB_PREFIX . 'court
+            'SELECT kingdom_id, park_id, issued_by, status FROM ' . DB_PREFIX . 'court
               WHERE court_id = ' . $target_court_id . ' LIMIT 1'
         );
         if (!$t || !$t->Next()) {
@@ -1139,11 +1141,19 @@ class Court
             }
         }
 
+        // A seat grantor was picked from the old court's officers. It travels only where
+        // that seat still means the same person; a hand-picked 'other' player always does.
+        $kingdom_court = self::isKingdomCourt($t->park_id, $t->issued_by);
+        $keep_grantor  = $src['grantor_scope'] === 'other'
+            || ($kingdom_court === $src['kingdom_court']
+                && ((int)$t->park_id === $src['park_id'] || ($kingdom_court && $src['grantor_scope'] === 'kingdom')));
+        $drop_grantor  = $keep_grantor ? '' : implode(', ', $this->grantorSets([])) . ', ';
+
         $sort = $this->edgeSortOrder($target_court_id, 'bottom');
         $this->db->Clear();
         $this->db->Execute(
             'UPDATE ' . DB_PREFIX . 'court_award
-                SET court_id = ' . $target_court_id . ',
+                SET ' . $drop_grantor . 'court_id = ' . $target_court_id . ',
                     sort_order = ' . (int)$sort . ',
                     row_version = row_version + 1
               WHERE court_award_id = ' . $court_award_id . '
