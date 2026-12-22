@@ -24,11 +24,7 @@ class Controller_TreasuryAjax extends Controller
 
         switch ($action) {
             case 'ledger':
-                $filters = [
-                    'from' => $_GET['from'] ?? null, 'to' => $_GET['to'] ?? null,
-                    'category' => $_GET['category'] ?? null, 'direction' => $_GET['direction'] ?? null,
-                    'page' => $_GET['page'] ?? 1, 'per' => $_GET['per'] ?? 25,
-                ];
+                $filters = $this->ledgerFilters() + ['page' => $_GET['page'] ?? 1, 'per' => $_GET['per'] ?? 25];
                 return $this->out($this->Treasury->get_ledger($tok, $owner_type, $owner_id, $filters));
             case 'summary':
                 return $this->out($this->Treasury->get_summary($tok, $owner_type, $owner_id, $_GET['from'] ?? null, $_GET['to'] ?? null));
@@ -49,6 +45,12 @@ class Controller_TreasuryAjax extends Controller
                 return $this->out($this->Treasury->save_entry($tok, $data));
             case 'deleteentry':
                 return $this->out($this->Treasury->delete_entry($tok, $owner_type, $owner_id, (int)($_POST['id'] ?? 0)));
+            case 'restoreentry':
+                return $this->out($this->Treasury->restore_entry($tok, $owner_type, $owner_id, (int)($_POST['id'] ?? 0)));
+            case 'history':
+                return $this->out($this->Treasury->get_entry_history($tok, $owner_type, $owner_id, (int)($_GET['id'] ?? 0)));
+            case 'statement':
+                return $this->out($this->Treasury->get_statement($tok, $owner_type, $owner_id, $_GET['from'] ?? null, $_GET['to'] ?? null));
             case 'addreconciliation':
                 return $this->out($this->Treasury->save_reconciliation($tok, [
                     'owner_type' => $owner_type, 'owner_id' => $owner_id,
@@ -61,6 +63,17 @@ class Controller_TreasuryAjax extends Controller
                 echo json_encode(['status' => 4, 'error' => 'Unknown action']);
                 exit;
         }
+    }
+
+    /** The display filters shared by the ledger and its CSV export, so the two always match. */
+    private function ledgerFilters()
+    {
+        return [
+            'from' => $_GET['from'] ?? null, 'to' => $_GET['to'] ?? null,
+            'category' => $_GET['category'] ?? null, 'direction' => $_GET['direction'] ?? null,
+            'q' => is_string($_GET['q'] ?? null) ? $_GET['q'] : '',
+            'include_deleted' => (string)($_GET['include_deleted'] ?? '') === '1',
+        ];
     }
 
     private function entryData($owner_type, $owner_id)
@@ -89,9 +102,7 @@ class Controller_TreasuryAjax extends Controller
 
     private function exportCsv($tok, $owner_type, $owner_id)
     {
-        $res = $this->Treasury->get_ledger($tok, $owner_type, $owner_id, ['per' => 100000, 'page' => 1,
-            'from' => $_GET['from'] ?? null, 'to' => $_GET['to'] ?? null,
-            'category' => $_GET['category'] ?? null, 'direction' => $_GET['direction'] ?? null]);
+        $res = $this->Treasury->get_ledger($tok, $owner_type, $owner_id, $this->ledgerFilters() + ['per' => 100000, 'page' => 1]);
         if (($res['Status'] ?? 4) !== 0) {
             echo json_encode(['status' => $res['Status'] ?? 4, 'error' => 'Denied']);
             exit;
@@ -100,11 +111,11 @@ class Controller_TreasuryAjax extends Controller
         header('Content-Disposition: attachment; filename="treasury_' . $owner_type . '_' . $owner_id . '.csv"');
         $rows = array_reverse($res['Detail']['Rows']); // chronological for export
         $out = fopen('php://output', 'w');
-        fputcsv($out, ['Date', 'Direction', 'Amount', 'Category', 'Payment Method', 'Description', 'Counterparty', 'Reference', 'Running Balance']);
+        fputcsv($out, ['Date', 'Direction', 'Amount', 'Category', 'Payment Method', 'Description', 'Counterparty', 'Reference', 'Running Balance', 'Status']);
         foreach ($rows as $r) {
             fputcsv($out, [$r['Date'], $r['Direction'], number_format($r['Amount'], 2, '.', ''),
                 $r['Category'], $r['PaymentMethod'], $r['Description'], $r['Counterparty'], $r['ReferenceNo'],
-                number_format($r['RunningBalance'], 2, '.', '')]);
+                $r['Voided'] ? '' : number_format($r['RunningBalance'], 2, '.', ''), $r['Voided'] ? 'Voided' : 'Active']);
         }
         fclose($out);
         exit;

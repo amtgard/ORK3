@@ -1,15 +1,16 @@
 <?php
 /* -----------------------------------------------------------------
    Inventory — officer-only per-org durable-goods register (Kingdom/Park).
-   Plain-PHP template (extract()+include). All CSS/JS inlined, `inv-`
-   prefixed. Dark-mode via global --ork-* vars + html[data-theme=dark].
-   Mirrors Treasury_index.tpl. Variables (from controller.Inventory::render):
+   Plain-PHP template (extract()+include). Page CSS/JS inlined, `inv-`
+   prefixed; the shared working-record layer (.rp-wr, rp-toolpage.js) supplies
+   tabs, menus, drawer, modals and formatters. Dark mode via --ork-* / --rp-*.
+   Variables (from controller.Inventory::render):
      $owner_type, $owner_id, $categories, $removal_reasons, $conditions,
-     $org_name, $kingdom_id, $summary, $items
+     $org_name, $kingdom_id, $summary|null, $items|null, $register_rows
+     (null = the server could not load it; the page retries and says so)
    ----------------------------------------------------------------- */
 $uir      = UIR;
 $ajaxBase = $uir . 'InventoryAjax/handle/' . $owner_type . '/' . $owner_id . '/';
-$fmt      = fn($n) => '$' . number_format((float)$n, 2);
 // Condition vocabulary is owned by the domain (Inventory::$CONDITIONS, passed in
 // as $conditions); label them here rather than keeping a second hardcoded list.
 $condLabels = [];
@@ -18,9 +19,8 @@ foreach ((array)($conditions ?? []) as $c) {
 }
 
 // Defensive defaults (controller supplies these, but render must never fatal).
-$summary = is_array($summary ?? null) ? $summary : [];
-$summary += ['TotalValue' => 0, 'TotalUnits' => 0, 'LineItems' => 0, 'NeedsRepair' => 0, 'ByCategory' => [], 'ByCondition' => []];
-$items   = is_array($items ?? null) ? $items : ['Rows' => [], 'Total' => 0];
+$summary = is_array($summary ?? null) ? $summary : null;
+$items   = is_array($items ?? null) ? $items : null;
 $categories      = (array)($categories ?? []);
 $removal_reasons = (array)($removal_reasons ?? []);
 // Treasury vocab for "record this sale as income" on Remove (sold).
@@ -38,447 +38,442 @@ $scopeLink       = $uir . ($isPark ? 'Park/profile/' : 'Kingdom/profile/') . (in
 // Sibling officer tool for the same org — Treasury and Inventory are a pair.
 $siblingLink     = $uir . 'Treasury/' . $owner_type . '/' . (int)$owner_id;
 $org_name        = (string)($org_name ?? '');
+$jsonFlags       = JSON_HEX_TAG | JSON_HEX_AMP;
+$styleV  = filemtime(__DIR__ . '/../default/style/reports.css');
+$tipV    = filemtime(__DIR__ . '/../default/script/rp-tooltip.js');
+$toolV   = filemtime(__DIR__ . '/../default/script/rp-toolpage.js');
 ?>
-<script src="https://code.highcharts.com/highcharts.js"></script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
 <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
-<link rel="stylesheet" href="<?= HTTP_TEMPLATE ?>default/style/reports.css?v=<?= filemtime(__DIR__ . '/../default/style/reports.css') ?>">
-<script src="<?= HTTP_TEMPLATE ?>default/script/rp-tooltip.js?v=<?= filemtime(__DIR__ . '/../default/script/rp-tooltip.js') ?>"></script>
+<link rel="stylesheet" href="https://cdn.datatables.net/1.13.8/css/jquery.dataTables.min.css">
+<link rel="stylesheet" href="<?= HTTP_TEMPLATE ?>default/style/reports.css?v=<?= $styleV ?>">
+<script src="https://cdn.datatables.net/1.13.8/js/jquery.dataTables.min.js"></script>
+<script src="<?= HTTP_TEMPLATE ?>default/script/rp-tooltip.js?v=<?= $tipV ?>"></script>
+<script src="<?= HTTP_TEMPLATE ?>default/script/rp-toolpage.js?v=<?= $toolV ?>"></script>
 <style>
 /* =====================================================
-   Inventory tool — .inv-* additions on top of the shared
-   report chrome (.rp-*, reports.css). Only what the shared
-   sheet doesn't provide lives here: the item table, the
-   history/log views, and Inventory-only deltas on the shared
-   modal and form controls.
-   Light defaults; dark via --ork-* + overrides.
+   Inventory — .inv-* additions on top of the shared working-record
+   layer (.rp-wr, reports.css): grouping, count mode, the hand-over
+   popover, the player/location dropdown, chips and toasts.
    ===================================================== */
-/* Full-bleed: the register is a wide table and wants every pixel. */
 .inv-root { width: 100%; margin: 0; padding: 16px 16px 48px; box-sizing: border-box; color: var(--ork-text); }
+.inv-root [hidden], .inv-pop[hidden], .inv-pop [hidden], .rp-modal [hidden] { display: none !important; }
+.inv-pop :is(button, a):focus-visible, .inv-toast :is(button, a):focus-visible { outline: 2px solid var(--rp-wr-ring); outline-offset: 2px; }
 
-/* Needs-Repair reads as a warning on the shared stat card */
-#inv-repair-card .rp-stat-number { color: var(--rp-warning-text); }
+/* Register bar: status toggle, grouping, count */
+.inv-reg-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 10px; }
+.inv-reg-bar .rp-btn { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; box-sizing: border-box; }
+.inv-reg-bar .rp-btn[aria-pressed="true"] { background: var(--rp-wr-selected); border-color: var(--rp-primary); }
+.inv-reg-end { margin-left: auto; }
+.inv-seg-count { font-weight: 400; opacity: .85; }
+.inv-seg button:focus-visible { outline-offset: -2px; }
+.inv-sort-m { display: none; }
 
-/* Charts sit two-up under the stat row (the shared row stacks by default) */
-.rp-charts-row.inv-charts { flex-direction: row; flex-wrap: wrap; }
-.inv-chart-empty { height: 100%; display: flex; align-items: center; justify-content: center; color: var(--ork-text-muted); font-size: 0.85rem; }
-
-/* Item table — the .rp-table-area wrapper already supplies the card
-   surface, so the table itself stays flat (no second border/background). */
-.inv-table { width: 100%; border-collapse: collapse; }
-.inv-table thead th {
-    text-align: left; font-size: 0.72rem; text-transform: uppercase; letter-spacing: .03em;
-    color: var(--ork-text-muted); background: var(--ork-bg-secondary);
-    padding: 9px 12px; border-bottom: 1px solid var(--ork-border); white-space: nowrap;
+.inv-banner {
+    display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; margin-bottom: 10px; padding: 8px 12px;
+    font-size: 0.84rem; border-radius: 6px; color: var(--ork-text);
+    background: var(--ork-bg-secondary); border: 1px solid var(--ork-border);
 }
-.inv-table thead th[data-sort] { cursor: pointer; user-select: none; }
-.inv-table thead th[data-sort]:hover { color: var(--ork-text); }
-.inv-table thead th .inv-sort-ind { font-size: 0.7rem; opacity: .7; }
-.inv-table tbody td { padding: 9px 12px; font-size: 0.86rem; color: var(--ork-text); border-bottom: 1px solid var(--ork-border); vertical-align: top; }
-.inv-table tbody tr:last-child td { border-bottom: none; }
-.inv-table .inv-num { text-align: right; font-variant-numeric: tabular-nums; }
-.inv-table .inv-actions { text-align: right; white-space: nowrap; }
-.inv-table tbody td:last-child { text-align: right; }
+.inv-link { background: none; border: 0; padding: 0; font: inherit; color: var(--ork-link); cursor: pointer; text-align: left; overflow-wrap: anywhere; }
+.inv-link:hover { text-decoration: underline; }
 
-/* Empty state */
-.inv-empty { padding: 28px 16px; text-align: center; color: var(--ork-text-muted); font-style: italic; }
+/* Load failure: never dressed up as an empty register */
+.inv-error { padding: 28px 16px; text-align: center; background: var(--ork-card-bg); border: 1px solid var(--rp-danger); border-radius: 8px; }
+.inv-error p { margin: 0 0 12px; }
+.inv-empty { padding: 28px 16px; text-align: center; color: var(--rp-wr-muted); }
+.inv-empty p { margin: 0 0 12px; }
 
-/* Condition badge ("Needs Repair") + removed-reason badge (base pill: .rp-badge) */
+/* Table bits */
 .inv-badge-repair { background: var(--ork-badge-orange-bg); color: var(--ork-badge-orange-text); }
 .inv-badge-reason { background: var(--ork-badge-gray-bg); color: var(--ork-badge-gray-text); }
-.inv-reason-note { display: block; color: var(--ork-text-muted); font-size: 0.76rem; margin-top: 3px; }
+.inv-name { font-weight: 600; overflow-wrap: anywhere; }
+.inv-holder-profile { display: inline-flex; align-items: center; justify-content: center; margin-left: 6px; font-size: 0.75rem; }
+.inv-dt-foot { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; justify-content: space-between; }
+.inv-dt-foot .dataTables_length { margin-bottom: 0 !important; }
+.inv-dt-foot.inv-one-page .dataTables_paginate { display: none; }
+.inv-all-rows .dataTables_length { display: none; }
 
-/* Shared modal/field/segmented rules live in reports.css; Inventory-only deltas: */
-#inv-item-overlay .rp-modal { max-width: 560px; }
-.rp-field-row > .rp-field.inv-field-grow { flex: 2 1 0; }
-.inv-label-opt { font-weight: 400; text-transform: none; letter-spacing: 0; color: var(--ork-text-muted); }
-.inv-modal-intro { margin: 0 0 14px; color: var(--ork-text-muted); font-size: 0.85rem; }
-/* Condition segmented control wraps and runs a touch tighter than Treasury's */
-.rp-seg { flex-wrap: wrap; }
-.rp-seg button { padding: 7px 13px; font-size: 0.82rem; }
+/* Group rows (by location, by person) */
+.rp-wr .rp-table-area table.dataTable.rp-record-table tbody tr.inv-group > td { background: var(--ork-bg-secondary); vertical-align: middle; padding: 6px 12px; }
+.inv-group-in { display: flex; flex-wrap: wrap; gap: 2px 12px; align-items: center; }
+.inv-group-btn { display: inline-flex; gap: 8px; align-items: center; background: none; border: 0; padding: 4px 0; font: inherit; font-weight: 700; color: var(--ork-text); cursor: pointer; text-align: left; overflow-wrap: anywhere; }
+.inv-group-btn i { font-size: 0.7rem; color: var(--rp-wr-muted); transition: transform .15s; }
+.inv-group-btn[aria-expanded="false"] i { transform: rotate(-90deg); }
+.inv-group-sum { font-size: 0.82rem; color: var(--rp-wr-muted); font-variant-numeric: tabular-nums; }
 
-/* Held-by player-search — canonical kn-ac-results dropdown. revised.css (which
-   carries the shared kn-ac-* rules) is not loaded on this page, so they are defined
-   here. Inside the scrolling modal it is position:fixed and placed by
-   tnFixedAcPosition() so the modal's overflow never clips it. */
-#inv-item-overlay .kn-ac-results {
-    position: fixed; z-index: 10001;
-    margin-top: 0; max-height: 220px; overflow-y: auto; display: none;
-    background: var(--ork-card-bg); border: 1px solid var(--ork-input-border);
-    border-radius: 6px; box-shadow: 0 6px 18px rgba(0,0,0,.28);
+/* Count mode */
+.inv-tally { display: inline-flex; gap: 6px; }
+.inv-tally button {
+    min-height: 32px; padding: 0 12px; border-radius: 6px; font: inherit; font-size: 0.82rem; font-weight: 600; cursor: pointer; white-space: nowrap;
+    background: var(--ork-card-bg); color: var(--ork-text); border: 1px solid var(--ork-border-dark);
 }
-#inv-item-overlay .kn-ac-results.kn-ac-open { display: block; }
-#inv-item-overlay .kn-ac-item { padding: 8px 11px; font-size: 0.84rem; cursor: pointer; color: var(--ork-text); border-bottom: 1px solid var(--ork-border); }
-#inv-item-overlay .kn-ac-item:last-child { border-bottom: none; }
-#inv-item-overlay .kn-ac-item:hover, #inv-item-overlay .kn-ac-item:focus, #inv-item-overlay .kn-ac-item.kn-ac-focused { background: rgba(99,102,241,.16); outline: none; }
-#inv-item-overlay .kn-ac-item.inv-ac-empty { color: var(--ork-text-muted); cursor: default; }
-#inv-item-overlay .kn-ac-item .inv-ac-meta { color: var(--ork-text-muted); font-size: 0.72rem; }
-
-/* Header actions wrap instead of overflowing once the row gets long */
-.inv-root .rp-header-actions { flex-wrap: wrap; flex-shrink: 1; justify-content: flex-end; }
-
-/* Field hint + first-run empty state */
-.inv-hint { font-size: 0.76rem; color: var(--ork-text-muted); margin-top: 5px; }
-.inv-empty.inv-empty-first { font-style: normal; }
-.inv-empty-first p { margin: 0 0 12px; }
-
-/* Row "Actions" menu — in-page popover, placed with position:fixed. Desktop shows the
-   row's primary action inline beside it; mobile collapses everything into the menu. */
-.inv-act-menu {
-    position: fixed; z-index: 10002; min-width: 190px; padding: 4px;
-    display: flex; flex-direction: column;
-    background: var(--ork-card-bg); border: 1px solid var(--ork-border);
-    border-radius: 8px; box-shadow: 0 8px 24px rgba(0,0,0,.28);
+.inv-tally button:hover { background: var(--ork-bg-tertiary); }
+.inv-tally button[data-count="here"][aria-pressed="true"] { background: #276749; border-color: #276749; color: #fff; }
+.inv-tally button[data-count="missing"][aria-pressed="true"] { background: #9c4221; border-color: #9c4221; color: #fff; }
+.inv-count-bar {
+    position: sticky; bottom: 0; z-index: 20; display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin-top: 10px; padding: 10px 14px;
+    background: var(--ork-card-bg); border: 1px solid var(--ork-border); border-radius: 8px; box-shadow: 0 -4px 16px rgba(15, 23, 42, .12);
 }
-.inv-act-menu button {
-    display: flex; align-items: center; gap: 8px; width: 100%; padding: 9px 10px;
-    background: none; border: none; border-radius: 5px; text-align: left;
-    font-size: 0.86rem; color: var(--ork-text); cursor: pointer;
-}
-.inv-act-menu button:hover, .inv-act-menu button:focus { background: var(--ork-bg-secondary); outline: none; }
-.inv-act-menu button.inv-act-danger { color: var(--rp-danger-text); }
+.inv-count-text { flex: 1 1 auto; font-weight: 600; font-variant-numeric: tabular-nums; }
 
-/* History + change log */
-.rp-modal.inv-modal-wide { max-width: 720px; }
-.inv-hist-entry { padding: 10px 0; border-bottom: 1px solid var(--ork-border); }
-.inv-hist-entry:last-child { border-bottom: none; }
-.inv-hist-meta { font-size: 0.8rem; color: var(--ork-text-muted); }
-.inv-hist-meta strong { color: var(--ork-text); }
-.inv-hist-change { font-size: 0.84rem; margin-top: 4px; overflow-wrap: anywhere; }
-.inv-hist-field { color: var(--ork-text-secondary); font-weight: 600; }
-.inv-hist-old { text-decoration: line-through; color: var(--ork-text-muted); }
-.inv-hist-note {
-    margin-top: 6px; padding: 6px 9px; font-size: 0.82rem; overflow-wrap: anywhere;
-    border-left: 3px solid var(--ork-border-dark); background: var(--ork-bg-secondary);
-}
-.inv-badge-act-create   { background: var(--ork-badge-green-bg);  color: var(--ork-badge-green-text); }
-.inv-badge-act-edit     { background: var(--ork-badge-blue-bg);   color: var(--ork-badge-blue-text); }
-.inv-badge-act-remove   { background: var(--ork-badge-orange-bg); color: var(--ork-badge-orange-text); }
-.inv-badge-act-restore  { background: var(--ork-badge-blue-bg);   color: var(--ork-badge-blue-text); }
-.inv-badge-act-delete   { background: var(--ork-badge-red-bg);    color: var(--ork-badge-red-text); }
-.inv-badge-act-undelete { background: var(--ork-badge-purple-bg); color: var(--ork-badge-purple-text); }
-.inv-badge-act-split    { background: var(--ork-badge-gray-bg);   color: var(--ork-badge-gray-text); }
-.inv-badge-act-verify   { background: var(--ork-badge-green-bg);  color: var(--ork-badge-green-text); }
-.inv-log-toolbar { display: flex; gap: 8px; align-items: center; margin-bottom: 10px; }
-.inv-log-toolbar .rp-select { width: auto; }
-.inv-log-toolbar .rp-label { margin: 0; }
-.inv-log-row {
-    display: block; width: 100%; padding: 9px 4px; text-align: left; font: inherit; cursor: pointer;
-    background: none; border: none; border-bottom: 1px solid var(--ork-border); color: var(--ork-text);
-}
-.inv-log-row:hover, .inv-log-row:focus { background: var(--ork-bg-secondary); outline: none; }
-.inv-log-row .inv-log-item { font-weight: 600; font-size: 0.88rem; overflow-wrap: anywhere; }
-
-/* Table toolbar: status toggle (#27) + bulk verify (#18); filter chips (#13); view banner (#27) */
-.inv-table-toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; margin-bottom: 10px; }
-.inv-status-seg button .inv-seg-count { font-weight: 400; opacity: .8; }
-.inv-status-seg button:focus-visible { outline: 2px solid var(--rp-focus); outline-offset: -2px; }
-.inv-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
-.inv-chips:empty { display: none; }
+/* Filter chips */
 .inv-chip {
-    display: inline-flex; align-items: center; gap: 6px; max-width: 100%; box-sizing: border-box;
-    padding: 3px 4px 3px 10px; border-radius: 999px; font-size: 0.8rem;
+    display: inline-flex; align-items: center; gap: 4px; max-width: 100%; box-sizing: border-box;
+    padding: 2px 3px 2px 10px; border-radius: 999px; font-size: 0.8rem;
     background: var(--ork-bg-secondary); border: 1px solid var(--ork-border); color: var(--ork-text);
 }
 .inv-chip-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.inv-chip-text b { color: var(--ork-text-muted); font-weight: 600; }
-.inv-chip button {
-    flex: 0 0 auto; width: 22px; height: 22px; border-radius: 50%; border: none; cursor: pointer;
-    background: transparent; color: var(--ork-text-muted); font-size: 1rem; line-height: 1;
-}
-.inv-chip button:hover, .inv-chip button:focus-visible { background: var(--ork-bg-tertiary); color: var(--ork-text); outline: none; }
-.inv-view-banner {
-    display: flex; gap: 8px; align-items: flex-start; margin-bottom: 10px; padding: 8px 12px;
-    font-size: 0.84rem; border-radius: 6px; color: var(--ork-text-secondary);
-    background: var(--ork-bg-secondary); border-left: 3px solid var(--ork-border-dark);
-}
+.inv-chip-text b { color: var(--rp-wr-muted); font-weight: 600; }
+.inv-chip button { flex: 0 0 auto; width: 24px; height: 24px; padding: 0; border-radius: 50%; border: 0; cursor: pointer; background: transparent; color: var(--rp-wr-muted); font-size: 1rem; line-height: 1; }
+.inv-chip button:hover { background: var(--ork-bg-tertiary); color: var(--ork-text); }
 
-/* Held By cell: click filters to the holder; a small icon links to the linked player (#13) */
-.inv-holder-btn {
-    background: none; border: none; padding: 0; font: inherit; color: var(--ork-link); cursor: pointer;
-    text-align: left; overflow-wrap: break-word;
-}
-.inv-holder-btn:hover { text-decoration: underline; }
-.inv-holder-profile { margin-left: 6px; font-size: 0.75rem; color: var(--ork-text-muted); }
-.inv-holder-profile:hover { color: var(--ork-link); }
+/* Summary tab */
+.inv-summary-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: 16px; align-items: start; }
+.inv-chart { height: 260px; }
+.inv-summary-grid tfoot td { padding: 9px 12px; font-weight: 700; color: var(--ork-text); border-top: 1px solid var(--ork-border-dark); }
 
-/* Verified sub-line under the item name (#18) */
-.inv-verified { display: block; margin-top: 3px; font-size: 0.74rem; font-weight: 400; color: var(--ork-text-muted); }
-
-/* Removed-view disposal lines (#12) */
-.inv-td-actions-wrap .rp-row-actions { flex-wrap: wrap; }
-.inv-reason-note a { color: var(--ork-link); }
-
-/* Held-by linked-player chip in the item modal (#26) */
-.inv-heldby-chip { margin-top: 6px; }
-.inv-heldby-chip[hidden] { display: none; }
-.inv-heldby-chip .inv-chip { padding-left: 9px; }
-.inv-heldby-chip .fa-user { color: var(--ork-text-muted); font-size: 0.75rem; }
-
-/* Remove modal: disposal + Treasury fields (#12) */
+/* Modals */
+#inv-item-overlay .rp-modal { max-width: 560px; }
 #inv-remove-overlay .rp-modal { max-width: 520px; }
+.rp-modal.inv-modal-wide { max-width: 720px; }
+.rp-field-row > .rp-field.inv-field-grow { flex: 2 1 0; }
+.inv-label-opt { font-weight: 400; text-transform: none; letter-spacing: 0; color: var(--rp-wr-muted); }
+.inv-modal-intro { margin: 0 0 14px; color: var(--rp-wr-muted); font-size: 0.85rem; }
+.inv-hint { font-size: 0.78rem; color: var(--rp-wr-muted); margin-top: 5px; }
+.inv-dupe { color: var(--rp-wr-warn); }
+.inv-seg, .inv-cond { flex-wrap: wrap; }
+.inv-heldby-chip { margin-top: 6px; }
 .inv-check { display: flex; gap: 8px; align-items: flex-start; font-size: 0.86rem; color: var(--ork-text); cursor: pointer; }
 .inv-check input { margin-top: 3px; }
 .inv-treasury-box { padding: 10px 12px 1px; margin-bottom: 13px; border: 1px solid var(--ork-border); border-radius: 8px; background: var(--ork-bg-secondary); }
 .inv-treasury-box .rp-field-row { margin-top: 10px; }
 
-/* Toasts (#27): bottom-right stack, non-blocking */
+/* Player / location dropdown. revised.css (home of the kn-ac-* rules) isn't loaded here. */
+.inv-ac.kn-ac-results {
+    position: fixed; z-index: 10001; margin: 0; max-height: 220px; overflow-y: auto; display: none; box-sizing: border-box;
+    background: var(--ork-card-bg); border: 1px solid var(--ork-input-border); border-radius: 6px; box-shadow: 0 6px 18px rgba(0,0,0,.28);
+}
+.inv-ac.kn-ac-open { display: block; }
+.inv-ac .kn-ac-item { padding: 9px 11px; font-size: 0.86rem; cursor: pointer; color: var(--ork-text); border-bottom: 1px solid var(--ork-border); }
+.inv-ac .kn-ac-item:last-child { border-bottom: 0; }
+.inv-ac .kn-ac-item:hover, .inv-ac .kn-ac-item.kn-ac-focused { background: var(--rp-wr-selected); }
+.inv-ac .kn-ac-item.inv-ac-empty { color: var(--rp-wr-muted); cursor: default; background: none; }
+.inv-ac-meta { color: var(--rp-wr-muted); font-size: 0.76rem; }
+
+/* Hand to… / Return popover: absolute, so it scrolls with its row */
+.inv-pop {
+    position: absolute; z-index: 9990; width: 340px; max-width: calc(100vw - 16px); box-sizing: border-box; padding: 14px 16px;
+    background: var(--ork-card-bg); color: var(--ork-text); border: 1px solid var(--ork-border); border-radius: 10px;
+    box-shadow: 0 8px 24px rgba(15, 23, 42, .22), 0 2px 6px rgba(15, 23, 42, .12);
+}
+.inv-pop-title { margin: 0 0 10px; font-size: 0.95rem; font-weight: 700; overflow-wrap: anywhere; }
+.inv-pop-foot { display: flex; gap: 8px; justify-content: flex-end; }
+.inv-pop .rp-field-err-form { text-align: left; margin: 0 0 12px; }
+
+/* History + change log */
+.inv-hist-change { font-size: 0.86rem; margin-top: 4px; overflow-wrap: anywhere; }
+.inv-hist-field { font-weight: 600; }
+.inv-hist-old { text-decoration: line-through; color: var(--rp-wr-muted); }
+.inv-badge-act-create, .inv-badge-act-verify { background: var(--ork-badge-green-bg); color: var(--ork-badge-green-text); }
+.inv-badge-act-edit, .inv-badge-act-restore { background: var(--ork-badge-blue-bg); color: var(--ork-badge-blue-text); }
+.inv-badge-act-remove   { background: var(--ork-badge-orange-bg); color: var(--ork-badge-orange-text); }
+.inv-badge-act-delete   { background: var(--ork-badge-red-bg);    color: var(--ork-badge-red-text); }
+.inv-badge-act-undelete { background: var(--ork-badge-purple-bg); color: var(--ork-badge-purple-text); }
+.inv-badge-act-split    { background: var(--ork-badge-gray-bg);   color: var(--ork-badge-gray-text); }
+.inv-log-toolbar { display: flex; gap: 8px; align-items: center; margin-bottom: 10px; }
+.inv-log-toolbar .rp-select { width: auto; }
+.inv-log-toolbar .rp-label { margin: 0; }
+.inv-log-row { display: block; width: 100%; padding: 9px 4px; text-align: left; font: inherit; cursor: pointer; background: none; border: 0; border-bottom: 1px solid var(--ork-border); color: var(--ork-text); }
+.inv-log-row:hover { background: var(--ork-bg-secondary); }
+.inv-log-row:focus-visible { outline-offset: -2px !important; }
+.inv-log-item { font-weight: 600; font-size: 0.88rem; overflow-wrap: anywhere; }
+
+/* Toasts: bottom-right stack, clear of the sticky bar */
+/* Lift toasts clear of the count bar so they never cover Finish. */
+:root:has(#inv-count-bar:not([hidden])) .inv-toasts { bottom: 80px; }
 .inv-toasts {
-    position: fixed; right: 16px; bottom: 16px; z-index: 10003;
+    position: fixed; right: 16px; bottom: calc(16px + var(--rp-sticky-bar-h)); z-index: 10003;
     display: flex; flex-direction: column; gap: 8px; align-items: flex-end;
     max-width: min(420px, calc(100vw - 32px)); pointer-events: none;
 }
 .inv-toast {
     pointer-events: auto; display: flex; gap: 10px; align-items: flex-start; box-sizing: border-box; max-width: 100%;
     padding: 10px 10px 10px 14px; border-radius: 8px; font-size: 0.86rem;
-    background: var(--ork-card-bg); color: var(--ork-text);
-    border: 1px solid var(--ork-border); border-left: 4px solid var(--rp-primary);
-    box-shadow: 0 8px 24px rgba(0,0,0,.25);
+    background: var(--ork-card-bg); color: var(--ork-text); border: 1px solid var(--ork-border-dark); box-shadow: 0 8px 24px rgba(0,0,0,.25);
 }
-.inv-toast.inv-toast-warn { border-left-color: var(--rp-warning-text); }
+.inv-toast > i { margin-top: 3px; color: var(--rp-wr-pos); }
+.inv-toast.inv-toast-warn { border-color: var(--rp-wr-warn); }
+.inv-toast.inv-toast-warn > i { color: var(--rp-wr-warn); }
 .inv-toast-msg { flex: 1 1 auto; overflow-wrap: anywhere; }
-.inv-toast-acts { display: inline; }
-.inv-toast-act { background: none; border: none; padding: 0; margin-left: 8px; font: inherit; font-weight: 700; color: var(--ork-link); cursor: pointer; }
+.inv-toast-act { background: none; border: 0; padding: 0; margin-left: 10px; font: inherit; font-weight: 700; color: var(--ork-link); cursor: pointer; }
 .inv-toast-act:hover { text-decoration: underline; }
-.inv-toast-close { flex: 0 0 auto; background: none; border: none; cursor: pointer; font-size: 1.1rem; line-height: 1; color: var(--ork-text-muted); padding: 0 2px; }
-.inv-toast-close:hover { color: var(--ork-text); }
+.inv-toast-close { flex: 0 0 auto; background: none; border: 0; cursor: pointer; font-size: 1.1rem; line-height: 1; color: var(--rp-wr-muted); padding: 0 4px; }
 
-@media (max-width: 820px) {
-    .rp-charts-row.inv-charts .rp-chart-card { flex: 1 1 100%; }
+@media (pointer: coarse) {
+    .inv-reg-bar .rp-btn, .inv-reg-bar .rp-select, .inv-seg button, .inv-cond button, .inv-tally button,
+    .inv-group-btn, .inv-toast-act, .inv-link, .inv-pop .rp-btn, .inv-check, .inv-root .rp-form-input,
+    .inv-root .rp-filter-reset, .inv-root .rp-form-check, :is(.rp-modal, .inv-pop) :is(.rp-input, .rp-select) { min-height: 44px; }
+    .inv-chip button, .inv-holder-profile, .inv-toast-close { min-width: 44px; min-height: 44px; }
+    .inv-root .rp-table-area .dataTables_wrapper .dataTables_paginate .paginate_button { min-width: 44px; min-height: 44px; box-sizing: border-box; line-height: 34px; }
+    .inv-ac .kn-ac-item { padding: 13px 12px; }
 }
-
-/* Mobile: each register row becomes a card; row actions collapse into one menu. */
 @media (max-width: 640px) {
-    #inv-table thead { display: none; }
-    #inv-table, #inv-table tbody, #inv-table tr, #inv-table td { display: block; width: 100%; box-sizing: border-box; }
-    #inv-table tbody tr {
-        border: 1px solid var(--ork-border); border-radius: 8px; margin-bottom: 10px;
-        padding: 8px 12px; background: var(--ork-card-bg);
-    }
-    #inv-table tbody td {
-        display: flex; justify-content: space-between; gap: 12px;
-        padding: 4px 0; border-bottom: none; text-align: right; overflow-wrap: anywhere;
-    }
-    #inv-table tbody td::before {
-        content: attr(data-label); flex: 0 0 auto; text-align: left;
-        font-size: 0.72rem; font-weight: 600; text-transform: uppercase; color: var(--ork-text-muted);
-    }
-    #inv-table tbody td.inv-td-name { display: block; text-align: left; font-weight: 600; font-size: 0.95rem; }
-    #inv-table tbody td.inv-td-name::before, #inv-table tbody td.inv-td-actions::before { content: none; }
-    #inv-table tbody td.inv-td-hide-m { display: none; }
-    #inv-table tbody td.inv-td-actions { justify-content: flex-end; }
-    #inv-table .inv-act-inline { display: none; }
-    /* Modal field pairs (disposal date/proceeds, Treasury category/method, item modal) stack. */
+    .inv-root { padding-left: 10px; padding-right: 10px; }
+    .inv-root .rp-table-area { padding: 0; border: 0; background: transparent; box-shadow: none; }
+    .inv-root .dataTables_wrapper { background: transparent !important; }
+    .inv-seg { display: flex; flex: 1 1 100%; flex-wrap: nowrap; }
+    .inv-seg button { flex: 1 1 0; padding: 7px 6px; }
+    .inv-reg-end { margin-left: 0; }
+    .inv-reg-bar > .inv-sort-m { display: inline-block; width: auto; flex: 1 1 140px; }
+    .inv-count-bar, .inv-reg-bar .inv-hide-m { display: none !important; }
+    /* 16px stops iOS zooming the page when a field takes focus. */
+    :is(.inv-root, .rp-modal, .inv-pop) :is(.rp-input, .rp-select, .rp-textarea, .rp-form-input) { font-size: 16px; }
     .rp-modal-overlay .rp-field-row { flex-direction: column; gap: 0; }
     .rp-modal-overlay .rp-field-row > .rp-field { flex: 0 0 auto; }
-    .inv-table-toolbar { flex-direction: column; align-items: stretch; }
-    .inv-status-seg { display: flex; }
-    .inv-status-seg button { flex: 1 1 0; padding: 7px 6px; }
+    .rp-wr .rp-table-area table.dataTable.rp-record-table.rp-cards-m tbody tr.inv-group { padding: 0; border: 0; background: transparent; margin-bottom: 4px; }
+    .rp-wr .rp-table-area table.dataTable.rp-record-table.rp-cards-m tbody tr.inv-group > td { display: block; text-align: left; padding: 4px 8px; border-radius: 6px; background: var(--ork-bg-secondary); }
+    .rp-record-table.rp-cards-m tbody tr.inv-group > td::before { content: none !important; }
+    .rp-wr .rp-table-area table.dataTable.rp-record-table.rp-cards-m tbody tr > td.inv-td-count { padding: 8px 0 4px; }
+    .rp-record-table.rp-cards-m tbody td.inv-td-count::before { content: none !important; }
+    .rp-record-table.rp-cards-m tbody tr:not(.inv-group):not([hidden]) { display: flex !important; flex-direction: column; }
+    .rp-record-table.rp-cards-m tbody td.inv-td-count { order: 9; }
+    .inv-td-count .inv-tally { display: flex; width: 100%; }
+    .inv-td-count .inv-tally button { flex: 1 1 0; min-height: 44px; }
+    #inv-sticky-count .inv-count-text { align-self: center; font-size: 0.88rem; }
+    #inv-sticky-count .rp-btn { flex: 0 0 auto; padding-left: 16px; padding-right: 16px; }
     .inv-toasts { left: 16px; right: 16px; max-width: none; align-items: stretch; }
+    /* Pinned near the top so the on-screen keyboard can't cover it. */
+    .inv-pop { position: fixed; top: 12px !important; left: 8px !important; right: 8px; width: auto; max-width: none; }
 }
+@media (prefers-reduced-motion: reduce) { .inv-group-btn i { transition: none; } }
 </style>
 
-<div class="rp-root inv-root" id="inv-app"
-     data-ajax="<?= htmlspecialchars($ajaxBase) ?>"
-     data-kingdom="<?= (int)$kingdom_id ?>">
+<div class="rp-root rp-wr inv-root" id="inv-app">
 
     <!-- ── Header ─────────────────────────────────────── -->
     <div class="rp-header">
         <div class="rp-header-left">
             <div class="rp-header-icon-title">
-                <i class="fas fa-boxes rp-header-icon"></i>
+                <i class="fas fa-boxes rp-header-icon" aria-hidden="true"></i>
                 <h1 class="rp-header-title">Inventory</h1>
             </div>
             <div class="rp-header-scope">
                 <span class="rp-scope-chip-label"><?= $ownerLabel ?> register</span>
                 <?php if ($org_name !== ''): ?>
                 <a class="rp-scope-chip" href="<?= htmlspecialchars($scopeLink) ?>">
-                    <i class="fas <?= $scopeIcon ?>"></i>
+                    <i class="fas <?= $scopeIcon ?>" aria-hidden="true"></i>
                     <?= htmlspecialchars($org_name) ?>
                 </a>
                 <?php endif; ?>
             </div>
         </div>
         <div class="rp-header-actions">
-            <button class="rp-btn-ghost" id="inv-add" type="button"><i class="fas fa-plus"></i> Add Item</button>
-            <a class="rp-btn-ghost" id="inv-export" href="<?= htmlspecialchars($ajaxBase) ?>export"><i class="fas fa-download"></i> Export CSV</a>
-            <a class="rp-btn-ghost" id="inv-export-full" href="<?= htmlspecialchars($ajaxBase) ?>export&amp;full=1"
-               data-tip="The complete register &mdash; every active and removed item, ignoring the filters. Use this for an end-of-term handoff."><i class="fas fa-file-csv"></i> Export full register</a>
-            <button class="rp-btn-ghost" id="inv-log-open" type="button"><i class="fas fa-history"></i> Change Log</button>
-            <button class="rp-btn-ghost" id="inv-countsheet" type="button"
-                    data-tip="A printable sheet of the active items matching the filters, sorted by location, with blank columns for a physical count."><i class="fas fa-clipboard-list"></i> Count Sheet</button>
-            <span class="rp-header-sep" aria-hidden="true"></span>
-            <a class="rp-btn-ghost" href="<?= htmlspecialchars($siblingLink) ?>"><i class="fas fa-coins"></i> Go to Treasury <i class="fas fa-arrow-right rp-btn-arrow"></i></a>
+            <a class="rp-btn-ghost" href="<?= htmlspecialchars($siblingLink) ?>"><i class="fas fa-coins" aria-hidden="true"></i> Go to Treasury <i class="fas fa-arrow-right rp-btn-arrow" aria-hidden="true"></i></a>
         </div>
     </div>
 
-    <!-- ── Context strip ──────────────────────────────── -->
-    <div class="rp-context">
-        <i class="fas fa-info-circle rp-context-icon"></i>
-        <span>The <?= $ownerLabelLower ?>&rsquo;s durable goods &mdash; loaner gear, regalia, pavilions, event equipment &mdash; with what each is worth,
-              what condition it&rsquo;s in, and who is holding it. Removing an item keeps it on the books under
-              <strong>Removed</strong> with a reason, so nothing silently disappears between officer terms.</span>
+    <!-- ── Status strip ───────────────────────────────── -->
+    <div class="rp-status-strip">
+        <div class="rp-status-figures">
+            <div class="rp-status-fig"><span class="rp-status-label">Units</span><span class="rp-status-value" id="inv-s-units-total">&mdash;</span></div>
+            <div class="rp-status-fig"><span class="rp-status-label">Line items</span><span class="rp-status-value" id="inv-s-lines">&mdash;</span></div>
+            <button type="button" class="rp-status-chip" id="inv-chip-repair" aria-pressed="false">
+                <span class="rp-status-label">Needs repair</span><span class="rp-status-value" id="inv-s-repair">&mdash;</span></button>
+            <button type="button" class="rp-status-chip" id="inv-chip-stale" aria-pressed="false">
+                <span class="rp-status-label">Not verified in 12 months</span><span class="rp-status-value" id="inv-s-stale">&mdash;</span></button>
+            <div class="rp-status-fig"><span class="rp-status-label">Total value</span><span class="rp-status-value" id="inv-s-value">&mdash;</span></div>
+        </div>
+        <p class="rp-status-note" id="inv-s-note">Active items</p>
     </div>
 
-    <!-- ── Stats row ─────────────────────────────────── -->
-    <div class="rp-stats-row">
-        <div class="rp-stat-card">
-            <div class="rp-stat-icon"><i class="fas fa-coins"></i></div>
-            <div class="rp-stat-number" id="inv-total-value"><?= $fmt($summary['TotalValue']) ?></div>
-            <div class="rp-stat-label">Total Value</div>
+    <!-- ── Tabs ───────────────────────────────────────── -->
+    <div class="rp-tabs" id="inv-tabs">
+        <div class="rp-tablist" role="tablist" aria-label="Inventory views">
+            <button type="button" class="rp-tab" role="tab" id="inv-tab-register" aria-controls="inv-panel-register" aria-selected="true">Register</button>
+            <button type="button" class="rp-tab" role="tab" id="inv-tab-out" aria-controls="inv-panel-out" aria-selected="false">Out with people <span class="rp-tab-count" id="inv-out-count"></span></button>
+            <button type="button" class="rp-tab" role="tab" id="inv-tab-summary" aria-controls="inv-panel-summary" aria-selected="false">Summary</button>
         </div>
-        <div class="rp-stat-card">
-            <div class="rp-stat-icon"><i class="fas fa-cubes"></i></div>
-            <div class="rp-stat-number" id="inv-total-units"><?= (int)$summary['TotalUnits'] ?></div>
-            <div class="rp-stat-label">Total Units</div>
-        </div>
-        <div class="rp-stat-card">
-            <div class="rp-stat-icon"><i class="fas fa-list-ul"></i></div>
-            <div class="rp-stat-number" id="inv-line-items"><?= (int)$summary['LineItems'] ?></div>
-            <div class="rp-stat-label">Line Items</div>
-        </div>
-        <div class="rp-stat-card" id="inv-repair-card">
-            <div class="rp-stat-icon"><i class="fas fa-tools"></i></div>
-            <div class="rp-stat-number" id="inv-needs-repair"><?= (int)$summary['NeedsRepair'] ?></div>
-            <div class="rp-stat-label">Needs Repair</div>
+        <div class="rp-tabs-aside rp-hide-with-sticky">
+            <button type="button" class="rp-btn" data-inv-more aria-haspopup="menu" aria-expanded="false">More <i class="fas fa-chevron-down" aria-hidden="true"></i></button>
+            <button type="button" class="rp-btn rp-btn-primary" id="inv-add" data-inv-add><i class="fas fa-plus" aria-hidden="true"></i> Add item</button>
         </div>
     </div>
 
-    <!-- ── Charts ────────────────────────────────────── -->
-    <div class="rp-charts-row rp-charts-visible inv-charts">
-        <div class="rp-chart-card">
-            <div class="rp-chart-card-title">Value by Category</div>
-            <div id="inv-chart-category" style="height:240px"></div>
+    <!-- ── Toolbar: one set of filters for every tab, the export, the count sheet and counting ── -->
+    <div class="rp-toolbar">
+        <div class="rp-toolbar-search">
+            <i class="fas fa-search rp-toolbar-search-icon" aria-hidden="true"></i>
+            <input type="search" class="rp-input" id="inv-f-q" placeholder="Name, location, holder, notes&hellip;" aria-label="Search inventory" autocomplete="off">
         </div>
-        <div class="rp-chart-card">
-            <div class="rp-chart-card-title">Units by Condition</div>
-            <div id="inv-chart-condition" style="height:240px"></div>
-        </div>
+        <button type="button" class="rp-btn rp-filter-toggle" id="inv-filter-btn" data-rp-filter-toggle aria-controls="inv-filters" aria-expanded="false">
+            <i class="fas fa-sliders-h" aria-hidden="true"></i> Filters <span class="rp-filter-count" aria-hidden="true" hidden></span><span class="rp-filter-count-sr rp-sr-only"></span>
+            <i class="fas fa-chevron-down rp-filter-chevron" aria-hidden="true"></i>
+        </button>
+        <div class="rp-toolbar-chips" id="inv-chips"></div>
     </div>
-
-    <!-- ── Body: sidebar + main ───────────────────────── -->
-    <div class="rp-body">
-
-        <!-- Sidebar -->
-        <div class="rp-sidebar">
-
-            <div class="rp-filter-card">
-                <div class="rp-filter-card-header">
-                    <i class="fas fa-sliders-h"></i> Filters
-                </div>
-                <div class="rp-filter-card-body">
-                    <div class="rp-param-form">
-                        <div class="rp-form-group">
-                            <label for="inv-f-q">Search</label>
-                            <input type="text" id="inv-f-q" class="rp-form-input" placeholder="Name, location, holder, notes&hellip;" autocomplete="off">
-                        </div>
-                        <div class="rp-form-group">
-                            <label for="inv-f-cat">Category</label>
-                            <select id="inv-f-cat" class="rp-form-input">
-                                <option value="">All categories</option>
-                                <?php foreach ($categories as $k => $lbl): ?>
-                                <option value="<?= htmlspecialchars($k) ?>"><?= htmlspecialchars($lbl) ?></option>
-                                <?php endforeach; ?>
-                            </select>
-                        </div>
-                        <div class="rp-form-group">
-                            <label for="inv-f-cond">Condition</label>
-                            <select id="inv-f-cond" class="rp-form-input">
-                                <option value="">Any condition</option>
-                                <?php foreach ($condLabels as $k => $lbl): ?>
-                                <option value="<?= htmlspecialchars($k) ?>"><?= htmlspecialchars($lbl) ?></option>
-                                <?php endforeach; ?>
-                            </select>
-                        </div>
-                        <div class="rp-form-group">
-                            <label for="inv-f-loc">Location</label>
-                            <select id="inv-f-loc" class="rp-form-input">
-                                <option value="">Any location</option>
-                            </select>
-                        </div>
-                        <div class="rp-form-group">
-                            <label class="rp-form-check" for="inv-f-stale">
-                                <input type="checkbox" id="inv-f-stale"> Not verified in 12 months
-                            </label>
-                        </div>
-                        <button type="button" class="rp-filter-reset" id="inv-f-reset">Clear filters</button>
-                    </div>
-                </div>
+    <div class="rp-filter-panel" id="inv-filters" hidden>
+        <div class="rp-filter-panel-grid">
+            <div class="rp-form-group">
+                <label for="inv-f-cat">Category</label>
+                <select id="inv-f-cat" class="rp-form-input">
+                    <option value="">All categories</option>
+                    <?php foreach ($categories as $k => $lbl): ?>
+                    <option value="<?= htmlspecialchars($k) ?>"><?= htmlspecialchars($lbl) ?></option>
+                    <?php endforeach; ?>
+                </select>
             </div>
-
-            <div class="rp-filter-card">
-                <div class="rp-filter-card-header">
-                    <i class="fas fa-book-open"></i> About This Tool
-                </div>
-                <div class="rp-filter-card-body">
-                    <div class="rp-col-guide-item">
-                        <span class="rp-col-guide-name">Total Value</span>
-                        <span class="rp-col-guide-desc">Quantity &times; unit value across every active line item. Removed items are excluded.</span>
-                    </div>
-                    <div class="rp-col-guide-item">
-                        <span class="rp-col-guide-name">Held By</span>
-                        <span class="rp-col-guide-desc">Who physically has the item. Link a player so the gear can be tracked down when they step back.</span>
-                    </div>
-                    <div class="rp-col-guide-item">
-                        <span class="rp-col-guide-name">Mark Removed <span class="rp-col-guide-desc">vs.</span> Delete Record</span>
-                        <span class="rp-col-guide-desc"><strong>Mark Removed</strong> is about the item: the <?= $ownerLabelLower ?> had it and no longer does
-                            (sold, lost, donated, worn out). It keeps the history &mdash; pick <strong>Removed</strong> in the Active / Removed / Deleted toggle above the table to see it, or restore it.
-                            <strong>Delete Record</strong> is about the row: it was a typo or a duplicate added in the last 7 days and should never have existed.
-                            It leaves the register but stays in the Change Log, and can be undeleted from <strong>Deleted</strong> in that same toggle.</span>
-                    </div>
-                    <div class="rp-col-guide-item">
-                        <span class="rp-col-guide-name">Export CSV</span>
-                        <span class="rp-col-guide-desc">Exports the current view with the filters above applied. <strong>Export full register</strong> exports every active and removed item &mdash; use that for a handoff at the end of a term.</span>
-                    </div>
-                </div>
+            <div class="rp-form-group">
+                <label for="inv-f-cond">Condition</label>
+                <select id="inv-f-cond" class="rp-form-input">
+                    <option value="">Any condition</option>
+                    <?php foreach ($condLabels as $k => $lbl): ?>
+                    <option value="<?= htmlspecialchars($k) ?>"><?= htmlspecialchars($lbl) ?></option>
+                    <?php endforeach; ?>
+                </select>
             </div>
-
-        </div><!-- /rp-sidebar -->
-
-        <!-- Main column -->
-        <div class="rp-table-area">
-            <div class="inv-table-toolbar">
-                <div class="rp-seg inv-status-seg" id="inv-status-seg" role="group" aria-label="Item status">
-                    <button type="button" data-status="active" class="rp-seg-on" aria-pressed="true">Active <span class="inv-seg-count" data-count="Active"></span></button>
-                    <button type="button" data-status="removed" aria-pressed="false">Removed <span class="inv-seg-count" data-count="Removed"></span></button>
-                    <button type="button" data-status="deleted" aria-pressed="false">Deleted <span class="inv-seg-count" data-count="Deleted"></span></button>
-                </div>
-                <button type="button" class="rp-btn" id="inv-verify-all"
-                        data-tip="Record that every item matching the current filters was physically checked today."><i class="fas fa-clipboard-check"></i> Mark all shown as verified</button>
+            <div class="rp-form-group">
+                <label for="inv-f-loc">Location</label>
+                <select id="inv-f-loc" class="rp-form-input"><option value="">Any location</option></select>
             </div>
-            <div class="inv-chips" id="inv-chips"></div>
-            <div class="inv-view-banner" id="inv-view-banner" style="display:none"><i class="fas fa-info-circle"></i><span id="inv-view-banner-text"></span></div>
-            <table class="inv-table" id="inv-table">
-                <thead>
-                    <tr>
-                        <th data-sort="name">Name</th>
-                        <th data-sort="category">Category</th>
-                        <th class="inv-num" data-sort="quantity">Qty</th>
-                        <th data-sort="condition">Condition</th>
-                        <th class="inv-num" data-sort="unit_value">Unit Value</th>
-                        <th class="inv-num" data-sort="total_value">Total Value</th>
-                        <th data-sort="location">Location</th>
-                        <th>Held By</th>
-                        <th class="inv-actions">Actions</th>
-                    </tr>
-                </thead>
-                <tbody id="inv-table-body"><!-- rendered by JS --></tbody>
-            </table>
-            <div class="inv-empty" id="inv-empty" style="display:none">No items yet &mdash; add your first item.</div>
-            <div class="rp-pager" id="inv-pager"></div>
+            <div class="rp-form-group">
+                <label class="rp-form-check" for="inv-f-stale"><input type="checkbox" id="inv-f-stale"> Not verified in 12 months</label>
+            </div>
         </div>
+        <div class="rp-filter-panel-foot"><button type="button" class="rp-filter-reset" data-inv-clear>Clear search and filters</button></div>
+    </div>
 
-    </div><!-- /rp-body -->
+    <!-- ── Load failure (replaces the lists; never shown as "no items") ── -->
+    <div class="inv-error" id="inv-error" role="alert" hidden>
+        <p id="inv-error-text"></p>
+        <button type="button" class="rp-btn" id="inv-retry"><i class="fas fa-redo" aria-hidden="true"></i> Try again</button>
+    </div>
+
+    <!-- ── Register ───────────────────────────────────── -->
+    <section class="rp-tabpanel" id="inv-panel-register">
+        <div class="inv-data">
+            <div class="inv-reg-bar">
+                <div class="rp-seg inv-seg" id="inv-status-seg" role="group" aria-label="Item status">
+                    <button type="button" data-status="active" class="rp-seg-on" aria-pressed="true">Active <span class="inv-seg-count" data-n="Active"></span></button>
+                    <button type="button" data-status="removed" aria-pressed="false">Removed <span class="inv-seg-count" data-n="Removed"></span></button>
+                    <button type="button" data-status="deleted" aria-pressed="false">Deleted <span class="inv-seg-count" data-n="Deleted"></span></button>
+                </div>
+                <button type="button" class="rp-btn" id="inv-group" aria-pressed="false"><i class="fas fa-map-marker-alt" aria-hidden="true"></i> Group by location</button>
+                <button type="button" class="inv-link" id="inv-group-all" hidden>Collapse all</button>
+                <select class="rp-select inv-sort-m" id="inv-sort-m" aria-label="Sort by">
+                    <option value="1:asc">Name</option>
+                    <option value="4:asc">Location</option>
+                    <option value="5:asc">Held by</option>
+                    <option value="3:desc">Worst condition first</option>
+                    <option value="6:asc">Longest since verified</option>
+                    <option value="2:desc">Most units first</option>
+                </select>
+                <button type="button" class="rp-btn inv-reg-end inv-hide-m" id="inv-count-start" data-inv-count><i class="fas fa-clipboard-check" aria-hidden="true"></i> Start a count</button>
+            </div>
+            <div class="inv-banner" id="inv-banner" hidden></div>
+            <div class="rp-table-area" id="inv-register-area">
+                <table class="rp-record-table rp-cards-m" id="inv-register" style="width:100%">
+                    <thead><tr><th>Count</th><th>Name</th><th>Qty</th><th>Condition</th><th>Location</th><th>Held by</th><th>Last verified</th><th><span class="rp-sr-only">Actions</span></th></tr></thead>
+                    <tbody></tbody>
+                </table>
+            </div>
+            <div class="inv-empty" id="inv-empty" hidden></div>
+            <div class="inv-count-bar" id="inv-count-bar" hidden>
+                <span class="inv-count-text" role="status"></span>
+                <button type="button" class="rp-btn" data-count-stop>Stop counting</button>
+                <button type="button" class="rp-btn rp-btn-primary" data-count-finish>Finish</button>
+            </div>
+        </div>
+    </section>
+
+    <!-- ── Out with people ────────────────────────────── -->
+    <section class="rp-tabpanel" id="inv-panel-out" hidden>
+        <div class="inv-data">
+            <div class="rp-table-area" id="inv-out-area">
+                <table class="rp-record-table rp-cards-m" id="inv-out" style="width:100%">
+                    <thead><tr><th>Held by</th><th>Item</th><th>Qty</th><th>Condition</th><th>Usual location</th><th>Last verified</th><th><span class="rp-sr-only">Actions</span></th></tr></thead>
+                    <tbody></tbody>
+                </table>
+            </div>
+            <div class="inv-empty" id="inv-out-empty" hidden></div>
+        </div>
+    </section>
+
+    <!-- ── Summary (rendered on first show) ───────────── -->
+    <section class="rp-tabpanel" id="inv-panel-summary" hidden>
+        <div class="inv-error" id="inv-summary-error" role="alert" hidden>
+            <p id="inv-summary-error-text"></p>
+            <button type="button" class="rp-btn" id="inv-summary-retry"><i class="fas fa-redo" aria-hidden="true"></i> Try again</button>
+        </div>
+        <div class="inv-summary-grid" id="inv-summary-body">
+            <div class="rp-table-area">
+                <h2 class="rp-wr-section-title">Value by category</h2>
+                <table class="rp-record-table" id="inv-cat-table" style="width:100%">
+                    <thead><tr><th>Category</th><th>Units</th><th>Value</th><th>Share</th></tr></thead>
+                    <tbody></tbody>
+                    <tfoot><tr><td>Total</td><td class="rp-num" id="inv-cat-units"></td><td class="rp-num" id="inv-cat-value"></td><td></td></tr></tfoot>
+                </table>
+                <div class="inv-empty" id="inv-cat-empty" hidden>No active items to summarise.</div>
+            </div>
+            <div class="rp-table-area">
+                <h2 class="rp-wr-section-title">Units by condition</h2>
+                <div class="inv-chart" id="inv-chart-condition"></div>
+            </div>
+        </div>
+    </section>
 </div>
 
-<!-- Add / Edit item modal (built/populated by JS) -->
+<!-- Phone action bars: the normal one, and the count in progress -->
+<div class="rp-sticky-bar" id="inv-sticky">
+    <button type="button" class="rp-btn" data-inv-more aria-haspopup="menu" aria-expanded="false">More</button>
+    <button type="button" class="rp-btn" data-inv-count>Count</button>
+    <button type="button" class="rp-btn rp-btn-primary" data-inv-add><i class="fas fa-plus" aria-hidden="true"></i> Add item</button>
+</div>
+<div class="rp-sticky-bar" id="inv-sticky-count" hidden>
+    <span class="inv-count-text" style="flex:1 1 auto"></span>
+    <button type="button" class="rp-btn" data-count-stop>Stop</button>
+    <button type="button" class="rp-btn rp-btn-primary" data-count-finish>Finish</button>
+</div>
+
+<!-- Hand to… / Return popover -->
+<div class="inv-pop" id="inv-pop" role="dialog" aria-labelledby="inv-pop-title" hidden>
+    <form id="inv-pop-form" autocomplete="off" novalidate>
+        <p class="inv-pop-title" id="inv-pop-title"></p>
+        <div class="rp-field" id="inv-p-person-field">
+            <label class="rp-label" for="inv-p-person">Who is taking it?</label>
+            <input class="rp-input" type="text" id="inv-p-person" maxlength="255" placeholder="Search players, or type a name&hellip;">
+            <input type="hidden" id="inv-p-person-id" value="0">
+            <div class="inv-ac kn-ac-results" id="inv-p-person-results"></div>
+            <div class="inv-hint" id="inv-p-linked" role="status" hidden></div>
+            <div class="rp-field-err" data-err="person">Say who is taking it.</div>
+        </div>
+        <div class="rp-field" id="inv-p-units-field">
+            <label class="rp-label" for="inv-p-units">Units</label>
+            <input class="rp-input" type="number" inputmode="numeric" min="1" step="1" id="inv-p-units">
+            <div class="inv-hint" id="inv-p-units-hint"></div>
+            <div class="rp-field-err" data-err="units"></div>
+        </div>
+        <div class="rp-field" id="inv-p-loc-field">
+            <label class="rp-label" for="inv-p-loc">Put back at</label>
+            <input class="rp-input" type="text" id="inv-p-loc" maxlength="255" placeholder="Where is it now?">
+            <div class="inv-ac kn-ac-results" id="inv-p-loc-results"></div>
+            <div class="inv-hint inv-dupe" id="inv-p-loc-dupe" role="status" hidden></div>
+        </div>
+        <div class="rp-field-err rp-field-err-form" data-err="_form" role="alert"></div>
+        <div class="inv-pop-foot">
+            <button type="button" class="rp-btn" id="inv-pop-cancel">Cancel</button>
+            <button type="submit" class="rp-btn rp-btn-primary" id="inv-pop-save"></button>
+        </div>
+    </form>
+</div>
+
+<!-- Add / Edit item -->
 <div class="rp-modal-overlay" id="inv-item-overlay" aria-hidden="true">
     <div class="rp-modal" role="dialog" aria-modal="true" aria-labelledby="inv-item-title">
         <div class="rp-modal-head">
-            <h2 id="inv-item-title">Add Item</h2>
-            <button class="rp-modal-close" type="button" data-inv-close aria-label="Close">&times;</button>
+            <h2 id="inv-item-title">Add item</h2>
+            <button class="rp-modal-close" type="button" data-rp-modal-close aria-label="Close">&times;</button>
         </div>
-        <form id="inv-item-form" autocomplete="off">
+        <form id="inv-item-form" autocomplete="off" novalidate>
             <div class="rp-modal-body">
                 <div class="rp-field-row">
                     <div class="rp-field inv-field-grow">
@@ -488,79 +483,86 @@ $org_name        = (string)($org_name ?? '');
                     </div>
                     <div class="rp-field">
                         <label class="rp-label" for="inv-i-quantity">Quantity</label>
-                        <input class="rp-input" type="number" min="1" step="1" id="inv-i-quantity" name="quantity" value="1">
+                        <input class="rp-input" type="number" inputmode="numeric" min="1" step="1" id="inv-i-quantity" name="quantity" value="1">
                         <div class="rp-field-err" data-err="quantity">Quantity must be at least 1.</div>
                     </div>
                 </div>
-                <div class="rp-field" id="inv-i-change-note-field" style="display:none">
+                <div class="rp-field" id="inv-i-change-note-field" hidden>
                     <label class="rp-label" for="inv-i-change-note">Why did the quantity go down?</label>
                     <textarea class="rp-textarea" id="inv-i-change-note" name="change_note" maxlength="500" placeholder="e.g. miscounted at the last inventory"></textarea>
-                    <div class="inv-hint">To record lost, sold, or donated units, use <strong>Remove from Inventory</strong> instead.</div>
+                    <div class="inv-hint">To record lost, sold, or donated units, use <strong>Remove from inventory</strong> instead.</div>
                     <div class="rp-field-err" data-err="change_note">Add a note explaining why the quantity went down.</div>
                 </div>
                 <div class="rp-field">
                     <label class="rp-label" for="inv-i-category">Category</label>
-                    <select class="rp-select" id="inv-i-category" name="category"></select>
+                    <select class="rp-select" id="inv-i-category" name="category">
+                        <option value="">Select&hellip;</option>
+                        <?php foreach ($categories as $k => $lbl): ?>
+                        <option value="<?= htmlspecialchars($k) ?>"><?= htmlspecialchars($lbl) ?></option>
+                        <?php endforeach; ?>
+                    </select>
                     <div class="rp-field-err" data-err="category">Choose a category.</div>
                 </div>
                 <div class="rp-field">
-                    <label class="rp-label">Condition</label>
-                    <div class="rp-seg" id="inv-i-cond-seg"></div>
+                    <span class="rp-label" id="inv-i-cond-label">Condition</span>
+                    <div class="rp-seg inv-cond" id="inv-i-cond-seg" role="group" aria-labelledby="inv-i-cond-label">
+                        <?php foreach ($condLabels as $k => $lbl): ?>
+                        <button type="button" data-cond="<?= htmlspecialchars($k) ?>" aria-pressed="false"><?= htmlspecialchars($lbl) ?></button>
+                        <?php endforeach; ?>
+                    </div>
                     <input type="hidden" name="condition" id="inv-i-condition" value="good">
                 </div>
                 <div class="rp-field-row">
                     <div class="rp-field">
-                        <label class="rp-label" for="inv-i-unit-value">Unit Value</label>
-                        <input class="rp-input" type="number" step="0.01" min="0" id="inv-i-unit-value" name="unit_value" placeholder="0.00">
+                        <label class="rp-label" for="inv-i-unit-value">Unit value</label>
+                        <input class="rp-input" type="number" inputmode="decimal" step="0.01" min="0" id="inv-i-unit-value" name="unit_value" placeholder="0.00">
+                        <div class="rp-field-err" data-err="unit_value">Enter an amount of 0 or more.</div>
                     </div>
                     <div class="rp-field">
-                        <label class="rp-label" for="inv-i-acquired">Acquired Date</label>
+                        <label class="rp-label" for="inv-i-acquired">Acquired date</label>
                         <input class="rp-input" type="text" id="inv-i-acquired" name="acquired_date" placeholder="Select date">
                     </div>
                 </div>
                 <div class="rp-field">
                     <label class="rp-label" for="inv-i-location">Location</label>
                     <input class="rp-input" type="text" id="inv-i-location" name="location" maxlength="255" placeholder="e.g. Kingdom shed">
+                    <div class="inv-ac kn-ac-results" id="inv-i-location-results"></div>
+                    <div class="inv-hint inv-dupe" id="inv-i-location-dupe" role="status" hidden></div>
                 </div>
-                <div class="rp-field" id="inv-i-heldby-field">
-                    <label class="rp-label" for="inv-i-heldby">Held By</label>
-                    <input class="rp-input" type="text" id="inv-i-heldby" name="held_by" maxlength="255" placeholder="Holder name, or search players&hellip;" autocomplete="off">
+                <div class="rp-field">
+                    <label class="rp-label" for="inv-i-heldby">Held by</label>
+                    <input class="rp-input" type="text" id="inv-i-heldby" name="held_by" maxlength="255" placeholder="Search players, or type a name&hellip;">
                     <input type="hidden" id="inv-i-heldby-player-id" name="held_by_player_id" value="0">
+                    <div class="inv-ac kn-ac-results" id="inv-i-heldby-results"></div>
                     <div class="inv-heldby-chip" id="inv-i-heldby-chip" hidden>
                         <span class="inv-chip"><i class="fas fa-user" aria-hidden="true"></i><span class="inv-chip-text" id="inv-i-heldby-chip-label"></span><button type="button" id="inv-i-heldby-unlink" aria-label="Unlink player" data-tip="Unlink this player (keeps the name as free text)">&times;</button></span>
                     </div>
-                    <div class="kn-ac-results" id="inv-i-heldby-results"></div>
                 </div>
                 <div class="rp-field">
                     <label class="rp-label" for="inv-i-notes">Notes</label>
                     <textarea class="rp-textarea" id="inv-i-notes" name="notes" maxlength="500" placeholder="Anything else worth recording?"></textarea>
                 </div>
-                <div class="rp-field-err rp-field-err-form" data-err="_form"></div>
+                <div class="rp-field-err rp-field-err-form" data-err="_form" role="alert"></div>
             </div>
             <div class="rp-modal-foot">
-                <button class="rp-btn" type="button" data-inv-close>Cancel</button>
-                <button class="rp-btn rp-btn-primary" type="submit" id="inv-i-save">Save Item</button>
+                <button class="rp-btn" type="button" data-rp-modal-close>Cancel</button>
+                <button class="rp-btn rp-btn-primary" type="submit" id="inv-i-save">Add item</button>
             </div>
         </form>
     </div>
 </div>
 
-<!-- Remove-from-inventory modal (reason + optional note) -->
+<!-- Remove from inventory -->
 <div class="rp-modal-overlay" id="inv-remove-overlay" aria-hidden="true">
     <div class="rp-modal rp-confirm-box" role="dialog" aria-modal="true" aria-labelledby="inv-remove-title">
         <div class="rp-modal-head">
-            <h2 id="inv-remove-title">Mark Removed from Inventory</h2>
-            <button class="rp-modal-close" type="button" data-inv-remove-close aria-label="Close">&times;</button>
+            <h2 id="inv-remove-title">Remove from inventory</h2>
+            <button class="rp-modal-close" type="button" data-rp-modal-close aria-label="Close">&times;</button>
         </div>
-        <form id="inv-remove-form" autocomplete="off">
+        <form id="inv-remove-form" autocomplete="off" novalidate>
             <div class="rp-modal-body">
-                <input type="hidden" name="id" id="inv-r-id" value="">
-                <p class="inv-modal-intro">
-                    For an item the org genuinely no longer has. It moves to the <strong>Removed</strong>
-                    list with the reason below, drops out of the active totals, and can be restored later
-                    &mdash; the record and its history (see <strong>History</strong> and the <strong>Change Log</strong>) are kept either way.
-                    If the row was simply entered by mistake in the last 7 days, cancel and use <strong>Delete Record</strong> instead.
-                </p>
+                <p class="inv-modal-intro">For something the <?= $ownerLabelLower ?> no longer has. It moves to <strong>Removed</strong> and can be restored.
+                    Entered by mistake? Use <strong>Delete record</strong> instead.</p>
                 <div class="rp-field">
                     <label class="rp-label" for="inv-r-reason">Reason</label>
                     <select class="rp-select" id="inv-r-reason" name="removal_reason">
@@ -573,9 +575,9 @@ $org_name        = (string)($org_name ?? '');
                 </div>
                 <div class="rp-field" id="inv-r-units-field">
                     <label class="rp-label" for="inv-r-units">Units to remove</label>
-                    <input class="rp-input" type="number" min="1" step="1" id="inv-r-units" name="units" value="1">
+                    <input class="rp-input" type="number" inputmode="numeric" min="1" step="1" id="inv-r-units" name="units" value="1">
                     <div class="inv-hint" id="inv-r-units-hint"></div>
-                    <div class="rp-field-err" data-err="units">Enter a number of units within the quantity.</div>
+                    <div class="rp-field-err" data-err="units"></div>
                 </div>
                 <div class="rp-field-row">
                     <div class="rp-field">
@@ -584,9 +586,9 @@ $org_name        = (string)($org_name ?? '');
                         <div class="rp-field-err" data-err="disposal_date">Choose a date that isn&rsquo;t in the future.</div>
                     </div>
                     <div class="rp-field">
-                        <label class="rp-label" for="inv-r-value">Proceeds / value received <span class="inv-label-opt" id="inv-r-value-opt">(optional)</span></label>
-                        <input class="rp-input" type="number" step="0.01" min="0" id="inv-r-value" name="disposal_value" placeholder="0.00">
-                        <div class="rp-field-err" data-err="disposal_value">Enter the sale proceeds.</div>
+                        <label class="rp-label" for="inv-r-value">Proceeds <span class="inv-label-opt" id="inv-r-value-opt">(optional)</span></label>
+                        <input class="rp-input" type="number" inputmode="decimal" step="0.01" min="0" id="inv-r-value" name="disposal_value" placeholder="0.00">
+                        <div class="rp-field-err" data-err="disposal_value"></div>
                     </div>
                 </div>
                 <div class="inv-hint" id="inv-r-book" style="margin:-6px 0 13px"></div>
@@ -594,11 +596,11 @@ $org_name        = (string)($org_name ?? '');
                     <label class="rp-label" for="inv-r-to">Disposed to <span class="inv-label-opt">(optional)</span></label>
                     <input class="rp-input" type="text" id="inv-r-to" name="disposed_to" maxlength="255" placeholder="Buyer, recipient, or receiving org">
                 </div>
-                <div class="inv-treasury-box" id="inv-r-treasury" style="display:none">
+                <div class="inv-treasury-box" id="inv-r-treasury" hidden>
                     <label class="inv-check" for="inv-r-rec">
                         <input type="checkbox" id="inv-r-rec" name="record_treasury" value="1"> Also record this sale as income in Treasury
                     </label>
-                    <div class="rp-field-row" id="inv-r-treasury-fields" style="display:none">
+                    <div class="rp-field-row" id="inv-r-treasury-fields" hidden>
                         <div class="rp-field">
                             <label class="rp-label" for="inv-r-tcat">Treasury category</label>
                             <select class="rp-select" id="inv-r-tcat" name="treasury_category">
@@ -623,67 +625,64 @@ $org_name        = (string)($org_name ?? '');
                     <label class="rp-label" for="inv-r-note">Note <span class="inv-label-opt">(optional)</span></label>
                     <textarea class="rp-textarea" id="inv-r-note" name="removal_note" maxlength="500" placeholder="e.g. damaged at June war, disposed of on-site"></textarea>
                 </div>
-                <div class="rp-field-err rp-field-err-form" data-err="_form"></div>
+                <div class="rp-field-err rp-field-err-form" data-err="_form" role="alert"></div>
             </div>
             <div class="rp-modal-foot">
-                <button class="rp-btn" type="button" data-inv-remove-close>Cancel</button>
-                <button class="rp-btn rp-btn-danger" type="submit" id="inv-r-save">Mark Removed</button>
+                <button class="rp-btn" type="button" data-rp-modal-close>Cancel</button>
+                <button class="rp-btn rp-btn-danger" type="submit" id="inv-r-save">Remove from inventory</button>
             </div>
         </form>
     </div>
 </div>
 
-<!-- Split modal: move N units to a new line item -->
+<!-- Split: move N units to a new line item -->
 <div class="rp-modal-overlay" id="inv-split-overlay" aria-hidden="true">
     <div class="rp-modal rp-confirm-box" role="dialog" aria-modal="true" aria-labelledby="inv-split-title">
         <div class="rp-modal-head">
-            <h2 id="inv-split-title">Split Item</h2>
-            <button class="rp-modal-close" type="button" data-inv-split-close aria-label="Close">&times;</button>
+            <h2 id="inv-split-title">Split item</h2>
+            <button class="rp-modal-close" type="button" data-rp-modal-close aria-label="Close">&times;</button>
         </div>
-        <form id="inv-split-form" autocomplete="off">
+        <form id="inv-split-form" autocomplete="off" novalidate>
             <div class="rp-modal-body">
                 <p class="inv-modal-intro" id="inv-s-intro"></p>
                 <div class="rp-field">
-                    <label class="rp-label" for="inv-s-units">Move units to a new line item</label>
-                    <input class="rp-input" type="number" min="1" step="1" id="inv-s-units" name="units" value="1">
+                    <label class="rp-label" for="inv-s-units">Units to move to a new line</label>
+                    <input class="rp-input" type="number" inputmode="numeric" min="1" step="1" id="inv-s-units" name="units" value="1">
                     <div class="inv-hint" id="inv-s-hint"></div>
-                    <div class="rp-field-err" data-err="units">Enter a number of units within the range.</div>
+                    <div class="rp-field-err" data-err="units"></div>
                 </div>
-                <div class="rp-field-err rp-field-err-form" data-err="_form"></div>
+                <div class="rp-field-err rp-field-err-form" data-err="_form" role="alert"></div>
             </div>
             <div class="rp-modal-foot">
-                <button class="rp-btn" type="button" data-inv-split-close>Cancel</button>
+                <button class="rp-btn" type="button" data-rp-modal-close>Cancel</button>
                 <button class="rp-btn rp-btn-primary" type="submit" id="inv-s-save">Split</button>
             </div>
         </form>
     </div>
 </div>
 
-<!-- Delete-record modal (mis-entry correction; required note) -->
+<!-- Delete record (mis-entry correction; required note) -->
 <div class="rp-modal-overlay" id="inv-delete-overlay" aria-hidden="true">
     <div class="rp-modal rp-confirm-box" role="dialog" aria-modal="true" aria-labelledby="inv-delete-title">
         <div class="rp-modal-head">
             <h2 id="inv-delete-title">Delete this record?</h2>
-            <button class="rp-modal-close" type="button" data-inv-delete-close aria-label="Close">&times;</button>
+            <button class="rp-modal-close" type="button" data-rp-modal-close aria-label="Close">&times;</button>
         </div>
-        <form id="inv-delete-form" autocomplete="off">
+        <form id="inv-delete-form" autocomplete="off" novalidate>
             <div class="rp-modal-body">
-                <p class="inv-modal-intro">
-                    Delete is only for a row <strong>added by mistake in the last 7 days</strong> &mdash; a typo or a duplicate.
-                    It drops out of the register but stays in the <strong>Change Log</strong> with your note, and can be
-                    undeleted from <strong>Deleted</strong> in the Active / Removed / Deleted toggle above the table. If the org actually owned this item, cancel and use
-                    <strong>Mark Removed</strong> instead.
-                </p>
+                <p class="inv-modal-intro">Only for a row <strong>added by mistake in the last 7 days</strong>, such as a typo or a duplicate.
+                    It leaves the register, stays in the change log with your note, and can be undeleted.
+                    If the <?= $ownerLabelLower ?> really owned this, use <strong>Remove from inventory</strong> instead.</p>
                 <div class="rp-field">
                     <label class="rp-label" for="inv-d-note">Why is this a mis-entry?</label>
                     <textarea class="rp-textarea" id="inv-d-note" name="delete_note" maxlength="500" placeholder="e.g. duplicate of the row added the same day"></textarea>
                     <div class="rp-field-err" data-err="delete_note">A note is required.</div>
                 </div>
-                <div class="rp-field-err rp-field-err-form" data-err="_form"></div>
+                <div class="rp-field-err rp-field-err-form" data-err="_form" role="alert"></div>
             </div>
             <div class="rp-modal-foot">
-                <button class="rp-btn" type="button" data-inv-delete-close>Cancel</button>
-                <button class="rp-btn rp-btn-danger" type="submit" id="inv-d-save">Delete Record</button>
+                <button class="rp-btn" type="button" data-rp-modal-close>Cancel</button>
+                <button class="rp-btn rp-btn-danger" type="submit" id="inv-d-save">Delete record</button>
             </div>
         </form>
     </div>
@@ -693,8 +692,8 @@ $org_name        = (string)($org_name ?? '');
 <div class="rp-modal-overlay" id="inv-log-overlay" aria-hidden="true">
     <div class="rp-modal inv-modal-wide" role="dialog" aria-modal="true" aria-labelledby="inv-log-title">
         <div class="rp-modal-head">
-            <h2 id="inv-log-title">Change Log</h2>
-            <button class="rp-modal-close" type="button" data-inv-log-close aria-label="Close">&times;</button>
+            <h2 id="inv-log-title">Change log</h2>
+            <button class="rp-modal-close" type="button" data-rp-modal-close aria-label="Close">&times;</button>
         </div>
         <div class="rp-modal-body">
             <div class="inv-log-toolbar">
@@ -717,43 +716,48 @@ $org_name        = (string)($org_name ?? '');
     </div>
 </div>
 
-<!-- Per-item history (stacks above the change log) -->
-<div class="rp-modal-overlay" id="inv-history-overlay" aria-hidden="true">
-    <div class="rp-modal inv-modal-wide" role="dialog" aria-modal="true" aria-labelledby="inv-history-title">
-        <div class="rp-modal-head">
-            <h2 id="inv-history-title">History</h2>
-            <button class="rp-modal-close" type="button" data-inv-history-close aria-label="Close">&times;</button>
-        </div>
-        <div class="rp-modal-body" id="inv-history-body"></div>
-    </div>
-</div>
+<!-- About (opened in the drawer from More) -->
+<template id="inv-about">
+    <p>The <?= $ownerLabelLower ?>&rsquo;s durable goods: loaner gear, regalia, pavilions, event equipment. What there is, what condition it&rsquo;s in, where it lives, and who has it.</p>
+    <h3 class="rp-wr-section-title">Remove or delete?</h3>
+    <p><strong>Remove from inventory</strong> is about the item: the <?= $ownerLabelLower ?> had it and no longer does (sold, lost, donated, worn out).
+        It keeps its history. Find it under <strong>Removed</strong>, above the register, and restore it from there.</p>
+    <p><strong>Delete record</strong> is about the row: a typo or a duplicate added in the last 7 days that should never have existed.
+        It leaves the register, stays in the change log, and can be undeleted from <strong>Deleted</strong>.</p>
+    <h3 class="rp-wr-section-title">Handing gear out</h3>
+    <p><strong>Hand to&hellip;</strong> records who has an item; <strong>Return</strong> clears it. Handing over part of a line puts those units on their own line, and they stay separate after they come back.</p>
+    <h3 class="rp-wr-section-title">Counting</h3>
+    <p>A count marks each line Here or Missing. Finishing stamps the lines marked Here as verified today. Lines marked Missing are listed for you, not changed.</p>
+    <h3 class="rp-wr-section-title">Exports and totals</h3>
+    <p><strong>Export this view</strong> uses the current search and filters. <strong>Export full register</strong> is every active and removed item; use it for an end-of-term handoff.
+        Total value is quantity times unit value over active items.</p>
+</template>
 
-<!-- Non-blocking toasts (undo / confirmations) -->
 <div class="inv-toasts" id="inv-toasts" aria-live="polite" aria-atomic="false"></div>
 
 <script>
 window.InvConfig = {
-    ajax:            '<?= $ajaxBase ?>',
-    uir:             '<?= UIR ?>',
-    ownerType:       '<?= $owner_type === 'park' ? 'park' : 'kingdom' ?>',
+    ajax:            <?= json_encode($ajaxBase, $jsonFlags) ?>,
+    uir:             <?= json_encode(UIR, $jsonFlags) ?>,
+    ownerType:       '<?= $isPark ? 'park' : 'kingdom' ?>',
     ownerId:         <?= (int)$owner_id ?>,
     kingdomId:       <?= (int)($kingdom_id ?? 0) ?>,
-    categories:      <?= json_encode($categories) ?>,
-    removalReasons:  <?= json_encode($removal_reasons) ?>,
-    treasuryIncome:  <?= json_encode($treasury_income_categories) ?>,
-    treasuryMethods: <?= json_encode($treasury_methods) ?>,
-    orgName:         <?= json_encode($org_name) ?>,
-    conditionLabels: <?= json_encode($condLabels) ?>,
-    summary:         <?= json_encode($summary) ?>,
-    initialItems:    <?= json_encode($items) ?>
+    maxRows:         <?= max(1, (int)($register_rows ?? 5000)) ?>,
+    categories:      <?= json_encode($categories, $jsonFlags) ?>,
+    removalReasons:  <?= json_encode($removal_reasons, $jsonFlags) ?>,
+    orgName:         <?= json_encode($org_name, $jsonFlags) ?>,
+    conditionLabels: <?= json_encode($condLabels, $jsonFlags) ?>,
+    summary:         <?= json_encode($summary, $jsonFlags) ?>,
+    initialItems:    <?= json_encode($items, $jsonFlags) ?>
 };
 </script>
 
 <script>
 /* =====================================================
-   Inventory — item render, add/edit modal, held-by playersearch.
-   Exposes window.InvApp so later sections (remove/restore/delete, charts)
-   can trigger refreshes via InvApp (loadSummary fires 'inv:summarychanged').
+   Inventory page. The server-driven filters in `state` are the one source of
+   truth: the register, "Out with people", the summary, the export, the count
+   sheet and counting all read filterParams(). DataTables only sorts, groups
+   and pages the set the server returned; it never filters.
    ===================================================== */
 (function () {
     'use strict';
@@ -761,54 +765,60 @@ window.InvConfig = {
     var app = document.getElementById('inv-app');
     if (!app) { return; }
     var cfg = window.InvConfig || {};
+    var $ = window.jQuery;
+    var byId = function (id) { return document.getElementById(id); };
+    var each = function (list, fn) { Array.prototype.forEach.call(list, fn); };
+    var esc = RpFmt.escape, money = RpFmt.money, fmtDate = RpFmt.date;
 
-    var body  = document.getElementById('inv-table-body');
-    var table = document.getElementById('inv-table');
-    var empty = document.getElementById('inv-empty');
-    var pager = document.getElementById('inv-pager');
-    var state = { page: 1, per: 25, q: '', category: '', condition: '', status: 'active', sort: 'name', dir: 'asc',
-        location: '', held_by_player_id: 0, held_by: '', holderLabel: '', stale: false, total: 0 };
+    var state = { q: '', category: '', condition: '', location: '', held_by_player_id: 0, held_by: '', holderLabel: '',
+        stale: false, status: 'active', grouped: false };
+    var register = { rows: [], total: 0 };   // rows for the chosen status
+    var active   = { rows: [], total: 0 };   // active rows (same filters): Out with people, strip, counting
+    var rowsById = {};
+    var locations = [];
     var treasuryUrl = cfg.uir + 'Treasury/' + cfg.ownerType + '/' + cfg.ownerId;
+    var orgWord = cfg.ownerType === 'park' ? 'park' : 'kingdom';
 
-    /* The register filters (everything but status/sort/paging) — shared by items, summary,
-       export, the count sheet and bulk verify so they always agree. */
-    function filterParams() {
-        var f = { q: state.q, category: state.category, condition: state.condition, location: state.location };
-        if (state.held_by_player_id > 0) { f.held_by_player_id = state.held_by_player_id; }
-        else if (state.held_by) { f.held_by = state.held_by; }
-        if (state.stale) { f.stale = 1; }
-        return f;
-    }
-
-    /* ---- helpers ---- */
-    var money = function (n) { return '$' + (Number(n) || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };
-    function escapeHtml(s) {
-        return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
-            return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
-        });
-    }
+    /* ---- small helpers ---- */
     function condLabel(c) { return (cfg.conditionLabels && cfg.conditionLabels[c]) || c || ''; }
     function catLabel(c) { return (cfg.categories && cfg.categories[c]) || c || ''; }
-    // "2026-06-07 12:34:56" -> "Jun 7, 2026" (date-only, parsed as local so no TZ drift).
-    function fmtDate(s) {
-        if (!s) { return ''; }
-        var m = String(s).match(/^(\d{4})-(\d{2})-(\d{2})/);
-        if (!m) { return String(s); }
-        var d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
-        return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+    function reasonLabel(k) { return (cfg.removalReasons && cfg.removalReasons[k]) || k || ''; }
+    function plural(n, one, many) { return n.toLocaleString('en-US') + ' ' + (n === 1 ? one : (many || one + 's')); }
+    function quoted(name) { return '\u201c' + (name || 'Item') + '\u201d'; }
+    function units(r) { return Number(r.Quantity) || 0; }
+    function sum(rows, fn) { return rows.reduce(function (t, r) { return t + fn(r); }, 0); }
+    function todayYmd() {
+        var d = new Date();
+        return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2);
     }
-    // "2026-06-07 13:04:00" -> "Jun 7, 2026, 1:04 PM" (local, no TZ drift).
-    function fmtDateTime(s) {
-        var m = String(s || '').match(/^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})/);
-        if (!m) { return fmtDate(s); }
-        var d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), Number(m[4]), Number(m[5]));
-        return d.toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' });
+    /* Case-, accent- and edge-space-insensitive key: how the database compares these columns. */
+    function normKey(s) {
+        return String(s == null ? '' : s).trim().normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
     }
-    /* Modal focus: remember the opener, return focus to it on close. */
-    function rememberOpener(ov) { ov._invOpener = document.activeElement; }
-    function returnFocus(ov) {
-        var el = ov._invOpener; ov._invOpener = null;
-        if (el && el.focus && document.body.contains(el)) { el.focus(); }
+    var collator = new Intl.Collator('en', { numeric: true, sensitivity: 'base' });
+    /* Natural order ("Tent 2" before "Tent 10"); blanks last whichever way the column is sorted. */
+    function natCmp(a, b, dir) {
+        a = String(a || '').trim(); b = String(b || '').trim();
+        if (!a || !b) { return a ? -1 : (b ? 1 : 0); }
+        var ka = normKey(a), kb = normKey(b);
+        return dir * (collator.compare(a, b) || (ka < kb ? -1 : (ka > kb ? 1 : 0)));
+    }
+
+    /* ---- server calls ---- */
+    // The lib puts the readable reason in detail and a generic label in error.
+    function errText(j, fallback) {
+        if (j && typeof j.detail === 'string' && j.detail) { return j.detail; }
+        return (j && j.error) || fallback;
+    }
+    function getJson(path) {
+        // cfg.ajax already ends in '?Route=...'; append params with '&' (a 2nd '?' breaks routing).
+        return fetch(cfg.ajax + path, { credentials: 'same-origin' }).then(function (r) {
+            return r.json().catch(function () { throw new Error('The server sent an answer this page couldn\u2019t read.'); });
+        }, function () { throw new Error('Couldn\u2019t reach the server. Check your connection.'); }).then(function (j) {
+            if (j.status === 5) { throw new Error('You\u2019re no longer logged in, or no longer have access. Reload the page to log in again.'); }
+            if (j.status !== 0 || !j.detail) { throw new Error(errText(j, 'The server couldn\u2019t load this.')); }
+            return j.detail;
+        });
     }
     function postForm(action, data) {
         var fd = new URLSearchParams();
@@ -819,1851 +829,1452 @@ window.InvConfig = {
             body: fd.toString()
         }).then(function (r) { return r.json(); });
     }
+    var NET_MSG = 'No answer from the server. The change may or may not have been saved; check the register before trying again.';
 
-    /* ---- toasts: non-blocking, stacked bottom-right, auto-dismiss (paused on hover/focus) ----
-       opts: { actions: [{label, fn}], link: {label, href}, warn: bool, sticky: bool } */
-    var toastRegion = document.getElementById('inv-toasts');
+    /* ---- toasts: non-blocking, auto-dismiss (paused on hover/focus) ----
+       opts: { actions: [{label, fn}], link: {label, href}, warn, sticky } */
+    var toastRegion = byId('inv-toasts');
     function toast(msg, opts) {
         opts = opts || {};
-        if (!toastRegion) { return; }
         var t = document.createElement('div');
         t.className = 'inv-toast' + (opts.warn ? ' inv-toast-warn' : '');
         t.setAttribute('role', opts.warn ? 'alert' : 'status');
-        var m = document.createElement('div');
-        m.className = 'inv-toast-msg';
-        m.appendChild(document.createTextNode(msg));
-        var acts = document.createElement('span');
-        acts.className = 'inv-toast-acts';
-        var timer = null;
+        t.innerHTML = '<i class="fas ' + (opts.warn ? 'fa-exclamation-triangle' : 'fa-check') + '" aria-hidden="true"></i><div class="inv-toast-msg"></div>' +
+            '<button type="button" class="inv-toast-close" aria-label="Dismiss">&times;</button>';
+        var m = t.querySelector('.inv-toast-msg'), timer = null;
+        m.textContent = msg;
         function dismiss() { clearTimeout(timer); if (t.parentNode) { t.parentNode.removeChild(t); } }
         (opts.actions || []).forEach(function (a) {
             var b = document.createElement('button');
             b.type = 'button'; b.className = 'inv-toast-act'; b.textContent = a.label;
             b.addEventListener('click', function () { dismiss(); a.fn(); });
-            acts.appendChild(document.createTextNode(' \u00b7'));
-            acts.appendChild(b);
+            m.appendChild(b);
         });
         if (opts.link) {
             var l = document.createElement('a');
             l.className = 'inv-toast-act'; l.href = opts.link.href; l.textContent = opts.link.label;
-            acts.appendChild(document.createTextNode(' \u00b7'));
-            acts.appendChild(l);
+            m.appendChild(l);
         }
-        m.appendChild(acts);
-        var x = document.createElement('button');
-        x.type = 'button'; x.className = 'inv-toast-close'; x.setAttribute('aria-label', 'Dismiss'); x.innerHTML = '&times;';
-        x.addEventListener('click', dismiss);
-        t.appendChild(m); t.appendChild(x);
+        t.querySelector('.inv-toast-close').addEventListener('click', dismiss);
+        function arm() { clearTimeout(timer); if (!opts.sticky) { timer = setTimeout(dismiss, 8000); } }
+        function hold() { clearTimeout(timer); }
+        t.addEventListener('mouseenter', hold); t.addEventListener('mouseleave', arm);
+        t.addEventListener('focusin', hold);    t.addEventListener('focusout', arm);
         toastRegion.appendChild(t);
-        function arm() { if (!opts.sticky) { clearTimeout(timer); timer = setTimeout(dismiss, 8000); } }
-        t.addEventListener('mouseenter', function () { clearTimeout(timer); });
-        t.addEventListener('mouseleave', arm);
-        t.addEventListener('focusin', function () { clearTimeout(timer); });
-        t.addEventListener('focusout', arm);
         arm();
     }
-    function quoted(name) { return '\u201c' + (name || 'Item') + '\u201d'; }
-    /* Undo helper: POST, refresh the list + summary, surface failures as a toast.
-       onOk(detail) runs after a successful undo (e.g. to warn about a Treasury entry). */
+    /* Undo: POST, refresh, and say so if it didn't work. */
     function undoPost(action, data, failMsg, onOk) {
         postForm(action, data).then(function (j) {
             refreshAll();
-            if (j.status !== 0) { toast(j.error || failMsg, { warn: true }); }
-            else if (typeof onOk === 'function') { onOk(j.detail || {}); }
-        }).catch(function () { toast(failMsg, { warn: true }); });
+            if (j.status !== 0) { toast(failMsg + ' ' + errText(j, ''), { warn: true, sticky: true }); }
+            else if (onOk) { onOk(j.detail || {}); }
+        }).catch(function () { refreshAll(); toast(NET_MSG, { warn: true, sticky: true }); });
     }
 
-    /* ---- in-product confirm (tnConfirm if Tournament helper is loaded; else local fallback) ---- */
-    function invConfirm(opts) {
-        if (typeof window.tnConfirm === 'function') { window.tnConfirm(opts); return; }
-        var ov = document.createElement('div');
-        ov.className = 'rp-modal-overlay rp-open';
-        ov.innerHTML =
-            '<div class="rp-modal rp-confirm-box" role="dialog" aria-modal="true">' +
-            '<div class="rp-modal-head"><h2></h2>' +
-            '<button class="rp-modal-close" type="button" data-c="x" aria-label="Close">&times;</button></div>' +
-            '<div class="rp-modal-body"></div>' +
-            '<div class="rp-modal-foot">' +
-            '<button class="rp-btn" type="button" data-c="cancel"></button>' +
-            '<button class="rp-btn" type="button" data-c="ok"></button></div></div>';
-        ov.querySelector('h2').textContent = opts.title || 'Confirm';
-        ov.querySelector('.rp-modal-body').textContent = opts.body || '';
-        var okBtn = ov.querySelector('[data-c="ok"]');
-        var cancelBtn = ov.querySelector('[data-c="cancel"]');
-        okBtn.textContent = opts.confirmLabel || 'Confirm';
-        cancelBtn.textContent = opts.cancelLabel || 'Cancel';
-        okBtn.className = 'rp-btn ' + (opts.danger ? 'rp-btn-danger' : 'rp-btn-primary');
-        function close() { if (ov.parentNode) { ov.parentNode.removeChild(ov); } }
-        ov.addEventListener('click', function (e) {
-            var c = e.target.getAttribute && e.target.getAttribute('data-c');
-            if (e.target === ov || c === 'x' || c === 'cancel') { close(); }
-            else if (c === 'ok') { close(); if (typeof opts.onConfirm === 'function') { opts.onConfirm(); } }
-        });
-        document.body.appendChild(ov);
-        okBtn.focus();
+    /* =====================================================
+       Filters
+       ===================================================== */
+    function filterParams() {
+        var f = { q: state.q, category: state.category, condition: state.condition, location: state.location };
+        if (state.held_by_player_id > 0) { f.held_by_player_id = state.held_by_player_id; }
+        else if (state.held_by) { f.held_by = state.held_by; }
+        if (state.stale) { f.stale = 1; }
+        return f;
     }
+    function filterChips() {
+        var c = [];
+        if (state.category) { c.push(['category', 'Category', catLabel(state.category)]); }
+        if (state.condition) { c.push(['condition', 'Condition', condLabel(state.condition)]); }
+        if (state.location) { c.push(['location', 'Location', state.location]); }
+        if (state.held_by_player_id > 0 || state.held_by) { c.push(['holder', 'Held by', state.holderLabel || state.held_by]); }
+        if (state.stale) { c.push(['stale', 'Verified', 'not in 12 months']); }
+        return c;
+    }
+    function filtersActive() { return !!state.q || filterChips().length > 0; }
 
-    /* ---- item rendering ---- */
-    /* The holder name filters the register to that holder; a linked player also gets a
-       small profile-link icon beside it. */
-    function heldByCell(r) {
-        var name = escapeHtml(r.HeldBy || '');
-        if (!name) { return ''; }
-        var pid = Number(r.HeldByPlayerId) || 0;
-        var html = '<button type="button" class="inv-holder-btn" data-holder-filter="' + r.Id + '" data-tip="Show only items held by ' + name + '">' + name + '</button>';
-        if (pid > 0) {
-            html += '<a class="inv-holder-profile" href="' + cfg.uir + 'Playernew/index/' + pid + '" aria-label="Open ' + name +
-                '\u2019s player profile" data-tip="Open player profile"><i class="fas fa-external-link-alt"></i></a>';
-        }
-        return html;
-    }
-    function conditionCell(r) {
-        if (r.Condition === 'needs_repair') {
-            return '<span class="rp-badge inv-badge-repair">Needs Repair</span>';
-        }
-        return escapeHtml(condLabel(r.Condition));
-    }
-    /* Two different destructive verbs, so the labels have to carry the difference:
-       "Mark Removed" acts on the OBJECT (the org no longer has it — it stays on the
-       books under the Removed view and can be restored); "Delete Record" acts on the
-       ROW (it was never real — a typo or a duplicate — so it leaves the register, but stays
-       in the Change Log and can be undeleted from the Deleted status). */
-    var TIP_EDIT    = 'Correct this item\u2019s details \u2014 name, quantity, condition, value, location, or who is holding it.';
-    var TIP_REMOVE  = 'The org no longer has this item \u2014 sold, lost, donated, or worn out. It stays on the books under Removed, with a reason, and can be restored.';
-    var TIP_RESTORE = 'Put this item back into active inventory.';
-    var TIP_DELETE  = 'Take this row out of the register \u2014 only for a row added by mistake in the last 7 days. It stays in the Change Log and can be undeleted. To log an item the org disposed of, use Mark Removed instead.';
-    var TIP_SPLIT   = 'Move some of these units to their own line item \u2014 e.g. to record a different holder, location, or condition for part of the stock.';
-    var TIP_HISTORY = 'Every change made to this item \u2014 who, when, and what changed.';
-    var TIP_UNDELETE = 'Bring this record back into the register.';
-    var TIP_VERIFY  = 'Record that this item was physically checked today.';
-
-    /* Delete is only offered for rows created in the last 7 days (the server enforces the
-       same window by the row's 'create' audit; an unparseable date fails open). */
-    function deletable(r) {
-        var m = String(r.CreatedAt || '').match(/^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2}):(\d{2})/);
-        if (!m) { return true; }
-        var created = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), Number(m[4]), Number(m[5]), Number(m[6]));
-        return (Date.now() - created.getTime()) <= 7 * 86400000;
-    }
-
-    /* The row's actions as data, so the inline buttons (desktop) and the
-       Actions menu (mobile) are built from one list and share one handler. */
-    function rowActions(r) {
-        var id = r.Id;
-        if (state.status === 'removed') {
-            return [
-                { attr: 'data-restore', id: id, icon: 'fa-undo', label: 'Restore', tip: TIP_RESTORE, cls: 'rp-row-btn-primary', inline: true },
-                { attr: 'data-history', id: id, icon: 'fa-history', label: 'History', tip: TIP_HISTORY }
-            ];
-        }
-        if (state.status === 'deleted') {
-            return [
-                { attr: 'data-history', id: id, icon: 'fa-history', label: 'History', tip: TIP_HISTORY },
-                { attr: 'data-undelete', id: id, icon: 'fa-trash-restore', label: 'Undelete', tip: TIP_UNDELETE, cls: 'rp-row-btn-primary', inline: true }
-            ];
-        }
-        var list = [{ attr: 'data-edit', id: id, icon: 'fa-pen', label: 'Edit', tip: TIP_EDIT, inline: true }];
-        if ((Number(r.Quantity) || 0) >= 2) {
-            list.push({ attr: 'data-split', id: id, icon: 'fa-code-branch', label: 'Split', tip: TIP_SPLIT });
-        }
-        list.push({ attr: 'data-remove', id: id, icon: 'fa-box-open', label: 'Mark Removed', tip: TIP_REMOVE });
-        list.push({ attr: 'data-verify', id: id, icon: 'fa-clipboard-check', label: 'Mark verified', tip: TIP_VERIFY });
-        list.push({ attr: 'data-history', id: id, icon: 'fa-history', label: 'History', tip: TIP_HISTORY });
-        if (deletable(r)) {
-            list.push({ attr: 'data-del', id: id, icon: 'fa-trash-alt', label: 'Delete Record', tip: TIP_DELETE, cls: 'rp-row-btn-danger', danger: true });
-        }
-        return list;
-    }
-    function actionCell(r) {
-        var html = '<div class="rp-row-actions">' + rowActions(r).filter(function (a) { return a.inline; }).map(function (a) {
-            return '<button class="rp-row-btn inv-act-inline' + (a.cls ? ' ' + a.cls : '') + '" type="button" ' + a.attr + '="' + a.id +
-                '" data-tip="' + escapeHtml(a.tip) + '"><i class="fas ' + a.icon + '"></i> ' + escapeHtml(a.label) + '</button>';
+    /* Everything that mirrors `state`: selects, chips, badge, strip chips, status toggle. */
+    function syncFilterUi() {
+        var chips = filterChips();
+        byId('inv-f-cat').value = state.category;
+        byId('inv-f-cond').value = state.condition;
+        byId('inv-f-loc').value = state.location;
+        byId('inv-f-stale').checked = state.stale;
+        RpFilters.setCount('inv-filter-btn', chips.length);
+        byId('inv-chips').innerHTML = chips.map(function (c) {
+            return '<span class="inv-chip"><span class="inv-chip-text"><b>' + esc(c[1]) + ':</b> ' + esc(c[2]) +
+                '</span><button type="button" data-chip-clear="' + c[0] + '" aria-label="Remove ' + esc(c[1]) + ' filter">&times;</button></span>';
         }).join('');
-        return html + '<button class="rp-row-btn inv-act-toggle" type="button" data-actmenu="' + r.Id +
-            '" aria-haspopup="menu" aria-expanded="false"><i class="fas fa-ellipsis-h"></i> Actions</button></div>';
-    }
-
-    var rowsById = {};
-    function filtersActive() {
-        return !!(state.q || state.category || state.condition || state.location ||
-            state.held_by_player_id > 0 || state.held_by || state.stale);
-    }
-    function renderEmpty() {
-        empty.classList.remove('inv-empty-first');
-        if (filtersActive()) {
-            empty.innerHTML = 'No items match these filters. <button type="button" class="rp-filter-reset" data-inv-clear>Clear filters</button>';
-        } else if (state.status === 'removed') {
-            empty.textContent = 'No removed items.';
-        } else if (state.status === 'deleted') {
-            empty.textContent = 'No deleted items.';
-        } else {
-            empty.classList.add('inv-empty-first');
-            empty.innerHTML = '<p>Nothing on the register yet. Start with the gear the ' + escapeHtml(cfg.ownerType) +
-                ' owns &mdash; loaner weapons, regalia, pavilions.</p>' +
-                '<button type="button" class="rp-btn rp-btn-primary" data-inv-first-add><i class="fas fa-plus"></i> Add your first item</button>';
-        }
-    }
-
-    function renderRows(d) {
-        d = d || {};
-        body.innerHTML = '';
-        rowsById = {};
-        var rows = d.Rows || [];
-        state.total = Number(d.Total) || 0;
-        syncVerifyAll();
-        var removed = state.status === 'removed';
-        var deleted = state.status === 'deleted';
-        if (!rows.length) {
-            // Empty state replaces the table entirely.
-            table.style.display = 'none';
-            empty.style.display = '';
-            renderEmpty();
-            pager.innerHTML = '';
-            return;
-        }
-        table.style.display = '';
-        empty.style.display = 'none';
-        rows.forEach(function (r) {
-            rowsById[r.Id] = r;
-            var tr = document.createElement('tr');
-            var nameCell = escapeHtml(r.Name || '');
-            if (deleted && r.DeletedAt) {
-                nameCell += '<span class="inv-reason-note">Deleted ' + escapeHtml(fmtDate(r.DeletedAt)) + '</span>';
-            }
-            if (removed && (r.RemovalReason || r.RemovedAt)) {
-                if (r.RemovalReason) {
-                    var rlabel = (cfg.removalReasons && cfg.removalReasons[r.RemovalReason]) || r.RemovalReason;
-                    nameCell += ' <span class="rp-badge inv-badge-reason">' + escapeHtml(rlabel) + '</span>';
-                }
-                var outDate = r.DisposalDate || r.RemovedAt;
-                if (outDate) { nameCell += '<span class="inv-reason-note">Removed ' + escapeHtml(fmtDate(outDate)) + '</span>'; }
-                var proceeds = Number(r.DisposalValue) || 0;
-                var book = (r.BookValue != null && r.BookValue !== '') ? Number(r.BookValue) : Number(r.TotalValue);
-                if (proceeds > 0 || r.RemovalReason === 'sold') {
-                    nameCell += '<span class="inv-reason-note">Proceeds ' + money(proceeds) + ' vs. book value ' + money(book) + '</span>';
-                }
-                if (r.DisposedTo) { nameCell += '<span class="inv-reason-note">To ' + escapeHtml(r.DisposedTo) + '</span>'; }
-                if (Number(r.TreasuryEntryId) > 0) {
-                    nameCell += '<span class="inv-reason-note"><a href="' + escapeHtml(treasuryUrl) + '">Treasury entry #' +
-                        (Number(r.TreasuryEntryId) || 0) + '</a></span>';
-                }
-                if (r.RemovalNote) { nameCell += '<span class="inv-reason-note">' + escapeHtml(r.RemovalNote) + '</span>'; }
-            }
-            if (!removed && !deleted) {
-                nameCell += '<span class="inv-verified">' + (r.LastVerifiedAt
-                    ? 'Verified ' + escapeHtml(fmtDate(r.LastVerifiedAt)) + (r.LastVerifiedByName ? ' by ' + escapeHtml(r.LastVerifiedByName) : '')
-                    : 'Never verified') + '</span>';
-            }
-            tr.innerHTML =
-                '<td class="inv-td-name">' + nameCell + '</td>' +
-                '<td data-label="Category">' + escapeHtml(catLabel(r.Category)) + '</td>' +
-                '<td class="inv-num" data-label="Qty">' + (Number(r.Quantity) || 0) + '</td>' +
-                '<td data-label="Condition">' + conditionCell(r) + '</td>' +
-                '<td class="inv-num inv-td-hide-m" data-label="Unit Value">' + money(r.UnitValue) + '</td>' +
-                '<td class="inv-num" data-label="Total Value">' + money(r.TotalValue) + '</td>' +
-                '<td class="inv-td-hide-m" data-label="Location">' + escapeHtml(r.Location || '') + '</td>' +
-                '<td data-label="Held By">' + heldByCell(r) + '</td>' +
-                // Removed rows carry disposal detail lines, so let Restore/Actions stack to keep the table in bounds.
-                (removed ? '<td class="inv-td-actions inv-td-actions-wrap">' : '<td class="inv-td-actions" style="white-space:nowrap;">') +
-                actionCell(r) + '</td>';
-            body.appendChild(tr);
-        });
-        renderPager(d);
-        updateSortIndicators();
-    }
-
-    function renderPager(d) {
-        pager.innerHTML = '';
-        var total = d.Total || 0, per = d.Per || state.per, page = d.Page || state.page;
-        var pages = Math.max(1, Math.ceil(total / per));
-        if (total === 0) { return; }
-        var prev = document.createElement('button');
-        prev.type = 'button'; prev.textContent = 'Prev'; prev.disabled = page <= 1;
-        prev.addEventListener('click', function () { if (state.page > 1) { state.page--; loadItems(); } });
-        var info = document.createElement('span');
-        info.textContent = 'Page ' + page + ' of ' + pages + ' · ' + total + ' item' + (total === 1 ? '' : 's');
-        var next = document.createElement('button');
-        next.type = 'button'; next.textContent = 'Next'; next.disabled = page >= pages;
-        next.addEventListener('click', function () { if (state.page < pages) { state.page++; loadItems(); } });
-        pager.appendChild(prev); pager.appendChild(info); pager.appendChild(next);
-    }
-
-    function updateSortIndicators() {
-        Array.prototype.forEach.call(table.querySelectorAll('thead th[data-sort]'), function (th) {
-            var ind = th.querySelector('.inv-sort-ind');
-            if (ind) { ind.parentNode.removeChild(ind); }
-            if (th.getAttribute('data-sort') === state.sort) {
-                var span = document.createElement('span');
-                span.className = 'inv-sort-ind';
-                span.textContent = state.dir === 'asc' ? ' ▲' : ' ▼';
-                th.appendChild(span);
-            }
+        byId('inv-chip-repair').setAttribute('aria-pressed', state.condition === 'needs_repair' ? 'true' : 'false');
+        byId('inv-chip-stale').setAttribute('aria-pressed', state.stale ? 'true' : 'false');
+        byId('inv-s-note').textContent = filtersActive() ? 'Active items matching your filters' : 'Active items';
+        each(byId('inv-status-seg').querySelectorAll('button'), function (b) {
+            var on = b.getAttribute('data-status') === state.status;
+            b.classList.toggle('rp-seg-on', on);
+            b.setAttribute('aria-pressed', on ? 'true' : 'false');
         });
     }
-
-    function itemsQuery(extra) {
-        var q = new URLSearchParams(filterParams());
-        q.set('page', state.page); q.set('per', state.per); q.set('status', state.status);
-        q.set('sort', state.sort); q.set('dir', state.dir);
-        if (extra) { Object.keys(extra).forEach(function (k) { q.set(k, extra[k]); }); }
-        return q.toString();
+    function applyFilters() { syncFilterUi(); loadItems(true); loadSummary(); }
+    function clearFilter(k) {
+        if (k === 'holder') { state.held_by_player_id = 0; state.held_by = ''; state.holderLabel = ''; }
+        else if (k === 'stale') { state.stale = false; }
+        else { state[k] = ''; }
     }
-
-    function loadItems() {
-        // cfg.ajax already ends in '?Route=...'; append params with '&' (a 2nd '?' breaks routing).
-        return fetch(cfg.ajax + 'items&' + itemsQuery(), { credentials: 'same-origin' })
-            .then(function (r) { return r.json(); })
-            .then(function (j) {
-                if (j.status !== 0 || !j.detail) { return j; }
-                var d = j.detail;
-                var total = Number(d.Total) || 0, per = Number(d.Per) || state.per;
-                // Past the last page (e.g. the last row on it was removed): jump to the real last page.
-                var lastPage = Math.max(1, Math.ceil(total / per));
-                if (!(d.Rows || []).length && total > 0 && state.page > lastPage) {
-                    state.page = lastPage;
-                    return loadItems();
-                }
-                if (d.Page) { state.page = Number(d.Page) || 1; }   // the server clamps; stay in sync
-                renderRows(d);
-                return j;
-            })
-            .catch(function (e) { console.log('[Inventory] loadItems failed', e); });
-    }
-
-    /* Refresh the four summary cards (Total Value / Units / Line Items / Needs Repair). */
-    function loadSummary() {
-        return fetch(cfg.ajax + 'summary&' + new URLSearchParams(filterParams()).toString(),
-                { credentials: 'same-origin' })
-            .then(function (r) { return r.json(); })
-            .then(function (j) {
-                if (j.status !== 0 || !j.detail) { return j; }
-                var s = j.detail;
-                var setTxt = function (id, val) { var el = document.getElementById(id); if (el) { el.textContent = val; } };
-                setTxt('inv-total-value', money(s.TotalValue));
-                setTxt('inv-total-units', Number(s.TotalUnits) || 0);
-                setTxt('inv-line-items', Number(s.LineItems) || 0);
-                setTxt('inv-needs-repair', Number(s.NeedsRepair) || 0);
-                cfg.summary = s;
-                renderCounts(s.Counts);
-                // Charts re-render from cfg.summary, so they always match the stat cards' filters.
-                app.dispatchEvent(new CustomEvent('inv:summarychanged'));
-                return j;
-            })
-            .catch(function (e) { console.log('[Inventory] loadSummary failed', e); });
-    }
-
-    /* Reload everything affected by a CRUD operation; loadSummary fires inv:summarychanged for the charts. */
-    function refreshAll() {
-        return Promise.all([loadItems(), loadSummary()]);
-    }
-
-    /* ---- status toggle (Active | Removed | Deleted) + view banner + bulk-verify visibility ---- */
-    var statusSeg  = document.getElementById('inv-status-seg');
-    var viewBanner = document.getElementById('inv-view-banner');
-    var verifyAllBtn = document.getElementById('inv-verify-all');
-    function renderCounts(c) {
-        if (!statusSeg || !c) { return; }
-        Array.prototype.forEach.call(statusSeg.querySelectorAll('[data-count]'), function (el) {
-            var k = el.getAttribute('data-count');
-            el.textContent = (c[k] != null) ? '(' + (Number(c[k]) || 0) + ')' : '';
-        });
-    }
-    function syncVerifyAll() {
-        if (!verifyAllBtn) { return; }
-        verifyAllBtn.style.display = state.status === 'active' ? '' : 'none';
-        verifyAllBtn.disabled = !(state.total > 0);
-    }
-    function syncStatusView() {
-        if (statusSeg) {
-            Array.prototype.forEach.call(statusSeg.querySelectorAll('button[data-status]'), function (b) {
-                var on = b.getAttribute('data-status') === state.status;
-                b.classList.toggle('rp-seg-on', on);
-                b.setAttribute('aria-pressed', on ? 'true' : 'false');
-            });
-        }
-        if (viewBanner) {
-            var txt = state.status === 'removed' ? 'Showing removed items. The totals and charts above count active inventory only.'
-                : state.status === 'deleted' ? 'Showing deleted records. The totals and charts above count active inventory only.' : '';
-            document.getElementById('inv-view-banner-text').textContent = txt;
-            viewBanner.style.display = txt ? '' : 'none';
-        }
-        syncVerifyAll();
+    var qTimer = null;
+    function clearFilters() {
+        clearTimeout(qTimer);
+        byId('inv-f-q').value = ''; state.q = '';
+        ['category', 'condition', 'location', 'holder', 'stale'].forEach(clearFilter);
+        applyFilters();
     }
     function setStatus(st) {
         state.status = ['removed', 'deleted'].indexOf(st) !== -1 ? st : 'active';
-        state.page = 1;
-        syncStatusView();
-        return loadItems();
+        if (state.status !== 'active' && count.on) { count.on = false; syncCountUi(); }
+        syncFilterUi();
+        return loadItems(true);
     }
-
-    /* ---- Location filter options (GET locations); refreshed after add/edit ---- */
-    var locSel = document.getElementById('inv-f-loc');
-    function loadLocations() {
-        if (!locSel) { return; }
-        fetch(cfg.ajax + 'locations', { credentials: 'same-origin' })
-            .then(function (r) { return r.json(); })
-            .then(function (j) {
-                if (j.status !== 0 || !j.detail) { return; }
-                var locs = (j.detail.Locations || []).map(String);
-                if (state.location && locs.indexOf(state.location) === -1) { locs.unshift(state.location); }
-                locSel.innerHTML = '<option value="">Any location</option>';
-                locs.forEach(function (l) {
-                    var o = document.createElement('option');
-                    o.value = l; o.textContent = l;
-                    locSel.appendChild(o);
-                });
-                locSel.value = state.location;
-            })
-            .catch(function (e) { console.log('[Inventory] loadLocations failed', e); });
-    }
-
-    /* ---- active holder / location filters as removable chips above the table ---- */
-    var chipsEl = document.getElementById('inv-chips');
-    function renderChips() {
-        if (!chipsEl) { return; }
-        var chips = [];
-        if (state.held_by_player_id > 0 || state.held_by) {
-            chips.push({ k: 'holder', label: 'Held by', val: state.holderLabel || state.held_by });
-        }
-        if (state.location) { chips.push({ k: 'location', label: 'Location', val: state.location }); }
-        chipsEl.innerHTML = chips.map(function (c) {
-            return '<span class="inv-chip"><span class="inv-chip-text"><b>' + escapeHtml(c.label) + ':</b> ' + escapeHtml(c.val) +
-                '</span><button type="button" data-chip-clear="' + c.k + '" aria-label="Remove ' + escapeHtml(c.label) +
-                ' filter">&times;</button></span>';
-        }).join('');
-    }
-    function applyFilters() { state.page = 1; renderChips(); loadItems(); loadSummary(); }
     function setHolderFilter(r) {
         var pid = Number(r.HeldByPlayerId) || 0;
-        state.held_by_player_id = pid > 0 ? pid : 0;
+        state.held_by_player_id = pid;
         state.held_by = pid > 0 ? '' : String(r.HeldBy || '');
         state.holderLabel = String(r.HeldBy || '');
         applyFilters();
     }
 
-    /* ---- filters + sort ---- */
-    function bindFilters() {
-        var qIn   = document.getElementById('inv-f-q');
-        var catSel = document.getElementById('inv-f-cat');
-        var condSel = document.getElementById('inv-f-cond');
-        var staleCb = document.getElementById('inv-f-stale');
-        var qTimer = null;
-        if (qIn) {
-            qIn.addEventListener('input', function () {
-                clearTimeout(qTimer);
-                qTimer = setTimeout(function () { state.q = qIn.value.trim(); state.page = 1; loadItems(); loadSummary(); }, 250);
-            });
-        }
-        if (catSel)  { catSel.addEventListener('change', function () { state.category = catSel.value; state.page = 1; loadItems(); loadSummary(); }); }
-        if (condSel) { condSel.addEventListener('change', function () { state.condition = condSel.value; state.page = 1; loadItems(); loadSummary(); }); }
-        if (locSel)  { locSel.addEventListener('change', function () { state.location = locSel.value; applyFilters(); }); }
-        if (staleCb) { staleCb.addEventListener('change', function () { state.stale = staleCb.checked; applyFilters(); }); }
-        if (statusSeg) {
-            statusSeg.addEventListener('click', function (e) {
-                var b = e.target.closest('button[data-status]');
-                if (b && b.getAttribute('data-status') !== state.status) { setStatus(b.getAttribute('data-status')); }
-            });
-        }
-        if (chipsEl) {
-            chipsEl.addEventListener('click', function (e) {
-                var b = e.target.closest('[data-chip-clear]');
-                if (!b) { return; }
-                if (b.getAttribute('data-chip-clear') === 'holder') { state.held_by_player_id = 0; state.held_by = ''; state.holderLabel = ''; }
-                else { state.location = ''; if (locSel) { locSel.value = ''; } }
-                applyFilters();
-                var next = chipsEl.querySelector('[data-chip-clear]');
-                if (next) { next.focus(); }
-            });
-        }
-
-        var reset = document.getElementById('inv-f-reset');
-        if (reset) {
-            reset.addEventListener('click', function () {
-                clearTimeout(qTimer);
-                if (qIn)     { qIn.value = ''; }
-                if (catSel)  { catSel.value = ''; }
-                if (condSel) { condSel.value = ''; }
-                if (locSel)  { locSel.value = ''; }
-                if (staleCb) { staleCb.checked = false; }
-                state.q = ''; state.category = ''; state.condition = ''; state.status = 'active'; state.page = 1;
-                state.location = ''; state.held_by_player_id = 0; state.held_by = ''; state.holderLabel = ''; state.stale = false;
-                syncStatusView();
-                renderChips();
-                loadItems();
-                loadSummary();
-            });
-        }
-
-        // Sortable headers.
-        Array.prototype.forEach.call(table.querySelectorAll('thead th[data-sort]'), function (th) {
-            th.addEventListener('click', function () {
-                var key = th.getAttribute('data-sort');
-                if (state.sort === key) { state.dir = state.dir === 'asc' ? 'desc' : 'asc'; }
-                else { state.sort = key; state.dir = 'asc'; }
-                state.page = 1; loadItems();
-            });
+    byId('inv-f-q').addEventListener('input', function () {
+        var v = this.value;
+        clearTimeout(qTimer);
+        qTimer = setTimeout(function () { state.q = v.trim(); applyFilters(); }, 250);
+    });
+    byId('inv-f-cat').addEventListener('change', function () { state.category = this.value; applyFilters(); });
+    byId('inv-f-cond').addEventListener('change', function () { state.condition = this.value; applyFilters(); });
+    byId('inv-f-loc').addEventListener('change', function () { state.location = this.value; applyFilters(); });
+    byId('inv-f-stale').addEventListener('change', function () { state.stale = this.checked; applyFilters(); });
+    byId('inv-chips').addEventListener('click', function (e) {
+        var b = e.target.closest('[data-chip-clear]');
+        if (!b) { return; }
+        clearFilter(b.getAttribute('data-chip-clear'));
+        applyFilters();
+        (byId('inv-chips').querySelector('button') || byId('inv-filter-btn')).focus();
+    });
+    /* Strip chips are shortcuts to the same two filters; they describe active items. */
+    function stripChip(id, isOn, set) {
+        byId(id).addEventListener('click', function () {
+            var on = !isOn();
+            set(on);
+            if (on) {
+                if (state.status !== 'active') { state.status = 'active'; }
+                if (tabs.current() === 'inv-panel-summary') { tabs.show('inv-panel-register'); }
+            }
+            applyFilters();
         });
+    }
+    stripChip('inv-chip-repair', function () { return state.condition === 'needs_repair'; }, function (on) { state.condition = on ? 'needs_repair' : ''; });
+    stripChip('inv-chip-stale', function () { return state.stale; }, function (on) { state.stale = on; });
+    byId('inv-status-seg').addEventListener('click', function (e) {
+        var b = e.target.closest('button[data-status]');
+        if (!b || b.getAttribute('data-status') === state.status) { return; }
+        var to = b.getAttribute('data-status');
+        if (count.on) { stopCount(function () { setStatus(to); }); } else { setStatus(to); }
+    });
 
-        // Keep the export link in sync with active filters.
-        var exp = document.getElementById('inv-export');
-        if (exp) {
-            exp.addEventListener('click', function () {
-                exp.href = cfg.ajax + 'export&' + itemsQuery({ page: 1, per: 100000 });
-            });
-        }
+    function loadLocations() {
+        getJson('locations').then(function (d) {
+            locations = (d.Locations || []).map(String).sort(function (a, b) { return natCmp(a, b, 1); });
+            var sel = byId('inv-f-loc'), list = locations.slice();
+            if (state.location && list.indexOf(state.location) === -1) { list.unshift(state.location); }
+            sel.innerHTML = '<option value="">Any location</option>' + list.map(function (l) {
+                return '<option value="' + esc(l) + '">' + esc(l) + '</option>';
+            }).join('');
+            sel.value = state.location;
+        }).catch(function (e) { console.log('[Inventory] locations:', e.message); });
     }
 
     /* =====================================================
-       Add / Edit item modal
+       Loading. A newer request wins; a failure shows as a failure.
        ===================================================== */
-    var overlay   = document.getElementById('inv-item-overlay');
-    var form      = document.getElementById('inv-item-form');
-    var titleEl   = document.getElementById('inv-item-title');
-    var catSelect = document.getElementById('inv-i-category');
-    var condSeg   = document.getElementById('inv-i-cond-seg');
-    var condHidden = document.getElementById('inv-i-condition');
-    var acqInput  = document.getElementById('inv-i-acquired');
-    var fpAcq     = null;
-
-    /* Held-by player-picker (scoped player search inside the modal). */
-    var heldByInput = document.getElementById('inv-i-heldby');
-    var heldById    = document.getElementById('inv-i-heldby-player-id');
-    var heldByRes   = document.getElementById('inv-i-heldby-results');
-    var heldByTimer = null;
-    var heldByChip  = document.getElementById('inv-i-heldby-chip');
-    var heldByChipLabel = document.getElementById('inv-i-heldby-chip-label');
-    /* Linked-player chip: shown only while held_by_player_id > 0; free text shows none. */
-    function showHeldByChip(label) {
-        if (!heldByChip) { return; }
-        heldByChipLabel.textContent = label || heldByInput.value;
-        heldByChip.hidden = false;
+    var loadSeq = 0, sumSeq = 0;
+    function itemsPath(status, extra) {
+        var q = new URLSearchParams(filterParams());
+        q.set('page', 1); q.set('per', cfg.maxRows); q.set('status', status); q.set('sort', 'name'); q.set('dir', 'asc');
+        Object.keys(extra || {}).forEach(function (k) { q.set(k, extra[k]); });
+        return 'items&' + q.toString();
     }
-    function hideHeldByChip() { if (heldByChip) { heldByChip.hidden = true; heldByChipLabel.textContent = ''; } }
-    function unlinkHeldBy() {
-        if (heldById) { heldById.value = '0'; }
-        hideHeldByChip();
-        heldByInput.focus();
+    function toSet(d) { return { rows: d.Rows || [], total: Number(d.Total) || 0 }; }
+    function setItems(reg, act, firstPage) {
+        register = reg; active = act; rowsById = {};
+        act.rows.concat(reg.rows).forEach(function (r) { rowsById[r.Id] = r; });
+        showLoadError('');
+        renderRegister(firstPage);
+        renderOut();
+        renderStripFromRows();
     }
-
-    // Canonical fixed-position placement for autocomplete dropdowns inside modals.
-    function tnFixedAcPosition(inputEl, dropdownEl) {
-        var rect = inputEl.getBoundingClientRect();
-        dropdownEl.style.top   = (rect.bottom + 2) + 'px';
-        dropdownEl.style.left  = rect.left + 'px';
-        dropdownEl.style.width = rect.width + 'px';
+    function showLoadError(msg) {
+        byId('inv-error').hidden = !msg;
+        byId('inv-error-text').textContent = msg ? 'The inventory couldn\u2019t be loaded. ' + msg : '';
+        each(app.querySelectorAll('.inv-data'), function (el) { el.hidden = !!msg; });
+        if (msg) { byId('inv-out-count').textContent = ''; byId('inv-s-stale').textContent = '\u2014'; }
+        syncErrorTab();
     }
-    function openHeldByResults() { tnFixedAcPosition(heldByInput, heldByRes); heldByRes.classList.add('kn-ac-open'); }
-    function closeHeldByResults() { clearTimeout(heldByTimer); if (heldByRes) { heldByRes.classList.remove('kn-ac-open'); heldByRes.innerHTML = ''; } }
-    function runHeldBySearch() {
-        clearTimeout(heldByTimer);
-        if (heldById) { heldById.value = '0'; }   // typing free-text invalidates a prior pick
-        hideHeldByChip();
-        var term = heldByInput.value.trim();
-        if (term.length < 2) { closeHeldByResults(); return; }
-        heldByTimer = setTimeout(function () {
-            // UIR already ends in '?Route='; query params use '&' (a 2nd '?' empties $_GET['q']).
-            var url = cfg.uir + 'KingdomAjax/playersearch/' + (cfg.kingdomId || 0) +
-                '&scope=own&include_inactive=1&q=' + encodeURIComponent(term);
-            fetch(url, { credentials: 'same-origin' })
-                .then(function (r) { return r.json(); })
-                .then(function (data) {
-                    // Drop a stale response: the input changed (or blurred) while it was in flight.
-                    if (heldByInput.value.trim() !== term || document.activeElement !== heldByInput) { return; }
-                    if (!Array.isArray(data) || !data.length) {
-                        heldByRes.innerHTML = '<div class="kn-ac-item inv-ac-empty">No players found</div>';
-                        openHeldByResults();
-                        return;
-                    }
-                    heldByRes.innerHTML = data.map(function (p) {
-                        var meta = (p.KAbbr || '') + (p.PAbbr ? ':' + p.PAbbr : '');
-                        return '<div class="kn-ac-item" tabindex="-1" data-id="' + p.MundaneId +
-                            '" data-name="' + encodeURIComponent(p.Persona || '') + '" data-meta="' + encodeURIComponent(meta) + '">' +
-                            escapeHtml(p.Persona || '') + ' <span class="inv-ac-meta">(' + escapeHtml(meta) + ')</span>' +
-                            (p.Active === 0 ? ' <span class="inv-ac-meta">&mdash; inactive</span>' : '') + '</div>';
-                    }).join('');
-                    openHeldByResults();
-                })
-                .catch(function () { closeHeldByResults(); });
-        }, 250);
+    /* The error belongs to the two list tabs; Summary has its own. */
+    function syncErrorTab() {
+        if (byId('inv-error-text').textContent) { byId('inv-error').hidden = !!tabs && tabs.current() === 'inv-panel-summary'; }
     }
-    function chooseHeldBy(item) {
-        if (!item) { return; }
-        heldByInput.value = decodeURIComponent(item.getAttribute('data-name') || '');
-        if (heldById) { heldById.value = item.getAttribute('data-id') || '0'; }
-        var meta = decodeURIComponent(item.getAttribute('data-meta') || '');
-        showHeldByChip(heldByInput.value + (meta ? ' (' + meta + ')' : ''));
-        closeHeldByResults();
-    }
-    function heldByKeyNav(e) {
-        if (!heldByRes) { return; }
-        if (e.key === 'Tab') { closeHeldByResults(); return; }
-        var items = heldByRes.querySelectorAll('.kn-ac-item[data-id]');
-        if (!items.length) { return; }
-        var cur = heldByRes.querySelector('.kn-ac-item.kn-ac-focused');
-        var idx = -1;
-        for (var i = 0; i < items.length; i++) { if (items[i] === cur) { idx = i; break; } }
-        if (e.key === 'ArrowDown') { e.preventDefault(); if (cur) { cur.classList.remove('kn-ac-focused'); } idx = Math.min(idx + 1, items.length - 1); items[idx].classList.add('kn-ac-focused'); items[idx].scrollIntoView({ block: 'nearest' }); }
-        else if (e.key === 'ArrowUp') { e.preventDefault(); if (cur) { cur.classList.remove('kn-ac-focused'); } idx = Math.max(idx - 1, 0); items[idx].classList.add('kn-ac-focused'); items[idx].scrollIntoView({ block: 'nearest' }); }
-        else if (e.key === 'Enter' && cur) { e.preventDefault(); chooseHeldBy(cur); }
-        else if (e.key === 'Escape') { closeHeldByResults(); }
-    }
-
-    /* Build the category <select> (flat key=>label map). */
-    function buildCategoryOptions() {
-        if (!catSelect) { return; }
-        var cats = cfg.categories || {};
-        catSelect.innerHTML = '<option value="">Select…</option>';
-        Object.keys(cats).forEach(function (k) {
-            var opt = document.createElement('option');
-            opt.value = k; opt.textContent = cats[k];
-            catSelect.appendChild(opt);
+    function loadItems(firstPage) {
+        if (!dt) { return Promise.resolve(); }
+        var seq = ++loadSeq, st = state.status;
+        app.setAttribute('aria-busy', 'true');
+        return Promise.all([getJson(itemsPath(st)), st === 'active' ? null : getJson(itemsPath('active'))]).then(function (d) {
+            if (seq !== loadSeq) { return; }
+            app.removeAttribute('aria-busy');
+            var reg = toSet(d[0]);
+            setItems(reg, d[1] ? toSet(d[1]) : reg, firstPage);
+        }, function (e) {
+            if (seq !== loadSeq) { return; }
+            app.removeAttribute('aria-busy');
+            showLoadError(e.message);
         });
     }
-
-    /* Build the condition segmented control. */
-    function buildConditionSeg() {
-        if (!condSeg) { return; }
-        var labels = cfg.conditionLabels || {};
-        condSeg.innerHTML = '';
-        Object.keys(labels).forEach(function (k) {
-            var b = document.createElement('button');
-            b.type = 'button'; b.setAttribute('data-cond', k); b.textContent = labels[k];
-            condSeg.appendChild(b);
+    function loadSummary() {
+        var seq = ++sumSeq;
+        return getJson('summary&' + new URLSearchParams(filterParams()).toString()).then(function (s) {
+            if (seq === sumSeq) { cfg.summary = s; renderStrip(); renderSummary(); }
+        }, function (e) {
+            if (seq === sumSeq) { cfg.summary = null; cfg.summaryError = e.message; renderStrip(); renderSummary(); }
         });
     }
-    function setCondition(cond) {
-        cond = cond || 'good';
-        condHidden.value = cond;
-        Array.prototype.forEach.call(condSeg.querySelectorAll('button'), function (b) {
-            b.classList.toggle('rp-seg-on', b.getAttribute('data-cond') === cond);
+    function refreshAll() { return Promise.all([loadItems(false), loadSummary()]); }
+    byId('inv-retry').addEventListener('click', refreshAll);
+    byId('inv-summary-retry').addEventListener('click', loadSummary);
+
+    /* ---- status strip ---- */
+    function renderStrip() {
+        var s = cfg.summary;
+        function set(id, v) { byId(id).textContent = s ? v(s) : '\u2014'; }
+        var n = function (k) { return function (x) { return (Number(x[k]) || 0).toLocaleString('en-US'); }; };
+        set('inv-s-units-total', n('TotalUnits'));
+        set('inv-s-lines', n('LineItems'));
+        set('inv-s-repair', n('NeedsRepair'));
+        set('inv-s-value', function (x) { return money(x.TotalValue); });
+        byId('inv-s-repair').classList.toggle('rp-tone-warn', !!s && Number(s.NeedsRepair) > 0);
+        each(app.querySelectorAll('[data-n]'), function (el) {
+            var c = s && s.Counts ? s.Counts[el.getAttribute('data-n')] : null;
+            el.textContent = c == null ? '' : '(' + (Number(c) || 0) + ')';
         });
     }
-
-    function clearErrors() {
-        Array.prototype.forEach.call(form.querySelectorAll('.rp-field.rp-has-err'), function (f) { f.classList.remove('rp-has-err'); });
-        var fe = form.querySelector('[data-err="_form"]');
-        if (fe) { fe.textContent = ''; fe.style.display = 'none'; }
+    function renderStripFromRows() {
+        var d = new Date(); d.setDate(d.getDate() - 365);
+        var cut = d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2);
+        byId('inv-s-stale').textContent = sum(active.rows, function (r) {
+            return !r.LastVerifiedAt || String(r.LastVerifiedAt).slice(0, 10) < cut ? units(r) : 0;
+        }).toLocaleString('en-US');
+        var out = sum(active.rows, function (r) { return r.HeldBy ? units(r) : 0; });
+        byId('inv-out-count').innerHTML = out ? out.toLocaleString('en-US') + '<span class="rp-sr-only"> units</span>' : '';
     }
-    function markError(field, msg) {
-        if (field === '_form') {
-            var fe = form.querySelector('[data-err="_form"]');
-            if (fe) { fe.textContent = msg; fe.style.display = 'block'; }
-            return;
+
+    /* =====================================================
+       Tables
+       ===================================================== */
+    var COND_ORDER = Object.keys(cfg.conditionLabels || {});
+    var dt = null, outDt = null, catDt = null;
+
+    function nameCell(r) {
+        var h = '<span class="inv-name">' + esc(r.Name) + '</span>';
+        function sub(html) { h += '<span class="rp-record-sub">' + html + '</span>'; }
+        if (r.DeletedAt) { sub('Deleted ' + esc(fmtDate(r.DeletedAt))); }
+        else if (r.RemovedAt) {
+            if (r.RemovalReason) { h += ' <span class="rp-badge inv-badge-reason">' + esc(reasonLabel(r.RemovalReason)) + '</span>'; }
+            sub('Removed ' + esc(fmtDate(r.DisposalDate || r.RemovedAt)) + (r.DisposedTo ? ', to ' + esc(r.DisposedTo) : ''));
+            var got = Number(r.DisposalValue) || 0;
+            if (got > 0 || r.RemovalReason === 'sold') { sub('Proceeds ' + esc(money(got)) + ' against book value ' + esc(money(r.BookValue))); }
+            if (Number(r.TreasuryEntryId) > 0) { sub('<a href="' + esc(treasuryUrl) + '">Treasury entry #' + Number(r.TreasuryEntryId) + '</a>'); }
+            if (r.RemovalNote) { sub(esc(r.RemovalNote)); }
         }
-        var errEl = form.querySelector('[data-err="' + field + '"]');
-        if (errEl) {
-            if (msg) { errEl.textContent = msg; }
-            var wrap = errEl.closest('.rp-field');
-            if (wrap) { wrap.classList.add('rp-has-err'); }
-        }
+        return h;
     }
-
-    /* The id being edited ('' = add) and the quantity the edit form loaded. Held here,
-       not read back from the hidden field, so a failed load can never become an additem. */
-    var editId = '';
-    var loadedQty = null;
-    var changeNoteField = document.getElementById('inv-i-change-note-field');
-    var changeNoteEl    = document.getElementById('inv-i-change-note');
-    function qtyLowered() {
-        return !!editId && loadedQty !== null && parseInt(document.getElementById('inv-i-quantity').value, 10) < loadedQty;
+    function conditionCell(r) {
+        return r.Condition === 'needs_repair' ? '<span class="rp-badge inv-badge-repair">Needs repair</span>' : esc(condLabel(r.Condition));
     }
-    function syncChangeNote() {
-        if (changeNoteField) { changeNoteField.style.display = qtyLowered() ? '' : 'none'; }
+    function profileLink(pid, name) {
+        return pid > 0 ? '<a class="inv-holder-profile" href="' + esc(cfg.uir) + 'Playernew/index/' + pid + '" aria-label="Open ' + esc(name) +
+            '\u2019s player profile" data-tip="Open player profile"><i class="fas fa-external-link-alt" aria-hidden="true"></i></a>' : '';
     }
-
-    function openModal(isEdit) {
-        clearErrors();
-        rememberOpener(overlay);
-        titleEl.textContent = isEdit ? 'Edit Item' : 'Add Item';
-        document.getElementById('inv-i-save').textContent = isEdit ? 'Save Changes' : 'Save Item';
-        overlay.classList.add('rp-open');
-        overlay.setAttribute('aria-hidden', 'false');
-        if (!fpAcq && window.flatpickr) {
-            fpAcq = flatpickr(acqInput, { dateFormat: 'Y-m-d', altInput: true, altFormat: 'F j, Y', allowInput: false });
-        }
+    function heldByCell(r) {
+        if (!r.HeldBy) { return ''; }
+        return '<span><button type="button" class="inv-link" data-holder data-tip="Show only what ' + esc(r.HeldBy) + ' has">' + esc(r.HeldBy) + '</button>' +
+            profileLink(Number(r.HeldByPlayerId) || 0, r.HeldBy) + '</span>';
     }
-    function closeModal() {
-        overlay.classList.remove('rp-open');
-        overlay.setAttribute('aria-hidden', 'true');
-        closeHeldByResults();
-        editId = '';
-        returnFocus(overlay);
+    function verifiedCell(r) {
+        if (!r.LastVerifiedAt) { return '<span class="rp-wr-muted">Never</span>'; }
+        return '<span>' + esc(fmtDate(r.LastVerifiedAt)) + (r.LastVerifiedByName ? '<span class="rp-record-sub">by ' + esc(r.LastVerifiedByName) + '</span>' : '') + '</span>';
     }
-
-    function resetForm() {
-        form.reset();
-        document.getElementById('inv-i-quantity').value = '1';
-        setCondition('good');
-        if (heldByInput) { heldByInput.value = ''; }
-        if (heldById) { heldById.value = '0'; }
-        hideHeldByChip();
-        if (fpAcq) { fpAcq.clear(); } else { acqInput.value = ''; }
-        loadedQty = null;
-        if (changeNoteEl) { changeNoteEl.value = ''; }
-        syncChangeNote();
-        closeHeldByResults();
-        clearErrors();
+    function menuCell(r) {
+        return '<button type="button" class="rp-row-menu-btn" data-rp-row-menu aria-haspopup="menu" aria-expanded="false" aria-label="Actions for ' +
+            esc(r.Name) + '"><i class="fas fa-ellipsis-h" aria-hidden="true"></i></button>';
     }
-
-    function fillForm(e) {
-        document.getElementById('inv-i-name').value = e.name || '';
-        catSelect.value = e.category || '';
-        document.getElementById('inv-i-quantity').value = (e.quantity != null) ? e.quantity : 1;
-        setCondition(e.condition || 'good');
-        document.getElementById('inv-i-unit-value').value = (e.unit_value != null && e.unit_value !== '') ? Number(e.unit_value).toFixed(2) : '';
-        document.getElementById('inv-i-location').value = e.location || '';
-        heldByInput.value = e.held_by || '';
-        if (heldById) { heldById.value = (parseInt(e.held_by_player_id || 0, 10) > 0) ? String(parseInt(e.held_by_player_id, 10)) : '0'; }
-        if (heldById && heldById.value !== '0') { showHeldByChip(e.held_by_player_label || e.held_by || ''); } else { hideHeldByChip(); }
-        document.getElementById('inv-i-notes').value = e.notes || '';
-        var d = e.acquired_date || '';
-        // Normalize a 'YYYY-MM-DD HH:MM:SS' value down to the date part.
-        if (d && d.length >= 10) { d = d.slice(0, 10); }
-        if (fpAcq) { if (d) { fpAcq.setDate(d, true); } else { fpAcq.clear(); } }
-        else { acqInput.value = d; }
+    function tallyCell(r) {
+        var v = (count.marks[r.Id] || {}).v;
+        return '<div class="inv-tally" role="group" aria-label="Count ' + esc(r.Name) + '">' +
+            '<button type="button" data-count="here" aria-pressed="' + (v === 'here') + '">Here</button>' +
+            '<button type="button" data-count="missing" aria-pressed="' + (v === 'missing') + '">Missing</button></div>';
     }
-
-    function openAdd() {
-        editId = '';
-        resetForm();
-        openModal(false);
-        document.getElementById('inv-i-save').disabled = false;
-        document.getElementById('inv-i-name').focus();
+    /* A DataTables column: html(row) to show, key(row) to sort on. */
+    function col(html, key, extra) {
+        var c = { data: null, render: function (d, type, r) { return type === 'display' ? html(r) : (key ? key(r) : ''); } };
+        if (!key) { c.orderable = false; }
+        Object.keys(extra || {}).forEach(function (k) { c[k] = extra[k]; });
+        return c;
     }
-
-    function openEdit(id) {
-        id = String(id);
-        resetForm();
-        openModal(true);
-        editId = id;
-        var saveBtn = document.getElementById('inv-i-save');
-        saveBtn.disabled = true;
-        saveBtn.textContent = 'Loading\u2026';
-        fetch(cfg.ajax + 'getitem&id=' + encodeURIComponent(id), { credentials: 'same-origin' })
-            .then(function (r) { return r.json(); })
-            .then(function (j) {
-                if (editId !== id) { return; }   // modal closed or another item opened meanwhile
-                saveBtn.textContent = 'Save Changes';
-                if (j.status === 0 && j.detail) {
-                    fillForm(j.detail);
-                    loadedQty = parseInt(j.detail.quantity, 10);
-                    if (isNaN(loadedQty)) { loadedQty = null; }
-                    saveBtn.disabled = false;
-                    document.getElementById('inv-i-name').focus();
-                } else {
-                    markError('_form', (j.error || 'Could not load this item.'));   // Save stays disabled
-                }
-            })
-            .catch(function () {
-                if (editId !== id) { return; }
-                saveBtn.textContent = 'Save Changes';
-                markError('_form', 'Could not load this item \u2014 close and try again.');
+    function rowSetup(labels) {
+        return function (tr, r, i, cells) {
+            tr.setAttribute('data-id', r.Id);
+            each(cells, function (td, n) {
+                if (!labels[n]) { return; }
+                td.setAttribute('data-label', labels[n]);
+                // Phone cards drop empty fields rather than print a bare label.
+                if (!td.firstElementChild && td.textContent.trim() === '') { td.classList.add('rp-td-hide-m'); }
             });
+        };
     }
 
-    function submitItem(ev) {
-        ev.preventDefault();
-        var saveBtnEl = document.getElementById('inv-i-save');
-        if (saveBtnEl.disabled) { return; }   // still loading, or the load failed
-        clearErrors();
-        var id     = editId;
-        var isEdit = !!id;
-        var data = {
-            name:              document.getElementById('inv-i-name').value.trim(),
-            category:          catSelect.value,
-            quantity:          document.getElementById('inv-i-quantity').value,
-            condition:         condHidden.value,
-            unit_value:        document.getElementById('inv-i-unit-value').value || '0',
-            location:          document.getElementById('inv-i-location').value,
-            held_by:           heldByInput.value,
-            held_by_player_id: heldById ? (heldById.value || '0') : '0',
-            acquired_date:     acqInput.value || (fpAcq && fpAcq.input ? fpAcq.input.value : ''),
-            notes:             document.getElementById('inv-i-notes').value
-        };
-
-        // Client-side guards mirroring the lib's validation (server re-validates regardless).
-        var ok = true;
-        if (data.name === '')                          { markError('name'); ok = false; }
-        if (!data.category)                            { markError('category'); ok = false; }
-        if (!(parseInt(data.quantity, 10) >= 1))       { markError('quantity'); ok = false; }
-        if (isEdit) {
-            data.change_note = qtyLowered() && changeNoteEl ? changeNoteEl.value.trim() : '';
-            if (loadedQty !== null) { data.expected_quantity = loadedQty; }
-            if (qtyLowered() && data.change_note === '') { markError('change_note'); ok = false; }
+    /* Group header rows with subtotals over the whole set, drawn after each table draw.
+       g: { on(), key(row), label(row)->html, collapsed{}, value } */
+    function drawGroups(api, g) {
+        var body = api.table().body(), cols = api.columns(':visible').count();
+        each(Array.prototype.slice.call(body.querySelectorAll('tr.inv-group')), function (tr) { body.removeChild(tr); });
+        var on = g.on(), tot = {}, last = null;
+        if (on) {
+            api.rows().data().each(function (r) {
+                var t = tot[g.key(r)] || (tot[g.key(r)] = { lines: 0, units: 0, value: 0 });
+                t.lines++; t.units += units(r); t.value += Number(r.TotalValue) || 0;
+            });
         }
-        if (!ok) { return; }
+        api.rows({ page: 'current', order: 'current' }).every(function () {
+            var tr = this.node(), r = this.data();
+            if (!on) { tr.hidden = false; return; }
+            var k = g.key(r), shut = !!g.collapsed[k];
+            if (k !== last) {
+                last = k;
+                var h = document.createElement('tr'), t = tot[k];
+                h.className = 'inv-group';
+                h.innerHTML = '<td colspan="' + cols + '"><div class="inv-group-in"><button type="button" class="inv-group-btn" aria-expanded="' + !shut +
+                    '"><i class="fas fa-chevron-down" aria-hidden="true"></i><span>' + g.label(r) + '</span></button>' + (g.after ? g.after(r) : '') +
+                    '<span class="inv-group-sum">' + esc(plural(t.lines, 'line') + ', ' + plural(t.units, 'unit') + (g.value ? ', ' + money(t.value) : '')) + '</span></div></td>';
+                h.querySelector('button').addEventListener('click', function () {
+                    if (g.collapsed[k]) { delete g.collapsed[k]; } else { g.collapsed[k] = 1; }
+                    this.setAttribute('aria-expanded', g.collapsed[k] ? 'false' : 'true');
+                    for (var n = h.nextElementSibling; n && !n.classList.contains('inv-group'); n = n.nextElementSibling) { n.hidden = !!g.collapsed[k]; }
+                    if (g.onToggle) { g.onToggle(); }
+                });
+                body.insertBefore(h, tr);
+            }
+            tr.hidden = shut;
+        });
+        if (g.onToggle) { g.onToggle(); }
+    }
+    /* "Shed" and "shed" are one place to the database, so they are one group, under the commoner spelling. */
+    var locNames = {};
+    function nameLocations(rows) {
+        var n = {};
+        locNames = {};
+        rows.forEach(function (r) {
+            var t = String(r.Location || '').trim(), k = normKey(t);
+            n[t] = (n[t] || 0) + 1;
+            if (!locNames[k] || n[t] > n[locNames[k]]) { locNames[k] = t; }
+        });
+    }
+    var locGroup = {
+        on: function () { return state.grouped; },
+        key: function (r) { return '_' + normKey(r.Location); },
+        label: function (r) { return String(r.Location || '').trim() ? esc(locNames[normKey(r.Location)]) : 'No location recorded'; },
+        collapsed: {}, value: true,
+        onToggle: function () {
+            var all = byId('inv-group-all');
+            all.hidden = !state.grouped;
+            all.textContent = Object.keys(locGroup.collapsed).length ? 'Expand all' : 'Collapse all';
+        }
+    };
+    /* One person can be written differently on different lines; a linked player is one group. */
+    var holderNames = {};
+    function holderKey(r) { return Number(r.HeldByPlayerId) > 0 ? '#' + Number(r.HeldByPlayerId) : '_' + normKey(r.HeldBy); }
+    var outGroup = {
+        on: function () { return true; }, key: holderKey, collapsed: {}, value: false,
+        label: function (r) { return esc(holderNames[holderKey(r)]); },
+        after: function (r) { return profileLink(Number(r.HeldByPlayerId) || 0, holderNames[holderKey(r)]); }
+    };
 
-        var saveBtn = document.getElementById('inv-i-save');
-        saveBtn.disabled = true;
-        var action = isEdit ? 'edititem' : 'additem';
-        if (isEdit) { data.id = id; }
-        postForm(action, data).then(function (j) {
-            saveBtn.disabled = false;
-            if (j.status === 0) {
-                closeModal();
-                if (!isEdit) { state.page = 1; }
-                refreshAll();
-                loadLocations();
-                toast((isEdit ? 'Saved ' : 'Added ') + quoted(data.name));
+    function footSync(api, area) {
+        var info = api.page.info(), foot = area.querySelector('.inv-dt-foot');
+        if (foot) { foot.classList.toggle('inv-one-page', info.pages <= 1); }
+    }
+    function initTables() {
+        if (!$ || !$.fn || !$.fn.DataTable) { return false; }
+        // Never let DataTables raise a native alert().
+        $.fn.dataTable.ext.errMode = function (s, tn, msg) { console.log('[Inventory] DataTables:', msg); };
+        $.extend($.fn.dataTable.ext.type.order, {
+            'inv-natural-asc': function (a, b) { return natCmp(a, b, 1); },
+            'inv-natural-desc': function (a, b) { return natCmp(a, b, -1); }
+        });
+        var NAT = { type: 'inv-natural' };
+        var common = { autoWidth: false, searching: false, dom: 't<"inv-dt-foot"lip>', lengthMenu: [[25, 50, 100, -1], [25, 50, 100, 'All']],
+            language: { info: '_START_\u2013_END_ of _TOTAL_ lines', infoEmpty: '', emptyTable: '', lengthMenu: 'Show _MENU_' } };
+        var cName = col(nameCell, function (r) { return r.Name; }, { type: 'inv-natural', className: 'rp-td-primary' });
+        var cQty  = col(function (r) { return units(r).toLocaleString('en-US'); }, units, { type: 'num', className: 'rp-num' });
+        var cCond = col(conditionCell, function (r) { return COND_ORDER.indexOf(r.Condition); }, { type: 'num' });
+        var cLoc  = col(function (r) { return esc(r.Location); }, function (r) { return r.Location; }, NAT);
+        var cVer  = col(verifiedCell, function (r) { return r.LastVerifiedAt || ''; }, { type: 'string' });
+        var cMenu = col(menuCell, null, { className: 'rp-col-actions' });
+        dt = $('#inv-register').DataTable($.extend({}, common, {
+            data: [], order: [[1, 'asc']], pageLength: 25,
+            columns: [
+                col(tallyCell, null, { className: 'inv-td-count', visible: false }), cName, cQty, cCond, cLoc,
+                col(heldByCell, function (r) { return r.HeldBy; }, NAT), cVer, cMenu
+            ],
+            createdRow: rowSetup(['', '', 'Qty', 'Condition', 'Location', 'Held by', 'Last verified', '']),
+            drawCallback: function () { drawGroups(this.api(), locGroup); footSync(this.api(), byId('inv-register-area')); }
+        }));
+        outDt = $('#inv-out').DataTable($.extend({}, common, {
+            data: [], order: [[1, 'asc']], orderFixed: [[0, 'asc']], paging: false, dom: 't',
+            columns: [
+                col(function () { return ''; }, function (r) { return holderNames[holderKey(r)] + ' ' + holderKey(r); }, { type: 'inv-natural', visible: false }),
+                cName, cQty, cCond, cLoc, cVer, cMenu
+            ],
+            createdRow: rowSetup(['', '', 'Qty', 'Condition', 'Usual location', 'Last verified', '']),
+            drawCallback: function () { drawGroups(this.api(), outGroup); }
+        }));
+        catDt = $('#inv-cat-table').DataTable($.extend({}, common, {
+            data: [], order: [[2, 'desc']], paging: false, dom: 't',
+            columns: [
+                col(function (r) { return esc(r.name); }, function (r) { return r.name; }, NAT),
+                col(function (r) { return r.units.toLocaleString('en-US'); }, function (r) { return r.units; }, { type: 'num', className: 'rp-num' }),
+                col(function (r) { return esc(money(r.value)); }, function (r) { return r.value; }, { type: 'num', className: 'rp-num' }),
+                col(function (r) { return r.share == null ? '\u2014' : r.share.toFixed(1) + '%'; }, function (r) { return r.share || 0; }, { type: 'num', className: 'rp-num' })
+            ]
+        }));
+        return true;
+    }
+
+    /* Redrawing replaces the row the keyboard was on: note it, then put focus back. */
+    function focusToken() {
+        var a = document.activeElement, tr = a && a.closest && a.closest('tr[data-id]');
+        if (!tr || !app.contains(tr)) { return null; }
+        var sel = a.hasAttribute('data-rp-row-menu') ? '[data-rp-row-menu]' : a.hasAttribute('data-count')
+            ? '[data-count="' + a.getAttribute('data-count') + '"]' : '[data-holder]';
+        return { table: tr.closest('table').id, id: tr.getAttribute('data-id'), sel: sel };
+    }
+    function restoreFocus(t) {
+        if (!t || (document.activeElement && document.activeElement !== document.body)) { return; }
+        var el = document.querySelector('#' + t.table + ' tr[data-id="' + t.id + '"] ' + t.sel) ||
+            byId(t.table).closest('[role="tabpanel"]');
+        if (el) { el.focus({ preventScroll: true }); }
+    }
+
+    var pageLen = 25;
+    function renderRegister(firstPage) {
+        if (!dt) { return; }
+        var tok = focusToken(), page = firstPage ? 0 : dt.page();
+        var whole = state.grouped || count.on;
+        dt.column(0).visible(count.on, false);
+        dt.column(6).visible(state.status === 'active', false);
+        dt.order.fixed(state.grouped ? { pre: [[4, 'asc']] } : { pre: [] });
+        byId('inv-register-area').classList.toggle('inv-all-rows', whole);
+        dt.page.len(whole ? -1 : pageLen);
+        nameLocations(register.rows);
+        dt.clear().rows.add(register.rows).draw();
+        var pages = dt.page.info().pages;
+        if (page > 0 && pages > 1) { dt.page(Math.min(page, pages - 1)).draw('page'); }
+        byId('inv-register-area').hidden = !register.rows.length;
+        renderEmpty();
+        renderBanner();
+        syncCountUi();
+        restoreFocus(tok);
+    }
+    $ && $('#inv-register').on('length.dt', function (e, s, len) { if (!state.grouped && !count.on) { pageLen = len; } });
+
+    function renderEmpty() {
+        var el = byId('inv-empty');
+        el.hidden = register.rows.length > 0;
+        byId('inv-count-start').disabled = state.status === 'active' && !register.rows.length;
+        if (!el.hidden) {
+            if (filtersActive()) {
+                el.innerHTML = '<p>No ' + (state.status === 'active' ? '' : state.status + ' ') + 'items match your search and filters.</p>' +
+                    '<button type="button" class="rp-btn" data-inv-clear>Clear search and filters</button>';
+            } else if (state.status !== 'active') {
+                el.textContent = 'No ' + state.status + ' items.';
             } else {
-                markError('_form', j.error || 'Could not save this item.');
+                el.innerHTML = '<p>Nothing on the register yet. Start with the gear the ' + orgWord + ' owns: loaner weapons, regalia, pavilions.</p>' +
+                    '<button type="button" class="rp-btn rp-btn-primary" data-inv-add><i class="fas fa-plus" aria-hidden="true"></i> Add your first item</button>';
             }
-        }).catch(function () {
-            saveBtn.disabled = false;
-            markError('_form', 'Network error — please try again.');
+        }
+    }
+    function renderBanner() {
+        var h = [];
+        if (count.on) {
+            h.push('Mark each line Here or Missing. If only some of a line\u2019s units are there, leave it unmarked and fix the quantity.');
+        } else if (state.status === 'removed') {
+            h.push('Items the ' + orgWord + ' no longer has. The totals above count active items only.');
+        } else if (state.status === 'deleted') {
+            h.push('Rows deleted as mis-entries. The totals above count active items only.');
+        }
+        if (h.length && !count.on) { h.push('<button type="button" class="inv-link" data-inv-about>Remove or delete?</button>'); }
+        if (register.total > register.rows.length) {
+            h.push('<strong>Showing the first ' + register.rows.length.toLocaleString('en-US') + ' of ' + register.total.toLocaleString('en-US') +
+                ' lines.</strong> Use the filters to reach the rest.');
+        }
+        byId('inv-banner').innerHTML = h.map(function (x) { return '<span>' + x + '</span>'; }).join('');
+        byId('inv-banner').hidden = !h.length;
+    }
+    function renderOut() {
+        if (!outDt) { return; }
+        var tok = focusToken(), rows = active.rows.filter(function (r) { return !!String(r.HeldBy || '').trim(); });
+        holderNames = {};
+        rows.forEach(function (r) { var k = holderKey(r); if (!holderNames[k]) { holderNames[k] = String(r.HeldBy).trim(); } });
+        outDt.clear().rows.add(rows).draw();
+        byId('inv-out-area').hidden = !rows.length;
+        var el = byId('inv-out-empty');
+        el.hidden = rows.length > 0;
+        if (!rows.length) {
+            el.innerHTML = filtersActive()
+                ? '<p>Nobody is holding anything that matches your search and filters.</p><button type="button" class="rp-btn" data-inv-clear>Clear search and filters</button>'
+                : '<p>Nothing is out with anyone. To lend something, open its \u22ef menu in the register and choose Hand to\u2026</p>';
+        }
+        restoreFocus(tok);
+    }
+
+    byId('inv-group').addEventListener('click', function () {
+        state.grouped = !state.grouped;
+        locGroup.collapsed = {};
+        this.setAttribute('aria-pressed', state.grouped ? 'true' : 'false');
+        renderRegister(true);
+    });
+    byId('inv-group-all').addEventListener('click', function () {
+        if (Object.keys(locGroup.collapsed).length) { locGroup.collapsed = {}; }
+        else { register.rows.forEach(function (r) { locGroup.collapsed[locGroup.key(r)] = 1; }); }
+        dt.draw('page');
+    });
+    byId('inv-sort-m').addEventListener('change', function () {
+        var p = this.value.split(':');
+        dt.order([[Number(p[0]), p[1]]]).draw();
+    });
+
+    /* =====================================================
+       Summary tab: built when it is first shown, then kept in step
+       ===================================================== */
+    var condChart = null;
+    function summaryVisible() { return !!tabs && tabs.current() === 'inv-panel-summary'; }
+    function renderSummary() {
+        if (!summaryVisible()) { return; }
+        var s = cfg.summary;
+        byId('inv-summary-error').hidden = !!s;
+        byId('inv-summary-body').hidden = !s;
+        if (!s) {
+            byId('inv-summary-error-text').textContent = 'The summary couldn\u2019t be loaded. ' + (cfg.summaryError || '');
+            return;
+        }
+        var val = s.ByCategory || {}, un = s.ByCategoryUnits || {}, total = Number(s.TotalValue) || 0;
+        var rows = Object.keys(val).map(function (k) {
+            var v = Number(val[k]) || 0;
+            return { name: catLabel(k), units: Number(un[k]) || 0, value: v, share: total > 0 ? v / total * 100 : null };
         });
+        if (catDt) { catDt.clear().rows.add(rows).draw(); }
+        byId('inv-cat-table').hidden = !rows.length;
+        byId('inv-cat-empty').hidden = rows.length > 0;
+        byId('inv-cat-units').textContent = (Number(s.TotalUnits) || 0).toLocaleString('en-US');
+        byId('inv-cat-value').textContent = money(total);
+        renderConditionChart(s.ByCondition || {});
+    }
+    var COND_COLORS = { 'new': '#2f855a', good: '#38a169', fair: '#d69e2e', poor: '#dd6b20', needs_repair: '#c53030' };
+    function renderConditionChart(byCondition) {
+        var host = byId('inv-chart-condition');
+        // The global Highcharts is 3.0.7 (bundled in orkui.js): no .update(), no pointFormatter. Destroy and rebuild.
+        if (condChart) { condChart.destroy(); condChart = null; }
+        host.innerHTML = '';
+        var data = COND_ORDER.map(function (k) { return { y: Number(byCondition[k]) || 0, color: COND_COLORS[k] || '#4338ca' }; });
+        if (typeof Highcharts === 'undefined' || !data.some(function (p) { return p.y > 0; })) {
+            host.innerHTML = '<div class="inv-empty">' + (typeof Highcharts === 'undefined' ? 'The chart couldn\u2019t be loaded.' : 'No active items to chart.') + '</div>';
+            return;
+        }
+        var dark = document.documentElement.getAttribute('data-theme') === 'dark';
+        var text = dark ? '#cbd5e0' : '#4a5568', line = dark ? '#4a5568' : '#e2e8f0';
+        var tip = { style: { color: dark ? '#e2e8f0' : '#333333' },
+            formatter: function () { return '<b>' + esc(this.x) + '</b><br/>Units: <b>' + (Number(this.y) || 0).toLocaleString('en-US') + '</b>'; } };
+        if (dark) { tip.backgroundColor = '#1e293b'; tip.borderColor = '#334155'; }
+        condChart = new Highcharts.Chart({
+            chart: { renderTo: host, type: 'column', backgroundColor: 'transparent', style: { fontFamily: 'inherit' } },
+            title: { text: null },
+            xAxis: { categories: COND_ORDER.map(condLabel), lineColor: line, tickColor: line, labels: { style: { color: text, fontSize: '12px' } } },
+            yAxis: { title: { text: null }, gridLineColor: line, allowDecimals: false, min: 0, labels: { style: { color: text, fontSize: '12px' } } },
+            plotOptions: { column: { borderRadius: 2, borderWidth: 0, pointPadding: 0.05, groupPadding: 0.08,
+                dataLabels: { enabled: true, color: text, formatter: function () { return this.y ? this.y.toLocaleString('en-US') : ''; } } } },
+            series: [{ name: 'Units', data: data }],
+            legend: { enabled: false }, credits: { enabled: false }, exporting: { enabled: false }, tooltip: tip
+        });
+    }
+    new MutationObserver(renderSummary).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+
+    /* =====================================================
+       Form dialogs: RpModal plus inline errors and an unsaved-changes guard
+       ===================================================== */
+    function fieldErrors(root) {
+        function clearWrap(w) {
+            w.classList.remove('rp-has-err');
+            each(w.querySelectorAll('[aria-invalid]'), function (c) { c.removeAttribute('aria-invalid'); });
+        }
+        var fe = root.querySelector('[data-err="_form"]');
+        var api = {
+            clear: function () { each(root.querySelectorAll('.rp-has-err'), clearWrap); fe.textContent = ''; fe.style.display = 'none'; },
+            form: function (msg) { fe.textContent = msg; fe.style.display = 'block'; },
+            mark: function (name, msg) {
+                var el = root.querySelector('[data-err="' + name + '"]'), w = el.closest('.rp-field');
+                if (msg) { el.textContent = msg; }
+                if (!el.id) { el.id = 'inv-err-' + root.id + '-' + name; }
+                w.classList.add('rp-has-err');
+                each(w.querySelectorAll('.rp-input, .rp-select, .rp-textarea'), function (c) {
+                    c.setAttribute('aria-invalid', 'true'); c.setAttribute('aria-describedby', el.id);
+                });
+            },
+            /* True when something is marked; focus goes to the first marked field. */
+            focusFirst: function () {
+                var w = root.querySelector('.rp-has-err');
+                if (!w) { return false; }
+                var c = Array.prototype.filter.call(w.querySelectorAll('.rp-input, .rp-select, .rp-textarea'), function (x) { return x.type !== 'hidden' && x.offsetParent; })[0];
+                if (c) { c.focus(); }
+                return true;
+            }
+        };
+        function onEdit(e) {
+            var w = e.target.closest('.rp-has-err');
+            if (w) { clearWrap(w); }
+            fe.textContent = ''; fe.style.display = 'none';
+        }
+        root.addEventListener('input', onEdit);
+        root.addEventListener('change', onEdit);
+        return api;
+    }
+    function formModal(ovId, focusSel, onClose) {
+        var ov = byId(ovId), form = ov.querySelector('form'), snap = '', btn = form.querySelector('[type="submit"]');
+        function dump() { return new URLSearchParams(new FormData(form)).toString(); }
+        var m = { form: form, btn: btn, err: fieldErrors(form), saving: false,
+            snapshot: function () { snap = dump(); } };
+        var modal = RpModal.attach(ov, {
+            initialFocus: focusSel, onClose: onClose,
+            beforeClose: function (why) {
+                if (m.saving) { return false; }
+                if (why === 'button' || dump() === snap) { return true; }
+                if (why === 'escape') {
+                    RpModal.confirm({ title: 'Discard what you\u2019ve entered?', body: 'Nothing has been saved yet.', confirmLabel: 'Discard', cancelLabel: 'Keep editing',
+                        danger: true, onConfirm: function () { modal.close(); } });
+                }
+                return false;   // a stray backdrop click never throws away a half-filled form
+            }
+        });
+        m.open = function () { m.err.clear(); m.snapshot(); modal.open(); };
+        m.close = function () { modal.close(); };
+        /* POST with the button locked; ok(detail, json) on success, inline error otherwise. */
+        m.submit = function (action, data, ok, failMsg) {
+            m.saving = true; btn.disabled = true;
+            function done() { m.saving = false; btn.disabled = false; }
+            postForm(action, data).then(function (j) {
+                done();
+                if (j.status === 0) { m.close(); ok(j.detail || {}); refreshAll(); }
+                else { m.err.form(errText(j, failMsg)); }
+            }, function () { done(); m.err.form(NET_MSG); refreshAll(); });
+        };
+        return m;
     }
 
     /* =====================================================
-       Remove / restore / delete flows
-       ----------------------------------------------------
-       Remove  : opens a modal (required reason + optional note) → POST removeitem.
-       Restore : tnConfirm → POST restoreitem (shown when the status filter = Removed).
-       Delete  : modal with a required note → POST deleteitem (mis-entry correction).
-       Split   : modal (units) → POST splititem. Undelete: tnConfirm → POST undeleteitem.
+       Dropdowns: one keyboard-driven kn-ac-results combobox, used for
+       players (scoped server search) and locations (known locations)
        ===================================================== */
-    var removeOverlay = document.getElementById('inv-remove-overlay');
-    var removeForm    = document.getElementById('inv-remove-form');
-    var removeIdEl    = document.getElementById('inv-r-id');
-    var removeReason  = document.getElementById('inv-r-reason');
-    var removeNote    = document.getElementById('inv-r-note');
-    var removeUnits   = document.getElementById('inv-r-units');
-    var removeUnitsField = document.getElementById('inv-r-units-field');
-    var removeQty     = 1;
-    var removeRow     = {};
-    var remDateEl     = document.getElementById('inv-r-date');
-    var remValueEl    = document.getElementById('inv-r-value');
-    var remToEl       = document.getElementById('inv-r-to');
-    var remBookEl     = document.getElementById('inv-r-book');
-    var remTreasury   = document.getElementById('inv-r-treasury');
-    var remRecCb      = document.getElementById('inv-r-rec');
-    var remTFields    = document.getElementById('inv-r-treasury-fields');
-    var remTCat       = document.getElementById('inv-r-tcat');
-    var remTMethod    = document.getElementById('inv-r-tmethod');
-    var fpRem         = null;
-    function todayYmd() {
-        var d = new Date();
-        return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2);
+    var acOpen = null;
+    function combo(o) {
+        var input = o.input, list = o.list, items = [], idx = -1, timer = null, seq = 0;
+        list.setAttribute('role', 'listbox');
+        list.setAttribute('aria-label', o.label);
+        input.setAttribute('role', 'combobox'); input.setAttribute('autocomplete', 'off');
+        input.setAttribute('aria-autocomplete', 'list'); input.setAttribute('aria-controls', list.id); input.setAttribute('aria-expanded', 'false');
+        function isOpen() { return list.classList.contains('kn-ac-open'); }
+        function place() { window.tnPositionAcFixed(input, list); }
+        function close() {
+            clearTimeout(timer); seq++; items = []; idx = -1;
+            list.classList.remove('kn-ac-open'); list.innerHTML = '';
+            input.setAttribute('aria-expanded', 'false'); input.removeAttribute('aria-activedescendant');
+            if (acOpen === api) { acOpen = null; }
+        }
+        function open(html) {
+            list.innerHTML = html; list.classList.add('kn-ac-open'); input.setAttribute('aria-expanded', 'true');
+            acOpen = api; place();
+        }
+        function show(rows) {
+            items = rows; idx = -1; input.removeAttribute('aria-activedescendant');
+            if (!rows.length) { if (o.empty) { open('<div class="kn-ac-item inv-ac-empty">' + esc(o.empty) + '</div>'); } else { close(); } return; }
+            open(rows.map(function (r, i) {
+                return '<div class="kn-ac-item" role="option" aria-selected="false" id="' + list.id + '-' + i + '" data-i="' + i + '">' + o.render(r) + '</div>';
+            }).join(''));
+        }
+        function run(force) {
+            clearTimeout(timer);
+            var term = input.value.trim(), my = ++seq;
+            if (!force && term.length < o.min) { close(); return; }
+            timer = setTimeout(function () {
+                Promise.resolve(o.source(force ? '' : term)).then(function (rows) {
+                    if (my === seq && document.activeElement === input) { show(rows); }
+                }, function () {
+                    if (my === seq && document.activeElement === input) { items = []; open('<div class="kn-ac-item inv-ac-empty">Search isn\u2019t answering. You can still type a name.</div>'); }
+                });
+            }, o.delay);
+        }
+        function move(to) {
+            var els = list.querySelectorAll('[role="option"]');
+            if (!els.length) { return; }
+            if (idx >= 0) { els[idx].classList.remove('kn-ac-focused'); els[idx].setAttribute('aria-selected', 'false'); }
+            idx = (to + els.length) % els.length;
+            els[idx].classList.add('kn-ac-focused'); els[idx].setAttribute('aria-selected', 'true');
+            els[idx].scrollIntoView({ block: 'nearest' });
+            input.setAttribute('aria-activedescendant', els[idx].id);
+        }
+        function pick(i) { var r = items[i]; close(); if (r !== undefined) { o.pick(r); } }
+        input.addEventListener('input', function () { if (o.onType) { o.onType(); } run(false); });
+        if (o.browse) { input.addEventListener('click', function () { if (!isOpen()) { run(true); } }); }
+        input.addEventListener('blur', close);
+        input.addEventListener('keydown', function (e) {
+            if (e.key === 'ArrowDown') { e.preventDefault(); if (isOpen()) { move(idx + 1); } else if (o.browse) { run(true); } else { run(false); } }
+            else if (e.key === 'ArrowUp' && isOpen()) { e.preventDefault(); move(idx < 0 ? -1 : idx - 1); }
+            else if (e.key === 'Enter' && isOpen() && idx >= 0) { e.preventDefault(); pick(idx); }
+            else if (e.key === 'Escape' && isOpen()) { e.preventDefault(); e.stopPropagation(); close(); }   // only the list, not the dialog
+        });
+        list.addEventListener('mousedown', function (e) { e.preventDefault(); });   // keep focus, or blur eats the click
+        list.addEventListener('click', function (e) { var el = e.target.closest('[data-i]'); if (el) { pick(Number(el.getAttribute('data-i'))); } });
+        var api = { close: close, place: place, list: list };
+        return api;
     }
-    function removeUnitsNow() {
-        var u = removeQty >= 2 && removeUnits ? parseInt(removeUnits.value, 10) : removeQty;
-        return (u >= 1 && u <= removeQty) ? u : removeQty;
-    }
-    /* Book value (units x unit value) beside the proceeds, for comparison. */
-    function syncRemoveBook() {
-        if (!remBookEl) { return; }
-        var u = removeUnitsNow(), uv = Number(removeRow.UnitValue) || 0;
-        var txt = 'Book value: ' + money(u * uv) + ' (' + u + ' \u00d7 ' + money(uv) + ').';
-        if (removeQty >= 2 && u < removeQty) { txt += ' Proceeds are for the ' + u + ' unit' + (u === 1 ? '' : 's') + ' being removed only.'; }
-        remBookEl.textContent = txt;
-    }
-    /* Sold: proceeds required + optional Treasury income entry (method required when checked). */
-    function syncRemoveSold() {
-        var sold = removeReason && removeReason.value === 'sold';
-        var opt = document.getElementById('inv-r-value-opt');
-        if (opt) { opt.textContent = sold ? '(required)' : '(optional)'; }
-        if (remTreasury) { remTreasury.style.display = sold ? '' : 'none'; }
-        if (remTFields) { remTFields.style.display = (sold && remRecCb && remRecCb.checked) ? '' : 'none'; }
-    }
+    window.addEventListener('scroll', function (e) { if (acOpen && e.target !== acOpen.list) { acOpen.place(); } }, true);
+    window.addEventListener('resize', function () { if (acOpen) { acOpen.place(); } });
 
-    function clearRemoveErrors() {
-        if (!removeForm) { return; }
-        Array.prototype.forEach.call(removeForm.querySelectorAll('.rp-field.rp-has-err'), function (f) { f.classList.remove('rp-has-err'); });
-        var fe = removeForm.querySelector('[data-err="_form"]');
-        if (fe) { fe.textContent = ''; fe.style.display = 'none'; }
-    }
-    function markRemoveError(field, msg) {
-        if (!removeForm) { return; }
-        if (field === '_form') {
-            var fe = removeForm.querySelector('[data-err="_form"]');
-            if (fe) { fe.textContent = msg; fe.style.display = 'block'; }
-            return;
-        }
-        var errEl = removeForm.querySelector('[data-err="' + field + '"]');
-        if (errEl) {
-            if (msg) { errEl.textContent = msg; }
-            var wrap = errEl.closest('.rp-field');
-            if (wrap) { wrap.classList.add('rp-has-err'); }
-        }
-    }
-    function closeRemoveModal() {
-        if (!removeOverlay) { return; }
-        removeOverlay.classList.remove('rp-open');
-        removeOverlay.setAttribute('aria-hidden', 'true');
-        returnFocus(removeOverlay);
-    }
-    function removeItem(id) {
-        if (!removeOverlay) { return; }
-        clearRemoveErrors();
-        rememberOpener(removeOverlay);
-        if (removeForm) { removeForm.reset(); }
-        if (removeIdEl) { removeIdEl.value = id; }
-        if (removeReason) { removeReason.value = ''; }
-        if (removeNote) { removeNote.value = ''; }
-        removeRow = rowsById[id] || {};
-        if (remTCat && remTCat.querySelector('option[value="income_other"]')) { remTCat.value = 'income_other'; }
-        if (!fpRem && window.flatpickr && remDateEl) {
-            fpRem = flatpickr(remDateEl, { dateFormat: 'Y-m-d', altInput: true, altFormat: 'F j, Y', allowInput: false, maxDate: 'today' });
-        }
-        if (fpRem) { fpRem.setDate(todayYmd(), false); } else if (remDateEl) { remDateEl.value = todayYmd(); }
-        // Units to remove: default = the whole quantity; hidden when there is only one.
-        removeQty = Math.max(1, Number((rowsById[id] || {}).Quantity) || 1);
-        if (removeUnits) {
-            removeUnits.max = String(removeQty);
-            removeUnits.value = String(removeQty);
-            removeUnits.disabled = removeQty < 2;
-            var hint = document.getElementById('inv-r-units-hint');
-            if (hint) { hint.textContent = 'Of ' + removeQty + '. Removing fewer splits those units off into their own removed line; the rest stay active.'; }
-        }
-        if (removeUnitsField) { removeUnitsField.style.display = removeQty < 2 ? 'none' : ''; }
-        syncRemoveBook();
-        syncRemoveSold();
-        removeOverlay.classList.add('rp-open');
-        removeOverlay.setAttribute('aria-hidden', 'false');
-        if (removeReason) { removeReason.focus(); }
-    }
-    function submitRemove(ev) {
-        ev.preventDefault();
-        clearRemoveErrors();
-        var id     = removeIdEl ? removeIdEl.value : '';
-        var reason = removeReason ? removeReason.value : '';
-        var note   = removeNote ? removeNote.value : '';
-        if (!reason) { markRemoveError('removal_reason'); return; }   // block submit with no reason
-        var units = removeQty;
-        if (removeUnits && removeQty >= 2) {
-            units = parseInt(removeUnits.value, 10);
-            if (!(units >= 1 && units <= removeQty)) { markRemoveError('units', 'Enter between 1 and ' + removeQty + ' units.'); return; }
-        }
-        var data = {
-            id: id, removal_reason: reason, removal_note: note, units: units,
-            disposal_date: (remDateEl && remDateEl.value) || todayYmd(),
-            disposal_value: remValueEl ? remValueEl.value.trim() : '',
-            disposed_to: remToEl ? remToEl.value.trim() : ''
-        };
-        if (data.disposal_date > todayYmd()) { markRemoveError('disposal_date'); return; }
-        var proceeds = Number(data.disposal_value) || 0;
-        if (data.disposal_value !== '' && !(proceeds >= 0)) { markRemoveError('disposal_value', 'Enter a valid amount.'); return; }
-        if (reason === 'sold' && !(proceeds > 0)) { markRemoveError('disposal_value', 'Enter the sale proceeds.'); return; }
-        if (reason === 'sold' && remRecCb && remRecCb.checked && proceeds > 0) {
-            if (!remTMethod || !remTMethod.value) { markRemoveError('treasury_method'); return; }
-            data.record_treasury = '1';
-            data.treasury_category = (remTCat && remTCat.value) || 'income_other';
-            data.treasury_method = remTMethod.value;
-        }
-
-        var name = removeRow.Name || '';
-        var full = units >= removeQty;
-        var saveBtn = document.getElementById('inv-r-save');
-        if (saveBtn) { saveBtn.disabled = true; }
-        postForm('removeitem', data).then(function (j) {
-            if (saveBtn) { saveBtn.disabled = false; }
-            if (j.status === 0) {
-                closeRemoveModal(); refreshAll();
-                if (full) {
-                    toast('Moved ' + quoted(name) + ' to Removed', { actions: [
-                        { label: 'Undo', fn: function () { undoPost('restoreitem', { id: id }, 'Could not undo the removal.', warnTreasuryOnRestore); } },
-                        { label: 'View', fn: function () { setStatus('removed'); } }
-                    ] });
-                } else {
-                    toast('Removed ' + units + ' unit' + (units === 1 ? '' : 's') + ' of ' + quoted(name), { actions: [
-                        { label: 'View', fn: function () { setStatus('removed'); } }
-                    ] });
-                }
+    /* Player search, scoped to this register's kingdom (a park's register uses its kingdom). */
+    function playerCombo(input, idEl, list, onLink) {
+        function meta(p) { return (p.KAbbr || '') + (p.PAbbr ? ':' + p.PAbbr : ''); }
+        return combo({
+            input: input, list: list, min: 2, delay: 250, empty: 'No players found', label: 'Players',
+            onType: function () { idEl.value = '0'; onLink(''); },   // typing makes it free text again
+            source: function (term) {
+                return fetch(cfg.uir + 'KingdomAjax/playersearch/' + cfg.kingdomId + '&scope=own&include_inactive=1&q=' + encodeURIComponent(term), { credentials: 'same-origin' })
+                    .then(function (r) { return r.json(); }).then(function (d) { return Array.isArray(d) ? d : []; });
+            },
+            render: function (p) {
+                return esc(p.Persona) + ' <span class="inv-ac-meta">(' + esc(meta(p)) + ')' + (Number(p.Active) === 0 ? ', inactive' : '') + '</span>';
+            },
+            pick: function (p) {
+                input.value = p.Persona || ''; idEl.value = String(Number(p.MundaneId) || 0);
+                input.dispatchEvent(new Event('change', { bubbles: true }));
+                onLink(input.value + (meta(p) ? ' (' + meta(p) + ')' : ''));
             }
-            else { markRemoveError('_form', j.error || 'Could not remove this item.'); }
-        }).catch(function () {
-            if (saveBtn) { saveBtn.disabled = false; }
-            markRemoveError('_form', 'Network error — please try again.');
         });
     }
-    function bindRemoveModal() {
-        if (!removeOverlay) { return; }
-        Array.prototype.forEach.call(removeOverlay.querySelectorAll('[data-inv-remove-close]'), function (b) {
-            b.addEventListener('click', closeRemoveModal);
-        });
-        removeOverlay.addEventListener('click', function (e) { if (e.target === removeOverlay) { closeRemoveModal(); } });
-        document.addEventListener('keydown', function (e) {
-            if (e.key === 'Escape' && removeOverlay.classList.contains('rp-open')) { closeRemoveModal(); }
-        });
-        if (removeForm) { removeForm.addEventListener('submit', submitRemove); }
-        if (removeUnits) { removeUnits.addEventListener('input', syncRemoveBook); }
-        if (remRecCb) { remRecCb.addEventListener('change', syncRemoveSold); }
-        // Clear the reason error as soon as a reason is chosen.
-        if (removeReason) {
-            removeReason.addEventListener('change', function () {
-                syncRemoveSold();
-                if (removeReason.value) {
-                    var wrap = removeReason.closest('.rp-field');
-                    if (wrap) { wrap.classList.remove('rp-has-err'); }
-                }
-            });
+    /* Location: pick a known one or type a new one; warn when a new one is nearly an old one. */
+    function squash(s) { return normKey(s).replace(/[^a-z0-9]+/g, ''); }
+    function nearDuplicate(v) {
+        v = v.trim();
+        if (!v || locations.indexOf(v) !== -1) { return ''; }
+        var k = squash(v);
+        return k ? (locations.filter(function (l) { return squash(l) === k; })[0] || '') : '';
+    }
+    function locationCombo(input, list, dupeEl) {
+        function check() {
+            var d = nearDuplicate(input.value);
+            dupeEl.hidden = !d;
+            dupeEl.innerHTML = d ? 'You already use ' + esc(quoted(d)) + '. <button type="button" class="inv-link">Use that</button>' : '';
         }
+        combo({
+            input: input, list: list, min: 1, delay: 0, browse: true, label: 'Known locations', render: esc,
+            source: function (term) { var k = normKey(term); return locations.filter(function (l) { return normKey(l).indexOf(k) !== -1; }).slice(0, 50); },
+            pick: function (l) { input.value = l; input.dispatchEvent(new Event('change', { bubbles: true })); }
+        });
+        input.addEventListener('input', check);
+        input.addEventListener('change', check);
+        dupeEl.addEventListener('mousedown', function (e) { e.preventDefault(); });
+        dupeEl.addEventListener('click', function (e) {
+            if (!e.target.closest('button')) { return; }
+            input.value = nearDuplicate(input.value) || input.value; check(); input.focus();
+        });
+        return { check: check };
     }
-    /* A restored item whose sale was recorded in Treasury keeps that income entry: say so (sticky). */
-    function warnTreasuryOnRestore(detail) {
-        var te = Number((detail || {}).TreasuryEntryId) || 0;
+
+    /* =====================================================
+       Add / Edit
+       ===================================================== */
+    var editId = '', loadedQty = null;   // '' = adding; a failed load can never turn into an add
+    var acqInput = byId('inv-i-acquired'), heldBy = byId('inv-i-heldby'), heldById = byId('inv-i-heldby-player-id');
+    var fpOpts = { dateFormat: 'Y-m-d', altInput: true, altFormat: 'M j, Y', allowInput: false };
+    var fpAcq = window.flatpickr ? flatpickr(acqInput, fpOpts) : null;
+    var itemModal = formModal('inv-item-overlay', '#inv-i-name', function () { editId = ''; });
+    function setLinked(label) {
+        byId('inv-i-heldby-chip').hidden = !label;
+        byId('inv-i-heldby-chip-label').textContent = label || '';
+    }
+    playerCombo(heldBy, heldById, byId('inv-i-heldby-results'), setLinked);
+    var itemLoc = locationCombo(byId('inv-i-location'), byId('inv-i-location-results'), byId('inv-i-location-dupe'));
+    byId('inv-i-heldby-unlink').addEventListener('click', function () { heldById.value = '0'; setLinked(''); heldBy.focus(); });
+    function setCondition(c) {
+        byId('inv-i-condition').value = c || 'good';
+        each(byId('inv-i-cond-seg').querySelectorAll('button'), function (b) {
+            var on = b.getAttribute('data-cond') === byId('inv-i-condition').value;
+            b.classList.toggle('rp-seg-on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false');
+        });
+    }
+    byId('inv-i-cond-seg').addEventListener('click', function (e) { var b = e.target.closest('button[data-cond]'); if (b) { setCondition(b.getAttribute('data-cond')); } });
+    function qtyLowered() { return !!editId && loadedQty !== null && parseInt(byId('inv-i-quantity').value, 10) < loadedQty; }
+    function syncChangeNote() { byId('inv-i-change-note-field').hidden = !qtyLowered(); }
+    byId('inv-i-quantity').addEventListener('input', syncChangeNote);
+    function fillItem(e) {
+        itemModal.form.reset();
+        byId('inv-i-name').value = e.name || '';
+        byId('inv-i-category').value = e.category || '';
+        byId('inv-i-quantity').value = e.quantity != null ? e.quantity : 1;
+        byId('inv-i-unit-value').value = e.unit_value != null && e.unit_value !== '' ? Number(e.unit_value).toFixed(2) : '';
+        byId('inv-i-location').value = e.location || '';
+        byId('inv-i-notes').value = e.notes || '';
+        heldBy.value = e.held_by || '';
+        heldById.value = String(parseInt(e.held_by_player_id, 10) || 0);
+        setLinked(heldById.value !== '0' ? (e.held_by_player_label || e.held_by || '') : '');
+        setCondition(e.condition);
+        var d = String(e.acquired_date || '').slice(0, 10);
+        if (fpAcq) { if (d) { fpAcq.setDate(d, false); } else { fpAcq.clear(false); } } else { acqInput.value = d; }
+        syncChangeNote();
+        itemLoc.check();
+    }
+    function openAdd() {
+        editId = ''; loadedQty = null;
+        fillItem({});
+        byId('inv-item-title').textContent = 'Add item';
+        itemModal.btn.textContent = 'Add item'; itemModal.btn.disabled = false;
+        itemModal.open();
+    }
+    function openEdit(id) {
+        var key = editId = String(id);
+        loadedQty = null;
+        fillItem({});
+        byId('inv-item-title').textContent = 'Edit ' + ((rowsById[id] || {}).Name || 'item');
+        itemModal.btn.textContent = 'Loading\u2026'; itemModal.btn.disabled = true;
+        itemModal.open();
+        getJson('getitem&id=' + encodeURIComponent(id)).then(function (d) {
+            if (editId !== key) { return; }   // closed, or another item opened meanwhile
+            loadedQty = parseInt(d.quantity, 10);
+            if (isNaN(loadedQty)) { loadedQty = null; }
+            fillItem(d);
+            itemModal.snapshot();
+            itemModal.btn.textContent = 'Save changes'; itemModal.btn.disabled = false;
+        }, function (e) {
+            if (editId !== key) { return; }
+            itemModal.btn.textContent = 'Save changes';   // stays disabled
+            itemModal.err.form('This item couldn\u2019t be loaded. ' + e.message + ' Close this and try again.');
+        });
+    }
+    itemModal.form.addEventListener('submit', function (ev) {
+        ev.preventDefault();
+        if (itemModal.btn.disabled) { return; }
+        var err = itemModal.err, isEdit = !!editId;
+        err.clear();
+        var uv = byId('inv-i-unit-value');
+        var data = {
+            name: byId('inv-i-name').value.trim(), category: byId('inv-i-category').value, quantity: byId('inv-i-quantity').value,
+            condition: byId('inv-i-condition').value, unit_value: uv.value || '0', location: byId('inv-i-location').value.trim(),
+            held_by: heldBy.value.trim(), held_by_player_id: heldById.value || '0', acquired_date: acqInput.value, notes: byId('inv-i-notes').value
+        };
+        if (!data.name) { err.mark('name'); }
+        if (!/^\d+$/.test(data.quantity) || Number(data.quantity) < 1) { err.mark('quantity', 'Enter a whole number, 1 or more.'); }
+        if (!data.category) { err.mark('category'); }
+        if (!uv.validity.valid && uv.validity.badInput || Number(data.unit_value) < 0) { err.mark('unit_value'); }
+        if (isEdit) {
+            data.id = editId;
+            if (loadedQty !== null) { data.expected_quantity = loadedQty; }
+            data.change_note = qtyLowered() ? byId('inv-i-change-note').value.trim() : '';
+            if (qtyLowered() && !data.change_note) { err.mark('change_note'); }
+        }
+        if (err.focusFirst()) { return; }
+        itemModal.submit(isEdit ? 'edititem' : 'additem', data, function () {
+            loadLocations();
+            toast((isEdit ? 'Saved ' : 'Added ') + quoted(data.name));
+        }, 'This item couldn\u2019t be saved.');
+    });
+
+    /* =====================================================
+       Remove / restore / delete / undelete / split
+       ===================================================== */
+    var remRow = {}, remQty = 1;
+    var fpRem = window.flatpickr ? flatpickr(byId('inv-r-date'), Object.assign({ maxDate: 'today' }, fpOpts)) : null;
+    var remModal = formModal('inv-remove-overlay', '#inv-r-reason');
+    function remUnits() { var u = parseInt(byId('inv-r-units').value, 10); return remQty < 2 ? 1 : (u >= 1 && u <= remQty ? u : remQty); }
+    function syncRemove() {
+        var sold = byId('inv-r-reason').value === 'sold', u = remUnits(), each1 = Number(remRow.UnitValue) || 0;
+        byId('inv-r-value-opt').textContent = sold ? '(required)' : '(optional)';
+        byId('inv-r-treasury').hidden = !sold;
+        byId('inv-r-treasury-fields').hidden = !(sold && byId('inv-r-rec').checked);
+        byId('inv-r-book').textContent = 'Book value ' + money(u * each1) + ' (' + u + ' \u00d7 ' + money(each1) + ').' +
+            (u < remQty ? ' Enter proceeds for the units being removed only.' : '');
+    }
+    ['inv-r-reason', 'inv-r-rec'].forEach(function (id) { byId(id).addEventListener('change', syncRemove); });
+    byId('inv-r-units').addEventListener('input', syncRemove);
+    function openRemove(id) {
+        remRow = rowsById[id] || {}; remQty = Math.max(1, units(remRow));
+        remModal.form.reset();
+        byId('inv-remove-title').textContent = 'Remove ' + quoted(remRow.Name) + ' from inventory';
+        if (fpRem) { fpRem.setDate(todayYmd(), false); } else { byId('inv-r-date').value = todayYmd(); }
+        byId('inv-r-units').max = remQty; byId('inv-r-units').value = remQty;
+        byId('inv-r-units-hint').textContent = 'Of ' + remQty + '. If you remove fewer, the rest stay active.';
+        byId('inv-r-units-field').hidden = remQty < 2;
+        syncRemove();
+        remModal.open();
+    }
+    remModal.form.addEventListener('submit', function (ev) {
+        ev.preventDefault();
+        if (remModal.btn.disabled) { return; }
+        var err = remModal.err, row = remRow, n = remQty < 2 ? 1 : Number(byId('inv-r-units').value);
+        err.clear();
+        var data = { id: row.Id, removal_reason: byId('inv-r-reason').value, removal_note: byId('inv-r-note').value, units: n,
+            disposal_date: byId('inv-r-date').value || todayYmd(), disposal_value: byId('inv-r-value').value.trim(), disposed_to: byId('inv-r-to').value.trim() };
+        var got = Number(data.disposal_value), sold = data.removal_reason === 'sold';
+        if (!data.removal_reason) { err.mark('removal_reason'); }
+        if (!(n >= 1 && n <= remQty) || n % 1) { err.mark('units', 'Enter a whole number from 1 to ' + remQty + '.'); }
+        if (data.disposal_date > todayYmd()) { err.mark('disposal_date'); }
+        if (byId('inv-r-value').validity.badInput || !(got >= 0)) { err.mark('disposal_value', 'Enter an amount of 0 or more.'); }
+        else if (sold && !(got > 0)) { err.mark('disposal_value', 'Enter the sale price.'); }
+        if (sold && byId('inv-r-rec').checked) {
+            data.record_treasury = '1';
+            data.treasury_category = byId('inv-r-tcat').value || 'income_other';
+            data.treasury_method = byId('inv-r-tmethod').value;
+            if (!data.treasury_method) { err.mark('treasury_method'); }
+        }
+        if (err.focusFirst()) { return; }
+        var view = { label: 'View', fn: function () { tabs.show('inv-panel-register'); setStatus('removed'); } };
+        remModal.submit('removeitem', data, function () {
+            if (n >= units(row)) {
+                toast('Moved ' + quoted(row.Name) + ' to Removed.', { actions: [
+                    { label: 'Undo', fn: function () { undoPost('restoreitem', { id: row.Id }, 'The removal couldn\u2019t be undone.', warnTreasury); } }, view] });
+            } else { toast('Removed ' + n + ' of ' + quoted(row.Name) + '.', { actions: [view] }); }
+        }, 'This item couldn\u2019t be removed.');
+    });
+    /* Restoring never reverses the Treasury entry a sale posted: say so and leave it up. */
+    function warnTreasury(d) {
+        var te = Number((d || {}).TreasuryEntryId) || 0;
         if (te > 0) {
-            toast('This item\u2019s sale was recorded in Treasury (entry #' + te + '). Restoring it did not reverse that entry \u2014 adjust Treasury if needed.',
+            toast('This item\u2019s sale was recorded in Treasury (entry #' + te + '). Restoring it did not reverse that entry; adjust Treasury if needed.',
                 { warn: true, sticky: true, link: { label: 'Open Treasury', href: treasuryUrl } });
         }
     }
+    function simplePost(action, data, failMsg, ok) {
+        postForm(action, data).then(function (j) {
+            if (j.status === 0) { refreshAll(); ok(j.detail || {}); }
+            else { toast(failMsg + ' ' + errText(j, ''), { warn: true, sticky: true }); }
+        }, function () { refreshAll(); toast(NET_MSG, { warn: true, sticky: true }); });
+    }
     function restoreItem(id) {
         var r = rowsById[id] || {};
-        invConfirm({
-            title: 'Restore item',
-            body: 'Return this item to active inventory?',
-            confirmLabel: 'Restore',
+        RpModal.confirm({ title: 'Restore ' + quoted(r.Name) + '?', body: 'It goes back to active inventory and its removal details are cleared.', confirmLabel: 'Restore',
             onConfirm: function () {
-                postForm('restoreitem', { id: id }).then(function (j) {
-                    if (j.status === 0) {
-                        refreshAll();
-                        // Undo re-removes with the prior disposal details; never re-records Treasury income.
-                        var redo = {
-                            id: id, removal_reason: r.RemovalReason || '', removal_note: r.RemovalNote || '',
-                            units: Number(r.Quantity) || 1,
-                            disposal_date: String(r.DisposalDate || r.RemovedAt || '').slice(0, 10),
-                            disposal_value: (Number(r.DisposalValue) || 0) > 0 ? String(r.DisposalValue) : '',
-                            disposed_to: r.DisposedTo || ''
-                        };
-                        toast('Restored ' + quoted(r.Name), { actions: [
-                            { label: 'Undo', fn: function () { undoPost('removeitem', redo, 'Could not undo the restore.'); } }
-                        ] });
-                        warnTreasuryOnRestore(j.detail || {});
-                    }
-                    else { invConfirm({ title: 'Restore failed', body: (j.error || 'Could not restore this item.'), confirmLabel: 'OK', cancelLabel: 'Close' }); }
-                }).catch(function () {
-                    invConfirm({ title: 'Restore failed', body: 'Network error \u2014 please try again.', confirmLabel: 'OK', cancelLabel: 'Close' });
+                simplePost('restoreitem', { id: id }, 'This item couldn\u2019t be restored.', function (d) {
+                    // Undo removes it again with the same details; it never posts to Treasury a second time.
+                    var again = { id: id, removal_reason: r.RemovalReason || '', removal_note: r.RemovalNote || '', units: units(r) || 1,
+                        disposal_date: String(r.DisposalDate || r.RemovedAt || '').slice(0, 10),
+                        disposal_value: Number(r.DisposalValue) > 0 ? String(r.DisposalValue) : '', disposed_to: r.DisposedTo || '' };
+                    toast('Restored ' + quoted(r.Name) + '.', { actions: [{ label: 'Undo', fn: function () { undoPost('removeitem', again, 'The restore couldn\u2019t be undone.'); } }] });
+                    warnTreasury(d);
                 });
-            }
-        });
+            } });
     }
     function undeleteItem(id) {
-        invConfirm({
-            title: 'Undelete record',
-            body: 'Bring this record back into the register?',
-            confirmLabel: 'Undelete',
-            onConfirm: function () {
-                var uname = (rowsById[id] || {}).Name;
-                postForm('undeleteitem', { id: id }).then(function (j) {
-                    if (j.status === 0) { refreshAll(); toast('Undeleted ' + quoted(uname)); }
-                    else { invConfirm({ title: 'Undelete failed', body: (j.error || 'Could not undelete this item.'), confirmLabel: 'OK', cancelLabel: 'Close' }); }
-                }).catch(function () {
-                    invConfirm({ title: 'Undelete failed', body: 'Network error \u2014 please try again.', confirmLabel: 'OK', cancelLabel: 'Close' });
-                });
-            }
-        });
-    }
-
-    /* ---- Small form-modal helper for the Delete and Split dialogs ---- */
-    function formModal(ovId, closeAttr) {
-        var ov = document.getElementById(ovId);
-        var fm = ov ? ov.querySelector('form') : null;
-        var m = {
-            ov: ov, form: fm,
-            clear: function () {
-                Array.prototype.forEach.call(fm.querySelectorAll('.rp-field.rp-has-err'), function (f) { f.classList.remove('rp-has-err'); });
-                var fe = fm.querySelector('[data-err="_form"]');
-                if (fe) { fe.textContent = ''; fe.style.display = 'none'; }
-            },
-            err: function (field, msg) {
-                var el = fm.querySelector('[data-err="' + field + '"]');
-                if (!el) { return; }
-                if (field === '_form') { el.textContent = msg; el.style.display = 'block'; return; }
-                if (msg) { el.textContent = msg; }
-                var wrap = el.closest('.rp-field'); if (wrap) { wrap.classList.add('rp-has-err'); }
-            },
-            open: function () {
-                m.clear(); rememberOpener(ov);
-                ov.classList.add('rp-open'); ov.setAttribute('aria-hidden', 'false');
-            },
-            close: function () {
-                ov.classList.remove('rp-open'); ov.setAttribute('aria-hidden', 'true');
-                returnFocus(ov);
-            }
-        };
-        if (ov) {
-            Array.prototype.forEach.call(ov.querySelectorAll('[' + closeAttr + ']'), function (b) { b.addEventListener('click', m.close); });
-            ov.addEventListener('click', function (e) { if (e.target === ov) { m.close(); } });
-            document.addEventListener('keydown', function (e) {
-                if (e.key === 'Escape' && ov.classList.contains('rp-open') && topOverlay() === ov) { m.close(); }
-            });
-        }
-        return m;
-    }
-    function topOverlay() {
-        var open = document.querySelectorAll('.rp-modal-overlay.rp-open');
-        return open.length ? open[open.length - 1] : null;
-    }
-
-    /* Delete: required "why is this a mis-entry" note; server errors shown in the modal. */
-    var delModal = formModal('inv-delete-overlay', 'data-inv-delete-close');
-    var delId = '';
-    var delNote = document.getElementById('inv-d-note');
-    function deleteItem(id) {
-        if (!delModal.ov) { return; }
-        delId = String(id);
-        delNote.value = '';
-        delModal.open();
-        delNote.focus();
-    }
-    if (delModal.form) {
-        delModal.form.addEventListener('submit', function (ev) {
-            ev.preventDefault();
-            delModal.clear();
-            var note = delNote.value.trim();
-            if (!note) { delModal.err('delete_note'); return; }
-            var btn = document.getElementById('inv-d-save');
-            btn.disabled = true;
-            var did = delId, dname = (rowsById[delId] || {}).Name;
-            postForm('deleteitem', { id: did, delete_note: note }).then(function (j) {
-                btn.disabled = false;
-                if (j.status === 0) {
-                    delModal.close(); refreshAll();
-                    toast('Deleted ' + quoted(dname), { actions: [
-                        { label: 'Undo', fn: function () { undoPost('undeleteitem', { id: did }, 'Could not undo the delete.'); } }
-                    ] });
-                }
-                else { delModal.err('_form', j.error || 'Could not delete this item.'); }
-            }).catch(function () {
-                btn.disabled = false;
-                delModal.err('_form', 'Network error — please try again.');
-            });
-        });
-    }
-
-    /* Split: move 1..quantity-1 units into a new, otherwise identical line item. */
-    var splitModal = formModal('inv-split-overlay', 'data-inv-split-close');
-    var splitId = '', splitQty = 0;
-    var splitUnits = document.getElementById('inv-s-units');
-    function splitItem(id) {
-        if (!splitModal.ov) { return; }
-        var r = rowsById[id] || {};
-        splitId = String(id);
-        splitQty = Number(r.Quantity) || 0;
-        if (splitQty < 2) { return; }
-        document.getElementById('inv-s-intro').textContent = '“' + (r.Name || 'This item') + '” has ' + splitQty +
-            ' units. Move some of them to a new line item — then edit that line to give it its own holder, location, or condition.';
-        document.getElementById('inv-s-hint').textContent = 'Between 1 and ' + (splitQty - 1) + '.';
-        splitUnits.min = '1';
-        splitUnits.max = String(splitQty - 1);
-        splitUnits.value = '1';
-        splitModal.open();
-        splitUnits.focus();
-    }
-    if (splitModal.form) {
-        splitModal.form.addEventListener('submit', function (ev) {
-            ev.preventDefault();
-            splitModal.clear();
-            var units = parseInt(splitUnits.value, 10);
-            if (!(units >= 1 && units <= splitQty - 1)) { splitModal.err('units', 'Enter between 1 and ' + (splitQty - 1) + ' units.'); return; }
-            var btn = document.getElementById('inv-s-save');
-            btn.disabled = true;
-            var sname = (rowsById[splitId] || {}).Name;
-            postForm('splititem', { id: splitId, units: units }).then(function (j) {
-                btn.disabled = false;
-                if (j.status === 0) {
-                    splitModal.close(); refreshAll();
-                    toast('Split ' + units + ' unit' + (units === 1 ? '' : 's') + ' of ' + quoted(sname) + ' into a new line item');
-                }
-                else { splitModal.err('_form', j.error || 'Could not split this item.'); }
-            }).catch(function () {
-                btn.disabled = false;
-                splitModal.err('_form', 'Network error — please try again.');
-            });
-        });
-    }
-
-    /* =====================================================
-       Verification: one row (Actions menu) or everything the current filters match.
-       ===================================================== */
-    function verifyItem(id) {
-        var vid = parseInt(id, 10);
-        if (!(vid > 0)) { return; }
         var name = (rowsById[id] || {}).Name;
-        postForm('verifyitems', { ids: String(vid) }).then(function (j) {
-            if (j.status === 0) { refreshAll(); toast('Marked ' + quoted(name) + ' verified'); }
-            else { toast(j.error || 'Could not mark this item verified.', { warn: true }); }
-        }).catch(function () { toast('Network error \u2014 could not mark this item verified.', { warn: true }); });
+        simplePost('undeleteitem', { id: id }, 'This record couldn\u2019t be undeleted.', function () { toast('Undeleted ' + quoted(name) + '.'); });
     }
-    function verifyAllShown() {
-        if (state.status !== 'active' || !(state.total > 0)) { return; }
-        var n = state.total;
-        invConfirm({
-            title: 'Mark verified',
-            body: 'Mark ' + n + ' item' + (n === 1 ? '' : 's') + ' matching the current filters as verified today?',
-            confirmLabel: 'Mark verified',
-            onConfirm: function () {
-                var vf = filterParams();
-                vf.by_filter = 1;   // the server requires an explicit opt-in for a filter-wide verify
-                postForm('verifyitems', vf).then(function (j) {
-                    if (j.status === 0) {
-                        refreshAll();
-                        var c = Number((j.detail || {}).Count);
-                        if (isNaN(c)) { c = n; }
-                        toast('Marked ' + c + ' item' + (c === 1 ? '' : 's') + ' verified');
-                    } else { toast(j.error || 'Could not mark these items verified.', { warn: true }); }
-                }).catch(function () { toast('Network error \u2014 could not mark these items verified.', { warn: true }); });
-            }
-        });
+    var delModal = formModal('inv-delete-overlay', '#inv-d-note'), delId = '';
+    function openDelete(id) {
+        delId = String(id);
+        delModal.form.reset();
+        byId('inv-delete-title').textContent = 'Delete the record for ' + quoted((rowsById[id] || {}).Name) + '?';
+        delModal.open();
     }
+    delModal.form.addEventListener('submit', function (ev) {
+        ev.preventDefault();
+        if (delModal.btn.disabled) { return; }
+        var id = delId, name = (rowsById[id] || {}).Name, note = byId('inv-d-note').value.trim();
+        delModal.err.clear();
+        if (!note) { delModal.err.mark('delete_note'); }
+        if (delModal.err.focusFirst()) { return; }
+        delModal.submit('deleteitem', { id: id, delete_note: note }, function () {
+            toast('Deleted ' + quoted(name) + '.', { actions: [
+                { label: 'Undo', fn: function () { undoPost('undeleteitem', { id: id }, 'The delete couldn\u2019t be undone.', function () { toast('Undeleted ' + quoted(name) + '.'); }); } }] });
+        }, 'This record couldn\u2019t be deleted.');
+    });
+    var splitModal = formModal('inv-split-overlay', '#inv-s-units'), splitRow = {};
+    function openSplit(id) {
+        splitRow = rowsById[id] || {};
+        var max = units(splitRow) - 1;
+        splitModal.form.reset();
+        byId('inv-split-title').textContent = 'Split ' + quoted(splitRow.Name);
+        byId('inv-s-intro').textContent = 'This line has ' + (max + 1) + ' units. Move some to their own line when they need a different location or condition. Lines can\u2019t be merged again.';
+        byId('inv-s-hint').textContent = 'From 1 to ' + max + '.';
+        byId('inv-s-units').max = max; byId('inv-s-units').value = 1;
+        splitModal.open();
+    }
+    splitModal.form.addEventListener('submit', function (ev) {
+        ev.preventDefault();
+        if (splitModal.btn.disabled) { return; }
+        var max = units(splitRow) - 1, n = Number(byId('inv-s-units').value), name = splitRow.Name;
+        splitModal.err.clear();
+        if (!(n >= 1 && n <= max) || n % 1) { splitModal.err.mark('units', 'Enter a whole number from 1 to ' + max + '.'); }
+        if (splitModal.err.focusFirst()) { return; }
+        splitModal.submit('splititem', { id: splitRow.Id, units: n }, function () {
+            toast('Moved ' + plural(n, 'unit') + ' of ' + quoted(name) + ' to a new line.');
+        }, 'This item couldn\u2019t be split.');
+    });
 
     /* =====================================================
-       Count Sheet: a print-friendly new window (same-origin about:blank, built via the
-       DOM) of ACTIVE items matching the filters, by location, with blank count columns.
+       Hand to… / Return. No single server action does this, so a partial hand-over is
+       splititem, then edititem on the new line. If the second fails the first has already
+       happened: say exactly that, and let "Try again" repeat only the second step.
        ===================================================== */
-    function filterSummaryText() {
-        var parts = [];
-        if (state.q) { parts.push('Search: ' + state.q); }
-        if (state.category) { parts.push('Category: ' + catLabel(state.category)); }
-        if (state.condition) { parts.push('Condition: ' + condLabel(state.condition)); }
-        if (state.location) { parts.push('Location: ' + state.location); }
-        if (state.held_by_player_id > 0 || state.held_by) { parts.push('Held by: ' + (state.holderLabel || state.held_by)); }
-        if (state.stale) { parts.push('Not verified in 12 months'); }
-        return parts.length ? parts.join(' \u00b7 ') : 'All active items';
+    var popEl = byId('inv-pop'), popForm = byId('inv-pop-form'), popBtn = byId('inv-pop-save');
+    var popErr = fieldErrors(popForm), pop = null;
+    var pPerson = byId('inv-p-person'), pPersonId = byId('inv-p-person-id'), pUnits = byId('inv-p-units'), pLoc = byId('inv-p-loc');
+    function popLinked(label) {
+        byId('inv-p-linked').hidden = !label;
+        byId('inv-p-linked').textContent = label ? 'Linked to ' + label : '';
     }
+    playerCombo(pPerson, pPersonId, byId('inv-p-person-results'), popLinked);
+    var popLoc = locationCombo(pLoc, byId('inv-p-loc-results'), byId('inv-p-loc-dupe'));
+
+    function placePop() {
+        if (!pop) { return; }
+        var t = document.contains(pop.trigger) ? pop.trigger : null;
+        if (!t) { return; }
+        var r = t.getBoundingClientRect(), w = popEl.offsetWidth, h = popEl.offsetHeight, vw = document.documentElement.clientWidth;
+        var top = r.bottom + 6;
+        if (top + h > window.innerHeight - 8 && r.top - h - 6 >= 8) { top = r.top - h - 6; }
+        popEl.style.left = Math.round(Math.max(8, Math.min(r.right - w, vw - w - 8)) + window.pageXOffset) + 'px';
+        popEl.style.top = Math.round(top + window.pageYOffset) + 'px';
+    }
+    function openPop(id, mode, trigger) {
+        var r = rowsById[id];
+        if (!r) { return; }
+        closePop(false);
+        var q = units(r);
+        pop = { id: r.Id, mode: mode, qty: q, name: r.Name, holder: r.HeldBy, trigger: trigger, busy: false, split: null };
+        popForm.reset(); popErr.clear(); popLinked('');
+        pPersonId.value = '0'; pUnits.disabled = false; pUnits.max = q; pUnits.value = q;
+        pLoc.value = mode === 'return' ? (r.Location || '') : '';
+        popLoc.check();
+        byId('inv-pop-title').textContent = mode === 'hand' ? 'Hand ' + quoted(r.Name) + ' to\u2026' : 'Return ' + quoted(r.Name) + ' from ' + r.HeldBy;
+        byId('inv-p-person-field').hidden = mode !== 'hand';
+        byId('inv-p-loc-field').hidden = mode !== 'return';
+        byId('inv-p-units-field').hidden = q < 2;
+        byId('inv-p-units-hint').textContent = 'Of ' + q + '. ' + (mode === 'hand' ? 'Handing over fewer moves them to their own line.' : 'Returning fewer moves them to their own line.');
+        popBtn.disabled = false; popBtn.textContent = mode === 'hand' ? 'Hand over' : 'Return';
+        popEl.hidden = false;
+        placePop();
+        (mode === 'hand' ? pPerson : (q >= 2 ? pUnits : popBtn)).focus({ preventScroll: true });
+    }
+    function closePop(refocus) {
+        if (!pop || pop.busy) { return; }
+        var p = pop;
+        pop = null;
+        popEl.hidden = true;
+        if (refocus) {
+            var t = document.contains(p.trigger) ? p.trigger : app.querySelector('tr[data-id="' + p.id + '"] [data-rp-row-menu]');
+            if (t) { t.focus(); }
+        }
+        if (p.split) {
+            toast(plural(p.split.n, 'unit') + ' of ' + quoted(p.name) + (p.split.n === 1 ? ' was' : ' were') + ' moved to a separate line, but ' +
+                (p.mode === 'hand' ? 'no holder was saved.' : 'the return wasn\u2019t saved.') +
+                ' Use the \u22ef menu on that line to finish.', { warn: true, sticky: true });
+        }
+    }
+    function popDirty() { return !!pop && (pPerson.value.trim() !== '' || String(pUnits.value) !== String(pop.qty) || !!pop.split || pLoc.value !== ((rowsById[pop.id] || {}).Location || '') && pop.mode === 'return'); }
+    byId('inv-pop-cancel').addEventListener('click', function () { closePop(true); });
+    popEl.addEventListener('keydown', function (e) {
+        if (e.defaultPrevented) { return; }
+        if (e.key === 'Escape') { e.preventDefault(); closePop(true); }
+        else if (e.key === 'Tab') {
+            var f = Array.prototype.filter.call(popEl.querySelectorAll('input:not([type="hidden"]), button'), function (x) { return !x.disabled && x.offsetParent; });
+            var i = f.indexOf(document.activeElement);
+            if (e.shiftKey ? i <= 0 : i === f.length - 1) { e.preventDefault(); f[e.shiftKey ? f.length - 1 : 0].focus(); }
+        }
+    });
+    document.addEventListener('mousedown', function (e) {
+        if (pop && !popEl.contains(e.target) && !toastRegion.contains(e.target) && !popDirty()) { closePop(false); }
+    });
+    window.addEventListener('resize', placePop);
+
+    /* edititem saves every field, so start from the full stored record. */
+    function editPayload(item, id, qty, change) {
+        var d = { id: id, name: item.name, category: item.category, quantity: qty, expected_quantity: qty, condition: item.condition,
+            unit_value: item.unit_value, location: item.location || '', held_by: item.held_by || '', held_by_player_id: Number(item.held_by_player_id) || 0,
+            acquired_date: String(item.acquired_date || '').slice(0, 10), notes: item.notes || '' };
+        Object.keys(change || {}).forEach(function (k) { d[k] = change[k]; });
+        return d;
+    }
+    popForm.addEventListener('submit', function (ev) {
+        ev.preventDefault();
+        if (!pop || pop.busy || popBtn.disabled) { return; }
+        var p = pop, n = p.split ? p.split.n : (p.qty < 2 ? p.qty : Number(pUnits.value));
+        popErr.clear();
+        if (p.mode === 'hand' && !pPerson.value.trim()) { popErr.mark('person'); }
+        if (!(n >= 1 && n <= p.qty) || n % 1) { popErr.mark('units', 'Enter a whole number from 1 to ' + p.qty + '.'); }
+        if (popErr.focusFirst()) { return; }
+        var change = p.mode === 'hand'
+            ? { held_by: pPerson.value.trim(), held_by_player_id: pPersonId.value || '0' }
+            : { held_by: '', held_by_player_id: 0, location: pLoc.value.trim() };
+        var label = popBtn.textContent, before = null;
+        function busy(on) { p.busy = on; popBtn.disabled = on; popBtn.textContent = on ? 'Saving\u2026' : label; }
+        function fail(msg, lock) { busy(false); popBtn.disabled = !!lock; popErr.form(msg); placePop(); refreshAll(); }
+        function saveHolder(item, id) {
+            before = item;
+            postForm('edititem', editPayload(item, id, n, change)).then(function (j) {
+                if (j.status !== 0) { failSecond(errText(j, 'The server refused the change.')); return; }
+                busy(false); p.split = null; closePop(true);
+                var what = (n > 1 || p.qty > 1 ? n + ' \u00d7 ' : '') + quoted(p.name);
+                var opts = n === p.qty ? { actions: [{ label: 'Undo', fn: function () {
+                    undoPost('edititem', editPayload(before, id, n), 'That couldn\u2019t be undone.');
+                } }] } : {};   // a split can't be merged back, so it has no undo
+                toast(p.mode === 'hand' ? 'Handed ' + what + ' to ' + change.held_by + '.' : 'Returned ' + what + ' from ' + p.holder + '.', opts);
+                refreshAll(); loadLocations();
+            }, function () { failSecond('The server didn\u2019t answer.'); });
+        }
+        function failSecond(why) {
+            if (p.split) {
+                label = 'Try again'; pUnits.disabled = true;
+                fail('Half done. ' + plural(n, 'unit') + (n === 1 ? ' is' : ' are') + ' now on a separate line, but ' +
+                    (p.mode === 'hand' ? 'who has them wasn\u2019t saved. ' : 'the return wasn\u2019t saved. ') + why + ' Try again repeats only that step.');
+            } else { fail((p.mode === 'hand' ? 'The hand-over' : 'The return') + ' wasn\u2019t confirmed. ' + why + ' It\u2019s safe to try again.'); }
+        }
+        busy(true);
+        if (p.split) { saveHolder(p.split.item, p.split.id); return; }
+        getJson('getitem&id=' + encodeURIComponent(p.id)).then(function (item) {
+            if (Number(item.quantity) !== p.qty) {
+                fail('Nothing was changed. This line now has ' + plural(Number(item.quantity) || 0, 'unit') + ', not ' + p.qty + '. Close this and start again.', true);
+                return;
+            }
+            if (n === p.qty) { saveHolder(item, p.id); return; }
+            postForm('splititem', { id: p.id, units: n }).then(function (j) {
+                var nid = j.status === 0 ? Number((j.detail || {}).Id) || 0 : 0;
+                if (!nid) { fail('Nothing was changed. ' + errText(j, 'The units couldn\u2019t be moved to their own line.')); return; }
+                p.split = { id: nid, n: n, item: item };
+                saveHolder(item, nid);
+            }, function () {
+                // Unknown outcome: repeating could split twice, so stop here.
+                fail('The server didn\u2019t answer, so the split may or may not have happened. Close this and look for a new line with ' + plural(n, 'unit') + ' before trying again.', true);
+            });
+        }, function (e) { fail('Nothing was changed. ' + e.message); });
+    });
+
+    /* =====================================================
+       Count mode: mark lines Here / Missing, then stamp the Here lines as verified.
+       Marks survive filter changes, refreshes and a page reload (this tab, one day).
+       ===================================================== */
+    var count = { on: false, marks: {}, busy: false };
+    var COUNT_KEY = 'inv-count-' + cfg.ownerType + '-' + cfg.ownerId;
+    function saveCount() {
+        try {
+            if (count.on) { sessionStorage.setItem(COUNT_KEY, JSON.stringify({ t: Date.now(), marks: count.marks })); }
+            else { sessionStorage.removeItem(COUNT_KEY); }
+        } catch (e) { /* private mode: the count just won't survive a reload */ }
+    }
+    function countStats() {
+        var all = Object.keys(count.marks).length;
+        var shown = active.rows.filter(function (r) { return count.marks[r.Id]; }).length;
+        return { total: active.rows.length, shown: shown, all: all, elsewhere: all - shown };
+    }
+    function syncCountUi() {
+        var c = countStats();
+        var txt = c.shown + ' of ' + c.total + ' counted' + (c.elsewhere ? ', plus ' + c.elsewhere + ' outside these filters' : '');
+        each(document.querySelectorAll('.inv-count-text'), function (el) { if (el.textContent !== txt) { el.textContent = txt; } });
+        each(document.querySelectorAll('[data-count-finish]'), function (b) { b.disabled = !c.all || count.busy; });
+        byId('inv-count-bar').hidden = !count.on;
+        byId('inv-sticky').hidden = count.on;
+        byId('inv-sticky-count').hidden = !count.on;
+        byId('inv-count-start').hidden = count.on;
+    }
+    function startCount() {
+        tabs.show('inv-panel-register');
+        if (count.on) { return; }
+        count.on = true;
+        saveCount();
+        if (state.status !== 'active') { setStatus('active'); } else { renderRegister(true); }
+        syncCountUi();
+    }
+    function endCount() { count.on = false; count.marks = {}; saveCount(); renderRegister(true); }
+    function stopCount(then) {
+        function go() { endCount(); if (typeof then === 'function') { then(); } }
+        var n = Object.keys(count.marks).length;
+        if (!n) { go(); return; }
+        RpModal.confirm({ title: 'Stop counting?', body: 'Your ' + plural(n, 'mark') + ' will be thrown away and nothing will be verified.',
+            confirmLabel: 'Stop counting', cancelLabel: 'Keep counting', danger: true, onConfirm: go });
+    }
+    function mark(btn, r) {
+        var v = btn.getAttribute('data-count');
+        if ((count.marks[r.Id] || {}).v === v) { delete count.marks[r.Id]; } else { count.marks[r.Id] = { v: v, name: r.Name }; }
+        each(btn.parentNode.querySelectorAll('button'), function (b) {
+            b.setAttribute('aria-pressed', (count.marks[r.Id] || {}).v === b.getAttribute('data-count') ? 'true' : 'false');
+        });
+        saveCount();
+        syncCountUi();
+    }
+    function finishCount() {
+        var here = [], missing = [], c = countStats();
+        Object.keys(count.marks).forEach(function (id) { (count.marks[id].v === 'here' ? here : missing).push(id); });
+        var names = missing.map(function (id) { return count.marks[id].name; });
+        var left = c.total - c.shown;
+        var html = '<p style="margin-top:0">' + (here.length ? 'Mark <strong>' + plural(here.length, 'line') + '</strong> as verified today.' : 'Nothing is marked Here, so nothing will be verified.') + '</p>' +
+            (missing.length ? '<p><strong>Missing:</strong> ' + esc(names.slice(0, 20).join(', ')) + (names.length > 20 ? ' and ' + (names.length - 20) + ' more' : '') + '. These aren\u2019t changed.</p>' : '') +
+            (left > 0 ? '<p>' + plural(left, 'line') + ' not counted; ' + (left === 1 ? 'it keeps its' : 'they keep their') + ' last verified date.</p>' : '');
+        RpModal.confirm({ title: 'Finish this count?', bodyHtml: html, confirmLabel: 'Finish', cancelLabel: 'Keep counting', onConfirm: function () { sendCount(here, names); } });
+    }
+    function sendCount(ids, missing) {
+        var done = 0, sent = 0;
+        count.busy = true; syncCountUi();
+        function next() {
+            var part = ids.slice(sent, sent + 500);   // the server takes 500 at a time
+            if (!part.length) { return Promise.resolve(); }
+            return postForm('verifyitems', { ids: part.join(',') }).then(function (j) {
+                if (j.status !== 0) { throw new Error(errText(j, 'The server refused the count.')); }
+                done += Number((j.detail || {}).Count) || 0;
+                sent += part.length;
+                part.forEach(function (id) { delete count.marks[id]; });
+                return next();
+            }, function () { throw new Error('The server didn\u2019t answer.'); });
+        }
+        next().then(function () {
+            count.busy = false;
+            endCount(); refreshAll();
+            var gone = ids.length - done;
+            var msg = (ids.length ? 'Verified ' + plural(done, 'line') + '.' : 'Count finished; nothing verified.') +
+                (gone > 0 ? ' ' + plural(gone, 'line was', 'lines were') + ' no longer active and skipped.' : '');
+            if (missing.length) {
+                toast(msg + ' Missing: ' + missing.slice(0, 8).join(', ') + (missing.length > 8 ? ' and ' + (missing.length - 8) + ' more' : '') +
+                    '. If they\u2019re really gone, use Remove from inventory with the reason Lost.', { warn: true, sticky: true });
+            } else { toast(msg); }
+        }, function (e) {
+            count.busy = false; saveCount(); renderRegister(false); refreshAll();
+            toast((done ? 'Only ' + plural(done, 'line') + ' verified. ' : 'The count wasn\u2019t confirmed. ') + e.message + ' Your remaining marks are still here; press Finish to try again.', { warn: true, sticky: true });
+        });
+    }
+    each(document.querySelectorAll('[data-count-stop]'), function (b) { b.addEventListener('click', function () { stopCount(); }); });
+    each(document.querySelectorAll('[data-count-finish]'), function (b) { b.addEventListener('click', finishCount); });
+
+    /* =====================================================
+       Count sheet: a printable window of the active items matching the filters
+       ===================================================== */
     function openCountSheet() {
         var w = window.open('', '_blank');
-        if (!w) { toast('Your browser blocked the count sheet window \u2014 allow pop-ups for this site and try again.', { warn: true }); return; }
-        var doc = w.document;
-        doc.open();
-        doc.write('<!DOCTYPE html><html><head><meta charset="utf-8"><title>Count Sheet</title></head><body><p>Loading\u2026</p></body></html>');
-        doc.close();
-        var q = new URLSearchParams(filterParams());
-        q.set('status', 'active'); q.set('page', 1); q.set('per', 500); q.set('sort', 'location'); q.set('dir', 'asc');
-        var filtersTxt = filterSummaryText();
-        fetch(cfg.ajax + 'items&' + q.toString(), { credentials: 'same-origin' })
-            .then(function (r) { return r.json(); })
-            .then(function (j) {
-                if (w.closed) { return; }
-                if (j.status !== 0 || !j.detail) { doc.body.textContent = j.error || 'Could not load the items.'; return; }
-                var rows = j.detail.Rows || [], total = Number(j.detail.Total) || rows.length;
-                var title = (cfg.orgName ? cfg.orgName + ' \u2014 ' : '') + 'Inventory Count Sheet';
-                var today = new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
-                var body = rows.map(function (r) {
-                    return '<tr><td>' + escapeHtml(r.Location || '') + '</td><td>' + escapeHtml(r.Name || '') + '</td><td>' +
-                        escapeHtml(catLabel(r.Category)) + '</td><td>' + escapeHtml(condLabel(r.Condition)) + '</td><td class="n">' +
-                        (Number(r.Quantity) || 0) + '</td><td></td><td></td><td></td></tr>';
-                }).join('');
-                doc.open();
-                doc.write('<!DOCTYPE html><html><head><meta charset="utf-8"><title>' + escapeHtml(title) + '</title><style>' +
-                    'body{font:13px/1.4 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#111;background:#fff;margin:24px}' +
-                    '.bar{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;margin-bottom:14px}' +
-                    '.t{font-size:18px;font-weight:700;margin:0 0 4px}.m{color:#444;margin:0}' +
-                    'button{font:inherit;padding:6px 14px;cursor:pointer}' +
-                    'table{width:100%;border-collapse:collapse}th,td{border:1px solid #999;padding:6px 8px;text-align:left;vertical-align:top}' +
-                    'th{background:#eee;font-size:11px;text-transform:uppercase}td.n{text-align:right}' +
-                    'th.w{width:70px}th.nt{width:22%}tr{page-break-inside:avoid}' +
-                    '@media print{.np{display:none}body{margin:0}}</style></head><body>' +
-                    '<div class="bar"><div><p class="t">' + escapeHtml(title) + '</p>' +
-                    '<p class="m">' + escapeHtml(today) + ' \u00b7 ' + escapeHtml(filtersTxt) + '</p>' +
-                    '<p class="m">' + (total > rows.length ? escapeHtml('Showing the first ' + rows.length + ' of ' + total + ' items \u2014 narrow the filters to print the rest.')
-                        : escapeHtml(rows.length + ' item' + (rows.length === 1 ? '' : 's'))) + '</p></div>' +
-                    '<button type="button" class="np" id="cs-print">Print</button></div>' +
-                    '<table><thead><tr><th>Location</th><th>Item</th><th>Category</th><th>Condition</th><th class="w">Expected Qty</th>' +
-                    '<th class="w">Counted</th><th class="w">Initials</th><th class="nt">Notes</th></tr></thead><tbody>' +
-                    (body || '<tr><td colspan="8">No active items match these filters.</td></tr>') + '</tbody></table></body></html>');
-                doc.close();
-                var pb = doc.getElementById('cs-print');
-                if (pb) { pb.addEventListener('click', function () { w.print(); }); }
-            })
-            .catch(function () { if (!w.closed) { doc.body.textContent = 'Could not load the items \u2014 close this window and try again.'; } });
+        if (!w) { toast('Your browser blocked the count sheet window. Allow pop-ups for this site and try again.', { warn: true, sticky: true }); return; }
+        var doc = w.document, filters = filterChips().map(function (c) { return c[1] + ': ' + c[2]; });
+        if (state.q) { filters.unshift('Search: ' + state.q); }
+        function write(title, css, body) {
+            doc.open();
+            doc.write('<!DOCTYPE html><html><head><meta charset="utf-8"><title>' + esc(title) + '</title><style>' + css + '</style></head><body>' + body + '</body></html>');
+            doc.close();
+        }
+        write('Count sheet', '', '<p>Loading\u2026</p>');
+        getJson(itemsPath('active')).then(function (d) {
+            if (w.closed) { return; }
+            var set = toSet(d), rows = set.rows.slice().sort(function (a, b) { return natCmp(a.Location, b.Location, 1) || natCmp(a.Name, b.Name, 1); });
+            var title = (cfg.orgName ? cfg.orgName + ' \u2014 ' : '') + 'Inventory count sheet';
+            write(title,
+                'body{font:13px/1.4 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#111;background:#fff;margin:24px}' +
+                '.bar{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;margin-bottom:14px}.t{font-size:18px;font-weight:700;margin:0 0 4px}.m{color:#444;margin:0}' +
+                'button{font:inherit;padding:6px 14px;cursor:pointer}table{width:100%;border-collapse:collapse}th,td{border:1px solid #999;padding:6px 8px;text-align:left;vertical-align:top}' +
+                'th{background:#eee;font-size:11px;text-transform:uppercase}td.n{text-align:right}th.w{width:70px}th.nt{width:22%}tr{page-break-inside:avoid}@media print{.np{display:none}body{margin:0}}',
+                '<div class="bar"><div><p class="t">' + esc(title) + '</p><p class="m">' + esc(fmtDate(todayYmd()) + ' \u00b7 ' + (filters.join(' \u00b7 ') || 'All active items')) + '</p>' +
+                '<p class="m">' + esc(set.total > rows.length ? 'The first ' + rows.length + ' of ' + set.total + ' lines; narrow the filters to print the rest.' : plural(rows.length, 'line')) + '</p></div>' +
+                '<button type="button" class="np" id="cs-print">Print</button></div><table><thead><tr><th>Location</th><th>Item</th><th>Category</th><th>Condition</th><th class="w">Expected</th>' +
+                '<th class="w">Counted</th><th class="w">Initials</th><th class="nt">Notes</th></tr></thead><tbody>' +
+                (rows.map(function (r) {
+                    return '<tr><td>' + esc(r.Location) + '</td><td>' + esc(r.Name) + '</td><td>' + esc(catLabel(r.Category)) + '</td><td>' + esc(condLabel(r.Condition)) + '</td><td class="n">' + units(r) + '</td><td></td><td></td><td></td></tr>';
+                }).join('') || '<tr><td colspan="8">No active items match these filters.</td></tr>') + '</tbody></table>');
+            doc.getElementById('cs-print').addEventListener('click', function () { w.print(); });
+        }).catch(function (e) { if (!w.closed) { doc.body.textContent = 'The items couldn\u2019t be loaded. ' + e.message + ' Close this window and try again.'; } });
     }
 
     /* =====================================================
-       History (per item) + Change Log (org-wide)
+       History drawer + change log
        ===================================================== */
-    var ACTION_LABELS = { create: 'Created', edit: 'Edited', remove: 'Removed', restore: 'Restored',
-        'delete': 'Deleted', undelete: 'Undeleted', split: 'Split', verify: 'Verified' };
-    var HIST_FIELDS = [
-        ['name', 'Name'], ['category', 'Category'], ['quantity', 'Quantity'], ['condition', 'Condition'],
-        ['unit_value', 'Unit value'], ['location', 'Location'], ['held_by', 'Held by'], ['notes', 'Notes'],
-        ['removal_reason', 'Removal reason'], ['removal_note', 'Removal note']
-    ];
-    function reasonLabel(k) { return (cfg.removalReasons && cfg.removalReasons[k]) || k || ''; }
-    function histVal(field, v) {
+    var ACTIONS = { create: 'Created', edit: 'Edited', remove: 'Removed', restore: 'Restored', 'delete': 'Deleted', undelete: 'Undeleted', split: 'Split', verify: 'Verified' };
+    var HIST_FIELDS = [['name', 'Name'], ['category', 'Category'], ['quantity', 'Quantity'], ['condition', 'Condition'], ['unit_value', 'Unit value'],
+        ['location', 'Location'], ['held_by', 'Held by'], ['acquired_date', 'Acquired'], ['notes', 'Notes'], ['removal_reason', 'Removal reason'], ['removal_note', 'Removal note']];
+    function histVal(f, v) {
         if (v == null || v === '') { return ''; }
-        if (field === 'category') { return catLabel(v); }
-        if (field === 'condition') { return condLabel(v); }
-        if (field === 'unit_value') { return money(v); }
-        if (field === 'removal_reason') { return reasonLabel(v); }
+        if (f === 'category') { return catLabel(v); }
+        if (f === 'condition') { return condLabel(v); }
+        if (f === 'unit_value') { return money(v); }
+        if (f === 'removal_reason') { return reasonLabel(v); }
+        if (f === 'acquired_date') { return fmtDate(v); }
         return String(v);
     }
-    function actionBadge(a) {
-        return '<span class="rp-badge inv-badge-act-' + escapeHtml(a) + '">' + escapeHtml(ACTION_LABELS[a] || a) + '</span>';
-    }
-    function histLine(label, html) {
-        return '<div class="inv-hist-change"><span class="inv-hist-field">' + escapeHtml(label) + ':</span> ' + html + '</div>';
-    }
-    function histNote(label, text) {
-        return text ? '<div class="inv-hist-note"><span class="inv-hist-field">' + escapeHtml(label) + ':</span> ' + escapeHtml(text) + '</div>' : '';
-    }
-    function histEntryBody(e) {
-        var b = e.Before || null, a = e.After || null, out = '';
-        // Split / partial remove store a nested {source, new_row|removed_row, units}, not a flat snapshot.
+    function actionBadge(a) { return '<span class="rp-badge inv-badge-act-' + esc(a) + '">' + esc(ACTIONS[a] || a) + '</span>'; }
+    function histLine(label, html) { return '<div class="inv-hist-change"><span class="inv-hist-field">' + esc(label) + ':</span> ' + html + '</div>'; }
+    function histNote(label, text) { return text ? '<div class="rp-history-note"><span class="inv-hist-field">' + esc(label) + ':</span> ' + esc(text) + '</div>' : ''; }
+    function histBody(e) {
+        var b = e.Before, a = e.After, out = '';
+        // Split / partial remove store {source, new_row|removed_row, units}, not a flat snapshot.
         if (a && a.units != null && (a.new_row || a.removed_row)) {
-            var n = Number(a.units) || 0;
-            if (e.Action === 'split') {
-                out += histLine('Split', escapeHtml(n + ' unit' + (n === 1 ? '' : 's') + ' split off into a new line item'));
-            } else {
-                var rr = a.removed_row || {};
-                out += histLine('Removed', escapeHtml(n + ' unit' + (n === 1 ? '' : 's') + ' removed into a separate removed line'));
-                if (rr.removal_reason) { out += histLine('Reason', escapeHtml(reasonLabel(rr.removal_reason))); }
-                out += histNote('Note', rr.removal_note || '');
-            }
-            if (a.source && a.source.quantity != null) { out += histLine('Quantity left', escapeHtml(String(a.source.quantity))); }
+            var n = Number(a.units) || 0, rr = a.removed_row || {};
+            out += e.Action === 'split' ? histLine('Split', esc(plural(n, 'unit') + ' moved to a new line')) : histLine('Removed', esc(plural(n, 'unit') + ' moved to a separate removed line'));
+            if (rr.removal_reason) { out += histLine('Reason', esc(reasonLabel(rr.removal_reason))); }
+            out += histNote('Note', rr.removal_note);
+            if (a.source && a.source.quantity != null) { out += histLine('Quantity left', esc(a.source.quantity)); }
             return out;
         }
-        if (e.Action === 'verify') {
-            var vAt = a && a.last_verified_at ? fmtDateTime(a.last_verified_at) : '';
-            return histLine('Marked verified', escapeHtml(vAt || '\u2014'));
-        }
-        if (!b && a) {
-            // Created: list the starting values.
-            HIST_FIELDS.forEach(function (f) {
-                var v = histVal(f[0], a[f[0]]);
-                if (v !== '') { out += histLine(f[1], escapeHtml(v)); }
-            });
-        } else if (b && a) {
-            HIST_FIELDS.forEach(function (f) {
-                // Only fields the After snapshot carries (older audit rows can be partial).
-                if (!Object.prototype.hasOwnProperty.call(a, f[0])) { return; }
-                var ov = histVal(f[0], b[f[0]]), nv = histVal(f[0], a[f[0]]);
-                if (ov === nv) { return; }
-                out += histLine(f[1], (ov !== '' ? '<span class="inv-hist-old">' + escapeHtml(ov) + '</span> → ' : '') +
-                    (nv !== '' ? escapeHtml(nv) : '<em>(cleared)</em>'));
-            });
-        }
+        if (e.Action === 'verify') { return ''; }
         if (a) {
-            out += histNote('Why', a._change_note || '');
-            out += histNote('Why deleted', a.delete_note || '');
+            HIST_FIELDS.forEach(function (f) {
+                if (!Object.prototype.hasOwnProperty.call(a, f[0])) { return; }   // older audit rows can be partial
+                var nv = histVal(f[0], a[f[0]]), ov = b ? histVal(f[0], b[f[0]]) : '';
+                if (nv === ov) { return; }
+                out += histLine(f[1], (ov ? '<span class="inv-hist-old">' + esc(ov) + '</span> \u2192 ' : '') + (nv ? esc(nv) : '<em>cleared</em>'));
+            });
+            out += histNote('Why', a._change_note) + histNote('Why deleted', a.delete_note);
         }
         return out;
     }
-
-    var histOverlay = document.getElementById('inv-history-overlay');
-    var histBody    = document.getElementById('inv-history-body');
-    var histToken   = 0;
-    function closeHistory() {
-        histToken++;
-        histOverlay.classList.remove('rp-open');
-        histOverlay.setAttribute('aria-hidden', 'true');
-        returnFocus(histOverlay);
+    function histMeta(e) {
+        return '<div class="rp-history-meta">' + actionBadge(e.Action) + ' <strong>' + esc(e.ChangedByName || 'Unknown officer') + '</strong> &middot; ' + esc(RpFmt.datetime(e.ChangedAt)) + '</div>';
     }
     function openHistory(id, name) {
-        if (!histOverlay) { return; }
-        var r = rowsById[id];
-        name = name || (r && r.Name) || '';
-        document.getElementById('inv-history-title').textContent = name ? 'History — ' + name : 'History';
-        histBody.innerHTML = '<div class="inv-empty">Loading…</div>';
-        rememberOpener(histOverlay);
-        histOverlay.classList.add('rp-open');
-        histOverlay.setAttribute('aria-hidden', 'false');
-        histOverlay.querySelector('.rp-modal-close').focus();
-        var tok = ++histToken;
-        fetch(cfg.ajax + 'history&id=' + encodeURIComponent(id), { credentials: 'same-origin' })
-            .then(function (res) { return res.json(); })
-            .then(function (j) {
-                if (tok !== histToken) { return; }
-                if (j.status !== 0 || !j.detail) {
-                    histBody.innerHTML = '<div class="inv-empty">' + escapeHtml(j.error || 'Could not load the history.') + '</div>';
-                    return;
-                }
-                var rows = j.detail.Rows || [];
-                var html = '';
-                var hasCreate = rows.some(function (e) { return e.Action === 'create'; });
-                if (!hasCreate) {
-                    html += '<div class="inv-hist-note" style="margin:0 0 10px;">This line item was split off from another item ' +
-                        '(by a Split or a partial Remove). Its earlier history lives on that source item.</div>';
-                }
-                if (!rows.length) { html += '<div class="inv-empty">No recorded changes yet.</div>'; }
-                rows.forEach(function (e) {
-                    html += '<div class="inv-hist-entry"><div class="inv-hist-meta">' + actionBadge(e.Action) + ' ' +
-                        '<strong>' + escapeHtml(e.ChangedByName || 'Unknown officer') + '</strong> &middot; ' +
-                        escapeHtml(fmtDateTime(e.ChangedAt)) + '</div>' + histEntryBody(e) + '</div>';
-                });
-                histBody.innerHTML = html;
-            })
-            .catch(function () {
-                if (tok === histToken) { histBody.innerHTML = '<div class="inv-empty">Could not load the history.</div>'; }
-            });
+        name = name || (rowsById[id] || {}).Name || '';
+        var d = RpDrawer.open({ title: name ? 'History of ' + name : 'History', html: '<div class="inv-empty">Loading\u2026</div>' });
+        function put(html) { if (document.contains(d.body)) { d.setContent(html); } }
+        getJson('history&id=' + encodeURIComponent(id)).then(function (res) {
+            var rows = res.Rows || [];
+            put((rows.some(function (e) { return e.Action === 'create'; }) ? '' :
+                    '<div class="rp-history-note" style="margin:0 0 10px">This line was split off another item. Its earlier history is on that item.</div>') +
+                (rows.length ? '<ul class="rp-history-list">' + rows.map(function (e) {
+                    return '<li class="rp-history-item">' + histMeta(e) + '<div class="rp-history-body">' + histBody(e) + '</div></li>';
+                }).join('') + '</ul>' : '<div class="inv-empty">No recorded changes yet.</div>'));
+        }).catch(function (e) { put('<div class="inv-empty">The history couldn\u2019t be loaded. ' + esc(e.message) + '</div>'); });
     }
-
-    var logOverlay = document.getElementById('inv-log-overlay');
-    var logList    = document.getElementById('inv-log-list');
-    var logPager   = document.getElementById('inv-log-pager');
-    var logAction  = document.getElementById('inv-log-action');
-    var logState   = { page: 1, per: 50, action: '' };
-    var logToken   = 0;
+    var log = { page: 1, action: '', seq: 0 }, logList = byId('inv-log-list'), logPager = byId('inv-log-pager');
+    var logModal = RpModal.attach('inv-log-overlay', { initialFocus: '#inv-log-action', onClose: function () { log.seq++; } });
     function loadLog() {
-        var tok = ++logToken;
-        logList.innerHTML = '<div class="inv-empty">Loading…</div>';
-        logPager.innerHTML = '';
-        fetch(cfg.ajax + 'audit&action=' + encodeURIComponent(logState.action) + '&page=' + logState.page + '&per=' + logState.per,
-            { credentials: 'same-origin' })
-            .then(function (res) { return res.json(); })
-            .then(function (j) {
-                if (tok !== logToken) { return; }
-                if (j.status !== 0 || !j.detail) {
-                    logList.innerHTML = '<div class="inv-empty">' + escapeHtml(j.error || 'Could not load the change log.') + '</div>';
-                    return;
-                }
-                var d = j.detail, rows = d.Rows || [];
-                var total = Number(d.Total) || 0, per = Number(d.Per) || logState.per;
-                logState.page = Number(d.Page) || 1;
-                if (!rows.length) {
-                    logList.innerHTML = '<div class="inv-empty">No changes recorded' + (logState.action ? ' for this action.' : ' yet.') + '</div>';
-                    return;
-                }
-                logList.innerHTML = rows.map(function (e) {
-                    return '<button type="button" class="inv-log-row" data-log-item="' + (Number(e.ItemId) || 0) +
-                        '" data-log-name="' + escapeHtml(e.ItemName || '') + '">' +
-                        '<div class="inv-log-item">' + actionBadge(e.Action) + ' ' + escapeHtml(e.ItemName || '') + '</div>' +
-                        '<div class="inv-hist-meta"><strong>' + escapeHtml(e.ChangedByName || 'Unknown officer') + '</strong> &middot; ' +
-                        escapeHtml(fmtDateTime(e.ChangedAt)) + '</div></button>';
-                }).join('');
-                var pages = Math.max(1, Math.ceil(total / per));
-                if (pages > 1) {
-                    var prev = document.createElement('button');
-                    prev.type = 'button'; prev.textContent = 'Prev'; prev.disabled = logState.page <= 1;
-                    prev.addEventListener('click', function () { logState.page--; loadLog(); });
-                    var info = document.createElement('span');
-                    info.textContent = 'Page ' + logState.page + ' of ' + pages + ' · ' + total + ' change' + (total === 1 ? '' : 's');
-                    var next = document.createElement('button');
-                    next.type = 'button'; next.textContent = 'Next'; next.disabled = logState.page >= pages;
-                    next.addEventListener('click', function () { logState.page++; loadLog(); });
-                    logPager.appendChild(prev); logPager.appendChild(info); logPager.appendChild(next);
-                }
-            })
-            .catch(function () {
-                if (tok === logToken) { logList.innerHTML = '<div class="inv-empty">Could not load the change log.</div>'; }
-            });
+        var seq = ++log.seq;
+        logList.innerHTML = '<div class="inv-empty">Loading\u2026</div>'; logPager.innerHTML = '';
+        getJson('audit&action=' + encodeURIComponent(log.action) + '&page=' + log.page + '&per=50').then(function (d) {
+            if (seq !== log.seq) { return; }
+            var rows = d.Rows || [], total = Number(d.Total) || 0, pages = Math.max(1, Math.ceil(total / 50));
+            logList.innerHTML = rows.map(function (e) {
+                return '<button type="button" class="inv-log-row" data-id="' + (Number(e.ItemId) || 0) + '" data-name="' + esc(e.ItemName) + '"><div class="inv-log-item">' + esc(e.ItemName) + '</div>' + histMeta(e) + '</button>';
+            }).join('') || '<div class="inv-empty">No changes recorded' + (log.action ? ' for this action.' : ' yet.') + '</div>';
+            if (pages > 1) {
+                logPager.innerHTML = '<button type="button" data-d="-1"' + (log.page <= 1 ? ' disabled' : '') + '>Prev</button><span>Page ' + log.page + ' of ' + pages + '</span>' +
+                    '<button type="button" data-d="1"' + (log.page >= pages ? ' disabled' : '') + '>Next</button>';
+            }
+        }).catch(function (e) { if (seq === log.seq) { logList.innerHTML = '<div class="inv-empty">The change log couldn\u2019t be loaded. ' + esc(e.message) + '</div>'; } });
     }
-    function openLog() {
-        if (!logOverlay) { return; }
-        rememberOpener(logOverlay);
-        logState.page = 1;
-        logOverlay.classList.add('rp-open');
-        logOverlay.setAttribute('aria-hidden', 'false');
-        logAction.focus();
-        loadLog();
-    }
-    function closeLog() {
-        logToken++;
-        logOverlay.classList.remove('rp-open');
-        logOverlay.setAttribute('aria-hidden', 'true');
-        returnFocus(logOverlay);
-    }
-    function bindHistoryAndLog() {
-        if (histOverlay) {
-            Array.prototype.forEach.call(histOverlay.querySelectorAll('[data-inv-history-close]'), function (b) { b.addEventListener('click', closeHistory); });
-            histOverlay.addEventListener('click', function (e) { if (e.target === histOverlay) { closeHistory(); } });
-        }
-        if (logOverlay) {
-            Array.prototype.forEach.call(logOverlay.querySelectorAll('[data-inv-log-close]'), function (b) { b.addEventListener('click', closeLog); });
-            logOverlay.addEventListener('click', function (e) { if (e.target === logOverlay) { closeLog(); } });
-            logAction.addEventListener('change', function () { logState.action = logAction.value; logState.page = 1; loadLog(); });
-            logList.addEventListener('click', function (e) {
-                var row = e.target.closest('[data-log-item]');
-                if (row) { openHistory(row.getAttribute('data-log-item'), row.getAttribute('data-log-name')); }
-            });
-            var openBtn = document.getElementById('inv-log-open');
-            if (openBtn) { openBtn.addEventListener('click', openLog); }
-        }
-        document.addEventListener('keydown', function (e) {
-            if (e.key !== 'Escape') { return; }
-            var top = topOverlay();
-            if (top === histOverlay) { closeHistory(); }
-            else if (top === logOverlay) { closeLog(); }
-        });
-    }
+    byId('inv-log-action').addEventListener('change', function () { log.action = this.value; log.page = 1; loadLog(); });
+    logPager.addEventListener('click', function (e) { var b = e.target.closest('[data-d]'); if (b) { log.page += Number(b.getAttribute('data-d')); loadLog(); byId('inv-log-action').focus(); } });
+    logList.addEventListener('click', function (e) { var b = e.target.closest('.inv-log-row'); if (b) { openHistory(b.getAttribute('data-id'), b.getAttribute('data-name')); } });
+    function openAbout() { RpDrawer.open({ title: 'About Inventory', node: document.importNode(byId('inv-about').content, true) }); }
 
     /* =====================================================
-       Row "Actions" menu: one in-page popover, keyboard accessible.
+       Menus
        ===================================================== */
-    var actMenu = null, actToggle = null;
-    function closeActMenu(refocus) {
-        if (!actMenu) { return; }
-        actMenu.parentNode.removeChild(actMenu);
-        actMenu = null;
-        if (actToggle) {
-            actToggle.setAttribute('aria-expanded', 'false');
-            if (refocus) { actToggle.focus(); }
-        }
+    /* The server only deletes rows created in the last 7 days; an unreadable date fails open. */
+    function deletable(r) {
+        var m = String(r.CreatedAt || '').match(/^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2}):(\d{2})/);
+        return !m || Date.now() - new Date(+m[1], m[2] - 1, +m[3], +m[4], +m[5], +m[6]).getTime() <= 7 * 86400000;
     }
-    function openActMenu(toggle) {
-        closeActMenu(false);
-        var r = rowsById[toggle.getAttribute('data-actmenu')];
-        if (!r) { return; }
-        actToggle = toggle;
-        actMenu = document.createElement('div');
-        actMenu.className = 'inv-act-menu';
-        actMenu.setAttribute('role', 'menu');
-        // Skip actions already shown inline beside the toggle (desktop); on mobile those are hidden.
-        var inlineShown = toggle.parentNode.querySelector('.inv-act-inline') &&
-            toggle.parentNode.querySelector('.inv-act-inline').offsetParent !== null;
-        actMenu.innerHTML = rowActions(r).filter(function (a) { return !(inlineShown && a.inline); }).map(function (a) {
-            return '<button type="button" role="menuitem" ' + a.attr + '="' + a.id + '"' + (a.danger ? ' class="inv-act-danger"' : '') +
-                '><i class="fas ' + a.icon + '"></i> ' + escapeHtml(a.label) + '</button>';
-        }).join('');
-        document.body.appendChild(actMenu);
-        var rect = toggle.getBoundingClientRect();
-        var w = actMenu.offsetWidth, h = actMenu.offsetHeight;
-        var top = rect.bottom + 4;
-        if (top + h > window.innerHeight - 8) { top = Math.max(8, rect.top - h - 4); }
-        actMenu.style.top = top + 'px';
-        actMenu.style.left = Math.max(8, Math.min(rect.right - w, window.innerWidth - w - 8)) + 'px';
-        toggle.setAttribute('aria-expanded', 'true');
-        actMenu.querySelector('button').focus();
-        actMenu.addEventListener('keydown', function (e) {
-            var items = Array.prototype.slice.call(actMenu.querySelectorAll('button'));
-            var i = items.indexOf(document.activeElement);
-            if (e.key === 'ArrowDown') { e.preventDefault(); items[(i + 1) % items.length].focus(); }
-            else if (e.key === 'ArrowUp') { e.preventDefault(); items[(i - 1 + items.length) % items.length].focus(); }
-            else if (e.key === 'Home') { e.preventDefault(); items[0].focus(); }
-            else if (e.key === 'End') { e.preventDefault(); items[items.length - 1].focus(); }
-            else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeActMenu(true); }
-            else if (e.key === 'Tab') { closeActMenu(false); }
-        });
-        actMenu.addEventListener('click', function (e) {
-            var btn = e.target.closest('button');
-            if (!btn) { return; }
-            closeActMenu(true);   // focus back on the toggle, so the modal returns focus there
-            handleRowAction(btn);
-        });
+    function rowMenu(btn) {
+        var id = btn.closest('tr').getAttribute('data-id'), r = rowsById[id];
+        if (!r) { return []; }
+        var hist = { label: 'History', icon: 'fa-history', onClick: function () { openHistory(id); } };
+        if (r.DeletedAt) { return [{ label: 'Undelete', icon: 'fa-trash-restore', onClick: function () { undeleteItem(id); } }, hist]; }
+        if (r.RemovedAt) { return [{ label: 'Restore\u2026', icon: 'fa-undo', onClick: function () { restoreItem(id); } }, hist]; }
+        return [
+            r.HeldBy ? { label: 'Return\u2026', icon: 'fa-sign-in-alt', onClick: function (t) { openPop(id, 'return', t); } }
+                : { label: 'Hand to\u2026', icon: 'fa-hand-holding', onClick: function (t) { openPop(id, 'hand', t); } },
+            { label: 'Edit\u2026', icon: 'fa-pen', onClick: function () { openEdit(id); } },
+            units(r) >= 2 ? { label: 'Split\u2026', icon: 'fa-code-branch', onClick: function () { openSplit(id); } } : null,
+            hist,
+            { divider: true },
+            { label: 'Remove from inventory\u2026', icon: 'fa-box-open', tip: 'The ' + orgWord + ' no longer has it: sold, lost, donated, worn out. Kept under Removed.', onClick: function () { openRemove(id); } },
+            deletable(r) ? { label: 'Delete record\u2026', icon: 'fa-trash-alt', danger: true, tip: 'The row was a mistake: a typo or duplicate added in the last 7 days.', onClick: function () { openDelete(id); } } : null
+        ];
+    }
+    RpRowMenu.bind(app, rowMenu);
+    /* The export follows the register: same filters, status and sort. */
+    function exportUrl() {
+        var SORT = [null, 'name', 'quantity', 'condition', 'location', 'held_by', 'last_verified'];
+        var o = (dt && dt.order()[0]) || [1, 'asc'];
+        var key = state.grouped ? 'location' : (SORT[o[0]] || 'name');
+        return cfg.ajax + itemsPath(state.status, { sort: key, dir: state.grouped ? 'asc' : o[1] }).replace(/^items&/, 'export&');
+    }
+    function moreMenu() {
+        return [
+            { label: 'Start a count', icon: 'fa-clipboard-check', disabled: count.on || !active.rows.length, onClick: startCount },
+            { label: 'Print a count sheet', icon: 'fa-print', onClick: openCountSheet },
+            { divider: true },
+            { label: 'Export this view (CSV)', icon: 'fa-download', onClick: function () { location.href = exportUrl(); } },
+            { label: 'Export full register (CSV)', icon: 'fa-file-csv', tip: 'Every active and removed item, ignoring the filters. Use it for an end-of-term handoff.',
+                onClick: function () { location.href = cfg.ajax + 'export&full=1'; } },
+            { divider: true },
+            { label: 'Change log', icon: 'fa-history', onClick: function () { log.page = 1; logModal.open(); loadLog(); } },
+            { label: 'About Inventory', icon: 'fa-info-circle', onClick: openAbout }
+        ];
     }
     document.addEventListener('click', function (e) {
-        if (actMenu && !actMenu.contains(e.target) && !e.target.closest('[data-actmenu]')) { closeActMenu(false); }
+        var t = e.target.closest && e.target.closest('[data-inv-more], [data-inv-add], [data-inv-clear], [data-inv-count], [data-inv-about]');
+        if (!t) { return; }
+        if (t.hasAttribute('data-inv-more')) { RpRowMenu.open(t, moreMenu()); }
+        else if (t.hasAttribute('data-inv-add')) { openAdd(); }
+        else if (t.hasAttribute('data-inv-clear')) { clearFilters(); }
+        else if (t.hasAttribute('data-inv-count')) { if (active.rows.length) { startCount(); } }
+        else { openAbout(); }
     });
-    window.addEventListener('resize', function () { closeActMenu(false); });
-    window.addEventListener('scroll', function () { closeActMenu(false); }, true);
-
-    /* ---- wiring ---- */
-    function bindModal() {
-        buildCategoryOptions();
-        buildConditionSeg();
-        setCondition('good');
-
-        var addBtn = document.getElementById('inv-add');
-        if (addBtn) { addBtn.addEventListener('click', openAdd); }
-
-        // Condition segmented control.
-        condSeg.addEventListener('click', function (e) {
-            var b = e.target.closest('button[data-cond]'); if (b) { setCondition(b.getAttribute('data-cond')); }
-        });
-
-        // Held-by scoped player search.
-        if (heldByInput) {
-            heldByInput.addEventListener('input', runHeldBySearch);
-            heldByInput.addEventListener('keydown', heldByKeyNav);
-            heldByInput.addEventListener('blur', closeHeldByResults);
-        }
-        var unlinkBtn = document.getElementById('inv-i-heldby-unlink');
-        if (unlinkBtn) { unlinkBtn.addEventListener('click', unlinkHeldBy); }
-        if (heldByRes) {
-            // Keep focus in the input while picking, so its blur-close doesn't eat the click.
-            heldByRes.addEventListener('mousedown', function (e) { e.preventDefault(); });
-            heldByRes.addEventListener('click', function (e) {
-                var item = e.target.closest('.kn-ac-item[data-id]');
-                if (item) { chooseHeldBy(item); }
-            });
-            // The fixed dropdown must follow its input when the modal overlay scrolls.
-            overlay.addEventListener('scroll', function () {
-                if (heldByRes.classList.contains('kn-ac-open')) { tnFixedAcPosition(heldByInput, heldByRes); }
-            });
-        }
-        // Close the player dropdown on an outside click.
-        document.addEventListener('click', function (e) {
-            if (heldByRes && !heldByRes.contains(e.target) && e.target !== heldByInput) { closeHeldByResults(); }
-        });
-
-        // Close handlers.
-        Array.prototype.forEach.call(overlay.querySelectorAll('[data-inv-close]'), function (b) {
-            b.addEventListener('click', closeModal);
-        });
-        overlay.addEventListener('click', function (e) { if (e.target === overlay) { closeModal(); } });
-        document.addEventListener('keydown', function (e) {
-            if (e.key === 'Escape' && overlay.classList.contains('rp-open')) { closeModal(); }
-        });
-        form.addEventListener('submit', submitItem);
-        document.getElementById('inv-i-quantity').addEventListener('input', syncChangeNote);
-    }
-
-    /* Row actions — shared by the inline buttons and the Actions menu. */
-    function handleRowAction(el) {
-        var map = [['data-edit', openEdit], ['data-split', splitItem], ['data-remove', removeItem],
-            ['data-restore', restoreItem], ['data-history', openHistory], ['data-del', deleteItem],
-            ['data-undelete', undeleteItem], ['data-verify', verifyItem]];
-        for (var i = 0; i < map.length; i++) {
-            if (el.hasAttribute(map[i][0])) { map[i][1](el.getAttribute(map[i][0])); return true; }
-        }
-        return false;
-    }
-    body.addEventListener('click', function (e) {
-        var tg = e.target.closest('[data-actmenu]');
-        if (tg) { if (actMenu && actToggle === tg) { closeActMenu(true); } else { openActMenu(tg); } return; }
-        var hb = e.target.closest('[data-holder-filter]');
-        if (hb) { var hr = rowsById[hb.getAttribute('data-holder-filter')]; if (hr) { setHolderFilter(hr); } return; }
-        var btn = e.target.closest('.rp-row-actions button');
-        if (btn) { handleRowAction(btn); }
+    app.addEventListener('click', function (e) {
+        var b = e.target.closest('[data-count], [data-holder]'), tr = b && b.closest('tr[data-id]'), r = tr && rowsById[tr.getAttribute('data-id')];
+        if (!r) { return; }
+        if (b.hasAttribute('data-count')) { mark(b, r); } else { setHolderFilter(r); }
     });
-    /* Empty-state buttons: first-run "Add your first item" and "Clear filters". */
-    empty.addEventListener('click', function (e) {
-        if (e.target.closest('[data-inv-first-add]')) { openAdd(); return; }
-        if (e.target.closest('[data-inv-clear]')) { var rs = document.getElementById('inv-f-reset'); if (rs) { rs.click(); } }
-    });
-
-    /* ---- public surface for later sections (charts/auto-refresh) ---- */
-    window.InvApp = {
-        loadItems: loadItems,
-        loadSummary: loadSummary,
-        refreshAll: refreshAll,
-        money: money,
-        confirm: invConfirm,
-        postForm: postForm,
-        state: state
-    };
-
-    /* ---- init ---- */
-    bindFilters();
-    bindModal();
-    bindRemoveModal();
-    bindHistoryAndLog();
-    if (verifyAllBtn) { verifyAllBtn.addEventListener('click', verifyAllShown); }
-    var csBtn = document.getElementById('inv-countsheet');
-    if (csBtn) { csBtn.addEventListener('click', openCountSheet); }
-    renderCounts((cfg.summary || {}).Counts);
-    syncStatusView();
-    renderChips();
-    loadLocations();
-    if (cfg.initialItems && cfg.initialItems.Rows) { renderRows(cfg.initialItems); }
-    else { loadItems(); }
-    updateSortIndicators();
-})();
-</script>
-
-<script>
-/* =====================================================
-   Inventory — charts + live auto-refresh heartbeat
-   • Value by Category : donut/pie from cfg.summary.ByCategory (key → value),
-     labelled via cfg.categories.
-   • Units by Condition: column chart from cfg.summary.ByCondition (cond → units),
-     labelled via cfg.conditionLabels, in fixed order (new → needs_repair).
-   Both re-render (destroy + rebuild — the global Highcharts 3.0.7 has no
-   .update()) on 'inv:summarychanged', fired by InvApp.loadSummary after every
-   filter change or CRUD refresh, so they match the stat cards' filters. A cheap `rev` poll (every ~25s + on focus) refetches
-   items + summary when the server-side data changes — paused while a modal is
-   open or the tab is hidden. Dark-mode-aware via the isDark() pattern.
-   ===================================================== */
-(function () {
-    'use strict';
-
-    var app = document.getElementById('inv-app');
-    if (!app) { return; }
-    var cfg = window.InvConfig || {};
-    var InvApp = window.InvApp || {};
-
-    /* Fixed condition order for the column chart (matches the lib's FIELD() sort). */
-    var COND_ORDER = ['new', 'good', 'fair', 'poor', 'needs_repair'];
-    /* Per-condition colours (green → amber → red as condition worsens). */
-    var COND_COLORS = {
-        'new': '#2f855a', 'good': '#38a169', 'fair': '#d69e2e',
-        'poor': '#dd6b20', 'needs_repair': '#c53030'
-    };
-    /* Distinct slices for the category donut — one per category key, by the key's position in
-       cfg.categories, so a category keeps its colour across filters (and new keys get one too). */
-    var CAT_PALETTE = ['#4338ca', '#6366f1', '#0891b2', '#0d9488', '#7c3aed',
-        '#db2777', '#ea580c', '#ca8a04', '#16a34a', '#475569',
-        '#be123c', '#0369a1', '#65a30d', '#9333ea', '#b45309', '#0f766e'];
-    var CAT_KEYS = Object.keys(cfg.categories || {});
-    function catColor(key, fallbackIdx) {
-        var i = CAT_KEYS.indexOf(key);
-        return CAT_PALETTE[(i === -1 ? fallbackIdx : i) % CAT_PALETTE.length];
-    }
-
-    function isDark() {
-        return document.documentElement.getAttribute('data-theme') === 'dark';
-    }
-    function tooltipOpts() {
-        var dark = isDark();
-        return {
-            backgroundColor: dark ? '#1e293b' : undefined,
-            borderColor:     dark ? '#334155' : undefined,
-            style:           { color: dark ? '#e2e8f0' : '#333333' }
-        };
-    }
-    function axisColors() {
-        var dark = isDark();
-        return {
-            label: dark ? '#94a3b8' : '#666666',
-            line:  dark ? '#334155' : '#e5e7eb',
-            grid:  dark ? '#293548' : '#f0f0f0'
-        };
-    }
-    function money(n) {
-        return '$' + (Number(n) || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-    }
-    function catLabel(k) { return (cfg.categories && cfg.categories[k]) || k; }
-    function condLabel(k) { return (cfg.conditionLabels && cfg.conditionLabels[k]) || k; }
-    function escapeHtml(s) {
-        return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
-            return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
-        });
-    }
-
-    /* Same test as the register's empty state: any of the search/category/condition filters set. */
-    function filtersActive() {
-        var st = InvApp.state || {};
-        return !!(st.q || st.category || st.condition || st.location || st.held_by_player_id > 0 || st.held_by || st.stale);
-    }
-
-    var catChart  = null;
-    var condChart = null;
-
-    /* ---- Value by Category (donut) ---- */
-    function renderCategoryChart(byCategory) {
-        if (typeof Highcharts === 'undefined') { return; }
-        byCategory = byCategory || {};
-        var data = [];
-        Object.keys(byCategory).forEach(function (key) {
-            var val = Math.abs(Number(byCategory[key]) || 0);
-            if (val <= 0) { return; }
-            data.push({ name: catLabel(key), y: val, color: catColor(key, data.length) });
-        });
-        var hostEl = document.getElementById('inv-chart-category');
-        if (!hostEl) { return; }
-
-        if (!data.length) {
-            if (catChart) { catChart.destroy(); catChart = null; }
-            hostEl.innerHTML = '<div class="inv-chart-empty">' + (filtersActive() ? 'No items match these filters.' : 'No item value yet.') + '</div>';
-            return;
-        }
-
-        var dark = isDark();
-        // Always destroy + rebuild: the global Highcharts (3.0.7) has no Chart/Series.update().
-        if (catChart) { catChart.destroy(); catChart = null; }
-        hostEl.innerHTML = '';
-
-        catChart = new Highcharts.Chart({
-            chart: { renderTo: 'inv-chart-category', type: 'pie', backgroundColor: 'transparent', style: { fontFamily: 'inherit' } },
-            title: { text: null },
-            series: [{
-                name: 'Value', data: data, innerSize: '55%',
-                dataLabels: {
-                    enabled: true,
-                    formatter: function () { return escapeHtml(this.point.name) + ': ' + money(this.y); },
-                    style: { color: dark ? '#e2e8f0' : '#333333', fontSize: '11px', textOutline: 'none' }
-                }
-            }],
-            legend: { enabled: false },
-            credits: { enabled: false },
-            tooltip: Object.assign({
-                // formatter (not pointFormatter, which Highcharts 3 lacks); names are escaped.
-                formatter: function () { return '<b>' + escapeHtml(this.point.name) + '</b>: ' + money(this.y); }
-            }, tooltipOpts())
-        });
-    }
-
-    /* ---- Items by Condition (column) ---- */
-    function renderConditionChart(byCondition) {
-        if (typeof Highcharts === 'undefined') { return; }
-        byCondition = byCondition || {};
-        var categories = COND_ORDER.map(condLabel);
-        var data = COND_ORDER.map(function (k) {
-            return { y: Number(byCondition[k]) || 0, color: COND_COLORS[k] || '#4338ca' };
-        });
-        var ax = axisColors();
-        var hostEl = document.getElementById('inv-chart-condition');
-        if (!hostEl) { return; }
-
-        var anyData = data.some(function (p) { return p.y > 0; });
-        if (!anyData) {
-            if (condChart) { condChart.destroy(); condChart = null; }
-            hostEl.innerHTML = '<div class="inv-chart-empty">' + (filtersActive() ? 'No items match these filters.' : 'No items yet.') + '</div>';
-            return;
-        }
-
-        // Always destroy + rebuild: the global Highcharts (3.0.7) has no Chart/Axis.update().
-        if (condChart) { condChart.destroy(); condChart = null; }
-        hostEl.innerHTML = '';
-
-        condChart = new Highcharts.Chart({
-            chart: { renderTo: 'inv-chart-condition', type: 'column', backgroundColor: 'transparent', style: { fontFamily: 'inherit' } },
-            title: { text: null },
-            xAxis: {
-                categories: categories,
-                lineColor: ax.line, tickColor: ax.line,
-                labels: { style: { color: ax.label, fontSize: '11px' } }
-            },
-            yAxis: {
-                title: { text: null }, gridLineColor: ax.grid, allowDecimals: false, min: 0,
-                labels: { style: { color: ax.label, fontSize: '11px' } }
-            },
-            plotOptions: { column: { borderRadius: 2, borderWidth: 0, maxPointWidth: 56, colorByPoint: true, pointPadding: 0.05, groupPadding: 0.08 } },
-            series: [{ name: 'Units', data: data }],
-            legend: { enabled: false },
-            credits: { enabled: false },
-            tooltip: Object.assign({
-                formatter: function () { return '<b>' + escapeHtml(this.x) + '</b><br/>Units: <b>' + (Number(this.y) || 0) + '</b>'; }
-            }, tooltipOpts())
-        });
-    }
-
-    function renderAll() {
-        var s = cfg.summary || {};
-        renderCategoryChart(s.ByCategory || {});
-        renderConditionChart(s.ByCondition || {});
-    }
-
-    /* Re-theme charts when dark mode is toggled (re-render picks up colours). */
-    var themeObserver = new MutationObserver(function (muts) {
-        for (var i = 0; i < muts.length; i++) {
-            if (muts[i].attributeName === 'data-theme') { renderAll(); break; }
-        }
-    });
-    themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
 
     /* =====================================================
-       Live auto-refresh: poll a cheap revision token; only refetch on a real change.
+       Start + live refresh: poll a cheap revision token, refetch only on a real change
        ===================================================== */
-    var INV_POLL_MS = 25000;
     var lastRev = null;
-    var pollTimer = null;
-    function anyModalOpen() { return !!document.querySelector('.rp-modal-overlay.rp-open'); }
-    function syncRevision() {
-        return fetch(cfg.ajax + 'rev', { credentials: 'same-origin' })
-            .then(function (r) { return r.json(); })
-            .then(function (j) { if (j.status === 0 && j.detail) { lastRev = j.detail.Rev; } })
-            .catch(function () {});
+    function busyEditing() {
+        return !!pop || count.busy || RpRowMenu.isOpen() || RpDrawer.isOpen() || !!document.querySelector('.rp-modal-overlay.rp-open');
     }
     function checkRevision() {
-        if (document.hidden || anyModalOpen()) { return; }   // don't refetch under an open editor or hidden tab
-        fetch(cfg.ajax + 'rev', { credentials: 'same-origin' })
-            .then(function (r) { return r.json(); })
-            .then(function (j) {
-                if (j.status !== 0 || !j.detail) { return; }
-                if (lastRev === null) { lastRev = j.detail.Rev; return; }
-                if (j.detail.Rev !== lastRev && !anyModalOpen()) {
-                    lastRev = j.detail.Rev;
-                    if (InvApp.refreshAll) { InvApp.refreshAll(); }   // reloads items + summary (fires inv:summarychanged)
-                }
-            })
-            .catch(function () {});
-    }
-    function startPolling() {
-        if (pollTimer) { return; }
-        pollTimer = setInterval(checkRevision, INV_POLL_MS);
-        document.addEventListener('visibilitychange', function () { if (!document.hidden) { checkRevision(); } });
-        window.addEventListener('focus', checkRevision);
-        syncRevision();   // establish the baseline from the server-rendered initial state
+        if (document.hidden || (lastRev !== null && busyEditing())) { return; }
+        getJson('rev').then(function (d) {
+            if (lastRev === null) { lastRev = d.Rev; return; }
+            if (d.Rev !== lastRev && !busyEditing()) { lastRev = d.Rev; refreshAll(); }
+        }).catch(function () { /* the next poll tries again */ });
     }
 
-    /* ---- wiring ---- */
-    // InvApp.loadSummary fires inv:summarychanged after every summary fetch — filter
-    // changes and CRUD refreshes alike — so the charts always use the stat cards' filters.
-    app.addEventListener('inv:summarychanged', renderAll);
-
-    /* ---- init ---- */
-    renderAll();
-    startPolling();
+    var tabs = null;
+    tabs = RpTabs.init('#inv-tabs', { onShow: function (id) {
+        // The first call happens inside init(), before `tabs` exists; Register needs nothing then.
+        if (tabs) { syncErrorTab(); closePop(false); renderSummary(); }
+    } });
+    try {
+        var saved = JSON.parse(sessionStorage.getItem(COUNT_KEY) || 'null');
+        if (saved && saved.marks && Date.now() - saved.t < 86400000) { count.on = true; count.marks = saved.marks; }
+    } catch (e) { /* no stored count */ }
+    syncFilterUi();
+    renderStrip();
+    syncCountUi();
+    if (!initTables()) {
+        showLoadError('Part of the page didn\u2019t load. Reload the page to try again.');
+        byId('inv-retry').hidden = true;
+    } else if (cfg.initialItems) {
+        var first = toSet(cfg.initialItems);
+        setItems(first, first, true);
+    } else { loadItems(true); }
+    if (!cfg.summary) { loadSummary(); }
+    loadLocations();
+    if (count.on && Object.keys(count.marks).length) { toast('Picked up the count you had started: ' + plural(Object.keys(count.marks).length, 'mark') + '.'); }
+    checkRevision();
+    setInterval(checkRevision, 25000);
+    document.addEventListener('visibilitychange', checkRevision);
+    window.addEventListener('focus', checkRevision);
 })();
 </script>

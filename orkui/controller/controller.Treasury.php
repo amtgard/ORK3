@@ -38,17 +38,14 @@ class Controller_Treasury extends Controller
 
         $hasOpen = $this->Treasury->has_opening($tok, $owner_type, $owner_id);
         $this->data['has_opening'] = ($hasOpen['Status'] ?? 4) === 0 ? (bool)$hasOpen['Detail']['HasOpening'] : false;
+        $this->data['opening_date'] = ($hasOpen['Status'] ?? 4) === 0 ? (string)($hasOpen['Detail']['OpeningDate'] ?? '') : '';
 
-        $sum = $this->Treasury->get_summary($tok, $owner_type, $owner_id, null, null);
-        $this->data['summary'] = ($sum['Status'] ?? 4) === 0 ? $sum['Detail'] : ['CurrentBalance' => 0, 'TotalIn' => 0, 'TotalOut' => 0, 'ByCategory' => []];
-
-        $led = $this->Treasury->get_ledger($tok, $owner_type, $owner_id, ['page' => 1, 'per' => 25]);
-        $this->data['ledger'] = ($led['Status'] ?? 4) === 0 ? $led['Detail'] : ['Rows' => [], 'Total' => 0];
+        // Every row: the page's DataTable sorts and pages in the browser. null (not an empty ledger)
+        // when the read fails, so the page can say so.
+        $led = $this->Treasury->get_ledger($tok, $owner_type, $owner_id, ['page' => 1, 'per' => 100000]);
+        $this->data['ledger'] = ($led['Status'] ?? 4) === 0 ? $led['Detail'] : null;
 
         $rec = $this->Treasury->get_reconciliations($tok, $owner_type, $owner_id);
-        $this->data['reconciliations'] = ($rec['Status'] ?? 4) === 0 ? $rec['Detail']['Rows'] : [];
-
-        $ser = $this->Treasury->get_series($tok, $owner_type, $owner_id);
-        $this->data['series'] = ($ser['Status'] ?? 4) === 0 ? $ser['Detail']['Points'] : [];
+        $this->data['reconciliations'] = ($rec['Status'] ?? 4) === 0 ? $rec['Detail']['Rows'] : null;
     }
 }

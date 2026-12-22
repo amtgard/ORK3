@@ -2,16 +2,29 @@
 
 class Controller_Inventory extends Controller
 {
-    public function kingdom($id = null) { $this->render('kingdom', (int)preg_replace('/[^0-9]/', '', $id)); }
-    public function park($id = null)    { $this->render('park', (int)preg_replace('/[^0-9]/', '', $id)); }
+    /** The register works on the whole filtered set (grouping, subtotals, counting), up to this many lines. */
+    private const REGISTER_ROWS = 5000;
+
+    public function kingdom($id = null)
+    {
+        $this->render('kingdom', (int)preg_replace('/[^0-9]/', '', $id));
+    }
+    public function park($id = null)
+    {
+        $this->render('park', (int)preg_replace('/[^0-9]/', '', $id));
+    }
 
     private function render($owner_type, $owner_id)
     {
         $uid = isset($this->session->user_id) ? (int)$this->session->user_id : 0;
         $authType = $owner_type === 'park' ? AUTH_PARK : AUTH_KINGDOM;
-        if (!valid_id($owner_id)) { header('Location: ' . UIR); exit; }
+        if (!valid_id($owner_id)) {
+            header('Location: ' . UIR);
+            exit;
+        }
         if (!$uid || !Ork3::$Lib->authorization->HasAuthority($uid, $authType, $owner_id, AUTH_EDIT)) {
-            header('Location: ' . UIR . 'Login/login/Inventory/' . $owner_type . '/' . $owner_id); exit;
+            header('Location: ' . UIR . 'Login/login/Inventory/' . $owner_type . '/' . $owner_id);
+            exit;
         }
 
         $this->template = '../revised-frontend/Inventory_index.tpl';
@@ -31,10 +44,11 @@ class Controller_Inventory extends Controller
         $this->data['kingdom_id'] = ($nameRes['Status'] ?? 4) === 0 ? (int)$nameRes['Detail']['KingdomId'] : 0;
 
         $sum = $this->Inventory->get_summary($tok, $owner_type, $owner_id, []);
-        $this->data['summary'] = ($sum['Status'] ?? 4) === 0 ? $sum['Detail']
-            : ['TotalValue' => 0, 'TotalUnits' => 0, 'LineItems' => 0, 'NeedsRepair' => 0, 'ByCategory' => [], 'ByCondition' => []];
+        // null = could not be loaded; the page then retries and shows an error instead of zeros.
+        $this->data['summary'] = ($sum['Status'] ?? 4) === 0 ? $sum['Detail'] : null;
 
-        $items = $this->Inventory->get_items($tok, $owner_type, $owner_id, ['page' => 1, 'per' => 25, 'status' => 'active']);
-        $this->data['items'] = ($items['Status'] ?? 4) === 0 ? $items['Detail'] : ['Rows' => [], 'Total' => 0];
+        $items = $this->Inventory->get_items($tok, $owner_type, $owner_id, ['page' => 1, 'per' => self::REGISTER_ROWS, 'status' => 'active']);
+        $this->data['items'] = ($items['Status'] ?? 4) === 0 ? $items['Detail'] : null;
+        $this->data['register_rows'] = self::REGISTER_ROWS;
     }
 }

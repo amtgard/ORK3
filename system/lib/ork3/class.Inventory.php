@@ -57,11 +57,23 @@ class Inventory extends Ork3
         return 0;
     }
 
-    private function normType($t) { return ($t === 'park') ? 'park' : 'kingdom'; }
+    private function normType($t)
+    {
+        return ($t === 'park') ? 'park' : 'kingdom';
+    }
 
-    private function validCategory($cat) { return isset(self::$CATEGORIES[$cat]); }
-    private function validReason($r)     { return isset(self::$REMOVAL_REASONS[$r]); }
-    private function validCondition($c)   { return in_array($c, self::$CONDITIONS, true); }
+    private function validCategory($cat)
+    {
+        return isset(self::$CATEGORIES[$cat]);
+    }
+    private function validReason($r)
+    {
+        return isset(self::$REMOVAL_REASONS[$r]);
+    }
+    private function validCondition($c)
+    {
+        return in_array($c, self::$CONDITIONS, true);
+    }
 
     /** Shared owner + filter WHERE for GetSummary/GetItems/VerifyItems. Invalid category/condition
      *  values are ignored; q matches name/location/held_by/notes (LIKE wildcards escaped); location /
@@ -77,13 +89,19 @@ class Inventory extends Ork3
         $loc  = (string)($filters['location'] ?? '');
         $hbId = (int)($filters['held_by_player_id'] ?? 0);
         $hb   = (string)($filters['held_by'] ?? '');
-        if ($cat !== '' && $this->validCategory($cat))    { $where .= " AND {$p}category = '$cat'"; }
-        if ($cond !== '' && $this->validCondition($cond)) { $where .= " AND {$p}`condition` = '$cond'"; }
+        if ($cat !== '' && $this->validCategory($cat)) {
+            $where .= " AND {$p}category = '$cat'";
+        }
+        if ($cond !== '' && $this->validCondition($cond)) {
+            $where .= " AND {$p}`condition` = '$cond'";
+        }
         if ($q !== '') {
             $like = "'%" . addslashes(str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $q)) . "%'";
             $where .= " AND ({$p}name LIKE $like OR {$p}location LIKE $like OR {$p}held_by LIKE $like OR {$p}notes LIKE $like)";
         }
-        if ($loc !== '' && mb_strlen($loc) <= 255) { $where .= " AND {$p}location = '" . addslashes($loc) . "'"; }
+        if ($loc !== '' && mb_strlen($loc) <= 255) {
+            $where .= " AND {$p}location = '" . addslashes($loc) . "'";
+        }
         if ($hbId > 0) {
             $where .= " AND {$p}held_by_player_id = $hbId";
         } elseif ($hb !== '' && mb_strlen($hb) <= 255) {
@@ -100,7 +118,9 @@ class Inventory extends Ork3
     public function GetOwnerName($token, $owner_type, $owner_id)
     {
         $viewer_id = $this->authFor($token, $owner_type, $owner_id);
-        if (!$viewer_id) { return NoAuthorization(); }
+        if (!$viewer_id) {
+            return NoAuthorization();
+        }
         global $DB;
         $owner_type = $this->normType($owner_type);
         $owner_id = (int)$owner_id;
@@ -109,23 +129,34 @@ class Inventory extends Ork3
         $kingdom_id = $owner_id;
         if ($owner_type === 'park') {
             $rs = $DB->DataSet("SELECT name, kingdom_id FROM " . DB_PREFIX . "park WHERE park_id=$owner_id LIMIT 1");
-            if ($rs && $rs->Next()) { $name = $rs->name; $kingdom_id = (int)$rs->kingdom_id; }
+            if ($rs && $rs->Next()) {
+                $name = $rs->name;
+                $kingdom_id = (int)$rs->kingdom_id;
+            }
         } else {
             $rs = $DB->DataSet("SELECT name FROM " . DB_PREFIX . "kingdom WHERE kingdom_id=$owner_id LIMIT 1");
-            if ($rs && $rs->Next()) { $name = $rs->name; }
+            if ($rs && $rs->Next()) {
+                $name = $rs->name;
+            }
         }
         $viewer = '';
         $DB->Clear();
         $vrs = $DB->DataSet("SELECT persona FROM " . DB_PREFIX . "mundane WHERE mundane_id=" . (int)$viewer_id . " LIMIT 1");
-        if ($vrs && $vrs->Next()) { $viewer = trim((string)$vrs->persona); }
-        if ($viewer === '') { $viewer = 'Player #' . (int)$viewer_id; }
+        if ($vrs && $vrs->Next()) {
+            $viewer = trim((string)$vrs->persona);
+        }
+        if ($viewer === '') {
+            $viewer = 'Player #' . (int)$viewer_id;
+        }
         return Success(['Name' => $name, 'KingdomId' => (int)$kingdom_id, 'ViewerPersona' => $viewer]);
     }
 
     /** Cheap change-signal for polling: COUNT/MAX over items (no full scan). */
     public function GetRevision($token, $owner_type, $owner_id)
     {
-        if (!$this->authFor($token, $owner_type, $owner_id)) { return NoAuthorization(); }
+        if (!$this->authFor($token, $owner_type, $owner_id)) {
+            return NoAuthorization();
+        }
         global $DB;
         $owner_type = $this->normType($owner_type);
         $owner_id = (int)$owner_id;
@@ -134,18 +165,26 @@ class Inventory extends Ork3
             COALESCE(UNIX_TIMESTAMP(MAX(GREATEST(created_at, COALESCE(updated_at, created_at),
               COALESCE(removed_at, created_at), COALESCE(deleted_at, created_at)))),0) ts
             FROM " . DB_PREFIX . "inventory_item WHERE owner_type='$owner_type' AND owner_id=$owner_id");
-        $n = 0; $mx = 0; $ts = 0;
-        if ($rs && $rs->Next()) { $n = (int)$rs->n; $mx = (int)$rs->mx; $ts = (int)$rs->ts; }
+        $n = 0;
+        $mx = 0;
+        $ts = 0;
+        if ($rs && $rs->Next()) {
+            $n = (int)$rs->n;
+            $mx = (int)$rs->mx;
+            $ts = (int)$rs->ts;
+        }
         return Success(['Rev' => $n . '-' . $mx . '-' . $ts]);
     }
 
     /** Summary over ACTIVE items: total value, total units, line items, # needs repair,
-     *  value-by-category, count-by-condition, plus Counts (line items per status). $filters narrows
+     *  value-by-category, units-by-category, count-by-condition, plus Counts (line items per status). $filters narrows
      *  the same way GetItems does but NOT status — the totals are always over active items. */
     public function GetSummary($token, $owner_type, $owner_id, $filters = [])
     {
         global $DB;
-        if (!$this->authFor($token, $owner_type, $owner_id)) { return NoAuthorization(); }
+        if (!$this->authFor($token, $owner_type, $owner_id)) {
+            return NoAuthorization();
+        }
         $base  = $this->buildWhere($owner_type, $owner_id, $filters);
         $where = $base . " AND deleted_at IS NULL AND removed_at IS NULL";
 
@@ -156,23 +195,32 @@ class Inventory extends Ork3
             COUNT(*)                               AS line_items,
             COALESCE(SUM(CASE WHEN `condition`='needs_repair' THEN quantity ELSE 0 END),0) AS needs_repair
             FROM " . DB_PREFIX . "inventory_item WHERE $where");
-        $tv = 0.0; $tu = 0; $li = 0; $nr = 0;
-        if ($rs && $rs->Next()) {
-            $tv = (float)$rs->total_value; $tu = (int)$rs->total_units;
-            $li = (int)$rs->line_items;    $nr = (int)$rs->needs_repair;
+        // An aggregate always returns a row, so none means the query failed: don't report an empty register.
+        if (!$rs || !$rs->Next()) {
+            return ProcessingError('The inventory totals could not be loaded.');
         }
+        $tv = (float)$rs->total_value;
+        $tu = (int)$rs->total_units;
+        $li = (int)$rs->line_items;
+        $nr = (int)$rs->needs_repair;
 
         $DB->Clear();
-        $rs2 = $DB->DataSet("SELECT category, COALESCE(SUM(quantity * unit_value),0) AS v
+        $rs2 = $DB->DataSet("SELECT category, COALESCE(SUM(quantity * unit_value),0) AS v, COALESCE(SUM(quantity),0) AS n
             FROM " . DB_PREFIX . "inventory_item WHERE $where GROUP BY category");
         $byCat = [];
-        while ($rs2 && $rs2->Next()) { $byCat[$rs2->category] = round((float)$rs2->v, 2); }
+        $byCatUnits = [];
+        while ($rs2 && $rs2->Next()) {
+            $byCat[$rs2->category] = round((float)$rs2->v, 2);
+            $byCatUnits[$rs2->category] = (int)$rs2->n;
+        }
 
         $DB->Clear();
         $rs3 = $DB->DataSet("SELECT `condition` AS c, COALESCE(SUM(quantity),0) AS n
             FROM " . DB_PREFIX . "inventory_item WHERE $where GROUP BY `condition`");
         $byCond = [];
-        while ($rs3 && $rs3->Next()) { $byCond[$rs3->c] = (int)$rs3->n; }
+        while ($rs3 && $rs3->Next()) {
+            $byCond[$rs3->c] = (int)$rs3->n;
+        }
 
         // Line-item counts per status (same filters, independent of status) for the status toggle.
         $DB->Clear();
@@ -192,6 +240,7 @@ class Inventory extends Ork3
             'LineItems'   => $li,
             'NeedsRepair' => $nr,
             'ByCategory'  => $byCat,
+            'ByCategoryUnits' => $byCatUnits,
             'ByCondition' => $byCond,
             'Counts'      => $counts,
         ]);
@@ -212,7 +261,9 @@ class Inventory extends Ork3
         $this->audit->save();
         // PDO errors are silent and lastInsertId() can be stale, so confirm the row by re-reading it.
         $aid = (int)$this->audit->id;
-        if ($aid <= 0) { return 0; }
+        if ($aid <= 0) {
+            return 0;
+        }
         $DB->Clear();
         $rs = $DB->DataSet("SELECT item_id, action, changed_by, changed_at FROM " . DB_PREFIX . "inventory_audit WHERE id=$aid LIMIT 1");
         if (!$rs || !$rs->Next() || (int)$rs->item_id !== (int)$item_id || $rs->action !== $action
@@ -228,7 +279,9 @@ class Inventory extends Ork3
         global $DB;
         $DB->Clear();
         $rs = $DB->DataSet("SELECT * FROM " . DB_PREFIX . "inventory_item WHERE id=" . (int)$id . " LIMIT 1");
-        if ($rs && $rs->Next()) { return $rs->CurrentFieldSet(); }
+        if ($rs && $rs->Next()) {
+            return $rs->CurrentFieldSet();
+        }
         return null;
     }
 
@@ -238,20 +291,28 @@ class Inventory extends Ork3
         global $DB;
         $DB->Clear();
         $rs = $DB->DataSet("SELECT * FROM " . DB_PREFIX . "inventory_item WHERE id=" . (int)$id . " LIMIT 1 FOR UPDATE");
-        if ($rs && $rs->Next()) { return $rs->CurrentFieldSet(); }
+        if ($rs && $rs->Next()) {
+            return $rs->CurrentFieldSet();
+        }
         return null;
     }
 
     /** True when every $expect field matches the re-read row (numeric compare for numbers, null-aware). */
     private function rowMatches($row, $expect)
     {
-        if (!is_array($row)) { return false; }
+        if (!is_array($row)) {
+            return false;
+        }
         foreach ($expect as $k => $v) {
             $got = $row[$k] ?? null;
             if ($v === null || $got === null) {
-                if ($v !== $got) { return false; }
+                if ($v !== $got) {
+                    return false;
+                }
             } elseif (is_int($v) || is_float($v)) {
-                if (!is_numeric($got) || abs((float)$got - (float)$v) > 0.001) { return false; }
+                if (!is_numeric($got) || abs((float)$got - (float)$v) > 0.001) {
+                    return false;
+                }
             } elseif ((string)$got !== (string)$v) {
                 return false;
             }
@@ -259,9 +320,24 @@ class Inventory extends Ork3
         return true;
     }
 
-    private function beginTx()    { global $DB; $DB->Clear(); $DB->Execute('START TRANSACTION'); }
-    private function commitTx()   { global $DB; $DB->Clear(); $DB->Execute('COMMIT'); }
-    private function rollbackTx() { global $DB; $DB->Clear(); $DB->Execute('ROLLBACK'); }
+    private function beginTx()
+    {
+        global $DB;
+        $DB->Clear();
+        $DB->Execute('START TRANSACTION');
+    }
+    private function commitTx()
+    {
+        global $DB;
+        $DB->Clear();
+        $DB->Execute('COMMIT');
+    }
+    private function rollbackTx()
+    {
+        global $DB;
+        $DB->Clear();
+        $DB->Execute('ROLLBACK');
+    }
 
     /** Roll back the open transaction and report a write that did not land. */
     private function failTx($msg = 'The change could not be saved. Please try again.')
@@ -335,11 +411,15 @@ class Inventory extends Ork3
             'deleted_at' => null,
         ];
         foreach ($expect as $k => $v) {
-            if ($v !== null) { $this->item->$k = $v; }
+            if ($v !== null) {
+                $this->item->$k = $v;
+            }
         }
         $this->item->save();
         $newId = (int)$this->item->id;
-        if ($newId <= 0 || $newId === (int)$src['id']) { return null; }
+        if ($newId <= 0 || $newId === (int)$src['id']) {
+            return null;
+        }
         $row = $this->readRow($newId);
         return $this->rowMatches($row, $expect) ? $row : null;
     }
@@ -397,7 +477,9 @@ class Inventory extends Ork3
     {
         global $DB;
         $mundane_id = $this->authFor($token, $data['owner_type'] ?? '', $data['owner_id'] ?? 0);
-        if (!$mundane_id) { return NoAuthorization(); }
+        if (!$mundane_id) {
+            return NoAuthorization();
+        }
 
         $name      = trim((string)($data['name'] ?? ''));
         $cat       = (string)($data['category'] ?? '');
@@ -410,27 +492,43 @@ class Inventory extends Ork3
         $notes     = (string)($data['notes'] ?? '');
         $changeNote = trim((string)($data['change_note'] ?? ''));
 
-        if ($name === '')                  { return InvalidParameter('Name is required.'); }
-        if (!$this->validCategory($cat))   { return InvalidParameter('Unknown category.'); }
-        if ($qty < 1)                      { return InvalidParameter('Quantity must be at least 1.'); }
-        if (!$this->validCondition($cond)) { return InvalidParameter('Unknown condition.'); }
-        if ($rawValue !== '' && !is_numeric($rawValue)) { return InvalidParameter('Unit value must be a number.'); }
+        if ($name === '') {
+            return InvalidParameter('Name is required.');
+        }
+        if (!$this->validCategory($cat)) {
+            return InvalidParameter('Unknown category.');
+        }
+        if ($qty < 1) {
+            return InvalidParameter('Quantity must be at least 1.');
+        }
+        if (!$this->validCondition($cond)) {
+            return InvalidParameter('Unknown condition.');
+        }
+        if ($rawValue !== '' && !is_numeric($rawValue)) {
+            return InvalidParameter('Unit value must be a number.');
+        }
         $unitValue = round((float)$rawValue, 2);
-        if ($unitValue < 0)                { return InvalidParameter('Unit value cannot be negative.'); }
+        if ($unitValue < 0) {
+            return InvalidParameter('Unit value cannot be negative.');
+        }
         if ($acquired !== '' && (!preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $acquired, $dm)
             || !checkdate((int)$dm[2], (int)$dm[3], (int)$dm[1]))) {
             return InvalidParameter('Invalid acquired date.');
         }
         $lenErr = $this->checkLengths(['name' => $name, 'location' => $location, 'held_by' => $heldBy,
             'notes' => $notes, 'change_note' => $changeNote]);
-        if ($lenErr) { return $lenErr; }
+        if ($lenErr) {
+            return $lenErr;
+        }
 
         // Only link a held-by player that actually exists; otherwise keep the free-text label with no link.
         $heldById = (int)($data['held_by_player_id'] ?? 0);
         if ($heldById > 0) {
             $DB->Clear();
             $prs = $DB->DataSet("SELECT mundane_id FROM " . DB_PREFIX . "mundane WHERE mundane_id=$heldById LIMIT 1");
-            if (!$prs || !$prs->Next()) { $heldById = 0; }
+            if (!$prs || !$prs->Next()) {
+                $heldById = 0;
+            }
         } else {
             $heldById = 0;
         }
@@ -462,11 +560,17 @@ class Inventory extends Ork3
         if ($isEdit) {
             // Re-check under a row lock so a concurrent remove/split/edit can't be overwritten.
             $locked = $this->lockRow($data['id']);
-            if (!$locked || $locked['deleted_at'] !== null) { return $this->abortTx('Item not found.'); }
-            if ($locked['removed_at'] !== null) { return $this->abortTx('Item is removed; restore it before editing.'); }
+            if (!$locked || $locked['deleted_at'] !== null) {
+                return $this->abortTx('Item not found.');
+            }
+            if ($locked['removed_at'] !== null) {
+                return $this->abortTx('Item is removed; restore it before editing.');
+            }
             $expectedQty = (isset($data['expected_quantity']) && $data['expected_quantity'] !== '')
                 ? (int)$data['expected_quantity'] : (int)$before['quantity'];
-            if ((int)$locked['quantity'] !== $expectedQty) { return $this->abortTx($this->changedMsg($locked['quantity'])); }
+            if ((int)$locked['quantity'] !== $expectedQty) {
+                return $this->abortTx($this->changedMsg($locked['quantity']));
+            }
             if ($qty < (int)$locked['quantity'] && $changeNote === '') {
                 return $this->abortTx('Quantity was lowered — add a note explaining why, or use Remove from Inventory to record lost/sold units.');
             }
@@ -498,11 +602,15 @@ class Inventory extends Ork3
         $this->item->notes      = $notes;
         // acquired_date is genuinely nullable in the schema; '' must become NULL.
         $this->item->acquired_date = $acquired !== '' ? $acquired : null;
-        if ($isEdit) { $this->item->updated_at = $now; }
+        if ($isEdit) {
+            $this->item->updated_at = $now;
+        }
         $this->item->save();
 
         $id = $isEdit ? (int)$data['id'] : (int)$this->item->id;
-        if ($id <= 0) { return $this->failTx(); }
+        if ($id <= 0) {
+            return $this->failTx();
+        }
         // yapo drops a `null` SET from UPDATE (isset() is false for null), so clearing
         // acquired_date through yapo silently leaves the old date. Null it via a raw UPDATE
         // on edit (mirrors the removed_at workaround in RestoreItem).
@@ -511,16 +619,24 @@ class Inventory extends Ork3
             $DB->Execute("UPDATE " . DB_PREFIX . "inventory_item SET acquired_date = NULL WHERE id = " . (int)$id);
         }
         $after = $this->readRow($id);
-        if (!$this->rowMatches($after, $expect)) { return $this->failTx(); }
-        if ($changeNote !== '') { $after['_change_note'] = $changeNote; }
-        if (!$this->writeAudit($id, $isEdit ? 'edit' : 'create', $mundane_id, $before, $after)) { return $this->failTx(); }
+        if (!$this->rowMatches($after, $expect)) {
+            return $this->failTx();
+        }
+        if ($changeNote !== '') {
+            $after['_change_note'] = $changeNote;
+        }
+        if (!$this->writeAudit($id, $isEdit ? 'edit' : 'create', $mundane_id, $before, $after)) {
+            return $this->failTx();
+        }
         $this->commitTx();
         return Success(['Id' => $id]);
     }
 
     public function GetItem($token, $owner_type, $owner_id, $id)
     {
-        if (!$this->authFor($token, $owner_type, $owner_id)) { return NoAuthorization(); }
+        if (!$this->authFor($token, $owner_type, $owner_id)) {
+            return NoAuthorization();
+        }
         if (!$this->loadOwnedItem($id, $owner_type, $owner_id)) {
             return InvalidParameter('Item not found.');
         }
@@ -552,21 +668,35 @@ class Inventory extends Ork3
     {
         global $DB;
         $mundane_id = $this->authFor($token, $owner_type, $owner_id);
-        if (!$mundane_id) { return NoAuthorization(); }
-        if (!$this->validReason($reason)) { return InvalidParameter('A removal reason is required.'); }
+        if (!$mundane_id) {
+            return NoAuthorization();
+        }
+        if (!$this->validReason($reason)) {
+            return InvalidParameter('A removal reason is required.');
+        }
         $note = trim((string)$note);
         $extra = is_array($extra) ? $extra : [];
         $dDate = trim((string)($extra['disposal_date'] ?? ''));
-        if ($dDate === '') { $dDate = date('Y-m-d'); }
+        if ($dDate === '') {
+            $dDate = date('Y-m-d');
+        }
         if (!preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $dDate, $dm) || !checkdate((int)$dm[2], (int)$dm[3], (int)$dm[1])) {
             return InvalidParameter('Invalid disposal date.');
         }
-        if ($dDate > date('Y-m-d')) { return InvalidParameter("Disposal date can't be in the future."); }
+        if ($dDate > date('Y-m-d')) {
+            return InvalidParameter("Disposal date can't be in the future.");
+        }
         $rawValue = trim((string)($extra['disposal_value'] ?? ''));
-        if ($rawValue !== '' && !is_numeric($rawValue)) { return InvalidParameter('Disposal value must be a number.'); }
+        if ($rawValue !== '' && !is_numeric($rawValue)) {
+            return InvalidParameter('Disposal value must be a number.');
+        }
         $dValue = round((float)$rawValue, 2);
-        if ($dValue < 0) { return InvalidParameter('Disposal value cannot be negative.'); }
-        if ($reason === 'sold' && $dValue <= 0) { return InvalidParameter('Enter the sale price.'); }
+        if ($dValue < 0) {
+            return InvalidParameter('Disposal value cannot be negative.');
+        }
+        if ($reason === 'sold' && $dValue <= 0) {
+            return InvalidParameter('Enter the sale price.');
+        }
         $dTo = trim((string)($extra['disposed_to'] ?? ''));
         $recordTreasury = (string)($extra['record_treasury'] ?? '') === '1';
         $tCat    = (string)($extra['treasury_category'] ?? '');
@@ -575,34 +705,58 @@ class Inventory extends Ork3
             if ($reason !== 'sold' || $dValue <= 0) {
                 return InvalidParameter('Only a sale with a price can be recorded in Treasury.');
             }
-            if ($tCat === '') { $tCat = 'income_other'; }
-            if (!isset(Treasury::$CATEGORIES['income'][$tCat])) { return InvalidParameter('Unknown Treasury category.'); }
+            if ($tCat === '') {
+                $tCat = 'income_other';
+            }
+            if (!isset(Treasury::$CATEGORIES['income'][$tCat])) {
+                return InvalidParameter('Unknown Treasury category.');
+            }
             if (!in_array($tMethod, ['cash', 'check', 'digital'], true)) {
                 return InvalidParameter('Choose how the sale was paid (cash, check, or digital).');
             }
         }
         $lenErr = $this->checkLengths(['removal_note' => $note, 'disposed_to' => $dTo]);
-        if ($lenErr) { return $lenErr; }
-        if (!$this->loadOwnedItem($id, $owner_type, $owner_id)) { return InvalidParameter('Item not found.'); }
-        if ($this->item->removed_at !== null) { return InvalidParameter('Item is already removed.'); }
+        if ($lenErr) {
+            return $lenErr;
+        }
+        if (!$this->loadOwnedItem($id, $owner_type, $owner_id)) {
+            return InvalidParameter('Item not found.');
+        }
+        if ($this->item->removed_at !== null) {
+            return InvalidParameter('Item is already removed.');
+        }
         $qty   = (int)$this->item->quantity;
         $units = (int)$units;
-        if ($units === 0) { $units = $qty; }
-        if ($units < 1 || $units > $qty) { return InvalidParameter("Units to remove must be between 1 and $qty."); }
+        if ($units === 0) {
+            $units = $qty;
+        }
+        if ($units < 1 || $units > $qty) {
+            return InvalidParameter("Units to remove must be between 1 and $qty.");
+        }
         $before = $this->itemToArray();
         $now = date('Y-m-d H:i:s');
 
         $this->beginTx();
         $locked = $this->lockRow($id);
-        if (!$locked || $locked['deleted_at'] !== null) { return $this->abortTx('Item not found.'); }
-        if ($locked['removed_at'] !== null) { return $this->abortTx('Item is already removed.'); }
-        if ((int)$locked['quantity'] !== $qty) { return $this->abortTx($this->changedMsg($locked['quantity'])); }
+        if (!$locked || $locked['deleted_at'] !== null) {
+            return $this->abortTx('Item not found.');
+        }
+        if ($locked['removed_at'] !== null) {
+            return $this->abortTx('Item is already removed.');
+        }
+        if ((int)$locked['quantity'] !== $qty) {
+            return $this->abortTx($this->changedMsg($locked['quantity']));
+        }
         $src = null;
         if ($units < $qty) {
             $src = $this->decrementQuantity($id, $qty, $units, $now);
-            if (!$src) { return $this->failTx(); }
+            if (!$src) {
+                return $this->failTx();
+            }
             $removed = $this->insertCopy($src, $units, $mundane_id, $now, [$now, $reason, $note, [$dDate, $dValue, $dTo]]);
-            if (!$removed) { return $this->failTx(); }
+            if (!$removed) {
+                return $this->failTx();
+            }
             $removedId = (int)$removed['id'];
         } else {
             $this->item->removed_at     = $now;
@@ -648,11 +802,15 @@ class Inventory extends Ork3
             $DB->tid = $tid;
             $DB->Execute("UPDATE " . DB_PREFIX . "inventory_item SET treasury_entry_id = :tid WHERE id = $removedId");
             $removed = $this->readRow($removedId);
-            if (!$this->rowMatches($removed, ['treasury_entry_id' => $tid])) { return $this->failTx(); }
+            if (!$this->rowMatches($removed, ['treasury_entry_id' => $tid])) {
+                return $this->failTx();
+            }
         }
 
         $after = $src ? ['source' => $src, 'removed_row' => $removed, 'units' => $units] : $removed;
-        if (!$this->writeAudit((int)$id, 'remove', $mundane_id, $before, $after)) { return $this->failTx(); }
+        if (!$this->writeAudit((int)$id, 'remove', $mundane_id, $before, $after)) {
+            return $this->failTx();
+        }
         $this->commitTx();
         return Success(['Id' => $removedId]);
     }
@@ -661,27 +819,49 @@ class Inventory extends Ork3
     public function SplitItem($token, $owner_type, $owner_id, $id, $units)
     {
         $mundane_id = $this->authFor($token, $owner_type, $owner_id);
-        if (!$mundane_id) { return NoAuthorization(); }
-        if (!$this->loadOwnedItem($id, $owner_type, $owner_id)) { return InvalidParameter('Item not found.'); }
-        if ($this->item->removed_at !== null) { return InvalidParameter('Item is removed; restore it before splitting.'); }
+        if (!$mundane_id) {
+            return NoAuthorization();
+        }
+        if (!$this->loadOwnedItem($id, $owner_type, $owner_id)) {
+            return InvalidParameter('Item not found.');
+        }
+        if ($this->item->removed_at !== null) {
+            return InvalidParameter('Item is removed; restore it before splitting.');
+        }
         $qty   = (int)$this->item->quantity;
         $units = (int)$units;
-        if ($qty < 2) { return InvalidParameter('An item with a quantity of 1 cannot be split.'); }
-        if ($units < 1 || $units > $qty - 1) { return InvalidParameter('Units to split off must be between 1 and ' . ($qty - 1) . '.'); }
+        if ($qty < 2) {
+            return InvalidParameter('An item with a quantity of 1 cannot be split.');
+        }
+        if ($units < 1 || $units > $qty - 1) {
+            return InvalidParameter('Units to split off must be between 1 and ' . ($qty - 1) . '.');
+        }
         $before = $this->itemToArray();
         $now = date('Y-m-d H:i:s');
 
         $this->beginTx();
         $locked = $this->lockRow($id);
-        if (!$locked || $locked['deleted_at'] !== null) { return $this->abortTx('Item not found.'); }
-        if ($locked['removed_at'] !== null) { return $this->abortTx('Item is removed; restore it before splitting.'); }
-        if ((int)$locked['quantity'] !== $qty) { return $this->abortTx($this->changedMsg($locked['quantity'])); }
+        if (!$locked || $locked['deleted_at'] !== null) {
+            return $this->abortTx('Item not found.');
+        }
+        if ($locked['removed_at'] !== null) {
+            return $this->abortTx('Item is removed; restore it before splitting.');
+        }
+        if ((int)$locked['quantity'] !== $qty) {
+            return $this->abortTx($this->changedMsg($locked['quantity']));
+        }
         $src = $this->decrementQuantity($id, $qty, $units, $now);
-        if (!$src) { return $this->failTx(); }
+        if (!$src) {
+            return $this->failTx();
+        }
         $new = $this->insertCopy($src, $units, $mundane_id, $now);
-        if (!$new) { return $this->failTx(); }
+        if (!$new) {
+            return $this->failTx();
+        }
         $after = ['source' => $src, 'new_row' => $new, 'units' => $units];
-        if (!$this->writeAudit((int)$id, 'split', $mundane_id, $before, $after)) { return $this->failTx(); }
+        if (!$this->writeAudit((int)$id, 'split', $mundane_id, $before, $after)) {
+            return $this->failTx();
+        }
         $this->commitTx();
         return Success(['Id' => (int)$new['id']]);
     }
@@ -693,15 +873,25 @@ class Inventory extends Ork3
     {
         global $DB;
         $mundane_id = $this->authFor($token, $owner_type, $owner_id);
-        if (!$mundane_id) { return NoAuthorization(); }
-        if (!$this->loadOwnedItem($id, $owner_type, $owner_id)) { return InvalidParameter('Item not found.'); }
-        if ($this->item->removed_at === null) { return InvalidParameter('Item is not removed.'); }
+        if (!$mundane_id) {
+            return NoAuthorization();
+        }
+        if (!$this->loadOwnedItem($id, $owner_type, $owner_id)) {
+            return InvalidParameter('Item not found.');
+        }
+        if ($this->item->removed_at === null) {
+            return InvalidParameter('Item is not removed.');
+        }
         $before = $this->itemToArray();
         $now = date('Y-m-d H:i:s');
         $this->beginTx();
         $locked = $this->lockRow($id);
-        if (!$locked || $locked['deleted_at'] !== null) { return $this->abortTx('Item not found.'); }
-        if ($locked['removed_at'] === null) { return $this->abortTx('Item is not removed.'); }
+        if (!$locked || $locked['deleted_at'] !== null) {
+            return $this->abortTx('Item not found.');
+        }
+        if ($locked['removed_at'] === null) {
+            return $this->abortTx('Item is not removed.');
+        }
         // yapo drops a `null` SET from UPDATE (isset() is false for null), so removed_at would
         // stay populated and the item never returns to active. Null it via a raw UPDATE; the
         // reason/note (NOT NULL columns) clear correctly with '' through yapo.
@@ -721,7 +911,9 @@ class Inventory extends Ork3
             'updated_at' => $now])) {
             return $this->failTx();
         }
-        if (!$this->writeAudit((int)$id, 'restore', $mundane_id, $before, $after)) { return $this->failTx(); }
+        if (!$this->writeAudit((int)$id, 'restore', $mundane_id, $before, $after)) {
+            return $this->failTx();
+        }
         $this->commitTx();
         return Success(['Id' => (int)$id, 'TreasuryEntryId' => $linkedTid]);
     }
@@ -731,12 +923,20 @@ class Inventory extends Ork3
     public function DeleteItem($token, $owner_type, $owner_id, $id, $note = '')
     {
         $mundane_id = $this->authFor($token, $owner_type, $owner_id);
-        if (!$mundane_id) { return NoAuthorization(); }
+        if (!$mundane_id) {
+            return NoAuthorization();
+        }
         $note = trim((string)$note);
-        if ($note === '') { return InvalidParameter('A note explaining why this record is being deleted is required.'); }
+        if ($note === '') {
+            return InvalidParameter('A note explaining why this record is being deleted is required.');
+        }
         $lenErr = $this->checkLengths(['delete_note' => $note]);
-        if ($lenErr) { return $lenErr; }
-        if (!$this->loadOwnedItem($id, $owner_type, $owner_id)) { return InvalidParameter('Item not found.'); }
+        if ($lenErr) {
+            return $lenErr;
+        }
+        if (!$this->loadOwnedItem($id, $owner_type, $owner_id)) {
+            return InvalidParameter('Item not found.');
+        }
         if ($this->item->removed_at !== null) {
             return InvalidParameter('Removed items cannot be deleted; restore first or keep the disposal record.');
         }
@@ -754,7 +954,9 @@ class Inventory extends Ork3
         $now = date('Y-m-d H:i:s');
         $this->beginTx();
         $locked = $this->lockRow($id);
-        if (!$locked || $locked['deleted_at'] !== null) { return $this->abortTx('Item not found.'); }
+        if (!$locked || $locked['deleted_at'] !== null) {
+            return $this->abortTx('Item not found.');
+        }
         if ($locked['removed_at'] !== null) {
             return $this->abortTx('Removed items cannot be deleted; restore first or keep the disposal record.');
         }
@@ -762,9 +964,13 @@ class Inventory extends Ork3
         $this->item->updated_at = $now;
         $this->item->save();
         $after = $this->readRow($id);
-        if (!$this->rowMatches($after, ['deleted_at' => $now, 'updated_at' => $now])) { return $this->failTx(); }
+        if (!$this->rowMatches($after, ['deleted_at' => $now, 'updated_at' => $now])) {
+            return $this->failTx();
+        }
         $after['delete_note'] = $note;
-        if (!$this->writeAudit((int)$id, 'delete', $mundane_id, $before, $after)) { return $this->failTx(); }
+        if (!$this->writeAudit((int)$id, 'delete', $mundane_id, $before, $after)) {
+            return $this->failTx();
+        }
         $this->commitTx();
         return Success(['Id' => (int)$id]);
     }
@@ -774,9 +980,15 @@ class Inventory extends Ork3
     {
         global $DB;
         $mundane_id = $this->authFor($token, $owner_type, $owner_id);
-        if (!$mundane_id) { return NoAuthorization(); }
-        if (!$this->loadOwnedItem($id, $owner_type, $owner_id, true)) { return InvalidParameter('Item not found.'); }
-        if ($this->item->deleted_at === null) { return InvalidParameter('Item is not deleted.'); }
+        if (!$mundane_id) {
+            return NoAuthorization();
+        }
+        if (!$this->loadOwnedItem($id, $owner_type, $owner_id, true)) {
+            return InvalidParameter('Item not found.');
+        }
+        if ($this->item->deleted_at === null) {
+            return InvalidParameter('Item is not deleted.');
+        }
         $before = $this->itemToArray();
         $now = date('Y-m-d H:i:s');
         $this->beginTx();
@@ -785,8 +997,12 @@ class Inventory extends Ork3
         $DB->now = $now;
         $DB->Execute("UPDATE " . DB_PREFIX . "inventory_item SET deleted_at = NULL, updated_at = :now WHERE id = " . (int)$id);
         $after = $this->readRow($id);
-        if (!$this->rowMatches($after, ['deleted_at' => null, 'updated_at' => $now])) { return $this->failTx(); }
-        if (!$this->writeAudit((int)$id, 'undelete', $mundane_id, $before, $after)) { return $this->failTx(); }
+        if (!$this->rowMatches($after, ['deleted_at' => null, 'updated_at' => $now])) {
+            return $this->failTx();
+        }
+        if (!$this->writeAudit((int)$id, 'undelete', $mundane_id, $before, $after)) {
+            return $this->failTx();
+        }
         $this->commitTx();
         return Success(['Id' => (int)$id]);
     }
@@ -799,24 +1015,41 @@ class Inventory extends Ork3
     {
         global $DB;
         $mundane_id = $this->authFor($token, $owner_type, $owner_id);
-        if (!$mundane_id) { return NoAuthorization(); }
+        if (!$mundane_id) {
+            return NoAuthorization();
+        }
         $filters  = is_array($filters) ? $filters : [];
         $byFilter = ($filters['by_filter'] ?? false) === true;
-        $ids = $byFilter ? [] : array_values(array_unique(array_filter(array_map('intval', is_array($ids) ? $ids : []), function ($v) { return $v > 0; })));
-        if (!$byFilter && !$ids) { return InvalidParameter('No items selected.'); }
-        if (count($ids) > 500) { return InvalidParameter('Too many items selected (500 at most).'); }
+        $ids = $byFilter ? [] : array_values(array_unique(array_filter(array_map('intval', is_array($ids) ? $ids : []), function ($v) {
+            return $v > 0;
+        })));
+        if (!$byFilter && !$ids) {
+            return InvalidParameter('No items selected.');
+        }
+        if (count($ids) > 500) {
+            return InvalidParameter('Too many items selected (500 at most).');
+        }
         $where = $this->buildWhere($owner_type, $owner_id, $byFilter ? $filters : [])
             . " AND deleted_at IS NULL AND removed_at IS NULL";
-        if ($ids) { $where .= " AND id IN (" . implode(',', $ids) . ")"; }
+        if ($ids) {
+            $where .= " AND id IN (" . implode(',', $ids) . ")";
+        }
         $now = date('Y-m-d H:i:s');
 
         $this->beginTx();
         $DB->Clear();
         $rs = $DB->DataSet("SELECT id, last_verified_at FROM " . DB_PREFIX . "inventory_item WHERE $where ORDER BY id LIMIT 2001 FOR UPDATE");
         $old = [];
-        while ($rs && $rs->Next()) { $old[(int)$rs->id] = $rs->last_verified_at; }
-        if (count($old) > 2000) { return $this->abortTx('Too many items — narrow the filters.'); }
-        if (!$old) { $this->rollbackTx(); return Success(['Count' => 0]); }
+        while ($rs && $rs->Next()) {
+            $old[(int)$rs->id] = $rs->last_verified_at;
+        }
+        if (count($old) > 2000) {
+            return $this->abortTx('Too many items — narrow the filters.');
+        }
+        if (!$old) {
+            $this->rollbackTx();
+            return Success(['Count' => 0]);
+        }
         $idList = implode(',', array_keys($old));
         $n = count($old);
 
@@ -828,7 +1061,9 @@ class Inventory extends Ork3
         $DB->Clear();
         $chk = $DB->DataSet("SELECT COUNT(*) AS n FROM " . DB_PREFIX . "inventory_item WHERE id IN ($idList)
             AND last_verified_at = '$now' AND last_verified_by = " . (int)$mundane_id);
-        if (!$chk || !$chk->Next() || (int)$chk->n !== $n) { return $this->failTx(); }
+        if (!$chk || !$chk->Next() || (int)$chk->n !== $n) {
+            return $this->failTx();
+        }
 
         // Bulk audit insert (one row per item), then confirm every row landed (ids above the prior max, so
         // an earlier same-second verify of these items isn't counted).
@@ -849,7 +1084,9 @@ class Inventory extends Ork3
         $DB->Clear();
         $ack = $DB->DataSet("SELECT COUNT(*) AS n FROM " . DB_PREFIX . "inventory_audit WHERE id > $maxBefore AND item_id IN ($idList)
             AND action = 'verify' AND changed_by = " . (int)$mundane_id . " AND changed_at = '$now'");
-        if (!$ack || !$ack->Next() || (int)$ack->n !== $n) { return $this->failTx(); }
+        if (!$ack || !$ack->Next() || (int)$ack->n !== $n) {
+            return $this->failTx();
+        }
         $this->commitTx();
         return Success(['Count' => $n]);
     }
@@ -858,20 +1095,27 @@ class Inventory extends Ork3
     public function GetLocations($token, $owner_type, $owner_id)
     {
         global $DB;
-        if (!$this->authFor($token, $owner_type, $owner_id)) { return NoAuthorization(); }
-        $owner_type = $this->normType($owner_type); $owner_id = (int)$owner_id;
+        if (!$this->authFor($token, $owner_type, $owner_id)) {
+            return NoAuthorization();
+        }
+        $owner_type = $this->normType($owner_type);
+        $owner_id = (int)$owner_id;
         $DB->Clear();
         $rs = $DB->DataSet("SELECT DISTINCT location FROM " . DB_PREFIX . "inventory_item
             WHERE owner_type='$owner_type' AND owner_id=$owner_id AND deleted_at IS NULL AND location <> ''
             ORDER BY location ASC");
         $out = [];
-        while ($rs && $rs->Next()) { $out[] = (string)$rs->location; }
+        while ($rs && $rs->Next()) {
+            $out[] = (string)$rs->location;
+        }
         return Success(['Locations' => $out]);
     }
 
     private function decodeAuditJson($j)
     {
-        if ($j === null || $j === '') { return null; }
+        if ($j === null || $j === '') {
+            return null;
+        }
         $d = json_decode($j, true);
         return is_array($d) ? $d : null;
     }
@@ -880,12 +1124,18 @@ class Inventory extends Ork3
     public function GetItemHistory($token, $owner_type, $owner_id, $item_id)
     {
         global $DB;
-        if (!$this->authFor($token, $owner_type, $owner_id)) { return NoAuthorization(); }
-        $owner_type = $this->normType($owner_type); $owner_id = (int)$owner_id; $item_id = (int)$item_id;
+        if (!$this->authFor($token, $owner_type, $owner_id)) {
+            return NoAuthorization();
+        }
+        $owner_type = $this->normType($owner_type);
+        $owner_id = (int)$owner_id;
+        $item_id = (int)$item_id;
         $DB->Clear();
         $chk = $DB->DataSet("SELECT id FROM " . DB_PREFIX . "inventory_item
             WHERE id=$item_id AND owner_type='$owner_type' AND owner_id=$owner_id LIMIT 1");
-        if (!$chk || !$chk->Next()) { return InvalidParameter('Item not found.'); }
+        if (!$chk || !$chk->Next()) {
+            return InvalidParameter('Item not found.');
+        }
 
         $DB->Clear();
         $rs = $DB->DataSet("SELECT a.id, a.action, a.changed_at, a.changed_by, a.before_json, a.after_json,
@@ -913,11 +1163,16 @@ class Inventory extends Ork3
     public function GetAudit($token, $owner_type, $owner_id, $filters = [])
     {
         global $DB;
-        if (!$this->authFor($token, $owner_type, $owner_id)) { return NoAuthorization(); }
-        $owner_type = $this->normType($owner_type); $owner_id = (int)$owner_id;
+        if (!$this->authFor($token, $owner_type, $owner_id)) {
+            return NoAuthorization();
+        }
+        $owner_type = $this->normType($owner_type);
+        $owner_id = (int)$owner_id;
         $where = "i.owner_type='$owner_type' AND i.owner_id=$owner_id";
         $action = (string)($filters['action'] ?? '');
-        if ($action !== '' && in_array($action, self::$AUDIT_ACTIONS, true)) { $where .= " AND a.action='$action'"; }
+        if ($action !== '' && in_array($action, self::$AUDIT_ACTIONS, true)) {
+            $where .= " AND a.action='$action'";
+        }
 
         $DB->Clear();
         $cnt = $DB->DataSet("SELECT COUNT(*) AS n FROM " . DB_PREFIX . "inventory_audit a
@@ -957,11 +1212,16 @@ class Inventory extends Ork3
     public function GetItems($token, $owner_type, $owner_id, $filters = [])
     {
         global $DB;
-        if (!$this->authFor($token, $owner_type, $owner_id)) { return NoAuthorization(); }
-        $owner_type = $this->normType($owner_type); $owner_id = (int)$owner_id;
+        if (!$this->authFor($token, $owner_type, $owner_id)) {
+            return NoAuthorization();
+        }
+        $owner_type = $this->normType($owner_type);
+        $owner_id = (int)$owner_id;
 
         $status = $filters['status'] ?? 'active';
-        if (!in_array($status, ['active', 'removed', 'deleted', 'all'], true)) { $status = 'active'; }
+        if (!in_array($status, ['active', 'removed', 'deleted', 'all'], true)) {
+            $status = 'active';
+        }
         $where  = $this->buildWhere($owner_type, $owner_id, $filters, 'i');
         $statusWhere = [
             'active'  => " AND i.deleted_at IS NULL AND i.removed_at IS NULL",
@@ -976,15 +1236,22 @@ class Inventory extends Ork3
             'name' => 'i.name', 'category' => 'i.category', 'quantity' => 'i.quantity',
             'condition' => "FIELD(i.`condition`,'new','good','fair','poor','needs_repair')",
             'unit_value' => 'i.unit_value', 'total_value' => '(i.quantity*i.unit_value)',
-            'location' => 'i.location', 'last_verified' => 'i.last_verified_at',
+            'location' => 'i.location', 'held_by' => 'i.held_by', 'last_verified' => 'i.last_verified_at',
         ];
-        $sortKey = $filters['sort'] ?? 'name';
-        $sortCol = $sortMap[$sortKey] ?? 'i.name';
+        $sortKey = (string)($filters['sort'] ?? 'name');
+        if (!isset($sortMap[$sortKey])) {
+            $sortKey = 'name';
+        }
+        $sortCol = $sortMap[$sortKey];
         $dir     = (strtolower($filters['dir'] ?? 'asc') === 'desc') ? 'DESC' : 'ASC';
 
         $DB->Clear();
         $cnt = $DB->DataSet("SELECT COUNT(*) AS n FROM " . DB_PREFIX . "inventory_item i WHERE $where");
-        $total = ($cnt && $cnt->Next()) ? (int)$cnt->n : 0;
+        // COUNT(*) always returns a row, so none means the query failed: don't report an empty register.
+        if (!$cnt || !$cnt->Next()) {
+            return ProcessingError('The inventory could not be loaded.');
+        }
+        $total = (int)$cnt->n;
 
         $per  = max(1, (int)($filters['per'] ?? 25));
         $page = max(1, (int)($filters['page'] ?? 1));
@@ -1041,6 +1308,26 @@ class Inventory extends Ork3
                 'CreatedBy'      => (int)$rs->created_by,
                 'CreatedByName'  => (string)$rs->created_by_name,
             ];
+        }
+        // $page is clamped to the last page, so a counted-but-empty result is a failed query.
+        if ($total > 0 && !$rows) {
+            return ProcessingError('The inventory could not be loaded.');
+        }
+
+        // With the whole set in hand, order text naturally ("Tent 2" before "Tent 10", blanks last) so the
+        // export matches the register. A partial page keeps the database order.
+        $natural = ['name' => 'Name', 'location' => 'Location', 'held_by' => 'HeldBy'];
+        if (isset($natural[$sortKey]) && $total <= $per) {
+            $field = $natural[$sortKey];
+            $sign  = $dir === 'DESC' ? -1 : 1;
+            usort($rows, function ($a, $b) use ($field, $sign) {
+                $x = trim((string)$a[$field]);
+                $y = trim((string)$b[$field]);
+                if (($x === '') !== ($y === '')) {
+                    return $x === '' ? 1 : -1;
+                }
+                return ($sign * strnatcasecmp($x, $y)) ?: strnatcasecmp((string)$a['Name'], (string)$b['Name']) ?: ($a['Id'] <=> $b['Id']);
+            });
         }
         return Success(['Rows' => $rows, 'Total' => $total, 'Page' => $page, 'Per' => $per, 'Status' => $status]);
     }

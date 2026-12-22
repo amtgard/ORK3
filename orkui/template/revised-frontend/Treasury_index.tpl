@@ -1,11 +1,15 @@
 <?php
 /* -----------------------------------------------------------------
    Treasury — officer-only per-org financial ledger (Kingdom/Park)
-   Plain-PHP template (extract()+include). All CSS/JS inlined, `tr-`
-   prefixed. Dark-mode via global --ork-* vars + html[data-theme=dark].
+   Plain-PHP template (extract()+include). A "working record" page:
+   status strip, then Ledger / Summary tabs. Shared behaviour is in
+   default/script/rp-toolpage.js, shared styles in reports.css; only
+   Treasury-specific pieces live here, `tr-` prefixed. Dark mode via
+   the --ork-* and --rp-wr-* vars + html[data-theme=dark].
    Variables (from controller.Treasury::render):
-     $owner_type, $owner_id, $categories, $org_name, $has_opening,
-     $summary, $ledger, $reconciliations, $series
+     $owner_type, $owner_id, $categories, $org_name, $kingdom_id,
+     $has_opening, $opening_date,
+     $ledger, $reconciliations   (null when the read failed)
    ----------------------------------------------------------------- */
 $uir = UIR;
 
@@ -18,7 +22,6 @@ foreach ((array)$categories as $grp => $items) {
 }
 
 $ajaxBase = $uir . 'TreasuryAjax/handle/' . $owner_type . '/' . $owner_id . '/';
-$fmt      = fn($n) => '$' . number_format((float)$n, 2);
 
 // Header scope chip — links back to the org this ledger belongs to.
 $isPark          = ($owner_type === 'park');
@@ -30,82 +33,81 @@ $scopeLink       = $uir . ($isPark ? 'Park/profile/' : 'Kingdom/profile/') . (in
 $siblingLink     = $uir . 'Inventory/' . $owner_type . '/' . (int)$owner_id;
 $org_name        = (string)($org_name ?? '');
 
-// Defensive defaults (controller already supplies these, but render must never fatal).
-$summary         = is_array($summary ?? null) ? $summary : ['CurrentBalance' => 0, 'TotalIn' => 0, 'TotalOut' => 0, 'ByCategory' => []];
-$ledger          = is_array($ledger ?? null) ? $ledger : ['Rows' => [], 'Total' => 0];
-$reconciliations = is_array($reconciliations ?? null) ? $reconciliations : [];
-$series          = is_array($series ?? null) ? $series : [];
-$summary += ['CurrentBalance' => 0, 'TotalIn' => 0, 'TotalOut' => 0, 'ByCategory' => []];
+$ledger          = is_array($ledger ?? null) ? $ledger : null;
+$reconciliations = is_array($reconciliations ?? null) ? array_values($reconciliations) : null;
+
+$js = fn($v) => json_encode($v, JSON_HEX_TAG | JSON_HEX_AMP | JSON_INVALID_UTF8_SUBSTITUTE);
 ?>
-<script src="https://code.highcharts.com/highcharts.js"></script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
 <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
+<link rel="stylesheet" href="https://cdn.datatables.net/1.13.8/css/jquery.dataTables.min.css">
+<script src="https://cdn.datatables.net/1.13.8/js/jquery.dataTables.min.js"></script>
 <link rel="stylesheet" href="<?= HTTP_TEMPLATE ?>default/style/reports.css?v=<?= filemtime(__DIR__ . '/../default/style/reports.css') ?>">
 <script src="<?= HTTP_TEMPLATE ?>default/script/rp-tooltip.js?v=<?= filemtime(__DIR__ . '/../default/script/rp-tooltip.js') ?>"></script>
+<script src="<?= HTTP_TEMPLATE ?>default/script/rp-toolpage.js?v=<?= filemtime(__DIR__ . '/../default/script/rp-toolpage.js') ?>"></script>
 <style>
-/* =====================================================
-   Treasury tool — .tr-* additions on top of the shared
-   report chrome (.rp-*, reports.css). Only what the shared
-   sheet doesn't already provide lives here: the ledger and
-   reconciliation tables, and Treasury-only deltas on the shared
-   modal and form controls. Light defaults; dark via --ork-* + overrides.
-   ===================================================== */
 /* Full-bleed: the ledger has nine columns and wants every pixel. */
 .tr-root { width: 100%; margin: 0; padding: 16px 16px 48px; box-sizing: border-box; color: var(--ork-text); }
-
-/* Credit/debit colour on the shared stat cards */
-#tr-in-card  .rp-stat-number { color: #2f855a; }
-#tr-out-card .rp-stat-number { color: #c53030; }
-html[data-theme="dark"] #tr-in-card  .rp-stat-number { color: #9ae6b4; }
-html[data-theme="dark"] #tr-out-card .rp-stat-number { color: #feb2b2; }
-
-/* Charts sit two-up under the stat row (the shared row stacks by default) */
-.rp-charts-row.tr-charts { flex-direction: row; flex-wrap: wrap; }
-.tr-charts .tr-chart-full { flex: 1 1 100%; }
 
 /* First-run banner */
 .tr-firstrun {
     background: var(--ork-alert-info-bg); border: 1px solid var(--ork-alert-info-border);
-    color: var(--ork-alert-info-text); border-radius: 10px; padding: 16px 18px; margin-bottom: 18px;
+    color: var(--ork-alert-info-text); border-radius: 8px; padding: 14px 18px; margin: 14px 0;
     display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap;
 }
+.tr-firstrun[hidden] { display: none; }
 .tr-firstrun p { margin: 0; font-size: 0.92rem; }
 
-/* Sidebar filter form — flatpickr swaps in an altInput sibling, which
-   needs the same shell as the field it replaces. */
-.tr-filter-form .rp-form-input.form-control { width: 100%; box-sizing: border-box; }
+.tr-root .rp-btn:disabled, .rp-modal .rp-btn:disabled { opacity: .45; cursor: not-allowed; }
 
-/* Buttons (shared .rp-btn in reports.css) — Treasury dims disabled buttons */
-.rp-btn:disabled, .rp-btn[disabled] { opacity: .45; cursor: not-allowed; }
+/* Reconcile chip: the action reads as a link beside its date */
+.tr-chip-act { margin-left: 6px; font-size: 0.82rem; font-weight: 600; color: var(--ork-link); }
 
-/* Ledger table — the .rp-table-area wrapper already supplies the card
-   surface, so the table itself stays flat (no second border/background). */
-.tr-ledger { width: 100%; border-collapse: collapse; }
-.tr-ledger thead th {
-    text-align: left; font-size: 0.72rem; text-transform: uppercase; letter-spacing: .03em;
-    color: var(--ork-text-muted); background: var(--ork-bg-secondary);
-    padding: 9px 12px; border-bottom: 1px solid var(--ork-border);
-}
-.tr-ledger tbody td { padding: 9px 12px; font-size: 0.86rem; color: var(--ork-text); border-bottom: 1px solid var(--ork-border); }
-.tr-ledger tbody tr:last-child td { border-bottom: none; }
-.tr-ledger .tr-num { text-align: right; font-variant-numeric: tabular-nums; }
-.tr-ledger .tr-actions { text-align: right; white-space: nowrap; }
-.tr-ledger tbody td:last-child { text-align: right; }
-.tr-ledger .tr-empty td { text-align: center; color: var(--ork-text-muted); padding: 22px 12px; font-style: italic; }
+.tr-toggle { display: inline-flex; align-items: center; gap: 7px; min-height: 36px; font-size: 0.86rem; color: var(--ork-text); cursor: pointer; }
+.tr-toggle input { margin: 0; width: 16px; height: 16px; cursor: pointer; }
+
+/* Loading / error / empty block shown in place of a table */
+.tr-state { padding: 32px 16px; text-align: center; color: var(--rp-wr-muted); font-size: 0.92rem; }
+.tr-state[hidden] { display: none; }
+.tr-state p { margin: 0 0 12px; }
+.tr-state p:last-child { margin-bottom: 0; }
+.tr-state.tr-state-error p { color: var(--rp-danger-text); }
+
+/* Ledger */
+.tr-badge-void { background: var(--ork-bg-tertiary); color: var(--ork-text); margin-left: 6px; }
+.tr-badge-opening { background: var(--rp-primary); color: #fff; margin-left: 6px; }
+.rp-table-area table.dataTable tbody tr.tr-voided > td { color: var(--rp-wr-muted); }
+.tr-voided .tr-amt { text-decoration: line-through; color: var(--rp-wr-muted); }
+.tr-desc { overflow-wrap: anywhere; }
+.tr-dt-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding-top: 6px; }
+
+/* Summary tab */
+.tr-sum-period { margin: 0 0 14px; font-size: 0.88rem; color: var(--rp-wr-muted); }
+.tr-sum-section { margin-bottom: 16px; }
+.tr-cat-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 16px 32px; }
+.tr-cat-table { width: 100%; border-collapse: collapse; }
+.tr-cat-table caption { text-align: left; font-weight: 700; font-size: 0.92rem; padding: 0 0 6px; color: var(--ork-text); }
+.tr-cat-table th, .tr-cat-table td { padding: 8px 6px; font-size: 0.88rem; border-bottom: 1px solid var(--ork-border); color: var(--ork-text); text-align: left; background: transparent; }
+.tr-cat-table thead th { font-size: 12px; font-weight: 700; color: var(--rp-wr-th-text); }
+.tr-cat-table tbody th { font-weight: 400; }
+.tr-cat-table tfoot th, .tr-cat-table tfoot td { font-weight: 700; border-bottom: 0; }
+.tr-cat-table .rp-num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tr-share { display: block; height: 4px; margin-top: 5px; border-radius: 2px; background: var(--ork-border); overflow: hidden; }
+.tr-share > span { display: block; height: 100%; border-radius: 2px; }
+.tr-share-in > span { background: var(--rp-wr-pos); }
+.tr-share-out > span { background: var(--rp-wr-neg); }
 
 /* Segmented control (shared .rp-seg) — direction colours */
-.rp-seg.tr-seg-credit button.rp-seg-on { background: #2f855a; }
+.rp-seg.tr-seg-credit button.rp-seg-on { background: #276749; }
 .rp-seg.tr-seg-debit button.rp-seg-on { background: #c53030; }
-html[data-theme="dark"] .rp-seg.tr-seg-credit button.rp-seg-on { background: #38a169; }
-html[data-theme="dark"] .rp-seg.tr-seg-debit button.rp-seg-on { background: #e53e3e; }
 
-/* Blue inline hint (e.g. negative-amount notice) */
-.tr-hint { display: none; margin-top: 5px; font-size: 0.78rem; color: #2b6cb0; }
+.tr-hint { display: none; margin-top: 5px; font-size: 0.78rem; color: var(--rp-wr-muted); }
 .tr-hint.tr-hint-show { display: block; }
-html[data-theme="dark"] .tr-hint { color: #63b3ed; }
+.tr-saved { margin: 0 0 12px; font-size: 0.86rem; font-weight: 600; color: var(--rp-wr-pos); }
+.tr-saved:empty { display: none; }
 
 /* To/From player checkbox */
-.tr-check { display: inline-flex; align-items: center; gap: 6px; font-size: 0.78rem; font-weight: 600; color: var(--ork-text-secondary); cursor: pointer; text-transform: none; letter-spacing: 0; margin: 0 0 5px; }
+.tr-check { display: inline-flex; align-items: center; gap: 6px; font-size: 0.8rem; font-weight: 600; color: var(--ork-text-secondary); cursor: pointer; margin: 0 0 5px; }
 .tr-check input { margin: 0; cursor: pointer; }
 
 /* Player-search autocomplete — canonical kn-ac-results dropdown. revised.css (which
@@ -121,283 +123,306 @@ html[data-theme="dark"] .tr-hint { color: #63b3ed; }
 #tr-entry-overlay .kn-ac-results.kn-ac-open { display: block; }
 #tr-entry-overlay .kn-ac-item { padding: 8px 11px; font-size: 0.84rem; cursor: pointer; color: var(--ork-text); border-bottom: 1px solid var(--ork-border); }
 #tr-entry-overlay .kn-ac-item:last-child { border-bottom: none; }
-#tr-entry-overlay .kn-ac-item:hover, #tr-entry-overlay .kn-ac-item:focus, #tr-entry-overlay .kn-ac-item.kn-ac-focused { background: rgba(99,102,241,.16); outline: none; }
-#tr-entry-overlay .kn-ac-item.tr-ac-empty { color: var(--ork-text-muted); cursor: default; }
-#tr-entry-overlay .kn-ac-item .tr-ac-meta { color: var(--ork-text-muted); font-size: 0.72rem; }
+#tr-entry-overlay .kn-ac-item:hover, #tr-entry-overlay .kn-ac-item.kn-ac-focused { background: var(--rp-wr-selected); }
+#tr-entry-overlay .kn-ac-item.tr-ac-empty { color: var(--rp-wr-muted); cursor: default; }
+#tr-entry-overlay .kn-ac-item .tr-ac-meta { color: var(--rp-wr-muted); font-size: 0.75rem; }
 
-/* Reconciliation — live compare panel inside the reconcile modal */
+/* Live compare panel inside the reconcile modal */
+.tr-recon-intro { margin: 0 0 14px; font-size: 0.88rem; color: var(--ork-text-secondary); }
 .tr-recon-compare {
     border: 1px solid var(--ork-border); border-radius: 8px; padding: 12px 14px;
     background: var(--ork-bg-secondary); margin-bottom: 13px; font-size: 0.86rem;
 }
+.tr-recon-compare[hidden], .tr-root [hidden], .rp-modal [hidden] { display: none; }
 .tr-recon-row { display: flex; justify-content: space-between; align-items: center; padding: 3px 0; }
-.tr-recon-row .tr-recon-lbl { color: var(--ork-text-muted); }
+.tr-recon-row .tr-recon-lbl { color: var(--rp-wr-muted); }
 .tr-recon-row .tr-recon-val { font-variant-numeric: tabular-nums; font-weight: 600; color: var(--ork-text); }
-.tr-recon-status { margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--ork-border); font-weight: 700; display: flex; align-items: center; gap: 6px; }
-.tr-recon-status.tr-recon-match    { color: #2f855a; }
-.tr-recon-status.tr-recon-mismatch { color: #c53030; }
-html[data-theme="dark"] .tr-recon-status.tr-recon-match    { color: #9ae6b4; }
-html[data-theme="dark"] .tr-recon-status.tr-recon-mismatch { color: #feb2b2; }
-.tr-recon-var { font-variant-numeric: tabular-nums; }
+.tr-recon-status { margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--ork-border); font-weight: 700; }
+.tr-recon-status.tr-recon-match    { color: var(--rp-wr-pos); }
+.tr-recon-status.tr-recon-mismatch { color: var(--rp-wr-neg); }
+.tr-req-flag { color: var(--rp-danger-text); text-transform: none; }
+.rp-modal .rp-field.rp-has-err .rp-textarea { border-color: var(--rp-danger); }
 
-/* Reconciliation history — its own .rp-table-area card below the ledger */
-.tr-recon-history { margin-top: 16px; }
-.tr-recon-history h2 {
-    background: transparent; border: none; padding: 0; border-radius: 0; text-shadow: none;
-    margin: 0 0 10px; font-size: 0.95rem; font-weight: 700; color: var(--ork-text);
+/* Toasts: sit above the sticky action bar on phones */
+.tr-toasts {
+    position: fixed; right: 16px; bottom: calc(16px + var(--rp-sticky-bar-h)); z-index: 9990;
+    display: flex; flex-direction: column; gap: 8px; align-items: flex-end;
+    max-width: min(420px, calc(100vw - 32px)); pointer-events: none;
 }
-.tr-recon-table { width: 100%; border-collapse: collapse; }
-.tr-recon-table thead th {
-    text-align: left; font-size: 0.72rem; text-transform: uppercase; letter-spacing: .03em;
-    color: var(--ork-text-muted); background: var(--ork-bg-secondary);
-    padding: 9px 12px; border-bottom: 1px solid var(--ork-border);
+.tr-toast {
+    pointer-events: auto; display: flex; gap: 6px; align-items: center; box-sizing: border-box; max-width: 100%;
+    padding: 6px 6px 6px 14px; border-radius: 8px; font-size: 0.88rem;
+    background: var(--ork-card-bg); color: var(--ork-text);
+    border: 1px solid var(--ork-border-dark); box-shadow: 0 8px 24px rgba(0,0,0,.25);
 }
-.tr-recon-table tbody td { padding: 9px 12px; font-size: 0.86rem; color: var(--ork-text); border-bottom: 1px solid var(--ork-border); }
-.tr-recon-table tbody tr:last-child td { border-bottom: none; }
-.tr-recon-table .tr-num { text-align: right; font-variant-numeric: tabular-nums; }
-.tr-recon-table .tr-empty td { text-align: center; color: var(--ork-text-muted); padding: 22px 12px; font-style: italic; }
-.tr-var-pos { color: #2f855a; } .tr-var-neg { color: #c53030; }
-html[data-theme="dark"] .tr-var-pos { color: #9ae6b4; } html[data-theme="dark"] .tr-var-neg { color: #feb2b2; }
-.tr-badge-opening { background: var(--rp-primary); color: #fff; margin-left: 6px; }   /* on .rp-badge */
-.tr-req-flag { color: var(--rp-danger); }
+.tr-toast.tr-toast-warn { color: var(--rp-danger-text); }
+.tr-toast-msg { flex: 1 1 auto; padding: 6px 0; overflow-wrap: anywhere; }
+.tr-toast button { min-width: 36px; min-height: 36px; padding: 0 10px; background: none; border: 0; border-radius: 6px; font: inherit; font-weight: 700; color: var(--ork-link); cursor: pointer; }
+.tr-toast button:hover { background: var(--ork-bg-secondary); }
+.tr-toast button:focus-visible { outline: 2px solid var(--rp-wr-ring); }
+
+.tr-help dt { font-weight: 700; margin-top: 14px; }
+.tr-help dd { margin: 3px 0 0; }
+
+@media (max-width: 640px) {
+    .tr-toasts { left: 16px; right: 16px; max-width: none; align-items: stretch; }
+    /* Description leads each card; the rest follow in column order. */
+    #tr-ledger.rp-cards-m tbody tr, #tr-recon-table.rp-cards-m tbody tr { display: flex; flex-direction: column; }
+    #tr-ledger.rp-cards-m td.rp-td-primary { order: -1; }
+    .rp-modal .rp-field-row { flex-wrap: wrap; gap: 0 12px; }
+    .rp-modal .rp-field-row > .rp-field { flex: 1 1 200px; }
+    .rp-modal .rp-modal-foot { flex-wrap: wrap; }
+}
+@media (pointer: coarse) {
+    .tr-toggle, .tr-check, .tr-toast button,
+    .rp-modal .rp-seg button, .rp-modal :is(.rp-input, .rp-select),
+    .tr-root .rp-filter-panel .rp-form-input,
+    #tr-entry-overlay .kn-ac-item { min-height: var(--rp-wr-touch); box-sizing: border-box; }
+    .rp-modal :is(.rp-input, .rp-select, .rp-textarea), .tr-root :is(.rp-input, .rp-form-input) { font-size: 16px; }  /* no iOS focus zoom */
+    .tr-root .dataTables_wrapper .dataTables_paginate .paginate_button { min-width: var(--rp-wr-touch); min-height: var(--rp-wr-touch); line-height: calc(var(--rp-wr-touch) - 10px); box-sizing: border-box; }
+    .tr-root .dataTables_wrapper .dataTables_length select { min-height: var(--rp-wr-touch); }
+}
 </style>
 
-<div class="rp-root tr-root" id="tr-app"
-     data-ajax="<?= htmlspecialchars($ajaxBase) ?>"
-     data-hasopening="<?= $has_opening ? '1' : '0' ?>">
+<div class="rp-root rp-wr tr-root" id="tr-app">
 
     <!-- ── Header ─────────────────────────────────────────── -->
     <div class="rp-header">
         <div class="rp-header-left">
             <div class="rp-header-icon-title">
-                <i class="fas fa-coins rp-header-icon"></i>
+                <i class="fas fa-coins rp-header-icon" aria-hidden="true"></i>
                 <h1 class="rp-header-title">Treasury</h1>
             </div>
             <div class="rp-header-scope">
                 <span class="rp-scope-chip-label"><?= $ownerLabel ?> ledger</span>
                 <?php if ($org_name !== ''): ?>
                 <a class="rp-scope-chip" href="<?= htmlspecialchars($scopeLink) ?>">
-                    <i class="fas <?= $scopeIcon ?>"></i>
+                    <i class="fas <?= $scopeIcon ?>" aria-hidden="true"></i>
                     <?= htmlspecialchars($org_name) ?>
                 </a>
                 <?php endif; ?>
             </div>
         </div>
-        <div class="rp-header-actions">
-            <button class="rp-btn-ghost" id="tr-add" type="button"><i class="fas fa-plus"></i> Add Entry</button>
-            <button class="rp-btn-ghost" id="tr-reconcile" type="button"><i class="fas fa-balance-scale"></i> Reconcile</button>
-            <a class="rp-btn-ghost" id="tr-export" href="<?= htmlspecialchars($ajaxBase) ?>export"><i class="fas fa-download"></i> Export CSV</a>
-            <span class="rp-header-sep" aria-hidden="true"></span>
-            <a class="rp-btn-ghost" href="<?= htmlspecialchars($siblingLink) ?>"><i class="fas fa-boxes"></i> Go to Inventory <i class="fas fa-arrow-right rp-btn-arrow"></i></a>
-        </div>
     </div>
 
-    <!-- ── Context strip ──────────────────────────────────── -->
-    <div class="rp-context">
-        <i class="fas fa-info-circle rp-context-icon"></i>
-        <span>Every credit and debit against the <?= $ownerLabelLower ?>&rsquo;s funds, running to a live balance.
-              <strong>Reconcile</strong> periodically to compare the book against the real-world account and record any variance.
-              Only officers with edit authority over this <?= $ownerLabelLower ?> can see or change this ledger.</span>
-    </div>
-
-    <?php if (!$has_opening): ?>
-    <div class="tr-firstrun" id="tr-firstrun">
+    <div class="tr-firstrun" id="tr-firstrun"<?= $has_opening ? ' hidden' : '' ?>>
         <p>Set your starting balance to begin. Enter the current real-world balance and the date it&rsquo;s accurate as of.</p>
-        <button class="rp-btn rp-btn-primary" id="tr-set-opening" type="button">Set Opening Balance</button>
-    </div>
-    <?php endif; ?>
-
-    <!-- ── Stats row ──────────────────────────────────────── -->
-    <div class="rp-stats-row">
-        <div class="rp-stat-card">
-            <div class="rp-stat-icon"><i class="fas fa-wallet"></i></div>
-            <div class="rp-stat-number" id="tr-bal"><?= $fmt($summary['CurrentBalance']) ?></div>
-            <div class="rp-stat-label">Current Balance</div>
-        </div>
-        <div class="rp-stat-card" id="tr-in-card">
-            <div class="rp-stat-icon"><i class="fas fa-arrow-down"></i></div>
-            <div class="rp-stat-number" id="tr-in"><?= $fmt($summary['TotalIn']) ?></div>
-            <div class="rp-stat-label">Total In</div>
-        </div>
-        <div class="rp-stat-card" id="tr-out-card">
-            <div class="rp-stat-icon"><i class="fas fa-arrow-up"></i></div>
-            <div class="rp-stat-number" id="tr-out"><?= $fmt($summary['TotalOut']) ?></div>
-            <div class="rp-stat-label">Total Out</div>
-        </div>
-        <div class="rp-stat-card">
-            <div class="rp-stat-icon"><i class="fas fa-list-ol"></i></div>
-            <div class="rp-stat-number" id="tr-count"><?= (int)$ledger['Total'] ?></div>
-            <div class="rp-stat-label">Entries</div>
-        </div>
+        <button class="rp-btn rp-btn-primary" id="tr-set-opening" type="button">Set opening balance</button>
     </div>
 
-    <!-- ── Charts ─────────────────────────────────────────── -->
-    <div class="rp-charts-row rp-charts-visible tr-charts">
-        <div class="rp-chart-card tr-chart-full">
-            <div class="rp-chart-card-title">Balance Over Time</div>
-            <div id="tr-chart-balance" style="height:120px"></div>
+    <!-- ── Status strip ───────────────────────────────────── -->
+    <div class="rp-status-strip">
+        <div class="rp-status-figures">
+            <div class="rp-status-fig">
+                <span class="rp-status-label">Balance</span>
+                <span class="rp-status-value" id="tr-bal">&mdash;</span>
+            </div>
+            <div class="rp-status-fig">
+                <span class="rp-status-label">In</span>
+                <span class="rp-status-value rp-tone-pos" id="tr-in">&mdash;</span>
+            </div>
+            <div class="rp-status-fig">
+                <span class="rp-status-label">Out</span>
+                <span class="rp-status-value rp-tone-neg" id="tr-out">&mdash;</span>
+            </div>
+            <button class="rp-status-chip" type="button" id="tr-reconcile">
+                <span class="rp-status-label">Last reconciled</span>
+                <span><span class="rp-status-value" id="tr-last-recon">&mdash;</span> <span class="tr-chip-act">Reconcile</span></span>
+            </button>
         </div>
-        <div class="rp-chart-card">
-            <div class="rp-chart-card-title">Income by Category</div>
-            <div id="tr-chart-income" style="height:240px"></div>
+        <p class="rp-status-note" id="tr-status-note"></p>
+    </div>
+
+    <!-- ── Tabs ───────────────────────────────────────────── -->
+    <div class="rp-tabs" id="tr-tabs">
+        <div class="rp-tablist" role="tablist" aria-label="Treasury views">
+            <button class="rp-tab" type="button" role="tab" id="tr-tab-ledger" aria-controls="tr-panel-ledger" aria-selected="true">Ledger</button>
+            <button class="rp-tab" type="button" role="tab" id="tr-tab-summary" aria-controls="tr-panel-summary" aria-selected="false">Summary</button>
         </div>
-        <div class="rp-chart-card">
-            <div class="rp-chart-card-title">Expenses by Category</div>
-            <div id="tr-chart-expense" style="height:240px"></div>
+        <div class="rp-tabs-aside rp-hide-with-sticky">
+            <button class="rp-btn" type="button" data-tr-more aria-haspopup="menu" aria-expanded="false">More <i class="fas fa-chevron-down" aria-hidden="true"></i></button>
+            <button class="rp-btn rp-btn-primary" type="button" data-tr-add><i class="fas fa-plus" aria-hidden="true"></i> Add entry</button>
         </div>
     </div>
 
-    <!-- ── Body: sidebar + main ───────────────────────────── -->
-    <div class="rp-body">
+    <!-- ── Ledger ─────────────────────────────────────────── -->
+    <div class="rp-tabpanel" id="tr-panel-ledger" role="tabpanel" aria-labelledby="tr-tab-ledger">
+        <div class="rp-toolbar">
+            <div class="rp-toolbar-search">
+                <i class="fas fa-search rp-toolbar-search-icon" aria-hidden="true"></i>
+                <input class="rp-input" type="search" id="tr-f-q" aria-label="Search entries" placeholder="Search entries" autocomplete="off">
+            </div>
+            <button class="rp-btn rp-filter-toggle" type="button" id="tr-filter-toggle" data-rp-filter-toggle aria-controls="tr-filter-panel" aria-expanded="false">
+                <i class="fas fa-sliders-h" aria-hidden="true"></i> Filters
+                <span class="rp-filter-count" aria-hidden="true" hidden></span><span class="rp-sr-only rp-filter-count-sr"></span>
+                <i class="fas fa-chevron-down rp-filter-chevron" aria-hidden="true"></i>
+            </button>
+            <label class="tr-toggle"><input type="checkbox" id="tr-f-voided"> <span>Show voided<span id="tr-voided-count"></span></span></label>
+        </div>
 
-        <!-- Sidebar -->
-        <div class="rp-sidebar">
-
-            <div class="rp-filter-card">
-                <div class="rp-filter-card-header">
-                    <i class="fas fa-sliders-h"></i> Filters
+        <div class="rp-filter-panel" id="tr-filter-panel" hidden>
+            <div class="rp-filter-panel-grid">
+                <div class="rp-form-group">
+                    <label for="tr-f-from">From</label>
+                    <input type="text" id="tr-f-from" class="rp-form-input" placeholder="Any date" autocomplete="off">
                 </div>
-                <div class="rp-filter-card-body">
-                    <div class="rp-param-form tr-filter-form">
-                        <div class="rp-form-group">
-                            <label for="tr-f-from">From</label>
-                            <input type="text" id="tr-f-from" class="rp-form-input" placeholder="Any date" autocomplete="off">
-                        </div>
-                        <div class="rp-form-group">
-                            <label for="tr-f-to">To</label>
-                            <input type="text" id="tr-f-to" class="rp-form-input" placeholder="Any date" autocomplete="off">
-                        </div>
-                        <div class="rp-form-group">
-                            <label for="tr-f-cat">Category</label>
-                            <select id="tr-f-cat" class="rp-form-input">
-                                <option value="">All categories</option>
-                                <?php foreach ($catFlat as $k => $lbl): ?>
-                                <option value="<?= htmlspecialchars($k) ?>"><?= htmlspecialchars($lbl) ?></option>
-                                <?php endforeach; ?>
-                            </select>
-                        </div>
-                        <div class="rp-form-group">
-                            <label for="tr-f-dir">Direction</label>
-                            <select id="tr-f-dir" class="rp-form-input">
-                                <option value="">In &amp; Out</option>
-                                <option value="credit">In only</option>
-                                <option value="debit">Out only</option>
-                            </select>
-                        </div>
-                        <button type="button" class="rp-filter-reset" id="tr-f-reset">Clear filters</button>
-                    </div>
+                <div class="rp-form-group">
+                    <label for="tr-f-to">To</label>
+                    <input type="text" id="tr-f-to" class="rp-form-input" placeholder="Any date" autocomplete="off">
+                </div>
+                <div class="rp-form-group">
+                    <label for="tr-f-cat">Category</label>
+                    <select id="tr-f-cat" class="rp-form-input">
+                        <option value="">All categories</option>
+                        <?php foreach ((array)$categories as $grp => $items): ?>
+                        <optgroup label="<?= $grp === 'income' ? 'Income' : 'Expense' ?>">
+                            <?php foreach ((array)$items as $k => $lbl): ?>
+                            <option value="<?= htmlspecialchars($k) ?>"><?= htmlspecialchars($lbl) ?></option>
+                            <?php endforeach; ?>
+                        </optgroup>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+                <div class="rp-form-group">
+                    <label for="tr-f-dir">Direction</label>
+                    <select id="tr-f-dir" class="rp-form-input">
+                        <option value="">In and out</option>
+                        <option value="credit">In only</option>
+                        <option value="debit">Out only</option>
+                    </select>
                 </div>
             </div>
-
-            <div class="rp-filter-card">
-                <div class="rp-filter-card-header">
-                    <i class="fas fa-book-open"></i> About This Tool
-                </div>
-                <div class="rp-filter-card-body">
-                    <div class="rp-col-guide-item">
-                        <span class="rp-col-guide-name">Balance</span>
-                        <span class="rp-col-guide-desc">Runs from the opening balance forward, oldest entry first, so each row shows the funds on hand at that point.</span>
-                    </div>
-                    <div class="rp-col-guide-item">
-                        <span class="rp-col-guide-name">Reconcile</span>
-                        <span class="rp-col-guide-desc">Records what the account actually held on a date. A variance is kept, not corrected &mdash; explain it in the note.</span>
-                    </div>
-                    <div class="rp-col-guide-item">
-                        <span class="rp-col-guide-name">Counterparty</span>
-                        <span class="rp-col-guide-desc">Who the money came from or went to. Link a player for reimbursements and donations so it shows on their record.</span>
-                    </div>
-                    <div class="rp-col-guide-item">
-                        <span class="rp-col-guide-name">Export CSV</span>
-                        <span class="rp-col-guide-desc">Exports the ledger with the filters above applied &mdash; useful for a term-end report to the <?= $ownerLabelLower ?>.</span>
-                    </div>
-                </div>
+            <div class="rp-filter-panel-foot">
+                <button type="button" class="rp-btn" id="tr-f-reset">Clear filters</button>
             </div>
+        </div>
 
-        </div><!-- /rp-sidebar -->
-
-        <!-- Main column -->
-        <div class="rp-main">
-
-            <div class="rp-table-area">
-                <table class="tr-ledger" id="tr-ledger">
+        <div class="rp-table-area">
+            <div class="tr-state" id="tr-ledger-state" role="status"><p>Loading the ledger&hellip;</p></div>
+            <div id="tr-ledger-wrap" hidden>
+                <table class="rp-record-table rp-cards-m" id="tr-ledger">
+                    <caption class="rp-sr-only">Ledger entries. Column headers sort the table.</caption>
                     <thead>
                         <tr>
-                            <th>Date</th><th>Category</th><th>Method</th><th>Description</th><th>Counterparty</th>
-                            <th class="tr-num">In</th><th class="tr-num">Out</th><th class="tr-num">Balance</th>
-                            <th class="tr-actions">Actions</th>
+                            <th>Date</th><th>Description</th><th>Category</th><th>Counterparty</th><th>Method</th>
+                            <th class="rp-num">In</th><th class="rp-num">Out</th><th class="rp-num">Balance</th>
+                            <th class="rp-col-actions"><span class="rp-sr-only">Actions</span></th>
                         </tr>
                     </thead>
-                    <tbody id="tr-ledger-body"><!-- rendered by JS --></tbody>
+                    <tbody></tbody>
                 </table>
-                <div class="rp-pager" id="tr-pager"></div>
             </div>
+        </div>
+    </div>
 
-            <div class="rp-table-area tr-recon-history" id="tr-recon-history">
-                <h2>Reconciliation History</h2>
-                <table class="tr-recon-table" id="tr-recon-table">
+    <!-- ── Summary (loaded the first time it is shown) ────── -->
+    <div class="rp-tabpanel" id="tr-panel-summary" role="tabpanel" aria-labelledby="tr-tab-summary" hidden>
+        <p class="tr-sum-period" id="tr-sum-period"></p>
+        <div class="tr-state" id="tr-sum-state" role="status"><p>Loading the summary&hellip;</p></div>
+        <div id="tr-sum-content" hidden>
+            <div class="rp-table-area tr-sum-section">
+                <h2 class="rp-wr-section-title">By category</h2>
+                <div class="tr-cat-cols" id="tr-cat-cols"></div>
+            </div>
+            <div class="rp-table-area tr-sum-section">
+                <h2 class="rp-wr-section-title">Balance by month, all dates</h2>
+                <div id="tr-chart-balance" role="img" aria-label="Balance by month" style="height:200px"></div>
+            </div>
+        </div>
+        <div class="rp-table-area">
+            <h2 class="rp-wr-section-title">Reconciliations</h2>
+            <div class="tr-state" id="tr-recon-state" role="status"><p>Loading reconciliations&hellip;</p></div>
+            <div id="tr-recon-wrap" hidden>
+                <table class="rp-record-table rp-cards-m" id="tr-recon-table">
+                    <caption class="rp-sr-only">Reconciliation history. Column headers sort the table.</caption>
                     <thead>
                         <tr>
-                            <th>As Of</th>
-                            <th class="tr-num">Actual</th>
-                            <th class="tr-num">Computed</th>
-                            <th class="tr-num">Variance</th>
-                            <th>Explanation</th>
-                            <th>Recorded</th>
+                            <th>As of</th><th class="rp-num">Actual</th><th class="rp-num">Book</th>
+                            <th class="rp-num">Difference</th><th>Explanation</th><th>Recorded</th>
                         </tr>
                     </thead>
-                    <tbody id="tr-recon-body"><!-- rendered by JS --></tbody>
+                    <tbody></tbody>
                 </table>
             </div>
-
-        </div><!-- /rp-main -->
-    </div><!-- /rp-body -->
+        </div>
+    </div>
 </div>
 
-<!-- Add / Edit entry modal (built/populated by JS) -->
+<!-- Phones: the primary action and More move here -->
+<div class="rp-sticky-bar">
+    <button class="rp-btn rp-btn-primary" type="button" data-tr-add><i class="fas fa-plus" aria-hidden="true"></i> Add entry</button>
+    <button class="rp-btn" type="button" data-tr-more aria-haspopup="menu" aria-expanded="false">More <i class="fas fa-chevron-up" aria-hidden="true"></i></button>
+</div>
+
+<div class="tr-toasts" id="tr-toasts" aria-live="polite" aria-atomic="false"></div>
+<div class="rp-sr-only" id="tr-live" role="status"></div>
+
+<template id="tr-help-tpl">
+    <div class="tr-help">
+        <p>Every credit and debit against the <?= $ownerLabelLower ?>&rsquo;s funds, running to a live balance. Only officers with edit authority over this <?= $ownerLabelLower ?> can see or change this ledger.</p>
+        <dl>
+            <dt>Balance</dt>
+            <dd>Runs from the opening balance forward, oldest entry first, so each row shows the funds on hand at that point. Filters never change it.</dd>
+            <dt>Reconcile</dt>
+            <dd>Records what the account actually held on a date. A difference is kept, not corrected; explain it in the note.</dd>
+            <dt>Void</dt>
+            <dd>Takes an entry out of the balance but keeps it, with its history, on record. Turn on Show voided to see or restore it.</dd>
+            <dt>Counterparty</dt>
+            <dd>Who the money came from or went to. Linking a player makes the name open their profile.</dd>
+            <dt>Export CSV</dt>
+            <dd>Exports exactly the entries the search, filters, and Show voided setting leave on screen, across all pages.</dd>
+            <dt>Statement</dt>
+            <dd>A printable term-end report: opening and closing balance, totals by category, reconciliations, and voided entries.</dd>
+        </dl>
+    </div>
+</template>
+
+<!-- Add / Edit entry -->
 <div class="rp-modal-overlay" id="tr-entry-overlay" aria-hidden="true">
     <div class="rp-modal" role="dialog" aria-modal="true" aria-labelledby="tr-entry-title">
         <div class="rp-modal-head">
-            <h2 id="tr-entry-title">Add Entry</h2>
-            <button class="rp-modal-close" type="button" data-tr-close aria-label="Close">&times;</button>
+            <h2 id="tr-entry-title">Add entry</h2>
+            <button class="rp-modal-close" type="button" data-rp-modal-close aria-label="Close">&times;</button>
         </div>
-        <form id="tr-entry-form" autocomplete="off">
+        <form id="tr-entry-form" autocomplete="off" novalidate>
             <div class="rp-modal-body">
+                <p class="tr-saved" id="tr-e-saved" role="status"></p>
                 <input type="hidden" name="id" id="tr-e-id" value="">
                 <input type="hidden" name="direction" id="tr-e-direction" value="credit">
                 <div class="rp-field">
-                    <label class="rp-label">Type</label>
-                    <div class="rp-seg tr-seg-credit" id="tr-e-dir-seg">
-                        <button type="button" data-dir="credit" class="rp-seg-on">Money In</button>
-                        <button type="button" data-dir="debit">Money Out</button>
+                    <span class="rp-label" id="tr-e-dir-label">Type</span>
+                    <div class="rp-seg tr-seg-credit" id="tr-e-dir-seg" role="group" aria-labelledby="tr-e-dir-label">
+                        <button type="button" data-dir="credit" class="rp-seg-on" aria-pressed="true">Money in</button>
+                        <button type="button" data-dir="debit" aria-pressed="false">Money out</button>
                     </div>
                 </div>
                 <div class="rp-field-row">
                     <div class="rp-field">
                         <label class="rp-label" for="tr-e-date">Date</label>
                         <input class="rp-input" type="text" id="tr-e-date" name="entry_date" placeholder="Select date">
-                        <div class="rp-field-err" data-err="entry_date">A date is required.</div>
+                        <div class="rp-field-err" id="tr-e-err-date" data-err="entry_date"></div>
                     </div>
                     <div class="rp-field">
                         <label class="rp-label" for="tr-e-amount">Amount</label>
                         <input class="rp-input" type="text" inputmode="decimal" id="tr-e-amount" name="amount" placeholder="0.00" autocomplete="off">
-                        <div class="rp-field-err" data-err="amount">Enter an amount greater than zero.</div>
-                        <div class="tr-hint" id="tr-e-amount-hint">No need to enter it as a negative, Money Out takes care of that.</div>
+                        <div class="rp-field-err" id="tr-e-err-amount" data-err="amount"></div>
+                        <div class="tr-hint" id="tr-e-amount-hint">No minus sign needed. Money out is subtracted for you.</div>
                     </div>
                 </div>
                 <div class="rp-field">
                     <label class="rp-label" for="tr-e-category">Category</label>
                     <select class="rp-select" id="tr-e-category" name="category"></select>
-                    <div class="rp-field-err" data-err="category">Choose a category.</div>
+                    <div class="rp-field-err" id="tr-e-err-category" data-err="category"></div>
                 </div>
                 <div class="rp-field">
-                    <label class="rp-label">Payment Method</label>
-                    <div class="rp-seg" id="tr-e-method-seg">
-                        <button type="button" data-method="cash">Cash</button>
-                        <button type="button" data-method="check">Check</button>
-                        <button type="button" data-method="digital">Digital</button>
+                    <span class="rp-label" id="tr-e-method-label">Payment method</span>
+                    <div class="rp-seg" id="tr-e-method-seg" role="group" aria-labelledby="tr-e-method-label">
+                        <button type="button" data-method="cash" aria-pressed="false">Cash</button>
+                        <button type="button" data-method="check" aria-pressed="false">Check</button>
+                        <button type="button" data-method="digital" aria-pressed="false">Digital</button>
                     </div>
                     <input type="hidden" name="payment_method" id="tr-e-method" value="">
-                    <div class="rp-field-err" data-err="payment_method">Select a payment method.</div>
+                    <div class="rp-field-err" id="tr-e-err-method" data-err="payment_method"></div>
                 </div>
                 <div class="rp-field">
                     <label class="rp-label" for="tr-e-description">Description</label>
@@ -406,74 +431,104 @@ html[data-theme="dark"] .tr-var-pos { color: #9ae6b4; } html[data-theme="dark"] 
                 <div class="rp-field-row">
                     <div class="rp-field" id="tr-e-cp-field">
                         <label class="rp-label" id="tr-e-cp-label" for="tr-e-counterparty">Counterparty</label>
-                        <label class="tr-check"><input type="checkbox" id="tr-e-toplayer"> To / From a player?</label>
                         <input class="rp-input" type="text" id="tr-e-counterparty" name="counterparty" maxlength="255" placeholder="Paid to / received from">
-                        <input class="rp-input" type="text" id="tr-e-player-text" placeholder="Search players&hellip;" autocomplete="off" style="display:none">
+                        <input class="rp-input" type="text" id="tr-e-player-text" placeholder="Search players&hellip;" autocomplete="off" hidden>
                         <input type="hidden" id="tr-e-counterparty-player-id" name="counterparty_player_id" value="0">
                         <div class="kn-ac-results" id="tr-e-player-results"></div>
-                        <div class="rp-field-err" data-err="counterparty_player_id">Select a player from the list.</div>
+                        <div class="rp-field-err" id="tr-e-err-player" data-err="counterparty_player_id"></div>
+                        <label class="tr-check"><input type="checkbox" id="tr-e-toplayer"> This is a player</label>
                     </div>
                     <div class="rp-field">
                         <label class="rp-label" for="tr-e-reference">Reference #</label>
                         <input class="rp-input" type="text" id="tr-e-reference" name="reference_no" maxlength="64" placeholder="Check / receipt #">
                     </div>
                 </div>
-                <div class="rp-field-err rp-field-err-form" data-err="_form"></div>
+                <div class="rp-field-err rp-field-err-form" data-err="_form" role="alert"></div>
             </div>
             <div class="rp-modal-foot">
-                <button class="rp-btn" type="button" data-tr-close>Cancel</button>
-                <button class="rp-btn rp-btn-primary" type="submit" id="tr-e-save">Save Entry</button>
+                <button class="rp-btn" type="button" data-rp-modal-close>Cancel</button>
+                <button class="rp-btn" type="button" id="tr-e-save-another">Save and add another</button>
+                <button class="rp-btn rp-btn-primary" type="submit" id="tr-e-save">Save entry</button>
             </div>
         </form>
     </div>
 </div>
 
-<!-- Reconcile / opening-balance modal (built/populated by JS) -->
+<!-- Reconcile / opening balance -->
 <div class="rp-modal-overlay" id="tr-recon-overlay" aria-hidden="true">
     <div class="rp-modal" role="dialog" aria-modal="true" aria-labelledby="tr-recon-title">
         <div class="rp-modal-head">
             <h2 id="tr-recon-title">Reconcile</h2>
-            <button class="rp-modal-close" type="button" data-tr-rclose aria-label="Close">&times;</button>
+            <button class="rp-modal-close" type="button" data-rp-modal-close aria-label="Close">&times;</button>
         </div>
-        <form id="tr-recon-form" autocomplete="off">
+        <form id="tr-recon-form" autocomplete="off" novalidate>
             <div class="rp-modal-body">
-                <p class="tr-recon-intro" id="tr-recon-intro" style="margin:0 0 14px;font-size:0.88rem;color:var(--ork-text-secondary);"></p>
+                <p class="tr-recon-intro" id="tr-recon-intro"></p>
                 <div class="rp-field-row">
                     <div class="rp-field">
-                        <label class="rp-label" for="tr-r-date">As Of Date</label>
+                        <label class="rp-label" for="tr-r-date">As of date</label>
                         <input class="rp-input" type="text" id="tr-r-date" name="as_of_date" placeholder="Select date">
-                        <div class="rp-field-err" data-err="as_of_date">A date is required.</div>
+                        <div class="rp-field-err" id="tr-r-err-date" data-err="as_of_date"></div>
                     </div>
                     <div class="rp-field">
-                        <label class="rp-label" for="tr-r-actual" id="tr-r-actual-label">Actual Balance</label>
+                        <label class="rp-label" for="tr-r-actual" id="tr-r-actual-label">Actual balance</label>
                         <input class="rp-input" type="number" step="0.01" id="tr-r-actual" name="actual_balance" placeholder="0.00">
-                        <div class="rp-field-err" data-err="actual_balance">Enter the real-world balance.</div>
+                        <div class="rp-field-err" id="tr-r-err-actual" data-err="actual_balance"></div>
                     </div>
                 </div>
                 <div class="tr-recon-compare" id="tr-recon-compare">
                     <div class="tr-recon-row">
-                        <span class="tr-recon-lbl">Computed balance</span>
+                        <span class="tr-recon-lbl">Book balance</span>
                         <span class="tr-recon-val" id="tr-r-computed">&mdash;</span>
                     </div>
                     <div class="tr-recon-row">
-                        <span class="tr-recon-lbl">Your actual balance</span>
+                        <span class="tr-recon-lbl">Actual balance</span>
                         <span class="tr-recon-val" id="tr-r-actual-echo">&mdash;</span>
                     </div>
-                    <div class="tr-recon-status" id="tr-r-status">
-                        <span id="tr-r-status-text">Enter an actual balance to compare.</span>
-                        <span class="tr-recon-var" id="tr-r-variance"></span>
-                    </div>
+                    <div class="tr-recon-status" id="tr-r-status" role="status"></div>
                 </div>
-                <div class="rp-field" id="tr-r-expl-field" style="display:none;">
-                    <label class="rp-label" for="tr-r-explanation">Explanation <span class="tr-req-flag">(required &mdash; balances don&rsquo;t match)</span></label>
-                    <textarea class="rp-textarea" id="tr-r-explanation" name="explanation" maxlength="500" placeholder="Why does the actual balance differ from the computed balance?"></textarea>
-                    <div class="rp-field-err" data-err="explanation">An explanation is required when the balances don&rsquo;t match.</div>
+                <div class="rp-field" id="tr-r-expl-field" hidden>
+                    <label class="rp-label" for="tr-r-explanation">Explanation <span class="tr-req-flag">(required: the balances don&rsquo;t match)</span></label>
+                    <textarea class="rp-textarea" id="tr-r-explanation" name="explanation" maxlength="500" placeholder="Why does the actual balance differ from the book balance?"></textarea>
+                    <div class="rp-field-err" id="tr-r-err-expl" data-err="explanation"></div>
                 </div>
-                <div class="rp-field-err rp-field-err-form" data-err="_form"></div>
+                <div class="rp-field-err rp-field-err-form" data-err="_form" role="alert"></div>
             </div>
             <div class="rp-modal-foot">
-                <button class="rp-btn" type="button" data-tr-rclose>Cancel</button>
+                <button class="rp-btn" type="button" data-rp-modal-close>Cancel</button>
                 <button class="rp-btn rp-btn-primary" type="submit" id="tr-r-save">Save</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Statement period -->
+<div class="rp-modal-overlay" id="tr-stmt-overlay" aria-hidden="true">
+    <div class="rp-modal" role="dialog" aria-modal="true" aria-labelledby="tr-stmt-title">
+        <div class="rp-modal-head">
+            <h2 id="tr-stmt-title">Print a statement</h2>
+            <button class="rp-modal-close" type="button" data-rp-modal-close aria-label="Close">&times;</button>
+        </div>
+        <form id="tr-stmt-form" autocomplete="off" novalidate>
+            <div class="rp-modal-body">
+                <p class="tr-recon-intro">Opens a printable page with the opening and closing balance, totals by category, reconciliations, voided entries, and signature lines. It covers every entry in the period; ledger filters don&rsquo;t apply.</p>
+                <div class="rp-field-row">
+                    <div class="rp-field">
+                        <label class="rp-label" for="tr-s-from">From</label>
+                        <input class="rp-input" type="text" id="tr-s-from" name="from" placeholder="Select date">
+                        <div class="rp-field-err" id="tr-s-err-from" data-err="from"></div>
+                    </div>
+                    <div class="rp-field">
+                        <label class="rp-label" for="tr-s-to">To</label>
+                        <input class="rp-input" type="text" id="tr-s-to" name="to" placeholder="Select date">
+                        <div class="rp-field-err" id="tr-s-err-to" data-err="to"></div>
+                    </div>
+                </div>
+                <div class="rp-field-err rp-field-err-form" data-err="_form" role="alert"></div>
+            </div>
+            <div class="rp-modal-foot">
+                <button class="rp-btn" type="button" data-rp-modal-close>Cancel</button>
+                <button class="rp-btn rp-btn-primary" type="submit" id="tr-s-open">Open statement</button>
             </div>
         </form>
     </div>
@@ -481,26 +536,26 @@ html[data-theme="dark"] .tr-var-pos { color: #9ae6b4; } html[data-theme="dark"] 
 
 <script>
 window.TrConfig = {
-    ajax:           '<?= $ajaxBase ?>',
-    uir:            '<?= UIR ?>',
-    ownerType:      '<?= $owner_type === 'park' ? 'park' : 'kingdom' ?>',
-    ownerId:        <?= (int)$owner_id ?>,
-    kingdomId:      <?= (int)($kingdom_id ?? 0) ?>,
-    categories:     <?= json_encode($catFlat) ?>,
-    categoryGroups: <?= json_encode($categories) ?>,
-    hasOpening:     <?= $has_opening ? 'true' : 'false' ?>,
-    series:         <?= json_encode($series) ?>,
-    byCategory:     <?= json_encode($summary['ByCategory']) ?>,
-    initialLedger:  <?= json_encode($ledger) ?>,
-    reconciliations: <?= json_encode(array_values($reconciliations)) ?>
+    ajax:            <?= $js($ajaxBase) ?>,
+    uir:             <?= $js(UIR) ?>,
+    orgName:         <?= $js($org_name) ?>,
+    ownerLabel:      <?= $js($ownerLabel) ?>,
+    inventoryUrl:    <?= $js($siblingLink) ?>,
+    ownerType:       <?= $js($isPark ? 'park' : 'kingdom') ?>,
+    ownerId:         <?= (int)$owner_id ?>,
+    kingdomId:       <?= (int)($kingdom_id ?? 0) ?>,
+    categories:      <?= $js((object)$catFlat) ?>,
+    categoryGroups:  <?= $js($categories) ?>,
+    hasOpening:      <?= $has_opening ? 'true' : 'false' ?>,
+    openingDate:     <?= $js((string)($opening_date ?? '')) ?>,
+    initialLedger:   <?= $js($ledger) ?>,
+    reconciliations: <?= $js($reconciliations) ?>
 };
 </script>
 
 <script>
 /* =====================================================
-   Treasury — ledger render, add/edit modal, delete
-   Exposes window.TrApp so later sections (reconcile, charts)
-   can trigger refreshes via TrApp / the 'tr:datachanged' event.
+   Treasury — ledger, summary, entry / reconcile / statement dialogs
    ===================================================== */
 (function () {
     'use strict';
@@ -508,278 +563,504 @@ window.TrConfig = {
     var app = document.getElementById('tr-app');
     if (!app) { return; }
     var cfg = window.TrConfig || {};
+    var money = RpFmt.money, fmtDate = RpFmt.date, esc = RpFmt.escape;
+    var DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
-    var body   = document.getElementById('tr-ledger-body');
-    var pager  = document.getElementById('tr-pager');
-    var state  = { page: 1, per: 25, from: '', to: '', category: '', direction: '' };
+    function $id(id) { return document.getElementById(id); }
+    function methodLabel(m) { return { cash: 'Cash', check: 'Check', digital: 'Digital' }[m] || (m || ''); }
+    function catLabel(k) { return (cfg.categories && cfg.categories[k]) || k || ''; }
+    function isoOf(d) { return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
+    function todayIso() { return isoOf(new Date()); }
 
-    /* ---- helpers ---- */
-    function money(n) {
-        return '$' + (Number(n) || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    /* ---- server calls: resolve with `detail`, reject with a message fit to show ---- */
+    function failMessage(j, fallback) {
+        if (j && j.status === 5 && j.error === 'Not logged in') { return 'Your session has ended. Log in again to continue.'; }
+        if (j && typeof j.detail === 'string' && j.detail) { return j.detail; }
+        return (j && j.error) || fallback;
     }
-    function escapeHtml(s) {
-        return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
-            return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
-        });
+    function request(url, opts, fallback) {
+        return fetch(url, Object.assign({ credentials: 'same-origin' }, opts || {}))
+            .then(function (r) { return r.json(); })
+            .catch(function () { throw new Error(fallback + ' Check your connection and try again.'); })
+            .then(function (j) {
+                if (!j || j.status !== 0) { throw new Error(failMessage(j, fallback)); }
+                return j.detail;
+            });
     }
-    function methodLabel(m) {
-        return { cash: 'Cash', check: 'Check', digital: 'Digital' }[m] || (m || '');
+    // cfg.ajax already ends in '?Route=...'; append params with '&' (a 2nd '?' breaks routing).
+    function getJson(action, params, fallback) {
+        var q = new URLSearchParams(params || {}).toString();
+        return request(cfg.ajax + action + (q ? '&' + q : ''), null, fallback);
     }
-    function postForm(action, data) {
-        var fd = new URLSearchParams();
-        Object.keys(data).forEach(function (k) { fd.append(k, data[k] == null ? '' : data[k]); });
-        return fetch(cfg.ajax + action, {
-            method: 'POST', credentials: 'same-origin',
+    function postForm(action, data, fallback) {
+        return request(cfg.ajax + action, {
+            method: 'POST',
             headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-            body: fd.toString()
-        }).then(function (r) { return r.json(); });
+            body: new URLSearchParams(data).toString()
+        }, fallback);
     }
 
-    /* ---- in-product confirm (tnConfirm if Tournament helper is loaded; else local fallback) ---- */
-    function trConfirm(opts) {
-        if (typeof window.tnConfirm === 'function') { window.tnConfirm(opts); return; }
-        // Self-contained fallback modal (no native confirm()).
-        var ov = document.createElement('div');
-        ov.className = 'rp-modal-overlay rp-open';
-        ov.innerHTML =
-            '<div class="rp-modal rp-confirm-box" role="dialog" aria-modal="true">' +
-            '<div class="rp-modal-head"><h2></h2>' +
-            '<button class="rp-modal-close" type="button" data-c="x" aria-label="Close">&times;</button></div>' +
-            '<div class="rp-modal-body"></div>' +
-            '<div class="rp-modal-foot">' +
-            '<button class="rp-btn" type="button" data-c="cancel"></button>' +
-            '<button class="rp-btn" type="button" data-c="ok"></button></div></div>';
-        ov.querySelector('h2').textContent = opts.title || 'Confirm';
-        ov.querySelector('.rp-modal-body').textContent = opts.body || '';
-        var okBtn = ov.querySelector('[data-c="ok"]');
-        var cancelBtn = ov.querySelector('[data-c="cancel"]');
-        okBtn.textContent = opts.confirmLabel || 'Confirm';
-        cancelBtn.textContent = opts.cancelLabel || 'Cancel';
-        okBtn.className = 'rp-btn ' + (opts.danger ? 'rp-btn-danger' : 'rp-btn-primary');
-        function close() { if (ov.parentNode) { ov.parentNode.removeChild(ov); } }
-        ov.addEventListener('click', function (e) {
-            var c = e.target.getAttribute && e.target.getAttribute('data-c');
-            if (e.target === ov || c === 'x' || c === 'cancel') { close(); }
-            else if (c === 'ok') { close(); if (typeof opts.onConfirm === 'function') { opts.onConfirm(); } }
-        });
-        document.body.appendChild(ov);
-        okBtn.focus();
-    }
-
-    /* ---- ledger rendering ---- */
-    function renderRows(d) {
-        d = d || {};
-        body.innerHTML = '';
-        var rows = d.Rows || [];
-        if (!rows.length) {
-            var er = document.createElement('tr');
-            er.className = 'tr-empty';
-            er.innerHTML = '<td colspan="9">No entries yet.</td>';
-            body.appendChild(er);
-        } else {
-            rows.forEach(function (r) {
-                var tr = document.createElement('tr');
-                tr.innerHTML =
-                    '<td>' + escapeHtml(r.Date) + '</td>' +
-                    '<td>' + escapeHtml(cfg.categories[r.Category] || r.Category) + '</td>' +
-                    '<td>' + escapeHtml(methodLabel(r.PaymentMethod)) + '</td>' +
-                    '<td>' + escapeHtml(r.Description || '') + '</td>' +
-                    '<td>' + cpCell(r) + '</td>' +
-                    '<td class="tr-num">' + (r.Direction === 'credit' ? money(r.Amount) : '') + '</td>' +
-                    '<td class="tr-num">' + (r.Direction === 'debit' ? money(r.Amount) : '') + '</td>' +
-                    '<td class="tr-num">' + money(r.RunningBalance) + '</td>' +
-                    '<td><div class="rp-row-actions">' +
-                    '<button class="rp-row-btn" type="button" data-edit="' + r.Id + '" ' +
-                    'data-tip="Correct this entry — date, amount, category, description, or counterparty.">' +
-                    '<i class="fas fa-pen"></i> Edit</button>' +
-                    '<button class="rp-row-btn rp-row-btn-danger" type="button" data-del="' + r.Id + '" ' +
-                    'data-tip="Take this entry off the ledger and out of the balance. The row and its audit trail are kept for the record.">' +
-                    '<i class="fas fa-trash-alt"></i> Delete</button>' +
-                    '</div></td>';
-                body.appendChild(tr);
+    /* ---- toasts (auto-dismiss, paused while hovered or focused) ---- */
+    function toast(msg, opts) {
+        opts = opts || {};
+        var t = document.createElement('div');
+        t.className = 'tr-toast' + (opts.warn ? ' tr-toast-warn' : '');
+        var m = document.createElement('span');
+        m.className = 'tr-toast-msg'; m.textContent = msg;
+        t.appendChild(m);
+        var timer = null;
+        function dismiss() { clearTimeout(timer); if (t.parentNode) { t.parentNode.removeChild(t); } }
+        function arm() { clearTimeout(timer); timer = setTimeout(dismiss, opts.action ? 10000 : 5000); }
+        function button(label, fn) {
+            var b = document.createElement('button');
+            b.type = 'button'; b.textContent = label;
+            b.addEventListener('click', function () {
+                var hadFocus = t.contains(document.activeElement);
+                dismiss();
+                if (hadFocus) { focusLedger(); }
+                if (fn) { fn(); }
             });
+            t.appendChild(b);
+            return b;
         }
-        if (typeof d.CurrentBalance !== 'undefined') {
-            var balEl = document.getElementById('tr-bal');
-            if (balEl) { balEl.textContent = money(d.CurrentBalance); }
+        if (opts.action) { button(opts.action.label, opts.action.onClick); }
+        button('\u00d7').setAttribute('aria-label', 'Dismiss');
+        ['mouseenter', 'focusin'].forEach(function (e) { t.addEventListener(e, function () { clearTimeout(timer); }); });
+        ['mouseleave', 'focusout'].forEach(function (e) { t.addEventListener(e, arm); });
+        $id('tr-toasts').appendChild(t);
+        arm();
+    }
+    function focusLedger() {
+        var p = document.querySelector('.rp-tabpanel:not([hidden])');
+        if (p) { p.focus({ preventScroll: true }); }
+    }
+
+    /* ---- date fields: flatpickr with a readable altInput that keeps its label ---- */
+    function datePicker(input, opts) {
+        if (!window.flatpickr) { return null; }
+        var fp = flatpickr(input, Object.assign({
+            dateFormat: 'Y-m-d', altInput: true, altFormat: 'M j, Y', allowInput: false, disableMobile: true
+        }, opts || {}));
+        if (fp.altInput) {
+            fp.altInput.id = input.id + '-alt';
+            var lbl = document.querySelector('label[for="' + input.id + '"]');
+            if (lbl) { lbl.htmlFor = fp.altInput.id; }
         }
-        // Entries stat card tracks the filtered row count (it was server-rendered
-        // only, so it went stale after an add/delete or a filter change).
-        var cntEl = document.getElementById('tr-count');
-        if (cntEl && typeof d.Total !== 'undefined') { cntEl.textContent = d.Total; }
-        renderPager(d);
+        return fp;
     }
+    function setDate(fp, input, iso) { if (fp) { fp.setDate(iso || null, true); } else { input.value = iso || ''; } }
 
-    function renderPager(d) {
-        pager.innerHTML = '';
-        var total = d.Total || 0, per = d.Per || state.per, page = d.Page || state.page;
-        var pages = Math.max(1, Math.ceil(total / per));
-        if (total === 0) { return; }
-        var prev = document.createElement('button');
-        prev.type = 'button'; prev.textContent = 'Prev'; prev.disabled = page <= 1;
-        prev.addEventListener('click', function () { if (state.page > 1) { state.page--; loadLedger(); } });
-        var info = document.createElement('span');
-        info.textContent = 'Page ' + page + ' of ' + pages + ' · ' + total + ' entr' + (total === 1 ? 'y' : 'ies');
-        var next = document.createElement('button');
-        next.type = 'button'; next.textContent = 'Next'; next.disabled = page >= pages;
-        next.addEventListener('click', function () { if (state.page < pages) { state.page++; loadLedger(); } });
-        pager.appendChild(prev); pager.appendChild(info); pager.appendChild(next);
-    }
-
-    function filterQuery(extra) {
-        var q = new URLSearchParams({
-            page: state.page, per: state.per, from: state.from, to: state.to,
-            category: state.category, direction: state.direction
-        });
-        if (extra) { Object.keys(extra).forEach(function (k) { q.set(k, extra[k]); }); }
-        return q.toString();
-    }
-
-    function loadLedger() {
-        // cfg.ajax already ends in '?Route=...'; append params with '&' (a 2nd '?' breaks routing).
-        return fetch(cfg.ajax + 'ledger&' + filterQuery(), { credentials: 'same-origin' })
-            .then(function (r) { return r.json(); })
-            .then(function (j) { if (j.status === 0) { renderRows(j.detail); } return j; })
-            .catch(function (e) { console.log('[Treasury] loadLedger failed', e); });
-    }
-
-    /* Refresh the summary cards (Current Balance, Total In/Out, Entries). */
-    function refreshSummary() {
-        return fetch(cfg.ajax + 'summary&from=' + encodeURIComponent(state.from) + '&to=' + encodeURIComponent(state.to), { credentials: 'same-origin' })
-            .then(function (r) { return r.json(); })
-            .then(function (j) {
-                if (j.status !== 0) { return j; }
-                var s = j.detail || {};
-                var set = function (id, val) { var el = document.getElementById(id); if (el) { el.textContent = money(val); } };
-                set('tr-bal', s.CurrentBalance);
-                set('tr-in', s.TotalIn);
-                set('tr-out', s.TotalOut);
-                cfg.byCategory = s.ByCategory || {};
-                return j;
-            })
-            .catch(function (e) { console.log('[Treasury] refreshSummary failed', e); });
-    }
-
-    /* Reload everything affected by a CRUD operation; charts listen for tr:datachanged. */
-    function refreshAll() {
-        return Promise.all([loadLedger(), refreshSummary()]).then(function () {
-            app.dispatchEvent(new CustomEvent('tr:datachanged', { bubbles: true }));
-            // Re-baseline the poll so this (our own) change doesn't trigger a second refetch.
-            return syncRevision();
-        });
-    }
-
-    /* ---- live auto-refresh: poll a cheap revision token; only refetch on a real change ---- */
-    var TR_POLL_MS = 25000;
-    var lastRev = null;
-    var pollTimer = null;
-    function anyModalOpen() { return !!document.querySelector('.rp-modal-overlay.rp-open'); }
-    function syncRevision() {
-        return fetch(cfg.ajax + 'rev', { credentials: 'same-origin' })
-            .then(function (r) { return r.json(); })
-            .then(function (j) { if (j.status === 0 && j.detail) { lastRev = j.detail.Rev; } })
-            .catch(function () {});
-    }
-    function checkRevision() {
-        if (document.hidden || anyModalOpen()) { return; }   // don't refetch under an open editor or hidden tab
-        fetch(cfg.ajax + 'rev', { credentials: 'same-origin' })
-            .then(function (r) { return r.json(); })
-            .then(function (j) {
-                if (j.status !== 0 || !j.detail) { return; }
-                if (lastRev === null) { lastRev = j.detail.Rev; return; }
-                if (j.detail.Rev !== lastRev && !anyModalOpen()) {
-                    lastRev = j.detail.Rev;
-                    refreshAll();
+    /* ---- inline form errors: clear as soon as the field is fixed; first invalid field gets focus ----
+       validators: { fieldName: function () -> error message or '' } */
+    function formErrors(form, validators) {
+        function errEl(field) { return form.querySelector('[data-err="' + field + '"]'); }
+        function control(wrap) {
+            return Array.prototype.filter.call(wrap.querySelectorAll('input:not([type="hidden"]):not([type="checkbox"]), select, textarea, .rp-seg button'),
+                function (el) { return el.getClientRects().length > 0; })[0] || null;
+        }
+        function mark(field, msg) {
+            var el = errEl(field);
+            if (!el) { return; }
+            el.textContent = msg || '';
+            if (field === '_form') { el.style.display = msg ? 'block' : 'none'; return; }
+            var wrap = el.closest('.rp-field');
+            wrap.classList.toggle('rp-has-err', !!msg);
+            Array.prototype.forEach.call(wrap.querySelectorAll('[aria-invalid]'), function (c) {
+                c.removeAttribute('aria-invalid'); c.removeAttribute('aria-describedby');
+            });
+            var c = msg ? control(wrap) : null;
+            if (c) { c.setAttribute('aria-invalid', 'true'); c.setAttribute('aria-describedby', el.id); }
+        }
+        function recheck(wrap) {
+            if (!wrap || !wrap.classList.contains('rp-has-err')) { return; }
+            var el = wrap.querySelector('[data-err]');
+            var field = el && el.getAttribute('data-err');
+            if (field && validators[field]) { mark(field, validators[field]()); }
+        }
+        function onEdit(e) { recheck(e.target.closest('.rp-field')); }
+        form.addEventListener('input', onEdit);
+        form.addEventListener('change', onEdit);
+        return {
+            mark: mark,
+            recheck: function (field) { var el = errEl(field); if (el) { recheck(el.closest('.rp-field')); } },
+            clear: function () { mark('_form', ''); Object.keys(validators).forEach(function (f) { mark(f, ''); }); },
+            validate: function () {
+                mark('_form', '');
+                var ok = true;
+                Object.keys(validators).forEach(function (f) { var m = validators[f](); mark(f, m); if (m) { ok = false; } });
+                if (!ok) {
+                    var c = control(form.querySelector('.rp-field.rp-has-err'));
+                    if (c) { c.focus(); }
                 }
-            })
-            .catch(function () {});
-    }
-    function startPolling() {
-        if (pollTimer) { return; }
-        pollTimer = setInterval(checkRevision, TR_POLL_MS);
-        document.addEventListener('visibilitychange', function () { if (!document.hidden) { checkRevision(); } });
-        window.addEventListener('focus', checkRevision);
-        syncRevision();   // establish the baseline from the server-rendered initial state
-    }
-
-    /* ---- filters ---- */
-    function bindFilters() {
-        var catSel = document.getElementById('tr-f-cat');
-        var dirSel = document.getElementById('tr-f-dir');
-        if (catSel) { catSel.addEventListener('change', function () { state.category = catSel.value; state.page = 1; loadLedger(); }); }
-        if (dirSel) { dirSel.addEventListener('change', function () { state.direction = dirSel.value; state.page = 1; loadLedger(); }); }
-        var fpOpts = { dateFormat: 'Y-m-d', altInput: true, altFormat: 'F j, Y', allowInput: false };
-        var fpFrom = null, fpTo = null;
-        if (window.flatpickr) {
-            fpFrom = flatpickr('#tr-f-from', Object.assign({}, fpOpts, {
-                onChange: function (sel, str) { state.from = str || ''; state.page = 1; loadLedger(); refreshSummary(); }
-            }));
-            fpTo = flatpickr('#tr-f-to', Object.assign({}, fpOpts, {
-                onChange: function (sel, str) { state.to = str || ''; state.page = 1; loadLedger(); refreshSummary(); }
-            }));
-        }
-        var reset = document.getElementById('tr-f-reset');
-        if (reset) {
-            reset.addEventListener('click', function () {
-                // clear(false) — don't fire onChange, we reload once at the end.
-                if (fpFrom) { fpFrom.clear(false); } else { var f = document.getElementById('tr-f-from'); if (f) { f.value = ''; } }
-                if (fpTo)   { fpTo.clear(false); }  else { var t = document.getElementById('tr-f-to');   if (t) { t.value = ''; } }
-                if (catSel) { catSel.value = ''; }
-                if (dirSel) { dirSel.value = ''; }
-                state.from = ''; state.to = ''; state.category = ''; state.direction = ''; state.page = 1;
-                loadLedger();
-                refreshSummary();
-            });
-        }
-        // Keep the export link in sync with active filters.
-        var exp = document.getElementById('tr-export');
-        if (exp) {
-            exp.addEventListener('click', function () {
-                exp.href = cfg.ajax + 'export&' + filterQuery({ page: 1, per: 100000 });
-            });
-        }
+                return ok;
+            }
+        };
     }
 
     /* =====================================================
-       Add / Edit entry modal
+       Ledger
        ===================================================== */
-    var overlay   = document.getElementById('tr-entry-overlay');
-    var form      = document.getElementById('tr-entry-form');
-    var titleEl   = document.getElementById('tr-entry-title');
-    var dirSeg    = document.getElementById('tr-e-dir-seg');
-    var dirHidden = document.getElementById('tr-e-direction');
-    var methodSeg = document.getElementById('tr-e-method-seg');
-    var methodHid = document.getElementById('tr-e-method');
-    var catSelect = document.getElementById('tr-e-category');
-    var dateInput = document.getElementById('tr-e-date');
-    var fpEntry   = null;
+    var state = { from: '', to: '', category: '', direction: '', q: '', voided: false };
+    var ledgerDT = null, ledgerRows = {}, ledgerToken = 0;
 
-    /* Amount field — strip signs/parens and nudge on Money Out. */
-    var amountInput = document.getElementById('tr-e-amount');
-    var amountHint  = document.getElementById('tr-e-amount-hint');
-    function hideAmountHint() { if (amountHint) { amountHint.classList.remove('tr-hint-show'); } }
-    function handleAmountInput() {
-        if (!amountInput) { return; }
-        var raw = amountInput.value;
-        var hadSign = /[-()]/.test(raw);
-        var cleaned = raw.replace(/[^0-9.]/g, '');
-        if (cleaned !== raw) {
-            var drop = raw.length - cleaned.length;
-            var pos  = (amountInput.selectionStart || 0) - drop;
-            amountInput.value = cleaned;
-            try { amountInput.setSelectionRange(Math.max(0, pos), Math.max(0, pos)); } catch (e) {}
-        }
-        if (hadSign && dirHidden.value === 'debit' && amountHint) { amountHint.classList.add('tr-hint-show'); }
+    function filterParams() {
+        return {
+            from: state.from, to: state.to, category: state.category, direction: state.direction,
+            q: state.q, include_deleted: state.voided ? '1' : ''
+        };
+    }
+    function filterCount() {
+        return ['from', 'to', 'category', 'direction'].filter(function (k) { return state[k] !== ''; }).length;
+    }
+    function entryName(r) {
+        return (catLabel(r.Category) || 'Entry') + ', ' + money(r.Amount) + (r.Direction === 'debit' ? ' out' : ' in');
     }
 
-    /* Counterparty / player-picker (scoped player search inside the modal). */
-    var cpLabel    = document.getElementById('tr-e-cp-label');
-    var cpText     = document.getElementById('tr-e-counterparty');
-    var toPlayerCb = document.getElementById('tr-e-toplayer');
-    var playerText = document.getElementById('tr-e-player-text');
-    var playerId   = document.getElementById('tr-e-counterparty-player-id');
-    var playerRes  = document.getElementById('tr-e-player-results');
+    /* Swap a table for a loading / empty / error message. msg null shows the table. */
+    function showState(stateId, wrapId, msg, opts) {
+        opts = opts || {};
+        var box = $id(stateId), wrap = $id(wrapId);
+        if (box.contains(document.activeElement)) { focusLedger(); }   // its button is about to go away
+        box.hidden = msg == null;
+        if (wrap) { wrap.hidden = msg != null; }
+        box.classList.toggle('tr-state-error', !!opts.error);
+        box.setAttribute('role', opts.error ? 'alert' : 'status');
+        box.innerHTML = '';
+        if (msg == null) { return; }
+        var p = document.createElement('p'); p.textContent = msg; box.appendChild(p);
+        if (opts.action) {
+            var b = document.createElement('button');
+            b.type = 'button'; b.className = 'rp-btn'; b.textContent = opts.action.label;
+            b.addEventListener('click', opts.action.onClick);
+            box.appendChild(b);
+        }
+    }
+
+    function numCell(show, value, cls) {
+        return function (d, type, r) {
+            if (type === 'display') { return show(r) ? '<span class="tr-amt ' + (cls || '') + '">' + money(value(r)) + '</span>' : ''; }
+            return show(r) ? Number(value(r)) : -1e15;   // blanks sort below any real amount
+        };
+    }
+    function byText(text, html) {
+        return function (d, type, r) { return type === 'display' ? html(r) : text(r).toLowerCase(); };
+    }
+    /* Counterparty cell — link to the player profile when one is attached. */
+    function cpCell(r) {
+        var name = esc(r.Counterparty || '');
+        if (name && r.CounterpartyPlayerId > 0) {
+            return '<a href="' + esc(cfg.uir + 'Playernew/index/' + Number(r.CounterpartyPlayerId)) + '">' + name + '</a>';
+        }
+        return name;
+    }
+    function descCell(r) {
+        return '<span class="tr-desc">' + (r.Description ? esc(r.Description) : '<span class="rp-wr-muted">No description</span>') + '</span>' +
+            (r.Voided ? '<span class="rp-badge tr-badge-void">Voided</span>' : '') +
+            (r.ReferenceNo ? '<span class="rp-record-sub">Ref # ' + esc(r.ReferenceNo) + '</span>' : '') +
+            (r.Voided ? '<span class="rp-record-sub">Voided ' + esc(fmtDate(r.VoidedAt)) + '</span>' : '');
+    }
+    function menuCell(r) {
+        return '<button class="rp-row-menu-btn" type="button" data-rp-row-menu data-id="' + Number(r.Id) + '" aria-haspopup="menu" aria-expanded="false" ' +
+            'aria-label="Actions for ' + esc(entryName(r) + ', ' + fmtDate(r.Date)) + '"><i class="fas fa-ellipsis-h" aria-hidden="true"></i></button>';
+    }
+    /* Cards on phones: name each cell, and drop the empty ones. */
+    function labelCells(tr, labels, blankable) {
+        Array.prototype.forEach.call(tr.cells, function (td, i) {
+            td.setAttribute('data-label', labels[i] || '');
+            if (blankable && !td.firstElementChild && td.textContent.trim() === '') { td.classList.add('rp-td-hide-m'); }
+        });
+    }
+    var DT_BASE = {
+        dom: 'rt<"tr-dt-foot"lip>', autoWidth: false, searching: false, pageLength: 25,
+        lengthMenu: [[25, 50, 100, -1], [25, 50, 100, 'All']], data: []
+    };
+    var DT_LANG = { lengthMenu: 'Show _MENU_', paginate: { previous: 'Previous', next: 'Next' } };
+
+    function ledgerTable() {
+        if (ledgerDT) { return ledgerDT; }
+        var cols = ['Date', 'Description', 'Category', 'Counterparty', 'Method', 'In', 'Out', 'Balance', ''];
+        ledgerDT = jQuery('#tr-ledger').DataTable(Object.assign({}, DT_BASE, {
+            deferRender: true,
+            order: [[0, 'desc']],
+            language: Object.assign({ info: '_START_ to _END_ of _TOTAL_ entries', infoEmpty: '', zeroRecords: '' }, DT_LANG),
+            columns: [
+                // Sorts by ledger position, so same-day entries keep their running-balance order.
+                { data: null, render: function (d, type, r) { return type === 'display' ? esc(fmtDate(r.Date)) : r._seq; } },
+                { data: null, className: 'rp-td-primary', render: byText(function (r) { return r.Description || ''; }, descCell) },
+                { data: null, render: byText(function (r) { return catLabel(r.Category); }, function (r) { return esc(catLabel(r.Category)); }) },
+                { data: null, render: byText(function (r) { return r.Counterparty || ''; }, cpCell) },
+                { data: null, render: byText(function (r) { return methodLabel(r.PaymentMethod); }, function (r) { return esc(methodLabel(r.PaymentMethod)); }) },
+                { data: null, type: 'num', className: 'rp-num', render: numCell(function (r) { return r.Direction === 'credit'; }, function (r) { return r.Amount; }, 'rp-tone-pos') },
+                { data: null, type: 'num', className: 'rp-num', render: numCell(function (r) { return r.Direction === 'debit'; }, function (r) { return r.Amount; }, 'rp-tone-neg') },
+                { data: null, type: 'num', className: 'rp-num', render: numCell(function (r) { return r.RunningBalance != null; }, function (r) { return r.RunningBalance; }) },
+                { data: null, className: 'rp-col-actions', render: function (d, type, r) { return type === 'display' ? menuCell(r) : ''; } }
+            ],
+            columnDefs: [{ targets: 'rp-col-actions', orderable: false }],
+            createdRow: function (tr, r) {
+                if (r.Voided) { tr.classList.add('tr-voided'); }
+                labelCells(tr, cols, true);
+            }
+        }));
+        return ledgerDT;
+    }
+
+    function renderLedger(d, keepPage) {
+        var rows = d.Rows || [];
+        ledgerRows = {};
+        rows.forEach(function (r, i) { r._seq = rows.length - i; ledgerRows[r.Id] = r; });   // server order is newest first
+
+        // Redrawing replaces every row, so put focus back where it was.
+        var active = document.activeElement;
+        var focusId = active && active.closest && active.closest('#tr-ledger') ? active.getAttribute('data-id') : null;
+
+        $id('tr-bal').textContent = money(d.CurrentBalance);
+        $id('tr-bal').classList.toggle('rp-tone-neg', Number(d.CurrentBalance) < 0);
+        $id('tr-in').textContent = money(d.TotalIn);
+        $id('tr-out').textContent = money(d.TotalOut);
+        $id('tr-voided-count').textContent = d.VoidedCount ? ' (' + d.VoidedCount + ')' : '';
+        var filtered = filterCount() > 0 || state.q !== '';
+        $id('tr-status-note').textContent = filtered ? 'In and Out cover the filtered entries only.'
+            : (cfg.openingDate ? 'Since the opening balance on ' + fmtDate(cfg.openingDate) + '.' : '');
+
+        if (!rows.length) {
+            if (filtered) {
+                showState('tr-ledger-state', 'tr-ledger-wrap', 'No entries match your search or filters.', { action: { label: 'Clear filters', onClick: resetFilters } });
+            } else {
+                showState('tr-ledger-state', 'tr-ledger-wrap', d.VoidedCount ? 'Every entry has been voided. Turn on Show voided to see them.'
+                    : 'No entries yet. Use Add entry to record the first one.');
+            }
+        } else {
+            if (!window.jQuery || !jQuery.fn.DataTable) {
+                showState('tr-ledger-state', 'tr-ledger-wrap', 'The ledger table could not load. Reload the page to try again.', { error: true });
+                return;
+            }
+            showState('tr-ledger-state', 'tr-ledger-wrap', null);
+            ledgerTable().clear().rows.add(rows).draw(keepPage ? false : true);
+        }
+        if (focusId) {
+            var again = document.querySelector('#tr-ledger [data-id="' + focusId + '"]');
+            if (again) { again.focus({ preventScroll: true }); } else { focusLedger(); }
+        }
+    }
+
+    function loadLedger(keepPage) {
+        var token = ++ledgerToken;
+        return getJson('ledger', Object.assign(filterParams(), { page: 1, per: 100000 }), 'The ledger could not be loaded.')
+            .then(function (d) {
+                if (token !== ledgerToken) { return; }   // a newer filter change is in flight
+                renderLedger(d, keepPage);
+                if (!keepPage) { $id('tr-live').textContent = d.Total === 1 ? '1 entry shown' : d.Total + ' entries shown'; }
+            })
+            .catch(function (e) {
+                if (token !== ledgerToken) { return; }
+                ['tr-bal', 'tr-in', 'tr-out'].forEach(function (id) { $id(id).textContent = '\u2014'; });
+                $id('tr-status-note').textContent = '';
+                showState('tr-ledger-state', 'tr-ledger-wrap', e.message, { error: true, action: { label: 'Try again', onClick: function () { loadLedger(); } } });
+            });
+    }
+
+    /* Reload everything a change can affect. */
+    function refreshAll(toFirstPage) {
+        summaryStale = true;
+        var jobs = [loadLedger(!toFirstPage), loadRecons()];
+        if (tabs && tabs.current() === 'tr-panel-summary') { jobs.push(loadSummary()); }
+        // Re-baseline the poll so our own change doesn't trigger a second refetch.
+        return Promise.all(jobs).then(syncRevision);
+    }
+
+    /* ---- live refresh: poll a cheap revision token; refetch only on a real change ---- */
+    var lastRev = null;
+    function busy() { return !!document.querySelector('.rp-modal-overlay.rp-open') || RpDrawer.isOpen() || RpRowMenu.isOpen(); }
+    function syncRevision() {
+        return getJson('rev', null, '').then(function (d) { lastRev = d.Rev; }).catch(function () {});
+    }
+    function checkRevision() {
+        if (document.hidden || busy()) { return; }
+        getJson('rev', null, '').then(function (d) {
+            if (lastRev === null) { lastRev = d.Rev; return; }
+            if (d.Rev !== lastRev && !busy()) { lastRev = d.Rev; refreshAll(); }
+        }).catch(function () {});
+    }
+
+    /* ---- filters: every change goes to the server, so the export matches the table ---- */
+    var fpFrom = null, fpTo = null;
+    function filtersChanged() {
+        RpFilters.setCount('tr-filter-toggle', filterCount());
+        summaryStale = true;
+        loadLedger();
+    }
+    function resetFilters() {
+        // clear(false) — don't fire onChange, we reload once at the end.
+        if (fpFrom) { fpFrom.clear(false); } else { $id('tr-f-from').value = ''; }
+        if (fpTo) { fpTo.clear(false); } else { $id('tr-f-to').value = ''; }
+        $id('tr-f-cat').value = ''; $id('tr-f-dir').value = ''; $id('tr-f-q').value = '';
+        state.from = state.to = state.category = state.direction = state.q = '';
+        filtersChanged();
+    }
+    (function bindFilters() {
+        function onDate(key) { return function (sel, str) { state[key] = str || ''; filtersChanged(); }; }
+        fpFrom = datePicker($id('tr-f-from'), { onChange: onDate('from') });
+        fpTo = datePicker($id('tr-f-to'), { onChange: onDate('to') });
+        $id('tr-f-cat').addEventListener('change', function () { state.category = this.value; filtersChanged(); });
+        $id('tr-f-dir').addEventListener('change', function () { state.direction = this.value; filtersChanged(); });
+        $id('tr-f-voided').addEventListener('change', function () { state.voided = this.checked; loadLedger(); });
+        $id('tr-f-voided').checked = false;   // browsers restore checkbox state on reload
+        $id('tr-f-reset').addEventListener('click', resetFilters);
+        var timer = null, q = $id('tr-f-q');
+        q.value = ''; $id('tr-f-cat').value = ''; $id('tr-f-dir').value = '';
+        q.addEventListener('input', function () {
+            clearTimeout(timer);
+            timer = setTimeout(function () {
+                var v = q.value.trim();
+                if (v !== state.q) { state.q = v; loadLedger(); }
+            }, 250);
+        });
+    })();
+
+    /* ---- row menu: Edit, History, Void (voided rows: Restore, History) ---- */
+    RpRowMenu.bind($id('tr-ledger'), function (trigger) {
+        var r = ledgerRows[trigger.getAttribute('data-id')];
+        if (!r) { return []; }
+        var history = { label: 'History', icon: 'fa-clock-rotate-left', onClick: function () { openHistory(r); } };
+        if (r.Voided) {
+            return [{ label: 'Restore', icon: 'fa-rotate-left', onClick: function () { restoreEntry(r); } }, history];
+        }
+        return [
+            { label: 'Edit', icon: 'fa-pen', onClick: function (t) { openEdit(r.Id, t); } },
+            history,
+            { divider: true },
+            { label: 'Void', icon: 'fa-ban', danger: true, onClick: function () { voidEntry(r); } }
+        ];
+    });
+
+    function voidEntry(r) {
+        RpModal.confirm({
+            title: 'Void this entry?',
+            bodyHtml: '<p style="margin:0 0 10px"><strong>' + esc(entryName(r)) + '</strong>, dated ' + esc(fmtDate(r.Date)) +
+                (r.Description ? '<br>' + esc(r.Description) : '') + '</p>' +
+                '<p style="margin:0">It leaves the balance, but the entry and its history stay on record. You can restore it later.</p>',
+            confirmLabel: 'Void entry',
+            danger: true,
+            onConfirm: function () {
+                postForm('deleteentry', { id: r.Id }, 'The entry could not be voided.').then(function () {
+                    toast('Voided ' + entryName(r) + '.', { action: { label: 'Undo', onClick: function () { restoreEntry(r); } } });
+                    return refreshAll();
+                }).catch(function (e) { toast(e.message, { warn: true }); });
+            }
+        });
+    }
+    function restoreEntry(r) {
+        postForm('restoreentry', { id: r.Id }, 'The entry could not be restored.').then(function () {
+            toast('Restored ' + entryName(r) + '.');
+            return refreshAll();
+        }).catch(function (e) { toast(e.message, { warn: true }); });
+    }
+
+    /* ---- History drawer ---- */
+    var ACTIONS = { create: 'Added', edit: 'Edited', 'delete': 'Voided', restore: 'Restored' };
+    var HIST_FIELDS = [
+        ['entry_date', 'Date', fmtDate],
+        ['direction', 'Type', function (v) { return v === 'debit' ? 'Money out' : (v === 'credit' ? 'Money in' : ''); }],
+        ['amount', 'Amount', function (v) { return v === '' ? '' : money(v); }],
+        ['category', 'Category', catLabel],
+        ['payment_method', 'Method', methodLabel],
+        ['description', 'Description', String],
+        ['counterparty', 'Counterparty', String],
+        ['reference_no', 'Reference #', String]
+    ];
+    function histChanges(h) {
+        var before = h.Before || {}, after = h.After || {};
+        if (h.Action === 'delete' || h.Action === 'restore') { return ''; }
+        var out = HIST_FIELDS.map(function (f) {
+            // Format both sides first: the log mixes "25.00" with 25, and null with ''.
+            var a = f[2](before[f[0]] == null ? '' : before[f[0]]);
+            var b = f[2](after[f[0]] == null ? '' : after[f[0]]);
+            if (h.Action === 'create') { return b === '' ? '' : '<div>' + f[1] + ': ' + esc(b) + '</div>'; }
+            if (a === b) { return ''; }
+            return '<div>' + f[1] + ': ' + (a === '' ? '<em>blank</em>' : '<del>' + esc(a) + '</del>') + ' &rarr; ' + (b === '' ? '<em>blank</em>' : esc(b)) + '</div>';
+        }).join('');
+        if (h.Action === 'edit' && Number(before.counterparty_player_id || 0) !== Number(after.counterparty_player_id || 0)) {
+            out += '<div>' + (Number(after.counterparty_player_id || 0) ? 'Linked to a player' : 'Player link removed') + '</div>';
+        }
+        return out || '<div class="rp-wr-muted">Saved with no changes</div>';
+    }
+    function openHistory(r) {
+        var dr = RpDrawer.open({ title: 'History: ' + entryName(r), html: '<p role="status">Loading\u2026</p>' });
+        getJson('history', { id: r.Id }, 'The history could not be loaded.').then(function (d) {
+            var rows = (d.Rows || []).slice().reverse();
+            if (!rows.length) { dr.setContent('<p>No history was recorded for this entry.</p>'); return; }
+            dr.setContent('<ol class="rp-history-list">' + rows.map(function (h) {
+                var body = histChanges(h);
+                return '<li class="rp-history-item"><div class="rp-history-meta"><strong>' + esc(ACTIONS[h.Action] || h.Action) + '</strong> by ' +
+                    esc(h.ChangedByName || 'an unknown player') + ', ' + esc(RpFmt.datetime(h.ChangedAt)) + '</div>' +
+                    (body ? '<div class="rp-history-body">' + body + '</div>' : '') + '</li>';
+            }).join('') + '</ol>');
+        }).catch(function (e) { dr.setContent('<p role="alert">' + esc(e.message) + '</p>'); });
+    }
+
+    /* =====================================================
+       Add / Edit entry
+       ===================================================== */
+    var form      = $id('tr-entry-form');
+    var idInput   = $id('tr-e-id');
+    var dirSeg    = $id('tr-e-dir-seg');
+    var dirHidden = $id('tr-e-direction');
+    var methodSeg = $id('tr-e-method-seg');
+    var methodHid = $id('tr-e-method');
+    var catSelect = $id('tr-e-category');
+    var dateInput = $id('tr-e-date');
+    var amountInput = $id('tr-e-amount');
+    var amountHint  = $id('tr-e-amount-hint');
+    var savedNote   = $id('tr-e-saved');
+    var saveBtn     = $id('tr-e-save');
+    var anotherBtn  = $id('tr-e-save-another');
+    var overlay     = $id('tr-entry-overlay');
+    var fpEntry     = datePicker(dateInput);
+
+    // backdrop:false — a stray click outside must not throw away a half-filled form.
+    var entryModal = RpModal.attach(overlay, { initialFocus: '#tr-e-amount', backdrop: false, onClose: function () { closePlayerResults(); } });
+
+    var cpLabel    = $id('tr-e-cp-label');
+    var cpText     = $id('tr-e-counterparty');
+    var toPlayerCb = $id('tr-e-toplayer');
+    var playerText = $id('tr-e-player-text');
+    var playerId   = $id('tr-e-counterparty-player-id');
+    var playerRes  = $id('tr-e-player-results');
     var playerTimer = null;
+
+    var entryErrs = formErrors(form, {
+        entry_date: function () {
+            if (!DATE_RE.test(dateInput.value)) { return 'Choose a date.'; }
+            // Entries before the opening balance are never counted (the server refuses them too).
+            if (cfg.openingDate && dateInput.value < cfg.openingDate.slice(0, 10)) {
+                return 'This is before your opening balance (' + fmtDate(cfg.openingDate) + ').';
+            }
+            return '';
+        },
+        amount: function () {
+            var v = amountInput.value.trim();
+            if (!/^(\d+\.?\d{0,2}|\.\d{1,2})$/.test(v)) { return v === '' ? 'Enter an amount.' : 'Enter dollars and cents, like 25.00.'; }
+            if (!(parseFloat(v) > 0)) { return 'Enter an amount greater than zero.'; }
+            return parseFloat(v) >= 1e10 ? 'That amount is too large.' : '';
+        },
+        category: function () { return catSelect.value ? '' : 'Choose a category.'; },
+        payment_method: function () { return methodHid.value ? '' : 'Choose a payment method.'; },
+        counterparty_player_id: function () {
+            return toPlayerCb.checked && !(parseInt(playerId.value, 10) > 0) ? 'Pick a player from the list.' : '';
+        }
+    });
+
+    /* Amount: strip signs, commas and symbols, and explain on Money out. */
+    amountInput.addEventListener('input', function () {
+        var raw = amountInput.value;
+        var cleaned = raw.replace(/[^0-9.]/g, '');
+        if (cleaned !== raw) {
+            var pos = Math.max(0, (amountInput.selectionStart || 0) - (raw.length - cleaned.length));
+            amountInput.value = cleaned;
+            try { amountInput.setSelectionRange(pos, pos); } catch (e) {}
+        }
+        if (/[-()\u2212]/.test(raw) && dirHidden.value === 'debit') { amountHint.classList.add('tr-hint-show'); }
+    });
 
     // Canonical fixed-position placement for autocomplete dropdowns inside modals.
     function tnFixedAcPosition(inputEl, dropdownEl) {
@@ -789,25 +1070,19 @@ window.TrConfig = {
         dropdownEl.style.width = rect.width + 'px';
     }
     function openPlayerResults() { tnFixedAcPosition(playerText, playerRes); playerRes.classList.add('kn-ac-open'); }
-    function closePlayerResults() { clearTimeout(playerTimer); if (playerRes) { playerRes.classList.remove('kn-ac-open'); playerRes.innerHTML = ''; } }
+    function closePlayerResults() { clearTimeout(playerTimer); playerRes.classList.remove('kn-ac-open'); playerRes.innerHTML = ''; }
     function setPlayerMode(on) {
-        if (!toPlayerCb) { return; }
         toPlayerCb.checked = !!on;
-        if (on) {
-            cpLabel.textContent = 'Player';
-            cpText.style.display = 'none';
-            playerText.style.display = '';
-        } else {
-            cpLabel.textContent = 'Counterparty';
-            cpText.style.display = '';
-            playerText.style.display = 'none';
-            if (playerId) { playerId.value = '0'; }
-            closePlayerResults();
-        }
+        cpLabel.textContent = on ? 'Player' : 'Counterparty';
+        cpLabel.htmlFor = on ? playerText.id : cpText.id;
+        cpText.hidden = !!on;
+        playerText.hidden = !on;
+        if (!on) { playerId.value = '0'; closePlayerResults(); }
+        entryErrs.recheck('counterparty_player_id');
     }
     function runPlayerSearch() {
         clearTimeout(playerTimer);
-        if (playerId) { playerId.value = '0'; }   // typing invalidates a prior pick
+        playerId.value = '0';   // typing invalidates a prior pick
         var term = playerText.value.trim();
         if (term.length < 2) { closePlayerResults(); return; }
         playerTimer = setTimeout(function () {
@@ -826,831 +1101,557 @@ window.TrConfig = {
                     }
                     playerRes.innerHTML = data.map(function (p) {
                         var meta = (p.KAbbr || '') + (p.PAbbr ? ':' + p.PAbbr : '');
-                        return '<div class="kn-ac-item" tabindex="-1" data-id="' + p.MundaneId +
+                        return '<div class="kn-ac-item" data-id="' + Number(p.MundaneId) +
                             '" data-name="' + encodeURIComponent(p.Persona || '') + '">' +
-                            escapeHtml(p.Persona || '') + ' <span class="tr-ac-meta">(' + escapeHtml(meta) + ')</span>' +
-                            (p.Active === 0 ? ' <span class="tr-ac-meta">&mdash; inactive</span>' : '') + '</div>';
+                            esc(p.Persona || '') + ' <span class="tr-ac-meta">(' + esc(meta) + ')' + (p.Active === 0 ? ', inactive' : '') + '</span></div>';
                     }).join('');
                     openPlayerResults();
                 })
-                .catch(function () { closePlayerResults(); });
+                .catch(closePlayerResults);
         }, 250);
     }
     function choosePlayer(item) {
-        if (!item) { return; }
         playerText.value = decodeURIComponent(item.getAttribute('data-name') || '');
-        if (playerId) { playerId.value = item.getAttribute('data-id') || '0'; }
+        playerId.value = item.getAttribute('data-id') || '0';
         closePlayerResults();
+        entryErrs.recheck('counterparty_player_id');
     }
-    function playerKeyNav(e) {
-        if (!playerRes) { return; }
-        if (e.key === 'Tab') { closePlayerResults(); return; }
-        var items = playerRes.querySelectorAll('.kn-ac-item[data-id]');
+    playerText.addEventListener('input', runPlayerSearch);
+    playerText.addEventListener('blur', closePlayerResults);
+    playerText.addEventListener('keydown', function (e) {
+        if (!playerRes.classList.contains('kn-ac-open')) { return; }
+        // preventDefault so Escape closes the list, not the whole dialog.
+        if (e.key === 'Escape') { e.preventDefault(); closePlayerResults(); return; }
+        var items = Array.prototype.slice.call(playerRes.querySelectorAll('.kn-ac-item[data-id]'));
         if (!items.length) { return; }
-        var cur = playerRes.querySelector('.kn-ac-item.kn-ac-focused');
-        var idx = -1;
-        for (var i = 0; i < items.length; i++) { if (items[i] === cur) { idx = i; break; } }
-        if (e.key === 'ArrowDown') { e.preventDefault(); if (cur) { cur.classList.remove('kn-ac-focused'); } idx = Math.min(idx + 1, items.length - 1); items[idx].classList.add('kn-ac-focused'); items[idx].scrollIntoView({ block: 'nearest' }); }
-        else if (e.key === 'ArrowUp') { e.preventDefault(); if (cur) { cur.classList.remove('kn-ac-focused'); } idx = Math.max(idx - 1, 0); items[idx].classList.add('kn-ac-focused'); items[idx].scrollIntoView({ block: 'nearest' }); }
-        else if (e.key === 'Enter' && cur) { e.preventDefault(); choosePlayer(cur); }
-        else if (e.key === 'Escape') { closePlayerResults(); }
-    }
+        var idx = items.findIndex(function (i) { return i.classList.contains('kn-ac-focused'); });
+        if (e.key === 'Enter') { e.preventDefault(); choosePlayer(items[Math.max(idx, 0)]); return; }
+        if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') { return; }
+        e.preventDefault();
+        if (idx >= 0) { items[idx].classList.remove('kn-ac-focused'); }
+        idx = e.key === 'ArrowDown' ? Math.min(idx + 1, items.length - 1) : Math.max(idx - 1, 0);
+        items[idx].classList.add('kn-ac-focused');
+        items[idx].scrollIntoView({ block: 'nearest' });
+    });
+    // Keep focus in the input while picking, so its blur-close doesn't eat the click.
+    playerRes.addEventListener('mousedown', function (e) { e.preventDefault(); });
+    playerRes.addEventListener('click', function (e) {
+        var item = e.target.closest('.kn-ac-item[data-id]');
+        if (item) { choosePlayer(item); }
+    });
+    // The fixed dropdown must follow its input when the modal overlay scrolls.
+    overlay.addEventListener('scroll', function () {
+        if (playerRes.classList.contains('kn-ac-open')) { tnFixedAcPosition(playerText, playerRes); }
+    });
+    toPlayerCb.addEventListener('change', function () {
+        setPlayerMode(this.checked);
+        (this.checked ? playerText : cpText).focus();
+    });
 
-    /* Counterparty cell — link to the player profile when one is attached. */
-    function cpCell(r) {
-        var name = escapeHtml(r.Counterparty || '');
-        if (name && r.CounterpartyPlayerId && r.CounterpartyPlayerId > 0) {
-            return '<a href="' + cfg.uir + 'Playernew/index/' + r.CounterpartyPlayerId + '">' + name + '</a>';
-        }
-        return name;
-    }
-
-    /* Build the category <select> for the active direction (Money In => Income, Money Out => Expense). */
+    /* Money in offers income categories, Money out offers expense ones. */
     function buildCategoryOptions(dir) {
-        if (!catSelect) { return; }
-        var prev = catSelect.value;
-        dir = (dir === 'debit') ? 'debit' : (dirHidden ? dirHidden.value : 'credit');
-        var wantGroup  = (dir === 'debit') ? 'expense' : 'income';
-        var groups     = cfg.categoryGroups || {};
-        var groupLabel = (wantGroup === 'expense') ? 'Expense' : 'Income';
-        var items      = groups[wantGroup] || {};
-        catSelect.innerHTML = '<option value="">Select…</option>';
-        var og = document.createElement('optgroup');
-        og.label = groupLabel;
+        var prev  = catSelect.value;
+        var items = (cfg.categoryGroups || {})[dir === 'debit' ? 'expense' : 'income'] || {};
+        catSelect.innerHTML = '<option value="">Select\u2026</option>';
         Object.keys(items).forEach(function (k) {
             var opt = document.createElement('option');
             opt.value = k; opt.textContent = items[k];
-            opt.setAttribute('data-group', wantGroup);
-            og.appendChild(opt);
+            catSelect.appendChild(opt);
         });
-        catSelect.appendChild(og);
-        // Keep the selection only if it belongs to this direction's category set.
-        catSelect.value = (prev && items[prev]) ? prev : '';
+        catSelect.value = items[prev] ? prev : '';
     }
-
+    function pressSeg(seg, attr, value) {
+        Array.prototype.forEach.call(seg.querySelectorAll('button'), function (b) {
+            var on = b.getAttribute(attr) === value;
+            b.classList.toggle('rp-seg-on', on);
+            b.setAttribute('aria-pressed', on ? 'true' : 'false');
+        });
+    }
     function setDirection(dir) {
-        dir = (dir === 'debit') ? 'debit' : 'credit';
+        dir = dir === 'debit' ? 'debit' : 'credit';
         dirHidden.value = dir;
         dirSeg.className = 'rp-seg ' + (dir === 'debit' ? 'tr-seg-debit' : 'tr-seg-credit');
-        Array.prototype.forEach.call(dirSeg.querySelectorAll('button'), function (b) {
-            b.classList.toggle('rp-seg-on', b.getAttribute('data-dir') === dir);
-        });
+        pressSeg(dirSeg, 'data-dir', dir);
         buildCategoryOptions(dir);
-        if (dir !== 'debit') { hideAmountHint(); }
+        if (dir !== 'debit') { amountHint.classList.remove('tr-hint-show'); }
     }
     function setMethod(method) {
         methodHid.value = method || '';
-        Array.prototype.forEach.call(methodSeg.querySelectorAll('button'), function (b) {
-            b.classList.toggle('rp-seg-on', b.getAttribute('data-method') === method);
-        });
+        pressSeg(methodSeg, 'data-method', method);
+        entryErrs.recheck('payment_method');
     }
+    dirSeg.addEventListener('click', function (e) { var b = e.target.closest('button[data-dir]'); if (b) { setDirection(b.getAttribute('data-dir')); } });
+    methodSeg.addEventListener('click', function (e) { var b = e.target.closest('button[data-method]'); if (b) { setMethod(b.getAttribute('data-method')); } });
 
-    function clearErrors() {
-        Array.prototype.forEach.call(form.querySelectorAll('.rp-field.rp-has-err'), function (f) { f.classList.remove('rp-has-err'); });
-        var fe = form.querySelector('[data-err="_form"]');
-        if (fe) { fe.textContent = ''; fe.style.display = 'none'; }
-    }
-    function markError(field, msg) {
-        if (field === '_form') {
-            var fe = form.querySelector('[data-err="_form"]');
-            if (fe) { fe.textContent = msg; fe.style.display = 'block'; }
-            return;
-        }
-        var errEl = form.querySelector('[data-err="' + field + '"]');
-        if (errEl) {
-            if (msg) { errEl.textContent = msg; }
-            var wrap = errEl.closest('.rp-field');
-            if (wrap) { wrap.classList.add('rp-has-err'); }
-        }
-    }
-
-    function openModal(isEdit) {
-        clearErrors();
-        titleEl.textContent = isEdit ? 'Edit Entry' : 'Add Entry';
-        document.getElementById('tr-e-save').textContent = isEdit ? 'Save Changes' : 'Save Entry';
-        overlay.classList.add('rp-open');
-        overlay.setAttribute('aria-hidden', 'false');
-        if (!fpEntry && window.flatpickr) {
-            fpEntry = flatpickr(dateInput, { dateFormat: 'Y-m-d', altInput: true, altFormat: 'F j, Y', allowInput: false });
-        }
-    }
-    function closeModal() {
-        overlay.classList.remove('rp-open');
-        overlay.setAttribute('aria-hidden', 'true');
-    }
-
-    function resetForm() {
-        form.reset();
-        document.getElementById('tr-e-id').value = '';
-        setDirection('credit');
-        setMethod('');
-        if (playerText) { playerText.value = ''; }
-        setPlayerMode(false);
-        hideAmountHint();
-        if (fpEntry) { fpEntry.clear(); }
-        else { dateInput.value = ''; }
-        clearErrors();
-    }
-
+    /* Fill the form from an entry (getentry shape), or from defaults for a new one. */
     function fillForm(e) {
-        document.getElementById('tr-e-id').value = e.id || '';
+        idInput.value = e.id || '';
         setDirection(e.direction);
-        document.getElementById('tr-e-amount').value = (e.amount != null) ? Number(e.amount).toFixed(2) : '';
+        amountInput.value = e.amount != null ? Number(e.amount).toFixed(2) : '';
+        amountHint.classList.remove('tr-hint-show');
         catSelect.value = e.category || '';
         setMethod(e.payment_method || '');
-        document.getElementById('tr-e-description').value = e.description || '';
-        var cpPid = parseInt(e.counterparty_player_id || 0, 10);
-        if (cpPid > 0) {
-            setPlayerMode(true);
-            playerText.value = e.counterparty || '';
-            cpText.value = '';
-            if (playerId) { playerId.value = String(cpPid); }
-        } else {
-            setPlayerMode(false);
-            cpText.value = e.counterparty || '';
-        }
-        document.getElementById('tr-e-reference').value = e.reference_no || '';
-        var d = e.entry_date || '';
-        if (fpEntry) { fpEntry.setDate(d, true); } else { dateInput.value = d; }
+        $id('tr-e-description').value = e.description || '';
+        var pid = parseInt(e.counterparty_player_id || 0, 10);
+        setPlayerMode(pid > 0);
+        playerText.value = pid > 0 ? (e.counterparty || '') : '';
+        cpText.value = pid > 0 ? '' : (e.counterparty || '');
+        playerId.value = String(pid > 0 ? pid : 0);
+        $id('tr-e-reference').value = e.reference_no || '';
+        if (fpEntry) { fpEntry.set('minDate', cfg.openingDate ? cfg.openingDate.slice(0, 10) : null); }
+        setDate(fpEntry, dateInput, e.entry_date);
+        entryErrs.clear();
+        savedNote.textContent = '';
     }
-
-    function openAdd() {
-        resetForm();
-        // Default the date to today for convenience.
-        var today = new Date();
-        var iso = today.getFullYear() + '-' + ('0' + (today.getMonth() + 1)).slice(-2) + '-' + ('0' + today.getDate()).slice(-2);
-        openModal(false);
-        if (fpEntry) { fpEntry.setDate(iso, true); } else { dateInput.value = iso; }
+    function openEntryModal(isEdit, opener) {
+        $id('tr-entry-title').textContent = isEdit ? 'Edit entry' : 'Add entry';
+        saveBtn.textContent = isEdit ? 'Save changes' : 'Save entry';
+        anotherBtn.hidden = isEdit;
+        entryModal.open(opener);
     }
-
-    function openEdit(id) {
-        resetForm();
-        openModal(true);
-        fetch(cfg.ajax + 'getentry&id=' + encodeURIComponent(id), { credentials: 'same-origin' })
-            .then(function (r) { return r.json(); })
-            .then(function (j) {
-                if (j.status === 0 && j.detail) { fillForm(j.detail); }
-                else { markError('_form', (j.error || 'Could not load this entry.')); }
-            });
+    function openAdd(opener) {
+        fillForm({ direction: 'credit', entry_date: todayIso() });
+        openEntryModal(false, opener);
     }
-
-    function submitEntry(ev) {
-        ev.preventDefault();
-        clearErrors();
-        var id     = document.getElementById('tr-e-id').value;
-        var isEdit = !!id;
-        var usingPlayer = !!(toPlayerCb && toPlayerCb.checked);
+    function openEdit(id, opener) {
+        getJson('getentry', { id: id }, 'This entry could not be opened.').then(function (e) {
+            if (busy()) { return; }
+            fillForm(e);
+            openEntryModal(true, opener);
+        }).catch(function (e) { toast(e.message, { warn: true }); });
+    }
+    function saveEntry(another) {
+        if (saveBtn.disabled || !entryErrs.validate()) { return; }
+        var usingPlayer = toPlayerCb.checked;
         var data = {
-            entry_date:     dateInput.value || (fpEntry && fpEntry.input ? fpEntry.input.value : ''),
-            direction:      dirHidden.value,
-            amount:         document.getElementById('tr-e-amount').value,
-            category:       catSelect.value,
-            payment_method: methodHid.value,
-            description:    document.getElementById('tr-e-description').value,
-            counterparty:   usingPlayer ? playerText.value : cpText.value,
-            counterparty_player_id: usingPlayer ? (playerId.value || '0') : '0',
-            reference_no:   document.getElementById('tr-e-reference').value
+            entry_date: dateInput.value, direction: dirHidden.value, amount: amountInput.value.trim(),
+            category: catSelect.value, payment_method: methodHid.value,
+            description: $id('tr-e-description').value.trim(),
+            counterparty: (usingPlayer ? playerText.value : cpText.value).trim(),
+            counterparty_player_id: usingPlayer ? playerId.value : '0',
+            reference_no: $id('tr-e-reference').value.trim()
         };
-
-        // Client-side guards mirroring the lib's validation (server re-validates regardless).
-        var ok = true;
-        if (!/^\d{4}-\d{2}-\d{2}$/.test(data.entry_date)) { markError('entry_date'); ok = false; }
-        if (!(parseFloat(data.amount) > 0))               { markError('amount'); ok = false; }
-        if (!data.category)                               { markError('category'); ok = false; }
-        if (['cash', 'check', 'digital'].indexOf(data.payment_method) === -1) { markError('payment_method'); ok = false; }
-        if (usingPlayer && !(parseInt(data.counterparty_player_id, 10) > 0)) { markError('counterparty_player_id'); ok = false; }
-        if (!ok) { return; }
-
-        var saveBtn = document.getElementById('tr-e-save');
-        saveBtn.disabled = true;
-        var action = isEdit ? 'editentry' : 'addentry';
-        if (isEdit) { data.id = id; }
-        postForm(action, data).then(function (j) {
-            saveBtn.disabled = false;
-            if (j.status === 0) {
-                closeModal();
-                if (!isEdit) { state.page = 1; }
-                refreshAll();
+        var isEdit = !!idInput.value;
+        if (isEdit) { data.id = idInput.value; }
+        var name = entryName({ Category: data.category, Amount: data.amount, Direction: data.direction });
+        savedNote.textContent = '';
+        saveBtn.disabled = anotherBtn.disabled = true;
+        postForm(isEdit ? 'editentry' : 'addentry', data, 'The entry could not be saved.').then(function (saved) {
+            if (another) {
+                // A run of similar entries keeps its date, type, category and method.
+                fillForm({ direction: data.direction, entry_date: data.entry_date, category: data.category, payment_method: data.payment_method });
+                savedNote.textContent = 'Saved ' + name + '. Add the next one.';
+                amountInput.focus();
             } else {
-                markError('_form', j.error || 'Could not save this entry.');
+                entryModal.close();
             }
-        }).catch(function () {
-            saveBtn.disabled = false;
-            markError('_form', 'Network error — please try again.');
-        });
+            refreshAll(!isEdit).then(function () {
+                // Say so when the active filters keep the saved entry off the screen.
+                var hiddenByFilters = (filterCount() > 0 || state.q !== '') && saved && !ledgerRows[saved.Id];
+                if (!another || hiddenByFilters) {
+                    toast((isEdit ? 'Updated ' : 'Added ') + name + '.' + (hiddenByFilters ? ' Your search or filters are hiding it.' : ''));
+                }
+            });
+        }).catch(function (e) { entryErrs.mark('_form', e.message); })
+            .then(function () { saveBtn.disabled = anotherBtn.disabled = false; });
     }
+    form.addEventListener('submit', function (e) { e.preventDefault(); saveEntry(false); });
+    anotherBtn.addEventListener('click', function () { saveEntry(true); });
 
-    function deleteEntry(id) {
-        trConfirm({
-            title: 'Delete entry?',
-            body: 'This removes the entry from the ledger. The record and its audit trail are retained.',
-            confirmLabel: 'Delete',
-            danger: true,
-            onConfirm: function () {
-                postForm('deleteentry', { id: id }).then(function (j) {
-                    if (j.status === 0) { refreshAll(); }
-                    else { trConfirm({ title: 'Delete failed', body: (j.error || 'Could not delete this entry.'), confirmLabel: 'OK', cancelLabel: 'Close' }); }
-                });
+    /* =====================================================
+       Reconcile / opening balance
+       ===================================================== */
+    var rForm      = $id('tr-recon-form');
+    var rDate      = $id('tr-r-date');
+    var rActual    = $id('tr-r-actual');
+    var rExpl      = $id('tr-r-explanation');
+    var rExplField = $id('tr-r-expl-field');
+    var rStatus    = $id('tr-r-status');
+    var rSave      = $id('tr-r-save');
+    var isOpening  = false;
+    var bookBalance = null;       // null while loading, or when it could not be loaded
+    var bookToken   = 0;
+    var fpRecon = datePicker(rDate, { onChange: function () { loadBookBalance(); } });
+    var reconModal = RpModal.attach('tr-recon-overlay', { initialFocus: '#tr-r-actual', backdrop: false });
+
+    function variance() {
+        var a = parseFloat(rActual.value);
+        return isOpening || bookBalance === null || isNaN(a) ? 0 : Math.round((a - bookBalance) * 100) / 100;
+    }
+    var reconErrs = formErrors(rForm, {
+        as_of_date: function () {
+            if (!DATE_RE.test(rDate.value)) { return 'Choose a date.'; }
+            if (!isOpening && cfg.openingDate && rDate.value < cfg.openingDate.slice(0, 10)) {
+                return 'This is before your opening balance (' + fmtDate(cfg.openingDate) + ').';
             }
-        });
-    }
-
-    /* ---- wiring ---- */
-    function bindModal() {
-        buildCategoryOptions();
-        var addBtn = document.getElementById('tr-add');
-        if (addBtn) { addBtn.addEventListener('click', openAdd); }
-        // Direction + method segmented controls.
-        dirSeg.addEventListener('click', function (e) {
-            var b = e.target.closest('button[data-dir]'); if (b) { setDirection(b.getAttribute('data-dir')); }
-        });
-        methodSeg.addEventListener('click', function (e) {
-            var b = e.target.closest('button[data-method]'); if (b) { setMethod(b.getAttribute('data-method')); }
-        });
-        // Amount: strip signs/parens, hint on Money Out.
-        if (amountInput) { amountInput.addEventListener('input', handleAmountInput); }
-        // To/From player toggle + scoped player search.
-        if (toPlayerCb) {
-            toPlayerCb.addEventListener('change', function () { setPlayerMode(this.checked); if (this.checked) { playerText.focus(); } });
-        }
-        if (playerText) {
-            playerText.addEventListener('input', runPlayerSearch);
-            playerText.addEventListener('keydown', playerKeyNav);
-            playerText.addEventListener('blur', closePlayerResults);
-        }
-        if (playerRes) {
-            // Keep focus in the input while picking, so its blur-close doesn't eat the click.
-            playerRes.addEventListener('mousedown', function (e) { e.preventDefault(); });
-            playerRes.addEventListener('click', function (e) {
-                var item = e.target.closest('.kn-ac-item[data-id]');
-                if (item) { choosePlayer(item); }
-            });
-            // The fixed dropdown must follow its input when the modal overlay scrolls.
-            overlay.addEventListener('scroll', function () {
-                if (playerRes.classList.contains('kn-ac-open')) { tnFixedAcPosition(playerText, playerRes); }
-            });
-        }
-        // Close the player dropdown on an outside click.
-        document.addEventListener('click', function (e) {
-            if (playerRes && !playerRes.contains(e.target) && e.target !== playerText) { closePlayerResults(); }
-        });
-        // Close handlers.
-        Array.prototype.forEach.call(overlay.querySelectorAll('[data-tr-close]'), function (b) {
-            b.addEventListener('click', closeModal);
-        });
-        overlay.addEventListener('click', function (e) { if (e.target === overlay) { closeModal(); } });
-        document.addEventListener('keydown', function (e) {
-            if (e.key === 'Escape' && overlay.classList.contains('rp-open')) { closeModal(); }
-        });
-        form.addEventListener('submit', submitEntry);
-    }
-
-    /* Delegated edit/delete buttons in the ledger body. */
-    body.addEventListener('click', function (e) {
-        var ed = e.target.closest('[data-edit]');
-        if (ed) { openEdit(ed.getAttribute('data-edit')); return; }
-        var dl = e.target.closest('[data-del]');
-        if (dl) { deleteEntry(dl.getAttribute('data-del')); }
+            return '';
+        },
+        actual_balance: function () { return rActual.value === '' || isNaN(parseFloat(rActual.value)) ? 'Enter the real-world balance.' : ''; },
+        explanation: function () { return Math.abs(variance()) >= 0.01 && rExpl.value.trim() === '' ? 'Explain why the balances don\u2019t match.' : ''; }
     });
 
-    /* ---- public surface for later sections (reconcile/charts) ---- */
-    window.TrApp = {
-        loadLedger: loadLedger,
-        refreshSummary: refreshSummary,
-        refreshAll: refreshAll,
-        money: money,
-        confirm: trConfirm,
-        state: state
-    };
-
-    /* ---- init ---- */
-    bindFilters();
-    bindModal();
-    if (cfg.initialLedger && cfg.initialLedger.Rows) { renderRows(cfg.initialLedger); }
-    else { loadLedger(); }
-    startPolling();
-})();
-</script>
-
-<script>
-/* =====================================================
-   Treasury — reconciliation panel + opening-balance flow
-   "Reconcile" records a snapshot of the real-world balance and compares
-   it against the computed balance as of the chosen date. The first
-   reconciliation (no opening yet) seeds the opening baseline.
-   Relies on window.TrApp for shared helpers/refresh.
-   ===================================================== */
-(function () {
-    'use strict';
-
-    var app = document.getElementById('tr-app');
-    if (!app) { return; }
-    var cfg = window.TrConfig || {};
-    var TrApp = window.TrApp || {};
-    var money = TrApp.money || function (n) {
-        return '$' + (Number(n) || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-    };
-
-    var overlay   = document.getElementById('tr-recon-overlay');
-    var form      = document.getElementById('tr-recon-form');
-    var titleEl   = document.getElementById('tr-recon-title');
-    var introEl   = document.getElementById('tr-recon-intro');
-    var dateInput = document.getElementById('tr-r-date');
-    var actualInp = document.getElementById('tr-r-actual');
-    var actualLbl = document.getElementById('tr-r-actual-label');
-    var computedEl = document.getElementById('tr-r-computed');
-    var actualEcho = document.getElementById('tr-r-actual-echo');
-    var statusEl   = document.getElementById('tr-r-status');
-    var statusText = document.getElementById('tr-r-status-text');
-    var varianceEl = document.getElementById('tr-r-variance');
-    var compareBox = document.getElementById('tr-recon-compare');
-    var explField  = document.getElementById('tr-r-expl-field');
-    var explInput  = document.getElementById('tr-r-explanation');
-    var saveBtn    = document.getElementById('tr-r-save');
-    var reconBody  = document.getElementById('tr-recon-body');
-
-    var fpRecon   = null;
-    var isOpening = false;          // current modal mode
-    var computedAsOf = 0;           // computed balance for the chosen as-of date
-    var computeToken = 0;           // guards against out-of-order async compute responses
-
-    function escapeHtml(s) {
-        return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
-            return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
-        });
-    }
-
-    /* The opening baseline = the actual balance of the is_opening reconciliation.
-       It anchors ComputeBalanceAsOf: any date before the first entry resolves to
-       this base (matches the server). Returns 0 when no opening exists yet. */
-    function openingBase() {
-        var rows = cfg.reconciliations || [];
-        for (var i = 0; i < rows.length; i++) {
-            if (Number(rows[i].IsOpening) === 1) { return Number(rows[i].ActualBalance) || 0; }
-        }
-        return 0;
-    }
-
-    /* ---- field error helpers (mirror the entry modal) ---- */
-    function clearErrors() {
-        Array.prototype.forEach.call(form.querySelectorAll('.rp-field.rp-has-err'), function (f) { f.classList.remove('rp-has-err'); });
-        var fe = form.querySelector('[data-err="_form"]');
-        if (fe) { fe.textContent = ''; fe.style.display = 'none'; }
-    }
-    function markError(field, msg) {
-        if (field === '_form') {
-            var fe = form.querySelector('[data-err="_form"]');
-            if (fe) { fe.textContent = msg; fe.style.display = 'block'; }
-            return;
-        }
-        var errEl = form.querySelector('[data-err="' + field + '"]');
-        if (errEl) {
-            if (msg) { errEl.textContent = msg; }
-            var wrap = errEl.closest('.rp-field');
-            if (wrap) { wrap.classList.add('rp-has-err'); }
-        }
-    }
-
-    /* ---- reconciliation history rendering ---- */
-    function varianceCell(v) {
-        v = Number(v) || 0;
-        if (Math.abs(v) < 0.005) { return money(0); }
-        var cls = v > 0 ? 'tr-var-pos' : 'tr-var-neg';
-        var sign = v > 0 ? '+' : '−'; // minus sign
-        return '<span class="' + cls + '">' + sign + money(Math.abs(v)) + '</span>';
-    }
-    function renderHistory(rows) {
-        rows = rows || [];
-        reconBody.innerHTML = '';
-        if (!rows.length) {
-            var er = document.createElement('tr');
-            er.className = 'tr-empty';
-            er.innerHTML = '<td colspan="6">No reconciliations recorded yet.</td>';
-            reconBody.appendChild(er);
-            return;
-        }
-        rows.forEach(function (r) {
-            var tr = document.createElement('tr');
-            var opening = Number(r.IsOpening) === 1;
-            tr.innerHTML =
-                '<td>' + escapeHtml(r.AsOfDate) + (opening ? '<span class="rp-badge tr-badge-opening">Opening</span>' : '') + '</td>' +
-                '<td class="tr-num">' + money(r.ActualBalance) + '</td>' +
-                '<td class="tr-num">' + money(r.ComputedBalance) + '</td>' +
-                '<td class="tr-num">' + (opening ? money(0) : varianceCell(r.Variance)) + '</td>' +
-                '<td>' + escapeHtml(r.Explanation || '') + '</td>' +
-                '<td>' + escapeHtml((r.CreatedAt || '').replace('T', ' ').slice(0, 16)) + '</td>';
-            reconBody.appendChild(tr);
-        });
-    }
-    function refreshHistory() {
-        return fetch(cfg.ajax + 'reconciliations', { credentials: 'same-origin' })
-            .then(function (r) { return r.json(); })
-            .then(function (j) {
-                if (j.status === 0 && j.detail && j.detail.Rows) {
-                    cfg.reconciliations = j.detail.Rows;
-                    renderHistory(j.detail.Rows);
-                }
-                return j;
-            });
-    }
-
-    /* ---- live compare ---- */
-    /* Fetch the computed balance as of the chosen date (anchored to opening).
-       Uses the ledger endpoint filtered by `to`; the newest shown row's
-       RunningBalance is the computed balance through that date. */
-    function fetchComputedAsOf(asOf, cb) {
-        if (!/^\d{4}-\d{2}-\d{2}$/.test(asOf)) { cb(null); return; }
-        var token = ++computeToken;
-        var q = new URLSearchParams({ to: asOf, per: 1, page: 1 });
-        fetch(cfg.ajax + 'ledger&' + q.toString(), { credentials: 'same-origin' })
-            .then(function (r) { return r.json(); })
-            .then(function (j) {
-                if (token !== computeToken) { return; }  // stale response
-                if (j.status !== 0 || !j.detail) { cb(null); return; }
-                var rows = j.detail.Rows || [];
-                if (rows.length) {
-                    // Rows are newest-first; the first row through `to` carries the as-of balance.
-                    cb(Number(rows[0].RunningBalance) || 0);
-                } else {
-                    // No entries on/before the date → balance is the opening baseline (or 0).
-                    cb(openingBase());
-                }
-            })
-            .catch(function () { if (token === computeToken) { cb(null); } });
-    }
-
-    function updateCompare() {
-        if (isOpening) { return; } // opening mode: no comparison
-        var actualRaw = actualInp.value;
-        var hasActual = actualRaw !== '' && !isNaN(parseFloat(actualRaw));
-        computedEl.textContent = money(computedAsOf);
-        actualEcho.textContent = hasActual ? money(parseFloat(actualRaw)) : '—';
-        statusEl.classList.remove('tr-recon-match', 'tr-recon-mismatch');
-        varianceEl.textContent = '';
-        if (!hasActual) {
-            statusText.textContent = 'Enter an actual balance to compare.';
-            explField.style.display = 'none';
-            return;
-        }
-        var variance = Math.round((parseFloat(actualRaw) - computedAsOf) * 100) / 100;
-        if (Math.abs(variance) < 0.01) {
-            statusEl.classList.add('tr-recon-match');
-            statusText.textContent = '✓ Balances match';
-            explField.style.display = 'none';
-        } else {
-            statusEl.classList.add('tr-recon-mismatch');
-            statusText.textContent = '✗ Off by';
-            varianceEl.textContent = (variance > 0 ? '+' : '−') + money(Math.abs(variance));
-            explField.style.display = '';
-        }
-    }
-
-    function recomputeForDate() {
-        var asOf = dateInput.value;
+    /* The book balance through a date is the running balance on the newest entry up to it. */
+    function loadBookBalance() {
         if (isOpening) { return; }
-        if (!/^\d{4}-\d{2}-\d{2}$/.test(asOf)) {
-            computedAsOf = 0;
-            computedEl.textContent = '—';
+        var token = ++bookToken, asOf = rDate.value;
+        bookBalance = null;
+        if (!DATE_RE.test(asOf)) { updateCompare('Choose a date to compare.'); return; }
+        updateCompare('Loading the book balance\u2026');
+        getJson('ledger', { to: asOf, per: 1, page: 1 }, 'The book balance could not be loaded.').then(function (d) {
+            if (token !== bookToken) { return; }
+            if (d.Rows && d.Rows.length) { bookBalance = Number(d.Rows[0].RunningBalance) || 0; }
+            else {
+                // No entries up to the date: the balance is still the opening one.
+                var o = (cfg.reconciliations || []).filter(function (r) { return Number(r.IsOpening) === 1; })[0];
+                bookBalance = o ? Number(o.ActualBalance) || 0 : 0;
+            }
             updateCompare();
-            return;
-        }
-        computedEl.textContent = '…';
-        fetchComputedAsOf(asOf, function (bal) {
-            computedAsOf = (bal == null) ? 0 : bal;
-            updateCompare();
-        });
+        }).catch(function (e) { if (token === bookToken) { updateCompare(e.message); } });
     }
-
-    /* ---- modal open/close ---- */
-    function openModal(opening) {
+    function updateCompare(note) {
+        if (isOpening) { return; }
+        var hasActual = rActual.value !== '' && !isNaN(parseFloat(rActual.value));
+        $id('tr-r-computed').textContent = bookBalance === null ? '\u2014' : money(bookBalance);
+        $id('tr-r-actual-echo').textContent = hasActual ? money(parseFloat(rActual.value)) : '\u2014';
+        var ready = hasActual && bookBalance !== null, v = variance(), off = ready && Math.abs(v) >= 0.01;
+        rStatus.classList.toggle('tr-recon-match', ready && !off);
+        rStatus.classList.toggle('tr-recon-mismatch', off);
+        rStatus.textContent = !ready ? (bookBalance === null ? (note || rStatus.textContent) : 'Enter the actual balance to compare.')
+            : (off ? 'Off by ' + money(v, { plus: true }) : 'Balances match');
+        rExplField.hidden = !off;
+        reconErrs.recheck('explanation');
+    }
+    function openRecon(opening, opener) {
         isOpening = !!opening;
-        clearErrors();
-        form.reset();
-        explField.style.display = 'none';
-        statusEl.classList.remove('tr-recon-match', 'tr-recon-mismatch');
-        varianceEl.textContent = '';
-
-        if (isOpening) {
-            titleEl.textContent = 'Set Opening Balance';
-            actualLbl.textContent = 'Opening Balance';
-            introEl.textContent = 'Enter the current real-world balance and the date it is accurate as of. This becomes the starting point for all future tracking.';
-            saveBtn.textContent = 'Set Opening Balance';
-            compareBox.style.display = 'none';
-        } else {
-            titleEl.textContent = 'Reconcile';
-            actualLbl.textContent = 'Actual Balance';
-            introEl.textContent = 'Record the real-world balance as of a date and compare it against the computed balance. Differences require an explanation.';
-            saveBtn.textContent = 'Save Reconciliation';
-            compareBox.style.display = '';
-            computedEl.textContent = '—';
-            actualEcho.textContent = '—';
-            statusText.textContent = 'Enter an actual balance to compare.';
-        }
-
-        overlay.classList.add('rp-open');
-        overlay.setAttribute('aria-hidden', 'false');
-
-        if (!fpRecon && window.flatpickr) {
-            fpRecon = flatpickr(dateInput, {
-                dateFormat: 'Y-m-d', altInput: true, altFormat: 'F j, Y', allowInput: false,
-                onChange: function () { recomputeForDate(); }
-            });
-        }
-        // Default the as-of date to today.
-        var today = new Date();
-        var iso = today.getFullYear() + '-' + ('0' + (today.getMonth() + 1)).slice(-2) + '-' + ('0' + today.getDate()).slice(-2);
-        if (fpRecon) { fpRecon.setDate(iso, true); } else { dateInput.value = iso; }
-        if (!isOpening) { recomputeForDate(); }
-        setTimeout(function () { actualInp.focus(); }, 30);
+        rForm.reset();
+        rExplField.hidden = true;
+        $id('tr-recon-title').textContent = isOpening ? 'Set opening balance' : 'Reconcile';
+        $id('tr-r-actual-label').textContent = isOpening ? 'Opening balance' : 'Actual balance';
+        $id('tr-recon-intro').textContent = isOpening
+            ? 'Enter the real-world balance and the date it is accurate as of. Tracking starts there: entries dated before it are not counted.'
+            : 'Enter what the account really held on a date to compare it with the book. A difference needs an explanation.';
+        rSave.textContent = isOpening ? 'Set opening balance' : 'Save reconciliation';
+        $id('tr-recon-compare').hidden = isOpening;
+        if (fpRecon) { fpRecon.set('minDate', !isOpening && cfg.openingDate ? cfg.openingDate.slice(0, 10) : null); }
+        setDate(fpRecon, rDate, todayIso());   // with flatpickr this also loads the book balance
+        if (!fpRecon) { loadBookBalance(); }
+        reconErrs.clear();
+        reconModal.open(opener);
     }
-    function closeModal() {
-        overlay.classList.remove('rp-open');
-        overlay.setAttribute('aria-hidden', 'true');
-    }
-
-    /* ---- submit ---- */
-    function submit(ev) {
+    rActual.addEventListener('input', function () { updateCompare(); });
+    if (!fpRecon) { rDate.addEventListener('change', loadBookBalance); }
+    rForm.addEventListener('submit', function (ev) {
         ev.preventDefault();
-        clearErrors();
-        var asOf   = dateInput.value || (fpRecon && fpRecon.input ? fpRecon.input.value : '');
-        var actual = actualInp.value;
-        var expl   = explInput.value.trim();
-
-        var ok = true;
-        if (!/^\d{4}-\d{2}-\d{2}$/.test(asOf)) { markError('as_of_date'); ok = false; }
-        if (actual === '' || isNaN(parseFloat(actual))) { markError('actual_balance'); ok = false; }
-        // Mirror the lib: explanation required on a mismatch (non-opening only).
-        if (ok && !isOpening) {
-            var variance = Math.round((parseFloat(actual) - computedAsOf) * 100) / 100;
-            if (Math.abs(variance) >= 0.01 && expl === '') {
-                explField.style.display = '';
-                markError('explanation'); ok = false;
-            }
+        if (rSave.disabled || !reconErrs.validate()) { return; }
+        if (!isOpening && bookBalance === null) {
+            reconErrs.mark('_form', 'The book balance isn\u2019t loaded yet. Trying again; save once it appears.');
+            loadBookBalance();
+            return;
         }
-        if (!ok) { return; }
+        var opening = isOpening;
+        rSave.disabled = true;
+        postForm('addreconciliation', { as_of_date: rDate.value, actual_balance: rActual.value, explanation: opening ? '' : rExpl.value.trim() },
+            'The reconciliation could not be saved.').then(function () {
+            reconModal.close();
+            toast(opening ? 'Opening balance set.' : 'Reconciliation saved.');
+            return refreshAll();
+        }).catch(function (e) { reconErrs.mark('_form', e.message); })
+            .then(function () { rSave.disabled = false; });
+    });
 
-        saveBtn.disabled = true;
-        var fd = new URLSearchParams();
-        fd.append('as_of_date', asOf);
-        fd.append('actual_balance', actual);
-        fd.append('explanation', isOpening ? '' : expl);
-        fetch(cfg.ajax + 'addreconciliation', {
-            method: 'POST', credentials: 'same-origin',
-            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-            body: fd.toString()
-        }).then(function (r) { return r.json(); }).then(function (j) {
-            saveBtn.disabled = false;
-            if (j.status !== 0) {
-                markError('_form', j.error || 'Could not save this reconciliation.');
-                return;
-            }
-            var wasOpening = j.detail && j.detail.IsOpening;
-            closeModal();
-            if (wasOpening) {
-                // Opening just set: drop the first-run banner and flip the flag.
-                cfg.hasOpening = true;
-                var fr = document.getElementById('tr-firstrun');
-                if (fr && fr.parentNode) { fr.parentNode.removeChild(fr); }
-            }
-            // The opening anchor changes running balances; refresh ledger + summary + charts.
-            if (TrApp.refreshAll) { TrApp.refreshAll(); }
-            refreshHistory();
-        }).catch(function () {
-            saveBtn.disabled = false;
-            markError('_form', 'Network error — please try again.');
+    /* ---- reconciliation history + the strip's "Last reconciled" ---- */
+    var reconDT = null, reconError = '';
+    function loadRecons() {
+        return getJson('reconciliations', null, 'Reconciliations could not be loaded.').then(function (d) {
+            reconError = '';
+            cfg.reconciliations = d.Rows || [];
+            var o = cfg.reconciliations.filter(function (r) { return Number(r.IsOpening) === 1; })[0];
+            cfg.hasOpening = !!o;
+            cfg.openingDate = o ? String(o.AsOfDate).slice(0, 10) : '';
+            renderRecons();
+        }).catch(function (e) { reconError = e.message; renderRecons(); });
+    }
+    function varianceHtml(r) {
+        var v = Number(r.Variance) || 0;
+        if (Math.abs(v) < 0.005) { return money(0); }
+        return '<span class="' + (v > 0 ? 'rp-tone-pos' : 'rp-tone-neg') + '">' + money(v, { plus: true }) + '</span>';
+    }
+    function renderRecons() {
+        var rows = cfg.reconciliations;
+        $id('tr-firstrun').hidden = cfg.hasOpening;
+        // Rows are newest first; the opening balance is a starting point, not a reconciliation.
+        var last = (rows || []).filter(function (r) { return Number(r.IsOpening) !== 1; })[0];
+        $id('tr-last-recon').textContent = !rows ? '\u2014' : (last ? fmtDate(last.AsOfDate) : 'Not yet');
+        // DataTables needs a visible table to size itself, so build it only on the Summary tab.
+        if (!tabs || tabs.current() !== 'tr-panel-summary') { return; }
+        if (reconError || !rows) {
+            showState('tr-recon-state', 'tr-recon-wrap', reconError || 'Loading reconciliations\u2026',
+                reconError ? { error: true, action: { label: 'Try again', onClick: loadRecons } } : null);
+            return;
+        }
+        if (!rows.length) { showState('tr-recon-state', 'tr-recon-wrap', 'No reconciliations recorded yet.'); return; }
+        if (!window.jQuery || !jQuery.fn.DataTable) {
+            showState('tr-recon-state', 'tr-recon-wrap', 'The table could not load. Reload the page to try again.', { error: true });
+            return;
+        }
+        showState('tr-recon-state', 'tr-recon-wrap', null);
+        if (!reconDT) {
+            var num = function (key) { return function (d, type, r) { return type === 'display' ? money(r[key]) : Number(r[key]) || 0; }; };
+            reconDT = jQuery('#tr-recon-table').DataTable(Object.assign({}, DT_BASE, {
+                order: [[0, 'desc']],
+                language: Object.assign({ info: '_START_ to _END_ of _TOTAL_ reconciliations', infoEmpty: '' }, DT_LANG),
+                columns: [
+                    { data: null, className: 'rp-td-primary', render: function (d, type, r) {
+                        return type === 'display' ? esc(fmtDate(r.AsOfDate)) + (Number(r.IsOpening) === 1 ? '<span class="rp-badge tr-badge-opening">Opening</span>' : '') : r._seq;
+                    } },
+                    { data: null, className: 'rp-num', render: num('ActualBalance') },
+                    { data: null, className: 'rp-num', render: num('ComputedBalance') },
+                    { data: null, className: 'rp-num', render: function (d, type, r) { return type === 'display' ? varianceHtml(r) : Number(r.Variance) || 0; } },
+                    { data: null, render: byText(function (r) { return r.Explanation || ''; }, function (r) { return esc(r.Explanation || ''); }) },
+                    { data: null, render: function (d, type, r) { return type === 'display' ? esc(RpFmt.datetime(r.CreatedAt)) : String(r.CreatedAt || ''); } }
+                ],
+                createdRow: function (tr) { labelCells(tr, ['As of', 'Actual', 'Book', 'Difference', 'Explanation', 'Recorded'], true); }
+            }));
+        }
+        rows.forEach(function (r, i) { r._seq = rows.length - i; });
+        reconDT.clear().rows.add(rows).draw(false);
+    }
+
+    /* =====================================================
+       Summary tab
+       ===================================================== */
+    var summaryStale = true, summaryToken = 0, seriesPoints = null, balanceChart = null;
+
+    function periodText() {
+        if (state.from && state.to) { return fmtDate(state.from) + ' to ' + fmtDate(state.to); }
+        if (state.from) { return 'From ' + fmtDate(state.from); }
+        if (state.to) { return 'Through ' + fmtDate(state.to); }
+        return 'All dates' + (cfg.openingDate ? ' since the opening balance on ' + fmtDate(cfg.openingDate) : '');
+    }
+    function catTable(title, list, total, tone) {
+        if (!list.length) { return '<table class="tr-cat-table"><caption>' + title + '</caption><tbody><tr><td class="rp-wr-muted">Nothing in this period.</td></tr></tbody></table>'; }
+        return '<table class="tr-cat-table"><caption>' + title + '</caption>' +
+            '<thead><tr><th scope="col">Category</th><th scope="col" class="rp-num">Entries</th><th scope="col" class="rp-num">Share</th><th scope="col" class="rp-num">Total</th></tr></thead><tbody>' +
+            list.map(function (c) {
+                var pct = total > 0 ? c.Total / total * 100 : 0;
+                return '<tr><th scope="row">' + esc(c.Label) + '<span class="tr-share tr-share-' + tone + '" aria-hidden="true"><span style="width:' + pct.toFixed(1) + '%"></span></span></th>' +
+                    '<td class="rp-num">' + Number(c.Count) + '</td><td class="rp-num">' + (pct > 0 && pct < 1 ? '&lt;1' : Math.round(pct)) + '%</td><td class="rp-num">' + money(c.Total) + '</td></tr>';
+            }).join('') +
+            '</tbody><tfoot><tr><th scope="row" colspan="3">Total</th><td class="rp-num">' + money(total) + '</td></tr></tfoot></table>';
+    }
+    function loadSummary() {
+        var token = ++summaryToken;
+        var other = state.category || state.direction || state.q;
+        $id('tr-sum-period').textContent = 'Categories cover: ' + periodText() + '.' + (other ? ' The ledger\u2019s search, category, and direction filters don\u2019t apply here.' : '');
+        return Promise.all([
+            getJson('summary', { from: state.from, to: state.to }, 'The summary could not be loaded.'),
+            getJson('series', null, 'The summary could not be loaded.')
+        ]).then(function (res) {
+            if (token !== summaryToken) { return; }
+            summaryStale = false;
+            showState('tr-sum-state', 'tr-sum-content', null);
+            var s = res[0];
+            $id('tr-cat-cols').innerHTML = catTable('In', s.InByCategory || [], s.TotalIn, 'in') + catTable('Out', s.OutByCategory || [], s.TotalOut, 'out');
+            seriesPoints = fillMonths(res[1].Points || []);
+            renderChart();
+        }).catch(function (e) {
+            if (token !== summaryToken) { return; }
+            showState('tr-sum-state', 'tr-sum-content', e.message, { error: true, action: { label: 'Try again', onClick: loadSummary } });
         });
     }
 
-    /* ---- wiring ---- */
-    actualInp.addEventListener('input', updateCompare);
-    explInput.addEventListener('input', function () {
-        if (explInput.value.trim() !== '') {
-            var wrap = explInput.closest('.rp-field');
-            if (wrap) { wrap.classList.remove('rp-has-err'); }
-        }
-    });
-    form.addEventListener('submit', submit);
-
-    Array.prototype.forEach.call(overlay.querySelectorAll('[data-tr-rclose]'), function (b) {
-        b.addEventListener('click', closeModal);
-    });
-    overlay.addEventListener('click', function (e) { if (e.target === overlay) { closeModal(); } });
-    document.addEventListener('keydown', function (e) {
-        if (e.key === 'Escape' && overlay.classList.contains('rp-open')) { closeModal(); }
-    });
-
-    var reconcileBtn = document.getElementById('tr-reconcile');
-    if (reconcileBtn) {
-        reconcileBtn.addEventListener('click', function () {
-            // If there is no opening yet, route "Reconcile" into the opening flow too.
-            openModal(!cfg.hasOpening);
+    /* The series only has months with entries; carry the balance across the quiet ones. */
+    function fillMonths(points) {
+        var out = [];
+        points.forEach(function (p) {
+            var m = String(p.Month).split('-').map(Number), n = m[0] * 12 + m[1] - 1;
+            var prev = out[out.length - 1];
+            for (var i = prev ? prev.n + 1 : n; i < n; i++) { out.push({ n: i, balance: prev.balance }); }
+            out.push({ n: n, balance: Number(p.Balance) || 0 });
         });
+        return out;
     }
-    var openingBtn = document.getElementById('tr-set-opening');
-    if (openingBtn) {
-        openingBtn.addEventListener('click', function () { openModal(true); });
+    function monthLabel(n) {
+        return ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][n % 12] + ' ' + Math.floor(n / 12);
     }
-
-    /* When the ledger/summary refresh (e.g. after an entry edit) the history is
-       unaffected, but keep it consistent if another section requests a full refresh. */
-    app.addEventListener('tr:reconchanged', refreshHistory);
-
-    /* ---- init ---- */
-    renderHistory(cfg.reconciliations || []);
-})();
-</script>
-
-<script>
-/* =====================================================
-   Treasury — charts
-   • Balance Over Time: full-width column (bar) chart from cfg.series (Month → Balance).
-   • Two donuts from cfg.byCategory (key → total), split by group: Income
-     (green palette) and Expenses (red/orange palette), labelled via cfg.categories.
-   All re-render after any CRUD by listening for the 'tr:datachanged'
-   event (dispatched by TrApp.refreshAll) — on which they
-   refetch the `series` + `summary` endpoints so the charts stay in
-   sync with the ledger. Dark-mode-aware via the _isDark pattern.
-   ===================================================== */
-(function () {
-    'use strict';
-
-    var app = document.getElementById('tr-app');
-    if (!app) { return; }
-    if (typeof Highcharts === 'undefined') { return; } // CDN unavailable → skip silently
-    var cfg = window.TrConfig || {};
-
-    var balanceChart = null;
-    var catCharts    = { income: null, expense: null };
-    // Distinct slices within each donut (greens for income, reds/oranges for expense).
-    var CAT_PALETTE = {
-        income:  ['#2f855a', '#38a169', '#48bb78', '#68d391', '#276749', '#9ae6b4'],
-        expense: ['#c53030', '#e53e3e', '#dd6b20', '#ed8936', '#9b2c2c', '#f6ad55']
-    };
-
-    function isDark() {
-        return document.documentElement.getAttribute('data-theme') === 'dark';
-    }
-    function tooltipOpts() {
-        var dark = isDark();
-        return {
-            backgroundColor: dark ? '#1e293b' : undefined,
-            borderColor:     dark ? '#334155' : undefined,
-            style:           { color: dark ? '#e2e8f0' : '#333333' }
-        };
-    }
-    function axisColors() {
-        var dark = isDark();
-        return {
-            label: dark ? '#94a3b8' : '#666666',
-            line:  dark ? '#334155' : '#e5e7eb',
-            grid:  dark ? '#293548' : '#f0f0f0'
-        };
-    }
-    function money(n) {
-        return '$' + (Number(n) || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-    }
-
-    /* Pretty month label: 'YYYY-MM' → 'Mon YYYY'. */
-    var MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-    function monthLabel(ym) {
-        var m = /^(\d{4})-(\d{2})$/.exec(ym || '');
-        if (!m) { return ym || ''; }
-        return MONTHS[(parseInt(m[2], 10) - 1) % 12] + ' ' + m[1];
-    }
-
-    function renderBalanceChart(points) {
-        points = points || [];
-        var categories = points.map(function (p) { return monthLabel(p.Month); });
-        var data       = points.map(function (p) { return Number(p.Balance) || 0; });
-        var dark = isDark();
-        var ax   = axisColors();
-        var hostEl = document.getElementById('tr-chart-balance');
-        if (!hostEl) { return; }
-
-        if (!points.length) {
-            if (balanceChart) { balanceChart.destroy(); balanceChart = null; }
-            hostEl.innerHTML = '<div style="height:100%;display:flex;align-items:center;justify-content:center;color:var(--ork-text-muted);font-size:0.85rem;">No balance history yet.</div>';
+    function renderChart() {
+        var host = $id('tr-chart-balance');
+        // Always destroy + rebuild: the global Highcharts (3.0.7, bundled in orkui.js) has no
+        // Chart/Axis/Series.update(), and a rebuild picks up theme colours too.
+        if (balanceChart) { balanceChart.destroy(); balanceChart = null; }
+        host.innerHTML = '';
+        var pts = seriesPoints || [];
+        if (!pts.length || typeof Highcharts === 'undefined') {
+            host.removeAttribute('role'); host.removeAttribute('aria-label');
+            host.style.height = 'auto';
+            host.innerHTML = '<p class="rp-wr-muted" style="margin:0">' + (pts.length ? 'The chart could not load.' : 'No balance history yet.') + '</p>';
             return;
         }
-
-        if (balanceChart) {
-            balanceChart.update({ tooltip: tooltipOpts() }, false);
-            balanceChart.xAxis[0].update({ categories: categories }, false);
-            balanceChart.series[0].setData(data, false);
-            balanceChart.redraw();
-            return;
-        }
-
+        host.style.height = '200px';
+        var first = pts[0], last = pts[pts.length - 1];
+        host.setAttribute('role', 'img');
+        host.setAttribute('aria-label', 'Balance by month: ' + money(first.balance) + ' at the end of ' + monthLabel(first.n) + ', ' + money(last.balance) + ' at the end of ' + monthLabel(last.n) + '.');
+        var dark = document.documentElement.getAttribute('data-theme') === 'dark';
+        var label = { color: dark ? '#a0aec0' : '#5a6578', fontSize: '11px' }, line = dark ? '#4a5568' : '#e5e7eb';
         balanceChart = new Highcharts.Chart({
-            chart: { renderTo: 'tr-chart-balance', type: 'column', backgroundColor: 'transparent', style: { fontFamily: 'inherit' } },
+            chart: { renderTo: host.id, type: 'column', backgroundColor: 'transparent', style: { fontFamily: 'inherit' } },
             title: { text: null },
             xAxis: {
-                categories: categories,
-                lineColor: ax.line, tickColor: ax.line,
-                labels: { style: { color: ax.label, fontSize: '11px' } }
+                categories: pts.map(function (p) { return monthLabel(p.n); }),
+                tickInterval: Math.max(1, Math.ceil(pts.length / Math.max(2, Math.floor(host.clientWidth / 80)))),
+                lineColor: line, tickColor: line, labels: { style: label }
             },
-            yAxis: {
-                title: { text: null }, gridLineColor: ax.grid,
-                labels: { style: { color: ax.label, fontSize: '11px' }, formatter: function () { return money(this.value); } }
-            },
-            plotOptions: { column: { borderRadius: 2, borderWidth: 0, maxPointWidth: 48, pointPadding: 0.05, groupPadding: 0.08 } },
-            series: [{ name: 'Balance', data: data, color: '#4338ca' }],
-            legend: { enabled: false },
-            credits: { enabled: false },
-            tooltip: Object.assign({
-                headerFormat: '<b>{point.key}</b><br/>',
-                pointFormatter: function () { return 'Balance: <b>' + money(this.y) + '</b>'; }
-            }, tooltipOpts())
+            yAxis: { title: { text: null }, gridLineColor: line, labels: { style: label, formatter: function () { return money(this.value).replace(/\.00$/, ''); } } },
+            plotOptions: { column: { borderRadius: 2, borderWidth: 0, pointPadding: 0.05, groupPadding: 0.08, animation: false } },
+            series: [{ name: 'Balance', data: pts.map(function (p) { return p.balance; }), color: dark ? '#818cf8' : '#4338ca' }],
+            legend: { enabled: false }, credits: { enabled: false }, exporting: { enabled: false },
+            tooltip: {
+                backgroundColor: dark ? '#1e293b' : '#ffffff', borderColor: line,
+                style: { color: dark ? '#e2e8f0' : '#333333' },
+                formatter: function () { return '<b>' + this.x + '</b><br/>Balance: <b>' + money(this.y) + '</b>'; }
+            }
         });
     }
+    new MutationObserver(function () {
+        if ($id('tr-panel-summary').hidden) { summaryStale = true; }   // no width to draw into; redraw on show
+        else if (seriesPoints) { renderChart(); }
+    })
+        .observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
 
-    /* Render one donut for a single group ('income' or 'expense') from byCategory. */
-    function renderCatChart(group, hostId, byCategory) {
-        byCategory = byCategory || {};
-        var labels = cfg.categories || {};
-        var groupKeys = (cfg.categoryGroups && cfg.categoryGroups[group]) || {};
-        var palette = CAT_PALETTE[group] || ['#4338ca'];
-        var data = [];
-        Object.keys(byCategory).forEach(function (key) {
-            if (!Object.prototype.hasOwnProperty.call(groupKeys, key)) { return; }
-            var val = Math.abs(Number(byCategory[key]) || 0);
-            if (val <= 0) { return; }
-            data.push({ name: labels[key] || key, y: val, color: palette[data.length % palette.length] });
-        });
-        var hostEl = document.getElementById(hostId);
-        if (!hostEl) { return; }
-
-        if (!data.length) {
-            if (catCharts[group]) { catCharts[group].destroy(); catCharts[group] = null; }
-            hostEl.innerHTML = '<div style="height:100%;display:flex;align-items:center;justify-content:center;color:var(--ork-text-muted);font-size:0.85rem;">No ' + group + ' yet.</div>';
-            return;
-        }
-
-        var dark = isDark();
-        if (catCharts[group]) {
-            catCharts[group].update({ tooltip: tooltipOpts() }, false);
-            catCharts[group].series[0].update({ dataLabels: { style: { color: dark ? '#e2e8f0' : '#333333' } } }, false);
-            catCharts[group].series[0].setData(data, false);
-            catCharts[group].redraw();
-            return;
-        }
-
-        catCharts[group] = new Highcharts.Chart({
-            chart: { renderTo: hostId, type: 'pie', backgroundColor: 'transparent', style: { fontFamily: 'inherit' } },
-            title: { text: null },
-            series: [{
-                name: group === 'income' ? 'Income' : 'Expenses', data: data, innerSize: '55%',
-                dataLabels: {
-                    enabled: true,
-                    formatter: function () { return this.point.name + ': ' + money(this.y); },
-                    style: { color: dark ? '#e2e8f0' : '#333333', fontSize: '11px', textOutline: 'none' }
-                }
-            }],
-            legend: { enabled: false },
-            credits: { enabled: false },
-            tooltip: Object.assign({
-                headerFormat: '',
-                pointFormatter: function () { return '<b>' + this.name + '</b>: ' + money(this.y); }
-            }, tooltipOpts())
-        });
-    }
-
-    function renderAll() {
-        renderBalanceChart(cfg.series || []);
-        renderCatChart('income', 'tr-chart-income', cfg.byCategory || {});
-        renderCatChart('expense', 'tr-chart-expense', cfg.byCategory || {});
-    }
-
-    /* Refetch the data the charts depend on, then re-render. Called after any
-       CRUD (entry add/edit/delete, reconciliation) via 'tr:datachanged'. */
-    function refetchAndRender() {
-        var seriesP = fetch(cfg.ajax + 'series', { credentials: 'same-origin' })
-            .then(function (r) { return r.json(); })
-            .then(function (j) {
-                if (j.status === 0 && j.detail && j.detail.Points) { cfg.series = j.detail.Points; }
-            }).catch(function () {});
-        // refreshSummary() already updates cfg.byCategory on a datachanged cycle,
-        // but fetch it here too so the chart is correct even if charts load independently.
-        var sumP = fetch(cfg.ajax + 'summary', { credentials: 'same-origin' })
-            .then(function (r) { return r.json(); })
-            .then(function (j) {
-                if (j.status === 0 && j.detail) { cfg.byCategory = j.detail.ByCategory || {}; }
-            }).catch(function () {});
-        Promise.all([seriesP, sumP]).then(renderAll);
-    }
-
-    /* Re-theme charts when dark mode is toggled (re-render picks up colours). */
-    var themeObserver = new MutationObserver(function (muts) {
-        for (var i = 0; i < muts.length; i++) {
-            if (muts[i].attributeName === 'data-theme') { renderAll(); break; }
+    /* =====================================================
+       Statement
+       ===================================================== */
+    var sForm = $id('tr-stmt-form'), sFrom = $id('tr-s-from'), sTo = $id('tr-s-to'), sBtn = $id('tr-s-open');
+    var fpSFrom = datePicker(sFrom), fpSTo = datePicker(sTo);
+    var stmtModal = RpModal.attach('tr-stmt-overlay', { initialFocus: '#tr-s-open', backdrop: false });
+    var stmtErrs = formErrors(sForm, {
+        from: function () { return DATE_RE.test(sFrom.value) ? '' : 'Choose a start date.'; },
+        to: function () {
+            if (!DATE_RE.test(sTo.value)) { return 'Choose an end date.'; }
+            return DATE_RE.test(sFrom.value) && sTo.value < sFrom.value ? 'The end date is before the start date.' : '';
         }
     });
-    themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+    sForm.addEventListener('change', function () { stmtErrs.recheck('to'); });   // the end date's check depends on the start
 
-    /* ---- wiring ---- */
-    app.addEventListener('tr:datachanged', refetchAndRender);
+    function openStatementDialog(opener) {
+        // Defaults: the ledger's dates if set, else the last six months (one term).
+        var d = new Date(); d.setMonth(d.getMonth() - 6);
+        var from = state.from || isoOf(d), open = (cfg.openingDate || '').slice(0, 10);
+        setDate(fpSFrom, sFrom, open && from < open ? open : from);
+        setDate(fpSTo, sTo, state.to || todayIso());
+        stmtErrs.clear();
+        stmtModal.open(opener);
+    }
+    sForm.addEventListener('submit', function (ev) {
+        ev.preventDefault();
+        if (sBtn.disabled || !stmtErrs.validate()) { return; }
+        // Opened inside the click, or the pop-up blocker stops it.
+        var w = window.open('', '_blank');
+        if (!w) { stmtErrs.mark('_form', 'Your browser blocked the statement window. Allow pop-ups for this site and try again.'); return; }
+        w.document.write('<!DOCTYPE html><title>Treasury statement</title><p>Loading\u2026</p>');
+        w.document.close();
+        sBtn.disabled = true;
+        getJson('statement', { from: sFrom.value, to: sTo.value }, 'The statement could not be loaded.').then(function (d) {
+            stmtModal.close();
+            if (w.closed) { return; }
+            w.document.open();
+            w.document.write(statementHtml(d));
+            w.document.close();
+            w.document.getElementById('print').addEventListener('click', function () { w.print(); });
+        }).catch(function (e) {
+            w.close();
+            stmtErrs.mark('_form', e.message);
+        }).then(function () { sBtn.disabled = false; });
+    });
 
-    /* ---- init ---- */
-    renderAll();
+    function statementHtml(d) {
+        var org = cfg.orgName || cfg.ownerLabel || '';
+        var title = (org ? org + ' ' : '') + 'Treasury Statement';
+        function table(head, rows, empty, foot) {
+            if (!rows.length) { return '<p>' + empty + '</p>'; }
+            return '<table><thead><tr>' + head.map(function (h) { return '<th' + (h[1] ? ' class="n"' : '') + '>' + h[0] + '</th>'; }).join('') + '</tr></thead><tbody>' +
+                rows.map(function (r) { return '<tr>' + r.map(function (c, i) { return '<td' + (head[i][1] ? ' class="n"' : '') + '>' + c + '</td>'; }).join('') + '</tr>'; }).join('') +
+                (foot || '') + '</tbody></table>';
+        }
+        function cats(list, total, empty) {
+            return table([['Category'], ['Entries', 1], ['Total', 1]],
+                list.map(function (c) { return [esc(c.Label), Number(c.Count), money(c.Total)]; }), empty,
+                '<tr class="t"><td colspan="2">Total</td><td class="n">' + money(total) + '</td></tr>');
+        }
+        var recons = d.Reconciliations.map(function (r) {
+            var opening = Number(r.IsOpening) === 1;
+            return [esc(fmtDate(r.AsOfDate)), money(r.ActualBalance), money(r.ComputedBalance), opening ? money(0) : money(r.Variance, { plus: true }),
+                opening ? 'Opening balance' : esc(r.Explanation), esc(r.RecordedBy)];
+        });
+        var voided = d.Voided.map(function (v) {
+            return [esc(fmtDate(v.Date)) + (v.Date < d.From ? '<br><small>Before this period</small>' : ''),
+                esc(v.Category) + (v.Description ? '<br><small>' + esc(v.Description) + '</small>' : ''), esc(v.Counterparty),
+                v.Direction === 'credit' ? money(v.Amount) : '', v.Direction === 'debit' ? money(v.Amount) : '',
+                esc(fmtDate(v.VoidedAt)) + (v.VoidedBy ? '<br><small>by ' + esc(v.VoidedBy) + '</small>' : '')];
+        });
+        function sign(role) { return '<div class="sig"><div class="ln"></div><div>' + role + '</div></div><div class="sig d"><div class="ln"></div><div>Date</div></div>'; }
+        return '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>' + esc(title) + '</title><style>' +
+            ':root{color-scheme:light}body{font:14px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#111;background:#fff;max-width:800px;margin:24px auto;padding:0 16px}' +
+            'h1{font-size:22px;margin:0 0 2px}h2{font-size:15px;margin:22px 0 6px;break-after:avoid}p{margin:0 0 6px}.top{display:flex;justify-content:space-between;align-items:flex-start;gap:16px}' +
+            'button{font:inherit;min-height:44px;padding:6px 18px;cursor:pointer}table{width:100%;border-collapse:collapse}' +
+            'th,td{border-bottom:1px solid #bbb;padding:5px 8px;text-align:left;vertical-align:top;overflow-wrap:anywhere}th{border-bottom:2px solid #111;font-size:12px}' +
+            '.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}.t td{font-weight:700}tr{break-inside:avoid}small{color:#444}' +
+            '.sigs{display:grid;grid-template-columns:3fr 1fr;gap:44px 24px;margin-top:60px;break-inside:avoid}.ln{border-bottom:1px solid #111;margin-bottom:4px}' +
+            '@media print{.np{display:none}body{margin:0;max-width:none;padding:0}}</style></head><body>' +
+            '<div class="top"><div><h1>' + esc(title) + '</h1><p>' + esc(fmtDate(d.From)) + ' to ' + esc(fmtDate(d.To)) + '</p>' +
+            '<p><small>Prepared ' + esc(fmtDate(todayIso())) + ' from ' + Number(d.EntryCount) + (Number(d.EntryCount) === 1 ? ' entry' : ' entries') +
+            (d.From !== sFrom.value ? '. The period starts at the opening balance; nothing earlier is tracked' : '') + '.</small></p></div>' +
+            '<button type="button" class="np" id="print">Print</button></div>' +
+            '<h2>Balance</h2><table><tbody><tr><td>Opening balance</td><td class="n">' + money(d.OpeningBalance) + '</td></tr>' +
+            '<tr><td>Money in</td><td class="n">' + money(d.TotalIn, { plus: true }) + '</td></tr>' +
+            '<tr><td>Money out</td><td class="n">' + money(-d.TotalOut) + '</td></tr>' +
+            '<tr class="t"><td>Closing balance</td><td class="n">' + money(d.ClosingBalance) + '</td></tr></tbody></table>' +
+            '<h2>Money in by category</h2>' + cats(d.InByCategory, d.TotalIn, 'No money in during this period.') +
+            '<h2>Money out by category</h2>' + cats(d.OutByCategory, d.TotalOut, 'No money out during this period.') +
+            '<h2>Reconciliations</h2>' + table([['As of'], ['Actual', 1], ['Book', 1], ['Difference', 1], ['Explanation'], ['Recorded by']], recons, 'No reconciliations during this period.') +
+            '<h2>Voided entries</h2>' + (voided.length ? '<p><small>Not included in the totals above.</small></p>' : '') +
+            table([['Date'], ['Entry'], ['Counterparty'], ['In', 1], ['Out', 1], ['Voided']], voided, 'No voided entries.') +
+            '<div class="sigs">' + sign('Prepared by') + sign('Reviewed by') + '</div></body></html>';
+    }
+
+    /* =====================================================
+       Page actions + start-up
+       ===================================================== */
+    function moreItems() {
+        return [
+            { label: 'Reconcile', icon: 'fa-balance-scale', onClick: function (t) { openRecon(!cfg.hasOpening, t); } },
+            { label: 'Print a statement', icon: 'fa-print', onClick: openStatementDialog },
+            { label: 'Export CSV', icon: 'fa-download', tip: 'Exports the entries your filters show', onClick: function () {
+                window.location.href = cfg.ajax + 'export&' + new URLSearchParams(filterParams()).toString();
+            } },
+            { divider: true },
+            { label: 'Go to Inventory', icon: 'fa-boxes', onClick: function () { window.location.href = cfg.inventoryUrl; } },
+            { label: 'How this works', icon: 'fa-circle-question', onClick: function () {
+                RpDrawer.open({ title: 'How the treasury works', node: $id('tr-help-tpl').content.cloneNode(true) });
+            } }
+        ];
+    }
+    Array.prototype.forEach.call(document.querySelectorAll('[data-tr-add]'), function (b) { b.addEventListener('click', function () { openAdd(b); }); });
+    Array.prototype.forEach.call(document.querySelectorAll('[data-tr-more]'), function (b) { b.addEventListener('click', function () { RpRowMenu.open(b, moreItems()); }); });
+    // With no opening balance yet, reconciling starts by setting one.
+    $id('tr-reconcile').addEventListener('click', function () { openRecon(!cfg.hasOpening, this); });
+    $id('tr-set-opening').addEventListener('click', function () { openRecon(true, this); });
+
+    var tabs = null;
+    tabs = RpTabs.init($id('tr-tabs'), {
+        onShow: function (id) {
+            if (id !== 'tr-panel-summary') { return; }
+            // onShow runs after tabs is assigned: Ledger is always the starting tab.
+            if (summaryStale) { loadSummary(); }
+            renderRecons();
+        }
+    });
+
+    if (cfg.initialLedger && cfg.initialLedger.Rows) { renderLedger(cfg.initialLedger); } else { loadLedger(); }
+    if (cfg.reconciliations) { renderRecons(); } else { loadRecons(); }
+    syncRevision();
+    setInterval(checkRevision, 25000);
+    document.addEventListener('visibilitychange', checkRevision);
+    window.addEventListener('focus', checkRevision);
 })();
 </script>
