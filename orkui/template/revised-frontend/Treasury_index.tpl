@@ -24,6 +24,7 @@ foreach ((array)$categories as $grp => $items) {
 $methods = (array)($methods ?? []);
 
 $ajaxBase = $uir . 'TreasuryAjax/handle/' . $owner_type . '/' . $owner_id . '/';
+$duesAjax = $uir . 'DuesPaymentAjax/handle/' . $owner_type . '/' . $owner_id . '/';
 
 // Header scope chip — links back to the org this ledger belongs to.
 $isPark          = ($owner_type === 'park');
@@ -81,6 +82,13 @@ $js = fn($v) => json_encode($v, JSON_HEX_TAG | JSON_HEX_AMP | JSON_INVALID_UTF8_
 .rp-wr .rp-table-area table.dataTable.rp-record-table tbody tr.tr-voided > td { color: var(--rp-wr-muted); }
 .tr-voided .tr-amt { text-decoration: line-through; color: var(--rp-wr-muted); }
 .tr-desc { overflow-wrap: anywhere; }
+.tr-badge-link { background: var(--ork-bg-tertiary); color: var(--ork-text); border: 1px solid var(--ork-border); margin-left: 6px; }
+.tr-link-note { margin: 0 0 12px; font-size: 0.86rem; color: var(--ork-text-secondary); }
+.tr-dues-hint { margin-top: 6px; font-size: 0.82rem; color: var(--ork-text-secondary); }
+.tr-dues-hint .rp-btn { margin-top: 6px; }
+.rp-modal .rp-seg button:disabled, .rp-modal .rp-select:disabled, .rp-modal .rp-input:disabled, .rp-modal .tr-check input:disabled { opacity: .55; cursor: not-allowed; }
+.tr-void-choice { display: flex; align-items: center; gap: 10px; min-height: 44px; cursor: pointer; }
+.tr-void-choice input { flex: none; margin: 0; }
 .tr-dt-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding-top: 6px; }
 
 /* Summary tab */
@@ -116,18 +124,18 @@ $js = fn($v) => json_encode($v, JSON_HEX_TAG | JSON_HEX_AMP | JSON_INVALID_UTF8_
    carries the shared kn-ac-* rules) is not loaded on this page, so they are defined
    here. Inside the scrolling modal it is position:fixed and placed by
    tnPositionAcFixed() (rp-toolpage.js) so the modal's overflow never clips it. */
-#tr-entry-overlay .kn-ac-results {
+.rp-modal-overlay .kn-ac-results {
     position: fixed; z-index: 10001;
     margin-top: 0; max-height: 220px; overflow-y: auto; display: none;
     background: var(--ork-card-bg); border: 1px solid var(--ork-input-border);
     border-radius: 6px; box-shadow: 0 6px 18px rgba(0,0,0,.28);
 }
-#tr-entry-overlay .kn-ac-results.kn-ac-open { display: block; }
-#tr-entry-overlay .kn-ac-item { padding: 8px 11px; font-size: 0.84rem; cursor: pointer; color: var(--ork-text); border-bottom: 1px solid var(--ork-border); }
-#tr-entry-overlay .kn-ac-item:last-child { border-bottom: none; }
-#tr-entry-overlay .kn-ac-item:hover, #tr-entry-overlay .kn-ac-item.kn-ac-focused { background: var(--rp-wr-selected); }
-#tr-entry-overlay .kn-ac-item.tr-ac-empty { color: var(--rp-wr-muted); cursor: default; }
-#tr-entry-overlay .kn-ac-item .tr-ac-meta { color: var(--rp-wr-muted); font-size: 0.75rem; }
+.rp-modal-overlay .kn-ac-results.kn-ac-open { display: block; }
+.rp-modal-overlay .kn-ac-item { padding: 8px 11px; font-size: 0.84rem; cursor: pointer; color: var(--ork-text); border-bottom: 1px solid var(--ork-border); }
+.rp-modal-overlay .kn-ac-item:last-child { border-bottom: none; }
+.rp-modal-overlay .kn-ac-item:hover, .rp-modal-overlay .kn-ac-item.kn-ac-focused { background: var(--rp-wr-selected); }
+.rp-modal-overlay .kn-ac-item.tr-ac-empty { color: var(--rp-wr-muted); cursor: default; }
+.rp-modal-overlay .kn-ac-item .tr-ac-meta { color: var(--rp-wr-muted); font-size: 0.75rem; }
 
 /* Live compare panel inside the reconcile modal */
 .tr-recon-intro { margin: 0 0 14px; font-size: 0.88rem; color: var(--ork-text-secondary); }
@@ -194,7 +202,7 @@ $js = fn($v) => json_encode($v, JSON_HEX_TAG | JSON_HEX_AMP | JSON_INVALID_UTF8_
     .tr-toggle, .tr-check, .tr-toast button,
     .rp-modal .rp-seg button, .rp-modal :is(.rp-input, .rp-select),
     .tr-root .rp-filter-panel .rp-form-input,
-    #tr-entry-overlay .kn-ac-item { min-height: var(--rp-wr-touch); box-sizing: border-box; }
+    .rp-modal-overlay .kn-ac-item { min-height: var(--rp-wr-touch); box-sizing: border-box; }
     .rp-modal :is(.rp-input, .rp-select, .rp-textarea), .tr-root :is(.rp-input, .rp-form-input) { font-size: 16px; }  /* no iOS focus zoom */
     .tr-root .dataTables_wrapper .dataTables_paginate .paginate_button { min-width: var(--rp-wr-touch); min-height: var(--rp-wr-touch); line-height: calc(var(--rp-wr-touch) - 10px); box-sizing: border-box; }
     .tr-root .dataTables_wrapper .dataTables_length select { min-height: var(--rp-wr-touch); }
@@ -262,6 +270,7 @@ $js = fn($v) => json_encode($v, JSON_HEX_TAG | JSON_HEX_AMP | JSON_INVALID_UTF8_
         <div class="rp-tablist" role="tablist" aria-label="Treasury views">
             <button class="rp-tab" type="button" role="tab" id="tr-tab-ledger" aria-controls="tr-panel-ledger" aria-selected="true">Ledger</button>
             <button class="rp-tab" type="button" role="tab" id="tr-tab-summary" aria-controls="tr-panel-summary" aria-selected="false">Summary</button>
+            <button class="rp-tab" type="button" role="tab" id="tr-tab-dues" aria-controls="tr-panel-dues" aria-selected="false">Dues <span class="rp-tab-count" id="tr-dues-count" hidden></span></button>
         </div>
         <div class="rp-tabs-aside rp-hide-with-sticky">
             <button class="rp-btn" type="button" data-tr-more aria-haspopup="menu" aria-expanded="false">More <i class="fas fa-chevron-down" aria-hidden="true"></i></button>
@@ -385,6 +394,11 @@ $js = fn($v) => json_encode($v, JSON_HEX_TAG | JSON_HEX_AMP | JSON_INVALID_UTF8_
             </div>
         </div>
     </div>
+
+    <!-- ── Dues ───────────────────────────────────────────── -->
+    <div class="rp-tabpanel" id="tr-panel-dues" role="tabpanel" aria-labelledby="tr-tab-dues" hidden>
+        <?php include __DIR__ . '/Treasury_dues.tpl'; ?>
+    </div>
 </div>
 
 <!-- Phones: the primary action and More move here -->
@@ -414,6 +428,12 @@ $js = fn($v) => json_encode($v, JSON_HEX_TAG | JSON_HEX_AMP | JSON_INVALID_UTF8_
             <dd>Exports exactly the entries the search, filters, and Show voided setting leave on screen, across all pages.</dd>
             <dt>Statement</dt>
             <dd>A printable term-end report: opening and closing balance, totals by category, reconciliations, and voided entries.</dd>
+            <dt>Record dues</dt>
+            <dd>Records players&rsquo; dues and the money together, so the dues and the ledger agree. Find it under More, or on the Dues tab. It needs an opening balance.</dd>
+            <dt>Needs attention</dt>
+            <dd>On the Dues tab: dues with no money recorded, and entries and dues that no longer match, each with a fix beside it.</dd>
+            <dt>Dues sent to kingdom</dt>
+            <dd>The category for a park&rsquo;s payment of the kingdom&rsquo;s share. It waits until the kingdom confirms what it received.</dd>
         </dl>
     </div>
 </template>
@@ -428,6 +448,7 @@ $js = fn($v) => json_encode($v, JSON_HEX_TAG | JSON_HEX_AMP | JSON_INVALID_UTF8_
         <form id="tr-entry-form" autocomplete="off" novalidate>
             <div class="rp-modal-body">
                 <p class="tr-saved" id="tr-e-saved" role="status"></p>
+                <p class="tr-link-note" id="tr-e-linked" hidden></p>
                 <input type="hidden" name="id" id="tr-e-id" value="">
                 <input type="hidden" name="direction" id="tr-e-direction" value="credit">
                 <div class="rp-field">
@@ -454,6 +475,10 @@ $js = fn($v) => json_encode($v, JSON_HEX_TAG | JSON_HEX_AMP | JSON_INVALID_UTF8_
                     <label class="rp-label" for="tr-e-category">Category</label>
                     <select class="rp-select" id="tr-e-category" name="category"></select>
                     <div class="rp-field-err" id="tr-e-err-category" data-err="category"></div>
+                    <div class="tr-dues-hint" id="tr-e-dues-hint" hidden>
+                        Recording a player&rsquo;s dues? Use Record dues so their dues are updated too.<br>
+                        <button class="rp-btn" type="button" id="tr-e-record-dues">Record dues</button>
+                    </div>
                 </div>
                 <div class="rp-field">
                     <span class="rp-label" id="tr-e-method-label">Payment method</span>
@@ -578,6 +603,7 @@ $js = fn($v) => json_encode($v, JSON_HEX_TAG | JSON_HEX_AMP | JSON_INVALID_UTF8_
 <script>
 window.TrConfig = {
     ajax:            <?= $js($ajaxBase) ?>,
+    duesAjax:        <?= $js($duesAjax) ?>,
     uir:             <?= $js(UIR) ?>,
     orgName:         <?= $js($org_name) ?>,
     ownerLabel:      <?= $js($ownerLabel) ?>,
@@ -641,13 +667,15 @@ window.TrConfig = {
         var q = new URLSearchParams(params || {}).toString();
         return request(cfg.ajax + action + (q ? '&' + q : ''), null, fallback);
     }
-    function postForm(action, data, fallback) {
-        return request(cfg.ajax + action, {
+    function postTo(url, data, fallback) {
+        return request(url, {
             method: 'POST',
             headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
             body: new URLSearchParams(data).toString()
         }, fallback);
     }
+    function postForm(action, data, fallback) { return postTo(cfg.ajax + action, data, fallback); }
+    function postDues(action, data, fallback) { return postTo(cfg.duesAjax + action, data, fallback); }
 
     /* ---- toasts (auto-dismiss, paused while hovered or focused) ---- */
     function toast(msg, opts) {
@@ -746,6 +774,77 @@ window.TrConfig = {
         };
     }
 
+    /* ---- player search: a kn-ac-results dropdown under a text input ----
+       o: { url: fn(term), onPick: fn({id, name}), onClear: fn (on every edit), emptyText? }. Returns { close }. */
+    function bindPlayerSearch(input, results, o) {
+        var timer = null;
+        function open() { window.tnPositionAcFixed(input, results); results.classList.add('kn-ac-open'); }
+        function close() { clearTimeout(timer); results.classList.remove('kn-ac-open'); results.innerHTML = ''; }
+        function run() {
+            clearTimeout(timer);
+            if (o.onClear) { o.onClear(); }
+            var term = input.value.trim();
+            if (term.length < 2) { close(); return; }
+            timer = setTimeout(function () {
+                fetch(o.url(term), { credentials: 'same-origin' })
+                    .then(function (r) { return r.json(); })
+                    .then(function (data) {
+                        // Drop a stale response: the input changed (or blurred) while it was in flight.
+                        if (input.value.trim() !== term || document.activeElement !== input) { return; }
+                        if (!Array.isArray(data) || !data.length) {
+                            results.innerHTML = '<div class="kn-ac-item tr-ac-empty">' + esc(o.emptyText || 'No players found') + '</div>';
+                            open();
+                            return;
+                        }
+                        results.innerHTML = data.map(function (p) {
+                            var meta = (p.KAbbr || '') + (p.PAbbr ? ':' + p.PAbbr : '');
+                            return '<div class="kn-ac-item" data-id="' + Number(p.MundaneId) +
+                                '" data-name="' + encodeURIComponent(p.Persona || '') + '">' +
+                                esc(p.Persona || '') + ' <span class="tr-ac-meta">(' + esc(meta) + ')' + (p.Active === 0 ? ', inactive' : '') + '</span></div>';
+                        }).join('');
+                        open();
+                    })
+                    .catch(close);
+            }, 250);
+        }
+        function choose(item) {
+            var picked = { id: item.getAttribute('data-id') || '0', name: decodeURIComponent(item.getAttribute('data-name') || '') };
+            input.value = picked.name;
+            close();
+            o.onPick(picked);
+        }
+        input.addEventListener('input', run);
+        input.addEventListener('blur', close);
+        input.addEventListener('keydown', function (e) {
+            if (!results.classList.contains('kn-ac-open')) { return; }
+            // preventDefault so Escape closes the list, not the whole dialog.
+            if (e.key === 'Escape') { e.preventDefault(); close(); return; }
+            var items = Array.prototype.slice.call(results.querySelectorAll('.kn-ac-item[data-id]'));
+            if (!items.length) { return; }
+            var idx = items.findIndex(function (i) { return i.classList.contains('kn-ac-focused'); });
+            if (e.key === 'Enter') { e.preventDefault(); choose(items[Math.max(idx, 0)]); return; }
+            if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') { return; }
+            e.preventDefault();
+            if (idx >= 0) { items[idx].classList.remove('kn-ac-focused'); }
+            idx = e.key === 'ArrowDown' ? Math.min(idx + 1, items.length - 1) : Math.max(idx - 1, 0);
+            items[idx].classList.add('kn-ac-focused');
+            items[idx].scrollIntoView({ block: 'nearest' });
+        });
+        // Keep focus in the input while picking, so its blur-close doesn't eat the click.
+        results.addEventListener('mousedown', function (e) { e.preventDefault(); });
+        results.addEventListener('click', function (e) {
+            var item = e.target.closest('.kn-ac-item[data-id]');
+            if (item) { choose(item); }
+        });
+        // The fixed dropdown must follow its input when the dialog scrolls or the window changes.
+        function follow(e) {
+            if (e.target !== results && results.classList.contains('kn-ac-open')) { window.tnPositionAcFixed(input, results); }
+        }
+        (input.closest('.rp-modal-overlay') || document).addEventListener('scroll', follow, true);
+        window.addEventListener('resize', follow);
+        return { close: close };
+    }
+
     /* =====================================================
        Ledger
        ===================================================== */
@@ -816,9 +915,14 @@ window.TrConfig = {
             return p[1] ? '<span class="' + p[0] + '">' + p[1] + '</span>' : '';
         }).join('') + '</span>';
     }
+    function linkBadges(r) {
+        return [[r.DuesId, 'Dues'], [r.RefundOf, 'Refund'], [r.Refunded, 'Refunded'], [r.Received, 'Received by kingdom']]
+            .map(function (b) { return b[0] ? '<span class="rp-badge tr-badge-link">' + b[1] + '</span>' : ''; }).join('');
+    }
     function descCell(r) {
         return '<span class="tr-desc">' + (r.Description ? esc(r.Description) : '<span class="rp-wr-muted">No description</span>') + '</span>' +
             (r.Voided ? '<span class="rp-badge tr-badge-void">Voided</span>' : '') +
+            linkBadges(r) +
             foldLine(r) +
             (r.Voided ? '<span class="rp-record-sub">Voided ' + esc(fmtDate(r.VoidedAt)) + '</span>' : '');
     }
@@ -935,12 +1039,16 @@ window.TrConfig = {
         summaryStale = true;
         var jobs = [loadLedger(!toFirstPage), loadRecons()];
         if (tabs && tabs.current() === 'tr-panel-summary') { jobs.push(loadSummary()); }
+        refreshFns.forEach(function (fn) {
+            jobs.push(Promise.resolve().then(fn).catch(function (e) { console.error(e); }));
+        });
         // Re-baseline the poll so our own change doesn't trigger a second refetch.
         return Promise.all(jobs).then(syncRevision);
     }
 
     /* ---- live refresh: poll a cheap revision token; refetch only on a real change ---- */
     var lastRev = null;
+    var refreshFns = [], tabFns = {};   // filled by the dues scripts through TrPage
     function busy() { return !!document.querySelector('.rp-modal-overlay.rp-open') || RpDrawer.isOpen() || RpRowMenu.isOpen(); }
     function syncRevision() {
         return getJson('rev', null, '').then(function (d) { lastRev = d.Rev; }).catch(function () {});
@@ -1030,24 +1138,45 @@ window.TrConfig = {
     });
 
     function voidEntry(r) {
+        var askDues = r.DuesId && !r.DuesRevoked, revoke = askDues;
+        var choice = function (value, label, checked) {
+            return '<label class="tr-void-choice"><input type="radio" name="tr-void-dues" value="' + value + '"' +
+                (checked ? ' checked' : '') + '> <span>' + label + '</span></label>';
+        };
         RpModal.confirm({
             title: 'Void this entry?',
             bodyHtml: '<p style="margin:0 0 10px"><strong>' + esc(entryName(r)) + '</strong>, dated ' + esc(fmtDate(r.Date)) +
                 (r.Description ? '<br>' + esc(r.Description) : '') + '</p>' +
-                '<p style="margin:0">It leaves the balance, but the entry and its history stay on record. You can restore it later.</p>',
+                '<p style="margin:0">It leaves the balance, but the entry and its history stay on record. You can restore it later.</p>' +
+                (askDues ? '<div style="margin-top:8px">' + choice('1', 'Void it and revoke the dues', true) +
+                    choice('0', 'Void it, keep the dues', false) + '</div>' : ''),
             confirmLabel: 'Void entry',
             danger: true,
             onConfirm: function () {
-                postForm('deleteentry', { id: r.Id }, 'The entry could not be voided.').then(function () {
-                    toast('Voided ' + entryName(r) + '.', { action: { label: 'Undo', onClick: function () { restoreEntry(r); } } });
+                // A linked entry goes through the dues endpoint; TreasuryAjax never touches the dues.
+                var job = r.DuesId
+                    ? postDues('voidentry', { id: r.Id, also_revoke: revoke ? '1' : '0' }, 'The entry could not be voided.')
+                    : postForm('deleteentry', { id: r.Id }, 'The entry could not be voided.');
+                job.then(function () {
+                    var after = Object.assign({}, r, { DuesRevoked: r.DuesRevoked || revoke });
+                    toast('Voided ' + entryName(r) + (revoke ? ' and revoked the dues.' : '.'),
+                        { action: { label: 'Undo', onClick: function () { restoreEntry(after); } } });
                     return refreshAll();
                 }).catch(function (e) { toast(e.message, { warn: true }); });
             }
         });
+        // confirm() removes its body before onConfirm runs, so the choice is kept as it changes.
+        Array.prototype.forEach.call(document.querySelectorAll('input[name="tr-void-dues"]'), function (radio) {
+            radio.addEventListener('change', function () { revoke = this.value === '1'; });
+        });
     }
     function restoreEntry(r) {
-        postForm('restoreentry', { id: r.Id }, 'The entry could not be restored.').then(function () {
-            toast('Restored ' + entryName(r) + '.');
+        var job = r.DuesId
+            ? postDues('restoreentry', { id: r.Id }, 'The entry could not be restored.')
+            : postForm('restoreentry', { id: r.Id }, 'The entry could not be restored.');
+        job.then(function (d) {
+            var still = r.DuesId && r.DuesRevoked && !(d && d.DuesRestored);
+            toast('Restored ' + entryName(r) + '.' + (still ? ' The dues are still revoked.' : ''));
             return refreshAll();
         }).catch(function (e) { toast(e.message, { warn: true }); });
     }
@@ -1115,7 +1244,7 @@ window.TrConfig = {
     var fpEntry     = datePicker(dateInput);
 
     // backdrop:false — a stray click outside must not throw away a half-filled form.
-    var entryModal = RpModal.attach(overlay, { initialFocus: '#tr-e-amount', backdrop: false, guardDirty: true, onClose: function () { closePlayerResults(); } });
+    var entryModal = RpModal.attach(overlay, { initialFocus: '#tr-e-amount', backdrop: false, guardDirty: true, onClose: function () { playerSearch.close(); } });
 
     var cpLabel    = $id('tr-e-cp-label');
     var cpText     = $id('tr-e-counterparty');
@@ -1123,7 +1252,6 @@ window.TrConfig = {
     var playerText = $id('tr-e-player-text');
     var playerId   = $id('tr-e-counterparty-player-id');
     var playerRes  = $id('tr-e-player-results');
-    var playerTimer = null;
 
     var entryErrs = formErrors(form, {
         entry_date: function () {
@@ -1159,82 +1287,23 @@ window.TrConfig = {
         if (/[-()\u2212]/.test(raw) && dirHidden.value === 'debit') { amountHint.classList.add('tr-hint-show'); }
     });
 
-    function openPlayerResults() { window.tnPositionAcFixed(playerText, playerRes); playerRes.classList.add('kn-ac-open'); }
-    function closePlayerResults() { clearTimeout(playerTimer); playerRes.classList.remove('kn-ac-open'); playerRes.innerHTML = ''; }
     function setPlayerMode(on) {
         toPlayerCb.checked = !!on;
         cpLabel.textContent = on ? 'Player' : 'Counterparty';
         cpLabel.htmlFor = on ? playerText.id : cpText.id;
         cpText.hidden = !!on;
         playerText.hidden = !on;
-        if (!on) { playerId.value = '0'; closePlayerResults(); }
+        if (!on) { playerId.value = '0'; playerSearch.close(); }
         entryErrs.recheck('counterparty_player_id');
     }
-    function runPlayerSearch() {
-        clearTimeout(playerTimer);
-        playerId.value = '0';   // typing invalidates a prior pick
-        var term = playerText.value.trim();
-        if (term.length < 2) { closePlayerResults(); return; }
-        playerTimer = setTimeout(function () {
-            // UIR already ends in '?Route=', so query params use '&' (a 2nd '?' empties $_GET['q']).
-            var url = cfg.uir + 'KingdomAjax/playersearch/' + (cfg.kingdomId || 0) +
-                '&scope=own&include_inactive=1&q=' + encodeURIComponent(term);
-            fetch(url, { credentials: 'same-origin' })
-                .then(function (r) { return r.json(); })
-                .then(function (data) {
-                    // Drop a stale response: the input changed (or blurred) while it was in flight.
-                    if (playerText.value.trim() !== term || document.activeElement !== playerText) { return; }
-                    if (!Array.isArray(data) || !data.length) {
-                        playerRes.innerHTML = '<div class="kn-ac-item tr-ac-empty">No players found</div>';
-                        openPlayerResults();
-                        return;
-                    }
-                    playerRes.innerHTML = data.map(function (p) {
-                        var meta = (p.KAbbr || '') + (p.PAbbr ? ':' + p.PAbbr : '');
-                        return '<div class="kn-ac-item" data-id="' + Number(p.MundaneId) +
-                            '" data-name="' + encodeURIComponent(p.Persona || '') + '">' +
-                            esc(p.Persona || '') + ' <span class="tr-ac-meta">(' + esc(meta) + ')' + (p.Active === 0 ? ', inactive' : '') + '</span></div>';
-                    }).join('');
-                    openPlayerResults();
-                })
-                .catch(closePlayerResults);
-        }, 250);
-    }
-    function choosePlayer(item) {
-        playerText.value = decodeURIComponent(item.getAttribute('data-name') || '');
-        playerId.value = item.getAttribute('data-id') || '0';
-        closePlayerResults();
-        entryErrs.recheck('counterparty_player_id');
-    }
-    playerText.addEventListener('input', runPlayerSearch);
-    playerText.addEventListener('blur', closePlayerResults);
-    playerText.addEventListener('keydown', function (e) {
-        if (!playerRes.classList.contains('kn-ac-open')) { return; }
-        // preventDefault so Escape closes the list, not the whole dialog.
-        if (e.key === 'Escape') { e.preventDefault(); closePlayerResults(); return; }
-        var items = Array.prototype.slice.call(playerRes.querySelectorAll('.kn-ac-item[data-id]'));
-        if (!items.length) { return; }
-        var idx = items.findIndex(function (i) { return i.classList.contains('kn-ac-focused'); });
-        if (e.key === 'Enter') { e.preventDefault(); choosePlayer(items[Math.max(idx, 0)]); return; }
-        if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') { return; }
-        e.preventDefault();
-        if (idx >= 0) { items[idx].classList.remove('kn-ac-focused'); }
-        idx = e.key === 'ArrowDown' ? Math.min(idx + 1, items.length - 1) : Math.max(idx - 1, 0);
-        items[idx].classList.add('kn-ac-focused');
-        items[idx].scrollIntoView({ block: 'nearest' });
+    var playerSearch = bindPlayerSearch(playerText, playerRes, {
+        // UIR already ends in '?Route=', so query params use '&' (a 2nd '?' empties $_GET['q']).
+        url: function (term) {
+            return cfg.uir + 'KingdomAjax/playersearch/' + (cfg.kingdomId || 0) + '&scope=own&include_inactive=1&q=' + encodeURIComponent(term);
+        },
+        onPick: function (p) { playerId.value = p.id; entryErrs.recheck('counterparty_player_id'); },
+        onClear: function () { playerId.value = '0'; }   // typing invalidates a prior pick
     });
-    // Keep focus in the input while picking, so its blur-close doesn't eat the click.
-    playerRes.addEventListener('mousedown', function (e) { e.preventDefault(); });
-    playerRes.addEventListener('click', function (e) {
-        var item = e.target.closest('.kn-ac-item[data-id]');
-        if (item) { choosePlayer(item); }
-    });
-    // The fixed dropdown must follow its input when the dialog scrolls or the window changes.
-    function followPlayerInput(e) {
-        if (e.target !== playerRes && playerRes.classList.contains('kn-ac-open')) { window.tnPositionAcFixed(playerText, playerRes); }
-    }
-    overlay.addEventListener('scroll', followPlayerInput, true);
-    window.addEventListener('resize', followPlayerInput);
     toPlayerCb.addEventListener('change', function () {
         setPlayerMode(this.checked);
         (this.checked ? playerText : cpText).focus();
@@ -1266,6 +1335,7 @@ window.TrConfig = {
         pressSeg(dirSeg, 'data-dir', dir);
         buildCategoryOptions(dir);
         if (dir !== 'debit') { amountHint.classList.remove('tr-hint-show'); }
+        syncDuesHint();
     }
     function setMethod(method) {
         methodHid.value = method || '';
@@ -1275,12 +1345,33 @@ window.TrConfig = {
     dirSeg.addEventListener('click', function (e) { var b = e.target.closest('button[data-dir]'); if (b) { setDirection(b.getAttribute('data-dir')); } });
     methodSeg.addEventListener('click', function (e) { var b = e.target.closest('button[data-method]'); if (b) { setMethod(b.getAttribute('data-method')); } });
 
+    var linkedNote = $id('tr-e-linked'), duesHint = $id('tr-e-dues-hint'), entryOpener = null;
+    /* A dues entry or its refund keeps its type, category and player; the values are still sent. */
+    function lockLinked(row) {
+        var why = row && row.DuesId ? 'This entry is linked to a dues record, so its type, category and player can\u2019t change.'
+            : (row && row.RefundOf ? 'This entry is a dues refund, so its type, category and player can\u2019t change.' : '');
+        linkedNote.textContent = why;
+        linkedNote.hidden = !why;
+        Array.prototype.forEach.call(dirSeg.querySelectorAll('button'), function (b) { b.disabled = !!why; });
+        catSelect.disabled = toPlayerCb.disabled = playerText.disabled = !!why;
+    }
+    function syncDuesHint() { duesHint.hidden = !!idInput.value || catSelect.value !== 'dues' || !cfg.hasOpening; }
+    function recordDues(opener) {
+        document.dispatchEvent(new CustomEvent('tr:record-dues', { detail: { opener: opener, rows: [] } }));
+    }
+    catSelect.addEventListener('change', syncDuesHint);
+    $id('tr-e-record-dues').addEventListener('click', function () {
+        var opener = entryOpener;
+        entryModal.close();
+        recordDues(opener);
+    });
+
     /* Fill the form from an entry (getentry shape), or from defaults for a new one. */
     function fillForm(e) {
         idInput.value = e.id || '';
         editVersion = e.version || '';
         setDirection(e.direction);
-        amountInput.value = e.amount != null ? Number(e.amount).toFixed(2) : '';
+        amountInput.value = e.amount != null && e.amount !== '' ? Number(e.amount).toFixed(2) : '';
         amountHint.classList.remove('tr-hint-show');
         catSelect.value = e.category || '';
         setMethod(e.payment_method || '');
@@ -1295,15 +1386,18 @@ window.TrConfig = {
         setDate(fpEntry, dateInput, e.entry_date);
         entryErrs.clear();
         savedNote.textContent = '';
+        lockLinked(e.id ? ledgerRows[e.id] : null);
+        syncDuesHint();
     }
     function openEntryModal(isEdit, opener) {
         $id('tr-entry-title').textContent = isEdit ? 'Edit entry' : 'Add entry';
         saveBtn.textContent = isEdit ? 'Save changes' : 'Save entry';
         anotherBtn.hidden = isEdit;
+        entryOpener = opener;
         entryModal.open(opener);
     }
-    function openAdd(opener) {
-        fillForm({ direction: 'credit', entry_date: todayIso() });
+    function openAdd(opener, prefill) {
+        fillForm(Object.assign({ direction: 'credit', entry_date: todayIso() }, prefill || {}));
         openEntryModal(false, opener);
     }
     function openEdit(id, opener) {
@@ -1762,6 +1856,8 @@ window.TrConfig = {
         return [
             { label: 'Reconcile', icon: 'fa-balance-scale', onClick: openReconcile },
             openingRow() ? { label: 'Change opening balance', icon: 'fa-pen', onClick: function (t) { openRecon('edit', t); } } : null,
+            { label: 'Record dues', icon: 'fa-receipt', disabled: !cfg.hasOpening,
+                tip: cfg.hasOpening ? '' : 'Set an opening balance first', onClick: recordDues },
             { label: 'Print a statement', icon: 'fa-print', onClick: openStatementDialog },
             { label: 'Export CSV', icon: 'fa-download', tip: 'Exports the entries your filters show', onClick: function () {
                 window.location.href = cfg.ajax + 'export&' + new URLSearchParams(filterParams()).toString();
@@ -1782,6 +1878,7 @@ window.TrConfig = {
     var tabs = null;
     tabs = RpTabs.init($id('tr-tabs'), {
         onShow: function (id) {
+            (tabFns[id] || []).forEach(function (fn) { fn(); });
             if (id !== 'tr-panel-summary') { return; }
             // onShow runs after tabs is assigned: Ledger is always the starting tab.
             if (summaryStale) { loadSummary(); }
@@ -1795,5 +1892,18 @@ window.TrConfig = {
     setInterval(checkRevision, 25000);
     document.addEventListener('visibilitychange', checkRevision);
     window.addEventListener('focus', checkRevision);
+
+    /* The dues scripts load after this one, so they find TrPage already set. */
+    window.TrPage = {
+        cfg: cfg, $id: $id, getJson: getJson, postForm: postForm, request: request, toast: toast, refreshAll: refreshAll,
+        showState: showState, datePicker: datePicker, setDate: setDate, formErrors: formErrors,
+        bindPlayerSearch: bindPlayerSearch, labelCells: labelCells, DT_BASE: DT_BASE, DT_LANG: DT_LANG,
+        openAdd: openAdd, openEdit: openEdit,
+        onRefresh: function (fn) { refreshFns.push(fn); },
+        onTab: function (panelId, fn) { (tabFns[panelId] = tabFns[panelId] || []).push(fn); }
+    };
+    document.dispatchEvent(new CustomEvent('tr:ready'));
 })();
 </script>
+<script src="<?= HTTP_TEMPLATE ?>revised-frontend/script/treasury-dues-form.js?v=<?= filemtime(__DIR__ . '/script/treasury-dues-form.js') ?>"></script>
+<script src="<?= HTTP_TEMPLATE ?>revised-frontend/script/treasury-dues-tab.js?v=<?= filemtime(__DIR__ . '/script/treasury-dues-tab.js') ?>"></script>
