@@ -136,6 +136,7 @@
     "2026-11-30-court-note-people.sql": { "class": "S", "render": "full", "notes": "ork_court_note_person: the players a court note is about (court_note_id, mundane_id, sort_order); CREATE TABLE IF NOT EXISTS, DDL only, idempotent" },
     "2026-12-05-account-recovery.sql": { "class": "S", "render": "full", "notes": "Account Helper: ork_account_recovery (recovery_id, mundane_id, token_hash CHAR(64) unique, created_by, created_at, expires_at, used_at) for in-person QR account recovery codes; CREATE TABLE IF NOT EXISTS, DDL only, idempotent" },
     "2026-12-22-dues-payment.sql": { "class": "S", "render": "full", "notes": "Dues and Treasury link tables: ork_dues_payment and ork_treasury_transfer; DDL only, no data" },
-    "2026-12-22b-dues-park-index.sql": { "class": "S", "render": "full", "notes": "ix_park_created (park_id, created_on) on ork_dues; ADD INDEX IF NOT EXISTS, idempotent" }
+    "2026-12-22b-dues-park-index.sql": { "class": "S", "render": "full", "notes": "ix_park_created (park_id, created_on) on ork_dues; ADD INDEX IF NOT EXISTS, idempotent" },
+    "2026-12-22c-dues-share.sql": { "class": "S", "render": "full", "notes": "Dues Share: ork_dues_share (per-kingdom settings) and ork_dues_payment.share_percent; IF NOT EXISTS, DDL only, idempotent" }
   }
 }

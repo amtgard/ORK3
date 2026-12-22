@@ -124,8 +124,8 @@ final class DuesPaymentAttentionTest extends TestCase
         );
         $link = $this->row('dues_payment', 'dues_id', $dues);
         $this->assertSame(
-            [$booked['EntryId'], '1.00', '', null],
-            [(int)$link['entry_id'], $link['kingdom_share'], $link['no_entry_reason'], $link['request_key']]
+            [$booked['EntryId'], '0.00', '', null],
+            [(int)$link['entry_id'], $link['share_percent'], $link['no_entry_reason'], $link['request_key']]
         );
     }
 
@@ -342,11 +342,12 @@ final class DuesPaymentAttentionTest extends TestCase
         $this->assertSame([12.0, 12.0, null], [$suggested[$profile], $suggested[$mork], $suggested[$life]]);
         $this->assertSame(2, $this->row('dues', 'dues_id', $mork)['terms'] + 0);
 
-        // The share follows the same months, and lifetime dues owe none.
+        // Every payment takes the rate in force, lifetime dues included.
+        $this->shareOn(7, 25);
         $this->ok($this->book($mork, ['Amount' => 12]));
         $this->ok($this->book($life, ['Amount' => 50]));
-        $this->assertSame('2.00', $this->row('dues_payment', 'dues_id', $mork)['kingdom_share']);
-        $this->assertSame('0.00', $this->row('dues_payment', 'dues_id', $life)['kingdom_share']);
+        $this->assertSame('25.00', $this->row('dues_payment', 'dues_id', $mork)['share_percent']);
+        $this->assertSame('25.00', $this->row('dues_payment', 'dues_id', $life)['share_percent']);
     }
 
     public function testWeeklyDuesAreCountedInWeeks(): void
@@ -357,7 +358,6 @@ final class DuesPaymentAttentionTest extends TestCase
 
         $entry = $this->ok($this->book($dues))['EntryId'];
         $this->assertSame('Dues, 8 weeks through Apr 26, 2026', $this->row('treasury_entry', 'id', $entry)['description']);
-        $this->assertSame('2.00', $this->row('dues_payment', 'dues_id', $dues)['kingdom_share']);
     }
 
     public static function attentionReads(): array

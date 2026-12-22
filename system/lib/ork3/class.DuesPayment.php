@@ -31,6 +31,8 @@ class DuesPayment extends Ork3
     private const DEALT_WITH = 'These dues already have a payment recorded or marked.';
     private const DUES_REVOKED = 'These dues are revoked.';
     private const BEFORE_OPENING = 'These dues are from before your opening balance, so they need no entry.';
+    private const SHARE_NOT_READ = 'The Dues Share settings could not be read. Please try again.';
+    private const SHARE_NOT_SAVED = 'The Dues Share settings could not be saved. Nothing was changed.';
 
     private $link;
 
@@ -75,7 +77,7 @@ class DuesPayment extends Ork3
             'PeriodType'  => $cfg['Type'],
             'Period'      => $cfg['Period'],
             'DuesAmount'  => $cfg['Amount'],
-            'KingdomTake' => $cfg['Take'],
+            'SharePercent' => $park_id > 0 ? $this->parkRate($park_id) : 0.0,
             'DuesUntil'   => $standing['DuesUntil'],
             'DuesForLife' => $standing['DuesForLife'],
             'Ledgers'     => $ledgers,
@@ -99,6 +101,7 @@ class DuesPayment extends Ork3
         }
         $opening = $this->opening($ledger_type, $ledger_id);
         $cfg = $this->duesConfig($kingdom_id);
+        $rate = $ledger_type === 'park' ? $this->parkRate($ledger_id) : 0.0;
         return $this->ifRead(Success(array(
             'InUse'       => $opening !== null,
             'OpeningDate' => (string)$opening,
@@ -106,8 +109,99 @@ class DuesPayment extends Ork3
             'PeriodType'  => $cfg['Type'],
             'Period'      => $cfg['Period'],
             'DuesAmount'  => $cfg['Amount'],
-            'KingdomTake' => $cfg['Take'],
+            'SharePercent' => $rate,
         )));
+    }
+
+    /**
+     * A kingdom's (or principality's) Dues Share settings, for its own officers. Levels has one row per park
+     * level; a null Percent uses the default. SuggestedPercent is offered until the settings are first saved.
+     */
+    public function GetShareSettings($token, $kingdom_id)
+    {
+        $uid = $this->actor($token);
+        if (!$uid || !$this->mayEdit($uid, 'kingdom', $kingdom_id)) {
+            return NoAuthorization();
+        }
+        $kingdom_id = (int)$kingdom_id;
+        $rs = $this->read("SELECT s.kingdom_id AS configured, s.enabled, s.percent, s.level_percents
+			FROM " . DB_PREFIX . "kingdom k LEFT JOIN " . DB_PREFIX . "dues_share s ON s.kingdom_id = k.kingdom_id
+			WHERE k.kingdom_id = $kingdom_id LIMIT 1");
+        if (!$rs || !$rs->Next()) {
+            return ProcessingError(self::SHARE_NOT_READ);
+        }
+        $configured = (int)$rs->configured > 0;
+        $enabled = (int)$rs->enabled === 1;
+        $percent = (float)$rs->percent;
+        $overrides = $this->levelPercents($rs->level_percents);
+
+        $levels = array();
+        foreach ($this->parkLevels($kingdom_id) as $id => $title) {
+            $levels[] = array('ParkTitleId' => $id, 'Title' => $title,
+                'Percent' => isset($overrides[$id]) ? (float)$overrides[$id] : null);
+        }
+
+        // KingdomDuesTake only feeds the suggestion now.
+        $cfg = $this->duesConfig($kingdom_id);
+        $suggested = !$configured && $cfg['Take'] > 0 && $cfg['Amount'] !== null
+            ? round($cfg['Take'] / $cfg['Amount'] * 100, 2) : null;
+        return $this->ifRead(Success(array(
+            'Enabled'          => $enabled,
+            'Percent'          => $percent,
+            'Levels'           => $levels,
+            'Configured'       => $configured,
+            'SuggestedPercent' => $suggested !== null && $suggested <= 100 ? $suggested : null,
+            'DuesAmount'       => $cfg['Amount'],
+        )), self::SHARE_NOT_READ);
+    }
+
+    /**
+     * Save a kingdom's Dues Share settings. $data: Enabled, Percent, Levels ([ParkTitleId => percent] as an
+     * array or JSON; blank uses the default, 0 exempts). Amounts already recorded don't change.
+     */
+    public function SaveShareSettings($token, $kingdom_id, $data)
+    {
+        $uid = $this->actor($token);
+        if (!$uid || !$this->mayEdit($uid, 'kingdom', $kingdom_id)) {
+            return NoAuthorization();
+        }
+        $kingdom_id = (int)$kingdom_id;
+        $enabled = filter_var($this->text($data, 'Enabled'), FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE);
+        if (!isset($data['Enabled']) || $enabled === null) {
+            return InvalidParameter('Choose whether Dues Share is on or off.');
+        }
+        $text = is_array($data['Percent'] ?? '') ? 'x' : trim($this->text($data, 'Percent'));
+        $percent = $text === '' && !$enabled ? 0.0 : $this->percentage($text);
+        if ($percent === null) {
+            return InvalidParameter('Enter a default percentage from 0 to 100, with up to 2 decimals.');
+        }
+        $given = $data['Levels'] ?? array();
+        if (is_string($given)) {
+            $given = trim($given) === '' ? array() : json_decode($given, true);
+        }
+        if (!is_array($given)) {
+            return InvalidParameter('The park level rates could not be read. Reload the page and try again.');
+        }
+        $known = $this->parkLevels($kingdom_id);
+        if ($this->readFailed) {
+            return ProcessingError(self::SHARE_NOT_SAVED);
+        }
+        $levels = array();
+        foreach ($given as $id => $value) {
+            if (!ctype_digit((string)$id) || !isset($known[(int)$id])) {
+                return InvalidParameter("That park level isn't one of this kingdom's. Reload the page and try again.");
+            }
+            if (is_scalar($value ?? '') && trim((string)$value) === '') {
+                continue;
+            }
+            $rate = is_scalar($value) ? $this->percentage(trim((string)$value)) : null;
+            if ($rate === null) {
+                return InvalidParameter('Enter a percentage from 0 to 100, with up to 2 decimals, for '
+                    . $known[(int)$id] . '.');
+            }
+            $levels[(int)$id] = $rate;
+        }
+        return $this->storeShare($uid, $kingdom_id, $enabled, $percent, (string)json_encode((object)$levels));
     }
 
     /**
@@ -826,7 +920,7 @@ class DuesPayment extends Ork3
             $keys[] = "'$key:$i'";
         }
         $rs = $this->read("SELECT p.request_key, p.dues_id, COALESCE(p.entry_id, 0) AS entry_id,
-			LEAST(p.kingdom_share, COALESCE(e.amount, 0)) AS kingdom_share,
+			" . self::share_sql('p', 'COALESCE(e.amount, 0)') . " AS kingdom_share,
 			p.no_entry_reason, p.created_by, COALESCE(d.mundane_id, 0) AS mundane_id, d.dues_until,
 			COALESCE(m.persona, '') AS persona
 			FROM " . DB_PREFIX . "dues_payment p
@@ -1087,6 +1181,14 @@ class DuesPayment extends Ork3
     {
         $done = array('EntryId' => 0, 'KingdomShare' => 0.0);
         $amount = $row['Amount'];
+        // Read before anything is written: a rate that can't be read must not be saved as 0.
+        $rate = 0.0;
+        if ($type === 'park' && ($linked || $row['Entry'])) {
+            $rate = $this->parkRate($ledger_id);
+            if ($this->readFailed) {
+                return array();
+            }
+        }
         if ($linked) {
             $done['EntryId'] = (int)$linked['id'];
             $amount = (float)$linked['amount'];
@@ -1110,10 +1212,9 @@ class DuesPayment extends Ork3
             $link['request_key'] = $request_key;
         }
         if ($done['EntryId'] > 0) {
-            // Stored without the cap: the amount can be corrected later, and what is owed follows it.
-            $share = $this->share($type, $row['Months'], $row['Life'], $row['Config']);
-            $done['KingdomShare'] = (float)min($amount, $share);
-            $link += array('entry_id' => $done['EntryId'], 'kingdom_share' => $share);
+            // The rate is stored, not the amount: the entry can be corrected later, and the share follows it.
+            $done['KingdomShare'] = $this->shareOf($amount, $rate);
+            $link += array('entry_id' => $done['EntryId'], 'share_percent' => $rate);
         } else {
             $link += array('no_entry_reason' => $row['Reason']);
         }
@@ -1254,14 +1355,105 @@ class DuesPayment extends Ork3
         return $this->readRowFrom('treasury_entry', $entry_id, $lock);
     }
 
-    /** The kingdom's share of a park payment, fixed at the time it is recorded. Readers cap it at the
-     *  entry's amount. */
-    private function share($ledger_type, $months, $life, $cfg): float
+    /* ---- Dues Share ---- */
+
+    /**
+     * SQL for one payment's share, wherever it is read. $link is the ork_dues_payment alias and $amount the
+     * entry's amount; both are code constants. A NULL rate is a payment from before rates were stored.
+     */
+    public static function share_sql(string $link, string $amount): string
     {
-        if ($ledger_type !== 'park' || $life) {
+        return "CASE WHEN $link.share_percent IS NULL THEN LEAST($link.kingdom_share, $amount)
+			ELSE ROUND($amount * $link.share_percent / 100, 2) END";
+    }
+
+    /** share_sql() for one payment being saved, in whole numbers so it rounds as the database does. */
+    private function shareOf($amount, float $percent): float
+    {
+        return intdiv((int)round($amount * 100) * (int)round($percent * 100) + 5000, 10000) / 100;
+    }
+
+    /**
+     * The percentage of a payment into this park that its kingdom is owed now: 0 when the share is off.
+     * A park with no level, or one its kingdom no longer has, uses the default. Sets readFailed when it
+     * can't tell.
+     */
+    private function parkRate($park_id): float
+    {
+        $p = DB_PREFIX;
+        $rs = $this->read("SELECT s.enabled, s.percent, s.level_percents, t.parktitle_id AS level_id
+			FROM {$p}park k
+			LEFT JOIN {$p}dues_share s ON s.kingdom_id = k.kingdom_id
+			LEFT JOIN {$p}parktitle t ON t.parktitle_id = k.parktitle_id AND t.kingdom_id = k.kingdom_id
+			WHERE k.park_id = " . (int)$park_id . " LIMIT 1");
+        if (!$rs || !$rs->Next()) {
+            $this->readFailed = true;
             return 0.0;
         }
-        return round($cfg['Take'] * $months / $cfg['Period'], 2);
+        if ((int)$rs->enabled !== 1) {
+            return 0.0;
+        }
+        $default = (float)$rs->percent;
+        $level = (int)$rs->level_id;
+        $levels = $this->levelPercents($rs->level_percents);
+        return $level > 0 && isset($levels[$level]) ? (float)$levels[$level] : $default;
+    }
+
+    /** The stored [parktitle_id => percent]. Text that isn't that is a failed read, not "no overrides". */
+    private function levelPercents($json): array
+    {
+        if ($json === null) {
+            return array();
+        }
+        $levels = json_decode((string)$json, true);
+        if (!is_array($levels)) {
+            $this->readFailed = true;
+            return array();
+        }
+        return $levels;
+    }
+
+    /** A kingdom's park levels, [parktitle_id => title]. */
+    private function parkLevels($kingdom_id): array
+    {
+        $rs = $this->read("SELECT parktitle_id, title FROM " . DB_PREFIX . "parktitle
+			WHERE kingdom_id = " . (int)$kingdom_id . " ORDER BY class DESC, parktitle_id");
+        $levels = array();
+        while ($rs && $rs->Next()) {
+            $levels[(int)$rs->parktitle_id] = (string)$rs->title;
+        }
+        return $levels;
+    }
+
+    /** 0 to 100 with at most 2 decimals, or null. */
+    private function percentage(string $value): ?float
+    {
+        if (!preg_match('/^\d{1,3}(\.\d{1,2})?$/D', $value) || (float)$value > 100) {
+            return null;
+        }
+        return (float)$value;
+    }
+
+    /** Write the one settings row and check that it took. */
+    private function storeShare($uid, $kingdom_id, $enabled, $percent, $levels)
+    {
+        global $DB;
+        $set = array('enabled' => $enabled ? 1 : 0, 'percent' => $percent, 'level_percents' => $levels,
+            'updated_by' => (int)$uid, 'updated_at' => date('Y-m-d H:i:s'));
+        $DB->Clear();
+        foreach ($set as $k => $v) {
+            $DB->$k = $v;
+        }
+        $columns = implode(', ', array_keys($set));
+        $update = implode(', ', array_map(fn ($k) => "$k = VALUES($k)", array_keys($set)));
+        $ok = $DB->ExecuteChecked("INSERT INTO " . DB_PREFIX . "dues_share (kingdom_id, $columns)
+			VALUES (" . (int)$kingdom_id . ", :" . implode(', :', array_keys($set)) . ")
+			ON DUPLICATE KEY UPDATE $update");
+        $rs = $this->read("SELECT * FROM " . DB_PREFIX . "dues_share WHERE kingdom_id = " . (int)$kingdom_id . " LIMIT 1");
+        if (!$ok || !$rs || !$rs->Next() || !$this->rowMatches($rs->CurrentFieldSet(), $set)) {
+            return ProcessingError(self::SHARE_NOT_SAVED);
+        }
+        return Success(array('KingdomId' => (int)$kingdom_id));
     }
 
     /** The entry's description. It names no one (the printed statement is shown to the populace). */

@@ -16,9 +16,12 @@ declare(strict_types=1);
  */
 trait DuesTreasuryFixture
 {
-    private const DUES_SHADOWS = ['dues', 'park', 'kingdom', 'configuration', 'danger_audit', 'mundane'];
-    private const DUES_MIGRATIONS = ['2026-06-06-treasury', '2026-06-07-treasury-counterparty-player', '2026-12-22-dues-payment'];
-    private const DUES_MIGRATED = ['treasury_entry', 'treasury_reconciliation', 'treasury_audit', 'dues_payment', 'treasury_transfer'];
+    private const DUES_SHADOWS = ['dues', 'park', 'kingdom', 'configuration', 'danger_audit', 'mundane',
+        'parktitle'];
+    private const DUES_MIGRATIONS = ['2026-06-06-treasury', '2026-06-07-treasury-counterparty-player', '2026-12-22-dues-payment',
+        '2026-12-22c-dues-share'];
+    private const DUES_MIGRATED = ['treasury_entry', 'treasury_reconciliation', 'treasury_audit', 'dues_payment', 'treasury_transfer',
+        'dues_share'];
 
     private mixed $duesRealAuth = null;
     private mixed $duesRealTreasury = null;
@@ -126,8 +129,10 @@ trait DuesTreasuryFixture
         $p = DB_PREFIX;
         $this->sql("SET SESSION sql_mode=''");
         $this->sql("INSERT INTO {$p}kingdom (kingdom_id, name) VALUES (7, 'Kingdom Seven'), (8, 'Kingdom Eight')");
-        $this->sql("INSERT INTO {$p}park (park_id, kingdom_id, name) VALUES
-            (77, 7, 'Iron Keep'), (78, 7, 'Low Ford'), (88, 8, 'Far Watch')");
+        $this->sql("INSERT INTO {$p}parktitle (parktitle_id, kingdom_id, title, class) VALUES
+            (1, 7, 'Shire', 10), (2, 7, 'Barony', 20), (3, 8, 'Shire', 10)");
+        $this->sql("INSERT INTO {$p}park (park_id, kingdom_id, name, parktitle_id) VALUES
+            (77, 7, 'Iron Keep', 1), (78, 7, 'Low Ford', 2), (88, 8, 'Far Watch', 3)");
         $this->sql("INSERT INTO {$p}configuration (type, id, `key`, value, var_type) VALUES
             ('Kingdom', 7, 'DuesPeriod', '{\"Type\":\"month\",\"Period\":6}', 'mixed'),
             ('Kingdom', 7, 'DuesAmount', '\"6\"', 'number'),
@@ -186,6 +191,15 @@ trait DuesTreasuryFixture
         $this->sql('INSERT INTO ' . DB_PREFIX . "treasury_reconciliation
             (owner_type, owner_id, as_of_date, actual_balance, computed_balance, variance, is_opening, created_by, created_at)
             VALUES ('$type', $id, '$date', $amount, $amount, 0, 1, 1, NOW())");
+    }
+
+    /** Turn a kingdom's Dues Share on, as its settings screen would leave it. $levels: parktitle id => percent. */
+    private function shareOn(int $kingdom, float $percent, array $levels = []): void
+    {
+        $json = json_encode((object)$levels);
+        $this->sql('REPLACE INTO ' . DB_PREFIX . "dues_share
+            (kingdom_id, enabled, percent, level_percents, updated_by, updated_at)
+            VALUES ($kingdom, 1, $percent, '$json', 2, NOW())");
     }
 
     /** Make the database refuse some writes to a table from here on, the way a real failure would. */

@@ -53,7 +53,8 @@ class TreasuryTransfer extends Ork3
             'KingdomId'    => $context['KingdomId'],
             'KingdomName'  => $kingdom['Name'],
             'KingdomInUse' => $kingdom['InUse'],
-            'KingdomTake'  => $context['KingdomTake'],
+            'SharePercent' => $context['SharePercent'],
+            'ShareEnabled' => $kingdom['ShareEnabled'],
             'Period'       => $context['Period'],
             'PeriodType'   => $context['PeriodType'],
         ) + $owed + array('Payments' => $payments)), self::NOT_READ);
@@ -66,8 +67,10 @@ class TreasuryTransfer extends Ork3
         if (!$this->officer($token, AUTH_KINGDOM, $kingdom_id)) {
             return NoAuthorization();
         }
+        $kingdom = $this->kingdom($kingdom_id);
         return $this->ifRead(Success(array(
-            'InUse'    => $this->kingdom($kingdom_id)['InUse'],
+            'InUse'    => $kingdom['InUse'],
+            'ShareEnabled' => $kingdom['ShareEnabled'],
             'Parks'    => $this->owedByPark("k.kingdom_id = $kingdom_id"),
             'Payments' => $this->payments("k.kingdom_id = $kingdom_id"),
         )), self::NOT_READ);
@@ -184,8 +187,9 @@ class TreasuryTransfer extends Ork3
     private function owedByPark($scope): array
     {
         $p = DB_PREFIX;
+        $share = DuesPayment::share_sql('p', 'e.amount');
         $rs = $this->read("SELECT k.park_id, k.name,
-			(SELECT COALESCE(SUM(LEAST(p.kingdom_share, e.amount)), 0) FROM {$p}dues_payment p
+			(SELECT COALESCE(SUM($share), 0) FROM {$p}dues_payment p
 				JOIN {$p}treasury_entry e ON e.id = p.entry_id
 				LEFT JOIN {$p}treasury_entry r ON r.id = p.refund_entry_id AND r.deleted_at IS NULL
 				WHERE e.owner_type = 'park' AND e.owner_id = k.park_id AND e.deleted_at IS NULL AND r.id IS NULL
@@ -245,16 +249,19 @@ class TreasuryTransfer extends Ork3
         return $payments;
     }
 
-    /** A kingdom's (or principality's) name, and whether it has an opening balance. */
+    /** A kingdom's (or principality's) name, whether it has an opening balance, and whether its Dues Share
+     *  is on. */
     private function kingdom($kingdom_id): array
     {
         $p = DB_PREFIX;
         $rs = $this->read("SELECT k.name, (SELECT COUNT(*) FROM {$p}treasury_reconciliation o
 				WHERE o.owner_type = 'kingdom' AND o.owner_id = k.kingdom_id AND o.is_opening = 1
-				AND o.deleted_at IS NULL) AS openings
+				AND o.deleted_at IS NULL) AS openings,
+				(SELECT s.enabled FROM {$p}dues_share s WHERE s.kingdom_id = k.kingdom_id) AS share_on
 			FROM {$p}kingdom k WHERE k.kingdom_id = " . (int)$kingdom_id . " LIMIT 1");
         $found = $rs && $rs->Next();
-        return array('Name' => $found ? (string)$rs->name : '', 'InUse' => $found && (int)$rs->openings > 0);
+        return array('Name' => $found ? (string)$rs->name : '', 'InUse' => $found && (int)$rs->openings > 0,
+            'ShareEnabled' => $found && (int)$rs->share_on === 1);
     }
 
     /** The logged-in user's id when they have EDIT on this org, or 0. Every public method starts here. */

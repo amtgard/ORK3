@@ -97,6 +97,7 @@ final class DuesPaymentRecordTest extends TestCase
 
     public function testOneRowSavesTheDuesTheEntryAndTheLink(): void
     {
+        $this->shareOn(7, 16.67);
         $r = $this->recorded($this->record([$this->payRow(501, ['ReferenceNo' => '44'])]));
 
         $this->assertSame(
@@ -118,18 +119,19 @@ final class DuesPaymentRecordTest extends TestCase
 
         $link = $this->linkRow($r['DuesId']);
         $this->assertSame($r['EntryId'], (int)$link['entry_id']);
-        $this->assertSame('1.00', $link['kingdom_share']);
+        $this->assertSame('16.67', $link['share_percent']);
         $this->assertSame(['', 'request-key-1:0', 1], [$link['no_entry_reason'], $link['request_key'], (int)$link['created_by']]);
     }
 
-    public function testTheKingdomShareFollowsTheMonthsAndNeverExceedsTheAmount(): void
+    public function testTheKingdomShareFollowsTheAmountPaid(): void
     {
+        $this->shareOn(7, 16.67);
         $year = $this->recorded($this->record([$this->payRow(501, ['Months' => 12, 'Amount' => 12])]));
         $this->assertSame(2.0, $year['KingdomShare']);
-        $this->assertSame('2.00', $this->linkRow($year['DuesId'])['kingdom_share']);
+        $this->assertSame('16.67', $this->linkRow($year['DuesId'])['share_percent']);
 
         $cheap = $this->recorded($this->record([$this->payRow(502, ['Months' => 12, 'Amount' => 1.5])]));
-        $this->assertSame(1.5, $cheap['KingdomShare']);
+        $this->assertSame(0.25, $cheap['KingdomShare']);
     }
 
     public function testAKingdomLedgerOwesNoShare(): void
@@ -249,6 +251,7 @@ final class DuesPaymentRecordTest extends TestCase
 
     public function testAnExistingEntryCanBeLinked(): void
     {
+        $this->shareOn(7, 100);
         $entry = $this->typedEntry(501, ['amount' => 0.75]);
         // Amount, method and date on the form are not used: the entry already says.
         $r = $this->recorded($this->record([$this->payRow(501, ['LinkEntryId' => $entry, 'Amount' => '', 'Method' => ''])]));
@@ -370,9 +373,9 @@ final class DuesPaymentRecordTest extends TestCase
         $this->openLedger('kingdom', 7, '2026-02-01', 0);
         $park = ['Type' => 'park', 'Id' => 77, 'Name' => 'Iron Keep', 'OpeningDate' => '2026-01-01'];
         $context = $this->ok(Ork3::$Lib->duespayment->GetPlayerContext('park77', 501));
-        $this->assertSame(['Aldric', 77, 7, 'month', 6, 6.0, 1.0, '', 0], [$context['Persona'], $context['ParkId'],
+        $this->assertSame(['Aldric', 77, 7, 'month', 6, 6.0, 0.0, '', 0], [$context['Persona'], $context['ParkId'],
             $context['KingdomId'], $context['PeriodType'], $context['Period'], $context['DuesAmount'],
-            $context['KingdomTake'], $context['DuesUntil'], $context['DuesForLife']]);
+            $context['SharePercent'], $context['DuesUntil'], $context['DuesForLife']]);
         $this->assertSame([$park], $context['Ledgers']);
 
         $context = $this->ok(Ork3::$Lib->duespayment->GetPlayerContext('king7', 501));
@@ -387,7 +390,7 @@ final class DuesPaymentRecordTest extends TestCase
     {
         $this->assertSame(
             ['InUse' => true, 'OpeningDate' => '2026-01-01', 'KingdomId' => 7, 'PeriodType' => 'month', 'Period' => 6,
-                'DuesAmount' => 6.0, 'KingdomTake' => 1.0],
+                'DuesAmount' => 6.0, 'SharePercent' => 0.0],
             $this->ok(Ork3::$Lib->duespayment->GetLedgerContext('park77', 'park', 77))
         );
         $context = $this->ok(Ork3::$Lib->duespayment->GetLedgerContext('king7', 'kingdom', 7));
@@ -398,7 +401,7 @@ final class DuesPaymentRecordTest extends TestCase
         $this->sql('DELETE FROM ' . DB_PREFIX . 'configuration');
         $context = $this->ok(Ork3::$Lib->duespayment->GetLedgerContext('park77', 'park', 77));
         $this->assertSame(['month', 6, null, 0.0], [$context['PeriodType'], $context['Period'], $context['DuesAmount'],
-            $context['KingdomTake']]);
+            $context['SharePercent']]);
     }
 
     public function testAConfirmedFormSentAgainAsksAgain(): void

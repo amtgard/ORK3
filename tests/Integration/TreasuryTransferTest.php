@@ -48,7 +48,7 @@ final class TreasuryTransferTest extends TestCase
         $this->assertSame(7, $d['KingdomId']);
         $this->assertSame('Kingdom Seven', $d['KingdomName']);
         $this->assertTrue($d['KingdomInUse']);
-        $this->assertSame(1.0, $d['KingdomTake']);
+        $this->assertSame([0.0, false], [$d['SharePercent'], $d['ShareEnabled']]);
         $this->assertSame(6, $d['Period']);
         $this->assertSame('month', $d['PeriodType']);
         $this->assertSame(3.0, $d['Share']);
@@ -339,13 +339,14 @@ final class TreasuryTransferTest extends TestCase
 
     public function testTheShareFollowsACorrectedAmount(): void
     {
+        $this->shareOn(7, 25);
         $detail = $this->ok(Ork3::$Lib->duespayment->RecordDues('park77', ['LedgerType' => 'park', 'LedgerId' => 77,
             'RequestKey' => 'share-test-key', 'Confirm' => '', 'Rows' => [['MundaneId' => 501, 'DuesFrom' => '2026-03-01',
                 'Months' => 12, 'Payment' => 'received', 'Amount' => '1.20', 'PaidOn' => '2026-03-05', 'Method' => 'cash']]]));
         $id = $detail['Recorded'][0]['EntryId'];
-        $this->assertSame([1.2, 1.2], [$detail['Recorded'][0]['KingdomShare'], $this->parkOwed(77)['Share']]);
-        // Never more than was paid, and the full share once the amount is put right.
-        foreach ([[12, 2.0], [0.5, 0.5]] as [$amount, $share]) {
+        $this->assertSame([0.3, 0.3], [$detail['Recorded'][0]['KingdomShare'], $this->parkOwed(77)['Share']]);
+        // The stored rate applies to whatever the amount is corrected to.
+        foreach ([[12, 3.0], [0.5, 0.13]] as [$amount, $share]) {
             $seen = $this->ok(Ork3::$Lib->treasury->GetEntry('park77', 'park', 77, $id));
             $this->ok(Ork3::$Lib->treasury->SaveEntry('park77', ['amount' => $amount, 'expected_version' => $seen['version']] + $seen));
             $this->assertSame($share, $this->parkOwed(77)['Share']);
