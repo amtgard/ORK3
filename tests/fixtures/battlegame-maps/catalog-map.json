@@ -1,0 +1,691 @@
+{
+    "cell_ft": 5,
+    "field_types": {
+        "terrain": {
+            "rough": {
+                "label": "Rough ground",
+                "shapes": [
+                    "cells",
+                    "rect",
+                    "polygon"
+                ]
+            },
+            "water": {
+                "label": "Water",
+                "shapes": [
+                    "cells",
+                    "rect",
+                    "polygon"
+                ]
+            },
+            "woods": {
+                "label": "Woods",
+                "shapes": [
+                    "cells",
+                    "rect",
+                    "polygon"
+                ]
+            },
+            "hill": {
+                "label": "Hill",
+                "shapes": [
+                    "cells",
+                    "rect",
+                    "polygon"
+                ]
+            },
+            "mud": {
+                "label": "Mud",
+                "shapes": [
+                    "cells",
+                    "rect",
+                    "polygon"
+                ]
+            },
+            "sand": {
+                "label": "Sand",
+                "shapes": [
+                    "cells",
+                    "rect",
+                    "polygon"
+                ]
+            },
+            "pavement": {
+                "label": "Pavement",
+                "shapes": [
+                    "cells",
+                    "rect",
+                    "polygon"
+                ]
+            },
+            "parking_lot": {
+                "label": "Parking lot",
+                "shapes": [
+                    "cells",
+                    "rect",
+                    "polygon"
+                ]
+            }
+        },
+        "features": {
+            "tree": {
+                "label": "Tree",
+                "shapes": [
+                    "point"
+                ]
+            },
+            "wall": {
+                "label": "Wall",
+                "shapes": [
+                    "line"
+                ]
+            },
+            "fence": {
+                "label": "Fence or wall",
+                "shapes": [
+                    "line"
+                ]
+            },
+            "structure": {
+                "label": "Building",
+                "shapes": [
+                    "cells",
+                    "rect",
+                    "polygon"
+                ]
+            },
+            "path": {
+                "label": "Path",
+                "shapes": [
+                    "line"
+                ]
+            },
+            "road": {
+                "label": "Road",
+                "shapes": [
+                    "line",
+                    "cells",
+                    "rect"
+                ]
+            },
+            "hazard": {
+                "label": "Hazard",
+                "shapes": [
+                    "point",
+                    "cells",
+                    "rect",
+                    "polygon"
+                ]
+            },
+            "bench": {
+                "label": "Bench",
+                "shapes": [
+                    "point",
+                    "line"
+                ]
+            },
+            "cone": {
+                "label": "Cone",
+                "shapes": [
+                    "point"
+                ]
+            },
+            "gate": {
+                "label": "Gate",
+                "shapes": [
+                    "point",
+                    "line"
+                ]
+            },
+            "context_area": {
+                "label": "Other Space",
+                "shapes": [
+                    "cells",
+                    "rect",
+                    "polygon"
+                ]
+            },
+            "other": {
+                "label": "Other Object",
+                "shapes": [
+                    "point",
+                    "line",
+                    "cells",
+                    "rect",
+                    "polygon"
+                ]
+            }
+        }
+    },
+    "site_rules": {
+        "no_projectiles": {
+            "label": "No projectiles",
+            "level": "hard",
+            "value": "none"
+        },
+        "no_thrown": {
+            "label": "Nothing thrown",
+            "level": "hard",
+            "value": "none"
+        },
+        "no_siege": {
+            "label": "No siege weapons",
+            "level": "hard",
+            "value": "none"
+        },
+        "no_stakes": {
+            "label": "Nothing staked in the ground",
+            "level": "hard",
+            "value": "none"
+        },
+        "no_structures": {
+            "label": "No structures",
+            "level": "hard",
+            "value": "none"
+        },
+        "max_players": {
+            "label": "Capacity",
+            "level": "hard",
+            "value": "int"
+        },
+        "hard_surface": {
+            "label": "Hard surface",
+            "level": "soft",
+            "value": "none"
+        },
+        "shared_space": {
+            "label": "Shared public space",
+            "level": "soft",
+            "value": "none"
+        },
+        "no_fire": {
+            "label": "No fire or pyrotechnics",
+            "level": "info",
+            "value": "none"
+        },
+        "no_alcohol": {
+            "label": "No alcohol",
+            "level": "info",
+            "value": "none"
+        },
+        "quiet_hours": {
+            "label": "Quiet hours",
+            "level": "info",
+            "value": "text"
+        },
+        "time_window": {
+            "label": "Usable hours",
+            "level": "info",
+            "value": "text"
+        },
+        "permit_required": {
+            "label": "Permit or booking needed",
+            "level": "info",
+            "value": "none"
+        },
+        "no_night_play": {
+            "label": "Closes at dusk",
+            "level": "info",
+            "value": "none"
+        },
+        "other": {
+            "label": "Other",
+            "level": "info",
+            "value": "text"
+        }
+    },
+    "limits": {
+        "map_doc_bytes": 262144,
+        "map_depth": 8,
+        "grid_min": 4,
+        "grid_max": 120,
+        "map_elements": 400,
+        "map_labels": 100,
+        "map_nogo": 30,
+        "map_annotations": 20,
+        "map_runs": 4000,
+        "map_points": 50,
+        "label_margin": 10,
+        "text_name": 40,
+        "text_note": 120,
+        "text_label": 80,
+        "map_errors_max": 50,
+        "layouts_per_game": 6,
+        "fit_ok_pct": 70,
+        "fit_keep": 64,
+        "warn_spawn_ft": 50,
+        "warn_spawn_enemy_ft": 20,
+        "warn_imbalance_pct": 20,
+        "warn_density_sqft": 100,
+        "ring_ft_max": 300,
+        "seq_max": 99,
+        "layout_name": 80,
+        "warn_nogo_buffer_ft": 15
+    },
+    "layout_types": {
+        "zones": {
+            "out_of_bounds": {
+                "label": "Out of bounds",
+                "shapes": [
+                    "cells",
+                    "rect",
+                    "polygon"
+                ],
+                "refs": [
+                    "zone"
+                ]
+            },
+            "safe_zone": {
+                "label": "Safe zone",
+                "shapes": [
+                    "cells",
+                    "rect",
+                    "polygon"
+                ],
+                "refs": [
+                    "zone",
+                    "team"
+                ]
+            },
+            "dead_zone": {
+                "label": "Dead zone / Nirvana",
+                "shapes": [
+                    "cells",
+                    "rect",
+                    "polygon"
+                ],
+                "refs": [
+                    "zone",
+                    "team"
+                ]
+            },
+            "game_zone": {
+                "label": "Game zone",
+                "shapes": [
+                    "cells",
+                    "rect",
+                    "polygon"
+                ],
+                "refs": [
+                    "zone",
+                    "team"
+                ]
+            },
+            "rough": {
+                "label": "Rough ground",
+                "shapes": [
+                    "cells",
+                    "rect",
+                    "polygon"
+                ],
+                "refs": [
+                    "zone"
+                ]
+            },
+            "water": {
+                "label": "Water",
+                "shapes": [
+                    "cells",
+                    "rect",
+                    "polygon"
+                ],
+                "refs": [
+                    "zone"
+                ]
+            },
+            "woods": {
+                "label": "Woods",
+                "shapes": [
+                    "cells",
+                    "rect",
+                    "polygon"
+                ],
+                "refs": [
+                    "zone"
+                ]
+            },
+            "hill": {
+                "label": "Hill",
+                "shapes": [
+                    "cells",
+                    "rect",
+                    "polygon"
+                ],
+                "refs": [
+                    "zone"
+                ]
+            }
+        },
+        "structures": {
+            "wall": {
+                "label": "Wall",
+                "shapes": [
+                    "line"
+                ],
+                "refs": []
+            },
+            "cone": {
+                "label": "Cone",
+                "shapes": [
+                    "point"
+                ],
+                "refs": []
+            },
+            "boundary": {
+                "label": "Boundary",
+                "shapes": [
+                    "line",
+                    "polygon"
+                ],
+                "refs": []
+            },
+            "gate": {
+                "label": "Gate",
+                "shapes": [
+                    "point",
+                    "line"
+                ],
+                "refs": []
+            },
+            "barricade": {
+                "label": "Barricade",
+                "shapes": [
+                    "line"
+                ],
+                "refs": []
+            }
+        },
+        "markers": {
+            "team_start": {
+                "label": "Team start",
+                "shapes": [
+                    "point"
+                ],
+                "refs": [
+                    "team",
+                    "seq"
+                ]
+            },
+            "spawn": {
+                "label": "Spawn",
+                "shapes": [
+                    "point"
+                ],
+                "refs": [
+                    "team",
+                    "seq"
+                ]
+            },
+            "respawn": {
+                "label": "Respawn",
+                "shapes": [
+                    "point"
+                ],
+                "refs": [
+                    "team",
+                    "seq"
+                ]
+            },
+            "base": {
+                "label": "Base",
+                "shapes": [
+                    "point",
+                    "rect"
+                ],
+                "refs": [
+                    "team",
+                    "zone",
+                    "seq"
+                ]
+            },
+            "flag": {
+                "label": "Flag",
+                "shapes": [
+                    "point"
+                ],
+                "refs": [
+                    "objective",
+                    "team",
+                    "seq"
+                ]
+            },
+            "capture_point": {
+                "label": "Capture point",
+                "shapes": [
+                    "point",
+                    "rect"
+                ],
+                "refs": [
+                    "objective",
+                    "team",
+                    "seq"
+                ]
+            },
+            "objective": {
+                "label": "Objective",
+                "shapes": [
+                    "point",
+                    "rect"
+                ],
+                "refs": [
+                    "objective",
+                    "team",
+                    "seq"
+                ]
+            },
+            "item": {
+                "label": "Item",
+                "shapes": [
+                    "point"
+                ],
+                "refs": [
+                    "objective",
+                    "seq"
+                ]
+            },
+            "reeve": {
+                "label": "Reeve",
+                "shapes": [
+                    "point"
+                ],
+                "refs": [
+                    "seq"
+                ]
+            },
+            "monster_start": {
+                "label": "Monster start",
+                "shapes": [
+                    "point"
+                ],
+                "refs": [
+                    "team",
+                    "seq"
+                ]
+            }
+        }
+    },
+    "objective_marker": {
+        "capture_flag": "flag",
+        "control_points": "capture_point",
+        "timed_hold": "capture_point",
+        "strike_target": "objective"
+    },
+    "zone_layout_type": {
+        "base": "base",
+        "nirvana": "dead_zone",
+        "jail": "dead_zone",
+        "holy_ground": "safe_zone",
+        "swamp": "rough",
+        "water": "water"
+    },
+    "team_colors": {
+        "red": {
+            "label": "Red",
+            "light": "#D55E00",
+            "dark": "#FF8A4C",
+            "shape": "circle"
+        },
+        "blue": {
+            "label": "Blue",
+            "light": "#0072B2",
+            "dark": "#56A8E0",
+            "shape": "square"
+        },
+        "green": {
+            "label": "Green",
+            "light": "#009E73",
+            "dark": "#3CCB9E",
+            "shape": "triangle"
+        },
+        "yellow": {
+            "label": "Yellow",
+            "light": "#B89B00",
+            "dark": "#F0E442",
+            "shape": "diamond"
+        },
+        "orange": {
+            "label": "Orange",
+            "light": "#E69F00",
+            "dark": "#FFBF40",
+            "shape": "pentagon"
+        },
+        "sky": {
+            "label": "Sky",
+            "light": "#3A9AD9",
+            "dark": "#8CCBF2",
+            "shape": "hexagon"
+        },
+        "purple": {
+            "label": "Purple",
+            "light": "#CC79A7",
+            "dark": "#E6A8CC",
+            "shape": "star"
+        },
+        "black": {
+            "label": "Black",
+            "light": "#222222",
+            "dark": "#DDDDDD",
+            "shape": "cross"
+        }
+    },
+    "site_rule_checks": {
+        "no_projectiles": [
+            "projectiles"
+        ],
+        "no_thrown": [
+            "spell_balls",
+            "projectiles"
+        ],
+        "no_siege": [
+            "siege"
+        ],
+        "no_stakes": [
+            "anchored_props"
+        ],
+        "no_structures": [
+            "props.structure"
+        ],
+        "max_players": [
+            "total_min",
+            "total_max"
+        ],
+        "hard_surface": [
+            "running_heavy",
+            "intensity"
+        ],
+        "shared_space": [
+            "running_heavy",
+            "intensity"
+        ]
+    },
+    "map_colors": {
+        "black": {
+            "label": "Black",
+            "hex": "#1a1a1a"
+        },
+        "gray": {
+            "label": "Gray",
+            "hex": "#8a8f98"
+        },
+        "white": {
+            "label": "White",
+            "hex": "#ffffff"
+        },
+        "red": {
+            "label": "Red",
+            "hex": "#d93025"
+        },
+        "orange": {
+            "label": "Orange",
+            "hex": "#f57c00"
+        },
+        "yellow": {
+            "label": "Yellow",
+            "hex": "#f9c800"
+        },
+        "green": {
+            "label": "Green",
+            "hex": "#2e9e44"
+        },
+        "blue": {
+            "label": "Blue",
+            "hex": "#1f6fd0"
+        },
+        "violet": {
+            "label": "Violet",
+            "hex": "#7b3fb5"
+        },
+        "brown": {
+            "label": "Brown",
+            "hex": "#7a4a24"
+        },
+        "pink": {
+            "label": "Pink",
+            "hex": "#f48fb1"
+        }
+    },
+    "cone_anchors": [
+        "c",
+        "nw",
+        "ne",
+        "sw",
+        "se"
+    ],
+    "map_icons": {
+        "tree": "Tree (park)",
+        "bicycle": "Bike rack",
+        "dog": "Dog area",
+        "faucet-drip": "Water fountain",
+        "trash-can": "Trash can",
+        "restroom": "Restrooms",
+        "campground": "Tent or shelter",
+        "fire-flame-curved": "Fire pit",
+        "signs-post": "Sign post",
+        "square-parking": "Parking",
+        "graduation-cap": "Campus hall",
+        "book": "Library",
+        "building-columns": "Columned building",
+        "school": "School building",
+        "wheelchair": "Accessible entrance",
+        "bus": "Bus stop",
+        "utensils": "Dining",
+        "mug-hot": "Coffee",
+        "futbol": "Soccer ball",
+        "basketball": "Basketball",
+        "baseball": "Baseball",
+        "person-running": "Track or running",
+        "kit-medical": "First aid",
+        "fire-extinguisher": "Fire extinguisher",
+        "children": "Playground",
+        "person-shelter": "Pavilion or shelter",
+        "plug": "Power outlet",
+        "car": "Drop-off or loading",
+        "warehouse": "Storage shed"
+    },
+    "colored_types": [
+        "wall",
+        "cone",
+        "context_area",
+        "other"
+    ]
+}

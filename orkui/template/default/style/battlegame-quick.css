@@ -1,0 +1,84 @@
+/* Quick add (BattleGame_new.tpl). The page is the report shell (.rp-body, .rp-table-area, .rp-sidebar, .rp-filter-card); this file adds the
+   tap choices, the side column's preview and checklist, and the save bar. Sizes and colors come from battlegame.css and reports.css. */
+.bglq-form [hidden] { display: none !important; }
+.bglq-form > .rp-body { margin-top: 14px; }
+.bglq-main { padding: 18px 20px 20px; }
+.bglq-questions { border: 0; margin: 0; padding: 0; min-width: 0; }
+.bglq-form .bgl-section { margin: 28px 0 0; }
+.bglq-form .bgl-section:first-of-type { margin-top: 0; }
+.bglq-form .bgl-section h2 { margin-bottom: 12px; }
+.bglq-short input, .bglq-form #bglq-count { max-width: 10em; }
+.bglq-form #bglq-title { font-size: 16px; font-weight: var(--ork-font-weight-semibold); }
+.bglq-optional { margin-left: 6px; color: var(--rp-text-muted); font-size: 12px; font-weight: var(--ork-font-weight-normal); }
+
+.bglq-setup { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 0 20px; margin-bottom: 20px; }
+
+/* One question: its words, then a row of choices. The radio lies over its whole choice, so tap, focus and hover are the browser's own. */
+.bglq-choices { min-width: 0; margin: 0 0 20px; padding: 0; border: 0; }
+.bglq-choices:last-child { margin-bottom: 0; }
+.bglq-choices legend { margin: 0 0 6px; padding: 0; font-size: 14px; font-weight: var(--ork-font-weight-semibold); color: var(--ork-text); }
+.bglq-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(138px, 1fr)); gap: 8px; }
+.bglq-option { position: relative; box-sizing: border-box; display: flex; flex-direction: column; gap: 8px; min-height: 92px; margin: 0; padding: 12px; border: 1px solid var(--ork-input-border); border-radius: 8px; background: var(--ork-card-bg); color: var(--ork-text); line-height: 1.3; transition: border-color .15s ease-out, background-color .15s ease-out; }
+.bglq-option input[type="radio"] { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.bglq-icon { color: var(--rp-text-muted); font-size: 16px; line-height: 1; }
+.bglq-words { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.bglq-name { font-size: 13px; font-weight: var(--ork-font-weight-semibold); }
+.bglq-tip { color: var(--ork-text-secondary); font-size: 12px; font-weight: var(--ork-font-weight-normal); }
+.bglq-on { position: absolute; top: 10px; right: 10px; color: var(--rp-accent); font-size: 16px; visibility: hidden; }
+.bglq-option:hover { border-color: var(--rp-accent); }
+.bglq-option:has(input:checked) { border-color: var(--rp-accent); box-shadow: inset 0 0 0 1px var(--rp-accent); background: color-mix(in srgb, var(--rp-accent) 8%, var(--ork-card-bg)); }
+.bglq-option:has(input:checked) .bglq-icon { color: var(--rp-accent); }
+.bglq-option:has(input:checked) .bglq-on { visibility: visible; }
+.bglq-option:has(input:focus-visible) { outline: 2px solid var(--ork-link); outline-offset: 2px; }
+.bglq-questions:disabled .bglq-option { opacity: .6; }
+.bglq-questions:disabled .bglq-option input { cursor: not-allowed; }
+
+.bglq-good { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 4px 32px; }
+.bglq-ticks { display: flex; flex-wrap: wrap; gap: 0 20px; margin: 10px 0; }
+
+.bglq-note, .bglq-missing { margin: 0 0 16px; padding: 12px 14px; background: var(--ork-bg-secondary); color: var(--ork-text); border: 1px solid var(--ork-border-dark); border-radius: 8px; }
+.bglq-note { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
+.bglq-note-buttons { display: flex; gap: 8px; }
+.bglq-like p { flex: 1 1 260px; margin: 0; }
+.bglq-missing p { margin: 0 0 4px; }
+.bglq-missing ul { display: flex; flex-wrap: wrap; gap: 0 18px; margin: 0 0 4px; padding: 0; list-style: none; }
+.bglq-missing a, .bglq-form .bgl-status a { display: inline-block; min-height: var(--bgl-row-h); line-height: var(--bgl-row-h); color: var(--ork-link); }
+
+/* The side column. */
+.bglq-side { width: 280px; position: sticky; top: 64px; }
+.bglq-preview p { text-align: start; overflow-wrap: anywhere; }
+.bgl-root .bglq-preview .bglq-p-title { margin: 0 0 4px; color: var(--rp-accent); font-size: 16px; font-weight: 700; line-height: 1.3; }
+.bgl-root .bglq-preview .bglq-p-title.is-empty { color: var(--ork-text-secondary); font-weight: var(--ork-font-weight-semibold); }
+.bgl-root .bglq-preview .bglq-p-summary { margin: 0 0 6px; }
+.bglq-p-line { color: var(--ork-text-secondary); font-size: 13px; }
+.bglq-checks { margin: 0; padding: 0; list-style: none; }
+.bglq-checks li { display: flex; align-items: center; gap: 8px; min-height: var(--bgl-row-h); }
+.bglq-checks i { color: var(--ork-text-secondary); font-size: 14px; }
+.bglq-checks .bglq-done { display: none; color: var(--rp-accent); }
+.bglq-checks .is-done .bglq-todo { display: none; }
+.bglq-checks .is-done .bglq-done { display: inline-block; }
+.bglq-checks a, html[data-theme="dark"] #theme_container .bgl-root .bglq-checks a { flex: 1; padding: 4px 0; color: var(--ork-text); font-size: 13px; text-decoration: none; }
+.bglq-checks a:hover { text-decoration: underline; }
+.bglq-checks .is-done a, html[data-theme="dark"] #theme_container .bgl-root .bglq-checks .is-done a { color: var(--ork-text-secondary); }
+
+.bglq-bar { position: sticky; bottom: 0; z-index: 6; box-sizing: border-box; margin-top: 14px; padding: 10px 18px; background: var(--ork-card-bg); border: 1px solid var(--rp-border); border-radius: 8px; box-shadow: var(--ork-shadow-card); }
+.bglq-bar .bgl-status:not(:empty) { margin-bottom: 8px; }
+.bglq-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+
+@media (max-width: 900px) {
+    .bglq-side { position: static; width: 100%; }
+    .bglq-side > .rp-filter-card:last-child { margin-bottom: 0; }
+}
+@media (max-width: 768px) {
+    /* On a phone a choice is one line, icon then words; the hints would double the page. */
+    .bglq-main { padding: 14px; }
+    .bglq-options { grid-template-columns: 1fr 1fr; gap: 6px; }
+    .bglq-option { flex-direction: row; align-items: center; gap: 10px; min-height: 48px; padding: 6px 10px; }
+    .bglq-icon { flex: 0 0 20px; font-size: 16px; text-align: center; }
+    .bglq-tip, .bglq-on { display: none; }
+    .bglq-checks { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; }
+    .bglq-bar { padding: 8px 12px; }
+    .bglq-actions .bgl-btn { flex: 1 1 auto; }
+    .bglq-actions #bglq-share { flex: 1 1 100%; }
+}
+@media (prefers-reduced-motion: reduce) { .bglq-option { transition: none; } }

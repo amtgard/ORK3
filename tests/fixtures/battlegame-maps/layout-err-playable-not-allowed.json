@@ -1,0 +1,59 @@
+{
+  "name": "Playable runs on a based layout",
+  "kind": "layout",
+  "expect": {
+    "errors": [
+      "playable_not_allowed playable"
+    ],
+    "warnings": []
+  },
+  "refs": {
+    "team": [
+      1,
+      2
+    ],
+    "objective": [
+      10
+    ],
+    "zone": [
+      5
+    ]
+  },
+  "base": "field-valid-l-shape",
+  "doc": {
+    "schema": 1,
+    "kind": "layout",
+    "cell_ft": 5,
+    "grid": {
+      "w": 24,
+      "h": 16
+    },
+    "base": {
+      "field_id": 1,
+      "version": 1
+    },
+    "playable": [
+      [
+        2,
+        2,
+        5
+      ]
+    ],
+    "layers": [
+      {
+        "id": "zones",
+        "elements": []
+      },
+      {
+        "id": "structures",
+        "elements": []
+      },
+      {
+        "id": "markers",
+        "elements": []
+      }
+    ],
+    "labels": [],
+    "annotations": []
+  }
+}

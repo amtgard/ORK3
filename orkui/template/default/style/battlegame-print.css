@@ -1,0 +1,26 @@
+/* Battle game library print rules: the game and nothing else. The site's own header, menu, banners and footer are hidden here
+   (their ids and classes come from default.theme). Linked with media="print" by the BattleGame_* pages only. */
+@media print {
+    #newmenu, #ork-env-banner, #ork-survey-banner, #ork-offline-banner, #ork-dues-banner, #wn-overlay, .ork-site-footer,
+    .bgl-modal-overlay, .bgl-actions, .bgl-more-actions, .bgl-share, .bgl-modbar, .bgl-hold-actions, .bgl-history, .bgl-linknote, .bgl-nav, .rp-header-actions, .rp-context-icon, .bgl-scopes, .bgl-toolcard, .bgl-filters, .bgl-pager,
+    .bgl-root button, .bgl-root a.bgl-btn, .bgl-transfer, .bgl-play, .bgl-layout-tools, .bgl-layout-export, .bgl-layout-popup,
+    .bgl-sections, .bgl-savebar, .bgf-actions, .bgf-search, .bgl-apply-bar, .bgl-my-credits, .bgm-viewbar { display: none !important; }
+    /* The site leaves room for its fixed menu above a full-height body: on paper that is a gap at the top and a blank last page. */
+    body { min-height: 0; padding-top: 0; }
+    body, .bgl-root, .bgl-game { background: #fff !important; color: #000 !important; }
+    .bgl-root *, .bgl-game * { background: transparent !important; color: #000 !important; box-shadow: none !important; }
+    .bgl-root .rp-header, .bgl-root .rp-context, .bgl-root .rp-filter-card, .bgl-root .rp-table-area { border: 0 !important; padding: 0; min-height: 0; overflow: visible; }
+    .bgl-root .rp-stat-card { border: 1px solid #000 !important; padding: 4px; }
+    /* One column on paper: the game first, who wrote it after. */
+    .bgl-root .rp-body { display: flex; flex-direction: column; }
+    .bgl-root .rp-sidebar { order: 2; width: 100%; }
+    .bgl-root .rp-table-area { order: 1; width: 100%; }
+    /* reports.css holds the dark theme's title white with !important. */
+    html .bgl-root .rp-header .rp-header-title, html[data-theme="dark"] .bgl-root .rp-header .rp-header-title { color: #000 !important; text-shadow: none !important; }
+    .bgl-section h2, .bgl-section h3, .bgl-variant h3 { break-after: avoid; page-break-after: avoid; }
+    .bgl-rows > li, .bgl-fact, .bgl-variant, .bgl-card { break-inside: avoid; page-break-inside: avoid; }
+    .bgl-md { max-width: none; width: 100%; }
+    a { text-decoration: none; }
+    a.bgl-ext::after { content: " (" attr(href) ")"; }
+    .bgl-swatch { border: 1px solid #000; background: var(--bgl-sw, #888) !important; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+}

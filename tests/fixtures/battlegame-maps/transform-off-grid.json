@@ -1,0 +1,21 @@
+{
+  "name": "Mirror and turn refuse to push a cell off the grid (phase 6 review I2)",
+  "kind": "transform",
+  "refs": {"team": [], "objective": [], "zone": []},
+  "base": null,
+  "doc": {
+    "schema": 1, "kind": "layout", "cell_ft": 5, "grid": {"w": 10, "h": 10}, "base": null,
+    "playable": [[0, 0, 4], [1, 0, 4], [2, 0, 4], [3, 0, 4], [4, 0, 4]],
+    "layers": [
+      {"id": "zones", "elements": [{"id": "z1", "type": "woods", "shape": {"kind": "cells", "runs": [[3, 8, 9]]}}]},
+      {"id": "structures", "elements": []},
+      {"id": "markers", "elements": [{"id": "m1", "type": "reeve", "shape": {"kind": "point", "x": 1, "y": 1}}]}
+    ],
+    "labels": [], "annotations": []
+  },
+  "cases": [
+    {"op": "mirror_x", "off_grid": true},
+    {"op": "rot180", "off_grid": true},
+    {"op": "mirror_y", "off_grid": false, "zone_runs": [[1, 8, 9]], "marker": {"kind": "point", "x": 1, "y": 3}}
+  ]
+}

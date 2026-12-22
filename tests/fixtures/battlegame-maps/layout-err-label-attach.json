@@ -1,0 +1,59 @@
+{
+  "name": "Label attached to a missing element",
+  "kind": "layout",
+  "expect": {
+    "errors": [
+      "bad_attach labels[0].attach"
+    ],
+    "warnings": []
+  },
+  "refs": {
+    "team": [
+      1,
+      2
+    ],
+    "objective": [
+      10
+    ],
+    "zone": [
+      5
+    ]
+  },
+  "base": "field-valid-l-shape",
+  "doc": {
+    "schema": 1,
+    "kind": "layout",
+    "cell_ft": 5,
+    "grid": {
+      "w": 24,
+      "h": 16
+    },
+    "base": {
+      "field_id": 1,
+      "version": 1
+    },
+    "playable": null,
+    "layers": [
+      {
+        "id": "zones",
+        "elements": []
+      },
+      {
+        "id": "structures",
+        "elements": []
+      },
+      {
+        "id": "markers",
+        "elements": []
+      }
+    ],
+    "labels": [
+      {
+        "id": "l1",
+        "text": "x",
+        "attach": "m9"
+      }
+    ],
+    "annotations": []
+  }
+}

@@ -1,0 +1,1246 @@
+{
+ "cases": [
+  {
+   "name": "no_projectiles required",
+   "game": {
+    "projectiles": "required",
+    "spell_balls": "none",
+    "siege": "none",
+    "anchored_props": 0,
+    "running_heavy": 0,
+    "intensity": 2,
+    "total_min": 10,
+    "total_max": 30,
+    "field_w_ft": null,
+    "field_h_ft": null,
+    "battle_category": "field_battle",
+    "props": []
+   },
+   "rules": [
+    {
+     "rule": "no_projectiles",
+     "value_int": null,
+     "value_text": null,
+     "note": ""
+    }
+   ],
+   "site": {
+    "name": null,
+    "playable_box": null,
+    "has_water": false
+   },
+   "expect": [
+    {
+     "rule": "no_projectiles",
+     "level": "conflict"
+    }
+   ]
+  },
+  {
+   "name": "no_projectiles allowed",
+   "game": {
+    "projectiles": "allowed",
+    "spell_balls": "none",
+    "siege": "none",
+    "anchored_props": 0,
+    "running_heavy": 0,
+    "intensity": 2,
+    "total_min": 10,
+    "total_max": 30,
+    "field_w_ft": null,
+    "field_h_ft": null,
+    "battle_category": "field_battle",
+    "props": []
+   },
+   "rules": [
+    {
+     "rule": "no_projectiles",
+     "value_int": null,
+     "value_text": null,
+     "note": ""
+    }
+   ],
+   "site": {
+    "name": null,
+    "playable_box": null,
+    "has_water": false
+   },
+   "expect": [
+    {
+     "rule": "no_projectiles",
+     "level": "adjust"
+    }
+   ]
+  },
+  {
+   "name": "no_projectiles none",
+   "game": {
+    "projectiles": "none",
+    "spell_balls": "none",
+    "siege": "none",
+    "anchored_props": 0,
+    "running_heavy": 0,
+    "intensity": 2,
+    "total_min": 10,
+    "total_max": 30,
+    "field_w_ft": null,
+    "field_h_ft": null,
+    "battle_category": "field_battle",
+    "props": []
+   },
+   "rules": [
+    {
+     "rule": "no_projectiles",
+     "value_int": null,
+     "value_text": null,
+     "note": ""
+    }
+   ],
+   "site": {
+    "name": null,
+    "playable_box": null,
+    "has_water": false
+   },
+   "expect": [
+    {
+     "rule": "no_projectiles",
+     "level": "fits"
+    }
+   ]
+  },
+  {
+   "name": "no_projectiles unset",
+   "game": {
+    "projectiles": "unset",
+    "spell_balls": "none",
+    "siege": "none",
+    "anchored_props": 0,
+    "running_heavy": 0,
+    "intensity": 2,
+    "total_min": 10,
+    "total_max": 30,
+    "field_w_ft": null,
+    "field_h_ft": null,
+    "battle_category": "field_battle",
+    "props": []
+   },
+   "rules": [
+    {
+     "rule": "no_projectiles",
+     "value_int": null,
+     "value_text": null,
+     "note": ""
+    }
+   ],
+   "site": {
+    "name": null,
+    "playable_box": null,
+    "has_water": false
+   },
+   "expect": [
+    {
+     "rule": "no_projectiles",
+     "level": "ask"
+    }
+   ]
+  },
+  {
+   "name": "no_thrown spell balls required, projectiles none",
+   "game": {
+    "projectiles": "none",
+    "spell_balls": "required",
+    "siege": "none",
+    "anchored_props": 0,
+    "running_heavy": 0,
+    "intensity": 2,
+    "total_min": 10,
+    "total_max": 30,
+    "field_w_ft": null,
+    "field_h_ft": null,
+    "battle_category": "field_battle",
+    "props": []
+   },
+   "rules": [
+    {
+     "rule": "no_thrown",
+     "value_int": null,
+     "value_text": null,
+     "note": ""
+    }
+   ],
+   "site": {
+    "name": null,
+    "playable_box": null,
+    "has_water": false
+   },
+   "expect": [
+    {
+     "rule": "no_thrown",
+     "level": "conflict"
+    },
+    {
+     "rule": "no_thrown",
+     "level": "fits"
+    }
+   ]
+  },
+  {
+   "name": "no_thrown projectiles allowed, spell balls unset",
+   "game": {
+    "projectiles": "allowed",
+    "spell_balls": "unset",
+    "siege": "none",
+    "anchored_props": 0,
+    "running_heavy": 0,
+    "intensity": 2,
+    "total_min": 10,
+    "total_max": 30,
+    "field_w_ft": null,
+    "field_h_ft": null,
+    "battle_category": "field_battle",
+    "props": []
+   },
+   "rules": [
+    {
+     "rule": "no_thrown",
+     "value_int": null,
+     "value_text": null,
+     "note": ""
+    }
+   ],
+   "site": {
+    "name": null,
+    "playable_box": null,
+    "has_water": false
+   },
+   "expect": [
+    {
+     "rule": "no_thrown",
+     "level": "ask"
+    },
+    {
+     "rule": "no_thrown",
+     "level": "adjust"
+    }
+   ]
+  },
+  {
+   "name": "no_siege required",
+   "game": {
+    "projectiles": "none",
+    "spell_balls": "none",
+    "siege": "required",
+    "anchored_props": 0,
+    "running_heavy": 0,
+    "intensity": 2,
+    "total_min": 10,
+    "total_max": 30,
+    "field_w_ft": null,
+    "field_h_ft": null,
+    "battle_category": "field_battle",
+    "props": []
+   },
+   "rules": [
+    {
+     "rule": "no_siege",
+     "value_int": null,
+     "value_text": null,
+     "note": ""
+    }
+   ],
+   "site": {
+    "name": null,
+    "playable_box": null,
+    "has_water": false
+   },
+   "expect": [
+    {
+     "rule": "no_siege",
+     "level": "conflict"
+    }
+   ]
+  },
+  {
+   "name": "no_stakes 1",
+   "game": {
+    "projectiles": "none",
+    "spell_balls": "none",
+    "siege": "none",
+    "anchored_props": 1,
+    "running_heavy": 0,
+    "intensity": 2,
+    "total_min": 10,
+    "total_max": 30,
+    "field_w_ft": null,
+    "field_h_ft": null,
+    "battle_category": "field_battle",
+    "props": []
+   },
+   "rules": [
+    {
+     "rule": "no_stakes",
+     "value_int": null,
+     "value_text": null,
+     "note": ""
+    }
+   ],
+   "site": {
+    "name": null,
+    "playable_box": null,
+    "has_water": false
+   },
+   "expect": [
+    {
+     "rule": "no_stakes",
+     "level": "conflict"
+    }
+   ]
+  },
+  {
+   "name": "no_stakes 0",
+   "game": {
+    "projectiles": "none",
+    "spell_balls": "none",
+    "siege": "none",
+    "anchored_props": 0,
+    "running_heavy": 0,
+    "intensity": 2,
+    "total_min": 10,
+    "total_max": 30,
+    "field_w_ft": null,
+    "field_h_ft": null,
+    "battle_category": "field_battle",
+    "props": []
+   },
+   "rules": [
+    {
+     "rule": "no_stakes",
+     "value_int": null,
+     "value_text": null,
+     "note": ""
+    }
+   ],
+   "site": {
+    "name": null,
+    "playable_box": null,
+    "has_water": false
+   },
+   "expect": [
+    {
+     "rule": "no_stakes",
+     "level": "fits"
+    }
+   ]
+  },
+  {
+   "name": "no_stakes None",
+   "game": {
+    "projectiles": "none",
+    "spell_balls": "none",
+    "siege": "none",
+    "anchored_props": null,
+    "running_heavy": 0,
+    "intensity": 2,
+    "total_min": 10,
+    "total_max": 30,
+    "field_w_ft": null,
+    "field_h_ft": null,
+    "battle_category": "field_battle",
+    "props": []
+   },
+   "rules": [
+    {
+     "rule": "no_stakes",
+     "value_int": null,
+     "value_text": null,
+     "note": ""
+    }
+   ],
+   "site": {
+    "name": null,
+    "playable_box": null,
+    "has_water": false
+   },
+   "expect": [
+    {
+     "rule": "no_stakes",
+     "level": "ask"
+    }
+   ]
+  },
+  {
+   "name": "no_structures required",
+   "game": {
+    "projectiles": "none",
+    "spell_balls": "none",
+    "siege": "none",
+    "anchored_props": 0,
+    "running_heavy": 0,
+    "intensity": 2,
+    "total_min": 10,
+    "total_max": 30,
+    "field_w_ft": null,
+    "field_h_ft": null,
+    "battle_category": "field_battle",
+    "props": [
+     {
+      "kind": "structure",
+      "required": 1
+     }
+    ]
+   },
+   "rules": [
+    {
+     "rule": "no_structures",
+     "value_int": null,
+     "value_text": null,
+     "note": ""
+    }
+   ],
+   "site": {
+    "name": null,
+    "playable_box": null,
+    "has_water": false
+   },
+   "expect": [
+    {
+     "rule": "no_structures",
+     "level": "conflict"
+    }
+   ]
+  },
+  {
+   "name": "no_structures optional",
+   "game": {
+    "projectiles": "none",
+    "spell_balls": "none",
+    "siege": "none",
+    "anchored_props": 0,
+    "running_heavy": 0,
+    "intensity": 2,
+    "total_min": 10,
+    "total_max": 30,
+    "field_w_ft": null,
+    "field_h_ft": null,
+    "battle_category": "field_battle",
+    "props": [
+     {
+      "kind": "structure",
+      "required": 0
+     }
+    ]
+   },
+   "rules": [
+    {
+     "rule": "no_structures",
+     "value_int": null,
+     "value_text": null,
+     "note": ""
+    }
+   ],
+   "site": {
+    "name": null,
+    "playable_box": null,
+    "has_water": false
+   },
+   "expect": [
+    {
+     "rule": "no_structures",
+     "level": "adjust"
+    }
+   ]
+  },
+  {
+   "name": "no_structures none",
+   "game": {
+    "projectiles": "none",
+    "spell_balls": "none",
+    "siege": "none",
+    "anchored_props": 0,
+    "running_heavy": 0,
+    "intensity": 2,
+    "total_min": 10,
+    "total_max": 30,
+    "field_w_ft": null,
+    "field_h_ft": null,
+    "battle_category": "field_battle",
+    "props": [
+     {
+      "kind": "ball",
+      "required": 1
+     }
+    ]
+   },
+   "rules": [
+    {
+     "rule": "no_structures",
+     "value_int": null,
+     "value_text": null,
+     "note": ""
+    }
+   ],
+   "site": {
+    "name": null,
+    "playable_box": null,
+    "has_water": false
+   },
+   "expect": [
+    {
+     "rule": "no_structures",
+     "level": "fits"
+    }
+   ]
+  },
+  {
+   "name": "max_players below minimum",
+   "game": {
+    "projectiles": "none",
+    "spell_balls": "none",
+    "siege": "none",
+    "anchored_props": 0,
+    "running_heavy": 0,
+    "intensity": 2,
+    "total_min": 20,
+    "total_max": 30,
+    "field_w_ft": null,
+    "field_h_ft": null,
+    "battle_category": "field_battle",
+    "props": []
+   },
+   "rules": [
+    {
+     "rule": "max_players",
+     "value_int": 16,
+     "value_text": null,
+     "note": ""
+    }
+   ],
+   "site": {
+    "name": null,
+    "playable_box": null,
+    "has_water": false
+   },
+   "expect": [
+    {
+     "rule": "max_players",
+     "level": "conflict"
+    }
+   ]
+  },
+  {
+   "name": "max_players cap needed",
+   "game": {
+    "projectiles": "none",
+    "spell_balls": "none",
+    "siege": "none",
+    "anchored_props": 0,
+    "running_heavy": 0,
+    "intensity": 2,
+    "total_min": 10,
+    "total_max": 30,
+    "field_w_ft": null,
+    "field_h_ft": null,
+    "battle_category": "field_battle",
+    "props": []
+   },
+   "rules": [
+    {
+     "rule": "max_players",
+     "value_int": 16,
+     "value_text": null,
+     "note": ""
+    }
+   ],
+   "site": {
+    "name": null,
+    "playable_box": null,
+    "has_water": false
+   },
+   "expect": [
+    {
+     "rule": "max_players",
+     "level": "adjust"
+    }
+   ]
+  },
+  {
+   "name": "max_players open ended",
+   "game": {
+    "projectiles": "none",
+    "spell_balls": "none",
+    "siege": "none",
+    "anchored_props": 0,
+    "running_heavy": 0,
+    "intensity": 2,
+    "total_min": 10,
+    "total_max": null,
+    "field_w_ft": null,
+    "field_h_ft": null,
+    "battle_category": "field_battle",
+    "props": []
+   },
+   "rules": [
+    {
+     "rule": "max_players",
+     "value_int": 16,
+     "value_text": null,
+     "note": ""
+    }
+   ],
+   "site": {
+    "name": null,
+    "playable_box": null,
+    "has_water": false
+   },
+   "expect": [
+    {
+     "rule": "max_players",
+     "level": "adjust"
+    }
+   ]
+  },
+  {
+   "name": "max_players fits",
+   "game": {
+    "projectiles": "none",
+    "spell_balls": "none",
+    "siege": "none",
+    "anchored_props": 0,
+    "running_heavy": 0,
+    "intensity": 2,
+    "total_min": 10,
+    "total_max": 12,
+    "field_w_ft": null,
+    "field_h_ft": null,
+    "battle_category": "field_battle",
+    "props": []
+   },
+   "rules": [
+    {
+     "rule": "max_players",
+     "value_int": 16,
+     "value_text": null,
+     "note": ""
+    }
+   ],
+   "site": {
+    "name": null,
+    "playable_box": null,
+    "has_water": false
+   },
+   "expect": [
+    {
+     "rule": "max_players",
+     "level": "fits"
+    }
+   ]
+  },
+  {
+   "name": "hard_surface running",
+   "game": {
+    "projectiles": "none",
+    "spell_balls": "none",
+    "siege": "none",
+    "anchored_props": 0,
+    "running_heavy": 1,
+    "intensity": 2,
+    "total_min": 10,
+    "total_max": 30,
+    "field_w_ft": null,
+    "field_h_ft": null,
+    "battle_category": "field_battle",
+    "props": []
+   },
+   "rules": [
+    {
+     "rule": "hard_surface",
+     "value_int": null,
+     "value_text": null,
+     "note": ""
+    }
+   ],
+   "site": {
+    "name": null,
+    "playable_box": null,
+    "has_water": false
+   },
+   "expect": [
+    {
+     "rule": "hard_surface",
+     "level": "warn"
+    }
+   ]
+  },
+  {
+   "name": "shared_space intensity",
+   "game": {
+    "projectiles": "none",
+    "spell_balls": "none",
+    "siege": "none",
+    "anchored_props": 0,
+    "running_heavy": 0,
+    "intensity": 4,
+    "total_min": 10,
+    "total_max": 30,
+    "field_w_ft": null,
+    "field_h_ft": null,
+    "battle_category": "field_battle",
+    "props": []
+   },
+   "rules": [
+    {
+     "rule": "shared_space",
+     "value_int": null,
+     "value_text": null,
+     "note": ""
+    }
+   ],
+   "site": {
+    "name": null,
+    "playable_box": null,
+    "has_water": false
+   },
+   "expect": [
+    {
+     "rule": "shared_space",
+     "level": "warn"
+    }
+   ]
+  },
+  {
+   "name": "soft rule quiet",
+   "game": {
+    "projectiles": "none",
+    "spell_balls": "none",
+    "siege": "none",
+    "anchored_props": 0,
+    "running_heavy": 0,
+    "intensity": 2,
+    "total_min": 10,
+    "total_max": 30,
+    "field_w_ft": null,
+    "field_h_ft": null,
+    "battle_category": "field_battle",
+    "props": []
+   },
+   "rules": [
+    {
+     "rule": "hard_surface",
+     "value_int": null,
+     "value_text": null,
+     "note": ""
+    }
+   ],
+   "site": {
+    "name": null,
+    "playable_box": null,
+    "has_water": false
+   },
+   "expect": []
+  },
+  {
+   "name": "info rule",
+   "game": {
+    "projectiles": "none",
+    "spell_balls": "none",
+    "siege": "none",
+    "anchored_props": 0,
+    "running_heavy": 0,
+    "intensity": 2,
+    "total_min": 10,
+    "total_max": 30,
+    "field_w_ft": null,
+    "field_h_ft": null,
+    "battle_category": "field_battle",
+    "props": []
+   },
+   "rules": [
+    {
+     "rule": "quiet_hours",
+     "value_int": null,
+     "value_text": "after 9pm",
+     "note": ""
+    }
+   ],
+   "site": {
+    "name": null,
+    "playable_box": null,
+    "has_water": false
+   },
+   "expect": [
+    {
+     "rule": "quiet_hours",
+     "level": "info"
+    }
+   ]
+  },
+  {
+   "name": "rules come out in catalogue order",
+   "game": {
+    "projectiles": "required",
+    "spell_balls": "none",
+    "siege": "none",
+    "anchored_props": 0,
+    "running_heavy": 0,
+    "intensity": 2,
+    "total_min": 10,
+    "total_max": 30,
+    "field_w_ft": null,
+    "field_h_ft": null,
+    "battle_category": "field_battle",
+    "props": []
+   },
+   "rules": [
+    {
+     "rule": "max_players",
+     "value_int": 16,
+     "value_text": null,
+     "note": ""
+    },
+    {
+     "rule": "no_projectiles",
+     "value_int": null,
+     "value_text": null,
+     "note": ""
+    }
+   ],
+   "site": {
+    "name": null,
+    "playable_box": null,
+    "has_water": false
+   },
+   "expect": [
+    {
+     "rule": "no_projectiles",
+     "level": "conflict"
+    },
+    {
+     "rule": "max_players",
+     "level": "adjust"
+    }
+   ]
+  },
+  {
+   "name": "drawing too small",
+   "game": {
+    "projectiles": "none",
+    "spell_balls": "none",
+    "siege": "none",
+    "anchored_props": 0,
+    "running_heavy": 0,
+    "intensity": 2,
+    "total_min": 10,
+    "total_max": 30,
+    "field_w_ft": 200,
+    "field_h_ft": 100,
+    "battle_category": "field_battle",
+    "props": []
+   },
+   "rules": [],
+   "site": {
+    "name": "City Park",
+    "playable_box": [
+     100,
+     100
+    ],
+    "has_water": false
+   },
+   "expect": [
+    {
+     "rule": "drawing",
+     "level": "warn"
+    }
+   ]
+  },
+  {
+   "name": "drawing fits turned",
+   "game": {
+    "projectiles": "none",
+    "spell_balls": "none",
+    "siege": "none",
+    "anchored_props": 0,
+    "running_heavy": 0,
+    "intensity": 2,
+    "total_min": 10,
+    "total_max": 30,
+    "field_w_ft": 100,
+    "field_h_ft": 200,
+    "battle_category": "field_battle",
+    "props": []
+   },
+   "rules": [],
+   "site": {
+    "name": null,
+    "playable_box": [
+     200,
+     100
+    ],
+    "has_water": false
+   },
+   "expect": []
+  },
+  {
+   "name": "water missing",
+   "game": {
+    "projectiles": "none",
+    "spell_balls": "none",
+    "siege": "none",
+    "anchored_props": 0,
+    "running_heavy": 0,
+    "intensity": 2,
+    "total_min": 10,
+    "total_max": 30,
+    "field_w_ft": null,
+    "field_h_ft": null,
+    "battle_category": "water_feature",
+    "props": []
+   },
+   "rules": [],
+   "site": {
+    "name": null,
+    "playable_box": null,
+    "has_water": false
+   },
+   "expect": [
+    {
+     "rule": "drawing",
+     "level": "warn"
+    }
+   ]
+  },
+  {
+   "name": "water present",
+   "game": {
+    "projectiles": "none",
+    "spell_balls": "none",
+    "siege": "none",
+    "anchored_props": 0,
+    "running_heavy": 0,
+    "intensity": 2,
+    "total_min": 10,
+    "total_max": 30,
+    "field_w_ft": null,
+    "field_h_ft": null,
+    "battle_category": "water_feature",
+    "props": []
+   },
+   "rules": [],
+   "site": {
+    "name": null,
+    "playable_box": null,
+    "has_water": true
+   },
+   "expect": []
+  },
+  {
+   "name": "no_thrown names thrown weapons for projectiles",
+   "game": {
+    "projectiles": "required",
+    "spell_balls": "none",
+    "siege": "none",
+    "anchored_props": 0,
+    "running_heavy": 0,
+    "intensity": 2,
+    "total_min": 10,
+    "total_max": 30,
+    "field_w_ft": null,
+    "field_h_ft": null,
+    "battle_category": "field_battle",
+    "props": []
+   },
+   "rules": [
+    {
+     "rule": "no_thrown",
+     "value_int": null,
+     "value_text": null,
+     "note": ""
+    }
+   ],
+   "site": {
+    "name": null,
+    "playable_box": null,
+    "has_water": false
+   },
+   "expect": [
+    {
+     "rule": "no_thrown",
+     "level": "fits"
+    },
+    {
+     "rule": "no_thrown",
+     "level": "conflict"
+    }
+   ],
+   "messages": [
+    "No thrown spell balls needed. Fits this site's rule.",
+    "This game needs thrown weapons. This site does not allow thrown items."
+   ]
+  },
+  {
+   "name": "no_projectiles still says archery",
+   "game": {
+    "projectiles": "required",
+    "spell_balls": "none",
+    "siege": "none",
+    "anchored_props": 0,
+    "running_heavy": 0,
+    "intensity": 2,
+    "total_min": 10,
+    "total_max": 30,
+    "field_w_ft": null,
+    "field_h_ft": null,
+    "battle_category": "field_battle",
+    "props": []
+   },
+   "rules": [
+    {
+     "rule": "no_projectiles",
+     "value_int": null,
+     "value_text": null,
+     "note": ""
+    }
+   ],
+   "site": {
+    "name": null,
+    "playable_box": null,
+    "has_water": false
+   },
+   "expect": [
+    {
+     "rule": "no_projectiles",
+     "level": "conflict"
+    }
+   ],
+   "messages": [
+    "This game needs archery. This site does not allow projectiles."
+   ]
+  },
+  {
+   "name": "no_thrown optional projectiles are thrown weapons",
+   "game": {
+    "projectiles": "allowed",
+    "spell_balls": "none",
+    "siege": "none",
+    "anchored_props": 0,
+    "running_heavy": 0,
+    "intensity": 2,
+    "total_min": 10,
+    "total_max": 30,
+    "field_w_ft": null,
+    "field_h_ft": null,
+    "battle_category": "field_battle",
+    "props": []
+   },
+   "rules": [
+    {
+     "rule": "no_thrown",
+     "value_int": null,
+     "value_text": null,
+     "note": ""
+    }
+   ],
+   "site": {
+    "name": null,
+    "playable_box": null,
+    "has_water": false
+   },
+   "expect": [
+    {
+     "rule": "no_thrown",
+     "level": "fits"
+    },
+    {
+     "rule": "no_thrown",
+     "level": "adjust"
+    }
+   ],
+   "messages": [
+    "No thrown spell balls needed. Fits this site's rule.",
+    "Thrown weapons is optional in this game and not allowed here. This map will be marked 'no thrown weapons at this site'."
+   ]
+  },
+  {
+   "name": "pavement surface is an implicit hard surface",
+   "game": {
+    "projectiles": "none",
+    "spell_balls": "none",
+    "siege": "none",
+    "anchored_props": 0,
+    "running_heavy": 1,
+    "intensity": 2,
+    "total_min": 10,
+    "total_max": 30,
+    "field_w_ft": null,
+    "field_h_ft": null,
+    "battle_category": "field_battle",
+    "props": []
+   },
+   "rules": [],
+   "site": {
+    "name": null,
+    "playable_box": null,
+    "has_water": false,
+    "surface": "pavement"
+   },
+   "expect": [
+    {
+     "rule": "hard_surface",
+     "level": "warn"
+    }
+   ],
+   "messages": [
+    "This game has heavy running or high intensity. This site has a hard surface."
+   ]
+  },
+  {
+   "name": "indoor floor and gravel count too",
+   "game": {
+    "projectiles": "none",
+    "spell_balls": "none",
+    "siege": "none",
+    "anchored_props": 0,
+    "running_heavy": 0,
+    "intensity": 5,
+    "total_min": 10,
+    "total_max": 30,
+    "field_w_ft": null,
+    "field_h_ft": null,
+    "battle_category": "field_battle",
+    "props": []
+   },
+   "rules": [],
+   "site": {
+    "name": null,
+    "playable_box": null,
+    "has_water": false,
+    "surface": "gravel"
+   },
+   "expect": [
+    {
+     "rule": "hard_surface",
+     "level": "warn"
+    }
+   ]
+  },
+  {
+   "name": "grass is not a hard surface",
+   "game": {
+    "projectiles": "none",
+    "spell_balls": "none",
+    "siege": "none",
+    "anchored_props": 0,
+    "running_heavy": 1,
+    "intensity": 2,
+    "total_min": 10,
+    "total_max": 30,
+    "field_w_ft": null,
+    "field_h_ft": null,
+    "battle_category": "field_battle",
+    "props": []
+   },
+   "rules": [],
+   "site": {
+    "name": null,
+    "playable_box": null,
+    "has_water": false,
+    "surface": "grass"
+   },
+   "expect": []
+  },
+  {
+   "name": "hard surface rule and pavement warn once",
+   "game": {
+    "projectiles": "none",
+    "spell_balls": "none",
+    "siege": "none",
+    "anchored_props": 0,
+    "running_heavy": 1,
+    "intensity": 2,
+    "total_min": 10,
+    "total_max": 30,
+    "field_w_ft": null,
+    "field_h_ft": null,
+    "battle_category": "field_battle",
+    "props": []
+   },
+   "rules": [
+    {
+     "rule": "hard_surface",
+     "value_int": null,
+     "value_text": null,
+     "note": ""
+    }
+   ],
+   "site": {
+    "name": null,
+    "playable_box": null,
+    "has_water": false,
+    "surface": "pavement"
+   },
+   "expect": [
+    {
+     "rule": "hard_surface",
+     "level": "warn"
+    }
+   ]
+  }
+ ],
+ "ack_cases": [
+  {
+   "name": "ack kept when value unchanged",
+   "rules": [
+    {
+     "rule": "max_players",
+     "value_int": 16,
+     "value_text": null,
+     "note": ""
+    }
+   ],
+   "acks": [
+    {
+     "rule": "max_players",
+     "sig": "16|"
+    }
+   ],
+   "expectValid": [
+    "max_players"
+   ]
+  },
+  {
+   "name": "ack dropped when value changed",
+   "rules": [
+    {
+     "rule": "max_players",
+     "value_int": 12,
+     "value_text": null,
+     "note": ""
+    }
+   ],
+   "acks": [
+    {
+     "rule": "max_players",
+     "sig": "16|"
+    }
+   ],
+   "expectValid": []
+  },
+  {
+   "name": "ack dropped when rule gone",
+   "rules": [
+    {
+     "rule": "no_siege",
+     "value_int": null,
+     "value_text": null,
+     "note": ""
+    }
+   ],
+   "acks": [
+    {
+     "rule": "no_projectiles",
+     "sig": "|"
+    }
+   ],
+   "expectValid": []
+  }
+ ]
+}

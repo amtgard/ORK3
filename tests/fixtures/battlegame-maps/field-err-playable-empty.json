@@ -1,0 +1,33 @@
+{
+  "name": "No playable cells",
+  "kind": "field",
+  "doc": {
+    "schema": 1,
+    "kind": "field",
+    "cell_ft": 5,
+    "grid": {
+      "w": 20,
+      "h": 14
+    },
+    "north": 0,
+    "playable": [],
+    "nogo": [],
+    "layers": [
+      {
+        "id": "terrain",
+        "elements": []
+      },
+      {
+        "id": "features",
+        "elements": []
+      }
+    ],
+    "labels": []
+  },
+  "expect": {
+    "errors": [
+      "playable_empty playable"
+    ],
+    "warnings": []
+  }
+}

@@ -1,0 +1,263 @@
+{
+ "name": "A field a little too narrow: the two outer capture points do not fit, so the game cannot be played as drawn",
+ "game": {
+  "teams": [
+   {
+    "id": 1
+   },
+   {
+    "id": 2
+   }
+  ],
+  "objective_ids": [
+   1,
+   2,
+   3,
+   4,
+   5
+  ],
+  "players_max": null
+ },
+ "source_base": null,
+ "source_rules": null,
+ "target_rules": [],
+ "layout": {
+  "schema": 1,
+  "kind": "layout",
+  "cell_ft": 5,
+  "grid": {
+   "w": 30,
+   "h": 20
+  },
+  "base": {
+   "field_id": 1,
+   "version": 1
+  },
+  "playable": null,
+  "layers": [
+   {
+    "id": "zones",
+    "elements": []
+   },
+   {
+    "id": "structures",
+    "elements": []
+   },
+   {
+    "id": "markers",
+    "elements": [
+     {
+      "id": "m1",
+      "type": "capture_point",
+      "shape": {
+       "kind": "point",
+       "x": 2,
+       "y": 10
+      },
+      "objective_id": 1
+     },
+     {
+      "id": "m2",
+      "type": "capture_point",
+      "shape": {
+       "kind": "point",
+       "x": 8,
+       "y": 10
+      },
+      "objective_id": 2
+     },
+     {
+      "id": "m3",
+      "type": "capture_point",
+      "shape": {
+       "kind": "point",
+       "x": 14,
+       "y": 10
+      },
+      "objective_id": 3
+     },
+     {
+      "id": "m4",
+      "type": "capture_point",
+      "shape": {
+       "kind": "point",
+       "x": 20,
+       "y": 10
+      },
+      "objective_id": 4
+     },
+     {
+      "id": "m5",
+      "type": "capture_point",
+      "shape": {
+       "kind": "point",
+       "x": 26,
+       "y": 10
+      },
+      "objective_id": 5
+     },
+     {
+      "id": "m6",
+      "type": "team_start",
+      "shape": {
+       "kind": "point",
+       "x": 14,
+       "y": 4
+      },
+      "team_id": 1
+     },
+     {
+      "id": "m7",
+      "type": "team_start",
+      "shape": {
+       "kind": "point",
+       "x": 14,
+       "y": 16
+      },
+      "team_id": 2
+     }
+    ]
+   }
+  ],
+  "labels": [],
+  "annotations": []
+ },
+ "target": {
+  "schema": 1,
+  "kind": "field",
+  "cell_ft": 5,
+  "grid": {
+   "w": 30,
+   "h": 20
+  },
+  "north": 0,
+  "playable": [
+   [
+    0,
+    8,
+    20
+   ],
+   [
+    1,
+    8,
+    20
+   ],
+   [
+    2,
+    8,
+    20
+   ],
+   [
+    3,
+    8,
+    20
+   ],
+   [
+    4,
+    8,
+    20
+   ],
+   [
+    5,
+    8,
+    20
+   ],
+   [
+    6,
+    8,
+    20
+   ],
+   [
+    7,
+    8,
+    20
+   ],
+   [
+    8,
+    8,
+    20
+   ],
+   [
+    9,
+    8,
+    20
+   ],
+   [
+    10,
+    8,
+    20
+   ],
+   [
+    11,
+    8,
+    20
+   ],
+   [
+    12,
+    8,
+    20
+   ],
+   [
+    13,
+    8,
+    20
+   ],
+   [
+    14,
+    8,
+    20
+   ],
+   [
+    15,
+    8,
+    20
+   ],
+   [
+    16,
+    8,
+    20
+   ],
+   [
+    17,
+    8,
+    20
+   ],
+   [
+    18,
+    8,
+    20
+   ],
+   [
+    19,
+    8,
+    20
+   ]
+  ],
+  "nogo": [],
+  "layers": [
+   {
+    "id": "terrain",
+    "elements": []
+   },
+   {
+    "id": "features",
+    "elements": []
+   }
+  ],
+  "labels": [],
+  "annotations": []
+ },
+ "expect": {
+  "verdict": "does_not_fit",
+  "transform": {
+   "rot": 0,
+   "mirror": false,
+   "dx": 2,
+   "dy": 4
+  },
+  "misfit_ids": [
+   "m1",
+   "m5"
+  ]
+ }
+}

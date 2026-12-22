@@ -1,0 +1,11 @@
+{
+  "name": "Nested nine deep",
+  "kind": "field",
+  "raw": "{\"schema\":1,\"a\":[[[[[[[[1]]]]]]]]}",
+  "expect": {
+    "errors": [
+      "too_deep"
+    ],
+    "warnings": []
+  }
+}

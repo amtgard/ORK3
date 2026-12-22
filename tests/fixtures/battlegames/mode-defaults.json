@@ -1,0 +1,65 @@
+[
+  {
+    "name": "ditch fills every unset switch it implies",
+    "modes": ["ditch"],
+    "core": {},
+    "expected": {
+      "set": {"magic": "none", "projectiles": "none", "spell_balls": "none", "siege": "none", "armor": "none", "shields": "unbreakable", "classes_mode": "none"},
+      "mixed": []
+    }
+  },
+  {
+    "name": "a value already chosen is never overwritten",
+    "modes": ["ditch"],
+    "core": {"magic": "allowed", "shields": "breakable"},
+    "expected": {
+      "set": {"projectiles": "none", "spell_balls": "none", "siege": "none", "armor": "none", "classes_mode": "none"},
+      "mixed": []
+    }
+  },
+  {
+    "name": "militia and full class: the most permissive tri-state wins and is flagged mixed",
+    "modes": ["militia", "full_class"],
+    "core": {},
+    "expected": {"set": {"magic": "allowed", "spell_balls": "allowed"}, "mixed": ["magic", "spell_balls"]}
+  },
+  {
+    "name": "a mode with no defaults suggests nothing",
+    "modes": ["ditch", "scenario"],
+    "core": {},
+    "expected": {"set": {}, "mixed": []}
+  },
+  {
+    "name": "ditch and militia: agreed switches are set, the rest are skipped",
+    "modes": ["ditch", "militia"],
+    "core": {},
+    "expected": {
+      "set": {"magic": "none", "spell_balls": "none", "classes_mode": "none", "projectiles": "allowed"},
+      "mixed": ["projectiles"]
+    }
+  },
+  {
+    "name": "full class alone: every class is in, casting and thrown magic allowed",
+    "modes": ["full_class"],
+    "core": {},
+    "expected": {"set": {"magic": "allowed", "spell_balls": "allowed", "classes_mode": "all"}, "mixed": []}
+  },
+  {
+    "name": "full class, no magic: every class is in, no casters",
+    "modes": ["full_class_no_magic"],
+    "core": {},
+    "expected": {"set": {"magic": "none", "spell_balls": "none", "classes_mode": "all"}, "mixed": []}
+  },
+  {
+    "name": "ditch and full class disagree on classes: that switch is left alone",
+    "modes": ["ditch", "full_class"],
+    "core": {},
+    "expected": {"set": {"magic": "allowed", "spell_balls": "allowed"}, "mixed": ["magic", "spell_balls"]}
+  },
+  {
+    "name": "no modes ticked",
+    "modes": [],
+    "core": {},
+    "expected": {"set": {}, "mixed": []}
+  }
+]

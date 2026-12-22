@@ -1,0 +1,199 @@
+{
+  "name": "Two bells: one is far nearer the other team's start",
+  "kind": "layout",
+  "expect": {
+    "errors": [],
+    "warnings": [
+      "owned_imbalance layers[2].elements[3]"
+    ]
+  },
+  "refs": {
+    "team": [
+      1,
+      2
+    ],
+    "objective": [
+      10,
+      11
+    ],
+    "zone": [
+      5
+    ]
+  },
+  "base": null,
+  "game": {
+    "teams": [
+      {
+        "id": 1
+      },
+      {
+        "id": 2
+      }
+    ],
+    "objective_ids": [
+      10
+    ],
+    "players_max": null
+  },
+  "doc": {
+    "schema": 1,
+    "kind": "layout",
+    "cell_ft": 5,
+    "grid": {
+      "w": 30,
+      "h": 20
+    },
+    "base": null,
+    "playable": [
+      [
+        1,
+        1,
+        28
+      ],
+      [
+        2,
+        1,
+        28
+      ],
+      [
+        3,
+        1,
+        28
+      ],
+      [
+        4,
+        1,
+        28
+      ],
+      [
+        5,
+        1,
+        28
+      ],
+      [
+        6,
+        1,
+        28
+      ],
+      [
+        7,
+        1,
+        28
+      ],
+      [
+        8,
+        1,
+        28
+      ],
+      [
+        9,
+        1,
+        28
+      ],
+      [
+        10,
+        1,
+        28
+      ],
+      [
+        11,
+        1,
+        28
+      ],
+      [
+        12,
+        1,
+        28
+      ],
+      [
+        13,
+        1,
+        28
+      ],
+      [
+        14,
+        1,
+        28
+      ],
+      [
+        15,
+        1,
+        28
+      ],
+      [
+        16,
+        1,
+        28
+      ],
+      [
+        17,
+        1,
+        28
+      ],
+      [
+        18,
+        1,
+        28
+      ]
+    ],
+    "layers": [
+      {
+        "id": "zones",
+        "elements": []
+      },
+      {
+        "id": "structures",
+        "elements": []
+      },
+      {
+        "id": "markers",
+        "elements": [
+          {
+            "id": "m1",
+            "type": "team_start",
+            "shape": {
+              "kind": "point",
+              "x": 2,
+              "y": 10
+            },
+            "team_id": 1
+          },
+          {
+            "id": "m2",
+            "type": "team_start",
+            "shape": {
+              "kind": "point",
+              "x": 28,
+              "y": 10
+            },
+            "team_id": 2
+          },
+          {
+            "id": "m3",
+            "type": "capture_point",
+            "shape": {
+              "kind": "point",
+              "x": 5,
+              "y": 10
+            },
+            "objective_id": 10,
+            "team_id": 1
+          },
+          {
+            "id": "m4",
+            "type": "capture_point",
+            "shape": {
+              "kind": "point",
+              "x": 12,
+              "y": 10
+            },
+            "objective_id": 10,
+            "team_id": 2
+          }
+        ]
+      }
+    ],
+    "labels": [],
+    "annotations": []
+  }
+}

@@ -1,0 +1,52 @@
+/* CA-05 game-day plans. Colours come from the --ork-* theme variables. */
+.bgx-input { display: block; width: 100%; box-sizing: border-box; min-height: var(--bgl-ctl-h); margin: 6px 0; padding: 6px 8px; font-family: inherit; font-size: var(--bgl-ctl-fs); color: inherit; background: var(--ork-input-bg, transparent); border: 1px solid var(--ork-border); border-radius: 6px; }
+.bgx-input.bgx-num { display: inline-block; width: 6em; }
+.bgx-planpage .rp-sidebar .bgx-minutes { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.bgx-row { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
+.bgx-check { display: flex; align-items: center; gap: 8px; min-height: var(--bgl-row-h); }
+.bgx-check input { width: var(--bgl-box); height: var(--bgl-box); margin: 0; }
+.bgx-muted { color: var(--ork-text-on-ground); }
+.bgx-msg { margin: 8px 0 0; }
+.bgx-msg:empty { margin: 0; }
+.bgx-bad { color: var(--ork-badge-red-text); }
+.bgx-danger { border-color: var(--ork-badge-red-text); color: var(--ork-badge-red-text); }
+.bgx-results { list-style: none; margin: 0; padding: 0; }
+.bgx-items { list-style: decimal; margin: 0; padding-left: 1.4em; }
+.bgx-result { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 0; border-top: 1px solid var(--ork-border); }
+.bgx-item { padding: 8px 0; border-top: 1px solid var(--ork-border); }
+.bgx-items > :first-child, .bgx-results > :first-child { border-top: 0; }
+.bgx-items + .bgl-btn { margin-top: 8px; }
+.bgx-items:empty { display: none; }
+/* One row per game with a mouse: minutes, note, backup, then the order buttons. It wraps on a phone. */
+.bgx-item-fields { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin-top: 4px; }
+.bgx-item-fields .bgx-input { margin: 0; }
+.bgx-item-fields > .bgx-input { flex: 1 1 220px; width: auto; }
+.bgx-item-fields .bgx-row { margin: 0; }
+.bgx-planpage .bgl-field .bgx-input { margin: 0; }
+.bgx-item-head { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+.bgx-carry { margin: 4px 0; font-style: italic; }
+.bgx-headcount { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 8px; font-weight: bold; }
+.bgx-savebar { margin-top: 12px; }
+.bgx-planpage .rp-body[inert] { opacity: 0.6; }
+.bgx-savebar .bgx-msg { margin: 0 0 6px; }
+.bgx-savebar .bgx-msg:empty { margin: 0; }
+@media (max-width: 768px) {
+    .bgx-savebar { position: sticky; bottom: 0; z-index: 5; padding: 8px 0 calc(8px + env(safe-area-inset-bottom)); background: var(--ork-card-bg); border-top: 1px solid var(--ork-border); }
+    .bgx-savebar .bgl-btn { width: 100%; }
+}
+.bgx-total { font-size: 1.3em; font-weight: bold; }
+.bgx-warn { margin: 4px 0; font-weight: bold; }
+.bgl-actions > .bgx-addbox { order: 9; flex: 1 1 100%; margin: 0; }
+.bgx-addbox { box-sizing: border-box; margin: 8px 0; padding: 8px 12px; border: 1px solid var(--ork-border); border-radius: 8px; }
+.bgx-addbox p { margin: 0 0 6px; }
+.bgx-addbox button { margin: 0 6px 6px 0; }
+@media print {
+    .no-print, .bgl-nav, .rp-header-actions { display: none !important; }
+    .bgx-planpage .rp-body { display: block; }
+    .bgx-input { border: 0; padding: 0; min-height: 0; }
+    .bgx-input:not(.bgx-num)::placeholder { color: transparent; }
+    .bgx-item { break-inside: avoid; }
+    /* White paper in either theme: the dark theme's light text would print light grey. */
+    .bgx-planpage, .bgx-planpage * { color: #000 !important; background: transparent !important; text-shadow: none !important; }
+    html .bgl-root .rp-header .rp-header-title, html[data-theme="dark"] .bgl-root .rp-header .rp-header-title { color: #000 !important; text-shadow: none !important; }
+}

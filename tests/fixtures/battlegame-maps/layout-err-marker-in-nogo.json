@@ -1,0 +1,63 @@
+{
+  "name": "Marker in a no-go cell",
+  "kind": "layout",
+  "expect": {
+    "errors": [
+      "in_nogo layers[2].elements[0].shape"
+    ],
+    "warnings": []
+  },
+  "refs": {
+    "team": [
+      1,
+      2
+    ],
+    "objective": [
+      10
+    ],
+    "zone": [
+      5
+    ]
+  },
+  "base": "field-valid-l-shape",
+  "doc": {
+    "schema": 1,
+    "kind": "layout",
+    "cell_ft": 5,
+    "grid": {
+      "w": 24,
+      "h": 16
+    },
+    "base": {
+      "field_id": 1,
+      "version": 1
+    },
+    "playable": null,
+    "layers": [
+      {
+        "id": "zones",
+        "elements": []
+      },
+      {
+        "id": "structures",
+        "elements": []
+      },
+      {
+        "id": "markers",
+        "elements": [
+          {
+            "id": "m1",
+            "type": "reeve",
+            "shape": {
+              "kind": "point",
+              "x": 3,
+              "y": 14
+            }
+          }
+        ]
+      }
+    ],
+    "labels": [],
+    "annotations": []
+  }
+}

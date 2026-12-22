@@ -1,0 +1,187 @@
+{
+  "name": "CTF layout on the L-shaped base",
+  "kind": "layout",
+  "expect": {
+    "errors": [],
+    "warnings": [],
+    "summary": {
+      "element_count": 7,
+      "label_count": 1,
+      "annotation_count": 2
+    }
+  },
+  "refs": {
+    "team": [
+      1,
+      2
+    ],
+    "objective": [
+      10
+    ],
+    "zone": [
+      5
+    ]
+  },
+  "base": "field-valid-l-shape",
+  "game": {
+    "teams": [
+      {
+        "id": 1
+      },
+      {
+        "id": 2
+      }
+    ],
+    "objective_ids": [
+      10
+    ],
+    "players_max": null
+  },
+  "doc": {
+    "schema": 1,
+    "kind": "layout",
+    "cell_ft": 5,
+    "grid": {
+      "w": 24,
+      "h": 16
+    },
+    "base": {
+      "field_id": 1,
+      "version": 1
+    },
+    "playable": null,
+    "layers": [
+      {
+        "id": "zones",
+        "elements": [
+          {
+            "id": "z1",
+            "type": "safe_zone",
+            "zone_id": 5,
+            "team_id": 1,
+            "shape": {
+              "kind": "rect",
+              "x": 2,
+              "y": 2,
+              "w": 3,
+              "h": 3
+            }
+          }
+        ]
+      },
+      {
+        "id": "structures",
+        "elements": [
+          {
+            "id": "s1",
+            "type": "wall",
+            "shape": {
+              "kind": "line",
+              "points": [
+                [
+                  10,
+                  2
+                ],
+                [
+                  10,
+                  6
+                ]
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "id": "markers",
+        "elements": [
+          {
+            "id": "m1",
+            "type": "team_start",
+            "shape": {
+              "kind": "point",
+              "x": 3,
+              "y": 3
+            },
+            "team_id": 1,
+            "seq": 1
+          },
+          {
+            "id": "m2",
+            "type": "team_start",
+            "shape": {
+              "kind": "point",
+              "x": 20,
+              "y": 3
+            },
+            "team_id": 2,
+            "seq": 1
+          },
+          {
+            "id": "m3",
+            "type": "flag",
+            "shape": {
+              "kind": "point",
+              "x": 12,
+              "y": 5
+            },
+            "objective_id": 10,
+            "team_id": 1
+          },
+          {
+            "id": "m4",
+            "type": "spawn",
+            "shape": {
+              "kind": "point",
+              "x": 4,
+              "y": 10
+            },
+            "team_id": 1
+          },
+          {
+            "id": "m5",
+            "type": "spawn",
+            "shape": {
+              "kind": "point",
+              "x": 19,
+              "y": 4
+            },
+            "team_id": 2
+          }
+        ]
+      }
+    ],
+    "labels": [
+      {
+        "id": "l1",
+        "text": "North camp",
+        "at": [
+          3.0,
+          1.0
+        ]
+      }
+    ],
+    "annotations": [
+      {
+        "id": "a1",
+        "type": "range_ring",
+        "at": [
+          3,
+          3
+        ],
+        "radius_ft": 30
+      },
+      {
+        "id": "a2",
+        "type": "measure",
+        "from": [
+          3.5,
+          3.5
+        ],
+        "to": [
+          12.5,
+          5.5
+        ]
+      }
+    ]
+  }
+}

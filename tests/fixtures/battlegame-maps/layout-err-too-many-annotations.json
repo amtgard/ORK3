@@ -1,0 +1,243 @@
+{
+  "name": "21 annotations",
+  "kind": "layout",
+  "expect": {
+    "errors": [
+      "too_many_annotations annotations"
+    ],
+    "warnings": []
+  },
+  "refs": {
+    "team": [
+      1,
+      2
+    ],
+    "objective": [
+      10
+    ],
+    "zone": [
+      5
+    ]
+  },
+  "base": "field-valid-l-shape",
+  "doc": {
+    "schema": 1,
+    "kind": "layout",
+    "cell_ft": 5,
+    "grid": {
+      "w": 24,
+      "h": 16
+    },
+    "base": {
+      "field_id": 1,
+      "version": 1
+    },
+    "playable": null,
+    "layers": [
+      {
+        "id": "zones",
+        "elements": []
+      },
+      {
+        "id": "structures",
+        "elements": []
+      },
+      {
+        "id": "markers",
+        "elements": []
+      }
+    ],
+    "labels": [],
+    "annotations": [
+      {
+        "id": "a1",
+        "type": "range_ring",
+        "at": [
+          3,
+          3
+        ],
+        "radius_ft": 5
+      },
+      {
+        "id": "a2",
+        "type": "range_ring",
+        "at": [
+          3,
+          3
+        ],
+        "radius_ft": 5
+      },
+      {
+        "id": "a3",
+        "type": "range_ring",
+        "at": [
+          3,
+          3
+        ],
+        "radius_ft": 5
+      },
+      {
+        "id": "a4",
+        "type": "range_ring",
+        "at": [
+          3,
+          3
+        ],
+        "radius_ft": 5
+      },
+      {
+        "id": "a5",
+        "type": "range_ring",
+        "at": [
+          3,
+          3
+        ],
+        "radius_ft": 5
+      },
+      {
+        "id": "a6",
+        "type": "range_ring",
+        "at": [
+          3,
+          3
+        ],
+        "radius_ft": 5
+      },
+      {
+        "id": "a7",
+        "type": "range_ring",
+        "at": [
+          3,
+          3
+        ],
+        "radius_ft": 5
+      },
+      {
+        "id": "a8",
+        "type": "range_ring",
+        "at": [
+          3,
+          3
+        ],
+        "radius_ft": 5
+      },
+      {
+        "id": "a9",
+        "type": "range_ring",
+        "at": [
+          3,
+          3
+        ],
+        "radius_ft": 5
+      },
+      {
+        "id": "a10",
+        "type": "range_ring",
+        "at": [
+          3,
+          3
+        ],
+        "radius_ft": 5
+      },
+      {
+        "id": "a11",
+        "type": "range_ring",
+        "at": [
+          3,
+          3
+        ],
+        "radius_ft": 5
+      },
+      {
+        "id": "a12",
+        "type": "range_ring",
+        "at": [
+          3,
+          3
+        ],
+        "radius_ft": 5
+      },
+      {
+        "id": "a13",
+        "type": "range_ring",
+        "at": [
+          3,
+          3
+        ],
+        "radius_ft": 5
+      },
+      {
+        "id": "a14",
+        "type": "range_ring",
+        "at": [
+          3,
+          3
+        ],
+        "radius_ft": 5
+      },
+      {
+        "id": "a15",
+        "type": "range_ring",
+        "at": [
+          3,
+          3
+        ],
+        "radius_ft": 5
+      },
+      {
+        "id": "a16",
+        "type": "range_ring",
+        "at": [
+          3,
+          3
+        ],
+        "radius_ft": 5
+      },
+      {
+        "id": "a17",
+        "type": "range_ring",
+        "at": [
+          3,
+          3
+        ],
+        "radius_ft": 5
+      },
+      {
+        "id": "a18",
+        "type": "range_ring",
+        "at": [
+          3,
+          3
+        ],
+        "radius_ft": 5
+      },
+      {
+        "id": "a19",
+        "type": "range_ring",
+        "at": [
+          3,
+          3
+        ],
+        "radius_ft": 5
+      },
+      {
+        "id": "a20",
+        "type": "range_ring",
+        "at": [
+          3,
+          3
+        ],
+        "radius_ft": 5
+      },
+      {
+        "id": "a21",
+        "type": "range_ring",
+        "at": [
+          3,
+          3
+        ],
+        "radius_ft": 5
+      }
+    ]
+  }
+}

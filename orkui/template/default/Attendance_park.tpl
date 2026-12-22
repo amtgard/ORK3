@@ -580,6 +580,42 @@ html[data-theme="dark"] .att-qa-empty { color: var(--ork-text-muted); }
 
 		<!-- Table area -->
 		<div class="rp-table-area">
+<?php if ((int)$Id > 0 && bgl_enabled()) : ?>
+			<?php /* Battle game suggestions: closed and empty until opened. Nothing is fetched, parsed or queried before then. */ ?>
+			<details class="bgl-suggest" id="bgl-suggest" data-park="<?=(int)$Id?>" data-date="<?=htmlspecialchars($AttendanceDate)?>" data-listed="<?=(int)$total?>" data-base="<?=UIR?>">
+				<summary class="bgl-suggest-summary"><i class="fas fa-chess-knight" aria-hidden="true"></i> Battle games for today<span class="bgl-suggest-n"></span></summary>
+				<div class="bgl-suggest-body" id="bgl-suggest-body"></div>
+			</details>
+			<script>
+			(function () {
+				var d = document.getElementById('bgl-suggest');
+				if (!d) return;
+				var loaded = false;
+				var listed = parseInt(d.getAttribute('data-listed'), 10), sn = d.querySelector('.bgl-suggest-n');
+				if (sn && listed > 0) sn.textContent = ' (' + listed + ' signed in)';
+				// The sign-in form posts and reloads the page: keep the panel open across it (this tab, this park and day).
+				var openKey = 'bgl-suggest-open:' + parseInt(d.getAttribute('data-park'), 10) + ':' + d.getAttribute('data-date');
+				d.addEventListener('toggle', function () {
+					try { if (d.open) sessionStorage.setItem(openKey, '1'); else sessionStorage.removeItem(openKey); } catch (e) { /* storage may be blocked */ }
+					if (!d.open || loaded) return;
+					loaded = true;
+					var css = document.createElement('link');
+					css.rel = 'stylesheet';
+					css.href = '<?=HTTP_TEMPLATE?>default/style/battlegame.css?v=<?=filemtime(__DIR__ . '/style/battlegame.css')?>';
+					document.head.appendChild(css);
+					var s = document.createElement('script');
+					s.src = '<?=HTTP_TEMPLATE?>default/script/battlegame-suggest.js?v=<?=filemtime(__DIR__ . '/script/battlegame-suggest.js')?>';
+					s.onload = function () { if (window.BglSuggest) window.BglSuggest.init(d); };
+					s.onerror = function () {
+						var b = document.getElementById('bgl-suggest-body');
+						if (b) b.textContent = 'Battle game suggestions are not available right now.';
+					};
+					document.head.appendChild(s);
+				});
+				try { if (sessionStorage.getItem(openKey) === '1') d.open = true; } catch (e) { /* storage may be blocked */ }
+			})();
+			</script>
+<?php endif; ?>
 <?php if ($show_chart) : ?>
 			<div class="att-chart-card" style="margin-bottom:16px;">
 				<div class="att-chart-title"><i class="fas fa-shield-alt"></i> Attendees by Class <i class="fas fa-chevron-down att-chart-chevron"></i></div>

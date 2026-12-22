@@ -1,0 +1,10 @@
+/* CA-07 after-game feedback taps. Colours come from the --ork-* theme variables. */
+.bgx-fb { flex-basis: 100%; margin: 8px 0; padding: 8px; border: 1px solid var(--ork-border); border-radius: 8px; }
+.bgx-fb-title { margin: 0 0 6px; font-weight: bold; }
+.bgx-fb-group { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 6px 0; }
+.bgx-fb-label { min-width: 9em; color: var(--ork-text-on-ground); }
+.bgx-fb-btn[aria-pressed="true"] { font-weight: bold; outline: 2px solid var(--ork-link); }
+.bgx-fb-input { display: block; width: 100%; box-sizing: border-box; min-height: var(--bgl-ctl-h); margin: 6px 0; padding: 6px 8px; font-family: inherit; font-size: var(--bgl-ctl-fs); color: inherit; background: var(--ork-input-bg, transparent); border: 1px solid var(--ork-border); border-radius: 6px; }
+.bgx-fb-msg { min-height: 1.2em; color: var(--ork-text-on-ground); }
+.bgx-fb-bad { color: var(--ork-badge-red-text); }
+@media print { .bgx-fb { display: none !important; } }

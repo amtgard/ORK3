@@ -1,0 +1,1252 @@
+[
+    {
+        "name": "Ring the Bell",
+        "doc": {
+            "core": {
+                "title": "Ring the Bell",
+                "summary": "Ring the opposing team's bell.",
+                "origin_kind": "amtgard_standard",
+                "team_structure": "two_team",
+                "count_basis": "per_team",
+                "players_min": 2,
+                "lives_mode": "unlimited",
+                "respawn_trigger": "count",
+                "respawn_location": "base",
+                "respawn_seconds": 15,
+                "win_metric": "points",
+                "win_score_target": 3,
+                "magic": "allowed"
+            },
+            "modes": [
+                {
+                    "mode": "ditch",
+                    "fit": "designed"
+                },
+                {
+                    "mode": "militia",
+                    "fit": "designed"
+                },
+                {
+                    "mode": "full_class",
+                    "fit": "designed"
+                }
+            ],
+            "purposes": [
+                "casual"
+            ],
+            "tags": [],
+            "teams": [
+                {
+                    "key": "t1",
+                    "name": "Red",
+                    "color": "red",
+                    "side": "team",
+                    "size_mode": "even"
+                },
+                {
+                    "key": "t2",
+                    "name": "Blue",
+                    "color": "blue",
+                    "side": "team",
+                    "size_mode": "even"
+                }
+            ],
+            "roles": [],
+            "objectives": [
+                {
+                    "key": "o1",
+                    "type": "strike_target",
+                    "role": "win",
+                    "team_id": null,
+                    "label": "",
+                    "params": {
+                        "target": "bell",
+                        "strikes_to_win": 3
+                    }
+                }
+            ],
+            "restrictions": [],
+            "props": [
+                {
+                    "key": "p1",
+                    "kind": "bell",
+                    "label": "Bell",
+                    "anchored": 0,
+                    "quantity": 1,
+                    "quantity_per": "team",
+                    "substitute": "A shield",
+                    "required": 1
+                }
+            ],
+            "variants": [],
+            "credits": [
+                {
+                    "key": "c1",
+                    "role": "original_author",
+                    "person_name": "Amtgard standard"
+                }
+            ],
+            "objects": [],
+            "zones": [],
+            "staff": []
+        },
+        "totals": [
+            4,
+            null
+        ],
+        "line": "4 or more players · 2 even teams · ditch / militia / full class · unlimited lives, respawn at base on a 15 count · strike a target (3 to win)"
+    },
+    {
+        "name": "Capture the Flag",
+        "doc": {
+            "core": {
+                "title": "Capture the Flag",
+                "summary": "Capture the opposing team's flag.",
+                "origin_kind": "amtgard_standard",
+                "team_structure": "two_team",
+                "count_basis": "per_team",
+                "players_min": 2,
+                "lives_mode": "unlimited",
+                "respawn_trigger": "count",
+                "respawn_location": "base",
+                "respawn_seconds": 60,
+                "refresh_trigger": "optional"
+            },
+            "modes": [
+                {
+                    "mode": "ditch",
+                    "fit": "designed"
+                },
+                {
+                    "mode": "militia",
+                    "fit": "designed"
+                },
+                {
+                    "mode": "full_class",
+                    "fit": "designed"
+                }
+            ],
+            "purposes": [
+                "casual"
+            ],
+            "tags": [],
+            "teams": [
+                {
+                    "key": "t1",
+                    "name": "Red",
+                    "color": "red",
+                    "side": "team",
+                    "size_mode": "even"
+                },
+                {
+                    "key": "t2",
+                    "name": "Blue",
+                    "color": "blue",
+                    "side": "team",
+                    "size_mode": "even"
+                }
+            ],
+            "roles": [],
+            "objectives": [
+                {
+                    "key": "o1",
+                    "type": "capture_flag",
+                    "role": "win",
+                    "team_id": null,
+                    "label": "",
+                    "params": {
+                        "flags_per_team": 1,
+                        "captures_to_win": 3
+                    }
+                }
+            ],
+            "restrictions": [],
+            "props": [
+                {
+                    "key": "p1",
+                    "kind": "flag",
+                    "label": "Flag",
+                    "quantity": 1,
+                    "quantity_per": "team"
+                }
+            ],
+            "variants": [],
+            "credits": [
+                {
+                    "key": "c1",
+                    "role": "original_author",
+                    "person_name": "Amtgard standard"
+                }
+            ],
+            "objects": [],
+            "zones": [],
+            "staff": []
+        },
+        "totals": [
+            4,
+            null
+        ],
+        "line": "4 or more players · 2 even teams · ditch / militia / full class · unlimited lives, respawn at base on a 60 count · capture the flag (3 to win)"
+    },
+    {
+        "name": "Castle Defense",
+        "doc": {
+            "core": {
+                "title": "Castle Defense",
+                "summary": "Defend the castle for as long as possible.",
+                "origin_kind": "amtgard_standard",
+                "team_structure": "asymmetric_attack_defense",
+                "count_basis": "per_team",
+                "players_min": 3,
+                "team_count_min": 2,
+                "lives_mode": "role_specific",
+                "respawn_trigger": "group_size",
+                "respawn_group": 3,
+                "respawn_location": "base",
+                "win_metric": "defense_time",
+                "round_structure": "role_rotation",
+                "role_rotation": "per_round",
+                "refresh_trigger": "per_role_change"
+            },
+            "modes": [
+                {
+                    "mode": "full_class",
+                    "fit": "designed"
+                }
+            ],
+            "purposes": [
+                "casual"
+            ],
+            "tags": [],
+            "teams": [
+                {
+                    "key": "t1",
+                    "name": "Attackers",
+                    "color": "red",
+                    "side": "attackers",
+                    "size_mode": "even",
+                    "lives_mode": "team_pool",
+                    "lives_formula": "2 × players",
+                    "respawn_trigger": "group_size",
+                    "respawn_group": 3
+                },
+                {
+                    "key": "t2",
+                    "name": "Defenders",
+                    "color": "blue",
+                    "side": "defenders",
+                    "size_mode": "even",
+                    "lives_mode": "unlimited",
+                    "respawn_trigger": "instant"
+                }
+            ],
+            "roles": [],
+            "objectives": [
+                {
+                    "key": "o1",
+                    "type": "defend_structure",
+                    "role": "win",
+                    "team_id": null,
+                    "label": "",
+                    "params": {
+                        "scoring": "longest_defense"
+                    }
+                }
+            ],
+            "restrictions": [],
+            "props": [],
+            "variants": [],
+            "credits": [
+                {
+                    "key": "c1",
+                    "role": "original_author",
+                    "person_name": "Amtgard standard"
+                }
+            ],
+            "objects": [],
+            "zones": [
+                {
+                    "key": "z1",
+                    "kind": "castle",
+                    "name": "The castle",
+                    "team_id": "t2"
+                }
+            ],
+            "staff": []
+        },
+        "totals": [
+            6,
+            null
+        ],
+        "line": "6 or more players · attack and defend · full class · depends on role, respawn: when enough dead gather · defend a structure"
+    },
+    {
+        "name": "Regicide",
+        "doc": {
+            "core": {
+                "title": "Regicide",
+                "summary": "Kill the opposing team's Captain.",
+                "origin_kind": "amtgard_standard",
+                "team_structure": "two_team",
+                "count_basis": "per_team",
+                "players_min": 3,
+                "lives_mode": "unlimited",
+                "respawn_trigger": "count",
+                "respawn_location": "base",
+                "respawn_seconds": 60
+            },
+            "modes": [
+                {
+                    "mode": "full_class",
+                    "fit": "designed"
+                },
+                {
+                    "mode": "militia",
+                    "fit": "works"
+                }
+            ],
+            "purposes": [
+                "casual"
+            ],
+            "tags": [],
+            "teams": [
+                {
+                    "key": "t1",
+                    "name": "Red",
+                    "color": "red",
+                    "side": "team",
+                    "size_mode": "even"
+                },
+                {
+                    "key": "t2",
+                    "name": "Blue",
+                    "color": "blue",
+                    "side": "team",
+                    "size_mode": "even"
+                }
+            ],
+            "roles": [
+                {
+                    "key": "r1",
+                    "name": "Captain",
+                    "team_id": "t1",
+                    "count_mode": "per_team",
+                    "count_value": 1,
+                    "lives_mode": "fixed_per_player",
+                    "lives_count": 3
+                },
+                {
+                    "key": "r2",
+                    "name": "Captain",
+                    "team_id": "t2",
+                    "count_mode": "per_team",
+                    "count_value": 1,
+                    "lives_mode": "fixed_per_player",
+                    "lives_count": 3
+                }
+            ],
+            "objectives": [
+                {
+                    "key": "o1",
+                    "type": "vip_assassination",
+                    "role": "win",
+                    "team_id": null,
+                    "label": "",
+                    "params": {
+                        "vip_role": "Captain",
+                        "ends_when": "vip_out_of_lives"
+                    }
+                }
+            ],
+            "restrictions": [],
+            "props": [],
+            "variants": [],
+            "credits": [
+                {
+                    "key": "c1",
+                    "role": "original_author",
+                    "person_name": "Amtgard standard"
+                }
+            ],
+            "objects": [],
+            "zones": [],
+            "staff": []
+        },
+        "totals": [
+            6,
+            null
+        ],
+        "line": "6 or more players · 2 even teams · full class / militia · unlimited lives, respawn at base on a 60 count · kill the VIP"
+    },
+    {
+        "name": "Jugging",
+        "doc": {
+            "core": {
+                "title": "Jugging",
+                "summary": "Score three points and win by two.",
+                "origin_kind": "media",
+                "origin_text": "Blood of Heroes",
+                "team_structure": "two_team",
+                "count_basis": "total",
+                "players_min": 10,
+                "players_max": 10,
+                "reeves_min": 2,
+                "lives_mode": "fixed_per_player",
+                "lives_count": 5,
+                "respawn_trigger": "count_by_hit_severity",
+                "respawn_location": "base",
+                "refresh_trigger": "count_interval",
+                "refresh_value": 100,
+                "win_metric": "points",
+                "win_score_target": 3,
+                "win_margin": 2,
+                "field_w_ft": 100,
+                "field_h_ft": 50,
+                "classes_mode": "none"
+            },
+            "modes": [
+                {
+                    "mode": "ditch",
+                    "fit": "designed"
+                }
+            ],
+            "purposes": [
+                "casual"
+            ],
+            "tags": [],
+            "teams": [
+                {
+                    "key": "t1",
+                    "name": "Red",
+                    "color": "red",
+                    "side": "team",
+                    "size_mode": "even"
+                },
+                {
+                    "key": "t2",
+                    "name": "Blue",
+                    "color": "blue",
+                    "side": "team",
+                    "size_mode": "even"
+                }
+            ],
+            "roles": [],
+            "objectives": [
+                {
+                    "key": "o1",
+                    "type": "ball_sport",
+                    "role": "win",
+                    "team_id": null,
+                    "label": "",
+                    "params": {
+                        "score_by": "Put the dogskull through the opposing goal",
+                        "points_to_win": 3,
+                        "win_margin": 2
+                    }
+                }
+            ],
+            "restrictions": [],
+            "props": [
+                {
+                    "key": "p1",
+                    "kind": "ball",
+                    "label": "Foam dogskull",
+                    "quantity": 1
+                }
+            ],
+            "variants": [],
+            "credits": [
+                {
+                    "key": "c1",
+                    "role": "original_author",
+                    "person_name": "Amtgard standard"
+                }
+            ],
+            "objects": [],
+            "zones": [
+                {
+                    "key": "z1",
+                    "kind": "crease",
+                    "name": "Centre circle",
+                    "size_note": "10 ft across"
+                }
+            ],
+            "staff": [
+                {
+                    "key": "s1",
+                    "role": "timekeeper_counter",
+                    "quantity": 1
+                },
+                {
+                    "key": "s2",
+                    "role": "field_reeve",
+                    "quantity": 2
+                }
+            ]
+        },
+        "totals": [
+            10,
+            10
+        ],
+        "line": "10 players · 2 even teams · ditch · 5 lives, respawn: count depends on the hit · ball sport (first to 3)"
+    },
+    {
+        "name": "Three Man Forever",
+        "doc": {
+            "core": {
+                "title": "Three Man Forever",
+                "summary": "Teams of three fight until one team is left.",
+                "origin_kind": "amtgard_standard",
+                "team_structure": "many_small_teams",
+                "team_size_fixed": 3,
+                "count_basis": "total",
+                "players_min": 12,
+                "lives_mode": "unlimited",
+                "win_metric": "last_standing"
+            },
+            "modes": [
+                {
+                    "mode": "ditch",
+                    "fit": "designed"
+                },
+                {
+                    "mode": "militia",
+                    "fit": "designed"
+                },
+                {
+                    "mode": "full_class",
+                    "fit": "designed"
+                }
+            ],
+            "purposes": [
+                "casual"
+            ],
+            "tags": [],
+            "teams": [],
+            "roles": [],
+            "objectives": [
+                {
+                    "key": "o1",
+                    "type": "elimination",
+                    "role": "win",
+                    "team_id": null,
+                    "label": "",
+                    "params": {
+                        "scope": "team"
+                    }
+                }
+            ],
+            "restrictions": [],
+            "props": [],
+            "variants": [],
+            "credits": [
+                {
+                    "key": "c1",
+                    "role": "original_author",
+                    "person_name": "Amtgard standard"
+                }
+            ],
+            "objects": [],
+            "zones": [],
+            "staff": []
+        },
+        "totals": [
+            12,
+            null
+        ],
+        "line": "12 or more players · teams of 3 · ditch / militia / full class · unlimited lives · eliminate the other side"
+    },
+    {
+        "name": "Assassin Game",
+        "doc": {
+            "core": {
+                "title": "Assassin Game",
+                "summary": "Be the last assassin standing.",
+                "origin_kind": "amtgard_standard",
+                "team_structure": "free_for_all",
+                "count_basis": "total",
+                "players_min": 4,
+                "lives_mode": "single",
+                "respawn_trigger": "none",
+                "win_metric": "last_standing"
+            },
+            "modes": [
+                {
+                    "mode": "ditch",
+                    "fit": "designed"
+                },
+                {
+                    "mode": "militia",
+                    "fit": "designed"
+                },
+                {
+                    "mode": "full_class",
+                    "fit": "designed"
+                }
+            ],
+            "purposes": [
+                "casual"
+            ],
+            "tags": [],
+            "teams": [],
+            "roles": [],
+            "objectives": [
+                {
+                    "key": "o1",
+                    "type": "last_player_standing",
+                    "role": "win",
+                    "team_id": null,
+                    "label": "",
+                    "params": []
+                }
+            ],
+            "restrictions": [],
+            "props": [],
+            "variants": [],
+            "credits": [
+                {
+                    "key": "c1",
+                    "role": "original_author",
+                    "person_name": "Amtgard standard"
+                }
+            ],
+            "objects": [],
+            "zones": [],
+            "staff": []
+        },
+        "totals": [
+            4,
+            null
+        ],
+        "line": "4 or more players · free for all · ditch / militia / full class · one life · last player standing"
+    },
+    {
+        "name": "Domination",
+        "doc": {
+            "core": {
+                "title": "Domination",
+                "summary": "Hold every capture point at once.",
+                "origin_kind": "person",
+                "team_structure": "two_team",
+                "count_basis": "per_team",
+                "players_min": 3,
+                "lives_mode": "unlimited",
+                "respawn_trigger": "count",
+                "respawn_location": "base",
+                "respawn_seconds": 60,
+                "win_metric": "hold_time"
+            },
+            "modes": [
+                {
+                    "mode": "ditch",
+                    "fit": "designed"
+                },
+                {
+                    "mode": "militia",
+                    "fit": "designed"
+                },
+                {
+                    "mode": "full_class",
+                    "fit": "designed"
+                }
+            ],
+            "purposes": [
+                "casual"
+            ],
+            "tags": [],
+            "teams": [
+                {
+                    "key": "t1",
+                    "name": "Red",
+                    "color": "red",
+                    "side": "team",
+                    "size_mode": "even"
+                },
+                {
+                    "key": "t2",
+                    "name": "Blue",
+                    "color": "blue",
+                    "side": "team",
+                    "size_mode": "even"
+                }
+            ],
+            "roles": [],
+            "objectives": [
+                {
+                    "key": "o1",
+                    "type": "control_points",
+                    "role": "win",
+                    "team_id": null,
+                    "label": "",
+                    "params": {
+                        "points": 3,
+                        "capture_by": "Chant for a count of ten",
+                        "scoring": "hold_all"
+                    }
+                }
+            ],
+            "restrictions": [],
+            "props": [],
+            "variants": [],
+            "credits": [
+                {
+                    "key": "c1",
+                    "role": "original_author",
+                    "person_name": "Amtgard standard"
+                }
+            ],
+            "objects": [],
+            "zones": [],
+            "staff": []
+        },
+        "totals": [
+            6,
+            null
+        ],
+        "line": "6 or more players · 2 even teams · ditch / militia / full class · unlimited lives, respawn at base on a 60 count · control points (3 points)"
+    },
+    {
+        "name": "Trollball",
+        "doc": {
+            "core": {
+                "title": "Trollball",
+                "summary": "Score points with the troll's head.",
+                "origin_kind": "other_larp",
+                "team_structure": "two_team",
+                "count_basis": "per_role",
+                "lives_mode": "unlimited",
+                "win_metric": "points"
+            },
+            "modes": [
+                {
+                    "mode": "ditch",
+                    "fit": "designed"
+                }
+            ],
+            "purposes": [
+                "casual"
+            ],
+            "tags": [],
+            "teams": [
+                {
+                    "key": "t1",
+                    "name": "Red",
+                    "color": "red",
+                    "side": "team",
+                    "size_mode": "even"
+                },
+                {
+                    "key": "t2",
+                    "name": "Blue",
+                    "color": "blue",
+                    "side": "team",
+                    "size_mode": "even"
+                }
+            ],
+            "roles": [
+                {
+                    "key": "r1",
+                    "name": "Player",
+                    "count_mode": "per_team",
+                    "count_value": 10
+                },
+                {
+                    "key": "r2",
+                    "name": "Healer",
+                    "count_mode": "per_team",
+                    "count_value": 2
+                }
+            ],
+            "objectives": [
+                {
+                    "key": "o1",
+                    "type": "ball_sport",
+                    "role": "win",
+                    "team_id": null,
+                    "label": "",
+                    "params": {
+                        "score_by": "Carry the troll's head into the opposing zone"
+                    }
+                }
+            ],
+            "restrictions": [],
+            "props": [
+                {
+                    "key": "p1",
+                    "kind": "carried_object",
+                    "label": "Troll's head",
+                    "quantity": 1
+                }
+            ],
+            "variants": [],
+            "credits": [
+                {
+                    "key": "c1",
+                    "role": "original_author",
+                    "person_name": "Amtgard standard"
+                }
+            ],
+            "objects": [],
+            "zones": [],
+            "staff": []
+        },
+        "totals": [
+            24,
+            24
+        ],
+        "line": "24 players · 2 even teams · ditch · unlimited lives · ball sport"
+    },
+    {
+        "name": "Healer's Mercy",
+        "doc": {
+            "core": {
+                "title": "Healer's Mercy",
+                "summary": "The healer saves the charges or the soldiers stop the healer.",
+                "origin_kind": "person",
+                "team_structure": "asymmetric_attack_defense",
+                "count_basis": "per_role",
+                "team_count_min": 3,
+                "lives_mode": "role_specific",
+                "classes_mode": "per_role"
+            },
+            "modes": [
+                {
+                    "mode": "full_class",
+                    "fit": "designed"
+                }
+            ],
+            "purposes": [
+                "casual"
+            ],
+            "tags": [],
+            "teams": [
+                {
+                    "key": "t1",
+                    "name": "Healer",
+                    "color": "green",
+                    "side": "defenders",
+                    "size_mode": "even"
+                },
+                {
+                    "key": "t2",
+                    "name": "Charges",
+                    "color": "sky",
+                    "side": "defenders",
+                    "size_mode": "even"
+                },
+                {
+                    "key": "t3",
+                    "name": "Soldiers",
+                    "color": "red",
+                    "side": "attackers",
+                    "size_mode": "even"
+                }
+            ],
+            "roles": [],
+            "objectives": [
+                {
+                    "key": "o1",
+                    "type": "pve_rescue",
+                    "role": "win",
+                    "team_id": null,
+                    "label": "",
+                    "params": {
+                        "rescue": "The charges"
+                    }
+                }
+            ],
+            "restrictions": [],
+            "props": [],
+            "variants": [],
+            "credits": [
+                {
+                    "key": "c1",
+                    "role": "original_author",
+                    "person_name": "Amtgard standard"
+                }
+            ],
+            "objects": [],
+            "zones": [],
+            "staff": []
+        },
+        "totals": [
+            null,
+            null
+        ],
+        "line": "attack and defend · full class · depends on role · rescue (players against NPCs)"
+    },
+    {
+        "name": "Sharks & Minnows",
+        "doc": {
+            "core": {
+                "title": "Sharks & Minnows",
+                "summary": "Predators convert the prey; the last prey becomes next round's predator.",
+                "origin_kind": "amtgard_standard",
+                "team_structure": "predator_prey",
+                "count_basis": "total",
+                "players_min": 4,
+                "team_switching": "converted_on_death",
+                "lives_mode": "single_per_round",
+                "respawn_trigger": "next_round",
+                "round_structure": "repeat_as_necessary"
+            },
+            "modes": [
+                {
+                    "mode": "ditch",
+                    "fit": "designed"
+                }
+            ],
+            "purposes": [
+                "casual"
+            ],
+            "tags": [],
+            "teams": [],
+            "roles": [],
+            "objectives": [
+                {
+                    "key": "o1",
+                    "type": "infection_conversion",
+                    "role": "win",
+                    "team_id": null,
+                    "label": "",
+                    "params": {
+                        "starting_infected": 1,
+                        "ends_when": "one_left"
+                    }
+                }
+            ],
+            "restrictions": [],
+            "props": [],
+            "variants": [],
+            "credits": [
+                {
+                    "key": "c1",
+                    "role": "original_author",
+                    "person_name": "Amtgard standard"
+                }
+            ],
+            "objects": [],
+            "zones": [],
+            "staff": []
+        },
+        "totals": [
+            4,
+            null
+        ],
+        "line": "4 or more players · predator and prey · ditch · one life a round, respawn: next round · infection"
+    },
+    {
+        "name": "Elfland's Holds",
+        "doc": {
+            "core": {
+                "title": "The Battle for Elfland",
+                "summary": "Capture the fortresses.",
+                "origin_kind": "kingdom",
+                "team_structure": "multi_team",
+                "team_count_min": 3,
+                "team_count_max": 3,
+                "count_basis": "per_team",
+                "players_min": 3,
+                "lives_mode": "unlimited",
+                "respawn_trigger": "count",
+                "respawn_seconds": 60,
+                "respawn_location": "base",
+                "secret_timing": "The time the holds open is kept from the players."
+            },
+            "modes": [
+                {
+                    "mode": "full_class",
+                    "fit": "designed"
+                },
+                {
+                    "mode": "militia",
+                    "fit": "designed"
+                }
+            ],
+            "purposes": [
+                "casual"
+            ],
+            "tags": [],
+            "teams": [
+                {
+                    "key": "t1",
+                    "name": "Red",
+                    "color": "red",
+                    "side": "team",
+                    "size_mode": "even"
+                },
+                {
+                    "key": "t2",
+                    "name": "Blue",
+                    "color": "blue",
+                    "side": "team",
+                    "size_mode": "even"
+                },
+                {
+                    "key": "t3",
+                    "name": "Green",
+                    "color": "green",
+                    "side": "team",
+                    "size_mode": "even"
+                }
+            ],
+            "roles": [],
+            "objectives": [
+                {
+                    "key": "o1",
+                    "type": "control_points",
+                    "role": "win",
+                    "team_id": null,
+                    "label": "",
+                    "params": {
+                        "points": 7,
+                        "capture_by": "Touch the marker",
+                        "scoring": "most_at_end"
+                    }
+                }
+            ],
+            "restrictions": [],
+            "props": [],
+            "variants": [],
+            "credits": [
+                {
+                    "key": "c1",
+                    "role": "original_author",
+                    "person_name": "Amtgard standard"
+                }
+            ],
+            "objects": [],
+            "zones": [],
+            "staff": []
+        },
+        "totals": [
+            9,
+            null
+        ],
+        "line": "9 or more players · 3 teams · militia / full class · unlimited lives, respawn at base on a 60 count · control points (7 points)"
+    },
+    {
+        "name": "Island of Dread",
+        "doc": {
+            "core": {
+                "title": "Island of Dread",
+                "summary": "Survive on the island.",
+                "origin_kind": "internet_unknown",
+                "team_structure": "asymmetric_attack_defense",
+                "count_basis": "total",
+                "lives_mode": "role_specific",
+                "refresh_trigger": "per_role_change",
+                "round_structure": "role_rotation",
+                "role_rotation": "per_round",
+                "battle_category": "water_feature"
+            },
+            "modes": [
+                {
+                    "mode": "full_class",
+                    "fit": "designed"
+                }
+            ],
+            "purposes": [
+                "casual"
+            ],
+            "tags": [],
+            "teams": [
+                {
+                    "key": "t1",
+                    "name": "Attackers",
+                    "color": "red",
+                    "side": "attackers",
+                    "size_mode": "even",
+                    "lives_mode": "unlimited",
+                    "respawn_trigger": "count",
+                    "respawn_seconds": 60
+                },
+                {
+                    "key": "t2",
+                    "name": "Defenders",
+                    "color": "blue",
+                    "side": "defenders",
+                    "size_mode": "even",
+                    "lives_mode": "team_pool",
+                    "lives_formula": "players × 4",
+                    "respawn_trigger": "count",
+                    "respawn_seconds": 30
+                }
+            ],
+            "roles": [],
+            "objectives": [
+                {
+                    "key": "o1",
+                    "type": "crossing_survival",
+                    "role": "win",
+                    "team_id": null,
+                    "label": "",
+                    "params": {
+                        "crossings": null
+                    }
+                }
+            ],
+            "restrictions": [],
+            "props": [],
+            "variants": [],
+            "credits": [
+                {
+                    "key": "c1",
+                    "role": "original_author",
+                    "person_name": "Amtgard standard"
+                }
+            ],
+            "objects": [],
+            "zones": [],
+            "staff": []
+        },
+        "totals": [
+            null,
+            null
+        ],
+        "line": "attack and defend · full class · depends on role · cross and survive"
+    },
+    {
+        "name": "Phoenix Ball",
+        "doc": {
+            "core": {
+                "title": "Phoenix Ball",
+                "summary": "Secure the ball and place it in the opposing basket.",
+                "origin_kind": "person",
+                "team_structure": "two_team",
+                "count_basis": "per_team",
+                "players_min": 6,
+                "lives_mode": "unlimited",
+                "respawn_trigger": "count",
+                "respawn_seconds": 45,
+                "respawn_start": "at_death",
+                "refresh_trigger": "half_time",
+                "win_metric": "points_time_limit",
+                "rules_url": "https://example.org/phoenix-ball",
+                "rules_maintainer": "Tyler Salvador"
+            },
+            "modes": [
+                {
+                    "mode": "full_class",
+                    "fit": "designed"
+                }
+            ],
+            "purposes": [
+                "casual"
+            ],
+            "tags": [],
+            "teams": [
+                {
+                    "key": "t1",
+                    "name": "Red",
+                    "color": "red",
+                    "side": "team",
+                    "size_mode": "even"
+                },
+                {
+                    "key": "t2",
+                    "name": "Blue",
+                    "color": "blue",
+                    "side": "team",
+                    "size_mode": "even"
+                }
+            ],
+            "roles": [],
+            "objectives": [
+                {
+                    "key": "o1",
+                    "type": "ball_sport",
+                    "role": "win",
+                    "team_id": null,
+                    "label": "",
+                    "params": {
+                        "score_by": "Put the ball in the opposing basket"
+                    }
+                }
+            ],
+            "restrictions": [],
+            "props": [],
+            "variants": [],
+            "credits": [
+                {
+                    "key": "c1",
+                    "role": "original_author",
+                    "person_name": "Amtgard standard"
+                }
+            ],
+            "objects": [],
+            "zones": [],
+            "staff": []
+        },
+        "totals": [
+            12,
+            null
+        ],
+        "line": "12 or more players · 2 even teams · full class · unlimited lives, respawn on a 45 count · ball sport"
+    },
+    {
+        "name": "Tavern Brawl",
+        "doc": {
+            "core": {
+                "title": "Tavern Brawl",
+                "summary": "Brawl with improvised items.",
+                "origin_kind": "amtgard_standard",
+                "team_structure": "free_for_all",
+                "count_basis": "total",
+                "lives_mode": "unlimited",
+                "respawn_trigger": "count",
+                "respawn_seconds": 60,
+                "weapon_rule": "improvised"
+            },
+            "modes": [
+                {
+                    "mode": "sandbox_roleplay",
+                    "fit": "designed"
+                }
+            ],
+            "purposes": [
+                "casual"
+            ],
+            "tags": [],
+            "teams": [],
+            "roles": [],
+            "objectives": [
+                {
+                    "key": "o1",
+                    "type": "brawl",
+                    "role": "win",
+                    "team_id": null,
+                    "label": "",
+                    "params": {
+                        "description": "Fight with whatever is to hand."
+                    }
+                }
+            ],
+            "restrictions": [],
+            "props": [
+                {
+                    "key": "p1",
+                    "kind": "improvised",
+                    "label": "Improvised items",
+                    "required": 0
+                }
+            ],
+            "variants": [],
+            "credits": [
+                {
+                    "key": "c1",
+                    "role": "original_author",
+                    "person_name": "Amtgard standard"
+                }
+            ],
+            "objects": [],
+            "zones": [],
+            "staff": []
+        },
+        "totals": [
+            null,
+            null
+        ],
+        "line": "free for all · sandbox roleplay · unlimited lives, respawn on a 60 count · brawl"
+    }
+]

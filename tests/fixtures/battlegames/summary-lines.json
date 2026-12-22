@@ -1,0 +1,538 @@
+[
+  {
+    "name": "full example from the plan",
+    "core": {
+      "team_structure": "two_team",
+      "count_basis": "per_team",
+      "players_min": 4,
+      "players_max": 10,
+      "lives_mode": "fixed_per_player",
+      "lives_count": 3,
+      "respawn_trigger": "count",
+      "respawn_seconds": 30,
+      "respawn_location": "base"
+    },
+    "modes": [
+      {
+        "mode": "full_class",
+        "fit": "designed"
+      }
+    ],
+    "teams": [],
+    "roles": [],
+    "objectives": [
+      {
+        "type": "capture_flag",
+        "role": "win",
+        "label": "",
+        "params": {
+          "captures_to_win": 3
+        }
+      }
+    ],
+    "totals": [
+      8,
+      20
+    ],
+    "line": "8 to 20 players · 2 even teams · full class · 3 lives, respawn at base on a 30 count · capture the flag (3 to win)"
+  },
+  {
+    "name": "total basis, minimum only",
+    "core": {
+      "count_basis": "total",
+      "players_min": 8
+    },
+    "modes": [],
+    "teams": [],
+    "roles": [],
+    "objectives": [],
+    "totals": [
+      8,
+      null
+    ],
+    "line": "8 or more players"
+  },
+  {
+    "name": "total basis, maximum only",
+    "core": {
+      "count_basis": "total",
+      "players_max": 20
+    },
+    "modes": [],
+    "teams": [],
+    "roles": [],
+    "objectives": [],
+    "totals": [
+      null,
+      20
+    ],
+    "line": "up to 20 players"
+  },
+  {
+    "name": "total basis, equal",
+    "core": {
+      "count_basis": "total",
+      "players_min": 8,
+      "players_max": 8
+    },
+    "modes": [],
+    "teams": [],
+    "roles": [],
+    "objectives": [],
+    "totals": [
+      8,
+      8
+    ],
+    "line": "8 players"
+  },
+  {
+    "name": "a single player",
+    "core": {
+      "count_basis": "total",
+      "players_min": 1,
+      "players_max": 1
+    },
+    "modes": [],
+    "teams": [],
+    "roles": [],
+    "objectives": [],
+    "totals": [
+      1,
+      1
+    ],
+    "line": "1 player"
+  },
+  {
+    "name": "per team with an open team count maximum",
+    "core": {
+      "team_structure": "multi_team",
+      "count_basis": "per_team",
+      "players_min": 3,
+      "players_max": 5,
+      "team_count_min": 2
+    },
+    "modes": [],
+    "teams": [],
+    "roles": [],
+    "objectives": [],
+    "totals": [
+      6,
+      null
+    ],
+    "line": "6 or more players · 2 teams"
+  },
+  {
+    "name": "per role with a one-per-N-players role",
+    "core": {
+      "team_structure": "pve_roles",
+      "count_basis": "per_role",
+      "total_min": 10,
+      "total_max": null
+    },
+    "modes": [],
+    "teams": [],
+    "roles": [
+      {
+        "filled_by": "player",
+        "count_mode": "total",
+        "count_value": 10
+      },
+      {
+        "filled_by": "player",
+        "count_mode": "per_n_players",
+        "count_value": 5
+      },
+      {
+        "filled_by": "reeve",
+        "count_mode": "total",
+        "count_value": 1
+      }
+    ],
+    "objectives": [],
+    "totals": [
+      10,
+      null
+    ],
+    "line": "10 or more players · players against NPCs"
+  },
+  {
+    "name": "free for all",
+    "core": {
+      "team_structure": "free_for_all",
+      "count_basis": "total",
+      "players_min": 4
+    },
+    "modes": [],
+    "teams": [],
+    "roles": [],
+    "objectives": [],
+    "totals": [
+      4,
+      null
+    ],
+    "line": "4 or more players · free for all"
+  },
+  {
+    "name": "multi team range",
+    "core": {
+      "team_structure": "multi_team",
+      "count_basis": "total",
+      "players_min": 12,
+      "team_count_min": 3,
+      "team_count_max": 4
+    },
+    "modes": [],
+    "teams": [],
+    "roles": [],
+    "objectives": [],
+    "totals": [
+      12,
+      null
+    ],
+    "line": "12 or more players · 3 to 4 teams"
+  },
+  {
+    "name": "multi team from rows",
+    "core": {
+      "team_structure": "multi_team",
+      "count_basis": "total",
+      "players_min": 12
+    },
+    "modes": [],
+    "teams": [
+      {
+        "size_mode": "even"
+      },
+      {
+        "size_mode": "even"
+      },
+      {
+        "size_mode": "even"
+      }
+    ],
+    "roles": [],
+    "objectives": [],
+    "totals": [
+      12,
+      null
+    ],
+    "line": "12 or more players · 3 teams"
+  },
+  {
+    "name": "multi team nothing stated",
+    "core": {
+      "team_structure": "multi_team"
+    },
+    "modes": [],
+    "teams": [],
+    "roles": [],
+    "objectives": [],
+    "totals": [
+      null,
+      null
+    ],
+    "line": "three or more teams"
+  },
+  {
+    "name": "many small teams",
+    "core": {
+      "team_structure": "many_small_teams",
+      "team_size_fixed": 3,
+      "count_basis": "total",
+      "players_min": 12
+    },
+    "modes": [],
+    "teams": [],
+    "roles": [],
+    "objectives": [],
+    "totals": [
+      12,
+      null
+    ],
+    "line": "12 or more players · teams of 3"
+  },
+  {
+    "name": "two uneven teams",
+    "core": {
+      "team_structure": "two_team",
+      "count_basis": "total",
+      "players_min": 6
+    },
+    "modes": [],
+    "teams": [
+      {
+        "size_mode": "fixed"
+      },
+      {
+        "size_mode": "remainder"
+      }
+    ],
+    "roles": [],
+    "objectives": [],
+    "totals": [
+      6,
+      null
+    ],
+    "line": "6 or more players · 2 teams"
+  },
+  {
+    "name": "every standard mode is any mode",
+    "core": {},
+    "modes": [
+      {
+        "mode": "ditch",
+        "fit": "works"
+      },
+      {
+        "mode": "militia",
+        "fit": "designed"
+      },
+      {
+        "mode": "full_class_no_magic",
+        "fit": "works"
+      },
+      {
+        "mode": "full_class",
+        "fit": "works"
+      }
+    ],
+    "teams": [],
+    "roles": [],
+    "objectives": [],
+    "totals": [
+      null,
+      null
+    ],
+    "line": "any mode"
+  },
+  {
+    "name": "designed modes come first",
+    "core": {},
+    "modes": [
+      {
+        "mode": "full_class",
+        "fit": "works"
+      },
+      {
+        "mode": "ditch",
+        "fit": "designed"
+      }
+    ],
+    "teams": [],
+    "roles": [],
+    "objectives": [],
+    "totals": [
+      null,
+      null
+    ],
+    "line": "ditch / full class"
+  },
+  {
+    "name": "one life and no respawn",
+    "core": {
+      "count_basis": "total",
+      "players_min": 3,
+      "lives_mode": "single",
+      "respawn_trigger": "none"
+    },
+    "modes": [],
+    "teams": [],
+    "roles": [],
+    "objectives": [
+      {
+        "type": "last_player_standing",
+        "role": "win",
+        "label": "",
+        "params": {}
+      }
+    ],
+    "totals": [
+      3,
+      null
+    ],
+    "line": "3 or more players · one life · last player standing"
+  },
+  {
+    "name": "instant respawn",
+    "core": {
+      "lives_mode": "unlimited",
+      "respawn_trigger": "instant"
+    },
+    "modes": [],
+    "teams": [],
+    "roles": [],
+    "objectives": [],
+    "totals": [
+      null,
+      null
+    ],
+    "line": "unlimited lives, instant respawn"
+  },
+  {
+    "name": "respawn by another rule",
+    "core": {
+      "respawn_trigger": "next_round"
+    },
+    "modes": [],
+    "teams": [],
+    "roles": [],
+    "objectives": [],
+    "totals": [
+      null,
+      null
+    ],
+    "line": "respawn: next round"
+  },
+  {
+    "name": "team life pool",
+    "core": {
+      "lives_mode": "team_pool"
+    },
+    "modes": [],
+    "teams": [],
+    "roles": [],
+    "objectives": [],
+    "totals": [
+      null,
+      null
+    ],
+    "line": "team life pool"
+  },
+  {
+    "name": "team life pool with a count",
+    "core": {
+      "lives_mode": "team_pool",
+      "lives_count": 40
+    },
+    "modes": [],
+    "teams": [],
+    "roles": [],
+    "objectives": [],
+    "totals": [
+      null,
+      null
+    ],
+    "line": "team pool of 40 lives"
+  },
+  {
+    "name": "one life each",
+    "core": {
+      "lives_mode": "fixed_per_player",
+      "lives_count": 1
+    },
+    "modes": [],
+    "teams": [],
+    "roles": [],
+    "objectives": [],
+    "totals": [
+      null,
+      null
+    ],
+    "line": "1 life"
+  },
+  {
+    "name": "objective with its own label",
+    "core": {},
+    "modes": [],
+    "teams": [],
+    "roles": [],
+    "objectives": [
+      {
+        "type": "brawl",
+        "role": "win",
+        "label": "Be the last one in the tavern",
+        "params": {}
+      }
+    ],
+    "totals": [
+      null,
+      null
+    ],
+    "line": "Be the last one in the tavern"
+  },
+  {
+    "name": "objective below its summary minimum",
+    "core": {},
+    "modes": [],
+    "teams": [],
+    "roles": [],
+    "objectives": [
+      {
+        "type": "plant_deliver",
+        "role": "win",
+        "label": "",
+        "params": {
+          "deliveries_to_win": 1
+        }
+      }
+    ],
+    "totals": [
+      null,
+      null
+    ],
+    "line": "plant or deliver an object"
+  },
+  {
+    "name": "objective at its summary minimum",
+    "core": {},
+    "modes": [],
+    "teams": [],
+    "roles": [],
+    "objectives": [
+      {
+        "type": "plant_deliver",
+        "role": "win",
+        "label": "",
+        "params": {
+          "deliveries_to_win": 2
+        }
+      }
+    ],
+    "totals": [
+      null,
+      null
+    ],
+    "line": "plant or deliver an object (2 to win)"
+  },
+  {
+    "name": "win objective chosen over a bonus",
+    "core": {},
+    "modes": [],
+    "teams": [],
+    "roles": [],
+    "objectives": [
+      {
+        "type": "collect_tokens",
+        "role": "bonus",
+        "label": "",
+        "params": {}
+      },
+      {
+        "type": "kill_count",
+        "role": "win",
+        "label": "",
+        "params": {
+          "target": 30
+        }
+      }
+    ],
+    "totals": [
+      null,
+      null
+    ],
+    "line": "kill count (30 kills)"
+  },
+  {
+    "name": "every part unset",
+    "core": {},
+    "modes": [],
+    "teams": [],
+    "roles": [],
+    "objectives": [],
+    "totals": [
+      null,
+      null
+    ],
+    "line": ""
+  }
+]

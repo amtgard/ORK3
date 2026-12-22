@@ -1,0 +1,215 @@
+{
+  "name": "A field with a pond, mud, a pavilion, a hazard and a parking-lot no-go",
+  "kind": "field",
+  "doc": {
+    "schema": 1,
+    "kind": "field",
+    "cell_ft": 5,
+    "grid": {
+      "w": 24,
+      "h": 16
+    },
+    "north": 0,
+    "playable": [
+      [
+        2,
+        4,
+        21
+      ],
+      [
+        3,
+        4,
+        21
+      ],
+      [
+        4,
+        4,
+        21
+      ],
+      [
+        5,
+        4,
+        21
+      ],
+      [
+        6,
+        4,
+        21
+      ],
+      [
+        7,
+        4,
+        21
+      ],
+      [
+        8,
+        4,
+        21
+      ],
+      [
+        9,
+        4,
+        21
+      ],
+      [
+        10,
+        4,
+        21
+      ],
+      [
+        11,
+        4,
+        21
+      ],
+      [
+        12,
+        4,
+        21
+      ],
+      [
+        13,
+        4,
+        21
+      ]
+    ],
+    "nogo": [
+      {
+        "id": "n1",
+        "name": "Parking lot",
+        "note": "Cars. Stay out.",
+        "runs": [
+          [
+            2,
+            2,
+            3
+          ],
+          [
+            3,
+            2,
+            3
+          ],
+          [
+            4,
+            2,
+            3
+          ],
+          [
+            5,
+            2,
+            3
+          ],
+          [
+            6,
+            2,
+            3
+          ],
+          [
+            7,
+            2,
+            3
+          ],
+          [
+            8,
+            2,
+            3
+          ],
+          [
+            9,
+            2,
+            3
+          ],
+          [
+            10,
+            2,
+            3
+          ],
+          [
+            11,
+            2,
+            3
+          ],
+          [
+            12,
+            2,
+            3
+          ],
+          [
+            13,
+            2,
+            3
+          ]
+        ]
+      }
+    ],
+    "layers": [
+      {
+        "id": "terrain",
+        "elements": [
+          {
+            "id": "t1",
+            "type": "water",
+            "name": "Pond",
+            "shape": {
+              "kind": "rect",
+              "x": 14,
+              "y": 3,
+              "w": 3,
+              "h": 3
+            }
+          },
+          {
+            "id": "t2",
+            "type": "mud",
+            "shape": {
+              "kind": "rect",
+              "x": 18,
+              "y": 8,
+              "w": 2,
+              "h": 2
+            }
+          }
+        ]
+      },
+      {
+        "id": "features",
+        "elements": [
+          {
+            "id": "e1",
+            "type": "structure",
+            "name": "Pavilion",
+            "shape": {
+              "kind": "rect",
+              "x": 6,
+              "y": 4,
+              "w": 3,
+              "h": 3
+            }
+          },
+          {
+            "id": "e2",
+            "type": "hazard",
+            "name": "Sprinkler head",
+            "note": "Trips ankles.",
+            "shape": {
+              "kind": "point",
+              "x": 11,
+              "y": 10
+            }
+          }
+        ]
+      }
+    ],
+    "labels": []
+  },
+  "expect": {
+    "errors": [],
+    "warnings": [
+      "playable_over_water layers[0].elements[0]"
+    ],
+    "summary": {
+      "playable_cells": 216,
+      "nogo_cells": 24,
+      "element_count": 4
+    }
+  }
+}

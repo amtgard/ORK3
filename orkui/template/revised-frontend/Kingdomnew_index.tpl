@@ -927,8 +927,17 @@
 							<li><a href="<?= UIR ?>Unit/unitlist&KingdomId=<?= $kingdom_id ?>">Unit List</a></li>
 						</ul>
 					</div>
-
-
+					<?php if (bgl_enabled()): ?>
+					<div class="kn-report-group">
+						<h5><i class="fas fa-chess-knight"></i> Battle Games</h5>
+						<ul>
+							<?php if ($IsLoggedIn): ?>
+							<li><a href="<?= UIR ?>BattleGame/index/Kingdom/<?= (int) $kingdom_id ?>">Battle games of this kingdom</a></li>
+							<?php endif; ?>
+							<li><a href="<?= UIR ?>BattleGame/index">Battle Game Library</a></li>
+						</ul>
+					</div>
+					<?php endif; ?>
 
 				</div>
 			</div>
@@ -970,6 +979,14 @@
 					<ul>
 						<li><a href="<?= UIR ?>Scrollery/create/kingdom/<?= $kingdom_id ?>">Print a Scroll</a></li>
 						<li><a href="<?= UIR ?>Scrollery/bulk/kingdom/<?= $kingdom_id ?>">Print Scrolls in Bulk</a></li>
+					</ul>
+				</div>
+				<?php endif; ?>
+				<?php if (bgl_enabled() && $IsLoggedIn): ?>
+				<div class="kn-report-group">
+					<h5><i class="fas fa-chess-knight"></i> Battle Games</h5>
+					<ul>
+						<li><a href="<?= UIR ?>BattleGame/fields&amp;scope=kingdom&amp;scope_kingdom_id=<?= (int) $kingdom_id ?>">Fields of this kingdom</a></li>
 					</ul>
 				</div>
 				<?php endif; ?>

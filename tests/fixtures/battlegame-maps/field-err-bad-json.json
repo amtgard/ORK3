@@ -1,0 +1,11 @@
+{
+  "name": "Not JSON",
+  "kind": "field",
+  "raw": "{",
+  "expect": {
+    "errors": [
+      "bad_json"
+    ],
+    "warnings": []
+  }
+}

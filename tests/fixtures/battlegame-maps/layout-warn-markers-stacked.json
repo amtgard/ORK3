@@ -1,0 +1,77 @@
+{
+  "name": "Two markers on one cell",
+  "kind": "layout",
+  "expect": {
+    "errors": [],
+    "warnings": [
+      "markers_stacked layers[2].elements[1]"
+    ]
+  },
+  "refs": {
+    "team": [
+      1,
+      2
+    ],
+    "objective": [
+      10
+    ],
+    "zone": [
+      5
+    ]
+  },
+  "base": "field-valid-l-shape",
+  "game": {
+    "teams": [],
+    "objective_ids": [],
+    "players_max": null
+  },
+  "doc": {
+    "schema": 1,
+    "kind": "layout",
+    "cell_ft": 5,
+    "grid": {
+      "w": 24,
+      "h": 16
+    },
+    "base": {
+      "field_id": 1,
+      "version": 1
+    },
+    "playable": null,
+    "layers": [
+      {
+        "id": "zones",
+        "elements": []
+      },
+      {
+        "id": "structures",
+        "elements": []
+      },
+      {
+        "id": "markers",
+        "elements": [
+          {
+            "id": "m1",
+            "type": "reeve",
+            "shape": {
+              "kind": "point",
+              "x": 3,
+              "y": 3
+            }
+          },
+          {
+            "id": "m2",
+            "type": "reeve",
+            "shape": {
+              "kind": "point",
+              "x": 3,
+              "y": 3
+            }
+          }
+        ]
+      }
+    ],
+    "labels": [],
+    "annotations": []
+  }
+}

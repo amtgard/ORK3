@@ -1,0 +1,6 @@
+/* CA-03 "Surprise me": the answer box under the library toolbar and in the suggestion panel. */
+.bgx-random-result { flex: 1 1 100%; box-sizing: border-box; margin: 8px 0; padding: 12px; border: 1px solid var(--ork-border-dark); border-radius: var(--ork-radius-md); background: var(--ork-card-bg); color: var(--ork-text); overflow-wrap: anywhere; }
+.bgx-random-title { margin: 0 0 4px; font-size: 1.15rem; }
+.bgx-random-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+@media (max-width: 640px) { .bgx-random-actions .bgl-btn { flex: 1 1 140px; } }
+@media print { .bgx-random-result, #bgx-random { display: none; } }

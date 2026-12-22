@@ -1,0 +1,88 @@
+/* CA-04 game runner: phone first, big targets, readable outdoors. Colours from the --ork-* variables so dark mode works. */
+.bgx-runner { max-width: 640px; margin: 14px auto 0; box-sizing: border-box; }
+.bgx-head { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0 0 10px; padding: 10px 12px; }
+/* battlegame.css sets every .bgl-root p to start, which beat the centred clock and footer: take the box's alignment instead. */
+.bgx-runner p { text-align: inherit; }
+.bgx-modeform select { min-height: var(--bgl-ctl-h); padding: 6px 8px; font-family: inherit; font-size: var(--bgl-ctl-fs); border: 1px solid var(--ork-border-dark); border-radius: var(--ork-radius-md); background: var(--ork-input-bg); color: var(--ork-text); }
+.bgx-modeform { display: flex; gap: 6px; align-items: center; }
+.bgx-box { background: var(--ork-card-bg); color: var(--ork-text); border: 1px solid var(--ork-border-dark); border-radius: var(--ork-radius-md); padding: 12px; margin: 10px 0; box-sizing: border-box; }
+.bgx-box h2 { font-size: 1.1rem; margin: 0 0 8px; }
+.bgx-muted { color: var(--ork-text-on-ground); margin: 4px 0; }
+.bgx-big { min-height: 56px; min-width: 56px; font-size: 1.15rem; touch-action: manipulation; -webkit-tap-highlight-color: transparent; user-select: none; }
+.bgx-start { width: 100%; min-height: 72px; font-size: 1.4rem; margin-top: 12px; }
+.bgx-row { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 0; }
+.bgx-row .bgl-btn { flex: 1 1 120px; }
+.bgx-label { display: block; font-weight: 600; margin: 8px 0 4px; }
+.bgx-input { width: 100%; min-height: 48px; font-size: 1.1rem; padding: 8px; box-sizing: border-box; border: 1px solid var(--ork-border-dark); border-radius: var(--ork-radius-md); background: var(--ork-card-bg); color: var(--ork-text); margin: 4px 0; }
+.bgx-facts { margin: 8px 0; padding-left: 20px; font-size: 1.05rem; line-height: 1.5; }
+.bgx-clock { text-align: center; }
+.bgx-phase { font-weight: 700; margin: 0; }
+.bgx-time { font-size: 4.2rem; line-height: 1.05; font-weight: 800; margin: 4px 0; font-variant-numeric: tabular-nums; }
+.bgx-teams { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+.bgx-team { display: flex; flex-direction: column; gap: 6px; text-align: center; }
+.bgx-team-name { font-weight: 700; font-size: 1.1rem; overflow-wrap: anywhere; border-bottom: 4px solid var(--ork-border-dark); padding-bottom: 2px; }
+.bgx-team-name[data-color="red"] { border-color: #D55E00; } .bgx-team-name[data-color="blue"] { border-color: #0072B2; }
+.bgx-team-name[data-color="green"] { border-color: #009E73; } .bgx-team-name[data-color="yellow"] { border-color: #B89B00; }
+.bgx-team-name[data-color="orange"] { border-color: #E69F00; } .bgx-team-name[data-color="sky"] { border-color: #3A9AD9; }
+.bgx-team-name[data-color="purple"] { border-color: #CC79A7; } .bgx-team-name[data-color="black"] { border-color: #222; }
+/* The same dark-theme swatches as .bgl-swatch: black and the deep hues vanish on a dark card. */
+html[data-theme="dark"] .bgx-team-name[data-color="red"] { border-color: #FF8A4C; } html[data-theme="dark"] .bgx-team-name[data-color="blue"] { border-color: #56A8E0; }
+html[data-theme="dark"] .bgx-team-name[data-color="green"] { border-color: #3CCB9E; } html[data-theme="dark"] .bgx-team-name[data-color="yellow"] { border-color: #F0E442; }
+html[data-theme="dark"] .bgx-team-name[data-color="orange"] { border-color: #FFBF40; } html[data-theme="dark"] .bgx-team-name[data-color="sky"] { border-color: #8CCBF2; }
+html[data-theme="dark"] .bgx-team-name[data-color="purple"] { border-color: #E6A8CC; } html[data-theme="dark"] .bgx-team-name[data-color="black"] { border-color: #DDDDDD; }
+.bgx-score { font-size: 3.4rem; line-height: 1; font-weight: 800; margin: 2px 0; font-variant-numeric: tabular-nums; }
+.bgx-winning { text-decoration: underline; text-decoration-thickness: 4px; }
+.bgx-target { font-weight: 700; margin: 8px 0 0; }
+.bgx-counts { list-style: none; padding: 0; margin: 8px 0 0; }
+.bgx-count { display: flex; align-items: center; gap: 10px; padding: 4px 0; }
+.bgx-count-time { font-size: 1.8rem; font-weight: 800; font-variant-numeric: tabular-nums; min-width: 4.5rem; }
+.bgx-count .bgl-btn { margin-left: auto; min-height: 48px; }
+.bgx-pool { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 6px 0; }
+.bgx-pool-label { flex: 1 1 100px; font-weight: 600; overflow-wrap: anywhere; }
+.bgx-pool-n { font-size: 2rem; font-weight: 800; min-width: 3rem; text-align: center; }
+.bgx-pool .bgx-row { margin: 0; flex: 1 1 100%; }
+.bgx-sum { cursor: pointer; min-height: 48px; line-height: 48px; font-weight: 600; }   /* stays a list item, so the open/closed marker shows */
+.bgx-footer { margin-bottom: 40px; }
+.bgx-danger { border-color: var(--ork-badge-red-text); color: var(--ork-badge-red-text); }
+.bgx-minus { color: var(--ork-text); }
+.bgx-final-line { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.bgx-alerts { position: sticky; top: 0; z-index: 20; display: flex; flex-direction: column; gap: 8px; }
+.bgx-alert { background: #b3261e; color: #fff; border-radius: var(--ork-radius-md); padding: 12px; box-shadow: 0 2px 10px rgba(0, 0, 0, 0.35); }
+.bgx-alert .bgl-btn { width: 100%; background: #fff; color: #222; border-color: #fff; }
+.bgx-alert-text { margin: 0 0 8px; font-size: 1.5rem; font-weight: 800; }
+.bgx-alert-secret { background: #111; border: 3px solid #fff; }
+.bgx-alert-secret .bgx-alert-text { font-size: 2.6rem; text-align: center; }
+.bgx-alert-count { background: #0b6b3a; }
+.bgx-alert-refresh { background: #0072B2; }
+.bgx-alert-wave { background: #6a3d9a; }
+.bgx-alert-swap_sides { background: #8a5a00; }
+.bgx-alert-round_over, .bgx-alert-break_over { background: #0b4f7a; }
+/* Hold: the whole screen says so, and the way back is one big button. */
+.bgx-holdbanner { margin: 0 0 8px; padding: 10px; font-size: 3rem; line-height: 1; font-weight: 900; letter-spacing: 0.15em; text-align: center; background: #b3261e; color: #fff; border-radius: var(--ork-radius-md); }
+.bgx-holdbtn { border-color: var(--ork-badge-red-text); color: var(--ork-badge-red-text); }
+.bgx-layon { flex: 1 1 100%; min-height: 72px; font-size: 1.4rem; }
+.bgx-wave { font-size: 1.3rem; font-weight: 700; margin: 4px 0; font-variant-numeric: tabular-nums; }
+.bgx-stage { border-top: 1px solid var(--ork-border-dark); margin-top: 8px; padding-top: 8px; }
+.bgx-stage-title { font-weight: 800; font-size: 1.3rem; margin: 0; }
+/* Notices: the sound bar sticks to the top until a tap turns the sound on. */
+.bgx-notices { position: sticky; top: 0; z-index: 25; display: flex; flex-direction: column; gap: 6px; }
+.bgx-sound { width: 100%; min-height: 56px; font-size: 1.2rem; }
+.bgx-wake { background: var(--ork-card-bg); border: 1px solid var(--ork-border-dark); border-radius: var(--ork-radius-md); padding: 8px; margin: 0; }
+.bgx-modelock { flex: 1 1 100%; margin: 0; font-size: 0.9rem; }
+.bgx-conflict .bgx-row .bgl-btn { flex: 1 1 100%; }
+.bgx-check { display: flex; align-items: center; gap: 10px; min-height: 48px; margin: 8px 0; font-weight: 600; }
+.bgx-check input { width: 24px; height: 24px; flex: 0 0 auto; }
+.bgx-last { border: 1px solid var(--ork-border-dark); border-radius: var(--ork-radius-md); padding: 8px; margin: 8px 0; }
+.bgx-last-title { font-weight: 700; margin: 0; }
+.bgx-uneven { margin: 4px 0 8px; }
+/* The quick reference: large type, one fact to a line. */
+.bgx-ref-list { margin: 8px 0 0; font-size: 1.15rem; line-height: 1.4; }
+.bgx-ref-list dt { font-weight: 800; margin-top: 10px; }
+.bgx-ref-list dd { margin: 2px 0 0; }
+.bgx-ref-line { margin: 2px 0; text-align: start; }
+.bgx-after { margin-top: 8px; }
+html[data-theme="dark"] .bgx-holdbanner { background: #d6453d; }
+@media (prefers-reduced-motion: no-preference) { .bgx-alert { animation: bgx-pulse 1s ease-in-out 3; } }
+@keyframes bgx-pulse { 50% { transform: scale(1.02); } }
+@media (max-width: 400px) { .bgx-time { font-size: 3.6rem; } .bgx-score { font-size: 3rem; } }
+@media print { .bgx-runner { display: none; } }

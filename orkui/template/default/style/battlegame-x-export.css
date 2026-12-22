@@ -1,0 +1,11 @@
+/* CA-10 export menu */
+.bgx-export { display: inline-block; position: relative; }
+.bgx-export > summary { list-style: none; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+.bgx-export > summary::-webkit-details-marker { display: none; }
+.bgx-export-list { position: absolute; z-index: 20; left: 0; margin: 4px 0 0; padding: 6px 0; list-style: none; min-width: 12em; background: var(--ork-card-bg); color: var(--ork-text); border: 1px solid var(--ork-border-dark); border-radius: var(--ork-radius-md); box-shadow: var(--ork-shadow-dropdown); }
+.bgx-export-list a { display: block; padding: 10px 14px; color: inherit; text-decoration: none; min-height: 24px; }
+.bgx-export-list a:hover, .bgx-export-list a:focus { background: var(--ork-surface-hover); }
+.bgx-export-list a:focus-visible { outline: 2px solid var(--ork-link); outline-offset: -2px; }
+/* default.theme's dark `#theme_container a` carries an id and would turn the menu items link-blue. */
+html[data-theme="dark"] #theme_container .bgx-export-list a { color: var(--ork-text); }
+@media print { .bgx-export { display: none; } }

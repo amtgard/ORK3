@@ -1,0 +1,192 @@
+{
+  "name": "Walls and cones on a layout keep their colours and anchors",
+  "kind": "layout",
+  "expect": {
+    "errors": [],
+    "warnings": [],
+    "summary": {
+      "element_count": 4
+    },
+    "clean": [
+      {
+        "layer": 1,
+        "el": 0,
+        "key": "color",
+        "value": "red"
+      },
+      {
+        "layer": 1,
+        "el": 1,
+        "key": "color",
+        "value": "orange"
+      },
+      {
+        "layer": 1,
+        "el": 1,
+        "key": "anchor",
+        "value": "ne"
+      },
+      {
+        "layer": 1,
+        "el": 2,
+        "key": "anchor",
+        "absent": true
+      },
+      {
+        "layer": 1,
+        "el": 3,
+        "key": "color",
+        "absent": true
+      }
+    ]
+  },
+  "refs": {
+    "team": [
+      1,
+      2
+    ],
+    "objective": [
+      10
+    ],
+    "zone": [
+      5
+    ]
+  },
+  "base": null,
+  "doc": {
+    "schema": 1,
+    "kind": "layout",
+    "cell_ft": 5,
+    "grid": {
+      "w": 20,
+      "h": 14
+    },
+    "base": null,
+    "playable": [
+      [
+        2,
+        2,
+        17
+      ],
+      [
+        3,
+        2,
+        17
+      ],
+      [
+        4,
+        2,
+        17
+      ],
+      [
+        5,
+        2,
+        17
+      ],
+      [
+        6,
+        2,
+        17
+      ],
+      [
+        7,
+        2,
+        17
+      ],
+      [
+        8,
+        2,
+        17
+      ],
+      [
+        9,
+        2,
+        17
+      ],
+      [
+        10,
+        2,
+        17
+      ],
+      [
+        11,
+        2,
+        17
+      ]
+    ],
+    "layers": [
+      {
+        "id": "zones",
+        "elements": []
+      },
+      {
+        "id": "structures",
+        "elements": [
+          {
+            "id": "s1",
+            "type": "wall",
+            "shape": {
+              "kind": "line",
+              "points": [
+                [
+                  4,
+                  4
+                ],
+                [
+                  12,
+                  4
+                ]
+              ]
+            },
+            "color": "red"
+          },
+          {
+            "id": "s2",
+            "type": "cone",
+            "shape": {
+              "kind": "point",
+              "x": 6,
+              "y": 8
+            },
+            "color": "orange",
+            "anchor": "ne"
+          },
+          {
+            "id": "s3",
+            "type": "cone",
+            "shape": {
+              "kind": "point",
+              "x": 8,
+              "y": 8
+            },
+            "anchor": "c"
+          },
+          {
+            "id": "s4",
+            "type": "boundary",
+            "shape": {
+              "kind": "line",
+              "points": [
+                [
+                  3,
+                  10
+                ],
+                [
+                  15,
+                  10
+                ]
+              ]
+            },
+            "color": "black"
+          }
+        ]
+      },
+      {
+        "id": "markers",
+        "elements": []
+      }
+    ],
+    "labels": [],
+    "annotations": []
+  }
+}

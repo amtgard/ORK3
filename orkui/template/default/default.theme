@@ -632,6 +632,9 @@ document.addEventListener('keydown', function (e) {
 				</button>
 				<div class='nav-dropdown-menu'>
 					<a href='<?=UIR?>Player/profile/<?=$__navUid?>'><i class='fas fa-user'></i> View Profile</a>
+					<?php if (bgl_enabled()): ?>
+					<a href='<?=UIR?>BattleGame/index'><i class='fas fa-chess-knight'></i> Battle Games</a>
+					<?php endif; ?>
 <?php if ($NavIsOrkAdmin): ?>
 					<div class='nav-dropdown-divider'></div>
 					<a href='<?=UIR?>Admin'><i class='fas fa-shield-alt'></i> ORK Admin</a>
@@ -1097,6 +1100,10 @@ endif;
   &nbsp;&middot;&nbsp;
   <a href="<?=UIR?>ReleaseNotes" style="color:var(--ork-text-on-ground,#5f6b7a);text-decoration:none;border-bottom:1px dotted var(--ork-text-on-ground,#5f6b7a);">ORK v<?=ORK_VERSION?></a>
   &nbsp;&middot;&nbsp;
+<?php if (trim((string) ($_REQUEST['Route'] ?? ''), '/') === '' && bgl_enabled()): ?>
+  <a href="<?=UIR?>BattleGame/index" style="color:var(--ork-text-on-ground,#5f6b7a);text-decoration:none;border-bottom:1px dotted var(--ork-text-on-ground,#5f6b7a);">Battle Games Library</a>
+  &nbsp;&middot;&nbsp;
+<?php endif; ?>
 <?php
     // Pre-render today's E.P. summary so opening the popover doesn't need
     // a network round-trip. Same shape as /EraPhoenice/today JSON.

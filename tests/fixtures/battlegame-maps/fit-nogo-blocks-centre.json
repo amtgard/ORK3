@@ -1,0 +1,268 @@
+{
+ "name": "A no-go zone in the middle forces an off-centre placement",
+ "game": {
+  "teams": [
+   {
+    "id": 1
+   },
+   {
+    "id": 2
+   }
+  ],
+  "objective_ids": [
+   1,
+   2,
+   3,
+   4,
+   5
+  ],
+  "players_max": null
+ },
+ "source_base": null,
+ "source_rules": null,
+ "target_rules": [],
+ "layout": {
+  "schema": 1,
+  "kind": "layout",
+  "cell_ft": 5,
+  "grid": {
+   "w": 20,
+   "h": 20
+  },
+  "base": {
+   "field_id": 1,
+   "version": 1
+  },
+  "playable": null,
+  "layers": [
+   {
+    "id": "zones",
+    "elements": []
+   },
+   {
+    "id": "structures",
+    "elements": []
+   },
+   {
+    "id": "markers",
+    "elements": [
+     {
+      "id": "m1",
+      "type": "team_start",
+      "shape": {
+       "kind": "point",
+       "x": 7,
+       "y": 7
+      },
+      "team_id": 1
+     },
+     {
+      "id": "m2",
+      "type": "team_start",
+      "shape": {
+       "kind": "point",
+       "x": 12,
+       "y": 12
+      },
+      "team_id": 2
+     },
+     {
+      "id": "m3",
+      "type": "capture_point",
+      "shape": {
+       "kind": "point",
+       "x": 9,
+       "y": 9
+      },
+      "objective_id": 1
+     },
+     {
+      "id": "m4",
+      "type": "capture_point",
+      "shape": {
+       "kind": "point",
+       "x": 7,
+       "y": 12
+      },
+      "objective_id": 2
+     },
+     {
+      "id": "m5",
+      "type": "capture_point",
+      "shape": {
+       "kind": "point",
+       "x": 12,
+       "y": 7
+      },
+      "objective_id": 3
+     }
+    ]
+   }
+  ],
+  "labels": [],
+  "annotations": []
+ },
+ "target": {
+  "schema": 1,
+  "kind": "field",
+  "cell_ft": 5,
+  "grid": {
+   "w": 20,
+   "h": 20
+  },
+  "north": 0,
+  "playable": [
+   [
+    0,
+    0,
+    19
+   ],
+   [
+    1,
+    0,
+    19
+   ],
+   [
+    2,
+    0,
+    19
+   ],
+   [
+    3,
+    0,
+    19
+   ],
+   [
+    4,
+    0,
+    19
+   ],
+   [
+    5,
+    0,
+    19
+   ],
+   [
+    6,
+    0,
+    19
+   ],
+   [
+    7,
+    0,
+    19
+   ],
+   [
+    8,
+    0,
+    19
+   ],
+   [
+    9,
+    0,
+    19
+   ],
+   [
+    10,
+    0,
+    19
+   ],
+   [
+    11,
+    0,
+    19
+   ],
+   [
+    12,
+    0,
+    19
+   ],
+   [
+    13,
+    0,
+    19
+   ],
+   [
+    14,
+    0,
+    19
+   ],
+   [
+    15,
+    0,
+    19
+   ],
+   [
+    16,
+    0,
+    19
+   ],
+   [
+    17,
+    0,
+    19
+   ],
+   [
+    18,
+    0,
+    19
+   ],
+   [
+    19,
+    0,
+    19
+   ]
+  ],
+  "nogo": [
+   {
+    "id": "n1",
+    "name": "Parking lot",
+    "note": "",
+    "runs": [
+     [
+      8,
+      8,
+      11
+     ],
+     [
+      9,
+      8,
+      11
+     ],
+     [
+      10,
+      8,
+      11
+     ],
+     [
+      11,
+      8,
+      11
+     ]
+    ]
+   }
+  ],
+  "layers": [
+   {
+    "id": "terrain",
+    "elements": []
+   },
+   {
+    "id": "features",
+    "elements": []
+   }
+  ],
+  "labels": [],
+  "annotations": []
+ },
+ "expect": {
+  "verdict": "fits",
+  "not_transform": {
+   "rot": 0,
+   "mirror": false,
+   "dx": 7,
+   "dy": 7
+  },
+  "misfit_ids": []
+ }
+}

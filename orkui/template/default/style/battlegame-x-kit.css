@@ -1,0 +1,22 @@
+/* CA-09 park prop kit. Colours come from the --ork-* theme variables. */
+.bgx-kit-rows { list-style: none; margin: 0; padding: 0; }
+.bgx-kit-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 8px 0; border-top: 1px solid var(--ork-border); }
+.bgx-kit-input { flex: 1 1 100%; box-sizing: border-box; min-height: var(--bgl-ctl-h); padding: 6px 8px; font-family: inherit; font-size: var(--bgl-ctl-fs); color: inherit; background: var(--ork-input-bg, transparent); border: 1px solid var(--ork-border); border-radius: 6px; }
+.bgx-kit-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+.bgx-kit-muted { color: var(--ork-text-on-ground); }
+.bgx-kit-msg { min-height: 1.2em; }
+.bgx-kit-bad { color: var(--ork-badge-red-text); }
+.bgx-kit-check { margin: 8px 0; }
+.bgx-kit-bring { color: var(--ork-badge-red-text); }
+.bgx-kit-head { display: none; }
+.bgx-kit-msg:empty { display: none; }
+@media (min-width: 900px) {
+    .bgx-kit-row { display: grid; grid-template-columns: 170px minmax(0, 1fr) 170px minmax(0, 1.4fr) 86px; gap: 8px; border-top: 0; padding: 4px 0; }
+    .bgx-kit-head { padding: 0 0 4px; border-bottom: 1px solid var(--ork-divider); font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--rp-text-muted); }
+}
+@media print {
+    .bgx-kit-actions, .no-print, .bgl-nav { display: none !important; }
+    /* White paper in either theme: the dark theme's light text would print light grey. */
+    .bgx-kit-page, .bgx-kit-page * { color: #000 !important; background: transparent !important; text-shadow: none !important; }
+    html .bgl-root .rp-header .rp-header-title, html[data-theme="dark"] .bgl-root .rp-header .rp-header-title { color: #000 !important; text-shadow: none !important; }
+}

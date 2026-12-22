@@ -1,0 +1,66 @@
+{
+  "name": "Zone ref not in the game",
+  "kind": "layout",
+  "expect": {
+    "errors": [
+      "bad_zone_ref layers[0].elements[0].zone_id"
+    ],
+    "warnings": []
+  },
+  "refs": {
+    "team": [
+      1,
+      2
+    ],
+    "objective": [
+      10
+    ],
+    "zone": [
+      5
+    ]
+  },
+  "base": "field-valid-l-shape",
+  "doc": {
+    "schema": 1,
+    "kind": "layout",
+    "cell_ft": 5,
+    "grid": {
+      "w": 24,
+      "h": 16
+    },
+    "base": {
+      "field_id": 1,
+      "version": 1
+    },
+    "playable": null,
+    "layers": [
+      {
+        "id": "zones",
+        "elements": [
+          {
+            "id": "z1",
+            "type": "safe_zone",
+            "zone_id": 77,
+            "shape": {
+              "kind": "rect",
+              "x": 2,
+              "y": 2,
+              "w": 2,
+              "h": 2
+            }
+          }
+        ]
+      },
+      {
+        "id": "structures",
+        "elements": []
+      },
+      {
+        "id": "markers",
+        "elements": []
+      }
+    ],
+    "labels": [],
+    "annotations": []
+  }
+}

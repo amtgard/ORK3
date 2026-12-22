@@ -1,0 +1,94 @@
+{
+  "name": "Killing needs no marker; a base and a monster start are starts; a flag objective is still missing",
+  "kind": "layout",
+  "expect": {
+    "errors": [],
+    "warnings": [
+      "objective_missing objectives.11"
+    ]
+  },
+  "refs": {
+    "team": [
+      1,
+      2
+    ],
+    "objective": [
+      10,
+      11
+    ],
+    "zone": [
+      5
+    ]
+  },
+  "base": "field-valid-l-shape",
+  "game": {
+    "teams": [
+      {
+        "id": 1
+      },
+      {
+        "id": 2
+      }
+    ],
+    "objective_ids": [
+      10,
+      11
+    ],
+    "objective_types": {
+      "10": "elimination",
+      "11": "capture_flag"
+    },
+    "players_max": null
+  },
+  "doc": {
+    "schema": 1,
+    "kind": "layout",
+    "cell_ft": 5,
+    "grid": {
+      "w": 24,
+      "h": 16
+    },
+    "base": {
+      "field_id": 1,
+      "version": 1
+    },
+    "playable": null,
+    "layers": [
+      {
+        "id": "zones",
+        "elements": []
+      },
+      {
+        "id": "structures",
+        "elements": []
+      },
+      {
+        "id": "markers",
+        "elements": [
+          {
+            "id": "m1",
+            "type": "base",
+            "shape": {
+              "kind": "point",
+              "x": 3,
+              "y": 3
+            },
+            "team_id": 1
+          },
+          {
+            "id": "m2",
+            "type": "monster_start",
+            "shape": {
+              "kind": "point",
+              "x": 20,
+              "y": 10
+            },
+            "team_id": 2
+          }
+        ]
+      }
+    ],
+    "labels": [],
+    "annotations": []
+  }
+}

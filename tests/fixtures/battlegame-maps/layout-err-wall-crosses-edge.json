@@ -1,0 +1,71 @@
+{
+  "name": "Wall running out of the playable area",
+  "kind": "layout",
+  "expect": {
+    "errors": [
+      "outside_playable layers[1].elements[0].shape"
+    ],
+    "warnings": []
+  },
+  "refs": {
+    "team": [
+      1,
+      2
+    ],
+    "objective": [
+      10
+    ],
+    "zone": [
+      5
+    ]
+  },
+  "base": "field-valid-l-shape",
+  "doc": {
+    "schema": 1,
+    "kind": "layout",
+    "cell_ft": 5,
+    "grid": {
+      "w": 24,
+      "h": 16
+    },
+    "base": {
+      "field_id": 1,
+      "version": 1
+    },
+    "playable": null,
+    "layers": [
+      {
+        "id": "zones",
+        "elements": []
+      },
+      {
+        "id": "structures",
+        "elements": [
+          {
+            "id": "s1",
+            "type": "wall",
+            "shape": {
+              "kind": "line",
+              "points": [
+                [
+                  10,
+                  10
+                ],
+                [
+                  22,
+                  10
+                ]
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "id": "markers",
+        "elements": []
+      }
+    ],
+    "labels": [],
+    "annotations": []
+  }
+}

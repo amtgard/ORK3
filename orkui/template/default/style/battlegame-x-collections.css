@@ -1,0 +1,30 @@
+/* CA-06 collections. Colours come from the --ork-* theme variables. */
+.bgx-col-input { display: block; width: 100%; box-sizing: border-box; min-height: var(--bgl-ctl-h); margin: 6px 0; padding: 6px 8px; font-family: inherit; font-size: var(--bgl-ctl-fs); color: inherit; background: var(--ork-input-bg, transparent); border: 1px solid var(--ork-border); border-radius: 6px; }
+.bgx-col-muted { color: var(--ork-text-on-ground); }
+.bgx-col-msg { margin: 8px 0 0; }
+.bgx-col-msg:empty { margin: 0; }
+.bgx-col-members > :first-child, .bgx-col-rows > :first-child { border-top: 0; }
+.bgx-col-members + .bgl-btn { margin-top: 8px; }
+/* The note and the order buttons share a row with a mouse; the buttons drop below the note on a phone. */
+.bgx-col-line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin-top: 4px; }
+.bgx-col-line .bgx-col-input { flex: 1 1 220px; width: auto; margin: 0; }
+.bgx-col-line .bgx-col-actions { margin: 0; }
+.bgl-field .bgx-col-input { margin: 0; }
+.bgx-col-bad { color: var(--ork-badge-red-text); }
+.bgx-col-rows, .bgx-col-members { list-style: none; margin: 0; padding: 0; }
+.bgx-col-row, .bgx-col-member { padding: 8px 0; border-top: 1px solid var(--ork-border); }
+.bgx-col-row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; }
+.bgx-col-member-head { display: flex; flex-wrap: wrap; gap: 8px; align-items: baseline; }
+.bgx-col-actions { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
+.bgx-col-share { word-break: break-all; }
+.bgl-actions > .bgx-col-pick { order: 9; flex: 1 1 100%; margin: 0; }
+.bgx-col-pick { box-sizing: border-box; margin: 8px 0; padding: 8px 12px; border: 1px solid var(--ork-border); border-radius: 8px; }
+.bgx-col-pick p { margin: 0 0 6px; }
+.bgx-col-pick button { margin: 0 6px 6px 0; }
+.bgx-col-danger { color: var(--ork-badge-red-text); border-color: var(--ork-badge-red-text); }
+@media print {
+    .no-print, .bgl-nav, .rp-header-actions { display: none !important; }
+    /* White paper in either theme: the dark theme's light text would print light grey. */
+    .bgx-col-page, .bgx-col-page * { color: #000 !important; background: transparent !important; text-shadow: none !important; }
+    html .bgl-root .rp-header .rp-header-title, html[data-theme="dark"] .bgl-root .rp-header .rp-header-title { color: #000 !important; text-shadow: none !important; }
+}

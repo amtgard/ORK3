@@ -1,0 +1,345 @@
+{
+  "name": "early stop: as drawn passes stage 1 but a zone is in no-go; a turned placement fits everything",
+  "game": {
+    "teams": [
+      {
+        "id": 2
+      },
+      {
+        "id": 3
+      }
+    ],
+    "objective_ids": [
+      11
+    ],
+    "players_max": null
+  },
+  "source_base": null,
+  "source_rules": null,
+  "target_rules": [],
+  "layout": {
+    "schema": 1,
+    "kind": "layout",
+    "cell_ft": 5,
+    "grid": {
+      "w": 16,
+      "h": 15
+    },
+    "base": null,
+    "playable": null,
+    "layers": [
+      {
+        "id": "zones",
+        "elements": [
+          {
+            "id": "z1",
+            "type": "game_zone",
+            "shape": {
+              "kind": "polygon",
+              "points": [
+                [
+                  7,
+                  3
+                ],
+                [
+                  14,
+                  7
+                ],
+                [
+                  11,
+                  6
+                ]
+              ],
+              "fill": true
+            },
+            "name": "",
+            "note": "",
+            "team_id": 3,
+            "zone_id": 6
+          }
+        ]
+      },
+      {
+        "id": "structures",
+        "elements": []
+      },
+      {
+        "id": "markers",
+        "elements": [
+          {
+            "id": "m2",
+            "type": "objective",
+            "shape": {
+              "kind": "point",
+              "x": 1,
+              "y": 7
+            },
+            "name": "Nm2",
+            "note": "",
+            "team_id": 3,
+            "objective_id": 11
+          },
+          {
+            "id": "m3",
+            "type": "spawn",
+            "shape": {
+              "kind": "point",
+              "x": 1,
+              "y": 8
+            },
+            "name": "",
+            "note": "",
+            "team_id": 3
+          },
+          {
+            "id": "m4",
+            "type": "spawn",
+            "shape": {
+              "kind": "point",
+              "x": 6,
+              "y": 0
+            },
+            "name": "",
+            "note": "",
+            "team_id": 2
+          },
+          {
+            "id": "m5",
+            "type": "monster_start",
+            "shape": {
+              "kind": "point",
+              "x": 0,
+              "y": 1
+            },
+            "name": "",
+            "note": "",
+            "team_id": 3,
+            "seq": 2
+          }
+        ]
+      }
+    ],
+    "labels": [
+      {
+        "id": "l6",
+        "text": "L",
+        "at": [
+          25.5,
+          -2.5
+        ],
+        "size": "s",
+        "rot": 90
+      }
+    ],
+    "annotations": [
+      {
+        "id": "a7",
+        "type": "range_ring",
+        "at": [
+          8,
+          8
+        ],
+        "radius_ft": 5
+      },
+      {
+        "id": "a8",
+        "type": "measure",
+        "from": [
+          0,
+          9
+        ],
+        "to": [
+          9.5,
+          0
+        ]
+      }
+    ]
+  },
+  "target": {
+    "schema": 1,
+    "kind": "field",
+    "cell_ft": 5,
+    "grid": {
+      "w": 15,
+      "h": 15
+    },
+    "north": 0,
+    "playable": [
+      [
+        0,
+        0,
+        14
+      ],
+      [
+        1,
+        0,
+        14
+      ],
+      [
+        2,
+        0,
+        14
+      ],
+      [
+        3,
+        0,
+        14
+      ],
+      [
+        4,
+        0,
+        14
+      ],
+      [
+        5,
+        0,
+        14
+      ],
+      [
+        6,
+        0,
+        5
+      ],
+      [
+        7,
+        0,
+        5
+      ],
+      [
+        8,
+        0,
+        11
+      ],
+      [
+        9,
+        0,
+        11
+      ],
+      [
+        10,
+        0,
+        11
+      ],
+      [
+        11,
+        0,
+        11
+      ],
+      [
+        12,
+        0,
+        11
+      ],
+      [
+        13,
+        0,
+        14
+      ],
+      [
+        14,
+        0,
+        8
+      ]
+    ],
+    "nogo": [
+      {
+        "id": "n1",
+        "name": "NoGo1",
+        "note": "",
+        "runs": [
+          [
+            6,
+            12,
+            14
+          ],
+          [
+            7,
+            12,
+            14
+          ],
+          [
+            8,
+            12,
+            14
+          ],
+          [
+            9,
+            12,
+            14
+          ],
+          [
+            10,
+            12,
+            14
+          ],
+          [
+            11,
+            12,
+            14
+          ],
+          [
+            12,
+            12,
+            14
+          ]
+        ]
+      },
+      {
+        "id": "n2",
+        "name": "NoGo2",
+        "note": "",
+        "runs": [
+          [
+            6,
+            6,
+            12
+          ],
+          [
+            7,
+            6,
+            12
+          ]
+        ]
+      },
+      {
+        "id": "n3",
+        "name": "NoGo3",
+        "note": "",
+        "runs": [
+          [
+            14,
+            9,
+            14
+          ]
+        ]
+      }
+    ],
+    "layers": [
+      {
+        "id": "terrain",
+        "elements": [
+          {
+            "id": "t0",
+            "type": "woods",
+            "shape": {
+              "kind": "rect",
+              "x": 11,
+              "y": 13,
+              "w": 1,
+              "h": 1
+            }
+          }
+        ]
+      },
+      {
+        "id": "features",
+        "elements": []
+      }
+    ],
+    "labels": []
+  },
+  "expect": {
+    "verdict": "fits",
+    "inside": 5
+  }
+}

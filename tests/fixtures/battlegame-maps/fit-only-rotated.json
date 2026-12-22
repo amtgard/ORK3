@@ -1,0 +1,198 @@
+{
+ "name": "A field that is the layout turned a quarter: fits with rot 90",
+ "game": {
+  "teams": [
+   {
+    "id": 1
+   },
+   {
+    "id": 2
+   }
+  ],
+  "objective_ids": [
+   1,
+   2,
+   3,
+   4,
+   5
+  ],
+  "players_max": null
+ },
+ "source_base": null,
+ "source_rules": null,
+ "target_rules": [],
+ "layout": {
+  "schema": 1,
+  "kind": "layout",
+  "cell_ft": 5,
+  "grid": {
+   "w": 30,
+   "h": 20
+  },
+  "base": {
+   "field_id": 1,
+   "version": 1
+  },
+  "playable": null,
+  "layers": [
+   {
+    "id": "zones",
+    "elements": []
+   },
+   {
+    "id": "structures",
+    "elements": [
+     {
+      "id": "s1",
+      "type": "wall",
+      "shape": {
+       "kind": "line",
+       "points": [
+        [
+         3,
+         10
+        ],
+        [
+         12,
+         10
+        ]
+       ]
+      }
+     }
+    ]
+   },
+   {
+    "id": "markers",
+    "elements": [
+     {
+      "id": "m1",
+      "type": "team_start",
+      "shape": {
+       "kind": "point",
+       "x": 3,
+       "y": 3
+      },
+      "team_id": 1
+     },
+     {
+      "id": "m2",
+      "type": "team_start",
+      "shape": {
+       "kind": "point",
+       "x": 24,
+       "y": 3
+      },
+      "team_id": 2
+     },
+     {
+      "id": "m3",
+      "type": "capture_point",
+      "shape": {
+       "kind": "point",
+       "x": 14,
+       "y": 16
+      },
+      "objective_id": 1
+     }
+    ]
+   }
+  ],
+  "labels": [],
+  "annotations": []
+ },
+ "target": {
+  "schema": 1,
+  "kind": "field",
+  "cell_ft": 5,
+  "grid": {
+   "w": 14,
+   "h": 22
+  },
+  "north": 0,
+  "playable": [
+   [
+    0,
+    6,
+    7
+   ],
+   [
+    0,
+    13,
+    13
+   ],
+   [
+    1,
+    6,
+    7
+   ],
+   [
+    2,
+    6,
+    7
+   ],
+   [
+    3,
+    6,
+    7
+   ],
+   [
+    4,
+    6,
+    7
+   ],
+   [
+    5,
+    6,
+    7
+   ],
+   [
+    6,
+    6,
+    7
+   ],
+   [
+    7,
+    6,
+    7
+   ],
+   [
+    8,
+    6,
+    7
+   ],
+   [
+    11,
+    0,
+    0
+   ],
+   [
+    21,
+    13,
+    13
+   ]
+  ],
+  "nogo": [],
+  "layers": [
+   {
+    "id": "terrain",
+    "elements": []
+   },
+   {
+    "id": "features",
+    "elements": []
+   }
+  ],
+  "labels": [],
+  "annotations": []
+ },
+ "expect": {
+  "verdict": "fits",
+  "transform": {
+   "rot": 90,
+   "mirror": false,
+   "dx": 0,
+   "dy": 0
+  },
+  "misfit_ids": []
+ }
+}

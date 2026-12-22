@@ -1,0 +1,234 @@
+{
+ "name": "80 percent fit but a team start does not",
+ "game": {
+  "teams": [
+   {
+    "id": 1
+   },
+   {
+    "id": 2
+   }
+  ],
+  "objective_ids": [
+   1,
+   2,
+   3,
+   4,
+   5
+  ],
+  "players_max": null
+ },
+ "source_base": null,
+ "source_rules": null,
+ "target_rules": [],
+ "layout": {
+  "schema": 1,
+  "kind": "layout",
+  "cell_ft": 5,
+  "grid": {
+   "w": 30,
+   "h": 20
+  },
+  "base": {
+   "field_id": 1,
+   "version": 1
+  },
+  "playable": null,
+  "layers": [
+   {
+    "id": "zones",
+    "elements": []
+   },
+   {
+    "id": "structures",
+    "elements": []
+   },
+   {
+    "id": "markers",
+    "elements": [
+     {
+      "id": "m1",
+      "type": "team_start",
+      "shape": {
+       "kind": "point",
+       "x": 2,
+       "y": 10
+      },
+      "team_id": 1
+     },
+     {
+      "id": "m2",
+      "type": "capture_point",
+      "shape": {
+       "kind": "point",
+       "x": 8,
+       "y": 10
+      },
+      "objective_id": 1
+     },
+     {
+      "id": "m3",
+      "type": "capture_point",
+      "shape": {
+       "kind": "point",
+       "x": 14,
+       "y": 10
+      },
+      "objective_id": 2
+     },
+     {
+      "id": "m4",
+      "type": "capture_point",
+      "shape": {
+       "kind": "point",
+       "x": 20,
+       "y": 10
+      },
+      "objective_id": 3
+     },
+     {
+      "id": "m5",
+      "type": "team_start",
+      "shape": {
+       "kind": "point",
+       "x": 26,
+       "y": 10
+      },
+      "team_id": 2
+     }
+    ]
+   }
+  ],
+  "labels": [],
+  "annotations": []
+ },
+ "target": {
+  "schema": 1,
+  "kind": "field",
+  "cell_ft": 5,
+  "grid": {
+   "w": 30,
+   "h": 20
+  },
+  "north": 0,
+  "playable": [
+   [
+    0,
+    0,
+    22
+   ],
+   [
+    1,
+    0,
+    22
+   ],
+   [
+    2,
+    0,
+    22
+   ],
+   [
+    3,
+    0,
+    22
+   ],
+   [
+    4,
+    0,
+    22
+   ],
+   [
+    5,
+    0,
+    22
+   ],
+   [
+    6,
+    0,
+    22
+   ],
+   [
+    7,
+    0,
+    22
+   ],
+   [
+    8,
+    0,
+    22
+   ],
+   [
+    9,
+    0,
+    22
+   ],
+   [
+    10,
+    0,
+    22
+   ],
+   [
+    11,
+    0,
+    22
+   ],
+   [
+    12,
+    0,
+    22
+   ],
+   [
+    13,
+    0,
+    22
+   ],
+   [
+    14,
+    0,
+    22
+   ],
+   [
+    15,
+    0,
+    22
+   ],
+   [
+    16,
+    0,
+    22
+   ],
+   [
+    17,
+    0,
+    22
+   ],
+   [
+    18,
+    0,
+    22
+   ],
+   [
+    19,
+    0,
+    22
+   ]
+  ],
+  "nogo": [],
+  "layers": [
+   {
+    "id": "terrain",
+    "elements": []
+   },
+   {
+    "id": "features",
+    "elements": []
+   }
+  ],
+  "labels": [],
+  "annotations": []
+ },
+ "expect": {
+  "verdict": "does_not_fit",
+  "inside": 4
+ }
+}
