@@ -5095,7 +5095,7 @@ html[data-theme="dark"] #pn-qual-overlay input[type="date"] { accent-color: #63b
 							'druid'     => 'Druid &mdash; vines creep in, flower, and scatter on the wind',
 							'healer'    => 'Healer &mdash; light descends on your portrait and flowers bloom in its wake',
 							'paladin'   => 'Paladin &mdash; golden light races around the border and a white phoenix rises from it',
-							'scout'     => 'Scout &mdash; night falls, and something in the brush looks back',
+							'scout'     => 'Scout &mdash; night falls, and a distant shadow darts through the treeline',
 							'warrior'   => 'Warrior &mdash; two swords clash in a shower of sparks',
 							'wizard'    => 'Wizard &mdash; an arcane circle calls down the storm',
 						];
