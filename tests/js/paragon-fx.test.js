@@ -34,10 +34,11 @@ function element() {
 }
 const box = (left, top, width, height) => ({ left, top, width, height, right: left + width, bottom: top + height });
 function hero(w, h) {
+  const actions = () => (w > 700 ? box(w - 190, 40, 160, 80) : box(120, 90, 160, 60));
   const parts = {
     '.pn-avatar': { getBoundingClientRect: () => box(30, h / 2 - 40, 80, 80) },
     '.pn-hero-info': { right: Math.min(w - 10, 330) },
-    '.pn-hero-actions': { children: [1], getBoundingClientRect: () => (w > 700 ? box(w - 190, 40, 160, 80) : box(120, 90, 160, 60)) },
+    '.pn-hero-actions': { children: [{ getBoundingClientRect: actions }], getBoundingClientRect: actions },
   };
   return { style: {}, clientWidth: w, clientHeight: h, getBoundingClientRect: () => box(0, 0, w, h), querySelector: s => parts[s] || null, appendChild() {}, insertBefore() {} };
 }
