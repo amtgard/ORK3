@@ -99,6 +99,7 @@
     "2026-08-21-innodb-merge-tables.sql": { "class": "S", "render": "full", "notes": "Engine conversion so merge transactions actually roll back; idempotent ALTERs" },
     "2026-07-14-qualification-tests.sql": { "class": "S+RC", "render": "full", "notes": "Qualification test schema plus idempotent per-kingdom config defaults" },
     "2026-08-18-session-device-metadata-columns.sql": { "class": "S", "render": "full", "notes": "Idempotent repair: adds ork_session user_agent/ip on DBs that ran the pre-metadata version of the 2026-07-13 migration" },
+    "2026-06-17-add-player-since-override.sql": { "class": "S", "render": "full", "notes": "Admin-set Player Since date: ork_mundane.player_since_override (DATE NULL); ADD COLUMN IF NOT EXISTS, DDL only, idempotent" },
     "2026-09-01-court-recorder.sql": { "class": "S", "render": "full", "notes": "Names the officer responsible for recording a court's grants" },
     "2026-09-02-court-last-printed.sql": { "class": "S", "render": "full", "notes": "Timestamp of the last court-packet print, for the paper stamp and drift warning" },
     "2026-09-03-court-last-printed-count.sql": { "class": "S", "render": "full", "notes": "Award count at last print time, so marking rows never trips the drift warning" },
