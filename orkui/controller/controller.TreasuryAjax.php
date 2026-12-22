@@ -43,6 +43,8 @@ class Controller_TreasuryAjax extends Controller
                 $data = $this->entryData($owner_type, $owner_id);
                 if ($action === 'editentry') {
                     $data['id'] = (int)($_POST['id'] ?? 0);
+                    // What the edit form loaded; the lib rejects the save if the entry changed since.
+                    $data['expected_version'] = $_POST['expected_version'] ?? '';
                 }
                 return $this->out($this->Treasury->save_entry($tok, $data));
             case 'deleteentry':
@@ -54,11 +56,11 @@ class Controller_TreasuryAjax extends Controller
             case 'statement':
                 return $this->out($this->Treasury->get_statement($tok, $owner_type, $owner_id, $_GET['from'] ?? null, $_GET['to'] ?? null));
             case 'addreconciliation':
-                return $this->out($this->Treasury->save_reconciliation($tok, [
-                    'owner_type' => $owner_type, 'owner_id' => $owner_id,
-                    'as_of_date' => $_POST['as_of_date'] ?? '', 'actual_balance' => $_POST['actual_balance'] ?? 0,
-                    'explanation' => $_POST['explanation'] ?? '',
-                ]));
+                return $this->out($this->Treasury->save_reconciliation($tok, $this->balanceData($owner_type, $owner_id)
+                    + ['set_opening' => (string)($_POST['set_opening'] ?? '') === '1']));
+            case 'editopening':
+                return $this->out($this->Treasury->edit_opening_balance($tok, $this->balanceData($owner_type, $owner_id)
+                    + ['expected_id' => (int)($_POST['expected_id'] ?? 0)]));
             case 'export':
                 return $this->exportCsv($tok, $owner_type, $owner_id);
             default:
@@ -90,6 +92,17 @@ class Controller_TreasuryAjax extends Controller
         ];
     }
 
+    private function balanceData($owner_type, $owner_id)
+    {
+        return [
+            'owner_type' => $owner_type, 'owner_id' => $owner_id,
+            'as_of_date' => $_POST['as_of_date'] ?? '', 'actual_balance' => $_POST['actual_balance'] ?? '',
+            'explanation' => $_POST['explanation'] ?? '',
+            // The ConfirmKey the lib answered with when moving the opening changes which entries count.
+            'confirm' => $_POST['confirm'] ?? '',
+        ];
+    }
+
     /** Map a lib Service response to UI JSON {status,error,detail}. */
     private function out($res)
     {
@@ -115,9 +128,12 @@ class Controller_TreasuryAjax extends Controller
         $out = fopen('php://output', 'w');
         fputcsv($out, ['Date', 'Direction', 'Amount', 'Category', 'Payment Method', 'Description', 'Counterparty', 'Reference', 'Running Balance', 'Status']);
         foreach ($rows as $r) {
-            fputcsv($out, [$r['Date'], $r['Direction'], number_format($r['Amount'], 2, '.', ''),
-                $r['Category'], $r['PaymentMethod'], $r['Description'], $r['Counterparty'], $r['ReferenceNo'],
-                $r['Voided'] ? '' : number_format($r['RunningBalance'], 2, '.', ''), $r['Voided'] ? 'Voided' : 'Active']);
+            $row = $this->csv_safe_row([$r['Date'], $r['DirectionLabel'], number_format($r['Amount'], 2, '.', ''),
+                $r['CategoryLabel'], $r['PaymentMethodLabel'], $r['Description'], $r['Counterparty'], $r['ReferenceNo']]);
+            // Added after the sanitiser: a negative balance is a number, not a formula.
+            $row[] = $r['Voided'] ? '' : number_format($r['RunningBalance'], 2, '.', '');
+            $row[] = $r['Voided'] ? 'Voided' : 'Active';
+            fputcsv($out, $row);
         }
         fclose($out);
         exit;

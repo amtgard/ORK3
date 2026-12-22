@@ -68,4 +68,8 @@ class Model_Treasury extends Model
     {
         return $this->Treasury->SaveReconciliation($token, $data);
     }
+    public function edit_opening_balance($token, $data)
+    {
+        return $this->Treasury->EditOpeningBalance($token, $data);
+    }
 }

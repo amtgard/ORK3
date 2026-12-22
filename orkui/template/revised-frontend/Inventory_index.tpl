@@ -828,7 +828,7 @@ window.InvConfig = {
     var NET_MSG = 'No answer from the server. The change may or may not have been saved; check the register before trying again.';
 
     /* ---- toasts: non-blocking, auto-dismiss (paused on hover/focus) ----
-       opts: { actions: [{label, fn}], link: {label, href}, warn, sticky } */
+       opts: { actions: [{label, fn}], link: {label, href}, warn, sticky }. Returns its dismiss function. */
     var toastRegion = byId('inv-toasts');
     function toast(msg, opts) {
         opts = opts || {};
@@ -858,6 +858,7 @@ window.InvConfig = {
         t.addEventListener('focusin', hold);    t.addEventListener('focusout', arm);
         toastRegion.appendChild(t);
         arm();
+        return dismiss;
     }
     /* Undo: POST, refresh, and say so if it didn't work. */
     function undoPost(action, data, failMsg, onOk) {
@@ -1614,7 +1615,7 @@ window.InvConfig = {
     /* =====================================================
        Add / Edit
        ===================================================== */
-    var editId = '', loadedQty = null;   // '' = adding; a failed load can never turn into an add
+    var editId = '', loadedQty = null, loadedVersion = '';   // '' = adding; a failed load can never turn into an add
     var acqInput = byId('inv-i-acquired'), heldBy = byId('inv-i-heldby'), heldById = byId('inv-i-heldby-player-id');
     var fpOpts = { dateFormat: 'Y-m-d', altInput: true, altFormat: 'M j, Y', allowInput: false };
     var fpAcq = window.flatpickr ? flatpickr(acqInput, fpOpts) : null;
@@ -1672,6 +1673,7 @@ window.InvConfig = {
             if (editId !== key) { return; }   // closed, or another item opened meanwhile
             loadedQty = parseInt(d.quantity, 10);
             if (isNaN(loadedQty)) { loadedQty = null; }
+            loadedVersion = d.version || '';   // the server refuses the save if the item changed since
             fillItem(d);
             itemModal.snapshot();
             itemModal.btn.textContent = 'Save changes'; itemModal.btn.disabled = false;
@@ -1698,7 +1700,7 @@ window.InvConfig = {
         if (!uv.validity.valid && uv.validity.badInput || Number(data.unit_value) < 0) { err.mark('unit_value'); }
         if (isEdit) {
             data.id = editId;
-            if (loadedQty !== null) { data.expected_quantity = loadedQty; }
+            data.expected_version = loadedVersion;
             data.change_note = qtyLowered() ? byId('inv-i-change-note').value.trim() : '';
             if (qtyLowered() && !data.change_note) { err.mark('change_note'); }
         }
@@ -1765,13 +1767,14 @@ window.InvConfig = {
             } else { toast('Removed ' + n + ' of ' + quoted(row.Name) + '.', { actions: [view] }); }
         }, 'This item couldn\u2019t be removed.');
     });
-    /* Restoring never reverses the Treasury entry a sale posted: say so and leave it up. */
+    /* Restoring never reverses the Treasury entry a sale posted: say so and leave it up. Returns a function that takes it down. */
     function warnTreasury(d) {
         var te = Number((d || {}).TreasuryEntryId) || 0;
         if (te > 0) {
-            toast('This item\u2019s sale was recorded in Treasury (entry #' + te + '). Restoring it did not reverse that entry; adjust Treasury if needed.',
+            return toast('This item\u2019s sale was recorded in Treasury (entry #' + te + '). Restoring it did not reverse that entry; adjust Treasury if needed.',
                 { warn: true, sticky: true, link: { label: 'Open Treasury', href: treasuryUrl } });
         }
+        return function () {};
     }
     function simplePost(action, data, failMsg, ok) {
         postForm(action, data).then(function (j) {
@@ -1784,12 +1787,14 @@ window.InvConfig = {
         RpModal.confirm({ title: 'Restore ' + quoted(r.Name) + '?', body: 'It goes back to active inventory and its removal details are cleared.', confirmLabel: 'Restore',
             onConfirm: function () {
                 simplePost('restoreitem', { id: id }, 'This item couldn\u2019t be restored.', function (d) {
-                    // Undo removes it again with the same details; it never posts to Treasury a second time.
+                    // Undo removes it again with the same details and the same Treasury entry; it never posts a second one.
                     var again = { id: id, removal_reason: r.RemovalReason || '', removal_note: r.RemovalNote || '', units: units(r) || 1,
                         disposal_date: String(r.DisposalDate || r.RemovedAt || '').slice(0, 10),
-                        disposal_value: Number(r.DisposalValue) > 0 ? String(r.DisposalValue) : '', disposed_to: r.DisposedTo || '' };
-                    toast('Restored ' + quoted(r.Name) + '.', { actions: [{ label: 'Undo', fn: function () { undoPost('removeitem', again, 'The restore couldn\u2019t be undone.'); } }] });
-                    warnTreasury(d);
+                        disposal_value: Number(r.DisposalValue) > 0 ? String(r.DisposalValue) : '', disposed_to: r.DisposedTo || '',
+                        relink_treasury_entry_id: Number(d.TreasuryEntryId) || 0 };
+                    var clearWarning = function () {};
+                    toast('Restored ' + quoted(r.Name) + '.', { actions: [{ label: 'Undo', fn: function () { undoPost('removeitem', again, 'The restore couldn\u2019t be undone.', clearWarning); } }] });
+                    clearWarning = warnTreasury(d);
                 });
             } });
     }
@@ -1868,9 +1873,9 @@ window.InvConfig = {
         if (!r) { return; }
         closePop(false);
         var q = units(r);
-        pop = { id: r.Id, mode: mode, qty: q, name: r.Name, holder: r.HeldBy, trigger: trigger, busy: false };
+        pop = { id: r.Id, version: r.Version, mode: mode, qty: q, name: r.Name, holder: r.HeldBy, trigger: trigger, busy: false };
         popForm.reset(); popErr.clear(); popLinked('');
-        pPersonId.value = '0'; pUnits.disabled = false; pUnits.max = q; pUnits.value = q;
+        pPersonId.value = '0'; pUnits.max = q; pUnits.value = q;
         pLoc.value = mode === 'return' ? (r.Location || '') : '';
         popLoc.check();
         byId('inv-pop-title').textContent = mode === 'hand' ? 'Hand ' + quoted(r.Name) + ' to\u2026' : 'Return ' + quoted(r.Name) + ' from ' + r.HeldBy;
@@ -1909,14 +1914,6 @@ window.InvConfig = {
     });
     window.addEventListener('resize', placePop);
 
-    /* edititem saves every field, so start from the full stored record. */
-    function editPayload(item, id, qty, change) {
-        var d = { id: id, name: item.name, category: item.category, quantity: qty, expected_quantity: qty, condition: item.condition,
-            unit_value: item.unit_value, location: item.location || '', held_by: item.held_by || '', held_by_player_id: Number(item.held_by_player_id) || 0,
-            acquired_date: String(item.acquired_date || '').slice(0, 10), notes: item.notes || '' };
-        Object.keys(change || {}).forEach(function (k) { d[k] = change[k]; });
-        return d;
-    }
     popForm.addEventListener('submit', function (ev) {
         ev.preventDefault();
         if (!pop || pop.busy || popBtn.disabled) { return; }
@@ -1931,17 +1928,20 @@ window.InvConfig = {
         var label = popBtn.textContent;
         function busy(on) { p.busy = on; popBtn.disabled = on; popBtn.textContent = on ? 'Saving\u2026' : label; }
         function fail(msg) { busy(false); popErr.form(msg); placePop(); refreshAll(); }
-        var data = { id: p.id, units: n, expected_quantity: p.qty };
+        var data = { id: p.id, units: n, expected_quantity: p.qty, expected_version: p.version };
         Object.keys(change).forEach(function (k) { data[k] = change[k]; });
         busy(true);
         postForm('handover', data).then(function (j) {
             if (j.status !== 0) { fail('Nothing was changed. ' + errText(j, 'The server refused the change.')); return; }
             busy(false); closePop(true);
             var what = (n > 1 || p.qty > 1 ? n + ' \u00d7 ' : '') + quoted(p.name);
+            // Undo puts back only what a hand-over writes. None for a split (it can't be merged back) or for a repeat
+            // of a hand-over that had already gone through: Before is missing, as there is nothing to go back to.
             var before = (j.detail || {}).Before;
             var opts = n === p.qty && before ? { actions: [{ label: 'Undo', fn: function () {
-                undoPost('edititem', editPayload(before, p.id, n), 'That couldn\u2019t be undone.');
-            } }] } : {};   // a split can't be merged back, so it has no undo
+                undoPost('handover', { id: p.id, units: n, expected_quantity: n, expected_version: j.detail.Version, held_by: before.held_by || '',
+                    held_by_player_id: Number(before.held_by_player_id) || 0, location: before.location || '' }, 'That couldn\u2019t be undone.');
+            } }] } : {};
             toast(p.mode === 'hand' ? 'Handed ' + what + ' to ' + change.held_by + '.' : 'Returned ' + what + ' from ' + p.holder + '.', opts);
             refreshAll(); loadLocations();
         }, function () {

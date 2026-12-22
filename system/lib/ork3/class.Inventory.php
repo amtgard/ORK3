@@ -1,7 +1,11 @@
 <?php
 
+require_once __DIR__ . '/verified_writes.php';
+
 class Inventory extends Ork3
 {
+    use VerifiedWrites;
+
     public static $CATEGORIES = [
         'weapons'         => 'Weapons',
         'loaner_weapons'  => 'Loaner Weapons',
@@ -40,6 +44,11 @@ class Inventory extends Ork3
 
     /** A record can only be deleted this many days after its 'create' audit. */
     public const DELETE_WINDOW_DAYS = 7;
+
+    /** What `version` covers: everything an officer can edit, plus whether the item is still active.
+     *  Counting (last_verified_*) is left out, so a count never blocks an open Edit dialog. */
+    private const VERSIONED = ['name', 'category', 'quantity', 'condition', 'unit_value', 'location', 'held_by',
+        'held_by_player_id', 'acquired_date', 'notes', 'removed_at'];
 
     public function __construct()
     {
@@ -166,7 +175,8 @@ class Inventory extends Ork3
         return Success(['Name' => $name, 'KingdomId' => (int)$kingdom_id, 'ViewerPersona' => $viewer]);
     }
 
-    /** Cheap change-signal for polling: COUNT/MAX over items (no full scan). */
+    /** Cheap change-signal for polling: COUNT/MAX over items (no full scan). The last_verified_at sum moves
+     *  on every count, even one whose newest stamp was already the maximum. */
     public function GetRevision($token, $owner_type, $owner_id)
     {
         if (!$this->authFor($token, $owner_type, $owner_id)) {
@@ -178,17 +188,20 @@ class Inventory extends Ork3
         $DB->Clear();
         $rs = $DB->DataSet("SELECT COUNT(*) n, COALESCE(MAX(id),0) mx,
             COALESCE(UNIX_TIMESTAMP(MAX(GREATEST(created_at, COALESCE(updated_at, created_at),
-              COALESCE(removed_at, created_at), COALESCE(deleted_at, created_at)))),0) ts
+              COALESCE(removed_at, created_at), COALESCE(deleted_at, created_at)))),0) ts,
+            COALESCE(SUM(UNIX_TIMESTAMP(last_verified_at)),0) vs
             FROM " . DB_PREFIX . "inventory_item WHERE owner_type='$owner_type' AND owner_id=$owner_id");
         $n = 0;
         $mx = 0;
         $ts = 0;
+        $vs = '0';
         if ($rs && $rs->Next()) {
             $n = (int)$rs->n;
             $mx = (int)$rs->mx;
             $ts = (int)$rs->ts;
+            $vs = (string)$rs->vs;
         }
-        return Success(['Rev' => $n . '-' . $mx . '-' . $ts]);
+        return Success(['Rev' => $n . '-' . $mx . '-' . $ts . '-' . $vs]);
     }
 
     /** Summary over ACTIVE items: total value, total units, line items, # needs repair,
@@ -273,114 +286,29 @@ class Inventory extends Ork3
 
     private function writeAudit($item_id, $action, $mundane_id, $before, $after)
     {
-        global $DB;
-        $this->audit->clear();
-        $this->audit->item_id    = (int)$item_id;
-        $this->audit->action     = $action;
-        $this->audit->changed_by = (int)$mundane_id;
-        $this->audit->changed_at = date('Y-m-d H:i:s');
-        // yapo drops null fields from INSERT; '' clears the column instead of leaving it stale.
-        $this->audit->before_json = $before === null ? '' : json_encode($before);
-        $this->audit->after_json  = $after  === null ? '' : json_encode($after);
-        $changedAt = $this->audit->changed_at;
-        $this->audit->save();
-        // PDO errors are silent and lastInsertId() can be stale, so confirm the row by re-reading it.
-        $aid = (int)$this->audit->id;
-        if ($aid <= 0) {
-            return 0;
-        }
-        $DB->Clear();
-        $rs = $DB->DataSet("SELECT item_id, action, changed_by, changed_at FROM " . DB_PREFIX . "inventory_audit WHERE id=$aid LIMIT 1");
-        if (!$rs || !$rs->Next() || (int)$rs->item_id !== (int)$item_id || $rs->action !== $action
-            || (int)$rs->changed_by !== (int)$mundane_id || $rs->changed_at !== $changedAt) {
-            return 0;
-        }
-        return $aid;
+        return $this->insertAudit('inventory_audit', 'item_id', $item_id, $action, $mundane_id, $before, $after);
     }
 
     /** Fresh DB snapshot of an item row (all columns, keyed like itemToArray), or null. */
     private function readRow($id)
     {
-        global $DB;
-        $DB->Clear();
-        $rs = $DB->DataSet("SELECT * FROM " . DB_PREFIX . "inventory_item WHERE id=" . (int)$id . " LIMIT 1");
-        if ($rs && $rs->Next()) {
-            return $rs->CurrentFieldSet();
-        }
-        return null;
+        return $this->readRowFrom('inventory_item', $id);
     }
 
     /** Inside an open transaction: lock and return the item row (SELECT ... FOR UPDATE), or null. */
     private function lockRow($id)
     {
-        global $DB;
-        $DB->Clear();
-        $rs = $DB->DataSet("SELECT * FROM " . DB_PREFIX . "inventory_item WHERE id=" . (int)$id . " LIMIT 1 FOR UPDATE");
-        if ($rs && $rs->Next()) {
-            return $rs->CurrentFieldSet();
-        }
-        return null;
-    }
-
-    /** True when every $expect field matches the re-read row (numeric compare for numbers, null-aware). */
-    private function rowMatches($row, $expect)
-    {
-        if (!is_array($row)) {
-            return false;
-        }
-        foreach ($expect as $k => $v) {
-            $got = $row[$k] ?? null;
-            if ($v === null || $got === null) {
-                if ($v !== $got) {
-                    return false;
-                }
-            } elseif (is_int($v) || is_float($v)) {
-                if (!is_numeric($got) || abs((float)$got - (float)$v) > 0.001) {
-                    return false;
-                }
-            } elseif ((string)$got !== (string)$v) {
-                return false;
-            }
-        }
-        return true;
-    }
-
-    private function beginTx()
-    {
-        global $DB;
-        $DB->Clear();
-        $DB->Execute('START TRANSACTION');
-    }
-    private function commitTx()
-    {
-        global $DB;
-        $DB->Clear();
-        $DB->Execute('COMMIT');
-    }
-    private function rollbackTx()
-    {
-        global $DB;
-        $DB->Clear();
-        $DB->Execute('ROLLBACK');
-    }
-
-    /** Roll back the open transaction and report a write that did not land. */
-    private function failTx($msg = 'The change could not be saved. Please try again.')
-    {
-        $this->rollbackTx();
-        return ProcessingError($msg);
-    }
-
-    /** Roll back the open transaction and report a state check that failed under the row lock. */
-    private function abortTx($msg)
-    {
-        $this->rollbackTx();
-        return InvalidParameter($msg);
+        return $this->readRowFrom('inventory_item', $id, true);
     }
 
     private function changedMsg($qty)
     {
         return 'This item changed since you opened it (quantity is now ' . (int)$qty . '). Reopen it and try again.';
+    }
+
+    private function staleMsg()
+    {
+        return 'This item was changed after you opened it, so your change was not saved. Reload the page and try again.';
     }
 
     /** Validate optional-text lengths against column widths; returns an error array or null. */
@@ -496,8 +424,8 @@ class Inventory extends Ork3
     /** Create or edit. $data: owner_type, owner_id, [id], name, category, quantity, condition,
      *  unit_value, location, held_by, held_by_player_id, acquired_date, notes,
      *  [change_note] (required on edit when quantity is lowered),
-     *  [expected_quantity] (edit: the quantity the client loaded; if the row's quantity differs at save
-     *  time the edit is rejected — defaults to the quantity read at the start of this call). */
+     *  expected_version (required on edit: the `version` GetItem returned when the form was opened. Every
+     *  field is rewritten, so the edit is rejected if any of them changed since). */
     public function SaveItem($token, $data)
     {
         global $DB;
@@ -570,7 +498,6 @@ class Inventory extends Ork3
             if ($qty < (int)$this->item->quantity && $changeNote === '') {
                 return InvalidParameter('Quantity was lowered — add a note explaining why, or use Remove from Inventory to record lost/sold units.');
             }
-            $before = $this->itemToArray();
         }
 
         $now = date('Y-m-d H:i:s');
@@ -591,10 +518,13 @@ class Inventory extends Ork3
             if ($locked['removed_at'] !== null) {
                 return $this->abortTx('Item is removed; restore it before editing.');
             }
-            $expectedQty = (isset($data['expected_quantity']) && $data['expected_quantity'] !== '')
-                ? (int)$data['expected_quantity'] : (int)$before['quantity'];
-            if ((int)$locked['quantity'] !== $expectedQty) {
-                return $this->abortTx($this->changedMsg($locked['quantity']));
+            if ((string)($data['expected_version'] ?? '') !== $this->rowVersion($locked, self::VERSIONED)) {
+                // A repeat of a save whose answer was lost: the item already says exactly this.
+                if ($this->rowMatches($locked, $expect)) {
+                    $this->rollbackTx();
+                    return Success(['Id' => (int)$locked['id']]);
+                }
+                return $this->abortTx($this->staleMsg());
             }
             if ($qty < (int)$locked['quantity'] && $changeNote === '') {
                 return $this->abortTx('Quantity was lowered — add a note explaining why, or use Remove from Inventory to record lost/sold units.');
@@ -653,7 +583,9 @@ class Inventory extends Ork3
         if (!$this->writeAudit($id, $isEdit ? 'edit' : 'create', $mundane_id, $before, $after)) {
             return $this->failTx();
         }
-        $this->commitTx();
+        if (!$this->commitTx()) {
+            return $this->failTx();
+        }
         return Success(['Id' => $id]);
     }
 
@@ -666,6 +598,8 @@ class Inventory extends Ork3
             return InvalidParameter('Item not found.');
         }
         $out = $this->itemToArray();
+        // Send back as expected_version when saving an edit.
+        $out['version'] = $this->rowVersion($out, self::VERSIONED);
         // Player-search style label for the linked holder: "Persona (KD:PK)"; '' when unlinked.
         $out['held_by_player_label'] = '';
         $hbId = (int)$out['held_by_player_id'];
@@ -688,7 +622,8 @@ class Inventory extends Ork3
      *  removes only part of the quantity: the removed units split off into their own removed row.
      *  $extra: disposal_date (Y-m-d, default today, not future), disposal_value (>= 0; > 0 required when
      *  sold), disposed_to, record_treasury ('1' = also post a Treasury income entry for a priced sale, in
-     *  the same transaction), treasury_category (income key, default income_other), treasury_method. */
+     *  the same transaction), treasury_category (income key, default income_other), treasury_method,
+     *  relink_treasury_entry_id (undoing a restore: link the sale to the entry it had before; see relinkError). */
     public function RemoveItem($token, $owner_type, $owner_id, $id, $reason, $note = '', $units = 0, $extra = [])
     {
         global $DB;
@@ -740,6 +675,10 @@ class Inventory extends Ork3
                 return InvalidParameter('Choose how the sale was paid (cash, check, or digital).');
             }
         }
+        $relink = (int)($extra['relink_treasury_entry_id'] ?? 0);
+        if ($relink > 0 && ($recordTreasury || $reason !== 'sold')) {
+            return InvalidParameter('Only a sale that is already in Treasury can be linked to its entry again.');
+        }
         $lenErr = $this->checkLengths(['removal_note' => $note, 'disposed_to' => $dTo]);
         if ($lenErr) {
             return $lenErr;
@@ -772,6 +711,13 @@ class Inventory extends Ork3
         if ((int)$locked['quantity'] !== $qty) {
             return $this->abortTx($this->changedMsg($locked['quantity']));
         }
+        if ($relink > 0) {
+            $relinkErr = $units < $qty ? 'The quantity changed since this item was restored.'
+                : $this->relinkError($id, $relink, $owner_type, $owner_id);
+            if ($relinkErr !== '') {
+                return $this->abortTx($relinkErr);
+            }
+        }
         $src = null;
         if ($units < $qty) {
             $src = $this->decrementQuantity($id, $qty, $units, $now);
@@ -801,6 +747,7 @@ class Inventory extends Ork3
             $removedId = (int)$id;
         }
 
+        $tid = $relink;
         if ($recordTreasury) {
             $desc = mb_substr('Sale of ' . $units . '× ' . $locked['name'] . ' (Inventory #' . $removedId . ')', 0, 255);
             $tres = Ork3::$Lib->treasury->SaveEntry($token, [
@@ -813,11 +760,10 @@ class Inventory extends Ork3
                 return $tres;
             }
             $tid = (int)$tres['Detail']['Id'];
-            $DB->Clear();
-            $DB->tid = $tid;
-            $DB->Execute("UPDATE " . DB_PREFIX . "inventory_item SET treasury_entry_id = :tid WHERE id = $removedId");
-            $removed = $this->readRow($removedId);
-            if (!$this->rowMatches($removed, ['treasury_entry_id' => $tid])) {
+        }
+        if ($tid > 0) {
+            $removed = $this->updateRow('inventory_item', $removedId, ['treasury_entry_id' => $tid]);
+            if (!$removed) {
                 return $this->failTx();
             }
         }
@@ -826,8 +772,40 @@ class Inventory extends Ork3
         if (!$this->writeAudit((int)$id, 'remove', $mundane_id, $before, $after)) {
             return $this->failTx();
         }
-        $this->commitTx();
+        if (!$this->commitTx()) {
+            return $this->failTx();
+        }
         return Success(['Id' => $removedId]);
+    }
+
+    /** Inside RemoveItem's transaction: why Treasury entry $tid can't be linked to item $id again, or ''.
+     *  It must be the link the item's latest restore dropped, still be this org's entry, and not have been
+     *  linked to another item since. */
+    private function relinkError($id, $tid, $owner_type, $owner_id)
+    {
+        global $DB;
+        $id  = (int)$id;
+        $tid = (int)$tid;
+        $DB->Clear();
+        $rs = $DB->DataSet("SELECT before_json FROM " . DB_PREFIX . "inventory_audit
+            WHERE item_id=$id AND action='restore' ORDER BY id DESC LIMIT 1");
+        $was = ($rs && $rs->Next()) ? $this->decodeAuditJson($rs->before_json) : null;
+        if ((int)($was['treasury_entry_id'] ?? 0) !== $tid) {
+            return "Treasury entry #$tid was not linked to this item.";
+        }
+        // Locking the entry makes two relinks of the same entry wait for each other.
+        $DB->Clear();
+        $rs = $DB->DataSet("SELECT id FROM " . DB_PREFIX . "treasury_entry WHERE id=$tid
+            AND owner_type='" . $this->normType($owner_type) . "' AND owner_id=" . (int)$owner_id . " FOR UPDATE");
+        if (!$rs || !$rs->Next()) {
+            return "Treasury entry #$tid was not found.";
+        }
+        $DB->Clear();
+        $rs = $DB->DataSet("SELECT COUNT(*) AS n FROM " . DB_PREFIX . "inventory_item WHERE treasury_entry_id=$tid AND id <> $id");
+        if (!$rs || !$rs->Next() || (int)$rs->n > 0) {
+            return "Treasury entry #$tid is already linked to another item.";
+        }
+        return '';
     }
 
     /** Split $units off an active item into a new, otherwise identical active row. */
@@ -877,15 +855,18 @@ class Inventory extends Ork3
         if (!$this->writeAudit((int)$id, 'split', $mundane_id, $before, $after)) {
             return $this->failTx();
         }
-        $this->commitTx();
+        if (!$this->commitTx()) {
+            return $this->failTx();
+        }
         return Success(['Id' => (int)$new['id']]);
     }
 
     /** Hand to / Return in one transaction: when $units is less than the line's quantity they split onto
      *  their own row first. $change holds held_by, held_by_player_id and/or location; only those columns
-     *  are written. $expected_quantity is the quantity the client loaded. Returns the changed row's Id and
-     *  Before, the source row as it was. */
-    public function HandOverItem($token, $owner_type, $owner_id, $id, $units, $expected_quantity, $change = [])
+     *  are written. $expected_quantity and $expected_version are what the client loaded. Returns the changed
+     *  row's Id and Version, and Before, the source row as it was. When the whole line is already as asked
+     *  (a repeat after a lost answer) nothing is written and the result is Unchanged, with no Before. */
+    public function HandOverItem($token, $owner_type, $owner_id, $id, $units, $expected_quantity, $change = [], $expected_version = '')
     {
         global $DB;
         $mundane_id = $this->authFor($token, $owner_type, $owner_id);
@@ -935,6 +916,13 @@ class Inventory extends Ork3
         if ($qty !== (int)$expected_quantity) {
             return $this->abortTx($this->changedMsg($qty));
         }
+        if ($units === $qty && $this->rowMatches($locked, $set)) {
+            $this->rollbackTx();
+            return Success(['Id' => (int)$id, 'Unchanged' => true]);
+        }
+        if ((string)$expected_version !== $this->rowVersion($locked, self::VERSIONED)) {
+            return $this->abortTx($this->staleMsg());
+        }
         if ($units < 1 || $units > $qty) {
             return $this->abortTx("Units must be between 1 and $qty.");
         }
@@ -955,22 +943,17 @@ class Inventory extends Ork3
         }
         $targetId = (int)$target['id'];
         $set['updated_at'] = $now;
-        $assign = [];
-        $DB->Clear();
-        foreach ($set as $k => $v) {
-            $assign[] = "$k = :$k";
-            $DB->$k = $v;
-        }
-        $DB->Execute("UPDATE " . DB_PREFIX . "inventory_item SET " . implode(', ', $assign) . " WHERE id = $targetId");
-        $after = $this->readRow($targetId);
-        if (!$this->rowMatches($after, $set)) {
+        $after = $this->updateRow('inventory_item', $targetId, $set);
+        if (!$after) {
             return $this->failTx();
         }
         if (!$this->writeAudit($targetId, 'edit', $mundane_id, $target, $after)) {
             return $this->failTx();
         }
-        $this->commitTx();
-        return Success(['Id' => $targetId, 'Before' => $locked]);
+        if (!$this->commitTx()) {
+            return $this->failTx();
+        }
+        return Success(['Id' => $targetId, 'Before' => $locked, 'Version' => $this->rowVersion($after, self::VERSIONED)]);
     }
 
     /** Un-remove: return a disposed item to active inventory and clear its disposal details.
@@ -1021,7 +1004,9 @@ class Inventory extends Ork3
         if (!$this->writeAudit((int)$id, 'restore', $mundane_id, $before, $after)) {
             return $this->failTx();
         }
-        $this->commitTx();
+        if (!$this->commitTx()) {
+            return $this->failTx();
+        }
         return Success(['Id' => (int)$id, 'TreasuryEntryId' => $linkedTid]);
     }
 
@@ -1078,7 +1063,9 @@ class Inventory extends Ork3
         if (!$this->writeAudit((int)$id, 'delete', $mundane_id, $before, $after)) {
             return $this->failTx();
         }
-        $this->commitTx();
+        if (!$this->commitTx()) {
+            return $this->failTx();
+        }
         return Success(['Id' => (int)$id]);
     }
 
@@ -1110,7 +1097,9 @@ class Inventory extends Ork3
         if (!$this->writeAudit((int)$id, 'undelete', $mundane_id, $before, $after)) {
             return $this->failTx();
         }
-        $this->commitTx();
+        if (!$this->commitTx()) {
+            return $this->failTx();
+        }
         return Success(['Id' => (int)$id]);
     }
 
@@ -1194,7 +1183,9 @@ class Inventory extends Ork3
         if (!$ack || !$ack->Next() || (int)$ack->n !== $n) {
             return $this->failTx();
         }
-        $this->commitTx();
+        if (!$this->commitTx()) {
+            return $this->failTx();
+        }
         return Success(['Count' => $n]);
     }
 
@@ -1411,6 +1402,8 @@ class Inventory extends Ork3
                 'DisposalValue'  => (float)$rs->disposal_value,
                 'DisposedTo'     => $rs->disposed_to,
                 'TreasuryEntryId' => (int)$rs->treasury_entry_id,
+                // The query aliases `condition`; everything else is under its column name.
+                'Version'        => $this->rowVersion(['condition' => $rs->cond] + $rs->CurrentFieldSet(), self::VERSIONED),
                 'LastVerifiedAt' => $rs->last_verified_at,
                 'LastVerifiedByName' => (string)$rs->last_verified_by_name,
                 'DeletedAt'      => $rs->deleted_at,

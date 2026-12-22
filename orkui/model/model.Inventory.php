@@ -40,9 +40,9 @@ class Model_Inventory extends Model
     {
         return $this->Inventory->SplitItem($token, $ot, $oid, $id, $u);
     }
-    public function hand_over_item($token, $ot, $oid, $id, $u, $q, $c)
+    public function hand_over_item($token, $ot, $oid, $id, $u, $q, $c, $v = '')
     {
-        return $this->Inventory->HandOverItem($token, $ot, $oid, $id, $u, $q, $c);
+        return $this->Inventory->HandOverItem($token, $ot, $oid, $id, $u, $q, $c, $v);
     }
     public function restore_item($token, $ot, $oid, $id)
     {

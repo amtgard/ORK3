@@ -7,7 +7,7 @@
    Treasury-specific pieces live here, `tr-` prefixed. Dark mode via
    the --ork-* and --rp-wr-* vars + html[data-theme=dark].
    Variables (from controller.Treasury::render):
-     $owner_type, $owner_id, $categories, $org_name, $kingdom_id,
+     $owner_type, $owner_id, $categories, $methods, $org_name, $kingdom_id,
      $has_opening, $opening_date,
      $ledger, $reconciliations   (null when the read failed)
    ----------------------------------------------------------------- */
@@ -20,6 +20,8 @@ foreach ((array)$categories as $grp => $items) {
         $catFlat[$k] = $lbl;
     }
 }
+
+$methods = (array)($methods ?? []);
 
 $ajaxBase = $uir . 'TreasuryAjax/handle/' . $owner_type . '/' . $owner_id . '/';
 
@@ -209,7 +211,7 @@ $js = fn($v) => json_encode($v, JSON_HEX_TAG | JSON_HEX_AMP | JSON_INVALID_UTF8_
     </div>
 
     <div class="tr-firstrun" id="tr-firstrun"<?= $has_opening ? ' hidden' : '' ?>>
-        <p>Set your starting balance to begin. Enter the current real-world balance and the date it&rsquo;s accurate as of.</p>
+        <p>Set your starting balance to begin. Enter the real-world balance at the start of a day; entries from that day on are counted on top of it.</p>
         <button class="rp-btn rp-btn-primary" id="tr-set-opening" type="button">Set opening balance</button>
     </div>
 
@@ -371,6 +373,8 @@ $js = fn($v) => json_encode($v, JSON_HEX_TAG | JSON_HEX_AMP | JSON_INVALID_UTF8_
         <dl>
             <dt>Balance</dt>
             <dd>Runs from the opening balance forward, oldest entry first, so each row shows the funds on hand at that point. Filters never change it.</dd>
+            <dt>Opening balance</dt>
+            <dd>What the account held at the start of the opening day, before any of that day&rsquo;s entries. Entries dated that day or later count on top of it; earlier ones don&rsquo;t count. To correct it, open More and choose Change opening balance.</dd>
             <dt>Reconcile</dt>
             <dd>Records what the account actually held on a date. A difference is kept, not corrected; explain it in the note.</dd>
             <dt>Void</dt>
@@ -425,9 +429,9 @@ $js = fn($v) => json_encode($v, JSON_HEX_TAG | JSON_HEX_AMP | JSON_INVALID_UTF8_
                 <div class="rp-field">
                     <span class="rp-label" id="tr-e-method-label">Payment method</span>
                     <div class="rp-seg" id="tr-e-method-seg" role="group" aria-labelledby="tr-e-method-label">
-                        <button type="button" data-method="cash" aria-pressed="false">Cash</button>
-                        <button type="button" data-method="check" aria-pressed="false">Check</button>
-                        <button type="button" data-method="digital" aria-pressed="false">Digital</button>
+                        <?php foreach ($methods as $k => $lbl): ?>
+                        <button type="button" data-method="<?= htmlspecialchars($k) ?>" aria-pressed="false"><?= htmlspecialchars($lbl) ?></button>
+                        <?php endforeach; ?>
                     </div>
                     <input type="hidden" name="payment_method" id="tr-e-method" value="">
                     <div class="rp-field-err" id="tr-e-err-method" data-err="payment_method"></div>
@@ -496,7 +500,7 @@ $js = fn($v) => json_encode($v, JSON_HEX_TAG | JSON_HEX_AMP | JSON_INVALID_UTF8_
                     <div class="tr-recon-status" id="tr-r-status" role="status"></div>
                 </div>
                 <div class="rp-field" id="tr-r-expl-field" hidden>
-                    <label class="rp-label" for="tr-r-explanation">Explanation <span class="tr-req-flag">(required: the balances don&rsquo;t match)</span></label>
+                    <label class="rp-label" for="tr-r-explanation"><span id="tr-r-expl-label">Explanation</span> <span class="tr-req-flag" id="tr-r-expl-req">(required: the balances don&rsquo;t match)</span></label>
                     <textarea class="rp-textarea" id="tr-r-explanation" name="explanation" maxlength="500" placeholder="Why does the actual balance differ from the book balance?"></textarea>
                     <div class="rp-field-err" id="tr-r-err-expl" data-err="explanation"></div>
                 </div>
@@ -554,6 +558,8 @@ window.TrConfig = {
     kingdomId:       <?= (int)($kingdom_id ?? 0) ?>,
     categories:      <?= $js((object)$catFlat) ?>,
     categoryGroups:  <?= $js($categories) ?>,
+    methods:         <?= $js((object)$methods) ?>,
+    utcOffset:       <?= (int)date('Z') ?>,
     hasOpening:      <?= $has_opening ? 'true' : 'false' ?>,
     openingDate:     <?= $js((string)($opening_date ?? '')) ?>,
     initialLedger:   <?= $js($ledger) ?>,
@@ -575,10 +581,12 @@ window.TrConfig = {
     var DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
     function $id(id) { return document.getElementById(id); }
-    function methodLabel(m) { return { cash: 'Cash', check: 'Check', digital: 'Digital' }[m] || (m || ''); }
+    function methodLabel(m) { return (cfg.methods && cfg.methods[m]) || m || ''; }
     function catLabel(k) { return (cfg.categories && cfg.categories[k]) || k || ''; }
     function isoOf(d) { return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
     function todayIso() { return isoOf(new Date()); }
+    /* Today by the server's clock, which decides what counts as a future date. */
+    function serverToday() { return new Date(Date.now() + cfg.utcOffset * 1000).toISOString().slice(0, 10); }
 
     /* ---- server calls: resolve with `detail`, reject with a message fit to show ---- */
     function failMessage(j, fallback) {
@@ -591,7 +599,11 @@ window.TrConfig = {
             .then(function (r) { return r.json(); })
             .catch(function () { throw new Error(fallback + ' Check your connection and try again.'); })
             .then(function (j) {
-                if (!j || j.status !== 0) { throw new Error(failMessage(j, fallback)); }
+                if (!j || j.status !== 0) {
+                    var err = new Error(failMessage(j, fallback));
+                    err.detail = j && j.detail;
+                    throw err;
+                }
                 return j.detail;
             });
     }
@@ -1027,6 +1039,7 @@ window.TrConfig = {
        ===================================================== */
     var form      = $id('tr-entry-form');
     var idInput   = $id('tr-e-id');
+    var editVersion = '';   // of the entry being edited; the server refuses the save if it changed since
     var dirSeg    = $id('tr-e-dir-seg');
     var dirHidden = $id('tr-e-direction');
     var methodSeg = $id('tr-e-method-seg');
@@ -1203,6 +1216,7 @@ window.TrConfig = {
     /* Fill the form from an entry (getentry shape), or from defaults for a new one. */
     function fillForm(e) {
         idInput.value = e.id || '';
+        editVersion = e.version || '';
         setDirection(e.direction);
         amountInput.value = e.amount != null ? Number(e.amount).toFixed(2) : '';
         amountHint.classList.remove('tr-hint-show');
@@ -1249,7 +1263,7 @@ window.TrConfig = {
             reference_no: $id('tr-e-reference').value.trim()
         };
         var isEdit = !!idInput.value;
-        if (isEdit) { data.id = idInput.value; }
+        if (isEdit) { data.id = idInput.value; data.expected_version = editVersion; }
         var name = entryName({ Category: data.category, Amount: data.amount, Direction: data.direction });
         savedNote.textContent = '';
         saveBtn.disabled = anotherBtn.disabled = true;
@@ -1286,7 +1300,8 @@ window.TrConfig = {
     var rExplField = $id('tr-r-expl-field');
     var rStatus    = $id('tr-r-status');
     var rSave      = $id('tr-r-save');
-    var isOpening  = false;
+    var isOpening  = false;       // setting or changing the opening balance
+    var editOpening = null;       // the opening row being changed, or null
     var bookBalance = null;       // null while loading, or when it could not be loaded
     var bookToken   = 0;
     var fpRecon = datePicker(rDate, { onChange: function () { loadBookBalance(); } });
@@ -1302,10 +1317,16 @@ window.TrConfig = {
             if (!isOpening && cfg.openingDate && rDate.value < cfg.openingDate.slice(0, 10)) {
                 return 'This is before your opening balance (' + fmtDate(cfg.openingDate) + ').';
             }
-            return '';
+            return rDate.value > serverToday() ? 'The date can\u2019t be in the future.' : '';
         },
-        actual_balance: function () { return rActual.value === '' || isNaN(parseFloat(rActual.value)) ? 'Enter the real-world balance.' : ''; },
-        explanation: function () { return Math.abs(variance()) >= 0.01 && rExpl.value.trim() === '' ? 'Explain why the balances don\u2019t match.' : ''; }
+        actual_balance: function () {
+            if (rActual.value === '' || isNaN(parseFloat(rActual.value))) { return 'Enter the real-world balance.'; }
+            return Math.abs(parseFloat(rActual.value)) >= 1e10 ? 'That amount is too large.' : '';
+        },
+        explanation: function () {
+            if (editOpening) { return rExpl.value.trim() === '' ? 'Say why the opening balance is changing.' : ''; }
+            return Math.abs(variance()) >= 0.01 && rExpl.value.trim() === '' ? 'Explain why the balances don\u2019t match.' : '';
+        }
     });
 
     /* The server computes the book balance, the same way it does when saving. */
@@ -1334,23 +1355,46 @@ window.TrConfig = {
         rExplField.hidden = !off;
         reconErrs.recheck('explanation');
     }
-    function openRecon(opening, opener) {
-        isOpening = !!opening;
+    function openingRow() {
+        return (cfg.reconciliations || []).filter(function (r) { return Number(r.IsOpening) === 1; })[0] || null;
+    }
+    /* mode: 'reconcile', 'opening' (set the first one) or 'edit' (change it) */
+    var OPENING_MEANS = 'Enter what the account held at the start of the day you choose, before any of that day\u2019s entries. ' +
+        'Entries dated that day or later are counted on top of it. Entries dated earlier are not counted.';
+    var RECON_COPY = {
+        reconcile: { title: 'Reconcile', amount: 'Actual balance', save: 'Save reconciliation',
+            intro: 'Enter what the account really held on a date to compare it with the book. A difference needs an explanation.' },
+        opening: { title: 'Set opening balance', amount: 'Balance at the start of that day', save: 'Set opening balance', intro: OPENING_MEANS },
+        edit: { title: 'Change opening balance', amount: 'Balance at the start of that day', save: 'Change opening balance',
+            intro: OPENING_MEANS + ' The change is recorded with your name, and past reconciliations keep the figures they were recorded with.' }
+    };
+    function openRecon(mode, opener) {
+        var copy = RECON_COPY[mode];
+        isOpening = mode !== 'reconcile';
+        editOpening = mode === 'edit' ? openingRow() : null;
         rForm.reset();
-        rExplField.hidden = true;
-        $id('tr-recon-title').textContent = isOpening ? 'Set opening balance' : 'Reconcile';
-        $id('tr-r-actual-label').textContent = isOpening ? 'Opening balance' : 'Actual balance';
-        $id('tr-recon-intro').textContent = isOpening
-            ? 'Enter the real-world balance and the date it is accurate as of. Tracking starts there: entries dated before it are not counted.'
-            : 'Enter what the account really held on a date to compare it with the book. A difference needs an explanation.';
-        rSave.textContent = isOpening ? 'Set opening balance' : 'Save reconciliation';
+        $id('tr-recon-title').textContent = copy.title;
+        $id('tr-r-actual-label').textContent = copy.amount;
+        $id('tr-recon-intro').textContent = copy.intro;
+        rSave.textContent = copy.save;
         $id('tr-recon-compare').hidden = isOpening;
-        if (fpRecon) { fpRecon.set('minDate', !isOpening && cfg.openingDate ? cfg.openingDate.slice(0, 10) : null); }
-        setDate(fpRecon, rDate, todayIso());   // with flatpickr this also loads the book balance
+        rExplField.hidden = !editOpening;
+        $id('tr-r-expl-label').textContent = editOpening ? 'Reason for the change' : 'Explanation';
+        $id('tr-r-expl-req').textContent = editOpening ? '(required)' : '(required: the balances don\u2019t match)';
+        rExpl.placeholder = editOpening ? 'What was wrong with the old balance or date?' : 'Why does the actual balance differ from the book balance?';
+        rExpl.maxLength = editOpening ? 400 : 500;
+        if (editOpening) { rActual.value = Number(editOpening.ActualBalance).toFixed(2); }
+        if (fpRecon) {
+            fpRecon.set('minDate', !isOpening && cfg.openingDate ? cfg.openingDate.slice(0, 10) : null);
+            fpRecon.set('maxDate', serverToday());
+        }
+        // With flatpickr this also loads the book balance.
+        setDate(fpRecon, rDate, editOpening ? String(editOpening.AsOfDate).slice(0, 10) : serverToday());
         if (!fpRecon) { loadBookBalance(); }
         reconErrs.clear();
         reconModal.open(opener);
     }
+    function openReconcile(opener) { openRecon(cfg.hasOpening ? 'reconcile' : 'opening', opener); }   // the first one sets the opening
     rActual.addEventListener('input', function () { updateCompare(); });
     if (!fpRecon) { rDate.addEventListener('change', loadBookBalance); }
     rForm.addEventListener('submit', function (ev) {
@@ -1361,16 +1405,33 @@ window.TrConfig = {
             loadBookBalance();
             return;
         }
-        var opening = isOpening;
-        rSave.disabled = true;
-        postForm('addreconciliation', { as_of_date: rDate.value, actual_balance: rActual.value, explanation: opening ? '' : rExpl.value.trim() },
-            'The reconciliation could not be saved.').then(function () {
-            reconModal.close();
-            toast(opening ? 'Opening balance set.' : 'Reconciliation saved.');
-            return refreshAll();
-        }).catch(function (e) { reconErrs.mark('_form', e.message); })
-            .then(function () { rSave.disabled = false; });
+        saveRecon('');
     });
+    /* confirmKey: '' first; the server's key once the officer has accepted what the date does to existing entries. */
+    function saveRecon(confirmKey) {
+        var opening = isOpening, editing = editOpening;
+        var data = { as_of_date: rDate.value, actual_balance: rActual.value, explanation: opening && !editing ? '' : rExpl.value.trim(), confirm: confirmKey };
+        if (editing) { data.expected_id = editing.Id; } else if (opening) { data.set_opening = '1'; }
+        rSave.disabled = true;
+        postForm(editing ? 'editopening' : 'addreconciliation', data, opening ? 'The opening balance could not be saved.' : 'The reconciliation could not be saved.').then(function () {
+            rSave.disabled = false;
+            reconModal.close();
+            toast(editing ? 'Opening balance changed.' : (opening ? 'Opening balance set.' : 'Reconciliation saved.'));
+            return refreshAll();
+        }, function (e) {
+            rSave.disabled = false;
+            if (!e.detail || !e.detail.NeedsConfirm) { reconErrs.mark('_form', e.message); return; }
+            rSave.focus();   // where focus returns when the confirm closes
+            RpModal.confirm({
+                title: editing ? 'Change the opening balance?' : 'Set the opening balance?',
+                bodyHtml: '<p style="margin:0 0 10px"><strong>' + esc(e.detail.Message) + '</strong></p>' +
+                    '<p style="margin:0">The opening balance is what the account held at the start of ' + esc(fmtDate(data.as_of_date)) +
+                    ', before that day\u2019s entries. That day\u2019s entries are counted on top of it.</p>',
+                confirmLabel: opening && !editing ? 'Set opening balance' : 'Change opening balance', cancelLabel: 'Go back', danger: true,
+                onConfirm: function () { saveRecon(e.detail.ConfirmKey); }
+            });
+        });
+    }
 
     /* ---- reconciliation history + the strip's "Last reconciled" ---- */
     var reconDT = null, reconError = '';
@@ -1378,7 +1439,7 @@ window.TrConfig = {
         return getJson('reconciliations', null, 'Reconciliations could not be loaded.').then(function (d) {
             reconError = '';
             cfg.reconciliations = d.Rows || [];
-            var o = cfg.reconciliations.filter(function (r) { return Number(r.IsOpening) === 1; })[0];
+            var o = openingRow();
             cfg.hasOpening = !!o;
             cfg.openingDate = o ? String(o.AsOfDate).slice(0, 10) : '';
             renderRecons();
@@ -1597,7 +1658,7 @@ window.TrConfig = {
         var recons = d.Reconciliations.map(function (r) {
             var opening = Number(r.IsOpening) === 1;
             return [esc(fmtDate(r.AsOfDate)), money(r.ActualBalance), money(r.ComputedBalance), opening ? money(0) : money(r.Variance, { plus: true }),
-                opening ? 'Opening balance' : esc(r.Explanation), esc(r.RecordedBy)];
+                opening ? 'Opening balance' + (r.Explanation ? '. ' + esc(r.Explanation) : '') : esc(r.Explanation), esc(r.RecordedBy)];
         });
         var voided = d.Voided.map(function (v) {
             return [esc(fmtDate(v.Date)) + (v.Date < d.From ? '<br><small>Before this period</small>' : ''),
@@ -1635,7 +1696,8 @@ window.TrConfig = {
        ===================================================== */
     function moreItems() {
         return [
-            { label: 'Reconcile', icon: 'fa-balance-scale', onClick: function (t) { openRecon(!cfg.hasOpening, t); } },
+            { label: 'Reconcile', icon: 'fa-balance-scale', onClick: openReconcile },
+            openingRow() ? { label: 'Change opening balance', icon: 'fa-pen', onClick: function (t) { openRecon('edit', t); } } : null,
             { label: 'Print a statement', icon: 'fa-print', onClick: openStatementDialog },
             { label: 'Export CSV', icon: 'fa-download', tip: 'Exports the entries your filters show', onClick: function () {
                 window.location.href = cfg.ajax + 'export&' + new URLSearchParams(filterParams()).toString();
@@ -1650,8 +1712,8 @@ window.TrConfig = {
     Array.prototype.forEach.call(document.querySelectorAll('[data-tr-add]'), function (b) { b.addEventListener('click', function () { openAdd(b); }); });
     Array.prototype.forEach.call(document.querySelectorAll('[data-tr-more]'), function (b) { b.addEventListener('click', function () { RpRowMenu.open(b, moreItems()); }); });
     // With no opening balance yet, reconciling starts by setting one.
-    $id('tr-reconcile').addEventListener('click', function () { openRecon(!cfg.hasOpening, this); });
-    $id('tr-set-opening').addEventListener('click', function () { openRecon(true, this); });
+    $id('tr-reconcile').addEventListener('click', function () { openReconcile(this); });
+    $id('tr-set-opening').addEventListener('click', function () { openRecon('opening', this); });
 
     var tabs = null;
     tabs = RpTabs.init($id('tr-tabs'), {

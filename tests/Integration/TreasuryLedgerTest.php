@@ -223,4 +223,179 @@ final class TreasuryLedgerTest extends TestCase
             $this->assertNotSame(0, $this->treasury->GetStatement('officer', 'park', self::ORG, $f, $t)['Status']);
         }
     }
+
+    private function recon(string $method, string $date, mixed $balance, array $extra = []): array
+    {
+        return $this->treasury->$method('officer', $extra + ['owner_type' => 'park', 'owner_id' => self::ORG,
+            'as_of_date' => $date, 'actual_balance' => $balance]);
+    }
+
+    private function openingRow(): array
+    {
+        $rows = $this->ok($this->treasury->GetReconciliations('officer', 'park', self::ORG))['Rows'];
+        $open = array_values(array_filter($rows, fn ($r) => $r['IsOpening'] === 1));
+        $this->assertCount(1, $open);
+        return $open[0];
+    }
+
+    private function edit(int $id, string $version, array $change = []): array
+    {
+        return $this->treasury->SaveEntry('officer', $change + ['id' => $id, 'expected_version' => $version,
+            'owner_type' => 'park', 'owner_id' => self::ORG, 'entry_date' => '2026-01-05', 'direction' => 'credit',
+            'amount' => 50, 'category' => 'dues', 'payment_method' => 'cash']);
+    }
+
+    private function entry(int $id): array
+    {
+        return $this->ok($this->treasury->GetEntry('officer', 'park', self::ORG, $id));
+    }
+
+    /** Make the database refuse some writes to a table from here on, the way a real failure would: silently. */
+    private function refuse(string $table, string $unless): void
+    {
+        $this->exec('ALTER TABLE ' . DB_PREFIX . $table . " ADD CONSTRAINT ck_test CHECK ($unless)");
+    }
+
+    private function rowsIn(string $table): int
+    {
+        global $DB;
+        $DB->Clear();
+        $rs = $DB->DataSet('SELECT COUNT(*) AS n FROM ' . DB_PREFIX . $table);
+        $this->assertTrue($rs->Next());
+        return (int)$rs->n;
+    }
+
+    public function testAnOpeningThatDropsEntriesNeedsConfirmationAndCountsItsOwnDay(): void
+    {
+        $this->add('2026-01-05', 'credit', 50, 'dues');
+        $this->add('2026-01-09', 'debit', 5, 'supplies');
+        $this->void($this->add('2026-01-06', 'credit', 7, 'dues'));   // voided: never counted, so not reported
+        $this->add('2026-01-10', 'credit', 20, 'dues');
+
+        $ask = $this->recon('SaveReconciliation', '2026-01-10', 100);
+        $this->assertNotSame(0, $ask['Status']);
+        $this->assertTrue($ask['Detail']['NeedsConfirm']);
+        $this->assertSame(2, $ask['Detail']['Dropped']);
+        $this->assertStringContainsString('2 entries', $ask['Detail']['Message']);
+        $this->assertSame(0, $this->rowsIn('treasury_reconciliation'));
+        $this->assertSame(65.0, $this->ledger()['CurrentBalance']);
+
+        // The acknowledgement is for these numbers only.
+        $this->add('2026-01-08', 'credit', 1, 'dues');
+        $again = $this->recon('SaveReconciliation', '2026-01-10', 100, ['confirm' => $ask['Detail']['ConfirmKey']]);
+        $this->assertSame(3, $again['Detail']['Dropped']);
+
+        $this->ok($this->recon('SaveReconciliation', '2026-01-10', 100, ['confirm' => $again['Detail']['ConfirmKey']]));
+        $this->assertSame(120.0, $this->ledger()['CurrentBalance']);
+    }
+
+    public function testBalancesAreBoundedNumericAndNotInTheFuture(): void
+    {
+        $tomorrow = date('Y-m-d', strtotime('+1 day'));
+        foreach ([[$tomorrow, 5], ['2026-01-01', 1e10], ['2026-01-01', -1e10], ['2026-01-01', 'abc'], ['2026-01-01', '']] as [$d, $b]) {
+            $this->assertNotSame(0, $this->recon('SaveReconciliation', $d, $b)['Status']);
+        }
+        $this->open('2026-01-01', -9999999999.99);
+        $id = $this->openingRow()['Id'];
+        $this->assertNotSame(0, $this->recon('EditOpeningBalance', $tomorrow, 5, ['expected_id' => $id, 'explanation' => 'x'])['Status']);
+        $this->assertNotSame(0, $this->recon('SaveReconciliation', '2026-01-02', 5, ['set_opening' => true, 'explanation' => 'x'])['Status']);
+    }
+
+    public function testTheOpeningCanBeCorrectedAndKeepsWhatItReplaced(): void
+    {
+        $this->open('2026-01-10', 100);
+        $this->add('2026-01-10', 'credit', 20, 'dues');
+        $this->add('2026-01-15', 'credit', 3, 'dues');
+        $first = $this->openingRow();
+        $rev = $this->treasury->GetRevision('officer', 'park', self::ORG)['Detail']['Rev'];
+        $why = ['expected_id' => $first['Id'], 'explanation' => 'Miscounted'];
+
+        $this->assertNotSame(0, $this->recon('EditOpeningBalance', '2026-01-10', 110, ['expected_id' => $first['Id']])['Status'], 'needs a reason');
+        $this->assertNotSame(0, $this->recon('EditOpeningBalance', '2026-01-10', 100, $why)['Status'], 'nothing changed');
+        $this->ok($this->recon('EditOpeningBalance', '2026-01-10', 110, $why));
+        $this->assertSame(133.0, $this->ledger()['CurrentBalance']);
+        $row = $this->openingRow();
+        $this->assertSame('Changed from $100.00 on Jan 10, 2026. Miscounted', $row['Explanation']);
+        $this->assertSame(2, $this->rowsIn('treasury_reconciliation'));
+        $this->assertNotSame($rev, $this->treasury->GetRevision('officer', 'park', self::ORG)['Detail']['Rev']);
+        $this->assertNotSame(0, $this->recon('EditOpeningBalance', '2026-01-10', 90, $why)['Status'], 'based on the old row');
+
+        // Later: one entry drops out. Back again: it returns. Both are asked about.
+        $why['expected_id'] = $row['Id'];
+        $ask = $this->recon('EditOpeningBalance', '2026-01-12', 110, $why)['Detail'];
+        $this->assertSame([1, 0], [$ask['Dropped'], $ask['Returned']]);
+        $this->assertSame($row['Id'], $this->openingRow()['Id']);
+        $this->ok($this->recon('EditOpeningBalance', '2026-01-12', 110, $why + ['confirm' => $ask['ConfirmKey']]));
+        $this->assertSame(113.0, $this->ledger()['CurrentBalance']);
+        $why['expected_id'] = $this->openingRow()['Id'];
+        $ask = $this->recon('EditOpeningBalance', '2026-01-10', 110, $why)['Detail'];
+        $this->assertSame([0, 1], [$ask['Dropped'], $ask['Returned']]);
+
+        $refused = NoAuthorization()['Status'];
+        $this->assertSame($refused, $this->treasury->EditOpeningBalance('nobody', ['owner_type' => 'park', 'owner_id' => self::ORG])['Status']);
+        $this->assertSame($refused, $this->treasury->EditOpeningBalance('officer', ['owner_type' => 'park', 'owner_id' => 5])['Status']);
+    }
+
+    public function testAnEditBasedOnAnOldCopyIsRefused(): void
+    {
+        $id = $this->add('2026-01-05', 'credit', 50, 'dues');
+        $seen = $this->entry($id)['version'];
+        // Both edits land within the same second, which updated_at could not tell apart.
+        $this->ok($this->edit($id, $seen, ['description' => 'Theirs']));
+        $stale = $this->edit($id, $seen, ['description' => 'Mine']);
+        $this->assertNotSame(0, $stale['Status']);
+        $this->assertStringContainsString('Reload', $stale['Detail']);
+        $this->assertNotSame(0, $this->edit($id, '', ['description' => 'Mine'])['Status']);
+        $this->assertSame('Theirs', $this->entry($id)['description']);
+
+        // A repeat of the save that did land is not a conflict, and is not logged twice.
+        $this->ok($this->edit($id, $seen, ['description' => 'Theirs']));
+        $this->assertSame(2, $this->rowsIn('treasury_audit'));
+        $this->ok($this->edit($id, $this->entry($id)['version'], ['description' => 'Mine']));
+    }
+
+    public function testAFailedUpdateIsNotReportedAsSaved(): void
+    {
+        $id = $this->add('2026-01-05', 'credit', 50, 'dues');
+        $this->refuse('treasury_entry', "deleted_at IS NULL AND payment_method <> 'check' AND COALESCE(reference_no,'') <> 'x'");
+        $v = $this->entry($id)['version'];
+        $this->assertNotSame(0, $this->edit($id, $v, ['payment_method' => 'check'])['Status']);
+        $this->assertNotSame(0, $this->edit($id, $v, ['reference_no' => 'x'])['Status']);
+        $this->assertNotSame(0, $this->treasury->DeleteEntry('officer', 'park', self::ORG, $id)['Status']);
+        $this->assertSame($v, $this->entry($id)['version']);
+        $this->assertSame(1, $this->rowsIn('treasury_audit'));
+    }
+
+    public function testNothingIsSavedWhenItsAuditRowIsNot(): void
+    {
+        $id = $this->add('2026-01-05', 'credit', 50, 'dues');
+        $gone = $this->add('2026-01-06', 'credit', 9, 'dues');
+        $this->void($gone);
+        $this->exec('UPDATE ' . DB_PREFIX . 'treasury_audit SET changed_by = 0');
+        $this->refuse('treasury_audit', 'changed_by = 0');   // every new row is by officer 1
+        $v = $this->entry($id)['version'];
+        $this->assertNotSame(0, $this->treasury->DeleteEntry('officer', 'park', self::ORG, $id)['Status']);
+        $this->assertNotSame(0, $this->treasury->RestoreEntry('officer', 'park', self::ORG, $gone)['Status']);
+        $this->assertNotSame(0, $this->edit($id, $v, ['amount' => 60])['Status']);
+        $this->assertSame($v, $this->entry($id)['version']);
+        $this->assertSame(50.0, $this->ledger()['CurrentBalance']);
+    }
+
+    public function testAFailedReconciliationIsNotReportedAsSaved(): void
+    {
+        $this->open('2026-01-01', 100);
+        $this->refuse('treasury_reconciliation', 'actual_balance = 100');
+        $this->assertNotSame(0, $this->recon('SaveReconciliation', '2026-01-02', 90, ['explanation' => 'Short'])['Status']);
+        // The old opening must survive a replacement that could not be written.
+        $id = $this->openingRow()['Id'];
+        $this->assertNotSame(0, $this->recon('EditOpeningBalance', '2026-01-01', 90, ['expected_id' => $id, 'explanation' => 'x'])['Status']);
+        $this->assertSame($id, $this->openingRow()['Id']);
+    }
+
+    public function testLedgerRowsCarryOnScreenLabels(): void
+    {
+        $this->add('2026-01-05', 'debit', 50, 'site_rental', ['payment_method' => 'digital']);
+        $r = $this->ledger()['Rows'][0];
+        $this->assertSame(['Site / Rental', 'Money out', 'Digital'], [$r['CategoryLabel'], $r['DirectionLabel'], $r['PaymentMethodLabel']]);
+    }
 }

@@ -49,10 +49,8 @@ class Controller_InventoryAjax extends Controller
                 $data = $this->itemData($owner_type, $owner_id);
                 if ($action === 'edititem') {
                     $data['id'] = (int)($_POST['id'] ?? 0);
-                    // Optional: the quantity the edit form loaded; the lib rejects the save if it changed since.
-                    if (isset($_POST['expected_quantity']) && $_POST['expected_quantity'] !== '') {
-                        $data['expected_quantity'] = (int)$_POST['expected_quantity'];
-                    }
+                    // What the edit form loaded; the lib rejects the save if the item changed since.
+                    $data['expected_version'] = $_POST['expected_version'] ?? '';
                 }
                 return $this->out($this->Inventory->save_item($tok, $data));
             case 'removeitem':
@@ -68,6 +66,7 @@ class Controller_InventoryAjax extends Controller
                         'disposal_date' => $_POST['disposal_date'] ?? '', 'disposal_value' => $_POST['disposal_value'] ?? '',
                         'disposed_to' => $_POST['disposed_to'] ?? '', 'record_treasury' => $_POST['record_treasury'] ?? '',
                         'treasury_category' => $_POST['treasury_category'] ?? '', 'treasury_method' => $_POST['treasury_method'] ?? '',
+                        'relink_treasury_entry_id' => $_POST['relink_treasury_entry_id'] ?? 0,
                     ]
                 ));
             case 'verifyitems':
@@ -92,7 +91,8 @@ class Controller_InventoryAjax extends Controller
                     (int)($_POST['id'] ?? 0),
                     (int)($_POST['units'] ?? 0),
                     (int)($_POST['expected_quantity'] ?? 0),
-                    array_intersect_key($_POST, ['held_by' => 1, 'held_by_player_id' => 1, 'location' => 1])
+                    array_intersect_key($_POST, ['held_by' => 1, 'held_by_player_id' => 1, 'location' => 1]),
+                    $_POST['expected_version'] ?? ''
                 ));
             case 'restoreitem':
                 return $this->out($this->Inventory->restore_item($tok, $owner_type, $owner_id, (int)($_POST['id'] ?? 0)));
@@ -145,14 +145,6 @@ class Controller_InventoryAjax extends Controller
         exit;
     }
 
-    /** Neutralise spreadsheet formula injection: prefix a quote to string cells starting with = + - @ tab CR. */
-    private function csvSafe($row)
-    {
-        return array_map(function ($v) {
-            return (is_string($v) && $v !== '' && strpos("=+-@\t\r", $v[0]) !== false) ? "'" . $v : $v;
-        }, $row);
-    }
-
     private function exportCsv($tok, $owner_type, $owner_id)
     {
         $filters = $this->itemFilters();
@@ -171,13 +163,13 @@ class Controller_InventoryAjax extends Controller
         header('Content-Type: text/csv');
         header('Content-Disposition: attachment; filename="inventory_' . $owner_type . '_' . $owner_id . '_' . date('Y-m-d') . '.csv"');
         $out = fopen('php://output', 'w');
-        fputcsv($out, $this->csvSafe(['Inventory Register', $orgName]));
+        fputcsv($out, $this->csv_safe_row(['Inventory Register', $orgName]));
         fputcsv($out, ['Exported', date('Y-m-d H:i')]);
         $exportedBy = (string)($org['Detail']['ViewerPersona'] ?? '');
         if ($exportedBy === '') {
             $exportedBy = 'Player #' . (int)$this->session->user_id;
         }
-        fputcsv($out, $this->csvSafe(['Exported By', $exportedBy]));
+        fputcsv($out, $this->csv_safe_row(['Exported By', $exportedBy]));
         fputcsv($out, ['Status Filter', $res['Detail']['Status']]);
         fputcsv($out, []);
         fputcsv($out, ['Id', 'Name', 'Category', 'Quantity', 'Condition', 'Unit Value', 'Total Value',
@@ -189,7 +181,7 @@ class Controller_InventoryAjax extends Controller
             if (!$r['RemovedAt'] && !$r['DeletedAt']) {
                 $activeTotal += $r['TotalValue'];
             }
-            fputcsv($out, $this->csvSafe([$r['Id'], $r['Name'], $r['CategoryLabel'], $r['Quantity'], $r['ConditionLabel'],
+            fputcsv($out, $this->csv_safe_row([$r['Id'], $r['Name'], $r['CategoryLabel'], $r['Quantity'], $r['ConditionLabel'],
                 number_format($r['UnitValue'], 2, '.', ''), number_format($r['TotalValue'], 2, '.', ''),
                 $r['Location'], $r['HeldBy'], $r['HeldByPlayerId'], $r['AcquiredDate'], $r['Notes'],
                 $r['DeletedAt'] ? 'Deleted' : ($r['RemovedAt'] ? 'Removed' : 'Active'), $r['RemovedAt'],

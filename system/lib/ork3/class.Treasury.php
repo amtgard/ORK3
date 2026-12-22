@@ -1,7 +1,18 @@
 <?php
 
+require_once __DIR__ . '/verified_writes.php';
+
 class Treasury extends Ork3
 {
+    use VerifiedWrites;
+
+    /** Largest value a decimal(12,2) column holds; anything larger would be clamped or refused. */
+    private const MAX_AMOUNT = 9999999999.99;
+
+    /** The columns an officer can edit on an entry: what `version` covers. */
+    private const ENTRY_EDITABLE = array('entry_date', 'direction', 'amount', 'category', 'payment_method',
+        'description', 'counterparty', 'counterparty_player_id', 'reference_no');
+
     public function __construct()
     {
         parent::__construct();
@@ -71,20 +82,22 @@ class Treasury extends Ork3
         return self::$CATEGORIES['income'][$key] ?? self::$CATEGORIES['expense'][$key] ?? (string)$key;
     }
 
-    /** Opening baseline: array(as_of_date, actual_balance) or null if none. */
-    private function openingRecon($owner_type, $owner_id)
+    /** Opening baseline: array(id, as_of_date, actual_balance) or null if none. The balance is the one at the
+     *  START of as_of_date: that day's entries count on top of it, earlier entries don't count at all.
+     *  $lock (inside a transaction) = FOR UPDATE, so two officers can't set or change it at once. */
+    private function openingRecon($owner_type, $owner_id, $lock = false)
     {
         global $DB;
         $owner_type = $this->normType($owner_type);
         $owner_id   = (int)$owner_id;
         $DB->Clear();
-        $rs = $DB->DataSet("SELECT as_of_date, actual_balance FROM " . DB_PREFIX . "treasury_reconciliation
+        $rs = $DB->DataSet("SELECT id, as_of_date, actual_balance FROM " . DB_PREFIX . "treasury_reconciliation
 			WHERE owner_type='$owner_type' AND owner_id=$owner_id AND is_opening=1 AND deleted_at IS NULL
-			ORDER BY id ASC LIMIT 1");
+			ORDER BY id ASC LIMIT 1" . ($lock ? ' FOR UPDATE' : ''));
         // $DB is YapoMysql, whose DataSet() returns the result un-advanced; Next() fetches
         // the (only) row and populates the column properties.
         if ($rs && $rs->Next()) {
-            return array('as_of_date' => $rs->as_of_date, 'actual_balance' => (float)$rs->actual_balance);
+            return array('id' => (int)$rs->id, 'as_of_date' => $rs->as_of_date, 'actual_balance' => (float)$rs->actual_balance);
         }
         return null;
     }
@@ -217,62 +230,28 @@ class Treasury extends Ork3
 
     private function writeAudit($entry_id, $action, $mundane_id, $before, $after)
     {
-        $this->audit->clear();
-        $this->audit->entry_id    = (int)$entry_id;
-        $this->audit->action      = $action;
-        $this->audit->changed_by  = (int)$mundane_id;
-        $this->audit->changed_at  = date('Y-m-d H:i:s');
-        // yapo drops null fields from INSERT; '' clears the column instead of leaving it stale.
-        $this->audit->before_json = $before === null ? '' : json_encode($before);
-        $this->audit->after_json  = $after  === null ? '' : json_encode($after);
-        $this->audit->save();
+        return $this->insertAudit('treasury_audit', 'entry_id', $entry_id, $action, $mundane_id, $before, $after);
     }
 
-    private function entryToArray()
+    /** The part of an entry row that GetEntry returns and the audit trail stores. */
+    private function entryToArray($row)
     {
-        return array(
-            'id'             => $this->entry->id,
-            'owner_type'     => $this->entry->owner_type,
-            'owner_id'       => $this->entry->owner_id,
-            'entry_date'     => $this->entry->entry_date,
-            'direction'      => $this->entry->direction,
-            'amount'         => $this->entry->amount,
-            'category'       => $this->entry->category,
-            'payment_method' => $this->entry->payment_method,
-            'description'    => $this->entry->description,
-            'counterparty'   => $this->entry->counterparty,
-            'counterparty_player_id' => $this->entry->counterparty_player_id,
-            'reference_no'   => $this->entry->reference_no,
-            'deleted_at'     => $this->entry->deleted_at,
-        );
+        return array_intersect_key($row, array_flip(array_merge(
+            array('id', 'owner_type', 'owner_id', 'deleted_at'),
+            self::ENTRY_EDITABLE
+        )));
     }
 
-    /** True when row $id holds the values SaveEntry just wrote. */
-    private function entryWasWritten($id, $expect)
+    /** This org's entry row (voided ones included), or null. $lock (inside a transaction) = FOR UPDATE. */
+    private function ownedEntry($id, $owner_type, $owner_id, $lock = false)
     {
-        global $DB;
-        $id = (int)$id;
-        $DB->Clear();
-        $rs = $DB->DataSet("SELECT * FROM " . DB_PREFIX . "treasury_entry WHERE id=$id LIMIT 1");
-        if (!$rs || !$rs->Next()) {
-            return false;
-        }
-        $row = $rs->CurrentFieldSet();
-        foreach ($expect as $k => $v) {
-            $got = $row[$k] ?? null;
-            if ($k === 'amount') {
-                if (!is_numeric($got) || abs((float)$got - (float)$v) > 0.001) {
-                    return false;
-                }
-            } elseif ((string)$got !== (string)$v) {
-                return false;
-            }
-        }
-        return true;
+        $row = $this->readRowFrom('treasury_entry', $id, $lock);
+        return $row && $row['owner_type'] === $this->normType($owner_type) && (int)$row['owner_id'] === (int)$owner_id ? $row : null;
     }
 
     /** Create or edit. $data: owner_type, owner_id, [id], entry_date, direction, amount,
-     *  category, payment_method, description, counterparty, reference_no. */
+     *  category, payment_method, description, counterparty, counterparty_player_id, reference_no;
+     *  an edit also needs expected_version: the `version` GetEntry returned when the form was opened. */
     public function SaveEntry($token, $data)
     {
         $mundane_id = $this->authFor($token, $data['owner_type'] ?? '', $data['owner_id'] ?? 0);
@@ -289,8 +268,7 @@ class Treasury extends Ork3
         if ($amount <= 0) {
             return InvalidParameter('Amount must be greater than zero.');
         }
-        // decimal(12,2): a larger value would be clamped and fail the read-back below.
-        if ($amount > 9999999999.99) {
+        if ($amount > self::MAX_AMOUNT) {
             return InvalidParameter('Amount is too large.');
         }
         if (!$this->validCategory($cat)) {
@@ -311,74 +289,71 @@ class Treasury extends Ork3
         }
 
         $isEdit = !empty($data['id']);
-        $before = null;
-        $this->entry->clear();
-        if ($isEdit) {
-            $this->entry->id = (int)$data['id'];
-            if (!$this->entry->find() || $this->entry->deleted_at !== null
-                || $this->entry->owner_type !== $this->normType($data['owner_type'])
-                || (int)$this->entry->owner_id !== (int)$data['owner_id']) {
-                return InvalidParameter('Entry not found.');
-            }
-            $before = $this->entryToArray();
-        } else {
-            $this->entry->owner_type = $this->normType($data['owner_type']);
-            $this->entry->owner_id   = (int)$data['owner_id'];
-            $this->entry->created_by = $mundane_id;
-            $createdAt = date('Y-m-d H:i:s');
-            $this->entry->created_at = $createdAt;
-        }
-        $this->entry->entry_date     = $entryDate;
-        $this->entry->direction      = $direction;
-        $this->entry->amount         = $amount;
-        $this->entry->category       = $cat;
-        $this->entry->payment_method = $method;
-        // Cut to the column width so the read-back below compares what can be stored.
-        $this->entry->description    = mb_substr((string)($data['description'] ?? ''), 0, 255);
-        // yapo drops null fields; assign '' to clear an optional column rather than leave it stale.
-        $this->entry->counterparty   = ($data['counterparty'] ?? '') !== '' ? $data['counterparty'] : '';
-        $this->entry->reference_no   = ($data['reference_no'] ?? '') !== '' ? $data['reference_no'] : '';
-        $this->entry->counterparty_player_id = (isset($data['counterparty_player_id']) && (int)$data['counterparty_player_id'] > 0) ? (int)$data['counterparty_player_id'] : 0;
-        if ($isEdit) {
-            $this->entry->updated_at = date('Y-m-d H:i:s');
-        }
-        // Captured before save(): an unsaved yapo row can't be read back through entryToArray().
-        $expect = array(
-            'owner_type' => $this->normType($data['owner_type']), 'owner_id' => (int)$data['owner_id'],
-            'direction' => $direction, 'amount' => $amount, 'category' => $cat, 'entry_date' => $entryDate,
-            'description' => mb_substr((string)($data['description'] ?? ''), 0, 255),
+        $now    = date('Y-m-d H:i:s');
+        // Text is cut to its column width so the read-back compares what can be stored.
+        // Optional columns are cleared with '' (yapo drops null fields).
+        $fields = array(
+            'entry_date'             => $entryDate,
+            'direction'              => $direction,
+            'amount'                 => $amount,
+            'category'               => $cat,
+            'payment_method'         => $method,
+            'description'            => mb_substr((string)($data['description'] ?? ''), 0, 255),
+            'counterparty'           => mb_substr((string)($data['counterparty'] ?? ''), 0, 255),
+            'counterparty_player_id' => max(0, (int)($data['counterparty_player_id'] ?? 0)),
+            'reference_no'           => mb_substr((string)($data['reference_no'] ?? ''), 0, 64),
         );
-        if (!$isEdit) {
-            $expect += array('created_by' => $mundane_id, 'created_at' => $createdAt);
-        }
-        $this->entry->save();
 
-        // Yapo save failures are silent and the id can be a stale lastInsertId, so re-read the row.
-        $id = (int)$this->entry->id;
-        if (!$this->entryWasWritten($id, $expect)) {
-            return ProcessingError('The Treasury entry could not be saved.');
+        $before = null;
+        $this->beginTx();
+        if ($isEdit) {
+            $before = $this->ownedEntry($data['id'], $data['owner_type'], $data['owner_id'], true);
+            if (!$before || $before['deleted_at'] !== null) {
+                return $this->abortTx('Entry not found.');
+            }
+            if ((string)($data['expected_version'] ?? '') !== $this->rowVersion($before, self::ENTRY_EDITABLE)) {
+                // A repeat of a save whose answer was lost: the entry already says exactly this.
+                if ($this->rowMatches($before, $fields)) {
+                    $this->rollbackTx();
+                    return Success(array('Id' => (int)$before['id']));
+                }
+                return $this->abortTx('This entry was changed after you opened it, so your changes were not saved. Reload the page and edit it again.');
+            }
+            $row = $this->updateRow('treasury_entry', $before['id'], $fields + array('updated_at' => $now));
+        } else {
+            $fields += array('owner_type' => $this->normType($data['owner_type']), 'owner_id' => (int)$data['owner_id'],
+                'created_by' => $mundane_id, 'created_at' => $now);
+            $row = $this->insertRow($this->entry, 'treasury_entry', $fields);
         }
-        $this->writeAudit($id, $isEdit ? 'edit' : 'create', $mundane_id, $before, $this->entryToArray());
-        return Success(array('Id' => $id));
+        if (!$row || !$this->writeAudit(
+            $row['id'],
+            $isEdit ? 'edit' : 'create',
+            $mundane_id,
+            $before ? $this->entryToArray($before) : null,
+            $this->entryToArray($row)
+        ) || !$this->commitTx()) {
+            return $this->failTx('The Treasury entry could not be saved.');
+        }
+        return Success(array('Id' => (int)$row['id']));
     }
 
+    /** Void (soft-delete) an entry. */
     public function DeleteEntry($token, $owner_type, $owner_id, $id)
     {
         $mundane_id = $this->authFor($token, $owner_type, $owner_id);
         if (!$mundane_id) {
             return NoAuthorization();
         }
-        $this->entry->clear();
-        $this->entry->id = (int)$id;
-        if (!$this->entry->find() || $this->entry->deleted_at !== null
-            || (int)$this->entry->owner_id !== (int)$owner_id
-            || $this->entry->owner_type !== $this->normType($owner_type)) {
-            return InvalidParameter('Entry not found.');
+        $this->beginTx();
+        $before = $this->ownedEntry($id, $owner_type, $owner_id, true);
+        if (!$before || $before['deleted_at'] !== null) {
+            return $this->abortTx('Entry not found.');
         }
-        $before = $this->entryToArray();
-        $this->entry->deleted_at = date('Y-m-d H:i:s');
-        $this->entry->save();
-        $this->writeAudit((int)$id, 'delete', $mundane_id, $before, null);
+        if (!$this->updateRow('treasury_entry', $id, array('deleted_at' => date('Y-m-d H:i:s')))
+            || !$this->writeAudit($id, 'delete', $mundane_id, $this->entryToArray($before), null)
+            || !$this->commitTx()) {
+            return $this->failTx('The entry could not be voided. Please try again.');
+        }
         return Success();
     }
 
@@ -386,38 +361,29 @@ class Treasury extends Ork3
      *  restore value, so this is logged as an edit whose only change is deleted_at -> null. */
     public function RestoreEntry($token, $owner_type, $owner_id, $id)
     {
-        global $DB;
         $mundane_id = $this->authFor($token, $owner_type, $owner_id);
         if (!$mundane_id) {
             return NoAuthorization();
         }
-        $id = (int)$id;
-        $this->entry->clear();
-        $this->entry->id = $id;
-        if (!$this->entry->find()
-            || (int)$this->entry->owner_id !== (int)$owner_id
-            || $this->entry->owner_type !== $this->normType($owner_type)) {
-            return InvalidParameter('Entry not found.');
+        $this->beginTx();
+        $before = $this->ownedEntry($id, $owner_type, $owner_id, true);
+        if (!$before) {
+            return $this->abortTx('Entry not found.');
         }
-        if ($this->entry->deleted_at === null) {
-            return InvalidParameter('Entry is not voided.');
+        if ($before['deleted_at'] === null) {
+            return $this->abortTx('Entry is not voided.');
         }
         $open = $this->openingRecon($owner_type, $owner_id);
-        if ($open && substr((string)$this->entry->entry_date, 0, 10) < substr((string)$open['as_of_date'], 0, 10)) {
-            return InvalidParameter('This entry is dated before your opening balance (' . date('M j, Y', strtotime($open['as_of_date']))
+        if ($open && $before['entry_date'] < $open['as_of_date']) {
+            return $this->abortTx('This entry is dated before your opening balance (' . date('M j, Y', strtotime($open['as_of_date']))
                 . "), so it can't be counted.");
         }
-        $before = $this->entryToArray();
-        // yapo cannot SET NULL, so clear deleted_at with a raw UPDATE, then confirm it by re-reading.
-        $DB->Clear();
-        $DB->Execute("UPDATE " . DB_PREFIX . "treasury_entry SET deleted_at = NULL, updated_at = '" . date('Y-m-d H:i:s') . "' WHERE id = $id");
-        $this->entry->clear();
-        $this->entry->id = $id;
-        if (!$this->entry->find() || $this->entry->deleted_at !== null) {
-            return ProcessingError('The entry could not be restored. Please try again.');
+        $after = $this->updateRow('treasury_entry', $id, array('deleted_at' => null, 'updated_at' => date('Y-m-d H:i:s')));
+        if (!$after || !$this->writeAudit($id, 'edit', $mundane_id, $this->entryToArray($before), $this->entryToArray($after))
+            || !$this->commitTx()) {
+            return $this->failTx('The entry could not be restored. Please try again.');
         }
-        $this->writeAudit($id, 'edit', $mundane_id, $before, $this->entryToArray());
-        return Success(array('Id' => $id));
+        return Success(array('Id' => (int)$id));
     }
 
     private function decodeAuditJson($j)
@@ -565,8 +531,11 @@ class Treasury extends Ork3
                 'Date'           => $rs->entry_date,
                 'Direction'      => $rs->direction,
                 'Amount'         => (float)$rs->amount,
+                'DirectionLabel' => $rs->direction === 'debit' ? 'Money out' : 'Money in',
                 'Category'       => $rs->category,
+                'CategoryLabel'  => $this->categoryLabel($rs->category),
                 'PaymentMethod'  => $rs->payment_method,
+                'PaymentMethodLabel' => self::$METHODS[$rs->payment_method] ?? (string)$rs->payment_method,
                 'Description'    => $rs->description,
                 'Counterparty'   => $rs->counterparty,
                 'CounterpartyPlayerId' => (int)$rs->counterparty_player_id,
@@ -596,19 +565,17 @@ class Treasury extends Ork3
         ));
     }
 
+    /** One live entry, plus `version`: send it back as expected_version when saving an edit. */
     public function GetEntry($token, $owner_type, $owner_id, $id)
     {
         if (!$this->authFor($token, $owner_type, $owner_id)) {
             return NoAuthorization();
         }
-        $this->entry->clear();
-        $this->entry->id = (int)$id;
-        if (!$this->entry->find() || $this->entry->deleted_at !== null
-            || (int)$this->entry->owner_id !== (int)$owner_id
-            || $this->entry->owner_type !== $this->normType($owner_type)) {
+        $row = $this->ownedEntry($id, $owner_type, $owner_id);
+        if (!$row || $row['deleted_at'] !== null) {
             return InvalidParameter('Entry not found.');
         }
-        return Success($this->entryToArray());
+        return Success($this->entryToArray($row) + array('version' => $this->rowVersion($row, self::ENTRY_EDITABLE)));
     }
 
     /** In/out totals by category over [$from, $to] (clean dates or null), anchored to the opening
@@ -710,7 +677,7 @@ class Treasury extends Ork3
 			LEFT JOIN " . DB_PREFIX . "mundane m ON m.mundane_id = r.created_by
 			WHERE r.owner_type='$owner_type' AND r.owner_id=$owner_id AND r.deleted_at IS NULL
 			AND r.as_of_date >= '$from' AND r.as_of_date <= '$to'
-			ORDER BY r.as_of_date ASC, r.id ASC");
+			ORDER BY r.as_of_date ASC, r.is_opening DESC, r.id ASC");
         $recons = array();
         while ($rs && $rs->Next()) {
             $recons[] = array(
@@ -812,7 +779,7 @@ class Treasury extends Ork3
 			explanation, is_opening, created_at
 			FROM " . DB_PREFIX . "treasury_reconciliation
 			WHERE owner_type='$owner_type' AND owner_id=$owner_id AND deleted_at IS NULL
-			ORDER BY as_of_date DESC, id DESC");
+			ORDER BY as_of_date DESC, is_opening ASC, id DESC");
         $rows = array();
         while ($rs && $rs->Next()) {
             $rows[] = array(
@@ -829,7 +796,81 @@ class Treasury extends Ork3
         return Success(array('Rows' => $rows));
     }
 
-    /** Add a reconciliation. If no opening exists yet, the first one is the opening (is_opening=1). */
+    /** Shared checks for a real-world balance and its date; an InvalidParameter response, or null if fine. */
+    private function checkCountedBalance($date, $amount)
+    {
+        if ($this->cleanDate($date) === null) {
+            return InvalidParameter('Invalid date.');
+        }
+        if ($date > date('Y-m-d')) {
+            return InvalidParameter("The date can't be in the future.");
+        }
+        if (!is_numeric($amount)) {
+            return InvalidParameter('Enter the balance as a number.');
+        }
+        if (abs((float)$amount) > self::MAX_AMOUNT) {
+            return InvalidParameter('The balance is too large.');
+        }
+        return null;
+    }
+
+    /** Inside a transaction: insert a reconciliation row; the verified row, or null. */
+    private function insertRecon($owner_type, $owner_id, $mundane_id, $asOf, $actual, $computed, $variance, $explanation, $isOpening)
+    {
+        return $this->insertRow($this->recon, 'treasury_reconciliation', array(
+            'owner_type' => $owner_type, 'owner_id' => $owner_id, 'as_of_date' => $asOf,
+            'actual_balance' => (float)$actual, 'computed_balance' => (float)$computed, 'variance' => (float)$variance,
+            // yapo drops null fields; '' clears the optional column.
+            'explanation' => $explanation, 'is_opening' => $isOpening ? 1 : 0,
+            'created_by' => $mundane_id, 'created_at' => date('Y-m-d H:i:s'),
+        ));
+    }
+
+    /** Inside a transaction: does opening on $newDate change which live entries count? Entries dated before
+     *  $newDate stop counting; when the opening moves back from $oldDate, the ones in between start again.
+     *  Returns null when nothing changes or $confirm acknowledges exactly these numbers. Otherwise rolls
+     *  back and returns the response asking for it: Detail NeedsConfirm, Dropped, Returned, Message, and
+     *  the ConfirmKey to send back as `confirm`. */
+    private function openingNeedsConfirm($owner_type, $owner_id, $newDate, $oldDate, $confirm)
+    {
+        global $DB;
+        $counted = $oldDate === null ? '1' : "entry_date >= '$oldDate'";
+        $DB->Clear();
+        $rs = $DB->DataSet("SELECT
+			COALESCE(SUM(CASE WHEN entry_date < '$newDate' AND $counted THEN 1 ELSE 0 END),0) AS dropped,
+			COALESCE(SUM(CASE WHEN entry_date >= '$newDate' AND NOT ($counted) THEN 1 ELSE 0 END),0) AS returned
+			FROM " . DB_PREFIX . "treasury_entry
+			WHERE owner_type='$owner_type' AND owner_id=$owner_id AND deleted_at IS NULL");
+        // An aggregate always returns a row, so none means the query failed: never read that as "no entries".
+        if (!$rs || !$rs->Next()) {
+            return $this->failTx('Your earlier entries could not be checked. Please try again.');
+        }
+        $dropped  = (int)$rs->dropped;
+        $returned = (int)$rs->returned;
+        $key      = "$dropped:$returned:$newDate";
+        if (($dropped === 0 && $returned === 0) || (string)$confirm === $key) {
+            return null;
+        }
+        $this->rollbackTx();
+        $day = date('M j, Y', strtotime($newDate));
+        $msg = array();
+        if ($dropped > 0) {
+            $msg[] = ($dropped === 1 ? "1 entry dated before $day stops" : "$dropped entries dated before $day stop")
+                . ' being counted. ' . ($dropped === 1 ? 'It leaves' : 'They leave') . ' the ledger, balance, summary and statements.';
+        }
+        if ($returned > 0) {
+            $msg[] = $returned === 1 ? "1 earlier entry dated $day or later is counted again."
+                : "$returned earlier entries dated $day or later are counted again.";
+        }
+        $msg = implode(' ', $msg);
+        return InvalidParameter(array('NeedsConfirm' => true, 'Dropped' => $dropped, 'Returned' => $returned,
+            'ConfirmKey' => $key, 'Message' => $msg), $msg);
+    }
+
+    /** Add a reconciliation. If no opening exists yet, the first one is the opening (is_opening=1): the
+     *  balance at the start of that day, before that day's entries. An opening that would stop existing
+     *  entries counting is refused until `confirm` is sent (see openingNeedsConfirm). `set_opening` says
+     *  the officer meant to set the opening, so it is refused rather than reconciled if one exists. */
     public function SaveReconciliation($token, $data)
     {
         $mundane_id = $this->authFor($token, $data['owner_type'] ?? '', $data['owner_id'] ?? 0);
@@ -838,45 +879,106 @@ class Treasury extends Ork3
         }
         $owner_type = $this->normType($data['owner_type'] ?? '');
         $owner_id   = (int)($data['owner_id'] ?? 0);
-        $asOf   = (string)($data['as_of_date'] ?? '');
-        $actual = round((float)($data['actual_balance'] ?? 0), 2);
-        if ($this->cleanDate($asOf) === null) {
-            return InvalidParameter('Invalid date.');
+        $asOf       = (string)($data['as_of_date'] ?? '');
+        $bad = $this->checkCountedBalance($asOf, $data['actual_balance'] ?? '');
+        if ($bad) {
+            return $bad;
         }
-
-        $open        = $this->openingRecon($owner_type, $owner_id);
-        $isOpening   = $open === null;
-        // The ledger holds nothing before the opening balance, so there is nothing to compare against.
-        if (!$isOpening && $asOf < substr((string)$open['as_of_date'], 0, 10)) {
-            return InvalidParameter('This is before your opening balance (' . date('M j, Y', strtotime($open['as_of_date'])) . ').');
-        }
-        $computed    = $isOpening ? 0.0 : $this->ComputeBalanceAsOf($owner_type, $owner_id, $asOf);
-        $variance    = round($actual - $computed, 2);
+        $actual      = round((float)$data['actual_balance'], 2);
         $explanation = trim((string)($data['explanation'] ?? ''));
-        if (!$isOpening && abs($variance) >= 0.01 && $explanation === '') {
-            return InvalidParameter('Explanation required when the balance does not match.');
+        if (mb_strlen($explanation) > 500) {
+            return InvalidParameter('Explanation must be 500 characters or fewer.');
         }
 
-        $this->recon->clear();
-        $this->recon->owner_type       = $owner_type;
-        $this->recon->owner_id         = $owner_id;
-        $this->recon->as_of_date       = $asOf;
-        $this->recon->actual_balance   = $actual;
-        // For the opening row, store the seeded actual as computed so history reads cleanly.
-        $this->recon->computed_balance = $isOpening ? $actual : $computed;
-        $this->recon->variance         = $isOpening ? 0.0 : $variance;
-        // yapo drops null fields; assign '' to clear the optional column rather than leave it stale.
-        $this->recon->explanation      = $explanation !== '' ? $explanation : '';
-        $this->recon->is_opening       = $isOpening ? 1 : 0;
-        $this->recon->created_by       = $mundane_id;
-        $this->recon->created_at       = date('Y-m-d H:i:s');
-        $this->recon->save();
+        $this->beginTx();
+        $open      = $this->openingRecon($owner_type, $owner_id, true);
+        $isOpening = $open === null;
+        if ($isOpening) {
+            $ask = $this->openingNeedsConfirm($owner_type, $owner_id, $asOf, null, $data['confirm'] ?? '');
+            if ($ask) {
+                return $ask;
+            }
+            // Store the seeded actual as computed so history reads cleanly.
+            $computed = $actual;
+            $variance = 0.0;
+        } else {
+            if (!empty($data['set_opening'])) {
+                return $this->abortTx('An opening balance has already been set. Reload the page to see it.');
+            }
+            // The ledger holds nothing before the opening balance, so there is nothing to compare against.
+            if ($asOf < $open['as_of_date']) {
+                return $this->abortTx('This is before your opening balance (' . date('M j, Y', strtotime($open['as_of_date'])) . ').');
+            }
+            $computed = $this->ComputeBalanceAsOf($owner_type, $owner_id, $asOf);
+            $variance = round($actual - $computed, 2);
+            if (abs($variance) >= 0.01 && $explanation === '') {
+                return $this->abortTx('Explanation required when the balance does not match.');
+            }
+        }
+        $row = $this->insertRecon($owner_type, $owner_id, $mundane_id, $asOf, $actual, $computed, $variance, $explanation, $isOpening);
+        if (!$row || !$this->commitTx()) {
+            return $this->failTx($isOpening ? 'The opening balance could not be saved. Please try again.'
+                : 'The reconciliation could not be saved. Please try again.');
+        }
         return Success(array(
-            'Id'        => (int)$this->recon->id,
+            'Id'        => (int)$row['id'],
             'IsOpening' => $isOpening,
-            'Variance'  => $isOpening ? 0.0 : $variance,
-            'Computed'  => $isOpening ? $actual : $computed,
+            'Variance'  => $variance,
+            'Computed'  => $computed,
         ));
+    }
+
+    /** Correct the opening balance or its date. The old row is retired (deleted_at), never overwritten, and
+     *  the new one records who, when, the reason, and what it replaced. $data: owner_type, owner_id,
+     *  as_of_date, actual_balance, explanation (the reason, required), expected_id (the opening row the
+     *  officer was looking at), [confirm] (see openingNeedsConfirm). Reconciliations already recorded keep
+     *  the figures they were recorded with. */
+    public function EditOpeningBalance($token, $data)
+    {
+        $mundane_id = $this->authFor($token, $data['owner_type'] ?? '', $data['owner_id'] ?? 0);
+        if (!$mundane_id) {
+            return NoAuthorization();
+        }
+        $owner_type = $this->normType($data['owner_type'] ?? '');
+        $owner_id   = (int)($data['owner_id'] ?? 0);
+        $asOf       = (string)($data['as_of_date'] ?? '');
+        $bad = $this->checkCountedBalance($asOf, $data['actual_balance'] ?? '');
+        if ($bad) {
+            return $bad;
+        }
+        $actual = round((float)$data['actual_balance'], 2);
+        $reason = trim((string)($data['explanation'] ?? ''));
+        if ($reason === '') {
+            return InvalidParameter('Explain why the opening balance is changing.');
+        }
+        // Leaves room in the 500-character column for the "Changed from" text below.
+        if (mb_strlen($reason) > 400) {
+            return InvalidParameter('The reason must be 400 characters or fewer.');
+        }
+
+        $this->beginTx();
+        $open = $this->openingRecon($owner_type, $owner_id, true);
+        if ($open === null) {
+            return $this->abortTx('No opening balance has been set yet.');
+        }
+        if ($open['id'] !== (int)($data['expected_id'] ?? 0)) {
+            return $this->abortTx('The opening balance was changed after you opened it, so your change was not saved. Reload the page and try again.');
+        }
+        if ($open['as_of_date'] === $asOf && abs($open['actual_balance'] - $actual) < 0.005) {
+            return $this->abortTx('This is already the opening balance and date.');
+        }
+        $ask = $this->openingNeedsConfirm($owner_type, $owner_id, $asOf, $open['as_of_date'], $data['confirm'] ?? '');
+        if ($ask) {
+            return $ask;
+        }
+        $note = 'Changed from ' . ($open['actual_balance'] < 0 ? '-' : '') . '$' . number_format(abs($open['actual_balance']), 2)
+            . ' on ' . date('M j, Y', strtotime($open['as_of_date'])) . '. ' . $reason;
+        $row = $this->updateRow('treasury_reconciliation', $open['id'], array('deleted_at' => date('Y-m-d H:i:s')))
+            ? $this->insertRecon($owner_type, $owner_id, $mundane_id, $asOf, $actual, $actual, 0.0, $note, true) : null;
+        if (!$row || !$this->commitTx()) {
+            return $this->failTx('The opening balance could not be changed. Please try again.');
+        }
+        return Success(array('Id' => (int)$row['id']));
     }
 
     public function RecordTransaction($request)
