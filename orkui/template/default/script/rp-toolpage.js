@@ -90,6 +90,39 @@
         return target;
     }
 
+    /* Focus goes back to `el`; if folding or unfolding has hidden it, to the visible panel instead. */
+    function refocus(el) {
+        if (!el || !document.contains(el) || !el.focus) { return; }
+        if (!el.getClientRects().length) { el = document.querySelector('.rp-wr .rp-tabpanel:not([hidden])') || el; }
+        el.focus();
+    }
+
+    /* The left and right edges of the screen part holding `rect`: one side of a hinge or fold
+       where the browser reports viewport segments, else the whole viewport. */
+    function segmentOf(rect) {
+        var full = { left: 0, right: document.documentElement.clientWidth };
+        var segs = (window.viewport && window.viewport.segments) || (window.visualViewport && window.visualViewport.segments);
+        if (!segs || segs.length < 2) { return full; }
+        var mid = (rect.left + rect.right) / 2, best = full, gap = Infinity;
+        Array.prototype.forEach.call(segs, function (s) {
+            var d = Math.max(s.left - mid, mid - s.right, 0);
+            if (d < gap) { gap = d; best = s; }
+        });
+        return { left: Math.max(0, best.left), right: Math.min(full.right, best.right) };
+    }
+
+    /* Run fn once the window has settled at a new width (fold, unfold, rotate, split screen).
+       Height-only changes, like the on-screen keyboard, are ignored. */
+    var widthFns = [], lastWidth = window.innerWidth, widthTimer = null;
+    window.addEventListener('resize', function () {
+        clearTimeout(widthTimer);
+        widthTimer = setTimeout(function () {
+            if (window.innerWidth === lastWidth) { return; }
+            lastWidth = window.innerWidth;
+            widthFns.forEach(function (fn) { fn(); });
+        }, 150);
+    });
+
     /* Layer stack: only the topmost modal/drawer answers Escape and Tab. */
     var layers = [];
     function pushLayer(l) { layers.push(l); syncLock(); }
@@ -196,14 +229,14 @@
        --------------------------------------------------------------- */
     var menu = null, menuTrigger = null, menuOnClose = null;
 
-    function closeMenu(refocus) {
+    function closeMenu(giveFocus) {
         if (!menu) { return; }
         var t = menuTrigger, cb = menuOnClose;
         if (menu.parentNode) { menu.parentNode.removeChild(menu); }
         menu = null; menuTrigger = null; menuOnClose = null;
         if (t) {
             t.setAttribute('aria-expanded', 'false');
-            if (refocus && document.contains(t)) { t.focus(); }
+            if (giveFocus) { refocus(t); }
         }
         if (typeof cb === 'function') { cb(); }
     }
@@ -211,8 +244,8 @@
         if (!menu || !menuTrigger) { return; }
         var r = menuTrigger.getBoundingClientRect();
         var w = menu.offsetWidth, h = menu.offsetHeight, gap = 4, edge = 8;
-        var vw = document.documentElement.clientWidth, vh = window.innerHeight;
-        var left = Math.max(edge, Math.min(r.right - w, vw - w - edge));
+        var seg = segmentOf(r), vh = window.innerHeight;
+        var left = Math.max(seg.left + edge, Math.min(r.right - w, seg.right - w - edge));
         var top = r.bottom + gap;
         var up = top + h > vh - edge && r.top - gap - h >= edge;
         if (up) { top = r.top - gap - h; }
@@ -305,11 +338,11 @@
     window.addEventListener('scroll', function (e) {
         if (menu && !(e.target && e.target.nodeType === 1 && menu.contains(e.target))) { closeMenu(false); }
     }, true);
-    window.addEventListener('resize', function () { closeMenu(false); });
+    window.addEventListener('resize', function () { closeMenu(!!menu && menu.contains(document.activeElement)); });
 
     var RpRowMenu = {
         open: openMenu,
-        close: function (refocus) { closeMenu(!!refocus); },
+        close: function (giveFocus) { closeMenu(!!giveFocus); },
         isOpen: function () { return !!menu; },
         /* Delegated: every [data-rp-row-menu] trigger inside root (default document)
            calls getItems(trigger) -> items. Returns an unbind function. */
@@ -436,7 +469,7 @@
                     popLayer(layer);
                     wrap.parentNode.removeChild(wrap);
                     if (drawer === api) { drawer = null; }
-                    if (!silent && opener && document.contains(opener) && opener.focus) { opener.focus(); }
+                    if (!silent) { refocus(opener); }
                     if (typeof o.onClose === 'function') { o.onClose(); }
                 }
             };
@@ -534,7 +567,7 @@
                     overlay.setAttribute('aria-hidden', 'true');
                     popLayer(layer);
                     var r = reason; reason = 'api';
-                    if (opener && document.contains(opener) && opener.focus) { opener.focus(); }
+                    refocus(opener);
                     opener = null;
                     if (typeof o.onClose === 'function') { o.onClose(r); }
                 },
@@ -608,10 +641,10 @@
                     break;
                 }
             }
-            var rect = inputEl.getBoundingClientRect(), vw = window.innerWidth;
-            var w = Math.min(rect.width || opts.width || 300, vw - 16);
+            var rect = inputEl.getBoundingClientRect(), seg = segmentOf(rect);
+            var w = Math.min(rect.width || opts.width || 300, seg.right - seg.left - 16);
             el.style.width = w + 'px';
-            el.style.left  = (Math.max(8, Math.min(rect.left, vw - w - 8)) - frame.left) + 'px';
+            el.style.left  = (Math.max(seg.left + 8, Math.min(rect.left, seg.right - w - 8)) - frame.left) + 'px';
             el.style.right = 'auto';
             var vv = window.visualViewport;
             var viewTop = vv ? vv.offsetTop : 0, viewBottom = vv ? vv.offsetTop + vv.height : window.innerHeight;
@@ -631,5 +664,7 @@
     window.RpDrawer = RpDrawer;
     window.RpModal = RpModal;
     // phone: the media query behind the phone layout in reports.css (sticky bar, cards, wrapped strip).
-    window.RpToolpage = { version: 2, phone: window.matchMedia('(max-width: 640px)') };
+    // segmentOf / onWidthChange: for things a page places or draws itself (popovers, charts).
+    window.RpToolpage = { version: 3, phone: window.matchMedia('(max-width: 640px)'), segmentOf: segmentOf,
+        onWidthChange: function (fn) { widthFns.push(fn); } };
 })();

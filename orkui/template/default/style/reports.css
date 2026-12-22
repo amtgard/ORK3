@@ -2771,10 +2771,11 @@ html[data-theme="dark"] {
 .rp-status-note:empty { display: none; }
 
 @media (max-width: 640px) {
-    .rp-status-strip { margin: 10px 0; padding: 4px; gap: 2px; }
-    /* Two columns, so no figure or action is ever off-screen. */
-    .rp-status-figures { flex: 1 1 100%; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .rp-status-fig, .rp-status-chip { padding: 6px 10px; white-space: normal; overflow-wrap: anywhere; }
+    .rp-status-strip { margin: 8px 0; padding: 4px; gap: 2px; }
+    /* A grid, so no figure or action is ever off-screen. */
+    .rp-status-figures { flex: 1 1 100%; display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); }
+    .rp-status-fig, .rp-status-chip { padding: 2px 10px; white-space: normal; overflow-wrap: anywhere; }
+    .rp-status-fig { min-height: 38px; }
     .rp-status-value { font-size: 0.95rem; }
     .rp-status-wide { grid-column: 1 / -1; }
     .rp-status-note { flex: 1 1 100%; margin: 0; padding: 2px 10px 6px; text-align: left; }
@@ -3116,24 +3117,17 @@ html[data-theme="dark"] {
     vertical-align: top;
 }
 .rp-wr .rp-table-area table.dataTable.rp-record-table tbody td.rp-col-actions { vertical-align: middle; padding-top: 4px; padding-bottom: 4px; }
-/* Unfolded foldables and split screens: keep the row actions on screen while the table scrolls sideways. */
-@media (min-width: 641px) and (max-width: 1024px) {
-    .rp-wr .rp-table-area table.rp-record-table thead th.rp-col-actions,
-    .rp-wr .rp-table-area table.rp-record-table tbody td.rp-col-actions { position: sticky; right: -16px; z-index: 1; } /* -16px: .rp-table-area's side padding */
-    .rp-wr .rp-table-area table.rp-record-table tbody td.rp-col-actions { background-color: var(--ork-card-bg); box-shadow: -6px 0 8px -6px rgba(15,23,42,.25); }
-    .rp-wr .rp-table-area table.rp-record-table tbody tr:hover > td.rp-col-actions { background-color: var(--ork-bg-secondary); }
-    html[data-theme="dark"] .rp-wr .rp-table-area table.dataTable.rp-record-table tbody tr:hover > td { background: var(--ork-bg-secondary); }
-    .rp-wr .rp-table-area table.rp-record-table tbody tr.rp-row-selected > td.rp-col-actions { background-image: linear-gradient(var(--rp-wr-selected), var(--rp-wr-selected)); }
-}
 .rp-wr .rp-table-area .dataTables_wrapper .dataTables_info { color: var(--rp-wr-muted); }
 .rp-record-table tbody tr[hidden] { display: none !important; }
 /* Three tabs have to fit a 360px phone without scrolling the last one off. */
 @media (max-width: 400px) { .rp-wr .rp-tablist { gap: 0; } .rp-wr .rp-tab { padding-left: 8px; padding-right: 8px; gap: 5px; } }
 /* Narrow fold cover screens: share the width and let labels wrap. */
-@media (max-width: 340px) {
+@media (max-width: 359px) {
     .rp-wr .rp-tabs { gap: 0; }
     .rp-wr .rp-tablist { flex: 1 1 100%; }
     .rp-wr .rp-tab { flex: 1 1 auto; justify-content: center; white-space: normal; text-align: center; padding-left: 4px; padding-right: 4px; font-size: 0.82rem; min-width: 0; }
+    /* The count drops under its label instead of squeezing into a column beside it. */
+    .rp-wr .rp-tablist > .rp-tab { flex-wrap: wrap; align-content: center; column-gap: 4px; }
 }
 .rp-wr .rp-btn:disabled, .rp-sticky-bar .rp-btn:disabled, .rp-modal .rp-btn:disabled, .inv-pop .rp-btn:disabled { opacity: .45; cursor: not-allowed; }
 :is(.rp-wr, .rp-modal, .inv-pop) .rp-input::placeholder { color: var(--rp-wr-muted); opacity: 1; }
@@ -3141,8 +3135,8 @@ html[data-theme="dark"] {
 :root .rp-wr .rp-table-area .dataTables_wrapper .dataTables_info { color: var(--rp-wr-muted); }
 html[data-theme="dark"] #theme_container .rp-wr .rp-header a.rp-btn-ghost { color: #e2e8f0; }
 
-/* Phones: opt in with .rp-cards-m and give each <td> a data-label. */
-@media (max-width: 640px) {
+/* Phones, and either side of a hinge: opt in with .rp-cards-m and give each <td> a data-label. */
+@media (max-width: 640px), (horizontal-viewport-segments: 2) {
     .rp-record-table.rp-cards-m thead { display: none; }
     .rp-record-table.rp-cards-m,
     .rp-record-table.rp-cards-m tbody,
@@ -3212,7 +3206,7 @@ html[data-theme="dark"] #theme_container .rp-wr .rp-header a.rp-btn-ghost { colo
     background-color: var(--rp-wr-th-bg);
 }
 :root .rp-wr .rp-table-area table.dataTable.rp-record-table tbody td { font-size: 0.88rem; }
-@media (max-width: 640px) {
+@media (max-width: 640px), (horizontal-viewport-segments: 2) {
     :root .rp-wr .rp-table-area table.dataTable.rp-record-table.rp-cards-m tbody tr > td {
         padding      : 4px 0;
         border-bottom: 0;
@@ -3359,6 +3353,108 @@ html.rp-scroll-lock { overflow: hidden; }
     .rp-modal-overlay { padding: 12px 8px calc(12px + env(safe-area-inset-bottom, 0px)); }
 }
 
+
+/* ── 10. Foldables, split screens and short windows ─────────
+   Widths come from the page's own box, so a split screen gets the layout that fits it.
+   A cell marked .rp-fold-md / -sm / -count / -count-sm leaves the table when room runs out, and the
+   matching .rp-unfold-* text inside the row's main cell takes its place. Put unfold spans
+   in the order they appear (md, sm, count, count-sm) so the dots between them stay right.
+   .rp-fold-more on the table area (counting, which adds a column) folds sm and count columns
+   early, and count-sm ones when it is narrower still. */
+.rp-wr { container: rp-wr / inline-size; }
+.rp-fold-line > * { display: inline-block; }   /* wrap between items, not inside a reference */
+.rp-fold-line > :is(.rp-unfold-md, .rp-unfold-sm, .rp-unfold-count, .rp-unfold-count-sm) { display: none; }
+.rp-fold-line > * + *::before { content: "\00b7"; margin: 0 5px; }
+.rp-wr .rp-sort-slot { display: none; }   /* a Sort by field, for when column headers are folded away */
+@media (max-width: 640px), (horizontal-viewport-segments: 2) { .rp-wr .rp-sort-slot:not([hidden]) { display: block; } }
+@media (min-width: 641px) {
+    @container rp-wr (max-width: 960px) {
+        .rp-record-table .rp-fold-md,
+        .rp-fold-more .rp-record-table :is(.rp-fold-sm, .rp-fold-count) { display: none !important; }
+        .rp-fold-line > .rp-unfold-md,
+        .rp-fold-more .rp-fold-line > :is(.rp-unfold-sm, .rp-unfold-count) { display: inline-block; }
+        .rp-wr .rp-sort-slot:not([hidden]) { display: block; }
+        .rp-status-fig, .rp-status-chip { padding-left: 9px; padding-right: 9px; }
+        .rp-status-value { font-size: 0.98rem; }
+    }
+    @container rp-wr (max-width: 700px) {
+        .rp-record-table .rp-fold-sm,
+        .rp-fold-more .rp-record-table .rp-fold-count-sm { display: none !important; }
+        .rp-fold-line > .rp-unfold-sm,
+        .rp-fold-more .rp-fold-line > .rp-unfold-count-sm { display: inline-block; }
+        .rp-wr .rp-table-area table.dataTable.rp-record-table :is(thead th, tbody td) { padding-left: 8px; }
+        .rp-wr .rp-table-area table.dataTable.rp-record-table tbody td { padding-right: 8px; }
+    }
+}
+
+/* Cover screens and phones: a header of one or two short lines. */
+@media (max-width: 640px) {
+    .rp-wr .rp-header { padding: 8px 12px; }
+    .rp-wr .rp-header-left { flex-flow: row wrap; align-items: center; gap: 4px 12px; max-width: 100%; }
+    .rp-wr .rp-header-scope { min-width: 0; max-width: 100%; }
+    .rp-wr .rp-scope-chip-label { display: none; }
+    .rp-wr .rp-status-note:not(.rp-status-note-key) { display: none; }
+}
+@media (max-width: 359px) { .rp-sticky-bar .rp-btn { padding-left: 6px; padding-right: 6px; white-space: nowrap; } }
+/* The org link stays small; its touch area doesn't. */
+.rp-wr .rp-scope-chip { position: relative; }
+@media (pointer: coarse), (max-width: 640px) {
+    .rp-wr .rp-scope-chip::after { content: ""; position: absolute; inset: -11px 0; }
+    .rp-wr .rp-btn-ghost { min-height: var(--rp-wr-touch); box-sizing: border-box; }
+    .rp-wr .rp-table-area table.dataTable.rp-record-table thead th { height: var(--rp-wr-touch); box-sizing: border-box; }
+}
+@media (pointer: coarse) and (min-width: 641px) {
+    .rp-wr .rp-record-table tbody td > a { display: inline-flex; align-items: center; min-height: var(--rp-wr-touch); margin: -12px 0; }
+    .rp-record-table .rp-fold-line a { padding: 14px 0; }
+}
+/* The date picker is 308px wide, more than the narrowest cover screens. */
+@media (max-width: 330px) {
+    :root:has(.rp-wr) .flatpickr-calendar { left: 6px !important; right: auto !important; width: calc(100vw - 12px); }
+    :root:has(.rp-wr) .flatpickr-calendar :is(.flatpickr-days, .dayContainer) { width: 100%; min-width: 0; max-width: 100%; }
+}
+
+/* Short windows (landscape phones and folds): less chrome, and dialogs that scroll inside. */
+@media (max-height: 560px) {
+    .rp-wr .rp-header { min-height: 0; padding-top: 4px; padding-bottom: 4px; }
+    .rp-wr .rp-header-left { flex-flow: row wrap; align-items: center; gap: 2px 14px; }
+    .rp-wr .rp-status-strip { margin: 8px 0; padding: 2px 6px; }
+    .rp-wr .rp-status-note:not(.rp-status-note-key) { display: none; }
+    .rp-wr :is(.rp-tabs, .rp-toolbar) { margin-bottom: 8px; }
+    .rp-wr .rp-tabs-aside { padding-bottom: 3px; }
+    .rp-wr .rp-table-area { padding-top: 6px; }
+    :root:has(.rp-wr) .rp-modal-overlay { padding: 8px; overflow: hidden; }
+    :root:has(.rp-wr) .rp-modal { display: flex; flex-direction: column; max-height: calc(100vh - 16px); max-height: calc(100dvh - 16px); box-sizing: border-box; }
+    :root:has(.rp-wr) .rp-modal > form { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
+    :root:has(.rp-wr) .rp-modal-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding-top: 10px; padding-bottom: 8px; }
+    :root:has(.rp-wr) .rp-modal-head { flex: 0 0 auto; padding-top: 4px; padding-bottom: 4px; }
+    :root:has(.rp-wr) .rp-modal-foot { flex: 0 0 auto; padding-top: 6px; padding-bottom: 6px; }
+    .rp-drawer-head { padding-top: 4px; padding-bottom: 4px; }
+    .rp-drawer-foot { padding-top: 6px; padding-bottom: 6px; }
+}
+@media (max-height: 560px) and (max-width: 640px) {
+    :root:has(.rp-sticky-bar:not([hidden])) { --rp-sticky-bar-h: calc(53px + env(safe-area-inset-bottom, 0px)); }
+    .rp-sticky-bar:not([hidden]) { padding-top: 4px; padding-bottom: calc(4px + env(safe-area-inset-bottom, 0px)); }
+}
+
+/* A hinge or fold down the middle: nothing sits across it. Dialogs, drawer and toasts take the
+   right-hand side, so the records stay readable on the left; menus and popovers stay on their
+   button's side (RpToolpage.segmentOf). Browsers without viewport segments skip this block. */
+@media (horizontal-viewport-segments: 2) {
+    :root {
+        --rp-hinge-l  : env(viewport-segment-right 0 0, 50vw);
+        --rp-hinge-r  : env(viewport-segment-left 1 0, 50vw);
+        --rp-hinge-gap: calc(var(--rp-hinge-r) - var(--rp-hinge-l) + 24px);
+    }
+    :root:has(.rp-wr) .rp-modal-overlay { padding-left: calc(var(--rp-hinge-r) + 8px); padding-right: 8px; }
+    .rp-drawer { width: min(var(--rp-drawer-w, 480px), calc(100vw - var(--rp-hinge-r))); }
+    /* The page is centred, so two equal columns put the gutter on the hinge. */
+    .rp-wr .rp-status-strip,
+    .rp-wr .rp-filter-panel-grid,
+    .rp-wr .rp-record-table.rp-cards-m tbody { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--rp-hinge-gap); }
+    .rp-wr .rp-status-note { margin: 0; text-align: left; }
+    .rp-wr :is(.rp-status-fig, .rp-status-chip) { white-space: normal; }
+    .rp-wr .rp-toolbar { max-width: calc(50% - var(--rp-hinge-gap) / 2); }
+}
 
 /* ── Motion ──────────────────────────────────────────────── */
 @media (prefers-reduced-motion: reduce) {

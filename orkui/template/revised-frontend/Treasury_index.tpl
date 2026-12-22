@@ -168,12 +168,27 @@ $js = fn($v) => json_encode($v, JSON_HEX_TAG | JSON_HEX_AMP | JSON_INVALID_UTF8_
 
 @media (max-width: 640px) {
     .tr-toasts { left: 16px; right: 16px; max-width: none; align-items: stretch; }
-    /* Description leads each card; the rest follow in column order. */
-    #tr-ledger.rp-cards-m tbody tr, #tr-recon-table.rp-cards-m tbody tr { display: flex; flex-direction: column; }
-    #tr-ledger.rp-cards-m td.rp-td-primary { order: -1; }
+    .tr-root { padding: 8px 10px 48px; }
+    .tr-root #tr-panel-ledger .rp-table-area { padding: 0; border: 0; background: transparent; box-shadow: none; }
     .rp-modal .rp-field-row { flex-wrap: wrap; gap: 0 12px; }
     .rp-modal .rp-field-row > .rp-field { flex: 1 1 200px; }
     .rp-modal .rp-modal-foot { flex-wrap: wrap; }
+}
+@media (max-width: 640px), (horizontal-viewport-segments: 2) {
+    /* Description leads each card; the rest follow in column order. */
+    #tr-ledger.rp-cards-m tbody tr, #tr-recon-table.rp-cards-m tbody tr { display: flex; flex-direction: column; }
+    #tr-ledger.rp-cards-m td.rp-td-primary { order: -1; }
+}
+@media (max-height: 560px) { .tr-root { padding-top: 8px; } }
+/* Narrow cover screens: the bar under each category already shows its share. */
+@media (max-width: 359px) {
+    .tr-cat-table tr > :nth-child(3) { display: none; }
+}
+/* Clear of the hinge: toasts on the right, the Summary columns either side, the chart on the left. */
+@media (horizontal-viewport-segments: 2) {
+    .tr-toasts { left: auto; max-width: min(420px, calc(100vw - var(--rp-hinge-r) - 32px)); }
+    .tr-cat-cols { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--rp-hinge-gap); }
+    #tr-chart-balance { max-width: calc(50% - var(--rp-hinge-gap) / 2); }
 }
 @media (pointer: coarse), (max-width: 640px) {
     .tr-toggle, .tr-check, .tr-toast button,
@@ -266,7 +281,7 @@ $js = fn($v) => json_encode($v, JSON_HEX_TAG | JSON_HEX_AMP | JSON_INVALID_UTF8_
                 <span class="rp-filter-count" aria-hidden="true" hidden></span><span class="rp-sr-only rp-filter-count-sr"></span>
                 <i class="fas fa-chevron-down rp-filter-chevron" aria-hidden="true"></i>
             </button>
-            <label class="tr-toggle"><input type="checkbox" id="tr-f-voided"> <span>Show voided<span id="tr-voided-count"></span></span></label>
+            <label class="tr-toggle" id="tr-voided-toggle"><input type="checkbox" id="tr-f-voided"> <span>Show voided<span id="tr-voided-count"></span></span></label>
             <div class="rp-toolbar-chips" id="tr-chips"></div>
         </div>
 
@@ -301,6 +316,20 @@ $js = fn($v) => json_encode($v, JSON_HEX_TAG | JSON_HEX_AMP | JSON_INVALID_UTF8_
                         <option value="debit">Out only</option>
                     </select>
                 </div>
+                <div class="rp-form-group rp-sort-slot">
+                    <label for="tr-sort">Sort by</label>
+                    <select id="tr-sort" class="rp-form-input">
+                        <option value="0:desc">Newest first</option>
+                        <option value="0:asc">Oldest first</option>
+                        <option value="1:asc">Description</option>
+                        <option value="2:asc">Category</option>
+                        <option value="3:asc">Counterparty</option>
+                        <option value="4:asc">Method</option>
+                        <option value="5:desc">Largest in</option>
+                        <option value="6:desc">Largest out</option>
+                    </select>
+                </div>
+                <div class="rp-form-group" id="tr-voided-slot" hidden></div>
             </div>
             <div class="rp-filter-panel-foot">
                 <button type="button" class="rp-btn" id="tr-f-reset">Clear filters</button>
@@ -779,10 +808,18 @@ window.TrConfig = {
         }
         return name;
     }
+    /* The reference, then whatever columns the width has folded away (reports.css, .rp-fold-*). */
+    function foldLine(r) {
+        var parts = [['', r.ReferenceNo ? 'Ref # ' + esc(r.ReferenceNo) : ''], ['rp-unfold-md', cpCell(r)],
+            ['rp-unfold-md', esc(methodLabel(r.PaymentMethod))], ['rp-unfold-sm', esc(catLabel(r.Category))]];
+        return '<span class="rp-record-sub rp-fold-line">' + parts.map(function (p) {
+            return p[1] ? '<span class="' + p[0] + '">' + p[1] + '</span>' : '';
+        }).join('') + '</span>';
+    }
     function descCell(r) {
         return '<span class="tr-desc">' + (r.Description ? esc(r.Description) : '<span class="rp-wr-muted">No description</span>') + '</span>' +
             (r.Voided ? '<span class="rp-badge tr-badge-void">Voided</span>' : '') +
-            (r.ReferenceNo ? '<span class="rp-record-sub">Ref # ' + esc(r.ReferenceNo) + '</span>' : '') +
+            foldLine(r) +
             (r.Voided ? '<span class="rp-record-sub">Voided ' + esc(fmtDate(r.VoidedAt)) + '</span>' : '');
     }
     function menuCell(r) {
@@ -813,9 +850,9 @@ window.TrConfig = {
                 // Sorts by ledger position, so same-day entries keep their running-balance order.
                 { data: null, className: 'tr-td-date', render: function (d, type, r) { return type === 'display' ? esc(fmtDate(r.Date)) : r._seq; } },
                 { data: null, className: 'rp-td-primary', render: byText(function (r) { return r.Description || ''; }, descCell) },
-                { data: null, render: byText(function (r) { return catLabel(r.Category); }, function (r) { return esc(catLabel(r.Category)); }) },
-                { data: null, render: byText(function (r) { return r.Counterparty || ''; }, cpCell) },
-                { data: null, render: byText(function (r) { return methodLabel(r.PaymentMethod); }, function (r) { return esc(methodLabel(r.PaymentMethod)); }) },
+                { data: null, className: 'rp-fold-sm', render: byText(function (r) { return catLabel(r.Category); }, function (r) { return esc(catLabel(r.Category)); }) },
+                { data: null, className: 'rp-fold-md', render: byText(function (r) { return r.Counterparty || ''; }, cpCell) },
+                { data: null, className: 'rp-fold-md', render: byText(function (r) { return methodLabel(r.PaymentMethod); }, function (r) { return esc(methodLabel(r.PaymentMethod)); }) },
                 { data: null, type: 'num', className: 'rp-num', render: numCell(function (r) { return r.Direction === 'credit'; }, function (r) { return r.Amount; }, 'rp-tone-pos') },
                 { data: null, type: 'num', className: 'rp-num', render: numCell(function (r) { return r.Direction === 'debit'; }, function (r) { return r.Amount; }, 'rp-tone-neg') },
                 { data: null, type: 'num', className: 'rp-num', render: numCell(function (r) { return r.RunningBalance != null; }, function (r) { return r.RunningBalance; }) },
@@ -827,6 +864,8 @@ window.TrConfig = {
                 labelCells(tr, cols, true);
             }
         }));
+        // The table's order is the truth; the select shows it (blank for an order it doesn't offer).
+        jQuery('#tr-ledger').on('order.dt', function () { $id('tr-sort').value = (ledgerDT.order()[0] || []).slice(0, 2).join(':'); });
         return ledgerDT;
     }
 
@@ -847,6 +886,7 @@ window.TrConfig = {
         $id('tr-out').textContent = money(d.TotalOut);
         $id('tr-voided-count').textContent = d.VoidedCount ? ' (' + d.VoidedCount + ')' : '';
         var filtered = filterCount() > 0 || state.q !== '';
+        $id('tr-status-note').classList.toggle('rp-status-note-key', filtered);   // small screens keep only this one
         // In and Out follow the filters; the two balances never do. Only claim the sum when it holds.
         $id('tr-in-label').textContent = filtered ? 'In (filtered)' : 'In';
         $id('tr-out-label').textContent = filtered ? 'Out (filtered)' : 'Out';
@@ -915,14 +955,29 @@ window.TrConfig = {
 
     /* ---- filters: every change goes to the server, so the export matches the table ---- */
     var fpFrom = null, fpTo = null;
+    /* Phones keep Show voided in the filter panel, so there a chip has to say it is on. */
+    var phone = RpToolpage.phone;
+    function placeVoided() {
+        var slot = $id('tr-voided-slot'), toggle = $id('tr-voided-toggle'), chips = $id('tr-chips');
+        slot.hidden = !phone.matches;
+        if (phone.matches) { slot.appendChild(toggle); } else { chips.parentNode.insertBefore(toggle, chips); }
+    }
+    function syncFilterUi() {
+        var chips = filterChips();
+        if (phone.matches && state.voided) { chips.push(['voided', 'Voided', 'shown']); }
+        RpFilters.setCount('tr-filter-toggle', chips.length);
+        RpFilters.setChips('tr-chips', 'tr-filter-toggle', chips, function (key) { clearFilter(key); filtersChanged(); });
+    }
+    phone.addEventListener('change', function () { placeVoided(); syncFilterUi(); });
+    placeVoided();
     function filtersChanged() {
-        RpFilters.setCount('tr-filter-toggle', filterCount());
-        RpFilters.setChips('tr-chips', 'tr-filter-toggle', filterChips(), function (key) { clearFilter(key); filtersChanged(); });
+        syncFilterUi();
         summaryStale = true;
         loadLedger();
     }
     /* Drop one filter and empty its field; the caller reloads. */
     function clearFilter(key) {
+        if (key === 'voided') { state.voided = $id('tr-f-voided').checked = false; return; }
         var fp = { from: fpFrom, to: fpTo }[key];
         // clear(false) — don't fire onChange, the caller reloads once at the end.
         if (fp) { fp.clear(false); } else { $id({ from: 'tr-f-from', to: 'tr-f-to', category: 'tr-f-cat', direction: 'tr-f-dir' }[key]).value = ''; }
@@ -930,6 +985,7 @@ window.TrConfig = {
     }
     function resetFilters() {
         ['from', 'to', 'category', 'direction'].forEach(clearFilter);
+        if (phone.matches) { clearFilter('voided'); }   // there, it is one of the panel's filters
         $id('tr-f-q').value = ''; state.q = '';
         filtersChanged();
     }
@@ -939,11 +995,15 @@ window.TrConfig = {
         fpTo = datePicker($id('tr-f-to'), { onChange: onDate('to') });
         $id('tr-f-cat').addEventListener('change', function () { state.category = this.value; filtersChanged(); });
         $id('tr-f-dir').addEventListener('change', function () { state.direction = this.value; filtersChanged(); });
-        $id('tr-f-voided').addEventListener('change', function () { state.voided = this.checked; loadLedger(); });
+        $id('tr-f-voided').addEventListener('change', function () { state.voided = this.checked; syncFilterUi(); loadLedger(); });
+        $id('tr-sort').addEventListener('change', function () {
+            var p = this.value.split(':');
+            if (ledgerDT) { ledgerDT.order([[Number(p[0]), p[1]]]).draw(); }
+        });
         $id('tr-f-voided').checked = false;   // browsers restore checkbox state on reload
         $id('tr-f-reset').addEventListener('click', resetFilters);
         var timer = null, q = $id('tr-f-q');
-        q.value = ''; $id('tr-f-cat').value = ''; $id('tr-f-dir').value = '';
+        q.value = ''; $id('tr-sort').value = '0:desc'; $id('tr-f-cat').value = ''; $id('tr-f-dir').value = '';
         q.addEventListener('input', function () {
             clearTimeout(timer);
             timer = setTimeout(function () {
@@ -1169,10 +1229,12 @@ window.TrConfig = {
         var item = e.target.closest('.kn-ac-item[data-id]');
         if (item) { choosePlayer(item); }
     });
-    // The fixed dropdown must follow its input when the modal overlay scrolls.
-    overlay.addEventListener('scroll', function () {
-        if (playerRes.classList.contains('kn-ac-open')) { window.tnPositionAcFixed(playerText, playerRes); }
-    });
+    // The fixed dropdown must follow its input when the dialog scrolls or the window changes.
+    function followPlayerInput(e) {
+        if (e.target !== playerRes && playerRes.classList.contains('kn-ac-open')) { window.tnPositionAcFixed(playerText, playerRes); }
+    }
+    overlay.addEventListener('scroll', followPlayerInput, true);
+    window.addEventListener('resize', followPlayerInput);
     toPlayerCb.addEventListener('change', function () {
         setPlayerMode(this.checked);
         (this.checked ? playerText : cpText).focus();
@@ -1514,7 +1576,7 @@ window.TrConfig = {
                 return '<tr><th scope="row">' + esc(c.Label) + '<span class="tr-share tr-share-' + tone + '" aria-hidden="true"><span style="width:' + pct.toFixed(1) + '%"></span></span></th>' +
                     '<td class="rp-num">' + Number(c.Count) + '</td><td class="rp-num">' + (pct > 0 && pct < 1 ? '&lt;1' : Math.round(pct)) + '%</td><td class="rp-num">' + money(c.Total) + '</td></tr>';
             }).join('') +
-            '</tbody><tfoot><tr><th scope="row" colspan="3">Total</th><td class="rp-num">' + money(total) + '</td></tr></tfoot></table>';
+            '</tbody><tfoot><tr><th scope="row">Total</th><td></td><td></td><td class="rp-num">' + money(total) + '</td></tr></tfoot></table>';
     }
     function loadSummary() {
         var token = ++summaryToken;
@@ -1589,10 +1651,12 @@ window.TrConfig = {
             }
         });
     }
-    new MutationObserver(function () {
+    function redrawChart() {
         if ($id('tr-panel-summary').hidden) { summaryStale = true; }   // no width to draw into; redraw on show
         else if (seriesPoints) { renderChart(); }
-    })
+    }
+    RpToolpage.onWidthChange(redrawChart);
+    new MutationObserver(redrawChart)
         .observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
 
     /* =====================================================

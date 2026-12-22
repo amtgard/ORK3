@@ -200,7 +200,7 @@ $toolV   = filemtime(__DIR__ . '/../default/script/rp-toolpage.js');
 .inv-toast-close { flex: 0 0 auto; background: none; border: 0; cursor: pointer; font-size: 1.1rem; line-height: 1; color: var(--rp-wr-muted); padding: 0 4px; }
 
 @media (pointer: coarse), (max-width: 640px) {
-    .inv-reg-bar .rp-btn, #inv-slot-group .rp-btn, .inv-seg button, .inv-cond button, .inv-tally button,
+    :is(.inv-reg-bar, #inv-slot-group) .rp-btn, .inv-seg button, .inv-cond button, .inv-tally button,
     .inv-group-btn, .inv-toast-act, .inv-link, .inv-pop .rp-btn, .inv-check, .inv-root .rp-form-input,
     .inv-root .rp-filter-reset, .inv-root .rp-form-check, .inv-root .dataTables_wrapper .dataTables_length select, :is(.rp-modal, .inv-pop) :is(.rp-input, .rp-select) { min-height: 44px; }
     .inv-holder-profile, .inv-toast-close { min-width: 44px; min-height: 44px; }
@@ -208,7 +208,7 @@ $toolV   = filemtime(__DIR__ . '/../default/script/rp-toolpage.js');
     .inv-ac .kn-ac-item { padding: 13px 12px; }
 }
 @media (max-width: 640px) {
-    .inv-root { padding-left: 10px; padding-right: 10px; }
+    .inv-root { padding: 8px 10px 48px; }
     .inv-root .rp-table-area { padding: 0; border: 0; background: transparent; box-shadow: none; }
     .inv-root .dataTables_wrapper { background: transparent !important; }
     .inv-only-m { display: flex; }
@@ -222,6 +222,13 @@ $toolV   = filemtime(__DIR__ . '/../default/script/rp-toolpage.js');
     :is(.inv-root, .rp-modal, .inv-pop) :is(.rp-input, .rp-select, .rp-textarea, .rp-form-input) { font-size: 16px; }
     .rp-modal-overlay .rp-field-row { flex-direction: column; gap: 0; }
     .rp-modal-overlay .rp-field-row > .rp-field { flex: 0 0 auto; }
+    #inv-sticky-count .inv-count-text { align-self: center; font-size: 0.88rem; }
+    #inv-sticky-count .rp-btn { flex: 0 0 auto; padding-left: 16px; padding-right: 16px; }
+    .inv-toasts { left: 16px; right: 16px; max-width: none; align-items: stretch; }
+    /* Pinned near the top so the on-screen keyboard can't cover it. */
+    .inv-pop { position: fixed; z-index: 10000; top: 12px !important; left: 8px !important; right: 8px; width: auto; max-width: none; }
+}
+@media (max-width: 640px), (horizontal-viewport-segments: 2) {
     .rp-wr .rp-table-area table.dataTable.rp-record-table.rp-cards-m tbody tr.inv-group { padding: 0; border: 0; background: transparent; margin-bottom: 4px; }
     .rp-wr .rp-table-area table.dataTable.rp-record-table.rp-cards-m tbody tr.inv-group > td { display: block; text-align: left; padding: 4px 8px; border-radius: 6px; background: var(--ork-bg-secondary); }
     .rp-record-table.rp-cards-m tbody tr.inv-group > td::before { content: none !important; }
@@ -231,11 +238,26 @@ $toolV   = filemtime(__DIR__ . '/../default/script/rp-toolpage.js');
     .rp-record-table.rp-cards-m tbody td.inv-td-count { order: 9; }
     .inv-td-count .inv-tally { display: flex; width: 100%; }
     .inv-td-count .inv-tally button { flex: 1 1 0; min-height: 44px; }
-    #inv-sticky-count .inv-count-text { align-self: center; font-size: 0.88rem; }
-    #inv-sticky-count .rp-btn { flex: 0 0 auto; padding-left: 16px; padding-right: 16px; }
-    .inv-toasts { left: 16px; right: 16px; max-width: none; align-items: stretch; }
-    /* Pinned near the top so the on-screen keyboard can't cover it. */
-    .inv-pop { position: fixed; z-index: 10000; top: 12px !important; left: 8px !important; right: 8px; width: auto; max-width: none; }
+}
+/* Cover screens: name, units and value fit; the share can wait for a wider window. */
+@media (max-width: 400px) {
+    #inv-cat-table tr > :nth-child(4) { display: none; }
+    #inv-cat-table.rp-record-table :is(th, td) { padding-left: 4px !important; }
+    #inv-cat-table.rp-record-table td { padding-right: 4px !important; }
+    #inv-cat-table.rp-record-table th { padding-right: 20px !important; }
+}
+@media (max-height: 560px) {
+    .inv-root { padding-top: 8px; }
+    .inv-count-bar { padding: 4px 10px; }
+    :root:has(#inv-count-bar:not([hidden])) .rp-status-strip { display: none; }   /* counting: the lines matter more */
+    .inv-pop { max-height: calc(100vh - 16px); max-height: calc(100dvh - 16px); overflow-y: auto; padding-top: 10px; padding-bottom: 10px; }
+}
+/* Clear of the hinge: a place name heads both sides, toasts sit on the right, Summary splits. */
+@media (horizontal-viewport-segments: 2) {
+    .rp-record-table.rp-cards-m tbody tr.inv-group { grid-column: 1 / -1; }
+    .inv-group-in, .inv-reg-bar, .inv-banner { max-width: calc(50% - var(--rp-hinge-gap) / 2); box-sizing: border-box; }
+    .inv-toasts { left: auto; max-width: min(420px, calc(100vw - var(--rp-hinge-r) - 32px)); }
+    .inv-summary-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--rp-hinge-gap); }
 }
 @media (prefers-reduced-motion: reduce) { .inv-group-btn i { transition: none; } }
 </style>
@@ -274,7 +296,7 @@ $toolV   = filemtime(__DIR__ . '/../default/script/rp-toolpage.js');
                 <span class="rp-status-label">Not verified in 12 months</span><span class="rp-status-value" id="inv-s-stale">&mdash;</span></button>
             <div class="rp-status-fig"><span class="rp-status-label">Total value</span><span class="rp-status-value" id="inv-s-value">&mdash;</span></div>
         </div>
-        <p class="rp-status-note" id="inv-s-note"></p>
+        <p class="rp-status-note rp-status-note-key" id="inv-s-note"></p>
     </div>
 
     <!-- ── Tabs ───────────────────────────────────────── -->
@@ -330,7 +352,7 @@ $toolV   = filemtime(__DIR__ . '/../default/script/rp-toolpage.js');
             <div class="rp-form-group">
                 <label class="rp-form-check" for="inv-f-stale"><input type="checkbox" id="inv-f-stale"> Not verified in 12 months</label>
             </div>
-            <div class="rp-form-group inv-only-m" id="inv-slot-sort">
+            <div class="rp-form-group rp-sort-slot" id="inv-slot-sort">
                 <label for="inv-sort-m">Sort by</label>
                 <select class="rp-form-input" id="inv-sort-m">
                     <option value="1:asc">Name</option>
@@ -1094,6 +1116,12 @@ window.InvConfig = {
             if (got > 0 || r.RemovalReason === 'sold') { sub('Proceeds ' + esc(money(got)) + ' against book value ' + esc(money(r.BookValue))); }
             if (Number(r.TreasuryEntryId) > 0) { sub('<a href="' + esc(treasuryUrl) + '">Treasury entry #' + Number(r.TreasuryEntryId) + '</a>'); }
             if (r.RemovalNote) { sub(esc(r.RemovalNote)); }
+        } else {
+            // Stand-ins for the columns a narrower page folds away (reports.css, .rp-fold-*).
+            h += '<span class="rp-record-sub rp-fold-line"><span class="rp-unfold-sm">' + (r.LastVerifiedAt ? 'Verified ' + esc(fmtDate(r.LastVerifiedAt)) +
+                (r.LastVerifiedByName ? ' by ' + esc(r.LastVerifiedByName) : '') : 'Never verified') + '</span>' +
+                (r.Location ? '<span class="rp-unfold-count">' + esc(r.Location) + '</span>' : '') +
+                (r.HeldBy ? '<span class="rp-unfold-count-sm">Held by ' + esc(r.HeldBy) + '</span>' : '') + '</span>';
         }
         return h;
     }
@@ -1226,14 +1254,14 @@ window.InvConfig = {
         var cName = col(nameCell, function (r) { return r.Name; }, { type: 'inv-natural', className: 'rp-td-primary' });
         var cQty  = col(function (r) { return units(r).toLocaleString('en-US'); }, units, { type: 'num', className: 'rp-num' });
         var cCond = col(conditionCell, function (r) { return COND_ORDER.indexOf(r.Condition); }, { type: 'num' });
-        var cLoc  = col(function (r) { return esc(r.Location); }, function (r) { return r.Location; }, NAT);
-        var cVer  = col(verifiedCell, function (r) { return r.LastVerifiedAt || ''; }, { type: 'string' });
+        var cLoc  = col(function (r) { return esc(r.Location); }, function (r) { return r.Location; }, { type: 'inv-natural', className: 'rp-fold-count' });
+        var cVer  = col(verifiedCell, function (r) { return r.LastVerifiedAt || ''; }, { type: 'string', className: 'rp-fold-sm' });
         var cMenu = col(menuCell, null, { className: 'rp-col-actions' });
         dt = $('#inv-register').DataTable($.extend({}, common, {
             data: [], order: [[1, 'asc']], pageLength: 25,
             columns: [
                 col(tallyCell, null, { className: 'inv-td-count', visible: false }), cName, cQty, cCond, cLoc,
-                col(heldByCell, function (r) { return r.HeldBy; }, NAT), cVer, cMenu
+                col(heldByCell, function (r) { return r.HeldBy; }, { type: 'inv-natural', className: 'rp-fold-count-sm' }), cVer, cMenu
             ],
             createdRow: rowSetup(['', '', 'Qty', 'Condition', 'Location', 'Held by', 'Last verified', '']),
             drawCallback: function () { drawGroups(this.api(), locGroup); footSync(this.api(), byId('inv-register-area')); }
@@ -1283,6 +1311,7 @@ window.InvConfig = {
         dt.column(6).visible(state.status === 'active', false);
         dt.order.fixed(state.grouped ? { pre: [[4, 'asc']] } : { pre: [] });
         byId('inv-register-area').classList.toggle('inv-all-rows', whole);
+        byId('inv-register-area').classList.toggle('rp-fold-more', count.on);
         dt.page.len(whole ? -1 : pageLen);
         nameLocations(register.rows);
         dt.clear().rows.add(register.rows).draw();
@@ -1421,6 +1450,7 @@ window.InvConfig = {
             legend: { enabled: false }, credits: { enabled: false }, exporting: { enabled: false }, tooltip: tip
         });
     }
+    RpToolpage.onWidthChange(renderSummary);
     new MutationObserver(renderSummary).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
 
     /* =====================================================
@@ -1862,10 +1892,11 @@ window.InvConfig = {
         if (!pop) { return; }
         var t = document.contains(pop.trigger) ? pop.trigger : null;
         if (!t) { return; }
-        var r = t.getBoundingClientRect(), w = popEl.offsetWidth, h = popEl.offsetHeight, vw = document.documentElement.clientWidth;
+        var r = t.getBoundingClientRect(), w = popEl.offsetWidth, h = popEl.offsetHeight, seg = RpToolpage.segmentOf(r);
         var top = r.bottom + 6;
         if (top + h > window.innerHeight - 8 && r.top - h - 6 >= 8) { top = r.top - h - 6; }
-        popEl.style.left = Math.round(Math.max(8, Math.min(r.right - w, vw - w - 8)) + window.pageXOffset) + 'px';
+        else if (top + h > window.innerHeight - 8) { top = Math.max(8, window.innerHeight - 8 - h); }   // short window: stay in view
+        popEl.style.left = Math.round(Math.max(seg.left + 8, Math.min(r.right - w, seg.right - w - 8)) + window.pageXOffset) + 'px';
         popEl.style.top = Math.round(top + window.pageYOffset) + 'px';
     }
     function openPop(id, mode, trigger) {
@@ -1913,6 +1944,12 @@ window.InvConfig = {
         if (pop && !popEl.contains(e.target) && !toastRegion.contains(e.target) && !popDirty()) { closePop(false); }
     });
     window.addEventListener('resize', placePop);
+    // Folding reflows the rows, so bring the item back into view with its half-filled popover.
+    RpToolpage.onWidthChange(function () {
+        if (!pop || !document.contains(pop.trigger)) { return; }
+        pop.trigger.scrollIntoView({ block: 'center' });   // clear of the site bar
+        placePop();
+    });
 
     popForm.addEventListener('submit', function (ev) {
         ev.preventDefault();
