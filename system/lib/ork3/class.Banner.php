@@ -166,7 +166,7 @@ class Banner extends Ork3
             return BadToken();
         }
         if (!$this->canEditBanner($mundaneId, $type, $id)) {
-            return NoAuthorization();
+            return NoAuthorization($type === 'Player' && Legend::isLegend($id) ? Legend::REFUSED : null);
         }
 
         $meta = $this->entityMeta($type);
@@ -183,8 +183,23 @@ class Banner extends Ork3
         }
 
         $base = $meta['dir'] . sprintf('%0' . $meta['pad'] . 'd', $id);
+        $removedFiles = array();
+        foreach (array('.jpg', '.png') as $_ext) {
+            if (file_exists($base . $_ext)) {
+                $removedFiles[] = basename($base . $_ext);
+            }
+        }
         $this->deleteBannerFiles($base);
         $this->bustEventCacheIfNeeded($type, $id);
+        // Removing a banner unlinks a file from disk and wrote no audit row.
+        Ork3::$Lib->dangeraudit->audit(
+            $type . '::RemoveBanner',
+            ['Type' => $type, 'Id' => $id],
+            $type,
+            $id,
+            ['has_banner' => 1, 'files' => $removedFiles],
+            ['has_banner' => 0]
+        );
 
         return Success();
     }
@@ -290,6 +305,9 @@ class Banner extends Ork3
     {
         switch ($type) {
             case 'Player':
+                if (Legend::blocksEdit($mundaneId, $id)) {
+                    return false;
+                }
                 if ($mundaneId === $id) {
                     return true;
                 }

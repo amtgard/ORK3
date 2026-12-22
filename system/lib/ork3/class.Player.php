@@ -2,6 +2,11 @@
 
 class Player extends Ork3
 {
+    // ork_recommendations.resolution: how a closed (soft-deleted) rec was closed.
+    // NULL = live. Written by soft_dismiss_recommendation, cleared by Restore.
+    public const REC_RESOLUTION_GRANTED   = 'granted';
+    public const REC_RESOLUTION_DISMISSED = 'dismissed';
+
     public function __construct()
     {
         parent::__construct();
@@ -337,9 +342,13 @@ class Player extends Ork3
             }
         }
 
-        // Keep only ladder awards — non-ladder (Custom Award etc.) are not reconcilable
+        // Keep only ladder awards — non-ladder (Custom Award etc.) are not reconcilable.
+        // AwardId > 0 is required too: reconciliation groups and suggests ranks by
+        // AwardId, and kingdom-original pseudo-ladders have AwardId 0, so they would
+        // all collapse into one bogus group. They were excluded before only because
+        // IsLadder read 0 for them; now that it reports correctly, say so explicitly.
         $historicalAwards = array_values(array_filter($historicalAwards, function ($a) {
-            return (int)($a['IsLadder'] ?? 0) === 1;
+            return (int)($a['IsLadder'] ?? 0) === 1 && (int)($a['AwardId'] ?? 0) > 0;
         }));
 
         // Sort: AwardId ASC, date ASC (missing last)
@@ -456,17 +465,40 @@ class Player extends Ork3
         if (!valid_id($mundaneId)) {
             return [];
         }
+        $pseudoLadderIds = Award::pseudoLadderKingdomAwardIds();
         $this->db->Clear();
+        // Grouped by BOTH ids: kingdom-original ladders (Order of the Hunter and
+        // friends) all carry award_id 0, so keying the map by award_id alone
+        // collapses every one of them into a single bucket. Those are keyed
+        // "k<kingdomaward_id>" instead; real awards keep their numeric award_id
+        // key, so existing callers are unaffected.
         $rs = $this->db->DataSet(
-            'SELECT ka.award_id, MAX(aw.rank) AS max_rank
+            'SELECT ka.award_id, ka.kingdomaward_id, MAX(aw.rank) AS max_rank
              FROM ' . DB_PREFIX . 'awards aw
              INNER JOIN ' . DB_PREFIX . 'kingdomaward ka ON ka.kingdomaward_id = aw.kingdomaward_id
              WHERE aw.mundane_id = ' . (int) $mundaneId . ' AND aw.rank > 0
-             GROUP BY ka.award_id'
+             GROUP BY ka.award_id, ka.kingdomaward_id'
         );
         $ranks = [];
         while ($rs && $rs->Next()) {
-            $ranks[(int) $rs->award_id] = (int) $rs->max_rank;
+            $awardId = (int) $rs->award_id;
+            $kaId = (int) $rs->kingdomaward_id;
+            $rank = (int) $rs->max_rank;
+            // Pseudo-ladder membership decides the key, NOT award_id > 0. Most of
+            // these point at award_id 94 ("Custom Award"), so keying on award_id
+            // would file them under 94 alongside every genuine Custom Award --
+            // the exact bleed 5d95f55f set out to avoid -- while the UI looks
+            // them up by kingdomaward_id and finds nothing. Checked first, the
+            // same order GetAwardOptionGroups() uses.
+            // Real award_ids can arrive on several rows (one per kingdomaward
+            // pointing at them, e.g. a player who changed kingdoms), so fold to max.
+            $key = in_array($kaId, $pseudoLadderIds, true) ? 'k' . $kaId : $awardId;
+            if ($key === 0) {
+                continue;
+            }
+            if (!isset($ranks[$key]) || $rank > $ranks[$key]) {
+                $ranks[$key] = $rank;
+            }
         }
 
         return $ranks;
@@ -628,6 +660,10 @@ class Player extends Ork3
 
     public function AddOneShotFaceImage($request)
     {
+        // Never post a Legend's face to the third-party matcher.
+        if (Legend::isLegend((int)$request['MundaneId'])) {
+            return NoAuthorization(Legend::REFUSED);
+        }
         $mundane = $this->player_info($request['MundaneId']);
         $requester_id = Ork3::$Lib->authorization->IsAuthorized($request['Token']);
         if (valid_id($requester_id) && Ork3::$Lib->authorization->HasAuthority($requester_id, AUTH_PARK, $mundane['ParkId'], AUTH_CREATE) || $requester_id == $request['MundaneId']) {
@@ -653,7 +689,6 @@ class Player extends Ork3
             $result = json_decode($response);
             return $result->result;
         } else {
-            error_log('ORK_DEBUG No Authorization found.: ' . json_encode(null));
             return NoAuthorization();
         }
 
@@ -689,10 +724,12 @@ class Player extends Ork3
             }
         }
 
+        // A Legend never matches: attendance can't be added for them.
+        $found = $this->without_legends($found);
         $playersfound = $this->hydrated_players($found);
 
         foreach ($result->result->hits as $k => $face) {
-            $player = is_null($face) ? array('id' => 0) : $playersfound[$face[0]];
+            $player = (is_null($face) || !isset($playersfound[$face[0]])) ? array('id' => 0) : $playersfound[$face[0]];
             $facedetails[] = [ $player, $result->result->locations[$k] ];
         }
 
@@ -723,18 +760,32 @@ class Player extends Ork3
 
     public function AddNote($request)
     {
+        if (Legend::blocksEdit((int) Ork3::$Lib->authorization->IsAuthorized($request['Token']), (int) $request['MundaneId'])) {
+            return NoAuthorization(Legend::REFUSED);
+        }
         $thePlayer = $this->player_info($request['MundaneId']);
 
         if (($mundane_id = Ork3::$Lib->authorization->IsAuthorized($request['Token'])) > 0
-                && (Ork3::$Lib->authorization->HasAuthority($mundane_id, AUTH_PARK, $thePlayer['ParkId'], AUTH_EDIT)
-                    || $mundane_id == $request['MundaneId'])) {
+                && Ork3::$Lib->authorization->HasAuthority($mundane_id, AUTH_PARK, $thePlayer['ParkId'], AUTH_EDIT)) {
+            // Notes are an officer-facing record: they are how a park's monarchy
+            // documents a player. The guard used to also accept
+            // "|| $mundane_id == $request['MundaneId']", which let any
+            // non-officer author, edit and delete notes on their own profile
+            // through the endpoint even though the UI never offers the
+            // controls ($canEditNotes is officer-only). Self-service is
+            // limited to ClearNotes, which is a deliberate, advertised feature
+            // for closing out historically imported notes.
             $this->notes->clear();
             $this->notes->mundane_id = $request['MundaneId'];
             $this->notes->note = $request['Note'];
             $this->notes->description = $request['Description'];
             $this->notes->given_by = $request['GivenBy'];
-            $this->notes->date = date('Y-m-d', strtotime($request['Date']));
-            $this->notes->date_complete = date('Y-m-d', strtotime($request['DateComplete']));
+            // strtotime('') is false, and date('Y-m-d', false) is 1969-12-31 -- a
+            // blank completion date was being stored as the epoch and shown to
+            // users in the notes table (16,550 rows already carry it). EditNote
+            // already guarded this correctly; the two paths now agree.
+            $this->notes->date = $request['Date'] ? date('Y-m-d', strtotime($request['Date'])) : '';
+            $this->notes->date_complete = $request['DateComplete'] ? date('Y-m-d', strtotime($request['DateComplete'])) : '';
             $this->notes->save();
             return Success($this->notes->mundane_note_id);
         } else {
@@ -753,10 +804,13 @@ class Player extends Ork3
             $this->notes->mundane_id = $request['MundaneId'];
             if ($this->notes->find()) {
                 $thePlayer = $this->player_info($this->notes->mundane_id);
+                if (Legend::blocksEdit((int) Ork3::$Lib->authorization->IsAuthorized($request['Token']), (int) $this->notes->mundane_id)) {
+                    return NoAuthorization(Legend::REFUSED);
+                }
 
+                // Officer-only: see AddNote.
                 if (($mundane_id = Ork3::$Lib->authorization->IsAuthorized($request['Token'])) > 0
-                        && (Ork3::$Lib->authorization->HasAuthority($mundane_id, AUTH_PARK, $thePlayer['ParkId'], AUTH_EDIT)
-                            || $mundane_id == $request['MundaneId'])) {
+                        && Ork3::$Lib->authorization->HasAuthority($mundane_id, AUTH_PARK, $thePlayer['ParkId'], AUTH_EDIT)) {
 
                     $note->mundane_note_id = $this->notes->mundane_note_id;
                     $note->mundane_id = $this->notes->mundane_id;
@@ -790,12 +844,20 @@ class Player extends Ork3
             return InvalidParameter('Cannot find Note.');
         }
         $thePlayer = $this->player_info($this->notes->mundane_id);
+        if (Legend::blocksEdit((int) Ork3::$Lib->authorization->IsAuthorized($request['Token']), (int) $this->notes->mundane_id)) {
+            return NoAuthorization(Legend::REFUSED);
+        }
+        // Officer-only: see AddNote.
         if (($mundane_id = Ork3::$Lib->authorization->IsAuthorized($request['Token'])) > 0
-            && (Ork3::$Lib->authorization->HasAuthority($mundane_id, AUTH_PARK, $thePlayer['ParkId'], AUTH_EDIT)
-                || $mundane_id == $request['MundaneId'])) {
+            && Ork3::$Lib->authorization->HasAuthority($mundane_id, AUTH_PARK, $thePlayer['ParkId'], AUTH_EDIT)) {
             $this->notes->note         = $request['Note'];
             $this->notes->description  = $request['Description'];
-            $this->notes->date         = date('Y-m-d', strtotime($request['Date']));
+            // Same epoch trap AddNote guards against: strtotime('') is false and
+            // date('Y-m-d', false) is 1969-12-31. date_complete was already
+            // guarded here, but `date` was not, so clearing a note's date in the
+            // edit form still stamped the epoch. The two fields -- and the two
+            // methods -- now agree.
+            $this->notes->date         = ($request['Date'] ? date('Y-m-d', strtotime($request['Date'])) : '');
             $this->notes->date_complete = ($request['DateComplete'] ? date('Y-m-d', strtotime($request['DateComplete'])) : '');
             $this->notes->save();
             return Success($this->notes->mundane_note_id);
@@ -805,6 +867,9 @@ class Player extends Ork3
 
     public function ClearNotes($request)
     {
+        if (Legend::blocksEdit((int) Ork3::$Lib->authorization->IsAuthorized($request['Token']), (int) $request['MundaneId'])) {
+            return NoAuthorization(Legend::REFUSED);
+        }
         if (!valid_id($request['MundaneId'])) {
             return InvalidParameter('Invalid player ID.');
         }
@@ -818,12 +883,41 @@ class Player extends Ork3
         if (!$isOwn && !$isAdmin) {
             return NoAuthorization();
         }
-        $this->db->query('DELETE FROM ' . DB_PREFIX . 'mundane_note WHERE mundane_id = ' . intval($request['MundaneId']));
+
+        // Capture what is about to be wiped. RemoveNote audits a single-note
+        // deletion; ClearNotes -- a bulk wipe of officer-visible history -- wrote
+        // nothing at all, which was the sharpest asymmetry in the audit trail.
+        $_mid = (int)$request['MundaneId'];
+        $prior_notes = array();
+        $this->db->Clear();
+        $rs = $this->db->DataSet('SELECT * FROM ' . DB_PREFIX . 'mundane_note WHERE mundane_id = ' . $_mid);
+        if ($rs) {
+            while ($rs->Next()) {
+                $prior_notes[] = $rs->CurrentFieldSet();
+            }
+        }
+        // Without this Clear() the leftover bind params from the SELECT above are
+        // handed to the placeholder-free DELETE, which then fails silently under
+        // PDO's ERRMODE_WARNING and the notes are never removed.
+        $this->db->Clear();
+        $this->db->query('DELETE FROM ' . DB_PREFIX . 'mundane_note WHERE mundane_id = ' . $_mid);
+
+        Ork3::$Lib->dangeraudit->audit(
+            __CLASS__ . '::' . __FUNCTION__,
+            $request,
+            'Player',
+            $_mid,
+            ['notes' => $prior_notes, 'count' => count($prior_notes)],
+            null
+        );
         return Success();
     }
 
     public function SetPlayerReconciledCredits($request)
     {
+        if (Legend::blocksEdit((int) Ork3::$Lib->authorization->IsAuthorized($request['Token']), (int) $request['MundaneId'])) {
+            return NoAuthorization(Legend::REFUSED);
+        }
 
         $thePlayer = $this->player_info($request['MundaneId']);
 
@@ -852,6 +946,71 @@ class Player extends Ork3
         } else {
             return NoAuthorization();
         }
+    }
+
+    /**
+     * The three facts a certificate needs about its recipient: persona, and enough
+     * pronoun state for Scroll::PossessiveForRecipient() to resolve a
+     * possessive.
+     *
+     * Scrollery used to reach for GetPlayer() here, which for a persona and a
+     * pronoun also runs TWO GetDues() passes and sorts both, a heraldry URL build,
+     * an authorization check, a pronoun-table find, a mundane_design find and (for
+     * recent joiners) an attendance aggregate — none of which a scroll reads. On a
+     * bulk run that cost is paid once per certificate, up to Scroll::MAX_PRINT_RUN
+     * times.
+     *
+     * Deliberately NOT a narrowing of GetPlayer(): that response is a public SOAP
+     * contract with per-field privacy gating (given_name / surname / email honour
+     * the design-modal opt-ins). This returns only fields GetPlayer() exposes
+     * unconditionally to every viewer, so it can skip the gate rather than restate
+     * it — persona is public on every profile in the ORK.
+     *
+     * @return array{MundaneId:int, Persona:string, PronounId:int, PronounCustom:string, PronounFreetext:string, HasHeraldry:int}
+     */
+    public function GetScrollRecipient(int $mundaneId): array
+    {
+        $empty = [
+            'MundaneId' => 0,
+            'Persona' => '',
+            'PronounId' => 0,
+            'PronounCustom' => '',
+            'PronounFreetext' => '',
+            'HasHeraldry' => 0,
+            'ParkId' => 0,
+        ];
+        if (!valid_id($mundaneId)) {
+            return $empty;
+        }
+
+        $this->mundane->clear();
+        $this->mundane->mundane_id = $mundaneId;
+        if (!$this->mundane->find()) {
+            return $empty;
+        }
+
+        // pronoun_freetext ships on another branch and is absent from the rendered
+        // test schema, so read it defensively — the same "either side of that merge"
+        // treatment Scroll::PossessiveForRecipient() already gives the key.
+        $freetext = '';
+        try {
+            $freetext = trim((string) $this->mundane->pronoun_freetext);
+        } catch (Throwable $e) {
+            $freetext = '';
+        }
+
+        return [
+            'MundaneId' => (int) $this->mundane->mundane_id,
+            'Persona' => (string) $this->mundane->persona,
+            'PronounId' => (int) $this->mundane->pronoun_id,
+            'PronounCustom' => (string) $this->mundane->pronoun_custom,
+            'PronounFreetext' => $freetext,
+            // Public on every profile (the arms image is); lets the composer offer the
+            // Persona heraldry source without the full GetPlayer() profile build.
+            'HasHeraldry' => (int) $this->mundane->has_heraldry,
+            // Home park, so a kingdom scroll can offer the Park heraldry source.
+            'ParkId' => (int) $this->mundane->park_id,
+        ];
     }
 
     public function GetPlayer($request)
@@ -953,6 +1112,8 @@ class Player extends Ork3
                     'Image' => $this->resolve_player_image_url($this->mundane->mundane_id, $this->mundane->modified),
                     'PenaltyBox' => $this->mundane->penalty_box,
                     'Active' => $this->mundane->active,
+                    'IsLegend' => (int)$this->mundane->is_legend,
+                    'LegendYear' => (int)$this->mundane->legend_year,
                     'PasswordExpires' => $this->mundane->password_expires,
                     //'ParkMemberSince' => date('d/m/Y', strtotime($this->mundane->park_member_since))
                     'ParkMemberSince' => $this->mundane->park_member_since,
@@ -1067,7 +1228,8 @@ class Player extends Ork3
                         'ClassName' => $r->class_name,
                         'ParkName' => $r->park_name,
                         'KingdomName' => $r->kingdom_name,
-                        'EventName' => $r->event_name
+                        'EventName' => $r->event_name,
+                        'Online' => (int) $r->online,
                     );
                 if (is_numeric($limit)) {
                     $limit--;
@@ -1083,11 +1245,147 @@ class Player extends Ork3
         return $response;
     }
 
+    /**
+     * The WHERE predicate for AwardsForPlayer(), split out so
+     * PlayerAwardsForPlayerWhereTest can pin it without a database.
+     *
+     * The single-row branch is the point of this function. This method used to build
+     * an UNPARENTHESISED `awards.mundane_id = '0' or awards.awards_id = 'N'` whenever
+     * a caller asked for one award row by id (Model_Scrollery::award_row(),
+     * SearchService, and — since the Scrollery print link landed — every award grant
+     * in the ORK). 3,075 rows carry mundane_id = 0, so that OR made a 9-table
+     * SELECT DISTINCT return 3,076 rows, sort them on a 6-term ORDER BY and hydrate
+     * 3,076 PHP arrays to keep exactly one. Measured on the dev mirror: 124.4 ms for
+     * the OR form against 0.25 ms for `awards.awards_id = N` alone.
+     *
+     * No caller passes a real MundaneId AND an AwardsId together — the SOAP contract
+     * (orkservice/Player/PlayerService.definitions.php) does not even declare
+     * AwardsId — so the OR is only ever the "0 or this id" shape. The combined branch
+     * is kept anyway, now parenthesised, so a future caller that does pass both is
+     * not silently broken by operator precedence once anything is ANDed on.
+     *
+     * mysql_real_escape_string() is a no-op shim in this codebase; the (int) casts are
+     * what actually protect the interpolation.
+     */
+    public static function awardsForPlayerWhereForTest($mundaneId, $awardsId): string
+    {
+        $hasMundane = valid_id($mundaneId);
+        $hasAward   = valid_id($awardsId);
+
+        if ($hasAward && !$hasMundane) {
+            return 'awards.awards_id = ' . (int) $awardsId;
+        }
+        if ($hasAward) {
+            return '(awards.mundane_id = ' . (int) $mundaneId . ' or awards.awards_id = ' . (int) $awardsId . ')';
+        }
+        if ($hasMundane) {
+            return 'awards.mundane_id = ' . (int) $mundaneId;
+        }
+
+        // Neither id is usable. The predicate is kept — a MundaneId of 0 used to
+        // match the 3,075 rows that carry mundane_id = 0, and this branch preserves
+        // that — but the value is now CAST rather than interpolated raw. It used to
+        // go through mysql_real_escape_string(), which is a no-op shim in this
+        // codebase, so a non-numeric MundaneId (valid_id() is is_numeric && > 0, so
+        // "42 UNION SELECT ..." fails it) reached the statement verbatim. No caller
+        // in the tree passes a non-numeric id, but nothing stopped one.
+        return 'awards.mundane_id = ' . (int) $mundaneId;
+    }
+
+    /**
+     * The award-row WHERE for a BATCH of awards_id values.
+     *
+     * Split out beside awardsForPlayerWhereForTest() and named the same way so
+     * PlayerAwardsForPlayerWhereTest can pin it without a database.
+     *
+     * Fails CLOSED on an empty or entirely invalid list: `awards.awards_id in ()`
+     * is a syntax error and `1=1` would return the whole 391k-row table, so the
+     * unsatisfiable `awards.awards_id = 0` is the safe floor (awards_id is an
+     * auto-increment primary key, so no row carries 0).
+     *
+     * mysql_real_escape_string() is a no-op shim in this codebase; the (int) casts
+     * through valid_id() are what actually protect the interpolation.
+     *
+     * Capped at Scroll::MAX_PRINT_RUN distinct ids (first seen wins): no caller
+     * legitimately asks for more than one print run, and the cap keeps a hostile
+     * list from turning into an unbounded IN ().
+     *
+     * @param array<int, mixed> $awardsIds
+     */
+    public static function awardsForIdsWhereForTest(array $awardsIds): string
+    {
+        $ids = [];
+        foreach ($awardsIds as $id) {
+            if (valid_id($id)) {
+                $ids[(int) $id] = true;
+                if (count($ids) >= Scroll::MAX_PRINT_RUN) {
+                    break;
+                }
+            }
+        }
+
+        if ($ids === []) {
+            return 'awards.awards_id = 0';
+        }
+
+        return 'awards.awards_id in (' . implode(',', array_keys($ids)) . ')';
+    }
+
+    /**
+     * Every award row in one batch, for a list of awards_id values.
+     *
+     * WHY. Scrollery's render route looped one AwardsForPlayer() per id — at
+     * Scroll::MAX_PRINT_RUN that is 200 round trips through a 9-table SELECT
+     * DISTINCT with a 6-term ORDER BY, before a byte of certificate is composed.
+     * The rows are identical in shape; only the predicate differs, so one IN ()
+     * does the same work once.
+     *
+     * Returns the SAME row shape AwardsForPlayer() does — same keys, same
+     * hydration — because it runs the same statement builder and the same
+     * hydrator. A consumer must be able to move between the two without a second
+     * row shape to reason about.
+     *
+     * This is a READ of award rows and decides nothing about authority. Every
+     * caller still runs its own per-(viewer, award) permission gate; see
+     * Scroll::PrintPermission(), which is never cached beyond a single call for a
+     * single viewer.
+     *
+     * NAMED WITH AN UNDERSCORE ON PURPOSE. Player is whitelisted on the JSON
+     * service, which dispatches any public method of a whitelisted class — but
+     * JsonServer::validate_method() refuses a name containing `_` (or starting
+     * lowercase). This returns award notes and grantor details with no token and
+     * no gate, so it must never be reachable there. Do not rename it to PascalCase.
+     *
+     * @param array<int, mixed> $awardsIds
+     * @return array{Awards: array<int, array<string, mixed>>, Status: mixed}
+     */
+    public function awards_for_ids(array $awardsIds)
+    {
+        return $this->awardRowsWhere(self::awardsForIdsWhereForTest($awardsIds));
+    }
+
     public function AwardsForPlayer($request)
     {
-        if (valid_id($request['AwardsId'])) {
-            $player_award = "or awards.awards_id = '" . mysql_real_escape_string($request['AwardsId']) . "'";
-        }
+        $player_where = self::awardsForPlayerWhereForTest(
+            $request['MundaneId'] ?? 0,
+            $request['AwardsId'] ?? 0
+        );
+
+        return $this->awardRowsWhere($player_where);
+    }
+
+    /**
+     * The award-row statement and its hydration, shared by AwardsForPlayer() and
+     * awards_for_ids() so the two can never drift into different row shapes.
+     *
+     * $player_where is built by awardsForPlayerWhereForTest() or
+     * awardsForIdsWhereForTest() — both of which cast every id — and is the only
+     * part of this statement that varies.
+     *
+     * @return array{Awards: array<int, array<string, mixed>>, Status: mixed}
+     */
+    private function awardRowsWhere(string $player_where)
+    {
         $sql = "select distinct awards.*, a.*,
 						GREATEST(IFNULL(a.is_title,0), IFNULL(ka.is_title,0), IFNULL(alias.is_title,0)) as is_title,
 						COALESCE(alias.title_class, a.title_class, ka.title_class) as title_class,
@@ -1107,7 +1405,7 @@ class Player extends Ork3
 						left join " . DB_PREFIX . "event e on e.event_id = awards.at_event_id
 						left join " . DB_PREFIX . "mundane m on m.mundane_id = awards.given_by_id
 						left join " . DB_PREFIX . "mundane bwm on bwm.mundane_id = awards.by_whom_id
-					where awards.mundane_id = '" . mysql_real_escape_string($request['MundaneId']) . "' $player_award
+					where $player_where
 					order by
 						COALESCE(alias.is_ladder, a.is_ladder, 0), GREATEST(IFNULL(a.is_title,0), IFNULL(ka.is_title,0), IFNULL(alias.is_title,0)), COALESCE(alias.title_class, a.title_class, ka.title_class, 0), a.name, awards.rank, awards.date";
 
@@ -1117,12 +1415,27 @@ class Player extends Ork3
         if ($r === false) {
             $response['Status'] = InvalidParameter(null, 'Problem processing request.');
         } elseif ($r->size() > 0) {
+            // Kingdom-original ladders have no ork_award row, so a.is_ladder is
+            // NULL for them and IsLadder would read 0 -- which hides the rank
+            // row in the edit modal AND makes a save post an empty Rank, wiping
+            // the rank the grant was given with. Same list the award dropdown
+            // uses to decide whether to offer ranks in the first place.
+            $_pseudoLadderIds = Award::pseudoLadderKingdomAwardIds();
             while ($r->next()) {
+                $_isPseudoLadder = in_array((int) $r->kingdomaward_id, $_pseudoLadderIds, true);
                 $response['Awards'][] = array(
                         'AwardsId' => $r->awards_id,
                         'AwardId' => $r->award_id,
                         'KingdomAwardId' => $r->kingdomaward_id,
                         'MundaneId' => $r->mundane_id,
+                        // ork_awards.revoked is NOT NULL DEFAULT 0. Surfaced here so a
+                        // consumer never has to re-query to answer "is this award still
+                        // held?" — Model_Player's CanPrintScroll and
+                        // Model_Scrollery::viewer_may_print() both read it. Revocation
+                        // nulls mundane_id on most rows (2,797 of 2,856), but 59 revoked
+                        // rows still carry a live mundane_id and DO come back on the
+                        // recipient's own Awards tab.
+                        'Revoked' => (int) $r->revoked,
                         'Rank' => $r->rank,
                         'Date' => $r->date,
                         'GivenById' => $r->given_by_id,
@@ -1136,7 +1449,8 @@ class Player extends Ork3
                         'Name' => $r->name,
                         'KingdomAwardName' => $r->kingdom_awardname,
                         'CustomAwardName' => $r->custom_name,
-                        'IsLadder' => $r->is_ladder,
+                        'IsLadder' => $_isPseudoLadder ? 1 : $r->is_ladder,
+                        'IsPseudoLadder' => $_isPseudoLadder ? 1 : 0,
                         'IsTitle' => $r->is_title,
                         'TitleClass' => $r->title_class,
                         'OfficerRole' => $r->officer_role,
@@ -1517,6 +1831,7 @@ class Player extends Ork3
 
         $ladderMap = Award::GetLadderMasterMap();
         $heldAwardIds = [];
+        $heldAwardsIds = []; // AwardId => list of award row ids (AwardsId)
         foreach ($awards as $a) {
             if (!is_array($a)) {
                 continue;
@@ -1524,6 +1839,10 @@ class Player extends Ork3
             $aid = (int)($a['AwardId'] ?? 0);
             if ($aid > 0) {
                 $heldAwardIds[$aid] = true;
+                $rowId = (int)($a['AwardsId'] ?? 0);
+                if ($rowId > 0) {
+                    $heldAwardsIds[$aid][] = $rowId;
+                }
             }
         }
 
@@ -1563,6 +1882,7 @@ class Player extends Ork3
             }
 
             $rankKey = $rank;
+            $rowId = (int)($a['AwardsId'] ?? 0);
             if (!isset($progress[$aid])) {
                 $progress[$aid] = [
                     'Name' => $displayName,
@@ -1571,8 +1891,12 @@ class Player extends Ork3
                     'RankSet' => $rank > 0 ? [$rankKey => true] : [],
                     'UnrankedCount' => $rank === 0 ? 1 : 0,
                     'HasMaster' => $hasMaster,
+                    'AwardsIds' => $rowId > 0 ? [$rowId] : [],
                 ];
             } else {
+                if ($rowId > 0) {
+                    $progress[$aid]['AwardsIds'][] = $rowId;
+                }
                 if ($rank > $progress[$aid]['Rank']) {
                     $progress[$aid]['Rank'] = $rank;
                 }
@@ -1623,8 +1947,18 @@ class Player extends Ork3
 
         $tiles = [];
         foreach ($progress as $aid => $lp) {
+            // The award rows a tile click filters the awards table to: the rows the
+            // tile counted plus any Master rows (shown when a kingdom lists the
+            // Master as an award rather than a title).
+            $awardsIds = $lp['AwardsIds'] ?? [];
+            foreach ((array)($ladderMap[$aid]['MasterAwardIds'] ?? []) as $masterId) {
+                foreach ($heldAwardsIds[(int)$masterId] ?? [] as $masterAwardsId) {
+                    $awardsIds[] = $masterAwardsId;
+                }
+            }
             $tiles[] = [
                 'AwardId' => (int)$aid,
+                'AwardsIds' => $awardsIds,
                 'Name' => $lp['Name'],
                 'Short' => $lp['Short'],
                 'Rank' => (int)$lp['Rank'],
@@ -1644,7 +1978,8 @@ class Player extends Ork3
     {
         // Cold-cache the dedupe-by-date subquery costs ~185ms for the busiest player
         // in the DB (1500+ attendance rows). Memcache to convert most loads to ~1ms.
-        // Bust in Attendance::Add/Set/RemoveAttendance and SetPlayerReconciledCredits.
+        // Bust in Attendance::Add/Set/RemoveAttendance, SetPlayerReconciledCredits,
+        // and BonusCredit::grant/revoke.
         $ck = Ork3::$Lib->ghettocache->key(['MundaneId' => (int)($request['MundaneId'] ?? 0)]);
         if (($cached = Ork3::$Lib->ghettocache->get('Player.GetPlayerClasses', $ck, 300)) !== false) {
             return $cached;
@@ -1676,7 +2011,17 @@ class Player extends Ork3
                     group by c.class_id
                 ";
         */
-        $sql = "select c.class_id, c.active, c.name as class_name, count(a.week) as weeks, sum(a.attendances) as attendances, sum(a.credits) as credits, cr.class_reconciliation_id, cr.reconciled
+        // Bonus credits (ork_bonus_credit, class.BonusCredit.php) are class credits
+        // that are NOT attendance -- "here's a credit for filling in the survey".
+        // They count toward levels and nowhere else, so this is the ONE query that
+        // reads them: folded into `credits` (every level computation and the
+        // player page read that figure) and also returned apart as BonusCredits.
+        // `attendances` and `weeks` stay attendance-only. coalesce() keeps a class
+        // with bonus credits but no sign-ins from summing to NULL.
+        $sql = "select c.class_id, c.active, c.name as class_name, count(a.week) as weeks, sum(a.attendances) as attendances,
+                        coalesce(sum(a.credits), 0) + coalesce(max(bc.bonus_credits), 0) as credits,
+                        coalesce(max(bc.bonus_credits), 0) as bonus_credits,
+                        cr.class_reconciliation_id, cr.reconciled
 					from " . DB_PREFIX . "class c
 						left join
 							(select ssa.class_id, count(ssa.attendance_id) as attendances, sum(ssa.credits) as credits, ssa.date_week6 as week
@@ -1686,6 +2031,11 @@ class Player extends Ork3
 								where
 									ssa.mundane_id = '" . mysql_real_escape_string($request['MundaneId']) . "'
 								group by ssa.class_id, ssa.date) a on a.class_id = c.class_id
+						left join
+							(select class_id, sum(credits) as bonus_credits
+								from " . DB_PREFIX . "bonus_credit
+								where mundane_id = '" . mysql_real_escape_string($request['MundaneId']) . "' and revoked_at is null
+								group by class_id) bc on bc.class_id = c.class_id
 						left join " . DB_PREFIX . "class_reconciliation cr on cr.class_id = c.class_id and cr.mundane_id = '" . mysql_real_escape_string($request['MundaneId']) . "'
                     where c.active = 1
 					group by c.class_id
@@ -1705,7 +2055,9 @@ class Player extends Ork3
                         'ClassName' => $r->class_name,
                         'Weeks' => $r->weeks,
                         'Attendances' => $r->attendances,
-                        'Credits' => $r->credits
+                        'Credits' => $r->credits,
+                        // A DECIMAL column comes back as a string; Credits is a double. Keep the pair the same type for API clients.
+                        'BonusCredits' => (float) $r->bonus_credits
                     );
             }
             $response['Status'] = Success();
@@ -1747,7 +2099,6 @@ class Player extends Ork3
             $park->clear();
             $park->park_id = $request['ParkId'];
             if ($park->find()) {
-                error_log('ORK_DEBUG Player->CreatePlayer: ' . json_encode($request));
                 $username = $this->unique_username(trim($request['UserName']), 4);
                 if ($username === false) {
                     return InvalidParameter('No UserName could be generated for this player.  Please try again.');
@@ -1940,8 +2291,14 @@ class Player extends Ork3
             return InvalidParameter('Link not found.');
         }
 
-        // A11: Loose NULL check for used_by (yapo may return '' for DB NULL)
-        if (!empty($this->selfreg_link->used_by) && (int)$this->selfreg_link->used_by > 0) {
+        // Compare the value directly. The previous form led with
+        // !empty($this->selfreg_link->used_by), and empty() on a yapo field goes
+        // through __isset() -- which yapo did not implement -- so it was always
+        // true and the guard never fired once. A consumed link kept serving the
+        // live registration form with a running countdown; SelfRegister() re-reads
+        // FOR UPDATE and rejects the reuse, so there was no data impact, but a
+        // player could fill in the whole form before being told the code was dead.
+        if ((int)$this->selfreg_link->used_by > 0) {
             return InvalidParameter('This registration link has already been used.');
         }
 
@@ -2116,9 +2473,9 @@ class Player extends Ork3
         $DB->Clear();
         $DB->Execute('COMMIT');
 
-        // Auto-login: generate session token
-        $this->mundane->token = md5(openssl_random_pseudo_bytes(16) . microtime());
-        $this->mundane->token_expires = date('Y:m:d H:i:s', time() + LOGIN_TIMEOUT);
+        // Auto-login: create a device session (ork_session; capped at Authorization::MAX_SESSIONS_PER_USER)
+        $this->mundane->token = Ork3::$Lib->authorization->CreateSession($new_mundane_id); // vestigial pointer + session row
+        $this->mundane->token_expires = date('Y-m-d H:i:s', time() + LOGIN_TIMEOUT);
         $this->mundane->save();
 
         // A9: Look up kingdom name for session context
@@ -2147,6 +2504,14 @@ class Player extends Ork3
         ]);
     }
 
+
+    /** @return list<int> the ids that are not Legends */
+    public function without_legends($ids)
+    {
+        return array_values(array_filter($ids, function ($id) {
+            return !Legend::isLegend((int)$id);
+        }));
+    }
 
     public function hydrated_players($ids)
     {
@@ -2198,9 +2563,14 @@ class Player extends Ork3
     // Bust caches affected by a change to this player's recommendation data:
     //   - Report.PlayerAwardRecommendations under the three scopes (player,
     //     kingdom, park) that could hold this player's row.
+    //   - Report.PlayerAwardRecommendationsCount (the profile tab badge), which is
+    //     keyed on the ROLLED-UP kingdom id list, so it is busted per kingdom in the
+    //     rollup rather than by the recipient's own kingdom id alone.
     //   - Player.GetPlayerProfileDetails — recommendation/second changes
     //     show up on the player's awards tab and the 60s cache there
     //     needs invalidating.
+    // Every recommendation cache namespace must be busted from here; adding one
+    // without wiring it in is how the app and the DB drift apart for a whole TTL.
     // Pass kingdom_id/park_id when the caller already knows them (e.g.
     // merge/delete after the row is gone); otherwise we look them up.
     private function bust_player_award_recs_cache($mundane_id, $kingdom_id = null, $park_id = null)
@@ -2225,18 +2595,61 @@ class Player extends Ork3
         $mid = (int)$mundane_id;
         $keys = [['KingdomId' => 0, 'ParkId' => 0, 'PlayerId' => $mid]];
         if ($kid > 0) {
-            $keys[] = ['KingdomId' => $kid, 'ParkId' => 0,    'PlayerId' => 0];
+            // Both list namespaces scope through Kingdom::GetStatsKingdomIds(), so a
+            // parent kingdom that folds this principality into its statistics caches
+            // this player's recs under the PARENT's id. Bust the same id set the badge
+            // does, or the badge count updates and the list it labels does not.
+            foreach ($this->recCountBadgeKingdomIds($kid) as $listKid) {
+                $keys[] = ['KingdomId' => $listKid, 'ParkId' => 0, 'PlayerId' => 0];
+            }
         }
         if ($pid > 0) {
             $keys[] = ['KingdomId' => 0,    'ParkId' => $pid, 'PlayerId' => 0];
         }
         foreach ($keys as $kd) {
-            Ork3::$Lib->ghettocache->bust(
-                'Report.PlayerAwardRecommendations',
-                Ork3::$Lib->ghettocache->key($kd)
-            );
+            // Report.PlayerAwardRecommendations keys on the scope PLUS IncludeDismissed
+            // and a schema version; ghettocache->key() is a positional implode, so a
+            // bust that omits either tail field deletes nothing at all. Keep both in
+            // step with class.Report.php's key.
+            foreach ([0, 1] as $incl) {
+                Ork3::$Lib->ghettocache->bust(
+                    'Report.PlayerAwardRecommendations',
+                    Ork3::$Lib->ghettocache->key($kd + ['IncludeDismissed' => $incl, 'V' => Report::REC_CACHE_VERSION])
+                );
+            }
+        }
+        // Profile tab badge. Its key is the ROLLED-UP kingdom id list, so bust it for
+        // the player's own kingdom and for a parent kingdom that folds this one into
+        // its statistics — RecommendedBy 0 is the badge every viewer sees.
+        if ($kid > 0) {
+            foreach ($this->recCountBadgeKingdomIds($kid) as $badgeKid) {
+                $kidList = implode(',', array_map('intval', Ork3::$Lib->kingdom->GetStatsKingdomIds($badgeKid)));
+                Ork3::$Lib->ghettocache->bust(
+                    'Report.PlayerAwardRecommendationsCount',
+                    Ork3::$Lib->ghettocache->key([
+                        'KingdomIds'    => $kidList,
+                        'RecommendedBy' => 0,
+                        'V'             => Report::REC_CACHE_VERSION,
+                    ])
+                );
+            }
         }
         $this->bustPlayerProfileCaches($mid);
+    }
+
+    // The kingdom itself plus its parent, when it is a principality — the two ids whose
+    // rolled-up badge count can include this player's recommendations.
+    private function recCountBadgeKingdomIds($kingdom_id)
+    {
+        $ids = [(int)$kingdom_id];
+        $this->db->Clear();
+        $rs = $this->db->DataSet(
+            'SELECT parent_kingdom_id FROM ' . DB_PREFIX . 'kingdom WHERE kingdom_id = ' . (int)$kingdom_id
+        );
+        if ($rs && $rs->Next() && (int)$rs->parent_kingdom_id > 0) {
+            $ids[] = (int)$rs->parent_kingdom_id;
+        }
+        return $ids;
     }
 
     public function MergePlayer($request)
@@ -2250,6 +2663,18 @@ class Player extends Ork3
 
         if (($mundane_id = Ork3::$Lib->authorization->IsAuthorized($request['Token'])) == 0) {
             return NoAuthorization();
+        }
+
+        // A Legend can't be lost in a merge: refuse before anything changes.
+        // Two Legends merge only for someone who may manage both records.
+        $_fromLegend = Legend::isLegend((int)$fromMundane['id']);
+        $_toLegend   = Legend::isLegend((int)$toMundane['id']);
+        if ($_fromLegend !== $_toLegend) {
+            return NoAuthorization(Legend::REFUSED);
+        }
+        if ($_fromLegend && !(Legend::mayManage((int)$mundane_id, (int)$fromMundane['id'])
+                && Legend::mayManage((int)$mundane_id, (int)$toMundane['id']))) {
+            return NoAuthorization(Legend::REFUSED);
         }
 
         if (
@@ -2267,7 +2692,36 @@ class Player extends Ork3
                 return InvalidParameter("One of the players could not be found.");
             }
 
-            Ork3::$Lib->dangeraudit->audit(__CLASS__ . "::" . __FUNCTION__, $request, 'Player', $request['FromMundaneId'], $from_player['Player'], $to_player['Player']);
+            // Both snapshots are taken before the merge (the source row is about to
+            // be deleted), but they are recorded as one prior_state -- filing the
+            // destination's PRE-merge state under post_state, as this used to,
+            // described a state that never existed after the operation. The real
+            // post_state is written after the merge completes, below.
+            $_merge_prior = [
+                'from' => $from_player['Player'],
+                'to'   => $to_player['Player'],
+            ];
+
+            // Memories and audit rows follow the survivor. Done first, and checked: if
+            // one write fails, stop before anything else changes or the source row goes.
+            $_lf = (int)$fromMundane['id'];
+            $_lt = (int)$toMundane['id'];
+            // Not only for a Legend: a player whose status was undone still has hidden memories
+            // and log rows, and the source row is about to go. The survivor keeps its own year.
+            // Re-homed log rows are wrapped as an object so Legend::undo, which reads only
+            // list-shaped convert rows, never takes the source's snapshot.
+            $_rehome = [
+                // Memories the merged-away player wrote on any wall now credit the survivor.
+                'UPDATE ' . DB_PREFIX . 'legend_memory SET author_id = ' . $_lt . ' WHERE author_id = ' . $_lf,
+                'UPDATE ' . DB_PREFIX . 'legend_memory SET mundane_id = ' . $_lt . ' WHERE mundane_id = ' . $_lf,
+                'UPDATE ' . DB_PREFIX . 'legend_log SET mundane_id = ' . $_lt . ", cleared_json = CONCAT('{\"mergedFrom\":" . $_lf . ",\"cleared\":', cleared_json, '}') WHERE mundane_id = " . $_lf,
+            ];
+            foreach ($_rehome as $_q) {
+                $this->db->Clear();
+                if (!$this->db->ExecuteChecked($_q)) {
+                    return ProcessingError('The merge was stopped before the player was removed: memories could not be moved.');
+                }
+            }
 
             $sql = "DELETE FROM
 						" . DB_PREFIX . "attendance
@@ -2313,17 +2767,31 @@ class Player extends Ork3
             $this->db->query($sql);
             $sql = "UPDATE " . DB_PREFIX . "event_rsvp SET mundane_id = '" . mysql_real_escape_string($toMundane['id']) . "' WHERE mundane_id = '" . mysql_real_escape_string($fromMundane['id']) . "'";
             $this->db->query($sql);
-            // class_reconciliation: unique key on (class_id, mundane_id) — deduplicate first
-            $sql = "DELETE FROM " . DB_PREFIX . "class_reconciliation
-					WHERE mundane_id = '" . mysql_real_escape_string($fromMundane['id']) . "'
-					AND class_id IN (
-						SELECT class_id FROM (
-							SELECT class_id FROM " . DB_PREFIX . "class_reconciliation
-							WHERE mundane_id = '" . mysql_real_escape_string($toMundane['id']) . "'
-						) AS existing
-					)";
+            // class_reconciliation: unique key on (class_id, mundane_id). Where both players
+            // have a row for a class, SUM the reconciled credits into the destination row
+            // (dropping the source's would lose credits), then move the remaining rows.
+            $_rc_from = (int)$fromMundane['id'];
+            $_rc_to   = (int)$toMundane['id'];
+            $this->db->Clear();
+            $_rc_rs = $this->db->DataSet("SELECT class_id, reconciled FROM " . DB_PREFIX . "class_reconciliation WHERE mundane_id = $_rc_from");
+            $_rc_rows = [];
+            if ($_rc_rs) {
+                while ($_rc_rs->Next()) {
+                    $_rc_rows[] = ['class_id' => (int)$_rc_rs->class_id, 'reconciled' => (int)$_rc_rs->reconciled];
+                }
+            }
+            $_merge_prior['source_class_reconciliation'] = $_rc_rows;
+            $this->db->Clear();
+            $sql = "UPDATE " . DB_PREFIX . "class_reconciliation d
+					JOIN " . DB_PREFIX . "class_reconciliation s ON s.class_id = d.class_id AND s.mundane_id = $_rc_from
+					SET d.reconciled = d.reconciled + s.reconciled
+					WHERE d.mundane_id = $_rc_to";
             $this->db->query($sql);
-            $sql = "UPDATE " . DB_PREFIX . "class_reconciliation SET mundane_id = '" . mysql_real_escape_string($toMundane['id']) . "' WHERE mundane_id = '" . mysql_real_escape_string($fromMundane['id']) . "'";
+            $sql = "DELETE s FROM " . DB_PREFIX . "class_reconciliation s
+					JOIN " . DB_PREFIX . "class_reconciliation d ON d.class_id = s.class_id AND d.mundane_id = $_rc_to
+					WHERE s.mundane_id = $_rc_from";
+            $this->db->query($sql);
+            $sql = "UPDATE " . DB_PREFIX . "class_reconciliation SET mundane_id = $_rc_to WHERE mundane_id = $_rc_from";
             $this->db->query($sql);
             // whats_new_seen: unique key on (mundane_id, version) — deduplicate first
             $sql = "DELETE FROM " . DB_PREFIX . "whats_new_seen
@@ -2368,6 +2836,13 @@ class Player extends Ork3
             // mundane_design: TO player keeps its own design; drop the FROM player's orphaned row.
             $sql = "DELETE FROM " . DB_PREFIX . "mundane_design WHERE mundane_id = '" . mysql_real_escape_string($fromMundane['id']) . "'";
             $this->db->query($sql);
+            // selfreg_link: both mundane references were left pointing at the row we
+            // just deleted, so a consumed self-registration link and the officer
+            // credit for issuing it both dangled after a merge.
+            $sql = "UPDATE " . DB_PREFIX . "selfreg_link SET used_by = '" . mysql_real_escape_string($toMundane['id']) . "' WHERE used_by = '" . mysql_real_escape_string($fromMundane['id']) . "'";
+            $this->db->query($sql);
+            $sql = "UPDATE " . DB_PREFIX . "selfreg_link SET created_by = '" . mysql_real_escape_string($toMundane['id']) . "' WHERE created_by = '" . mysql_real_escape_string($fromMundane['id']) . "'";
+            $this->db->query($sql);
             // Bust the merged-into player's class cache; the source row is gone.
             $_ck = Ork3::$Lib->ghettocache->key(['MundaneId' => (int)$toMundane['id']]);
             Ork3::$Lib->ghettocache->bust('Player.GetPlayerClasses', $_ck);
@@ -2375,6 +2850,16 @@ class Player extends Ork3
             // players' Report.PlayerAwardRecommendations cache scopes.
             $this->bust_player_award_recs_cache((int)$fromMundane['id'], (int)$fromMundane['kingdom_id'], (int)$fromMundane['park_id']);
             $this->bust_player_award_recs_cache((int)$toMundane['id'], (int)$toMundane['kingdom_id'], (int)$toMundane['park_id']);
+
+            $_merged = $this->GetPlayer(array('MundaneId' => $request['ToMundaneId']));
+            Ork3::$Lib->dangeraudit->audit(
+                __CLASS__ . "::" . __FUNCTION__,
+                $request,
+                'Player',
+                $request['FromMundaneId'],
+                $_merge_prior,
+                ($_merged['Status']['Status'] == 0) ? $_merged['Player'] : null
+            );
             return Success();
         } else {
             return NoAuthorization();
@@ -2396,9 +2881,54 @@ class Player extends Ork3
             return InvalidParameter();
         }
 
-        if (($mundane_id = Ork3::$Lib->authorization->IsAuthorized($request['Token'])) > 0
-                && (Ork3::$Lib->authorization->HasAuthority($mundane_id, AUTH_PARK, $park->park_id, AUTH_EDIT)		// New Kingdom
-                    || Ork3::$Lib->authorization->HasAuthority($mundane_id, AUTH_PARK, $this->mundane->park_id, AUTH_EDIT))) { // Current Kingdom
+        $mundane_id = Ork3::$Lib->authorization->IsAuthorized($request['Token']);
+        // A Legend moves only by an ORK admin, whatever park authority the caller holds.
+        if (!Legend::mayMove((int)$mundane_id, (int)$request['MundaneId'])) {
+            return NoAuthorization(Legend::REFUSED);
+        }
+        // Park-level authority over EITHER end is enough to move a player. The
+        // OR is deliberate and the source comments say so: recruitment normally
+        // means the destination park's officer pulls a player in, and a park
+        // losing a member should be able to push them out. That stays.
+        //
+        // AUTH_CREATE, not AUTH_EDIT, is the level: the park permission help
+        // (orkui/template/default/Admin_permissions.tpl) tells officers that
+        // "Add, move, and merge players within the park" is a CREATE power and
+        // that EDIT covers attendance and record edits only. This check read
+        // AUTH_EDIT for years and quietly contradicted that; corrected 2026-10-04
+        // (Ken) so the code matches the published contract. HasAuthority passes
+        // the requested role up the tree, so this also means a kingdom officer
+        // needs kingdom CREATE, which is what the kingdom help text says too.
+        $_parkAuthority =
+               Ork3::$Lib->authorization->HasAuthority($mundane_id, AUTH_PARK, $park->park_id, AUTH_CREATE)          // destination
+            || Ork3::$Lib->authorization->HasAuthority($mundane_id, AUTH_PARK, $this->mundane->park_id, AUTH_CREATE); // source
+
+        // NO separate cross-kingdom gate. $_parkAuthority above is the whole
+        // test: the officer of either park may move the player, and the move
+        // carries the kingdom with it.
+        //
+        // HISTORY. F003 (2026-08-07) found that one park grant silently rewrote
+        // the player's KINGDOM as well as their park. The first fix demanded
+        // kingdom-level authority, which broke ordinary relocation -- the park
+        // page's Move Player modal is gated on park authority, so a receiving PM
+        // was offered a transfer the library then refused. The follow-up added an
+        // AUTH_PARK-over-BOTH-ends clause called the "both PMs agree" transfer,
+        // but && means ONE person holding both grants: 22 people out of the 1,653
+        // with park authority. It never fired for the case it was written for.
+        //
+        // DECISION (Ken + Avery, 2026-10-04): the guard cost more than it bought
+        // and was over-zealous. The people who do this work are park PMs with the
+        // player standing in front of them -- joining or leaving -- and neither
+        // could act. Player::MovePlayer has been audited since 2016 (19,053
+        // entries carrying by_whom_id, the timestamp and the player's full prior
+        // state), so a wrongful move is attributable and reversible. Detection is
+        // the control here, not prevention.
+        //
+        // This is the revert named in db-migrations/README-2026-08-07-regression-
+        // fixes.md under F003. To reinstate a gate, add a $_crossKingdomAuthority
+        // term back and AND it into the condition below.
+
+        if ($mundane_id > 0 && $_parkAuthority) {
 
             Ork3::$Lib->dangeraudit->audit(__CLASS__ . "::" . __FUNCTION__, $request, 'Player', $request['MundaneId'], $player['Player']);
 
@@ -2414,7 +2944,6 @@ class Player extends Ork3
             $this->mundane->save();
             $this->bust_player_award_recs_cache((int)$request['MundaneId'], $_oldKid, $_oldPid);
             $this->bust_player_award_recs_cache((int)$request['MundaneId'], (int)$park->kingdom_id, (int)$park->park_id);
-            error_log('ORK_DEBUG MovePlayer(): Success: ' . json_encode($request));
             return Success();
         } else {
             return NoAuthorization();
@@ -2604,6 +3133,29 @@ class Player extends Ork3
         $mundane = $this->player_info($request['MundaneId']);
         $requester_id = Ork3::$Lib->authorization->IsAuthorized($request['Token']);
 
+        // A Legend: only a kingdom officer or ORK admin may edit, and nobody may
+        // change the login fields or Active (the account is closed for good).
+        if (Legend::isLegend((int)$request['MundaneId'])) {
+            if (Legend::blocksEdit((int)$requester_id, (int)$request['MundaneId'])) {
+                return NoAuthorization(Legend::REFUSED);
+            }
+            $this->mundane->clear();
+            $this->mundane->mundane_id = $request['MundaneId'];
+            if ($this->mundane->find()) {
+                $_legendUser   = (string)$this->mundane->username;
+                $_legendEmail  = (string)$this->mundane->email;
+                $_legendActive = (int)$this->mundane->active;
+                // Trimmed on both sides: the browser trims a stored value with stray whitespace,
+                // and that isn't a change the officer made.
+                if ((!is_null($request['UserName']) && trim((string)$request['UserName']) !== trim($_legendUser))
+                    || (!is_null($request['Email']) && trim((string)$request['Email']) !== trim($_legendEmail))
+                    || trimlen($request['Password']) > 0
+                    || (!is_null($request['Active']) && ($request['Active'] ? 1 : 0) !== $_legendActive)) {
+                    return NoAuthorization(Legend::REFUSED);
+                }
+            }
+        }
+
         if ($request['RemoveDues'] === "Revoke Dues") {
             // No way to reliably gap revoke for the Dues transition. mORK will need to update their code
             return NoAuthorization('Outdated Request Method.');
@@ -2617,7 +3169,9 @@ class Player extends Ork3
 
         if (trimlen($request['UserName']) > 0) {
             $this->mundane->clear();
-            $this->mundane->username = $request['UserName'];
+            // Trim before the uniqueness check so it is asking about the same
+            // value that will actually be stored below.
+            $this->mundane->username = trim($request['UserName']);
             if ($this->mundane->find()) {
                 if ($this->mundane->mundane_id != $request['MundaneId']) {
                     return InvalidParameter('This username is already in use.');
@@ -2639,13 +3193,20 @@ class Player extends Ork3
             $this->mundane->clear();
             $this->mundane->mundane_id = $request['MundaneId'];
             if ($this->mundane->find()) {
-                error_log('ORK_DEBUG Updating player: ' . json_encode($request));
 
                 $this->mundane->modified = date('Y-m-d H:i:s', time());
                 $this->mundane->given_name = is_null($request['GivenName']) ? $this->mundane->given_name : $request['GivenName'];
                 $this->mundane->surname = is_null($request['Surname']) ? $this->mundane->surname : $request['Surname'];
                 $this->mundane->other_name = is_null($request['OtherName']) ? $this->mundane->other_name : $request['OtherName'];
-                $this->mundane->username = is_null($request['UserName']) ? $this->mundane->username : $request['UserName'];
+                // Trim on write. An untrimmed username is a self-inflicted
+                // lockout: a player renaming themselves in the account-details
+                // modal who leaves a trailing space stores it, and every later
+                // login has to match it. Player 170872 did exactly that on
+                // 2026-07-22 and could not log in again -- see the note on the
+                // username lookup in Authorization::Authorize_h. The lookup now
+                // forgives it; trimming here stops the bad data being created.
+                // Matches the self-registration path, which already trims.
+                $this->mundane->username = is_null($request['UserName']) ? $this->mundane->username : trim($request['UserName']);
                 // Profanity check on persona (display name) before save.
                 if (!is_null($request['Persona']) && trim($request['Persona']) !== '') {
                     require_once(__DIR__ . '/class.ProfanityFilter.php');
@@ -2855,17 +3416,18 @@ class Player extends Ork3
                 }
                 return Success($notices);
             } else {
-                error_log('ORK_DEBUG No Player found.: ' . json_encode(null));
                 return InvalidParameter();
             }
         } else {
-            error_log('ORK_DEBUG No Authorization found.: ' . json_encode(null));
             return NoAuthorization();
         }
     }
 
     public function RemoveHeraldry($request)
     {
+        if (Legend::blocksEdit((int) Ork3::$Lib->authorization->IsAuthorized($request['Token']), (int) $request['MundaneId'])) {
+            return NoAuthorization(Legend::REFUSED);
+        }
         logtrace("RemoveHeraldry", $request);
         $mundane = $this->player_info($request['MundaneId']);
         $requester_id = Ork3::$Lib->authorization->IsAuthorized($request['Token']);
@@ -2878,6 +3440,9 @@ class Player extends Ork3
 
     public function SetHeraldry($request)
     {
+        if (Legend::blocksEdit((int) Ork3::$Lib->authorization->IsAuthorized($request['Token']), (int) $request['MundaneId'])) {
+            return NoAuthorization(Legend::REFUSED);
+        }
         logtrace("SetHeraldry", $request);
         $mundane = $this->player_info($request['MundaneId']);
         $requester_id = Ork3::$Lib->authorization->IsAuthorized($request['Token']);
@@ -2915,39 +3480,77 @@ class Player extends Ork3
         return $request;
     }
 
+    // Returns a REAL Status. This used to return Success() on every path --
+    // oversized, wrong mime, undecodable bytes, failed write -- so mORK and the
+    // website were both told an upload worked when nothing had been written and
+    // no error was shown anywhere. Same class as the F004/F013/F015/F016/F018/
+    // F019/F023 "reported work it had not done" batch; set_image was missed.
+    //
+    // The detail strings are deliberately specific: they are the only signal a
+    // client gets, and distinguishing "wrong mime" from "bytes would not decode"
+    // is what identifies e.g. an iOS photo picker handing over HEIC labelled
+    // image/jpeg (GD cannot decode HEIC, so decode fails while the mime gate
+    // passes).
     public function set_image($request)
     {
+        if (Legend::blocksEdit((int) Ork3::$Lib->authorization->IsAuthorized($request['Token']), (int) $request['MundaneId'])) {
+            return NoAuthorization(Legend::REFUSED);
+        }
         logtrace("set_image", $request);
         $request = $this->media_fetch('Image', $request);
-        if (strlen($request['Image']) > 0 && strlen($request['Image']) < 1365334 && Common::supported_mime_types($request['ImageMimeType']) && !Common::is_pdf_mime_type($request['ImageMimeType'])) {
-            $playerimage = imagecreatefromstring(base64_decode($request['Image']));
-            if ($playerimage !== false) {
-                $base = DIR_PLAYER_IMAGE . sprintf("%06d", $this->mundane->mundane_id);
-                $use_png = Common::gd_has_transparency($playerimage);
 
-                if (file_exists($base . '.jpg')) {
-                    unlink($base . '.jpg');
-                }
-                if (file_exists($base . '.png')) {
-                    unlink($base . '.png');
-                }
+        $payload = (string) ($request['Image'] ?? '');
+        $mime     = (string) ($request['ImageMimeType'] ?? '');
 
-                if ($use_png) {
-                    imagealphablending($playerimage, false);
-                    imagesavealpha($playerimage, true);
-                    imagepng($playerimage, $base . '.png');
-                } else {
-                    imagejpeg($playerimage, $base . '.jpg');
-                }
-                $this->mundane->has_image = 1;
-            } else {
-                $notices .= "Image could not be decoded.";
-            }
-        } else {
-            $notices .= 'Images must be jpeg, gifs, or pngs, and may be no larger than 1MB.<br />';
+        // No image in this request at all. UpdatePlayer calls set_image() on
+        // every profile save, image or not, so "nothing supplied" must stay a
+        // success -- otherwise every ordinary edit would report a failure.
+        if (strlen($payload) === 0) {
+            return Success();
         }
-        logtrace("set_image() complete", array($request, $notices));
-        return Success($notices);
+
+        if (strlen($payload) >= 1365334) {
+            return InvalidParameter('Image is too large (limit is about 1MB; received ' . strlen($payload) . ' base64 characters).');
+        }
+
+        if (!Common::supported_mime_types($mime) || Common::is_pdf_mime_type($mime)) {
+            return InvalidParameter('Unsupported image type "' . $mime . '". Images must be jpeg, gif, or png.');
+        }
+
+        $playerimage = @imagecreatefromstring(base64_decode($payload));
+        if ($playerimage === false) {
+            return InvalidParameter('Image data could not be decoded (declared ' . $mime . ', ' . strlen($payload) . ' base64 characters). The file may not really be a jpeg/gif/png.');
+        }
+
+        $base    = DIR_PLAYER_IMAGE . sprintf("%06d", $this->mundane->mundane_id);
+        $use_png = Common::gd_has_transparency($playerimage);
+        $target  = $base . ($use_png ? '.png' : '.jpg');
+
+        if (file_exists($base . '.jpg')) {
+            unlink($base . '.jpg');
+        }
+        if (file_exists($base . '.png')) {
+            unlink($base . '.png');
+        }
+
+        if ($use_png) {
+            imagealphablending($playerimage, false);
+            imagesavealpha($playerimage, true);
+            $written = imagepng($playerimage, $target);
+        } else {
+            $written = imagejpeg($playerimage, $target);
+        }
+
+        // GD returns false on a failed write, but also check the file landed --
+        // both old files were just unlinked, so a silent write failure would
+        // leave the player with no image at all while reporting success.
+        if ($written === false || !file_exists($target) || filesize($target) === 0) {
+            return ProcessingError('Image could not be written to storage.');
+        }
+
+        $this->mundane->has_image = 1;
+        logtrace("set_image() complete", array('target' => $target, 'bytes' => filesize($target)));
+        return Success();
     }
 
     private function resolve_player_image_url($mundane_id, $modified)
@@ -2965,6 +3568,9 @@ class Player extends Ork3
 
     public function set_waiver($request)
     {
+        if (Legend::blocksEdit((int) Ork3::$Lib->authorization->IsAuthorized($request['Token']), (int) $request['MundaneId'])) {
+            return NoAuthorization(Legend::REFUSED);
+        }
         logtrace("set_waiver()", $request);
         $mundane = $this->player_info($request['MundaneId']);
 
@@ -3031,6 +3637,9 @@ class Player extends Ork3
 
     public function SetRestriction($request)
     {
+        if (Legend::blocksEdit((int) Ork3::$Lib->authorization->IsAuthorized($request['Token']), (int) $request['MundaneId'])) {
+            return NoAuthorization(Legend::REFUSED);
+        }
         $mundane = $this->player_info($request['MundaneId']);
 
         if (($mundane_id = Ork3::$Lib->authorization->IsAuthorized($request['Token'])) > 0
@@ -3051,6 +3660,9 @@ class Player extends Ork3
 
     public function RemoveImage($request)
     {
+        if (Legend::blocksEdit((int) Ork3::$Lib->authorization->IsAuthorized($request['Token']), (int) $request['MundaneId'])) {
+            return NoAuthorization(Legend::REFUSED);
+        }
         logtrace("RemoveImage", $request);
         $mundane = $this->player_info($request['MundaneId']);
         $requester_id = Ork3::$Lib->authorization->IsAuthorized($request['Token']);
@@ -3080,6 +3692,9 @@ class Player extends Ork3
 
     public function SetImage($request)
     {
+        if (Legend::blocksEdit((int) Ork3::$Lib->authorization->IsAuthorized($request['Token']), (int) $request['MundaneId'])) {
+            return NoAuthorization(Legend::REFUSED);
+        }
         logtrace("SetImage", $request);
         $mundane = $this->player_info($request['MundaneId']);
         $requester_id = Ork3::$Lib->authorization->IsAuthorized($request['Token']);
@@ -3105,6 +3720,9 @@ class Player extends Ork3
 
     public function SetWaiver($request)
     {
+        if (Legend::blocksEdit((int) Ork3::$Lib->authorization->IsAuthorized($request['Token']), (int) $request['MundaneId'])) {
+            return NoAuthorization(Legend::REFUSED);
+        }
         logtrace("SetWaiver", $request);
         $mundane = $this->player_info($request['MundaneId']);
         $requester_id = Ork3::$Lib->authorization->IsAuthorized($request['Token']);
@@ -3229,17 +3847,46 @@ class Player extends Ork3
             return NoAuthorization();
         }
 
+        // A bulk clear of every waiver in a park or kingdom wrote no audit row at
+        // all. Record which players were actually cleared, so the change is
+        // reviewable and reversible.
         if (valid_id($request['KingdomId'])) {
-            $sql = "UPDATE " . DB_PREFIX . "mundane SET waivered = 0 WHERE kingdom_id = '" . mysql_real_escape_string($request['KingdomId']) . "'";
-            $this->db->query($sql);
-            return Success('Waivers have been reset for all players in the kingdom.');
+            $scope_col = 'kingdom_id';
+            $scope_id  = (int)$request['KingdomId'];
+            $entity    = 'Kingdom';
+            $message   = 'Waivers have been reset for all players in the kingdom.';
         } elseif (valid_id($request['ParkId'])) {
-            $sql = "UPDATE " . DB_PREFIX . "mundane SET waivered = 0 WHERE park_id = '" . mysql_real_escape_string($request['ParkId']) . "'";
-            $this->db->query($sql);
-            return Success('Waivers have been reset for all players in the park.');
+            $scope_col = 'park_id';
+            $scope_id  = (int)$request['ParkId'];
+            $entity    = 'Park';
+            $message   = 'Waivers have been reset for all players in the park.';
+        } else {
+            return InvalidParameter('Either KingdomId or ParkId must be specified.');
         }
 
-        return InvalidParameter('Either KingdomId or ParkId must be specified.');
+        $cleared = array();
+        $this->db->Clear();
+        $rs = $this->db->DataSet(
+            "SELECT mundane_id FROM " . DB_PREFIX . "mundane WHERE " . $scope_col . " = " . $scope_id . " AND waivered = 1 AND is_legend = 0"
+        );
+        if ($rs) {
+            while ($rs->Next()) {
+                $cleared[] = (int)$rs->mundane_id;
+            }
+        }
+        $this->db->Clear();
+        $this->db->query("UPDATE " . DB_PREFIX . "mundane SET waivered = 0 WHERE " . $scope_col . " = " . $scope_id . " AND is_legend = 0");
+
+        Ork3::$Lib->dangeraudit->audit(
+            __CLASS__ . '::' . __FUNCTION__,
+            $request,
+            $entity,
+            $scope_id,
+            ['waivered_mundane_ids' => $cleared, 'count' => count($cleared)],
+            ['waivered' => 0]
+        );
+
+        return Success($message);
     }
 
     public function AddAward($request)
@@ -3269,6 +3916,14 @@ class Player extends Ork3
         // returned a zero/invalid id) — saving here would create an orphaned grant.
         if (!valid_id($request['KingdomAwardId'])) {
             return InvalidParameter();
+        }
+
+        // "Where given" is required on every grant. A blank pair used to be written
+        // as at_park_id = 0 / at_kingdom_id = 0 -- printable and reportable by nobody
+        // but the recipient. This is the enforcement point; controllers only
+        // pre-check it for a friendlier message.
+        if (!valid_id($request['ParkId'] ?? 0) && !valid_id($request['KingdomId'] ?? 0)) {
+            return InvalidParameter('Where was this award given? Choose a location from the list.');
         }
 
         if (valid_id($mundane_id)
@@ -3328,9 +3983,63 @@ class Player extends Ork3
 
             $awards->save();
 
-            Ork3::$Lib->dangeraudit->audit(__CLASS__ . "::" . __FUNCTION__, $request, 'Player', $request['RecipientId'], $this->get_award($awards));
+            // yapo::save() re-Finds by primary key after an INSERT, so awards_id
+            // now holds the real inserted row id (the awards table has no unique
+            // key that could make LAST_INSERT_ID stale here — each grant is a new
+            // row). Surface it so callers (Court finalize) can link the committed
+            // ork_awards row deterministically instead of guessing by date.
+            $new_award_id = (int)$awards->awards_id;
 
-            return Success('');
+            // Best-effort audit: the ork_awards row is ALREADY committed above. If
+            // auditing throws, it must NOT propagate — Court::commitStagedAward
+            // treats a thrown AddAward as failure and reverts the court line to
+            // 'staged', which on a re-run would double-commit the permanent record.
+            // Swallow post-insert failures so the write stays singular and linked.
+            try {
+                Ork3::$Lib->dangeraudit->audit(__CLASS__ . "::" . __FUNCTION__, $request, 'Player', $request['RecipientId'], $this->get_award($awards));
+            } catch (\Throwable $e) {
+                // audit is non-authoritative; the grant already succeeded
+            }
+
+            // Return shape: the usual FLAT Success payload
+            //   ['Status' => 0, 'Error' => …, 'Detail' => '']
+            // (callers read $r['Status'] as an int, 0 = success) PLUS an extra
+            // 'AwardId' key carrying the inserted awards_id. Adding a key leaves
+            // every existing Status/Error/Detail reader untouched.
+            //
+            // 'AwardsId' is the same inserted awards_id under the name the Scrollery
+            // callers read (Controller_Award::handle_success, PlayerAjax addaward's
+            // print link). Court finalize and the Recs-Manager grant read 'AwardId'.
+            // Both keys are returned so neither set of callers has to change.
+            $success = Success('');
+            $success['AwardId'] = $new_award_id;
+            $success['AwardsId'] = $new_award_id;
+
+            // "Give from rec": the award is recorded, so the rec it was given from
+            // closes as GRANTED here, where an award provably exists, never from a
+            // client-sent flag. Like the audit above, a failure here must not undo or
+            // fail the grant; it is reported as RecClosed/RecError instead.
+            $rec_id = (int)($request['RecommendationsId'] ?? 0);
+            if ($rec_id > 0) {
+                try {
+                    $recError = $this->close_recommendation_as_granted(
+                        $rec_id,
+                        (int)$request['RecipientId'],
+                        (int)$mundane_id,
+                        (int)$request['AwardId'],
+                        (int)$request['KingdomAwardId'],
+                        $new_award_id
+                    );
+                } catch (\Throwable $e) {
+                    error_log('Player::AddAward rec close failed (rec ' . $rec_id . '): ' . $e->getMessage());
+                    $recError = 'server error';
+                }
+                $success['RecClosed'] = $recError === '';
+                if ($recError !== '') {
+                    $success['RecError'] = $recError;
+                }
+            }
+            return $success;
         } else {
             return NoAuthorization();
         }
@@ -3352,6 +4061,9 @@ class Player extends Ork3
 
     public function RevokeAllAwards($request)
     {
+        if (Legend::blocksEdit((int) Ork3::$Lib->authorization->IsAuthorized($request['Token']), (int) $request['MundaneId'])) {
+            return NoAuthorization(Legend::REFUSED);
+        }
         $mundane_id = Ork3::$Lib->authorization->IsAuthorized($request['Token']);
         $awards = new yapo($this->db, DB_PREFIX . 'awards');
         $awards->clear();
@@ -3393,6 +4105,9 @@ class Player extends Ork3
         $awards->awards_id = $request['AwardsId'];
         if (valid_id($request['AwardsId']) && $awards->find() && $mundane_id > 0) {
             $mundane = $this->player_info($awards->mundane_id);
+            if (Legend::blocksEdit((int) Ork3::$Lib->authorization->IsAuthorized($request['Token']), (int) $awards->mundane_id)) {
+                return NoAuthorization(Legend::REFUSED);
+            }
             if (valid_id($mundane_id)
                 && Ork3::$Lib->authorization->HasAuthority($mundane_id, AUTH_PARK, $mundane['ParkId'], AUTH_CREATE)) {
 
@@ -3419,24 +4134,86 @@ class Player extends Ork3
                 return InvalidParameter('That award is not currently revoked.');
             }
             $recipient = $this->player_info($awards->stripped_from);
+            if (Legend::blocksEdit((int) Ork3::$Lib->authorization->IsAuthorized($request['Token']), (int) $awards->stripped_from)) {
+                return NoAuthorization(Legend::REFUSED);
+            }
             if (!Ork3::$Lib->authorization->HasAuthority($mundane_id, AUTH_PARK, $recipient['ParkId'], AUTH_CREATE)) {
                 return NoAuthorization();
             }
 
             Ork3::$Lib->dangeraudit->audit(__CLASS__ . "::" . __FUNCTION__, $request, 'Player', $awards->stripped_from, $this->get_award($awards));
 
+            $_awards_id            = (int)$awards->awards_id;
             $awards->mundane_id    = $awards->stripped_from;
             $awards->stripped_from = 0;
             $awards->revoked       = 0;
-            $awards->revoked_at    = null;
-            $awards->revocation    = null;
+            // yapo drops null-valued fields from the UPDATE entirely, so assigning
+            // null left revoked_at and revocation at their old values -- a
+            // reactivated award kept the reason and timestamp of a revocation that
+            // had been undone. (revoked_by_id cleared only because 0 is not null.)
+            // revocation is varchar NOT NULL, so '' both clears it and survives
+            // yapo's null-skip.
+            $awards->revocation    = '';
             $awards->revoked_by_id = 0;
             $awards->save();
+            // revoked_at is a nullable DATE. Assigning '' would store the zero
+            // date rather than NULL (yapo passes the value straight through --
+            // ValidateField is commented out in Yapo::__set), so it is cleared
+            // with an explicit statement to get a true NULL.
+            $this->db->Clear();
+            $this->db->Execute('UPDATE ' . DB_PREFIX . 'awards SET revoked_at = NULL WHERE awards_id = ' . $_awards_id);
 
             return Success($awards->awards_id);
         } else {
             return InvalidParameter();
         }
+    }
+
+    /**
+     * Where an EDITED award was given, as the (at_park_id, at_kingdom_id, at_event_id)
+     * triple to store. Shared by UpdateAward and ReconcileAward.
+     *
+     * An event carries its own park and kingdom (ork_event), the same pair the
+     * location search hands Add Award, so an event award keeps them. Both edit paths
+     * used to zero them whenever an event was set, which dropped the award out of
+     * every park- and kingdom-scoped list the first time anyone edited it.
+     *
+     * Returns null when the location is blank (no park, no kingdom, no event) or names
+     * an event that does not exist. $park_info is GetParkShortInfo for a posted ParkId.
+     */
+    private function edited_award_location($request, $awards, $park_info)
+    {
+        if (valid_id($request['EventId'] ?? 0)) {
+            $event_id = (int)$request['EventId'];
+            $ev = $this->db->query('SELECT park_id, kingdom_id FROM ' . DB_PREFIX . 'event WHERE event_id = ' . $event_id . ' LIMIT 1');
+            if (!$ev || $ev->size() == 0) {
+                return null;
+            }
+            $ev->next();
+            $park_id    = (int)$ev->park_id;
+            $kingdom_id = (int)$ev->kingdom_id;
+            if ($park_id > 0 && $kingdom_id == 0) {
+                $pk = $this->db->query('SELECT kingdom_id FROM ' . DB_PREFIX . 'park WHERE park_id = ' . $park_id . ' LIMIT 1');
+                if ($pk && $pk->size() > 0) {
+                    $pk->next();
+                    $kingdom_id = (int)$pk->kingdom_id;
+                }
+            }
+            // An event hosted by neither a park nor a kingdom: keep what the award
+            // already carries for that same event rather than erase it.
+            if ($park_id == 0 && $kingdom_id == 0 && (int)$awards->at_event_id === $event_id) {
+                $park_id    = (int)$awards->at_park_id;
+                $kingdom_id = (int)$awards->at_kingdom_id;
+            }
+            return array($park_id, $kingdom_id, $event_id);
+        }
+        if (valid_id($request['ParkId'] ?? 0)) {
+            return array((int)$request['ParkId'], (int)$park_info['ParkInfo']['KingdomId'], 0);
+        }
+        if (valid_id($request['KingdomId'] ?? 0)) {
+            return array(0, (int)$request['KingdomId'], 0);
+        }
+        return null;
     }
 
     public function UpdateAward($request)
@@ -3447,6 +4224,9 @@ class Player extends Ork3
         $awards->awards_id = $request['AwardsId'];
         if (valid_id($request['AwardsId']) && $awards->find()) {
             $mundane = $this->player_info($awards->mundane_id);
+            if (Legend::blocksEdit((int) Ork3::$Lib->authorization->IsAuthorized($request['Token']), (int) $awards->mundane_id)) {
+                return NoAuthorization(Legend::REFUSED);
+            }
             if (valid_id($mundane_id)
                 && Ork3::$Lib->authorization->HasAuthority($mundane_id, AUTH_PARK, $mundane['ParkId'], AUTH_CREATE)) {
                 if (valid_id($request['ParkId'])) {
@@ -3455,6 +4235,12 @@ class Player extends Ork3
                     if ($info['Status']['Status'] != 0) {
                         return InvalidParameter();
                     }
+                }
+
+                // "Where given" is required on an edit as it is on a grant (AddAward).
+                $location = $this->edited_award_location($request, $awards, $info ?? null);
+                if ($location === null) {
+                    return InvalidParameter('Where was this award given? Choose a location from the list.');
                 }
 
                 // Snapshot prior state for audit before any writes; post-state is
@@ -3466,9 +4252,7 @@ class Player extends Ork3
                 $set_date       = $request['Date'] ? date('Y-m-d', strtotime($request['Date'])) : $awards->date;
                 $set_given_by_id = intval($request['GivenById']);
                 $set_note       = addslashes($request['Note']);
-                $set_at_park_id    = !valid_id($request['EventId']) ? intval($request['ParkId']) : 0;
-                $set_at_kingdom_id = !valid_id($request['EventId']) ? (valid_id($request['ParkId']) ? intval($info['ParkInfo']['KingdomId']) : intval($request['KingdomId'])) : 0;
-                $set_at_event_id   = valid_id($request['EventId']) ? intval($request['EventId']) : 0;
+                list($set_at_park_id, $set_at_kingdom_id, $set_at_event_id) = $location;
                 $set_awards_id  = intval($request['AwardsId']);
 
                 // Custom Title reclassification: allow switching between Custom Award and Custom Title sentinels,
@@ -3558,6 +4342,9 @@ class Player extends Ork3
         $found = valid_id($request['AwardsId']) && $awards->find();
         if ($found) {
             $mundane = $this->player_info($awards->mundane_id);
+            if (Legend::blocksEdit((int) Ork3::$Lib->authorization->IsAuthorized($request['Token']), (int) $awards->mundane_id)) {
+                return NoAuthorization(Legend::REFUSED);
+            }
             $hasAuth = valid_id($mundane_id) && Ork3::$Lib->authorization->HasAuthority($mundane_id, AUTH_PARK, $mundane['ParkId'], AUTH_EDIT);
             if ($hasAuth) {
 
@@ -3572,9 +4359,12 @@ class Player extends Ork3
                 }
 
                 $new_kingdomaward_id = valid_id($request['KingdomAwardId']) ? $request['KingdomAwardId'] : $awards->kingdomaward_id;
-                $new_at_park_id = valid_id($request['ParkId']) ? $request['ParkId'] : 0;
-                $new_at_kingdom_id = valid_id($request['EventId']) ? 0 : (valid_id($request['ParkId']) ? $info['ParkInfo']['KingdomId'] : (valid_id($request['KingdomId']) ? $request['KingdomId'] : 0));
-                $new_at_event_id = valid_id($request['EventId']) ? $request['EventId'] : 0;
+                // "Where given" is required here too; see edited_award_location().
+                $location = $this->edited_award_location($request, $awards, $info);
+                if ($location === null) {
+                    return InvalidParameter('Where was this award given? Choose a location from the list.');
+                }
+                list($new_at_park_id, $new_at_kingdom_id, $new_at_event_id) = $location;
                 $new_custom_name = isset($request['CustomName']) ? $request['CustomName'] : (valid_id($request['KingdomAwardId']) ? '' : $awards->custom_name);
 
                 // Skip save and audit if nothing actually changed
@@ -3664,6 +4454,9 @@ class Player extends Ork3
         $awards->awards_id = $request['AwardsId'];
         if (valid_id($request['AwardsId']) && $awards->find()) {
             $mundane = $this->player_info($awards->mundane_id);
+            if (Legend::blocksEdit((int) Ork3::$Lib->authorization->IsAuthorized($request['Token']), (int) $awards->mundane_id)) {
+                return NoAuthorization(Legend::REFUSED);
+            }
             if (valid_id($mundane_id)
                 && Ork3::$Lib->authorization->HasAuthority($mundane_id, AUTH_PARK, $mundane['ParkId'], AUTH_CREATE)) {
 
@@ -3681,32 +4474,73 @@ class Player extends Ork3
     public function AddDues($request)
     {
         $mundane_id = Ork3::$Lib->authorization->IsAuthorized($request['Token']);
-        $dues = new yapo($this->db, DB_PREFIX . 'dues');
-        $dues->clear();
-
-        if (Ork3::$Lib->authorization->HasAuthority($mundane_id, AUTH_PARK, $request['ParkId'], AUTH_EDIT)) {
-            $dues->mundane_id = $request['MundaneId'];
-            $dues->created_by = Ork3::$Lib->authorization->IsAuthorized($request['Token']);
-            $dues->created_on = date('Y-m-d');
-            $dues->park_id = $request['ParkId'];
-            $dues->kingdom_id = $request['KingdomId'];
-            $dues->dues_from = date('Y-m-d', strtotime($request['DuesFrom']));
-            if (!empty($request['Months'])) {
-                $n    = max(1, (int)$request['Months']);
-                $unit = ($request['DuesPeriodType'] === 'week') ? 'weeks' : 'months';
-                $dues->dues_until = date('Y-m-d', strtotime($request['DuesFrom'] . ' + ' . $n . ' ' . $unit));
-                $dues->terms = $n;
-            } else {
-                $dues->dues_until = $this->determine_dues_until($request['KingdomId'], $request['DuesFrom'], $request['Terms']);
-                $dues->terms = $request['Terms'];
-            }
-            $dues->dues_for_life = $request['DuesForLife'];
-            $dues->save();
-
-            return Success($dues->dues_id);
-        } else {
+        if (!valid_id($mundane_id)) {
             return NoAuthorization();
         }
+        if (!valid_id($request['MundaneId'] ?? 0)) {
+            return InvalidParameter('A player must be selected.');
+        }
+        if (Legend::isLegend((int)$request['MundaneId'])) {
+            return NoAuthorization(Legend::REFUSED);
+        }
+
+        // Authorize against the target player's OWN park, never the ParkId that
+        // came in on the request. That value arrives from a hidden form input,
+        // so trusting it let an officer write a dues row for a player in a park
+        // they hold no authority over -- and because the row was then stamped
+        // with the attacker's park, the victim park never saw it while
+        // RevokeDues (which authorizes on the *player's* park) refused to undo
+        // it. RevokeDues is the correct model; this follows it.
+        $thePlayer = $this->player_info($request['MundaneId']);
+        if (!$thePlayer || !valid_id($thePlayer['ParkId'])) {
+            return InvalidParameter('Cannot find player.');
+        }
+
+        if (!Ork3::$Lib->authorization->HasAuthority($mundane_id, AUTH_PARK, $thePlayer['ParkId'], AUTH_EDIT)) {
+            return NoAuthorization();
+        }
+
+        $dues = new yapo($this->db, DB_PREFIX . 'dues');
+        $dues->clear();
+        $dues->mundane_id = $request['MundaneId'];
+        $dues->created_by = $mundane_id;
+        $dues->created_on = date('Y-m-d');
+        // Stamp the row with the player's real scope so the park that actually
+        // holds the player can see and revoke it.
+        $dues->park_id = $thePlayer['ParkId'];
+        $dues->kingdom_id = $thePlayer['KingdomId'];
+        $dues->dues_from = date('Y-m-d', strtotime($request['DuesFrom']));
+        if (!empty($request['Months'])) {
+            $n    = max(1, (int)$request['Months']);
+            $unit = ($request['DuesPeriodType'] === 'week') ? 'weeks' : 'months';
+            $dues->dues_until = date('Y-m-d', strtotime($request['DuesFrom'] . ' + ' . $n . ' ' . $unit));
+            $dues->terms = $n;
+        } else {
+            $dues->dues_until = $this->determine_dues_until($thePlayer['KingdomId'], $request['DuesFrom'], $request['Terms']);
+            $dues->terms = $request['Terms'];
+        }
+        $dues->dues_for_life = $request['DuesForLife'];
+        $dues->save();
+
+        Ork3::$Lib->dangeraudit->audit(
+            __CLASS__ . "::" . __FUNCTION__,
+            $request,
+            'Player',
+            (int)$request['MundaneId'],
+            null,
+            [
+                'dues_id'       => (int)$dues->dues_id,
+                'mundane_id'    => (int)$request['MundaneId'],
+                'park_id'       => (int)$thePlayer['ParkId'],
+                'kingdom_id'    => (int)$thePlayer['KingdomId'],
+                'dues_from'     => $dues->dues_from,
+                'dues_until'    => $dues->dues_until,
+                'terms'         => $dues->terms,
+                'dues_for_life' => (int)$dues->dues_for_life,
+            ]
+        );
+
+        return Success($dues->dues_id);
     }
 
     private function determine_dues_until($kingdom_id, $dues_from = null, $terms = null)
@@ -3775,6 +4609,9 @@ class Player extends Ork3
         $dues->dues_id = $request['DuesId'];
         if (valid_id($request['DuesId']) && $dues->find()) {
             $mundane = $this->player_info($dues->mundane_id);
+            if (Legend::blocksEdit((int) Ork3::$Lib->authorization->IsAuthorized($request['Token']), (int) $dues->mundane_id)) {
+                return NoAuthorization(Legend::REFUSED);
+            }
             if (valid_id($mundane_id)
                 && Ork3::$Lib->authorization->HasAuthority($mundane_id, AUTH_PARK, $mundane['ParkId'], AUTH_EDIT)) {
                 $prior_state = [
@@ -3796,7 +4633,7 @@ class Player extends Ork3
                 return NoAuthorization();
             }
         } else {
-            return InvalidParamter();
+            return InvalidParameter();
         }
     }
 
@@ -3811,7 +4648,22 @@ class Player extends Ork3
         if (!$this->mundane->find()) {
             return InvalidParameter();
         }
+        // Only the profile page (FromProfile) may recommend a Legend: it is how friends honor them.
+        if (empty($request['FromProfile']) && Legend::isLegend((int)$request['MundaneId'])) {
+            return NoAuthorization(Legend::REFUSED);
+        }
         $recipient = array( 'KingdomId' => $this->mundane->kingdom_id, 'ParkId' => $this->mundane->park_id );
+
+        // Monarchy Only: the level comes from the creator's HIGHEST authority over the
+        // recipient (kingdom officer → 2, park officer → 1). A request for it from
+        // anyone else is refused outright rather than silently saved as public.
+        $monarchyOnly = 0;
+        if (!empty($request['MonarchyOnly'])) {
+            $monarchyOnly = Ork3::$Lib->recommendationvisibility->creatorLevel((int)$mundane_id, (int)$request['MundaneId']);
+            if ($monarchyOnly === 0) {
+                return InvalidParameter("Only officers of this player's park or kingdom can mark a recommendation Monarchy Only.");
+            }
+        }
 
         if (valid_id($request['AwardId'])) {
             list($request['KingdomAwardId'], $request['AwardId']) = Ork3::$Lib->award->LookupAward(array('KingdomId' => $recipient['KingdomId'], 'AwardId' => $request['AwardId']));
@@ -3938,6 +4790,8 @@ class Player extends Ork3
             $awardRec->date_recommended = date('Y-m-d');
             $awardRec->recommended_by_id = $mundane_id;
             $awardRec->reason = $request['Reason'];
+            $awardRec->mask_giver = !empty($request['Anonymous']) ? 1 : 0;
+            $awardRec->monarchy_only = $monarchyOnly;
             $awardRec->save();
             $this->bust_player_award_recs_cache($request['MundaneId']);
             return Success('Recommendation Added!');
@@ -3946,53 +4800,680 @@ class Player extends Ork3
         }
     }
 
-    public function DeleteAwardRecommendation($request)
+    public function SnoozeAwardRecommendation($request)
     {
         if (($mundane_id = Ork3::$Lib->authorization->IsAuthorized($request['Token'])) == 0) {
             return NoAuthorization();
         }
 
-        if (valid_id($request['RequestedBy'])) {
-            $can_delete_recommendation = false;
-            $awardRec = new yapo($this->db, DB_PREFIX . 'recommendations');
-            $awardRec->clear();
-            $awardRec->recommendations_id = $request['RecommendationsId'];
+        $rec_id = (int)($request['RecommendationsId'] ?? 0);
+        if (!$rec_id) {
+            return InvalidParameter();
+        }
+        if ($this->rec_hidden_from((int)$mundane_id, $rec_id)) {
+            return InvalidParameter('Recommendation not found.');
+        }
 
-            if (valid_id($request['RecommendationsId']) && $awardRec->find()) {
-                $recipientInfo = $this->player_info($awardRec->mundane_id);
-                if (Ork3::$Lib->authorization->HasAuthority($mundane_id, AUTH_PARK, $recipientInfo['ParkId'], AUTH_CREATE)) {
-                    $can_delete_recommendation = true;
-                }
-                if ($can_delete_recommendation || $request['RequestedBy'] == $awardRec->recommended_by_id || $request['RequestedBy'] == $awardRec->mundane_id) {
-                    $prior_rec = [
-                        'recommendations_id' => (int)$awardRec->recommendations_id,
-                        'mundane_id'         => (int)$awardRec->mundane_id,
-                        'kingdomaward_id'    => (int)$awardRec->kingdomaward_id,
-                        'award_id'           => (int)$awardRec->award_id,
-                        'rank'               => (int)$awardRec->rank,
-                        'recommended_by_id'  => (int)$awardRec->recommended_by_id,
-                        'date_recommended'   => $awardRec->date_recommended,
-                        'reason'             => $awardRec->reason,
-                    ];
-                    $cascade_at = date('Y-m-d H:i:s');
-                    $awardRec->deleted_by = $request['RequestedBy'];
-                    $awardRec->deleted_at = $cascade_at;
-                    $awardRec->save();
-                    Ork3::$Lib->dangeraudit->audit(__CLASS__ . "::" . __FUNCTION__, $request, 'Player', (int)$awardRec->mundane_id, $prior_rec);
-                    // Cascade soft-delete to any active seconds on this recommendation.
-                    $this->db->Clear();
-                    $this->db->query("UPDATE " . DB_PREFIX . "recommendation_seconds SET deleted_at = '" . $cascade_at . "', deleted_by = " . (int)$request['RequestedBy'] . " WHERE recommendations_id = " . (int)$awardRec->recommendations_id . " AND deleted_at IS NULL");
-                    $this->bust_player_award_recs_cache((int)$awardRec->mundane_id);
-                    return Success('Recommendation Removed!');
-                } else {
-                    return InvalidParameter('Only the giver, recipient, or Admin may delete a recommendation.');
-                }
-            } else {
-                return InvalidParameter('There was a problem with the request.');
-            }
-        } else {
+        $awardRec = new yapo($this->db, DB_PREFIX . 'recommendations');
+        $awardRec->clear();
+        $awardRec->recommendations_id = $rec_id;
+        if (!$awardRec->find()) {
+            return InvalidParameter('Recommendation not found.');
+        }
+
+        // Auth: must be park admin for recipient's park
+        $recipientInfo = $this->player_info($awardRec->mundane_id);
+        if (!Ork3::$Lib->authorization->HasAuthority($mundane_id, AUTH_PARK, $recipientInfo['ParkId'], AUTH_EDIT)) {
             return NoAuthorization();
         }
+
+        // Resolve the monarchy of the scope the officer is MANAGING, not the recipient's
+        // park: a kingdom-scope snooze must be lifted by a Coronation, not by an unrelated
+        // local park election. Callers that know their scope pass it; anything that does
+        // not falls back to the recipient's park (the historical behavior).
+        $scopeParkId    = isset($request['ScopeParkId']) ? (int)$request['ScopeParkId'] : -1;
+        $scopeKingdomId = isset($request['ScopeKingdomId']) ? (int)$request['ScopeKingdomId'] : 0;
+        if ($scopeParkId < 0) {
+            $scopeParkId    = (int)$recipientInfo['ParkId'];
+            $scopeKingdomId = 0;
+        }
+        if ($scopeKingdomId <= 0) {
+            $scopeKingdomId = (int)$recipientInfo['KingdomId'];
+            if ($scopeParkId > 0) {
+                $this->db->Clear();
+                $pk = $this->db->query("SELECT kingdom_id FROM " . DB_PREFIX . "park WHERE park_id = {$scopeParkId}");
+                if ($pk && $pk->size() > 0 && $pk->next()) {
+                    $scopeKingdomId = (int)$pk->kingdom_id;
+                }
+            }
+        }
+
+        // The scope arrives from the ROUTE, and the auth check above only proves authority
+        // over the RECIPIENT's park — nothing tied the two together, so a caller could pin a
+        // snooze to an unrelated kingdom's Crown, where it would never lift. Validate here
+        // rather than in each controller: this also covers the park route and the bulk
+        // endpoint, which share this one entry point.
+        //
+        // PRINCIPALITY DECISION (concern 4): a parent-kingdom manager sees principality
+        // recipients folded in by GetStatsKingdomIds, and snoozing one pins it to the PARENT
+        // kingdom's Crown. That is deliberate — the snooze means "not for THIS court's next
+        // agenda", and the court doing the reviewing is the parent kingdom's. So the parent
+        // kingdom is an accepted scope alongside the recipient's own kingdom, and nothing
+        // else is.
+        // The READ side is scope-agnostic and follows from this: $snoozedExpr resolves the
+        // seat from the stored scope regardless of who is looking, so a rec the parent
+        // snoozed also reads as snoozed in the PRINCIPALITY's own Manager and lifts only at
+        // the parent's Coronation — which the principality's own officers cannot cycle. That
+        // is not a regression (snooze state was equally global before this change), but it is
+        // the half of the decision a future reader will trip on, so it is written down here.
+        $recipientKingdomId = (int)$recipientInfo['KingdomId'];
+        $allowedKingdomIds  = [$recipientKingdomId];
+        if ($recipientKingdomId > 0) {
+            $this->db->Clear();
+            $pk = $this->db->query("SELECT parent_kingdom_id FROM " . DB_PREFIX . "kingdom WHERE kingdom_id = {$recipientKingdomId}");
+            if ($pk && $pk->size() > 0 && $pk->next() && (int)$pk->parent_kingdom_id > 0) {
+                $allowedKingdomIds[] = (int)$pk->parent_kingdom_id;
+            }
+        }
+        if (!in_array($scopeKingdomId, $allowedKingdomIds, true)) {
+            return InvalidParameter('Snooze scope does not match this recommendation.');
+        }
+        // A park scope must likewise be the recipient's own park; any other park's
+        // monarchy is as unrelated as another kingdom's Crown.
+        if ($scopeParkId > 0 && $scopeParkId !== (int)$recipientInfo['ParkId']) {
+            return InvalidParameter('Snooze scope does not match this recommendation.');
+        }
+
+        // ORDER BY officer_id DESC LIMIT 1: a seat can carry more than one officer row,
+        // and MAX(mundane_id) picked an arbitrary one.
+        $this->db->Clear();
+        $sql = "SELECT
+			COALESCE((SELECT o.mundane_id FROM " . DB_PREFIX . "officer o WHERE o.kingdom_id = {$scopeKingdomId} AND o.park_id = {$scopeParkId} AND o.role = 'Monarch' ORDER BY o.officer_id DESC LIMIT 1), 0) AS monarch_id,
+			COALESCE((SELECT o.mundane_id FROM " . DB_PREFIX . "officer o WHERE o.kingdom_id = {$scopeKingdomId} AND o.park_id = {$scopeParkId} AND o.role = 'Regent'  ORDER BY o.officer_id DESC LIMIT 1), 0) AS regent_id";
+        $r = $this->db->query($sql);
+        $monarch_id = 0;
+        $regent_id = 0;
+        if ($r && $r->size() > 0 && $r->next()) {
+            $monarch_id = (int)$r->monarch_id;
+            $regent_id  = (int)$r->regent_id;
+        }
+
+        // A snooze lifts when the snapshotted seats change, and the IsSnoozed recompute
+        // COALESCEs a missing seat to 0 — so a snapshot of (0, 0) taken while both seats
+        // are vacant compares equal forever and the snooze can never lift. Refuse it with
+        // a message instead of writing a permanent hide.
+        if ($monarch_id === 0 && $regent_id === 0) {
+            return InvalidParameter('No Monarch or Regent is recorded for this scope, so a snooze could never expire. Record the Crown first.');
+        }
+
+        $awardRec->snoozed_by_id      = $mundane_id;
+        $awardRec->snoozed_monarch_id = $monarch_id;
+        $awardRec->snoozed_regent_id  = $regent_id;
+        // Persist WHICH throne was snapshotted so the IsSnoozed recomputes read the same seat.
+        $awardRec->snoozed_kingdom_id = $scopeKingdomId;
+        $awardRec->snoozed_park_id    = $scopeParkId;
+        $awardRec->save();
+        // The Kingdom/Park recommendation tabs read a 5-minute cached list; without
+        // this the "snoozed" state lags the button by up to five minutes there.
+        $this->bust_player_award_recs_cache((int)$awardRec->mundane_id);
+        return Success('Recommendation snoozed.');
+    }
+
+    public function UnsnoozeAwardRecommendation($request)
+    {
+        if (($mundane_id = Ork3::$Lib->authorization->IsAuthorized($request['Token'])) == 0) {
+            return NoAuthorization();
+        }
+
+        $rec_id = (int)($request['RecommendationsId'] ?? 0);
+        if (!$rec_id) {
+            return InvalidParameter();
+        }
+        if ($this->rec_hidden_from((int)$mundane_id, $rec_id)) {
+            return InvalidParameter('Recommendation not found.');
+        }
+
+        $awardRec = new yapo($this->db, DB_PREFIX . 'recommendations');
+        $awardRec->clear();
+        $awardRec->recommendations_id = $rec_id;
+        if (!$awardRec->find()) {
+            return InvalidParameter('Recommendation not found.');
+        }
+
+        $recipientInfo = $this->player_info($awardRec->mundane_id);
+        if (!Ork3::$Lib->authorization->HasAuthority($mundane_id, AUTH_PARK, $recipientInfo['ParkId'], AUTH_EDIT)) {
+            return NoAuthorization();
+        }
+
+        // yapo's save() skips null-valued fields (isset() guard in YapoSave), so
+        // assigning null above never cleared these columns and unsnooze silently
+        // no-op'd. Clear them with a direct UPDATE instead.
+        $this->db->Clear();
+        $this->db->query(
+            "UPDATE " . DB_PREFIX . "recommendations
+			 SET snoozed_by_id = NULL, snoozed_monarch_id = NULL, snoozed_regent_id = NULL,
+			     snoozed_kingdom_id = NULL, snoozed_park_id = NULL
+			 WHERE recommendations_id = " . (int)$rec_id
+        );
+        $this->bust_player_award_recs_cache((int)$awardRec->mundane_id);
+        return Success('Recommendation unsnoozed.');
+    }
+
+    // Pass-to-local toggle: a kingdom/principality officer delegates this recommendation to
+    // the recipient's home park to award (intent signal). Authority: AUTH_KINGDOM over the
+    // recipient's kingdom (the principality-auth traversal also lets a parent-kingdom officer
+    // through). Raw UPDATE (not yapo) so we can null the by/at columns on un-pass.
+    public function SetRecommendationPassedToLocal($request)
+    {
+        if (($mundane_id = Ork3::$Lib->authorization->IsAuthorized($request['Token'])) == 0) {
+            return NoAuthorization();
+        }
+
+        $rec_id = (int)($request['RecommendationsId'] ?? 0);
+        if (!$rec_id) {
+            return InvalidParameter();
+        }
+        $passed = !empty($request['Passed']) ? 1 : 0;
+        if ($this->rec_hidden_from((int)$mundane_id, $rec_id)) {
+            return InvalidParameter('Recommendation not found.');
+        }
+
+        $awardRec = new yapo($this->db, DB_PREFIX . 'recommendations');
+        $awardRec->clear();
+        $awardRec->recommendations_id = $rec_id;
+        if (!$awardRec->find()) {
+            return InvalidParameter('Recommendation not found.');
+        }
+
+        $recipientInfo = $this->player_info($awardRec->mundane_id);
+        $kingdom_id = (int)($recipientInfo['KingdomId'] ?? 0);
+        if (!Ork3::$Lib->authorization->HasAuthority($mundane_id, AUTH_KINGDOM, $kingdom_id, AUTH_CREATE)) {
+            return NoAuthorization();
+        }
+
+        // Read before the write: only a recommendation that was not already passed
+        // down is news to the park's officers.
+        $wasPassed = (int)$awardRec->passed_to_local === 1;
+
+        $this->db->Clear();
+        if ($passed) {
+            $this->db->query("UPDATE " . DB_PREFIX . "recommendations
+				SET passed_to_local = 1, passed_to_local_by = " . (int)$mundane_id . ", passed_to_local_at = NOW()
+				WHERE recommendations_id = " . $rec_id);
+            if (!$wasPassed) {
+                try {
+                    Ork3::$Lib->notification->notifyRecommendationPassedDown($rec_id, (int)$mundane_id);
+                } catch (\Throwable $e) { /* best-effort */
+                }
+            }
+        } else {
+            $this->db->query("UPDATE " . DB_PREFIX . "recommendations
+				SET passed_to_local = 0, passed_to_local_by = NULL, passed_to_local_at = NULL
+				WHERE recommendations_id = " . $rec_id);
+        }
+
+        // Passing a Monarchy Only rec down (or back up) changes its effective level,
+        // i.e. which officers may see it: open Court Planner lines must re-fetch.
+        if ((int)$awardRec->monarchy_only !== 0) {
+            Ork3::$Lib->court->bumpOpenLinesForRec($rec_id);
+        }
+        $this->bust_player_award_recs_cache((int)$awardRec->mundane_id);
+        if (isset(Ork3::$Lib->dangeraudit)) {
+            Ork3::$Lib->dangeraudit->audit(__CLASS__ . "::" . __FUNCTION__, $request, 'Player', (int)$awardRec->mundane_id, ['passed_to_local' => $passed]);
+        }
+        return Success('Recommendation pass-to-local updated.');
+    }
+
+    // Monarchy Only toggle from the Recommendations Manager. Hide: the level is the
+    // actor's highest authority over the recipient, and never lowers an existing
+    // hide (GREATEST) — a park officer re-hiding a passed-down kingdom rec must not
+    // turn it into a park-level one that un-passing could no longer restore.
+    // Unhide: only an officer at the rec's STORED level (authorship is not enough
+    // to lift an officer's hide, and a passed-down kingdom hide stays the kingdom's).
+    //
+    // What the answer reveals. Only an officer over the recipient (or an ORK admin)
+    // can ever change this flag, and only on a rec they can see. Everyone else — a
+    // non-officer, the recipient, an author who is not an officer, a park officer
+    // facing a kingdom-level hide (not passed down) — gets EXACTLY the response a
+    // nonexistent id gets, before the rec's state is consulted. So the method tells
+    // them nothing: not whether the id exists, not whether it is hidden. An officer
+    // who can see the rec gets real answers (Success, "already visible", or the
+    // stored-level refusal for a passed-down kingdom hide they can see but not lift);
+    // none of those tell them anything their own Recs Manager does not already show.
+    public function SetRecommendationMonarchyOnly($request)
+    {
+        if (($mundane_id = (int)Ork3::$Lib->authorization->IsAuthorized($request['Token'] ?? '')) === 0) {
+            return NoAuthorization();
+        }
+        $rec_id = (int)($request['RecommendationsId'] ?? 0);
+        if (!$rec_id) {
+            return InvalidParameter();
+        }
+        $vis   = Ork3::$Lib->recommendationvisibility;
+        $rec   = $vis->loadRec($rec_id);
+        $level = ($rec === null || $mundane_id === $rec['MundaneId'])
+            ? 0
+            : $vis->officerLevel($mundane_id, $rec['KingdomId'], $rec['ParkId']);
+        if ($rec === null || $level === 0 || !$vis->canSee($mundane_id, $rec)) {
+            return InvalidParameter('Recommendation not found.');
+        }
+        if (!empty($request['Hidden'])) {
+            $set = 'monarchy_only = GREATEST(monarchy_only, ' . $level . ')';
+        } else {
+            if ($rec['MonarchyOnly'] === 0) {
+                return Success('Recommendation is already visible.');
+            }
+            if (!$vis->canManageHidden($mundane_id, $rec)) {
+                return NoAuthorization('Only an officer who can see this recommendation at its level can make it visible.');
+            }
+            $set = 'monarchy_only = 0';
+        }
+        $this->db->Clear();
+        $this->db->Execute('UPDATE ' . DB_PREFIX . 'recommendations SET ' . $set . ' WHERE recommendations_id = ' . $rec_id);
+        // Open Court Planners drawn from this rec must re-fetch it (and refuse stale
+        // writes still carrying the reason they rendered while it was public).
+        Ork3::$Lib->court->bumpOpenLinesForRec($rec_id);
+
+        $this->bust_player_award_recs_cache($rec['MundaneId'], $rec['KingdomId'], $rec['ParkId']);
+        if (isset(Ork3::$Lib->dangeraudit)) {
+            Ork3::$Lib->dangeraudit->audit(__CLASS__ . '::' . __FUNCTION__, $request, 'Player', $rec['MundaneId'], ['monarchy_only' => !empty($request['Hidden']) ? 1 : 0]);
+        }
+        return Success('Recommendation visibility updated.');
+    }
+
+    /**
+     * Monarchy Only gate for a write that acts on ONE recommendation by id: true when
+     * the rec exists, is Monarchy Only, and $viewer (the TOKEN's user) may not see it.
+     * Callers check it first and answer with their own "not found" response, so a
+     * hidden rec is indistinguishable from a missing one to anyone outside its
+     * audience — including the recipient. Private, and underscored: never JSON-callable.
+     */
+    private function rec_hidden_from(int $viewer, int $rec_id): bool
+    {
+        $vis = Ork3::$Lib->recommendationvisibility;
+        $rec = $vis->loadRec($rec_id);
+
+        return $rec !== null && !$vis->canSee($viewer, $rec);
+    }
+
+    // Authorization and attribution both come from the TOKEN. RequestedBy is
+    // caller-supplied and this method is reachable through the public JSON service,
+    // so it is ignored here: trusting it let any logged-in user dismiss any
+    // recommendation by claiming to be its author or recipient, and forge deleted_by
+    // and the Granted notification's actor.
+    //
+    // This is a DISMISSAL, always. A caller-sent Granted flag is ignored: "granted"
+    // is recorded only by the private grant path (grant_recommendation), which
+    // requires a live award on the permanent record to back it.
+    public function DeleteAwardRecommendation($request)
+    {
+        if (($mundane_id = (int)Ork3::$Lib->authorization->IsAuthorized($request['Token'])) == 0) {
+            return NoAuthorization();
+        }
+
+        $awardRec = $this->load_rec_for_close($mundane_id, (int)($request['RecommendationsId'] ?? 0));
+        if (is_array($awardRec)) {
+            return $awardRec;
+        }
+
+        // Already closed: leave it as it was closed. Re-stamping would let a stale
+        // Dismiss (a tab opened before the grant) relabel a granted rec as dismissed.
+        if ((int)$awardRec->deleted_by > 0) {
+            return Success('Already closed');
+        }
+
+        $this->soft_dismiss_recommendation($awardRec, $mundane_id, false, $request, __FUNCTION__);
+        return Success('Recommendation Removed!');
+    }
+
+    /**
+     * Load one rec for a token-authorized close (dismiss or cluster grant). Returns the
+     * loaded yapo, or the error response to return. A Monarchy Only rec this viewer may
+     * not see answers exactly like a missing one, before any other check: the
+     * recipient must not be able to close (or probe for) a hidden rec about themselves.
+     * Authority: park CREATE over the recipient's park, or the rec's giver/recipient.
+     */
+    private function load_rec_for_close(int $mundane_id, int $rec_id)
+    {
+        if (!valid_id($rec_id) || $this->rec_hidden_from($mundane_id, $rec_id)) {
+            return InvalidParameter('There was a problem with the request.');
+        }
+
+        $awardRec = new yapo($this->db, DB_PREFIX . 'recommendations');
+        $awardRec->clear();
+        $awardRec->recommendations_id = $rec_id;
+        if (!$awardRec->find()) {
+            return InvalidParameter('There was a problem with the request.');
+        }
+
+        $recipientInfo = $this->player_info($awardRec->mundane_id);
+        $can_close = Ork3::$Lib->authorization->HasAuthority($mundane_id, AUTH_PARK, $recipientInfo['ParkId'], AUTH_CREATE)
+            || $mundane_id === (int)$awardRec->recommended_by_id
+            || $mundane_id === (int)$awardRec->mundane_id;
+        if (!$can_close) {
+            return InvalidParameter('Only the giver, recipient, or Admin may dismiss a recommendation.');
+        }
+        return $awardRec;
+    }
+
+    /**
+     * The close itself, shared by DeleteAwardRecommendation (dismiss) and
+     * grant_recommendation (grant): Granted notification first, then the soft delete,
+     * audit, seconds cascade and cache bust.
+     *
+     * A grant and a dismissal are both soft deletes; `resolution` is what tells them
+     * apart ('granted' / 'dismissed'), so the closed-recs views can label a granted
+     * rec as granted and refuse to Restore it (see RestoreAwardRecommendation).
+     * Only grant_recommendation may pass $granted = true, with the backing award as
+     * $granted_awards_id (stored so the closed-recs views can link the award).
+     */
+    private function soft_dismiss_recommendation($awardRec, int $actor, bool $granted, array $request, string $fn, int $granted_awards_id = 0)
+    {
+        $prior_rec = [
+            'recommendations_id' => (int)$awardRec->recommendations_id,
+            'mundane_id'         => (int)$awardRec->mundane_id,
+            'kingdomaward_id'    => (int)$awardRec->kingdomaward_id,
+            'award_id'           => (int)$awardRec->award_id,
+            'rank'               => (int)$awardRec->rank,
+            'recommended_by_id'  => (int)$awardRec->recommended_by_id,
+            'date_recommended'   => $awardRec->date_recommended,
+            'reason'             => $awardRec->reason,
+        ];
+        $cascade_at = date('Y-m-d H:i:s');
+        // Granted: notify advocates BEFORE the rec/seconds soft-delete.
+        if ($granted) {
+            try {
+                Ork3::$Lib->notification->notifyRecommendationGranted(
+                    (int)$awardRec->recommendations_id,
+                    $actor
+                );
+            } catch (\Throwable $e) { /* best-effort */
+            }
+        }
+        $awardRec->deleted_by = $actor;
+        $awardRec->deleted_at = $cascade_at;
+        $awardRec->resolution = $granted ? self::REC_RESOLUTION_GRANTED : self::REC_RESOLUTION_DISMISSED;
+        $awardRec->granted_awards_id = $granted ? max(0, $granted_awards_id) : 0;
+        $awardRec->save();
+        Ork3::$Lib->dangeraudit->audit(__CLASS__ . "::" . $fn, $request, 'Player', (int)$awardRec->mundane_id, $prior_rec);
+        // Cascade soft-delete to any active seconds on this recommendation.
+        $this->db->Clear();
+        $this->db->query("UPDATE " . DB_PREFIX . "recommendation_seconds SET deleted_at = '" . $cascade_at . "', deleted_by = " . $actor . " WHERE recommendations_id = " . (int)$awardRec->recommendations_id . " AND deleted_at IS NULL");
+        $this->bust_player_award_recs_cache((int)$awardRec->mundane_id);
+    }
+
+    /**
+     * awards_id of a live award on the permanent record that backs granting this rec,
+     * or 0. The one definition of "an award backs this recommendation" (the
+     * resolution backfill migration applies the same rule in SQL):
+     *   - same recipient, not revoked (a revoked award is moved off mundane_id and
+     *     flagged revoked, so both are checked);
+     *   - same kingdomaward, or the same canonical award (a rec for a kingdom's alias
+     *     of an award is backed by the canonical award given under another row),
+     *     except the generic Custom Award / Custom Title ids;
+     *   - ladder: award rank >= rec rank (a rec with rank 0 matches any rank);
+     *   - given or entered on/after the rec: GREATEST(date, DATE(entered_at)) >=
+     *     date_recommended, so a backdated court entry still backs a rec made before
+     *     it was keyed in, but an award held before the rec was written does not.
+     * $only_awards_id restricts the test to that one award (AddAward's own row).
+     */
+    private function backing_award_id($awardRec, int $only_awards_id = 0): int
+    {
+        $mid  = (int)$awardRec->mundane_id;
+        $ka   = (int)$awardRec->kingdomaward_id;
+        $aid  = (int)$awardRec->award_id;
+        $rank = (int)$awardRec->rank;
+        $date = (string)$awardRec->date_recommended;
+        if ($mid <= 0 || $ka <= 0) {
+            return 0;
+        }
+        if (!preg_match('/^\d{4}-\d{2}-\d{2}/', $date)) {
+            $date = '0000-00-00';
+        }
+        $date = substr($date, 0, 10);
+        // Custom Award / Custom Title share one canonical id across unrelated honours.
+        $canonical = $aid > 0 && !in_array($aid, AwardProvenance::GENERIC_AWARD_IDS, true);
+        $sql = 'SELECT a.awards_id FROM ' . DB_PREFIX . 'awards a
+			 WHERE a.mundane_id = ' . $mid . '
+			   AND COALESCE(a.revoked, 0) = 0
+			   AND (a.kingdomaward_id = ' . $ka . ($canonical ? ' OR a.award_id = ' . $aid : '') . ')
+			   ' . ($rank > 0 ? 'AND a.rank >= ' . $rank : '') . '
+			   AND GREATEST(a.date, IF(a.entered_at > \'1000-01-01\', DATE(a.entered_at), a.date)) >= \'' . $date . '\'
+			   ' . ($only_awards_id > 0 ? 'AND a.awards_id = ' . $only_awards_id : '') . '
+			 ORDER BY a.awards_id DESC LIMIT 1';
+        $this->db->Clear();
+        $rs = $this->db->DataSet($sql);
+        if ($rs && $rs->Next()) {
+            return (int)$rs->awards_id;
+        }
+        return 0;
+    }
+
+    /**
+     * THE grant path: the only way a recommendation is recorded as 'granted'. Callers
+     * authorize first (AddAward's own authority, load_rec_for_close, or the court line).
+     * Requires a backing award (backing_award_id); without one the rec is left exactly
+     * as it is and the reason is returned, so nothing is ever labelled granted that
+     * the permanent record does not show.
+     *
+     *   - live rec      -> closed as granted (advocates notified, seconds cascaded);
+     *   - already granted -> nothing to do;
+     *   - closed as dismissed (or unlabelled legacy) -> RELABELLED granted. deleted_by /
+     *     deleted_at are re-stamped to the granter / now so the closed-recs panel's
+     *     "Granted by X on D" is true (keeping the dismisser would credit them with the
+     *     grant). No second notification: the rec's advocates already had their
+     *     closure, and its seconds stay as the dismissal left them.
+     *
+     * Returns ['ok' => bool, 'changed' => bool, 'error' => string].
+     */
+    private function grant_recommendation($awardRec, int $actor, array $auditRequest, string $fn, int $only_awards_id = 0): array
+    {
+        $closed = (int)$awardRec->deleted_by > 0;
+        if ($closed && (string)$awardRec->resolution === self::REC_RESOLUTION_GRANTED) {
+            // A grant recorded before granted_awards_id existed (and missed by the
+            // backfill) picks up its award link the next time it is granted again.
+            if ((int)$awardRec->granted_awards_id <= 0 && ($backing = $this->backing_award_id($awardRec, $only_awards_id)) > 0) {
+                $this->db->Clear();
+                $this->db->Execute('UPDATE ' . DB_PREFIX . 'recommendations SET granted_awards_id = ' . (int)$backing
+                    . ' WHERE recommendations_id = ' . (int)$awardRec->recommendations_id . ' AND granted_awards_id = 0');
+            }
+            return ['ok' => true, 'changed' => false, 'error' => ''];
+        }
+        $backing = $this->backing_award_id($awardRec, $only_awards_id);
+        if ($backing <= 0) {
+            return ['ok' => false, 'changed' => false, 'error' => 'no award on the player\'s record backs it (a different award, a lower rank, or given before the recommendation)'];
+        }
+        $auditRequest['BackingAwardsId'] = $backing;
+        if (!$closed) {
+            $this->soft_dismiss_recommendation($awardRec, $actor, true, $auditRequest, $fn, $backing);
+            return ['ok' => true, 'changed' => true, 'error' => ''];
+        }
+
+        $rec_id = (int)$awardRec->recommendations_id;
+        $prior_rec = [
+            'recommendations_id' => $rec_id,
+            'mundane_id'         => (int)$awardRec->mundane_id,
+            'kingdomaward_id'    => (int)$awardRec->kingdomaward_id,
+            'rank'               => (int)$awardRec->rank,
+            'deleted_at'         => $awardRec->deleted_at,
+            'deleted_by'         => (int)$awardRec->deleted_by,
+            'resolution'         => (string)$awardRec->resolution,
+        ];
+        $this->db->Clear();
+        $this->db->Execute(
+            "UPDATE " . DB_PREFIX . "recommendations
+			    SET resolution = '" . self::REC_RESOLUTION_GRANTED . "', granted_awards_id = " . (int)$backing . ", deleted_by = " . (int)$actor . ", deleted_at = '" . date('Y-m-d H:i:s') . "'
+			  WHERE recommendations_id = " . $rec_id . "
+			    AND deleted_by > 0
+			    AND (resolution IS NULL OR resolution <> '" . self::REC_RESOLUTION_GRANTED . "')"
+        );
+        $auditRequest['Relabel'] = 1;
+        Ork3::$Lib->dangeraudit->audit(__CLASS__ . "::" . $fn, $auditRequest, 'Player', (int)$awardRec->mundane_id, $prior_rec);
+        $this->bust_player_award_recs_cache((int)$awardRec->mundane_id);
+        return ['ok' => true, 'changed' => true, 'error' => ''];
+    }
+
+    /**
+     * Grant the recommendation a court line was drawn from, when that line commits.
+     * In-process only — Court::commitStagedAward calls it after AddAward saved the
+     * line's award; the underscore keeps it off the JSON service (JsonServer refuses
+     * any method name containing "_"). It deliberately skips the Monarchy Only
+     * refusal: the court line itself authorizes acting on ITS OWN rec (a kingdom
+     * officer put it there), and without this a park court that grants a kingdom-level
+     * hide left the rec live, so it could be granted again. Only that one rec id, and
+     * only when it is about the line's recipient. Goes through grant_recommendation, so
+     * it needs a backing award, and relabels a rec dismissed before the court granted
+     * it. Siblings still go through the token-authorized ResolveRecommendationCluster.
+     * $line_awards_id is the award the line just committed: tried first so the rec
+     * links to THAT award, falling back to any backing award on the record.
+     * Returns true when the rec is (now) granted.
+     */
+    public function resolve_court_line_recommendation($rec_id, $line_mundane_id, $actor_uid, $line_awards_id = 0)
+    {
+        $line_awards_id  = (int)$line_awards_id;
+        $rec_id          = (int)$rec_id;
+        $line_mundane_id = (int)$line_mundane_id;
+        $actor_uid       = (int)$actor_uid;
+        if ($rec_id <= 0 || $line_mundane_id <= 0 || $actor_uid <= 0) {
+            return false;
+        }
+        $awardRec = new yapo($this->db, DB_PREFIX . 'recommendations');
+        $awardRec->clear();
+        $awardRec->recommendations_id = $rec_id;
+        if (!$awardRec->find() || (int)$awardRec->mundane_id !== $line_mundane_id) {
+            return false;
+        }
+        $audit = ['RecommendationsId' => $rec_id, 'Source' => 'CourtCommit'];
+        if ($line_awards_id > 0) {
+            $res = $this->grant_recommendation($awardRec, $actor_uid, $audit + ['AwardsId' => $line_awards_id], __FUNCTION__, $line_awards_id);
+            if ($res['ok']) {
+                return true;
+            }
+        }
+        $res = $this->grant_recommendation($awardRec, $actor_uid, $audit, __FUNCTION__);
+        return $res['ok'];
+    }
+
+    /**
+     * Close the rec an award was just given from as GRANTED. Called only by AddAward,
+     * after the ork_awards row is saved, and backed by THAT row: the rec must exist, be
+     * visible to the actor (a hidden Monarchy Only rec answers like a missing one), be
+     * about the award's recipient, and the award just given must back it
+     * (backing_award_id: same award, rank >= the rec's rank, not before the rec).
+     * Otherwise the rec is left open. AddAward's own park authority over the recipient
+     * already covers DeleteAwardRecommendation's dismiss check. An already-granted rec
+     * is left as it is; one closed as dismissed is relabelled granted. Returns '' when
+     * the rec is (or already was) granted, else why not. Private: never JSON-callable.
+     */
+    private function close_recommendation_as_granted(int $rec_id, int $recipient_id, int $actor, int $award_id, int $kingdomaward_id, int $awards_id): string
+    {
+        if ($rec_id <= 0 || $recipient_id <= 0 || $actor <= 0 || $awards_id <= 0 || $this->rec_hidden_from($actor, $rec_id)) {
+            return 'not found';
+        }
+        $awardRec = new yapo($this->db, DB_PREFIX . 'recommendations');
+        $awardRec->clear();
+        $awardRec->recommendations_id = $rec_id;
+        if (!$awardRec->find()) {
+            return 'not found';
+        }
+        if ((int)$awardRec->mundane_id !== $recipient_id) {
+            return 'not about this player';
+        }
+        if ((int)$awardRec->kingdomaward_id !== $kingdomaward_id
+            && !($award_id > 0 && (int)$awardRec->award_id === $award_id)) {
+            return 'it is for a different award';
+        }
+        $res = $this->grant_recommendation($awardRec, $actor, [
+            'RecommendationsId' => $rec_id, 'Source' => 'AddAward', 'AwardsId' => $awards_id,
+        ], __FUNCTION__, $awards_id);
+        return $res['ok'] ? '' : $res['error'];
+    }
+
+    /**
+     * The one definition of "this recommendation is still live", as a SQL fragment.
+     *
+     * A soft delete stamps deleted_by (the dismissing token's user); historic rows
+     * (written back when deleted_by came from a caller-supplied RequestedBy that could
+     * be omitted) carry deleted_by = 0, which is NOT a deletion. Reading deleted_at
+     * instead — as the cluster resolver used to — makes those rows invisible to the resolver while the Manager still lists them
+     * as pending, so a granted award can be granted again.
+     *
+     * NOT yet the single source of truth: class.Report.php (PlayerAwardRecommendations,
+     * PlayerAwardRecommendationsPage and the two count queries) still inlines the
+     * identical string, and class.Notification.php still filters on deleted_at. Route
+     * new liveness tests through here, and fold those call sites in when they are next
+     * touched.
+     */
+    public static function LiveRecommendationClause($alias = 'recs')
+    {
+        return "({$alias}.deleted_by IS NULL OR {$alias}.deleted_by = 0)";
+    }
+
+    // Resolve a (recipient, kingdomaward, rank) cluster as "granted" after the award
+    // was given (Recs Manager group-grant, CourtAjax finalize). Each member is
+    // authorized from the Token alone (load_rec_for_close: Monarchy Only members the
+    // viewer may not see are skipped, so a park court cannot close a kingdom-level
+    // hide; RequestedBy is never forwarded) and then granted through
+    // grant_recommendation, which needs a backing award on the record.
+    //
+    // Members: every live rec in the cluster, plus closed ones not labelled granted
+    // (dismissed before the award was given): those are relabelled when backed, never
+    // re-notified. A LIVE member with no backing award (say the officer granted a lower
+    // rank than the rec asked for) is left open and the call answers with an error and
+    // the counts, so the UI does not report a clean grant. No-ops on an empty cluster.
+    public function ResolveRecommendationCluster($request)
+    {
+        if (($actor = (int)Ork3::$Lib->authorization->IsAuthorized($request['Token'] ?? '')) == 0) {
+            return NoAuthorization();
+        }
+        $mundane_id = (int)($request['MundaneId'] ?? 0);
+        $ka_id      = (int)($request['KingdomAwardId'] ?? 0);
+        $rank       = (int)($request['Rank'] ?? 0);
+        if (!valid_id($mundane_id) || !valid_id($ka_id)) {
+            return ['Status' => 0, 'Resolved' => 0, 'Unbacked' => 0];
+        }
+        $this->db->Clear();
+        $rs = $this->db->DataSet(
+            'SELECT recommendations_id FROM ' . DB_PREFIX . 'recommendations recs
+			  WHERE mundane_id = ' . $mundane_id . '
+			    AND kingdomaward_id = ' . $ka_id . '
+			    AND COALESCE(recs.rank, 0) = ' . $rank . '
+			    AND (' . self::LiveRecommendationClause('recs') . "
+			         OR recs.resolution IS NULL OR recs.resolution <> '" . self::REC_RESOLUTION_GRANTED . "')"
+        );
+        $ids = [];
+        if ($rs) {
+            while ($rs->Next()) {
+                $ids[] = (int)$rs->recommendations_id;
+            }
+        }
+
+        $resolved = 0;
+        $unbacked = 0;
+        $lastError = '';
+        foreach ($ids as $rid) {
+            $awardRec = $this->load_rec_for_close($actor, $rid);
+            if (is_array($awardRec)) {
+                continue;
+            }
+            $wasLive = (int)$awardRec->deleted_by <= 0;
+            $res = $this->grant_recommendation($awardRec, $actor, [
+                'RecommendationsId' => $rid, 'Source' => 'ResolveRecommendationCluster',
+            ], __FUNCTION__);
+            if ($res['ok'] && $res['changed']) {
+                $resolved++;
+            } elseif (!$res['ok'] && $wasLive) {
+                $unbacked++;
+                $lastError = $res['error'];
+            }
+        }
+        if ($unbacked > 0) {
+            $err = InvalidParameter('The recommendation was left open: ' . $lastError . '.');
+            $err['Resolved'] = $resolved;
+            $err['Unbacked'] = $unbacked;
+            return $err;
+        }
+        return ['Status' => 0, 'Resolved' => $resolved, 'Unbacked' => 0];
     }
 
     public function RestoreAwardRecommendation($request)
@@ -4001,7 +5482,8 @@ class Player extends Ork3
             return NoAuthorization();
         }
 
-        if (!valid_id($request['RecommendationsId'])) {
+        if (!valid_id($request['RecommendationsId'] ?? 0)
+            || $this->rec_hidden_from((int)$mundane_id, (int)$request['RecommendationsId'])) {
             return InvalidParameter('There was a problem with the request.');
         }
 
@@ -4024,6 +5506,14 @@ class Player extends Ork3
             return Success('Already Active');
         }
 
+        // A granted rec is closed because the award was given. Reopening it would put
+        // a live Grant button back on an honor the player already holds (a double
+        // grant). A grant given in error is undone on the award itself (revoke or
+        // delete), not here.
+        if ((string)$awardRec->resolution === self::REC_RESOLUTION_GRANTED) {
+            return InvalidParameter('This recommendation was granted, so it cannot be restored. To undo the grant, revoke or delete the award on the player\'s profile.');
+        }
+
         $prior_rec = [
             'recommendations_id' => (int)$awardRec->recommendations_id,
             'mundane_id'         => (int)$awardRec->mundane_id,
@@ -4035,6 +5525,7 @@ class Player extends Ork3
             'reason'             => $awardRec->reason,
             'deleted_at'         => $awardRec->deleted_at,
             'deleted_by'         => (int)$awardRec->deleted_by,
+            'resolution'         => (string)$awardRec->resolution,
         ];
         $priorDeletedAt = $awardRec->deleted_at;
         $priorDeletedBy = (int)$awardRec->deleted_by;
@@ -4042,7 +5533,7 @@ class Player extends Ork3
         // Yapo's null-binding doesn't reliably emit SQL NULL on TIMESTAMP columns; use a raw UPDATE.
         $this->db->Clear();
         $this->db->Execute(
-            "UPDATE " . DB_PREFIX . "recommendations SET deleted_at = NULL, deleted_by = NULL WHERE recommendations_id = " . (int)$awardRec->recommendations_id
+            "UPDATE " . DB_PREFIX . "recommendations SET deleted_at = NULL, deleted_by = NULL, resolution = NULL, granted_awards_id = 0 WHERE recommendations_id = " . (int)$awardRec->recommendations_id
         );
 
         Ork3::$Lib->dangeraudit->audit(__CLASS__ . "::" . __FUNCTION__, $request, 'Player', (int)$awardRec->mundane_id, $prior_rec);
@@ -4080,6 +5571,10 @@ class Player extends Ork3
 
         if (!valid_id($request['RecommendationsId'])) {
             return InvalidParameter('Invalid recommendation.');
+        }
+
+        if ($this->rec_hidden_from((int)$mundane_id, (int)$request['RecommendationsId'])) {
+            return InvalidParameter('Recommendation not found.');
         }
 
         $awardRec = new yapo($this->db, DB_PREFIX . 'recommendations');
@@ -4196,7 +5691,10 @@ class Player extends Ork3
         $second = new yapo($this->db, DB_PREFIX . 'recommendation_seconds');
         $second->clear();
         $second->recommendation_seconds_id = $request['RecommendationSecondsId'];
-        if (!$second->find() || $second->deleted_at) {
+        // A second on a Monarchy Only rec the viewer may not see reads as missing, even
+        // to its own supporter (the rec may have been hidden after they seconded it).
+        if (!$second->find() || $second->deleted_at
+            || $this->rec_hidden_from((int)$mundane_id, (int)$second->recommendations_id)) {
             return InvalidParameter('Second not found.');
         }
         if ((int)$second->supporter_mundane_id !== (int)$mundane_id) {
@@ -4234,7 +5732,8 @@ class Player extends Ork3
         $second = new yapo($this->db, DB_PREFIX . 'recommendation_seconds');
         $second->clear();
         $second->recommendation_seconds_id = $request['RecommendationSecondsId'];
-        if (!$second->find() || $second->deleted_at) {
+        if (!$second->find() || $second->deleted_at
+            || $this->rec_hidden_from((int)$mundane_id, (int)$second->recommendations_id)) {
             return InvalidParameter('Second not found.');
         }
 
@@ -4290,6 +5789,9 @@ class Player extends Ork3
         if (!valid_id($request['RecommendationsId'])) {
             return InvalidParameter('Invalid recommendation.');
         }
+        if ($this->rec_hidden_from((int)$mundane_id, (int)$request['RecommendationsId'])) {
+            return InvalidParameter('Recommendation not found.');
+        }
 
         $awardRec = new yapo($this->db, DB_PREFIX . 'recommendations');
         $awardRec->clear();
@@ -4308,11 +5810,89 @@ class Player extends Ork3
     }
 
     /**
+     * Live (non-deleted) recommendations by OTHER people for the same player/award/rank,
+     * used to warn a submitter that someone already recommended this. Anonymous ("mask
+     * giver") recommendations are reported without the recommender's name. Capped at 5.
+     */
+    public function GetPeerAwardRecommendations($mundane_id, $kingdomaward_id, $rank, $exclude_mundane_id, $token = '')
+    {
+        $mundane_id         = (int)$mundane_id;
+        $kingdomaward_id    = (int)$kingdomaward_id;
+        $rank               = (int)$rank;
+        $exclude_mundane_id = (int)$exclude_mundane_id;
+
+        // COALESCE, not a bare compare: a non-ladder recommendation may store NULL rank,
+        // and `r.rank = 0` silently drops those rows.
+        $rank_clause = ' AND COALESCE(r.rank, 0) = ' . ($rank > 0 ? $rank : 0);
+
+        $vis    = Ork3::$Lib->recommendationvisibility;
+        $viewer = $vis->viewerFromToken($token);
+        $this->db->Clear();
+        $kr = $this->db->DataSet('SELECT kingdom_id FROM ' . DB_PREFIX . 'mundane WHERE mundane_id = ' . $mundane_id . ' LIMIT 1');
+        $recipKingdom = ($kr && $kr->Next()) ? (int)$kr->kingdom_id : 0;
+
+        $this->db->Clear();
+        $rs = $this->db->DataSet(
+            'SELECT r.date_recommended, r.mask_giver, rbi.persona AS recommender_persona
+			 FROM ' . DB_PREFIX . 'recommendations r
+			 LEFT JOIN ' . DB_PREFIX . 'mundane rbi ON rbi.mundane_id = r.recommended_by_id
+			 LEFT JOIN ' . DB_PREFIX . 'mundane m ON m.mundane_id = r.mundane_id
+			 WHERE r.mundane_id = ' . $mundane_id .
+             ' AND r.kingdomaward_id = ' . $kingdomaward_id .
+             $rank_clause .
+             ' AND ' . self::LiveRecommendationClause('r') . '
+			 AND r.recommended_by_id != ' . $exclude_mundane_id .
+            ' AND ' . $vis->sqlPredicate($viewer, 'r', 'm', [$recipKingdom]) .
+            ' LIMIT 5'
+        );
+
+        $existing = array();
+        if ($rs && $rs->Size() > 0) {
+            while ($rs->Next()) {
+                $isAnon = (int)$rs->mask_giver === 1;
+                $existing[] = array(
+                    'DateRecommended'   => $rs->date_recommended,
+                    'IsAnonymous'       => $isAnon,
+                    'RecommendedByName' => $isAnon ? null : $rs->recommender_persona,
+                );
+            }
+        }
+        return $existing;
+    }
+
+    /**
+     * JSON-exposed. Drops the seconds of Monarchy Only recommendations: the caller
+     * here is unauthenticated and chooses the ids. In-process readers that have
+     * already applied RecommendationVisibility call seconds_for_recommendations().
+     */
+    public function GetSecondsForRecommendations($recommendation_ids, $viewer_id)
+    {
+        $ids = array_filter(array_map('intval', (array)$recommendation_ids));
+        if (!$ids) {
+            return [];
+        }
+        $this->db->Clear();
+        $rs = $this->db->DataSet('SELECT recommendations_id FROM ' . DB_PREFIX . 'recommendations WHERE monarchy_only = 0 AND recommendations_id IN (' . implode(',', $ids) . ')');
+        $public = [];
+        if ($rs) {
+            while ($rs->Next()) {
+                $public[] = (int)$rs->recommendations_id;
+            }
+        }
+        return $public ? $this->seconds_for_recommendations($public, $viewer_id) : [];
+    }
+
+    /**
      * For a list of recommendation IDs, return active seconds grouped by recommendations_id.
      * Each entry includes the supporter's mundane_id, persona, notes, created_at, and updated_at.
      * The viewer_id is used to compute the IsMine flag and (caller) for masking decisions.
+     * Unfiltered: only in-process readers that apply RecommendationVisibility
+     * themselves may call it. The underscore is the guard — JsonServer refuses any
+     * method name containing `_`. A lowercase first letter is NOT a guard: PHP method
+     * names are case-insensitive, so `Player/SecondsForRecommendations` would pass
+     * the validator and dispatch here.
      */
-    public function GetSecondsForRecommendations($recommendation_ids, $viewer_id)
+    public function seconds_for_recommendations($recommendation_ids, $viewer_id)
     {
         if (!is_array($recommendation_ids) || count($recommendation_ids) === 0) {
             return array();
@@ -4661,6 +6241,35 @@ class Player extends Ork3
         }
 
         return ['BasicFonts' => 0, 'DyslexiaFonts' => 0];
+    }
+
+    /**
+     * Where the player stands on dues, for the expiry notice (class.DuesNotice.php):
+     * the furthest non-revoked dues-until date and whether any non-revoked lifetime
+     * row exists. One indexed query; runs on every page for the logged-in viewer,
+     * so it deliberately does not go through GetDues (two passes plus name lookups).
+     *
+     * @return array{DuesUntil: string, DuesForLife: int}  DuesUntil '' when no dues on file
+     */
+    public function GetDuesStanding(int $mundaneId): array
+    {
+        $none = ['DuesUntil' => '', 'DuesForLife' => 0];
+        if (!valid_id($mundaneId)) {
+            return $none;
+        }
+        $this->db->Clear();
+        $rs = $this->db->DataSet(
+            'SELECT MAX(dues_until) AS dues_until, MAX(dues_for_life) AS dues_for_life FROM ' . DB_PREFIX . 'dues'
+            . ' WHERE mundane_id = ' . (int) $mundaneId . ' AND revoked = 0'
+        );
+        if ($rs && $rs->Next()) {
+            return [
+                'DuesUntil'   => (string) ($rs->dues_until ?? ''),
+                'DuesForLife' => (int) $rs->dues_for_life,
+            ];
+        }
+
+        return $none;
     }
 
     /**

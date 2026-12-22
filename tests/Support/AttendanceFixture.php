@@ -30,6 +30,9 @@ final class AttendanceFixture
     /** @var list<int> */
     private array $dangerAuditIds = [];
 
+    /** @var list<int> */
+    private array $parkDayIds = [];
+
     public function __construct(
         private readonly PDO $pdo,
     ) {
@@ -134,6 +137,14 @@ final class AttendanceFixture
         return (int) $stmt->fetchColumn();
     }
 
+    public function fetchOnline(int $attendanceId): int
+    {
+        $stmt = $this->pdo->prepare('SELECT online FROM ' . DB_PREFIX . 'attendance WHERE attendance_id = ?');
+        $stmt->execute([$attendanceId]);
+
+        return (int) $stmt->fetchColumn();
+    }
+
     public function fetchPersona(int $mundaneId): string
     {
         $stmt = $this->pdo->prepare('SELECT persona FROM ' . DB_PREFIX . 'mundane WHERE mundane_id = ?');
@@ -234,19 +245,80 @@ final class AttendanceFixture
     }
 
     /**
+     * A published event whose calendar detail carries the given start/end,
+     * including the zero datetime an event saved without a date gets.
+     *
+     * @return array{event_id: int, detail_id: int, name: string, park_id: int, kingdom_id: int}
+     */
+    public function createPublishedEventAt(int $parkId, string $start, string $end, string $suffix = 'ev-at'): array
+    {
+        $kingdomId = $this->kingdomIdForPark($parkId);
+        $owner = $this->createPlayer($parkId, $suffix . '-owner');
+        $name = self::MARKER . ' Event ' . $suffix;
+        $stmt = $this->pdo->prepare(
+            'INSERT INTO ' . DB_PREFIX . 'event
+             (kingdom_id, park_id, mundane_id, unit_id, name, status)
+             VALUES (?, ?, ?, 0, ?, ?)'
+        );
+        $stmt->execute([$kingdomId, $parkId, $owner['mundane_id'], $name, 'published']);
+        $eventId = (int) $this->pdo->lastInsertId();
+        $this->eventIds[] = $eventId;
+
+        $detailId = $this->insertDetail($eventId, $start, $end);
+
+        return [
+            'event_id' => $eventId,
+            'detail_id' => $detailId,
+            'name' => $name,
+            'park_id' => $parkId,
+            'kingdom_id' => $kingdomId,
+        ];
+    }
+
+    /**
+     * @return array{mundane_id: int, token: string, park_id: int, kingdom_id: int}
+     */
+    public function createEventOfficer(int $parkId, int $eventId, string $suffix = 'ev-officer'): array
+    {
+        $kingdomId = $this->kingdomIdForPark($parkId);
+        $token = md5(self::MARKER . $suffix . bin2hex(random_bytes(8)));
+        $mundaneId = $this->insertMundane($suffix, $parkId, $kingdomId, $token);
+        $this->insertAuthorization($mundaneId, AUTH_EVENT, $eventId, AUTH_EDIT);
+
+        return [
+            'mundane_id' => $mundaneId,
+            'token' => $token,
+            'park_id' => $parkId,
+            'kingdom_id' => $kingdomId,
+        ];
+    }
+
+    /** @return array{date: string, date_year: int}|null */
+    public function fetchDate(int $attendanceId): ?array
+    {
+        $stmt = $this->pdo->prepare(
+            'SELECT date, date_year FROM ' . DB_PREFIX . 'attendance WHERE attendance_id = ?'
+        );
+        $stmt->execute([$attendanceId]);
+        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+
+        return $row ? ['date' => (string) $row['date'], 'date_year' => (int) $row['date_year']] : null;
+    }
+
+    /**
      * @return array{token: string, link_id: int}
      */
-    public function insertParkLink(int $parkId, int $kingdomId, int $byWhomId, ?string $expiresAt = null): array
+    public function insertParkLink(int $parkId, int $kingdomId, int $byWhomId, ?string $expiresAt = null, int $online = 0): array
     {
         $token = bin2hex(random_bytes(24));
         $expiresAt ??= gmdate('Y-m-d H:i:s', time() + 7200);
 
         $stmt = $this->pdo->prepare(
             'INSERT INTO ' . DB_PREFIX . 'attendance_link
-             (token, park_id, kingdom_id, event_id, event_calendardetail_id, by_whom_id, credits, expires_at, created_at)
-             VALUES (?, ?, ?, NULL, NULL, ?, 1, ?, UTC_TIMESTAMP())'
+             (token, park_id, kingdom_id, event_id, event_calendardetail_id, by_whom_id, credits, expires_at, created_at, online)
+             VALUES (?, ?, ?, NULL, NULL, ?, 1, ?, UTC_TIMESTAMP(), ?)'
         );
-        $stmt->execute([$token, $parkId, $kingdomId, $byWhomId, $expiresAt]);
+        $stmt->execute([$token, $parkId, $kingdomId, $byWhomId, $expiresAt, $online]);
         $linkId = (int) $this->pdo->lastInsertId();
         $this->linkIds[] = $linkId;
 
@@ -277,6 +349,45 @@ final class AttendanceFixture
         $this->linkIds[] = $linkId;
 
         return ['token' => $token, 'link_id' => $linkId];
+    }
+
+    /** A park (preferring one with no park days) so day-type tests start from a clean slate. */
+    public function parkIdWithoutParkDays(): int
+    {
+        $id = $this->pdo->query(
+            'SELECT p.park_id FROM ' . DB_PREFIX . 'park p LEFT JOIN ' . DB_PREFIX . 'parkday d ON d.park_id = p.park_id '
+            . 'WHERE d.parkday_id IS NULL ORDER BY p.park_id LIMIT 1'
+        )->fetchColumn();
+
+        return $id === false ? 0 : (int) $id;
+    }
+
+    /** Insert a park day row (cleaned up by cleanup()). */
+    public function insertParkDay(int $parkId, array $f): int
+    {
+        $row = $f + [
+            'recurrence' => 'weekly', 'week_of_month' => 0, 'week_day' => 'Tuesday', 'month_day' => 0,
+            'time' => '19:00:00', 'purpose' => 'park', 'description' => 'oa-test', 'online' => 0,
+            'start_date' => '1000-01-01', 'week_interval' => 0,
+        ];
+        $stmt = $this->pdo->prepare(
+            'INSERT INTO ' . DB_PREFIX . 'parkday (park_id, recurrence, week_of_month, week_day, month_day, `time`, '
+            . 'purpose, description, online, start_date, week_interval, address, google_geocode) '
+            . "VALUES (?,?,?,?,?,?,?,?,?,?,?,'','')"
+        );
+        $stmt->execute([
+            $parkId, $row['recurrence'], $row['week_of_month'], $row['week_day'], $row['month_day'], $row['time'],
+            $row['purpose'], $row['description'], $row['online'], $row['start_date'], $row['week_interval'],
+        ]);
+        $id = (int) $this->pdo->lastInsertId();
+        $this->parkDayIds[] = $id;
+
+        return $id;
+    }
+
+    public function trackLink(int $linkId): void
+    {
+        $this->linkIds[] = $linkId;
     }
 
     public function expireLink(int $linkId): void
@@ -321,6 +432,10 @@ final class AttendanceFixture
 
     public function cleanup(): void
     {
+        foreach ($this->parkDayIds as $id) {
+            $this->pdo->exec('DELETE FROM ' . DB_PREFIX . 'parkday WHERE parkday_id = ' . (int) $id);
+        }
+
         foreach ($this->dangerAuditIds as $id) {
             $this->pdo->exec('DELETE FROM ' . DB_PREFIX . 'danger_audit WHERE danger_audit_id = ' . (int) $id);
         }
@@ -358,6 +473,7 @@ final class AttendanceFixture
             $this->pdo->exec('DELETE FROM ' . DB_PREFIX . 'class_reconciliation WHERE mundane_id = ' . (int) $id);
             $this->pdo->exec('DELETE FROM ' . DB_PREFIX . 'authorization WHERE mundane_id = ' . (int) $id);
             $this->pdo->exec('DELETE FROM ' . DB_PREFIX . 'attendance WHERE mundane_id = ' . (int) $id);
+            $this->pdo->exec('DELETE FROM ' . DB_PREFIX . 'session WHERE mundane_id = ' . (int) $id);
             $this->pdo->exec('DELETE FROM ' . DB_PREFIX . 'mundane WHERE mundane_id = ' . (int) $id);
         }
     }
@@ -454,7 +570,23 @@ final class AttendanceFixture
 
         $id = (int) $this->pdo->lastInsertId();
         $this->mundaneIds[] = $id;
+        $this->seedSession($id, $token);
 
         return $id;
+    }
+
+    /**
+     * Multi-device sessions (ork_session) are the authoritative token store;
+     * seed a session row for fixture tokens (mirrors the migration backfill).
+     */
+    private function seedSession(int $mundaneId, string $token): void
+    {
+        if ($token === '') {
+            return;
+        }
+        $this->pdo->prepare(
+            'INSERT IGNORE INTO ' . DB_PREFIX . 'session (mundane_id, token, created, last_seen, expires)
+             VALUES (?, ?, NOW(), NOW(), DATE_ADD(NOW(), INTERVAL 72 HOUR))'
+        )->execute([$mundaneId, $token]);
     }
 }

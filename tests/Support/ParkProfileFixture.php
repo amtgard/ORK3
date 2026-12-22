@@ -73,15 +73,15 @@ final class ParkProfileFixture
     /**
      * @return array{event_id: int, detail_id: int, park_id: int, kingdom_id: int, mundane_id: int}
      */
-    public function createPublishedEvent(int $parkId, string $suffix = 'pub', string $status = 'published'): array
+    public function createPublishedEvent(int $parkId, string $suffix = 'pub', string $status = 'published', string $startsIn = '+14 days'): array
     {
         $kingdomId = $this->kingdomIdForPark($parkId);
         $owner = $this->createPlayer($parkId, $suffix . '-owner');
         $eventId = $this->insertEvent($kingdomId, $parkId, $owner['mundane_id'], $suffix, $status);
         $detailId = $this->insertDetail(
             $eventId,
-            date('Y-m-d H:i:s', strtotime('+14 days')),
-            date('Y-m-d H:i:s', strtotime('+14 days +6 hours')),
+            date('Y-m-d H:i:s', strtotime($startsIn)),
+            date('Y-m-d H:i:s', strtotime($startsIn . ' +6 hours')),
         );
 
         return [
@@ -133,6 +133,7 @@ final class ParkProfileFixture
 
         foreach ($this->mundaneIds as $id) {
             $this->pdo->exec('DELETE FROM ' . DB_PREFIX . 'authorization WHERE mundane_id = ' . (int) $id);
+            $this->pdo->exec('DELETE FROM ' . DB_PREFIX . 'session WHERE mundane_id = ' . (int) $id);
             $this->pdo->exec('DELETE FROM ' . DB_PREFIX . 'mundane WHERE mundane_id = ' . (int) $id);
         }
     }
@@ -215,7 +216,23 @@ final class ParkProfileFixture
 
         $id = (int) $this->pdo->lastInsertId();
         $this->mundaneIds[] = $id;
+        $this->seedSession($id, $token);
 
         return $id;
+    }
+
+    /**
+     * Multi-device sessions (ork_session) are the authoritative token store;
+     * seed a session row for fixture tokens (mirrors the migration backfill).
+     */
+    private function seedSession(int $mundaneId, string $token): void
+    {
+        if ($token === '') {
+            return;
+        }
+        $this->pdo->prepare(
+            'INSERT IGNORE INTO ' . DB_PREFIX . 'session (mundane_id, token, created, last_seen, expires)
+             VALUES (?, ?, NOW(), NOW(), DATE_ADD(NOW(), INTERVAL 72 HOUR))'
+        )->execute([$mundaneId, $token]);
     }
 }

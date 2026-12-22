@@ -10,4 +10,4 @@
 -- UPDATE (taking park_member_since, active, etc. with it). Run this first.
 
 ALTER TABLE `ork_mundane`
-    ADD COLUMN `player_since_override` DATE NULL DEFAULT NULL AFTER `park_member_since`;
+    ADD COLUMN IF NOT EXISTS `player_since_override` DATE NULL DEFAULT NULL AFTER `park_member_since`;

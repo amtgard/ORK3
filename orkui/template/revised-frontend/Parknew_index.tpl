@@ -25,6 +25,10 @@
 	// already rejects update/config for inactive parks; this prevents the
 	// dead-end UX of opening the modal only to receive a server rejection).
 	$pkCanManageBanner = !empty($CanManagePark) && !$parkIsInactive;
+	// Avg / Week + Avg / Month attendance-type filter (In-Person / Online / All): park officers,
+	// officers of its kingdom, and ORK admins (park EDIT cascades). Informational only, default
+	// All; never the kingdom's Count Online Attendance setting.
+	$pkAvgFilter = !empty($CanManagePark);
 
 	$officerList    = $park_officers['Officers']          ?? [];
 	$parkDayList    = $park_days['ParkDays']              ?? [];
@@ -252,6 +256,8 @@
 ?>
 
 <link rel="stylesheet" href="<?= HTTP_TEMPLATE ?>revised-frontend/style/revised.css?v=<?= filemtime(DIR_TEMPLATE . 'revised-frontend/style/revised.css') ?>">
+<link rel="stylesheet" href="<?= HTTP_TEMPLATE ?>revised-frontend/style/rank-pill.css?v=<?= filemtime(DIR_TEMPLATE . 'revised-frontend/style/rank-pill.css') ?>">
+<link rel="stylesheet" href="<?= HTTP_TEMPLATE ?>revised-frontend/style/rank-filter.css?v=<?= filemtime(DIR_TEMPLATE . 'revised-frontend/style/rank-filter.css') ?>">
 <link rel="stylesheet" href="https://cdn.datatables.net/1.13.8/css/jquery.dataTables.min.css">
 <link rel="stylesheet" href="<?= HTTP_TEMPLATE ?>revised-frontend/style/ork-datatables.css?v=<?= filemtime(__DIR__ . '/style/ork-datatables.css') ?>">
 
@@ -351,6 +357,11 @@
 						<i class="fas fa-clipboard-list"></i> Enter Attendance
 					</button>
 				<?php endif; ?>
+				<?php if (!empty($CanBonusCredits)): ?>
+					<button class="pk-btn pk-btn-outline" onclick="bcOpen()">
+						<i class="fas fa-star"></i> Bonus Credits
+					</button>
+				<?php endif; ?>
 				<?php if (!empty($CanAdminPark)): ?>
 					<button class="pk-btn pk-btn-outline" onclick="pkOpenAwardModal()">
 						<i class="fas fa-medal"></i> Enter Awards
@@ -378,9 +389,15 @@
 	?>
 	<div class="pk-stat-card<?= count($parkDayList) > 0 ? ' pk-stat-card-link' : '' ?>"<?php if (count($parkDayList) > 0): ?> onclick="pkActivateTab('about')"<?php endif; ?>>
 		<div class="pk-stat-icon"><i class="fas fa-calendar-check"></i></div>
+		<?php $_pdIsToday = ($nextParkDayDate === $parkLocalToday); ?>
 		<?php if ($nextParkDayDate): ?>
-			<div class="pk-stat-value" style="font-size:1.1rem"><?= date('M j', strtotime($nextParkDayDate)) ?></div>
-			<div class="pk-stat-sub"><?= date('l', strtotime($nextParkDayDate)) ?></div>
+			<div class="pk-stat-value" style="font-size:1.1rem"><?= $_pdIsToday ? 'Today' : date('M j', strtotime($nextParkDayDate)) ?></div>
+			<div class="pk-stat-sub"><?= $_pdIsToday ? date('l, M j', strtotime($nextParkDayDate)) : date('l', strtotime($nextParkDayDate)) ?></div>
+			<?php if ($_pdIsToday && !empty($TodayAtField)): ?>
+				<div class="pk-stat-sub pk-field-count" data-tip="Distinct players credited with in-person attendance today (online sign-ins are not counted). Parks using QR sign-in links update live; reeve-entered attendance appears when it's typed in.">
+					<i class="fas fa-users"></i> <?= (int)$TodayAtField ?> on the field today (in person)
+				</div>
+			<?php endif; ?>
 			<?php if ($nextPdForecast && $nextPdForecast['hi_f'] !== null):
 				// WMO code → emoji (daytime; forecast doesn't distinguish day/night)
 				$fcCode = (int)$nextPdForecast['code'];
@@ -413,22 +430,26 @@
 		<?php else: ?>
 			<div class="pk-stat-value">&mdash;</div>
 		<?php endif; ?>
-		<div class="pk-stat-label">Next Park Day</div>
+		<div class="pk-stat-label"><?= $_pdIsToday ? 'Park Day Today' : 'Next Park Day' ?></div>
 	</div>
 	<div class="pk-stat-card pk-stat-card-link" onclick="pkActivateTab('players')">
 		<div class="pk-stat-icon"><i class="fas fa-users"></i></div>
 		<div class="pk-stat-value"><?= $activePlayersYear ?></div>
-		<div class="pk-stat-label">Active Players</div>
+		<div class="pk-stat-label">Players, Last 6 Months <span class="pk-stat-tip" data-tip="Everyone who signed in at this park in the past 6 months. This is not the same as the Active Players report, which only counts players who meet the kingdom's attendance requirements, so that report's total is usually lower."><i class="fas fa-info-circle"></i></span></div>
 	</div>
-	<div class="pk-stat-card">
+	<div class="pk-stat-card<?= $pkAvgFilter ? ' orn-avgf-host' : '' ?>">
+		<?php if ($pkAvgFilter): ?><span class="orn-avgf-corner"><button type="button" class="orn-avgf-btn" aria-label="Filter averages by attendance type" data-tip="In-Person / Online / All"><i class="fas fa-filter"></i></button></span><?php endif; ?>
 		<div class="pk-stat-icon"><i class="fas fa-chart-bar"></i></div>
-		<div class="pk-stat-value"><?= $WeeklyAvg > 0 ? number_format($WeeklyAvg, 1) : '&mdash;' ?></div>
+		<div class="pk-stat-value" id="pk-stat-avgwk"><?= $WeeklyAvg > 0 ? number_format($WeeklyAvg, 1) : '&mdash;' ?></div>
 		<div class="pk-stat-label">Avg / Week <span class="pk-stat-tip"><i class="fas fa-info-circle"></i><span class="pk-stat-tip-text">Distinct players per week, averaged over the past 6 months. Each player counts once per week. This matches the Top Parks ranking formula.</span></span></div>
+		<?php if ($pkAvgFilter): ?><div class="orn-avgf-status" hidden></div><?php endif; ?>
 	</div>
-	<div class="pk-stat-card">
+	<div class="pk-stat-card<?= $pkAvgFilter ? ' orn-avgf-host' : '' ?>">
+		<?php if ($pkAvgFilter): ?><span class="orn-avgf-corner"><button type="button" class="orn-avgf-btn" aria-label="Filter averages by attendance type" data-tip="In-Person / Online / All"><i class="fas fa-filter"></i></button></span><?php endif; ?>
 		<div class="pk-stat-icon"><i class="fas fa-chart-line"></i></div>
-		<div class="pk-stat-value"><?= $MonthlyAvg > 0 ? number_format($MonthlyAvg, 1) : '&mdash;' ?></div>
+		<div class="pk-stat-value" id="pk-stat-avgmo"><?= $MonthlyAvg > 0 ? number_format($MonthlyAvg, 1) : '&mdash;' ?></div>
 		<div class="pk-stat-label">Avg / Month <span class="pk-stat-tip"><i class="fas fa-info-circle"></i><span class="pk-stat-tip-text">Distinct players per month, averaged over the past 12 months. Higher than Avg/Week because a monthly window captures players who don&rsquo;t attend every week.</span></span></div>
+		<?php if ($pkAvgFilter): ?><div class="orn-avgf-status" hidden></div><?php endif; ?>
 	</div>
 	<div class="pk-stat-card pk-stat-card-link" onclick="pkActivateTab('events')">
 		<div class="pk-stat-icon"><i class="fas fa-flag"></i></div>
@@ -527,6 +548,10 @@
 		<!-- Map Widget -->
 		<?php if (!is_null($parkLat)): ?>
 		<div class="pk-card" style="padding:0;overflow:hidden;border-radius:10px;">
+			<?php // Embed iframe, not a JS-API map: embeds are free, JS-API map loads
+			      // bill against the Dynamic Maps SKU once past 10,000 a month, and park
+			      // pages alone blew through that in late October 2026. Two-finger
+			      // panning on touch is the price until the nonprofit Maps credit is in place. ?>
 			<iframe
 				src="https://maps.google.com/maps?q=<?= $parkLat ?>,<?= $parkLng ?>&output=embed&z=11"
 				width="100%"
@@ -578,6 +603,17 @@
 			</ul>
 		</div>
 
+		<?php
+		// Available Surveys: this park's, its kingdom's and Amtgard-wide ones
+		// the viewer is eligible for (SurveyAvailable is empty when logged out).
+		$_svcRows = array_values(array_filter($SurveyAvailable ?? [], function ($s) use ($park_id, $kingdom_id) {
+			$t  = (string) ($s['scope_type'] ?? '');
+			$id = (int) ($s['scope_id'] ?? 0);
+			return $t === 'ork' || ($t === 'kingdom' && $id === (int) $kingdom_id) || ($t === 'park' && $id === (int) $park_id);
+		}));
+		if ($_svcRows) { $_svcWrap = 'pk-card'; $_svcHead = 'pk'; include __DIR__ . '/_survey_available_card.tpl'; }
+		?>
+
 	</aside>
 
 	<!-- ---- Tabbed Main ---- -->
@@ -614,7 +650,7 @@
 					<?php endif; ?>
 				</li>
 				<?php endif; ?>
-				<?php if (!empty($CanAdminPark)): ?>
+				<?php if (!empty($CanManagePark) || !empty($CanManageCourt) || !empty($CanIssueScrolls)): ?>
 				<li data-pktab="admin">
 					<i class="fas fa-cog"></i><span class="pk-tab-label"> Admin Tasks</span>
 				</li>
@@ -793,7 +829,7 @@
 									$loC = $_pdFC['lo_f'] !== null ? round(($_pdFC['lo_f']-32)*5/9) : null;
 							?>
 								<?php $_pdBadges = wx_badges_for_date($park_id, $_pdNext); ?>
-								<div class="pk-schedule-forecast" style="margin-top:6px;padding:6px 8px;background:var(--ork-bg-secondary,#f7fafc);border-radius:4px;font-size:11px;color:var(--ork-text-muted,#718096)">
+								<div class="pk-schedule-forecast" style="margin-top:6px;padding:6px 8px;background:var(--ork-card-bg,#fff);border-radius:4px;font-size:11px;color:var(--ork-text-muted,#718096)">
 									<?php if ($_pdNext !== $parkLocalToday): ?><em style="opacity:.75;margin-right:3px">forecast</em><?php endif; ?>
 									<span style="font-size:13px"><?= $ic ?></span>
 									<span style="color:var(--ork-text,#2d3748);font-weight:600;margin-left:4px"><?= round($_pdFC['hi_f']) ?>/<?= $hiC ?>°</span>
@@ -853,7 +889,7 @@
 
 				<!-- Map view (lazy-loaded Google Maps) -->
 				<div id="pk-events-map-wrap" style="position:relative;display:none">
-					<div id="pk-events-map" style="width:100%;height:480px;border-radius:8px;border:1px solid #e2e8f0;"></div>
+					<div id="pk-events-map" style="width:100%;height:480px;border-radius:8px;border:1px solid var(--ork-border);"></div>
 					<div id="pk-events-map-footer" style="margin-top:8px;font-size:12px;color:#718096;display:none"></div>
 				</div>
 
@@ -982,7 +1018,7 @@
 				<?php if (count($allPlayers) > 0): ?>
 					<div class="pk-players-toolbar">
 						<span class="pk-players-toolbar-left">
-							<?= count($playerList) ?> active member<?= count($playerList) != 1 ? 's' : '' ?> (past 6 months)<?php if (count($allPlayers) > count($playerList)): ?> &middot; <?= count($allPlayers) ?> total<?php endif; ?>
+							<?= count($playerList) ?> member<?= count($playerList) != 1 ? 's' : '' ?> with a sign-in in the past 6 months <span class="pk-stat-tip" data-tip="Anyone who signed in in the past 6 months. The Active Players report instead applies the kingdom's attendance requirements, so its total is usually lower."><i class="fas fa-info-circle"></i></span><?php if (count($allPlayers) > count($playerList)): ?> &middot; <?= count($allPlayers) ?> total<?php endif; ?>
 						</span>
 						<div class="pk-players-toolbar-right">
 							<div class="pk-player-search-wrap">
@@ -1240,6 +1276,7 @@
 							<li><a href="<?= UIR ?>Reports/player_status_reconciliation/Park&id=<?= $park_id ?>">Player Status Reconciliation</a></li>
 							<li><a href="<?= UIR ?>Reports/guilds&KingdomId=<?= $kingdom_id ?>&ParkId=<?= $park_id ?>">Park Guilds</a></li>
 							<li><a href="<?= UIR ?>Reports/closest_parks&ParkId=<?= $park_id ?>"><i class="fas fa-map-marker-alt"></i> Closest Parks</a></li>
+							<li><a href="<?= UIR ?>Reports/population_explorer&ParkId=<?= $park_id ?>"><i class="fas fa-users-viewfinder"></i> Population Explorer</a></li>
 							<?php endif; ?>
 						</ul>
 					</div>
@@ -1269,7 +1306,9 @@
 							<li><a href="<?= UIR ?>Reports/player_awards&Ladder=0&KingdomId=<?= $kingdom_id ?>&ParkId=<?= $park_id ?>">Player Awards</a></li>
 							<li><a href="<?= UIR ?>Reports/class_masters&KingdomId=<?= $kingdom_id ?>&ParkId=<?= $park_id ?>">Class Masters</a></li>
 							<li><a href="<?= UIR ?>Reports/ladder_grid&KingdomId=<?= $kingdom_id ?>&ParkId=<?= $park_id ?>">Ladder Award Grid</a></li>
-											<li><a href="<?= UIR ?>Reports/custom_awards&KingdomId=<?= $kingdom_id ?>&ParkId=<?= $park_id ?>">Custom Awards</a></li>
+							<li><a href="<?= UIR ?>Reports/custom_awards&KingdomId=<?= $kingdom_id ?>&ParkId=<?= $park_id ?>">Custom Awards</a></li>
+							<li><a href="<?= UIR ?>Reports/courts&KingdomId=<?= $kingdom_id ?>&ParkId=<?= $park_id ?>"><i class="fas fa-gavel"></i> Court Report</a></li>
+							<li><a href="<?= UIR ?>Reports/award_explorer&KingdomId=<?= $kingdom_id ?>&ParkId=<?= $park_id ?>"><i class="fas fa-award"></i> Award Explorer</a></li>
 						</ul>
 					</div>
 					<?php endif; ?>
@@ -1277,10 +1316,12 @@
 				</div>
 			</div>
 
-			<!-- Admin Tab -->
-			<?php if (!empty($CanAdminPark)): ?>
+			<!-- Admin Tab (now also hosts Court Planner as a collapsible subsection) -->
+			<?php if (!empty($CanAdminPark) || !empty($CanManageCourt) || !empty($CanIssueScrolls)): ?>
 			<div class="pk-tab-panel" id="pk-tab-admin" style="display:none">
+				<?php if (!empty($CanAdminPark) || !empty($CanIssueScrolls)): ?>
 				<div class="kn-report-cols">
+					<?php if (!empty($CanAdminPark)): ?>
 					<div class="kn-report-group">
 						<h5><i class="fas fa-users-cog"></i> Players</h5>
 						<ul>
@@ -1296,33 +1337,465 @@
 							<li><a href="<?= UIR ?>Admin/permissions/Park/<?= $park_id ?>">Roles &amp; Permissions</a></li>
 						</ul>
 					</div>
+					<?php endif; ?>
+					<?php /* Scrollery. Gated on CanIssueScrolls — Scrollery's own AUTH_EDIT
+					         issuing check, the one create/bulk enforce — not CanAdminPark's
+					         AUTH_CREATE, so an officer who may issue always sees the links. */ ?>
+					<?php if (!empty($CanIssueScrolls)): ?>
+					<div class="kn-report-group">
+						<h5><i class="fas fa-scroll"></i> Scrolls</h5>
+						<ul>
+							<li><a href="<?= UIR ?>Scrollery/create/park/<?= $park_id ?>">Print a Scroll</a></li>
+							<li><a href="<?= UIR ?>Scrollery/bulk/park/<?= $park_id ?>">Print Scrolls in Bulk</a></li>
+						</ul>
+					</div>
+					<?php endif; ?>
+					<?php if (!empty($CanAdminPark)): ?>
+					<div class="kn-report-group">
+						<h5><i class="fas fa-poll"></i> Surveys</h5>
+						<ul>
+							<li><a href="<?= UIR ?>Survey/index/Park/<?= $park_id ?>">Manage Surveys</a></li>
+						</ul>
+					</div>
+					<?php endif; ?>
 				</div>
+				<?php endif; ?>
+
+				<!-- Court Planner subsection (relocated from former top-level tab) -->
+				<?php if (!empty($CanManageCourt)): ?>
+				<?php $_cpOpen = !empty($CourtList); ?>
+				<div class="pk-cp-section<?= $_cpOpen ? ' pk-cp-open' : '' ?>" id="pk-cp-section">
+					<button type="button" class="pk-cp-header" onclick="pkCpToggleSection()" aria-expanded="<?= $_cpOpen ? 'true' : 'false' ?>">
+						<span class="pk-cp-header-title"><i class="fas fa-gavel"></i> Court Planner<?php if (!empty($CourtList)): ?> <span class="pk-cp-header-count">(<?= count($CourtList) ?>)</span><?php endif; ?></span>
+						<i class="fas fa-chevron-down pk-cp-chevron"></i>
+					</button>
+					<div class="pk-cp-body" id="pk-cp-body"<?= $_cpOpen ? '' : ' style="display:none"' ?>>
+			<style>
+			.pk-cp-toolbar { display:flex; align-items:center; justify-content:space-between; margin-bottom:16px; }
+			.pk-cp-court-card { background:#fff; border:1px solid #e2e8f0; border-radius:8px; padding:14px 18px; margin-bottom:10px; display:flex; align-items:center; gap:14px; transition:box-shadow .15s; }
+			.pk-cp-court-card:hover { box-shadow:0 2px 8px rgba(0,0,0,.1); }
+			.pk-cp-court-date { font-size:13px; color:#718096; white-space:nowrap; min-width:88px; }
+			.pk-cp-court-info { flex:1; }
+			.pk-cp-court-name { font-weight:700; font-size:15px; color:#2d3748; }
+			.pk-cp-court-meta { font-size:12px; color:#718096; margin-top:2px; }
+			.pk-cp-court-badges { display:flex; align-items:center; gap:8px; flex-shrink:0; }
+			.pk-cp-badge { display:inline-block; padding:3px 9px; border-radius:12px; font-size:11px; font-weight:700; }
+			.pk-cp-badge-count { background:#edf2f7; color:#4a5568; padding:3px 9px; border-radius:12px; font-size:11px; }
+			.pk-cp-btn-link { background:none; border:1px solid #cbd5e0; color:#4a5568; padding:5px 12px; border-radius:5px; font-size:12px; cursor:pointer; text-decoration:none; display:inline-block; }
+			.pk-cp-btn-link:hover { background:#f7fafc; color:#2d3748; }
+			.pk-cp-empty { text-align:center; padding:48px 24px; color:#718096; font-size:15px; border:1px dashed #e2e8f0; border-radius:8px; }
+			/* .kn-rec-age-* and .pk-rec-passlocal live in revised.css: this block only renders for court managers. */
+			/* Delegated-by-the-Kingdom pinned section (officer-only, to-schedule list) */
+			.pk-delegated { border:1px solid rgba(44,95,139,.4); background:rgba(44,95,139,.07); border-radius:8px; padding:12px 16px; margin-bottom:16px; }
+			.pk-delegated-head { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; }
+			.pk-delegated-title { margin:0; font-size:14px; font-weight:700; color:#2c5f8b !important; display:flex; align-items:center; gap:8px; }
+			.pk-delegated-title i { color:#2c5f8b; }
+			.pk-delegated-count { font-weight:600; color:#718096; }
+			.pk-delegated-help { font-size:12px; color:#718096; margin:6px 0 10px; }
+			.pk-delegated-list { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:6px; }
+			.pk-delegated-item { font-size:13px; color:#2d3748; display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+			.pk-delegated-item a { font-weight:600; }
+			.pk-delegated-sep { color:#cbd5e0; }
+			.pk-delegated-award { color:#4a5568; }
+			.pk-delegated-rank { color:#4a5568; }
+			.pk-delegated-approved { margin-left:auto; color:#718096; font-size:12px; }
+			html[data-theme="dark"] .pk-delegated { border-color:rgba(111,176,230,.4); background:rgba(111,176,230,.08); }
+			html[data-theme="dark"] .pk-delegated-title { color:#6fb0e6 !important; }
+			html[data-theme="dark"] .pk-delegated-title i { color:#6fb0e6; }
+			html[data-theme="dark"] .pk-delegated-count { color:#a0aec0; }
+			html[data-theme="dark"] .pk-delegated-help { color:#a0aec0; }
+			html[data-theme="dark"] .pk-delegated-item { color:#e2e8f0; }
+			html[data-theme="dark"] .pk-delegated-award { color:#cbd5e0; }
+			html[data-theme="dark"] .pk-delegated-rank { color:#cbd5e0; }
+			html[data-theme="dark"] .pk-delegated-approved { color:#a0aec0; }
+			html[data-theme="dark"] .pk-delegated-sep { color:#4a5568; }
+			.pk-delegated-toggle { display:flex; align-items:center; gap:10px; background:none; border:none; cursor:pointer; padding:0; text-align:left; flex:1; min-width:0; }
+			.pk-delegated-chevron { color:#a0aec0; flex-shrink:0; }
+			.pk-delegated-body { padding-top:2px; }
+			/* Collapsible subsection chrome (relocated court) */
+			.pk-cp-section { border-top:1px solid #e2e8f0; margin-top:24px; padding-top:4px; }
+			.pk-cp-header { display:flex; align-items:center; justify-content:space-between; width:100%; background:none; border:none; cursor:pointer; padding:10px 4px; font-size:15px; font-weight:700; color:#2d3748; text-align:left; }
+			.pk-cp-header:hover { color:#1a202c; }
+			.pk-cp-header-title i.fa-gavel { margin-right:8px; color:#4a5568; }
+			.pk-cp-header-count { font-weight:600; color:#718096; font-size:13px; }
+			.pk-cp-chevron { transition:transform .15s; color:#a0aec0; }
+			.pk-cp-section.pk-cp-open .pk-cp-chevron { transform:rotate(180deg); }
+			.pk-cp-body { padding-top:8px; }
+			html[data-theme="dark"] .pk-cp-section { border-top-color:#2d3748; }
+			html[data-theme="dark"] .pk-cp-header { color:#e2e8f0; }
+			html[data-theme="dark"] .pk-cp-header:hover { color:#fff; }
+			html[data-theme="dark"] .pk-cp-header-title i.fa-gavel { color:#a0aec0; }
+			html[data-theme="dark"] .pk-cp-court-card { background:#1a202c; border-color:#2d3748; }
+			html[data-theme="dark"] .pk-cp-court-name { color:#e2e8f0; }
+			html[data-theme="dark"] .pk-cp-court-date { color:#a0aec0; }
+			html[data-theme="dark"] .pk-cp-court-meta { color:#a0aec0; }
+			html[data-theme="dark"] .pk-cp-badge-count { background:#2d3748; color:#cbd5e0; }
+			html[data-theme="dark"] .pk-cp-btn-link { border-color:#4a5568; color:#cbd5e0; }
+			html[data-theme="dark"] .pk-cp-btn-link:hover { background:#2d3748; color:#fff; }
+			html[data-theme="dark"] .pk-cp-empty { border-color:#2d3748; color:#a0aec0; }
+			/* Mode + staged badges */
+			.pk-cp-badge-mode { display:inline-flex; align-items:center; gap:4px; padding:3px 9px; border-radius:12px; font-size:11px; font-weight:700; background:#ebf8ff; color:#2b6cb0; }
+			.pk-cp-badge-mode-plan { background:#faf089; color:#744210; }
+			.pk-cp-badge-staged { display:inline-flex; align-items:center; gap:4px; padding:3px 9px; border-radius:12px; font-size:11px; font-weight:700; background:#fefcbf; color:#975a16; box-shadow:inset 0 0 0 1px rgba(151,90,22,.25); }
+			.pk-cp-badge-mode[data-tip]::after, .pk-cp-badge-staged[data-tip]::after { white-space:normal; width:max-content; max-width:240px; }
+			html[data-theme="dark"] .pk-cp-badge-mode { background:#1a2f45; color:#90cdf4; }
+			html[data-theme="dark"] .pk-cp-badge-mode-plan { background:#3d3512; color:#f6e05e; }
+			html[data-theme="dark"] .pk-cp-badge-staged { background:#3d3512; color:#f6e05e; box-shadow:inset 0 0 0 1px rgba(246,224,94,.3); }
+			/* Mode selector (create-court modal) */
+			.pk-cp-mode-opts { display:flex; gap:10px; }
+			.pk-cp-mode-opt { flex:1; border:1px solid #cbd5e0; border-radius:6px; padding:10px 12px; cursor:pointer; display:block; transition:border-color .12s,background .12s,box-shadow .12s; }
+			.pk-cp-mode-opt input { position:absolute; opacity:0; pointer-events:none; }
+			.pk-cp-mode-title { font-size:13px; font-weight:700; color:#2d3748; display:flex; align-items:center; gap:6px; }
+			.pk-cp-mode-desc { font-size:11px; color:#718096; margin-top:3px; line-height:1.35; font-weight:400; }
+			.pk-cp-mode-opt.pk-cp-mode-sel { border-color:#2c5282; background:#ebf2fb; box-shadow:0 0 0 1px #2c5282; }
+			html[data-theme="dark"] .pk-cp-mode-opt { border-color:#2d3748; }
+			html[data-theme="dark"] .pk-cp-mode-title { color:#e2e8f0; }
+			html[data-theme="dark"] .pk-cp-mode-desc { color:#a0aec0; }
+			html[data-theme="dark"] .pk-cp-mode-opt.pk-cp-mode-sel { border-color:#4299e1; background:#1a2f45; box-shadow:0 0 0 1px #4299e1; }
+			/* Status badge (class-driven so dark mode can re-tone it) */
+			.pk-cp-badge-draft     { background:#edf2f7; color:#718096; }
+			.pk-cp-badge-published { background:#ebf8ff; color:#2b6cb0; }
+			.pk-cp-badge-complete  { background:#f0fff4; color:#276749; }
+			html[data-theme="dark"] .pk-cp-badge-draft     { background:#2d3748; color:#cbd5e0; }
+			html[data-theme="dark"] .pk-cp-badge-published { background:#1a2f45; color:#90cdf4; }
+			html[data-theme="dark"] .pk-cp-badge-complete  { background:#1c3a2a; color:#9ae6b4; }
+			/* Mobile: court card stacks, Open becomes a full-width row action */
+			@media (max-width:600px) {
+				.pk-cp-court-card { flex-wrap:wrap; align-items:flex-start; }
+				.pk-cp-court-badges { flex-wrap:wrap; flex-shrink:1; }
+				.pk-cp-btn-link { flex:1 1 100%; width:100%; text-align:center; min-height:44px; line-height:44px; padding:0 12px; margin-top:8px; }
+				.pk-cp-mode-opts { flex-direction:column; }
+				.pk-cp-mode-opt { width:100%; }
+				.pk-cp-court-info { min-width:0; }
+				.pk-cp-court-name, .pk-cp-court-meta { overflow-wrap:anywhere; }
+			}
+			@media (pointer:coarse) {
+				#pk-cp-new-court-modal .pk-modal-close-btn { min-width:44px; min-height:44px; }
+				#pk-cp-new-court-modal .pk-modal-footer button { min-height:44px; }
+			}
+			</style>
+			<div class="pk-cp-toolbar">
+				<span style="font-size:13px;color:#718096"><?= count($CourtList ?? []) ?> court<?= count($CourtList ?? []) !== 1 ? 's' : '' ?> planned</span>
+				<span style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+					<a class="pk-cp-btn-link" href="<?= UIR ?>Reports/ladder_grid&KingdomId=<?= $kingdom_id ?>&ParkId=<?= $park_id ?>&SmartCourt=1"><i class="fas fa-th"></i> Plan Court from Smart Grid</a>
+					<button class="pk-btn pk-btn-primary" onclick="pkCpOpenNewCourt()">
+						<i class="fas fa-plus"></i> Plan a Court
+					</button>
+				</span>
+			</div>
+			<?php
+				$_cpStatusLabel = ['draft' => 'Draft', 'published' => 'Published', 'complete' => 'Complete'];
+				$_cpStatusClass = ['draft' => 'pk-cp-badge-draft', 'published' => 'pk-cp-badge-published', 'complete' => 'pk-cp-badge-complete'];
+			?>
+			<?php if (empty($CourtList)): ?>
+			<div class="pk-cp-empty">
+				<i class="fas fa-gavel" style="font-size:32px;margin-bottom:12px;display:block;opacity:.3"></i>
+				No courts planned yet. Click <strong>Plan a Court</strong> to get started.
+			</div>
+			<?php else: ?>
+			<?php foreach ($CourtList as $_court): ?>
+			<?php
+				$_st     = $_court['Status'];
+				$_lbl    = $_cpStatusLabel[$_st] ?? $_st;
+				$_stCls  = $_cpStatusClass[$_st] ?? 'pk-cp-badge-draft';
+				$_mode   = $_court['Mode'] ?? 'run';
+				$_staged = (int)($_court['StagedCount'] ?? 0);
+			?>
+			<div class="pk-cp-court-card">
+				<div class="pk-cp-court-date">
+					<?= $_court['CourtDate'] ? date('M j, Y', strtotime($_court['CourtDate'])) : '<em style="color:#a0aec0">No date</em>' ?>
+				</div>
+				<div class="pk-cp-court-info">
+					<div class="pk-cp-court-name"><?= htmlspecialchars($_court['Name']) ?></div>
+					<?php if ($_court['EventName']): ?>
+					<div class="pk-cp-court-meta"><i class="fas fa-calendar-alt" style="margin-right:3px"></i><?= htmlspecialchars($_court['EventName']) ?></div>
+					<?php endif; ?>
+				</div>
+				<div class="pk-cp-court-badges">
+					<span class="pk-cp-badge <?= $_stCls ?>"><?= $_lbl ?></span>
+					<?php if ($_mode === 'plan'): ?>
+					<span class="pk-cp-badge-mode pk-cp-badge-mode-plan" data-tip="Locked as a plan — prepared for someone to record later."><i class="fas fa-clipboard-list"></i> Plan</span>
+					<?php else: ?>
+					<span class="pk-cp-badge-mode" data-tip="Run at court — awards granted live during the ceremony."><i class="fas fa-bullhorn"></i> Run</span>
+					<?php endif; ?>
+					<?php if ($_staged > 0 && $_st !== 'complete'): ?>
+					<span class="pk-cp-badge-staged" data-tip="Grants captured but not yet finalized — open to finalize."><i class="fas fa-hourglass-half"></i> <?= $_staged ?> staged</span>
+					<?php endif; ?>
+					<span class="pk-cp-badge-count"><i class="fas fa-award" style="margin-right:3px"></i><?= (int)$_court['AwardCount'] ?></span>
+					<a href="<?= UIR ?>Court/detail/<?= (int)$_court['CourtId'] ?>" class="pk-cp-btn-link">
+						Open <i class="fas fa-arrow-right"></i>
+					</a>
+				</div>
+			</div>
+			<?php endforeach; ?>
+			<?php endif; ?>
+
+			<?php if (empty($CanAdminPark)): ?>
+			<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
+			<script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
+			<?php endif; ?>
+
+			<!-- New Court Modal (park-scoped) -->
+			<div class="pk-overlay" id="pk-cp-new-court-modal" style="display:none">
+				<div class="pk-modal-box" style="max-width:480px">
+					<div class="pk-modal-header">
+						<h3 class="pk-modal-title"><i class="fas fa-gavel" style="margin-right:8px;color:#4a5568"></i>Plan a New Court</h3>
+						<button class="pk-modal-close-btn" onclick="pkCpCloseNewCourt()" aria-label="Close">&times;</button>
+					</div>
+					<div class="pk-modal-body">
+						<div class="pk-acct-field">
+							<label>Court Name <span style="color:#e53e3e">*</span></label>
+							<input type="text" id="pk-cp-new-name" placeholder="Summer Coronation Court&#x2026;" autocomplete="off">
+						</div>
+						<?php if (!empty($CourtUpcomingEvents)): ?>
+						<div class="pk-acct-field">
+							<label>Link to Event (optional)</label>
+							<select id="pk-cp-new-event" onchange="pkCpOnEventChange(this,'pk-cp-new-date')">
+								<option value="0" data-start="">— None —</option>
+								<?php foreach ($CourtUpcomingEvents as $_ev): ?>
+								<option value="<?= (int)$_ev['EventCalendarDetailId'] ?>" data-start="<?= $_ev['EventStart'] ? date('Y-m-d', strtotime($_ev['EventStart'])) : '' ?>">
+									<?= htmlspecialchars($_ev['Name']) ?><?= $_ev['EventStart'] ? ' (' . date('M j', strtotime($_ev['EventStart'])) . ')' : '' ?>
+								</option>
+								<?php endforeach; ?>
+							</select>
+						</div>
+						<?php endif; ?>
+						<div class="pk-acct-field">
+							<label>Date</label>
+							<input type="date" id="pk-cp-new-date" >
+						</div>
+						<div class="pk-acct-field">
+							<label>How will this court be handled?</label>
+							<div class="pk-cp-mode-opts">
+								<label class="pk-cp-mode-opt pk-cp-mode-sel" id="pk-cp-mode-run-opt">
+									<input type="radio" name="pk-cp-mode" value="run" checked onchange="pkCpSyncMode()">
+									<span class="pk-cp-mode-title"><i class="fas fa-bullhorn"></i> Run at Court</span>
+									<span class="pk-cp-mode-desc">I'll grant awards live during the ceremony.</span>
+								</label>
+								<label class="pk-cp-mode-opt" id="pk-cp-mode-plan-opt">
+									<input type="radio" name="pk-cp-mode" value="plan" onchange="pkCpSyncMode()">
+									<span class="pk-cp-mode-title"><i class="fas fa-clipboard-list"></i> Lock as Plan</span>
+									<span class="pk-cp-mode-desc">I'm preparing the order of court for someone to record later.</span>
+								</label>
+							</div>
+						</div>
+						<div id="pk-cp-new-error" class="pk-form-error" style="display:none"></div>
+					</div>
+					<div class="pk-modal-footer">
+						<button class="pk-btn-ghost" onclick="pkCpCloseNewCourt()">Cancel</button>
+						<button class="pk-btn pk-btn-primary" onclick="pkCpSubmitNewCourt()">
+							<i class="fas fa-plus"></i> Create Court
+						</button>
+					</div>
+				</div>
+			</div>
+
+			<script>
+			(function() {
+				if (!<?= !empty($CanManageCourt) ? 'true' : 'false' ?>) return;
+				var uir       = '<?= UIR ?>';
+				var kingdomId = <?= (int)($kingdom_id ?? 0) ?>;
+				var parkId    = <?= (int)($park_id ?? 0) ?>;
+
+				window.pkCpToggleSection = function() {
+					var sec = document.getElementById('pk-cp-section');
+					var body = document.getElementById('pk-cp-body');
+					if (!sec || !body) return;
+					var open = sec.classList.toggle('pk-cp-open');
+					body.style.display = open ? '' : 'none';
+					var hdr = sec.querySelector('.pk-cp-header');
+					if (hdr) hdr.setAttribute('aria-expanded', open ? 'true' : 'false');
+				};
+
+				window.pkDelegatedToggle = function() {
+					var sec = document.getElementById('pk-delegated');
+					var body = document.getElementById('pk-delegated-body');
+					if (!sec || !body) return;
+					var open = sec.classList.toggle('pk-delegated-open');
+					body.style.display = open ? '' : 'none';
+					var hdr = sec.querySelector('.pk-delegated-toggle');
+					if (hdr) hdr.setAttribute('aria-expanded', open ? 'true' : 'false');
+					var ico = sec.querySelector('.pk-delegated-chevron');
+					if (ico) { ico.classList.toggle('fa-chevron-up', open); ico.classList.toggle('fa-chevron-down', !open); }
+				};
+
+				// House date pattern: Flatpickr with a human-readable altInput; the
+				// underlying native date input keeps the Y-m-d value the controller expects.
+				var pkCpDateFp = null;
+				function pkCpInitDatePicker() {
+					var el = document.getElementById('pk-cp-new-date');
+					if (!el || pkCpDateFp || typeof flatpickr === 'undefined') return;
+					pkCpDateFp = flatpickr(el, { dateFormat: 'Y-m-d', altInput: true, altFormat: 'F j, Y', disableMobile: true });
+				}
+				if (document.readyState === 'loading') {
+					document.addEventListener('DOMContentLoaded', pkCpInitDatePicker);
+				} else {
+					pkCpInitDatePicker();
+				}
+
+				function pkCpSetDate(dateId, val) {
+					var el = document.getElementById(dateId);
+					if (!el) return;
+					if (pkCpDateFp && el === pkCpDateFp.input) {
+						if (val) { pkCpDateFp.setDate(val, false); } else { pkCpDateFp.clear(false); }
+						return;
+					}
+					el.value = val || '';
+				}
+
+				window.pkCpOnEventChange = function(sel, dateId) {
+					var opt = sel.options[sel.selectedIndex];
+					var start = opt ? opt.getAttribute('data-start') : '';
+					if (start) pkCpSetDate(dateId, start);
+				};
+
+				window.pkCpSyncMode = function() {
+					var runOpt  = document.getElementById('pk-cp-mode-run-opt');
+					var planOpt = document.getElementById('pk-cp-mode-plan-opt');
+					var planEl  = planOpt ? planOpt.querySelector('input') : null;
+					var isPlan  = planEl && planEl.checked;
+					if (runOpt)  runOpt.classList.toggle('pk-cp-mode-sel', !isPlan);
+					if (planOpt) planOpt.classList.toggle('pk-cp-mode-sel', !!isPlan);
+				};
+
+				window.pkCpOpenNewCourt = function() {
+					document.getElementById('pk-cp-new-name').value = '';
+					pkCpInitDatePicker();
+					pkCpSetDate('pk-cp-new-date', '');
+					var evEl = document.getElementById('pk-cp-new-event');
+					if (evEl) evEl.value = '0';
+					var runEl = document.querySelector('input[name="pk-cp-mode"][value="run"]');
+					if (runEl) runEl.checked = true;
+					pkCpSyncMode();
+					document.getElementById('pk-cp-new-error').style.display = 'none';
+					var modal = document.getElementById('pk-cp-new-court-modal');
+					modal.style.display = 'flex';
+					setTimeout(function() { document.getElementById('pk-cp-new-name').focus(); }, 50);
+				};
+
+				window.pkCpCloseNewCourt = function() {
+					document.getElementById('pk-cp-new-court-modal').style.display = 'none';
+				};
+
+				window.pkCpSubmitNewCourt = function() {
+					var name    = document.getElementById('pk-cp-new-name').value.trim();
+					var date    = document.getElementById('pk-cp-new-date').value;
+					var evEl    = document.getElementById('pk-cp-new-event');
+					var eventId = evEl ? evEl.value : '0';
+					var errEl   = document.getElementById('pk-cp-new-error');
+					if (!name) { errEl.textContent = 'Please enter a court name.'; errEl.style.display = 'block'; return; }
+					errEl.style.display = 'none';
+					var modeEl = document.querySelector('input[name="pk-cp-mode"]:checked');
+					var mode   = modeEl ? modeEl.value : 'run';
+					var fd = new FormData();
+					fd.append('KingdomId', kingdomId);
+					fd.append('ParkId', parkId);
+					fd.append('Name', name);
+					fd.append('CourtDate', date);
+					fd.append('EventCalendarDetailId', eventId);
+					fd.append('Mode', mode);
+					fetch(uir + 'CourtAjax/create_court', {
+						method: 'POST', body: fd,
+						headers: { 'X-Requested-With': 'XMLHttpRequest' }
+					})
+					.then(function(r) { return r.json(); })
+					.then(function(data) {
+						if (data.status === 0 && data.court_id) {
+							window.location.href = uir + 'Court/detail/' + data.court_id;
+						} else {
+							errEl.textContent = data.error || 'An error occurred.';
+							errEl.style.display = 'block';
+						}
+					})
+					.catch(function(e) { errEl.textContent = 'Request failed: ' + e.message; errEl.style.display = 'block'; });
+				};
+
+				var modal = document.getElementById('pk-cp-new-court-modal');
+				modal.addEventListener('click', function(e) { if (e.target === this) pkCpCloseNewCourt(); });
+				document.addEventListener('keydown', function(e) {
+					if (e.key !== 'Escape') return;
+					if (pkCpDateFp && pkCpDateFp.isOpen) { pkCpDateFp.close(); return; }
+					pkCpCloseNewCourt();
+				}, true);
+			})();
+			</script>
+
+					</div>
+				</div>
+				<?php endif; ?>
 			</div>
 			<?php endif; ?>
 
 			<!-- Recommendations Tab -->
 			<?php if (!empty($ShowRecsTab)): ?>
+			<?php include_once __DIR__ . '/_monarchy_only_badge.tpl'; ?>
 			<div class="pk-tab-panel" id="pk-tab-recommendations" style="display:none">
-				<?php if ($IsLoggedIn): ?>
-				<div class="pk-tab-toolbar">
-					<button class="pk-btn pk-btn-secondary" onclick="pkOpenRecModal()">
-						<i class="fas fa-star"></i> Recommend an Award
-					</button>
+				<?php if (!empty($CanAdminPark)):
+					$pkDelegated = array_values(array_filter($AwardRecommendations ?? [], function ($r) {
+						return !empty($r['PassedToLocal']) && empty($r['IsOnCourt']);
+					}));
+				?>
+				<?php if (!empty($pkDelegated)): ?>
+				<div class="pk-delegated pk-delegated-open" id="pk-delegated">
+					<div class="pk-delegated-head">
+						<button type="button" class="pk-delegated-toggle" onclick="pkDelegatedToggle()" aria-expanded="true">
+							<span class="pk-delegated-title"><i class="fas fa-arrow-down"></i> Delegated by the Kingdom &mdash; to schedule <span class="pk-delegated-count">(<?= count($pkDelegated) ?>)</span></span>
+							<i class="fas fa-chevron-up pk-delegated-chevron"></i>
+						</button>
+						<a class="pk-btn pk-btn-secondary pk-delegated-manage" href="<?= UIR ?>Recommendations/manage/park/<?= (int)$park_id ?>?passlocal=1">Manage <i class="fas fa-arrow-right"></i></a>
+					</div>
+					<div class="pk-delegated-body" id="pk-delegated-body">
+					<div class="pk-delegated-help">The kingdom granted your park authority to give these. Schedule them into a court.</div>
+					<ul class="pk-delegated-list">
+						<?php foreach ($pkDelegated as $dr): ?>
+						<li class="pk-delegated-item">
+							<a href="<?= UIR ?>Player/profile/<?= (int)$dr['MundaneId'] ?>"><?= htmlspecialchars($dr['Persona']) ?></a>
+							<span class="pk-delegated-sep">&middot;</span>
+							<span class="pk-delegated-award"><?= htmlspecialchars(preg_replace('/^Order of(?:\s+the)?\s+/i', '', $dr['AwardName'])) ?></span><?= ork_monarchy_only_badge((int)($dr['MonarchyOnlyLevel'] ?? 0)) ?>
+							<?php if ((int)$dr['Rank'] > 0): ?><span class="pk-delegated-rank">Rank <?= (int)$dr['Rank'] ?></span><?php endif; ?>
+							<?php if (!empty($dr['PassedToLocalAt'])): ?><span class="pk-delegated-approved">Approved on: <?= htmlspecialchars(date('F j, Y', strtotime($dr['PassedToLocalAt']))) ?></span><?php endif; ?>
+						</li>
+						<?php endforeach; ?>
+					</ul>
+				</div>
 				</div>
 				<?php endif; ?>
-				<?php if (empty($AwardRecommendations)): ?>
+				<?php endif; ?>
+				<?php if ($IsLoggedIn): ?>
+				<div class="pk-tab-toolbar">
+					<button class="pk-btn pk-btn-secondary kn-rec-header-action" onclick="pkOpenRecModal()">
+						<i class="fas fa-star"></i> Recommend an Award
+					</button>
+					<?php if (!empty($CanAdminPark) || !empty($ViewerHasCircle)): ?>
+					<a class="pk-btn pk-btn-primary pk-manage-recs kn-rec-header-action" href="<?= UIR ?>Recommendations/manage/park/<?= (int)$park_id ?>"><i class="fas fa-tasks"></i> Manage Recs</a>
+					<?php endif; ?>
+				</div>
+				<?php endif; ?>
+				<?php include __DIR__ . '/_recs_hidden_notice.tpl'; ?>
+				<?php if (!empty($RecsLoginRequired)): ?>
+				<div class="pk-recs-empty">Log in to see recommendations.</div>
+				<?php elseif (empty($AwardRecommendations) && !empty($RecsHiddenBySetting)): ?>
+				<div class="pk-recs-empty"><?= htmlspecialchars(ork_recs_hidden_notice(!empty($IsLoggedIn))) ?></div>
+				<?php elseif (empty($AwardRecommendations)): ?>
 				<div class="pk-recs-empty">There are no open award recommendations for <?= htmlspecialchars($park_name) ?>.</div>
 				<?php else: ?>
 				<?php if (!empty($CanAdminPark) || !empty($ViewerHasCircle)): ?>
 				<div class="kn-rec-filter-bar">
 					<button class="kn-rec-filter-btn kn-rec-filter-active" data-filter="open">Open Recs</button>
-					<button class="kn-rec-filter-btn" data-filter="below">Below Rec'd</button>
+					<button class="kn-rec-filter-btn" data-filter="below">Below Rec&rsquo;d</button>
 					<button class="kn-rec-filter-btn" data-filter="nonladder">Non-Ladder</button>
-					<button class="kn-rec-filter-btn" data-filter="already">At or Above Rec'd</button>
+					<button class="kn-rec-filter-btn" data-filter="already">At or Above Rec&rsquo;d</button>
 					<button class="kn-rec-filter-btn" data-filter="all">All</button>
 					<?php if (!empty($ViewerHasCircle)): ?>
 					<button class="kn-rec-filter-btn" data-filter="mycircles"><i class="fas fa-users"></i> My Circles</button>
 					<?php endif; ?>
+					<?php if (!empty($CanAdminPark) || !empty($CallerIsOrkAdmin)): ?>
+					<button class="kn-rec-filter-btn" data-filter="snoozed">Snoozed</button>
+					<?php endif; ?>
+					<?php if (!empty($CanAdminPark)) { /* officers only; the partial also hides itself when no ladder recs */
+						$rkfRecs = $AwardRecommendations; $rkfTable = 'pk-rec-table'; $rkfCol = 2; $rkfManage = '.pk-manage-recs';
+						include __DIR__ . '/_recs_rank_filter.tpl';
+					} ?>
 					<span class="kn-rec-filter-info">
 						<button class="kn-rec-filter-info-btn" type="button" aria-label="Filter help"><i class="fas fa-question-circle"></i></button>
 						<div class="kn-rec-filter-popover">
@@ -1333,9 +1806,9 @@
 								<dt>Below Rec'd</dt>
 								<dd>Players who haven&rsquo;t yet reached the recommended rank. The core action list &mdash; Grant these.</dd>
 								<dt>Non-Ladder</dt>
-								<dd>Includes titles such as Master, Noble, or Knight, custom awards, and other non-ranked options. Grant or Delete as appropriate.</dd>
+								<dd>Includes titles such as Master, Noble, or Knight, custom awards, and other non-ranked options. Grant or Dismiss as appropriate.</dd>
 								<dt>At or Above Rec'd</dt>
-								<dd>Players who already hold this award at or above the recommended rank. The rec has been fulfilled &mdash; Delete these to keep the list tidy.</dd>
+								<dd>Players who already hold this award at or above the recommended rank. The rec has been fulfilled &mdash; Dismiss these to keep the list tidy.</dd>
 								<dt>All</dt>
 								<dd>Every recommendation regardless of status. Use for a full audit.</dd>
 								<?php if (!empty($ViewerHasCircle)): ?>
@@ -1365,15 +1838,49 @@
 							</tr>
 						</thead>
 						<tbody id="pk-recs-tbody">
+						<?php /* Snooze is officer triage: only viewers who can act on it get the
+						   data-snoozed state (the fade, the pill, the Snoozed filter). Everyone
+						   else sees a plain row rather than an unexplained faded one. */
+						$pkRecMgr = !empty($CanAdminPark) || !empty($CallerIsOrkAdmin); ?>
 						<?php foreach ($AwardRecommendations as $rec): ?>
 						<tr class="pk-rec-row"
 							data-rec-id="<?= (int)$rec['RecommendationsId'] ?>" data-award-id="<?= (int)$rec['AwardId'] ?>"
-							data-filter="<?= !empty($rec['AlreadyHas']) ? 'already' : ((int)$rec['Rank'] > 0 ? 'below' : 'nonladder') ?>">
+							<?php if ($pkRecMgr): ?>data-snoozed="<?= !empty($rec['IsSnoozed']) ? '1' : '0' ?>"<?php endif; ?>
+							data-passlocal="<?= !empty($rec['PassedToLocal']) ? '1' : '0' ?>"
+							data-filter="<?= !empty($rec['AlreadyHas']) ? 'already' : ((array_key_exists('IsLadder', $rec) ? !empty($rec['IsLadder']) : (int)$rec['Rank'] > 0) ? 'below' : 'nonladder') ?>">
 							<td><a href="<?= UIR ?>Player/profile/<?= (int)$rec['MundaneId'] ?>"><?= htmlspecialchars($rec['Persona']) ?></a></td>
-							<td><?= htmlspecialchars($rec['AwardName']) ?></td>
-							<td><?= (int)$rec['Rank'] > 0 ? (int)$rec['Rank'] : '&mdash;' ?></td>
-							<td><?php if (!empty($rec['RecommendedById'])): ?><a href="<?= UIR ?>Player/profile/<?= (int)$rec['RecommendedById'] ?>"><?= htmlspecialchars($rec['RecommendedByName']) ?></a><?php else: ?>&mdash;<?php endif; ?></td>
-							<td><?= htmlspecialchars($rec['DateRecommended']) ?></td>
+							<td><?= htmlspecialchars(preg_replace('/^Order of(?:\\s+the)?\\s+/i', '', $rec['AwardName'])) ?><?php /* officers only: a monarchy decision about a pending award */ if (!empty($rec['PassedToLocal']) && (!empty($CanAdminPark) || !empty($CallerIsOrkAdmin))): ?> <span class="pk-rec-passlocal" data-tip="The kingdom delegated this to the local park to award."><i class="fas fa-arrow-down"></i> passed to local</span><?php endif; ?><?php if ($pkRecMgr): ?> <span class="pk-rec-snoozed" data-tip="Snoozed: an officer set this aside. It stays out of the open list until the Monarch or Regent seat changes, then returns on its own. Not a dismissal."><i class="far fa-clock"></i> snoozed</span><?php endif; ?><?= ork_monarchy_only_badge((int)($rec['MonarchyOnlyLevel'] ?? 0)) ?></td>
+							<td style="white-space:nowrap" data-order="<?= !empty($rec['IsMaster']) ? 11 : max(0, (int)$rec['Rank']) ?>" data-ladder="<?= (array_key_exists('IsLadder', $rec) ? !empty($rec['IsLadder']) : (int)$rec['Rank'] > 0) ? '1' : '0' ?>" data-master="<?= !empty($rec['IsMaster']) ? '1' : '0' ?>">
+								<?php if (!empty($rec['IsMaster'])): ?><span class="ladder-rank ladder-rank-master" title="Master award">M</span><?php elseif ((int)$rec['Rank'] > 0): ?><span class="ladder-rank" data-lvl="<?= min((int)$rec['Rank'], 10) ?>"><?= (int)$rec['Rank'] ?></span><?php else: ?>&mdash;<?php endif; ?>
+								<?php if (!empty($rec['AlreadyHas'])): ?>
+								<span class="pk-rec-has-tip"
+									title="<?= (int)$rec['Rank'] > 0 && empty($rec['IsMaster']) ? 'Player is currently at rank ' . (int)$rec['CurrentRank'] . ' as of ' . htmlspecialchars($rec['CurrentRankDate'] ?? '') : 'Player already has this award (granted ' . htmlspecialchars($rec['CurrentRankDate'] ?? 'unknown date') . ')' ?>">
+									<i class="fas fa-info-circle"></i>
+								</span>
+								<?php endif; ?>
+							</td>
+							<td>
+									<?php if (!empty($rec['IsAnonymous']) && !($CallerIsOrkAdmin ?? false)): ?>
+										<span style="color:#718096;font-style:italic">Anonymous</span>
+									<?php elseif (!empty($rec['IsAnonymous']) && ($CallerIsOrkAdmin ?? false)): ?>
+										<a href="<?= UIR ?>Player/profile/<?= (int)$rec['RecommendedById'] ?>"><?= htmlspecialchars((string)$rec['RecommendedByName']) ?></a>
+										<span style="color:#a0aec0;font-size:11px">(anon)</span>
+									<?php elseif (!empty($rec['RecommendedById'])): ?>
+										<a href="<?= UIR ?>Player/profile/<?= (int)$rec['RecommendedById'] ?>"><?= htmlspecialchars($rec['RecommendedByName']) ?></a>
+									<?php else: ?>&mdash;<?php endif; ?>
+								</td>
+							<?php /* data-order: DataTables sorts this column by the attribute, not the cell text.
+							   The cell also holds the age badge, and the built-in 'date' sorter ran Date.parse()
+							   over that markup, got NaN for every row and so never reordered anything. */ ?>
+							<td data-order="<?= (int)strtotime((string)$rec['DateRecommended']) ?>"><?= htmlspecialchars($rec['DateRecommended']) ?>
+<?php
+$_d = (int)($rec['AgeDays'] ?? 0);
+if ($_d < 1)        { $_al = 'today'; $_ac = 'kn-rec-age-green'; }
+elseif ($_d < 30)   { $_al = $_d.'d'; $_ac = 'kn-rec-age-green'; }
+elseif ($_d < 90)   { $_mo = round($_d/30); $_al = $_mo.'mo'; $_ac = 'kn-rec-age-yellow'; }
+elseif ($_d < 180)  { $_mo = round($_d/30); $_al = $_mo.'mo'; $_ac = 'kn-rec-age-orange'; }
+else                { $_y  = round($_d/365); $_al = $_y.'y+'; $_ac = 'kn-rec-age-red'; }
+?><span class="kn-rec-age-badge <?= $_ac ?>"><?= $_al ?></span></td>
 							<td class="pk-rec-notes">
 <?php if (!empty($rec['Reason'])): ?>
 							<span class="pk-rec-notes-short"><?= htmlspecialchars(mb_substr($rec['Reason'], 0, 50)) ?><?php if (mb_strlen($rec['Reason']) > 50): ?><span class="pk-rec-notes-ellipsis">&hellip; <button class="pk-rec-expand-btn" type="button">[&hellip;]</button></span><span class="pk-rec-notes-full" style="display:none"><?= htmlspecialchars(mb_substr($rec['Reason'], 50)) ?> <button class="pk-rec-expand-btn pk-rec-collapse-btn" type="button">[&laquo;]</button></span><?php endif; ?></span>
@@ -1397,16 +1904,6 @@
 								<?php if (!empty($rec['ViewerCanSecond'])): ?>
 								<button class="rs-action-btn" data-rec="<?= (int)$rec['RecommendationsId'] ?>" data-award="<?= htmlspecialchars($rec['AwardName'] ?? '', ENT_QUOTES) ?>" data-recipient="<?= htmlspecialchars($rec['Persona'] ?? '', ENT_QUOTES) ?>" data-rstip="Second this recommendation and add your feedback."><i class="fas fa-plus"></i></button>
 								<?php endif; ?>
-								<?php if (!empty($CanAdminPark)): ?>
-								<button class="pk-btn pk-btn-primary pk-rec-grant-btn"
-									data-rec="<?= htmlspecialchars(json_encode(['RecommendationsId'=>(int)$rec['RecommendationsId'],'MundaneId'=>(int)$rec['MundaneId'],'Persona'=>$rec['Persona'],'KingdomAwardId'=>(int)$rec['KingdomAwardId'],'Rank'=>(int)$rec['Rank'],'Reason'=>$rec['Reason']??''], JSON_HEX_APOS | JSON_HEX_QUOT), ENT_QUOTES) ?>">
-									<i class="fas fa-medal"></i> Grant
-								</button>
-								<button class="pk-rec-dismiss-btn"
-									data-rec-id="<?= (int)$rec['RecommendationsId'] ?>">
-									<i class="fas fa-times"></i> Delete
-								</button>
-								<?php endif; ?>
 							</td>
 							<?php endif; ?>
 						</tr>
@@ -1419,12 +1916,18 @@
 				<div class="pk-deleted-recs" id="pk-deleted-recs" data-loaded="0">
 					<button type="button" class="pk-deleted-recs-toggle" id="pk-deleted-recs-toggle" aria-expanded="false">
 						<span class="pk-deleted-recs-caret">&#9654;</span>
-						<span class="pk-deleted-recs-toggle-label">Show Deleted Recommendations</span>
+						<span class="pk-deleted-recs-toggle-label">Show Granted &amp; Dismissed Recommendations</span>
 						<span class="pk-deleted-recs-count" id="pk-deleted-recs-count" style="display:none">0</span>
 					</button>
 					<div class="pk-deleted-recs-body" id="pk-deleted-recs-body" style="display:none">
 						<div class="pk-deleted-recs-loading" id="pk-deleted-recs-loading">Loading&hellip;</div>
-						<div class="pk-deleted-recs-empty" id="pk-deleted-recs-empty" style="display:none">No deleted recommendations.</div>
+						<div class="pk-deleted-recs-empty" id="pk-deleted-recs-empty" style="display:none">No granted or dismissed recommendations yet.</div>
+						<div class="pk-deleted-recs-msg" role="alert" style="display:none"></div>
+						<div class="pk-closed-filter" role="group" aria-label="Show" style="display:none">
+							<button type="button" class="pk-closed-filter-btn pk-closed-filter-on" data-filter="all" aria-pressed="true">All <span class="pk-closed-filter-n" data-n="all"></span></button>
+							<button type="button" class="pk-closed-filter-btn" data-filter="granted" aria-pressed="false">Granted <span class="pk-closed-filter-n" data-n="granted"></span></button>
+							<button type="button" class="pk-closed-filter-btn" data-filter="dismissed" aria-pressed="false">Dismissed <span class="pk-closed-filter-n" data-n="dismissed"></span></button>
+						</div>
 						<div class="pk-deleted-recs-table-wrap" id="pk-deleted-recs-table-wrap" style="display:none">
 							<table class="pk-deleted-recs-table">
 								<thead>
@@ -1435,8 +1938,9 @@
 										<th>Notes</th>
 										<th>Date Rec.</th>
 										<th>Recommended By</th>
-										<th>Deleted At</th>
-										<th>Deleted By</th>
+										<th>Status</th>
+										<th>Closed</th>
+										<th>Closed By</th>
 										<th class="no-export"></th>
 									</tr>
 								</thead>
@@ -1458,6 +1962,7 @@
      JavaScript
      ============================================= -->
 <script>
+window.tnPseudoLadderInfo = <?= json_encode(is_array($PseudoLadderSiblings ?? null) ? $PseudoLadderSiblings : (object)[]) ?>;
 var PkConfig = {
 	uir:            '<?= UIR ?>',
 	httpService:    '<?= HTTP_SERVICE ?>',
@@ -1467,6 +1972,7 @@ var PkConfig = {
 	canManage:      <?= !empty($CanManagePark) ? 'true' : 'false' ?>,
 	canAdmin:       <?= !empty($CanAdminPark)  ? 'true' : 'false' ?>,
 	loggedIn:       <?= !empty($IsLoggedIn) ? 'true' : 'false' ?>,
+	viewerId:       <?= (int)($CurrentUserId ?? 0) ?>,
 	calEvents:      <?= json_encode(array_values($pkCalEvents ?? []), JSON_HEX_TAG | JSON_HEX_AMP) ?>,
 	calParkDays:    <?= json_encode(array_values($pkCalParkDays ?? []), JSON_HEX_TAG | JSON_HEX_AMP) ?>,
 	preloadOfficers:<?= json_encode($PreloadOfficers ?? []) ?>,
@@ -1492,6 +1998,42 @@ window.pkEventMapLocations  = <?= json_encode(array_values($pkEventMapLocations 
 window.pkEventMapNoLocCount = <?= (int)($pkEventMapNoLocCount ?? 0) ?>;
 </script>
 <script>
+/* Hero Avg / Week + Avg / Month: the corner filter (officers only) refetches the two figures
+   as In-Person / Online / All. */
+(function () {
+	var btns = document.querySelectorAll('.pk-stats-row .orn-avgf-btn');
+	if (!btns.length || typeof window.ornAvgFilter !== 'function' || !PkConfig.parkId) return;
+	var seq = 0;
+	function fmt(n) {
+		n = Number(n) || 0;
+		return n > 0 ? n.toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) : '\u2014';
+	}
+	window.ornAvgFilter({
+		buttons: btns,
+		value: 'all',
+		onChange: function (type) {
+			var mine = ++seq;
+			var wk = document.getElementById('pk-stat-avgwk');
+			var mo = document.getElementById('pk-stat-avgmo');
+			[wk, mo].forEach(function (n) { if (n) n.classList.add('pk-avg-loading'); });
+			var qs = type !== 'all' ? '&AttendanceType=' + encodeURIComponent(type) : '';
+			fetch(PkConfig.uir + 'Park/attendance_averages_json/' + PkConfig.parkId + qs)
+				.then(function (r) { return r.json(); })
+				.then(function (d) {
+					if (mine !== seq) return;
+					if (wk) wk.textContent = fmt(d.WeeklyAvg);
+					if (mo) mo.textContent = fmt(d.MonthlyAvg);
+				})
+				.catch(function (err) { console.error('Park attendance_averages_json failed:', err); })
+				.then(function () {
+					if (mine !== seq) return;
+					[wk, mo].forEach(function (n) { if (n) n.classList.remove('pk-avg-loading'); });
+				});
+		}
+	});
+})();
+</script>
+<script>
 var PkBannerConfig = {
 	uir:            '<?= UIR ?>',
 	canManage:      <?= $pkCanManageBanner ? 'true' : 'false' ?>,
@@ -1515,6 +2057,10 @@ var PkBannerConfig = {
 			<div class="pk-award-success" id="pk-award-success" style="display:none">
 				<i class="fas fa-check-circle"></i> Award saved!
 			</div>
+			<?php /* Not on the success banner's timer: the court note and the print run stay
+			         put while the modal is open (revised.js pkDoSave / pkNotePrintable). */ ?>
+			<div class="ork-award-court-note" id="pk-award-court-note" role="status" style="display:none"></div>
+			<div class="ork-award-print-run" id="pk-award-print-run" style="display:none"></div>
 			<div class="pk-form-error" id="pk-award-error"></div>
 
 			<!-- Award Type Toggle -->
@@ -1582,8 +2128,16 @@ var PkBannerConfig = {
 
 			<!-- Rank Picker -->
 			<div class="pk-acct-field" id="pk-award-rank-row" style="display:none">
-				<label>Rank <span id="pk-rank-hint" style="color:#a0aec0;font-weight:400;font-size:11px">— Select a rank of the award to recommend. Green ranks have already been awarded. You can suggest a rank higher than their next if you believe they have achieved it.</span></label>
-				<div class="pk-rank-pills-wrap" id="pk-rank-pills"></div>
+				<label><span id="pk-rank-label">Rank</span> <span id="pk-rank-hint" style="color:#a0aec0;font-weight:400;font-size:11px">— Select the rank that was given. Green ranks have already been awarded.</span></label>
+				<?php /* `for` cannot point at a <div> — it is only valid on a labelable element,
+				         so this bare <label> named nothing and the pill group had no accessible
+				         name: a screen reader met a row of ten (twelve, on zodiac) unrelated toggle buttons. role="group" named
+				         through aria-labelledby is the shape that works, with aria-describedby
+				         carrying the hint. Same pattern as #sc-rank-pills in Scrollery_create.tpl.
+				         The label text is split into its own span so the hint is a DESCRIPTION and
+				         not swallowed into the group's NAME. */ ?>
+				<div class="pk-rank-pills-wrap" id="pk-rank-pills" role="group"
+				     aria-labelledby="pk-rank-label" aria-describedby="pk-rank-hint"></div>
 				<input type="hidden" id="pk-award-rank-val" value="" />
 			</div>
 
@@ -1615,7 +2169,7 @@ var PkBannerConfig = {
 
 			<!-- Given At -->
 			<div class="pk-acct-field">
-				<label>Given At <span style="color:#a0aec0;font-weight:400;font-size:11px">(optional)</span></label>
+				<label>Given At <span style="color:#e53e3e">*</span></label>
 				<input type="text" id="pk-award-givenat-text"
 				       placeholder="Search park, kingdom, or event..."
 				       autocomplete="off"
@@ -1635,7 +2189,16 @@ var PkBannerConfig = {
 		</div>
 		<div class="pk-modal-footer">
 			<button class="pk-btn-ghost" id="pk-award-cancel">Close</button>
-			<div style="display:flex;gap:8px">
+			<div style="display:flex;gap:8px;align-items:center">
+				<?php /* Scrollery: the last printable award granted in this sitting, as on the
+				         profile's Add Award modal. Shown only when the server said THIS officer
+				         may print it (X-Ork-Printable), so it is never a dead link. */ ?>
+				<a href="#" id="pk-award-print-link" class="pn-award-print-icon" style="display:none"
+				   target="_blank" rel="noopener"
+				   data-tip="Print the scroll for the award you just granted"
+				   aria-label="Print the scroll for the award you just granted">
+					<i class="fas fa-print"></i>
+				</a>
 				<button class="pk-btn pk-btn-secondary" id="pk-award-save-same" disabled>
 					<i class="fas fa-plus"></i> <span class="award-btn-prefix">Add + </span>Same Player
 				</button>
@@ -1668,6 +2231,8 @@ var PkBannerConfig = {
 					<span id="pk-att-date-label"></span>
 				</button>
 				<input type="hidden" id="pk-att-date">
+				<span id="pk-att-online-switch"></span>
+				<span class="orn-online-hint" id="pk-att-online-hint" style="display:none"></span>
 			</div>
 			<div class="pk-att-cal" id="pk-att-cal" style="display:none">
 				<div class="pk-att-cal-hdr">
@@ -1774,10 +2339,11 @@ var PkBannerConfig = {
 							</button>
 						</div>
 					</div>
+					<div class="pk-att-link-online-row" id="pk-att-link-online-switch"></div>
 					<div id="pk-att-link-result" style="display:none;margin-top:12px">
 						<div class="pk-att-link-url-row" style="display:flex;gap:8px;align-items:center">
 							<input type="text" id="pk-att-link-url" readonly
-								style="flex:1;min-width:0;font-size:12px;padding:6px 8px;border:1px solid #cbd5e0;border-radius:4px;background:#f7fafc">
+								style="flex:1;min-width:0;font-size:12px;padding:6px 8px;border:1px solid var(--ork-input-border);border-radius:4px;background:var(--ork-input-bg)">
 							<button class="pk-btn pk-btn-secondary" id="pk-att-link-copy-btn" style="white-space:nowrap">
 								<i class="fas fa-copy"></i> Copy
 							</button>
@@ -1794,7 +2360,7 @@ var PkBannerConfig = {
 						<i class="fas fa-info-circle"></i> Players log in and select their class to record attendance.
 					</div>
 					<!-- Active links (always visible — typically 0-3 at any time) -->
-					<div id="pk-att-links-wrap" style="margin-top:14px;border-top:1px solid #e2e8f0;padding-top:10px">
+					<div id="pk-att-links-wrap" style="margin-top:14px;border-top:1px solid var(--ork-divider);padding-top:10px">
 						<div style="font-size:12px;color:#4a5568;font-weight:600">
 							Active Links <span id="pk-att-links-count" style="color:#a0aec0;font-weight:400"></span>
 						</div>
@@ -1818,8 +2384,8 @@ var PkBannerConfig = {
 			<!-- Entered today (always visible, shared by both tabs) -->
 			<div class="pk-att-entered-section">
 				<div class="pk-att-section-label">
-					<?php // fa-tasks, not fa-list-check: the ORK loads Font Awesome 5, where the FA6
-					      // name renders as nothing at all — no icon, no error, no broken glyph. ?>
+					<?php // The ORK now loads Font Awesome 7, where fa-tasks is kept as an
+					      // alias of fa-list-check, so this name still resolves. ?>
 					<i class="fas fa-tasks" style="margin-right:6px;color:#a0aec0"></i>Attendance
 					<span class="pk-att-entered-count" id="pk-att-entered-count"></span>
 				</div>
@@ -1842,13 +2408,13 @@ var PkBannerConfig = {
 </div>
 
 <!-- QR Code Modal -->
-<div id="pk-qr-overlay" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.55);z-index:var(--z-modal-top, 10200);align-items:center;justify-content:center" onclick="if(event.target===this)pkCloseQrModal()">
-	<div style="background:#fff;border-radius:12px;padding:28px 28px 20px;box-shadow:0 8px 32px rgba(0,0,0,0.22);max-width:320px;width:calc(100vw - 40px);text-align:center">
+<div id="pk-qr-overlay" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.55);z-index:var(--z-modal-top);align-items:center;justify-content:center" onclick="if(event.target===this)pkCloseQrModal()">
+	<div style="background:var(--ork-card-bg);border-radius:12px;padding:28px 28px 20px;box-shadow:0 8px 32px rgba(0,0,0,0.22);max-width:320px;width:calc(100vw - 40px);text-align:center">
 		<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px">
 			<span style="font-weight:700;font-size:15px;color:var(--ork-text,#2d3748)"><i class="fas fa-qrcode" style="margin-right:8px;color:var(--ork-link,#2b6cb0)"></i>Scan to Sign In</span>
 			<button onclick="pkCloseQrModal()" style="background:none;border:none;font-size:20px;cursor:pointer;color:#a0aec0;line-height:1">&times;</button>
 		</div>
-		<img id="pk-qr-img" src="" alt="QR Code" style="width:220px;height:220px;border:1px solid #e2e8f0;border-radius:6px;display:block;margin:0 auto 14px">
+		<img id="pk-qr-img" src="" alt="QR Code" style="width:220px;height:220px;border:1px solid var(--ork-border);border-radius:6px;display:block;margin:0 auto 14px">
 		<div id="pk-qr-expires" style="font-size:11px;color:#718096;margin-bottom:14px"></div>
 		<a id="pk-qr-download" href="" download="signin-qr.png" class="pk-btn pk-btn-secondary" style="display:inline-flex;align-items:center;gap:6px;text-decoration:none;font-size:13px">
 			<i class="fas fa-download"></i> Download PNG
@@ -1885,8 +2451,16 @@ var PkBannerConfig = {
 				<div id="pk-rec-award-desc" class="pn-rec-award-desc" style="display:none"></div>
 			</div>
 			<div class="pk-acct-field" id="pk-rec-rank-row" style="display:none">
-				<label>Rank <span id="pk-rec-rank-hint" style="color:#a0aec0;font-weight:400;font-size:11px">(optional)</span></label>
-				<div class="pk-rank-pills-wrap" id="pk-rec-rank-pills"></div>
+				<label><span id="pk-rec-rank-label">Rank</span> <span id="pk-rec-rank-hint" style="color:#a0aec0;font-weight:400;font-size:11px">(optional)</span></label>
+				<?php /* `for` cannot point at a <div> — it is only valid on a labelable element,
+				         so this bare <label> named nothing and the pill group had no accessible
+				         name: a screen reader met a row of ten (twelve, on zodiac) unrelated toggle buttons. role="group" named
+				         through aria-labelledby is the shape that works, with aria-describedby
+				         carrying the hint. Same pattern as #sc-rank-pills in Scrollery_create.tpl.
+				         The label text is split into its own span so the hint is a DESCRIPTION and
+				         not swallowed into the group's NAME. */ ?>
+				<div class="pk-rank-pills-wrap" id="pk-rec-rank-pills" role="group"
+				     aria-labelledby="pk-rec-rank-label" aria-describedby="pk-rec-rank-hint"></div>
 				<input type="hidden" id="pk-rec-rank-val" value="" />
 			</div>
 			<div class="pk-acct-field">
@@ -1894,6 +2468,22 @@ var PkBannerConfig = {
 				<input type="text" id="pk-rec-reason" maxlength="400" placeholder="Why should this player receive this award?" />
 				<span class="pk-char-count" id="pk-rec-char-count">400 characters remaining</span>
 			</div>
+			<div class="pk-acct-field" style="margin-top:12px">
+				<label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-weight:normal">
+					<input type="checkbox" id="pk-rec-anon" value="1" style="width:16px;height:16px;cursor:pointer">
+					<span>Submit Anonymously</span>
+				</label>
+				<div style="font-size:11px;color:#718096;margin-top:3px;padding-left:24px">Your name will not be visible to others on this recommendation</div>
+			</div>
+			<?php if (!empty($CanMonarchyOnlyRec)): ?>
+			<div class="pk-acct-field" style="margin-top:12px">
+				<label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-weight:normal">
+					<input type="checkbox" id="pk-rec-monarchy" value="1" style="width:16px;height:16px;cursor:pointer">
+					<span>Monarchy Only</span>
+				</label>
+				<div class="mo-check-hint">Only officers will see this recommendation; the player will not.</div>
+			</div>
+			<?php endif; ?>
 		</div>
 		<div class="pk-modal-footer">
 			<button class="pk-btn-ghost" id="pk-rec-cancel">Cancel</button>
@@ -2264,7 +2854,7 @@ tr:hover .pk-copy-link { opacity: 1; }
 	position: fixed; inset: 0;
 	background: rgba(0,0,0,0.5);
 	display: flex; align-items: center; justify-content: center;
-	z-index: var(--z-modal, 1100);
+	z-index: var(--z-modal);
 	opacity: 0; pointer-events: none; visibility: hidden;
 	transition: opacity 0.2s, visibility 0s 0.2s;
 }
@@ -2273,13 +2863,13 @@ tr:hover .pk-copy-link { opacity: 1; }
 	transition: opacity 0.2s, visibility 0s 0s;
 }
 #pk-selfreg-overlay .pk-modal-box {
-	background: #fff; border-radius: 12px;
+	background: var(--ork-card-bg); border-radius: 12px;
 	box-shadow: 0 20px 60px rgba(0,0,0,0.3);
 	max-height: 90vh; max-height: 90dvh; display: flex; flex-direction: column;
 }
 #pk-selfreg-overlay .pk-modal-header {
 	display: flex; align-items: center; justify-content: space-between;
-	padding: 16px 20px; border-bottom: 1px solid #e2e8f0; flex-shrink: 0;
+	padding: 16px 20px; border-bottom: 1px solid var(--ork-divider); flex-shrink: 0;
 }
 #pk-selfreg-overlay .pk-modal-title {
 	background: transparent; border: none; padding: 0; border-radius: 0; text-shadow: none;
@@ -2293,7 +2883,7 @@ tr:hover .pk-copy-link { opacity: 1; }
 	padding: 20px; overflow-y: auto; flex: 1;
 }
 #pk-selfreg-overlay .pk-modal-footer {
-	padding: 14px 20px; border-top: 1px solid #e2e8f0;
+	padding: 14px 20px; border-top: 1px solid var(--ork-divider);
 	display: flex; align-items: center; flex-shrink: 0;
 }
 
@@ -2444,7 +3034,7 @@ tr:hover .pk-copy-link { opacity: 1; }
 		</div>
 		<div class="pk-modal-body">
 			<div id="pk-editoff-feedback" class="pk-editoff-feedback" style="display:none"></div>
-			<p class="pk-editoff-hint">Search for a player to assign to each role, or click Vacate to remove the current officer.</p>
+			<p class="pk-editoff-hint">Search for a player to assign to each role; picking someone for an occupied role replaces the current officer when you save, so there is no need to vacate first. <strong>Vacate</strong> empties the role immediately and ends that officer's access, including your own if it is your role.</p>
 			<div id="pk-editoff-rows"></div>
 		</div>
 		<div class="pk-modal-footer">
@@ -2604,7 +3194,7 @@ tr:hover .pk-copy-link { opacity: 1; }
 				</div>
 			</div>
 
-		<div id="pk-addday-delete-section" style="display:none;border-top:1px solid #e2e8f0;margin-top:16px;padding-top:16px;">
+		<div id="pk-addday-delete-section" style="display:none;border-top:1px solid var(--ork-divider);margin-top:16px;padding-top:16px;">
 				<button class="pk-btn pk-btn-danger" id="pk-addday-delete" type="button" style="width:100%"><i class="fas fa-trash-alt"></i> Delete Park Day</button>
 			</div>
 
@@ -2671,7 +3261,7 @@ tr:hover .pk-copy-link { opacity: 1; }
 .pk-mp-toggle-btn:hover { border-color:#a0aec0; }
 .pk-mp-toggle-btn.pk-mp-active { background:#2b6cb0; color:#fff; border-color:#2b6cb0; box-shadow:0 1px 3px rgba(0,0,0,0.15); }
 .pk-mp-cascade { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:6px; }
-.pk-mp-cascade-sel { flex:1 1 140px; min-width:0; font-size:12px; padding:6px 8px; border:1px solid #cbd5e0; border-radius:6px; background:#fff; color:#4a5568; }
+.pk-mp-cascade-sel { flex:1 1 140px; min-width:0; font-size:12px; padding:6px 8px; border:1px solid var(--ork-input-border); border-radius:6px; background:var(--ork-input-bg); color:#4a5568; }
 .pk-mp-cascade-sel:disabled { background:#edf2f7; color:#718096; cursor:not-allowed; }
 
 /* ===================================================================
@@ -2794,12 +3384,12 @@ html[data-theme="dark"] .pk-copy-link.pk-copied::after { background: #1a202c; co
 /* ============================================================
 
 /* ---- Copy from past event (pk-cfe-*) ---- */
-.pk-cfe-wrap { border: 1px solid #e2e8f0; border-radius: 6px; background: #f7fafc; overflow: hidden; }
+.pk-cfe-wrap { border: 1px solid var(--ork-border); border-radius: 6px; background: var(--ork-bg-inset); overflow: hidden; }
 .pk-cfe-toggle { display: flex; align-items: center; width: 100%; padding: 10px 12px; background: transparent; border: 0; cursor: pointer; font-size: 13px; color: #2d3748; text-align: left; }
-.pk-cfe-toggle:hover { background: #edf2f7; }
+.pk-cfe-toggle:hover { background: var(--ork-card-bg); }
 .pk-cfe-chev { transition: transform 0.15s ease; color: #a0aec0; }
 .pk-cfe-toggle[aria-expanded="true"] .pk-cfe-chev { transform: rotate(180deg); }
-.pk-cfe-body { padding: 12px; border-top: 1px solid #e2e8f0; background: #ffffff; }
+.pk-cfe-body { padding: 12px; border-top: 1px solid var(--ork-divider); background: var(--ork-card-bg); }
 .pk-cfe-field { position: relative; }
 .pk-cfe-chip { display: inline-flex; align-items: center; padding: 6px 10px; background: #ebf8ff; border: 1px solid #90cdf4; border-radius: 999px; font-size: 13px; color: #2c5282; margin-top: 4px; max-width: 100%; }
 .pk-cfe-chip-clear { background: transparent; border: 0; margin-left: 8px; font-size: 18px; line-height: 1; color: #2c5282; cursor: pointer; padding: 0 4px; }
@@ -2807,7 +3397,7 @@ html[data-theme="dark"] .pk-copy-link.pk-copied::after { background: #1a202c; co
 .pk-cfe-modules .pk-cfe-mod-title { font-size: 12px; font-weight: 600; color: #4a5568; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 6px; }
 .pk-cfe-mod-row { display: flex; align-items: flex-start; gap: 8px; padding: 6px 0; cursor: pointer; font-size: 13px; color: #2d3748; }
 .pk-cfe-mod-row input[type="checkbox"] { margin-top: 2px; }
-.pk-cfe-mod-all { border-bottom: 1px solid #e2e8f0; padding-bottom: 8px; margin-bottom: 4px; }
+.pk-cfe-mod-all { border-bottom: 1px solid var(--ork-divider); padding-bottom: 8px; margin-bottom: 4px; }
 .pk-cfe-mod-hint { display: block; font-size: 11px; color: #718096; margin-top: 1px; }
 
 #pk-cfe-results .kn-ac-row { display: block; padding: 8px 10px; border-bottom: 1px solid #edf2f7; cursor: pointer; }
@@ -2839,8 +3429,8 @@ html[data-theme="dark"] #pk-cfe-results .kn-ac-empty { color: var(--ork-text-mut
 /* ---- Park Day modal: "Every X Weeks" interval + start-date fields ---- */
 /* The shared .pk-addday-field rule in revised.css covers input[type=text|time]
    and select, but NOT input[type=date]. Mirror that styling for the date input. */
-#pk-addday-startdate { padding:7px 9px; border:1.5px solid #e2e8f0; border-radius:6px; font-size:13px; color:#2d3748; background:#fff; box-sizing:border-box; width:100%; }
-#pk-addday-startdate:focus { outline:none; border-color:#90cdf4; box-shadow:0 0 0 3px rgba(66,153,225,0.15); }
+#pk-addday-startdate { padding:7px 9px; border:1.5px solid var(--ork-input-border); border-radius:6px; font-size:13px; color:#2d3748; background:var(--ork-input-bg); box-sizing:border-box; width:100%; }
+#pk-addday-startdate:focus { outline:none; border-color:#90cdf4; box-shadow:0 0 0 3px rgba(66,153,225,0.15); background:var(--ork-card-bg); }
 html[data-theme="dark"] #pk-addday-startdate,
 html[data-theme="dark"] #pk-addday-interval { background:var(--ork-input-bg); border-color:var(--ork-input-border); color:var(--ork-text); }
 html[data-theme="dark"] #pk-addday-startdate { color-scheme:dark; }
@@ -3260,8 +3850,8 @@ html[data-theme="dark"] #pk-addday-startdate { color-scheme:dark; }
 <?php endif; ?>
 
 <script src="<?= HTTP_TEMPLATE ?>revised-frontend/script/revised.js?v=<?= filemtime(__DIR__ . '/script/revised.js') ?>"></script>
-
 <script src="https://cdn.datatables.net/1.13.8/js/jquery.dataTables.min.js"></script>
+
 <script>
 function pkCopyEventLink(el) {
 	var url = el.getAttribute('data-url');
@@ -3270,7 +3860,8 @@ function pkCopyEventLink(el) {
 		setTimeout(function() { el.classList.remove('pk-copied'); }, 1500);
 	});
 }
-window.pkRecActiveFilter = 'open';
+// Only default to 'open' when the viewer can see the pill bar to change it; otherwise show everything.
+window.pkRecActiveFilter = '<?= (!empty($CanAdminPark) || !empty($ViewerHasCircle)) ? 'open' : 'all' ?>';
 window.pkRecCircleAwardIds = <?= json_encode($ViewerCircleAwardIds ?? array()) ?>;
 $.fn.dataTable.ext.search.push(function(settings, data, dataIndex) {
 	if (settings.nTable.id !== 'pk-rec-table') return true;
@@ -3278,6 +3869,10 @@ $.fn.dataTable.ext.search.push(function(settings, data, dataIndex) {
 	if (filter === 'all') return true;
 	var row = settings.aoData[dataIndex].nTr;
 	var rowFilter = row ? row.getAttribute('data-filter') : '';
+	// Snoozed (officers only see the attribute): its own bucket, excluded from the rest.
+	var snoozed = row && row.getAttribute('data-snoozed') === '1';
+	if (filter === 'snoozed') return snoozed;
+	if (snoozed) return false;
 	if (filter === 'open') return rowFilter !== 'already';
 	if (filter === 'mycircles') {
 		if (rowFilter === 'already') return false;
@@ -3291,7 +3886,8 @@ $(function() {
 		window.pkRecDT = $('#pk-rec-table').DataTable({
 			order: [[4, 'desc']],
 			columnDefs: [
-				{ targets: [4], type: 'date' },
+				// Column 4 (Date) sorts on its numeric data-order attribute; see the <td>.
+				{ targets: [4], type: 'num' },
 				<?php if (!empty($CanAdminPark)): ?>
 				{ targets: [-1], orderable: false, searchable: false },
 				<?php endif; ?>
@@ -3303,10 +3899,10 @@ $(function() {
 			language: { searchPlaceholder: 'Search…', search: '', lengthMenu: 'Show _MENU_' }
 		});
 	}
-});
-window.pkRecPrint = function() { if (window.pkRecDT) window.recsExportPrint(window.pkRecDT, 'Award Recommendations \u2014 <?= htmlspecialchars(addslashes($park_name)) ?>'); };
+	window.pkRecPrint = function() { if (window.pkRecDT) window.recsExportPrint(window.pkRecDT, 'Award Recommendations \u2014 <?= htmlspecialchars(addslashes($park_name)) ?>'); };
 window.pkRecCsv   = function() { if (window.pkRecDT) window.recsExportCsv(window.pkRecDT, 'recs-<?= preg_replace('/[^a-z0-9]+/i', '-', $park_name) ?>.csv'); };
-initEmailSpellCheck('pk-addplayer-email', 'pk-addplayer-email-suggestion');
+	initEmailSpellCheck('pk-addplayer-email', 'pk-addplayer-email-suggestion');
+});
 window.pkUsernameCheck = initUsernameAvailabilityCheck({
 	inputId:     'pk-addplayer-username',
 	statusId:    'pk-addplayer-username-status',
@@ -3337,4 +3933,19 @@ window.OrkRsCfg = {
 };
 </script>
 <?php include __DIR__ . '/_recommendation_seconds_assets.tpl'; ?>
+<?php include __DIR__ . '/_monarchy_only_assets.tpl'; ?>
 <?php endif; ?>
+<?php if (!empty($CanBonusCredits)): ?>
+<script>
+window.OrkBcCfg = {
+	uir:       '<?= UIR ?>',
+	scopeType: 'park',
+	scopeId:   <?= (int)($park_id ?? 0) ?>,
+	scopeName: <?= json_encode($park_name ?? '') ?>,
+	kingdomId: <?= (int)($kingdom_id ?? 0) ?>
+};
+</script>
+<?php include __DIR__ . '/_bonus_credit_assets.tpl'; ?>
+<?php endif; ?>
+<?php /* Award Info modal for the closed-recs panel's granted rows ((i) button). */ ?>
+<?php include __DIR__ . '/_award_info_modal.tpl'; ?>

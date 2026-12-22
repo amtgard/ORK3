@@ -15,6 +15,54 @@ class Event extends Ork3
         return in_array($status, ['going', 'interested'], true);
     }
 
+    /**
+     * The date an event sign-in should be credited to: today while the event is
+     * running, otherwise the event's first day. Before this, the RSVP tab's two
+     * check-in paths credited "today" (one in UTC, one in server time), so a
+     * late sign-in two weeks after a tournament was dated two weeks late.
+     *
+     * @param string|null $start event_start, 'Y-m-d H:i:s' (or any strtotime form)
+     * @param string|null $end   event_end, same form; empty / zero-date means single day
+     * @param string|null $today 'Y-m-d' override for tests; defaults to the server's date
+     */
+    public static function DefaultAttendanceDate(?string $start, ?string $end, ?string $today = null): string
+    {
+        $today = $today ?: date('Y-m-d');
+        $startTs = ($start && $start !== '0000-00-00 00:00:00') ? strtotime($start) : false;
+        if ($startTs === false) {
+            return $today;
+        }
+        $first = date('Y-m-d', $startTs);
+        $endTs = ($end && $end !== '0000-00-00 00:00:00') ? strtotime($end) : false;
+        $last = ($endTs !== false && $endTs >= $startTs) ? date('Y-m-d', $endTs) : $first;
+        if ($today >= $first && $today <= $last) {
+            return $today;
+        }
+        return $first;
+    }
+
+    /**
+     * Keep a submitted sign-in date only when it is a real date inside the
+     * event's days; otherwise fall back to DefaultAttendanceDate(). The client
+     * supplies the date, so the server does not take its word for it.
+     */
+    public static function ClampAttendanceDate(?string $posted, ?string $start, ?string $end, ?string $today = null): string
+    {
+        $fallback = self::DefaultAttendanceDate($start, $end, $today);
+        $posted = trim((string) $posted);
+        if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $posted) || !checkdate((int) substr($posted, 5, 2), (int) substr($posted, 8, 2), (int) substr($posted, 0, 4))) {
+            return $fallback;
+        }
+        $startTs = ($start && $start !== '0000-00-00 00:00:00') ? strtotime($start) : false;
+        if ($startTs === false) {
+            return $posted;
+        }
+        $first = date('Y-m-d', $startTs);
+        $endTs = ($end && $end !== '0000-00-00 00:00:00') ? strtotime($end) : false;
+        $last = ($endTs !== false && $endTs >= $startTs) ? date('Y-m-d', $endTs) : $first;
+        return ($posted >= $first && $posted <= $last) ? $posted : $fallback;
+    }
+
     private function _normalizeRsvpStatus($status, $coerceInvalid = false)
     {
         $status = (string)$status;
@@ -31,16 +79,20 @@ class Event extends Ork3
         if (!$this->detail->find()) {
             return null;
         }
-        $refDate = $this->detail->event_end ?: $this->detail->event_start;
-        if (!$refDate) {
+        // A zero event_end ('0000-00-00 ...' parses to year 0) or one before the
+        // start (a mistyped year) is not a real end: judge by the start DAY
+        // instead, the same fallback GetUpcomingRsvps uses.
+        $startTs = strtotime((string)$this->detail->event_start);
+        $endTs = strtotime((string)$this->detail->event_end);
+        if (!$startTs || $startTs <= 0) {
             return false;
         }
-        if ($gateMode === 'date_only') {
-            return strtotime(date('Y-m-d', strtotime((string)$refDate))) < strtotime(date('Y-m-d'));
+        $hasRealEnd = $endTs && $endTs >= $startTs;
+        if ($gateMode === 'datetime' && $hasRealEnd) {
+            return $endTs < time();
         }
-        if ($gateMode === 'datetime') {
-            $endTs = strtotime((string)$this->detail->event_end);
-            return $endTs && $endTs < time();
+        if ($gateMode === 'datetime' || $gateMode === 'date_only') {
+            return date('Y-m-d', $hasRealEnd ? $endTs : $startTs) < date('Y-m-d');
         }
         return false;
     }
@@ -102,6 +154,10 @@ class Event extends Ork3
         }
         if (!valid_id($detailId) || !valid_id($mundaneId)) {
             return InvalidParameter('EventCalendarDetailId and MundaneId are required.');
+        }
+        // On-behalf RSVPs too: the target, not the caller, is who the guard checks.
+        if (Legend::isLegend($mundaneId)) {
+            return NoAuthorization(Legend::REFUSED);
         }
 
         $auth = $this->_authorizeRsvpActor($request, $detailId, $mundaneId);
@@ -419,7 +475,7 @@ class Event extends Ork3
         }
         $this->db->Clear();
         $r = $this->db->DataSet(
-            "SELECT m.mundane_id, m.persona, er.status, m.waivered, p.park_id, p.abbreviation AS park_abbr,
+            "SELECT m.mundane_id, m.persona, m.is_legend, er.status, m.waivered, p.park_id, p.abbreviation AS park_abbr,
 			        k.kingdom_id, k.abbreviation AS kingdom_abbr, la.class_id AS last_class_id, c.name AS last_class_name
 			 FROM " . DB_PREFIX . "event_rsvp er
 			 JOIN " . DB_PREFIX . "mundane m ON m.mundane_id = er.mundane_id
@@ -439,6 +495,7 @@ class Event extends Ork3
                 $list[] = [
                     'MundaneId' => (int)$r->mundane_id,
                     'Persona' => $r->persona,
+                    'IsLegend' => (bool)(int)$r->is_legend,
                     'Status' => $r->status,
                     'Waivered' => (bool)$r->waivered,
                     'KingdomId' => $r->kingdom_id,
@@ -453,12 +510,27 @@ class Event extends Ork3
         return $this->_rsvpOkResponse(['RsvpPlayers' => $list]);
     }
 
+    // A player's own RSVPs, from the My Amtgard dashboard and the profile card.
+    // An occurrence stays listed until it has ENDED, not until it starts: players
+    // use this list to jump straight to the event they are standing at today, so
+    // it has to survive the moment the event begins. The window is the end DAY,
+    // not the end instant -- a multi-day occurrence whose last day is stored with
+    // a midnight end time is still running that day -- and an occurrence with a
+    // missing or zero event_end falls back to its start date.
+    //
+    // The cutoff date comes from PHP, NOT from CURDATE(). PHP runs
+    // America/Chicago (config.php) while MySQL runs UTC, so CURDATE() rolls over
+    // to tomorrow at 7 PM Central -- and every event still running that evening
+    // would be compared against tomorrow's date and dropped. That is the exact
+    // window this method exists to cover, so both sides of the comparison have
+    // to be read off the same clock.
     public function GetUpcomingRsvps($request)
     {
         $mundaneId = (int)($request['MundaneId'] ?? 0);
         if (!valid_id($mundaneId)) {
             return InvalidParameter('MundaneId is required.');
         }
+        $today = date('Y-m-d');
         $this->db->Clear();
         $r = $this->db->DataSet(
             "SELECT er.event_calendardetail_id, e.event_id, e.name AS event_name, cd.event_start, cd.event_end
@@ -466,7 +538,7 @@ class Event extends Ork3
 			 JOIN " . DB_PREFIX . "event_calendardetail cd ON cd.event_calendardetail_id = er.event_calendardetail_id
 			 JOIN " . DB_PREFIX . "event e ON e.event_id = cd.event_id
 			 WHERE er.mundane_id = " . (int)$mundaneId . "
-			   AND cd.event_start > NOW()
+			   AND DATE(CASE WHEN cd.event_end >= cd.event_start THEN cd.event_end ELSE cd.event_start END) >= '" . $today . "'
 			 ORDER BY cd.event_start ASC"
         );
         $list = [];
@@ -825,11 +897,26 @@ class Event extends Ork3
         if ($mundane_id > 0 && Ork3::$Lib->authorization->HasAuthority($mundane_id, AUTH_EVENT, $request['EventId'], AUTH_CREATE)) {
 
             if (valid_id($request['Current']) && valid_id($request['EventId'])) {
-                $this->detail->clear();
-                $this->detail->event_id = $request['EventId'];
-                if ($this->detail->find()) {
-                    $this->detail->current = 0;
-                    $this->detail->save();
+                // find()+save() clears the flag on ONE prior occurrence, so an
+                // event with two or more of them ended up with several rows still
+                // holding current = 1. PlayAmtgard filters on current = 1, so the
+                // public "play Amtgard near me" feed could list the same event
+                // twice or surface a stale occurrence. SetCurrent already used a
+                // set-based UPDATE for exactly this reason; match it.
+                $this->db->Clear();
+                $this->db->Execute('UPDATE ' . DB_PREFIX . 'event_calendardetail SET current = 0 WHERE event_id = ' . (int)$request['EventId']);
+            }
+
+            // BR-054: no "Held At" park and no address/city/province given -> default to
+            // the parent event's own park so the occurrence still shows a location.
+            if (!valid_id($request['AtParkId'] ?? 0)
+                && trim((string)($request['Address'] ?? '')) === ''
+                && trim((string)($request['City'] ?? '')) === ''
+                && trim((string)($request['Province'] ?? '')) === '') {
+                $this->db->Clear();
+                $_evpark = $this->db->DataSet('SELECT park_id FROM ' . DB_PREFIX . 'event WHERE event_id = ' . (int)$request['EventId']);
+                if ($_evpark && $_evpark->Next() && valid_id($_evpark->park_id)) {
+                    $request['AtParkId'] = (int)$_evpark->park_id;
                 }
             }
 
@@ -1005,7 +1092,30 @@ class Event extends Ork3
             $this->detail->clear();
             $this->detail->event_calendardetail_id = $request['EventCalendarDetailId'];
             if ($this->detail->find()) {
+                // Hard-deleting an occurrence used to write no audit row at all.
+                $prior_state = [
+                    'event_calendardetail_id' => (int)$this->detail->event_calendardetail_id,
+                    'event_id'    => (int)$this->detail->event_id,
+                    'event_start' => $this->detail->event_start,
+                    'event_end'   => $this->detail->event_end,
+                    'description' => $this->detail->description,
+                    'address'     => $this->detail->address,
+                    'city'        => $this->detail->city,
+                    'province'    => $this->detail->province,
+                    'postal_code' => $this->detail->postal_code,
+                    'country'     => $this->detail->country,
+                    'price'       => $this->detail->price,
+                    'current'     => (int)$this->detail->current,
+                ];
                 $this->detail->delete();
+                Ork3::$Lib->dangeraudit->audit(
+                    __CLASS__ . '::' . __FUNCTION__,
+                    $request,
+                    'Event',
+                    (int)$event_id,
+                    $prior_state,
+                    null
+                );
                 return Success();
             } else {
                 return ProcessingError('Event Calendar Detail is missing after it was found.  Race conditions eminent!');
@@ -1120,66 +1230,77 @@ class Event extends Ork3
 
         logtrace("SetEventDetails()", $request);
 
-        $isStaffManager = false;
-        if (valid_id($mundane_id) && valid_id($request['EventCalendarDetailId'] ?? '')) {
-            $this->db->Clear();
-            $staffCheck = $this->db->DataSet('SELECT 1 FROM ' . DB_PREFIX . 'event_staff WHERE event_calendardetail_id = ' . (int)$request['EventCalendarDetailId'] . ' AND mundane_id = ' . (int)$mundane_id . ' AND can_manage = 1 LIMIT 1');
-            $isStaffManager = $staffCheck && $staffCheck->Next();
-        }
-        if (valid_id($mundane_id) && (Ork3::$Lib->authorization->HasAuthority($mundane_id, AUTH_EVENT, $request['EventId'], AUTH_EDIT) || $isStaffManager)) {
-
-            $this->detail->clear();
-            $this->detail->event_id = $request['EventId'];
-            $this->detail->event_calendardetail_id = $request['EventCalendarDetailId'];
-            if (valid_id($request['EventCalendarDetailId']) && $this->detail->find()) {
-
-                $hasAddress = !empty(trim(($request['Address'] ?? '') . ($request['City'] ?? '') . ($request['Province'] ?? '') . ($request['PostalCode'] ?? '')));
-                $details  = $hasAddress ? $this->_geocodeCached($request['Address'], $request['City'], $request['Province'], $request['PostalCode']) : false;
-                $geocode  = ($details && !empty($details['Geocode'])) ? json_decode($details['Geocode']) : null;
-
-                $this->detail->event_id = $request['EventId'];
-                $this->detail->price = $request['Price'];
-                $this->detail->event_start = $request['EventStart'];
-                $this->detail->event_end = $request['EventEnd'];
-                $this->detail->description = trim($request['Description']);
-                $this->detail->url = $request['Url'];
-                $this->detail->url_name = $request['UrlName'];
-                if ($hasAddress) {
-                    $this->detail->address    = isset($details['Address']) ? $details['Address'] : $request['Address'];
-                    $this->detail->province   = isset($details['Province']) ? $details['Province'] : $request['Province'];
-                    $this->detail->postal_code = isset($details['PostalCode']) ? $details['PostalCode'] : $request['PostalCode'];
-                    $this->detail->city       = isset($details['City']) ? $details['City'] : $request['City'];
-                    $this->detail->country    = $request['Country'];
-                } else {
-                    $this->detail->address     = '';
-                    $this->detail->province    = '';
-                    $this->detail->postal_code = '';
-                    $this->detail->city        = '';
-                    $this->detail->country     = '';
-                }
-                $this->detail->map_url = $request['MapUrl'];
-                $this->detail->map_url_name = $request['MapUrlName'];
-                $this->detail->event_type = $request['EventType'] ?? null;
-                $this->detail->modified = date('Y-m-d H:i:s');
-                $this->detail->google_geocode = $details ? $details['Geocode'] : null;
-                $this->detail->location = $details ? $details['Location'] : null;
-                $this->detail->latitude = ($geocode && isset($geocode->results[0])) ? $geocode->results[0]->geometry->location->lat : null;
-                $this->detail->longitude = ($geocode && isset($geocode->results[0])) ? $geocode->results[0]->geometry->location->lng : null;
-                Ork3::$Lib->heraldry->SetEventHeraldry($request);
-                $this->detail->save();
-                if (valid_id($request['Current'])) {
-                    logtrace("SetEventDetails", array( 'Token' => $request['Token'], 'EventId' => $request['EventId'], 'EventCalendarDetailId' => $request['EventCalendarDetailId'], 'Current' => 1));
-                    $this->SetCurrent(array( 'Token' => $request['Token'], 'EventCalendarDetailId' => $request['EventCalendarDetailId'], 'Current' => 1));
-                }
-                logtrace('SetEventDetails', $request);
-                Ork3::$Lib->ghettocache->bust_event_search((int) $request['EventId']);
-                return Success();
-            } else {
-                return InvalidParameter('');
-            }
-        } else {
+        if (!valid_id($mundane_id)) {
             return NoAuthorization();
         }
+        if (!valid_id($request['EventCalendarDetailId'] ?? '')) {
+            return InvalidParameter('');
+        }
+
+        $this->db->Clear();
+        $staffCheck = $this->db->DataSet('SELECT 1 FROM ' . DB_PREFIX . 'event_staff WHERE event_calendardetail_id = ' . (int)$request['EventCalendarDetailId'] . ' AND mundane_id = ' . (int)$mundane_id . ' AND can_manage = 1 LIMIT 1');
+        $isStaffManager = $staffCheck && $staffCheck->Next();
+
+        // Load the occurrence FIRST, then authorize against the event it actually
+        // belongs to -- never against the caller-supplied EventId. Setting both
+        // event_id and the primary key before find() is not an ownership filter:
+        // YapoWhere::GenerateSql drops every non-PK field from the WHERE clause
+        // once the primary key is set, so the lookup collapses to
+        // "WHERE event_calendardetail_id = ?" and matches any occurrence in any
+        // kingdom.
+        $this->detail->clear();
+        $this->detail->event_calendardetail_id = $request['EventCalendarDetailId'];
+        if (!$this->detail->find()) {
+            return InvalidParameter('');
+        }
+        $owning_event_id = (int)$this->detail->event_id;
+
+        if (!$isStaffManager && !Ork3::$Lib->authorization->HasAuthority($mundane_id, AUTH_EVENT, $owning_event_id, AUTH_EDIT)) {
+            return NoAuthorization();
+        }
+
+        $hasAddress = !empty(trim(($request['Address'] ?? '') . ($request['City'] ?? '') . ($request['Province'] ?? '') . ($request['PostalCode'] ?? '')));
+        $details  = $hasAddress ? $this->_geocodeCached($request['Address'], $request['City'], $request['Province'], $request['PostalCode']) : false;
+        $geocode  = ($details && !empty($details['Geocode'])) ? json_decode($details['Geocode']) : null;
+
+        // event_id is deliberately NOT reassigned from the request. Editing an
+        // occurrence must never re-parent it onto a different event.
+        $this->detail->price = $request['Price'];
+        $this->detail->event_start = $request['EventStart'];
+        $this->detail->event_end = $request['EventEnd'];
+        $this->detail->description = trim($request['Description']);
+        $this->detail->url = $request['Url'];
+        $this->detail->url_name = $request['UrlName'];
+        if ($hasAddress) {
+            $this->detail->address    = isset($details['Address']) ? $details['Address'] : $request['Address'];
+            $this->detail->province   = isset($details['Province']) ? $details['Province'] : $request['Province'];
+            $this->detail->postal_code = isset($details['PostalCode']) ? $details['PostalCode'] : $request['PostalCode'];
+            $this->detail->city       = isset($details['City']) ? $details['City'] : $request['City'];
+            $this->detail->country    = $request['Country'];
+        } else {
+            $this->detail->address     = '';
+            $this->detail->province    = '';
+            $this->detail->postal_code = '';
+            $this->detail->city        = '';
+            $this->detail->country     = '';
+        }
+        $this->detail->map_url = $request['MapUrl'];
+        $this->detail->map_url_name = $request['MapUrlName'];
+        $this->detail->event_type = $request['EventType'] ?? null;
+        $this->detail->modified = date('Y-m-d H:i:s');
+        $this->detail->google_geocode = $details ? $details['Geocode'] : null;
+        $this->detail->location = $details ? $details['Location'] : null;
+        $this->detail->latitude = ($geocode && isset($geocode->results[0])) ? $geocode->results[0]->geometry->location->lat : null;
+        $this->detail->longitude = ($geocode && isset($geocode->results[0])) ? $geocode->results[0]->geometry->location->lng : null;
+        Ork3::$Lib->heraldry->SetEventHeraldry($request);
+        $this->detail->save();
+        if (valid_id($request['Current'])) {
+            logtrace("SetEventDetails", array( 'Token' => $request['Token'], 'EventId' => $request['EventId'], 'EventCalendarDetailId' => $request['EventCalendarDetailId'], 'Current' => 1));
+            $this->SetCurrent(array( 'Token' => $request['Token'], 'EventCalendarDetailId' => $request['EventCalendarDetailId'], 'Current' => 1));
+        }
+        logtrace('SetEventDetails', $request);
+        Ork3::$Lib->ghettocache->bust_event_search($owning_event_id);
+        return Success();
     }
 
     public function DeleteEvent($request)

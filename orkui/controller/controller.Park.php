@@ -57,8 +57,33 @@ class Controller_Park extends Controller
         // [TOURNAMENTS HIDDEN] $this->data['park_tournaments'] = [];
     }
 
+    /**
+     * Park hero Avg / Week and Avg / Month for the In-Person / Online / All control
+     * (default All). Informational only; the kingdom CountOnlineAttendance setting
+     * never applies. Public, like the profile it refreshes.
+     */
+    public function attendance_averages_json($park_id = null)
+    {
+        session_write_close(); // release session lock so navigation is not blocked
+        $pid  = (int)preg_replace('/[^0-9]/', '', (string)$park_id);
+        $type = isset($_GET['AttendanceType']) && is_string($_GET['AttendanceType']) ? $_GET['AttendanceType'] : 'all';
+        $this->load_model('ParkProfile');
+        $averages = $pid > 0 ? $this->ParkProfile->attendance_averages($pid, $type) : ['MonthlyAvg' => 0, 'WeeklyAvg' => 0];
+        header('Content-Type: application/json');
+        echo json_encode([
+            'WeeklyAvg'  => (float)$averages['WeeklyAvg'],
+            'MonthlyAvg' => (float)$averages['MonthlyAvg'],
+        ]);
+        exit();
+    }
+
     public function profile($park_id = null)
     {
+        // Same-slug kingdom-original ladders, so the rank pickers can say when the
+        // recipient already holds the equivalent ladder in another kingdom.
+        // Informational only -- see Award::pseudoLadderSiblings().
+        $this->load_model('Award');
+        $this->data['PseudoLadderSiblings'] = $this->Award->pseudo_ladder_siblings();
         $this->template = '../revised-frontend/Parknew_index.tpl';
         $park_id = preg_replace('/[^0-9]/', '', $park_id);
         if (!valid_id($park_id)) {
@@ -86,6 +111,138 @@ class Controller_Park extends Controller
             header('Location: ' . UIR);
             exit;
         }
+
+        // Link-preview card (text-only; image policy pending): park name plus
+        // where it is — the question anyone tapping a shared park link has.
+        // Also the search snippet (default.theme reuses og description for
+        // <meta name=description>), so it carries the meeting schedule too:
+        // "where" and "when" are the two things a searcher wants.
+        $_ogPi = $this->data['park_info']['ParkInfo'];
+        $_ogLoc = trim(implode(', ', array_filter(array(
+            (string)($_ogPi['City'] ?? ''),
+            (string)($_ogPi['Province'] ?? ''),
+        ))));
+        $_ogMeets = array();
+        // Main park day first: rows come in DB order, but the description
+        // should lead with Purpose 'park-day' (Felfrost: Sunday is the park
+        // day, Tue/Wed are practices — Sunday must not fall off the cap).
+        $_ogPdRows = (array)($this->data['park_days']['ParkDays'] ?? array());
+        usort($_ogPdRows, function ($a, $b) {
+            return (($a['Purpose'] ?? '') === 'park-day' ? 0 : 1)
+                <=> (($b['Purpose'] ?? '') === 'park-day' ? 0 : 1);
+        });
+        foreach ($_ogPdRows as $_ogPd) {
+            $_ogWd  = ucfirst(strtolower((string)($_ogPd['WeekDay'] ?? '')));
+            $_ogLbl = '';
+            switch ((string)($_ogPd['Recurrence'] ?? '')) {
+                case 'weekly':
+                    $_ogLbl = $_ogWd !== '' ? $_ogWd . 's' : '';
+                    break;
+                case 'week-of-month':
+                    $_ogOrd = array(1 => '1st', 2 => '2nd', 3 => '3rd', 4 => '4th', 5 => '5th');
+                    $_ogWom = (int)($_ogPd['WeekOfMonth'] ?? 0);
+                    $_ogLbl = ($_ogWd !== '' && isset($_ogOrd[$_ogWom])) ? 'the ' . $_ogOrd[$_ogWom] . ' ' . $_ogWd : '';
+                    break;
+                case 'every-x-weeks':
+                    $_ogN = (int)($_ogPd['WeekInterval'] ?? 0);
+                    $_ogLbl = $_ogN > 1 ? 'every ' . $_ogN . ' weeks' : '';
+                    break;
+            }
+            if ($_ogLbl === '') {
+                continue;
+            }
+            $_ogT = trim((string)($_ogPd['Time'] ?? ''));
+            if ($_ogT !== '' && ($_ogTs = strtotime($_ogT)) !== false) {
+                $_ogLbl .= ' at ' . date('g:i A', $_ogTs);
+            }
+            $_ogMeets[] = $_ogLbl;
+            if (count($_ogMeets) >= 2) {
+                break;
+            }
+        }
+        $_ogParkName = (string)($_ogPi['ParkName'] ?? '') ?: (string)($this->session->park_name ?: 'Amtgard Park');
+        // A defunct park must not advertise a meeting schedule in search
+        // snippets — say what it is (historical record) and point onward.
+        // Ken's call (2026-08-26): defunct parks are also noindexed — the page
+        // stays reachable for community history, but search impressions should
+        // go to active chapters, not retired ones.
+        $_ogInactive = (trim((string)($_ogPi['Active'] ?? 'Active')) !== 'Active');
+        if ($_ogInactive) {
+            $this->data['no_index'] = true;
+        }
+        $og = array(
+            'title'       => $_ogParkName,
+            'url'         => UIR . 'Park/profile/' . (int)$park_id,
+            'description' => $_ogInactive
+                ? $_ogParkName . ' — former Amtgard LARP chapter' . ($_ogLoc !== '' ? ' in ' . $_ogLoc : '')
+                    . ($this->session->kingdom_name ? ' (' . $this->session->kingdom_name . ')' : '')
+                    . '. No longer active; historical roster and awards. Find active chapters on the Amtgard Atlas.'
+                : $_ogParkName . ' — Amtgard LARP chapter' . ($_ogLoc !== '' ? ' in ' . $_ogLoc : '')
+                    . ($this->session->kingdom_name ? ' (' . $this->session->kingdom_name . ')' : '') . '.'
+                    . (!empty($_ogMeets) ? ' Meets ' . implode(' and ', $_ogMeets) . '.' : ''),
+        );
+        // Park heraldry over the site logo when it exists (Ken's call).
+        if (!empty($_ogPi['HasHeraldry']) && !empty($this->data['park_info']['Heraldry']['Url'])) {
+            $og['image'] = (string)$this->data['park_info']['Heraldry']['Url'];
+            $og['image:width'] = '';
+            $og['image:height'] = '';
+        }
+        $this->data['og'] = $og;
+
+        // schema.org Event markup for the park's next concrete park days —
+        // Google's guidelines want individual occurrences, not "every
+        // Saturday", so each recurrence rule contributes its next two dates.
+        // This is the "larp near me" surface: a weekly free park day is the
+        // most recruit-friendly event Amtgard runs.
+        $_pdLabels = array(
+            'park-day'         => 'Amtgard Park Day',
+            'fighter-practice' => 'Amtgard Fighter Practice',
+            'arts-day'         => 'Amtgard Arts & Sciences Day',
+            'other'            => 'Amtgard Gathering',
+        );
+        $_pdEvents = array();
+        foreach (($this->data['park_days']['ParkDays'] ?? array()) as $_pd) {
+            if (!empty($_pd['Online'])) {
+                continue; // in-person occurrences only, matching the weather page
+            }
+            // Alternate-location park days carry their own address; default to
+            // the park's.
+            $_pdAlt = !empty($_pd['AlternateLocation']) && trim((string)($_pd['Address'] ?? '')) !== '';
+            foreach (ork_parkday_next_occurrences($_pd) as $_pdDate) {
+                $_pdTime = trim((string)($_pd['Time'] ?? ''));
+                $_pdTimed = ($_pdTime !== '' && $_pdTime !== '00:00:00');
+                $_pdLd = ork_event_jsonld(array(
+                    'name'        => trim(($this->session->park_name ?: 'Amtgard') . ' ' . ($_pdLabels[$_pd['Purpose'] ?? ''] ?? 'Amtgard Park Day')),
+                    'start'       => $_pdDate . ($_pdTimed ? ' ' . $_pdTime : ''),
+                    'all_day'     => !$_pdTimed,
+                    'description' => (string)($_pd['Description'] ?? ''),
+                    'image'       => (string)($og['image'] ?? ''),
+                    'venue'       => (string)($this->session->park_name ?: ''),
+                    'street'      => $_pdAlt ? (string)$_pd['Address'] : (string)($_ogPi['Address'] ?? ''),
+                    'city'        => $_pdAlt ? (string)($_pd['City'] ?? '') : (string)($_ogPi['City'] ?? ''),
+                    'province'    => $_pdAlt ? (string)($_pd['Province'] ?? '') : (string)($_ogPi['Province'] ?? ''),
+                    'postal'      => $_pdAlt ? (string)($_pd['PostalCode'] ?? '') : (string)($_ogPi['PostalCode'] ?? ''),
+                    'organizer'   => (string)($this->session->kingdom_name ?: ''),
+                    'organizer_url' => valid_id($this->session->kingdom_id) ? UIR . 'Kingdom/profile/' . (int)$this->session->kingdom_id : '',
+                    'url'         => $og['url'],
+                ));
+                if ($_pdLd !== array()) {
+                    $_pdEvents[] = $_pdLd;
+                }
+                if (count($_pdEvents) >= 6) {
+                    break 2;
+                }
+            }
+        }
+        if ($_pdEvents !== array()) {
+            $this->data['jsonld'] = $_pdEvents;
+        }
+
+        // "Is there many people at field today?" — distinct players credited
+        // today; the Next Park Day card shows it when today IS a park day.
+        $_fieldToday = $this->Report->GetParkFieldCountToday(array('ParkId' => $park_id));
+        $this->data['TodayAtField'] = (int)($_fieldToday['Count'] ?? 0);
+
         $this->load_model('Weather');
         $this->data['park_weather']     = $this->Weather->for_park($park_id);
         $_park_officers = $this->Park->get_officers($park_id, $this->session->token);
@@ -149,8 +306,15 @@ class Controller_Park extends Controller
         $this->data['IsOwnPark']     = $uid > 0 && (int)($this->session->park_id ?? 0) === (int)$park_id;
         $this->data['CanManagePark'] = $uid > 0
             && $this->Authorization->has_authority($uid, AUTH_PARK, (int)$park_id, AUTH_EDIT);
+        // Bonus Credits button + modal: park EDIT, or a manager of the park's kingdom.
+        $this->load_model('BonusCredit');
+        $this->data['CanBonusCredits'] = $uid > 0 && $this->BonusCredit->can_grant($uid, (int)$park_id);
         $this->data['CanAdminPark']  = $uid > 0
             && $this->Authorization->has_authority($uid, AUTH_PARK, (int)$park_id, AUTH_CREATE);
+        // The Scrolls links ask Scrollery's own issuing gate (AUTH_EDIT), the one
+        // Scrollery/create and /bulk enforce, not CanAdminPark's AUTH_CREATE.
+        $this->load_model('Scrollery');
+        $this->data['CanIssueScrolls'] = $uid > 0 && $this->Scrollery->may_issue_for($uid, 'park', (int)$park_id);
         // Park admins can merge two players who both belong to THIS park.
         // Cross-park or cross-kingdom merges still need higher rights and are
         // performed from the kingdom profile. The server-side MergePlayer
@@ -163,23 +327,30 @@ class Controller_Park extends Controller
             ? (bool)(int)$knConfigs['AwardRecsPublic']['Value']
             : true;
         $this->data['AwardRecsPublic'] = $recsPublic;
+        $this->load_model('Authorization');
+        $this->data['CallerIsOrkAdmin'] = $uid > 0 && $this->Authorization->has_authority((int) $uid, AUTH_ADMIN, 0, AUTH_EDIT);
 
         $this->data['AwardRecommendations'] = [];
-        $canManagePark = $this->data['CanManagePark'] ?? false;
-        if ($recsPublic || $canManagePark) {
-            $this->data['ShowRecsTab'] = true;
-            $recs = $this->Reports->recommended_awards(['KingdomId' => 0, 'ParkId' => $park_id, 'PlayerId' => 0, 'RequestedBy' => $uid]);
+        $canManagePark = (bool)($this->data['CanManagePark'] ?? false);
+        // An empty list may only mean the viewer isn't allowed to see it.
+        $this->data['RecsHiddenBySetting'] = !$recsPublic && !$canManagePark;
+        // The tab always renders; signed-out viewers get a log-in notice and no
+        // rows, whatever the kingdom's setting (RecommendationVisibility::listAccess).
+        $access = RecommendationVisibility::listAccess($uid, $recsPublic, $canManagePark);
+        $this->data['ShowRecsTab'] = true;
+        $this->data['RecsLoginRequired'] = $access === 'login';
+        if ($access === 'all') {
+            $recs = $this->Reports->recommended_awards(['KingdomId' => 0, 'ParkId' => $park_id, 'PlayerId' => 0, 'RequestedBy' => $uid, 'Token' => $this->session->token]);
             $this->data['AwardRecommendations'] = is_array($recs) ? $recs : [];
-        } elseif ($uid > 0) {
-            $recs = $this->Reports->recommended_awards(['KingdomId' => 0, 'ParkId' => $park_id, 'PlayerId' => 0, 'RequestedBy' => $uid]);
+        } elseif ($access === 'own') {
+            $recs = $this->Reports->recommended_awards(['KingdomId' => 0, 'ParkId' => $park_id, 'PlayerId' => 0, 'RequestedBy' => $uid, 'Token' => $this->session->token]);
             $allRecs = is_array($recs) ? $recs : [];
             $myRecs = array_values(array_filter($allRecs, function ($r) use ($uid) {
                 return (int)$r['RecommendedById'] === $uid;
             }));
+            // Shown even with none of their own: the tab then says why it is
+            // empty and still offers the Recommend button.
             $this->data['AwardRecommendations'] = $myRecs;
-            $this->data['ShowRecsTab'] = !empty($myRecs);
-        } else {
-            $this->data['ShowRecsTab'] = false;
         }
 
         // "My Circles" filter: the viewer's peerage voting circle, as a set of award_ids.
@@ -187,6 +358,19 @@ class Controller_Park extends Controller
         $this->load_model('Player');
         $this->data['ViewerCircleAwardIds'] = $uid > 0 ? $this->Player->get_circle_award_ids($uid) : array();
         $this->data['ViewerHasCircle']      = !empty($this->data['ViewerCircleAwardIds']);
+
+        $this->load_model('Court');
+        $this->data['CanManageCourt']      = $uid > 0 && $this->Court->can_manage($uid, (int)$this->session->kingdom_id, (int)$park_id);
+        // Offered to an officer of this park or its kingdom. The player search is
+        // kingdom-wide, so the modal re-checks against each picked recipient
+        // (ParkAjax monarchyonlyeligible); the server's create path stays the authority.
+        $this->data['CanMonarchyOnlyRec']  = $uid > 0 && $this->Player->monarchy_only_level($uid, (int)($this->data['park_info']['ParkInfo']['KingdomId'] ?? 0), (int)$park_id) > 0;
+        $this->data['CourtList']           = [];
+        $this->data['CourtUpcomingEvents'] = [];
+        if ($this->data['CanManageCourt']) {
+            $this->data['CourtList']           = $this->Court->get_court_list((int)$this->session->kingdom_id, (int)$park_id);
+            $this->data['CourtUpcomingEvents'] = $this->Court->get_upcoming_events((int)$this->session->kingdom_id);
+        }
 
         $this->data['PronounList']          = $this->Pronoun->fetch_pronoun_list();
         $this->data['PronounOptionsCreate'] = $this->Pronoun->fetch_pronoun_option_list(null);

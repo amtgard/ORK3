@@ -35,6 +35,14 @@ $avg_attendance = $total_events > 0 ? round($total_attendance / $total_events, 1
 	filter: grayscale(0.5);
 	transition: opacity 0.2s, filter 0.2s;
 }
+/* Table sits in .rp-main (no .rp-table-area) — give its wrapper the report card surface */
+#ea-table-wrap {
+	background: var(--rp-bg-table, var(--ork-card-bg));
+	border: 1px solid var(--rp-border);
+	border-radius: 8px;
+	padding: 14px 16px;
+	box-shadow: var(--ork-shadow-card);
+}
 html[data-theme="dark"] .rp-stats-filter-notice { background: #2d2b0e; border-color: #854d0e; color: #fde68a; }
 html[data-theme="dark"] .rp-main .dataTables_wrapper .dataTables_filter input,
 html[data-theme="dark"] .rp-main .dataTables_wrapper .dataTables_length select {
@@ -47,11 +55,11 @@ html[data-theme="dark"] .rp-main .dataTables_wrapper .dataTables_length select:f
 html[data-theme="dark"] .rp-main .dataTables_wrapper .dataTables_filter label,
 html[data-theme="dark"] .rp-main .dataTables_wrapper .dataTables_length label { color: #a0aec0; }
 html[data-theme="dark"] .rp-main .dataTables_wrapper .dataTables_info { color: #718096; }
-html[data-theme="dark"] .rp-main .dataTables_wrapper .dataTables_paginate .paginate_button { background: #374151 !important; border-color: #4a5568 !important; color: #cbd5e0 !important; }
+html[data-theme="dark"] .rp-main .dataTables_wrapper .dataTables_paginate .paginate_button { background: var(--ork-bg-tertiary) !important; border-color: #4a5568 !important; color: #cbd5e0 !important; }
 html[data-theme="dark"] .rp-main .dataTables_wrapper .dataTables_paginate .paginate_button:hover { background: #4a5568 !important; border-color: #718096 !important; color: #e2e8f0 !important; }
 html[data-theme="dark"] .rp-main .dataTables_wrapper .dataTables_paginate .paginate_button.disabled,
 html[data-theme="dark"] .rp-main .dataTables_wrapper .dataTables_paginate .paginate_button.disabled:hover { background: #2d3748 !important; border-color: #4a5568 !important; color: #718096 !important; }
-html[data-theme="dark"] .rp-main table.dataTable thead th { background: #374151; color: #e2e8f0; border-color: #4a5568; }
+html[data-theme="dark"] .rp-main table.dataTable thead th { background: var(--ork-bg-tertiary); color: #e2e8f0; border-color: #4a5568; }
 html[data-theme="dark"] .rp-main table.dataTable thead th:hover { background: #4a5568; }
 html[data-theme="dark"] .rp-main table.dataTable tbody td { border-color: #4a5568; color: #cbd5e0; }
 html[data-theme="dark"] .rp-main table.dataTable tbody tr:hover > td { background: #4a5568; }
@@ -119,7 +127,7 @@ html[data-theme="dark"] .rp-main table.dataTable tbody tr.even > td { background
 	<!-- ── Table ──────────────────────────────────────────────── -->
 	<div class="rp-body">
 		<div class="rp-main" style="flex:1;min-width:0">
-			<div id="ea-table-loading" style="text-align:center;padding:40px 0;color:#a0aec0">
+			<div id="ea-table-loading" style="text-align:center;padding:40px 0;color:var(--ork-text-on-ground)">
 				<i class="fas fa-spinner fa-spin" style="font-size:28px;display:block;margin-bottom:10px"></i>
 				Loading&hellip;
 			</div>

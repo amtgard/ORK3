@@ -34,6 +34,9 @@ class Controller_AdminAjax extends Controller
             $results = $this->Search->scoped_player_search([
                 'Query' => $q,
                 'Scope' => 'global',
+                // Already behind the global-admin gate above; Legends only on explicit opt-in.
+                'IncludeLegend' => $_GET['include_legend'] ?? '',
+                'CallerUserId'  => $uid,
                 'Limit' => 20,
                 'Format' => 'admin',
             ]);
@@ -79,7 +82,7 @@ class Controller_AdminAjax extends Controller
             ]);
             echo ($r['Status'] == 0)
                 ? json_encode(['status' => 0])
-                : json_encode(['status' => $r['Status'], 'error' => ($r['Error'] ?? 'Error') . ': ' . ($r['Detail'] ?? '')]);
+                : json_encode(['status' => $r['Status'], 'error' => rtrim(($r['Error'] ?? 'Error') . ': ' . ($r['Detail'] ?? ''), ': ')]);
 
         } else {
             echo json_encode(['status' => 1, 'error' => 'Unknown action']);
@@ -114,7 +117,13 @@ class Controller_AdminAjax extends Controller
             fn ($id) => $id > 0 && $id < 100000
         ));
 
-        $payload = $this->AdminDashboard->state_of_amtgard_chart_section(trim($section ?? ''), $start, $end, $kingdom_ids);
+        // In-Person / Online / All; anything else (or an array) is All.
+        $attendance_type = is_string($_GET['AttendanceType'] ?? null) ? $_GET['AttendanceType'] : 'all';
+
+        // Compare toggle: the cheap sections also return the same dates one year earlier.
+        $compare = (($_GET['compare'] ?? '') === '1');
+
+        $payload = $this->AdminDashboard->state_of_amtgard_chart_section(trim($section ?? ''), $start, $end, $kingdom_ids, $attendance_type, $compare);
         if ($payload === null) {
             echo json_encode(['error' => 'Unknown section.']);
         } else {

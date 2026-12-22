@@ -201,6 +201,118 @@ final class EventRsvpTest extends TestCase
         $this->assertNotContains($past['detail_id'], $detailIds);
     }
 
+    public function testGetUpcomingRsvpsKeepsInProgressEvent(): void
+    {
+        $ctx = $this->fixture->createInProgressOccurrence('upcoming-inprogress');
+        $this->fixture->insertRsvp($ctx['detail_id'], $ctx['mundane_id'], 'going');
+
+        $list = $this->model->get_upcoming_rsvps($ctx['mundane_id']);
+
+        $this->assertContains($ctx['detail_id'], array_column($list, 'EventCalendarDetailId'));
+    }
+
+    public function testGetUpcomingRsvpsKeepsMultiDayEventEndingAtMidnightToday(): void
+    {
+        $ctx = $this->fixture->createMidnightEndTodayOccurrence('upcoming-midnight');
+        $this->fixture->insertRsvp($ctx['detail_id'], $ctx['mundane_id'], 'going');
+
+        $list = $this->model->get_upcoming_rsvps($ctx['mundane_id']);
+
+        $this->assertContains($ctx['detail_id'], array_column($list, 'EventCalendarDetailId'));
+    }
+
+    public function testGetUpcomingRsvpsFallsBackToStartWhenEndIsZero(): void
+    {
+        // Anchored to today's DATE, not a relative offset: strtotime('-3 hours')
+        // lands on yesterday whenever the suite runs between midnight and 3 AM,
+        // which would make this case pass or fail by time of day.
+        $today = $this->fixture->createZeroEndOccurrence(
+            date('Y-m-d') . ' 09:00:00',
+            'upcoming-zeroend-today'
+        );
+        $past = $this->fixture->createZeroEndOccurrence(
+            date('Y-m-d H:i:s', strtotime('-30 days')),
+            'upcoming-zeroend-past'
+        );
+        $this->fixture->insertRsvp($today['detail_id'], $today['mundane_id'], 'going');
+        $this->fixture->insertRsvp($past['detail_id'], $today['mundane_id'], 'going');
+
+        $detailIds = array_column($this->model->get_upcoming_rsvps($today['mundane_id']), 'EventCalendarDetailId');
+
+        $this->assertContains($today['detail_id'], $detailIds);
+        $this->assertNotContains($past['detail_id'], $detailIds);
+    }
+
+    public function testDatedRsvpRejectsEndedEvent(): void
+    {
+        $ctx = $this->fixture->createPastOccurrence('dated-ended');
+
+        $r = $this->datedRsvp($ctx);
+
+        $this->assertSame(ServiceErrorIds::InvalidParameter, $r['Status']);
+        $this->assertSame('Event has ended.', $r['Detail']);
+    }
+
+    public function testDatedRsvpAllowsFutureEventWithZeroEnd(): void
+    {
+        $ctx = $this->fixture->createZeroEndOccurrence(
+            date('Y-m-d H:i:s', strtotime('+30 days')),
+            'dated-zeroend-future'
+        );
+
+        $r = $this->datedRsvp($ctx);
+
+        $this->assertSame(ServiceErrorIds::Success, $r['Status']['Status'] ?? $r['Status']);
+        $this->assertSame('going', $this->model->get_rsvp($ctx['detail_id'], $ctx['mundane_id']));
+    }
+
+    public function testDatedRsvpAllowsFutureEventWithEndBeforeStart(): void
+    {
+        // A mistyped end year: the occurrence starts next month, but its end
+        // reads two years ago.
+        $ctx = $this->fixture->createOccurrenceAt(
+            'dated-endbeforestart',
+            date('Y-m-d H:i:s', strtotime('+30 days')),
+            date('Y-m-d H:i:s', strtotime('-2 years'))
+        );
+
+        $r = $this->datedRsvp($ctx);
+
+        $this->assertSame(ServiceErrorIds::Success, $r['Status']['Status'] ?? $r['Status']);
+    }
+
+    public function testDatedRsvpAllowsZeroEndEventStartedEarlierToday(): void
+    {
+        $ctx = $this->fixture->createZeroEndOccurrence(date('Y-m-d') . ' 00:00:01', 'dated-zeroend-today');
+
+        $r = $this->datedRsvp($ctx);
+
+        $this->assertSame(ServiceErrorIds::Success, $r['Status']['Status'] ?? $r['Status']);
+    }
+
+    public function testDatedRsvpRejectsPastEventWithZeroEnd(): void
+    {
+        $ctx = $this->fixture->createZeroEndOccurrence(
+            date('Y-m-d H:i:s', strtotime('-30 days')),
+            'dated-zeroend-past'
+        );
+
+        $r = $this->datedRsvp($ctx);
+
+        $this->assertSame(ServiceErrorIds::InvalidParameter, $r['Status']);
+        $this->assertSame('Event has ended.', $r['Detail']);
+    }
+
+    /**
+     * @param array{mundane_id: int, detail_id: int, token: string} $ctx
+     */
+    private function datedRsvp(array $ctx): array
+    {
+        unset($_SESSION['is_authorized_mundane_id']);
+
+        return $this->model->set_rsvp_dated($ctx['detail_id'], $ctx['mundane_id'], 'going', $ctx['token']);
+    }
+
     public function testGetKingdomUpcomingEventsExcludesExistingRsvp(): void
     {
         $ctx = $this->fixture->createFutureOccurrence('kingdom-exclude');

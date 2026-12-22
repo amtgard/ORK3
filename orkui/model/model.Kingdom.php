@@ -152,6 +152,11 @@ class Model_Kingdom extends Model
         return $r['KingdomInfo']['KingdomName'];
     }
 
+    public function get_kingdom_info($kingdom_id)
+    {
+        return $this->Kingdom->GetKingdomShortInfo(array('KingdomId' => $kingdom_id));
+    }
+
     public function get_kingdom_shortinfo($kingdom_id)
     {
         return array(
@@ -195,6 +200,12 @@ class Model_Kingdom extends Model
     public function remove_kingdom_heraldry($request)
     {
         return $this->Heraldry->RemoveKingdomHeraldry($request);
+    }
+
+    /** Drop every cached value: see Kingdom::FlushAllCaches(). */
+    public function flush_all_caches(): void
+    {
+        $this->_kingdom()->FlushAllCaches();
     }
 
     private function _kingdom(): Kingdom

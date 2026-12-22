@@ -16,6 +16,7 @@ define('HTTP_TEMPLATE', HTTP_UI . 'template/');
 define('HTTP_ASSETS', 'http://' . $_SERVER['HTTP_HOST'] . '/' . ORK_DIST_NAME . '/assets/');
 define('HTTP_WAIVERS', HTTP_ASSETS . 'waivers/');
 define('HTTP_HERALDRY', HTTP_ASSETS . 'heraldry/');
+define('HTTP_SURVEY_IMAGE', HTTP_ASSETS . 'survey/');
 define('HTTP_PLAYER_IMAGE', HTTP_ASSETS . 'players/');
 define('HTTP_PLAYER_HERALDRY', HTTP_HERALDRY . 'player/');
 define('HTTP_PARK_HERALDRY', HTTP_HERALDRY . 'park/');
@@ -47,6 +48,7 @@ define('DIR_ASSETS', DIR_BASENAME . "assets/");
 define('DIR_TMP', DIR_ASSETS . 'tmp/');
 define('DIR_WAIVERS', DIR_ASSETS . "waivers/");
 define('DIR_HERALDRY', DIR_ASSETS . "heraldry/");
+define('DIR_SURVEY_IMAGE', DIR_ASSETS . "survey/");
 define('DIR_PLAYER_IMAGE', DIR_ASSETS . "players/");
 define('DIR_PLAYER_HERALDRY', DIR_HERALDRY . "player/");
 define('DIR_PARK_HERALDRY', DIR_HERALDRY . "park/");
@@ -87,7 +89,7 @@ define('DB_PREFIX', 'ork_');
 define('CACHE_HOST', 'ork.amtgard.com');
 
 // System Config
-define('LOGIN_TIMEOUT', 72 * 60 * 60);
+define('LOGIN_TIMEOUT', 30 * 24 * 60 * 60);
 define('APP_STAGE', 'DEV');
 define('UI_LOCALITY', 'LOCAL'); // REMOTE
 define('ORK3_SERVICE_URL', HTTP_SERVICE);
@@ -98,8 +100,16 @@ define('DO_SETUP', false);
 define('TRACE', false);
 define('DUMPTRACE', false);
 
+define('GOOGLE_MAPS_API_KEY', '');
 define('GOOGLE_MAPS_ACCESS_API_KEY', '');
 define('SENDGRID_API_KEY', '');
+// Amazon SES SMTP credentials -- the outbound mail path for password reset
+// (Authorization::ResetPassword). Leave empty here; the real values live in
+// prod config.php. With these empty, a reset request fails cleanly and is
+// logged instead of sending mail.
+define('AMAZON_SES_HOST', '');
+define('AMAZON_SES_USERNAME', '');
+define('AMAZON_SES_PASSWORD', '');
 define('BEHOLD_KEY', '');
 // Cloudflare analytics — read-only token + zone tag for the weekly recap's
 // ORK Data section. Leave empty in dev/dist; fill in the real values in prod
@@ -107,9 +117,23 @@ define('BEHOLD_KEY', '');
 define('CF_API_TOKEN', '');
 define('CF_ZONE_ID', '');
 
+// CARTO basemap tile key (Live Attendance + Weather maps). CARTO's free
+// basemaps.cartocdn.com tiles now require a key -- leave empty in dev/dist;
+// fill in the real value in prod config.php.
+define('CARTO_API_KEY', '');
+
 define('IDP_CLIENT_ID', 'ORK_CLIENT_ID');
 define('IDP_CLIENT_SECRET', 'ORK_CLIENT_SECRET');
+
+// Survey "Update my answers": the secret that keys each respondent's private
+// edit link. Used for nothing else, so rotating other credentials never cuts
+// respondents off. At least 32 characters; generate one with
+//   php -r 'echo bin2hex(random_bytes(32)), PHP_EOL;'
+// Empty (or unset, with no SURVEY_EDIT_SECRET environment variable) turns the
+// feature off. Changing it later ends every open survey's edit links.
+define('SURVEY_EDIT_SECRET', '');
 define('IDP_BASE_URL', 'https://idp.amtgard.com');
+define('IDP_API_URL', 'https://idp.amtgard.com');
 
 // INCLUDE
 require_once(DIR_LIB . 'mail.php');
