@@ -768,67 +768,123 @@
 		};
 	};
 
-	/* PALADIN and ANTI-PALADIN: power races around the border, meets, and a phoenix comes up through it. */
-	function phoenix(g, s, spread, flap, t, pal) {
-		var sd, i, q; g.save(); g.scale(s, s); g.lineJoin = 'round';
-		/* tail */
-		for (i = 0; i < 7; i++) { q = (i - 3) / 3; var len = (1.12 - Math.abs(q) * 0.3) * lerp(0.6, 1, spread), a = Math.PI / 2 - q * 0.52 * lerp(0.35, 1, spread) + Math.sin(t * 2.6 + i * 1.1) * 0.06, b = Math.sin(t * 3.1 + i) * 0.1 - q * 0.17; feather(g, q * 0.05, 0.26, a, len, 0.075, pal.f, b); var tx = q * 0.05 + Math.cos(a) * len - Math.sin(a) * b * len, ty = 0.26 + Math.sin(a) * len + Math.cos(a) * b * len; if (i % 2 === 0) { g.fillStyle = pal.eye1; g.beginPath(); g.ellipse(tx, ty - 0.03, 0.055, 0.075, a - Math.PI / 2, 0, TAU); g.fill(); g.fillStyle = pal.eye2; g.beginPath(); g.ellipse(tx, ty - 0.03, 0.025, 0.036, a - Math.PI / 2, 0, TAU); g.fill(); } }
-		for (sd = -1; sd < 2; sd += 2) { /* wings: arm, forearm, hand, each carrying its own row of feathers */
-			g.save(); g.scale(sd, 1); var a1 = lerp(1.15, -0.62, spread) + flap * 0.42, a2 = lerp(1.5, -0.2, spread) + flap * 0.62, a3 = lerp(1.6, -0.5, spread) + flap * 0.85;
-			var P0 = [0.1, -0.1], P1 = [P0[0] + Math.cos(a1) * 0.4, P0[1] + Math.sin(a1) * 0.4], P2 = [P1[0] + Math.cos(a2) * 0.46, P1[1] + Math.sin(a2) * 0.46], P3 = [P2[0] + Math.cos(a3) * 0.24, P2[1] + Math.sin(a3) * 0.24];
-			function along(u) { return u < 0.36 ? [lerp(P0[0], P1[0], u / 0.36), lerp(P0[1], P1[1], u / 0.36)] : u < 0.78 ? [lerp(P1[0], P2[0], (u - 0.36) / 0.42), lerp(P1[1], P2[1], (u - 0.36) / 0.42)] : [lerp(P2[0], P3[0], (u - 0.78) / 0.22), lerp(P2[1], P3[1], (u - 0.78) / 0.22)]; }
-			function fan(u, lag) { return lerp(1.55, lerp(1.82, a3 + 0.12, Math.pow(u, 2.1)), spread) + flap * lag * u; }
-			for (i = 0; i < 18; i++) { q = i / 17; var p = along(q); feather(g, p[0], p[1], fan(q, -0.25) + Math.sin(t * 5 + i * 0.6) * 0.014, lerp(0.46, 1.02, Math.pow(q, 0.8)) * lerp(0.75, 1, spread) * (q > 0.94 ? 0.93 : 1), 0.068, pal.f, 0.1); }
-			for (i = 0; i < 14; i++) { q = i / 13; p = along(q * 0.97); feather(g, p[0], p[1], fan(q, -0.15) + 0.03, lerp(0.29, 0.52, q), 0.058, pal.m, 0.08); }
-			for (i = 0; i < 12; i++) { q = i / 11; p = along(q * 0.95); feather(g, p[0], p[1] - 0.015, fan(q, 0) + 0.05, lerp(0.17, 0.25, q), 0.047, pal.c, 0.05); }
-			g.strokeStyle = pal.arm; g.lineCap = 'round'; g.lineWidth = 0.055; g.beginPath(); g.moveTo(P0[0], P0[1]); g.quadraticCurveTo(P1[0], P1[1], P2[0], P2[1]); g.lineTo(P3[0], P3[1]); g.stroke(); g.restore();
-		}
-		/* body, breast feathers, neck and head in profile */
-		g.beginPath(); g.moveTo(0.02, -0.36); g.bezierCurveTo(0.2, -0.24, 0.24, 0.08, 0, 0.4); g.bezierCurveTo(-0.24, 0.08, -0.2, -0.24, -0.06, -0.36); g.closePath(); g.fillStyle = lin(g, -0.2, -0.2, 0.2, 0.2, [0, pal.b[0], 0.5, pal.b[1], 1, pal.b[2]]); g.fill();
-		for (var r = 0; r < 4; r++) for (i = -2; i < 3; i++) { if (Math.abs(i) + r * 0.7 > 3.2) continue; feather(g, i * 0.055 * (1 - r * 0.12), -0.24 + r * 0.115, Math.PI / 2 - i * 0.1, 0.15, 0.034, pal.c, 0); }
-		var hx = 0.07 + Math.sin(t * 1.6) * 0.012, hy = -0.64; g.beginPath(); g.moveTo(-0.12, -0.24); g.bezierCurveTo(-0.13, -0.42, -0.06, -0.5, hx - 0.09, hy + 0.02); g.bezierCurveTo(hx - 0.09, hy - 0.1, hx + 0.07, hy - 0.11, hx + 0.09, hy - 0.015); g.bezierCurveTo(hx + 0.07, hy + 0.09, 0.1, -0.45, 0.13, -0.24); g.closePath(); g.fillStyle = lin(g, -0.1, hy, 0.12, -0.24, [0, pal.b[0], 0.6, pal.b[1], 1, pal.b[2]]); g.fill();
-		for (i = 0; i < 4; i++) feather(g, hx - 0.03, hy - 0.05, -Math.PI / 2 - 0.35 - i * 0.36 + Math.sin(t * 4 + i) * 0.05, 0.3 - i * 0.035, 0.03, pal.f, -0.25);
-		g.beginPath(); g.moveTo(hx + 0.075, hy - 0.045); g.quadraticCurveTo(hx + 0.17, hy - 0.035, hx + 0.19, hy + 0.05); g.quadraticCurveTo(hx + 0.13, hy + 0.012, hx + 0.075, hy + 0.03); g.closePath(); g.fillStyle = pal.beak; g.fill(); g.fillStyle = pal.iris; g.beginPath(); g.ellipse(hx + 0.028, hy - 0.022, 0.021, 0.014, 0.25, 0, TAU); g.fill(); g.restore();
+	/* MONK: arrows come in from both sides, and one spinning staff turns every one of them away. */
+	function staff(g, L) { /* centred on the origin, lying along x */
+		var r = L * 0.0215, i, x; g.save(); g.lineJoin = 'round';
+		g.fillStyle = lin(g, 0, -r, 0, r, [0, '#e9b878', 0.28, '#b87a3c', 0.7, '#6d3f1a', 1, '#2c1608']); g.beginPath(); g.moveTo(-L / 2, -r * 0.8); g.quadraticCurveTo(0, -r * 1.25, L / 2, -r * 0.8); g.lineTo(L / 2, r * 0.8); g.quadraticCurveTo(0, r * 1.25, -L / 2, r * 0.8); g.closePath(); g.fill(); g.strokeStyle = 'rgba(26,12,4,.7)'; g.lineWidth = 0.8; g.stroke();
+		g.strokeStyle = 'rgba(70,34,10,.5)'; g.lineWidth = 0.6; for (i = 0; i < 9; i++) { x = -L * 0.44 + i * L * 0.105; g.beginPath(); g.moveTo(x, -r * 0.3 + (i % 3) * r * 0.35); g.quadraticCurveTo(x + L * 0.04, -r * 0.55 + (i % 2) * r * 0.5, x + L * 0.085, (i % 3 - 1) * r * 0.4); g.stroke(); }
+		g.fillStyle = lin(g, 0, -r * 1.35, 0, r * 1.35, [0, '#c9503a', 0.4, '#8f2a20', 1, '#36090a']); g.fillRect(-L * 0.11, -r * 1.3, L * 0.22, r * 2.6); g.strokeStyle = 'rgba(255,196,150,.5)'; g.lineWidth = 0.9; for (x = -L * 0.105; x < L * 0.105; x += r * 1.15) { g.beginPath(); g.moveTo(x, r * 1.3); g.lineTo(x + r * 0.8, -r * 1.3); g.stroke(); }
+		[-1, 1].forEach(function (d) { g.save(); g.scale(d, 1); g.fillStyle = lin(g, 0, -r * 1.4, 0, r * 1.4, [0, '#fff2c2', 0.3, '#e3ae48', 0.75, '#845414', 1, '#2f1a06']); g.fillRect(L * 0.445, -r * 1.35, L * 0.06, r * 2.7); g.fillRect(L * 0.415, -r * 1.25, L * 0.01, r * 2.5); g.restore(); }); g.restore();
 	}
-	function phoenixScene(P) {
-		return function (S) {
-			var w = S.w, h = S.h, R = S.rnd, cx = S.fx, s = Math.min(h * 0.5, S.fw * 0.3 + 28) * (S.text ? 0.8 : 1), MEET = 1.15, burst = 0, OUT = 3.75;
-			function edge(u, d) { /* point on the border: u 0..1 from above the phoenix round to below it, d = direction */
-				var hw = d > 0 ? w - cx : cx, L = u * (2 * hw + h), i2 = 2.5; if (L < hw) return [cx + d * L, i2]; L -= hw; if (L < h) return [cx + d * (hw - i2), L]; L -= h; return [cx + d * (hw - L), h - i2];
+	SCENES.monk = function (S) {
+		var w = S.w, h = S.h, R = S.rnd, cx = S.fx, cy = h * 0.5, L = Math.min(h * 1.16, S.fw * 0.5, w * 0.6), AL = clamp(L * 0.42, 46, 84), V = Math.max(w, 700) * 1.15, END = 3.62, PLANT = 3.98, planted = 0, G = '255,206,130', shots = [], keys = [[0.1, -1.2]], bristles = [], i, last;
+		for (i = 0; i < 26; i++) { var bo = (i / 25) * 2 - 1, dryer = R(); bristles.push({ o: bo, len: 1 - (0.12 + 0.4 * dryer) * (0.35 + 0.65 * Math.abs(bo)), a: 0.3 + R() * 0.45, w: 0.0035 + R() * 0.0045, dash: dryer > 0.55 ? [L * (0.5 + R()), L * (0.02 + R() * 0.05)] : [] }); }
+		/* [time, side it comes from, height on the staff] ; the staff only ever turns forwards, meeting each arrow with whichever end is nearer */
+		[[1, -1, -0.35], [1.32, 1, 0.3], [1.64, -1, 0.25], [1.92, 1, -0.4], [2.2, -1, -0.1], [2.42, 1, 0.12], [2.6, -1, 0.42], [2.76, 1, -0.25], [2.92, -1, -0.45], [3.08, 1, 0.35], [3.24, -1, 0.05], [3.4, 1, -0.1]].forEach(function (q) {
+			var a = q[1] > 0 ? q[2] : Math.PI - q[2]; last = keys[keys.length - 1][1]; while (a < last + 1.25) a += Math.PI; while (a - Math.PI > last + 1.25) a -= Math.PI;
+			keys.push([q[0], a]); shots.push({ t: q[0], d: q[1], x: cx + q[1] * Math.cos(q[2]) * L * 0.46, y: cy + Math.sin(q[2]) * L * 0.46, tilt: (R() - 0.5) * 0.16, snap: R() < 0.3 });
+		});
+		last = keys[keys.length - 1][1]; var stop = Math.PI / 2; while (stop < last + 1) stop += Math.PI; keys.push([END, stop]);
+		function ang(t) { for (var k = 1; k < keys.length; k++) if (t < keys[k][0]) { var u = seg(t, keys[k - 1][0], keys[k][0]), slow = keys[k][0] - keys[k - 1][0] > 0.25 && k < keys.length - 1; return lerp(keys[k - 1][1], keys[k][1], k === keys.length - 1 ? out3(u) : slow ? lerp(u, u * u * u, 0.65) : u); } return stop; }
+		function centre(t) { return cy - Math.sin(seg(t, 3.5, PLANT) * Math.PI) * h * 0.1 + (h * 0.97 - L / 2 - cy) * in3(seg(t, 3.72, PLANT)); }
+		return {
+			dur: 5.3, dim: 0.58, tint: '26,18,16',
+			step: function (dt, t) {
+				shots.forEach(function (q) {
+					if (!q.hit && t >= q.t) { /* thrown back the way it came, tumbling */
+						q.hit = 1; S.shake(2.4); var s = Math.sin(ang(t)) * q.d > 0 ? 1 : -1, n = q.snap ? 2 : 1; q.bits = [];
+						for (var k = 0; k < n; k++) q.bits.push({ x: q.x + q.d * AL * (n > 1 ? 0.25 + k * 0.5 : 0.5), y: q.y, vx: q.d * (90 + R() * 260), vy: (R() < 0.7 ? -1 : s) * (110 + R() * 190), a: (q.d > 0 ? Math.PI : 0) + q.tilt, va: (R() < 0.5 ? -1 : 1) * (9 + R() * 13), half: n > 1 ? k + 1 : 0 });
+						for (k = 0; k < 15; k++) { var a = R() * TAU, v = 60 + R() * 300; S.p.add({ kind: 'spark', x: q.x, y: q.y, vx: Math.cos(a) * v + q.d * 90, vy: Math.sin(a) * v, g: 380, drag: 1.4, life: 0.25 + R() * 0.4, size: 1.3, c: G }); if (k < 5) S.p.add({ kind: 'chip', x: q.x, y: q.y, vx: q.d * R() * 200, vy: -40 - R() * 170, g: 560, life: 0.9, size: 1.3 + R() * 2, rot: R() * 6, vr: 14, col: '#c08a4d', hold: 4 }); }
+					}
+					if (q.bits) q.bits.forEach(function (b) { b.vy += 560 * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.a += b.va * dt; });
+				});
+				if (!planted && t >= PLANT) { planted = 1; S.shake(7); for (i = 0; i < 26; i++) { var d = i % 2 ? 1 : -1; S.p.add({ kind: 'puff', x: cx + d * R() * 14, y: h * 0.97, vx: d * (40 + R() * 260), vy: -4 - R() * 22, drag: 2.2, life: 1.1, size: 12 + R() * 16, flat: 0.5, grow: 1.6, c: '196,166,132', alpha: 0.3, hold: 1 }); } }
+				if (t > 2.3 && t < 4.4 && R() < 0.16) S.p.add({ kind: 'petal', x: cx + (R() - 0.3) * S.fw * 0.9, y: -8, vx: -20 - R() * 40, vy: 26 + R() * 30, sway: 90, swf: 2.6, ph: R() * 6, life: 2, size: 7 + R() * 5, rot: R() * 6, vr: 1.6, col: '#f3a6b8', c2: '#fff1f3', hold: 5 });
+			},
+			draw: function (t) {
+				var g = S.b, vis = env(t, 0.1, 0.45, 4.5, 5.2), a = ang(t), y = centre(t), sp = clamp(Math.abs(a - ang(t - 0.02)) / 0.02, 0, 40), k; g.save(); g.globalAlpha = vis;
+				/* the circle the staff has drawn: one brush stroke, thick to dry */
+				var on = smooth(t, 2.15, 3.6), rr = L * 0.5; if (on > 0) { g.save(); g.translate(cx, cy); g.rotate(-1.9); g.lineCap = 'round'; g.globalCompositeOperation = 'lighter'; glow(g, 0, 0, rr * 1.7, G, 0.24 * on); g.globalCompositeOperation = 'source-over'; g.lineCap = 'round'; bristles.forEach(function (b) { var end = TAU * 0.95 * on * b.len, n = Math.max(2, Math.ceil(end * 14)); g.beginPath(); for (i = 0; i <= n; i++) { var u = i / n * end / (TAU * 0.95), q = u * TAU * 0.95, rad = rr * 0.93 + b.o * L * (0.036 - u * 0.012) * smooth(u, -0.03, 0.05) + wob(u * 6, 3) * 1.8; g[i ? 'lineTo' : 'moveTo'](Math.cos(q) * rad, Math.sin(q) * rad); } g.setLineDash(b.dash); g.strokeStyle = rgba('250,224,180', b.a); g.lineWidth = L * b.w; g.stroke(); }); g.setLineDash([]); g.restore(); }
+				/* incoming arrows */
+				shots.forEach(function (q) {
+					var d = q.t - t; if (d > 0) { var X = q.x + q.d * V * d, Y = q.y - Math.sin(q.tilt) * V * d * 0.6; if (X < -AL * 2 || X > w + AL * 2) return; g.save(); g.translate(X, Y); g.rotate((q.d > 0 ? Math.PI : 0) + (q.d > 0 ? -1 : 1) * Math.sin(q.tilt) * 0.6); g.save(); g.globalCompositeOperation = 'lighter'; g.fillStyle = lin(g, -AL * 3.4, 0, -AL * 0.8, 0, [0, 'rgba(255,240,215,0)', 1, 'rgba(255,240,215,.5)']); g.fillRect(-AL * 3.4, -0.9, AL * 2.6, 1.8); g.restore(); arrow(g, AL, 0); g.restore(); }
+					else if (q.bits) q.bits.forEach(function (b) { if (b.y > h + AL) return; g.save(); g.globalAlpha = vis * (1 - smooth(t, q.t + 0.8, q.t + 1.3)); g.translate(b.x, b.y); g.rotate(b.a); g.translate(b.half === 2 ? AL * 0.75 : b.half ? AL * 0.25 : AL * 0.5, 0); if (b.half) { g.beginPath(); if (b.half === 1) g.rect(-AL * 0.5, -20, AL, 40); else g.rect(-AL * 1.1, -20, AL * 0.6, 40); g.clip(); } arrow(g, AL, 0); g.restore(); });
+				});
+				/* the sweep behind the staff */
+				if (sp > 3) { var bl = clamp(sp / 22, 0, 1), arc = a - ang(t - 0.05); g.save(); g.translate(cx, y); g.globalCompositeOperation = 'lighter'; for (var e = 0; e < 2; e++) for (k = 0; k < 14; k++) { var a1 = a + e * Math.PI - arc * k / 14, a0 = a1 - arc / 14; g.fillStyle = rgba(G, 0.24 * bl * Math.pow(1 - k / 14, 1.4)); g.beginPath(); g.arc(0, 0, L * 0.5, a0, a1); g.arc(0, 0, L * 0.14, a1, a0, true); g.fill(); g.strokeStyle = rgba('255,244,220', 0.8 * bl * (1 - k / 14)); g.lineWidth = 2; g.beginPath(); g.arc(0, 0, L * 0.49, a0, a1); g.stroke(); } g.restore(); }
+				for (k = sp > 6 ? 3 : 0; k >= 0; k--) { g.save(); g.globalAlpha = vis * (k ? 0.16 : 1); g.translate(cx, y); g.rotate(ang(t - k * 0.009)); staff(g, L); g.restore(); }
+				shots.forEach(function (q) { var f = t - q.t; if (f >= 0 && f < 0.3) { g.save(); g.globalCompositeOperation = 'lighter'; glow(g, q.x, q.y, 40 * (1 - f), G, 1 - f / 0.3); g.strokeStyle = rgba('255,240,210', 0.9 * (1 - f / 0.3)); g.lineWidth = 3 * (1 - f / 0.3); g.beginPath(); g.arc(q.x, q.y, out3(f / 0.3) * 30, 0, TAU); g.stroke(); g.restore(); glint(g, q.x, q.y, 15, 1 - f / 0.3); } });
+				if (planted) { var pq = seg(t, PLANT, PLANT + 0.8); if (pq < 1) { g.save(); g.globalCompositeOperation = 'lighter'; g.strokeStyle = rgba(G, 0.8 * (1 - pq)); g.lineWidth = 5 * (1 - pq); g.beginPath(); g.ellipse(cx, h * 0.97, out3(pq) * S.fw * 0.42, out3(pq) * h * 0.16, 0, 0, TAU); g.stroke(); g.restore(); } glint(g, cx, y - L * 0.47, 13, env(t, 4.05, 4.25, 4.3, 4.6)); }
+				S.p.draw(g); g.restore();
 			}
-			function flight(t) { var rise = out3(seg(t, 1.2, 2.25)); return { y: lerp(h * 1.25, h * 0.55, rise) - Math.sin(t * 2.3) * h * 0.022 - in3(seg(t, 3.35, 4.15)) * h * 0.4, spread: smooth(t, 1.5, 2.35), flap: Math.sin((t - 1.35) * (t < 2.3 ? 8.5 : 4.4)) * lerp(0.62, 0.32, seg(t, 2, 2.6)) + 0.05, a: smooth(t, 1.2, 1.5) * (1 - smooth(t, OUT, OUT + 0.4)) }; }
+		};
+	};
+
+	/* PALADIN and ANTI-PALADIN: power races around the border and collides above, and one burning feather drifts down out of the flash. */
+	/** A single plume, prerendered: quill at the origin, tip at x = 1. */
+	function plumeSprite(L, P, rnd) {
+		var o = offscreen(1.16, 0.44, 0.08, 0.22, L), g = o.g, i, sd;
+		function rib(u) { return -0.045 * Math.sin(u * Math.PI * 0.95); }
+		for (sd = -1; sd < 2; sd += 2) { /* vanes, barb by barb, with a few natural splits */
+			var gap = 0, split = [0.3 + rnd() * 0.12, 0.52 + rnd() * 0.12, 0.75 + rnd() * 0.08];
+			for (i = 0; i < 150; i++) {
+				var u = 0.13 + 0.85 * i / 150, wd = (sd < 0 ? 0.115 : 0.155) * Math.pow(Math.sin(Math.PI * Math.pow(clamp((u - 0.1) / 0.92, 0, 1), 0.72)), 0.62), y = rib(u); gap = 0; split.forEach(function (q) { if (u > q && u < q + 0.05) gap = (1 - (u - q) / 0.05) * 0.03; });
+				var ex = u + 0.105 + wd * 0.35 - gap, ey = y + sd * wd * (1 + (rnd() - 0.5) * 0.05); if (ex > 1.03) ex = 1.03;
+				g.strokeStyle = lin(g, u, y, ex, ey, [0, P.barb[0], 0.55, P.barb[1], 1, P.barb[2]]); g.lineWidth = 0.0125; g.beginPath(); g.moveTo(u, y); g.quadraticCurveTo(u + 0.03, y + sd * wd * 0.62, ex, ey); g.stroke();
+				if (i % 3 === 0) { g.strokeStyle = P.line; g.lineWidth = 0.0022; g.stroke(); }
+			}
+			for (i = 0; i < 20; i++) { u = 0.075 + rnd() * 0.09; g.strokeStyle = P.down; g.lineWidth = 0.004; g.beginPath(); g.moveTo(u, rib(u)); g.bezierCurveTo(u - 0.01, sd * 0.03, u + 0.05 * rnd(), sd * 0.05, u + (rnd() - 0.6) * 0.09, sd * (0.05 + rnd() * 0.045)); g.stroke(); }
+		}
+		[1, 0.4].forEach(function (k, n) { g.beginPath(); for (i = 0; i <= 80; i++) { var up = i <= 40, q = (up ? i : 80 - i) / 40, x = lerp(-0.05, 0.98, q); g.lineTo(x, rib(Math.max(0, x)) + (up ? -1 : 1) * lerp(0.0105, 0.0015, q) * k); } g.closePath(); g.fillStyle = P.shaft[n]; g.fill(); });
+		o.rib = rib; o.top = function (u) { return rib(u) - 0.1 * Math.pow(Math.sin(Math.PI * Math.pow(clamp((u - 0.14) / 0.95, 0, 1), 0.72)), 0.62); }; return o;
+	}
+	/** One tongue of flame from x,y, licking upwards. */
+	function tongue(g, x, y, len, wd, lean, c, a) {
+		if (len < 1 || a < 0.01) return; g.fillStyle = lin(g, x, y + wd * 0.5, x + lean, y - len, [0, rgba(c, a * 0.15), 0.25, rgba(c, a), 0.7, rgba(c, a * 0.5), 1, rgba(c, 0)]);
+		g.beginPath(); g.moveTo(x - wd, y); g.bezierCurveTo(x - wd * 1.1, y - len * 0.4, x + lean * 0.2 - wd * 0.3, y - len * 0.55, x + lean, y - len); g.bezierCurveTo(x + lean * 0.6 + wd * 0.7, y - len * 0.5, x + wd * 1.15, y - len * 0.35, x + wd, y); g.quadraticCurveTo(x, y + wd * 0.9, x - wd, y); g.fill();
+	}
+	function featherScene(P) {
+		return function (S) {
+			var w = S.w, h = S.h, R = S.rnd, cx = S.fx, MEET = 1.15, FALL = 1.2, LAND = 4.9, L = Math.min(h * 0.98, S.fw * 0.44, w * 0.48), sway = Math.min(S.fw * 0.17, 96), plume = plumeSprite(L, P, R), tongues = [], burst = 0, i;
+			for (i = 0; i < 46; i++) { var tu = 0.12 + 0.86 * ((i + R() * 0.8) / 46); tongues.push({ u: tu, v: plume.top(tu) - plume.rib(tu) + (i % 3 ? 0.02 + R() * 0.05 : 0.015), s: R() * 20, k: 0.6 + R() * 0.75 }); }
+			function edge(u, d) { /* point on the border: u 0..1 from below the feather's fall round to above it, d = direction */
+				var hw = d > 0 ? w - cx : cx, D = u * (2 * hw + h), i2 = 2.5; if (D < hw) return [cx + d * D, h - i2]; D -= hw; if (D < h) return [cx + d * (hw - i2), h - D]; D -= h; return [cx + d * (hw - D), i2];
+			}
+			function fall(t) { var u = seg(t, FALL, LAND), p = u * Math.PI * 3.1 + 0.35, x = cx + Math.sin(p) * sway * smooth(u, 0, 0.2); return { u: u, x: x, y: lerp(-h * 0.2, h * 0.36, out3(seg(t, FALL, FALL + 0.75))) + h * 0.38 * u + Math.cos(p * 2) * h * 0.04, a: -0.42 + Math.cos(p) * 0.52, sq: 0.8 + 0.2 * Math.cos(p + 0.7), burn: smooth(t, 3.85, 5.15), on: smooth(t, FALL, FALL + 0.25) }; }
+			function at(f, u, v) { var c = Math.cos(f.a), s = Math.sin(f.a), lx = (u - 0.5) * L, ly = (plume.rib(u) + v) * L * f.sq; return [f.x + lx * c - ly * s, f.y + lx * s + ly * c]; }
 			return {
-				dur: 5.4, dim: P.dim, tint: P.tint,
+				dur: 5.9, dim: P.dim, tint: P.tint,
 				step: function (dt, t) {
-					var run = seg(t, 0.15, MEET), f = flight(t), k, a;
+					var run = seg(t, 0.15, MEET), k, f = fall(t);
 					if (run > 0 && run < 1) [-1, 1].forEach(function (d) { for (k = 0; k < 2; k++) { var e = edge(run * run * (3 - 2 * run) * 0.999, d); S.p.add({ kind: 'glow', x: e[0], y: e[1], vx: (R() - 0.5) * 60, vy: (R() - 0.5) * 60 + (e[1] < h / 2 ? 20 : -20), life: 0.5 + R() * 0.6, size: 0.9 + R() * 1.3, c: P.g1, tw: 14, ph: R() * 6 }); } });
-					if (t > MEET && t < 3.4 && R() < 0.9) S.p.add({ kind: P.dark ? 'puff' : 'glow', x: cx + (R() - 0.5) * s * 1.6, y: h + 4, vx: (R() - 0.5) * 30, vy: -50 - R() * 90, sway: 70, swf: 4, ph: R() * 6, life: 1.2 + R() * 0.5, size: P.dark ? 11 + R() * 15 : 1 + R() * 1.6, grow: 1.2, c: P.dark ? '26,8,44' : P.g2, alpha: P.dark ? 0.5 : 1, tw: P.dark ? 0 : 9, hold: 1 });
-					if (t > 1.5 && t < OUT && R() < 0.8) { a = (R() < 0.5 ? -1 : 1) * (0.5 + R() * 1); S.p.add({ kind: 'glow', x: cx + a * s * f.spread, y: f.y - s * 0.2 + R() * s * 0.7, vx: a * 8, vy: 16 + R() * 34, sway: 40, swf: 3, ph: R() * 6, life: 1, size: 0.9 + R() * 1.1, c: R() < 0.5 ? P.g1 : P.g2, tw: 11 }); }
-					if (!burst && t >= OUT) { burst = 1; for (k = 0; k < 44; k++) { a = R() * TAU; var d2 = R(), v = 60 + R() * 230; S.p.add({ kind: 'plume', x: cx + Math.cos(a) * s * d2 * 1.4, y: f.y + Math.sin(a) * s * 0.5 * d2, vx: Math.cos(a) * v, vy: Math.sin(a) * v * 0.6 - 40, g: 46, drag: 1.7, sway: 90, swf: 3, ph: R() * 6, life: 1.1 + R() * 0.55, size: 10 + R() * 15, rot: a, vr: (R() - 0.5) * 3, pal: P.pal.f, hold: 2.5, layer: R() < 0.2 ? 1 : 0 }); if (k % 2) S.p.add({ kind: P.dark ? 'puff' : 'spark', x: cx, y: f.y, vx: Math.cos(a) * v * 1.5, vy: Math.sin(a) * v, drag: 1.5, life: 0.9, size: P.dark ? 20 : 1.5, c: P.dark ? '30,8,52' : P.g1, alpha: P.dark ? 0.5 : 1, hold: 1 }); } }
+					if (!burst && t >= MEET) { burst = 1; S.shake(5); for (k = 0; k < 46; k++) { var a = R() * Math.PI, v = 80 + R() * 400; S.p.add({ kind: 'spark', x: cx, y: 3, vx: Math.cos(a) * v, vy: Math.sin(a) * v * 0.7, g: 200, drag: 1.6, life: 0.4 + R() * 0.6, size: 1.6, c: k % 3 ? P.g1 : P.g2 }); } }
+					if (t > FALL + 0.1 && f.burn < 1) for (k = 0; k < (f.burn > 0 ? 4 : 2); k++) { var edgeU = 1 - f.burn * 0.95, q = at(f, f.burn > 0 && k < 3 ? edgeU + (R() - 0.5) * 0.06 : 0.12 + R() * Math.max(0, edgeU - 0.12), (R() - 0.5) * 0.2); S.p.add({ kind: 'glow', x: q[0], y: q[1], vx: (R() - 0.5) * 40, vy: -26 - R() * 74, sway: 90, swf: 4 + R() * 3, ph: R() * 6, life: 0.6 + R() * 0.8, size: 0.7 + R() * 1.3, c: R() < 0.5 ? P.g1 : P.g2, tw: 13 }); if (k === 0 && R() < 0.5) S.p.add({ kind: 'puff', x: q[0], y: q[1] - 8, vx: (R() - 0.5) * 16, vy: -24 - R() * 26, life: 1.1, size: 9 + R() * 11, grow: 1.5, c: P.smoke, alpha: 0.2, hold: 1, fadeIn: 0.25 }); }
 				},
 				draw: function (t) {
-					var g = S.b, f = flight(t), run = seg(t, 0.15, MEET), rv = run * run * (3 - 2 * run), ra = 1 - smooth(t, 1.5, 2.3), k, z; g.save(); g.globalCompositeOperation = 'lighter';
+					var g = S.b, f = fall(t), run = seg(t, 0.15, MEET), rv = run * run * (3 - 2 * run), ra = 1 - smooth(t, 1.4, 2.1), k, z; g.save(); g.globalCompositeOperation = 'lighter';
 					if (run > 0 && ra > 0) [-1, 1].forEach(function (d) { /* the race around the border */
 						var tail = Math.max(0, rv - 0.55), pts = []; for (k = 0; k <= 70; k++) { var e = edge(lerp(tail, rv, k / 70), d), j = P.dark ? (R() - 0.5) * 9 * (k > 2 && k < 70 ? 1 : 0) : 0; pts.push([e[0] + (e[0] < 4 || e[0] > w - 4 ? j - d * Math.abs(j) : 0), e[1] + (e[1] < 4 ? Math.abs(j) : e[1] > h - 4 ? -Math.abs(j) : j)]); }
 						g.lineCap = 'round'; for (k = 1; k < pts.length; k++) { var u = k / 70; for (z = 0; z < 2; z++) { g.strokeStyle = z ? rgba('255,255,255', u * ra) : rgba(P.g1, u * 0.35 * ra); g.lineWidth = z ? 1.6 * u + 0.4 : 9 * u; g.beginPath(); g.moveTo(pts[k - 1][0], pts[k - 1][1]); g.lineTo(pts[k][0], pts[k][1]); g.stroke(); } } var hd = pts[70]; if (run < 1) { glow(g, hd[0], hd[1], 46, P.g1, 0.95); glint(g, hd[0], hd[1], 13, 1, P.g1); }
 						if (P.dark && ra > 0.1) for (k = 0; k < 2; k++) { var o = pts[Math.floor(R() * 71)]; drawBolt(g, [{ p: jag(R, o[0], o[1], o[0] + (R() - 0.5) * 60, lerp(o[1], h / 2, 0.25 + R() * 0.3), 9, 4), w: 0.9 }], ra * 0.8, P.g1); }
 					});
-					/* the light it rises out of */
-					var mt = t - MEET; if (mt > 0) { var fl = Math.exp(-mt * 1.7); glow(g, cx, h, w * 0.3, P.g1, fl * 0.9, h * 0.5); glow(g, cx, h, s * 2.2, P.g1, env(t, MEET, 1.5, 2.6, 3.6) * 0.85, h * 0.6); }
-					var ha = f.a * f.spread; if (ha > 0.01) { for (k = 0; k < 18; k++) { var an = k / 18 * TAU + t * 0.16, ln = s * (1.7 + 0.5 * Math.sin(k * 2.4 + t * 2)), wd = 0.055; g.fillStyle = lin(g, cx, f.y, cx + Math.cos(an) * ln, f.y + Math.sin(an) * ln, [0, rgba(P.g2, 0.42 * ha), 1, rgba(P.g2, 0)]); g.beginPath(); g.moveTo(cx, f.y - s * 0.2); g.lineTo(cx + Math.cos(an - wd) * ln, f.y - s * 0.2 + Math.sin(an - wd) * ln); g.lineTo(cx + Math.cos(an + wd) * ln, f.y - s * 0.2 + Math.sin(an + wd) * ln); g.fill(); } }
-					glow(g, cx, f.y - s * 0.1, s * 2.1, P.g2, f.a * (P.dark ? 0.6 : 0.62), s * 1.5); g.globalCompositeOperation = 'source-over';
-					if (P.dark) S.p.draw(g);
-					if (f.a > 0) { if (P.dark) { g.globalCompositeOperation = 'lighter'; for (k = 0; k < 4; k++) { g.save(); g.globalAlpha = f.a * 0.35; g.translate(cx + Math.cos(k * TAU / 4) * 2.2, f.y + Math.sin(k * TAU / 4) * 2.2); phoenix(g, s, f.spread, f.flap, t, RIM); g.restore(); } g.globalCompositeOperation = 'source-over'; } g.save(); g.globalAlpha = f.a; g.translate(cx, f.y); phoenix(g, s, f.spread, f.flap, t, P.pal); g.restore(); if (P.dark) { g.globalCompositeOperation = 'lighter'; glow(g, cx + s * 0.1, f.y - s * 0.66, s * 0.17, '255,60,120', f.a * 0.9); g.globalCompositeOperation = 'source-over'; } }
-					if (!P.dark) S.p.draw(g); S.p.draw(S.f, 1);
-					if (burst) { var q = seg(t, OUT, OUT + 0.7); g.globalCompositeOperation = 'lighter'; glow(g, cx, h * 0.3, s * (1.2 + out3(q) * 2.6), P.g1, (1 - q) * 0.95); g.strokeStyle = rgba(P.g1, (1 - q) * 0.8); g.lineWidth = 6 * (1 - q); g.beginPath(); g.arc(cx, h * 0.3, out3(q) * w * 0.32, 0, TAU); g.stroke(); }
-					g.restore();
+					var mt = t - MEET; if (mt > 0) { var fl = Math.exp(-mt * 2.6); glow(g, cx, 0, w * 0.3, P.g1, fl, h * 1.1); glow(g, cx, 0, h * 0.5, '255,255,255', fl * 0.8); glint(g, cx, 3, h * 0.3 * fl, fl, P.g1); }
+					var lit = f.on * (1 - smooth(f.burn, 0.75, 1)); if (f.on > 0 && lit > 0) {
+						var fk = 0.88 + 0.12 * Math.sin(t * 23) * Math.sin(t * 9.1), lim = 1 - f.burn * 0.95, m = at(f, lim * 0.5 + 0.05, 0);
+						glow(g, m[0], m[1] - L * 0.08, L * 1.15, P.g2, 0.5 * lit * fk, L * 0.85); glow(g, m[0], h, L * 0.9, P.g2, lit * 0.5 * smooth(f.u, 0.45, 1) * fk, h * 0.22);
+						var fire = function (front) { tongues.forEach(function (q, n) { if (q.u > lim || (n % 3 === 0) !== front) return; var near = f.burn > 0 ? 1 + 1.1 * Math.exp(-(lim - q.u) * 9) : 1, c = at(f, q.u, q.v), fv = 0.62 + 0.38 * Math.sin(t * (11 + q.k * 6) + q.s) * Math.sin(t * 7.3 + q.s * 2), ln = L * 0.36 * q.k * fv * near * (front ? 0.5 : 1), le = Math.sin(t * 6 + q.s) * L * 0.045 - (Math.cos(f.u * Math.PI * 3.1 + 0.35)) * L * 0.07; tongue(g, c[0], c[1], ln, L * 0.042 * q.k, le, P.fire[0], (front ? 0.35 : 0.5) * lit); tongue(g, c[0], c[1], ln * 0.62, L * 0.027 * q.k, le * 0.6, P.fire[1], (front ? 0.4 : 0.6) * lit); if (!front) tongue(g, c[0], c[1], ln * 0.34, L * 0.015 * q.k, le * 0.3, P.fire[2], 0.7 * lit); }); };
+						fire(false); g.globalCompositeOperation = 'source-over';
+						g.save(); g.globalAlpha = lit; g.translate(f.x, f.y); g.rotate(f.a); g.scale(1, f.sq); g.translate(-L * 0.5, 0);
+						if (f.burn > 0) { g.beginPath(); g.moveTo(-L * 0.1, -L * 0.3); for (k = 0; k <= 16; k++) g.lineTo(L * (lim + 0.045 * wob(k * 1.9 + t * 1.6, 2) + (k % 2 ? 0.014 : 0)), L * (-0.3 + 0.6 * k / 16)); g.lineTo(-L * 0.1, L * 0.3); g.closePath(); g.clip(); }
+						stamp(g, plume); g.restore();
+						g.globalCompositeOperation = 'lighter'; if (f.burn > 0 && f.burn < 1) for (k = -3; k < 4; k++) { var b = at(f, lim, k * 0.035); glow(g, b[0], b[1], L * 0.075, P.fire[1], 0.8 * lit); glow(g, b[0], b[1], L * 0.03, '255,255,255', 0.7 * lit); } fire(true);
+					}
+					S.p.draw(g); g.restore();
 				}
 			};
 		};
 	}
-	var V = 'rgba(150,70,255,.5)', RIM = { f: [V, V, V, V], m: ['transparent', 'transparent', 'transparent', 'transparent'], c: ['transparent', 'transparent', 'transparent', 'transparent'], b: [V, V, V], arm: V, beak: V, iris: V, eye1: V, eye2: V };
-	SCENES.paladin = phoenixScene({ dim: 0.58, tint: '16,20,44', g1: '255,240,200', g2: '255,206,110', pal: { f: ['#ffd98a', '#fff6dc', '#ffffff', 'rgba(214,150,50,.55)'], m: ['#f6bf5a', '#ffe9b5', '#ffffff', 'rgba(200,130,40,.5)'], c: ['#eeaa3f', '#ffd98a', '#fff7e2', 'rgba(170,100,20,.45)'], b: ['#ffffff', '#fff0c8', '#f0b54c'], arm: '#fff3d2', beak: '#d98a1f', iris: '#5b3206', eye1: '#f0a52e', eye2: '#5aa9ff' } });
-	SCENES.antipaladin = phoenixScene({ dark: 1, dim: 0.5, tint: '20,6,36', g1: '178,96,255', g2: '146,44,226', pal: { f: ['#0a0612', '#1c0f30', '#6a2fc0', 'rgba(190,120,255,.6)'], m: ['#08050e', '#170c28', '#43207c', 'rgba(160,90,240,.45)'], c: ['#05030a', '#130a20', '#2e1656', 'rgba(150,80,230,.4)'], b: ['#2c1650', '#120a1e', '#040208'], arm: '#1d1030', beak: '#8d7aa8', iris: '#ff4d8d', eye1: '#a24bff', eye2: '#ff4d8d' } });
+	SCENES.paladin = featherScene({ dim: 0.58, tint: '16,20,44', g1: '255,240,200', g2: '255,190,84', smoke: '120,104,96', fire: ['255,132,30', '255,196,72', '255,246,206'], barb: ['#c98d45', '#f3dcae', '#fffdf4'], line: 'rgba(150,92,28,.55)', down: 'rgba(255,250,238,.8)', shaft: ['#8a5a1c', '#ffe7ae'] });
+	SCENES.antipaladin = featherScene({ dark: 1, dim: 0.5, tint: '20,6,36', g1: '178,96,255', g2: '146,44,226', smoke: '34,14,52', fire: ['120,30,230', '186,84,255', '255,196,255'], barb: ['#08050e', '#1a0f2b', '#7a45cf'], line: 'rgba(5,2,10,.7)', down: 'rgba(40,22,62,.9)', shaft: ['#3d2468', '#c9a2ff'] });
 
 	/* ---------- stage ---------- */
 	function measure(hero) {

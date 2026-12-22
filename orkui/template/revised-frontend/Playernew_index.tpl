@@ -513,6 +513,7 @@
 		6  => 'color',      // class_id 6  = Color
 		7  => 'druid',      // class_id 7  = Druid
 		8  => 'healer',     // class_id 8  = Healer
+		9  => 'monk',       // class_id 9  = Monk
 		10 => 'monster',    // class_id 10 = Monster
 		11 => 'paladin',    // class_id 11 = Paladin
 		15 => 'scout',      // class_id 15 = Scout
@@ -5087,7 +5088,7 @@ html[data-theme="dark"] #pn-qual-overlay input[type="date"] { accent-color: #63b
 					<?php if ($pnHasParagonAnim): ?>
 					<?php
 						$_animDescriptions = [
-							'antipaladin' => 'Anti-Paladin &mdash; violet lightning races around the border and a black phoenix rises from it',
+							'antipaladin' => 'Anti-Paladin &mdash; violet lightning races around the border, then a burning black feather drifts down',
 							'archer'    => 'Archer &mdash; three arrows find the target, then a golden one splits the first',
 							'assassin'  => 'Assassin &mdash; a single cut opens across your hero and bleeds poison',
 							'barbarian' => 'Barbarian &mdash; a thrown axe splits your hero wide open',
@@ -5095,8 +5096,9 @@ html[data-theme="dark"] #pn-qual-overlay input[type="date"] { accent-color: #63b
 							'color'     => 'Color &mdash; the rain breaks and a rainbow arcs across your profile',
 							'druid'     => 'Druid &mdash; vines creep in, flower, and scatter on the wind',
 							'healer'    => 'Healer &mdash; light descends on your portrait and flowers bloom in its wake',
+							'monk'      => 'Monk &mdash; arrows fly in from both sides and a spinning staff turns them all away',
 							'monster'   => 'Monster &mdash; a dragon stomps across, too big to see above the ankles',
-							'paladin'   => 'Paladin &mdash; golden light races around the border and a white phoenix rises from it',
+							'paladin'   => 'Paladin &mdash; golden light races around the border, then a burning golden feather drifts down',
 							'scout'     => 'Scout &mdash; night falls, and a distant shadow darts through the treeline',
 							'warrior'   => 'Warrior &mdash; two swords clash in a shower of sparks',
 							'wizard'    => 'Wizard &mdash; an arcane circle calls down the storm',
