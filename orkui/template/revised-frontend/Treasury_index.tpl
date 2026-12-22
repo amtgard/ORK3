@@ -1018,7 +1018,7 @@ window.TrConfig = {
     var fpEntry     = datePicker(dateInput);
 
     // backdrop:false — a stray click outside must not throw away a half-filled form.
-    var entryModal = RpModal.attach(overlay, { initialFocus: '#tr-e-amount', backdrop: false, onClose: function () { closePlayerResults(); } });
+    var entryModal = RpModal.attach(overlay, { initialFocus: '#tr-e-amount', backdrop: false, guardDirty: true, onClose: function () { closePlayerResults(); } });
 
     var cpLabel    = $id('tr-e-cp-label');
     var cpText     = $id('tr-e-counterparty');
@@ -1240,6 +1240,7 @@ window.TrConfig = {
             if (another) {
                 // A run of similar entries keeps its date, type, category and method.
                 fillForm({ direction: data.direction, entry_date: data.entry_date, category: data.category, payment_method: data.payment_method });
+                entryModal.snapshot();
                 savedNote.textContent = 'Saved ' + name + '. Add the next one.';
                 amountInput.focus();
             } else {
@@ -1272,7 +1273,7 @@ window.TrConfig = {
     var bookBalance = null;       // null while loading, or when it could not be loaded
     var bookToken   = 0;
     var fpRecon = datePicker(rDate, { onChange: function () { loadBookBalance(); } });
-    var reconModal = RpModal.attach('tr-recon-overlay', { initialFocus: '#tr-r-actual', backdrop: false });
+    var reconModal = RpModal.attach('tr-recon-overlay', { initialFocus: '#tr-r-actual', backdrop: false, guardDirty: true });
 
     function variance() {
         var a = parseFloat(rActual.value);

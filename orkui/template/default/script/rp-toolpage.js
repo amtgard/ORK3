@@ -252,7 +252,7 @@
             if (it.tip) { b.setAttribute('data-tip', it.tip); }
             if (it.icon) {
                 var i = document.createElement('i');
-                i.className = (/\bfa[srlbd]?\b|\bfa-(solid|regular|brands)\b/.test(it.icon) ? '' : 'fas ') + it.icon + ' rp-row-menu-icon';
+                i.className = (/(^|\s)(fa[srlbd]?|fa-(solid|regular|brands))(\s|$)/.test(it.icon) ? '' : 'fas ') + it.icon + ' rp-row-menu-icon';
                 i.setAttribute('aria-hidden', 'true');
                 b.appendChild(i);
             }
@@ -464,7 +464,21 @@
                 }
             }
             if (!box.hasAttribute('tabindex')) { box.tabIndex = -1; }
-            var opener = null, open = false, reason = 'api';
+            var opener = null, open = false, reason = 'api', clean = '';
+            function dump() {
+                var f = box.querySelector('form');
+                return f ? new URLSearchParams(new FormData(f)).toString() : '';
+            }
+            /* guardDirty: Escape asks before dropping typed input; Cancel and × still close. */
+            function mayClose(why) {
+                if (typeof o.beforeClose === 'function' && o.beforeClose(why) === false) { return false; }
+                if (!o.guardDirty || why === 'button' || dump() === clean) { return true; }
+                if (why === 'escape') {
+                    RpModal.confirm({ title: 'Discard what you\u2019ve entered?', body: 'Nothing has been saved yet.',
+                        confirmLabel: 'Discard', cancelLabel: 'Keep editing', danger: true, onConfirm: function () { api.close(); } });
+                }
+                return false;
+            }
             var layer = { box: box, escape: o.escape, close: function () { reason = 'escape'; api.close(); } };
 
             function initial() {
@@ -483,13 +497,14 @@
                     overlay.classList.add('rp-open');
                     overlay.setAttribute('aria-hidden', 'false');
                     pushLayer(layer);
+                    clean = dump();
                     var t = initial();
                     // Let the page finish populating (flatpickr altInput, etc.) before focusing.
                     setTimeout(function () { if (open && t && t.focus) { t.focus(); } }, 0);
                 },
                 close: function () {
                     if (!open) { return; }
-                    if (reason !== 'api' && typeof o.beforeClose === 'function' && o.beforeClose(reason) === false) {
+                    if (reason !== 'api' && !mayClose(reason)) {
                         reason = 'api'; return;
                     }
                     open = false;
@@ -502,6 +517,7 @@
                     if (typeof o.onClose === 'function') { o.onClose(r); }
                 },
                 isOpen: function () { return open; },
+                snapshot: function () { clean = dump(); },
                 setOpener: function (el) { opener = el; }
             };
             overlay.addEventListener('mousedown', function (e) { overlay._rpDownOnBackdrop = e.target === overlay; });

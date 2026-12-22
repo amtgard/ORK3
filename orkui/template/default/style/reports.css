@@ -3074,6 +3074,11 @@ html[data-theme="dark"] {
 .rp-wr .rp-table-area table.dataTable.rp-record-table tbody td.rp-col-actions { vertical-align: middle; padding-top: 4px; padding-bottom: 4px; }
 .rp-wr .rp-table-area .dataTables_wrapper .dataTables_info { color: var(--rp-wr-muted); }
 .rp-record-table tbody tr[hidden] { display: none !important; }
+.rp-wr .rp-btn:disabled, .rp-sticky-bar .rp-btn:disabled { opacity: .45; cursor: not-allowed; }
+:is(.rp-wr, .rp-modal, .inv-pop) .rp-input::placeholder { color: var(--rp-wr-muted); opacity: 1; }
+/* Outrank the older dark rules for the table count and for links in the header. */
+:root .rp-wr .rp-table-area .dataTables_wrapper .dataTables_info { color: var(--rp-wr-muted); }
+html[data-theme="dark"] #theme_container .rp-wr .rp-header a.rp-btn-ghost { color: #e2e8f0; }
 
 /* Phones: opt in with .rp-cards-m and give each <td> a data-label. */
 @media (max-width: 640px) {

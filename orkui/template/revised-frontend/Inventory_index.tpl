@@ -65,7 +65,7 @@ $toolV   = filemtime(__DIR__ . '/../default/script/rp-toolpage.js');
 .inv-reg-bar .rp-btn { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; box-sizing: border-box; }
 .inv-reg-bar .rp-btn[aria-pressed="true"] { background: var(--rp-wr-selected); border-color: var(--rp-primary); }
 .inv-reg-end { margin-left: auto; }
-.inv-seg-count { font-weight: 400; opacity: .85; }
+.inv-seg-count { font-weight: 400; }
 .inv-seg button:focus-visible { outline-offset: -2px; }
 .inv-sort-m { display: none; }
 
@@ -243,7 +243,7 @@ $toolV   = filemtime(__DIR__ . '/../default/script/rp-toolpage.js');
     #inv-sticky-count .rp-btn { flex: 0 0 auto; padding-left: 16px; padding-right: 16px; }
     .inv-toasts { left: 16px; right: 16px; max-width: none; align-items: stretch; }
     /* Pinned near the top so the on-screen keyboard can't cover it. */
-    .inv-pop { position: fixed; top: 12px !important; left: 8px !important; right: 8px; width: auto; max-width: none; }
+    .inv-pop { position: fixed; z-index: 10000; top: 12px !important; left: 8px !important; right: 8px; width: auto; max-width: none; }
 }
 @media (prefers-reduced-motion: reduce) { .inv-group-btn i { transition: none; } }
 </style>
@@ -1140,7 +1140,7 @@ window.InvConfig = {
     /* Group header rows with subtotals over the whole set, drawn after each table draw.
        g: { on(), key(row), label(row)->html, collapsed{}, value } */
     function drawGroups(api, g) {
-        var body = api.table().body(), cols = api.columns(':visible').count();
+        var body = api.table().body(), cols = api.columns().visible().toArray().filter(Boolean).length;
         each(Array.prototype.slice.call(body.querySelectorAll('tr.inv-group')), function (tr) { body.removeChild(tr); });
         var on = g.on(), tot = {}, last = null;
         if (on) {
