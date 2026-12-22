@@ -166,8 +166,10 @@ class DuesPayment extends Ork3
             return NoAuthorization();
         }
         $kingdom_id = (int)$kingdom_id;
-        $enabled = filter_var($this->text($data, 'Enabled'), FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE);
-        if (!isset($data['Enabled']) || $enabled === null) {
+        // An empty value would otherwise read as "off".
+        $switch = ($data['Enabled'] ?? null) === false ? '0' : $this->text($data, 'Enabled');
+        $enabled = filter_var($switch, FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE);
+        if ($switch === '' || $enabled === null) {
             return InvalidParameter('Choose whether Dues Share is on or off.');
         }
         $text = is_array($data['Percent'] ?? '') ? 'x' : trim($this->text($data, 'Percent'));

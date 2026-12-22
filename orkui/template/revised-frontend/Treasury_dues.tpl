@@ -10,7 +10,7 @@
 .tr-d-section { margin-bottom: 16px; }
 .tr-d-card { margin-bottom: 16px; padding: 14px 16px; background: var(--ork-card-bg); border: 1px solid var(--ork-border); border-radius: 8px; color: var(--ork-text); }
 .tr-d-owed { margin: 0 0 4px; font-size: 1.3rem; font-weight: 700; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-#tr-panel-dues p, .tr-d-intro, .tr-d-ask p { text-align: left; }   /* the site justifies every paragraph */
+#tr-panel-dues p, .tr-d-intro, .tr-d-ask p, .rp-modal .tr-d-note { text-align: left; }   /* the site justifies every paragraph */
 .tr-d-note { margin: 0 0 10px; font-size: 0.86rem; color: var(--rp-wr-muted); }
 .tr-d-card .tr-d-note:last-child { margin-bottom: 0; }
 .tr-d-bulk { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin: 0 0 10px; }

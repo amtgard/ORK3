@@ -286,7 +286,9 @@ final class DuesShareTest extends TestCase
         foreach (['{"1":"-1"}', '{"1":"101"}', '{"1":"x"}', '{"1":"1.001"}', 'not json', '5'] as $bad) {
             $this->refused($this->save(['Levels' => $bad]));
         }
-        $this->refused($this->save(['Enabled' => 'maybe']));
+        foreach (['maybe', '', null] as $bad) {
+            $this->refused($this->save(['Enabled' => $bad]));
+        }
         $this->assertSame(0, $this->rows('dues_share'));
     }
 

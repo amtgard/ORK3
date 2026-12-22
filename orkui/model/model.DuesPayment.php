@@ -16,6 +16,14 @@ class Model_DuesPayment extends Model
     {
         return $this->DuesPayment->GetLedgerContext($token, $lt, $lid);
     }
+    public function get_share_settings($token, $kingdom_id)
+    {
+        return $this->DuesPayment->GetShareSettings($token, $kingdom_id);
+    }
+    public function save_share_settings($token, $kingdom_id, $data)
+    {
+        return $this->DuesPayment->SaveShareSettings($token, $kingdom_id, $data);
+    }
     public function record_dues($token, $data)
     {
         return $this->DuesPayment->RecordDues($token, $data);

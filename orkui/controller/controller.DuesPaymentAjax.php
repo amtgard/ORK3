@@ -17,9 +17,15 @@ class Controller_DuesPaymentAjax extends Controller
 
     private const PLAYER_READS = ['context', 'payment'];
     private const PLAYER_WRITES = ['record', 'revoke'];
-    private const LEDGER_READS = ['context', 'attention', 'owed'];
+    private const LEDGER_READS = ['context', 'attention', 'owed', 'share'];
     private const LEDGER_WRITES = ['record', 'book', 'settle', 'keep', 'revoke', 'voidentry', 'restoreentry',
-        'confirmreceipt'];
+        'confirmreceipt', 'saveshare'];
+    /** Actions only a kingdom (or principality) ledger has. */
+    private const KINGDOM_ONLY = [
+        'confirmreceipt' => 'Only a kingdom can confirm a payment.',
+        'share' => 'Only a kingdom has Dues Share settings.',
+        'saveshare' => 'Only a kingdom has Dues Share settings.',
+    ];
 
     public function player($p = null)
     {
@@ -66,8 +72,8 @@ class Controller_DuesPaymentAjax extends Controller
         $id     = $known ? (int)preg_replace('/[^0-9]/', '', $parts[1] ?? '') : 0;
         $action = $parts[2] ?? '';
         $this->guard($id, 'Invalid org', $action, self::LEDGER_READS, self::LEDGER_WRITES);
-        if ($action === 'confirmreceipt' && $type !== 'kingdom') {
-            $this->refuse(4, 'Only a kingdom can confirm a payment.');
+        if (isset(self::KINGDOM_ONLY[$action]) && $type !== 'kingdom') {
+            $this->refuse(4, self::KINGDOM_ONLY[$action]);
         }
 
         $this->load_model('DuesPayment');
@@ -83,6 +89,12 @@ class Controller_DuesPaymentAjax extends Controller
                 return $this->out($type === 'park'
                     ? $this->TreasuryTransfer->get_park_owed($tok, $id)
                     : $this->TreasuryTransfer->get_kingdom_owed($tok, $id));
+            case 'share':
+                return $this->out($this->DuesPayment->get_share_settings($tok, $id));
+            case 'saveshare':
+                return $this->out($this->DuesPayment->save_share_settings($tok, $id, $this->fields([
+                    'enabled' => 'Enabled', 'percent' => 'Percent', 'levels' => 'Levels',
+                ])));
             case 'record':
                 return $this->out($this->DuesPayment->record_dues($tok, $this->recordData($type, $id, $this->rows())));
             case 'book':

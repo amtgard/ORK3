@@ -324,6 +324,7 @@
             '<form autocomplete="off" novalidate><div class="rp-modal-body">' +
             (o.intro ? '<p class="tr-d-intro">' + esc(o.intro) + '</p>' : '') +
             '<div class="tr-d-ask" role="alert"></div>' + fields +
+            (o.note ? '<p class="tr-d-note" data-note role="status" hidden></p>' : '') +
             '<div class="rp-field-err rp-field-err-form" data-err="_form" role="alert"></div></div>' +
             '<div class="rp-modal-foot"><button class="rp-btn" type="button" data-rp-modal-close>Cancel</button>' +
             '<button class="rp-btn rp-btn-primary" type="submit">' + esc(o.submit) + '</button></div></form></div>';
@@ -355,6 +356,13 @@
             }
         });
         var errors = page.formErrors(form, validators);
+        var note = form.querySelector('[data-note]');
+        function drawNote() {
+            if (!note) { return; }
+            note.textContent = o.note(values());
+            note.hidden = !note.textContent;
+        }
+        form.addEventListener('input', drawNote);
         var modal = window.RpModal.attach(ov, {
             backdrop: false, guardDirty: true,
             onClose: function () {
@@ -396,6 +404,7 @@
         // An edit makes any earlier question out of date.
         form.addEventListener('input', function () { ask.textContent = ''; });
         form.addEventListener('change', function () { ask.textContent = ''; });
+        drawNote();
         modal.open(o.opener);
     }
 
@@ -439,6 +448,11 @@
                 return postDues('book', Object.assign({ dues_id: r.DuesId }, v, extra), 'The entry could not be saved.');
             },
             ask: askBook,
+            note: function (v) {
+                var percent = owed ? Number(owed.SharePercent) || 0 : 0;
+                var share = Math.round(Math.round((parseFloat(v.amount) || 0) * 100) * Math.round(percent * 100) / 10000) / 100;
+                return share > 0 ? money(share) + ' of this is owed to the kingdom.' : '';
+            },
             success: function () { return done('Recorded the money for ' + nameOf(r) + '\u2019s dues.'); }
         });
     }
@@ -478,16 +492,23 @@
         return Number(n) < -0.004 ? 'Ahead by ' + money(-n) : money(n);
     }
 
+    /* With Dues Share off the panels stay only while something is owed, sent or waiting. */
+    function hasShare(d, balances) {
+        return d.ShareEnabled !== false || (d.Payments || []).length > 0 || balances.some(function (b) {
+            return Math.abs(Number(b.Owed) || 0) >= 0.005 || Math.abs(Number(b.Sent) || 0) >= 0.005;
+        });
+    }
+
     function renderPark(d) {
         var org = d.KingdomName || 'the kingdom', n = Number(d.Owed) || 0;
         $id('tr-d-owed').textContent = n > 0.004 ? 'Owed to ' + org + ': ' + money(n) : (n < -0.004 ? 'Ahead by ' + money(-n) : 'Nothing owed');
-        var unit = d.PeriodType === 'week' ? 'week' : 'month';
-        var every = Number(d.Period) === 1 ? unit : d.Period + ' ' + unit + 's';
-        $id('tr-d-rate').textContent = (d.KingdomTake > 0
-            ? 'The kingdom\u2019s share is ' + money(d.KingdomTake) + ' for every ' + every + ' of dues, from the kingdom\u2019s dues settings.'
-            : 'The kingdom\u2019s dues settings take no share of dues.') +
+        $id('tr-d-rate').textContent = (Number(d.SharePercent) > 0
+            ? 'The kingdom\u2019s share is ' + Number(d.SharePercent) + '% of each dues payment recorded now.'
+            : 'Dues recorded now add nothing to what is owed.') +
             ' Counted from your opening balance: ' + money(d.Share) + ' of shares, less ' + money(d.Sent) + ' sent.';
-        $id('tr-d-payments').hidden = false;
+        var show = hasShare(d, [d]);
+        $id('tr-d-owed-wrap').hidden = !show;
+        $id('tr-d-payments').hidden = !show;
         $id('tr-d-unused').hidden = d.KingdomInUse !== false;
         draw('tr-d-sent', d.Payments || [], 'No payments to the kingdom yet.', {
             order: [[0, 'desc']],
@@ -499,7 +520,9 @@
     }
 
     function renderKingdom(d) {
-        $id('tr-d-kingdom').hidden = false;
+        var show = hasShare(d, d.Parks || []);
+        $id('tr-d-kingdom').hidden = !show;
+        if (!show) { return; }
         var waiting = (d.Payments || []).filter(function (p) { return p.State === 'waiting'; });
         draw('tr-d-wait', waiting, 'No payments are waiting.', {
             order: [[1, 'desc']],

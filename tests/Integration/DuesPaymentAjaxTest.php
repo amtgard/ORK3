@@ -12,6 +12,7 @@ final class DuesPaymentAjaxTest extends TestCase
         ['handle', 'park/77/record'], ['handle', 'park/77/book'], ['handle', 'park/77/settle'],
         ['handle', 'park/77/keep'], ['handle', 'park/77/revoke'], ['handle', 'park/77/voidentry'],
         ['handle', 'park/77/restoreentry'], ['handle', 'kingdom/7/confirmreceipt'],
+        ['handle', 'kingdom/7/saveshare'],
     ];
 
     public function testReadsPassTheRouteToTheLibrary(): void
@@ -23,6 +24,7 @@ final class DuesPaymentAjaxTest extends TestCase
             ['handle', 'park/77/attention', [], 'GetAttention', ['tok', 'park', 77]],
             ['handle', 'park/77/owed', [], 'GetParkOwed', ['tok', 77]],
             ['handle', 'kingdom/7/owed', [], 'GetKingdomOwed', ['tok', 7]],
+            ['handle', 'kingdom/7/share', [], 'GetShareSettings', ['tok', 7]],
         ] as [$action, $route, $get, $method, $args]) {
             [, $calls] = $this->request($action, $route, ['http' => 'GET', 'get' => $get]);
             $this->assertSame([[$method, $args]], $calls, $route);
@@ -45,7 +47,8 @@ final class DuesPaymentAjaxTest extends TestCase
         $this->assertSame([], $calls);
         foreach ([['handle', 'park/x/context'], ['player', '/context'], ['handle', 'park/77/nothing'],
             ['player', '501/nothing'], ['handle', 'park/77/confirmreceipt'],
-            ['handle', 'parks/77/attention'], ['handle', '/77/keep']] as [$action, $route]) {
+            ['handle', 'parks/77/attention'], ['handle', '/77/keep'],
+            ['handle', 'park/77/share'], ['handle', 'park/77/saveshare']] as [$action, $route]) {
             [$out, $calls] = $this->request($action, $route);
             $this->assertSame(4, $out['status'], $route);
             $this->assertSame([], $calls, $route);
@@ -118,6 +121,15 @@ final class DuesPaymentAjaxTest extends TestCase
             [, $calls] = $this->request('handle', $route, ['post' => $post]);
             $this->assertSame([[$method, $args]], $calls, $route);
         }
+    }
+
+    public function testShareSettingsAreSentAsTheyWereTyped(): void
+    {
+        [, $calls] = $this->request('handle', 'kingdom/7/saveshare', ['post' => [
+            'enabled' => '1', 'percent' => '25', 'levels' => '{"1":"0","2":""}', 'extra' => 'no',
+        ]]);
+        $this->assertSame([['SaveShareSettings', ['tok', 7,
+            ['Enabled' => '1', 'Percent' => '25', 'Levels' => '{"1":"0","2":""}']]]], $calls);
     }
 
     public function testAlsoRevokeIsOnlyTrueWhenItSaysSo(): void

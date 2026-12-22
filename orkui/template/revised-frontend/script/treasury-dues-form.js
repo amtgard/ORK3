@@ -227,9 +227,10 @@
         if (r.linkEntryId) { return r.linkAmount; }
         return parseFloat(r.amount.value) || 0;
     }
+    // Each payment's share is rounded on its own, in whole numbers so the cent matches the server's.
     function rowShare(r) {
-        if (cfg.ownerType !== 'park' || els.life.checked || !(context.KingdomTake > 0) || months() < 1) { return 0; }
-        return Math.min(rowAmount(r), round2(context.KingdomTake * months() / context.Period));
+        if (cfg.ownerType !== 'park' || !(context.SharePercent > 0)) { return 0; }
+        return Math.round(Math.round(rowAmount(r) * 100) * Math.round(context.SharePercent * 100) / 10000) / 100;
     }
 
     /* Everything that follows from the fields: defaults not yet typed over, what shows, the total. */
@@ -265,7 +266,7 @@
         }
         els.total.innerHTML = rows.length
             ? esc(players(rows.length) + ', ' + (received ? money(sum) : 'no payment')) +
-                (share > 0.004 ? '<span>' + esc(money(share)) + ' owed to the kingdom.</span>' : '')
+                (share > 0.004 ? '<span>' + esc(money(share)) + ' of this is owed to the kingdom.</span>' : '')
             : '';
 
         var full = rows.length >= MAX_ROWS;

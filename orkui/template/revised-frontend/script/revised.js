@@ -2335,16 +2335,12 @@ if (PnConfig.recError) {
             }
 
             var share = 0, amount = parseFloat(gid('pn-dues-amount').value) || 0;
-            if (to.Type === 'park' && !life && ctx.KingdomTake > 0 && months() > 0) {
-                share = Math.min(amount, Math.round(ctx.KingdomTake * months() / ctx.Period * 100) / 100);
+            if (to.Type === 'park' && ctx.SharePercent > 0) {
+                // Whole numbers, so the cent rounds the way the server's does.
+                share = Math.round(Math.round(amount * 100) * Math.round(ctx.SharePercent * 100) / 10000) / 100;
             }
             gid('pn-dues-share').hidden = !(share > 0);
-            if (share > 0) {
-                var unit = periodType() === 'week' ? 'week' : 'month';
-                var every = ctx.Period === 1 ? unit : ctx.Period + ' ' + unit + 's';
-                gid('pn-dues-share').textContent = money(share) + ' of this is owed to the kingdom (' + money(ctx.KingdomTake)
-                    + ' for every ' + every + ', from the kingdom\u2019s settings).';
-            }
+            if (share > 0) gid('pn-dues-share').textContent = money(share) + ' of this is owed to the kingdom.';
         }
 
         function showError(msg) {
@@ -6360,6 +6356,7 @@ $(document).ready(function() {
     var _knPanelNames = {
         'kn-admin-body-details': 'Kingdom Details',
         'kn-admin-body-config':  'Configuration',
+        'kn-admin-body-share':   'Dues Share',
         'kn-admin-body-titles':  'Park Titles',
         'kn-admin-body-awards':  'Awards',
         'kn-admin-body-parks':   'Parks',
@@ -6368,6 +6365,7 @@ $(document).ready(function() {
     var _knPanelSaveBtn = {
         'kn-admin-body-details': 'kn-admin-details-save',
         'kn-admin-body-config':  'kn-admin-config-save',
+        'kn-admin-body-share':   'kn-admin-share-save',
         'kn-admin-body-titles':  'kn-admin-titles-save',
         'kn-admin-body-parks':   'kn-admin-parks-save',
     };
@@ -6407,6 +6405,7 @@ $(document).ready(function() {
             else el.value = el.dataset.original;
         });
         buildConfig();
+        loadShare();
         buildTitles();
         buildAwards();
         buildParks();
@@ -6721,6 +6720,138 @@ $(document).ready(function() {
                     else feedback('kn-admin-config-feedback', err, false);
                 });
             }
+        });
+    }
+
+    // ── Section: Dues Share ──────────────────────────────────
+    var SHARE_URL = KnConfig.uir + 'DuesPaymentAjax/handle/kingdom/' + KnConfig.kingdomId + '/';
+    var shareSeq = 0;
+
+    // Fetched on every open. The form stays hidden until the saved settings are in it, so that a save
+    // can never replace them with blanks.
+    function loadShare() {
+        var form = gid('kn-share-form');
+        if (!form) return;
+        var seq = ++shareSeq, state = gid('kn-share-state');
+        form.hidden = true;
+        state.hidden = false;
+        state.textContent = 'Loading\u2026';
+        clearFeedback('kn-admin-share-feedback');
+        fetch(SHARE_URL + 'share', { credentials: 'same-origin' })
+            .then(function(r) { return r.json(); })
+            .catch(function() { return null; })
+            .then(function(j) {
+                if (seq !== shareSeq) return;
+                if (!j || j.status !== 0 || !j.detail) {
+                    state.textContent = ((j && j.error) || 'The settings could not be loaded.') + ' ';
+                    var retry = document.createElement('button');
+                    retry.type = 'button';
+                    retry.className = 'kn-btn-ghost';
+                    retry.textContent = 'Try again';
+                    retry.addEventListener('click', loadShare);
+                    state.appendChild(retry);
+                    return;
+                }
+                fillShare(j.detail);
+                state.hidden = true;
+                form.hidden = false;
+            });
+    }
+
+    function fillShare(d) {
+        var suggested = d.SuggestedPercent;
+        gid('kn-share-enabled').checked = !!d.Enabled;
+        gid('kn-share-percent').value = d.Configured ? d.Percent : (suggested === null ? '' : suggested);
+        var note = gid('kn-share-suggested');
+        note.hidden = suggested === null;
+        note.textContent = suggested === null ? ''
+            : 'Suggested from your dues settings: ' + suggested + '%. Nothing applies until you turn it on and save.';
+        gid('kn-share-part').value = gid('kn-share-whole').value = '';
+        shareCalc();
+
+        var box = gid('kn-share-levels');
+        box.textContent = '';
+        (d.Levels || []).forEach(function(level) {
+            var row = document.createElement('div');
+            row.className = 'kn-admin-config-row';
+            var label = document.createElement('label');
+            label.className = 'kn-admin-config-label';
+            label.htmlFor = 'kn-share-level-' + level.ParkTitleId;
+            label.textContent = level.Title;
+            var input = document.createElement('input');
+            input.type = 'text';
+            input.inputMode = 'decimal';
+            input.maxLength = 6;
+            input.autocomplete = 'off';
+            input.id = label.htmlFor;
+            input.className = 'kn-admin-config-input kn-share-level';
+            input.dataset.level = level.ParkTitleId;
+            input.value = level.Percent === null ? '' : level.Percent;
+            var unit = document.createElement('span');
+            unit.textContent = '%';
+            row.appendChild(label);
+            row.appendChild(input);
+            row.appendChild(unit);
+            box.appendChild(row);
+        });
+        sharePlaceholders();
+    }
+
+    // A blank level uses the default.
+    function sharePlaceholders() {
+        var percent = gid('kn-share-percent').value.trim() || '0';
+        document.querySelectorAll('#kn-share-levels .kn-share-level').forEach(function(input) {
+            input.placeholder = 'uses ' + percent + '%';
+        });
+    }
+
+    // "$3 of $12 = 25%"
+    function shareCalc() {
+        var part = Number(gid('kn-share-part').value), whole = Number(gid('kn-share-whole').value);
+        var ok = gid('kn-share-part').value.trim() !== '' && part >= 0 && whole > 0 && part <= whole;
+        var percent = ok ? Math.round(part / whole * 10000) / 100 : null;
+        gid('kn-share-result').textContent = ok ? '= ' + percent + '%' : '';
+        var use = gid('kn-share-use');
+        use.hidden = !ok;
+        use.textContent = ok ? 'Use ' + percent + '%' : '';
+        use.dataset.percent = ok ? percent : '';
+    }
+
+    function wireShare() {
+        var btn = gid('kn-admin-share-save');
+        if (!btn) return;
+        ['kn-share-part', 'kn-share-whole'].forEach(function(id) {
+            // The calculator saves nothing, so typing in it is not an unsaved change.
+            gid(id).addEventListener('input', function(e) { e.stopPropagation(); shareCalc(); });
+            gid(id).addEventListener('change', function(e) { e.stopPropagation(); });
+        });
+        gid('kn-share-use').addEventListener('click', function() {
+            var input = gid('kn-share-percent');
+            input.value = this.dataset.percent;
+            input.dispatchEvent(new Event('input', { bubbles: true }));
+        });
+        gid('kn-share-percent').addEventListener('input', sharePlaceholders);
+        btn.addEventListener('click', function() {
+            clearFeedback('kn-admin-share-feedback');
+            var levels = {};
+            document.querySelectorAll('#kn-share-levels .kn-share-level').forEach(function(input) {
+                levels[input.dataset.level] = input.value.trim();
+            });
+            btn.disabled = true;
+            $.post(SHARE_URL + 'saveshare', {
+                enabled: gid('kn-share-enabled').checked ? '1' : '0',
+                percent: gid('kn-share-percent').value.trim(),
+                levels: JSON.stringify(levels)
+            }, function(r) {
+                btn.disabled = false;
+                if (r && r.status === 0) {
+                    knClearPending('kn-admin-body-share');
+                    gid('kn-share-suggested').hidden = true;
+                    feedback('kn-admin-share-feedback', 'Dues Share saved!', true);
+                } else {
+                    feedback('kn-admin-share-feedback', (r && r.error) || 'Save failed.', false);
+                }
+            }, 'json').fail(function() { btn.disabled = false; feedback('kn-admin-share-feedback', 'Request failed.', false); });
         });
     }
 
@@ -7624,6 +7755,7 @@ $(document).ready(function() {
     $(document).ready(function() {
         wireToggle('kn-admin-hdr-details', 'kn-admin-body-details', 'kn-admin-chev-details');
         wireToggle('kn-admin-hdr-config',  'kn-admin-body-config',  'kn-admin-chev-config');
+        wireToggle('kn-admin-hdr-share',   'kn-admin-body-share',   'kn-admin-chev-share');
         wireToggle('kn-admin-hdr-titles',  'kn-admin-body-titles',  'kn-admin-chev-titles');
         wireToggle('kn-admin-hdr-awards',  'kn-admin-body-awards',  'kn-admin-chev-awards');
         wireToggle('kn-admin-hdr-parks',      'kn-admin-body-parks',      'kn-admin-chev-parks');
@@ -7641,6 +7773,7 @@ $(document).ready(function() {
         wirePrinz();
         wireStatus();
         wireConfig();
+        wireShare();
         wireTitles();
         wireAwards();
         wireOps();
