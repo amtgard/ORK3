@@ -673,6 +673,101 @@
 		};
 	};
 
+	/* MONSTER: the ground jumps, and a dragon too big for the header walks through it. All you ever see is feet and tail. */
+	var HIDE = { lit: '#d8553a', mid: '#96281f', low: '#4a0f14', dark: '#22070c', plate: '#e9b65c', plateLow: '#8a5220' };
+	function offscreen(w, h, ox, oy, u) { var c = document.createElement('canvas'), g; c.width = Math.ceil(w * u * 2); c.height = Math.ceil(h * u * 2); g = c.getContext('2d'); g.scale(u * 2, u * 2); g.translate(ox, oy); g.lineJoin = g.lineCap = 'round'; return { c: c, g: g, w: w * u, h: h * u, ox: ox * u, oy: oy * u }; }
+	function stamp(g, o) { g.drawImage(o.c, -o.ox, -o.oy, o.w, o.h); }
+	function scale(g, x, y, r, lit) { /* one overlapping scale, point down */
+		g.beginPath(); g.moveTo(x - r, y - r * 0.55); g.quadraticCurveTo(x - r * 0.8, y + r * 0.5, x, y + r * 1.15); g.quadraticCurveTo(x + r * 0.8, y + r * 0.5, x + r, y - r * 0.55); g.closePath();
+		g.fillStyle = 'rgba(255,150,100,' + 0.17 * lit + ')'; g.fill(); g.strokeStyle = 'rgba(24,4,8,.62)'; g.lineWidth = r * 0.17; g.stroke();
+		g.strokeStyle = 'rgba(255,190,140,' + 0.42 * lit + ')'; g.lineWidth = r * 0.1; g.beginPath(); g.moveTo(x - r * 0.7, y + r * 0.1); g.quadraticCurveTo(x - r * 0.45, y + r * 0.6, x, y + r * 0.8); g.stroke();
+	}
+	function claw(g, x, y, l, a) {
+		g.save(); g.translate(x, y); g.rotate(a); g.beginPath(); g.moveTo(-l * 0.12, -l * 0.27); g.bezierCurveTo(l * 0.45, -l * 0.4, l * 0.92, -l * 0.1, l, l * 0.42); g.bezierCurveTo(l * 0.68, l * 0.2, l * 0.35, l * 0.18, -l * 0.08, l * 0.24); g.closePath();
+		g.fillStyle = lin(g, 0, -l * 0.3, l * 0.3, l * 0.4, [0, '#fff4d8', 0.35, '#cbb48c', 0.75, '#5c4a38', 1, '#1d1512']); g.fill(); g.strokeStyle = 'rgba(16,8,8,.85)'; g.lineWidth = l * 0.045; g.stroke();
+		g.strokeStyle = 'rgba(255,255,245,.8)'; g.lineWidth = l * 0.05; g.beginPath(); g.moveTo(l * 0.06, -l * 0.17); g.quadraticCurveTo(l * 0.5, -l * 0.24, l * 0.83, l * 0.08); g.stroke(); g.restore();
+	}
+	/** Lower leg, ankle at the origin, running up out of the picture. */
+	function legSprite(u, top) {
+		var o = offscreen(1.5, top + 0.4, 0.75, top, u), g = o.g, y, x, r;
+		g.beginPath(); g.moveTo(-0.5, -top); g.bezierCurveTo(-0.46, -0.9, -0.24, -0.62, -0.31, -0.2); g.quadraticCurveTo(-0.36, 0.1, -0.14, 0.2); g.lineTo(0.24, 0.16); g.quadraticCurveTo(0.33, -0.04, 0.25, -0.24); g.bezierCurveTo(0.2, -0.6, 0.42, -0.95, 0.52, -top); g.closePath();
+		g.fillStyle = lin(g, -0.42, 0, 0.42, 0, [0, HIDE.dark, 0.2, HIDE.low, 0.52, HIDE.mid, 0.76, HIDE.lit, 1, HIDE.low]); g.fill(); g.save(); g.clip();
+		r = 0.085; for (y = -top; y < 0.25; y += r * 0.95) for (x = -0.6 + (Math.round(y / (r * 0.95)) % 2 ? r : 0); x < 0.6; x += r * 2) scale(g, x, y, r * 1.12, clamp(1 - Math.abs(x - 0.14) * 2.4, 0.08, 1));
+		for (y = -top; y < 0.12; y += 0.115) { var fx = 0.25 + 0.27 * Math.pow(clamp((-y - 0.2) / (top - 0.2), 0, 1), 0.8); g.beginPath(); g.moveTo(fx - 0.17, y + 0.01); g.quadraticCurveTo(fx, y - 0.045, fx + 0.12, y - 0.01); g.lineTo(fx + 0.12, y + 0.1); g.quadraticCurveTo(fx, y + 0.13, fx - 0.15, y + 0.1); g.closePath(); g.fillStyle = lin(g, 0, y - 0.03, 0, y + 0.12, [0, '#ffe0a0', 0.35, HIDE.plate, 1, HIDE.plateLow]); g.fill(); g.strokeStyle = 'rgba(40,14,6,.75)'; g.lineWidth = 0.011; g.stroke(); }
+		g.fillStyle = lin(g, -0.5, 0, 0.1, 0, [0, 'rgba(10,2,8,.8)', 1, 'rgba(10,2,8,0)']); g.fillRect(-0.7, -top, 1, top + 0.4); g.restore();
+		g.save(); g.scale(-1, 1); claw(g, 0.27, 0.02, 0.2, 0.7); g.restore(); /* dewclaw */
+		return o;
+	}
+	/** Three toes fanning forward, ball of the foot at the origin, sole at y = 0.2. */
+	function toesSprite(u) {
+		var o = offscreen(1.75, 1, 0.55, 0.62, u), g = o.g;
+		[[0.05, -0.08, 0.5, 0.82], [0.1, -0.02, 0.62, 1], [-0.06, 0.03, 0.5, 1.06]].forEach(function (q, n) {
+			var L = q[2], k = q[3]; g.save(); g.translate(q[0], q[1]);
+			claw(g, L * 1.02, 0.045, 0.33 * k, 0.12);
+			g.beginPath(); g.moveTo(-0.3, 0.17); g.bezierCurveTo(-0.36, -0.14, -0.12, -0.3 * k, L * 0.2, -0.24 * k); g.bezierCurveTo(L * 0.42, -0.2 * k, L * 0.46, -0.08, L * 0.6, -0.13 * k); g.bezierCurveTo(L * 0.86, -0.2 * k, L * 1.14, -0.09, L * 1.12, 0.06); g.quadraticCurveTo(L * 1.08, 0.18, L * 0.82, 0.17); g.quadraticCurveTo(L * 0.55, 0.11, L * 0.36, 0.18); g.closePath();
+			g.fillStyle = lin(g, 0, -0.26, 0, 0.2, [0, HIDE.lit, 0.35, HIDE.mid, 0.75, HIDE.low, 1, HIDE.dark]); g.fill(); g.strokeStyle = 'rgba(20,4,8,.8)'; g.lineWidth = 0.016; g.stroke(); g.save(); g.clip();
+			for (var y = -0.2, row = 0; y < 0.2; y += 0.056, row++) for (var x = -0.36 + (row % 2) * 0.06; x < L * 1.15; x += 0.12) scale(g, x, y, 0.067, clamp(0.85 - (y + 0.2) * 2.6, 0.05, 1));
+			for (x = 0; x < 5; x++) { var px = L * (0.05 + x * 0.235), py = [-0.25, -0.23, -0.12, -0.16, -0.15][x] * k; g.beginPath(); g.ellipse(px, py + 0.015, L * 0.125, 0.05, x === 2 ? 0.1 : 0, 0, TAU); g.fillStyle = lin(g, 0, py - 0.04, 0, py + 0.06, [0, '#ffe0a0', 0.5, HIDE.plate, 1, HIDE.plateLow]); g.fill(); g.strokeStyle = 'rgba(40,14,6,.7)'; g.lineWidth = 0.01; g.stroke(); }
+			g.restore(); if (n < 2) { g.fillStyle = 'rgba(14,3,10,.32)'; g.beginPath(); g.ellipse(L * 0.45, 0.03, L * 0.75, 0.16, 0, 0, TAU); g.fill(); } g.restore();
+		}); return o;
+	}
+	SCENES.monster = function (S) {
+		var w = S.w, h = S.h, R = S.rnd, u = Math.min(h, 180) * (S.text ? 0.72 : 0.92), gy = h * 0.94, BODY = 2.7 * u, REACH = 6.9 * u, T0 = 0.85, dist = w + REACH + u * 0.9, T = clamp(dist / (2.65 * u), 4.6, 7.4), VEL = dist / T, STRIDE = 3.1 * u, P = STRIDE / VEL, DUTY = 0.64;
+		var leg = legSprite(u, h / u + 0.5), toes = toesSprite(u), feet = [{ x: 0.3 * u, o: 0.75, far: 1 }, { x: 0.3 * u - BODY, o: 0.5, far: 1 }, { x: 0, o: 0.25 }, { x: -BODY, o: 0 }], omen = [0.2, 0.62], n = 0, rocks = [], i;
+		for (i = 0; i < w / 26; i++) rocks.push({ x: R() * w, r: 1.2 + R() * 3.4, s: R() * 9, y: 0, v: 0 });
+		function bodyX(t) { return -u * 0.9 + (t - T0) * VEL; }
+		function pose(f, t) { var ph = (((t - T0) / P + f.o) % 1 + 1) % 1, rel, lift = 0, q = 0; if (ph < DUTY) rel = 0.5 - ph / DUTY; else { q = (ph - DUTY) / (1 - DUTY); rel = -0.5 + q * q * (3 - 2 * q); lift = Math.sin(Math.PI * Math.pow(q, 0.85)); } rel *= DUTY * STRIDE; return { x: bodyX(t) + f.x + rel, rel: rel, lift: lift, q: q, ph: ph }; }
+		function thud(x, p) {
+			S.shake(8 * p); rocks.forEach(function (r) { r.v = -(60 + R() * 130) * p * Math.exp(-Math.abs(r.x - x) / (w * 0.35)); });
+			if (x < -u || x > w + u) return;
+			for (var k = 0; k < 15 * p; k++) { var d = R() < 0.5 ? -1 : 1; S.p.add({ kind: 'puff', x: x + d * u * (0.1 + R() * 0.5), y: gy, vx: d * (40 + R() * 190), vy: -10 - R() * 44, drag: 2.3, life: 0.9 + R() * 0.8, size: 12 + R() * 20, flat: 0.6, grow: 1.5, c: '150,122,100', alpha: 0.32, hold: 1, layer: R() < 0.2 ? 1 : 0 }); if (k % 2) S.p.add({ kind: 'chip', x: x + d * u * 0.4, y: gy, vx: d * (50 + R() * 220), vy: -70 - R() * 210, g: 640, life: 1, size: 1.4 + R() * 3.2, rot: R() * 6, vr: (R() - 0.5) * 20, col: R() < 0.5 ? '#4b3a36' : '#76604f', floor: gy + 3, hold: 5 }); }
+		}
+		/* tail: s = 0 where it drops into the picture, 1 at the tip */
+		function spine(s, t) { var x = bodyX(t) - BODY - u * (0.55 + s * 3.5), drop = smooth(s, 0, 0.46), wv = Math.sin(t * 3.1 - s * 5.5); return [x, lerp(-u * 0.55, gy - thick(s) * 0.92, drop) - Math.max(0, s - 0.42) * u * 0.42 * (0.75 + wv * 0.75) + wv * u * 0.02]; }
+		function thick(s) { return u * (0.31 * Math.pow(Math.max(0, 1 - s), 0.85) + 0.028); }
+		function drawTail(g, t) {
+			var N = 46, up = [], lo = [], mid = [], k, s, p, q, a; if (spine(0, t)[0] < -u || spine(1, t)[0] > w + u) return;
+			for (k = 0; k <= N; k++) { s = k / N; p = spine(s, t); q = spine(s + 0.01, t); a = Math.atan2(q[1] - p[1], q[0] - p[0]); var th = thick(s), nx = Math.sin(a), ny = -Math.cos(a); mid.push([p[0], p[1], a, th]); up.push([p[0] - nx * th, p[1] - ny * th]); lo.push([p[0] + nx * th, p[1] + ny * th]); }
+			function on(k, e) { var m = mid[k], nx = Math.sin(m[2]), ny = -Math.cos(m[2]); return [m[0] - nx * m[3] * e, m[1] - ny * m[3] * e]; } /* e: 1 = back, -1 = belly */
+			g.save(); g.lineJoin = 'round'; g.fillStyle = 'rgba(0,0,0,.35)'; g.beginPath(); g.ellipse((mid[20][0] + mid[N][0]) / 2, gy + 3, u * 1.1, 5, 0, 0, TAU); g.fill();
+			var e = on(N, 0); a = mid[N][2]; g.save(); g.translate(e[0], e[1]); g.rotate(a); g.beginPath(); g.moveTo(-u * 0.04, 0); g.quadraticCurveTo(u * 0.02, -u * 0.17, -u * 0.06, -u * 0.2); g.quadraticCurveTo(u * 0.24, -u * 0.16, u * 0.44, 0); g.quadraticCurveTo(u * 0.24, u * 0.16, -u * 0.06, u * 0.2); g.quadraticCurveTo(u * 0.02, u * 0.17, -u * 0.04, 0); g.fillStyle = lin(g, 0, -u * 0.2, 0, u * 0.2, [0, HIDE.low, 0.5, HIDE.mid, 1, HIDE.lit]); g.fill(); g.strokeStyle = 'rgba(20,4,8,.85)'; g.lineWidth = 1.4; g.stroke(); g.strokeStyle = 'rgba(255,190,130,.5)'; g.beginPath(); g.moveTo(0, 0); g.lineTo(u * 0.38, 0); g.stroke(); g.restore();
+			for (k = 2; k < N - 1; k += 2) { var b = on(k, 0.9), c = on(k + 1, 0.9), tp = on(k + 1, 1.62 + 0.2 * Math.sin(k)); g.beginPath(); g.moveTo(on(k - 1, 0.9)[0], on(k - 1, 0.9)[1]); g.quadraticCurveTo(b[0], b[1], tp[0], tp[1]); g.quadraticCurveTo(c[0], c[1], on(k + 1, 0.9)[0], on(k + 1, 0.9)[1]); g.closePath(); g.fillStyle = k % 4 ? '#3a0c14' : '#571620'; g.fill(); g.strokeStyle = 'rgba(255,160,110,.35)'; g.lineWidth = 0.8; g.stroke(); }
+			g.beginPath(); up.forEach(function (v, j) { g[j ? 'lineTo' : 'moveTo'](v[0], v[1]); }); lo.slice().reverse().forEach(function (v) { g.lineTo(v[0], v[1]); }); g.closePath(); g.fillStyle = HIDE.mid; g.fill(); g.save(); g.clip();
+			[[1, 0.62, HIDE.low], [0.66, 0.2, '#b23a28'], [0.6, 0.42, HIDE.lit], [-0.1, -0.55, HIDE.low]].forEach(function (z) { g.beginPath(); for (k = 0; k <= N; k++) { p = on(k, z[0]); g[k ? 'lineTo' : 'moveTo'](p[0], p[1]); } for (k = N; k >= 0; k--) { p = on(k, z[1]); g.lineTo(p[0], p[1]); } g.closePath(); g.fillStyle = z[2]; g.fill(); });
+			for (k = 0; k < N; k++) { var m = mid[k], r = m[3] * 0.24; if (r > 1.6 && m[0] > -u && m[0] < w + u) for (var j = -1; j < 4; j++) { p = on(k, 0.86 - (j + (k % 2) * 0.5) * 0.36); g.save(); g.translate(p[0], p[1]); g.rotate(m[2] - Math.PI / 2); scale(g, 0, 0, r, clamp(0.95 - Math.abs(j - 0.6) * 0.32, 0.1, 1)); g.restore(); }
+				var b0 = on(k, -0.5), b1 = on(k + 1, -0.5), b2 = on(k + 1, -1.1), b3 = on(k, -1.1); g.beginPath(); g.moveTo(b0[0], b0[1]); g.lineTo(b1[0], b1[1]); g.lineTo(b2[0], b2[1]); g.lineTo(b3[0], b3[1]); g.closePath(); g.fillStyle = k % 2 ? HIDE.plate : '#c98f3f'; g.fill(); g.strokeStyle = 'rgba(50,18,6,.7)'; g.lineWidth = 0.9; g.stroke(); }
+			g.restore(); g.strokeStyle = 'rgba(20,4,8,.8)'; g.lineWidth = 1.2; g.beginPath(); up.forEach(function (v, j) { g[j ? 'lineTo' : 'moveTo'](v[0], v[1]); }); g.stroke(); g.restore();
+		}
+		function drawFoot(g, f, t) {
+			var o = pose(f, t); if (o.x < -u * 1.8 || o.x > w + u * 1.6) return; var y = gy - 0.2 * u - o.lift * u * 0.46, droop = o.lift * 0.62 * (1 - o.q * 0.75), roll = o.ph < DUTY ? smooth(o.ph, DUTY * 0.8, DUTY) : 0, tilt = clamp(-o.rel / (3.4 * u), -0.4, 0.4);
+			g.save(); g.fillStyle = 'rgba(0,0,0,' + 0.42 * (1 - o.lift * 0.75) + ')'; g.beginPath(); g.ellipse(o.x + u * 0.15, gy + 4, u * (0.72 - o.lift * 0.2), 6, 0, 0, TAU); g.fill();
+			g.translate(o.x, y - roll * u * 0.05); if (f.far) g.scale(0.9, 0.9); g.save(); g.translate(-u * 0.1, -u * 0.12); g.rotate(tilt + roll * 0.1); stamp(g, leg); g.restore(); g.save(); g.rotate(droop + roll * 0.1); stamp(g, toes); g.restore(); g.restore();
+		}
+		return {
+			dur: T0 + T + 0.55, dim: 0.62, tint: '20,9,14',
+			step: function (dt, t) {
+				while (n < omen.length && t >= omen[n]) { thud(-w, 0.45 + n * 0.2); rocks.forEach(function (r) { r.v = -(24 + R() * 50) * (1 + n * 0.5); }); n++; }
+				feet.forEach(function (f) { var o = pose(f, t), hitNow = o.ph < DUTY; if (hitNow && f.was === false && o.x > -u * 1.2 && o.x < w + u * 0.8) thud(o.x + u * 0.2, f.far ? 0.65 : 1); f.was = hitNow; });
+				rocks.forEach(function (r) { r.v += 620 * dt; r.y = Math.min(0, r.y + r.v * dt); if (r.y === 0 && r.v > 0) r.v *= -0.25; });
+				var c = spine(0.55, t)[0]; if (c > 0 && c < w && R() < 0.5) S.p.add({ kind: 'puff', x: c - R() * u * 1.2, y: gy + 2, vx: 20 + R() * 40, vy: -8 - R() * 16, drag: 1.4, life: 0.9, size: 8 + R() * 12, flat: 0.55, grow: 1.3, c: '150,122,100', alpha: 0.24, hold: 1 });
+				if (t < T0 + T && R() < 0.35) S.p.add({ kind: 'glow', x: bodyX(t) - R() * BODY * 1.2 + u * 0.4, y: -4, vx: (R() - 0.5) * 30, vy: 24 + R() * 46, sway: 60, swf: 3, ph: R() * 6, life: 1.7, size: 0.8 + R() * 1.1, c: '255,130,50', tw: 11 });
+			},
+			draw: function (t) {
+				var g = S.b, vis = env(t, 0, 0.35, T0 + T, T0 + T + 0.5), bx = bodyX(t); g.save(); g.globalAlpha = vis;
+				/* its shadow goes with it */
+				glow(g, bx - BODY * 0.5, -h * 0.05, BODY * 1.35, '6,1,6', 0.85, h * 0.95);
+				g.globalCompositeOperation = 'lighter'; glow(g, bx + u * 0.9, h * 0.2, u * 1.9, '255,96,34', 0.2 + 0.05 * Math.sin(t * 5), h * 0.9); g.globalCompositeOperation = 'source-over';
+				g.fillStyle = lin(g, 0, gy - 5, 0, h, [0, '#4a3833', 0.3, '#2a1f20', 1, '#120c0f']); g.beginPath(); g.moveTo(0, h + 2); for (i = 0; i <= w + 16; i += 16) g.lineTo(i, gy - 2 + wob(i * 0.03, 4) * 2); g.lineTo(w + 16, h + 2); g.closePath(); g.fill();
+				feet.forEach(function (f) { if (f.far) drawFoot(g, f, t); });
+				/* the far side is in shade: tint only what has been drawn over the scene there */
+				g.globalCompositeOperation = 'source-atop'; feet.forEach(function (f) { if (f.far) { var o = pose(f, t); glow(g, o.x, h * 0.45, u * 0.95, '10,2,10', 0.75, h * 0.95); } }); g.globalCompositeOperation = 'source-over';
+				drawTail(g, t); feet.forEach(function (f) { if (!f.far) drawFoot(g, f, t); });
+				rocks.forEach(function (r) { g.fillStyle = r.s > 5 ? '#6d5648' : '#473834'; g.beginPath(); g.ellipse(r.x, gy + 3 + r.y + (r.s % 1) * 5, r.r * 1.3, r.r, r.s, 0, TAU); g.fill(); });
+				S.p.draw(g); S.f.save(); S.f.globalAlpha = vis; S.p.draw(S.f, 1); S.f.restore(); g.restore();
+			}
+		};
+	};
+
 	/* PALADIN and ANTI-PALADIN: power races around the border, meets, and a phoenix comes up through it. */
 	function phoenix(g, s, spread, flap, t, pal) {
 		var sd, i, q; g.save(); g.scale(s, s); g.lineJoin = 'round';

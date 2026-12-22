@@ -513,6 +513,7 @@
 		6  => 'color',      // class_id 6  = Color
 		7  => 'druid',      // class_id 7  = Druid
 		8  => 'healer',     // class_id 8  = Healer
+		10 => 'monster',    // class_id 10 = Monster
 		11 => 'paladin',    // class_id 11 = Paladin
 		15 => 'scout',      // class_id 15 = Scout
 		16 => 'warrior',    // class_id 16 = Warrior
@@ -5094,6 +5095,7 @@ html[data-theme="dark"] #pn-qual-overlay input[type="date"] { accent-color: #63b
 							'color'     => 'Color &mdash; the rain breaks and a rainbow arcs across your profile',
 							'druid'     => 'Druid &mdash; vines creep in, flower, and scatter on the wind',
 							'healer'    => 'Healer &mdash; light descends on your portrait and flowers bloom in its wake',
+							'monster'   => 'Monster &mdash; a dragon stomps across, too big to see above the ankles',
 							'paladin'   => 'Paladin &mdash; golden light races around the border and a white phoenix rises from it',
 							'scout'     => 'Scout &mdash; night falls, and a distant shadow darts through the treeline',
 							'warrior'   => 'Warrior &mdash; two swords clash in a shower of sparks',
