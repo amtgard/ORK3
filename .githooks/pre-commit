@@ -5,7 +5,8 @@
 # Does four things:
 #   1. Keeps the local-only class.Authorization.php (login-bypass override) out of every commit.
 #   1b. Runs the JS unit tests (npm run test:js) when the commit stages a schedule board
-#      script (orkui/template/revised-frontend/script/event-board/) or a test under tests/js/,
+#      script (orkui/template/revised-frontend/script/event-board/ or script/event-site-map/)
+#      or a test under tests/js/,
 #      and blocks the commit when they fail. It skips with a note when node is missing or
 #      older than 21 (node --test expands glob patterns only from 21), or node_modules is
 #      absent, and never changes or stages a file. The tests run against the working
@@ -51,7 +52,7 @@ fi
 # ---------------------------------------------------------------------------
 run_js_tests() {
     git diff --cached --name-only \
-        | grep -qE '^(orkui/template/revised-frontend/script/event-board/|tests/js/)' || return 0
+        | grep -qE '^(orkui/template/revised-frontend/script/event-board/|orkui/template/revised-frontend/script/event-site-map/|tests/js/)' || return 0
 
     NODE_BIN=$(command -v node 2>/dev/null)
     if [ -z "$NODE_BIN" ]; then

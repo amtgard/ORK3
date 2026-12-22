@@ -212,6 +212,18 @@
         return n === 0 ? 'Free' : '$' + n.toFixed(2);
     }
 
+    // The Location as a link to the site map when it is a place there; null
+    // otherwise (also on pages without the map script).
+    function placeLinkHtml(text) {
+        var view = win && win.EvSiteMapView;
+        if (!view || typeof view.placeFor !== 'function') return null;
+        var pl = view.placeFor(text);
+        if (!pl) return null;
+        var def = typeof view.iconDef === 'function' ? view.iconDef(pl.icon) : null;
+        return '<button type="button" class="esm-place-link" data-place="' + esc(pl.name) + '" data-tip="Show on the site map">' +
+            '<i class="fas ' + esc(def && def.fa ? def.fa : 'fa-map-marker-alt') + '" aria-hidden="true"></i> ' + esc(text) + '</button>';
+    }
+
     // The details popover for one item. uir is the UI root for profile links;
     // opts.canEdit adds an Edit button.
     function popoverHtml(item, catsByName, uir, opts) {
@@ -236,7 +248,7 @@
             '<button type="button" class="evb-popover-close" aria-label="Close">&times;</button></div>';
         h += '<div class="evb-popover-title">' + esc(item.Title || '') + '</div>';
         h += row('fa-clock', 'Time', esc(popoverTime(item)));
-        if (item.Location) h += row('fa-map-marker-alt', 'Location', esc(item.Location));
+        if (item.Location) h += row('fa-map-marker-alt', 'Location', placeLinkHtml(item.Location) || esc(item.Location));
         if (item.Leads && item.Leads.length) {
             h += row('fa-user', 'Led by', item.Leads.map(function (l) {
                 return '<a href="' + esc((uir || '') + 'Player/profile/' + (parseInt(l.MundaneId, 10) || 0)) + '">' + esc(l.Persona) + '</a>';
@@ -1096,7 +1108,7 @@
         });
         return refreshes;
     }
-    function refreshPage() { refreshing().page(); }
+    function refreshPage() { return refreshing().page(); }
     function refreshFromServer(change) { refreshing().change(change); }
 
     function init() {
@@ -1220,6 +1232,8 @@
             return '?view=board' + (boardHasDay(state.day) ? '&day=' + state.day.replace(/-/g, '') : '');
         };
         win.evRefreshScheduleGrid = refreshFromServer;
+        // Re-read the whole page: List rows and Feast cards swap in, EvConfig.schedule and the board follow. Resolves when done.
+        win.evRefreshSchedulePage = refreshPage;
         if (typeof win.evOnStaffChanged === 'function') win.evOnStaffChanged(refreshPage);
     }
 

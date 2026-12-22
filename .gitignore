@@ -76,3 +76,7 @@ assets/survey/*
 !assets/survey/.gitkeep
 # PHPUnit's survey image folder (config.test.php) — created by tests/bootstrap.php
 assets/survey-test/
+assets/event-sitemap/*
+!assets/event-sitemap/.gitkeep
+# PHPUnit's site map folder (config.test.php) — created by tests/bootstrap.php
+assets/event-sitemap-test/

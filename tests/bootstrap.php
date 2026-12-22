@@ -92,6 +92,16 @@ if (defined('DIR_SURVEY_IMAGE')) {
     }
 }
 
+if (defined('DIR_EVENT_SITEMAP')) {
+    if (rtrim(DIR_EVENT_SITEMAP, '/') === rtrim(DIR_ASSETS, '/') . '/event-sitemap') {
+        fwrite(STDERR, "config.test.php points DIR_EVENT_SITEMAP at the dev assets/event-sitemap/ folder; use assets/event-sitemap-test/.\n");
+        exit(1);
+    }
+    if (!is_dir(DIR_EVENT_SITEMAP)) {
+        mkdir(DIR_EVENT_SITEMAP, 0775, true);
+    }
+}
+
 require_once __DIR__ . '/Support/EventRsvpFixture.php';
 require_once __DIR__ . '/Support/AuthorizationAddFixture.php';
 require_once __DIR__ . '/Support/BannerFixture.php';

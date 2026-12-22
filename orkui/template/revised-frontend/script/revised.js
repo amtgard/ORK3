@@ -10820,6 +10820,201 @@ $(document).ready(function() {
         }
 
 
+        // ---- Location: the site map's places, offered as suggestions ----
+        // The field stays free text. A place is only a suggestion: what is stored is
+        // plain text that matches a place by key (EvBoardCore.placeKey, the same rule
+        // as EventSiteMap::placeKey). Picking writes the place's name.
+        function evSchedPlaces() {
+            var C = window.EvBoardCore;
+            return C && C.placesFromPois ? C.placesFromPois(((EvConfig.siteMap || {}).pois) || []) : [];
+        }
+
+        // The place the text names (its name, or an alias not claimed by two places), else null.
+        function evSchedPlaceFor(text) {
+            var C = window.EvBoardCore;
+            if (!C || !C.placeIndex) return null;
+            var key = C.placeKey(text), pls = evSchedPlaces();
+            if (!key || !pls.length) return null;
+            var e = C.placeIndex(pls, []).map[key];
+            if (!e || !e.onMap) return null;
+            for (var i = 0; i < pls.length; i++) if (pls[i].name === e.name) return pls[i];
+            return null;
+        }
+
+        // What is sent on save: a place's own spelling when the text is a case or punctuation
+        // variant of its name (spec 6.10.1); an alias, another text or an unclear match stays as typed.
+        function evSchedCanonicalLocation(text) {
+            var E = window.EvBoardEntry;
+            return E && typeof E.labelSpelling === 'function' ? E.labelSpelling(text, evSchedPlaces()) : text;
+        }
+
+        // The list cell: a link to the place on the site map, or the text.
+        function evSchedLocCellHtml(text) {
+            var view = window.EvSiteMapView, pl = (EvConfig.siteMap && EvConfig.siteMap.map) ? evSchedPlaceFor(text) : null;
+            if (!pl || !view) return escHtmlSch(text);
+            var def = typeof view.iconDef === 'function' ? view.iconDef(pl.icon) : null;
+            return '<button type="button" class="esm-place-link" data-place="' + escHtmlSch(pl.name) + '" data-tip="Show on the site map">' +
+                '<i class="fas ' + escHtmlSch(def && def.fa ? def.fa : 'fa-map-marker-alt') + '" aria-hidden="true"></i> ' + escHtmlSch(text) + '</button>';
+        }
+
+        function evSchedLocIconHtml(pl) {
+            var view = window.EvSiteMapView;
+            return view && typeof view.iconHtml === 'function'
+                ? view.iconHtml(pl.icon, pl.color)
+                : '<i class="fas fa-map-marker-alt" aria-hidden="true"></i>';
+        }
+
+        // The 'on the map' mark inside the field when its text is a place.
+        function evSchedLocationMark() {
+            var input = gid('ev-sched-location'), mark = gid('ev-sched-location-mark');
+            if (!input || !mark) return;
+            var pl = evSchedPlaceFor(input.value.trim());
+            if (input.parentNode) input.parentNode.classList.toggle('ev-sched-loc-has-place', !!pl);
+            if (!pl) { mark.hidden = true; mark.innerHTML = ''; mark.removeAttribute('data-tip'); return; }
+            mark.innerHTML = evSchedLocIconHtml(pl);
+            mark.setAttribute('data-tip', 'On the site map: ' + pl.name);
+            mark.hidden = false;
+        }
+
+        // Called from both open paths; binds once, then each call resets the field's mark and list.
+        window.evSchedLocationAc = function() {
+            var input = gid('ev-sched-location'), list = gid('ev-sched-location-ac');
+            if (!input || !list) return;
+            var picking = false;
+
+            function close() {
+                list.classList.remove(OPEN_CLASS);
+                input.setAttribute('aria-expanded', 'false');
+            }
+
+            function distinctLocations() {
+                var seen = {}, out = [];
+                (Array.isArray(EvConfig.schedule) ? EvConfig.schedule : []).forEach(function(it) {
+                    var l = String((it && it.Location) || '').trim();
+                    if (l && !seen[l]) { seen[l] = true; out.push(l); }
+                });
+                return out;
+            }
+
+            function pick(value) {
+                picking = true;
+                input.value = value;
+                input.dispatchEvent(new Event('input', { bubbles: true }));   // the form's dirty tracking
+                picking = false;
+                close();
+                evSchedLocationMark();
+                input.focus();
+            }
+
+            function addHead(text) {
+                var h = document.createElement('div');
+                h.className = 'ev-sched-loc-head';
+                h.textContent = text;
+                list.appendChild(h);
+            }
+
+            function addItem(o, n, aliasHit) {
+                var it = document.createElement('div');
+                it.className = 'kn-ac-item ev-sched-loc-item';
+                it.tabIndex = -1;
+                it.setAttribute('data-id', String(n));
+                it.setAttribute('role', 'option');
+                if (o.place) {
+                    var ic = document.createElement('span');
+                    ic.className = 'ev-sched-loc-ic';
+                    ic.innerHTML = evSchedLocIconHtml(o);     // catalogue values only, never user text
+                    it.appendChild(ic);
+                }
+                var nm = document.createElement('span');
+                nm.className = 'ev-sched-loc-name';
+                nm.textContent = o.label;
+                it.appendChild(nm);
+                if (aliasHit) {
+                    var al = document.createElement('span');
+                    al.className = 'ev-sched-loc-alias';
+                    al.textContent = '(' + aliasHit + ')';
+                    it.appendChild(al);
+                }
+                it.addEventListener('click', function() { pick(o.insert); });
+                list.appendChild(it);
+            }
+
+            function render() {
+                var E = window.EvBoardEntry, C = window.EvBoardCore;
+                if (!E || !C || typeof E.locationOptions !== 'function') { close(); return; }
+                var q = input.value, qk = C.placeKey(q);
+                var pls = evSchedPlaces();
+                var opts = E.locationOptions(q, distinctLocations(), pls);
+                var onMap = opts.filter(function(o) { return o.place; }).slice(0, 12);
+                var used = opts.filter(function(o) { return !o.place; }).slice(0, 8);
+                var all = onMap.concat(used);
+                // Nothing to offer when what is typed is already the only match.
+                if (!all.length || (all.length === 1 && all[0].exact)) { close(); return; }
+                list.innerHTML = '';
+                var n = 0;
+                if (onMap.length) {
+                    addHead('On the site map');
+                    onMap.forEach(function(o) {
+                        var hit = '';
+                        if (qk) {
+                            var pl = null;
+                            for (var i = 0; i < pls.length; i++) if (pls[i].name === o.label) { pl = pls[i]; break; }
+                            if (pl && C.placeKey(pl.name).indexOf(qk) < 0) {
+                                for (var j = 0; j < pl.aliases.length; j++) if (C.placeKey(pl.aliases[j]).indexOf(qk) >= 0) { hit = pl.aliases[j]; break; }
+                            }
+                        }
+                        addItem(o, ++n, hit);
+                    });
+                }
+                if (used.length) {
+                    addHead('Used in this schedule');
+                    used.forEach(function(o) { addItem(o, ++n, ''); });
+                }
+                tnPositionAcFixed(input, list);
+                list.classList.add(OPEN_CLASS);
+                input.setAttribute('aria-expanded', 'true');
+            }
+
+            if (!input.getAttribute('data-loc-ac')) {
+                input.setAttribute('data-loc-ac', '1');
+                list.style.position = 'fixed';
+                list.style.zIndex   = '9999';
+                list.style.display  = '';
+                list.className      = 'kn-ac-results ev-sched-loc-ac';
+                input.addEventListener('focus', render);
+                input.addEventListener('input', function() {
+                    evSchedLocationMark();
+                    if (!picking) render();
+                });
+                input.addEventListener('blur', function() {
+                    setTimeout(function() {
+                        if (list.contains(document.activeElement)) return;
+                        close();
+                    }, 160);
+                });
+                list.addEventListener('focusout', function() {
+                    setTimeout(function() {
+                        var a = document.activeElement;
+                        if (a === input || list.contains(a)) return;
+                        close();
+                    }, 160);
+                });
+                acKeyNav(input, list, OPEN_CLASS, ITEM_SEL);
+                // The stock key handler closes the list on Esc without telling the combobox.
+                var syncExpanded = function() { input.setAttribute('aria-expanded', list.classList.contains(OPEN_CLASS) ? 'true' : 'false'); };
+                input.addEventListener('keydown', function(e) { if (e.key === 'Escape') setTimeout(syncExpanded, 0); });
+                list.addEventListener('keydown', function(e) { if (e.key === 'Escape') setTimeout(syncExpanded, 0); });
+                // Markers changed on the Map tab: the mark and an open list follow.
+                document.addEventListener('esm:changed', function() {
+                    evSchedLocationMark();
+                    if (list.classList.contains(OPEN_CLASS) && document.activeElement === input) render();
+                });
+            }
+            close();
+            evSchedLocationMark();
+        };
+
+
         // Category name -> {name, key, icon, color, bg, colorDark, bgDark, bold}, built from the
         // one PHP source (EventPlanning::ScheduleCategories via EvConfig.scheduleCategories).
         var EV_CATEGORY_ORDER = [];
@@ -10842,6 +11037,7 @@ $(document).ready(function() {
             gid('ev-sched-secondary-category').value = '';
             gid('ev-sched-title').value       = '';
             gid('ev-sched-location').value     = '';
+            window.evSchedLocationAc();
             gid('ev-sched-description').value  = '';
             gid('ev-sched-error').style.display = 'none';
             evSchedLeads = [];
@@ -10974,6 +11170,7 @@ $(document).ready(function() {
             gid('ev-sched-secondary-category').value = row.getAttribute('data-secondary-category') || '';
             gid('ev-sched-title').value       = row.getAttribute('data-title') || '';
             gid('ev-sched-location').value     = row.getAttribute('data-location') || '';
+            window.evSchedLocationAc();
             gid('ev-sched-description').value  = row.getAttribute('data-description') || '';
             gid('ev-sched-error').style.display = 'none';
             try { evSchedLeads = JSON.parse(row.getAttribute('data-leads') || '[]'); } catch(e) { evSchedLeads = []; }
@@ -11031,7 +11228,7 @@ $(document).ready(function() {
             var title   = gid('ev-sched-title').value.trim();
             var start   = gid('ev-sched-start').value;
             var end     = gid('ev-sched-end').value;
-            var loc     = gid('ev-sched-location').value.trim();
+            var loc     = evSchedCanonicalLocation(gid('ev-sched-location').value.trim());
             var desc    = gid('ev-sched-description').value.trim();
             var errEl   = gid('ev-sched-error');
             var activeBtnId = postAction === 'similar' ? 'ev-sched-save-similar-btn'
@@ -11143,7 +11340,7 @@ $(document).ready(function() {
                             row.cells[0].innerHTML = startCell;
                             row.cells[1].innerHTML = endCell;
                             row.cells[2].innerHTML = glyphHtml + escHtmlSch(s.Title);
-                            row.cells[3].textContent = s.Location;
+                            row.cells[3].innerHTML = evSchedLocCellHtml(s.Location);
                             row.cells[4].innerHTML = evSchedLeadsCell(s.Leads || []);
                             row.cells[5].textContent = s.Description;
                             if (row.cells[6]) row.cells[6].innerHTML = actionCells.replace(/^<td[^>]*>/, '').replace(/<\/td>$/, '');
@@ -11169,7 +11366,7 @@ $(document).ready(function() {
                             '<td style="white-space:nowrap">' + startCell + '</td>' +
                             '<td style="white-space:nowrap">' + endCell + '</td>' +
                             '<td>' + glyphHtml + escHtmlSch(s.Title) + '</td>' +
-                            '<td>' + escHtmlSch(s.Location) + '</td>' +
+                            '<td>' + evSchedLocCellHtml(s.Location) + '</td>' +
                             '<td>' + evSchedLeadsCell(s.Leads || []) + '</td>' +
                             '<td>' + escHtmlSch(s.Description) + '</td>' +
                             actionCells +
@@ -21947,7 +22144,8 @@ window.orkEnsureGoogleMaps = (function() {
             schedule: gid('kn-cfe-mod-schedule').checked,
             staff:    gid('kn-cfe-mod-staff').checked,
             feast:    gid('kn-cfe-mod-feast').checked,
-            banner:   gid('kn-cfe-mod-banner').checked
+            banner:   gid('kn-cfe-mod-banner').checked,
+            sitemap:  (gid('kn-cfe-mod-sitemap') || {}).checked || false
         };
 
         $.post(GO_URL, {
@@ -22209,7 +22407,8 @@ window.orkEnsureGoogleMaps = (function() {
             schedule: gid('pk-cfe-mod-schedule').checked,
             staff:    gid('pk-cfe-mod-staff').checked,
             feast:    gid('pk-cfe-mod-feast').checked,
-            banner:   gid('pk-cfe-mod-banner').checked
+            banner:   gid('pk-cfe-mod-banner').checked,
+            sitemap:  (gid('pk-cfe-mod-sitemap') || {}).checked || false
         };
 
         $.post(GO_URL, {

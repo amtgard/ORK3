@@ -2584,6 +2584,7 @@ var PkBannerConfig = {
 								<input type="checkbox" class="pk-cfe-mod" id="pk-cfe-mod-banner" onchange="pkCfeSyncAll()">
 								<span>Banner <span class="pk-cfe-mod-hint">image + framing config</span></span>
 							</label>
+							<label class="pk-cfe-mod-row"><input type="checkbox" class="pk-cfe-mod" id="pk-cfe-mod-sitemap" onchange="pkCfeSyncAll()"><span>Site map <span class="pk-cfe-mod-hint">picture + marked places</span></span></label>
 						</div>
 					</div>
 				</div>
