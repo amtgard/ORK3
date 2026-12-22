@@ -1097,7 +1097,7 @@ class Player extends Ork3
                     'ParkId' => $this->mundane->park_id,
                     'KingdomId' => $this->mundane->kingdom_id,
                     'Restricted' => $this->mundane->restricted,
-                    'Waivered' => $this->mundane->waivered,
+                    'Waivered' => Waiver::isActive($this->mundane->waivered, $this->mundane->waiver_expires) ? '1' : '0',
                     'Waiver' => $fetchprivate ? "" : (HTTP_WAIVERS . sprintf('%06d.' . $this->mundane->waiver_ext, $this->mundane->mundane_id)),
                     'WaiverExt' => $this->mundane->waiver_ext,
                     'ReeveQualified' => $this->mundane->reeve_qualified,
@@ -2142,6 +2142,7 @@ class Player extends Ork3
 
                 Authorization::SaltPassword($this->mundane->password_salt, strtoupper(trim($this->mundane->username)) . trim($request['Password']), $this->mundane->password_expires);
 
+                $fileStored = false;
                 if ($request['Waivered'] && strlen($request['Waiver']) > 0 && strlen($request['Waiver']) < 465000 && Common::supported_mime_types($request['WaiverMimeType']) && !Common::is_pdf_mime_type($request['WaiverMimeType'])) {
                     $waiver = @imagecreatefromstring(base64_decode($request['Waiver']));
                     if ($waiver !== false) {
@@ -2165,6 +2166,7 @@ class Player extends Ork3
                             $this->mundane->waiver_ext = 'jpg';
                         }
                         $this->mundane->waivered = 1;
+                        $fileStored = true;
                     } else {
                         $this->mundane->saivered = 0;
                     }
@@ -2174,6 +2176,7 @@ class Player extends Ork3
                         file_put_contents(DIR_WAIVERS.(sprintf("%06d", $this->mundane->mundane_id)).'.pdf', $waiver, LOCK_EX);
                         $this->mundane->waivered = 1;
                         $this->mundane->waiver_ext = 'pdf';
+                        $fileStored = true;
                     }
                 }
                 if ($request['HasImage'] && strlen($request['Image']) > 0 && strlen($request['Image']) < 1365334 && Common::supported_mime_types($request['ImageMimeType']) && !Common::is_pdf_mime_type($request['ImageMimeType'])) {
@@ -2204,6 +2207,10 @@ class Player extends Ork3
                     $this->mundane->has_image = 0;
                 }
                 $this->mundane->save();
+                if ((int)$this->mundane->waivered === 1) {
+                    // Digital waivers: a waivered new player gets a real row; recompute settles the flag.
+                    Waiver::recordManual((int)$mundane_id, $new_mundane_id, $fileStored ? 'upload' : 'officer');
+                }
                 if (strlen($request['Heraldry'])) {
                     $request['MundaneId'] = $new_mundane_id;
                     Ork3::$Lib->heraldry->SetPlayerHeraldry($request);
@@ -2842,6 +2849,8 @@ class Player extends Ork3
             $this->db->query($sql);
             $sql = "UPDATE " . DB_PREFIX . "selfreg_link SET created_by = '" . mysql_real_escape_string($toMundane['id']) . "' WHERE created_by = '" . mysql_real_escape_string($fromMundane['id']) . "'";
             $this->db->query($sql);
+            // Digital waivers: history follows the survivor; one active row per kingdom stays.
+            Waiver::onPlayersMerged((int)$fromMundane['id'], (int)$toMundane['id']);
             // Bust the merged-into player's class cache; the source row is gone.
             $_ck = Ork3::$Lib->ghettocache->key(['MundaneId' => (int)$toMundane['id']]);
             Ork3::$Lib->ghettocache->bust('Player.GetPlayerClasses', $_ck);
@@ -2936,10 +2945,15 @@ class Player extends Ork3
             $_oldKid = (int)$this->mundane->kingdom_id;
             $_oldPid = (int)$this->mundane->park_id;
 
+            // Digital waivers: settle the flag in the OLD kingdom first (self-heals a legacy flag
+            // that has no rows), then let the waiver rules decide what the move does to it.
+            Waiver::recomputeInto($this->mundane, (int)$request['MundaneId']);
+
             $this->mundane->park_id = $request['ParkId'];
             $this->mundane->kingdom_id = $park->kingdom_id;
             $this->mundane->park_member_since = date('Y-m-d');
-            $this->mundane->waivered = $request['Waivered'] ? 1 : 0;
+            $this->mundane->save();
+            $this->mundane->waivered = Waiver::onPlayerMoved((int)$request['MundaneId'], $_oldKid, $_oldPid, (int)$park->kingdom_id, (int)$park->park_id, (int)$mundane_id);
             $this->mundane->save();
             $this->bust_player_award_recs_cache((int)$request['MundaneId'], $_oldKid, $_oldPid);
             $this->bust_player_award_recs_cache((int)$request['MundaneId'], (int)$park->kingdom_id, (int)$park->park_id);
@@ -3559,6 +3573,11 @@ class Player extends Ork3
         if (($mundane_id = Ork3::$Lib->authorization->IsAuthorized($request['Token'])) > 0
                 && Ork3::$Lib->authorization->HasAuthority($mundane_id, AUTH_PARK, $mundane['ParkId'], AUTH_EDIT)) {
             $request = $this->media_fetch('Waiver', $request);
+            // Digital waivers: the yapo flag is only a cache of Waiver::recompute(). Decide what the
+            // post means against the value the caller loaded, then write the recomputed flag back
+            // because every caller saves $this->mundane afterwards.
+            $prior = (Waiver::statusFor((int)$request['MundaneId'])['State'] ?? '') === 'active' ? 1 : 0;
+            $fileStored = false;
             if ($request['Waivered'] && strlen($request['Waiver']) > 0 && strlen($request['Waiver']) < 465000 && Common::supported_mime_types($request['WaiverMimeType']) && !Common::is_pdf_mime_type($request['WaiverMimeType'])) {
                 logtrace("set_waiver() - image", $request);
                 $waiver = @imagecreatefromstring(base64_decode($request['Waiver']));
@@ -3583,6 +3602,7 @@ class Player extends Ork3
                         $this->mundane->waiver_ext = 'jpg';
                     }
                     $this->mundane->waivered = 1;
+                    $fileStored = true;
                 } else {
                     $notices .= 'There was an error uploading or decoding your image.<br />';
                     return InvalidParameter($notices);
@@ -3597,18 +3617,33 @@ class Player extends Ork3
                     file_put_contents(DIR_WAIVERS.(sprintf("%06d", $this->mundane->mundane_id)).'.pdf', $waiver, LOCK_EX);
                     $this->mundane->waivered = 1;
                     $this->mundane->waiver_ext = 'pdf';
+                    $fileStored = true;
                 } else {
                     $notices .= 'There was an error decoding your image.<br />';
                     return InvalidParameter($notices);
                 }
             } elseif ($request['Waivered']) {
                 logtrace("set_waiver() - force waivered", $request);
-                $this->mundane->waivered = 1;
                 $notices .= 'Waivers must be jpeg, gifs, pngs, or pdfs, and may be no larger than 340KB.<br />';
             } else {
                 logtrace("set_waiver() - force waivered (false)", $request);
-                $this->mundane->waivered = 0;
             }
+
+            $_mid = (int)$request['MundaneId'];
+            if ($fileStored) {
+                Waiver::recordManual((int)$mundane_id, $_mid, 'upload');
+            } elseif ($request['Waivered'] && $prior === 0) {
+                Waiver::recordManual((int)$mundane_id, $_mid, 'officer');
+            } elseif (!$request['Waivered'] && $prior === 1) {
+                // An EXPLICIT un-check is a request carrying 'WaiverExplicit' => true: the
+                // officer actively cleared the Waivered checkbox / posted Waivered=0 (Player
+                // modal, Admin player form). Only that may revoke a provider-verified
+                // (smartwaiver / waiverforever) waiver. Any other falsy Waivered is implicit
+                // (a form that merely has no file to upload) and only retires manual rows.
+                Waiver::revokeAll((int)$mundane_id, $_mid, 'officer', empty($request['WaiverExplicit']));
+            }
+            // Same value re-posted (the Update Account modal does this on every save): nothing written.
+            Waiver::recomputeInto($this->mundane, $_mid);
         } else {
             logtrace("set_waiver no auth;", 0);
             return NoAuthorization($notices);
@@ -3855,15 +3890,17 @@ class Player extends Ork3
                 $cleared[] = (int)$rs->mundane_id;
             }
         }
+        // Digital waivers: expire the scope's active rows (audited by id below), then the legacy UPDATE.
+        $ex = Waiver::expireScope($scope_col, $scope_id, (int)$mundane_id, 'bulk_expire');
         $this->db->Clear();
-        $this->db->query("UPDATE " . DB_PREFIX . "mundane SET waivered = 0 WHERE " . $scope_col . " = " . $scope_id . " AND is_legend = 0");
+        $this->db->query("UPDATE " . DB_PREFIX . "mundane SET waivered = 0, waiver_expires = NULL WHERE " . $scope_col . " = " . $scope_id . " AND is_legend = 0");
 
         Ork3::$Lib->dangeraudit->audit(
             __CLASS__ . '::' . __FUNCTION__,
             $request,
             $entity,
             $scope_id,
-            ['waivered_mundane_ids' => $cleared, 'count' => count($cleared)],
+            ['waivered_mundane_ids' => $cleared, 'count' => count($cleared), 'expired_waiver_ids' => $ex['WaiverIds']],
             ['waivered' => 0]
         );
 

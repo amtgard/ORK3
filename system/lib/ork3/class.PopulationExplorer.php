@@ -965,7 +965,7 @@ class PopulationExplorer extends Ork3
                 case 'dues_through':
                     return $this->_cmp($this->_duesThroughExpr($ctx), 'date', $o, $v);
                 case 'waivered':
-                    return 'm.waivered = ' . ((int)$v === 1 ? 1 : 0);
+                    return (int)$v === 1 ? Waiver::activeSql('m') : Waiver::inactiveSql('m');
                 case 'active':
                     return 'm.active = ' . ((int)$v === 1 ? 1 : 0);
                 case 'legend':
@@ -1028,7 +1028,7 @@ class PopulationExplorer extends Ork3
             case 'dues_paid':
                 return 'CASE WHEN ' . $this->_duesPaidExists($ctx) . ' THEN 1 ELSE 0 END';
             case 'waivered':
-                return 'm.waivered';
+                return Waiver::activeExpr('m');
             case 'active':
                 return 'm.active';
             case 'knighthoods':

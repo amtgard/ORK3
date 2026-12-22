@@ -414,6 +414,9 @@ html[data-theme="dark"] .sr-timer.sr-timer-expired { background: var(--ork-alert
 			<button type="submit" class="sr-btn-primary" id="sr-submit-btn">
 				<i class="fas fa-user-plus"></i> Create Account &amp; Join
 			</button>
+			<?php if (!empty($waiver_next)): ?>
+			<div class="sr-field-hint" style="text-align:center;margin-top:10px">After you register you'll be asked to sign the <?= htmlspecialchars((string)($waiver_next['KingdomName'] ?? '')) ?> waiver.</div>
+			<?php endif; ?>
 		</form>
 	</div>
 </div>

@@ -2155,7 +2155,7 @@ class Report extends Ork3
             $where .= " and m.park_id = '" . mysql_real_escape_string($request['ParkId']) . "'";
         }
         if ($request['Waivered']) {
-            $where = (strlen($where) > 0) ? " and m.waivered = 1" : "where m.waivered = 1";
+            $where = (strlen($where) > 0) ? " and " . Waiver::activeSql('m') : "where " . Waiver::activeSql('m');
         }
         /*
         if (strlen($where) == 0) {
@@ -2598,7 +2598,7 @@ class Report extends Ork3
         $select_list = array_merge(
             $select_list,
             array(
-                'm.mundane_id','m.persona','m.park_id','m.kingdom_id','m.restricted','m.waivered','m.given_name', 'm.surname', 'm.other_name',
+                'm.mundane_id','m.persona','m.park_id','m.kingdom_id','m.restricted',Waiver::activeExpr('m') . ' AS waivered','m.given_name', 'm.surname', 'm.other_name',
                 'm.suspended', 'm.suspended_at', 'm.suspended_until', 'm.suspension', 'm.suspension_propagates', 'suspended_by.persona suspendator', 'suspended_by.mundane_id suspended_by_id',
                 'p.name as park_name','k.name as kingdom_name','m.penalty_box','m.is_legend')
         );
@@ -2614,10 +2614,10 @@ class Report extends Ork3
             $restrict_clause[] = ' m.active = 0 ';
         }
         if (true == $request['Waivered']) {
-            $restrict_clause[] = ' m.waivered = 1';
+            $restrict_clause[] = ' ' . Waiver::activeSql('m');
         }
         if (true == $request['UnWaivered']) {
-            $restrict_clause[] = ' m.waivered = 0';
+            $restrict_clause[] = ' ' . Waiver::inactiveSql('m');
         }
         if (true == $request['Banned']) {
             $restrict_clause[] = ' m.penalty_box = 1';
@@ -2795,7 +2795,7 @@ class Report extends Ork3
             $native_populace .= "m.park_id = a.park_id and";
         }
         if ($request['Waivered']) {
-            $waivered_peeps = "m.waivered = 1 and";
+            $waivered_peeps = Waiver::activeSql('m') . " and";
         }
 
         if (strlen($request['AverageWeeks']) > 0) {
@@ -3064,7 +3064,7 @@ class Report extends Ork3
         $escaped_end = mysql_real_escape_string($request['EndDate']);
         $escaped_limit = intval($request['Limit']);
         $native_populace = $request['NativePopulace'] ? "m.park_id = a.park_id and" : "";
-        $waivered = $request['Waivered'] ? "m.waivered = 1 and" : "";
+        $waivered = $request['Waivered'] ? Waiver::activeSql('m') . " and" : "";
         $mundane_join = (!empty($native_populace) || !empty($waivered))
             ? "left join " . DB_PREFIX . "mundane m on a.mundane_id = m.mundane_id"
             : "";
@@ -3444,9 +3444,9 @@ class Report extends Ork3
             $peer_field = 'peers.peerage, ';
         }
         if ($request['Waivered']) {
-            $waiver_clause = ' and m.waivered = 1';
+            $waiver_clause = ' and ' . Waiver::activeSql('m');
         } elseif ($request['UnWaivered']) {
-            $waiver_clause = ' and m.waivered = 0';
+            $waiver_clause = ' and ' . Waiver::inactiveSql('m');
         }
         $sql = "
                 select main_summary.*, total_monthly_credits, local_park_weeks, credit_counts.daily_credits, credit_counts.rop_limited_credits 
@@ -3457,7 +3457,7 @@ class Report extends Ork3
         					from
         						(select
         								a.park_id > 0 as weekly_attendance, count(a.park_id > 0) as daily_attendance, a.mundane_id,
-                                        a.date_week3 as week, a.date_year as year, a.kingdom_id, a.park_id, max(credits) as credits_earned, m.waivered
+                                        a.date_week3 as week, a.date_year as year, a.kingdom_id, a.park_id, max(credits) as credits_earned, " . Waiver::activeExpr('m') . " AS waivered
         							from " . DB_PREFIX . "attendance a
         								left join " . DB_PREFIX . "mundane m on a.mundane_id = m.mundane_id
         							where
@@ -3689,7 +3689,7 @@ class Report extends Ork3
         $sql .= (!$restrict_access) ? ' m.surname, m.given_name,' : 'NULL as surname, NULL as given_name,';
 
         $sql .= "m.suspended, 
-				m.waivered,
+				" . Waiver::activeExpr('m') . " AS waivered,
 				k.name as kingdom_name, 
 				p.name as park_name
 			from " . DB_PREFIX . "dues d
@@ -4250,7 +4250,7 @@ class Report extends Ork3
         $sql = "SELECT
 					a.mundane_id,
 					m.persona,
-					m.waivered,
+					" . Waiver::activeExpr('m') . " AS waivered,
 					$period_expr as period_label,
 					COUNT(DISTINCT a.attendance_id) as signin_count,
 					MAX(d.dues_until) as dues_until,
@@ -5217,7 +5217,7 @@ class Report extends Ork3
 
         $sql = "
 			SELECT
-				m.mundane_id, m.persona, m.waivered, m.park_member_since,
+				m.mundane_id, m.persona, " . Waiver::activeExpr('m') . " AS waivered, m.park_member_since,
 				m.suspended, m.suspended_until,
 				p.park_id, p.name AS park_name,
 				k.kingdom_id, k.name AS kingdom_name,

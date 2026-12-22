@@ -1,0 +1,56 @@
+/* Digital waivers admin: kingdom Digital Waivers panel, Expire Waivers modal, waiver QR modal.
+   Uses the --ork-* tokens, so dark mode follows the rest of the admin UI. */
+.wv-status { padding:8px 12px; border-radius:6px; font-size:13px; margin-bottom:12px; background:var(--ork-bg-secondary, #f7fafc); color:var(--ork-text, #2d3748); border:1px solid var(--ork-divider, #e2e8f0); }
+.wv-status.wv-ok { background:#f0fff4; border-color:#c6f6d5; color:#276749; }
+.wv-status.wv-warn { background:#fffaf0; border-color:#fbd38d; color:#9c4221; }
+.wv-note { padding:8px 12px; border-radius:6px; font-size:12px; margin:8px 0 12px; background:var(--ork-bg-secondary, #f7fafc); color:var(--ork-text, #2d3748); border:1px solid var(--ork-divider, #e2e8f0); word-break:break-all; }
+.wv-note.wv-ok { background:#f0fff4; border-color:#c6f6d5; color:#276749; }
+.wv-note.wv-err { background:#fff5f5; border-color:#feb2b2; color:#9b2c2c; }
+.wv-help { font-size:12px; color:var(--ork-text-muted, #718096); line-height:1.5; margin-top:4px; }
+.wv-h { font-size:12px; font-weight:700; text-transform:uppercase; letter-spacing:0.04em; color:var(--ork-text-secondary, #4a5568); margin:18px 0 8px; }
+.wv-btn-row { display:flex; gap:8px; flex-wrap:wrap; margin:10px 0; }
+.wv-radio-row { display:flex; gap:18px; flex-wrap:wrap; align-items:center; }
+.wv-inline { display:inline-flex !important; align-items:center; gap:6px; text-transform:none !important; letter-spacing:0 !important; font-weight:500 !important; font-size:13px !important; color:var(--ork-text, #2d3748) !important; }
+.wv-inline input[type=number] { width:90px; }
+.wv-check { margin-top:6px; }
+.wv-copy-row { display:flex; gap:6px; align-items:center; flex-wrap:wrap; }
+.wv-copy-row input { flex:1; min-width:180px; }
+.wv-badge { display:inline-block; font-size:11px; font-weight:700; padding:1px 8px; border-radius:10px; margin-left:6px; text-transform:none; letter-spacing:0; }
+.wv-badge-set { background:#f0fff4; color:#276749; border:1px solid #c6f6d5; }
+.wv-badge-unset { background:#fffaf0; color:#9c4221; border:1px solid #fbd38d; }
+.wv-pills { display:flex; gap:6px; flex-wrap:wrap; align-items:center; margin-bottom:8px; }
+.wv-pill { padding:4px 12px; border-radius:14px; border:1px solid var(--ork-divider, #cbd5e0); background:var(--ork-card-bg, #fff); color:var(--ork-text, #2d3748); font-size:12px; font-weight:600; cursor:pointer; }
+.wv-pill-on { background:var(--kn-accent-mid, #276749); border-color:var(--kn-accent-mid, #276749); color:#fff; }
+.wv-count:not(:empty)::before { content:'('; }
+.wv-count:not(:empty)::after { content:')'; }
+.wv-link-btn { background:none; border:none; padding:0; color:var(--ork-link, #2b6cb0); cursor:pointer; font-size:12px; text-decoration:underline; }
+
+/* Modals: above the admin modal (--z-modal), below the confirm dialog (--z-modal-top). */
+.wv-overlay { position:fixed; inset:0; background:rgba(0,0,0,0.55); display:none; align-items:center; justify-content:center; z-index:calc(var(--z-modal, 10100) + 50); padding:12px; box-sizing:border-box; }
+.wv-overlay.wv-open { display:flex; }
+.wv-modal { background:var(--ork-card-bg, #fff); color:var(--ork-text, #2d3748); border-radius:12px; box-shadow:0 20px 60px rgba(0,0,0,0.3); width:680px; max-width:100%; max-height:90vh; max-height:90dvh; display:flex; flex-direction:column; }
+.wv-modal-sm { width:380px; }
+.wv-modal-hdr { display:flex; align-items:center; justify-content:space-between; padding:14px 20px; border-bottom:1px solid var(--ork-divider, #e2e8f0); }
+.wv-modal-hdr h3 { margin:0; font-size:16px; }
+.wv-modal-x { background:none; border:none; font-size:22px; color:var(--ork-text-muted, #718096); cursor:pointer; line-height:1; padding:0 4px; }
+.wv-modal-body { padding:16px 20px; overflow-y:auto; flex:1; }
+.wv-modal-ftr { padding:12px 20px; border-top:1px solid var(--ork-divider, #e2e8f0); display:flex; justify-content:flex-end; gap:10px; }
+.wv-park-list { max-height:180px; overflow-y:auto; border:1.5px solid var(--ork-input-border, #cbd5e0); border-radius:6px; padding:6px 10px; background:var(--ork-input-bg, #fff); display:grid; grid-template-columns:repeat(auto-fill, minmax(190px, 1fr)); gap:2px 12px; }
+.wv-park-list label { text-transform:none !important; letter-spacing:0 !important; font-weight:500 !important; font-size:13px !important; display:flex; gap:6px; align-items:center; color:var(--ork-text, #2d3748) !important; }
+.wv-park-tools { font-size:12px; margin-bottom:4px; color:var(--ork-text-muted, #718096); }
+.wv-preview-count { font-size:15px; font-weight:700; margin:12px 0 8px; }
+.wv-qr-name { font-weight:700; font-size:18px; margin-bottom:10px; }
+.kn-admin-ops-btn[disabled] { opacity:0.5; cursor:default; }
+html[data-theme="dark"] .wv-status.wv-ok, html[data-theme="dark"] .wv-note.wv-ok { background:rgba(72,187,120,.12); border-color:rgba(72,187,120,.4); color:#9ae6b4; }
+html[data-theme="dark"] .wv-status.wv-warn { background:rgba(237,137,54,.12); border-color:rgba(237,137,54,.4); color:#fbd38d; }
+html[data-theme="dark"] .wv-note.wv-err { background:rgba(245,101,101,.12); border-color:rgba(245,101,101,.4); color:#feb2b2; }
+html[data-theme="dark"] .wv-badge-set { background:rgba(72,187,120,.12); border-color:rgba(72,187,120,.4); color:#9ae6b4; }
+html[data-theme="dark"] .wv-badge-unset { background:rgba(237,137,54,.12); border-color:rgba(237,137,54,.4); color:#fbd38d; }
+@media (max-width:560px) { .wv-modal-body { padding:12px; } .wv-modal-hdr, .wv-modal-ftr { padding:10px 12px; } .wv-park-list { grid-template-columns:1fr; } }
+@media print {
+	body.wv-printing > *:not(#wv-qr-overlay) { display:none !important; }
+	body.wv-printing #wv-qr-overlay { position:static; background:none; display:block; padding:0; }
+	body.wv-printing .wv-modal { box-shadow:none; width:auto; max-height:none; }
+	body.wv-printing .wv-modal-hdr, body.wv-printing .wv-modal-ftr, body.wv-printing .kn-admin-feedback { display:none !important; }
+	body.wv-printing #wv-qr-img { width:420px !important; height:420px !important; }
+}

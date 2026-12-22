@@ -1,0 +1,14 @@
+{
+  "_source": "docs.txt (WaiverForever API docs, fetched 2026-12-21) lines 497-507 (shape); values replaced by us",
+  "result": true,
+  "msg": "success",
+  "data": [
+    {
+      "id": "sub_demo_1",
+      "event": "new_waiver_accepted",
+      "template_id": "oBrbmWnp7X1446531274",
+      "target_url": "https://ork.example.org/orkui/index.php?Route=Waiver/webhook/waiverforever/7/exampletoken",
+      "secret_key": "whsec_exampleSecretKey123"
+    }
+  ]
+}

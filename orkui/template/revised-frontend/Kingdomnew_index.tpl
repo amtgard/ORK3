@@ -2289,6 +2289,8 @@ var KnBannerConfig = {
 				</div>
 			</div>
 
+			<?php if (!empty($CanEditKingdom)) { include __DIR__ . '/_waiver_admin_panel.tpl'; } ?>
+
 			<?php /* Kingdom-level managers only -- park officers reach this modal too. */ ?>
 			<?php if (!empty($CanManageKingdom)): ?>
 			<!-- ── Panel: Operations ── -->
@@ -2305,11 +2307,11 @@ var KnBannerConfig = {
 					<div id="kn-admin-ops-feedback" class="kn-admin-feedback" style="display:none"></div>
 					<div class="kn-admin-ops-row">
 						<div class="kn-admin-ops-info">
-							<strong>Reset Waivers</strong>
-							<p>Clears all waiver records for this <?= $IsPrinz ? 'principality' : 'kingdom' ?>. This action cannot be undone.</p>
+							<strong>Expire Waivers</strong>
+							<p>Expire waivers by park, last sign-in date or waiver signed date. You'll see who is affected before anything changes.</p>
 						</div>
 						<button class="kn-admin-ops-btn kn-admin-ops-btn-danger" id="kn-admin-reset-waivers-btn">
-							<i class="fas fa-eraser"></i> Reset Waivers
+							<i class="fas fa-eraser"></i> Expire Waivers&hellip;
 						</button>
 					</div>
 					<?php if (!empty($IsOrkAdmin)):
@@ -3578,6 +3580,7 @@ function knEscapeAttr(s) {
 <?php endif; ?>
 
 <script src="<?= HTTP_TEMPLATE ?>revised-frontend/script/revised.js?v=<?= filemtime(__DIR__ . '/script/revised.js') ?>"></script>
+<?php if (!empty($CanManageKingdom) || !empty($CanEditKingdom)) { $wvScope = 'kingdom'; include __DIR__ . '/_waiver_admin_assets.tpl'; } ?>
 
 <script src="https://cdn.datatables.net/1.13.8/js/jquery.dataTables.min.js"></script>
 <script>

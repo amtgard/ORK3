@@ -1,0 +1,61 @@
+{
+    "version": 4,
+    "id": "a0256461ca244278b412ab3238f5efd2",
+    "ts": "2024-05-20T20:09:53+00:00",
+    "type": "waivers",
+    "waivers": [
+        {
+            "waiverId": "6jebdfxzvrdkd",
+            "templateId": "sprswrvh2keeh",
+            "title": "Demo Waiver",
+            "createdOn": "2017-01-24 13:12:29",
+            "expirationDate": "",
+            "expired": false,
+            "verified": true,
+            "kiosk": true,
+            "firstName": "Kyle",
+            "middleName": "",
+            "lastName": "Smith II",
+            "dob": "2008-12-25",
+            "isMinor": true,
+            "autoTag": "",
+            "tags": ["Green Team"],
+            "flags": [
+                {
+                    "displayText": "Have you received our orientation?",
+                    "reason": "was not selected"
+                }
+            ],
+            "events": [
+                {
+                    "eventUuid": "5RT5Zfn4yjLFrcvgSyZQnX",
+                    "name": "Event Name",
+                    "startDate": "2025-01-26 00:00:00",
+                    "endDate": "2025-01-30 00:00:00"
+                }
+            ],
+            "prefillId": "a0256461ca244278b4",
+            "externalId": "ork_123_0123456789abcdef"
+        },
+        {
+            "waiverId": "7kfcegyseswle",
+            "templateId": "sprswrvh2keeh",
+            "title": "Demo Waiver",
+            "createdOn": "2017-02-01 09:00:00",
+            "expirationDate": "2018-02-01",
+            "expired": true,
+            "verified": false,
+            "kiosk": false,
+            "firstName": "Kyle",
+            "middleName": "",
+            "lastName": "Smith II",
+            "dob": "1990-01-01",
+            "isMinor": false,
+            "autoTag": "",
+            "tags": [],
+            "flags": [],
+            "prefillId": null,
+            "externalId": "ork_123_0123456789abcdef"
+        }
+    ]
+}

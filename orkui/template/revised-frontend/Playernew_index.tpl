@@ -129,6 +129,67 @@
 	$canEditImages  = $isOwnProfile || $canEditAdmin;
 	$canEditAccount = $isOwnProfile || $canEditAdmin;
 
+	// Digital waivers card (profile sidebar for officers, MyAmtgard sidebar for the player).
+	// Built once, echoed where it is wanted. All output escaped; no provider secrets reach here.
+	$_wvStatus  = is_array($WaiverStatus ?? null) ? $WaiverStatus : null;
+	$_wvOfficer = is_array($WaiverOfficer ?? null) ? $WaiverOfficer : null;
+	$_pnWaiverCard = function ($asOfficer) use ($_wvStatus, $_wvOfficer, $isOwnProfile, $Player) {
+		if ($_wvStatus === null) return '';
+		$st = (string)$_wvStatus['State'];
+		$stLabel = ['active' => 'Valid', 'expired' => 'Expired', 'none' => 'No waiver on file'][$st] ?? 'No waiver on file';
+		$srcMap = ['legacy' => 'On file', 'manual' => 'Recorded by an officer', 'link' => 'Online form', 'smartwaiver' => 'SmartWaiver', 'waiverforever' => 'WaiverForever'];
+		$viaMap = ['webhook' => 'Provider notification', 'poll' => 'Player check', 'sweep' => 'Reconciliation', 'sync' => 'Officer sync'];
+		$fmt = function ($d) { return ($d && strtotime($d)) ? date('M j, Y', strtotime($d)) : ''; };
+		ob_start(); ?>
+		<div class="pn-card pn-wv-card">
+			<h4><i class="fas fa-file-signature"></i> Waiver</h4>
+			<div class="pn-wv-status pn-wv-<?= htmlspecialchars($st) ?>"><?= htmlspecialchars($stLabel) ?></div>
+			<?php if ($st === 'active' || $st === 'expired'): ?>
+			<dl class="pn-wv-dl">
+				<?php if ($fmt($_wvStatus['SignedAt'] ?? null)): ?><dt>Signed</dt><dd><?= htmlspecialchars($fmt($_wvStatus['SignedAt'])) ?></dd><?php endif; ?>
+				<?php if ($st === 'active' || !empty($_wvStatus['ExpiresOn'])): ?><dt><?= $st === 'expired' ? 'Expired' : 'Expires' ?></dt><dd><?= !empty($_wvStatus['ExpiresOn']) ? htmlspecialchars($fmt($_wvStatus['ExpiresOn'])) : 'Does not expire' ?></dd><?php endif; ?>
+				<?php if (!empty($_wvStatus['Source']) && isset($srcMap[$_wvStatus['Source']])): ?><dt>Source</dt><dd><?= htmlspecialchars($srcMap[$_wvStatus['Source']]) ?></dd><?php endif; ?>
+			</dl>
+			<?php endif; ?>
+			<?php if (!empty($_wvStatus['CanSign']) && $isOwnProfile): ?>
+			<div class="pn-wv-actions">
+				<a class="pn-btn pn-btn-primary" href="<?= htmlspecialchars(Waiver::uiRoute('Waiver/sign')) ?>"><i class="fas fa-pen"></i> <?= $st === 'active' ? 'Renew' : 'Sign' ?> waiver</a>
+				<button type="button" class="pn-btn pn-btn-ghost pn-wv-qr-btn"><i class="fas fa-qrcode"></i> Printable QR</button>
+			</div>
+			<?php endif; ?>
+			<?php if ($asOfficer && $_wvOfficer): ?>
+				<div class="pn-wv-actions">
+					<?php if (!empty($_wvStatus['CanSign'])): ?><button type="button" class="pn-btn pn-btn-ghost pn-wv-qr-btn"><i class="fas fa-qrcode"></i> Show waiver QR</button><?php endif; ?>
+					<?php if (!empty($_wvOfficer['ConsoleUrl'])): ?><a class="pn-btn pn-btn-ghost" href="<?= htmlspecialchars($_wvOfficer['ConsoleUrl']) ?>" target="_blank" rel="noopener noreferrer"><i class="fas fa-external-link-alt"></i> Open in <?= htmlspecialchars($_wvStatus['ProviderLabel'] ?: 'provider') ?></a><?php endif; ?>
+				</div>
+				<?php if (in_array((string)($_wvStatus['Mode'] ?? ''), ['smartwaiver', 'waiverforever'], true)): ?>
+				<div class="pn-wv-actions"><button type="button" class="pn-btn pn-btn-ghost pn-wv-sync-btn"><i class="fas fa-sync-alt"></i> Sync now</button></div>
+				<?php endif; ?>
+				<dl class="pn-wv-dl pn-wv-officer-dl">
+					<?php if (!empty($_wvOfficer['SignerName'])): ?><dt>Signed by</dt><dd><?= htmlspecialchars($_wvOfficer['SignerName']) ?></dd><?php endif; ?>
+					<?php if (!empty($_wvOfficer['TemplateId'])): ?><dt>Template</dt><dd><?= htmlspecialchars($_wvOfficer['TemplateId']) ?><?= !empty($_wvOfficer['TemplateVersion']) ? ' (version ' . htmlspecialchars($_wvOfficer['TemplateVersion']) . ')' : '' ?></dd><?php endif; ?>
+					<?php if (!empty($_wvOfficer['IngestVia'])): ?><dt>Received via</dt><dd><?= htmlspecialchars($viaMap[$_wvOfficer['IngestVia']] ?? (string)$_wvOfficer['IngestVia']) ?></dd><?php endif; ?>
+					<?php if (($_wvOfficer['ProviderStatus'] ?? '') === 'missing'): ?><dt>Provider status</dt><dd>Not found at the provider at last check<?= $fmt($_wvOfficer['ProviderCheckedAt'] ?? null) ? ' (' . htmlspecialchars($fmt($_wvOfficer['ProviderCheckedAt'])) . ')' : '' ?></dd><?php endif; ?>
+				</dl>
+				<div class="pn-wv-error" role="alert" style="display:none"></div>
+				<div class="pn-wv-sync-result" role="status" style="display:none"></div>
+				<?php if (!empty($_wvOfficer['History'])): ?>
+				<details class="pn-wv-history">
+					<summary>History</summary>
+					<ul>
+					<?php foreach ($_wvOfficer['History'] as $h): ?>
+						<li><?= htmlspecialchars(ucfirst((string)$h['Status'])) ?> &middot; <?= htmlspecialchars($srcMap[$h['Source']] ?? (string)$h['Source']) ?> &middot; <?= htmlspecialchars($fmt($h['SignedAt'] ?: $h['CreatedAt'])) ?><?= !empty($h['ExpiresOn']) ? ' &rarr; ' . htmlspecialchars($fmt($h['ExpiresOn'])) : '' ?><?= !empty($h['ProviderWaiverId']) ? ' &middot; ' . htmlspecialchars($h['ProviderWaiverId']) : '' ?><?= !empty($h['SignerName']) ? ' &middot; ' . htmlspecialchars($h['SignerName']) : '' ?><?= !empty($h['ProviderStatus']) ? ' &middot; ' . htmlspecialchars($h['ProviderStatus']) : '' ?><?= !empty($h['StatusReason']) ? ' &middot; ' . htmlspecialchars($h['StatusReason']) : '' ?></li>
+					<?php endforeach; ?>
+					</ul>
+				</details>
+				<?php endif; ?>
+			<?php endif; ?>
+			<?php if (!$asOfficer): ?><div class="pn-wv-error" role="alert" style="display:none"></div><?php endif; ?>
+		</div>
+		<?php
+		return ob_get_clean();
+	};
+
 	// Display privacy: monarchy/admin always see; others see if player opted in
 	$isLoggedIn = isset($this->__session->user_id) && (int)$this->__session->user_id > 0;
 	$canSeePrivate = $isOwnProfile || $canViewAdmin;
@@ -235,8 +296,18 @@
 			$_maAlerts[] = ['type'=>$_pnDuesNotice['State'] === 'lapsed' ? 'danger' : 'warning','icon'=>$_pnDuesNotice['State'] === 'lapsed' ? 'fa-exclamation-circle' : 'fa-receipt','msg'=>htmlspecialchars(DuesNotice::message($_pnDuesNotice)) . ' See your Prime Minister to renew.'];
 		elseif (!empty($_duesThrough) && $_duesThrough !== '0000-00-00' && strtotime($_duesThrough) < time() && !$_duesForLife)
 			$_maAlerts[] = ['type'=>'warning','icon'=>'fa-exclamation-circle','msg'=>'Your dues have lapsed.'];
-		if (empty($Player['Waivered']))
+		// Digital waivers: the Waiver domain decides the alert (WaiverNotice). Without a status
+		// (it is only loaded for the own profile and officers) keep the one fixed line.
+		if (!empty($WaiverNotice) && is_array($WaiverNotice)) {
+			$_wvAlert = ['type'=>$WaiverNotice['Level'],'icon'=>$WaiverNotice['Icon'],'msg'=>htmlspecialchars($WaiverNotice['Message'])];
+			if (!empty($WaiverNotice['ActionLabel']) && !empty($WaiverNotice['ActionHref'])) {
+				$_wvAlert['actionLabel'] = $WaiverNotice['ActionLabel'];
+				$_wvAlert['actionHref']  = $WaiverNotice['ActionHref'];
+			}
+			$_maAlerts[] = $_wvAlert;
+		} elseif (empty($WaiverStatus) && empty($Player['Waivered'])) {
 			$_maAlerts[] = ['type'=>'info','icon'=>'fa-file-signature','msg'=>'No waiver on file at your park.'];
+		}
 		if ($passwordExpired)
 			$_maAlerts[] = ['type'=>'danger','icon'=>'fa-key','msg'=>'Your password has expired.','actionLabel'=>'Update your password.','actionOnclick'=>'pnOpenAccountModal();return false;'];
 		elseif ($passwordSoon) {
@@ -1305,8 +1376,18 @@ html[data-theme="dark"] .pna-notif-clearall { color: #718096; }
 				<?php if ($isSuspended): ?>
 					<span class="pn-badge pn-badge-red"><i class="fas fa-ban"></i> Suspended</span>
 				<?php endif; ?>
-				<?php if ($Player['Waivered'] == 1): ?>
-					<span class="pn-badge pn-badge-blue"><i class="fas fa-file-signature"></i> Waivered</span>
+				<?php $_wvBadgeState = is_array($WaiverStatus ?? null) ? (string)($WaiverStatus['State'] ?? '') : ''; ?>
+				<?php
+					$_wvExp = (is_array($WaiverStatus ?? null) && !empty($WaiverStatus['ExpiresOn'])) ? strtotime((string)$WaiverStatus['ExpiresOn']) : false;
+					$_wvSoon = ($Player['Waivered'] == 1 && $_wvExp !== false && $_wvExp <= strtotime('+' . WaiverNotice::WARN_DAYS . ' days', strtotime(date('Y-m-d'))));
+				?>
+				<?php if ($Player['Waivered'] == 1 && $_wvSoon): ?>
+					<span class="pn-badge pn-badge-yellow"><i class="fas fa-hourglass-half"></i> Waiver expires <?= htmlspecialchars(date('M j', $_wvExp)) ?></span>
+				<?php elseif ($Player['Waivered'] == 1): ?>
+					<?php $_wvBadgeTip = ($_wvBadgeState !== '') ? (!empty($WaiverStatus['ExpiresOn']) ? 'Valid until ' . date('M j, Y', strtotime($WaiverStatus['ExpiresOn'])) : 'Does not expire') : ''; ?>
+					<span class="pn-badge pn-badge-blue"<?= $_wvBadgeTip !== '' ? ' data-tip="' . htmlspecialchars($_wvBadgeTip) . '"' : '' ?>><i class="fas fa-file-signature"></i> Waivered</span>
+				<?php elseif ($_wvBadgeState === 'expired'): ?>
+					<span class="pn-badge pn-badge-red"><i class="fas fa-exclamation-circle"></i> Waiver Expired</span>
 				<?php else: ?>
 					<span class="pn-badge pn-badge-yellow"><i class="fas fa-exclamation-circle"></i> Needs Waiver</span>
 				<?php endif; ?>
@@ -1401,6 +1482,8 @@ html[data-theme="dark"] .pna-notif-clearall { color: #718096; }
 
 	<!-- ========== SIDEBAR ========== -->
 	<div class="pn-sidebar">
+
+		<?php if ($canEditAdmin && !$isLegend) { echo $_pnWaiverCard(true); } ?>
 
 		<!-- Player Details -->
 		<div class="pn-card">
@@ -1801,7 +1884,7 @@ html[data-theme="dark"] .pna-notif-clearall { color: #718096; }
 				<div class="pna-alerts">
 					<?php foreach ($_maAlerts as $_al): ?>
 					<div class="pna-alert pna-alert-<?= $_al['type'] ?>">
-						<i class="fas <?= $_al['icon'] ?>"></i><span><?= $_al['msg'] ?><?php if (!empty($_al['actionLabel'])): ?> <a class="pna-alert-action" href="#" onclick="<?= htmlspecialchars($_al['actionOnclick']) ?>"><?= htmlspecialchars($_al['actionLabel']) ?></a><?= htmlspecialchars($_al['actionAfter'] ?? '') ?><?php endif; ?></span>
+						<i class="fas <?= $_al['icon'] ?>"></i><span><?= $_al['msg'] ?><?php if (!empty($_al['actionLabel']) && !empty($_al['actionHref'])): ?> <a class="pna-alert-action" href="<?= htmlspecialchars($_al['actionHref']) ?>"><?= htmlspecialchars($_al['actionLabel']) ?></a><?php elseif (!empty($_al['actionLabel'])): ?> <a class="pna-alert-action" href="#" onclick="<?= htmlspecialchars($_al['actionOnclick']) ?>"><?= htmlspecialchars($_al['actionLabel']) ?></a><?= htmlspecialchars($_al['actionAfter'] ?? '') ?><?php endif; ?></span>
 					</div>
 					<?php endforeach; ?>
 				</div>
@@ -1893,6 +1976,8 @@ html[data-theme="dark"] .pna-notif-clearall { color: #718096; }
 						}
 						</script>
 						<?php endif; ?>
+
+						<?php if ($isOwnProfile && !$isLegend) { echo $_pnWaiverCard(false); } ?>
 
 					</div><!-- /.pna-sidebar -->
 
@@ -4857,6 +4942,17 @@ var PnBannerConfig = {
 <?php endif; ?>
 
 <script src="<?= HTTP_TEMPLATE ?>revised-frontend/script/revised.js?v=<?= filemtime(__DIR__ . '/script/revised.js') ?>"></script>
+<?php if (is_array($WaiverStatus ?? null)): ?>
+<script>window.PnWaiver = <?= json_encode([
+	'mid'        => (int)$Player['MundaneId'],
+	'qrUrl'      => UIR . 'QR/waiver/player/' . (int)$Player['MundaneId'],
+	'syncUrl'    => !empty($WaiverOfficer) ? UIR . 'WaiverAjax/player/' . (int)$Player['MundaneId'] . '/sync' : '',
+	'checkUrl'   => !empty($isOwnProfile) ? UIR . 'Waiver/check' : '',
+	'openIntent' => (!empty($isOwnProfile) && !empty($WaiverStatus['OpenIntent'])),
+	'state'      => (string)($WaiverStatus['State'] ?? 'none'),
+], JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_SLASHES) ?>;</script>
+<script src="<?= HTTP_TEMPLATE ?>revised-frontend/script/waiver-profile.js?v=<?= filemtime(__DIR__ . '/script/waiver-profile.js') ?>"></script>
+<?php endif; ?>
 <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
 <script>
 // ---- Markdown rendering for About tab ----
@@ -7840,6 +7936,42 @@ function pnOpenTestChooser() {
 		<div class="pn-modal-footer">
 			<button class="pn-btn pn-btn-secondary" id="pn-att-edit-cancel">Cancel</button>
 			<button class="pn-btn pn-btn-primary" id="pn-att-edit-submit"><i class="fas fa-save"></i> Save</button>
+		</div>
+	</div>
+</div>
+<?php endif; ?>
+
+<?php if (is_array($WaiverStatus ?? null) && !empty($WaiverStatus['CanSign'])): ?>
+<!-- Waiver QR Modal (fetched on open; see script/waiver-profile.js) -->
+<style>
+.pn-wv-status{font-weight:600;margin-bottom:6px}
+.pn-wv-active{color:#276749}.pn-wv-expired{color:#c53030}.pn-wv-none{color:var(--ork-text-hint,#718096)}
+.pn-wv-dl{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;margin:0 0 8px;font-size:12.5px}
+.pn-wv-dl dt{color:var(--ork-text-hint,#718096)}.pn-wv-dl dd{margin:0}
+.pn-wv-actions{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 0}
+.pn-wv-sync-result{margin-top:8px;font-size:12.5px;white-space:pre-line}
+.pn-wv-error{margin-top:8px;color:#c53030;font-size:12.5px}
+.pn-wv-history{margin-top:10px;font-size:12px}.pn-wv-history ul{margin:6px 0 0;padding-left:18px}
+html[data-theme="dark"] .pn-wv-active{color:#9ae6b4}html[data-theme="dark"] .pn-wv-expired{color:#feb2b2}html[data-theme="dark"] .pn-wv-error{color:#feb2b2}
+</style>
+<div class="pn-overlay" id="pn-wv-qr-overlay">
+	<div class="pn-modal-box pn-recovery-box">
+		<div class="pn-modal-header">
+			<h3 class="pn-modal-title"><i class="fas fa-qrcode pn-modal-title-icon"></i>Waiver QR</h3>
+			<button class="pn-modal-close-btn" id="pn-wv-qr-close-btn" aria-label="Close">&times;</button>
+		</div>
+		<div class="pn-modal-body pn-recovery-body">
+			<p class="pn-recovery-intro">Scan this with a phone to sign the waiver. It is linked to this player.</p>
+			<div class="pn-recovery-error" id="pn-wv-qr-error" role="alert" style="display:none"></div>
+			<div class="pn-recovery-stage" id="pn-wv-qr-live" style="display:none">
+				<div class="pn-recovery-qr"><img id="pn-wv-qr-img" alt="Waiver QR code" width="240" height="240" /></div>
+				<div class="pn-recovery-timer" id="pn-wv-qr-expiry"></div>
+			</div>
+			<div class="pn-recovery-loading" id="pn-wv-qr-loading"><i class="fas fa-spinner fa-spin"></i> Generating code&hellip;</div>
+		</div>
+		<div class="pn-modal-footer">
+			<button class="pn-btn pn-btn-ghost" id="pn-wv-qr-print"><i class="fas fa-print"></i> Print</button>
+			<button class="pn-btn pn-btn-secondary" id="pn-wv-qr-close">Close</button>
 		</div>
 	</div>
 </div>

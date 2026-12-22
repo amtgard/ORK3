@@ -125,7 +125,8 @@ class Controller_Player extends Controller
                                 'ImageMimeType' => strlen($pi_imdata) > 0 ? $_FILES['PlayerImage']['type'] : '',
                                 'Heraldry' => strlen($h_imdata) > 0 ? $h_imdata : null,
                                 'HeraldryMimeType' => strlen($h_imdata) > 0 ? $_FILES['Heraldry']['type'] : '',
-                                'Waivered' => strlen($w_imdata),
+                                // null when no file: UpdatePlayer then skips set_waiver (this form has no waiver checkbox).
+                                'Waivered' => strlen($w_imdata) > 0 ? 1 : null,
                                 'Waiver' => strlen($w_imdata) > 0 ? $w_imdata : null,
                                 'WaiverMimeType' => strlen($w_imdata) > 0 ? $_FILES['Waiver']['type'] : '',
                                 'Token' => $this->session->token
@@ -581,6 +582,24 @@ class Controller_Player extends Controller
         $this->data['KingdomEvents']   = ($uid === (int)$id) ? $this->Event->get_kingdom_upcoming_events((int)$this->session->kingdom_id, (int)$id) : [];
         // A Legend has no login, so there is no "own" view of the memorial (and no My Amtgard tab).
         $this->data['IsOwnProfile']    = $uid === (int)$id && !$legendView['IsLegend'];
+
+        // Digital waivers: status, alert and officer view. Never for a Legend's memorial page.
+        // statusFor() repairs a stale legacy flag, so the badge below always matches the rules.
+        $this->data['WaiverStatus']  = null;
+        $this->data['WaiverNotice']  = null;
+        $this->data['WaiverOfficer'] = null;
+        if (!$legendView['IsLegend'] && ($this->data['IsOwnProfile'] || $canEdit)) {
+            $this->load_model('Waiver');
+            $_ws = $this->Waiver->status_for((int)$id, true);
+            $this->data['WaiverStatus'] = $_ws;
+            $this->data['Player']['Waivered'] = $_ws['Waivered'];
+            if ($this->data['IsOwnProfile']) {
+                $this->data['WaiverNotice'] = $this->Waiver->notice_for($_ws);
+            }
+            if ($canEdit) {
+                $this->data['WaiverOfficer'] = $this->Waiver->officer_view($uid, (int)$id);
+            }
+        }
         $this->data['Player']['ParkName'] = $this->session->park_name;
 
         // Awards planned on future courts: only for a logged-in viewer who is not looking at

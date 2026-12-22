@@ -134,3 +134,6 @@ define('IDP_CLIENT_SECRET', 'test-secret');
 
 // Survey edit links (see config.dist.php). Test-only value.
 define('SURVEY_EDIT_SECRET', 'test-only-survey-edit-secret-0123456789abcdef');
+
+// Digital waivers secret (see config.dist.php). Test-only value.
+define('WAIVER_SECRET_KEY', '0a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f9');

@@ -1,0 +1,49 @@
+{
+    "version": 4,
+    "id": "a0256461ca244278b412ab3238f5efd2",
+    "ts": "2017-01-24T11:14:25+00:00",
+    "type": "waiver",
+    "waiver": {
+        "waiverId": "6jebdfxzvrdkd",
+        "templateId": "sprswrvh2keeh",
+        "title": "Smartwaiver Demo Waiver",
+        "createdOn": "2017-01-24 13:12:29",
+        "expirationDate": "",
+        "expired": false,
+        "verified": true,
+        "kiosk": true,
+        "firstName": "Kyle",
+        "middleName": "",
+        "lastName": "Smith II",
+        "dob": "2008-12-25",
+        "autoTag": "",
+        "email": "example@smartwaiver.com",
+        "tags": ["Green Team"],
+        "flags": [],
+        "participants": [
+            {
+                "firstName": "Kyle",
+                "middleName": "",
+                "lastName": "Smith II",
+                "dob": "2008-12-25",
+                "isMinor": true,
+                "minorExpired": true,
+                "gender": "Male",
+                "phone": "",
+                "tags": ["YES"],
+                "flags": []
+            }
+        ],
+        "events": [],
+        "photos": 1,
+        "externalId": "ork_123_0123456789abcdef",
+        "guardian": {
+            "firstName": "Kyle",
+            "middleName": "",
+            "lastName": "Smith I",
+            "phone": "555-555-5555",
+            "relationship": "Father",
+            "dob": "1970-12-25"
+        }
+    }
+}

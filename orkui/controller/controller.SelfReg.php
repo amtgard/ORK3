@@ -93,6 +93,7 @@ class Controller_SelfReg extends Controller
                 if ($r['Status'] == 0) {
                     $detail = $r['Detail'];
                     // Log the user in
+                    unset($this->session->waiver_token);
                     $this->session->user_id   = $detail['mundane_id'];
                     $this->session->user_name = $detail['username'];
                     $this->session->token     = $detail['token'];
@@ -104,6 +105,12 @@ class Controller_SelfReg extends Controller
                     $this->session->kingdom_id   = $detail['kingdom_id'];
                     $this->session->kingdom_name = $detail['kingdom_name'];
 
+                    // Kingdoms with digital waivers send new players straight to signing.
+                    $this->load_model('Waiver');
+                    if ($this->Waiver->signing_available((int)$detail['kingdom_id'])) {
+                        header('Location: ' . UIR . 'Waiver/sign&first=1');
+                        exit;
+                    }
                     header('Location: ' . UIR . 'Player/profile/' . (int)$detail['mundane_id']);
                     exit;
                 } else {
@@ -119,6 +126,17 @@ class Controller_SelfReg extends Controller
                 'Email'     => $email,
                 'UserName'  => $userName,
             ];
+        }
+
+        // Heads-up on the form when the park's kingdom collects digital waivers.
+        $this->data['waiver_next'] = null;
+        $_pinfo = $this->Park->get_park_info($link['park_id']);
+        $_wkid = (int)($_pinfo['ParkInfo']['KingdomId'] ?? 0);
+        if ($_wkid > 0) {
+            $this->load_model('Waiver');
+            if ($this->Waiver->signing_available($_wkid)) {
+                $this->data['waiver_next'] = ['KingdomName' => (string)($_pinfo['KingdomInfo']['KingdomName'] ?? '')];
+            }
         }
 
         $this->data['token']       = $token;

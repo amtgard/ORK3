@@ -302,17 +302,47 @@ class Controller_KingdomAjax extends Controller
             }
 
         } elseif ($action === 'resetwaivers') {
-            $this->load_model('Player');
-            $r = $this->Player->reset_waivers([
-                'Token'     => $this->session->token,
-                'KingdomId' => $kingdom_id,
-            ]);
-            if ($r['Status'] == 5) {
-                echo json_encode(['status' => 5, 'error' => 'Not authorized.']);
-            } elseif ($r['Status'] != 0) {
-                echo json_encode(['status' => $r['Status'], 'error' => rtrim(($r['Error'] ?? 'Error') . ': ' . ($r['Detail'] ?? ''), ': ')]);
+            // Compatibility path: all parks, no filters, no expected-count check (same as the old full reset).
+            $this->load_model('WaiverBulkExpire');
+            $r = $this->WaiverBulkExpire->execute((int)$this->session->user_id, 'kingdom', $kingdom_id, ['AllParks' => 1], null);
+            if ($r['Status'] != 0) {
+                echo json_encode(['status' => $r['Status'], 'error' => $r['Error'] ?? 'Error']);
             } else {
-                echo json_encode(['status' => 0, 'message' => $r['Detail'] ?? 'Waivers reset.']);
+                echo json_encode(['status' => 0, 'message' => $r['Message']]);
+            }
+
+        } elseif ($action === 'expirewaiverspreview' || $action === 'expirewaivers') {
+            // Selective Expire Waivers tool (digital waivers spec §14): preview first, then execute against the previewed count.
+            if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
+                echo json_encode(['status' => 1, 'error' => 'POST required.']);
+                exit;
+            }
+            $this->load_model('WaiverBulkExpire');
+            $in = [
+                'SigninBefore'          => (string)($_POST['SigninBefore'] ?? ''),
+                'IncludeNeverSignedIn'  => !empty($_POST['IncludeNeverSignedIn']),
+                'SignedBefore'          => (string)($_POST['SignedBefore'] ?? ''),
+                'IncludeLegacyUnsigned' => !empty($_POST['IncludeLegacyUnsigned']),
+                'Notify'                => !empty($_POST['Notify']),
+            ];
+            $in['ParkIds'] = array_map('intval', (array)($_POST['ParkIds'] ?? []));
+            $uid = (int)$this->session->user_id;
+            if ($action === 'expirewaiverspreview') {
+                $r = $this->WaiverBulkExpire->preview($uid, 'kingdom', $kingdom_id, $in);
+                if ($r['Status'] != 0) {
+                    echo json_encode(['status' => $r['Status'], 'error' => $r['Error'] ?? 'Error']);
+                } else {
+                    echo json_encode(['status' => 0, 'count' => $r['Count'], 'sample' => $r['Sample'], 'filters' => $r['Filter']]);
+                }
+            } elseif (!isset($_POST['ExpectedCount']) || !is_numeric($_POST['ExpectedCount'])) {
+                echo json_encode(['status' => 1, 'error' => 'Preview the selection first.']);
+            } else {
+                $r = $this->WaiverBulkExpire->execute($uid, 'kingdom', $kingdom_id, $in, (int)$_POST['ExpectedCount']);
+                if ($r['Status'] != 0) {
+                    echo json_encode(['status' => $r['Status'], 'error' => $r['Error'] ?? 'Error']);
+                } else {
+                    echo json_encode(['status' => 0, 'count' => $r['Count'], 'message' => $r['Message']]);
+                }
             }
 
         } elseif ($action === 'deleteaward') {

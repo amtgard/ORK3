@@ -25,6 +25,7 @@ class Model_Login extends Model
         if (trimlen($_tok) > 0) {
             $this->Authorization->DestroySession(array('Token' => $_tok));
         }
+        unset($this->session->waiver_token);
         unset($this->session->user_id);
         unset($this->session->user_name);
         unset($this->session->token);
@@ -51,6 +52,7 @@ class Model_Login extends Model
             return $r;
         }
 
+        unset($this->session->waiver_token);
         $this->session->user_id = $r['UserId'];
         $this->session->user_name = $username;
         $this->session->token = $r['Token'];
