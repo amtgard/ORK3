@@ -360,7 +360,11 @@ class Controller_Player extends Controller
         // My Amtgard dashboard notifications (own profile only). Load the snapshot for
         // this render (unread highlight intact), then mark read so the next visit is clean.
         $this->data['Notifications'] = [];
+        $this->data['BeltlinePending'] = ['Incoming' => [], 'Outgoing' => []];
         if ($uid > 0 && $uid === (int)$id) {
+            // Pending first: its sweep may create beltline_expired notices that must show in this render.
+            $this->load_model('Beltline');
+            $this->data['BeltlinePending'] = $this->Beltline->pending_for($uid);
             $this->load_model('Notification');
             $this->data['Notifications'] = $this->Notification->get_for_user($uid, 20);
             $this->Notification->mark_all_read($uid);
@@ -616,8 +620,16 @@ class Controller_Player extends Controller
         $beltline = $this->Player->get_beltline_for_player($id, $uid);
         $this->data['BeltlinePeers'] = $beltline['Peers'];
         $this->data['BeltlineAssociates'] = $beltline['Associates'];
-        if ($uid === (int)$id) {
-            $this->data['MyAssociates'] = $beltline['MyAssociates'];
+        $this->load_model('Beltline');
+        $this->data['BeltlineLabels']   = $this->Beltline->labels();
+        $this->data['ProtegePeerages']  = $this->Beltline->peerages();
+        $this->data['BeltlineGuidance'] = $this->Beltline->guidance();
+        $this->data['BeltlineRules']    = $this->Beltline->rules();
+        $this->data['MyBeltline']       = ['Peers' => [], 'Associates' => []];
+        $this->data['BeltlineMyRanks']  = [];
+        if ($uid > 0 && $uid === (int)$id) {
+            $this->data['MyBeltline']      = $this->Beltline->for_player($uid);
+            $this->data['BeltlineMyRanks'] = $this->Beltline->sponsor_ranks($uid);
         }
 
         // Feast preferences for the About-tab "Feast Preferences" card.

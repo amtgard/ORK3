@@ -1179,10 +1179,13 @@ html[data-theme="dark"] .dp-no-restrict-row:hover{background:var(--ork-border)}
 .pna-notif-clearall { background: none; border: none; color: #718096; font-size: 12px; cursor: pointer; padding: 2px 4px; }
 .pna-notif-clearall:hover { color: #2b6cb0; text-decoration: underline; }
 .pna-notif-list { list-style: none; margin: 0; padding: 0; }
-.pna-notif-item { display: flex; align-items: center; gap: 9px; padding: 10px 14px; border-bottom: 1px solid #edf2f7; font-size: 13px; }
+.pna-notif-item { display: flex; align-items: center; flex-wrap: wrap; gap: 9px; padding: 10px 14px; border-bottom: 1px solid #edf2f7; font-size: 13px; }
 .pna-notif-item:last-child { border-bottom: none; }
 .pna-notif-unread { background: #ebf8ff; box-shadow: inset 3px 0 0 #2b6cb0; }
 .pna-notif-icon { color: #b7791f; flex-shrink: 0; }
+.pna-notif-actionable { background: #fffaf0; box-shadow: inset 3px 0 0 #b7791f; }
+.pna-notif-actions { flex-basis: 100%; display: flex; gap: 6px; flex-wrap: wrap; padding-left: 24px; }
+.pna-notif-result { flex-basis: 100%; padding-left: 24px; font-size: 12px; color: var(--ork-text-muted); font-style: italic; }
 .pna-notif-msg { flex: 1; color: #2d3748; text-decoration: none; }
 a.pna-notif-msg:hover { text-decoration: underline; }
 .pna-notif-time { color: #a0aec0; font-size: 11px; white-space: nowrap; }
@@ -1193,6 +1196,7 @@ html[data-theme="dark"] .pna-notif-head { border-color: #2d3748; }
 html[data-theme="dark"] .pna-notif-title { color: #e2e8f0; }
 html[data-theme="dark"] .pna-notif-item { border-color: #1f2733; }
 html[data-theme="dark"] .pna-notif-unread { background: #1a2740; box-shadow: inset 3px 0 0 #2b6cb0; }
+html[data-theme="dark"] .pna-notif-actionable { background: rgba(183, 121, 31, .15); box-shadow: inset 3px 0 0 #b7791f; }
 html[data-theme="dark"] .pna-notif-msg { color: #e2e8f0; }
 html[data-theme="dark"] .pna-notif-clearall { color: #718096; }
 </style>
@@ -1907,6 +1911,11 @@ html[data-theme="dark"] .pna-notif-clearall { color: #718096; }
         <span class="pna-notif-title"><i class="fas fa-bell"></i> Notifications<?php if ($pnaUnread) { ?> <span class="pna-notif-count"><?= (int)$pnaUnread ?></span><?php } ?></span>
         <button type="button" class="pna-notif-clearall" onclick="pnaDismissAllNotifs()">Clear all</button>
     </div>
+    <?php
+    $pnaBlByNid = [];
+    foreach (($BeltlinePending['Incoming'] ?? []) as $_r) { if ((int)$_r['NotificationId'] > 0) $pnaBlByNid[(int)$_r['NotificationId']] = $_r; }
+    $pnaNotifIcons = ['beltline_request' => 'fa-link', 'beltline_confirmed' => 'fa-link', 'beltline_declined' => 'fa-link-slash', 'beltline_expired' => 'fa-hourglass-end', 'beltline_merged' => 'fa-code-merge', 'beltline_relinquished' => 'fa-link-slash', 'beltline_released' => 'fa-link-slash'];
+    ?>
     <ul class="pna-notif-list" id="pna-notif-list">
         <?php foreach ($pnaNotifs as $n) {
             $nid    = (int)$n['notification_id'];
@@ -1914,12 +1923,23 @@ html[data-theme="dark"] .pna-notif-clearall { color: #718096; }
             $msg    = htmlspecialchars($n['message']);
             $lnk    = (string)($n['link'] ?? '');
             $rel    = htmlspecialchars(pnaRelTime($n['created_at']));
+            $blReq  = (($n['type'] ?? '') === 'beltline_request') ? ($pnaBlByNid[$nid] ?? null) : null;
         ?>
-        <li class="pna-notif-item<?= $unread ? ' pna-notif-unread' : '' ?>" data-nid="<?= $nid ?>">
-            <i class="fas fa-award pna-notif-icon"></i>
+        <li class="pna-notif-item<?= $unread ? ' pna-notif-unread' : '' ?><?= $blReq ? ' pna-notif-actionable' : '' ?>" data-nid="<?= $nid ?>">
+            <i class="fas <?= htmlspecialchars($pnaNotifIcons[$n['type'] ?? ''] ?? 'fa-award') ?> pna-notif-icon" aria-hidden="true"></i>
             <?php if ($lnk) { ?><a class="pna-notif-msg" href="<?= htmlspecialchars($lnk) ?>"><?= $msg ?></a><?php } else { ?><span class="pna-notif-msg"><?= $msg ?></span><?php } ?>
             <span class="pna-notif-time"><?= $rel ?></span>
             <button type="button" class="pna-notif-x" data-tip="Dismiss" onclick="pnaDismissNotif(<?= $nid ?>)">&times;</button>
+            <?php if ($blReq) {
+                $blWho  = htmlspecialchars((string)$blReq['OtherPersona']);
+                $blRid  = (int)$blReq['RequestId'];
+                $blRole = ($blReq['OtherIs'] ?? '') === 'peer' ? 'peer' : 'associate';
+            ?>
+            <div class="pna-notif-actions">
+                <button type="button" class="pn-bl-btn pn-bl-btn-confirm" data-bl-action="confirm" data-request-id="<?= $blRid ?>" aria-label="Confirm <?= $blWho ?> as your <?= $blRole ?>"><i class="fas fa-check" aria-hidden="true"></i> Confirm</button>
+                <button type="button" class="pn-bl-btn pn-bl-btn-decline" data-bl-action="decline" data-request-id="<?= $blRid ?>" aria-label="Decline <?= $blWho ?>&#039;s request"><i class="fas fa-xmark" aria-hidden="true"></i> Decline</button>
+            </div>
+            <?php } ?>
         </li>
         <?php } ?>
     </ul>
@@ -2041,25 +2061,7 @@ html[data-theme="dark"] .pna-notif-clearall { color: #718096; }
 						<?php endif; ?>
 
 
-						<!-- My Associates -->
-						<?php if (!empty($MyAssociates)): ?>
-						<div class="pna-card">
-							<div class="pna-card-title"><i class="fas fa-user-friends"></i> <?= $isOwnProfile ? 'My' : htmlspecialchars($Player['Persona'] ?? 'Their') . "'s" ?> Associates</div>
-							<?php
-							$_maCurPeerage = null;
-							$_maPeerageLabels = ['Squire' => 'Squires', 'Man-At-Arms' => 'Men/Women-at-Arms', 'Lords-Page' => 'Lords-Pages', 'Page' => 'Pages'];
-							?>
-							<?php foreach ($MyAssociates as $_as): ?>
-							<?php if ($_as['Peerage'] !== $_maCurPeerage): ?>
-							<div class="pna-assoc-group"><?= htmlspecialchars($_maPeerageLabels[$_as['Peerage']] ?? $_as['Peerage']) ?></div>
-							<?php $_maCurPeerage = $_as['Peerage']; endif; ?>
-							<div class="pna-feed-row">
-								<span class="pna-feed-label"><a href="<?= UIR ?>Player/profile/<?= (int)$_as['RecipientId'] ?>"><?= htmlspecialchars($_as['Persona']) ?></a></span>
-								<span class="pna-feed-sub"><?= htmlspecialchars($_as['TitleName']) ?></span>
-							</div>
-							<?php endforeach; ?>
-						</div>
-						<?php endif; ?>
+						<?php include __DIR__ . '/_beltline_card.tpl'; ?>
 
 							<!-- Feast Preferences (compact trigger) -->
 							<div class="pna-card" id="pna-dp-card">
@@ -2278,11 +2280,10 @@ html[data-theme="dark"] .pna-notif-clearall { color: #718096; }
 								<div class="pn-belt-card-title"><i class="fas fa-shield-alt"></i> <?= $isOwnProfile ? 'My' : htmlspecialchars($Player['Persona'] ?? 'Their') . "'s" ?> Peer<?= count($BeltlinePeers) > 1 ? 's' : '' ?></div>
 								<?php
 								$_blCurPeerage = null;
-								$_blPeerLabels = ['Squire' => 'Squire to', 'Man-At-Arms' => 'Person-at-Arms to', 'Lords-Page' => "Lord's Page to", 'Page' => 'Page to'];
 								?>
 								<?php foreach ($BeltlinePeers as $_bp): ?>
 								<?php if ($_bp['Peerage'] !== $_blCurPeerage): ?>
-								<div class="pn-belt-group"><?= htmlspecialchars($_blPeerLabels[$_bp['Peerage']] ?? $_bp['Peerage']) ?></div>
+								<div class="pn-belt-group"><?= htmlspecialchars($BeltlineLabels[$_bp['Peerage']]['to'] ?? $_bp['Peerage']) ?></div>
 								<?php $_blCurPeerage = $_bp['Peerage']; endif; ?>
 								<div class="pn-belt-row">
 									<a href="<?= UIR ?>Player/profile/<?= (int)$_bp['PeerId'] ?>" class="pn-belt-name"><?= htmlspecialchars($_bp['Persona']) ?></a>
@@ -2296,11 +2297,10 @@ html[data-theme="dark"] .pna-notif-clearall { color: #718096; }
 								<div class="pn-belt-card-title"><i class="fas fa-user-friends"></i> <?= $isOwnProfile ? 'My' : htmlspecialchars($Player['Persona'] ?? 'Their') . "'s" ?> Associate<?= count($BeltlineAssociates) > 1 ? 's' : '' ?></div>
 								<?php
 								$_blaCurPeerage = null;
-								$_blAssocLabels = ['Squire' => 'Squires', 'Man-At-Arms' => 'People-at-Arms', 'Lords-Page' => "Lords-Pages", 'Page' => 'Pages'];
 								?>
 								<?php foreach ($BeltlineAssociates as $_ba): ?>
 								<?php if ($_ba['Peerage'] !== $_blaCurPeerage): ?>
-								<div class="pn-belt-group"><?= htmlspecialchars($_blAssocLabels[$_ba['Peerage']] ?? $_ba['Peerage']) ?></div>
+								<div class="pn-belt-group"><?= htmlspecialchars($BeltlineLabels[$_ba['Peerage']]['many'] ?? $_ba['Peerage']) ?></div>
 								<?php $_blaCurPeerage = $_ba['Peerage']; endif; ?>
 								<div class="pn-belt-row">
 									<a href="<?= UIR ?>Player/profile/<?= (int)$_ba['RecipientId'] ?>" class="pn-belt-name"><?= htmlspecialchars($_ba['Persona']) ?></a>
@@ -2691,7 +2691,7 @@ html[data-theme="dark"] .pna-notif-clearall { color: #718096; }
 									<td class="pn-col-nowrap"><?= strtotime($detail['Date']) > 0 ? $detail['Date'] : '' ?></td>
 									<td class="pn-col-nowrap">
 										<?php
-											$_isPeerageTitleRow = in_array($detail['Peerage'] ?? '', ['Squire', 'Man-At-Arms', 'Lords-Page', 'Page']);
+											$_isPeerageTitleRow = in_array($detail['Peerage'] ?? '', $ProtegePeerages ?? [], true);
 											$_givenByMissing = $_isPeerageTitleRow && !trimlen($detail['GivenBy']);
 										?>
 										<?php if (!$_givenByMissing): ?>
@@ -4510,6 +4510,9 @@ window.OrkRsCfg = {
 </script>
 <?php endif; ?>
 <?php endif; ?>
+
+<?php include __DIR__ . '/_beltline_modals.tpl'; ?>
+
 
 <?php
 // Build AwardId => max rank held by this player (for ladder award pre-fill),
@@ -8645,5 +8648,6 @@ if (typeof initUsernameAvailabilityCheck === 'function' && document.getElementBy
 	}
 }
 </script>
+<?php include __DIR__ . '/_beltline_assets.tpl'; ?>
 
 

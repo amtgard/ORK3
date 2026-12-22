@@ -551,6 +551,7 @@ class Model_Reports extends Model
                 'Knights'       => $r['Knights'],
                 'AllKnightIds'  => $r['AllKnightIds'],
                 'KnightTypes'   => $r['KnightTypes'],
+                'Mode'          => $r['Mode'] ?? 'Knight',
             );
         }
         return array('Relationships' => array(), 'Knights' => array(), 'AllKnightIds' => array(), 'KnightTypes' => array());

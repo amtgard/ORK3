@@ -153,6 +153,43 @@ final class PlayerMilestonesTest extends TestCase
         $this->assertNotContains('title', $types);
     }
 
+    public function testApprenticePeerGivesBecameApprenticeMilestone(): void
+    {
+        $response = $this->player->GetPlayerMilestones([
+            'MundaneId' => 0,
+            'PlayerSinceDate' => null,
+            'Awards' => [
+                [
+                    'AwardId' => 203,
+                    'Date' => '2021-03-04',
+                    'Name' => 'Apprentice',
+                    'OfficerRole' => 'none',
+                    'IsTitle' => 1,
+                    'AliasPeerage' => 'Apprentice',
+                    'Peerage' => 'Apprentice',
+                ],
+            ],
+            'BeltlinePeers' => [
+                [
+                    'PeerId' => 9,
+                    'Persona' => 'Dame Wren',
+                    'TitleName' => 'Apprentice',
+                    'Peerage' => 'Apprentice',
+                    'Date' => '2021-03-04',
+                ],
+            ],
+            'BeltlineAssociates' => [],
+            'IncludeCustom' => false,
+        ]);
+
+        $descriptions = array_column($response['Detail'], 'description');
+        $this->assertContains('Became Apprentice to Dame Wren', $descriptions);
+        foreach ($descriptions as $d) {
+            $this->assertStringNotContainsString('Earned the title', (string) $d);
+        }
+        $this->assertNotContains('title', array_column($response['Detail'], 'type'));
+    }
+
     public function testWarlordMasterAwardIsMilestone(): void
     {
         $response = $this->player->GetPlayerMilestones([

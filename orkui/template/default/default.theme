@@ -613,6 +613,7 @@ document.addEventListener('keydown', function (e) {
 	$__navImgName  = sprintf('%06d', $__navUid);
 	$__navHasPhoto = file_exists(DIR_PLAYER_IMAGE . $__navImgName . '.png') || file_exists(DIR_PLAYER_IMAGE . $__navImgName . '.jpg');
 	$__navPersona  = nav_persona($__navUid, $this->__session->user_name);
+	$__navAttention = nav_attention_count($__navUid);
 ?>
 			<div class='nav-dropdown-wrap' id='nav-avatar-wrap'>
 				<button class='nav-avatar-btn' onclick="document.getElementById('nav-avatar-wrap').classList.toggle('open')">
@@ -627,11 +628,14 @@ document.addEventListener('keydown', function (e) {
 						<i class='fas fa-user-circle nav-avatar-fallback-icon' style='display:inline-block'></i>
 						<?php endif; ?>
 					</span>
+<?php if ($__navAttention > 0): ?>
+					<span class='nav-attention-dot' aria-hidden='true'></span><span class='ork-sr-only'><?= (int)$__navAttention ?> waiting on My Amtgard</span>
+<?php endif; ?>
 					<span class='nav-username'><?=htmlspecialchars($__navPersona)?></span>
 					<i class='fas fa-chevron-down nav-chevron'></i>
 				</button>
 				<div class='nav-dropdown-menu'>
-					<a href='<?=UIR?>Player/profile/<?=$__navUid?>'><i class='fas fa-user'></i> View Profile</a>
+					<a href='<?=UIR?>Player/profile/<?=$__navUid?>'><i class='fas fa-user'></i> View Profile<?php if ($__navAttention > 0): ?> <span class='nav-attention-count'><?= (int)$__navAttention ?></span><?php endif; ?></a>
 <?php if ($NavIsOrkAdmin): ?>
 					<div class='nav-dropdown-divider'></div>
 					<a href='<?=UIR?>Admin'><i class='fas fa-shield-alt'></i> ORK Admin</a>

@@ -266,12 +266,12 @@ final class PopulationExplorerTest extends TestCase
         $this->assertSame(['dues_through', 'last_class', 'last_signin', 'last_signin_days_ago', 'last_signin_park', 'player_since'], $nullable);
     }
 
-    public function testLesserPeerageLabelNamesItsThreeOrders(): void
+    public function testLesserPeerageLabelNamesItsFourOrders(): void
     {
         $crit = $this->pe->Registry()['criteria'];
         $this->assertArrayHasKey('lesser_peerage', $crit);
-        $this->assertSame('Squire / Page / Man-At-Arms held', $crit['lesser_peerage']['label']);
-        $this->assertSame(['Squire', 'Page', 'Man-At-Arms'], $crit['lesser_peerage']['peerage']);
+        $this->assertSame('Squire / Page / Man-At-Arms / Apprentice held', $crit['lesser_peerage']['label']);
+        $this->assertSame(['Squire', 'Page', 'Man-At-Arms', 'Apprentice'], $crit['lesser_peerage']['peerage']);
     }
 
     public function testColumnsCarryNoSqlClosuresAndPeerageColumnsUsePeerageIn(): void
