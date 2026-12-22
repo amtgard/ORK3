@@ -205,6 +205,10 @@
 			<button class="kn-btn kn-btn-outline" onclick="knOpenAdminModal()">
 				<i class="fas fa-cog"></i> Admin
 			</button>
+			<?php elseif (!empty($CanEditKingdom)): ?>
+			<button class="kn-btn kn-btn-outline" onclick="knOpenAdminModal()">
+				<i class="fas fa-percent"></i> Dues Share
+			</button>
 			<?php endif; ?>
 		</div>
 
@@ -951,6 +955,8 @@
 					<h5><i class="fas fa-cog"></i> Kingdom</h5>
 					<ul>
 						<li><a href="<?= UIR ?>Admin/permissions/Kingdom/<?= $kingdom_id ?>">Roles &amp; Permissions</a></li>
+						<li><a href="<?= UIR ?>Treasury/kingdom/<?= $kingdom_id ?>">Treasury</a></li>
+						<li><a href="<?= UIR ?>Inventory/kingdom/<?= $kingdom_id ?>">Inventory</a></li>
 						<li><a href="#" onclick="knOpenClaimParkModal();return false;">Claim Park</a></li>
 					</ul>
 				</div>
@@ -1986,6 +1992,7 @@ var KnBannerConfig = {
 </div>
 
 <!-- Kingdom Admin Overlay -->
+<?php if ($CanManageKingdom ?? false): ?>
 <div id="kn-admin-overlay">
 	<div class="kn-modal-box" style="width:700px;max-width:calc(100vw - 40px);">
 
@@ -2090,6 +2097,17 @@ var KnBannerConfig = {
 					<button class="kn-admin-save-btn" id="kn-admin-config-save">
 						<i class="fas fa-save"></i> Save Configuration
 					</button>
+				</div>
+			</div>
+
+			<!-- ── Panel: Dues Share ── -->
+			<div class="kn-admin-panel">
+				<button type="button" class="kn-admin-panel-hdr" id="kn-admin-hdr-share" aria-expanded="false">
+					<span><i class="fas fa-percent" style="margin-right:6px;color:#a0aec0"></i>Dues Share</span>
+					<i class="fas fa-chevron-down kn-admin-chevron" id="kn-admin-chev-share"></i>
+				</button>
+				<div class="kn-admin-panel-body" id="kn-admin-body-share" style="display:none">
+					<?php include __DIR__ . '/Kingdomnew_duesshare.tpl'; ?>
 				</div>
 			</div>
 
@@ -2341,7 +2359,28 @@ var KnBannerConfig = {
 
 	</div>
 </div>
+<?php endif; ?>
 
+<?php endif; ?>
+
+<?php if (!empty($CanEditKingdom) && empty($CanManageKingdom)): ?>
+<!-- Officers with EDIT but not CREATE get the Dues Share settings and nothing else from the admin overlay. -->
+<div id="kn-admin-overlay">
+	<div class="kn-modal-box" style="width:700px;max-width:calc(100vw - 40px);">
+		<div class="kn-modal-header">
+			<h3 class="kn-modal-title"><i class="fas fa-percent" style="margin-right:8px;color:#2b6cb0"></i>Dues Share</h3>
+			<button class="kn-modal-close-btn" id="kn-admin-close-btn" aria-label="Close">&times;</button>
+		</div>
+		<div class="kn-modal-body" id="kn-admin-body">
+			<div id="kn-admin-body-share">
+				<?php include __DIR__ . '/Kingdomnew_duesshare.tpl'; ?>
+			</div>
+		</div>
+		<div class="kn-modal-footer" style="justify-content:flex-end">
+			<button class="kn-btn-ghost" id="kn-admin-done-btn">Done</button>
+		</div>
+	</div>
+</div>
 <?php endif; ?>
 
 <!-- Event Preview Overlay (calendar quick-look) -->

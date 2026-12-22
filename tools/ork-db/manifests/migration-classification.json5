@@ -83,6 +83,9 @@
     "2026-06-03-northern-lights-custom-award-dedup-rollback.sql": { "class": "RB", "render": "skip" },
     "2026-06-03-northern-lights-custom-award-dedup.sql": { "class": "ES", "render": "skip" },
     "2026-06-06-trim-persona-whitespace.sql": { "class": "PB", "render": "skip" },
+    "2026-06-06-treasury.sql": { "class": "S", "render": "full", "notes": "Treasury ledger/reconciliation/audit tables" },
+    "2026-06-07-inventory.sql": { "class": "S", "render": "full", "notes": "Inventory item + audit tables" },
+    "2026-06-07-treasury-counterparty-player.sql": { "class": "S", "render": "full" },
     "2026-06-10-court-award-scroll-regalia-status.sql": { "class": "S", "render": "full", "notes": "Scroll/regalia progress flags" },
     "2026-06-11-add-notification-table.sql": { "class": "S", "render": "full", "notes": "In-app notification table" },
     "2026-06-11-add-recommendation-passed-to-local.sql": { "class": "S", "render": "full", "notes": "Passed-to-local routing columns" },
@@ -131,6 +134,9 @@
     "2026-10-30-legend-status.sql": { "class": "S", "render": "full", "notes": "Legend (deceased player) status: ork_mundane.is_legend/legend_year/legend_wall, ork_legend_log audit snapshots, ork_legend_memory wall; ADD COLUMN/INDEX and CREATE TABLE IF NOT EXISTS, idempotent" },
     "2026-11-22-survey-allow-edit.sql": { "class": "S", "render": "full", "notes": "Survey Update My Answers: ork_survey.allow_edit (TINYINT NOT NULL DEFAULT 0); ork_survey_response.edit_key CHAR(64) (unique uq_edit_key), edit_answers_json MEDIUMTEXT, all nullable and wiped at close; DDL only, no data; idempotent" },
     "2026-11-30-court-note-people.sql": { "class": "S", "render": "full", "notes": "ork_court_note_person: the players a court note is about (court_note_id, mundane_id, sort_order); CREATE TABLE IF NOT EXISTS, DDL only, idempotent" },
-    "2026-12-05-account-recovery.sql": { "class": "S", "render": "full", "notes": "Account Helper: ork_account_recovery (recovery_id, mundane_id, token_hash CHAR(64) unique, created_by, created_at, expires_at, used_at) for in-person QR account recovery codes; CREATE TABLE IF NOT EXISTS, DDL only, idempotent" }
+    "2026-12-05-account-recovery.sql": { "class": "S", "render": "full", "notes": "Account Helper: ork_account_recovery (recovery_id, mundane_id, token_hash CHAR(64) unique, created_by, created_at, expires_at, used_at) for in-person QR account recovery codes; CREATE TABLE IF NOT EXISTS, DDL only, idempotent" },
+    "2026-12-22-dues-payment.sql": { "class": "S", "render": "full", "notes": "Dues and Treasury link tables: ork_dues_payment and ork_treasury_transfer; DDL only, no data" },
+    "2026-12-22b-dues-park-index.sql": { "class": "S", "render": "full", "notes": "ix_park_created (park_id, created_on) on ork_dues; ADD INDEX IF NOT EXISTS, idempotent" },
+    "2026-12-22c-dues-share.sql": { "class": "S", "render": "full", "notes": "Dues Share: ork_dues_share (per-kingdom settings) and ork_dues_payment.share_percent; IF NOT EXISTS, DDL only, idempotent" }
   }
 }

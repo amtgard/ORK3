@@ -2226,12 +2226,31 @@ if (PnConfig.recError) {
     // ---- Add Dues Modal ----
     (function() {
         if (!PnConfig.canEditAdmin) return;
-        var DUES_URL = PnConfig.uir + 'Admin/player/' + PnConfig.playerId + '/adddues';
+        var AJAX = PnConfig.uir + 'DuesPaymentAjax/player/' + PnConfig.playerId + '/';
 
         function gid(id) { return document.getElementById(id); }
+        if (!gid('pn-dues-overlay')) return;
 
-        var duesPeriodType = (typeof PnConfig !== 'undefined' && PnConfig.duesPeriodType) || 'month';
-        var duesPeriod     = (typeof PnConfig !== 'undefined' && PnConfig.duesPeriod)     || 6;
+        var ctx = null;          // the context answer, null until it has loaded
+        var loadSeq = 0;
+        var saving = false;
+        var requestKey = '';
+        var sent = false;        // a save was posted with requestKey
+        var linkEntryId = 0;
+        var confirmKey = '';
+        var confirmKeyOffered = '';
+        var monthsTouched = false, amountTouched = false, paymentTouched = false;
+
+        function newKey() {
+            return (window.crypto && crypto.randomUUID) ? crypto.randomUUID()
+                : 'pn-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 12);
+        }
+        function periodType() { return (ctx && ctx.PeriodType) || PnConfig.duesPeriodType || 'month'; }
+        function money(n) { return '$' + Number(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+        function niceDate(iso) {
+            var p = String(iso).slice(0, 10).split('-');
+            return new Date(p[0], p[1] - 1, p[2]).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+        }
 
         // Add N months or weeks to a YYYY-MM-DD string, returns YYYY-MM-DD
         function addPeriod(dateStr, n, unit) {
@@ -2252,6 +2271,18 @@ if (PnConfig.recError) {
             var checked = document.querySelector('#pn-dues-overlay input[name="DuesForLife"]:checked');
             return checked && checked.value === '1';
         }
+        function payment() {
+            var checked = document.querySelector('#pn-dues-overlay input[name="DuesPayment"]:checked');
+            return checked ? checked.value : '';
+        }
+        function setPayment(value) {
+            document.querySelectorAll('#pn-dues-overlay input[name="DuesPayment"]').forEach(function(r) { r.checked = (r.value === value); });
+        }
+        function ledger() {
+            var list = (ctx && ctx.Ledgers) || [];
+            return list[gid('pn-dues-ledger').selectedIndex] || list[0] || null;
+        }
+        function months() { return parseInt(gid('pn-dues-months').value, 10) || 0; }
 
         function updateDuesPreview() {
             var el = gid('pn-dues-until-preview');
@@ -2261,34 +2292,144 @@ if (PnConfig.recError) {
                 return;
             }
             var from = gid('pn-dues-from').value;
-            var n    = parseInt(gid('pn-dues-months').value, 10);
-            if (!from || isNaN(n) || n < 1) { el.textContent = ''; return; }
-            var until = addPeriod(from, n, duesPeriodType);
+            var n    = months();
+            if (!from || n < 1) { el.textContent = ''; return; }
+            var until = addPeriod(from, n, periodType());
             el.innerHTML = 'Paid through: <strong>' + until + '</strong>';
         }
 
-        function syncMonthsRow() {
-            gid('pn-dues-months-row').style.display = isForLife() ? 'none' : '';
+        // DuesAmount x months / Period, or null when the kingdom has no figure (or for lifetime dues).
+        function suggestion() {
+            if (!ctx || !ctx.DuesAmount || isForLife() || months() < 1) return null;
+            return Math.round(ctx.DuesAmount * months() / ctx.Period * 100) / 100;
+        }
+
+        // Everything that follows from the fields: suggestion, what is shown, the kingdom share.
+        function sync() {
+            var life = isForLife();
+            gid('pn-dues-months-row').style.display = life ? 'none' : '';
             updateDuesPreview();
+
+            var pays = !!(ctx && ctx.Ledgers && ctx.Ledgers.length);
+            gid('pn-dues-pay').hidden = !pays;
+            gid('pn-dues-from-label').textContent = pays ? 'Dues start' : 'Date Paid';
+            var until = ctx && !ctx.DuesForLife ? String(ctx.DuesUntil || '').slice(0, 10) : '';
+            var startBtn = gid('pn-dues-start-from');
+            startBtn.hidden = !(pays && until > PnConfig.today && gid('pn-dues-from').value !== until);
+            if (!startBtn.hidden) startBtn.textContent = 'Start from ' + niceDate(until);
+            if (!pays) return;
+
+            var suggested = suggestion();
+            if (!amountTouched) gid('pn-dues-amount').value = suggested === null ? '' : suggested.toFixed(2);
+            if (!paymentTouched) setPayment(suggested === null ? 'none' : 'received');
+            gid('pn-dues-received').hidden = payment() !== 'received';
+
+            var to = ledger();
+            var before = !!gid('pn-dues-paid-on').value && gid('pn-dues-paid-on').value < to.OpeningDate;
+            gid('pn-dues-amount-row').hidden = before;
+            gid('pn-dues-method-row').hidden = before;
+            gid('pn-dues-before').hidden = !before;
+            if (before) {
+                gid('pn-dues-before').textContent = 'This is before the treasury\u2019s opening balance on ' + niceDate(to.OpeningDate)
+                    + ', so it won\u2019t be added there.';
+            }
+
+            var share = 0, amount = parseFloat(gid('pn-dues-amount').value) || 0;
+            if (to.Type === 'park' && ctx.SharePercent > 0) {
+                // Whole numbers, so the cent rounds the way DuesPayment::shareOf does on the server.
+                share = Math.round(Math.round(amount * 100) * Math.round(ctx.SharePercent * 100) / 10000) / 100;
+            }
+            gid('pn-dues-share').hidden = !(share > 0);
+            if (share > 0) gid('pn-dues-share').textContent = money(share) + ' of this is owed to the kingdom.';
+        }
+
+        function showError(msg) {
+            var el = gid('pn-dues-error');
+            el.textContent = msg || '';
+            el.style.display = msg ? 'block' : 'none';
+            if (msg) el.scrollIntoView({ block: 'nearest' });
+        }
+        function hideConfirm() {
+            gid('pn-dues-confirm').hidden = true;
+            gid('pn-dues-confirm').textContent = '';
+        }
+        function failMessage(j) {
+            if (j && j.status === 5 && j.error === 'Not logged in') return 'Your session has ended. Log in again to continue.';
+            var d = j && j.detail;
+            if (d && d.Rows) { var first = Object.values(d.Rows)[0]; if (first) return first; }
+            if (typeof d === 'string' && d) return d;
+            return (j && j.error) || 'The dues could not be saved.';
+        }
+        function setSaving(on) {
+            saving = on;
+            gid('pn-dues-save').disabled = on || !ctx;
+            gid('pn-dues-save').innerHTML = on ? '<i class="fas fa-spinner fa-spin"></i> Saving\u2026' : '<i class="fas fa-save"></i> Add Dues';
+            gid('pn-dues-confirm').querySelectorAll('button').forEach(function(b) { b.disabled = on; });
+        }
+
+        function loadContext() {
+            var seq = ++loadSeq;
+            var state = gid('pn-dues-state');
+            state.hidden = false;
+            state.textContent = 'Checking the treasury\u2026';
+            gid('pn-dues-save').disabled = true;
+            fetch(AJAX + 'context', { credentials: 'same-origin' })
+                .then(function(r) { return r.json(); })
+                .catch(function() { return null; })
+                .then(function(j) {
+                    if (seq !== loadSeq) return;
+                    if (!j || j.status !== 0 || !j.detail) {
+                        state.textContent = (j ? failMessage(j) : 'Could not check the treasury.') + ' ';
+                        var retry = document.createElement('button');
+                        retry.type = 'button';
+                        retry.className = 'pn-btn pn-btn-secondary';
+                        retry.textContent = 'Try again';
+                        retry.addEventListener('click', loadContext);
+                        state.appendChild(retry);
+                        return;
+                    }
+                    ctx = j.detail;
+                    state.hidden = true;
+                    gid('pn-dues-months-label').textContent = ctx.PeriodType === 'week' ? 'Weeks' : 'Months';
+                    gid('pn-dues-months').max = ctx.MaxMonths;
+                    if (!monthsTouched) gid('pn-dues-months').value = ctx.Period;
+                    var select = gid('pn-dues-ledger');
+                    select.textContent = '';
+                    (ctx.Ledgers || []).forEach(function(l) { select.add(new Option(l.Name, l.Type)); });
+                    gid('pn-dues-ledger-row').hidden = (ctx.Ledgers || []).length < 2;
+                    gid('pn-dues-save').disabled = false;
+                    sync();
+                });
         }
 
         window.pnOpenDuesModal = function() {
-            gid('pn-dues-error').style.display = 'none';
-            gid('pn-dues-error').textContent = '';
+            showError('');
+            hideConfirm();
+            ctx = null;
+            requestKey = newKey();
+            sent = false;
+            linkEntryId = 0;
+            confirmKey = '';
+            monthsTouched = amountTouched = paymentTouched = false;
             // Reset to defaults
-            var today = new Date();
-            gid('pn-dues-from').value = today.getFullYear() + '-' +
-                String(today.getMonth() + 1).padStart(2, '0') + '-' +
-                String(today.getDate()).padStart(2, '0');
-            gid('pn-dues-months').value = duesPeriod;
+            gid('pn-dues-from').value = PnConfig.today;
+            gid('pn-dues-months').value = PnConfig.duesPeriod || 6;
             document.querySelectorAll('#pn-dues-overlay input[name="DuesForLife"]').forEach(function(r) {
                 r.checked = (r.value === '0');
             });
-            syncMonthsRow();
+            gid('pn-dues-paid-on').value = PnConfig.today;
+            gid('pn-dues-method').value = '';
+            gid('pn-dues-reference').value = '';
+            gid('pn-dues-amount').value = '';
+            setPayment('');
+            setSaving(false);
+            sync();
             gid('pn-dues-overlay').classList.add('pn-open');
             document.body.style.overflow = 'hidden';
+            loadContext();
         };
         window.pnCloseDuesModal = function() {
+            loadSeq++;
             gid('pn-dues-overlay').classList.remove('pn-open');
             document.body.style.overflow = '';
         };
@@ -2298,63 +2439,123 @@ if (PnConfig.recError) {
             if (e.target === this) pnCloseDuesModal();
         });
         document.addEventListener('keydown', function(e) {
-            if ((e.key === 'Escape' || e.keyCode === 27) && gid('pn-dues-overlay').classList.contains('pn-open'))
+            // A dialog stacked over this one takes Escape first.
+            var above = document.querySelector('#pn-dues-revoke-overlay.pn-open, #pn-confirm-overlay.pn-open');
+            if ((e.key === 'Escape' || e.keyCode === 27) && !above && gid('pn-dues-overlay').classList.contains('pn-open'))
                 pnCloseDuesModal();
         });
 
-        // Live preview wiring — if date is cleared, restore to today
-        gid('pn-dues-from').addEventListener('change', function() {
-            if (!this.value) {
-                var t = new Date();
-                this.value = t.getFullYear() + '-' +
-                    String(t.getMonth() + 1).padStart(2, '0') + '-' +
-                    String(t.getDate()).padStart(2, '0');
+        function edited(e) {
+            var t = e.target;
+            if (t.id === 'pn-dues-months') monthsTouched = true;
+            if (t.id === 'pn-dues-amount') {
+                t.value = t.value.replace(/[^0-9.]/g, '');
+                amountTouched = paymentTouched = true;
             }
-            updateDuesPreview();
+            if (t.name === 'DuesPayment') paymentTouched = true;
+            // An edited form is a new request: the old key would return the first save and drop the edit.
+            if (sent) { requestKey = newKey(); sent = false; }
+            linkEntryId = 0;
+            confirmKey = '';
+            hideConfirm();
+            sync();
+        }
+        var body = gid('pn-dues-overlay').querySelector('.pn-acct-modal-body');
+        body.addEventListener('input', edited);
+        body.addEventListener('change', function(e) {
+            // A cleared date goes back to today.
+            if (e.target.type === 'date' && !e.target.value) e.target.value = PnConfig.today;
+            edited(e);
         });
-        gid('pn-dues-from').addEventListener('input', updateDuesPreview);
-        gid('pn-dues-months').addEventListener('input', updateDuesPreview);
-        document.querySelectorAll('#pn-dues-overlay input[name="DuesForLife"]').forEach(function(r) {
-            r.addEventListener('change', syncMonthsRow);
+        gid('pn-dues-start-from').addEventListener('click', function() {
+            gid('pn-dues-from').value = String(ctx.DuesUntil).slice(0, 10);
+            edited({ target: gid('pn-dues-from') });
         });
 
-        gid('pn-dues-save').addEventListener('click', function() {
-            var duesFrom = gid('pn-dues-from').value.trim();
-            var errEl    = gid('pn-dues-error');
-
-            if (!duesFrom) {
-                errEl.textContent = 'Date Paid is required.';
-                errEl.style.display = 'block';
+        function showConfirm(items) {
+            var box = gid('pn-dues-confirm');
+            box.textContent = '';
+            function add(tag, text, parent) {
+                var el = document.createElement(tag);
+                el.textContent = text;
+                (parent || box).appendChild(el);
+                return el;
+            }
+            function button(text, parent, fn) {
+                var b = add('button', text, parent);
+                b.type = 'button';
+                b.className = 'pn-btn pn-btn-secondary';
+                b.addEventListener('click', fn);
+                return b;
+            }
+            add('p', 'Some of these may already be recorded.');
+            items.forEach(function(item) {
+                var row = add('div', '');
+                row.className = 'pn-dues-confirm-item';
+                if (item.Kind === 'entry_exists') {
+                    add('span', 'A Dues entry of ' + money(item.Amount) + ' on ' + niceDate(item.Date) + ' isn\u2019t linked to any dues yet.', row);
+                    button('Use that entry', row, function() { linkEntryId = item.EntryId; save(); });
+                } else {
+                    add('span', 'Dues starting ' + niceDate(item.Date) + ' were already recorded today.', row);
+                }
+            });
+            var key = confirmKeyOffered;
+            button('Record anyway', null, function() { confirmKey = key; save(); });
+            box.hidden = false;
+            box.scrollIntoView({ block: 'nearest' });
+        }
+        function save() {
+            if (saving || !ctx) return;
+            if (!gid('pn-dues-from').value) {
+                showError((gid('pn-dues-from-label').textContent) + ' is required.');
                 gid('pn-dues-from').focus();
                 return;
             }
-            errEl.style.display = 'none';
-
-            var fd = new FormData();
-            var modal = gid('pn-dues-overlay');
-            modal.querySelectorAll('input[name], select[name], textarea[name]').forEach(function(el) {
-                if (el.type === 'radio' && !el.checked) return;
-                // Skip Months when Dues For Life is selected
-                if (el.name === 'Months' && isForLife()) return;
-                fd.append(el.name, el.value);
-            });
-
-            var btn = gid('pn-dues-save');
-            btn.disabled = true;
-            btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Saving\u2026';
-
-            fetch(DUES_URL, { method: 'POST', body: fd })
-                .then(function(resp) {
-                    if (!resp.ok) throw new Error('Server returned ' + resp.status);
-                    window.location.reload();
+            showError('');
+            var data = new URLSearchParams();
+            data.set('dues_from', gid('pn-dues-from').value);
+            data.set('dues_for_life', isForLife() ? '1' : '0');
+            if (!isForLife()) data.set('months', gid('pn-dues-months').value);
+            data.set('request_key', requestKey);
+            var to = ledger();
+            if (to) {
+                data.set('ledger_type', to.Type);
+                data.set('ledger_id', to.Id);
+                data.set('payment', payment());
+                if (payment() === 'received') {
+                    data.set('amount', gid('pn-dues-amount').value.trim());
+                    data.set('paid_on', gid('pn-dues-paid-on').value);
+                    data.set('method', gid('pn-dues-method').value);
+                    data.set('reference_no', gid('pn-dues-reference').value.trim());
+                    if (linkEntryId) data.set('link_entry_id', linkEntryId);
+                }
+            }
+            if (confirmKey) data.set('confirm', confirmKey);
+            setSaving(true);
+            sent = true;
+            fetch(AJAX + 'record', { method: 'POST', credentials: 'same-origin', body: data })
+                .then(function(r) { return r.json(); })
+                .then(function(j) {
+                    if (j && j.status === 0) {
+                        window.pnDuesCache = null;
+                        window.location.reload();
+                        return;
+                    }
+                    setSaving(false);
+                    if (j && j.detail && j.detail.NeedsConfirm) {
+                        confirmKeyOffered = j.detail.ConfirmKey;
+                        showConfirm(j.detail.Items || []);
+                        return;
+                    }
+                    hideConfirm();
+                    showError(failMessage(j));
                 })
-                .catch(function(err) {
-                    errEl.textContent = 'Save failed: ' + err.message;
-                    errEl.style.display = 'block';
-                    btn.disabled = false;
-                    btn.innerHTML = '<i class="fas fa-save"></i> Add Dues';
+                .catch(function() {
+                    setSaving(false);
+                    showError('Save failed. Check your connection and try again.');
                 });
-        });
+        }
+        gid('pn-dues-save').addEventListener('click', save);
     })();
 
     // ---- Dues History Modal (read-only, logged-in non-admins) ----
@@ -6122,8 +6323,9 @@ $(document).ready(function() {
 })();
 
 // ---- Kingdom Admin Overlay ----
+// Officers who can edit but not manage the kingdom get this overlay with only the Dues Share settings in it.
 (function() {
-    if (typeof KnConfig === 'undefined' || !KnConfig.canManage) return;
+    if (typeof KnConfig === 'undefined' || !(KnConfig.canManage || KnConfig.canEdit)) return;
 
     var BASE_URL = KnConfig.uir + 'KingdomAjax/kingdom/' + KnConfig.kingdomId + '/';
 
@@ -6153,6 +6355,7 @@ $(document).ready(function() {
     var _knPanelNames = {
         'kn-admin-body-details': 'Kingdom Details',
         'kn-admin-body-config':  'Configuration',
+        'kn-admin-body-share':   'Dues Share',
         'kn-admin-body-titles':  'Park Titles',
         'kn-admin-body-awards':  'Awards',
         'kn-admin-body-parks':   'Parks',
@@ -6161,6 +6364,7 @@ $(document).ready(function() {
     var _knPanelSaveBtn = {
         'kn-admin-body-details': 'kn-admin-details-save',
         'kn-admin-body-config':  'kn-admin-config-save',
+        'kn-admin-body-share':   'kn-admin-share-save',
         'kn-admin-body-titles':  'kn-admin-titles-save',
         'kn-admin-body-parks':   'kn-admin-parks-save',
     };
@@ -6194,15 +6398,18 @@ $(document).ready(function() {
             var btn = gid(btnId);
             if (btn) btn.classList.remove('kn-save-dirty');
         });
-        // Restore details fields to their last-saved server values
-        gid('kn-admin-body-details').querySelectorAll('[data-original]').forEach(function(el) {
-            if (el.tagName === 'TEXTAREA') el.value = el.dataset.original;
-            else el.value = el.dataset.original;
-        });
-        buildConfig();
-        buildTitles();
-        buildAwards();
-        buildParks();
+        loadShare();
+        if (KnConfig.canManage) {
+            // Restore details fields to their last-saved server values
+            gid('kn-admin-body-details').querySelectorAll('[data-original]').forEach(function(el) {
+                if (el.tagName === 'TEXTAREA') el.value = el.dataset.original;
+                else el.value = el.dataset.original;
+            });
+            buildConfig();
+            buildTitles();
+            buildAwards();
+            buildParks();
+        }
         overlay.classList.add('kn-open');
         document.body.style.overflow = 'hidden';
         // Drop any stale "no active links" cache so reopening the Admin modal
@@ -6514,6 +6721,139 @@ $(document).ready(function() {
                     else feedback('kn-admin-config-feedback', err, false);
                 });
             }
+        });
+    }
+
+    // ── Section: Dues Share ──────────────────────────────────
+    var SHARE_URL = KnConfig.uir + 'DuesPaymentAjax/handle/kingdom/' + KnConfig.kingdomId + '/';
+    var shareSeq = 0;
+
+    // Fetched on every open. The form stays hidden until the saved settings are in it, so that a save
+    // can never replace them with blanks.
+    function loadShare() {
+        var form = gid('kn-share-form');
+        if (!form) return;
+        var seq = ++shareSeq, state = gid('kn-share-state');
+        form.hidden = true;
+        state.hidden = false;
+        state.textContent = 'Loading\u2026';
+        clearFeedback('kn-admin-share-feedback');
+        fetch(SHARE_URL + 'share', { credentials: 'same-origin' })
+            .then(function(r) { return r.json(); })
+            .catch(function() { return null; })
+            .then(function(j) {
+                if (seq !== shareSeq) return;
+                if (!j || j.status !== 0 || !j.detail) {
+                    state.textContent = ((j && ((typeof j.detail === 'string' && j.detail) || j.error)) || 'The settings could not be loaded.') + ' ';
+                    var retry = document.createElement('button');
+                    retry.type = 'button';
+                    retry.className = 'kn-btn-ghost';
+                    retry.textContent = 'Try again';
+                    retry.addEventListener('click', loadShare);
+                    state.appendChild(retry);
+                    return;
+                }
+                fillShare(j.detail);
+                state.hidden = true;
+                form.hidden = false;
+            });
+    }
+
+    function fillShare(d) {
+        var suggested = d.SuggestedPercent;
+        gid('kn-share-enabled').checked = !!d.Enabled;
+        gid('kn-share-percent').value = d.Configured ? d.Percent : (suggested === null ? '' : suggested);
+        var note = gid('kn-share-suggested');
+        note.hidden = suggested === null;
+        note.textContent = suggested === null ? ''
+            : 'Suggested from your dues settings: ' + suggested + '%. Nothing applies until you turn it on and save.';
+        gid('kn-share-part').value = gid('kn-share-whole').value = '';
+        shareCalc();
+
+        var box = gid('kn-share-levels');
+        box.textContent = '';
+        (d.Levels || []).forEach(function(level) {
+            var row = document.createElement('div');
+            row.className = 'kn-admin-config-row';
+            var label = document.createElement('label');
+            label.className = 'kn-admin-config-label';
+            label.htmlFor = 'kn-share-level-' + level.ParkTitleId;
+            label.textContent = level.Title;
+            var input = document.createElement('input');
+            input.type = 'text';
+            input.inputMode = 'decimal';
+            input.maxLength = 6;
+            input.autocomplete = 'off';
+            input.id = label.htmlFor;
+            input.className = 'kn-admin-config-input kn-share-level';
+            input.dataset.level = level.ParkTitleId;
+            input.value = level.Percent === null ? '' : level.Percent;
+            var unit = document.createElement('span');
+            unit.textContent = '%';
+            row.appendChild(label);
+            row.appendChild(input);
+            row.appendChild(unit);
+            box.appendChild(row);
+        });
+        sharePlaceholders();
+    }
+
+    // A blank level uses the default.
+    function sharePlaceholders() {
+        var percent = gid('kn-share-percent').value.trim() || '0';
+        document.querySelectorAll('#kn-share-levels .kn-share-level').forEach(function(input) {
+            input.placeholder = 'uses ' + percent + '%';
+        });
+    }
+
+    // "$3 of $12 = 25%"
+    function shareCalc() {
+        var part = Number(gid('kn-share-part').value), whole = Number(gid('kn-share-whole').value);
+        var ok = gid('kn-share-part').value.trim() !== '' && part >= 0 && whole > 0 && part <= whole;
+        var percent = ok ? Math.round(part / whole * 10000) / 100 : null;
+        gid('kn-share-result').textContent = ok ? '= ' + percent + '%' : '';
+        var use = gid('kn-share-use');
+        use.hidden = !ok;
+        use.textContent = ok ? 'Use ' + percent + '%' : '';
+        use.dataset.percent = ok ? percent : '';
+    }
+
+    function wireShare() {
+        var btn = gid('kn-admin-share-save');
+        if (!btn) return;
+        ['kn-share-part', 'kn-share-whole'].forEach(function(id) {
+            // The calculator saves nothing, so typing in it is not an unsaved change.
+            gid(id).addEventListener('input', function(e) { e.stopPropagation(); shareCalc(); });
+            gid(id).addEventListener('change', function(e) { e.stopPropagation(); });
+        });
+        gid('kn-share-use').addEventListener('click', function() {
+            var input = gid('kn-share-percent');
+            input.value = this.dataset.percent;
+            input.dispatchEvent(new Event('input', { bubbles: true }));
+        });
+        gid('kn-share-percent').addEventListener('input', sharePlaceholders);
+        btn.addEventListener('click', function() {
+            clearFeedback('kn-admin-share-feedback');
+            var levels = {};
+            document.querySelectorAll('#kn-share-levels .kn-share-level').forEach(function(input) {
+                levels[input.dataset.level] = input.value.trim();
+            });
+            btn.disabled = true;
+            $.post(SHARE_URL + 'saveshare', {
+                enabled: gid('kn-share-enabled').checked ? '1' : '0',
+                percent: gid('kn-share-percent').value.trim(),
+                levels: JSON.stringify(levels)
+            }, function(r) {
+                btn.disabled = false;
+                if (r && r.status === 0) {
+                    knClearPending('kn-admin-body-share');
+                    gid('kn-share-suggested').hidden = true;
+                    feedback('kn-admin-share-feedback', 'Dues Share saved!', true);
+                } else {
+                    // detail is the sentence itself; error puts the service's generic one in front of it.
+                    feedback('kn-admin-share-feedback', (r && ((typeof r.detail === 'string' && r.detail) || r.error)) || 'Save failed.', false);
+                }
+            }, 'json').fail(function() { btn.disabled = false; feedback('kn-admin-share-feedback', 'Request failed.', false); });
         });
     }
 
@@ -7417,6 +7757,7 @@ $(document).ready(function() {
     $(document).ready(function() {
         wireToggle('kn-admin-hdr-details', 'kn-admin-body-details', 'kn-admin-chev-details');
         wireToggle('kn-admin-hdr-config',  'kn-admin-body-config',  'kn-admin-chev-config');
+        wireToggle('kn-admin-hdr-share',   'kn-admin-body-share',   'kn-admin-chev-share');
         wireToggle('kn-admin-hdr-titles',  'kn-admin-body-titles',  'kn-admin-chev-titles');
         wireToggle('kn-admin-hdr-awards',  'kn-admin-body-awards',  'kn-admin-chev-awards');
         wireToggle('kn-admin-hdr-parks',      'kn-admin-body-parks',      'kn-admin-chev-parks');
@@ -7430,14 +7771,17 @@ $(document).ready(function() {
         // one-shot actions, not pending edits, and would raise false "unsaved" prompts).
         Object.keys(_knPanelNames).forEach(knWirePendingPanel);
 
-        wireDetails();
-        wirePrinz();
-        wireStatus();
-        wireConfig();
-        wireTitles();
-        wireAwards();
-        wireOps();
-        wireParks();
+        wireShare();
+        if (KnConfig.canManage) {
+            wireDetails();
+            wirePrinz();
+            wireStatus();
+            wireConfig();
+            wireTitles();
+            wireAwards();
+            wireOps();
+            wireParks();
+        }
 
         var closeBtn = gid('kn-admin-close-btn');
         if (closeBtn) closeBtn.addEventListener('click', knCloseAdminModal);
@@ -14534,21 +14878,125 @@ function setupPronounPicker(cfg) {
     if (typeof PnConfig === 'undefined' || !PnConfig.canEditAdmin) return;
 
     $(document).ready(function() {
+        var AJAX = PnConfig.uir + 'DuesPaymentAjax/player/' + PnConfig.playerId + '/';
+        var current = null;     // { duesId, button } while the money dialog is open
+        function gid(id) { return document.getElementById(id); }
+        var overlay = gid('pn-dues-revoke-overlay');
+        if (!overlay) return;
+
+        function request(url, opts) {
+            return fetch(url, Object.assign({ credentials: 'same-origin' }, opts || {}))
+                .then(function(r) { return r.json(); })
+                .catch(function() { throw new Error('Request failed. Check your connection and try again.'); })
+                .then(function(j) {
+                    if (!j || j.status !== 0) {
+                        if (j && j.status === 5 && j.error === 'Not logged in') throw new Error('Your session has ended. Log in again to continue.');
+                        throw new Error((j && typeof j.detail === 'string' && j.detail) || (j && j.error) || 'Request failed.');
+                    }
+                    return j.detail;
+                });
+        }
+        function fail(message) {
+            pnConfirm({ title: 'Revoke Dues', message: message, confirmText: 'OK', danger: false }, function() {});
+        }
+        function done() {
+            window.pnDuesCache = null;
+            window.location.reload();
+        }
+        // money: '' (no payment on the books), 'void', 'refund' or 'keep'
+        function revoke(duesId, money) {
+            var data = new URLSearchParams({ dues_id: duesId, money: money });
+            if (money === 'refund') {
+                data.set('refund_date', gid('pn-dues-refund-date').value);
+                data.set('refund_method', gid('pn-dues-refund-method').value);
+            }
+            return request(AJAX + 'revoke', { method: 'POST', body: data }).then(function(d) {
+                window.pnDuesCache = null;
+                // An empty Money means the entry changed meanwhile and was not touched.
+                if ((money === 'void' || money === 'refund') && d && !d.Money) {
+                    close();
+                    pnConfirm({ title: 'Dues revoked', message: 'The money was left as it is. Check the treasury.', confirmText: 'OK', danger: false }, done);
+                    return;
+                }
+                done();
+            });
+        }
+        function showError(msg) {
+            gid('pn-dues-revoke-error').textContent = msg || '';
+            gid('pn-dues-revoke-error').style.display = msg ? 'block' : 'none';
+        }
+        function chosen() {
+            var c = overlay.querySelector('input[name="DuesMoney"]:checked');
+            return c ? c.value : '';
+        }
+        function close() {
+            overlay.classList.remove('pn-open');
+            if (current && current.button) { current.button.disabled = false; current.button.focus(); }
+            current = null;
+            // The Add Dues dialog underneath still holds the scroll lock.
+            if (!document.querySelector('.pn-overlay.pn-open')) document.body.style.overflow = '';
+        }
+        function open(duesId, button, payment) {
+            current = { duesId: duesId, button: button };
+            showError('');
+            overlay.querySelectorAll('input[name="DuesMoney"]').forEach(function(r) { r.checked = false; });
+            gid('pn-dues-refund').hidden = true;
+            gid('pn-dues-revoke-void-text').textContent = 'It was recorded by mistake: void the $'
+                + Number(payment.Amount).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' entry';
+            gid('pn-dues-refund-date').min = String(payment.EntryDate).slice(0, 10);
+            gid('pn-dues-refund-date').value = PnConfig.today;
+            gid('pn-dues-refund-method').value = payment.Method;
+            gid('pn-dues-revoke-ok').disabled = false;
+            overlay.classList.add('pn-open');
+            document.body.style.overflow = 'hidden';
+            setTimeout(function() { overlay.querySelector('input[name="DuesMoney"]').focus(); }, 50);
+        }
+
+        overlay.addEventListener('change', function(e) {
+            if (e.target.name === 'DuesMoney') { gid('pn-dues-refund').hidden = chosen() !== 'refund'; showError(''); }
+        });
+        gid('pn-dues-revoke-close').addEventListener('click', close);
+        gid('pn-dues-revoke-cancel').addEventListener('click', close);
+        overlay.addEventListener('click', function(e) { if (e.target === overlay) close(); });
+        document.addEventListener('keydown', function(e) {
+            if (e.key === 'Escape' && overlay.classList.contains('pn-open')) {
+                e.stopImmediatePropagation();
+                close();
+            }
+        }, true);
+        gid('pn-dues-revoke-ok').addEventListener('click', function() {
+            if (!current) return;
+            if (!chosen()) { showError('Choose what happened to the money.'); return; }
+            var btn = this;
+            btn.disabled = true;
+            showError('');
+            revoke(current.duesId, chosen()).catch(function(err) { btn.disabled = false; showError(err.message); });
+        });
+
         $(document).on('click', '.pn-dues-revoke-btn', function() {
             var btn    = this;
             var duesId = $(this).data('dues-id');
             if (!duesId) return;
-            pnConfirm({ title: 'Revoke Dues', message: 'Revoke this dues record? This cannot be undone.', confirmText: 'Revoke', danger: true }, function() {
-                btn.disabled = true;
-                fetch(PnConfig.uir + 'Admin/player/' + PnConfig.playerId + '/revokedues/' + duesId, {
-                    method: 'POST'
-                }).then(function(r) {
-                    if (!r.ok) throw new Error('Server returned ' + r.status);
-                    window.location.reload();
-                }).catch(function() {
-                    btn.disabled = false;
-                    alert('Request failed.');
-                });
+            btn.disabled = true;
+            request(AJAX + 'payment&dues_id=' + encodeURIComponent(duesId)).then(function(p) {
+                btn.disabled = false;
+                var live = p.Linked && !p.Voided && !p.Refunded;
+                function confirmThen(message, money) {
+                    pnConfirm({ title: 'Revoke Dues', message: message, confirmText: 'Revoke', danger: true }, function() {
+                        btn.disabled = true;
+                        revoke(duesId, money).catch(function(err) { btn.disabled = false; fail(err.message); });
+                    });
+                }
+                if (!live) {
+                    confirmThen('Revoke this dues record? This cannot be undone.', '');
+                } else if (!p.CanEditLedger) {
+                    confirmThen('The ' + p.LedgerName + ' treasury keeps the payment. Its officers will see that these dues were revoked.', 'keep');
+                } else {
+                    open(duesId, btn, p);
+                }
+            }).catch(function(err) {
+                btn.disabled = false;
+                fail(err.message);
             });
         });
     });

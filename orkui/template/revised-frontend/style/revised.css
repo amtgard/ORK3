@@ -6065,6 +6065,16 @@ html:not([data-theme="dark"]) #kn-addpark-overlay .kn-acct-field select:focus { 
 .kn-admin-awards-table tr.kn-admin-award-group:first-child td { padding-top:4px; }
 .kn-admin-config-row { display:flex; align-items:center; gap:12px; padding:8px 0; border-bottom:1px solid #f0f4f8; }
 .kn-admin-config-row:last-child { border-bottom:none; }
+.kn-share-note { margin:0 0 10px; font-size:12px; text-align:left; color:var(--ork-text-secondary); }
+.kn-admin-field .kn-share-note { margin:0; }
+.kn-share-toggle { display:flex; align-items:center; gap:8px; margin:0 0 12px; font-size:13px; font-weight:600; color:var(--ork-text); cursor:pointer; }
+.kn-share-toggle input { margin:0; width:18px; height:18px; }
+.kn-share-calc { display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin:0 0 12px; font-size:13px; color:var(--ork-text); }
+.kn-share-calc input.kn-admin-config-input { width:70px; }
+#kn-share-levels { margin-bottom:8px; font-size:13px; color:var(--ork-text); }
+#kn-share-levels .kn-admin-config-label { flex:0 1 140px; min-width:0; overflow-wrap:anywhere; }
+#kn-share-levels .kn-share-level { flex:none; width:110px; }
+#kn-share-form [hidden], #kn-share-form[hidden] { display:none; }
 .kn-admin-config-label { width:200px; flex-shrink:0; font-size:12px; font-weight:600; color:var(--ork-text-secondary); }
 .kn-cfg-hint { display:inline-block;width:15px;height:15px;line-height:15px;text-align:center;border-radius:50%;background:#718096;color:#fff;font-size:10px;font-weight:700;cursor:help;margin-left:4px;vertical-align:middle;position:relative; }
 .kn-cfg-hint::after { content:attr(data-hint);position:absolute;left:20px;top:-4px;width:220px;background:#1a202c;color:#e2e8f0;font-size:11px;font-weight:400;line-height:1.4;padding:6px 8px;border-radius:5px;box-shadow:0 2px 8px rgba(0,0,0,.3);pointer-events:none;opacity:0;transition:opacity .15s;z-index:9999;white-space:normal; }

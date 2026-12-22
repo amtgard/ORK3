@@ -141,6 +141,22 @@
     color       : #fff;
 }
 
+/* Trailing chevron on a "go somewhere else" header button */
+.rp-btn-arrow {
+    font-size  : 10px;
+    opacity    : 0.65;
+    margin-left: -1px;
+}
+
+/* Divider between the page's own actions and a link off to another tool */
+.rp-header-sep {
+    width      : 1px;
+    align-self : stretch;
+    margin     : 4px 2px;
+    background : rgba(255,255,255,0.2);
+    flex-shrink: 0;
+}
+
 
 /* ── Context strip ───────────────────────────────────────── */
 
@@ -319,6 +335,13 @@
     flex-shrink: 0;
 }
 
+/* Main column, for pages that stack more than one card beside the sidebar
+   (a single card can just be .rp-table-area directly inside .rp-body).    */
+.rp-main {
+    flex     : 1;
+    min-width: 0;
+}
+
 /* 220px fits a column of filter chips. A sidebar carrying an actual FORM — paired
    fields, a search-backed picker, a rank grid — needs room for two columns of
    controls, or every field wraps to its own line and the page runs long. */
@@ -454,6 +477,157 @@ button.rp-filter-card-header[aria-expanded="false"] .rp-filter-card-chevron {
     border-color: var(--rp-border-strong);
     color       : var(--rp-text-body);
 }
+
+
+/* ── Sidebar form controls ───────────────────────────────── */
+/* Light-mode defaults for the sidebar parameter forms. The dark-mode
+   counterparts already live in the dark block near the bottom of this
+   file. Several older templates still inline an identical copy of these
+   rules; those inline copies simply win by source order, so promoting
+   them here changes nothing on those pages and saves new tools from
+   pasting a sixth copy.                                                */
+
+.rp-param-form {
+    display       : flex;
+    flex-direction: column;
+    gap           : 10px;
+}
+
+.rp-form-group {
+    display       : flex;
+    flex-direction: column;
+    gap           : 3px;
+}
+
+.rp-form-group label {
+    font-size     : 11px;
+    font-weight   : 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color         : var(--rp-text-muted);
+}
+
+.rp-form-input {
+    width        : 100%;
+    border       : 1px solid var(--rp-border);
+    border-radius: 5px;
+    padding      : 6px 8px;
+    font-size    : 13px;
+    color        : var(--rp-text);
+    background   : var(--rp-card-bg, #fff);
+    box-sizing   : border-box;
+}
+
+.rp-form-input:focus {
+    outline     : none;
+    border-color: #6366f1;
+}
+
+/* Also matched as `.rp-form-group label` (uppercase mini-label), so the
+   checkbox variant needs the extra specificity to win it back.          */
+.rp-form-check,
+.rp-form-group label.rp-form-check {
+    display       : flex;
+    align-items   : center;
+    gap           : 7px;
+    font-size     : 13px;
+    font-weight   : 400;
+    text-transform: none;
+    letter-spacing: 0;
+    color         : var(--rp-text-body);
+    cursor        : pointer;
+}
+
+.rp-btn-run {
+    width        : 100%;
+    padding      : 8px 0;
+    background   : #4338ca;
+    color        : #fff;
+    border       : none;
+    border-radius: 6px;
+    font-size    : 13px;
+    font-weight  : 700;
+    cursor       : pointer;
+    transition   : background 0.15s;
+}
+
+.rp-btn-run:hover { background: #3730a3; }
+
+.rp-empty-state {
+    padding   : 32px 16px;
+    text-align: center;
+    color     : var(--rp-text-muted);
+    font-size : 14px;
+}
+
+
+/* ── Row action buttons ──────────────────────────────────── */
+/* Controls in a table's Actions column are BUTTONS, not text links —
+   a link reads as navigation, and these all mutate a record.          */
+
+.rp-row-actions {
+    display        : flex;
+    gap            : 6px;
+    justify-content: flex-end;
+    white-space    : nowrap;
+}
+
+.rp-row-btn {
+    display        : inline-flex;
+    align-items    : center;
+    gap            : 5px;
+    padding        : 4px 9px;
+    border         : 1px solid var(--rp-border);
+    border-radius  : 5px;
+    background     : var(--rp-card-bg, #fff);
+    color          : var(--rp-text-body);
+    font-size      : 12px;
+    font-weight    : 600;
+    line-height    : 1.35;
+    cursor         : pointer;
+    white-space    : nowrap;
+    text-decoration: none;
+    transition     : background 0.15s, border-color 0.15s, color 0.15s;
+}
+
+.rp-row-btn i { font-size: 11px; opacity: 0.75; }
+.rp-row-btn:hover { background: var(--rp-bg-light); border-color: #a0aec0; color: var(--rp-text); }
+
+.rp-row-btn-primary { border-color: var(--rp-accent); color: var(--rp-accent); }
+.rp-row-btn-primary:hover { background: var(--rp-accent); border-color: var(--rp-accent); color: #fff; }
+
+.rp-row-btn-danger { border-color: #feb2b2; color: #c53030; }
+.rp-row-btn-danger:hover { background: #c53030; border-color: #c53030; color: #fff; }
+
+/* Instant tooltip (never a native title=). NOT a ::after on the button:
+   the host .rp-table-area is overflow-x:auto, which per CSS makes the
+   vertical axis compute to auto as well, so an in-flow pseudo-element
+   is clipped above the first row and adds permanent scroll overflow
+   below the last one. rp-tooltip.js instead positions ONE shared
+   position:fixed node from the [data-tip] attribute on hover/focus, the
+   same escape hatch tnFixedAcPosition() uses for autocomplete dropdowns
+   inside modals. Nothing is laid out while nothing is hovered.          */
+.rp-tip {
+    position      : fixed;
+    z-index       : 10010;   /* above .rp-modal-overlay / .rp-drawer-wrap (10000) and .rp-row-menu (10002) */
+    white-space   : normal;
+    width         : max-content;
+    max-width     : 240px;
+    background    : #1a202c;
+    color         : #fff;
+    font-size     : 11px;
+    font-weight   : 400;
+    line-height   : 1.3;
+    text-align    : left;
+    padding       : 7px 9px;
+    border-radius : 6px;
+    box-shadow    : 0 4px 12px rgba(0,0,0,0.25);
+    opacity       : 0;
+    pointer-events: none;
+    transition    : opacity 0.08s;
+}
+
+.rp-tip.rp-tip-on { opacity: 1; }
 
 
 /* ── Table area ──────────────────────────────────────────── */
@@ -671,12 +845,19 @@ button.rp-filter-card-header[aria-expanded="false"] .rp-filter-card-chevron {
 @media (max-width: 900px) {
     .rp-body {
         flex-direction: column;
+        /* The row layout wants flex-start, but once this is a column that same
+           value sizes each child to its CONTENT width — a wide table then pushes
+           the main column past the viewport instead of scrolling inside it. */
+        align-items   : stretch;
     }
     /* .rp-sidebar-wide is named explicitly: it sets its own width unconditionally,
        so a page that opts into the wide sidebar would otherwise stay pinned at
        360px once the body stacks — wider than a phone viewport. */
     .rp-sidebar,
     .rp-sidebar-wide {
+        width: 100%;
+    }
+    .rp-main {
         width: 100%;
     }
     /* Once the body stacks, max-width:100% must clamp the BORDER box or the
@@ -735,6 +916,17 @@ button.rp-filter-card-header[aria-expanded="false"] .rp-filter-card-chevron {
         min-height     : 44px;
         box-sizing     : border-box;
         justify-content: center;
+    }
+    /* Tool pages with many header actions (Treasury, Inventory) wrap to extra
+       lines rather than squeezing every label onto one row. */
+    .inv-root .rp-btn-ghost,
+    .tr-root .rp-btn-ghost {
+        flex     : 1 1 auto;
+        min-width: 132px;
+    }
+    /* The vertical rule reads as a stray tick once the buttons wrap. */
+    .rp-header-sep {
+        display: none;
     }
     .rp-scope-chip {
         font-size: 12px;
@@ -1023,6 +1215,36 @@ html[data-theme="dark"] .rp-filter-pill:hover:not(.active) {
 html[data-theme="dark"] .rp-filter-pill.active {
   background: var(--ork-accent, #4f86c6);
   border-color: var(--ork-accent, #4f86c6);
+  color: #fff;
+}
+
+/* Row action buttons */
+html[data-theme="dark"] .rp-row-btn {
+  background: #2d3748;
+  border-color: #4a5568;
+  color: #cbd5e0;
+}
+html[data-theme="dark"] .rp-row-btn:hover {
+  background: #374151;
+  border-color: #718096;
+  color: #f7fafc;
+}
+html[data-theme="dark"] .rp-row-btn-primary {
+  border-color: #6366f1;
+  color: #a5b4fc;
+}
+html[data-theme="dark"] .rp-row-btn-primary:hover {
+  background: #6366f1;
+  border-color: #6366f1;
+  color: #fff;
+}
+html[data-theme="dark"] .rp-row-btn-danger {
+  border-color: #742a2a;
+  color: #feb2b2;
+}
+html[data-theme="dark"] .rp-row-btn-danger:hover {
+  background: #c53030;
+  border-color: #c53030;
   color: #fff;
 }
 
@@ -2247,6 +2469,115 @@ html[data-theme="dark"] .apexcharts-tooltip-text-y-value {
     color: var(--ork-text, #e2e8f0) !important;
 }
 
+/* ==============================================
+   Tool-page controls (Treasury, Inventory) — buttons, modals,
+   form fields, segmented control, pager, pill badge.
+   Modals and row menus are appended outside .rp-root, so the
+   tokens below live on :root rather than on .rp-root.
+   ===================================================== */
+:root {
+    --rp-primary       : #4338ca;               /* indigo-700 — primary fill */
+    --rp-primary-hover : #3730a3;
+    --rp-focus         : #6366f1;               /* input focus border        */
+    --rp-focus-ring    : rgba(99,102,241,.25);
+    --rp-danger        : #c53030;               /* destructive fill / error border (both modes) */
+    --rp-danger-text   : #c53030;               /* error / destructive text  */
+    --rp-warning-text  : #c05621;
+}
+html[data-theme="dark"] {
+    --rp-primary       : #5a5ee8;               /* white label 5.0:1 (indigo-500 was 4.47:1) */
+    --rp-primary-hover : #4f52e0;
+    --rp-danger-text   : #feb2b2;
+    --rp-warning-text  : #f6ad55;
+}
+
+/* Sidebar "Clear filters" link-button */
+.rp-filter-reset {
+    background: none; border: none; padding: 0; margin-top: 2px;
+    color: var(--ork-link); font-size: 12px; cursor: pointer; text-align: left;
+}
+.rp-filter-reset:hover { text-decoration: underline; }
+
+/* Buttons */
+.rp-btn {
+    display: inline-block; padding: 7px 14px; border-radius: 6px; border: 1px solid var(--ork-border-dark);
+    background: var(--ork-bg-secondary); color: var(--ork-text); font-size: 0.85rem; font-weight: 600;
+    cursor: pointer; text-decoration: none; line-height: 1.2;
+}
+.rp-btn:hover { background: var(--ork-bg-tertiary); }
+.rp-btn.rp-btn-primary { background: var(--rp-primary); border-color: var(--rp-primary); color: #fff; }
+.rp-btn.rp-btn-primary:hover { background: var(--rp-primary-hover); }
+.rp-btn.rp-btn-danger,
+.rp-btn.rp-btn-danger:hover { background: var(--rp-danger); border-color: var(--rp-danger); color: #fff; }
+
+/* Pager */
+.rp-pager { display: flex; gap: 6px; align-items: center; justify-content: flex-end; margin-top: 12px; font-size: 0.85rem; color: var(--ork-text-muted); }
+.rp-pager button {
+    background: var(--ork-bg-secondary); border: 1px solid var(--ork-border); color: var(--ork-text);
+    border-radius: 6px; padding: 4px 10px; cursor: pointer; font-size: 0.82rem;
+}
+.rp-pager button:disabled { opacity: .45; cursor: default; }
+
+/* Pill badge (colour comes from a modifier class) */
+.rp-badge {
+    display: inline-block; font-size: 0.68rem; font-weight: 700; text-transform: uppercase; letter-spacing: .03em;
+    border-radius: 999px; padding: 2px 8px;
+}
+
+/* Modal (in-product; no native dialogs) */
+.rp-modal-overlay {
+    position: fixed; inset: 0; background: rgba(15, 23, 42, .55);
+    display: none; align-items: flex-start; justify-content: center;
+    z-index: 10000; padding: 40px 16px; overflow-y: auto;
+}
+.rp-modal-overlay.rp-open { display: flex; }
+.rp-modal {
+    background: var(--ork-card-bg); color: var(--ork-text);
+    border: 1px solid var(--ork-border); border-radius: 12px;
+    width: 100%; max-width: 520px; box-shadow: 0 12px 40px rgba(0,0,0,.35);
+}
+.rp-modal-head {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 14px 18px; border-bottom: 1px solid var(--ork-border);
+}
+.rp-modal-head h2 {
+    background: transparent; border: none; padding: 0; border-radius: 0; text-shadow: none;
+    margin: 0; font-size: 1.05rem; font-weight: 700; color: var(--ork-text);
+}
+.rp-modal-close { background: none; border: none; color: var(--ork-text-muted); font-size: 1.3rem; cursor: pointer; line-height: 1; padding: 0 2px; }
+.rp-modal-close:hover { color: var(--ork-text); }
+.rp-modal-body { padding: 16px 18px; }
+.rp-modal-foot { display: flex; gap: 8px; justify-content: flex-end; padding: 12px 18px 16px; border-top: 1px solid var(--ork-border); }
+/* Confirm-sized dialog (also the tnConfirm fallback) */
+.rp-confirm-box { max-width: 420px; }
+.rp-confirm-box .rp-modal-body { font-size: 0.9rem; color: var(--ork-text); }
+
+/* Form fields */
+.rp-field { margin-bottom: 13px; }
+.rp-field-row { display: flex; gap: 12px; }
+.rp-field-row > .rp-field { flex: 1 1 0; margin-bottom: 13px; }
+.rp-label { display: block; font-size: 0.76rem; font-weight: 600; color: var(--ork-text-secondary); margin-bottom: 5px; text-transform: uppercase; letter-spacing: .03em; }
+.rp-input, .rp-select, .rp-textarea {
+    width: 100%; box-sizing: border-box;
+    background: var(--ork-input-bg); border: 1px solid var(--ork-input-border); color: var(--ork-text);
+    border-radius: 6px; padding: 8px 10px; font-size: 0.88rem; font-family: inherit;
+}
+.rp-textarea { resize: vertical; min-height: 56px; }
+.rp-input:focus, .rp-select:focus, .rp-textarea:focus { outline: none; border-color: var(--rp-focus); box-shadow: 0 0 0 2px var(--rp-focus-ring); }
+.rp-field-err { color: var(--rp-danger-text); font-size: 0.78rem; margin-top: 5px; display: none; }
+.rp-field-err.rp-field-err-form { text-align: center; }
+.rp-field.rp-has-err .rp-input, .rp-field.rp-has-err .rp-select { border-color: var(--rp-danger); }
+.rp-field.rp-has-err .rp-field-err { display: block; }
+
+/* Segmented control */
+.rp-seg { display: inline-flex; border: 1px solid var(--ork-input-border); border-radius: 7px; overflow: hidden; }
+.rp-seg button {
+    background: var(--ork-input-bg); color: var(--ork-text-secondary); border: none;
+    padding: 7px 14px; font-size: 0.84rem; font-weight: 600; cursor: pointer;
+    border-right: 1px solid var(--ork-input-border); line-height: 1.2;
+}
+.rp-seg button:last-child { border-right: none; }
+.rp-seg button.rp-seg-on { background: var(--rp-primary); color: #fff; }
 /*
  * Visually hidden, but reachable by assistive tech.
  *
@@ -2276,3 +2607,859 @@ html[data-theme="dark"] .apexcharts-tooltip-text-y-value {
    form: one row across the narrow sidebar. Colours and dark mode come from orkui.css. */
 .rp-form-group .orn-type-control { display: flex; flex-wrap: nowrap; width: 100%; }
 .rp-form-group .orn-type-control .orn-type-opt { padding: 0 6px; font-size: 13px; min-width: 0; }
+
+
+/* ==========================================================================
+   Working-record tool pages (Treasury, Inventory)
+
+   One status strip above one working record; analysis on a Summary tab; one
+   primary action; one row ⋯ menu; a sticky action bar on phones. Behaviour is
+   in default/script/rp-toolpage.js (RpTabs, RpRowMenu, RpFilters, RpDrawer,
+   RpModal, RpFmt). Put .rp-wr on the page root (beside .rp-root).
+
+   Menus, drawers and modals are appended to <body>, outside .rp-root, so the
+   tokens are on :root. Contrast is measured, not eyeballed:
+     --rp-wr-muted  #5a6578  5.89:1 on #fff, 5.39:1 on --ork-bg-secondary
+                    (the old #718096 was 4.02:1 / 3.68:1)
+     dark #a0aec0   5.32:1 on #2d3748, 4.57:1 on #374151
+   ========================================================================== */
+:root {
+    --rp-wr-muted     : #5a6578;
+    --rp-wr-th-text   : #4a5568;   /* 6.89:1 on the header band */
+    --rp-wr-th-bg     : var(--ork-bg-secondary);
+    --rp-wr-ring      : #4f46e5;   /* focus ring, 6.3:1 on #fff */
+    --rp-wr-pos       : #276749;
+    --rp-wr-neg       : #c53030;
+    --rp-wr-warn      : #9c4221;
+    --rp-wr-selected  : rgba(67, 56, 202, .09);   /* pressed chip / selected row tint */
+    --rp-wr-menu-hover: var(--ork-bg-secondary);
+    --rp-wr-touch     : 44px;
+    --rp-sticky-bar-h : 0px;       /* becomes the bar height at <=640px; offset toasts with it */
+}
+html[data-theme="dark"] {
+    --rp-wr-muted     : #a0aec0;
+    --rp-wr-th-text   : #cbd5e0;
+    --rp-wr-th-bg     : #2d3748;
+    --rp-wr-ring      : #a5b4fc;   /* 6.0:1 on #2d3748 (indigo-500 was 2.7:1) */
+    --rp-wr-pos       : #9ae6b4;
+    --rp-wr-neg       : #feb2b2;
+    --rp-wr-warn      : #f6ad55;
+    --rp-wr-selected  : rgba(165, 180, 252, .14);
+    --rp-wr-menu-hover: #374151;
+}
+
+/* ── Global heading bleed ────────────────────────────────────
+   orkui.css paints every h1–h6 with a grey band; its dark rule
+   (html[data-theme="dark"] h2 = 0,1,2) out-ranks .rp-modal-head h2 (0,1,1), so
+   tool-page and modal headings showed rgb(55,65,81). :root lifts this to 0,2,1. */
+:root :is(.rp-wr, .rp-modal, .rp-drawer, .rp-row-menu) :is(h1, h2, h3, h4, h5, h6) {
+    background   : transparent;
+    border       : 0;
+    border-radius: 0;
+    padding      : 0;
+    text-shadow  : none;
+    color        : var(--ork-text);
+}
+/* .rp-header is a dark band in both themes; its title stays white. */
+:root .rp-wr .rp-header :is(h1, h2, h3) { color: #fff; }
+
+.rp-wr-muted { color: var(--rp-wr-muted); }
+.rp-wr-section-title { margin: 0 0 10px; font-size: 1rem; font-weight: 700; line-height: 1.3; }
+
+/* Focus: one visible ring for every control these pages draw. */
+:is(.rp-wr, .rp-modal, .rp-drawer, .rp-row-menu, .rp-sticky-bar) :is(button, a[href], [role="tab"], [role="menuitem"], summary, [tabindex]):focus-visible {
+    outline       : 2px solid var(--rp-wr-ring);
+    outline-offset: 2px;
+}
+/* These containers clip an outset ring, so theirs is drawn inside the button. */
+:root :is(.rp-seg, .rp-status-figures, .rp-tablist) > button:focus-visible { outline: 2px solid var(--rp-wr-ring); outline-offset: -2px; }
+:root .rp-seg button.rp-seg-on:focus-visible { outline-color: #fff; }
+.rp-drawer:focus-visible, .rp-modal:focus-visible, .rp-tabpanel:focus-visible { outline-offset: -2px; }
+
+/* Touch targets: coarse pointers, and every phone-width window */
+@media (pointer: coarse), (max-width: 640px) {
+    :is(.rp-wr, .rp-modal, .rp-drawer, .rp-sticky-bar) .rp-btn { min-height: var(--rp-wr-touch); }
+    .rp-modal-close, .rp-drawer-close { min-width: var(--rp-wr-touch); min-height: var(--rp-wr-touch); }
+}
+
+
+/* ── 1. Status strip ─────────────────────────────────────── */
+.rp-status-strip {
+    display      : flex;
+    flex-wrap    : wrap;
+    align-items  : center;
+    gap          : 6px 16px;
+    margin       : 14px 0;
+    padding      : 6px 8px;
+    background   : var(--ork-card-bg);
+    border       : 1px solid var(--rp-border, var(--ork-border));
+    border-radius: 8px;
+}
+.rp-status-figures {
+    display    : flex;
+    flex-wrap  : wrap;
+    align-items: stretch;
+    flex       : 1 1 auto;
+    min-width  : 0;
+    overflow   : hidden;   /* clips the hairline of the first figure on each line */
+}
+.rp-status-fig,
+.rp-status-chip {
+    position      : relative;
+    display       : inline-flex;
+    flex-direction: column;
+    justify-content: center;
+    gap           : 1px;
+    padding       : 6px 14px;
+    min-height    : 44px;
+    box-sizing    : border-box;
+    text-align    : left;
+    white-space   : nowrap;
+}
+/* Hairline between figures, inset so it reads as a divider, not a box edge. */
+.rp-status-figures > * + *::before {
+    content   : "";
+    position  : absolute;
+    left      : -1px;
+    top       : 22%;
+    bottom    : 22%;
+    width     : 1px;
+    background: var(--rp-border, var(--ork-border));
+}
+.rp-status-figures > .rp-status-chip::before { left: -2px; }   /* past the chip's own border */
+.rp-status-label {
+    font-size  : 12px;
+    font-weight: 600;
+    color      : var(--rp-wr-muted);
+    line-height: 1.2;
+}
+.rp-status-value {
+    font-size           : 1.05rem;
+    font-weight         : 700;
+    color               : var(--ork-text);
+    line-height         : 1.25;
+    font-variant-numeric: tabular-nums;
+}
+.rp-status-value.rp-tone-pos  { color: var(--rp-wr-pos); }
+.rp-status-value.rp-tone-neg  { color: var(--rp-wr-neg); }
+.rp-status-value.rp-tone-warn { color: var(--rp-wr-warn); }
+.rp-status-chip {
+    font        : inherit;
+    color       : inherit;
+    background  : transparent;
+    border      : 1px solid transparent;
+    border-radius: 6px;
+    cursor      : pointer;
+    transition  : background-color .15s, border-color .15s;
+}
+.rp-status-chip:hover { background: var(--ork-bg-secondary); }
+.rp-status-chip[aria-pressed="true"] {
+    background  : var(--rp-wr-selected);
+    border-color: var(--rp-primary);
+}
+.rp-status-chip[aria-pressed="true"] .rp-status-label { color: var(--ork-text); }
+/* A pressed chip touches its neighbours' hairlines; hide them around it. */
+.rp-status-chip[aria-pressed="true"]::before,
+.rp-status-chip[aria-pressed="true"] + *::before { display: none; }
+.rp-status-chip:disabled { cursor: default; opacity: .55; }
+.rp-status-note {
+    margin   : 0 6px 0 auto;
+    font-size: 0.82rem;
+    color    : var(--rp-wr-muted);
+    text-align: right;
+}
+.rp-status-note:empty { display: none; }
+
+@media (max-width: 640px) {
+    .rp-status-strip { margin: 8px 0; padding: 4px; gap: 2px; }
+    /* A grid, so no figure or action is ever off-screen. */
+    .rp-status-figures { flex: 1 1 100%; display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); }
+    .rp-status-fig, .rp-status-chip { padding: 2px 10px; white-space: normal; overflow-wrap: anywhere; }
+    .rp-status-fig { min-height: 38px; }
+    .rp-status-value { font-size: 0.95rem; }
+    .rp-status-wide { grid-column: 1 / -1; }
+    .rp-status-note { flex: 1 1 100%; margin: 0; padding: 2px 10px 6px; text-align: left; }
+}
+
+/* Header link to the sibling tool; on phones it is in the More menu instead. */
+@media (max-width: 640px) { .rp-wr .rp-header-sibling { display: none; } }
+
+
+/* ── 2. Tabs ─────────────────────────────────────────────── */
+.rp-tabs {
+    display      : flex;
+    align-items  : flex-end;
+    gap          : 12px;
+    margin       : 0 0 14px;
+    border-bottom: 1px solid var(--rp-border, var(--ork-border));
+}
+.rp-tablist {
+    display   : flex;
+    gap       : 4px;
+    min-width : 0;
+    overflow-x: auto;
+    scrollbar-width: none;
+}
+.rp-tablist::-webkit-scrollbar { display: none; }
+.rp-tab {
+    position   : relative;
+    display    : inline-flex;
+    align-items: center;
+    gap        : 7px;
+    min-height : 40px;
+    padding    : 0 14px;
+    margin     : 0;
+    background : transparent;
+    border     : 0;
+    border-radius: 6px 6px 0 0;
+    font       : inherit;
+    font-size  : 0.9rem;
+    font-weight: 600;
+    color      : var(--rp-wr-muted);
+    white-space: nowrap;
+    cursor     : pointer;
+    transition : color .15s, background-color .15s;
+}
+.rp-tab:hover { color: var(--ork-text); background: var(--ork-bg-secondary); }
+.rp-tab[aria-selected="true"] { color: var(--ork-text); }
+.rp-tab[aria-selected="true"]::after {
+    content   : "";
+    position  : absolute;
+    left      : 8px;
+    right     : 8px;
+    bottom    : -1px;
+    height    : 2px;
+    border-radius: 2px 2px 0 0;
+    background: var(--rp-primary);
+}
+.rp-tab:disabled { opacity: .5; cursor: default; }
+.rp-tab-count {
+    font-size  : 0.75rem;
+    font-weight: 600;
+    color      : var(--rp-wr-muted);
+    font-variant-numeric: tabular-nums;
+}
+.rp-tabs-aside { margin-left: auto; padding-bottom: 6px; display: flex; gap: 8px; align-items: center; }
+.rp-tabpanel[hidden] { display: none; }
+@media (pointer: coarse), (max-width: 640px) { .rp-tab { min-height: var(--rp-wr-touch); } }
+@media (max-width: 640px) {
+    .rp-tabs { margin-bottom: 10px; }
+    .rp-tablist { gap: 0; }
+    .rp-tab { padding: 0 10px; }
+}
+
+
+/* ── 7. Toolbar ──────────────────────────────────────────── */
+.rp-toolbar {
+    display    : flex;
+    flex-wrap  : wrap;
+    align-items: center;
+    gap        : 8px;
+    margin     : 0 0 12px;
+}
+.rp-toolbar-search {
+    position : relative;
+    flex     : 1 1 240px;
+    min-width: 0;
+    max-width: 420px;
+}
+.rp-toolbar-search .rp-input { padding-left: 32px; min-height: 36px; }
+.rp-toolbar-search-icon {
+    position : absolute;
+    left     : 11px;
+    top      : 50%;
+    transform: translateY(-50%);
+    color    : var(--rp-wr-muted);
+    font-size: 0.82rem;
+    pointer-events: none;
+}
+.rp-toolbar .rp-select { width: auto; min-height: 36px; }
+.rp-toolbar .rp-btn { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; box-sizing: border-box; }
+.rp-toolbar-group { display: inline-flex; align-items: center; gap: 6px; }
+.rp-toolbar-group > .rp-label { margin: 0; white-space: nowrap; }
+.rp-toolbar-spacer { margin-left: auto; }
+.rp-toolbar-chips { display: flex; flex-wrap: wrap; gap: 6px; flex: 1 1 100%; }
+.rp-toolbar-chips:empty { display: none; }
+/* One removable chip per active filter (RpFilters.setChips) */
+.rp-filter-chip {
+    display      : inline-flex;
+    align-items  : center;
+    gap          : 4px;
+    max-width    : 100%;
+    box-sizing   : border-box;
+    padding      : 2px 3px 2px 10px;
+    border-radius: 999px;
+    font-size    : 0.8rem;
+    background   : var(--ork-bg-secondary);
+    border       : 1px solid var(--ork-border);
+    color        : var(--ork-text);
+}
+.rp-filter-chip-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rp-filter-chip-text b { color: var(--rp-wr-muted); font-weight: 600; }
+.rp-filter-chip button {
+    flex         : 0 0 auto;
+    width        : 24px;
+    height       : 24px;
+    padding      : 0;
+    border-radius: 50%;
+    border       : 0;
+    cursor       : pointer;
+    background   : transparent;
+    color        : var(--rp-wr-muted);
+    font-size    : 1rem;
+    line-height  : 1;
+}
+.rp-filter-chip button:hover { background: var(--ork-bg-tertiary); color: var(--ork-text); }
+@media (max-width: 640px) {
+    /* Search and Filters share the first line; the gap left beside them is too narrow for anything else. */
+    .rp-toolbar { margin-bottom: 10px; }
+    .rp-toolbar-search { flex: 1 1 calc(100% - 156px); max-width: none; }
+    .rp-toolbar .rp-filter-toggle { flex: 0 0 auto; white-space: nowrap; }
+    .rp-toolbar-spacer { display: none; }
+}
+@media (pointer: coarse), (max-width: 640px) {
+    .rp-toolbar-search .rp-input, .rp-toolbar .rp-select, .rp-toolbar .rp-btn { min-height: var(--rp-wr-touch); }
+    .rp-filter-chip button { min-width: var(--rp-wr-touch); min-height: var(--rp-wr-touch); }
+}
+
+
+/* ── 5. Filter disclosure ─────────────────────────────────
+   Toolbar button that expands a panel in place of the old left sidebar.
+   Existing .rp-filter-card groups can move into the panel unchanged; the
+   panel flattens them so there is no card inside a card. */
+.rp-filter-toggle .rp-filter-chevron { font-size: 0.7rem; transition: transform .15s; }
+.rp-filter-toggle[aria-expanded="true"] .rp-filter-chevron { transform: rotate(180deg); }
+.rp-filter-count {
+    min-width    : 18px;
+    height       : 18px;
+    padding      : 0 5px;
+    box-sizing   : border-box;
+    border-radius: 999px;
+    background   : var(--rp-primary);
+    color        : #fff;
+    font-size    : 0.72rem;
+    font-weight  : 700;
+    line-height  : 18px;
+    text-align   : center;
+    font-variant-numeric: tabular-nums;
+}
+.rp-filter-count[hidden] { display: none; }
+.rp-filter-toggle.rp-filter-toggle-active { border-color: var(--rp-primary); }
+.rp-filter-panel {
+    margin       : 0 0 12px;
+    padding      : 14px 16px;
+    background   : var(--ork-card-bg);
+    border       : 1px solid var(--rp-border, var(--ork-border));
+    border-radius: 8px;
+    box-shadow   : var(--ork-shadow-card);
+}
+.rp-filter-panel[hidden] { display: none; }
+.rp-filter-panel-grid {
+    display              : grid;
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    gap                  : 14px 20px;
+}
+.rp-filter-panel .rp-filter-card { margin: 0; border: 0; border-radius: 0; box-shadow: none; background: transparent; overflow: visible; }
+.rp-filter-panel .rp-filter-card-header {
+    padding      : 0 0 6px;
+    background   : transparent;
+    border-bottom: 0;
+    font-size    : 12px;
+    color        : var(--rp-wr-muted);
+}
+.rp-filter-panel .rp-filter-card-body { padding: 0; }
+.rp-filter-panel .rp-form-group, .rp-filter-panel .rp-field { margin-bottom: 0; }
+.rp-filter-panel-foot {
+    display        : flex;
+    flex-wrap      : wrap;
+    justify-content: flex-end;
+    gap            : 8px;
+    margin-top     : 14px;
+    padding-top    : 12px;
+    border-top     : 1px solid var(--rp-border, var(--ork-border));
+}
+
+
+/* ── 3. Row ⋯ menu ───────────────────────────────────────── */
+.rp-row-menu-btn {
+    display        : inline-flex;
+    align-items    : center;
+    justify-content: center;
+    width          : 32px;
+    height         : 32px;
+    padding        : 0;
+    background     : transparent;
+    border         : 1px solid transparent;
+    border-radius  : 6px;
+    color          : var(--rp-wr-muted);
+    font-size      : 0.95rem;
+    cursor         : pointer;
+    vertical-align : middle;
+    transition     : background-color .15s, color .15s, border-color .15s;
+}
+.rp-row-menu-btn:hover,
+.rp-row-menu-btn[aria-expanded="true"] {
+    background  : var(--ork-bg-secondary);
+    border-color: var(--rp-border, var(--ork-border));
+    color       : var(--ork-text);
+}
+@media (pointer: coarse), (max-width: 640px) {
+    .rp-row-menu-btn { width: var(--rp-wr-touch); height: var(--rp-wr-touch); }
+}
+/* Actions column: right-anchored, as narrow as its content. */
+.rp-col-actions { width: 1%; text-align: right; white-space: nowrap; }
+.rp-col-actions > * + * { margin-left: 4px; }
+
+.rp-row-menu {
+    position     : fixed;
+    z-index      : 10002;      /* over .rp-modal-overlay / .rp-drawer-wrap (10000) */
+    min-width    : 200px;
+    max-width    : min(320px, calc(100vw - 16px));
+    max-height   : calc(100vh - 16px);
+    overflow-y   : auto;
+    box-sizing   : border-box;
+    padding      : 4px;
+    display      : flex;
+    flex-direction: column;
+    background   : var(--ork-card-bg);
+    color        : var(--ork-text);
+    border       : 1px solid var(--rp-border, var(--ork-border));
+    border-radius: 8px;
+    box-shadow   : 0 8px 24px rgba(15, 23, 42, .22), 0 2px 6px rgba(15, 23, 42, .12);
+    animation    : rp-row-menu-in .12s cubic-bezier(.2, .8, .2, 1);
+}
+@keyframes rp-row-menu-in { from { opacity: 0; transform: translateY(-3px); } }
+.rp-row-menu.rp-row-menu-up { animation-name: rp-row-menu-in-up; }
+@keyframes rp-row-menu-in-up { from { opacity: 0; transform: translateY(3px); } }
+.rp-row-menu-item {
+    display    : flex;
+    align-items: center;
+    gap        : 10px;
+    width      : 100%;
+    min-height : 36px;
+    padding    : 0 10px;
+    box-sizing : border-box;
+    background : none;
+    border     : 0;
+    border-radius: 5px;
+    font       : inherit;
+    font-size  : 0.88rem;
+    color      : var(--ork-text);
+    text-align : left;
+    cursor     : pointer;
+}
+.rp-row-menu-icon { width: 16px; text-align: center; color: var(--rp-wr-muted); font-size: 0.85rem; }
+.rp-row-menu-item:hover,
+.rp-row-menu-item:focus { background: var(--rp-wr-menu-hover); }
+.rp-row-menu-item:focus-visible { outline-offset: -2px; }
+.rp-row-menu-item.rp-row-menu-danger,
+.rp-row-menu-item.rp-row-menu-danger .rp-row-menu-icon { color: var(--rp-danger-text); }
+.rp-row-menu-item[aria-disabled="true"] { opacity: .5; cursor: default; }
+.rp-row-menu-item[aria-disabled="true"]:hover { background: none; }
+.rp-row-menu-divider { height: 1px; margin: 4px 6px; background: var(--rp-border, var(--ork-border)); }
+@media (pointer: coarse), (max-width: 640px) { .rp-row-menu-item { min-height: var(--rp-wr-touch); } }
+
+
+/* ── Record table (shared ledger/register table) ───────────
+   Flat inside .rp-table-area. Headers 12px at 6.9:1 (were 11.5px at 3.68:1). */
+.rp-record-table { width: 100%; border-collapse: collapse; }
+.rp-record-table thead th {
+    text-align    : left;
+    font-size     : 12px;
+    font-weight   : 700;
+    text-transform: uppercase;
+    letter-spacing: .03em;
+    color         : var(--rp-wr-th-text);
+    background    : var(--rp-wr-th-bg);
+    padding       : 9px 12px;
+    border-bottom : 1px solid var(--ork-border);
+    white-space   : nowrap;
+}
+.rp-record-table tbody td {
+    padding       : 9px 12px;
+    font-size     : 0.88rem;
+    color         : var(--ork-text);
+    border-bottom : 1px solid var(--ork-border);
+    vertical-align: top;
+}
+.rp-record-table tbody tr:last-child td { border-bottom: 0; }
+.rp-record-table tbody tr:hover td { background: var(--ork-bg-secondary); }
+.rp-record-table tbody tr.rp-row-selected td { background: var(--rp-wr-selected); }
+.rp-record-table .rp-num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.rp-record-table td.rp-col-actions { vertical-align: middle; padding-top: 4px; padding-bottom: 4px; }
+.rp-record-sub { display: block; margin-top: 2px; font-size: 0.78rem; color: var(--rp-wr-muted); }
+.rp-record-empty td,
+.rp-record-empty {
+    padding   : 28px 16px;
+    text-align: center;
+    color     : var(--rp-wr-muted);
+}
+.rp-tone-pos { color: var(--rp-wr-pos); }
+.rp-tone-neg { color: var(--rp-wr-neg); }
+.rp-tone-warn { color: var(--rp-wr-warn); }
+
+/* The same table run through DataTables: cell spacing, text and rules. (Header colours
+   and the phone cards are re-asserted after the card rules below.) */
+.rp-wr .rp-table-area table.dataTable.rp-record-table thead th {
+    padding-top   : 9px;
+    padding-bottom: 9px;
+    padding-left  : 12px;
+    letter-spacing: .03em;
+    border-bottom : 1px solid var(--ork-border);
+}
+.rp-wr .rp-table-area table.dataTable.rp-record-table thead th:focus-visible {
+    outline: 2px solid var(--rp-wr-ring); outline-offset: -2px;
+}
+.rp-wr .rp-table-area table.dataTable.rp-record-table tbody td {
+    padding       : 9px 12px;
+    color         : var(--ork-text);
+    border-bottom : 1px solid var(--ork-border);
+    vertical-align: top;
+}
+.rp-wr .rp-table-area table.dataTable.rp-record-table tbody td.rp-col-actions { vertical-align: middle; padding-top: 4px; padding-bottom: 4px; }
+.rp-wr .rp-table-area .dataTables_wrapper .dataTables_info { color: var(--rp-wr-muted); }
+.rp-record-table tbody tr[hidden] { display: none !important; }
+/* Three tabs have to fit a 360px phone without scrolling the last one off. */
+@media (max-width: 400px) { .rp-wr .rp-tablist { gap: 0; } .rp-wr .rp-tab { padding-left: 8px; padding-right: 8px; gap: 5px; } }
+/* Narrow fold cover screens: share the width and let labels wrap. */
+@media (max-width: 359px) {
+    .rp-wr .rp-tabs { gap: 0; }
+    .rp-wr .rp-tablist { flex: 1 1 100%; }
+    .rp-wr .rp-tab { flex: 1 1 auto; justify-content: center; white-space: normal; text-align: center; padding-left: 4px; padding-right: 4px; font-size: 0.82rem; min-width: 0; }
+    /* The count drops under its label instead of squeezing into a column beside it. */
+    .rp-wr .rp-tablist > .rp-tab { flex-wrap: wrap; align-content: center; column-gap: 4px; }
+}
+.rp-wr .rp-btn:disabled, .rp-sticky-bar .rp-btn:disabled, .rp-modal .rp-btn:disabled, .inv-pop .rp-btn:disabled { opacity: .45; cursor: not-allowed; }
+:is(.rp-wr, .rp-modal, .inv-pop) .rp-input::placeholder { color: var(--rp-wr-muted); opacity: 1; }
+/* Outrank the older dark rules for the table count and for links in the header. */
+:root .rp-wr .rp-table-area .dataTables_wrapper .dataTables_info { color: var(--rp-wr-muted); }
+html[data-theme="dark"] #theme_container .rp-wr .rp-header a.rp-btn-ghost { color: #e2e8f0; }
+
+/* Phones, and either side of a hinge: opt in with .rp-cards-m and give each <td> a data-label. */
+@media (max-width: 640px), (horizontal-viewport-segments: 2) {
+    .rp-record-table.rp-cards-m thead { display: none; }
+    .rp-record-table.rp-cards-m,
+    .rp-record-table.rp-cards-m tbody,
+    .rp-record-table.rp-cards-m tr,
+    .rp-record-table.rp-cards-m td { display: block; width: 100%; box-sizing: border-box; }
+    .rp-record-table.rp-cards-m tbody tr {
+        position     : relative;
+        margin-bottom: 10px;
+        padding      : 8px 12px;
+        background   : var(--ork-card-bg);
+        border       : 1px solid var(--ork-border);
+        border-radius: 8px;
+    }
+    .rp-record-table.rp-cards-m tbody tr:hover td { background: transparent; }
+    .rp-record-table.rp-cards-m tbody td {
+        display        : flex;
+        justify-content: space-between;
+        gap            : 12px;
+        padding        : 4px 0;
+        border-bottom  : 0;
+        text-align     : right;
+        overflow-wrap  : anywhere;
+    }
+    .rp-record-table.rp-cards-m tbody td::before {
+        content       : attr(data-label);
+        flex          : 0 0 auto;
+        text-align    : left;
+        font-size     : 12px;
+        font-weight   : 600;
+        text-transform: uppercase;
+        letter-spacing: .03em;
+        color         : var(--rp-wr-muted);
+    }
+    .rp-record-table.rp-cards-m tbody td.rp-td-primary {
+        display    : block;
+        padding-right: 52px;   /* room for the ⋯ trigger pinned top-right */
+        text-align : left;
+        font-weight: 600;
+        font-size  : 0.95rem;
+    }
+    .rp-record-table.rp-cards-m tbody td.rp-td-primary::before,
+    .rp-record-table.rp-cards-m tbody td.rp-col-actions::before { content: none; }
+    .rp-record-table.rp-cards-m tbody td.rp-col-actions {
+        position: absolute;
+        top     : 4px;
+        right   : 4px;
+        width   : auto;
+        padding : 0;
+    }
+    .rp-record-table.rp-cards-m .rp-td-hide-m { display: none; }
+    /* Links in a card are full-height targets, lined up with their label. */
+    .rp-wr .rp-record-table.rp-cards-m tbody td a { display: inline-flex; align-items: center; min-height: var(--rp-wr-touch); }
+    .rp-record-table.rp-cards-m tbody td:not(.rp-td-primary):has(a, button) { align-items: center; }
+    .rp-record-table.rp-cards-m .rp-record-empty td { display: block; text-align: center; }
+    .rp-record-table.rp-cards-m .rp-record-empty td::before { content: none; }
+    .rp-record-table.rp-cards-m tr.rp-record-empty { border: 0; background: transparent; }
+}
+
+
+/* Record tables that are also DataTables inside .rp-table-area: that sheet's
+   table.dataTable rules (and their dark twins) out-rank the ones above, so the
+   header and the phone cards are re-asserted here at a higher specificity. */
+:root .rp-wr .rp-table-area table.dataTable.rp-record-table { border-bottom: 0; }
+:root .rp-wr .rp-table-area table.dataTable.rp-record-table thead th {
+    font-size : 12px;
+    color     : var(--rp-wr-th-text);
+    background-color: var(--rp-wr-th-bg);
+}
+:root .rp-wr .rp-table-area table.dataTable.rp-record-table tbody td { font-size: 0.88rem; }
+@media (max-width: 640px), (horizontal-viewport-segments: 2) {
+    :root .rp-wr .rp-table-area table.dataTable.rp-record-table.rp-cards-m tbody tr > td {
+        padding      : 4px 0;
+        border-bottom: 0;
+        background   : transparent;
+    }
+    :root .rp-wr .rp-table-area table.dataTable.rp-record-table.rp-cards-m tbody tr > td.rp-td-primary { padding-right: 52px; font-size: 0.95rem; }
+    :root .rp-wr .rp-table-area table.dataTable.rp-record-table.rp-cards-m tbody tr > td.rp-col-actions { padding: 0; }
+}
+
+
+/* ── 4. Sticky mobile action bar ─────────────────────────── */
+.rp-sticky-bar { display: none; }
+@media (max-width: 640px) {
+    :root:has(.rp-sticky-bar:not([hidden])) { --rp-sticky-bar-h: calc(65px + env(safe-area-inset-bottom, 0px)); }
+    .rp-sticky-bar:not([hidden]) {
+        position  : fixed;
+        left      : 0;
+        right     : 0;
+        bottom    : 0;
+        z-index   : 900;          /* under modals, drawers and menus */
+        display   : flex;
+        gap       : 8px;
+        padding   : 10px max(12px, env(safe-area-inset-right, 0px)) calc(10px + env(safe-area-inset-bottom, 0px)) max(12px, env(safe-area-inset-left, 0px));
+        box-sizing: border-box;
+        background: var(--ork-card-bg);
+        border-top: 1px solid var(--rp-border, var(--ork-border));
+        box-shadow: 0 -4px 16px rgba(15, 23, 42, .10);
+    }
+    .rp-sticky-bar .rp-btn {
+        flex           : 1 1 0;
+        min-height     : var(--rp-wr-touch);
+        display        : inline-flex;
+        align-items    : center;
+        justify-content: center;
+        gap            : 6px;
+        box-sizing     : border-box;
+    }
+    .rp-sticky-bar .rp-btn.rp-btn-primary { flex-grow: 2; }
+    /* Content is never hidden under the bar. */
+    :root:has(.rp-sticky-bar:not([hidden])) .rp-wr,
+    .rp-wr.rp-has-sticky-bar { padding-bottom: calc(65px + env(safe-area-inset-bottom, 0px) + 24px); }
+    /* The bar carries the primary action on phones; hide the header copy. */
+    .rp-wr .rp-hide-with-sticky { display: none; }
+    html.rp-scroll-lock .rp-sticky-bar { visibility: hidden; }
+}
+
+
+/* ── 6. Drawer (History) ─────────────────────────────────── */
+.rp-drawer-wrap {
+    position: fixed;
+    inset   : 0;
+    z-index : 10000;
+}
+.rp-drawer-scrim {
+    position  : absolute;
+    inset     : 0;
+    background: rgba(15, 23, 42, .5);
+    opacity   : 0;
+    transition: opacity .2s ease-out;
+}
+.rp-drawer {
+    position      : absolute;
+    top           : 0;
+    right         : 0;
+    bottom        : 0;
+    width         : min(var(--rp-drawer-w, 480px), 100%);
+    display       : flex;
+    flex-direction: column;
+    box-sizing    : border-box;
+    background    : var(--ork-card-bg);
+    color         : var(--ork-text);
+    border-left   : 1px solid var(--rp-border, var(--ork-border));
+    box-shadow    : -12px 0 32px rgba(15, 23, 42, .25);
+    transform     : translateX(100%);
+    transition    : transform .22s cubic-bezier(.2, .8, .2, 1);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+.rp-drawer-open .rp-drawer-scrim { opacity: 1; }
+.rp-drawer-open .rp-drawer { transform: none; }
+.rp-drawer-head {
+    display    : flex;
+    align-items: center;
+    gap        : 12px;
+    padding    : 12px 12px 12px 20px;
+    border-bottom: 1px solid var(--rp-border, var(--ork-border));
+}
+:root .rp-drawer .rp-drawer-title { flex: 1 1 auto; min-width: 0; margin: 0; font-size: 1.05rem; font-weight: 700; line-height: 1.3; }
+.rp-drawer-close {
+    display        : inline-flex;
+    align-items    : center;
+    justify-content: center;
+    width          : 36px;
+    height         : 36px;
+    background     : none;
+    border         : 0;
+    border-radius  : 6px;
+    color          : var(--rp-wr-muted);
+    font-size      : 1rem;
+    cursor         : pointer;
+}
+.rp-drawer-close:hover { background: var(--ork-bg-secondary); color: var(--ork-text); }
+.rp-drawer-body {
+    flex      : 1 1 auto;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding   : 16px 20px 24px;
+    font-size : 0.88rem;
+}
+.rp-drawer-foot {
+    display        : flex;
+    gap            : 8px;
+    justify-content: flex-end;
+    padding        : 12px 20px;
+    border-top     : 1px solid var(--rp-border, var(--ork-border));
+}
+@media (max-width: 640px) {
+    .rp-drawer { width: 100%; border-left: 0; }
+    .rp-drawer-head { padding-left: 16px; padding-top: max(12px, env(safe-area-inset-top, 0px)); }
+    .rp-drawer-body { padding: 14px 16px 20px; }
+}
+
+/* History entries (drawer body) */
+.rp-history-list { list-style: none; margin: 0; padding: 0; }
+.rp-history-item { padding: 12px 0; border-bottom: 1px solid var(--ork-border); }
+.rp-history-item:first-child { padding-top: 0; }
+.rp-history-item:last-child { border-bottom: 0; }
+.rp-history-meta { font-size: 0.8rem; color: var(--rp-wr-muted); }
+.rp-history-meta strong { color: var(--ork-text); font-weight: 600; }
+.rp-history-body { margin-top: 4px; overflow-wrap: anywhere; }
+.rp-history-note {
+    margin-top   : 6px;
+    padding      : 6px 9px;
+    font-size    : 0.84rem;
+    background   : var(--ork-bg-secondary);
+    border-radius: 6px;
+    overflow-wrap: anywhere;
+}
+
+
+/* ── 9. Modal additions (RpModal) ────────────────────────── */
+html.rp-scroll-lock { overflow: hidden; }
+.rp-modal:focus:not(:focus-visible) { outline: none; }   /* programmatic container focus only */
+@media (max-width: 640px) {
+    .rp-modal-overlay { padding: 12px 8px calc(12px + env(safe-area-inset-bottom, 0px)); }
+}
+
+
+/* ── 10. Foldables, split screens and short windows ─────────
+   Widths come from the page's own box, so a split screen gets the layout that fits it.
+   A cell marked .rp-fold-md / -sm / -count / -count-sm leaves the table when room runs out, and the
+   matching .rp-unfold-* text inside the row's main cell takes its place. Put unfold spans
+   in the order they appear (md, sm, count, count-sm) so the dots between them stay right.
+   .rp-fold-more on the table area (counting, which adds a column) folds sm and count columns
+   early, and count-sm ones when it is narrower still. */
+.rp-wr { container: rp-wr / inline-size; }
+.rp-fold-line > * { display: inline-block; }   /* wrap between items, not inside a reference */
+.rp-fold-line > :is(.rp-unfold-md, .rp-unfold-sm, .rp-unfold-count, .rp-unfold-count-sm) { display: none; }
+.rp-fold-line > * + *::before { content: "\00b7"; margin: 0 5px; }
+.rp-wr .rp-sort-slot { display: none; }   /* a Sort by field, for when column headers are folded away */
+@media (max-width: 640px), (horizontal-viewport-segments: 2) { .rp-wr .rp-sort-slot:not([hidden]) { display: block; } }
+@media (min-width: 641px) {
+    @container rp-wr (max-width: 960px) {
+        .rp-record-table .rp-fold-md,
+        .rp-fold-more .rp-record-table :is(.rp-fold-sm, .rp-fold-count) { display: none !important; }
+        .rp-fold-line > .rp-unfold-md,
+        .rp-fold-more .rp-fold-line > :is(.rp-unfold-sm, .rp-unfold-count) { display: inline-block; }
+        .rp-wr .rp-sort-slot:not([hidden]) { display: block; }
+        .rp-status-fig, .rp-status-chip { padding-left: 9px; padding-right: 9px; }
+        .rp-status-value { font-size: 0.98rem; }
+    }
+    @container rp-wr (max-width: 700px) {
+        .rp-record-table .rp-fold-sm,
+        .rp-fold-more .rp-record-table .rp-fold-count-sm { display: none !important; }
+        .rp-fold-line > .rp-unfold-sm,
+        .rp-fold-more .rp-fold-line > .rp-unfold-count-sm { display: inline-block; }
+        .rp-wr .rp-table-area table.dataTable.rp-record-table :is(thead th, tbody td) { padding-left: 8px; }
+        .rp-wr .rp-table-area table.dataTable.rp-record-table tbody td { padding-right: 8px; }
+    }
+}
+
+/* Cover screens and phones: a header of one or two short lines. */
+@media (max-width: 640px) {
+    .rp-wr .rp-header { padding: 8px 12px; }
+    .rp-wr .rp-header-left { flex-flow: row wrap; align-items: center; gap: 4px 12px; max-width: 100%; }
+    .rp-wr .rp-header-scope { min-width: 0; max-width: 100%; }
+    .rp-wr .rp-scope-chip-label { display: none; }
+    .rp-wr .rp-status-note:not(.rp-status-note-key) { display: none; }
+}
+@media (max-width: 359px) { .rp-sticky-bar .rp-btn { padding-left: 6px; padding-right: 6px; white-space: nowrap; } }
+/* The org link stays small; its touch area doesn't. */
+.rp-wr .rp-scope-chip { position: relative; }
+@media (pointer: coarse), (max-width: 640px) {
+    .rp-wr .rp-scope-chip::after { content: ""; position: absolute; inset: -11px 0; }
+    .rp-wr .rp-btn-ghost { min-height: var(--rp-wr-touch); box-sizing: border-box; }
+    .rp-wr .rp-table-area table.dataTable.rp-record-table thead th { height: var(--rp-wr-touch); box-sizing: border-box; }
+}
+@media (pointer: coarse) and (min-width: 641px) {
+    .rp-wr .rp-record-table tbody td > a { display: inline-flex; align-items: center; min-height: var(--rp-wr-touch); margin: -12px 0; }
+    .rp-record-table .rp-fold-line a { padding: 14px 0; }
+}
+/* The date picker is 308px wide, more than the narrowest cover screens. */
+@media (max-width: 330px) {
+    :root:has(.rp-wr) .flatpickr-calendar { left: 6px !important; right: auto !important; width: calc(100vw - 12px); }
+    :root:has(.rp-wr) .flatpickr-calendar :is(.flatpickr-days, .dayContainer) { width: 100%; min-width: 0; max-width: 100%; }
+}
+
+/* Short windows (landscape phones and folds): less chrome, and dialogs that scroll inside. */
+@media (max-height: 560px) {
+    .rp-wr .rp-header { min-height: 0; padding-top: 4px; padding-bottom: 4px; }
+    .rp-wr .rp-header-left { flex-flow: row wrap; align-items: center; gap: 2px 14px; }
+    .rp-wr .rp-status-strip { margin: 8px 0; padding: 2px 6px; }
+    .rp-wr .rp-status-note:not(.rp-status-note-key) { display: none; }
+    .rp-wr :is(.rp-tabs, .rp-toolbar) { margin-bottom: 8px; }
+    .rp-wr .rp-tabs-aside { padding-bottom: 3px; }
+    .rp-wr .rp-table-area { padding-top: 6px; }
+    :root:has(.rp-wr) .rp-modal-overlay { padding: 8px; overflow: hidden; }
+    :root:has(.rp-wr) .rp-modal { display: flex; flex-direction: column; max-height: calc(100vh - 16px); max-height: calc(100dvh - 16px); box-sizing: border-box; }
+    :root:has(.rp-wr) .rp-modal > form { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
+    :root:has(.rp-wr) .rp-modal-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding-top: 10px; padding-bottom: 8px; }
+    :root:has(.rp-wr) .rp-modal-head { flex: 0 0 auto; padding-top: 4px; padding-bottom: 4px; }
+    :root:has(.rp-wr) .rp-modal-foot { flex: 0 0 auto; padding-top: 6px; padding-bottom: 6px; }
+    .rp-drawer-head { padding-top: 4px; padding-bottom: 4px; }
+    .rp-drawer-foot { padding-top: 6px; padding-bottom: 6px; }
+}
+@media (max-height: 560px) and (max-width: 640px) {
+    :root:has(.rp-sticky-bar:not([hidden])) { --rp-sticky-bar-h: calc(53px + env(safe-area-inset-bottom, 0px)); }
+    .rp-sticky-bar:not([hidden]) { padding-top: 4px; padding-bottom: calc(4px + env(safe-area-inset-bottom, 0px)); }
+}
+
+/* A hinge or fold down the middle: nothing sits across it. Dialogs, drawer and toasts take the
+   right-hand side, so the records stay readable on the left; menus and popovers stay on their
+   button's side (RpToolpage.segmentOf). Browsers without viewport segments skip this block. */
+@media (horizontal-viewport-segments: 2) {
+    :root {
+        --rp-hinge-l  : env(viewport-segment-right 0 0, 50vw);
+        --rp-hinge-r  : env(viewport-segment-left 1 0, 50vw);
+        --rp-hinge-gap: calc(var(--rp-hinge-r) - var(--rp-hinge-l) + 24px);
+    }
+    :root:has(.rp-wr) .rp-modal-overlay { padding-left: calc(var(--rp-hinge-r) + 8px); padding-right: 8px; }
+    .rp-drawer { width: min(var(--rp-drawer-w, 480px), calc(100vw - var(--rp-hinge-r))); }
+    /* The page is centred, so two equal columns put the gutter on the hinge. */
+    .rp-wr .rp-status-strip,
+    .rp-wr .rp-filter-panel-grid,
+    .rp-wr .rp-record-table.rp-cards-m tbody { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--rp-hinge-gap); }
+    .rp-wr .rp-status-note { margin: 0; text-align: left; }
+    .rp-wr :is(.rp-status-fig, .rp-status-chip) { white-space: normal; }
+    .rp-wr .rp-toolbar { max-width: calc(50% - var(--rp-hinge-gap) / 2); }
+}
+
+/* ── Motion ──────────────────────────────────────────────── */
+@media (prefers-reduced-motion: reduce) {
+    .rp-row-menu { animation: none; }
+    .rp-drawer, .rp-drawer-scrim,
+    .rp-status-chip, .rp-tab, .rp-row-menu-btn,
+    .rp-filter-toggle .rp-filter-chevron { transition: none; }
+}

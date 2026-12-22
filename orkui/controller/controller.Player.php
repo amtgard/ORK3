@@ -479,6 +479,7 @@ class Controller_Player extends Controller
             unset($this->data['menu']['admin']);
         }
         $this->data['canEditAdmin']    = $canEdit;
+        $this->data['duesMethods']     = $canEdit ? Treasury::$METHODS : [];
         $this->data['canViewAdmin']    = $canView;
         // In-person account recovery (QR). The domain refuses own profile, Legends and unauthorised viewers.
         $this->load_model('AccountRecovery');

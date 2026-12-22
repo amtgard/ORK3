@@ -50,6 +50,19 @@ class Controller
         return $s;
     }
 
+    /**
+     * One CSV row with spreadsheet formula injection neutralised: a string cell
+     * starting with = + - @ tab or CR gets a leading quote, so it stays text.
+     * A cell that is really a number and may be negative should not go through
+     * here as a string, or it becomes text too.
+     */
+    protected function csv_safe_row(array $row): array
+    {
+        return array_map(static function ($v) {
+            return (is_string($v) && $v !== '' && strpos("=+-@\t\r", $v[0]) !== false) ? "'" . $v : $v;
+        }, $row);
+    }
+
     // Status 5 is NoAuthorization -- "you are not allowed to do that". It is NOT
     // "your session expired". Controllers uniformly mapped it to a redirect to
     // Login/login/..., so a still-logged-in officer who hit a permission boundary

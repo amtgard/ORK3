@@ -3264,15 +3264,55 @@ html[data-theme="dark"] .pna-notif-clearall { color: #718096; }
      Add Dues Modal
      ============================================= -->
 <?php if ($canEditAdmin): ?>
+<style>
+#pn-dues-overlay [hidden], #pn-dues-revoke-overlay [hidden] { display: none !important; }
+#pn-dues-overlay .pn-dues-note { margin-top: 6px; font-size: 0.82rem; line-height: 1.45; color: var(--ork-text-secondary); }
+#pn-dues-overlay .pn-dues-state { margin-bottom: 10px; font-size: 0.88rem; color: var(--ork-text-secondary); }
+#pn-dues-overlay .pn-dues-confirm { margin-bottom: 14px; padding: 10px 12px; border: 1px solid var(--ork-alert-warning-border, #f6e05e); background: var(--ork-alert-warning-bg, #fffff0); color: var(--ork-alert-warning-text, #744210); border-radius: 6px; font-size: 0.88rem; }
+#pn-dues-overlay .pn-dues-confirm p { margin: 0 0 8px; }
+#pn-dues-overlay .pn-dues-confirm-item { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px; margin-bottom: 8px; }
+#pn-dues-overlay .pn-acct-field select, #pn-dues-revoke-overlay .pn-acct-field select { appearance: auto; -webkit-appearance: auto; }
+#pn-dues-revoke-overlay fieldset { border: 0; margin: 0 0 12px; padding: 0; min-width: 0; }
+#pn-dues-revoke-overlay legend { padding: 0; margin-bottom: 4px; font-size: 12px; font-weight: 600; color: var(--ork-text-secondary); }
+#pn-dues-revoke-overlay .pn-dues-choice { display: flex; align-items: center; gap: 10px; font-size: 14px; color: var(--ork-text); cursor: pointer; }
+#pn-dues-revoke-overlay .pn-dues-choice input { flex: none; margin: 0; }
+#pn-dues-revoke-overlay p, #pn-dues-overlay .pn-dues-confirm p { text-align: left; }
+#pn-dues-revoke-overlay p { margin: 0 0 12px; font-size: 14px; color: var(--ork-text-secondary); }
+#pn-dues-overlay .pn-form-error, #pn-dues-revoke-overlay .pn-form-error { margin-bottom: 10px; }
+#pn-dues-overlay .pn-dues-start { margin-top: 6px; }
+#pn-dues-overlay .pn-acct-radio-group { flex-wrap: wrap; }
+@media (pointer: coarse), (max-width: 640px) {
+	#pn-dues-overlay .pn-acct-field input, #pn-dues-overlay .pn-acct-field select,
+	#pn-dues-revoke-overlay .pn-acct-field input, #pn-dues-revoke-overlay .pn-acct-field select { font-size: 16px; }
+	#pn-dues-overlay .pn-btn, #pn-dues-revoke-overlay .pn-btn,
+	#pn-dues-overlay .pn-dues-revoke-btn, #pn-dues-overlay .pn-acct-radio-group label,
+	#pn-dues-overlay .pn-acct-field input:not([type="radio"]), #pn-dues-overlay .pn-acct-field select,
+	#pn-dues-revoke-overlay .pn-acct-field input, #pn-dues-revoke-overlay .pn-acct-field select { min-height: 44px; box-sizing: border-box; }
+	#pn-dues-overlay .pn-modal-close-btn, #pn-dues-revoke-overlay .pn-modal-close-btn { width: 44px; height: 44px; flex: none; }
+	#pn-dues-revoke-overlay .pn-dues-choice { min-height: 44px; }
+}
+#pn-dues-overlay .pn-modal-box { width: 560px; }
+#pn-dues-revoke-overlay .pn-modal-box { width: 480px; }
+@media (max-width: 420px) {
+	#pn-dues-overlay .pn-modal-box, #pn-dues-revoke-overlay .pn-modal-box { max-width: calc(100vw - 12px); }
+	#pn-dues-overlay .pn-acct-modal-body, #pn-dues-revoke-overlay .pn-acct-modal-body { padding: 14px 10px; }
+	#pn-dues-overlay .pn-modal-footer, #pn-dues-revoke-overlay .pn-modal-footer { flex-wrap: wrap; padding: 12px 10px; }
+	#pn-dues-overlay .pn-dues-modal-current { padding: 8px 6px; overflow-x: auto; }
+	#pn-dues-overlay .pn-dues-modal-table th, #pn-dues-overlay .pn-dues-modal-table td { padding: 3px 2px; font-size: 11px; overflow-wrap: break-word; }
+}
+html[data-theme="dark"] #pn-dues-overlay .pn-dues-until-preview { color: var(--ork-link); }
+html[data-theme="dark"] #pn-dues-overlay .pn-acct-radio-group label { color: var(--ork-text); }
+</style>
 <div class="pn-overlay" id="pn-dues-overlay"<?= $isLegend ? ' inert' : '' ?>>
-	<div class="pn-modal-box" style="width:560px;max-width:calc(100vw - 40px);">
+	<div class="pn-modal-box">
 		<div class="pn-modal-header">
 			<h3 class="pn-modal-title"><i class="fas fa-receipt pn-modal-title-icon"></i>Add Dues Entry</h3>
 			<button class="pn-modal-close-btn" id="pn-dues-close-btn" aria-label="Close">&times;</button>
 		</div>
 
 		<div class="pn-acct-modal-body">
-			<div class="pn-form-error" id="pn-dues-error"></div>
+			<div class="pn-form-error" id="pn-dues-error" role="alert"></div>
+			<div class="pn-dues-confirm" id="pn-dues-confirm" role="alert" hidden></div>
 
 			<!-- All dues history -->
 			<div class="pn-dues-modal-current">
@@ -3280,14 +3320,17 @@ html[data-theme="dark"] .pna-notif-clearall { color: #718096; }
 				<div id="pn-dues-history-body"><div class="pn-dues-modal-empty"><i class="fas fa-spinner fa-spin"></i> Loading…</div></div>
 			</div>
 
+			<div class="pn-dues-state" id="pn-dues-state" role="status" hidden></div>
+
 			<div class="pn-acct-field">
-				<label for="pn-dues-from">Date Paid <span class="required-indicator">*</span></label>
-				<input type="date" id="pn-dues-from" name="DuesFrom" value="<?= date('Y-m-d') ?>" />
+				<label for="pn-dues-from"><span id="pn-dues-from-label">Date Paid</span> <span class="required-indicator">*</span></label>
+				<input type="date" id="pn-dues-from" value="<?= date('Y-m-d') ?>" />
+				<button type="button" class="pn-btn pn-btn-secondary pn-dues-start" id="pn-dues-start-from" hidden></button>
 			</div>
 
 			<div class="pn-acct-field" id="pn-dues-months-row">
 				<label for="pn-dues-months" id="pn-dues-months-label"><?= $_duesPeriodType === 'week' ? 'Weeks' : 'Months' ?></label>
-				<input type="number" id="pn-dues-months" name="Months" value="<?= (int)$_duesPeriod ?>" min="1" max="520" style="width:100px" />
+				<input type="number" id="pn-dues-months" value="<?= (int)$_duesPeriod ?>" min="1" style="width:100px" />
 				<div class="pn-dues-until-preview" id="pn-dues-until-preview"></div>
 			</div>
 
@@ -3299,15 +3342,88 @@ html[data-theme="dark"] .pna-notif-clearall { color: #718096; }
 				</div>
 			</div>
 
-			<input type="hidden" name="MundaneId"      value="<?= (int)$Player['MundaneId'] ?>" />
-			<input type="hidden" name="ParkId"         value="<?= (int)$Player['ParkId'] ?>" />
-			<input type="hidden" name="KingdomId"      value="<?= (int)$KingdomId ?>" />
-			<input type="hidden" name="DuesPeriodType" value="<?= htmlspecialchars($_duesPeriodType) ?>" />
+			<!-- Shown only when a treasury is in use -->
+			<div id="pn-dues-pay" hidden>
+				<div class="pn-acct-field">
+					<label id="pn-dues-payment-label">Payment</label>
+					<div class="pn-acct-radio-group" role="radiogroup" aria-labelledby="pn-dues-payment-label">
+						<label><input type="radio" name="DuesPayment" value="received" /> Payment received</label>
+						<label><input type="radio" name="DuesPayment" value="none" /> No payment (free dues)</label>
+					</div>
+				</div>
+				<div id="pn-dues-received">
+					<div class="pn-acct-field" id="pn-dues-ledger-row" hidden>
+						<label for="pn-dues-ledger">Paid to</label>
+						<select id="pn-dues-ledger"></select>
+					</div>
+					<div class="pn-acct-field" id="pn-dues-amount-row">
+						<label for="pn-dues-amount">Amount</label>
+						<input type="text" inputmode="decimal" id="pn-dues-amount" placeholder="0.00" autocomplete="off" />
+						<div class="pn-dues-note" id="pn-dues-share" hidden></div>
+					</div>
+					<div class="pn-acct-field" id="pn-dues-method-row">
+						<label for="pn-dues-method">Method</label>
+						<select id="pn-dues-method">
+							<option value="">Select…</option>
+							<?php foreach ((array)($duesMethods ?? []) as $k => $lbl): ?>
+							<option value="<?= htmlspecialchars($k) ?>"><?= htmlspecialchars($lbl) ?></option>
+							<?php endforeach; ?>
+						</select>
+					</div>
+					<div class="pn-acct-field">
+						<label for="pn-dues-paid-on">Paid on</label>
+						<input type="date" id="pn-dues-paid-on" max="<?= date('Y-m-d') ?>" />
+						<div class="pn-dues-note" id="pn-dues-before" hidden></div>
+					</div>
+					<div class="pn-acct-field">
+						<label for="pn-dues-reference">Reference #</label>
+						<input type="text" id="pn-dues-reference" maxlength="64" placeholder="Check / receipt #" />
+					</div>
+				</div>
+			</div>
 		</div>
 
 		<div class="pn-modal-footer">
 			<button class="pn-btn pn-btn-secondary" id="pn-dues-cancel">Cancel</button>
 			<button class="pn-btn pn-btn-primary" id="pn-dues-save"><i class="fas fa-save"></i> Add Dues</button>
+		</div>
+	</div>
+</div>
+
+<!-- Revoke dues that have money on the books -->
+<div class="pn-overlay" id="pn-dues-revoke-overlay" role="dialog" aria-modal="true" aria-labelledby="pn-dues-revoke-title">
+	<div class="pn-modal-box">
+		<div class="pn-modal-header">
+			<h3 class="pn-modal-title" id="pn-dues-revoke-title"><i class="fas fa-ban pn-modal-title-icon"></i>Revoke Dues</h3>
+			<button class="pn-modal-close-btn" id="pn-dues-revoke-close" aria-label="Close">&times;</button>
+		</div>
+		<div class="pn-acct-modal-body">
+			<div class="pn-form-error" id="pn-dues-revoke-error" role="alert" style="display:none"></div>
+			<p>Revoke this dues record? This cannot be undone.</p>
+			<fieldset>
+				<legend>What happened to the money?</legend>
+				<label class="pn-dues-choice"><input type="radio" name="DuesMoney" value="void" /> <span id="pn-dues-revoke-void-text"></span></label>
+				<label class="pn-dues-choice"><input type="radio" name="DuesMoney" value="refund" /> <span>The money was refunded: add a refund</span></label>
+				<div id="pn-dues-refund" hidden>
+					<div class="pn-acct-field">
+						<label for="pn-dues-refund-date">Refunded on</label>
+						<input type="date" id="pn-dues-refund-date" max="<?= date('Y-m-d') ?>" />
+					</div>
+					<div class="pn-acct-field">
+						<label for="pn-dues-refund-method">Method</label>
+						<select id="pn-dues-refund-method">
+							<?php foreach ((array)($duesMethods ?? []) as $k => $lbl): ?>
+							<option value="<?= htmlspecialchars($k) ?>"><?= htmlspecialchars($lbl) ?></option>
+							<?php endforeach; ?>
+						</select>
+					</div>
+				</div>
+				<label class="pn-dues-choice"><input type="radio" name="DuesMoney" value="keep" /> <span>Keep the money as it is</span></label>
+			</fieldset>
+		</div>
+		<div class="pn-modal-footer">
+			<button class="pn-btn pn-btn-secondary" id="pn-dues-revoke-cancel">Cancel</button>
+			<button class="pn-btn btn-danger-confirm" id="pn-dues-revoke-ok">Revoke</button>
 		</div>
 	</div>
 </div>
@@ -4628,6 +4744,7 @@ var PnConfig = {
 	playerPersona:    <?= json_encode($Player['Persona'] ?? '') ?>,
 	duesPeriodType:   <?= json_encode($_duesPeriodType) ?>,
 	duesPeriod:       <?= (int)$_duesPeriod ?>,
+	today:            <?= json_encode(date('Y-m-d')) ?>,
 	canCreateUnit:    <?= (!empty($canEditAdmin) || !empty($isOwnProfile)) && !empty($LoggedIn) && !$isLegend ? 'true' : 'false' ?>,
 	lastClassId:      <?= $_lastClassId ?>,
 	attendanceDates:  [],  // populated async by PlayerAjax/attendance
