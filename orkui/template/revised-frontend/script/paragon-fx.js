@@ -811,6 +811,59 @@
 		};
 	};
 
+	/* REEVE: a staff comes down in the middle, and as it turns it winds a black and a yellow ribbon around itself, barber-pole fashion. */
+	SCENES.reeve = function (S) {
+		var w = S.w, h = S.h, R = S.rnd, cx = S.text ? w * 0.885 : clamp(w / 2, S.free0 + 50, Math.max(S.free0 + 50, S.free1 - 50)), r = clamp(h * 0.078, 12, 16), P = r * 3.1, top = h * 0.235, bot = h * 0.875, W = Math.max(cx, w - cx) + 80, LAND = 0.85, WIND = 1.45;
+		var END = TAU * (bot - top + P * 1.5) / P, RATE = END / 1.95, phi = 0, landed = 0, tied = 0, tiedAt = 9, GOLD = '255,208,72';
+		var RIB = [{ d: -1, a: 0, c: '#131217', c2: '#3b3944', edge: 'rgba(150,146,164,.7)' }, { d: 1, a: Math.PI, c: '#ffc814', c2: '#b97f04', edge: 'rgba(255,244,190,.8)' }];
+		function level(a) { return top - P * 0.75 + P * a / TAU; } /* height of the ribbon laid down when the staff had turned through a */
+		function drop(t) { return -h * 1.15 * (1 - in3(seg(t, 0.2, LAND))) - (t > LAND ? Math.abs(Math.sin((t - LAND) * 15)) * 7 * Math.exp(-(t - LAND) * 7) : 0); }
+		function loose(g, q, t, from, to) { /* the part still in the air, measured outwards from the staff */
+			var y0 = clamp(level(Math.min(phi, END)), top, bot + h * 0.03), n = Math.ceil((to - from) / 9), k, L = [], amp = h * 0.15; if (n < 1) return;
+			for (k = 0; k <= n; k++) { var d = lerp(from, to, k / n), m = 1 - Math.exp(-d / 90), tw = Math.cos(d / 105 - t * 2.6 + q.a), wave = d / 88 - t * 5.2 + q.a * 0.6; L.push({ x: cx + q.d * d, y: y0 + 16 * (1 - Math.exp(-d / 40)) + Math.sin(wave) * amp * m + (h * 0.5 - y0) * m * 0.55, hw: P / 4 * (0.12 + 0.88 * Math.sqrt(Math.abs(lerp(1, tw, m)))), tw: lerp(1, tw, m), sh: Math.cos(wave) * m }); }
+			for (k = 0; k < n; k++) { var A = L[k], B = L[k + 1], o = q.d * 0.7; g.beginPath(); g.moveTo(A.x - o, A.y - A.hw); g.lineTo(B.x + o, B.y - B.hw); g.lineTo(B.x + o, B.y + B.hw); g.lineTo(A.x - o, A.y + A.hw); g.closePath(); g.fillStyle = A.tw > 0 ? q.c : q.c2; g.fill(); g.fillStyle = A.sh > 0 ? rgba('255,255,255', A.sh * (q.d < 0 ? 0.26 : 0.42)) : rgba('0,0,0', -A.sh * 0.34); g.fill(); }
+			g.strokeStyle = q.edge; g.lineWidth = 0.9; [-1, 1].forEach(function (e) { g.beginPath(); L.forEach(function (z) { g.lineTo(z.x, z.y + e * z.hw); }); g.stroke(); });
+		}
+		function wound(g, q) {
+			var s1 = Math.min(phi, END), k, j; if (s1 <= 0) return;
+			for (k = Math.floor((phi - s1 + q.a) / TAU) - 1; k <= Math.ceil((phi + q.a) / TAU) + 1; k++) { /* each pass across the front; the angle there is a + phi - s - turn */
+				var lo = Math.max(0, q.a + phi - k * TAU - Math.PI / 2), hi = Math.min(s1, q.a + phi - k * TAU + Math.PI / 2); if (hi <= lo) continue; g.beginPath();
+				for (j = 0; j <= 14; j++) { var u = lerp(lo, hi, j / 14); g.lineTo(cx + r * 1.07 * Math.sin(q.a + phi - k * TAU - u), level(u) - P / 4); } for (j = 14; j >= 0; j--) { u = lerp(lo, hi, j / 14); g.lineTo(cx + r * 1.07 * Math.sin(q.a + phi - k * TAU - u), level(u) + P / 4 + 0.4); } g.closePath(); g.fillStyle = q.c; g.fill();
+				g.strokeStyle = q.d < 0 ? 'rgba(120,116,134,.55)' : 'rgba(255,246,200,.75)'; g.lineWidth = 0.9; g.beginPath(); for (j = 0; j <= 14; j++) { u = lerp(lo, hi, j / 14); g.lineTo(cx + r * 1.07 * Math.sin(q.a + phi - k * TAU - u), level(u) - P / 4 + 0.8); } g.stroke();
+			}
+		}
+		function round(g, x, y, ww, hh, st) { g.fillStyle = lin(g, x - ww, 0, x + ww, 0, st); g.beginPath(); g.moveTo(x - ww, y); g.quadraticCurveTo(x, y + ww * 0.22, x + ww, y); g.lineTo(x + ww, y + hh); g.quadraticCurveTo(x, y + hh + ww * 0.22, x - ww, y + hh); g.closePath(); g.fill(); }
+		var BRASS = [0, '#4a2c06', 0.16, '#b07a1e', 0.34, '#fff3bd', 0.5, '#e6b03c', 0.78, '#8a5a12', 1, '#3a2204'], WOOD = [0, '#26140a', 0.2, '#7a4a24', 0.36, '#c89259', 0.55, '#8f5b2f', 1, '#22110a'];
+		function collars(g) { [[top - h * 0.055, h * 0.06], [bot - h * 0.005, h * 0.06]].forEach(function (c) { round(g, cx, c[0], r * 1.2, c[1], BRASS); round(g, cx, c[0] - 1, r * 1.38, h * 0.014, BRASS); round(g, cx, c[0] + c[1] - h * 0.012, r * 1.38, h * 0.014, BRASS); }); }
+		function pole(g, t) {
+			var i; round(g, cx, h * 0.17, r, h * 0.79, WOOD);
+			g.strokeStyle = 'rgba(40,20,8,.45)'; g.lineWidth = 0.8; for (i = 0; i < 5; i++) { var a = i * 1.26 + phi, x = Math.sin(a) * r * 0.95; if (Math.cos(a) < 0) continue; g.beginPath(); g.moveTo(cx + x, h * 0.2); g.bezierCurveTo(cx + x * 0.8, h * 0.4, cx + x * 1.05, h * 0.65, cx + x * 0.9, h * 0.95); g.stroke(); }
+			g.save(); g.beginPath(); g.rect(cx - r * 1.2, top - 2, r * 2.4, bot - top + 4); g.clip(); RIB.forEach(function (q) { wound(g, q); });
+			if (phi > 0) { g.fillStyle = lin(g, cx - r * 1.08, 0, cx + r * 1.08, 0, [0, 'rgba(0,0,0,.72)', 0.2, 'rgba(0,0,0,.16)', 0.3, 'rgba(255,255,255,.1)', 0.37, 'rgba(255,255,255,.42)', 0.46, 'rgba(255,255,255,.06)', 0.68, 'rgba(0,0,0,.18)', 1, 'rgba(0,0,0,.76)']); g.fillRect(cx - r * 1.08, top, r * 2.16, Math.min(bot, level(Math.min(phi, END)) + P / 4) - top); } g.restore();
+			round(g, cx, h * 0.145, r * 0.62, h * 0.04, BRASS); var by = h * 0.095, br = r * 1.02, d = g.createRadialGradient(cx - br * 0.35, by - br * 0.4, br * 0.08, cx, by, br); d.addColorStop(0, '#fffbe0'); d.addColorStop(0.3, '#ffd65a'); d.addColorStop(0.72, '#b47a16'); d.addColorStop(1, '#3f2405'); g.fillStyle = d; g.beginPath(); g.arc(cx, by, br, 0, TAU); g.fill();
+			g.fillStyle = lin(g, cx - r, 0, cx + r, 0, BRASS); g.beginPath(); g.moveTo(cx - r, h * 0.945); g.lineTo(cx + r, h * 0.945); g.lineTo(cx + r * 0.7, h * 0.985); g.lineTo(cx - r * 0.7, h * 0.985); g.closePath(); g.fill();
+		}
+		return {
+			dur: 5.7, dim: 0.5, tint: '34,30,40',
+			step: function (dt, t) {
+				var k, a, v; if (t > WIND) phi += dt * (phi < END ? RATE : RATE * lerp(1, 0.42, smooth(t, tiedAt, tiedAt + 0.6))) * smooth(t, WIND, WIND + 0.35);
+				if (!landed && t >= LAND) { landed = 1; S.shake(6); for (k = 0; k < 26; k++) { a = k % 2 ? 1 : -1; S.p.add({ kind: 'puff', x: cx + a * R() * 12, y: h * 0.97, vx: a * (40 + R() * 230), vy: -4 - R() * 20, drag: 2.2, life: 1.1, size: 11 + R() * 15, flat: 0.5, grow: 1.6, c: '206,186,146', alpha: 0.3, hold: 1 }); } }
+				if (!tied && phi >= END) { tied = 1; tiedAt = t; S.shake(2.5); for (k = 0; k < 40; k++) { a = R() * TAU; v = 60 + R() * 300; S.p.add({ kind: 'spark', x: cx, y: k % 2 ? bot + h * 0.03 : top - h * 0.03, vx: Math.cos(a) * v, vy: Math.sin(a) * v, g: 260, drag: 1.6, life: 0.35 + R() * 0.5, size: 1.3, c: GOLD }); } }
+				if (tied && t < 4.9 && R() < 0.3) S.p.add({ kind: 'glow', x: cx + (R() - 0.5) * r * 7, y: h * (0.2 + R() * 0.75), vx: (R() - 0.5) * 14, vy: -12 - R() * 20, life: 1, size: 0.8 + R(), c: GOLD, tw: 11, ph: R() * 6 });
+			},
+			draw: function (t) {
+				var g = S.b, p = clamp(phi / END, 0, 1), from = W * (1 - out3(seg(t, 0.8, WIND + 0.1))), to = p >= 1 ? 0 : W * (1 - Math.pow(seg(p, 0.5, 1), 1.25)), f; g.save(); g.globalAlpha = env(t, 0, 0.15, 4.95, 5.55);
+				g.save(); g.globalCompositeOperation = 'lighter'; glow(g, cx, h * 0.5, h * 1.5, '255,196,80', 0.3 * smooth(t, 0.5, 1.2) + 0.2 * Math.exp(-Math.max(0, t - tiedAt) * 2) * tied, h * 0.95); f = seg(t, LAND, LAND + 0.7); if (f > 0 && f < 1) { g.strokeStyle = rgba(GOLD, 0.75 * (1 - f)); g.lineWidth = 4 * (1 - f); g.beginPath(); g.ellipse(cx, h * 0.97, out3(f) * h * 1.3, out3(f) * h * 0.13, 0, 0, TAU); g.stroke(); } g.restore();
+				if (to > from) loose(g, RIB[1], t, from, to); /* yellow goes round the back first */
+				g.save(); g.translate(0, drop(t)); if (t < LAND && t > 0.2) { g.save(); g.globalCompositeOperation = 'lighter'; g.fillStyle = lin(g, 0, -h * 0.4, 0, h, [0, 'rgba(255,220,140,0)', 1, 'rgba(255,220,140,.28)']); g.fillRect(cx - r, -h * 0.4, r * 2, h * 1.35); g.restore(); } pole(g, t); g.restore();
+				if (to > from) loose(g, RIB[0], t, from, to);
+				g.save(); g.translate(0, drop(t)); collars(g); g.restore(); /* over the ends of the ribbons */
+				if (tied) { f = t - tiedAt; glint(g, cx - r * 0.35, h * 0.08, 16, env(f, 0, 0.12, 0.25, 0.7)); var y = lerp(bot, top, smooth(f, 0.15, 0.85)); if (f < 0.95) { g.save(); g.globalCompositeOperation = 'lighter'; glow(g, cx, y, r * 2.2, '255,240,190', 0.75 * env(f, 0.1, 0.25, 0.7, 0.95), r * 1.1); g.restore(); } }
+				S.p.draw(g); g.restore();
+			}
+		};
+	};
+
 	/* PALADIN and ANTI-PALADIN: power races around the border and collides above, and one burning feather drifts down out of the flash. */
 	/** A single plume, prerendered: quill at the origin, tip at x = 1. */
 	function plumeSprite(L, P, rnd) {

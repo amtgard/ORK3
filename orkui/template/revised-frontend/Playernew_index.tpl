@@ -516,6 +516,7 @@
 		9  => 'monk',       // class_id 9  = Monk
 		10 => 'monster',    // class_id 10 = Monster
 		11 => 'paladin',    // class_id 11 = Paladin
+		14 => 'reeve',      // class_id 14 = Reeve
 		15 => 'scout',      // class_id 15 = Scout
 		16 => 'warrior',    // class_id 16 = Warrior
 		17 => 'wizard',     // class_id 17 = Wizard
@@ -5099,6 +5100,7 @@ html[data-theme="dark"] #pn-qual-overlay input[type="date"] { accent-color: #63b
 							'monk'      => 'Monk &mdash; arrows fly in from both sides and a spinning staff turns them all away',
 							'monster'   => 'Monster &mdash; glowing runes flare across your hero, and each one opens into an evil eye',
 							'paladin'   => 'Paladin &mdash; golden light races around the border, then a burning golden feather drifts down',
+							'reeve'     => 'Reeve &mdash; a staff descends, and black and yellow ribbons wind around it like a barber pole',
 							'scout'     => 'Scout &mdash; night falls, and a distant shadow darts through the treeline',
 							'warrior'   => 'Warrior &mdash; two swords clash in a shower of sparks',
 							'wizard'    => 'Wizard &mdash; an arcane circle calls down the storm',
