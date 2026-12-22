@@ -62,7 +62,9 @@ class DuesPayment extends Ork3
         }
         $ledgers = array();
         foreach (array('park' => $park_id, 'kingdom' => $kingdom_id) as $type => $id) {
-            if (!$this->mayEdit($uid, $type, $id)) {
+            // A park that doesn't use Treasury gets no ledger at all. Otherwise a kingdom officer's save would
+            // put the park's money in the kingdom treasury, the only one left to offer.
+            if (!$this->mayEdit($uid, $type, $id) || ($type === 'kingdom' && !$ledgers)) {
                 continue;
             }
             $opening = $this->opening($type, $id);
@@ -83,6 +85,7 @@ class DuesPayment extends Ork3
             'DuesUntil'   => $standing['DuesUntil'],
             'DuesForLife' => $standing['DuesForLife'],
             'Ledgers'     => $ledgers,
+            'MaxMonths'   => self::MAX_MONTHS,
         )));
     }
 
@@ -112,6 +115,8 @@ class DuesPayment extends Ork3
             'Period'      => $cfg['Period'],
             'DuesAmount'  => $cfg['Amount'],
             'SharePercent' => $rate,
+            'MaxRows'     => self::MAX_ROWS,
+            'MaxMonths'   => self::MAX_MONTHS,
         )));
     }
 
@@ -492,8 +497,12 @@ class DuesPayment extends Ork3
                 $items[] = $item;
             }
         }
-        return $this->ifRead(Success(array('InUse' => true, 'Items' => $items, 'Count' => count($items),
-            'Truncated' => count($unbooked) >= self::MAX_LISTED)));
+        $detail = array('InUse' => true, 'Items' => $items, 'Count' => count($items),
+            'Truncated' => count($unbooked) >= self::MAX_LISTED);
+        if ($ledger_type === 'park') {
+            $detail['SharePercent'] = $this->parkRate($ledger_id);
+        }
+        return $this->ifRead(Success($detail));
     }
 
     /**
@@ -671,6 +680,15 @@ class DuesPayment extends Ork3
         while ($rs && $rs->Next()) {
             $rows[] = $rs->CurrentFieldSet();
         }
+        $dates = array();
+        $ids = array_filter(array_map('intval', array_column($rows, 'match_entry_id')));
+        if ($ids) {
+            $rs = $this->read("SELECT id, entry_date FROM " . DB_PREFIX . "treasury_entry WHERE id IN ("
+                . implode(',', $ids) . ")");
+            while ($rs && $rs->Next()) {
+                $dates[(int)$rs->id] = (string)$rs->entry_date;
+            }
+        }
 
         $items = array();
         $offered = array();
@@ -698,6 +716,7 @@ class DuesPayment extends Ork3
                 'Persona' => (string)$r['persona'], 'DuesFrom' => (string)$r['dues_from'],
                 'DuesUntil' => (string)$r['dues_until'], 'Lifetime' => $life,
                 'RecordedOn' => (string)$r['created_on'], 'SuggestedAmount' => $suggested,
+                'MatchEntryDate' => $match ? ($dates[$match] ?? '') : '',
             ));
         }
         return $items;
@@ -735,7 +754,7 @@ class DuesPayment extends Ork3
     private function entriesWithoutDues($opening, $where): array
     {
         $rs = $this->read("SELECT e.id AS entry_id, e.amount, e.entry_date, e.counterparty_player_id AS mundane_id,
-			m.persona
+			e.payment_method, m.persona
 			FROM " . DB_PREFIX . "treasury_entry e
 			LEFT JOIN " . DB_PREFIX . "mundane m ON m.mundane_id = e.counterparty_player_id
 			LEFT JOIN " . DB_PREFIX . "dues_payment p ON p.entry_id = e.id
@@ -747,7 +766,7 @@ class DuesPayment extends Ork3
             $items[] = $this->attentionItem('entry_no_dues', array(
                 'EntryId' => (int)$rs->entry_id, 'MundaneId' => (int)$rs->mundane_id,
                 'Persona' => (string)$rs->persona, 'Amount' => (float)$rs->amount,
-                'EntryDate' => (string)$rs->entry_date,
+                'EntryDate' => (string)$rs->entry_date, 'Method' => (string)$rs->payment_method,
             ));
         }
         return $items;
@@ -759,7 +778,7 @@ class DuesPayment extends Ork3
         return array_merge(array(
             'Kind' => $kind, 'DuesId' => 0, 'EntryId' => 0, 'MatchEntryId' => 0, 'MundaneId' => 0, 'Persona' => '',
             'DuesFrom' => '', 'DuesUntil' => '', 'Lifetime' => false, 'RecordedOn' => '', 'Amount' => null,
-            'EntryDate' => '', 'SuggestedAmount' => null, 'RefundVoided' => false,
+            'EntryDate' => '', 'SuggestedAmount' => null, 'RefundVoided' => false, 'MatchEntryDate' => '', 'Method' => '',
         ), $values);
     }
 

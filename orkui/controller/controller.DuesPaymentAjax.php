@@ -6,8 +6,6 @@
  */
 class Controller_DuesPaymentAjax extends Controller
 {
-    private const MAX_ROWS = 50;
-
     /** Post field => library key, for one dues row. */
     private const ROW_FIELDS = [
         'mundane_id' => 'MundaneId', 'dues_from' => 'DuesFrom', 'months' => 'Months',
@@ -199,13 +197,13 @@ class Controller_DuesPaymentAjax extends Controller
         return $row;
     }
 
-    /** The dialog's `rows` field: a JSON list of at most 50 rows. */
+    /** The dialog's `rows` field: a JSON list of rows. */
     private function rows(): array
     {
         $rows = json_decode($this->field($_POST, 'rows'), true);
-        if (!is_array($rows) || !array_is_list($rows) || count($rows) > self::MAX_ROWS
+        if (!is_array($rows) || !array_is_list($rows)
             || count(array_filter($rows, 'is_array')) !== count($rows)) {
-            $this->refuse(4, 'Record dues for 1 to ' . self::MAX_ROWS . ' players at a time.');
+            $this->refuse(4, 'The rows could not be read. Reload the page and try again.');
         }
         return array_map([$this, 'row'], $rows);
     }

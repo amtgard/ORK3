@@ -271,8 +271,8 @@ class Treasury extends Ork3
     /** What points at this entry (dues record, refund, kingdom receipt), every value an int; null when
      *  the lookup failed. The live_* ids are 0 when that entry is missing or voided. Call inside the
      *  transaction with this entry locked: the entry at the other end is locked too, so that two officers
-     *  can't each change one end while still seeing the other as it was. */
-    private function links($id): ?array
+     *  can't each change one end while still seeing the other as it was. A plain read passes $lock = false. */
+    private function links($id, $lock = true): ?array
     {
         $id = (int)$id;
         $rs = $this->read("SELECT COALESCE(p.id, 0) AS link_id, COALESCE(p.dues_id, 0) AS dues_id,
@@ -298,7 +298,7 @@ class Treasury extends Ork3
             if ($other_id <= 0) {
                 continue;
             }
-            $other = $this->readRowFrom('treasury_entry', $other_id, true);
+            $other = $this->readRowFrom('treasury_entry', $other_id, $lock);
             if (!$other) {
                 return null;
             }
@@ -310,21 +310,38 @@ class Treasury extends Ork3
         return $links;
     }
 
+    /** The fields of an entry that its links fix, and why. */
+    private function linkLocks(array $links): array
+    {
+        if ($links['dues_id'] > 0) {
+            return array('Fields' => array('direction', 'category', 'counterparty_player_id'),
+                'Reason' => "This entry is linked to a dues record, so its type, category and player can't change.");
+        }
+        if ($links['is_receipt']) {
+            return array('Fields' => array('direction', 'category'),
+                'Reason' => "This entry is linked to a park's payment, so its type and category can't change.");
+        }
+        if ($links['live_receipt_id'] > 0) {
+            return array('Fields' => array('direction', 'category', 'entry_date', 'amount'),
+                'Reason' => 'The kingdom confirmed this payment, so only its description, method and reference can change.');
+        }
+        return array('Fields' => array(), 'Reason' => '');
+    }
+
     /** Why an edit of a linked entry is refused, or null when the change is allowed. */
     private function lockedChange(array $links, array $before, array $fields): ?string
     {
-        $typeChanged = $before['direction'] !== $fields['direction'] || $before['category'] !== $fields['category'];
-        if ($links['dues_id'] > 0
-            && ($typeChanged || (int)$before['counterparty_player_id'] !== $fields['counterparty_player_id'])) {
-            return "This entry is linked to a dues record, so its type, category and player can't change.";
-        }
-        if ($links['is_receipt']) {
-            return $typeChanged ? "This entry is linked to a park's payment, so its type and category can't change." : null;
-        }
-        if ($links['live_receipt_id'] > 0
-            && ($typeChanged || substr((string)$before['entry_date'], 0, 10) !== $fields['entry_date']
-                || abs((float)$before['amount'] - $fields['amount']) > 0.001)) {
-            return 'The kingdom confirmed this payment, so only its description, method and reference can change.';
+        $locks = $this->linkLocks($links);
+        foreach ($locks['Fields'] as $field) {
+            $changed = match ($field) {
+                'counterparty_player_id' => (int)$before[$field] !== $fields[$field],
+                'entry_date' => substr((string)$before[$field], 0, 10) !== $fields[$field],
+                'amount' => abs((float)$before[$field] - $fields[$field]) > 0.001,
+                default => $before[$field] !== $fields[$field],
+            };
+            if ($changed) {
+                return $locks['Reason'];
+            }
         }
         return null;
     }
@@ -710,7 +727,12 @@ class Treasury extends Ork3
         if (!$row || $row['deleted_at'] !== null) {
             return InvalidParameter('Entry not found.');
         }
-        return Success($this->entryToArray($row) + array('version' => $this->rowVersion($row, self::ENTRY_EDITABLE)));
+        $links = $this->links($row['id'], false);
+        if ($links === null) {
+            return ProcessingError('This entry could not be opened. Please try again.');
+        }
+        return Success($this->entryToArray($row) + array('version' => $this->rowVersion($row, self::ENTRY_EDITABLE),
+            'locked' => $this->linkLocks($links)));
     }
 
     /** In/out totals by category over [$from, $to] (clean dates or null), anchored to the opening

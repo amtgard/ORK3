@@ -109,6 +109,7 @@ final class DuesPaymentAttentionTest extends TestCase
             'Kind' => 'dues_unbooked', 'DuesId' => $dues, 'EntryId' => 0, 'MatchEntryId' => 0, 'MundaneId' => 501,
             'Persona' => 'Aldric', 'DuesFrom' => '2026-03-01', 'DuesUntil' => '2026-09-01', 'Lifetime' => false,
             'RecordedOn' => date('Y-m-d'), 'Amount' => null, 'EntryDate' => '', 'SuggestedAmount' => 6.0, 'RefundVoided' => false,
+            'MatchEntryDate' => '', 'Method' => '',
         ]], $detail['Items']);
 
         $booked = $this->ok($this->book($dues));
@@ -147,6 +148,7 @@ final class DuesPaymentAttentionTest extends TestCase
             [['dues_unbooked', $newer, 0, $entry], ['dues_unbooked', $older, 0, 0]],
             $this->kinds()
         );
+        $this->assertSame([date('Y-m-d'), ''], array_column($this->attention()['Items'], 'MatchEntryDate'));
 
         // Amount, date and method are the entry's own.
         $this->assertSame(
@@ -326,6 +328,8 @@ final class DuesPaymentAttentionTest extends TestCase
                 $item['EntryDate'], $item['DuesFrom'], $item['DuesUntil'], $item['Lifetime'], $item['RecordedOn'],
                 $item['SuggestedAmount']]
         );
+        $this->assertSame('check', $item['Method']);
+        $this->assertSame(0.0, $this->attention()['SharePercent']);
         $this->assertSame([['entry_no_dues', 0, $typed, 0], ['entry_no_dues', 0, $entry, 0]], $this->kinds());
 
         $this->paid(['LinkEntryId' => $entry]);

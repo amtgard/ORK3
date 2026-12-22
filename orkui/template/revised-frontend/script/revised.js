@@ -2336,7 +2336,7 @@ if (PnConfig.recError) {
 
             var share = 0, amount = parseFloat(gid('pn-dues-amount').value) || 0;
             if (to.Type === 'park' && ctx.SharePercent > 0) {
-                // Whole numbers, so the cent rounds the way the server's does.
+                // Whole numbers, so the cent rounds the way DuesPayment::shareOf does on the server.
                 share = Math.round(Math.round(amount * 100) * Math.round(ctx.SharePercent * 100) / 10000) / 100;
             }
             gid('pn-dues-share').hidden = !(share > 0);
@@ -2389,11 +2389,9 @@ if (PnConfig.recError) {
                         return;
                     }
                     ctx = j.detail;
-                    // A park that doesn't use Treasury keeps the plain form. Without this, a kingdom officer's
-                    // save would put the park's money in the kingdom treasury, the only one left to offer.
-                    if (!(ctx.Ledgers || []).some(function(l) { return l.Type === 'park'; })) ctx.Ledgers = [];
                     state.hidden = true;
                     gid('pn-dues-months-label').textContent = ctx.PeriodType === 'week' ? 'Weeks' : 'Months';
+                    gid('pn-dues-months').max = ctx.MaxMonths;
                     if (!monthsTouched) gid('pn-dues-months').value = ctx.Period;
                     var select = gid('pn-dues-ledger');
                     select.textContent = '';

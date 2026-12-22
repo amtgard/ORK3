@@ -88,7 +88,7 @@
     /* =====================================================
        Needs attention
        ===================================================== */
-    var items = [], entries = {}, selected = {}, attSeq = 0, attFailed = false;
+    var items = [], selected = {}, attSeq = 0, attFailed = false, sharePercent = 0;
 
     function duesText(r) {
         if (r.Kind === 'entry_no_dues') { return 'None'; }
@@ -145,6 +145,7 @@
         $id('tr-d-none').hidden = d.InUse !== false;
         $id('tr-d-main').hidden = d.InUse === false;
         items = d.Items || [];
+        sharePercent = Number(d.SharePercent) || 0;
         items.forEach(function (r, i) { r._key = i; });
         var keep = {};
         unbooked().forEach(function (r) { if (selected[r.DuesId]) { keep[r.DuesId] = true; } });
@@ -162,7 +163,6 @@
             if (seq !== attSeq) { return; }
             attFailed = false;
             renderAttention(d);
-            loadEntries(d.Items || [], seq);
         }).catch(function (e) {
             if (seq !== attSeq) { return; }
             attFailed = true;
@@ -179,23 +179,12 @@
         loadAttention();
     }
 
-    /* The items name their entry by id only; the ledger has its date and method. */
-    function loadEntries(list, seq) {
-        entries = {};
-        if (!list.some(function (r) { return r.MatchEntryId || r.Kind === 'entry_no_dues'; })) { return; }
-        page.getJson('ledger', { category: 'dues', page: 1, per: 100000 }, 'The ledger could not be loaded.').then(function (d) {
-            if (seq !== attSeq) { return; }
-            (d.Rows || []).forEach(function (r) { entries[r.Id] = r; });
-        }).catch(function () {});   // the menu then names the entry without its date
-    }
-
     function rowActions(trigger) {
         var r = items[trigger.getAttribute('data-key')];
         if (!r) { return []; }
         if (r.Kind === 'dues_unbooked') {
-            var match = r.MatchEntryId ? entries[r.MatchEntryId] : null;
             var list = [
-                !r.MatchEntryId ? null : { label: match ? 'Link entry of ' + fmtDate(match.Date) : 'Link the matching entry', icon: 'fa-link',
+                !r.MatchEntryId ? null : { label: r.MatchEntryDate ? 'Link entry of ' + fmtDate(r.MatchEntryDate) : 'Link the matching entry', icon: 'fa-link',
                     onClick: function () { linkEntry(r); } },
                 { label: 'Add entry', icon: 'fa-plus', onClick: function (t) { openBook(r, t); } },
                 { divider: true }
@@ -285,10 +274,9 @@
             });
     }
     function recordFor(r, opener) {
-        var entry = entries[r.EntryId] || {};
         document.dispatchEvent(new CustomEvent('tr:record-dues', { detail: { opener: opener, rows: [{
             MundaneId: r.MundaneId, Persona: nameOf(r), LinkEntryId: r.EntryId, Amount: r.Amount,
-            PaidOn: day(r.EntryDate), Method: entry.PaymentMethod || ''
+            PaidOn: day(r.EntryDate), Method: r.Method || ''
         }] } }));
     }
 
@@ -451,8 +439,7 @@
             },
             ask: askBook,
             note: function (v) {
-                var percent = owed ? Number(owed.SharePercent) || 0 : 0;
-                var share = Math.round(Math.round((parseFloat(v.amount) || 0) * 100) * Math.round(percent * 100) / 10000) / 100;
+                var share = page.kingdomShare(parseFloat(v.amount) || 0, sharePercent);
                 return share > 0 ? money(share) + ' of this is owed to the kingdom.' : '';
             },
             success: function () { return done('Recorded the money for ' + nameOf(r) + '\u2019s dues.'); }

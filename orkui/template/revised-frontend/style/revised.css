@@ -6065,7 +6065,7 @@ html:not([data-theme="dark"]) #kn-addpark-overlay .kn-acct-field select:focus { 
 .kn-admin-awards-table tr.kn-admin-award-group:first-child td { padding-top:4px; }
 .kn-admin-config-row { display:flex; align-items:center; gap:12px; padding:8px 0; border-bottom:1px solid #f0f4f8; }
 .kn-admin-config-row:last-child { border-bottom:none; }
-.kn-share-note { margin:0 0 10px; font-size:12px; text-align:left; color:var(--ork-text-muted); }
+.kn-share-note { margin:0 0 10px; font-size:12px; text-align:left; color:var(--ork-text-secondary); }
 .kn-admin-field .kn-share-note { margin:0; }
 .kn-share-toggle { display:flex; align-items:center; gap:8px; margin:0 0 12px; font-size:13px; font-weight:600; color:var(--ork-text); cursor:pointer; }
 .kn-share-toggle input { margin:0; width:18px; height:18px; }

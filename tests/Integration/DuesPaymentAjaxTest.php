@@ -89,10 +89,9 @@ final class DuesPaymentAjaxTest extends TestCase
         ]]]], $calls);
     }
 
-    public function testRowsMustBeAShortListOfRows(): void
+    public function testRowsMustBeAListOfRows(): void
     {
-        $many = json_encode(array_fill(0, 51, ['mundane_id' => 1]));
-        foreach (['', 'nonsense', '5', '{"a":{}}', '[1,2]', $many, ['x']] as $rows) {
+        foreach (['', 'nonsense', '5', '{"a":{}}', '[1,2]', ['x']] as $rows) {
             [$out, $calls] = $this->request('handle', 'park/77/record', ['post' => ['rows' => $rows]]);
             $this->assertSame(4, $out['status'], json_encode($rows));
             $this->assertSame([], $calls);

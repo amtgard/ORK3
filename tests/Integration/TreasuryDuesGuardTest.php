@@ -196,6 +196,24 @@ final class TreasuryDuesGuardTest extends TestCase
         $this->ok($this->restore('park', $refund));
     }
 
+    public function testAnEntrySaysWhichFieldsItsLinksFix(): void
+    {
+        [$original, $refund] = $this->refunded();
+        [$payment, $receipt] = $this->confirmed();
+        $dues = ['Fields' => ['direction', 'category', 'counterparty_player_id'], 'Reason' => self::DUES_LOCKED];
+        $this->assertSame($dues, $this->entry('park', $original)['locked']);
+        $this->assertSame($dues, $this->entry('park', $refund)['locked']);
+        $this->assertSame(
+            ['Fields' => ['direction', 'category', 'entry_date', 'amount'], 'Reason' => self::CONFIRMED_LOCKED],
+            $this->entry('park', $payment)['locked']
+        );
+        $this->assertSame(
+            ['Fields' => ['direction', 'category'], 'Reason' => self::RECEIPT_LOCKED],
+            $this->entry('kingdom', $receipt)['locked']
+        );
+        $this->assertSame(['Fields' => [], 'Reason' => ''], $this->entry('park', $this->add('park'))['locked']);
+    }
+
     public function testNothingChangesWhenTheLinksCantBeRead(): void
     {
         $id = $this->add('park');
@@ -203,6 +221,7 @@ final class TreasuryDuesGuardTest extends TestCase
         $this->ok($this->void('park', $gone));
         $seen = $this->entry('park', $id);
         $this->sql('DROP TEMPORARY TABLE ' . DB_PREFIX . 'dues_payment');
+        $this->refused(Ork3::$Lib->treasury->GetEntry('park77', 'park', 77, $id));
         $this->refused($this->save('park', ['expected_version' => $seen['version'], 'amount' => 9] + $seen));
         $this->refused($this->void('park', $id));
         $this->refused($this->restore('park', $gone));

@@ -87,7 +87,7 @@ $js = fn($v) => json_encode($v, JSON_HEX_TAG | JSON_HEX_AMP | JSON_INVALID_UTF8_
 .tr-dues-hint { margin-top: 6px; font-size: 0.82rem; color: var(--ork-text-secondary); }
 .tr-dues-hint .rp-btn { margin-top: 6px; }
 .rp-modal .rp-seg button:disabled, .rp-modal .rp-select:disabled, .rp-modal .rp-input:disabled, .rp-modal .tr-check input:disabled { opacity: .55; cursor: not-allowed; }
-.tr-void-choice { display: flex; align-items: center; gap: 10px; min-height: 44px; cursor: pointer; }
+.tr-void-choice { display: flex; align-items: center; gap: 10px; padding: 4px 0; cursor: pointer; }
 .tr-void-choice input { flex: none; margin: 0; }
 .tr-dt-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding-top: 6px; }
 
@@ -119,6 +119,43 @@ $js = fn($v) => json_encode($v, JSON_HEX_TAG | JSON_HEX_AMP | JSON_INVALID_UTF8_
 /* To/From player checkbox */
 .tr-check { display: inline-flex; align-items: center; gap: 6px; font-size: 0.8rem; font-weight: 600; color: var(--ork-text-secondary); cursor: pointer; margin: 0 0 5px; }
 .tr-check input { margin: 0; cursor: pointer; }
+
+/* "Record dues" dialog (script/treasury-dues-form.js) */
+.tr-rd .rp-modal { max-width: 760px; display: flex; flex-direction: column; max-height: calc(100vh - 80px); max-height: calc(100dvh - 80px); box-sizing: border-box; }
+.tr-rd form { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
+.tr-rd .rp-modal-head, .tr-rd .rp-modal-foot { flex: 0 0 auto; }
+.tr-rd .rp-modal-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.tr-rd fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+.tr-rd-check { min-height: 36px; margin: 0; }
+.tr-rd-rows { list-style: none; margin: 0 0 10px; padding: 0; }
+.tr-rd-row { display: grid; grid-template-columns: minmax(0, 1fr) 160px 110px 44px; gap: 4px 10px; align-items: start; padding: 10px 0; border-top: 1px solid var(--ork-border); }
+.tr-rd-row .rp-field { margin: 0; min-width: 0; }
+.tr-rd-who { min-width: 0; overflow-wrap: anywhere; font-size: 0.9rem; }
+.tr-rd-who strong { display: block; }
+.tr-rd-note { display: block; font-size: 0.78rem; color: var(--rp-wr-muted); }
+.tr-rd-remove { grid-column: 4; grid-row: 1; justify-self: end; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 6px; background: transparent; color: var(--rp-wr-muted); font-size: 1.3rem; cursor: pointer; }
+.tr-rd-remove:hover { background: var(--ork-bg-secondary); color: var(--ork-text); }
+.tr-rd-link-btn { display: inline-block; margin-top: 4px; padding: 4px 0; border: 0; background: none; font: inherit; font-size: 0.8rem; font-weight: 600; color: var(--ork-link); cursor: pointer; text-align: left; }
+.tr-rd-msg { grid-column: 1 / -1; font-size: 0.82rem; }
+.tr-rd-msg:empty { display: none; }
+.tr-rd-msg .tr-rd-err { margin: 4px 0 0; color: var(--rp-danger-text); }
+.tr-rd-msg .tr-d-ask { margin: 6px 0 0; padding: 8px 10px; }
+.tr-rd-err, .tr-rd-total { text-align: left; }
+.tr-rd-row .rp-input[name$="_amount"][readonly] { opacity: .6; cursor: not-allowed; }
+.tr-rd-total { margin: 0 0 8px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.tr-rd-total span { display: block; font-weight: 400; font-size: 0.85rem; color: var(--rp-wr-muted); }
+@media (max-width: 640px) {
+    .tr-rd .rp-modal { max-height: calc(100vh - 24px); max-height: calc(100dvh - 24px); }
+    .tr-rd-row { display: flex; flex-wrap: wrap; position: relative; margin-bottom: 10px; padding: 10px 12px; border: 1px solid var(--ork-border); border-radius: 8px; }
+    .tr-rd-who { flex: 1 1 100%; padding-right: 40px; }
+    .tr-rd-row .rp-field { flex: 1 1 120px; }
+    .tr-rd-remove { position: absolute; top: 4px; right: 4px; }
+    .tr-rd-msg { flex: 1 1 100%; }
+}
+@media (pointer: coarse), (max-width: 640px) {
+    .tr-rd-check, .tr-rd-link-btn { min-height: var(--rp-wr-touch); }
+    .tr-rd .rp-input, .tr-rd .rp-select { font-size: 16px; min-height: var(--rp-wr-touch); }
+}
 
 /* Player-search autocomplete — canonical kn-ac-results dropdown. revised.css (which
    carries the shared kn-ac-* rules) is not loaded on this page, so they are defined
@@ -177,7 +214,7 @@ $js = fn($v) => json_encode($v, JSON_HEX_TAG | JSON_HEX_AMP | JSON_INVALID_UTF8_
 @media (max-width: 640px) {
     .tr-toasts { left: 16px; right: 16px; max-width: none; align-items: stretch; }
     .tr-root { padding: 8px 10px 48px; }
-    .tr-root #tr-panel-ledger .rp-table-area { padding: 0; border: 0; background: transparent; box-shadow: none; }
+    .tr-root :is(#tr-panel-ledger, #tr-panel-dues) .rp-table-area { padding: 0; border: 0; background: transparent; box-shadow: none; }
     .rp-modal .rp-field-row { flex-wrap: wrap; gap: 0 12px; }
     .rp-modal .rp-field-row > .rp-field { flex: 1 1 200px; }
     .rp-modal .rp-modal-foot { flex-wrap: wrap; }
@@ -199,7 +236,7 @@ $js = fn($v) => json_encode($v, JSON_HEX_TAG | JSON_HEX_AMP | JSON_INVALID_UTF8_
     #tr-chart-balance { max-width: calc(50% - var(--rp-hinge-gap) / 2); }
 }
 @media (pointer: coarse), (max-width: 640px) {
-    .tr-toggle, .tr-check, .tr-toast button,
+    .tr-toggle, .tr-check, .tr-void-choice, .tr-toast button,
     .rp-modal .rp-seg button, .rp-modal :is(.rp-input, .rp-select),
     .tr-root .rp-filter-panel .rp-form-input,
     .rp-modal-overlay .kn-ac-item { min-height: var(--rp-wr-touch); box-sizing: border-box; }
@@ -1346,21 +1383,17 @@ window.TrConfig = {
     methodSeg.addEventListener('click', function (e) { var b = e.target.closest('button[data-method]'); if (b) { setMethod(b.getAttribute('data-method')); } });
 
     var linkedNote = $id('tr-e-linked'), duesHint = $id('tr-e-dues-hint'), entryOpener = null;
-    /* A dues entry or its refund keeps its type, category and player, a payment the kingdom confirmed keeps
-       its type, category, date and amount, and the kingdom's receipt keeps its type and category. The values
-       are still sent. */
-    function lockLinked(row) {
-        var why = row && row.DuesId ? 'This entry is linked to a dues record, so its type, category and player can\u2019t change.'
-            : (row && row.RefundOf ? 'This entry is a dues refund, so its type, category and player can\u2019t change.'
-                : (row && row.Received ? 'The kingdom confirmed this payment, so its type, category, date and amount can\u2019t change.'
-                    : (row && row.ConfirmsPayment ? 'This entry confirms a park\u2019s payment, so its type and category can\u2019t change.' : '')));
-        var received = !!(row && row.Received), receipt = !!(row && row.ConfirmsPayment);
-        linkedNote.textContent = why;
-        linkedNote.hidden = !why;
-        Array.prototype.forEach.call(dirSeg.querySelectorAll('button'), function (b) { b.disabled = !!why; });
-        catSelect.disabled = !!why;
-        toPlayerCb.disabled = playerText.disabled = !!why && !received && !receipt;
-        amountInput.disabled = (fpEntry && fpEntry.altInput || dateInput).disabled = received;
+    /* Disable what a linked entry can't change (getentry's `locked`). The values are still sent. */
+    function lockLinked(locked) {
+        var fields = (locked && locked.Fields) || [];
+        function fixed(name) { return fields.indexOf(name) !== -1; }
+        linkedNote.textContent = (locked && locked.Reason) || '';
+        linkedNote.hidden = !linkedNote.textContent;
+        Array.prototype.forEach.call(dirSeg.querySelectorAll('button'), function (b) { b.disabled = fixed('direction'); });
+        catSelect.disabled = fixed('category');
+        toPlayerCb.disabled = playerText.disabled = fixed('counterparty_player_id');
+        amountInput.disabled = fixed('amount');
+        (fpEntry && fpEntry.altInput || dateInput).disabled = fixed('entry_date');
     }
     function syncDuesHint() { duesHint.hidden = !!idInput.value || catSelect.value !== 'dues' || !cfg.hasOpening; }
     function recordDues(opener) {
@@ -1393,7 +1426,7 @@ window.TrConfig = {
         setDate(fpEntry, dateInput, e.entry_date);
         entryErrs.clear();
         savedNote.textContent = '';
-        lockLinked(e.id ? ledgerRows[e.id] : null);
+        lockLinked(e.locked);
         syncDuesHint();
     }
     function openEntryModal(isEdit, opener) {
@@ -1907,6 +1940,8 @@ window.TrConfig = {
         showState: showState, datePicker: datePicker, setDate: setDate, formErrors: formErrors,
         bindPlayerSearch: bindPlayerSearch, labelCells: labelCells, DT_BASE: DT_BASE, DT_LANG: DT_LANG,
         openAdd: openAdd, openEdit: openEdit,
+        // Whole numbers, so the cent rounds the way DuesPayment::shareOf does on the server.
+        kingdomShare: function (amount, percent) { return Math.round(Math.round(amount * 100) * Math.round(percent * 100) / 10000) / 100; },
         onRefresh: function (fn) { refreshFns.push(fn); },
         onTab: function (panelId, fn) { (tabFns[panelId] = tabFns[panelId] || []).push(fn); }
     };

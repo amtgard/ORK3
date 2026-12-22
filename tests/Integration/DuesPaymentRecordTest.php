@@ -377,6 +377,7 @@ final class DuesPaymentRecordTest extends TestCase
             $context['KingdomId'], $context['PeriodType'], $context['Period'], $context['DuesAmount'],
             $context['SharePercent'], $context['DuesUntil'], $context['DuesForLife']]);
         $this->assertSame([$park], $context['Ledgers']);
+        $this->assertSame(520, $context['MaxMonths']);
 
         $context = $this->ok(Ork3::$Lib->duespayment->GetPlayerContext('king7', 501));
         $this->assertSame([$park, ['Type' => 'kingdom', 'Id' => 7, 'Name' => 'Kingdom Seven',
@@ -386,11 +387,17 @@ final class DuesPaymentRecordTest extends TestCase
         $this->refused(Ork3::$Lib->duespayment->GetPlayerContext('nobody', 501));
     }
 
+    public function testAParkWithoutAnOpeningBalanceIsOfferedNoTreasury(): void
+    {
+        $this->openLedger('kingdom', 7, '2026-02-01', 0);
+        $this->assertSame([], $this->ok(Ork3::$Lib->duespayment->GetPlayerContext('king7', 504))['Ledgers']);
+    }
+
     public function testTheLedgerContextSaysWhetherItIsInUseAndWhatDuesCost(): void
     {
         $this->assertSame(
             ['InUse' => true, 'OpeningDate' => '2026-01-01', 'KingdomId' => 7, 'PeriodType' => 'month', 'Period' => 6,
-                'DuesAmount' => 6.0, 'SharePercent' => 0.0],
+                'DuesAmount' => 6.0, 'SharePercent' => 0.0, 'MaxRows' => 50, 'MaxMonths' => 520],
             $this->ok(Ork3::$Lib->duespayment->GetLedgerContext('park77', 'park', 77))
         );
         $context = $this->ok(Ork3::$Lib->duespayment->GetLedgerContext('king7', 'kingdom', 7));

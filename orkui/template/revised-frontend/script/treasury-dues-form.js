@@ -12,50 +12,9 @@
     var cfg = page.cfg;
     var money = window.RpFmt.money, fmtDate = window.RpFmt.date, esc = window.RpFmt.escape;
 
-    var MAX_ROWS = 50, MAX_MONTHS = 520;
     var DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
     var AMOUNT_RE = /^(\d+\.?\d{0,2}|\.\d{1,2})$/;
     var NO_PLAYERS = 'No players found here. For someone from another park, use Add entry and type their name.';
-
-    var CSS = [
-        '.tr-rd .rp-modal { max-width: 760px; display: flex; flex-direction: column; max-height: calc(100vh - 80px); max-height: calc(100dvh - 80px); box-sizing: border-box; }',
-        '.tr-rd form { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }',
-        '.tr-rd .rp-modal-head, .tr-rd .rp-modal-foot { flex: 0 0 auto; }',
-        '.tr-rd .rp-modal-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }',
-        '.tr-rd fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }',
-        '.tr-rd-check { min-height: 36px; margin: 0; }',
-        '.tr-rd-rows { list-style: none; margin: 0 0 10px; padding: 0; }',
-        '.tr-rd-row { display: grid; grid-template-columns: minmax(0, 1fr) 160px 110px 44px; gap: 4px 10px; align-items: start; padding: 10px 0; border-top: 1px solid var(--ork-border); }',
-        '.tr-rd-row .rp-field { margin: 0; min-width: 0; }',
-        '.tr-rd-who { min-width: 0; overflow-wrap: anywhere; font-size: 0.9rem; }',
-        '.tr-rd-who strong { display: block; }',
-        '.tr-rd-note { display: block; font-size: 0.78rem; color: var(--rp-wr-muted); }',
-        '.tr-rd-remove { grid-column: 4; grid-row: 1; justify-self: end; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 6px; background: transparent; color: var(--rp-wr-muted); font-size: 1.3rem; cursor: pointer; }',
-        '.tr-rd-remove:hover { background: var(--ork-bg-secondary); color: var(--ork-text); }',
-        '.tr-rd-link-btn { display: inline-block; margin-top: 4px; padding: 4px 0; border: 0; background: none; font: inherit; font-size: 0.8rem; font-weight: 600; color: var(--ork-link); cursor: pointer; text-align: left; }',
-        '.tr-rd-msg { grid-column: 1 / -1; font-size: 0.82rem; }',
-        '.tr-rd-msg:empty { display: none; }',
-        '.tr-rd-msg .tr-rd-err { margin: 4px 0 0; color: var(--rp-danger-text); }',
-        '.tr-rd-ask { margin-top: 6px; padding: 8px 10px; border: 1px solid var(--ork-border-dark); border-radius: 8px; background: var(--ork-bg-secondary); color: var(--ork-text); }',
-        '.tr-rd-ask p, .tr-rd-err, .tr-rd-total { text-align: left; }',
-        '.tr-rd-row .rp-input[name$="_amount"][readonly] { opacity: .6; cursor: not-allowed; }',
-        '.tr-rd-ask p { margin: 0 0 6px; }',
-        '.tr-rd-ask .rp-btn { margin: 0 6px 4px 0; }',
-        '.tr-rd-total { margin: 0 0 8px; font-weight: 700; font-variant-numeric: tabular-nums; }',
-        '.tr-rd-total span { display: block; font-weight: 400; font-size: 0.85rem; color: var(--rp-wr-muted); }',
-        '@media (max-width: 640px) {',
-        '  .tr-rd .rp-modal { max-height: calc(100vh - 24px); max-height: calc(100dvh - 24px); }',
-        '  .tr-rd-row { display: flex; flex-wrap: wrap; position: relative; margin-bottom: 10px; padding: 10px 12px; border: 1px solid var(--ork-border); border-radius: 8px; }',
-        '  .tr-rd-who { flex: 1 1 100%; padding-right: 40px; }',
-        '  .tr-rd-row .rp-field { flex: 1 1 120px; }',
-        '  .tr-rd-remove { position: absolute; top: 4px; right: 4px; }',
-        '  .tr-rd-msg { flex: 1 1 100%; }',
-        '}',
-        '@media (pointer: coarse), (max-width: 640px) {',
-        '  .tr-rd-check, .tr-rd-link-btn { min-height: var(--rp-wr-touch); }',
-        '  .tr-rd .rp-input, .tr-rd .rp-select { font-size: 16px; min-height: var(--rp-wr-touch); }',
-        '}'
-    ].join('\n');
 
     var context = null;       // the ledger's dues settings, loaded on the first open
     var overlay, modal, els, sharedErrs, fpPaid, search;
@@ -76,10 +35,6 @@
     function round2(n) { return Math.round(n * 100) / 100; }
 
     function build() {
-        var style = document.createElement('style');
-        style.textContent = CSS;
-        document.head.appendChild(style);
-
         overlay = document.createElement('div');
         overlay.className = 'rp-modal-overlay tr-rd';
         overlay.id = 'tr-rd-overlay';
@@ -158,7 +113,7 @@
             },
             months: function () {
                 if (els.life.checked) { return ''; }
-                return months() >= 1 && months() <= MAX_MONTHS ? '' : 'Enter a whole number from 1 to ' + MAX_MONTHS + '.';
+                return months() >= 1 && months() <= context.MaxMonths ? '' : 'Enter a whole number from 1 to ' + context.MaxMonths + '.';
             }
         });
         search = page.bindPlayerSearch(els.search, els.results, {
@@ -227,10 +182,10 @@
         if (r.linkEntryId) { return r.linkAmount; }
         return parseFloat(r.amount.value) || 0;
     }
-    // Each payment's share is rounded on its own, in whole numbers so the cent matches the server's.
+    // Each payment's share is rounded on its own.
     function rowShare(r) {
         if (cfg.ownerType !== 'park' || !(context.SharePercent > 0)) { return 0; }
-        return Math.round(Math.round(rowAmount(r) * 100) * Math.round(context.SharePercent * 100) / 10000) / 100;
+        return page.kingdomShare(rowAmount(r), context.SharePercent);
     }
 
     /* Everything that follows from the fields: defaults not yet typed over, what shows, the total. */
@@ -269,9 +224,9 @@
                 (share > 0.004 ? '<span>' + esc(money(share)) + ' of this is owed to the kingdom.</span>' : '')
             : '';
 
-        var full = rows.length >= MAX_ROWS;
+        var full = rows.length >= context.MaxRows;
         els.search.disabled = full;
-        if (full) { els.searchNote.textContent = 'That is ' + MAX_ROWS + ' players, the most one save can hold.'; }
+        if (full) { els.searchNote.textContent = 'That is ' + context.MaxRows + ' players, the most one save can hold.'; }
     }
 
     /* ---- edits ---- */
@@ -322,7 +277,7 @@
 
     function addRow(data) {
         var id = Number(data.MundaneId) || 0;
-        if (!id || rows.length >= MAX_ROWS || hasPlayer(id)) { return null; }
+        if (!id || rows.length >= context.MaxRows || hasPlayer(id)) { return null; }
         var uid = ++nextUid;
         var name = data.Persona || 'Player #' + id;
         var li = document.createElement('li');
@@ -437,7 +392,7 @@
         }
         r.asks.forEach(function (item) {
             var box = document.createElement('div');
-            box.className = 'tr-rd-ask';
+            box.className = 'tr-d-ask';
             var text = document.createElement('p');
             text.textContent = item.Kind === 'entry_exists'
                 ? 'A Dues entry of ' + money(item.Amount) + ' on ' + fmtDate(item.Date) + ' isn\u2019t linked to any dues yet.'

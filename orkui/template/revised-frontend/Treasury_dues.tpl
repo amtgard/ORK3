@@ -7,12 +7,10 @@
 ?>
 <style>
 .tr-d-bar { display: flex; justify-content: flex-end; margin: 0 0 12px; }
-.tr-d-section { margin-bottom: 16px; }
 .tr-d-card { margin-bottom: 16px; padding: 14px 16px; background: var(--ork-card-bg); border: 1px solid var(--ork-border); border-radius: 8px; color: var(--ork-text); }
 .tr-d-owed { margin: 0 0 4px; font-size: 1.3rem; font-weight: 700; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 #tr-panel-dues p, .tr-d-intro, .tr-d-ask p, .rp-modal .tr-d-note { text-align: left; }   /* the site justifies every paragraph */
 .tr-d-note { margin: 0 0 10px; font-size: 0.86rem; color: var(--rp-wr-muted); }
-.tr-d-card .tr-d-note:last-child { margin-bottom: 0; }
 .tr-d-bulk { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin: 0 0 10px; }
 .tr-d-pick { display: inline-flex; align-items: center; justify-content: center; min-width: 32px; min-height: 32px; flex: none; margin: -6px 4px -6px -6px; cursor: pointer; }
 .tr-d-who { display: flex; align-items: center; min-width: 0; }
@@ -25,7 +23,6 @@
 .tr-d-ask .rp-btn { margin: 0 6px 4px 0; }
 .tr-d-intro { margin: 0 0 12px; font-size: 0.88rem; color: var(--ork-text-secondary); overflow-wrap: anywhere; }
 @media (max-width: 640px) {
-    .tr-root #tr-panel-dues .rp-table-area { padding: 0; border: 0; background: transparent; box-shadow: none; }
     .tr-d-card { padding: 12px; }
     .tr-d-bar .rp-btn, .tr-d-card .rp-btn { width: 100%; }
     #tr-panel-dues .rp-record-table.rp-cards-m td.tr-d-act::before { content: none; }
@@ -60,7 +57,7 @@
 
     <?php if (!$isPark): ?>
     <div id="tr-d-kingdom" hidden>
-        <div class="rp-table-area tr-d-section">
+        <div class="rp-table-area tr-sum-section">
             <h2 class="rp-wr-section-title">Waiting for you to confirm</h2>
             <div class="tr-state" id="tr-d-wait-state" role="status" hidden></div>
             <div id="tr-d-wait-wrap" hidden>
@@ -71,7 +68,7 @@
                 </table>
             </div>
         </div>
-        <div class="rp-table-area tr-d-section">
+        <div class="rp-table-area tr-sum-section">
             <h2 class="rp-wr-section-title">Parks</h2>
             <p class="tr-d-note">Covers only parks using Treasury, each counted from its opening balance.</p>
             <div class="tr-state" id="tr-d-parks-state" role="status" hidden></div>
@@ -86,7 +83,7 @@
     </div>
     <?php endif; ?>
 
-    <div class="rp-table-area tr-d-section">
+    <div class="rp-table-area tr-sum-section">
         <h2 class="rp-wr-section-title">Needs attention</h2>
         <p class="tr-d-note" id="tr-d-truncated" hidden></p>
         <div class="tr-d-bulk" id="tr-d-bulk" hidden>
@@ -104,7 +101,7 @@
     </div>
 
     <?php if ($isPark): ?>
-    <div class="rp-table-area tr-d-section" id="tr-d-payments" hidden>
+    <div class="rp-table-area tr-sum-section" id="tr-d-payments" hidden>
         <h2 class="rp-wr-section-title">Payments to the kingdom</h2>
         <p class="tr-d-note" id="tr-d-unused" hidden>The kingdom doesn&rsquo;t use Treasury yet, so payments can&rsquo;t be confirmed.</p>
         <div class="tr-state" id="tr-d-sent-state" role="status" hidden></div>

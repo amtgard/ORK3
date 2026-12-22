@@ -3274,37 +3274,37 @@ html[data-theme="dark"] .pna-notif-clearall { color: #718096; }
 #pn-dues-overlay .pn-acct-field select, #pn-dues-revoke-overlay .pn-acct-field select { appearance: auto; -webkit-appearance: auto; }
 #pn-dues-revoke-overlay fieldset { border: 0; margin: 0 0 12px; padding: 0; min-width: 0; }
 #pn-dues-revoke-overlay legend { padding: 0; margin-bottom: 4px; font-size: 12px; font-weight: 600; color: var(--ork-text-secondary); }
-#pn-dues-revoke-overlay .pn-dues-choice { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: 14px; color: var(--ork-text); cursor: pointer; }
+#pn-dues-revoke-overlay .pn-dues-choice { display: flex; align-items: center; gap: 10px; font-size: 14px; color: var(--ork-text); cursor: pointer; }
 #pn-dues-revoke-overlay .pn-dues-choice input { flex: none; margin: 0; }
 #pn-dues-revoke-overlay p, #pn-dues-overlay .pn-dues-confirm p { text-align: left; }
 #pn-dues-revoke-overlay p { margin: 0 0 12px; font-size: 14px; color: var(--ork-text-secondary); }
 #pn-dues-overlay .pn-form-error, #pn-dues-revoke-overlay .pn-form-error { margin-bottom: 10px; }
 #pn-dues-overlay .pn-dues-start { margin-top: 6px; }
 #pn-dues-overlay .pn-acct-radio-group { flex-wrap: wrap; }
-#pn-dues-overlay .pn-btn, #pn-dues-revoke-overlay .pn-btn,
-#pn-dues-overlay .pn-dues-revoke-btn, #pn-dues-overlay .pn-acct-radio-group label,
-#pn-dues-overlay .pn-acct-field input:not([type="radio"]), #pn-dues-overlay .pn-acct-field select,
-#pn-dues-revoke-overlay .pn-acct-field input, #pn-dues-revoke-overlay .pn-acct-field select { min-height: 44px; box-sizing: border-box; }
-#pn-dues-overlay .pn-modal-close-btn, #pn-dues-revoke-overlay .pn-modal-close-btn { width: 44px; height: 44px; flex: none; }
-#pn-dues-revoke-overlay .pn-dues-danger { background: #c53030; color: #fff; }
 @media (pointer: coarse), (max-width: 640px) {
 	#pn-dues-overlay .pn-acct-field input, #pn-dues-overlay .pn-acct-field select,
 	#pn-dues-revoke-overlay .pn-acct-field input, #pn-dues-revoke-overlay .pn-acct-field select { font-size: 16px; }
+	#pn-dues-overlay .pn-btn, #pn-dues-revoke-overlay .pn-btn,
+	#pn-dues-overlay .pn-dues-revoke-btn, #pn-dues-overlay .pn-acct-radio-group label,
+	#pn-dues-overlay .pn-acct-field input:not([type="radio"]), #pn-dues-overlay .pn-acct-field select,
+	#pn-dues-revoke-overlay .pn-acct-field input, #pn-dues-revoke-overlay .pn-acct-field select { min-height: 44px; box-sizing: border-box; }
+	#pn-dues-overlay .pn-modal-close-btn, #pn-dues-revoke-overlay .pn-modal-close-btn { width: 44px; height: 44px; flex: none; }
+	#pn-dues-revoke-overlay .pn-dues-choice { min-height: 44px; }
 }
+#pn-dues-overlay .pn-modal-box { width: 560px; }
+#pn-dues-revoke-overlay .pn-modal-box { width: 480px; }
 @media (max-width: 420px) {
 	#pn-dues-overlay .pn-modal-box, #pn-dues-revoke-overlay .pn-modal-box { max-width: calc(100vw - 12px); }
 	#pn-dues-overlay .pn-acct-modal-body, #pn-dues-revoke-overlay .pn-acct-modal-body { padding: 14px 10px; }
 	#pn-dues-overlay .pn-modal-footer, #pn-dues-revoke-overlay .pn-modal-footer { flex-wrap: wrap; padding: 12px 10px; }
-	#pn-dues-overlay .pn-dues-modal-current { padding: 8px 6px; }
-	#pn-dues-overlay .pn-dues-modal-table th, #pn-dues-overlay .pn-dues-modal-table td { padding: 3px 2px; font-size: 11px; overflow-wrap: anywhere; }
+	#pn-dues-overlay .pn-dues-modal-current { padding: 8px 6px; overflow-x: auto; }
+	#pn-dues-overlay .pn-dues-modal-table th, #pn-dues-overlay .pn-dues-modal-table td { padding: 3px 2px; font-size: 11px; overflow-wrap: break-word; }
 }
-html[data-theme="dark"] #pn-dues-overlay .pn-dues-confirm { background: var(--ork-alert-warning-bg, #744210); border-color: var(--ork-alert-warning-border, #975a16); color: var(--ork-alert-warning-text, #fbd38d); }
 html[data-theme="dark"] #pn-dues-overlay .pn-dues-until-preview { color: var(--ork-link); }
 html[data-theme="dark"] #pn-dues-overlay .pn-acct-radio-group label { color: var(--ork-text); }
-html[data-theme="dark"] #pn-dues-revoke-overlay .pn-dues-danger { background: #c53030; color: #fff; }
 </style>
 <div class="pn-overlay" id="pn-dues-overlay"<?= $isLegend ? ' inert' : '' ?>>
-	<div class="pn-modal-box" style="width:560px;max-width:calc(100vw - 40px);">
+	<div class="pn-modal-box">
 		<div class="pn-modal-header">
 			<h3 class="pn-modal-title"><i class="fas fa-receipt pn-modal-title-icon"></i>Add Dues Entry</h3>
 			<button class="pn-modal-close-btn" id="pn-dues-close-btn" aria-label="Close">&times;</button>
@@ -3330,7 +3330,7 @@ html[data-theme="dark"] #pn-dues-revoke-overlay .pn-dues-danger { background: #c
 
 			<div class="pn-acct-field" id="pn-dues-months-row">
 				<label for="pn-dues-months" id="pn-dues-months-label"><?= $_duesPeriodType === 'week' ? 'Weeks' : 'Months' ?></label>
-				<input type="number" id="pn-dues-months" value="<?= (int)$_duesPeriod ?>" min="1" max="520" style="width:100px" />
+				<input type="number" id="pn-dues-months" value="<?= (int)$_duesPeriod ?>" min="1" style="width:100px" />
 				<div class="pn-dues-until-preview" id="pn-dues-until-preview"></div>
 			</div>
 
@@ -3392,7 +3392,7 @@ html[data-theme="dark"] #pn-dues-revoke-overlay .pn-dues-danger { background: #c
 
 <!-- Revoke dues that have money on the books -->
 <div class="pn-overlay" id="pn-dues-revoke-overlay" role="dialog" aria-modal="true" aria-labelledby="pn-dues-revoke-title">
-	<div class="pn-modal-box" style="width:480px;max-width:calc(100vw - 40px);">
+	<div class="pn-modal-box">
 		<div class="pn-modal-header">
 			<h3 class="pn-modal-title" id="pn-dues-revoke-title"><i class="fas fa-ban pn-modal-title-icon"></i>Revoke Dues</h3>
 			<button class="pn-modal-close-btn" id="pn-dues-revoke-close" aria-label="Close">&times;</button>
@@ -3423,7 +3423,7 @@ html[data-theme="dark"] #pn-dues-revoke-overlay .pn-dues-danger { background: #c
 		</div>
 		<div class="pn-modal-footer">
 			<button class="pn-btn pn-btn-secondary" id="pn-dues-revoke-cancel">Cancel</button>
-			<button class="pn-btn pn-dues-danger" id="pn-dues-revoke-ok">Revoke</button>
+			<button class="pn-btn btn-danger-confirm" id="pn-dues-revoke-ok">Revoke</button>
 		</div>
 	</div>
 </div>
