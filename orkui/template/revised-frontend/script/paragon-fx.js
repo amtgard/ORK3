@@ -813,10 +813,10 @@
 
 	/* REEVE: a staff comes down in the middle, and as it turns it winds a black and a yellow ribbon around itself, barber-pole fashion. */
 	SCENES.reeve = function (S) {
-		var w = S.w, h = S.h, R = S.rnd, cx = S.text ? w * 0.885 : clamp(w / 2, S.free0 + 50, Math.max(S.free0 + 50, S.free1 - 50)), r = clamp(h * 0.078, 12, 16), P = r * 3.1, top = h * 0.235, bot = h * 0.875, W = Math.max(cx, w - cx) + 80, LAND = 0.85, WIND = 1.45;
-		var END = TAU * (bot - top + P * 1.5) / P, RATE = END / 1.95, phi = 0, landed = 0, tied = 0, tiedAt = 9, GOLD = '255,208,72';
+		var w = S.w, h = S.h, R = S.rnd, cx = S.text ? w * 0.885 : clamp(w / 2, S.free0 + 50, Math.max(S.free0 + 50, S.free1 - 50)), r = clamp(h * 0.078, 12, 16), P = r * 3.1, top = h * 0.235, bot = h * 0.875, W = Math.max(cx, w - cx) + 80, LAND = 0.85, WIND = 1.35; /* WIND: the ribbons touch the staff and catch at once */
+		var END = TAU * (bot - top) / P, RATE = END / 1.65, phi = 0, tip = 0, landed = 0, tied = 0, tiedAt = 9, GOLD = '255,208,72';
 		var RIB = [{ d: -1, a: 0, c: '#131217', c2: '#3b3944', edge: 'rgba(150,146,164,.7)' }, { d: 1, a: Math.PI, c: '#ffc814', c2: '#b97f04', edge: 'rgba(255,244,190,.8)' }];
-		function level(a) { return top - P * 0.75 + P * a / TAU; } /* height of the ribbon laid down when the staff had turned through a */
+		function level(a) { return top + P * 0.25 + P * a / TAU; } /* height of the ribbon laid down when the staff had turned through a */
 		function drop(t) { return -h * 1.15 * (1 - in3(seg(t, 0.2, LAND))) - (t > LAND ? Math.abs(Math.sin((t - LAND) * 15)) * 7 * Math.exp(-(t - LAND) * 7) : 0); }
 		function loose(g, q, t, from, to) { /* the part still in the air, measured outwards from the staff */
 			var y0 = clamp(level(Math.min(phi, END)), top, bot + h * 0.03), n = Math.ceil((to - from) / 9), k, L = [], amp = h * 0.15; if (n < 1) return;
@@ -827,7 +827,7 @@
 		function wound(g, q) {
 			var s1 = Math.min(phi, END), k, j; if (s1 <= 0) return;
 			for (k = Math.floor((phi - s1 + q.a) / TAU) - 1; k <= Math.ceil((phi + q.a) / TAU) + 1; k++) { /* each pass across the front; the angle there is a + phi - s - turn */
-				var lo = Math.max(0, q.a + phi - k * TAU - Math.PI / 2), hi = Math.min(s1, q.a + phi - k * TAU + Math.PI / 2); if (hi <= lo) continue; g.beginPath();
+				var lo = Math.max(-tip, q.a + phi - k * TAU - Math.PI / 2), hi = Math.min(s1, q.a + phi - k * TAU + Math.PI / 2); if (hi <= lo) continue; g.beginPath();
 				for (j = 0; j <= 14; j++) { var u = lerp(lo, hi, j / 14); g.lineTo(cx + r * 1.07 * Math.sin(q.a + phi - k * TAU - u), level(u) - P / 4); } for (j = 14; j >= 0; j--) { u = lerp(lo, hi, j / 14); g.lineTo(cx + r * 1.07 * Math.sin(q.a + phi - k * TAU - u), level(u) + P / 4 + 0.4); } g.closePath(); g.fillStyle = q.c; g.fill();
 				g.strokeStyle = q.d < 0 ? 'rgba(120,116,134,.55)' : 'rgba(255,246,200,.75)'; g.lineWidth = 0.9; g.beginPath(); for (j = 0; j <= 14; j++) { u = lerp(lo, hi, j / 14); g.lineTo(cx + r * 1.07 * Math.sin(q.a + phi - k * TAU - u), level(u) - P / 4 + 0.8); } g.stroke();
 			}
@@ -844,15 +844,16 @@
 			g.fillStyle = lin(g, cx - r, 0, cx + r, 0, BRASS); g.beginPath(); g.moveTo(cx - r, h * 0.945); g.lineTo(cx + r, h * 0.945); g.lineTo(cx + r * 0.7, h * 0.985); g.lineTo(cx - r * 0.7, h * 0.985); g.closePath(); g.fill();
 		}
 		return {
-			dur: 5.7, dim: 0.5, tint: '34,30,40',
+			dur: 5.3, dim: 0.5, tint: '34,30,40',
 			step: function (dt, t) {
-				var k, a, v; if (t > WIND) phi += dt * (phi < END ? RATE : RATE * lerp(1, 0.42, smooth(t, tiedAt, tiedAt + 0.6))) * smooth(t, WIND, WIND + 0.35);
+				var k, a, v; if (t > WIND) tip = Math.min(Math.PI, tip + dt * 26); /* the loose tip whips round behind */
+				if (t > WIND) phi += dt * (phi < END ? RATE : RATE * lerp(1, 0.42, smooth(t, tiedAt, tiedAt + 0.6))) * lerp(0.6, 1, seg(t, WIND, WIND + 0.2));
 				if (!landed && t >= LAND) { landed = 1; S.shake(6); for (k = 0; k < 26; k++) { a = k % 2 ? 1 : -1; S.p.add({ kind: 'puff', x: cx + a * R() * 12, y: h * 0.97, vx: a * (40 + R() * 230), vy: -4 - R() * 20, drag: 2.2, life: 1.1, size: 11 + R() * 15, flat: 0.5, grow: 1.6, c: '206,186,146', alpha: 0.3, hold: 1 }); } }
 				if (!tied && phi >= END) { tied = 1; tiedAt = t; S.shake(2.5); for (k = 0; k < 40; k++) { a = R() * TAU; v = 60 + R() * 300; S.p.add({ kind: 'spark', x: cx, y: k % 2 ? bot + h * 0.03 : top - h * 0.03, vx: Math.cos(a) * v, vy: Math.sin(a) * v, g: 260, drag: 1.6, life: 0.35 + R() * 0.5, size: 1.3, c: GOLD }); } }
-				if (tied && t < 4.9 && R() < 0.3) S.p.add({ kind: 'glow', x: cx + (R() - 0.5) * r * 7, y: h * (0.2 + R() * 0.75), vx: (R() - 0.5) * 14, vy: -12 - R() * 20, life: 1, size: 0.8 + R(), c: GOLD, tw: 11, ph: R() * 6 });
+				if (tied && t < 4.5 && R() < 0.3) S.p.add({ kind: 'glow', x: cx + (R() - 0.5) * r * 7, y: h * (0.2 + R() * 0.75), vx: (R() - 0.5) * 14, vy: -12 - R() * 20, life: 1, size: 0.8 + R(), c: GOLD, tw: 11, ph: R() * 6 });
 			},
 			draw: function (t) {
-				var g = S.b, p = clamp(phi / END, 0, 1), from = W * (1 - out3(seg(t, 0.8, WIND + 0.1))), to = p >= 1 ? 0 : W * (1 - Math.pow(seg(p, 0.5, 1), 1.25)), f; g.save(); g.globalAlpha = env(t, 0, 0.15, 4.95, 5.55);
+				var g = S.b, p = clamp(phi / END, 0, 1), from = W * (1 - seg(t, 0.75, WIND)), to = p >= 1 ? 0 : W * (1 - Math.pow(seg(p, 0.5, 1), 1.25)), f; g.save(); g.globalAlpha = env(t, 0, 0.15, 4.55, 5.15);
 				g.save(); g.globalCompositeOperation = 'lighter'; glow(g, cx, h * 0.5, h * 1.5, '255,196,80', 0.3 * smooth(t, 0.5, 1.2) + 0.2 * Math.exp(-Math.max(0, t - tiedAt) * 2) * tied, h * 0.95); f = seg(t, LAND, LAND + 0.7); if (f > 0 && f < 1) { g.strokeStyle = rgba(GOLD, 0.75 * (1 - f)); g.lineWidth = 4 * (1 - f); g.beginPath(); g.ellipse(cx, h * 0.97, out3(f) * h * 1.3, out3(f) * h * 0.13, 0, 0, TAU); g.stroke(); } g.restore();
 				if (to > from) loose(g, RIB[1], t, from, to); /* yellow goes round the back first */
 				g.save(); g.translate(0, drop(t)); if (t < LAND && t > 0.2) { g.save(); g.globalCompositeOperation = 'lighter'; g.fillStyle = lin(g, 0, -h * 0.4, 0, h, [0, 'rgba(255,220,140,0)', 1, 'rgba(255,220,140,.28)']); g.fillRect(cx - r, -h * 0.4, r * 2, h * 1.35); g.restore(); } pole(g, t); g.restore();
