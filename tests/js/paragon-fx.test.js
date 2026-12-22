@@ -74,11 +74,11 @@ test('every class the profile page can ask for has a scene, and none is left ove
   assert.deepEqual([...block.matchAll(/=> '(\w+)'/g)].map(m => m[1]).sort(), [...FX.scenes].sort());
 });
 
-test('a visit plays at most three scenes, without repeats, and ignores unknown classes', () => {
-  const picked = FX.choose([...FX.scenes, 'nonsense'], 3, Math.random);
-  assert.equal(new Set(picked).size, 3);
-  assert.ok(picked.every(s => FX.scenes.includes(s)));
-  assert.deepEqual(FX.choose(['bard'], 3, Math.random), ['bard']);
+test('a visit plays one scene at random and ignores unknown classes', () => {
+  const held = ['nonsense', 'bard', 'color', 'wizard'];
+  assert.deepEqual([0, 0.5, 0.999].map(r => FX.choose(held, () => r)), ['bard', 'color', 'wizard']);
+  assert.equal(FX.choose(['nonsense'], Math.random), null);
+  assert.equal(FX.choose([], Math.random), null);
 });
 
 test('nothing plays for people who ask for reduced motion', () => {

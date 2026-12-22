@@ -502,8 +502,8 @@
 	$pnHasParagon = count($pnParagons) > 0;
 
 	// Paragon hero animations: script/paragon-fx.js draws one scene per class,
-	// starting 3s after page load. Each player gets only the scenes whose class
-	// they actually paragon.
+	// starting 3s after page load. A visit plays one scene, picked at random from
+	// the classes the player actually paragons.
 	$_pnAnimSupported = [
 		1  => 'antipaladin',// class_id 1  = Anti-Paladin
 		2  => 'archer',     // class_id 2  = Archer
@@ -5111,7 +5111,7 @@ html[data-theme="dark"] #pn-qual-overlay input[type="date"] { accent-color: #63b
 							<input type="radio" name="pn-design-paranim" value="1" <?= $_pnShowParagonAnim ? 'checked' : '' ?> />
 							<div class="pn-icons-option-body">
 								<div class="pn-icons-option-title">Yes &mdash; play the animation</div>
-								<div class="pn-icons-option-desc">Plays once on page load, then disappears. With more than three, each visit plays three at random. (Default.)</div>
+								<div class="pn-icons-option-desc">Plays once on page load, then disappears. With more than one Paragon, each visit plays one at random. (Default.)</div>
 							</div>
 						</label>
 						<label class="pn-icons-option">

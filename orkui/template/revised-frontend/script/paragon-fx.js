@@ -1,6 +1,6 @@
 /*
  * Paragon hero animations: one short scene per Paragon class, played across the
- * player profile header. Everything is drawn procedurally on two canvases, one
+ * player profile header. Someone with several Paragons gets one at random per visit. Everything is drawn procedurally on two canvases, one
  * behind the hero's text and one in front of it, and both are removed when the
  * show ends.
  *
@@ -768,31 +768,27 @@
 		};
 	}
 
-	/** Up to `max` classes per visit, in a random order, so a many-time Paragon does not get a minute-long show. */
-	function choose(slugs, max, rnd) {
-		var a = slugs.filter(function (s) { return SCENES[s]; }), i, j, x;
-		for (i = a.length - 1; i > 0; i--) { j = Math.floor(rnd() * (i + 1)); x = a[i]; a[i] = a[j]; a[j] = x; }
-		return a.slice(0, max);
+	/** One class at random, so a many-time Paragon gets a different scene from visit to visit. */
+	function choose(slugs, rnd) {
+		var a = slugs.filter(function (s) { return SCENES[s]; });
+		return a[Math.floor(rnd() * a.length)] || null;
 	}
 
 	function play(hero, slugs, o) {
 		o = o || {}; if (!hero || (root.matchMedia && root.matchMedia('(prefers-reduced-motion: reduce)').matches)) return;
-		var queue = choose(slugs, o.max || 3, Math.random);
-		function next() {
-			var slug = queue.shift(); if (!slug) return;
+		var slug = choose(slugs, Math.random); if (!slug) return;
+		setTimeout(function () {
 			var m, start = null, last = 0, t = 0, n = 0, slow = 0, w = hero.clientWidth;
-			function end() { m.remove(); if (queue.length) setTimeout(next, 450); }
 			try { m = mount(hero, slug, (Math.random() * 1e9) | 0); } catch (e) { if (root.console) console.warn('paragon-fx', e); return; }
 			requestAnimationFrame(function frame(now) {
 				if (start === null) { start = last = now; }
 				var gap = now - last; last = now; t += Math.min(gap, 50) / 1000; /* a hidden tab pauses the scene instead of skipping it */
 				if (gap > 26 && gap < 400) slow++; if (++n === 24) { if (slow > 11 && m.dpr() > 1) m.size(1); n = slow = 0; }
-				if (t >= m.dur || Math.abs(hero.clientWidth - w) > 2) return end();
-				try { m.seek(t); } catch (e) { queue.length = 0; if (root.console) console.warn('paragon-fx', e); return end(); }
+				if (t >= m.dur || Math.abs(hero.clientWidth - w) > 2) return m.remove();
+				try { m.seek(t); } catch (e) { if (root.console) console.warn('paragon-fx', e); return m.remove(); }
 				requestAnimationFrame(frame);
 			});
-		}
-		setTimeout(next, o.delay || 0);
+		}, o.delay || 0);
 	}
 
 	root.ParagonFX = { play: play, mount: mount, choose: choose, scenes: Object.keys(SCENES) };
