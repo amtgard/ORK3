@@ -205,6 +205,10 @@
 			<button class="kn-btn kn-btn-outline" onclick="knOpenAdminModal()">
 				<i class="fas fa-cog"></i> Admin
 			</button>
+			<?php elseif (!empty($CanEditKingdom)): ?>
+			<button class="kn-btn kn-btn-outline" onclick="knOpenAdminModal()">
+				<i class="fas fa-percent"></i> Dues Share
+			</button>
 			<?php endif; ?>
 		</div>
 
@@ -1988,6 +1992,7 @@ var KnBannerConfig = {
 </div>
 
 <!-- Kingdom Admin Overlay -->
+<?php if ($CanManageKingdom ?? false): ?>
 <div id="kn-admin-overlay">
 	<div class="kn-modal-box" style="width:700px;max-width:calc(100vw - 40px);">
 
@@ -2102,27 +2107,7 @@ var KnBannerConfig = {
 					<i class="fas fa-chevron-down kn-admin-chevron" id="kn-admin-chev-share"></i>
 				</button>
 				<div class="kn-admin-panel-body" id="kn-admin-body-share" style="display:none">
-					<div id="kn-admin-share-feedback" class="kn-admin-feedback" role="status" style="display:none"></div>
-					<p class="kn-share-note">The part of each dues payment into a park treasury that is owed to the <?= $IsPrinz ? 'principality' : 'kingdom' ?>. A change applies to payments recorded from now on.</p>
-					<div id="kn-share-state" class="kn-share-note" role="status">Loading&hellip;</div>
-					<div id="kn-share-form" hidden>
-						<label class="kn-share-toggle"><input type="checkbox" id="kn-share-enabled"> Take a share of park dues</label>
-						<div class="kn-admin-field">
-							<label for="kn-share-percent">Default percentage</label>
-							<input type="text" inputmode="decimal" id="kn-share-percent" maxlength="6" autocomplete="off" placeholder="0">
-							<div class="kn-share-note" id="kn-share-suggested" hidden></div>
-						</div>
-						<div class="kn-share-calc">
-							<span>$</span><input type="text" inputmode="decimal" id="kn-share-part" class="kn-admin-config-input" aria-label="Kingdom&#39;s dollars" placeholder="3">
-							<span>of $</span><input type="text" inputmode="decimal" id="kn-share-whole" class="kn-admin-config-input" aria-label="Dues paid" placeholder="12">
-							<span id="kn-share-result" role="status"></span>
-							<button type="button" class="kn-btn-ghost" id="kn-share-use" hidden></button>
-						</div>
-						<div id="kn-share-levels"></div>
-						<button type="button" class="kn-admin-save-btn" id="kn-admin-share-save">
-							<i class="fas fa-save"></i> Save Dues Share
-						</button>
-					</div>
+					<?php include __DIR__ . '/Kingdomnew_duesshare.tpl'; ?>
 				</div>
 			</div>
 
@@ -2374,7 +2359,28 @@ var KnBannerConfig = {
 
 	</div>
 </div>
+<?php endif; ?>
 
+<?php endif; ?>
+
+<?php if (!empty($CanEditKingdom) && empty($CanManageKingdom)): ?>
+<!-- Officers with EDIT but not CREATE get the Dues Share settings and nothing else from the admin overlay. -->
+<div id="kn-admin-overlay">
+	<div class="kn-modal-box" style="width:700px;max-width:calc(100vw - 40px);">
+		<div class="kn-modal-header">
+			<h3 class="kn-modal-title"><i class="fas fa-percent" style="margin-right:8px;color:#2b6cb0"></i>Dues Share</h3>
+			<button class="kn-modal-close-btn" id="kn-admin-close-btn" aria-label="Close">&times;</button>
+		</div>
+		<div class="kn-modal-body" id="kn-admin-body">
+			<div id="kn-admin-body-share">
+				<?php include __DIR__ . '/Kingdomnew_duesshare.tpl'; ?>
+			</div>
+		</div>
+		<div class="kn-modal-footer" style="justify-content:flex-end">
+			<button class="kn-btn-ghost" id="kn-admin-done-btn">Done</button>
+		</div>
+	</div>
+</div>
 <?php endif; ?>
 
 <!-- Event Preview Overlay (calendar quick-look) -->

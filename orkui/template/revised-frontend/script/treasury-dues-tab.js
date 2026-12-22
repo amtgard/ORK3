@@ -492,11 +492,10 @@
         return Number(n) < -0.004 ? 'Ahead by ' + money(-n) : money(n);
     }
 
-    /* With Dues Share off the panels stay only while something is owed, sent or waiting. */
+    /* With Dues Share off the panels stay until nothing is owed (or ahead) and no payment is waiting. */
     function hasShare(d, balances) {
-        return d.ShareEnabled !== false || (d.Payments || []).length > 0 || balances.some(function (b) {
-            return Math.abs(Number(b.Owed) || 0) >= 0.005 || Math.abs(Number(b.Sent) || 0) >= 0.005;
-        });
+        return d.ShareEnabled !== false || (d.Payments || []).some(function (p) { return p.State === 'waiting'; }) ||
+            balances.some(function (b) { return Math.abs(Number(b.Owed) || 0) >= 0.005; });
     }
 
     function renderPark(d) {

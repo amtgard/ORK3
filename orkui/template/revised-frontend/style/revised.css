@@ -6072,8 +6072,8 @@ html:not([data-theme="dark"]) #kn-addpark-overlay .kn-acct-field select:focus { 
 .kn-share-calc { display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin:0 0 12px; font-size:13px; color:var(--ork-text); }
 .kn-share-calc input.kn-admin-config-input { width:70px; }
 #kn-share-levels { margin-bottom:8px; font-size:13px; color:var(--ork-text); }
-#kn-share-levels .kn-admin-config-label { width:140px; overflow-wrap:anywhere; }
-#kn-share-levels .kn-share-level { width:110px; }
+#kn-share-levels .kn-admin-config-label { flex:0 1 140px; min-width:0; overflow-wrap:anywhere; }
+#kn-share-levels .kn-share-level { flex:none; width:110px; }
 #kn-share-form [hidden], #kn-share-form[hidden] { display:none; }
 .kn-admin-config-label { width:200px; flex-shrink:0; font-size:12px; font-weight:600; color:var(--ork-text-secondary); }
 .kn-cfg-hint { display:inline-block;width:15px;height:15px;line-height:15px;text-align:center;border-radius:50%;background:#718096;color:#fff;font-size:10px;font-weight:700;cursor:help;margin-left:4px;vertical-align:middle;position:relative; }

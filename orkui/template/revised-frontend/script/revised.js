@@ -6325,8 +6325,9 @@ $(document).ready(function() {
 })();
 
 // ---- Kingdom Admin Overlay ----
+// Officers who can edit but not manage the kingdom get this overlay with only the Dues Share settings in it.
 (function() {
-    if (typeof KnConfig === 'undefined' || !KnConfig.canManage) return;
+    if (typeof KnConfig === 'undefined' || !(KnConfig.canManage || KnConfig.canEdit)) return;
 
     var BASE_URL = KnConfig.uir + 'KingdomAjax/kingdom/' + KnConfig.kingdomId + '/';
 
@@ -6399,16 +6400,18 @@ $(document).ready(function() {
             var btn = gid(btnId);
             if (btn) btn.classList.remove('kn-save-dirty');
         });
-        // Restore details fields to their last-saved server values
-        gid('kn-admin-body-details').querySelectorAll('[data-original]').forEach(function(el) {
-            if (el.tagName === 'TEXTAREA') el.value = el.dataset.original;
-            else el.value = el.dataset.original;
-        });
-        buildConfig();
         loadShare();
-        buildTitles();
-        buildAwards();
-        buildParks();
+        if (KnConfig.canManage) {
+            // Restore details fields to their last-saved server values
+            gid('kn-admin-body-details').querySelectorAll('[data-original]').forEach(function(el) {
+                if (el.tagName === 'TEXTAREA') el.value = el.dataset.original;
+                else el.value = el.dataset.original;
+            });
+            buildConfig();
+            buildTitles();
+            buildAwards();
+            buildParks();
+        }
         overlay.classList.add('kn-open');
         document.body.style.overflow = 'hidden';
         // Drop any stale "no active links" cache so reopening the Admin modal
@@ -6743,7 +6746,7 @@ $(document).ready(function() {
             .then(function(j) {
                 if (seq !== shareSeq) return;
                 if (!j || j.status !== 0 || !j.detail) {
-                    state.textContent = ((j && j.error) || 'The settings could not be loaded.') + ' ';
+                    state.textContent = ((j && ((typeof j.detail === 'string' && j.detail) || j.error)) || 'The settings could not be loaded.') + ' ';
                     var retry = document.createElement('button');
                     retry.type = 'button';
                     retry.className = 'kn-btn-ghost';
@@ -6849,7 +6852,8 @@ $(document).ready(function() {
                     gid('kn-share-suggested').hidden = true;
                     feedback('kn-admin-share-feedback', 'Dues Share saved!', true);
                 } else {
-                    feedback('kn-admin-share-feedback', (r && r.error) || 'Save failed.', false);
+                    // detail is the sentence itself; error puts the service's generic one in front of it.
+                    feedback('kn-admin-share-feedback', (r && ((typeof r.detail === 'string' && r.detail) || r.error)) || 'Save failed.', false);
                 }
             }, 'json').fail(function() { btn.disabled = false; feedback('kn-admin-share-feedback', 'Request failed.', false); });
         });
@@ -7769,15 +7773,17 @@ $(document).ready(function() {
         // one-shot actions, not pending edits, and would raise false "unsaved" prompts).
         Object.keys(_knPanelNames).forEach(knWirePendingPanel);
 
-        wireDetails();
-        wirePrinz();
-        wireStatus();
-        wireConfig();
         wireShare();
-        wireTitles();
-        wireAwards();
-        wireOps();
-        wireParks();
+        if (KnConfig.canManage) {
+            wireDetails();
+            wirePrinz();
+            wireStatus();
+            wireConfig();
+            wireTitles();
+            wireAwards();
+            wireOps();
+            wireParks();
+        }
 
         var closeBtn = gid('kn-admin-close-btn');
         if (closeBtn) closeBtn.addEventListener('click', knCloseAdminModal);
