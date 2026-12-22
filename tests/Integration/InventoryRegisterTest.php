@@ -12,7 +12,8 @@ use PHPUnit\Framework\TestCase;
  */
 final class InventoryRegisterTest extends TestCase
 {
-    private const TABLES = ['inventory_item', 'inventory_audit', 'treasury_entry', 'treasury_reconciliation', 'treasury_audit'];
+    private const TABLES = ['inventory_item', 'inventory_audit', 'treasury_entry', 'treasury_reconciliation', 'treasury_audit',
+        'dues_payment', 'treasury_transfer'];
     private const ORG = 987654;
     private const OTHER_ORG = 987655;
 
@@ -26,7 +27,7 @@ final class InventoryRegisterTest extends TestCase
             $this->markTestSkipped('Test database is not available.');
         }
         $sql = '';
-        foreach (['2026-06-06-treasury', '2026-06-07-treasury-counterparty-player', '2026-06-07-inventory'] as $m) {
+        foreach (['2026-06-06-treasury', '2026-06-07-treasury-counterparty-player', '2026-06-07-inventory', '2026-12-22-dues-payment'] as $m) {
             $sql .= file_get_contents(ORK3_ROOT . "/db-migrations/$m.sql");
         }
         $sql = preg_replace('/^--.*$/m', '', str_replace('CREATE TABLE', 'CREATE TEMPORARY TABLE', $sql));

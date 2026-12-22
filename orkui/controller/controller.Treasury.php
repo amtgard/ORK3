@@ -32,7 +32,7 @@ class Controller_Treasury extends Controller
 
         $this->data['owner_type'] = $owner_type;
         $this->data['owner_id']   = $owner_id;
-        $this->data['categories'] = Treasury::$CATEGORIES;
+        $this->data['categories'] = Treasury::categoriesFor($owner_type);
         $this->data['methods']    = Treasury::$METHODS;
         $nameRes = $this->Treasury->get_owner_name($tok, $owner_type, $owner_id);
         $this->data['org_name']   = ($nameRes['Status'] ?? 4) === 0 ? $nameRes['Detail']['Name'] : '';

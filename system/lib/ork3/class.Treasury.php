@@ -38,6 +38,7 @@ class Treasury extends Ork3
             'fundraiser'    => 'Fundraiser',
             'donation'      => 'Donation',
             'event_revenue' => 'Event Revenue',
+            'park_dues'     => 'Dues from parks',
             'income_other'  => 'Other Income',
         ),
         'expense' => array(
@@ -46,9 +47,27 @@ class Treasury extends Ork3
             'site_rental'    => 'Site / Rental',
             'awards_regalia' => 'Awards / Regalia',
             'reimbursement'  => 'Reimbursement',
+            'kingdom_dues'   => 'Dues sent to kingdom',
+            'dues_refund'    => 'Dues refund',
             'expense_other'  => 'Other Expense',
         ),
     );
+
+    /** Categories that only make sense in one kind of ledger. */
+    private const OWNER_ONLY = array('park_dues' => 'kingdom', 'kingdom_dues' => 'park');
+
+    /** $CATEGORIES without the ones this kind of ledger can't use. */
+    public static function categoriesFor($owner_type): array
+    {
+        $owner_type = ($owner_type === 'park') ? 'park' : 'kingdom';
+        $out = self::$CATEGORIES;
+        foreach (self::OWNER_ONLY as $category => $only) {
+            if ($only !== $owner_type) {
+                unset($out['income'][$category], $out['expense'][$category]);
+            }
+        }
+        return $out;
+    }
 
     /** Resolve auth; returns mundane_id (>0) or 0 if unauthorized for this org. */
     private function authFor($token, $owner_type, $owner_id)
@@ -249,6 +268,56 @@ class Treasury extends Ork3
         return $row && $row['owner_type'] === $this->normType($owner_type) && (int)$row['owner_id'] === (int)$owner_id ? $row : null;
     }
 
+    /** What points at this entry (dues record, refund, kingdom receipt), every value an int; null when
+     *  the lookup failed. The live_* ids are 0 when that entry is missing or voided. */
+    private function links($id): ?array
+    {
+        global $DB;
+        $id = (int)$id;
+        $DB->Clear();
+        $rs = $DB->DataSet("SELECT COALESCE(p.dues_id, 0) AS dues_id, COALESCE(p.refund_entry_id = x.id, 0) AS is_refund,
+			COALESCE(o.id, 0) AS live_original_id, COALESCE(r.id, 0) AS live_refund_id,
+			COALESCE(t.kingdom_entry_id = x.id, 0) AS is_receipt,
+			COALESCE(pe.id, 0) AS live_payment_id, COALESCE(ke.id, 0) AS live_receipt_id
+			FROM (SELECT $id AS id) x
+			LEFT JOIN " . DB_PREFIX . "dues_payment p ON p.entry_id = x.id OR p.refund_entry_id = x.id
+			LEFT JOIN " . DB_PREFIX . "treasury_entry o ON o.id = p.entry_id AND o.deleted_at IS NULL
+			LEFT JOIN " . DB_PREFIX . "treasury_entry r ON r.id = p.refund_entry_id AND r.deleted_at IS NULL
+			LEFT JOIN " . DB_PREFIX . "treasury_transfer t ON t.park_entry_id = x.id OR t.kingdom_entry_id = x.id
+			LEFT JOIN " . DB_PREFIX . "treasury_entry pe ON pe.id = t.park_entry_id AND pe.deleted_at IS NULL
+			LEFT JOIN " . DB_PREFIX . "treasury_entry ke ON ke.id = t.kingdom_entry_id AND ke.deleted_at IS NULL
+			LIMIT 1");
+        // This query always yields a row, so no row means it failed, not that nothing is linked.
+        if (!$rs || !$rs->Next()) {
+            return null;
+        }
+        $links = array();
+        foreach (array('dues_id', 'is_refund', 'live_original_id', 'live_refund_id', 'is_receipt',
+            'live_payment_id', 'live_receipt_id') as $k) {
+            $links[$k] = (int)$rs->$k;
+        }
+        return $links;
+    }
+
+    /** Why an edit of a linked entry is refused, or null when the change is allowed. */
+    private function lockedChange(array $links, array $before, array $fields): ?string
+    {
+        $typeChanged = $before['direction'] !== $fields['direction'] || $before['category'] !== $fields['category'];
+        if ($links['dues_id'] > 0
+            && ($typeChanged || (int)$before['counterparty_player_id'] !== $fields['counterparty_player_id'])) {
+            return "This entry is linked to a dues record, so its type, category and player can't change.";
+        }
+        if ($links['is_receipt']) {
+            return $typeChanged ? "This entry is linked to a park's payment, so its type and category can't change." : null;
+        }
+        if ($links['live_receipt_id'] > 0
+            && ($typeChanged || substr((string)$before['entry_date'], 0, 10) !== $fields['entry_date']
+                || abs((float)$before['amount'] - $fields['amount']) > 0.001)) {
+            return 'The kingdom confirmed this payment, so only its description, method and reference can change.';
+        }
+        return null;
+    }
+
     /** Create or edit. $data: owner_type, owner_id, [id], entry_date, direction, amount,
      *  category, payment_method, description, counterparty, counterparty_player_id, reference_no;
      *  an edit also needs expected_version: the `version` GetEntry returned when the form was opened. */
@@ -273,6 +342,9 @@ class Treasury extends Ork3
         }
         if (!$this->validCategory($cat)) {
             return InvalidParameter('Unknown category.');
+        }
+        if (isset(self::OWNER_ONLY[$cat]) && self::OWNER_ONLY[$cat] !== $this->normType($data['owner_type'] ?? '')) {
+            return InvalidParameter("That category isn't used in this ledger.");
         }
         if (!isset(self::$METHODS[$method])) {
             return InvalidParameter('Payment method is required.');
@@ -319,6 +391,14 @@ class Treasury extends Ork3
                 }
                 return $this->abortTx('This entry was changed after you opened it, so your changes were not saved. Reload the page and edit it again.');
             }
+            $links = $this->links($before['id']);
+            if ($links === null) {
+                return $this->failTx('The Treasury entry could not be saved.');
+            }
+            $locked = $this->lockedChange($links, $before, $fields);
+            if ($locked !== null) {
+                return $this->abortTx($locked);
+            }
             $row = $this->updateRow('treasury_entry', $before['id'], $fields + array('updated_at' => $now));
         } else {
             $fields += array('owner_type' => $this->normType($data['owner_type']), 'owner_id' => (int)$data['owner_id'],
@@ -349,6 +429,16 @@ class Treasury extends Ork3
         if (!$before || $before['deleted_at'] !== null) {
             return $this->abortTx('Entry not found.');
         }
+        $links = $this->links($id);
+        if ($links === null) {
+            return $this->failTx('The entry could not be voided. Please try again.');
+        }
+        if (!$links['is_receipt'] && $links['live_receipt_id'] > 0) {
+            return $this->abortTx('The kingdom confirmed this payment. It has to void its entry first.');
+        }
+        if (!$links['is_refund'] && $links['live_refund_id'] > 0) {
+            return $this->abortTx('These dues were refunded. Void the refund first.');
+        }
         if (!$this->updateRow('treasury_entry', $id, array('deleted_at' => date('Y-m-d H:i:s')))
             || !$this->writeAudit($id, 'delete', $mundane_id, $this->entryToArray($before), null)
             || !$this->commitTx()) {
@@ -377,6 +467,16 @@ class Treasury extends Ork3
         if ($open && $before['entry_date'] < $open['as_of_date']) {
             return $this->abortTx('This entry is dated before your opening balance (' . date('M j, Y', strtotime($open['as_of_date']))
                 . "), so it can't be counted.");
+        }
+        $links = $this->links($id);
+        if ($links === null) {
+            return $this->failTx('The entry could not be restored. Please try again.');
+        }
+        if ($links['is_refund'] && !$links['live_original_id']) {
+            return $this->abortTx('The dues entry this refunded is voided. Restore that one first.');
+        }
+        if ($links['is_receipt'] && !$links['live_payment_id']) {
+            return $this->abortTx("The park voided this payment, so it can't be restored here.");
         }
         $after = $this->updateRow('treasury_entry', $id, array('deleted_at' => null, 'updated_at' => date('Y-m-d H:i:s')));
         if (!$after || !$this->writeAudit($id, 'edit', $mundane_id, $this->entryToArray($before), $this->entryToArray($after))
@@ -467,15 +567,25 @@ class Treasury extends Ork3
         // Fetch ALL entries (anchored at the opening date) in chronological order so each
         // row's running balance is correct, then apply display filters. Voided rows are
         // read too, but skipped by the balance below.
-        $balWhere = "owner_type='$owner_type' AND owner_id=$owner_id";
+        $balWhere = "e.owner_type='$owner_type' AND e.owner_id=$owner_id";
         if ($openDate) {
-            $balWhere .= " AND entry_date >= '" . addslashes($openDate) . "'";
+            $balWhere .= " AND e.entry_date >= '" . addslashes($openDate) . "'";
         }
+        // Each link table has a unique key on the column joined, so no entry repeats.
         $DB->Clear();
-        $rs = $DB->DataSet("SELECT id, entry_date, direction, amount, category, payment_method,
-			description, counterparty, counterparty_player_id, reference_no, deleted_at
-			FROM " . DB_PREFIX . "treasury_entry WHERE $balWhere
-			ORDER BY entry_date ASC, id ASC");
+        $rs = $DB->DataSet("SELECT e.id, e.entry_date, e.direction, e.amount, e.category, e.payment_method,
+			e.description, e.counterparty, e.counterparty_player_id, e.reference_no, e.deleted_at,
+			COALESCE(p.dues_id, 0) AS dues_id, COALESCE(d.revoked, 0) AS dues_revoked,
+			COALESCE(f.dues_id, 0) AS refund_of, COALESCE(r.id, 0) AS refund_id, COALESCE(ke.id, 0) AS receipt_id
+			FROM " . DB_PREFIX . "treasury_entry e
+			LEFT JOIN " . DB_PREFIX . "dues_payment p ON p.entry_id = e.id
+			LEFT JOIN " . DB_PREFIX . "dues d ON d.dues_id = p.dues_id
+			LEFT JOIN " . DB_PREFIX . "treasury_entry r ON r.id = p.refund_entry_id AND r.deleted_at IS NULL
+			LEFT JOIN " . DB_PREFIX . "dues_payment f ON f.refund_entry_id = e.id
+			LEFT JOIN " . DB_PREFIX . "treasury_transfer t ON t.park_entry_id = e.id
+			LEFT JOIN " . DB_PREFIX . "treasury_entry ke ON ke.id = t.kingdom_entry_id AND ke.deleted_at IS NULL
+			WHERE $balWhere
+			ORDER BY e.entry_date ASC, e.id ASC");
 
         $from = !empty($filters['from']) ? (string)$filters['from'] : null;
         $to   = !empty($filters['to']) ? (string)$filters['to'] : null;
@@ -543,6 +653,11 @@ class Treasury extends Ork3
                 'RunningBalance' => $voided ? null : $bal,
                 'Voided'         => $voided,
                 'VoidedAt'       => $voided ? $rs->deleted_at : null,
+                'DuesId'         => (int)$rs->dues_id,
+                'DuesRevoked'    => (bool)(int)$rs->dues_revoked,
+                'RefundOf'       => (int)$rs->refund_of,
+                'Refunded'       => (int)$rs->refund_id > 0,
+                'Received'       => (int)$rs->receipt_id > 0,
             );
         }
         // Newest first for display, then page.
@@ -701,7 +816,7 @@ class Treasury extends Ork3
         }
         $DB->Clear();
         $rs = $DB->DataSet("SELECT e.id, e.entry_date, e.direction, e.amount, e.category, e.description,
-			e.counterparty, e.reference_no, e.deleted_at, COALESCE(m.persona, '') AS persona
+			e.counterparty, e.counterparty_player_id, e.reference_no, e.deleted_at, COALESCE(m.persona, '') AS persona
 			FROM " . DB_PREFIX . "treasury_entry e
 			LEFT JOIN " . DB_PREFIX . "treasury_audit a ON a.id = (SELECT MAX(a2.id)
 				FROM " . DB_PREFIX . "treasury_audit a2 WHERE a2.entry_id = e.id AND a2.action = 'delete')
@@ -709,6 +824,8 @@ class Treasury extends Ork3
 			WHERE $voidWhere ORDER BY e.entry_date ASC, e.id ASC");
         $voided = array();
         while ($rs && $rs->Next()) {
+            // The statement is shown to the populace: it doesn't say whose dues were voided.
+            $namesPlayer = in_array($rs->category, array('dues', 'dues_refund'), true) && (int)$rs->counterparty_player_id > 0;
             $voided[] = array(
                 'Id'           => (int)$rs->id,
                 'Date'         => $rs->entry_date,
@@ -716,7 +833,7 @@ class Treasury extends Ork3
                 'Amount'       => (float)$rs->amount,
                 'Category'     => $this->categoryLabel($rs->category),
                 'Description'  => (string)$rs->description,
-                'Counterparty' => (string)$rs->counterparty,
+                'Counterparty' => $namesPlayer ? 'A player' : (string)$rs->counterparty,
                 'ReferenceNo'  => (string)$rs->reference_no,
                 'VoidedAt'     => $rs->deleted_at,
                 'VoidedBy'     => (string)$rs->persona,

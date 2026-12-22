@@ -13,7 +13,7 @@ use PHPUnit\Framework\TestCase;
  */
 final class TreasuryLedgerTest extends TestCase
 {
-    private const TABLES = ['treasury_entry', 'treasury_reconciliation', 'treasury_audit'];
+    private const TABLES = ['treasury_entry', 'treasury_reconciliation', 'treasury_audit', 'dues_payment', 'treasury_transfer'];
     private const ORG = 987654;
 
     private Treasury $treasury;
@@ -25,7 +25,8 @@ final class TreasuryLedgerTest extends TestCase
             $this->markTestSkipped('Test database is not available.');
         }
         $sql = file_get_contents(ORK3_ROOT . '/db-migrations/2026-06-06-treasury.sql')
-            . file_get_contents(ORK3_ROOT . '/db-migrations/2026-06-07-treasury-counterparty-player.sql');
+            . file_get_contents(ORK3_ROOT . '/db-migrations/2026-06-07-treasury-counterparty-player.sql')
+            . file_get_contents(ORK3_ROOT . '/db-migrations/2026-12-22-dues-payment.sql');
         $sql = preg_replace('/^--.*$/m', '', str_replace('CREATE TABLE', 'CREATE TEMPORARY TABLE', $sql));
         $this->dropTables();
         foreach (array_filter(array_map('trim', explode(';', $sql))) as $statement) {

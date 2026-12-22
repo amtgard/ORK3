@@ -37,7 +37,7 @@ class Controller_Inventory extends Controller
         $this->data['categories']      = Inventory::$CATEGORIES;
         $this->data['removal_reasons'] = Inventory::$REMOVAL_REASONS;
         $this->data['conditions']      = Inventory::$CONDITIONS;
-        $this->data['treasury_income_categories'] = Treasury::$CATEGORIES['income'];
+        $this->data['treasury_income_categories'] = Treasury::categoriesFor($owner_type)['income'];
         $this->data['treasury_methods'] = Treasury::$METHODS;
 
         $nameRes = $this->Inventory->get_owner_name($tok, $owner_type, $owner_id);
