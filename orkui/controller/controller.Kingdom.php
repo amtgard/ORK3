@@ -87,8 +87,10 @@ class Controller_Kingdom extends Controller
         $kid     = (int)$kingdom_id;
         $uid     = (int)($this->session->user_id ?? 0);
         $isAdmin = $uid > 0 && $this->Authorization->has_authority($uid, AUTH_KINGDOM, $kid, AUTH_EDIT);
+        // In-Person / Online / All (default All): informational only, never the kingdom setting.
+        $type    = isset($_GET['AttendanceType']) && is_string($_GET['AttendanceType']) ? $_GET['AttendanceType'] : 'all';
         $this->load_model('KingdomProfile');
-        $result = $this->KingdomProfile->extended_park_averages($kid, $isAdmin);
+        $result = $this->KingdomProfile->extended_park_averages($kid, $isAdmin, $type);
         header('Content-Type: application/json');
         echo json_encode($result);
         exit();
@@ -130,24 +132,28 @@ class Controller_Kingdom extends Controller
             ? (bool)(int)$knConfigs['AwardRecsPublic']['Value']
             : true;
 
+        // Signed-out viewers get the tab body that says to log in, whatever the
+        // kingdom's setting (RecommendationVisibility::listAccess). The lists
+        // themselves are never sent to a visitor without a session.
+        $access = RecommendationVisibility::listAccess($uid, $recsPublic, $canManageKingdom);
         $AwardRecommendations = [];
-        if ($recsPublic || $canManageKingdom) {
-            $recs = $this->Reports->recommended_awards(['KingdomId' => $kingdom_id, 'ParkId' => 0, 'PlayerId' => 0, 'RequestedBy' => $uid]);
+        if ($access === 'all') {
+            $recs = $this->Reports->recommended_awards(['KingdomId' => $kingdom_id, 'ParkId' => 0, 'PlayerId' => 0, 'RequestedBy' => $uid, 'Token' => $this->session->token]);
             $AwardRecommendations = is_array($recs) ? $recs : [];
-        } elseif ($uid > 0) {
-            $recs = $this->Reports->recommended_awards(['KingdomId' => $kingdom_id, 'ParkId' => 0, 'PlayerId' => 0, 'RequestedBy' => $uid]);
+        } elseif ($access === 'own') {
+            $recs = $this->Reports->recommended_awards(['KingdomId' => $kingdom_id, 'ParkId' => 0, 'PlayerId' => 0, 'RequestedBy' => $uid, 'Token' => $this->session->token]);
             $allRecs = is_array($recs) ? $recs : [];
             $AwardRecommendations = array_values(array_filter($allRecs, function ($r) use ($uid) {
                 return (int)$r['RecommendedById'] === $uid;
             }));
-        } else {
-            http_response_code(403);
-            exit;
         }
 
         // Variables the partial template expects in scope:
-        $IsLoggedIn       = $uid > 0;
-        $CanManageKingdom = $canManageKingdom;
+        $IsLoggedIn        = $uid > 0;
+        $RecsLoginRequired = $access === 'login';
+        $CanManageKingdom  = $canManageKingdom;
+        // An empty list here may only mean the viewer isn't allowed to see it.
+        $RecsHiddenBySetting = !$recsPublic && !$canManageKingdom;
         $kingdom_name     = $this->Kingdom->get_kingdom_name($kingdom_id);
 
         // "My Circles" filter: the viewer's peerage voting circle, as a set of award_ids.
@@ -155,6 +161,8 @@ class Controller_Kingdom extends Controller
         $this->load_model('Player');
         $ViewerCircleAwardIds = $uid > 0 ? $this->Player->get_circle_award_ids($uid) : array();
         $ViewerHasCircle      = !empty($ViewerCircleAwardIds);
+        // "passed to local" badge: officers of the kingdom or of the rec's park only.
+        $PassLocalParks = $canManageKingdom ? null : $this->Player->passed_to_local_visible_parks($uid, $kingdom_id, $AwardRecommendations);
 
         header('Content-Type: text/html; charset=utf-8');
         header('X-Recs-Count: ' . count($AwardRecommendations)); // JS uses this for the tab badge
@@ -202,6 +210,11 @@ class Controller_Kingdom extends Controller
 
     public function profile($kingdom_id = null)
     {
+        // Same-slug kingdom-original ladders, so the rank pickers can say when the
+        // recipient already holds the equivalent ladder in another kingdom.
+        // Informational only -- see Award::pseudoLadderSiblings().
+        $this->load_model('Award');
+        $this->data['PseudoLadderSiblings'] = $this->Award->pseudo_ladder_siblings();
         $this->template = '../revised-frontend/Kingdomnew_index.tpl';
         $kingdom_id = preg_replace('/[^0-9]/', '', $kingdom_id);
         if (!valid_id($kingdom_id)) {
@@ -367,6 +380,7 @@ class Controller_Kingdom extends Controller
 
         $uid = $kn_uid;
         $this->data['IsLoggedIn']       = $uid > 0;
+        $this->data['CurrentUserId']    = $uid;
 
         // Pin the logged-in user's home park to the first slot in the parks list
         $this->data['UserParkId'] = $uid > 0 ? $this->KingdomProfile->user_home_park_id($uid) : 0;
@@ -375,6 +389,14 @@ class Controller_Kingdom extends Controller
         $this->data['knCanManageBanner'] = $this->data['CanEditKingdom'];
         $this->data['CanManageKingdom'] = $uid > 0
             && $this->Authorization->has_authority($uid, AUTH_KINGDOM, (int)$kingdom_id, AUTH_CREATE);
+        // The Scrolls links ask Scrollery's own issuing gate (AUTH_EDIT), the one
+        // Scrollery/create and /bulk enforce, not CanManageKingdom's AUTH_CREATE.
+        $this->load_model('Scrollery');
+        $this->data['CanIssueScrolls'] = $uid > 0 && $this->Scrollery->may_issue_for($uid, 'kingdom', (int)$kingdom_id);
+        // Bonus Credits button + modal: kingdom EDIT hands credits out, CREATE
+        // also defines them, and a named manager does both with no kingdom row.
+        $this->load_model('BonusCredit');
+        $this->data['CanBonusCredits'] = $uid > 0 && $this->BonusCredit->can_grant_in_kingdom($uid, (int)$kingdom_id);
         // Park creation is GLOBAL ADMIN ONLY, by design -- see Park::CreatePark,
         // which checks HasAuthority(AUTH_ADMIN, 0, AUTH_CREATE). This affordance
         // must mirror that check exactly; gating it on kingdom authority showed
@@ -429,20 +451,23 @@ class Controller_Kingdom extends Controller
         // are lazy-loaded by JS calling Controller_Kingdom::recommendations_panel().
         // Inlining the rows here was rendering thousands of <tr>s and stalling the
         // browser's DOMContentLoaded for 1+ second on busy kingdoms.
+        // The tab always renders; what its body lists is decided per viewer by
+        // RecommendationVisibility::listAccess (signed out: a log-in notice and
+        // no count, like the player profile).
         $this->data['AwardRecommendations'] = [];
         $this->data['AwardRecommendationsCount'] = 0;
-        $canManageKingdom = $this->data['CanManageKingdom'] ?? false;
-        if ($recsPublic || $canManageKingdom) {
-            $this->data['ShowRecsTab'] = true;
-            $this->data['AwardRecommendationsCount'] = $this->Reports->recommended_awards_count(['KingdomId' => $kingdom_id]);
-        } elseif ($uid > 0) {
-            // Logged-in non-admin on a private-recs kingdom — tab is shown only if
-            // the user has their own recs. Cheap COUNT query, no row hydration.
-            $n = $this->Reports->recommended_awards_count(['KingdomId' => $kingdom_id, 'RecommendedBy' => $uid]);
+        $this->data['ShowRecsTab'] = true;
+        $canManageKingdom = (bool)($this->data['CanManageKingdom'] ?? false);
+        $access = RecommendationVisibility::listAccess($uid, $recsPublic, $canManageKingdom);
+        if ($access === 'all') {
+            $this->data['AwardRecommendationsCount'] = $this->Reports->recommended_awards_count(['KingdomId' => $kingdom_id, 'Token' => $this->session->token]);
+        } elseif ($access === 'own') {
+            // Logged-in non-admin on a private-recs kingdom — the tab lists only
+            // their own recs, and when they have none it says why it is empty
+            // and still offers the Recommend button. Cheap COUNT query, no row
+            // hydration.
+            $n = $this->Reports->recommended_awards_count(['KingdomId' => $kingdom_id, 'RecommendedBy' => $uid, 'Token' => $this->session->token]);
             $this->data['AwardRecommendationsCount'] = $n;
-            $this->data['ShowRecsTab'] = $n > 0;
-        } else {
-            $this->data['ShowRecsTab'] = false;
         }
 
         $this->data['PlayerCount'] = $this->KingdomProfile->player_count((int)$kingdom_id);
@@ -484,6 +509,10 @@ class Controller_Kingdom extends Controller
                 if (($cfg['Key'] ?? '') === 'IncludePrincipalityInStatistics' && !$hasChildPrinz) {
                     continue;
                 }
+                // CountOnlineAttendance only affects Voting Eligibility — hide it where there are no voting rules.
+                if (($cfg['Key'] ?? '') === 'CountOnlineAttendance' && empty($this->data['ShowVotingEligibleLink'])) {
+                    continue;
+                }
                 $adminConfig[] = $cfg;
             }
             $this->data['AdminConfig']     = $adminConfig;
@@ -520,8 +549,13 @@ class Controller_Kingdom extends Controller
             $this->data['SystemAwards'] = $sysAwards;
         }
 
-        $this->data['CallerIsOrkAdmin']    = $uid > 0 && Ork3::$Lib->authorization->HasAuthority($uid, AUTH_ADMIN, 0, AUTH_EDIT);
+        $this->load_model('Authorization');
+        $this->data['CallerIsOrkAdmin']    = $uid > 0 && $this->Authorization->has_authority((int) $uid, AUTH_ADMIN, 0, AUTH_EDIT);
         $this->data['CanManageCourt']      = $uid > 0 && $this->Court->can_manage($uid, (int)$kingdom_id, 0);
+        $this->load_model('Player');
+        // Offered to any officer in the kingdom (its own or any of its parks'); the modal
+        // re-checks against each picked recipient (KingdomAjax monarchyonlyeligible).
+        $this->data['CanMonarchyOnlyRec']  = $uid > 0 && $this->Player->monarchy_only_eligible_in_kingdom($uid, (int)$kingdom_id);
         $this->data['CourtList']           = [];
         $this->data['CourtUpcomingEvents'] = [];
         if ($this->data['CanManageCourt']) {

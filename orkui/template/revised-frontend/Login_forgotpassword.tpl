@@ -209,7 +209,8 @@ html[data-theme="dark"] .fp-message-error {
 	</div>
 
 	<h2 class="fp-heading">Reset your password</h2>
-	<p class="fp-subheading">Enter both your username and email address and we'll send you a temporary password. If you cannot remember your username and/or email, reach out to your Park or Kingdom Prime Minister.</p>
+	<p class="fp-subheading">Enter both your username and email address and we'll send you a temporary password.</p>
+	<p class="fp-subheading" style="margin-top:-6px">No email on your account, or can't remember your username? Any officer at your park can reset your account in person: ask them to open your player profile and use <strong>Reset with QR code</strong>.</p>
 
 	<form action="<?= UIR ?>Login/forgotpassword/recover" method="POST">
 		<div class="fp-field">
