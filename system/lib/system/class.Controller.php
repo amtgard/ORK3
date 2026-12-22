@@ -50,6 +50,99 @@ class Controller
         return $s;
     }
 
+    /**
+     * Drop the memoised Event Mode prompt so the next page load recomputes it, and the
+     * viewer's memoised Event Mode Me/Others so the next poll rebuilds it.
+     */
+    protected function bust_event_mode_prompt_cache(int $detailId = 0): void
+    {
+        unset($this->session->{EventMode::PROMPT_CACHE_KEY});
+        $uid = (int)($this->session->user_id ?? 0);
+        if ($uid > 0 || $detailId > 0) {
+            $this->load_model('EventMode');
+        }
+        if ($uid > 0) {
+            $this->EventMode->bust_personal($uid);
+        }
+        if ($detailId > 0) {
+            $this->EventMode->bust_shared_for_detail($detailId);
+        }
+    }
+
+    /**
+     * Login and logout: drop the prompt memo, the dismissed list and the per-viewer
+     * memo, so nothing of one account's Event Mode state carries to the next.
+     */
+    protected function clear_event_mode_prompt_state(): void
+    {
+        $this->bust_event_mode_prompt_cache();
+        unset($this->session->{EventMode::PROMPT_DISMISSED_KEY});
+    }
+
+    /**
+     * The viewer's prompt candidates, memoised in the session for EventMode::PROMPT_TTL
+     * seconds (keyed by uid); the model loads only on a miss. Null when the lookup
+     * fails: a failure is logged and NOT memoised, so the next page load retries.
+     */
+    protected function event_mode_prompt_candidates(int $uid): ?array
+    {
+        $t0 = microtime(true);
+        try {
+            $memo = EventMode::MemoPrompt(
+                $this->session->{EventMode::PROMPT_CACHE_KEY},
+                $uid,
+                time(),
+                function () use ($uid) {
+                    $this->load_model('EventMode');
+                    return $this->EventMode->prompt_candidates($uid);
+                }
+            );
+        } catch (Throwable $e) {
+            error_log('Event Mode prompt: candidate lookup failed: ' . $e->getMessage());
+            return null;
+        }
+        if (!$memo['hit']) {
+            $this->session->{EventMode::PROMPT_CACHE_KEY} = $memo['cache'];
+            $ms = (microtime(true) - $t0) * 1000;
+            if ($ms > 250) {
+                error_log(sprintf('Event Mode prompt: candidate lookup took %.0f ms (uid %d)', $ms, $uid));
+            }
+        }
+        return $memo['entry'];
+    }
+
+    /**
+     * Event Mode prompt (architecture §2.3) or null. The dismissed list is applied on
+     * every request (it is not part of the cache) and is read only for the same uid.
+     * The rules live in the domain (BuildPrompt/DismissedFor), only the storage is the
+     * PHP session; both are cleared on login and logout.
+     */
+    protected function event_mode_prompt(int $uid): ?array
+    {
+        $candidates = $this->event_mode_prompt_candidates($uid);
+        if ($candidates === null) {
+            return null;
+        }
+        $dismissed = EventMode::DismissedFor($this->session->{EventMode::PROMPT_DISMISSED_KEY}, $uid);
+        return EventMode::BuildPrompt($candidates, date('Y-m-d H:i'), $dismissed);
+    }
+
+    /**
+     * user_id and token are set and the session token still belongs to that user.
+     * Multi-device: per-request validation runs against ork_session (up to
+     * Authorization::MAX_SESSIONS_PER_USER concurrent device sessions), not
+     * the single vestigial ork_mundane.token
+     * slot. ValidateSessionByToken also enforces expiry and slides last_seen.
+     */
+    protected function session_token_owner_ok(): bool
+    {
+        if (!isset($this->session->user_id) || !isset($this->session->token)) {
+            return false;
+        }
+        $owner = Ork3::$Lib->authorization->ValidateSessionByToken($this->session->token);
+        return $owner !== 0 && (int)$owner === (int)$this->session->user_id;
+    }
+
     // Status 5 is NoAuthorization -- "you are not allowed to do that". It is NOT
     // "your session expired". Controllers uniformly mapped it to a redirect to
     // Login/login/..., so a still-logged-in officer who hit a permission boundary
@@ -169,20 +262,15 @@ class Controller
             'Controller_WnAjax',
             'Controller_ScrolleryAjax',
             'Controller_DuesAjax',
+            // Checks the session itself and answers JSON status 5 (EventModeAjax::session_token_owner_ok).
+            'Controller_EventModeAjax',
             // Public Account Helper page: a stale session must not bounce the
             // phone to Login (leaking the code in the return URL); on success
             // the page replaces the session itself.
             'Controller_Recovery',
         ]);
         if (!$_skipTokenCheck && isset($this->session->user_id) && isset($this->session->token)) {
-            $_uid_check = (int)$this->session->user_id;
-            $_tok_check = $this->session->token;
-            // Multi-device: per-request validation runs against ork_session (up to
-            // Authorization::MAX_SESSIONS_PER_USER concurrent device sessions), not
-            // the single vestigial ork_mundane.token
-            // slot. ValidateSessionByToken also enforces expiry and slides last_seen.
-            $_owner = Ork3::$Lib->authorization->ValidateSessionByToken($_tok_check);
-            if ($_owner === 0 || $_owner !== $_uid_check) {
+            if (!$this->session_token_owner_ok()) {
                 $_returnRoute = trim($_GET['Route'] ?? '');
                 unset($_SESSION['is_authorized_mundane_id']);
                 session_unset();
@@ -253,6 +341,16 @@ class Controller
             $_surveys = $this->survey_surfaces($_uid);
             $this->data['SurveyBanner'] = $_surveys['banner'];
             $this->data['SurveyAvailable'] = $_surveys['available'];
+        }
+
+        // Event Mode prompt strip (default.theme). Not on Ajax controllers or on
+        // Event Mode itself. When it shows, the survey banner steps aside (D7).
+        $this->data['EventModePrompt'] = null;
+        if ($_uid > 0 && substr(get_class($this), -4) !== 'Ajax' && !in_array(get_class($this), ['Controller_EventMode'], true)) {
+            $this->data['EventModePrompt'] = $this->event_mode_prompt($_uid);
+            if ($this->data['EventModePrompt'] !== null) {
+                $this->data['SurveyBanner'] = null;
+            }
         }
 
         $this->data[ 'controller_title' ] = get_class($this);

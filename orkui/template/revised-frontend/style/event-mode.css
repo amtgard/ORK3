@@ -1,0 +1,1332 @@
+/* Event Mode — attendee "app inside the app". Every rule is scoped to body.evm-body.
+   See docs/event-mode/DESIGN.md §3, §5, §13, §14. */
+
+body.evm-body {
+	--evm-ground: var(--ork-bg);
+	--evm-card: var(--ork-card-bg);
+	--evm-inset: var(--ork-bg-inset);
+	--evm-text: var(--ork-text);
+	--evm-text-2: var(--ork-text-secondary);
+	--evm-muted: #596579; /* light: 5.0:1 on --ork-bg, 5.9:1 on card (ork-text-muted is 3.4:1 on the ground) */
+	--evm-border: var(--ork-border);
+	--evm-divider: var(--ork-divider);
+	--evm-link: var(--ork-link);
+	--evm-accent: var(--ork-teal-accent);
+	--evm-accent-solid: #0e7490;
+	--evm-accent-soft: #ecfeff;
+	--evm-bar-bg: var(--ork-bg-dark);
+	--evm-bar-text: var(--ork-text-light);
+	/* State colours. ONE "now" hue (teal): NOW badge, now-rule, Agenda tab dot, LIVE pill,
+	   the now-row tint and the ORK-page prompt strip all come from this family.
+	   Never the only signal: each state also carries a label or icon. */
+	--evm-now: var(--evm-accent-solid);      /* badge fill / rule / dot; white text 5.4:1 */
+	--evm-now-ink: #fff;
+	--evm-now-tint: var(--evm-accent-soft);  /* "happening now" row background */
+	--evm-live-bg: #4fd1c5;                  /* LIVE pill on the slate app bar (both themes) */
+	--evm-live-ink: #1a202c;                 /* 8.8:1 on --evm-live-bg */
+	--evm-ok: #276749;                       /* signed in / saved: icon + text, 6.7:1 on card */
+	--evm-ok-bg: var(--ork-badge-green-bg);
+	--evm-ok-text: var(--ork-badge-green-text);
+	--evm-warn-bg: var(--ork-alert-warning-bg);
+	--evm-warn-border: var(--ork-alert-warning-border);
+	--evm-warn-text: var(--ork-alert-warning-text); /* 8.0:1 on --evm-warn-bg, both themes */
+	--evm-danger: var(--ork-red-danger);
+	--evm-danger-text: var(--ork-badge-red-text); /* #9b2c2c 7.2:1 on card; dark #feb2b2 7.4:1 */
+	--evm-danger-bg: var(--ork-badge-red-bg);
+	--evm-sticky-top: calc(var(--evm-appbar-h) + env(safe-area-inset-top) + var(--evm-env-h) + var(--evm-status-h));
+	/* Pressed (:active) wash: a translucent ink layer, so it reads on card, now-tint and dark. */
+	--evm-press: rgba(26, 32, 44, 0.07);
+	--evm-press: color-mix(in srgb, var(--evm-text) 9%, transparent);
+	--evm-press-ms: 80ms;
+	/* Neutral control fill that reads on the card in both themes (dark --evm-inset == card). */
+	--evm-fill: #eef1f5;
+	--evm-fill: color-mix(in srgb, var(--evm-text) 6%, var(--evm-card));
+	--evm-empty-ink: var(--evm-accent);      /* decorative empty-state glyph (calm teal) */
+	--evm-radius: var(--ork-radius-xl);
+	--evm-radius-sm: var(--ork-radius-md);
+	--evm-shadow: var(--ork-shadow-card);
+	--evm-tap: 44px;
+	--evm-appbar-h: 56px;
+	--evm-env-h: 0px;
+	--evm-status-h: 0px;
+	--evm-tabbar-h: 60px;
+	--evm-maxw: 560px;
+	--cat: #718096;
+	--cat-bg: #edf2f7;
+	--cat-dark: #a0aec0;
+	--cat-bg-dark: #2d3748;
+	--cat-bold: #4a5568;
+}
+html[data-theme="dark"] body.evm-body {
+	--evm-card: #2d3748;
+	--evm-text: #e2e8f0;
+	--evm-muted: #a0aec0;
+	--evm-accent: #4fd1c5;
+	--evm-accent-soft: #083344;
+	--evm-bar-bg: #171c26;
+	--evm-now: var(--evm-accent);            /* #4fd1c5; --evm-now-ink 8.8:1 on it */
+	--evm-now-ink: #1a202c;
+	--evm-ok: #68d391;                       /* 6.5:1 on the dark card */
+	--evm-press: rgba(226, 232, 240, 0.1);
+	--evm-press: color-mix(in srgb, var(--evm-text) 10%, transparent);
+	--evm-fill: #3a4558;
+	--evm-fill: color-mix(in srgb, var(--evm-text) 9%, var(--evm-card));
+}
+
+/* ---- Category colour ----
+   catStyle() (evm-app.js) and evm_cat_style() (tpl) set --cat/--cat-bg/--cat-dark/--cat-bg-dark/
+   --cat-bold INLINE on the element. A custom property computed on <body> would freeze the body's
+   grey defaults, so --evm-cat* are re-declared on every element that can receive the inline set,
+   and resolve there. Hook for later waves: catStyle() also sets data-evm-cat="<Category name>". */
+body.evm-body .evm-item,
+body.evm-body .evm-chip,
+body.evm-body .evm-badge,
+body.evm-body .evm-meal,
+body.evm-body [data-evm-cat] {
+	--evm-cat: var(--cat);
+	--evm-cat-bg: var(--cat-bg);
+	--evm-cat-text: var(--cat-bold);
+}
+html[data-theme="dark"] body.evm-body .evm-item,
+html[data-theme="dark"] body.evm-body .evm-chip,
+html[data-theme="dark"] body.evm-body .evm-badge,
+html[data-theme="dark"] body.evm-body .evm-meal,
+html[data-theme="dark"] body.evm-body [data-evm-cat] {
+	--evm-cat: var(--cat-dark);
+	--evm-cat-bg: var(--cat-bg-dark);
+	--evm-cat-text: var(--cat-dark);
+}
+/* Palette fallbacks (server palette in class.EventPlanning.php stays as is). Feast's Bold #bf4d00
+   is 4.48:1 on its own Bg #fff3e0; #ad4a00 is 5.1:1 there and 5.6:1 on white. Light only. */
+body.evm-body [data-evm-cat="Feast and Food"] { --evm-cat-text: #ad4a00; }
+html[data-theme="dark"] body.evm-body [data-evm-cat="Feast and Food"] { --evm-cat-text: var(--cat-dark); }
+
+/* ---- Base ---- */
+body.evm-body {
+	margin: 0;
+	padding-top: 0; /* orkui.css reserves 48px for the site navbar; Event Mode has none */
+	background: var(--evm-ground);
+	color: var(--evm-text);
+	font-family: "Open Sans", var(--ork-font-body), sans-serif;
+	font-size: 0.9375rem;
+	line-height: 1.45;
+	font-weight: 400;
+	-webkit-text-size-adjust: 100%;
+	-webkit-tap-highlight-color: transparent;
+}
+body.evm-body *,
+body.evm-body *::before,
+body.evm-body *::after { box-sizing: border-box; }
+body.evm-body [hidden] { display: none !important; }
+body.evm-body a { color: var(--evm-link); }
+body.evm-body h1,
+body.evm-body h2,
+body.evm-body h3,
+body.evm-body p { margin: 0; background: none; border: 0; padding: 0; text-shadow: none; color: inherit; text-align: start; }
+/* orkui.css sets p { text-align: justify }; Event Mode text is always ragged-right. */
+body.evm-body .evm-info-about-body,
+body.evm-body .evm-info-about-body * { text-align: start; }
+body.evm-body ul,
+body.evm-body ol { margin: 0; padding: 0; list-style: none; }
+body.evm-body button { font: inherit; color: inherit; }
+body.evm-body a:focus-visible,
+body.evm-body button:focus-visible,
+body.evm-body input:focus-visible,
+body.evm-body select:focus-visible,
+body.evm-body [tabindex]:focus-visible { outline: 2px solid var(--evm-accent); outline-offset: 2px; }
+body.evm-body .evm-sr {
+	position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0;
+	overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}
+body.evm-body.evm-has-env { --evm-env-h: 28px; }
+body.evm-body.evm-status-block { --evm-status-h: 44px; }
+body.evm-body .evm-env {
+	position: fixed; left: 0; right: 0; z-index: 99; box-sizing: border-box; height: var(--evm-env-h); overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+	top: calc(var(--evm-appbar-h) + env(safe-area-inset-top));
+	text-align: center; padding: 5px 12px; font-size: 0.78rem; font-weight: 700; letter-spacing: 0.06em; color: #fff; }
+body.evm-body .evm-env-staging { background: #6d28d9; }
+body.evm-body .evm-env-dev { background: #0f766e; }
+
+/* ---- App bar ---- */
+body.evm-body .evm-appbar {
+	position: fixed; top: 0; left: 0; right: 0; z-index: 100;
+	height: calc(var(--evm-appbar-h) + env(safe-area-inset-top));
+	padding-top: env(safe-area-inset-top);
+	background: var(--evm-bar-bg); color: var(--evm-bar-text);
+	display: flex; align-items: center; justify-content: center;
+}
+body.evm-body .evm-appbar > div,
+body.evm-body .evm-appbar-inner {
+	display: flex; align-items: center; gap: 4px; width: 100%; max-width: var(--evm-maxw); padding: 0 4px;
+}
+body.evm-body .evm-appbar-back {
+	flex: 0 0 auto; min-height: var(--evm-tap); padding: 0 10px 0 8px; gap: 4px;
+	display: inline-flex; align-items: center; border-radius: var(--evm-radius-sm);
+	color: var(--evm-bar-text); text-decoration: none; font-weight: 700; font-size: 0.9375rem;
+}
+body.evm-body .evm-appbar-back:active { background: rgba(255,255,255,0.12); }
+body.evm-body .evm-appbar-exit,
+body.evm-body .evm-appbar-menu {
+	flex: 0 0 auto; width: var(--evm-tap); height: var(--evm-tap); min-width: var(--evm-tap);
+	display: inline-flex; align-items: center; justify-content: center;
+	background: none; border: 0; border-radius: var(--evm-radius-sm);
+	color: var(--evm-bar-text); text-decoration: none; cursor: pointer; font-size: 1.125rem;
+}
+body.evm-body .evm-appbar-title { flex: 1 1 auto; min-width: 0; }
+body.evm-body .evm-appbar-name {
+	display: block; font-size: 1.0625rem; font-weight: 700; line-height: 1.2;
+	white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+body.evm-body .evm-appbar-sub { display: block; font-size: 0.75rem; opacity: 0.85; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* Live: a small pulsing dot leads the sub-line (the pill is hidden; the sub-line carries the state). */
+body.evm-body .evm-appbar-sub .evm-live-dot { width: 7px; height: 7px; margin: 0 6px 1px 1px; vertical-align: middle; background: var(--evm-live-bg); }
+/* <= 360px: the back control is the chevron alone (44px target, aria-label "Back to the ORK"),
+   so the event name keeps the width. */
+@media (max-width: 360px) {
+	body.evm-body .evm-appbar-back { width: var(--evm-tap); padding: 0; justify-content: center; }
+	body.evm-body .evm-appbar-back-label { display: none; }
+}
+body.evm-body .evm-appbar a:focus-visible,
+body.evm-body .evm-appbar button:focus-visible { outline-color: var(--evm-bar-text); }
+
+/* ---- State pill ---- */
+body.evm-body .evm-pill {
+	flex: 0 0 auto; display: inline-flex; align-items: center; gap: 6px;
+	padding: 3px 10px; border-radius: 999px; font-size: 0.75rem; font-weight: 700; white-space: nowrap;
+}
+body.evm-body .evm-pill-live { background: var(--evm-live-bg); color: var(--evm-live-ink); }
+body.evm-body .evm-pill-upcoming { background: var(--ork-badge-blue-bg); color: var(--ork-badge-blue-text); }
+body.evm-body .evm-pill-ended { background: var(--ork-badge-gray-bg); color: var(--ork-badge-gray-text); }
+body.evm-body .evm-live-dot {
+	width: 8px; height: 8px; border-radius: 50%; background: currentColor; display: inline-block;
+	animation: evm-pulse 2s ease-in-out infinite;
+}
+
+/* ---- Status line ---- */
+body.evm-body .evm-status {
+	position: fixed; left: 0; right: 0; z-index: 99;
+	top: calc(var(--evm-appbar-h) + env(safe-area-inset-top) + var(--evm-env-h));
+	min-height: 28px; padding: 4px 16px; text-align: center;
+	font-size: 0.8125rem; line-height: 1.35; color: var(--evm-muted); background: var(--evm-ground);
+	display: flex; align-items: center; justify-content: center; gap: 8px;
+}
+body.evm-body .evm-status:empty { display: none; }
+body.evm-body .evm-status.evm-is-offline,
+body.evm-body .evm-status.evm-is-error,
+body.evm-body .evm-status.evm-is-draft { background: var(--evm-warn-bg); color: var(--evm-warn-text); border-bottom: 1px solid var(--evm-warn-border); }
+body.evm-body .evm-status.evm-is-auth { color: var(--evm-danger); }
+body.evm-body .evm-status button,
+body.evm-body .evm-status a {
+	min-height: 32px; padding: 0 8px; background: none; border: 0;
+	font-weight: 700; color: inherit; text-decoration: underline; cursor: pointer;
+	display: inline-flex; align-items: center;
+}
+
+/* ---- Content ---- */
+body.evm-body .evm-main {
+	max-width: var(--evm-maxw); margin: 0 auto;
+	padding: calc(var(--evm-appbar-h) + env(safe-area-inset-top) + var(--evm-env-h) + var(--evm-status-h) + 16px) var(--ork-space-card, 16px)
+		calc(var(--evm-tabbar-h) + env(safe-area-inset-bottom) + 16px);
+}
+body.evm-body .evm-section { display: block; }
+body.evm-body .evm-section-title { font-size: 1.25rem; font-weight: 700; line-height: 1.25; margin-bottom: 12px; }
+body.evm-body .evm-section-title:focus { outline: none; }
+body.evm-body .evm-section > * + * { margin-top: 12px; }
+
+/* ---- Tab bar ---- */
+body.evm-body .evm-tabbar {
+	position: fixed; left: 0; right: 0; bottom: 0; z-index: 100;
+	display: flex; justify-content: center;
+	padding-bottom: env(safe-area-inset-bottom);
+	background: var(--evm-card); border-top: 1px solid var(--evm-divider);
+}
+/* Native translucency: content blurs through a ~90% card wash. Solid card where
+   backdrop-filter is unsupported (the rule above). */
+@supports ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
+	body.evm-body .evm-tabbar {
+		background: color-mix(in srgb, var(--evm-card) 90%, transparent);
+		-webkit-backdrop-filter: saturate(1.4) blur(12px); backdrop-filter: saturate(1.4) blur(12px);
+	}
+}
+body.evm-body .evm-tab {
+	position: relative; flex: 1 1 0; max-width: calc(var(--evm-maxw) / 5); min-height: var(--evm-tabbar-h);
+	display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+	color: var(--evm-muted); text-decoration: none; font-size: 0.75rem; font-weight: 600;
+	border-top: 3px solid transparent;
+}
+body.evm-body .evm-tab[aria-current="page"] { color: var(--evm-accent-solid); border-top-color: var(--evm-accent); }
+/* The sliding rule replaces the per-tab border once the script has placed it (no JS: the border stays). */
+body.evm-body .evm-tab-ink { position: absolute; top: 0; left: 0; width: 0; height: 3px; background: var(--evm-accent); border-radius: 0 0 3px 3px; pointer-events: none; z-index: 1; }
+body.evm-body .evm-tabbar.evm-ink-on .evm-tab[aria-current="page"] { border-top-color: transparent; }
+body.evm-body .evm-tabbar.evm-ink-anim .evm-tab-ink { transition: transform 160ms cubic-bezier(.3,.9,.3,1), width 160ms cubic-bezier(.3,.9,.3,1); }
+html[data-theme="dark"] body.evm-body .evm-tab[aria-current="page"] { color: var(--evm-accent); }
+body.evm-body .evm-tab-icon { font-size: 1.25rem; line-height: 1; }
+body.evm-body .evm-tab-label { font-size: 0.75rem; font-weight: 600; }
+body.evm-body .evm-tab-dot {
+	position: absolute; top: 8px; left: calc(50% + 8px); width: 8px; height: 8px; border-radius: 50%;
+	background: var(--evm-now);
+}
+
+/* ---- Cards ---- */
+body.evm-body .evm-card,
+body.evm-body .evm-status-card,
+body.evm-body .evm-meal,
+body.evm-body .evm-info-about,
+body.evm-body .evm-info-when,
+body.evm-body .evm-info-where,
+body.evm-body .evm-info-fees,
+body.evm-body .evm-info-links,
+body.evm-body .evm-info-host {
+	background: var(--evm-card); border-radius: var(--evm-radius); box-shadow: var(--evm-shadow); padding: 16px;
+}
+html[data-theme="dark"] body.evm-body .evm-card,
+html[data-theme="dark"] body.evm-body .evm-status-card,
+html[data-theme="dark"] body.evm-body .evm-meal,
+html[data-theme="dark"] body.evm-body .evm-info-about,
+html[data-theme="dark"] body.evm-body .evm-info-when,
+html[data-theme="dark"] body.evm-body .evm-info-where,
+html[data-theme="dark"] body.evm-body .evm-info-fees,
+html[data-theme="dark"] body.evm-body .evm-info-links,
+html[data-theme="dark"] body.evm-body .evm-info-host { border: 1px solid var(--evm-border); box-shadow: none; }
+body.evm-body .evm-card-title { font-size: 1rem; font-weight: 700; line-height: 1.3; margin-bottom: 8px; }
+body.evm-body .evm-more-icon { margin-left: 6px; font-size: 0.75rem; }
+body.evm-body .evm-card-more {
+	display: inline-flex; align-items: center; min-height: var(--evm-tap); font-weight: 600; color: var(--evm-link); text-decoration: none;
+	background: none; border: 0; padding: 0; font: inherit; font-weight: 600; cursor: pointer; text-align: left;
+}
+html[data-theme="dark"] body.evm-body .evm-card-more { color: #63b3ed; } /* 5.25:1 on the dark card */
+body.evm-body .evm-status-row {
+	display: flex; align-items: center; justify-content: space-between; gap: 12px;
+	min-height: var(--evm-tap); border-top: 1px solid var(--evm-divider);
+}
+body.evm-body .evm-status-row:first-child { border-top: 0; }
+
+/* ---- Day chips / filter chips / search ---- */
+body.evm-body .evm-days,
+body.evm-body .evm-chips { display: flex; gap: 8px; overflow-x: auto; padding: 4px 0; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+body.evm-body .evm-days::-webkit-scrollbar,
+body.evm-body .evm-chips::-webkit-scrollbar { display: none; }
+body.evm-body .evm-day,
+body.evm-body .evm-chip {
+	flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+	min-height: var(--evm-tap); padding: 0 14px; border-radius: 999px;
+	border: 1px solid var(--evm-border); background: var(--evm-card); color: var(--evm-text);
+	font-size: 0.8125rem; font-weight: 600; white-space: nowrap; cursor: pointer; text-decoration: none;
+}
+body.evm-body .evm-day[aria-pressed="true"],
+body.evm-body .evm-day[aria-current="true"],
+body.evm-body .evm-chip[aria-pressed="true"] {
+	background: var(--evm-accent-soft); border-color: var(--evm-accent); color: var(--evm-text);
+}
+body.evm-body .evm-chip-mine { border-style: dashed; }
+body.evm-body .evm-chip .evm-chip-icon { color: var(--evm-cat); }
+/* Active category chip: its own category fill + border (not teal); weight and a 2px edge
+   are the non-colour cue. All / Mine / People chips keep the teal active state above. */
+body.evm-body .evm-chip[data-evm-cat][aria-pressed="true"] {
+	background: var(--evm-cat-bg); border-color: var(--evm-cat); color: var(--evm-cat-text);
+	box-shadow: inset 0 0 0 1px var(--evm-cat); font-weight: 700;
+}
+body.evm-body .evm-search {
+	position: sticky; z-index: 20; margin: 0 calc(-1 * var(--ork-space-card, 16px)) 8px; padding: 4px var(--ork-space-card, 16px);
+	top: var(--evm-sticky-top); background: var(--evm-ground);
+}
+/* Search field: leading glyph, type=search input, a 44px clear button inside the right edge. */
+body.evm-body .evm-field { position: relative; flex: 1 1 auto; min-width: 0; }
+body.evm-body .evm-field-glyph {
+	position: absolute; left: 13px; top: 50%; transform: translateY(-50%); pointer-events: none;
+	font-size: 0.875rem; color: var(--evm-muted);
+}
+body.evm-body .evm-field .evm-search-input { padding-left: 36px; }
+/* The clear button only exists once there is text: give the placeholder the room until then. */
+body.evm-body .evm-field .evm-search-input:placeholder-shown { padding-right: 12px !important; }
+body.evm-body .evm-search-input::-webkit-search-cancel-button { -webkit-appearance: none; appearance: none; }
+body.evm-body .evm-search-input::placeholder { color: var(--evm-muted); opacity: 1; }
+body.evm-body .evm-search-clear {
+	position: absolute; right: 0; top: 0; width: var(--evm-tap); height: var(--evm-tap); padding: 0;
+	display: inline-flex; align-items: center; justify-content: center; border-radius: var(--evm-radius-sm);
+	background: none; border: 0; font-size: 1.125rem; line-height: 1; color: var(--evm-muted); cursor: pointer;
+}
+body.evm-body .evm-search-clear[hidden] { display: none; }
+body.evm-body .evm-search-input {
+	width: 100%; padding-right: var(--evm-tap) !important; min-height: var(--evm-tap); padding: 0 14px; font-size: 1rem;
+	background: var(--evm-card); color: var(--evm-text); border: 1px solid var(--evm-border); border-radius: var(--evm-radius-sm);
+}
+
+/* ---- Agenda ---- */
+body.evm-body .evm-group { margin-top: 16px; }
+/* Filter motion: removed rows fade out as absolutely positioned ghost copies inside the list. */
+body.evm-body #evm-ag-list { position: relative; }
+body.evm-body .evm-group-time {
+	font-size: 0.8125rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em;
+	color: var(--evm-muted); margin-bottom: 6px;
+}
+body.evm-body .evm-now-rule {
+	display: flex; align-items: center; gap: 8px; margin: 8px 0; color: var(--evm-now); font-size: 0.75rem; font-weight: 700;
+}
+body.evm-body .evm-now-rule::after { content: ""; flex: 1 1 auto; height: 2px; background: var(--evm-now); }
+/* Jump to now: a centred 44px pill above the tab bar; the arrow points at now. The agenda
+   list keeps 72px of tail room so its last row always scrolls clear of the pill. */
+body.evm-body .evm-jump-now {
+	position: fixed; left: 50%; z-index: 90; bottom: calc(var(--evm-tabbar-h) + env(safe-area-inset-bottom) + 12px);
+	transform: translateX(-50%);
+	display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+	min-height: var(--evm-tap); min-width: var(--evm-tap); padding: 0 18px 0 6px; border: 0; border-radius: 999px;
+	background: var(--evm-now); color: var(--evm-now-ink); font-weight: 700; font-size: 0.875rem; cursor: pointer;
+	box-shadow: 0 4px 14px rgba(15, 23, 42, 0.28), 0 1px 3px rgba(15, 23, 42, 0.2);
+}
+body.evm-body .evm-jump-now .evm-jump-icon {
+	width: 32px; height: 32px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center;
+	background: color-mix(in srgb, var(--evm-now-ink) 18%, transparent); font-size: 0.875rem;
+}
+body.evm-body .evm-agenda-list { padding-bottom: 72px; }
+body.evm-body .evm-item {
+	position: relative; display: flex; align-items: stretch; min-height: 56px; margin-bottom: 8px;
+	background: var(--evm-card); border-radius: var(--evm-radius); box-shadow: var(--evm-shadow); overflow: hidden;
+}
+html[data-theme="dark"] body.evm-body .evm-item { border: 1px solid var(--evm-border); box-shadow: none; }
+body.evm-body .evm-item-bar { flex: 0 0 5px; background: var(--evm-cat); }
+body.evm-body .evm-item-icon { color: var(--evm-cat); }
+body.evm-body .evm-meta-icon { color: var(--evm-muted); font-size: 0.75rem; margin-right: 3px; }
+body.evm-body .evm-item-open {
+	flex: 1 1 auto; min-width: 0; min-height: var(--evm-tap); padding: 10px 12px; text-align: left;
+	background: none; border: 0; cursor: pointer; display: block; color: inherit; text-decoration: none;
+}
+body.evm-body .evm-item-title { display: block; font-size: 1rem; font-weight: 700; line-height: 1.3; }
+body.evm-body .evm-item-meta { display: block; font-size: 0.8125rem; line-height: 1.35; color: var(--evm-muted); }
+body.evm-body .evm-item-pin {
+	flex: 0 0 auto; width: var(--evm-tap); min-height: var(--evm-tap); background: none; border: 0; cursor: pointer;
+	color: var(--evm-muted); font-size: 1.125rem;
+}
+body.evm-body .evm-item-pin[aria-pressed="true"] { color: var(--evm-accent); }
+body.evm-body .evm-item-pin { transition: color 120ms ease-out; }
+/* Pin confirmation: the star springs in with a soft ring when pinned, and dips and settles when
+   unpinned. The class is added by pinFx() and removed on animationend; none under reduced motion. */
+body.evm-body [data-act="pin"] i { display: inline-block; position: relative; }
+body.evm-body i.evm-pin-pop { animation: evm-pin-pop 300ms cubic-bezier(.2,.9,.3,1) both; }
+body.evm-body i.evm-pin-pop::after {
+	content: ""; position: absolute; inset: -7px; border-radius: 50%;
+	border: 2px solid var(--evm-accent); pointer-events: none;
+	animation: evm-pin-ring 360ms ease-out both;
+}
+body.evm-body i.evm-pin-drop { animation: evm-pin-drop 170ms ease-out both; }
+@keyframes evm-pin-pop {
+	0% { transform: scale(.55) rotate(-24deg); }
+	55% { transform: scale(1.32) rotate(8deg); }
+	100% { transform: scale(1) rotate(0); }
+}
+@keyframes evm-pin-ring { 0% { transform: scale(.45); opacity: .6; } 100% { transform: scale(1.55); opacity: 0; } }
+@keyframes evm-pin-drop { 0% { transform: scale(1); } 40% { transform: scale(.78); } 100% { transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) {
+	body.evm-body i.evm-pin-pop, body.evm-body i.evm-pin-drop, body.evm-body i.evm-pin-pop::after { animation: none; }
+}
+body.evm-body .evm-item.evm-is-now { background: var(--evm-now-tint); }
+/* Past rows: no whole-card opacity (it drags text to 2.5:1). Dim the bar and icons only;
+   text keeps --evm-text-2 / --evm-muted, both >= 4.5:1 on the card in either theme. */
+body.evm-body .evm-item.evm-is-past .evm-item-bar { opacity: 0.45; }
+body.evm-body .evm-item.evm-is-past .evm-item-title { color: var(--evm-text-2); font-weight: 600; }
+body.evm-body .evm-item.evm-is-past .evm-item-pin { opacity: 0.7; }
+body.evm-body .evm-item.evm-is-past .evm-item-icon { opacity: 0.6; }
+
+/* ---- Badges ---- */
+body.evm-body .evm-badge {
+	display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 999px;
+	font-size: 0.75rem; font-weight: 700; line-height: 1.4;
+	background: var(--evm-cat-bg); color: var(--evm-cat-text);
+}
+html[data-theme="dark"] body.evm-body .evm-badge[data-evm-cat] { box-shadow: inset 0 0 0 1px var(--evm-cat); } /* BgDark sits close to the dark card */
+body.evm-body .evm-badge-now { background: var(--evm-now); color: var(--evm-now-ink); letter-spacing: 0.04em; }
+body.evm-body .evm-badge-staff { background: var(--evm-ok-bg); color: var(--evm-ok-text); }
+body.evm-body .evm-badge-you { background: var(--ork-badge-blue-bg); color: var(--ork-badge-blue-text); }
+body.evm-body .evm-badge-online { background: var(--ork-badge-green-bg); color: var(--ork-badge-green-text); }
+
+/* ---- Sheet ---- */
+body.evm-body .evm-sheet { position: fixed; inset: 0; z-index: 200; display: flex; align-items: flex-end; justify-content: center; }
+body.evm-body .evm-sheet-backdrop { position: absolute; inset: 0; background: rgba(0,0,0,0.55); animation: evm-fade 150ms ease-out; }
+body.evm-body .evm-sheet-panel {
+	position: relative; width: 100%; max-width: var(--evm-maxw); max-height: 85vh; max-height: 85dvh; overflow-y: auto;
+	padding: 16px 16px calc(16px + env(safe-area-inset-bottom));
+	background: var(--evm-card); color: var(--evm-text); border-radius: var(--evm-radius) var(--evm-radius) 0 0;
+	animation: evm-slide-up 200ms ease-out;
+}
+body.evm-body .evm-sheet-close {
+	position: absolute; top: 4px; right: 4px; width: var(--evm-tap); height: var(--evm-tap);
+	background: none; border: 0; cursor: pointer; font-size: 1.125rem; color: var(--evm-muted);
+}
+body.evm-body .evm-sheet-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+
+/* ---- State rows (status card) ----
+   .evm-is-ok   signed in / saved: green check icon, normal text.
+   .evm-is-warn needs action (no waiver, not signed in, stale data): amber tint + full 1px
+                border + warning icon. Both keep their text label; colour is never the only cue. */
+body.evm-body .evm-state-icon { flex: 0 0 auto; width: 1.25em; text-align: center; margin-top: 2px; }
+body.evm-body .evm-status-row.evm-has-icon { justify-content: flex-start; align-items: flex-start; gap: 10px; padding: 10px 0; }
+body.evm-body .evm-status-row.evm-is-ok .evm-state-icon { color: var(--evm-ok); }
+body.evm-body .evm-status-row.evm-is-warn {
+	background: var(--evm-warn-bg); color: var(--evm-warn-text); border: 1px solid var(--evm-warn-border);
+	border-radius: var(--evm-radius-sm); padding: 10px 12px; margin: 6px 0; font-weight: 600;
+}
+body.evm-body .evm-status-row.evm-is-warn + .evm-status-row { border-top: 0; }
+body.evm-body .evm-status-row.evm-is-warn .evm-item-meta { color: inherit; font-weight: 400; }
+body.evm-body .evm-status-row.evm-is-warn .evm-state-icon { color: inherit; }
+
+/* ---- Feast ---- */
+body.evm-body .evm-meal + .evm-meal { margin-top: 12px; }
+body.evm-body .evm-meal-menu { margin-top: 8px; }
+body.evm-body .evm-meal-row { padding: 8px 0; border-top: 1px solid var(--evm-divider); }
+body.evm-body .evm-meal-row:first-child { border-top: 0; }
+body.evm-body .evm-meal-allergens { font-size: 0.8125rem; color: var(--evm-warn-text); background: var(--evm-warn-bg); border: 1px solid var(--evm-warn-border); border-radius: var(--evm-radius-sm); padding: 8px 12px; margin-top: 8px; }
+
+/* ---- People ---- */
+body.evm-body .evm-seg { display: flex; padding: 3px; gap: 3px; background: var(--evm-inset); border: 1px solid var(--evm-border); border-radius: var(--evm-radius-sm); }
+body.evm-body .evm-seg-opt {
+	flex: 1 1 0; min-height: var(--evm-tap); padding: 4px 8px; background: none; border: 0; border-radius: var(--evm-radius-sm);
+	font-size: 0.875rem; line-height: 1.25; font-weight: 600; cursor: pointer; color: var(--evm-text-2);
+}
+body.evm-body .evm-seg-opt[aria-pressed="true"],
+body.evm-body .evm-seg-opt[aria-selected="true"] { background: var(--evm-card); color: var(--evm-text); box-shadow: var(--evm-shadow); font-weight: 700; }
+/* Dark: the card colour equals the inset track, so the selected option takes the accent pair
+   (7.2:1) and a 1px accent edge; weight 700 + the leading check are the non-colour cues. */
+html[data-theme="dark"] body.evm-body .evm-seg-opt[aria-pressed="true"],
+html[data-theme="dark"] body.evm-body .evm-seg-opt[aria-selected="true"] { background: var(--evm-accent-soft); color: var(--evm-accent); box-shadow: inset 0 0 0 1px var(--evm-accent); }
+body.evm-body .evm-seg-check { margin-right: 5px; font-size: 0.75rem; }
+/* Sliding selection pill: the script adds .evm-seg-ink and .evm-seg-inked; the selected option then
+   drops its own fill so the pill (which slides from the previous option) is the only highlight. */
+body.evm-body .evm-seg { position: relative; }
+body.evm-body .evm-seg-opt { position: relative; z-index: 1; }
+body.evm-body .evm-seg-ink {
+	position: absolute; left: 0; top: 0; z-index: 0; pointer-events: none;
+	border-radius: var(--evm-radius-sm); background: var(--evm-card); box-shadow: var(--evm-shadow);
+}
+html[data-theme="dark"] body.evm-body .evm-seg-ink { background: var(--evm-accent-soft); box-shadow: inset 0 0 0 1px var(--evm-accent); }
+body.evm-body .evm-seg-ink.evm-ink-anim { transition: transform 160ms cubic-bezier(.3,.9,.3,1), width 160ms cubic-bezier(.3,.9,.3,1), height 160ms cubic-bezier(.3,.9,.3,1); }
+body.evm-body .evm-seg-inked .evm-seg-opt[aria-pressed="true"],
+body.evm-body .evm-seg-inked .evm-seg-opt[aria-selected="true"],
+html[data-theme="dark"] body.evm-body .evm-seg-inked .evm-seg-opt[aria-pressed="true"],
+html[data-theme="dark"] body.evm-body .evm-seg-inked .evm-seg-opt[aria-selected="true"] { background: transparent; box-shadow: none; }
+@media (prefers-reduced-motion: reduce) {
+	body.evm-body .evm-tabbar.evm-ink-anim .evm-tab-ink,
+	body.evm-body .evm-seg-ink.evm-ink-anim { transition: none; }
+}
+body.evm-body .evm-person { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 6px 0; border-top: 1px solid var(--evm-divider); color: inherit; text-decoration: none; }
+body.evm-body .evm-avatar {
+	flex: 0 0 auto; width: 36px; height: 36px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center;
+	background: #475569; color: #fff; font-size: 0.8125rem; font-weight: 700; letter-spacing: 0.02em; overflow: hidden;
+}
+body.evm-body .evm-avatar img { width: 100%; height: 100%; object-fit: cover; }
+/* Eight tones from Core.avatarTone(persona); white initials >= 5:1 on every light tone,
+   >= 7:1 on the deeper dark twins. Decorative (aria-hidden); the name is the content. */
+body.evm-body .evm-avatar[data-c="0"] { background: #0e7490; }
+body.evm-body .evm-avatar[data-c="1"] { background: #1d4ed8; }
+body.evm-body .evm-avatar[data-c="2"] { background: #6d28d9; }
+body.evm-body .evm-avatar[data-c="3"] { background: #be185d; }
+body.evm-body .evm-avatar[data-c="4"] { background: #b91c1c; }
+body.evm-body .evm-avatar[data-c="5"] { background: #c2410c; }
+body.evm-body .evm-avatar[data-c="6"] { background: #15803d; }
+body.evm-body .evm-avatar[data-c="7"] { background: #475569; }
+html[data-theme="dark"] body.evm-body .evm-avatar[data-c="0"] { background: #155e75; }
+html[data-theme="dark"] body.evm-body .evm-avatar[data-c="1"] { background: #1e40af; }
+html[data-theme="dark"] body.evm-body .evm-avatar[data-c="2"] { background: #5b21b6; }
+html[data-theme="dark"] body.evm-body .evm-avatar[data-c="3"] { background: #9d174d; }
+html[data-theme="dark"] body.evm-body .evm-avatar[data-c="4"] { background: #991b1b; }
+html[data-theme="dark"] body.evm-body .evm-avatar[data-c="5"] { background: #9a3412; }
+html[data-theme="dark"] body.evm-body .evm-avatar[data-c="6"] { background: #166534; }
+html[data-theme="dark"] body.evm-body .evm-avatar[data-c="7"] { background: #52607a; }
+body.evm-body .evm-person-name { display: block; font-weight: 700; min-width: 0; overflow-wrap: anywhere; }
+body.evm-body .evm-person-meta { display: block; font-size: 0.8125rem; color: var(--evm-muted); }
+body.evm-body .evm-letter { padding: 12px 0 4px; font-size: 0.8125rem; font-weight: 700; color: var(--evm-muted); }
+body.evm-body .evm-staff-role { padding: 16px 0 4px; font-size: 0.8125rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--evm-muted); }
+
+/* Inline links inside running text (Feast staff, help line, Hosted by, Led by): a 44px hit
+   area from padding, cancelled by negative margin so the line height does not change. */
+body.evm-body .evm-inline-link,
+body.evm-body a.evm-person-name,
+body.evm-body .evm-info-about-body a {
+	display: inline-block; padding: 13px 0; margin: -13px 0; overflow-wrap: anywhere;
+}
+body.evm-body .evm-inline-link,
+body.evm-body a.evm-person-name { font-weight: 700; }
+body.evm-body .evm-inline-link + .evm-inline-link { margin-left: 2px; }
+
+/* ---- Info ---- */
+body.evm-body .evm-info-links a { display: flex; align-items: center; min-height: var(--evm-tap); }
+body.evm-body .evm-info-about + *,
+body.evm-body .evm-info-when + *,
+body.evm-body .evm-info-where + *,
+body.evm-body .evm-info-fees + *,
+body.evm-body .evm-info-links + * { margin-top: 12px; }
+
+/* ---- Buttons ---- */
+body.evm-body .evm-btn {
+	display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: var(--evm-tap); padding: 0 18px;
+	border-radius: var(--evm-radius-sm); border: 1px solid var(--evm-border); background: var(--evm-card); color: var(--evm-text);
+	font-weight: 700; text-decoration: none; cursor: pointer;
+}
+body.evm-body .evm-btn-primary { background: var(--evm-accent-solid); border-color: var(--evm-accent-solid); color: #fff; }
+body.evm-body .evm-btn-ghost { background: none; border-color: transparent; color: var(--evm-link); }
+
+/* ---- Empty states / toast ---- */
+body.evm-body .evm-empty { text-align: center; padding: 32px 16px; color: var(--evm-muted); }
+body.evm-body .evm-empty-icon { display: block; width: auto; margin: 0 auto 10px; font-size: 2.5rem; line-height: 1; color: var(--evm-empty-ink); opacity: 0.7; }
+body.evm-body .evm-empty-title { font-size: 1rem; font-weight: 700; color: var(--evm-text); margin-bottom: 4px; }
+body.evm-body .evm-empty-text { font-size: 0.9375rem; }
+body.evm-body .evm-toast {
+	position: fixed; left: 50%; transform: translateX(-50%); z-index: 150; max-width: calc(100% - 32px);
+	bottom: calc(var(--evm-tabbar-h) + env(safe-area-inset-bottom) + 16px);
+	padding: 10px 16px; border-radius: var(--evm-radius-sm); background: var(--evm-bar-bg); color: var(--evm-bar-text);
+	font-size: 0.875rem; font-weight: 600; box-shadow: var(--evm-shadow);
+	pointer-events: none;
+}
+body.evm-body .evm-toast:empty { display: none; }
+/* Sheet + menu (classes for the JS: lock page scroll, full-width menu rows) */
+body.evm-body.evm-sheet-open { overflow: hidden; }
+body.evm-body .evm-menu-item { display: flex; width: 100%; justify-content: flex-start; margin-bottom: 8px; text-align: left; }
+
+/* ---- Pressed feedback (:active) ----
+   Every tappable thing answers the finger within 80ms: an ink wash and a 0.98 press.
+   Filled controls darken instead of washing. iOS needs a touchstart listener for :active
+   (evm-app.js adds a passive one). Reduced motion keeps the wash and drops the scale. */
+body.evm-body .evm-item,
+body.evm-body .evm-item-open,
+body.evm-body .evm-item-pin,
+body.evm-body .evm-person,
+body.evm-body .evm-chip,
+body.evm-body .evm-day,
+body.evm-body .evm-tab,
+body.evm-body .evm-btn,
+body.evm-body .evm-menu-item,
+body.evm-body .evm-seg-opt,
+body.evm-body .evm-rsvp-opt,
+body.evm-body .evm-card-more,
+body.evm-body .evm-counts,
+body.evm-body .evm-trow,
+body.evm-body .evm-info-links a,
+body.evm-body .evm-sheet-close,
+body.evm-body .evm-search-clear,
+body.evm-body .evm-jump-now,
+body.evm-body .evm-appbar-menu {
+	transition: transform var(--evm-press-ms) ease-out, background-color var(--evm-press-ms) ease-out, filter var(--evm-press-ms) ease-out;
+}
+body.evm-body .evm-item:has(> .evm-item-open:active) { transform: scale(0.98); }
+body.evm-body .evm-item-open:active,
+body.evm-body .evm-item-pin:active,
+body.evm-body .evm-person:active,
+body.evm-body .evm-chip:active,
+body.evm-body .evm-day:active,
+body.evm-body .evm-tab:active,
+body.evm-body .evm-btn:not(.evm-btn-primary):active,
+body.evm-body .evm-seg-opt:active,
+body.evm-body .evm-rsvp-opt:not([aria-pressed="true"]):active,
+body.evm-body .evm-card-more:active,
+body.evm-body .evm-counts:active,
+body.evm-body .evm-trow:active,
+body.evm-body .evm-info-links a:active,
+body.evm-body .evm-sheet-close:active,
+body.evm-body .evm-search-clear:active { background-color: var(--evm-press); }
+body.evm-body .evm-chip[aria-pressed="true"]:active,
+body.evm-body .evm-day[aria-pressed="true"]:active { background-image: linear-gradient(var(--evm-press), var(--evm-press)); }
+body.evm-body .evm-btn-primary:active,
+body.evm-body .evm-rsvp-opt[aria-pressed="true"]:active,
+body.evm-body .evm-jump-now:active { filter: brightness(0.9); transform: translateX(-50%) scale(0.98); }
+body.evm-body .evm-appbar-menu:active { background: rgba(255,255,255,0.12); }
+body.evm-body .evm-person:active,
+body.evm-body .evm-chip:active,
+body.evm-body .evm-day:active,
+body.evm-body .evm-tab:active,
+body.evm-body .evm-btn:active,
+body.evm-body .evm-seg-opt:active,
+body.evm-body .evm-rsvp-opt:active,
+body.evm-body .evm-counts:active,
+body.evm-body .evm-info-links a:active,
+body.evm-body .evm-item-pin:active { transform: scale(0.98); }
+body.evm-body .evm-card-more { border-radius: var(--evm-radius-sm); }
+body.evm-body .evm-person,
+body.evm-body .evm-info-links a { border-radius: var(--evm-radius-sm); }
+
+/* ---- Motion ---- */
+@keyframes evm-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+@keyframes evm-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes evm-slide-up { from { transform: translateY(100%); } to { transform: translateY(0); } }
+@media (prefers-reduced-motion: reduce) {
+	body.evm-body .evm-live-dot { animation: none; }
+	body.evm-body .evm-sheet-panel,
+	body.evm-body .evm-sheet-backdrop { animation: none; }
+	body.evm-body,
+	body.evm-body * { scroll-behavior: auto; }
+	body.evm-body .evm-item:active,
+	body.evm-body .evm-item-pin:active,
+	body.evm-body .evm-person:active,
+	body.evm-body .evm-chip:active,
+	body.evm-body .evm-day:active,
+	body.evm-body .evm-tab:active,
+	body.evm-body .evm-btn:active,
+	body.evm-body .evm-seg-opt:active,
+	body.evm-body .evm-rsvp-opt:active,
+	body.evm-body .evm-counts:active,
+	body.evm-body .evm-info-links a:active,
+	body.evm-body .evm-item:has(> .evm-item-open:active) { transform: none; }
+	body.evm-body .evm-jump-now:active { transform: translateX(-50%); }
+}
+@media (max-width: 340px) {
+	body.evm-body .evm-main { --ork-space-card: 12px; }
+	body.evm-body .evm-pill { padding: 3px 8px; }
+}
+
+/* ---- Today (field first) ----
+   Masthead (identity, <= 96px) -> Happening now / Up next as grouped lists -> paperwork
+   (a compact card only when something needs action; a quiet line once signed in today)
+   -> leading / pinned / next meal -> the counts line. The section heading is sr-only.
+   Wave-3 hook: these rules are scoped to .evm-body-today / .evm-tgroup*, so Agenda rows
+   (.evm-item outside a .evm-tgroup-list) are untouched. */
+body.evm-body .evm-section > .evm-sr + * { margin-top: 0; }
+body.evm-body .evm-body-today > * + * { margin-top: 20px; }
+body.evm-body .evm-body-today > .evm-quiet-group { margin-top: 8px; }
+body.evm-body .evm-body-today > .evm-counts { margin-top: 16px; }
+
+/* Masthead. Plate: the event's or the host's heraldry, unframed, on the neutral ground
+   (Banner Rule: identity lives here; the chrome stays neutral). Banner: the event's image. */
+body.evm-body .evm-masthead {
+	position: relative; display: flex; align-items: center; gap: 12px;
+	min-height: 56px; max-height: 96px; overflow: hidden;
+}
+body.evm-body .evm-masthead-plate { margin-top: -4px; padding: 0 4px; color: var(--evm-text); }
+body.evm-body .evm-masthead-heraldry { flex: 0 0 auto; display: block; width: 56px; height: 56px; object-fit: contain; }
+body.evm-body .evm-masthead-text { min-width: 0; flex: 1 1 auto; }
+body.evm-body .evm-masthead-dates { font-size: 1rem; font-weight: 700; line-height: 1.3; }
+body.evm-body .evm-masthead-meta {
+	font-size: 0.8125rem; line-height: 1.35; color: var(--evm-muted); margin-top: 2px;
+	display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+body.evm-body .evm-masthead-banner {
+	height: 96px; margin: -16px calc(-1 * var(--ork-space-card, 16px)) 0; padding: 12px var(--ork-space-card, 16px);
+	align-items: flex-end; color: #fff; background-color: var(--evm-bar-bg);
+	background-size: cover; background-repeat: no-repeat;
+}
+body.evm-body .evm-masthead-banner::before {
+	content: ""; position: absolute; inset: 0;
+	background: linear-gradient(to top, rgba(0, 0, 0, 0.75) 0%, rgba(0, 0, 0, 0.4) 60%, rgba(0, 0, 0, 0.15) 100%);
+}
+body.evm-body .evm-masthead-banner > * { position: relative; }
+body.evm-body .evm-masthead-banner .evm-masthead-heraldry {
+	width: 48px; height: 48px; padding: 3px; border-radius: var(--evm-radius-sm); background: rgba(255, 255, 255, 0.92);
+}
+body.evm-body .evm-masthead-banner .evm-masthead-meta { color: rgba(255, 255, 255, 0.92); }
+body.evm-body .evm-masthead-banner .evm-masthead-dates { text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5); }
+
+/* Grouped list: header outside, one inset card, full-width rows split by hairlines. */
+body.evm-body .evm-tgroup-title { font-size: 1.0625rem; font-weight: 700; line-height: 1.3; margin: 0 4px 8px; }
+body.evm-body .evm-tgroup-list {
+	background: var(--evm-card); border-radius: var(--evm-radius); box-shadow: var(--evm-shadow); overflow: hidden;
+}
+html[data-theme="dark"] body.evm-body .evm-tgroup-list { border: 1px solid var(--evm-border); box-shadow: none; }
+body.evm-body .evm-tgroup-list > .evm-item,
+html[data-theme="dark"] body.evm-body .evm-tgroup-list > .evm-item { margin: 0; border: 0; border-radius: 0; box-shadow: none; }
+body.evm-body .evm-tgroup-list > * + *,
+html[data-theme="dark"] body.evm-body .evm-tgroup-list > * + * { border-top: 1px solid var(--evm-divider); }
+body.evm-body .evm-tgroup-list > .evm-item:has(> .evm-item-open:active) { transform: none; }
+body.evm-body .evm-tgroup-foot { font-size: 0.8125rem; color: var(--evm-muted); margin: 6px 4px 0; }
+body.evm-body .evm-tgroup-more {
+	display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 8px;
+	min-height: var(--evm-tap); padding: 0 16px 0 17px; border-radius: 0; text-align: left;
+}
+body.evm-body .evm-tgroup-chev { flex: 0 0 auto; font-size: 0.75rem; color: var(--evm-muted); }
+body.evm-body .evm-trow {
+	display: flex; width: 100%; align-items: center; gap: 12px; min-height: 56px; padding: 10px 16px 10px 17px;
+	background: none; border: 0; text-align: left; cursor: pointer; color: inherit;
+}
+body.evm-body .evm-trow-body { flex: 1 1 auto; min-width: 0; }
+body.evm-body .evm-trow-menu { margin-top: 2px; color: var(--evm-text-2); }
+
+/* Paperwork card (only when something needs action, or RSVP still matters). Rows are the
+   card's own full-width rows; needs-action rows take the warn tint edge to edge. */
+body.evm-body .evm-body-today .evm-status-card { padding: 0; overflow: hidden; }
+body.evm-body .evm-status-card > .evm-status-row,
+body.evm-body .evm-status-card > .evm-status-row.evm-is-warn {
+	margin: 0; padding: 12px 16px; border: 0; border-radius: 0; border-top: 1px solid var(--evm-divider);
+}
+body.evm-body .evm-status-card > .evm-status-row.evm-is-warn + .evm-status-row.evm-is-warn { border-top: 1px solid var(--evm-warn-border); }
+body.evm-body .evm-status-card > :first-child { border-top: 0; }
+body.evm-body .evm-status-card .evm-rsvp-wrap { padding: 12px 16px 14px; border-top: 1px solid var(--evm-divider); }
+body.evm-body .evm-status-card .evm-rsvp-wrap:first-child { border-top: 0; }
+body.evm-body .evm-rsvp-label { font-size: 0.8125rem; font-weight: 600; color: var(--evm-muted); margin-bottom: 6px; }
+/* RSVP: an equal-thirds segmented control, one line at 320px. */
+body.evm-body .evm-rsvp.evm-seg { flex-wrap: nowrap; }
+body.evm-body .evm-rsvp .evm-seg-opt { min-width: 0; padding: 4px 2px; font-size: 0.8125rem; white-space: nowrap; }
+body.evm-body .evm-rsvp .evm-seg-opt:disabled { cursor: default; }
+
+/* Done states recede: a quiet footer line (13px, muted), check in the ok hue. */
+body.evm-body .evm-quiet-group { padding: 0 4px; }
+body.evm-body .evm-quiet-group:empty { display: none; }
+body.evm-body .evm-quiet { display: flex; align-items: center; gap: 6px; min-height: 24px; font-size: 0.8125rem; line-height: 1.35; color: var(--evm-muted); }
+body.evm-body .evm-quiet-icon { flex: 0 0 auto; width: 1em; font-size: 0.8125rem; text-align: center; }
+body.evm-body .evm-quiet-ok .evm-quiet-icon { color: var(--evm-ok); }
+body.evm-body .evm-quiet-link { font-size: 0.8125rem; }
+
+/* Counts: a calm stat line (not a button-looking card); the whole row opens People. */
+body.evm-body .evm-counts {
+	display: flex; align-items: center; gap: 10px; width: 100%; min-height: var(--evm-tap); padding: 8px 4px;
+	border: 0; border-top: 1px solid var(--evm-divider); border-radius: 0; background: none;
+	text-align: left; text-decoration: none; cursor: pointer; font: inherit; font-size: 0.875rem; color: var(--evm-muted);
+}
+body.evm-body .evm-counts-icon { flex: 0 0 auto; font-size: 0.875rem; }
+body.evm-body .evm-counts-line { flex: 1 1 auto; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 6px; }
+body.evm-body .evm-count { white-space: nowrap; }
+body.evm-body .evm-count-n { color: var(--evm-text); font-weight: 700; }
+
+/* =====================================================================================
+   Wave 3: Agenda header, sheets + menu, People, Feast, Info. Reuses the wave-1 tokens
+   (data-evm-cat colour, --evm-now*, --evm-ok*, warn, press) and the wave-2 grouped list
+   (.evm-tgroup / .evm-tgroup-list).
+   ===================================================================================== */
+
+/* ---- Agenda header: one sticky block under the app chrome ---- */
+body.evm-body .evm-ag-head {
+	position: sticky; top: var(--evm-sticky-top); z-index: 20;
+	margin: -16px calc(-1 * var(--ork-space-card, 16px)) 0; padding: 8px var(--ork-space-card, 16px) 2px;
+	background: var(--evm-ground); box-shadow: 0 1px 0 var(--evm-divider);
+}
+body.evm-body .evm-ag-row { display: flex; align-items: center; gap: 8px; }
+body.evm-body .evm-pin-filter { flex: 0 0 auto; padding: 0 14px 0 12px; }
+body.evm-body .evm-pin-filter[aria-pressed="true"] .evm-chip-icon { color: var(--evm-accent-solid); }
+html[data-theme="dark"] body.evm-body .evm-pin-filter[aria-pressed="true"] .evm-chip-icon { color: var(--evm-accent); }
+body.evm-body .evm-dayseg { margin-top: 8px; flex-wrap: nowrap; }
+body.evm-body .evm-dayseg .evm-seg-opt {
+	min-width: 0; padding: 4px 2px; white-space: nowrap;
+	display: inline-flex; align-items: center; justify-content: center; gap: 6px; font-size: 0.875rem;
+}
+body.evm-body .evm-today-dot { flex: 0 0 auto; width: 7px; height: 7px; border-radius: 50%; background: var(--evm-now); }
+/* Chips: scroll snap, and a right-edge fade so the overflow reads as scrollable. */
+body.evm-body .evm-ag-chips {
+	margin: 4px calc(-1 * var(--ork-space-card, 16px)) 0; padding: 4px var(--ork-space-card, 16px) 6px;
+	scroll-snap-type: x proximity; scroll-padding-inline: var(--ork-space-card, 16px);
+	-webkit-mask-image: linear-gradient(to right, #000 0, #000 calc(100% - 40px), transparent 100%);
+	mask-image: linear-gradient(to right, #000 0, #000 calc(100% - 40px), transparent 100%);
+}
+body.evm-body .evm-ag-chips .evm-chip { scroll-snap-align: start; }
+body.evm-body .evm-ag-chips .evm-chip:last-child { margin-right: 32px; }
+body.evm-body .evm-chip-check { font-size: 0.75rem; }
+body.evm-body .evm-chip[aria-pressed="true"] { font-weight: 700; }
+body.evm-body .evm-body-agenda > .evm-agenda-list { margin-top: 4px; }
+
+/* ---- Sheets: grabber, drag, actions ---- */
+body.evm-body .evm-sheet-panel {
+	padding-top: 0;
+	transition: transform 280ms cubic-bezier(0.32, 0.72, 0, 1);
+	will-change: transform;
+}
+body.evm-body .evm-sheet-panel.evm-is-dragging { transition: none; }
+body.evm-body .evm-sheet-panel.evm-is-leaving { transition: transform 200ms cubic-bezier(0.4, 0, 1, 1); }
+body.evm-body .evm-sheet-backdrop { transition: opacity 200ms ease-out; }
+body.evm-body .evm-sheet-grab {
+	position: sticky; top: 0; z-index: 2; height: 44px; margin: 0 calc(-1 * 16px) -20px;
+	display: flex; justify-content: center; align-items: flex-start;
+	touch-action: none; cursor: grab; -webkit-user-select: none; user-select: none;
+}
+body.evm-body .evm-sheet-panel.evm-is-dragging .evm-sheet-grab { cursor: grabbing; }
+body.evm-body .evm-sheet-grabber { display: block; width: 36px; height: 5px; margin-top: 8px; border-radius: 999px; background: var(--evm-border); }
+body.evm-body .evm-sheet-close { z-index: 3; border-radius: var(--evm-radius-sm); }
+body.evm-body .evm-sheet-panel > .evm-sheet-cats { padding-right: 44px; min-height: 24px; }
+body.evm-body .evm-sheet-panel > .evm-sheet-cats .evm-badge { margin: 0 4px 4px 0; }
+body.evm-body .evm-sheet-panel > .evm-section-title { margin: 6px 44px 10px 0; }
+body.evm-body .evm-sheet-heading { margin: 4px 44px 12px 4px; font-size: 1.0625rem; }
+body.evm-body .evm-sheet-line { display: flex; align-items: baseline; gap: 8px; margin-top: 6px; color: var(--evm-text-2); }
+body.evm-body .evm-sheet-line > i { flex: 0 0 1.1em; text-align: center; color: var(--evm-muted); font-size: 0.875rem; }
+body.evm-body .evm-sheet-panel > .evm-meal-row,
+body.evm-body .evm-sheet-panel > .evm-meal-menu { margin-top: 10px; }
+/* Menu, switch and share sheets: grouped cards on the ground, native settings style. */
+body.evm-body .evm-sheet-menu { background: var(--evm-ground); }
+body.evm-body .evm-ilist + .evm-ilist { margin-top: 16px; }
+
+/* Equal action grid: icon over label (sheet), or icon beside label ('row' variant). */
+body.evm-body .evm-act-grid { display: grid; gap: 8px; margin-top: 16px; }
+body.evm-body .evm-act-grid-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+body.evm-body .evm-act-grid-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+body.evm-body .evm-act-grid-solo { grid-template-columns: minmax(0, 1fr); }
+body.evm-body .evm-act {
+	display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
+	min-height: 64px; padding: 8px 4px; border: 1px solid transparent; border-radius: var(--evm-radius-sm);
+	background: var(--evm-fill); color: var(--evm-text); font: inherit; font-size: 0.8125rem; font-weight: 600; line-height: 1.2;
+	text-align: center; text-decoration: none; cursor: pointer; overflow-wrap: anywhere;
+	transition: transform var(--evm-press-ms) ease-out, background-color var(--evm-press-ms) ease-out;
+}
+body.evm-body .evm-act > i { font-size: 1.25rem; color: var(--evm-accent-solid); }
+html[data-theme="dark"] body.evm-body .evm-act > i { color: var(--evm-accent); }
+body.evm-body .evm-act[aria-pressed="true"] { background: var(--evm-accent-soft); border-color: var(--evm-accent); }
+html[data-theme="dark"] body.evm-body .evm-act[aria-pressed="true"] .evm-act-label { color: var(--evm-accent); }
+body.evm-body .evm-act-grid-row .evm-act { flex-direction: row; min-height: 48px; padding: 8px 10px; gap: 8px; font-size: 0.875rem; }
+body.evm-body .evm-act-grid-row .evm-act > i { font-size: 1rem; }
+/* Narrow phones: 2-up action pairs switch to icon-over-label so long labels keep one line each. */
+@media (max-width: 359px) {
+	body.evm-body .evm-act-grid-row .evm-act { flex-direction: column; min-height: 56px; gap: 4px; padding: 8px 6px; font-size: 0.8125rem; }
+}
+body.evm-body .evm-act:active { background-image: linear-gradient(var(--evm-press), var(--evm-press)); transform: scale(0.98); }
+
+/* ---- Inset list rows (menu, Links, hosts, staff, switch event) ---- */
+body.evm-body .evm-irow {
+	display: flex; width: 100%; align-items: center; gap: 12px; min-height: 52px; padding: 8px 14px 8px 12px;
+	background: none; border: 0; border-radius: 0; text-align: left; font: inherit; color: var(--evm-text);
+	text-decoration: none; cursor: pointer;
+	transition: background-color var(--evm-press-ms) ease-out;
+}
+body.evm-body .evm-irow:active { background-color: var(--evm-press); }
+/* .evm-irow resets border; restore the grouped-list hairline between rows (both themes). */
+body.evm-body .evm-tgroup-list > * + .evm-irow { border-top: 1px solid var(--evm-divider); }
+body.evm-body a.evm-irow:hover,
+body.evm-body a.evm-irow:focus,
+body.evm-body a.evm-act:hover,
+body.evm-body a.evm-act:focus { color: var(--evm-text); text-decoration: none; }
+body.evm-body .evm-irow-ico {
+	flex: 0 0 auto; width: 30px; height: 30px; border-radius: 8px; display: inline-flex; align-items: center; justify-content: center;
+	background: var(--evm-accent-soft); color: var(--evm-accent-solid); font-size: 0.875rem;
+}
+html[data-theme="dark"] body.evm-body .evm-irow-ico { color: var(--evm-accent); }
+body.evm-body .evm-irow-neutral .evm-irow-ico { background: var(--evm-fill); color: var(--evm-text-2); }
+body.evm-body .evm-irow-danger .evm-irow-ico { background: var(--evm-danger-bg); color: var(--evm-danger-text); }
+body.evm-body .evm-irow-danger .evm-irow-label { color: var(--evm-danger-text); }
+body.evm-body .evm-irow-body { flex: 1 1 auto; min-width: 0; }
+body.evm-body .evm-irow-label { display: block; font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
+body.evm-body .evm-irow-sub { display: block; font-size: 0.8125rem; line-height: 1.35; color: var(--evm-muted); margin-top: 1px; }
+body.evm-body .evm-irow-trail { flex: 0 0 auto; font-size: 0.75rem; color: var(--evm-muted); }
+body.evm-body .evm-irow-chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+body.evm-body .evm-staff-list .evm-irow { min-height: 56px; }
+
+/* ---- People ---- */
+body.evm-body .evm-person-body { flex: 1 1 auto; min-width: 0; }
+body.evm-body .evm-person-line { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; }
+body.evm-body .evm-person-line .evm-person-name { display: inline; }
+body.evm-body .evm-person-badges { display: inline-flex; gap: 4px; }
+body.evm-body .evm-letter { position: sticky; top: calc(var(--evm-sticky-top) + 52px); z-index: 10; background: var(--evm-ground); pointer-events: none; }
+body.evm-body .evm-people-body > .evm-staff-list { margin-top: 12px; }
+body.evm-body .evm-people-body > .evm-help-line { margin-top: 12px; padding: 0 4px; }
+body.evm-body .evm-empty .evm-btn { margin-top: 16px; }
+
+/* ---- Feast ---- */
+body.evm-body .evm-body-feast > * + * { margin-top: 12px; }
+body.evm-body .evm-body-feast > .evm-meal-day { margin-top: 20px; }
+body.evm-body .evm-feast-notes { padding: 0 4px; }
+body.evm-body .evm-feast-notes > * + * { margin-top: 2px; }
+body.evm-body .evm-run-by { line-height: 1.5; }
+body.evm-body .evm-run-by .evm-inline-link { font-weight: 600; }
+body.evm-body .evm-meal-lines { margin-top: 8px; line-height: 1.5; }
+body.evm-body .evm-meal .evm-run-by { margin-top: 8px; }
+body.evm-body .evm-meal .evm-act-grid { margin-top: 12px; }
+body.evm-body .evm-meal-past { padding: 0; overflow: hidden; }
+body.evm-body .evm-meal-past-row {
+	display: flex; width: 100%; align-items: center; gap: 10px; min-height: var(--evm-tap); padding: 0 16px;
+	background: none; border: 0; text-align: left; font: inherit; color: var(--evm-text-2); cursor: pointer;
+	transition: background-color var(--evm-press-ms) ease-out;
+}
+body.evm-body .evm-meal-past-row:active { background-color: var(--evm-press); }
+body.evm-body .evm-meal-past-row .evm-item-icon { opacity: 0.7; }
+body.evm-body .evm-meal-past-title { flex: 1 1 auto; min-width: 0; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+body.evm-body .evm-meal-past-meta { flex: 0 0 auto; font-size: 0.8125rem; color: var(--evm-muted); white-space: nowrap; }
+body.evm-body .evm-diet-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+body.evm-body .evm-diet-tag {
+	display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px; border-radius: 999px;
+	font-size: 0.75rem; font-weight: 700; line-height: 1.4; background: var(--evm-ok-bg); color: var(--evm-ok-text);
+}
+body.evm-body .evm-diet-tag > i { font-size: 0.75rem; }
+body.evm-body .evm-diet-tag-severe { background: var(--evm-warn-bg); color: var(--evm-warn-text); box-shadow: inset 0 0 0 1px var(--evm-warn-border); }
+body.evm-body .evm-diet { background: var(--evm-card); border-radius: var(--evm-radius); box-shadow: var(--evm-shadow); padding: 14px 16px; }
+html[data-theme="dark"] body.evm-body .evm-diet { border: 1px solid var(--evm-border); box-shadow: none; }
+body.evm-body .evm-diet .evm-card-title { margin-bottom: 0; }
+body.evm-body .evm-diet-foot { margin-top: 10px; }
+body.evm-body .evm-diet-line { display: flex; align-items: center; gap: 6px; min-height: var(--evm-tap); padding: 0 4px; font-size: 0.875rem; color: var(--evm-muted); }
+body.evm-body .evm-ok-ink { color: var(--evm-ok); }
+
+/* ---- Info ---- */
+body.evm-body .evm-body-info > * + * { margin-top: 16px; }
+body.evm-body .evm-venue-name { font-weight: 700; }
+body.evm-body .evm-venue-addr { color: var(--evm-text-2); }
+body.evm-body .evm-venue-name + .evm-venue-addr { margin-top: 2px; }
+body.evm-body .evm-info-where .evm-act-grid,
+body.evm-body .evm-info-when .evm-btn { margin-top: 12px; }
+body.evm-body .evm-help-card { display: flex; align-items: flex-start; gap: 12px; padding: 14px 16px; }
+body.evm-body .evm-help-icon { flex: 0 0 auto; margin-top: 2px; font-size: 1.125rem; color: var(--evm-accent-solid); }
+html[data-theme="dark"] body.evm-body .evm-help-icon { color: var(--evm-accent); }
+body.evm-body .evm-help-card .evm-help-line { font-size: 0.875rem; color: var(--evm-text-2); }
+body.evm-body .evm-info-actions .evm-act { background: var(--evm-card); box-shadow: var(--evm-shadow); }
+html[data-theme="dark"] body.evm-body .evm-info-actions .evm-act { border-color: var(--evm-border); box-shadow: none; }
+
+@media (prefers-reduced-motion: reduce) {
+	body.evm-body .evm-sheet-panel,
+	body.evm-body .evm-sheet-panel.evm-is-leaving,
+	body.evm-body .evm-sheet-backdrop { transition: none; }
+	body.evm-body .evm-act:active { transform: none; }
+}
+
+
+/* ---- UI motion (tab entrance is script-driven; these are the CSS halves) ---- */
+/* Changed rows: a slow teal wash after a refresh brought an edit or a new item (class set by flashRows()). */
+body.evm-body { --evm-flash: color-mix(in srgb, var(--evm-accent) 30%, transparent); }
+body.evm-body .evm-item.evm-flash { animation: evm-flash 1500ms ease-out both; }
+@keyframes evm-flash { from { box-shadow: inset 0 0 0 999px var(--evm-flash); } to { box-shadow: inset 0 0 0 999px transparent; } }
+/* The reserved space under the app bar eases instead of jumping when a status line appears. */
+body.evm-body .evm-main { transition: padding-top 160ms ease-out; }
+/* Scroll elevation: shadows appear only once content scrolls under the pinned chrome. */
+body.evm-body .evm-appbar { transition: box-shadow 160ms ease-out; }
+body.evm-body.evm-scrolled .evm-appbar { box-shadow: 0 2px 10px rgba(15, 23, 42, 0.22); }
+body.evm-body .evm-ag-head, body.evm-body .evm-body-people .evm-search { transition: box-shadow 160ms ease-out; }
+body.evm-body .evm-ag-head.evm-stuck { box-shadow: 0 8px 12px -10px rgba(15, 23, 42, 0.45); }
+body.evm-body .evm-body-people .evm-search.evm-stuck { box-shadow: 0 8px 12px -10px rgba(15, 23, 42, 0.45); }
+html[data-theme="dark"] body.evm-body.evm-scrolled .evm-appbar { box-shadow: 0 2px 12px rgba(0, 0, 0, 0.55); }
+html[data-theme="dark"] body.evm-body .evm-ag-head.evm-stuck,
+html[data-theme="dark"] body.evm-body .evm-body-people .evm-search.evm-stuck { box-shadow: 0 8px 12px -10px rgba(0, 0, 0, 0.7); }
+@media (prefers-reduced-motion: reduce) {
+	body.evm-body .evm-item.evm-flash { animation: none; }
+	body.evm-body .evm-main, body.evm-body .evm-appbar,
+	body.evm-body .evm-ag-head, body.evm-body .evm-body-people .evm-search { transition: none; }
+}
+
+
+/* ---- Appearance row in the menu (Day | Night | Auto) ---- */
+body.evm-body .evm-theme-row { padding: 12px 14px 14px; }
+body.evm-body .evm-theme-label { font-size: 0.8125rem; font-weight: 600; color: var(--evm-muted); margin-bottom: 8px; }
+body.evm-body .evm-themeseg .evm-seg-opt { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-width: 0; }
+body.evm-body .evm-theme-icon { font-size: 0.9375rem; }
+
+/* =====================================================================================
+   Wide mode: unfolded foldables, tablets, desktop browsers. ONE trigger, mirrored in JS by
+   EvmCore.WIDE_MQ / isWide(): (min-width: 720px) and (min-height: 480px). Landscape phones
+   (too short for two panes), the folded cover screen and portrait phones never match, so
+   every rule below is additive and the phone layout above is untouched.
+   Shell: a left navigation rail (the bottom tab bar restyled), content to its right, centred
+   at --evm-wide-max. Today / Feast / People / Info gain columns (JS adds .evm-two-col and the
+   column wrappers only while wide). Agenda is master-detail (#evm-sec-agenda.evm-ag-split:
+   .evm-ag-master list | #evm-ag-detail pane; tokens --evm-master-w, --evm-pane-gap).
+   Hooks: body.evm-is-wide, #evm-sec-agenda.evm-ag-wide.
+   Sheets become centred dialogs; toast and the Now pill centre in the content area.
+   ===================================================================================== */
+@media (min-width: 720px) and (min-height: 480px) {
+	body.evm-body {
+		--evm-rail-w: 84px;
+		--evm-rail-x: calc(var(--evm-rail-w) + env(safe-area-inset-left)); /* space the rail takes */
+		--evm-wide-max: 1120px;
+		--evm-gutter: 24px;
+		--evm-pane-gap: 20px;
+		/* Agenda list column: 340-420px (42%), giving way (down to 280px) so the detail pane keeps
+		   >= 320px on narrow wide windows (720 boundary, 768 portrait). % = of the Agenda section. */
+		--evm-master-w: clamp(280px, min(max(340px, 42%), calc(100% - 320px - var(--evm-pane-gap))), 420px);
+		--evm-side-w: clamp(260px, 38%, 380px);    /* context column: Today, Feast, People staff */
+		--evm-ag-single-w: 640px;                  /* Agenda with no schedule posted (no split) */
+		/* Selected Agenda row: a 2px accent ring + a deeper teal fill than the now-tint, so it reads
+		   on plain and 'now' rows alike. */
+		--evm-sel-ring: var(--evm-accent-solid);
+		--evm-sel-bg: #ddecf0;
+		--evm-sel-bg: color-mix(in srgb, var(--evm-accent-solid) 14%, var(--evm-card));
+		--evm-dialog-w: 480px;
+		/* Rail selection pill: the accent pair (white on #0e7490 5.4:1; pill vs rail 5.4:1). */
+		--evm-rail-ind: var(--evm-accent-solid);
+		--evm-rail-ind-ink: #fff;
+		--evm-hover: rgba(26, 32, 44, 0.05);
+		--evm-hover: color-mix(in srgb, var(--evm-text) 5%, transparent);
+	}
+	html[data-theme="dark"] body.evm-body {
+		--evm-rail-ind: var(--evm-accent);         /* #4fd1c5; #1a202c on it 8.8:1, vs rail 6.3:1 */
+		--evm-rail-ind-ink: #1a202c;
+		--evm-hover: rgba(226, 232, 240, 0.07);
+		--evm-hover: color-mix(in srgb, var(--evm-text) 7%, transparent);
+		--evm-sel-ring: var(--evm-accent);
+		--evm-sel-bg: #114653;
+		--evm-sel-bg: color-mix(in srgb, var(--evm-accent) 12%, var(--evm-accent-soft));
+	}
+
+	/* ---- App bar: full width, its content on the content column ---- */
+	body.evm-body .evm-appbar { padding-left: var(--evm-rail-x); padding-right: env(safe-area-inset-right); }
+	body.evm-body .evm-appbar > div,
+	body.evm-body .evm-appbar-inner { max-width: calc(var(--evm-wide-max) + 2 * var(--evm-gutter)); padding: 0 calc(var(--evm-gutter) - 8px); }
+
+	/* ---- Content: right of the rail, no bottom bar to clear ---- */
+	body.evm-body .evm-main {
+		--ork-space-card: var(--evm-gutter);
+		max-width: none; margin: 0;
+		padding: calc(var(--evm-appbar-h) + env(safe-area-inset-top) + var(--evm-env-h) + var(--evm-status-h) + 16px)
+			calc(var(--evm-gutter) + env(safe-area-inset-right)) calc(env(safe-area-inset-bottom) + 32px) calc(var(--evm-rail-x) + var(--evm-gutter));
+	}
+	body.evm-body .evm-section { max-width: var(--evm-wide-max); margin-inline: auto; }
+	body.evm-body #evm-sec-agenda:not(.evm-ag-split) { max-width: var(--evm-ag-single-w); }
+	body.evm-body .evm-masthead-banner { margin: 0; border-radius: var(--evm-radius); }
+
+	/* ---- Navigation rail ---- */
+	body.evm-body .evm-tabbar {
+		top: var(--evm-sticky-top); right: auto; bottom: 0; left: 0; z-index: 98; /* transient status text overlays it */
+		width: var(--evm-rail-x);
+		flex-direction: column; justify-content: flex-start; align-items: stretch; gap: 4px;
+		padding: 12px 0 calc(12px + env(safe-area-inset-bottom)) env(safe-area-inset-left);
+		border-top: 0; border-right: 1px solid var(--evm-divider);
+		overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none;
+	}
+	body.evm-body .evm-tabbar::-webkit-scrollbar { display: none; }
+	body.evm-body .evm-tab {
+		z-index: 1; flex: 0 0 auto; width: 100%; max-width: none; min-height: 64px; padding: 6px 0;
+		gap: 4px; border-top: 0; border-radius: var(--evm-radius-sm);
+	}
+	body.evm-body .evm-tab-icon {
+		display: flex; align-items: center; justify-content: center; width: 56px; height: 32px; border-radius: 999px;
+		transition: color 160ms ease-out, background-color 160ms ease-out;
+	}
+	/* Without the script the icon carries the pill; once placed, the sliding ink does. */
+	body.evm-body .evm-tab[aria-current="page"] .evm-tab-icon { background: var(--evm-rail-ind); color: var(--evm-rail-ind-ink); }
+	body.evm-body .evm-tabbar.evm-ink-on .evm-tab[aria-current="page"] .evm-tab-icon { background: transparent; }
+	body.evm-body .evm-tab[aria-current="page"] .evm-tab-label { font-weight: 700; }
+	body.evm-body .evm-tab-ink { z-index: 0; width: 56px; height: 32px; border-radius: 999px; background: var(--evm-rail-ind); }
+	body.evm-body .evm-tabbar:not(.evm-ink-on) .evm-tab-ink { visibility: hidden; }
+	body.evm-body .evm-tabbar.evm-ink-anim .evm-tab-ink { transition: transform 200ms cubic-bezier(.3,.9,.3,1); }
+	/* Agenda live dot: top-right of the icon, ringed so it reads on the selection pill too. */
+	body.evm-body .evm-tab-dot { top: 9px; left: calc(50% + 11px); box-shadow: 0 0 0 2px var(--evm-card); z-index: 2; }
+	body.evm-body .evm-tab:focus-visible { outline-offset: -2px; }
+
+	/* ---- Today: masthead across; the field left, context right ---- */
+	body.evm-body .evm-body-today.evm-two-col {
+		display: grid; grid-template-columns: minmax(0, 1fr) var(--evm-side-w); column-gap: var(--evm-gutter); row-gap: 20px; align-items: start;
+	}
+	body.evm-body .evm-body-today.evm-two-col > * { margin-top: 0; }
+	body.evm-body .evm-body-today.evm-two-col > .evm-masthead { grid-column: 1 / -1; }
+	body.evm-body .evm-today-col { min-width: 0; }
+	body.evm-body .evm-today-col > * + * { margin-top: 20px; }
+	body.evm-body .evm-today-col > .evm-quiet-group { margin-top: 8px; }
+	body.evm-body .evm-today-col > .evm-counts { margin-top: 16px; }
+	body.evm-body .evm-today-col > :first-child { margin-top: 0; }
+
+	/* ---- Feast: meals left; your dietary profile + feast notes stay in view on the right ---- */
+	body.evm-body .evm-body-feast.evm-two-col {
+		display: grid; grid-template-columns: minmax(0, 1fr) var(--evm-side-w); column-gap: var(--evm-gutter); align-items: start;
+	}
+	body.evm-body .evm-body-feast.evm-two-col > * { margin-top: 0; }
+	body.evm-body .evm-feast-col { min-width: 0; }
+	body.evm-body .evm-feast-main { grid-column: 1; grid-row: 1; }
+	body.evm-body .evm-feast-side {
+		grid-column: 2; grid-row: 1; position: sticky; top: calc(var(--evm-sticky-top) + 16px);
+		max-height: calc(100vh - var(--evm-sticky-top) - 32px); max-height: calc(100dvh - var(--evm-sticky-top) - 32px); overflow-y: auto;
+	}
+	body.evm-body .evm-feast-col > * + * { margin-top: 12px; }
+	body.evm-body .evm-feast-main > .evm-meal-day + .evm-meal-day { margin-top: 24px; }
+	/* The side column's lines share one left edge: a wrapped second "Feast run by" name starts
+	   flush (the ", " already separates the names), and the allergen note lines up with the notes. */
+	body.evm-body .evm-feast-side .evm-run-by .evm-inline-link + .evm-inline-link { margin-left: 0; }
+	body.evm-body .evm-feast-side > .evm-feast-notes + .evm-item-meta { padding: 0 4px; }
+
+	/* ---- People: roster pane + staff pane; no Signed in | Staff switch ---- */
+	body.evm-body .evm-body-people.evm-two-col {
+		display: grid; grid-template-columns: minmax(0, 1fr) var(--evm-side-w); column-gap: var(--evm-gutter); align-items: start;
+	}
+	body.evm-body .evm-people-pane { min-width: 0; }
+	body.evm-body .evm-pane-title:focus { outline: none; }
+	body.evm-body .evm-pane-title:focus-visible { outline: 2px solid var(--evm-accent); outline-offset: 2px; border-radius: 2px; }
+	/* The sticky search covers its own pane only (the gutter is narrower than the page gutter). */
+	body.evm-body .evm-people-pane .evm-search { margin: 0 -4px 8px; padding: 4px; }
+	body.evm-body .evm-people-pane .evm-people-controls { margin-bottom: 4px; }
+	body.evm-body .evm-people-staff-body > .evm-staff-list { margin-top: 0; }
+
+	/* ---- Info: About / When / Where left; Admission / Links / Hosted by / help right ---- */
+	body.evm-body .evm-body-info.evm-two-col {
+		display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--evm-gutter); align-items: start;
+	}
+	body.evm-body .evm-body-info.evm-two-col > * { margin-top: 0; }
+	body.evm-body .evm-info-col { min-width: 0; }
+	body.evm-body .evm-info-col > * + * { margin-top: 16px; }
+
+	/* ---- Agenda: master (sticky header + list; scrolls with the page) | detail (sticky pane, own
+	   scroll). Page scroll stays the list's, so Jump to now, the filter FLIP and the sticky header
+	   work as on the phone. Wave C (book posture) aligns the two columns to the segments. */
+	body.evm-body #evm-sec-agenda.evm-ag-split {
+		display: grid; grid-template-columns: var(--evm-master-w) minmax(0, 1fr); column-gap: var(--evm-pane-gap); align-items: start;
+	}
+	/* The grid row is the sticky pane's limit: it has to end exactly at the pane's 16px bottom gap
+	   when the page is scrolled to the end, or the pane rides up there. The main column keeps 32px
+	   below the section, so the row grows 16px and the section gives the same 16px back. */
+	body.evm-body #evm-sec-agenda.evm-ag-split { margin-bottom: -16px; }
+	body.evm-body .evm-ag-master { grid-column: 1; grid-row: 1; min-width: 0; padding-bottom: 16px; }
+	/* The sticky header ends on the gap's midline, so it never paints over the pane. */
+	body.evm-body .evm-ag-master .evm-ag-head,
+	body.evm-body .evm-ag-master .evm-ag-chips { margin-right: calc(var(--evm-pane-gap) / -2); padding-right: calc(var(--evm-pane-gap) / 2); }
+	body.evm-body .evm-ag-master .evm-item.evm-is-selected { background: var(--evm-sel-bg); }
+	body.evm-body .evm-ag-master .evm-item.evm-is-selected::after {
+		content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none;
+		border: 2px solid var(--evm-sel-ring); border-radius: inherit;
+	}
+	body.evm-body .evm-ag-detail {
+		grid-column: 2; grid-row: 1; min-width: 0;
+		position: sticky; top: calc(var(--evm-sticky-top) + 8px); margin-top: -8px; /* level with the search row; no jump on stick */
+		height: calc(100vh - var(--evm-sticky-top) - 24px); height: calc(100dvh - var(--evm-sticky-top) - 24px);
+		overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--evm-border) transparent;
+		background: var(--evm-card); border-radius: var(--evm-radius); box-shadow: var(--evm-shadow);
+	}
+	html[data-theme="dark"] body.evm-body .evm-ag-detail { border: 1px solid var(--evm-border); box-shadow: none; }
+	body.evm-body .evm-ag-d-bar {
+		position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 2px;
+		padding: 4px 6px 4px 20px; background: var(--evm-card); border-bottom: 1px solid var(--evm-divider);
+	}
+	body.evm-body .evm-ag-d-day {
+		flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+		font-size: 0.875rem; font-weight: 600; color: var(--evm-text-2);
+	}
+	body.evm-body .evm-ag-step {
+		flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center;
+		width: var(--evm-tap); height: var(--evm-tap); padding: 0; border: 0; border-radius: var(--evm-radius-sm);
+		background: none; color: var(--evm-text-2); font-size: 1rem; cursor: pointer;
+		transition: transform var(--evm-press-ms) ease-out, background-color var(--evm-press-ms) ease-out;
+	}
+	body.evm-body .evm-ag-step:focus-visible { outline-offset: -2px; }
+	body.evm-body .evm-ag-step[aria-disabled="true"] { opacity: 0.4; cursor: default; }
+	body.evm-body .evm-ag-step:not([aria-disabled="true"]):active { background-color: var(--evm-press); transform: scale(0.98); }
+	body.evm-body .evm-ag-d-body { padding: 16px 20px 0; }
+	body.evm-body .evm-ag-d-body > .evm-sheet-cats { min-height: 24px; }
+	body.evm-body .evm-ag-d-body > .evm-sheet-cats .evm-badge { margin: 0 4px 4px 0; }
+	body.evm-body .evm-ag-d-body > .evm-section-title { margin: 6px 0 10px; font-size: 1.375rem; text-wrap: balance; }
+	body.evm-body .evm-ag-d-body > .evm-meal-row,
+	body.evm-body .evm-ag-d-body > .evm-meal-menu { margin-top: 12px; max-width: 68ch; }
+	body.evm-body .evm-ag-d-body > .evm-meal-row { line-height: 1.55; }
+	/* The actions stay in reach at the pane's foot while a long description scrolls. */
+	body.evm-body .evm-ag-d-body > .evm-act-grid {
+		position: sticky; bottom: 0; z-index: 1; margin: 16px -20px 0; padding: 12px 20px 16px;
+		background: var(--evm-card); border-top: 1px solid var(--evm-divider);
+	}
+	body.evm-body .evm-ag-detail.evm-is-empty .evm-ag-d-body { display: flex; flex-direction: column; justify-content: center; min-height: 100%; padding-bottom: 16px; }
+
+	/* ---- Sheets become centred dialogs (no grabber, no drag; Esc, backdrop and Close stay) ---- */
+	body.evm-body .evm-sheet { align-items: center; padding: 24px; }
+	body.evm-body .evm-sheet-panel {
+		max-width: var(--evm-dialog-w); max-height: min(85vh, 760px); max-height: min(85dvh, 760px);
+		padding: 20px; border-radius: var(--evm-radius);
+		box-shadow: 0 25px 60px rgba(0, 0, 0, 0.25);
+		animation: evm-dialog-in 180ms cubic-bezier(.2,.8,.2,1);
+	}
+	html[data-theme="dark"] body.evm-body .evm-sheet-panel { border: 1px solid var(--evm-border); box-shadow: 0 25px 60px rgba(0, 0, 0, 0.5); }
+	body.evm-body .evm-sheet-grab { display: none; }
+	body.evm-body .evm-sheet-panel > .evm-sheet-cats { margin-top: 2px; }
+
+	/* ---- Toast and the Now pill: centred on the content area, no tab bar to clear ---- */
+	body.evm-body .evm-toast,
+	body.evm-body .evm-jump-now { left: calc(50% + var(--evm-rail-x) / 2); }
+	body.evm-body .evm-toast { bottom: calc(env(safe-area-inset-bottom) + 24px); max-width: calc(100% - var(--evm-rail-x) - 48px); }
+	body.evm-body .evm-jump-now { bottom: calc(env(safe-area-inset-bottom) + 24px); }
+
+	/* ---- Keyboard: rings inside clipped groups (overflow: hidden) draw inset ---- */
+	body.evm-body .evm-tgroup-list :focus-visible,
+	body.evm-body .evm-item-open:focus-visible,
+	body.evm-body .evm-item-pin:focus-visible,
+	body.evm-body .evm-meal-past-row:focus-visible { outline-offset: -2px; }
+}
+@keyframes evm-dialog-in { from { opacity: 0; transform: translateY(8px) scale(.98); } to { opacity: 1; transform: none; } }
+@media (min-width: 720px) and (min-height: 480px) and (prefers-reduced-motion: reduce) {
+	body.evm-body .evm-sheet-panel { animation: none; }
+	body.evm-body .evm-tab-icon { transition: none; }
+	body.evm-body .evm-ag-step:not([aria-disabled="true"]):active { transform: none; }
+}
+
+/* Pointer niceties (mouse / trackpad / S Pen hover), wide only and never required. */
+@media (min-width: 720px) and (min-height: 480px) and (hover: hover) {
+	body.evm-body .evm-item-open:hover,
+	body.evm-body .evm-trow:hover,
+	body.evm-body .evm-irow:hover,
+	body.evm-body .evm-person:hover,
+	body.evm-body .evm-meal-past-row:hover,
+	body.evm-body .evm-tgroup-more:hover,
+	body.evm-body .evm-counts:hover,
+	body.evm-body .evm-sheet-close:hover,
+	body.evm-body .evm-search-clear:hover,
+	body.evm-body .evm-ag-step:not([aria-disabled="true"]):hover { background-color: var(--evm-hover); }
+	/* The selected row keeps its look under the pointer. */
+	body.evm-body .evm-item.evm-is-selected > .evm-item-open:hover { background-color: transparent; }
+	body.evm-body .evm-item-pin:hover { color: var(--evm-text); }
+	body.evm-body .evm-item-pin[aria-pressed="true"]:hover { color: var(--evm-accent); }
+	body.evm-body .evm-chip:not([aria-pressed="true"]):hover,
+	body.evm-body .evm-day:not([aria-pressed="true"]):hover { background-color: var(--evm-fill); border-color: var(--evm-muted); }
+	body.evm-body .evm-seg-opt:not([aria-pressed="true"]):not([aria-selected="true"]):not(:disabled):hover { color: var(--evm-text); background-color: var(--evm-hover); }
+	body.evm-body .evm-btn:not(.evm-btn-primary):hover { background-color: var(--evm-fill); }
+	body.evm-body .evm-btn-primary:hover,
+	body.evm-body .evm-jump-now:hover { filter: brightness(0.95); }
+	body.evm-body .evm-act:hover { background-image: linear-gradient(var(--evm-hover), var(--evm-hover)); }
+	body.evm-body .evm-card-more:hover { text-decoration: underline; text-underline-offset: 3px; }
+	body.evm-body .evm-tab:not([aria-current="page"]):hover { color: var(--evm-text); }
+	body.evm-body .evm-tab:not([aria-current="page"]):hover .evm-tab-icon { background-color: var(--evm-fill); }
+	body.evm-body .evm-appbar-back:hover,
+	body.evm-body .evm-appbar-menu:hover { background: rgba(255, 255, 255, 0.08); }
+}
+
+/* =====================================================================================
+   Foldables: hinge / viewport-segment awareness. Progressive enhancement inside the wide
+   trigger; when the OS reports one segment (every normal window) nothing below matches.
+   BOOK POSTURE (vertical hinge, 2 horizontal segments): segment 0 holds the rail and every
+   left column (Agenda list, Today's field, Feast meals, People roster, Info A); segment 1
+   holds every right column (Agenda detail, context, dietary, Staff, Info B), the app-bar
+   menu (with the state pill), the toast and the centred dialogs. The column gap is the hinge
+   plus --evm-hinge-pad on each side, so no text or control straddles the fold.
+   FLEX MODE / TABLETOP (horizontal hinge, 2 vertical segments): the wide layout stays; the
+   rail fits its five destinations into the top segment and dialogs centre in the top
+   segment. Fixed chrome (app bar, status, sticky headers) is at the top; toast and Now pill
+   sit at the bottom, clear of the hinge.
+   env() fallbacks give a centre fold, but they only apply when the media feature matches.
+   Emulated with CDP Emulation.setDeviceMetricsOverride { displayFeature } (DESIGN §15).
+   ===================================================================================== */
+@media (min-width: 720px) and (min-height: 480px) and (horizontal-viewport-segments: 2) {
+	body.evm-body {
+		--evm-seg0-end: env(viewport-segment-right 0 0, 50vw);
+		--evm-seg1-start: env(viewport-segment-left 1 0, 50vw);
+		--evm-seg1-w: env(viewport-segment-width 1 0, 50vw);
+		--evm-hinge: calc(var(--evm-seg1-start) - var(--evm-seg0-end)); /* 0 on a Fold; non-zero on dual screens */
+		--evm-hinge-pad: 16px;
+		/* Every two-column layout: column 1 ends --evm-hinge-pad before the hinge, column 2 starts
+		   --evm-hinge-pad after it. The sections span the content box (rail-x + gutter .. -gutter). */
+		--evm-seg-col0: calc(var(--evm-seg0-end) - var(--evm-rail-x) - var(--evm-gutter) - var(--evm-hinge-pad));
+		--evm-seg-gap: calc(var(--evm-hinge) + 2 * var(--evm-hinge-pad));
+		--evm-master-w: var(--evm-seg-col0);
+		--evm-pane-gap: var(--evm-seg-gap);
+	}
+	body.evm-body .evm-section { max-width: none; margin-inline: 0; }
+	/* Agenda with no schedule (a single column): segment 0. */
+	body.evm-body #evm-sec-agenda:not(.evm-ag-split) { max-width: var(--evm-seg-col0); }
+	body.evm-body .evm-body-today.evm-two-col,
+	body.evm-body .evm-body-feast.evm-two-col,
+	body.evm-body .evm-body-people.evm-two-col,
+	body.evm-body .evm-body-info.evm-two-col { grid-template-columns: var(--evm-seg-col0) minmax(0, 1fr); column-gap: var(--evm-seg-gap); }
+	/* Today: the masthead heads the field column instead of spanning the fold; the context column
+	   rises to the top of segment 1 (the 1fr row absorbs its height, so the field never drops). */
+	body.evm-body .evm-body-today.evm-two-col { grid-template-rows: auto 1fr; }
+	body.evm-body .evm-body-today.evm-two-col > .evm-masthead { grid-column: 1; grid-row: 1; }
+	body.evm-body .evm-body-today.evm-two-col > .evm-today-field { grid-column: 1; grid-row: 2; }
+	body.evm-body .evm-body-today.evm-two-col > .evm-today-side { grid-column: 2; grid-row: 1 / span 2; }
+	/* Agenda's sticky header (and its chip scroller) stops at the hinge, not in it. */
+	body.evm-body .evm-ag-master .evm-ag-head,
+	body.evm-body .evm-ag-master .evm-ag-chips { margin-right: calc(-1 * var(--evm-hinge-pad)); padding-right: var(--evm-hinge-pad); }
+
+	/* App bar: back + title end before the hinge; the state pill and the menu sit at the end of
+	   segment 1 (nothing centred across the fold). The bar is fixed, so it anchors them. */
+	body.evm-body .evm-appbar { justify-content: flex-start; }
+	body.evm-body .evm-appbar > div,
+	body.evm-body .evm-appbar-inner { max-width: none; width: calc(var(--evm-seg0-end) - var(--evm-hinge-pad) - var(--evm-rail-x) + var(--evm-gutter) - 8px); margin: 0; }
+	body.evm-body .evm-appbar-menu,
+	body.evm-body .evm-appbar .evm-pill { position: absolute; }
+	body.evm-body .evm-appbar-menu { right: calc(var(--evm-gutter) - 8px + env(safe-area-inset-right)); top: calc(env(safe-area-inset-top) + (var(--evm-appbar-h) - var(--evm-tap)) / 2); }
+	body.evm-body .evm-appbar .evm-pill { right: calc(var(--evm-gutter) - 4px + var(--evm-tap) + env(safe-area-inset-right)); top: calc(env(safe-area-inset-top) + var(--evm-appbar-h) / 2); transform: translateY(-50%); }
+
+	/* Status line and env banner: text centred in segment 0 (the bands stay full width). */
+	body.evm-body .evm-status,
+	body.evm-body .evm-env { padding-right: calc(100vw - var(--evm-seg0-end) + var(--evm-hinge-pad)); }
+
+	/* Toast: centred in segment 1. The Now pill follows the list column (positionJump). */
+	body.evm-body .evm-toast { left: calc(var(--evm-seg1-start) + var(--evm-seg1-w) / 2); max-width: calc(var(--evm-seg1-w) - 32px); }
+
+	/* Dialogs: centred in segment 1, the side of the menu button. */
+	body.evm-body .evm-sheet { padding-left: calc(var(--evm-seg1-start) + 24px); }
+	body.evm-body .evm-sheet-panel { max-width: min(var(--evm-dialog-w), calc(var(--evm-seg1-w) - 48px)); }
+}
+
+@media (min-width: 720px) and (min-height: 480px) and (vertical-viewport-segments: 2) {
+	body.evm-body {
+		--evm-seg0-bottom: env(viewport-segment-bottom 0 0, 50vh);
+		--evm-seg0-h: env(viewport-segment-height 0 0, 50vh);
+		--evm-seg1-top: env(viewport-segment-top 0 1, 50vh);
+	}
+	/* The rail's destinations start just under the hinge: the lower half is the touch half in
+	   tabletop (One UI Flex mode puts controls there), and the top half of the window is shorter
+	   than five cells once the env banner or the status line shows. The rail scrolls if needed. */
+	body.evm-body .evm-tabbar { padding-top: max(12px, calc(var(--evm-seg1-top) - var(--evm-sticky-top) + 12px)); }
+	/* Agenda detail: the actions settle at the pane's foot (the lower half), never on the hinge. */
+	body.evm-body .evm-ag-detail:not(.evm-is-empty) { display: flex; flex-direction: column; }
+	body.evm-body .evm-ag-detail:not(.evm-is-empty) .evm-ag-d-body { flex: 1 0 auto; display: flex; flex-direction: column; }
+	body.evm-body .evm-ag-d-body > .evm-act-grid { margin-top: auto; }
+	/* Dialogs centre in the top segment; long ones scroll inside it. */
+	body.evm-body .evm-sheet { padding-bottom: calc(100vh - var(--evm-seg0-bottom) + 16px); padding-top: 16px; }
+	body.evm-body .evm-sheet-panel { max-height: calc(var(--evm-seg0-h) - 32px); }
+}

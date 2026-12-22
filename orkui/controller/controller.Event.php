@@ -34,6 +34,16 @@ class Controller_Event extends Controller
         }
     }
 
+    /** Entry alias: Event/mode/{e}[/{d}] -> EventMode/index/{e}[/{d}]. */
+    public function mode($p = null)
+    {
+        $parts = explode('/', (string)$p);
+        $e = preg_replace('/\D/', '', $parts[0] ?? '');
+        $d = preg_replace('/\D/', '', $parts[1] ?? '');
+        header('Location: ' . UIR . 'EventMode/index/' . $e . ($d !== '' ? '/' . $d : ''));
+        exit;
+    }
+
     public function index($event_id = null)
     {
         $event_id = (int) $event_id;
@@ -124,16 +134,7 @@ class Controller_Event extends Controller
 
         foreach ($details['CalendarEventDetails'] ?? [] as $cd) {
             $cd['_LocationDisplay'] = '';
-            $cd['_MapLink']         = '';
-            if (!empty($cd['Location'])) {
-                $loc = json_decode(stripslashes($cd['Location']));
-                if ($loc) {
-                    $pt = isset($loc->location) ? $loc->location : ($loc->bounds->northeast ?? null);
-                    if ($pt) {
-                        $cd['_MapLink'] = 'https://maps.google.com/maps?q=@' . $pt->lat . ',' . $pt->lng;
-                    }
-                }
-            }
+            $cd['_MapLink']         = Common::event_map_link($cd['Location'] ?? null);
             $parts = array_filter([
                 $cd['City']     ?? '',
                 $cd['Province'] ?? '',
@@ -547,16 +548,7 @@ class Controller_Event extends Controller
         }
 
         $cd      = $this->data['EventDetail'];
-        $mapLink = '';
-        if (!empty($cd['Location'])) {
-            $loc = json_decode(stripslashes($cd['Location']));
-            if ($loc) {
-                $pt = isset($loc->location) ? $loc->location : ($loc->bounds->northeast ?? null);
-                if ($pt) {
-                    $mapLink = 'https://maps.google.com/maps?q=@' . $pt->lat . ',' . $pt->lng;
-                }
-            }
-        }
+        $mapLink = Common::event_map_link($cd['Location'] ?? null);
         $this->data['MapLink'] = $mapLink;
 
         $now = time();

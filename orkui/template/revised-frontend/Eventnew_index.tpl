@@ -1,16 +1,7 @@
 <?php
-	require_once(DIR_LIB . 'Parsedown.php');
-
-	// Author-supplied links point off-site; losing the event page mid-read is
-	// disorienting, so every generated anchor opens in a new tab. rel guards
-	// against tabnabbing via window.opener.
-	function ev_link_new_tab(string $html): string {
-		return preg_replace('/<a\s+href=/i', '<a target="_blank" rel="noopener noreferrer" href=', $html);
-	}
-
+	// Author-supplied links open in a new tab (rel guards against tabnabbing); shared with Event Mode.
 	function ev_markdown(string $text): string {
-		$html = (new Parsedown())->setSafeMode(true)->setBreaksEnabled(true)->text($text);
-		return ev_link_new_tab(preg_replace('/<img[^>]*>/i', '', $html));
+		return ork_markdown_safe($text);
 	}
 
 	// Escape plain text and turn bare http/https URLs into new-tab links.
@@ -70,24 +61,14 @@
 
 	$eventName   = htmlspecialchars($info['Name'] ?? 'Event');
 	$hasHeraldry = !empty($info['HasHeraldry']);
-	$heraldryFile = $hasHeraldry ? Common::resolve_image_ext(DIR_EVENT_HERALDRY, sprintf('%05d', $eventId)) : '00000.jpg';
-	$heraldryFs   = DIR_EVENT_HERALDRY . $heraldryFile;
-	$heraldryVer  = ($hasHeraldry && file_exists($heraldryFs)) ? '?v=' . filemtime($heraldryFs) : '';
-	$heraldryUrl  = HTTP_EVENT_HERALDRY . $heraldryFile . $heraldryVer;
+	$heraldryUrl  = ($hasHeraldry ? Common::event_image_url(DIR_EVENT_HERALDRY, HTTP_EVENT_HERALDRY, $eventId) : '') ?: HTTP_EVENT_HERALDRY . '00000.jpg';
 
 	$hasBanner       = !empty($info['HasBanner']);
 	$bannerShowLogo  = !isset($info['BannerShowLogo']) || (int)$info['BannerShowLogo'] !== 0;
 	$bannerVignette  = !isset($info['BannerVignette']) || (int)$info['BannerVignette'] !== 0;
 	$bannerOffsetX   = isset($info['BannerOffsetX']) ? max(0, min(100, (int)$info['BannerOffsetX'])) : 50;
 	$bannerOffsetY   = isset($info['BannerOffsetY']) ? max(0, min(100, (int)$info['BannerOffsetY'])) : 50;
-	$bannerUrl       = '';
-	if ($hasBanner) {
-		$bannerFile = Common::resolve_image_ext(DIR_EVENT_BANNER, sprintf('%05d', $eventId));
-		$bannerFs   = DIR_EVENT_BANNER . $bannerFile;
-		if (file_exists($bannerFs)) {
-			$bannerUrl = HTTP_EVENT_BANNER . $bannerFile . '?v=' . filemtime($bannerFs);
-		}
-	}
+	$bannerUrl       = $hasBanner ? Common::event_image_url(DIR_EVENT_BANNER, HTTP_EVENT_BANNER, $eventId) : '';
 
 	$kingdomId   = (int)($info['KingdomId'] ?? 0);
 	$kingdomName = htmlspecialchars($info['KingdomName'] ?? '');
@@ -846,6 +827,9 @@ html[data-theme="dark"] .ev-ds-action-btn:hover{background:rgba(72,187,120,.2)}
 					<i class="fas fa-star"></i> <?= $userAttending === 'interested' ? 'Interested ✓' : 'Interested' ?>
 				</button>
 			</form>
+			<?php endif; ?>
+			<?php if ($loggedIn && $detailId > 0 && EventMode::IsRunning($cd['EventStart'] ?? null, $cd['EventEnd'] ?? null, date('Y-m-d H:i'))): ?>
+			<a class="ev-btn ev-btn-white" href="<?= UIR ?>EventMode/index/<?= (int)$eventId ?>/<?= $detailId ?>"><i class="fas fa-mobile-screen"></i> Enter Event Mode</a>
 			<?php endif; ?>
 
 		</div>
