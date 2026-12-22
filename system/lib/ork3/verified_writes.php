@@ -14,10 +14,32 @@ trait VerifiedWrites
     /** True while the open transaction belongs to a caller (RemoveItem -> SaveEntry). */
     private $txNested = false;
 
+    /** True once a read() failed: its empty answer means "unknown", not "none". beginTx() clears it. */
+    private $readFailed = false;
+
+    /** Run a SELECT and note when it fails, because a failed query looks just like one with no rows. */
+    private function read($sql)
+    {
+        global $DB;
+        $DB->Clear();
+        $rs = $DB->DataSet($sql);
+        if (!$rs || ($rs->__ERROR[0][1] ?? '') !== '00000') {
+            $this->readFailed = true;
+        }
+        return $rs;
+    }
+
+    /** $response, unless something it was built from could not be read. */
+    private function ifRead(array $response, $msg = 'This could not be read. Please try again.')
+    {
+        return $this->readFailed ? ProcessingError($msg) : $response;
+    }
+
     /** Start a transaction, or join the one the caller already opened. */
     private function beginTx()
     {
         global $DB;
+        $this->readFailed = false;
         $this->txNested = $DB->InTrans();
         if (!$this->txNested) {
             $DB->Clear();
@@ -25,10 +47,13 @@ trait VerifiedWrites
         }
     }
 
-    /** False when the COMMIT itself failed. A joined transaction is left for its owner to commit. */
+    /** False when a read failed or the COMMIT itself did. A joined transaction is left for its owner to commit. */
     private function commitTx()
     {
         global $DB;
+        if ($this->readFailed) {
+            return false;
+        }
         if ($this->txNested) {
             return true;
         }
@@ -63,9 +88,7 @@ trait VerifiedWrites
     /** Fresh DB snapshot of a row (all columns), or null. $lock (inside a transaction) = FOR UPDATE. */
     private function readRowFrom($table, $id, $lock = false)
     {
-        global $DB;
-        $DB->Clear();
-        $rs = $DB->DataSet("SELECT * FROM " . DB_PREFIX . "$table WHERE id=" . (int)$id . " LIMIT 1" . ($lock ? ' FOR UPDATE' : ''));
+        $rs = $this->read("SELECT * FROM " . DB_PREFIX . "$table WHERE id=" . (int)$id . " LIMIT 1" . ($lock ? ' FOR UPDATE' : ''));
         return ($rs && $rs->Next()) ? $rs->CurrentFieldSet() : null;
     }
 

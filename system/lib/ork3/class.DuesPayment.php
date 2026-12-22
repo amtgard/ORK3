@@ -30,6 +30,7 @@ class DuesPayment extends Ork3
     private const CANT_BOOK = "These dues can't be booked here.";
     private const DEALT_WITH = 'These dues already have a payment recorded or marked.';
     private const DUES_REVOKED = 'These dues are revoked.';
+    private const BEFORE_OPENING = 'These dues are from before your opening balance, so they need no entry.';
 
     private $link;
 
@@ -67,7 +68,7 @@ class DuesPayment extends Ork3
         }
         $cfg = $this->duesConfig($kingdom_id);
         $standing = Ork3::$Lib->player->GetDuesStanding((int)$mundane_id);
-        return Success(array(
+        return $this->ifRead(Success(array(
             'Persona'     => (string)$player['Persona'],
             'ParkId'      => $park_id,
             'KingdomId'   => $kingdom_id,
@@ -78,7 +79,7 @@ class DuesPayment extends Ork3
             'DuesUntil'   => $standing['DuesUntil'],
             'DuesForLife' => $standing['DuesForLife'],
             'Ledgers'     => $ledgers,
-        ));
+        )));
     }
 
     /** What the Record dues dialog needs for one treasury. */
@@ -90,9 +91,7 @@ class DuesPayment extends Ork3
         }
         $kingdom_id = (int)$ledger_id;
         if ($ledger_type === 'park') {
-            global $DB;
-            $DB->Clear();
-            $rs = $DB->DataSet("SELECT kingdom_id FROM " . DB_PREFIX . "park WHERE park_id = " . (int)$ledger_id . " LIMIT 1");
+            $rs = $this->read("SELECT kingdom_id FROM " . DB_PREFIX . "park WHERE park_id = " . (int)$ledger_id . " LIMIT 1");
             if (!$rs || !$rs->Next()) {
                 return InvalidParameter('Park not found.');
             }
@@ -100,7 +99,7 @@ class DuesPayment extends Ork3
         }
         $opening = $this->opening($ledger_type, $ledger_id);
         $cfg = $this->duesConfig($kingdom_id);
-        return Success(array(
+        return $this->ifRead(Success(array(
             'InUse'       => $opening !== null,
             'OpeningDate' => (string)$opening,
             'KingdomId'   => $kingdom_id,
@@ -108,7 +107,7 @@ class DuesPayment extends Ork3
             'Period'      => $cfg['Period'],
             'DuesAmount'  => $cfg['Amount'],
             'KingdomTake' => $cfg['Take'],
-        ));
+        )));
     }
 
     /**
@@ -152,37 +151,35 @@ class DuesPayment extends Ork3
             }
         }
 
-        $repeat = $this->repeatOf($uid, $key, $players);
-        if ($repeat !== null) {
-            return $repeat;
-        }
+        $this->beginTx();
+        // One save at a time per player, locked before the first plain read, so that a second click or
+        // another officer sees what the first one saved. The entries being linked are locked here too.
+        $this->lockRows('mundane', 'mundane_id', $players);
+        $this->lockRows('treasury_entry', 'id', array_map(fn ($row) => (int)$this->text($row, 'LinkEntryId'), $rows));
 
         $plan = array();
-        $errors = array();
-        foreach ($rows as $i => $row) {
-            $checked = $this->checkRow($uid, $row, $type, $ledger_id, $opening);
-            if (is_string($checked)) {
-                $errors[$i] = $checked;
-            } else {
-                $plan[$i] = $checked;
+        $stop = $this->repeatOf($uid, $key, $players);
+        if ($stop === null) {
+            $errors = array();
+            foreach ($rows as $i => $row) {
+                $checked = $this->checkRow($uid, $row, $type, $ledger_id, $opening);
+                if (is_string($checked)) {
+                    $errors[$i] = $checked;
+                } else {
+                    $plan[$i] = $checked;
+                }
             }
+            $stop = $errors ? InvalidParameter(array('Rows' => $errors), reset($errors))
+                : $this->askFirst($this->possibleDuplicates($plan, $type, $ledger_id, $opening), $this->text($data, 'Confirm'));
         }
-        if ($errors) {
-            return InvalidParameter(array('Rows' => $errors), reset($errors));
+        if ($this->readFailed) {
+            return $this->failTx(self::NOT_SAVED);
         }
-
-        $found = $this->possibleDuplicates($plan, $type, $ledger_id, $opening);
-        if ($found) {
-            $confirmKey = sha1((string)json_encode($found, JSON_INVALID_UTF8_SUBSTITUTE));
-            if ($this->text($data, 'Confirm') !== $confirmKey) {
-                return InvalidParameter(
-                    array('NeedsConfirm' => true, 'ConfirmKey' => $confirmKey, 'Items' => $found),
-                    'Some of these may already be recorded.'
-                );
-            }
+        if ($stop !== null) {
+            $this->rollbackTx();
+            return $stop;
         }
-
-        return $this->saveRows($token, $uid, $plan, $type, $ledger_id, $key);
+        return $this->saveRows($token, $uid, $plan, $type, $ledger_id, $opening, $key);
     }
 
     /** What there is to undo for one dues record: the dues, and the money if any. */
@@ -198,6 +195,9 @@ class DuesPayment extends Ork3
         }
         $link = $this->linkFor($dues_id);
         $entry = $link && $link['entry_id'] ? $this->entryRow($link['entry_id']) : null;
+        if ($this->readFailed) {
+            return $this->ifRead(array());
+        }
         $canEdit = $entry && $this->mayEdit($uid, $entry['owner_type'], $entry['owner_id']);
         if (!$canEdit && !$this->mayEditPlayer($uid, $dues['mundane_id'])) {
             return NoAuthorization();
@@ -220,12 +220,13 @@ class DuesPayment extends Ork3
             $out += array('Amount' => (float)$entry['amount'], 'EntryDate' => (string)$entry['entry_date'],
                 'Method' => (string)$entry['payment_method']);
         }
-        return Success($out);
+        return $this->ifRead(Success($out));
     }
 
     /**
      * Revoke dues and deal with their money, or deal with the money of dues already revoked.
-     * $data: DuesId, Money ''|void|refund|keep, RefundDate and RefundMethod (for refund).
+     * $data: DuesId, Money ''|void|refund|keep, RefundDate (from the payment to today) and
+     * RefundMethod (for refund).
      */
     public function RevokeDues($token, $data)
     {
@@ -269,6 +270,9 @@ class DuesPayment extends Ork3
             return $this->abortTx('Entry not found.');
         }
         $refund = $link['refund_entry_id'] ? $this->entryRow($link['refund_entry_id'], true) : null;
+        if ($this->readFailed) {
+            return $this->failTx(self::NOT_VOIDED);
+        }
         if ($refund && $refund['deleted_at'] === null) {
             return $this->abortTx('These dues were refunded. Void the refund first.');
         }
@@ -308,6 +312,9 @@ class DuesPayment extends Ork3
         $this->beginTx();
         $dues = $this->duesRow($dues_id, true);
         $link = $this->linkFor($dues_id, true);
+        if ($this->readFailed) {
+            return $this->failTx(self::NOT_RESTORED);
+        }
         if (!$link || (int)$link['entry_id'] !== (int)$entry_id) {
             return $this->abortTx(self::NOT_DUES_ENTRY);
         }
@@ -341,6 +348,9 @@ class DuesPayment extends Ork3
         $link = $this->linkFor($dues_id, true);
         $entry = $link && $link['entry_id'] ? $this->entryRow($link['entry_id'], true) : null;
         $refund = $link && $link['refund_entry_id'] ? $this->entryRow($link['refund_entry_id'], true) : null;
+        if ($this->readFailed) {
+            return $this->failTx();
+        }
         $accepted = '';
         if ($dues && $entry && $entry['owner_type'] === $ledger_type && (int)$entry['owner_id'] === (int)$ledger_id) {
             $revoked = (int)$dues['revoked'] === 1;
@@ -370,7 +380,7 @@ class DuesPayment extends Ork3
         // mayEdit allows only 'park' or 'kingdom', and opening() returns a date column, so both inline safely.
         $opening = $this->opening($ledger_type, $ledger_id);
         if ($opening === null) {
-            return Success(array('InUse' => false, 'Items' => array(), 'Count' => 0, 'Truncated' => false));
+            return $this->ifRead(Success(array('InUse' => false, 'Items' => array(), 'Count' => 0, 'Truncated' => false)));
         }
         $where = "e.owner_type = '$ledger_type' AND e.owner_id = " . (int)$ledger_id;
         $unbooked = $ledger_type === 'park' ? $this->unbookedDues((int)$ledger_id, $opening, $where) : array();
@@ -384,13 +394,13 @@ class DuesPayment extends Ork3
                 $items[] = $item;
             }
         }
-        return Success(array('InUse' => true, 'Items' => $items, 'Count' => count($items),
-            'Truncated' => count($unbooked) >= self::MAX_LISTED));
+        return $this->ifRead(Success(array('InUse' => true, 'Items' => $items, 'Count' => count($items),
+            'Truncated' => count($unbooked) >= self::MAX_LISTED)));
     }
 
     /**
      * Record the money for dues that have none. $data: DuesId, then LinkEntryId, or Amount, PaidOn,
-     * Method and ReferenceNo.
+     * Method, ReferenceNo and Confirm (asked for as RecordDues does, when the money may already be there).
      */
     public function BookDues($token, $ledger_type, $ledger_id, $data)
     {
@@ -433,10 +443,13 @@ class DuesPayment extends Ork3
         if ((int)$dues['revoked'] === 1) {
             return $this->abortTx(self::DUES_REVOKED);
         }
+        if ($this->beforeOpening($dues, $opening)) {
+            return $this->abortTx(self::BEFORE_OPENING);
+        }
         $row['MundaneId'] = (int)$dues['mundane_id'];
         $linked = null;
         if ($link) {
-            $linked = $this->linkableEntry($row, $ledger_type, $ledger_id);
+            $linked = $this->linkableEntry($row, $ledger_type, $ledger_id, $opening);
             if ($linked === null) {
                 return $this->abortTx(self::CANT_LINK);
             }
@@ -448,6 +461,15 @@ class DuesPayment extends Ork3
         $row['Config'] = $cfg;
         $row['Life'] = (int)$dues['dues_for_life'];
         $row['Months'] = $this->duesLength($dues['dues_from'], $dues['dues_until'], $cfg['Type']);
+
+        $ask = $this->askFirst($this->similarEntries(0, $row, $ledger_type, $ledger_id, $opening), $this->text($data, 'Confirm'));
+        if ($this->readFailed) {
+            return $this->failTx(self::NOT_BOOKED);
+        }
+        if ($ask) {
+            $this->rollbackTx();
+            return $ask;
+        }
 
         $money = $this->attachMoney(
             $token,
@@ -480,7 +502,8 @@ class DuesPayment extends Ork3
         if ($ledger_type !== 'park') {
             return InvalidParameter(self::CANT_BOOK);
         }
-        if ($this->opening($ledger_type, $ledger_id) === null) {
+        $opening = $this->opening($ledger_type, $ledger_id);
+        if ($opening === null) {
             return InvalidParameter('That treasury has no opening balance yet.');
         }
         $ids = array();
@@ -506,8 +529,14 @@ class DuesPayment extends Ork3
             if ($this->linkFor($id, true)) {
                 continue;
             }
+            if ($this->readFailed) {
+                return $this->failTx(self::NOT_BOOKED);
+            }
             if ((int)$dues['revoked'] === 1) {
                 return $this->abortTx(self::DUES_REVOKED);
+            }
+            if ($this->beforeOpening($dues, $opening)) {
+                return $this->abortTx(self::BEFORE_OPENING);
             }
             $link = array('dues_id' => $id, 'no_entry_reason' => $reason, 'created_by' => $uid,
                 'created_at' => date('Y-m-d H:i:s'));
@@ -527,10 +556,8 @@ class DuesPayment extends Ork3
     /** Active dues of this park with no money decision, each with the loose Dues entry that looks like it. */
     private function unbookedDues($park_id, $opening, $where): array
     {
-        global $DB;
         $days = self::DUPLICATE_DAYS;
-        $DB->Clear();
-        $rs = $DB->DataSet("SELECT d.dues_id, d.mundane_id, d.kingdom_id, d.created_on, d.dues_from, d.dues_until,
+        $rs = $this->read("SELECT d.dues_id, d.mundane_id, d.kingdom_id, d.created_on, d.dues_from, d.dues_until,
 			d.dues_for_life, m.persona,
 			(SELECT MIN(e.id) FROM " . DB_PREFIX . "treasury_entry e
 				LEFT JOIN " . DB_PREFIX . "dues_payment q ON q.entry_id = e.id
@@ -581,9 +608,7 @@ class DuesPayment extends Ork3
     /** Linked dues where only one side was undone, and nobody has said that is fine. */
     private function halfUndone($opening, $where): array
     {
-        global $DB;
-        $DB->Clear();
-        $rs = $DB->DataSet("SELECT p.dues_id, e.id AS entry_id, e.amount, e.entry_date, d.mundane_id, m.persona,
+        $rs = $this->read("SELECT p.dues_id, e.id AS entry_id, e.amount, e.entry_date, d.mundane_id, m.persona,
 			d.dues_from, d.dues_until, d.dues_for_life, (e.deleted_at IS NOT NULL) AS voided
 			FROM " . DB_PREFIX . "dues_payment p
 			JOIN " . DB_PREFIX . "treasury_entry e ON e.id = p.entry_id
@@ -609,9 +634,7 @@ class DuesPayment extends Ork3
     /** Dues money for a named player that no dues record points at. */
     private function entriesWithoutDues($opening, $where): array
     {
-        global $DB;
-        $DB->Clear();
-        $rs = $DB->DataSet("SELECT e.id AS entry_id, e.amount, e.entry_date, e.counterparty_player_id AS mundane_id,
+        $rs = $this->read("SELECT e.id AS entry_id, e.amount, e.entry_date, e.counterparty_player_id AS mundane_id,
 			m.persona
 			FROM " . DB_PREFIX . "treasury_entry e
 			LEFT JOIN " . DB_PREFIX . "mundane m ON m.mundane_id = e.counterparty_player_id
@@ -663,6 +686,10 @@ class DuesPayment extends Ork3
         $link = $this->linkFor($dues_id, true);
         $entry = $link && $link['entry_id'] ? $this->entryRow($link['entry_id'], true) : null;
         $refund = $link && $link['refund_entry_id'] ? $this->entryRow($link['refund_entry_id'], true) : null;
+        // Money that couldn't be read is not "no money".
+        if ($this->readFailed) {
+            return $this->failTx(self::NOT_REVOKED);
+        }
         $mayLedger = $entry && $this->mayEdit($uid, $entry['owner_type'], $entry['owner_id']);
         // Money can only be dealt with while the entry is on the books and hasn't been refunded.
         $open = $entry && $entry['deleted_at'] === null && !($refund && $refund['deleted_at'] === null);
@@ -684,6 +711,13 @@ class DuesPayment extends Ork3
         }
         if ($open && $money === 'refund' && $link['refund_entry_id']) {
             return $this->abortTx('An earlier refund was voided. Restore it in the ledger instead.');
+        }
+        if ($open && $money === 'refund') {
+            $paid = substr((string)$entry['entry_date'], 0, 10);
+            $refunded = $this->cleanDate($this->text($data, 'RefundDate'));
+            if ($refunded === null || $refunded < $paid || $refunded > date('Y-m-d')) {
+                return $this->abortTx('Enter the date it was refunded, from ' . date('M j, Y', strtotime($paid)) . ' to today.');
+            }
         }
 
         if ($revoke) {
@@ -766,13 +800,11 @@ class DuesPayment extends Ork3
     /** The dues record whose money is this entry of this ledger, or 0. Call before the transaction. */
     private function duesOfEntry($ledger_type, $ledger_id, $entry_id): int
     {
-        global $DB;
         $entry = $this->entryRow($entry_id);
         if (!$entry || $entry['owner_type'] !== $ledger_type || (int)$entry['owner_id'] !== (int)$ledger_id) {
             return 0;
         }
-        $DB->Clear();
-        $rs = $DB->DataSet("SELECT dues_id FROM " . DB_PREFIX . "dues_payment WHERE entry_id = " . (int)$entry_id . " LIMIT 1");
+        $rs = $this->read("SELECT dues_id FROM " . DB_PREFIX . "dues_payment WHERE entry_id = " . (int)$entry_id . " LIMIT 1");
         return ($rs && $rs->Next()) ? (int)$rs->dues_id : 0;
     }
 
@@ -788,19 +820,19 @@ class DuesPayment extends Ork3
      *  else, or null when the key is new. */
     private function repeatOf($uid, $key, array $players): ?array
     {
-        global $DB;
         // $key matched the RequestKey pattern, so it is safe to inline.
         $keys = array();
         foreach (array_keys($players) as $i) {
             $keys[] = "'$key:$i'";
         }
-        $DB->Clear();
-        $rs = $DB->DataSet("SELECT p.request_key, p.dues_id, COALESCE(p.entry_id, 0) AS entry_id, p.kingdom_share,
+        $rs = $this->read("SELECT p.request_key, p.dues_id, COALESCE(p.entry_id, 0) AS entry_id,
+			LEAST(p.kingdom_share, COALESCE(e.amount, 0)) AS kingdom_share,
 			p.no_entry_reason, p.created_by, COALESCE(d.mundane_id, 0) AS mundane_id, d.dues_until,
 			COALESCE(m.persona, '') AS persona
 			FROM " . DB_PREFIX . "dues_payment p
 			LEFT JOIN " . DB_PREFIX . "dues d ON d.dues_id = p.dues_id
 			LEFT JOIN " . DB_PREFIX . "mundane m ON m.mundane_id = d.mundane_id
+			LEFT JOIN " . DB_PREFIX . "treasury_entry e ON e.id = p.entry_id
 			WHERE p.request_key IN (" . implode(',', $keys) . ")");
         $found = array();
         $same = true;
@@ -917,54 +949,71 @@ class DuesPayment extends Ork3
         return array('Amount' => round((float)$amount, 2), 'Method' => $method);
     }
 
+    /** The response asking the officer to confirm $found, or null when there is nothing (left) to ask. */
+    private function askFirst(array $found, $confirm): ?array
+    {
+        $key = sha1((string)json_encode($found, JSON_INVALID_UTF8_SUBSTITUTE));
+        if (!$found || $confirm === $key) {
+            return null;
+        }
+        return InvalidParameter(
+            array('NeedsConfirm' => true, 'ConfirmKey' => $key, 'Items' => $found),
+            'Some of these may already be recorded.'
+        );
+    }
+
     /** Money or dues that look like what is about to be recorded: [{Row, Kind, ...}]. */
     private function possibleDuplicates(array $plan, $type, $ledger_id, $opening): array
     {
-        global $DB;
         $found = array();
         $today = date('Y-m-d');
         foreach ($plan as $i => $row) {
-            $item = array('Row' => $i, 'Kind' => '', 'MundaneId' => $row['MundaneId'], 'Persona' => $row['Persona']);
-            if ($row['Entry']) {
-                // $type passed mayEdit and every date passed cleanDate, so they are safe to inline.
-                $paid = strtotime($row['PaidOn']);
-                $first = max($opening, date('Y-m-d', strtotime('-' . self::DUPLICATE_DAYS . ' days', $paid)));
-                $last = date('Y-m-d', strtotime('+' . self::DUPLICATE_DAYS . ' days', $paid));
-                $DB->Clear();
-                $rs = $DB->DataSet("SELECT e.id, e.amount, e.entry_date FROM " . DB_PREFIX . "treasury_entry e
-					LEFT JOIN " . DB_PREFIX . "dues_payment p ON p.entry_id = e.id
-					WHERE e.owner_type = '$type' AND e.owner_id = " . (int)$ledger_id . " AND e.deleted_at IS NULL
-					AND e.direction = 'credit' AND e.category = 'dues' AND e.counterparty_player_id = " . $row['MundaneId'] . "
-					AND e.entry_date BETWEEN '$first' AND '$last' AND p.id IS NULL ORDER BY e.id");
-                while ($rs && $rs->Next()) {
-                    $found[] = array_merge($item, array('Kind' => 'entry_exists', 'EntryId' => (int)$rs->id,
-                        'Amount' => (float)$rs->amount, 'Date' => (string)$rs->entry_date));
-                }
+            $found = array_merge($found, $this->similarEntries($i, $row, $type, $ledger_id, $opening));
+            // The newest one's id makes the confirm key new once a confirmed form is saved.
+            $rs = $this->read("SELECT COALESCE(MAX(dues_id), 0) AS dues_id FROM " . DB_PREFIX . "dues WHERE mundane_id = " . $row['MundaneId'] . "
+				AND revoked = 0 AND dues_from = '{$row['DuesFrom']}' AND created_on = '$today'");
+            if ($rs && $rs->Next() && (int)$rs->dues_id > 0) {
+                $found[] = array('Row' => $i, 'Kind' => 'dues_exist', 'MundaneId' => $row['MundaneId'],
+                    'Persona' => $row['Persona'], 'EntryId' => 0, 'DuesId' => (int)$rs->dues_id, 'Amount' => 0.0,
+                    'Date' => $row['DuesFrom']);
             }
-            $DB->Clear();
-            $rs = $DB->DataSet("SELECT dues_id FROM " . DB_PREFIX . "dues WHERE mundane_id = " . $row['MundaneId'] . "
-				AND revoked = 0 AND dues_from = '{$row['DuesFrom']}' AND created_on = '$today' ORDER BY dues_id LIMIT 1");
-            if ($rs && $rs->Next()) {
-                $found[] = array_merge($item, array('Kind' => 'dues_exist', 'EntryId' => 0, 'Amount' => 0.0,
-                    'Date' => $row['DuesFrom']));
-            }
+        }
+        return $found;
+    }
+
+    /** Loose Dues entries of this player that may be the money $row is about to add. */
+    private function similarEntries($i, array $row, $type, $ledger_id, $opening): array
+    {
+        if (!$row['Entry']) {
+            return array();
+        }
+        // $type passed mayEdit and every date passed cleanDate, so they are safe to inline.
+        $paid = strtotime($row['PaidOn']);
+        $first = max($opening, date('Y-m-d', strtotime('-' . self::DUPLICATE_DAYS . ' days', $paid)));
+        $last = date('Y-m-d', strtotime('+' . self::DUPLICATE_DAYS . ' days', $paid));
+        $rs = $this->read("SELECT e.id, e.amount, e.entry_date FROM " . DB_PREFIX . "treasury_entry e
+			LEFT JOIN " . DB_PREFIX . "dues_payment p ON p.entry_id = e.id
+			WHERE e.owner_type = '$type' AND e.owner_id = " . (int)$ledger_id . " AND e.deleted_at IS NULL
+			AND e.direction = 'credit' AND e.category = 'dues' AND e.counterparty_player_id = " . $row['MundaneId'] . "
+			AND e.entry_date BETWEEN '$first' AND '$last' AND p.id IS NULL ORDER BY e.id");
+        $found = array();
+        while ($rs && $rs->Next()) {
+            $found[] = array('Row' => $i, 'Kind' => 'entry_exists', 'MundaneId' => $row['MundaneId'],
+                'Persona' => $row['Persona'], 'EntryId' => (int)$rs->id, 'DuesId' => 0, 'Amount' => (float)$rs->amount,
+                'Date' => (string)$rs->entry_date);
         }
         return $found;
     }
 
     /* ---- Recording: the writes ---- */
 
-    /** Save every checked row in one transaction. */
-    private function saveRows($token, $uid, array $plan, $type, $ledger_id, $key)
+    /** Save every checked row in the transaction RecordDues opened, and commit it. */
+    private function saveRows($token, $uid, array $plan, $type, $ledger_id, $opening, $key)
     {
-        $this->beginTx();
-
-        // Lock the entries being linked before any plain read: the first one fixes what this
-        // transaction can see, and a link or void made after that would be missed.
         $linked = array();
         foreach ($plan as $i => $row) {
             if ($row['Link'] > 0) {
-                $linked[$i] = $this->linkableEntry($row, $type, $ledger_id);
+                $linked[$i] = $this->linkableEntry($row, $type, $ledger_id, $opening);
                 if ($linked[$i] === null) {
                     return $this->rowFailed($i, self::CANT_LINK);
                 }
@@ -973,9 +1022,7 @@ class DuesPayment extends Ork3
 
         $recorded = array();
         foreach ($plan as $i => $row) {
-            global $DB;
-            $DB->Clear();
-            $rs = $DB->DataSet("SELECT COALESCE(MAX(dues_id), 0) AS n FROM " . DB_PREFIX . "dues");
+            $rs = $this->read("SELECT COALESCE(MAX(dues_id), 0) AS n FROM " . DB_PREFIX . "dues");
             if (!$rs || !$rs->Next()) {
                 return $this->rowFailed($i, self::NOT_SAVED);
             }
@@ -1063,27 +1110,29 @@ class DuesPayment extends Ork3
             $link['request_key'] = $request_key;
         }
         if ($done['EntryId'] > 0) {
-            $done['KingdomShare'] = $this->share($type, $amount, $row['Months'], $row['Life'], $row['Config']);
-            $link += array('entry_id' => $done['EntryId'], 'kingdom_share' => $done['KingdomShare']);
+            // Stored without the cap: the amount can be corrected later, and what is owed follows it.
+            $share = $this->share($type, $row['Months'], $row['Life'], $row['Config']);
+            $done['KingdomShare'] = (float)min($amount, $share);
+            $link += array('entry_id' => $done['EntryId'], 'kingdom_share' => $share);
         } else {
             $link += array('no_entry_reason' => $row['Reason']);
         }
         return $this->insertRow($this->link, 'dues_payment', $link) ? $done : array();
     }
 
-    /** The entry this row links to, locked, or null when it isn't this player's unlinked Dues money. */
-    private function linkableEntry(array $row, $type, $ledger_id): ?array
+    /** The entry this row links to, locked, or null when it isn't this player's unlinked Dues money, or
+     *  is from before the opening balance. */
+    private function linkableEntry(array $row, $type, $ledger_id, $opening): ?array
     {
-        global $DB;
         $entry = $this->entryRow($row['Link'], true);
         if (!$entry || $entry['owner_type'] !== $type || (int)$entry['owner_id'] !== (int)$ledger_id
             || $entry['deleted_at'] !== null || $entry['direction'] !== 'credit' || $entry['category'] !== 'dues'
-            || (int)$entry['counterparty_player_id'] !== $row['MundaneId']) {
+            || (int)$entry['counterparty_player_id'] !== $row['MundaneId']
+            || substr((string)$entry['entry_date'], 0, 10) < $opening) {
             return null;
         }
         $id = (int)$entry['id'];
-        $DB->Clear();
-        $rs = $DB->DataSet("SELECT COUNT(*) AS n FROM " . DB_PREFIX . "dues_payment
+        $rs = $this->read("SELECT COUNT(*) AS n FROM " . DB_PREFIX . "dues_payment
 			WHERE entry_id = $id OR refund_entry_id = $id FOR UPDATE");
         return ($rs && $rs->Next() && (int)$rs->n === 0) ? $entry : null;
     }
@@ -1108,9 +1157,10 @@ class DuesPayment extends Ork3
 
     /* ---- Helpers ---- */
 
-    /** The logged-in user's id, or 0. */
+    /** The logged-in user's id, or 0. Every public method starts here. */
     private function actor($token): int
     {
+        $this->readFailed = false;
         return max(0, (int)Ork3::$Lib->authorization->IsAuthorized($token));
     }
 
@@ -1137,10 +1187,8 @@ class DuesPayment extends Ork3
     /** The opening balance date (Y-m-d), or null when this treasury is not in use. */
     private function opening($ledger_type, $ledger_id): ?string
     {
-        global $DB;
         $ledger_type = $ledger_type === 'park' ? 'park' : 'kingdom';
-        $DB->Clear();
-        $rs = $DB->DataSet("SELECT as_of_date FROM " . DB_PREFIX . "treasury_reconciliation
+        $rs = $this->read("SELECT as_of_date FROM " . DB_PREFIX . "treasury_reconciliation
 			WHERE owner_type = '$ledger_type' AND owner_id = " . (int)$ledger_id . "
 			AND is_opening = 1 AND deleted_at IS NULL ORDER BY id LIMIT 1");
         return ($rs && $rs->Next()) ? substr((string)$rs->as_of_date, 0, 10) : null;
@@ -1164,19 +1212,30 @@ class DuesPayment extends Ork3
 
     private function orgName($ledger_type, $ledger_id): string
     {
-        global $DB;
         $table = $ledger_type === 'park' ? 'park' : 'kingdom';
-        $DB->Clear();
-        $rs = $DB->DataSet("SELECT name FROM " . DB_PREFIX . "$table WHERE {$table}_id = " . (int)$ledger_id . " LIMIT 1");
+        $rs = $this->read("SELECT name FROM " . DB_PREFIX . "$table WHERE {$table}_id = " . (int)$ledger_id . " LIMIT 1");
         return ($rs && $rs->Next()) ? (string)$rs->name : '';
+    }
+
+    /** Dues that GetAttention leaves out: recorded, or starting, before the opening balance. */
+    private function beforeOpening(array $dues, $opening): bool
+    {
+        return substr((string)$dues['created_on'], 0, 10) < $opening || substr((string)$dues['dues_from'], 0, 10) < $opening;
+    }
+
+    /** Lock rows for this transaction, in id order. $table and $pk are code constants. */
+    private function lockRows($table, $pk, array $ids): void
+    {
+        $ids = array_filter(array_map('intval', $ids), fn ($id) => $id > 0);
+        if ($ids) {
+            $this->read("SELECT $pk FROM " . DB_PREFIX . "$table WHERE $pk IN (" . implode(',', $ids) . ") ORDER BY $pk FOR UPDATE");
+        }
     }
 
     /** One ork_dues row, or null. $lock (inside a transaction) = FOR UPDATE. */
     private function duesRow($dues_id, $lock = false): ?array
     {
-        global $DB;
-        $DB->Clear();
-        $rs = $DB->DataSet("SELECT * FROM " . DB_PREFIX . "dues WHERE dues_id = " . (int)$dues_id . " LIMIT 1"
+        $rs = $this->read("SELECT * FROM " . DB_PREFIX . "dues WHERE dues_id = " . (int)$dues_id . " LIMIT 1"
             . ($lock ? ' FOR UPDATE' : ''));
         return ($rs && $rs->Next()) ? $rs->CurrentFieldSet() : null;
     }
@@ -1184,9 +1243,7 @@ class DuesPayment extends Ork3
     /** The link row for a dues record, or null. $lock (inside a transaction) = FOR UPDATE. */
     private function linkFor($dues_id, $lock = false): ?array
     {
-        global $DB;
-        $DB->Clear();
-        $rs = $DB->DataSet("SELECT * FROM " . DB_PREFIX . "dues_payment WHERE dues_id = " . (int)$dues_id . " LIMIT 1"
+        $rs = $this->read("SELECT * FROM " . DB_PREFIX . "dues_payment WHERE dues_id = " . (int)$dues_id . " LIMIT 1"
             . ($lock ? ' FOR UPDATE' : ''));
         return ($rs && $rs->Next()) ? $rs->CurrentFieldSet() : null;
     }
@@ -1197,13 +1254,14 @@ class DuesPayment extends Ork3
         return $this->readRowFrom('treasury_entry', $entry_id, $lock);
     }
 
-    /** The kingdom's share of a park payment, fixed at the time it is recorded. */
-    private function share($ledger_type, $amount, $months, $life, $cfg): float
+    /** The kingdom's share of a park payment, fixed at the time it is recorded. Readers cap it at the
+     *  entry's amount. */
+    private function share($ledger_type, $months, $life, $cfg): float
     {
         if ($ledger_type !== 'park' || $life) {
             return 0.0;
         }
-        return (float)min((float)$amount, round($cfg['Take'] * $months / $cfg['Period'], 2));
+        return round($cfg['Take'] * $months / $cfg['Period'], 2);
     }
 
     /** The entry's description. It names no one (the printed statement is shown to the populace). */

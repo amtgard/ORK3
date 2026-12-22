@@ -359,4 +359,76 @@ final class DuesPaymentAttentionTest extends TestCase
         $this->assertSame('Dues, 8 weeks through Apr 26, 2026', $this->row('treasury_entry', 'id', $entry)['description']);
         $this->assertSame('2.00', $this->row('dues_payment', 'dues_id', $dues)['kingdom_share']);
     }
+
+    public static function attentionReads(): array
+    {
+        return ['opening' => ['/treasury_reconciliation/'], 'unbooked' => ['/match_entry_id/'],
+            'half undone' => ['/AS voided/'], 'entries without dues' => ['/e\.counterparty_player_id AS mundane_id/']];
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('attentionReads')]
+    public function testAFailedReadIsNotNothingToDo(string $pattern): void
+    {
+        $this->intercept($pattern);
+        $response = Ork3::$Lib->duespayment->GetAttention('park77', 'park', 77);
+        $this->assertSame(1, $this->stopIntercepting());
+        $this->assertNotSame(0, $response['Status']);
+        $this->assertSame([], $this->attention()['Items']);
+    }
+
+    public function testAFailedContextReadIsNotAnUnusedTreasury(): void
+    {
+        foreach ([fn () => Ork3::$Lib->duespayment->GetPlayerContext('park77', 501),
+            fn () => Ork3::$Lib->duespayment->GetLedgerContext('park77', 'park', 77)] as $context) {
+            $this->intercept('/treasury_reconciliation/');
+            $response = $context();
+            $this->assertSame(1, $this->stopIntercepting());
+            $this->assertNotSame(0, $response['Status']);
+        }
+    }
+
+    public function testDuesFromBeforeTheOpeningCannotBeBookedOrMarked(): void
+    {
+        $early = $this->addDues(501, ['DuesFrom' => '2025-12-01']);
+        $old = $this->addDues(502);
+        $this->sql('UPDATE ' . DB_PREFIX . "dues SET created_on = '2025-12-31' WHERE dues_id = $old");
+        $good = $this->addDues(503);
+        foreach ([$early, $old] as $dues) {
+            $this->assertStringContainsString('before your opening balance', $this->refused($this->book($dues)));
+            $this->assertStringContainsString('before your opening balance', $this->refused($this->settle([$good, $dues])));
+        }
+        $this->assertSame(0, $this->links());
+
+        $entry = $this->typedEntry(503, ['entry_date' => '2026-02-01']);
+        $this->sql('UPDATE ' . DB_PREFIX . "treasury_reconciliation SET as_of_date = '2026-03-01'");
+        $this->refused($this->book($good, ['LinkEntryId' => $entry]));
+        $this->assertSame(0, $this->links());
+    }
+
+    public function testBookingAsksWhenTheMoneyMayAlreadyBeThere(): void
+    {
+        $dues = $this->addDues();
+        $entry = $this->typedEntry(501, ['entry_date' => '2026-03-10']);
+
+        $asked = $this->book($dues);
+        $this->assertSame('Some of these may already be recorded.', $asked['Error']);
+        $this->assertSame([true, 'entry_exists', $entry, 0], [$asked['Detail']['NeedsConfirm'],
+            $asked['Detail']['Items'][0]['Kind'], $asked['Detail']['Items'][0]['EntryId'], $asked['Detail']['Items'][0]['Row']]);
+        $this->assertSame(0, $this->links());
+
+        $this->ok($this->book($dues, ['Confirm' => $asked['Detail']['ConfirmKey']]));
+        $this->assertSame(2, $this->scalar('SELECT COUNT(*) AS n FROM ' . DB_PREFIX . 'treasury_entry'));
+    }
+
+    public function testBookingOrMarkingStopsWhenTheLinkCannotBeRead(): void
+    {
+        $dues = $this->addDues();
+        foreach ([fn () => $this->book($dues), fn () => $this->settle([$dues])] as $write) {
+            $this->intercept('/dues_payment.*FOR UPDATE/s');
+            $response = $write();
+            $this->assertSame(1, $this->stopIntercepting());
+            $this->assertNotSame(0, $response['Status']);
+            $this->assertSame(0, $this->links());
+        }
+    }
 }

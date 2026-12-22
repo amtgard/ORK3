@@ -212,7 +212,7 @@ final class DuesPaymentRecordTest extends TestCase
         $this->assertNotSame(0, $asked['Status']);
         $this->assertTrue($asked['Detail']['NeedsConfirm']);
         $this->assertSame([['Row' => 0, 'Kind' => 'entry_exists', 'MundaneId' => 501, 'Persona' => 'Aldric',
-            'EntryId' => $entry, 'Amount' => 7.0, 'Date' => '2026-03-10']], $asked['Detail']['Items']);
+            'EntryId' => $entry, 'DuesId' => 0, 'Amount' => 7.0, 'Date' => '2026-03-10']], $asked['Detail']['Items']);
         $this->assertSame($before, $this->counts());
 
         $this->assertNotSame(0, $this->record([$this->payRow()], ['Confirm' => 'something else'])['Status']);
@@ -399,5 +399,56 @@ final class DuesPaymentRecordTest extends TestCase
         $context = $this->ok(Ork3::$Lib->duespayment->GetLedgerContext('park77', 'park', 77));
         $this->assertSame(['month', 6, null, 0.0], [$context['PeriodType'], $context['Period'], $context['DuesAmount'],
             $context['KingdomTake']]);
+    }
+
+    public function testAConfirmedFormSentAgainAsksAgain(): void
+    {
+        // Without a ledger no request key is stored, so the confirm key has to stop the repeat.
+        $none = ['LedgerType' => '', 'LedgerId' => 0];
+        $this->recorded($this->record([$this->payRow()], $none));
+        $confirm = $none + ['Confirm' => $this->record([$this->payRow()], $none)['Detail']['ConfirmKey']];
+        $this->recorded($this->record([$this->payRow()], $confirm));
+
+        $this->assertNotSame(0, $this->record([$this->payRow()], $confirm)['Status']);
+        $this->assertSame(2, $this->rowCount('dues'));
+    }
+
+    public function testASecondClickWaitsForTheFirstAndReturnsItsResult(): void
+    {
+        $data = ['RequestKey' => 'double-click-key'];
+        $first = null;
+        $this->intercept('/mundane.*FOR UPDATE/s', function () use (&$first, $data): void {
+            $first = (new DuesPayment())->RecordDues('park77', $data + ['LedgerType' => 'park', 'LedgerId' => 77,
+                'Confirm' => '', 'Rows' => [$this->payRow()]]);
+        });
+        $second = $this->record([$this->payRow()], $data);
+        $this->assertSame(1, $this->stopIntercepting(), 'The players were not locked before the checks.');
+        $this->assertTrue($this->ok($second)['Repeated']);
+        $this->assertSame($first['Detail']['Recorded'], $second['Detail']['Recorded']);
+    }
+
+    public function testAnEntryFromBeforeTheOpeningCannotBeLinked(): void
+    {
+        $entry = $this->typedEntry();
+        $this->sql('UPDATE ' . DB_PREFIX . "treasury_reconciliation SET as_of_date = '2026-04-01'");
+        $response = $this->record([$this->payRow(501, ['LinkEntryId' => $entry])]);
+        $this->assertSame(self::CANT_LINK, $response['Error']);
+        $this->assertSame(0, $this->rowCount('dues'));
+    }
+
+    public static function readsBeforeRecording(): array
+    {
+        return ['players' => ['/mundane.*FOR UPDATE/s'], 'request key' => ['/request_key IN/'],
+            'similar entries' => ['/entry_date BETWEEN/'], 'similar dues' => ['/ork_dues WHERE mundane_id/']];
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('readsBeforeRecording')]
+    public function testACheckThatCannotBeMadeSavesNothing(string $pattern): void
+    {
+        $this->intercept($pattern);
+        $response = $this->record([$this->payRow()]);
+        $this->assertSame(1, $this->stopIntercepting());
+        $this->assertNotSame(0, $response['Status']);
+        $this->assertNothingSaved();
     }
 }

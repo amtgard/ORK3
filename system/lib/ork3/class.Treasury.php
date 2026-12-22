@@ -269,32 +269,43 @@ class Treasury extends Ork3
     }
 
     /** What points at this entry (dues record, refund, kingdom receipt), every value an int; null when
-     *  the lookup failed. The live_* ids are 0 when that entry is missing or voided. */
+     *  the lookup failed. The live_* ids are 0 when that entry is missing or voided. Call inside the
+     *  transaction with this entry locked: the entry at the other end is locked too, so that two officers
+     *  can't each change one end while still seeing the other as it was. */
     private function links($id): ?array
     {
-        global $DB;
         $id = (int)$id;
-        $DB->Clear();
-        $rs = $DB->DataSet("SELECT COALESCE(p.dues_id, 0) AS dues_id, COALESCE(p.refund_entry_id = x.id, 0) AS is_refund,
-			COALESCE(o.id, 0) AS live_original_id, COALESCE(r.id, 0) AS live_refund_id,
-			COALESCE(t.kingdom_entry_id = x.id, 0) AS is_receipt,
-			COALESCE(pe.id, 0) AS live_payment_id, COALESCE(ke.id, 0) AS live_receipt_id
+        $rs = $this->read("SELECT COALESCE(p.id, 0) AS link_id, COALESCE(p.dues_id, 0) AS dues_id,
+			COALESCE(p.refund_entry_id = x.id, 0) AS is_refund, COALESCE(t.kingdom_entry_id = x.id, 0) AS is_receipt,
+			COALESCE(p.entry_id, 0) AS entry_id, COALESCE(p.refund_entry_id, 0) AS refund_entry_id,
+			COALESCE(t.park_entry_id, 0) AS park_entry_id, COALESCE(t.kingdom_entry_id, 0) AS kingdom_entry_id
 			FROM (SELECT $id AS id) x
 			LEFT JOIN " . DB_PREFIX . "dues_payment p ON p.entry_id = x.id OR p.refund_entry_id = x.id
-			LEFT JOIN " . DB_PREFIX . "treasury_entry o ON o.id = p.entry_id AND o.deleted_at IS NULL
-			LEFT JOIN " . DB_PREFIX . "treasury_entry r ON r.id = p.refund_entry_id AND r.deleted_at IS NULL
 			LEFT JOIN " . DB_PREFIX . "treasury_transfer t ON t.park_entry_id = x.id OR t.kingdom_entry_id = x.id
-			LEFT JOIN " . DB_PREFIX . "treasury_entry pe ON pe.id = t.park_entry_id AND pe.deleted_at IS NULL
-			LEFT JOIN " . DB_PREFIX . "treasury_entry ke ON ke.id = t.kingdom_entry_id AND ke.deleted_at IS NULL
 			LIMIT 1");
         // This query always yields a row, so no row means it failed, not that nothing is linked.
         if (!$rs || !$rs->Next()) {
             return null;
         }
-        $links = array();
-        foreach (array('dues_id', 'is_refund', 'live_original_id', 'live_refund_id', 'is_receipt',
-            'live_payment_id', 'live_receipt_id') as $k) {
-            $links[$k] = (int)$rs->$k;
+        $row = array_map('intval', $rs->CurrentFieldSet());
+        $links = array('link_id' => $row['link_id'], 'dues_id' => $row['dues_id'], 'is_refund' => $row['is_refund'],
+            'is_receipt' => $row['is_receipt'], 'live_original_id' => 0, 'live_refund_id' => 0,
+            'live_payment_id' => 0, 'live_receipt_id' => 0);
+        foreach (array(
+            $row['is_refund'] ? 'live_original_id' : 'live_refund_id' => $row[$row['is_refund'] ? 'entry_id' : 'refund_entry_id'],
+            $row['is_receipt'] ? 'live_payment_id' : 'live_receipt_id' => $row[$row['is_receipt'] ? 'park_entry_id' : 'kingdom_entry_id'],
+        ) as $key => $other_id) {
+            if ($other_id <= 0) {
+                continue;
+            }
+            $other = $this->readRowFrom('treasury_entry', $other_id, true);
+            if (!$other) {
+                return null;
+            }
+            // Once its receipt is voided, the park may turn a payment into some other expense.
+            $counts = $other['deleted_at'] === null && ($key !== 'live_payment_id'
+                || ($other['direction'] === 'debit' && $other['category'] === 'kingdom_dues'));
+            $links[$key] = $counts ? $other_id : 0;
         }
         return $links;
     }
@@ -476,10 +487,14 @@ class Treasury extends Ork3
             return $this->abortTx('The dues entry this refunded is voided. Restore that one first.');
         }
         if ($links['is_receipt'] && !$links['live_payment_id']) {
-            return $this->abortTx("The park voided this payment, so it can't be restored here.");
+            return $this->abortTx("The park voided or changed this payment, so it can't be restored here.");
         }
-        $after = $this->updateRow('treasury_entry', $id, array('deleted_at' => null, 'updated_at' => date('Y-m-d H:i:s')));
-        if (!$after || !$this->writeAudit($id, 'edit', $mundane_id, $this->entryToArray($before), $this->entryToArray($after))
+        $now = date('Y-m-d H:i:s');
+        $after = $this->updateRow('treasury_entry', $id, array('deleted_at' => null, 'updated_at' => $now));
+        // How it was voided no longer applies, or the next void would look already settled.
+        $cleared = !$links['link_id'] || $this->updateRow('dues_payment', $links['link_id'], array('accepted' => '',
+            'revoked_with_void' => 0, 'updated_at' => $now));
+        if (!$after || !$cleared || !$this->writeAudit($id, 'edit', $mundane_id, $this->entryToArray($before), $this->entryToArray($after))
             || !$this->commitTx()) {
             return $this->failTx('The entry could not be restored. Please try again.');
         }
@@ -549,7 +564,6 @@ class Treasury extends Ork3
      *  OpeningBalance + TotalIn - TotalOut = CurrentBalance. */
     public function GetLedger($token, $owner_type, $owner_id, $filters = array())
     {
-        global $DB;
         if (!$this->authFor($token, $owner_type, $owner_id)) {
             return NoAuthorization();
         }
@@ -572,8 +586,8 @@ class Treasury extends Ork3
             $balWhere .= " AND e.entry_date >= '" . addslashes($openDate) . "'";
         }
         // Each link table has a unique key on the column joined, so no entry repeats.
-        $DB->Clear();
-        $rs = $DB->DataSet("SELECT e.id, e.entry_date, e.direction, e.amount, e.category, e.payment_method,
+        $this->readFailed = false;
+        $rs = $this->read("SELECT e.id, e.entry_date, e.direction, e.amount, e.category, e.payment_method,
 			e.description, e.counterparty, e.counterparty_player_id, e.reference_no, e.deleted_at,
 			COALESCE(p.dues_id, 0) AS dues_id, COALESCE(d.revoked, 0) AS dues_revoked,
 			COALESCE(f.dues_id, 0) AS refund_of, COALESCE(r.id, 0) AS refund_id, COALESCE(ke.id, 0) AS receipt_id
@@ -586,6 +600,9 @@ class Treasury extends Ork3
 			LEFT JOIN " . DB_PREFIX . "treasury_entry ke ON ke.id = t.kingdom_entry_id AND ke.deleted_at IS NULL
 			WHERE $balWhere
 			ORDER BY e.entry_date ASC, e.id ASC");
+        if ($this->readFailed) {
+            return ProcessingError('The ledger could not be read. Please try again.');
+        }
 
         $from = !empty($filters['from']) ? (string)$filters['from'] : null;
         $to   = !empty($filters['to']) ? (string)$filters['to'] : null;

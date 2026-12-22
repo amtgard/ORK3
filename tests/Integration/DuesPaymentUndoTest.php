@@ -428,4 +428,65 @@ final class DuesPaymentUndoTest extends TestCase
         $this->assertNotSame(0, $this->restore($entry)['Status']);
         $this->assertSame($before, $this->snapshot());
     }
+
+    public function testARefundIsDatedBetweenThePaymentAndToday(): void
+    {
+        [$dues] = $this->paid();
+        $before = $this->snapshot();
+        foreach (['2026-03-04', date('Y-m-d', strtotime('+1 day')), ''] as $date) {
+            $this->refused($this->revoke($dues, 'refund', 'park77', ['RefundDate' => $date]));
+        }
+        $this->assertSame($before, $this->snapshot());
+        $this->ok($this->revoke($dues, 'refund', 'park77', ['RefundDate' => '2026-03-05']));
+    }
+
+    public static function readsBeforeUndoing(): array
+    {
+        return ['link' => ['/dues_payment.*FOR UPDATE/s'], 'entry' => ['/treasury_entry.*FOR UPDATE/s']];
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('readsBeforeUndoing')]
+    public function testMoneyThatCannotBeReadIsNotTakenForNoMoney(string $pattern): void
+    {
+        [$dues, $entry] = $this->paid();
+        $before = $this->snapshot();
+        foreach ([fn () => $this->revoke($dues, 'void'), fn () => $this->revoke($dues, 'keep'),
+            fn () => $this->voidEntry($entry, true), fn () => $this->voidEntry($entry, false)] as $undo) {
+            $this->intercept($pattern);
+            $response = $undo();
+            $this->assertSame(1, $this->stopIntercepting());
+            $this->assertNotSame(0, $response['Status']);
+            $this->assertSame($before, $this->snapshot());
+        }
+    }
+
+    public function testGetPaymentSaysWhenItCannotRead(): void
+    {
+        [$dues] = $this->paid();
+        foreach (['/FROM ork_dues_payment/', '/FROM ork_treasury_entry/'] as $pattern) {
+            $this->intercept($pattern);
+            $response = Ork3::$Lib->duespayment->GetPayment('park77', $dues);
+            $this->assertSame(1, $this->stopIntercepting());
+            $this->assertNotSame(0, $response['Status'], $pattern);
+        }
+    }
+
+    public function testAPlainRestoreForgetsHowTheEntryWasVoided(): void
+    {
+        $treasury = Ork3::$Lib->treasury;
+        [$kept, $entry] = $this->paid();
+        $this->ok($this->voidEntry($entry, false));
+        $this->ok($treasury->RestoreEntry('park77', 'park', 77, $entry));
+        $this->ok($treasury->DeleteEntry('park77', 'park', 77, $entry));
+        // Nobody has accepted this second void.
+        $this->assertSame($this->is(0, true), $this->state($kept));
+        $items = $this->ok(Ork3::$Lib->duespayment->GetAttention('park77', 'park', 77))['Items'];
+        $this->assertSame([['entry_voided', $kept]], array_map(fn ($i) => [$i['Kind'], $i['DuesId']], $items));
+
+        $this->ok($this->revoke($kept, ''));
+        [$dues, $entry] = $this->paid();
+        $this->ok($this->revoke($dues, 'void'));
+        $this->ok($treasury->RestoreEntry('park77', 'park', 77, $entry));
+        $this->assertSame($this->is(1, false), $this->state($dues));
+    }
 }

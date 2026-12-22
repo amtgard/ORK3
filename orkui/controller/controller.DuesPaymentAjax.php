@@ -60,8 +60,10 @@ class Controller_DuesPaymentAjax extends Controller
     public function handle($p = null)
     {
         $parts  = explode('/', $p ?? '');
-        $type   = ($parts[0] ?? '') === 'park' ? 'park' : 'kingdom';
-        $id     = (int)preg_replace('/[^0-9]/', '', $parts[1] ?? '');
+        $type   = $parts[0] ?? '';
+        // A mistyped ledger type must not fall through to a kingdom with the same id.
+        $known  = $type === 'park' || $type === 'kingdom';
+        $id     = $known ? (int)preg_replace('/[^0-9]/', '', $parts[1] ?? '') : 0;
         $action = $parts[2] ?? '';
         $this->guard($id, 'Invalid org', $action, self::LEDGER_READS, self::LEDGER_WRITES);
         if ($action === 'confirmreceipt' && $type !== 'kingdom') {
@@ -87,6 +89,7 @@ class Controller_DuesPaymentAjax extends Controller
                 return $this->out($this->DuesPayment->book_dues($tok, $type, $id, $this->fields([
                     'dues_id' => 'DuesId', 'link_entry_id' => 'LinkEntryId', 'amount' => 'Amount',
                     'paid_on' => 'PaidOn', 'method' => 'Method', 'reference_no' => 'ReferenceNo',
+                    'confirm' => 'Confirm',
                 ])));
             case 'settle':
                 $ids = array_values(array_filter(explode(',', $this->field($_POST, 'dues_ids')), 'strlen'));

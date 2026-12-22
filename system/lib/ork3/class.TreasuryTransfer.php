@@ -12,6 +12,7 @@ class TreasuryTransfer extends Ork3
     use VerifiedWrites;
 
     private const NOT_CONFIRMED = 'The payment could not be confirmed. Nothing was recorded.';
+    private const NOT_READ = 'What is owed could not be read. Please try again.';
     private const NOT_FOUND = 'That payment was not found.';
 
     private $transfer;
@@ -42,12 +43,12 @@ class TreasuryTransfer extends Ork3
             $parks = $this->owedByPark("k.park_id = $park_id");
             // A park with an opening balance always has a row, so none means the query failed.
             if (!$parks) {
-                return ProcessingError('What this park owes could not be read. Please try again.');
+                return ProcessingError(self::NOT_READ);
             }
             $owed = array_intersect_key($parks[0], $owed);
             $payments = $this->payments("e.owner_id = $park_id");
         }
-        return Success(array(
+        return $this->ifRead(Success(array(
             'InUse'        => $context['InUse'],
             'KingdomId'    => $context['KingdomId'],
             'KingdomName'  => $kingdom['Name'],
@@ -55,7 +56,7 @@ class TreasuryTransfer extends Ork3
             'KingdomTake'  => $context['KingdomTake'],
             'Period'       => $context['Period'],
             'PeriodType'   => $context['PeriodType'],
-        ) + $owed + array('Payments' => $payments));
+        ) + $owed + array('Payments' => $payments)), self::NOT_READ);
     }
 
     /** What each of a kingdom's parks owes it, and the payments they have sent. */
@@ -65,16 +66,17 @@ class TreasuryTransfer extends Ork3
         if (!$this->officer($token, AUTH_KINGDOM, $kingdom_id)) {
             return NoAuthorization();
         }
-        return Success(array(
+        return $this->ifRead(Success(array(
             'InUse'    => $this->kingdom($kingdom_id)['InUse'],
             'Parks'    => $this->owedByPark("k.kingdom_id = $kingdom_id"),
             'Payments' => $this->payments("k.kingdom_id = $kingdom_id"),
-        ));
+        )), self::NOT_READ);
     }
 
     /**
      * Record a park's payment as money the kingdom received.
-     * $data: EntryId (the park's), Amount, ReceivedOn, Method, ReferenceNo.
+     * $data: EntryId (the park's), Amount, ReceivedOn (from the park's payment date to today), Method,
+     * ReferenceNo.
      * Detail: EntryId (the kingdom's), Difference (received less sent).
      */
     public function ConfirmReceipt($token, $kingdom_id, $data)
@@ -96,7 +98,8 @@ class TreasuryTransfer extends Ork3
         // SaveEntry refuses zero; anything that isn't a number is passed on as that.
         $amount = is_numeric($amount) ? round((float)$amount, 2) : 0.0;
 
-        global $DB;
+        $received = $this->text($data, 'ReceivedOn');
+
         $this->beginTx();
         // Locking reads first: the park entry serialises two officers confirming the same payment.
         $payment = $this->readRowFrom('treasury_entry', (int)$this->text($data, 'EntryId'), true);
@@ -104,15 +107,20 @@ class TreasuryTransfer extends Ork3
             || $payment['direction'] !== 'debit' || $payment['category'] !== 'kingdom_dues') {
             return $this->abortTx(self::NOT_FOUND);
         }
-        $DB->Clear();
-        $rs = $DB->DataSet("SELECT * FROM " . DB_PREFIX . "treasury_transfer WHERE park_entry_id = "
+        $rs = $this->read("SELECT * FROM " . DB_PREFIX . "treasury_transfer WHERE park_entry_id = "
             . (int)$payment['id'] . " LIMIT 1 FOR UPDATE");
         $transfer = ($rs && $rs->Next()) ? $rs->CurrentFieldSet() : null;
         $receipt = $transfer ? $this->readRowFrom('treasury_entry', $transfer['kingdom_entry_id'], true) : null;
 
-        $DB->Clear();
-        $rs = $DB->DataSet("SELECT name FROM " . DB_PREFIX . "park WHERE park_id = " . (int)$payment['owner_id']
-            . " AND kingdom_id = $kingdom_id LIMIT 1");
+        // A payment from before the park's opening balance is not part of what it owes, so it isn't listed.
+        $rs = $this->read("SELECT k.name FROM " . DB_PREFIX . "park k
+			JOIN " . DB_PREFIX . "treasury_reconciliation o ON o.owner_type = 'park' AND o.owner_id = k.park_id
+				AND o.is_opening = 1 AND o.deleted_at IS NULL
+			JOIN " . DB_PREFIX . "treasury_entry e ON e.id = " . (int)$payment['id'] . " AND e.entry_date >= o.as_of_date
+			WHERE k.park_id = " . (int)$payment['owner_id'] . " AND k.kingdom_id = $kingdom_id LIMIT 1");
+        if ($this->readFailed) {
+            return $this->failTx(self::NOT_CONFIRMED);
+        }
         if (!$rs || !$rs->Next()) {
             return $this->abortTx(self::NOT_FOUND);
         }
@@ -120,9 +128,14 @@ class TreasuryTransfer extends Ork3
         if ($receipt && $receipt['deleted_at'] === null) {
             return $this->abortTx('This payment was already confirmed.');
         }
+        // Treasury refuses what isn't a date or is before the kingdom's opening balance.
+        $sent = substr((string)$payment['entry_date'], 0, 10);
+        if ($received > date('Y-m-d') || ($received >= $opening && $received < $sent)) {
+            return $this->abortTx('Enter the date you received it, from ' . date('M j, Y', strtotime($sent)) . ' to today.');
+        }
 
         $entry = array(
-            'owner_type' => 'kingdom', 'owner_id' => $kingdom_id, 'entry_date' => $this->text($data, 'ReceivedOn'),
+            'owner_type' => 'kingdom', 'owner_id' => $kingdom_id, 'entry_date' => $received,
             'direction' => 'credit', 'amount' => $amount, 'category' => 'park_dues',
             'payment_method' => $this->text($data, 'Method'), 'description' => "Dues from $park",
             'counterparty' => $park, 'reference_no' => $this->text($data, 'ReferenceNo'),
@@ -170,11 +183,9 @@ class TreasuryTransfer extends Ork3
      *  $scope is built from (int) ids only. */
     private function owedByPark($scope): array
     {
-        global $DB;
         $p = DB_PREFIX;
-        $DB->Clear();
-        $rs = $DB->DataSet("SELECT k.park_id, k.name,
-			(SELECT COALESCE(SUM(p.kingdom_share), 0) FROM {$p}dues_payment p
+        $rs = $this->read("SELECT k.park_id, k.name,
+			(SELECT COALESCE(SUM(LEAST(p.kingdom_share, e.amount)), 0) FROM {$p}dues_payment p
 				JOIN {$p}treasury_entry e ON e.id = p.entry_id
 				LEFT JOIN {$p}treasury_entry r ON r.id = p.refund_entry_id AND r.deleted_at IS NULL
 				WHERE e.owner_type = 'park' AND e.owner_id = k.park_id AND e.deleted_at IS NULL AND r.id IS NULL
@@ -202,10 +213,8 @@ class TreasuryTransfer extends Ork3
      *  $scope is built from (int) ids only. */
     private function payments($scope): array
     {
-        global $DB;
         $p = DB_PREFIX;
-        $DB->Clear();
-        $rs = $DB->DataSet("SELECT e.id AS entry_id, e.owner_id AS park_id, k.name AS park_name, e.entry_date,
+        $rs = $this->read("SELECT e.id AS entry_id, e.owner_id AS park_id, k.name AS park_name, e.entry_date,
 			e.amount, e.payment_method, e.reference_no,
 			ke.id AS kingdom_entry_id, ke.amount AS received_amount, ke.entry_date AS received_on
 			FROM {$p}treasury_entry e JOIN {$p}park k ON k.park_id = e.owner_id
@@ -239,10 +248,8 @@ class TreasuryTransfer extends Ork3
     /** A kingdom's (or principality's) name, and whether it has an opening balance. */
     private function kingdom($kingdom_id): array
     {
-        global $DB;
         $p = DB_PREFIX;
-        $DB->Clear();
-        $rs = $DB->DataSet("SELECT k.name, (SELECT COUNT(*) FROM {$p}treasury_reconciliation o
+        $rs = $this->read("SELECT k.name, (SELECT COUNT(*) FROM {$p}treasury_reconciliation o
 				WHERE o.owner_type = 'kingdom' AND o.owner_id = k.kingdom_id AND o.is_opening = 1
 				AND o.deleted_at IS NULL) AS openings
 			FROM {$p}kingdom k WHERE k.kingdom_id = " . (int)$kingdom_id . " LIMIT 1");
@@ -250,9 +257,10 @@ class TreasuryTransfer extends Ork3
         return array('Name' => $found ? (string)$rs->name : '', 'InUse' => $found && (int)$rs->openings > 0);
     }
 
-    /** The logged-in user's id when they have EDIT on this org, or 0. */
+    /** The logged-in user's id when they have EDIT on this org, or 0. Every public method starts here. */
     private function officer($token, $auth_type, $id): int
     {
+        $this->readFailed = false;
         $uid = (int)Ork3::$Lib->authorization->IsAuthorized($token);
         return $uid > 0 && $id > 0 && Ork3::$Lib->authorization->HasAuthority($uid, $auth_type, $id, AUTH_EDIT)
             ? $uid : 0;

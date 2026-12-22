@@ -291,6 +291,67 @@ final class TreasuryTransferTest extends TestCase
         $this->assertFalse((bool)$DB->InTrans());
     }
 
+    public function testReceivedIsBetweenThePaymentAndToday(): void
+    {
+        $id = $this->sent(77, 10.0);
+        foreach (['2026-03-04', date('Y-m-d', strtotime('+1 day'))] as $date) {
+            $this->refused($this->confirm($id, ['ReceivedOn' => $date]));
+        }
+        $this->assertSame(0, $this->kingdomEntries());
+        $this->ok($this->confirm($id, ['ReceivedOn' => '2026-03-05']));
+    }
+
+    public function testAPaymentBeforeTheParksOpeningCantBeConfirmed(): void
+    {
+        $id = $this->sent(77, 10.0);
+        $this->sql('UPDATE ' . DB_PREFIX . "treasury_reconciliation SET as_of_date = '2026-04-01' WHERE owner_type = 'park'");
+        $this->assertSame('That payment was not found.', $this->refused($this->confirm($id, ['ReceivedOn' => '2026-04-02'])));
+        $this->assertSame(0, $this->kingdomEntries());
+    }
+
+    public function testAReceiptIsNotRestoredForAPaymentThatBecameSomethingElse(): void
+    {
+        $id = $this->sent(77, 10.0);
+        $receipt = $this->ok($this->confirm($id))['EntryId'];
+        $treasury = Ork3::$Lib->treasury;
+        $this->ok($treasury->DeleteEntry('king7', 'kingdom', 7, $receipt));
+        $seen = $this->ok($treasury->GetEntry('park77', 'park', 77, $id));
+        $this->ok($treasury->SaveEntry('park77', ['category' => 'supplies', 'expected_version' => $seen['version']] + $seen));
+
+        $this->refused($treasury->RestoreEntry('king7', 'kingdom', 7, $receipt));
+        $this->assertSame(500.0, $this->kingdomBalance());
+    }
+
+    public function testAFailedReadIsNotNothingOwed(): void
+    {
+        $this->duesPaid(77, 6.0, 1.0);
+        $lib = Ork3::$Lib->treasurytransfer;
+        foreach (['/AS openings/', '/AS share/', '/AS kingdom_entry_id/'] as $pattern) {
+            foreach ([fn () => $lib->GetKingdomOwed('king7', 7), fn () => $lib->GetParkOwed('park77', 77)] as $read) {
+                $this->intercept($pattern);
+                $response = $read();
+                $this->assertSame(1, $this->stopIntercepting());
+                $this->assertNotSame(0, $response['Status'], $pattern);
+            }
+        }
+        $this->assertSame(1.0, $this->parkOwed(77)['Owed']);
+    }
+
+    public function testTheShareFollowsACorrectedAmount(): void
+    {
+        $detail = $this->ok(Ork3::$Lib->duespayment->RecordDues('park77', ['LedgerType' => 'park', 'LedgerId' => 77,
+            'RequestKey' => 'share-test-key', 'Confirm' => '', 'Rows' => [['MundaneId' => 501, 'DuesFrom' => '2026-03-01',
+                'Months' => 12, 'Payment' => 'received', 'Amount' => '1.20', 'PaidOn' => '2026-03-05', 'Method' => 'cash']]]));
+        $id = $detail['Recorded'][0]['EntryId'];
+        $this->assertSame([1.2, 1.2], [$detail['Recorded'][0]['KingdomShare'], $this->parkOwed(77)['Share']]);
+        // Never more than was paid, and the full share once the amount is put right.
+        foreach ([[12, 2.0], [0.5, 0.5]] as [$amount, $share]) {
+            $seen = $this->ok(Ork3::$Lib->treasury->GetEntry('park77', 'park', 77, $id));
+            $this->ok(Ork3::$Lib->treasury->SaveEntry('park77', ['amount' => $amount, 'expected_version' => $seen['version']] + $seen));
+            $this->assertSame($share, $this->parkOwed(77)['Share']);
+        }
+    }
+
     /* ---- Helpers ---- */
 
     private function entry(

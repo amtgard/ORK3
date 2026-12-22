@@ -171,7 +171,7 @@ final class TreasuryDuesGuardTest extends TestCase
         $this->ok($this->void('park', $payment));
 
         $this->assertSame(
-            "The park voided this payment, so it can't be restored here.",
+            "The park voided or changed this payment, so it can't be restored here.",
             $this->refused($this->restore('kingdom', $receipt))
         );
         $this->assertFalse($this->live($receipt));
@@ -263,5 +263,32 @@ final class TreasuryDuesGuardTest extends TestCase
             [$dues => 'A player', $refund => 'A player', $typed => 'Gate takings', $other => 'Bera'],
             array_column($s['Voided'], 'Counterparty', 'Id')
         );
+    }
+
+    public function testALedgerThatCannotBeReadIsNotEmpty(): void
+    {
+        $this->add('park');
+        $this->intercept('/ORDER BY e\.entry_date ASC/');
+        $response = Ork3::$Lib->treasury->GetLedger('park77', 'park', 77);
+        $this->assertSame(1, $this->stopIntercepting());
+        $this->assertNotSame(0, $response['Status']);
+        $this->assertCount(1, $this->ledger('park'));
+    }
+
+    public function testTheOtherEntryIsLockedBeforeItsStateDecides(): void
+    {
+        [$original, $refund] = $this->refunded();
+        [$payment, $receipt] = $this->confirmed();
+        $locks = function (int $id, callable $act): void {
+            $this->intercept("/treasury_entry WHERE id=$id LIMIT 1 FOR UPDATE/", fn () => null);
+            $act();
+            $this->assertSame(1, $this->stopIntercepting(), "entry $id was not locked");
+        };
+        $locks($refund, fn () => $this->refused($this->void('park', $original)));
+        $locks($receipt, fn () => $this->refused($this->void('park', $payment)));
+        $this->ok($this->void('park', $refund));
+        $this->ok($this->void('kingdom', $receipt));
+        $locks($original, fn () => $this->ok($this->restore('park', $refund)));
+        $locks($payment, fn () => $this->ok($this->restore('kingdom', $receipt)));
     }
 }

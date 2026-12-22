@@ -44,7 +44,8 @@ final class DuesPaymentAjaxTest extends TestCase
         $this->assertSame(5, $out['status']);
         $this->assertSame([], $calls);
         foreach ([['handle', 'park/x/context'], ['player', '/context'], ['handle', 'park/77/nothing'],
-            ['player', '501/nothing'], ['handle', 'park/77/confirmreceipt']] as [$action, $route]) {
+            ['player', '501/nothing'], ['handle', 'park/77/confirmreceipt'],
+            ['handle', 'parks/77/attention'], ['handle', '/77/keep']] as [$action, $route]) {
             [$out, $calls] = $this->request($action, $route);
             $this->assertSame(4, $out['status'], $route);
             $this->assertSame([], $calls, $route);
@@ -99,9 +100,9 @@ final class DuesPaymentAjaxTest extends TestCase
     {
         foreach ([
             ['park/77/book', ['dues_id' => '9', 'amount' => '6', 'paid_on' => '2026-03-01', 'method' => 'cash',
-                'reference_no' => 'r', 'link_entry_id' => ''], 'BookDues', ['tok', 'park', 77, [
+                'reference_no' => 'r', 'link_entry_id' => '', 'confirm' => 'c1'], 'BookDues', ['tok', 'park', 77, [
                     'DuesId' => '9', 'LinkEntryId' => '', 'Amount' => '6', 'PaidOn' => '2026-03-01',
-                    'Method' => 'cash', 'ReferenceNo' => 'r']]],
+                    'Method' => 'cash', 'ReferenceNo' => 'r', 'Confirm' => 'c1']]],
             ['park/77/settle', ['dues_ids' => '9,10,', 'reason' => 'free'],
                 'SettleWithoutEntry', ['tok', 'park', 77, ['9', '10'], 'free']],
             ['park/77/keep', ['dues_id' => '9'], 'KeepAsIs', ['tok', 'park', 77, 9]],

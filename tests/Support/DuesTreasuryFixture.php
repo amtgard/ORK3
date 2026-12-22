@@ -23,6 +23,7 @@ trait DuesTreasuryFixture
     private mixed $duesRealAuth = null;
     private mixed $duesRealTreasury = null;
     private mixed $duesRealPlayer = null;
+    private mixed $duesRealDb = null;
 
     protected function setUpDues(): void
     {
@@ -83,6 +84,7 @@ trait DuesTreasuryFixture
 
     protected function tearDownDues(): void
     {
+        $this->stopIntercepting();
         if ($this->duesRealAuth !== null) {
             Ork3::$Lib->authorization = $this->duesRealAuth;
             Ork3::$Lib->treasury = $this->duesRealTreasury;
@@ -178,5 +180,66 @@ trait DuesTreasuryFixture
     private function refuse(string $table, string $unless): void
     {
         $this->sql('ALTER TABLE ' . DB_PREFIX . $table . " ADD CONSTRAINT ck_test CHECK ($unless)");
+    }
+
+    /**
+     * Until stopIntercepting(), the first library read whose SQL matches $pattern runs $first beforehand
+     * (another officer getting in first), or fails when $first is null.
+     */
+    private function intercept(string $pattern, ?callable $first = null): void
+    {
+        global $DB;
+        $this->stopIntercepting();
+        $this->duesRealDb = $DB;
+        $DB = new class ($DB, $pattern, $first) {
+            private array $state;
+
+            public function __construct(object $db, string $pattern, ?callable $first)
+            {
+                $this->state = ['db' => $db, 'pattern' => $pattern, 'first' => $first, 'hits' => 0];
+            }
+
+            public function DataSet($sql)
+            {
+                if ($this->state['hits'] === 0 && preg_match($this->state['pattern'], $sql)) {
+                    $this->state['hits']++;
+                    if ($this->state['first'] === null) {
+                        $sql = 'SELECT nothing_here';
+                    } else {
+                        ($this->state['first'])();
+                        $this->state['db']->Clear();
+                    }
+                }
+                return $this->state['db']->DataSet($sql);
+            }
+
+            public function hits(): int
+            {
+                return $this->state['hits'];
+            }
+
+            public function __call($method, $args)
+            {
+                return $this->state['db']->$method(...$args);
+            }
+
+            public function __set($name, $value)
+            {
+                $this->state['db']->$name = $value;
+            }
+        };
+    }
+
+    /** Back to the plain connection; returns how many reads were intercepted. */
+    private function stopIntercepting(): int
+    {
+        global $DB;
+        if ($this->duesRealDb === null) {
+            return 0;
+        }
+        $hits = $DB->hits();
+        $DB = $this->duesRealDb;
+        $this->duesRealDb = null;
+        return $hits;
     }
 }
