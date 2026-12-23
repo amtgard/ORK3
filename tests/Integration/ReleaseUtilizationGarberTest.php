@@ -108,16 +108,25 @@ final class ReleaseUtilizationGarberTest extends TestCase
         );
     }
 
-    public function testGarberIsTheNewestReleaseAndCoversSurveysAndBonusCredit(): void
+    /** Looked up by version, not releases[0]: a later release lands on top of it. */
+    public function testGarberCoversSurveysAndBonusCredit(): void
     {
-        $releases = $this->report->ReleaseFeatureUtilization()['releases'];
+        $garber = $this->garber();
 
-        $this->assertSame('3.5.7', $releases[0]['version']);
-        $this->assertSame('Garber', $releases[0]['name']);
+        $this->assertSame('Garber', $garber['name']);
         $this->assertSame(
             ['surveys_created', 'survey_responses', 'survey_credit', 'bonus_credits', 'survey_discovery'],
-            array_column($releases[0]['features'], 'key')
+            array_column($garber['features'], 'key')
         );
+    }
+
+    /** Releases run newest first, so Dragon II sits directly above Garber. */
+    public function testDragonIISitsAboveGarber(): void
+    {
+        $versions = array_column($this->report->ReleaseFeatureUtilization()['releases'], 'version');
+
+        $this->assertSame('3.5.8', $versions[0]);
+        $this->assertSame('3.5.7', $versions[1]);
     }
 
     public function testSurveysCreatedCountsSurveysAndOpenOnes(): void

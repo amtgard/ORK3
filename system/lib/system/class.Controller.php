@@ -167,7 +167,12 @@ class Controller
             'Controller_PlayerAjax',
             'Controller_AdminAjax',
             'Controller_WnAjax',
+            'Controller_ScrolleryAjax',
             'Controller_DuesAjax',
+            // Public Account Helper page: a stale session must not bounce the
+            // phone to Login (leaking the code in the return URL); on success
+            // the page replaces the session itself.
+            'Controller_Recovery',
         ]);
         if (!$_skipTokenCheck && isset($this->session->user_id) && isset($this->session->token)) {
             $_uid_check = (int)$this->session->user_id;

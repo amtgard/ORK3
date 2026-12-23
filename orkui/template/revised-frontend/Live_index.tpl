@@ -133,6 +133,9 @@ html[data-theme="dark"] .lv-search-box kbd, html[data-theme="dark"] .lv-pi-key {
 	#lv-map { height: 55vh; min-width: 0; }
 	.lv-aside { border-left: 0; border-top: 1px solid var(--ork-border); max-height: none; min-width: 0; overflow-x: hidden; }
 }
+/* The map credit (OpenStreetMap / CARTO) in dark mode */
+html[data-theme="dark"] #lv-map .leaflet-control-attribution { background: rgba(26,32,44,0.8); color: #a0aec0; }
+html[data-theme="dark"] #lv-map .leaflet-control-attribution a { color: #63b3ed; }
 </style>
 
 <div class="lv-layout">
@@ -297,6 +300,8 @@ html[data-theme="dark"] .lv-search-box kbd, html[data-theme="dark"] .lv-pi-key {
 	// free tiles now require a key -- mirrored in Weather_index.tpl, update
 	// both if this ever changes.
 	const CARTO_KEY = <?= json_encode(CARTO_API_KEY) ?>;
+	// The map data and tiles are licensed on condition of a visible credit.
+	const MAP_CREDIT = '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions" target="_blank" rel="noopener">CARTO</a>';
 	let tileLayer = null;
 	function isDarkTheme() {
 		return document.documentElement.getAttribute('data-theme') === 'dark';
@@ -306,7 +311,7 @@ html[data-theme="dark"] .lv-search-box kbd, html[data-theme="dark"] .lv-pi-key {
 		const style = isDarkTheme() ? 'dark_all' : 'light_all';
 		const url = 'https://{s}.basemaps.cartocdn.com/rastertiles/' + style + '/{z}/{x}/{y}{r}.png?key=' + encodeURIComponent(CARTO_KEY);
 		if (tileLayer) map.removeLayer(tileLayer);
-		tileLayer = L.tileLayer(url, { maxZoom: 19, subdomains: 'abcd' }).addTo(map);
+		tileLayer = L.tileLayer(url, { maxZoom: 19, subdomains: 'abcd', attribution: MAP_CREDIT }).addTo(map);
 	}
 
 	// Fit the layout exactly between the top nav and the site footer so the
@@ -342,7 +347,8 @@ html[data-theme="dark"] .lv-search-box kbd, html[data-theme="dark"] .lv-pi-key {
 	window.addEventListener('resize', fitLayout);
 
 	whenReady(() => {
-		map = L.map('lv-map', { zoomControl: true, attributionControl: false }).setView([39.5, -98.35], 4);
+		map = L.map('lv-map', { zoomControl: true }).setView([39.5, -98.35], 4);
+		map.attributionControl.setPrefix(false);
 		fitLayout();
 		applyMapTheme();
 		map.on('zoomend', applyCircles);

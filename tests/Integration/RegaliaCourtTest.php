@@ -126,6 +126,18 @@ final class RegaliaCourtTest extends TestCase
         return (int) $this->fixture->value('court_award', 'regalia_status', 'court_award_id = ' . $courtAwardId);
     }
 
+    private function rowVersion(int $courtAwardId): int
+    {
+        return (int) $this->fixture->value('court_award', 'row_version', 'court_award_id = ' . $courtAwardId);
+    }
+
+    /** The planner's status picker, with a fresh row_version. */
+    private function track(int $courtAwardId, string $type, int $status): void
+    {
+        $result = $this->court->setAwardTrackingStatus($courtAwardId, $type, $status, $this->rowVersion($courtAwardId));
+        $this->assertSame([0, $status], [$result['status'], $result['newStatus'] ?? null]);
+    }
+
     /** @return array{kingdomaward_id: int, award_id: int} */
     private function kingdomAward(bool $ladderOrTitle = false): array
     {
@@ -310,23 +322,101 @@ final class RegaliaCourtTest extends TestCase
         $line = $this->line($recipient);
         $this->save($officer, $line, $maker, ['belt']);
 
-        $this->assertSame(1, $this->court->updateAwardTrackingStatus($line, 'regalia')['newStatus']);
+        $this->track($line, 'regalia', Court::REGALIA_IN_PROGRESS);
         $this->assertSame(['belt'], $this->openFor($line));
         // Scroll tracking never touches regalia access.
-        $this->court->updateAwardTrackingStatus($line, 'scroll');
-        $this->court->updateAwardTrackingStatus($line, 'scroll');
+        $this->track($line, 'scroll', Court::SCROLL_COMPLETE);
+        $this->assertSame(['belt'], $this->openFor($line));
+        // A stale write moves nothing, so it ends nothing.
+        $stale = $this->court->setAwardTrackingStatus($line, 'regalia', Court::REGALIA_COMPLETE, $this->rowVersion($line) - 1);
+        $this->assertSame(9, $stale['status']);
         $this->assertSame(['belt'], $this->openFor($line));
 
-        $this->assertSame(2, $this->court->updateAwardTrackingStatus($line, 'regalia')['newStatus']);
+        $this->track($line, 'regalia', Court::REGALIA_COMPLETE);
         $this->assertSame([], $this->openFor($line));
         $this->assertSame('done', $this->rowsFor($line)[0]['end_reason']);
 
-        $this->assertSame(0, $this->court->updateAwardTrackingStatus($line, 'regalia')['newStatus']);
+        $this->track($line, 'regalia', Court::REGALIA_PENDING);
         $this->assertSame([], $this->openFor($line));
         $this->assertSame('none', Regalia::access($maker, $recipient)['Level']);
         // A notes save after cycling off "done" does not restore access either.
         $this->assertSame('unchanged', $this->save($officer, $line, $maker, ['belt'])['Access']);
         $this->assertSame([], $this->openFor($line));
+    }
+
+    public function testNotNeededEndsAccessAndTickingThenCreatesNothing(): void
+    {
+        $recipient = $this->player();
+        $officer = $this->officer();
+        $maker = $this->player('maker');
+        $line = $this->line($recipient);
+        $this->save($officer, $line, $maker, ['belt']);
+
+        $this->track($line, 'regalia', Court::REGALIA_NOT_NEEDED);
+        $this->assertSame([], $this->openFor($line));
+        $this->assertSame('not_needed', $this->rowsFor($line)[0]['end_reason']);
+        $this->assertSame(['belt' => 'ended'], Regalia::courtPieceAccess($officer, [$line])[$line]);
+        $this->assertSame('none', Regalia::access($maker, $recipient)['Level']);
+
+        $this->assertSame('done', $this->save($officer, $line, $maker, ['belt', 'sash'])['Access']);
+        $this->assertSame([], $this->openFor($line));
+    }
+
+    public function testARegaliaSaveRunsTheMakerRuleAndAnswersTheNewToken(): void
+    {
+        $recipient = $this->player();
+        $officer = $this->officer();
+        $maker = $this->player('maker');
+        $line = $this->line($recipient);
+        $post = ['CourtAwardId' => $line, 'Notes' => 'n', 'ScrollMakerId' => $maker, 'RegaliaMakerId' => $maker, 'RegaliaGarments' => 'belt'];
+
+        $assigned = $this->endpoint($officer, $post + ['RowVersion' => $this->rowVersion($line)]);
+        $this->assertSame('granted', $assigned['regalia_access']);
+        $this->assertSame([1, 1, $this->rowVersion($line)], [$assigned['ScrollStatus'], $assigned['RegaliaStatus'], $assigned['RowVersion']]);
+
+        // The next save, with that token, moves nothing and so answers no token.
+        $same = $this->endpoint($officer, $post + ['RowVersion' => $assigned['RowVersion']]);
+        $this->assertSame('unchanged', $same['regalia_access']);
+        $this->assertArrayNotHasKey('RowVersion', $same);
+
+        // Clearing the regalia maker: Pending again, and the access ends.
+        $cleared = $this->endpoint($officer, ['CourtAwardId' => $line, 'RegaliaMakerId' => 0, 'RowVersion' => $this->rowVersion($line)]);
+        $this->assertSame(0, $cleared['status']);
+        $this->assertSame([1, 0], [$cleared['ScrollStatus'], $cleared['RegaliaStatus']]);
+        $this->assertSame([], $this->openFor($line));
+
+        // Resource Planning posts only the maker: the stored pieces give access.
+        $planned = $this->endpoint($officer, ['CourtAwardId' => $line, 'RegaliaMakerId' => $maker, 'RowVersion' => $this->rowVersion($line)]);
+        $this->assertSame('granted', $planned['regalia_access']);
+        $this->assertSame(['belt'], $planned['regalia_granted']);
+        $this->assertSame(1, $planned['RegaliaStatus']);
+    }
+
+    public function testAFailedRegaliaSaveStillRunsTheScrollMakerRule(): void
+    {
+        $officer = $this->officer();
+        $maker = $this->player('maker');
+        $line = $this->line($this->player());
+
+        $reply = $this->endpoint($officer, ['CourtAwardId' => $line, 'ScrollMakerId' => $maker, 'RegaliaMakerId' => $maker, 'RowVersion' => $this->rowVersion($line)], true);
+        $this->assertSame('error', $reply['regalia_access']);
+        $this->assertSame([1, 0, $this->rowVersion($line)], [$reply['ScrollStatus'], $reply['RegaliaStatus'], $reply['RowVersion']]);
+        $this->assertSame(0, Regalia::courtState($line)['MakerId']);
+    }
+
+    public function testMarkDoneMovesTheRowVersionSoAStalePlannerCannotUndoIt(): void
+    {
+        $recipient = $this->player();
+        $officer = $this->officer();
+        $maker = $this->player('maker');
+        $line = $this->line($recipient);
+        $this->save($officer, $line, $maker, ['belt']);
+        $seen = $this->rowVersion($line);
+
+        Regalia::markDone($maker, (int) $this->rowsFor($line)[0]['assignment_id']);
+        $this->assertSame(Court::REGALIA_COMPLETE, $this->regaliaStatus($line));
+        $this->assertSame(9, $this->court->setAwardTrackingStatus($line, 'regalia', Court::REGALIA_ASSIGNED, $seen)['status']);
+        $this->assertSame(Court::REGALIA_COMPLETE, $this->regaliaStatus($line));
     }
 
     public function testTickingOnADoneLineCreatesNothing(): void
@@ -507,7 +597,7 @@ final class RegaliaCourtTest extends TestCase
         [$belt, $sash] = [$ids['belt'], $ids['sash']];
 
         $this->assertSame(['Status' => 0], Regalia::markDone($maker, $belt));
-        $this->assertSame(0, $this->regaliaStatus($line));
+        $this->assertSame(Court::REGALIA_ASSIGNED, $this->regaliaStatus($line));
         $this->assertSame(['sash'], $this->openFor($line));
 
         $this->assertSame(['Status' => 0], Regalia::markDone($maker, $sash));
@@ -667,7 +757,7 @@ final class RegaliaCourtTest extends TestCase
         $this->assertNull($this->fixture->value('regalia_assignment', 'ended_at', 'assignment_id = ' . $expiredManual));
         // The line with nothing left is done; the line still making a sash is not.
         $this->assertSame(2, $this->regaliaStatus($first));
-        $this->assertSame(0, $this->regaliaStatus($second));
+        $this->assertSame(Court::REGALIA_ASSIGNED, $this->regaliaStatus($second));
         $this->assertSame(['sash'], Regalia::access($maker, $recipient)['Garments']);
         $this->assertSame(1, Regalia::markDone($maker, $manual)['Status']);
     }

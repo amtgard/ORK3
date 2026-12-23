@@ -727,11 +727,17 @@ test('the Court Planner grants a ticked piece, and a notes-only save after done 
   const caid = (await line.getAttribute('data-court-award-id'))!;
   const pieces = page.locator(`#cp-regalia-pieces-${caid}`);
   const maker = page.locator(`#cp-regalia-maker-text-${caid}`);
-  const save = async () => {
-    const res = page.waitForResponse((r) => r.url().includes('CourtAjax/update_award'));
-    await page.locator(`#cp-aw-expand-${caid} .cp-expand-actions .cp-btn-primary`).click();
+  // The row autosaves three seconds after its last edit; the button saves at once.
+  // Whichever posts first is the save, so the wait starts before the edit. The
+  // status picker posts set_award_tracking_status, so the path ends at update_award.
+  const saveAfter = async (edit: () => Promise<void>) => {
+    const res = page.waitForResponse((r) => /CourtAjax\/update_award(?![a-z_])/.test(r.url()));
+    await edit();
+    const button = page.locator(`#cp-aw-expand-${caid} .cp-row-save`);
+    if (!(await button.evaluate((el) => el.classList.contains('is-saved')))) await button.click();
     const body = await (await res).json();
     expect(body.status).toBe(0);
+    await expect(button).toHaveClass(/is-saved/);
     return body;
   };
   const expand = async () => {
@@ -741,28 +747,35 @@ test('the Court Planner grants a ticked piece, and a notes-only save after done 
     await expect(maker).toBeVisible();
   };
 
-  // Re-runs: tracking back to "not started", no maker, no pieces.
-  const track = line.locator('.cp-tracking-icon[data-type="regalia"]');
-  for (let i = 0; i < 3 && (await track.getAttribute('data-status')) !== '0'; i++) {
-    const res = page.waitForResponse((r) => r.url().includes('CourtAjax/update_award_tracking_status'));
+  // Re-runs: tracking back to Pending, no maker, no pieces.
+  const track = line.locator('.cp-chip[data-type="regalia"]');
+  if ((await track.getAttribute('data-status')) !== '0') {
+    const res = page.waitForResponse((r) => r.url().includes('CourtAjax/set_award_tracking_status'));
     await track.click();
+    await page.locator('#cp-track-menu [data-status="0"]').click();
     await res;
   }
   await expect(track).toHaveAttribute('data-status', '0');
   await expand();
   if ((await page.locator(`#cp-regalia-maker-id-${caid}`).inputValue()) !== '0' || (await pieces.locator('input:checked').count())) {
-    await maker.fill('');
-    for (const cb of await pieces.locator('input:checked').all()) await cb.uncheck();
-    await save();
+    await saveAfter(async () => {
+      await maker.fill('');
+      for (const key of await pieces.locator('input:checked').evaluateAll((els) => els.map((el) => (el as HTMLInputElement).value))) {
+        await pieces.locator(`input[value="${key}"]`).uncheck();
+      }
+    });
   }
 
-  // Pick the maker: the Knight line pre-ticks the belt. Saving grants it.
+  // Pick the maker: the Knight line pre-ticks the belt. Saving grants it, and the
+  // maker rule moves the chip from Pending to Assigned.
   await maker.click();
   await maker.pressSequentially('Regalia E2E Mak', { delay: 30 });
-  await page.locator(`#cp-regalia-drop-${caid} .cp-ac-item`, { hasText: MAKER_PERSONA }).first().click();
-  await expect(pieces.locator('input[value="belt"]')).toBeChecked();
-  await expect(pieces.locator('input:checked')).toHaveCount(1);
-  const granted = await save();
+  const granted = await saveAfter(async () => {
+    await page.locator(`#cp-regalia-drop-${caid} .cp-ac-item`, { hasText: MAKER_PERSONA }).first().click();
+    await expect(pieces.locator('input[value="belt"]')).toBeChecked();
+    await expect(pieces.locator('input:checked')).toHaveCount(1);
+  });
+  await expect(track).toHaveAttribute('data-status', '1');
   expect(granted.regalia_access).toBe('granted');
   expect(granted.regalia_pieces_access).toEqual({ belt: 'open' });
   await expect(page.locator(`#cp-regalia-msg-${caid}`)).toHaveText(/Measurement access given/);
@@ -805,8 +818,7 @@ test('the Court Planner grants a ticked piece, and a notes-only save after done 
   await expect(track).toHaveAttribute('data-status', '2');
   await expand();
   await expect(maker).toHaveValue(MAKER_PERSONA);
-  await page.locator(`#cp-notes-${caid}`).fill('Regalia E2E note ' + Date.now());
-  const notesOnly = await save();
+  const notesOnly = await saveAfter(() => page.locator(`#cp-notes-${caid}`).fill('Regalia E2E note ' + Date.now()));
   expect(notesOnly.regalia_access).not.toBe('granted');
   await expect(pieces.locator('input[value="belt"]')).toBeChecked();
   // The ended grant stays visible on the line.

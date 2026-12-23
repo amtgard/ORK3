@@ -35,6 +35,13 @@ class Regalia
     private const OPEN = 'ended_at IS NULL AND expires_at > NOW()';
 
     /**
+     * The regalia_status values that finish a court line's regalia, as an SQL
+     * list: Complete and Not Needed (Court::trackingStatusDefinitions()
+     * 'finished'). Neither leaves anything to make, so neither gives access.
+     */
+    private const FINISHED = Court::REGALIA_COMPLETE . ', ' . Court::REGALIA_NOT_NEEDED;
+
+    /**
      * Save the owner's profile. Only the keys present are touched; a field sent
      * as '' is deleted. Lengths parse in 'Unit' when it is sent, else in the
      * stored unit. A value that matches the stored one is left alone, so its
@@ -645,8 +652,10 @@ class Regalia
      * not-ended assignment, expired ones included, for the same player, maker
      * and garment ends as 'done', not only this one. Each court award among
      * them with no other not-ended assignment left has its regalia tracking
-     * become done (regalia_status 2). An expired row of another garment still
-     * counts as remaining, since an officer may renew it.
+     * become Complete, unless it is already finished; row_version moves with it,
+     * so a planner still showing the old status cannot save over it. An expired
+     * row of another garment still counts as remaining, since an officer may
+     * renew it.
      *
      * @return array{Status: int, Error?: string}
      */
@@ -674,7 +683,8 @@ class Regalia
                     'SELECT 1 FROM ' . DB_PREFIX . "regalia_assignment
                      WHERE court_award_id = {$courtAwardId} AND ended_at IS NULL LIMIT 1"
                 )) {
-                    self::write('UPDATE ' . DB_PREFIX . "court_award SET regalia_status = 2 WHERE court_award_id = {$courtAwardId}");
+                    self::write('UPDATE ' . DB_PREFIX . "court_award SET regalia_status = " . Court::REGALIA_COMPLETE . ", row_version = row_version + 1
+                         WHERE court_award_id = {$courtAwardId} AND regalia_status NOT IN (" . self::FINISHED . ')');
                 }
             }
 
@@ -820,7 +830,7 @@ class Regalia
      * line never gave this maker access to it, as when the grant was refused).
      *
      * Only the line's own assignments to its current maker count, so nothing
-     * about other sources shows; a line the court has cancelled or marked done
+     * about other sources shows; a line the court has cancelled or finished
      * reads as ended even before its rows are. Lines without a maker or pieces
      * are left out, and so is every line whose recipient $viewer may not assign
      * makers for (access() CanAssign): the recipient never learns of
@@ -839,7 +849,7 @@ class Regalia
         $p = DB_PREFIX;
         $rows = self::rows(
             "SELECT ca.court_award_id, ca.mundane_id, p.garment,
-                    (ca.status = 'cancelled' OR ca.regalia_status = 2) AS is_closed,
+                    (ca.status = 'cancelled' OR ca.regalia_status IN (" . self::FINISHED . ")) AS is_closed,
                     MAX(a.assignment_id IS NOT NULL) AS was_granted,
                     MAX(a.assignment_id IS NOT NULL AND a.ended_at IS NULL AND a.expires_at > NOW()) AS is_open,
                     MAX(a.assignment_id IS NOT NULL AND a.ended_at IS NULL) AS is_live
@@ -897,8 +907,8 @@ class Regalia
      * coordinator over the recipient (or the maker cannot be assigned, or no
      * piece could be stored; Error says why), 'partial' when some pieces were
      * granted before one failed (Error names both), 'done' when the line's
-     * regalia tracking is done, else 'granted'. Granted lists the pieces given
-     * (for 'granted' and 'partial'). Each new grant whose maker must hear of it
+     * regalia tracking is Complete or Not Needed, else 'granted'. Granted lists
+     * the pieces given (for 'granted' and 'partial'). Each new grant whose maker must hear of it
      * is added to $notify, to send once the transaction commits.
      *
      * @param array{MakerId: int, RecipientId: int, Garments: list<string>} $before
@@ -941,7 +951,7 @@ class Regalia
         if (!$create || $line['status'] === 'cancelled') {
             return ['Access' => 'unchanged'];
         }
-        if ((int) $line['regalia_status'] === 2) {
+        if (in_array((int) $line['regalia_status'], [Court::REGALIA_COMPLETE, Court::REGALIA_NOT_NEEDED], true)) {
             return ['Access' => 'done'];
         }
         if (!self::access($uid, $recipient)['CanAssign']) {
@@ -989,8 +999,8 @@ class Regalia
     /**
      * End this court line's open assignments when the line is gone
      * ('court_removed'), cancelled ('court_cancelled'), its regalia tracking is
-     * done ('done') or its maker differs ('maker_changed'). Never reopens
-     * anything. A line that no longer exists also loses its stored pieces; the
+     * Complete ('done') or Not Needed ('not_needed'), or its maker differs
+     * ('maker_changed'). Never reopens anything. A line that no longer exists also loses its stored pieces; the
      * ended assignment rows are kept.
      */
     public static function syncCourtAward(int $courtAwardId): void
@@ -1183,9 +1193,13 @@ class Regalia
         // would end them as 'maker_changed'.
         self::write("UPDATE {$p}court_award SET regalia_maker_id = {$to}, row_version = row_version + 1 WHERE regalia_maker_id = {$from}");
         // Nobody is their own regalia maker: a line for either player that now
-        // credits the survivor loses the credit (its assignments end below).
+        // credits the survivor loses the credit (its assignments end below), and
+        // with no maker an Assigned line is Pending again (the court's maker rule).
         self::write(
-            "UPDATE {$p}court_award SET regalia_maker_id = NULL, row_version = row_version + 1
+            "UPDATE {$p}court_award
+             SET regalia_maker_id = NULL,
+                 regalia_status = IF(regalia_status = " . Court::REGALIA_ASSIGNED . ', ' . Court::REGALIA_PENDING . ", regalia_status),
+                 row_version = row_version + 1
              WHERE regalia_maker_id = {$to} AND mundane_id IN ({$from}, {$to})"
         );
         foreach (['mundane_id', 'maker_id', 'created_by', 'ended_by'] as $column) {
@@ -1258,7 +1272,8 @@ class Regalia
     /**
      * The backstop for every court hook: end the not-ended court assignments in
      * $scope (a trusted condition on alias a) whose line is gone, cancelled,
-     * done or now names another maker. ended_by 0: the court did it.
+     * complete, not needed or now names another maker. ended_by 0: the court
+     * did it.
      */
     private static function endStaleCourtAssignments(string $scope): void
     {
@@ -1268,11 +1283,12 @@ class Regalia
              SET a.end_reason = CASE
                      WHEN ca.court_award_id IS NULL THEN 'court_removed'
                      WHEN ca.status = 'cancelled' THEN 'court_cancelled'
-                     WHEN ca.regalia_status = 2 THEN 'done'
+                     WHEN ca.regalia_status = " . Court::REGALIA_COMPLETE . " THEN 'done'
+                     WHEN ca.regalia_status = " . Court::REGALIA_NOT_NEEDED . " THEN 'not_needed'
                      ELSE 'maker_changed' END,
                  a.ended_at = NOW(), a.ended_by = 0
              WHERE ({$scope}) AND a.court_award_id > 0 AND a.ended_at IS NULL
-               AND (ca.court_award_id IS NULL OR ca.status = 'cancelled' OR ca.regalia_status = 2
+               AND (ca.court_award_id IS NULL OR ca.status = 'cancelled' OR ca.regalia_status IN (" . self::FINISHED . ")
                     OR IFNULL(ca.regalia_maker_id, 0) <> a.maker_id)"
         );
     }
