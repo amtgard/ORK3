@@ -121,6 +121,37 @@ class RecommendationVisibility extends Ork3
             && (bool) Ork3::$Lib->authorization->HasAuthority($viewer, AUTH_PARK, $recipParkId, AUTH_EDIT);
     }
 
+    /**
+     * What a kingdom or park Recommendations tab shows $viewer, from the
+     * kingdom's AwardRecsPublic setting and whether $viewer manages the scope:
+     * 'login' (not signed in: the tab says so and lists nothing, whatever the
+     * setting — "Public" means any signed-in player, never the open internet,
+     * which is what the player profile already enforces), 'all' (managers,
+     * and everyone signed in while the kingdom publishes recs), or 'own'
+     * (private kingdom: a signed-in non-manager sees only recs they submitted).
+     */
+    public static function listAccess(int $viewer, bool $recsPublic, bool $canManage): string
+    {
+        if ($viewer <= 0) {
+            return 'login';
+        }
+        if ($canManage || $recsPublic) {
+            return 'all';
+        }
+
+        return 'own';
+    }
+
+    /**
+     * The "passed to local" marker is a monarchy decision about a pending award:
+     * shown only to officers of the recipient's kingdom or park (the people who
+     * act on it), never to the player or the kingdom at large.
+     */
+    public function canSeePassedToLocal(int $viewer, int $kingdomId, int $parkId): bool
+    {
+        return $this->officerLevel($viewer, $kingdomId, $parkId) > 0;
+    }
+
     public function officerLevel(int $viewer, int $kingdomId, int $parkId): int
     {
         if ($viewer <= 0 || $kingdomId <= 0) {

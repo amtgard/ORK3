@@ -164,20 +164,46 @@ $_svr_show_crosstab = $_svr_crosstab && $_svr_xt_targets >= 2;
 			</div>
 <?php endif; ?>
 		</div>
-		<div class="rp-header-actions">
+		<!-- Header actions, in three groups: quiet links to the survey's other
+		     screens, the view actions (Summary, Print, the Export menu), and Clear
+		     Results on its own behind a divider. -->
+		<div class="rp-header-actions svr-actions">
 <?php if (!$_svr_shared) : ?>
-			<a class="rp-btn-ghost" id="svr-export" href="<?=UIR?>Survey/export/<?=$_svr_id?>"><i class="fas fa-download"></i> Export CSV</a>
-			<a class="rp-btn-ghost" id="svr-export-analysis" href="<?=UIR?>Survey/export/<?=$_svr_id?>&format=analysis" data-tip="Analysis CSV: one coded column per answer (Q{id}, _o multi 0/1, _r matrix rows, _rank_o, _wins_o), -99 = not shown, blank = skipped. Pair it with the codebook."><i class="fas fa-table"></i> Analysis CSV</a>
-			<a class="rp-btn-ghost" id="svr-export-codebook" href="<?=UIR?>Survey/export/<?=$_svr_id?>&format=codebook" data-tip="Codebook for the Analysis CSV: every column code, its question, type, option codes and values, and show-if rules."><i class="fas fa-book"></i> Codebook</a>
-			<a class="rp-btn-ghost" href="<?=UIR?>Survey/build/<?=$_svr_id?>"><i class="fas fa-pen-to-square"></i> Builder</a>
-			<a class="rp-btn-ghost" href="<?=UIR?>Survey/take/<?=$_svr_id?>/preview"><i class="fas fa-eye"></i> Preview</a>
-			<button type="button" class="rp-btn-ghost svr-btn-danger" id="svr-clear" data-tip="Permanently delete every response, test and real. Attendance credits already posted stay."><i class="fas fa-trash-can"></i> Clear Results</button>
+			<div class="svr-actions-links">
+				<a class="svr-hdr-link" href="<?=UIR?>Survey/build/<?=$_svr_id?>"><i class="fas fa-pen-to-square" aria-hidden="true"></i> Builder</a>
+				<a class="svr-hdr-link" href="<?=UIR?>Survey/take/<?=$_svr_id?>/preview"><i class="fas fa-eye" aria-hidden="true"></i> Preview</a>
+			</div>
 <?php endif; ?>
-			<button type="button" class="rp-btn-ghost" id="svr-summary-toggle" aria-pressed="false" data-tip="Charts only, with the filters and response count in a caption: no row-level data and no written comments. Safe to print for court."><i class="fas fa-file-lines"></i> Summary for sharing</button>
+			<div class="svr-actions-main">
+				<button type="button" class="rp-btn-ghost" id="svr-summary-toggle" aria-pressed="false" data-tip="Charts only, with the filters and response count in a caption: no row-level data and no written comments. Safe to print for court."><i class="fas fa-file-lines" aria-hidden="true"></i> Summary for sharing</button>
 <?php if (!$_svr_shared) : ?>
-			<button type="button" class="rp-btn-ghost" id="svr-print"><i class="fas fa-print"></i> Print</button>
+				<button type="button" class="rp-btn-ghost" id="svr-print"><i class="fas fa-print" aria-hidden="true"></i> Print</button>
+				<div class="svr-export-menu" id="svr-export-menu">
+					<button type="button" class="rp-btn-ghost" id="svr-export-toggle" aria-expanded="false" aria-controls="svr-export-list"><i class="fas fa-download" aria-hidden="true"></i> Export <i class="fas fa-chevron-down svr-chev" aria-hidden="true"></i></button>
+					<div class="svr-export-list" id="svr-export-list" hidden>
+						<a class="svr-export-item" id="svr-export" href="<?=UIR?>Survey/export/<?=$_svr_id?>">
+							<span class="svr-export-name"><i class="fas fa-file-csv" aria-hidden="true"></i> Responses (CSV)</span>
+							<span class="svr-export-desc">One row per response, answers written out. Opens in any spreadsheet.</span>
+						</a>
+						<a class="svr-export-item" id="svr-export-analysis" href="<?=UIR?>Survey/export/<?=$_svr_id?>&format=analysis">
+							<span class="svr-export-name"><i class="fas fa-table" aria-hidden="true"></i> Analysis CSV</span>
+							<span class="svr-export-desc">Answers as numbers, one column per choice, for statistics tools. Read it with the codebook.</span>
+						</a>
+						<a class="svr-export-item" id="svr-export-codebook" href="<?=UIR?>Survey/export/<?=$_svr_id?>&format=codebook">
+							<span class="svr-export-name"><i class="fas fa-book" aria-hidden="true"></i> Codebook</span>
+							<span class="svr-export-desc">What every Analysis CSV column and code means, including special values such as -99 (question not shown) and blank (skipped).</span>
+						</a>
+						<p class="svr-export-foot">Both CSVs include only the responses that match the filters you have applied.</p>
+					</div>
+				</div>
 <?php else : /* Spec §2: a shared viewer's Print is the summary's own — survey-results.css shows it only in Summary for sharing. */ ?>
-			<button type="button" class="rp-btn-ghost svr-print-summary" id="svr-print" data-tip="Print the summary for sharing"><i class="fas fa-print"></i> Print summary</button>
+				<button type="button" class="rp-btn-ghost svr-print-summary" id="svr-print" data-tip="Print the summary for sharing"><i class="fas fa-print" aria-hidden="true"></i> Print summary</button>
+<?php endif; ?>
+			</div>
+<?php if (!$_svr_shared) : ?>
+			<div class="svr-actions-danger">
+				<button type="button" class="rp-btn-ghost svr-btn-danger" id="svr-clear" data-tip="Permanently delete every response, test and real. Attendance credits already posted stay."><i class="fas fa-trash-can" aria-hidden="true"></i> Clear Results</button>
+			</div>
 <?php endif; ?>
 		</div>
 	</div>
@@ -207,6 +233,7 @@ $_svr_show_crosstab = $_svr_crosstab && $_svr_xt_targets >= 2;
 <?php else : ?>
 		<span>Aggregated answers for every response that matches the filters. Personal details are shown only for respondents who chose to share them &mdash; anonymous responses carry no kingdom, no persona and a date-only timestamp. Any group of fewer than 5 responses is hidden so no one can be singled out.</span>
 <?php endif; ?>
+		<button type="button" class="svr-guide-link" id="svr-guide-open"><i class="fas fa-book-open" aria-hidden="true"></i> How to read these results</button>
 	</div>
 
 	<!-- Security-token / transport notice (#43). Kept outside .rp-body so it is
@@ -216,39 +243,44 @@ $_svr_show_crosstab = $_svr_crosstab && $_svr_xt_targets >= 2;
 	</div>
 
 	<!-- Stats -->
-	<div class="rp-stats-row" id="svr-stats">
+	<!-- svr-loading paints each figure as a placeholder bar of the same size
+	     until the first results request lands, so nothing shifts when it does. -->
+	<div class="rp-stats-row svr-loading" id="svr-stats">
 		<div class="rp-stat-card">
-			<div class="rp-stat-icon"><i class="fas fa-inbox"></i></div>
+			<div class="rp-stat-icon"><i class="fas fa-inbox" aria-hidden="true"></i></div>
 			<div class="rp-stat-number" id="svr-stat-responses">&mdash;</div>
 			<div class="rp-stat-label" id="svr-stat-responses-label">Responses</div>
 		</div>
 		<div class="rp-stat-card">
-			<div class="rp-stat-icon"><i class="fas fa-users"></i></div>
+			<div class="rp-stat-icon"><i class="fas fa-users" aria-hidden="true"></i></div>
 			<div class="rp-stat-number" id="svr-stat-rate">&mdash;</div>
 			<div class="rp-stat-label">Response rate</div>
 			<div class="rp-stat-hint" id="svr-stat-rate-hint">of the current audience</div>
 		</div>
 		<div class="rp-stat-card">
-			<div class="rp-stat-icon"><i class="fas fa-circle-check"></i></div>
+			<div class="rp-stat-icon"><i class="fas fa-circle-check" aria-hidden="true"></i></div>
 			<div class="rp-stat-number" id="svr-stat-completion">&mdash;</div>
 			<div class="rp-stat-label">Completion</div>
 			<div class="rp-stat-hint">submitted vs. started</div>
 		</div>
 		<div class="rp-stat-card">
-			<div class="rp-stat-icon"><i class="fas fa-stopwatch"></i></div>
+			<div class="rp-stat-icon"><i class="fas fa-stopwatch" aria-hidden="true"></i></div>
 			<div class="rp-stat-number" id="svr-stat-duration">&mdash;</div>
 			<div class="rp-stat-label">Median time</div>
 		</div>
 		<div class="rp-stat-card">
-			<div class="rp-stat-icon"><i class="fas fa-user-shield"></i></div>
+			<div class="rp-stat-icon"><i class="fas fa-user-shield" aria-hidden="true"></i></div>
 			<div class="svr-consent-split" id="svr-stat-consent">
 				<span class="svr-consent-part"><b>&mdash;</b> full</span>
 				<span class="svr-consent-part"><b>&mdash;</b> partial</span>
-				<span class="svr-consent-part"><b>&mdash;</b> anon</span>
+				<span class="svr-consent-part"><b>&mdash;</b> anonymous</span>
 			</div>
-			<div class="rp-stat-label">Consent split</div>
+			<div class="rp-stat-label">Privacy choice</div>
 		</div>
 	</div>
+	<!-- Neutral small-sample note (set by survey-results.js): a fact about the
+	     count, never a verdict on the results. -->
+	<p class="svr-sample-note" id="svr-sample-note" role="note" hidden></p>
 
 	<div class="rp-body sv-scope">
 
@@ -282,7 +314,7 @@ $_svr_show_crosstab = $_svr_crosstab && $_svr_xt_targets >= 2;
 
 <?php if (!$_svr_shared) : /* No consent pick for a shared viewer: 'any' minus 'full' would isolate a few partial/anonymous respondents (the server forces 'any'). */ ?>
 					<div class="svr-field">
-						<label class="svr-field-label" for="svr-consent">Consent level</label>
+						<label class="svr-field-label" for="svr-consent">Privacy choice</label>
 						<select class="sv-select" id="svr-consent">
 							<option value="any">Any</option>
 							<option value="full">Full &mdash; name shared</option>
@@ -312,13 +344,14 @@ $_svr_show_crosstab = $_svr_crosstab && $_svr_xt_targets >= 2;
 
 <?php if (!$_svr_shared && $_svr_show_crosstab) : /* No cross-tab for a shared viewer: group g across two views isolates the remainder respondents in g (the server drops it too). */ ?>
 					<div class="svr-field">
-						<label class="svr-field-label" for="svr-crosstab">Cross-tab by</label>
-						<select class="sv-select" id="svr-crosstab">
-							<option value="">&mdash; None &mdash;</option>
+						<label class="svr-field-label" for="svr-crosstab">Split results by</label>
+						<select class="sv-select" id="svr-crosstab" aria-describedby="svr-crosstab-hint">
+							<option value="">Don&rsquo;t split</option>
 <?php foreach ($_svr_crosstab as $_c) : ?>
 							<option value="<?=(int) $_c['question_id']?>">Q<?=(int) $_c['num']?> &middot; <?=htmlspecialchars($_c['prompt'] !== '' ? $_c['prompt'] : ('Question ' . $_c['question_id']))?></option>
 <?php endforeach; ?>
 						</select>
+						<p class="svr-field-hint" id="svr-crosstab-hint">Shows every other chart broken down by each answer to this question.</p>
 					</div>
 <?php endif; ?>
 
@@ -355,16 +388,24 @@ $_svr_show_crosstab = $_svr_crosstab && $_svr_xt_targets >= 2;
 				around it would read every chart card end to end.
 			-->
 			<p class="sv-visually-hidden" id="svr-live" role="status" aria-live="polite"></p>
-			<div class="svr-cards" id="svr-cards" aria-busy="false"></div>
+			<h2 class="svr-section-title svr-results-title" id="svr-results-title"><i class="fas fa-chart-column" aria-hidden="true"></i> Results by question</h2>
+			<!-- Two placeholder cards hold the charts' place until the first
+			     results request lands (renderCards replaces them), so the
+			     responses table does not paint here and then jump down. -->
+			<div class="svr-cards" id="svr-cards" aria-busy="true" aria-labelledby="svr-results-title">
+				<div class="rp-chart-card svr-card svr-card-skeleton" aria-hidden="true"><div class="svr-skel-line"></div><div class="svr-skel-line svr-skel-short"></div><div class="svr-skel-chart"></div></div>
+				<div class="rp-chart-card svr-card svr-card-skeleton" aria-hidden="true"><div class="svr-skel-line"></div><div class="svr-skel-line svr-skel-short"></div><div class="svr-skel-chart"></div></div>
+				<p class="sv-visually-hidden">Loading results&hellip;</p>
+			</div>
 
 <?php if (!$_svr_shared) : ?>
 			<!-- Print only (survey-results.css): the responses table below is a
 			     horizontal scroller and cannot fit on paper, so it is dropped from
 			     the printout and the reader is sent to the exports. -->
-			<p class="svr-field-hint svr-print-note">Row-level responses are not included in the printout. Use Export CSV or Analysis CSV on the results page for the full response table.</p>
+			<p class="svr-field-hint svr-print-note">Individual responses are not included in the printout. Use Export on the results page to download them as a CSV.</p>
 			<div class="rp-table-area svr-rows-area">
 				<h2 class="svr-section-title"><i class="fas fa-table"></i> Responses</h2>
-				<p class="svr-field-hint" id="svr-rows-hint">Row-level data for the filtered responses. Select a row to read that whole response. Persona links appear only for respondents who shared their name; Q1, Q2&hellip; match the chart cards above.</p>
+				<p class="svr-field-hint" id="svr-rows-hint">One row per response that matches the filters. Long answers are cut short here: select a row to read the whole response. Persona links appear only for respondents who shared their name; Q1, Q2&hellip; match the chart cards above.</p>
 				<div class="svr-table-scroll">
 					<table class="display" id="svr-rows" style="width:100%"></table>
 				</div>
@@ -407,6 +448,18 @@ $_svr_show_crosstab = $_svr_crosstab && $_svr_xt_targets >= 2;
 		</div>
 	</div>
 <?php endif; ?>
+
+	<!-- The survey guide (docs/survey-guide.md via SurveyAjax/help), opened at
+	     "Reading the results". Same .sv-overlay shell as the list page's guide. -->
+	<div class="sv-overlay" id="svr-guide-overlay">
+		<div class="sv-modal sv-scope svr-guide-modal" role="dialog" aria-modal="true" aria-labelledby="svr-guide-heading">
+			<h4 class="sv-modal-title" id="svr-guide-heading">Survey Guide</h4>
+			<div class="sv-modal-body sv-md svr-guide-body" id="svr-guide-body" tabindex="-1">Loading&hellip;</div>
+			<div class="sv-modal-footer">
+				<button type="button" class="sv-modal-btn sv-modal-cancel" id="svr-guide-close">Close</button>
+			</div>
+		</div>
+	</div>
 </div><!-- /.rp-root -->
 
 <script>

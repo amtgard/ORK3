@@ -164,6 +164,10 @@ class JsonServer
                 $method = $call_parts[1];
                 $method_c = substr($method, -1) == '0' ? substr($method, 0, -1) : $method;
                 $c = new $class();
+                if (!self::IsExposed($class, $method_c)) {
+                    $this->refuse_hidden($class, $method);
+                    return;
+                }
                 if (!$this->validate_method($class, $method_c)) {
                     echo JsonServer::Encode($this->error(JsonServer::INVALID_HTTP_REQUEST_METHOD, "Method $method requires a different HTTP Request Method (1); "));
                     return;
@@ -287,10 +291,68 @@ class JsonServer
         }
     }
 
+    /***************************************************************************
+     *
+     * Service exposure gate (2026-12-17).
+     *
+     * Every public upper-case method on a registered class used to be callable
+     * by name through the gateway, so internal helpers such as
+     * Authorization::CreateSession($mundane_id) were reachable anonymously.
+     * The service contract is: a method is part of the API when its first
+     * parameter is the $request array. Classes written with positional
+     * parameters for public pages are allowed whole; a few positional read
+     * helpers that clients already call are allowed by name. Anything else is
+     * refused with the same answer as a method that does not exist.
+     *
+     **************************************************************************/
+
+    private const EXPOSED_CLASSES = array('SearchService', 'LiveService', 'WeatherService', 'EraPhoeniceService');
+
+    private const EXPOSED_METHODS = array(
+        'Award/GetClassParagonMap',
+        'Award/GetKnightAwardMap',
+        'Award/GetMasterAwardIds',
+        'Award/GetParagonAwardIds',
+        'Kingdom/GetFamilyKingdomIds',
+        'Player/GetPeerAwardRecommendations',
+    );
+
+    public static function IsExposed($class, $method)
+    {
+        if (!is_string($class) || !is_string($method) || $class === '' || $method === '') {
+            return false;
+        }
+        if (!class_exists($class) || !method_exists($class, $method)) {
+            return false;
+        }
+        $rm = new ReflectionMethod($class, $method);
+        if (!$rm->isPublic() || $rm->isConstructor() || $rm->isDestructor()) {
+            return false;
+        }
+        if (in_array($class, self::EXPOSED_CLASSES, true)) {
+            return true;
+        }
+        if (in_array($class . '/' . $rm->getName(), self::EXPOSED_METHODS, true)) {
+            return true;
+        }
+        $params = $rm->getParameters();
+        return count($params) > 0 && $params[0]->getName() === 'request';
+    }
+
+    private function refuse_hidden($class, $method)
+    {
+        error_log("JsonServer: refused $class/$method (not an exposed service method)");
+        echo JsonServer::Encode($this->error(JsonServer::NO_CLASS, "Class $class or method $method does not exist; "));
+    }
+
     private function call_endpoint($class, $method)
     {
         $c = new $class();
         $method_c = substr($method, -1) == '0' ? substr($method, 0, -1) : $method;
+        if (!self::IsExposed($class, $method_c)) {
+            $this->refuse_hidden($class, $method);
+            return;
+        }
         if (!$this->validate_method($class, $method_c)) {
             echo JsonServer::Encode($this->error(JsonServer::INVALID_HTTP_REQUEST_METHOD, "Method $method requires a different HTTP Request Method (2); "));
             return;
@@ -434,7 +496,7 @@ class JsonServer
         $methods = get_class_methods(Ork3::$Lib->Request->list);
         $valid_methods = array();
         foreach ($methods as $k => $method) {
-            if ($this->valid_method($method)) {
+            if ($this->valid_method($method) && self::IsExposed($class, $method)) {
                 $valid_methods[] = $method;
             }
         }

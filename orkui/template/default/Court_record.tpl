@@ -1164,17 +1164,34 @@ unset($__i, $aw, $caid, $mark, $rowClass); ?>
         'the player\u2019s record. Resolve anything questionable first.</span>';
 
     window.cpOpenCompleteModal = function() {
-        var unresolved = 0, staged = 0;
+        var unresolved = 0, staged = 0, given = 0;
         courtAwards.forEach(function(a) {
             if (a.Status === 'planned' || a.Status === 'announced') unresolved++;
             else if (a.Status === 'staged') staged++;
+            else if (a.Status === 'given') given++;
         });
         var lead = gid('cp-complete-lead');
         var opts = gid('cp-complete-opts');
         var fail = gid('cp-complete-fail');
         fail.style.display = 'none'; fail.innerHTML = '';
         opts.innerHTML = '';
-        if (unresolved > 0) {
+        if (unresolved > 0 && staged === 0 && given === 0) {
+            // Same guard as Court_detail.tpl: nothing marked Given yet, so closing
+            // grants nothing. Offer the bulk mark right here instead.
+            lead.innerHTML = '<strong>Nothing has been recorded yet.</strong> All <strong>' + unresolved + '</strong> award' +
+                (unresolved === 1 ? ' is' : 's are') + ' still planned and none ' + (unresolved === 1 ? 'is' : 'are') +
+                ' marked Given. Completing now closes this court <strong>without granting anything</strong>.' + CP_ONE_WAY_NOTE;
+            opts.innerHTML =
+                '<div class="cp-complete-opt cp-co-primary" onclick="cpCloseCompleteModal(); cpRecMarkAllGiven()"><i class="fas fa-check-double"></i><div>' +
+                    '<div class="cp-co-title">Mark all ' + unresolved + ' Given</div>' +
+                    '<div class="cp-co-desc">Stage every planned award as Given under the court\u2019s default giver. You can still adjust lines before finalizing.</div></div></div>' +
+                '<div class="cp-complete-opt cp-co-danger" onclick="cpDoFinalize(1)"><i class="fas fa-forward"></i><div>' +
+                    '<div class="cp-co-title">Skip All and Close</div>' +
+                    '<div class="cp-co-desc">Mark all ' + unresolved + ' as skipped and complete. Nothing is granted.</div></div></div>' +
+                '<div class="cp-complete-opt cp-co-danger" onclick="cpDoFinalize(0)"><i class="fas fa-times"></i><div>' +
+                    '<div class="cp-co-title">Close Without Granting</div>' +
+                    '<div class="cp-co-desc">Complete with nothing granted. The planned awards resurface on the next court.</div></div></div>';
+        } else if (unresolved > 0) {
             lead.innerHTML = '<strong>' + unresolved + '</strong> award' + (unresolved === 1 ? ' is' : 's are') +
                 ' still unresolved (not granted or skipped)' +
                 (staged > 0 ? ', and <strong>' + staged + '</strong> grant' + (staged === 1 ? ' is' : 's are') + ' staged to finalize' : '') +

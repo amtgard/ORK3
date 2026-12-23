@@ -1,9 +1,9 @@
 <?php
 // Pre-process: kingdoms list for filter, default dates
 $kingdoms     = is_array($Kingdoms ?? null) ? $Kingdoms : [];
-$prevYear     = (int)date('Y') - 1;
-$defaultStart = $prevYear . '-01-01';
-$defaultEnd   = $prevYear . '-12-31';
+// Default to the current year so far; the compare toggle then reads against the same dates last year.
+$defaultStart = date('Y') . '-01-01';
+$defaultEnd   = date('Y-m-d');
 $minDate      = (string)($MinDate ?? '');  // earliest attendance date (for "All Time")
 $maxDate      = (string)($MaxDate ?? '');  // latest attendance date
 $rangeLimitMonths = (int)($RangeLimitMonths ?? 0);  // 12 in production, 0 = unlimited (local/dev)
@@ -55,6 +55,13 @@ $rangeLimitMonths = (int)($RangeLimitMonths ?? 0);  // 12 in production, 0 = unl
       <label id="sor-type-label">Attendance</label>
       <?= ork_attendance_type_control('all') ?>
       <p class="sor-type-note" id="sor-type-note" aria-live="polite"></p>
+    </div>
+    <div class="sor-filter-group sor-filter-compare">
+      <label for="sor-compare">Compare</label>
+      <label class="sor-compare-toggle" title="Also run the player, kingdom, class, longevity and award sections for the same dates one year earlier and show the change. Parks, cohorts and retention stay single-period.">
+        <input type="checkbox" id="sor-compare"> Same period last year
+      </label>
+      <p class="sor-type-note" id="sor-compare-note" aria-live="polite"></p>
     </div>
     <div class="sor-filter-group sor-filter-kingdoms">
       <label for="sor-kingdoms">Kingdoms <small style="font-weight:400;color:#888">(Ctrl+click to multi-select)</small></label>
@@ -120,6 +127,42 @@ window.SOR_RANGE_LIMIT_MONTHS = <?= (int)$rangeLimitMonths ?>;
 	bind('sor-btn-select-all-except-freeholds', window.sorSelectAllExceptFreeholds);
 	bind('sor-btn-clear-all',                   window.sorClearAll);
 	bind('sor-btn-all-time',                    window.sorAllTime);
+
+	// Compare toggle: on = the cheap sections also return the same dates one year earlier.
+	window.sorCompareOn = function () {
+		var cb = document.getElementById('sor-compare');
+		return !!(cb && cb.checked);
+	};
+	// Same dates one year earlier, mirroring StateOfAmtgard::CompareWindow (Feb 29 -> Feb 28).
+	window.sorCompareWindowLabel = function (start, end) {
+		function back(ymd) {
+			var p = String(ymd || '').split('-'); if (p.length !== 3) return ymd;
+			var y = parseInt(p[0], 10) - 1, m = parseInt(p[1], 10), d = parseInt(p[2], 10);
+			var last = new Date(y, m, 0).getDate(); if (d > last) d = last;
+			return y + '-' + (m < 10 ? '0' : '') + m + '-' + (d < 10 ? '0' : '') + d;
+		}
+		return back(start) + ' \u2014 ' + back(end);
+	};
+	// Signed change: "▲ 123 (+4.5%)" / "▼ 12 (-1.0%)" / "no change" / "—" when nothing to compare to.
+	window.sorCmpDelta = function (now, prior, opts) {
+		opts = opts || {};
+		now = parseFloat(now) || 0; prior = parseFloat(prior);
+		if (isNaN(prior)) return '<span style="color:#aaa">&mdash;</span>';
+		var v = now - prior;
+		var clr = v > 0 ? '#27ae60' : (v < 0 ? '#c0392b' : '#888');
+		var arrow = v > 0 ? '&#9650;' : (v < 0 ? '&#9660;' : '');
+		var abs = Math.abs(v);
+		var absTxt = opts.decimals ? abs.toFixed(opts.decimals) : Math.round(abs).toLocaleString('en-US');
+		// A percentage on a base under 10 is noise (4 -> 2,468 reads as +61,600%), so it is left off.
+		var pct = prior >= 10 ? ' (' + (v > 0 ? '+' : (v < 0 ? '-' : '')) + (abs / prior * 100).toFixed(1) + '%)' : '';
+		if (v === 0) return '<span style="color:#888">no change</span>';
+		return '<span style="color:' + clr + ';white-space:nowrap">' + arrow + ' ' + absTxt + (opts.pct === false ? '' : pct) + '</span>';
+	};
+	var cmpCb = document.getElementById('sor-compare');
+	if (cmpCb) cmpCb.addEventListener('change', function () {
+		var note = document.getElementById('sor-compare-note');
+		if (note) note.textContent = cmpCb.checked ? 'Adds about 20 seconds. Player, kingdom, class, longevity and award sections; parks, cohorts and retention stay single-period.' : '';
+	});
 }());
 </script>
 
@@ -294,11 +337,11 @@ window.SOR_RANGE_LIMIT_MONTHS = <?= (int)$rangeLimitMonths ?>;
               <th data-col="percentage" style="width:110px">
                 <span>% of Total</span><em class="sor-sort-icon"></em>
               </th>
-              <th data-col="yoy_change" style="width:80px;text-align:right">
-                <span>YoY &Delta;</span><em class="sor-sort-icon"></em>
+              <th data-col="yoy_change" style="width:80px;text-align:right" id="sor-kingdoms-th-delta" title="Change against the same number of days immediately before the start date">
+                <span>Prior &Delta;</span><em class="sor-sort-icon"></em>
               </th>
-              <th data-col="yoy_pct" style="width:70px;text-align:right">
-                <span>YoY %</span><em class="sor-sort-icon"></em>
+              <th data-col="yoy_pct" style="width:70px;text-align:right" id="sor-kingdoms-th-pct" title="Change against the same number of days immediately before the start date">
+                <span>Prior %</span><em class="sor-sort-icon"></em>
               </th>
             </tr>
           </thead>
@@ -363,6 +406,7 @@ window.SOR_RANGE_LIMIT_MONTHS = <?= (int)$rangeLimitMonths ?>;
               <th>Class</th>
               <th class="sor-col-signins">Sign-Ins</th>
               <th class="sor-col-pct">Percentage</th>
+              <th class="sor-col-signins" id="sor-classes-th-cmp" style="display:none">vs LY</th>
             </tr>
           </thead>
           <tbody id="sor-classes-tbody"></tbody>
@@ -555,6 +599,7 @@ window.SOR_RANGE_LIMIT_MONTHS = <?= (int)$rangeLimitMonths ?>;
             <th style="text-align:right;width:90px">Paragons</th>
             <th style="text-align:right;width:80px">Masters</th>
             <th style="text-align:right;width:70px">Total</th>
+            <th style="text-align:right;width:150px;display:none" id="sor-awards-kingdoms-th-cmp">vs LY</th>
           </tr>
         </thead>
         <tbody id="sor-awards-kingdoms-tbody"></tbody>
@@ -736,6 +781,16 @@ html {
 
 /* In-Person / Online / All. The control itself is styled by orkui.css. */
 .sor-filter-type { max-width: 100%; min-width: 0; }
+.sor-filter-compare { max-width: 240px; }
+.sor-compare-toggle { display: inline-flex; align-items: center; gap: 8px; font-size: 0.9rem; font-weight: 500; cursor: pointer; padding: 8px 0; }
+.sor-compare-toggle input { width: 16px; height: 16px; margin: 0; cursor: pointer; }
+.sor-cmp-badge { display: inline-block; font-size: 0.72rem; font-weight: 600; color: #4a5568; background: #edf2f7; border-radius: 4px; padding: 1px 6px; margin-left: 6px; vertical-align: middle; }
+.sor-cmp-sub { display: block; font-size: 0.72rem; color: #718096; margin-top: 2px; }
+#sor-classes-content .sor-table-wrap.sor-cmp { flex: 0 0 600px; max-width: 600px; }
+.sor-lon-legend-item { flex-wrap: wrap; }
+.sor-lon-cmp { flex-basis: 100%; padding-left: 24px; font-size: 0.78rem; line-height: 1.2; }
+html[data-theme="dark"] .sor-cmp-badge { background: #2d3748; color: #cbd5e0; }
+html[data-theme="dark"] .sor-cmp-sub { color: #a0aec0; }
 .sor-type-note {
   margin: 0;
   max-width: 340px;
@@ -748,11 +803,17 @@ html {
 
 /* Setting custom backgrounds on <option> disables the browser's native
    selection highlight, so we paint it ourselves. The linear-gradient hack
-   wins over the option's flat background-color in Chromium/WebKit. */
+   wins over the option's flat background-color in Chromium/WebKit.
+   While the list box has focus, Chromium's own stylesheet forces the selected
+   text colour (black in light, dark grey in dark) with a priority that beats
+   any author `color`, so the rows went black-on-red after a click. The
+   text-fill-color property is not touched by that rule and paints the glyphs,
+   so it keeps the text white whether or not the box is focused. */
 .sor-filter-kingdoms select option:checked,
 .sor-filter-kingdoms select option:checked:hover {
   background: linear-gradient(0deg, #c0392b 0%, #c0392b 100%) !important;
   color: #fff !important;
+  -webkit-text-fill-color: #fff !important;
   font-weight: 600;
 }
 
@@ -864,7 +925,7 @@ html {
 .sor-kpi-value { font-size: 1.7rem; font-weight: 700; line-height: 1.1; display: block; }
 .sor-kpi-label { font-size: 0.68rem; font-weight: 600; color: #888;
                  text-transform: uppercase; letter-spacing: 0.05em; margin-top: 4px; display: block; }
-.sor-kpi-sub   { font-size: 0.65rem; color: #aaa; display: block; margin-top: 2px; }
+.sor-kpi-sub   { font-size: 0.65rem; color: #aaa; display: block; margin-top: 2px; line-height: 1.35; }
 
 /* ---- Cohort Funnel ---- */
 .sor-players-funnel-wrap {
@@ -2262,6 +2323,49 @@ html[data-theme="dark"] .sor-ret-sub { color:var(--ork-text,#e2e8f0); }
   .sor-kpi-card,
   .sor-players-card { page-break-inside: avoid; break-inside: avoid; }
 
+  /* Keep each figure title on the same page as its chart, and keep the
+     page-sized charts (parks, funnel, awards) whole. The tall kingdom and
+     class charts are deliberately left out: see the note above. */
+  .sor-chart-title,
+  .sor-players-chart-title,
+  .sor-parks-chart-title,
+  .sor-awards-chart-title,
+  .sor-awards-table-title,
+  .sor-table-label { page-break-after: avoid; break-after: avoid; }
+  .sor-parks-chart-section,
+  .sor-players-funnel-wrap,
+  .sor-awards-chart-card,
+  .sor-awards-trend-card { page-break-inside: avoid; break-inside: avoid; }
+
+  /* The chart export (hamburger) button is a screen control. This page runs
+     Highcharts 3.0.7, where the button is a .highcharts-button group; the
+     other two names cover a future upgrade. */
+  .highcharts-button,
+  .highcharts-contextbutton,
+  .highcharts-exporting-group { display: none !important; }
+
+  /* A printed page is narrower than the 900px breakpoint, which collapsed the
+     award KPI row and pie grid to one column and left each pie on a page of
+     its own. Keep the screen layout. */
+  .sor-awards-kpi-row    { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; }
+  .sor-awards-charts-row { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+  .sor-awards-pie        { height: 260px !important; }
+
+  /* Seven scorecard cards: six fit a printed row and the seventh sat alone.
+     Four per row gives a 4 + 3 split. */
+  #sor-scorecard .sor-kpi-card { flex: 0 0 calc(25% - 9px) !important; min-width: 0 !important; box-sizing: border-box !important; }
+
+  /* Class table and chart: stack full width instead of the side-by-side flex
+     row, which printed the chart in a narrow column. */
+  .sor-dual-layout { display: block !important; }
+  #sor-classes-content .sor-table-wrap,
+  #sor-classes-content .sor-chart-wrap { width: 100% !important; max-width: none !important; flex: none !important; }
+  #sor-classes-content .sor-chart-wrap { page-break-inside: avoid; break-inside: avoid; }
+
+  /* Figure 5c: no sideways scroll on paper */
+  .sor-parks-chart-outer { overflow: visible !important; }
+  #sor-parks-chart-container { min-width: 0 !important; }
+
   /* Repeat table headers on each printed page */
   thead { display: table-header-group; }
   tfoot { display: table-footer-group; }
@@ -2316,6 +2420,7 @@ html[data-theme="dark"] .sor-filter-kingdoms select option:checked,
 html[data-theme="dark"] .sor-filter-kingdoms select option:checked:hover {
   background: linear-gradient(0deg, #e74c3c 0%, #e74c3c 100%) !important;
   color: #fff !important;
+  -webkit-text-fill-color: #fff !important;
 }
 html[data-theme="dark"] .sor-btn-sm {
   background: var(--ork-bg-tertiary);
@@ -3120,21 +3225,31 @@ html[data-theme="dark"] .sor-awards-skeleton-pie {
   /* ----------------------------------------------------------------
      Highcharts v3 horizontal bar chart
   ---------------------------------------------------------------- */
-  function sorRenderChart(kingdoms) {
+  function sorRenderChart(kingdoms, compareRows, compareMeta) {
     // Alphabetical order for visual consistency
     var sorted = kingdoms.slice().sort(function (a, b) {
       return String(a.kingdom_name).localeCompare(String(b.kingdom_name));
     });
 
+    // Last-year share per kingdom (share of last year's total, so the two
+    // series are on the same footing even when the totals differ).
+    var cmpPct = null;
+    if (compareRows) {
+      cmpPct = {};
+      for (var cj = 0; cj < compareRows.length; cj++) cmpPct[compareRows[cj].kingdom_id] = parseFloat(compareRows[cj].percentage) || 0;
+    }
+
     var categories = [];
     var values     = [];
+    var priorVals  = [];
     for (var i = 0; i < sorted.length; i++) {
       categories.push(sorted[i].kingdom_name);
       values.push(parseFloat(sorted[i].percentage) || 0);
+      if (cmpPct) priorVals.push(cmpPct[sorted[i].kingdom_id] || 0);
     }
 
-    // Grow chart height proportionally to kingdom count
-    var dynHeight = Math.max(300, categories.length * 32 + 80);
+    // Grow chart height proportionally to kingdom count (taller with two bars per kingdom)
+    var dynHeight = Math.max(300, categories.length * (cmpPct ? 44 : 32) + 80);
     var chartEl   = document.getElementById('sor-kingdoms-chart');
     if (chartEl) chartEl.style.height = dynHeight + 'px';
 
@@ -3183,7 +3298,7 @@ html[data-theme="dark"] .sor-awards-skeleton-pie {
 
         tooltip: {
           formatter: function () {
-            return '<b>' + this.x + '</b><br/>Share: <b>' + this.y.toFixed(1) + '%</b>';
+            return '<b>' + this.x + '</b><br/>' + this.series.name + ': <b>' + this.y.toFixed(1) + '%</b>';
           },
           backgroundColor: 'rgba(26,26,26,0.88)',
           style:           { color: '#fff' },
@@ -3199,7 +3314,7 @@ html[data-theme="dark"] .sor-awards-skeleton-pie {
               style: {
                 fontSize:   '11px',
                 fontWeight: '600',
-                color:      '#4a5568',
+                color:      window.sorThemeColor('--ork-text-secondary', '#4a5568'),
                 textShadow: 'none'
               }
             },
@@ -3219,10 +3334,11 @@ html[data-theme="dark"] .sor-awards-skeleton-pie {
           '#117a65','#6c3483','#1a252f','#784212','#922b21'
         ],
 
-        series: [{
-          name: 'Sign-In Share',
-          data: values
-        }]
+        series: cmpPct
+          ? [{ name: 'Sign-In Share', data: values },
+             { name: 'Same period last year (' + compareMeta.start + ' to ' + compareMeta.end + ')', data: priorVals,
+               colorByPoint: false, color: '#b8c2cc', dataLabels: { style: { color: '#718096', fontWeight: '400' } } }]
+          : [{ name: 'Sign-In Share', data: values }]
       });
     } else {
       document.getElementById('sor-kingdoms-chart').innerHTML = '<p style="color:#999;padding:20px;text-align:center">Chart unavailable.</p>';
@@ -3249,6 +3365,42 @@ html[data-theme="dark"] .sor-awards-skeleton-pie {
 
     _sorKingdomsData = data.kingdoms;
 
+    // Compare toggle: the server returns the same dates one year earlier under
+    // data.compare. Swap the "prior period" columns over to last year and
+    // relabel the headers; the chart gets a grey last-year series.
+    var cmp = data.compare && Array.isArray(data.compare.kingdoms) ? data.compare.kingdoms : null;
+    var thD = document.getElementById('sor-kingdoms-th-delta');
+    var thP = document.getElementById('sor-kingdoms-th-pct');
+    if (cmp) {
+      var byId = {};
+      for (var ci = 0; ci < cmp.length; ci++) byId[cmp[ci].kingdom_id] = parseInt(cmp[ci].sign_in_count, 10) || 0;
+      for (var ri = 0; ri < _sorKingdomsData.length; ri++) {
+        var row = _sorKingdomsData[ri];
+        var prior = byId[row.kingdom_id] || 0;
+        var now = parseInt(row.sign_in_count, 10) || 0;
+        row.prior_period_count = prior;
+        row.yoy_change = now - prior;
+        row.yoy_pct_change = prior >= 10 ? Math.round((now - prior) / prior * 1000) / 10 : null;
+      }
+      var lyTitle = 'Change against the same dates one year earlier (' + data.compare.start + ' to ' + data.compare.end + ')';
+      if (thD) { thD.querySelector('span').innerHTML = 'vs LY &Delta;'; thD.title = lyTitle; }
+      if (thP) { thP.querySelector('span').innerHTML = 'vs LY %'; thP.title = lyTitle; }
+    } else {
+      var pw = data.prior_window || null;
+      var ppTitle;
+      if (pw && pw.available === false) {
+        ppTitle = 'No prior period: the same number of days before the start date would begin'
+          + (pw.start ? ' on ' + pw.start + ',' : '') + ' before the earliest attendance record'
+          + (pw.first_date ? ' (' + pw.first_date + ')' : '') + '.';
+      } else {
+        ppTitle = 'Change against the same number of days immediately before the start date'
+          + (pw && pw.start ? ' (' + pw.start + ' to ' + pw.end + ')' : '')
+          + '. No percentage when the prior period has fewer than ' + ((pw && pw.pct_min) || 10) + ' sign-ins.';
+      }
+      if (thD) { thD.querySelector('span').innerHTML = 'Prior &Delta;'; thD.title = ppTitle; }
+      if (thP) { thP.querySelector('span').innerHTML = 'Prior %'; thP.title = ppTitle; }
+    }
+
     // 1. Hide skeleton, reveal content
     if (skeleton) skeleton.style.display = 'none';
     if (content)  content.style.display  = '';
@@ -3260,7 +3412,7 @@ html[data-theme="dark"] .sor-awards-skeleton-pie {
     sorRenderTable(sorSort('rank', 'asc'));
 
     // 4. Render Highcharts bar chart
-    sorRenderChart(data.kingdoms);
+    sorRenderChart(data.kingdoms, cmp, data.compare);
   };
 
 }());
@@ -3328,6 +3480,21 @@ html[data-theme="dark"] .sor-awards-skeleton-pie {
     /* Sort by rank for the table */
     classes.sort(function (a, b) { return a.rank - b.rank; });
 
+    /* Compare toggle: last year's counts and shares by class_id */
+    var cmpRows = data.compare && Array.isArray(data.compare.classes) ? data.compare.classes : null;
+    var cmpById = null;
+    if (cmpRows) {
+      cmpById = {};
+      for (var ck = 0; ck < cmpRows.length; ck++) cmpById[cmpRows[ck].class_id] = cmpRows[ck];
+    }
+    var tblWrap = document.querySelector('#sor-classes-content .sor-table-wrap');
+    if (tblWrap) tblWrap.classList.toggle('sor-cmp', !!cmpById);
+    var thCmp = document.getElementById('sor-classes-th-cmp');
+    if (thCmp) {
+      thCmp.style.display = cmpById ? '' : 'none';
+      if (cmpById) thCmp.title = 'Sign-ins against the same dates one year earlier (' + data.compare.start + ' to ' + data.compare.end + ')';
+    }
+
     /* Max pct for bar scaling */
     var maxPct = 0;
     for (var i = 0; i < classes.length; i++) {
@@ -3372,7 +3539,13 @@ html[data-theme="dark"] .sor-awards-skeleton-pie {
             + "</div>"
             + "<span class=\'sor-pct-label\'>" + fmtPct(c.percentage) + "</span>"
           + "</div>"
-        + "</td>";
+        + "</td>"
+        + (cmpById
+            ? "<td class=\'sor-col-signins\' style=\'font-size:0.82rem\'>"
+              + window.sorCmpDelta(c.sign_in_count, cmpById[c.class_id] ? cmpById[c.class_id].sign_in_count : 0)
+              + "<span class=\'sor-cmp-sub\'>" + fmtNumber(cmpById[c.class_id] ? cmpById[c.class_id].sign_in_count : 0) + " last year</span>"
+              + "</td>"
+            : "");
 
       tbody.appendChild(tr);
     }
@@ -3401,6 +3574,7 @@ html[data-theme="dark"] .sor-awards-skeleton-pie {
 
     var chartCategories = [];
     var chartData = [];
+    var chartPrior = [];
 
     for (var j = 0; j < sorted.length; j++) {
       var cls = sorted[j];
@@ -3411,6 +3585,7 @@ html[data-theme="dark"] .sor-awards-skeleton-pie {
         borderColor: cls.inflated_note ? '#e67e22' : 'transparent',
         borderWidth: cls.inflated_note ? 2 : 0
       });
+      if (cmpById) chartPrior.push(cmpById[cls.class_id] ? (parseFloat(cmpById[cls.class_id].percentage) || 0) : 0);
     }
 
     /* ---- Show content, hide skeleton (before chart so Highcharts can measure dimensions) ---- */
@@ -3423,39 +3598,49 @@ html[data-theme="dark"] .sor-awards-skeleton-pie {
       document.getElementById('sor-classes-chart').innerHTML = '<p style="color:#999;padding:20px">Chart unavailable.</p>';
     } else {
     window.sorDestroyChart('sor-classes-chart');
+    // The box was a fixed 350px while the chart grew with the class count, so
+    // the bottom classes were cut off. Size the box to the chart first.
+    var clsChartH = Math.max(300, chartCategories.length * (cmpById ? 40 : 28) + (cmpById ? 130 : 80));
+    document.getElementById("sor-classes-chart").style.height = clsChartH + "px";
     new Highcharts.Chart({
       chart: {
         renderTo: "sor-classes-chart",
         type: "bar",
-        height: Math.max(300, chartCategories.length * 28 + 80),
+        height: clsChartH,
         style: { fontFamily: "inherit" },
         backgroundColor: "transparent",
-        margin: [10, 80, 20, 130]
+        margin: [10, 80, cmpById ? 70 : 20, 130]
       },
       title: { text: null },
       credits: { enabled: false },
-      legend: { enabled: false },
+      legend: { enabled: !!cmpById, align: "center", verticalAlign: "bottom",
+                itemStyle: { fontWeight: "600", fontSize: "12px", color: window.sorThemeColor('--ork-text', '#2d3748') } },
       xAxis: {
         categories: chartCategories,
-        labels: { style: { fontSize: "11px", color: "#333" } },
-        lineColor: "#ddd",
-        tickColor: "#ddd"
+        labels: { style: { fontSize: "11px", color: window.sorThemeColor('--ork-text', '#333') } },
+        lineColor: window.sorThemeColor('--ork-border', '#ddd'),
+        tickColor: window.sorThemeColor('--ork-border', '#ddd')
       },
       yAxis: {
-        title: { text: "% of Sign-Ins", style: { fontSize: "11px", color: "#777" } },
-        gridLineColor: "#f0f0f0",
+        title: { text: "% of Sign-Ins", style: { fontSize: "11px", color: window.sorThemeColor('--ork-text-muted', '#777') } },
+        gridLineColor: window.sorThemeColor('--ork-border', '#f0f0f0'),
         labels: { formatter: function () { return this.value + "%"; },
-                  style: { fontSize: "10px", color: "#777" } },
-        min: 0
+                  style: { fontSize: "10px", color: window.sorThemeColor('--ork-text-muted', '#777') } },
+        min: 0,
+        maxPadding: 0.12 // headroom so the longest bar's outside label is not clipped
       },
       tooltip: {
         backgroundColor: "#1a1a2e",
         borderColor: "#c0392b",
         style: { color: "#fff" },
+        // Highcharts 3.0.7 draws the tooltip inside the chart box, so keep the
+        // text short enough to fit beside the shortest bar (the full prior-year
+        // series name with its date range was clipped at the left edge).
         formatter: function () {
           var note = this.point.borderWidth > 0
             ? '<br/><span style="color:#e67e22">&#9888; May be inflated</span>' : "";
-          return "<b>" + this.x + "</b><br/>" + this.y.toFixed(1) + "% of sign-ins" + note;
+          var who = cmpById ? ((this.series.index === 1 ? "Last year" : "This period") + ": ") : "";
+          return "<b>" + this.x + "</b><br/>" + who + this.y.toFixed(1) + "% of sign-ins" + note;
         }
       },
       plotOptions: {
@@ -3466,17 +3651,20 @@ html[data-theme="dark"] .sor-awards-skeleton-pie {
           dataLabels: {
             enabled: true,
             formatter: function () { return this.y.toFixed(1) + "%"; },
-            align: "right",
+            // Sit the value just past the bar end (like the kingdom chart) so it
+            // reads on every bar colour in both themes; align:right pulled it
+            // inside the bar, where it vanished on the dark classes in dark mode.
             inside: false,
             style: { fontSize: "10px", fontWeight: "600",
-                     color: "#444", textShadow: "none" }
+                     color: window.sorThemeColor('--ork-text-secondary', '#444'), textShadow: "none" }
           }
         }
       },
-      series: [{
-        name: "Sign-In %",
-        data: chartData
-      }]
+      series: cmpById
+        ? [{ name: "Sign-In %", data: chartData },
+           { name: "Same period last year (" + data.compare.start + " to " + data.compare.end + ")", data: chartPrior,
+             color: "#b8c2cc", dataLabels: { style: { color: window.sorThemeColor('--ork-text-muted', '#718096'), fontWeight: "400" } } }]
+        : [{ name: "Sign-In %", data: chartData }]
     });
     } // end Highcharts guard
   };
@@ -3803,9 +3991,21 @@ html[data-theme="dark"] .sor-awards-skeleton-pie {
     var activeData  = sorted.map(function (r) { return +(r.active_parks  || 0); });
     var retiredData = sorted.map(function (r) { return +(r.retired_parks || 0); });
 
-    /* Dynamically widen container if many kingdoms */
-    var minWidth = Math.max(600, categories.length * 60);
-    container.style.width = minWidth + 'px';
+    /* The box used to be forced to 60px per kingdom (1500px for all of them)
+       and scrolled sideways. The fixed width survived into print, where the
+       page is narrower, and the right-hand kingdoms were cut off. Let the
+       chart fill the card instead; the 45° labels cope with the density, and
+       the CSS min-width keeps a scrollbar only on narrow screens. */
+    container.style.width = '';
+
+    /* The labels are rotated 45°, so the room they need grows with the longest
+       kingdom name ("The Principality of the Crimson Sands"). A fixed 90px
+       bottom margin in a fixed 350px box cut the names off at the bottom. */
+    var longest = categories.reduce(function (m, c) { return Math.max(m, c.length); }, 0);
+    var labelH  = Math.ceil(longest * 5.4 * 0.7071) + 30; // ~5.4px per char at 11px, projected at 45°
+    var legendH = 36;                                        // bottom legend row under the labels
+    var chartH  = 280 + labelH + legendH;
+    container.style.height = chartH + 'px';
 
     window.sorDestroyChart('sor-parks-chart-container');
     new Highcharts.Chart({
@@ -3813,18 +4013,22 @@ html[data-theme="dark"] .sor-awards-skeleton-pie {
       chart: {
         renderTo: 'sor-parks-chart-container',
         type: 'column',
-        height: 350,
+        height: chartH,
         backgroundColor: 'transparent',
         style: { fontFamily: 'inherit' },
-        marginBottom: 90
+        marginBottom: labelH + legendH,
+        spacingLeft: 36 // the first rotated name overhangs the plot's left edge
       },
       title:    { text: null },
       subtitle: { text: null },
       credits:  { enabled: false },
       legend: {
+        // Bottom centre, under the rotated labels (marginBottom leaves room).
+        // Top-right collided with the export button, and in Highcharts 3.0.7 a
+        // top-left legend pushed the whole plot right by its own width.
         enabled: true,
-        align: 'right',
-        verticalAlign: 'top',
+        align: 'center',
+        verticalAlign: 'bottom',
         itemStyle: { fontWeight: '600', fontSize: '12px' }
       },
       xAxis: {
@@ -3930,7 +4134,7 @@ html[data-theme="dark"] .sor-awards-skeleton-pie {
       chart: { renderTo: 'sor-parks-health-chart', type: 'bar', height: Math.max(320, cats.length * 22 + 100),
                backgroundColor: 'transparent', style: { fontFamily: 'inherit' } },
       title: { text: null }, credits: { enabled: false },
-      legend: { enabled: true, align: 'right', verticalAlign: 'top' },
+      legend: { enabled: true, align: 'center', verticalAlign: 'bottom' }, // top-right collided with the export button and clipped in print
       xAxis: { categories: cats, labels: { style: { fontSize: '11px' } } },
       yAxis: { min: 0, allowDecimals: false, title: { text: 'Total Parks' } },
       tooltip: { shared: true, backgroundColor: '#1a1a2e', borderColor: '#c0392b',
@@ -4000,15 +4204,24 @@ html[data-theme="dark"] .sor-awards-skeleton-pie {
     return parseInt(n, 10).toLocaleString("en-US");
   }
 
-  function buildCard(value, label, icon, accentClass, tip) {
+  function buildCard(value, label, icon, accentClass, tip, cmpLine) {
     return (
       "<div class=\"sor-players-card sor-tip-card " + (accentClass || "") + "\"" +
       (tip ? " data-tip=\"" + tip + "\"" : "") + ">" +
       "<span class=\"sor-players-card-icon\">" + icon + "</span>" +
       "<div class=\"sor-players-card-value\">" + value + "</div>" +
       "<div class=\"sor-players-card-label\">" + label + "</div>" +
+      (cmpLine ? "<div class=\"sor-cmp-sub\">" + cmpLine + "</div>" : "") +
       "</div>"
     );
+  }
+
+  // Compare toggle: "▲ 1,234 (+5.0%) · 10,000 last year" for a card, or '' when off.
+  function cmpLine(now, prior, opts) {
+    if (prior == null) return "";
+    opts = opts || {};
+    var priorTxt = opts.pctValue ? (parseFloat(prior).toFixed(1) + "%") : fmtNum(prior, opts.decimals);
+    return window.sorCmpDelta(now, prior, { decimals: opts.decimals, pct: opts.pctValue ? false : undefined }) + " &middot; " + priorTxt + " last year";
   }
 
   function buildProseCol(title, stats, isNormal) {
@@ -4056,17 +4269,27 @@ html[data-theme="dark"] .sor-awards-skeleton-pie {
     }
 
     // --- Period stat cards ---
+    // Compare toggle: the same dates one year earlier arrive under data.compare.players.
+    var ly = data.compare && data.compare.players ? data.compare.players : null;
+    var lyNp = ly && ly.normal_players ? ly.normal_players : null;
+    var engNow = p.total_players > 0 ? (p.normal_players.count / p.total_players) * 100 : 0;
+    var engLy  = ly && ly.total_players > 0 && lyNp ? (lyNp.count / ly.total_players) * 100 : null;
     var cardsHtml =
       buildCard(fmtNum(p.total_sign_ins), "Total Sign-Ins", "&#9997;", "",
-        "Total attendance records in the period. Each park event check-in counts as one sign-in.") +
+        "Total attendance records in the period. Each park event check-in counts as one sign-in.",
+        ly ? cmpLine(p.total_sign_ins, ly.total_sign_ins) : "") +
       buildCard(fmtNum(p.total_players), "Active Players", "&#128101;", "accent-blue",
-        "Unique players (mundane IDs) with at least one sign-in during the period.") +
+        "Unique players (mundane IDs) with at least one sign-in during the period.",
+        ly ? cmpLine(p.total_players, ly.total_players) : "") +
       buildCard(fmtNum(p.avg_sign_ins, 1), "Avg Sign-Ins / Player", "&#128200;", "accent-green",
-        "Total sign-ins divided by unique active players. Higher = more frequent attendance.") +
+        "Total sign-ins divided by unique active players. Higher = more frequent attendance.",
+        ly ? cmpLine(p.avg_sign_ins, ly.avg_sign_ins, { decimals: 1 }) : "") +
       buildCard(fmtNum(p.normal_players.count), "Normal Players", "&#11088;", "accent-amber",
-        "Players with 4+ sign-ins AND 12+ total credits earned. Identifies committed members vs casual visitors.") +
-      buildCard((p.total_players > 0 ? ((p.normal_players.count / p.total_players) * 100).toFixed(1) : '0') + '%', "Engagement Rate", "&#127919;", "accent-red",
-        "Normal Players / Active Players. What fraction of active players meet the committed-member threshold.");
+        "Players with 4+ sign-ins AND 12+ total credits earned. Identifies committed members vs casual visitors.",
+        lyNp ? cmpLine(p.normal_players.count, lyNp.count) : "") +
+      buildCard(engNow.toFixed(1) + '%', "Engagement Rate", "&#127919;", "accent-red",
+        "Normal Players / Active Players. What fraction of active players meet the committed-member threshold.",
+        engLy !== null ? cmpLine(engNow, engLy, { decimals: 1, pctValue: true }) : "");
     document.getElementById("sor-players-period-cards").innerHTML = cardsHtml;
 
     // --- Prose stats ---
@@ -4271,7 +4494,8 @@ html[data-theme="dark"] .sor-awards-skeleton-pie {
       title: { text: null }, credits: { enabled: false }, legend: { enabled: false },
       xAxis: { categories: funnelData.map(function (d) { return d.name; }),
                labels: { style: { fontSize: '11px', fontWeight: '600' } } },
-      yAxis: { min: 0, max: maxV, visible: false },
+      yAxis: { min: 0, max: maxV, visible: false, title: { text: null }, labels: { enabled: false },
+               gridLineWidth: 0, lineWidth: 0, tickLength: 0 },
       tooltip: { backgroundColor: '#1a1a2e', borderColor: '#c0392b', style: { color: '#fff' },
                  formatter: function () {
                    var pct = maxV > 0 ? ((this.y / maxV) * 100).toFixed(1) : '0';
@@ -4328,6 +4552,13 @@ html[data-theme="dark"] .sor-awards-skeleton-pie {
     buckets.forEach(function (b) { total += (b.count || 0); });
     if (total === 0) { return; }
 
+    // Compare toggle: last year's count per bucket label, shown in the legend.
+    var cmpByLabel = null;
+    if (data.compare && Array.isArray(data.compare.longevity)) {
+      cmpByLabel = {};
+      data.compare.longevity.forEach(function (b) { cmpByLabel[b.label] = b.count || 0; });
+    }
+
     // Build pie series data
     var pieData = buckets
       .filter(function (b) { return b.count > 0; })
@@ -4349,10 +4580,16 @@ html[data-theme="dark"] .sor-awards-skeleton-pie {
           '<span class="sor-lon-label">' + d.name + '</span>' +
           '<span class="sor-lon-count">' + d.y.toLocaleString('en-US') + '</span>' +
           '<span class="sor-lon-pct">&nbsp;' + pct + '%</span>' +
+          (cmpByLabel ? '<span class="sor-lon-cmp">' + window.sorCmpDelta(d.y, cmpByLabel[d.name] || 0) + ' &middot; ' + (cmpByLabel[d.name] || 0).toLocaleString('en-US') + ' last year</span>' : '') +
         '</div>';
     });
     var legendEl = document.getElementById('sor-longevity-legend');
-    if (legendEl) legendEl.innerHTML = legendHtml;
+    if (legendEl) {
+      if (cmpByLabel) {
+        legendHtml += '<div class="sor-lon-legend-item" style="margin-top:6px"><span class="sor-lon-label" style="color:#718096;font-size:0.78rem">Change vs ' + data.compare.start + ' to ' + data.compare.end + '</span></div>';
+      }
+      legendEl.innerHTML = legendHtml;
+    }
 
     // Show container BEFORE Highcharts renders so it can measure dimensions (error #13)
     // Ensure the parent players-content is visible before showing longevity
@@ -4421,8 +4658,11 @@ html[data-theme="dark"] .sor-awards-skeleton-pie {
   // (`--ork-text*`, `--ork-border`) so chart axes/labels/legend render correctly
   // in both light mode and `html[data-theme="dark"]`. Each chart sets
   // `backgroundColor: 'transparent'` so it inherits the surrounding card surface.
-  // The report is fully re-generated on click, so reading vars once at setOptions
-  // time is sufficient — no live-toggle re-render needed.
+  // Chart colours are baked into the SVG at render time, so when the theme flips
+  // after a report was generated (header toggle, or the OS switching while in
+  // "auto") the charts kept the old theme's text and grid colours on the new
+  // card surface. sorApplyChartTheme() re-reads the vars and the data-theme
+  // observer below re-renders every section from its cached payload.
   window.sorThemeColor = function (varName, fallback) {
     try {
       var v = getComputedStyle(document.documentElement).getPropertyValue(varName).trim();
@@ -4440,7 +4680,8 @@ html[data-theme="dark"] .sor-awards-skeleton-pie {
       .replace(/>/g, '&gt;')
       .replace(/"/g, '&quot;');
   }
-  if (typeof Highcharts !== 'undefined' && !window._sorChartThemeApplied) {
+  window.sorApplyChartTheme = function () {
+    if (typeof Highcharts === 'undefined') return;
     var _axis   = window.sorThemeColor('--ork-text-secondary', '#4a5568');
     var _label  = window.sorThemeColor('--ork-text-muted',     '#718096');
     var _border = window.sorThemeColor('--ork-border',         '#e2e8f0');
@@ -4453,8 +4694,8 @@ html[data-theme="dark"] .sor-awards-skeleton-pie {
       legend: { itemStyle:      { color: _axis },
                 itemHoverStyle: { color: window.sorThemeColor('--ork-text', '#2d3748') } }
     });
-    window._sorChartThemeApplied = true;
-  }
+  };
+  window.sorApplyChartTheme();
 
   var SOR_BASE_URL = '<?= UIR ?>AdminAjax/stateofamtgard/';
 
@@ -4507,6 +4748,7 @@ html[data-theme="dark"] .sor-awards-skeleton-pie {
     var end   = document.getElementById('sor-end').value   || '';
     var qs = 'start=' + encodeURIComponent(start) + '&end=' + encodeURIComponent(end)
            + '&AttendanceType=' + encodeURIComponent(_sorAttendanceType);
+    if (window.sorCompareOn()) qs += '&compare=1';
 
     var sel = document.getElementById('sor-kingdoms');
     if (sel) {
@@ -4545,6 +4787,48 @@ html[data-theme="dark"] .sor-awards-skeleton-pie {
   var _sorTimeoutHandle = null; // FIX G: cancelable timeout for hung fetches
   var _sorRunSeq = 0; // bumped per sorGenerate; responses from an older run are dropped
   window._sorPayloads = {}; var _sorPayloads = window._sorPayloads;
+
+  // Re-draw a generated report when the page theme changes. Every theme path
+  // (header toggle, OS auto-switch) sets or removes data-theme on <html>, so an
+  // attribute observer catches them all. Each section re-renders from its
+  // cached payload — no refetch — and the scorecard is rebuilt last.
+  var _sorThemeTimer = null;
+  function sorRerenderForTheme() {
+    _sorThemeTimer = null;
+    var renderers = {
+      classes:   window.renderSorClasses,   kingdoms:  window.renderSorKingdoms,
+      cohorts:   window.renderSorCohorts,   parks:     window.renderSorParks,
+      longevity: window.renderSorLongevity, retention: window.renderSorRetention,
+      players:   window.renderSorPlayers,   awards:    window.renderSorAwards
+    };
+    var any = false;
+    try { window.sorApplyChartTheme(); } catch (e) { /* keep going */ }
+    for (var section in renderers) {
+      if (!_sorPayloads[section] || typeof renderers[section] !== 'function') continue;
+      any = true;
+      try { renderers[section](_sorPayloads[section]); } catch (e) { /* section keeps its old drawing */ }
+    }
+    if (any) { try { sorRenderScorecard(); } catch (e) { /* swallow */ } }
+  }
+  if (window.MutationObserver) {
+    new MutationObserver(function () {
+      if (_sorThemeTimer) clearTimeout(_sorThemeTimer);
+      _sorThemeTimer = setTimeout(sorRerenderForTheme, 50);
+    }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+  }
+
+  // Print / Save as PDF: the print stylesheet changes container widths, but a
+  // Highcharts SVG keeps the size it was drawn at until the chart reflows.
+  function sorReflowCharts() {
+    if (typeof Highcharts === 'undefined' || !Highcharts.charts) return;
+    for (var i = 0; i < Highcharts.charts.length; i++) {
+      var c = Highcharts.charts[i];
+      if (c && c.reflow) { try { c.reflow(); } catch (e) { /* chart may be mid-destroy */ } }
+    }
+  }
+  window.sorReflowCharts = sorReflowCharts;
+  window.addEventListener('beforeprint', sorReflowCharts);
+  window.addEventListener('afterprint', sorReflowCharts);
 
   function sorSetStatus(msg, cls) {
     var el = document.getElementById('sor-status');
@@ -4678,7 +4962,8 @@ html[data-theme="dark"] .sor-awards-skeleton-pie {
     if (periodEl) {
       var kStart = document.getElementById('sor-start').value;
       var kEnd   = document.getElementById('sor-end').value;
-      periodEl.textContent = kStart + ' — ' + kEnd;
+      periodEl.textContent = kStart + ' — ' + kEnd
+        + (window.sorCompareOn() ? '  ·  compared with ' + window.sorCompareWindowLabel(kStart, kEnd) : '');
     }
 
     // Populate print header with report parameters
@@ -4694,7 +4979,8 @@ html[data-theme="dark"] .sor-awards-skeleton-pie {
         ? 'All Kingdoms'
         : selKd.slice(0, 5).join(', ') + (selKd.length > 5 ? ' (+' + (selKd.length - 5) + ' more)' : '');
       printMeta.textContent = 'Period: ' + start + '—' + end + '  •  Kingdoms: ' + kdLabel
-        + '  •  Attendance: ' + SOR_TYPE_LABELS[_sorAttendanceType];
+        + '  •  Attendance: ' + SOR_TYPE_LABELS[_sorAttendanceType]
+        + (window.sorCompareOn() ? '  •  Compared with: ' + window.sorCompareWindowLabel(start, end) : '');
     }
 
     // Fire 6 parallel requests
@@ -4768,14 +5054,26 @@ html[data-theme="dark"] .sor-awards-skeleton-pie {
              '</div>';
     }
     var engAcc = parseFloat(eng) >= 40 ? '#27ae60' : (parseFloat(eng) >= 25 ? '#e67e22' : '#c0392b');
+    // Compare toggle: same dates one year earlier, from the players payload.
+    var lyP  = _sorPayloads['players'] && _sorPayloads['players'].compare && _sorPayloads['players'].compare.players;
+    var lyNp = lyP && lyP.normal_players ? lyP.normal_players : null;
+    var lyEng = lyP && lyP.total_players > 0 && lyNp ? (lyNp.count / lyP.total_players) * 100 : null;
+    function lyLine(now, prior, opts) {
+      if (prior == null) return null;
+      opts = opts || {};
+      var priorTxt = opts.pctValue ? parseFloat(prior).toFixed(1) + '%' : fK(prior);
+      return window.sorCmpDelta(now, prior, { decimals: opts.decimals, pct: opts.pctValue ? false : undefined }) + '<br>' + priorTxt + ' last year';
+    }
+    var engRaw = pData.total_players > 0 ? (np.count / pData.total_players) * 100 : 0;
     var html =
-      kCard('Total Sign-Ins',   fK(pData.total_sign_ins), '#2980b9', '&#9997;',  null,
+      kCard('Total Sign-Ins',   fK(pData.total_sign_ins), '#2980b9', '&#9997;',  lyP ? lyLine(pData.total_sign_ins, lyP.total_sign_ins) : null,
         'Total attendance records in the period. Each park event check-in = one sign-in.') +
-      kCard('Active Players',   fK(pData.total_players),  '#2980b9', '&#128101;',null,
+      kCard('Active Players',   fK(pData.total_players),  '#2980b9', '&#128101;', lyP ? lyLine(pData.total_players, lyP.total_players) : null,
         'Unique players with at least one sign-in during the selected date range.') +
-      kCard('Normal Players',   fK(np.count),             '#c0392b', '&#11088;', null,
+      kCard('Normal Players',   fK(np.count),             '#c0392b', '&#11088;', lyNp ? lyLine(np.count, lyNp.count) : null,
         'Players with 4+ sign-ins AND 12+ total credits. Filters casual visitors to identify committed members.') +
-      kCard('Engagement Rate',  eng + '%',                engAcc,    '&#128200;','normal / all',
+      kCard('Engagement Rate',  eng + '%',                engAcc,    '&#128200;',
+        lyEng !== null ? lyLine(engRaw, lyEng, { decimals: 1, pctValue: true }) : 'normal / all',
         'Normal Players / Active Players. What fraction of active players meet the committed-member threshold.') +
       (pd ? kCard('Active Parks', pd.total_active || 0, '#2c5f6e', '&#127957;', null,
         'Parks with Active status in the selected kingdoms.') : '') +
@@ -4835,28 +5133,36 @@ html[data-theme="dark"] .sor-awards-skeleton-pie {
     return '<span class="sor-awards-peerage-pill ' + cls + '">' + sorEsc(tier || '') + '</span>';
   }
 
-  function sorAwardsRenderKpis(totals) {
+  function sorAwardsRenderKpis(totals, compare) {
     var k = parseInt(totals && totals.knights,  10) || 0;
     var p = parseInt(totals && totals.paragons, 10) || 0;
     var m = parseInt(totals && totals.masters,  10) || 0;
-    function kpi(label, value, accent, icon) {
+    var ly = compare && compare.awards && compare.awards.totals ? compare.awards.totals : null;
+    function lyLine(now, key) {
+      if (!ly) return '';
+      var prior = parseInt(ly[key], 10) || 0;
+      return '<span class="sor-cmp-sub" style="text-align:center">' + window.sorCmpDelta(now, prior) + ' &middot; ' + prior.toLocaleString('en-US') + ' last year</span>';
+    }
+    function kpi(label, value, accent, icon, key) {
       return '<div class="sor-kpi-card" style="border-top-color:' + accent + '">' +
                '<span class="sor-kpi-icon">' + icon + '</span>' +
                '<span class="sor-kpi-value" style="color:' + accent + '">' + value.toLocaleString('en-US') + '</span>' +
                '<span class="sor-kpi-label">' + label + '</span>' +
+               lyLine(value, key) +
              '</div>';
     }
     document.getElementById('sor-awards-kpi-row').innerHTML =
-      kpi('Total Knights Granted',  k, '#c0392b', '&#9876;') +
-      kpi('Total Paragons Granted', p, '#7d3c98', '&#127942;') +
-      kpi('Total Masters Granted',  m, '#2980b9', '&#127891;');
+      kpi('Total Knights Granted',  k, '#c0392b', '&#9876;', 'knights') +
+      kpi('Total Paragons Granted', p, '#7d3c98', '&#127942;', 'paragons') +
+      kpi('Total Masters Granted',  m, '#2980b9', '&#127891;', 'masters');
 
     var ks = document.getElementById('sor-awards-knights-sub');
     var ps = document.getElementById('sor-awards-paragons-sub');
     var ms = document.getElementById('sor-awards-masters-sub');
-    if (ks) ks.textContent = k.toLocaleString('en-US') + ' total';
-    if (ps) ps.textContent = p.toLocaleString('en-US') + ' total';
-    if (ms) ms.textContent = m.toLocaleString('en-US') + ' total';
+    function sub(now, key) { return now.toLocaleString('en-US') + ' total' + (ly ? ' · ' + (parseInt(ly[key], 10) || 0).toLocaleString('en-US') + ' last year' : ''); }
+    if (ks) ks.textContent = sub(k, 'knights');
+    if (ps) ps.textContent = sub(p, 'paragons');
+    if (ms) ms.textContent = sub(m, 'masters');
   }
 
   /* Strip the peerage prefix so labels stay legible in tightly packed pies
@@ -5100,23 +5406,39 @@ html[data-theme="dark"] .sor-awards-skeleton-pie {
     });
   }
 
-  function sorAwardsRenderKingdomsTable(rows) {
+  function sorAwardsRenderKingdomsTable(rows, compare) {
     var tbody = document.getElementById('sor-awards-kingdoms-tbody');
     if (!tbody) return;
     rows = rows || [];
+    // Compare toggle: last year's total per kingdom. A kingdom missing from
+    // last year's list had no grants then, so it compares against 0.
+    var lyRows = compare && compare.awards && Array.isArray(compare.awards.top_kingdoms) ? compare.awards.top_kingdoms : null;
+    var lyById = null;
+    if (lyRows) {
+      lyById = {};
+      for (var li = 0; li < lyRows.length; li++) lyById[lyRows[li].kingdom_id] = parseInt(lyRows[li].total, 10) || 0;
+    }
+    var thCmp = document.getElementById('sor-awards-kingdoms-th-cmp');
+    if (thCmp) {
+      thCmp.style.display = lyById ? '' : 'none';
+      if (lyById) thCmp.title = 'Total peerage grants against the same dates one year earlier (' + compare.start + ' to ' + compare.end + ')';
+    }
     if (!rows.length) {
-      tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;color:#999;padding:18px">No peerage grants in this period.</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="' + (lyById ? 6 : 5) + '" style="text-align:center;color:#999;padding:18px">No peerage grants in this period.</td></tr>';
       return;
     }
     var html = '';
     for (var i = 0; i < rows.length; i++) {
       var r = rows[i];
+      var tot = parseInt(r.total, 10) || 0;
       html += '<tr>' +
                 '<td>' + sorEsc(r.kingdom_name || '') + '</td>' +
                 '<td style="text-align:right">' + (parseInt(r.knights,  10) || 0).toLocaleString('en-US') + '</td>' +
                 '<td style="text-align:right">' + (parseInt(r.paragons, 10) || 0).toLocaleString('en-US') + '</td>' +
                 '<td style="text-align:right">' + (parseInt(r.masters,  10) || 0).toLocaleString('en-US') + '</td>' +
-                '<td style="text-align:right"><strong>' + (parseInt(r.total, 10) || 0).toLocaleString('en-US') + '</strong></td>' +
+                '<td style="text-align:right"><strong>' + tot.toLocaleString('en-US') + '</strong></td>' +
+                (lyById ? '<td style="text-align:right;font-size:0.82rem">' + window.sorCmpDelta(tot, lyById[r.kingdom_id] || 0) +
+                          '<span class="sor-cmp-sub">' + (lyById[r.kingdom_id] || 0).toLocaleString('en-US') + ' last year</span></td>' : '') +
               '</tr>';
     }
     tbody.innerHTML = html;
@@ -5139,7 +5461,7 @@ html[data-theme="dark"] .sor-awards-skeleton-pie {
     if (content)  content.style.display  = '';
 
     try {
-      sorAwardsRenderKpis(a.totals || {});
+      sorAwardsRenderKpis(a.totals || {}, data.compare || null);
       sorAwardsDrawTrend(a.ten_year_trend || []);
       /* Synthesize an overall-split "pie rows" payload from the totals. */
       var t = a.totals || {};
@@ -5150,12 +5472,14 @@ html[data-theme="dark"] .sor-awards-skeleton-pie {
       ];
       var overallTotal = overallRows.reduce(function (s, r) { return s + r.count; }, 0);
       var overallSub = document.getElementById('sor-awards-overall-sub');
-      if (overallSub) overallSub.textContent = overallTotal.toLocaleString('en-US') + ' total';
+      var lyT = data.compare && data.compare.awards && data.compare.awards.totals ? data.compare.awards.totals : null;
+      var lyOverall = lyT ? (parseInt(lyT.knights, 10) || 0) + (parseInt(lyT.paragons, 10) || 0) + (parseInt(lyT.masters, 10) || 0) : null;
+      if (overallSub) overallSub.textContent = overallTotal.toLocaleString('en-US') + ' total' + (lyOverall !== null ? ' · ' + lyOverall.toLocaleString('en-US') + ' last year' : '');
       sorAwardsDrawPie('sor-awards-overall-chart',  overallRows,        SOR_AWARDS_OVERALL_COLORS, 'Peerage');
       sorAwardsDrawPie('sor-awards-knights-chart',  a.knights  || [], SOR_AWARDS_KNIGHT_COLORS,  'Knights');
       sorAwardsDrawPie('sor-awards-paragons-chart', a.paragons || [], SOR_AWARDS_PARAGON_COLORS, 'Paragons');
       sorAwardsDrawPie('sor-awards-masters-chart',  a.masters  || [], SOR_AWARDS_MASTER_COLORS,  'Masters');
-      sorAwardsRenderKingdomsTable(a.top_kingdoms || []);
+      sorAwardsRenderKingdomsTable(a.top_kingdoms || [], data.compare || null);
     } catch (e) {
       showError('Awards render error: ' + (e && e.message ? e.message : String(e)));
       return;
