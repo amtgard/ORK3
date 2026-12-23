@@ -14,8 +14,11 @@
  *   Edition   'V8.08' or '8.08', or its EditionId; default is the edition marked current
  *   Class     slug or name of a class: 'anti-paladin', 'Anti-Paladin'
  *   ClassId   ork_class id, in place of Class
- *   Ability   slug or name; AbilityId in place of it
+ *   AbilityId the permanent Amtgard ID of an ability, the same in every edition; Ability, a slug or name, in place of it
  *   Level     1 to 6
+ *
+ * ork_rop_ability has one row per ability per edition. ability_id is the Amtgard
+ * ID and links them; rop_ability_id is only the key of the row and never leaves here.
  *
  * The version goes out as 'V8.08', never '8.08': JsonServer::Encode uses
  * JSON_NUMERIC_CHECK, which would send edition '8.10' as the number 8.1.
@@ -28,11 +31,11 @@ class RulesOfPlay extends Ork3
     private const MAX_LEVEL = 6;
 
     private const CLASS_ABILITY_SQL =
-        'SELECT r.*, a.slug AS ability_slug, a.name AS ability_name, a.type, a.school, p.slug AS choice_slug, '
+        'SELECT r.*, a.ability_id, a.slug AS ability_slug, a.name AS ability_name, a.type, a.school, p.slug AS choice_slug, '
         . 'c.class_id, c.slug AS class_slug, c.name AS class_name '
         . 'FROM ' . DB_PREFIX . 'rop_class_ability r '
         . 'JOIN ' . DB_PREFIX . 'rop_class c ON c.rop_class_id = r.rop_class_id '
-        . 'JOIN ' . DB_PREFIX . 'rop_ability a ON a.ability_id = r.ability_id '
+        . 'JOIN ' . DB_PREFIX . 'rop_ability a ON a.rop_ability_id = r.rop_ability_id '
         . 'LEFT JOIN ' . DB_PREFIX . 'rop_class_choice p ON p.class_choice_id = r.class_choice_id ';
 
     /** Every edition loaded, newest first, with its magic point rules. */
@@ -168,68 +171,132 @@ class RulesOfPlay extends Ork3
             }
         }
         if ($class !== null) {
-            $sql .= ' AND a.ability_id IN (SELECT r.ability_id FROM ' . DB_PREFIX . 'rop_class_ability r WHERE r.rop_class_id = :rop_class_id)';
+            $sql .= ' AND a.rop_ability_id IN (SELECT r.rop_ability_id FROM ' . DB_PREFIX . 'rop_class_ability r WHERE r.rop_class_id = :rop_class_id)';
             $values['rop_class_id'] = $class['rop_class_id'];
         }
         $abilities = array_map([$this, 'abilityOut'], $this->rows($sql . ' ORDER BY a.slug', $values));
         return ['Status' => Success(), 'Edition' => $this->editionOut($edition), 'Abilities' => $abilities];
     }
 
-    /** One ability, every class line that has it, and the Archetypes that give it. Ability or AbilityId is required. */
+    /** One ability in one edition, every class line that has it, and the Archetypes that give it. AbilityId or Ability is required. */
     public function GetAbility($request = [])
     {
-        // An AbilityId already belongs to one edition
-        if ($this->given($request, 'AbilityId')) {
-            $rows = $this->rows(
-                'SELECT * FROM ' . DB_PREFIX . 'rop_ability WHERE ability_id = :ability_id',
-                ['ability_id' => (int) $request['AbilityId']]
-            );
-            if ($rows === []) {
-                return ['Status' => InvalidParameter(null, 'There is no ability with that AbilityId.')];
-            }
-            $request = ['EditionId' => $rows[0]['edition_id']];
-        }
         [$edition, $error] = $this->edition($request);
         if ($error !== null) {
             return $error;
         }
-        if (!isset($rows)) {
-            if (!$this->given($request, 'Ability')) {
-                return ['Status' => InvalidParameter(null, 'Ability or AbilityId is required.')];
+        $sql = 'SELECT * FROM ' . DB_PREFIX . 'rop_ability WHERE edition_id = :edition_id AND ';
+        $values = ['edition_id' => $edition['edition_id']];
+        if ($this->given($request, 'AbilityId')) {
+            $rows = $this->rows($sql . 'ability_id = :ability_id', $values + ['ability_id' => (int) $request['AbilityId']]);
+        } elseif ($this->given($request, 'Ability')) {
+            $name = (string) $request['Ability'];
+            $rows = $this->rows($sql . '(slug = :slug OR name = :name) LIMIT 1', $values + ['slug' => $name, 'name' => $name]);
+        } else {
+            return ['Status' => InvalidParameter(null, 'AbilityId or Ability is required.')];
+        }
+        if ($rows === []) {
+            return ['Status' => InvalidParameter(null, 'There is no such ability in ' . $this->version($edition) . '.')];
+        }
+        return ['Status' => Success(), 'Edition' => $this->editionOut($edition)] + $this->abilityInFull($rows[0]);
+    }
+
+    /**
+     * One ability in every edition since it first appeared, oldest first, and
+     * what changed each time. AbilityId is required: it stays the same when an
+     * ability is renamed or its rules change, so it is what links the versions.
+     *
+     * Ability is null for an edition that does not have it. Changes compares
+     * with the version before: rule fields, and per class the lines that have it.
+     */
+    public function GetAbilityHistory($request = [])
+    {
+        if (!$this->given($request, 'AbilityId')) {
+            return ['Status' => InvalidParameter(null, 'AbilityId is required.')];
+        }
+        $rows = $this->rows(
+            'SELECT a.*, e.version, e.release_date, e.is_current FROM ' . DB_PREFIX . 'rop_edition e '
+            . 'LEFT JOIN ' . DB_PREFIX . 'rop_ability a ON a.edition_id = e.edition_id AND a.ability_id = :ability_id '
+            . 'ORDER BY e.release_date, e.edition_id',
+            ['ability_id' => (int) $request['AbilityId']]
+        );
+        $versions = [];
+        $before = null;
+        foreach ($rows as $row) {
+            if ($row['ability_id'] === null && $versions === []) {
+                continue;
             }
-            $rows = $this->rows(
-                'SELECT * FROM ' . DB_PREFIX . 'rop_ability WHERE edition_id = :edition_id AND (slug = :slug OR name = :name) LIMIT 1',
-                ['edition_id' => $edition['edition_id'], 'slug' => (string) $request['Ability'], 'name' => (string) $request['Ability']]
-            );
-            if ($rows === []) {
-                return ['Status' => InvalidParameter(null, 'There is no such ability in ' . $this->version($edition) . '.')];
+            $now = $row['ability_id'] === null
+                ? ['Ability' => null, 'Classes' => [], 'GrantedBy' => []]
+                : $this->abilityInFull($row);
+            $versions[] = [
+                'Edition'     => $this->version($row),
+                'ReleaseDate' => $row['release_date'],
+                'IsCurrent'   => (bool) $row['is_current'],
+            ] + $now + ['Changes' => $before === null ? [] : $this->changes($before, $now)];
+            $before = $now;
+        }
+        if ($versions === []) {
+            return ['Status' => InvalidParameter(null, 'There is no ability with that AbilityId.')];
+        }
+        return ['Status' => Success(), 'AbilityId' => (int) $request['AbilityId'], 'Versions' => $versions];
+    }
+
+    /** What is different between two results of abilityInFull. */
+    private function changes(array $before, array $now): array
+    {
+        if ($before['Ability'] === null || $now['Ability'] === null) {
+            return $before['Ability'] === $now['Ability'] ? [] : [
+                ['Field' => 'Ability', 'Class' => null, 'From' => $before['Ability']['Name'] ?? null, 'To' => $now['Ability']['Name'] ?? null],
+            ];
+        }
+        $changes = [];
+        foreach (['Name', 'Type', 'School', 'Range', 'Incantation', 'Materials', 'Effect', 'Limitations', 'Note'] as $field) {
+            if ($before['Ability'][$field] !== $now['Ability'][$field]) {
+                $changes[] = ['Field' => $field, 'Class' => null, 'From' => $before['Ability'][$field], 'To' => $now['Ability'][$field]];
             }
         }
+        $lines = [];
+        foreach (['From' => $before, 'To' => $now] as $side => $version) {
+            foreach ($version['Classes'] as $line) {
+                $keep = ['Source', 'Level', 'Cost', 'MaxPurchases', 'Category', 'Frequency', 'Range', 'IsAmbulant', 'IsSwift'];
+                $lines[$line['Class']][$side][] = array_intersect_key($line, array_flip($keep)) + ['IsChoice' => $line['Choice'] !== null];
+            }
+        }
+        foreach ($lines as $class => $sides) {
+            $from = $sides['From'] ?? [];
+            $to = $sides['To'] ?? [];
+            if ($from !== $to) {
+                $changes[] = ['Field' => 'Classes', 'Class' => $class, 'From' => $from, 'To' => $to];
+            }
+        }
+        return $changes;
+    }
 
-        $where = ['ability_id' => $rows[0]['ability_id']];
+    private function abilityInFull(array $row): array
+    {
+        $where = ['rop_ability_id' => $row['rop_ability_id']];
         $classes = [];
-        foreach ($this->rows(self::CLASS_ABILITY_SQL . 'WHERE r.ability_id = :ability_id ORDER BY c.sort_order, r.source, r.sort_order', $where) as $row) {
+        foreach ($this->rows(self::CLASS_ABILITY_SQL . 'WHERE r.rop_ability_id = :rop_ability_id ORDER BY c.sort_order, r.source, r.sort_order', $where) as $line) {
             $classes[] = [
-                'ClassId'   => $this->int($row['class_id']),
-                'Class'     => $row['class_slug'],
-                'ClassName' => $row['class_name'],
-            ] + $this->classAbilityOut($row);
+                'ClassId'   => $this->int($line['class_id']),
+                'Class'     => $line['class_slug'],
+                'ClassName' => $line['class_name'],
+            ] + $this->classAbilityOut($line);
         }
         $granted = [];
         $archetypes = $this->rows(
             'SELECT DISTINCT a.ability_id, a.slug, a.name FROM ' . DB_PREFIX . 'rop_modifier_effect x '
             . 'JOIN ' . DB_PREFIX . 'rop_modifier m ON m.modifier_id = x.modifier_id '
-            . 'JOIN ' . DB_PREFIX . 'rop_ability a ON a.ability_id = m.ability_id '
-            . 'WHERE x.ability_id = :ability_id ORDER BY a.slug',
+            . 'JOIN ' . DB_PREFIX . 'rop_ability a ON a.rop_ability_id = m.rop_ability_id '
+            . 'WHERE x.rop_ability_id = :rop_ability_id ORDER BY a.slug',
             $where
         );
-        foreach ($archetypes as $row) {
-            $granted[] = ['AbilityId' => (int) $row['ability_id'], 'Ability' => $row['slug'], 'Name' => $row['name']];
+        foreach ($archetypes as $archetype) {
+            $granted[] = ['AbilityId' => (int) $archetype['ability_id'], 'Ability' => $archetype['slug'], 'Name' => $archetype['name']];
         }
         return [
-            'Status'    => Success(),
-            'Edition'   => $this->editionOut($edition),
-            'Ability'   => $this->abilityOut($rows[0]),
+            'Ability'   => $this->abilityOut($row),
             'Classes'   => $classes,
             'GrantedBy' => $granted,
         ];
@@ -251,7 +318,7 @@ class RulesOfPlay extends Ork3
         if ($error !== null) {
             return $error;
         }
-        $from = 'FROM ' . DB_PREFIX . 'rop_modifier m JOIN ' . DB_PREFIX . 'rop_ability a ON a.ability_id = m.ability_id ';
+        $from = 'FROM ' . DB_PREFIX . 'rop_modifier m JOIN ' . DB_PREFIX . 'rop_ability a ON a.rop_ability_id = m.rop_ability_id ';
         $where = ' WHERE a.edition_id = :edition_id';
         $values = ['edition_id' => $edition['edition_id']];
         if ($class !== null) {
@@ -260,7 +327,7 @@ class RulesOfPlay extends Ork3
         }
 
         $modifiers = [];
-        foreach ($this->rows('SELECT m.*, a.slug, a.name ' . $from . $where . ' ORDER BY m.apply_order, a.slug', $values) as $row) {
+        foreach ($this->rows('SELECT m.*, a.ability_id, a.slug, a.name ' . $from . $where . ' ORDER BY m.apply_order, a.slug', $values) as $row) {
             $modifiers[$row['modifier_id']] = [
                 'AbilityId' => (int) $row['ability_id'],
                 'Ability'   => $row['slug'],
@@ -291,9 +358,9 @@ class RulesOfPlay extends Ork3
             $affected[$row['modifier_effect_id']][] = $row['slug'];
         }
         $rows = $this->rows(
-            'SELECT x.*, g.slug AS given_slug, g.name AS given_name ' . $from
+            'SELECT x.*, g.ability_id, g.slug AS given_slug, g.name AS given_name ' . $from
             . 'JOIN ' . DB_PREFIX . 'rop_modifier_effect x ON x.modifier_id = m.modifier_id '
-            . 'LEFT JOIN ' . DB_PREFIX . 'rop_ability g ON g.ability_id = x.ability_id' . $where . ' ORDER BY x.modifier_id, x.sort_order',
+            . 'LEFT JOIN ' . DB_PREFIX . 'rop_ability g ON g.rop_ability_id = x.rop_ability_id' . $where . ' ORDER BY x.modifier_id, x.sort_order',
             $values
         );
         foreach ($rows as $row) {
@@ -445,7 +512,6 @@ class RulesOfPlay extends Ork3
     private function classAbilityOut(array $row): array
     {
         return [
-            'ClassAbilityId' => (int) $row['class_ability_id'],
             'Row'            => $row['slug'],
             'AbilityId'      => (int) $row['ability_id'],
             'Ability'        => $row['ability_slug'],
