@@ -6,7 +6,8 @@
 # catches it: tests/js/orkdoc-links.test.js.
 #
 # Deliberately narrow, like scroll-guards.yml: one Node test, no database, no install.
-# It does not judge whether an article is accurate or whether a change needed one.
+# It does not judge whether an article is accurate or whether a change needed one;
+# AGENTS.md asks whoever makes a change to keep the articles current.
 
 name: Docs links
 
