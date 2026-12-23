@@ -101,21 +101,38 @@
             if (!people.has(k)) { people.set(k, []); }
             people.get(k).push(l);
         });
-        var groups = Array.from(people.values());
-        // Sorting by precedence first, a person is placed by their highest honor,
-        // so the court still builds to its peak. Otherwise by their first line.
-        if (levels && levels.length && levels[0].field === 'precedence') {
-            var level = levels[0];
+        return placePeople(Array.from(people.values()), levels || [], compares, ctx, position);
+    }
+
+    // People are placed level by level. A precedence level places a person by the
+    // latest type they reach (their highest honor, as the sets are ordered), so
+    // everyone who stops at an earlier type is called first. Any other level
+    // places them by their first line. Each group arrives already sorted.
+    function placePeople(groups, levels, compares, ctx, position) {
+        var keys = levels.map(function (level, i) {
+            if (level.field !== 'precedence') {
+                return { compare: compares[i], of: function (g) { return g[0]; } };
+            }
+            // Ascending, whatever the rank direction: a person's peak is their
+            // latest set and their highest rank in it.
             var rise = comparator({ field: 'precedence', dir: 'asc', order: level.order }, ctx);
-            var turned = comparator(level, ctx);
-            var top = new Map();
+            var peak = new Map();
             groups.forEach(function (g) {
-                top.set(g, g.reduce(function (best, l) { return rise(l, best) > 0 ? l : best; }, g[0]));
+                peak.set(g, g.reduce(function (best, l) { return rise(l, best) > 0 ? l : best; }, g[0]));
             });
-            groups.sort(function (a, b) {
-                return turned(top.get(a), top.get(b)) || compare(a[0], b[0]);
-            });
-        }
+            return { compare: compares[i], of: function (g) { return peak.get(g); } };
+        });
+        var called = new Map();   // where a person stands in the running order
+        groups.forEach(function (g) {
+            called.set(g, Math.min.apply(null, g.map(function (l) { return position.get(l); })));
+        });
+        groups.sort(function (a, b) {
+            for (var i = 0; i < keys.length; i++) {
+                var d = keys[i].compare(keys[i].of(a), keys[i].of(b));
+                if (d) { return d; }
+            }
+            return called.get(a) - called.get(b);
+        });
         return [].concat.apply([], groups);
     }
 

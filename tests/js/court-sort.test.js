@@ -64,6 +64,55 @@ test('group by recipient keeps a person together, placed by highest honor', () =
     assert.deepStrictEqual(ids(lines, [], true), [1, 3, 2]);
 });
 
+const L = (id, who, AwardGroup, Rank, extra) => line(id, Object.assign({ MundaneId: who, Persona: who, AwardGroup, Rank }, extra));
+
+test('grouped by precedence: ladder-only people, then masters, then knights, each in one block', () => {
+    const lines = [
+        L(1, 'John', 'Knighthoods', 0), L(2, 'Tom', 'Masterhoods', 0), L(3, 'Tom', 'Ladder Awards', 3),
+        L(4, 'John', 'Ladder Awards', 1), L(5, 'Ann', 'Ladder Awards', 4), L(6, 'Tom', 'Ladder Awards', 1),
+        L(7, 'Tom', 'Ladder Awards', 2)
+    ];
+    assert.deepStrictEqual(ids(lines, [by('precedence')], true), [5, 6, 7, 3, 2, 4, 1]);
+    // Precedence as a second level places people the same way inside the first.
+    assert.deepStrictEqual(ids(lines, [by('park'), by('precedence')], true), [5, 6, 7, 3, 2, 4, 1]);
+});
+
+test('grouped people who tie on their highest honor fall to the next level', () => {
+    const lines = [
+        L(1, 'Zed', 'Ladder Awards', 1), L(2, 'Zed', 'Ladder Awards', 5),
+        L(3, 'Abe', 'Ladder Awards', 3), L(4, 'Abe', 'Ladder Awards', 5)
+    ];
+    assert.deepStrictEqual(ids(lines, [by('precedence'), by('persona')], true), [3, 4, 1, 2]);
+});
+
+test('any mix of levels keeps each person together and sorted inside', () => {
+    let seed = 7;
+    const pick = list => list[(seed = (seed * 48271) % 2147483647) % list.length];
+    const groups = ['Ladder Awards', 'Paragons', 'Masterhoods', 'Noble Titles', 'Knighthoods'];
+    const titles = ['Monarch', 'Regent', 'Champion', null];
+    const fields = ['persona', 'park', 'precedence', 'grantor'];
+    for (let run = 0; run < 500; run++) {
+        const parks = ['Ash', 'Yew', 'Oak', 'Elm', 'Fir'];
+        const lines = Array.from({ length: 12 }, (_, i) => {
+            const who = pick([0, 1, 2, 3, 4]);
+            const title = pick(titles);
+            return line(i, {
+                MundaneId: who, Persona: 'P' + who, ParkName: parks[who], AwardGroup: pick(groups),
+                Rank: pick([1, 2, 3]), giver: title ? { title, scope: 'kingdom', persona: title } : null
+            });
+        });
+        const levels = [pick(fields), pick(fields), pick(fields)]
+            .filter((f, i, all) => all.indexOf(f) === i).map(f => by(f, pick(['asc', 'desc'])));
+        const out = sortLines(lines, levels, true, ctx);
+        const flat = sortLines(lines, levels, false, ctx);
+        assert.strictEqual(out.length, lines.length);
+        const seen = out.map(l => l.MundaneId).filter((m, i, all) => m !== all[i - 1]);
+        assert.strictEqual(seen.length, new Set(seen).size, 'a person was split');
+        seen.forEach(m => assert.deepStrictEqual(
+            out.filter(l => l.MundaneId === m), flat.filter(l => l.MundaneId === m)));
+    }
+});
+
 test('clicked keys lead, the rest keep their default order', () => {
     assert.deepStrictEqual(fullOrder('precedence', ['Noble', 'Bogus', 'Noble']), ['Noble', 'Ladder', 'Paragon', 'Master', 'Knight']);
 });
