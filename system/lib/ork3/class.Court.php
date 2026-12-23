@@ -1056,6 +1056,93 @@ class Court
     }
 
     /**
+     * Move an open court_award line to another court of the same kingdom.
+     *
+     * Only an unresolved line ('planned' / 'announced') can move: a staged, given or
+     * skipped line carries grant/commit state that belongs to the court it was staged
+     * on. The line lands at the bottom of the target's running order and keeps its
+     * artisans, notes and scroll/regalia tracking. Returns ['ok' => true] or
+     * ['ok' => false, 'error' => string] so the caller can surface the reason.
+     */
+    public function moveAward($court_award_id, $target_court_id)
+    {
+        $court_award_id  = (int)$court_award_id;
+        $target_court_id = (int)$target_court_id;
+
+        $this->db->Clear();
+        $rs = $this->db->DataSet(
+            'SELECT ca.court_id, ca.mundane_id, ca.kingdomaward_id, ca.rank, ca.recommendations_id, ca.status,
+                    c.kingdom_id
+               FROM ' . DB_PREFIX . 'court_award ca
+               JOIN ' . DB_PREFIX . 'court c ON c.court_id = ca.court_id
+              WHERE ca.court_award_id = ' . $court_award_id . ' LIMIT 1'
+        );
+        if (!$rs || !$rs->Next()) {
+            return ['ok' => false, 'error' => 'Award not found.'];
+        }
+        $src = ['court_id' => (int)$rs->court_id, 'mundane_id' => (int)$rs->mundane_id,
+                'kingdomaward_id' => (int)$rs->kingdomaward_id, 'rank' => (int)$rs->rank,
+                'rec' => (int)$rs->recommendations_id, 'status' => (string)$rs->status,
+                'kingdom_id' => (int)$rs->kingdom_id];
+
+        if ($src['court_id'] === $target_court_id) {
+            return ['ok' => false, 'error' => 'That award is already on this court.'];
+        }
+        if (!in_array($src['status'], ['planned', 'announced'], true)) {
+            return ['ok' => false, 'error' => 'Only a planned or announced award can be moved to another court.'];
+        }
+
+        $this->db->Clear();
+        $t = $this->db->DataSet(
+            'SELECT kingdom_id, status FROM ' . DB_PREFIX . 'court
+              WHERE court_id = ' . $target_court_id . ' LIMIT 1'
+        );
+        if (!$t || !$t->Next()) {
+            return ['ok' => false, 'error' => 'Destination court not found.'];
+        }
+        if ((int)$t->kingdom_id !== $src['kingdom_id']) {
+            return ['ok' => false, 'error' => 'An award can only move to a court in the same kingdom.'];
+        }
+        if ((string)$t->status === 'complete') {
+            return ['ok' => false, 'error' => 'That court is complete, so awards can no longer be added to it.'];
+        }
+        if ($this->courtHasAward($target_court_id, $src['mundane_id'], $src['kingdomaward_id'], $src['rank'])) {
+            return ['ok' => false, 'error' => 'That court already has this award for this recipient.'];
+        }
+        if ($src['rec'] > 0) {
+            $this->db->Clear();
+            $dup = $this->db->DataSet(
+                'SELECT 1 FROM ' . DB_PREFIX . 'court_award
+                  WHERE court_id = ' . $target_court_id . ' AND recommendations_id = ' . $src['rec'] . ' LIMIT 1'
+            );
+            if ($dup && $dup->Next()) {
+                return ['ok' => false, 'error' => 'That court already carries this recommendation.'];
+            }
+        }
+
+        $sort = $this->edgeSortOrder($target_court_id, 'bottom');
+        $this->db->Clear();
+        $this->db->Execute(
+            'UPDATE ' . DB_PREFIX . 'court_award
+                SET court_id = ' . $target_court_id . ',
+                    sort_order = ' . (int)$sort . ',
+                    row_version = row_version + 1
+              WHERE court_award_id = ' . $court_award_id . '
+                AND court_id = ' . $src['court_id'] . '
+                AND status IN (\'planned\',\'announced\')'
+        );
+        $this->db->Clear();
+        $chk = $this->db->DataSet(
+            'SELECT 1 FROM ' . DB_PREFIX . 'court_award
+              WHERE court_award_id = ' . $court_award_id . ' AND court_id = ' . $target_court_id . ' LIMIT 1'
+        );
+        if (!$chk || !$chk->Next()) {
+            return ['ok' => false, 'error' => 'The award changed while moving it. Reload and try again.'];
+        }
+        return ['ok' => true];
+    }
+
+    /**
      * [court_id, recommendations_id, status] for a court_award, or null if absent.
      *
      * `status` is part of the contract: pass_award_to_local writes
