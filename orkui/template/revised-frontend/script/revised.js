@@ -1207,7 +1207,14 @@ function pnInitDataTable(selector, opts) {
     document.addEventListener('mouseover', onEnter);
     document.addEventListener('focusin', onEnter);
     document.addEventListener('focusout', hide);
-    document.addEventListener('click', hide, true);
+    // A tap fires mouseover (which shows the tip) and then click. Hiding on that click
+    // would close the tip the same instant it opened, so on touch screens a tap on the
+    // trigger itself leaves it up; a tap anywhere else closes it.
+    var TOUCH = window.matchMedia ? window.matchMedia('(hover: none)') : null;
+    document.addEventListener('click', function(e) {
+        if (TOUCH && TOUCH.matches && current && trigger(e.target) === current) return;
+        hide();
+    }, true);
     document.addEventListener('keydown', function(e) { if (e.key === 'Escape') hide(); });
     window.addEventListener('scroll', hide, true);
     window.addEventListener('resize', hide);
