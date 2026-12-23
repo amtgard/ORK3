@@ -1427,6 +1427,8 @@ html[data-theme="dark"] .pna-notif-clearall { color: #718096; }
 			$pnShowSignIn = !$isLegend || $canViewAdmin;
 			$pnShowEmailRow = $showEmail && !empty($Player['Email']);
 			$pnSizesLink = !empty($RegaliaSizesLink);
+			// A maker working an upcoming court for this player keeps the row in view.
+			$pnSizesPinned = !empty($RegaliaSizesPinned);
 			$pnFold = '<div class="pn-fold pn-fold-more"><div>';
 			$pnFoldEnd = '</div></div>';
 		?>
@@ -1508,12 +1510,12 @@ html[data-theme="dark"] .pna-notif-clearall { color: #718096; }
 			<?= $pnFoldEnd ?>
 			<?php endif; ?>
 			<?php if ($pnSizesLink): ?>
-			<?= $pnFold ?>
+			<?= $pnSizesPinned ? '' : $pnFold ?>
 			<div class="pn-detail-row">
 				<span class="pn-detail-label">Regalia Sizes</span>
 				<span class="pn-detail-value"><a id="pn-regalia-sizes" href="<?= UIR ?>Regalia/profile/<?= (int)$Player['MundaneId'] ?>"><i class="fas fa-ruler" style="margin-right:4px" aria-hidden="true"></i>View sizes</a></span>
 			</div>
-			<?= $pnFoldEnd ?>
+			<?= $pnSizesPinned ? '' : $pnFoldEnd ?>
 			<?php endif; ?>
 			<?php if ($canIssueRecovery):
 				// Account Helper lives in the Update Account footer, where nobody

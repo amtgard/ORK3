@@ -110,6 +110,11 @@ class Model_Regalia extends Model
         return Regalia::sheetLink($viewer, $playerId);
     }
 
+    public function makes_for_upcoming(int $maker, int $recipient): bool
+    {
+        return RegaliaCourt::makesForUpcoming($maker, $recipient);
+    }
+
     public function starter_card(int $uid): ?array
     {
         return Regalia::starterCard($uid);

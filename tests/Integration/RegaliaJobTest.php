@@ -718,4 +718,25 @@ final class RegaliaJobTest extends TestCase
             (int) $this->fixture->value('court_award', 'regalia_maker_id', "court_award_id = {$line}"),
         ]);
     }
+
+    public function testAMakerOnAnUpcomingCourtIsRecognised(): void
+    {
+        $wearer = $this->player();
+        $item = $this->item('hood', $this->maker, $wearer);
+        $this->assertFalse(RegaliaCourt::makesForUpcoming($this->maker, $wearer), 'the court has no date');
+
+        $this->set('court', "court_id = {$this->courtId}", 'court_date = CURDATE() + INTERVAL 30 DAY');
+        $this->assertTrue(RegaliaCourt::makesForUpcoming($this->maker, $wearer));
+        $this->assertFalse(RegaliaCourt::makesForUpcoming($this->maker + 100000, $wearer));
+
+        $this->set('court', "court_id = {$this->courtId}", 'court_date = CURDATE() - INTERVAL 1 DAY');
+        $this->assertFalse(RegaliaCourt::makesForUpcoming($this->maker, $wearer), 'the court has passed');
+
+        $this->set('court', "court_id = {$this->courtId}", "court_date = CURDATE(), status = 'complete'");
+        $this->assertFalse(RegaliaCourt::makesForUpcoming($this->maker, $wearer), 'the court is finished');
+
+        $this->set('court', "court_id = {$this->courtId}", "status = 'draft'");
+        $this->set('court_regalia_item', 'item_id = ' . $item[1], 'status = ' . Court::REGALIA_COMPLETE);
+        $this->assertFalse(RegaliaCourt::makesForUpcoming($this->maker, $wearer), 'the piece is done');
+    }
 }

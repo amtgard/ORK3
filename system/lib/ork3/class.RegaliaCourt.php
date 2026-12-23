@@ -548,6 +548,27 @@ class RegaliaCourt extends Regalia
         self::mirror($ids);
     }
 
+    /**
+     * Is $maker named on unfinished regalia for $recipient, on a court still to
+     * come (dated today or later and not finished)?
+     */
+    public static function makesForUpcoming(int $maker, int $recipient): bool
+    {
+        if ($maker <= 0 || $recipient <= 0) {
+            return false;
+        }
+
+        return (bool) self::rows(
+            'SELECT 1 FROM ' . DB_PREFIX . 'court_regalia_item i
+             JOIN ' . DB_PREFIX . 'court_award ca ON ca.court_award_id = i.court_award_id
+             JOIN ' . DB_PREFIX . "court c ON c.court_id = ca.court_id
+             WHERE i.maker_id = {$maker} AND ca.mundane_id = {$recipient}
+               AND i.status NOT IN (" . Court::REGALIA_COMPLETE . ', ' . Court::REGALIA_NOT_NEEDED . ")
+               AND ca.status <> 'cancelled' AND c.status <> 'complete' AND c.court_date >= CURDATE()
+             LIMIT 1"
+        );
+    }
+
     /** Drop a line's items and end their jobs: a skipped line added again starts clean. */
     public static function forgetItems(int $courtAwardId): void
     {

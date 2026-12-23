@@ -365,6 +365,7 @@ class Controller_Player extends Controller
         // Player Details' link to someone else's sizes. It asks the access gate,
         // which may write, so it must never run inside a read snapshot.
         $this->data['RegaliaSizesLink'] = $uid > 0 && $this->regaliaSizesLink($uid, (int)$id);
+        $this->data['RegaliaSizesPinned'] = $this->data['RegaliaSizesLink'] && $this->regaliaSizesPinned($uid, (int)$id);
 
         // My Amtgard dashboard notifications (own profile only). Load the snapshot for
         // this render (unread highlight intact), then mark read so the next visit is clean.
@@ -794,6 +795,17 @@ class Controller_Player extends Controller
         $this->data['AwardTypeCount'] = (int)($reconcilePage['Summary']['AwardTypeCount'] ?? 0);
         $this->data['TotalCount'] = (int)($reconcilePage['Summary']['TotalCount'] ?? 0);
         $this->data['HasHistoricalLadder'] = !empty($reconcilePage['HasHistoricalLadder']);
+    }
+
+    /** A failed read leaves the row folded with the rest. */
+    private function regaliaSizesPinned(int $uid, int $playerId): bool
+    {
+        try {
+            return $this->Regalia->makes_for_upcoming($uid, $playerId);
+        } catch (Throwable $e) {
+            error_log('Player profile: regalia court check unavailable (' . get_class($e) . ')');
+            return false;
+        }
     }
 
     /** A failed regalia read leaves the link off rather than breaking the profile. */
