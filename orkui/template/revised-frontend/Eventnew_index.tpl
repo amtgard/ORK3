@@ -2067,6 +2067,13 @@ html[data-theme="dark"] .ev-ds-action-btn:hover{background:rgba(72,187,120,.2)}
 
 			</div><!-- /.ev-modal-body -->
 		</form>
+<?php $evSchedCount = count($ScheduleList ?? []); if ($evSchedCount > 0): ?>
+		<div class="ev-modal-notice-box" id="ev-date-shift-warning" hidden>
+			<i class="fas fa-exclamation-triangle" style="margin-right:6px;flex-shrink:0;margin-top:2px"></i>
+			<span class="ev-shift-all">Heads up: changing the date of this event will also move all <?= $evSchedCount ?> schedule <?= $evSchedCount === 1 ? 'item' : 'items' ?>!</span>
+			<span class="ev-shift-some" hidden>Heads up: changing the end date of this event may also move some of its <?= $evSchedCount ?> schedule <?= $evSchedCount === 1 ? 'item' : 'items' ?>!</span>
+		</div>
+<?php endif; ?>
 		<div class="ev-modal-footer" style="justify-content:space-between;align-items:center;display:flex">
 			<div>
 <?php if ($canDelete): ?>
@@ -3245,6 +3252,21 @@ var _fpOpts = {
 	time_24hr: false
 };
 var _prevStartDate = null;
+// Show the "schedule will move" notice once either date's DAY differs from what was loaded
+// (time-only edits don't move anything).
+var _evOrigDays = { start: <?= json_encode($eventStart ? date('Y-m-d', strtotime($eventStart)) : '') ?>, end: <?= json_encode($eventEnd ? date('Y-m-d', strtotime($eventEnd)) : '') ?> };
+function evUpdateDateShiftNotice() {
+	var box = document.getElementById('ev-date-shift-warning');
+	if (!box) return;
+	var s = (document.getElementById('ev-fp-start').value || '').slice(0, 10);
+	var e = (document.getElementById('ev-fp-end').value || '').slice(0, 10);
+	var startMoved = s && s !== _evOrigDays.start;
+	var endMoved = e && e !== _evOrigDays.end;
+	box.hidden = !(startMoved || endMoved);
+	// A moved start shifts the whole schedule; an end-only change only displaces items on days the new window drops.
+	box.querySelector('.ev-shift-all').hidden = !startMoved;
+	box.querySelector('.ev-shift-some').hidden = !!startMoved;
+}
 var _fpStart = flatpickr('#ev-fp-start', Object.assign({}, _fpOpts, {
 	onReady: function(sel, str, fp) {
 		fpAddTitle('Start Date & Time', fp.calendarContainer);
@@ -3260,10 +3282,12 @@ var _fpStart = flatpickr('#ev-fp-start', Object.assign({}, _fpOpts, {
 			_fpEnd.setDate(new Date(sel[0].getTime() + 60 * 60 * 1000), true);
 		}
 		_prevStartDate = sel[0];
+		evUpdateDateShiftNotice();
 	}
 }));
 var _fpEnd = flatpickr('#ev-fp-end', Object.assign({}, _fpOpts, {
-	onReady: function(sel, str, fp) { fpAddTitle('End Date & Time', fp.calendarContainer); }
+	onReady: function(sel, str, fp) { fpAddTitle('End Date & Time', fp.calendarContainer); },
+	onChange: evUpdateDateShiftNotice
 }));
 }
 <?php if ($canManageAttendance): ?>
