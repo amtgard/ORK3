@@ -148,8 +148,8 @@ $rgData = [
 	</section>
 
 	<div data-slot="notice-page">
-		<details class="rg-notice" id="rg-notice"<?= $rgNew ? ' open data-full' : '' ?>>
-			<summary>Fit and privacy note</summary>
+		<details class="rg-notice" id="rg-notice">
+			<summary><strong>About This Tool:</strong> fit and privacy</summary>
 			<p><?= $h($rgNotice) ?></p>
 			<p>Amtgard acknowledges that regalia may fit differently on different body types, including limb differences, users of mobility devices, etc. Please enter the best approximation of measurements as necessary and specify any special handling in the notes. Please do not enter private health information into the ORK.</p>
 		</details>

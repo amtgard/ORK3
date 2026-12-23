@@ -460,12 +460,11 @@ html[data-theme="dark"] #theme_container .rg-own .rg-maker > a { color: var(--rg
 .rg-finish { background: linear-gradient(var(--rg-accent-soft), var(--rg-accent-soft)), var(--rg-card); border-color: var(--rg-accent); box-shadow: none; }
 .rg-finish p { margin: 6px 0 0; max-width: 70ch; font-size: 15px; }
 
-/* Notice: in full until the first size is saved, then one line. */
+/* About This Tool: a panel that starts closed. */
 .rg-own .rg-notice p { margin: 0; max-width: 78ch; }
-.rg-own .rg-notice[data-full] summary { display: none; }
 .rg-own .rg-notice p + p { margin-top: 8px; }
-.rg-own details.rg-notice:not([data-full]):not([open]) { padding: 0; background: none; border: 0; }
-.rg-own .rg-notice:not([data-full])[open] summary { margin-bottom: 6px; }
+.rg-own .rg-notice summary { cursor: pointer; }
+.rg-own .rg-notice[open] summary { margin-bottom: 6px; }
 .rg-stale {
     display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin: 0 0 16px; padding: 12px 16px;
     border: 1px solid var(--rg-accent); border-radius: 8px; background: var(--rg-accent-soft);

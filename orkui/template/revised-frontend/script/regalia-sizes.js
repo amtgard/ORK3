@@ -221,10 +221,6 @@
         paintDrawing();
         $('rg-stale').hidden = !S.stale.length;
         $('rg-clear-all').hidden = !Object.keys(S.values).length;
-        if (hasSizes()) {
-            var notice = $('rg-notice');
-            if (notice.hasAttribute('data-full')) { notice.removeAttribute('data-full'); notice.open = false; }
-        }
     }
 
     function paintRow(key) {
@@ -479,6 +475,11 @@
         if (phone.matches) open(null);
         rowOf(key).querySelector('.rg-row-btn').focus();
     }
+
+    // A decimal or fraction typed here replaces whatever fraction was beside it.
+    input.addEventListener('input', function () {
+        if (/[.,\/]/.test(input.value)) frac.value = '';
+    });
 
     [input, frac].forEach(function (box) {
         box.addEventListener('input', onType);
