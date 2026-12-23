@@ -106,7 +106,7 @@ html[data-theme="dark"] .sc-door h2 { color: var(--ork-text); background: none;
         <div class="rp-header-left">
             <div class="rp-header-icon-title">
                 <i class="fa-solid fa-scroll rp-header-icon"></i>
-                <h1 class="rp-header-title">Scrollery</h1>
+                <h1 class="rp-header-title">Scrollery</h1><button type="button" class="orkdoc-help-btn" data-tip="Learn more about The Scrollery in the ORK help library." aria-label="Learn more about The Scrollery in the ORK help library." onclick="if(window.orkDocOpen)orkDocOpen('scrollery')"><i class="fa-brands fa-readme" aria-hidden="true"></i></button>
             </div>
         </div>
     </div>
@@ -143,7 +143,7 @@ html[data-theme="dark"] .sc-door h2 { color: var(--ork-text); background: none;
     <div class="sc-doors">
         <div class="rp-filter-card sc-door">
             <div class="sc-door-icon"><i class="fa-solid fa-scroll"></i></div>
-            <h2>Print My Scrolls</h2>
+            <h2>Print My Scrolls <button type="button" class="orkdoc-help-btn" data-tip="Learn more about Print My Scrolls in the ORK help library." aria-label="Learn more about Print My Scrolls in the ORK help library." onclick="if(window.orkDocOpen)orkDocOpen('print-my-scrolls')"><i class="fa-brands fa-readme" aria-hidden="true"></i></button></h2>
             <p>Print a scroll for any award on your own record.</p>
             <a class="adm-btn adm-btn-primary" href="<?= UIR ?>Scrollery/mine">My Scrolls</a>
         </div>
