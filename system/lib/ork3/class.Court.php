@@ -940,6 +940,10 @@ class Court
         $is_ladder   = false;
         $is_title    = false;
         $is_legend   = false;
+        $park_name   = '';
+        $peerage     = '';
+        $title_class = 0;
+        $award_group = '';
         $rec_reason  = '';
         $rec_hidden  = false;
 
@@ -948,6 +952,8 @@ class Court
             $this->db->Clear();
             $info = $this->db->DataSet(
                 'SELECT m.persona, m.is_legend, p.abbreviation AS park_abbrev, IFNULL(ka.name, a.name) AS award_name,
+                        p.name AS park_name, ka.kingdomaward_id, a.name AS catalog_award_name, a.peerage,
+                        COALESCE(ka.title_class, a.title_class, 0) AS title_class,
                         ' . self::sqlEffectiveIsLadder() . ' AS is_ladder,
                         ' . self::SQL_EFFECTIVE_IS_TITLE . ' AS is_title
                  FROM ' . DB_PREFIX . 'mundane m
@@ -961,6 +967,10 @@ class Court
                 $persona     = $info->persona;
                 $is_legend   = (int)$info->is_legend === 1;
                 $park_abbrev = $info->park_abbrev ?? '';
+                $park_name   = $info->park_name ?? '';
+                $peerage     = $info->peerage ?? '';
+                $title_class = (int)$info->title_class;
+                $award_group = self::awardGroupFor($info);
                 $award_name  = $info->award_name;
                 $is_ladder   = (bool)(int)$info->is_ladder;
                 $is_title    = (bool)(int)$info->is_title;
@@ -989,6 +999,10 @@ class Court
             'Persona'           => $persona,
             'IsLegend'          => $is_legend,
             'ParkAbbrev'        => $park_abbrev,
+            'ParkName'          => $park_name,
+            'Peerage'           => $peerage,
+            'TitleClass'        => $title_class,
+            'AwardGroup'        => $award_group,
             'KingdomAwardId'    => $kingdomaward_id,
             'AwardName'         => $award_name,
             'IsLadder'          => $is_ladder,
@@ -3464,7 +3478,7 @@ class Court
                     'Peerage'           => $rs->peerage ?? '',
                     'TitleClass'        => (int)$rs->title_class,
                     // The award's kind, by the same rule every award dropdown groups by
-                    // (Award::OptionGroupLabelFor), for the planner's By Type sort.
+                    // (Award::OptionGroupLabelFor), for the planner's Type column and sort.
                     'AwardGroup'        => self::awardGroupFor($rs),
                     'Rank'              => (int)$rs->rank,
                     'RecommendationsId' => $rs->recommendations_id ? (int)$rs->recommendations_id : null,

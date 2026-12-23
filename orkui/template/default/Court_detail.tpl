@@ -175,6 +175,7 @@ if (!function_exists('cp_track_chip')) {
 }
 ?>
 <link rel="stylesheet" href="<?= HTTP_TEMPLATE ?>default/style/court-planner.css?v=<?= filemtime(DIR_TEMPLATE . 'default/style/court-planner.css') ?>">
+<script src="<?= HTTP_TEMPLATE ?>default/script/court-sort.js?v=<?= filemtime(DIR_TEMPLATE . 'default/script/court-sort.js') ?>"></script>
 <script src="<?= HTTP_TEMPLATE ?>default/script/court-planner.js?v=<?= filemtime(DIR_TEMPLATE . 'default/script/court-planner.js') ?>"></script>
 <link rel="stylesheet" href="<?= HTTP_TEMPLATE ?>revised-frontend/style/rank-pill.css?v=<?= filemtime(DIR_TEMPLATE . 'revised-frontend/style/rank-pill.css') ?>">
 <link rel="stylesheet" href="<?= HTTP_TEMPLATE ?>revised-frontend/style/rank-filter.css?v=<?= filemtime(DIR_TEMPLATE . 'revised-frontend/style/rank-filter.css') ?>">
@@ -452,6 +453,17 @@ html[data-theme="dark"] .cp-send-local-btn[data-tip]:hover::after { background: 
 .cp-sidebar-card { background: #fff; border: 1px solid #e2e8f0; border-radius: 8px; overflow: hidden; margin-bottom: 12px; box-shadow: 0 1px 3px rgba(0,0,0,.04); }
 .cp-sidebar-card-header { padding: 9px 14px; background: #f7fafc; border-bottom: 1px solid #e2e8f0; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: #718096; display: flex; align-items: center; gap: 6px; }
 .cp-sidebar-card-body { padding: 12px 14px; }
+.cp-sort-level { margin-bottom: 14px; }
+.cp-sort-label { font-size: 12px; font-weight: 700; color: #4a5568; margin-bottom: 4px; }
+.cp-sort-select { width: 100%; padding: 8px 10px; border: 1px solid #cbd5e0; border-radius: 5px; font-size: 14px; box-sizing: border-box; }
+.cp-sort-pills { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.cp-sort-hint { font-size: 12px; color: #718096; margin: 8px 0 0; line-height: 1.4; }
+.cp-sort-num { font-weight: 700; }
+.cp-sort-group { display: flex; align-items: center; gap: 8px; font-size: 13px; cursor: pointer; }
+.cp-sort-group input { width: auto; margin: 0; }
+html[data-theme="dark"] .cp-sort-label { color: #cbd5e0; }
+html[data-theme="dark"] .cp-sort-hint { color: #a0aec0; }
+#cp-sort-apply:disabled { opacity: .5; cursor: default; }
 .cp-sb-sort-btn { width: 100%; text-align: left; background: #edf2f7; border: 1px solid #e2e8f0; color: #4a5568; padding: 7px 10px; border-radius: 6px; font-size: 12px; cursor: pointer; font-weight: 600; margin-bottom: 6px; display: flex; align-items: center; gap: 6px; transition: background .1s; }
 .cp-sb-sort-btn:hover { background: #e2e8f0; }
 /* The (?) on a sidebar card header: pushed to the right edge, the header's own muted ink. */
@@ -2208,23 +2220,10 @@ $_stat_html = function ($type) use ($_track_counts) {
         </div>
         <?php if ($courtSt === 'draft'): ?>
         <div class="cp-sidebar-card">
-            <div class="cp-sidebar-card-header"><i class="fas fa-sort" aria-hidden="true"></i> Sort Order
-                <i class="fas fa-circle-question cp-sb-help" tabindex="0" role="img"
-                   aria-label="About sorting: You can pre-sort this court plan into different arrangements. Hover over each sort option to see what it does. Your kingdom's precedence and preferences may vary, so feel free to rearrange the court plan after the ORK sorts it!"
-                   data-tip="You can pre-sort this court plan into different arrangements. Hover over each sort option to see what it does. Your kingdom's precedence and preferences may vary, so feel free to rearrange the court plan after the ORK sorts it!"></i>
-            </div>
+            <div class="cp-sidebar-card-header"><i class="fas fa-sort" aria-hidden="true"></i> Sort Order</div>
             <div class="cp-sidebar-card-body">
-                <button class="cp-sb-sort-btn" onclick="cpSortByPrecedence()"
-                        data-tip="Orders the court the way it is read: plain awards first, then ladder awards by rank, then titles, then peerages. A recipient's lines stay together, placed by their highest honor.">
-                    <i class="fas fa-sort-amount-down-alt" aria-hidden="true"></i> By Precedence
-                </button>
-                <button class="cp-sb-sort-btn" onclick="cpSortByType()"
-                        data-tip="Groups every award of a kind together: ladders, then paragons, titles (noble and custom), masterhoods and knighthoods. Each award's lines sit together, by rank.">
-                    <i class="fas fa-layer-group" aria-hidden="true"></i> By Type
-                </button>
-                <button class="cp-sb-sort-btn" onclick="cpSortByRecipient()"
-                        data-tip="Recipients in alphabetical order, each with their awards in precedence order: ladders by rank, then titles, then peerages.">
-                    <i class="fas fa-sort-alpha-down" aria-hidden="true"></i> By Recipient
+                <button type="button" class="cp-sb-sort-btn" onclick="cpOpenSortModal()">
+                    <i class="fas fa-sort-amount-down-alt" aria-hidden="true"></i> Sort this Court
                 </button>
             </div>
         </div>
@@ -2246,7 +2245,7 @@ $_stat_html = function ($type) use ($_track_counts) {
                     <div class="cp-about-section">Building Your List</div>
                     <ul class="cp-about-list">
                         <li>Pull awards from <strong>Add from Recs</strong>, or use <strong>+ Award</strong> and <strong>+ Title</strong> for anyone. <strong>+ Note</strong> puts non-award business on the order, such as announcements or an officer changeover, and can name the people it is about.</li>
-                        <li>The <strong>Sort Order</strong> buttons set a reading order in one click: <strong>By Precedence</strong>, <strong>By Type</strong> or <strong>By Recipient</strong>. Then drag a row by <i class="fas fa-grip-vertical cp-about-arrow"></i> or use its <i class="fas fa-arrow-up cp-about-arrow"></i><i class="fas fa-arrow-down cp-about-arrow"></i> arrows.</li>
+                        <li><strong>Sort this Court</strong> sets a reading order by <strong>Persona Name</strong>, <strong>Park</strong>, <strong>Award Precedence</strong> or <strong>Grantor</strong>, one after another, and can <strong>Group by Recipient</strong>. Then drag a row by <i class="fas fa-grip-vertical cp-about-arrow"></i> or use its <i class="fas fa-arrow-up cp-about-arrow"></i><i class="fas fa-arrow-down cp-about-arrow"></i> arrows.</li>
                         <li>Expand a row, or use <strong>Expand all</strong>, for the <strong>Public Comment</strong> (published on the Court Report), <strong>Internal Notes</strong>, <strong>Pass to Local</strong> and the <strong>artisans</strong> to thank. Changes save themselves a few seconds after you stop.</li>
                         <li>The <span class="cp-grantor-pill"><i class="fas fa-hand-holding-heart" aria-hidden="true"></i><span class="cp-grantor-seat"><i class="fas fa-crown" aria-hidden="true"></i> Monarch</span></span> pill is the <strong>grantor</strong>: who gives the award. Click the one under the court&rsquo;s name to choose for the whole court, or the one on an award to change just that award. A crown is a kingdom officer, a tree is a park officer.</li>
                         <li>On a court held at a park, <strong>Edit Details</strong> sets the <strong>Court Type</strong>: a Kingdom Court gives its awards from the kingdom.</li>
@@ -2490,7 +2489,7 @@ $_stat_html = function ($type) use ($_track_counts) {
             $aclr = $awardStatusColor[$adisp] ?? '#4a5568';
             $abg  = $awardStatusBg[$adisp]    ?? '#edf2f7';
             // Type badge: the award's kind (AwardGroup, Award::OptionGroupLabelFor), in
-            // the same words as the By Type sort. cpTypeBadge() in the script mirrors it.
+            // the same words as the award dropdowns. cpTypeBadge() in the script mirrors it.
             [$typeClass, $typeLabel, $typeTip] = cp_type_badge($aw);
         ?>
         <div class="cp-award-row<?= $adisp === 'given' ? ' cp-granted' : ($adisp === 'cancelled' ? ' cp-skipped' : ($adisp === 'staged' ? ' cp-staged' : '')) ?> cp-aw-type-<?= $aw['IsTitle'] ? 'title' : ($aw['IsLadder'] ? 'ladder' : 'award') ?>"
@@ -3056,6 +3055,24 @@ $_stat_html = function ($type) use ($_track_counts) {
             <button class="cp-btn-primary" id="cp-cm-save" onclick="cpSubmitCourtMeta()">
                 <i class="fas fa-check"></i> Save Changes
             </button>
+        </div>
+    </div>
+</div>
+
+<!-- Sort this Court -->
+<div class="cp-overlay" id="cp-sort-modal">
+    <div class="cp-modal cp-modal-sm" role="dialog" aria-modal="true" aria-labelledby="cp-sort-modal-title">
+        <div class="cp-modal-header">
+            <h3 id="cp-sort-modal-title"><i class="fas fa-sort-amount-down-alt" style="margin-right:8px" aria-hidden="true"></i>Sort this Court</h3>
+            <button type="button" class="cp-modal-close" onclick="cpCloseSortModal()" aria-label="Close">&times;</button>
+        </div>
+        <div class="cp-modal-body">
+            <div id="cp-sort-levels"></div>
+            <label class="cp-sort-group"><input type="checkbox" id="cp-sort-group" onchange="cpSortSetGroup(this.checked)"> Group by Recipient</label>
+        </div>
+        <div class="cp-modal-footer">
+            <button type="button" class="cp-btn-outline" onclick="cpCloseSortModal()">Cancel</button>
+            <button type="button" class="cp-btn-primary" id="cp-sort-apply" onclick="cpApplySort()"><i class="fas fa-check" aria-hidden="true"></i> Sort</button>
         </div>
     </div>
 </div>
@@ -3851,68 +3868,10 @@ window.CP_TRACK_DEF = <?= json_encode(cp_track_def(), JSON_HEX_TAG | JSON_HEX_AM
     window.cpMoveAward = function(caid, dir) { cpMoveLine(gid('cp-aw-' + caid), dir); };
     window.cpCnMove    = function(noteId, dir) { cpMoveLine(gid('cp-cn-' + noteId), dir); };
 
-    // ---- Precedence sort (one button; replaces "Orders Low → High" + "Titles Last") ----
-    // The old sort compared bare Rank across DIFFERENT awards, so a Dragon 3 outranked a
-    // Lion 1 for no reason, and every non-ladder award, title and peerage carries Rank 0
-    // — which sorted a knighting to the very front, the inverse of how court is read.
-    // "Titles Last" only partly compensated and discarded the rank ordering it never
-    // recomputed. One key instead: plain award → ladder award by rank → title → peerage.
-    // Recipients still keep their lines together (a person is called up once) and are
-    // placed by their HIGHEST honor, so the ceremony builds to its peak.
-    //
-    // TODO: when the Order of Precedence project lands its per-kingdom ordering table,
-    // key this on that table rather than on the tier + rank integer below.
-    function cpPrecedenceTier(aw) {
-        var peerage = aw.Peerage || aw.PeerageName || '';
-        if (peerage && peerage !== 'None') return 3;   // peerage
-        if (aw.IsTitle) return 2;                      // title
-        if (cpIsLadder(aw)) return 1;                  // ladder award, ordered by rank
-        return 0;                                      // plain award
-    }
-    function cpPrecedenceKey(aw) {
-        var tier = cpPrecedenceTier(aw);
-        return tier * 1000 + (tier === 1 ? Math.min(parseInt(aw.Rank, 10) || 0, 999) : 0);
-    }
-
-    window.cpSortByPrecedence = function() {
-        var byMundane = {};
-        var order = [];
-        courtAwards.forEach(function(aw) {
-            var k = aw.MundaneId;
-            if (!byMundane[k]) { byMundane[k] = { awards: [], top: -1 }; order.push(k); }
-            byMundane[k].awards.push(aw);
-            var key = cpPrecedenceKey(aw);
-            if (key > byMundane[k].top) byMundane[k].top = key;
-        });
-        // Stable within equal precedence: Array.prototype.sort is stable in every engine
-        // this app supports, and `order` preserves the court's current running order, so
-        // an equal-precedence group is never reshuffled arbitrarily.
-        var people = order.map(function(k) { return byMundane[k]; });
-        people.sort(function(a, b) { return a.top - b.top; });
-
-        var sorted = [];
-        people.forEach(function(person) {
-            person.awards.slice().sort(function(a, b) { return cpPrecedenceKey(a) - cpPrecedenceKey(b); })
-                .forEach(function(aw) { sorted.push(gid('cp-aw-' + aw.CourtAwardId)); });
-        });
-        // Notes are not awards and have no precedence: each stays on the line it was on.
-        cpLayAwardsAroundNotes(sorted);
-        cpSaveOrder();
-        cpRenumberRows();
-    };
-
-    // ---- By Type: every award of a kind together ----
-    // Ladders first, then Paragons, Titles (noble and custom), Masterhoods and
-    // Knighthoods, so the ceremony climbs to its peerages. The two kinds the request
-    // did not name sit where they read best: other awards (offices, Custom Award,
-    // Weaponmaster…) right after the ladders, and the associate belts (Squire, Page,
-    // Man-at-Arms, Apprentice) just before the Knighthoods they serve.
-    // The kind is the server's (AwardGroup, by Award::OptionGroupLabelFor — the rule
-    // every award dropdown groups by); a line added since the page loaded is
-    // classified here by the same rule's main branches.
-    var CP_TYPE_ORDER = ['Ladder Awards', 'Other', 'Custom Award', 'Paragons',
-                         'Noble Titles', 'Custom Title', 'Masterhoods', 'Associate Titles', 'Knighthoods'];
-    var CP_TYPE_RANK  = { 'Custom Award': 1, 'Custom Title': 4 };   // fold into their neighbours
+    // ---- Award kind ----
+    // The server's (AwardGroup, by Award::OptionGroupLabelFor — the rule every award
+    // dropdown groups by); a line without one is classified here by the same rule's
+    // main branches.
     function cpAwardGroup(aw) {
         if (aw.AwardGroup) return aw.AwardGroup;
         var peerage = aw.Peerage || '';
@@ -3923,12 +3882,6 @@ window.CP_TRACK_DEF = <?= json_encode(cp_track_def(), JSON_HEX_TAG | JSON_HEX_AM
         if (['Squire', 'Man-At-Arms', 'Page', 'Lords-Page'].indexOf(peerage) !== -1) return 'Associate Titles';
         if (aw.IsTitle) return 'Noble Titles';
         return 'Other';
-    }
-    function cpTypeIndex(aw) {
-        var g = cpAwardGroup(aw);
-        if (CP_TYPE_RANK[g] !== undefined) return CP_TYPE_RANK[g];
-        var i = CP_TYPE_ORDER.indexOf(g);
-        return i === -1 ? 1 : i;   // an unknown kind reads as Other
     }
     // The Type column's badge — mirrors cp_type_badge() in PHP, from the same kind.
     window.cpTypeBadge = function(aw) {
@@ -3944,42 +3897,136 @@ window.CP_TRACK_DEF = <?= json_encode(cp_track_def(), JSON_HEX_TAG | JSON_HEX_AM
         };
         return map[cpAwardGroup(aw)] || ['cp-type-award', 'Award', 'Standard award — a one-off honor, not ranked.'];
     };
-    window.cpSortByType = function() {
-        var pos = {};
-        courtAwards.forEach(function(aw, i) { pos[aw.CourtAwardId] = i; });
-        var sorted = courtAwards.slice().sort(function(a, b) {
-            var d = cpTypeIndex(a) - cpTypeIndex(b);
-            if (d) return d;
-            // Within a kind: titles climb by rank of title, every award's lines sit
-            // together, and a ladder climbs by rank; else the current running order.
-            d = (parseInt(a.TitleClass, 10) || 0) - (parseInt(b.TitleClass, 10) || 0);
-            if (d && a.IsTitle && b.IsTitle) return d;
-            d = String(a.AwardName || '').localeCompare(String(b.AwardName || ''), undefined, { sensitivity: 'base' });
-            if (d) return d;
-            d = (parseInt(a.Rank, 10) || 0) - (parseInt(b.Rank, 10) || 0);
-            return d || (pos[a.CourtAwardId] - pos[b.CourtAwardId]);
-        });
-        cpLayAwardsAroundNotes(sorted.map(function(aw) { return gid('cp-aw-' + aw.CourtAwardId); }));
-        cpSaveOrder();
-        cpRenumberRows();
-    };
+    // ---- Sort this Court (the sorting itself is court-sort.js) ----
+    var CP_SORT_FIELDS = [
+        { key: 'persona',    label: 'Persona Name',     asc: 'A \u2192 Z', desc: 'Z \u2192 A' },
+        { key: 'park',       label: 'Park',             asc: 'A \u2192 Z', desc: 'Z \u2192 A' },
+        { key: 'precedence', label: 'Award Precedence', asc: '0 \u2192 9', desc: '9 \u2192 0',
+          hint: 'Click in the order you want. 0 \u2192 9 follows these numbers, ladders by rank low to high; 9 \u2192 0 reverses it. Other and custom awards count as Ladder, Paragons as Master, associate titles as Noble.' },
+        { key: 'grantor',    label: 'Grantor',          asc: '0 \u2192 9', desc: '9 \u2192 0',
+          hint: 'Click in the order you want. 0 \u2192 9 follows these numbers; 9 \u2192 0 reverses it. Awards with no officer as grantor go last.' }
+    ];
+    var cpSortLevels = [], cpSortGroup = false;   // kept while the page is open
 
-    // ---- By Recipient: people alphabetically, each one's awards by precedence ----
-    window.cpSortByRecipient = function() {
-        var pos = {};
-        courtAwards.forEach(function(aw, i) { pos[aw.CourtAwardId] = i; });
-        var sorted = courtAwards.slice().sort(function(a, b) {
-            var d = String(a.Persona || '').localeCompare(String(b.Persona || ''), undefined, { sensitivity: 'base', numeric: true });
-            if (d) return d;
-            // Two players with the same persona stay apart, never interleaved.
-            d = (parseInt(a.MundaneId, 10) || 0) - (parseInt(b.MundaneId, 10) || 0);
-            if (d) return d;
-            d = cpPrecedenceKey(a) - cpPrecedenceKey(b);
-            return d || (pos[a.CourtAwardId] - pos[b.CourtAwardId]);
+    function cpSortField(key) {
+        return CP_SORT_FIELDS.filter(function(f) { return f.key === key; })[0];
+    }
+    function cpSortButton(cls, html, onClick, pressed) {
+        var b = document.createElement('button');
+        b.type = 'button';
+        b.className = cls + (pressed ? ' active' : '');
+        b.innerHTML = html;
+        if (pressed !== undefined) b.setAttribute('aria-pressed', pressed ? 'true' : 'false');
+        b.onclick = onClick;
+        return b;
+    }
+    // Redraw, then put focus back on the control that was just used.
+    function cpRenderSort(focusKey) {
+        var wrap = gid('cp-sort-levels');
+        wrap.innerHTML = '';
+        var used = cpSortLevels.map(function(l) { return l.field; });
+
+        function select(i, value) {
+            var sel = document.createElement('select');
+            sel.className = 'cp-sort-select';
+            sel.dataset.focus = 'select-' + i;
+            sel.setAttribute('aria-label', i ? 'Then sort by' : 'Sort this court by');
+            sel.add(new Option(i ? 'Choose another\u2026' : 'Choose\u2026', ''));
+            CP_SORT_FIELDS.forEach(function(f) {
+                if (f.key === value || used.indexOf(f.key) === -1) sel.add(new Option(f.label, f.key));
+            });
+            sel.value = value;
+            sel.onchange = function() {
+                if (sel.value) cpSortLevels[i] = { field: sel.value, dir: 'asc', order: [] };
+                else cpSortLevels.splice(i, 1);
+                cpRenderSort('select-' + i);
+            };
+            return sel;
+        }
+
+        var count = Math.min(cpSortLevels.length + 1, CP_SORT_FIELDS.length);
+        for (var i = 0; i < count; i++) {
+            (function(i) {
+                var level = cpSortLevels[i];
+                var box = document.createElement('div');
+                box.className = 'cp-sort-level';
+                box.innerHTML = '<div class="cp-sort-label">' + (i ? 'Then sort by\u2026' : 'Sort this court by\u2026') + '</div>';
+                box.appendChild(select(i, level ? level.field : ''));
+                wrap.appendChild(box);
+                if (!level) return;
+
+                var field = cpSortField(level.field);
+                var dirs = document.createElement('div');
+                dirs.className = 'cp-sort-pills';
+                ['asc', 'desc'].forEach(function(dir) {
+                    var b = cpSortButton('cp-giver-pill', field[dir], function() {
+                        level.dir = dir;
+                        cpRenderSort(dir + '-' + i);
+                    }, level.dir === dir);
+                    b.dataset.focus = dir + '-' + i;
+                    dirs.appendChild(b);
+                });
+                box.appendChild(dirs);
+                if (!cpCourtSort.SETS[level.field]) return;
+
+                var hint = document.createElement('p');
+                hint.className = 'cp-sort-hint';
+                hint.textContent = field.hint;
+                box.appendChild(hint);
+                var set = document.createElement('div');
+                set.className = 'cp-sort-pills';
+                // Clicked keys first, numbered; the rest wait in their default order.
+                cpCourtSort.fullOrder(level.field, level.order).forEach(function(key) {
+                    var at = level.order.indexOf(key);
+                    var b = cpSortButton('cp-giver-pill',
+                        (at === -1 ? '' : '<span class="cp-sort-num">' + (at + 1) + '</span> ') + esc(key),
+                        function() {
+                            if (at === -1) level.order.push(key);
+                            else level.order.splice(at, 1);
+                            cpRenderSort(key + '-' + i);
+                        }, at !== -1);
+                    b.dataset.focus = key + '-' + i;
+                    set.appendChild(b);
+                });
+                box.appendChild(set);
+            })(i);
+        }
+
+        gid('cp-sort-group').checked = cpSortGroup;
+        gid('cp-sort-apply').disabled = !cpSortLevels.length && !cpSortGroup;
+        if (focusKey) {
+            var el = wrap.querySelector('[data-focus="' + focusKey + '"]');
+            if (el) el.focus();
+        }
+    }
+    window.cpOpenSortModal = function() {
+        cpRenderSort();
+        gid('cp-sort-modal').style.display = 'flex';
+        cpSyncScrollLock();
+        setTimeout(function() {
+            var first = gid('cp-sort-levels').querySelector('select');
+            if (first) first.focus();
+        }, 40);
+    };
+    window.cpCloseSortModal = function() {
+        gid('cp-sort-modal').style.display = 'none';
+        cpSyncScrollLock();
+        if (typeof window.cpRestoreFocus === 'function') window.cpRestoreFocus();
+    };
+    window.cpSortSetGroup = function(on) {
+        cpSortGroup = !!on;
+        gid('cp-sort-apply').disabled = !cpSortLevels.length && !cpSortGroup;
+    };
+    window.cpApplySort = function() {
+        var sorted = cpCourtSort.sortLines(courtAwards, cpSortLevels, cpSortGroup, {
+            groupOf:   cpAwardGroup,
+            grantorOf: function(aw) { return cpLineGrantor(aw, cpGiverOptions); }
         });
+        // Notes are not awards: each stays on the line it was on.
         cpLayAwardsAroundNotes(sorted.map(function(aw) { return gid('cp-aw-' + aw.CourtAwardId); }));
         cpSaveOrder();
         cpRenumberRows();
+        cpCloseSortModal();
     };
 
     // ---- Tracking statuses: everything reads window.CP_TRACK_DEF ----
@@ -4654,8 +4701,8 @@ window.CP_TRACK_DEF = <?= json_encode(cp_track_def(), JSON_HEX_TAG | JSON_HEX_AM
     }
 
     // Re-sort the client model (window.courtAwards) into the given DOM id order and
-    // restamp SortOrder. Every reorder path (drag, the up/down arrows, the two sort
-    // buttons) funnels through cpSaveOrder(), so doing this here keeps the model in
+    // restamp SortOrder. Every reorder path (drag, the up/down arrows, Sort this Court)
+    // funnels through cpSaveOrder(), so doing this here keeps the model in
     // step with the screen for all of them at once. Without it the Court Script sheet
     // builders — which read window.courtAwards via cpScriptActiveAwards() — would print
     // the original server order after an unreloaded reorder. The heartbeat reconcile
@@ -8211,7 +8258,7 @@ window.CP_TRACK_DEF = <?= json_encode(cp_track_def(), JSON_HEX_TAG | JSON_HEX_AM
     window.cpRestoreFocus = cpRestoreFocus;
 
     // Close modals on backdrop / Escape
-    ['cp-rec-modal','cp-adhoc-modal','cp-artisan-modal','cp-cn-modal','cp-grantor-modal','cp-grant-modal','cp-publish-modal','cp-complete-modal'].forEach(function(id) {
+    ['cp-rec-modal','cp-adhoc-modal','cp-artisan-modal','cp-cn-modal','cp-sort-modal','cp-grantor-modal','cp-grant-modal','cp-publish-modal','cp-complete-modal'].forEach(function(id) {
         var el = gid(id);
         if (el) el.addEventListener('click', function(e) {
             if (e.target !== this) return;
@@ -8225,7 +8272,7 @@ window.CP_TRACK_DEF = <?= json_encode(cp_track_def(), JSON_HEX_TAG | JSON_HEX_AM
         if (e.key === 'Escape') {
             cpCloseTrackMenu(true);
             cpDismissNote();
-            ['cp-rec-modal','cp-adhoc-modal','cp-artisan-modal','cp-cn-modal','cp-grantor-modal','cp-grant-modal','cp-publish-modal','cp-complete-modal'].forEach(function(id) {
+            ['cp-rec-modal','cp-adhoc-modal','cp-artisan-modal','cp-cn-modal','cp-sort-modal','cp-grantor-modal','cp-grant-modal','cp-publish-modal','cp-complete-modal'].forEach(function(id) {
                 var el = gid(id); if (el) el.style.display = 'none';
             });
             cpHideAcDropdowns();
