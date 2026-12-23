@@ -1124,18 +1124,19 @@ class Legend
         ) as $r) {
             $add('court_recorder', 'Recorder of ' . self::onDate((string) $r['name'], (string) $r['court_date']), $r['court_id']);
         }
+        // No court label names the recipient: they may be the officer doing this, or
+        // read the log later, and the award may be a surprise.
         // Open lines only: a 'given' line records who actually conferred the award, and so
         // does a 'staged' line unless its court is still to come.
         foreach (self::rows(
-            "SELECT ca.court_award_id, c.name, c.court_date, m.persona
+            "SELECT ca.court_award_id, c.name, c.court_date
              FROM {$p}court_award ca
              JOIN {$p}court c ON c.court_id = ca.court_id
-             LEFT JOIN {$p}mundane m ON m.mundane_id = ca.mundane_id
              WHERE ca.given_by_mundane_id = {$mundaneId} AND c.status <> 'complete'
                AND (ca.status IN ('planned', 'announced') OR (ca.status = 'staged' AND c.court_date > CURDATE()))
              ORDER BY ca.court_award_id"
         ) as $r) {
-            $add('court_given_by', 'Giving an award to ' . $r['persona'] . ' at ' . self::onDate((string) $r['name'], (string) $r['court_date']), $r['court_award_id']);
+            $add('court_given_by', 'Giving an award at ' . self::onDate((string) $r['name'], (string) $r['court_date']), $r['court_award_id']);
         }
         // Planned grantors, only where the court is still to come: at one already held
         // a Legend may be who gave the awards (Court::stageAward).
@@ -1149,14 +1150,13 @@ class Legend
             $add('court_grantor', 'Grantor of ' . self::onDate((string) $r['name'], (string) $r['court_date']), $r['court_id']);
         }
         foreach (self::rows(
-            "SELECT ca.court_award_id, c.name, c.court_date, m.persona
+            "SELECT ca.court_award_id, c.name, c.court_date
              FROM {$p}court_award ca
              JOIN {$p}court c ON c.court_id = ca.court_id
-             LEFT JOIN {$p}mundane m ON m.mundane_id = ca.mundane_id
              WHERE ca.grantor_mundane_id = {$mundaneId} AND ca.status <> 'given' AND {$toCome}
              ORDER BY ca.court_award_id"
         ) as $r) {
-            $add('court_line_grantor', 'Grantor of the award to ' . $r['persona'] . ' at ' . self::onDate((string) $r['name'], (string) $r['court_date']), $r['court_award_id']);
+            $add('court_line_grantor', 'Grantor of an award at ' . self::onDate((string) $r['name'], (string) $r['court_date']), $r['court_award_id']);
         }
         foreach (self::rows(
             "SELECT q.qual_manager_id, k.name
