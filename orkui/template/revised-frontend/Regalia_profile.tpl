@@ -325,7 +325,7 @@ foreach (array_keys($Silhouettes) as $rgOther) {
 		<div class="rg-clear-all"<?= $rgValues ? '' : ' hidden' ?> id="rg-clear-all"><span class="rg-row-actions"><button type="button" class="rg-btn rg-btn-ghost" id="rg-clear-btn">Remove all my sizes</button></span><div class="rg-inline-msg" id="rg-clear-msg" role="status"></div></div>
 	</section>
 
-	<label class="rg-remind"><input type="checkbox" id="rg-no-reminders"<?= $Regalia['NoReminders'] ? ' checked' : '' ?>> Do not remind me about sizes</label>
+	<label class="rg-remind"><input type="checkbox" id="rg-no-reminders"<?= $Regalia['NoReminders'] ? ' checked' : '' ?>> Do not send me reminders about sizes</label>
 
 	<div class="rg-toast" id="rg-toast" role="status" aria-live="polite" hidden></div>
 </div>

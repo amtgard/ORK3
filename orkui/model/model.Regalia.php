@@ -14,7 +14,7 @@
  * read path), and the merge, Legend and court hooks, which check no
  * permission and are called from inside the domain.
  *
- * access() and everything that ends stale jobs first (view, can_open, assign,
+ * access() and everything that ends stale jobs first (view, assign,
  * renew, remove, list_for_player, work_for, jobs_for) may write, so never call these inside a read snapshot.
  */
 class Model_Regalia extends Model
@@ -110,11 +110,6 @@ class Model_Regalia extends Model
         return Regalia::starterCard($uid);
     }
 
-    public function hide_card(int $uid): array
-    {
-        return Regalia::hideCard($uid);
-    }
-
     public function access(int $viewer, int $playerId): array
     {
         return Regalia::access($viewer, $playerId);
@@ -123,11 +118,6 @@ class Model_Regalia extends Model
     public function view(int $viewer, int $playerId): array
     {
         return Regalia::view($viewer, $playerId);
-    }
-
-    public function can_open(int $uid, int $playerId): bool
-    {
-        return Regalia::canOpen($uid, $playerId);
     }
 
     public function is_officer_for(int $uid, int $playerId): bool

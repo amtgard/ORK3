@@ -42,7 +42,6 @@ class Regalia
     private const STALE = 'INTERVAL 12 MONTH';
 
     /** How long "Not now" hides the starter card. */
-    private const CARD_HIDDEN = 'INTERVAL 90 DAY';
 
     /**
      * The statuses that finish a court item, as an SQL list: Complete and Not
@@ -233,24 +232,17 @@ class Regalia
     }
 
     /**
-     * The My Amtgard card: 'none' (no starter size), 'started' (1 or 2 of 3, with
-     * the Missing ones) or
-     * 'old' (all three, but a size not checked for 12 months; Last is the oldest
-     * such date). Null means no card: a Legend, opted out, hidden, or complete
-     * and fresh.
+     * Where the player stands, for My Amtgard's Regalia Preferences: 'none' (no
+     * starter size), 'started' (1 or 2 of 3, with the Missing ones), 'old' (all
+     * three, but a size not checked for 12 months; Last is the oldest such date)
+     * or 'done'. Null for a Legend or no player.
      *
-     * @return array{State: 'none'|'started'|'old', Done: int, Missing?: list<string>, Last?: string}|null
+     * @return array{State: 'none'|'started'|'old'|'done', Done: int, Missing?: list<string>, Last?: string}|null
      */
     public static function starterCard(int $uid): ?array
     {
         $me = $uid > 0 ? self::mundaneRow($uid) : null;
         if ($me === null || (int) $me['is_legend'] !== 0) {
-            return null;
-        }
-        $settings = self::rows(
-            'SELECT no_reminders, card_hidden_until >= CURDATE() AS hidden FROM ' . DB_PREFIX . "regalia_profile WHERE mundane_id = {$uid}"
-        )[0] ?? [];
-        if ((int) ($settings['no_reminders'] ?? 0) !== 0 || (int) ($settings['hidden'] ?? 0) !== 0) {
             return null;
         }
         $rows = self::rows(
@@ -267,22 +259,9 @@ class Regalia
         }
         $old = array_column(array_filter($rows, static fn (array $row): bool => (int) $row['stale'] === 1), 'checked');
 
-        return $old ? ['State' => 'old', 'Done' => $done, 'Last' => substr((string) min($old), 0, 10)] : null;
-    }
-
-    /** "Not now": hide the starter card for 90 days. */
-    public static function hideCard(int $uid): array
-    {
-        if ($uid <= 0 || self::mundaneRow($uid) === null) {
-            return self::refuse(3, 'Sign in to change this.');
-        }
-        self::write(
-            'INSERT INTO ' . DB_PREFIX . "regalia_profile (mundane_id, card_hidden_until)
-             VALUES ({$uid}, CURDATE() + " . self::CARD_HIDDEN . ')
-             ON DUPLICATE KEY UPDATE card_hidden_until = CURDATE() + ' . self::CARD_HIDDEN
-        );
-
-        return ['Status' => 0];
+        return $old
+            ? ['State' => 'old', 'Done' => $done, 'Last' => substr((string) min($old), 0, 10)]
+            : ['State' => 'done', 'Done' => $done];
     }
 
     /**
@@ -476,18 +455,6 @@ class Regalia
         }
 
         return $view;
-    }
-
-    /**
-     * Should $uid be offered the way into $playerId's regalia page: they may
-     * see something there, or may assign a maker. Like access(), which it asks,
-     * it can write.
-     */
-    public static function canOpen(int $uid, int $playerId): bool
-    {
-        $access = self::access($uid, $playerId);
-
-        return $access['Level'] !== 'none' || $access['CanAssign'];
     }
 
     /** Did somebody else ever give $viewer a job for this player, ended or not? */

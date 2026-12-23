@@ -357,11 +357,7 @@ class Controller_Player extends Controller
 
         $uid = isset($this->session->user_id) ? (int)$this->session->user_id : 0;
 
-        // The hero's "Regalia" entry, for whoever may open that page. can_open
-        // asks the access gate, which may write, so it must never run inside a
-        // read snapshot.
         $this->load_model('Regalia');
-        $this->data['ShowRegalia'] = $this->regaliaEntry($uid, (int)$id);
         // My Amtgard's sizes card and job line: the player's own profile only.
         if ($uid > 0 && $uid === (int)$id) {
             $this->data = $this->regaliaDashboard($uid) + $this->data;
@@ -795,24 +791,6 @@ class Controller_Player extends Controller
         $this->data['AwardTypeCount'] = (int)($reconcilePage['Summary']['AwardTypeCount'] ?? 0);
         $this->data['TotalCount'] = (int)($reconcilePage['Summary']['TotalCount'] ?? 0);
         $this->data['HasHistoricalLadder'] = !empty($reconcilePage['HasHistoricalLadder']);
-    }
-
-    /**
-     * Show the hero's Regalia entry? A failed regalia read (tables not yet
-     * deployed, a dropped connection) hides the entry rather than breaking the
-     * profile page.
-     */
-    private function regaliaEntry(int $uid, int $playerId): bool
-    {
-        if ($uid <= 0) {
-            return false;
-        }
-        try {
-            return (bool) $this->Regalia->can_open($uid, $playerId);
-        } catch (Throwable $e) {
-            error_log('Player profile: regalia entry check failed (' . get_class($e) . ')');
-            return false;
-        }
     }
 
     /**

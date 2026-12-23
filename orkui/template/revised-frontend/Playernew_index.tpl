@@ -339,6 +339,10 @@ if (!in_array($_pnNameFont, $_pnFontAllowed)) $_pnNameFont = '';
 .pna-feed{flex:1;display:flex;flex-direction:column;gap:12px;min-width:0}
 .pna-card{background:var(--ork-bg-inset);border:1px solid var(--ork-border);border-radius:8px;padding:14px 16px}
 .pna-card-title{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--ork-text-muted);margin-bottom:10px;display:flex;align-items:center;gap:6px}
+.pna-pref+.pna-pref{margin-top:14px;padding-top:12px;border-top:1px solid var(--ork-border)}
+.pna-pref-title{font-size:13px;font-weight:700;color:var(--ork-text);margin-bottom:6px;display:flex;align-items:center;gap:6px}
+.pna-pref-text{font-size:12px;line-height:1.45;color:var(--ork-text-muted);margin:0 0 10px;min-height:16px}
+@media (max-width:699.98px){.pna-pref .pn-btn{min-height:44px}}
 .pna-card-title a.pna-card-more{margin-left:auto;font-weight:600;font-size:11px;color:#4299e1;text-decoration:none;text-transform:none;letter-spacing:0}
 .pna-card-title a.pna-card-more:hover{text-decoration:underline}
 .pna-tenure{text-align:center;padding:6px 0 2px}
@@ -1355,9 +1359,6 @@ html[data-theme="dark"] .pna-notif-clearall { color: #718096; }
 			<?php if ($LoggedIn): ?>
 				<button class="pn-btn pn-btn-white" id="pn-recommend-btn"><i class="fas fa-award"></i> <?= $isLegend ? 'Recommend Posthumous Award' : 'Recommend Award' ?></button>
 			<?php endif; ?>
-			<?php if (!empty($ShowRegalia)): ?>
-				<a class="pn-btn pn-btn-white" id="pn-regalia-btn" href="<?= UIR ?>Regalia/profile/<?= (int)$Player['MundaneId'] ?>"><i class="fas fa-ruler"></i> <?= $isOwnProfile ? 'My Regalia Sizes' : 'Regalia Sizes' ?></a>
-			<?php endif; ?>
 		</div>
 	</div>
 </div>
@@ -1810,8 +1811,6 @@ html[data-theme="dark"] .pna-notif-clearall { color: #718096; }
 				</div>
 				<?php endif; ?>
 
-				<?php include __DIR__ . '/_regalia_card.tpl'; ?>
-
 				<div class="pna-layout">
 
 					<!-- Sidebar -->
@@ -1898,6 +1897,19 @@ html[data-theme="dark"] .pna-notif-clearall { color: #718096; }
 						}
 						</script>
 						<?php endif; ?>
+
+						<!-- Amtgard Preferences -->
+						<div class="pna-card" id="pna-prefs-card">
+							<div class="pna-card-title"><i class="fas fa-sliders-h"></i> Amtgard Preferences</div>
+							<div class="pna-pref" id="pna-dp-card">
+								<div class="pna-pref-title"><i class="fas fa-utensils" aria-hidden="true"></i> Feast Preferences</div>
+								<div id="pna-dp-summary" class="pna-pref-text"></div>
+								<button type="button" class="pn-btn pn-btn-secondary pn-btn-sm" onclick="dpOpen()">
+									<i class="fas fa-pencil-alt"></i> Edit Preferences
+								</button>
+							</div>
+							<?php include __DIR__ . '/_regalia_card.tpl'; ?>
+						</div><!-- /#pna-prefs-card -->
 
 					</div><!-- /.pna-sidebar -->
 
@@ -2065,15 +2077,6 @@ html[data-theme="dark"] .pna-notif-clearall { color: #718096; }
 							<?php endforeach; ?>
 						</div>
 						<?php endif; ?>
-
-							<!-- Feast Preferences (compact trigger) -->
-							<div class="pna-card" id="pna-dp-card">
-								<div class="pna-card-title"><i class="fas fa-utensils"></i> Feast Preferences</div>
-								<div id="pna-dp-summary" style="font-size:12px;color:#718096;margin:0 0 10px;min-height:16px"></div>
-								<button type="button" class="pn-btn pn-btn-secondary pn-btn-sm" onclick="dpOpen()">
-									<i class="fas fa-pencil-alt"></i> Edit Preferences
-								</button>
-							</div><!-- /.pna-dp-card -->
 
 						</div><!-- /.pna-feed -->
 				</div><!-- /.pna-layout -->

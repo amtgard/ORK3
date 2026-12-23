@@ -26,7 +26,7 @@ $WHATS_NEW_ITEMS = [
         ['icon' => 'fas fa-eye-slash', 'title' => 'Public and Internal Court Text', 'body' => 'The Court Planner now marks which text is public and which is internal: Public Comment boxes are tinted green and Internal Notes yellow. Officers who manage a court can read its internal note from the info button on the award, and the recipient never sees it.'],
         ['icon' => 'fas fa-chart-column', 'title' => 'Clearer Survey Results', 'body' => 'Survey results have charts that are easier to read, including in dark mode, a more compact responses table and actions grouped together.'],
         ['icon' => 'fas fa-print', 'title' => 'Scrolls on Plain Paper', 'body' => 'Tick Plain paper (no parchment) when printing a scroll to use your own specialty paper or save ink. Designs with art painted into the background print as before.'],
-        ['icon' => 'fas fa-ruler', 'title' => 'Regalia That Fits', 'body' => 'Add three sizes and your regalia makers have enough for a circlet, a hood and a sash. Choose colors you like and materials to avoid. Find My Regalia Sizes on your profile.'],
+        ['icon' => 'fas fa-ruler', 'title' => 'Regalia That Fits', 'body' => 'Add three sizes and your regalia makers have enough for a circlet, a hood and a sash. Choose colors you like and materials to avoid. Find it under Amtgard Preferences on My Amtgard.'],
 
         // ----- Items flagged notes_only appear on the Release Notes page but NOT in the
         // What's New modal. Order here is the order both surfaces render in. -----

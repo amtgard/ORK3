@@ -178,7 +178,7 @@ final class RegaliaAccessTest extends TestCase
         $stranger = $this->player('stranger');
 
         $before = $this->sessionUpdates();
-        $this->assertFalse(Regalia::canOpen($stranger, $me));
+        $this->assertSame('none', Regalia::access($stranger, $me)['Level']);
         $this->assertSame('none', Regalia::access($stranger, $me)['Level']);
         $this->assertSame($before, $this->sessionUpdates(), 'no UPDATE for a stranger');
     }

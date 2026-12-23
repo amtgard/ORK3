@@ -148,7 +148,6 @@ final class RegaliaProfileTest extends TestCase
         $this->assertSame(3, Regalia::save(0, 0, $input)['Status']);
         $this->assertSame(3, Regalia::recheck(0)['Status']);
         $this->assertSame(3, Regalia::clearAll(0)['Status']);
-        $this->assertSame(3, Regalia::hideCard(0)['Status']);
         $this->assertSame(0, $this->valueRows($me));
         $this->assertSame(0, $this->profileRows($me));
     }
@@ -376,23 +375,20 @@ final class RegaliaProfileTest extends TestCase
         $this->assertSame([$maker], array_column(Regalia::makers($me), 'MundaneId'));
     }
 
-    public function testStarterCardStatesAndHiding(): void
+    public function testStarterCardStates(): void
     {
         $me = $this->player();
         $this->assertSame(['State' => 'none', 'Done' => 0], Regalia::starterCard($me));
         $this->ok($me, ['head' => '22', 'hood_drape' => '30']);
         $this->assertSame(['State' => 'started', 'Done' => 2, 'Missing' => ['sash_loop']], Regalia::starterCard($me));
         $this->ok($me, ['sash_loop' => '60']);
-        $this->assertNull(Regalia::starterCard($me), 'complete and fresh');
+        $this->assertSame(['State' => 'done', 'Done' => 3], Regalia::starterCard($me));
         $this->backdateChecks($me, "'" . self::BACKDATED . "'");
         $this->assertSame(['State' => 'old', 'Done' => 3, 'Last' => '2020-01-02'], Regalia::starterCard($me));
 
-        $this->assertSame(0, Regalia::hideCard($me)['Status']);
-        $this->assertNull(Regalia::starterCard($me));
-        $this->fixture->pdo()->exec('UPDATE ' . DB_PREFIX . "regalia_profile SET card_hidden_until = CURDATE() - INTERVAL 1 DAY WHERE mundane_id = {$me}");
-        $this->assertNotNull(Regalia::starterCard($me));
+        // Opting out of reminders does not hide the player's own section.
         $this->ok($me, [], ['NoReminders' => '1']);
-        $this->assertNull(Regalia::starterCard($me), 'opted out');
+        $this->assertSame('old', Regalia::starterCard($me)['State']);
 
         $legend = $this->player('legend');
         $this->fixture->setLegend($legend, 2020);

@@ -795,23 +795,11 @@ Route `Regalia/desk/{kingdom|park}/{id}`. Segments after the third arrive as one
 
 ## 11. Finding it
 
-| Place | What | When |
-|---|---|---|
-| Own profile hero | "My Regalia Sizes" | Always |
-| Another player's hero | "Regalia Sizes" | As now, when allowed |
-| Account menu | "My Regalia Sizes" | Signed in. A plain link, no query. |
-| My Amtgard | The card below | Until complete, dismissed or opted out |
-| My Amtgard | "Regalia work: 3 open jobs" | The player has open jobs |
-| Sizes page header | "Regalia work", "Regalia Desk" | The player has jobs, was picked, or coordinates |
-| Kingdom and park Admin Tasks | "Regalia Desk" | Those who can open it |
+**Owner change, 2026-12-22.** A player's way in is My Amtgard. There is no profile hero button and no account menu link.
 
-| Card state | Copy |
-|---|---|
-| None | **Could someone make you a circlet?** Three sizes cover a circlet, a hood and a sash. [Add my sizes] [Not now] |
-| Started | **2 of 3 starter sizes done.** 1 more unlocks a sash. [Finish] [Not now] |
-| Old | **Are your regalia sizes still right?** Last checked Dec 2025. [Check them] [Not now] |
+The Feast Preferences card becomes **Amtgard Preferences**, in the narrow column, with two sections: Feast Preferences and Regalia Preferences. The regalia section is always there for a player who is not a Legend, and shows where they stand: no sizes ("Add my sizes"), started ("Finish"), over a year old ("Check them") or done ("Edit sizes and style"), plus "Regalia work: N open jobs" when they have jobs. There is no "Not now". The reminder opt-out stops group reminders only.
 
-"Not now" hides the card for 90 days. A Legend never sees it.
+Officers reach a player's sizes from the Regalia Desk and the Court Planner. The Sizes page header and the Admin Tasks links are unchanged.
 
 **What's New** (3.5.9 block; leave the version date alone): "**Regalia That Fits** Add three sizes and your regalia makers have enough for a circlet, a hood and a sash. Choose colors you like and materials to avoid. Find My Regalia Sizes on your profile."
 **Release notes only:** "**Regalia, Piece by Piece** Each award in the Court Planner can now list several pieces, each with its own maker and status. Send a job to its maker when you are ready, and they get the sizes, the award and the court date on one printable sheet."

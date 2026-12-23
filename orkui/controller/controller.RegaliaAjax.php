@@ -52,13 +52,6 @@ class Controller_RegaliaAjax extends Controller
         );
     }
 
-    /** "Not now" on the starter card. */
-    public function hidecard($p = null)
-    {
-        $uid = $this->requirePost();
-        $this->reply(fn (): array => $this->Regalia->hide_card($uid));
-    }
-
     /** Let MakerId read my whole profile. {playerId}, when sent, must be me. */
     public function addmaker($p = null)
     {

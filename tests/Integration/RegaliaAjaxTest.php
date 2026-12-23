@@ -34,7 +34,7 @@ class RegaliaAjaxHarness extends Controller_RegaliaAjax
  */
 final class RegaliaAjaxTest extends TestCase
 {
-    private const WRITES = ['save', 'recheck', 'clearall', 'hidecard', 'addmaker', 'removemaker', 'assign', 'renew', 'remove', 'done',
+    private const WRITES = ['save', 'recheck', 'clearall', 'addmaker', 'removemaker', 'assign', 'renew', 'remove', 'done',
         'started', 'decline', 'ask', 'send', 'stopsharing', 'addcoordinator', 'removecoordinator'];
 
     private RegaliaFixture $fixture;
@@ -141,7 +141,7 @@ final class RegaliaAjaxTest extends TestCase
         $this->assertSame(0, $this->call($me, 'save', (string) $me, ['Fields' => ['head' => '230'], 'Confirm' => ['head']])['status']);
     }
 
-    public function test_recheck_clearall_and_hidecard(): void
+    public function test_recheck_and_clearall(): void
     {
         $me = $this->player();
         $this->call($me, 'save', (string) $me, ['Fields' => ['head' => '22']]);
@@ -151,8 +151,6 @@ final class RegaliaAjaxTest extends TestCase
         $this->assertSame(['status', 'values', 'readiness', 'next'], array_keys($cleared));
         $this->assertSame([], (array) $cleared['values']);
         $this->assertSame(0, $this->fixture->count('regalia_value', "mundane_id = {$me}"));
-        $this->assertSame(['status' => 0], $this->call($me, 'hidecard'));
-        $this->assertNull(Regalia::starterCard($me));
     }
 
     /** The page posts its own player's id, so a tab left open under another login changes nothing. */
@@ -274,46 +272,23 @@ final class RegaliaAjaxTest extends TestCase
         $this->assertSame(0, $this->fixture->count('regalia_coordinator', $where));
     }
 
-    public function test_can_open(): void
-    {
-        $me = $this->player();
-        $officer = $this->fixture->addParkOfficer($this->park);
-        $stranger = $this->player('stranger');
-        $model = new Model_Regalia();
-
-        $this->assertTrue($model->can_open($me, $me));
-        $this->assertTrue($model->can_open($officer, $me));
-        $this->assertFalse($model->can_open($stranger, $me));
-        $this->assertFalse($model->can_open(0, $me));
-    }
-
     /**
-     * The player profile asks whether to show its Regalia entry on every view;
-     * a failing regalia read (tables not deployed, a dropped connection) must
-     * hide the entry, never break the profile.
+     * A failing regalia read (tables not deployed, a dropped connection) leaves
+     * the section off My Amtgard; it must never break the profile.
      */
-    public function test_player_profile_entry_survives_a_failing_regalia_read(): void
+    public function test_player_profile_survives_a_failing_regalia_read(): void
     {
         $controller = (new ReflectionClass(Controller_Player::class))->newInstanceWithoutConstructor();
-        $method = new ReflectionMethod(Controller_Player::class, 'regaliaEntry');
+        $method = new ReflectionMethod(Controller_Player::class, 'regaliaDashboard');
         $this->assertFalse($method->isPublic(), 'not a route');
 
         $controller->Regalia = new class () {
-            public function can_open(int $uid, int $playerId): bool
+            public function starter_card(int $uid): ?array
             {
-                throw new RuntimeException('read failed: SELECT 1 FROM ork_regalia_assignment');
+                throw new RuntimeException('read failed: SELECT 1 FROM ork_regalia_value');
             }
         };
-        $this->assertFalse($method->invoke($controller, 5, 6));
-
-        $controller->Regalia = new class () {
-            public function can_open(int $uid, int $playerId): bool
-            {
-                return $uid === $playerId;
-            }
-        };
-        $this->assertTrue($method->invoke($controller, 6, 6));
-        $this->assertFalse($method->invoke($controller, 0, 6), 'logged out');
+        $this->assertSame(['RegaliaCard' => null, 'RegaliaJobCount' => 0, 'RegaliaUid' => 5], $method->invoke($controller, 5));
     }
 
     /**

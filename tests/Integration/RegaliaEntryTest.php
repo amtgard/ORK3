@@ -107,10 +107,11 @@ final class RegaliaEntryTest extends TestCase
     /** @return iterable<string, array{array<string, mixed>, list<string>}> */
     public static function cards(): iterable
     {
-        yield 'none' => [['State' => 'none', 'Done' => 0], ['Could someone make you a circlet?', 'Three sizes cover a circlet, a hood and a sash.', 'Add my sizes']];
+        yield 'none' => [['State' => 'none', 'Done' => 0], ['Three sizes cover a circlet, a hood and a sash.', 'Add my sizes']];
         yield 'one of three' => [['State' => 'started', 'Done' => 1, 'Missing' => ['hood_drape', 'sash_loop']], ['1 of 3 starter sizes done.', '2 more unlock a hood and a sash.', 'Finish']];
         yield 'two of three' => [['State' => 'started', 'Done' => 2, 'Missing' => ['sash_loop']], ['2 of 3 starter sizes done.', '1 more unlocks a sash.', 'Finish']];
-        yield 'old' => [['State' => 'old', 'Done' => 3, 'Last' => '2025-12-04'], ['Are your regalia sizes still right?', 'Last checked Dec 2025.', 'Check them']];
+        yield 'old' => [['State' => 'old', 'Done' => 3, 'Last' => '2025-12-04'], ['Are your sizes still right?', 'Last checked Dec 2025.', 'Check them']];
+        yield 'complete' => [['State' => 'done', 'Done' => 3], ['Your starter sizes are in.', 'Edit sizes and style']];
     }
 
     /**
@@ -125,7 +126,8 @@ final class RegaliaEntryTest extends TestCase
         foreach ($copy as $line) {
             $this->assertStringContainsString($line, $html);
         }
-        $this->assertStringContainsString('Not now', $html);
+        $this->assertStringContainsString('Regalia Preferences', $html);
+        $this->assertStringNotContainsString('Not now', $html);
         $this->assertStringContainsString('Regalia/profile/7', $html);
         $this->assertStringNotContainsString('Regalia work', $html);
     }

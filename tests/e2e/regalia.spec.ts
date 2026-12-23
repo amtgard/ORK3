@@ -206,12 +206,10 @@ const workRows = (page: Page) => page.locator('#rg-work-table tr[data-assignment
 test('1. a new player is introduced and takes the three starter sizes', async ({ browser }) => {
   const { page, close } = await login(browser, U.owner);
 
-  // The ways in.
-  await expect(page.locator('#pn-regalia-btn')).toHaveText(/My Regalia Sizes/);
-  await expect(page.locator(`.nav-dropdown-menu a[href*="Regalia/profile/${ID.owner}"]`)).toHaveCount(1);
-  const card = page.locator('#pna-regalia-card');
-  await expect(card).toContainText('Could someone make you a circlet?');
-  await card.locator('.pna-regalia-go').click();
+  // The way in: Amtgard Preferences on My Amtgard.
+  const card = page.locator('#pna-prefs-card #pna-regalia-pref');
+  await expect(card).toContainText('Three sizes cover a circlet');
+  await card.locator('#pna-regalia-go').click();
   await dismissWhatsNew(page);
 
   // The introduction, on a phone.

@@ -632,7 +632,6 @@ document.addEventListener('keydown', function (e) {
 				</button>
 				<div class='nav-dropdown-menu'>
 					<a href='<?=UIR?>Player/profile/<?=$__navUid?>'><i class='fas fa-user'></i> View Profile</a>
-					<a href='<?=UIR?>Regalia/profile/<?=$__navUid?>'><i class='fas fa-ruler'></i> My Regalia Sizes</a>
 <?php if ($NavIsOrkAdmin): ?>
 					<div class='nav-dropdown-divider'></div>
 					<a href='<?=UIR?>Admin'><i class='fas fa-shield-alt'></i> ORK Admin</a>
