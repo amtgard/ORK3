@@ -61,6 +61,6 @@ class Model_AccountRecovery extends Model
      */
     public function session_uid(string $token): int
     {
-        return (int) Ork3::$Lib->authorization->IsAuthorized($token);
+        return (int) (new Authorization())->IsAuthorized($token);
     }
 }

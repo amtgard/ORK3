@@ -284,7 +284,7 @@ class Model_Player extends Model
         if ($uid <= 0) {
             return $out;
         }
-        $vis = Ork3::$Lib->recommendationvisibility;
+        $vis = $this->_recommendation_visibility();
         foreach ($recs as $rec) {
             if (empty($rec['PassedToLocal'])) {
                 continue;
