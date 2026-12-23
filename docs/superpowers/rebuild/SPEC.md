@@ -660,13 +660,13 @@ Title "My Regalia Sizes". Layout, behavior and accessibility follow `02-experien
 
 ### 8.1 First visit
 
-Shown while the player has no measurements:
+**Owner change, 2026-12-22.** The introduction is a modal, not an inline panel. It opens when the owner of the page has no measurements saved, and again on later visits until one is saved. It explains what the tool is and what it asks for, then shows this notice, word for word:
 
-> **Three sizes are enough for a circlet, a hood and a sash.**
-> You need a soft tape measure, or string and a ruler. A helper makes number 3 easier.
-> *[owner's notice, in full, unchanged]*
-> Measure in: inches / centimetres
-> **[Start measuring]** Show me the full list · Who can see my sizes?
+> By entering measurements into this tool, you grant officers in your park and kingdom permission to see this information. If your measurements are needed for creation of any regalia, you also grant those officers permission to share this information with relevant crafters.
+
+Modal content, in order: title "My Regalia Sizes"; "Record your sizes once, and whoever makes your regalia can get the fit right. You will need a soft tape measure, or string and a ruler."; "Three sizes are enough for a circlet, a hood and a sash."; the notice; the inches / centimetres choice; **[Start measuring]**, "Show me the full list", and "Not now". "Not now", the close button and Escape close it and save nothing. It is an in-page dialog (never a native one), traps focus, fits a 390 px phone and works in dark mode.
+
+A link with `#m=11` or `#piece=hood` skips the modal and opens that editor, with the notice in full above it until the first save. After the first save the notice folds to "Fit and privacy note", which opens in place and repeats the notice.
 
 "Start measuring" opens the editor on number 1, then 3, then 11, then stops:
 

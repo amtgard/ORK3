@@ -275,6 +275,8 @@
 
 ## Task 6: Desk, entry points and end-to-end tests
 
+**Owner change (2026-12-22), do this first:** replace the first-visit panel built in Task 2 with the introductory modal in SPEC 8.1, including the notice word for word. Test: the modal renders for an owner with no saved measurements, not for one with any, and not for other viewers; the notice text matches exactly.
+
 **Model:** sonnet
 
 **Goal.** Sections 10 and 11, then the browser test suite for everything.
