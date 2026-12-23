@@ -216,6 +216,8 @@ class Controller_Kingdom extends Controller
         $this->load_model('Award');
         $this->data['PseudoLadderSiblings'] = $this->Award->pseudo_ladder_siblings();
         $this->template = '../revised-frontend/Kingdomnew_index.tpl';
+        $this->load_model('Ballot');
+        $this->data['BallotTodo'] = $this->Ballot->ballot()->forPlayer((int) ($this->session->user_id ?? 0));
         $kingdom_id = preg_replace('/[^0-9]/', '', $kingdom_id);
         if (!valid_id($kingdom_id)) {
             header('Location: ' . UIR);

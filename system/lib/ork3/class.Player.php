@@ -2722,6 +2722,13 @@ class Player extends Ork3
                 }
             }
 
+            // Votes, candidacies and corpora proposals follow the survivor, one vote each.
+            try {
+                Ork3::$Lib->ballot->mergePlayers($_lf, $_lt);
+            } catch (RuntimeException $_e) {
+                return ProcessingError('The merge was stopped before the player was removed: ballot records could not be moved.');
+            }
+
             $sql = "DELETE FROM
 						" . DB_PREFIX . "attendance
 					WHERE
