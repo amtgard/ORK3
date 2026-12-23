@@ -432,7 +432,9 @@ class Regalia
     {
         $access = self::access($viewer, $playerId);
         if ($access['Level'] === 'none') {
-            return self::refuse(3, 'You do not have access to this regalia profile.');
+            return self::refuse(3, self::hadJob($viewer, $playerId)
+                ? 'This job is no longer shared with you. Ask the officer who sent it if you still need it.'
+                : 'You do not have access to this regalia profile.');
         }
         $player = self::mundaneRow($playerId);
         if ($player === null) {
@@ -447,7 +449,14 @@ class Regalia
         $view = [
             'Status' => 0,
             'Access' => $access,
-            'Player' => ['MundaneId' => $playerId, 'Persona' => (string) $player['persona'], 'KingdomId' => (int) $player['kingdom_id']],
+            'Player' => [
+                'MundaneId' => $playerId,
+                'Persona' => (string) $player['persona'],
+                'KingdomId' => (int) $player['kingdom_id'],
+                'Heraldry' => (int) $player['has_heraldry'] === 1
+                    ? HTTP_PLAYER_HERALDRY . Common::resolve_image_ext(DIR_PLAYER_HERALDRY, sprintf('%06d', $playerId))
+                    : '',
+            ],
             'Silhouette' => $profile['Silhouette'],
             'Unit' => $profile['Unit'],
             'VisibleKeys' => $visible,
@@ -476,6 +485,15 @@ class Regalia
         $access = self::access($uid, $playerId);
 
         return $access['Level'] !== 'none' || $access['CanAssign'];
+    }
+
+    /** Did somebody else ever give $viewer a job for this player, ended or not? */
+    private static function hadJob(int $viewer, int $playerId): bool
+    {
+        return $viewer > 0 && $viewer !== $playerId && (bool) self::rows(
+            'SELECT 1 FROM ' . DB_PREFIX . "regalia_assignment
+             WHERE mundane_id = {$playerId} AND maker_id = {$viewer} AND created_by <> maker_id LIMIT 1"
+        );
     }
 
     /**
@@ -1263,7 +1281,7 @@ class Regalia
              LEFT JOIN ' . DB_PREFIX . 'kingdomaward ka ON ka.kingdomaward_id = ca.kingdomaward_id
              LEFT JOIN ' . DB_PREFIX . "award aw ON aw.award_id = ka.award_id
              WHERE ({$scope}) AND {$state} AND m.is_legend = 0
-             ORDER BY (c.court_date IS NULL OR c.court_date = '0000-00-00'), c.court_date, a.created_at, a.assignment_id"
+             ORDER BY (c.court_date IS NULL OR c.court_date = '0000-00-00'), NULLIF(c.court_date, '0000-00-00'), a.created_at, a.assignment_id"
         ));
 
         return array_values(array_filter(
@@ -1610,7 +1628,7 @@ class Regalia
     protected static function mundaneRow(int $mundaneId): ?array
     {
         return self::rows(
-            'SELECT mundane_id, persona, park_id, kingdom_id, is_legend, penalty_box, suspended FROM ' . DB_PREFIX . 'mundane WHERE mundane_id = ' . $mundaneId
+            'SELECT mundane_id, persona, park_id, kingdom_id, is_legend, penalty_box, suspended, has_heraldry FROM ' . DB_PREFIX . 'mundane WHERE mundane_id = ' . $mundaneId
         )[0] ?? null;
     }
 

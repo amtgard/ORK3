@@ -331,11 +331,11 @@ class AwardProvenance extends Ork3
         $this->db->Clear();
         $rs = $this->db->DataSet(
             'SELECT ca.court_award_id, ca.court_id, ca.scroll_maker_id, ca.scroll_status,
-                    ca.regalia_maker_id, ca.public_comment, ca.notes, ca.recommendations_id, ca.given_by_mundane_id,
+                    ca.public_comment, ca.notes, ca.recommendations_id, ca.given_by_mundane_id,
                     rec.reason AS rec_reason, IFNULL(rec.monarchy_only, 0) AS rec_monarchy_only,
                     c.name AS court_name, c.court_date, c.park_id, c.kingdom_id,
                     p.name AS park_name, k.name AS kingdom_name, e.name AS event_name,
-                    sm.persona AS scroll_maker_persona, rm.persona AS regalia_maker_persona,
+                    sm.persona AS scroll_maker_persona,
                     gb.persona AS given_by_persona
                FROM ' . DB_PREFIX . 'court_award ca
                JOIN ' . DB_PREFIX . 'court c ON c.court_id = ca.court_id
@@ -344,7 +344,6 @@ class AwardProvenance extends Ork3
                LEFT JOIN ' . DB_PREFIX . 'event_calendardetail cd ON cd.event_calendardetail_id = c.event_calendardetail_id
                LEFT JOIN ' . DB_PREFIX . 'event e ON e.event_id = cd.event_id
                LEFT JOIN ' . DB_PREFIX . 'mundane sm ON sm.mundane_id = ca.scroll_maker_id
-               LEFT JOIN ' . DB_PREFIX . 'mundane rm ON rm.mundane_id = ca.regalia_maker_id
                LEFT JOIN ' . DB_PREFIX . 'mundane gb ON gb.mundane_id = ca.given_by_mundane_id
                LEFT JOIN ' . DB_PREFIX . 'recommendations rec ON rec.recommendations_id = ca.recommendations_id
               WHERE ' . $lineClause . '
@@ -388,12 +387,12 @@ class AwardProvenance extends Ork3
                 'MakerId' => (int) $rs->scroll_maker_id,
                 'Maker'   => (string) ($rs->scroll_maker_persona ?? ''),
             ],
-            'Regalia'           => (int) ($rs->regalia_maker_id ?? 0) <= 0 ? null : [
-                'MakerId' => (int) $rs->regalia_maker_id,
-                'Maker'   => (string) ($rs->regalia_maker_persona ?? ''),
-            ],
+            // One per piece with a maker; filled below, once $rs has been read.
+            'Regalia'           => [],
             'Artisans'          => [],
         ];
+
+        $recId = (int) ($rs->recommendations_id ?? 0);
 
         // Private court notes, for the conferring court's managers only, never the
         // recipient. Read from the row before canManage runs its own queries on the
@@ -406,7 +405,6 @@ class AwardProvenance extends Ork3
             (string) ($rs->rec_reason ?? ''),
             (int) $rs->rec_monarchy_only !== 0
         ) === '';
-        $recId = (int) ($rs->recommendations_id ?? 0);
         if ($viewer > 0 && $viewer !== $award['MundaneId'] && trim($notes) !== ''
             && (!$isHiddenReason || Ork3::$Lib->recommendationvisibility->canSeeRecId($viewer, $recId))
         ) {
@@ -435,6 +433,13 @@ class AwardProvenance extends Ork3
                     'Contribution' => (string) ($ars->contribution ?? ''),
                 ];
             }
+        }
+
+        // Unreadable credits are left out; the rest of the record stands.
+        try {
+            $line['Regalia'] = RegaliaCourt::credits([$lineId])[$lineId] ?? [];
+        } catch (Throwable $e) {
+            error_log('AwardProvenance: regalia credits unavailable (' . get_class($e) . ')');
         }
 
         return $line;

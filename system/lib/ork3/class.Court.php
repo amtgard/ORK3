@@ -4146,7 +4146,8 @@ class Court
         $this->db->Clear();
         $rs = $this->db->DataSet(
             'SELECT ca.recommendations_id AS rid, ca.court_award_id, c.court_id, c.name, c.court_date, c.status,
-                    ca.scroll_status, ca.regalia_status, ca.scroll_maker_id, ca.regalia_maker_id
+                    ca.scroll_status, ca.regalia_status, ca.scroll_maker_id,
+                    (SELECT COUNT(*) FROM ' . DB_PREFIX . 'court_regalia_item i WHERE i.court_award_id = ca.court_award_id) AS regalia_items
                FROM ' . DB_PREFIX . 'court_award ca
                JOIN ' . DB_PREFIX . 'court c ON c.court_id = ca.court_id
               WHERE ca.recommendations_id > 0
@@ -4170,7 +4171,7 @@ class Court
                     'ScrollStatus'   => (int)$rs->scroll_status,
                     'RegaliaStatus'  => (int)$rs->regalia_status,
                     'ScrollMakerId'  => (int)$rs->scroll_maker_id,
-                    'RegaliaMakerId' => (int)$rs->regalia_maker_id,
+                    'RegaliaItemCount' => (int)$rs->regalia_items,
                 ];
             }
         }
@@ -4609,7 +4610,7 @@ class Court
                     IFNULL(ka.name, a.name) AS award_name,
                     ' . self::sqlEffectiveIsLadder() . ' AS is_ladder,
                     gb.persona AS given_by_persona,
-                    sm.persona AS scroll_maker_persona, rm.persona AS regalia_maker_persona
+                    sm.persona AS scroll_maker_persona
              FROM ' . DB_PREFIX . 'court_award ca
              LEFT JOIN ' . DB_PREFIX . 'mundane m  ON m.mundane_id       = ca.mundane_id
              LEFT JOIN ' . DB_PREFIX . 'park p     ON p.park_id          = m.park_id
@@ -4617,7 +4618,6 @@ class Court
              LEFT JOIN ' . DB_PREFIX . 'award a    ON a.award_id         = ka.award_id
              LEFT JOIN ' . DB_PREFIX . 'mundane gb ON gb.mundane_id      = ca.given_by_mundane_id
              LEFT JOIN ' . DB_PREFIX . 'mundane sm ON sm.mundane_id      = ca.scroll_maker_id
-             LEFT JOIN ' . DB_PREFIX . 'mundane rm ON rm.mundane_id      = ca.regalia_maker_id
              LEFT JOIN ' . DB_PREFIX . 'recommendations rec ON rec.recommendations_id = ca.recommendations_id
              WHERE ca.court_id = ' . (int)$court_id . ' AND ca.status = \'given\'
                AND NOT EXISTS (
@@ -4644,7 +4644,7 @@ class Court
                     'GivenByMundaneId'    => $rs->given_by_mundane_id ? (int)$rs->given_by_mundane_id : 0,
                     'GivenByPersona'      => $rs->given_by_persona ?? '',
                     'ScrollMakerPersona'  => $rs->scroll_maker_persona ?? '',
-                    'RegaliaMakerPersona' => $rs->regalia_maker_persona ?? '',
+                    'RegaliaCredits'      => [],
                     'Artisans'            => [],
                 ];
             }
@@ -4674,7 +4674,26 @@ class Court
             }
         }
 
+        foreach ($this->regaliaCredits(array_keys($awards)) as $cid => $credits) {
+            $awards[$cid]['RegaliaCredits'] = $credits;
+        }
+
         return ['Court' => $court, 'Awards' => array_values($awards)];
+    }
+
+    /**
+     * Who made which piece, for the public report: RegaliaCourt::credits().
+     * A report that cannot read them leaves them out.
+     */
+    private function regaliaCredits(array $court_award_ids): array
+    {
+        try {
+            return RegaliaCourt::credits($court_award_ids);
+        } catch (Throwable $e) {
+            error_log('Court: regalia credits unavailable (' . get_class($e) . ')');
+
+            return [];
+        }
     }
 
     /**

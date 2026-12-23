@@ -575,12 +575,12 @@ final class RegaliaAjaxTest extends TestCase
         // The sheet opens on the assigned piece; the row can be marked done.
         $this->assertStringContainsString('Regalia/profile/' . $me . '#piece-belt', $html);
         $this->assertMatchesRegularExpression('/data-assignment-id="' . $assigned['AssignmentId'] . '"/', $html);
-        $this->assertStringContainsString('Mark piece done', $html);
+        $this->assertStringContainsString('rg-work-done', $html);
         $this->assertStringContainsString('Regalia/profile/' . $maker, $html, 'their own regalia page');
 
         // Nothing to show: both empty states.
         $empty = $this->render($this->page($this->player('idle'), 'work', null));
-        $this->assertStringContainsString('Nothing is assigned to you right now.', $empty);
+        $this->assertStringContainsString('No jobs right now.', $empty);
         $this->assertStringContainsString('No one has picked you as a maker yet.', $empty);
 
         $profile = $this->page($me, 'profile', (string) $me);

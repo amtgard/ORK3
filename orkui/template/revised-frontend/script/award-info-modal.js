@@ -85,7 +85,9 @@
             + row('Where', esc(where))
             + row('Given by', person(c.GivenById, c.GivenBy));
         if (c.Scroll && c.Scroll.Maker) html += row('Scroll', person(c.Scroll.MakerId, c.Scroll.Maker));
-        if (c.Regalia && c.Regalia.Maker) html += row('Regalia', person(c.Regalia.MakerId, c.Regalia.Maker));
+        (c.Regalia || []).forEach(function(r) {
+            html += row(esc(r.Name), person(r.MakerId, r.Maker));
+        });
         (c.Artisans || []).forEach(function(a) {
             html += row(esc(a.Contribution || 'Artisan'), person(a.MundaneId, a.Persona));
         });

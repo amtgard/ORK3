@@ -52,6 +52,10 @@ class Controller_Regalia extends Controller
                 $page['Makers'] = $this->Regalia->makers($uid);
             } else {
                 $this->template = '../revised-frontend/Regalia_sheet.tpl';
+                // Somebody else's measurements: no cache may keep them.
+                if (!headers_sent()) {
+                    header('Cache-Control: private, no-store');
+                }
                 $page['Jobs'] = $this->Regalia->jobs_for($uid, $playerId);
                 if ($page['Jobs']) {
                     $this->markSeen($uid, $playerId);
@@ -93,11 +97,18 @@ class Controller_Regalia extends Controller
         $this->data['ViewerId'] = $uid;
         try {
             $work = $this->Regalia->work_for($uid);
+            $keeps = [];
+            foreach ($work['Jobs'] as $job) {
+                // Would they still see these sizes once the job is over? Their
+                // office, the player's pick, or it was their own job all along.
+                $keeps[$job['MundaneId']] ??= $job['IsSelf'] || $this->Regalia->access($uid, $job['MundaneId'])['Level'] === 'full';
+            }
         } catch (Throwable $e) {
             $this->unavailable('work', $e);
             return;
         }
         $this->data['Work'] = $work;
+        $this->data['KeepsAccess'] = $keeps;
     }
 
     /**

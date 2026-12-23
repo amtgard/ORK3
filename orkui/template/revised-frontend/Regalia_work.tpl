@@ -1,22 +1,23 @@
 <?php
 /*
- * The maker's Regalia work list: the pieces they are assigned to make (with
- * when access ends, and "Mark piece done"), then the players who picked them
- * as a maker. Data from Controller_Regalia::work:
- *   $Work     {Jobs: list<Regalia::jobs()>,
- *              PickedBy: list<{MundaneId, Persona}>}
- *   $ViewerId the signed-in player, for the link to their own Regalia page
- *   $Error    set alone (with $ViewerId) when the list could not be read
- * Personas are unescaped in the data; every one is escaped here.
+ * The maker's Regalia work list: their open jobs as cards on a phone, then the
+ * players who picked them as a maker. Data from Controller_Regalia::work:
+ *   $Work        {Jobs: list<Regalia::jobs()>, PickedBy: list<{MundaneId, Persona}>}
+ *   $KeepsAccess by player: would they still see the sizes once a job is over
+ *   $ViewerId    the signed-in player, for the link to their own Regalia page
+ *   $Error       set alone (with $ViewerId) when the list could not be read
+ * Personas and notes are unescaped in the data; every one is escaped here.
  */
 $h = fn ($s): string => htmlspecialchars((string) $s, ENT_QUOTES, 'UTF-8');
 $rwJobs = is_array($Work['Jobs'] ?? null) ? $Work['Jobs'] : [];
 $rwPicked = is_array($Work['PickedBy'] ?? null) ? $Work['PickedBy'] : [];
 $rwMe = (int) ($ViewerId ?? 0);
+$rwKeeps = $KeepsAccess ?? [];
+$rwToday = strtotime('today');
 ?>
 <link rel="stylesheet" href="<?= HTTP_TEMPLATE ?>default/style/reports.css?v=<?= filemtime(__DIR__ . '/../default/style/reports.css') ?>">
 <link rel="stylesheet" href="<?= HTTP_TEMPLATE ?>revised-frontend/style/regalia.css?v=<?= filemtime(__DIR__ . '/style/regalia.css') ?>">
-<?php if ($rwJobs): ?>
+<?php if ($rwJobs || $rwPicked): ?>
 <link rel="stylesheet" href="https://cdn.datatables.net/1.13.8/css/jquery.dataTables.min.css">
 <link rel="stylesheet" href="<?= HTTP_TEMPLATE ?>revised-frontend/style/ork-datatables.css?v=<?= filemtime(__DIR__ . '/style/ork-datatables.css') ?>">
 <?php endif; ?>
@@ -37,7 +38,7 @@ $rwMe = (int) ($ViewerId ?? 0);
 	</div>
 	<div class="rp-context">
 		<i class="fas fa-info-circle rp-context-icon" aria-hidden="true"></i>
-		<span>Pieces an officer or regalia coordinator assigned you to make, and players who let you see their measurements. Open a player to read or print their sheet. When a piece is finished, mark it done: your access to that piece ends.</span>
+		<span>Pieces an officer or regalia coordinator sent you to make, and players who let you see their measurements. Open a sheet to read or print the sizes. Keep court pieces a surprise.</span>
 	</div>
 
 	<?php if (!empty($Error)): ?>
@@ -47,29 +48,53 @@ $rwMe = (int) ($ViewerId ?? 0);
 	</div>
 	<?php else: ?>
 	<section class="rg-card rg-work-card" aria-labelledby="rg-work-asg-h">
-		<h2 class="rg-h" id="rg-work-asg-h"><i class="fas fa-tasks" aria-hidden="true"></i> Assigned to you</h2>
+		<h2 class="rg-h" id="rg-work-asg-h"><i class="fas fa-tasks" aria-hidden="true"></i> Your jobs</h2>
 		<?php if (!$rwJobs): ?>
-		<p class="rg-work-empty">Nothing is assigned to you right now.</p>
+		<p class="rg-work-empty">No jobs right now. When an officer sends you one, it appears here with its sizes and court date.</p>
 		<?php else: ?>
-		<p class="rg-hint">Each assignment shows you that piece's measurements and the player's style, until access ends or you mark the piece done.</p>
 		<div class="rg-table-area">
 			<table class="rg-table display" id="rg-work-table">
-				<thead><tr><th>Player</th><th>Piece</th><th>Access ends</th><th class="rg-col-actions">Actions</th></tr></thead>
+				<thead><tr><th>Piece</th><th>For</th><th>Award</th><th>Needed by</th><th>Sizes</th><th>Status</th><th class="rg-col-actions">Actions</th></tr></thead>
 				<tbody>
 				<?php foreach ($rwJobs as $rwA):
                     $rwPid = (int) $rwA['MundaneId'];
-                    $rwG = (string) $rwA['Piece'];
                     $rwExp = strtotime((string) $rwA['ExpiresAt']);
-                    $rwSheet = UIR . 'Regalia/profile/' . $rwPid . '#piece-' . rawurlencode($rwG);
+                    $rwSheet = UIR . 'Regalia/profile/' . $rwPid . '#piece-' . rawurlencode((string) $rwA['Piece']);
+                    $rwDue = $rwA['CourtDate'] === '' ? 0 : (int) strtotime($rwA['CourtDate']);
+                    $rwDays = $rwDue ? (int) round(($rwDue - $rwToday) / 86400) : 0;
+                    $rwMissing = $rwA['Readiness']['State'] === 'missing' ? $rwA['Readiness']['Missing'] : [];
+                    $rwStarted = $rwA['Status'] === 4;
+                    $rwAward = implode(' · ', array_filter([$rwA['AwardName'], $rwA['CourtName']]));
                     ?>
-					<tr data-assignment-id="<?= (int) $rwA['AssignmentId'] ?>">
-						<td data-label="Player"><a href="<?= $h($rwSheet) ?>"><?= $h($rwA['Persona']) ?></a></td>
-						<td data-label="Piece"><?= $h($rwA['Name']) ?><?php if ($rwA['Note'] !== ''): ?><div class="rg-hint"><?= $h($rwA['Note']) ?></div><?php endif; ?></td>
-						<td data-label="Access ends" data-order="<?= (int) $rwExp ?>"><?= $rwExp && !$rwA['IsSelf'] ? $h(date('M j, Y', $rwExp)) : '' ?></td>
+					<tr data-assignment-id="<?= (int) $rwA['AssignmentId'] ?>" data-keeps="<?= empty($rwKeeps[$rwPid]) ? 0 : 1 ?>">
+						<td data-label="Piece"><strong><?= $h($rwA['Name']) ?></strong><?php if ($rwA['Note'] !== ''): ?><div class="rg-hint"><?= $h($rwA['Note']) ?></div><?php endif; ?></td>
+						<td data-label="For"><a href="<?= $h($rwSheet) ?>"><?= $h($rwA['Persona']) ?></a></td>
+						<td data-label="Award"><?= $h($rwAward !== '' ? $rwAward : 'No court') ?></td>
+						<td data-label="Needed by" data-order="<?= $rwDue ?: 9999999999 ?>">
+							<?php if (!$rwDue): ?>No date<?php else: ?>
+							<?= $h(date('M j, Y', $rwDue)) ?>
+							<div class="rg-hint"><?= $rwDays < 0 ? 'Court has passed' : ($rwDays === 0 ? 'Today' : $rwDays . ($rwDays === 1 ? ' day' : ' days')) ?></div>
+							<?php endif; ?>
+						</td>
+						<td data-label="Sizes">
+							<?php if ($rwMissing): ?>Missing <?= count($rwMissing) ?>: <?= $h(mb_strtolower(implode(', ', $rwMissing), 'UTF-8')) ?>
+							<?php else: ?><?= $rwA['Readiness']['State'] === 'ready' ? 'Ready' : 'No sizes needed' ?><?php endif; ?>
+							<?php if ($rwA['SizesChanged']): ?><span class="rg-pill rg-changed">Changed</span><?php endif; ?>
+						</td>
+						<td data-label="Status">
+							<?= $rwStarted ? 'In progress' : 'Not started' ?>
+							<?php if (!$rwA['IsSelf'] && $rwExp && $rwExp - time() <= 14 * 86400): ?><div class="rg-hint">Access ends <?= $h(date('M j', $rwExp)) ?></div><?php endif; ?>
+							<?php if ($rwA['AskedAt'] !== null): ?><div class="rg-hint">Asked for sizes <?= $h(date('M j', strtotime($rwA['AskedAt']))) ?></div><?php endif; ?>
+						</td>
 						<td class="rg-col-actions">
 							<span class="rg-row-actions">
 								<a class="rg-btn rg-btn-small rg-btn-ghost" href="<?= $h($rwSheet) ?>"><i class="fas fa-file-alt" aria-hidden="true"></i> Open sheet</a>
-								<button type="button" class="rg-btn rg-btn-small rg-btn-ghost rg-work-done"<?php if (!$rwA['IsSelf']): ?> data-tip="Your access to this piece ends"<?php endif; ?>>Mark piece done</button>
+								<?php if ($rwA['Status'] !== null && !$rwStarted): ?><button type="button" class="rg-btn rg-btn-small rg-btn-ghost rg-work-started">Started</button><?php endif; ?>
+								<button type="button" class="rg-btn rg-btn-small rg-btn-primary rg-work-done">Done</button>
+								<?php if (!$rwA['IsSelf']): ?>
+								<?php if ($rwMissing && $rwA['AskedAt'] === null): ?><button type="button" class="rg-btn rg-btn-small rg-btn-ghost rg-work-ask">Ask the officer</button><?php endif; ?>
+								<button type="button" class="rg-btn rg-btn-small rg-btn-ghost rg-work-decline">I cannot make this</button>
+								<?php endif; ?>
 							</span>
 						</td>
 					</tr>
@@ -87,23 +112,26 @@ $rwMe = (int) ($ViewerId ?? 0);
 		<p class="rg-work-empty">No one has picked you as a maker yet.</p>
 		<?php else: ?>
 		<p class="rg-hint">These players let you see all of their measurements and style until they take you off their list.</p>
-		<ul class="rg-makers rg-work-picked">
-			<?php foreach ($rwPicked as $rwP): ?>
-			<li class="rg-maker">
-				<a href="<?= UIR ?>Regalia/profile/<?= (int) $rwP['MundaneId'] ?>"><?= $h($rwP['Persona']) ?></a>
-				<span class="rg-row-actions">
-					<a class="rg-btn rg-btn-small rg-btn-ghost" href="<?= UIR ?>Regalia/profile/<?= (int) $rwP['MundaneId'] ?>"><i class="fas fa-file-alt" aria-hidden="true"></i> Open sheet</a>
-				</span>
-			</li>
-			<?php endforeach; ?>
-		</ul>
+		<div class="rg-table-area">
+			<table class="rg-table display" id="rg-work-picked-table">
+				<thead><tr><th>Player</th><th class="rg-col-actions">Actions</th></tr></thead>
+				<tbody>
+				<?php foreach ($rwPicked as $rwP): $rwSheet = UIR . 'Regalia/profile/' . (int) $rwP['MundaneId']; ?>
+					<tr>
+						<td data-label="Player"><a href="<?= $h($rwSheet) ?>"><?= $h($rwP['Persona']) ?></a></td>
+						<td class="rg-col-actions"><a class="rg-btn rg-btn-small rg-btn-ghost" href="<?= $h($rwSheet) ?>"><i class="fas fa-file-alt" aria-hidden="true"></i> Open sheet</a></td>
+					</tr>
+				<?php endforeach; ?>
+				</tbody>
+			</table>
+		</div>
 		<?php endif; ?>
 	</section>
 	<?php endif; ?>
 
 	<div class="rg-toast" id="rg-toast" role="status" aria-live="polite" hidden></div>
 </div>
-<?php if ($rwJobs): ?>
+<?php if ($rwJobs || $rwPicked): ?>
 <script src="https://cdn.datatables.net/1.13.8/js/jquery.dataTables.min.js"></script>
 <?php endif; ?>
 <script src="<?= HTTP_TEMPLATE ?>revised-frontend/script/regalia.js?v=<?= filemtime(__DIR__ . '/script/regalia.js') ?>"></script>

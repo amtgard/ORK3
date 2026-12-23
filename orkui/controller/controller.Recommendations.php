@@ -37,9 +37,14 @@ if (!function_exists('rmCourtTracking')) {
         $groups = [];
         foreach (['scroll' => ['Scroll', 'ScrollStatus'], 'regalia' => ['Regalia', 'RegaliaStatus']] as $type => [$label, $key]) {
             $v = (int)($court[$key] ?? 0);
+            // A line with no pieces listed has not been decided yet.
+            $pieces = $type === 'regalia' ? (int)($court['RegaliaItemCount'] ?? 0) : 1;
+            if ($pieces > 1) {
+                $label .= ' (' . $pieces . ' pieces)';
+            }
             foreach ($defs[$type] as $d) {
                 if ((int)$d['value'] === $v) {
-                    $parts[]  = $label . ': ' . $d['label'];
+                    $parts[]  = $label . ': ' . ($pieces === 0 && $v === 0 ? 'Not chosen' : $d['label']);
                     $groups[] = $d['group'];
                     break;
                 }

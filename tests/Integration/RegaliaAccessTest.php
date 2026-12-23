@@ -135,6 +135,25 @@ final class RegaliaAccessTest extends TestCase
         $this->assertSame(['sash_loop', 'general_notes'], array_keys($view['Values']));
     }
 
+    /** Somebody who had a job is told it ended; anyone else is told nothing of jobs. */
+    public function testAFormerJobHolderIsToldTheJobIsNoLongerShared(): void
+    {
+        $me = $this->player();
+        $maker = $this->player('maker');
+        $stranger = $this->player('stranger');
+        $officer = $this->fixture->addParkOfficer($this->park);
+        $plain = 'You do not have access to this regalia profile.';
+        $ended = 'This job is no longer shared with you. Ask the officer who sent it if you still need it.';
+        $job = Regalia::assign($officer, $me, $maker, 'belt')['AssignmentId'];
+        $this->assertSame(0, Regalia::view($maker, $me)['Status']);
+
+        $this->assertSame(0, Regalia::remove($officer, $job)['Status']);
+
+        $this->assertSame(['Status' => 3, 'Error' => $ended], Regalia::view($maker, $me));
+        $this->assertSame(['Status' => 3, 'Error' => $plain], Regalia::view($stranger, $me));
+        $this->assertSame(['Status' => 3, 'Error' => $plain], Regalia::view(0, $me));
+    }
+
     public function testStrangerSeesNothing(): void
     {
         $me = $this->player();

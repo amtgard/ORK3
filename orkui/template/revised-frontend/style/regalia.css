@@ -160,10 +160,6 @@ html[data-theme="dark"] #theme_container .rg-page textarea.rg-input { border-col
 .rg-ready strong { display: block; }
 .rg-ready span { color: var(--rg-muted); font-size: 13px; }
 .rg-ready li[data-state="ready"] span { color: var(--rg-ink); font-weight: 600; }
-.rg-sheet { margin: 0; }
-.rg-sheet-row { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 14px; padding: 7px 0; border-bottom: 1px solid var(--rg-border); }
-.rg-sheet-row dt { display: flex; align-items: center; gap: 7px; font-weight: 600; }
-.rg-sheet-row dd { margin: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
 .rg-page .rg-assign-text { width: auto; flex: 1 1 180px; min-width: 0; }
 .rg-page .rg-assign-text[hidden] { display: none; }
 @media (max-width: 600px) {
@@ -212,6 +208,8 @@ html[data-theme="dark"] .rg-pill-expired { background: rgba(252, 129, 129, .22);
     .rg-page table.rg-table, .rg-page table.rg-table tbody, .rg-page table.rg-table tr, .rg-page table.rg-table td { display: block; width: 100%; }
     .rg-page table.rg-table tr { padding: 6px 0; border-bottom: 1px solid var(--rg-border); }
     .rg-page table.rg-table td { border: 0; padding: 3px 0; }
+    /* DataTables rules each cell; a stacked row is ruled once, above. */
+    html .rg-page.rg-page table.rg-table > tbody > tr > td { border: 0; }
     .rg-page table.rg-table td[data-label]::before { content: attr(data-label) ": "; color: var(--rg-muted); font-size: 12px; }
     .rg-col-actions { text-align: left !important; }
     .rg-row-actions { justify-content: flex-start; }
@@ -253,6 +251,63 @@ html[data-theme="dark"] #theme_container .rg-work a.rp-btn-ghost { color: rgba(2
 html[data-theme="dark"] #theme_container .rg-work .rg-row-actions a.rg-btn-ghost { color: var(--rg-ink); }
 @media (max-width: 600px) {
     .rg-work .rp-header-title { font-size: 18px; }
+}
+
+/* ---------- The maker's sheet (Regalia_sheet.tpl) ---------- */
+.rg-heraldry { width: 64px; height: 64px; object-fit: contain; flex: 0 0 auto; }
+.rg-maker-sheet .rg-head { align-items: flex-start; }
+.rg-page .rg-surprise { margin: 8px 0 0; font-weight: 700; color: var(--rg-ink); }
+.rg-surprise i { margin-right: 6px; color: var(--rg-tape); }
+.rg-tomake { list-style: none; margin: 6px 0 0; padding: 0; }
+.rg-tomake li { padding: 8px 0; border-bottom: 1px solid var(--rg-border); scroll-margin-top: 60px; overflow-wrap: anywhere; }
+.rg-tomake li:last-child { border-bottom: 0; }
+.rg-tomake-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 12px; }
+.rg-tomake-head strong { font-size: 16px; }
+.rg-tomake-state { font-weight: 600; font-size: 13px; }
+.rg-tomake li[data-state="missing"] .rg-tomake-state { color: var(--rg-danger); }
+.rg-tomake-for, .rg-tomake-tip { color: var(--rg-muted); font-size: 13px; }
+.rg-tomake-note { white-space: pre-wrap; }
+.rg-tomake-note span { font-weight: 600; }
+.rg-facts { margin: 6px 0 0; }
+.rg-facts > div { display: flex; flex-wrap: wrap; gap: 2px 12px; padding: 4px 0; }
+.rg-facts dt { flex: 0 0 170px; font-weight: 600; }
+.rg-facts dd { margin: 0; flex: 1 1 200px; min-width: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.rg-page table.rg-sizes { width: 100%; border-collapse: collapse; }
+.rg-page table.rg-sizes th, .rg-page table.rg-sizes td {
+    padding: 6px 8px; border: 0; border-bottom: 1px solid var(--rg-border); background: transparent; color: var(--rg-ink); text-align: left; vertical-align: top;
+}
+.rg-page table.rg-sizes thead th { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--rg-soft); }
+.rg-sizes tbody th { font-weight: 600; }
+.rg-sizes .rg-num { margin-right: 4px; }
+.rg-size { font-size: 17px; font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.rg-size small { font-size: 12px; font-weight: 600; color: var(--rg-muted); }
+.rg-size-missing { font-weight: 700; }
+.rg-page table.rg-sizes td.rg-size-missing { color: var(--rg-danger); }
+.rg-size-uses, .rg-size-checked { font-size: 13px; }
+.rg-size-note { display: block; font-size: 12px; font-weight: 500; color: var(--rg-muted); }
+.rg-size-note.rg-caution { color: var(--rg-ink); font-weight: 700; }
+.rg-page .rg-extras { margin: 8px 0 0; color: var(--rg-muted); font-size: 13px; }
+.rg-sheet-figs { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin: 8px 0; }
+.rg-sheet-figs .rg-fig { width: 200px; max-width: 100%; height: 320px; flex: 0 1 200px; }
+.rg-sheet-figs .rg-line path { stroke-width: 2.4; }
+.rg-page .rg-sheet-foot { display: none; }
+.rg-changed { background: rgba(192, 86, 33, .14); color: #7b341e; margin-left: 4px; }
+html[data-theme="dark"] .rg-changed { background: rgba(246, 173, 85, .22); color: #fbd38d; }
+@media (max-width: 600px) {
+    .rg-maker-sheet .rg-btn, .rg-maker-sheet .rg-back, .rg-work .rg-btn { min-height: 44px; }
+    .rg-maker-sheet .rg-back { display: inline-flex; align-items: center; }
+    .rg-work td[data-label] > a { display: inline-block; padding: 10px 0; }
+    .rg-heraldry { width: 44px; height: 44px; }
+    .rg-facts dt { flex-basis: 100%; }
+    /* Each size is a card: name, then both units large. Nothing scrolls sideways. */
+    .rg-page table.rg-sizes thead { display: none; }
+    .rg-page table.rg-sizes, .rg-page table.rg-sizes tbody { display: block; }
+    .rg-page table.rg-sizes tr { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 2px 10px; padding: 8px 0; border-bottom: 1px solid var(--rg-border); }
+    .rg-page table.rg-sizes th, .rg-page table.rg-sizes td { display: block; border: 0; padding: 0; }
+    .rg-page table.rg-sizes tbody th, .rg-page table.rg-sizes .rg-size-uses, .rg-page table.rg-sizes .rg-size-checked, .rg-page table.rg-sizes .rg-size-missing { grid-column: 1 / -1; }
+    .rg-page table.rg-sizes .rg-size { font-size: 22px; }
+    .rg-size-uses::before, .rg-size-checked::before { content: attr(data-label) ": "; color: var(--rg-muted); font-size: 12px; }
+    .rg-size-checked:empty, .rg-size-uses:empty { display: none !important; }
 }
 
 /* ---------- Kingdom Admin: Regalia Coordinators panel (Kingdomnew_index.tpl) ---------- */
@@ -648,4 +703,34 @@ html[data-theme="dark"] .rg-swatch { border-color: rgba(255, 255, 255, .6); }
     .rg-own .rg-print-figs .rg-fig { height: 380px; break-inside: avoid; }
     .rg-own .rg-print-figs .rg-line path { stroke-width: 1.6; }
     .rg-own.is-blank .rg-print-foot { display: block; margin: 12px 0 0; font-weight: 700; }
+
+    /* The maker's sheet, black on white, three pieces to a page. The site around
+       it is taken out, not just hidden, or it prints blank pages. */
+    body:has(.rg-maker-sheet) *:not(:has(.rg-maker-sheet)):not(.rg-maker-sheet):not(.rg-maker-sheet *) { display: none !important; }
+    body:has(.rg-maker-sheet), body:has(.rg-maker-sheet) :has(.rg-maker-sheet) { min-height: 0 !important; height: auto !important; margin: 0 !important; padding: 0 !important; }
+    .rg-page.rg-maker-sheet { position: static; max-width: none; }
+    .rg-maker-sheet, html[data-theme="dark"] .rg-page.rg-maker-sheet { --rg-ink: #000; --rg-soft: #222; --rg-muted: #444; --rg-card: #fff; --rg-border: #bbb; --rg-tape: #000; --rg-danger: #000; --rg-body: #dcdcdc; --rg-body-detail: #999; font-size: 11px; line-height: 1.3; }
+    .rg-maker-sheet .rg-noprint { display: none !important; }
+    .rg-maker-sheet .rg-head { margin-bottom: 6px; }
+    .rg-maker-sheet .rg-heraldry { width: 48px; height: 48px; }
+    #theme_container .rg-page.rg-maker-sheet .rg-title { font-size: 20px; margin: 0; }
+    .rg-maker-sheet .rg-card { margin-bottom: 8px; }
+    .rg-maker-sheet .rg-h { margin-bottom: 2px; color: #000; }
+    .rg-maker-sheet .rg-hint { margin: 0 0 2px; font-size: 10px; }
+    .rg-maker-sheet .rg-tomake { margin: 0; }
+    .rg-maker-sheet .rg-tomake li { padding: 3px 0; break-inside: avoid; }
+    .rg-maker-sheet .rg-tomake-head strong { font-size: 13px; }
+    .rg-maker-sheet .rg-tomake-for, .rg-maker-sheet .rg-tomake-tip, .rg-maker-sheet .rg-tomake-state { font-size: 10.5px; }
+    .rg-maker-sheet .rg-facts { margin: 0; }
+    .rg-maker-sheet .rg-facts > div { padding: 1px 0; }
+    .rg-maker-sheet .rg-facts dt { flex: 0 0 140px; }
+    .rg-page.rg-maker-sheet table.rg-sizes th, .rg-page.rg-maker-sheet table.rg-sizes td { padding: 2px 6px; font-size: 11px; }
+    .rg-page.rg-maker-sheet table.rg-sizes .rg-size { font-size: 13px; }
+    .rg-maker-sheet .rg-size-note { display: inline; margin-left: 6px; font-size: 9.5px; }
+    .rg-maker-sheet .rg-num { width: 15px; height: 15px; font-size: 9px; background: none; color: #000; border-color: #000; }
+    .rg-maker-sheet .rg-extras { margin-top: 3px; font-size: 10px; }
+    .rg-maker-sheet .rg-sheet-figs { margin: 2px 0 4px; gap: 8px; flex-wrap: nowrap; break-inside: avoid; }
+    .rg-maker-sheet .rg-sheet-figs .rg-fig { height: 190px; flex: 1 1 0; width: 0; max-width: 170px; }
+    .rg-maker-sheet .rg-sheet-figs .rg-line path { stroke-width: 1.6; }
+    .rg-page.rg-maker-sheet .rg-sheet-foot { display: block; margin: 6px 0 0; font-weight: 700; font-size: 10px; }
 }

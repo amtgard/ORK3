@@ -2,7 +2,8 @@
    What the regalia pages share, as window.Regalia: posting, messages, player
    search and in-row confirmation. It also runs
    - the read-only sheet's jobs panel and print button (Regalia_sheet.tpl);
-   - the maker's work list (Regalia_work.tpl, #rg-work): Mark piece done;
+   - the maker's work list (Regalia_work.tpl, #rg-work): Started, Done, Ask,
+     hand back;
    - the kingdom's Regalia Coordinators panel in the Kingdom Admin modal
      (Kingdomnew_index.tpl, #kn-rgc).
    The player's own page is regalia-sizes.js, loaded after this file.
@@ -272,11 +273,12 @@
     /* ---------- The maker's work list ---------- */
 
     function initWork() {
-        var table = document.getElementById('rg-work-table');
         var msg = document.getElementById('rg-work-msg');
-        if (!table) return;
-        var rows = table.querySelectorAll('tbody tr').length;
-        if (window.jQuery && window.jQuery.fn && window.jQuery.fn.DataTable) {
+        // Server order (court date, undated last, then sent) stands until a header is pressed.
+        ['rg-work-table', 'rg-work-picked-table'].forEach(function (id) {
+            var table = document.getElementById(id);
+            if (!table || !(window.jQuery && window.jQuery.fn && window.jQuery.fn.DataTable)) return;
+            var rows = table.querySelectorAll('tbody tr').length;
             window.jQuery(table).DataTable({
                 paging: rows > 25,
                 pageLength: 25,
@@ -284,24 +286,45 @@
                 info: rows > 25,
                 lengthChange: false,
                 autoWidth: false,
-                order: [[2, 'asc']],
+                order: [],
                 columnDefs: [{ targets: 'rg-col-actions', orderable: false }],
-                language: { emptyTable: 'Nothing is assigned to you right now.' },
                 dom: "<'ork-dt-top'lf>rt<'ork-dt-bot'ip>"
+            });
+        });
+        var table = document.getElementById('rg-work-table');
+        if (!table) return;
+
+        var LOSE = ' You will no longer see these sizes.';
+        function act(route, done, restore, button) {
+            post(route, {}).then(function (r) {
+                if (r.status === 0) { reloadWith(done); return; }
+                if (restore) restore();
+                if (button) button.disabled = false;
+                say(msg, r, true);
             });
         }
         table.addEventListener('click', function (e) {
-            var btn = e.target.closest ? e.target.closest('.rg-work-done') : null;
-            if (!btn) return;
-            var row = btn.closest('tr');
-            var id = row ? row.getAttribute('data-assignment-id') : '';
-            confirmInRow(btn.parentNode, 'Finished? You will no longer see this piece.', 'Mark done', function (restore) {
-                post('done/' + encodeURIComponent(id), {}).then(function (r) {
-                    if (r.status === 0) { reloadWith('Marked done. Thank you!'); return; }
-                    restore();
-                    say(msg, r, true);
+            var btn = e.target.closest ? e.target.closest('button') : null;
+            var row = btn ? btn.closest('tr') : null;
+            if (!row || btn.closest('.rg-confirm')) return;
+            var id = encodeURIComponent(row.getAttribute('data-assignment-id'));
+            // A self job, a player who picked them or their office: the sizes stay.
+            var lose = row.getAttribute('data-keeps') === '1' ? '' : LOSE;
+            if (btn.classList.contains('rg-work-started')) {
+                btn.disabled = true;
+                act('started/' + id, 'Marked as started.', null, btn);
+            } else if (btn.classList.contains('rg-work-ask')) {
+                btn.disabled = true;
+                act('ask/' + id, 'The officer has been asked for the sizes.', null, btn);
+            } else if (btn.classList.contains('rg-work-done')) {
+                confirmInRow(btn.parentNode, 'Finished?' + lose, 'Mark done', function (restore) {
+                    act('done/' + id, 'Marked done. Thank you!', restore);
+                }, 'Not yet');
+            } else if (btn.classList.contains('rg-work-decline')) {
+                confirmInRow(btn.parentNode, 'Tell the officer and hand this back?' + lose, 'Hand it back', function (restore) {
+                    act('decline/' + id, 'Handed back. The officer has been told.', restore);
                 });
-            });
+            }
         });
     }
 
@@ -503,7 +526,7 @@
                 Label: document.getElementById('rg-assign-label').hidden ? '' : document.getElementById('rg-assign-label').value,
                 Note: document.getElementById('rg-assign-note').value
             }).then(function (r) {
-                if (r.status === 0) { reloadWith('Maker assigned. They have been notified.'); return; }
+                if (r.status === 0) { reloadWith('Job given. The maker has been told.'); return; }
                 say(asgMsg, r, true);
                 asgBtn.disabled = false;
             });
@@ -524,7 +547,7 @@
             }
             confirmInRow(btn.parentNode, 'End this maker’s access?', 'Remove', function (restore) {
                 post('remove/' + encodeURIComponent(id), {}).then(function (r) {
-                    if (r.status === 0) { reloadWith('Assignment removed.'); return; }
+                    if (r.status === 0) { reloadWith('Job removed.'); return; }
                     restore();
                     say(asgMsg, r, true);
                 });
