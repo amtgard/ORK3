@@ -5015,6 +5015,25 @@ html[data-theme="dark"] .ev-buy-tickets-btn:hover { background: rgba(72,187,120,
     margin-bottom: 14px;
     line-height: 1.5;
 }
+.ev-modal-notice-box {
+    display: flex;
+    align-items: flex-start;
+    gap: 7px;
+    background: #fffbea;
+    border: 1px solid #f6c945;
+    border-radius: 6px;
+    padding: 10px 12px;
+    margin: 0 20px 14px;
+    font-size: 13px;
+    color: #744210;
+    line-height: 1.5;
+}
+.ev-modal-notice-box[hidden] { display: none; }
+html[data-theme="dark"] .ev-modal-notice-box {
+    background: #3b3210;
+    border-color: #8a6d1a;
+    color: #f6e3a1;
+}
 .ev-modal-section h4 {
     font-size: 11px;
     font-weight: 700;
