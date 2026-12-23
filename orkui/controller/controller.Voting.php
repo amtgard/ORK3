@@ -12,14 +12,6 @@ class Controller_Voting extends Controller
         $this->data['VotingCsrf'] = $this->_csrfToken();
     }
 
-    private function require_login()
-    {
-        if (!isset($this->session->user_id)) {
-            header('Location: ' . UIR . 'Login/login/Voting/index');
-            exit;
-        }
-    }
-
     // ─────────────────────── Listing ───────────────────────
 
     public function index($scope = null)
@@ -57,7 +49,7 @@ class Controller_Voting extends Controller
 
     public function create($scope = null)
     {
-        $this->require_login();
+        $this->require_login('Voting/create/' . $scope);
         $parsed = Model_Voting::parse_scope($scope);
         if ($parsed === null) {
             header('Location: ' . UIR);
@@ -118,7 +110,7 @@ class Controller_Voting extends Controller
 
     public function edit($voting_event_id = null)
     {
-        $this->require_login();
+        $this->require_login('Voting/edit/' . (int)$voting_event_id);
         $voting_event_id = (int)$voting_event_id;
         $r = $this->Voting->get_event($voting_event_id);
         if (($r['Status'] ?? 1) != 0) {
@@ -150,7 +142,7 @@ class Controller_Voting extends Controller
 
     public function event($voting_event_id = null)
     {
-        $this->require_login();
+        $this->require_login('Voting/event/' . (int)$voting_event_id);
         $voting_event_id = (int)$voting_event_id;
         $r = $this->Voting->get_event($voting_event_id);
         if (($r['Status'] ?? 1) != 0) {
@@ -204,7 +196,7 @@ class Controller_Voting extends Controller
 
     public function runner($voting_event_id = null)
     {
-        $this->require_login();
+        $this->require_login('Voting/runner/' . (int)$voting_event_id);
         $voting_event_id = (int)$voting_event_id;
         // Lazy scheduler (no cron in this repo): auto-open due drafts, release provisional
         // ballots that now qualify, and auto-close events past end_date — so the dashboard a
@@ -286,7 +278,7 @@ class Controller_Voting extends Controller
 
     public function audit($voting_event_id = null)
     {
-        $this->require_login();
+        $this->require_login('Voting/audit/' . (int)$voting_event_id);
         $voting_event_id = (int)$voting_event_id;
         $uid = (int)$this->session->user_id;
         if (!$this->Voting->user_is_runner_of_event($uid, $voting_event_id)) {

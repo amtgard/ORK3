@@ -225,6 +225,32 @@ final class CourtThread0Test extends TestCase
         $this->assertSame('planned', $this->fixture->fetchAward($awardId)['status']);
     }
 
+    /**
+     * Undoing a grant must not erase the line's citation. A court was bulk-recorded,
+     * undone line by line and granted again; every award without a recommendation
+     * was finalized with no citation, because the undo had blanked the text the
+     * officer typed when adding the line. The giver is still withdrawn.
+     */
+    public function testUnstageAwardKeepsTheCitationAndClearsTheGiver(): void
+    {
+        $kid = $this->fixture->firstKingdomId();
+        $player = $this->fixture->createPlayer('unstagecite', $kid);
+        $giver  = $this->fixture->createPlayer('unstagecitegiver', $kid);
+        $courtId = $this->fixture->createCourt(['kingdom_id' => $kid]);
+        $awardId = $this->fixture->createAward($courtId, $player['mundane_id'], [
+            'public_comment' => 'For running the feast kitchen',
+        ]);
+
+        // Bulk Record Grants keeps the citation as typed.
+        $this->assertSame(1, $this->court->bulkStagePlanned($courtId, $giver['mundane_id']));
+        $this->assertTrue($this->court->unstageAward($awardId));
+
+        $row = $this->fixture->fetchAward($awardId);
+        $this->assertSame('planned', $row['status']);
+        $this->assertSame('For running the feast kitchen', $row['public_comment']);
+        $this->assertSame(0, (int) $row['given_by_mundane_id']);
+    }
+
     public function testDefaultRecorderPrefersParkPrimeMinister(): void
     {
         $kid = $this->fixture->firstKingdomId();

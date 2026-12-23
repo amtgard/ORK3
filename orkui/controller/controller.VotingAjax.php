@@ -45,7 +45,7 @@ class Controller_VotingAjax extends Controller
         exit;
     }
 
-    private function require_login()
+    private function require_session()
     {
         if (!isset($this->session->user_id)) {
             $this->fail('Not logged in.');
@@ -70,7 +70,7 @@ class Controller_VotingAjax extends Controller
 
     public function add_race($voting_event_id = null)
     {
-        $this->require_login();
+        $this->require_session();
         $voting_event_id = (int)$voting_event_id;
         $this->require_event_owner($voting_event_id);
         $req = [
@@ -96,7 +96,7 @@ class Controller_VotingAjax extends Controller
 
     public function add_candidate($voting_race_id = null)
     {
-        $this->require_login();
+        $this->require_session();
         $this->require_event_owner($this->Voting->event_id_for_race((int)$voting_race_id));
         $r = $this->Voting->add_candidate([
             'Token' => $this->session->token,
@@ -111,7 +111,7 @@ class Controller_VotingAjax extends Controller
 
     public function add_option($voting_race_id = null)
     {
-        $this->require_login();
+        $this->require_session();
         $this->require_event_owner($this->Voting->event_id_for_race((int)$voting_race_id));
         $r = $this->Voting->add_option([
             'Token' => $this->session->token,
@@ -126,7 +126,7 @@ class Controller_VotingAjax extends Controller
 
     public function remove_choice($voting_choice_id = null)
     {
-        $this->require_login();
+        $this->require_session();
         $this->require_event_owner($this->Voting->event_id_for_choice((int)$voting_choice_id));
         $r = $this->Voting->remove_choice([
             'Token' => $this->session->token,
@@ -140,7 +140,7 @@ class Controller_VotingAjax extends Controller
 
     public function open_event($voting_event_id = null)
     {
-        $this->require_login();
+        $this->require_session();
         $this->require_event_owner((int)$voting_event_id);
         $r = $this->Voting->open_event([
             'Token' => $this->session->token,
@@ -187,7 +187,7 @@ class Controller_VotingAjax extends Controller
 
     public function cast($voting_event_id = null)
     {
-        $this->require_login();
+        $this->require_session();
         $votes = $this->_read_votes();
         if ($votes === false) {
             $this->fail('Could not read your selections. Reload and try again.');
@@ -206,7 +206,7 @@ class Controller_VotingAjax extends Controller
 
     public function external_ballot($voting_event_id = null)
     {
-        $this->require_login();
+        $this->require_session();
         $voting_event_id = (int)$voting_event_id;
         if (!$this->Voting->user_is_runner_of_event((int)$this->session->user_id, $voting_event_id)) {
             $this->fail('Not authorized to enter external ballots.');
@@ -239,7 +239,7 @@ class Controller_VotingAjax extends Controller
 
     public function external_ballot_form($voting_event_id = null)
     {
-        $this->require_login();
+        $this->require_session();
         $voting_event_id = (int)$voting_event_id;
         if (!$this->Voting->user_is_runner_of_event((int)$this->session->user_id, $voting_event_id)) {
             $this->fail('Not authorized to enter external ballots.');
@@ -279,7 +279,7 @@ class Controller_VotingAjax extends Controller
 
     public function external_roster($voting_event_id = null)
     {
-        $this->require_login();
+        $this->require_session();
         $voting_event_id = (int)$voting_event_id;
         if (!$this->Voting->user_is_runner_of_event((int)$this->session->user_id, $voting_event_id)) {
             $this->fail('Not authorized.');
@@ -289,7 +289,7 @@ class Controller_VotingAjax extends Controller
 
     public function ack_paper_notice($voting_ballot_id = null)
     {
-        $this->require_login();
+        $this->require_session();
         $voting_ballot_id = (int)$voting_ballot_id;
         $ok = $this->Voting->ack_paper_notice((int)$this->session->user_id, $voting_ballot_id);
         $this->ok(['acked' => $ok ? 1 : 0]);
@@ -310,7 +310,7 @@ class Controller_VotingAjax extends Controller
         $hide = (int)$gate['hide'];
 
         if (in_array($status, ['open', 'closed'])) {
-            $this->require_login();
+            $this->require_session();
             if (!$this->Voting->user_is_runner_of_event((int)$this->session->user_id, $voting_event_id)) {
                 $this->fail('Not authorized.');
             }
@@ -335,7 +335,7 @@ class Controller_VotingAjax extends Controller
 
     public function banner($mundane_id = null)
     {
-        $this->require_login();
+        $this->require_session();
         $mundane_id = (int)$mundane_id;
         // Only allow self or admin.
         $uid = (int)$this->session->user_id;
@@ -359,7 +359,7 @@ class Controller_VotingAjax extends Controller
 
     public function release_provisional($voting_ballot_id = null)
     {
-        $this->require_login();
+        $this->require_session();
         $this->require_event_owner($this->Voting->event_id_for_ballot((int)$voting_ballot_id));
         $r = $this->Voting->release_provisional([
             'Token' => $this->session->token,
@@ -374,7 +374,7 @@ class Controller_VotingAjax extends Controller
 
     public function resolve_tie($voting_race_id = null)
     {
-        $this->require_login();
+        $this->require_session();
         $this->require_event_owner($this->Voting->event_id_for_race((int)$voting_race_id));
         $r = $this->Voting->resolve_tie([
             'Token' => $this->session->token,
@@ -390,7 +390,7 @@ class Controller_VotingAjax extends Controller
 
     public function add_delegate($voting_event_id = null)
     {
-        $this->require_login();
+        $this->require_session();
         $this->require_event_owner((int)$voting_event_id);
         $r = $this->Voting->add_delegate([
             'Token' => $this->session->token,
@@ -405,7 +405,7 @@ class Controller_VotingAjax extends Controller
 
     public function remove_delegate($voting_event_id = null)
     {
-        $this->require_login();
+        $this->require_session();
         $this->require_event_owner((int)$voting_event_id);
         $r = $this->Voting->remove_delegate([
             'Token' => $this->session->token,
@@ -420,7 +420,7 @@ class Controller_VotingAjax extends Controller
 
     public function resolve_no_majority($voting_race_id = null)
     {
-        $this->require_login();
+        $this->require_session();
         $this->require_event_owner($this->Voting->event_id_for_race((int)$voting_race_id));
         $r = $this->Voting->resolve_no_majority([
             'Token' => $this->session->token,
@@ -438,7 +438,7 @@ class Controller_VotingAjax extends Controller
 
     public function publish($voting_event_id = null)
     {
-        $this->require_login();
+        $this->require_session();
         $this->require_event_owner((int)$voting_event_id);
         $r = $this->Voting->publish([
             'Token' => $this->session->token,
@@ -454,7 +454,7 @@ class Controller_VotingAjax extends Controller
 
     public function close_event($voting_event_id = null)
     {
-        $this->require_login();
+        $this->require_session();
         $voting_event_id = (int)$voting_event_id;
         // POST + X-CSRF-Token (window.VOTING_CSRF) auto-enforced by the constructor's
         // _csrf_gate (this action is NOT on the read-allowlist). The client fetch sends
@@ -474,7 +474,7 @@ class Controller_VotingAjax extends Controller
 
     public function unpublish($voting_event_id = null)
     {
-        $this->require_login();
+        $this->require_session();
         $this->require_event_owner((int)$voting_event_id);
         $r = $this->Voting->unpublish([
             'Token' => $this->session->token,
@@ -490,7 +490,7 @@ class Controller_VotingAjax extends Controller
 
     public function candidate_search($scope = null)
     {
-        $this->require_login();
+        $this->require_session();
         // $scope is "Kingdom_10" or "Park_5" — single arg from the route system (4-part URLs collapse to one).
         $parts = explode('_', (string)$scope, 2);
         $scope_type = $parts[0] ?? '';
@@ -533,7 +533,7 @@ class Controller_VotingAjax extends Controller
 
     public function eligibility_roster($scope = null)
     {
-        $this->require_login();
+        $this->require_session();
         $parts = explode('_', (string)$scope, 2);
         $scope_type = $parts[0] ?? '';
         $scope_id = (int)($parts[1] ?? 0);
@@ -559,7 +559,7 @@ class Controller_VotingAjax extends Controller
 
     public function voter_search($voting_event_id = null)
     {
-        $this->require_login();
+        $this->require_session();
         $voting_event_id = (int)$voting_event_id;
         if (!$this->Voting->user_is_runner_of_event((int)$this->session->user_id, $voting_event_id)) {
             $this->fail('Not authorized.');
@@ -577,7 +577,7 @@ class Controller_VotingAjax extends Controller
     // POST + X-CSRF-Token enforced by the constructor gate (not a read action).
     public function voter_choices($voting_event_id = null)
     {
-        $this->require_login();
+        $this->require_session();
         $voting_event_id = (int)$voting_event_id;
         $uid = (int)$this->session->user_id;
         if (!Ork3::$Lib->authorization->HasAuthority($uid, AUTH_ADMIN, 0, AUTH_ADMIN)) {
@@ -593,7 +593,7 @@ class Controller_VotingAjax extends Controller
 
     public function reopen_event($voting_event_id = null)
     {
-        $this->require_login();
+        $this->require_session();
         $voting_event_id = (int)$voting_event_id;
         if (!$this->Voting->user_is_runner_of_event((int)$this->session->user_id, $voting_event_id)) {
             $this->fail('Not authorized.');
@@ -611,7 +611,7 @@ class Controller_VotingAjax extends Controller
 
     public function preview_resume($voting_event_id = null)
     {
-        $this->require_login();
+        $this->require_session();
         $voting_event_id = (int)$voting_event_id;
         if (!$this->Voting->user_is_runner_of_event((int)$this->session->user_id, $voting_event_id)) {
             $this->fail('Not authorized.');
@@ -622,7 +622,7 @@ class Controller_VotingAjax extends Controller
 
     public function resume_event($voting_event_id = null)
     {
-        $this->require_login();
+        $this->require_session();
         $this->require_event_owner((int)$voting_event_id);
         $r = $this->Voting->resume_event([
             'Token' => $this->session->token,
@@ -637,7 +637,7 @@ class Controller_VotingAjax extends Controller
 
     public function edit_race($voting_race_id = null)
     {
-        $this->require_login();
+        $this->require_session();
         $this->require_event_owner($this->Voting->event_id_for_race((int)$voting_race_id));
         $r = $this->Voting->edit_race([
             'Token' => $this->session->token,
@@ -653,7 +653,7 @@ class Controller_VotingAjax extends Controller
 
     public function edit_choice($voting_choice_id = null)
     {
-        $this->require_login();
+        $this->require_session();
         $this->require_event_owner($this->Voting->event_id_for_choice((int)$voting_choice_id));
         $r = $this->Voting->edit_choice([
             'Token' => $this->session->token,
@@ -668,7 +668,7 @@ class Controller_VotingAjax extends Controller
 
     public function restore_choice($voting_choice_id = null)
     {
-        $this->require_login();
+        $this->require_session();
         $this->require_event_owner($this->Voting->event_id_for_choice((int)$voting_choice_id));
         $r = $this->Voting->restore_choice([
             'Token' => $this->session->token,
@@ -682,7 +682,7 @@ class Controller_VotingAjax extends Controller
 
     public function remove_race($voting_race_id = null)
     {
-        $this->require_login();
+        $this->require_session();
         $this->require_event_owner($this->Voting->event_id_for_race((int)$voting_race_id));
         $r = $this->Voting->remove_race([
             'Token' => $this->session->token,
@@ -697,7 +697,7 @@ class Controller_VotingAjax extends Controller
 
     public function edit_event($voting_event_id = null)
     {
-        $this->require_login();
+        $this->require_session();
         $this->require_event_owner((int)$voting_event_id);
         $req = ['Token' => $this->session->token, 'VotingEventId' => (int)$voting_event_id];
         foreach (['Title','Description','StartDate','EndDate'] as $k) {
@@ -719,7 +719,7 @@ class Controller_VotingAjax extends Controller
 
     public function edit_race_settings($voting_race_id = null)
     {
-        $this->require_login();
+        $this->require_session();
         $this->require_event_owner($this->Voting->event_id_for_race((int)$voting_race_id));
         $req = ['Token' => $this->session->token, 'VotingRaceId' => (int)$voting_race_id];
         if (isset($this->request->VotingMode)) {
