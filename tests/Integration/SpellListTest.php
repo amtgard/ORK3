@@ -27,7 +27,7 @@ final class SpellListTest extends TestCase
         $DB->Clear();
         $DB->BeginTrans();
         // Fixture ids are written #1, #2 ... and start after whatever is loaded
-        foreach (['edition' => 'edition_id', 'class' => 'rop_class_id', 'ability' => 'ability_id', 'class_choice' => 'class_choice_id',
+        foreach (['edition' => 'edition_id', 'class' => 'rop_class_id', 'ability' => 'rop_ability_id', 'class_choice' => 'class_choice_id',
             'class_ability' => 'class_ability_id', 'modifier' => 'modifier_id', 'modifier_effect' => 'modifier_effect_id'] as $table => $id) {
             $this->base = max($this->base, (int) $this->select("SELECT MAX($id) AS id FROM ork_rop_$table")[0]['id']);
         }
@@ -41,11 +41,11 @@ final class SpellListTest extends TestCase
         $id = 0;
         foreach ($abilities as $slug => $name) {
             $id++;
-            $this->run_sql("INSERT INTO ork_rop_ability (ability_id, edition_id, slug, name, kind, type, school, effect, source_file)
-                VALUES (#$id, #1, '$slug', '$name', 'ability', 'Verbal', 'Flame', 'x', 'x.md')");
+            $this->run_sql("INSERT INTO ork_rop_ability (rop_ability_id, edition_id, ability_id, slug, name, kind, type, school, effect, source_file)
+                VALUES (#$id, #1, 60500 + $id, '$slug', '$name', 'ability', 'Verbal', 'Flame', 'x', 'x.md')");
         }
         $this->run_sql("INSERT INTO ork_rop_class_choice VALUES (#1, #2, 'test-guard/2/pick', 1, 2, 1, 1)");
-        $this->run_sql("INSERT INTO ork_rop_class_ability (class_ability_id, rop_class_id, ability_id, class_choice_id, slug, source, sort_order, level, cost, max_purchases, category) VALUES
+        $this->run_sql("INSERT INTO ork_rop_class_ability (class_ability_id, rop_class_id, rop_ability_id, class_choice_id, slug, source, sort_order, level, cost, max_purchases, category) VALUES
             (#1, #1, #1, NULL, 'test-mage/1/zap', 'purchase', 1, 1, 2, 4, 'magical'),
             (#2, #1, #2, NULL, 'test-mage/2/glow', 'purchase', 2, 2, 3, NULL, 'magical'),
             (#3, #1, #3, NULL, 'test-mage/1/boom', 'purchase', 3, 1, 1, NULL, 'magical'),
@@ -173,6 +173,42 @@ final class SpellListTest extends TestCase
         $this->assertSame(['Shove may only be picked once.'], $this->problems($this->guard([['Row' => 'test-guard/2/shove', 'Count' => 2]])));
     }
 
+    public function testPicksByAmtgardId(): void
+    {
+        $out = $this->lists->CheckList(['List' => $this->guard([['AbilityId' => 60506, 'Level' => 2], ['AbilityId' => '60507', 'Level' => 'ltp']], 2, true)]);
+        $this->assertSame([], $out['Problems']);
+        $this->assertSame([[60506, 2], [60507, 'ltp']], array_map(fn ($p) => [$p['AbilityId'], $p['Level']], $out['List']['Picks']));
+        // The id decides, whatever else the app sends with it
+        $out = $this->lists->CheckList(['List' => ['Picks' => [['AbilityId' => 60501, 'Ability' => 'Boom', 'Row' => 'test-mage/1/boom', 'Count' => 5]]] + $this->mage([])]);
+        $this->assertSame([['AbilityId' => 60501, 'Level' => 1, 'Row' => 'test-mage/1/zap', 'Text' => 'Zap was bought 5 times, the most allowed is 4.']], $out['Problems']);
+        $this->assertSame(['Ability 60599 (Fly) is not on the Test Guard list.'], $this->problems($this->guard([['AbilityId' => 60599, 'Ability' => 'Fly']])));
+        $this->assertStringContainsString('send its Level too', $this->problems($this->guard([['AbilityId' => 60507]]))[0]);
+    }
+
+    /** One id, two editions: each list is checked by the rules it was made with. */
+    public function testTheSameAbilityInAnotherEdition(): void
+    {
+        $this->run_sql("INSERT INTO ork_rop_edition VALUES (#2, '9.20', 'V9.20', '2099-02-01', 0, '1.0.0', 5, 1, 'points', 'spreads', 'c')");
+        $this->run_sql("INSERT INTO ork_rop_class (rop_class_id, edition_id, class_id, sort_order, slug, name, kind, description, examples, garb_text,
+            sash_color, armor_max_points, shield_max_size, ltp_text, ltp_magic_points, ltp_choose, printed_pages, source_file) VALUES
+            (#3, #2, 777, 1, 'test-mage', 'Test Mage', 'magic-user', 'd', 'e', 'g', 'plaid', 0, NULL, '1 extra', 1, NULL, '1-2', 'x.md')");
+        $this->run_sql("INSERT INTO ork_rop_ability (rop_ability_id, edition_id, ability_id, slug, name, kind, type, school, effect, source_file)
+            VALUES (#8, #2, 60501, 'big-zap', 'Big Zap', 'ability', 'Verbal', 'Flame', 'y', 'x.md')");
+        $this->run_sql("INSERT INTO ork_rop_class_ability (class_ability_id, rop_class_id, rop_ability_id, slug, source, sort_order, level, cost, max_purchases, category)
+            VALUES (#11, #3, #8, 'test-mage/1/big-zap', 'purchase', 1, 1, 1, 6, 'magical')");
+        $list = ['Picks' => [['AbilityId' => 60501, 'Level' => 1, 'Count' => 5]]] + $this->mage([]);
+        $this->assertSame(['Zap was bought 5 times, the most allowed is 4.'], $this->problems($list));
+        $new = $this->lists->CheckList(['List' => ['Edition' => 'V9.20'] + $list]);
+        $this->assertSame([true, 5, 'Big Zap'], [$new['Legal'], $new['MagicPoints']['Spent'], $new['List']['Picks'][0]['Name']]);
+        // Reports of both count the same ability
+        foreach (['V9.10' => 1, 'V9.20' => 5] as $edition => $count) {
+            $picks = [['AbilityId' => 60501, 'Count' => $count]];
+            $this->assertTrue($this->lists->SubmitList(['List' => ['Edition' => $edition, 'Picks' => $picks] + $list, 'ListKey' => "key-$edition", 'Client' => 'Testgard'])['Stored']);
+        }
+        $stored = $this->select('SELECT l.edition, p.pick_count FROM ork_rop_list_report_row p JOIN ork_rop_list_report l USING (list_report_id) WHERE p.ability_id = 60501 ORDER BY l.edition');
+        $this->assertEquals([['9.10', 1], ['9.20', 5]], array_map('array_values', $stored));
+    }
+
     /** A form post sends strings, and a JSON string is the easy way for everyone else. */
     public function testEveryWayToSendAListIsTheSame(): void
     {
@@ -198,6 +234,7 @@ final class SpellListTest extends TestCase
             ['Class' => 'nobody'] + $good, ['Class' => ['x']] + $good, ['Class' => ''] + $good, ['Level' => 7] + $good, ['Level' => '2.5'] + $good, ['LookThePart' => 'maybe'] + $good,
             ['LookThePart' => [1]] + $good, ['Picks' => 'x'] + $good, ['Picks' => ['x']] + $good, ['Picks' => [[]]] + $good, ['Picks' => [['Row' => ['x']]]] + $good,
             ['Picks' => [['Row' => 'x', 'Count' => -1]]] + $good, ['Picks' => [['Row' => 'x', 'Count' => 1.5]]] + $good, ['Picks' => [['Ability' => 'Zap', 'Level' => 9]]] + $good,
+            ['Picks' => [['AbilityId' => 'zap']]] + $good, ['Picks' => [['AbilityId' => 1.5]]] + $good, ['Picks' => [['AbilityId' => [1]]]] + $good, ['Picks' => [['AbilityId' => 0]]] + $good,
             ['Picks' => array_fill(0, 101, ['Row' => 'test-mage/1/zap'])] + $good,
         ];
         foreach ($bad as $list) {
@@ -222,14 +259,14 @@ final class SpellListTest extends TestCase
             'client' => 'Testgard', 'list_key_hash' => hash('sha256', self::KEY), 'edition' => '9.10', 'class_slug' => 'test-mage', 'level' => 2,
             'look_the_part' => 1, 'reported_on' => $this->select('SELECT CURDATE() AS d')[0]['d'],
         ], $reports[0]);
-        $rows = "SELECT row_slug, pick_count, experienced_count FROM ork_rop_list_report_row WHERE list_report_id = $id ORDER BY row_slug";
-        $this->assertEquals([['test-mage/1/practised', 1, 0], ['test-mage/1/zap', 2, 1]], array_map('array_values', $this->select($rows)));
+        $rows = "SELECT ability_id, level, pick_count, experienced_count FROM ork_rop_list_report_row WHERE list_report_id = $id ORDER BY ability_id";
+        $this->assertEquals([[60501, 1, 2, 1], [60504, 1, 1, 0]], array_map('array_values', $this->select($rows)));
 
         // The same key replaces the report, also from a newer version of the app and through the header
         $_SERVER['HTTP_X_ORK_CLIENT'] = 'Testgard/2.1 (Android)';
         $this->assertTrue($this->lists->SubmitList(['List' => $this->mage(['1/boom' => 1], 1), 'ListKey' => self::KEY])['Stored']);
         $this->assertCount($before + 1, $this->select('SELECT * FROM ork_rop_list_report'));
-        $this->assertEquals([['test-mage/1/boom', 1, 0]], array_map('array_values', $this->select($rows)));
+        $this->assertEquals([[60503, 1, 1, 0]], array_map('array_values', $this->select($rows)));
 
         // Another app's lists are its own
         $this->assertTrue($this->lists->SubmitList(['List' => $this->mage(['1/boom' => 1]), 'ListKey' => self::KEY, 'Client' => 'Other App'])['Stored']);
@@ -258,7 +295,7 @@ final class SpellListTest extends TestCase
     {
         $this->assertTrue($this->lists->SubmitList(['List' => $this->mage(['1/boom' => 1]), 'ListKey' => self::KEY, 'Client' => 'Testgard'])['Stored']);
         $this->run_sql("DELETE FROM ork_rop_edition WHERE version = '9.10'");
-        $this->assertCount(1, $this->select("SELECT * FROM ork_rop_list_report_row WHERE row_slug = 'test-mage/1/boom'"));
+        $this->assertCount(1, $this->select("SELECT * FROM ork_rop_list_report_row WHERE ability_id = 60503"));
     }
 
     public function testOnlyTheServiceMethodsAreReachable(): void

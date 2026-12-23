@@ -15,8 +15,9 @@
  *   Level        1 to 6
  *   LookThePart  true or false
  *   Picks        what the player bought or chose, a list of
- *                  Row            'wizard/4/fireball', as in RulesOfPlay/GetClass, or
- *                  Ability, Level slug or name, with 1 to 6 or 'ltp' if the class has it more than once
+ *                  AbilityId      the permanent Amtgard ID of the ability
+ *                  Level          1 to 6 or 'ltp', needed if the class has the ability more than once
+ *                  Row, Ability   in place of AbilityId, for an app without the IDs: 'wizard/4/fireball', or a slug or name
  *                  Count          how many were bought, default 1
  *                  Experienced    how many of those Experienced is used on, default 0
  *
@@ -106,10 +107,11 @@ class SpellList extends Ork3
         $out = [];
         foreach ($picks as $row => $pick) {
             $out[] = [
+                'AbilityId'   => $pick['Line']['AbilityId'],
                 'Row'         => $row,
                 'Ability'     => $pick['Line']['Ability'],
                 'Name'        => $pick['Line']['Name'],
-                'Level'       => $pick['Line']['Source'] === 'look_the_part' ? 'ltp' : $pick['Line']['Level'],
+                'Level'       => $this->levelOf($pick['Line']),
                 'Count'       => $pick['Count'],
                 'Experienced' => $pick['Experienced'],
             ];
@@ -169,8 +171,13 @@ class SpellList extends Ork3
         foreach ($sent as $pick) {
             $row = is_array($pick) ? ($pick['Row'] ?? '') : null;
             $ability = is_array($pick) ? ($pick['Ability'] ?? '') : null;
-            if (!is_string($row) || !is_string($ability) || trim($row . $ability) === '') {
-                return [null, 'Every pick needs a Row or an Ability.'];
+            $sentId = is_array($pick) ? ($pick['AbilityId'] ?? '') : '';
+            $id = $sentId === '' ? null : $this->whole($sentId, 1, PHP_INT_MAX);
+            if ($sentId !== '' && $id === null) {
+                return [null, 'AbilityId must be a whole number.'];
+            }
+            if (!is_string($row) || !is_string($ability) || ($id === null && trim($row . $ability) === '')) {
+                return [null, 'Every pick needs an AbilityId.'];
             }
             $at = $pick['Level'] ?? null;
             $at = is_string($at) && strtolower($at) === 'ltp' ? 'ltp' : $this->whole($at, 1, 6);
@@ -183,7 +190,8 @@ class SpellList extends Ork3
                 return [null, 'Count and Experienced must be numbers from 0 to ' . self::MAX_COUNT . '.'];
             }
             if ($count > 0) {
-                $picks[] = ['Row' => trim($row), 'Ability' => trim($ability), 'Level' => $at, 'Count' => $count, 'Experienced' => $experienced];
+                // AbilityId wins: an app may send its own wording beside it
+                $picks[] = ['AbilityId' => $id, 'Row' => $id === null ? trim($row) : '', 'Ability' => trim($ability), 'Level' => $at, 'Count' => $count, 'Experienced' => $experienced];
             }
         }
         return [[
@@ -211,13 +219,17 @@ class SpellList extends Ork3
         $found = [];
         foreach ($sent as $pick) {
             $name = $pick['Row'] !== '' ? $pick['Row'] : $pick['Ability'];
+            if ($pick['AbilityId'] !== null) {
+                $name = 'Ability ' . $pick['AbilityId'] . ($name === '' ? '' : " ($name)");
+            }
             if ($pick['Row'] !== '') {
                 $matches = isset($lines[$pick['Row']]) ? [$lines[$pick['Row']]] : [];
             } else {
                 $matches = array_filter($lines, function ($line) use ($pick) {
-                    $at = $line['Source'] === 'look_the_part' ? 'ltp' : $line['Level'];
-                    return in_array(mb_strtolower($pick['Ability']), [$line['Ability'], mb_strtolower($line['Name'])], true)
-                        && ($pick['Level'] === null || $pick['Level'] === $at);
+                    $same = $pick['AbilityId'] !== null
+                        ? $line['AbilityId'] === $pick['AbilityId']
+                        : in_array(mb_strtolower($pick['Ability']), [$line['Ability'], mb_strtolower($line['Name'])], true);
+                    return $same && ($pick['Level'] === null || $pick['Level'] === $this->levelOf($line));
                 });
                 // A line the player always has cannot be what was picked, if there is another
                 $matches = array_filter($matches, fn ($line) => !$this->alwaysHas($line, $class)) ?: $matches;
@@ -243,6 +255,12 @@ class SpellList extends Ork3
         return $picks;
     }
 
+    /** @return int|string 1 to 6, or 'ltp' */
+    private function levelOf(array $line)
+    {
+        return $line['Source'] === 'look_the_part' ? 'ltp' : $line['Level'];
+    }
+
     private function alwaysHas(array $line, array $class): bool
     {
         return ($line['Source'] === 'class' && $line['Choice'] === null)
@@ -253,25 +271,25 @@ class SpellList extends Ork3
     {
         $lookPicks = 0;
         $chosen = [];
-        foreach ($picks as $row => ['Line' => $line, 'Count' => $count]) {
+        foreach ($picks as ['Line' => $line, 'Count' => $count]) {
             if ($line['Source'] === 'look_the_part') {
                 $lookPicks++;
                 if (!$look) {
-                    $problems[] = $this->problem($row, $line['Name'] . ' needs Look The Part.');
+                    $problems[] = $this->problem($line, $line['Name'] . ' needs Look The Part.');
                     continue;
                 }
             }
             if ($this->alwaysHas($line, $class)) {
-                $problems[] = $this->problem($row, $line['Name'] . ' is not a pick, the class always has it.');
+                $problems[] = $this->problem($line, $line['Name'] . ' is not a pick, the class always has it.');
             } elseif ($line['Level'] > $level) {
-                $problems[] = $this->problem($row, $line['Name'] . ' needs level ' . $line['Level'] . '.');
+                $problems[] = $this->problem($line, $line['Name'] . ' needs level ' . $line['Level'] . '.');
             }
             if ($line['Source'] === 'purchase') {
                 if ($line['MaxPurchases'] !== null && $count > $line['MaxPurchases']) {
-                    $problems[] = $this->problem($row, $line['Name'] . ' was bought ' . $count . ' times, the most allowed is ' . $line['MaxPurchases'] . '.');
+                    $problems[] = $this->problem($line, $line['Name'] . ' was bought ' . $count . ' times, the most allowed is ' . $line['MaxPurchases'] . '.');
                 }
             } elseif ($count > 1) {
-                $problems[] = $this->problem($row, $line['Name'] . ' may only be picked once.');
+                $problems[] = $this->problem($line, $line['Name'] . ' may only be picked once.');
             }
             if ($line['Choice'] !== null) {
                 $chosen[$line['Choice']] = ($chosen[$line['Choice']] ?? 0) + 1;
@@ -311,7 +329,7 @@ class SpellList extends Ork3
                 foreach (array_intersect($effect['Rows'], array_keys($picks)) as $row) {
                     $settings = (array) $effect['Settings'];
                     if ($effect['Op'] === 'forbid_purchase') {
-                        $problems[] = $this->problem($row, $modifier['Name'] . ' does not allow ' . $picks[$row]['Line']['Name'] . '.');
+                        $problems[] = $this->problem($picks[$row]['Line'], $modifier['Name'] . ' does not allow ' . $picks[$row]['Line']['Name'] . '.');
                     } elseif ($effect['Op'] === 'multiply' && $settings['field'] === 'cost') {
                         $costs[$row] *= $settings['by'];
                     } elseif ($effect['Op'] === 'set') {
@@ -324,7 +342,7 @@ class SpellList extends Ork3
         foreach ($picks as $row => $pick) {
             $used += $pick['Experienced'];
             if ($pick['Experienced'] > 0 && ($pick['Experienced'] > $pick['Count'] || !in_array($row, $eligible, true))) {
-                $problems[] = $this->problem($row, 'Experienced cannot be used on ' . $pick['Line']['Name'] . ' ' . $pick['Experienced'] . ' time(s).');
+                $problems[] = $this->problem($pick['Line'], 'Experienced cannot be used on ' . $pick['Line']['Name'] . ' ' . $pick['Experienced'] . ' time(s).');
             }
         }
         if ($used !== $slots) {
@@ -357,9 +375,14 @@ class SpellList extends Ork3
         return ['Available' => $per * $level + $extra, 'Spent' => $spent];
     }
 
-    private function problem(?string $row, string $text): array
+    private function problem(?array $line, string $text): array
     {
-        return ['Row' => $row, 'Text' => $text];
+        return [
+            'AbilityId' => $line['AbilityId'] ?? null,
+            'Level'     => $line === null ? null : $this->levelOf($line),
+            'Row'       => $line['Row'] ?? null,
+            'Text'      => $text,
+        ];
     }
 
     /** What the app sent, short enough to repeat in a message. */
@@ -443,32 +466,41 @@ class SpellList extends Ork3
             return false;
         }
         // Deleting rows that are not there would lock the end of the table for everyone
-        foreach ($this->rowSlugs($id) as $slug) {
-            if (!$this->write("DELETE FROM {$table}_row WHERE list_report_id = :id AND row_slug = :row_slug", ['id' => $id, 'row_slug' => $slug])) {
+        $line = 'list_report_id = :id AND ability_id = :ability_id AND level = :level';
+        foreach ($this->reportRows($id) as $old) {
+            if (!$this->write("DELETE FROM {$table}_row WHERE $line", ['id' => $id] + $old)) {
                 return false;
             }
         }
         foreach ($list['Picks'] as $pick) {
             $ok = $ok && $this->write(
-                "INSERT INTO {$table}_row (list_report_id, row_slug, pick_count, experienced_count) VALUES (:id, :row_slug, :pick_count, :experienced_count)",
-                ['id' => $id, 'row_slug' => $pick['Row'], 'pick_count' => $pick['Count'], 'experienced_count' => $pick['Experienced']]
+                "INSERT INTO {$table}_row (list_report_id, ability_id, level, pick_count, experienced_count) "
+                . 'VALUES (:id, :ability_id, :level, :pick_count, :experienced_count)',
+                [
+                    'id'                => $id,
+                    'ability_id'        => $pick['AbilityId'],
+                    'level'             => $pick['Level'] === 'ltp' ? 0 : $pick['Level'],
+                    'pick_count'        => $pick['Count'],
+                    'experienced_count' => $pick['Experienced'],
+                ]
             );
         }
         return $ok;
     }
 
-    /** @return list<string> */
-    private function rowSlugs(int $id): array
+    /** @return list<array{ability_id: int, level: int}> */
+    private function reportRows(int $id): array
     {
         $this->db->Clear();
         $this->db->id = $id;
-        $set = $this->db->DataSet('SELECT row_slug FROM ' . DB_PREFIX . 'rop_list_report_row WHERE list_report_id = :id');
+        $set = $this->db->DataSet('SELECT ability_id, level FROM ' . DB_PREFIX . 'rop_list_report_row WHERE list_report_id = :id');
         $this->db->Clear();
-        $slugs = [];
+        $rows = [];
         while ($set->Next()) {
-            $slugs[] = $set->CurrentFieldSet()['row_slug'];
+            $row = $set->CurrentFieldSet();
+            $rows[] = ['ability_id' => (int) $row['ability_id'], 'level' => (int) $row['level']];
         }
-        return $slugs;
+        return $rows;
     }
 
     private function reportId(string $client, string $keyHash): ?int

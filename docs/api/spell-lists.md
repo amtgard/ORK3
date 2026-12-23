@@ -20,21 +20,25 @@ No login is needed. See [rules-of-play.md](rules-of-play.md) for the classes and
   "Level": 6,
   "LookThePart": true,
   "Picks": [
-    {"Row": "wizard/6/warlock"},
-    {"Row": "wizard/4/fireball", "Count": 2},
-    {"Ability": "Experienced", "Level": 1},
-    {"Ability": "Ravage", "Level": 3, "Experienced": 1}
+    {"AbilityId": 181, "Level": 6},
+    {"AbilityId": 62, "Level": 4, "Count": 2},
+    {"AbilityId": 59, "Level": 1},
+    {"AbilityId": 129, "Level": 3, "Experienced": 1}
   ]
 }
 ```
 
 * `Picks` is what the player bought or chose, for martial classes too: the option at a pick-one level, the Archetype, the Look The Part pick.
   Leave out what the class always has.
-* **Name a pick either way.** `Row` is the id `RulesOfPlay/GetClass` returns. If your app has its own ids, send the `Ability` name and the
-  `Level` it is printed at, or `"ltp"` for a Look The Part pick. You do not need to use the ORK's ids.
+* **`AbilityId` is the Amtgard ID**, one permanent number per ability, the same in every app and every edition. See
+  [the Amtgard ID](rules-of-play.md#the-amtgard-id). Use it as the key in your own app too.
+* **`Level`** is the level the ability is printed at for the class, or `"ltp"` for a Look The Part pick. A class can have an ability at more than one level.
+* If your app does not have the IDs yet, send the `Ability` name in place of `AbilityId`, or the `Row` from `RulesOfPlay/GetClass`. The answer
+  contains the `AbilityId` of every pick, so you can use `CheckList` to convert old lists.
 * `Count` is how many were bought (default 1).
 * `Experienced` goes on the spell it is used on, with how many of them (default 0). `Experienced` itself is also a pick, as it was bought.
-* `Edition` is text with a `V`. Without it, the current edition is used.
+* **`Edition`** says which rules the list was made with, as text with a `V`. Always send it: the same `AbilityId` can have other rules in another edition.
+  Without it, the current edition is used. To see whether an old list is still legal, check it with the new `Edition`.
 
 [JSON Schema](https://github.com/baltinerdist/amtgard-rop/blob/main/data/schema/v1/spell-list.schema.json) ·
 [examples](https://github.com/baltinerdist/amtgard-rop/tree/main/data/examples). The same format works for moving lists between apps.
@@ -66,9 +70,9 @@ player at an event may have no signal.
 |---|---|
 | `Status` | `Status.Status` is `0` if the list could be read, legal or not. Otherwise `Status.Error` says what is wrong with the request |
 | `Legal` | `true` or `false` |
-| `Problems` | What is not legal: `Text` to show the player, and `Row` if it is about one pick |
+| `Problems` | What is not legal: `Text` to show the player, and `AbilityId`, `Level` and `Row` if it is about one pick |
 | `MagicPoints` | `Available` and `Spent`, with what Archetypes change. `null` for martial classes |
-| `List` | Your list in the standard format, with `Row`, `Ability`, `Name` and `Level` filled in for every pick |
+| `List` | Your list in the standard format, with `AbilityId`, `Level`, `Row`, `Ability` and `Name` filled in for every pick |
 | `Stored` | `SubmitList` only. An illegal list, or a Magic User list with nothing in it, is not stored |
 
 The check does not know the player, so it cannot tell whether they have reached that level, or a level a class requires in another class.
