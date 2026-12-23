@@ -457,6 +457,8 @@ html[data-theme="dark"] .cp-send-local-btn[data-tip]:hover::after { background: 
 .cp-sort-label { font-size: 12px; font-weight: 700; color: #4a5568; margin-bottom: 4px; }
 .cp-sort-select { width: 100%; padding: 8px 10px; border: 1px solid #cbd5e0; border-radius: 5px; font-size: 14px; box-sizing: border-box; }
 .cp-sort-pills { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.cp-sort-dir-label { align-self: center; font-size: 12px; font-weight: 600; color: #4a5568; }
+html[data-theme="dark"] .cp-sort-dir-label { color: #cbd5e0; }
 .cp-sort-hint { font-size: 12px; color: #718096; margin: 8px 0 0; line-height: 1.4; }
 .cp-sort-num { font-weight: 700; }
 .cp-sort-group { display: flex; align-items: center; gap: 8px; font-size: 13px; cursor: pointer; }
@@ -3901,10 +3903,11 @@ window.CP_TRACK_DEF = <?= json_encode(cp_track_def(), JSON_HEX_TAG | JSON_HEX_AM
     var CP_SORT_FIELDS = [
         { key: 'persona',    label: 'Persona Name',     asc: 'A \u2192 Z', desc: 'Z \u2192 A' },
         { key: 'park',       label: 'Park',             asc: 'A \u2192 Z', desc: 'Z \u2192 A' },
-        { key: 'precedence', label: 'Award Precedence', asc: '0 \u2192 9', desc: '9 \u2192 0',
-          hint: 'Click in the order you want. 0 \u2192 9 follows these numbers, ladders by rank low to high; 9 \u2192 0 reverses it. Other and custom awards count as Ladder, Paragons as Master, associate titles as Noble.' },
-        { key: 'grantor',    label: 'Grantor',          asc: '0 \u2192 9', desc: '9 \u2192 0',
-          hint: 'Click in the order you want. 0 \u2192 9 follows these numbers; 9 \u2192 0 reverses it. Awards with no officer as grantor go last.' }
+        { key: 'precedence', label: 'Award Precedence', asc: '1 \u2192 10', desc: '10 \u2192 1',
+          dirLabel: 'Ladder Rank',
+          hint: 'Click in the order you want the award types. Other and custom awards count as Ladder, associate titles as Noble.' },
+        { key: 'grantor',    label: 'Grantor',          asc: '1 \u2192 10', desc: '10 \u2192 1',
+          hint: 'Click in the order you want. 1 \u2192 10 follows these numbers; 10 \u2192 1 reverses it. Awards with no officer as grantor go last.' }
     ];
     var cpSortLevels = [], cpSortGroup = false;   // kept while the page is open
 
@@ -3958,6 +3961,11 @@ window.CP_TRACK_DEF = <?= json_encode(cp_track_def(), JSON_HEX_TAG | JSON_HEX_AM
                 var field = cpSortField(level.field);
                 var dirs = document.createElement('div');
                 dirs.className = 'cp-sort-pills';
+                if (field.dirLabel) {
+                    dirs.setAttribute('role', 'group');
+                    dirs.setAttribute('aria-label', field.dirLabel);
+                    dirs.innerHTML = '<span class="cp-sort-dir-label">' + esc(field.dirLabel) + '</span>';
+                }
                 ['asc', 'desc'].forEach(function(dir) {
                     var b = cpSortButton('cp-giver-pill', field[dir], function() {
                         level.dir = dir;
