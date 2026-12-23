@@ -1,5 +1,8 @@
 # Voting — Reopen Configuration & Impact-on-Save
 
+> **Historical.** The module was rebuilt in December 2026. This records the original intent; for how it
+> works now see [the voting guide](../../voting-guide.md).
+
 **Status:** Approved (2026-05-09)
 **Module:** Voting (depends on `2026-05-07-voting-module-design.md`)
 

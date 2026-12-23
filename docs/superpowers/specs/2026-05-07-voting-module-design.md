@@ -1,5 +1,8 @@
 # Voting Module — Design Spec
 
+> **Historical.** The module was rebuilt in December 2026. This records the original intent; for how it
+> works now see [the voting guide](../../voting-guide.md).
+
 **Date:** 2026-05-07
 **Branch:** `feature/voting-module`
 **Status:** approved sections 1–3, sections 4–5 self-determined per user delegation

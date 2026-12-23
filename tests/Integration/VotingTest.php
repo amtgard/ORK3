@@ -100,8 +100,9 @@ final class VotingTest extends TestCase
         $v = $this->f->voter('lapsed', false);
         $this->assertSame(1, (int) VotingFixture::ok($this->f->cast($v, $event, [$race => [$a]]))['is_provisional']);
         $this->assertSame(1, $this->f->voting->ballot_counts($event)['provisional']);
-        $this->f->payDues($v['mundane_id']);
-        $this->f->voting->reevaluate_provisional_for_player($v['mundane_id']);
+        $this->f->reset();
+        VotingFixture::ok((new Player())->AddDues(['Token' => $this->f->officer['token'], 'MundaneId' => $v['mundane_id'],
+            'DuesFrom' => date('Y-m-d'), 'Months' => 6, 'DuesPeriodType' => 'month', 'DuesForLife' => 0]));
         $c = $this->f->voting->ballot_counts($event);
         $this->assertSame([1, 0], [$c['counted'], $c['provisional']]);
     }
@@ -247,7 +248,9 @@ final class VotingTest extends TestCase
         $new = $this->f->voter('new');
         VotingFixture::ok($this->f->cast($old, $event, [$race => [$a]]));
         VotingFixture::ok($this->f->cast($new, $event, [$race => [$b]]));
-        $this->f->voting->merge_player($old['mundane_id'], $new['mundane_id']);
+        $admin = $this->f->admin();
+        $this->f->reset();
+        VotingFixture::ok((new Player())->MergePlayer(['Token' => $admin['token'], 'FromMundaneId' => $old['mundane_id'], 'ToMundaneId' => $new['mundane_id']]));
         $this->f->close($event);
         $counts = $this->f->voting->tally($event)[$race]['result']['counts'];
         $this->assertSame(1, array_sum($counts));
