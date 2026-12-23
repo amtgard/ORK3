@@ -4054,8 +4054,17 @@ window.CP_TRACK_DEF = <?= json_encode(cp_track_def(), JSON_HEX_TAG | JSON_HEX_AM
             groupOf:   cpAwardGroup,
             grantorOf: function(aw) { return cpLineGrantor(aw, cpGiverOptions); }
         });
-        // Notes are not awards: each stays on the line it was on.
+        // Notes are not awards: each stays on the line it was on, unless that would
+        // split a grouped recipient's block, and then it follows the block.
         cpLayAwardsAroundNotes(sorted.map(function(aw) { return gid('cp-aw-' + aw.CourtAwardId); }));
+        if (cpSortGroup) {
+            var person = {};
+            courtAwards.forEach(function(aw) { person[aw.CourtAwardId] = String(aw.MundaneId); });
+            var list = gid('cp-award-list');
+            cpCourtSort.notesAfterBlocks(cpLineRows(), function(row) {
+                return cpIsNoteRow(row) ? null : person[row.dataset.courtAwardId];
+            }).forEach(function(row) { list.appendChild(row); });
+        }
         cpSaveOrder();
         cpRenumberRows();
         cpCloseSortModal();

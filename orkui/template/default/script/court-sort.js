@@ -136,7 +136,30 @@
         return [].concat.apply([], groups);
     }
 
-    var api = { SETS: SETS, fullOrder: fullOrder, sortLines: sortLines };
+    // Notes hold their line numbers through a sort, which can drop one into the
+    // middle of a person's awards. Such a note moves to just after that block.
+    // personOf(row) is the recipient, or null for a note.
+    function notesAfterBlocks(rows, personOf) {
+        var next = [], upcoming = null;
+        for (var i = rows.length - 1; i >= 0; i--) {
+            next[i] = upcoming;
+            if (personOf(rows[i]) !== null) { upcoming = personOf(rows[i]); }
+        }
+        var out = [], held = [], current = null;
+        rows.forEach(function (row, i) {
+            var person = personOf(row);
+            if (person === null) {
+                (current !== null && next[i] === current ? held : out).push(row);
+                return;
+            }
+            current = person;
+            out.push(row);
+            if (next[i] !== current) { out.push.apply(out, held.splice(0)); }
+        });
+        return out;
+    }
+
+    var api = { SETS: SETS, fullOrder: fullOrder, sortLines: sortLines, notesAfterBlocks: notesAfterBlocks };
     if (typeof module !== 'undefined' && module.exports) { module.exports = api; }
     else { root.cpCourtSort = api; }
 })(this);

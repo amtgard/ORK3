@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert');
-const { sortLines, fullOrder } = require('../../orkui/template/default/script/court-sort.js');
+const { sortLines, fullOrder, notesAfterBlocks } = require('../../orkui/template/default/script/court-sort.js');
 
 const ctx = { groupOf: l => l.AwardGroup, grantorOf: l => l.giver || null };
 const line = (id, extra) => Object.assign(
@@ -111,6 +111,14 @@ test('any mix of levels keeps each person together and sorted inside', () => {
         seen.forEach(m => assert.deepStrictEqual(
             out.filter(l => l.MundaneId === m), flat.filter(l => l.MundaneId === m)));
     }
+});
+
+test('a note inside a person\'s block follows it, others stay put', () => {
+    const personOf = r => r[0] === 'n' ? null : r[0];
+    const run = rows => notesAfterBlocks(rows.split(' '), personOf).join(' ');
+    assert.strictEqual(run('n0 T1 n1 T2 n2 T3 J1 n3 J2 n4'), 'n0 T1 T2 T3 n1 n2 J1 J2 n3 n4');
+    assert.strictEqual(run('T1 T2 n1 J1'), 'T1 T2 n1 J1');
+    assert.strictEqual(run('n1 n2'), 'n1 n2');
 });
 
 test('clicked keys lead, the rest keep their default order', () => {
