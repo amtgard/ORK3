@@ -128,7 +128,8 @@ final class LegendProfileTest extends TestCase
 
         $view = $this->view($officer, $legend);
         $this->assertSame($persona, $view['MarkedBy']);
-        $this->assertSame(date('Y-m-d'), $view['MarkedOn']);
+        // The database's day: its clock is UTC, this machine's need not be.
+        $this->assertSame((string) $this->fixture->pdo()->query('SELECT CURDATE()')->fetchColumn(), $view['MarkedOn']);
 
         $stranger = $this->view($this->fixture->addParkOfficer($this->park), $legend);
         $this->assertSame('', $stranger['MarkedBy']);
