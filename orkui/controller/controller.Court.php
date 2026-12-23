@@ -230,8 +230,12 @@ class Controller_Court extends Controller
         // complete, and ones this viewer can manage (the move endpoint checks both).
         $moveTargets = [];
         foreach ($this->Court->get_court_list($court['KingdomId'], 0, true) as $oc) {
-            if ((int)$oc['CourtId'] === (int)$court_id || $oc['Status'] === 'complete') continue;
-            if (!$this->Court->can_manage($uid, $court['KingdomId'], $oc['ParkId'])) continue;
+            if ((int)$oc['CourtId'] === (int)$court_id || $oc['Status'] === 'complete') {
+                continue;
+            }
+            if (!$this->Court->can_manage($uid, $court['KingdomId'], $oc['ParkId'])) {
+                continue;
+            }
             $moveTargets[] = [
                 'CourtId' => (int)$oc['CourtId'],
                 'Label'   => trim($oc['Name'] . ($oc['ParkName'] !== '' ? ' (' . $oc['ParkName'] . ')' : '')
@@ -272,9 +276,6 @@ class Controller_Court extends Controller
         $this->data['StagedCount']  = $stagedCount;
         $this->data['PrevSkipped']  = $prevSkipped;
         $this->data['UpcomingEvents'] = $upcomingEvents;
-        // The regalia pieces the Regalia Maker field can tick.
-        $this->load_model('Regalia');
-        $this->data['RegaliaGarmentOptions'] = $this->Regalia->garments();
 
         $this->template = 'Court_detail.tpl';
     }

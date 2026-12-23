@@ -598,12 +598,6 @@ class Controller_CourtAjax extends Controller
     // update_award
     // POST: CourtAwardId, Notes, PublicComment, PublicCommentCleared,
     //       PassToLocal, ScrollMakerId, RegaliaMakerId, Grantor, RowVersion (opt). Field edits only — never status (QW#4).
-    //       RegaliaGarments (opt): comma-separated garment keys. A save that
-    //       touches the regalia maker or pieces also answers regalia_access:
-    //       granted | unchanged | refused | partial | done | error,
-    //       regalia_granted [garment keys given] for a grant, and (unless error)
-    //       regalia_pieces_access {garment: state}. On error the maker and
-    //       pieces were left as they were.
     // -----------------------------------------------------------------------
     public function update_award($p = null)
     {
@@ -653,13 +647,6 @@ class Controller_CourtAjax extends Controller
             $this->jsonOut(['status' => 1, 'error' => 'Nothing to update.']);
         }
 
-        // Regalia pieces ticked under the maker. Not sent = keep what is stored.
-        $regaliaGarments = null;
-        if (array_key_exists('RegaliaGarments', $_POST)) {
-            $raw = trim((string)$_POST['RegaliaGarments']);
-            $regaliaGarments = $raw === '' ? [] : array_map('trim', explode(',', $raw));
-        }
-
         // A hidden rec's reason is never a citation. Its own honest answer, not the
         // reload status: reloading would never make this text acceptable.
         if (array_key_exists('PublicComment', $fields)
@@ -674,41 +661,23 @@ class Controller_CourtAjax extends Controller
         $expectedRowVersion = (isset($_POST['RowVersion']) && $_POST['RowVersion'] !== '')
             ? (int)$_POST['RowVersion'] : null;
 
-        // The write, the maker rule (a maker assigned to a Pending item makes it
-        // Assigned; cleared from an Assigned item, Pending) and the regalia maker's
-        // measurement access are one domain call. When the rule moves a status, the
-        // answer carries both statuses and the line's new RowVersion.
-        $result = $this->Court->update_award_with_regalia($uid, $court_award_id, $fields, $regaliaGarments, $expectedRowVersion);
-        if ($result['Status'] !== 0 && isset($result['Access'])) {
-            // Only the regalia maker and pieces were sent, and they could not be saved.
-            $this->jsonOut(['status' => 1, 'regalia_access' => $result['Access'], 'error' => $result['Error']]);
-        }
-        if ($result['Status'] !== 0 && $expectedRowVersion !== null) {
+        // The write and the maker rule (a maker assigned to a Pending item makes it
+        // Assigned; cleared from an Assigned item, Pending) are one domain call.
+        // When the rule moves a status, the answer carries both statuses and the
+        // line's new RowVersion.
+        $result = $this->Court->update_award_with_maker_rule($court_award_id, $fields, $expectedRowVersion);
+        if (!$result['ok'] && $expectedRowVersion !== null) {
             // status 9 = optimistic-lock conflict: the client's row_version was stale.
             // Non-destructive "this row changed — reload" toast.
             $this->jsonOut(['status' => 9, 'stale' => true, 'message' => 'This row changed — reload.']);
         }
-        if ($result['Status'] !== 0) {
+        if (!$result['ok']) {
             // No token supplied but the guarded UPDATE still matched 0 rows — the row
             // is gone or otherwise unwritable. Never report a no-op as success.
             $this->jsonOut(['status' => 1, 'error' => 'This award could not be updated — it may have changed. Reload.']);
         }
 
-        $out = array_merge(['status' => 0], $result['Fields'], $result['Tracking'] ?? []);
-        if (isset($result['Access'])) {
-            $out['regalia_access'] = $result['Access'];
-        }
-        if (isset($result['Error'])) {
-            $out['regalia_message'] = $result['Error'];
-        }
-        if (isset($result['Granted'])) {
-            $out['regalia_granted'] = $result['Granted'];
-        }
-        if (isset($result['PiecesAccess'])) {
-            $out['regalia_pieces_access'] = (object)$result['PiecesAccess'];
-        }
-
-        $this->jsonOut($out);
+        $this->jsonOut(array_merge(['status' => 0], $fields, $result['tracking'] ?? []));
     }
 
     // -----------------------------------------------------------------------

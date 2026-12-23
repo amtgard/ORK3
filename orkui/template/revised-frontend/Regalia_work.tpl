@@ -3,9 +3,8 @@
  * The maker's Regalia work list: the pieces they are assigned to make (with
  * when access ends, and "Mark piece done"), then the players who picked them
  * as a maker. Data from Controller_Regalia::work:
- *   $Work     {Assigned: list<{AssignmentId, MundaneId, Persona, Garment, ExpiresAt}>,
+ *   $Work     {Assigned: list<{AssignmentId, MundaneId, Persona, Piece, Name, Note, ExpiresAt}>,
  *              PickedBy: list<{MundaneId, Persona}>}
- *   $Garments {key: label}
  *   $ViewerId the signed-in player, for the link to their own Regalia page
  *   $Error    set alone (with $ViewerId) when the list could not be read
  * Personas are unescaped in the data; every one is escaped here.
@@ -13,7 +12,6 @@
 $h = fn ($s): string => htmlspecialchars((string) $s, ENT_QUOTES, 'UTF-8');
 $rwAssigned = is_array($Work['Assigned'] ?? null) ? $Work['Assigned'] : [];
 $rwPicked = is_array($Work['PickedBy'] ?? null) ? $Work['PickedBy'] : [];
-$rwGarments = is_array($Garments ?? null) ? $Garments : [];
 $rwMe = (int) ($ViewerId ?? 0);
 ?>
 <link rel="stylesheet" href="<?= HTTP_TEMPLATE ?>default/style/reports.css?v=<?= filemtime(__DIR__ . '/../default/style/reports.css') ?>">
@@ -53,20 +51,20 @@ $rwMe = (int) ($ViewerId ?? 0);
 		<?php if (!$rwAssigned): ?>
 		<p class="rg-work-empty">Nothing is assigned to you right now.</p>
 		<?php else: ?>
-		<p class="rg-hint">Each assignment shows you that piece's measurements, the style for all pieces and the silhouette, until access ends or you mark the piece done.</p>
+		<p class="rg-hint">Each assignment shows you that piece's measurements and the player's style, until access ends or you mark the piece done.</p>
 		<div class="rg-table-area">
 			<table class="rg-table display" id="rg-work-table">
 				<thead><tr><th>Player</th><th>Piece</th><th>Access ends</th><th class="rg-col-actions">Actions</th></tr></thead>
 				<tbody>
 				<?php foreach ($rwAssigned as $rwA):
                     $rwPid = (int) $rwA['MundaneId'];
-                    $rwG = (string) $rwA['Garment'];
+                    $rwG = (string) $rwA['Piece'];
                     $rwExp = strtotime((string) $rwA['ExpiresAt']);
                     $rwSheet = UIR . 'Regalia/profile/' . $rwPid . '#piece-' . rawurlencode($rwG);
                     ?>
 					<tr data-assignment-id="<?= (int) $rwA['AssignmentId'] ?>">
 						<td data-label="Player"><a href="<?= $h($rwSheet) ?>"><?= $h($rwA['Persona']) ?></a></td>
-						<td data-label="Piece"><?= $h($rwGarments[$rwG] ?? $rwG) ?></td>
+						<td data-label="Piece"><?= $h($rwA['Name']) ?><?php if ($rwA['Note'] !== ''): ?><div class="rg-hint"><?= $h($rwA['Note']) ?></div><?php endif; ?></td>
 						<td data-label="Access ends" data-order="<?= (int) $rwExp ?>"><?= $rwExp ? $h(date('M j, Y', $rwExp)) : '' ?></td>
 						<td class="rg-col-actions">
 							<span class="rg-row-actions">

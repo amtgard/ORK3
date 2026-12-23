@@ -34,7 +34,7 @@ class RegaliaAjaxHarness extends Controller_RegaliaAjax
  */
 final class RegaliaAjaxTest extends TestCase
 {
-    private const WRITES = ['save', 'addmaker', 'removemaker', 'assign', 'renew', 'remove', 'done', 'addcoordinator', 'removecoordinator'];
+    private const WRITES = ['save', 'recheck', 'clearall', 'hidecard', 'addmaker', 'removemaker', 'assign', 'renew', 'remove', 'done', 'addcoordinator', 'removecoordinator'];
 
     private RegaliaFixture $fixture;
     private int $park = 0;
@@ -65,7 +65,7 @@ final class RegaliaAjaxTest extends TestCase
 
     public function test_helpers_are_not_public(): void
     {
-        foreach (['requirePost', 'requireLogin', 'sameOrigin', 'jsonOut', 'envelope'] as $helper) {
+        foreach (['requirePost', 'requireLogin', 'isSameOrigin', 'jsonOut', 'envelope'] as $helper) {
             $this->assertFalse((new ReflectionMethod(Controller_RegaliaAjax::class, $helper))->isPublic(), $helper);
         }
     }
@@ -101,7 +101,11 @@ final class RegaliaAjaxTest extends TestCase
 
         $this->assertSame(3, $this->call($officer, 'save', (string) $me, $input)['status']);
         $this->assertSame(3, $this->call($me, 'save', 'junk', $input)['status']);
-        $this->assertSame(['status' => 0], $this->call($me, 'save', (string) $me, $input));
+        $saved = $this->call($me, 'save', (string) $me, $input);
+        $this->assertSame(0, $saved['status']);
+        $this->assertSame(['status', 'values', 'readiness', 'next', 'unlocked', 'lost'], array_keys($saved));
+        $this->assertSame('158.75', $saved['values']['sash_loop']['Value']);
+        $this->assertSame(['sash', 'baldric'], $saved['unlocked']);
 
         $view = Regalia::view($me, $me);
         $this->assertSame('curved', $view['Silhouette']);
@@ -117,11 +121,37 @@ final class RegaliaAjaxTest extends TestCase
         $this->assertSame(1, $string['status']);
         $this->assertSame('Fields', $string['field']);
 
-        $bad = $this->call($me, 'save', (string) $me, ['Fields' => ['chest' => '40', 'waist' => '22,5']]);
+        $bad = $this->call($me, 'save', (string) $me, ['Fields' => ['chest' => '40', 'waist' => 'abc']]);
         $this->assertSame(1, $bad['status']);
         $this->assertSame('waist', $bad['field']);
         $this->assertNotSame('', $bad['error']);
         $this->assertSame(0, $this->fixture->count('regalia_value', "mundane_id = {$me}"));
+    }
+
+    public function test_save_asks_for_a_second_look_and_takes_a_confirmation(): void
+    {
+        $me = $this->player();
+
+        $asked = $this->call($me, 'save', (string) $me, ['Fields' => ['head' => '57']]);
+        $this->assertSame(['status' => 2, 'field' => 'head', 'question' => 'unit', 'typed' => '57 in', 'suggest' => '57 cm'], $asked);
+        $this->assertSame(['status' => 2, 'field' => 'head', 'question' => 'range', 'typed' => '230 in'], $this->call($me, 'save', (string) $me, ['Fields' => ['head' => '230']]));
+        $this->assertSame(0, $this->fixture->count('regalia_value', "mundane_id = {$me}"));
+
+        $this->assertSame(0, $this->call($me, 'save', (string) $me, ['Fields' => ['head' => '230'], 'Confirm' => ['head']])['status']);
+    }
+
+    public function test_recheck_clearall_and_hidecard(): void
+    {
+        $me = $this->player();
+        $this->call($me, 'save', (string) $me, ['Fields' => ['head' => '22']]);
+
+        $this->assertSame('22', $this->call($me, 'recheck')['values']['head']['Value']);
+        $cleared = $this->call($me, 'clearall');
+        $this->assertSame(['status', 'values', 'readiness', 'next'], array_keys($cleared));
+        $this->assertSame([], (array) $cleared['values']);
+        $this->assertSame(0, $this->fixture->count('regalia_value', "mundane_id = {$me}"));
+        $this->assertSame(['status' => 0], $this->call($me, 'hidecard'));
+        $this->assertNull(Regalia::starterCard($me));
     }
 
     public function test_picking_and_dropping_a_maker(): void
@@ -141,10 +171,10 @@ final class RegaliaAjaxTest extends TestCase
         $me = $this->player();
         $maker = $this->player('maker');
         $officer = $this->fixture->addParkOfficer($this->park);
-        $post = ['MakerId' => (string) $maker, 'Garment' => 'sash'];
+        $post = ['MakerId' => (string) $maker, 'Piece' => 'sash'];
 
         $this->assertSame(3, $this->call($maker, 'assign', (string) $me, $post)['status']);
-        $this->assertSame(1, $this->call($officer, 'assign', (string) $me, ['MakerId' => (string) $maker, 'Garment' => ['sash']])['status']);
+        $this->assertSame(1, $this->call($officer, 'assign', (string) $me, ['MakerId' => (string) $maker, 'Piece' => ['sash']])['status']);
 
         $made = $this->call($officer, 'assign', (string) $me, $post);
         $this->assertSame(0, $made['status']);
@@ -318,9 +348,9 @@ final class RegaliaAjaxTest extends TestCase
                 throw new RuntimeException('read failed: SELECT a.assignment_id FROM ork_regalia_assignment');
             }
 
-            public function garments(): array
+            public function pieces(): array
             {
-                return RegaliaCatalog::GARMENTS;
+                return RegaliaCatalog::PIECES;
             }
         };
         $errorLog = ini_set('error_log', '/dev/null');
@@ -350,7 +380,7 @@ final class RegaliaAjaxTest extends TestCase
         // Nor through the domain proxy the base constructor leaves on the model.
         $this->assertFalse(isset($model->Regalia));
         $this->assertFalse(property_exists($model, 'Regalia'));
-        foreach (['load', 'mergePlayers', 'endAllForLegend', 'syncCourtAwards', 'forgetCourtPieces'] as $method) {
+        foreach (['load', 'mergePlayers', 'endAllForLegend', 'syncCourtAwards'] as $method) {
             try {
                 $model->$method(1);
                 $this->fail($method . ' was forwarded to the domain');
@@ -376,8 +406,13 @@ final class RegaliaAjaxTest extends TestCase
         $this->assertSame($this->kingdom, $page->data['Regalia']['Player']['KingdomId']);
         $this->assertSame([$maker], array_column($page->data['Makers'], 'MundaneId'));
         $this->assertArrayNotHasKey('Assignments', $page->data);
+        $html = $this->render($page);
+        $this->assertStringContainsString('data-measure="sash_loop"', $html);
+        $this->assertStringContainsString('<strong>60 in</strong>', $html);
+        $this->assertStringNotContainsString('rg-assignments', $html);
         $this->assertSame(RegaliaCatalog::fields(), $page->data['Fields']);
-        $this->assertSame(RegaliaCatalog::GARMENTS, $page->data['Garments']);
+        $this->assertSame(RegaliaCatalog::PIECES, $page->data['Pieces']);
+        $this->assertSame(RegaliaCatalog::MEASURES, $page->data['Measures']);
         $this->assertSame(RegaliaCatalog::SILHOUETTES, $page->data['Silhouettes']);
         $this->assertSame(Regalia::MAX_TEXT_CHARS, $page->data['MaxTextChars']);
     }
@@ -392,10 +427,18 @@ final class RegaliaAjaxTest extends TestCase
         Regalia::assign($officer, $me, $maker, 'sash');
 
         $officers = $this->page($officer, 'profile', (string) $me);
+        $this->assertSame('../revised-frontend/Regalia_sheet.tpl', $officers->template);
+        $html = $this->render($officers);
+        $this->assertStringContainsString('data-measure="sash_loop"', $html);
+        $this->assertStringContainsString('id="rg-assignments"', $html);
         $this->assertSame([$maker], array_column($officers->data['Assignments'], 'MakerId'));
         $this->assertArrayNotHasKey('Makers', $officers->data);
 
         $makers = $this->page($maker, 'profile', (string) $me);
+        $this->assertSame('../revised-frontend/Regalia_sheet.tpl', $makers->template);
+        $html = $this->render($makers);
+        $this->assertStringNotContainsString('id="rg-assignments"', $html);
+        $this->assertStringNotContainsString('data-measure="chest"', $html);
         $this->assertSame(['sash_loop'], array_keys($makers->data['Regalia']['Values']));
         $this->assertArrayNotHasKey('Assignments', $makers->data);
         $this->assertArrayNotHasKey('Makers', $makers->data);
@@ -442,7 +485,6 @@ final class RegaliaAjaxTest extends TestCase
         $this->assertTrue($work->data['no_index']);
         $this->assertSame($maker, $work->data['ViewerId']);
         $this->assertSame([$me], array_column($work->data['Work']['PickedBy'], 'MundaneId'));
-        $this->assertSame(RegaliaCatalog::GARMENTS, $work->data['Garments']);
         $html = $this->render($work);
         $this->assertStringContainsString('&lt;b&gt;Sir&lt;/b&gt;', $html);
         $this->assertStringNotContainsString('<b>', $html);

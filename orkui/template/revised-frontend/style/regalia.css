@@ -282,6 +282,36 @@ html[data-theme="dark"] .rg-howto { background: var(--ork-bg-tertiary, #2d3748);
     .rg-badge-n { font-size: 11.5px; }
 }
 
+/* ---------- The measurement list, readiness and the sheet ---------- */
+.rg-units { margin-bottom: 12px; }
+.rg-list { list-style: none; margin: 0; padding: 0; }
+.rg-item { border-top: 1px solid var(--rg-border); padding: 10px 0; }
+.rg-row-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 9px; font-weight: 600; }
+.rg-row-head .rg-value { margin-left: auto; font-weight: 400; }
+.rg-item .rg-hint { margin: 4px 0 6px; }
+.rg-row-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.rg-row-msg { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 5px; font-size: 13px; color: var(--rg-soft); }
+.rg-row-msg:empty { display: none; }
+.rg-row-msg.is-error { color: var(--rg-danger); }
+.rg-page .rg-length { font-size: 16px; }
+.rg-checks { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 4px 0; }
+.rg-check { display: inline-flex; align-items: center; gap: 5px; min-height: 30px; cursor: pointer; }
+.rg-ready { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr)); gap: 6px 14px; }
+.rg-ready li { padding: 6px 0; border-bottom: 1px solid var(--rg-border); }
+.rg-ready strong { display: block; }
+.rg-ready span { color: var(--rg-muted); font-size: 13px; }
+.rg-ready li[data-state="ready"] span { color: var(--rg-ink); font-weight: 600; }
+.rg-sheet { margin: 0; }
+.rg-sheet-row { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 14px; padding: 7px 0; border-bottom: 1px solid var(--rg-border); }
+.rg-sheet-row dt { display: flex; align-items: center; gap: 7px; font-weight: 600; }
+.rg-sheet-row dd { margin: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
+.rg-page .rg-assign-text { width: auto; flex: 1 1 180px; min-width: 0; }
+.rg-page .rg-assign-text[hidden] { display: none; }
+@media (max-width: 600px) {
+    .rg-row-controls .rg-btn, .rg-row-msg .rg-btn, .rg-check { min-height: 44px; }
+    .rg-page .rg-input { min-height: 44px; }
+}
+
 /* ---------- Who can see this, assignments ---------- */
 .rg-who p { margin: 6px 0 10px; color: var(--rg-soft); }
 .rg-makers { list-style: none; margin: 0 0 10px; padding: 0; }

@@ -79,11 +79,11 @@ final class RegaliaLifecycleTest extends TestCase
     }
 
     /** An assignment row written as it stands; $expires is days from now. */
-    private function assignment(int $playerId, int $makerId, string $garment, int $createdBy, int $expires = 100, int $courtAwardId = 0): int
+    private function assignment(int $playerId, int $makerId, string $piece, int $createdBy, int $expires = 100, int $courtAwardId = 0): int
     {
         $this->fixture->pdo()->exec(
-            'INSERT INTO ' . DB_PREFIX . "regalia_assignment (mundane_id, maker_id, garment, court_award_id, created_by, expires_at)
-             VALUES ({$playerId}, {$makerId}, '{$garment}', {$courtAwardId}, {$createdBy}, NOW() + INTERVAL {$expires} DAY)"
+            'INSERT INTO ' . DB_PREFIX . "regalia_assignment (mundane_id, maker_id, piece, court_award_id, created_by, expires_at)
+             VALUES ({$playerId}, {$makerId}, '{$piece}', {$courtAwardId}, {$createdBy}, NOW() + INTERVAL {$expires} DAY)"
         );
 
         return (int) $this->fixture->pdo()->lastInsertId();
@@ -128,7 +128,7 @@ final class RegaliaLifecycleTest extends TestCase
     {
         $from = $this->player('from');
         $to = $this->player('to');
-        $this->save($from, ['Silhouette' => 'tapered', 'Unit' => 'cm', 'Fields' => ['chest' => '100', 'waist' => '80', 'avoid_materials' => "wool \u{1F411}"]]);
+        $this->save($from, ['Silhouette' => 'tapered', 'Unit' => 'cm', 'Fields' => ['chest' => '100', 'waist' => '80', 'general_notes' => "wool \u{1F411}"]]);
         $this->save($to, ['Silhouette' => 'full', 'Unit' => 'in', 'Fields' => ['chest' => '44']]);
         $mine = Regalia::load($to);
 
@@ -138,7 +138,7 @@ final class RegaliaLifecycleTest extends TestCase
         $this->assertSame(['full', 'in'], [$after['Silhouette'], $after['Unit']]);
         $this->assertSame($mine['Values']['chest'], $after['Values']['chest']);
         $this->assertSame('80.00000', $after['Values']['waist']['Cm']);
-        $this->assertSame("wool \u{1F411}", $after['Values']['avoid_materials']['Value']);
+        $this->assertSame("wool \u{1F411}", $after['Values']['general_notes']['Value']);
         $this->assertNothingLeft($from);
     }
 
@@ -217,7 +217,7 @@ final class RegaliaLifecycleTest extends TestCase
         $courtBelt = $this->assignment($from, $maker, 'belt', $officer, 30, 2000000000);
         // An expired row is not open, so it is only re-pointed.
         $expired = $this->assignment($from, $maker, 'belt', $officer, -1);
-        $history = $this->assignment($from, $maker, 'head', $from);
+        $history = $this->assignment($from, $maker, 'circlet', $from);
         $this->fixture->pdo()->exec('UPDATE ' . DB_PREFIX . "regalia_assignment SET ended_at = NOW(), ended_by = {$from}, end_reason = 'removed' WHERE assignment_id = {$history}");
 
         $this->assertTrue(Regalia::mergePlayers($from, $to));
@@ -265,7 +265,7 @@ final class RegaliaLifecycleTest extends TestCase
 
         $this->assertSame($to, (int) $this->fixture->value('court_award', 'regalia_maker_id', "court_award_id = {$line}"));
         $this->assertSame($version + 1, (int) $this->fixture->value('court_award', 'row_version', "court_award_id = {$line}"));
-        $this->assertSame(['belt'], Regalia::access($to, $wearer)['Garments']);
+        $this->assertSame(['belt'], Regalia::access($to, $wearer)['Pieces']);
         $this->assertOpen($id, $wearer, $to);
     }
 

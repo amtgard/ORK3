@@ -10,7 +10,7 @@
  * session, and checks permission itself.
  *
  * Deliberately not forwarded: load(), which is unfiltered (view() is the only
- * read path), and the merge, Legend and court-line hooks, which check no
+ * read path), and the merge, Legend and court hooks, which check no
  * permission and are called from inside the domain.
  *
  * access() and everything that asks it (view, can_open, assign, renew, remove,
@@ -42,10 +42,27 @@ class Model_Regalia extends Model
         throw new BadMethodCallException('Model_Regalia has no method ' . $method . '.');
     }
 
-    /** @return array<string, string> garment key => label, in catalog order */
-    public function garments(): array
+    /** @return array<string, array<string, mixed>> every piece, in catalog order */
+    public function pieces(): array
     {
-        return RegaliaCatalog::GARMENTS;
+        return RegaliaCatalog::PIECES;
+    }
+
+    /** @return array<string, array<string, mixed>> every measurement; its position is its number */
+    public function measures(): array
+    {
+        return RegaliaCatalog::MEASURES;
+    }
+
+    /** @return array<string, array<string, string>> group label => [piece => label], for drop-downs */
+    public function piece_options(): array
+    {
+        return RegaliaCatalog::pieceOptions();
+    }
+
+    public function piece_name(string $piece, string $label = ''): string
+    {
+        return RegaliaCatalog::pieceName($piece, $label);
     }
 
     /** @return array<string, string> silhouette key => label */
@@ -65,10 +82,30 @@ class Model_Regalia extends Model
         return Regalia::MAX_TEXT_CHARS;
     }
 
-    /** @param array<string, mixed> $input Silhouette, Unit and Fields, each optional */
+    /** @param array<string, mixed> $input Silhouette, Unit, NoReminders, Fields and Confirm, each optional */
     public function save(int $uid, int $playerId, array $input): array
     {
         return Regalia::save($uid, $playerId, $input);
+    }
+
+    public function recheck(int $uid): array
+    {
+        return Regalia::recheck($uid);
+    }
+
+    public function clear_all(int $uid): array
+    {
+        return Regalia::clearAll($uid);
+    }
+
+    public function starter_card(int $uid): ?array
+    {
+        return Regalia::starterCard($uid);
+    }
+
+    public function hide_card(int $uid): array
+    {
+        return Regalia::hideCard($uid);
     }
 
     public function access(int $viewer, int $playerId): array
@@ -132,9 +169,9 @@ class Model_Regalia extends Model
         return Regalia::coordinators($uid, $kingdomId);
     }
 
-    public function assign(int $uid, int $playerId, int $makerId, string $garment, int $courtAwardId = 0): array
+    public function assign(int $uid, int $playerId, int $makerId, string $piece, string $label = '', string $note = ''): array
     {
-        return Regalia::assign($uid, $playerId, $makerId, $garment, $courtAwardId);
+        return Regalia::assign($uid, $playerId, $makerId, $piece, $label, $note);
     }
 
     public function renew(int $uid, int $assignmentId): array
@@ -162,20 +199,5 @@ class Model_Regalia extends Model
     public function work_for(int $uid): array
     {
         return Regalia::workFor($uid);
-    }
-
-    /** @return list<string> */
-    public function suggest_garments(string $awardName, bool $isTitle = true): array
-    {
-        return Regalia::suggestGarments($awardName, $isTitle);
-    }
-
-    /**
-     * @param list<int> $courtAwardIds
-     * @return array<int, list<string>>
-     */
-    public function court_pieces(array $courtAwardIds): array
-    {
-        return Regalia::courtPieces($courtAwardIds);
     }
 }

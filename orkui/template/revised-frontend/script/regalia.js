@@ -1,18 +1,16 @@
 /* ============================================================
    Regalia pages:
-   - the player's Regalia page (Regalia_profile.tpl, #rg-page): garment tabs,
-     the line labels on the figure, saving, picked makers and (for officers
-     and coordinators) assignments;
+   - the player's own page (Regalia_profile.tpl, #rg-page): saving one field
+     at a time, the second look, readiness and picked makers;
+   - everyone else's read-only sheet (Regalia_sheet.tpl, #rg-page): the jobs
+     panel for officers and coordinators, and printing;
    - the maker's work list (Regalia_work.tpl, #rg-work): Mark piece done;
    - the kingdom's Regalia Coordinators panel in the Kingdom Admin modal
      (Kingdomnew_index.tpl, #kn-rgc): appoint and remove coordinators.
-   Writes go to RegaliaAjax. The regalia pages then reload, so every value,
-   date and unit shown comes from the server; the coordinator panel updates
-   in place, since a reload would close the Admin modal.
-
-   Saving sends only the fields the player changed: the page shows lengths
-   rounded to the unit, and sending them back unchanged would rewrite the
-   stored value and its date.
+   Writes go to RegaliaAjax. Maker and job changes then reload, so what is
+   shown comes from the server; a size or style save updates in place from the
+   reply, and the coordinator panel updates in place, since a reload would
+   close the Admin modal.
 
    Everything a user typed (names, values) reaches the DOM through
    textContent or escaped markup, never raw HTML.
@@ -26,13 +24,9 @@
     var UIR = page.getAttribute('data-uir') || '';
     var PID = page.getAttribute('data-player') || '0';
     var KID = page.getAttribute('data-kingdom') || '0';
-    var UNIT = page.getAttribute('data-unit') === 'cm' ? 'cm' : 'in';
-    var CAN_EDIT = page.getAttribute('data-can-edit') === '1';
     var DEBOUNCE = typeof AUTOCOMPLETE_DEBOUNCE_MS === 'number' ? AUTOCOMPLETE_DEBOUNCE_MS : 250;
-    var area = document.getElementById('rg-area');
 
     function $all(sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); }
-    function cssKey(k) { return String(k).replace(/[^a-z0-9_-]/gi, ''); }
 
     /* ---------- Talking to RegaliaAjax ---------- */
 
@@ -109,7 +103,7 @@
      */
     var pendingEdits = function () { return false; };
     var leaving = false;
-    var EDITS_FIRST = 'Save or discard your measurement and style changes first: this reloads the page.';
+    var EDITS_FIRST = 'Save your measurement and style changes first: this reloads the page.';
 
     /** True (and says why in msgEl) when unsaved edits would be lost. */
     function blockedByEdits(msgEl) {
@@ -135,82 +129,6 @@
         var flash = document.getElementById('rg-toast') ? sessionStorage.getItem('rg-flash') : null;
         if (flash) { sessionStorage.removeItem('rg-flash'); setTimeout(function () { toast(flash); }, 50); }
     } catch (e) { /* storage blocked */ }
-
-    /* ---------- Tabs, line focus and how-to ---------- */
-
-    function currentGarment() { return area ? area.getAttribute('data-garment') : ''; }
-
-    function activate(garment, focusTab) {
-        if (!area) return;
-        var tab = document.querySelector('.rg-tab[data-garment="' + cssKey(garment) + '"]');
-        if (!tab) return;
-        area.setAttribute('data-garment', garment);
-        area.setAttribute('aria-labelledby', tab.id);
-        $all('.rg-tab').forEach(function (t) {
-            var on = t === tab;
-            t.classList.toggle('is-active', on);
-            t.setAttribute('aria-selected', on ? 'true' : 'false');
-            t.tabIndex = on ? 0 : -1;
-        });
-        $all('[data-garment]', area).forEach(function (el) {
-            el.classList.toggle('is-active', el.getAttribute('data-garment') === garment);
-        });
-        if (focusTab) tab.focus();
-        var first = document.querySelector('.rg-labels.is-active .rg-mlabel');
-        highlight(first ? first.getAttribute('data-key') : '');
-        try { history.replaceState(null, '', '#piece-' + garment); } catch (e) { /* file: or sandbox */ }
-    }
-
-    function highlight(key) {
-        $all('.rg-line.is-focus, .rg-mlabel.is-focus').forEach(function (el) { el.classList.remove('is-focus'); });
-        var howto = document.getElementById('rg-howto');
-        if (!key) { if (howto) howto.hidden = true; return; }
-        var k = cssKey(key);
-        $all('.rg-gl.is-active .rg-line[data-key="' + k + '"], .rg-labels.is-active .rg-mlabel[data-key="' + k + '"]')
-            .forEach(function (el) { el.classList.add('is-focus'); });
-        var label = document.querySelector('.rg-labels.is-active .rg-mlabel[data-key="' + k + '"]');
-        if (howto && label) {
-            document.getElementById('rg-howto-label').textContent = label.getAttribute('data-label') || '';
-            document.getElementById('rg-howto-text').textContent = label.getAttribute('data-howto') || '';
-            howto.hidden = !label.getAttribute('data-howto');
-        }
-    }
-
-    $all('.rg-tab').forEach(function (tab, i, tabs) {
-        tab.tabIndex = tab.classList.contains('is-active') ? 0 : -1;
-        tab.addEventListener('click', function () { activate(tab.getAttribute('data-garment')); });
-        tab.addEventListener('keydown', function (e) {
-            var step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
-            if (e.key === 'Home') step = -i;
-            if (e.key === 'End') step = tabs.length - 1 - i;
-            if (!step) return;
-            e.preventDefault();
-            var next = tabs[(i + step + tabs.length) % tabs.length];
-            activate(next.getAttribute('data-garment'), true);
-        });
-    });
-
-    $all('.rg-mlabel').forEach(function (label) {
-        var key = label.getAttribute('data-key');
-        label.addEventListener('focusin', function () { highlight(key); });
-        label.addEventListener('mouseenter', function () { highlight(key); });
-    });
-    $all('.rg-line').forEach(function (line) {
-        line.addEventListener('click', function () {
-            var key = line.getAttribute('data-key');
-            highlight(key);
-            var input = document.querySelector('.rg-labels.is-active .rg-input[data-key="' + cssKey(key) + '"]');
-            if (input) input.focus();
-        });
-    });
-
-    var fromHash = (location.hash || '').replace(/^#piece-/, '');
-    if (fromHash && document.querySelector('.rg-tab[data-garment="' + cssKey(fromHash) + '"]')) {
-        activate(fromHash);
-    } else if (area) {
-        var firstLabel = document.querySelector('.rg-labels.is-active .rg-mlabel');
-        highlight(firstLabel ? firstLabel.getAttribute('data-key') : '');
-    }
 
     var printBtn = document.getElementById('rg-print');
     if (printBtn) printBtn.addEventListener('click', function () { window.print(); });
@@ -611,12 +529,17 @@
         playerSearch(document.getElementById('rg-assign-search'), asgMaker, document.getElementById('rg-assign-results'), function (id) {
             asgBtn.disabled = !id;
         });
+        var asgPiece = document.getElementById('rg-assign-piece');
+        var asgLabel = document.getElementById('rg-assign-label');
+        asgPiece.addEventListener('change', function () { asgLabel.hidden = asgPiece.value !== 'other'; });
         asgBtn.addEventListener('click', function () {
             if (!asgMaker.value || blockedByEdits(asgMsg)) return;
             asgBtn.disabled = true;
             post('assign/' + encodeURIComponent(PID), {
                 MakerId: asgMaker.value,
-                Garment: document.getElementById('rg-assign-garment').value
+                Piece: document.getElementById('rg-assign-piece').value,
+                Label: document.getElementById('rg-assign-label').hidden ? '' : document.getElementById('rg-assign-label').value,
+                Note: document.getElementById('rg-assign-note').value
             }).then(function (r) {
                 if (r.status === 0) { reloadWith('Maker assigned. They have been notified.'); return; }
                 say(asgMsg, r, true);
@@ -648,266 +571,157 @@
         });
     }
 
-    if (!CAN_EDIT) return;
+    /* ---------- The player's own sizes and style ---------- */
 
-    /* ---------- The player's own editing ---------- */
+    var rows = $all('.rg-row');
+    if (!rows.length) return;
 
-    var saveBar = document.getElementById('rg-savebar');
-    var status = document.getElementById('rg-status');
-    var saveBtn = document.getElementById('rg-save');
-    var discardBtn = document.getElementById('rg-discard');
-    var busy = false;
+    var shorts = {};
+    try { shorts = JSON.parse(page.getAttribute('data-shorts') || '{}') || {}; } catch (e) { shorts = {}; }
+    var unit = page.getAttribute('data-unit') === 'cm' ? 'cm' : 'in';
 
-    /** The current value of every field, one entry per key. */
-    function current() {
-        var out = {};
-        $all('.rg-input').forEach(function (el) {
-            var k = el.getAttribute('data-key');
-            if (!(k in out)) out[k] = { value: el.value, orig: el.getAttribute('data-orig') || '', el: el };
-        });
-        $all('.rg-choice').forEach(function (fs) {
-            var k = fs.getAttribute('data-key');
-            var checked = fs.querySelector('.rg-choice-input:checked');
-            out[k] = { value: checked ? checked.value : '', orig: fs.getAttribute('data-orig') || '', el: fs };
-        });
-        return out;
-    }
-
-    function normalise(kind, v) {
-        if (kind === 'length') return v.trim().replace(',', '.');
-        return v;
-    }
-
-    /** 62.50 typed over a stored 62.5 is no change. Only plain numbers compare. */
-    function sameNumber(a, b) {
-        var re = /^\d+(\.\d+)?$/;
-        return re.test(a) && re.test(b) && Number(a) === Number(b);
-    }
-
-    function changed() {
-        var all = current();
-        var out = {};
-        Object.keys(all).forEach(function (k) {
-            var f = all[k];
-            var kind = f.el.getAttribute('data-kind');
-            var v = normalise(kind, f.value);
-            if (v === f.orig || (kind === 'length' && sameNumber(v, f.orig))) return;
-            out[k] = { value: v, el: f.el, kind: kind };
-        });
-        return out;
-    }
-
-    pendingEdits = function () { return Object.keys(changed()).length > 0; };
-
-    /** After edits are stored: they are the new baseline, so they are not sent again. */
-    function markSaved(edits) {
-        Object.keys(edits).forEach(function (k) {
-            $all('.rg-input[data-key="' + cssKey(k) + '"]').forEach(function (el) {
-                el.setAttribute('data-orig', edits[k].value);
-                el.value = edits[k].value;
-            });
-            $all('.rg-choice[data-key="' + cssKey(k) + '"]').forEach(function (fs) { fs.setAttribute('data-orig', edits[k].value); });
-        });
-    }
-
-    function refreshBar() {
-        var n = Object.keys(changed()).length;
-        saveBar.hidden = n === 0 && !status.classList.contains('is-error');
-        if (!busy && !status.classList.contains('is-error')) {
-            status.textContent = n === 1 ? 'You have 1 unsaved change.' : 'You have ' + n + ' unsaved changes.';
+    function valueOf(row) {
+        if (row.getAttribute('data-kind') === 'multi') {
+            return $all('input[type="checkbox"]:checked', row).map(function (c) { return c.value; }).join(',');
         }
+        var control = row.querySelector('input[type="text"], select, textarea');
+        return control ? control.value : '';
     }
 
-    function clearErrors() {
-        $all('.rg-input.is-invalid').forEach(function (el) { el.classList.remove('is-invalid'); el.removeAttribute('aria-invalid'); });
-        $all('.rg-field-error').forEach(function (el) { el.hidden = true; el.textContent = ''; });
-        $all('.rg-mlabel.has-error').forEach(function (el) { el.classList.remove('has-error'); });
-        status.classList.remove('is-error');
-    }
-
-    function fieldLabel(key) {
-        var l = document.querySelector('.rg-mlabel[data-key="' + cssKey(key) + '"]');
-        if (l) return l.getAttribute('data-label');
-        var s = document.querySelector('[data-key="' + cssKey(key) + '"]');
-        var sf = s ? s.closest('.rg-sfield') : null;
-        var lab = sf ? sf.querySelector('.rg-sfield-label') : null;
-        return lab ? lab.textContent : key;
-    }
-
-    /** Marks one field wrong, shows its piece, and says so in the save bar. */
-    function fieldError(key, msg) {
-        var k = cssKey(key);
-        var input = null;
-        $all('.rg-input[data-key="' + k + '"]').forEach(function (el) {
-            el.classList.add('is-invalid');
-            el.setAttribute('aria-invalid', 'true');
-            if (!input || el.closest('.is-active')) input = el;
-        });
-        $all('.rg-field-error[data-key="' + k + '"]').forEach(function (el) {
-            el.textContent = msg;
-            el.hidden = false;
-            var box = el.closest('.rg-mlabel');
-            if (box) box.classList.add('has-error');
-        });
-        var holder = input ? input.closest('[data-garment]') : null;
-        if (holder && !holder.classList.contains('is-active') && holder.closest('#rg-area')) {
-            activate(holder.getAttribute('data-garment'));
-            input = document.querySelector('.rg-labels.is-active .rg-input[data-key="' + k + '"]') || input;
+    function setValue(row, value) {
+        if (row.getAttribute('data-kind') === 'multi') {
+            var on = value ? value.split(',') : [];
+            $all('input[type="checkbox"]', row).forEach(function (c) { c.checked = on.indexOf(c.value) !== -1; });
+        } else {
+            row.querySelector('input[type="text"], select, textarea').value = value;
         }
-        status.textContent = fieldLabel(key) + ': ' + msg;
-        status.classList.add('is-error');
-        saveBar.hidden = false;
-        if (input) input.focus();
+        row.setAttribute('data-orig', value);
     }
 
-    var LENGTH_RE = { in: /^\d{1,3}(\.\d{1,3})?$/, cm: /^\d{1,3}(\.\d{1,2})?$/ };
-    var LENGTH_MSG = {
-        in: 'Use a number above zero with up to three decimals, like 62.5.',
-        cm: 'Use a number above zero with up to two decimals, like 158.75.'
+    pendingEdits = function () {
+        return rows.some(function (row) { return valueOf(row) !== row.getAttribute('data-orig'); });
     };
 
-    /** Checks the changed lengths in the unit they were typed in; true when all are fine. */
-    function validate(edits, unit) {
-        var keys = Object.keys(edits);
-        for (var i = 0; i < keys.length; i++) {
-            var e = edits[keys[i]];
-            if (e.kind === 'length' && e.value !== '' && (!LENGTH_RE[unit].test(e.value) || parseFloat(e.value) <= 0)) {
-                fieldError(keys[i], LENGTH_MSG[unit]);
-                return false;
-            }
-        }
-        return true;
-    }
-
-    /** Saves the changed fields (plus extra form fields); resolves to the envelope. */
-    function saveChanges(edits, extra) {
-        var fields = {};
-        Object.keys(edits).forEach(function (k) { fields['Fields[' + k + ']'] = edits[k].value; });
-        Object.keys(extra || {}).forEach(function (k) { fields[k] = extra[k]; });
-        return post('save/' + encodeURIComponent(PID), fields);
-    }
-
-    function showSaveError(r) {
-        if (r.field && r.field !== 'Fields' && r.field !== 'Unit' && r.field !== 'Silhouette' && document.querySelector('[data-key="' + cssKey(r.field) + '"]')) {
-            fieldError(r.field, errorOf(r));
+    function showValue(key, v) {
+        var shown = document.querySelector('[data-shown="' + key + '"]');
+        if (!shown) return;
+        shown.textContent = '';
+        if (!v) {
+            var none = document.createElement('span');
+            none.className = 'rg-empty';
+            none.textContent = 'Not given';
+            shown.appendChild(none);
             return;
         }
-        say(status, r, true);
-        saveBar.hidden = false;
+        var strong = document.createElement('strong');
+        strong.textContent = v.Value + ' ' + unit;
+        var other = document.createElement('span');
+        other.className = 'rg-other-unit';
+        other.textContent = ' (' + v.Other + ' ' + (unit === 'in' ? 'cm' : 'in') + ')';
+        shown.appendChild(strong);
+        shown.appendChild(other);
     }
 
-    function setBusy(on) {
-        busy = on;
-        saveBtn.disabled = on;
-        discardBtn.disabled = on;
-        $all('input[name="rg-unit"], input[name="rg-silhouette"]').forEach(function (el) { el.disabled = on; });
+    function showReadiness(readiness) {
+        $all('#rg-ready li').forEach(function (li) {
+            var r = readiness[li.getAttribute('data-piece')];
+            if (!r) return;
+            li.setAttribute('data-state', r.State);
+            li.querySelector('span').textContent = r.State === 'ready' ? 'Ready'
+                : r.State === 'missing' ? 'Missing: ' + r.Missing.map(function (k) { return String(shorts[k] || k).toLowerCase(); }).join(', ')
+                : 'No sizes needed';
+        });
     }
 
-    page.addEventListener('input', function (e) {
-        var el = e.target;
-        if (!el.classList || !el.classList.contains('rg-input')) return;
-        var k = el.getAttribute('data-key');
-        // A measurement shared by two pieces has one input on each tab.
-        $all('.rg-input[data-key="' + cssKey(k) + '"]').forEach(function (other) {
-            if (other !== el) other.value = el.value;
-        });
-        if (el.classList.contains('is-invalid')) {
-            $all('.rg-input[data-key="' + cssKey(k) + '"]').forEach(function (o) { o.classList.remove('is-invalid'); o.removeAttribute('aria-invalid'); });
-            $all('.rg-field-error[data-key="' + cssKey(k) + '"]').forEach(function (m) {
-                m.hidden = true;
-                var box = m.closest('.rg-mlabel');
-                if (box) box.classList.remove('has-error');
-            });
-            status.classList.remove('is-error');
-        }
-        refreshBar();
-    });
-    page.addEventListener('change', function (e) {
-        if (e.target.classList && e.target.classList.contains('rg-choice-input')) refreshBar();
-    });
-
-    saveBtn.addEventListener('click', function () {
-        if (busy) return;
-        clearErrors();
-        var edits = changed();
-        if (!Object.keys(edits).length) { refreshBar(); return; }
-        if (!validate(edits, UNIT)) return;
-        setBusy(true);
-        status.textContent = 'Saving…';
-        saveChanges(edits).then(function (r) {
-            if (r.status === 0) { reloadWith('Saved.'); return; }
-            setBusy(false);
-            showSaveError(r);
-        });
-    });
-
-    discardBtn.addEventListener('click', function () {
-        clearErrors();
-        $all('.rg-input').forEach(function (el) { el.value = el.getAttribute('data-orig') || ''; });
-        $all('.rg-choice').forEach(function (fs) {
-            var orig = fs.getAttribute('data-orig') || '';
-            $all('.rg-choice-input', fs).forEach(function (r) { r.checked = r.value === orig; });
-        });
-        refreshBar();
-    });
-
-    /* Silhouette: saves on its own (only that field) and redraws at once. */
-    var shownShape = page.getAttribute('data-silhouette');
-    function showShape(shape) {
-        $all('.rg-figure').forEach(function (svg) {
-            svg.classList.toggle('is-current', svg.getAttribute('data-silhouette') === shape);
-        });
-        var focusedLabel = document.querySelector('.rg-labels.is-active .rg-mlabel.is-focus');
-        highlight(focusedLabel ? focusedLabel.getAttribute('data-key') : '');
+    function pieceNames(keys) {
+        return keys.map(function (k) {
+            var li = document.querySelector('#rg-ready li[data-piece="' + k + '"]');
+            return li ? String(li.getAttribute('data-name')).toLowerCase() : k;
+        }).join(', ');
     }
-    $all('input[name="rg-silhouette"]').forEach(function (radio) {
-        radio.addEventListener('change', function () {
-            if (!radio.checked || busy) return;
-            var prev = shownShape;
-            shownShape = radio.value;
-            showShape(radio.value);
-            post('save/' + encodeURIComponent(PID), { Silhouette: radio.value }).then(function (r) {
-                if (r.status === 0) {
-                    page.setAttribute('data-silhouette', radio.value);
-                    toast('Silhouette saved.');
-                    return;
-                }
-                shownShape = prev;
-                var back = document.getElementById('rg-shape-' + cssKey(prev));
-                if (back) back.checked = true;
-                showShape(prev);
-                toast(errorOf(r), true);
-            });
+
+    /** Takes a save's reply: other rows may have changed too (a color leaves the other list). */
+    function applySaved(saved, r) {
+        rows.forEach(function (row) {
+            var key = row.getAttribute('data-key');
+            var v = r.values[key];
+            var colors = key === 'fav_colors' || key === 'avoid_colors';
+            if (row === saved || (colors && valueOf(row) === row.getAttribute('data-orig'))) {
+                setValue(row, v ? v.Value : '');
+            }
+            if (row.getAttribute('data-kind') === 'length' && row === saved) showValue(key, v);
+        });
+        showReadiness(r.readiness);
+        var status = document.getElementById('rg-status');
+        status.textContent = r.unlocked.length ? 'Unlocked: ' + pieceNames(r.unlocked) + '.'
+            : (r.lost.length ? 'No longer ready: ' + pieceNames(r.lost) + '.' : '');
+    }
+
+    function button(text, primary, onClick) {
+        var b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'rg-btn rg-btn-small ' + (primary ? 'rg-btn-primary' : 'rg-btn-ghost');
+        b.textContent = text;
+        b.addEventListener('click', onClick);
+        return b;
+    }
+
+    /** A value outside the usual range: keep it, or change it. */
+    function secondLook(row, r, msg) {
+        var input = row.querySelector('input[type="text"]');
+        msg.textContent = r.question === 'unit' ? 'Did you mean ' + r.suggest + '? '
+            : r.typed + ' is unusual for this measurement. Check the tape, or keep it if it is right. ';
+        var use = r.question === 'unit'
+            ? button('Use ' + r.suggest, true, function () { input.value = r.suggest; saveRow(row); })
+            : button('Change it', false, function () { msg.textContent = ''; input.focus(); });
+        msg.appendChild(use);
+        msg.appendChild(button('Keep ' + r.typed, r.question !== 'unit', function () { saveRow(row, true); }));
+        use.focus();
+    }
+
+    function saveRow(row, confirmed) {
+        var key = row.getAttribute('data-key');
+        var msg = row.querySelector('.rg-row-msg');
+        var submit = row.querySelector('button[type="submit"]');
+        var fields = {};
+        fields['Fields[' + key + ']'] = valueOf(row);
+        if (confirmed) fields['Confirm[0]'] = key;
+        submit.disabled = true;
+        msg.classList.remove('is-error');
+        msg.textContent = 'Saving\u2026';
+        post('save/' + encodeURIComponent(PID), fields).then(function (r) {
+            submit.disabled = false;
+            if (r.status === 0) {
+                msg.textContent = 'Saved.';
+                applySaved(row, r);
+            } else if (r.status === 2) {
+                secondLook(row, r, msg);
+            } else {
+                say(msg, r, true);
+            }
+        });
+    }
+
+    rows.forEach(function (row) {
+        row.addEventListener('submit', function (e) {
+            e.preventDefault();
+            saveRow(row);
         });
     });
 
-    /*
-     * Units: any unsaved edits are saved first, in the unit they were typed
-     * in; then the unit is saved and the page redraws from the server.
-     */
+    // A new unit rewrites every shown value, so it reloads.
     $all('input[name="rg-unit"]').forEach(function (radio) {
         radio.addEventListener('change', function () {
-            if (!radio.checked || busy) return;
+            var status = document.getElementById('rg-status');
             var revert = function () {
-                var back = document.getElementById('rg-unit-' + UNIT);
-                if (back) back.checked = true;
+                var was = document.getElementById('rg-unit-' + unit);
+                if (was) was.checked = true;
             };
-            clearErrors();
-            var edits = changed();
-            if (!validate(edits, UNIT)) { revert(); return; }
-            setBusy(true);
-            var first = Object.keys(edits).length ? saveChanges(edits) : Promise.resolve({ status: 0 });
-            first.then(function (r) {
-                if (r.status !== 0) { setBusy(false); revert(); showSaveError(r); return null; }
-                markSaved(edits);
-                return post('save/' + encodeURIComponent(PID), { Unit: radio.value });
-            }).then(function (r) {
-                if (!r) return;
-                if (r.status === 0) { reloadWith(radio.value === 'cm' ? 'Now showing centimetres.' : 'Now showing inches.'); return; }
-                setBusy(false);
+            if (blockedByEdits(status)) { revert(); toast(EDITS_FIRST, true); return; }
+            post('save/' + encodeURIComponent(PID), { Unit: radio.value }).then(function (r) {
+                if (r.status === 0) { reloadWith('Units changed.'); return; }
                 revert();
                 toast(errorOf(r), true);
-                refreshBar();
             });
         });
     });

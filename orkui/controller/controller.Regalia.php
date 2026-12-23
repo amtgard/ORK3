@@ -17,9 +17,10 @@ class Controller_Regalia extends Controller
 
     /**
      * One player's regalia page. The template gets $Error alone when the viewer
-     * may see nothing. Otherwise $Regalia (the permitted view), the catalog, and
-     * then $Makers for the player themself or $Assignments for an officer or
-     * coordinator over them, never both, so never $Assignments to the player.
+     * may see nothing. The player themself gets Regalia_profile.tpl with their
+     * $Makers; everyone else allowed in gets Regalia_sheet.tpl, with
+     * $Assignments for an officer or coordinator over the player. Never both,
+     * so never $Assignments to the player.
      */
     public function profile($id = null)
     {
@@ -40,14 +41,19 @@ class Controller_Regalia extends Controller
             $page = [
                 'Regalia' => $view,
                 'Fields' => $this->Regalia->fields(),
-                'Garments' => $this->Regalia->garments(),
+                'Measures' => $this->Regalia->measures(),
+                'Pieces' => $this->Regalia->pieces(),
+                'PieceOptions' => $this->Regalia->piece_options(),
                 'Silhouettes' => $this->Regalia->silhouettes(),
                 'MaxTextChars' => $this->Regalia->max_text_chars(),
             ];
             if ($view['Access']['Level'] === 'owner') {
                 $page['Makers'] = $this->Regalia->makers($uid);
-            } elseif ($view['Access']['CanAssign']) {
-                $page['Assignments'] = $this->Regalia->list_for_player($uid, $playerId);
+            } else {
+                $this->template = '../revised-frontend/Regalia_sheet.tpl';
+                if ($view['Access']['CanAssign']) {
+                    $page['Assignments'] = $this->Regalia->list_for_player($uid, $playerId);
+                }
             }
         } catch (Throwable $e) {
             $this->unavailable('profile', $e);
@@ -75,7 +81,6 @@ class Controller_Regalia extends Controller
             return;
         }
         $this->data['Work'] = $work;
-        $this->data['Garments'] = $this->Regalia->garments();
     }
 
     /**

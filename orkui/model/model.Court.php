@@ -163,11 +163,10 @@ class Model_Court extends Model
         return $this->_court()->updateAward($court_award_id, $fields, $expectedRowVersion);
     }
 
-    // One award save: the fields, the maker-to-status rule and the regalia maker's
-    // measurement access (Court::updateAwardWithRegalia).
-    public function update_award_with_regalia($uid, $court_award_id, array $fields, ?array $garments, $expectedRowVersion = null)
+    // One award save: the fields and the maker-to-status rule.
+    public function update_award_with_maker_rule($court_award_id, array $fields, $expectedRowVersion = null)
     {
-        return $this->_court()->updateAwardWithRegalia($uid, $court_award_id, $fields, $garments, $expectedRowVersion);
+        return $this->_court()->updateAwardWithMakerRule($court_award_id, $fields, $expectedRowVersion);
     }
 
     public function remove_award($court_award_id)

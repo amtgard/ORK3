@@ -6,6 +6,7 @@
  * is a POST from this site by a logged-in user.
  *
  * Envelope: {status: 0, ...} ok; {status: 1, error, field?} bad request;
+ * {status: 2, field, question, typed, suggest?} a value needs a second look;
  * {status: 3, error} not authorized, or a write from another site; {status: 5,
  * error} not logged in.
  * Authority and every rule are in the domain (class.Regalia.php); this layer only
@@ -19,12 +20,43 @@ class Controller_RegaliaAjax extends Controller
         $this->load_model('Regalia');
     }
 
-    /** Save my profile ({playerId} must be me). Silhouette, Unit and Fields[key] are each optional. */
+    /**
+     * Save my profile ({playerId} must be me). Fields[key], Confirm[], Unit,
+     * Silhouette and NoReminders are each optional. Status 2 asks for a second
+     * look: field, question ('unit' or 'range'), typed and suggest.
+     */
     public function save($p = null)
     {
         $uid = $this->requirePost();
-        $input = array_intersect_key($_POST, ['Silhouette' => 0, 'Unit' => 0, 'Fields' => 0]);
-        $this->reply(fn (): array => $this->Regalia->save($uid, $this->id($p), $input));
+        $input = array_intersect_key($_POST, ['Silhouette' => 0, 'Unit' => 0, 'Fields' => 0, 'Confirm' => 0, 'NoReminders' => 0]);
+        $this->reply(
+            fn (): array => $this->Regalia->save($uid, $this->id($p), $input),
+            ['values' => 'Values', 'readiness' => 'Readiness', 'next' => 'Next', 'unlocked' => 'Unlocked', 'lost' => 'Lost']
+        );
+    }
+
+    /** Every size of mine over a year old is still right. */
+    public function recheck($p = null)
+    {
+        $uid = $this->requirePost();
+        $this->reply(fn (): array => $this->Regalia->recheck($uid), ['values' => 'Values']);
+    }
+
+    /** Delete every size, color and note of mine. */
+    public function clearall($p = null)
+    {
+        $uid = $this->requirePost();
+        $this->reply(
+            fn (): array => $this->Regalia->clear_all($uid),
+            ['values' => 'Values', 'readiness' => 'Readiness', 'next' => 'Next']
+        );
+    }
+
+    /** "Not now" on the starter card. */
+    public function hidecard($p = null)
+    {
+        $uid = $this->requirePost();
+        $this->reply(fn (): array => $this->Regalia->hide_card($uid));
     }
 
     /** Let MakerId read my whole profile. */
@@ -41,13 +73,13 @@ class Controller_RegaliaAjax extends Controller
         $this->reply(fn (): array => $this->Regalia->remove_maker($uid, $this->id($_POST['MakerId'] ?? '')));
     }
 
-    /** Assign MakerId to make one Garment for {playerId}. */
+    /** Give MakerId a manual job: Piece for {playerId}, with an optional Label and Note. */
     public function assign($p = null)
     {
         $uid = $this->requirePost();
-        $garment = $_POST['Garment'] ?? '';
+        $text = static fn (string $key): string => is_string($_POST[$key] ?? null) ? $_POST[$key] : '';
         $this->reply(
-            fn (): array => $this->Regalia->assign($uid, $this->id($p), $this->id($_POST['MakerId'] ?? ''), is_string($garment) ? $garment : ''),
+            fn (): array => $this->Regalia->assign($uid, $this->id($p), $this->id($_POST['MakerId'] ?? ''), $text('Piece'), $text('Label'), $text('Note')),
             ['assignmentId' => 'AssignmentId']
         );
     }
@@ -131,25 +163,10 @@ class Controller_RegaliaAjax extends Controller
         if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
             $this->jsonOut(['status' => 1, 'error' => 'This request must be a POST.']);
         }
-        if (!$this->sameOrigin($_SERVER)) {
+        if (!$this->isSameOrigin()) {
             $this->jsonOut(['status' => 3, 'error' => 'This request came from another site.']);
         }
         return $uid;
-    }
-
-    /**
-     * Refuse only a value that names another site, as Controller_LegendAjax does:
-     * a browser always sends Origin on a cross-site POST.
-     */
-    private function sameOrigin(array $server): bool
-    {
-        foreach (array_filter([$server['HTTP_ORIGIN'] ?? '', $server['HTTP_REFERER'] ?? '']) as $url) {
-            $u = parse_url($url) ?: [];
-            if (strcasecmp(($u['host'] ?? '') . (isset($u['port']) ? ':' . $u['port'] : ''), $server['HTTP_HOST'] ?? '') !== 0) {
-                return false;
-            }
-        }
-        return true;
     }
 
     /** A route or form id; anything but digits reads as 0, which the domain refuses. */
@@ -162,12 +179,26 @@ class Controller_RegaliaAjax extends Controller
     private function envelope(array $r, array $extra): void
     {
         $status = (int) ($r['Status'] ?? 1);
+        if ($status === 2) {
+            $this->jsonOut(array_filter([
+                'status' => 2,
+                'field' => $r['Field'] ?? null,
+                'question' => $r['Question'] ?? null,
+                'typed' => $r['Typed'] ?? null,
+                'suggest' => $r['Suggest'] ?? null,
+            ], static fn ($v): bool => $v !== null));
+            return;
+        }
         if ($status !== 0) {
             $field = isset($r['Field']) ? ['field' => (string) $r['Field']] : [];
             $this->jsonOut(['status' => $status, 'error' => (string) ($r['Error'] ?? 'Request failed.')] + $field);
             return;
         }
-        $this->jsonOut(['status' => 0] + array_map(static fn (string $key) => $r[$key] ?? null, $extra));
+        // values and readiness are maps: an empty one must not read as a list.
+        $this->jsonOut(['status' => 0] + array_map(
+            static fn (string $key) => ($r[$key] ?? null) === [] && in_array($key, ['Values', 'Readiness'], true) ? new stdClass() : ($r[$key] ?? null),
+            $extra
+        ));
     }
 
     /** Protected only so a test can catch the reply in place of the exit. */

@@ -101,14 +101,14 @@ final class RegaliaAccessTest extends TestCase
         $this->assertSame($via, $access['Via']);
         $this->assertFalse($access['CanEdit']);
         $this->assertSame($canAssign, $access['CanAssign']);
-        $this->assertSame(array_keys(RegaliaCatalog::GARMENTS), $access['Garments']);
+        $this->assertSame(array_keys(RegaliaCatalog::PIECES), $access['Pieces']);
     }
 
     private function assertNone(int $viewer, int $playerId): void
     {
         $access = Regalia::access($viewer, $playerId);
         $this->assertSame('none', $access['Level']);
-        $this->assertSame([], $access['Garments']);
+        $this->assertSame([], $access['Pieces']);
         $this->assertFalse($access['CanEdit']);
         $this->assertFalse($access['CanAssign']);
         $this->assertSame(3, Regalia::view($viewer, $playerId)['Status']);
@@ -123,7 +123,7 @@ final class RegaliaAccessTest extends TestCase
         $this->assertSame('owner', $access['Level']);
         $this->assertTrue($access['CanEdit']);
         $this->assertFalse($access['CanAssign']);
-        $this->assertSame(array_keys(RegaliaCatalog::GARMENTS), $access['Garments']);
+        $this->assertSame(array_keys(RegaliaCatalog::PIECES), $access['Pieces']);
 
         $view = Regalia::view($me, $me);
         $this->assertSame(0, $view['Status']);

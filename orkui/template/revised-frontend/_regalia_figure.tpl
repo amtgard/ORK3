@@ -5,9 +5,9 @@
  *
  * The first include defines the geometry helpers (rg_fig_*). Every include
  * with $rgFigShape set prints one <svg class="rg-figure"> for that silhouette,
- * holding the body and, per garment, its lines, number badges and leaders.
+ * holding the body and, per piece, its lines, number badges and leaders.
  * $rgFigLayout is rg_fig_layout()'s result, and $rgFigNumbers maps
- * garment => key => badge number.
+ * piece => key => badge number.
  *
  * Coordinates: the body is drawn on a 120-wide, 256-tall grid (centre x 60).
  * The stage the labels sit on is 600 x 540; the body maps onto it at twice the
@@ -36,16 +36,16 @@ if (!function_exists('rg_fig_layout')) {
     }
 
     /**
-     * How the body sits on the stage for a garment: [x offset, y offset, scale].
+     * How the body sits on the stage for a piece: [x offset, y offset, scale].
      * Head pieces zoom in (the body below is cropped and faded); the rest show
-     * the whole figure at twice its grid size. Passing a garment sets the
+     * the whole figure at twice its grid size. Passing a piece sets the
      * mapping the point helpers below use; passing nothing reads it.
      */
-    function rg_fig_map(?string $garment = null): array
+    function rg_fig_map(?string $piece = null): array
     {
         static $map = [180, 10, 2];
-        if ($garment !== null) {
-            $k = ['head' => 4, 'hood' => 3][$garment] ?? 2;
+        if ($piece !== null) {
+            $k = ['head' => 4, 'hood' => 3][$piece] ?? 2;
             $map = [300 - 60 * $k, $k > 2 ? 12 : 10, $k];
         }
         return $map;
@@ -244,7 +244,7 @@ if (!function_exists('rg_fig_layout')) {
         return $lines;
     }
 
-    /** Which side each garment's labels sit on. */
+    /** Which side each piece's labels sit on. */
     function rg_fig_sides(): array
     {
         return [
@@ -257,15 +257,15 @@ if (!function_exists('rg_fig_layout')) {
     }
 
     /**
-     * Label positions on the 600 x 540 stage, per garment, for the given
+     * Label positions on the 600 x 540 stage, per piece, for the given
      * length keys. Labels keep to their side's column, start level with their
      * line and are pushed apart so none overlap. Order is reading order
      * (top to bottom, left before right), which is also the badge number.
      *
-     * @param array<string, list<string>> $keysByGarment
+     * @param array<string, list<string>> $keysByPiece
      * @return array<string, list<array{key: string, side: string, x: float, y: float, n: int}>>
      */
-    function rg_fig_layout(array $keysByGarment): array
+    function rg_fig_layout(array $keysByPiece): array
     {
         $W = 600;
         $H = 540;
@@ -274,15 +274,15 @@ if (!function_exists('rg_fig_layout')) {
         $gap = 8;
         $sides = rg_fig_sides();
         $out = [];
-        foreach ($keysByGarment as $garment => $keys) {
-            rg_fig_map($garment);
+        foreach ($keysByPiece as $piece => $keys) {
+            rg_fig_map($piece);
             $ref = rg_fig_lines('straight');
             $cols = ['L' => [], 'R' => []];
             foreach ($keys as $key) {
                 if (!isset($ref[$key])) {
                     continue;
                 }
-                $side = $sides[$garment][$key] ?? 'R';
+                $side = $sides[$piece][$key] ?? 'R';
                 $cols[$side][] = ['key' => $key, 'side' => $side, 'ay' => $ref[$key]['anchors'][$side][1]];
             }
             $placed = [];
@@ -311,7 +311,7 @@ if (!function_exists('rg_fig_layout')) {
                 $p['n'] = $i + 1;
             }
             unset($p);
-            $out[$garment] = $placed;
+            $out[$piece] = $placed;
         }
         rg_fig_map('');
         return $out;
@@ -333,7 +333,7 @@ if (!empty($rgFigShape)) {
         [$rgOx, $rgOy, $rgK] = rg_fig_map($rgG);
         $rgLines = rg_fig_lines($rgFigShape);
         ?>
-	<g class="rg-gl<?= $rgG === $rgFigGarment ? ' is-active' : '' ?>" data-garment="<?= htmlspecialchars($rgG, ENT_QUOTES) ?>">
+	<g class="rg-gl<?= $rgG === $rgFigPiece ? ' is-active' : '' ?>" data-piece="<?= htmlspecialchars($rgG, ENT_QUOTES) ?>">
 		<g class="rg-body"<?= $rgK > 2 ? ' mask="url(#' . $rgMask . ')"' : '' ?>><g transform="translate(<?= rg_fig_n($rgOx) ?> <?= rg_fig_n($rgOy) ?>) scale(<?= rg_fig_n($rgK) ?>)">
 			<?php foreach ($rgBody['arms'] as $rgArm): ?><path d="<?= $rgArm ?>"/><?php endforeach; ?>
 			<path d="<?= $rgBody['torso'] ?>"/>
