@@ -1200,8 +1200,19 @@ html[data-theme="dark"] .pna-notif-clearall { color: #718096; }
 <link rel="stylesheet" href="https://cdn.datatables.net/1.13.8/css/jquery.dataTables.min.css">
 <link rel="stylesheet" href="https://cdn.datatables.net/buttons/2.4.2/css/buttons.dataTables.min.css">
 
-<!-- Voting banner — only renders for own profile when there's an active eligible event -->
-<div id="pn-voting-banner" style="display:none; max-width:1200px; margin: 0 auto 12px auto;"></div>
+<!-- Voting banner: open votes and paper-ballot notices, on your own profile only -->
+<style>
+#pn-voting-banner { max-width:1200px; margin:0 auto 12px; }
+.pn-vote { display:flex; flex-wrap:wrap; align-items:center; gap:10px 14px; padding:12px 16px; margin-bottom:10px; border-radius:10px; color:#fff; background:#2b6cb0; }
+.pn-vote-warn { background:#9c4221; } .pn-vote-done { background:#276749; } .pn-vote-info { background:#4a5568; }
+.pn-vote > i { font-size:20px; }
+.pn-vote-body { flex:1 1 240px; min-width:0; overflow-wrap:anywhere; }
+.pn-vote-body strong, .pn-vote-body span { display:block; }
+.pn-vote-body span { font-size:13px; }
+#theme_container .pn-vote-btn { display:inline-flex; align-items:center; min-height:44px; padding:0 16px; border:1px solid #fff; border-radius:8px; background:none; color:#fff; font:inherit; font-weight:600; text-decoration:none; cursor:pointer; }
+#theme_container .pn-vote-btn:hover { background:rgba(255,255,255,0.18); color:#fff; }
+</style>
+<div id="pn-voting-banner" hidden></div>
 
 <!-- =============================================
      ZONE 1: Profile Hero Header
@@ -4670,70 +4681,65 @@ var PnConfig = {
 if (typeof nsKid !== 'undefined' && nsKid === 0 && PnConfig.kingdomId) nsKid = PnConfig.kingdomId;
 
 // ─── Voting banner for own profile ──────────────────────────────────────
-window.VOTING_CSRF = <?= json_encode($VotingCsrf ?? '') ?>;
 (function(){
 	if (!PnConfig.isOwnProfile || !PnConfig.playerId) return;
-	var host = document.getElementById('pn-voting-banner');
+	var host = document.getElementById('pn-voting-banner'), csrf = <?= json_encode($VotingCsrf ?? '') ?>;
 	if (!host) return;
+	function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; }
+	function row(tone, icon, title, text) {
+		var box = el('div', 'pn-vote pn-vote-' + tone), body = el('div', 'pn-vote-body'), i = el('i', 'fas ' + icon);
+		i.setAttribute('aria-hidden', 'true');
+		body.appendChild(el('strong', '', title));
+		body.appendChild(el('span', '', text));
+		box.appendChild(i); box.appendChild(body); host.appendChild(box);
+		return box;
+	}
+	function link(box, id, text, title) {
+		var a = el('a', 'pn-vote-btn', text);
+		a.href = PnConfig.uir + 'Voting/event/' + id;
+		a.setAttribute('aria-label', text + ': ' + title);
+		box.appendChild(a);
+	}
 	fetch(PnConfig.uir + 'VotingAjax/banner/' + PnConfig.playerId, { credentials:'same-origin' })
 		.then(function(r){ return r.json(); })
 		.then(function(j){
 			if (!j || j.status !== 0) return;
-			var events = j.events || [];
-			var notices = j.notices || [];
-			if (!events.length && !notices.length) return;
-			var html = '';
-			notices.forEach(function(n){
-				html += '<div style="display:flex;align-items:center;gap:12px;padding:12px 16px;background:#c05621;color:#fff;border-radius:10px;margin-bottom:10px;">'
-					+ '<i class="fas fa-file-signature" style="font-size:20px;"></i>'
-					+ '<div style="flex:1;"><div style="font-weight:600;">A paper ballot replaced your online vote</div>'
-					+ '<div style="font-size:13px;opacity:0.95;">An event runner recorded a paper ballot for you in "' + escapeHtml(n.title) + '", replacing the vote you cast online.</div></div>'
-					+ '<button data-ack-ballot="' + parseInt(n.voting_ballot_id,10) + '" class="pn-ack-paper" style="background:rgba(255,255,255,0.2);border:none;color:#fff;border-radius:6px;padding:6px 10px;cursor:pointer;">Dismiss</button>'
-					+ '</div>';
+			(j.notices || []).forEach(function(n){
+				var box = row('warn', 'fa-file-signature',
+					n.replaced_online ? 'A paper ballot replaced your online vote' : 'A paper ballot was entered for you',
+					'In “' + n.title + '”. If you did not hand one in, tell your officers.');
+				link(box, n.voting_event_id, 'See it', n.title);
+				var ok = el('button', 'pn-vote-btn', 'Got it');
+				ok.type = 'button';
+				ok.onclick = function(){
+					ok.disabled = true;
+					fetch(PnConfig.uir + 'VotingAjax/ack_paper_notice/' + n.voting_ballot_id, { method:'POST', headers:{'X-CSRF-Token': csrf}, credentials:'same-origin' })
+						.then(function(r){ return r.json(); })
+						.then(function(d){ if (d.status === 0) box.remove(); else ok.disabled = false; })
+						.catch(function(){ ok.disabled = false; });
+				};
+				box.appendChild(ok);
 			});
-			events.forEach(function(e){
-				var endDate = new Date(e.end_date);
-				var endStr  = endDate.toLocaleString(undefined, { month:'short', day:'numeric', hour:'numeric', minute:'2-digit' });
-				var isRevote = e.pending_revote && e.pending_race_count > 0;
-				var isVoted  = !isRevote && e.voted;
-				var headline = isRevote ? 'Re-vote needed: ' + escapeHtml(e.title)
-							: isVoted   ? 'You voted: ' + escapeHtml(e.title)
-										: 'Voting open: ' + escapeHtml(e.title);
-				var subline  = isRevote ? 'Configuration changed — please re-vote on ' + e.pending_race_count + ' race' + (e.pending_race_count === 1 ? '' : 's') + ' · Closes ' + escapeHtml(endStr)
-							: isVoted   ? 'You can change your vote until ' + escapeHtml(endStr)
-										: 'Closes ' + escapeHtml(endStr) + ' · Click to vote';
-				var bg = isRevote ? 'linear-gradient(90deg,#d69e2e,#975a16)'
-					  : isVoted   ? 'linear-gradient(90deg,#38a169,#276749)'
-								  : 'linear-gradient(90deg,#3182ce,#2c5282)';
-				var icon = isRevote ? 'fa-exclamation-circle' : (isVoted ? 'fa-check-circle' : 'fa-vote-yea');
-				html += '<a href="' + PnConfig.uir + 'Voting/event/' + e.voting_event_id + '" style="display:flex;align-items:center;gap:14px;padding:14px 18px;background:' + bg + ';color:#fff;border-radius:10px;text-decoration:none;margin-bottom:10px;box-shadow:0 2px 6px rgba(49,130,206,0.25);">'
-					 + '<i class="fas ' + icon + '" style="font-size:22px;"></i>'
-					 + '<div style="flex:1;"><div style="font-weight:600;font-size:15px;">' + headline + '</div>'
-					 + '<div style="font-size:12px;opacity:0.9;">' + subline + '</div></div>'
-					 + '<i class="fas fa-arrow-right" style="opacity:0.85;"></i></a>';
+			(j.events || []).forEach(function(e){
+				var until = new Date(e.end_iso).toLocaleString(undefined, { month:'short', day:'numeric', hour:'numeric', minute:'2-digit', timeZoneName:'short' });
+				if (e.pending) {
+					link(row('warn', 'fa-exclamation-circle', 'Please vote again: ' + e.title,
+						'The ballot was corrected and your answer in ' + (e.pending === 1 ? 'one race' : e.pending + ' races') + ' was cleared. Closes ' + until + '.'), e.voting_event_id, 'Vote again', e.title);
+				} else if (e.withdrawn.length) {
+					link(row('warn', 'fa-exclamation-circle', e.withdrawn[0].label + ' withdrew: ' + e.title,
+						'Your vote for them no longer counts. You can choose again until ' + until + '.'), e.voting_event_id, 'Change my vote', e.title);
+				} else if (e.voted) {
+					link(row('done', 'fa-check-circle', 'You voted: ' + e.title,
+						(e.held ? 'Your ballot is held until your dues are recorded. ' : '') + 'You can change your vote until ' + until + '.'), e.voting_event_id, 'See my ballot', e.title);
+				} else if (e.blocked) {
+					link(row('info', 'fa-vote-yea', 'Voting is open: ' + e.title, 'You cannot vote yet. ' + e.blocked), e.voting_event_id, 'What to do', e.title);
+				} else {
+					link(row('go', 'fa-vote-yea', 'Voting is open: ' + e.title, 'Closes ' + until + '.'), e.voting_event_id, 'Vote', e.title);
+				}
 			});
-			host.innerHTML = html;
-			host.style.display = 'block';
-			Array.prototype.forEach.call(host.querySelectorAll('.pn-ack-paper'), function(btn){
-				btn.addEventListener('click', function(e){
-					e.preventDefault(); e.stopPropagation();
-					var bid = parseInt(btn.getAttribute('data-ack-ballot'),10);
-					fetch(PnConfig.uir + 'VotingAjax/ack_paper_notice/' + bid, { method:'POST', headers:{'X-CSRF-Token': (window.VOTING_CSRF||'')}, credentials:'same-origin' })
-						.then(function(response){
-							if (!response.ok) return;
-							return response.json().then(function(data){
-								if (data && typeof data.status !== 'undefined' && parseInt(data.status, 10) !== 0) return;
-								var w = btn.closest('div'); if (w && w.parentNode) w.parentNode.removeChild(w);
-							}).catch(function(){
-								var w = btn.closest('div'); if (w && w.parentNode) w.parentNode.removeChild(w);
-							});
-						})
-						.catch(function(){});
-				});
-			});
+			host.hidden = !host.children.length;
 		})
 		.catch(function(){});
-	function escapeHtml(s){ return String(s).replace(/[&<>"']/g, function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];}); }
 })();
 </script>
 <?php if ($pnCanManageBanner): ?>

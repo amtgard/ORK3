@@ -1,294 +1,277 @@
 <?php
 
+/**
+ * Voting pages: the list for a kingdom or park, the ballot builder, the ballot,
+ * the manager's page, the results and the history. Changes go through
+ * Controller_VotingAjax; these pages only read.
+ */
 class Controller_Voting extends Controller
 {
+    private int $uid;
+
     public function __construct($call = null, $id = null)
     {
         parent::__construct($call, $id);
         $this->load_model('Voting');
         $this->load_model('Park');
         $this->load_model('Kingdom');
-        $this->load_model('Reports');
+        $this->uid = (int) ($this->session->user_id ?? 0);
         $this->data['VotingCsrf'] = $this->_csrfToken();
+        $this->data['viewer_id']  = $this->uid;
+        $this->data['is_admin']   = $this->Voting->user_is_admin($this->uid);
+        // Opens and closes anything that is due, so no page shows a stale state.
+        $this->Voting->cycle_event_status();
     }
 
-    // ─────────────────────── Listing ───────────────────────
+    private function show(string $name): void
+    {
+        $this->template = '../revised-frontend/Voting_' . $name . '.tpl';
+    }
+
+    private function message(string $title, string $text): void
+    {
+        $this->data['page_title']    = htmlspecialchars($title);
+        $this->data['message_title'] = $title;
+        $this->data['message_text']  = $text;
+        $this->show('message');
+    }
+
+    private function go(string $route): void
+    {
+        header('Location: ' . UIR . $route);
+        exit;
+    }
+
+    /** Name, link and voting page of a kingdom or park. */
+    private function scope(string $type, int $id): array
+    {
+        if ($type === 'kingdom') {
+            $name = $this->Kingdom->get_kingdom_name($id) ?: 'Kingdom #' . $id;
+            $home = 'Kingdom/index/' . $id;
+        } else {
+            $info = $this->Park->get_park_info($id);
+            $name = $info['ParkInfo']['ParkName'] ?? 'Park #' . $id;
+            $home = 'Park/index/' . $id;
+        }
+        return ['type' => $type, 'id' => $id, 'name' => $name, 'home' => UIR . $home, 'list' => UIR . 'Voting/index/' . ucfirst($type) . '_' . $id];
+    }
+
+    /** How many can vote and by what rule. The full count is a heavy report, so it is kept for a few minutes. */
+    private function electorate(string $type, int $id): array
+    {
+        $key    = $type . '_' . $id;
+        $cached = Ork3::$Lib->ghettocache->get('Voting.electorate', $key, 300);
+        if (is_array($cached)) {
+            return $cached;
+        }
+        $roll = $this->Voting->compute_eligible_roll($type, $id);
+        $out  = ['count' => $roll['count'], 'summary' => $roll['summary'], 'caveats' => $roll['caveats']];
+        Ork3::$Lib->ghettocache->cache('Voting.electorate', $key, $out);
+        return $out;
+    }
+
+    /** Load an event and put the shared bits on the page. Null (and a message page) when it is missing. */
+    private function load($voting_event_id): ?array
+    {
+        $event = $this->Voting->get_event((int) $voting_event_id);
+        if (!$event) {
+            $this->message('Not found', 'That election or althing could not be found. The link may be wrong, or it may have been deleted.');
+            return null;
+        }
+        $this->data['event']      = $event;
+        $this->data['event_id']   = (int) $event['voting_event_id'];
+        $this->data['scope']      = $this->scope($event['scope_type'], (int) $event['scope_id']);
+        $this->data['page_title'] = htmlspecialchars($event['title']); // the theme prints it as it is
+        $this->data['can_manage'] = $this->uid > 0 && $this->Voting->user_is_runner_of_event($this->uid, (int) $event['voting_event_id'], $event);
+        return $event;
+    }
+
+    // ─────────────────────── The list ───────────────────────
 
     public function index($scope = null)
     {
-        // $scope is "Kingdom_10" or "Park_5" — single arg from the routing system.
         $parsed = Model_Voting::parse_scope($scope);
         if ($parsed === null) {
-            $this->data['Error'] = 'Invalid scope.';
-            $this->template = '../revised-frontend/Voting_index.tpl';
+            $this->message('Not found', 'Open a kingdom or park page and choose Elections & Althings from there.');
             return;
         }
-        $st = $parsed['type'];
-        $scope_id = $parsed['id'];
-        $this->data['scope_type'] = $st;
-        $this->data['scope_id'] = $scope_id;
-        $this->data['scope_type_label'] = $parsed['label'];
-
-        // Get scope title (kingdom/park name) for display.
-        if ($st === 'kingdom') {
-            $this->data['scope_name'] = $this->Kingdom->get_kingdom_name($scope_id) ?: "Kingdom #$scope_id";
-            $this->data['scope_back_url'] = UIR . 'Kingdom/index/' . $scope_id;
-        } else {
-            $pi = $this->Park->get_park_info($scope_id);
-            $this->data['scope_name'] = $pi['ParkInfo']['ParkName'] ?? "Park #$scope_id";
-            $this->data['scope_back_url'] = UIR . 'Park/index/' . $scope_id;
-        }
-
-        $this->data['events'] = $this->Voting->list_for_scope($st, $scope_id);
-        $this->data['can_create'] = $this->Voting->user_can_run_in_scope((int)$this->session->user_id, $st, $scope_id);
-
-        $this->template = '../revised-frontend/Voting_index.tpl';
+        $this->data['scope']      = $this->scope($parsed['type'], $parsed['id']);
+        $this->data['page_title'] = 'Elections &amp; Althings: ' . htmlspecialchars($this->data['scope']['name']);
+        $this->data['events']     = $this->Voting->list_for_scope($parsed['type'], $parsed['id'], $this->uid);
+        $this->data['enabled']    = $this->Voting->voting_enabled($parsed['type'], $parsed['id']);
+        $this->data['can_run']    = $this->Voting->user_can_run_in_scope($this->uid, $parsed['type'], $parsed['id']);
+        $this->show('index');
     }
 
-    // ─────────────────────── Create / Edit ───────────────────────
+    // ─────────────────────── Create and build ───────────────────────
 
     public function create($scope = null)
     {
         $this->require_login('Voting/create/' . $scope);
         $parsed = Model_Voting::parse_scope($scope);
-        if ($parsed === null) {
-            header('Location: ' . UIR);
-            exit;
+        if ($parsed === null || !$this->Voting->user_can_run_in_scope($this->uid, $parsed['type'], $parsed['id'])) {
+            $this->message('Officers only', 'Only an officer of this kingdom or park can create an election here.');
+            return;
         }
-        $st = $parsed['type'];
-        $scope_id = $parsed['id'];
-        if (!$this->Voting->user_can_run_in_scope((int)$this->session->user_id, $st, $scope_id)) {
-            header('Location: ' . UIR);
-            exit;
-        }
-        $this->data['scope_type'] = $st;
-        $this->data['scope_id'] = $scope_id;
-        $this->data['scope_type_label'] = $parsed['label'];
-        if ($st === 'kingdom') {
-            $this->data['scope_name'] = $this->Kingdom->get_kingdom_name($scope_id) ?: "Kingdom #$scope_id";
-        } else {
-            $pi = $this->Park->get_park_info($scope_id);
-            $this->data['scope_name'] = $pi['ParkInfo']['ParkName'] ?? "Park #$scope_id";
+        $this->data['scope']      = $this->scope($parsed['type'], $parsed['id']);
+        $this->data['page_title'] = 'New election or althing';
+        if (!$this->Voting->voting_enabled($parsed['type'], $parsed['id'])) {
+            $this->message('Online voting is not turned on here yet', 'An ORK administrator turns it on for each kingdom. Ask one to switch it on from this kingdom\'s Elections & Althings page.');
+            return;
         }
 
-        // Form submit.
-        if (!empty($this->request->Action) && $this->request->Action === 'create_event') {
-            if (!hash_equals($this->_csrfToken(), (string)($this->request->csrf_token ?? ''))) {
-                $this->data['Error'] = 'Invalid or expired request token. Reload and try again.';
-                $this->template = '../revised-frontend/Voting_create.tpl';
-                return;
+        $fields = ['EventType', 'Title', 'Description', 'StartDate', 'EndDate', 'AllowProvisional', 'HideResultsFromCandidateRunners', 'QuorumType', 'QuorumValue'];
+        $this->data['form']   = ['EventType' => 'election', 'AllowProvisional' => 1, 'HideResultsFromCandidateRunners' => 1, 'QuorumType' => 'none'];
+        $this->data['errors'] = [];
+        $this->data['Error']  = '';
+        if (($_POST['Action'] ?? '') === 'create_event') {
+            // Whatever was typed goes back into the form if anything is wrong.
+            $form = [];
+            foreach ($fields as $f) {
+                $form[$f] = is_string($_POST[$f] ?? null) ? $_POST[$f] : '';
             }
-            $req = [
-                'Token' => $this->session->token,
-                'EventType' => $this->request->EventType,
-                'ScopeType' => $st,
-                'ScopeId' => $scope_id,
-                'Title' => $this->request->Title,
-                'Description' => $this->request->Description,
-                'StartDate' => $this->request->StartDate,
-                'EndDate' => $this->request->EndDate,
-                'HideResultsFromCandidateRunners' => !empty($this->request->HideResultsFromCandidateRunners) ? 1 : 0,
-                'AllowProvisional' => !empty($this->request->AllowProvisional) ? 1 : 0,
-            ];
-            $r = $this->Voting->create_event($req);
-            if (($r['Status'] ?? 1) == 0) {
-                header('Location: ' . UIR . 'Voting/edit/' . $r['Detail']);
-                exit;
+            $this->data['form'] = $form;
+            if (!hash_equals($this->_csrfToken(), (string) ($_POST['csrf_token'] ?? ''))) {
+                $this->data['Error'] = 'This page had been open too long. Nothing was lost: check the form and press Create again.';
             } else {
-                $this->data['Error'] = ($r['Error'] ?? 'Error') . ': ' . ($r['Detail'] ?? '');
+                $r = $this->Voting->CreateEvent(['Token' => $this->session->token, 'ScopeType' => $parsed['type'], 'ScopeId' => $parsed['id']] + $form);
+                if (($r['Status'] ?? 1) == 0) {
+                    $this->go('Voting/edit/' . (int) $r['Detail']);
+                }
+                $this->data['Error']  = $r['Error'];
+                $this->data['errors'] = $r['Fields'] ?? [];
             }
         }
-
-        $roll = $this->Voting->eligible_roll($st, $scope_id);
-        $this->data['elig_summary'] = [
-            'count'     => (int)$roll['count'],
-            'is_default' => (bool)$roll['is_default'],
-            'rule_line' => Voting::rule_summary_line($roll['rules'], $roll['is_default']),
-        ];
-        $this->template = '../revised-frontend/Voting_create.tpl';
+        $this->data['electorate'] = $this->electorate($parsed['type'], $parsed['id']);
+        $this->show('create');
     }
 
     public function edit($voting_event_id = null)
     {
-        $this->require_login('Voting/edit/' . (int)$voting_event_id);
-        $voting_event_id = (int)$voting_event_id;
-        $r = $this->Voting->get_event($voting_event_id);
-        if (($r['Status'] ?? 1) != 0) {
-            header('Location: ' . UIR);
-            exit;
+        $this->require_login('Voting/edit/' . (int) $voting_event_id);
+        if (!($event = $this->load($voting_event_id))) {
+            return;
         }
-        $event = $r['Event'];
-        if (!$this->Voting->user_is_runner_of_event((int)$this->session->user_id, $voting_event_id, $event)) {
-            header('Location: ' . UIR . 'Voting/results/' . $voting_event_id);
-            exit;
+        if (!$this->data['can_manage']) {
+            $this->go('Voting/event/' . (int) $voting_event_id);
         }
-        if (!empty($event['reopened_by_mundane_id'])) {
-            $event['reopened_by_persona'] = $this->Voting->reopened_by_persona($event['reopened_by_mundane_id']);
+        if ($event['status'] !== 'draft') {
+            $this->go('Voting/runner/' . (int) $voting_event_id);
         }
-        $this->data['event'] = $event;
-        $this->data['voting_event_id'] = $voting_event_id;
-        $this->data['can_edit'] = ($event['status'] === 'draft');
-        $this->data['can_reopen'] = ($event['status'] === 'open');
-        $roll = $this->Voting->eligible_roll($event['scope_type'], (int)$event['scope_id']);
-        $this->data['elig_summary'] = [
-            'count'     => (int)$roll['count'],
-            'is_default' => (bool)$roll['is_default'],
-            'rule_line' => Voting::rule_summary_line($roll['rules'], $roll['is_default']),
-        ];
-        $this->template = '../revised-frontend/Voting_edit.tpl';
+        $id = (int) $voting_event_id;
+        $this->data['paused']      = $event['reopened_at'] !== null;
+        $this->data['problems']    = $this->Voting->open_problems($id);
+        $this->data['resume']      = $this->data['paused'] ? $this->Voting->PreviewResume($id) : null;
+        $this->data['counts']      = $this->Voting->ballot_counts($id);
+        $this->data['electorate']  = $this->electorate($event['scope_type'], (int) $event['scope_id']);
+        $this->data['delegates']   = $this->Voting->ListDelegates($id);
+        $this->data['can_delegate'] = $this->Voting->user_can_run_in_scope($this->uid, $event['scope_type'], (int) $event['scope_id']);
+        $this->show('edit');
     }
 
-    // ─────────────────────── Voter ballot ───────────────────────
+    // ─────────────────────── The ballot ───────────────────────
 
     public function event($voting_event_id = null)
     {
-        $this->require_login('Voting/event/' . (int)$voting_event_id);
-        $voting_event_id = (int)$voting_event_id;
-        $r = $this->Voting->get_event($voting_event_id);
-        if (($r['Status'] ?? 1) != 0) {
-            $this->data['Error'] = 'Event not found.';
-            $this->template = '../revised-frontend/Voting_event.tpl';
+        $this->data['ShowWhatsNew'] = false; // nothing should cover a ballot
+        if (!($event = $this->load($voting_event_id))) {
             return;
         }
-        $event = $r['Event'];
-        // Hide withdrawn choices from the voter UI (they remain in results display).
-        $event = Model_Voting::strip_withdrawn_choices($event);
-
-        // Check eligibility.
-        $elig = $this->Voting->eligibility_check([
-            'Token' => $this->session->token,
-            'VotingEventId' => $voting_event_id,
+        $id = (int) $voting_event_id;
+        $logged_in = $this->require_login('Voting/event/' . $id, fn () => [
+            'kicker'  => $this->data['scope']['name'],
+            'heading' => $event['status'] === 'draft' ? 'Log in to continue' : $event['title'],
+            'lines'   => $event['status'] === 'open' ? ['Voting is open until ' . VotingClock::label($event['end_date']) . '.', 'Log in to see the ballot.'] : [],
+            'button'  => $event['status'] === 'open' ? 'Log in to vote' : 'Log in to continue',
         ]);
-        $this->data['eligibility'] = $elig;
-
-        // Look up the voter's currently-active ballot for this event (vote-change UX).
-        $uid = (int)$this->session->user_id;
-        $active = $this->Voting->active_ballot_for_voter($voting_event_id, $uid);
-        $this->data['active_ballot'] = $active;
-
-        // Prior per-race votes, for pre-populating the ballot on a vote-change visit.
-        $this->data['active_votes'] = $active
-            ? $this->Voting->active_ballot_votes((int)$active['voting_ballot_id'])
-            : [];
-
-        // Pending revote: voter has an active ballot but is missing votes for some races
-        // (Resume->Discard cleared their per-race votes).
-        $pending_race_ids = [];
-        if ($active) {
-            $pending_race_ids = $this->Voting->pending_revote_race_ids($active['voting_ballot_id'], array_column($event['races'], 'voting_race_id'));
+        if (!$logged_in) {
+            $this->data['page_title'] = htmlspecialchars($event['title']);
+            return;
         }
-        $this->data['pending_revote'] = !empty($pending_race_ids) && $active;
-        $this->data['pending_race_ids'] = $pending_race_ids;
-
-        // If pending revote, narrow visible races to just the pending ones; the cast endpoint
-        // merges in the voter's prior un-impacted race votes when forming the new ballot.
-        if (!empty($pending_race_ids) && $active) {
-            $pending_set = array_flip($pending_race_ids);
-            $event['races'] = array_values(array_filter($event['races'], fn ($r) => isset($pending_set[(int)$r['voting_race_id']])));
+        if ($event['status'] === 'published') {
+            $this->go('Voting/results/' . $id);
         }
-        $this->data['event'] = $event;
-        $this->data['voting_event_id'] = $voting_event_id;
-
-        $this->template = '../revised-frontend/Voting_event.tpl';
+        $this->data['voter'] = $this->Voting->voter_state($id, $this->uid);
+        $this->show('event');
     }
 
-    // ─────────────────────── Runner dashboard ───────────────────────
+    // ─────────────────────── The manager's page ───────────────────────
 
     public function runner($voting_event_id = null)
     {
-        $this->require_login('Voting/runner/' . (int)$voting_event_id);
-        $voting_event_id = (int)$voting_event_id;
-        // Lazy scheduler (no cron in this repo): auto-open due drafts, release provisional
-        // ballots that now qualify, and auto-close events past end_date — so the dashboard a
-        // runner opens is always current. cycle_event_status() is a full system-wide sweep, so
-        // rate-limit it to at most once per 45s window (across all dashboard traffic) via a
-        // short-TTL cache flag; a memcache miss (e.g. no cache server) falls back to running it.
-        $swept = Ork3::$Lib->ghettocache->get('Voting.cycle_event_status', 'sweep', 45);
-        if ($swept === false) {
-            $this->Voting->cycle_event_status();
-            Ork3::$Lib->ghettocache->cache('Voting.cycle_event_status', 'sweep', 1);
+        $this->require_login('Voting/runner/' . (int) $voting_event_id);
+        if (!($event = $this->load($voting_event_id))) {
+            return;
         }
-        $r = $this->Voting->get_event($voting_event_id);
-        if (($r['Status'] ?? 1) != 0) {
-            header('Location: ' . UIR);
-            exit;
+        $id = (int) $voting_event_id;
+        if (!$this->data['can_manage']) {
+            $this->go('Voting/event/' . $id);
         }
-        $event = $r['Event'];
-        if (!$this->Voting->user_is_runner_of_event((int)$this->session->user_id, $voting_event_id, $event)) {
-            header('Location: ' . UIR . 'Voting/results/' . $voting_event_id);
-            exit;
+        if ($event['status'] === 'draft') {
+            $this->go('Voting/edit/' . $id);
         }
+        $is_candidate = $this->Voting->user_is_candidate_in_event($this->uid, $id);
+        $reviewed     = $event['provisional_reviewed_at'] !== null;
+        $counted      = in_array($event['status'], ['closed', 'unpublished', 'published'], true) && $reviewed;
+        $hidden       = $is_candidate && (int) $event['hide_results_from_candidate_runners'] === 1 && $event['status'] !== 'published';
 
-        $this->data['event'] = $event;
-        $this->data['voting_event_id'] = $voting_event_id;
-        $this->data['is_admin'] = Ork3::$Lib->authorization->HasAuthority((int)$this->session->user_id, AUTH_ADMIN, 0, AUTH_ADMIN);
-
-        // Officer-on-ballot suppression check.
-        $is_candidate = false;
-        foreach ($event['races'] as $race) {
-            foreach ($race['choices'] as $c) {
-                if (!empty($c['candidate_mundane_id']) && (int)$c['candidate_mundane_id'] === (int)$this->session->user_id) {
-                    $is_candidate = true;
-                    break 2;
-                }
-            }
-        }
-        $pre_publish = in_array($event['status'], ['open', 'closed']);
-        $this->data['suppress_results'] = $is_candidate && !empty($event['hide_results_from_candidate_runners']) && !$this->data['is_admin'] && $pre_publish;
-
-        // Counts.
-        $this->data['counts'] = $this->Voting->ballot_counts($voting_event_id);
-
-        // Provisional ballots awaiting release (runner review panel, finding 24). Only
-        // meaningful pre-publish; the template gates on status open/closed.
-        $this->data['provisional_ballots'] = $this->Voting->provisional_ballots($voting_event_id);
-
-        // Live electorate size for turnout (pre-publish shows a live estimate; post-publish the
-        // frozen figure on the event is authoritative).
-        if (!empty($event['eligible_count'])) {
-            $this->data['eligible_count'] = (int)$event['eligible_count'];
-        } else {
-            $this->data['eligible_count'] = (int)$this->Voting->eligible_count($event['scope_type'], (int)$event['scope_id']);
-        }
-
-        // Delegate Runner (finding 35): who may add/remove, and the current delegate list.
-        $this->data['can_delegate'] = $this->data['is_admin']
-            || $this->Voting->user_can_run_in_scope((int)$this->session->user_id, strtolower($event['scope_type']), (int)$event['scope_id']);
-        $this->data['delegates'] = $this->Voting->list_delegates($voting_event_id);
-
-        $this->template = '../revised-frontend/Voting_runner.tpl';
+        $this->data['is_candidate']   = $is_candidate;
+        $this->data['results_hidden'] = $hidden;
+        $this->data['reviewed']       = $reviewed;
+        $this->data['counts']         = $this->Voting->ballot_counts($id);
+        $this->data['eligible_count'] = $event['electorate_frozen_at'] !== null
+            ? (int) $event['eligible_count'] : $this->electorate($event['scope_type'], (int) $event['scope_id'])['count'];
+        $this->data['held']           = !$reviewed && in_array($event['status'], ['open', 'closed'], true) ? $this->Voting->provisional_ballots($id) : [];
+        $this->data['paper']          = $this->Voting->external_ballots_roster($id);
+        $this->data['tally']          = $counted && !$hidden ? $this->Voting->tally($id) : null;
+        $this->data['delegates']      = $this->Voting->ListDelegates($id);
+        $this->data['can_delegate']   = $this->Voting->user_can_run_in_scope($this->uid, $event['scope_type'], (int) $event['scope_id']);
+        $this->show('runner');
     }
 
-    // ─────────────────────── Public results ───────────────────────
+    // ─────────────────────── Results and history ───────────────────────
 
     public function results($voting_event_id = null)
     {
-        $voting_event_id = (int)$voting_event_id;
-        $r = $this->Voting->tally_public($voting_event_id);
-        if (($r['Status'] ?? 1) != 0) {
-            $this->data['Error'] = 'Results not yet published.';
-            $this->template = '../revised-frontend/Voting_results.tpl';
+        if (!($event = $this->load($voting_event_id))) {
             return;
         }
-        $this->data['voting_event_id'] = $voting_event_id;
-        $this->data['event'] = $r['Event'];
-        $this->data['tally'] = $r['Tally'];
-        $this->template = '../revised-frontend/Voting_results.tpl';
+        $id = (int) $voting_event_id;
+        if ($event['status'] === 'open') {
+            $this->go('Voting/event/' . $id);
+        }
+        if ($event['status'] !== 'published') {
+            if ($event['status'] === 'cancelled') {
+                $this->message($event['title'], 'This was cancelled. ' . $event['cancel_reason']);
+            } elseif ($event['status'] === 'draft') {
+                $this->message('No results yet', 'Voting has not finished.');
+            } else {
+                $this->message($event['title'], 'Voting has closed. The results are being checked and will appear here when they are published.');
+            }
+            return;
+        }
+        $r = $this->Voting->published_results($id);
+        if (!$r) {
+            $this->message($event['title'], 'These results could not be read. Please tell an ORK administrator.');
+            return;
+        }
+        $this->data['tally'] = $r['tally'];
+        $ballot = $this->uid ? $this->Voting->active_ballot_for_voter($id, $this->uid) : null;
+        $this->data['my_ballot'] = $ballot ? $this->Voting->describeBallot($id, (int) $ballot['voting_ballot_id']) : null;
+        $this->data['my_ballot_row'] = $ballot;
+        $this->show('results');
     }
 
     public function audit($voting_event_id = null)
     {
-        $this->require_login('Voting/audit/' . (int)$voting_event_id);
-        $voting_event_id = (int)$voting_event_id;
-        $uid = (int)$this->session->user_id;
-        if (!$this->Voting->user_is_runner_of_event($uid, $voting_event_id)) {
-            header('Location: ' . UIR . 'Voting/results/' . $voting_event_id);
-            exit;
+        $this->require_login('Voting/audit/' . (int) $voting_event_id);
+        if (!$this->load($voting_event_id)) {
+            return;
         }
-        $is_admin = Ork3::$Lib->authorization->HasAuthority($uid, AUTH_ADMIN, 0, AUTH_ADMIN);
-        $this->data['is_admin'] = $is_admin;
-        $this->data['rows'] = $this->Voting->audit_log($voting_event_id, 500, !$is_admin);
-        $this->data['voting_event_id'] = $voting_event_id;
-        $this->template = '../revised-frontend/Voting_audit.tpl';
+        if (!$this->data['can_manage']) {
+            $this->go('Voting/event/' . (int) $voting_event_id);
+        }
+        $this->data['rows'] = $this->Voting->audit_log((int) $voting_event_id, 1000, !$this->data['is_admin']);
+        $this->show('audit');
     }
 }

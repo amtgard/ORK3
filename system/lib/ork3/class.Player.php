@@ -2722,6 +2722,14 @@ class Player extends Ork3
                 }
             }
 
+            // Ballots, candidacies and election-manager roles too, before the source row goes.
+            try {
+                (new Voting())->merge_player($_lf, $_lt);
+            } catch (Throwable $e) {
+                error_log('Player::MergePlayer: ' . $e->getMessage());
+                return ProcessingError('The merge was stopped before the player was removed: votes could not be moved.');
+            }
+
             $sql = "DELETE FROM
 						" . DB_PREFIX . "attendance
 					WHERE
@@ -4520,6 +4528,14 @@ class Player extends Ork3
                 'dues_for_life' => (int)$dues->dues_for_life,
             ]
         );
+
+        // A ballot held only for want of dues can count now. Best effort: the dues are recorded
+        // either way, and the ballot is checked again when voting closes.
+        try {
+            (new Voting())->reevaluate_provisional_for_player((int)$request['MundaneId']);
+        } catch (Throwable $e) {
+            error_log('Player::AddDues: held ballots were not re-checked: ' . $e->getMessage());
+        }
 
         return Success($dues->dues_id);
     }

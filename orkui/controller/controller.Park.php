@@ -249,6 +249,10 @@ class Controller_Park extends Controller
         $this->data['park_officers']    = array('Officers' => is_array($_park_officers) ? $_park_officers : array());
         $this->data['park_tournaments'] = $this->Reports->get_tournaments(null, null, $park_id);
 
+        // Open votes, and whether to link to Elections & Althings from here.
+        $this->load_model('Voting');
+        $this->data['VotingCard'] = $this->Voting->scope_card('park', (int)$park_id, (int)($this->session->user_id ?? 0));
+
         // Gate the "Voting Eligible" Players-nav link by whether this park's kingdom
         // has voting rules defined. Single source of truth lives in
         // Model_Reports::supported_voting_kingdom_ids() — don't hardcode the list here.

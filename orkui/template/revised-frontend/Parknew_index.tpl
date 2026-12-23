@@ -603,6 +603,8 @@
 			</ul>
 		</div>
 
+		<?php $_ovWrap = 'pk-card'; include __DIR__ . '/_voting_open_card.tpl'; ?>
+
 		<?php
 		// Available Surveys: this park's, its kingdom's and Amtgard-wide ones
 		// the viewer is eligible for (SurveyAvailable is empty when logged out).
@@ -1270,6 +1272,7 @@
 							<li><a href="<?= UIR ?>Reports/suspended/Park&id=<?= $park_id ?>">Suspended Players</a></li>
 							<li><a href="<?= UIR ?>Reports/active_duespaid/Park&id=<?= $park_id ?>">Player Attendance</a></li>
 							<li><a href="<?= UIR ?>Reports/active_waivered_duespaid/Park&id=<?= $park_id ?>">Waivered Attendance</a></li>
+							<?php if ($VotingCard['link'] ?? false): ?><li><a href="<?= UIR ?>Voting/index/Park_<?= $park_id ?>">Elections &amp; Althings</a></li><?php endif; ?>
 							<?php if ($ShowVotingEligibleLink ?? false): ?><li><a href="<?= UIR ?>Reports/voting_eligible/Park&id=<?= $park_id ?>">Voting Eligible</a></li><?php endif; ?>
 							<li><a href="<?= UIR ?>Reports/reeve&KingdomId=<?= $kingdom_id ?>&ParkId=<?= $park_id ?>">Reeve Qualified</a></li>
 							<li><a href="<?= UIR ?>Reports/corpora&KingdomId=<?= $kingdom_id ?>&ParkId=<?= $park_id ?>">Corpora Qualified</a></li>
@@ -1337,12 +1340,14 @@
 							<li><a href="<?= UIR ?>Admin/permissions/Park/<?= $park_id ?>">Roles &amp; Permissions</a></li>
 						</ul>
 					</div>
+				<?php if ($VotingCard['link'] ?? false): ?>
 					<div class="kn-report-group">
 						<h5><i class="fas fa-vote-yea"></i> Voting</h5>
 						<ul>
 							<li><a href="<?= UIR ?>Voting/index/Park_<?= $park_id ?>">Elections &amp; Althings</a></li>
 						</ul>
 					</div>
+				<?php endif; ?>
 					<?php endif; ?>
 					<?php /* Scrollery. Gated on CanIssueScrolls — Scrollery's own AUTH_EDIT
 					         issuing check, the one create/bulk enforce — not CanAdminPark's

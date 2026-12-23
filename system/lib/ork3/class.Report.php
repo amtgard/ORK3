@@ -4919,6 +4919,15 @@ class Report extends Ork3
         $office_counts_as_dues   = !empty($request['OfficeCountsAsDues']); // holding any current Kingdom or park office stands in for dues (Blackspire)
         $require_kingdom_event   = !empty($request['RequireKingdomEvent']); // at least one counted sign-in must be at a Kingdom-sponsored event (ork_event.park_id = 0) (Blackspire)
 
+        // AsOf (Y-m-d): judge everyone as they stood on that date instead of today, with later
+        // sign-ins and dues ignored. The voting module passes an election's closing date, so a
+        // ballot decided the morning after is judged by the rules on the day. Omitted = today.
+        $as_of            = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)($request['AsOf'] ?? '')) ? $request['AsOf'] : null;
+        $_base_ts         = $as_of !== null ? strtotime($as_of . ' 12:00:00') : time();
+        $_as_of_att       = $as_of !== null ? " AND a.date <= '$as_of'" : '';
+        $_dues_today      = $as_of !== null ? "'$as_of'" : 'CURDATE()';
+        $_dues_from       = $as_of !== null ? " AND (d.dues_from IS NULL OR d.dues_from <= '$as_of')" : '';
+
         // Compute start date.
         // display_start_date: shown in the report header (raw date for DaysWindow, snapped for MonthsWindow).
         // start_date: used in SQL — always snapped to week start when att_mode=weeks so the full
@@ -4926,8 +4935,8 @@ class Report extends Ork3
         if (!empty($request['StartDate'])) {
             $start_date = $display_start_date = mysql_real_escape_string($request['StartDate']);
         } else {
-            $_raw_ts         = $days_window > 0 ? strtotime("-{$days_window} days")
-                                                : strtotime("-{$months_win} months");
+            $_raw_ts         = $days_window > 0 ? strtotime("-{$days_window} days", $_base_ts)
+                                                : strtotime("-{$months_win} months", $_base_ts);
             $display_start_date = date('Y-m-d', $_raw_ts);
             // Snap SQL start to the first day of the Amtgard week when counting weeks,
             // or when WeekSnap=true (kingdoms that count sign-ins/days but align their
@@ -5074,7 +5083,7 @@ class Report extends Ork3
 					    FROM " . DB_PREFIX . "attendance a
 					    $online_join
 					    WHERE a.event_id IS NOT NULL AND a.event_id != 0
-					      AND a.date >= '$start_date'
+					      AND a.date >= '$start_date'$_as_of_att
 					      $single_att_clause
 					      $online_clause
 					    GROUP BY a.mundane_id, a.event_id, a.kingdom_id
@@ -5085,7 +5094,7 @@ class Report extends Ork3
 					    FROM " . DB_PREFIX . "attendance a
 					    $online_join
 					    WHERE (a.event_id = 0 OR a.event_id IS NULL)
-					      AND a.date >= '$start_date'
+					      AND a.date >= '$start_date'$_as_of_att
 					      $single_att_clause
 					      $online_clause
 					) att_inner
@@ -5106,7 +5115,7 @@ class Report extends Ork3
 					$_kve_join_sql
 					$online_join
 					WHERE $_att_where_kw
-					  AND a.date >= '$start_date'
+					  AND a.date >= '$start_date'$_as_of_att
 					  $single_att_clause
 					  $online_clause
 					  $events_clause
@@ -5125,7 +5134,7 @@ class Report extends Ork3
 					JOIN " . DB_PREFIX . "mundane mp ON mp.mundane_id = a.mundane_id AND mp.park_id = a.park_id
 					$online_join
 					WHERE " . ($all_kingdoms ? "1=1" : "a.kingdom_id = $kingdom_id") . "
-					  AND a.date >= '$start_date'
+					  AND a.date >= '$start_date'$_as_of_att
 					  $single_att_clause
 					  $online_clause
 					GROUP BY a.mundane_id
@@ -5155,7 +5164,7 @@ class Report extends Ork3
 					LEFT JOIN " . DB_PREFIX . "park  _op ON _op.park_id  = a.park_id
 					$_online_count_home_join
 					WHERE $_online_count_scope
-					  AND a.date >= '$start_date'
+					  AND a.date >= '$start_date'$_as_of_att
 					  $single_att_clause
 					  $events_clause
 					  $_online_count_home_clause
@@ -5176,7 +5185,7 @@ class Report extends Ork3
 					SELECT a.mundane_id, COUNT(*) AS event_att_count
 					FROM " . DB_PREFIX . "attendance a
 					WHERE a.kingdom_id = $kingdom_id
-					  AND a.date >= '$start_date'
+					  AND a.date >= '$start_date'$_as_of_att
 					  $single_att_clause
 					  AND a.event_id IS NOT NULL AND a.event_id != 0
 					GROUP BY a.mundane_id
@@ -5196,7 +5205,7 @@ class Report extends Ork3
 					FROM " . DB_PREFIX . "attendance a
 					$online_join
 					WHERE " . ($all_kingdoms ? "1=1" : "a.kingdom_id = $kingdom_id") . "
-					  AND a.date >= '$start_date'
+					  AND a.date >= '$start_date'$_as_of_att
 					  $single_att_clause
 					  $online_clause
 					GROUP BY a.mundane_id
@@ -5237,7 +5246,7 @@ class Report extends Ork3
 					WHERE d.mundane_id = m.mundane_id
 					  AND $_dues_park_clause
 					  AND d.revoked != 1
-					  AND (d.dues_until >= CURDATE() OR d.dues_for_life = 1)
+					  AND (d.dues_until >= $_dues_today OR d.dues_for_life = 1)$_dues_from
 				) THEN 1 ELSE 0 END AS dues_paid,
 				(SELECT CASE WHEN MAX(d.dues_for_life) = 1 THEN '9999-12-31'
 				             ELSE MAX(d.dues_until) END
@@ -5245,7 +5254,7 @@ class Report extends Ork3
 				 WHERE d.mundane_id = m.mundane_id
 				   AND $_dues_park_clause
 				   AND d.revoked != 1
-				   AND (d.dues_until >= CURDATE() OR d.dues_for_life = 1)
+				   AND (d.dues_until >= $_dues_today OR d.dues_for_life = 1)$_dues_from
 				) AS dues_until
 			FROM " . DB_PREFIX . "mundane m
 				JOIN " . DB_PREFIX . "park    p ON p.park_id    = m.park_id
@@ -5292,7 +5301,7 @@ class Report extends Ork3
             while ($r->next()) {
                 $_member_date    = $membership_mode === 'first_attendance' ? $r->first_att_date : $r->park_member_since;
                 $membership_ok   = empty($_member_date) || $_member_date === '0000-00-00'
-                    || strtotime($_member_date) <= strtotime("-{$min_mem_mo} months");
+                    || strtotime($_member_date) <= strtotime("-{$min_mem_mo} months", $_base_ts);
                 $suspended       = (int)$r->suspended === 1;
                 $att_count       = (int)$r->att_count;
                 $in_office       = $office_counts_as_dues && (int)($r->in_office ?? 0) === 1;

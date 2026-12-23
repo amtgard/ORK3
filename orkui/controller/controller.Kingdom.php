@@ -434,6 +434,10 @@ class Controller_Kingdom extends Controller
             ? (bool)(int)$knConfigs['QualTestCorporaEnabled']['Value']
             : false;
 
+        // Open votes, and whether to link to Elections & Althings from here.
+        $this->load_model('Voting');
+        $this->data['VotingCard'] = $this->Voting->scope_card('kingdom', (int)$kingdom_id, (int)($this->session->user_id ?? 0));
+
         // Gate the "Voting Eligible" Players-nav link by whether this kingdom has
         // voting rules defined. Single source of truth lives in
         // Model_Reports::supported_voting_kingdom_ids() — don't hardcode the list here.

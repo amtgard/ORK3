@@ -1,743 +1,360 @@
 <?php
 
+/**
+ * JSON actions for the voting pages.
+ *
+ * Replies: {status: 0, …} on success, or {status: 1, error, code, fields}.
+ *   code    what the page should do next: confirm_required, decision_required,
+ *           withdrawn, ballot_changed, login, token, … ('' when it is just a message)
+ *   fields  field name => message, shown beside that field
+ *
+ * Permissions are checked by the library on every change; nothing here trusts
+ * the page to have hidden a button.
+ */
 class Controller_VotingAjax extends Controller
 {
+    /** Anything not listed must be a POST with the X-CSRF-Token header. Do not add an action that changes something. */
+    private const READ_ONLY = ['banner', 'candidate_search', 'voter_search', 'eligibility_roster', 'external_ballot_form'];
+
     public function __construct($call = null, $id = null)
     {
         parent::__construct($call, $id);
         $this->load_model('Voting');
         header('Content-Type: application/json');
-        $this->_csrf_gate($call);
-    }
-
-    /**
-     * CSRF + method gate. Any action NOT on the GET read-allowlist must be a POST
-     * carrying a valid X-CSRF-Token header (window.VOTING_CSRF). New mutation
-     * actions are auto-protected — do not add them here. Reject GET-triggered mutations.
-     */
-    private function _csrf_gate($call)
-    {
-        $read_actions = ['tally', 'banner', 'candidate_search', 'voter_search', 'preview_resume', 'eligibility_roster', 'external_ballot_form', 'external_roster'];
-        $action = strtolower((string)$call);
-        if (in_array($action, $read_actions, true)) {
+        if ($this->uid() === 0) {
+            $this->fail('You have been logged out. Log in again in another tab, then come back and retry. Nothing on this page has been lost.', 'login');
+        }
+        if (in_array(strtolower((string) $call), self::READ_ONLY, true)) {
             return;
         }
         if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') {
             http_response_code(405);
             $this->fail('This action must be submitted as POST.');
         }
-        $sent = $_SERVER['HTTP_X_CSRF_TOKEN'] ?? ($this->request->csrf_token ?? '');
+        $sent = $_SERVER['HTTP_X_CSRF_TOKEN'] ?? '';
         if (!is_string($sent) || !hash_equals($this->_csrfToken(), $sent)) {
             http_response_code(419);
-            $this->fail('Invalid or expired request token. Reload the page and try again.');
+            // voting.js picks up the new token by re-reading its own page, then tries once more.
+            $this->fail('This page had been open too long. Reload it and try again.', 'token');
         }
     }
 
-    private function fail($msg, $detail = '')
+    private function uid(): int
     {
-        echo json_encode(['status' => 1, 'error' => $msg, 'detail' => $detail]);
+        return (int) ($this->session->user_id ?? 0);
+    }
+
+    private function fail(string $message, string $code = '', array $fields = [])
+    {
+        echo json_encode(['status' => 1, 'error' => $message, 'code' => $code, 'fields' => (object) $fields]);
         exit;
     }
 
-    private function ok($payload = [])
+    private function ok(array $payload = [])
     {
-        echo json_encode(array_merge(['status' => 0], $payload));
+        echo json_encode(['status' => 0] + $payload, JSON_INVALID_UTF8_SUBSTITUTE);
         exit;
-    }
-
-    private function require_session()
-    {
-        if (!isset($this->session->user_id)) {
-            $this->fail('Not logged in.');
-        }
     }
 
     /**
-     * Ownership gate for mutating actions. Mirrors close_event()/reopen_event():
-     * a runner of the event (which already grants ORK admins) may proceed. A
-     * non-positive $voting_event_id (unresolved child row) always fails. Calls
-     * fail() (which exits) on rejection, so callers need not check a return value.
+     * Pass the named fields to a library method and reply with its answer.
+     * Values come straight from $_POST: the request object strips anything that
+     * looks like a tag, which would eat "<" out of a question or a note. They
+     * are escaped where they are shown.
      */
-    private function require_event_owner($voting_event_id)
+    private function run(string $method, array $ids, array $fields = [])
     {
-        $voting_event_id = (int)$voting_event_id;
-        if ($voting_event_id <= 0 || !$this->Voting->user_is_runner_of_event((int)$this->session->user_id, $voting_event_id)) {
-            $this->fail('Not authorized.');
+        $request = ['Token' => $this->session->token] + $ids;
+        foreach ($fields as $f) {
+            if (array_key_exists($f, $_POST) && is_string($_POST[$f])) {
+                $request[$f] = $_POST[$f];
+            }
         }
+        $this->reply($this->Voting->$method($request));
     }
 
-    // ──────────────────── Race / candidate adders (used by edit page) ────────────────────
-
-    public function add_race($voting_event_id = null)
+    private function reply($r)
     {
-        $this->require_session();
-        $voting_event_id = (int)$voting_event_id;
-        $this->require_event_owner($voting_event_id);
-        $req = [
-            'Token' => $this->session->token,
-            'VotingEventId' => $voting_event_id,
-            'RaceType' => $this->request->RaceType,
-            'VotingMode' => $this->request->VotingMode,
-            'Title' => $this->request->Title,
-            'Rationale' => $this->request->Rationale,
-            'PositionId' => $this->request->PositionId,
-            'AllowAbstain' => !empty($this->request->AllowAbstain) ? 1 : 0,
-            'AllowNoneOfAbove' => !empty($this->request->AllowNoneOfAbove) ? 1 : 0,
-            'NotaCountsAs' => $this->request->NotaCountsAs,
-            'IsNonBinding' => !empty($this->request->IsNonBinding) ? 1 : 0,
-            'DisplayOrder' => (int)$this->request->DisplayOrder,
-        ];
-        $r = $this->Voting->add_race($req);
-        if (($r['Status'] ?? 1) != 0) {
-            $this->fail($r['Error'] ?? 'Failed', $r['Detail'] ?? '');
+        if (!is_array($r) || ($r['Status'] ?? 1) != 0) {
+            $this->fail((string) ($r['Error'] ?? '') ?: 'That did not work. Please try again.', (string) ($r['Code'] ?? ''), $r['Fields'] ?? []);
         }
-        $this->ok(['voting_race_id' => $r['Detail']]);
+        $this->ok(['detail' => $r['Detail'] ?? null]);
     }
 
-    public function add_candidate($voting_race_id = null)
+    // ── Building the ballot ──
+
+    public function edit_event($id = null)
     {
-        $this->require_session();
-        $this->require_event_owner($this->Voting->event_id_for_race((int)$voting_race_id));
-        $r = $this->Voting->add_candidate([
-            'Token' => $this->session->token,
-            'VotingRaceId' => (int)$voting_race_id,
-            'CandidateMundaneId' => (int)$this->request->CandidateMundaneId,
+        $this->run('UpdateEvent', ['VotingEventId' => (int) $id], ['EventType', 'Title', 'Description', 'StartDate', 'EndDate', 'HideResultsFromCandidateRunners', 'AllowProvisional', 'QuorumType', 'QuorumValue']);
+    }
+
+    public function add_race($id = null)
+    {
+        $this->run('AddRace', ['VotingEventId' => (int) $id], ['RaceType', 'VotingMode', 'Title', 'Rationale', 'AllowAbstain', 'AllowNoneOfAbove', 'NotaCountsAs', 'IsNonBinding', 'MajorityBasis']);
+    }
+
+    public function edit_race($id = null)
+    {
+        $this->run('EditRace', ['VotingRaceId' => (int) $id], ['Title', 'Rationale']);
+    }
+
+    public function edit_race_settings($id = null)
+    {
+        $this->run('EditRaceSettings', ['VotingRaceId' => (int) $id], ['VotingMode', 'AllowAbstain', 'AllowNoneOfAbove', 'NotaCountsAs', 'IsNonBinding', 'MajorityBasis']);
+    }
+
+    public function remove_race($id = null)
+    {
+        $this->run('RemoveRace', ['VotingRaceId' => (int) $id], ['Confirm']);
+    }
+
+    public function add_candidate($id = null)
+    {
+        $this->run('AddCandidate', ['VotingRaceId' => (int) $id], ['CandidateMundaneId']);
+    }
+
+    public function add_option($id = null)
+    {
+        $this->run('AddOption', ['VotingRaceId' => (int) $id], ['Label']);
+    }
+
+    public function edit_choice($id = null)
+    {
+        $this->run('EditChoice', ['VotingChoiceId' => (int) $id], ['Label']);
+    }
+
+    public function remove_choice($id = null)
+    {
+        $this->run('RemoveChoice', ['VotingChoiceId' => (int) $id]);
+    }
+
+    public function restore_choice($id = null)
+    {
+        $this->run('RestoreChoice', ['VotingChoiceId' => (int) $id]);
+    }
+
+    // ── Opening, pausing, closing ──
+
+    public function mark_ready($id = null)
+    {
+        $this->run('MarkReady', ['VotingEventId' => (int) $id], ['Ready']);
+    }
+
+    public function open_event($id = null)
+    {
+        $this->run('OpenEvent', ['VotingEventId' => (int) $id]);
+    }
+
+    public function reopen_event($id = null)
+    {
+        $this->run('ReopenEvent', ['VotingEventId' => (int) $id], ['Confirm']);
+    }
+
+    public function resume_event($id = null)
+    {
+        $this->run('ResumeEvent', ['VotingEventId' => (int) $id], ['Decision', 'Confirm']);
+    }
+
+    public function close_event($id = null)
+    {
+        $this->run('CloseEvent', ['VotingEventId' => (int) $id]);
+    }
+
+    public function cancel_event($id = null)
+    {
+        $this->run('CancelEvent', ['VotingEventId' => (int) $id], ['Reason']);
+    }
+
+    public function delete_event($id = null)
+    {
+        $this->run('DeleteEvent', ['VotingEventId' => (int) $id]);
+    }
+
+    // ── Results ──
+
+    public function decide_provisional($id = null)
+    {
+        $this->run('DecideProvisional', ['VotingBallotId' => (int) $id], ['Count', 'Reason']);
+    }
+
+    public function finish_review($id = null)
+    {
+        $this->run('FinishProvisionalReview', ['VotingEventId' => (int) $id]);
+    }
+
+    public function resolve_tie($id = null)
+    {
+        $this->run('ResolveTie', ['VotingRaceId' => (int) $id], ['WinnerChoiceId', 'EliminatedChoiceId', 'Outcome', 'Note']);
+    }
+
+    public function resolve_no_majority($id = null)
+    {
+        $this->run('ResolveNoMajority', ['VotingRaceId' => (int) $id], ['Resolution', 'WinnerChoiceId', 'Note']);
+    }
+
+    public function undo_resolution($id = null)
+    {
+        $this->run('UndoResolution', ['VotingRaceId' => (int) $id]);
+    }
+
+    public function override_quorum($id = null)
+    {
+        $this->run('OverrideQuorum', ['VotingEventId' => (int) $id], ['Override', 'Note']);
+    }
+
+    public function publish($id = null)
+    {
+        $this->run('Publish', ['VotingEventId' => (int) $id]);
+    }
+
+    public function unpublish($id = null)
+    {
+        $this->run('Unpublish', ['VotingEventId' => (int) $id]);
+    }
+
+    // ── People ──
+
+    public function add_delegate($id = null)
+    {
+        $this->run('AddDelegate', ['VotingEventId' => (int) $id], ['DelegateMundaneId']);
+    }
+
+    public function remove_delegate($id = null)
+    {
+        $this->run('RemoveDelegate', ['VotingEventId' => (int) $id], ['DelegateMundaneId']);
+    }
+
+    public function set_kingdom_voting($id = null)
+    {
+        $this->run('SetKingdomVoting', ['KingdomId' => (int) $id], ['Enabled']);
+    }
+
+    public function view_ballot($id = null)
+    {
+        $this->run('AdminViewBallot', ['VotingEventId' => (int) $id], ['VoterMundaneId', 'Reason']);
+    }
+
+    // ── Casting ──
+
+    private function votes()
+    {
+        $votes = json_decode((string) ($_POST['Votes'] ?? ''), true);
+        if (!is_array($votes)) {
+            $this->fail('Your choices could not be read. Nothing was sent. Reload the page and try again.', 'invalid');
+        }
+        return $votes;
+    }
+
+    public function cast($id = null)
+    {
+        $r = $this->Voting->CastBallot([
+            'Token' => $this->session->token, 'VotingEventId' => (int) $id,
+            'Votes' => $this->votes(), 'BallotVersion' => (string) ($_POST['BallotVersion'] ?? ''),
         ]);
-        if (($r['Status'] ?? 1) != 0) {
-            $this->fail($r['Error'] ?? 'Failed', $r['Detail'] ?? '');
+        if (($r['Status'] ?? 1) == 0) {
+            $r['Detail']['when']     = VotingClock::label($r['Detail']['submitted_at']);
+            $r['Detail']['when_iso'] = VotingClock::iso($r['Detail']['submitted_at']);
         }
-        $this->ok(['voting_choice_id' => $r['Detail']]);
+        $this->reply($r);
     }
 
-    public function add_option($voting_race_id = null)
+    public function external_ballot($id = null)
     {
-        $this->require_session();
-        $this->require_event_owner($this->Voting->event_id_for_race((int)$voting_race_id));
-        $r = $this->Voting->add_option([
-            'Token' => $this->session->token,
-            'VotingRaceId' => (int)$voting_race_id,
-            'Label' => $this->request->Label,
-        ]);
-        if (($r['Status'] ?? 1) != 0) {
-            $this->fail($r['Error'] ?? 'Failed', $r['Detail'] ?? '');
+        $request = ['Token' => $this->session->token, 'VotingEventId' => (int) $id, 'IsPaper' => 1, 'Votes' => $this->votes()];
+        foreach (['VoterMundaneId', 'Reason', 'OverwriteConfirm', 'AttestEligibility', 'BallotVersion'] as $f) {
+            $request[$f] = $_POST[$f] ?? '';
         }
-        $this->ok(['voting_choice_id' => $r['Detail']]);
+        $this->reply($this->Voting->CastBallot($request));
     }
 
-    public function remove_choice($voting_choice_id = null)
+    /** The same ballot the voter sees, as HTML, for typing in a paper one. */
+    public function external_ballot_form($id = null)
     {
-        $this->require_session();
-        $this->require_event_owner($this->Voting->event_id_for_choice((int)$voting_choice_id));
-        $r = $this->Voting->remove_choice([
-            'Token' => $this->session->token,
-            'VotingChoiceId' => (int)$voting_choice_id,
-        ]);
-        if (($r['Status'] ?? 1) != 0) {
-            $this->fail($r['Error'] ?? 'Failed', $r['Detail'] ?? '');
+        $event = $this->Voting->get_event((int) $id);
+        if (!$event || !$this->Voting->user_is_runner_of_event($this->uid(), (int) $id, $event)) {
+            $this->fail('You do not have permission to do that.');
         }
-        $this->ok(['voting_choice_id' => $r['Detail']]);
+        if ($event['status'] !== 'open') {
+            $this->fail('Voting is not open.', 'closed');
+        }
+        $voter = (int) ($_GET['VoterMundaneId'] ?? 0);
+        $about = $this->Voting->paper_voter((int) $id, $voter);
+        if ($about['problem'] !== '') {
+            $this->fail($about['problem'], 'invalid', ['Voter' => $about['problem']]);
+        }
+        // An earlier paper ballot is shown for correcting; how someone voted online never is.
+        $votes = [];
+        if ($about['voted'] === 'paper') {
+            $votes = $this->Voting->active_ballot_votes((int) $this->Voting->active_ballot_for_voter((int) $id, $voter)['voting_ballot_id']);
+        }
+        ob_start();
+        $dir = DIR_TEMPLATE . 'revised-frontend/';
+        foreach ($event['races'] as $i => $race) {
+            $vote   = $votes[(int) $race['voting_race_id']] ?? null;
+            $prefix = 'paper';
+            $number = $i + 1;
+            include $dir . '_voting_ballot_race.tpl';
+        }
+        $this->ok(['about' => $about, 'html' => ob_get_clean(), 'version' => Voting::ballotVersion($event['races'])]);
     }
 
-    public function open_event($voting_event_id = null)
+    public function ack_paper_notice($id = null)
     {
-        $this->require_session();
-        $this->require_event_owner((int)$voting_event_id);
-        $r = $this->Voting->open_event([
-            'Token' => $this->session->token,
-            'VotingEventId' => (int)$voting_event_id,
-        ]);
-        if (($r['Status'] ?? 1) != 0) {
-            $this->fail($r['Error'] ?? 'Failed', $r['Detail'] ?? '');
-        }
+        $this->Voting->ack_paper_notice($this->uid(), (int) $id);
         $this->ok();
     }
 
-    /**
-     * Decode the Votes payload from the request (array, or JSON string from Smarty /
-     * raw $_POST). Returns the decoded array, or [] for a genuinely absent / explicitly
-     * empty payload (an abstain). Returns FALSE when a payload WAS present but no decode
-     * yielded an array — a transport/client error the caller must surface, not silently
-     * cast as an empty ballot.
-     */
-    private function _read_votes()
-    {
-        $votes = $this->request->Votes;
-        if (is_array($votes)) {
-            return $votes;
-        }
-        $present = false;
-        if (is_string($votes) && $votes !== '') {
-            $present = true;
-            $d = json_decode($votes, true);
-            if (is_array($d)) {
-                return $d;
-            }
-        }
-        if (isset($_POST['Votes']) && $_POST['Votes'] !== '') {
-            $present = true;
-            $d = json_decode($_POST['Votes'], true);
-            if (is_array($d)) {
-                return $d;
-            }
-        }
-        return $present ? false : [];
-    }
+    // ── Reading ──
 
-    // ──────────────────── Cast ballot ────────────────────
-
-    public function cast($voting_event_id = null)
-    {
-        $this->require_session();
-        $votes = $this->_read_votes();
-        if ($votes === false) {
-            $this->fail('Could not read your selections. Reload and try again.');
-        }
-
-        $r = $this->Voting->cast_ballot([
-            'Token' => $this->session->token,
-            'VotingEventId' => (int)$voting_event_id,
-            'Votes' => $votes,
-        ]);
-        if (($r['Status'] ?? 1) != 0) {
-            $this->fail($r['Error'] ?? 'Failed', $r['Detail'] ?? '');
-        }
-        $this->ok(['voting_ballot_id' => $r['Detail']]);
-    }
-
-    public function external_ballot($voting_event_id = null)
-    {
-        $this->require_session();
-        $voting_event_id = (int)$voting_event_id;
-        if (!$this->Voting->user_is_runner_of_event((int)$this->session->user_id, $voting_event_id)) {
-            $this->fail('Not authorized to enter external ballots.');
-        }
-        $voter_id = (int)$this->request->VoterMundaneId;
-        if (!$voter_id) {
-            $this->fail('Voter required.');
-        }
-
-        $votes = $this->_read_votes();
-        if ($votes === false) {
-            $this->fail('Could not read your selections. Reload and try again.');
-        }
-
-        $r = $this->Voting->cast_ballot([
-            'Token' => $this->session->token,
-            'VotingEventId' => $voting_event_id,
-            'VoterMundaneId' => $voter_id,
-            'EnteredByRunnerId' => (int)$this->session->user_id,
-            'OverwriteConfirm' => !empty($this->request->OverwriteConfirm) ? 1 : 0,
-            'AttestEligibility' => !empty($this->request->AttestEligibility) ? 1 : 0,
-            'AttestReason' => (string)($this->request->AttestReason ?? ''),
-            'Votes' => $votes,
-        ]);
-        if (($r['Status'] ?? 1) != 0) {
-            $this->fail($r['Error'] ?? 'Failed', $r['Detail'] ?? '');
-        }
-        $this->ok(['voting_ballot_id' => $r['Detail']]);
-    }
-
-    public function external_ballot_form($voting_event_id = null)
-    {
-        $this->require_session();
-        $voting_event_id = (int)$voting_event_id;
-        if (!$this->Voting->user_is_runner_of_event((int)$this->session->user_id, $voting_event_id)) {
-            $this->fail('Not authorized to enter external ballots.');
-        }
-        $voter_id = (int)$this->request->VoterMundaneId;
-        if (!$voter_id) {
-            $this->fail('Voter required.');
-        }
-        $r = $this->Voting->get_event($voting_event_id);
-        if (($r['Status'] ?? 1) != 0) {
-            $this->fail('Event not found.');
-        }
-        $event = $r['Event'];
-        if (($event['status'] ?? '') !== 'open') {
-            $this->fail('Voting is not open.');
-        }
-        // Hide withdrawn choices from the entry UI (same rule as the voter page).
-        foreach ($event['races'] as &$_race) {
-            if (!empty($_race['choices'])) {
-                $_race['choices'] = array_values(array_filter($_race['choices'], fn ($c) => empty($c['withdrawn_at'])));
-            }
-        }
-        unset($_race);
-
-        $active = $this->Voting->active_ballot_for_voter($voting_event_id, $voter_id);
-        $active_is_electronic = ($active && ($active['entered_by_runner_id'] ?? null) === null) ? 1 : 0;
-        $elig = $this->Voting->runner_eligibility_preview($voting_event_id, $voter_id);
-
-        $this->ok([
-            'races' => array_values($event['races']),
-            'has_active' => $active ? 1 : 0,
-            'active_is_electronic' => $active_is_electronic,
-            'eligible' => !empty($elig['eligible']) ? 1 : 0,
-            'provisional_possible' => !empty($elig['provisional_possible']) ? 1 : 0,
-        ]);
-    }
-
-    public function external_roster($voting_event_id = null)
-    {
-        $this->require_session();
-        $voting_event_id = (int)$voting_event_id;
-        if (!$this->Voting->user_is_runner_of_event((int)$this->session->user_id, $voting_event_id)) {
-            $this->fail('Not authorized.');
-        }
-        $this->ok(['roster' => $this->Voting->external_ballots_roster($voting_event_id)]);
-    }
-
-    public function ack_paper_notice($voting_ballot_id = null)
-    {
-        $this->require_session();
-        $voting_ballot_id = (int)$voting_ballot_id;
-        $ok = $this->Voting->ack_paper_notice((int)$this->session->user_id, $voting_ballot_id);
-        $this->ok(['acked' => $ok ? 1 : 0]);
-    }
-
-    // ──────────────────── Tally / banner / publish ────────────────────
-
-    public function tally($voting_event_id = null)
-    {
-        $voting_event_id = (int)$voting_event_id;
-        // Pre-publish: runner-only with officer-on-ballot suppression.
-        // Post-publish: anyone can see (use the public results page; we still allow authenticated reads for consistency).
-        $gate = $this->Voting->tally_gate_info($voting_event_id);
-        if (!$gate) {
-            $this->fail('Event not found.');
-        }
-        $status = $gate['status'];
-        $hide = (int)$gate['hide'];
-
-        if (in_array($status, ['open', 'closed'])) {
-            $this->require_session();
-            if (!$this->Voting->user_is_runner_of_event((int)$this->session->user_id, $voting_event_id)) {
-                $this->fail('Not authorized.');
-            }
-            $uid = (int)$this->session->user_id;
-            $is_admin = Ork3::$Lib->authorization->HasAuthority($uid, AUTH_ADMIN, 0, AUTH_ADMIN);
-            if ($hide && !$is_admin) {
-                if ($this->Voting->user_is_candidate_in_event($uid, $voting_event_id)) {
-                    http_response_code(403);
-                    $this->fail('You are a candidate in this event; results are not visible to you until publication.');
-                }
-            }
-            $tally = $this->Voting->tally($voting_event_id);
-            $this->ok(['tally' => $tally, 'event_status' => $status]);
-        }
-        // Published / unpublished — defer to public reader (which gates on status='published').
-        $r = $this->Voting->tally_public($voting_event_id);
-        if (($r['Status'] ?? 1) != 0) {
-            $this->fail($r['Error'] ?? 'Failed');
-        }
-        $this->ok(['tally' => $r['Tally'], 'event_status' => $status]);
-    }
-
+    /** Open votes and paper-ballot notices for your own profile page. */
     public function banner($mundane_id = null)
     {
-        $this->require_session();
-        $mundane_id = (int)$mundane_id;
-        // Only allow self or admin.
-        $uid = (int)$this->session->user_id;
-        if ($mundane_id !== $uid && !Ork3::$Lib->authorization->HasAuthority($uid, AUTH_ADMIN, 0, AUTH_ADMIN)) {
-            $this->fail('Not authorized.');
+        if ((int) $mundane_id !== $this->uid()) {
+            $this->fail('You can only see your own votes.');
         }
-        // Cheap single-player lazy sweep: the banner fetch fires on nearly every page load
-        // (Playernew), so a voter who just became eligible via attendance has their own
-        // provisional ballot released here — no cron and no runner action required.
-        $this->Voting->reevaluate_provisional_for_player($mundane_id);
-        $events = $this->Voting->active_for_voter($mundane_id);
-        // Keep ALL open, in-scope events (Finding 6): not-yet-voted, pending-revote, AND
-        // already-voted-still-open (so the voter can change their vote from the banner).
-        foreach ($events as &$e) {
-            $e['voted'] = !empty($e['active_ballot_id']) && empty($e['pending_revote']) ? 1 : 0;
+        try {
+            $this->Voting->reevaluate_provisional_for_player($this->uid());
+        } catch (Throwable $e) {
+            error_log('VotingAjax::banner: ' . $e->getMessage());
         }
-        unset($e);
-        $notices = $this->Voting->paper_replacement_notices($mundane_id);
-        $this->ok(['events' => $events, 'notices' => $notices]);
+        $this->ok(['events' => $this->Voting->active_for_voter($this->uid()), 'notices' => $this->Voting->paper_replacement_notices($this->uid())]);
     }
 
-    public function release_provisional($voting_ballot_id = null)
+    private function searchReply(array $rows)
     {
-        $this->require_session();
-        $this->require_event_owner($this->Voting->event_id_for_ballot((int)$voting_ballot_id));
-        $r = $this->Voting->release_provisional([
-            'Token' => $this->session->token,
-            'VotingBallotId' => (int)$voting_ballot_id,
-            'Reason' => $this->request->Reason,
-        ]);
-        if (($r['Status'] ?? 1) != 0) {
-            $this->fail($r['Error'] ?? 'Failed', $r['Detail'] ?? '');
-        }
-        $this->ok();
+        $this->ok(['results' => array_map(static fn ($r) => [
+            'id' => (int) $r['mundane_id'], 'name' => (string) $r['name'], 'about' => trim((string) $r['park_name']) . ' · ' . $r['username'],
+        ], $rows)]);
     }
 
-    public function resolve_tie($voting_race_id = null)
-    {
-        $this->require_session();
-        $this->require_event_owner($this->Voting->event_id_for_race((int)$voting_race_id));
-        $r = $this->Voting->resolve_tie([
-            'Token' => $this->session->token,
-            'VotingRaceId' => (int)$voting_race_id,
-            'WinnerChoiceId' => (int)$this->request->WinnerChoiceId,
-            'Note' => $this->request->Note,
-        ]);
-        if (($r['Status'] ?? 1) != 0) {
-            $this->fail($r['Error'] ?? 'Failed', $r['Detail'] ?? '');
-        }
-        $this->ok();
-    }
-
-    public function add_delegate($voting_event_id = null)
-    {
-        $this->require_session();
-        $this->require_event_owner((int)$voting_event_id);
-        $r = $this->Voting->add_delegate([
-            'Token' => $this->session->token,
-            'VotingEventId' => (int)$voting_event_id,
-            'DelegateMundaneId' => (int)$this->request->DelegateMundaneId,
-        ]);
-        if (($r['Status'] ?? 1) != 0) {
-            $this->fail($r['Error'] ?? 'Failed', $r['Detail'] ?? '');
-        }
-        $this->ok();
-    }
-
-    public function remove_delegate($voting_event_id = null)
-    {
-        $this->require_session();
-        $this->require_event_owner((int)$voting_event_id);
-        $r = $this->Voting->remove_delegate([
-            'Token' => $this->session->token,
-            'VotingEventId' => (int)$voting_event_id,
-            'DelegateMundaneId' => (int)$this->request->DelegateMundaneId,
-        ]);
-        if (($r['Status'] ?? 1) != 0) {
-            $this->fail($r['Error'] ?? 'Failed', $r['Detail'] ?? '');
-        }
-        $this->ok();
-    }
-
-    public function resolve_no_majority($voting_race_id = null)
-    {
-        $this->require_session();
-        $this->require_event_owner($this->Voting->event_id_for_race((int)$voting_race_id));
-        $r = $this->Voting->resolve_no_majority([
-            'Token' => $this->session->token,
-            'VotingRaceId' => (int)$voting_race_id,
-            'Resolution' => $this->request->Resolution,
-            'WinnerChoiceId' => (int)$this->request->WinnerChoiceId,
-            'RunoffEventId' => (int)$this->request->RunoffEventId,
-            'Note' => $this->request->Note,
-        ]);
-        if (($r['Status'] ?? 1) != 0) {
-            $this->fail($r['Error'] ?? 'Failed', $r['Detail'] ?? '');
-        }
-        $this->ok();
-    }
-
-    public function publish($voting_event_id = null)
-    {
-        $this->require_session();
-        $this->require_event_owner((int)$voting_event_id);
-        $r = $this->Voting->publish([
-            'Token' => $this->session->token,
-            'VotingEventId' => (int)$voting_event_id,
-            'AcknowledgeQuorum' => !empty($this->request->AcknowledgeQuorum) ? 1 : 0,
-            'QuorumNote' => $this->request->QuorumNote ?? '',
-        ]);
-        if (($r['Status'] ?? 1) != 0) {
-            $this->fail($r['Error'] ?? 'Failed', $r['Detail'] ?? '');
-        }
-        $this->ok();
-    }
-
-    public function close_event($voting_event_id = null)
-    {
-        $this->require_session();
-        $voting_event_id = (int)$voting_event_id;
-        // POST + X-CSRF-Token (window.VOTING_CSRF) auto-enforced by the constructor's
-        // _csrf_gate (this action is NOT on the read-allowlist). The client fetch sends
-        // the header. Mirrors publish/unpublish/reopen_event.
-        if (!$this->Voting->user_is_runner_of_event((int)$this->session->user_id, $voting_event_id)) {
-            $this->fail('Not authorized to close this event.');
-        }
-        $r = $this->Voting->close_event([
-            'Token' => $this->session->token,
-            'VotingEventId' => $voting_event_id,
-        ]);
-        if (($r['Status'] ?? 1) != 0) {
-            $this->fail($r['Error'] ?? 'Failed', $r['Detail'] ?? '');
-        }
-        $this->ok();
-    }
-
-    public function unpublish($voting_event_id = null)
-    {
-        $this->require_session();
-        $this->require_event_owner((int)$voting_event_id);
-        $r = $this->Voting->unpublish([
-            'Token' => $this->session->token,
-            'VotingEventId' => (int)$voting_event_id,
-        ]);
-        if (($r['Status'] ?? 1) != 0) {
-            $this->fail($r['Error'] ?? 'Failed', $r['Detail'] ?? '');
-        }
-        $this->ok();
-    }
-
-    // ──────────────────── Player searches (kn-ac-results format) ────────────────────
-
+    /** Players who could be a candidate or an election manager here. */
     public function candidate_search($scope = null)
     {
-        $this->require_session();
-        // $scope is "Kingdom_10" or "Park_5" — single arg from the route system (4-part URLs collapse to one).
-        $parts = explode('_', (string)$scope, 2);
-        $scope_type = $parts[0] ?? '';
-        $scope_id = (int)($parts[1] ?? 0);
-        if (!in_array($scope_type, ['Kingdom', 'Park']) || !$scope_id) {
-            $this->ok(['results' => []]);
+        $parsed = Model_Voting::parse_scope($scope);
+        if (!$parsed || !$this->Voting->user_can_manage_voting_in_scope($this->uid(), $parsed['type'], $parsed['id'])) {
+            $this->fail('You do not have permission to do that.');
         }
-
-        // IDOR gate: only scope officers OR delegated runners of an event in this scope may
-        // enumerate players (delegated runners aren't officers, so user_can_run_in_scope alone
-        // would wrongly block the legitimate voter_search / candidate-add flows).
-        if (!$this->Voting->user_can_manage_voting_in_scope((int)$this->session->user_id, strtolower($scope_type), (int)$scope_id)) {
-            $this->ok(['results' => []]);
-        }
-
-        // q can come from $_GET (e.g. "&q=foo"), or from $this->request->q if Smarty parsed it.
-        $q = trim($_GET['q'] ?? ($this->request->q ?? ''));
-        if (strlen($q) < 2) {
-            $this->ok(['results' => []]);
-        }
-
-        $rows = $this->Voting->search_players_in_scope($scope_type, $scope_id, $q);
-        $results = [];
-        foreach ($rows as $row) {
-            $display = $row['persona'] ?: trim(($row['given_name'] ?? '') . ' ' . ($row['surname'] ?? ''));
-            if ($display === '') {
-                $display = $row['username'];
-            }
-            $loc = trim(($row['k_abbr'] ?? '') . (!empty($row['p_abbr']) ? ':' . $row['p_abbr'] : ''));
-            $label = $display . ' (' . $row['username'] . ')' . ($loc !== '' ? ' [' . $loc . ']' : '');
-            $results[] = [
-                'value'    => (int)$row['mundane_id'],
-                'label'    => $label,
-                'display'  => $display,
-                'username' => $row['username'],
-            ];
-        }
-        $this->ok(['results' => $results]);
+        $this->searchReply($this->Voting->search_players_in_scope($parsed['type'], $parsed['id'], (string) ($_GET['q'] ?? '')));
     }
 
+    /** Members who could hand in a paper ballot for this event. */
+    public function voter_search($id = null)
+    {
+        $event = $this->Voting->get_event((int) $id);
+        if (!$event || !$this->Voting->user_is_runner_of_event($this->uid(), (int) $id, $event)) {
+            $this->fail('You do not have permission to do that.');
+        }
+        $this->searchReply($this->Voting->search_players_in_scope($event['scope_type'], (int) $event['scope_id'], (string) ($_GET['q'] ?? ''), 15, true));
+    }
+
+    /** Everyone who can vote in a kingdom or park today, by name. */
     public function eligibility_roster($scope = null)
     {
-        $this->require_session();
-        $parts = explode('_', (string)$scope, 2);
-        $scope_type = $parts[0] ?? '';
-        $scope_id = (int)($parts[1] ?? 0);
-        if (!in_array($scope_type, ['Kingdom', 'Park']) || !$scope_id) {
-            $this->ok(['count' => 0, 'players' => []]);
+        $parsed = Model_Voting::parse_scope($scope);
+        if (!$parsed || !$this->Voting->user_can_manage_voting_in_scope($this->uid(), $parsed['type'], $parsed['id'])) {
+            $this->fail('You do not have permission to do that.');
         }
-        if (!$this->Voting->user_can_manage_voting_in_scope((int)$this->session->user_id, strtolower($scope_type), $scope_id)) {
-            $this->fail('Not authorized.');
-        }
-        $roll = $this->Voting->eligible_roll(strtolower($scope_type), $scope_id);
-        $players = [];
-        foreach ($roll['players'] as $p) {
-            $players[] = [
-                'mundane_id' => (int)$p['MundaneId'],
-                'persona'    => $p['Persona'],
-                'park'       => $p['ParkName'],
-                'dues_paid'  => (int)$p['DuesPaid'],
-                'att_count'  => (int)$p['AttCount'],
-            ];
-        }
-        $this->ok(['count' => (int)$roll['count'], 'players' => $players]);
+        $roll = $this->Voting->compute_eligible_roll($parsed['type'], $parsed['id']);
+        $this->ok(['count' => $roll['count'], 'players' => array_map(static fn ($p) => ['name' => $p['Persona'], 'park' => $p['ParkName']], $roll['players'])]);
     }
-
-    public function voter_search($voting_event_id = null)
-    {
-        $this->require_session();
-        $voting_event_id = (int)$voting_event_id;
-        if (!$this->Voting->user_is_runner_of_event((int)$this->session->user_id, $voting_event_id)) {
-            $this->fail('Not authorized.');
-        }
-        // Scope from event.
-        $scope = $this->Voting->event_scope($voting_event_id);
-        if (!$scope) {
-            $this->fail('Event not found.');
-        }
-        // Reuse candidate_search — single combined-arg signature.
-        $this->candidate_search(ucfirst($scope['scope_type']) . '_' . (int)$scope['scope_id']);
-    }
-
-    // Admin-only voter->choice reveal. Writes an admin_voter_choice_view audit row.
-    // POST + X-CSRF-Token enforced by the constructor gate (not a read action).
-    public function voter_choices($voting_event_id = null)
-    {
-        $this->require_session();
-        $voting_event_id = (int)$voting_event_id;
-        $uid = (int)$this->session->user_id;
-        if (!Ork3::$Lib->authorization->HasAuthority($uid, AUTH_ADMIN, 0, AUTH_ADMIN)) {
-            $this->fail('Only ORK administrators may reveal an individual ballot.');
-        }
-        $voter_id = (int)$this->request->VoterMundaneId;
-        if (!$voter_id) {
-            $this->fail('Voter required.');
-        }
-        $choices = $this->Voting->voter_choices($voting_event_id, $voter_id, $uid);
-        $this->ok(['choices' => $choices]);
-    }
-
-    public function reopen_event($voting_event_id = null)
-    {
-        $this->require_session();
-        $voting_event_id = (int)$voting_event_id;
-        if (!$this->Voting->user_is_runner_of_event((int)$this->session->user_id, $voting_event_id)) {
-            $this->fail('Not authorized.');
-        }
-        $r = $this->Voting->reopen_event([
-            'Token' => $this->session->token,
-            'VotingEventId' => (int)$voting_event_id,
-            'Confirm' => !empty($this->request->Confirm) ? 1 : 0,
-        ]);
-        if (($r['Status'] ?? 1) != 0) {
-            $this->fail($r['Error'] ?? 'Failed', $r['Detail'] ?? '');
-        }
-        $this->ok();
-    }
-
-    public function preview_resume($voting_event_id = null)
-    {
-        $this->require_session();
-        $voting_event_id = (int)$voting_event_id;
-        if (!$this->Voting->user_is_runner_of_event((int)$this->session->user_id, $voting_event_id)) {
-            $this->fail('Not authorized.');
-        }
-        $preview = $this->Voting->preview_resume($voting_event_id);
-        $this->ok($preview);
-    }
-
-    public function resume_event($voting_event_id = null)
-    {
-        $this->require_session();
-        $this->require_event_owner((int)$voting_event_id);
-        $r = $this->Voting->resume_event([
-            'Token' => $this->session->token,
-            'VotingEventId' => (int)$voting_event_id,
-            'Decision' => $this->request->Decision,
-        ]);
-        if (($r['Status'] ?? 1) != 0) {
-            $this->fail($r['Error'] ?? 'Failed', $r['Detail'] ?? '');
-        }
-        $this->ok();
-    }
-
-    public function edit_race($voting_race_id = null)
-    {
-        $this->require_session();
-        $this->require_event_owner($this->Voting->event_id_for_race((int)$voting_race_id));
-        $r = $this->Voting->edit_race([
-            'Token' => $this->session->token,
-            'VotingRaceId' => (int)$voting_race_id,
-            'Title' => $this->request->Title,
-            'Rationale' => $this->request->Rationale,
-        ]);
-        if (($r['Status'] ?? 1) != 0) {
-            $this->fail($r['Error'] ?? 'Failed', $r['Detail'] ?? '');
-        }
-        $this->ok();
-    }
-
-    public function edit_choice($voting_choice_id = null)
-    {
-        $this->require_session();
-        $this->require_event_owner($this->Voting->event_id_for_choice((int)$voting_choice_id));
-        $r = $this->Voting->edit_choice([
-            'Token' => $this->session->token,
-            'VotingChoiceId' => (int)$voting_choice_id,
-            'Label' => $this->request->Label,
-        ]);
-        if (($r['Status'] ?? 1) != 0) {
-            $this->fail($r['Error'] ?? 'Failed', $r['Detail'] ?? '');
-        }
-        $this->ok();
-    }
-
-    public function restore_choice($voting_choice_id = null)
-    {
-        $this->require_session();
-        $this->require_event_owner($this->Voting->event_id_for_choice((int)$voting_choice_id));
-        $r = $this->Voting->restore_choice([
-            'Token' => $this->session->token,
-            'VotingChoiceId' => (int)$voting_choice_id,
-        ]);
-        if (($r['Status'] ?? 1) != 0) {
-            $this->fail($r['Error'] ?? 'Failed', $r['Detail'] ?? '');
-        }
-        $this->ok();
-    }
-
-    public function remove_race($voting_race_id = null)
-    {
-        $this->require_session();
-        $this->require_event_owner($this->Voting->event_id_for_race((int)$voting_race_id));
-        $r = $this->Voting->remove_race([
-            'Token' => $this->session->token,
-            'VotingRaceId' => (int)$voting_race_id,
-        ]);
-        if (($r['Status'] ?? 1) != 0) {
-            $this->fail($r['Error'] ?? 'Failed', $r['Detail'] ?? '');
-        }
-        $this->ok();
-    }
-
-
-    public function edit_event($voting_event_id = null)
-    {
-        $this->require_session();
-        $this->require_event_owner((int)$voting_event_id);
-        $req = ['Token' => $this->session->token, 'VotingEventId' => (int)$voting_event_id];
-        foreach (['Title','Description','StartDate','EndDate'] as $k) {
-            if (isset($this->request->$k)) {
-                $req[$k] = $this->request->$k;
-            }
-        }
-        foreach (['AnonymousToRunner','HideResultsFromCandidateRunners','AllowProvisional'] as $k) {
-            if (isset($this->request->$k)) {
-                $req[$k] = !empty($this->request->$k) ? 1 : 0;
-            }
-        }
-        $r = $this->Voting->update_event($req);
-        if (($r['Status'] ?? 1) != 0) {
-            $this->fail($r['Error'] ?? 'Failed', $r['Detail'] ?? '');
-        }
-        $this->ok();
-    }
-
-    public function edit_race_settings($voting_race_id = null)
-    {
-        $this->require_session();
-        $this->require_event_owner($this->Voting->event_id_for_race((int)$voting_race_id));
-        $req = ['Token' => $this->session->token, 'VotingRaceId' => (int)$voting_race_id];
-        if (isset($this->request->VotingMode)) {
-            $req['VotingMode'] = $this->request->VotingMode;
-        }
-        if (isset($this->request->NotaCountsAs)) {
-            $req['NotaCountsAs'] = $this->request->NotaCountsAs;
-        }
-        foreach (['AllowAbstain','AllowNoneOfAbove','IsNonBinding'] as $k) {
-            if (isset($this->request->$k)) {
-                $req[$k] = !empty($this->request->$k) ? 1 : 0;
-            }
-        }
-        $r = $this->Voting->edit_race_settings($req);
-        if (($r['Status'] ?? 1) != 0) {
-            $this->fail($r['Error'] ?? 'Failed', $r['Detail'] ?? '');
-        }
-        $this->ok();
-    }
-
 }

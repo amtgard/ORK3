@@ -329,6 +329,8 @@
 			</ul>
 		</div>
 
+		<?php $_ovWrap = 'kn-card'; include __DIR__ . '/_voting_open_card.tpl'; ?>
+
 		<?php
 		// Available Surveys: this kingdom's and Amtgard-wide ones the viewer is
 		// eligible for (SurveyAvailable is empty for a logged-out visitor).
@@ -847,6 +849,7 @@
 							<li><a href="<?= UIR ?>Reports/suspended/Kingdom&id=<?= $kingdom_id ?>">Suspended</a></li>
 							<li><a href="<?= UIR ?>Reports/active_duespaid/Kingdom&id=<?= $kingdom_id ?>">Player Attendance</a></li>
 							<li><a href="<?= UIR ?>Reports/active_waivered_duespaid/Kingdom&id=<?= $kingdom_id ?>">Waivered Attendance</a></li>
+							<?php if ($VotingCard['link'] ?? false): ?><li><a href="<?= UIR ?>Voting/index/Kingdom_<?= $kingdom_id ?>">Elections &amp; Althings</a></li><?php endif; ?>
 							<?php if ($ShowVotingEligibleLink ?? false): ?><li><a href="<?= UIR ?>Reports/voting_eligible/Kingdom&id=<?= $kingdom_id ?>">Voting Eligible</a></li><?php endif; ?>
 							<li><a href="<?= UIR ?>Reports/reeve/Kingdom&id=<?= $kingdom_id ?>">Reeve Qualified</a></li>
 							<li><a href="<?= UIR ?>Reports/corpora/Kingdom&id=<?= $kingdom_id ?>">Corpora Qualified</a></li>
@@ -954,12 +957,14 @@
 						<li><a href="#" onclick="knOpenClaimParkModal();return false;">Claim Park</a></li>
 					</ul>
 				</div>
+				<?php if ($VotingCard['link'] ?? false): ?>
 				<div class="kn-report-group">
 					<h5><i class="fas fa-vote-yea"></i> Voting</h5>
 					<ul>
 						<li><a href="<?= UIR ?>Voting/index/Kingdom_<?= $kingdom_id ?>">Elections &amp; Althings</a></li>
 					</ul>
 				</div>
+				<?php endif; ?>
 				<div class="kn-report-group">
 					<h5><i class="fas fa-poll"></i> Surveys</h5>
 					<ul>

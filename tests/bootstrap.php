@@ -102,6 +102,7 @@ require_once __DIR__ . '/Support/AdminDashboardFixture.php';
 require_once __DIR__ . '/Support/PlayerProfileFixture.php';
 require_once __DIR__ . '/Support/ReportsFixture.php';
 require_once __DIR__ . '/Support/SearchFixture.php';
+require_once __DIR__ . '/Support/VotingFixture.php';
 require_once __DIR__ . '/Support/AttendanceFixture.php';
 require_once __DIR__ . '/Support/LegendFixture.php';
 require_once __DIR__ . '/Support/InfrastructureFixture.php';

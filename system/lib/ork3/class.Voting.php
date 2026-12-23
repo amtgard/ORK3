@@ -1,417 +1,316 @@
 <?php
 
 /**
- * Voting module — DB and business logic.
+ * Voting module — elections and althings for a kingdom or park.
  *
- * See docs/superpowers/specs/2026-05-07-voting-module-design.md
+ * Specs: docs/superpowers/specs/2026-05-07-voting-module-design.md and
+ *        docs/superpowers/specs/2026-05-09-voting-reopen-and-impact-design.md
  *
- * The tally engine is exposed as a pure static method (Voting::tally_pure)
- * that takes an in-memory race definition + ballots so it can be unit-tested
- * without a database. The DB-backed Voting->tally() loads from the database
- * and delegates to tally_pure.
+ * Works with:
+ *   VotingClock        every "now", and every date typed in or shown
+ *   VotingEligibility  who may vote, and the words for why not
+ *   VotingTally        the counting rules (no database)
+ *
+ * Life of an event: draft → (marked ready) → open → closed → published.
+ * An open event can be paused back to draft for a correction (reopened_at set)
+ * and resumed. A closed one can be published, unpublished and published again.
+ * Anything but a published event can be cancelled; a draft that never opened
+ * can be deleted.
+ *
+ * Mutators take a request array with a Token and return Success()/ProcessingError()
+ * arrays. A failure may carry 'Code' (what the page should do next, e.g.
+ * confirm_required) and 'Fields' (field name => message, to show beside it).
  */
-
 class Voting extends Ork3
 {
-    public function __construct()
-    {
-        parent::__construct();
-        // yapo bindings — guarded so the unit-test harness (which stubs Ork3) can include this file.
-        if (isset($this->db)) {
-            $this->Event       = new yapo($this->db, DB_PREFIX . 'voting_event');
-            $this->Runner      = new yapo($this->db, DB_PREFIX . 'voting_runner');
-            $this->Race        = new yapo($this->db, DB_PREFIX . 'voting_race');
-            $this->Choice      = new yapo($this->db, DB_PREFIX . 'voting_choice');
-            $this->Ballot      = new yapo($this->db, DB_PREFIX . 'voting_ballot');
-            $this->ActiveBal   = new yapo($this->db, DB_PREFIX . 'voting_active_ballot');
-            $this->Vote        = new yapo($this->db, DB_PREFIX . 'voting_vote');
-            $this->Audit       = new yapo($this->db, DB_PREFIX . 'voting_audit');
-            $this->Snap        = new yapo($this->db, DB_PREFIX . 'voting_eligibility_snapshot');
-        }
-    }
+    private const EVENT_COLUMNS = 'voting_event_id, event_type, scope_type, scope_id, title, description, start_date, end_date,
+        hide_results_from_candidate_runners, allow_provisional, status, published_at, eligible_count, ballots_cast, paper_ballots,
+        created_by_mundane_id, reopened_at, reopened_by_mundane_id, quorum_count, quorum_fraction, quorum_overridden_at,
+        quorum_override_note, ready_at, first_opened_at, closed_at, electorate_frozen_at, provisional_reviewed_at, cancelled_at,
+        cancel_reason, runoff_from_race_id';
+
+    private const RACE_COLUMNS = 'r.voting_race_id, r.voting_event_id, r.race_type, r.voting_mode, r.title, r.rationale, r.allow_abstain,
+        r.allow_none_of_above, r.nota_counts_as, r.is_non_binding, r.display_order, r.original_title, r.original_rationale,
+        r.majority_denominator, r.tie_resolved_winner_choice_id, r.tie_resolved_outcome, r.tie_resolution_note, r.tie_resolution_at,
+        r.no_majority_resolution, r.no_majority_winner_choice_id, r.runoff_event_id, r.no_majority_note, r.eliminations, r.ballot_kind';
+
+    private const CHOICE_COLUMNS = 'c.voting_choice_id, c.voting_race_id, c.candidate_mundane_id, c.label, c.display_order,
+        c.withdrawn_at, c.original_label';
+
+    private const TIES = ['tie', 'tie_at_final', 'tie_at_elimination'];
+
+    private const NOT_A_CANDIDATE = 'You are a candidate in this election, so someone else has to do this. Add an election manager who is not running.';
 
     // ════════════════════════════════════════════════════════════════════
-    //                        VOTING RULES (per kingdom)
+    //                        DATABASE HELPERS
     // ════════════════════════════════════════════════════════════════════
-    // Mirror of orkui/model/model.Reports.php::_voting_rules — kept here so
-    // the class layer can resolve eligibility without depending on the model
-    // layer. If/when the rules move to the DB, both copies should be replaced.
+    // Rows come back as plain arrays of the selected columns, never as result
+    // objects (which carry the SQL text with them).
 
-    private static $rules_by_kingdom = [
-        14 => ['AttendanceRequired' => 7,'MonthsWindow' => 6,'MinMembershipMonths' => 0,'AttendanceMode' => 'count','ProvinceMode' => false,'ActiveMemberThreshold' => 12,'AllKingdoms' => true],
-        31 => ['AttendanceRequired' => 6,'MonthsWindow' => 6,'MinMembershipMonths' => 6,'AttendanceMode' => 'weeks','ProvinceMode' => false],
-        3  => ['AttendanceRequired' => 6,'MonthsWindow' => 6,'MinMembershipMonths' => 6,'AttendanceMode' => 'weeks','ProvinceMode' => false],
-        17 => ['AttendanceRequired' => 6,'MonthsWindow' => 6,'MinMembershipMonths' => 6,'AttendanceMode' => 'count','ProvinceMode' => true,'KingdomEventBonus' => true],
-        10 => ['AttendanceRequired' => 7,'MonthsWindow' => 6,'MinMembershipMonths' => 6,'AttendanceMode' => 'days','ProvinceMode' => false,'MembershipMode' => 'first_attendance','WeekSnap' => true],
-        25 => ['AttendanceRequired' => 6,'MonthsWindow' => 6,'MinMembershipMonths' => 0,'AttendanceMode' => 'days','ProvinceMode' => false,'WeekSnap' => true],
-        20 => ['AttendanceRequired' => 6,'MonthsWindow' => 6,'MinMembershipMonths' => 0,'AttendanceMode' => 'days','ProvinceMode' => false,'ExcludeOnline' => true,'WeekSnap' => true],
-        36 => ['AttendanceRequired' => 12,'MonthsWindow' => 0,'DaysWindow' => 180,'MinMembershipMonths' => 0,'AttendanceMode' => 'weeks','ProvinceMode' => false,'MinAge' => 14],
-        27 => ['AttendanceRequired' => 6,'MonthsWindow' => 6,'MinMembershipMonths' => 3,'AttendanceMode' => 'weeks','WeekOffset' => 6,'ProvinceMode' => false],
-        38 => ['AttendanceRequired' => 6,'MonthsWindow' => 6,'MinMembershipMonths' => 0,'AttendanceMode' => 'days','ProvinceMode' => false,'WeekSnap' => true],
-        4  => ['AttendanceRequired' => 6,'MonthsWindow' => 6,'MinMembershipMonths' => 0,'AttendanceMode' => 'count','ProvinceMode' => false,'HomeParkOnly' => true,'KingdomEventBonus' => true,'WeekSnap' => true],
-        6  => ['AttendanceRequired' => 6,'MonthsWindow' => 6,'MinMembershipMonths' => 6,'AttendanceMode' => 'weeks','WeekOffset' => 1,'ProvinceMode' => false,'ActiveKnightThreshold' => 8],
-        19 => ['AttendanceRequired' => 8,'MonthsWindow' => 6,'MinMembershipMonths' => 3,'AttendanceMode' => 'count','ProvinceMode' => false,'MaxCreditsPerEvent' => 2,'MaxOutsideKingdomCredits' => 2],
-        12 => ['AttendanceRequired' => 12,'MonthsWindow' => 6,'MinMembershipMonths' => 0,'AttendanceMode' => 'count','ProvinceMode' => false,'ExcludeEvents' => true,'WaiverAgeMonths' => 6],
-        24 => ['AttendanceRequired' => 6,'MonthsWindow' => 6,'MinMembershipMonths' => 3,'AttendanceMode' => 'weeks','ProvinceMode' => false,'ShowEventCount' => true],
-    ];
-
-    // Applied when a kingdom is not in $rules_by_kingdom. Matches the Reports-layer defaults
-    // (att_req 6, 6-month window, weeks) so unlisted kingdoms behave like a plain attendance rule
-    // instead of being bricked. See Finding 21.
-    public const DEFAULT_RULES = [
-        'AttendanceRequired'  => 6,
-        'MonthsWindow'        => 6,
-        'MinMembershipMonths' => 0,
-        'AttendanceMode'      => 'weeks',
-        'ProvinceMode'        => false,
-    ];
-
-    public static function voting_rules_for_kingdom($kingdom_id)
+    private function rows(string $sql, array $params = []): array
     {
-        return self::$rules_by_kingdom[(int)$kingdom_id] ?? null;
+        $this->db->Clear();
+        if ($params) {
+            $this->db->SetData($params);
+        }
+        $rs  = $this->db->DataSet($sql);
+        $out = [];
+        while ($rs && $rs->Next()) {
+            $out[] = $rs->CurrentFieldSet();
+        }
+        $this->db->Clear();
+        return $out;
     }
 
-    // Resolve the ruleset for a kingdom, falling back to a safe default so voting is never
-    // impossible in an unconfigured kingdom. is_default lets the organizer UI disclose the fallback.
-    public static function resolve_rules($kingdom_id)
+    private function row(string $sql, array $params = []): ?array
     {
-        $rules = self::$rules_by_kingdom[(int)$kingdom_id] ?? null;
-        if ($rules === null) {
-            return ['rules' => self::DEFAULT_RULES, 'is_default' => true];
-        }
-        return ['rules' => $rules, 'is_default' => false];
+        return $this->rows($sql, $params)[0] ?? null;
     }
 
-    // Pure gating-reason mapper: given a GetVotingEligible player row + the attendance requirement,
-    // returns why they are ineligible and (when applicable) a relative fix path. Order = severity.
-    public static function reason_pure($eligible, array $player, $att_req)
+    /** Run a write; throws when the statement fails, so a transaction can unwind. */
+    private function write(string $sql, array $params = []): void
     {
-        if ($eligible) {
-            return ['code' => 'none', 'text' => '', 'short' => 0, 'fix' => null];
+        $this->db->Clear();
+        if ($params) {
+            $this->db->SetData($params);
         }
-        if (empty($player)) {
-            return ['code' => 'unknown', 'text' => 'You are not currently eligible to vote in this event.', 'short' => 0, 'fix' => null];
+        $ok = $this->db->ExecuteChecked($sql);
+        $this->db->Clear();
+        if (!$ok) {
+            throw new RuntimeException('Voting: a database write failed.');
         }
-        if (!empty($player['Suspended'])) {
-            $until = !empty($player['SuspendedUntil']) ? ' (until ' . date('M j, Y', strtotime($player['SuspendedUntil'])) . ')' : '';
-            return ['code' => 'suspended', 'text' => 'Your membership is suspended' . $until . ', so you cannot vote.', 'short' => 0, 'fix' => null];
-        }
-        if (empty($player['Waivered'])) {
-            return ['code' => 'no_waiver', 'text' => 'You need a current waiver on file with your park before you can vote.', 'short' => 0, 'fix' => null];
-        }
-        if (isset($player['MembershipOk']) && empty($player['MembershipOk'])) {
-            $since = !empty($player['MemberSince']) ? ' (member since ' . date('M j, Y', strtotime($player['MemberSince'])) . ')' : '';
-            return ['code' => 'membership', 'text' => 'You have not been a member long enough to vote yet' . $since . '.', 'short' => 0, 'fix' => null];
-        }
-        if (empty($player['DuesPaid'])) {
-            return ['code' => 'dues', 'text' => 'You need to pay your membership dues to be eligible to vote.', 'short' => 0, 'fix' => 'Player/renew'];
-        }
-        $att_have = (int)($player['AttCount'] ?? 0);
-        $short = max(0, (int)$att_req - $att_have);
-        if ($short > 0) {
-            return ['code' => 'attendance', 'text' => 'You need ' . $short . ' more qualifying event ' . ($short === 1 ? 'day' : 'days') . ' before the vote closes to be eligible.', 'short' => $short, 'fix' => null];
-        }
-        return ['code' => 'unknown', 'text' => 'You are not currently eligible to vote in this event.', 'short' => 0, 'fix' => null];
     }
 
-    // Instance wrapper — keeps call sites terse.
-    private function eligibility_reason($eligible, array $player, $att_req)
+    private function insert(string $table, array $values): int
     {
-        return self::reason_pure($eligible, $player, $att_req);
+        $params = [];
+        foreach ($values as $column => $value) {
+            $params[':' . $column] = $value;
+        }
+        $this->write(
+            'INSERT INTO ' . DB_PREFIX . $table . ' (`' . implode('`, `', array_keys($values)) . '`) VALUES (' . implode(', ', array_keys($params)) . ')',
+            $params
+        );
+        return (int) $this->db->GetLastInsertId();
     }
 
-    private function resolve_kingdom_id($scope_type, $scope_id)
+    private function update(string $table, string $key, int $id, array $values): void
     {
-        if ($scope_type === 'kingdom') {
-            return (int)$scope_id;
+        $sets   = [];
+        $params = [];
+        foreach ($values as $column => $value) {
+            $sets[] = '`' . $column . '` = :' . $column;
+            $params[':' . $column] = $value;
         }
-        if ($scope_type === 'park') {
-            global $DB;
-            $DB->Clear();
-            $rs = $DB->DataSet("SELECT kingdom_id FROM " . DB_PREFIX . "park WHERE park_id = " . (int)$scope_id . " LIMIT 1");
-            if ($rs && $rs->Next()) {
-                return (int)$rs->kingdom_id;
+        $this->write('UPDATE ' . DB_PREFIX . $table . ' SET ' . implode(', ', $sets) . ' WHERE ' . $key . ' = ' . $id, $params);
+    }
+
+    /** Run $work in a transaction; a thrown error rolls everything back. */
+    private function transaction(callable $work)
+    {
+        $this->db->BeginTrans();
+        try {
+            $result = $work();
+            if (!$this->db->CommitTrans()) {
+                throw new RuntimeException('Voting: the changes could not be saved.');
+            }
+            return $result;
+        } catch (Throwable $e) {
+            if ($this->db->InTrans()) {
+                $this->db->RollbackTrans();
+            }
+            throw $e;
+        }
+    }
+
+    private static function ids(array $ids): string
+    {
+        return implode(',', array_map('intval', $ids)) ?: '0';
+    }
+
+    private function fault(string $message, string $code = '', array $fields = []): array
+    {
+        $r = ProcessingError('', $message);
+        $r['Code'] = $code;
+        if ($fields) {
+            $r['Fields'] = $fields;
+        }
+        return $r;
+    }
+
+    private function denied(string $message = 'You do not have permission to do that.'): array
+    {
+        return NoAuthorization('', $message) + ['Code' => 'not_authorized'];
+    }
+
+    private function actor($request): int
+    {
+        $id = Ork3::$Lib->authorization->IsAuthorized($request['Token'] ?? '');
+        return valid_id($id) ? (int) $id : 0;
+    }
+
+    private function eventRow(int $id): ?array
+    {
+        return $id > 0 ? $this->row('SELECT ' . self::EVENT_COLUMNS . ' FROM ' . DB_PREFIX . 'voting_event WHERE voting_event_id = ' . $id) : null;
+    }
+
+    private function raceRow(int $id): ?array
+    {
+        return $id > 0 ? $this->row('SELECT ' . self::RACE_COLUMNS . ' FROM ' . DB_PREFIX . 'voting_race r WHERE r.voting_race_id = ' . $id) : null;
+    }
+
+    private function choiceRow(int $id): ?array
+    {
+        return $id > 0 ? $this->row('SELECT ' . self::CHOICE_COLUMNS . ' FROM ' . DB_PREFIX . 'voting_choice c WHERE c.voting_choice_id = ' . $id) : null;
+    }
+
+    /** Race rows with their choices, in ballot order, keyed by race id. */
+    private function racesWithChoices(int $event_id): array
+    {
+        $races = [];
+        foreach ($this->rows('SELECT ' . self::RACE_COLUMNS . ' FROM ' . DB_PREFIX . "voting_race r WHERE r.voting_event_id = $event_id ORDER BY r.display_order, r.voting_race_id") as $r) {
+            $races[(int) $r['voting_race_id']] = $r + ['choices' => []];
+        }
+        if ($races) {
+            $choices = $this->rows('SELECT ' . self::CHOICE_COLUMNS . ' FROM ' . DB_PREFIX . 'voting_choice c WHERE c.voting_race_id IN (' . self::ids(array_keys($races)) . ') ORDER BY c.display_order, c.voting_choice_id');
+            foreach ($choices as $c) {
+                $c['id'] = (int) $c['voting_choice_id'];
+                $races[(int) $c['voting_race_id']]['choices'][] = $c;
             }
         }
-        return 0;
+        foreach ($races as &$race) {
+            $race['kind'] = VotingTally::ballotKind($race);
+        }
+        return $races;
     }
 
-    private function check_eligibility_live($mundane_id, $scope_type, $scope_id)
+    /** Text as typed: control characters out, ends trimmed. Escaping happens where it is shown. */
+    private static function text($value, int $max = 65000): string
     {
-        $kingdom_id = $this->resolve_kingdom_id($scope_type, $scope_id);
-        $resolved   = self::resolve_rules($kingdom_id);
-        $rules      = $resolved['rules'];
+        $value = preg_replace('/[^\P{C}\n\t]/u', '', str_replace("\r\n", "\n", (string) $value)) ?? '';
+        return mb_substr(trim($value), 0, $max);
+    }
 
-        $report = new Report();
-        $args = array_merge($rules, [
-            'KingdomId' => $kingdom_id,
-            'MundaneId' => (int)$mundane_id,
-        ]);
-        if ($scope_type === 'park') {
-            $args['ParkId'] = (int)$scope_id;
+    /** Title and label problems, or '' when it is fine. */
+    private static function textProblem(string $value, string $what): string
+    {
+        if ($value === '') {
+            return 'Enter ' . $what . '.';
         }
-        $r = $report->GetVotingEligible($args);
-        $player = $r['Players'][0] ?? [];
+        return mb_strlen($value) > 255 ? 'Keep this to 255 characters or fewer.' : '';
+    }
 
-        $eligible = !empty($player['VotingEligible']);
-        $att_req  = (int)($rules['AttendanceRequired'] ?? 6);
-        $att_have = (int)($player['AttCount'] ?? 0);
+    /** [css name, words] for an event's state, the same on every page. */
+    public static function statusLabel(array $event): array
+    {
+        if ($event['status'] === 'draft') {
+            if ($event['reopened_at'] !== null) {
+                return ['paused', 'Voting paused'];
+            }
+            return $event['ready_at'] !== null ? ['ready', 'Ready to open'] : ['draft', 'Draft'];
+        }
+        $words = ['open' => 'Voting open', 'closed' => 'Voting closed', 'published' => 'Results published', 'unpublished' => 'Results taken down', 'cancelled' => 'Cancelled'];
+        return [$event['status'], $words[$event['status']] ?? $event['status']];
+    }
 
-        // Provisional-possible = currently ineligible but ONLY because of dues, with attendance already met
-        // and no hard blocker (suspension / no waiver). GetVotingEligible does not expose AttendanceMet/Days;
-        // derive from AttCount vs AttendanceRequired and the dues flag.
-        $provisional_possible = !$eligible
-            && !empty($player)
-            && empty($player['Suspended'])
-            && !empty($player['Waivered'])
-            && empty($player['DuesPaid'])
-            && $att_have >= $att_req;
+    private static function plural(int $n, string $one, ?string $many = null): string
+    {
+        return $n . ' ' . ($n === 1 ? $one : ($many ?? $one . 's'));
+    }
 
-        $reason = $this->eligibility_reason($eligible, $player, $att_req);
+    // ════════════════════════════════════════════════════════════════════
+    //                        ELIGIBILITY
+    // ════════════════════════════════════════════════════════════════════
 
+    private function kingdomOf(string $scope_type, int $scope_id): int
+    {
+        if ($scope_type === 'kingdom') {
+            return $scope_id;
+        }
+        $row = $this->row('SELECT kingdom_id FROM ' . DB_PREFIX . "park WHERE park_id = $scope_id");
+        return $row ? (int) $row['kingdom_id'] : 0;
+    }
+
+    /** One player's standing for a scope, today or (as of) an election's closing date. */
+    public function check_eligibility_live($mundane_id, $scope_type, $scope_id, ?string $as_of = null)
+    {
+        $kingdom_id = $this->kingdomOf($scope_type, (int) $scope_id);
+        $resolved   = VotingEligibility::resolveRules($kingdom_id);
+        $rows       = VotingEligibility::players($kingdom_id, $scope_type === 'park' ? (int) $scope_id : 0, (int) $mundane_id, $as_of);
+        $player     = $rows[0] ?? [];
+        $eligible   = !empty($player['VotingEligible']);
         return [
             'eligible'             => $eligible,
-            'provisional_possible' => $provisional_possible,
-            'rules'                => $rules,
+            'provisional_possible' => !$eligible && VotingEligibility::onlyDuesMissing($player, $resolved['rules']),
+            'rules'                => $resolved['rules'],
             'is_default'           => $resolved['is_default'],
             'player'               => $player,
-            'reason'               => $reason,
+            'reason'               => VotingEligibility::reason($eligible, $player, $resolved['rules']),
+            'caveats'              => VotingEligibility::caveats($resolved['rules']),
         ];
     }
 
-    // Read-only eligibility preview for a runner about to key an external ballot for another member.
-    // Wraps the private live check; the Eligibility domain owns the underlying rules. Source:
-    // controller.VotingAjax.php::external_ballot_form.
-    public function runner_eligibility_preview($voting_event_id, $voter_mundane_id)
+    /** Everyone who may vote in a scope: rules used, count, ids, and the roster rows. */
+    public function compute_eligible_roll($scope_type, $scope_id, ?string $as_of = null)
     {
-        global $DB;
-        $DB->Clear();
-        $rs = $DB->DataSet("SELECT scope_type, scope_id FROM " . DB_PREFIX . "voting_event WHERE voting_event_id = " . (int)$voting_event_id . " LIMIT 1");
-        if (!$rs || !$rs->Next()) {
-            return ['eligible' => false, 'provisional_possible' => false];
-        }
-        $elig = $this->check_eligibility_live((int)$voter_mundane_id, $rs->scope_type, (int)$rs->scope_id);
-        return ['eligible' => !empty($elig['eligible']), 'provisional_possible' => !empty($elig['provisional_possible'])];
-    }
-
-    // Roster of currently-active external (runner-entered) ballots for an event, for co-runner /
-    // scope-officer visibility (the audit log is admin-only). Source:
-    // controller.VotingAjax.php::external_roster.
-    public function external_ballots_roster($voting_event_id)
-    {
-        global $DB;
-        $DB->Clear();
-        $rs = $DB->DataSet("SELECT b.voting_ballot_id, b.voter_mundane_id, b.entered_by_runner_id, b.submitted_at, b.is_provisional,
-				vm.persona AS voter_persona, vm.username AS voter_username,
-				rm.persona AS runner_persona, rm.username AS runner_username,
-				EXISTS(SELECT 1 FROM " . DB_PREFIX . "voting_ballot pb
-					WHERE pb.superseded_by_ballot_id = b.voting_ballot_id AND pb.entered_by_runner_id IS NULL) AS replaced_online
-			FROM " . DB_PREFIX . "voting_active_ballot ab
-			JOIN " . DB_PREFIX . "voting_ballot b ON b.voting_ballot_id = ab.voting_ballot_id
-			LEFT JOIN " . DB_PREFIX . "mundane vm ON vm.mundane_id = b.voter_mundane_id
-			LEFT JOIN " . DB_PREFIX . "mundane rm ON rm.mundane_id = b.entered_by_runner_id
-			WHERE ab.voting_event_id = " . (int)$voting_event_id . "
-			  AND b.entered_by_runner_id IS NOT NULL
-			ORDER BY b.submitted_at DESC, b.voting_ballot_id DESC");
-        $rows = [];
-        while ($rs && $rs->Next()) {
-            $voter_label = (string)($rs->voter_persona ?: $rs->voter_username ?: ('#' . (int)$rs->voter_mundane_id));
-            $runner_label = (string)($rs->runner_persona ?: $rs->runner_username ?: ('#' . (int)$rs->entered_by_runner_id));
-            $rows[] = [
-                'voting_ballot_id' => (int)$rs->voting_ballot_id,
-                'voter_mundane_id' => (int)$rs->voter_mundane_id,
-                'voter_label' => $voter_label,
-                'runner_label' => $runner_label,
-                'submitted_at' => (string)$rs->submitted_at,
-                'is_provisional' => (int)$rs->is_provisional,
-                'replaced_online' => (int)$rs->replaced_online,
-            ];
-        }
-        return $rows;
-    }
-
-    // Dismissible notices for a voter whose active ballot is a runner-entered paper ballot that
-    // superseded their own electronic ballot and has not yet been acknowledged. Source:
-    // controller.VotingAjax.php::banner.
-    public function paper_replacement_notices($voter_mundane_id)
-    {
-        global $DB;
-        $DB->Clear();
-        $rs = $DB->DataSet("SELECT b.voting_ballot_id, b.voting_event_id, b.submitted_at AS replaced_at, e.title
-			FROM " . DB_PREFIX . "voting_active_ballot ab
-			JOIN " . DB_PREFIX . "voting_ballot b ON b.voting_ballot_id = ab.voting_ballot_id
-			JOIN " . DB_PREFIX . "voting_event e ON e.voting_event_id = b.voting_event_id
-			WHERE ab.voter_mundane_id = " . (int)$voter_mundane_id . "
-			  AND b.entered_by_runner_id IS NOT NULL
-			  AND b.runner_notice_ack_at IS NULL
-			  AND EXISTS(SELECT 1 FROM " . DB_PREFIX . "voting_ballot pb
-				WHERE pb.superseded_by_ballot_id = b.voting_ballot_id AND pb.entered_by_runner_id IS NULL)
-			ORDER BY b.submitted_at DESC");
-        $rows = [];
-        while ($rs && $rs->Next()) {
-            $rows[] = [
-                'voting_ballot_id' => (int)$rs->voting_ballot_id,
-                'voting_event_id' => (int)$rs->voting_event_id,
-                'title' => (string)$rs->title,
-                'replaced_at' => (string)$rs->replaced_at,
-            ];
-        }
-        return $rows;
-    }
-
-    // Voter dismisses a paper-replacement notice. Scoped to the voter's OWN active ballot so one
-    // member cannot ack another's. Source: controller.VotingAjax.php::ack_paper_notice.
-    public function ack_paper_notice($voter_mundane_id, $voting_ballot_id)
-    {
-        global $DB;
-        $DB->Clear();
-        $DB->Execute("UPDATE " . DB_PREFIX . "voting_ballot b
-			JOIN " . DB_PREFIX . "voting_active_ballot ab ON ab.voting_ballot_id = b.voting_ballot_id
-			SET b.runner_notice_ack_at = NOW()
-			WHERE b.voting_ballot_id = " . (int)$voting_ballot_id . "
-			  AND ab.voter_mundane_id = " . (int)$voter_mundane_id . "
-			  AND b.runner_notice_ack_at IS NULL");
-        $DB->Clear();
-        $chk = $DB->DataSet("SELECT runner_notice_ack_at FROM " . DB_PREFIX . "voting_ballot WHERE voting_ballot_id = " . (int)$voting_ballot_id . " LIMIT 1");
-        return (bool)($chk && $chk->Next() && $chk->runner_notice_ack_at !== null);
-    }
-
-    // Full electorate for a scope: resolves the ruleset, runs the all-players eligibility report,
-    // and returns the eligible set + count. Single source of truth for the organizer roster,
-    // runner turnout, and the publish-time freeze. Kingdom scope evaluates the whole kingdom;
-    // park scope narrows to park members (still using the kingdom-level VotingEligible right).
-    public function compute_eligible_roll($scope_type, $scope_id)
-    {
-        $kingdom_id = $this->resolve_kingdom_id($scope_type, (int)$scope_id);
-        $resolved   = self::resolve_rules($kingdom_id);
-        $rules      = $resolved['rules'];
-
-        $report = new Report();
-        $args = array_merge($rules, ['KingdomId' => $kingdom_id]);
-        if ($scope_type === 'park') {
-            $args['ParkId'] = (int)$scope_id;
-        }
-        $r = $report->GetVotingEligible($args);
-
-        $ids = [];
-        $players = [];
-        foreach (($r['Players'] ?? []) as $p) {
-            if (empty($p['VotingEligible'])) {
-                continue;
+        $kingdom_id = $this->kingdomOf($scope_type, (int) $scope_id);
+        $resolved   = VotingEligibility::resolveRules($kingdom_id);
+        $players    = [];
+        foreach (VotingEligibility::players($kingdom_id, $scope_type === 'park' ? (int) $scope_id : 0, 0, $as_of) as $p) {
+            if (!empty($p['VotingEligible']) && (int) $p['MundaneId'] > 0) {
+                $players[] = [
+                    'MundaneId' => (int) $p['MundaneId'],
+                    'Persona'   => (string) ($p['Persona'] ?? ''),
+                    'ParkName'  => (string) ($p['ParkName'] ?? ''),
+                    'DuesPaid'  => (int) ($p['DuesPaid'] ?? 0),
+                    'AttCount'  => (int) ($p['AttCount'] ?? 0),
+                ];
             }
-            $mid = (int)($p['MundaneId'] ?? 0);
-            if ($mid <= 0) {
-                continue;
-            }
-            $ids[] = $mid;
-            $players[] = [
-                'MundaneId' => $mid,
-                'Persona'   => (string)($p['Persona'] ?? ''),
-                'ParkName'  => $p['ParkName'] ?? null,
-                'DuesPaid'  => (int)($p['DuesPaid'] ?? 0),
-                'AttCount'  => (int)($p['AttCount'] ?? 0),
-            ];
         }
         return [
-            'rules'      => $rules,
+            'rules'      => $resolved['rules'],
             'is_default' => $resolved['is_default'],
-            'count'      => count($ids),
-            'ids'        => $ids,
+            'summary'    => VotingEligibility::summary($resolved['rules'], $resolved['is_default']),
+            'caveats'    => VotingEligibility::caveats($resolved['rules']),
+            'count'      => count($players),
+            'ids'        => array_column($players, 'MundaneId'),
             'players'    => $players,
         ];
     }
 
-    // Count-only electorate size for the live turnout figure. Runs the same eligibility
-    // report as compute_eligible_roll() but returns only the tally — avoids building the
-    // full roster (ids/players arrays) when a caller (e.g. the runner dashboard) needs only
-    // the number and the frozen eligible_count isn't yet set.
-    public function compute_eligible_count($scope_type, $scope_id)
-    {
-        $kingdom_id = $this->resolve_kingdom_id($scope_type, (int)$scope_id);
-        $resolved   = self::resolve_rules($kingdom_id);
-        $rules      = $resolved['rules'];
-
-        $report = new Report();
-        $args = array_merge($rules, ['KingdomId' => $kingdom_id]);
-        if ($scope_type === 'park') {
-            $args['ParkId'] = (int)$scope_id;
-        }
-        $r = $report->GetVotingEligible($args);
-
-        $count = 0;
-        foreach (($r['Players'] ?? []) as $p) {
-            if (empty($p['VotingEligible'])) {
-                continue;
-            }
-            if ((int)($p['MundaneId'] ?? 0) <= 0) {
-                continue;
-            }
-            $count++;
-        }
-        return $count;
-    }
-
-    // One-line human summary of a resolved ruleset for the organizer UI.
-    public static function rule_summary_line(array $rules, $is_default)
-    {
-        $req  = (int)($rules['AttendanceRequired'] ?? 6);
-        $mode = $rules['AttendanceMode'] ?? 'weeks';
-        $win  = (int)($rules['MonthsWindow'] ?? 6);
-        $unit = $mode === 'count' ? 'sign-ins' : ($mode === 'days' ? 'event days' : 'weeks');
-        $line = 'Paid members with a waiver and at least ' . $req . ' ' . $unit;
-        if ($win > 0) {
-            $line .= ' in the last ' . $win . ' months';
-        }
-        $min = (int)($rules['MinMembershipMonths'] ?? 0);
-        if ($min > 0) {
-            $line .= ', member for ' . $min . '+ months';
-        }
-        $line .= '.';
-        if ($is_default) {
-            $line .= ' (Default ruleset — this kingdom has no custom voting rule configured.)';
-        }
-        return $line;
-    }
-
     // ════════════════════════════════════════════════════════════════════
-    //                        AUTHORIZATION HELPERS
+    //                        WHO MAY DO WHAT
     // ════════════════════════════════════════════════════════════════════
 
+    public function user_is_admin($mundane_id)
+    {
+        return valid_id($mundane_id) && Ork3::$Lib->authorization->HasAuthority((int) $mundane_id, AUTH_ADMIN, 0, AUTH_ADMIN);
+    }
+
+    /** A sitting officer of the scope, or an ORK administrator. */
     public function user_can_run_in_scope($mundane_id, $scope_type, $scope_id)
     {
         if (!valid_id($mundane_id)) {
             return false;
         }
-        $auth = Ork3::$Lib->authorization;
-        if ($auth->HasAuthority($mundane_id, AUTH_ADMIN, 0, AUTH_ADMIN)) {
-            return true;
-        }
-        $auth_type = $scope_type === 'kingdom' ? AUTH_KINGDOM : AUTH_PARK;
-        return $auth->HasAuthority($mundane_id, $auth_type, (int)$scope_id, AUTH_EDIT);
+        return $this->user_is_admin($mundane_id)
+            || (bool) Ork3::$Lib->authorization->HasAuthority((int) $mundane_id, $scope_type === 'kingdom' ? AUTH_KINGDOM : AUTH_PARK, (int) $scope_id, AUTH_EDIT);
     }
 
-    // Broader than user_can_run_in_scope: also true for a delegated runner (ork_voting_runner
-    // row) of any event in this scope, even if they hold no officer authority. Used to gate
-    // player-search (candidate/voter) so delegated runners can search within their event's scope
-    // while arbitrary logged-in users cannot enumerate player PII.
+    /**
+     * An officer of the scope, or a named election manager of an event here that
+     * is still running. Gates player search, so it ends when the event does.
+     */
     public function user_can_manage_voting_in_scope($mundane_id, $scope_type, $scope_id)
     {
-        if (!valid_id($mundane_id)) {
-            return false;
-        }
         if ($this->user_can_run_in_scope($mundane_id, $scope_type, $scope_id)) {
             return true;
         }
-        global $DB;
-        $DB->Clear();
-        $st = $scope_type === 'kingdom' ? 'kingdom' : 'park';
-        $rs = $DB->DataSet("SELECT 1 FROM " . DB_PREFIX . "voting_runner vr
-				JOIN " . DB_PREFIX . "voting_event e ON e.voting_event_id = vr.voting_event_id
-				WHERE vr.mundane_id = " . (int)$mundane_id . "
-				  AND e.scope_type = '" . $st . "'
-				  AND e.scope_id = " . (int)$scope_id . "
-				LIMIT 1");
-        return $rs && $rs->Next();
+        return valid_id($mundane_id) && (bool) $this->row(
+            'SELECT 1 AS ok FROM ' . DB_PREFIX . 'voting_runner vr JOIN ' . DB_PREFIX . "voting_event e ON e.voting_event_id = vr.voting_event_id
+             WHERE vr.mundane_id = :mid AND e.scope_type = :st AND e.scope_id = :sid AND e.status NOT IN ('published','cancelled') LIMIT 1",
+            [':mid' => (int) $mundane_id, ':st' => $scope_type === 'kingdom' ? 'kingdom' : 'park', ':sid' => (int) $scope_id]
+        );
     }
 
     public function user_is_runner_of_event($mundane_id, $voting_event_id, $event_data = null)
@@ -419,2993 +318,2382 @@ class Voting extends Ork3
         if (!valid_id($mundane_id)) {
             return false;
         }
-        $auth = Ork3::$Lib->authorization;
-        if ($auth->HasAuthority($mundane_id, AUTH_ADMIN, 0, AUTH_ADMIN)) {
-            return true;
-        }
-        // Explicit runner row?
-        global $DB;
-        $DB->Clear();
-        $rs = $DB->DataSet("SELECT mundane_id FROM " . DB_PREFIX . "voting_runner WHERE voting_event_id = " . (int)$voting_event_id . " AND mundane_id = " . (int)$mundane_id . " LIMIT 1");
-        if ($rs && $rs->Next()) {
-            return true;
-        }
-        // Otherwise, sitting officer of the event scope. Reuse a caller-provided event row
-        // (scope_type + scope_id) to avoid a redundant SELECT when available.
-        if (is_array($event_data) && isset($event_data['scope_type'], $event_data['scope_id'])) {
-            return $this->user_can_run_in_scope($mundane_id, $event_data['scope_type'], $event_data['scope_id']);
-        }
-        $DB->Clear();
-        $ev = $DB->DataSet("SELECT scope_type, scope_id FROM " . DB_PREFIX . "voting_event WHERE voting_event_id = " . (int)$voting_event_id . " LIMIT 1");
-        if (!$ev || !$ev->Next()) {
+        $event = is_array($event_data) && isset($event_data['scope_type'], $event_data['scope_id'], $event_data['status'])
+            ? $event_data : $this->eventRow((int) $voting_event_id);
+        if (!$event) {
             return false;
         }
-        return $this->user_can_run_in_scope($mundane_id, $ev->scope_type, $ev->scope_id);
+        if ($this->user_can_run_in_scope($mundane_id, $event['scope_type'], (int) $event['scope_id'])) {
+            return true;
+        }
+        // A named election manager's access ends with the event.
+        return !in_array($event['status'], ['published', 'cancelled'], true) && (bool) $this->row(
+            'SELECT 1 AS ok FROM ' . DB_PREFIX . 'voting_runner WHERE voting_event_id = ' . (int) $voting_event_id . ' AND mundane_id = ' . (int) $mundane_id
+        );
     }
 
+    /** On the ballot in any race of the event (someone who has withdrawn still counts). */
     public function user_is_candidate_in_event($mundane_id, $voting_event_id)
     {
-        if (!valid_id($mundane_id)) {
-            return false;
-        }
-        global $DB;
-        $DB->Clear();
-        $rs = $DB->DataSet("SELECT 1 FROM " . DB_PREFIX . "voting_choice c
-			JOIN " . DB_PREFIX . "voting_race r USING (voting_race_id)
-			WHERE r.voting_event_id = " . (int)$voting_event_id . "
-			  AND c.candidate_mundane_id = " . (int)$mundane_id . "
-			LIMIT 1");
-        return $rs && $rs->Next();
+        return valid_id($mundane_id) && (bool) $this->row(
+            'SELECT 1 AS ok FROM ' . DB_PREFIX . 'voting_choice c JOIN ' . DB_PREFIX . 'voting_race r ON r.voting_race_id = c.voting_race_id
+             WHERE r.voting_event_id = ' . (int) $voting_event_id . ' AND c.candidate_mundane_id = ' . (int) $mundane_id . ' LIMIT 1'
+        );
     }
 
-    // Owning-event resolvers for authorization gates on actions that take a child id.
-    // Return the int voting_event_id, or 0 when the row does not exist.
     public function event_id_for_race($voting_race_id)
     {
-        global $DB;
-        $DB->Clear();
-        $rs = $DB->DataSet("SELECT voting_event_id FROM " . DB_PREFIX . "voting_race WHERE voting_race_id = " . (int)$voting_race_id . " LIMIT 1");
-        return ($rs && $rs->Next()) ? (int)$rs->voting_event_id : 0;
+        return (int) ($this->raceRow((int) $voting_race_id)['voting_event_id'] ?? 0);
     }
 
     public function event_id_for_choice($voting_choice_id)
     {
-        global $DB;
-        $DB->Clear();
-        $rs = $DB->DataSet("SELECT r.voting_event_id FROM " . DB_PREFIX . "voting_choice c
-				JOIN " . DB_PREFIX . "voting_race r ON r.voting_race_id = c.voting_race_id
-				WHERE c.voting_choice_id = " . (int)$voting_choice_id . " LIMIT 1");
-        return ($rs && $rs->Next()) ? (int)$rs->voting_event_id : 0;
+        return $this->event_id_for_race((int) ($this->choiceRow((int) $voting_choice_id)['voting_race_id'] ?? 0));
     }
 
     public function event_id_for_ballot($voting_ballot_id)
     {
-        global $DB;
-        $DB->Clear();
-        $rs = $DB->DataSet("SELECT voting_event_id FROM " . DB_PREFIX . "voting_ballot WHERE voting_ballot_id = " . (int)$voting_ballot_id . " LIMIT 1");
-        return ($rs && $rs->Next()) ? (int)$rs->voting_event_id : 0;
+        return (int) ($this->row('SELECT voting_event_id FROM ' . DB_PREFIX . 'voting_ballot WHERE voting_ballot_id = ' . (int) $voting_ballot_id)['voting_event_id'] ?? 0);
+    }
+
+    // ════════════════════════════════════════════════════════════════════
+    //                        PER-KINGDOM SWITCH
+    // ════════════════════════════════════════════════════════════════════
+
+    /** Has an ORK administrator turned online voting on for this scope's kingdom? */
+    public function voting_enabled($scope_type, $scope_id)
+    {
+        $kingdom_id = $this->kingdomOf($scope_type, (int) $scope_id);
+        $row = $this->row('SELECT enabled FROM ' . DB_PREFIX . "voting_kingdom WHERE kingdom_id = $kingdom_id");
+        return $row !== null && (int) $row['enabled'] === 1;
+    }
+
+    public function SetKingdomVoting($request)
+    {
+        $actor = $this->actor($request);
+        if (!$this->user_is_admin($actor)) {
+            return $this->denied('Only an ORK administrator can turn online voting on or off for a kingdom.');
+        }
+        $kingdom_id = (int) ($request['KingdomId'] ?? 0);
+        if (!$this->row('SELECT kingdom_id FROM ' . DB_PREFIX . "kingdom WHERE kingdom_id = $kingdom_id")) {
+            return $this->fault('That kingdom could not be found.');
+        }
+        $enabled = !empty($request['Enabled']) ? 1 : 0;
+        $this->write(
+            'INSERT INTO ' . DB_PREFIX . 'voting_kingdom (kingdom_id, enabled, changed_by_mundane_id, changed_at) VALUES (:k, :e, :by, :at)
+             ON DUPLICATE KEY UPDATE enabled = VALUES(enabled), changed_by_mundane_id = VALUES(changed_by_mundane_id), changed_at = VALUES(changed_at)',
+            [':k' => $kingdom_id, ':e' => $enabled, ':by' => $actor, ':at' => VotingClock::now()]
+        );
+        Ork3::$Lib->dangeraudit->audit(__CLASS__ . '::' . __FUNCTION__, ['KingdomId' => $kingdom_id, 'Enabled' => $enabled], 'Kingdom', $kingdom_id, null, ['voting_enabled' => $enabled]);
+        return Success($enabled);
+    }
+
+    // ════════════════════════════════════════════════════════════════════
+    //                        AUDIT
+    // ════════════════════════════════════════════════════════════════════
+
+    private function audit(int $event_id, string $action, ?array $detail = null, ?int $actor = null): void
+    {
+        $this->insert('voting_audit', [
+            'voting_event_id'  => $event_id,
+            'actor_mundane_id' => $actor,
+            'action'           => $action,
+            'detail'           => $detail !== null ? json_encode($detail) : null,
+            'created_at'       => VotingClock::now(),
+        ]);
     }
 
     /**
-     * Admin-only voter→choice reveal for a single voter's active ballot.
-     * Writes an admin_voter_choice_view audit row BEFORE returning data — this is
-     * the ONLY sanctioned per-voter read path. (Full secret-ballot decoupling is a
-     * documented future item; see plan-5-security-audit.md.)
+     * The event's history as plain sentences, newest first.
+     * Only an ORK administrator sees which voter an entry is about.
      */
-    public function voter_choices($voting_event_id, $voter_mundane_id, $viewer_mundane_id)
-    {
-        $voting_event_id = (int)$voting_event_id;
-        $voter_mundane_id = (int)$voter_mundane_id;
-        $this->audit($voting_event_id, 'admin_voter_choice_view', ['voter_mundane_id' => $voter_mundane_id], (int)$viewer_mundane_id);
-
-        global $DB;
-        $DB->Clear();
-        $rs = $DB->DataSet("SELECT r.title AS race_title, r.display_order, c.label, c.candidate_mundane_id,
-                v.rank, v.is_abstain, v.is_none_of_above
-            FROM " . DB_PREFIX . "voting_active_ballot ab
-            JOIN " . DB_PREFIX . "voting_vote v ON v.voting_ballot_id = ab.voting_ballot_id
-            JOIN " . DB_PREFIX . "voting_race r ON r.voting_race_id = v.voting_race_id
-            LEFT JOIN " . DB_PREFIX . "voting_choice c ON c.voting_choice_id = v.voting_choice_id
-            WHERE ab.voting_event_id = " . $voting_event_id . " AND ab.voter_mundane_id = " . $voter_mundane_id . "
-            ORDER BY r.display_order, v.rank");
-        $out = [];
-        while ($rs && $rs->Next()) {
-            $out[] = (array)$rs;
-        }
-        return $out;
-    }
-
-    // ════════════════════════════════════════════════════════════════════
-    //                        DASHBOARD / VOTER READS
-    // ════════════════════════════════════════════════════════════════════
-    // Read-only helpers backing the Voting controllers' page/AJAX data. Each
-    // replicates the controller's prior inline query so the controller can
-    // become a thin caller of the model→lib layer.
-
-    // Display name of the player who reopened an event (persona, else given
-    // name + surname, else ''). Source: controller.Voting.php::edit.
-    public function reopened_by_persona($mundane_id)
-    {
-        if (!valid_id($mundane_id)) {
-            return '';
-        }
-        global $DB;
-        $DB->Clear();
-        $rs = $DB->DataSet("SELECT persona, given_name, surname FROM " . DB_PREFIX . "mundane WHERE mundane_id = " . (int)$mundane_id . " LIMIT 1");
-        if ($rs && $rs->Next()) {
-            return $rs->persona ?: trim(($rs->given_name ?? '') . ' ' . ($rs->surname ?? ''));
-        }
-        return '';
-    }
-
-    // The voter's currently-active ballot row for an event (vote-change UX), or
-    // null. Source: controller.Voting.php::event.
-    public function active_ballot_for_voter($voting_event_id, $voter_mundane_id)
-    {
-        global $DB;
-        $DB->Clear();
-        $rs = $DB->DataSet("SELECT b.* FROM " . DB_PREFIX . "voting_active_ballot ab
-            JOIN " . DB_PREFIX . "voting_ballot b USING (voting_ballot_id)
-            WHERE ab.voting_event_id = " . (int)$voting_event_id . " AND ab.voter_mundane_id = " . (int)$voter_mundane_id . " LIMIT 1");
-        return ($rs && $rs->Next()) ? (array)$rs : null;
-    }
-
-    // Per-race votes on a single ballot, shaped for ballot pre-population.
-    // Source: controller.Voting.php::event (vote-change UX).
-    public function active_ballot_votes($voting_ballot_id)
-    {
-        global $DB;
-        $DB->Clear();
-        $rs = $DB->DataSet("SELECT voting_race_id, voting_choice_id, `rank`, is_abstain, is_none_of_above
-            FROM " . DB_PREFIX . "voting_vote
-            WHERE voting_ballot_id = " . (int)$voting_ballot_id . "
-            ORDER BY voting_race_id, `rank` IS NULL, `rank`, voting_choice_id");
-        $out = [];
-        while ($rs && $rs->Next()) {
-            $rid = (int)$rs->voting_race_id;
-            if (!isset($out[$rid])) {
-                $out[$rid] = ['choice_ids' => [], 'is_abstain' => 0, 'is_none_of_above' => 0];
-            }
-            if ((int)$rs->is_abstain === 1) {
-                $out[$rid]['is_abstain'] = 1;
-            }
-            if ((int)$rs->is_none_of_above === 1) {
-                $out[$rid]['is_none_of_above'] = 1;
-            }
-            if ($rs->voting_choice_id !== null) {
-                $out[$rid]['choice_ids'][] = (int)$rs->voting_choice_id;
-            }
-        }
-        return $out;
-    }
-
-    // Of the supplied race ids, those the ballot has NOT yet voted on (pending
-    // revote after Resume->Discard). Source: controller.Voting.php::event.
-    public function pending_revote_race_ids($voting_ballot_id, array $race_ids)
-    {
-        if (empty($race_ids)) {
-            return [];
-        }
-        global $DB;
-        $DB->Clear();
-        $rs = $DB->DataSet("SELECT DISTINCT voting_race_id FROM " . DB_PREFIX . "voting_vote
-            WHERE voting_ballot_id = " . (int)$voting_ballot_id);
-        $voted = [];
-        while ($rs && $rs->Next()) {
-            $voted[(int)$rs->voting_race_id] = true;
-        }
-        $pending = [];
-        foreach ($race_ids as $rid) {
-            if (empty($voted[(int)$rid])) {
-                $pending[] = (int)$rid;
-            }
-        }
-        return $pending;
-    }
-
-    // Active-ballot tallies for an event. Source: controller.Voting.php::runner.
-    public function ballot_counts($voting_event_id)
-    {
-        global $DB;
-        $DB->Clear();
-        $rs = $DB->DataSet("SELECT
-            SUM(CASE WHEN b.is_provisional = 0 THEN 1 ELSE 0 END) AS counted,
-            SUM(CASE WHEN b.is_provisional = 1 THEN 1 ELSE 0 END) AS provisional,
-            COUNT(*) AS total
-            FROM " . DB_PREFIX . "voting_active_ballot ab
-            JOIN " . DB_PREFIX . "voting_ballot b USING (voting_ballot_id)
-            WHERE ab.voting_event_id = " . (int)$voting_event_id);
-        if ($rs && $rs->Next()) {
-            return ['counted' => (int)$rs->counted, 'provisional' => (int)$rs->provisional, 'total' => (int)$rs->total];
-        }
-        return ['counted' => 0, 'provisional' => 0, 'total' => 0];
-    }
-
-    // Currently-active PROVISIONAL ballots for an event (runner review panel). Joined via
-    // voting_active_ballot so superseded ballots are excluded. Source: finding 24.
-    public function provisional_ballots($voting_event_id)
-    {
-        global $DB;
-        $DB->Clear();
-        $rs = $DB->DataSet("SELECT b.voting_ballot_id, b.voter_mundane_id, b.submitted_at,
-            m.username, m.persona, m.given_name, m.surname
-            FROM " . DB_PREFIX . "voting_active_ballot ab
-            JOIN " . DB_PREFIX . "voting_ballot b ON b.voting_ballot_id = ab.voting_ballot_id
-            LEFT JOIN " . DB_PREFIX . "mundane m ON m.mundane_id = b.voter_mundane_id
-            WHERE ab.voting_event_id = " . (int)$voting_event_id . " AND b.is_provisional = 1
-            ORDER BY b.submitted_at ASC, b.voting_ballot_id ASC");
-        $rows = [];
-        while ($rs && $rs->Next()) {
-            $name = $rs->persona ?: trim(($rs->given_name ?? '') . ' ' . ($rs->surname ?? ''));
-            if ($name === '') {
-                $name = $rs->username ?? '';
-            }
-            $rows[] = [
-                'voting_ballot_id' => (int)$rs->voting_ballot_id,
-                'voter_mundane_id' => (int)$rs->voter_mundane_id,
-                'submitted_at' => $rs->submitted_at,
-                'voter_name' => $name,
-                'username' => $rs->username ?? '',
-            ];
-        }
-        return $rows;
-    }
-
-    // Audit rows for an event, newest-first, joined to actor username/persona.
-    // Source: controller.Voting.php::audit.
     public function audit_log($voting_event_id, $limit = 500, $redact_voters = false)
     {
-        global $DB;
-        $DB->Clear();
-        $rs = $DB->DataSet("SELECT a.*, m.username, m.persona FROM " . DB_PREFIX . "voting_audit a
-            LEFT JOIN " . DB_PREFIX . "mundane m ON m.mundane_id = a.actor_mundane_id
-            WHERE a.voting_event_id = " . (int)$voting_event_id . " ORDER BY a.created_at DESC, a.voting_audit_id DESC LIMIT " . (int)$limit);
-        $voter_keys = ['voter_mundane_id', 'mundane_id', 'ballot_id', 'prior_ballot_id', 'superseded_ballot_id'];
-        $actor_is_voter = ['ballot_cast', 'ballot_changed'];
-        $rows = [];
-        while ($rs && $rs->Next()) {
-            $row = (array)$rs;
-            $decoded = ($row['detail'] ?? null) !== null ? json_decode($row['detail'], true) : null;
-            $row['detail_data'] = is_array($decoded) ? $decoded : null;
-            if ($redact_voters) {
-                if (is_array($row['detail_data'])) {
-                    foreach ($voter_keys as $k) {
-                        unset($row['detail_data'][$k]);
+        $event_id = (int) $voting_event_id;
+        $rows = $this->rows('SELECT a.voting_audit_id, a.actor_mundane_id, a.action, a.detail, a.created_at, m.persona, m.username
+            FROM ' . DB_PREFIX . 'voting_audit a LEFT JOIN ' . DB_PREFIX . "mundane m ON m.mundane_id = a.actor_mundane_id
+            WHERE a.voting_event_id = $event_id ORDER BY a.created_at DESC, a.voting_audit_id DESC LIMIT " . (int) $limit);
+
+        $people = [];
+        foreach ($rows as &$row) {
+            $row['data'] = json_decode((string) $row['detail'], true) ?: [];
+            foreach (['voter_mundane_id', 'mundane_id', 'delegate', 'candidate_mundane_id'] as $k) {
+                if (!empty($row['data'][$k])) {
+                    $people[] = (int) $row['data'][$k];
+                }
+            }
+        }
+        unset($row);
+        $names   = $this->namesOf($people);
+        $races   = $this->racesWithChoices($event_id);
+        $choices = [];
+        foreach ($races as $race) {
+            foreach ($race['choices'] as $c) {
+                $choices[$c['id']] = $c['label'];
+            }
+        }
+
+        $out = [];
+        foreach ($rows as $row) {
+            $by_voter = in_array($row['action'], ['ballot_cast', 'ballot_changed'], true);
+            $actor = $row['actor_mundane_id'] === null ? 'The ORK (automatic)'
+                : (string) ($row['persona'] ?: $row['username'] ?: 'Player #' . (int) $row['actor_mundane_id']);
+            if ($by_voter && $redact_voters) {
+                $actor = 'A voter';
+            }
+            $out[] = [
+                'when'     => $row['created_at'],
+                'actor'    => $actor,
+                'action'   => $row['action'],
+                'sentence' => $this->auditSentence($row['action'], $row['data'], $names, $races, $choices, (bool) $redact_voters),
+            ];
+        }
+        return $out;
+    }
+
+    private function namesOf(array $ids): array
+    {
+        $names = [];
+        if ($ids) {
+            foreach ($this->rows('SELECT mundane_id, persona, username FROM ' . DB_PREFIX . 'mundane WHERE mundane_id IN (' . self::ids(array_unique($ids)) . ')') as $m) {
+                $names[(int) $m['mundane_id']] = (string) ($m['persona'] ?: $m['username']);
+            }
+        }
+        return $names;
+    }
+
+    private function auditSentence(string $action, array $d, array $names, array $races, array $choices, bool $redact): string
+    {
+        $person = static fn ($id) => $names[(int) $id] ?? 'player #' . (int) $id;
+        $voter  = $redact ? 'a voter' : $person($d['voter_mundane_id'] ?? $d['mundane_id'] ?? 0);
+        $race   = '“' . ($d['race_title'] ?? $d['title'] ?? $races[(int) ($d['race_id'] ?? 0)]['title'] ?? 'a removed race') . '”';
+        $choice = static fn ($id) => $choices[(int) $id] ?? 'a removed choice';
+        $label  = (string) ($d['label'] ?? '');
+        $why    = trim((string) ($d['note'] ?? $d['reason'] ?? '')) !== '' ? ' Reason given: “' . trim((string) ($d['note'] ?? $d['reason'])) . '”' : '';
+
+        switch ($action) {
+            case 'event_created':
+                return 'Created the event.';
+            case 'event_updated':
+                if (isset($d['status'])) {
+                    $words = ['open' => 'Voting opened', 'closed' => 'Voting closed'];
+                    return ($words[$d['status']] ?? 'Status changed to ' . $d['status']) . (!empty($d['auto']) ? ' on schedule.' : '.');
+                }
+                $labels = ['title' => 'title', 'description' => 'description', 'start_date' => 'opening time', 'end_date' => 'closing time',
+                    'hide_results_from_candidate_runners' => 'results-hidden-from-candidates setting', 'allow_provisional' => 'held-ballot setting',
+                    'quorum_count' => 'quorum', 'quorum_fraction' => 'quorum', 'event_type' => 'event type'];
+                $changed = array_unique(array_map(static fn ($k) => $labels[$k] ?? $k, array_keys($d)));
+                $extra = '';
+                foreach (['start_date', 'end_date'] as $k) {
+                    if (isset($d[$k])) {
+                        $extra .= ' The ' . $labels[$k] . ' is now ' . VotingClock::label($d[$k]['to']) . ' (was ' . VotingClock::label($d[$k]['from']) . ').';
                     }
                 }
-                if (in_array($row['action'], $actor_is_voter, true)) {
-                    $row['username'] = null;
-                    $row['persona']  = 'A voter';
+                return 'Changed the ' . implode(', ', $changed) . '.' . $extra;
+            case 'event_ready':
+                return 'Marked the ballot ready to open on schedule.';
+            case 'event_not_ready':
+                return 'The ballot is no longer marked ready' . (!empty($d['because_edited']) ? ', because it was edited.' : '.');
+            case 'event_reopened':
+                return 'Paused voting to edit the ballot.';
+            case 'event_resumed_keep':
+                return 'Resumed voting and kept every vote.';
+            case 'event_resumed_discard':
+                $titles = array_map(static fn ($id) => '“' . ($races[(int) $id]['title'] ?? 'a removed race') . '”', $d['impacted_races'] ?? []);
+                return 'Resumed voting. Votes were cleared in ' . implode(', ', $titles) . ' and those voters were asked to vote there again.';
+            case 'event_cancelled':
+                return 'Cancelled the event.' . $why;
+            case 'race_created':
+                return 'Added ' . $race . ' to the ballot.';
+            case 'race_removed':
+                return 'Removed ' . $race . ' from the ballot' . (!empty($d['ballots']) ? ', with the votes on ' . self::plural((int) $d['ballots'], 'ballot') : '') . '.';
+            case 'race_wording_edited':
+                $now   = '“' . ($races[(int) ($d['race_id'] ?? 0)]['title'] ?? 'a removed race') . '”';
+                $parts = array_filter([
+                    isset($d['title']) ? 'Renamed “' . $d['title']['from'] . '” to “' . $d['title']['to'] . '”' : null,
+                    isset($d['rationale']) ? 'Changed the description of ' . $now : null,
+                ]);
+                return implode('. ', $parts) . '.';
+            case 'race_settings_edited':
+                return 'Changed how ' . $race . ' is voted on or counted.';
+            case 'candidate_added':
+            case 'option_added':
+                return 'Added ' . ($label !== '' ? $label : 'a choice') . ' to ' . $race . '.';
+            case 'candidate_removed':
+                return 'Removed ' . $label . ' from ' . $race . '.';
+            case 'candidate_withdrawn':
+                return 'Withdrew ' . $label . ' from ' . $race . '.';
+            case 'candidate_restored':
+                return 'Put ' . $label . ' back into ' . $race . '.';
+            case 'choice_label_edited':
+                return 'Renamed “' . ($d['from'] ?? '') . '” to “' . ($d['to'] ?? '') . '” in ' . $race . '.';
+            case 'ballot_cast':
+                return 'Cast a ballot' . (!empty($d['is_provisional']) ? ', held until dues are recorded.' : '.');
+            case 'ballot_changed':
+                return 'Changed their ballot.';
+            case 'ballot_runner_entered':
+                return 'Entered a paper ballot for ' . $voter . '.' . $why;
+            case 'ballot_replaced_by_paper':
+                return 'Entered a paper ballot for ' . $voter . ', replacing ' . (!empty($d['replaced_online_ballot']) ? 'the one they cast online.' : 'an earlier paper ballot.') . $why;
+            case 'ballot_eligibility_attested':
+                return 'Confirmed that ' . $voter . ' is eligible although the ORK could not.' . $why;
+            case 'provisional_released_runner':
+                return 'Counted a held ballot' . ($redact ? '' : ' from ' . $voter) . '.' . $why;
+            case 'provisional_released_system':
+                return 'A held ballot' . ($redact ? '' : ' from ' . $voter) . ' was counted: the voter became eligible.';
+            case 'provisional_rejected':
+                return 'Decided not to count a held ballot' . ($redact ? '' : ' from ' . $voter) . '.' . $why;
+            case 'provisional_review_finished':
+                return 'Finished reviewing held ballots' . (!empty($d['left']) ? '; ' . self::plural((int) $d['left'], 'ballot was', 'ballots were') . ' left uncounted.' : '.');
+            case 'tie_resolved':
+                if (!empty($d['eliminated'])) {
+                    return 'Broke a last-place tie in ' . $race . ' (round ' . (int) ($d['round'] ?? 0) . '): ' . $choice($d['eliminated']) . ' was removed.' . $why;
                 }
-            }
-            $rows[] = $row;
+                if (!empty($d['outcome'])) {
+                    return 'Broke a tie in ' . $race . ': it ' . ($d['outcome'] === 'pass' ? 'passes' : 'fails') . '.' . $why;
+                }
+                return 'Broke a tie in ' . $race . ' in favor of ' . $choice($d['winner'] ?? 0) . '.' . $why;
+            case 'no_majority_resolved':
+                return (($d['resolution'] ?? '') === 'runoff'
+                    ? 'Called a runoff for ' . $race . '.'
+                    : 'Declared ' . $choice($d['winner'] ?? 0) . ' the winner of ' . $race . ' without a majority.') . $why;
+            case 'resolution_undone':
+                return 'Undid the decision on ' . $race . '.';
+            case 'quorum_overridden':
+                return 'Chose to publish although quorum was not met.' . $why;
+            case 'results_published':
+                return 'Published the results.';
+            case 'results_unpublished':
+                return 'Took the published results down.';
+            case 'runner_delegated':
+                return 'Made ' . $person($d['delegate'] ?? 0) . ' an election manager.';
+            case 'runner_undelegated':
+                return 'Removed ' . $person($d['delegate'] ?? 0) . ' as an election manager.';
+            case 'admin_voter_choice_view':
+                return 'Looked at how ' . $voter . ' voted.' . $why;
+            case 'player_merged':
+                return 'Two accounts for the same player were merged' . (!empty($d['duplicate_ballot']) ? '; only one of their two ballots counts.' : '.');
         }
-        return $rows;
-    }
-
-    // Status + result-visibility flags used to gate the tally endpoint, or null
-    // if the event does not exist. Source: controller.VotingAjax.php::tally.
-    public function tally_gate_info($voting_event_id)
-    {
-        global $DB;
-        $DB->Clear();
-        $rs = $DB->DataSet("SELECT status, hide_results_from_candidate_runners FROM " . DB_PREFIX . "voting_event WHERE voting_event_id = " . (int)$voting_event_id);
-        if (!$rs || !$rs->Next()) {
-            return null;
-        }
-        return [
-            'status'    => $rs->status,
-            'hide'      => (int)$rs->hide_results_from_candidate_runners,
-        ];
-    }
-
-    // Scoped player search for candidate/voter autocomplete. Park scope searches
-    // the park's parent kingdom (park-first ORDER BY); kingdom scope stays within
-    // the kingdom. Never broadens across kingdoms. Returns raw rows; the
-    // controller assembles labels. Source: controller.VotingAjax.php::candidate_search.
-    public function search_players_in_scope($scope_type, $scope_id, $q, $limit = 15)
-    {
-        $scope_id = (int)$scope_id;
-        if (!in_array($scope_type, ['Kingdom', 'Park']) || !$scope_id) {
-            return [];
-        }
-        $q = trim((string)$q);
-        if (strlen($q) < 2) {
-            return [];
-        }
-
-        global $DB;
-        // Inline LIKE escape — same pattern as KingdomAjax/playersearch (yapo's DataSet does not support `?` bindings).
-        $term = str_replace(["'", '%', '_', '\\'], ["''", '\\%', '\\_', '\\\\'], $q);
-
-        // Scope: park-level pages search the park's players first, then fall back to the parent kingdom's players.
-        // Kingdom-level pages stay within the kingdom. Never bleed across kingdoms by default.
-        $kingdom_id = 0;
-        $park_id = 0;
-        if ($scope_type === 'Kingdom') {
-            $kingdom_id = $scope_id;
-        } else { // Park
-            $park_id = $scope_id;
-            $DB->Clear();
-            $rs = $DB->DataSet("SELECT kingdom_id FROM " . DB_PREFIX . "park WHERE park_id = " . $park_id . " LIMIT 1");
-            if ($rs && $rs->Next()) {
-                $kingdom_id = (int)$rs->kingdom_id;
-            }
-        }
-        if (!$kingdom_id) {
-            return [];
-        }
-
-        $park_priority = $park_id > 0
-            ? "(CASE WHEN m.park_id = {$park_id} THEN 0 ELSE 1 END), "
-            : '';
-
-        $limit = (int)$limit;
-        $sql = "SELECT m.mundane_id, m.username, m.persona, m.given_name, m.surname,
-                k.abbreviation AS k_abbr, p.abbreviation AS p_abbr,
-                m.kingdom_id, m.park_id
-            FROM " . DB_PREFIX . "mundane m
-            LEFT JOIN " . DB_PREFIX . "kingdom k ON k.kingdom_id = m.kingdom_id
-            LEFT JOIN " . DB_PREFIX . "park p ON p.park_id = m.park_id
-            WHERE m.suspended = 0 AND m.active = 1
-              AND m.kingdom_id = {$kingdom_id}
-              AND (m.persona    LIKE '%{$term}%'
-                OR m.given_name LIKE '%{$term}%'
-                OR m.surname    LIKE '%{$term}%'
-                OR m.username   LIKE '%{$term}%')
-            ORDER BY {$park_priority}(m.persona LIKE '{$term}%') DESC, m.persona
-            LIMIT {$limit}";
-
-        $DB->Clear();
-        $rs = $DB->DataSet($sql);
-        $rows = [];
-        while ($rs && $rs->Next()) {
-            $rows[] = (array)$rs;
-        }
-        return $rows;
-    }
-
-    // An event's scope (scope_type + scope_id), or null. Source:
-    // controller.VotingAjax.php::voter_search.
-    public function event_scope($voting_event_id)
-    {
-        global $DB;
-        $DB->Clear();
-        $rs = $DB->DataSet("SELECT scope_type, scope_id FROM " . DB_PREFIX . "voting_event WHERE voting_event_id = " . (int)$voting_event_id . " LIMIT 1");
-        if (!$rs || !$rs->Next()) {
-            return null;
-        }
-        return ['scope_type' => $rs->scope_type, 'scope_id' => (int)$rs->scope_id];
+        return ucfirst(str_replace('_', ' ', $action)) . '.';
     }
 
     // ════════════════════════════════════════════════════════════════════
-    //                              AUDIT
+    //                        BUILDING THE BALLOT
     // ════════════════════════════════════════════════════════════════════
 
-    private function audit($voting_event_id, $action, $detail = null, $actor_mundane_id = null)
+    /** Shared checks for a change to a draft. Returns [actor, event] or a refusal array. */
+    private function draftFor($request, int $event_id): array
     {
-        global $DB;
-        // Yapo's Execute() takes only $sql — bound params come from SetData(), NOT a
-        // second argument (which it silently ignores). Passing [params] as arg #2 left
-        // every audit row unwritten. Load the values via SetData() before Execute().
-        $DB->Clear();
-        $DB->SetData([
-            (int)$voting_event_id,
-            $actor_mundane_id !== null ? (int)$actor_mundane_id : null,
-            (string)$action,
-            $detail !== null ? json_encode($detail) : null,
-        ]);
-        $DB->Execute(
-            "INSERT INTO " . DB_PREFIX . "voting_audit (voting_event_id, actor_mundane_id, action, detail, created_at) VALUES (?, ?, ?, ?, NOW())"
-        );
-        $DB->Clear();
+        $actor = $this->actor($request);
+        $event = $actor ? $this->eventRow($event_id) : null;
+        if (!$event || !$this->user_is_runner_of_event($actor, $event_id, $event)) {
+            return [0, null, $this->denied()];
+        }
+        if ($event['status'] !== 'draft') {
+            return [$actor, null, $this->fault($event['status'] === 'open'
+                ? 'Voting is open. Pause voting before editing the ballot.'
+                : 'The ballot can no longer be edited.', 'not_draft')];
+        }
+        return [$actor, $event, null];
     }
 
-    // ════════════════════════════════════════════════════════════════════
-    //                          EVENT / RACE CRUD
-    // ════════════════════════════════════════════════════════════════════
+    /** Any edit takes the "ready" mark off, so a half-finished change never opens by itself. */
+    private function unready(array $event, int $actor): void
+    {
+        if ($event['ready_at'] !== null) {
+            $this->update('voting_event', 'voting_event_id', (int) $event['voting_event_id'], ['ready_at' => null, 'ready_by_mundane_id' => null]);
+            $this->audit((int) $event['voting_event_id'], 'event_not_ready', ['because_edited' => 1], $actor);
+        }
+    }
 
     /**
-     * Sanity-check event window dates. Returns null when OK, else a human message.
-     * Dates arrive as strings from the create/edit form; validate server-side because
-     * the form's JS gate can be bypassed. Never trust the client.
+     * Read and check the event form. Returns [columns, field errors]; only the
+     * fields present in the request are read, except when $all is true (create).
      */
-    private function validate_event_dates(?string $start, ?string $end): ?string
+    private function readEventForm(array $request, bool $all, ?array $current = null): array
     {
-        $s = ($start === null || $start === '') ? false : strtotime($start);
-        $e = ($end === null || $end === '') ? false : strtotime($end);
-        if ($s === false) {
-            return 'A valid opening date is required.';
+        $values = $errors = [];
+        if ($all || array_key_exists('Title', $request)) {
+            $values['title'] = self::text($request['Title'] ?? '', 1000);
+            if ($problem = self::textProblem($values['title'], 'a title')) {
+                $errors['Title'] = $problem;
+            }
         }
-        if ($e === false) {
-            return 'A valid closing date is required.';
+        if ($all || array_key_exists('Description', $request)) {
+            $values['description'] = self::text($request['Description'] ?? '');
         }
-        if ($e <= $s) {
-            return 'The closing date must be after the opening date.';
+        foreach (['StartDate' => ['start_date', 'an opening'], 'EndDate' => ['end_date', 'a closing']] as $field => [$column, $name]) {
+            if ($all || array_key_exists($field, $request)) {
+                $values[$column] = VotingClock::fromInput($request[$field] ?? '');
+                if ($values[$column] === null) {
+                    $errors[$field] = 'Enter ' . $name . ' date and time.';
+                }
+            }
         }
-        if ($e <= time()) {
-            return 'The closing date is already in the past — pick a future closing date.';
+        $start = $values['start_date'] ?? $current['start_date'] ?? null;
+        $end   = $values['end_date'] ?? $current['end_date'] ?? null;
+        if (!isset($errors['StartDate']) && !isset($errors['EndDate']) && (isset($values['start_date']) || isset($values['end_date']))) {
+            if ($end <= $start) {
+                $errors['EndDate'] = 'Voting has to close after it opens.';
+            } elseif ($end <= VotingClock::now()) {
+                $errors['EndDate'] = 'The closing time has already passed. Pick a later one.';
+            }
         }
-        return null;
+        foreach (['HideResultsFromCandidateRunners' => 'hide_results_from_candidate_runners', 'AllowProvisional' => 'allow_provisional'] as $field => $column) {
+            if ($all || array_key_exists($field, $request)) {
+                $values[$column] = !empty($request[$field]) ? 1 : 0;
+            }
+        }
+        if (array_key_exists('QuorumType', $request)) {
+            $type  = $request['QuorumType'];
+            $value = trim((string) ($request['QuorumValue'] ?? ''));
+            $values['quorum_count'] = 0;
+            $values['quorum_fraction'] = null;
+            if ($type === 'count') {
+                if (!ctype_digit($value) || (int) $value < 1 || (int) $value > 1000000) {
+                    $errors['QuorumValue'] = 'Enter how many ballots are needed.';
+                }
+                $values['quorum_count'] = (int) $value;
+            } elseif ($type === 'percent') {
+                if (!is_numeric($value) || (float) $value <= 0 || (float) $value > 100) {
+                    $errors['QuorumValue'] = 'Enter a percentage from 1 to 100.';
+                } else {
+                    $values['quorum_fraction'] = number_format((float) $value / 100, 4, '.', '');
+                }
+            }
+        }
+        return [$values, $errors];
     }
 
     public function CreateEvent($request)
     {
-        $mundane_id = Ork3::$Lib->authorization->IsAuthorized($request['Token']);
-        if (!valid_id($mundane_id)) {
-            return NoAuthorization();
+        $actor = $this->actor($request);
+        $scope_type = $request['ScopeType'] ?? '';
+        $scope_id   = (int) ($request['ScopeId'] ?? 0);
+        if (!$actor || !in_array($scope_type, ['kingdom', 'park'], true) || !$this->kingdomOf($scope_type, $scope_id)
+            || !$this->user_can_run_in_scope($actor, $scope_type, $scope_id)) {
+            return $this->denied();
         }
-
-        $scope_type = $request['ScopeType'] ?? null;
-        $scope_id   = (int)($request['ScopeId'] ?? 0);
-        $event_type = $request['EventType'] ?? null;
-        if (!in_array($scope_type, ['kingdom','park']) || !$scope_id) {
-            return InvalidParameter();
+        if (!$this->voting_enabled($scope_type, $scope_id)) {
+            return $this->fault('Online voting is not turned on for this kingdom yet. Ask an ORK administrator to turn it on.', 'not_enabled');
         }
-        if (!in_array($event_type, ['election','althing'])) {
-            return InvalidParameter();
+        [$values, $errors] = $this->readEventForm($request, true);
+        if (!in_array($request['EventType'] ?? '', ['election', 'althing'], true)) {
+            $errors['EventType'] = 'Choose Election or Althing.';
         }
-        if (!$this->user_can_run_in_scope($mundane_id, $scope_type, $scope_id)) {
-            return NoAuthorization();
+        if ($errors) {
+            return $this->fault('Please fix the highlighted fields.', 'invalid', $errors);
         }
-
-        $date_error = $this->validate_event_dates($request['StartDate'] ?? null, $request['EndDate'] ?? null);
-        if ($date_error !== null) {
-            return ProcessingError('', $date_error);
-        }
-
-        $this->Event->clear();
-        $this->Event->event_type = $event_type;
-        $this->Event->scope_type = $scope_type;
-        $this->Event->scope_id   = $scope_id;
-        $this->Event->title      = trim($request['Title'] ?? '');
-        $this->Event->description = $request['Description'] ?? '';
-        $this->Event->start_date = $request['StartDate'];
-        $this->Event->end_date   = $request['EndDate'];
-        // RETIRED: anonymous_to_runner was inert (no per-voter runner projection ever existed).
-        // Column retained non-destructively but hard-pinned to 0 — never client-controlled.
-        $this->Event->anonymous_to_runner = 0;
-        $this->Event->hide_results_from_candidate_runners = !empty($request['HideResultsFromCandidateRunners']) ? 1 : 0;
-        $this->Event->allow_provisional = !empty($request['AllowProvisional']) ? 1 : 0;
-        $this->Event->status = 'draft';
-        $this->Event->created_by_mundane_id = $mundane_id;
-        $this->Event->save();
-
-        $voting_event_id = $this->Event->voting_event_id;
-        $this->audit($voting_event_id, 'event_created', ['title' => $this->Event->title], $mundane_id);
-        return Success($voting_event_id);
+        $event_id = $this->transaction(function () use ($request, $values, $scope_type, $scope_id, $actor) {
+            $id = $this->insert('voting_event', $values + [
+                'event_type' => $request['EventType'], 'scope_type' => $scope_type, 'scope_id' => $scope_id,
+                'status' => 'draft', 'created_by_mundane_id' => $actor, 'created_at' => VotingClock::now(),
+            ]);
+            $this->audit($id, 'event_created', ['title' => $values['title']], $actor);
+            return $id;
+        });
+        return Success($event_id);
     }
 
     public function UpdateEvent($request)
     {
-        $mundane_id = Ork3::$Lib->authorization->IsAuthorized($request['Token']);
-        if (!valid_id($mundane_id)) {
-            return NoAuthorization();
+        $event_id = (int) ($request['VotingEventId'] ?? 0);
+        [$actor, $event, $refusal] = $this->draftFor($request, $event_id);
+        if ($refusal) {
+            return $refusal;
         }
-        $voting_event_id = (int)($request['VotingEventId'] ?? 0);
-        if (!$voting_event_id) {
-            return InvalidParameter();
+        [$values, $errors] = $this->readEventForm($request, false, $event);
+        if (isset($request['EventType']) && in_array($request['EventType'], ['election', 'althing'], true)) {
+            $values['event_type'] = $request['EventType'];
         }
-        if (!$this->user_is_runner_of_event($mundane_id, $voting_event_id)) {
-            return NoAuthorization();
+        if ($errors) {
+            return $this->fault('Please fix the highlighted fields.', 'invalid', $errors);
         }
-
-        $this->Event->clear();
-        $this->Event->voting_event_id = $voting_event_id;
-        if (!$this->Event->find()) {
-            return InvalidParameter();
-        }
-        if ($this->Event->status !== 'draft') {
-            return ProcessingError('', 'Only draft events can be edited.');
-        }
-
-        $eff_start = array_key_exists('StartDate', $request) ? $request['StartDate'] : $this->Event->start_date;
-        $eff_end   = array_key_exists('EndDate', $request) ? $request['EndDate'] : $this->Event->end_date;
-        if (array_key_exists('StartDate', $request) || array_key_exists('EndDate', $request)) {
-            $date_error = $this->validate_event_dates($eff_start, $eff_end);
-            if ($date_error !== null) {
-                return ProcessingError('', $date_error);
-            }
-        }
-
-        // anonymous_to_runner is RETIRED (pinned to 0 at creation) — intentionally NOT editable here.
         $diff = [];
-        foreach (['Title' => 'title', 'Description' => 'description', 'StartDate' => 'start_date', 'EndDate' => 'end_date',
-                 'HideResultsFromCandidateRunners' => 'hide_results_from_candidate_runners',
-                 'AllowProvisional' => 'allow_provisional'] as $k => $col) {
-            if (array_key_exists($k, $request)) {
-                $old = $this->Event->$col;
-                $new = (in_array($col, ['hide_results_from_candidate_runners','allow_provisional'])) ? (!empty($request[$k]) ? 1 : 0) : $request[$k];
-                if ((string)$old !== (string)$new) {
-                    $diff[$col] = ['from' => $old, 'to' => $new];
-                    $this->Event->$col = $new;
-                }
+        foreach ($values as $column => $new) {
+            $old = $event[$column];
+            $same = $column === 'quorum_fraction' ? (float) $old === (float) $new : (string) $old === (string) $new;
+            if (!$same) {
+                $diff[$column] = ['from' => $old, 'to' => $new];
             }
         }
-        if (!empty($diff)) {
-            $this->Event->save();
-            $this->audit($voting_event_id, 'event_updated', $diff, $mundane_id);
+        // Once voters have seen the ballot these are promises, not settings.
+        if ($event['first_opened_at'] !== null) {
+            $locked = array_intersect_key($diff, array_flip(['hide_results_from_candidate_runners', 'start_date', 'quorum_count', 'quorum_fraction', 'event_type']));
+            if ($locked) {
+                return $this->fault('Voting has already opened once, so the opening time, event type, quorum and who can see results early can no longer change.', 'locked');
+            }
         }
-        return Success($voting_event_id);
+        if ($diff) {
+            $this->transaction(function () use ($event_id, $diff, $actor, $event) {
+                $this->update('voting_event', 'voting_event_id', $event_id, array_map(static fn ($d) => $d['to'], $diff));
+                $this->audit($event_id, 'event_updated', $diff, $actor);
+                $this->unready($event, $actor);
+            });
+        }
+        return Success($event_id);
+    }
+
+    /** Settings that only make sense for some races are settled here, not left to do nothing. */
+    private static function raceSettings(string $race_type, array $s): array
+    {
+        if ($race_type === 'yesno') {
+            $s['voting_mode'] = 'majority';
+            $s['allow_none_of_above'] = 0;
+        } elseif ($race_type === 'multichoice') {
+            $s['voting_mode'] = 'plurality';
+        }
+        if (empty($s['allow_none_of_above']) || $s['voting_mode'] === 'irv') {
+            $s['nota_counts_as'] = null;
+        }
+        if ($s['voting_mode'] !== 'majority') {
+            $s['majority_denominator'] = 'choice_votes';
+        }
+        return $s;
     }
 
     public function AddRace($request)
     {
-        $mundane_id = Ork3::$Lib->authorization->IsAuthorized($request['Token']);
-        if (!valid_id($mundane_id)) {
-            return NoAuthorization();
+        $event_id = (int) ($request['VotingEventId'] ?? 0);
+        [$actor, $event, $refusal] = $this->draftFor($request, $event_id);
+        if ($refusal) {
+            return $refusal;
         }
-        $voting_event_id = (int)($request['VotingEventId'] ?? 0);
-        if (!$voting_event_id) {
-            return InvalidParameter();
+        $type  = $request['RaceType'] ?? '';
+        $mode  = $request['VotingMode'] ?? 'plurality';
+        $title = self::text($request['Title'] ?? '', 1000);
+        if (!in_array($type, ['position', 'yesno', 'multichoice'], true) || ($type === 'position' && !in_array($mode, ['plurality', 'majority', 'irv'], true))) {
+            return $this->fault('Choose what kind of question this is.', 'invalid');
         }
-        if (!$this->user_is_runner_of_event($mundane_id, $voting_event_id)) {
-            return NoAuthorization();
+        if ($problem = self::textProblem($title, $type === 'position' ? 'the office' : 'the question')) {
+            return $this->fault($problem, 'invalid', ['Title' => $problem]);
         }
-
-        $this->Event->clear();
-        $this->Event->voting_event_id = $voting_event_id;
-        if (!$this->Event->find()) {
-            return InvalidParameter();
-        }
-        if ($this->Event->status !== 'draft') {
-            return ProcessingError('', 'Cannot add races after event is open.');
-        }
-
-        $race_type = $request['RaceType'] ?? null;
-        if (!in_array($race_type, ['position','yesno','multichoice'])) {
-            return InvalidParameter();
-        }
-
-        $voting_mode = $request['VotingMode'] ?? 'plurality';
-        if ($race_type === 'yesno') {
-            $voting_mode = 'majority';
-        }
-        if ($race_type === 'multichoice') {
-            $voting_mode = 'plurality';
-        }
-        // Position races accept a client-chosen mode — validate it against the allowed set
-        // (mirrors EditRaceSettings) so an invalid mode can never be persisted.
-        if ($race_type === 'position' && !in_array($voting_mode, ['plurality','majority','irv'], true)) {
-            return InvalidParameter();
-        }
-
-        $this->Race->clear();
-        $this->Race->voting_event_id = $voting_event_id;
-        $this->Race->race_type = $race_type;
-        $this->Race->voting_mode = $voting_mode;
-        $this->Race->title = trim($request['Title'] ?? '');
-        $this->Race->rationale = $request['Rationale'] ?? '';
-        $this->Race->position_id = (int)($request['PositionId'] ?? 0) ?: null;
-        $this->Race->allow_abstain = !empty($request['AllowAbstain']) ? 1 : 0;
-        $this->Race->allow_none_of_above = !empty($request['AllowNoneOfAbove']) ? 1 : 0;
-        $this->Race->nota_counts_as = in_array($request['NotaCountsAs'] ?? null, ['no','abstain']) ? $request['NotaCountsAs'] : null;
-        $this->Race->is_non_binding = !empty($request['IsNonBinding']) ? 1 : 0;
-        $this->Race->display_order = (int)($request['DisplayOrder'] ?? 0);
-        $this->Race->save();
-
-        $voting_race_id = $this->Race->voting_race_id;
-
-        // For yesno races, auto-create the Yes and No choices.
-        if ($race_type === 'yesno') {
-            foreach (['Yes', 'No'] as $i => $label) {
-                $this->Choice->clear();
-                $this->Choice->voting_race_id = $voting_race_id;
-                $this->Choice->label = $label;
-                $this->Choice->display_order = $i;
-                $this->Choice->save();
+        $settings = self::raceSettings($type, [
+            'voting_mode' => $mode,
+            'allow_abstain' => !empty($request['AllowAbstain']) ? 1 : 0,
+            'allow_none_of_above' => !empty($request['AllowNoneOfAbove']) ? 1 : 0,
+            'nota_counts_as' => ($request['NotaCountsAs'] ?? '') === 'no' ? 'no' : null,
+            'is_non_binding' => !empty($request['IsNonBinding']) ? 1 : 0,
+            'majority_denominator' => ($request['MajorityBasis'] ?? '') === 'ballots_cast' ? 'ballots_cast' : 'choice_votes',
+        ]);
+        $race_id = $this->transaction(function () use ($event_id, $type, $title, $request, $settings, $event, $actor) {
+            $order = (int) ($this->row('SELECT MAX(display_order) AS n FROM ' . DB_PREFIX . "voting_race WHERE voting_event_id = $event_id")['n'] ?? 0) + 1;
+            $id = $this->insert('voting_race', $settings + [
+                'voting_event_id' => $event_id, 'race_type' => $type, 'title' => $title,
+                'rationale' => self::text($request['Rationale'] ?? ''), 'display_order' => $order,
+            ]);
+            if ($type === 'yesno') {
+                foreach (['Yes', 'No'] as $i => $label) {
+                    $this->insert('voting_choice', ['voting_race_id' => $id, 'label' => $label, 'display_order' => $i]);
+                }
             }
-        }
+            $this->audit($event_id, 'race_created', ['race_id' => $id, 'title' => $title, 'race_type' => $type], $actor);
+            $this->unready($event, $actor);
+            return $id;
+        });
+        return Success($race_id);
+    }
 
-        $this->audit($voting_event_id, 'race_created', ['race_id' => $voting_race_id, 'title' => $this->Race->title, 'race_type' => $race_type], $mundane_id);
-        return Success($voting_race_id);
+    private function addChoice(array $event, array $race, string $label, ?int $candidate_id, int $actor): int
+    {
+        $race_id = (int) $race['voting_race_id'];
+        return $this->transaction(function () use ($event, $race, $race_id, $label, $candidate_id, $actor) {
+            $order = (int) ($this->row('SELECT MAX(display_order) AS n FROM ' . DB_PREFIX . "voting_choice WHERE voting_race_id = $race_id")['n'] ?? 0) + 1;
+            $id = $this->insert('voting_choice', ['voting_race_id' => $race_id, 'candidate_mundane_id' => $candidate_id, 'label' => $label, 'display_order' => $order]);
+            $this->audit((int) $race['voting_event_id'], $candidate_id ? 'candidate_added' : 'option_added', array_filter([
+                'race_id' => $race_id, 'race_title' => $race['title'], 'voting_choice_id' => $id, 'candidate_mundane_id' => $candidate_id, 'label' => $label,
+            ]), $actor);
+            $this->unready($event, $actor);
+            return $id;
+        });
     }
 
     public function AddCandidate($request)
     {
-        $mundane_id = Ork3::$Lib->authorization->IsAuthorized($request['Token']);
-        if (!valid_id($mundane_id)) {
-            return NoAuthorization();
+        $race = $this->raceRow((int) ($request['VotingRaceId'] ?? 0));
+        [$actor, $event, $refusal] = $this->draftFor($request, (int) ($race['voting_event_id'] ?? 0));
+        if ($refusal) {
+            return $refusal;
         }
-        $voting_race_id = (int)($request['VotingRaceId'] ?? 0);
-        $candidate_mundane_id = (int)($request['CandidateMundaneId'] ?? 0);
-        if (!$voting_race_id || !valid_id($candidate_mundane_id)) {
-            return InvalidParameter();
+        if ($race['race_type'] !== 'position') {
+            return $this->fault('Candidates can only be added to an office.');
         }
+        $id = (int) ($request['CandidateMundaneId'] ?? 0);
+        $player = $this->row('SELECT mundane_id, persona, given_name, surname, username, kingdom_id, active, suspended FROM ' . DB_PREFIX . "mundane WHERE mundane_id = $id");
+        if (!$player) {
+            return $this->fault('Choose a player from the list.', 'invalid', ['Candidate' => 'Choose a player from the list.']);
+        }
+        $name = trim((string) $player['persona']) ?: (trim($player['given_name'] . ' ' . $player['surname']) ?: (string) $player['username']);
+        $problem = '';
+        if ((int) $player['active'] !== 1 || (int) $player['suspended'] === 1) {
+            $problem = $name . ' is not an active player in good standing.';
+        } elseif ((int) $player['kingdom_id'] !== $this->kingdomOf($event['scope_type'], (int) $event['scope_id'])) {
+            $problem = $name . ' is not a member of this kingdom.';
+        } else {
+            $dupe = $this->row('SELECT withdrawn_at FROM ' . DB_PREFIX . 'voting_choice WHERE voting_race_id = ' . (int) $race['voting_race_id'] . " AND candidate_mundane_id = $id");
+            if ($dupe) {
+                $problem = $dupe['withdrawn_at'] !== null
+                    ? $name . ' withdrew from this race. Use Put back instead.'
+                    : $name . ' is already in this race.';
+            }
+        }
+        if ($problem) {
+            return $this->fault($problem, 'invalid', ['Candidate' => $problem]);
+        }
+        return Success($this->addChoice($event, $race, mb_substr($name, 0, 255), $id, $actor));
+    }
 
-        $this->Race->clear();
-        $this->Race->voting_race_id = $voting_race_id;
-        if (!$this->Race->find()) {
-            return InvalidParameter();
+    private function optionProblem(int $race_id, string $label, int $except = 0): string
+    {
+        if ($problem = self::textProblem($label, 'an option')) {
+            return $problem;
         }
-        if ($this->Race->race_type !== 'position') {
-            return InvalidParameter();
+        foreach ($this->rows('SELECT voting_choice_id, label FROM ' . DB_PREFIX . "voting_choice WHERE voting_race_id = $race_id") as $c) {
+            if ((int) $c['voting_choice_id'] !== $except && mb_strtolower($c['label']) === mb_strtolower($label)) {
+                return '“' . $label . '” is already an option here.';
+            }
         }
-        if (!$this->user_is_runner_of_event($mundane_id, $this->Race->voting_event_id)) {
-            return NoAuthorization();
-        }
-
-        $this->Event->clear();
-        $this->Event->voting_event_id = $this->Race->voting_event_id;
-        $this->Event->find();
-        if ($this->Event->status !== 'draft') {
-            return ProcessingError('', 'Cannot add candidates after event is open.');
-        }
-
-        // Snapshot the candidate's name into the label.
-        $mundane = new yapo($this->db, DB_PREFIX . 'mundane');
-        $mundane->mundane_id = $candidate_mundane_id;
-        if (!$mundane->find()) {
-            return InvalidParameter();
-        }
-        $label = trim(($mundane->persona ?: ($mundane->given_name . ' ' . $mundane->surname)));
-
-        $this->Choice->clear();
-        $this->Choice->voting_race_id = $voting_race_id;
-        $this->Choice->candidate_mundane_id = $candidate_mundane_id;
-        $this->Choice->label = $label ?: ('Mundane #' . $candidate_mundane_id);
-        // Append to end.
-        global $DB;
-        $DB->Clear();
-        $rs = $DB->DataSet("SELECT MAX(display_order) AS maxo FROM " . DB_PREFIX . "voting_choice WHERE voting_race_id = " . $voting_race_id);
-        $next_order = ($rs && $rs->Next()) ? ((int)$rs->maxo + 1) : 0;
-        $this->Choice->display_order = $next_order;
-        $this->Choice->save();
-
-        $this->audit(
-            $this->Race->voting_event_id,
-            'candidate_added',
-            ['race_id' => $voting_race_id, 'candidate_mundane_id' => $candidate_mundane_id, 'voting_choice_id' => (int)$this->Choice->voting_choice_id, 'label' => $this->Choice->label],
-            $mundane_id
-        );
-        return Success($this->Choice->voting_choice_id);
+        return '';
     }
 
     public function AddOption($request)
     {
-        $mundane_id = Ork3::$Lib->authorization->IsAuthorized($request['Token']);
-        if (!valid_id($mundane_id)) {
-            return NoAuthorization();
+        $race = $this->raceRow((int) ($request['VotingRaceId'] ?? 0));
+        [$actor, $event, $refusal] = $this->draftFor($request, (int) ($race['voting_event_id'] ?? 0));
+        if ($refusal) {
+            return $refusal;
         }
-        $voting_race_id = (int)($request['VotingRaceId'] ?? 0);
-        $label = trim($request['Label'] ?? '');
-        if (!$voting_race_id || $label === '') {
-            return InvalidParameter();
+        if ($race['race_type'] !== 'multichoice') {
+            return $this->fault('Options can only be added to a pick-one question.');
         }
-
-        $this->Race->clear();
-        $this->Race->voting_race_id = $voting_race_id;
-        if (!$this->Race->find()) {
-            return InvalidParameter();
+        $label = self::text($request['Label'] ?? '', 1000);
+        if ($problem = $this->optionProblem((int) $race['voting_race_id'], $label)) {
+            return $this->fault($problem, 'invalid', ['Label' => $problem]);
         }
-        if ($this->Race->race_type !== 'multichoice') {
-            return InvalidParameter();
-        }
-        if (!$this->user_is_runner_of_event($mundane_id, $this->Race->voting_event_id)) {
-            return NoAuthorization();
-        }
-
-        $this->Event->clear();
-        $this->Event->voting_event_id = $this->Race->voting_event_id;
-        $this->Event->find();
-        if ($this->Event->status !== 'draft') {
-            return ProcessingError('', 'Cannot add options after event is open.');
-        }
-
-        global $DB;
-        $DB->Clear();
-        $rs = $DB->DataSet("SELECT MAX(display_order) AS maxo FROM " . DB_PREFIX . "voting_choice WHERE voting_race_id = " . $voting_race_id);
-        $next_order = ($rs && $rs->Next()) ? ((int)$rs->maxo + 1) : 0;
-
-        $this->Choice->clear();
-        $this->Choice->voting_race_id = $voting_race_id;
-        $this->Choice->label = $label;
-        $this->Choice->display_order = $next_order;
-        $this->Choice->save();
-        $this->audit(
-            $this->Race->voting_event_id,
-            'option_added',
-            ['race_id' => $voting_race_id, 'voting_choice_id' => (int)$this->Choice->voting_choice_id, 'label' => $this->Choice->label],
-            $mundane_id
-        );
-        return Success($this->Choice->voting_choice_id);
-    }
-
-    public function RemoveChoice($request)
-    {
-        $mundane_id = Ork3::$Lib->authorization->IsAuthorized($request['Token']);
-        if (!valid_id($mundane_id)) {
-            return NoAuthorization();
-        }
-        $voting_choice_id = (int)($request['VotingChoiceId'] ?? 0);
-        if (!$voting_choice_id) {
-            return InvalidParameter();
-        }
-
-        $this->Choice->clear();
-        $this->Choice->voting_choice_id = $voting_choice_id;
-        if (!$this->Choice->find()) {
-            return InvalidParameter();
-        }
-        $voting_race_id = (int)$this->Choice->voting_race_id;
-        $candidate_mundane_id = $this->Choice->candidate_mundane_id ? (int)$this->Choice->candidate_mundane_id : null;
-        $label = $this->Choice->label;
-
-        $this->Race->clear();
-        $this->Race->voting_race_id = $voting_race_id;
-        if (!$this->Race->find()) {
-            return InvalidParameter();
-        }
-        $voting_event_id = (int)$this->Race->voting_event_id;
-        if (!$this->user_is_runner_of_event($mundane_id, $voting_event_id)) {
-            return NoAuthorization();
-        }
-
-        $this->Event->clear();
-        $this->Event->voting_event_id = $voting_event_id;
-        $this->Event->find();
-        if ($this->Event->status !== 'draft') {
-            return ProcessingError('', 'Choices can only be removed while the event is in draft.');
-        }
-
-        // Yes/No race choices are auto-created and required; never let a runner delete them.
-        if ($this->Race->race_type === 'yesno') {
-            return ProcessingError('', 'Yes/No choices cannot be removed.');
-        }
-
-        global $DB;
-        if ($this->choice_has_votes($voting_choice_id)) {
-            // Soft-withdraw: preserve row + votes for results display; runner picks Keep/Discard at Resume.
-            $DB->Clear();
-            $DB->Execute("UPDATE " . DB_PREFIX . "voting_choice SET withdrawn_at = NOW(), withdrawn_by_mundane_id = " . (int)$mundane_id . " WHERE voting_choice_id = " . $voting_choice_id);
-            $DB->Clear();
-            $this->audit(
-                $voting_event_id,
-                'candidate_withdrawn',
-                ['race_id' => $voting_race_id, 'choice_id' => $voting_choice_id, 'candidate_mundane_id' => $candidate_mundane_id, 'label' => $label],
-                $mundane_id
-            );
-            return Success($voting_choice_id);
-        }
-
-        $DB->Clear();
-        $DB->Execute("DELETE FROM " . DB_PREFIX . "voting_choice WHERE voting_choice_id = " . $voting_choice_id);
-        $DB->Clear();
-
-        $this->audit(
-            $voting_event_id,
-            'candidate_removed',
-            ['race_id' => $voting_race_id, 'choice_id' => $voting_choice_id, 'candidate_mundane_id' => $candidate_mundane_id, 'label' => $label],
-            $mundane_id
-        );
-        return Success($voting_choice_id);
-    }
-
-    public function OpenEvent($request)
-    {
-        $mundane_id = Ork3::$Lib->authorization->IsAuthorized($request['Token']);
-        if (!valid_id($mundane_id)) {
-            return NoAuthorization();
-        }
-        $voting_event_id = (int)($request['VotingEventId'] ?? 0);
-        if (!$voting_event_id) {
-            return InvalidParameter();
-        }
-        if (!$this->user_is_runner_of_event($mundane_id, $voting_event_id)) {
-            return NoAuthorization();
-        }
-
-        $this->Event->clear();
-        $this->Event->voting_event_id = $voting_event_id;
-        if (!$this->Event->find()) {
-            return InvalidParameter();
-        }
-        if ($this->Event->status !== 'draft') {
-            return ProcessingError('', 'Event is not in draft.');
-        }
-
-        // Validate every race has at least one choice (position) or 2+ choices (multichoice).
-        global $DB;
-        $DB->Clear();
-        $rs = $DB->DataSet("SELECT r.voting_race_id, r.race_type, r.title, COUNT(c.voting_choice_id) AS n
-			FROM " . DB_PREFIX . "voting_race r LEFT JOIN " . DB_PREFIX . "voting_choice c USING (voting_race_id)
-			WHERE r.voting_event_id = " . $voting_event_id . " GROUP BY r.voting_race_id");
-        $errors = [];
-        while ($rs && $rs->Next()) {
-            $min = $rs->race_type === 'multichoice' ? 2 : 1;
-            if ((int)$rs->n < $min) {
-                $errors[] = "Race '{$rs->title}' needs at least $min choice(s).";
-            }
-        }
-        if (!empty($errors)) {
-            return ProcessingError(implode(' ', $errors), 'Cannot open event');
-        }
-
-        $this->Event->status = 'open';
-        $this->Event->save();
-        $this->audit($voting_event_id, 'event_updated', ['status' => 'open'], $mundane_id);
-        return Success($voting_event_id);
-    }
-
-    // ════════════════════════════════════════════════════════════════════
-    //                        REOPEN / EDIT / RESUME
-    // ════════════════════════════════════════════════════════════════════
-
-    private function race_has_votes($voting_race_id)
-    {
-        global $DB;
-        $DB->Clear();
-        $rs = $DB->DataSet("SELECT 1 FROM " . DB_PREFIX . "voting_vote v
-			JOIN " . DB_PREFIX . "voting_ballot b ON b.voting_ballot_id = v.voting_ballot_id
-			WHERE v.voting_race_id = " . (int)$voting_race_id . "
-			  AND b.superseded_by_ballot_id IS NULL
-			LIMIT 1");
-        return $rs && $rs->Next();
-    }
-
-    private function choice_has_votes($voting_choice_id)
-    {
-        global $DB;
-        $DB->Clear();
-        $rs = $DB->DataSet("SELECT 1 FROM " . DB_PREFIX . "voting_vote v
-			JOIN " . DB_PREFIX . "voting_ballot b ON b.voting_ballot_id = v.voting_ballot_id
-			WHERE v.voting_choice_id = " . (int)$voting_choice_id . "
-			  AND b.superseded_by_ballot_id IS NULL
-			LIMIT 1");
-        return $rs && $rs->Next();
-    }
-
-    private function event_has_votes($voting_event_id)
-    {
-        global $DB;
-        $DB->Clear();
-        $rs = $DB->DataSet("SELECT 1 FROM " . DB_PREFIX . "voting_ballot b
-			JOIN " . DB_PREFIX . "voting_vote v ON v.voting_ballot_id = b.voting_ballot_id
-			WHERE b.voting_event_id = " . (int)$voting_event_id . "
-			  AND b.superseded_by_ballot_id IS NULL
-			LIMIT 1");
-        return $rs && $rs->Next();
-    }
-
-    public function ReopenEvent($request)
-    {
-        $mundane_id = Ork3::$Lib->authorization->IsAuthorized($request['Token']);
-        if (!valid_id($mundane_id)) {
-            return NoAuthorization();
-        }
-        $voting_event_id = (int)($request['VotingEventId'] ?? 0);
-        if (!$voting_event_id) {
-            return InvalidParameter();
-        }
-        if (!$this->user_is_runner_of_event($mundane_id, $voting_event_id)) {
-            return NoAuthorization();
-        }
-
-        $this->Event->clear();
-        $this->Event->voting_event_id = $voting_event_id;
-        if (!$this->Event->find()) {
-            return InvalidParameter();
-        }
-        if ($this->Event->status !== 'open') {
-            return ProcessingError('', 'Only open events can be reopened.');
-        }
-
-        $has_votes = $this->event_has_votes($voting_event_id);
-        if ($has_votes && empty($request['Confirm'])) {
-            return ProcessingError('confirm_required', 'Changing the configuration of this voting event may invalidate current votes. Continue?');
-        }
-
-        $this->Event->status = 'draft';
-        $this->Event->reopened_at = date('Y-m-d H:i:s');
-        $this->Event->reopened_by_mundane_id = $mundane_id;
-        $this->Event->save();
-
-        $this->audit($voting_event_id, 'event_reopened', ['had_votes' => $has_votes ? 1 : 0], $mundane_id);
-        return Success($voting_event_id);
-    }
-
-    public function EditRace($request)
-    {
-        $mundane_id = Ork3::$Lib->authorization->IsAuthorized($request['Token']);
-        if (!valid_id($mundane_id)) {
-            return NoAuthorization();
-        }
-        $voting_race_id = (int)($request['VotingRaceId'] ?? 0);
-        if (!$voting_race_id) {
-            return InvalidParameter();
-        }
-
-        $this->Race->clear();
-        $this->Race->voting_race_id = $voting_race_id;
-        if (!$this->Race->find()) {
-            return InvalidParameter();
-        }
-        if (!$this->user_is_runner_of_event($mundane_id, $this->Race->voting_event_id)) {
-            return NoAuthorization();
-        }
-
-        $this->Event->clear();
-        $this->Event->voting_event_id = $this->Race->voting_event_id;
-        $this->Event->find();
-        if ($this->Event->status !== 'draft') {
-            return ProcessingError('', 'Race wording can only be edited while the event is in draft.');
-        }
-
-        $new_title = isset($request['Title']) ? trim($request['Title']) : null;
-        $new_rat   = $request['Rationale'] ?? null;
-        $has_votes = $this->race_has_votes($voting_race_id);
-
-        $diff = [];
-        if ($new_title !== null && $new_title !== '' && $new_title !== $this->Race->title) {
-            if ($has_votes && (string)$this->Race->original_title === '') {
-                $this->Race->original_title = $this->Race->title;
-            }
-            $diff['title'] = ['from' => $this->Race->title, 'to' => $new_title];
-            $this->Race->title = $new_title;
-        }
-        if ($new_rat !== null && $new_rat !== $this->Race->rationale) {
-            if ($has_votes && (string)$this->Race->original_rationale === '') {
-                $this->Race->original_rationale = $this->Race->rationale;
-            }
-            $diff['rationale'] = ['from' => $this->Race->rationale, 'to' => $new_rat];
-            $this->Race->rationale = $new_rat;
-        }
-        if (empty($diff)) {
-            return Success($voting_race_id);
-        }
-
-        $this->Race->save();
-        $this->audit(
-            $this->Race->voting_event_id,
-            'race_wording_edited',
-            array_merge(['race_id' => $voting_race_id, 'had_votes' => $has_votes ? 1 : 0], $diff),
-            $mundane_id
-        );
-        return Success($voting_race_id);
+        return Success($this->addChoice($event, $race, $label, null, $actor));
     }
 
     public function EditChoice($request)
     {
-        $mundane_id = Ork3::$Lib->authorization->IsAuthorized($request['Token']);
-        if (!valid_id($mundane_id)) {
-            return NoAuthorization();
+        $choice = $this->choiceRow((int) ($request['VotingChoiceId'] ?? 0));
+        $race   = $this->raceRow((int) ($choice['voting_race_id'] ?? 0));
+        [$actor, $event, $refusal] = $this->draftFor($request, (int) ($race['voting_event_id'] ?? 0));
+        if ($refusal) {
+            return $refusal;
         }
-        $voting_choice_id = (int)($request['VotingChoiceId'] ?? 0);
-        $new_label = trim($request['Label'] ?? '');
-        if (!$voting_choice_id || $new_label === '') {
-            return InvalidParameter();
+        if ($race['race_type'] !== 'multichoice') {
+            return $this->fault('Only the options of a pick-one question can be renamed.');
         }
+        $id    = (int) $choice['voting_choice_id'];
+        $label = self::text($request['Label'] ?? '', 1000);
+        if ($problem = $this->optionProblem((int) $race['voting_race_id'], $label, $id)) {
+            return $this->fault($problem, 'invalid', ['Label' => $problem]);
+        }
+        if ($label !== $choice['label']) {
+            $values = ['label' => $label];
+            if ($choice['original_label'] === null && $this->ballotsIn((int) $race['voting_race_id'])) {
+                $values['original_label'] = $choice['label'];
+            }
+            $this->transaction(function () use ($id, $values, $race, $choice, $label, $actor, $event) {
+                $this->update('voting_choice', 'voting_choice_id', $id, $values);
+                $this->audit((int) $race['voting_event_id'], 'choice_label_edited', ['choice_id' => $id, 'race_id' => (int) $race['voting_race_id'], 'from' => $choice['label'], 'to' => $label], $actor);
+                $this->unready($event, $actor);
+            });
+        }
+        return Success($id);
+    }
 
-        $this->Choice->clear();
-        $this->Choice->voting_choice_id = $voting_choice_id;
-        if (!$this->Choice->find()) {
-            return InvalidParameter();
+    /** Take a candidate or option off the ballot: deleted before voting starts, marked withdrawn after. */
+    public function RemoveChoice($request)
+    {
+        $choice = $this->choiceRow((int) ($request['VotingChoiceId'] ?? 0));
+        $race   = $this->raceRow((int) ($choice['voting_race_id'] ?? 0));
+        [$actor, $event, $refusal] = $this->draftFor($request, (int) ($race['voting_event_id'] ?? 0));
+        if ($refusal) {
+            return $refusal;
         }
-
-        $this->Race->clear();
-        $this->Race->voting_race_id = $this->Choice->voting_race_id;
-        if (!$this->Race->find()) {
-            return InvalidParameter();
+        if ($race['race_type'] === 'yesno') {
+            return $this->fault('Yes and No cannot be removed. Remove the whole question instead.');
         }
-        if ($this->Race->race_type !== 'multichoice') {
-            return ProcessingError('', 'Only multichoice option labels are editable.');
-        }
-        if (!$this->user_is_runner_of_event($mundane_id, $this->Race->voting_event_id)) {
-            return NoAuthorization();
-        }
-
-        $this->Event->clear();
-        $this->Event->voting_event_id = $this->Race->voting_event_id;
-        $this->Event->find();
-        if ($this->Event->status !== 'draft') {
-            return ProcessingError('', 'Option labels can only be edited while the event is in draft.');
-        }
-
-        if ($new_label === $this->Choice->label) {
-            return Success($voting_choice_id);
-        }
-
-        if ($this->choice_has_votes($voting_choice_id) && (string)$this->Choice->original_label === '') {
-            $this->Choice->original_label = $this->Choice->label;
-        }
-        $old_label = $this->Choice->label;
-        $this->Choice->label = $new_label;
-        $this->Choice->save();
-
-        $this->audit(
-            $this->Race->voting_event_id,
-            'choice_label_edited',
-            ['choice_id' => $voting_choice_id, 'race_id' => (int)$this->Race->voting_race_id, 'from' => $old_label, 'to' => $new_label],
-            $mundane_id
-        );
-        return Success($voting_choice_id);
+        $id = (int) $choice['voting_choice_id'];
+        // Decided by whether anyone has voted in the EVENT, so this never reveals
+        // whether this particular candidate has votes.
+        $withdraw = (bool) $this->row('SELECT 1 AS ok FROM ' . DB_PREFIX . 'voting_active_ballot WHERE voting_event_id = ' . (int) $race['voting_event_id'] . ' LIMIT 1');
+        $this->transaction(function () use ($id, $withdraw, $race, $choice, $actor, $event) {
+            if ($withdraw) {
+                $this->update('voting_choice', 'voting_choice_id', $id, ['withdrawn_at' => VotingClock::now(), 'withdrawn_by_mundane_id' => $actor]);
+            } else {
+                $this->write('DELETE FROM ' . DB_PREFIX . "voting_choice WHERE voting_choice_id = $id");
+            }
+            $this->audit((int) $race['voting_event_id'], $withdraw ? 'candidate_withdrawn' : 'candidate_removed', [
+                'race_id' => (int) $race['voting_race_id'], 'race_title' => $race['title'], 'choice_id' => $id, 'label' => $choice['label'],
+            ], $actor);
+            $this->unready($event, $actor);
+        });
+        return Success(['withdrawn' => $withdraw ? 1 : 0]);
     }
 
     public function RestoreChoice($request)
     {
-        $mundane_id = Ork3::$Lib->authorization->IsAuthorized($request['Token']);
-        if (!valid_id($mundane_id)) {
-            return NoAuthorization();
+        $choice = $this->choiceRow((int) ($request['VotingChoiceId'] ?? 0));
+        $race   = $this->raceRow((int) ($choice['voting_race_id'] ?? 0));
+        [$actor, $event, $refusal] = $this->draftFor($request, (int) ($race['voting_event_id'] ?? 0));
+        if ($refusal) {
+            return $refusal;
         }
-        $voting_choice_id = (int)($request['VotingChoiceId'] ?? 0);
-        if (!$voting_choice_id) {
-            return InvalidParameter();
+        $id = (int) $choice['voting_choice_id'];
+        if ($choice['withdrawn_at'] !== null) {
+            $this->transaction(function () use ($id, $race, $choice, $actor, $event) {
+                $this->update('voting_choice', 'voting_choice_id', $id, ['withdrawn_at' => null, 'withdrawn_by_mundane_id' => null]);
+                $this->audit((int) $race['voting_event_id'], 'candidate_restored', ['race_id' => (int) $race['voting_race_id'], 'race_title' => $race['title'], 'choice_id' => $id, 'label' => $choice['label']], $actor);
+                $this->unready($event, $actor);
+            });
         }
-
-        $this->Choice->clear();
-        $this->Choice->voting_choice_id = $voting_choice_id;
-        if (!$this->Choice->find()) {
-            return InvalidParameter();
-        }
-        $this->Race->clear();
-        $this->Race->voting_race_id = $this->Choice->voting_race_id;
-        $this->Race->find();
-        if (!$this->user_is_runner_of_event($mundane_id, $this->Race->voting_event_id)) {
-            return NoAuthorization();
-        }
-
-        $this->Event->clear();
-        $this->Event->voting_event_id = $this->Race->voting_event_id;
-        $this->Event->find();
-        if ($this->Event->status !== 'draft') {
-            return ProcessingError('', 'Choices can only be restored while the event is in draft.');
-        }
-
-        if (!$this->Choice->withdrawn_at) {
-            return Success($voting_choice_id);
-        }
-        global $DB;
-        $DB->Clear();
-        $DB->Execute("UPDATE " . DB_PREFIX . "voting_choice SET withdrawn_at = NULL, withdrawn_by_mundane_id = NULL WHERE voting_choice_id = " . (int)$voting_choice_id);
-        $DB->Clear();
-
-        $this->audit(
-            $this->Race->voting_event_id,
-            'candidate_restored',
-            ['choice_id' => $voting_choice_id, 'race_id' => (int)$this->Race->voting_race_id, 'label' => $this->Choice->label],
-            $mundane_id
-        );
-        return Success($voting_choice_id);
+        return Success($id);
     }
 
-    public function RemoveRace($request)
+    /** How many current ballots hold a vote in this race. */
+    private function ballotsIn(int $race_id): int
     {
-        $mundane_id = Ork3::$Lib->authorization->IsAuthorized($request['Token']);
-        if (!valid_id($mundane_id)) {
-            return NoAuthorization();
-        }
-        $voting_race_id = (int)($request['VotingRaceId'] ?? 0);
-        if (!$voting_race_id) {
-            return InvalidParameter();
-        }
+        return (int) $this->row('SELECT COUNT(DISTINCT v.voting_ballot_id) AS n FROM ' . DB_PREFIX . 'voting_vote v
+            JOIN ' . DB_PREFIX . "voting_active_ballot ab ON ab.voting_ballot_id = v.voting_ballot_id WHERE v.voting_race_id = $race_id")['n'];
+    }
 
-        $this->Race->clear();
-        $this->Race->voting_race_id = $voting_race_id;
-        if (!$this->Race->find()) {
-            return InvalidParameter();
+    public function EditRace($request)
+    {
+        $race = $this->raceRow((int) ($request['VotingRaceId'] ?? 0));
+        [$actor, $event, $refusal] = $this->draftFor($request, (int) ($race['voting_event_id'] ?? 0));
+        if ($refusal) {
+            return $refusal;
         }
-        if (!$this->user_is_runner_of_event($mundane_id, $this->Race->voting_event_id)) {
-            return NoAuthorization();
+        $race_id = (int) $race['voting_race_id'];
+        $title   = array_key_exists('Title', $request) && $request['Title'] !== null ? self::text($request['Title'], 1000) : $race['title'];
+        $why     = array_key_exists('Rationale', $request) && $request['Rationale'] !== null ? self::text($request['Rationale']) : (string) $race['rationale'];
+        if ($problem = self::textProblem($title, $race['race_type'] === 'position' ? 'the office' : 'the question')) {
+            return $this->fault($problem, 'invalid', ['Title' => $problem]);
         }
-
-        $this->Event->clear();
-        $this->Event->voting_event_id = $this->Race->voting_event_id;
-        $this->Event->find();
-        if ($this->Event->status !== 'draft') {
-            return ProcessingError('', 'Races can only be removed while the event is in draft.');
+        $voted = $this->ballotsIn($race_id) > 0;
+        $values = $diff = [];
+        foreach (['title' => $title, 'rationale' => $why] as $column => $new) {
+            if ($new !== (string) $race[$column]) {
+                $values[$column] = $new;
+                $diff[$column]   = ['from' => (string) $race[$column], 'to' => $new];
+                if ($voted && $race['original_' . $column] === null) {
+                    $values['original_' . $column] = (string) $race[$column];
+                }
+            }
         }
-
-        if ($this->race_has_votes($voting_race_id)) {
-            return ProcessingError('', 'This race has votes. Remove its choices individually, then choose Discard at Resume.');
+        if ($values) {
+            $this->transaction(function () use ($race_id, $values, $race, $diff, $voted, $actor, $event) {
+                $this->update('voting_race', 'voting_race_id', $race_id, $values);
+                $this->audit((int) $race['voting_event_id'], 'race_wording_edited', ['race_id' => $race_id, 'had_votes' => $voted ? 1 : 0] + $diff, $actor);
+                $this->unready($event, $actor);
+            });
         }
-
-        $voting_event_id = (int)$this->Race->voting_event_id;
-        $title = $this->Race->title;
-        global $DB;
-        $DB->Clear();
-        $DB->Execute("DELETE FROM " . DB_PREFIX . "voting_race WHERE voting_race_id = " . (int)$voting_race_id);
-        $DB->Clear();
-
-        $this->audit($voting_event_id, 'race_removed', ['race_id' => $voting_race_id, 'title' => $title], $mundane_id);
-        return Success($voting_race_id);
+        return Success($race_id);
     }
 
     public function EditRaceSettings($request)
     {
-        $mundane_id = Ork3::$Lib->authorization->IsAuthorized($request['Token']);
-        if (!valid_id($mundane_id)) {
-            return NoAuthorization();
+        $race = $this->raceRow((int) ($request['VotingRaceId'] ?? 0));
+        [$actor, $event, $refusal] = $this->draftFor($request, (int) ($race['voting_event_id'] ?? 0));
+        if ($refusal) {
+            return $refusal;
         }
-        $voting_race_id = (int)($request['VotingRaceId'] ?? 0);
-        if (!$voting_race_id) {
-            return InvalidParameter();
+        $race_id = (int) $race['voting_race_id'];
+        $new = [];
+        foreach (['voting_mode', 'allow_abstain', 'allow_none_of_above', 'nota_counts_as', 'is_non_binding', 'majority_denominator'] as $c) {
+            $new[$c] = $race[$c];
         }
-
-        $this->Race->clear();
-        $this->Race->voting_race_id = $voting_race_id;
-        if (!$this->Race->find()) {
-            return InvalidParameter();
-        }
-        if (!$this->user_is_runner_of_event($mundane_id, $this->Race->voting_event_id)) {
-            return NoAuthorization();
-        }
-
-        $this->Event->clear();
-        $this->Event->voting_event_id = $this->Race->voting_event_id;
-        $this->Event->find();
-        if ($this->Event->status !== 'draft') {
-            return ProcessingError('', 'Race settings can only be edited while the event is in draft.');
-        }
-
-        $diff = [];
-        // VotingMode — only if race type is position; changing mode invalidates rank semantics, so block when votes exist.
-        if (array_key_exists('VotingMode', $request) && $this->Race->race_type === 'position') {
-            $mode = $request['VotingMode'];
-            if (!in_array($mode, ['plurality','majority','irv'], true)) {
-                return InvalidParameter();
+        if ($race['race_type'] === 'position' && isset($request['VotingMode'])) {
+            if (!in_array($request['VotingMode'], ['plurality', 'majority', 'irv'], true)) {
+                return $this->fault('Choose how this race is counted.', 'invalid');
             }
-            if ($mode !== $this->Race->voting_mode) {
-                if ($this->race_has_votes($voting_race_id)) {
-                    return ProcessingError('', 'Cannot change voting mode after votes are cast — Discard them at Resume first.');
-                }
-                $diff['voting_mode'] = ['from' => $this->Race->voting_mode, 'to' => $mode];
-                $this->Race->voting_mode = $mode;
+            $new['voting_mode'] = $request['VotingMode'];
+        }
+        foreach (['AllowAbstain' => 'allow_abstain', 'AllowNoneOfAbove' => 'allow_none_of_above', 'IsNonBinding' => 'is_non_binding'] as $field => $c) {
+            if (array_key_exists($field, $request)) {
+                $new[$c] = !empty($request[$field]) ? 1 : 0;
             }
         }
-        foreach (['AllowAbstain' => 'allow_abstain', 'AllowNoneOfAbove' => 'allow_none_of_above', 'IsNonBinding' => 'is_non_binding'] as $k => $col) {
-            if (array_key_exists($k, $request)) {
-                $new = !empty($request[$k]) ? 1 : 0;
-                if ((int)$this->Race->$col !== $new) {
-                    $diff[$col] = ['from' => (int)$this->Race->$col, 'to' => $new];
-                    $this->Race->$col = $new;
-                }
-            }
-        }
-        $clear_nota = false;
         if (array_key_exists('NotaCountsAs', $request)) {
-            $nca = $request['NotaCountsAs'];
-            $nca = in_array($nca, ['no','abstain'], true) ? $nca : null;
-            if ($nca !== $this->Race->nota_counts_as) {
-                $diff['nota_counts_as'] = ['from' => $this->Race->nota_counts_as, 'to' => $nca];
-                if ($nca === null) {
-                    // yapo drops null from writes, so the object assignment would leave the
-                    // nullable enum unchanged — clear it with a raw UPDATE after save().
-                    $clear_nota = true;
-                } else {
-                    $this->Race->nota_counts_as = $nca;
-                }
+            $new['nota_counts_as'] = $request['NotaCountsAs'] === 'no' ? 'no' : null;
+        }
+        if (array_key_exists('MajorityBasis', $request)) {
+            $new['majority_denominator'] = $request['MajorityBasis'] === 'ballots_cast' ? 'ballots_cast' : 'choice_votes';
+        }
+        $new  = self::raceSettings($race['race_type'], $new);
+        $diff = [];
+        foreach ($new as $c => $value) {
+            if ((string) $value !== (string) $race[$c]) {
+                $diff[$c] = ['from' => $race[$c], 'to' => $value];
             }
         }
-        if (empty($diff)) {
-            return Success($voting_race_id);
+        if (array_intersect_key($diff, array_flip(['voting_mode', 'nota_counts_as', 'majority_denominator'])) && $this->ballotsIn($race_id)) {
+            return $this->fault('Members have already voted in this race, so how it is counted cannot change.', 'locked');
         }
-
-        $this->Race->save();
-        if ($clear_nota) {
-            global $DB;
-            $DB->Clear();
-            $DB->Execute("UPDATE " . DB_PREFIX . "voting_race SET nota_counts_as = NULL WHERE voting_race_id = " . (int)$voting_race_id);
-            $DB->Clear();
+        if ($diff) {
+            $this->transaction(function () use ($race_id, $diff, $race, $actor, $event) {
+                $this->update('voting_race', 'voting_race_id', $race_id, array_map(static fn ($d) => $d['to'], $diff));
+                $this->audit((int) $race['voting_event_id'], 'race_settings_edited', ['race_id' => $race_id, 'race_title' => $race['title']] + $diff, $actor);
+                $this->unready($event, $actor);
+            });
         }
-        $this->audit(
-            $this->Race->voting_event_id,
-            'race_settings_edited',
-            array_merge(['race_id' => $voting_race_id], $diff),
-            $mundane_id
-        );
-        return Success($voting_race_id);
+        return Success($race_id);
     }
 
+    public function RemoveRace($request)
+    {
+        $race = $this->raceRow((int) ($request['VotingRaceId'] ?? 0));
+        [$actor, $event, $refusal] = $this->draftFor($request, (int) ($race['voting_event_id'] ?? 0));
+        if ($refusal) {
+            return $refusal;
+        }
+        $race_id = (int) $race['voting_race_id'];
+        $ballots = $this->ballotsIn($race_id);
+        if ($ballots && empty($request['Confirm'])) {
+            return $this->fault(self::plural($ballots, 'member has', 'members have') . ' already voted in “' . $race['title'] . '”. Removing it deletes those votes. Votes in the other races are kept.', 'confirm_required');
+        }
+        $this->transaction(function () use ($race_id, $race, $ballots, $actor, $event) {
+            $this->write('DELETE FROM ' . DB_PREFIX . "voting_race WHERE voting_race_id = $race_id");
+            $this->audit((int) $race['voting_event_id'], 'race_removed', ['race_id' => $race_id, 'title' => $race['title'], 'ballots' => $ballots], $actor);
+            $this->unready($event, $actor);
+        });
+        return Success($race_id);
+    }
+
+    // ════════════════════════════════════════════════════════════════════
+    //                        OPENING, PAUSING, CLOSING
+    // ════════════════════════════════════════════════════════════════════
+
+    /** What still has to be done before this event can open, in plain words. Empty = nothing. */
+    public function open_problems($voting_event_id)
+    {
+        $problems = [];
+        $races = $this->racesWithChoices((int) $voting_event_id);
+        if (!$races) {
+            $problems[] = ['race_id' => 0, 'text' => 'Add at least one race or question.'];
+        }
+        foreach ($races as $id => $race) {
+            if (trim($race['title']) === '') {
+                $problems[] = ['race_id' => $id, 'text' => 'Give every race a title.'];
+            }
+            $running = count(VotingTally::running($race['choices']));
+            if ($race['race_type'] === 'position' && $running < 1) {
+                $problems[] = ['race_id' => $id, 'text' => 'Add a candidate to “' . $race['title'] . '”, or remove it.'];
+            } elseif ($race['race_type'] === 'multichoice' && $running < 2) {
+                $problems[] = ['race_id' => $id, 'text' => 'Give “' . $race['title'] . '” at least two options.'];
+            } elseif ($race['race_type'] === 'yesno' && $running < 2) {
+                $problems[] = ['race_id' => $id, 'text' => '“' . $race['title'] . '” is missing its Yes and No. Remove it and add it again.'];
+            }
+        }
+        return $problems;
+    }
+
+    private function openRefusal(array $event): ?array
+    {
+        if (!$this->voting_enabled($event['scope_type'], $event['scope_id'])) {
+            return $this->fault('Online voting is not turned on for this kingdom.', 'not_enabled');
+        }
+        if ($event['end_date'] <= VotingClock::now()) {
+            return $this->fault('The closing time has already passed. Set a later one first.', 'invalid', ['EndDate' => 'The closing time has already passed. Pick a later one.']);
+        }
+        $problems = $this->open_problems((int) $event['voting_event_id']);
+        return $problems ? $this->fault(implode(' ', array_column($problems, 'text')), 'not_ready') : null;
+    }
+
+    /** The officer says the ballot is finished: it will open by itself at its opening time. */
+    public function MarkReady($request)
+    {
+        $event_id = (int) ($request['VotingEventId'] ?? 0);
+        [$actor, $event, $refusal] = $this->draftFor($request, $event_id);
+        if ($refusal) {
+            return $refusal;
+        }
+        if ($event['reopened_at'] !== null) {
+            return $this->fault('Voting is paused. Use Resume voting.');
+        }
+        $ready = !empty($request['Ready']);
+        if ($ready && ($refusal = $this->openRefusal($event))) {
+            return $refusal;
+        }
+        if ($ready !== ($event['ready_at'] !== null)) {
+            $this->transaction(function () use ($event_id, $ready, $actor) {
+                $this->update('voting_event', 'voting_event_id', $event_id, ['ready_at' => $ready ? VotingClock::now() : null, 'ready_by_mundane_id' => $ready ? $actor : null]);
+                $this->audit($event_id, $ready ? 'event_ready' : 'event_not_ready', null, $actor);
+            });
+        }
+        return Success($event_id);
+    }
+
+    /** Open voting now, whatever the planned opening time was. */
+    public function OpenEvent($request)
+    {
+        $event_id = (int) ($request['VotingEventId'] ?? 0);
+        [$actor, $event, $refusal] = $this->draftFor($request, $event_id);
+        if ($refusal) {
+            return $refusal;
+        }
+        if ($event['reopened_at'] !== null) {
+            return $this->fault('Voting is paused. Use Resume voting.');
+        }
+        if ($refusal = $this->openRefusal($event)) {
+            return $refusal;
+        }
+        $this->openRow($event, $actor);
+        return Success($event_id);
+    }
+
+    private function openRow(array $event, ?int $actor): void
+    {
+        $event_id = (int) $event['voting_event_id'];
+        $this->transaction(function () use ($event_id, $actor) {
+            $live = $this->row('SELECT status, start_date FROM ' . DB_PREFIX . "voting_event WHERE voting_event_id = $event_id FOR UPDATE");
+            if (!$live || $live['status'] !== 'draft') {
+                return; // someone else got here first
+            }
+            $now = VotingClock::now();
+            $this->update('voting_event', 'voting_event_id', $event_id, [
+                'status' => 'open', 'start_date' => $actor === null ? $live['start_date'] : $now, 'first_opened_at' => $actor === null ? $live['start_date'] : $now,
+            ]);
+            $this->rememberKinds($event_id);
+            $this->audit($event_id, 'event_updated', ['status' => 'open'] + ($actor === null ? ['auto' => true] : []), $actor);
+        });
+    }
+
+    /** Note each race's ballot shape at opening, to spot a race that changes shape while paused. */
+    private function rememberKinds(int $event_id): void
+    {
+        foreach ($this->racesWithChoices($event_id) as $id => $race) {
+            $this->update('voting_race', 'voting_race_id', $id, ['ballot_kind' => $race['kind']]);
+        }
+    }
+
+    /** Pause voting so the ballot can be corrected. */
+    public function ReopenEvent($request)
+    {
+        $event_id = (int) ($request['VotingEventId'] ?? 0);
+        $actor = $this->actor($request);
+        $event = $this->eventRow($event_id);
+        if (!$event || !$this->user_is_runner_of_event($actor, $event_id, $event)) {
+            return $this->denied();
+        }
+        if ($event['status'] !== 'open' || $event['end_date'] <= VotingClock::now()) {
+            return $this->fault('Only an election that is open can be paused.');
+        }
+        $ballots = $this->ballot_counts($event_id)['total'];
+        if ($ballots && empty($request['Confirm'])) {
+            return $this->fault(self::plural($ballots, 'member has', 'members have') . ' already voted. Nobody can vote while the ballot is being edited, and some changes may mean those members have to vote again.', 'confirm_required');
+        }
+        $this->transaction(function () use ($event_id, $ballots, $actor) {
+            $this->update('voting_event', 'voting_event_id', $event_id, ['status' => 'draft', 'reopened_at' => VotingClock::now(), 'reopened_by_mundane_id' => $actor, 'ready_at' => null]);
+            // A decision about a result belongs to that count; a changed ballot needs a new one.
+            foreach ($this->rows('SELECT voting_race_id FROM ' . DB_PREFIX . "voting_race WHERE voting_event_id = $event_id") as $r) {
+                $this->update('voting_race', 'voting_race_id', (int) $r['voting_race_id'], self::NO_RESOLUTION);
+            }
+            $this->audit($event_id, 'event_reopened', ['had_votes' => $ballots ? 1 : 0], $actor);
+        });
+        return Success($event_id);
+    }
+
+    private const NO_RESOLUTION = [
+        'tie_resolved_winner_choice_id' => null, 'tie_resolved_outcome' => null, 'tie_resolution_note' => null, 'tie_resolution_at' => null,
+        'tie_resolved_by_mundane_id' => null, 'no_majority_resolution' => null, 'no_majority_winner_choice_id' => null, 'runoff_event_id' => null,
+        'no_majority_note' => null, 'no_majority_resolved_at' => null, 'no_majority_resolved_by_mundane_id' => null, 'eliminations' => null,
+    ];
+
+    /**
+     * What the edits made while paused do to ballots already cast. Each impact
+     * names its race and how many ballots voted in that RACE — never how many
+     * chose a candidate, which would be a live result. 'forced' marks a race
+     * that turned from a contest into a Yes/No question or back: its old votes
+     * no longer mean anything, so they are always cleared.
+     */
     public function PreviewResume($voting_event_id)
     {
-        $voting_event_id = (int)$voting_event_id;
-        if (!$voting_event_id) {
-            return ['impacts' => [], 'requires_decision' => false];
+        $event_id = (int) $voting_event_id;
+        $event = $this->eventRow($event_id);
+        $none  = ['impacts' => [], 'requires_decision' => false, 'forced_races' => [], 'choice_races' => []];
+        if (!$event || $event['status'] !== 'draft' || $event['reopened_at'] === null) {
+            return $none;
         }
-        global $DB;
-
-        $DB->Clear();
-        $rs = $DB->DataSet("SELECT voting_event_id, status, reopened_at FROM " . DB_PREFIX . "voting_event WHERE voting_event_id = " . $voting_event_id);
-        if (!$rs || !$rs->Next()) {
-            return ['impacts' => [], 'requires_decision' => false];
+        $added = [];
+        $renamed = [];
+        $reworded = [];
+        foreach ($this->rows('SELECT action, detail FROM ' . DB_PREFIX . "voting_audit WHERE voting_event_id = $event_id
+            AND action IN ('candidate_added','option_added','choice_label_edited','race_wording_edited')
+            AND voting_audit_id > (SELECT MAX(p.voting_audit_id) FROM " . DB_PREFIX . "voting_audit p WHERE p.voting_event_id = $event_id AND p.action = 'event_reopened')") as $a) {
+            $d = json_decode((string) $a['detail'], true) ?: [];
+            if ($a['action'] === 'race_wording_edited') {
+                $reworded[(int) ($d['race_id'] ?? 0)] = true;
+            } elseif ($a['action'] === 'choice_label_edited') {
+                $renamed[(int) ($d['choice_id'] ?? 0)] = true;
+            } else {
+                $added[(int) ($d['voting_choice_id'] ?? 0)] = true;
+            }
         }
-        if ($rs->status !== 'draft' || !$rs->reopened_at || !strtotime($rs->reopened_at)) {
-            return ['impacts' => [], 'requires_decision' => false];
-        }
-        $reopened_at = $rs->reopened_at;
-
         $impacts = [];
-
-        $DB->Clear();
-        $rs = $DB->DataSet("SELECT c.voting_choice_id, c.voting_race_id, c.label,
-				r.title AS race_title,
-				COALESCE(vc.vote_count, 0) AS vote_count
-			FROM " . DB_PREFIX . "voting_choice c
-			JOIN " . DB_PREFIX . "voting_race r USING (voting_race_id)
-			LEFT JOIN (SELECT v.voting_choice_id, COUNT(*) AS vote_count
-				 FROM " . DB_PREFIX . "voting_vote v
-				 JOIN " . DB_PREFIX . "voting_ballot b ON b.voting_ballot_id = v.voting_ballot_id
-				 WHERE b.superseded_by_ballot_id IS NULL
-				 GROUP BY v.voting_choice_id) vc ON vc.voting_choice_id = c.voting_choice_id
-			WHERE r.voting_event_id = " . $voting_event_id . "
-			  AND c.withdrawn_at IS NOT NULL
-			  AND c.withdrawn_at >= '" . date('Y-m-d H:i:s', strtotime($reopened_at)) . "'");
-        while ($rs && $rs->Next()) {
-            $impacts[] = ['kind' => 'choice_withdrawn',
-                'race_id' => (int)$rs->voting_race_id, 'race_title' => $rs->race_title,
-                'choice_id' => (int)$rs->voting_choice_id, 'label' => $rs->label,
-                'vote_count' => (int)$rs->vote_count];
+        foreach ($this->racesWithChoices($event_id) as $race_id => $race) {
+            $ballots = $this->ballotsIn($race_id);
+            if (!$ballots) {
+                continue;
+            }
+            $common = ['race_id' => $race_id, 'race_title' => $race['title'], 'ballots' => $ballots, 'forced' => false];
+            if ($race['ballot_kind'] !== null && $race['ballot_kind'] !== $race['kind']) {
+                $impacts[] = ['kind' => 'race_kind_changed', 'forced' => true, 'text' => $race['kind'] === 'confidence'
+                    ? 'Only one candidate is left, so this is now a Yes or No vote.'
+                    : 'There is now more than one candidate, so this is no longer a Yes or No vote.'] + $common;
+            }
+            foreach ($race['choices'] as $c) {
+                if ($c['withdrawn_at'] !== null && $c['withdrawn_at'] >= $event['reopened_at']) {
+                    $impacts[] = ['kind' => 'choice_withdrawn', 'text' => $c['label'] . ' was withdrawn.'] + $common;
+                } elseif (isset($added[$c['id']]) && $c['withdrawn_at'] === null) {
+                    $impacts[] = ['kind' => 'choice_added', 'text' => $c['label'] . ' was added after those members voted.'] + $common;
+                } elseif (isset($renamed[$c['id']])) {
+                    $impacts[] = ['kind' => 'choice_label_edited', 'text' => '“' . $c['original_label'] . '” was changed to “' . $c['label'] . '”.'] + $common;
+                }
+            }
+            if (isset($reworded[$race_id])) {
+                $impacts[] = ['kind' => 'race_wording_edited', 'text' => 'The wording of the question was changed.'] + $common;
+            }
         }
-
-        $DB->Clear();
-        $rs = $DB->DataSet("SELECT c.voting_choice_id, c.voting_race_id, c.original_label, c.label, r.title AS race_title,
-				COALESCE(vc.vote_count, 0) AS vote_count
-			FROM " . DB_PREFIX . "voting_choice c
-			JOIN " . DB_PREFIX . "voting_race r USING (voting_race_id)
-			LEFT JOIN (SELECT v.voting_choice_id, COUNT(*) AS vote_count
-				 FROM " . DB_PREFIX . "voting_vote v
-				 JOIN " . DB_PREFIX . "voting_ballot b ON b.voting_ballot_id = v.voting_ballot_id
-				 WHERE b.superseded_by_ballot_id IS NULL
-				 GROUP BY v.voting_choice_id) vc ON vc.voting_choice_id = c.voting_choice_id
-			WHERE r.voting_event_id = " . $voting_event_id . "
-			  AND c.original_label IS NOT NULL
-			  AND EXISTS (SELECT 1 FROM " . DB_PREFIX . "voting_audit a
-			  	WHERE a.voting_event_id = " . $voting_event_id . "
-			  	  AND a.action = 'choice_label_edited'
-			  	  AND JSON_EXTRACT(a.detail, '$.choice_id') = c.voting_choice_id
-			  	  AND a.created_at >= '" . date('Y-m-d H:i:s', strtotime($reopened_at)) . "')");
-        while ($rs && $rs->Next()) {
-            $impacts[] = ['kind' => 'choice_label_edited',
-                'race_id' => (int)$rs->voting_race_id, 'race_title' => $rs->race_title,
-                'choice_id' => (int)$rs->voting_choice_id, 'from' => $rs->original_label, 'to' => $rs->label,
-                'vote_count' => (int)$rs->vote_count];
-        }
-
-        $DB->Clear();
-        $rs = $DB->DataSet("SELECT r.voting_race_id, r.title, r.rationale, r.original_title, r.original_rationale
-			FROM " . DB_PREFIX . "voting_race r
-			WHERE r.voting_event_id = " . $voting_event_id . "
-			  AND (r.original_title IS NOT NULL OR r.original_rationale IS NOT NULL)
-			  AND EXISTS (SELECT 1 FROM " . DB_PREFIX . "voting_audit a
-			  	WHERE a.voting_event_id = " . $voting_event_id . "
-			  	  AND a.action = 'race_wording_edited'
-			  	  AND JSON_EXTRACT(a.detail, '$.race_id') = r.voting_race_id
-			  	  AND a.created_at >= '" . date('Y-m-d H:i:s', strtotime($reopened_at)) . "')");
-        while ($rs && $rs->Next()) {
-            $impacts[] = ['kind' => 'race_wording_edited',
-                'race_id' => (int)$rs->voting_race_id, 'race_title' => $rs->title,
-                'original_title' => $rs->original_title, 'current_title' => $rs->title,
-                'original_rationale' => $rs->original_rationale, 'current_rationale' => $rs->rationale];
-        }
-
-        // Choices added during reopen on a race that already has votes from the pre-reopen window.
-        $DB->Clear();
-        $rs = $DB->DataSet("SELECT c.voting_choice_id, c.voting_race_id, c.label, r.title AS race_title
-			FROM " . DB_PREFIX . "voting_choice c
-			JOIN " . DB_PREFIX . "voting_race r USING (voting_race_id)
-			WHERE r.voting_event_id = " . $voting_event_id . "
-			  AND c.withdrawn_at IS NULL
-			  AND c.original_label IS NULL
-			  AND EXISTS (SELECT 1 FROM " . DB_PREFIX . "voting_audit a
-			  	WHERE a.voting_event_id = " . $voting_event_id . "
-			  	  AND a.action IN ('candidate_added','option_added')
-			  	  AND JSON_EXTRACT(a.detail, '$.voting_choice_id') = c.voting_choice_id
-			  	  AND a.created_at >= '" . date('Y-m-d H:i:s', strtotime($reopened_at)) . "')
-			  AND EXISTS (
-			  	SELECT 1 FROM " . DB_PREFIX . "voting_vote v
-				JOIN " . DB_PREFIX . "voting_ballot b ON b.voting_ballot_id = v.voting_ballot_id
-				WHERE v.voting_race_id = c.voting_race_id
-				  AND b.superseded_by_ballot_id IS NULL
-				  AND b.submitted_at < '" . date('Y-m-d H:i:s', strtotime($reopened_at)) . "'
-			  )
-			  AND NOT EXISTS (
-			  	SELECT 1 FROM " . DB_PREFIX . "voting_vote v2
-				WHERE v2.voting_choice_id = c.voting_choice_id
-			  )");
-        while ($rs && $rs->Next()) {
-            $impacts[] = ['kind' => 'choice_added',
-                'race_id' => (int)$rs->voting_race_id, 'race_title' => $rs->race_title,
-                'choice_id' => (int)$rs->voting_choice_id, 'label' => $rs->label];
-        }
-
-        return ['impacts' => $impacts, 'requires_decision' => !empty($impacts)];
+        $forced = array_values(array_unique(array_column(array_filter($impacts, static fn ($i) => $i['forced']), 'race_id')));
+        $choice = array_values(array_diff(array_unique(array_column($impacts, 'race_id')), $forced));
+        return ['impacts' => $impacts, 'requires_decision' => (bool) $choice, 'forced_races' => $forced, 'choice_races' => $choice];
     }
 
     public function ResumeEvent($request)
     {
-        $mundane_id = Ork3::$Lib->authorization->IsAuthorized($request['Token']);
-        if (!valid_id($mundane_id)) {
-            return NoAuthorization();
+        $event_id = (int) ($request['VotingEventId'] ?? 0);
+        [$actor, $event, $refusal] = $this->draftFor($request, $event_id);
+        if ($refusal) {
+            return $refusal;
         }
-        $voting_event_id = (int)($request['VotingEventId'] ?? 0);
+        if ($event['reopened_at'] === null) {
+            return $this->fault('Voting is not paused.');
+        }
+        if ($refusal = $this->openRefusal($event)) {
+            return $refusal;
+        }
+        $preview  = $this->PreviewResume($event_id);
         $decision = $request['Decision'] ?? '';
-        if (!$voting_event_id) {
-            return InvalidParameter();
+        if ($preview['requires_decision'] && !in_array($decision, ['keep', 'discard'], true)) {
+            return $this->fault('Choose whether to keep or clear the votes in the races that changed.', 'decision_required', ['Decision' => 'Choose one.']);
         }
-        if (!$this->user_is_runner_of_event($mundane_id, $voting_event_id)) {
-            return NoAuthorization();
+        if (!$preview['requires_decision'] && $preview['forced_races'] && empty($request['Confirm'])) {
+            return $this->fault('Some votes have to be cleared. Check the list and confirm.', 'confirm_required');
         }
+        $clear = array_merge($preview['forced_races'], $decision === 'discard' ? $preview['choice_races'] : []);
 
-        $this->Event->clear();
-        $this->Event->voting_event_id = $voting_event_id;
-        if (!$this->Event->find()) {
-            return InvalidParameter();
-        }
-        if ($this->Event->status !== 'draft' || !$this->Event->reopened_at) {
-            return ProcessingError('', 'Event is not in a reopened state.');
-        }
-        global $DB;
-        $DB->Clear();
-        $rs = $DB->DataSet("SELECT (end_date < NOW()) AS expired FROM " . DB_PREFIX . "voting_event WHERE voting_event_id = " . $voting_event_id);
-        if ($rs && $rs->Next() && (int)$rs->expired === 1) {
-            return ProcessingError('', 'Voting end date is in the past — update End Date before resuming.');
-        }
-
-        $preview = $this->PreviewResume($voting_event_id);
-        $requires = !empty($preview['requires_decision']);
-
-        if ($requires && !in_array($decision, ['keep', 'discard'], true)) {
-            return ProcessingError('decision_required', 'Choose Keep or Discard.');
-        }
-
-        if ($requires && $decision === 'discard') {
-            // Scope the destructive cleanup to the CURRENT reopen window only —
-            // PreviewResume already surfaces only current-window impacts, but the
-            // withdrawn-choice hard-DELETE below must not remove a choice that was
-            // withdrawn-and-kept in a PRIOR reopen window in an impacted race.
-            $resume_reopened_at = date('Y-m-d H:i:s', strtotime($this->Event->reopened_at));
-            $impacted_race_ids = [];
-            foreach ($preview['impacts'] as $imp) {
-                $impacted_race_ids[(int)$imp['race_id']] = true;
+        $this->transaction(function () use ($event_id, $clear, $preview, $actor) {
+            if ($clear) {
+                $in  = self::ids($clear);
+                $now = VotingClock::now();
+                // Remember exactly whose vote in which race was cleared, then clear it.
+                $this->write('INSERT IGNORE INTO ' . DB_PREFIX . 'voting_revote (voting_event_id, voter_mundane_id, voting_race_id, created_at)
+                    SELECT DISTINCT ab.voting_event_id, ab.voter_mundane_id, v.voting_race_id, :now
+                    FROM ' . DB_PREFIX . 'voting_active_ballot ab JOIN ' . DB_PREFIX . "voting_vote v ON v.voting_ballot_id = ab.voting_ballot_id
+                    WHERE ab.voting_event_id = $event_id AND v.voting_race_id IN ($in)", [':now' => $now]);
+                $this->write('DELETE v FROM ' . DB_PREFIX . 'voting_vote v JOIN ' . DB_PREFIX . "voting_active_ballot ab ON ab.voting_ballot_id = v.voting_ballot_id
+                    WHERE ab.voting_event_id = $event_id AND v.voting_race_id IN ($in)");
+                $this->write('UPDATE ' . DB_PREFIX . "voting_race SET original_title = NULL, original_rationale = NULL WHERE voting_race_id IN ($in)");
+                $this->write('UPDATE ' . DB_PREFIX . "voting_choice SET original_label = NULL WHERE voting_race_id IN ($in)");
             }
-            $ids = array_keys($impacted_race_ids);
+            $this->update('voting_event', 'voting_event_id', $event_id, ['status' => 'open', 'reopened_at' => null, 'reopened_by_mundane_id' => null]);
+            $this->rememberKinds($event_id);
+            $this->audit($event_id, $clear ? 'event_resumed_discard' : 'event_resumed_keep', ['impact_count' => count($preview['impacts']), 'impacted_races' => array_values($clear)], $actor);
+        });
+        return Success($event_id);
+    }
+
+    public function CloseEvent($request)
+    {
+        $event_id = (int) ($request['VotingEventId'] ?? 0);
+        $actor = $this->actor($request);
+        $event = $this->eventRow($event_id);
+        if (!$event || !$this->user_is_runner_of_event($actor, $event_id, $event)) {
+            return $this->denied();
+        }
+        if ($event['status'] !== 'open') {
+            return $this->fault('Voting is not open.');
+        }
+        if ($this->user_is_candidate_in_event($actor, $event_id)) {
+            return $this->fault(self::NOT_A_CANDIDATE . ' Voting still closes by itself at the closing time.', 'candidate');
+        }
+        $this->closeRow($event_id, min(VotingClock::now(), $event['end_date']), $actor);
+        return Success($event_id);
+    }
+
+    /** Close, then settle who was eligible. A ballot being saved at that moment finishes first. */
+    private function closeRow(int $event_id, string $closed_at, ?int $actor): void
+    {
+        $this->transaction(function () use ($event_id, $closed_at, $actor) {
+            $live = $this->row('SELECT status FROM ' . DB_PREFIX . "voting_event WHERE voting_event_id = $event_id FOR UPDATE");
+            if ($live && $live['status'] === 'open') {
+                $this->update('voting_event', 'voting_event_id', $event_id, ['status' => 'closed', 'closed_at' => $closed_at]);
+                $this->audit($event_id, 'event_updated', ['status' => 'closed'] + ($actor === null ? ['auto' => true] : ['manual' => true]), $actor);
+            }
+        });
+        $this->freezeElectorate($event_id);
+    }
+
+    /**
+     * At close: count the held ballots whose voters qualify as of the closing
+     * date, then fix the list of eligible voters. Safe to run again; if it is
+     * interrupted the next visit or scheduled run finishes it.
+     */
+    private function freezeElectorate(int $event_id): void
+    {
+        $event = $this->eventRow($event_id);
+        if (!$event || $event['status'] !== 'closed' || $event['electorate_frozen_at'] !== null) {
+            return;
+        }
+        $as_of = VotingClock::dateOf($event['closed_at'] ?? $event['end_date']);
+        $roll  = $this->compute_eligible_roll($event['scope_type'], $event['scope_id'], $as_of);
+        $this->transaction(function () use ($event_id, $roll) {
+            $live = $this->row('SELECT electorate_frozen_at FROM ' . DB_PREFIX . "voting_event WHERE voting_event_id = $event_id FOR UPDATE");
+            if ($live['electorate_frozen_at'] !== null) {
+                return;
+            }
+            $this->releaseEligible($event_id, $roll['ids']);
+            $now = VotingClock::now();
+            foreach (array_chunk($roll['ids'], 500) as $chunk) {
+                $tuples = array_map(static fn ($id) => "($event_id, " . (int) $id . ', 1, 0, :rules, :now)', $chunk);
+                $this->write(
+                    'INSERT INTO ' . DB_PREFIX . 'voting_eligibility_snapshot (voting_event_id, mundane_id, eligible, was_provisional, source_rules, evaluated_at)
+                     VALUES ' . implode(', ', $tuples) . '
+                     ON DUPLICATE KEY UPDATE eligible = 1, source_rules = VALUES(source_rules), evaluated_at = VALUES(evaluated_at)',
+                    [':rules' => json_encode($roll['rules']), ':now' => $now]
+                );
+            }
+            $this->update('voting_event', 'voting_event_id', $event_id, ['electorate_frozen_at' => $now]);
+            $this->refreshTurnout($event_id);
+        });
+    }
+
+    /** Store the turnout figures, and open the results once no held ballot is undecided. */
+    private function refreshTurnout(int $event_id): void
+    {
+        $counts   = $this->ballot_counts($event_id);
+        $eligible = (int) $this->row('SELECT COUNT(*) AS n FROM (
+                SELECT mundane_id FROM ' . DB_PREFIX . "voting_eligibility_snapshot WHERE voting_event_id = $event_id AND eligible = 1
+                UNION
+                SELECT ab.voter_mundane_id FROM " . DB_PREFIX . 'voting_active_ballot ab JOIN ' . DB_PREFIX . "voting_ballot b ON b.voting_ballot_id = ab.voting_ballot_id
+                WHERE ab.voting_event_id = $event_id AND b.is_provisional = 0
+            ) voters")['n'];
+        $values = ['eligible_count' => $eligible, 'ballots_cast' => $counts['counted'], 'paper_ballots' => $counts['paper']];
+        if ($counts['provisional'] === 0) {
+            $row = $this->row('SELECT provisional_reviewed_at FROM ' . DB_PREFIX . "voting_event WHERE voting_event_id = $event_id");
+            if ($row['provisional_reviewed_at'] === null) {
+                $values['provisional_reviewed_at'] = VotingClock::now();
+            }
+        }
+        $this->update('voting_event', 'voting_event_id', $event_id, $values);
+    }
+
+    /**
+     * Bring every event up to date with the clock: open the ready drafts whose
+     * time has come and close the open events whose time is up. Called by
+     * bin/voting-sweep.php on a schedule and by every voting page, so a page is
+     * right even where no schedule is set up. One indexed read when nothing is due.
+     */
+    public function cycle_event_status()
+    {
+        $now = VotingClock::now();
+        $due = $this->rows('SELECT ' . self::EVENT_COLUMNS . ' FROM ' . DB_PREFIX . "voting_event
+            WHERE (status = 'draft' AND ready_at IS NOT NULL AND reopened_at IS NULL AND start_date <= :a AND end_date > :b)
+               OR (status = 'open' AND end_date <= :c)
+               OR (status = 'closed' AND electorate_frozen_at IS NULL)", [':a' => $now, ':b' => $now, ':c' => $now]);
+        $done = ['opened' => 0, 'closed' => 0];
+        foreach ($due as $event) {
+            $id = (int) $event['voting_event_id'];
             try {
-                $DB->Clear();
-                if ($DB->Execute("START TRANSACTION") === false) {
-                    throw new Exception('begin');
-                }
-                if (!empty($ids)) {
-                    $in = implode(',', array_map('intval', $ids));
-                    // Scope the vote delete to the event's CURRENT (non-superseded) ballots only —
-                    // voting_active_ballot is keyed per voter and points only at the active ballot,
-                    // so superseded/historical ballots' votes (carry-forward + audit) are left intact.
-                    $DB->Clear();
-                    if ($DB->Execute("DELETE FROM " . DB_PREFIX . "voting_vote WHERE voting_race_id IN ({$in}) AND voting_ballot_id IN (SELECT voting_ballot_id FROM " . DB_PREFIX . "voting_active_ballot WHERE voting_event_id = " . $voting_event_id . ")") === false) {
-                        throw new Exception('delete_vote');
+                if ($event['status'] === 'draft') {
+                    if ($this->openRefusal($event) === null) {
+                        $this->openRow($event, null);
+                        $done['opened']++;
                     }
-                    $DB->Clear();
-                    if ($DB->Execute("DELETE FROM " . DB_PREFIX . "voting_choice WHERE voting_race_id IN ({$in}) AND withdrawn_at IS NOT NULL AND withdrawn_at >= '" . $resume_reopened_at . "'") === false) {
-                        throw new Exception('delete_choice');
-                    }
-                    $DB->Clear();
-                    if ($DB->Execute("UPDATE " . DB_PREFIX . "voting_race SET original_title = NULL, original_rationale = NULL WHERE voting_race_id IN ({$in})") === false) {
-                        throw new Exception('update_race');
-                    }
-                    $DB->Clear();
-                    if ($DB->Execute("UPDATE " . DB_PREFIX . "voting_choice SET original_label = NULL WHERE voting_race_id IN ({$in})") === false) {
-                        throw new Exception('update_choice');
-                    }
-                    $DB->Clear();
+                } elseif ($event['status'] === 'open') {
+                    $this->closeRow($id, $event['end_date'], null);
+                    $done['closed']++;
+                } else {
+                    $this->freezeElectorate($id);
                 }
-                if ($DB->Execute("UPDATE " . DB_PREFIX . "voting_event SET status = 'open', reopened_at = NULL, reopened_by_mundane_id = NULL WHERE voting_event_id = " . $voting_event_id) === false) {
-                    throw new Exception('update_event');
-                }
-                $DB->Clear();
-                if ($DB->Execute("COMMIT") === false) {
-                    throw new Exception('commit');
-                }
-                $DB->Clear();
-            } catch (Exception $e) {
-                $DB->Clear();
-                $DB->Execute("ROLLBACK");
-                $DB->Clear();
-                return ProcessingError('', 'Could not resume the voting event. Please try again.');
+            } catch (Throwable $e) {
+                error_log('Voting: event ' . $id . ' could not be brought up to date: ' . $e->getMessage());
             }
-            $this->audit(
-                $voting_event_id,
-                'event_resumed_discard',
-                ['impact_count' => count($preview['impacts']), 'impacted_races' => $ids],
-                $mundane_id
-            );
-        } else {
-            $DB->Clear();
-            $DB->Execute("UPDATE " . DB_PREFIX . "voting_event SET status = 'open', reopened_at = NULL, reopened_by_mundane_id = NULL WHERE voting_event_id = " . $voting_event_id);
-            $DB->Clear();
-            $this->audit(
-                $voting_event_id,
-                'event_resumed_keep',
-                ['impact_count' => count($preview['impacts'])],
-                $mundane_id
-            );
         }
-        return Success($voting_event_id);
+        return $done;
+    }
+
+    public function DeleteEvent($request)
+    {
+        $event_id = (int) ($request['VotingEventId'] ?? 0);
+        [$actor, $event, $refusal] = $this->draftFor($request, $event_id);
+        if ($refusal) {
+            return $refusal;
+        }
+        if ($event['first_opened_at'] !== null) {
+            return $this->fault('Voting has opened before, so this cannot be deleted. Cancel it instead; its record is kept.', 'opened');
+        }
+        $this->transaction(fn () => $this->deleteDraft($event_id));
+        Ork3::$Lib->dangeraudit->audit(__CLASS__ . '::' . __FUNCTION__, ['VotingEventId' => $event_id], ucfirst($event['scope_type']), (int) $event['scope_id'], ['title' => $event['title']], null);
+        return Success(['scope_type' => $event['scope_type'], 'scope_id' => (int) $event['scope_id']]);
+    }
+
+    private function deleteDraft(int $event_id): void
+    {
+        $this->write('DELETE FROM ' . DB_PREFIX . "voting_event WHERE voting_event_id = $event_id AND status = 'draft' AND first_opened_at IS NULL");
+        // If it was a runoff, the race that called it needs a decision again.
+        $this->write('UPDATE ' . DB_PREFIX . "voting_race SET no_majority_resolution = NULL, no_majority_note = NULL, no_majority_resolved_at = NULL,
+            no_majority_resolved_by_mundane_id = NULL, runoff_event_id = NULL WHERE runoff_event_id = $event_id");
+    }
+
+    public function CancelEvent($request)
+    {
+        $event_id = (int) ($request['VotingEventId'] ?? 0);
+        $actor  = $this->actor($request);
+        $event  = $this->eventRow($event_id);
+        $reason = self::text($request['Reason'] ?? '', 2000);
+        if (!$event || !$this->user_is_runner_of_event($actor, $event_id, $event)) {
+            return $this->denied();
+        }
+        if (in_array($event['status'], ['published', 'cancelled'], true)) {
+            return $this->fault($event['status'] === 'published' ? 'Take the published results down before cancelling.' : 'This is already cancelled.');
+        }
+        if ($this->user_is_candidate_in_event($actor, $event_id)) {
+            return $this->fault(self::NOT_A_CANDIDATE, 'candidate');
+        }
+        if ($reason === '') {
+            return $this->fault('Say why it is being cancelled. Members will see this.', 'invalid', ['Reason' => 'Say why it is being cancelled.']);
+        }
+        $this->transaction(function () use ($event_id, $reason, $actor) {
+            $this->update('voting_event', 'voting_event_id', $event_id, ['status' => 'cancelled', 'cancelled_at' => VotingClock::now(), 'cancelled_by_mundane_id' => $actor, 'cancel_reason' => $reason, 'ready_at' => null]);
+            $this->audit($event_id, 'event_cancelled', ['reason' => $reason], $actor);
+        });
+        return Success($event_id);
     }
 
     // ════════════════════════════════════════════════════════════════════
-    //                        BALLOT CASTING
+    //                        VOTING
     // ════════════════════════════════════════════════════════════════════
 
+    /** Changes whenever the ballot does, so a page left open across an edit cannot submit. */
+    public static function ballotVersion(array $races): string
+    {
+        $parts = [];
+        foreach ($races as $race) {
+            $parts[] = [(int) $race['voting_race_id'], (string) $race['title'], (string) $race['rationale'], $race['kind'] ?? VotingTally::ballotKind($race),
+                array_map(static fn ($c) => [(int) $c['voting_choice_id'], (string) $c['label']], VotingTally::running($race['choices']))];
+        }
+        return md5((string) json_encode($parts));
+    }
+
     /**
-     * CastBallot. Required: Token, VotingEventId, Votes (array of per-race vote arrays).
-     * Optional: VoterMundaneId (for runner-entered external ballots), EnteredByRunnerId.
+     * Turn a submitted ballot into vote rows. Each entry:
+     *   VotingRaceId, ChoiceIds (in order, for a ranked race), IsAbstain, IsNoneOfAbove.
+     * An entry with nothing chosen is a race deliberately left blank.
      *
-     * Vote item shape (one entry per race the voter is voting in):
-     *   ['VotingRaceId' => N, 'ChoiceIds' => [N|null, ...], 'IsAbstain' => 0|1, 'IsNoneOfAbove' => 0|1]
-     *   - IRV: ChoiceIds is an ordered array ([first_pref_id, second_pref_id, ...]).
-     *   - Single-select: ChoiceIds is an array with exactly one element (or empty for abstain/NOTA).
+     * @return array{0: ?array, 1: array<int, true>, 2: list<array>} refusal, races covered, rows
+     */
+    private function readVotes($votes, array $races): array
+    {
+        if (!is_array($votes)) {
+            return [$this->fault('Your choices could not be read. Reload the page and try again.', 'invalid'), [], []];
+        }
+        $covered = [];
+        $rows    = [];
+        foreach ($votes as $v) {
+            $race_id = is_array($v) ? (int) ($v['VotingRaceId'] ?? 0) : 0;
+            $race    = $races[$race_id] ?? null;
+            if (!$race || isset($covered[$race_id])) {
+                return [$this->fault('This ballot has changed since you opened it. Reload the page and try again.', 'ballot_changed'), [], []];
+            }
+            $covered[$race_id] = true;
+            $ids     = array_values(array_filter(array_map('intval', (array) ($v['ChoiceIds'] ?? []))));
+            $abstain = !empty($v['IsAbstain']);
+            $nota    = !empty($v['IsNoneOfAbove']);
+            $where   = ' in “' . $race['title'] . '”';
+            if ((int) $abstain + (int) $nota + (int) (bool) $ids > 1 || count(array_unique($ids)) !== count($ids) || (count($ids) > 1 && $race['kind'] !== 'ranked')) {
+                return [$this->fault('Pick just one answer' . $where . '.', 'invalid', ['race_' . $race_id => 'Pick just one answer.']), [], []];
+            }
+            if ($abstain && !(int) $race['allow_abstain']) {
+                return [$this->fault('Abstaining is not an option' . $where . '.', 'invalid'), [], []];
+            }
+            // In a one-candidate race "No" is stored as none-of-the-above, whatever the setting.
+            $is_no_vote = $race['kind'] === 'confidence' && $race['race_type'] === 'position';
+            if ($nota && !(int) $race['allow_none_of_above'] && !$is_no_vote) {
+                return [$this->fault('None of the above is not an option' . $where . '.', 'invalid'), [], []];
+            }
+            $choices = array_column($race['choices'], null, 'id');
+            foreach ($ids as $i => $id) {
+                if (!isset($choices[$id])) {
+                    return [$this->fault('This ballot has changed since you opened it. Reload the page and try again.', 'ballot_changed'), [], []];
+                }
+                if ($choices[$id]['withdrawn_at'] !== null) {
+                    return [$this->fault($choices[$id]['label'] . ' has withdrawn from “' . $race['title'] . '”. Reload the page and choose again.', 'withdrawn'), [], []];
+                }
+                $rows[] = ['voting_race_id' => $race_id, 'voting_choice_id' => $id, 'rank' => $race['kind'] === 'ranked' ? $i + 1 : null, 'is_abstain' => 0, 'is_none_of_above' => 0];
+            }
+            if ($abstain || $nota) {
+                $rows[] = ['voting_race_id' => $race_id, 'voting_choice_id' => null, 'rank' => null, 'is_abstain' => $abstain ? 1 : 0, 'is_none_of_above' => $nota ? 1 : 0];
+            }
+        }
+        return [null, $covered, $rows];
+    }
+
+    /** Why a manager may not enter a paper ballot for this player, or ''. */
+    private function paperVoterProblem(array $event, int $voter_id): string
+    {
+        $p = $this->row('SELECT persona, username, kingdom_id, park_id, active, suspended FROM ' . DB_PREFIX . "mundane WHERE mundane_id = $voter_id");
+        if (!$p) {
+            return 'Choose a voter from the list.';
+        }
+        $name = $p['persona'] ?: $p['username'];
+        if ((int) $p['suspended'] === 1) {
+            return $name . ' is suspended and cannot vote.';
+        }
+        if ((int) $p['active'] !== 1) {
+            return $name . '\'s account is not active.';
+        }
+        $here = $event['scope_type'] === 'park'
+            ? (int) $p['park_id'] === (int) $event['scope_id']
+            : (int) $p['kingdom_id'] === (int) $event['scope_id'];
+        return $here ? '' : $name . ' is not a member of this ' . $event['scope_type'] . '.';
+    }
+
+    /**
+     * Record a ballot: a member's own, or (VoterMundaneId given and someone
+     * else) a paper ballot typed in by an election manager.
+     *
+     * The new ballot replaces the voter's earlier one. A race missing from the
+     * submission keeps its earlier vote; a race sent with nothing chosen is blank.
      */
     public function CastBallot($request)
     {
-        $actor_mundane_id = Ork3::$Lib->authorization->IsAuthorized($request['Token']);
-        if (!valid_id($actor_mundane_id)) {
-            return NoAuthorization();
+        $actor    = $this->actor($request);
+        $event_id = (int) ($request['VotingEventId'] ?? 0);
+        $event    = $actor ? $this->eventRow($event_id) : null;
+        if (!$event) {
+            return $this->denied('Please log in and try again.');
         }
+        $voter    = (int) ($request['VoterMundaneId'] ?? $actor);
+        $is_paper = !empty($request['IsPaper']) || $voter !== $actor;
+        $reason   = self::text($request['Reason'] ?? '', 255);
+        $attested = false;
 
-        $voting_event_id = (int)($request['VotingEventId'] ?? 0);
-        if (!$voting_event_id) {
-            return InvalidParameter();
-        }
-
-        $voter_mundane_id = (int)($request['VoterMundaneId'] ?? $actor_mundane_id);
-        $entered_by_runner_id = isset($request['EnteredByRunnerId']) ? (int)$request['EnteredByRunnerId'] : null;
-        $is_runner_entry = $voter_mundane_id !== $actor_mundane_id;
-
-        if ($is_runner_entry) {
-            if (!$this->user_is_runner_of_event($actor_mundane_id, $voting_event_id)) {
-                return NoAuthorization();
+        if ($is_paper) {
+            if (!$this->user_is_runner_of_event($actor, $event_id, $event)) {
+                return $this->denied();
             }
-            $entered_by_runner_id = $actor_mundane_id;
-        } else {
-            // Self-cast: entered_by_runner_id must never be client-controlled — a member casting
-            // their own ballot is always an electronic (non-runner) ballot. Force null.
-            $entered_by_runner_id = null;
+            if ($this->user_is_candidate_in_event($actor, $event_id)) {
+                return $this->fault(self::NOT_A_CANDIDATE, 'candidate');
+            }
+            if ($problem = $this->paperVoterProblem($event, $voter)) {
+                return $this->fault($problem, 'invalid', ['Voter' => $problem]);
+            }
+            if ($reason === '') {
+                return $this->fault('Say why you are entering this ballot.', 'invalid', ['Reason' => 'Say why you are entering this ballot, such as “handed in at the park”.']);
+            }
+        }
+        if ($event['status'] !== 'open' || $event['end_date'] <= VotingClock::now()) {
+            return $this->fault($event['reopened_at'] !== null
+                ? 'Voting is paused while the ballot is corrected. Your ballot was not sent. Please come back shortly.'
+                : 'Voting is closed. Your ballot was not sent.', 'closed');
         }
 
-        $this->Event->clear();
-        $this->Event->voting_event_id = $voting_event_id;
-        if (!$this->Event->find()) {
-            return InvalidParameter();
-        }
-        if ($this->Event->status !== 'open') {
-            return ProcessingError('', 'Voting is not open.');
-        }
-        global $DB;
-        $DB->Clear();
-        $expired_rs = $DB->DataSet("SELECT (end_date < NOW()) AS expired FROM " . DB_PREFIX . "voting_event WHERE voting_event_id = " . $voting_event_id);
-        if ($expired_rs && $expired_rs->Next() && (int)$expired_rs->expired === 1) {
-            return ProcessingError('', 'Voting has closed.');
-        }
-
-        // Eligibility check. (Read-only — the Eligibility domain owns the rules map.)
-        $elig = $this->check_eligibility_live($voter_mundane_id, $this->Event->scope_type, $this->Event->scope_id);
-        $is_provisional = 0;
-        // Runner attestation: a runner keying a door-verified paper ballot may attest eligibility the
-        // live check can't confirm (lapsed dues not yet recorded, unlogged attendance, etc.). Honored
-        // only on runner entry; recorded with a reason in the audit trail.
-        $attested_eligibility = $is_runner_entry && !empty($request['AttestEligibility']);
-        $attest_reason = $attested_eligibility ? trim((string)($request['AttestReason'] ?? '')) : '';
+        // Worked out before the transaction: it is the slow part.
+        $prior = $this->active_ballot_for_voter($event_id, $voter);
+        $elig  = $this->check_eligibility_live($voter, $event['scope_type'], $event['scope_id']);
+        $provisional = 0;
         if (!$elig['eligible']) {
-            if ($attested_eligibility) {
-                // Runner attests: count as eligible, non-provisional.
-                $is_provisional = 0;
-            } elseif (!empty($this->Event->allow_provisional) && $elig['provisional_possible']) {
-                $is_provisional = 1;
+            $was_counted = $prior && (int) $prior['is_provisional'] === 0 && $elig['reason']['code'] !== 'suspended';
+            if ($was_counted) {
+                $provisional = 0; // already accepted once; changing a vote never costs it
+            } elseif ($is_paper && !empty($request['AttestEligibility'])) {
+                $attested = true;
+            } elseif ((int) $event['allow_provisional'] && $elig['provisional_possible']) {
+                $provisional = 1;
             } else {
-                return ProcessingError('', 'Not eligible to vote in this event.');
+                return $this->fault(($is_paper ? 'The ORK shows this member cannot vote: ' : '') . $elig['reason']['text'], $is_paper ? 'not_eligible_paper' : 'not_eligible');
             }
         }
 
-        // Load races + choices for validation.
-        $DB->Clear();
-        $rs = $DB->DataSet("SELECT r.voting_race_id, r.race_type, r.voting_mode, r.allow_abstain, r.allow_none_of_above,
-			COALESCE(cc.choice_count, 0) AS choice_count
-			FROM " . DB_PREFIX . "voting_race r
-			LEFT JOIN (SELECT voting_race_id, COUNT(*) AS choice_count FROM " . DB_PREFIX . "voting_choice GROUP BY voting_race_id) cc ON cc.voting_race_id = r.voting_race_id
-			WHERE r.voting_event_id = " . $voting_event_id);
-        $races_by_id = [];
-        while ($rs && $rs->Next()) {
-            $races_by_id[(int)$rs->voting_race_id] = [
-                'race_type' => $rs->race_type, 'voting_mode' => $rs->voting_mode,
-                'allow_abstain' => (int)$rs->allow_abstain, 'allow_none_of_above' => (int)$rs->allow_none_of_above,
-                'choice_count' => (int)$rs->choice_count,
-            ];
-        }
-
-        // Valid choice-id set per race — every submitted ChoiceId MUST belong to the race it is
-        // cast in. Guards against a client forging a cross-race or dangling choice id.
-        $DB->Clear();
-        $cids_rs = $DB->DataSet("SELECT c.voting_race_id, c.voting_choice_id
-				FROM " . DB_PREFIX . "voting_choice c
-				JOIN " . DB_PREFIX . "voting_race r USING (voting_race_id)
-				WHERE r.voting_event_id = " . $voting_event_id);
-        $valid_choice_ids = [];
-        while ($cids_rs && $cids_rs->Next()) {
-            $valid_choice_ids[(int)$cids_rs->voting_race_id][(int)$cids_rs->voting_choice_id] = true;
-        }
-
-        // Validate every vote item.
-        $votes_in = $request['Votes'] ?? [];
-        if (!is_array($votes_in) || empty($votes_in)) {
-            return ProcessingError('', 'No votes submitted.');
-        }
-        foreach ($votes_in as $vi) {
-            $rid = (int)($vi['VotingRaceId'] ?? 0);
-            if (!isset($races_by_id[$rid])) {
-                return ProcessingError('', 'Invalid race in submission.');
-            }
-            $cfg = $races_by_id[$rid];
-            $abst = !empty($vi['IsAbstain']);
-            $nota = !empty($vi['IsNoneOfAbove']);
-            if ($abst && empty($cfg['allow_abstain'])) {
-                return ProcessingError('', 'Abstain not allowed for race.');
-            }
-            // Single-candidate position races render as confidence votes; the voter UI sends 'No' as IsNoneOfAbove,
-            // and the tally treats NOTA→No when no explicit 'No' choice exists. Bypass the allow_none_of_above
-            // check for that runtime-converted case.
-            $is_single_cand_position = ($cfg['race_type'] === 'position' && $cfg['choice_count'] === 1);
-            if ($nota && empty($cfg['allow_none_of_above']) && !$is_single_cand_position) {
-                return ProcessingError('', 'None-of-the-above not allowed for race.');
-            }
-            // Every submitted ChoiceId must be a member of THIS race's choices. Reject the whole
-            // submission on any stray id rather than silently dropping it (prevents phantom votes).
-            if (!$abst && !$nota) {
-                $cids_in = $vi['ChoiceIds'] ?? [];
-                if (!is_array($cids_in)) {
-                    $cids_in = [];
+        try {
+            return $this->transaction(function () use ($request, $event_id, $event, $voter, $actor, $is_paper, $reason, $attested, $provisional, $elig) {
+                // The event row is shared with other voters but not with a close or a
+                // pause, so nothing is accepted after voting ends. The voter's own row
+                // makes a double tap wait its turn.
+                $live = $this->row('SELECT status, end_date FROM ' . DB_PREFIX . "voting_event WHERE voting_event_id = $event_id LOCK IN SHARE MODE");
+                $this->row('SELECT mundane_id FROM ' . DB_PREFIX . "mundane WHERE mundane_id = $voter FOR UPDATE");
+                if ($live['status'] !== 'open' || $live['end_date'] <= VotingClock::now()) {
+                    return $this->fault('Voting has just closed. Your ballot was not sent.', 'closed');
                 }
-                foreach ($cids_in as $cid) {
-                    if ($cid === null || $cid === '') {
-                        continue;
-                    }
-                    if (empty($valid_choice_ids[$rid][(int)$cid])) {
-                        return ProcessingError('', 'Invalid choice in submission.');
+                $races = $this->racesWithChoices($event_id);
+                if (!empty($request['BallotVersion']) && $request['BallotVersion'] !== self::ballotVersion($races)) {
+                    return $this->fault('The ballot was corrected after you opened this page. Reload it, check your choices, and submit again.', 'ballot_changed');
+                }
+                [$refusal, $covered, $rows] = $this->readVotes($request['Votes'] ?? null, $races);
+                if ($refusal) {
+                    return $refusal;
+                }
+                $prior = $this->row('SELECT b.voting_ballot_id, b.entered_by_runner_id FROM ' . DB_PREFIX . 'voting_active_ballot ab
+                    JOIN ' . DB_PREFIX . "voting_ballot b ON b.voting_ballot_id = ab.voting_ballot_id
+                    WHERE ab.voting_event_id = $event_id AND ab.voter_mundane_id = $voter FOR UPDATE");
+                $prior_id     = $prior ? (int) $prior['voting_ballot_id'] : 0;
+                $prior_online = $prior && $prior['entered_by_runner_id'] === null;
+                if ($is_paper && $prior_online && empty($request['OverwriteConfirm'])) {
+                    return $this->fault('This member already voted online. Entering this paper ballot replaces that vote, and they will be told.', 'confirm_required');
+                }
+
+                // A race that was not sent keeps its earlier vote, unless that vote can no longer count.
+                if ($prior_id) {
+                    foreach ($this->rows('SELECT v.voting_race_id, v.voting_choice_id, v.`rank`, v.is_abstain, v.is_none_of_above FROM ' . DB_PREFIX . 'voting_vote v
+                        LEFT JOIN ' . DB_PREFIX . "voting_choice c ON c.voting_choice_id = v.voting_choice_id
+                        WHERE v.voting_ballot_id = $prior_id AND (v.voting_choice_id IS NULL OR (c.voting_choice_id IS NOT NULL AND c.withdrawn_at IS NULL))
+                        ORDER BY v.voting_race_id, v.`rank`") as $v) {
+                        if (!isset($covered[(int) $v['voting_race_id']]) && isset($races[(int) $v['voting_race_id']])) {
+                            $rows[] = $v;
+                        }
                     }
                 }
-            }
-        }
-
-        // Serialize concurrent casts per (event, voter) so a double-tapped FIRST vote
-        // cannot insert two un-superseded ballots before the active-ballot pointer exists.
-        // Ids are (int)-cast above, so the lock name is injection-safe.
-        $cast_lock = 'vt_cast_' . $voting_event_id . '_' . $voter_mundane_id;
-        $DB->Clear();
-        $lock_rs = $DB->DataSet("SELECT GET_LOCK('" . $cast_lock . "', 10) AS got");
-        // GET_LOCK returns 1 on success, 0 on timeout, NULL on error. Only proceed if we hold it —
-        // otherwise a concurrent cast is mid-flight; ask the voter to retry. No transaction is open
-        // and the lock is not held here, so there is nothing to roll back or release.
-        if (!$lock_rs || !$lock_rs->Next() || (int)$lock_rs->got !== 1) {
-            $DB->Clear();
-            return ProcessingError('lock_timeout', 'Please try again.');
-        }
-
-        // Any write failure once the transaction is open must abort the whole ballot — a mid-loop
-        // failure that still COMMITted would leave a partially-persisted ballot yet report Success.
-        $abort_cast = function ($msg) use ($DB, $cast_lock) {
-            $DB->Clear();
-            $DB->Execute("ROLLBACK");
-            $DB->Clear();
-            $DB->Execute("SELECT RELEASE_LOCK('" . $cast_lock . "')");
-            $DB->Clear();
-            return ProcessingError('', $msg);
-        };
-
-        // ── Open transaction with FOR UPDATE on the active_ballot pointer (deadlock-safe).
-        $DB->Clear();
-        $DB->Execute("START TRANSACTION");
-        $DB->Clear();
-        $rs = $DB->DataSet("SELECT voting_ballot_id FROM " . DB_PREFIX . "voting_active_ballot
-			WHERE voting_event_id = " . $voting_event_id . " AND voter_mundane_id = " . $voter_mundane_id . " FOR UPDATE");
-        $prior_ballot_id = ($rs && $rs->Next()) ? (int)$rs->voting_ballot_id : null;
-
-        // Overwrite-confirm gate: a runner-entered paper ballot may NOT silently supersede a voter's
-        // own electronic ballot. Require an explicit OverwriteConfirm; otherwise roll back and signal
-        // the UI to show the "Replace with paper?" confirmation. (Replacing a prior *paper* ballot —
-        // entered_by_runner_id NOT NULL — is a routine correction and does not require this gate.)
-        $prior_is_electronic = false;
-        if ($is_runner_entry && $prior_ballot_id) {
-            $DB->Clear();
-            $prs = $DB->DataSet("SELECT entered_by_runner_id FROM " . DB_PREFIX . "voting_ballot WHERE voting_ballot_id = " . (int)$prior_ballot_id);
-            $prior_is_electronic = ($prs && $prs->Next() && $prs->entered_by_runner_id === null);
-            if ($prior_is_electronic && empty($request['OverwriteConfirm'])) {
-                $DB->Clear();
-                $DB->Execute("ROLLBACK");
-                $DB->Clear();
-                $DB->Execute("SELECT RELEASE_LOCK('" . $cast_lock . "')");
-                $DB->Clear();
-                return ProcessingError('has_online_ballot', 'confirm_required');
-            }
-        }
-
-        // Insert new ballot row.
-        $this->Ballot->clear();
-        $this->Ballot->voting_event_id = $voting_event_id;
-        $this->Ballot->voter_mundane_id = $voter_mundane_id;
-        $this->Ballot->is_provisional = $is_provisional;
-        $this->Ballot->entered_by_runner_id = $entered_by_runner_id;
-        $this->Ballot->submitted_at = date('Y-m-d H:i:s');
-        $this->Ballot->save();
-        $new_ballot_id = (int)$this->Ballot->voting_ballot_id;
-        // Guard against a stale/zero id from the yapo save() (lastInsertId() is unreliable
-        // under PDO ERRMODE_WARNING) — never write vote rows or the active-ballot pointer
-        // against an id we don't trust.
-        if ($new_ballot_id <= 0) {
-            $DB->Clear();
-            $DB->Execute("ROLLBACK");
-            $DB->Clear();
-            $DB->Execute("SELECT RELEASE_LOCK('" . $cast_lock . "')");
-            $DB->Clear();
-            return ProcessingError('', 'Could not record ballot. Please try again.');
-        }
-
-        // Insert vote rows.
-        $inserted_vote_rows = 0;
-        foreach ($votes_in as $vi) {
-            $rid = (int)$vi['VotingRaceId'];
-            $cfg = $races_by_id[$rid];
-            $abst = !empty($vi['IsAbstain']) ? 1 : 0;
-            $nota = !empty($vi['IsNoneOfAbove']) ? 1 : 0;
-
-            if ($abst || $nota) {
-                $this->Vote->clear();
-                $this->Vote->voting_ballot_id = $new_ballot_id;
-                $this->Vote->voting_race_id = $rid;
-                $this->Vote->is_abstain = $abst;
-                $this->Vote->is_none_of_above = $nota;
-                $this->Vote->save();
-                if ((int)$this->Vote->voting_vote_id <= 0) {
-                    return $abort_cast('Could not record your vote. Please try again.');
+                if (!$rows) {
+                    return $this->fault('Nothing is chosen yet. Choose at least one answer before submitting.', 'empty');
                 }
-                $inserted_vote_rows++;
-                continue;
-            }
 
-            $cids = $vi['ChoiceIds'] ?? [];
-            if (!is_array($cids)) {
-                $cids = [];
-            }
+                $now = VotingClock::now();
+                $ballot_id = $this->insert('voting_ballot', [
+                    'voting_event_id' => $event_id, 'voter_mundane_id' => $voter, 'is_provisional' => $provisional,
+                    'entered_by_runner_id' => $is_paper ? $actor : null, 'entry_reason' => $is_paper ? $reason : null, 'submitted_at' => $now,
+                ]);
+                foreach ($rows as $v) {
+                    $this->insert('voting_vote', ['voting_ballot_id' => $ballot_id] + $v);
+                }
+                if ($prior_id) {
+                    $this->update('voting_ballot', 'voting_ballot_id', $prior_id, ['superseded_by_ballot_id' => $ballot_id]);
+                }
+                $this->write('INSERT INTO ' . DB_PREFIX . "voting_active_ballot (voting_event_id, voter_mundane_id, voting_ballot_id)
+                    VALUES ($event_id, $voter, $ballot_id) ON DUPLICATE KEY UPDATE voting_ballot_id = VALUES(voting_ballot_id)");
+                if ($covered) {
+                    $this->write('DELETE FROM ' . DB_PREFIX . "voting_revote WHERE voting_event_id = $event_id AND voter_mundane_id = $voter
+                        AND voting_race_id IN (" . self::ids(array_keys($covered)) . ')');
+                }
 
-            if ($cfg['race_type'] === 'position' && $cfg['voting_mode'] === 'irv') {
-                // IRV: one row per rank.
-                $rank = 1;
-                foreach ($cids as $cid) {
-                    if (!valid_id($cid)) {
-                        continue;
+                if ($is_paper) {
+                    $detail = ['voter_mundane_id' => $voter, 'reason' => $reason];
+                    if ($prior_id) {
+                        $this->audit($event_id, 'ballot_replaced_by_paper', $detail + ['replaced_online_ballot' => $prior_online ? 1 : 0], $actor);
+                    } else {
+                        $this->audit($event_id, 'ballot_runner_entered', $detail, $actor);
                     }
-                    $this->Vote->clear();
-                    $this->Vote->voting_ballot_id = $new_ballot_id;
-                    $this->Vote->voting_race_id = $rid;
-                    $this->Vote->voting_choice_id = (int)$cid;
-                    $this->Vote->rank = $rank++;
-                    $this->Vote->save();
-                    if ((int)$this->Vote->voting_vote_id <= 0) {
-                        return $abort_cast('Could not record your vote. Please try again.');
+                    if ($attested) {
+                        $this->audit($event_id, 'ballot_eligibility_attested', $detail + ['shown_as' => $elig['reason']['code']], $actor);
                     }
-                    $inserted_vote_rows++;
+                } else {
+                    $this->audit($event_id, $prior_id ? 'ballot_changed' : 'ballot_cast', ['is_provisional' => $provisional], $actor);
                 }
-            } else {
-                // Single-select.
-                $cid = $cids[0] ?? null;
-                if (!valid_id($cid)) {
-                    continue;
-                }
-                $this->Vote->clear();
-                $this->Vote->voting_ballot_id = $new_ballot_id;
-                $this->Vote->voting_race_id = $rid;
-                $this->Vote->voting_choice_id = (int)$cid;
-                $this->Vote->save();
-                if ((int)$this->Vote->voting_vote_id <= 0) {
-                    return $abort_cast('Could not record your vote. Please try again.');
-                }
-                $inserted_vote_rows++;
-            }
+                return Success(['voting_ballot_id' => $ballot_id, 'is_provisional' => $provisional, 'submitted_at' => $now, 'replaced' => $prior_id ? 1 : 0]);
+            });
+        } catch (Throwable $e) {
+            error_log('Voting: ballot for event ' . $event_id . ' was not saved: ' . $e->getMessage());
+            return $this->fault('Your ballot could not be saved, so nothing was sent. Please try again.', 'save_failed');
         }
-
-        // If the prior ballot has votes for races NOT in this submission, carry them forward
-        // (supports partial-revote after Resume->Discard: voter only fills impacted races).
-        $included_race_ids = array_map(function ($vi) {
-            return (int)$vi['VotingRaceId'];
-        }, $votes_in);
-        if ($prior_ballot_id && !empty($included_race_ids)) {
-            $included_in = implode(',', array_unique(array_map('intval', $included_race_ids)));
-            $DB->Clear();
-            $rs2 = $DB->DataSet("SELECT voting_race_id, voting_choice_id, `rank`, is_abstain, is_none_of_above
-				FROM " . DB_PREFIX . "voting_vote
-				WHERE voting_ballot_id = " . (int)$prior_ballot_id . "
-				  AND voting_race_id NOT IN ({$included_in})");
-            $carry = [];
-            while ($rs2 && $rs2->Next()) {
-                $carry[] = ['voting_race_id' => (int)$rs2->voting_race_id,
-                    'voting_choice_id' => $rs2->voting_choice_id !== null ? (int)$rs2->voting_choice_id : null,
-                    'rank' => $rs2->rank !== null ? (int)$rs2->rank : null,
-                    'is_abstain' => (int)$rs2->is_abstain, 'is_none_of_above' => (int)$rs2->is_none_of_above];
-            }
-            foreach ($carry as $row) {
-                $this->Vote->clear();
-                $this->Vote->voting_ballot_id = $new_ballot_id;
-                $this->Vote->voting_race_id = $row['voting_race_id'];
-                if ($row['voting_choice_id'] !== null) {
-                    $this->Vote->voting_choice_id = $row['voting_choice_id'];
-                }
-                if ($row['rank'] !== null) {
-                    $this->Vote->rank = $row['rank'];
-                }
-                $this->Vote->is_abstain = $row['is_abstain'];
-                $this->Vote->is_none_of_above = $row['is_none_of_above'];
-                $this->Vote->save();
-                if ((int)$this->Vote->voting_vote_id <= 0) {
-                    return $abort_cast('Could not record your vote. Please try again.');
-                }
-            }
-        }
-
-        // Guard: never let a zero-content ballot become the active ballot (Finding 3).
-        // If the new ballot carries no fresh votes AND nothing was carried forward,
-        // the voter effectively submitted nothing — roll back and do not flip the pointer.
-        $carried_rows = isset($carry) ? count($carry) : 0;
-        if ($inserted_vote_rows === 0 && $carried_rows === 0) {
-            $DB->Clear();
-            $DB->Execute("ROLLBACK");
-            $DB->Clear();
-            $DB->Execute("SELECT RELEASE_LOCK('" . $cast_lock . "')");
-            $DB->Clear();
-            return ProcessingError('', 'No votes recorded.');
-        }
-
-        // Mark prior ballot superseded.
-        $action = 'ballot_cast';
-        if ($prior_ballot_id) {
-            $DB->Clear();
-            if ($DB->Execute("UPDATE " . DB_PREFIX . "voting_ballot SET superseded_by_ballot_id = " . $new_ballot_id . " WHERE voting_ballot_id = " . $prior_ballot_id) === false) {
-                return $abort_cast('Could not record your ballot. Please try again.');
-            }
-            $action = 'ballot_changed';
-        }
-        if ($is_runner_entry) {
-            $action = $prior_ballot_id ? 'ballot_replaced_by_paper' : 'ballot_runner_entered';
-        }
-
-        // Eligibility snapshot at submit time.
-        // YapoMysql binds params from $this->Data (named placeholders), NOT from a 2nd
-        // positional Execute() arg — SetData() before Execute() so the upsert actually lands.
-        $DB->Clear();
-        $DB->SetData([
-            ':eid' => (int)$voting_event_id,
-            ':mid' => (int)$voter_mundane_id,
-            ':elig' => $elig['eligible'] ? 1 : 0,
-            ':prov' => (int)$is_provisional,
-            ':src' => json_encode($elig['rules']),
-        ]);
-        $snap_ok = $DB->Execute(
-            "INSERT INTO " . DB_PREFIX . "voting_eligibility_snapshot
-			(voting_event_id, mundane_id, eligible, was_provisional, source_rules, evaluated_at)
-			VALUES (:eid, :mid, :elig, :prov, :src, NOW())
-			ON DUPLICATE KEY UPDATE eligible = VALUES(eligible), source_rules = VALUES(source_rules), evaluated_at = NOW()"
-        );
-        if ($snap_ok === false) {
-            return $abort_cast('Could not record your ballot. Please try again.');
-        }
-
-        // Flip the active-ballot pointer.
-        $DB->Clear();
-        $DB->SetData([
-            ':eid' => (int)$voting_event_id,
-            ':mid' => (int)$voter_mundane_id,
-            ':bid' => (int)$new_ballot_id,
-        ]);
-        $active_ok = $DB->Execute(
-            "INSERT INTO " . DB_PREFIX . "voting_active_ballot (voting_event_id, voter_mundane_id, voting_ballot_id) VALUES (:eid, :mid, :bid)
-			ON DUPLICATE KEY UPDATE voting_ballot_id = VALUES(voting_ballot_id)"
-        );
-        if ($active_ok === false) {
-            return $abort_cast('Could not record your ballot. Please try again.');
-        }
-
-        $DB->Clear();
-        $DB->Execute("COMMIT");
-        $DB->Clear();
-        $DB->Execute("SELECT RELEASE_LOCK('" . $cast_lock . "')");
-        $DB->Clear();
-
-        $this->audit(
-            $voting_event_id,
-            $action,
-            ['ballot_id' => $new_ballot_id, 'voter_mundane_id' => $voter_mundane_id, 'is_provisional' => $is_provisional,
-                'prior_ballot_id' => $prior_ballot_id, 'replaced_online_ballot' => ($prior_is_electronic ? 1 : 0),
-                'attested_eligibility' => ($attested_eligibility ? 1 : 0)],
-            $actor_mundane_id
-        );
-        if ($attested_eligibility) {
-            $this->audit(
-                $voting_event_id,
-                'ballot_eligibility_attested',
-                ['ballot_id' => $new_ballot_id, 'voter_mundane_id' => $voter_mundane_id, 'reason' => $attest_reason],
-                $actor_mundane_id
-            );
-        }
-
-        return Success($new_ballot_id);
     }
 
-    // ════════════════════════════════════════════════════════════════════
-    //                       PROVISIONAL LIFECYCLE
-    // ════════════════════════════════════════════════════════════════════
+    // ── Ballots held until dues are recorded ──
 
-    public function ReleaseProvisionalManual($request)
+    /** Count the held ballots in an event whose voters are on this list. */
+    private function releaseEligible(int $event_id, array $eligible_ids): int
     {
-        $mundane_id = Ork3::$Lib->authorization->IsAuthorized($request['Token']);
-        if (!valid_id($mundane_id)) {
-            return NoAuthorization();
+        if (!$eligible_ids) {
+            return 0;
         }
-        $voting_ballot_id = (int)($request['VotingBallotId'] ?? 0);
-        $reason = trim($request['Reason'] ?? '');
-        if (!$voting_ballot_id || $reason === '') {
-            return InvalidParameter();
+        $held = $this->rows('SELECT b.voting_ballot_id, b.voter_mundane_id FROM ' . DB_PREFIX . 'voting_active_ballot ab
+            JOIN ' . DB_PREFIX . "voting_ballot b ON b.voting_ballot_id = ab.voting_ballot_id
+            WHERE ab.voting_event_id = $event_id AND b.is_provisional = 1 AND b.provisional_rejected_at IS NULL
+              AND b.voter_mundane_id IN (" . self::ids($eligible_ids) . ')');
+        foreach ($held as $b) {
+            $this->update('voting_ballot', 'voting_ballot_id', (int) $b['voting_ballot_id'], ['is_provisional' => 0, 'provisional_released_at' => VotingClock::now()]);
+            $this->audit($event_id, 'provisional_released_system', ['voter_mundane_id' => (int) $b['voter_mundane_id']]);
         }
-
-        $this->Ballot->clear();
-        $this->Ballot->voting_ballot_id = $voting_ballot_id;
-        if (!$this->Ballot->find()) {
-            return InvalidParameter();
-        }
-        if (!$this->user_is_runner_of_event($mundane_id, $this->Ballot->voting_event_id)) {
-            return NoAuthorization();
-        }
-        if (!$this->Ballot->is_provisional) {
-            return ProcessingError('', 'Ballot is not provisional.');
-        }
-
-        $this->Ballot->is_provisional = 0;
-        $this->Ballot->provisional_released_at = date('Y-m-d H:i:s');
-        $this->Ballot->provisional_released_by_mundane_id = $mundane_id;
-        $this->Ballot->save();
-
-        $this->audit(
-            $this->Ballot->voting_event_id,
-            'provisional_released_runner',
-            ['ballot_id' => $voting_ballot_id, 'reason' => $reason],
-            $mundane_id
-        );
-        return Success($voting_ballot_id);
+        return count($held);
     }
 
+    /**
+     * Count this player's held ballots if they now qualify. Called when dues are
+     * recorded (Player::AddDues) and when they next open the ORK. While voting
+     * is open they are judged as of today; after it closes, as of the closing
+     * date, until the held ballots have been reviewed.
+     */
     public function reevaluate_provisional_for_player($mundane_id)
     {
-        if (!valid_id($mundane_id)) {
-            return;
-        }
-        global $DB;
-        $DB->Clear();
-        $rs = $DB->DataSet("SELECT b.voting_ballot_id, b.voting_event_id, e.scope_type, e.scope_id
-			FROM " . DB_PREFIX . "voting_ballot b
-			JOIN " . DB_PREFIX . "voting_event e USING (voting_event_id)
-			WHERE b.voter_mundane_id = " . (int)$mundane_id . "
-			  AND b.is_provisional = 1
-			  AND b.superseded_by_ballot_id IS NULL
-			  AND e.status = 'open'");
-        $pending = [];
-        while ($rs && $rs->Next()) {
-            $pending[] = ['ballot_id' => (int)$rs->voting_ballot_id, 'event_id' => (int)$rs->voting_event_id,
-                'scope_type' => $rs->scope_type, 'scope_id' => (int)$rs->scope_id];
-        }
-        foreach ($pending as $p) {
-            $elig = $this->check_eligibility_live($mundane_id, $p['scope_type'], $p['scope_id']);
-            if ($elig['eligible']) {
-                $DB->Clear();
-                $DB->Execute("UPDATE " . DB_PREFIX . "voting_ballot SET is_provisional = 0, provisional_released_at = NOW() WHERE voting_ballot_id = " . $p['ballot_id']);
-                $this->audit($p['event_id'], 'provisional_released_system', ['ballot_id' => $p['ballot_id'], 'mundane_id' => $mundane_id]);
+        $mundane_id = (int) $mundane_id;
+        $released = 0;
+        foreach ($this->rows('SELECT DISTINCT e.voting_event_id, e.scope_type, e.scope_id, e.status, e.closed_at, e.end_date
+            FROM ' . DB_PREFIX . 'voting_ballot b
+            JOIN ' . DB_PREFIX . 'voting_active_ballot ab ON ab.voting_ballot_id = b.voting_ballot_id
+            JOIN ' . DB_PREFIX . "voting_event e ON e.voting_event_id = b.voting_event_id
+            WHERE b.voter_mundane_id = $mundane_id AND b.is_provisional = 1 AND b.superseded_by_ballot_id IS NULL AND b.provisional_rejected_at IS NULL
+              AND (e.status IN ('open','draft') OR (e.status = 'closed' AND e.provisional_reviewed_at IS NULL))") as $e) {
+            $id    = (int) $e['voting_event_id'];
+            $as_of = $e['status'] === 'closed' ? VotingClock::dateOf($e['closed_at'] ?? $e['end_date']) : null;
+            if (!$this->check_eligibility_live($mundane_id, $e['scope_type'], $e['scope_id'], $as_of)['eligible']) {
+                continue;
             }
+            $released += $this->transaction(function () use ($id, $mundane_id, $e) {
+                $live = $this->row('SELECT status, provisional_reviewed_at FROM ' . DB_PREFIX . "voting_event WHERE voting_event_id = $id FOR UPDATE");
+                if ($live['status'] !== $e['status'] || $live['provisional_reviewed_at'] !== null) {
+                    return 0;
+                }
+                $n = $this->releaseEligible($id, [$mundane_id]);
+                if ($live['status'] === 'closed') {
+                    $this->refreshTurnout($id);
+                }
+                return $n;
+            });
         }
+        return $released;
     }
 
-    public function sweep_provisional_eligibility()
+    /** A manager decides one held ballot: Count = 1 counts it, 0 leaves it out (only after closing). */
+    public function DecideProvisional($request)
     {
-        global $DB;
-        $DB->Clear();
-        $rs = $DB->DataSet("SELECT DISTINCT b.voter_mundane_id
-			FROM " . DB_PREFIX . "voting_ballot b
-			JOIN " . DB_PREFIX . "voting_event e USING (voting_event_id)
-			WHERE b.is_provisional = 1 AND b.superseded_by_ballot_id IS NULL AND e.status = 'open'");
-        $ids = [];
-        while ($rs && $rs->Next()) {
-            $ids[] = (int)$rs->voter_mundane_id;
+        $ballot_id = (int) ($request['VotingBallotId'] ?? 0);
+        $event_id  = $this->event_id_for_ballot($ballot_id);
+        $actor = $this->actor($request);
+        $event = $this->eventRow($event_id);
+        if (!$event || !$this->user_is_runner_of_event($actor, $event_id, $event)) {
+            return $this->denied();
         }
-        // TODO(finding-7): re-eval against each ballot's captured snapshot source_rules
-        // rather than the live eligibility rules. Today this re-runs the CURRENT rules via
-        // reevaluate_provisional_for_player(); the snapshot-accurate re-eval is a parked item.
-        foreach ($ids as $mid) {
-            $this->reevaluate_provisional_for_player($mid);
+        if ($this->user_is_candidate_in_event($actor, $event_id)) {
+            return $this->fault(self::NOT_A_CANDIDATE, 'candidate');
         }
-    }
-
-    public function cycle_event_status()
-    {
-        global $DB;
-        // draft → open. Do NOT blind-flip: each event must pass the same race/choice
-        // validation OpenEvent enforces (position races need >=1 choice, multichoice >=2).
-        // Any event that fails is left in draft.
-        $DB->Clear();
-        $rs = $DB->DataSet("SELECT voting_event_id FROM " . DB_PREFIX . "voting_event WHERE status = 'draft' AND reopened_at IS NULL AND start_date <= NOW() AND end_date > NOW()");
-        $to_open = [];
-        while ($rs && $rs->Next()) {
-            $to_open[] = (int)$rs->voting_event_id;
+        $count  = !empty($request['Count']);
+        $reason = self::text($request['Reason'] ?? '', 1000);
+        if ($reason === '') {
+            return $this->fault('Say why.', 'invalid', ['Reason' => 'Say why. This is kept in the event\'s history.']);
         }
-        foreach ($to_open as $eid) {
-            if ($this->event_races_valid_for_open($eid)) {
-                $DB->Clear();
-                $DB->Execute("UPDATE " . DB_PREFIX . "voting_event SET status = 'open' WHERE voting_event_id = " . $eid . " AND status = 'draft'");
-                $this->audit($eid, 'event_updated', ['status' => 'open', 'auto' => true]);
+        return $this->transaction(function () use ($event_id, $ballot_id, $count, $reason, $actor) {
+            $live = $this->row('SELECT status, provisional_reviewed_at FROM ' . DB_PREFIX . "voting_event WHERE voting_event_id = $event_id FOR UPDATE");
+            if ($live['provisional_reviewed_at'] !== null || !in_array($live['status'], ['open', 'closed'], true)) {
+                return $this->fault('Held ballots have already been reviewed, and results may have been seen, so this can no longer change.', 'reviewed');
             }
-        }
-        // open → closed
-        $DB->Clear();
-        $rs = $DB->DataSet("SELECT voting_event_id FROM " . DB_PREFIX . "voting_event WHERE status = 'open' AND end_date <= NOW()");
-        $to_close = [];
-        while ($rs && $rs->Next()) {
-            $to_close[] = (int)$rs->voting_event_id;
-        }
-        // Single final sweep — sweep_provisional_eligibility() already scans all open
-        // events, so run it once before closing rather than once per event.
-        $this->sweep_provisional_eligibility();
-        foreach ($to_close as $eid) {
-            $DB->Clear();
-            $DB->Execute("UPDATE " . DB_PREFIX . "voting_event SET status = 'closed' WHERE voting_event_id = " . $eid);
-            $this->audit($eid, 'event_updated', ['status' => 'closed', 'auto' => true]);
-        }
-    }
-
-    /**
-     * Runner-initiated immediate close. Flips a single open event to closed and runs the
-     * final provisional sweep so attendance-qualified provisional ballots are released and
-     * counted before results are reviewed/published. Mirrors OpenEvent's auth + status gate.
-     */
-    public function CloseEvent($request)
-    {
-        $mundane_id = Ork3::$Lib->authorization->IsAuthorized($request['Token']);
-        if (!valid_id($mundane_id)) {
-            return NoAuthorization();
-        }
-        $voting_event_id = (int)($request['VotingEventId'] ?? 0);
-        if (!$voting_event_id) {
-            return InvalidParameter();
-        }
-        if (!$this->user_is_runner_of_event($mundane_id, $voting_event_id)) {
-            return NoAuthorization();
-        }
-
-        $this->Event->clear();
-        $this->Event->voting_event_id = $voting_event_id;
-        if (!$this->Event->find()) {
-            return InvalidParameter();
-        }
-        if ($this->Event->status !== 'open') {
-            return ProcessingError('', 'Voting is not open.');
-        }
-
-        // Final sweep BEFORE flipping status: release any provisional ballot that now
-        // qualifies (e.g. attendance recorded) so it counts in the closed tally.
-        $this->sweep_provisional_eligibility();
-
-        $this->Event->status = 'closed';
-        $this->Event->save();
-        $this->audit($voting_event_id, 'event_updated', ['status' => 'closed', 'manual' => true], $mundane_id);
-        return Success($voting_event_id);
-    }
-
-    /**
-     * Same race/choice validation OpenEvent enforces: every race needs at least one
-     * choice (position) or 2+ (multichoice). Returns false if any race fails.
-     */
-    private function event_races_valid_for_open($voting_event_id)
-    {
-        global $DB;
-        $DB->Clear();
-        $rs = $DB->DataSet("SELECT r.race_type, COUNT(c.voting_choice_id) AS n
-			FROM " . DB_PREFIX . "voting_race r LEFT JOIN " . DB_PREFIX . "voting_choice c USING (voting_race_id)
-			WHERE r.voting_event_id = " . (int)$voting_event_id . " GROUP BY r.voting_race_id");
-        while ($rs && $rs->Next()) {
-            $min = $rs->race_type === 'multichoice' ? 2 : 1;
-            if ((int)$rs->n < $min) {
-                return false;
+            if (!$count && $live['status'] === 'open') {
+                return $this->fault('Wait until voting closes. This member still has time to pay their dues.');
             }
+            $ballot = $this->row('SELECT b.voter_mundane_id, b.is_provisional, b.provisional_rejected_at FROM ' . DB_PREFIX . 'voting_active_ballot ab
+                JOIN ' . DB_PREFIX . "voting_ballot b ON b.voting_ballot_id = ab.voting_ballot_id WHERE b.voting_ballot_id = $ballot_id");
+            if (!$ballot || (int) $ballot['is_provisional'] !== 1 || $ballot['provisional_rejected_at'] !== null) {
+                return $this->fault('This ballot is no longer waiting for a decision.', 'gone');
+            }
+            $now = VotingClock::now();
+            $this->update('voting_ballot', 'voting_ballot_id', $ballot_id, $count
+                ? ['is_provisional' => 0, 'provisional_released_at' => $now, 'provisional_released_by_mundane_id' => $actor]
+                : ['provisional_rejected_at' => $now, 'provisional_released_by_mundane_id' => $actor]);
+            $this->audit($event_id, $count ? 'provisional_released_runner' : 'provisional_rejected', ['voter_mundane_id' => (int) $ballot['voter_mundane_id'], 'reason' => $reason], $actor);
+            if ($live['status'] === 'closed') {
+                $this->refreshTurnout($event_id);
+            }
+            return Success($event_id);
+        });
+    }
+
+    /** Leave every still-undecided held ballot out and unlock the results. */
+    public function FinishProvisionalReview($request)
+    {
+        $event_id = (int) ($request['VotingEventId'] ?? 0);
+        $actor = $this->actor($request);
+        $event = $this->eventRow($event_id);
+        if (!$event || !$this->user_is_runner_of_event($actor, $event_id, $event)) {
+            return $this->denied();
         }
+        if ($this->user_is_candidate_in_event($actor, $event_id)) {
+            return $this->fault(self::NOT_A_CANDIDATE, 'candidate');
+        }
+        if ($event['status'] !== 'closed' || $event['electorate_frozen_at'] === null) {
+            return $this->fault('Voting has to close first.');
+        }
+        $this->transaction(function () use ($event_id, $actor) {
+            $this->row('SELECT voting_event_id FROM ' . DB_PREFIX . "voting_event WHERE voting_event_id = $event_id FOR UPDATE");
+            $left = $this->ballot_counts($event_id)['provisional'];
+            $this->write('UPDATE ' . DB_PREFIX . 'voting_ballot b JOIN ' . DB_PREFIX . "voting_active_ballot ab ON ab.voting_ballot_id = b.voting_ballot_id
+                SET b.provisional_rejected_at = :now, b.provisional_released_by_mundane_id = :by
+                WHERE ab.voting_event_id = $event_id AND b.is_provisional = 1 AND b.provisional_rejected_at IS NULL", [':now' => VotingClock::now(), ':by' => $actor]);
+            $this->audit($event_id, 'provisional_review_finished', ['left' => $left], $actor);
+            $this->refreshTurnout($event_id);
+        });
+        return Success($event_id);
+    }
+
+    // ── Paper ballots ──
+
+    /** What the paper ballot form needs to know about one voter. */
+    public function paper_voter($voting_event_id, $voter_mundane_id)
+    {
+        $event = $this->eventRow((int) $voting_event_id);
+        if (!$event) {
+            return ['problem' => 'That event could not be found.'];
+        }
+        $voter = (int) $voter_mundane_id;
+        if ($problem = $this->paperVoterProblem($event, $voter)) {
+            return ['problem' => $problem];
+        }
+        $elig  = $this->check_eligibility_live($voter, $event['scope_type'], $event['scope_id']);
+        $prior = $this->active_ballot_for_voter((int) $voting_event_id, $voter);
+        return [
+            'problem'     => '',
+            'eligible'    => $elig['eligible'],
+            'reason'      => $elig['reason']['text'],
+            'can_hold'    => $elig['provisional_possible'] && (int) $event['allow_provisional'] === 1,
+            'voted'       => $prior ? ($prior['entered_by_runner_id'] === null ? 'online' : 'paper') : '',
+            'was_counted' => $prior && (int) $prior['is_provisional'] === 0,
+        ];
+    }
+
+    public function external_ballots_roster($voting_event_id)
+    {
+        return $this->rows('SELECT b.voter_mundane_id, b.submitted_at, b.entry_reason, b.is_provisional, b.provisional_rejected_at,
+                COALESCE(NULLIF(v.persona, \'\'), v.username) AS voter_name, COALESCE(NULLIF(r.persona, \'\'), r.username) AS entered_by_name,
+                EXISTS (SELECT 1 FROM ' . DB_PREFIX . 'voting_ballot o WHERE o.superseded_by_ballot_id = b.voting_ballot_id AND o.entered_by_runner_id IS NULL) AS replaced_online
+            FROM ' . DB_PREFIX . 'voting_active_ballot ab
+            JOIN ' . DB_PREFIX . 'voting_ballot b ON b.voting_ballot_id = ab.voting_ballot_id
+            LEFT JOIN ' . DB_PREFIX . 'mundane v ON v.mundane_id = b.voter_mundane_id
+            LEFT JOIN ' . DB_PREFIX . 'mundane r ON r.mundane_id = b.entered_by_runner_id
+            WHERE ab.voting_event_id = ' . (int) $voting_event_id . ' AND b.entered_by_runner_id IS NOT NULL ORDER BY b.submitted_at DESC, b.voting_ballot_id DESC');
+    }
+
+    /** Paper ballots entered in this player's name that they have not yet been told about. */
+    public function paper_replacement_notices($voter_mundane_id)
+    {
+        $rows = $this->rows('SELECT b.voting_ballot_id, b.voting_event_id, b.submitted_at, e.title, e.status,
+                EXISTS (SELECT 1 FROM ' . DB_PREFIX . 'voting_ballot o WHERE o.superseded_by_ballot_id = b.voting_ballot_id AND o.entered_by_runner_id IS NULL) AS replaced_online
+            FROM ' . DB_PREFIX . 'voting_ballot b
+            JOIN ' . DB_PREFIX . 'voting_active_ballot ab ON ab.voting_ballot_id = b.voting_ballot_id
+            JOIN ' . DB_PREFIX . 'voting_event e ON e.voting_event_id = b.voting_event_id
+            WHERE b.voter_mundane_id = ' . (int) $voter_mundane_id . " AND b.entered_by_runner_id IS NOT NULL AND b.entered_by_runner_id <> b.voter_mundane_id
+              AND b.runner_notice_ack_at IS NULL AND e.status <> 'cancelled' ORDER BY b.submitted_at DESC");
+        foreach ($rows as &$r) {
+            $r['submitted_iso'] = VotingClock::iso($r['submitted_at']);
+            $r['replaced_online'] = (int) $r['replaced_online'];
+        }
+        return $rows;
+    }
+
+    public function ack_paper_notice($voter_mundane_id, $voting_ballot_id)
+    {
+        $this->write('UPDATE ' . DB_PREFIX . 'voting_ballot SET runner_notice_ack_at = :now WHERE voting_ballot_id = :id AND voter_mundane_id = :voter
+            AND entered_by_runner_id IS NOT NULL AND runner_notice_ack_at IS NULL', [':now' => VotingClock::now(), ':id' => (int) $voting_ballot_id, ':voter' => (int) $voter_mundane_id]);
         return true;
     }
 
-    // ════════════════════════════════════════════════════════════════════
-    //                        TALLY (DB-BACKED)
-    // ════════════════════════════════════════════════════════════════════
+    // ── Reading ballots ──
 
-    public function tally($voting_event_id)
+    public function active_ballot_for_voter($voting_event_id, $voter_mundane_id)
     {
-        global $DB;
-        $voting_event_id = (int)$voting_event_id;
-        // Load races + choices.
-        $DB->Clear();
-        $rs = $DB->DataSet("SELECT * FROM " . DB_PREFIX . "voting_race WHERE voting_event_id = " . $voting_event_id . " ORDER BY display_order, voting_race_id");
-        $races = [];
-        while ($rs && $rs->Next()) {
-            $races[(int)$rs->voting_race_id] = [
-                'voting_race_id' => (int)$rs->voting_race_id,
-                'race_type' => $rs->race_type, 'voting_mode' => $rs->voting_mode,
-                'title' => $rs->title, 'rationale' => $rs->rationale,
-                'original_title' => $rs->original_title, 'original_rationale' => $rs->original_rationale,
-                'allow_abstain' => (int)$rs->allow_abstain, 'allow_none_of_above' => (int)$rs->allow_none_of_above,
-                'nota_counts_as' => $rs->nota_counts_as, 'is_non_binding' => (int)$rs->is_non_binding,
-                'majority_denominator' => $rs->majority_denominator,
-                'tie_resolved_winner_choice_id' => $rs->tie_resolved_winner_choice_id ? (int)$rs->tie_resolved_winner_choice_id : null,
-                'tie_resolution_note' => $rs->tie_resolution_note,
-                'no_majority_resolution' => $rs->no_majority_resolution,
-                'no_majority_winner_choice_id' => $rs->no_majority_winner_choice_id ? (int)$rs->no_majority_winner_choice_id : null,
-                'runoff_event_id' => $rs->runoff_event_id ? (int)$rs->runoff_event_id : null,
-                'no_majority_note' => $rs->no_majority_note,
-                'choices' => [],
-            ];
-        }
-        if (empty($races)) {
-            return [];
-        }
-
-        $DB->Clear();
-        $rs = $DB->DataSet("SELECT c.* FROM " . DB_PREFIX . "voting_choice c
-			JOIN " . DB_PREFIX . "voting_race r USING (voting_race_id)
-			WHERE r.voting_event_id = " . $voting_event_id . " ORDER BY c.display_order, c.voting_choice_id");
-        while ($rs && $rs->Next()) {
-            $rid = (int)$rs->voting_race_id;
-            if (!isset($races[$rid])) {
-                continue;
-            }
-            $races[$rid]['choices'][] = [
-                'id' => (int)$rs->voting_choice_id,
-                'label' => $rs->label,
-                'original_label' => $rs->original_label,
-                'withdrawn_at' => $rs->withdrawn_at,
-                'candidate_mundane_id' => $rs->candidate_mundane_id ? (int)$rs->candidate_mundane_id : null,
-                'is_yes' => (strcasecmp($rs->label, 'Yes') === 0) ? 1 : 0,
-                'is_no'  => (strcasecmp($rs->label, 'No')  === 0) ? 1 : 0,
-            ];
-        }
-
-        // Load votes for active, non-provisional ballots only.
-        $DB->Clear();
-        $rs = $DB->DataSet("SELECT v.voting_race_id, v.voting_ballot_id, v.voting_choice_id, v.rank, v.is_abstain, v.is_none_of_above
-			FROM " . DB_PREFIX . "voting_vote v
-			JOIN " . DB_PREFIX . "voting_active_ballot ab ON ab.voting_ballot_id = v.voting_ballot_id
-			JOIN " . DB_PREFIX . "voting_ballot b ON b.voting_ballot_id = v.voting_ballot_id
-			WHERE ab.voting_event_id = " . $voting_event_id . " AND b.is_provisional = 0");
-        $votes_by_race_ballot = [];
-        while ($rs && $rs->Next()) {
-            $rid = (int)$rs->voting_race_id;
-            $bid = (int)$rs->voting_ballot_id;
-            $votes_by_race_ballot[$rid][$bid][] = [
-                'choice_id' => $rs->voting_choice_id ? (int)$rs->voting_choice_id : null,
-                'rank' => $rs->rank ? (int)$rs->rank : null,
-                'is_abstain' => (int)$rs->is_abstain,
-                'is_nota' => (int)$rs->is_none_of_above,
-            ];
-        }
-
-        // Event-level quorum config + frozen eligible roll (Domain 3 snapshot).
-        $DB->Clear();
-        $ev = $DB->DataSet("SELECT quorum_count, quorum_fraction FROM " . DB_PREFIX . "voting_event WHERE voting_event_id = " . $voting_event_id);
-        $quorum_count = 0;
-        $quorum_fraction = null;
-        if ($ev && $ev->Next()) {
-            $quorum_count = (int)$ev->quorum_count;
-            $quorum_fraction = $ev->quorum_fraction !== null ? (float)$ev->quorum_fraction : null;
-        }
-        $DB->Clear();
-        $ec_rs = $DB->DataSet("SELECT COUNT(*) AS c FROM " . DB_PREFIX . "voting_eligibility_snapshot WHERE voting_event_id = " . $voting_event_id . " AND eligible = 1");
-        $eligible_count = null;
-        if ($ec_rs && $ec_rs->Next()) {
-            $eligible_count = ((int)$ec_rs->c) > 0 ? (int)$ec_rs->c : null;
-        }
-
-        // Build per-race result.
-        $results = [];
-        foreach ($races as $rid => $race) {
-            $ballots = [];
-            foreach (($votes_by_race_ballot[$rid] ?? []) as $bid => $vrows) {
-                $ballots[] = ['votes' => $vrows];
-            }
-            $race['quorum_count'] = $quorum_count;
-            $race['quorum_fraction'] = $quorum_fraction;
-            $race['eligible_count'] = $eligible_count;
-            $result = self::tally_pure($race, $ballots);
-            // Honor manual tie resolution.
-            if ($race['tie_resolved_winner_choice_id'] && in_array($result['outcome'], ['tie', 'tie_at_elimination', 'tie_at_final'])) {
-                $result['outcome'] = 'win_resolved';
-                $result['winner_choice_id'] = $race['tie_resolved_winner_choice_id'];
-                $result['tie_resolution_note'] = $race['tie_resolution_note'];
-            }
-            // Honor no-majority resolution (override winner or scheduled runoff).
-            if (($result['outcome'] ?? null) === 'no_majority' && !empty($race['no_majority_resolution'])) {
-                if ($race['no_majority_resolution'] === 'override' && $race['no_majority_winner_choice_id']) {
-                    $result['outcome'] = 'win_resolved';
-                    $result['winner_choice_id'] = $race['no_majority_winner_choice_id'];
-                    $result['resolution_note'] = $race['no_majority_note'];
-                } elseif ($race['no_majority_resolution'] === 'runoff') {
-                    $result['outcome'] = 'runoff_scheduled';
-                    $result['runoff_event_id'] = $race['runoff_event_id'];
-                    $result['resolution_note'] = $race['no_majority_note'];
-                }
-            }
-            $results[$rid] = ['race' => $race, 'result' => $result, 'ballot_count' => count($ballots)];
-        }
-        return $results;
+        return $this->row('SELECT b.voting_ballot_id, b.is_provisional, b.provisional_rejected_at, b.entered_by_runner_id, b.submitted_at
+            FROM ' . DB_PREFIX . 'voting_active_ballot ab JOIN ' . DB_PREFIX . 'voting_ballot b ON b.voting_ballot_id = ab.voting_ballot_id
+            WHERE ab.voting_event_id = ' . (int) $voting_event_id . ' AND ab.voter_mundane_id = ' . (int) $voter_mundane_id);
     }
 
-    public function ResolveTie($request)
+    /** The votes on one ballot by race: ['choice_ids' => [in order], 'is_abstain', 'is_none_of_above']. */
+    public function active_ballot_votes($voting_ballot_id)
     {
-        $mundane_id = Ork3::$Lib->authorization->IsAuthorized($request['Token']);
-        if (!valid_id($mundane_id)) {
-            return NoAuthorization();
-        }
-        $voting_race_id = (int)($request['VotingRaceId'] ?? 0);
-        $winner_choice_id = (int)($request['WinnerChoiceId'] ?? 0);
-        $note = trim($request['Note'] ?? '');
-        if (!$voting_race_id || !$winner_choice_id || $note === '') {
-            return InvalidParameter();
-        }
-
-        $this->Race->clear();
-        $this->Race->voting_race_id = $voting_race_id;
-        if (!$this->Race->find()) {
-            return InvalidParameter();
-        }
-        if (!$this->user_is_runner_of_event($mundane_id, $this->Race->voting_event_id)) {
-            return NoAuthorization();
-        }
-
-        // Sanity-check the winner is actually a choice in this race.
-        global $DB;
-        $DB->Clear();
-        $rs = $DB->DataSet("SELECT 1 FROM " . DB_PREFIX . "voting_choice WHERE voting_choice_id = " . $winner_choice_id . " AND voting_race_id = " . $voting_race_id);
-        if (!$rs || !$rs->Next()) {
-            return InvalidParameter();
-        }
-
-        $this->Race->tie_resolved_winner_choice_id = $winner_choice_id;
-        $this->Race->tie_resolution_note = $note;
-        $this->Race->tie_resolution_at = date('Y-m-d H:i:s');
-        $this->Race->tie_resolved_by_mundane_id = $mundane_id;
-        $this->Race->save();
-
-        $this->audit(
-            $this->Race->voting_event_id,
-            'tie_resolved',
-            ['race_id' => $voting_race_id, 'winner' => $winner_choice_id, 'note' => $note],
-            $mundane_id
-        );
-        return Success($voting_race_id);
-    }
-
-    public function AddDelegate($request)
-    {
-        $mundane_id = Ork3::$Lib->authorization->IsAuthorized($request['Token']);
-        if (!valid_id($mundane_id)) {
-            return NoAuthorization();
-        }
-        $voting_event_id = (int)($request['VotingEventId'] ?? 0);
-        $delegate_id = (int)($request['DelegateMundaneId'] ?? 0);
-        if (!$voting_event_id || !$delegate_id) {
-            return InvalidParameter();
-        }
-        $this->Event->clear();
-        $this->Event->voting_event_id = $voting_event_id;
-        if (!$this->Event->find()) {
-            return InvalidParameter();
-        }
-        // Only a sitting scope officer (or admin) may delegate — NOT a mere delegated runner.
-        $is_admin = Ork3::$Lib->authorization->HasAuthority($mundane_id, AUTH_ADMIN, 0, AUTH_ADMIN);
-        if (!$is_admin && !$this->user_can_run_in_scope($mundane_id, $this->Event->scope_type, $this->Event->scope_id)) {
-            return NoAuthorization();
-        }
-        global $DB;
-        $DB->Clear();
-        $DB->Execute("INSERT IGNORE INTO " . DB_PREFIX . "voting_runner (voting_event_id, mundane_id) VALUES (" . $voting_event_id . ", " . $delegate_id . ")");
-        $this->audit($voting_event_id, 'runner_delegated', ['delegate' => $delegate_id], $mundane_id);
-        return Success($delegate_id);
-    }
-
-    public function RemoveDelegate($request)
-    {
-        $mundane_id = Ork3::$Lib->authorization->IsAuthorized($request['Token']);
-        if (!valid_id($mundane_id)) {
-            return NoAuthorization();
-        }
-        $voting_event_id = (int)($request['VotingEventId'] ?? 0);
-        $delegate_id = (int)($request['DelegateMundaneId'] ?? 0);
-        if (!$voting_event_id || !$delegate_id) {
-            return InvalidParameter();
-        }
-        $this->Event->clear();
-        $this->Event->voting_event_id = $voting_event_id;
-        if (!$this->Event->find()) {
-            return InvalidParameter();
-        }
-        $is_admin = Ork3::$Lib->authorization->HasAuthority($mundane_id, AUTH_ADMIN, 0, AUTH_ADMIN);
-        if (!$is_admin && !$this->user_can_run_in_scope($mundane_id, $this->Event->scope_type, $this->Event->scope_id)) {
-            return NoAuthorization();
-        }
-        global $DB;
-        $DB->Clear();
-        $DB->Execute("DELETE FROM " . DB_PREFIX . "voting_runner WHERE voting_event_id = " . $voting_event_id . " AND mundane_id = " . $delegate_id);
-        $this->audit($voting_event_id, 'runner_undelegated', ['delegate' => $delegate_id], $mundane_id);
-        return Success($delegate_id);
-    }
-
-    public function ListDelegates($voting_event_id)
-    {
-        global $DB;
-        $DB->Clear();
-        $rs = $DB->DataSet("SELECT vr.mundane_id, m.persona, m.username
-			FROM " . DB_PREFIX . "voting_runner vr
-			JOIN " . DB_PREFIX . "mundane m ON m.mundane_id = vr.mundane_id
-			WHERE vr.voting_event_id = " . (int)$voting_event_id . "
-			ORDER BY m.persona");
         $out = [];
-        if ($rs) {
-            while ($rs->Next()) {
-                $out[] = [
-                    'mundane_id' => (int)$rs->mundane_id,
-                    'persona'    => $rs->persona,
-                    'username'   => $rs->username,
-                ];
+        foreach ($this->rows('SELECT voting_race_id, voting_choice_id, is_abstain, is_none_of_above FROM ' . DB_PREFIX . 'voting_vote
+            WHERE voting_ballot_id = ' . (int) $voting_ballot_id . ' ORDER BY voting_race_id, `rank`, voting_vote_id') as $v) {
+            $race = (int) $v['voting_race_id'];
+            $out[$race] ??= ['choice_ids' => [], 'is_abstain' => 0, 'is_none_of_above' => 0];
+            $out[$race]['is_abstain']       |= (int) $v['is_abstain'];
+            $out[$race]['is_none_of_above'] |= (int) $v['is_none_of_above'];
+            if ($v['voting_choice_id'] !== null) {
+                $out[$race]['choice_ids'][] = (int) $v['voting_choice_id'];
             }
         }
         return $out;
     }
 
+    /** Races where this voter's vote was cleared by a correction and not yet cast again. */
+    public function pending_revote_race_ids($voting_event_id, $voter_mundane_id)
+    {
+        return array_map('intval', array_column($this->rows('SELECT voting_race_id FROM ' . DB_PREFIX . 'voting_revote
+            WHERE voting_event_id = ' . (int) $voting_event_id . ' AND voter_mundane_id = ' . (int) $voter_mundane_id), 'voting_race_id'));
+    }
+
+    public function ballot_counts($voting_event_id)
+    {
+        $r = $this->row('SELECT COUNT(*) AS total, SUM(b.is_provisional = 0) AS counted,
+                SUM(b.is_provisional = 1 AND b.provisional_rejected_at IS NULL) AS provisional,
+                SUM(b.provisional_rejected_at IS NOT NULL AND b.is_provisional = 1) AS rejected,
+                SUM(b.is_provisional = 0 AND b.entered_by_runner_id IS NOT NULL) AS paper
+            FROM ' . DB_PREFIX . 'voting_active_ballot ab JOIN ' . DB_PREFIX . 'voting_ballot b ON b.voting_ballot_id = ab.voting_ballot_id
+            WHERE ab.voting_event_id = ' . (int) $voting_event_id);
+        return array_map('intval', $r);
+    }
+
+    /** Ballots waiting for dues, with why each one is held. */
+    public function provisional_ballots($voting_event_id)
+    {
+        $event = $this->eventRow((int) $voting_event_id);
+        $rows  = $this->rows('SELECT b.voting_ballot_id, b.voter_mundane_id, b.submitted_at, COALESCE(NULLIF(m.persona, \'\'), m.username) AS voter_name, p.name AS park_name
+            FROM ' . DB_PREFIX . 'voting_active_ballot ab
+            JOIN ' . DB_PREFIX . 'voting_ballot b ON b.voting_ballot_id = ab.voting_ballot_id
+            LEFT JOIN ' . DB_PREFIX . 'mundane m ON m.mundane_id = b.voter_mundane_id
+            LEFT JOIN ' . DB_PREFIX . 'park p ON p.park_id = m.park_id
+            WHERE ab.voting_event_id = ' . (int) $voting_event_id . ' AND b.is_provisional = 1 AND b.provisional_rejected_at IS NULL ORDER BY b.submitted_at, b.voting_ballot_id');
+        if ($rows) {
+            $as_of  = $event['closed_at'] !== null ? VotingClock::dateOf($event['closed_at']) : null;
+            foreach ($rows as &$r) {
+                $r['why'] = $this->check_eligibility_live((int) $r['voter_mundane_id'], $event['scope_type'], $event['scope_id'], $as_of)['reason']['code'] === 'dues'
+                    ? 'No current dues recorded' : 'Does not meet the voting rules';
+            }
+        }
+        return $rows;
+    }
+
+    /**
+     * How one named member voted. ORK administrators only, and every look is
+     * written to the event's history first.
+     */
+    public function AdminViewBallot($request)
+    {
+        $actor    = $this->actor($request);
+        $event_id = (int) ($request['VotingEventId'] ?? 0);
+        $voter    = (int) ($request['VoterMundaneId'] ?? 0);
+        $reason   = self::text($request['Reason'] ?? '', 1000);
+        if (!$this->user_is_admin($actor) || !$this->eventRow($event_id)) {
+            return $this->denied('Only an ORK administrator can look at a member\'s ballot.');
+        }
+        if ($this->user_is_candidate_in_event($actor, $event_id)) {
+            return $this->fault(self::NOT_A_CANDIDATE, 'candidate');
+        }
+        if ($reason === '') {
+            return $this->fault('Say why you need to see this ballot.', 'invalid', ['Reason' => 'Say why you need to see this ballot.']);
+        }
+        $this->audit($event_id, 'admin_voter_choice_view', ['voter_mundane_id' => $voter, 'reason' => $reason], $actor);
+        $ballot = $this->active_ballot_for_voter($event_id, $voter);
+        return Success($ballot ? $this->describeBallot($event_id, (int) $ballot['voting_ballot_id']) : []);
+    }
+
+    /** A ballot in words: [['race' => title, 'answers' => ['1. …', …] or ['Yes'], 'withdrawn' => bool], …]. */
+    public function describeBallot(int $event_id, int $ballot_id): array
+    {
+        $votes = $this->active_ballot_votes($ballot_id);
+        $out   = [];
+        foreach ($this->racesWithChoices($event_id) as $race_id => $race) {
+            $v = $votes[$race_id] ?? null;
+            $choices = array_column($race['choices'], null, 'id');
+            $answers = [];
+            $withdrawn = false;
+            if (!$v) {
+                $answers[] = 'Left blank';
+            } elseif ($v['is_abstain']) {
+                $answers[] = 'Abstain';
+            } elseif ($v['is_none_of_above']) {
+                $answers[] = $race['kind'] === 'confidence' ? 'No' : 'None of the above';
+            } else {
+                foreach ($v['choice_ids'] as $i => $id) {
+                    $c = $choices[$id] ?? ['label' => 'Removed choice', 'withdrawn_at' => null];
+                    $label = $race['kind'] === 'confidence' && $race['race_type'] === 'position' ? 'Yes, ' . $c['label'] : $c['label'];
+                    if ($c['withdrawn_at'] !== null) {
+                        $label .= ' (withdrew)';
+                        $withdrawn = true;
+                    }
+                    $answers[] = $race['kind'] === 'ranked' ? ($i + 1) . '. ' . $label : $label;
+                }
+            }
+            $out[] = ['race_id' => $race_id, 'race' => $race['title'], 'answers' => $answers, 'withdrawn' => $withdrawn, 'blank' => !$v];
+        }
+        return $out;
+    }
+
+    // ════════════════════════════════════════════════════════════════════
+    //                        COUNTING
+    // ════════════════════════════════════════════════════════════════════
+
+    /** The counting rules, for callers and tests that have the ballots in hand. */
+    public static function tally_pure($race, $ballots)
+    {
+        return VotingTally::tally($race, $ballots);
+    }
+
+    /**
+     * Count every race and apply the decisions officers have made. Each entry:
+     *   race       the race and its choices
+     *   result     VotingTally's answer
+     *   final      ['winner_id', 'outcome', 'needs' => ''|'tie'|'yesno_tie'|'elimination'|'majority', 'how' => ''|'tie'|'override'|'runoff', 'note', 'runoff_event_id']
+     *   headline   ['title', 'detail'] — the result in a sentence
+     */
+    public function tally($voting_event_id)
+    {
+        $event_id = (int) $voting_event_id;
+        $event    = $this->eventRow($event_id);
+        if (!$event) {
+            return [];
+        }
+        $counts  = $this->ballot_counts($event_id);
+        $ballots = [];
+        foreach ($this->rows('SELECT v.voting_ballot_id, v.voting_race_id, v.voting_choice_id, v.`rank`, v.is_abstain, v.is_none_of_above
+            FROM ' . DB_PREFIX . 'voting_vote v
+            JOIN ' . DB_PREFIX . 'voting_active_ballot ab ON ab.voting_ballot_id = v.voting_ballot_id
+            JOIN ' . DB_PREFIX . "voting_ballot b ON b.voting_ballot_id = v.voting_ballot_id
+            WHERE ab.voting_event_id = $event_id AND b.is_provisional = 0 ORDER BY v.voting_ballot_id, v.`rank`") as $v) {
+            $ballots[(int) $v['voting_race_id']][(int) $v['voting_ballot_id']]['votes'][] = [
+                'choice_id' => $v['voting_choice_id'] !== null ? (int) $v['voting_choice_id'] : null,
+                'rank'      => $v['rank'] !== null ? (int) $v['rank'] : null,
+                'is_abstain' => (int) $v['is_abstain'], 'is_nota' => (int) $v['is_none_of_above'],
+            ];
+        }
+        $out = [];
+        foreach ($this->racesWithChoices($event_id) as $race_id => $race) {
+            $race['eliminations']    = json_decode((string) ($race['eliminations'] ?? ''), true) ?: [];
+            $race['ballots_total']   = $counts['counted'];
+            $race['quorum_count']    = $event['quorum_count'];
+            $race['quorum_fraction'] = $event['quorum_fraction'];
+            $race['eligible_count']  = $event['electorate_frozen_at'] !== null ? (int) $event['eligible_count'] : null;
+            $result = VotingTally::tally($race, array_values($ballots[$race_id] ?? []));
+            if ($result['outcome'] === 'no_quorum' && $event['quorum_overridden_at'] !== null) {
+                $result['outcome'] = $result['underlying_outcome'];
+                $result['quorum']['overridden'] = true;
+                $result['quorum']['note'] = (string) $event['quorum_override_note'];
+            }
+            $final = $this->finalResult($race, $result);
+            $out[$race_id] = ['race' => $race, 'result' => $result, 'final' => $final, 'headline' => $this->headline($race, $result, $final)];
+        }
+        return $out;
+    }
+
+    private function finalResult(array $race, array $result): array
+    {
+        $final = ['winner_id' => $result['winner_choice_id'] ?? null, 'outcome' => $result['outcome'], 'needs' => '', 'how' => '', 'note' => '', 'runoff_event_id' => null];
+        $is_tie = in_array($result['outcome'], self::TIES, true);
+        if (!$is_tie && $result['outcome'] !== 'no_majority') {
+            return $final;
+        }
+        if ($race['no_majority_resolution'] === 'runoff' && $race['runoff_event_id'] !== null) {
+            return ['outcome' => 'runoff', 'how' => 'runoff', 'note' => (string) $race['no_majority_note'], 'runoff_event_id' => (int) $race['runoff_event_id']] + $final;
+        }
+        if ($result['outcome'] === 'no_majority') {
+            if ($race['no_majority_resolution'] === 'override') {
+                return ['outcome' => 'win', 'winner_id' => (int) $race['no_majority_winner_choice_id'], 'how' => 'override', 'note' => (string) $race['no_majority_note']] + $final;
+            }
+            return ['needs' => 'majority'] + $final;
+        }
+        if ($result['outcome'] === 'tie_at_elimination') {
+            return ['needs' => 'elimination'] + $final;
+        }
+        if ($result['kind'] === 'confidence') {
+            return in_array($race['tie_resolved_outcome'], ['pass', 'fail'], true)
+                ? ['outcome' => $race['tie_resolved_outcome'], 'how' => 'tie', 'note' => (string) $race['tie_resolution_note']] + $final
+                : ['needs' => 'yesno_tie'] + $final;
+        }
+        $picked = (int) $race['tie_resolved_winner_choice_id'];
+        return $picked && in_array($picked, $result['tie'], true)
+            ? ['outcome' => 'win', 'winner_id' => $picked, 'how' => 'tie', 'note' => (string) $race['tie_resolution_note']] + $final
+            : ['needs' => 'tie'] + $final;
+    }
+
+    private function headline(array $race, array $r, array $final): array
+    {
+        $labels   = array_column($race['choices'], 'label', 'id');
+        $office   = $race['race_type'] === 'position';
+        $yes      = $office ? ($labels[$r['yes_choice_id'] ?? 0] ?? 'The candidate') : '';
+        $names    = static fn (array $ids) => implode(count($ids) === 2 ? ' and ' : ', ', array_map(static fn ($id) => $labels[$id] ?? 'a removed choice', $ids));
+        $verb     = $office ? ' wins' : ' is chosen';
+        $say      = static fn ($title, $detail = '') => ['title' => $title, 'detail' => $detail];
+
+        switch ($final['outcome']) {
+            case 'no_quorum':
+                return $say('Quorum was not met, so nothing was decided', $r['quorum']['turnout'] . ' voted and ' . $r['quorum']['required'] . ' were needed.');
+            case 'no_candidates':
+                return $say('No candidates', 'Everyone standing withdrew, so nobody was elected.');
+            case 'no_votes':
+                return $say('No votes were cast for anyone', 'Nothing was decided.');
+            case 'none_of_above':
+                return $say('None of the above', 'More members chose none of the above than any one ' . ($office ? 'candidate, so nobody was elected.' : 'option, so nothing was chosen.'));
+            case 'runoff':
+                return $say('A runoff will decide this', $r['outcome'] === 'no_majority' ? 'Nobody got more than half the votes.' : 'It was a tie.');
+            case 'pass':
+            case 'fail':
+                $won    = $final['outcome'] === 'pass';
+                $detail = $r['yes'] . ' yes, ' . $r['no'] . ' no.';
+                if ($final['how'] === 'tie') {
+                    $detail = 'Tied at ' . $r['yes'] . ' each. The tie was decided by an election manager.';
+                } elseif (!$won && $r['yes'] > $r['no']) {
+                    $detail .= ' Yes needed more than half of all ' . $r['denominator'] . ' ballots in this race, abstentions included.';
+                }
+                return $say($office ? $yes . ($won ? ' is elected' : ' is not elected') : ($won ? 'Passed' : 'Did not pass'), $detail);
+            case 'win':
+                $title = ($labels[$final['winner_id']] ?? 'A removed choice') . $verb;
+                if ($final['how'] === 'tie') {
+                    return $say($title, 'After a tie, decided by an election manager.');
+                }
+                if ($final['how'] === 'override') {
+                    return $say($title, 'Nobody got more than half the votes. An election manager made this decision.');
+                }
+                if (isset($r['rounds'])) {
+                    return $say($title, $r['winner_votes'] . ' of ' . $r['total_ballots'] . ' ranked ballots after ' . self::plural(count($r['rounds']), 'round') . '.');
+                }
+                return $say($title, $r['counts'][$final['winner_id']] . ' of ' . array_sum($r['counts']) . ' votes.');
+            case 'tie':
+            case 'tie_at_final':
+                return $r['kind'] === 'confidence' ? $say('Tied', $r['yes'] . ' yes, ' . $r['no'] . ' no.') : $say('Tied: ' . $names($r['tie']));
+            case 'tie_at_elimination':
+                return $say('A tie for last place has to be decided', $names($r['tie']) . ' are tied in round ' . $r['tie_round'] . '. One has to go before counting can carry on.');
+            case 'no_majority':
+                $lead = $r['leader_choice_id'];
+                return $say('Nobody got more than half the votes', ($labels[$lead] ?? '') . ' leads with ' . $r['counts'][$lead] . ' of ' . $r['denominator'] . '.');
+        }
+        return $say('Could not be counted');
+    }
+
+    // ── Decisions about results ──
+
+    /** Checks shared by every decision about a closed event's results: [actor, event, refusal]. */
+    private function resultsFor($request, int $event_id): array
+    {
+        $actor = $this->actor($request);
+        $event = $actor ? $this->eventRow($event_id) : null;
+        if (!$event || !$this->user_is_runner_of_event($actor, $event_id, $event)) {
+            return [0, null, $this->denied()];
+        }
+        if ($this->user_is_candidate_in_event($actor, $event_id)) {
+            return [$actor, null, $this->fault(self::NOT_A_CANDIDATE, 'candidate')];
+        }
+        if (!in_array($event['status'], ['closed', 'unpublished'], true)) {
+            return [$actor, null, $this->fault($event['status'] === 'published' ? 'Take the published results down first.' : 'Voting has to close first.')];
+        }
+        if ($event['provisional_reviewed_at'] === null || $event['electorate_frozen_at'] === null) {
+            return [$actor, null, $this->fault('Decide the held ballots first.', 'review_first')];
+        }
+        return [$actor, $event, null];
+    }
+
+    /**
+     * Break a tie. WinnerChoiceId for a contest, Outcome pass|fail for a Yes/No
+     * question, EliminatedChoiceId for a last-place tie in a ranked count.
+     */
+    public function ResolveTie($request)
+    {
+        $race_id = (int) ($request['VotingRaceId'] ?? 0);
+        [$actor, , $refusal] = $this->resultsFor($request, $this->event_id_for_race($race_id));
+        if ($refusal) {
+            return $refusal;
+        }
+        $event_id = $this->event_id_for_race($race_id);
+        $entry    = $this->tally($event_id)[$race_id];
+        $needs    = $entry['final']['needs'];
+        $note     = self::text($request['Note'] ?? '', 2000);
+        if (!in_array($needs, ['tie', 'yesno_tie', 'elimination'], true)) {
+            return $this->fault('This race does not have a tie to break.', 'no_tie');
+        }
+        if ($note === '') {
+            return $this->fault('Say how the tie was broken.', 'invalid', ['Note' => 'Say how the tie was broken. This is published with the results.']);
+        }
+        $done = ['tie_resolution_note' => $note, 'tie_resolution_at' => VotingClock::now(), 'tie_resolved_by_mundane_id' => $actor];
+        $log  = ['race_id' => $race_id, 'race_title' => $entry['race']['title'], 'note' => $note];
+        if ($needs === 'yesno_tie') {
+            $outcome = $request['Outcome'] ?? '';
+            if (!in_array($outcome, ['pass', 'fail'], true)) {
+                return $this->fault('Choose whether it passes or fails.', 'invalid', ['Choice' => 'Choose one.']);
+            }
+            $done['tie_resolved_outcome'] = $log['outcome'] = $outcome;
+        } elseif ($needs === 'tie') {
+            $winner = (int) ($request['WinnerChoiceId'] ?? 0);
+            if (!in_array($winner, $entry['result']['tie'], true)) {
+                return $this->fault('Choose one of the tied names.', 'invalid', ['Choice' => 'Choose one of the tied names.']);
+            }
+            $done['tie_resolved_winner_choice_id'] = $log['winner'] = $winner;
+        } else {
+            $out = (int) ($request['EliminatedChoiceId'] ?? 0);
+            if (!in_array($out, $entry['result']['tie'], true)) {
+                return $this->fault('Choose one of the tied names.', 'invalid', ['Choice' => 'Choose one of the tied names.']);
+            }
+            $list   = $entry['race']['eliminations'];
+            $list[] = ['tied' => $entry['result']['tie'], 'eliminated' => $out, 'note' => $note];
+            $done   = ['eliminations' => json_encode($list)];
+            $log   += ['eliminated' => $out, 'round' => $entry['result']['tie_round']];
+        }
+        $this->transaction(function () use ($race_id, $event_id, $done, $log, $actor) {
+            $this->update('voting_race', 'voting_race_id', $race_id, $done);
+            $this->audit($event_id, 'tie_resolved', $log, $actor);
+        });
+        return Success($race_id);
+    }
+
+    /** Declare a winner without a majority (Resolution override), or call a runoff (runoff). */
     public function ResolveNoMajority($request)
     {
-        $mundane_id = Ork3::$Lib->authorization->IsAuthorized($request['Token']);
-        if (!valid_id($mundane_id)) {
-            return NoAuthorization();
+        $race_id  = (int) ($request['VotingRaceId'] ?? 0);
+        $event_id = $this->event_id_for_race($race_id);
+        [$actor, $event, $refusal] = $this->resultsFor($request, $event_id);
+        if ($refusal) {
+            return $refusal;
         }
-        $voting_race_id = (int)($request['VotingRaceId'] ?? 0);
-        $resolution = ($request['Resolution'] ?? '') === 'runoff' ? 'runoff' : (($request['Resolution'] ?? '') === 'override' ? 'override' : '');
-        $winner_choice_id = (int)($request['WinnerChoiceId'] ?? 0);
-        $runoff_event_id = (int)($request['RunoffEventId'] ?? 0);
-        $note = trim($request['Note'] ?? '');
-        if (!$voting_race_id || $resolution === '' || $note === '') {
-            return InvalidParameter();
+        $entry = $this->tally($event_id)[$race_id];
+        $needs = $entry['final']['needs'];
+        $how   = $request['Resolution'] ?? '';
+        $note  = self::text($request['Note'] ?? '', 2000);
+        if (!in_array($needs, $how === 'runoff' ? ['majority', 'tie'] : ['majority'], true)) {
+            return $this->fault('This race does not need that decision.', 'no_tie');
         }
-        if ($resolution === 'override' && !$winner_choice_id) {
-            return InvalidParameter();
+        if (!in_array($how, ['override', 'runoff'], true)) {
+            return $this->fault('Choose what happens next.', 'invalid');
         }
-
-        $this->Race->clear();
-        $this->Race->voting_race_id = $voting_race_id;
-        if (!$this->Race->find()) {
-            return InvalidParameter();
+        if ($how === 'override' && $note === '') {
+            return $this->fault('Say why.', 'invalid', ['Note' => 'Say why. This is published with the results.']);
         }
-        if (!$this->user_is_runner_of_event($mundane_id, $this->Race->voting_event_id)) {
-            return NoAuthorization();
-        }
-
-        if ($resolution === 'override') {
-            global $DB;
-            $DB->Clear();
-            $rs = $DB->DataSet("SELECT 1 FROM " . DB_PREFIX . "voting_choice WHERE voting_choice_id = " . $winner_choice_id . " AND voting_race_id = " . $voting_race_id);
-            if (!$rs || !$rs->Next()) {
-                return InvalidParameter();
+        $done = ['no_majority_resolution' => $how, 'no_majority_note' => $note, 'no_majority_resolved_at' => VotingClock::now(), 'no_majority_resolved_by_mundane_id' => $actor];
+        $log  = ['race_id' => $race_id, 'race_title' => $entry['race']['title'], 'resolution' => $how, 'note' => $note];
+        $running = array_column(VotingTally::running($entry['race']['choices']), 'id');
+        if ($how === 'override') {
+            $winner = (int) ($request['WinnerChoiceId'] ?? 0);
+            if (!in_array($winner, $running, true)) {
+                return $this->fault('Choose a candidate.', 'invalid', ['Choice' => 'Choose a candidate.']);
             }
-            $this->Race->no_majority_winner_choice_id = $winner_choice_id;
-            $this->Race->runoff_event_id = ''; // yapo: clear with '' not null
-        } else {
-            $this->Race->no_majority_winner_choice_id = ''; // clear
-            $this->Race->runoff_event_id = $runoff_event_id ?: '';
+            $done['no_majority_winner_choice_id'] = $log['winner'] = $winner;
         }
-        $this->Race->no_majority_resolution = $resolution;
-        $this->Race->no_majority_note = $note;
-        $this->Race->no_majority_resolved_at = date('Y-m-d H:i:s');
-        $this->Race->no_majority_resolved_by_mundane_id = $mundane_id;
-        $this->Race->save();
+        $runoff_id = $this->transaction(function () use ($how, $entry, $event, $running, $race_id, $event_id, $done, $log, $actor) {
+            if ($how === 'runoff') {
+                $done['runoff_event_id'] = $this->createRunoff($event, $entry, $running, $actor);
+            }
+            $this->update('voting_race', 'voting_race_id', $race_id, $done);
+            $this->audit($event_id, 'no_majority_resolved', $log, $actor);
+            return $done['runoff_event_id'] ?? 0;
+        });
+        return Success(['runoff_event_id' => $runoff_id]);
+    }
 
-        $this->audit(
-            $this->Race->voting_event_id,
-            'no_majority_resolved',
-            ['race_id' => $voting_race_id, 'resolution' => $resolution, 'winner' => $winner_choice_id ?: null, 'runoff_event_id' => $runoff_event_id ?: null, 'note' => $note],
-            $mundane_id
-        );
-        return Success($voting_race_id);
+    /** A draft for the runoff: the tied names, or the top two, ready for its dates to be checked. */
+    private function createRunoff(array $event, array $entry, array $running, int $actor): int
+    {
+        $race = $entry['race'];
+        if (in_array($entry['result']['outcome'], self::TIES, true)) {
+            $names = $entry['result']['tie'];
+        } else {
+            $counts = array_intersect_key($entry['result']['counts'], array_flip($running));
+            arsort($counts);
+            $second = array_values($counts)[1] ?? 0;
+            $names  = array_keys(array_filter($counts, static fn ($n) => $n >= $second));
+        }
+        $now      = VotingClock::timestamp();
+        $duration = strtotime($event['end_date'] . ' UTC') - strtotime($event['start_date'] . ' UTC');
+        $start    = intdiv($now + 86400, 3600) * 3600;
+        $runoff   = $this->insert('voting_event', [
+            'event_type' => $event['event_type'], 'scope_type' => $event['scope_type'], 'scope_id' => (int) $event['scope_id'],
+            'title' => mb_substr('Runoff: ' . $race['title'], 0, 255), 'description' => 'Runoff for ' . $race['title'] . ' from “' . $event['title'] . '”.',
+            'start_date' => gmdate('Y-m-d H:i:s', $start), 'end_date' => gmdate('Y-m-d H:i:s', $start + max(86400, min($duration, 14 * 86400))),
+            'hide_results_from_candidate_runners' => (int) $event['hide_results_from_candidate_runners'], 'allow_provisional' => (int) $event['allow_provisional'],
+            'status' => 'draft', 'created_by_mundane_id' => $actor, 'created_at' => VotingClock::now(), 'runoff_from_race_id' => (int) $race['voting_race_id'],
+        ]);
+        $new_race = $this->insert('voting_race', [
+            'voting_event_id' => $runoff, 'race_type' => $race['race_type'], 'voting_mode' => 'plurality', 'title' => $race['title'], 'rationale' => (string) $race['rationale'],
+            'allow_abstain' => (int) $race['allow_abstain'], 'is_non_binding' => (int) $race['is_non_binding'], 'display_order' => 1,
+        ]);
+        $order = 0;
+        foreach ($race['choices'] as $c) {
+            if (in_array($c['id'], $names, true)) {
+                $this->insert('voting_choice', ['voting_race_id' => $new_race, 'candidate_mundane_id' => $c['candidate_mundane_id'], 'label' => $c['label'], 'display_order' => ++$order]);
+            }
+        }
+        $this->write('INSERT INTO ' . DB_PREFIX . "voting_runner (voting_event_id, mundane_id, created_at)
+            SELECT $runoff, mundane_id, :now FROM " . DB_PREFIX . 'voting_runner WHERE voting_event_id = ' . (int) $event['voting_event_id'], [':now' => VotingClock::now()]);
+        $this->audit($runoff, 'event_created', ['title' => 'Runoff: ' . $race['title'], 'runoff_from' => (int) $event['voting_event_id']], $actor);
+        return $runoff;
+    }
+
+    /** Take back a decision on a race, any time before the results are published. */
+    public function UndoResolution($request)
+    {
+        $race_id  = (int) ($request['VotingRaceId'] ?? 0);
+        $event_id = $this->event_id_for_race($race_id);
+        [$actor, , $refusal] = $this->resultsFor($request, $event_id);
+        if ($refusal) {
+            return $refusal;
+        }
+        $race   = $this->raceRow($race_id);
+        $runoff = (int) $race['runoff_event_id'];
+        if ($runoff) {
+            $r = $this->eventRow($runoff);
+            if ($r && $r['first_opened_at'] !== null) {
+                return $this->fault('Voting in the runoff has already opened, so this decision stands.');
+            }
+        }
+        $this->transaction(function () use ($race_id, $race, $event_id, $runoff, $actor) {
+            if ($runoff) {
+                $this->deleteDraft($runoff);
+            }
+            $this->update('voting_race', 'voting_race_id', $race_id, self::NO_RESOLUTION);
+            $this->audit($event_id, 'resolution_undone', ['race_id' => $race_id, 'race_title' => $race['title']], $actor);
+        });
+        return Success($race_id);
+    }
+
+    /** Let the results stand although too few people voted (Override 1), or take that back (0). */
+    public function OverrideQuorum($request)
+    {
+        $event_id = (int) ($request['VotingEventId'] ?? 0);
+        [$actor, , $refusal] = $this->resultsFor($request, $event_id);
+        if ($refusal) {
+            return $refusal;
+        }
+        $on   = !empty($request['Override']);
+        $note = self::text($request['Note'] ?? '', 2000);
+        if ($on && $note === '') {
+            return $this->fault('Say why.', 'invalid', ['Note' => 'Say why the result should stand. This is published with the results.']);
+        }
+        $this->transaction(function () use ($event_id, $on, $note, $actor) {
+            $this->update('voting_event', 'voting_event_id', $event_id, [
+                'quorum_overridden_at' => $on ? VotingClock::now() : null, 'quorum_overridden_by_mundane_id' => $on ? $actor : null, 'quorum_override_note' => $on ? $note : null,
+            ]);
+            $this->audit($event_id, $on ? 'quorum_overridden' : 'resolution_undone', ['note' => $note, 'race_title' => 'quorum'], $actor);
+        });
+        return Success($event_id);
+    }
+
+    /** Races that still need a decision before the results can be published. */
+    public static function undecided(array $tally): array
+    {
+        return array_filter($tally, static fn ($t) => $t['final']['needs'] !== '');
     }
 
     public function Publish($request)
     {
-        $mundane_id = Ork3::$Lib->authorization->IsAuthorized($request['Token']);
-        if (!valid_id($mundane_id)) {
-            return NoAuthorization();
+        $event_id = (int) ($request['VotingEventId'] ?? 0);
+        [$actor, $event, $refusal] = $this->resultsFor($request, $event_id);
+        if ($refusal) {
+            return $refusal;
         }
-        $voting_event_id = (int)($request['VotingEventId'] ?? 0);
-        if (!$voting_event_id) {
-            return InvalidParameter();
+        $tally = $this->tally($event_id);
+        if ($open = self::undecided($tally)) {
+            return $this->fault('Decide these first: ' . implode(', ', array_map(static fn ($t) => $t['race']['title'], $open)) . '.', 'undecided');
         }
-        if (!$this->user_is_runner_of_event($mundane_id, $voting_event_id)) {
-            return NoAuthorization();
-        }
-
-        $this->Event->clear();
-        $this->Event->voting_event_id = $voting_event_id;
-        if (!$this->Event->find()) {
-            return InvalidParameter();
-        }
-        if (!in_array($this->Event->status, ['closed', 'unpublished'])) {
-            return ProcessingError('', 'Event must be closed before publish.');
-        }
-
-        // Gate: no unresolved ties / unmet quorum.
-        global $DB;
-        $tally = $this->tally($voting_event_id);
-        $acknowledge_quorum = !empty($request['AcknowledgeQuorum']);
-        $DB->Clear();
-        $qo_rs = $DB->DataSet("SELECT quorum_overridden_at FROM " . DB_PREFIX . "voting_event WHERE voting_event_id = " . $voting_event_id);
-        $already_overridden = ($qo_rs && $qo_rs->Next() && $qo_rs->quorum_overridden_at);
-        foreach ($tally as $rid => $row) {
-            $out = $row['result']['outcome'] ?? null;
-            if ($out === 'error') {
-                return ProcessingError('', 'Cannot publish: ' . $row['race']['title'] . ' has an invalid tally configuration.');
+        $snapshot = json_encode(['tally' => array_values($tally)], JSON_INVALID_UTF8_SUBSTITUTE);
+        $this->transaction(function () use ($event_id, $snapshot, $actor) {
+            $this->update('voting_event', 'voting_event_id', $event_id, [
+                'status' => 'published', 'published_at' => VotingClock::now(), 'published_by_mundane_id' => $actor, 'tally_snapshot' => $snapshot,
+            ]);
+            $this->audit($event_id, 'results_published', null, $actor);
+            // Read it back: a status of "published" with no figures behind it is the one thing that must never be saved.
+            $saved = $this->row('SELECT tally_snapshot FROM ' . DB_PREFIX . "voting_event WHERE voting_event_id = $event_id");
+            if ($saved['tally_snapshot'] !== $snapshot) {
+                throw new RuntimeException('Voting: the results were not saved in full.');
             }
-            $tie_resolved = $row['race']['tie_resolved_winner_choice_id'] ?? null;
-            if (in_array($out, ['tie', 'tie_at_elimination', 'tie_at_final']) && !$tie_resolved) {
-                return ProcessingError('', 'Cannot publish: ' . $row['race']['title'] . ' has an unresolved tie.');
-            }
-            if ($out === 'no_majority') {
-                return ProcessingError('', 'Cannot publish: ' . $row['race']['title'] . ' has no majority winner — resolve (runoff or override) first.');
-            }
-            if ($out === 'no_quorum' && !$acknowledge_quorum && !$already_overridden) {
-                $q = $row['result']['quorum'] ?? [];
-                return ProcessingError('quorum', 'Cannot publish: ' . $row['race']['title']
-                    . ' did not meet quorum (turnout ' . (int)($q['turnout'] ?? 0)
-                    . ' of ' . (int)($q['required'] ?? 0) . ' required). Acknowledge to publish anyway.');
-            }
-        }
-        if ($acknowledge_quorum && !$already_overridden) {
-            $this->Event->quorum_overridden_at = date('Y-m-d H:i:s');
-            $this->Event->quorum_overridden_by_mundane_id = $mundane_id;
-            $this->Event->quorum_override_note = trim((string)($request['QuorumNote'] ?? ''));
-            $this->audit($voting_event_id, 'quorum_overridden', ['note' => $this->Event->quorum_override_note], $mundane_id);
-        }
-
-        // Freeze the electorate: materialize every eligible voter into the snapshot (eligible=1)
-        // and stamp the immutable denominator + turnout numerator on the event. This is the
-        // producer contract the Tally/quorum domain consumes. Preserves any existing rows
-        // (voters already snapshotted at cast time) via upsert.
-        $roll = $this->compute_eligible_roll($this->Event->scope_type, (int)$this->Event->scope_id);
-        $rules_json = json_encode($roll['rules']);
-        global $DB;
-        // Chunked multi-row upsert (500 rows/statement) — one round-trip per chunk instead of
-        // one INSERT per eligible voter (N+1). Mundane ids are (int)-cast and interpolated
-        // directly (injection-safe); source_rules is bound per row via named placeholders.
-        $roll_ids = array_map('intval', $roll['ids']);
-        foreach (array_chunk($roll_ids, 500) as $chunk) {
-            $tuples = [];
-            $data = [];
-            foreach ($chunk as $i => $mid) {
-                $tuples[] = "(" . (int)$voting_event_id . ", " . (int)$mid . ", 1, 0, :src{$i}, NOW())";
-                $data[":src{$i}"] = $rules_json;
-            }
-            $DB->Clear();
-            $DB->SetData($data);
-            $DB->Execute(
-                "INSERT INTO " . DB_PREFIX . "voting_eligibility_snapshot
-                    (voting_event_id, mundane_id, eligible, was_provisional, source_rules, evaluated_at)
-                 VALUES " . implode(', ', $tuples) . "
-                 ON DUPLICATE KEY UPDATE eligible = 1, source_rules = VALUES(source_rules), evaluated_at = NOW()"
-            );
-        }
-        $DB->Clear();
-        $counts = $this->ballot_counts($voting_event_id);
-        $this->Event->eligible_count = (int)$roll['count'];
-        $this->Event->ballots_cast   = (int)$counts['counted'];
-
-        $this->Event->status = 'published';
-        $this->Event->published_at = date('Y-m-d H:i:s');
-        $this->Event->published_by_mundane_id = $mundane_id;
-        $this->Event->tally_snapshot = json_encode($tally);
-        $this->Event->save();
-
-        $this->audit($voting_event_id, 'results_published', null, $mundane_id);
-        return Success($voting_event_id);
+        });
+        return Success($event_id);
     }
 
     public function Unpublish($request)
     {
-        $mundane_id = Ork3::$Lib->authorization->IsAuthorized($request['Token']);
-        if (!valid_id($mundane_id)) {
-            return NoAuthorization();
+        $event_id = (int) ($request['VotingEventId'] ?? 0);
+        $actor = $this->actor($request);
+        $event = $this->eventRow($event_id);
+        // A named election manager's access ends at publication, so this is for officers.
+        if (!$event || !$this->user_can_run_in_scope($actor, $event['scope_type'], (int) $event['scope_id'])) {
+            return $this->denied();
         }
-        $voting_event_id = (int)($request['VotingEventId'] ?? 0);
-        if (!$voting_event_id) {
-            return InvalidParameter();
+        if ($event['status'] !== 'published') {
+            return $this->fault('These results are not published.');
         }
-        if (!$this->user_is_runner_of_event($mundane_id, $voting_event_id)) {
-            return NoAuthorization();
+        if ($this->user_is_candidate_in_event($actor, $event_id)) {
+            return $this->fault(self::NOT_A_CANDIDATE, 'candidate');
         }
-
-        $this->Event->clear();
-        $this->Event->voting_event_id = $voting_event_id;
-        if (!$this->Event->find()) {
-            return InvalidParameter();
-        }
-        if ($this->Event->status !== 'published') {
-            return ProcessingError('', 'Event is not published.');
-        }
-
-        $this->Event->status = 'unpublished';
-        $this->Event->save();
-        $this->audit($voting_event_id, 'results_unpublished', null, $mundane_id);
-        return Success($voting_event_id);
+        $this->transaction(function () use ($event_id, $actor) {
+            $this->update('voting_event', 'voting_event_id', $event_id, ['status' => 'unpublished', 'published_at' => null, 'published_by_mundane_id' => null, 'tally_snapshot' => null]);
+            $this->audit($event_id, 'results_unpublished', null, $actor);
+        });
+        return Success($event_id);
     }
 
     // ════════════════════════════════════════════════════════════════════
-    //                            READS
+    //                        ELECTION MANAGERS
+    // ════════════════════════════════════════════════════════════════════
+
+    private function delegateChange($request, bool $add): array
+    {
+        $event_id = (int) ($request['VotingEventId'] ?? 0);
+        $id    = (int) ($request['DelegateMundaneId'] ?? 0);
+        $actor = $this->actor($request);
+        $event = $this->eventRow($event_id);
+        if (!$event || !$this->user_can_run_in_scope($actor, $event['scope_type'], (int) $event['scope_id'])) {
+            return $this->denied('Only an officer can choose election managers.');
+        }
+        if (in_array($event['status'], ['published', 'cancelled'], true)) {
+            return $this->fault('This event is finished.');
+        }
+        if ($add) {
+            $p = $this->row('SELECT persona, username, active, suspended FROM ' . DB_PREFIX . "mundane WHERE mundane_id = $id");
+            $problem = !$p ? 'Choose a player from the list.' : ((int) $p['active'] !== 1 || (int) $p['suspended'] === 1
+                ? ($p['persona'] ?: $p['username']) . ' is not an active player in good standing.' : '');
+            if ($problem) {
+                return $this->fault($problem, 'invalid', ['Delegate' => $problem]);
+            }
+        }
+        $has = (bool) $this->row('SELECT 1 AS ok FROM ' . DB_PREFIX . "voting_runner WHERE voting_event_id = $event_id AND mundane_id = $id");
+        if ($has !== $add) {
+            $this->transaction(function () use ($event_id, $id, $add, $actor) {
+                if ($add) {
+                    $this->insert('voting_runner', ['voting_event_id' => $event_id, 'mundane_id' => $id, 'created_at' => VotingClock::now()]);
+                } else {
+                    $this->write('DELETE FROM ' . DB_PREFIX . "voting_runner WHERE voting_event_id = $event_id AND mundane_id = $id");
+                }
+                $this->audit($event_id, $add ? 'runner_delegated' : 'runner_undelegated', ['delegate' => $id], $actor);
+            });
+        }
+        return Success($id);
+    }
+
+    public function AddDelegate($request)
+    {
+        return $this->delegateChange($request, true);
+    }
+
+    public function RemoveDelegate($request)
+    {
+        return $this->delegateChange($request, false);
+    }
+
+    public function ListDelegates($voting_event_id)
+    {
+        return $this->rows('SELECT vr.mundane_id, COALESCE(NULLIF(m.persona, \'\'), m.username) AS name FROM ' . DB_PREFIX . 'voting_runner vr
+            LEFT JOIN ' . DB_PREFIX . 'mundane m ON m.mundane_id = vr.mundane_id WHERE vr.voting_event_id = ' . (int) $voting_event_id . ' ORDER BY name');
+    }
+
+    // ════════════════════════════════════════════════════════════════════
+    //                        READING EVENTS
     // ════════════════════════════════════════════════════════════════════
 
     public function GetEvent($request)
     {
-        $voting_event_id = (int)($request['VotingEventId'] ?? 0);
-        if (!$voting_event_id) {
-            return InvalidParameter();
+        $event = $this->eventRow((int) ($request['VotingEventId'] ?? 0));
+        if (!$event) {
+            return $this->fault('That election could not be found.', 'not_found');
         }
-        global $DB;
-        $DB->Clear();
-        $rs = $DB->DataSet("SELECT * FROM " . DB_PREFIX . "voting_event WHERE voting_event_id = " . $voting_event_id);
-        if (!$rs || !$rs->Next()) {
-            return ProcessingError('', 'Event not found.');
+        $races = $this->racesWithChoices((int) $event['voting_event_id']);
+        foreach ($races as $id => &$race) {
+            $race['has_votes'] = $event['first_opened_at'] !== null && $this->ballotsIn($id) > 0;
         }
-        $ev = (array)$rs;
-        // Strip yapo internals.
-        $ev = array_filter($ev, fn ($k) => !str_starts_with((string)$k, '_'), ARRAY_FILTER_USE_KEY);
-
-        $DB->Clear();
-        $rs = $DB->DataSet("SELECT * FROM " . DB_PREFIX . "voting_race WHERE voting_event_id = " . $voting_event_id . " ORDER BY display_order, voting_race_id");
-        $races = [];
-        while ($rs && $rs->Next()) {
-            $row = (array)$rs;
-            $races[(int)$row['voting_race_id']] = array_merge($row, ['choices' => []]);
-        }
-        $DB->Clear();
-        $rs = $DB->DataSet("SELECT c.* FROM " . DB_PREFIX . "voting_choice c
-			JOIN " . DB_PREFIX . "voting_race r USING (voting_race_id)
-			WHERE r.voting_event_id = " . $voting_event_id . " ORDER BY c.display_order, c.voting_choice_id");
-        while ($rs && $rs->Next()) {
-            $row = (array)$rs;
-            if (isset($races[(int)$row['voting_race_id']])) {
-                $races[(int)$row['voting_race_id']]['choices'][] = $row;
-            }
-        }
-        $ev['races'] = array_values($races);
-        return ['Status' => 0, 'Event' => $ev];
+        unset($race);
+        $event['races'] = array_values($races);
+        $r = Success((int) $event['voting_event_id']);
+        $r['Event'] = $event;
+        return $r;
     }
 
-    public function ListEventsForScope($request)
-    {
-        $scope_type = $request['ScopeType'] ?? null;
-        $scope_id = (int)($request['ScopeId'] ?? 0);
-        if (!in_array($scope_type, ['kingdom','park']) || !$scope_id) {
-            return InvalidParameter();
-        }
-        global $DB;
-        $DB->Clear();
-        $rs = $DB->DataSet("SELECT voting_event_id, event_type, title, status, start_date, end_date, anonymous_to_runner
-			FROM " . DB_PREFIX . "voting_event
-			WHERE scope_type = '" . $scope_type . "' AND scope_id = " . $scope_id . "
-			ORDER BY start_date DESC, voting_event_id DESC LIMIT 50");
-        $events = [];
-        while ($rs && $rs->Next()) {
-            $events[] = (array)$rs;
-        }
-        return ['Status' => 0, 'Events' => $events];
-    }
-
-    public function CountActiveEvents($request)
-    {
-        $scope_type = $request['ScopeType'] ?? null;
-        $scope_id = (int)($request['ScopeId'] ?? 0);
-        if (!in_array($scope_type, ['kingdom','park']) || !$scope_id) {
-            return InvalidParameter();
-        }
-        global $DB;
-        $DB->Clear();
-        $rs = $DB->DataSet("SELECT COUNT(*) AS n FROM " . DB_PREFIX . "voting_event
-			WHERE scope_type = '" . $scope_type . "' AND scope_id = " . $scope_id . "
-			  AND status IN ('open','closed')");
-        $n = ($rs && $rs->Next()) ? (int)$rs->n : 0;
-        return ['Status' => 0, 'Count' => $n];
-    }
-
-    public function ActiveEventsForVoter($request)
-    {
-        $mundane_id = (int)($request['MundaneId'] ?? 0);
-        if (!valid_id($mundane_id)) {
-            return InvalidParameter();
-        }
-        // Find the voter's kingdom + park; only events in those scopes are relevant.
-        global $DB;
-        $DB->Clear();
-        $rs = $DB->DataSet("SELECT kingdom_id, park_id FROM " . DB_PREFIX . "mundane WHERE mundane_id = " . $mundane_id . " LIMIT 1");
-        if (!$rs || !$rs->Next()) {
-            return ['Status' => 0, 'Events' => []];
-        }
-        $kid = (int)$rs->kingdom_id;
-        $pid = (int)$rs->park_id;
-
-        $DB->Clear();
-        $rs = $DB->DataSet("SELECT e.voting_event_id, e.event_type, e.title, e.scope_type, e.scope_id, e.end_date,
-			ab.voting_ballot_id AS active_ballot_id
-			FROM " . DB_PREFIX . "voting_event e
-			LEFT JOIN " . DB_PREFIX . "voting_active_ballot ab
-				ON ab.voting_event_id = e.voting_event_id AND ab.voter_mundane_id = " . $mundane_id . "
-			WHERE e.status = 'open'
-			  AND ((e.scope_type = 'kingdom' AND e.scope_id = " . $kid . ")
-			       OR (e.scope_type = 'park' AND e.scope_id = " . $pid . "))
-			ORDER BY e.end_date ASC LIMIT 20");
-        $events = [];
-        while ($rs && $rs->Next()) {
-            $events[] = (array)$rs;
-        }
-
-        // Annotate each entry with pending_revote / pending_race_count for partial-revote banners.
-        if (!empty($events)) {
-            $ids = array_filter(array_map(function ($e) {
-                return (int)($e['voting_event_id'] ?? 0);
-            }, $events));
-            if (!empty($ids)) {
-                $in = implode(',', array_map('intval', $ids));
-                $voter_id = (int)$mundane_id;
-                $DB->Clear();
-                $rs2 = $DB->DataSet("SELECT e.voting_event_id,
-						COALESCE(rc.n, 0) AS total_races,
-						COALESCE(vc.n, 0) AS voted_races
-					FROM " . DB_PREFIX . "voting_event e
-					LEFT JOIN (SELECT voting_event_id, COUNT(*) AS n FROM " . DB_PREFIX . "voting_race GROUP BY voting_event_id) rc
-						ON rc.voting_event_id = e.voting_event_id
-					LEFT JOIN (SELECT ab.voting_event_id, COUNT(DISTINCT v.voting_race_id) AS n
-						 FROM " . DB_PREFIX . "voting_active_ballot ab
-						 JOIN " . DB_PREFIX . "voting_vote v ON v.voting_ballot_id = ab.voting_ballot_id
-						 WHERE ab.voter_mundane_id = " . $voter_id . " GROUP BY ab.voting_event_id) vc
-						ON vc.voting_event_id = e.voting_event_id
-					WHERE e.voting_event_id IN ({$in})");
-                $counts = [];
-                while ($rs2 && $rs2->Next()) {
-                    $counts[(int)$rs2->voting_event_id] = ['total' => (int)$rs2->total_races, 'voted' => (int)$rs2->voted_races];
-                }
-                foreach ($events as &$e) {
-                    $eid = (int)($e['voting_event_id'] ?? 0);
-                    if (!isset($counts[$eid])) {
-                        continue;
-                    }
-                    $voted = $counts[$eid]['voted'];
-                    $total = $counts[$eid]['total'];
-                    $has_active = !empty($e['active_ballot_id']);
-                    $e['pending_revote'] = ($has_active && $voted < $total) ? 1 : 0;
-                    $e['pending_race_count'] = max(0, $total - $voted);
-                }
-                unset($e);
-            }
-        }
-        return ['Status' => 0, 'Events' => $events];
-    }
-
+    /** Published figures for anyone. */
     public function GetTallyPublic($request)
     {
-        // Public read of tally_snapshot — no auth required, but only for published events.
-        $voting_event_id = (int)($request['VotingEventId'] ?? 0);
-        if (!$voting_event_id) {
-            return InvalidParameter();
+        $event = $this->eventRow((int) ($request['VotingEventId'] ?? 0));
+        if (!$event || $event['status'] !== 'published') {
+            return $this->fault('These results are not published.', 'not_published');
         }
-        global $DB;
-        $DB->Clear();
-        $rs = $DB->DataSet("SELECT status, tally_snapshot, title, event_type, scope_type, scope_id, start_date, end_date, eligible_count, ballots_cast FROM " . DB_PREFIX . "voting_event WHERE voting_event_id = " . $voting_event_id);
-        if (!$rs || !$rs->Next()) {
-            return ProcessingError('', 'Not found.');
+        $snapshot = json_decode((string) $this->row('SELECT tally_snapshot FROM ' . DB_PREFIX . 'voting_event WHERE voting_event_id = ' . (int) $event['voting_event_id'])['tally_snapshot'], true);
+        if (!is_array($snapshot['tally'] ?? null)) {
+            return $this->fault('These results could not be read.', 'not_published');
         }
-        if ($rs->status !== 'published') {
-            return ProcessingError($rs->status, 'Not published.');
-        }
+        $r = Success((int) $event['voting_event_id']);
+        $r['Event'] = $event;
+        $r['Tally'] = $snapshot['tally'];
+        return $r;
+    }
+
+    /** This event, for this logged-in member: may they vote, and what have they done so far. */
+    public function voter_state($voting_event_id, $mundane_id)
+    {
+        $event_id = (int) $voting_event_id;
+        $voter    = (int) $mundane_id;
+        $event    = $this->eventRow($event_id);
+        $as_of    = $event['closed_at'] !== null ? VotingClock::dateOf($event['closed_at']) : null;
+        $elig     = $this->check_eligibility_live($voter, $event['scope_type'], $event['scope_id'], $as_of);
+        $ballot   = $this->active_ballot_for_voter($event_id, $voter);
         return [
-            'Status' => 0,
-            'Event' => ['title' => $rs->title, 'event_type' => $rs->event_type, 'scope_type' => $rs->scope_type, 'scope_id' => (int)$rs->scope_id, 'start_date' => $rs->start_date, 'end_date' => $rs->end_date, 'eligible_count' => (int)$rs->eligible_count, 'ballots_cast' => (int)$rs->ballots_cast],
-            'Tally' => json_decode($rs->tally_snapshot, true) ?: [],
+            'eligible'     => $elig['eligible'],
+            'can_vote'     => $elig['eligible'] || ($elig['provisional_possible'] && (int) $event['allow_provisional'] === 1)
+                || ($ballot && (int) $ballot['is_provisional'] === 0 && $elig['reason']['code'] !== 'suspended'),
+            'will_be_held' => !$elig['eligible'] && !($ballot && (int) $ballot['is_provisional'] === 0) && $elig['provisional_possible'],
+            'reason'       => $elig['reason'],
+            'ballot'       => $ballot,
+            'votes'        => $ballot ? $this->active_ballot_votes((int) $ballot['voting_ballot_id']) : [],
+            'recorded'     => $ballot ? $this->describeBallot($event_id, (int) $ballot['voting_ballot_id']) : [],
+            'pending'      => $ballot ? $this->pending_revote_race_ids($event_id, $voter) : [],
         ];
     }
 
-    public function GetEligibilityCheck($request)
+    /** Events for a scope's voting page. Drafts are only listed for people who can manage them. */
+    public function ListEventsForScope($request)
     {
-        // Used by the voter ballot page to render eligibility status before showing the ballot.
-        $mundane_id = Ork3::$Lib->authorization->IsAuthorized($request['Token']);
-        if (!valid_id($mundane_id)) {
-            return NoAuthorization();
+        $scope_type = ($request['ScopeType'] ?? '') === 'park' ? 'park' : 'kingdom';
+        $scope_id   = (int) ($request['ScopeId'] ?? 0);
+        $viewer     = (int) ($request['ViewerId'] ?? 0);
+        $officer    = $this->user_can_run_in_scope($viewer, $scope_type, $scope_id);
+        $events = [];
+        foreach ($this->rows('SELECT e.voting_event_id, e.event_type, e.title, e.start_date, e.end_date, e.closed_at, e.status, e.ready_at, e.reopened_at, e.published_at,
+                (vr.mundane_id IS NOT NULL) AS is_delegate, (ab.voting_ballot_id IS NOT NULL) AS voted
+            FROM ' . DB_PREFIX . 'voting_event e
+            LEFT JOIN ' . DB_PREFIX . "voting_runner vr ON vr.voting_event_id = e.voting_event_id AND vr.mundane_id = $viewer
+            LEFT JOIN " . DB_PREFIX . "voting_active_ballot ab ON ab.voting_event_id = e.voting_event_id AND ab.voter_mundane_id = $viewer
+            WHERE e.scope_type = '$scope_type' AND e.scope_id = $scope_id ORDER BY e.end_date DESC, e.voting_event_id DESC") as $e) {
+            $e['can_manage'] = $officer || ((int) $e['is_delegate'] === 1 && !in_array($e['status'], ['published', 'cancelled'], true));
+            $paused = $e['status'] === 'draft' && $e['reopened_at'] !== null;
+            if ($e['can_manage'] || $paused || !in_array($e['status'], ['draft'], true)) {
+                $events[] = $e;
+            }
         }
-        $voting_event_id = (int)($request['VotingEventId'] ?? 0);
-        if (!$voting_event_id) {
-            return InvalidParameter();
+        $r = Success(count($events));
+        $r['Events'] = $events;
+        return $r;
+    }
+
+    /**
+     * Votes open now for a member of this kingdom/park, with what the member
+     * still has to do in each. $with_reasons also works out whether they may vote.
+     */
+    private function openVotes(int $mundane_id, int $kingdom_id, int $park_id, bool $with_reasons = false): array
+    {
+        $now  = VotingClock::now();
+        $rows = $this->rows('SELECT e.voting_event_id, e.title, e.event_type, e.scope_type, e.scope_id, e.end_date, e.allow_provisional,
+                b.voting_ballot_id, b.is_provisional
+            FROM ' . DB_PREFIX . 'voting_event e
+            LEFT JOIN ' . DB_PREFIX . "voting_active_ballot ab ON ab.voting_event_id = e.voting_event_id AND ab.voter_mundane_id = $mundane_id
+            LEFT JOIN " . DB_PREFIX . "voting_ballot b ON b.voting_ballot_id = ab.voting_ballot_id
+            WHERE e.status = 'open' AND e.end_date > :now
+              AND ((e.scope_type = 'kingdom' AND e.scope_id = $kingdom_id) OR (e.scope_type = 'park' AND e.scope_id = $park_id))
+            ORDER BY e.end_date", [':now' => $now]);
+        $standing = [];
+        foreach ($rows as &$e) {
+            $id = (int) $e['voting_event_id'];
+            $e['end_iso']   = VotingClock::iso($e['end_date']);
+            $e['end_label'] = VotingClock::label($e['end_date']);
+            $e['voted']     = $e['voting_ballot_id'] !== null ? 1 : 0;
+            $e['held']      = (int) $e['is_provisional'];
+            $e['pending']   = $e['voted'] ? count($this->pending_revote_race_ids($id, $mundane_id)) : 0;
+            $e['withdrawn'] = $e['voted'] ? $this->rows('SELECT c.label, r.title AS race_title FROM ' . DB_PREFIX . 'voting_vote v
+                JOIN ' . DB_PREFIX . 'voting_choice c ON c.voting_choice_id = v.voting_choice_id JOIN ' . DB_PREFIX . 'voting_race r ON r.voting_race_id = v.voting_race_id
+                WHERE v.voting_ballot_id = ' . (int) $e['voting_ballot_id'] . ' AND c.withdrawn_at IS NOT NULL') : [];
+            $e['blocked']   = '';
+            if ($with_reasons && !$e['voted']) {
+                $key = $e['scope_type'] . $e['scope_id'];
+                $s   = $standing[$key] ??= $this->check_eligibility_live($mundane_id, $e['scope_type'], $e['scope_id']);
+                if (!$s['eligible'] && !($s['provisional_possible'] && (int) $e['allow_provisional'])) {
+                    $e['blocked'] = $s['reason']['text'];
+                }
+            }
+            unset($e['voting_ballot_id'], $e['is_provisional'], $e['allow_provisional']);
         }
-        global $DB;
-        $DB->Clear();
-        $rs = $DB->DataSet("SELECT scope_type, scope_id, allow_provisional FROM " . DB_PREFIX . "voting_event WHERE voting_event_id = " . $voting_event_id);
-        if (!$rs || !$rs->Next()) {
-            return ProcessingError('', 'Event not found.');
+        return $rows;
+    }
+
+    /** Open votes for a player, wherever they belong. Backs the profile banner. */
+    public function ActiveEventsForVoter($request)
+    {
+        $id = (int) ($request['MundaneId'] ?? 0);
+        $p  = $this->row('SELECT kingdom_id, park_id FROM ' . DB_PREFIX . "mundane WHERE mundane_id = $id");
+        $r  = Success();
+        $r['Events'] = $p ? $this->openVotes($id, (int) $p['kingdom_id'], (int) $p['park_id'], true) : [];
+        return $r;
+    }
+
+    /**
+     * For the kingdom and park pages: is voting switched on here, and which
+     * votes are open. A park page lists its kingdom's votes too.
+     */
+    public function scope_card($scope_type, $scope_id, $viewer_id)
+    {
+        $kingdom_id = $this->kingdomOf($scope_type, (int) $scope_id);
+        $open = $this->openVotes((int) $viewer_id, $kingdom_id, $scope_type === 'park' ? (int) $scope_id : 0);
+        $any  = $open || $this->row('SELECT 1 AS ok FROM ' . DB_PREFIX . "voting_event WHERE scope_type = :t AND scope_id = :i AND status IN ('open','closed','published') LIMIT 1", [':t' => $scope_type, ':i' => (int) $scope_id]);
+        // Where voting is switched off and nothing has ever run, only an ORK administrator sees the way in.
+        return ['link' => $any || $this->voting_enabled($scope_type, $scope_id) || $this->user_is_admin((int) $viewer_id), 'open' => $open];
+    }
+
+    /**
+     * Player search for the voting pages: active players of the scope's
+     * kingdom, the park's own first. $members_only keeps a park to its own
+     * members (paper ballots).
+     */
+    public function search_players_in_scope($scope_type, $scope_id, $q, $limit = 15, $members_only = false)
+    {
+        $scope_type = strtolower((string) $scope_type);
+        $scope_id   = (int) $scope_id;
+        $q = trim((string) $q);
+        if (!in_array($scope_type, ['kingdom', 'park'], true) || mb_strlen($q) < 2) {
+            return [];
         }
-        $elig = $this->check_eligibility_live($mundane_id, $rs->scope_type, $rs->scope_id);
-        $reason = $elig['reason'] ?? ['code' => 'unknown', 'text' => 'You are not currently eligible to vote in this event.', 'short' => 0, 'fix' => null];
-        return [
-            'Status' => 0,
-            'Eligible' => $elig['eligible'],
-            'ProvisionalPossible' => $elig['provisional_possible'],
-            'AllowProvisional' => (int)$rs->allow_provisional,
-            'Reason' => $reason['code'],
-            'ReasonText' => $reason['text'],
-            'ReasonShort' => (int)$reason['short'],
-            'FixUrl' => $reason['fix'],
-        ];
+        $kingdom_id = $this->kingdomOf($scope_type, $scope_id);
+        $park_id    = $scope_type === 'park' ? $scope_id : 0;
+        $like       = addcslashes($q, '\\%_');
+        $params     = [];
+        foreach (['a', 'b', 'c', 'd'] as $k) {
+            $params[':' . $k] = '%' . $like . '%';
+        }
+        $params[':start'] = $like . '%';
+        return $this->rows('SELECT m.mundane_id, COALESCE(NULLIF(m.persona, \'\'), m.username) AS name, m.username, p.name AS park_name
+            FROM ' . DB_PREFIX . 'mundane m LEFT JOIN ' . DB_PREFIX . "park p ON p.park_id = m.park_id
+            WHERE m.suspended = 0 AND m.active = 1 AND m.kingdom_id = $kingdom_id" . ($members_only && $park_id ? " AND m.park_id = $park_id" : '') . "
+              AND (m.persona LIKE :a OR m.given_name LIKE :b OR m.surname LIKE :c OR m.username LIKE :d)
+            ORDER BY (m.park_id = $park_id) DESC, (m.persona LIKE :start) DESC, m.persona LIMIT " . (int) $limit, $params);
     }
 
     // ════════════════════════════════════════════════════════════════════
-    //                          PURE TALLY ENGINE
+    //                        MERGED ACCOUNTS
     // ════════════════════════════════════════════════════════════════════
 
-    public static function tally_pure(array $race, array $ballots): array
+    /**
+     * Two accounts are one person: move everything to the account being kept.
+     * Where both voted in the same event only one ballot stays current — a
+     * counted one over a held one, then the later. Called by Player::MergePlayer.
+     */
+    public function merge_player($from_id, $to_id)
     {
-        if ($race['race_type'] === 'yesno') {
-            $result = self::tally_confidence($race, $ballots);
-        } elseif ($race['race_type'] === 'position' && count($race['choices']) === 1) {
-            $result = self::tally_confidence($race, $ballots);
-        } elseif ($race['race_type'] === 'multichoice') {
-            $result = self::tally_plurality($race, $ballots);
-        } else {
-            switch ($race['voting_mode']) {
-                case 'plurality': $result = self::tally_plurality($race, $ballots);
-                    break;
-                case 'majority':  $result = self::tally_majority($race, $ballots);
-                    break;
-                case 'irv':       $result = self::tally_irv($race, $ballots);
-                    break;
-                default: return ['outcome' => 'error', 'error' => 'unknown voting mode'];
-            }
+        $from = (int) $from_id;
+        $to   = (int) $to_id;
+        if ($from <= 0 || $to <= 0 || $from === $to) {
+            return;
         }
-        return self::apply_quorum($race, $ballots, $result);
-    }
+        $this->transaction(function () use ($from, $to) {
+            $both = $this->rows('SELECT a.voting_event_id, e.status, a.voting_ballot_id AS from_ballot, b.voting_ballot_id AS to_ballot,
+                    fb.is_provisional AS from_held, tb.is_provisional AS to_held, fb.submitted_at AS from_at, tb.submitted_at AS to_at
+                FROM ' . DB_PREFIX . 'voting_active_ballot a
+                JOIN ' . DB_PREFIX . "voting_active_ballot b ON b.voting_event_id = a.voting_event_id AND b.voter_mundane_id = $to
+                JOIN " . DB_PREFIX . 'voting_event e ON e.voting_event_id = a.voting_event_id
+                JOIN ' . DB_PREFIX . 'voting_ballot fb ON fb.voting_ballot_id = a.voting_ballot_id
+                JOIN ' . DB_PREFIX . "voting_ballot tb ON tb.voting_ballot_id = b.voting_ballot_id
+                WHERE a.voter_mundane_id = $from");
+            foreach ($both as $x) {
+                $keep_from = [-(int) $x['from_held'], $x['from_at']] > [-(int) $x['to_held'], $x['to_at']];
+                [$keep, $drop, $drop_voter] = $keep_from ? [$x['from_ballot'], $x['to_ballot'], $to] : [$x['to_ballot'], $x['from_ballot'], $from];
+                $this->write('DELETE FROM ' . DB_PREFIX . 'voting_active_ballot WHERE voting_event_id = ' . (int) $x['voting_event_id'] . " AND voter_mundane_id = $drop_voter");
+                $this->update('voting_ballot', 'voting_ballot_id', (int) $drop, ['superseded_by_ballot_id' => (int) $keep]);
+            }
+            $touched = array_column($this->rows('SELECT DISTINCT voting_event_id FROM ' . DB_PREFIX . "voting_ballot WHERE voter_mundane_id = $from"), 'voting_event_id');
 
-    private static function apply_quorum(array $race, array $ballots, array $result): array
-    {
-        $qc = (int)($race['quorum_count'] ?? 0);
-        $qf = (isset($race['quorum_fraction']) && $race['quorum_fraction'] !== null && $race['quorum_fraction'] !== '')
-            ? (float)$race['quorum_fraction'] : null;
-        if ($qc <= 0 && ($qf === null || $qf <= 0)) {
-            return $result; // quorum not configured
-        }
-        $turnout = count($ballots);
-        $ec = (isset($race['eligible_count']) && $race['eligible_count'] !== null)
-            ? (int)$race['eligible_count'] : null;
-        $required = $qc > 0 ? $qc : 0;
-        if ($qf !== null && $qf > 0) {
-            if ($ec === null) {
-                $result['quorum'] = ['required' => null, 'turnout' => $turnout, 'evaluable' => false,
-                    'met' => null, 'message' => 'quorum not evaluable — eligible roll not frozen'];
-                return $result;
+            // Keyed on (event, player): move what fits, drop the duplicate that is left.
+            foreach (['voting_active_ballot' => 'voter_mundane_id', 'voting_revote' => 'voter_mundane_id', 'voting_runner' => 'mundane_id', 'voting_eligibility_snapshot' => 'mundane_id'] as $table => $column) {
+                $this->write('UPDATE IGNORE ' . DB_PREFIX . "$table SET $column = $to WHERE $column = $from");
+                $this->write('DELETE FROM ' . DB_PREFIX . "$table WHERE $column = $from");
             }
-            $required = max($required, (int)ceil($qf * $ec));
-        }
-        $met = $turnout >= $required;
-        $result['quorum'] = ['required' => $required, 'turnout' => $turnout, 'evaluable' => true, 'met' => $met];
-        if (!$met) {
-            $result['underlying_outcome'] = $result['outcome'];
-            $result['outcome'] = 'no_quorum';
-        }
-        return $result;
-    }
-
-    private static function tally_confidence(array $race, array $ballots): array
-    {
-        $yes_id = null;
-        $no_id = null;
-        foreach ($race['choices'] as $c) {
-            if (!empty($c['is_yes']) || strcasecmp($c['label'], 'Yes') === 0) {
-                $yes_id = $c['id'];
-            }
-            if (!empty($c['is_no'])  || strcasecmp($c['label'], 'No')  === 0) {
-                $no_id  = $c['id'];
-            }
-        }
-        if ($yes_id === null && count($race['choices']) > 0) {
-            $yes_id = $race['choices'][0]['id'];
-        }
-
-        $yes = 0;
-        $no = 0;
-        $abstain = 0;
-        $nota = 0;
-        foreach ($ballots as $b) {
-            foreach ($b['votes'] as $v) {
-                if (!empty($v['is_abstain'])) {
-                    $abstain++;
-                    break;
-                }
-                if (!empty($v['is_nota'])) {
-                    $nota++;
-                    break;
-                }
-                if ($v['choice_id'] === $yes_id) {
-                    $yes++;
-                    break;
-                }
-                if ($v['choice_id'] === $no_id) {
-                    $no++;
-                    break;
+            $columns = [
+                'voting_ballot'  => ['voter_mundane_id', 'entered_by_runner_id', 'provisional_released_by_mundane_id'],
+                'voting_choice'  => ['candidate_mundane_id', 'withdrawn_by_mundane_id'],
+                'voting_audit'   => ['actor_mundane_id'],
+                'voting_race'    => ['tie_resolved_by_mundane_id', 'no_majority_resolved_by_mundane_id'],
+                'voting_event'   => ['created_by_mundane_id', 'published_by_mundane_id', 'reopened_by_mundane_id', 'quorum_overridden_by_mundane_id', 'ready_by_mundane_id', 'cancelled_by_mundane_id'],
+                'voting_kingdom' => ['changed_by_mundane_id'],
+            ];
+            foreach ($columns as $table => $list) {
+                foreach ($list as $column) {
+                    $this->write('UPDATE ' . DB_PREFIX . "$table SET $column = $to WHERE $column = $from");
                 }
             }
-        }
-        if (!empty($race['allow_none_of_above']) && $nota > 0 && !empty($race['nota_counts_as'])) {
-            if ($race['nota_counts_as'] === 'no') {
-                $no += $nota;
+            foreach (['voter_mundane_id', 'candidate_mundane_id', 'delegate'] as $key) {
+                $this->write('UPDATE ' . DB_PREFIX . "voting_audit SET detail = JSON_REPLACE(detail, '$.$key', $to) WHERE JSON_VALUE(detail, '$.$key') = '$from'");
             }
-            if ($race['nota_counts_as'] === 'abstain') {
-                $abstain += $nota;
-            }
-            $nota = 0;
-        }
-        // Single-candidate position confidence: there is no explicit 'No' choice in the DB,
-        // so the voter UI represents 'No' as a NOTA vote. Always count those as No.
-        if ($no_id === null && $nota > 0) {
-            $no += $nota;
-            $nota = 0;
-        }
-        $basis = ($race['majority_denominator'] ?? 'choice_votes') === 'ballots_cast' ? 'ballots_cast' : 'choice_votes';
-        if ($basis === 'ballots_cast') {
-            $denominator = $yes + $no + $abstain + $nota;
-            if ($yes * 2 > $denominator) {
-                $outcome = 'pass';
-            } elseif ($no * 2 > $denominator) {
-                $outcome = 'fail';
-            } elseif ($yes === $no) {
-                $outcome = 'tie';
-            } else {
-                $outcome = 'fail';
-            }
-        } else {
-            $denominator = $yes + $no;
-            $outcome = 'tie';
-            if ($yes > $no) {
-                $outcome = 'pass';
-            } elseif ($no > $yes) {
-                $outcome = 'fail';
-            }
-        }
-        return [
-            'outcome' => $outcome,
-            'yes' => $yes, 'no' => $no, 'abstain' => $abstain, 'nota' => $nota,
-            'denominator' => $denominator,
-            'denominator_basis' => $basis,
-            'winner_share' => $denominator > 0 ? round((max($yes, $no) / $denominator) * 100, 1) : 0,
-            'tie' => $outcome === 'tie' ? true : null,
-        ];
-    }
-
-    private static function tally_plurality(array $race, array $ballots): array
-    {
-        $counts = [];
-        foreach ($race['choices'] as $c) {
-            $counts[$c['id']] = 0;
-        }
-        $abstain = 0;
-        $nota = 0;
-        foreach ($ballots as $b) {
-            foreach ($b['votes'] as $v) {
-                if (!empty($v['is_abstain'])) {
-                    $abstain++;
-                    break;
-                }
-                if (!empty($v['is_nota'])) {
-                    $nota++;
-                    break;
-                }
-                if ($v['choice_id'] !== null && isset($counts[$v['choice_id']])) {
-                    $counts[$v['choice_id']]++;
-                    break;
+            $doubled = array_column($both, 'status', 'voting_event_id');
+            foreach ($touched as $event_id) {
+                $this->audit((int) $event_id, 'player_merged', ['voter_mundane_id' => $to, 'duplicate_ballot' => isset($doubled[$event_id]) ? 1 : 0]);
+                if (($doubled[$event_id] ?? '') === 'closed') {
+                    $this->refreshTurnout((int) $event_id);
                 }
             }
-        }
-        $withdrawn = [];
-        foreach ($race['choices'] as $c) {
-            if (!empty($c['withdrawn_at'])) {
-                $withdrawn[$c['id']] = true;
-            }
-        }
-        // Natural top (includes withdrawn) — reported for transparency only.
-        $natural_max = empty($counts) ? 0 : max($counts);
-        $natural_top = null;
-        foreach ($counts as $id => $n) {
-            if ($n === $natural_max && $natural_max > 0) {
-                $natural_top = $id;
-                break;
-            }
-        }
-        // Winner eligibility excludes withdrawn choices.
-        $eligible = [];
-        foreach ($counts as $id => $n) {
-            if (empty($withdrawn[$id])) {
-                $eligible[$id] = $n;
-            }
-        }
-        $max = empty($eligible) ? 0 : max($eligible);
-        $top = [];
-        foreach ($eligible as $id => $n) {
-            if ($n === $max && $max > 0) {
-                $top[] = $id;
-            }
-        }
-        if (count($top) === 1) {
-            return ['outcome' => 'win', 'winner_choice_id' => $top[0],
-                'counts' => $counts, 'abstain' => $abstain, 'nota' => $nota, 'tie' => null,
-                'natural_top_choice_id' => $natural_top];
-        }
-        if ($max === 0) {
-            return ['outcome' => 'no_votes', 'winner_choice_id' => null,
-                'counts' => $counts, 'abstain' => $abstain, 'nota' => $nota, 'tie' => null,
-                'natural_top_choice_id' => $natural_top];
-        }
-        sort($top);
-        return ['outcome' => 'tie', 'winner_choice_id' => null,
-            'counts' => $counts, 'abstain' => $abstain, 'nota' => $nota, 'tie' => $top,
-            'natural_top_choice_id' => $natural_top];
-    }
-
-    private static function tally_majority(array $race, array $ballots): array
-    {
-        $plur = self::tally_plurality($race, $ballots);
-        if ($plur['outcome'] === 'tie') {
-            return $plur;
-        }
-        if ($plur['outcome'] === 'no_votes') {
-            return $plur;
-        }
-        $basis = ($race['majority_denominator'] ?? 'choice_votes') === 'ballots_cast' ? 'ballots_cast' : 'choice_votes';
-        $choice_votes = array_sum($plur['counts']); // includes withdrawn counts (transparency)
-        $denominator = $basis === 'ballots_cast'
-            ? $choice_votes + ($plur['abstain'] ?? 0) + ($plur['nota'] ?? 0)
-            : $choice_votes;
-        $winner_count = $plur['counts'][$plur['winner_choice_id']];
-        $plur['denominator'] = $denominator;
-        $plur['denominator_basis'] = $basis;
-        $plur['winner_share'] = $denominator > 0 ? round(($winner_count / $denominator) * 100, 1) : 0;
-        if ($denominator > 0 && $winner_count * 2 > $denominator) {
-            return $plur;
-        }
-        return [
-            'outcome' => 'no_majority',
-            'winner_choice_id' => null,
-            'counts' => $plur['counts'],
-            'abstain' => $plur['abstain'],
-            'nota' => $plur['nota'],
-            'natural_top_choice_id' => $plur['natural_top_choice_id'] ?? null,
-            'denominator' => $denominator,
-            'denominator_basis' => $basis,
-            'winner_share' => $plur['winner_share'],
-            'tie' => null,
-        ];
-    }
-
-    private static function tally_irv(array $race, array $ballots): array
-    {
-        $sequences = [];
-        $abstained = 0;
-        foreach ($ballots as $b) {
-            $ranked = [];
-            foreach ($b['votes'] as $v) {
-                if (!empty($v['is_abstain']) || !empty($v['is_nota'])) {
-                    continue;
-                }
-                if ($v['rank'] === null || $v['choice_id'] === null) {
-                    continue;
-                }
-                $ranked[] = ['rank' => (int)$v['rank'], 'choice_id' => $v['choice_id']];
-            }
-            if (empty($ranked)) {
-                $abstained++;
-                continue;
-            }
-            usort($ranked, fn ($a, $b) => $a['rank'] - $b['rank']);
-            $sequences[] = array_values(array_map(fn ($r) => $r['choice_id'], $ranked));
-        }
-
-        $candidates = array_map(fn ($c) => $c['id'], $race['choices']);
-        $eliminated = [];
-        foreach ($race['choices'] as $c) {
-            if (!empty($c['withdrawn_at'])) {
-                $eliminated[] = $c['id'];
-            }
-        }
-        $rounds = [];
-
-        while (true) {
-            $counts = array_fill_keys(array_diff($candidates, $eliminated), 0);
-            $exhausted_this_round = 0;
-            $active_total = 0;
-            foreach ($sequences as $seq) {
-                $head = null;
-                foreach ($seq as $cid) {
-                    if (!in_array($cid, $eliminated)) {
-                        $head = $cid;
-                        break;
-                    }
-                }
-                // Guard against a dangling head id (not a tracked candidate) auto-vivifying a
-                // phantom entry in $counts — mirrors tally_plurality's isset() guard.
-                if ($head === null || !isset($counts[$head])) {
-                    $exhausted_this_round++;
-                    continue;
-                }
-                $counts[$head]++;
-                $active_total++;
-            }
-
-            $max = empty($counts) ? 0 : max($counts);
-            $winners = [];
-            foreach ($counts as $cid => $n) {
-                if ($n === $max && $max > 0) {
-                    $winners[] = $cid;
-                }
-            }
-            $majority_threshold = intdiv($active_total, 2) + 1;
-
-            if (count($winners) === 1 && $counts[$winners[0]] >= $majority_threshold) {
-                $rounds[] = ['round' => count($rounds) + 1, 'counts' => $counts, 'eliminated' => null,
-                    'winner' => $winners[0], 'exhausted_this_round' => $exhausted_this_round];
-                $total_ballots = count($sequences);
-                return ['outcome' => 'win', 'winner_choice_id' => $winners[0], 'rounds' => $rounds, 'tie' => null,
-                    'abstained' => $abstained,
-                    'total_ballots' => $total_ballots,
-                    'winner_votes' => $counts[$winners[0]],
-                    'winner_share_total' => $total_ballots > 0 ? round(($counts[$winners[0]] / $total_ballots) * 100, 1) : 0,
-                    'winner_is_overall_majority' => $counts[$winners[0]] * 2 > $total_ballots];
-            }
-
-            if (count($counts) === 1) {
-                $only = array_key_first($counts);
-                // All ballots exhausted before a survivor accrued any vote — do not crown a
-                // zero-vote "winner". Report no_votes (mirrors the plurality no-votes outcome).
-                if ((int)$counts[$only] === 0) {
-                    $rounds[] = ['round' => count($rounds) + 1, 'counts' => $counts, 'eliminated' => null,
-                        'winner' => null, 'exhausted_this_round' => $exhausted_this_round];
-                    return ['outcome' => 'no_votes', 'winner_choice_id' => null, 'rounds' => $rounds, 'tie' => null, 'abstained' => $abstained];
-                }
-                $rounds[] = ['round' => count($rounds) + 1, 'counts' => $counts, 'eliminated' => null,
-                    'winner' => $only, 'exhausted_this_round' => $exhausted_this_round];
-                $total_ballots = count($sequences);
-                return ['outcome' => 'win', 'winner_choice_id' => $only, 'rounds' => $rounds, 'tie' => null,
-                    'abstained' => $abstained,
-                    'total_ballots' => $total_ballots,
-                    'winner_votes' => $counts[$only],
-                    'winner_share_total' => $total_ballots > 0 ? round(($counts[$only] / $total_ballots) * 100, 1) : 0,
-                    'winner_is_overall_majority' => $counts[$only] * 2 > $total_ballots];
-            }
-
-            if (count($counts) === 2 && count($winners) === 2 && $counts[$winners[0]] === $counts[$winners[1]]) {
-                $rounds[] = ['round' => count($rounds) + 1, 'counts' => $counts, 'eliminated' => null,
-                    'tie' => $winners, 'exhausted_this_round' => $exhausted_this_round];
-                sort($winners);
-                return ['outcome' => 'tie_at_final', 'winner_choice_id' => null, 'rounds' => $rounds, 'tie' => $winners, 'abstained' => $abstained];
-            }
-
-            $min = min($counts);
-            $lowest = [];
-            foreach ($counts as $cid => $n) {
-                if ($n === $min) {
-                    $lowest[] = $cid;
-                }
-            }
-            if (count($lowest) > 1) {
-                $rounds[] = ['round' => count($rounds) + 1, 'counts' => $counts, 'eliminated' => null,
-                    'tie' => $lowest, 'exhausted_this_round' => $exhausted_this_round];
-                sort($lowest);
-                return ['outcome' => 'tie_at_elimination', 'winner_choice_id' => null, 'rounds' => $rounds, 'tie' => $lowest, 'abstained' => $abstained];
-            }
-
-            $rounds[] = ['round' => count($rounds) + 1, 'counts' => $counts,
-                'eliminated' => $lowest[0], 'exhausted_this_round' => $exhausted_this_round];
-            $eliminated[] = $lowest[0];
-        }
+        });
     }
 }
