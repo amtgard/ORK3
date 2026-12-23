@@ -29,6 +29,9 @@ html[data-theme="dark"] .pk-manage-recs,
 html[data-theme="dark"] .kn-manage-recs,
 html[data-theme="dark"] .pk-manage-recs:hover,
 html[data-theme="dark"] .kn-manage-recs:hover { color: #fff !important; }
+/* The hero's "Regalia" entry is an <a> too; keep the button's own text color. */
+html[data-theme="dark"] #theme_container a.pn-btn-white,
+html[data-theme="dark"] #theme_container a.pn-btn-white:hover { color: var(--ork-text); }
 html[data-theme="dark"] .pn-btn-secondary,
 html[data-theme="dark"] .kn-btn-secondary,
 html[data-theme="dark"] .pk-btn-secondary,

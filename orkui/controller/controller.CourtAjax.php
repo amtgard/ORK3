@@ -244,7 +244,8 @@ class Controller_CourtAjax extends Controller
     // -----------------------------------------------------------------------
     // update_court
     // POST: CourtId, Name (opt), CourtDate (opt), EventCalendarDetailId (opt),
-    //       RecorderMundaneId (opt) — only the keys present are written.
+    //       RecorderMundaneId (opt), Grantor (opt; Court::resolveGrantor choice)
+    //       — only the keys present are written.
     // -----------------------------------------------------------------------
     public function update_court($p = null)
     {
@@ -257,7 +258,7 @@ class Controller_CourtAjax extends Controller
 
         // Partial: only the keys the client actually sent are written.
         $fields = [];
-        foreach (['Name', 'CourtDate', 'EventCalendarDetailId', 'RecorderMundaneId', 'IssuedBy'] as $key) {
+        foreach (['Name', 'CourtDate', 'EventCalendarDetailId', 'RecorderMundaneId', 'IssuedBy', 'Grantor'] as $key) {
             if (array_key_exists($key, $_POST)) {
                 $fields[$key] = $_POST[$key];
             }
@@ -276,6 +277,13 @@ class Controller_CourtAjax extends Controller
             if (!$this->Court->can_set_issued_by($uid, $court)) {
                 $this->jsonOut(['status' => 1, 'error' => 'Only kingdom officers can change whether this is a Kingdom Court.']);
             }
+        }
+
+        if (array_key_exists('Grantor', $fields)) {
+            if (array_key_exists('IssuedBy', $fields)) {
+                $this->jsonOut(['status' => 1, 'error' => 'Save the court type first, then choose the grantor.']);
+            }
+            $this->requireGrantor($court_id, $fields['Grantor']);
         }
 
         if (array_key_exists('CourtDate', $fields) && !$this->validCourtDate($fields['CourtDate'])) {
@@ -306,7 +314,21 @@ class Controller_CourtAjax extends Controller
             $this->jsonOut(['status' => 1, 'error' => 'This court could not be updated. A completed court cannot be edited.']);
         }
 
-        $this->jsonOut(['status' => 0, 'heldBeforeToday' => !empty($this->Court->get_court_detail($court_id)['HeldBeforeToday'])]);
+        $this->jsonOut([
+            'status'          => 0,
+            'heldBeforeToday' => !empty($this->Court->get_court_detail($court_id)['HeldBeforeToday']),
+            'giver_options'   => $this->Court->get_court_giver_options($court_id),
+        ]);
+    }
+
+    /** Refuse a grantor choice Court would refuse, saying why; else its giver entry ([] = automatic). */
+    private function requireGrantor($court_id, $choice)
+    {
+        $grantor = $this->Court->resolve_grantor($court_id, $choice);
+        if ($grantor === null) {
+            $this->jsonOut(['status' => 1, 'error' => 'That grantor could not be set. The office may have changed hands, or the player is a Legend and this court has not been held yet. Reload and choose again.']);
+        }
+        return $grantor;
     }
 
     // -----------------------------------------------------------------------
@@ -419,6 +441,36 @@ class Controller_CourtAjax extends Controller
         }
 
         $this->jsonOut(['status' => 0]);
+    }
+
+    // -----------------------------------------------------------------------
+    // move_award
+    // POST: CourtAwardId, TargetCourtId
+    // Move an open (planned/announced) line to another court of the same kingdom.
+    // The caller must be able to manage BOTH courts.
+    // -----------------------------------------------------------------------
+    public function move_award($p = null)
+    {
+        $court_award_id  = (int)($_POST['CourtAwardId'] ?? 0);
+        $target_court_id = (int)($_POST['TargetCourtId'] ?? 0);
+        if (!valid_id($court_award_id) || !valid_id($target_court_id)) {
+            $this->jsonOut(['status' => 1, 'error' => 'Invalid award or court.']);
+        }
+        $source_court_id = $this->Court->get_court_award_court_id($court_award_id);
+        if (!$source_court_id) {
+            $this->jsonOut(['status' => 1, 'error' => 'Award not found.']);
+        }
+        list(, $source) = $this->requireCourtAuth($source_court_id);
+        list(, $target) = $this->requireCourtAuth($target_court_id);
+        if ((int)$source['KingdomId'] !== (int)$target['KingdomId']) {
+            $this->jsonOut(['status' => 1, 'error' => 'An award can only move to a court in the same kingdom.']);
+        }
+
+        $res = $this->Court->move_award($court_award_id, $target_court_id);
+        if (empty($res['ok'])) {
+            $this->jsonOut(['status' => 1, 'error' => $res['error'] ?? 'Could not move the award.']);
+        }
+        $this->jsonOut(['status' => 0, 'targetName' => $target['Name']]);
     }
 
     // -----------------------------------------------------------------------
@@ -545,7 +597,8 @@ class Controller_CourtAjax extends Controller
     // -----------------------------------------------------------------------
     // update_award
     // POST: CourtAwardId, Notes, PublicComment, PublicCommentCleared,
-    //       PassToLocal, ScrollMakerId, RegaliaMakerId, RowVersion (opt). Field edits only — never status (QW#4).
+    //       PassToLocal, ScrollMakerId, Grantor, RowVersion (opt). Field edits only — never status (QW#4).
+    //       Regalia is saved by the regalia_item_* actions below.
     // -----------------------------------------------------------------------
     public function update_award($p = null)
     {
@@ -559,7 +612,7 @@ class Controller_CourtAjax extends Controller
             $this->jsonOut(['status' => 1, 'error' => 'Award not found.']);
         }
 
-        $this->requireCourtAuth($court_id);
+        [$uid] = $this->requireCourtAuth($court_id);
 
         // PARTIAL by design (spec 0.6): only keys present in $_POST are written —
         // an omitted key now means "leave that column alone", never "clear it".
@@ -583,8 +636,16 @@ class Controller_CourtAjax extends Controller
         if (array_key_exists('ScrollMakerId', $_POST)) {
             $fields['ScrollMakerId'] = (int)$_POST['ScrollMakerId'];
         }
-        if (array_key_exists('RegaliaMakerId', $_POST)) {
-            $fields['RegaliaMakerId'] = (int)$_POST['RegaliaMakerId'];
+        // Only a page from before regalia was a list of pieces still sends this, on
+        // every save. Unchanged, it is ignored. Changed, nothing is saved: status 1,
+        // because status 9 would make that page refresh and send it again for ever.
+        if (array_key_exists('RegaliaMakerId', $_POST)
+            && (int)$_POST['RegaliaMakerId'] !== $this->Court->get_court_award_regalia_maker($court_award_id)) {
+            $this->jsonOut(['status' => 1, 'error' => 'This page is out of date. Reload it to change regalia.']);
+        }
+        if (array_key_exists('Grantor', $_POST)) {
+            $fields['Grantor'] = trim((string)$_POST['Grantor']);
+            $this->requireGrantor($court_id, $fields['Grantor']);
         }
 
         if (!$fields) {
@@ -605,25 +666,22 @@ class Controller_CourtAjax extends Controller
         $expectedRowVersion = (isset($_POST['RowVersion']) && $_POST['RowVersion'] !== '')
             ? (int)$_POST['RowVersion'] : null;
 
-        // The write and the maker rule (a maker assigned to a Pending item makes it
-        // Assigned; cleared from an Assigned item, Pending) are one domain call. When
-        // the rule moves a status, the answer carries both statuses and the line's
-        // new RowVersion.
-        $res = $this->Court->update_award_tracked($court_award_id, $fields, $expectedRowVersion);
-        $ok = $res['ok'];
-        if (!$ok && $expectedRowVersion !== null) {
+        // The write and the maker rule (a maker assigned to a Pending scroll makes it
+        // Assigned; cleared from an Assigned one, Pending) are one domain call. When
+        // the rule moves the status, the answer carries it and the line's new RowVersion.
+        $result = $this->Court->update_award_with_maker_rule($court_award_id, $fields, $expectedRowVersion);
+        if (!$result['ok'] && $expectedRowVersion !== null) {
             // status 9 = optimistic-lock conflict: the client's row_version was stale.
             // Non-destructive "this row changed — reload" toast.
             $this->jsonOut(['status' => 9, 'stale' => true, 'message' => 'This row changed — reload.']);
         }
-        if (!$ok) {
+        if (!$result['ok']) {
             // No token supplied but the guarded UPDATE still matched 0 rows — the row
             // is gone or otherwise unwritable. Never report a no-op as success.
             $this->jsonOut(['status' => 1, 'error' => 'This award could not be updated — it may have changed. Reload.']);
         }
-        $tracking = $res['tracking'];
 
-        $this->jsonOut(array_merge(['status' => 0], $fields, $tracking ?? []));
+        $this->jsonOut(array_merge(['status' => 0], $fields, $result['tracking'] ?? []));
     }
 
     // -----------------------------------------------------------------------
@@ -1072,7 +1130,7 @@ class Controller_CourtAjax extends Controller
 
     // -----------------------------------------------------------------------
     // bulk_record_grants  (Plan-mode batch stage — spec 6)
-    // Stages every 'planned' row using defaults (court-level Monarch as giver).
+    // Stages every 'planned' row under its planned grantor (its own, else the court's).
     // POST: CourtId
     // -----------------------------------------------------------------------
     public function bulk_record_grants($p = null)
@@ -1092,7 +1150,7 @@ class Controller_CourtAjax extends Controller
         $default_giver = (int)($givers['default']['mundane_id'] ?? 0);
 
         if ($default_giver <= 0) {
-            $this->jsonOut(['status' => 1, 'error' => 'No Monarch is set for this court, so awards can\'t be bulk-recorded under a giver. Grant awards individually (choosing a giver), or set the Monarch officer for this ' . ($court['ParkId'] ? 'park' : 'kingdom') . '.']);
+            $this->jsonOut(['status' => 1, 'error' => 'No Monarch is set for this court, so awards can\'t be bulk-recorded under a giver. Choose a grantor for this court, grant awards individually (choosing a giver), or set the Monarch officer for this ' . ($court['ParkId'] ? 'park' : 'kingdom') . '.']);
         }
 
         $staged = $this->Court->bulk_stage_planned($court_id, $default_giver);
@@ -1129,9 +1187,10 @@ class Controller_CourtAjax extends Controller
             if (isset($existing[$key])) {
                 continue;
             }
-            // $enrich = false: this loop reads nothing but the success flag, so the
-            // per-row persona / award-name / rec-reason lookups are wasted work.
-            $res = $this->Court->add_award(
+            // $enrich = false: this loop reads only the line's id and whether it is
+            // new, so the per-row persona / award-name / rec-reason lookups are wasted work.
+            $res = $this->Court->carry_award(
+                (int)$row['CourtAwardId'],
                 $court_id,
                 (int)$court['KingdomId'],
                 $row['MundaneId'],
@@ -1144,10 +1203,12 @@ class Controller_CourtAjax extends Controller
                 false,
                 $uid
             );
-            if ($res !== false) {
-                $added++;
-                $existing[$key] = true;
+            // AlreadyOnCourt: this recommendation's line was here under another rank.
+            if ($res === false || $res['AlreadyOnCourt']) {
+                continue;
             }
+            $added++;
+            $existing[$key] = true;
         }
 
         $this->jsonOut(['status' => 0, 'added' => $added]);
@@ -1162,6 +1223,7 @@ class Controller_CourtAjax extends Controller
     //   awards       light per-row state (court_award_id/status/sort_order/
     //                given_by/row_version) folded into the version stamp
     //   notes_full   the court's notes (non-award line items), sent with awards_full
+    //   giver_options the court's grantor and officer roster, sent with awards_full
     //   awards_full  FULL per-award payload (same shape as the initial render) so the
     //                client can do a full-field reconcile — add/remove rows plus
     //                notes/public_comment/pass_to_local/makers/status/giver/row_version
@@ -1197,6 +1259,7 @@ class Controller_CourtAjax extends Controller
                 (int)$court['KingdomId']
             );
             $state['notes_full']  = $this->Court->get_court_notes($court_id);
+            $state['giver_options'] = $this->Court->get_court_giver_options($court_id);
         }
         $state['unchanged'] = $unchanged;
 
@@ -1317,15 +1380,136 @@ class Controller_CourtAjax extends Controller
             $this->jsonOut(['status' => 1, 'error' => 'Award not found.']);
         }
 
-        $this->requireCourtAuth($court_id);
+        [$uid] = $this->requireCourtAuth($court_id);
 
-        $result = $this->Court->set_award_tracking_status(
-            $court_award_id,
-            (string)($_POST['Type'] ?? ''),
-            (int)($_POST['Status'] ?? -1),
-            (int)($_POST['RowVersion'] ?? 0)
-        );
+        try {
+            $result = $this->Court->set_award_tracking_status(
+                $court_award_id,
+                (string)($_POST['Type'] ?? ''),
+                (int)($_POST['Status'] ?? -1),
+                (int)($_POST['RowVersion'] ?? 0),
+                $uid
+            );
+        } catch (Throwable $e) {
+            $this->regaliaFailed($e);
+        }
         $this->jsonOut($result);
+    }
+
+    // -----------------------------------------------------------------------
+    // Pieces of regalia on a line. Each is a POST from this site by an officer who
+    // may manage the item's own court. An item write replies with RowVersion,
+    // message and Regalia, the line's whole regalia state; status 9 means the row
+    // changed first and nothing was written.
+    // -----------------------------------------------------------------------
+
+    // POST: CourtAwardId, Piece, Label?, MakerId?, Notes?, RowVersion
+    public function regalia_item_add($p = null)
+    {
+        $line = $this->postedId('CourtAwardId');
+        $uid  = $this->requireRegaliaPost(fn () => $this->Court->get_court_award_court_id($line));
+        $this->replyRegalia(fn () => $this->Court->add_regalia_item(
+            $uid,
+            $line,
+            array_intersect_key($_POST, ['Piece' => 0, 'Label' => 0, 'MakerId' => 0, 'Notes' => 0]),
+            (int)($_POST['RowVersion'] ?? -1)
+        ));
+    }
+
+    // POST: ItemId, RowVersion and any of Piece, Label, MakerId, Status, Notes
+    public function regalia_item_update($p = null)
+    {
+        $item = $this->postedId('ItemId');
+        $uid  = $this->requireRegaliaPost(fn () => $this->Court->regalia_item_court_id($item));
+        $this->replyRegalia(fn () => $this->Court->update_regalia_item(
+            $uid,
+            $item,
+            array_intersect_key($_POST, ['Piece' => 0, 'Label' => 0, 'MakerId' => 0, 'Status' => 0, 'Notes' => 0]),
+            // Left out only by a closing page's flush of typed text.
+            isset($_POST['RowVersion']) ? (int)$_POST['RowVersion'] : null
+        ));
+    }
+
+    // POST: ItemId, RowVersion
+    public function regalia_item_remove($p = null)
+    {
+        $item = $this->postedId('ItemId');
+        $uid  = $this->requireRegaliaPost(fn () => $this->Court->regalia_item_court_id($item));
+        $this->replyRegalia(fn () => $this->Court->remove_regalia_item($uid, $item, (int)($_POST['RowVersion'] ?? -1)));
+    }
+
+    // POST: CourtId, Action ('add_suggested' | 'rest_not_needed'). Reply: Changed
+    public function regalia_bulk($p = null)
+    {
+        $court_id = $this->postedId('CourtId');
+        $uid      = $this->requireRegaliaPost(fn () => $court_id);
+        $action   = is_string($_POST['Action'] ?? null) ? $_POST['Action'] : '';
+        $this->replyRegalia(fn () => $this->Court->bulk_regalia($uid, $court_id, $action), ['Changed' => 'Changed']);
+    }
+
+    // POST: CourtAwardId. Reply: Pieces
+    public function regalia_piece_options($p = null)
+    {
+        $line = $this->postedId('CourtAwardId');
+        $uid  = $this->requireRegaliaPost(fn () => $this->Court->get_court_award_court_id($line));
+        $this->replyRegalia(
+            fn () => ['Status' => 0, 'Pieces' => $this->Court->regalia_piece_options($uid, $line)],
+            ['Pieces' => 'Pieces']
+        );
+    }
+
+    /** A posted id; anything but digits reads as 0. */
+    private function postedId(string $key): int
+    {
+        $value = $_POST[$key] ?? '';
+        return is_string($value) && ctype_digit($value) ? (int)$value : 0;
+    }
+
+    /** The officer making a regalia request, once it may touch the court $courtId finds. */
+    private function requireRegaliaPost(callable $courtId): int
+    {
+        $this->requireLogin();
+        if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
+            $this->jsonOut(['status' => 1, 'error' => 'This request must be a POST.']);
+        }
+        if (!$this->isSameOrigin()) {
+            $this->jsonOut(['status' => 3, 'error' => 'This request came from another site.']);
+        }
+        try {
+            $court_id = (int)$courtId();
+        } catch (Throwable $e) {
+            $this->regaliaFailed($e);
+        }
+        if ($court_id <= 0) {
+            // Gone since the page was drawn: reload, as for any other change.
+            $this->jsonOut(['status' => 9, 'error' => 'This row changed. Reload and try again.']);
+        }
+        return $this->requireCourtAuth($court_id)[0];
+    }
+
+    /**
+     * Run a regalia call and send its reply.
+     *
+     * @param array<string, string> $extra reply key => domain result key, sent on success
+     */
+    private function replyRegalia(callable $call, array $extra = ['RowVersion' => 'RowVersion', 'message' => 'Message', 'Regalia' => 'Regalia']): void
+    {
+        try {
+            $r = $call();
+        } catch (Throwable $e) {
+            $this->regaliaFailed($e);
+        }
+        $this->jsonOut($r['Status'] === 0
+            ? ['status' => 0] + array_map(static fn (string $key) => $r[$key], $extra)
+            : ['status' => $r['Status'], 'error' => $r['Error']]);
+    }
+
+    /** The exception's message carries SQL, so only its class is logged. */
+    private function regaliaFailed(Throwable $e): never
+    {
+        error_log('CourtAjax: regalia request failed (' . get_class($e) . ')');
+        $this->jsonOut(['status' => 1, 'error' => 'That did not work. Please try again.']);
+        exit;
     }
 
     // -----------------------------------------------------------------------

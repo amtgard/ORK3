@@ -147,6 +147,18 @@ html[data-theme="dark"] .cp-jstip { background: #000; }
 .cp-giver-pill.active { background: #2c5282; border-color: #2c5282; color: #fff; }
 .cp-giver-pill .cp-giver-role { font-size: 10px; opacity: .75; text-transform: uppercase; letter-spacing: .03em; }
 
+/* ---- Grantor pill: hand holding a heart, crown (kingdom) or tree (park), office.
+   A <button> where the grantor can be changed, a <span> everywhere else. ---- */
+.cp-grantor-pill { -webkit-appearance: none; appearance: none; display: inline-flex; align-items: center; gap: 5px; box-sizing: border-box; max-width: 100%; min-width: 0; margin: 0; padding: 1px 8px; background: #fdf2f8; border: 1px solid #f3cfe0; border-radius: 999px; color: #97266d; font: inherit; font-size: 10.5px; font-weight: 600; line-height: 1.5; text-align: left; vertical-align: middle; }
+.cp-grantor-pill .fa-hand-holding-heart { flex-shrink: 0; }
+.cp-grantor-seat { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+button.cp-grantor-pill { cursor: pointer; transition: border-color .1s, background .1s; }
+button.cp-grantor-pill:hover { background: #fce7f3; border-color: currentColor; }
+button.cp-grantor-pill:focus-visible { outline: none; border-radius: 999px; box-shadow: 0 0 0 2px #90cdf4; }
+/* The award names its own grantor instead of following the court's. */
+.cp-grantor-pill.cp-grantor-own { background: #97266d; border-color: #97266d; color: #fff; }
+button.cp-grantor-pill.cp-grantor-own:hover { background: #702459; border-color: #702459; }
+
 /* ---- Rank pill picker (ad-hoc Add Award modal, Record view's rank popover) —
    clickable .ladder-rank pills, dimmed until selected. ---- */
 .cp-rank-pills { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 2px; }
@@ -257,6 +269,10 @@ html[data-theme="dark"] .cp-ac-group { color: #a0aec0; background: #171e28 !impo
 html[data-theme="dark"] .cp-giver-pill { background: #1f2733; border-color: #2d3748; color: #cbd5e0; }
 html[data-theme="dark"] .cp-giver-pill:hover { background: #2d3748; }
 html[data-theme="dark"] .cp-giver-pill.active { background: #2b6cb0; border-color: #2b6cb0; color: #fff; }
+html[data-theme="dark"] .cp-grantor-pill { background: rgba(213,63,140,.14); border-color: rgba(246,135,179,.35); color: #fbb6ce; }
+html[data-theme="dark"] button.cp-grantor-pill:hover { background: rgba(213,63,140,.26); border-color: #f687b3; }
+html[data-theme="dark"] .cp-grantor-pill.cp-grantor-own { background: #b83280; border-color: #b83280; color: #fff; }
+html[data-theme="dark"] button.cp-grantor-pill.cp-grantor-own:hover { background: #97266d; border-color: #b83280; }
 html[data-theme="dark"] .cp-rank-pill-selected { box-shadow: 0 0 0 2px #1f2733, 0 0 0 4px #63b3ed; }
 
 html[data-theme="dark"] .cp-error { color: #fc8181; }
@@ -312,6 +328,81 @@ html[data-theme="dark"] .cp-toast-info { background: #2b6cb0; }
    Responsive
    ============================================================ */
 
+/* ----- Regalia: the pieces on an award line (cpRgDraw) -----
+   Drawn in the row's expand panel; the three choices, the add form and the in-place
+   questions also appear on Resource Planning. orkui.css and the browser style bare
+   controls, so each control restates its own box. */
+.cp-rg { margin: 4px 0 14px; text-align: left; }
+.cp-rg-head { display: flex; align-items: baseline; gap: 10px; }
+.cp-rg-sum { font-size: 13px; color: #4a5568; }
+.cp-rg-item { border: 1px solid #e2e8f0; border-radius: 6px; background: #fff; padding: 10px 12px; margin-bottom: 8px; }
+.cp-rg-item[aria-busy="true"] { cursor: progress; }
+.cp-rg-item[aria-busy="true"] .cp-rg-fields { opacity: .7; }
+.cp-rg-fields { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1.3fr) 130px auto; gap: 8px 10px; align-items: end; }
+.cp-rg-f { display: block; min-width: 0; margin: 0; padding: 0; }
+.cp-rg-f-name { grid-column: 1 / -1; order: 5; }
+.cp-rg-f[hidden] { display: none; }
+.cp-rg-lbl { display: block; margin: 0 0 2px; font-size: 12px; font-weight: 600; color: #5a6578; }
+.cp-rg .cp-rg-in, .cp-rg-foot .cp-rg-in {
+    display: block; box-sizing: border-box; width: 100%; height: 32px; margin: 0; padding: 5px 8px;
+    border: 1px solid #cbd5e0; border-radius: 5px; background-color: #fff; box-shadow: none; color: #2d3748;
+    font-family: inherit; font-size: 13px; font-weight: 400; line-height: 1.4;
+}
+.cp-rg .cp-rg-in:focus-visible, .cp-rg-foot .cp-rg-in:focus-visible { outline: 2px solid #3182ce; outline-offset: 0; border-color: #3182ce; }
+.cp-rg .cp-rg-in::placeholder { color: #718096; }
+.cp-rg textarea.cp-rg-note { height: auto; min-height: 32px; resize: vertical; field-sizing: content; max-height: 160px; }
+.cp-rg-maker-wrap { position: relative; display: block; }
+.cp-rg .cp-rg-maker { padding-right: 30px; }
+.cp-rg-drop { display: none; position: fixed; z-index: 1000; min-width: 220px; }
+/* The parent class outranks the page's own [data-tip] position rule. */
+.cp-rg button.cp-rg-clear {
+    -webkit-appearance: none; appearance: none; position: absolute; top: 0; right: 0; width: 30px; height: 32px; min-height: 0;
+    margin: 0; padding: 0; border: 0; border-radius: 5px; background: none; box-shadow: none; color: #718096; font-size: 12px; cursor: pointer;
+}
+button.cp-rg-clear:hover { color: #c53030; }
+button.cp-rg-clear:focus-visible, button.cp-rg-btn:focus-visible { outline: 2px solid #3182ce; outline-offset: 1px; }
+.cp-rg-sizes { margin: 8px 0 0; font-size: 13px; line-height: 1.45; color: #4a5568; }
+.cp-rg-sizes[data-state="ready"] { color: #276749; }
+.cp-rg-sizes[data-state="missing"] { color: #975a16; }
+.cp-rg-item > .cp-rg-f { margin-top: 8px; }
+.cp-rg-state { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-top: 10px; }
+.cp-rg-state:empty, .cp-rg-msg:empty { display: none; }
+.cp-rg-state:focus:not(:focus-visible) { outline: none; }
+.cp-rg-state > .cp-rg-ask { flex: 1 1 100%; }
+.cp-rg-state-text { font-size: 13px; line-height: 1.45; color: #4a5568; overflow-wrap: anywhere; }
+.cp-rg-msg { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-top: 8px; font-size: 13px; line-height: 1.45; color: #2d3748; }
+.cp-rg-bad { color: #c53030; }
+.cp-rg-btns { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+button.cp-rg-btn { border: 1px solid #cbd5e0; box-shadow: none; font-family: inherit; text-align: left; white-space: normal; overflow-wrap: anywhere; line-height: 1.3; }
+button.cp-rg-btn.cp-btn-primary { border-color: #2c5282; }
+button.cp-rg-btn:disabled { opacity: .5; cursor: not-allowed; }
+button.cp-rg-btn.cp-rg-danger { background: #c53030; border-color: #c53030; border-radius: 5px; color: #fff; font-weight: 600; cursor: pointer; }
+button.cp-rg-btn.cp-rg-danger:hover { background: #9b2c2c; }
+.cp-rg-ask { margin-top: 10px; text-align: left; padding: 10px 12px; border: 1px solid #cbd5e0; border-radius: 6px; background: #f7fafc; }
+.cp-rg-state > .cp-rg-ask, .cp-rp-bulk.cp-rg-ask { margin-top: 0; }
+.cp-rg-ask p { text-align: left; margin: 0 0 6px; max-width: 70ch; font-size: 13px; line-height: 1.5; color: #2d3748; overflow-wrap: anywhere; }
+.cp-rg-form { display: flex; flex-wrap: wrap; align-items: end; gap: 8px 10px; width: 100%; }
+.cp-rg-form > .cp-rg-f { flex: 0 1 240px; }
+.cp-rg-form-sizes { flex: 1 1 100%; font-size: 13px; line-height: 1.45; color: #4a5568; }
+.cp-rg-form-sizes:empty { display: none; }
+
+html[data-theme="dark"] button.cp-rg-btn.cp-btn-outline { border-color: #4a5568; color: #e2e8f0; }
+html[data-theme="dark"] .cp-rg-item { background: #161b22; border-color: #2d3748; }
+html[data-theme="dark"] .cp-rg-sum, html[data-theme="dark"] .cp-rg-state-text,
+html[data-theme="dark"] .cp-rg-sizes, html[data-theme="dark"] .cp-rg-form-sizes { color: #cbd5e0; }
+html[data-theme="dark"] .cp-rg-sizes[data-state="ready"] { color: #9ae6b4; }
+html[data-theme="dark"] .cp-rg-sizes[data-state="missing"] { color: #fbd38d; }
+html[data-theme="dark"] .cp-rg-lbl { color: #a9b4c4; }
+html[data-theme="dark"] .cp-rg .cp-rg-in, html[data-theme="dark"] .cp-rg-foot .cp-rg-in { background-color: #1f2733; border-color: #4a5568; color: #e2e8f0; }
+html[data-theme="dark"] .cp-rg .cp-rg-in::placeholder { color: #97a3b4; }
+html[data-theme="dark"] .cp-rg .cp-rg-in:focus-visible, html[data-theme="dark"] .cp-rg-foot .cp-rg-in:focus-visible,
+html[data-theme="dark"] button.cp-rg-clear:focus-visible, html[data-theme="dark"] button.cp-rg-btn:focus-visible { outline-color: #63b3ed; }
+html[data-theme="dark"] button.cp-rg-clear { color: #a0aec0; }
+html[data-theme="dark"] button.cp-rg-clear:hover { color: #feb2b2; }
+html[data-theme="dark"] .cp-rg-msg, html[data-theme="dark"] .cp-rg-ask p { color: #e2e8f0; }
+html[data-theme="dark"] .cp-rg-bad { color: #feb2b2; }
+html[data-theme="dark"] .cp-rg-ask { background: #1f2733; border-color: #4a5568; }
+
 /* QW#8 reduced motion — scoped to the court page surfaces */
 @media (prefers-reduced-motion: reduce) {
     .cp-page *, .cp-hero *, .cp-overlay *, #cp-note-popup *,
@@ -340,6 +431,10 @@ html[data-theme="dark"] .cp-toast-info { background: #2b6cb0; }
        keeps iOS from zooming the viewport on focus. */
     .cp-field input, .cp-field select, .cp-field textarea,
     .cp-rm-search, .cp-maker-ac { min-height: 44px; font-size: 16px; }
+    .cp-rg .cp-rg-in, .cp-rg-foot .cp-rg-in, .cp-rg textarea.cp-rg-note { min-height: 44px; font-size: 16px; }
+    .cp-rg-btn { min-height: 44px; }
+    .cp-rg button.cp-rg-clear { width: 44px; height: 44px; }
+    .cp-rg .cp-rg-maker { padding-right: 44px; }
     .cp-notes-area { font-size: 16px; }
     .cp-modal-footer { gap: 16px; }
     .cp-modal-footer button { min-height: 44px; padding: 10px 16px; }
@@ -352,6 +447,7 @@ html[data-theme="dark"] .cp-toast-info { background: #2b6cb0; }
     .cp-rm-cantadd { width: 28px; height: 28px; font-size: 14px; }
     .cp-rm-sort-btn, .cp-rm-view-btn { min-height: 44px; padding: 6px 14px; }
     .cp-giver-pill { min-height: 44px; padding: 6px 14px; }
+    .cp-hero-meta button.cp-grantor-pill { min-height: 44px; padding: 6px 14px; font-size: 13px; }
     .cp-expand-actions button { min-height: 44px; }
     .cp-script-density button, .cp-script-actions button { min-height: 44px; }
     /* Pass to Local: the whole label strip is the hit area — padding on the LABEL, not a
@@ -399,4 +495,15 @@ html[data-theme="dark"] .cp-toast-info { background: #2b6cb0; }
     /* Fix: the staged-indicator's own Finalize/Complete button had no mobile
        override anywhere — 13px text + 7px padding = ~29px unmodified. */
     .cp-staged-indicator .cp-si-btn { min-height: 44px; padding-top: 12px; padding-bottom: 12px; box-sizing: border-box; }
+
+    /* --- Regalia: a piece's controls stack, full-width and thumb-sized. --- */
+    .cp-rg-item { padding: 10px; }
+    .cp-rg-fields { grid-template-columns: minmax(0, 1fr); }
+    .cp-rg-f-name { order: 0; }
+    .cp-rg .cp-rg-in, .cp-rg-foot .cp-rg-in, .cp-rg textarea.cp-rg-note { min-height: 44px; font-size: 16px; }
+    .cp-rg button.cp-rg-clear { width: 44px; height: 44px; }
+    .cp-rg .cp-rg-maker { padding-right: 44px; }
+    .cp-rg-btn { min-height: 44px; justify-content: center; }
+    .cp-rg-remove { justify-self: start; }
+    .cp-rg-form > .cp-rg-f { flex: 1 1 100%; }
 }

@@ -205,6 +205,10 @@
 			<button class="kn-btn kn-btn-outline" onclick="knOpenAdminModal()">
 				<i class="fas fa-cog"></i> Admin
 			</button>
+			<?php elseif (!empty($CanManageRegalia)): ?>
+			<button type="button" class="kn-btn kn-btn-outline" id="kn-rgc-open" aria-haspopup="dialog" aria-controls="kn-rgc-overlay">
+				<i class="fas fa-ruler" aria-hidden="true"></i> Regalia Coordinators
+			</button>
 			<?php endif; ?>
 		</div>
 
@@ -372,7 +376,7 @@
 					<span class="kn-tab-count" id="kn-tab-count-recs"<?= $_recsN > 0 ? '' : ' style="display:none"' ?>><?= $_recsN > 0 ? '(' . $_recsN . ')' : '' ?></span>
 				</li>
 				<?php endif; ?>
-				<?php if (($CanManageKingdom ?? false) || !empty($CanManageTests) || ($CanManageCourt ?? false) || !empty($CanIssueScrolls)): ?>
+				<?php if (($CanManageKingdom ?? false) || !empty($CanManageTests) || ($CanManageCourt ?? false) || !empty($CanIssueScrolls) || !empty($CanRegaliaDesk)): ?>
 				<li data-kntab="admin">
 					<i class="fas fa-cog"></i><span class="kn-tab-label"> Admin Tasks</span>
 				</li>
@@ -934,7 +938,7 @@
 			</div>
 
 		<!-- Admin Tab (now also hosts Court Planner as a collapsible subsection) -->
-		<?php if (($CanManageKingdom ?? false) || !empty($CanManageTests) || ($CanManageCourt ?? false) || !empty($CanIssueScrolls)): ?>
+		<?php if (($CanManageKingdom ?? false) || !empty($CanManageTests) || ($CanManageCourt ?? false) || !empty($CanIssueScrolls) || !empty($CanRegaliaDesk)): ?>
 		<div class="kn-tab-panel" id="kn-tab-admin" style="display:none">
 			<div class="kn-report-cols">
 				<?php if ($CanManageKingdom ?? false): ?>
@@ -970,6 +974,14 @@
 					<ul>
 						<li><a href="<?= UIR ?>Scrollery/create/kingdom/<?= $kingdom_id ?>">Print a Scroll</a></li>
 						<li><a href="<?= UIR ?>Scrollery/bulk/kingdom/<?= $kingdom_id ?>">Print Scrolls in Bulk</a></li>
+					</ul>
+				</div>
+				<?php endif; ?>
+				<?php if (!empty($CanRegaliaDesk)): ?>
+				<div class="kn-report-group">
+					<h5><i class="fas fa-ruler"></i> Regalia</h5>
+					<ul>
+						<li><a href="<?= UIR ?>Regalia/desk/kingdom/<?= $kingdom_id ?>">Regalia Desk</a></li>
 					</ul>
 				</div>
 				<?php endif; ?>
@@ -2030,6 +2042,13 @@ var KnBannerConfig = {
 				</div>
 			</div>
 
+			<?php /* Regalia Coordinators: kingdom managers get it here; officers with kingdom
+			   edit authority only get it in its own modal (#kn-rgc-overlay, below). */ ?>
+			<?php if (!empty($CanManageRegalia) && !empty($CanManageKingdom)):
+			    $knRgcOpen = false;
+			    include __DIR__ . '/_regalia_coordinators.tpl';
+			endif; ?>
+
 			<!-- ── Panel: Principality (ORK Admins only, shown only when this entity is a principality) ── -->
 		<?php if (!empty($IsOrkAdmin) && !empty($AdminInfo['IsPrincipality'])): ?>
 		<div class="kn-admin-panel" id="kn-admin-panel-prinz">
@@ -2342,6 +2361,22 @@ var KnBannerConfig = {
 	</div>
 </div>
 
+<?php endif; ?>
+
+<?php /* Regalia Coordinators for officers with kingdom edit authority but no Admin
+   modal: the panel alone, in its own small modal (opened by #kn-rgc-open). */ ?>
+<?php if (!empty($CanManageRegalia) && empty($CanManageKingdom)): ?>
+<div class="kn-rgc-overlay" id="kn-rgc-overlay" hidden>
+	<div class="kn-rgc-dialog" role="dialog" aria-modal="true" aria-labelledby="kn-rgc-dialog-title">
+		<div class="kn-rgc-dialog-head">
+			<h3 class="kn-rgc-dialog-title" id="kn-rgc-dialog-title"><i class="fas fa-ruler" aria-hidden="true"></i> Regalia Coordinators</h3>
+			<button type="button" class="kn-rgc-dialog-close" id="kn-rgc-close" aria-label="Close">&times;</button>
+		</div>
+		<div class="kn-rgc-dialog-body">
+			<?php $knRgcOpen = true; include __DIR__ . '/_regalia_coordinators.tpl'; ?>
+		</div>
+	</div>
+</div>
 <?php endif; ?>
 
 <!-- Event Preview Overlay (calendar quick-look) -->

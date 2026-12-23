@@ -144,35 +144,25 @@ if (!function_exists('cp_track_by_group')) {
 // The Scrollery Print value, read from the definition (the print count and the
 // hidden Scroll Maker field compare against it).
 $cpScrolleryValue = (int)cp_track_by_group('scroll', 'print')['value'];
-// The scroll/regalia status label (mirrors the JS cpTrackLabel). The chip shows it as
-// text, so state is never carried by colour alone.
-if (!function_exists('cp_track_label')) {
-    function cp_track_label($type, $status)
+// One scroll status chip (mirrors the JS cpTrackChipHtml). A real <button>, so it is
+// keyboard operable; the click opens the shared status picker (cpOpenTrackMenu).
+// data-status is the stored value (what the picker reads); data-group is what the colour
+// CSS keys on. The regalia chip has no PHP twin: cpRgPaint() draws it into .cp-rg-slot.
+if (!function_exists('cp_scroll_chip')) {
+    function cp_scroll_chip($status, $courtAwardId)
     {
-        return (string)(cp_track_entry($type, $status)['label'] ?? '');
-    }
-}
-// One scroll/regalia status chip (mirrors the JS cpTrackChipHtml). A real <button>, so
-// it is keyboard operable; the click opens the shared status picker (cpOpenTrackMenu).
-// data-status is the stored value (what the picker and the counts read); data-group is
-// what the colour CSS keys on.
-if (!function_exists('cp_track_chip')) {
-    function cp_track_chip($type, $status, $courtAwardId)
-    {
-        $type = $type === 'regalia' ? 'regalia' : 'scroll';
-        $e    = cp_track_entry($type, $status);
-        $lbl  = (string)$e['label'];
-        $noun = $type === 'scroll' ? 'Scroll' : 'Regalia';
-        $icon = $type === 'scroll' ? 'fa-scroll' : 'fa-medal';
-        return '<button type="button" class="cp-chip" data-type="' . $type . '" data-status="' . (int)$e['value'] . '"'
+        $e   = cp_track_entry('scroll', $status);
+        $lbl = (string)$e['label'];
+        return '<button type="button" class="cp-chip" data-type="scroll" data-status="' . (int)$e['value'] . '"'
             . ' data-group="' . htmlspecialchars((string)$e['group']) . '"'
             . ' data-caid="' . (int)$courtAwardId . '" aria-haspopup="listbox" aria-expanded="false"'
-            . ' aria-label="' . htmlspecialchars($noun . ': ' . $lbl) . '" onclick="cpOpenTrackMenu(event, this)">'
-            . '<i class="fas ' . $icon . ' cp-chip-icon" aria-hidden="true"></i>'
+            . ' aria-label="' . htmlspecialchars('Scroll: ' . $lbl) . '" onclick="cpOpenTrackMenu(event, this)">'
+            . '<i class="fas fa-scroll cp-chip-icon" aria-hidden="true"></i>'
             . '<span class="cp-chip-label">' . htmlspecialchars($lbl) . '</span>'
             . '<i class="fas fa-caret-down cp-chip-caret" aria-hidden="true"></i></button>';
     }
 }
+
 ?>
 <link rel="stylesheet" href="<?= HTTP_TEMPLATE ?>default/style/court-planner.css?v=<?= filemtime(DIR_TEMPLATE . 'default/style/court-planner.css') ?>">
 <script src="<?= HTTP_TEMPLATE ?>default/script/court-planner.js?v=<?= filemtime(DIR_TEMPLATE . 'default/script/court-planner.js') ?>"></script>
@@ -251,13 +241,12 @@ html[data-theme="dark"] .cp-award-row-main:has(+ .cp-award-row-expand.open) { ba
 .cp-expand-val { font-size: 13px; color: #2d3748; }
 /* Base font-size for the maker autocompletes; was inline, moved here so the
    pointer:coarse 16px rule can win without an inline style outranking it. */
-/* box-sizing, so the two maker inputs actually sit in their grid cells. Each
+/* box-sizing, so the maker input actually sits in its grid cell. It
    carries an inline width:100% with 8px side padding and a 1px border, and
    there is no global border-box reset on this page -- .cp-field input and
-   .cp-notes-area each set it themselves, and this one was missed. The inputs
-   therefore measured 18px wider than their column and swallowed the 12px
-   .cp-expand-grid gap, so Scroll Maker and Regalia Maker ran together. */
+   .cp-notes-area each set it themselves. */
 .cp-maker-ac { font-size: 13px; box-sizing: border-box; }
+
 .cp-notes-area { width: 100%; border: 1px solid #cbd5e0; border-radius: 5px; padding: 7px 10px; font-size: 13px; resize: vertical; min-height: 60px; box-sizing: border-box; }
 .cp-pubcomment-wrap .cp-notes-area { border-color: #9ae6b4; box-shadow: 0 0 0 1px rgba(72, 187, 120, .2); }
 .cp-notes-area.cp-notes-internal { border-color: #f6e05e; box-shadow: 0 0 0 1px rgba(236, 201, 75, .2); }
@@ -454,16 +443,25 @@ html[data-theme="dark"] .cp-send-local-btn[data-tip]:hover::after { background: 
 .cp-sidebar-card-body { padding: 12px 14px; }
 .cp-sb-sort-btn { width: 100%; text-align: left; background: #edf2f7; border: 1px solid #e2e8f0; color: #4a5568; padding: 7px 10px; border-radius: 6px; font-size: 12px; cursor: pointer; font-weight: 600; margin-bottom: 6px; display: flex; align-items: center; gap: 6px; transition: background .1s; }
 .cp-sb-sort-btn:hover { background: #e2e8f0; }
+html[data-theme="dark"] .cp-sb-sort-btn { background: #1f2733; border-color: #2d3748; color: #e2e8f0; }
+html[data-theme="dark"] .cp-sb-sort-btn:hover { background: #2d3748; }
 /* The (?) on a sidebar card header: pushed to the right edge, the header's own muted ink. */
 .cp-sb-help { margin-left: auto; cursor: help; font-size: 12px; opacity: .8; }
 .cp-sb-help:hover, .cp-sb-help:focus-visible { opacity: 1; }
+.cp-rg-head .cp-expand-label { color: #5a6472; }
+.cp-about-caret { margin-left: auto; transition: transform .15s; }
+#cp-about[open] .cp-about-caret { transform: rotate(180deg); }
+@media (prefers-reduced-motion: reduce) { .cp-about-caret { transition: none; } }
 .cp-sb-sort-btn:last-child { margin-bottom: 0; }
+select.cp-move-select { width: 100%; min-height: 38px; padding: 6px 8px; border: 1px solid #cbd5e0; border-radius: 6px; background: #fff; color: #2d3748; font-size: 14px; }
+html[data-theme="dark"] select.cp-move-select { background: #1f2733; border-color: #4a5568; color: #e2e8f0; }
+@media (max-width: 600px) { select.cp-move-select { min-height: 44px; font-size: 16px; } }
 /* House breakpoint (768px). .cp-body has align-items:flex-start, so once it stacks the
    children are shrink-to-fit in the cross axis — .cp-main-content would size to the
    header button row's max-content and overflow the viewport. Force it to the column. */
 @media (max-width: 768px) {
     .cp-body { flex-direction: column; }
-    .cp-sidebar { width: 100%; }
+    .cp-body .cp-sidebar { width: 100%; }
     .cp-main-content { width: 100%; min-width: 0; }
     /* --- Section header: the nowrap button row keeps a ~707px min-content floor, so the
        four action buttons run off the right edge across the whole stacked range. Wrap. --- */
@@ -523,6 +521,12 @@ html[data-theme="dark"] .cp-send-local-btn[data-tip]:hover::after { background: 
 .cp-script-cite-text { margin-top: 4px; color: #2d3748; line-height: 1.5; }
 .cp-script-cite-artisans { margin-top: 4px; color: #4a5568; font-size: 13px; }
 .cp-script-cite-artisans strong { color: #2d3748; }
+/* Grantor on the printed sheets: outline only, in the sheet's own ink. */
+.cp-script-cite-grantor { margin-top: 3px; font-size: 13px; color: #4a5568; }
+.cp-grantor-pill.cp-script-grantor,
+html[data-theme="dark"] .cp-grantor-pill.cp-script-grantor { background: transparent; border-color: currentColor; color: inherit; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; font-size: 10px; padding: 0 7px; vertical-align: baseline; }
+.cp-prep-grantor { font-size: 12px; }
+html[data-theme="dark"] .cp-script-cite-grantor { color: #a0aec0; }
 /* Item 17: an inherited citation is the RECOMMENDER's wording, not the Crown's — it
    reads on the sheet, but never looks like vetted copy. */
 .cp-script-cite-inherited { font-style: italic; color: #4a5568; }
@@ -539,7 +543,7 @@ html[data-theme="dark"] .cp-send-local-btn[data-tip]:hover::after { background: 
 /* dark mode (on-screen preview only) */
 html[data-theme="dark"] .cp-script-modal { background: #161b22; color: #e2e8f0; }
 html[data-theme="dark"] .cp-script-chrome { border-color: #2d3748; }
-html[data-theme="dark"] .cp-script-h1 { color: #e2e8f0; }
+html[data-theme="dark"] #cp-script-title.cp-script-h1 { color: #e2e8f0; background: transparent; border: none; }
 html[data-theme="dark"] .cp-script-x { color: #a0aec0; }
 html[data-theme="dark"] .cp-script-x:hover { background: #2d3748; color: #e2e8f0; }
 html[data-theme="dark"] .cp-script-density { border-color: #2d3748; }
@@ -594,6 +598,8 @@ html[data-theme="dark"] .cp-rule { border-bottom-color: #4a5568; }
 .cp-prep-group h4 { font-size: 13px; margin: 8px 0 2px; background: none; border: none; padding: 0; border-radius: 0; }
 .cp-prep-group h4 span { color: #a0aec0; font-weight: 400; }
 .cp-prep-status { color: #718096; font-size: 11px; }
+.cp-prep-piece { font-weight: 600; }
+.cp-prep-note { font-size: 11px; white-space: pre-line; overflow-wrap: anywhere; }
 html[data-theme="dark"] .cp-prep-head { color: #cbd5e0; border-bottom-color: #cbd5e0; background: none; }
 html[data-theme="dark"] .cp-prep-group h4 { background: none; }
 html[data-theme="dark"] .cp-prep-group h4 span,
@@ -650,6 +656,7 @@ html[data-theme="dark"] .cp-script-cite-recip,
 html[data-theme="dark"] .cp-script-cite-award,
 html[data-theme="dark"] .cp-script-cite-text { color: #e2e8f0; }
 html[data-theme="dark"] .cp-script-cite-artisans { color: #a0aec0; }
+html[data-theme="dark"] .cp-script-cite-artisans strong { color: #e2e8f0; }
 html[data-theme="dark"] .cp-script-sheetpick-label { color: #a0aec0; }
 html[data-theme="dark"] .cp-sheet-label { color: #a0aec0; }
 html[data-theme="dark"] .cp-script-cite-inherited { color: #a0aec0; }
@@ -658,10 +665,12 @@ html[data-theme="dark"] .cp-rec-giver-own { color: #e2e8f0; }
 /* print: show only the rendered script body, force light, avoid page breaks mid-entry */
 @media print {
     html { color-scheme: light; }
-    body.cp-script-open { background: #fff !important; color-scheme: light; }
+    /* No room kept for the site's top bar: it pushed the third row of cards onto a page of its own. */
+    html:has(body.cp-script-open) { overflow: visible !important; min-height: 0 !important; height: auto !important; }
+    body.cp-script-open { background: #fff !important; color-scheme: light; padding: 0 !important; margin: 0 !important; min-height: 0 !important; height: auto !important; overflow: visible !important; }
     body.cp-script-open > *:not(#cp-script-overlay) { display: none !important; }
     body.cp-script-open #cp-script-overlay { position: static; display: block !important; background: #fff; padding: 0; overflow: visible; }
-    body.cp-script-open #cp-script-overlay .cp-script-modal { max-width: none; width: auto; margin: 0; box-shadow: none; border-radius: 0; background: #fff; color: #000; }
+    body.cp-script-open #cp-script-overlay .cp-script-modal { max-width: none; width: auto; margin: 0; overflow: visible; box-shadow: none; border-radius: 0; background: #fff; color: #000; }
     body.cp-script-open .cp-script-controls { display: none !important; }
     body.cp-script-open .cp-script-x { display: none !important; }
     /* Print scope. Default (Print this sheet) prints exactly the previewed sheet — the
@@ -737,6 +746,7 @@ html[data-theme="dark"] .cp-rec-giver-own { color: #e2e8f0; }
 .cp-stat[data-group="assigned"]    { color: var(--cp-trk-assigned-fg); }
 .cp-stat[data-group="inprogress"]  { color: var(--cp-trk-inprogress-fg); }
 .cp-stat[data-group="done"]        { color: var(--cp-trk-done-fg); }
+.cp-stat[data-group="undecided"]   { color: var(--cp-trk-undecided-fg); font-weight: 400; }
 .cp-stat[data-group="notneeded"]   { color: var(--cp-trk-notneeded-fg); font-weight: 400; }
 /* Run-mode sticky progress/sync bar — phone only; shown in the ≤600px block. */
 .cp-mobile-runbar { display: none; }
@@ -808,13 +818,13 @@ button#cp-expand-all i { font-size: 10px; }
 */
 .cp-row-grid {
     display: grid;
-    grid-template-columns: 28px 32px minmax(110px, 1.3fr) minmax(160px, 1.6fr) 78px 50px 132px 96px 22px;
+    grid-template-columns: 28px 32px minmax(110px, 1.3fr) minmax(160px, 1.6fr) 78px 50px 156px 96px 22px;
     align-items: center;
     column-gap: 8px;
 }
 .cp-list-published .cp-row-grid {
     /* Wider status column to fit Grant / Skip buttons */
-    grid-template-columns: 28px 32px minmax(110px, 1.3fr) minmax(160px, 1.6fr) 78px 50px 132px 178px 22px;
+    grid-template-columns: 28px 32px minmax(110px, 1.3fr) minmax(160px, 1.6fr) 78px 50px 156px 178px 22px;
 }
 
 /* Header row — sticky, label-style */
@@ -868,9 +878,22 @@ button#cp-expand-all i { font-size: 10px; }
 .cp-cell-award .cp-award-name-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .cp-cell-award .cp-award-rank:not(.ladder-rank) { color: #a0aec0; font-size: 11px; flex-shrink: 0; font-weight: 600; }
 .cp-cell-award .cp-award-rank.ladder-rank { font-size: 11px; flex-shrink: 0; font-weight: 600; }
+/* The award over its grantor pill. The pill takes the line the two status chips
+   already give the row, so it costs no height. */
+.cp-cell-awardcol { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; }
+.cp-cell-awardcol > * { max-width: 100%; }
+.cp-grantor-slot { display: flex; min-width: 0; }
+.cp-award-row.cp-skipped .cp-grantor-slot { opacity: .6; }
+.cp-hero-meta .cp-grantor-pill { font-size: 12px; padding: 2px 10px; }
+/* Choose Grantor modal */
+.cp-grantor-group { margin-bottom: 12px; }
+.cp-grantor-label { margin-bottom: 6px; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: #718096; }
+html[data-theme="dark"] .cp-grantor-label { color: #97a3b4; }
+.cp-grantor-group .cp-giver-pills { margin-bottom: 0; }
 .cp-cell-type    { display: flex; align-items: center; }
 .cp-cell-type > * { width: 100%; text-align: center; }
 .cp-cell-flags   { display: flex; gap: 4px; align-items: center; flex-wrap: nowrap; overflow: hidden; }
+.cp-rg-slot { display: contents; }
 .cp-cell-tracking { display: flex; flex-direction: column; align-items: flex-start; gap: var(--cp-chip-gap, 3px); }
 .cp-cell-status  { display: flex; align-items: center; gap: 6px; flex-wrap: nowrap; }
 .cp-cell-chevron { color: #cbd5e0; font-size: 11px; text-align: center; display: flex; align-items: center; justify-content: center; }
@@ -913,6 +936,7 @@ button.cp-chip[aria-busy="true"] { opacity: .6; cursor: progress; }
     --cp-trk-assigned-bg: #faf5ff;    --cp-trk-assigned-fg: #6b46c1;    --cp-trk-assigned-bd: #e9d8fd;    --cp-trk-assigned-mark: #9f7aea;
     --cp-trk-inprogress-bg: #fffaf0;  --cp-trk-inprogress-fg: #975a16;  --cp-trk-inprogress-bd: #fbd38d;  --cp-trk-inprogress-mark: #c08419;
     --cp-trk-done-bg: #f0fff4;        --cp-trk-done-fg: #276749;        --cp-trk-done-bd: #c6f6d5;        --cp-trk-done-mark: #2f855a;
+    --cp-trk-undecided-bg: #fff;      --cp-trk-undecided-fg: #5a6578;   --cp-trk-undecided-bd: #cbd5e0;
     --cp-trk-notneeded-bg: #f8fafc;   --cp-trk-notneeded-fg: #5a6578;   --cp-trk-notneeded-bd: #cbd5e0;   --cp-trk-notneeded-mark: #e2e8f0;
     --cp-trk-notneeded-stripe: #dfe5ec;
     --cp-trk-notneeded-hatch: repeating-linear-gradient(135deg, var(--cp-trk-notneeded-bg) 0 3px, var(--cp-trk-notneeded-stripe) 3px 6px);
@@ -927,10 +951,12 @@ html[data-theme="dark"] {
     --cp-trk-assigned-bg: rgba(159,122,234,.18); --cp-trk-assigned-fg: #d6bcfa; --cp-trk-assigned-bd: rgba(214,188,250,.35); --cp-trk-assigned-mark: #9f7aea;
     --cp-trk-inprogress-bg: rgba(237,137,54,.16); --cp-trk-inprogress-fg: #fbd38d; --cp-trk-inprogress-bd: rgba(251,211,141,.35); --cp-trk-inprogress-mark: #c08419;
     --cp-trk-done-bg: rgba(72,187,120,.16);    --cp-trk-done-fg: #9ae6b4;    --cp-trk-done-bd: rgba(154,230,180,.35);    --cp-trk-done-mark: #38a169;
+    --cp-trk-undecided-bg: transparent; --cp-trk-undecided-fg: #a9b4c4; --cp-trk-undecided-bd: #4a5568;
     --cp-trk-notneeded-bg: #1a2030;   --cp-trk-notneeded-fg: #9aa5b5;   --cp-trk-notneeded-bd: #3a4558;   --cp-trk-notneeded-mark: #2d3748;
     --cp-trk-notneeded-stripe: #2a3344;
     --cp-trk-notneeded-bar-stripe: #46536a;
 }
+.cp-chip[data-group="undecided"]  { background: var(--cp-trk-undecided-bg);  color: var(--cp-trk-undecided-fg);  border-color: var(--cp-trk-undecided-bd); }
 .cp-chip[data-group="pending"]    { background: var(--cp-trk-pending-bg);    color: var(--cp-trk-pending-fg);    border-color: var(--cp-trk-pending-bd); }
 .cp-chip[data-group="print"]      { background: var(--cp-trk-print-bg);      color: var(--cp-trk-print-fg);      border-color: var(--cp-trk-print-bd); }
 .cp-chip[data-group="assigned"]   { background: var(--cp-trk-assigned-bg);   color: var(--cp-trk-assigned-fg);   border-color: var(--cp-trk-assigned-bd); }
@@ -942,6 +968,7 @@ html[data-theme="dark"] button.cp-chip:focus-visible,
 html[data-theme="dark"] button.cp-chip[aria-expanded="true"] { box-shadow: 0 0 0 2px #4299e1; }
 /* The dark base rule above is (0,2,2); restate the group fills at (0,3,1)+ so they win.
    The tokens already carry the dark values. */
+html[data-theme="dark"] .cp-chip[data-group="undecided"]  { background: var(--cp-trk-undecided-bg);  color: var(--cp-trk-undecided-fg);  border-color: var(--cp-trk-undecided-bd); }
 html[data-theme="dark"] .cp-chip[data-group="pending"]    { background: var(--cp-trk-pending-bg);    color: var(--cp-trk-pending-fg);    border-color: var(--cp-trk-pending-bd); }
 html[data-theme="dark"] .cp-chip[data-group="print"]      { background: var(--cp-trk-print-bg);      color: var(--cp-trk-print-fg);      border-color: var(--cp-trk-print-bd); }
 html[data-theme="dark"] .cp-chip[data-group="assigned"]   { background: var(--cp-trk-assigned-bg);   color: var(--cp-trk-assigned-fg);   border-color: var(--cp-trk-assigned-bd); }
@@ -975,6 +1002,8 @@ html[data-theme="dark"] .cp-chip[data-group="notneeded"]  { background: var(--cp
 .cp-track-opt[aria-disabled="true"] { opacity: .45; cursor: not-allowed; }
 .cp-track-opt[aria-disabled="true"]:hover { background: none; }
 .cp-track-dot { width: 9px; height: 9px; border-radius: 50%; margin-top: 3px; flex-shrink: 0; box-sizing: border-box; background: var(--cp-trk-pending-mark); }
+/* Not chosen: an empty ring. */
+.cp-track-dot[data-group="undecided"]  { background: none; border: 1.5px solid var(--cp-trk-pending-mark); }
 .cp-track-dot[data-group="print"]      { background: var(--cp-trk-print-mark); }
 .cp-track-dot[data-group="assigned"]   { background: var(--cp-trk-assigned-mark); }
 .cp-track-dot[data-group="inprogress"] { background: var(--cp-trk-inprogress-mark); }
@@ -1059,12 +1088,18 @@ html[data-theme="dark"] .cp-print-bar-note { color: #e2e8f0; border-top-color: r
 /* Cozy mode: allow recipient to wrap park abbrev underneath */
 .cp-density-cozy .cp-cell-recipient { flex-direction: column; align-items: flex-start; gap: 1px; }
 .cp-density-cozy .cp-cell-recipient .cp-award-park { font-size: 10px; margin-left: 0; }
-.cp-density-cozy .cp-cell-award { flex-direction: column; align-items: flex-start; gap: 1px; line-height: 1.3; }
+/* Award name on its own line, then rank and grantor side by side. */
+.cp-density-cozy .cp-cell-awardcol { flex-flow: row wrap; align-items: center; gap: 2px 5px; line-height: 1.3; }
+.cp-density-cozy .cp-cell-award { display: contents; }
+.cp-density-cozy .cp-cell-award .cp-award-name-text { flex: 1 0 100%; color: #4a5568; }
+html[data-theme="dark"] .cp-density-cozy .cp-cell-award .cp-award-name-text { color: #a0aec0; }
 
 /* Compact mode: shrink padding aggressively */
 .cp-density-compact .cp-cell-recipient { font-size: 12px; }
 .cp-density-compact .cp-cell-recipient .cp-award-park { font-size: 10px; }
 .cp-density-compact .cp-cell-award      { font-size: 12px; }
+.cp-density-compact .cp-cell-awardcol   { gap: 1px; }
+.cp-density-compact .cp-grantor-pill    { font-size: 10px; line-height: 1.35; }
 .cp-density-compact .cp-flag-local,
 .cp-density-compact .cp-flag-rec        { width: 16px; height: 16px; font-size: 8px; }
 .cp-density-comfortable .cp-flag-local,
@@ -1317,6 +1352,7 @@ html[data-theme="dark"] .cp-maker-ac    { background: #1f2733 !important; border
 html[data-theme="dark"] .cp-maker-ac::placeholder { color: #4a5568; }
 
 
+
 /* Error inline */
 html[data-theme="dark"] .cp-h2-icon { color: #a0aec0; }
 html[data-theme="dark"] .cp-count   { color: #718096; }
@@ -1445,7 +1481,7 @@ html[data-theme="dark"] .cp-script-park { color: #97a3b4; }
 .cp-cn-main {
     /* The award rows' tracks (.cp-row-grid), so the Note badge sits in the Type column:
        the title spans Recipient + Award, the actions sit at the far end. */
-    display: grid; grid-template-columns: 28px 32px minmax(110px, 1.3fr) minmax(160px, 1.6fr) 78px 50px 132px 96px 22px;
+    display: grid; grid-template-columns: 28px 32px minmax(110px, 1.3fr) minmax(160px, 1.6fr) 78px 50px 156px 96px 22px;
     align-items: center; column-gap: 8px;
     padding: var(--cp-row-py, 6px) var(--cp-row-px, 12px);
     font-size: var(--cp-row-font, 13px);
@@ -1457,7 +1493,7 @@ html[data-theme="dark"] .cp-script-park { color: #97a3b4; }
 .cp-cn-body { min-width: 0; padding: 2px 0; grid-column: 3 / 5; }
 .cp-cn-type { grid-column: 5; }
 .cp-cn-main .cp-cn-actions { grid-column: 6 / -1; justify-content: flex-end; }
-.cp-list-published .cp-cn-main { grid-template-columns: 28px 32px minmax(110px, 1.3fr) minmax(160px, 1.6fr) 78px 50px 132px 178px 22px; }
+.cp-list-published .cp-cn-main { grid-template-columns: 28px 32px minmax(110px, 1.3fr) minmax(160px, 1.6fr) 78px 50px 156px 178px 22px; }
 .cp-cn-title { font-weight: 700; color: #2d3748; overflow-wrap: anywhere; }
 .cp-cn-people { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: 4px; font-size: 12px; color: #718096; }
 .cp-cn-person { display: inline-flex; align-items: center; gap: 4px; background: #edf2f7; color: #2d3748; border-radius: 10px; padding: 1px 8px; font-weight: 600; }
@@ -1535,7 +1571,8 @@ html[data-theme="dark"] .cp-script-note-title { color: #e2e8f0; }
     .cp-cell-order     { order: 2; flex: 0 0 auto; }
     .cp-cell-recipient { order: 3; flex: 1 1 auto; font-size: 15px; flex-direction: row; align-items: baseline; }
     .cp-cell-chevron   { order: 4; flex: 0 0 auto; margin-left: auto; }
-    .cp-cell-award     { order: 5; flex: 1 1 100%; font-size: 14px; }
+    .cp-cell-awardcol  { order: 5; flex: 1 1 100%; }
+    .cp-cell-award     { font-size: 14px; }
     .cp-cell-type      { order: 6; flex: 0 0 auto; }
     .cp-cell-type > *  { width: auto; }
     .cp-cell-flags     { order: 7; flex: 0 0 auto; }
@@ -1556,6 +1593,7 @@ html[data-theme="dark"] .cp-script-note-title { color: #e2e8f0; }
     .cp-page .cp-row-grid .cp-reorder-btn { width: 44px; height: 36px; font-size: 13px; min-height: 36px; }
     /* Side by side when both labels fit whole (max-content); on a narrower phone
        they wrap to one full-width chip per line rather than ellipsising. */
+    .cp-page .cp-cell-awardcol button.cp-grantor-pill { min-height: 44px; padding: 0 16px; font-size: 13px; }
     .cp-page .cp-cell-tracking button.cp-chip {
         flex: 1 1 0; min-width: max-content; justify-content: center; gap: 6px;
         min-height: 44px; padding: 0 10px; border-radius: 22px;
@@ -1570,8 +1608,8 @@ html[data-theme="dark"] .cp-script-note-title { color: #e2e8f0; }
     .cp-print-bar-close { min-width: 44px; min-height: 44px; }
 
 
-    /* --- Expanded award row: the fixed 2-column grid put Pass to Local and
-       Regalia Maker off-screen. One column, and children must be shrinkable. --- */
+    /* --- Expanded award row: the fixed 2-column grid put Pass to Local
+       off-screen. One column, and children must be shrinkable. --- */
     .cp-expand-grid { grid-template-columns: 1fr; }
     .cp-expand-grid > * { min-width: 0; }
     .cp-expand-actions { gap: 12px 24px; }
@@ -1781,8 +1819,8 @@ button.cp-rp-fchip:hover { background: #edf2f7; }
 button.cp-rp-fchip:hover i { color: #c53030; }
 
 .cp-rp-grid {
-    --cp-rp-cols: 30px minmax(0, 1.3fr) minmax(0, 1.4fr) 122px minmax(0, 1.1fr) 114px minmax(0, 1.1fr);
-    --cp-rp-areas: "num who award scroll smaker regalia rmaker";
+    --cp-rp-cols: 30px minmax(0, 1fr) minmax(0, 1.1fr) 116px minmax(0, .9fr) minmax(0, 3fr);
+    --cp-rp-areas: "num who award scroll smaker regalia";
     border: 1px solid #e2e8f0; border-radius: 8px; background: #fff;
 }
 .cp-rp-head, .cp-rp-row {
@@ -1795,7 +1833,6 @@ button.cp-rp-fchip:hover i { color: #c53030; }
 .cp-rp-scroll { grid-area: scroll; }
 .cp-rp-smaker { grid-area: smaker; }
 .cp-rp-regalia { grid-area: regalia; }
-.cp-rp-rmaker { grid-area: rmaker; }
 .cp-rp-c { min-width: 0; }
 /* Sticky under the fixed 48px top nav (#newmenu). No ancestor scrolls, so it pins to
    the viewport for the length of the grid. */
@@ -1825,7 +1862,30 @@ button.cp-rp-fchip:hover i { color: #c53030; }
 .cp-rp-row .cp-rp-award { display: flex; align-items: baseline; gap: 4px; overflow: hidden; color: #4a5568; }
 .cp-rp-award-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .cp-rp-award .cp-award-rank.ladder-rank { font-size: 11px; flex-shrink: 0; font-weight: 600; }
-.cp-rp-row .cp-rp-scroll, .cp-rp-row .cp-rp-regalia { display: flex; }
+.cp-rp-row .cp-rp-scroll { display: flex; }
+/* A line's regalia: one sub-row per piece (name, chip, maker, then sizes and sending
+   under them), or the choices of a line with nothing chosen. */
+.cp-rp-row .cp-rp-regalia { display: flex; flex-direction: column; align-items: stretch; gap: 6px; }
+.cp-rp-regalia > .cp-chip { align-self: flex-start; }
+.cp-rp-item { display: grid; grid-template-columns: minmax(0, 1fr) 114px minmax(0, 1.7fr); align-items: center; column-gap: 8px; }
+.cp-rp-item + .cp-rp-item { border-top: 1px solid #e2e8f0; padding-top: 6px; }
+.cp-rp-item > .cp-chip { justify-self: start; max-width: 100%; }
+.cp-rp-piece, .cp-rp-imaker { display: flex; align-items: center; gap: 2px; min-width: 0; }
+.cp-rp-note { font-size: 12px; line-height: 1.4; color: #5a6578; overflow-wrap: anywhere; }
+.cp-rp-item > .cp-rp-note { grid-column: 1 / -1; }
+.cp-rp-undecided { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+button.cp-rp-goto {
+    -webkit-appearance: none; appearance: none;
+    min-width: 0; max-width: 100%; margin: 0; padding: 2px 0; border: 0; background: none; box-shadow: none;
+    color: #2d3748; font: inherit; font-weight: 600; line-height: 1.35; text-align: left; cursor: pointer;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+button.cp-rp-goto:hover { text-decoration: underline; }
+button.cp-rp-goto:focus-visible { outline: 2px solid #3182ce; outline-offset: 1px; border-radius: 3px; }
+.cp-rp-bulk { margin-bottom: 10px; }
+html[data-theme="dark"] .cp-rp-item + .cp-rp-item { border-color: #2d3748; }
+html[data-theme="dark"] .cp-rp-note { color: #a9b4c4; }
+html[data-theme="dark"] button.cp-rp-goto { color: #e2e8f0; }
 .cp-rp-grid button.cp-chip[data-status]:hover { border-color: currentColor; }
 html[data-theme="dark"] .cp-rp-grid button.cp-chip[data-status]:hover { border-color: currentColor; }
 
@@ -1847,7 +1907,7 @@ button.cp-rp-maker.cp-rp-maker-need { color: #c05621; border-color: #f6ad55; }
 button.cp-rp-maker[data-state="auto"] { color: #a0aec0; font-weight: 400; font-style: italic; padding-left: 0; cursor: default; }
 /* A pick or clear on its way to the server. */
 button.cp-rp-maker.cp-rp-maker-busy { opacity: .6; cursor: progress; }
-.cp-rp-row .cp-rp-smaker, .cp-rp-row .cp-rp-rmaker { display: flex; align-items: center; gap: 2px; }
+.cp-rp-row .cp-rp-smaker { display: flex; align-items: center; gap: 2px; }
 button.cp-rp-maker-clear {
     -webkit-appearance: none; appearance: none;
     display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
@@ -1876,7 +1936,8 @@ button.cp-rp-maker-clear:hover, button.cp-rp-maker-clear:focus-visible { backgro
     button.cp-rp-maker-clear { width: 28px; height: 28px; font-size: 12px; }
 }
 
-.cp-rp-nomatch { text-align: center; padding: 36px 24px; color: #a0aec0; font-size: 14px; }
+.cp-rp-nomatch { text-align: center; padding: 36px 24px; color: #5a6472; font-size: 14px; }
+.cp-rp-nomatch .cp-rg-btn { margin: 4px 0 0 6px; }
 
 html[data-theme="dark"] .cp-rp-bars { --cp-rp-sel: #edf2f7; background: #1f2733; border-color: #2d3748; color: #cbd5e0; }
 html[data-theme="dark"] .cp-rp-bar-label,
@@ -1927,21 +1988,22 @@ html[data-theme="dark"] button.cp-rp-maker-clear:hover,
 html[data-theme="dark"] button.cp-rp-maker-clear:focus-visible { background: rgba(197,48,48,.25); border-color: rgba(252,129,129,.5); color: #feb2b2; }
 html[data-theme="dark"] .cp-rp-grid input.cp-rp-maker-input { background: #1f2733; border-color: #4299e1; box-shadow: 0 0 0 2px rgba(66,153,225,.25); color: #e2e8f0; }
 html[data-theme="dark"] .cp-rp-grid input.cp-rp-maker-input::placeholder { color: #718096; }
-html[data-theme="dark"] .cp-rp-nomatch { color: #718096; }
+html[data-theme="dark"] .cp-rp-nomatch { color: #a0aec0; }
 
-/* Below 1280px the seven columns no longer fit beside the sidebar: each line takes two
-   rows — recipient over award, each chip over its maker. */
+/* Below 1280px the columns no longer fit beside the sidebar: recipient over award, the
+   scroll chip over its maker, and the regalia across the full width under them. */
 @media (max-width: 1279px) {
     .cp-rp-grid {
-        --cp-rp-cols: 30px minmax(0, 1.9fr) minmax(122px, 1fr) minmax(114px, 1fr);
-        --cp-rp-areas: "num who scroll regalia" "num award smaker rmaker";
+        --cp-rp-cols: 30px minmax(0, 1.4fr) minmax(122px, 1fr);
+        --cp-rp-areas: "num who scroll" "num award smaker" "num regalia regalia";
     }
     .cp-rp-head, .cp-rp-row { row-gap: 3px; }
+    .cp-rp-row .cp-rp-regalia { padding-top: 4px; }
     .cp-rp-row .cp-rp-num { align-self: start; padding-top: 3px; }
 }
 
-/* Phone: each line is a card — recipient and award on top, then Scroll (chip + maker),
-   Regalia (chip + maker) and the artisans. The filters scroll sideways; the page never does. */
+/* Phone: each line is a card — recipient and award on top, then Scroll (chip + maker)
+   and one block per piece of regalia. The filters wrap. */
 @media (max-width: 600px) {
     .cp-view-tabs { gap: 0; }
     button.cp-view-tab { flex: 1 1 auto; justify-content: center; min-height: 44px; padding: 6px 8px; font-size: 14px; }
@@ -1956,14 +2018,14 @@ html[data-theme="dark"] .cp-rp-nomatch { color: #718096; }
     button.cp-rp-need-btn, .cp-rp-need-ok { margin-left: 0; }
     button.cp-rp-need-btn, button.cp-rp-fchip { min-height: 36px; }
     .cp-rp-bar-dense-sm button.cp-rp-blk { gap: 0; }
-    /* The chip takes its own row above the sideways-scrolling buttons. */
+    /* The chip takes its own row above the buttons. */
     .cp-rp-filterbar { flex-direction: column; align-items: flex-start; }
     button.cp-rp-fchip { order: -1; margin: 0; max-width: 100%; white-space: normal; text-align: left; }
-    .cp-rp-filters { align-self: stretch; flex-wrap: nowrap; overflow-x: auto; -webkit-overflow-scrolling: touch; padding-bottom: 4px; }
+    .cp-rp-filters { align-self: stretch; max-width: 100%; box-sizing: border-box; }
     button.cp-rp-filter { flex: 0 0 auto; min-height: 40px; }
     .cp-rp-grid {
         --cp-rp-cols: 22px auto minmax(0, 1fr);
-        --cp-rp-areas: "num who who" "num award award" ". scroll smaker" ". regalia rmaker";
+        --cp-rp-areas: "num who who" "num award award" ". scroll smaker" ". regalia regalia";
     }
     .cp-rp-head { display: none; }
     .cp-rp-row { row-gap: 6px; padding: 12px 14px; }
@@ -1973,7 +2035,13 @@ html[data-theme="dark"] .cp-rp-nomatch { color: #718096; }
     .cp-rp-grid button.cp-chip { flex: 1 1 auto; justify-content: center; min-height: 44px; padding: 0 12px; border-radius: 22px; font-size: 12px; gap: 6px; }
     button.cp-rp-maker { min-height: 44px; width: 100%; font-size: 13px; padding: 0 10px; }
     button.cp-rp-maker[data-state="auto"] { padding-left: 4px; }
-    .cp-rp-row .cp-rp-smaker, .cp-rp-row .cp-rp-rmaker { gap: 4px; }
+    .cp-rp-row .cp-rp-smaker, .cp-rp-imaker { gap: 4px; }
+    .cp-rp-row .cp-rp-regalia { padding-top: 0; gap: 10px; }
+    .cp-rp-item { grid-template-columns: minmax(0, 1fr) auto; row-gap: 4px; border-top: 1px solid #e2e8f0; padding-top: 6px; }
+    .cp-rp-item > .cp-rp-imaker { grid-column: 1 / -1; }
+    button.cp-rp-goto { min-height: 44px; font-size: 14px; }
+    .cp-rp-regalia > .cp-chip { align-self: stretch; }
+    html[data-theme="dark"] .cp-rp-item { border-color: #2d3748; }
     button.cp-rp-maker-clear { width: 44px; height: 44px; font-size: 13px; }
     /* 16px keeps iOS from zooming the viewport on focus. */
     .cp-rp-grid input.cp-rp-maker-input { min-height: 44px; font-size: 16px; padding: 0 10px; }
@@ -2001,7 +2069,7 @@ html[data-theme="dark"] .cp-rp-nomatch { color: #718096; }
             <div class="cp-heraldry-frame">
                 <img src="<?= htmlspecialchars($heraldryUrl) ?>"
                      alt="heraldry" crossorigin="anonymous"
-                     onload="cpApplyHeroColor(this)">
+                     id="cp-hero-img" onload="if (window.cpApplyHeroColor) cpApplyHeroColor(this)">
             </div>
         </div>
         <?php else: ?>
@@ -2035,6 +2103,8 @@ html[data-theme="dark"] .cp-rp-nomatch { color: #718096; }
                 <?php if (!empty($court['RecorderPersona'])): ?>
                 <span><i class="fas fa-user-check"></i>Recorder: <?= htmlspecialchars($court['RecorderPersona']) ?></span>
                 <?php endif; ?>
+                <!-- Painted by cpPaintCourtGrantor(), like every award row's .cp-grantor-slot -->
+                <span id="cp-court-grantor"></span>
             </div>
         </div>
 
@@ -2097,37 +2167,19 @@ html[data-theme="dark"] .cp-rp-nomatch { color: #718096; }
 <?php endif; ?>
 
 <?php
-// Tracking counts for the status bar: one count per status of the shared definition, in
-// its display order, with its labels. cpRefreshStatusBar() recounts from the chips and
-// rewrites only the [data-sb="type-value"] numbers.
-$_track_counts = [];
-foreach (cp_track_def() as $_t => $_list) {
-    $_track_counts[$_t] = [];
-    foreach ($_list as $_e) {
-        $_track_counts[$_t][(int)$_e['value']] = 0;
-    }
-}
-foreach ($courtAwards ?? [] as $_ca) {
-    foreach (['scroll' => 'ScrollStatus', 'regalia' => 'RegaliaStatus'] as $_t => $_k) {
-        $_v = (int)cp_track_entry($_t, $_ca[$_k] ?? 0)['value'];   // unknown -> Pending
-        $_track_counts[$_t][$_v] = ($_track_counts[$_t][$_v] ?? 0) + 1;
-    }
-}
+// The status bar's tracking counts: a slot per status of the shared definition, in its
+// display order. cpRefreshStatusBar() fills them from the model, at load and after every change.
 $_total_awards = count($courtAwards ?? []);
-$_stat_html = function ($type) use ($_track_counts) {
-    $parts = [];
-    $first = true;
+$_stat_html = function ($type) {
+    $html = '';
     foreach (cp_track_def()[$type] as $_e) {
-        $st = (int)$_e['value'];
-        $n = (int)($_track_counts[$type][$st] ?? 0);
-        $shown = $n > 0;
-        $parts[] = '<span class="cp-stat' . ($shown && !$first ? ' cp-stat-sep' : '') . '"' . ($shown ? '' : ' hidden') . ' data-group="' . htmlspecialchars((string)$_e['group']) . '"><span data-sb="' . $type . '-' . $st . '">'
-            . $n . '</span> ' . htmlspecialchars((string)$_e['label']) . '</span>';
-        if ($shown) $first = false;
+        $html .= '<span class="cp-stat" hidden data-group="' . htmlspecialchars((string)$_e['group']) . '"><span data-sb="' . $type . '-' . (int)$_e['value'] . '">0</span> '
+            . htmlspecialchars((string)$_e['label']) . '</span>';
     }
-    // Zero-count statuses are hidden (cpRefreshStatusBar toggles them); "none" shows when all are.
-    $parts[] = '<span class="cp-stat-none"' . ($first ? '' : ' hidden') . '>none</span>';
-    return implode('', $parts);
+    if ($type === 'regalia') {
+        $html .= '<span class="cp-stat" hidden data-group="undecided"><span data-sb="regalia-undecided">0</span> not chosen</span>';
+    }
+    return $html . '<span class="cp-stat-none">none</span>';
 };
 ?>
 
@@ -2202,8 +2254,8 @@ $_stat_html = function ($type) use ($_track_counts) {
         </div>
         <?php endif; ?>
         <div class="cp-sidebar-card">
-            <details open>
-                <summary class="cp-sidebar-card-header" style="cursor:pointer;list-style:none;display:flex"><i class="fas fa-info-circle"></i> About This Tool</summary>
+            <details open id="cp-about">
+                <summary class="cp-sidebar-card-header" style="cursor:pointer;list-style:none;display:flex"><i class="fas fa-info-circle"></i> About This Tool <i class="fas fa-chevron-down cp-about-caret" aria-hidden="true"></i></summary>
                 <div class="cp-sidebar-card-body cp-about-body">
 
                     <div class="cp-about-section">Workflow</div>
@@ -2220,6 +2272,7 @@ $_stat_html = function ($type) use ($_track_counts) {
                         <li>Pull awards from <strong>Add from Recs</strong>, or use <strong>+ Award</strong> and <strong>+ Title</strong> for anyone. <strong>+ Note</strong> puts non-award business on the order, such as announcements or an officer changeover, and can name the people it is about.</li>
                         <li>The <strong>Sort Order</strong> buttons set a reading order in one click: <strong>By Precedence</strong>, <strong>By Type</strong> or <strong>By Recipient</strong>. Then drag a row by <i class="fas fa-grip-vertical cp-about-arrow"></i> or use its <i class="fas fa-arrow-up cp-about-arrow"></i><i class="fas fa-arrow-down cp-about-arrow"></i> arrows.</li>
                         <li>Expand a row, or use <strong>Expand all</strong>, for the <strong>Public Comment</strong> (published on the Court Report), <strong>Internal Notes</strong>, <strong>Pass to Local</strong> and the <strong>artisans</strong> to thank. Changes save themselves a few seconds after you stop.</li>
+                        <li>The <span class="cp-grantor-pill"><i class="fas fa-hand-holding-heart" aria-hidden="true"></i><span class="cp-grantor-seat"><i class="fas fa-crown" aria-hidden="true"></i> Monarch</span></span> pill is the <strong>grantor</strong>: who gives the award. Click the one under the court&rsquo;s name to choose for the whole court, or the one on an award to change just that award. A crown is a kingdom officer, a tree is a park officer.</li>
                         <li>On a court held at a park, <strong>Edit Details</strong> sets the <strong>Court Type</strong>: a Kingdom Court gives its awards from the kingdom.</li>
                     </ul>
 
@@ -2234,7 +2287,7 @@ $_stat_html = function ($type) use ($_track_counts) {
                     </ul>
 
                     <div class="cp-about-section">Resource Planning</div>
-                    <p class="cp-about-p">The <strong>Resource Planning</strong> tab lists every scroll and piece of regalia this court needs, with status bars for each and a place to assign who makes it.</p>
+                    <p class="cp-about-p">The <strong>Resource Planning</strong> tab lists every scroll and piece of regalia this court needs, with status bars for each and a place to assign who makes it. The <strong>Regalia not chosen</strong> filter settles many awards at once.</p>
 
                     <div class="cp-about-section">Scroll &amp; Regalia Tracking</div>
                     <p class="cp-about-p" style="margin-bottom:8px">Each row has two status chips. Click one to choose its state:</p>
@@ -2242,6 +2295,9 @@ $_stat_html = function ($type) use ($_track_counts) {
                     <div class="cp-about-track-row">
                         <span class="cp-about-track-type"><strong><?= $_lgType === 'scroll' ? 'Scroll' : 'Regalia' ?></strong></span>
                         <span class="cp-about-chips">
+                            <?php if ($_lgType === 'regalia'): ?>
+                            <span class="cp-chip cp-chip-demo" data-group="undecided"><i class="fas fa-medal cp-chip-icon" aria-hidden="true"></i><span class="cp-chip-label">Not chosen</span></span>
+                            <?php endif; ?>
                             <?php foreach ($_lgStates as $_lgE): ?>
                             <span class="cp-chip cp-chip-demo" data-type="<?= $_lgType ?>" data-status="<?= (int)$_lgE['value'] ?>" data-group="<?= htmlspecialchars((string)$_lgE['group']) ?>"><i class="fas <?= $_lgType === 'scroll' ? 'fa-scroll' : 'fa-medal' ?> cp-chip-icon" aria-hidden="true"></i><span class="cp-chip-label"><?= htmlspecialchars((string)$_lgE['label']) ?></span></span>
                             <?php endforeach; ?>
@@ -2255,8 +2311,16 @@ $_stat_html = function ($type) use ($_track_counts) {
                         <div style="margin-top:4px">Assigning an artisan moves a <strong><?= htmlspecialchars((string)cp_track_by_group('scroll', 'pending')['label']) ?></strong> item to <strong><?= htmlspecialchars((string)cp_track_by_group('scroll', 'assigned')['label']) ?></strong>; clearing the artisan moves it back.</div>
                     </div>
 
+                    <div class="cp-about-section" style="margin-top:14px">Pieces of Regalia</div>
+                    <ul class="cp-about-list">
+                        <li>Open an award to choose its regalia: a hood, a belt, a circlet or any other piece. Each piece has its own maker, status and note. An award starts as <strong>Not chosen</strong>, with the usual piece one press away; choose <strong>Not needed</strong> when there is nothing to make.</li>
+                        <li><strong>Send to maker</strong> puts the piece on the maker&rsquo;s work list and lets them see the recipient&rsquo;s sizes for that piece for six months. Naming a maker does not share anything until you send it. Only an officer or regalia coordinator over the recipient can send.</li>
+                    </ul>
+
                 </div>
             </details>
+            <?php /* On a phone the guide would push the awards several screens down. */ ?>
+            <script>if (window.matchMedia('(max-width: 768px)').matches) document.getElementById('cp-about').open = false;</script>
         </div>
     </div>
 
@@ -2485,9 +2549,12 @@ $_stat_html = function ($type) use ($_track_counts) {
                     <?php if (!empty($aw['ParkAbbrev'])): ?><span class="cp-award-park"><?= htmlspecialchars($aw['ParkAbbrev']) ?></span><?php endif; ?>
                     <?php if (!empty($aw['Notes'])): ?><button class="cp-note-btn" data-note="<?= htmlspecialchars($aw['Notes']) ?>" onclick="event.stopPropagation();cpShowNote(this)" data-tip="View note" aria-label="View internal note"><i class="fas fa-comment-alt"></i></button><?php endif; ?>
                 </div>
-                <div class="cp-cell cp-cell-award">
+                <div class="cp-cell cp-cell-awardcol">
+                    <div class="cp-cell-award">
                     <span class="cp-award-name-text"><?= htmlspecialchars($aw['AwardName']) ?></span>
                     <?php if ($aw['IsLadder'] && $aw['Rank'] > 0): ?><span class="ladder-rank cp-award-rank" data-lvl="<?= min((int)$aw['Rank'], 10) ?>">Rank <?= (int)$aw['Rank'] ?></span><?php elseif ($aw['IsLadder']): ?><span class="ladder-rank ladder-rank-unset cp-award-rank" data-tip="Ladder award — the rank is chosen when this line is granted.">Rank at grant</span><?php endif; ?>
+                    </div>
+                    <span class="cp-grantor-slot"></span>
                 </div>
                 <div class="cp-cell cp-cell-type">
                     <span class="<?= $typeClass ?>" data-tip="<?= htmlspecialchars($typeTip) ?>"><?= $typeLabel ?></span>
@@ -2497,8 +2564,8 @@ $_stat_html = function ($type) use ($_track_counts) {
                     <?php if ($aw['RecommendationsId']): ?><span class="cp-flag-rec" data-tip="This award came from a submitted recommendation."><i class="fas fa-star"></i></span><?php endif; ?>
                 </div>
                 <div class="cp-cell cp-cell-tracking">
-                    <?= cp_track_chip('scroll', $aw['ScrollStatus'], $aw['CourtAwardId']) ?>
-                    <?= cp_track_chip('regalia', $aw['RegaliaStatus'], $aw['CourtAwardId']) ?>
+                    <?= cp_scroll_chip($aw['ScrollStatus'], $aw['CourtAwardId']) ?>
+                    <span class="cp-rg-slot"></span>
                 </div>
                 <div class="cp-cell cp-cell-status">
                     <span class="cp-aw-badge" style="background:<?= $abg ?>;color:<?= $aclr ?>"><?= $albl ?></span>
@@ -2636,7 +2703,7 @@ $_stat_html = function ($type) use ($_track_counts) {
                 </div>
                 <?php endif; ?>
 
-                <!-- Scroll / Regalia Makers -->
+                <!-- Scroll Maker -->
                 <div class="cp-expand-grid" style="margin-top:8px">
                     <?php /* Hidden while the line is Scrollery Print: the system prints it, so
                              there is no maker (the server clears scroll_maker_id). */ ?>
@@ -2654,21 +2721,9 @@ $_stat_html = function ($type) use ($_track_counts) {
                             <div id="cp-scroll-drop-<?= (int)$aw['CourtAwardId'] ?>" class="cp-ac-dropdown" style="display:none;position:fixed;z-index:1000;background:#fff;border:1px solid #e2e8f0;border-radius:5px;box-shadow:0 4px 12px rgba(0,0,0,.12);max-height:200px;overflow-y:auto"></div>
                         </div>
                     </div>
-                    <div>
-                        <div class="cp-expand-label">Regalia Maker</div>
-                        <div style="position:relative">
-                            <input type="text" id="cp-regalia-maker-text-<?= (int)$aw['CourtAwardId'] ?>"
-                                   class="cp-maker-ac" data-drop="cp-regalia-drop-<?= (int)$aw['CourtAwardId'] ?>" data-hidden="cp-regalia-maker-id-<?= (int)$aw['CourtAwardId'] ?>"
-                                   aria-label="Regalia maker — search by persona"
-                                   placeholder="Search by persona…"
-                                   value="<?= htmlspecialchars($aw['RegaliaMakerPersona'] ?? '') ?>"
-                                   autocomplete="off"
-                                   style="width:100%;padding:5px 8px;border:1px solid #cbd5e0;border-radius:5px">
-                            <input type="hidden" id="cp-regalia-maker-id-<?= (int)$aw['CourtAwardId'] ?>" value="<?= (int)($aw['RegaliaMakerId'] ?? 0) ?>">
-                            <div id="cp-regalia-drop-<?= (int)$aw['CourtAwardId'] ?>" class="cp-ac-dropdown" style="display:none;position:fixed;z-index:1000;background:#fff;border:1px solid #e2e8f0;border-radius:5px;box-shadow:0 4px 12px rgba(0,0,0,.12);max-height:200px;overflow-y:auto"></div>
-                        </div>
-                    </div>
                 </div>
+                <!-- The pieces of regalia: drawn by cpRgDraw() when the row is opened. -->
+                <div class="cp-rg" id="cp-rg-<?= (int)$aw['CourtAwardId'] ?>" data-caid="<?= (int)$aw['CourtAwardId'] ?>"></div>
 
                 <!-- Artisans -->
                 <div style="margin-bottom:10px">
@@ -2682,6 +2737,13 @@ $_stat_html = function ($type) use ($_track_counts) {
                 </div>
 
                 <div class="cp-expand-actions">
+                    <?php if (!empty($MoveTargets) && in_array($ast, ['planned', 'announced'], true)): ?>
+                    <button type="button" class="cp-btn-sm cp-btn-outline cp-move-court-btn"
+                            data-tip="Move this award to another court"
+                            onclick="cpMoveToCourt(<?= (int)$aw['CourtAwardId'] ?>)">
+                        <i class="fas fa-exchange-alt"></i> Move to Another Court
+                    </button>
+                    <?php endif; ?>
                     <button class="cp-btn-primary cp-btn-sm cp-row-save is-saved" onclick="cpSaveAward(<?= (int)$aw['CourtAwardId'] ?>)">
                         <i class="fas fa-check"></i> Saved
                     </button>
@@ -3021,6 +3083,33 @@ $_stat_html = function ($type) use ($_track_counts) {
     </div>
 </div>
 
+<!-- Choose Grantor Modal — one for the court and for a single award -->
+<div class="cp-overlay" id="cp-grantor-modal">
+    <div class="cp-modal cp-modal-sm" role="dialog" aria-modal="true" aria-labelledby="cp-grantor-modal-title">
+        <div class="cp-modal-header">
+            <h3 id="cp-grantor-modal-title"><i class="fas fa-hand-holding-heart" style="color:#b83280;margin-right:8px"></i><span id="cp-grantor-title-text"></span></h3>
+            <button class="cp-modal-close" onclick="cpCloseGrantorModal()" aria-label="Close">&times;</button>
+        </div>
+        <div class="cp-modal-body">
+            <p id="cp-grantor-for" style="margin:0 0 12px;font-size:13px"></p>
+            <div id="cp-grantor-groups"></div>
+            <div class="cp-field">
+                <label for="cp-grantor-text">Other</label>
+                <div class="cp-ac-wrap">
+                    <input type="text" id="cp-grantor-text" placeholder="Search for any player…" autocomplete="off" oninput="cpGrantorSearchInput(this)">
+                    <div class="cp-ac-dropdown" id="cp-grantor-ac"></div>
+                </div>
+                <input type="hidden" id="cp-grantor-id">
+            </div>
+            <div class="cp-error" id="cp-grantor-error"></div>
+        </div>
+        <div class="cp-modal-footer">
+            <button class="cp-btn-outline" onclick="cpCloseGrantorModal()">Cancel</button>
+            <button class="cp-btn-primary" id="cp-grantor-save" onclick="cpSubmitGrantor()"><i class="fas fa-check"></i> Save</button>
+        </div>
+    </div>
+</div>
+
 <!-- Add Artisan Modal -->
 <div class="cp-overlay" id="cp-artisan-modal">
     <div class="cp-modal cp-modal-sm" role="dialog" aria-modal="true" aria-labelledby="cp-artisan-modal-title">
@@ -3221,6 +3310,8 @@ $_stat_html = function ($type) use ($_track_counts) {
 // and every count, sheet and picker below derive from it. A failed encode emits an empty
 // definition rather than "= ;", so the script still parses.
 window.CP_TRACK_DEF = <?= json_encode(cp_track_def(), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?: '{"scroll":[],"regalia":[]}' ?>;
+// Every piece of regalia, {Piece, Name, Label, Group, Common}, for the drop-downs.
+window.CP_RG_PIECES = <?= json_encode($RegaliaPieces ?? [], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?: '[]' ?>;
 </script>
 <script>
 (function() {
@@ -3636,6 +3727,7 @@ window.CP_TRACK_DEF = <?= json_encode(cp_track_def(), JSON_HEX_TAG | JSON_HEX_AM
             chevron.classList.toggle('fa-chevron-down');
             chevron.classList.toggle('fa-chevron-up');
         }
+        cpRgDraw(caid);
         cpRpSyncPausedNote();
         cpSyncExpandAll();
     };
@@ -3937,7 +4029,7 @@ window.CP_TRACK_DEF = <?= json_encode(cp_track_def(), JSON_HEX_TAG | JSON_HEX_AM
         return pend || list[0] || { value: 0, label: '', hint: '', group: 'pending', needsMaker: true, finished: false };
     }
     function cpTrackGroup(type, value) { return cpTrackDef(type, value).group; }
-    // The status label (mirrors PHP cp_track_label).
+    // The status label.
     function cpTrackLabel(type, value) { return cpTrackDef(type, value).label; }
     // The first value in a group, e.g. cpTrackValue('scroll', 'assigned') -> 1.
     function cpTrackValue(type, group) {
@@ -3950,17 +4042,17 @@ window.CP_TRACK_DEF = <?= json_encode(cp_track_def(), JSON_HEX_TAG | JSON_HEX_AM
         scroll:  cpTrackList('scroll').map(function(e) { return parseInt(e.value, 10) || 0; }),
         regalia: cpTrackList('regalia').map(function(e) { return parseInt(e.value, 10) || 0; })
     };
-    function cpTrackMakerId(a, type) { return parseInt(type === 'regalia' ? a.RegaliaMakerId : a.ScrollMakerId, 10) || 0; }
-    // "Needs an artisan": the item's status is flagged needsMaker (Court::trackingStatusDefinitions),
-    // it has no maker, and its line is not skipped.
+    // "Needs an artisan": the status is flagged needsMaker (Court::trackingStatusDefinitions),
+    // there is no maker, and the line is not skipped. For regalia, any one piece will do.
     function cpNeedsArtisan(a, type) {
         if (!a || a.Status === 'cancelled') return false;
-        return !!cpTrackDef(type, type === 'regalia' ? a.RegaliaStatus : a.ScrollStatus).needsMaker && cpTrackMakerId(a, type) <= 0;
+        if (type === 'regalia') return cpRgItems(a).some(function(it) { return cpRgNeedsMaker(a, it); });
+        return !!cpTrackDef('scroll', a.ScrollStatus).needsMaker && !(parseInt(a.ScrollMakerId, 10) > 0);
     }
-    // A line is complete when each of its two items' statuses is flagged finished.
+    // A line is complete when its scroll is finished and so is all of its regalia.
     function cpLineComplete(a) {
         if (!a) return false;
-        return !!cpTrackDef('scroll', a.ScrollStatus).finished && !!cpTrackDef('regalia', a.RegaliaStatus).finished;
+        return !!cpTrackDef('scroll', a.ScrollStatus).finished && !!cpTrackDef('regalia', cpRgStatus(a)).finished;
     }
     window.cpTrackDef = cpTrackDef;
     window.cpTrackGroup = cpTrackGroup;
@@ -3970,32 +4062,28 @@ window.CP_TRACK_DEF = <?= json_encode(cp_track_def(), JSON_HEX_TAG | JSON_HEX_AM
 
     function cpTrackNoun(type) { return type === 'scroll' ? 'Scroll' : 'Regalia'; }
 
-    // One status chip (mirrors PHP cp_track_chip).
-    function cpTrackChipHtml(type, status, caid) {
-        var e   = cpTrackDef(type, status);
-        var lbl = e.label;
+    // One status chip. e: {value, label, group}. A regalia chip in Resource Planning
+    // belongs to one piece (itemId).
+    function cpChipHtml(type, e, caid, itemId) {
         return '<button type="button" class="cp-chip" data-type="' + type + '" data-status="' + (parseInt(e.value, 10) || 0) + '"' +
-            ' data-group="' + esc(e.group) + '" data-caid="' + (parseInt(caid, 10) || 0) + '"' +
-            ' aria-haspopup="listbox" aria-expanded="false" aria-label="' + esc(cpTrackNoun(type) + ': ' + lbl) + '" onclick="cpOpenTrackMenu(event, this)">' +
+            ' data-group="' + esc(e.group) + '" data-caid="' + (parseInt(caid, 10) || 0) + '"' + (itemId ? ' data-item-id="' + itemId + '"' : '') +
+            ' aria-haspopup="listbox" aria-expanded="false" aria-label="' + esc(cpTrackNoun(type) + ': ' + e.label) + '" onclick="cpOpenTrackMenu(event, this)">' +
             '<i class="fas ' + (type === 'scroll' ? 'fa-scroll' : 'fa-medal') + ' cp-chip-icon" aria-hidden="true"></i>' +
-            '<span class="cp-chip-label">' + esc(lbl) + '</span>' +
+            '<span class="cp-chip-label">' + esc(e.label) + '</span>' +
             '<i class="fas fa-caret-down cp-chip-caret" aria-hidden="true"></i></button>';
     }
+    // By status alone (mirrors PHP cp_scroll_chip).
+    function cpTrackChipHtml(type, status, caid) { return cpChipHtml(type, cpTrackDef(type, status), caid); }
 
     // Single writer for a chip element: status + group + visible label + aria-label, so
-    // neither the text nor the colour can drift from the state. cpSetLineTracking() is
-    // the line-level writer.
-    function cpApplyTrackState(el, type, status) {
-        if (!el) return;
-        var e   = cpTrackDef(type, status);
-        var lbl = e.label;
+    // neither the text nor the colour can drift from the state. cpSetScrollStatus() is
+    // the line-level writer for scrolls, cpRgPaint() for regalia.
+    function cpPaintChip(el, type, e) {
         el.dataset.status = parseInt(e.value, 10) || 0;
         el.dataset.group  = e.group;
-        el.setAttribute('aria-label', cpTrackNoun(type) + ': ' + lbl);
-        var lblEl = el.querySelector('.cp-chip-label');
-        if (lblEl) lblEl.textContent = lbl;
+        el.setAttribute('aria-label', cpTrackNoun(type) + ': ' + e.label);
+        el.querySelector('.cp-chip-label').textContent = e.label;
     }
-    window.cpApplyTrackState = cpApplyTrackState;
 
     // A Scrollery Print line has no scroll maker (the server clears scroll_maker_id), so
     // the expand panel hides the field and clears it locally — a later Save cannot post
@@ -4012,21 +4100,579 @@ window.CP_TRACK_DEF = <?= json_encode(cp_track_def(), JSON_HEX_TAG | JSON_HEX_AM
         cpRpInvalidate();
     }
 
-    // Line-level writer for a saved scroll/regalia status: chip, client model, RowVersion
-    // (when given), Scroll Maker field and status bar. The picker uses it on success; any
-    // other write that moves a line's status should go through it too.
-    function cpSetLineTracking(caid, type, status, rowVersion) {
-        var s   = parseInt(status, 10) || 0;
-        var row = gid('cp-aw-' + caid);
-        if (row) cpApplyTrackState(row.querySelector('.cp-chip[data-type="' + type + '"]'), type, s);
-        var a = courtAwards.find(function(x) { return String(x.CourtAwardId) === String(caid); });
-        if (a) { if (type === 'scroll') a.ScrollStatus = s; else a.RegaliaStatus = s; }
+    // Line-level writer for a saved scroll status: chip, client model, RowVersion (when
+    // given), Scroll Maker field and status bar. The picker uses it on success; any other
+    // write that moves a line's scroll status should go through it too.
+    function cpSetScrollStatus(caid, status, rowVersion) {
+        var s    = parseInt(status, 10) || 0;
+        var row  = gid('cp-aw-' + caid);
+        var chip = row && row.querySelector('.cp-chip[data-type="scroll"]');
+        if (chip) cpPaintChip(chip, 'scroll', cpTrackDef('scroll', s));
+        var a = cpRpFind(caid);
+        if (a) a.ScrollStatus = s;
         if (rowVersion != null) cpSetRowVersion(caid, rowVersion);
-        if (type === 'scroll') cpSyncScrollMakerField(caid, s);
+        cpSyncScrollMakerField(caid, s);
         cpRefreshStatusBar();
         cpRpInvalidate();   // the Resource Planning chip and counts follow the model
     }
-    window.cpSetLineTracking = cpSetLineTracking;
+
+    // ---- Regalia: the pieces on a line ----
+    // A line holds a list of pieces, each with its own maker, status and note:
+    // a.Regalia = {Status, Items} as every CourtAjax regalia write and the heartbeat
+    // answer it, or null when the server could not read it. This block owns that list:
+    // the chip's words, the list in the expand panel and the three choices of a line
+    // with nothing chosen (which Resource Planning draws too). Everything is drawn from
+    // the model; the page prints only empty containers.
+    var CP_RG_MAX = 12;
+    var CP_RG_NOT_CHOSEN = { value: 0, label: 'Not chosen', group: 'undecided' };
+    var CP_RG_OFF = 'Regalia could not be loaded just now.';
+    var cpRgAdd   = {};   // caid -> {piece, label}: the open "add a piece" form
+    var cpRgOpen  = {};   // item id -> 'send' | 'remove': the question open in that item
+    var cpRgMsg   = {};   // item id, or 'l<caid>' -> {text, bad, retry}
+    var cpRgBusy  = {};   // the same keys -> writes queued or in flight
+    var cpRgOwed  = {};   // caid -> own: a redraw held back while the pointer is down
+    var cpRgReady = {};   // caid -> {piece: Readiness}, for the add form
+
+    function cpRgPiece(key) {
+        return (window.CP_RG_PIECES || []).find(function(p) { return p.Piece === key; }) || { Piece: key, Name: key, Label: key };
+    }
+    function cpRgItems(a) { return a && a.Regalia && Array.isArray(a.Regalia.Items) ? a.Regalia.Items : []; }
+    function cpRgItem(a, itemId) {
+        return cpRgItems(a).find(function(it) { return String(it.ItemId) === String(itemId); }) || null;
+    }
+    // The line's status: the least advanced piece's (the server's mirror).
+    function cpRgStatus(a) { return parseInt(a.Regalia ? a.Regalia.Status : a.RegaliaStatus, 10) || 0; }
+    function cpRgUndecided(a) {
+        return !!(a && a.Regalia) && !cpRgItems(a).length && cpTrackGroup('regalia', cpRgStatus(a)) === 'pending';
+    }
+    function cpRgNeedsMaker(a, it) {
+        return a.Status !== 'cancelled' && !!cpTrackDef('regalia', it.Status).needsMaker && !(it.MakerId > 0);
+    }
+    function cpRgWho(it) { return it.MakerPersona || 'Player #' + it.MakerId; }
+    // A name inside a sentence: a catalog piece is lower case, an officer's own words are kept.
+    function cpRgLower(it) { return it.Piece === 'other' && it.Label ? it.Label : String(it.Name || 'Regalia').toLowerCase(); }
+    function cpRgDate(ymd) {
+        var p = String(ymd || '').split('-');
+        return p.length === 3 ? new Date(+p[0], p[1] - 1, +p[2]).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : '';
+    }
+    window.cpRgItems = cpRgItems;
+    window.cpRgLower = cpRgLower;
+    window.cpRgUndecided = cpRgUndecided;
+
+    // What a line's chip says: "Not chosen", "Not Needed", "Hood · Assigned", "2 pieces · Assigned".
+    function cpRgLineState(a) {
+        if (!a.Regalia) return { value: 0, label: 'Not loaded', group: 'undecided' };
+        if (cpRgUndecided(a)) return CP_RG_NOT_CHOSEN;
+        var e = cpTrackDef('regalia', cpRgStatus(a)), items = cpRgItems(a);
+        var name = items.length === 1 ? items[0].Name + ' · ' : items.length ? items.length + ' pieces · ' : '';
+        return { value: e.value, label: name + e.label, group: e.group };
+    }
+
+    // Draw a line's chip and, when its panel is open, its list. `own`: after this
+    // officer's own action, so a drop-down they still have focus in is redrawn too.
+    function cpRgPaint(caid, own) {
+        var a = cpRpFind(caid), row = gid('cp-aw-' + caid);
+        if (!a || !row) return;
+        var chip = row.querySelector('.cp-chip[data-type="regalia"]'), e = cpRgLineState(a);
+        if (chip) cpPaintChip(chip, 'regalia', e);
+        else row.querySelector('.cp-rg-slot').innerHTML = cpChipHtml('regalia', e, caid);
+        cpRgDraw(caid, own);
+    }
+
+    // The regalia the server answered. A read that failed leaves what is on screen.
+    function cpRgTake(caid, regalia, own) {
+        var a = cpRpFind(caid);
+        if (!a || (!regalia && a.Regalia)) return;
+        a.Regalia = regalia || null;
+        if (regalia) a.RegaliaStatus = regalia.Status;
+        cpRgPaint(caid, own);
+    }
+
+    // ---- Drawing the list ----
+    function cpRgPieceOptions(a, chosen) {
+        var s = a.Suggested || {}, left = (window.CP_RG_PIECES || []).slice(), html = '';
+        function group(label, take) {
+            var list = left.filter(take);
+            left = left.filter(function(p) { return !take(p); });
+            if (!list.length) return;
+            html += '<optgroup label="' + esc(label) + '">' + list.map(function(p) {
+                return '<option value="' + esc(p.Piece) + '"' + (p.Piece === chosen ? ' selected' : '') + '>' + esc(p.Label) + '</option>';
+            }).join('') + '</optgroup>';
+        }
+        // Suggested keeps the award's own order: what it calls for, then what else fits.
+        (s.Pieces || []).concat(s.Also || []).slice().reverse().forEach(function(key) {
+            var i = left.findIndex(function(p) { return p.Piece === key; });
+            if (i > 0) left.unshift(left.splice(i, 1)[0]);
+        });
+        var suggested = (s.Pieces || []).concat(s.Also || []);
+        group('Suggested', function(p) { return suggested.indexOf(p.Piece) >= 0; });
+        group('Common', function(p) { return p.Common; });
+        while (left.length) (function(g) { group(g, function(p) { return p.Group === g; }); })(left[0].Group);
+        return html;
+    }
+
+    function cpRgBtn(act, label, opts) {
+        opts = opts || {};
+        return '<button type="button" class="cp-btn-sm ' + (opts.primary ? 'cp-btn-primary' : opts.danger ? 'cp-rg-danger' : 'cp-btn-outline') +
+            ' cp-rg-btn' + (opts.cls ? ' ' + opts.cls : '') + '" data-rg="' + act + '"' +
+            (opts.key ? ' data-rgk="' + esc(opts.key) + '"' : '') + (opts.piece ? ' data-piece="' + esc(opts.piece) + '"' : '') + (opts.maker ? ' data-maker-id="' + esc(opts.maker) + '"' : '') +
+            (opts.disabled ? ' disabled' : '') + (opts.label ? ' aria-label="' + esc(opts.label) + '"' : '') + '>' + label + '</button>';
+    }
+
+    // Measurement names inside a sentence: "head, base of neck".
+    function cpRgNames(list) {
+        return (list || []).map(function(n) { return n.charAt(0).toLowerCase() + n.slice(1); }).join(', ');
+    }
+    function cpRgSizesText(r) {
+        if (!r) return '';
+        if (r.State === 'fits_anyone') return 'No sizes needed';
+        return r.State === 'ready' ? 'Sizes ready' : 'Missing ' + r.Missing.length + ': ' + cpRgNames(r.Missing);
+    }
+
+    // Whether this piece can go to its maker, and what has happened so far. Send is
+    // offered only where the server would accept it.
+    function cpRgJobHtml(a, it) {
+        if (!(it.MakerId > 0)) return '';
+        var id = it.ItemId, who = esc(cpRgWho(it)), group = cpTrackGroup('regalia', it.Status);
+        var over = group === 'done' || group === 'notneeded', sizes = (it.WillSee || []).length > 0;
+        function say(text, buttons) {
+            return (text ? '<span class="cp-rg-state-text">' + text + '</span>' : '') + (buttons || '');
+        }
+        function send(label) { return cpRgBtn('send', label, { cls: 'cp-rg-send', key: 'i' + id + '-send' }); }
+
+        if (it.Sent === undefined) {
+            return over || a.Status === 'cancelled' ? '' : say('An officer or regalia coordinator over this player can send this to the maker.');
+        }
+        if (a.Status === 'cancelled') return it.Sent === 'ended' ? say('No longer shared: this award was skipped.') : '';
+        if (it.Mine && (it.Sent === 'self' || it.Sent === 'open')) {
+            return say('On your work list.', cpRgBtn('stop', 'Take it off', { key: 'i' + id + '-stop' }));
+        }
+        if (it.Sent === 'open') {
+            return say('Sent. ' + who + ' can see ' + (sizes ? 'these sizes' : 'colors, materials and notes') + ' until ' + cpRgDate(it.SentUntil) + '.',
+                cpRgBtn('stop', 'Stop sharing', { key: 'i' + id + '-stop' }));
+        }
+        if (over) return '';
+        if (it.SendBlock) return say(esc(it.SendBlock));
+        if (it.Mine) {
+            return say('You are making this.' + (sizes ? ' You can already see these sizes.' : ' No sizes are needed.'),
+                cpRgBtn('own', 'Add to my work list', { key: 'i' + id + '-send', maker: it.MakerId, piece: it.Piece }));
+        }
+        if (cpRgOpen[id] === 'send') {
+            var extra = 'colors, materials and notes';
+            return '<div class="cp-rg-ask" role="group" aria-label="' + esc('Send to ' + cpRgWho(it)) + '">' +
+                (sizes
+                    ? '<p><strong>' + who + ' will see:</strong> ' + esc(cpRgNames(it.WillSee)) + ', ' + extra + ', plus the award, court date and your note.</p>' +
+                      (it.Readiness && it.Readiness.State === 'missing'
+                          ? '<p><strong>Missing:</strong> ' + esc(cpRgNames(it.Readiness.Missing)) + '. ' + who + ' can still start.</p>' : '')
+                    : '<p>No sizes needed. ' + who + ' will see ' + extra + ', plus the award, court date and your note.</p>') +
+                '<p>Access lasts 6 months. The recipient is not told.</p>' +
+                '<div class="cp-rg-btns">' +
+                cpRgBtn('send-go', sizes ? 'Send job and share sizes' : 'Send job', { primary: true, cls: 'cp-rg-send-go', key: 'i' + id + '-go', maker: it.MakerId, piece: it.Piece }) +
+                cpRgBtn('close', 'Cancel') + '</div></div>';
+        }
+        if (it.Sent === 'self') return say('On ' + who + '&rsquo;s own work list.', send('Send to ' + who));
+        if (it.Sent === 'expired') return say(who + '&rsquo;s access ran out on ' + cpRgDate(it.SentUntil) + '.', send('Send again'));
+        if (it.Sent === 'ended') return say(who + ' can no longer see ' + (sizes ? 'these sizes' : 'this job') + '.', send('Send again'));
+        return send('Send to ' + who);
+    }
+
+    // What removing a piece throws away, or '' when it holds nothing yet.
+    function cpRgLoss(it) {
+        var lost = [], group = cpTrackGroup('regalia', it.Status);
+        if (it.MakerId > 0) lost.push('its maker (' + cpRgWho(it) + ')');
+        if (group !== 'pending' && group !== 'notneeded') lost.push('its status (' + cpTrackLabel('regalia', it.Status) + ')');
+        if (it.Notes) lost.push('the note');
+        if (!lost.length) return '';
+        return 'This also deletes ' + cpAndList(lost) + '.' + (it.Sent === 'open' && !it.Mine ? ' ' + cpRgWho(it) + ' can no longer see the sizes.' : '');
+    }
+    // The same for a whole line, for the Remove and Send to Local prompts.
+    function cpRgLineLoss(a) {
+        var items = cpRgItems(a);
+        if (!items.some(function(it) { return it.MakerId > 0 || ['assigned', 'inprogress', 'done'].indexOf(cpTrackGroup('regalia', it.Status)) >= 0; })) return '';
+        var done = items.filter(function(it) { return cpTrackGroup('regalia', it.Status) === 'done'; }).length;
+        return ' ' + items.length + (items.length === 1 ? ' piece of regalia is' : ' pieces of regalia are') + ' listed here' +
+            (done ? ', ' + done + ' already finished' : '') + '. This list is deleted with the award.';
+    }
+    function cpAndList(list) {
+        return list.length < 2 ? list.join('') : list.slice(0, -1).join(', ') + ' and ' + list[list.length - 1];
+    }
+    window.cpAndList = cpAndList;
+
+    function cpRgMsgHtml(key) {
+        var m = cpRgMsg[key];
+        return !m ? '' : '<span' + (m.bad ? ' class="cp-rg-bad"' : '') + '>' + esc(m.text) + '</span>' + (m.retry ? cpRgBtn('retry', 'Save again') : '');
+    }
+
+    function cpRgItemHtml(a, it) {
+        var id = it.ItemId, k = 'i' + id + '-', finished = courtStatus === 'complete';
+        var sizes = cpRgSizesText(it.Readiness);
+        return '<div class="cp-rg-item" data-item-id="' + id + '" role="group" aria-label="' + esc(it.Name) + '"' + (cpRgBusy[id] ? ' aria-busy="true"' : '') + '>' +
+            '<div class="cp-rg-fields">' +
+                '<label class="cp-rg-f cp-rg-f-piece"><span class="cp-rg-lbl">Piece</span>' +
+                    '<select class="cp-rg-in" data-rg-field="Piece" data-rgk="' + k + 'piece">' + cpRgPieceOptions(a, it.Piece) + '</select></label>' +
+                (it.Piece === 'other'
+                    ? '<label class="cp-rg-f cp-rg-f-name"><span class="cp-rg-lbl">' + (finished ? 'Name' : 'What is it?') + '</span>' +
+                      '<input type="text" class="cp-rg-in" data-rg-field="Label" data-rgk="' + k + 'name" maxlength="60" autocomplete="off"' +
+                      ' placeholder="' + (finished ? 'Regalia' : 'Such as: a tooled leather pouch') + '" value="' + esc(it.Label) + '"></label>' : '') +
+                '<div class="cp-rg-f cp-rg-f-maker"><label class="cp-rg-lbl" for="cp-rg-mk-' + id + '">Maker</label>' +
+                    '<span class="cp-rg-maker-wrap"><input type="text" class="cp-rg-in cp-rg-maker" id="cp-rg-mk-' + id + '" data-rgk="' + k + 'maker"' +
+                    ' placeholder="Search by persona…" autocomplete="off" aria-autocomplete="list" aria-controls="cp-rg-drop-' + id + '" value="' + esc(it.MakerId > 0 ? cpRgWho(it) : '') + '">' +
+                    (it.MakerId > 0 ? '<button type="button" class="cp-rg-clear" data-rg="unmake" data-tip="Clear the maker" aria-label="' + esc('Clear the maker, ' + cpRgWho(it)) + '"><i class="fas fa-times" aria-hidden="true"></i></button>' : '') +
+                    '<input type="hidden" id="cp-rg-mkid-' + id + '"><div class="cp-ac-dropdown cp-rg-drop" id="cp-rg-drop-' + id + '" role="listbox"></div></span></div>' +
+                '<label class="cp-rg-f cp-rg-f-status"><span class="cp-rg-lbl">Status</span>' +
+                    '<select class="cp-rg-in" data-rg-field="Status" data-rgk="' + k + 'status">' + cpTrackList('regalia').map(function(e) {
+                        return '<option value="' + e.value + '"' + (parseInt(e.value, 10) === it.Status ? ' selected' : '') + '>' + esc(e.label) + '</option>';
+                    }).join('') + '</select></label>' +
+                cpRgBtn('remove', 'Remove', { cls: 'cp-rg-remove', key: k + 'remove', label: 'Remove ' + it.Name }) +
+            '</div>' +
+            (cpRgOpen[id] === 'remove'
+                ? '<div class="cp-rg-ask" role="group" aria-label="' + esc('Remove ' + it.Name) + '"><p><strong>' + esc('Remove ' + cpRgLower(it) + '?') + '</strong> ' + esc(cpRgLoss(it)) + '</p>' +
+                  '<div class="cp-rg-btns">' + cpRgBtn('remove-go', 'Remove', { danger: true, key: k + 'remove-go' }) + cpRgBtn('close', 'Keep it') + '</div></div>' : '') +
+            (sizes ? '<div class="cp-rg-sizes" data-state="' + esc(it.Readiness.State) + '">' + esc(sizes) + '</div>' : '') +
+            // The parser drops a textarea's first newline, so one is given to it.
+            '<label class="cp-rg-f"><span class="cp-rg-lbl">Note for the maker</span>' +
+                '<textarea class="cp-rg-in cp-rg-note" rows="1" maxlength="500" data-rg-field="Notes" data-rgk="' + k + 'note" placeholder="Colors, devices, a deadline…">\n' + esc(it.Notes) + '</textarea></label>' +
+            '<div class="cp-rg-state" data-sent="' + esc(it.Sent || '') + '" tabindex="-1">' + cpRgJobHtml(a, it) + '</div>' +
+            '<div class="cp-rg-msg" role="status">' + cpRgMsgHtml(id) + '</div>' +
+            '</div>';
+    }
+
+    // Under the list: "+ Add regalia"; on a line with nothing chosen, its three
+    // choices; or the add form. Nothing is saved until one of them is pressed.
+    function cpRgFootHtml(a) {
+        var caid = a.CourtAwardId, k = 'a' + caid + '-', items = cpRgItems(a), add = cpRgAdd[caid];
+        var html;
+        if (add) {
+            var r = cpRgReady[caid] && cpRgReady[caid][add.piece];
+            html = '<div class="cp-rg-form">' +
+                '<label class="cp-rg-f"><span class="cp-rg-lbl">Piece</span><select class="cp-rg-in" data-rg="form-piece" data-rgk="' + k + 'piece">' +
+                    '<option value=""' + (add.piece ? '' : ' selected') + '>Choose a piece…</option>' + cpRgPieceOptions(a, add.piece) + '</select></label>' +
+                '<label class="cp-rg-f cp-rg-form-name"' + (add.piece === 'other' ? '' : ' hidden') + '><span class="cp-rg-lbl">What is it?</span>' +
+                    '<input type="text" class="cp-rg-in" data-rg="form-name" data-rgk="' + k + 'name" maxlength="60" autocomplete="off" value="' + esc(add.label) + '"></label>' +
+                '<div class="cp-rg-btns">' + cpRgBtn('form-save', 'Add', { primary: true, key: k + 'save', disabled: !add.piece }) + cpRgBtn('form-close', 'Cancel') + '</div>' +
+                '<span class="cp-rg-form-sizes">' + esc(cpRgSizesText(r)) + '</span></div>';
+        } else if (items.length) {
+            html = items.length < CP_RG_MAX
+                ? cpRgBtn('form', '<i class="fas fa-plus" aria-hidden="true"></i> Add regalia', { cls: 'cp-rg-add', key: k + 'add' })
+                : '<span class="cp-rg-state-text">A line holds up to ' + CP_RG_MAX + ' pieces.</span>';
+        } else {
+            var undecided = cpRgUndecided(a);
+            html = (undecided ? ((a.Suggested || {}).Pieces || []).map(function(p) {
+                    return cpRgBtn('suggest', '<i class="fas fa-plus" aria-hidden="true"></i> ' + esc(cpRgPiece(p).Name), { cls: 'cp-rg-suggest', key: k + p, piece: p });
+                }).join('') : '') +
+                cpRgBtn('form', 'Choose a piece', { cls: 'cp-rg-add', key: k + 'add' }) +
+                (undecided ? cpRgBtn('none', 'Not needed', { key: k + 'none' })
+                    : cpTrackGroup('regalia', cpRgStatus(a)) === 'notneeded' ? cpRgBtn('undecide', 'Back to not chosen', { key: k + 'none' }) : '');
+        }
+        return '<div class="cp-rg-foot' + (add ? '' : ' cp-rg-btns') + '" data-caid="' + caid + '">' + html + '</div>';
+    }
+
+    // An item somebody is part way through is left alone: unsaved text, an open maker
+    // search, or (for a change that came from elsewhere) a drop-down with focus.
+    function cpRgDirty(el) {
+        return Array.prototype.some.call(el.querySelectorAll('textarea, input[type="text"]'), function(f) { return f.value !== f.defaultValue; });
+    }
+    function cpRgHeld(el, own) {
+        var act = document.activeElement;
+        return cpRgDirty(el) || (!!window.cpAcOpenDrop && el.contains(window.cpAcOpenDrop)) ||
+            (!own && !!act && act.tagName === 'SELECT' && el.contains(act));
+    }
+
+    function cpRgDraw(caid, own) {
+        var box = gid('cp-rg-' + caid), a = cpRpFind(caid);
+        if (!box || !a || !box.closest('.cp-award-row-expand.open')) return;   // drawn when the row opens
+        // Under a held button a redraw would replace the thing being pressed.
+        if (cpRpPointerHeld) { cpRgOwed[caid] = own || cpRgOwed[caid] || false; return; }
+        var act = document.activeElement, inside = !!act && box.contains(act);
+        var key = inside ? act.dataset.rgk : null, actItem = inside && act.closest('.cp-rg-item');
+        if (!box.firstChild) box.innerHTML = '<div class="cp-rg-head"></div><div class="cp-rg-list"></div><div class="cp-rg-under"></div>';
+        var items = cpRgItems(a), list = box.querySelector('.cp-rg-list'), under = box.querySelector('.cp-rg-under');
+        var st = cpRgLineState(a);
+        box.querySelector('.cp-rg-head').innerHTML = '<span class="cp-expand-label">Regalia</span>' +
+            (a.Regalia ? '<span class="cp-rg-sum">' + (items.length ? items.length + (items.length === 1 ? ' piece · ' : ' pieces · ') + esc(cpTrackLabel('regalia', st.value)) : esc(st.label)) + '</span>' : '');
+        if (!a.Regalia) {
+            list.innerHTML = '';
+            under.innerHTML = '<p class="cp-rg-state-text">' + CP_RG_OFF + '</p>';
+            return;
+        }
+        var live = {};
+        Array.prototype.forEach.call(list.children, function(el) { live[el.dataset.itemId] = el; });
+        items.forEach(function(it) {
+            var el = live[it.ItemId];
+            delete live[it.ItemId];
+            if (el && cpRgHeld(el, own)) { el.dataset.stale = '1'; return; }
+            var t = document.createElement('div');
+            t.innerHTML = cpRgItemHtml(a, it);
+            if (el) el.replaceWith(t.firstChild); else list.appendChild(t.firstChild);
+        });
+        Object.keys(live).forEach(function(id) {
+            if (!own && cpRgDirty(live[id])) cpNotice('Another officer removed the regalia you were editing.');
+            live[id].remove();
+        });
+        var typing = under.contains(act) && /^(SELECT|INPUT)$/.test(act.tagName);
+        if (own || !typing) {
+            under.innerHTML = cpRgFootHtml(a) + '<div class="cp-rg-msg" role="status">' + cpRgMsgHtml('l' + caid) + '</div>';
+        }
+        if (inside && !box.contains(document.activeElement)) {
+            var again = (key && box.querySelector('[data-rgk="' + key + '"]:not([disabled])')) ||
+                (actItem && list.querySelector('.cp-rg-item[data-item-id="' + actItem.dataset.itemId + '"] :is(.cp-rg-ask [data-rgk], .cp-rg-state)')) ||
+                box.querySelector('.cp-rg-add');
+            if (again) again.focus({ preventScroll: true });
+        }
+    }
+
+    // Redraw a line in both places after a click on one of its own controls.
+    function cpRgRefresh(caid, focusKey) {
+        cpRgDraw(caid, true);
+        if (cpRpView === 'resources') cpRpRender();
+        if (!focusKey) return;
+        var el = (cpRpView === 'resources' ? gid('cp-rp-root') : gid('cp-rg-' + caid)).querySelector('[data-rgk="' + focusKey + '"]');
+        if (el) el.focus({ preventScroll: true });
+    }
+
+    // Is this line's list on screen, to carry a message?
+    function cpRgShown(caid) {
+        var box = gid('cp-rg-' + caid);
+        return cpRpView === 'order' && !!box && !!box.closest('.cp-award-row-expand.open');
+    }
+    function cpRgSay(caid, key, msg) {
+        if (!cpRgShown(caid)) {
+            if (msg.bad) cpAlert(msg.text); else cpNotice(msg.text);
+            return;
+        }
+        cpRgMsg[key] = msg;
+        var el = gid('cp-rg-' + caid).querySelector(String(key).charAt(0) === 'l'
+            ? '.cp-rg-under .cp-rg-msg' : '.cp-rg-item[data-item-id="' + key + '"] .cp-rg-msg');
+        if (el) el.innerHTML = cpRgMsgHtml(key);
+    }
+
+    // ---- Writing ----
+    // Every regalia write takes its turn on the line's queue and reads the RowVersion
+    // when that turn comes. The answer is the line's whole regalia state. opts: itemId;
+    // draft: the field being saved, kept on screen if the save fails; quiet: the redrawn
+    // state already says what the server's message does.
+    function cpRgWrite(caid, url, fields, opts) {
+        opts = opts || {};
+        caid = parseInt(caid, 10) || 0;
+        var key = opts.itemId || 'l' + caid;
+        delete cpRgMsg[key];
+        cpRgBusy[key] = (cpRgBusy[key] || 0) + 1;
+        var el = opts.itemId && document.querySelector('.cp-rg-item[data-item-id="' + opts.itemId + '"]');
+        if (el) { el.setAttribute('aria-busy', 'true'); el.querySelector('.cp-rg-msg').innerHTML = ''; }
+        var done = function() { cpRgBusy[key]--; if (!cpRgBusy[key]) delete cpRgBusy[key]; };
+        return cpQueueLine(caid, function() {
+            if (!cpRpFind(caid)) { done(); return null; }   // removed while this waited its turn
+            var fd = new FormData();
+            Object.keys(fields).forEach(function(f) { fd.append(f, fields[f]); });
+            var sentRv = cpGetRowVersion(caid);
+            fd.append('RowVersion', sentRv);
+            return post(url, fd).then(function(d) {
+                done();
+                if (d && d.status === 0) {
+                    if (opts.draft) opts.draft.el.defaultValue = opts.draft.sent;
+                    if (opts.ok) opts.ok();
+                    if (d.RowVersion != null) {
+                        cpPendingRunAdvance(caid, sentRv, d.RowVersion);
+                        cpSetRowVersion(caid, Math.max(cpGetRowVersion(caid), d.RowVersion));
+                    }
+                    cpRgTake(caid, d.Regalia, true);
+                    cpRefreshStatusBar();
+                    cpRpInvalidate();
+                    if (d.message && !opts.quiet) cpRgSay(caid, key, { text: d.message });
+                    return d;
+                }
+                // Refused: the controls go back to what is stored; typed text stays.
+                cpRgPaint(caid, true);
+                cpRpInvalidate();
+                var stale = !!d && d.status === 9;
+                if (opts.draft) {
+                    cpRgSay(caid, key, { text: stale ? 'Not saved: this award changed meanwhile.' : (d && d.error) || 'Not saved.', bad: true, retry: true });
+                } else if (!stale || opts.quiet) {
+                    cpRgSay(caid, key, { text: (d && d.error) || 'That could not be saved.', bad: true });
+                }
+                if (stale) cpStale(caid);
+                return d;
+            });
+        });
+    }
+    function cpRgSetItem(caid, itemId, changes, opts) {
+        opts = opts || {};
+        opts.itemId = itemId;
+        return cpRgWrite(caid, 'CourtAjax/regalia_item_update', Object.assign({ ItemId: itemId }, changes), opts);
+    }
+    function cpRgAddPiece(caid, piece, label) {
+        return cpRgWrite(caid, 'CourtAjax/regalia_item_add', { CourtAwardId: caid, Piece: piece, Label: label || '' }, { ok: function() { delete cpRgAdd[caid]; } });
+    }
+    function cpRgSetLine(caid, group) {
+        return cpRgWrite(caid, 'CourtAjax/set_award_tracking_status', { CourtAwardId: caid, Type: 'regalia', Status: cpTrackValue('regalia', group) });
+    }
+
+    // Open the add form on the suggestion, unless the line already has that piece.
+    function cpRgOpenForm(caid) {
+        var a = cpRpFind(caid);
+        if (!a || !a.Regalia) return;
+        var has = cpRgItems(a).map(function(it) { return it.Piece; });
+        cpRgAdd[caid] = { piece: ((a.Suggested || {}).Pieces || []).filter(function(p) { return has.indexOf(p) < 0; })[0] || '', label: '' };
+        cpRgRefresh(caid, 'a' + caid + '-piece');
+        if (cpRgReady[caid]) return;
+        var fd = new FormData();
+        fd.append('CourtAwardId', caid);
+        post('CourtAjax/regalia_piece_options', fd, true).then(function(d) {
+            if (!d || d.status !== 0) return;   // the hint beside the drop-down is all this adds
+            cpRgReady[caid] = {};
+            (d.Pieces || []).forEach(function(p) { cpRgReady[caid][p.Piece] = p.Readiness; });
+            cpRgFormSync(caid);
+        });
+    }
+    // The form's own parts, without redrawing the drop-down under the officer.
+    function cpRgFormSync(caid) {
+        var add = cpRgAdd[caid];
+        if (!add) return;
+        document.querySelectorAll('.cp-rg-foot[data-caid="' + caid + '"] .cp-rg-form').forEach(function(form) {
+            form.querySelector('.cp-rg-form-name').hidden = add.piece !== 'other';
+            form.querySelector('[data-rg="form-save"]').disabled = !add.piece;
+            form.querySelector('.cp-rg-form-sizes').textContent = cpRgSizesText(cpRgReady[caid] && cpRgReady[caid][add.piece]);
+        });
+    }
+
+    // Go to a line's list on the Order tab, at one piece or at its add form.
+    function cpRgOpenAt(caid, itemId, form) {
+        if (cpRpView !== 'order') window.cpSetView('order');
+        var panel = gid('cp-aw-expand-' + caid);
+        if (!panel) return;
+        if (!panel.classList.contains('open')) window.cpToggleAward(caid);
+        if (form) cpRgOpenForm(caid);
+        var box = gid('cp-rg-' + caid);
+        var to = (itemId && box.querySelector('.cp-rg-item[data-item-id="' + itemId + '"]')) || box;
+        to.scrollIntoView({ block: 'center' });
+        var focus = form ? box.querySelector('.cp-rg-form select') : to.querySelector('.cp-rg-in, .cp-rg-btn');
+        if (focus) focus.focus({ preventScroll: true });
+    }
+
+    // A text field that was left, or "Save again".
+    function cpRgSaveText(field) {
+        var item = field.closest('.cp-rg-item'), value = field.value;
+        if (value === field.defaultValue || field.dataset.sending === value) return;
+        field.dataset.sending = value;
+        var changes = {};
+        changes[field.dataset.rgField] = value;
+        cpRgSetItem(field.closest('.cp-rg').dataset.caid, item.dataset.itemId, changes, { draft: { el: field, sent: value } })
+            .then(function() { delete field.dataset.sending; });
+    }
+
+    function cpRgClick(btn) {
+        var foot = btn.closest('.cp-rg-foot'), item = btn.closest('.cp-rg-item'), act = btn.dataset.rg;
+        var caid = parseInt((foot || btn.closest('[data-caid]')).dataset.caid, 10), a = cpRpFind(caid);
+        if (!a) return;
+        if (!item) {
+            if (cpRgBusy['l' + caid] && act !== 'goto') return;   // a second press while the first is saving
+            if (act === 'suggest')         cpRgAddPiece(caid, btn.dataset.piece);
+            else if (act === 'none')       cpRgSetLine(caid, 'notneeded');
+            else if (act === 'undecide')   cpRgSetLine(caid, 'pending');
+            else if (act === 'form')       cpRgOpenForm(caid);
+            else if (act === 'form-save' && cpRgAdd[caid] && cpRgAdd[caid].piece) cpRgAddPiece(caid, cpRgAdd[caid].piece, cpRgAdd[caid].piece === 'other' ? cpRgAdd[caid].label : '');
+            else if (act === 'form-close') { delete cpRgAdd[caid]; cpRgRefresh(caid, 'a' + caid + '-add'); }
+            else if (act === 'goto')       cpRgOpenAt(caid, btn.dataset.itemId);
+            return;
+        }
+        var id = item.dataset.itemId, it = cpRgItem(a, id), k = 'i' + id + '-';
+        if (!it) return;
+        if (act === 'retry') {
+            item.querySelectorAll('textarea, input[data-rg-field]').forEach(cpRgSaveText);
+        } else if (act === 'unmake') {
+            cpRgSetItem(caid, id, { MakerId: 0 });
+        } else if (act === 'send' || (act === 'remove' && cpRgLoss(it))) {
+            cpRgOpen[id] = act;
+            cpRgRefresh(caid, k + (act === 'send' ? 'go' : 'remove-go'));
+        } else if (act === 'close') {
+            var was = cpRgOpen[id];
+            delete cpRgOpen[id];
+            cpRgRefresh(caid, k + was);
+        } else if (act === 'remove' || act === 'remove-go') {
+            cpRgWrite(caid, 'CourtAjax/regalia_item_remove', { ItemId: id }, { itemId: id, ok: function() { delete cpRgOpen[id]; } });
+        } else if (act === 'send-go' || act === 'own') {
+            // The maker and piece the button was drawn for. The model may already hold a
+            // peer's change that a half-edited piece does not show, and the server
+            // refuses if either has moved.
+            cpRgWrite(caid, 'RegaliaAjax/send/' + id, { MakerId: btn.dataset.makerId, Piece: btn.dataset.piece }, { itemId: id, quiet: true })
+                .then(function() { delete cpRgOpen[id]; cpRgDraw(caid, true); });
+        } else if (act === 'stop') {
+            cpRgWrite(caid, 'RegaliaAjax/stopsharing/' + id, {}, { itemId: id, quiet: true });
+        }
+    }
+
+    document.addEventListener('click', function(e) {
+        var btn = e.target.closest && e.target.closest('[data-rg]');
+        if (btn && btn.tagName === 'BUTTON' && !btn.disabled) cpRgClick(btn);
+    });
+    document.addEventListener('change', function(e) {
+        var el = e.target;
+        if (el.tagName !== 'SELECT') return;
+        var item = el.closest('.cp-rg-item'), foot = el.closest('.cp-rg-foot');
+        if (item && el.dataset.rgField) {
+            var changes = {};
+            changes[el.dataset.rgField] = el.value;
+            cpRgSetItem(el.closest('.cp-rg').dataset.caid, item.dataset.itemId, changes);
+        } else if (foot && cpRgAdd[foot.dataset.caid]) {
+            cpRgAdd[foot.dataset.caid].piece = el.value;
+            cpRgFormSync(foot.dataset.caid);
+        }
+    });
+    document.addEventListener('input', function(e) {
+        var el = e.target;
+        if (el.dataset && el.dataset.rg === 'form-name') {
+            var add = cpRgAdd[el.closest('.cp-rg-foot').dataset.caid];
+            if (add) add.label = el.value;
+            return;
+        }
+        if (!el.classList || !el.classList.contains('cp-rg-maker')) return;
+        var id = el.closest('.cp-rg-item').dataset.itemId, caid = el.closest('.cp-rg').dataset.caid;
+        // Legends included, as for scroll makers: the server allows one on a court already held.
+        cpAcSearch(el, 'cp-rg-drop-' + id, 'cp-rg-mkid-' + id, function(p) {
+            var it = cpRgItem(cpRpFind(caid), id);
+            el.defaultValue = el.value;   // picked: nothing half-typed is left here
+            if (it && parseInt(p.MundaneId, 10) !== it.MakerId) cpRgSetItem(caid, id, { MakerId: p.MundaneId });
+        }, true);
+    });
+    // Picking from the results must not take focus from the search first.
+    document.addEventListener('mousedown', function(e) {
+        if (e.target.closest && e.target.closest('.cp-rg-drop')) e.preventDefault();
+    });
+    document.addEventListener('focusout', function(e) {
+        var el = e.target, item = el.closest && el.closest('.cp-rg-item');
+        if (!item) return;
+        var caid = item.closest('.cp-rg').dataset.caid;
+        if (el.classList.contains('cp-rg-maker')) {
+            if (window.cpAcOpenDrop && item.contains(window.cpAcOpenDrop)) { window.cpAcOpenDrop.style.display = 'none'; window.cpAcUnbind(); }
+            if (el.value.trim() === '' && el.defaultValue !== '') {
+                el.defaultValue = el.value = '';
+                cpRgSetItem(caid, item.dataset.itemId, { MakerId: 0 });
+            } else {
+                el.value = el.defaultValue;   // typed but never picked
+            }
+        } else if (el.dataset.rgField === 'Notes' || el.dataset.rgField === 'Label') {
+            cpRgSaveText(el);
+        }
+        // What a peer changed while this item was being edited.
+        if (item.dataset.stale) setTimeout(function() { cpRgDraw(caid, false); }, 0);
+    });
+    document.addEventListener('keydown', function(e) {
+        var el = e.target;
+        if (e.defaultPrevented || !el.closest) return;
+        if (e.key === 'Escape') {
+            var box = el.closest('.cp-rg-ask, .cp-rg-form'), out = box && box.querySelector('[data-rg="close"], [data-rg="form-close"]');
+            if (out) { e.preventDefault(); cpRgClick(out); }
+            else if (el.matches('.cp-rg-item textarea, .cp-rg-item input[type="text"]')) { el.value = el.defaultValue; }
+        } else if (e.key === 'Enter' && el.matches('.cp-rg-item input[data-rg-field]')) {
+            e.preventDefault();
+            cpRgSaveText(el);
+        } else if (e.key === 'Enter' && el.dataset.rg === 'form-name') {
+            e.preventDefault();
+            var save = el.closest('.cp-rg-form').querySelector('[data-rg="form-save"]');
+            save.focus();   // Resource Planning will not redraw under a focused field
+            cpRgClick(save);
+        }
+    });
 
     // Lines (not skipped) set to Scrollery Print — what the bulk print would take.
     window.cpScrolleryCount = function() {
@@ -4282,7 +4928,7 @@ window.CP_TRACK_DEF = <?= json_encode(cp_track_def(), JSON_HEX_TAG | JSON_HEX_AM
             run.forEach(function(l) { printedRv[String(l.CourtAwardId)] = l.RowVersion; });
             done.forEach(function(caid) {
                 var rv = printedRv[String(caid)];
-                cpSetLineTracking(caid, 'scroll', 2, rv != null ? rv + 1 : cpGetRowVersion(caid) + 1);
+                cpSetScrollStatus(caid, 2, rv != null ? rv + 1 : cpGetRowVersion(caid) + 1);
             });
             var doneMsg = done.length + ' ' + cpPlural(done.length, 'scroll', 'scrolls') + ' set to Complete.';
             if (!stale.length && !cpPendingRun) {
@@ -4375,25 +5021,44 @@ window.CP_TRACK_DEF = <?= json_encode(cp_track_def(), JSON_HEX_TAG | JSON_HEX_AM
         var type = chip.dataset.type === 'regalia' ? 'regalia' : 'scroll';
         var cur  = parseInt(chip.dataset.status, 10) || 0;
         var caid = chip.dataset.caid;
-        var a    = courtAwards.find(function(x) { return String(x.CourtAwardId) === String(caid); });
+        var a    = cpRpFind(caid);
         var printable = !!(a && a.ScrolleryPrintable);
+        var items = type === 'regalia' ? cpRgItems(a) : [];
+        // Several pieces have several statuses, so the list is where they are set. Regalia
+        // that could not be loaded has nothing to set; the open row says so.
+        if (type === 'regalia' && !chip.dataset.itemId && (!a || !a.Regalia || items.length > 1)) { cpRgOpenAt(caid); return; }
+        var bare = type === 'regalia' && !items.length;
 
         var menu = cpTrackMenuEl();
         menu.setAttribute('aria-label', cpTrackNoun(type) + ' status');
-        var html = '<div class="cp-track-menu-head" aria-hidden="true">' + cpTrackNoun(type) + '</div>';
-        CP_TRACK_STATES[type].forEach(function(st) {
-            // Scrollery Print is offered only where Scrollery can print the award — but
-            // stays enabled on a line already at it, so the officer can move it off.
-            var e = cpTrackDef(type, st);
-            var disabled = type === 'scroll' && e.group === 'print' && !printable && cur !== st;
-            var hint = disabled ? CP_SCROLLERY_NO_PRINT : e.hint;
-            html += '<div class="cp-track-opt' + (st === cur ? ' cp-track-opt-current' : '') + '" role="option" tabindex="-1"' +
-                ' data-status="' + st + '" aria-selected="' + (st === cur ? 'true' : 'false') + '"' +
+        function option(act, st, e, on, disabled, hint, piece) {
+            return '<div class="cp-track-opt' + (on ? ' cp-track-opt-current' : '') + '" role="option" tabindex="-1"' +
+                ' data-act="' + act + '" data-status="' + st + '"' + (piece ? ' data-piece="' + esc(piece) + '"' : '') + ' aria-selected="' + (on ? 'true' : 'false') + '"' +
                 (disabled ? ' aria-disabled="true" data-tip="' + esc(CP_SCROLLERY_NO_PRINT) + '"' : '') + '>' +
                 '<span class="cp-track-dot" data-type="' + type + '" data-group="' + esc(e.group) + '" aria-hidden="true"></span>' +
                 '<span class="cp-track-opt-text">' + esc(e.label) + (hint ? '<small>' + esc(hint) + '</small>' : '') + '</span>' +
                 '<i class="fas fa-check cp-track-opt-check" aria-hidden="true"></i></div>';
-        });
+        }
+        var one = chip.dataset.itemId ? cpRgItem(a, chip.dataset.itemId) : items[0];
+        var html = '<div class="cp-track-menu-head" aria-hidden="true">' + esc(one ? one.Name : cpTrackNoun(type)) + '</div>';
+        if (bare) {
+            // No piece yet: what the award suggests, any other piece, or none at all.
+            var undecided = cpRgUndecided(a);
+            html += (undecided ? option('status', cur, CP_RG_NOT_CHOSEN, true) : option('status', cpTrackValue('regalia', 'pending'), CP_RG_NOT_CHOSEN, false)) +
+                ((a.Suggested || {}).Pieces || []).map(function(p) {
+                    return option('add', '', { label: 'Add ' + cpRgPiece(p).Name.toLowerCase(), group: 'pending' }, false, false, 'Suggested for this award', p);
+                }).join('') +
+                option('pick', '', { label: 'Choose a piece', group: 'pending' }, false) +
+                option('status', cpTrackValue('regalia', 'notneeded'), cpTrackDef('regalia', cpTrackValue('regalia', 'notneeded')), !undecided && chip.dataset.group === 'notneeded');
+        } else {
+            CP_TRACK_STATES[type].forEach(function(st) {
+                // Scrollery Print is offered only where Scrollery can print the award — but
+                // stays enabled on a line already at it, so the officer can move it off.
+                var e = cpTrackDef(type, st);
+                var disabled = type === 'scroll' && e.group === 'print' && !printable && cur !== st;
+                html += option('status', st, e, st === cur, disabled, disabled ? CP_SCROLLERY_NO_PRINT : e.hint);
+            });
+        }
         menu.innerHTML = html;
         menu.hidden = false;
         cpTrackMenuChip = chip;
@@ -4472,61 +5137,90 @@ window.CP_TRACK_DEF = <?= json_encode(cp_track_def(), JSON_HEX_TAG | JSON_HEX_AM
         var type = chip.dataset.type === 'regalia' ? 'regalia' : 'scroll';
         var st   = parseInt(opt.dataset.status, 10) || 0;
         var caid = parseInt(chip.dataset.caid, 10) || 0;
+        var act  = opt.dataset.act, piece = opt.dataset.piece, same = opt.classList.contains('cp-track-opt-current');
         cpCloseTrackMenu(true);
-        if (st === (parseInt(chip.dataset.status, 10) || 0)) return;
+        if (act === 'pick') { cpRgOpenAt(caid, null, true); return; }
+        if (same) return;
 
-        // A line's two chips share one RowVersion, so their writes run one after the
-        // other: the second reads the token the first one returned instead of racing it.
         chip.setAttribute('aria-busy', 'true');
-        var prev = cpLineWrites[caid] || Promise.resolve();
-        var run = prev.catch(function() {}).then(function() {
-            var fd = new FormData();
-            fd.append('CourtAwardId', caid);
-            fd.append('Type', type);
-            fd.append('Status', st);
-            var sentRv = cpGetRowVersion(caid);
-            fd.append('RowVersion', sentRv);
-            return post('CourtAjax/set_award_tracking_status', fd).then(function(d) {
-                chip.removeAttribute('aria-busy');
-                if (d && d.status === 0) {
-                    cpPendingRunAdvance(caid, sentRv, d.RowVersion);
-                    cpSetLineTracking(caid, type, d.newStatus, d.RowVersion);
-                    return;
-                }
-                if (d && d.status === 9) { cpStale(caid); return; }
-                if (!d || !d._postFailed) cpAlert((d && d.error) || 'Could not update tracking status.');
+        var run;
+        if (type === 'regalia') {
+            var a = cpRpFind(caid), it = chip.dataset.itemId ? cpRgItem(a, chip.dataset.itemId) : cpRgItems(a)[0];
+            run = act === 'add' ? cpRgAddPiece(caid, piece)
+                : it ? cpRgSetItem(caid, it.ItemId, { Status: st })
+                : cpRgSetLine(caid, cpTrackGroup('regalia', st));
+        } else {
+            run = cpQueueLine(caid, function() {
+                var fd = new FormData();
+                fd.append('CourtAwardId', caid);
+                fd.append('Type', type);
+                fd.append('Status', st);
+                var sentRv = cpGetRowVersion(caid);
+                fd.append('RowVersion', sentRv);
+                return post('CourtAjax/set_award_tracking_status', fd).then(function(d) {
+                    if (d && d.status === 0) {
+                        cpPendingRunAdvance(caid, sentRv, d.RowVersion);
+                        cpSetScrollStatus(caid, d.newStatus, d.RowVersion);
+                        return;
+                    }
+                    if (d && d.status === 9) { cpStale(caid); return; }
+                    if (!d || !d._postFailed) cpAlert((d && d.error) || 'Could not update tracking status.');
+                });
             });
+        }
+        var rest = function() { chip.removeAttribute('aria-busy'); };
+        run.then(rest, rest);
+    }
+
+    // ---- One queue per line ----
+    // Every write to a line (its chips, makers, pieces, notes, grantor) shares one
+    // RowVersion, so they run one after the other: each reads the token the one before
+    // it returned instead of racing it. fn runs when the line's turn comes.
+    var cpLineWrites = {};   // caid -> the line's last queued write
+    var cpLineBusy   = {};   // caid -> true while one of them is on its way
+    function cpQueueLine(caid, fn) {
+        var run = (cpLineWrites[caid] || Promise.resolve()).catch(function() {}).then(function() {
+            cpLineBusy[caid] = true;
+            return fn();
         });
         cpLineWrites[caid] = run;
-        var settle = function() { if (cpLineWrites[caid] === run) delete cpLineWrites[caid]; };
+        var settle = function() {
+            delete cpLineBusy[caid];
+            if (cpLineWrites[caid] === run) delete cpLineWrites[caid];
+        };
         run.then(settle, settle);
+        return run;
     }
-    var cpLineWrites = {};   // caid -> the line's last queued tracking write
 
-    // ---- Maker rules (both tabs, both types) ----
+    // ---- Maker rule (scrolls; both tabs) ----
     // The server owns the rule (Court::applyMakerTrackingRule, run by update_award):
-    // assigning a maker to a Pending item makes it Assigned; clearing the maker from an
-    // Assigned item makes it Pending. When it moved a status, update_award answers with
-    // ScrollStatus, RegaliaStatus and the line's RowVersion; this applies them. savedRv
-    // is the token the maker write itself left the line at (sent + 1).
+    // assigning a maker to a Pending scroll makes it Assigned; clearing the maker from an
+    // Assigned one makes it Pending. When it moved the status, update_award answers with
+    // ScrollStatus and the line's RowVersion; this applies them. savedRv is the token the
+    // maker write itself left the line at (sent + 1).
     function cpApplyMakerTracking(caid, savedRv, d) {
         if (!d || d.RowVersion == null) return;
         var rv = parseInt(d.RowVersion, 10) || 0;
         cpPendingRunAdvance(caid, savedRv, rv);
-        cpSetLineTracking(caid, 'scroll',  d.ScrollStatus, Math.max(cpGetRowVersion(caid), rv));
-        cpSetLineTracking(caid, 'regalia', d.RegaliaStatus);
+        cpSetScrollStatus(caid, d.ScrollStatus, Math.max(cpGetRowVersion(caid), rv));
     }
 
-    // Recompute the status bar's tracking counts from the row chips. The PHP render
-    // owns the bar's wording (the definition's labels); this rewrites only the
-    // [data-sb="type-value"] numbers. A value outside the definition counts as Pending.
+    // Recompute the status bar's tracking counts from the model. Scrolls are counted by
+    // line, regalia by piece; a line marked Not Needed with no pieces counts once, and
+    // "not chosen" is the lines nobody has settled, skipped ones aside.
     function cpRefreshStatusBar() {
-        var counts = { scroll: {}, regalia: {} };
-        ['scroll', 'regalia'].forEach(function(t) { CP_TRACK_STATES[t].forEach(function(st) { counts[t][st] = 0; }); });
-        document.querySelectorAll('#cp-award-list .cp-award-row .cp-chip').forEach(function(chip) {
-            var t  = chip.dataset.type === 'regalia' ? 'regalia' : 'scroll';
-            var st = parseInt(cpTrackDef(t, chip.dataset.status).value, 10) || 0;
-            counts[t][st] = (counts[t][st] || 0) + 1;
+        var counts = { scroll: {}, regalia: { undecided: 0 } };
+        function add(type, status) {
+            var st = parseInt(cpTrackDef(type, status).value, 10) || 0;   // unknown -> Pending
+            counts[type][st] = (counts[type][st] || 0) + 1;
+        }
+        courtAwards.forEach(function(a) {
+            add('scroll', a.ScrollStatus);
+            var items = cpRgItems(a);
+            items.forEach(function(it) { add('regalia', it.Status); });
+            if (items.length || !a.Regalia) return;
+            if (!cpRgUndecided(a)) add('regalia', cpRgStatus(a));
+            else if (a.Status !== 'cancelled') counts.regalia.undecided++;
         });
         document.querySelectorAll('.cp-status-bar [data-sb]').forEach(function(el) {
             var k = String(el.dataset.sb).split('-');
@@ -4583,6 +5277,7 @@ window.CP_TRACK_DEF = <?= json_encode(cp_track_def(), JSON_HEX_TAG | JSON_HEX_AM
         for (var i = awards.length - 1; i >= 0; i--) {
             if (String(awards[i].CourtAwardId) === String(caid)) awards.splice(i, 1);
         }
+        delete cpRowEdits[caid];   // nothing left to autosave: its fields are gone
         cpRefreshStatusBar();   // the row is gone: recount the bar and the print button
         cpRpInvalidate();
     }
@@ -4672,11 +5367,9 @@ window.CP_TRACK_DEF = <?= json_encode(cp_track_def(), JSON_HEX_TAG | JSON_HEX_AM
     // reads as "no maker". Saving then would clear the real one (and its tracking
     // status), so the row waits for a pick.
     function cpMakerPickPending(caid) {
-        return ['scroll', 'regalia'].some(function(type) {
-            var text = gid('cp-' + type + '-maker-text-' + caid);
-            var id   = gid('cp-' + type + '-maker-id-' + caid);
-            return !!text && !!id && text.value.trim() !== '' && !(parseInt(id.value, 10) > 0);
-        });
+        var text = gid('cp-scroll-maker-text-' + caid);
+        var id   = gid('cp-scroll-maker-id-' + caid);
+        return !!text && !!id && text.value.trim() !== '' && !(parseInt(id.value, 10) > 0);
     }
 
     function cpRowArm(caid) {
@@ -4702,7 +5395,8 @@ window.CP_TRACK_DEF = <?= json_encode(cp_track_def(), JSON_HEX_TAG | JSON_HEX_AM
 
     gid('cp-award-list').addEventListener('input', function(e) {
         var caid = cpRowCaid(e.target);
-        if (caid) cpRowMarkDirty(caid);
+        // Regalia saves piece by piece (cpRgWrite), not with the row.
+        if (caid && !e.target.closest('.cp-rg')) cpRowMarkDirty(caid);
     });
     ['keydown', 'pointerdown'].forEach(function(type) {
         gid('cp-award-list').addEventListener(type, function(e) {
@@ -4711,29 +5405,48 @@ window.CP_TRACK_DEF = <?= json_encode(cp_track_def(), JSON_HEX_TAG | JSON_HEX_AM
         });
     });
 
-    // Leaving the page inside the three seconds must not lose the edit.
+    // Leaving the page inside the three seconds must not lose the edit. Nothing queued
+    // gets its turn once the page is gone, so what is unsent goes out now. An award
+    // row is guarded by the RowVersion its line will have; typed regalia text carries
+    // none, since these arrive in no set order.
     window.addEventListener('pagehide', function() {
         cpPageLeaving = true;
         Object.keys(cpRowEdits).forEach(function(caid) {
             var edit = cpRowEdits[caid];
-            if (cpRowPending(edit) && !edit.saving && !cpMakerPickPending(caid)) cpSaveAward(caid);
+            if (cpRowPending(edit) && !edit.sending && !cpMakerPickPending(caid)) cpSendAward(caid, edit, cpGetRowVersion(caid) + (cpLineBusy[caid] ? 1 : 0));
+        });
+        document.querySelectorAll('.cp-rg-item [data-rg-field]').forEach(function(el) {
+            if (el.tagName === 'SELECT' || el.value === el.defaultValue) return;
+            var fd = new FormData();
+            fd.append('ItemId', el.closest('.cp-rg-item').dataset.itemId);
+            fd.append(el.dataset.rgField, el.value);
+            post('CourtAjax/regalia_item_update', fd, true);
         });
     });
 
-    // ---- Save award (notes, pass_to_local, status) ----
+    // ---- Save award (notes, pass_to_local, scroll maker) ----
+    // It waits its turn on the line's queue; the fields are read when that turn comes.
     window.cpSaveAward = function(caid) {
         var edit = cpRowEdit(caid);
-        if (edit.saving) return;
+        if (edit.saving) return edit.run;
         clearTimeout(edit.timer);
         edit.saving = true;
-        var sentEdit = edit.rev;
+        // An edit made while it was on its way arms another save; a refused one does not.
+        var over = function() { edit.saving = false; if (edit.rev !== edit.sentRev) cpRowArm(caid); };
+        edit.run = cpQueueLine(caid, function() { return gid('cp-notes-' + caid) ? cpSendAward(caid, edit) : null; });
+        edit.run.then(over, over);
+        return edit.run;
+    };
+
+    function cpSendAward(caid, edit, rowVersion) {
+        edit.sending = true;
+        var sentEdit = edit.sentRev = edit.rev;
         var notes          = gid('cp-notes-' + caid).value;
         var pubCommentEl    = gid('cp-pubcomment-' + caid);
         var publicComment   = pubCommentEl ? pubCommentEl.value : '';
         var ptlEl          = gid('cp-ptl-' + caid);
         var ptl            = ptlEl ? (ptlEl.checked ? 1 : 0) : 0;
         var scrollMakerEl  = gid('cp-scroll-maker-id-'  + caid);
-        var regaliaMakerEl = gid('cp-regalia-maker-id-' + caid);
         var fd     = new FormData();
         fd.append('CourtAwardId',  caid);
         fd.append('Notes',         notes);
@@ -4760,31 +5473,26 @@ window.CP_TRACK_DEF = <?= json_encode(cp_track_def(), JSON_HEX_TAG | JSON_HEX_AM
         // now). Lifecycle moves solely through grant/skip/stage/set-status, so a stale
         // field-save can no longer drag a row's status backward.
         fd.append('ScrollMakerId',  scrollMakerEl  ? (parseInt(scrollMakerEl.value,  10) || 0) : 0);
-        fd.append('RegaliaMakerId', regaliaMakerEl ? (parseInt(regaliaMakerEl.value, 10) || 0) : 0);
         // S5 optimistic lock: thread our last-known row_version so a stale save is rejected.
-        var sentRv = cpGetRowVersion(caid);
+        var sentRv = rowVersion != null ? rowVersion : cpGetRowVersion(caid);
         fd.append('RowVersion',    sentRv);
-        // The makers and persona text this save posts, captured at the same moment: the
+        // The maker and persona text this save posts, captured at the same moment: the
         // .then below uses these, not a re-read of the hidden inputs, which a later pick
         // may have changed by the time the answer lands.
         var smId = scrollMakerEl  ? (parseInt(scrollMakerEl.value,  10) || 0) : 0;
-        var rmId = regaliaMakerEl ? (parseInt(regaliaMakerEl.value, 10) || 0) : 0;
         var smTxEl = gid('cp-scroll-maker-text-'  + caid);
-        var rmTxEl = gid('cp-regalia-maker-text-' + caid);
         var smTxVal = smTxEl ? smTxEl.value : '';
-        var rmTxVal = rmTxEl ? rmTxEl.value : '';
-        post('CourtAjax/update_award', fd).then(function(d) {
-            edit.saving = false;
+        return post('CourtAjax/update_award', fd).then(function(d) {
+            edit.sending = false;
             if (d && d.status === 9) { cpStale(caid); return; }
             if (d.status === 0) {
                 edit.savedRev = sentEdit;
                 cpSyncRowSave(caid);
-                if (cpRowPending(edit)) cpRowArm(caid);
                 // Guarded write won: the server row is now old+1. update_award returns a
                 // token only when the maker rule moved a status, so bump locally (the heartbeat also reconciles it).
                 cpBumpRowVersion(caid);
                 cpPendingRunAdvance(caid, sentRv, sentRv + 1);
-                // The makers this save posted are now the line's makers: write them to
+                // The maker this save posted is now the line's maker: write it to
                 // the model so Resource Planning (which reads only the model) shows them.
                 // A persona is read from the text box only when the id changed (a pick):
                 // with the same id, typed-but-unpicked text must not rename the maker.
@@ -4792,12 +5500,11 @@ window.CP_TRACK_DEF = <?= json_encode(cp_track_def(), JSON_HEX_TAG | JSON_HEX_AM
                 if (sa) {
                     sa.Notes         = notes;
                     sa.PublicComment = publicComment;
+                    if (pcWrap) sa.PublicCommentCleared = fd.get('PublicCommentCleared') === '1';
+                    if (ptlEl)  sa.PassToLocal = !!ptl;
                     var smWas = parseInt(sa.ScrollMakerId, 10)  || 0;
-                    var rmWas = parseInt(sa.RegaliaMakerId, 10) || 0;
                     sa.ScrollMakerPersona  = !smId ? '' : (smId !== smWas && smTxEl ? smTxVal : (sa.ScrollMakerPersona || ''));
-                    sa.RegaliaMakerPersona = !rmId ? '' : (rmId !== rmWas && rmTxEl ? rmTxVal : (sa.RegaliaMakerPersona || ''));
                     sa.ScrollMakerId       = smId || null;
-                    sa.RegaliaMakerId      = rmId || null;
                 }
                 // Maker rules ran server-side; apply any status they moved.
                 cpApplyMakerTracking(caid, sentRv + 1, d);
@@ -4843,7 +5550,7 @@ window.CP_TRACK_DEF = <?= json_encode(cp_track_def(), JSON_HEX_TAG | JSON_HEX_AM
                 cpAlert(d.error || 'Could not save.');
             }
         });
-    };
+    }
 
     // ---- Pass to Local control + Send-to-Local action (kingdom/principality courts) ----
     function cpPtlControlHtml(caid, recId, passToLocal) {
@@ -4891,8 +5598,72 @@ window.CP_TRACK_DEF = <?= json_encode(cp_track_def(), JSON_HEX_TAG | JSON_HEX_AM
         if (typeof cpRenumberRows === 'function') cpRenumberRows();
     }
 
+    // Save what a row still holds unsaved; resolves true when nothing is left waiting.
+    function cpRowFlush(caid) {
+        var edit = cpRowEdit(caid), rg = gid('cp-rg-' + caid);
+        return Promise.resolve(edit.saving ? edit.run : null).then(function() {
+            return cpRowPending(edit) && !cpMakerPickPending(caid) ? cpSaveAward(caid) : null;
+        }).then(function() { return cpLineWrites[caid]; }).then(function() {
+            return !cpRowPending(edit) && !(rg && cpRgDirty(rg));
+        });
+    }
+
+    // ---- Move an open award to another court of the kingdom ----
+    var cpMoveTargets = <?= json_encode($MoveTargets ?? []) ?>;
+    window.cpMoveToCourt = function(caid) {
+        var ov = document.createElement('div');
+        ov.className = 'cp-overlay';
+        ov.style.display = 'flex';
+        ov.setAttribute('role', 'dialog');
+        ov.setAttribute('aria-modal', 'true');
+        var opts = cpMoveTargets.map(function(t) {
+            return '<option value="' + t.CourtId + '">' + esc(t.Label) + '</option>';
+        }).join('');
+        ov.innerHTML =
+            '<div class="cp-modal cp-modal-sm">' +
+              '<div class="cp-modal-header"><h3>Move to another court</h3>' +
+                '<button class="cp-modal-close" type="button" aria-label="Close" data-cp-cancel>&times;</button></div>' +
+              '<div class="cp-modal-body"><p class="cp-modal-lead">This removes the award from this court and adds it to the end of the court you pick.</p>' +
+                '<label for="cp-move-target" class="cp-expand-label">Destination court</label>' +
+                '<select id="cp-move-target" class="cp-move-select">' + opts + '</select></div>' +
+              '<div class="cp-modal-footer">' +
+                '<button class="cp-btn-outline" type="button" data-cp-cancel>Cancel</button>' +
+                '<button class="cp-btn-primary" type="button" data-cp-ok>Move</button>' +
+              '</div>' +
+            '</div>';
+        function close() { ov.remove(); }
+        ov.addEventListener('click', function(e) {
+            if (e.target === ov || e.target.closest('[data-cp-cancel]')) { close(); return; }
+            if (!e.target.closest('[data-cp-ok]')) return;
+            var target = parseInt(ov.querySelector('#cp-move-target').value, 10);
+            if (!target) return;
+            close();
+            var fd = new FormData();
+            fd.append('CourtAwardId', caid);
+            fd.append('TargetCourtId', target);
+            // The line keeps its makers, pieces and notes on the other court, so an edit
+            // still waiting to autosave goes with it.
+            cpRowFlush(caid).then(function(saved) {
+                if (!saved) {
+                    cpAlert('This award has changes that are not saved. Save them, then move it.', 'Could not move award');
+                    return;
+                }
+                return post('CourtAjax/move_award', fd).then(function(d) {
+                    if (d.status === 0) {
+                        cpRemoveAwardRow(caid);
+                    } else if (!d._postFailed) {
+                        cpAlert(d.error || 'Could not move the award.', 'Could not move award');
+                    }
+                });
+            });
+        });
+        document.body.appendChild(ov);
+        var sel = ov.querySelector('#cp-move-target');
+        if (sel) setTimeout(function() { sel.focus(); }, 30);
+    };
+
     window.cpSendToLocal = function(caid) {
-        var body = 'Would you rather this award be given by their local park? This removes it from this Court and sends it to the local monarchy.';
+        var body = 'Would you rather this award be given by their local park? This removes it from this Court and sends it to the local monarchy.' + cpRgLineLoss(cpRpFind(caid));
         function doSend() {
             var fd = new FormData();
             fd.append('CourtAwardId', caid);
@@ -5110,9 +5881,11 @@ window.CP_TRACK_DEF = <?= json_encode(cp_track_def(), JSON_HEX_TAG | JSON_HEX_AM
         }
         var a = courtAwards.find(function(x) { return String(x.CourtAwardId) === String(caid); });
         if (a) a.Status = status;
+        cpPaintGrantor(caid);
         cpSyncRowGuards(caid, status);
         cpRefreshProgress();
-        cpRefreshScrolleryButton();   // a skipped line leaves the print count
+        cpRgDraw(caid, true);         // a skipped line's regalia cannot be sent
+        cpRefreshStatusBar();         // a skipped line leaves the print count and "not chosen"
         cpRpInvalidate();             // grant/skip/unskip/stage/unstage all land here
     };
 
@@ -5164,7 +5937,7 @@ window.CP_TRACK_DEF = <?= json_encode(cp_track_def(), JSON_HEX_TAG | JSON_HEX_AM
             btn.type = 'button';
             btn.className = 'cp-giver-pill';
             btn.dataset.mundaneId = g.mundane_id;
-            btn.innerHTML = esc(g.persona) + ' <span class="cp-giver-role">' + esc(g.role || '') + '</span>';
+            btn.innerHTML = esc(g.persona) + ' <span class="cp-giver-role">' + cpGrantorSeatHtml(g) + '</span>';
             btn.onclick = function() { cpGrantPickGiver(g.mundane_id, g.persona); };
             wrap.appendChild(btn);
         });
@@ -5235,7 +6008,7 @@ window.CP_TRACK_DEF = <?= json_encode(cp_track_def(), JSON_HEX_TAG | JSON_HEX_AM
         // line's cleared flag says (the rec may have been hidden after it was added).
         gid('cp-grant-reason').value = aw.PublicComment || ((aw.PublicCommentCleared || aw.RecMonarchyOnly) ? '' : (aw.RecReason || ''));
         cpBuildGiverPills();
-        var def = cpGiverOptions && cpGiverOptions.default;
+        var def = cpLineGrantor(aw, cpGiverOptions);
         if (def) {
             gid('cp-grant-giver-text').value = def.persona;
             gid('cp-grant-giver-id').value = def.mundane_id;
@@ -5276,6 +6049,7 @@ window.CP_TRACK_DEF = <?= json_encode(cp_track_def(), JSON_HEX_TAG | JSON_HEX_AM
         var reason  = gid('cp-grant-reason').value.trim();
         var rankWrap = gid('cp-grant-rank-wrap');
         var rank    = rankWrap.style.display !== 'none' ? (parseInt(gid('cp-grant-rank').value, 10) || 0) : 0;
+        var giver   = gid('cp-grant-giver-text').value.trim();
         var err     = gid('cp-grant-error');
         if (!giverId) { err.textContent = 'Please choose who is granting this award.'; err.style.display = 'block'; return; }
         err.style.display = 'none';
@@ -5287,14 +6061,18 @@ window.CP_TRACK_DEF = <?= json_encode(cp_track_def(), JSON_HEX_TAG | JSON_HEX_AM
         fd.append('PublicComment', reason);
         fd.append('Rank',          rank);
         // S5 optimistic lock: thread our last-known row_version.
-        var sentRv = cpGetRowVersion(caid);
-        fd.append('RowVersion', sentRv);
-        post('CourtAjax/grant_award', fd).then(function(d) {
+        // Read when the line's turn comes: a note left by this very click may be saving.
+        var sentRv;
+        cpQueueLine(caid, function() {
+            sentRv = cpGetRowVersion(caid);
+            fd.append('RowVersion', sentRv);
+            return post('CourtAjax/grant_award', fd);
+        }).then(function(d) {
             btn.disabled = false;
             if (d && d.status === 9) { cpStale(caid); cpCloseGrantModal(); return; }
             if (d.status === 0) {
                 var a = courtAwards.find(function(x) { return String(x.CourtAwardId) === String(caid); });
-                if (a) { a.PublicComment = reason; a.Rank = rank; a.GivenByMundaneId = giverId; }
+                if (a) { a.PublicComment = reason; a.Rank = rank; a.GivenByMundaneId = giverId; a.GivenByPersona = giver; }
                 cpBumpRowVersion(caid);
                 cpPendingRunAdvance(caid, sentRv, sentRv + 1);
                 cpSetRowStatus(caid, 'staged');
@@ -5313,6 +6091,9 @@ window.CP_TRACK_DEF = <?= json_encode(cp_track_def(), JSON_HEX_TAG | JSON_HEX_AM
         fd.append('CourtAwardId', caid);
         post('CourtAjax/unstage_award', fd).then(function(d) {
             if (d.status === 0) {
+                // The server withdrew the giver with the grant; the planned grantor stands.
+                var a = courtAwards.find(function(x) { return String(x.CourtAwardId) === String(caid); });
+                if (a) { a.GivenByMundaneId = 0; a.GivenByPersona = ''; }
                 cpBumpRowVersion(caid);
                 cpSetRowStatus(caid, 'planned');
                 if (typeof d.staged_count !== 'undefined') cpUpdateStagedIndicator(d.staged_count);
@@ -5327,13 +6108,19 @@ window.CP_TRACK_DEF = <?= json_encode(cp_track_def(), JSON_HEX_TAG | JSON_HEX_AM
         var fd = new FormData();
         fd.append('CourtAwardId', caid);
         // S5 optimistic lock: thread our last-known row_version.
-        var sentRv = cpGetRowVersion(caid);
-        fd.append('RowVersion', sentRv);
-        post('CourtAjax/skip_award', fd).then(function(d) {
+        // Read when the line's turn comes: a note left by this very click may be saving.
+        var sentRv;
+        cpQueueLine(caid, function() {
+            sentRv = cpGetRowVersion(caid);
+            fd.append('RowVersion', sentRv);
+            return post('CourtAjax/skip_award', fd);
+        }).then(function(d) {
             if (d && d.status === 9) { cpStale(caid); return; }
             if (d.status === 0) {
                 cpBumpRowVersion(caid);
                 cpPendingRunAdvance(caid, sentRv, sentRv + 1);
+                // The server ended this line's jobs with it.
+                cpRgItems(cpRpFind(caid)).forEach(function(it) { if (it.Sent === 'open') it.Sent = 'ended'; else if (it.Sent === 'self') it.Sent = 'none'; });
                 cpSetRowStatus(caid, 'cancelled');
             } else if (!d._postFailed) {
                 cpAlert(d.error || 'Could not skip award.');
@@ -5348,9 +6135,13 @@ window.CP_TRACK_DEF = <?= json_encode(cp_track_def(), JSON_HEX_TAG | JSON_HEX_AM
         var fd = new FormData();
         fd.append('CourtAwardId', caid);
         fd.append('Status', 'planned');
-        var sentRv = cpGetRowVersion(caid);
-        fd.append('RowVersion', sentRv);
-        post('CourtAjax/set_award_status', fd).then(function(d) {
+        // Read when the line's turn comes: a note left by this very click may be saving.
+        var sentRv;
+        cpQueueLine(caid, function() {
+            sentRv = cpGetRowVersion(caid);
+            fd.append('RowVersion', sentRv);
+            return post('CourtAjax/set_award_status', fd);
+        }).then(function(d) {
             if (d && d.status === 9) { cpStale(caid); return; }
             if (d.status === 0) {
                 cpBumpRowVersion(caid);
@@ -5366,7 +6157,7 @@ window.CP_TRACK_DEF = <?= json_encode(cp_track_def(), JSON_HEX_TAG | JSON_HEX_AM
     window.cpRemoveAward = function(caid) {
         cpConfirm({
             title: 'Remove award',
-            body: 'Remove this award from the court plan?',
+            body: 'Remove this award from the court plan?' + cpRgLineLoss(cpRpFind(caid)),
             confirmLabel: 'Remove',
             danger: true,
             onConfirm: function() { cpDoRemoveAward(caid); }
@@ -6210,12 +7001,12 @@ window.CP_TRACK_DEF = <?= json_encode(cp_track_def(), JSON_HEX_TAG | JSON_HEX_AM
                 (aw.ParkAbbrev ? '<span class="cp-award-park">' + esc(aw.ParkAbbrev) + '</span>' : '') +
                 noteBtn +
             '</div>' +
-            '<div class="cp-cell cp-cell-award">' +
+            '<div class="cp-cell cp-cell-awardcol"><div class="cp-cell-award">' +
                 '<span class="cp-award-name-text">' + esc(aw.AwardName) + '</span>' + rankStr +
-            '</div>' +
+            '</div><span class="cp-grantor-slot"></span></div>' +
             '<div class="cp-cell cp-cell-type"><span class="' + typeClass + '" data-tip="' + esc(typeTip) + '">' + typeLabel + '</span></div>' +
             '<div class="cp-cell cp-cell-flags cp-award-flags">' + ptlBadge + recBadge + '</div>' +
-            '<div class="cp-cell cp-cell-tracking">' + cpTrackChipHtml('scroll', aw.ScrollStatus, aw.CourtAwardId) + cpTrackChipHtml('regalia', aw.RegaliaStatus, aw.CourtAwardId) + '</div>' +
+            '<div class="cp-cell cp-cell-tracking">' + cpTrackChipHtml('scroll', aw.ScrollStatus, aw.CourtAwardId) + '<span class="cp-rg-slot"></span>' + '</div>' +
             '<div class="cp-cell cp-cell-status"><span class="cp-aw-badge" style="background:#edf2f7;color:#4a5568">Planned</span></div>' +
             '<div class="cp-cell cp-cell-chevron"><i class="fas fa-chevron-down"></i></div>' +
             '</div>' +
@@ -6227,11 +7018,12 @@ window.CP_TRACK_DEF = <?= json_encode(cp_track_def(), JSON_HEX_TAG | JSON_HEX_AM
             cpPtlBlockHtml(aw.CourtAwardId, aw.RecommendationsId, aw.PassToLocal) +
             '<div class="cp-expand-grid" style="margin-top:8px">' +
             '<div class="cp-scroll-maker-field" id="cp-scroll-maker-field-' + aw.CourtAwardId + '"' + (cpTrackGroup('scroll', aw.ScrollStatus) === 'print' ? ' hidden' : '') + '><div class="cp-expand-label">Scroll Maker</div><div style="position:relative"><input type="text" id="cp-scroll-maker-text-' + aw.CourtAwardId + '" class="cp-maker-ac" data-drop="cp-scroll-drop-' + aw.CourtAwardId + '" data-hidden="cp-scroll-maker-id-' + aw.CourtAwardId + '" placeholder="Search by persona…" autocomplete="off" style="width:100%;padding:5px 8px;border:1px solid #cbd5e0;border-radius:5px"><input type="hidden" id="cp-scroll-maker-id-' + aw.CourtAwardId + '" value="0"><div id="cp-scroll-drop-' + aw.CourtAwardId + '" class="cp-ac-dropdown" style="display:none;position:fixed;z-index:1000;background:#fff;border:1px solid #e2e8f0;border-radius:5px;box-shadow:0 4px 12px rgba(0,0,0,.12);max-height:200px;overflow-y:auto"></div></div></div>' +
-            '<div><div class="cp-expand-label">Regalia Maker</div><div style="position:relative"><input type="text" id="cp-regalia-maker-text-' + aw.CourtAwardId + '" class="cp-maker-ac" data-drop="cp-regalia-drop-' + aw.CourtAwardId + '" data-hidden="cp-regalia-maker-id-' + aw.CourtAwardId + '" placeholder="Search by persona…" autocomplete="off" style="width:100%;padding:5px 8px;border:1px solid #cbd5e0;border-radius:5px"><input type="hidden" id="cp-regalia-maker-id-' + aw.CourtAwardId + '" value="0"><div id="cp-regalia-drop-' + aw.CourtAwardId + '" class="cp-ac-dropdown" style="display:none;position:fixed;z-index:1000;background:#fff;border:1px solid #e2e8f0;border-radius:5px;box-shadow:0 4px 12px rgba(0,0,0,.12);max-height:200px;overflow-y:auto"></div></div></div>' +
             '</div>' +
+            '<div class="cp-rg" id="cp-rg-' + aw.CourtAwardId + '" data-caid="' + aw.CourtAwardId + '"></div>' +
             '<div style="margin-bottom:10px"><div class="cp-expand-label" style="margin-bottom:6px">Contributing Artisans</div><div id="cp-artisans-' + aw.CourtAwardId + '">' + (Array.isArray(aw.Artisans) ? aw.Artisans.map(cpArtisanRowHtml).join('') : '') + '</div>' +
             '<button class="cp-btn-sm cp-btn-outline" style="margin-top:6px" onclick="cpOpenArtisanModal(' + aw.CourtAwardId + ')"><i class="fas fa-plus"></i> Add Artisan</button></div>' +
             '<div class="cp-expand-actions">' +
+            (cpMoveTargets.length ? '<button type="button" class="cp-btn-sm cp-btn-outline cp-move-court-btn" data-tip="Move this award to another court" onclick="cpMoveToCourt(' + aw.CourtAwardId + ')"><i class="fas fa-exchange-alt"></i> Move to Another Court</button>' : '') +
             '<button class="cp-btn-primary cp-btn-sm cp-row-save is-saved" onclick="cpSaveAward(' + aw.CourtAwardId + ')"><i class="fas fa-check"></i> Saved</button>' +
             '<button class="cp-btn-sm cp-btn-danger-inline" data-cp-guarded="given" data-cp-tip-open="Remove this award line from the court" data-tip="Remove this award line from the court" onclick="cpRemoveAward(' + aw.CourtAwardId + ')"><i class="fas fa-trash"></i> Remove</button>' +
             '</div></div></div>';
@@ -6239,6 +7031,9 @@ window.CP_TRACK_DEF = <?= json_encode(cp_track_def(), JSON_HEX_TAG | JSON_HEX_AM
         // Published-mode walk-on: render the Grant/Skip lifecycle actions for the new row
         // (cpSetRowStatus builds them only when courtStatus === 'published').
         if (courtStatus === 'published') cpSetRowStatus(aw.CourtAwardId, aw.Status || 'planned');
+        cpPaintGrantor(aw.CourtAwardId);
+        cpRgPaint(aw.CourtAwardId);
+        cpRefreshStatusBar();
         var cnt = gid('cp-award-count');
         if (cnt) cnt.textContent = '(' + document.querySelectorAll('#cp-award-list .cp-award-row').length + ')';
         cpRenumberRows();
@@ -6601,8 +7396,11 @@ window.CP_TRACK_DEF = <?= json_encode(cp_track_def(), JSON_HEX_TAG | JSON_HEX_AM
     document.addEventListener('input', function(e) {
         var el = e.target;
         if (!el.classList.contains('cp-maker-ac')) return;
-        var caid = cpRowCaid(el);
-        cpAcSearch(el, el.dataset.drop, el.dataset.hidden, function() { if (caid) cpRowMarkDirty(caid); }, true);
+        var caid      = cpRowCaid(el);
+        cpAcSearch(el, el.dataset.drop, el.dataset.hidden, function() {
+            if (!caid) return;
+            cpRowMarkDirty(caid);
+        }, true);
     });
 
     // ---- Autocomplete ----
@@ -6862,7 +7660,7 @@ window.CP_TRACK_DEF = <?= json_encode(cp_track_def(), JSON_HEX_TAG | JSON_HEX_AM
     // A second view of the same award lines, for whoever runs the court's logistics:
     // which scrolls and regalia are needed, and who is making them. It reads ONLY the
     // client model (window.courtAwards) and writes through the Order's own line-level
-    // writers (the shared chip picker ends in cpSetLineTracking), so there is one source
+    // writers (cpSetScrollStatus, cpRgWrite), so there is one source
     // of truth. Every model writer calls cpRpInvalidate(); the grid re-renders from the
     // model once per frame while its tab is visible, and on show otherwise.
     var cpRpView   = gid('cp-main-content') && gid('cp-main-content').dataset.cpView === 'resources' ? 'resources' : 'order';
@@ -6872,7 +7670,7 @@ window.CP_TRACK_DEF = <?= json_encode(cp_track_def(), JSON_HEX_TAG | JSON_HEX_AM
     // Set by the inline maker search while it is open; the render waits
     // while it is true, and the search calls cpRpInvalidate() once it clears it.
     window.cpRpEditing = false;
-    // 'scroll:<caid>' / 'regalia:<caid>' -> {id, persona} while that maker's write is
+    // 'scroll:<caid>' / 'item:<ItemId>' -> {id, persona} while that maker's write is
     // queued or in flight; the cell shows it (aria-busy) until the write settles.
     var cpRpMakerPending = {};
     // True when a render was skipped because the maker search was open: only then does
@@ -6882,9 +7680,10 @@ window.CP_TRACK_DEF = <?= json_encode(cp_track_def(), JSON_HEX_TAG | JSON_HEX_AM
     // The standing filters. A status filter comes from a bar block instead, keyed
     // '<type>:<value>' ('regalia:4'), so no status has a button of its own.
     var CP_RP_FILTERS = [
-        { key: 'all',      label: 'All' },
-        { key: 'needs',    label: 'Needs an artisan' },
-        { key: 'complete', label: 'Complete lines' }
+        { key: 'all',       label: 'All' },
+        { key: 'needs',     label: 'Needs an artisan' },
+        { key: 'undecided', label: 'Regalia not chosen' },
+        { key: 'complete',  label: 'Complete lines' }
     ];
     // The two bars, top to bottom.
     var CP_RP_TYPES = [
@@ -6897,9 +7696,14 @@ window.CP_TRACK_DEF = <?= json_encode(cp_track_def(), JSON_HEX_TAG | JSON_HEX_AM
     // (cpTrackDef), so a status added to the definition is counted as itself.
     function cpRpTrackVal(type, v) { return cpRpInt(cpTrackDef(type, v).value); }
     function cpRpScroll(a)  { return cpRpTrackVal('scroll', a.ScrollStatus); }
-    function cpRpRegalia(a) { return cpRpTrackVal('regalia', a.RegaliaStatus); }
-    // Either item needs an artisan (cpNeedsArtisan: Pending, Assigned or In Progress with
-    // no maker, on a line that isn't skipped).
+    // What the regalia bar counts on a line: its pieces, or the line itself where it is
+    // marked Not Needed with none. A line with nothing chosen has its own filter instead.
+    function cpRpRegalia(a) {
+        var items = cpRgItems(a);
+        return items.length || !a.Regalia || cpRgUndecided(a) ? items : [{ Status: cpRgStatus(a), Name: cpTrackLabel('regalia', cpRgStatus(a)) }];
+    }
+    // Its scroll or any piece needs an artisan (cpNeedsArtisan: Pending, Assigned or In
+    // Progress with no maker, on a line that isn't skipped).
     function cpRpNeedsArtisan(a) { return cpNeedsArtisan(a, 'scroll') || cpNeedsArtisan(a, 'regalia'); }
 
     // A bar block's filter key -> {type, value}, or null. Only a value the type's own
@@ -6921,30 +7725,34 @@ window.CP_TRACK_DEF = <?= json_encode(cp_track_def(), JSON_HEX_TAG | JSON_HEX_AM
         if (a.Status === 'cancelled') return false;
         if (key === 'needs')    return cpRpNeedsArtisan(a);
         if (key === 'complete') return cpLineComplete(a);   // each item Complete or Not Needed
+        if (key === 'undecided') return cpRgUndecided(a);
         var sf = cpRpStatusFilter(key);
-        return !!sf && (sf.type === 'regalia' ? cpRpRegalia(a) : cpRpScroll(a)) === sf.value;
+        if (!sf) return false;
+        if (sf.type === 'scroll') return cpRpScroll(a) === sf.value;
+        return cpRpRegalia(a).some(function(it) { return cpRpTrackVal('regalia', it.Status) === sf.value; });
     }
 
-    // One pass over the model for the bars, the legend and the filter counts. Each
-    // status holds its lines (running order), which become that block's slices.
+    // One pass over the model for the bars, the legend and the filter counts. Each status
+    // holds its {a, it} entries (running order), which become that block's slices.
     function cpRpCounts() {
-        var c = { scroll: {}, regalia: {}, lines: 0, need: 0, complete: 0, skipped: 0, all: courtAwards.length };
+        var c = { scroll: {}, regalia: {}, n: { scroll: 0, regalia: 0 }, lines: 0, need: 0, undecided: 0, complete: 0, skipped: 0, all: courtAwards.length };
         ['scroll', 'regalia'].forEach(function(t) { CP_TRACK_STATES[t].forEach(function(st) { c[t][st] = []; }); });
         courtAwards.forEach(function(a) {
             if (a.Status === 'cancelled') { c.skipped++; return; }
             c.lines++;
             // A bucket is made on first use too, so a value outside CP_TRACK_STATES (an
             // empty definition, say) cannot throw.
-            var sv = cpRpScroll(a), rv = cpRpRegalia(a);
-            (c.scroll[sv]  || (c.scroll[sv]  = [])).push(a);
-            (c.regalia[rv] || (c.regalia[rv] = [])).push(a);
+            function count(type, v, it) { (c[type][v] || (c[type][v] = [])).push({ a: a, it: it }); c.n[type]++; }
+            count('scroll', cpRpScroll(a));
+            cpRpRegalia(a).forEach(function(it) { count('regalia', cpRpTrackVal('regalia', it.Status), it); });
             if (cpRpNeedsArtisan(a)) c.need++;
+            if (cpRgUndecided(a))    c.undecided++;
             if (cpLineComplete(a))   c.complete++;
         });
         return c;
     }
     function cpRpFilterCount(c, key) {
-        return key === 'needs' ? c.need : key === 'complete' ? c.complete : c.all;
+        return key === 'needs' ? c.need : key === 'complete' ? c.complete : key === 'undecided' ? c.undecided : c.all;
     }
 
     // A type's statuses in bar order: the definition's display order, Not Needed last.
@@ -6953,38 +7761,39 @@ window.CP_TRACK_DEF = <?= json_encode(cp_track_def(), JSON_HEX_TAG | JSON_HEX_AM
         return list.filter(function(e) { return e.group !== 'notneeded'; })
             .concat(list.filter(function(e) { return e.group === 'notneeded'; }));
     }
-    // "Recipient — Award (Rank n) · Maker": a slice's tooltip.
-    function cpRpSliceTip(a, type) {
-        var rank  = cpIsLadder(a) ? cpRpInt(a.Rank) : 0;
-        var mid   = cpTrackMakerId(a, type);
-        var maker = mid > 0 ? ((type === 'regalia' ? a.RegaliaMakerPersona : a.ScrollMakerPersona) || 'Player #' + mid) : '';
-        return (a.Persona || 'Unknown player') + ' — ' + (a.AwardName || 'Award') +
-            (rank > 0 ? ' (Rank ' + rank + ')' : '') + (maker ? ' · ' + maker : '');
+    // A slice's tooltip: "Recipient — Award (Rank n) · Maker", or "Recipient · Hood · Maker".
+    function cpRpSliceTip(e) {
+        var a = e.a, who = a.Persona || 'Unknown player';
+        if (e.it) return who + ' · ' + e.it.Name + (e.it.MakerId > 0 ? ' · ' + cpRgWho(e.it) : '');
+        var rank = cpIsLadder(a) ? cpRpInt(a.Rank) : 0, mid = cpRpInt(a.ScrollMakerId);
+        return who + ' — ' + (a.AwardName || 'Award') + (rank > 0 ? ' (Rank ' + rank + ')' : '') +
+            (mid > 0 ? ' · ' + (a.ScrollMakerPersona || 'Player #' + mid) : '');
     }
     // One bar: a block per status present, each a focusable button that filters the grid
-    // to its lines; inside it, one slice per line. Widths are the counts (flex-grow).
+    // to its lines; inside it, one slice per scroll or piece. Widths are the counts (flex-grow).
     function cpRpBarHtml(t, c) {
+        var total = c.n[t.type];
         var label = '<div class="cp-rp-bar-label"><i class="fas ' + t.icon + '" aria-hidden="true"></i>' +
-            '<span>' + t.title + '</span> <b>' + c.lines + '</b></div>';
-        if (!c.lines) {
+            '<span>' + t.title + '</span> <b>' + total + '</b></div>';
+        if (!total) {
             return '<div class="cp-rp-bar-row">' + label +
-                '<div class="cp-rp-bar cp-rp-bar-empty">' + (c.all ? 'Every line is skipped' : 'No awards yet') + '</div></div>';
+                '<div class="cp-rp-bar cp-rp-bar-empty">' + (c.lines ? 'No pieces chosen yet' : c.all ? 'Every line is skipped' : 'No awards yet') + '</div></div>';
         }
         var blocks = cpRpBarOrder(t.type).map(function(e) {
             var v = cpRpInt(e.value), items = c[t.type][v] || [];
             if (!items.length) return '';
             var key = t.type + ':' + v, on = cpRpFilter === key;
-            var slices = items.map(function(a) {
-                return '<span class="cp-rp-slice" data-tip="' + esc(cpRpSliceTip(a, t.type)) + '"></span>';
+            var slices = items.map(function(e) {
+                return '<span class="cp-rp-slice" data-tip="' + esc(cpRpSliceTip(e)) + '"></span>';
             }).join('');
             return '<button type="button" class="cp-rp-blk' + (on ? ' active' : '') + '" data-group="' + esc(e.group) + '"' +
                 ' data-rp-filter="' + key + '" style="flex-grow:' + items.length + '" aria-pressed="' + (on ? 'true' : 'false') + '"' +
-                ' aria-label="' + esc(t.title + ': ' + e.label + ', ' + items.length + ' of ' + c.lines) + '"' +
+                ' aria-label="' + esc(t.title + ': ' + e.label + ', ' + items.length + ' of ' + total) + '"' +
                 ' onclick="cpRpToggleFilter(\'' + key + '\')">' + slices + '</button>';
         }).join('');
-        // Past ~90 lines a phone-width slice is thinner than its gap, past ~300 a desktop
+        // Past ~90 entries a phone-width slice is thinner than its gap, past ~300 a desktop
         // one is: dense bars drop the gaps between slices (blocks keep theirs).
-        var dense = c.lines > 300 ? ' cp-rp-bar-dense' : c.lines > 90 ? ' cp-rp-bar-dense-sm' : '';
+        var dense = total > 300 ? ' cp-rp-bar-dense' : total > 90 ? ' cp-rp-bar-dense-sm' : '';
         return '<div class="cp-rp-bar-row">' + label +
             '<div class="cp-rp-bar' + dense + '" role="group" aria-label="' + t.title + ' by status">' + blocks + '</div></div>';
     }
@@ -7028,10 +7837,9 @@ window.CP_TRACK_DEF = <?= json_encode(cp_track_def(), JSON_HEX_TAG | JSON_HEX_AM
             '</div>';
     }
 
-    // The three filter buttons, then — while a bar block filters the grid — its
+    // The filter buttons, then — while a bar block filters the grid — its
     // removable chip ("Regalia · In Progress ×"). The chip sits outside the buttons'
-    // group: on a phone that group scrolls sideways, and the chip takes its own row
-    // above it so it is never off-screen.
+    // group: on a phone the chip takes its own row above it.
     function cpRpFiltersHtml(c) {
         var sf = cpRpStatusFilter(cpRpFilter), chip = '';
         if (sf) {
@@ -7050,40 +7858,136 @@ window.CP_TRACK_DEF = <?= json_encode(cp_track_def(), JSON_HEX_TAG | JSON_HEX_AM
                     ' aria-pressed="' + (on ? 'true' : 'false') + '" onclick="cpRpSetFilter(\'' + f.key + '\')">' +
                     esc(f.label) + ' <span class="cp-rp-filter-n">' + cpRpFilterCount(c, f.key) + '</span></button>';
             }).join('') +
-            '</div>' + chip + '</div>';
+            '</div>' + chip + '</div>' + (cpRpFilter === 'undecided' ? cpRpBulkHtml() : '');
     }
+
+    // ---- Regalia not chosen: settle many lines at once ----
+    // Each button says how many lines it changes and asks once, in place. The counts are
+    // this page's; the server decides again line by line and answers what it changed.
+    var cpRpBulkAsk = '';    // the action being asked about
+    var cpRpBulkBusy = false;
+    var CP_RP_BULK = [
+        { act: 'add_suggested',   label: 'Add suggested pieces',     ask: 'Add the suggested regalia to',  note: 'You can change or remove any piece afterwards.' },
+        { act: 'rest_not_needed', label: 'Mark the rest not needed', ask: 'Mark regalia not needed on',    note: 'Their awards suggest no piece. You can still choose one later.' }
+    ];
+    function cpRpBulkLines(act) {
+        return courtAwards.filter(function(a) {
+            return cpRgUndecided(a) && a.Status !== 'cancelled' && a.Status !== 'given' &&
+                (act === 'add_suggested') === !!((a.Suggested || {}).Pieces || []).length;
+        }).length;
+    }
+    function cpRpLinesText(n) { return n + (n === 1 ? ' line' : ' lines'); }
+    function cpRpBulkHtml() {
+        var ask = CP_RP_BULK.find(function(b) { return b.act === cpRpBulkAsk; }), n = ask ? cpRpBulkLines(ask.act) : 0;
+        if (ask && n) {
+            return '<div class="cp-rg-ask cp-rp-bulk" role="group" aria-label="' + esc(ask.label) + '"><p><strong>' + ask.ask + ' ' + cpRpLinesText(n) + '?</strong> ' + ask.note + '</p>' +
+                '<div class="cp-rg-btns"><button type="button" class="cp-btn-sm cp-btn-primary cp-rg-btn" data-rgk="bulk-go" onclick="cpRpBulk(\'' + ask.act + '\', true)"' + (cpRpBulkBusy ? ' disabled' : '') + '>' + ask.label + '</button>' +
+                '<button type="button" class="cp-btn-sm cp-btn-outline cp-rg-btn" onclick="cpRpBulk(\'\')">Cancel</button></div></div>';
+        }
+        if (!CP_RP_BULK.some(function(b) { return cpRpBulkLines(b.act); })) return '';
+        return '<div class="cp-rg-btns cp-rp-bulk">' + CP_RP_BULK.map(function(b) {
+            var lines = cpRpBulkLines(b.act);
+            return '<button type="button" class="cp-btn-sm cp-btn-outline cp-rg-btn" data-rgk="bulk-' + b.act + '" onclick="cpRpBulk(\'' + b.act + '\')"' + (lines ? '' : ' disabled') + '>' +
+                b.label + ' <span class="cp-rp-filter-n">' + cpRpLinesText(lines) + '</span></button>';
+        }).join('') + '</div>';
+    }
+    window.cpRpBulk = function(act, go) {
+        if (cpRpBulkBusy) return;
+        if (!go) {
+            var was = cpRpBulkAsk;
+            cpRpBulkAsk = act;
+            cpRpRender();
+            var to = gid('cp-rp-root').querySelector('[data-rgk="' + (act ? 'bulk-go' : 'bulk-' + was) + '"]');
+            if (to) to.focus({ preventScroll: true });
+            return;
+        }
+        cpRpBulkBusy = true;
+        // After any write still queued on a line: it may settle that line itself.
+        Promise.all(Object.keys(cpLineWrites).map(function(k) { return cpLineWrites[k].catch(function() {}); })).then(function() {
+            var fd = new FormData();
+            fd.append('CourtId', courtId);
+            fd.append('Action', act);
+            return post('CourtAjax/regalia_bulk', fd);
+        }).then(function(d) {
+            cpRpBulkBusy = false;
+            cpRpBulkAsk = '';
+            if (d && d.status === 0) {
+                cpNotice(d.Changed ? 'Regalia settled on ' + cpRpLinesText(d.Changed) + '.' : 'Nothing was left to change.');
+                cpHeartbeatPoll(true);
+            } else if (!d || !d._postFailed) {
+                cpAlert((d && d.error) || 'That could not be saved.');
+            }
+            cpRpInvalidate();
+        });
+    };
 
     // A maker cell: the maker button (click, Enter or Space opens the inline search) and,
     // when a maker is set, a small × that clears it. data-state: "set" (a persona),
     // "empty" (Assign…), "auto" (Printed by Scrollery — never editable). While a pick or
     // clear is still being saved the cell shows the value on its way, marked aria-busy.
-    function cpRpMakerHtml(kind, a) {
+    // `it` is the piece, for kind 'item'; a scroll has none.
+    function cpRpMakerHtml(kind, a, it) {
         var caid = cpRpInt(a.CourtAwardId);
-        var noun = kind === 'scroll' ? 'Scroll maker' : 'Regalia maker';
-        var pend = cpRpMakerPending[kind + ':' + caid];
-        var id   = pend ? pend.id : cpRpInt(kind === 'scroll' ? a.ScrollMakerId : a.RegaliaMakerId);
-        // An item that needs an artisan (cpNeedsArtisan) stands out.
-        var need = !pend && cpNeedsArtisan(a, kind);
+        var noun = it ? 'Maker of the ' + cpRgLower(it) : 'Scroll maker';
+        var pend = cpRpMakerPending[it ? 'item:' + it.ItemId : 'scroll:' + caid];
+        var id   = pend ? pend.id : cpRpInt(it ? it.MakerId : a.ScrollMakerId);
+        // An item that needs an artisan stands out.
+        var need = !pend && (it ? cpRgNeedsMaker(a, it) : cpNeedsArtisan(a, 'scroll'));
         var cls  = 'cp-rp-maker' + (need ? ' cp-rp-maker-need' : '') + (pend ? ' cp-rp-maker-busy' : '');
-        var base = 'type="button" class="' + cls + '" data-kind="' + kind + '" data-caid="' + caid + '"' + (pend ? ' aria-busy="true"' : '');
+        var data = ' data-kind="' + kind + '" data-caid="' + caid + '"' + (it ? ' data-item-id="' + it.ItemId + '"' : '');
+        var base = 'type="button" class="' + cls + '"' + data + (pend ? ' aria-busy="true"' : '');
         if (kind === 'scroll' && cpTrackGroup('scroll', a.ScrollStatus) === 'print') {
             // The Scrollery prints it, so there is no maker (the Order hides the field).
             return '<button ' + base + ' data-state="auto" disabled aria-label="' + noun + ': printed by Scrollery">' +
                 '<span class="cp-rp-maker-text">Printed by Scrollery</span></button>';
         }
-        var persona = pend ? pend.persona : ((kind === 'scroll' ? a.ScrollMakerPersona : a.RegaliaMakerPersona) || '');
+        var persona = pend ? pend.persona : ((it ? it.MakerPersona : a.ScrollMakerPersona) || '');
         if (id > 0) {
             persona = persona || 'Player #' + id;
             return '<button ' + base + ' data-state="set" data-maker-id="' + id + '" aria-label="' + esc(noun + ': ' + persona) + '">' +
                 '<i class="fas fa-user-edit cp-rp-maker-icon" aria-hidden="true"></i><span class="cp-rp-maker-text">' + esc(persona) + '</span></button>' +
-                (pend ? '' : '<button type="button" class="cp-rp-maker-clear" data-kind="' + kind + '" data-caid="' + caid + '"' +
-                    ' data-tip="Clear ' + noun.toLowerCase() + '" aria-label="' + esc('Clear ' + noun.toLowerCase() + ' ' + persona) + '">' +
+                (pend ? '' : '<button type="button" class="cp-rp-maker-clear"' + data +
+                    ' data-tip="Clear the maker" aria-label="' + esc('Clear the ' + noun.charAt(0).toLowerCase() + noun.slice(1) + ', ' + persona) + '">' +
                     '<i class="fas fa-times" aria-hidden="true"></i></button>');
         }
         // The accessible name carries the visible text, and the gap when there is one.
         var shown = pend ? 'Clearing…' : 'Assign…';
-        return '<button ' + base + ' data-state="empty" aria-label="' + noun + ': unassigned — ' + shown + (need ? ', needs an artisan' : '') + '">' +
+        return '<button ' + base + ' data-state="empty" aria-label="' + esc(noun + ': unassigned — ' + shown + (need ? ', needs an artisan' : '')) + '">' +
             '<span class="cp-rp-maker-text">' + shown + '</span></button>';
+    }
+
+    // Under a piece: its sizes and whether it was sent, for a viewer who may send it.
+    function cpRpItemNote(a, it) {
+        var parts = [], who = cpRgWho(it);
+        if (it.Piece === 'other' && !it.Label && courtStatus !== 'complete') parts.push('Not named yet');
+        if (it.Readiness) parts.push(cpRgSizesText(it.Readiness));
+        if (it.MakerId > 0 && it.Sent !== undefined) {
+            var over = ['done', 'notneeded'].indexOf(cpTrackGroup('regalia', it.Status)) >= 0;
+            if (it.Mine) parts.push(it.Sent === 'self' || it.Sent === 'open' ? 'On your work list' : 'You are making this');
+            else if (it.Sent === 'open') parts.push('Sent, until ' + cpRgDate(it.SentUntil));
+            else if (it.Sent === 'self') parts.push('On ' + who + "'s own work list");
+            else if (!over) parts.push(it.Sent === 'expired' ? 'Access ran out ' + cpRgDate(it.SentUntil) : it.Sent === 'ended' ? 'No longer shared' : 'Not sent');
+        }
+        return parts.join(' · ');
+    }
+    // A line's regalia: one sub-row per piece, or the same choices the Order row offers.
+    function cpRpRegaliaHtml(a) {
+        var items = cpRgItems(a), caid = cpRpInt(a.CourtAwardId);
+        if (!a.Regalia) return '<span class="cp-rp-note">' + CP_RG_OFF + '</span>';
+        if (!items.length) {
+            return cpRgUndecided(a)
+                ? '<div class="cp-rp-undecided"><span class="cp-rp-note">Not chosen</span>' + cpRgFootHtml(a) + '</div>'
+                : cpChipHtml('regalia', cpRgLineState(a), caid);
+        }
+        return items.map(function(it) {
+            var note = cpRpItemNote(a, it);
+            return '<div class="cp-rp-item" data-item-id="' + it.ItemId + '" role="group" aria-label="' + esc(it.Name) + '">' +
+                '<span class="cp-rg-foot cp-rp-piece" data-caid="' + caid + '"><button type="button" class="cp-rp-goto" data-rg="goto" data-item-id="' + it.ItemId + '" data-rgk="g' + it.ItemId + '"' +
+                    ' data-tip="Open on Order of Court" aria-label="' + esc(it.Name + ': open on Order of Court') + '">' + esc(it.Name) + '</button></span>' +
+                cpChipHtml('regalia', cpTrackDef('regalia', it.Status), caid, it.ItemId) +
+                '<span class="cp-rp-imaker">' + cpRpMakerHtml('item', a, it) + '</span>' +
+                (note ? '<span class="cp-rp-note">' + esc(note) + '</span>' : '') + '</div>';
+        }).join('');
     }
 
     // Award name + rank, as the Order row shows it.
@@ -7102,8 +8006,7 @@ window.CP_TRACK_DEF = <?= json_encode(cp_track_def(), JSON_HEX_TAG | JSON_HEX_AM
             '<div class="cp-rp-c cp-rp-award" role="cell">' + cpRpAwardHtml(a) + '</div>' +
             '<div class="cp-rp-c cp-rp-scroll" role="cell">' + cpTrackChipHtml('scroll', a.ScrollStatus, caid) + '</div>' +
             '<div class="cp-rp-c cp-rp-smaker" role="cell">' + cpRpMakerHtml('scroll', a) + '</div>' +
-            '<div class="cp-rp-c cp-rp-regalia" role="cell">' + cpTrackChipHtml('regalia', a.RegaliaStatus, caid) + '</div>' +
-            '<div class="cp-rp-c cp-rp-rmaker" role="cell">' + cpRpMakerHtml('regalia', a) + '</div>' +
+            '<div class="cp-rp-c cp-rp-regalia" role="cell">' + cpRpRegaliaHtml(a) + '</div>' +
             '</div>';
     }
 
@@ -7111,9 +8014,11 @@ window.CP_TRACK_DEF = <?= json_encode(cp_track_def(), JSON_HEX_TAG | JSON_HEX_AM
     // survives it (a chip the officer just used, a filter or a maker cell).
     function cpRpFocusSel(el) {
         if (!el || !el.classList) return null;
-        if (el.classList.contains('cp-chip')) return '.cp-chip[data-type="' + el.dataset.type + '"][data-caid="' + cpRpInt(el.dataset.caid) + '"]';
-        if (el.classList.contains('cp-rp-maker')) return '.cp-rp-maker[data-kind="' + el.dataset.kind + '"][data-caid="' + cpRpInt(el.dataset.caid) + '"]';
-        if (el.classList.contains('cp-rp-maker-clear')) return '.cp-rp-maker-clear[data-kind="' + el.dataset.kind + '"][data-caid="' + cpRpInt(el.dataset.caid) + '"]';
+        if (el.dataset && el.dataset.rgk) return '[data-rgk="' + el.dataset.rgk + '"]';
+        var of = '[data-caid="' + cpRpInt(el.dataset && el.dataset.caid) + '"]' + (el.dataset && el.dataset.itemId ? '[data-item-id="' + cpRpInt(el.dataset.itemId) + '"]' : '');
+        if (el.classList.contains('cp-chip')) return '.cp-chip[data-type="' + el.dataset.type + '"]' + of;
+        if (el.classList.contains('cp-rp-maker')) return '.cp-rp-maker[data-kind="' + el.dataset.kind + '"]' + of;
+        if (el.classList.contains('cp-rp-maker-clear')) return '.cp-rp-maker-clear[data-kind="' + el.dataset.kind + '"]' + of;
         // A filter button, a bar block or the artisan callout: the class too, since the
         // callout and the "Needs an artisan" button share a key.
         if (el.dataset && el.dataset.rpFilter) {
@@ -7135,7 +8040,7 @@ window.CP_TRACK_DEF = <?= json_encode(cp_track_def(), JSON_HEX_TAG | JSON_HEX_AM
     // inside a detached row or bar); an Order element is not ours.
     function cpRpFocusFallback(el) {
         var root = gid('cp-rp-root');
-        if (!root || !el || !el.closest || !el.closest('#cp-rp-root, .cp-rp-row, .cp-rp-bars, .cp-rp-filterbar') || cpRpView !== 'resources') return null;
+        if (!root || !el || !el.closest || !el.closest('#cp-rp-root, .cp-rp-row, .cp-rp-bars, .cp-rp-filterbar, .cp-rp-bulk') || cpRpView !== 'resources') return null;
         var f = root.querySelector('.cp-rp-filter.active, .cp-rp-fchip');
         if (f) return f;
         root.tabIndex = -1;
@@ -7145,10 +8050,11 @@ window.CP_TRACK_DEF = <?= json_encode(cp_track_def(), JSON_HEX_TAG | JSON_HEX_AM
     function cpRpRender() {
         var root = gid('cp-rp-root');
         if (!root) return;
-        // Never re-render under an open edit: the inline maker search or the shared
-        // picker anchored to one of this grid's chips. Each calls cpRpInvalidate() when
-        // it ends, and the render runs then.
-        if (window.cpRpEditing || (cpTrackMenuChip && root.contains(cpTrackMenuChip))) {
+        // Never re-render under an open edit: the inline maker search, the add form's
+        // fields, or the shared picker anchored to one of this grid's chips. Each calls
+        // cpRpInvalidate() when it ends, and the render runs then.
+        var held = document.activeElement;
+        if (window.cpRpEditing || (/^(SELECT|INPUT)$/.test(held.tagName) && root.contains(held) && held.closest('.cp-rg-form')) || (cpTrackMenuChip && root.contains(cpTrackMenuChip))) {
             cpRpDirty = true;
             if (window.cpRpEditing) cpRpEditDeferred = true;   // the editor's close renders it
             return;
@@ -7172,7 +8078,10 @@ window.CP_TRACK_DEF = <?= json_encode(cp_track_def(), JSON_HEX_TAG | JSON_HEX_AM
                 // are a separate list) and cpRenumberRows counts award rows the same way.
                 if (cpRpMatches(a, cpRpFilter)) rows += cpRpRowHtml(a, i + 1);
             });
-            if (!rows) rows = '<div class="cp-rp-nomatch" role="row"><div role="cell">No lines match this filter.</div></div>';
+            if (!rows) rows = '<div class="cp-rp-nomatch" role="row"><div role="cell">' +
+                (cpRpFilter === 'undecided'
+                    ? 'Regalia is settled on every line. <button type="button" class="cp-btn-sm cp-btn-outline cp-rg-btn" onclick="cpRpSetFilter(\'all\')">Show all lines</button>'
+                    : 'No lines match this filter.') + '</div></div>';
             html = cpRpBarsHtml(c) + cpRpFiltersHtml(c) +
                 '<div class="cp-rp-grid" role="table" aria-label="Resource planning">' +
                     '<div class="cp-rp-head" role="row">' +
@@ -7182,7 +8091,6 @@ window.CP_TRACK_DEF = <?= json_encode(cp_track_def(), JSON_HEX_TAG | JSON_HEX_AM
                         '<div class="cp-rp-c cp-rp-scroll" role="columnheader">Scroll</div>' +
                         '<div class="cp-rp-c cp-rp-smaker" role="columnheader">Scroll Maker</div>' +
                         '<div class="cp-rp-c cp-rp-regalia" role="columnheader">Regalia</div>' +
-                        '<div class="cp-rp-c cp-rp-rmaker" role="columnheader">Regalia Maker</div>' +
                     '</div>' + rows +
                 '</div>';
         }
@@ -7240,49 +8148,43 @@ window.CP_TRACK_DEF = <?= json_encode(cp_track_def(), JSON_HEX_TAG | JSON_HEX_AM
         return courtAwards.find(function(x) { return String(x.CourtAwardId) === String(caid); }) || null;
     }
 
-    // A saved maker reaches the model AND the Order's expand inputs, so a later Order
-    // Save posts this maker rather than the one its hidden input still held.
-    function cpRpApplyMaker(caid, kind, id, persona) {
+    // A saved scroll maker reaches the model AND the Order's expand inputs, so a later
+    // Order Save posts this maker rather than the one its hidden input still held.
+    function cpRpApplyMaker(caid, id, persona) {
         var a = cpRpFind(caid);
-        if (a) {
-            if (kind === 'scroll') { a.ScrollMakerId  = id || null; a.ScrollMakerPersona  = id ? persona : ''; }
-            else                   { a.RegaliaMakerId = id || null; a.RegaliaMakerPersona = id ? persona : ''; }
-        }
-        var t = gid('cp-' + kind + '-maker-text-' + caid); if (t) t.value = id ? persona : '';
-        var h = gid('cp-' + kind + '-maker-id-' + caid);   if (h) h.value = id || 0;
+        if (a) { a.ScrollMakerId = id || null; a.ScrollMakerPersona = id ? persona : ''; }
+        var t = gid('cp-scroll-maker-text-' + caid); if (t) t.value = id ? persona : '';
+        var h = gid('cp-scroll-maker-id-' + caid);   if (h) h.value = id || 0;
     }
 
-    // The one writer for a maker from Resource Planning. Queued on the line's write
-    // chain (cpLineWrites, as cpPickTrackOpt), so it serializes with chip writes and
-    // each write reads the RowVersion the one before it returned. update_award is
-    // partial: only this maker's column and the RowVersion are posted. The maker rules
+    // The one writer for a maker from Resource Planning, queued on the line. A piece of
+    // regalia saves as it does on the Order (cpRgSetItem). For a scroll, update_award is
+    // partial: only the maker's column and the RowVersion are posted. The maker rules
     // (Pending -> Assigned on assign, Assigned -> Pending on clear) run server-side in
     // the same request; cpApplyMakerTracking applies what they moved.
-    window.cpRpSetMaker = function(caid, kind, mundaneId, persona) {
+    window.cpRpSetMaker = function(caid, itemId, mundaneId, persona) {
         caid = cpRpInt(caid);
-        kind = kind === 'regalia' ? 'regalia' : 'scroll';
         var id = cpRpInt(mundaneId);
         persona = id > 0 ? String(persona || '') : '';
         if (!caid || !cpRpFind(caid)) return Promise.resolve();
-        var key  = kind + ':' + caid;
+        var key  = itemId ? 'item:' + itemId : 'scroll:' + caid;
         var mine = { id: id, persona: persona };
         cpRpMakerPending[key] = mine;
         cpRpInvalidate();
 
-        var prev = cpLineWrites[caid] || Promise.resolve();
-        var run = prev.catch(function() {}).then(function() {
+        var run = itemId ? cpRgSetItem(caid, itemId, { MakerId: id }) : cpQueueLine(caid, function() {
             var a = cpRpFind(caid);
             if (!a) return;   // the line left the court while this waited its turn
             // A peer (or this officer's queued chip write) may have moved the scroll to
             // Scrollery Print meanwhile: it has no maker, so nothing is posted.
             // A clear needs nothing more: the line already has no maker.
-            if (kind === 'scroll' && cpTrackGroup('scroll', a.ScrollStatus) === 'print') {
+            if (cpTrackGroup('scroll', a.ScrollStatus) === 'print') {
                 if (id > 0) cpAlert('This scroll is now set to Scrollery Print, so it has no scroll maker.');
                 return;
             }
             var fd = new FormData();
             fd.append('CourtAwardId', caid);
-            fd.append(kind === 'scroll' ? 'ScrollMakerId' : 'RegaliaMakerId', id);
+            fd.append('ScrollMakerId', id);
             var sentRv = cpGetRowVersion(caid);
             fd.append('RowVersion', sentRv);
             return post('CourtAjax/update_award', fd).then(function(d) {
@@ -7293,17 +8195,15 @@ window.CP_TRACK_DEF = <?= json_encode(cp_track_def(), JSON_HEX_TAG | JSON_HEX_AM
                     var newRv = sentRv + 1;
                     cpSetRowVersion(caid, Math.max(cpGetRowVersion(caid), newRv));
                     cpPendingRunAdvance(caid, sentRv, newRv);
-                    cpRpApplyMaker(caid, kind, id, persona);
+                    cpRpApplyMaker(caid, id, persona);
                     cpApplyMakerTracking(caid, newRv, d);
                     return;
                 }
                 if (d && d.status === 9) { cpStale(caid); return; }
-                if (!d || !d._postFailed) cpAlert((d && d.error) || 'Could not save the ' + (kind === 'scroll' ? 'scroll' : 'regalia') + ' maker.');
+                if (!d || !d._postFailed) cpAlert((d && d.error) || 'Could not save the scroll maker.');
             });
         });
-        cpLineWrites[caid] = run;
         var settle = function() {
-            if (cpLineWrites[caid] === run) delete cpLineWrites[caid];
             if (cpRpMakerPending[key] === mine) delete cpRpMakerPending[key];
             cpRpInvalidate();
         };
@@ -7318,14 +8218,15 @@ window.CP_TRACK_DEF = <?= json_encode(cp_track_def(), JSON_HEX_TAG | JSON_HEX_AM
         if (!btn || btn.disabled || btn.getAttribute('aria-busy') === 'true') return;
         if (cpRpEditor) cpRpEditor.close(false);
         var caid = cpRpInt(btn.dataset.caid);
-        var kind = btn.dataset.kind === 'regalia' ? 'regalia' : 'scroll';
+        var itemId = cpRpInt(btn.dataset.itemId);
         var a    = cpRpFind(caid);
+        var it   = itemId ? cpRgItem(a, itemId) : null;
         var cell = btn.parentNode;
-        if (!a || !cell) return;
-        var noun   = kind === 'scroll' ? 'Scroll maker' : 'Regalia maker';
-        var sfx    = kind + '-' + caid;
+        if (!a || !cell || (itemId && !it)) return;
+        var noun   = it ? 'Maker of the ' + cpRgLower(it) : 'Scroll maker';
+        var sfx    = it ? 'item-' + itemId : 'scroll-' + caid;
         var dropId = 'cp-rp-mk-drop-' + sfx, hidId = 'cp-rp-mk-id-' + sfx;
-        var cur    = btn.dataset.state === 'set' ? (kind === 'scroll' ? a.ScrollMakerPersona : a.RegaliaMakerPersona) || '' : '';
+        var cur    = btn.dataset.state === 'set' ? (it ? it.MakerPersona : a.ScrollMakerPersona) || '' : '';
 
         cell.innerHTML =
             '<span class="cp-rp-maker-edit">' +
@@ -7342,7 +8243,7 @@ window.CP_TRACK_DEF = <?= json_encode(cp_track_def(), JSON_HEX_TAG | JSON_HEX_AM
         if (rowEl) rowEl.classList.add('cp-rp-editing');
         window.cpRpEditing = true;
 
-        var ed = { caid: caid, kind: kind };
+        var ed = {};
         ed.close = function(refocus) {
             if (cpRpEditor !== ed) return;
             cpRpEditor = null;
@@ -7353,7 +8254,8 @@ window.CP_TRACK_DEF = <?= json_encode(cp_track_def(), JSON_HEX_TAG | JSON_HEX_AM
             if (rowEl) rowEl.classList.remove('cp-rp-editing');
             if (cell.isConnected) {
                 var row = cpRpFind(caid);
-                if (row) cell.innerHTML = cpRpMakerHtml(kind, row);
+                var now = row && itemId ? cpRgItem(row, itemId) : null;
+                if (row && (now || !itemId)) cell.innerHTML = cpRpMakerHtml(itemId ? 'item' : 'scroll', row, now);
                 var again = cell.querySelector('.cp-rp-maker');
                 if (refocus && again) again.focus({ preventScroll: true });
             }
@@ -7375,10 +8277,10 @@ window.CP_TRACK_DEF = <?= json_encode(cp_track_def(), JSON_HEX_TAG | JSON_HEX_AM
                 var pid = cpRpInt(p && p.MundaneId);
                 if (cpRpEditor !== ed || !pid) return;
                 var a2 = cpRpFind(caid);
-                var was = a2 ? cpRpInt(kind === 'scroll' ? a2.ScrollMakerId : a2.RegaliaMakerId) : 0;
-                if (pid !== was) window.cpRpSetMaker(caid, kind, pid, p.Persona || '');
+                var was = cpRpInt(itemId ? (cpRgItem(a2, itemId) || {}).MakerId : (a2 || {}).ScrollMakerId);
+                if (pid !== was) window.cpRpSetMaker(caid, itemId, pid, p.Persona || '');
                 ed.close(true);
-            });
+            }, !!itemId);
         });
         input.addEventListener('keydown', function(e) {
             if (e.key === 'Escape' || e.key === 'Esc') { e.preventDefault(); ed.close(true); }
@@ -7402,6 +8304,12 @@ window.CP_TRACK_DEF = <?= json_encode(cp_track_def(), JSON_HEX_TAG | JSON_HEX_AM
     document.addEventListener('pointerdown', function(e) { if (e.button === 0) cpRpPointerHeld = true; }, true);
     function cpRpPointerUp() {
         cpRpPointerHeld = false;
+        // The Order's regalia lists wait for the pointer too (cpRgDraw).
+        Object.keys(cpRgOwed).forEach(function(caid) {
+            var own = cpRgOwed[caid];
+            delete cpRgOwed[caid];
+            setTimeout(function() { cpRgDraw(caid, own); }, 0);
+        });
         if (!cpRpRenderAfterPointer) return;
         cpRpRenderAfterPointer = false;
         setTimeout(cpRpInvalidate, 0);   // after the click this pointerup produces
@@ -7420,11 +8328,15 @@ window.CP_TRACK_DEF = <?= json_encode(cp_track_def(), JSON_HEX_TAG | JSON_HEX_AM
             // Focus the maker button first: the × is gone once the clear renders.
             var mk = clr.parentNode && clr.parentNode.querySelector('.cp-rp-maker');
             if (mk) mk.focus({ preventScroll: true });
-            window.cpRpSetMaker(clr.dataset.caid, clr.dataset.kind, 0, '');
+            window.cpRpSetMaker(clr.dataset.caid, cpRpInt(clr.dataset.itemId), 0, '');
             return;
         }
         var btn = e.target.closest('button.cp-rp-maker');
         if (btn && cpRpRootEl.contains(btn)) cpRpOpenMakerEdit(btn);
+    });
+    // A render the add form's fields held back.
+    if (cpRpRootEl) cpRpRootEl.addEventListener('focusout', function(e) {
+        if (cpRpDirty && e.target.closest('.cp-rg-form')) cpRpInvalidate();
     });
 
     // ---- View tabs: Order of Court | Resource Planning ----
@@ -7482,15 +8394,16 @@ window.CP_TRACK_DEF = <?= json_encode(cp_track_def(), JSON_HEX_TAG | JSON_HEX_AM
     })();
 
     // ---- Live heartbeat (spec §6.4) ----
-    function cpAnyModalOpen() {
-        var ids = ['cp-rec-modal', 'cp-adhoc-modal', 'cp-artisan-modal', 'cp-cn-modal', 'cp-courtmeta-modal', 'cp-grant-modal', 'cp-publish-modal', 'cp-complete-modal'];
+    // Is anything open that a reconcile would disturb? `butRows`: an open award row aside.
+    function cpAnyModalOpen(butRows) {
+        var ids = ['cp-rec-modal', 'cp-adhoc-modal', 'cp-artisan-modal', 'cp-cn-modal', 'cp-courtmeta-modal', 'cp-grantor-modal', 'cp-grant-modal', 'cp-publish-modal', 'cp-complete-modal'];
         for (var i = 0; i < ids.length; i++) {
             var e = gid(ids[i]);
             if (e && e.style.display && e.style.display !== 'none') return true;
         }
         var so = gid('cp-script-overlay');
         if (so && !so.hidden) return true;
-        if (document.querySelector('.cp-award-row-expand.open')) return true;
+        if (!butRows && document.querySelector('.cp-award-row-expand.open')) return true;
         if (cpTrackMenuChip) return true;   // the scroll/regalia picker is open
         if (cpDrag) return true;            // a drag-reorder is moving a row
         if (document.querySelector('.ork-dialog-overlay')) return true;   // a confirm (remove note/award/artisan)
@@ -7592,24 +8505,209 @@ window.CP_TRACK_DEF = <?= json_encode(cp_track_def(), JSON_HEX_TAG | JSON_HEX_AM
                 flagsEl.insertBefore(span, flagsEl.firstChild);
             } else if (!sa.PassToLocal && localFlag) { localFlag.remove(); }
         }
-        // Scroll / regalia makers (visible label + hidden id).
+        // Scroll maker (visible label + hidden id).
         var smText = gid('cp-scroll-maker-text-' + caid);
         var smId   = gid('cp-scroll-maker-id-' + caid);
         if (smText) smText.value = sa.ScrollMakerPersona || '';
         if (smId)   smId.value   = sa.ScrollMakerId || 0;
-        var rmText = gid('cp-regalia-maker-text-' + caid);
-        var rmId   = gid('cp-regalia-maker-id-' + caid);
-        if (rmText) rmText.value = sa.RegaliaMakerPersona || '';
-        if (rmId)   rmId.value   = sa.RegaliaMakerId || 0;
-        // Scroll / regalia status chips, and the Scroll Maker field that follows the
-        // scroll state (hidden at Scrollery Print).
+        // Scroll status chip, and the Scroll Maker field that follows it (hidden at
+        // Scrollery Print). Regalia is cpRgTake()'s.
         var sc = row.querySelector('.cp-chip[data-type="scroll"]');
-        if (sc && String(sc.dataset.status) !== String(sa.ScrollStatus)) cpApplyTrackState(sc, 'scroll', sa.ScrollStatus);
-        var rc = row.querySelector('.cp-chip[data-type="regalia"]');
-        if (rc && String(rc.dataset.status) !== String(sa.RegaliaStatus)) cpApplyTrackState(rc, 'regalia', sa.RegaliaStatus);
+        if (sc) cpPaintChip(sc, 'scroll', cpTrackDef('scroll', sa.ScrollStatus));
         cpSyncScrollMakerField(caid, sa.ScrollStatus);
         cpRpInvalidate();
     }
+
+    // ---- Grantor: who gives the award ----
+    // Two levels. The court has one (cpGiverOptions.default: its Monarch until an officer
+    // chooses someone else) and an award may name its own; cpLineGrantor() settles it.
+    // Everything that names a giver reads that: the pills, the Grant window's default,
+    // Mark all Given, and every printed sheet.
+    function cpGrantorPill(g, editCall, own, what) {
+        var tip  = what + ': ' + cpGrantorLabel(g) + (own ? ' (this award only)' : '') + (editCall ? '. Click to change.' : '');
+        var tag  = editCall ? 'button' : 'span';
+        return '<' + tag + (editCall ? ' type="button" onclick="event.stopPropagation();' + editCall + '"' : '') +
+            ' class="cp-grantor-pill' + (own ? ' cp-grantor-own' : '') + '" data-tip="' + esc(tip) + '" aria-label="' + esc(tip) + '">' +
+            cpGrantorPillHtml(g) + '</' + tag + '>';
+    }
+    // Unchanged markup is left alone. A repainted pill keeps the focus its old button had,
+    // or was about to be handed back by the closing dialog.
+    function cpSwapGrantorPill(el, html) {
+        if (el._cpHtml === html) return;
+        var focused = el.contains(document.activeElement), owed = cpFocusReturn && el.contains(cpFocusReturn);
+        el.innerHTML = el._cpHtml = html;
+        var btn = el.querySelector('button');
+        if (btn && owed) cpFocusReturn = btn;
+        if (btn && focused) btn.focus();
+    }
+    function cpPaintGrantor(caid) {
+        var row  = gid('cp-aw-' + caid);
+        var slot = row && row.querySelector('.cp-grantor-slot');
+        var a    = courtAwards.find(function(x) { return String(x.CourtAwardId) === String(caid); });
+        if (!slot || !a) return;
+        // Once granted, the pill is a record of who gave it; Undo makes it a plan again.
+        var open = courtStatus !== 'complete' && (a.Status === 'planned' || a.Status === 'announced');
+        var html = cpGrantorPill(cpLineGrantor(a, cpGiverOptions),
+            open ? 'cpOpenGrantorModal(' + (parseInt(caid, 10) || 0) + ')' : '',
+            (parseInt(a.GrantorMundaneId, 10) || 0) > 0 && !(parseInt(a.GivenByMundaneId, 10) > 0), 'Grantor');
+        cpSwapGrantorPill(slot, html);
+    }
+    function cpPaintCourtGrantor() {
+        var el = gid('cp-court-grantor');
+        var g  = cpGiverOptions && cpGiverOptions.default;
+        if (!el) return;
+        var html = cpGrantorPill(g, courtStatus !== 'complete' ? 'cpOpenGrantorModal(0)' : '', false, 'Grantor for this court') +
+            (g && g.scope !== 'other' ? ' ' + esc(g.persona) : '');
+        cpSwapGrantorPill(el, html);
+    }
+    function cpPaintGrantors() {
+        cpPaintCourtGrantor();
+        courtAwards.forEach(function(a) { cpPaintGrantor(a.CourtAwardId); });
+    }
+    function cpSetGiverOptions(o) {
+        if (o) { cpGiverOptions = window.cpGiverOptions = o; }
+        cpPaintGrantors();
+    }
+
+    // The choice as the server reads it (Court::resolveGrantor). '' = the default.
+    function cpGrantorSpec(g) {
+        return g.scope === 'other' ? 'other:' + g.mundane_id : g.scope + ':' + g.mundane_id + ':' + g.title;
+    }
+    var cpGrantorCaid = 0, cpGrantorPicked = null, cpGrantorWas = '';
+    function cpPickGrantor(spec, g) {
+        cpGrantorPicked = spec === null ? null : { spec: spec, giver: g };
+        document.querySelectorAll('#cp-grantor-groups .cp-giver-pill').forEach(function(b) {
+            var on = b.dataset.spec === spec;
+            b.classList.toggle('active', on);
+            b.setAttribute('aria-pressed', on ? 'true' : 'false');
+        });
+        gid('cp-grantor-error').style.display = 'none';
+    }
+    window.cpOpenGrantorModal = function(caid) {
+        var a   = caid ? courtAwards.find(function(x) { return String(x.CourtAwardId) === String(caid); }) : null;
+        if (caid && !a) return;
+        var o   = cpGiverOptions || {};
+        // The choice standing now: the award's own grantor, or the court's designated one.
+        var cur = a ? ((parseInt(a.GrantorMundaneId, 10) || 0) > 0
+                        ? cpGrantorEntry(a.GrantorMundaneId, a.GrantorPersona, a.GrantorScope, a.GrantorTitle) : null)
+                    : (o.designated ? o.default : null);
+        cpGrantorCaid = caid;
+        cpGrantorWas  = cur ? cpGrantorSpec(cur) : '';
+
+        gid('cp-grantor-title-text').textContent = a ? 'Grantor for This Award' : 'Grantor for This Court';
+        gid('cp-grantor-for').textContent = a
+            ? a.Persona + ' \u2014 ' + a.AwardName
+            : 'Gives every award at this court, except awards with a grantor of their own.';
+
+        var wrap = gid('cp-grantor-groups');
+        wrap.innerHTML = '';
+        function group(label, list) {
+            if (!list.length) return;
+            var box = document.createElement('div');
+            box.className = 'cp-grantor-group';
+            box.innerHTML = '<div class="cp-grantor-label">' + esc(label) + '</div><div class="cp-giver-pills"></div>';
+            list.forEach(function(it) {
+                var btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'cp-giver-pill';
+                btn.dataset.spec = it.spec;
+                btn.innerHTML = it.giver
+                    ? esc(it.giver.persona) + ' <span class="cp-giver-role">' + cpGrantorSeatHtml(it.giver) + '</span>'
+                    : 'Monarch (vacant)';
+                btn.onclick = function() {
+                    gid('cp-grantor-text').value = '';
+                    gid('cp-grantor-id').value = '';
+                    cpHideAcDropdowns();
+                    cpPickGrantor(it.spec, it.giver);
+                };
+                box.lastChild.appendChild(btn);
+            });
+            wrap.appendChild(box);
+        }
+        var fallback = a ? (o.default || null) : (o.monarch || null);
+        function seats(scope) {
+            return (o.officers || []).filter(function(g) {
+                // On the court's own list its Monarch is already the Default pill.
+                return g.scope === scope && (a || !o.monarch || cpGrantorSpec(g) !== cpGrantorSpec(o.monarch));
+            }).map(function(g) { return { spec: cpGrantorSpec(g), giver: g }; });
+        }
+        group(a ? 'Same as the court' : 'Default', [{ spec: '', giver: fallback }]);
+        var order = (o.officers || []).length && o.officers[0].scope === 'park' ? ['park', 'kingdom'] : ['kingdom', 'park'];
+        order.forEach(function(scope) { group(scope === 'park' ? 'Park officers' : 'Kingdom officers', seats(scope)); });
+        // Chosen from a seat that has since changed hands: still the grantor, so show it.
+        if (cur && cur.scope !== 'other' && !wrap.querySelector('[data-spec="' + CSS.escape(cpGrantorWas) + '"]')) {
+            group('Chosen earlier', [{ spec: cpGrantorWas, giver: cur }]);
+        }
+
+        gid('cp-grantor-text').value = cur && cur.scope === 'other' ? cur.persona : '';
+        gid('cp-grantor-id').value   = cur && cur.scope === 'other' ? cur.mundane_id : '';
+        cpPickGrantor(cpGrantorWas, cur);
+        gid('cp-grantor-modal').style.display = 'flex';
+        cpSyncScrollLock();
+        setTimeout(function() {
+            var on = wrap.querySelector('.cp-giver-pill.active') || gid('cp-grantor-text');
+            if (on) on.focus();
+        }, 40);
+    };
+    window.cpGrantorSearchInput = function(input) {
+        cpPickGrantor(null);
+        cpAcSearch(input, 'cp-grantor-ac', 'cp-grantor-id', function(p) {
+            var g = cpGrantorEntry(p.MundaneId, p.Persona, 'other', '');
+            cpPickGrantor(cpGrantorSpec(g), g);
+        }, courtMeta.heldBeforeToday);
+    };
+    window.cpCloseGrantorModal = function() {
+        gid('cp-grantor-modal').style.display = 'none';
+        cpHideAcDropdowns();
+        cpSyncScrollLock();
+        if (typeof window.cpRestoreFocus === 'function') window.cpRestoreFocus();
+    };
+    window.cpSubmitGrantor = function() {
+        var err = gid('cp-grantor-error'), btn = gid('cp-grantor-save');
+        var picked = cpGrantorPicked, caid = cpGrantorCaid;
+        function fail(msg) { err.textContent = msg; err.style.display = 'block'; }
+        if (!picked) { fail('Choose an officer, or pick a player from the search results.'); return; }
+        if (picked.spec === cpGrantorWas) { cpCloseGrantorModal(); return; }
+        btn.disabled = true;
+        var fd = new FormData();
+        fd.append('Grantor', picked.spec);
+
+        if (!caid) {
+            fd.append('CourtId', courtId);
+            post('CourtAjax/update_court', fd).then(function(d) {
+                btn.disabled = false;
+                if (d.status === 0) { cpSetGiverOptions(d.giver_options); cpCloseGrantorModal(); return; }
+                fail(d.error || 'Could not change the grantor.');
+            });
+            return;
+        }
+        // Behind any write already queued on this line, which moves its RowVersion.
+        cpQueueLine(caid, function() {
+            var sentRv = cpGetRowVersion(caid);
+            fd.append('CourtAwardId', caid);
+            fd.append('RowVersion', sentRv);
+            return post('CourtAjax/update_award', fd).then(function(d) {
+                btn.disabled = false;
+                if (d && d.status === 9) { cpCloseGrantorModal(); cpStale(caid); return; }
+                if (!d || d.status !== 0) { fail((d && d.error) || 'Could not change the grantor.'); return; }
+                var a = courtAwards.find(function(x) { return String(x.CourtAwardId) === String(caid); });
+                var g = picked.spec === '' ? null : picked.giver;
+                if (a) {
+                    a.GrantorMundaneId = g ? g.mundane_id : 0;
+                    a.GrantorPersona   = g ? g.persona : '';
+                    a.GrantorScope     = g ? g.scope : '';
+                    a.GrantorTitle     = g && g.scope !== 'other' ? g.title : '';
+                }
+                cpBumpRowVersion(caid);
+                cpPendingRunAdvance(caid, sentRv, sentRv + 1);
+                cpPaintGrantor(caid);
+                cpCloseGrantorModal();
+            });
+        });
+    };
+    cpPaintGrantors();
+    courtAwards.forEach(function(a) { cpRgPaint(a.CourtAwardId); });
+    cpRefreshStatusBar();
 
     // Full-field reconcile (S5): drive the row set from awards_full — status, giver,
     // sort_order, row_version AND notes/public_comment/pass_to_local/makers — plus add
@@ -7647,15 +8745,19 @@ window.CP_TRACK_DEF = <?= json_encode(cp_track_def(), JSON_HEX_TAG | JSON_HEX_AM
                 a.PassToLocal = sa.PassToLocal;
                 a.ScrollMakerId = sa.ScrollMakerId || null;
                 a.ScrollMakerPersona = sa.ScrollMakerPersona || '';
-                a.RegaliaMakerId = sa.RegaliaMakerId || null;
-                a.RegaliaMakerPersona = sa.RegaliaMakerPersona || '';
                 a.ScrollStatus = sa.ScrollStatus;
-                a.RegaliaStatus = sa.RegaliaStatus;
+                a.Suggested = sa.Suggested;
+                cpRgTake(caid, sa.Regalia, false);
                 a.ScrolleryPrintable = !!sa.ScrolleryPrintable;
                 // awards_full carries each line's artisans; Resource Planning reads them
                 // from the model, so a peer's add or remove shows up on the next poll.
                 if (Array.isArray(sa.Artisans)) { a.Artisans = sa.Artisans; cpSyncArtisanList(caid, sa.Artisans); }
                 if (givenByMap[String(caid)] !== undefined) a.GivenByMundaneId = givenByMap[String(caid)];
+                a.GivenByPersona   = sa.GivenByPersona || '';
+                a.GrantorMundaneId = sa.GrantorMundaneId || 0;
+                a.GrantorPersona   = sa.GrantorPersona || '';
+                a.GrantorScope     = sa.GrantorScope || '';
+                a.GrantorTitle     = sa.GrantorTitle || '';
             }
         });
         // Remove rows that disappeared (removed / passed-to-local by another officer).
@@ -7672,6 +8774,7 @@ window.CP_TRACK_DEF = <?= json_encode(cp_track_def(), JSON_HEX_TAG | JSON_HEX_AM
         var notesFull = Array.isArray(d.notes_full) ? d.notes_full : courtNotes.slice();
         cpCnReconcile(notesFull);
         cpApplyServerOrderFull(full, notesFull);
+        cpSetGiverOptions(d.giver_options);
         cpSyncEmptyState();
         if (d.mode && d.mode !== cpMode) { cpMode = window.cpMode = d.mode; cpUpdateModeBadge(d.mode); }
         cpUpdateStagedIndicator(staged);
@@ -7682,6 +8785,24 @@ window.CP_TRACK_DEF = <?= json_encode(cp_track_def(), JSON_HEX_TAG | JSON_HEX_AM
         var sbt = gid('cp-sb-total');               if (sbt) sbt.textContent = n + ' award' + (n !== 1 ? 's' : '');
         cpRefreshStatusBar();
         cpRefreshProgress();
+        cpRpInvalidate();
+    }
+
+    // While a row is open for editing the reconcile waits, except for regalia: a peer's
+    // pieces are drawn at once, around whatever is being edited (cpRgDraw). The row's
+    // RowVersion follows only when nothing but regalia moved, so a peer's change to the
+    // row's own fields still stops a save made over it.
+    function cpReconcileRegalia(full) {
+        full.forEach(function(sa) {
+            var caid = sa.CourtAwardId, a = cpRpFind(caid);
+            if (!a) return;
+            if (sa.Regalia && JSON.stringify(sa.Regalia) !== JSON.stringify(a.Regalia)) cpRgTake(caid, sa.Regalia, false);
+            var same = ['Status', 'Notes', 'PublicComment', 'PublicCommentCleared', 'PassToLocal', 'Rank', 'ScrollStatus', 'ScrollMakerId', 'GrantorMundaneId'].every(function(f) {
+                return String(a[f] || '') === String(sa[f] || '');
+            });
+            if (same) cpSetRowVersion(caid, Math.max(cpGetRowVersion(caid), cpRpInt(sa.RowVersion)));
+        });
+        cpRefreshStatusBar();
         cpRpInvalidate();
     }
 
@@ -7748,6 +8869,7 @@ window.CP_TRACK_DEF = <?= json_encode(cp_track_def(), JSON_HEX_TAG | JSON_HEX_AM
 
     // A forced poll (stale reload / post-finalize) that could not apply because a local
     // write or a drag was under way runs again as soon as both are done.
+    var cpRowsVersion = null;   // the state whose regalia an open row already shows
     var cpPollOwed = false, cpCourtStatusNoted = false;
     function cpFlushOwedPoll() {
         if (!cpPollOwed || cpWritesInFlight > 0 || cpDrag) return;
@@ -7758,8 +8880,10 @@ window.CP_TRACK_DEF = <?= json_encode(cp_track_def(), JSON_HEX_TAG | JSON_HEX_AM
     window.cpHeartbeatPoll = function(force) {
         // Pause reconcile while a modal/expand is open so we never yank the UI out from
         // under an edit — but a forced poll (stale reload / post-finalize) always runs.
+        // An open row alone lets regalia through (cpReconcileRegalia).
         cpRpSyncPausedNote();
-        if (!force && cpAnyModalOpen()) return;
+        if (!force && cpAnyModalOpen(true)) return;
+        var since = !force && cpAnyModalOpen() && cpRowsVersion != null ? cpRowsVersion : cpStateVersion;
         var seq = cpWriteSeq;
         var fd = new FormData();
         fd.append('CourtId', courtId);
@@ -7770,7 +8894,7 @@ window.CP_TRACK_DEF = <?= json_encode(cp_track_def(), JSON_HEX_TAG | JSON_HEX_AM
         // executions to learn nothing changed. The client-side comparison below stays:
         // the endpoint works with or without SinceVersion, and a server that ignores it
         // still returns the full payload, which we then discard exactly as before.
-        fd.append('SinceVersion', cpStateVersion == null ? '' : cpStateVersion);
+        fd.append('SinceVersion', since == null ? '' : since);
         // Silent: a background poll failure must NOT raise the red error toast (only the
         // "Reconnecting…" chip). User-initiated actions keep their loud error path.
         post('CourtAjax/court_state', fd, true).then(function(d) {
@@ -7778,7 +8902,7 @@ window.CP_TRACK_DEF = <?= json_encode(cp_track_def(), JSON_HEX_TAG | JSON_HEX_AM
             cpSetSyncState(true);
             cpRenderPresence(d.presence);
             // Version-stamp short-circuit: skip the (heavier) reconcile when nothing changed.
-            if (d.version === cpStateVersion) return;
+            if (d.version === since) return;
             // The payload may predate a local write made while it was in flight (or one
             // still in flight), and an edit may have opened since the poll was sent.
             // Drop it without taking its version, so the next poll fetches it fresh.
@@ -7787,8 +8911,13 @@ window.CP_TRACK_DEF = <?= json_encode(cp_track_def(), JSON_HEX_TAG | JSON_HEX_AM
                 if (force) { cpPollOwed = true; cpFlushOwedPoll(); }
                 return;
             }
-            if (!force && cpAnyModalOpen()) { cpRpSyncPausedNote(); return; }
+            if (!force && cpAnyModalOpen()) {
+                if (!cpAnyModalOpen(true) && Array.isArray(d.awards_full)) { cpRowsVersion = d.version; cpReconcileRegalia(d.awards_full); }
+                cpRpSyncPausedNote();
+                return;
+            }
             cpStateVersion = d.version;
+            cpRowsVersion = null;
             // A peer published (or returned to planning) a court this tab still shows in
             // its old state: the lines keep syncing, but the page's controls do not
             // change shape until a reload. Say so once.
@@ -7893,7 +9022,7 @@ window.CP_TRACK_DEF = <?= json_encode(cp_track_def(), JSON_HEX_TAG | JSON_HEX_AM
     window.cpRestoreFocus = cpRestoreFocus;
 
     // Close modals on backdrop / Escape
-    ['cp-rec-modal','cp-adhoc-modal','cp-artisan-modal','cp-cn-modal','cp-grant-modal','cp-publish-modal','cp-complete-modal'].forEach(function(id) {
+    ['cp-rec-modal','cp-adhoc-modal','cp-artisan-modal','cp-cn-modal','cp-grantor-modal','cp-grant-modal','cp-publish-modal','cp-complete-modal'].forEach(function(id) {
         var el = gid(id);
         if (el) el.addEventListener('click', function(e) {
             if (e.target !== this) return;
@@ -7907,7 +9036,7 @@ window.CP_TRACK_DEF = <?= json_encode(cp_track_def(), JSON_HEX_TAG | JSON_HEX_AM
         if (e.key === 'Escape') {
             cpCloseTrackMenu(true);
             cpDismissNote();
-            ['cp-rec-modal','cp-adhoc-modal','cp-artisan-modal','cp-cn-modal','cp-grant-modal','cp-publish-modal','cp-complete-modal'].forEach(function(id) {
+            ['cp-rec-modal','cp-adhoc-modal','cp-artisan-modal','cp-cn-modal','cp-grantor-modal','cp-grant-modal','cp-publish-modal','cp-complete-modal'].forEach(function(id) {
                 var el = gid(id); if (el) el.style.display = 'none';
             });
             cpHideAcDropdowns();
@@ -7947,6 +9076,11 @@ window.cpApplyHeroColor = function(img) {
             if (hero) hero.style.backgroundColor = 'hsl('+(h*360).toFixed(0)+','+(s*100).toFixed(0)+'%,'+(l*100).toFixed(0)+'%)';
         } catch(e) {}
 };
+// A cached image can load before this script does.
+(function() {
+    var img = document.getElementById('cp-hero-img');
+    if (img && img.complete && img.naturalWidth) cpApplyHeroColor(img);
+})();
 
 
     // ---- Court Script ----
@@ -7976,10 +9110,22 @@ window.cpApplyHeroColor = function(img) {
             return esc(p.Persona || '') + (p.ParkAbbrev ? ' <span class="cp-script-park">' + esc(p.ParkAbbrev) + '</span>' : '');
         }).join(', ') + '</div>';
     }
+    // Who made a line's regalia, for paper: [{maker, pieces: ['hood', 'circlet']}], a maker
+    // of several once. Not Needed pieces are left out; sizes and sending never print.
+    function cpSheetRegalia(a) {
+        var by = [];
+        window.cpRgItems(a).forEach(function (it) {
+            if (!(it.MakerId > 0) || window.cpTrackGroup('regalia', it.Status) === 'notneeded') return;
+            var m = by.find(function (x) { return x.id === it.MakerId; });
+            if (!m) by.push(m = { id: it.MakerId, maker: it.MakerPersona || 'Player #' + it.MakerId, pieces: [] });
+            m.pieces.push(window.cpRgLower(it));
+        });
+        return by;
+    }
     function cpScriptArtisans(a) {
         var parts = [];
         if (a.ScrollMakerPersona)  parts.push(esc(a.ScrollMakerPersona) + ' (scroll)');
-        if (a.RegaliaMakerPersona) parts.push(esc(a.RegaliaMakerPersona) + ' (regalia)');
+        cpSheetRegalia(a).forEach(function (m) { parts.push(esc(m.maker) + ' (' + esc(cpAndList(m.pieces)) + ')'); });
         (a.Artisans || []).forEach(function (art) {
             var p = esc(art.Persona || '');
             if (art.Contribution) p += ' (' + esc(art.Contribution) + ')';
@@ -8055,6 +9201,14 @@ window.cpApplyHeroColor = function(img) {
         if (typeof cpRenderSheet === 'function') { cpRenderSheet(); } else { cpSyncSheetPreview(); }
     }
 
+    // Who gives the award, on every sheet: the same pill as the screen, and the name.
+    function cpScriptGrantor(a) {
+        var g = cpLineGrantor(a, cpGiverOptions);
+        if (!g) return '';
+        return '<span class="cp-grantor-pill cp-script-grantor">' + cpGrantorPillHtml(g) + '</span>' +
+            (g.scope === 'other' ? '' : ' ' + esc(g.persona));
+    }
+
     // Sheet 1 — Order of Court: what the herald reads aloud, standing, at arm's
     // length. Existing citation density plus the checkbox it dropped, and skipped
     // rows stay struck through and marked rather than omitted (spec 0.3).
@@ -8087,6 +9241,8 @@ window.cpApplyHeroColor = function(img) {
                     '<span class="cp-script-cite-award">' + cpScriptAwardLabel(a) + cpScriptPtlMark(a) + '</span>' +
                     (skipped ? ' <span class="cp-script-skipmark">(skipped)</span>' : '') +
                 '</div>';
+            var grantor = cpScriptGrantor(a);
+            if (grantor) html += '<div class="cp-script-cite-grantor">' + grantor + '</div>';
             // Item 17: one precedence rule for "what is the citation?" across all three
             // surfaces. Finalize publishes PublicComment ?: RecReason, and the Record view
             // already shows the inherited text and warns it will be published — but Sheet 1
@@ -8111,20 +9267,17 @@ window.cpApplyHeroColor = function(img) {
     // Sheet 2 — Court Record: the instrument the recorder writes on. Every column
     // exists because something has to be typed back in afterwards (spec §4).
     function cpSheetRecord(awards) {
-        // Reuse the existing cpGiverOptions payload — do not add a new global.
-        var defGiver = (window.cpGiverOptions && window.cpGiverOptions.default
-                     && window.cpGiverOptions.default.persona) || '';
         var rows = awards.map(function (a, i) {
             var skipped = a.Status === 'cancelled';
             var given   = a.Status === 'given' || a.Status === 'staged';
             // Item 16: a row that has its OWN captured giver prints that giver, solid;
-            // only a row with no giver of its own gets the court default, pre-printed
+            // only a row with no giver of its own gets its planned grantor, pre-printed
             // faintly as a pre-fill. Hoisting the default onto every line printed a court
             // where the Regent conferred some awards as if the Monarch gave everything —
             // and the recorder transcribing that paper confirms it into the permanent
             // record. Same hasOwn test Court_record.tpl uses on screen.
             var hasOwnGiver = (parseInt(a.GivenByMundaneId, 10) || 0) > 0 && a.GivenByPersona;
-            var giverCell   = hasOwnGiver ? esc(a.GivenByPersona) : esc(defGiver);
+            var giverCell   = cpScriptGrantor(a);
             return '<tr' + (skipped ? ' class="cp-script-skipped"' : '') + '>' +
                 '<td class="cp-rec-num">' + (i + 1) + '</td>' +
                 '<td class="cp-rec-box">' + (given ? '&#9745;' : '&#9744;') + '</td>' +
@@ -8183,15 +9336,17 @@ window.cpApplyHeroColor = function(img) {
         });
         function group(kind) {
             var by = {};
-            awards.forEach(function (a, idx) {
-                if (a.Status === 'cancelled') return;
-                var e = window.cpTrackDef(kind, kind === 'scroll' ? a.ScrollStatus : a.RegaliaStatus);
+            function add(a, idx, status, maker, piece) {
+                var e = window.cpTrackDef(kind, status);
                 if (e.group === 'notneeded') return;
                 // A Scrollery Print scroll is made by the bulk print, not a maker.
-                var who = e.group === 'print'
-                    ? 'Scrollery'
-                    : ((kind === 'scroll' ? a.ScrollMakerPersona : a.RegaliaMakerPersona) || '(unassigned)');
-                (by[who] = by[who] || []).push({ a: a, e: e, idx: idx });
+                var who = e.group === 'print' ? 'Scrollery' : maker || '(unassigned)';
+                (by[who] = by[who] || []).push({ a: a, e: e, idx: idx, piece: piece });
+            }
+            awards.forEach(function (a, idx) {
+                if (a.Status === 'cancelled') return;
+                if (kind === 'scroll') add(a, idx, a.ScrollStatus, a.ScrollMakerPersona);
+                else window.cpRgItems(a).forEach(function (it) { add(a, idx, it.Status, it.MakerPersona, it); });
             });
             var names = Object.keys(by).sort(function (x, y) {
                 if (x === '(unassigned)') return 1;
@@ -8207,8 +9362,12 @@ window.cpApplyHeroColor = function(img) {
                 var items = list.map(function (it) {
                     return '<tr>' +
                         '<td class="cp-rec-box">' + (it.e.group === 'done' ? '&#9745;' : '&#9744;') + '</td>' +
+                        (it.piece ? '<td class="cp-prep-piece">' + esc(it.piece.Name) + '</td>' : '') +
                         '<td>' + cpScriptRecipient(it.a) + '</td>' +
-                        '<td>' + cpScriptAwardLabel(it.a) + '</td>' +
+                        '<td>' + cpScriptAwardLabel(it.a) +
+                            (it.piece && it.piece.Notes ? '<div class="cp-prep-note">' + esc(it.piece.Notes) + '</div>' : '') + '</td>' +
+                        // The scribe letters this name and leaves room for their signature.
+                        '<td class="cp-prep-grantor">' + cpScriptGrantor(it.a) + '</td>' +
                         '<td class="cp-prep-status">' + esc(it.e.label) + '</td>' +
                         '</tr>';
                 }).join('');
@@ -8219,10 +9378,15 @@ window.cpApplyHeroColor = function(img) {
 
         var scroll  = group('scroll');
         var regalia = group('regalia');
-        if (!scroll && !regalia) return '<p class="cp-script-empty">No scrolls or regalia to make for this court.</p>';
+        // Lines nobody has settled: nothing to make yet, but somebody has to say so.
+        var open = awards.filter(function (a) { return a.Status !== 'cancelled' && window.cpRgUndecided(a); }).map(function (a) {
+            return '<tr><td>' + cpScriptRecipient(a) + '</td><td>' + cpScriptAwardLabel(a) + '</td></tr>';
+        }).join('');
+        if (!scroll && !regalia && !open) return '<p class="cp-script-empty">No scrolls or regalia to make for this court.</p>';
 
         return (scroll  ? '<h3 class="cp-prep-head">Scrolls</h3>' + scroll   : '') +
-               (regalia ? '<h3 class="cp-prep-head">Regalia</h3>' + regalia : '');
+               (regalia ? '<h3 class="cp-prep-head">Regalia</h3>' + regalia : '') +
+               (open ? '<div class="cp-prep-group"><h3 class="cp-prep-head">Regalia not chosen yet</h3><table class="cp-sheet-record"><tbody>' + open + '</tbody></table></div>' : '');
     }
 
     // ---- Court Cards ----
@@ -8250,13 +9414,15 @@ window.cpApplyHeroColor = function(img) {
     function cpCardArtisans(a) {
         var rows = [];
         var def = typeof window.cpTrackDef === 'function' ? window.cpTrackDef : function () { return {}; };
-        var se = def('scroll', a.ScrollStatus) || {}, re = def('regalia', a.RegaliaStatus) || {};
+        var se = def('scroll', a.ScrollStatus) || {};
         if (se.group === 'print') {
             rows.push(['Scroll', 'printed with the Scrollery']);
         } else if (a.ScrollMakerPersona && se.group !== 'notneeded') {
             rows.push(['Scroll', esc(a.ScrollMakerPersona)]);
         }
-        if (a.RegaliaMakerPersona && re.group !== 'notneeded') rows.push(['Regalia', esc(a.RegaliaMakerPersona)]);
+        // "Hood and circlet by Rowan; belt by Kess"
+        var regalia = cpSheetRegalia(a).map(function (m) { return cpAndList(m.pieces) + ' by ' + m.maker; }).join('; ');
+        if (regalia) rows.push(['Regalia', esc(regalia.charAt(0).toUpperCase() + regalia.slice(1))]);
         var also = (a.Artisans || []).map(function (art) {
             var p = esc(art.Persona || '');
             return p && art.Contribution ? p + ' (' + esc(art.Contribution) + ')' : p;
@@ -8319,6 +9485,7 @@ window.cpApplyHeroColor = function(img) {
                     (say.length ? '<div class="cp-card-say">' + say.join(' &middot; ') + '</div>' : '') +
                     (park ? '<div class="cp-card-park"><span class="cp-card-label">Home park</span> ' + esc(park) + '</div>' : '') +
                     '<div class="cp-card-award">' + cpScriptAwardLabel(a) + cpScriptPtlMark(a) + '</div>' +
+                    (cpLineGrantor(a, cpGiverOptions) ? '<div class="cp-card-park"><span class="cp-card-label">Grantor</span> ' + cpScriptGrantor(a) + '</div>' : '') +
                     cpCardReason(a) + cpCardArtisans(a);
             }
             return '<article class="cp-card' + (line.note ? ' cp-card-business' : '') + '">' + head +

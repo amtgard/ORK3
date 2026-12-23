@@ -226,6 +226,23 @@ class Controller_Court extends Controller
 
         $this->data['Court']        = $court;
         $this->data['CourtAwards']  = $courtAwards;
+        // Other courts of this kingdom an open award can move to: not this one, not
+        // complete, and ones this viewer can manage (the move endpoint checks both).
+        $moveTargets = [];
+        foreach ($this->Court->get_court_list($court['KingdomId'], 0, true) as $oc) {
+            if ((int)$oc['CourtId'] === (int)$court_id || $oc['Status'] === 'complete') {
+                continue;
+            }
+            if (!$this->Court->can_manage($uid, $court['KingdomId'], $oc['ParkId'])) {
+                continue;
+            }
+            $moveTargets[] = [
+                'CourtId' => (int)$oc['CourtId'],
+                'Label'   => trim($oc['Name'] . ($oc['ParkName'] !== '' ? ' (' . $oc['ParkName'] . ')' : '')
+                                  . ($oc['CourtDate'] ? ' — ' . $oc['CourtDate'] : '')),
+            ];
+        }
+        $this->data['MoveTargets']  = $moveTargets;
         $this->data['CourtNotes']   = $courtNotes;
         $this->data['PendingRecs']  = $pendingRecs;
         $this->data['AwardOptions'] = $awardOptions;
@@ -240,6 +257,7 @@ class Controller_Court extends Controller
         $this->data['PseudoLadderSiblings'] = $this->Award->pseudo_ladder_siblings();
         $this->data['StatusFlow']   = $statusFlow;
         $this->data['TrackingStatuses'] = $this->Court->tracking_status_definitions();
+        $this->data['RegaliaPieces'] = $this->Court->regalia_piece_list();
         $this->data['CanManage']    = $canManage;
         // Scrollery's issuing rule over the court's issuing scope: a host-park officer
         // runs a Kingdom Court's planner but cannot print its kingdom-headed scrolls.

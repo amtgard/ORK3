@@ -868,6 +868,58 @@ final class LegendConversionTest extends TestCase
         }
     }
 
+    public function test_a_planned_grantor_clears_only_on_a_court_still_to_come(): void
+    {
+        $target    = $this->player('crown');
+        $recipient = $this->player('recipient');
+        $make = function (string $date) use ($target, $recipient): array {
+            $court = $this->fixture->addCourt($this->kingdom, $this->park);
+            $line  = $this->fixture->addCourtLine($court, $recipient);
+            foreach (['court' => $court, 'court_award' => $line] as $table => $id) {
+                $this->fixture->pdo()->exec('UPDATE ' . DB_PREFIX . $table . " SET grantor_mundane_id = {$target}, grantor_scope = 'other' WHERE {$table}_id = {$id}");
+            }
+            $this->fixture->pdo()->prepare('UPDATE ' . DB_PREFIX . 'court SET court_date = ? WHERE court_id = ?')->execute([$date, $court]);
+
+            return ['court' => $court, 'court_award' => $line];
+        };
+        $coming = $make(date('Y-m-d', strtotime('+7 days')));
+        $held   = $make(date('Y-m-d', strtotime('-1 day')));
+
+        $r = Legend::convert($this->officer, $target, 2020);
+
+        $this->assertSame(['court_grantor', 'court_line_grantor'], array_column($r['Cleared'], 'Type'));
+        foreach (['court', 'court_award'] as $table) {
+            $this->assertNull($this->fixture->value($table, 'grantor_mundane_id', $table . '_id = ' . $coming[$table]));
+            $this->assertSame($target, (int) $this->fixture->value($table, 'grantor_mundane_id', $table . '_id = ' . $held[$table]));
+        }
+    }
+
+    /** The officer converting may be the recipient, and the log shows the labels again later. */
+    public function test_court_labels_never_name_the_recipient(): void
+    {
+        $target = $this->player('crown');
+        $date = date('Y-m-d', strtotime('+30 days'));
+        $court = $this->fixture->addCourt($this->kingdom, $this->park);
+        $this->fixture->pdo()->exec('UPDATE ' . DB_PREFIX . "court SET court_date = '{$date}' WHERE court_id = {$court}");
+        $line = $this->fixture->addCourtLine($court, $this->officer, $target);
+        $this->fixture->pdo()->exec('UPDATE ' . DB_PREFIX . "court_award SET grantor_mundane_id = {$target}, grantor_scope = 'other' WHERE court_award_id = {$line}");
+        $persona = (string) $this->fixture->value('mundane', 'persona', 'mundane_id = ' . $this->officer);
+        $at = " at Legend Fixture Court ({$date})";
+        $want = ['court_given_by' => 'Giving an award' . $at, 'court_line_grantor' => 'Grantor of an award' . $at];
+
+        $replies = [
+            Legend::preview($this->officer, $target)['Items'],
+            Legend::convert($this->officer, $target, 2020)['Cleared'],
+            Legend::cleared($this->officer, $target)['Cleared'],
+            Legend::undo($this->officer, $target)['Cleared'],
+        ];
+
+        foreach ($replies as $items) {
+            $this->assertSame($want, array_column($items, 'Label', 'Type'));
+            $this->assertStringNotContainsString($persona, (string) json_encode($items));
+        }
+    }
+
     public function test_only_a_court_dated_before_today_may_credit_a_legend_as_giver(): void
     {
         $legend = $this->fixture->addPlayer($this->park, 'oldcrown', 2020)['mundane_id'];

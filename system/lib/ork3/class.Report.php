@@ -7318,13 +7318,18 @@ class Report extends Ork3
         $regaliaTracked = $this->_rfuScalar("SELECT COUNT(*) AS c FROM `{$p}court_award` WHERE regalia_status > 0");
         $regaliaDone    = $this->_rfuScalar("SELECT COUNT(*) AS c FROM `{$p}court_award` WHERE regalia_status = 2");
         $scrollMakers   = $this->_rfuScalar("SELECT COUNT(*) AS c FROM `{$p}court_award` WHERE scroll_maker_id > 0");
-        $regaliaMakers  = $this->_rfuScalar("SELECT COUNT(*) AS c FROM `{$p}court_award` WHERE regalia_maker_id > 0");
+        // Makers come from the pieces on each line, not the line's mirror column.
+        $items = "`{$p}court_regalia_item` i JOIN `{$p}court_award` ca ON ca.court_award_id = i.court_award_id";
+        $regaliaMakers  = $this->_rfuScalar("SELECT COUNT(DISTINCT i.court_award_id) AS c FROM {$items} WHERE i.maker_id > 0");
+        $regaliaPieces  = $this->_rfuScalar("SELECT COUNT(*) AS c FROM {$items}");
+        // A job somebody else gave: a self job is only the maker's own list.
+        $regaliaSent    = $this->_rfuScalar("SELECT COUNT(DISTINCT item_id) AS c FROM `{$p}regalia_assignment` WHERE item_id > 0 AND created_by <> maker_id");
         $artisanCredits = $this->_rfuScalar("SELECT COUNT(*) AS c FROM `{$p}court_award_artisan` WHERE mundane_id > 0");
         $artisanPeople  = $this->_rfuScalar(
             "SELECT COUNT(DISTINCT who) AS c FROM (
                     SELECT scroll_maker_id AS who FROM `{$p}court_award` WHERE scroll_maker_id > 0
                     UNION
-                    SELECT regalia_maker_id FROM `{$p}court_award` WHERE regalia_maker_id > 0
+                    SELECT i.maker_id FROM {$items} WHERE i.maker_id > 0
                     UNION
                     SELECT mundane_id FROM `{$p}court_award_artisan` WHERE mundane_id > 0
                 ) credited"
@@ -7338,6 +7343,8 @@ class Report extends Ork3
                 $this->_rfuKpi('Awards with regalia tracking', $regaliaTracked, $courtAwards, $share($regaliaTracked, $courtAwards), $regaliaDone . ' marked done, ' . ($regaliaTracked - $regaliaDone - $regaliaNotNeeded) . ' in progress', null, null, 'of court awards'),
                 $this->_rfuKpi('Awards with a scroll maker credited', $scrollMakers, $courtAwards, $share($scrollMakers, $courtAwards), 'court awards naming the scribe who made the scroll', null, null, 'of court awards'),
                 $this->_rfuKpi('Awards with a regalia maker credited', $regaliaMakers, $courtAwards, $share($regaliaMakers, $courtAwards), 'court awards naming who made the belt, medallion or other regalia', null, null, 'of court awards'),
+                $this->_rfuKpi('Regalia pieces planned', $regaliaPieces, null, null, 'pieces of regalia listed on court award lines'),
+                $this->_rfuKpi('Regalia pieces sent to makers', $regaliaSent, null, null, 'listed pieces an officer or coordinator sent to their maker as a job'),
                 $this->_rfuKpi('Contributing artisan credits', $artisanCredits, null, null, 'additional "artisans to thank" entries beyond the scroll and regalia makers'),
                 $this->_rfuKpi('Artisans credited', $artisanPeople, $denom, $pct($artisanPeople), 'distinct players credited as a scroll maker, regalia maker or contributing artisan'),
             ),

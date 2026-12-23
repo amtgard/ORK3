@@ -122,6 +122,24 @@ class Controller
         return false;
     }
 
+    /**
+     * For an endpoint that writes: false only when Origin or Referer names
+     * another site. A browser always sends Origin on a cross-site POST but a
+     * referrer policy can drop Referer on a same-site one, and a client that
+     * sends neither (curl) has no browser session to ride on.
+     */
+    protected function isSameOrigin(): bool
+    {
+        foreach (array_filter([$_SERVER['HTTP_ORIGIN'] ?? '', $_SERVER['HTTP_REFERER'] ?? '']) as $url) {
+            $u = parse_url($url) ?: [];
+            if (strcasecmp(($u['host'] ?? '') . (isset($u['port']) ? ':' . $u['port'] : ''), $_SERVER['HTTP_HOST'] ?? '') !== 0) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
     public function __construct($method = null, $action = null)
     {
         $this->method = is_null($method) ? 'index' : $method;

@@ -312,7 +312,8 @@ class Legend
             self::vacateSeats($uid, $mundaneId);
             self::deleteItems($items, ...array_keys(self::DELETED_BY_ID));
             self::write('DELETE FROM ' . DB_PREFIX . 'authorization WHERE mundane_id = ' . $mundaneId);
-            self::clearCourtRoles($items);
+            self::clearCourtRoles($items, $mundaneId);
+            Regalia::endAllForLegend($mundaneId, $uid);
 
             self::write('UPDATE ' . DB_PREFIX . 'mundane SET is_legend = 1, legend_year = ' . $year . ', legend_wall = ' . $wall . ', active = 0 WHERE mundane_id = ' . $mundaneId);
             self::log($mundaneId, 'convert', $year, $priorActive, $items, $uid, $warnings);
@@ -1123,18 +1124,51 @@ class Legend
         ) as $r) {
             $add('court_recorder', 'Recorder of ' . self::onDate((string) $r['name'], (string) $r['court_date']), $r['court_id']);
         }
+        // No court label names the recipient: they may be the officer doing this, or
+        // read the log later, and the award may be a surprise.
         // Open lines only: a 'given' line records who actually conferred the award, and so
         // does a 'staged' line unless its court is still to come.
         foreach (self::rows(
-            "SELECT ca.court_award_id, c.name, c.court_date, m.persona
+            "SELECT ca.court_award_id, c.name, c.court_date
              FROM {$p}court_award ca
              JOIN {$p}court c ON c.court_id = ca.court_id
-             LEFT JOIN {$p}mundane m ON m.mundane_id = ca.mundane_id
              WHERE ca.given_by_mundane_id = {$mundaneId} AND c.status <> 'complete'
                AND (ca.status IN ('planned', 'announced') OR (ca.status = 'staged' AND c.court_date > CURDATE()))
              ORDER BY ca.court_award_id"
         ) as $r) {
-            $add('court_given_by', 'Giving an award to ' . $r['persona'] . ' at ' . self::onDate((string) $r['name'], (string) $r['court_date']), $r['court_award_id']);
+            $add('court_given_by', 'Giving an award at ' . self::onDate((string) $r['name'], (string) $r['court_date']), $r['court_award_id']);
+        }
+        // Planned grantors, only where the court is still to come: at one already held
+        // a Legend may be who gave the awards (Court::stageAward).
+        $toCome = "c.status <> 'complete' AND (c.court_date IS NULL OR c.court_date >= CURDATE())";
+        foreach (self::rows(
+            "SELECT c.court_id, c.name, c.court_date
+             FROM {$p}court c
+             WHERE c.grantor_mundane_id = {$mundaneId} AND {$toCome}
+             ORDER BY c.court_id"
+        ) as $r) {
+            $add('court_grantor', 'Grantor of ' . self::onDate((string) $r['name'], (string) $r['court_date']), $r['court_id']);
+        }
+        foreach (self::rows(
+            "SELECT ca.court_award_id, c.name, c.court_date
+             FROM {$p}court_award ca
+             JOIN {$p}court c ON c.court_id = ca.court_id
+             WHERE ca.grantor_mundane_id = {$mundaneId} AND ca.status <> 'given' AND {$toCome}
+             ORDER BY ca.court_award_id"
+        ) as $r) {
+            $add('court_line_grantor', 'Grantor of an award at ' . self::onDate((string) $r['name'], (string) $r['court_date']), $r['court_award_id']);
+        }
+        // The planner still shows which piece lost its maker.
+        foreach (self::rows(
+            "SELECT i.item_id, c.name, c.court_date
+             FROM {$p}court_regalia_item i
+             JOIN {$p}court_award ca ON ca.court_award_id = i.court_award_id
+             JOIN {$p}court c ON c.court_id = ca.court_id
+             WHERE i.maker_id = {$mundaneId} AND i.status NOT IN (" . Court::REGALIA_COMPLETE . ', ' . Court::REGALIA_NOT_NEEDED . ") AND {$toCome}
+             ORDER BY i.item_id"
+        ) as $r) {
+            $date = (string) $r['court_date'] > '0000-00-00' ? ' (' . self::longDate((string) $r['court_date']) . ')' : '';
+            $add('court_regalia_item', 'Making regalia for ' . $r['name'] . $date, $r['item_id']);
         }
         foreach (self::rows(
             "SELECT q.qual_manager_id, k.name
@@ -1231,8 +1265,8 @@ class Legend
         }
     }
 
-    /** Clear the recorder and giver seats named in $items. The award lines themselves stay. */
-    private static function clearCourtRoles(array $items): void
+    /** Clear the recorder, giver, grantor and regalia maker roles named in $items. The award lines themselves stay. */
+    private static function clearCourtRoles(array $items, int $mundaneId): void
     {
         $courts = self::idsOf($items, 'court_recorder');
         if ($courts) {
@@ -1242,6 +1276,16 @@ class Legend
         if ($lines) {
             self::write('UPDATE ' . DB_PREFIX . 'court_award SET given_by_mundane_id = NULL, row_version = row_version + 1 WHERE court_award_id IN (' . implode(',', $lines) . ')');
         }
+        $noGrantor = 'grantor_mundane_id = NULL, grantor_scope = NULL, grantor_role = NULL';
+        $courts    = self::idsOf($items, 'court_grantor');
+        if ($courts) {
+            self::write('UPDATE ' . DB_PREFIX . 'court SET ' . $noGrantor . ' WHERE court_id IN (' . implode(',', $courts) . ')');
+        }
+        $lines = self::idsOf($items, 'court_line_grantor');
+        if ($lines) {
+            self::write('UPDATE ' . DB_PREFIX . 'court_award SET ' . $noGrantor . ', row_version = row_version + 1 WHERE court_award_id IN (' . implode(',', $lines) . ')');
+        }
+        RegaliaCourt::clearMakers(self::idsOf($items, 'court_regalia_item'), $mundaneId);
     }
 
     /**
