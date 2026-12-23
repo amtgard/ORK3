@@ -230,6 +230,24 @@ class Regalia
     }
 
     /**
+     * Should $viewer's copy of $playerId's profile link to their sizes: someone
+     * else who may read them (an officer, a coordinator, a picked maker or one
+     * with an open job), and there is at least one size to read. Like access(),
+     * which it asks, it can write.
+     */
+    public static function sheetLink(int $viewer, int $playerId): bool
+    {
+        if ($viewer === $playerId || self::access($viewer, $playerId)['Level'] === 'none') {
+            return false;
+        }
+
+        return (bool) self::rows(
+            'SELECT 1 FROM ' . DB_PREFIX . "regalia_value WHERE mundane_id = {$playerId} AND length_cm IS NOT NULL
+               AND field_key IN (" . self::measureList() . ') LIMIT 1'
+        );
+    }
+
+    /**
      * Where the player stands, for My Amtgard's Regalia Preferences: 'none' (no
      * starter size), 'started' (1 or 2 of 3, with the Missing ones), 'old' (all
      * three, but a size not checked for 12 months; Last is the oldest such date)

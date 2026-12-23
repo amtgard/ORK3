@@ -167,4 +167,21 @@ final class RegaliaEntryTest extends TestCase
         Regalia::save($me, $me, ['Fields' => ['head' => '22']]);
         $this->assertSame(['State' => 'started', 'Done' => 1, 'Missing' => ['hood_drape', 'sash_loop']], Regalia::starterCard($me));
     }
+
+    public function testTheSizesLinkIsForSomeoneElseWhoMayReadASavedSize(): void
+    {
+        $me = $this->player();
+        $officer = $this->fixture->addParkOfficer($this->park);
+        $stranger = $this->player('stranger');
+        $this->assertFalse(Regalia::sheetLink($officer, $me), 'nothing saved');
+
+        Regalia::save($me, $me, ['Fields' => ['general_notes' => 'Green']]);
+        $this->assertFalse(Regalia::sheetLink($officer, $me), 'style is not a size');
+
+        Regalia::save($me, $me, ['Fields' => ['head' => '22']]);
+        $this->assertTrue(Regalia::sheetLink($officer, $me));
+        $this->assertFalse(Regalia::sheetLink($me, $me), 'their own way in is My Amtgard');
+        $this->assertFalse(Regalia::sheetLink($stranger, $me));
+        $this->assertFalse(Regalia::sheetLink(0, $me));
+    }
 }

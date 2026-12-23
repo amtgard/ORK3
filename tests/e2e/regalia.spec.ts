@@ -265,7 +265,7 @@ test('1. a new player is introduced and takes the three starter sizes', async ({
   await page.reload();
   await expect(page.locator('#rg-intro')).toHaveCount(0);
   await expect(value(page, 'head')).toContainText('22 1/2 in');
-  await expect(page.locator('#rg-notice summary')).toHaveText('Fit and privacy note');
+  await expect(page.locator('#rg-notice summary')).toHaveText('About This Tool: fit and privacy');
   await close();
 });
 

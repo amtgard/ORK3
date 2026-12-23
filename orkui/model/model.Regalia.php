@@ -105,6 +105,11 @@ class Model_Regalia extends Model
         return Regalia::clearAll($uid);
     }
 
+    public function sheet_link(int $viewer, int $playerId): bool
+    {
+        return Regalia::sheetLink($viewer, $playerId);
+    }
+
     public function starter_card(int $uid): ?array
     {
         return Regalia::starterCard($uid);

@@ -476,6 +476,19 @@ html[data-theme="dark"] .pn-card h4 { color: var(--ork-text); background: transp
 html[data-theme="dark"] .pn-detail-label { color: var(--ork-text-muted); }
 html[data-theme="dark"] .pn-detail-value { color: var(--ork-text); }
 html[data-theme="dark"] .pn-detail-row { border-color: var(--ork-border); }
+/* Player Details: folded rows. Each fold animates its own height. */
+.pn-fold{display:grid;grid-template-rows:0fr;opacity:0;visibility:hidden;transition:grid-template-rows .28s ease,opacity .2s ease,visibility 0s linear .28s}
+.pn-fold > div{overflow:hidden;min-height:0}
+.pn-fold .pn-detail-row:last-child{border-bottom:1px dotted #f0f0f0}
+html[data-theme="dark"] .pn-fold .pn-detail-row:last-child{border-color:var(--ork-border)}
+#pn-details:not(.is-open) .pn-fold-less,#pn-details.is-open .pn-fold-more{grid-template-rows:1fr;opacity:1;visibility:visible;transition:grid-template-rows .28s ease,opacity .28s ease,visibility 0s}
+.pn-details-toggle{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;margin-top:6px;padding:6px;min-height:32px;background:none;border:0;color:#2b6cb0;font:inherit;font-size:12.5px;font-weight:600;cursor:pointer}
+.pn-details-toggle:hover span{text-decoration:underline}
+.pn-details-toggle i{transition:transform .28s ease}
+#pn-details.is-open .pn-details-toggle i{transform:rotate(180deg)}
+html[data-theme="dark"] .pn-details-toggle{color:#90cdf4}
+@media (max-width:699.98px){.pn-details-toggle{min-height:44px}}
+@media (prefers-reduced-motion:reduce){.pn-fold,#pn-details .pn-fold,.pn-details-toggle i{transition:none !important}}
 html[data-theme="dark"] .pn-tab-nav { background: var(--ork-bg-secondary); border-color: var(--ork-border); }
 html[data-theme="dark"] .pn-tab-nav li { color: var(--ork-text-secondary); }
 html[data-theme="dark"] .pn-tab-nav li.pn-tab-active { background: var(--ork-card-bg); color: var(--pn-accent, var(--ork-link-bright)); /* keep accent color on active tab + let light rule supply --pn-accent bottom border */ }
@@ -1407,46 +1420,75 @@ html[data-theme="dark"] .pna-notif-clearall { color: #718096; }
 	<div class="pn-sidebar">
 
 		<!-- Player Details -->
-		<div class="pn-card">
+		<?php
+			$pnShowGiven = $showFirstName && strlen($Player['GivenName']) > 0;
+			$pnShowSur = $showLastName && strlen($Player['Surname']) > 0;
+			$pnShowPassword = $canSeeAccount && !$isLegend;
+			$pnShowSignIn = !$isLegend || $canViewAdmin;
+			$pnShowEmailRow = $showEmail && !empty($Player['Email']);
+			$pnSizesLink = !empty($RegaliaSizesLink);
+			$pnHasMore = $canSeeAccount || $pnShowEmailRow || $pnShowSignIn || $pnSizesLink;
+			$pnFold = '<div class="pn-fold pn-fold-more"><div>';
+			$pnFoldEnd = '</div></div>';
+		?>
+		<div class="pn-card" id="pn-details">
 			<h4><i class="fas fa-user"></i> Player Details<?php if ($canEditAccount): ?><button class="pn-card-edit-btn" onclick="pnOpenAccountModal()" title="Edit account details"><i class="fas fa-pencil-alt"></i></button><?php endif; ?></h4>
-			<?php if ($showFirstName && strlen($Player['GivenName']) > 0): ?>
+			<?php if ($pnShowGiven || $pnShowSur): ?>
+			<div class="pn-fold pn-fold-less"><div>
+			<div class="pn-detail-row">
+				<span class="pn-detail-label">Name</span>
+				<span class="pn-detail-value"><?= htmlspecialchars(trim(($pnShowGiven ? $Player['GivenName'] : '') . ' ' . ($pnShowSur ? $Player['Surname'] : ''))) ?></span>
+			</div>
+			</div></div>
+			<?php endif; ?>
+			<?php if ($pnShowGiven): ?>
+			<?= $pnFold ?>
 			<div class="pn-detail-row">
 				<span class="pn-detail-label">Given Name</span>
 				<span class="pn-detail-value"><?= htmlspecialchars($Player['GivenName']) ?></span>
 			</div>
+			<?= $pnFoldEnd ?>
 			<?php endif; ?>
-			<?php if ($showLastName && strlen($Player['Surname']) > 0): ?>
+			<?php if ($pnShowSur): ?>
+			<?= $pnFold ?>
 			<div class="pn-detail-row">
 				<span class="pn-detail-label">Surname</span>
 				<span class="pn-detail-value"><?= htmlspecialchars($Player['Surname']) ?></span>
 			</div>
+			<?= $pnFoldEnd ?>
 			<?php endif; ?>
 			<div class="pn-detail-row">
 				<span class="pn-detail-label">Persona</span>
 				<span class="pn-detail-value"><?= htmlspecialchars($Player['Persona']) ?></span>
 			</div>
 			<?php if ($canSeeAccount): ?>
+			<?= $pnFold ?>
 			<div class="pn-detail-row">
 				<span class="pn-detail-label">Username</span>
 				<span class="pn-detail-value"><?= htmlspecialchars($Player['UserName']) ?></span>
 			</div>
+			<?= $pnFoldEnd ?>
 			<?php endif; ?>
-			<?php if ($showEmail && !empty($Player['Email'])): ?>
+			<?php if ($pnShowEmailRow): ?>
+			<?= $pnFold ?>
 			<div class="pn-detail-row">
 				<span class="pn-detail-label">Email</span>
 				<span class="pn-detail-value"><a href="mailto:<?= htmlspecialchars($Player['Email']) ?>"><?= htmlspecialchars($Player['Email']) ?></a></span>
 			</div>
+			<?= $pnFoldEnd ?>
 			<?php endif; ?>
 			<?php /* Username and Password Expires are account-security details, not
 			   public profile data. GivenName / Surname / Email on this same panel were
 			   correctly gated; these two rows had no gate at all, so an anonymous
 			   visitor was handed a valid login name plus the fact that its password had
 			   expired. Gated to the player themselves and their monarchy/admin. */ ?>
-			<?php if ($canSeeAccount && !$isLegend): ?>
+			<?php if ($pnShowPassword): ?>
+			<?= $pnFold ?>
 			<div class="pn-detail-row"<?= ($passwordExpired || $passwordSoon) ? ' style="background:var(--ork-alert-warning-bg,#fffbe6);border-left:3px solid var(--ork-alert-warning-border,#f6ad55);padding-left:6px;margin-left:-6px;"' : '' ?>>
 				<span class="pn-detail-label">Password Expires</span>
 				<span class="pn-detail-value" style="<?= $passwordExpired ? 'color:#c53030;font-weight:600;' : ($passwordSoon ? 'color:#b7791f;font-weight:600;' : '') ?>"><?= $passwordExpiring ?><?= $passwordSoon ? ' <i class="fas fa-exclamation-triangle" style="margin-left:5px;font-size:12px;" title="Expires within 2 weeks"></i>' : '' ?></span>
 			</div>
+			<?= $pnFoldEnd ?>
 			<?php endif; ?>
 			<div class="pn-detail-row">
 				<span class="pn-detail-label">Park Member Since</span>
@@ -1456,11 +1498,21 @@ html[data-theme="dark"] .pna-notif-clearall { color: #718096; }
 				<span class="pn-detail-label">Player Since</span>
 				<span class="pn-detail-value"><?= $Player['PlayerSinceDate'] ? htmlspecialchars($Player['PlayerSinceDate']) : 'N/A' ?></span>
 			</div>
-			<?php if (!$isLegend || $canViewAdmin): ?>
+			<?php if ($pnShowSignIn): ?>
+			<?= $pnFold ?>
 			<div class="pn-detail-row">
 				<span class="pn-detail-label">Last Sign-In</span>
 				<span class="pn-detail-value"><?= $Player['LastSignInDate'] ? htmlspecialchars($Player['LastSignInDate']) : 'N/A' ?></span>
 			</div>
+			<?= $pnFoldEnd ?>
+			<?php endif; ?>
+			<?php if ($pnSizesLink): ?>
+			<?= $pnFold ?>
+			<div class="pn-detail-row">
+				<span class="pn-detail-label">Regalia Sizes</span>
+				<span class="pn-detail-value"><a id="pn-regalia-sizes" href="<?= UIR ?>Regalia/profile/<?= (int)$Player['MundaneId'] ?>"><i class="fas fa-ruler" style="margin-right:4px" aria-hidden="true"></i>View sizes</a></span>
+			</div>
+			<?= $pnFoldEnd ?>
 			<?php endif; ?>
 			<?php if ($canIssueRecovery):
 				// Account Helper lives in the Update Account footer, where nobody
@@ -1474,6 +1526,22 @@ html[data-theme="dark"] .pna-notif-clearall { color: #718096; }
 				<span class="pn-detail-value"><a href="#" onclick="pnOpenRecoveryModal();return false;" title="Show a QR code the player scans to set a new password and email"><i class="fas fa-qrcode" style="margin-right:4px"></i>Reset with QR code</a></span>
 			</div>
 			<div style="font-size:12px;color:#718096;margin:6px 0 8px;line-height:1.4"><?= $pnRecoveryWhy !== '' ? htmlspecialchars($pnRecoveryWhy) . ' ' : '' ?>Scanning the code lets them set a new password and email in person.</div>
+			<?php endif; ?>
+			<?php if ($pnHasMore): ?>
+			<button type="button" class="pn-details-toggle" id="pn-details-toggle" aria-expanded="false" aria-controls="pn-details">
+				<span>See more</span> <i class="fas fa-chevron-down" aria-hidden="true"></i>
+			</button>
+			<script>
+			(function () {
+				var card = document.getElementById('pn-details');
+				var btn = document.getElementById('pn-details-toggle');
+				btn.addEventListener('click', function () {
+					var open = card.classList.toggle('is-open');
+					btn.setAttribute('aria-expanded', String(open));
+					btn.querySelector('span').textContent = open ? 'See less' : 'See more';
+				});
+			})();
+			</script>
 			<?php endif; ?>
 		</div>
 
