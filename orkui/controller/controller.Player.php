@@ -794,8 +794,8 @@ class Controller_Player extends Controller
     }
 
     /**
-     * My Amtgard's regalia card and open job count. A failed regalia read leaves
-     * them out rather than breaking the profile page.
+     * My Amtgard's regalia card and open job count. A failed regalia read never
+     * breaks the profile page: the section stays, saying so ('unread').
      *
      * @return array{RegaliaCard: ?array, RegaliaJobCount: int, RegaliaUid: int}
      */
@@ -806,6 +806,7 @@ class Controller_Player extends Controller
             $out['RegaliaCard'] = $this->Regalia->starter_card($uid);
             $out['RegaliaJobCount'] = count($this->Regalia->work_for($uid)['Jobs']);
         } catch (Throwable $e) {
+            $out['RegaliaCard'] ??= ['State' => 'unread'];
             error_log('Player profile: regalia card unavailable (' . get_class($e) . ')');
         }
         return $out;

@@ -41,8 +41,6 @@ class Regalia
     /** A measurement not checked for this long asks "still right?". */
     private const STALE = 'INTERVAL 12 MONTH';
 
-    /** How long "Not now" hides the starter card. */
-
     /**
      * The statuses that finish a court item, as an SQL list: Complete and Not
      * Needed (Court::trackingStatusDefinitions() 'finished'). Neither leaves anything to make, so neither gives access.

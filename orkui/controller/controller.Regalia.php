@@ -53,10 +53,7 @@ class Controller_Regalia extends Controller
                 $page += $this->headerLinks($uid);
             } else {
                 $this->template = '../revised-frontend/Regalia_sheet.tpl';
-                // Somebody else's measurements: no cache may keep them.
-                if (!headers_sent()) {
-                    header('Cache-Control: private, no-store');
-                }
+                $this->noStore();
                 $page['Jobs'] = $this->Regalia->jobs_for($uid, $playerId);
                 if ($page['Jobs']) {
                     $this->markSeen($uid, $playerId);
@@ -96,6 +93,14 @@ class Controller_Regalia extends Controller
         }
     }
 
+    /** Somebody else's sizes, or an award not announced yet: no cache may keep the page. */
+    private function noStore(): void
+    {
+        if (!headers_sent()) {
+            header('Cache-Control: private, no-store');
+        }
+    }
+
     /** The maker has the sheet open. Failing to note it must not cost them the sheet. */
     private function markSeen(int $uid, int $playerId): void
     {
@@ -118,6 +123,7 @@ class Controller_Regalia extends Controller
         $route = 'Regalia/desk/' . $scope . '/' . $id;
         $this->require_login($route);
         $uid = (int) $this->session->user_id;
+        $this->noStore();
         $this->template = '../revised-frontend/Regalia_desk.tpl';
         $this->data['no_index'] = true;
         $this->data['page_title'] = 'Regalia Desk';
@@ -146,6 +152,7 @@ class Controller_Regalia extends Controller
     public function work($action = null)
     {
         $this->require_login('Regalia/work');
+        $this->noStore();
         $this->template = '../revised-frontend/Regalia_work.tpl';
         $this->data['no_index'] = true;
         $this->data['page_title'] = 'Regalia work';

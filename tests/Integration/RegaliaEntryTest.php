@@ -7,6 +7,7 @@ use PHPUnit\Framework\TestCase;
 
 require_once DIR_UI . 'model/model.Regalia.php';
 require_once DIR_UI . 'controller/controller.Regalia.php';
+require_once DIR_UI . 'controller/controller.Player.php';
 
 /** The ways in: the introduction on a player's first visit, and the My Amtgard card. */
 final class RegaliaEntryTest extends TestCase
@@ -111,6 +112,7 @@ final class RegaliaEntryTest extends TestCase
         yield 'one of three' => [['State' => 'started', 'Done' => 1, 'Missing' => ['hood_drape', 'sash_loop']], ['1 of 3 starter sizes done.', '2 more unlock a hood and a sash.', 'Finish']];
         yield 'two of three' => [['State' => 'started', 'Done' => 2, 'Missing' => ['sash_loop']], ['2 of 3 starter sizes done.', '1 more unlocks a sash.', 'Finish']];
         yield 'old' => [['State' => 'old', 'Done' => 3, 'Last' => '2025-12-04'], ['Are your sizes still right?', 'Last checked Dec 2025.', 'Check them']];
+        yield 'failed read' => [['State' => 'unread'], ['Your sizes could not be loaded just now.', 'Open my sizes']];
         yield 'complete' => [['State' => 'done', 'Done' => 3], ['Your starter sizes are in.', 'Edit sizes and style']];
     }
 
@@ -137,6 +139,26 @@ final class RegaliaEntryTest extends TestCase
         $this->assertSame('', trim(self::render('_regalia_card.tpl', ['RegaliaCard' => null, 'RegaliaJobCount' => 0, 'RegaliaUid' => 7])));
         $this->assertStringContainsString('Regalia work: 3 open jobs', self::render('_regalia_card.tpl', ['RegaliaCard' => null, 'RegaliaJobCount' => 3, 'RegaliaUid' => 7]));
         $this->assertStringContainsString('Regalia work: 1 open job<', self::render('_regalia_card.tpl', ['RegaliaCard' => null, 'RegaliaJobCount' => 1, 'RegaliaUid' => 7]));
+    }
+
+    /** The section is always there for a living player; null is a Legend's, and hides it. */
+    public function testAFailedReadKeepsTheSection(): void
+    {
+        $page = (new ReflectionClass(Controller_Player::class))->newInstanceWithoutConstructor();
+        $page->Regalia = new class () {
+            public function starter_card(int $uid): ?array
+            {
+                throw new RuntimeException('no table');
+            }
+        };
+        $log = ini_set('error_log', '/dev/null');
+        try {
+            $data = (new ReflectionMethod($page, 'regaliaDashboard'))->invoke($page, 7);
+        } finally {
+            ini_set('error_log', (string) $log);
+        }
+
+        $this->assertStringContainsString('Regalia/profile/7', self::render('_regalia_card.tpl', $data));
     }
 
     public function testAStartedCardNamesWhatIsMissing(): void

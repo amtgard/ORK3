@@ -298,6 +298,44 @@ final class RegaliaDeskTest extends TestCase
         return $page;
     }
 
+    private function html(Controller_Regalia $page): string
+    {
+        return (static function (string $tpl, array $data): string {
+            extract($data);
+            ob_start();
+            include $tpl;
+
+            return (string) ob_get_clean();
+        })(DIR_UI . 'template/revised-frontend/' . basename($page->template), $page->data);
+    }
+
+    /** A maker who listed a piece for themselves was given no sizes, so an officer may still send it. */
+    public function testAPieceOnItsMakersOwnListCanBeSentByAnotherOfficer(): void
+    {
+        $item = $this->item($this->player(), 0, ['maker_id' => $this->coord, 'status' => Court::REGALIA_ASSIGNED]);
+        $this->assertSame(0, RegaliaCourt::send($this->coord, $item, $this->coord, 'hood')['Status']);
+        $row = function (int $viewer, int $item): string {
+            $html = $this->html($this->page($viewer, "park/{$this->park}"));
+            $this->assertSame(1, preg_match('#<tr data-item-id="' . $item . '".*?</tr>#s', $html, $m));
+
+            return $m[0];
+        };
+
+        $seen = $row($this->officer, $item);
+        $this->assertStringContainsString('On their work list', $seen);
+        $this->assertStringContainsString('rg-desk-send', $seen);
+        $this->assertStringNotContainsString('rg-desk-stop', $seen);
+        $this->assertSame(0, RegaliaCourt::send($this->officer, $item, $this->coord, 'hood')['Status']);
+
+        $own = $this->item($this->player(), 0, ['maker_id' => $this->officer, 'status' => Court::REGALIA_ASSIGNED]);
+        $this->assertSame(0, RegaliaCourt::send($this->officer, $own, $this->officer, 'hood')['Status']);
+        $mine = $row($this->officer, $own);
+        $this->assertStringContainsString('On your work list', $mine);
+        $this->assertStringContainsString('Take it off', $mine);
+        $this->assertStringNotContainsString('Stop sharing', $mine);
+        $this->assertStringNotContainsString('rg-desk-send', $mine);
+    }
+
     public function testThePageSplitsTheRouteAndRendersTheDesk(): void
     {
         $maker = $this->player('maker');
@@ -305,13 +343,7 @@ final class RegaliaDeskTest extends TestCase
         $item = $this->item($wearer, 0, ['maker_id' => $maker, 'status' => Court::REGALIA_ASSIGNED]);
 
         $page = $this->page($this->coord, "kingdom/{$this->kingdom}");
-        $html = (static function (string $tpl, array $data): string {
-            extract($data);
-            ob_start();
-            include $tpl;
-
-            return (string) ob_get_clean();
-        })(DIR_UI . 'template/revised-frontend/' . basename($page->template), $page->data);
+        $html = $this->html($page);
 
         $this->assertStringContainsString('Regalia Desk', $html);
         $this->assertStringContainsString('data-item-id="' . $item . '"', $html);

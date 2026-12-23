@@ -486,7 +486,7 @@ test('10. the desk leaves out the viewer\'s own item and does not count their ow
   const mine = await row();
   await mine.locator('.rg-desk-send', { hasText: 'Add to my work list' }).click();
   await Promise.all([c.page.waitForEvent('load'), mine.locator('.rg-confirm-yes').click()]);
-  await expect(await row()).toContainText('On their work list');
+  await expect(await row()).toContainText('On your work list');
   await expect(c.page.locator('#rg-desk')).toContainText(/\d+ of \d+ active players have given the starter sizes\./);
 
   // The park officer's way in.
@@ -524,4 +524,30 @@ test('11. no regalia screen scrolls sideways, on any width or theme', async ({ b
     }
   }
   expect(problems).toEqual([]);
+});
+
+test('12. a send goes only to the maker the officer was shown', async ({ browser }) => {
+  const o = await login(browser, U.officer);
+  await openLine(o.page, ID.court, ID.paragon);
+  if (!(await items(o.page, ID.paragon).count())) await addSuggested(o.page, ID.paragon);
+  const row = items(o.page, ID.paragon).first();
+  const id = Number(await row.getAttribute('data-item-id'));
+  await nameMaker(o.page, row, MAKER);
+  await row.locator('.cp-rg-send').click();
+  await expect(row.locator('.cp-rg-ask')).toContainText(`${MAKER} will see`);
+  // Unsaved text holds the piece as it is on screen while a peer changes its maker.
+  await row.locator('.cp-rg-note').pressSequentially('Blue');
+  db(`UPDATE ork_court_regalia_item SET maker_id = ${ID.stranger} WHERE item_id = ${id};
+      UPDATE ork_court_award SET regalia_maker_id = ${ID.stranger}, row_version = row_version + 1 WHERE court_award_id = ${ID.paragon};`);
+  const poll = o.page.waitForResponse((r) => r.url().includes('court_state'));
+  await o.page.evaluate(() => (window as any).cpHeartbeatPoll(false));
+  await poll;
+  await o.page.waitForTimeout(300);
+  await expect(row.locator('.cp-rg-ask')).toContainText(`${MAKER} will see`);
+
+  const reply = o.page.waitForResponse((r) => /RegaliaAjax\/send/.test(r.url()));
+  await row.locator('.cp-rg-send-go').click();
+  expect((await (await reply).json()).status).toBe(9);
+  expect(num(`SELECT COUNT(*) FROM ork_regalia_assignment WHERE item_id = ${id}`)).toBe(0);
+  await o.close();
 });

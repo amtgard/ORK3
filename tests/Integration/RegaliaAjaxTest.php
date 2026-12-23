@@ -288,7 +288,7 @@ final class RegaliaAjaxTest extends TestCase
                 throw new RuntimeException('read failed: SELECT 1 FROM ork_regalia_value');
             }
         };
-        $this->assertSame(['RegaliaCard' => null, 'RegaliaJobCount' => 0, 'RegaliaUid' => 5], $method->invoke($controller, 5));
+        $this->assertSame(['RegaliaCard' => ['State' => 'unread'], 'RegaliaJobCount' => 0, 'RegaliaUid' => 5], $method->invoke($controller, 5));
     }
 
     /**

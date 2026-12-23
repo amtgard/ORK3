@@ -70,10 +70,13 @@ $rdStatus = [0 => 'Not started', 1 => 'Assigned', 4 => 'In progress'];
 				    $rdSent = (string) ($rdJ['Sent'] ?? 'none');
 				    $rdUntil = empty($rdJ['SentUntil']) ? '' : date('M j, Y', (int) strtotime($rdJ['SentUntil']));
 				    $rdUnnamed = $rdJ['Piece'] === 'other' && $rdJ['Label'] === '';
-				    $rdMayGo = $rdJ['MakerId'] > 0 && $rdJ['MakerId'] !== $rdJ['MundaneId'] && !$rdUnnamed && !in_array($rdSent, ['open', 'self'], true);
+				    $rdMayGo = $rdJ['MakerId'] > 0 && $rdJ['MakerId'] !== $rdJ['MundaneId'] && !$rdUnnamed
+				        && $rdSent !== 'open' && !($rdSent === 'self' && $rdJ['Mine']);
+				    // The viewer sees these sizes by their office, so their own job is not "shared".
+				    $rdOnMine = $rdJ['Mine'] && in_array($rdSent, ['open', 'self'], true);
 				    ?>
 					<tr data-item-id="<?= (int) $rdJ['ItemId'] ?>" data-maker-id="<?= (int) $rdJ['MakerId'] ?>" data-piece="<?= $h($rdJ['Piece']) ?>"
-						data-name="<?= $h($rdJ['Name']) ?>" data-for="<?= $h($rdJ['Persona']) ?>" data-maker="<?= $h($rdJ['MakerPersona']) ?>">
+						data-name="<?= $h($rdJ['Name']) ?>" data-for="<?= $h($rdJ['Persona']) ?>" data-maker="<?= $h($rdJ['MakerPersona']) ?>" data-mine="<?= $rdJ['Mine'] ? 1 : 0 ?>">
 						<td data-label="Piece"><strong><?= $h($rdJ['Name']) ?></strong><?php if ($rdJ['Notes'] !== ''): ?><div class="rg-hint"><?= $h($rdJ['Notes']) ?></div><?php endif; ?></td>
 						<td data-label="For"><a href="<?= UIR ?>Regalia/profile/<?= (int) $rdJ['MundaneId'] ?>"><?= $h($rdJ['Persona']) ?></a></td>
 						<td data-label="Award"><?= $h($rdJ['AwardName']) ?></td>
@@ -85,13 +88,13 @@ $rdStatus = [0 => 'Not started', 1 => 'Assigned', 4 => 'In progress'];
 						</td>
 						<td data-label="Status"><?= $rdStatus[$rdJ['Status']] ?? 'Not started' ?></td>
 						<td data-label="Sent">
-							<?= ['none' => 'Not sent', 'open' => 'Sent', 'self' => 'On their work list', 'expired' => 'Access ran out', 'ended' => 'Sharing stopped'][$rdSent] ?>
-							<?php if ($rdSent === 'open' && $rdUntil !== ''): ?><div class="rg-hint">until <?= $h($rdUntil) ?></div><?php endif; ?>
+							<?= $rdOnMine ? 'On your work list' : ['none' => 'Not sent', 'open' => 'Sent', 'self' => 'On their work list', 'expired' => 'Access ran out', 'ended' => 'Sharing stopped'][$rdSent] ?>
+							<?php if ($rdSent === 'open' && !$rdOnMine && $rdUntil !== ''): ?><div class="rg-hint">until <?= $h($rdUntil) ?></div><?php endif; ?>
 						</td>
 						<td class="rg-col-actions">
 							<span class="rg-row-actions">
 								<?php if ($rdMayGo): ?><button type="button" class="rg-btn rg-btn-small rg-btn-primary rg-desk-send"><?= $rdJ['Mine'] ? 'Add to my work list' : (in_array($rdSent, ['expired', 'ended'], true) ? 'Send again' : 'Send') ?></button><?php endif; ?>
-								<?php if (in_array($rdSent, ['open', 'expired', 'self'], true)): ?><button type="button" class="rg-btn rg-btn-small rg-btn-ghost rg-desk-stop">Stop sharing</button><?php endif; ?>
+								<?php if ($rdOnMine || in_array($rdSent, ['open', 'expired'], true)): ?><button type="button" class="rg-btn rg-btn-small rg-btn-ghost rg-desk-stop"><?= $rdOnMine ? 'Take it off' : 'Stop sharing' ?></button><?php endif; ?>
 								<?php if ($rdJ['CanPlan']): ?><a class="rg-btn rg-btn-small rg-btn-ghost" href="<?= UIR ?>Court/detail/<?= (int) $rdJ['CourtId'] ?>">Open in Court Planner</a><?php endif; ?>
 							</span>
 						</td>

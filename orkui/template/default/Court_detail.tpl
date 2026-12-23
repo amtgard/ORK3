@@ -4200,7 +4200,7 @@ window.CP_RG_PIECES = <?= json_encode($RegaliaPieces ?? [], JSON_HEX_TAG | JSON_
         opts = opts || {};
         return '<button type="button" class="cp-btn-sm ' + (opts.primary ? 'cp-btn-primary' : opts.danger ? 'cp-rg-danger' : 'cp-btn-outline') +
             ' cp-rg-btn' + (opts.cls ? ' ' + opts.cls : '') + '" data-rg="' + act + '"' +
-            (opts.key ? ' data-rgk="' + esc(opts.key) + '"' : '') + (opts.piece ? ' data-piece="' + esc(opts.piece) + '"' : '') +
+            (opts.key ? ' data-rgk="' + esc(opts.key) + '"' : '') + (opts.piece ? ' data-piece="' + esc(opts.piece) + '"' : '') + (opts.maker ? ' data-maker-id="' + esc(opts.maker) + '"' : '') +
             (opts.disabled ? ' disabled' : '') + (opts.label ? ' aria-label="' + esc(opts.label) + '"' : '') + '>' + label + '</button>';
     }
 
@@ -4239,7 +4239,7 @@ window.CP_RG_PIECES = <?= json_encode($RegaliaPieces ?? [], JSON_HEX_TAG | JSON_
         if (over) return '';
         if (it.Mine) {
             return say('You are making this.' + (sizes ? ' You can already see these sizes.' : ' No sizes are needed.'),
-                cpRgBtn('own', 'Add to my work list', { key: 'i' + id + '-send' }));
+                cpRgBtn('own', 'Add to my work list', { key: 'i' + id + '-send', maker: it.MakerId, piece: it.Piece }));
         }
         if (a.IsLegend) return say('This player is a Legend, so their sizes can no longer be shared.');
         if (String(it.MakerId) === String(a.MundaneId)) return say(who + ' is making their own, so there is nothing to send.');
@@ -4254,7 +4254,7 @@ window.CP_RG_PIECES = <?= json_encode($RegaliaPieces ?? [], JSON_HEX_TAG | JSON_
                     : '<p>No sizes needed. ' + who + ' will see ' + extra + ', plus the award, court date and your note.</p>') +
                 '<p>Access lasts 6 months. The recipient is not told.</p>' +
                 '<div class="cp-rg-btns">' +
-                cpRgBtn('send-go', sizes ? 'Send job and share sizes' : 'Send job', { primary: true, cls: 'cp-rg-send-go', key: 'i' + id + '-go' }) +
+                cpRgBtn('send-go', sizes ? 'Send job and share sizes' : 'Send job', { primary: true, cls: 'cp-rg-send-go', key: 'i' + id + '-go', maker: it.MakerId, piece: it.Piece }) +
                 cpRgBtn('close', 'Cancel') + '</div></div>';
         }
         if (it.Sent === 'self') return say('On ' + who + '&rsquo;s own work list.', send('Send to ' + who));
@@ -4578,8 +4578,10 @@ window.CP_RG_PIECES = <?= json_encode($RegaliaPieces ?? [], JSON_HEX_TAG | JSON_
         } else if (act === 'remove' || act === 'remove-go') {
             cpRgWrite(caid, 'CourtAjax/regalia_item_remove', { ItemId: id }, { itemId: id, ok: function() { delete cpRgOpen[id]; } });
         } else if (act === 'send-go' || act === 'own') {
-            // The maker and piece on screen: the server refuses if either has moved.
-            cpRgWrite(caid, 'RegaliaAjax/send/' + id, { MakerId: it.MakerId, Piece: it.Piece }, { itemId: id, quiet: true })
+            // The maker and piece the button was drawn for. The model may already hold a
+            // peer's change that a half-edited piece does not show, and the server
+            // refuses if either has moved.
+            cpRgWrite(caid, 'RegaliaAjax/send/' + id, { MakerId: btn.dataset.makerId, Piece: btn.dataset.piece }, { itemId: id, quiet: true })
                 .then(function() { delete cpRgOpen[id]; cpRgDraw(caid, true); });
         } else if (act === 'stop') {
             cpRgWrite(caid, 'RegaliaAjax/stopsharing/' + id, {}, { itemId: id, quiet: true });

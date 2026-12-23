@@ -299,6 +299,7 @@
             var id = encodeURIComponent(row.getAttribute('data-item-id'));
             var what = row.getAttribute('data-for') + '\u2019s ' + row.getAttribute('data-name');
             var maker = row.getAttribute('data-maker');
+            var mine = row.getAttribute('data-mine') === '1';
             function act(route, fields, restore, done) {
                 post(route, fields).then(function (r) {
                     if (r.status === 0) { reloadWith(done || r.message); return; }
@@ -307,12 +308,12 @@
                 });
             }
             if (btn.classList.contains('rg-desk-send')) {
-                confirmInRow(btn.parentNode, 'Send ' + what + ' to ' + maker + '?', 'Send', function (restore) {
+                confirmInRow(btn.parentNode, mine ? 'Add ' + what + ' to your work list?' : 'Send ' + what + ' to ' + maker + '?', mine ? 'Add' : 'Send', function (restore) {
                     act('send/' + id, { MakerId: row.getAttribute('data-maker-id'), Piece: row.getAttribute('data-piece') }, restore);
                 }, 'Not yet');
             } else if (btn.classList.contains('rg-desk-stop')) {
-                confirmInRow(btn.parentNode, 'Stop sharing these sizes with ' + maker + '?', 'Stop sharing', function (restore) {
-                    act('stopsharing/' + id, {}, restore, 'Sharing stopped.');
+                confirmInRow(btn.parentNode, mine ? 'Take ' + what + ' off your work list?' : 'Stop sharing these sizes with ' + maker + '?', mine ? 'Take it off' : 'Stop sharing', function (restore) {
+                    act('stopsharing/' + id, {}, restore, mine ? 'Taken off your work list.' : 'Sharing stopped.');
                 });
             }
         });

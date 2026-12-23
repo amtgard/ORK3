@@ -2,7 +2,7 @@
 /*
  * The Regalia Preferences section of My Amtgard's Amtgard Preferences card, on
  * the player's own profile only.
- *   $RegaliaCard      Regalia::starterCard(), or null (a Legend, or a failed read)
+ *   $RegaliaCard      Regalia::starterCard(), null for a Legend, or State 'unread' after a failed read
  *   $RegaliaJobCount  the player's open jobs as a maker
  *   $RegaliaUid       the player
  */
@@ -14,7 +14,9 @@ if ($rcCard === null && $rcJobs <= 0) {
 $rcSizes = UIR . 'Regalia/profile/' . (int) $RegaliaUid;
 if ($rcCard !== null) {
     $rcPieces = ['head' => 'a circlet', 'hood_drape' => 'a hood', 'sash_loop' => 'a sash'];
-    if ($rcCard['State'] === 'none') {
+    if ($rcCard['State'] === 'unread') {
+        [$rcText, $rcGo, $rcHref] = ['Your sizes could not be loaded just now.', 'Open my sizes', $rcSizes];
+    } elseif ($rcCard['State'] === 'none') {
         [$rcText, $rcGo, $rcHref] = ['Three sizes cover a circlet, a hood and a sash.', 'Add my sizes', $rcSizes];
     } elseif ($rcCard['State'] === 'started') {
         $rcNames = array_values(array_intersect_key($rcPieces, array_flip($rcCard['Missing'])));
