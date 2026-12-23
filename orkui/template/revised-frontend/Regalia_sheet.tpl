@@ -197,7 +197,7 @@ $rgAnchored = [];
 						<span class="rg-num"><?= $rgNum ?></span> <?= $h($Measures[$rgKey]['short']) ?>
 						<?php if (isset($rgCautions[$rgKey])): ?><span class="rg-size-note rg-caution"><i class="fas fa-exclamation-triangle" aria-hidden="true"></i> <?= $h($rgCautions[$rgKey]) ?></span><?php endif; ?>
 						<?php if ($rgV !== null && $rgV['Confirmed']): ?><span class="rg-size-note">Confirmed by the player</span><?php endif; ?>
-						<?php if ($rgV !== null && strtotime($rgV['CheckedAt']) < strtotime('-2 years')): ?><span class="rg-size-note rg-caution">Over 2 years old</span><?php endif; ?>
+						<?php if ($rgV !== null && $rgV['VeryOld']): ?><span class="rg-size-note rg-caution">Over 2 years old</span><?php endif; ?>
 					</th>
 					<?php if ($rgV === null): ?>
 					<td colspan="2" class="rg-size-missing">Missing</td>

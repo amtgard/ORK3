@@ -4252,13 +4252,11 @@ window.CP_RG_PIECES = <?= json_encode($RegaliaPieces ?? [], JSON_HEX_TAG | JSON_
                 cpRgBtn('stop', 'Stop sharing', { key: 'i' + id + '-stop' }));
         }
         if (over) return '';
+        if (it.SendBlock) return say(esc(it.SendBlock));
         if (it.Mine) {
             return say('You are making this.' + (sizes ? ' You can already see these sizes.' : ' No sizes are needed.'),
                 cpRgBtn('own', 'Add to my work list', { key: 'i' + id + '-send', maker: it.MakerId, piece: it.Piece }));
         }
-        if (a.IsLegend) return say('This player is a Legend, so their sizes can no longer be shared.');
-        if (String(it.MakerId) === String(a.MundaneId)) return say(who + ' is making their own, so there is nothing to send.');
-        if (it.Piece === 'other' && !it.Label) return say('Say what this piece is before you send it.');
         if (cpRgOpen[id] === 'send') {
             var extra = 'colors, materials and notes';
             return '<div class="cp-rg-ask" role="group" aria-label="' + esc('Send to ' + cpRgWho(it)) + '">' +

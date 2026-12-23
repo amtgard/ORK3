@@ -109,8 +109,8 @@ final class RegaliaEntryTest extends TestCase
     public static function cards(): iterable
     {
         yield 'none' => [['State' => 'none', 'Done' => 0], ['Three sizes cover a circlet, a hood and a sash.', 'Add my sizes']];
-        yield 'one of three' => [['State' => 'started', 'Done' => 1, 'Missing' => ['hood_drape', 'sash_loop']], ['1 of 3 starter sizes done.', '2 more unlock a hood and a sash.', 'Finish']];
-        yield 'two of three' => [['State' => 'started', 'Done' => 2, 'Missing' => ['sash_loop']], ['2 of 3 starter sizes done.', '1 more unlocks a sash.', 'Finish']];
+        yield 'one of three' => [['State' => 'started', 'Done' => 1, 'Total' => 3, 'Missing' => ['hood_drape', 'sash_loop'], 'Unlocks' => ['hood', 'sash']], ['1 of 3 starter sizes done.', '2 more unlock a hood and a sash.', 'Finish']];
+        yield 'two of three' => [['State' => 'started', 'Done' => 2, 'Total' => 3, 'Missing' => ['sash_loop'], 'Unlocks' => ['sash']], ['2 of 3 starter sizes done.', '1 more unlocks a sash.', 'Finish']];
         yield 'old' => [['State' => 'old', 'Done' => 3, 'Last' => '2025-12-04'], ['Are your sizes still right?', 'Last checked Dec 2025.', 'Check them']];
         yield 'failed read' => [['State' => 'unread'], ['Your sizes could not be loaded just now.', 'Open my sizes']];
         yield 'complete' => [['State' => 'done', 'Done' => 3], ['Your starter sizes are in.', 'Edit sizes and style']];
@@ -165,7 +165,7 @@ final class RegaliaEntryTest extends TestCase
     {
         $me = $this->player();
         Regalia::save($me, $me, ['Fields' => ['head' => '22']]);
-        $this->assertSame(['State' => 'started', 'Done' => 1, 'Missing' => ['hood_drape', 'sash_loop']], Regalia::starterCard($me));
+        $this->assertSame(['State' => 'started', 'Done' => 1, 'Total' => 3, 'Missing' => ['hood_drape', 'sash_loop'], 'Unlocks' => ['hood', 'sash']], Regalia::starterCard($me));
     }
 
     public function testTheSizesLinkIsForSomeoneElseWhoMayReadASavedSize(): void

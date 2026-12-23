@@ -567,6 +567,7 @@ html[data-theme="dark"] .rg-ed-head .rg-num { color: #1a202c; }
 /* The list. */
 .rg-group + .rg-group { margin-top: 16px; }
 .rg-page.rg-own .rg-group h3 { margin-bottom: 4px; font-size: 13px; color: var(--rg-soft); }
+html[data-theme="dark"] #theme_container .rg-page.rg-own .rg-group h3 { color: var(--rg-soft); }
 .rg-list { list-style: none; margin: 0; padding: 0; }
 .rg-item { border-top: 1px solid var(--rg-border); }
 .rg-row-btn {

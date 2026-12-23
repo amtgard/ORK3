@@ -31,11 +31,13 @@ class RegaliaCourt extends Regalia
 
     /**
      * The items on these lines, as $viewer may see them, in one set of queries.
-     * Sent, SentUntil, Mine, WillSee and Readiness are present only on lines
+     * Sent, SentUntil, SendBlock, Mine, WillSee and Readiness are present only on lines
      * whose recipient $viewer may send for, so never on the viewer's own.
      *
      * Sent: 'open', 'self' (on the maker's own list; grants nothing),
      * 'expired', 'ended' or 'none', for the item's present maker and piece.
+     * SendBlock: why send() would refuse the piece, or null. A skipped line is
+     * left out of it: the pages read the line's status, which they change themselves.
      *
      * @param list<int> $courtAwardIds
      * @return array<int, list<array<string, mixed>>> every id asked for, in order
@@ -48,7 +50,7 @@ class RegaliaCourt extends Regalia
         }
         $lines = array_fill_keys($ids, []);
         $rows = self::asUtf8mb4(static fn (): array => self::rows(
-            'SELECT i.item_id, i.court_award_id, i.piece, i.label, i.maker_id, i.status, i.notes, m.persona, ca.mundane_id
+            'SELECT i.item_id, i.court_award_id, i.piece, i.label, i.maker_id, i.status, i.notes, m.persona, m.is_legend, m.penalty_box, m.suspended, ca.mundane_id
              FROM ' . DB_PREFIX . 'court_regalia_item i
              JOIN ' . DB_PREFIX . 'court_award ca ON ca.court_award_id = i.court_award_id
              LEFT JOIN ' . DB_PREFIX . 'mundane m ON m.mundane_id = i.maker_id
@@ -81,6 +83,8 @@ class RegaliaCourt extends Regalia
                 $item += [
                     'Sent' => $state,
                     'SentUntil' => $until,
+                    // assignable() leaves Legend recipients out.
+                    'SendBlock' => self::sendBlock($recipient, false, '', $row, $row['is_legend'] === null ? null : $row),
                     'Mine' => $maker === $viewer,
                     'WillSee' => self::shortNames(RegaliaCatalog::measuresFor([$piece])),
                 ];
@@ -357,18 +361,15 @@ class RegaliaCourt extends Regalia
             if ($item === null || (int) $item['maker_id'] !== $makerId || $item['piece'] !== $piece) {
                 return self::refuse(9, 'This piece or its maker has changed. Look again before you send it.');
             }
-            $why = match (true) {
-                // Read under the recipient's lock: a conversion ends every open job, and
-                // one slipped in after it would open again if the status were removed.
-                (int) (self::mundaneRow($recipient)['is_legend'] ?? 1) !== 0 => 'This player is a Legend, so their sizes can no longer be shared.',
-                $line['status'] === 'cancelled' => 'This award was skipped, so its regalia cannot be sent.',
-                $makerId <= 0 => 'Choose a maker first.',
-                $makerId === $recipient => 'The maker is the recipient, so there is nothing to send.',
-                (int) $item['status'] === Court::REGALIA_COMPLETE => 'This piece is already complete.',
-                (int) $item['status'] === Court::REGALIA_NOT_NEEDED => 'This piece is marked Not Needed.',
-                $piece === 'other' && trim((string) $item['label']) === '' => 'Say what this piece is first.',
-                default => self::makerRefusal($recipient, $makerId),
-            };
+            // Read under the recipient's lock: a conversion ends every open job, and
+            // one slipped in after it would open again if the status were removed.
+            $why = self::sendBlock(
+                $recipient,
+                (int) (self::mundaneRow($recipient)['is_legend'] ?? 1) !== 0,
+                (string) $line['status'],
+                $item,
+                $makerId > 0 ? self::mundaneRow($makerId) : null
+            );
             if ($why !== null) {
                 return self::refuse(1, $why);
             }
@@ -384,6 +385,28 @@ class RegaliaCourt extends Regalia
         }
 
         return ['Status' => 0, 'Message' => $message, 'Regalia' => self::lineState($uid, $courtAwardId)];
+    }
+
+    /**
+     * Why this piece cannot be sent to its maker, or null.
+     *
+     * @param array<string, mixed> $item maker_id, status, piece, label
+     * @param array<string, mixed>|null $maker the maker's is_legend and standing
+     */
+    private static function sendBlock(int $recipient, bool $isLegend, string $lineStatus, array $item, ?array $maker): ?string
+    {
+        $makerId = (int) $item['maker_id'];
+
+        return match (true) {
+            $isLegend => 'This player is a Legend, so their sizes can no longer be shared.',
+            $lineStatus === 'cancelled' => 'This award was skipped, so its regalia cannot be sent.',
+            $makerId <= 0 => 'Choose a maker first.',
+            $makerId === $recipient => 'The maker is the recipient, so there is nothing to send.',
+            (int) $item['status'] === Court::REGALIA_COMPLETE => 'This piece is already complete.',
+            (int) $item['status'] === Court::REGALIA_NOT_NEEDED => 'This piece is marked Not Needed.',
+            $item['piece'] === 'other' && trim((string) $item['label']) === '' => 'Say what this piece is first.',
+            default => self::makerRowRefusal($maker),
+        };
     }
 
     /**

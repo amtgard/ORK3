@@ -41,6 +41,9 @@ class Regalia
     /** A measurement not checked for this long asks "still right?". */
     private const STALE = 'INTERVAL 12 MONTH';
 
+    /** A measurement last checked before this is flagged VeryOld on the view. */
+    private const VERY_OLD = '-2 years';
+
     /**
      * The statuses that finish a court item, as an SQL list: Complete and Not
      * Needed (Court::trackingStatusDefinitions() 'finished'). Neither leaves anything to make, so neither gives access.
@@ -249,11 +252,11 @@ class Regalia
 
     /**
      * Where the player stands, for My Amtgard's Regalia Preferences: 'none' (no
-     * starter size), 'started' (1 or 2 of 3, with the Missing ones), 'old' (all
-     * three, but a size not checked for 12 months; Last is the oldest such date)
-     * or 'done'. Null for a Legend or no player.
+     * starter size), 'started' (1 or 2 of Total, with the Missing ones and the
+     * pieces they Unlock), 'old' (all three, but a size not checked for 12
+     * months; Last is the oldest such date) or 'done'. Null for a Legend or no player.
      *
-     * @return array{State: 'none'|'started'|'old'|'done', Done: int, Missing?: list<string>, Last?: string}|null
+     * @return array{State: 'none'|'started'|'old'|'done', Done: int, Total?: int, Missing?: list<string>, Unlocks?: list<string>, Last?: string}|null
      */
     public static function starterCard(int $uid): ?array
     {
@@ -269,9 +272,22 @@ class Regalia
         );
         $done = count(array_intersect(RegaliaCatalog::STARTER, array_column($rows, 'field_key')));
         if ($done < count(RegaliaCatalog::STARTER)) {
-            return $done === 0
-                ? ['State' => 'none', 'Done' => 0]
-                : ['State' => 'started', 'Done' => $done, 'Missing' => array_values(array_diff(RegaliaCatalog::STARTER, array_column($rows, 'field_key')))];
+            if ($done === 0) {
+                return ['State' => 'none', 'Done' => 0];
+            }
+            $have = array_column($rows, 'field_key');
+
+            return [
+                'State' => 'started',
+                'Done' => $done,
+                'Total' => count(RegaliaCatalog::STARTER),
+                'Missing' => array_values(array_diff(RegaliaCatalog::STARTER, $have)),
+                // The starter pieces that finishing the Missing sizes makes ready.
+                'Unlocks' => array_values(array_filter(
+                    ['circlet', 'hood', 'sash'],
+                    static fn (string $piece): bool => RegaliaCatalog::readiness($piece, $have)['State'] === 'missing'
+                )),
+            ];
         }
         $old = array_column(array_filter($rows, static fn (array $row): bool => (int) $row['stale'] === 1), 'checked');
 
@@ -443,6 +459,12 @@ class Regalia
             ? RegaliaCatalog::fieldsFor($access['Pieces'])
             : array_keys(RegaliaCatalog::fields());
         $values = array_intersect_key($profile['Values'], array_flip($visible));
+        foreach ($values as &$entry) {
+            if ($entry['Cm'] !== null) {
+                $entry['VeryOld'] = strtotime($entry['CheckedAt']) < strtotime(self::VERY_OLD);
+            }
+        }
+        unset($entry);
         $have = array_keys(array_intersect_key($values, RegaliaCatalog::MEASURES));
         $view = [
             'Status' => 0,
@@ -764,7 +786,16 @@ class Regalia
     /** Why $makerId cannot be given a job for $playerId, or null if they can. */
     protected static function makerRefusal(int $playerId, int $makerId): ?string
     {
-        $maker = $makerId > 0 && $makerId !== $playerId ? self::mundaneRow($makerId) : null;
+        return self::makerRowRefusal($makerId > 0 && $makerId !== $playerId ? self::mundaneRow($makerId) : null);
+    }
+
+    /**
+     * makerRefusal() for a maker already read; null is nobody who can be one.
+     *
+     * @param array<string, mixed>|null $maker is_legend, penalty_box, suspended
+     */
+    protected static function makerRowRefusal(?array $maker): ?string
+    {
         if ($maker === null || (int) $maker['is_legend'] !== 0 || !self::inGoodStanding($maker)) {
             return 'That player cannot be assigned as the maker.';
         }
@@ -1165,7 +1196,8 @@ class Regalia
     /**
      * A maker's work list: open jobs, dated courts first, and the players who
      * picked them, Legends left out. Empty for a penalty-boxed or suspended
-     * maker.
+     * maker. A job's KeepsAccess: would they still see these sizes once it is
+     * over, by their office, the player's pick, or its being their own job.
      *
      * @return array{Jobs: list<array<string, mixed>>, PickedBy: list<array{MundaneId: int, Persona: string}>}
      */
@@ -1175,8 +1207,16 @@ class Regalia
             return ['Jobs' => [], 'PickedBy' => []];
         }
 
+        $jobs = self::jobs($uid, "a.maker_id = {$uid}");
+        $full = [];
+        foreach ($jobs as &$job) {
+            $job['KeepsAccess'] = $job['IsSelf']
+                || ($full[$job['MundaneId']] ??= self::access($uid, $job['MundaneId'])['Level'] === 'full');
+        }
+        unset($job);
+
         return [
-            'Jobs' => self::jobs($uid, "a.maker_id = {$uid}"),
+            'Jobs' => $jobs,
             'PickedBy' => self::people(
                 'SELECT m.mundane_id, m.persona FROM ' . DB_PREFIX . 'regalia_maker r
                  JOIN ' . DB_PREFIX . "mundane m ON m.mundane_id = r.mundane_id

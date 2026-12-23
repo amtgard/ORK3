@@ -153,6 +153,11 @@ class Model_Court extends Model
         return $this->_court()->addAward($court_id, $kingdom_id, $mundane_id, $kingdomaward_id, $rank, $rec_id, $pass_to_local, $notes, $public_comment, $enrich, $caller_uid);
     }
 
+    public function carry_award($from_court_award_id, $court_id, $kingdom_id, $mundane_id, $kingdomaward_id, $rank, $rec_id, $pass_to_local, $notes, $public_comment, $enrich = true, $caller_uid = 0)
+    {
+        return $this->_court()->carryAward($from_court_award_id, $court_id, $kingdom_id, $mundane_id, $kingdomaward_id, $rank, $rec_id, $pass_to_local, $notes, $public_comment, $enrich, $caller_uid);
+    }
+
     public function can_use_rec_for_line($rec_id, $mundane_id, $caller_uid)
     {
         return $this->_court()->canUseRecForLine($rec_id, $mundane_id, $caller_uid);
@@ -276,11 +281,6 @@ class Model_Court extends Model
     public function regalia_piece_options(int $viewer, int $courtAwardId): array
     {
         return RegaliaCourt::pieceOptions($viewer, $courtAwardId);
-    }
-
-    public function copy_regalia_items(int $fromCourtAwardId, int $toCourtAwardId): void
-    {
-        RegaliaCourt::copyItems($fromCourtAwardId, $toCourtAwardId);
     }
 
     /** The court an item is on, or 0. */

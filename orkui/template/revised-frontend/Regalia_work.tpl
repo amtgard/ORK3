@@ -2,8 +2,7 @@
 /*
  * The maker's Regalia work list: their open jobs as cards on a phone, then the
  * players who picked them as a maker. Data from Controller_Regalia::work:
- *   $Work        {Jobs: list<Regalia::jobs()>, PickedBy: list<{MundaneId, Persona}>}
- *   $KeepsAccess by player: would they still see the sizes once a job is over
+ *   $Work        {Jobs: list<Regalia::jobs() + KeepsAccess>, PickedBy: list<{MundaneId, Persona}>}
  *   $ViewerId    the signed-in player, for the link to their own Regalia page
  *   $Error       set alone (with $ViewerId) when the list could not be read
  * Personas and notes are unescaped in the data; every one is escaped here.
@@ -12,7 +11,6 @@ $h = fn ($s): string => htmlspecialchars((string) $s, ENT_QUOTES, 'UTF-8');
 $rwJobs = is_array($Work['Jobs'] ?? null) ? $Work['Jobs'] : [];
 $rwPicked = is_array($Work['PickedBy'] ?? null) ? $Work['PickedBy'] : [];
 $rwMe = (int) ($ViewerId ?? 0);
-$rwKeeps = $KeepsAccess ?? [];
 $rwToday = strtotime('today');
 ?>
 <link rel="stylesheet" href="<?= HTTP_TEMPLATE ?>default/style/reports.css?v=<?= filemtime(__DIR__ . '/../default/style/reports.css') ?>">
@@ -66,7 +64,7 @@ $rwToday = strtotime('today');
                     $rwStarted = $rwA['Status'] === 4;
                     $rwAward = implode(' · ', array_filter([$rwA['AwardName'], $rwA['CourtName']]));
                     ?>
-					<tr data-assignment-id="<?= (int) $rwA['AssignmentId'] ?>" data-keeps="<?= empty($rwKeeps[$rwPid]) ? 0 : 1 ?>">
+					<tr data-assignment-id="<?= (int) $rwA['AssignmentId'] ?>" data-keeps="<?= empty($rwA['KeepsAccess']) ? 0 : 1 ?>">
 						<td data-label="Piece"><strong><?= $h($rwA['Name']) ?></strong><?php if ($rwA['Note'] !== ''): ?><div class="rg-hint"><?= $h($rwA['Note']) ?></div><?php endif; ?></td>
 						<td data-label="For"><a href="<?= $h($rwSheet) ?>"><?= $h($rwA['Persona']) ?></a></td>
 						<td data-label="Award"><?= $h($rwAward !== '' ? $rwAward : 'No court') ?></td>

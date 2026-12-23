@@ -380,7 +380,7 @@ final class RegaliaProfileTest extends TestCase
         $me = $this->player();
         $this->assertSame(['State' => 'none', 'Done' => 0], Regalia::starterCard($me));
         $this->ok($me, ['head' => '22', 'hood_drape' => '30']);
-        $this->assertSame(['State' => 'started', 'Done' => 2, 'Missing' => ['sash_loop']], Regalia::starterCard($me));
+        $this->assertSame(['State' => 'started', 'Done' => 2, 'Total' => 3, 'Missing' => ['sash_loop'], 'Unlocks' => ['sash']], Regalia::starterCard($me));
         $this->ok($me, ['sash_loop' => '60']);
         $this->assertSame(['State' => 'done', 'Done' => 3], Regalia::starterCard($me));
         $this->backdateChecks($me, "'" . self::BACKDATED . "'");

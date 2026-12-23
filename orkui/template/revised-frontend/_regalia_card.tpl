@@ -13,17 +13,19 @@ if ($rcCard === null && $rcJobs <= 0) {
 }
 $rcSizes = UIR . 'Regalia/profile/' . (int) $RegaliaUid;
 if ($rcCard !== null) {
-    $rcPieces = ['head' => 'a circlet', 'hood_drape' => 'a hood', 'sash_loop' => 'a sash'];
+    $rcPieces = ['circlet' => 'a circlet', 'hood' => 'a hood', 'sash' => 'a sash'];
     if ($rcCard['State'] === 'unread') {
         [$rcText, $rcGo, $rcHref] = ['Your sizes could not be loaded just now.', 'Open my sizes', $rcSizes];
     } elseif ($rcCard['State'] === 'none') {
         [$rcText, $rcGo, $rcHref] = ['Three sizes cover a circlet, a hood and a sash.', 'Add my sizes', $rcSizes];
     } elseif ($rcCard['State'] === 'started') {
-        $rcNames = array_values(array_intersect_key($rcPieces, array_flip($rcCard['Missing'])));
-        $rcLeft = count($rcNames);
+        $rcNames = array_map(static fn (string $piece): string => $rcPieces[$piece], $rcCard['Unlocks']);
+        $rcLast = array_pop($rcNames);
+        $rcList = $rcNames ? implode(', ', $rcNames) . ' and ' . $rcLast : $rcLast;
+        $rcLeft = count($rcCard['Missing']);
         [$rcText, $rcGo, $rcHref] = [
-            (int) $rcCard['Done'] . ' of 3 starter sizes done. ' . $rcLeft . ' more '
-                . ($rcLeft === 1 ? 'unlocks ' : 'unlock ') . implode(' and ', $rcNames) . '.',
+            (int) $rcCard['Done'] . ' of ' . (int) $rcCard['Total'] . ' starter sizes done. ' . $rcLeft . ' more '
+                . ($rcLeft === 1 ? 'unlocks ' : 'unlock ') . $rcList . '.',
             'Finish',
             $rcSizes . '#m=' . $rcCard['Missing'][0],
         ];

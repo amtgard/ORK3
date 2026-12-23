@@ -1042,6 +1042,26 @@ class Court
         ];
     }
 
+    /**
+     * addAward() for a line carried forward from another court: a new line keeps
+     * the old line's pieces of regalia. Returns addAward()'s result; a failed copy
+     * is logged and never fails the add.
+     */
+    public function carryAward($from_court_award_id, $court_id, $kingdom_id, $mundane_id, $kingdomaward_id, $rank, $rec_id, $pass_to_local, $notes, $public_comment, $enrich = true, $caller_uid = 0)
+    {
+        $res = $this->addAward($court_id, $kingdom_id, $mundane_id, $kingdomaward_id, $rank, $rec_id, $pass_to_local, $notes, $public_comment, $enrich, $caller_uid);
+        if ($res === false || $res['AlreadyOnCourt']) {
+            return $res;
+        }
+        try {
+            RegaliaCourt::copyItems((int)$from_court_award_id, (int)$res['CourtAwardId']);
+        } catch (Throwable $e) {
+            // The award is on the court; only its pieces of regalia are not.
+            error_log('Court: regalia not carried to line ' . (int)$res['CourtAwardId'] . ' (' . get_class($e) . ')');
+        }
+        return $res;
+    }
+
     /** Artisans credited on one court_award, in insertion order. */
     public function getArtisans($court_award_id)
     {
@@ -4172,6 +4192,8 @@ class Court
                     'RegaliaStatus'  => (int)$rs->regalia_status,
                     'ScrollMakerId'  => (int)$rs->scroll_maker_id,
                     'RegaliaItemCount' => (int)$rs->regalia_items,
+                    // A pending line with no pieces listed has not been decided yet.
+                    'RegaliaUndecided' => (int)$rs->regalia_items === 0 && (int)$rs->regalia_status === self::REGALIA_PENDING,
                 ];
             }
         }

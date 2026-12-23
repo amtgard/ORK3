@@ -69,8 +69,7 @@ $rdStatus = [0 => 'Pending', 1 => 'Assigned', 4 => 'In progress'];
 				    $rdState = $rdJ['Readiness']['State'] ?? 'fits_anyone';
 				    $rdSent = (string) ($rdJ['Sent'] ?? 'none');
 				    $rdUntil = empty($rdJ['SentUntil']) ? '' : date('M j, Y', (int) strtotime($rdJ['SentUntil']));
-				    $rdUnnamed = $rdJ['Piece'] === 'other' && $rdJ['Label'] === '';
-				    $rdMayGo = $rdJ['MakerId'] > 0 && $rdJ['MakerId'] !== $rdJ['MundaneId'] && !$rdUnnamed
+				    $rdMayGo = $rdJ['SendBlock'] === null
 				        && $rdSent !== 'open' && !($rdSent === 'self' && $rdJ['Mine']);
 				    // The viewer sees these sizes by their office, so their own job is not "shared".
 				    $rdOnMine = $rdJ['Mine'] && in_array($rdSent, ['open', 'self'], true);

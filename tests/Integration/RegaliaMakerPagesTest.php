@@ -139,7 +139,7 @@ final class RegaliaMakerPagesTest extends TestCase
 
         $page = $this->page($this->maker, 'work');
         $this->assertSame([$gone, $later, $someday, $manual], array_column($page->data['Work']['Jobs'], 'AssignmentId'), 'undated last');
-        $this->assertSame([$this->wearer => false], $page->data['KeepsAccess']);
+        $this->assertSame([false], array_values(array_unique(array_column($page->data['Work']['Jobs'], 'KeepsAccess'))));
         $html = $this->render($page);
 
         foreach (['No court', 'Court has passed', '26 days', 'Missing 1: sash loop', 'No sizes needed', 'Ready', 'Not started', 'Needed by', 'Ask the officer', 'I cannot make this'] as $text) {
@@ -172,7 +172,7 @@ final class RegaliaMakerPagesTest extends TestCase
         RegaliaCourt::send($this->officer, $item, $this->officer, 'hood');
 
         $page = $this->page($this->officer, 'work');
-        $this->assertSame([$this->wearer => true], $page->data['KeepsAccess']);
+        $this->assertSame([true], array_values(array_unique(array_column($page->data['Work']['Jobs'], 'KeepsAccess'))));
         $html = $this->render($page);
         $this->assertStringContainsString('data-keeps="1"', $html);
         $this->assertStringNotContainsString('rg-work-ask', $html);
@@ -181,7 +181,7 @@ final class RegaliaMakerPagesTest extends TestCase
         Regalia::addMaker($this->wearer, $this->maker);
         $this->sent('belt');
         $page = $this->page($this->maker, 'work');
-        $this->assertSame([$this->wearer => true], $page->data['KeepsAccess']);
+        $this->assertSame([true], array_values(array_unique(array_column($page->data['Work']['Jobs'], 'KeepsAccess'))));
         $this->assertStringContainsString('rg-work-picked-table', $this->render($page));
     }
 

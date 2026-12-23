@@ -1189,7 +1189,8 @@ class Controller_CourtAjax extends Controller
             }
             // $enrich = false: this loop reads only the line's id and whether it is
             // new, so the per-row persona / award-name / rec-reason lookups are wasted work.
-            $res = $this->Court->add_award(
+            $res = $this->Court->carry_award(
+                (int)$row['CourtAwardId'],
                 $court_id,
                 (int)$court['KingdomId'],
                 $row['MundaneId'],
@@ -1208,12 +1209,6 @@ class Controller_CourtAjax extends Controller
             }
             $added++;
             $existing[$key] = true;
-            try {
-                $this->Court->copy_regalia_items((int)$row['CourtAwardId'], (int)$res['CourtAwardId']);
-            } catch (Throwable $e) {
-                // The award is on the court; only its pieces of regalia are not.
-                error_log('CourtAjax: regalia not carried to line ' . (int)$res['CourtAwardId'] . ' (' . get_class($e) . ')');
-            }
         }
 
         $this->jsonOut(['status' => 0, 'added' => $added]);

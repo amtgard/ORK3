@@ -384,7 +384,7 @@ final class RegaliaJobTest extends TestCase
         $jobs = Regalia::workFor($this->maker)['Jobs'];
         $this->assertSame([$job, $manual], array_column($jobs, 'AssignmentId'), 'dated courts first');
         $this->assertSame(
-            ['AssignmentId', 'MundaneId', 'Persona', 'Piece', 'Name', 'Note', 'AwardName', 'CourtName', 'CourtDate', 'Status', 'Readiness', 'SizesChanged', 'ExpiresAt', 'AskedAt', 'IsSelf'],
+            ['AssignmentId', 'MundaneId', 'Persona', 'Piece', 'Name', 'Note', 'AwardName', 'CourtName', 'CourtDate', 'Status', 'Readiness', 'SizesChanged', 'ExpiresAt', 'AskedAt', 'IsSelf', 'KeepsAccess'],
             array_keys($jobs[0])
         );
         $this->assertSame(['Legend Fixture Court', '2027-03-14', 1, ['Head', 'Shoulder to shoulder over the head']], [
