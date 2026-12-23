@@ -190,12 +190,19 @@ $rgData = [
 							<div class="rg-ed-how"><p id="rg-ed-how"></p><p class="rg-ed-helper" id="rg-ed-helper"></p></div>
 						</div>
 						<div class="rg-ed-entry">
-							<input type="text" class="rg-input rg-length" id="rg-ed-input" inputmode="decimal" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done" aria-describedby="rg-ed-how rg-ed-msg">
+							<span class="rg-ed-boxes">
+								<input type="text" class="rg-input rg-length" id="rg-ed-input" inputmode="decimal" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done" aria-describedby="rg-ed-how rg-ed-msg">
+								<input type="text" class="rg-input rg-length" id="rg-ed-frac" aria-label="Fraction of an inch" autocomplete="off" spellcheck="false" enterkeyhint="done" aria-describedby="rg-ed-msg" hidden>
+							</span>
 							<span class="rg-unit" id="rg-ed-unit"></span>
 							<button type="submit" class="rg-btn rg-btn-primary" id="rg-ed-save">Save</button>
 						</div>
-						<div class="rg-fracs" id="rg-ed-fracs" role="group" aria-label="Add a fraction">
-							<?php foreach (['1/8', '1/4', '3/8', '1/2', '5/8', '3/4', '7/8'] as $rgN => $rgFrac): ?><button type="button" data-eighths="<?= $rgN + 1 ?>" aria-pressed="false"><?= $rgFrac ?></button><?php endforeach; ?>
+						<div class="rg-frac-row" id="rg-ed-frac-row">
+							<span class="rg-unit" aria-hidden="true">+</span>
+							<div class="rg-fracs" id="rg-ed-fracs" role="group" aria-label="Add a fraction">
+								<?php foreach (['1/8', '1/4', '3/8', '1/2', '5/8', '3/4', '7/8'] as $rgN => $rgFrac): ?><button type="button" data-eighths="<?= $rgN + 1 ?>" aria-pressed="false"><?= $rgFrac ?></button><?php endforeach; ?>
+							</div>
+							<span class="rg-unit" aria-hidden="true">in.</span>
 						</div>
 						<p class="rg-ed-read" id="rg-ed-read"></p>
 						<div class="rg-ed-msg" id="rg-ed-msg"></div>

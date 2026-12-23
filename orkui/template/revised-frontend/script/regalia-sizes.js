@@ -318,8 +318,46 @@
     /* ---------- The editor ---------- */
 
     var form = $('rg-editor');
-    var input = $('rg-ed-input');
+    var input = $('rg-ed-input');     // whole inches, or the whole size
+    var frac = $('rg-ed-frac');       // the fraction of an inch, beside it
     var msg = $('rg-ed-msg');
+    var tidyTimer = null;
+
+    /** The size in the two boxes, as one piece of text. */
+    function read() {
+        var whole = input.value.trim();
+        var part = frac.value.trim();
+        return part && whole ? whole + ' ' + part : whole || part;
+    }
+
+    /** [whole, fraction] for inches ("20.5" and "20 1/2" both give ["20", "1/2"]). */
+    function split(text) {
+        if (S.unit !== 'in') return [text, ''];
+        var m = /^(?:(\d{1,3})(?:\s+|\s*-\s*))?(\d{1,2}\/(?:2|4|8|16))$/.exec(text);
+        if (m) return [m[1] || '', m[2]];
+        m = /^(\d{0,3})[.,](\d{1,4})$/.exec(text);
+        var parts = m ? Number('0.' + m[2]) * 16 : 0;
+        // Only what a tape can show exactly; anything else stays as typed.
+        if (!m || parts % 1 !== 0 || parts === 0) return [text, ''];
+        var over = 16;
+        while (parts % 2 === 0) { parts /= 2; over /= 2; }
+        return [m[1] === '0' ? '' : m[1], parts + '/' + over];
+    }
+
+    function write(text) {
+        clearTimeout(tidyTimer);
+        var s = split(String(text).trim());
+        input.value = s[0];
+        frac.value = s[1];
+    }
+
+    /** Moves a typed fraction or decimal into its own box. */
+    function tidy() {
+        var s = split(read());
+        if (s[0] === input.value.trim() && s[1] === frac.value.trim()) return;
+        write(read());
+        paintTyped();
+    }
 
     /** Puts the editor and the drawing where this width and mode want them. */
     function place() {
@@ -362,7 +400,7 @@
         $('rg-ed-how').textContent = m.how;
         $('rg-ed-helper').textContent = m.helper;
         $('rg-ed-state').textContent = v ? v.Value + ' ' + S.unit : 'Not given';
-        input.value = S.drafts[key] !== undefined ? S.drafts[key] : (v ? v.Value : '');
+        write(S.drafts[key] !== undefined ? S.drafts[key] : (v ? v.Value : ''));
         clearMsg();
         if (S.guide) {
             var step = D.starter.indexOf(key) + 1;
@@ -375,12 +413,13 @@
     function paintTyped() {
         var key = S.active;
         var v = S.values[key];
-        var text = input.value.trim();
+        var text = read();
         var units = parse(text, S.unit);
         var changed = v ? text !== v.Value : text !== '';
         var busy = S.saving === key;
         $('rg-ed-unit').textContent = S.unit;
-        $('rg-ed-fracs').hidden = S.unit !== 'in';
+        $('rg-ed-frac-row').hidden = S.unit !== 'in';
+        frac.hidden = S.unit !== 'in' || (frac.value === '' && document.activeElement !== frac);
         $all('button', $('rg-ed-fracs')).forEach(function (b) {
             b.setAttribute('aria-pressed', String(units !== null && (units % PER.in) === Number(b.getAttribute('data-eighths')) * PER.in / 8));
         });
@@ -392,6 +431,7 @@
         $('rg-ed-clear').textContent = v ? 'Put back ' + v.Value : 'Clear';
         $('rg-ed-save').disabled = busy;
         input.readOnly = busy;
+        frac.readOnly = busy;
         $('rg-ed-save').textContent = busy ? 'Saving' : (S.guide ? 'Save and next' : 'Save');
     }
 
@@ -420,26 +460,36 @@
         input.focus();
     }
 
-    input.addEventListener('input', function () {
+    function onType() {
         var v = S.values[S.active];
-        var text = input.value.trim();
+        var text = read();
         if (text === (v ? v.Value : '')) delete S.drafts[S.active];
-        else S.drafts[S.active] = input.value;
+        else S.drafts[S.active] = text;
         clearMsg();
         paintTyped();
-    });
+        // Wait for a pause, so "20.1" is not moved while "20.125" is being typed.
+        clearTimeout(tidyTimer);
+        tidyTimer = setTimeout(tidy, 1000);
+    }
 
-    input.addEventListener('keydown', function (e) {
+    function onKey(e) {
         if (e.key !== 'Escape' || S.guide) return;
         e.preventDefault();
         var key = S.active;
         if (phone.matches) open(null);
         rowOf(key).querySelector('.rg-row-btn').focus();
+    }
+
+    [input, frac].forEach(function (box) {
+        box.addEventListener('input', onType);
+        box.addEventListener('keydown', onKey);
+        box.addEventListener('change', tidy);
     });
+    frac.addEventListener('blur', function () { paintTyped(); });
 
     function typed(text) {
-        input.value = text;
-        input.dispatchEvent(new Event('input'));
+        write(text);
+        onType();
     }
 
     $all('button', $('rg-ed-fracs')).forEach(function (b) {
@@ -447,7 +497,7 @@
         b.addEventListener('pointerdown', function (e) { e.preventDefault(); });
         b.addEventListener('mousedown', function (e) { e.preventDefault(); });
         b.addEventListener('click', function () {
-            var m = /^\s*(\d{1,3})?(?:[.,]\d*)?(?:[\s-]*\d{1,2}\/\d{0,2})?\s*(?:"|in\.?|inch|inches)?\s*$/i.exec(input.value);
+            var m = /^\s*(\d{1,3})?(?:[.,]\d*)?(?:[\s-]*\d{1,2}\/\d{0,2})?\s*(?:"|in\.?|inch|inches)?\s*$/i.exec(read());
             if (!m) { complain('Type the whole inches first, then tap a fraction.'); return; }
             var whole = m[1] || '';
             var off = b.getAttribute('aria-pressed') === 'true';
@@ -457,7 +507,8 @@
 
     form.addEventListener('submit', function (e) {
         e.preventDefault();
-        saveSize(input.value.trim());
+        tidy();
+        saveSize(read());
     });
 
     function saveSize(text, confirmed) {
@@ -509,10 +560,10 @@
         var fix;
         if (r.question === 'unit') {
             fix = button('Use ' + r.suggest, 'rg-btn-primary', function () { typed(r.suggest); saveSize(r.suggest); });
-            ask('Did you mean ' + r.suggest + '?', [fix, button(keep, 'rg-btn-ghost', function () { saveSize(input.value.trim(), true); })]);
+            ask('Did you mean ' + r.suggest + '?', [fix, button(keep, 'rg-btn-ghost', function () { saveSize(read(), true); })]);
         } else {
             fix = button('Change it', 'rg-btn-ghost', function () { clearMsg(); input.focus(); input.select(); });
-            ask(r.typed + ' is unusual for this measurement. Check the tape, or keep it if it is right.', [fix, button(keep, 'rg-btn-primary', function () { saveSize(input.value.trim(), true); })]);
+            ask(r.typed + ' is unusual for this measurement. Check the tape, or keep it if it is right.', [fix, button(keep, 'rg-btn-primary', function () { saveSize(read(), true); })]);
         }
         fix.focus();
     }
@@ -564,7 +615,7 @@
         put($('rg-nudge'), slot('nudge-shelf'));
     }
 
-    $('rg-ed-same').addEventListener('click', function () { saveSize(input.value.trim()); });
+    $('rg-ed-same').addEventListener('click', function () { saveSize(read()); });
     $('rg-ed-remove').addEventListener('click', askRemove);
     $('rg-ed-clear').addEventListener('click', function () {
         delete S.drafts[S.active];

@@ -245,7 +245,13 @@ test('1. a new player is introduced and takes the three starter sizes', async ({
   // The second with a fraction button.
   await box(page).fill('30');
   await page.locator('#rg-ed-fracs [data-eighths="4"]').click();
-  await expect(box(page)).toHaveValue('30 1/2');
+  await expect(box(page)).toHaveValue('30');
+  await expect(page.locator('#rg-ed-frac')).toHaveValue('1/2');
+  // A typed decimal moves to the fraction box.
+  await box(page).fill('30.5');
+  await box(page).blur();
+  await expect(box(page)).toHaveValue('30');
+  await expect(page.locator('#rg-ed-frac')).toHaveValue('1/2');
   reply = await saveSize(page);
   expect(reply.unlocked).toContain('hood');
   await expect(page.locator('#rg-result-text')).toContainText('hood');
