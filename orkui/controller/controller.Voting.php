@@ -7,6 +7,9 @@
  */
 class Controller_Voting extends Controller
 {
+    /** Offered on every new election; the ones left empty are not used. */
+    private const OFFICES = ['Monarch', 'Regent', 'Champion', 'Prime Minister', 'GMR'];
+
     private int $uid;
 
     public function __construct($call = null, $id = null)
@@ -105,6 +108,20 @@ class Controller_Voting extends Controller
 
     // ─────────────────────── Create and build ───────────────────────
 
+    /** An event's options, as the event form's fields. */
+    private static function options(array $event): array
+    {
+        $percent = (float) $event['quorum_fraction'] * 100;
+        $rules   = Voting::officeRules($event['races']);
+        return [
+            'AllowProvisional' => (int) $event['allow_provisional'],
+            'QuorumType'       => $percent > 0 ? 'percent' : ((int) $event['quorum_count'] ? 'count' : 'none'),
+            'QuorumValue'      => $percent > 0 ? (string) round($percent, 2) : ((int) $event['quorum_count'] ?: ''),
+            'VotingMode'       => $rules['voting_mode'],
+            'AllowNoneOfAbove' => $rules['allow_none_of_above'] === null ? null : (int) $rules['allow_none_of_above'],
+        ];
+    }
+
     public function create($scope = null)
     {
         $this->require_login('Voting/create/' . $scope);
@@ -114,35 +131,31 @@ class Controller_Voting extends Controller
             return;
         }
         $this->data['scope']      = $this->scope($parsed['type'], $parsed['id']);
-        $this->data['page_title'] = 'New election or althing';
+        $this->data['page_title'] = 'New election';
         if (!$this->Voting->voting_enabled($parsed['type'], $parsed['id'])) {
-            $this->message('Online voting is not turned on here yet', 'An ORK administrator turns it on for each kingdom. Ask one to switch it on from this kingdom\'s Elections & Althings page.');
+            $this->message('Online voting is not turned on here yet', 'An ORK administrator turns it on for each kingdom. Ask one to turn it on for yours.');
             return;
         }
 
-        $fields = ['EventType', 'Title', 'Description', 'StartDate', 'EndDate', 'AllowProvisional', 'HideResultsFromCandidateRunners', 'QuorumType', 'QuorumValue'];
-        $this->data['form']   = ['EventType' => 'election', 'AllowProvisional' => 1, 'HideResultsFromCandidateRunners' => 1, 'QuorumType' => 'none'];
-        $this->data['errors'] = [];
-        $this->data['Error']  = '';
-        if (($_POST['Action'] ?? '') === 'create_event') {
-            // Whatever was typed goes back into the form if anything is wrong.
-            $form = [];
-            foreach ($fields as $f) {
-                $form[$f] = is_string($_POST[$f] ?? null) ? $_POST[$f] : '';
-            }
-            $this->data['form'] = $form;
-            if (!hash_equals($this->_csrfToken(), (string) ($_POST['csrf_token'] ?? ''))) {
-                $this->data['Error'] = 'This page had been open too long. Nothing was lost: check the form and press Create again.';
-            } else {
-                $r = $this->Voting->CreateEvent(['Token' => $this->session->token, 'ScopeType' => $parsed['type'], 'ScopeId' => $parsed['id']] + $form);
-                if (($r['Status'] ?? 1) == 0) {
-                    $this->go('Voting/edit/' . (int) $r['Detail']);
-                }
-                $this->data['Error']  = $r['Error'];
-                $this->data['errors'] = $r['Fields'] ?? [];
-            }
+        // Everything starts filled in: tomorrow morning, for a week, with the usual offices.
+        $type  = ($_GET['type'] ?? '') === 'althing' ? 'althing' : 'election';
+        $start = new DateTimeImmutable('@' . VotingClock::timestamp());
+        $start = $start->setTimezone(new DateTimeZone(VotingClock::zoneName()))->modify('tomorrow 08:00');
+        $form  = [
+            'EventType' => $type, 'Title' => preg_replace('/^The /', '', $this->data['scope']['name']) . ' ' . ucfirst($type) . ', ' . $start->format('F Y'),
+            'StartDate' => $start->format('Y-m-d\TH:i'), 'EndDate' => $start->modify('+7 days 20:00')->format('Y-m-d\TH:i'),
+            'AllowProvisional' => 1, 'VotingMode' => 'plurality', 'AllowNoneOfAbove' => 0,
+        ];
+        $offices = self::OFFICES;
+        $last    = $type === 'election' ? $this->Voting->last_election($parsed['type'], $parsed['id']) : null;
+        // Starting from an earlier election keeps its offices and options, never its candidates.
+        $from = $last && isset($_GET['from']) ? $this->Voting->get_event((int) $_GET['from']) : null;
+        if ($from && $from['scope_type'] === $parsed['type'] && (int) $from['scope_id'] === $parsed['id']) {
+            $offices = array_column(array_filter($from['races'], static fn ($r) => $r['race_type'] === 'position'), 'title') ?: $offices;
+            $form    = array_merge($form, self::options($from), ['Description' => (string) $from['description']]);
+            $last    = null;
         }
-        $this->data['electorate'] = $this->electorate($parsed['type'], $parsed['id']);
+        $this->data += ['form' => $form, 'offices' => $offices, 'last' => $last];
         $this->show('create');
     }
 
@@ -159,6 +172,9 @@ class Controller_Voting extends Controller
             $this->go('Voting/runner/' . (int) $voting_event_id);
         }
         $id = (int) $voting_event_id;
+        $this->data['form'] = ['Title' => $event['title'], 'Description' => (string) $event['description'],
+            'StartDate' => VotingClock::toInput($event['start_date']), 'EndDate' => VotingClock::toInput($event['end_date'])] + self::options($event);
+        $this->data['is_candidate'] = $this->Voting->user_is_candidate_in_event($this->uid, $id);
         $this->data['paused']      = $event['reopened_at'] !== null;
         $this->data['problems']    = $this->Voting->open_problems($id);
         $this->data['resume']      = $this->data['paused'] ? $this->Voting->PreviewResume($id) : null;
@@ -213,7 +229,7 @@ class Controller_Voting extends Controller
         $is_candidate = $this->Voting->user_is_candidate_in_event($this->uid, $id);
         $reviewed     = $event['provisional_reviewed_at'] !== null;
         $counted      = in_array($event['status'], ['closed', 'unpublished', 'published'], true) && $reviewed;
-        $hidden       = $is_candidate && (int) $event['hide_results_from_candidate_runners'] === 1 && $event['status'] !== 'published';
+        $hidden       = $is_candidate && $event['status'] !== 'published';
 
         $this->data['is_candidate']   = $is_candidate;
         $this->data['results_hidden'] = $hidden;

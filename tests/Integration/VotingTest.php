@@ -121,6 +121,94 @@ final class VotingTest extends TestCase
         $this->assertNotSame(0, (int) $late['Status'], 'no changing a ballot after seeing the result');
     }
 
+    /** What the new election page sends. */
+    private function create(array $items, array $more = []): array
+    {
+        return $this->f->as($this->f->officer, 'CreateEvent', $more + [
+            'ScopeType' => 'kingdom', 'ScopeId' => $this->f->kingdomId, 'EventType' => 'election', 'Title' => 'Crown', 'AllowProvisional' => 1,
+            'StartDate' => VotingClock::toInput(gmdate('Y-m-d H:i:s', time() + 3600)), 'EndDate' => VotingClock::toInput(gmdate('Y-m-d H:i:s', time() + 90000)), 'Items' => $items,
+        ]);
+    }
+
+    private function races(int $event): array
+    {
+        return array_column($this->f->as($this->f->officer, 'GetEvent', ['VotingEventId' => $event])['Event']['races'], null, 'title');
+    }
+
+    public function testAWholeElectionIsCreatedInOneStepAndReadyToOpen(): void
+    {
+        [$a, $b, $c] = [$this->f->voter('a')['mundane_id'], $this->f->voter('b')['mundane_id'], $this->f->voter('c')['mundane_id']];
+        $office = static fn ($title, $who) => ['RaceType' => 'position', 'Title' => $title, 'Candidates' => $who, 'Typed' => '', 'Optional' => '1'];
+        $event = (int) VotingFixture::ok($this->create([$office('Monarch', "$a"), $office('Regent', "$b,$c"), $office('Champion', "$c"), $office('GMR', ''),
+            ['RaceType' => 'position', 'Title' => '', 'Candidates' => '', 'Typed' => '']]));
+        $races = $this->races($event);
+        $this->assertSame(['Monarch', 'Regent', 'Champion'], array_keys($races), 'an office nobody stands for is left off');
+        $this->assertSame(['confidence', 'single', 'confidence'], array_column($races, 'kind'));
+        $this->assertSame(['plurality'], array_unique(array_column($races, 'voting_mode')), 'the most votes wins unless told otherwise');
+        $this->assertSame([], $this->f->voting->open_problems($event));
+        $this->f->open($event);
+    }
+
+    public function testNothingIsCreatedWhenAnyPartOfTheFormIsWrong(): void
+    {
+        $r = $this->create([['RaceType' => 'position', 'Title' => 'Monarch', 'Candidates' => '', 'Typed' => 'Bob', 'Optional' => '1'],
+            ['RaceType' => 'position', 'Title' => 'Regent', 'Candidates' => '999999999'], ['RaceType' => 'yesno', 'Title' => '', 'Rationale' => 'Because']], ['EndDate' => '']);
+        $this->refused('invalid', $r);
+        $this->assertSame(['EndDate', 'Items[0][Typed]', 'Items[1][Typed]', 'Items[2][Title]'], array_keys($r['Fields']));
+        $this->assertSame(0, (int) $this->f->pdo->query('SELECT COUNT(*) FROM ' . DB_PREFIX . "voting_event WHERE scope_id = {$this->f->kingdomId} AND scope_type = 'kingdom'")->fetchColumn());
+    }
+
+    public function testTheMethodIsSetOnceForEveryOfficeAndOneCanDiffer(): void
+    {
+        $who   = $this->f->voter('a')['mundane_id'];
+        $items = array_map(static fn ($t) => ['RaceType' => 'position', 'Title' => $t, 'Candidates' => (string) $who], ['Monarch', 'Regent']);
+        $event = (int) VotingFixture::ok($this->create($items, ['VotingMode' => 'majority', 'AllowNoneOfAbove' => '1']));
+        $add   = fn ($title) => VotingFixture::ok($this->f->as($this->f->officer, 'AddRace', ['VotingEventId' => $event, 'RaceType' => 'position', 'Title' => $title]));
+        $modes = fn () => array_column($this->races($event), 'voting_mode');
+        $add('Champion');
+        $this->assertSame(['majority', 'majority', 'majority'], $modes(), 'a later office follows the others');
+        $this->assertSame([1, 1, 1], array_map('intval', array_column($this->races($event), 'allow_none_of_above')));
+        VotingFixture::ok($this->f->as($this->f->officer, 'EditRace', ['VotingRaceId' => (int) $this->races($event)['Regent']['voting_race_id'], 'VotingMode' => 'irv']));
+        $this->assertSame(['majority', 'irv', 'majority'], $modes());
+        $this->assertNull(Voting::officeRules($this->races($event))['voting_mode']);
+        VotingFixture::ok($this->f->as($this->f->officer, 'UpdateEvent', ['VotingEventId' => $event, 'Title' => 'Still differing']));
+        $this->assertSame(['majority', 'irv', 'majority'], $modes(), 'saving something else leaves them alone');
+        VotingFixture::ok($this->f->as($this->f->officer, 'UpdateEvent', ['VotingEventId' => $event, 'VotingMode' => 'plurality']));
+        $this->assertSame(['plurality', 'plurality', 'plurality'], $modes());
+    }
+
+    public function testHowARaceIsDecidedCannotChangeOnceSomeoneHasVoted(): void
+    {
+        [$event, $race, [$a]] = $this->openRace();
+        VotingFixture::ok($this->f->cast($this->f->regent, $event, [$race => [$a]]));
+        VotingFixture::ok($this->f->as($this->f->officer, 'ReopenEvent', ['VotingEventId' => $event, 'Confirm' => 1]));
+        foreach (['EditRace' => ['VotingRaceId' => $race], 'UpdateEvent' => ['VotingEventId' => $event]] as $method => $id) {
+            $this->refused('locked', $this->f->as($this->f->officer, $method, $id + ['VotingMode' => 'majority']));
+            $this->refused('locked', $this->f->as($this->f->officer, $method, $id + ['AllowNoneOfAbove' => '0']));
+        }
+    }
+
+    public function testNobodyIsElectedWhenNoneOfTheAboveWins(): void
+    {
+        [$event, $race, [$a]] = $this->openRace();
+        VotingFixture::ok($this->f->cast($this->f->regent, $event, [$race => 'nota']));
+        VotingFixture::ok($this->f->cast($this->f->officer, $event, [$race => 'nota']));
+        VotingFixture::ok($this->f->cast($this->f->voter(), $event, [$race => [$a]]));
+        $this->f->close($event);
+        $t = $this->f->voting->tally($event)[$race];
+        $this->assertSame(['none_of_above', null, ''], [$t['final']['outcome'], $t['final']['winner_id'], $t['final']['needs']]);
+        VotingFixture::ok($this->f->as($this->f->officer, 'Publish', ['VotingEventId' => $event]));
+    }
+
+    public function testAPickOneQuestionTakesItsAnswersOnePerLine(): void
+    {
+        [$event] = $this->f->event([]);
+        $q = ['VotingEventId' => $event, 'RaceType' => 'multichoice', 'Title' => 'Where?'];
+        $this->assertArrayHasKey('Options', $this->f->as($this->f->officer, 'AddRace', $q + ['Options' => "North\nnorth"])['Fields']);
+        VotingFixture::ok($this->f->as($this->f->officer, 'AddRace', $q + ['Options' => "North\r\n\r\nSouth\n"]));
+        $this->assertSame(['North', 'South'], array_column($this->races($event)['Where?']['choices'], 'label'));
+    }
+
     public function testACandidateCannotDecideTheirOwnElection(): void
     {
         $rival = $this->f->voter('rival');
@@ -234,6 +322,9 @@ final class VotingTest extends TestCase
     public function testVotingIsOffUntilAnAdministratorTurnsItOnForAKingdom(): void
     {
         $this->f->enable(false);
+        $card = fn (int $who) => $this->f->voting->scope_card('kingdom', $this->f->kingdomId, $who)['link'];
+        $this->assertTrue($card($this->f->officer['mundane_id']), 'officers are told it exists');
+        $this->assertFalse($card($this->f->voter()['mundane_id']), 'members are not');
         $new = ['ScopeType' => 'kingdom', 'ScopeId' => $this->f->kingdomId, 'EventType' => 'election', 'Title' => 'X', 'StartDate' => '2030-01-01T10:00', 'EndDate' => '2030-01-02T10:00'];
         $this->assertNotSame(0, (int) $this->f->as($this->f->officer, 'CreateEvent', $new)['Status']);
         $this->assertNotSame(0, (int) $this->f->as($this->f->officer, 'SetKingdomVoting', ['KingdomId' => $this->f->kingdomId, 'Enabled' => 1])['Status']);

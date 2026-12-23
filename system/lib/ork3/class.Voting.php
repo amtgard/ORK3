@@ -24,14 +24,14 @@
 class Voting extends Ork3
 {
     private const EVENT_COLUMNS = 'voting_event_id, event_type, scope_type, scope_id, title, description, start_date, end_date,
-        hide_results_from_candidate_runners, allow_provisional, status, published_at, eligible_count, ballots_cast, paper_ballots,
+        allow_provisional, status, published_at, eligible_count, ballots_cast, paper_ballots,
         created_by_mundane_id, reopened_at, reopened_by_mundane_id, quorum_count, quorum_fraction, quorum_overridden_at,
         quorum_override_note, ready_at, first_opened_at, closed_at, electorate_frozen_at, provisional_reviewed_at, cancelled_at,
         cancel_reason, runoff_from_race_id';
 
-    private const RACE_COLUMNS = 'r.voting_race_id, r.voting_event_id, r.race_type, r.voting_mode, r.title, r.rationale, r.allow_abstain,
-        r.allow_none_of_above, r.nota_counts_as, r.is_non_binding, r.display_order, r.original_title, r.original_rationale,
-        r.majority_denominator, r.tie_resolved_winner_choice_id, r.tie_resolved_outcome, r.tie_resolution_note, r.tie_resolution_at,
+    private const RACE_COLUMNS = 'r.voting_race_id, r.voting_event_id, r.race_type, r.voting_mode, r.title, r.rationale,
+        r.allow_none_of_above, r.display_order, r.original_title, r.original_rationale,
+        r.tie_resolved_winner_choice_id, r.tie_resolved_outcome, r.tie_resolution_note, r.tie_resolution_at,
         r.no_majority_resolution, r.no_majority_winner_choice_id, r.runoff_event_id, r.no_majority_note, r.eliminations, r.ballot_kind';
 
     private const CHOICE_COLUMNS = 'c.voting_choice_id, c.voting_race_id, c.candidate_mundane_id, c.label, c.display_order,
@@ -480,8 +480,7 @@ class Voting extends Ork3
                     return ($words[$d['status']] ?? 'Status changed to ' . $d['status']) . (!empty($d['auto']) ? ' on schedule.' : '.');
                 }
                 $labels = ['title' => 'title', 'description' => 'description', 'start_date' => 'opening time', 'end_date' => 'closing time',
-                    'hide_results_from_candidate_runners' => 'results-hidden-from-candidates setting', 'allow_provisional' => 'held-ballot setting',
-                    'quorum_count' => 'quorum', 'quorum_fraction' => 'quorum', 'event_type' => 'event type'];
+                    'allow_provisional' => 'held-ballot setting', 'quorum_count' => 'quorum', 'quorum_fraction' => 'quorum'];
                 $changed = array_unique(array_map(static fn ($k) => $labels[$k] ?? $k, array_keys($d)));
                 $extra = '';
                 foreach (['start_date', 'end_date'] as $k) {
@@ -639,10 +638,8 @@ class Voting extends Ork3
                 $errors['EndDate'] = 'The closing time has already passed. Pick a later one.';
             }
         }
-        foreach (['HideResultsFromCandidateRunners' => 'hide_results_from_candidate_runners', 'AllowProvisional' => 'allow_provisional'] as $field => $column) {
-            if ($all || array_key_exists($field, $request)) {
-                $values[$column] = !empty($request[$field]) ? 1 : 0;
-            }
+        if ($all || array_key_exists('AllowProvisional', $request)) {
+            $values['allow_provisional'] = !empty($request['AllowProvisional']) ? 1 : 0;
         }
         if (array_key_exists('QuorumType', $request)) {
             $type  = $request['QuorumType'];
@@ -665,6 +662,13 @@ class Voting extends Ork3
         return [$values, $errors];
     }
 
+    /**
+     * Create an event and, in the same step, its ballot. Items is a list of
+     * races, each with the fields of AddRace. An office nobody is standing for
+     * is left off when it is marked Optional, so a form can offer the usual
+     * offices without asking which are up. VotingMode and AllowNoneOfAbove
+     * apply to every office.
+     */
     public function CreateEvent($request)
     {
         $actor = $this->actor($request);
@@ -681,15 +685,32 @@ class Voting extends Ork3
         if (!in_array($request['EventType'] ?? '', ['election', 'althing'], true)) {
             $errors['EventType'] = 'Choose Election or Althing.';
         }
-        if ($errors) {
-            return $this->fault('Please fix the highlighted fields.', 'invalid', $errors);
+        $races  = [];
+        $shared = array_intersect_key($request, ['VotingMode' => 1, 'AllowNoneOfAbove' => 1]);
+        foreach (is_array($request['Items'] ?? null) ? $request['Items'] : [] as $i => $item) {
+            $item  = is_array($item) ? $item : [];
+            $names = trim(self::word($item, 'Candidates') . self::word($item, 'Typed'));
+            if ($names === '' && (!empty($item['Optional']) || trim(self::word($item, 'Title') . self::word($item, 'Rationale')) === '')) {
+                continue;
+            }
+            [$race, $problems] = $this->readRace($item + $shared, $scope_type, $scope_id);
+            foreach ($problems as $field => $problem) {
+                $errors["Items[$i][$field]"] = $problem;
+            }
+            $races[] = $race;
         }
-        $event_id = $this->transaction(function () use ($request, $values, $scope_type, $scope_id, $actor) {
+        if ($errors) {
+            return $this->fault(count($errors) === 1 ? reset($errors) : 'Please fix the highlighted fields.', 'invalid', $errors);
+        }
+        $event_id = $this->transaction(function () use ($request, $values, $races, $scope_type, $scope_id, $actor) {
             $id = $this->insert('voting_event', $values + [
                 'event_type' => $request['EventType'], 'scope_type' => $scope_type, 'scope_id' => $scope_id,
                 'status' => 'draft', 'created_by_mundane_id' => $actor, 'created_at' => VotingClock::now(),
             ]);
             $this->audit($id, 'event_created', ['title' => $values['title']], $actor);
+            foreach ($races as $race) {
+                $this->insertRace($id, $race, $actor);
+            }
             return $id;
         });
         return Success($event_id);
@@ -703,12 +724,21 @@ class Voting extends Ork3
             return $refusal;
         }
         [$values, $errors] = $this->readEventForm($request, false, $event);
-        if (isset($request['EventType']) && in_array($request['EventType'], ['election', 'althing'], true)) {
-            $values['event_type'] = $request['EventType'];
-        }
         if ($errors) {
             return $this->fault('Please fix the highlighted fields.', 'invalid', $errors);
         }
+        // How the winner is decided, for every office at once.
+        $changes = [];
+        foreach ($this->racesWithChoices($event_id) as $race) {
+            if ($race['race_type'] === 'position') {
+                [$change, $refusal] = $this->settingsChange($race, $request);
+                if ($refusal) {
+                    return $refusal;
+                }
+                $changes[] = [$race, $change];
+            }
+        }
+        $changes = array_filter($changes, static fn ($c) => $c[1] !== []);
         $diff = [];
         foreach ($values as $column => $new) {
             $old = $event[$column];
@@ -719,39 +749,124 @@ class Voting extends Ork3
         }
         // Once voters have seen the ballot these are promises, not settings.
         if ($event['first_opened_at'] !== null) {
-            $locked = array_intersect_key($diff, array_flip(['hide_results_from_candidate_runners', 'start_date', 'quorum_count', 'quorum_fraction', 'event_type']));
+            $locked = array_intersect_key($diff, array_flip(['start_date', 'quorum_count', 'quorum_fraction']));
             if ($locked) {
-                return $this->fault('Voting has already opened once, so the opening time, event type, quorum and who can see results early can no longer change.', 'locked');
+                return $this->fault('Voting has already opened once, so the opening time and quorum can no longer change.', 'locked');
             }
         }
-        if ($diff) {
-            $this->transaction(function () use ($event_id, $diff, $actor, $event) {
-                $this->update('voting_event', 'voting_event_id', $event_id, array_map(static fn ($d) => $d['to'], $diff));
-                $this->audit($event_id, 'event_updated', $diff, $actor);
+        if ($diff || $changes) {
+            $this->transaction(function () use ($event_id, $diff, $changes, $actor, $event) {
+                if ($diff) {
+                    $this->update('voting_event', 'voting_event_id', $event_id, array_map(static fn ($d) => $d['to'], $diff));
+                    $this->audit($event_id, 'event_updated', $diff, $actor);
+                }
+                foreach ($changes as [$race, $change]) {
+                    $this->saveSettings($race, $change, $actor);
+                }
                 $this->unready($event, $actor);
             });
         }
         return Success($event_id);
     }
 
-    /** Settings that only make sense for some races are settled here, not left to do nothing. */
-    private static function raceSettings(string $race_type, array $s): array
+    /** A plain string from a form, or ''. */
+    private static function word(array $request, string $field): string
     {
-        if ($race_type === 'yesno') {
-            $s['voting_mode'] = 'majority';
-            $s['allow_none_of_above'] = 0;
-        } elseif ($race_type === 'multichoice') {
-            $s['voting_mode'] = 'plurality';
-        }
-        if (empty($s['allow_none_of_above']) || $s['voting_mode'] === 'irv') {
-            $s['nota_counts_as'] = null;
-        }
-        if ($s['voting_mode'] !== 'majority') {
-            $s['majority_denominator'] = 'choice_votes';
-        }
-        return $s;
+        return is_scalar($request[$field] ?? null) ? (string) $request[$field] : '';
     }
 
+    /**
+     * How an event's offices are decided, when they all agree: voting_mode and
+     * allow_none_of_above, each null where the offices differ. The starting
+     * point is that the most votes wins.
+     */
+    public static function officeRules(array $races): array
+    {
+        $rules = [];
+        foreach (['voting_mode' => 'plurality', 'allow_none_of_above' => 0] as $c => $usual) {
+            $seen = array_unique(array_column(array_filter($races, static fn ($r) => $r['race_type'] === 'position'), $c));
+            $rules[$c] = count($seen) > 1 ? null : ($seen ? reset($seen) : $usual);
+        }
+        return $rules;
+    }
+
+    /**
+     * Read and check one race: RaceType, Title, Rationale, VotingMode,
+     * AllowNoneOfAbove, Candidates ("12,34") for an office, Options (one per
+     * line) for a pick-one question. Typed is what is left in the name box, so a
+     * name that was never picked from the list is not silently dropped.
+     *
+     * @return array{0: array, 1: array<string, string>} the race, field errors
+     */
+    private function readRace(array $request, string $scope_type, int $scope_id): array
+    {
+        $type   = self::word($request, 'RaceType');
+        $title  = self::text(self::word($request, 'Title'), 1000);
+        $errors = $choices = [];
+        if (!in_array($type, ['position', 'yesno', 'multichoice'], true)) {
+            $errors['RaceType'] = 'Choose what kind of question this is.';
+        }
+        if ($problem = self::textProblem($title, $type === 'position' ? 'the office' : 'the question')) {
+            $errors['Title'] = $problem;
+        }
+        if ($type === 'position') {
+            foreach (array_unique(array_filter(array_map('intval', explode(',', self::word($request, 'Candidates'))))) as $id) {
+                [$name, $problem] = $this->candidate($id, $scope_type, $scope_id);
+                if ($problem) {
+                    $errors['Typed'] = $problem;
+                }
+                $choices[] = ['label' => $name, 'candidate_mundane_id' => $id];
+            }
+            $typed = trim(self::word($request, 'Typed'));
+            if ($typed !== '') {
+                $errors['Typed'] = 'Pick “' . $typed . '” from the list that appears as you type, or clear the box.';
+            }
+        } elseif ($type === 'yesno') {
+            $choices = [['label' => 'Yes'], ['label' => 'No']];
+        } elseif ($type === 'multichoice') {
+            foreach (preg_split('/\R/u', self::word($request, 'Options')) ?: [] as $line) {
+                $label = self::text($line, 1000);
+                if ($label === '') {
+                    continue;
+                }
+                if ($problem = self::textProblem($label, 'an option')) {
+                    $errors['Options'] = $problem;
+                } elseif (in_array(mb_strtolower($label), array_map('mb_strtolower', array_column($choices, 'label')), true)) {
+                    $errors['Options'] = '“' . $label . '” is there twice.';
+                }
+                $choices[] = ['label' => $label];
+            }
+        }
+        $mode = self::word($request, 'VotingMode') ?: 'plurality';
+        if ($type === 'position' && !in_array($mode, ['plurality', 'majority', 'irv'], true)) {
+            $errors['VotingMode'] = 'Choose how the winner is decided.';
+        }
+        return [[
+            'race_type' => $type, 'title' => $title, 'rationale' => self::text(self::word($request, 'Rationale')),
+            'voting_mode' => ['yesno' => 'majority', 'multichoice' => 'plurality'][$type] ?? $mode,
+            'allow_none_of_above' => $type !== 'yesno' && !empty($request['AllowNoneOfAbove']) ? 1 : 0,
+            'choices' => $choices,
+        ], $errors];
+    }
+
+    private function insertRace(int $event_id, array $race, int $actor): int
+    {
+        $choices = $race['choices'];
+        unset($race['choices']);
+        $order = (int) ($this->row('SELECT MAX(display_order) AS n FROM ' . DB_PREFIX . "voting_race WHERE voting_event_id = $event_id")['n'] ?? 0) + 1;
+        $id    = $this->insert('voting_race', $race + ['voting_event_id' => $event_id, 'display_order' => $order]);
+        $this->audit($event_id, 'race_created', ['race_id' => $id, 'title' => $race['title'], 'race_type' => $race['race_type']], $actor);
+        foreach ($choices as $c) {
+            if ($race['race_type'] === 'yesno') {
+                $this->insert('voting_choice', $c + ['voting_race_id' => $id, 'display_order' => $c['label'] === 'Yes' ? 0 : 1]);
+            } else {
+                $this->insertChoice($event_id, $id, $race['title'], $c['label'], $c['candidate_mundane_id'] ?? null, $actor);
+            }
+        }
+        return $id;
+    }
+
+    /** Add a race with its candidates or options. An office follows the rules of the others unless told otherwise. */
     public function AddRace($request)
     {
         $event_id = (int) ($request['VotingEventId'] ?? 0);
@@ -759,53 +874,55 @@ class Voting extends Ork3
         if ($refusal) {
             return $refusal;
         }
-        $type  = $request['RaceType'] ?? '';
-        $mode  = $request['VotingMode'] ?? 'plurality';
-        $title = self::text($request['Title'] ?? '', 1000);
-        if (!in_array($type, ['position', 'yesno', 'multichoice'], true) || ($type === 'position' && !in_array($mode, ['plurality', 'majority', 'irv'], true))) {
-            return $this->fault('Choose what kind of question this is.', 'invalid');
+        if (($request['RaceType'] ?? '') === 'position') {
+            $rules    = self::officeRules($this->racesWithChoices($event_id));
+            $request += ['VotingMode' => (string) $rules['voting_mode'], 'AllowNoneOfAbove' => (int) $rules['allow_none_of_above']];
         }
-        if ($problem = self::textProblem($title, $type === 'position' ? 'the office' : 'the question')) {
-            return $this->fault($problem, 'invalid', ['Title' => $problem]);
+        [$race, $errors] = $this->readRace($request, $event['scope_type'], (int) $event['scope_id']);
+        if ($errors) {
+            return $this->fault(count($errors) === 1 ? reset($errors) : 'Please fix the highlighted fields.', 'invalid', $errors);
         }
-        $settings = self::raceSettings($type, [
-            'voting_mode' => $mode,
-            'allow_abstain' => !empty($request['AllowAbstain']) ? 1 : 0,
-            'allow_none_of_above' => !empty($request['AllowNoneOfAbove']) ? 1 : 0,
-            'nota_counts_as' => ($request['NotaCountsAs'] ?? '') === 'no' ? 'no' : null,
-            'is_non_binding' => !empty($request['IsNonBinding']) ? 1 : 0,
-            'majority_denominator' => ($request['MajorityBasis'] ?? '') === 'ballots_cast' ? 'ballots_cast' : 'choice_votes',
-        ]);
-        $race_id = $this->transaction(function () use ($event_id, $type, $title, $request, $settings, $event, $actor) {
-            $order = (int) ($this->row('SELECT MAX(display_order) AS n FROM ' . DB_PREFIX . "voting_race WHERE voting_event_id = $event_id")['n'] ?? 0) + 1;
-            $id = $this->insert('voting_race', $settings + [
-                'voting_event_id' => $event_id, 'race_type' => $type, 'title' => $title,
-                'rationale' => self::text($request['Rationale'] ?? ''), 'display_order' => $order,
-            ]);
-            if ($type === 'yesno') {
-                foreach (['Yes', 'No'] as $i => $label) {
-                    $this->insert('voting_choice', ['voting_race_id' => $id, 'label' => $label, 'display_order' => $i]);
-                }
-            }
-            $this->audit($event_id, 'race_created', ['race_id' => $id, 'title' => $title, 'race_type' => $type], $actor);
+        return Success($this->transaction(function () use ($event_id, $race, $event, $actor) {
+            $id = $this->insertRace($event_id, $race, $actor);
             $this->unready($event, $actor);
             return $id;
-        });
-        return Success($race_id);
+        }));
+    }
+
+    private function insertChoice(int $event_id, int $race_id, string $race_title, string $label, ?int $candidate_id, int $actor): int
+    {
+        $order = (int) ($this->row('SELECT MAX(display_order) AS n FROM ' . DB_PREFIX . "voting_choice WHERE voting_race_id = $race_id")['n'] ?? 0) + 1;
+        $id = $this->insert('voting_choice', ['voting_race_id' => $race_id, 'candidate_mundane_id' => $candidate_id, 'label' => $label, 'display_order' => $order]);
+        $this->audit($event_id, $candidate_id ? 'candidate_added' : 'option_added', array_filter([
+            'race_id' => $race_id, 'race_title' => $race_title, 'voting_choice_id' => $id, 'candidate_mundane_id' => $candidate_id, 'label' => $label,
+        ]), $actor);
+        return $id;
     }
 
     private function addChoice(array $event, array $race, string $label, ?int $candidate_id, int $actor): int
     {
-        $race_id = (int) $race['voting_race_id'];
-        return $this->transaction(function () use ($event, $race, $race_id, $label, $candidate_id, $actor) {
-            $order = (int) ($this->row('SELECT MAX(display_order) AS n FROM ' . DB_PREFIX . "voting_choice WHERE voting_race_id = $race_id")['n'] ?? 0) + 1;
-            $id = $this->insert('voting_choice', ['voting_race_id' => $race_id, 'candidate_mundane_id' => $candidate_id, 'label' => $label, 'display_order' => $order]);
-            $this->audit((int) $race['voting_event_id'], $candidate_id ? 'candidate_added' : 'option_added', array_filter([
-                'race_id' => $race_id, 'race_title' => $race['title'], 'voting_choice_id' => $id, 'candidate_mundane_id' => $candidate_id, 'label' => $label,
-            ]), $actor);
+        return $this->transaction(function () use ($event, $race, $label, $candidate_id, $actor) {
+            $id = $this->insertChoice((int) $race['voting_event_id'], (int) $race['voting_race_id'], $race['title'], $label, $candidate_id, $actor);
             $this->unready($event, $actor);
             return $id;
         });
+    }
+
+    /** Can this player stand here? [their name, why not or '']. */
+    private function candidate(int $id, string $scope_type, int $scope_id): array
+    {
+        $player = $this->row('SELECT persona, given_name, surname, username, kingdom_id, active, suspended FROM ' . DB_PREFIX . "mundane WHERE mundane_id = $id");
+        if (!$player) {
+            return ['', 'Choose a player from the list.'];
+        }
+        $name = trim((string) $player['persona']) ?: (trim($player['given_name'] . ' ' . $player['surname']) ?: (string) $player['username']);
+        $problem = '';
+        if ((int) $player['active'] !== 1 || (int) $player['suspended'] === 1) {
+            $problem = $name . ' is not an active player in good standing.';
+        } elseif ((int) $player['kingdom_id'] !== $this->kingdomOf($scope_type, $scope_id)) {
+            $problem = $name . ' is not a member of this kingdom.';
+        }
+        return [mb_substr($name, 0, 255), $problem];
     }
 
     public function AddCandidate($request)
@@ -819,28 +936,17 @@ class Voting extends Ork3
             return $this->fault('Candidates can only be added to an office.');
         }
         $id = (int) ($request['CandidateMundaneId'] ?? 0);
-        $player = $this->row('SELECT mundane_id, persona, given_name, surname, username, kingdom_id, active, suspended FROM ' . DB_PREFIX . "mundane WHERE mundane_id = $id");
-        if (!$player) {
-            return $this->fault('Choose a player from the list.', 'invalid', ['Candidate' => 'Choose a player from the list.']);
-        }
-        $name = trim((string) $player['persona']) ?: (trim($player['given_name'] . ' ' . $player['surname']) ?: (string) $player['username']);
-        $problem = '';
-        if ((int) $player['active'] !== 1 || (int) $player['suspended'] === 1) {
-            $problem = $name . ' is not an active player in good standing.';
-        } elseif ((int) $player['kingdom_id'] !== $this->kingdomOf($event['scope_type'], (int) $event['scope_id'])) {
-            $problem = $name . ' is not a member of this kingdom.';
-        } else {
-            $dupe = $this->row('SELECT withdrawn_at FROM ' . DB_PREFIX . 'voting_choice WHERE voting_race_id = ' . (int) $race['voting_race_id'] . " AND candidate_mundane_id = $id");
-            if ($dupe) {
-                $problem = $dupe['withdrawn_at'] !== null
-                    ? $name . ' withdrew from this race. Use Put back instead.'
-                    : $name . ' is already in this race.';
-            }
+        [$name, $problem] = $this->candidate($id, $event['scope_type'], (int) $event['scope_id']);
+        $dupe = $problem ? null : $this->row('SELECT withdrawn_at FROM ' . DB_PREFIX . 'voting_choice WHERE voting_race_id = ' . (int) $race['voting_race_id'] . " AND candidate_mundane_id = $id");
+        if ($dupe) {
+            $problem = $dupe['withdrawn_at'] !== null
+                ? $name . ' withdrew from this race. Use Put back instead.'
+                : $name . ' is already in this race.';
         }
         if ($problem) {
             return $this->fault($problem, 'invalid', ['Candidate' => $problem]);
         }
-        return Success($this->addChoice($event, $race, mb_substr($name, 0, 255), $id, $actor));
+        return Success($this->addChoice($event, $race, $name, $id, $actor));
     }
 
     private function optionProblem(int $race_id, string $label, int $except = 0): string
@@ -959,6 +1065,7 @@ class Voting extends Ork3
             JOIN ' . DB_PREFIX . "voting_active_ballot ab ON ab.voting_ballot_id = v.voting_ballot_id WHERE v.voting_race_id = $race_id")['n'];
     }
 
+    /** Change a race's wording and, until someone has voted in it, how it is decided. */
     public function EditRace($request)
     {
         $race = $this->raceRow((int) ($request['VotingRaceId'] ?? 0));
@@ -972,6 +1079,10 @@ class Voting extends Ork3
         if ($problem = self::textProblem($title, $race['race_type'] === 'position' ? 'the office' : 'the question')) {
             return $this->fault($problem, 'invalid', ['Title' => $problem]);
         }
+        [$change, $refusal] = $this->settingsChange($race, $request);
+        if ($refusal) {
+            return $refusal;
+        }
         $voted = $this->ballotsIn($race_id) > 0;
         $values = $diff = [];
         foreach (['title' => $title, 'rationale' => $why] as $column => $new) {
@@ -983,63 +1094,51 @@ class Voting extends Ork3
                 }
             }
         }
-        if ($values) {
-            $this->transaction(function () use ($race_id, $values, $race, $diff, $voted, $actor, $event) {
-                $this->update('voting_race', 'voting_race_id', $race_id, $values);
-                $this->audit((int) $race['voting_event_id'], 'race_wording_edited', ['race_id' => $race_id, 'had_votes' => $voted ? 1 : 0] + $diff, $actor);
+        if ($values || $change) {
+            $this->transaction(function () use ($race_id, $values, $change, $race, $diff, $voted, $actor, $event) {
+                if ($values) {
+                    $this->update('voting_race', 'voting_race_id', $race_id, $values);
+                    $this->audit((int) $race['voting_event_id'], 'race_wording_edited', ['race_id' => $race_id, 'had_votes' => $voted ? 1 : 0] + $diff, $actor);
+                }
+                if ($change) {
+                    $this->saveSettings($race, $change, $actor);
+                }
                 $this->unready($event, $actor);
             });
         }
         return Success($race_id);
     }
 
-    public function EditRaceSettings($request)
+    /** What VotingMode and AllowNoneOfAbove would change in a race: [column => from/to, refusal or null]. */
+    private function settingsChange(array $race, array $request): array
     {
-        $race = $this->raceRow((int) ($request['VotingRaceId'] ?? 0));
-        [$actor, $event, $refusal] = $this->draftFor($request, (int) ($race['voting_event_id'] ?? 0));
-        if ($refusal) {
-            return $refusal;
-        }
-        $race_id = (int) $race['voting_race_id'];
-        $new = [];
-        foreach (['voting_mode', 'allow_abstain', 'allow_none_of_above', 'nota_counts_as', 'is_non_binding', 'majority_denominator'] as $c) {
-            $new[$c] = $race[$c];
-        }
-        if ($race['race_type'] === 'position' && isset($request['VotingMode'])) {
-            if (!in_array($request['VotingMode'], ['plurality', 'majority', 'irv'], true)) {
-                return $this->fault('Choose how this race is counted.', 'invalid');
+        $new  = [];
+        $mode = self::word($request, 'VotingMode');
+        if ($mode !== '' && $race['race_type'] === 'position') {
+            if (!in_array($mode, ['plurality', 'majority', 'irv'], true)) {
+                return [[], $this->fault('Choose how the winner is decided.', 'invalid', ['VotingMode' => 'Choose one.'])];
             }
-            $new['voting_mode'] = $request['VotingMode'];
+            $new['voting_mode'] = $mode;
         }
-        foreach (['AllowAbstain' => 'allow_abstain', 'AllowNoneOfAbove' => 'allow_none_of_above', 'IsNonBinding' => 'is_non_binding'] as $field => $c) {
-            if (array_key_exists($field, $request)) {
-                $new[$c] = !empty($request[$field]) ? 1 : 0;
-            }
+        if (self::word($request, 'AllowNoneOfAbove') !== '' && $race['race_type'] !== 'yesno') {
+            $new['allow_none_of_above'] = !empty($request['AllowNoneOfAbove']) ? 1 : 0;
         }
-        if (array_key_exists('NotaCountsAs', $request)) {
-            $new['nota_counts_as'] = $request['NotaCountsAs'] === 'no' ? 'no' : null;
-        }
-        if (array_key_exists('MajorityBasis', $request)) {
-            $new['majority_denominator'] = $request['MajorityBasis'] === 'ballots_cast' ? 'ballots_cast' : 'choice_votes';
-        }
-        $new  = self::raceSettings($race['race_type'], $new);
         $diff = [];
         foreach ($new as $c => $value) {
             if ((string) $value !== (string) $race[$c]) {
                 $diff[$c] = ['from' => $race[$c], 'to' => $value];
             }
         }
-        if (array_intersect_key($diff, array_flip(['voting_mode', 'nota_counts_as', 'majority_denominator'])) && $this->ballotsIn($race_id)) {
-            return $this->fault('Members have already voted in this race, so how it is counted cannot change.', 'locked');
+        if ($diff && $this->ballotsIn((int) $race['voting_race_id'])) {
+            return [[], $this->fault('Members have already voted in “' . $race['title'] . '”, so how it is decided cannot change.', 'locked')];
         }
-        if ($diff) {
-            $this->transaction(function () use ($race_id, $diff, $race, $actor, $event) {
-                $this->update('voting_race', 'voting_race_id', $race_id, array_map(static fn ($d) => $d['to'], $diff));
-                $this->audit((int) $race['voting_event_id'], 'race_settings_edited', ['race_id' => $race_id, 'race_title' => $race['title']] + $diff, $actor);
-                $this->unready($event, $actor);
-            });
-        }
-        return Success($race_id);
+        return [$diff, null];
+    }
+
+    private function saveSettings(array $race, array $diff, int $actor): void
+    {
+        $this->update('voting_race', 'voting_race_id', (int) $race['voting_race_id'], array_map(static fn ($d) => $d['to'], $diff));
+        $this->audit((int) $race['voting_event_id'], 'race_settings_edited', ['race_id' => (int) $race['voting_race_id'], 'race_title' => $race['title']] + $diff, $actor);
     }
 
     public function RemoveRace($request)
@@ -1516,9 +1615,6 @@ class Voting extends Ork3
             $where   = ' in “' . $race['title'] . '”';
             if ((int) $abstain + (int) $nota + (int) (bool) $ids > 1 || count(array_unique($ids)) !== count($ids) || (count($ids) > 1 && $race['kind'] !== 'ranked')) {
                 return [$this->fault('Pick just one answer' . $where . '.', 'invalid', ['race_' . $race_id => 'Pick just one answer.']), [], []];
-            }
-            if ($abstain && !(int) $race['allow_abstain']) {
-                return [$this->fault('Abstaining is not an option' . $where . '.', 'invalid'), [], []];
             }
             // In a one-candidate race "No" is stored as none-of-the-above, whatever the setting.
             $is_no_vote = $race['kind'] === 'confidence' && $race['race_type'] === 'position';
@@ -2109,7 +2205,7 @@ class Voting extends Ork3
             case 'no_votes':
                 return $say('No votes were cast for anyone', 'Nothing was decided.');
             case 'none_of_above':
-                return $say('None of the above', 'More members chose none of the above than any one ' . ($office ? 'candidate, so nobody was elected.' : 'option, so nothing was chosen.'));
+                return $say('None of the above', 'No ' . ($office ? 'candidate' : 'option') . ' beat “None of the above”, so ' . ($office ? 'nobody was elected.' : 'nothing was chosen.'));
             case 'runoff':
                 return $say('A runoff will decide this', $r['outcome'] === 'no_majority' ? 'Nobody got more than half the votes.' : 'It was a tie.');
             case 'pass':
@@ -2118,8 +2214,6 @@ class Voting extends Ork3
                 $detail = $r['yes'] . ' yes, ' . $r['no'] . ' no.';
                 if ($final['how'] === 'tie') {
                     $detail = 'Tied at ' . $r['yes'] . ' each. The tie was decided by an election manager.';
-                } elseif (!$won && $r['yes'] > $r['no']) {
-                    $detail .= ' Yes needed more than half of all ' . $r['denominator'] . ' ballots in this race, abstentions included.';
                 }
                 return $say($office ? $yes . ($won ? ' is elected' : ' is not elected') : ($won ? 'Passed' : 'Did not pass'), $detail);
             case 'win':
@@ -2131,9 +2225,9 @@ class Voting extends Ork3
                     return $say($title, 'Nobody got more than half the votes. An election manager made this decision.');
                 }
                 if (isset($r['rounds'])) {
-                    return $say($title, $r['winner_votes'] . ' of ' . $r['total_ballots'] . ' ranked ballots after ' . self::plural(count($r['rounds']), 'round') . '.');
+                    return $say($title, $r['winner_votes'] . ' of ' . $r['total_ballots'] . ' ballots after ' . self::plural(count($r['rounds']), 'round') . '.');
                 }
-                return $say($title, $r['counts'][$final['winner_id']] . ' of ' . array_sum($r['counts']) . ' votes.');
+                return $say($title, $r['counts'][$final['winner_id']] . ' of ' . (array_sum($r['counts']) + $r['nota']) . ' votes.');
             case 'tie':
             case 'tie_at_final':
                 return $r['kind'] === 'confidence' ? $say('Tied', $r['yes'] . ' yes, ' . $r['no'] . ' no.') : $say('Tied: ' . $names($r['tie']));
@@ -2282,12 +2376,12 @@ class Voting extends Ork3
             'event_type' => $event['event_type'], 'scope_type' => $event['scope_type'], 'scope_id' => (int) $event['scope_id'],
             'title' => mb_substr('Runoff: ' . $race['title'], 0, 255), 'description' => 'Runoff for ' . $race['title'] . ' from “' . $event['title'] . '”.',
             'start_date' => gmdate('Y-m-d H:i:s', $start), 'end_date' => gmdate('Y-m-d H:i:s', $start + max(86400, min($duration, 14 * 86400))),
-            'hide_results_from_candidate_runners' => (int) $event['hide_results_from_candidate_runners'], 'allow_provisional' => (int) $event['allow_provisional'],
+            'allow_provisional' => (int) $event['allow_provisional'],
             'status' => 'draft', 'created_by_mundane_id' => $actor, 'created_at' => VotingClock::now(), 'runoff_from_race_id' => (int) $race['voting_race_id'],
         ]);
         $new_race = $this->insert('voting_race', [
             'voting_event_id' => $runoff, 'race_type' => $race['race_type'], 'voting_mode' => 'plurality', 'title' => $race['title'], 'rationale' => (string) $race['rationale'],
-            'allow_abstain' => (int) $race['allow_abstain'], 'is_non_binding' => (int) $race['is_non_binding'], 'display_order' => 1,
+            'allow_none_of_above' => (int) $race['allow_none_of_above'], 'display_order' => 1,
         ]);
         $order = 0;
         foreach ($race['choices'] as $c) {
@@ -2601,8 +2695,15 @@ class Voting extends Ork3
         $kingdom_id = $this->kingdomOf($scope_type, (int) $scope_id);
         $open = $this->openVotes((int) $viewer_id, $kingdom_id, $scope_type === 'park' ? (int) $scope_id : 0);
         $any  = $open || $this->row('SELECT 1 AS ok FROM ' . DB_PREFIX . "voting_event WHERE scope_type = :t AND scope_id = :i AND status IN ('open','closed','published') LIMIT 1", [':t' => $scope_type, ':i' => (int) $scope_id]);
-        // Where voting is switched off and nothing has ever run, only an ORK administrator sees the way in.
-        return ['link' => $any || $this->voting_enabled($scope_type, $scope_id) || $this->user_is_admin((int) $viewer_id), 'open' => $open];
+        // Where voting is switched off and nothing has ever run, only officers see the way in: the page says how to get it turned on.
+        return ['link' => $any || $this->voting_enabled($scope_type, $scope_id) || $this->user_can_run_in_scope((int) $viewer_id, $scope_type, (int) $scope_id), 'open' => $open];
+    }
+
+    /** The last election that opened here, to start a new one from. Null when there is none. */
+    public function last_election($scope_type, $scope_id)
+    {
+        return $this->row('SELECT voting_event_id, title FROM ' . DB_PREFIX . "voting_event WHERE scope_type = :t AND scope_id = :i AND event_type = 'election'
+            AND first_opened_at IS NOT NULL AND runoff_from_race_id IS NULL ORDER BY first_opened_at DESC, voting_event_id DESC LIMIT 1", [':t' => $scope_type, ':i' => (int) $scope_id]);
     }
 
     /**

@@ -23,26 +23,29 @@ include __DIR__ . '/_voting_head.tpl';
 			<h2>Before you can open voting</h2>
 			<ul class="vt-checklist"><?php foreach ($problems as $p): ?><li>• <?= htmlspecialchars($p['text']) ?></li><?php endforeach; ?></ul>
 		<?php elseif ($is_ready): ?>
-			<h2>Ready to open</h2>
-			<p>Voting opens by itself <?= VotingClock::html($event['start_date']) ?>. Any change to the ballot takes this mark off, so you can check it again.</p>
+			<h2>All set</h2>
+			<p>Voting opens by itself <?= VotingClock::html($event['start_date']) ?>. You can share the link now. If you change the ballot, you will be asked to check it again.</p>
 			<div class="vt-actions">
+				<button type="button" class="vt-btn vt-btn-main" data-vt-copy="<?= UIR ?>Voting/event/<?= $event_id ?>">Copy the voting link</button>
 				<button type="button" class="vt-btn" data-vt-open="dlg-review">Look at the ballot</button>
-				<form data-vt-action="mark_ready" data-vt-id="<?= $event_id ?>" data-vt-done="It will not open by itself now."><input type="hidden" name="Ready" value="0"><button type="submit" class="vt-btn vt-btn-quiet">Not ready after all</button></form>
+				<form data-vt-action="mark_ready" data-vt-id="<?= $event_id ?>" data-vt-done="It will not open by itself now."><input type="hidden" name="Ready" value="0"><button type="submit" class="vt-btn vt-btn-quiet">Do not open it yet</button></form>
 			</div>
 		<?php else: ?>
-			<h2>The ballot is complete</h2>
-			<p>Check it the way voters will see it, then <?= $late ? 'open voting' : 'mark it ready' ?>. Until then nobody can vote.</p>
-			<button type="button" class="vt-btn vt-btn-go" data-vt-open="dlg-review">Review the ballot</button>
+			<h2>Check the ballot, then open voting</h2>
+			<p>Nobody can vote until you do.</p>
+			<button type="button" class="vt-btn vt-btn-go" data-vt-open="dlg-review">Check the ballot</button>
 		<?php endif; ?>
 
 		<dialog class="vt-dialog vt-dialog-wide" id="dlg-review" aria-labelledby="dlg-review-title">
 			<h2 id="dlg-review-title">This is what voters will see</h2>
-			<p class="vt-muted">Closes <?= VotingClock::html($event['end_date']) ?>. You can try the buttons; nothing is sent.</p>
+			<p>Voting runs from <?= VotingClock::html($event['start_date']) ?> to <?= VotingClock::html($event['end_date']) ?>. <?= (int) $electorate['count'] ?> <?= (int) $electorate['count'] === 1 ? 'member' : 'members' ?> can vote today.</p>
+			<?php foreach ($electorate['caveats'] as $c): ?><p class="vt-note vt-note-warn"><?= htmlspecialchars($c) ?></p><?php endforeach; ?>
+			<?php if ($is_candidate && !$delegates): ?><p class="vt-note vt-note-warn">You are a candidate, so you cannot publish the results. Another officer can, or you can name an election manager under “Who can vote and manage”.</p><?php endif; ?>
 			<?php foreach ($races as $i => $race) { if (!isset($problem_of[(int) $race['voting_race_id']])) { $number = $i + 1; $prefix = 'preview'; $vote = null; include __DIR__ . '/_voting_ballot_race.tpl'; } } ?>
-			<div class="vt-dialog-foot">
+			<div class="vt-dialog-foot vt-dialog-foot-stay">
 				<button type="button" class="vt-btn vt-btn-quiet" data-vt-close>Keep editing</button>
 				<form data-vt-action="open_event" data-vt-id="<?= $event_id ?>" data-vt-then="go" data-vt-go="<?= UIR ?>Voting/runner/<?= $event_id ?>"><button type="submit" class="vt-btn <?= $late ? 'vt-btn-go' : '' ?>">Open voting now</button></form>
-				<?php if (!$late && !$is_ready): ?><form data-vt-action="mark_ready" data-vt-id="<?= $event_id ?>" data-vt-done="Ready. Voting will open by itself."><input type="hidden" name="Ready" value="1"><button type="submit" class="vt-btn vt-btn-go">It is ready: open <?= VotingClock::html($event['start_date']) ?></button></form><?php endif; ?>
+				<?php if (!$late && !$is_ready): ?><form data-vt-action="mark_ready" data-vt-id="<?= $event_id ?>" data-vt-done="All set. Voting will open by itself."><input type="hidden" name="Ready" value="1"><button type="submit" class="vt-btn vt-btn-go">Looks right: open on schedule</button></form><?php endif; ?>
 			</div>
 		</dialog>
 
@@ -77,7 +80,7 @@ include __DIR__ . '/_voting_head.tpl';
 	</section>
 
 	<div class="vt-tabs" role="tablist" aria-label="Parts of this event">
-		<?php foreach (['ballot' => 'Ballot', 'details' => 'Dates and settings', 'people' => 'Who can vote and manage'] as $t => $label): ?>
+		<?php foreach (['ballot' => 'Ballot', 'details' => 'Dates and options', 'people' => 'Who can vote and manage'] as $t => $label): ?>
 		<button type="button" role="tab" id="tab-<?= $t ?>" data-vt-tab="<?= $t ?>" aria-controls="panel-<?= $t ?>" aria-selected="<?= $t === 'ballot' ? 'true' : 'false' ?>" tabindex="<?= $t === 'ballot' ? 0 : -1 ?>"><?= $label ?></button>
 		<?php endforeach; ?>
 	</div>
@@ -89,7 +92,7 @@ include __DIR__ . '/_voting_head.tpl';
 				<div class="vt-head-row">
 					<div>
 						<h2 id="race-<?= $rid ?>"><?= $i + 1 ?>. <?= htmlspecialchars($race['title']) ?></h2>
-						<div class="vt-meta"><span><?= $types[$race['race_type']] ?></span><?php if ($seat): ?><span><?= $race['kind'] === 'confidence' ? 'One candidate, so voters choose Yes or No' : $modes[$race['voting_mode']] ?></span><?php endif; ?><?php if ((int) $race['is_non_binding']): ?><span>Advisory</span><?php endif; ?></div>
+						<div class="vt-meta"><span><?= $types[$race['race_type']] ?></span><?php if ($seat): ?><span><?= $race['kind'] === 'confidence' ? 'One candidate: a Yes or No vote' : $modes[$race['voting_mode']] ?></span><?php endif; ?><?php if ((int) $race['allow_none_of_above'] && $race['kind'] !== 'confidence'): ?><span>None of the above offered</span><?php endif; ?></div>
 						<?php if ($race['original_title'] !== null): ?><p class="vt-muted vt-small">Was “<?= htmlspecialchars($race['original_title']) ?>” when members voted.</p><?php endif; ?>
 					</div>
 					<div class="vt-actions">
@@ -136,54 +139,41 @@ include __DIR__ . '/_voting_head.tpl';
 					<form data-vt-action="edit_race" data-vt-id="<?= $rid ?>" data-vt-done="Saved.">
 						<div class="vt-field"><label class="vt-label" for="race-title-<?= $rid ?>"><?= $seat ? 'Office' : 'Question' ?></label><input class="vt-input" id="race-title-<?= $rid ?>" name="Title" maxlength="255" value="<?= htmlspecialchars($race['title']) ?>"></div>
 						<div class="vt-field"><label class="vt-label" for="race-why-<?= $rid ?>">Description (optional)</label><textarea class="vt-input" id="race-why-<?= $rid ?>" name="Rationale"><?= htmlspecialchars((string) $race['rationale']) ?></textarea></div>
-						<div class="vt-dialog-foot"><button type="button" class="vt-btn vt-btn-quiet" data-vt-close>Cancel</button><button type="submit" class="vt-btn vt-btn-main">Save wording</button></div>
+						<?php if ($race['race_type'] !== 'yesno') {
+							$rules = ['VotingMode' => $race['voting_mode'], 'AllowNoneOfAbove' => (int) $race['allow_none_of_above']];
+							$rules_locked = !empty($race['has_votes']); $rules_pick_one = !$seat;
+							include __DIR__ . '/_voting_race_settings.tpl';
+						} ?>
+						<div class="vt-dialog-foot"><button type="button" class="vt-btn vt-btn-quiet" data-vt-close>Cancel</button><button type="submit" class="vt-btn vt-btn-main">Save</button></div>
 					</form>
-					<details id="race-settings-<?= $rid ?>">
-						<summary>How it is voted on and counted</summary>
-						<form data-vt-action="edit_race_settings" data-vt-id="<?= $rid ?>" data-vt-done="Saved.">
-							<?php $uid = 'rs' . $rid; $has_votes = !empty($race['has_votes']); include __DIR__ . '/_voting_race_settings.tpl'; ?>
-							<div class="vt-dialog-foot"><button type="submit" class="vt-btn vt-btn-main">Save these</button></div>
-						</form>
-					</details>
 				</dialog>
 			</section>
 		<?php endforeach; ?>
 		<?php if (!$races): ?><div class="vt-card vt-empty"><p>The ballot is empty. Add the first office or question below.</p></div><?php endif; ?>
 		</div>
 
+		<?php $kinds = ['position' => 'An office', 'yesno' => 'A Yes or No question', 'multichoice' => 'A question with several answers']; $usual = $event['event_type'] === 'election' ? 'position' : 'yesno'; ?>
 		<form class="vt-card" data-vt-action="add_race" data-vt-id="<?= $event_id ?>" data-vt-reset data-vt-keep data-vt-done="Added to the ballot." id="vt-add-race">
 			<h2>Add to the ballot</h2>
-			<fieldset class="vt-set">
-				<legend>What are members deciding?</legend>
-				<label class="vt-check"><input type="radio" name="RaceType" value="position"<?= $event['event_type'] === 'election' ? ' checked' : '' ?>><span>Who holds an office<small>You add the candidates next.</small></span></label>
-				<label class="vt-check"><input type="radio" name="RaceType" value="yesno"<?= $event['event_type'] === 'althing' ? ' checked' : '' ?>><span>A Yes or No question<small>For a proposal.</small></span></label>
-				<label class="vt-check"><input type="radio" name="RaceType" value="multichoice"><span>One of several options<small>You add the options next. The one with the most votes wins.</small></span></label>
-			</fieldset>
+			<div class="vt-field"><label class="vt-label" for="new-type">What is it?</label>
+				<select class="vt-input" id="new-type" name="RaceType"><?php foreach ($kinds as $v => $label): ?><option value="<?= $v ?>"<?= $v === $usual ? ' selected' : '' ?>><?= $label ?></option><?php endforeach; ?></select>
+			</div>
 			<div class="vt-field"><label class="vt-label" for="new-title">Office or question</label><input class="vt-input" id="new-title" name="Title" maxlength="255"></div>
-			<div class="vt-field"><label class="vt-label" for="new-why">Description (optional)</label><textarea class="vt-input" id="new-why" name="Rationale"></textarea></div>
-			<details id="new-settings">
-				<summary>How it is voted on and counted</summary>
-				<?php $race = []; $uid = 'new'; $has_votes = false; include __DIR__ . '/_voting_race_settings.tpl'; ?>
-			</details>
-			<button type="submit" class="vt-btn vt-btn-main">Add to the ballot</button>
+			<div class="vt-field" data-vt-when="RaceType=position"><label class="vt-label" for="new-candidates">Candidates</label><?php $many = ''; $many_id = 'new-candidates'; include __DIR__ . '/_voting_candidates_field.tpl'; ?></div>
+			<div class="vt-field" data-vt-when="RaceType=multichoice"><label class="vt-label" for="new-options">Answers, one per line</label><textarea class="vt-input" id="new-options" name="Options"></textarea></div>
+			<div class="vt-field" data-vt-when="RaceType=yesno,multichoice"><label class="vt-label" for="new-why">Details for voters (optional)</label><textarea class="vt-input" id="new-why" name="Rationale"></textarea></div>
+			<button type="submit" class="vt-btn">Add to the ballot</button>
 		</form>
 	</div>
 
 	<div role="tabpanel" id="panel-details" aria-labelledby="tab-details" hidden>
 		<form class="vt-card" id="vt-details-form" data-vt-action="edit_event" data-vt-id="<?= $event_id ?>" data-vt-keep data-vt-done="Saved.">
 			<?php
-			$percent = (float) $event['quorum_fraction'] > 0;
-			$form = [
-				'EventType' => $event['event_type'], 'Title' => $event['title'], 'Description' => $event['description'],
-				'StartDate' => VotingClock::toInput($event['start_date']), 'EndDate' => VotingClock::toInput($event['end_date']),
-				'AllowProvisional' => (int) $event['allow_provisional'], 'HideResultsFromCandidateRunners' => (int) $event['hide_results_from_candidate_runners'],
-				'QuorumType' => $percent ? 'percent' : ((int) $event['quorum_count'] ? 'count' : 'none'),
-				'QuorumValue' => $percent ? rtrim(rtrim(number_format((float) $event['quorum_fraction'] * 100, 2, '.', ''), '0'), '.') : ((int) $event['quorum_count'] ?: ''),
-			];
-			$errors = []; $locked = $opened;
+			$locked = $opened;
+			$rules  = array_filter($races, static fn ($x) => $x['race_type'] === 'position') ? $form : null;
 			include __DIR__ . '/_voting_event_fields.tpl';
 			?>
-			<?php if ($opened): ?><p class="vt-help">Voting has opened once, so the opening time, the quorum and who can see results early are fixed.</p><?php endif; ?>
+			<?php if ($opened): ?><p class="vt-help">Voting has opened once, so the opening time and the quorum are fixed.</p><?php endif; ?>
 			<button type="submit" class="vt-btn vt-btn-main">Save</button>
 		</form>
 		<section class="vt-card">

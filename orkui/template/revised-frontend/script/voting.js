@@ -9,7 +9,10 @@
  *   <button data-vt-open="dialog-id">                   open a <dialog>
  *   <button data-vt-close>                              close the dialog it is in
  *   <section data-vt-section id="…">                    redrawn from the server after a change
- *   <div data-vt-search="candidate_search/Kingdom_3" data-vt-name="CandidateMundaneId">  player picker
+ *   <div data-vt-search="candidate_search/Kingdom_3">    player picker: a text box and a hidden field for the id
+ *     data-vt-many                                     takes several people; the hidden field holds "12,34"
+ *   <button data-vt-more="template-id">                 add another copy of a <template> above the button
+ *   <input type="datetime-local" data-vt-moves="id">    changing this date moves that one by as much
  *
  * Server replies carry `fields` (message per field, shown beside it) and `code`
  * (see Controller_VotingAjax).
@@ -141,6 +144,8 @@
 			var foot = $('.vt-dialog-foot', form);
 			foot ? foot.parentNode.insertBefore(box, foot) : form.insertBefore(box, form.firstChild);
 		}
+		var fold = first && first.closest('details');
+		if (fold) fold.open = true;
 		if (first && first.focus) first.focus(); else if (box.isConnected) { box.focus(); box.scrollIntoView({ block: 'nearest' }); }
 	}
 
@@ -215,7 +220,7 @@
 				if (d && d.open && form.dataset.vtThen !== 'show') d.close();
 				var done = form.dataset.vtDone;
 				if (form.dataset.vtThen === 'go') { go(form.dataset.vtGo.replace('{id}', r.detail && r.detail.runoff_event_id || r.detail)); return; }
-				if (form.hasAttribute('data-vt-reset')) { form.reset(); dependents(form); }
+				if (form.hasAttribute('data-vt-reset')) { form.reset(); $$('[data-vt-many]', form).forEach(function (m) { m.vtSet([]); }); dependents(form); }
 				if (form.dataset.vtThen === 'reload') { try { sessionStorage.setItem('vt-toast', done || ''); } catch (e) {} reload(); return; }
 				if (form.dataset.vtThen === 'show') { showBallot(form, r.detail); return; }
 				return redraw().then(function () { if (done) toast(done); });
@@ -249,6 +254,8 @@
 		if (b) { b.closest('dialog').close(); return; }
 		b = e.target.closest('[data-vt-tab]');
 		if (b) { showTab(b.dataset.vtTab, true); return; }
+		b = e.target.closest('[data-vt-more]');
+		if (b) { addRow(b); return; }
 		b = e.target.closest('[data-vt-copy]');
 		if (b) {
 			var done = function () { toast('Link copied.'); };
@@ -258,6 +265,25 @@
 		}
 		b = e.target.closest('[data-vt-roster]');
 		if (b) { loadRoster(b); }
+	});
+	function addRow(b) {
+		var t = document.getElementById(b.dataset.vtMore), n = $$('.vt-office', b.parentNode).length;
+		var box = make('div');
+		box.innerHTML = t.innerHTML.replace(/__N__/g, n);
+		var row = box.firstElementChild;
+		b.parentNode.insertBefore(row, t);
+		wire(row);
+		$('input:not([type="hidden"])', row).focus();
+	}
+	// Moving the opening time moves the closing time with it, so voting stays as long as it was.
+	document.addEventListener('focusin', function (e) { if (e.target.dataset && e.target.dataset.vtMoves) e.target.dataset.vtWas = e.target.dataset.vtWas || e.target.value; });
+	document.addEventListener('focusout', function (e) {
+		var el = e.target, to = el.dataset && el.dataset.vtMoves && document.getElementById(el.dataset.vtMoves);
+		if (!to || !el.value || !to.value || el.value === el.dataset.vtWas) return;
+		// Read as UTC: only the difference matters, and no clock change can shift it.
+		var by = Date.parse(el.value + 'Z') - Date.parse(el.dataset.vtWas + 'Z');
+		if (!isNaN(by)) to.value = new Date(Date.parse(to.value + 'Z') + by).toISOString().slice(0, 16);
+		el.dataset.vtWas = el.value;
 	});
 	// Controls that show or hide a related part of a form.
 	document.addEventListener('change', function (e) { if (e.target.closest('.vt') && e.target.matches('select, [type="radio"]')) dependents(e.target.closest('form') || root); });
@@ -334,14 +360,16 @@
 			input.setAttribute('aria-activedescendant', items[at].id);
 			items[at].scrollIntoView({ block: 'nearest' });
 		}
+		var many = box.hasAttribute('data-vt-many') && manyPeople(box, input, hidden);
 		function pick(li) {
+			if (many) { close(); many(li.dataset.id, li.dataset.name); return; }
 			hidden.value = li.dataset.id;
 			input.value = li.dataset.name;
 			close();
 			hidden.dispatchEvent(new CustomEvent('vt:picked', { bubbles: true, detail: { id: li.dataset.id, name: li.dataset.name } }));
 		}
 		input.addEventListener('input', function () {
-			hidden.value = '';
+			if (!many) hidden.value = '';
 			clearTimeout(timer);
 			var q = input.value.trim();
 			if (q.length < 2) { close(); return; }
@@ -377,7 +405,44 @@
 			e.preventDefault();
 			if (li) pick(li);
 		});
-		input.addEventListener('blur', function () { setTimeout(close, 100); });
+		input.addEventListener('blur', function () {
+			// A full name typed out counts as choosing it, when only one player has it.
+			var same = $$('[role="option"]', list).filter(function (li) { return li.dataset.name.toLowerCase() === input.value.trim().toLowerCase(); });
+			if (!list.hidden && same.length === 1) pick(same[0]);
+			setTimeout(close, 100);
+		});
+	}
+
+	/** Several people in one picker: each becomes a chip above the box. Returns the function that adds one. */
+	function manyPeople(box, input, hidden) {
+		var people = [];
+		var chips = box.insertBefore(make('ul', { 'class': 'vt-chips', 'aria-label': 'Candidates added', hidden: '' }), input);
+		var note = box.appendChild(make('div', { 'class': 'vt-help', hidden: '' }));
+		function draw(say) {
+			hidden.value = people.map(function (p) { return p.id; }).join(',');
+			chips.textContent = '';
+			chips.hidden = note.hidden = !people.length;
+			people.forEach(function (p) {
+				var li = chips.appendChild(make('li', {}, p.name));
+				li.appendChild(make('button', { type: 'button', 'aria-label': 'Remove ' + p.name }, '✕')).onclick = function () {
+					people.splice(people.indexOf(p), 1);
+					draw(p.name + ' removed.');
+					markDirty(box);
+					input.focus();
+				};
+			});
+			note.textContent = people.length === 1 ? 'One candidate: members vote Yes or No.' : people.length + ' candidates: members choose between them.';
+			if (say) announce(say + (people.length ? ' ' + note.textContent : ''));
+		}
+		box.vtSet = function (list) { people = list; draw(); };
+		return function (id, name) {
+			input.value = '';
+			if (people.some(function (p) { return p.id === id; })) { announce(name + ' is already added.'); return; }
+			people.push({ id: id, name: name });
+			clearErrors(box.closest('.vt-field'));
+			draw(name + ' added.');
+			markDirty(box);
+		};
 	}
 
 	// ── One race on a ballot ──────────────────────────────────────────────
@@ -603,6 +668,11 @@
 	if ($('[data-vt-tab]')) {
 		var wanted = location.hash.slice(1);
 		if ($('[data-vt-tab="' + CSS.escape(wanted) + '"]')) showTab(wanted);
+		// Straight from creating it: show the finished ballot, unless something is still missing.
+		if (wanted === 'review') {
+			history.replaceState(null, '', location.pathname + location.search);
+			if ($('[data-vt-open="dlg-review"]')) openDialog('dlg-review');
+		}
 	}
 	// The manager's page keeps itself current while voting is open, but not in a hidden tab.
 	var every = +(root.dataset.vtPoll || 0) * 1000;

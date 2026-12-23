@@ -89,13 +89,13 @@ final class VotingFixture
         $hour = static fn (int $h) => VotingClock::toInput(gmdate('Y-m-d H:i:s', VotingClock::timestamp() + $h * 3600));
         $r = $this->as($this->officer, 'CreateEvent', $fields + [
             'ScopeType' => 'kingdom', 'ScopeId' => $this->kingdomId, 'EventType' => 'election', 'Title' => 'Test election',
-            'StartDate' => $hour(-1), 'EndDate' => $hour(48), 'AllowProvisional' => 1, 'HideResultsFromCandidateRunners' => 1,
+            'StartDate' => $hour(-1), 'EndDate' => $hour(48), 'AllowProvisional' => 1,
         ]);
         $event = (int) self::ok($r);
         $out = [];
         foreach ($races as $title => [$mode, $candidates]) {
             $type = $mode === 'yesno' ? 'yesno' : 'position';
-            $race = (int) self::ok($this->as($this->officer, 'AddRace', ['VotingEventId' => $event, 'RaceType' => $type, 'Title' => $title, 'VotingMode' => $mode, 'AllowAbstain' => 1, 'AllowNoneOfAbove' => 1]));
+            $race = (int) self::ok($this->as($this->officer, 'AddRace', ['VotingEventId' => $event, 'RaceType' => $type, 'Title' => $title, 'VotingMode' => $mode === 'yesno' ? '' : $mode, 'AllowNoneOfAbove' => 1]));
             $choices = [];
             foreach ($candidates as $c) {
                 $choices[] = (int) self::ok($this->as($this->officer, 'AddCandidate', ['VotingRaceId' => $race, 'CandidateMundaneId' => $c]));

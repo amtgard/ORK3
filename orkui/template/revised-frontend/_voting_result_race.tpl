@@ -20,14 +20,14 @@ if ($r['kind'] === 'confidence' && isset($r['yes'])) {
 	}
 }
 if ((int) $race['allow_none_of_above'] && $r['kind'] !== 'confidence' || ($r['nota'] ?? 0)) { $bars[] = ['None of the above', $r['nota'], $f['outcome'] === 'none_of_above', true]; }
-if ((int) $race['allow_abstain'] || ($r['abstain'] ?? 0)) { $bars[] = ['Abstained', $r['abstain'] ?? 0, false, true]; }
+if ($r['abstain'] ?? 0) { $bars[] = ['Abstained', $r['abstain'], false, true]; }
 if ($r['blank'] ?? 0) { $bars[] = ['Left blank', $r['blank'], false, true]; }
 $total = array_sum(array_column($bars, 1));
 $most  = max(1, ...array_column($bars ?: [[0, 0]], 1));
 $modes = ['plurality' => 'The most votes wins.', 'majority' => 'More than half was needed to win.', 'irv' => 'Ranked choice: candidates are removed one round at a time until someone has more than half.'];
 ?>
 <article class="vt-result">
-	<h2 class="vt-result-race"><?= htmlspecialchars($race['title']) ?><?= (int) $race['is_non_binding'] ? ' (advisory)' : '' ?></h2>
+	<h2 class="vt-result-race"><?= htmlspecialchars($race['title']) ?></h2>
 	<p class="vt-result-title"><?= htmlspecialchars($h['title']) ?></p>
 	<?php if ($h['detail'] !== ''): ?><p><?= htmlspecialchars($h['detail']) ?></p><?php endif; ?>
 	<?php if ($f['note'] !== ''): ?><p class="vt-pre"><strong><?= ['tie' => 'How the tie was broken:', 'override' => 'Reason given:', 'runoff' => 'Note:'][$f['how']] ?? 'Note:' ?></strong> <?= htmlspecialchars($f['note']) ?></p><?php endif; ?>
@@ -48,9 +48,9 @@ $modes = ['plurality' => 'The most votes wins.', 'majority' => 'More than half w
 	<?php endif; ?>
 
 	<?php if ($r['kind'] === 'confidence' && isset($r['yes'])): ?>
-	<p class="vt-muted vt-small">Yes needs more than half<?= $r['denominator_basis'] === 'ballots_cast' ? ' of everyone who answered, abstentions included' : ' of the Yes and No votes' ?>.</p>
+	<p class="vt-muted vt-small">Yes needs more than half of the Yes and No votes.</p>
 	<?php elseif (!$ranked && $race['race_type'] === 'position' && $r['kind'] === 'single'): ?>
-	<p class="vt-muted vt-small"><?= $modes[$race['voting_mode']] ?? '' ?><?= $race['voting_mode'] === 'majority' && $race['majority_denominator'] === 'ballots_cast' ? ' Abstentions count toward the total.' : '' ?><?= $race['nota_counts_as'] === 'no' ? ' “None of the above” can win, which means nobody is chosen.' : '' ?></p>
+	<p class="vt-muted vt-small"><?= $modes[$race['voting_mode']] ?? '' ?></p>
 	<?php endif; ?>
 	<?php if (!empty($r['quorum'])): ?>
 	<p class="vt-muted vt-small">Quorum: <?= (int) $r['quorum']['turnout'] ?> voted<?= $r['quorum']['required'] !== null ? ', ' . (int) $r['quorum']['required'] . ' needed' : '' ?>.<?= !empty($r['quorum']['overridden']) ? ' The election managers let the result stand: ' . htmlspecialchars($r['quorum']['note']) : '' ?></p>
@@ -71,6 +71,7 @@ $modes = ['plurality' => 'The most votes wins.', 'majority' => 'More than half w
 				<?php endforeach; ?>
 			</tr>
 			<?php endforeach; ?>
+			<?php if ($r['nota']): ?><tr><th scope="row">None of the above</th><?php foreach ($r['rounds'] as $rd): ?><td class="vt-num"><?= (int) $r['nota'] ?></td><?php endforeach; ?></tr><?php endif; ?>
 			<tr><th scope="row">Ballots with nobody left</th><?php foreach ($r['rounds'] as $rd): ?><td class="vt-num"><?= (int) $rd['exhausted_this_round'] ?></td><?php endforeach; ?></tr>
 			</tbody>
 		</table>

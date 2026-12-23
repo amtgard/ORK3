@@ -2,7 +2,7 @@
 /** Elections and althings for one kingdom or park. */
 $vt_title = 'Elections & Althings'; $vt_scope = $scope;
 $list_id  = ucfirst($scope['type']) . '_' . $scope['id'];
-$vt_actions = $can_run && $enabled ? '<a class="vt-btn vt-btn-main" href="' . UIR . 'Voting/create/' . $list_id . '">New election or althing</a>' : '';
+$vt_actions = $can_run && $enabled ? '<a class="vt-btn" href="' . UIR . 'Voting/create/' . $list_id . '&amp;type=althing">New althing</a><a class="vt-btn vt-btn-main" href="' . UIR . 'Voting/create/' . $list_id . '">New election</a>' : '';
 $groups = ['open' => [], 'work' => [], 'published' => [], 'done' => []];
 foreach ($events as $e) {
 	$paused = $e['status'] === 'draft' && $e['reopened_at'] !== null;
@@ -13,11 +13,11 @@ $heads = ['open' => 'Open now', 'work' => 'Being prepared or counted', 'publishe
 include __DIR__ . '/_voting_head.tpl';
 ?>
 	<?php if (!$enabled && $can_run && !$is_admin): ?>
-	<div class="vt-note"><p><strong>Online voting is not turned on for this kingdom.</strong> An ORK administrator can turn it on from this page.</p></div>
+	<div class="vt-note"><p><strong>You can hold elections and althings here, once online voting is turned on.</strong> It is off for this kingdom. Ask an ORK administrator to turn it on; they can do it from this page. Members do not see this page until then.</p></div>
 	<?php endif; ?>
 	<div id="vt-events" data-vt-section>
 	<?php if (!$events): ?>
-		<div class="vt-card vt-empty"><p>No elections or althings yet.</p></div>
+		<div class="vt-card vt-empty"><p>No elections or althings yet.<?= $can_run && $enabled ? ' For officers, start with New election. For proposals, New althing.' : '' ?></p></div>
 	<?php endif; ?>
 	<?php foreach ($groups as $g => $list): if (!$list) { continue; } ?>
 		<section class="vt-card">

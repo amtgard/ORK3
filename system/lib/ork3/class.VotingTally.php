@@ -5,11 +5,13 @@
  *
  * tally() takes one race and its counted ballots and returns the outcome.
  *
- * Race:   race_type, voting_mode, allow_none_of_above, nota_counts_as,
- *         majority_denominator, choices[id,label,withdrawn_at,...],
+ * Race:   race_type, voting_mode, choices[id,label,withdrawn_at,...],
  *         eliminations[{tied:[ids],eliminated:id}] (officer decisions on real
  *         last-place ties), ballots_total, quorum_*, eligible_count.
  * Ballot: ['votes' => [[choice_id, rank, is_abstain, is_nota], ...]].
+ *
+ * None of the above is a real contender in every method: a candidate has to
+ * beat it, or nobody is elected. Abstentions never help or hurt anyone.
  *
  * Outcomes: win, pass, fail, tie, no_majority, none_of_above, no_votes,
  * no_candidates, tie_at_elimination, tie_at_final, no_quorum, error.
@@ -113,11 +115,6 @@ class VotingTally
         return $result;
     }
 
-    private static function basis(array $race): string
-    {
-        return ($race['majority_denominator'] ?? 'choice_votes') === 'ballots_cast' ? 'ballots_cast' : 'choice_votes';
-    }
-
     private static function confidence(array $race, array $ballots): array
     {
         $yes_id = null;
@@ -160,32 +157,21 @@ class VotingTally
         if ($no_id === null) {
             $no += $nota;
             $nota = 0;
-        } elseif ($nota > 0 && !empty($race['nota_counts_as'])) {
-            if ($race['nota_counts_as'] === 'no') {
-                $no += $nota;
-            } else {
-                $abstain += $nota;
-            }
-            $nota = 0;
         }
 
-        $basis       = self::basis($race);
-        $denominator = $basis === 'ballots_cast' ? $yes + $no + $abstain + $nota : $yes + $no;
+        $denominator = $yes + $no;
         if ($yes + $no === 0) {
             $outcome = 'no_votes';
-        } elseif ($yes === $no && $yes * 2 === $denominator) {
+        } elseif ($yes === $no) {
             $outcome = 'tie';
-        } elseif ($yes * 2 > $denominator) {
-            $outcome = 'pass';
         } else {
-            $outcome = 'fail';
+            $outcome = $yes > $no ? 'pass' : 'fail';
         }
         return [
             'outcome' => $outcome,
             'yes' => $yes, 'no' => $no, 'abstain' => $abstain, 'nota' => $nota,
             'yes_choice_id' => $yes_id,
             'denominator' => $denominator,
-            'denominator_basis' => $basis,
             'winner_share' => $denominator > 0 ? round((max($yes, $no) / $denominator) * 100, 1) : 0,
             'tie' => $outcome === 'tie' ? true : null,
         ];
@@ -229,10 +215,7 @@ class VotingTally
         $base = ['winner_choice_id' => null, 'counts' => $counts, 'abstain' => $abstain, 'nota' => $nota,
             'tie' => null, 'natural_top_choice_id' => $natural_top];
 
-        // "None of the above counts as No" means it is a real contender: nobody is
-        // chosen unless a candidate beats it.
-        $nota_stands = ($race['nota_counts_as'] ?? null) === 'no' && $nota > 0;
-        if ($nota_stands && $nota >= $max) {
+        if ($nota > 0 && $nota >= $max) {
             return ['outcome' => 'none_of_above'] + $base;
         }
         if ($max === 0) {
@@ -250,20 +233,15 @@ class VotingTally
         if ($plur['outcome'] !== 'win' && $plur['outcome'] !== 'tie') {
             return $plur;
         }
-        $basis        = self::basis($race);
         $choice_votes = array_sum($plur['counts']); // withdrawn candidates' votes are still votes cast
-        $nota_against = ($race['nota_counts_as'] ?? null) === 'no' ? $plur['nota'] : 0;
-        $denominator  = $basis === 'ballots_cast'
-            ? $choice_votes + $plur['abstain'] + $plur['nota']
-            : $choice_votes + $nota_against;
+        $denominator  = $choice_votes + $plur['nota'];
         $leader = $plur['outcome'] === 'win' ? $plur['winner_choice_id'] : $plur['tie'][0];
         $votes  = $plur['counts'][$leader];
-        $plur['denominator']       = $denominator;
-        $plur['denominator_basis'] = $basis;
-        $plur['winner_share']      = $denominator > 0 ? round(($votes / $denominator) * 100, 1) : 0;
+        $plur['denominator']  = $denominator;
+        $plur['winner_share'] = $denominator > 0 ? round(($votes / $denominator) * 100, 1) : 0;
         // A tie is for breaking only when the tied candidates had every vote between
         // them. At 2-2-1 nobody is near half, which is a different question.
-        $tied = $plur['outcome'] === 'tie' && $votes * count($plur['tie']) === $choice_votes;
+        $tied = $plur['outcome'] === 'tie' && $votes * count($plur['tie']) === $denominator;
         if ($tied || ($plur['outcome'] === 'win' && $votes * 2 > $denominator)) {
             return $plur;
         }
@@ -280,6 +258,9 @@ class VotingTally
      * candidate's); only a tie that could change the result is put to an
      * officer, whose decision ('eliminations') removes one candidate and lets
      * the count carry on.
+     *
+     * None of the above is never removed, so it wins as soon as it holds at
+     * least half of the live ballots: by then no candidate can beat it.
      */
     private static function ranked(array $race, array $ballots): array
     {
@@ -308,9 +289,8 @@ class VotingTally
         $remaining = array_map(static fn ($c) => $c['id'], self::running($race['choices']));
         $decisions = is_array($race['eliminations'] ?? null) ? $race['eliminations'] : [];
         $rounds    = [];
-        $total     = count($sequences);
-        $common    = ['winner_choice_id' => null, 'tie' => null, 'abstained' => $abstain + $nota,
-            'abstain' => $abstain, 'nota' => $nota, 'total_ballots' => $total];
+        $total     = count($sequences) + $nota;
+        $common    = ['winner_choice_id' => null, 'tie' => null, 'abstain' => $abstain, 'nota' => $nota, 'total_ballots' => $total];
 
         while (true) {
             $counts = array_fill_keys($remaining, 0);
@@ -332,6 +312,10 @@ class VotingTally
                 $rounds[] = $round;
                 return ['outcome' => 'no_votes', 'rounds' => $rounds] + $common;
             }
+            if ($nota > 0 && $nota * 2 >= $live) {
+                $rounds[] = $round;
+                return ['outcome' => 'none_of_above', 'rounds' => $rounds] + $common;
+            }
 
             arsort($counts);
             $leader = array_key_first($counts);
@@ -348,8 +332,8 @@ class VotingTally
             asort($counts);
             $lowest = array_keys($counts, min($counts), true);
             sort($lowest);
-            // Two left and no majority can only be a dead heat.
-            if (count($counts) === 2) {
+            // Two left with every live ballot between them and no majority is a dead heat.
+            if (count($counts) === 2 && $nota === 0) {
                 $rounds[] = ['tie' => $lowest] + $round;
                 return array_merge($common, ['outcome' => 'tie_at_final', 'rounds' => $rounds, 'tie' => $lowest]);
             }

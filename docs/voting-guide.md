@@ -10,7 +10,8 @@ published once every open question about them is settled.
 
 Online voting is **off for every kingdom** until an ORK administrator turns it on. Open
 `Voting/index/Kingdom_<id>` (or **Elections & Althings** in the kingdom's Admin Tasks tab) and use
-**Turn on** at the bottom. It covers the kingdom and its parks. Turning it off stops new
+**Turn on** at the bottom. It covers the kingdom and its parks. Until then
+officers see a page saying it exists and who to ask; members see nothing. Turning it off stops new
 elections; voting that is already open carries on.
 
 Start with one or two kingdoms, and hold a practice vote before a real election.
@@ -33,24 +34,47 @@ manager who is not.
 
 ---
 
-## Holding a vote
+## Holding an election
 
-1. **Create it.** Title, opening and closing times, and optional settings. Times are typed in
-   Eastern Time. Voters see them in their own time zone.
-2. **Build the ballot.** Add offices and their candidates, Yes or No questions, or pick-one
-   questions. *How it is voted on and counted* chooses between:
-   - **Most votes wins** — even with less than half.
-   - **More than half** — if nobody gets there, you declare a winner with a reason, or hold a runoff.
-   - **Ranked choice** — voters rank; the last-placed candidate is removed each round and their
-     votes move to the next choice, until someone has more than half.
+1. **New election.** Beside each office, type the candidates' names and pick them from the list. Leave
+   an office empty if it is not up. The title and a one-week voting window are filled in; change
+   them if you like. Times are typed in Eastern Time, and voters see them in their own time zone.
+2. **Check the ballot.** You see it as voters will. **Looks right** opens it at the opening time;
+   **Open voting now** opens it at once. Nothing opens until you choose one, and changing the ballot
+   afterwards means checking it again.
+3. **Copy the voting link** and share it. While voting is open you see turnout, never results.
+4. **Publish** after it closes.
 
-   An office with **one candidate** becomes a Yes or No vote, and Yes needs more than half.
-3. **Review the ballot.** You see it as voters will. Mark it **ready** to open at the opening time, or
-   open it now. A ballot that is not marked ready never opens. Editing it takes the mark off.
-4. **While voting is open** you see turnout, never results. Copy the voting link to share it.
-5. **Decide the held ballots** after it closes, before anyone sees a result.
-6. **Settle anything undecided** — a tie, no majority, a missed quorum. What you write is published.
-7. **Publish.** You can take results down again; the history records it.
+An office with **one candidate** is a Yes or No vote, and Yes needs more than half. An office with two
+or more goes to whoever gets **the most votes**.
+
+**New althing** works the same way, with Yes or No questions in place of offices.
+
+From the second election on, **Use the same offices as…** starts from the last one, without its candidates.
+
+### When you need more
+
+**More options**, on the same page and later under *Dates and options*:
+
+- **More than half** — if nobody gets there, you declare a winner with a reason, or hold a runoff.
+- **Ranked choice** — voters rank; the last-placed candidate is removed each round and their votes
+  move to the next choice, until someone has more than half.
+- **None of the above** — offered beside two or more candidates. A candidate has to beat it, or nobody
+  is elected. It is never removed from a ranked count.
+- **Quorum** — how many people must vote for the result to count.
+- **Held ballots** — on to begin with; see below.
+
+These apply to every office. **Edit** on one office changes just that one. The ballot page can also
+add an office, or a question with several answers.
+
+Members can always abstain, and an abstention never helps or hurts anyone. Election managers who
+are candidates never see results before everyone else does.
+
+### After it closes
+
+If anything is unsettled you are asked about it before you can publish: held ballots first, then a
+tie, no majority or a missed quorum. What you write is published. You can take results down again; the
+history records it.
 
 ### Held ballots
 

@@ -123,6 +123,14 @@ fieldset.vt-set > legend { font-weight: 600; padding: 0; margin-bottom: 6px; }
 .vt-search-list li { padding: 10px; border-radius: 6px; cursor: pointer; }
 .vt-search-list li[aria-selected="true"], .vt-search-list li:not(.vt-search-none):hover { background: var(--vt-picked); }
 .vt-search-list small { display: block; color: var(--vt-muted); }
+/* One office on the new election page: its name beside the picker. */
+.vt-office { border-top: 1px solid var(--vt-line); padding: 12px 0; }
+.vt-office .vt-field { margin: 0; }
+.vt-office .vt-field + .vt-field { margin-top: 10px; }
+.vt-office + .vt-btn, .vt-office + template + .vt-btn { margin-top: 4px; }
+.vt-chips { list-style: none; margin: 0 0 6px; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.vt-chips li { display: inline-flex; align-items: center; gap: 2px; padding-left: 14px; border: 1px solid var(--vt-accent); border-radius: 999px; background: var(--vt-picked); font-weight: 600; overflow-wrap: anywhere; }
+.vt-chips button { width: 40px; height: 40px; flex: none; border: 0; border-radius: 50%; background: none; color: var(--vt-text); font: inherit; cursor: pointer; }
 .vt-inline-form { display: flex; gap: 8px; align-items: flex-start; flex-wrap: wrap; }
 .vt-inline-form > .vt-field { flex: 1 1 240px; margin: 0; }
 
@@ -139,6 +147,7 @@ fieldset.vt-race { min-width: 0; }
 .vt-option input { width: 20px; height: 20px; margin: 0; flex: none; accent-color: #2b6cb0; }
 .vt-option:has(input:checked) { background: var(--vt-picked); border-color: var(--vt-accent); box-shadow: inset 0 0 0 1px var(--vt-accent); }
 .vt-option-other { font-weight: 400; }
+.vt-option small { display: block; color: var(--vt-muted); font-weight: 400; }
 .vt-race .vt-btn-link { min-height: 36px; margin-top: 4px; }
 .vt-ranks { list-style: none; margin: 0 0 10px; padding: 0; display: grid; gap: 8px; }
 .vt-rank { display: flex; align-items: center; gap: 8px; border: 1px solid var(--vt-accent); background: var(--vt-picked); border-radius: 8px; padding: 6px 6px 6px 14px; font-weight: 600; }
@@ -202,6 +211,8 @@ fieldset.vt-race { min-width: 0; }
 .vt-dialog::backdrop { background: rgba(0,0,0,.5); }
 .vt-dialog h2 { margin-bottom: 10px; }
 .vt-dialog-foot { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; margin-top: 18px; }
+/* A long ballot scrolls behind its buttons. */
+.vt-dialog-foot-stay { position: sticky; bottom: -22px; z-index: 2; margin: 18px -22px -22px; padding: 14px 22px; background: var(--vt-card); border-top: 1px solid var(--vt-line); }
 
 .vt-toast { position: fixed; z-index: 10200; left: 50%; bottom: 24px; transform: translateX(-50%); max-width: calc(100vw - 24px); padding: 12px 18px; border-radius: 8px; background: #1a202c; color: #fff; font-weight: 600; box-shadow: 0 8px 24px rgba(0,0,0,.35); }
 html[data-theme="dark"] .vt-toast { background: #e2e8f0; color: #1a202c; }
@@ -217,6 +228,9 @@ html[data-theme="dark"] .vt-toast { background: #e2e8f0; color: #1a202c; }
     .vt-stack-table td { display: block; border: 0; padding: 2px 0; }
 }
 @media (min-width: 700px) {
+    .vt-office .vt-field:has(> .vt-search) { display: grid; grid-template-columns: 150px 1fr; align-items: start; }
+    .vt-office .vt-field > .vt-label:has(+ .vt-search) { padding-top: 11px; }
+    .vt-office .vt-field > .vt-error { grid-column: 2; }
     .vt-options-two { grid-template-columns: 1fr 1fr; }
 }
 @media (prefers-reduced-motion: no-preference) {

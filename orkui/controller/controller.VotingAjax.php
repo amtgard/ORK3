@@ -13,6 +13,7 @@
  */
 class Controller_VotingAjax extends Controller
 {
+    private const EVENT_FIELDS = ['Title', 'Description', 'StartDate', 'EndDate', 'AllowProvisional', 'QuorumType', 'QuorumValue', 'VotingMode', 'AllowNoneOfAbove'];
     /** Anything not listed must be a POST with the X-CSRF-Token header. Do not add an action that changes something. */
     private const READ_ONLY = ['banner', 'candidate_search', 'voter_search', 'eligibility_roster', 'external_ballot_form'];
 
@@ -85,22 +86,28 @@ class Controller_VotingAjax extends Controller
 
     public function edit_event($id = null)
     {
-        $this->run('UpdateEvent', ['VotingEventId' => (int) $id], ['EventType', 'Title', 'Description', 'StartDate', 'EndDate', 'HideResultsFromCandidateRunners', 'AllowProvisional', 'QuorumType', 'QuorumValue']);
+        $this->run('UpdateEvent', ['VotingEventId' => (int) $id], self::EVENT_FIELDS);
+    }
+
+    /** Dates, settings and the ballot in one go; $scope is "Kingdom_3" or "Park_5". */
+    public function create_event($scope = null)
+    {
+        $parsed = Model_Voting::parse_scope($scope);
+        if (!$parsed) {
+            $this->fail('That kingdom or park could not be found.');
+        }
+        $items = is_array($_POST['Items'] ?? null) ? array_slice($_POST['Items'], 0, 100, true) : [];
+        $this->run('CreateEvent', ['ScopeType' => $parsed['type'], 'ScopeId' => $parsed['id'], 'Items' => $items], [...self::EVENT_FIELDS, 'EventType']);
     }
 
     public function add_race($id = null)
     {
-        $this->run('AddRace', ['VotingEventId' => (int) $id], ['RaceType', 'VotingMode', 'Title', 'Rationale', 'AllowAbstain', 'AllowNoneOfAbove', 'NotaCountsAs', 'IsNonBinding', 'MajorityBasis']);
+        $this->run('AddRace', ['VotingEventId' => (int) $id], ['RaceType', 'Title', 'Rationale', 'Candidates', 'Typed', 'Options']);
     }
 
     public function edit_race($id = null)
     {
-        $this->run('EditRace', ['VotingRaceId' => (int) $id], ['Title', 'Rationale']);
-    }
-
-    public function edit_race_settings($id = null)
-    {
-        $this->run('EditRaceSettings', ['VotingRaceId' => (int) $id], ['VotingMode', 'AllowAbstain', 'AllowNoneOfAbove', 'NotaCountsAs', 'IsNonBinding', 'MajorityBasis']);
+        $this->run('EditRace', ['VotingRaceId' => (int) $id], ['Title', 'Rationale', 'VotingMode', 'AllowNoneOfAbove']);
     }
 
     public function remove_race($id = null)
