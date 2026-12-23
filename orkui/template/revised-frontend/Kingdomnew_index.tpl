@@ -678,10 +678,10 @@ if ($_upid > 0) {
 						</div>
 						<div class="kn-sub-wrap" id="kn-sub-wrap" style="position:relative">
 							<button class="kn-view-btn" id="kn-sub-btn" data-tip="Subscribe to calendar" aria-label="Subscribe to calendar"
-								onclick="(function(btn){var p=document.getElementById('kn-sub-pop');var r=btn.getBoundingClientRect();p.style.top=(r.bottom+6)+'px';p.style.right=(window.innerWidth-r.right)+'px';var show=p.style.display==='none';p.style.setProperty('display',show?'block':'none','important');event.stopPropagation();})(this)">
+								onclick="(function(btn){var p=document.getElementById('kn-sub-pop');var r=btn.getBoundingClientRect();var show=p.style.display==='none';p.style.setProperty('display',show?'block':'none','important');var w=p.offsetWidth||280;p.style.top=(r.bottom+6)+'px';p.style.right='auto';p.style.left=Math.max(8,Math.min(r.right-w,window.innerWidth-w-8))+'px';event.stopPropagation();})(this)">
 								<i class="fas fa-rss"></i>
 							</button>
-							<div class="kn-sub-pop" id="kn-sub-pop" style="display:none;position:fixed;z-index:9000;background:var(--ork-card-bg,#fff);border:1px solid var(--ork-input-border,#c3ccd7);border-radius:8px;box-shadow:var(--ork-shadow-dropdown);padding:12px 14px;width:280px;font-size:13px;color:var(--ork-text,#2d3748)">
+							<div class="kn-sub-pop" id="kn-sub-pop" style="display:none;position:fixed;z-index:9000;background:var(--ork-card-bg,#fff);border:1px solid var(--ork-input-border,#c3ccd7);border-radius:8px;box-shadow:var(--ork-shadow-dropdown);padding:12px 14px;width:min(280px,calc(100vw - 16px));font-size:13px;color:var(--ork-text,#2d3748)">
 								<div class="kn-sub-pop-title"><i class="fas fa-calendar-check" style="margin-right:5px"></i>Subscribe to Events</div>
 								<div class="kn-sub-pop-row">
 									<input class="kn-sub-url-input" id="kn-sub-url-input" type="text"
@@ -2116,7 +2116,7 @@ var KnBannerConfig = {
 					<div class="kn-admin-field kn-admin-recs-visibility-row" style="display:flex;align-items:flex-start;justify-content:space-between;gap:16px;padding:10px 0;border-bottom:1px solid var(--ork-divider,#e2e8f0);margin-bottom:12px">
 						<div>
 							<div style="font-size:13px;font-weight:600;color:var(--ork-text,#2d3748)">Recommendation Visibility</div>
-							<div style="font-size:12px;color:var(--ork-text-muted,#718096);margin-top:3px">When Private, besides the monarchy, only the submitter can see their own recommendations.</div>
+							<div style="font-size:12px;color:var(--ork-text-muted,#718096);margin-top:3px">Public: any logged-in player can see them (never visitors who are not logged in). Private: besides the monarchy, only the submitter can see their own recommendations.</div>
 						</div>
 						<select id="kn-admin-recs-public" style="font-size:13px;border-radius:6px;padding:5px 8px;flex-shrink:0">
 							<option value="1" <?= !empty($AwardRecsPublic) ? 'selected' : '' ?>>Public</option>
@@ -3695,6 +3695,10 @@ $.fn.dataTable.ext.search.push(function(settings, data, dataIndex) {
 	if (filter === 'all') return true;
 	var row = settings.aoData[dataIndex].nTr;
 	var rowFilter = row ? row.getAttribute('data-filter') : '';
+	// Snoozed (officers only see the attribute): its own bucket, excluded from the rest.
+	var snoozed = row && row.getAttribute('data-snoozed') === '1';
+	if (filter === 'snoozed') return snoozed;
+	if (snoozed) return false;
 	if (filter === 'open') return rowFilter !== 'already';
 	if (filter === 'mycircles') {
 		if (rowFilter === 'already') return false;

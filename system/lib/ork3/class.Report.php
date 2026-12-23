@@ -232,7 +232,7 @@ class Report extends Ork3
         }
 
         if (valid_id($request['Limit'])) {
-            $limit = " limit " . mysql_real_escape_string($request['Limit']);
+            $limit = " limit " . max(1, (int)$request['Limit']);
         }
 
         $sql = "select t.*, k.name as kingdom_name, k.parent_kingdom_id, park.name as park_name, e.name as event_name, d.event_start
@@ -641,6 +641,9 @@ class Report extends Ork3
                     // Award::effectiveIsLadder. The row templates used to recompute it
                     // as `Rank > 0`, which is circular for a rank-less ladder rec.
                     'IsLadder'       => !empty($rec['IsLadder']),
+                    // Same source. A Master peerage: rendered as the "M" pill and sorted
+                    // as the "M" stop, never by the rank someone happened to type.
+                    'IsMaster'       => !empty($rec['IsMaster']),
                     'Persona'        => $rec['Persona'] ?? '',
                     'AwardName'      => $rec['AwardName'] ?? '',
                     'ParkId'         => (int)($rec['ParkId'] ?? 0),
@@ -1412,12 +1415,17 @@ class Report extends Ork3
             . ")";
 
         $dir = (strtolower((string)($request['SortDir'] ?? 'desc')) === 'asc') ? 'ASC' : 'DESC';
+        // A Master award is a single award, not a rung, but the rec form accepts a
+        // rank for it and people type anything. Sort every master as the "M" stop
+        // (RANK_FILTER_MASTER) so masters cluster at the top instead of scattering
+        // by whatever number was entered. MAX() keeps it valid under the GROUP BY.
+        $rankSort = "IF(MAX($isMasterExpr), " . self::RANK_FILTER_MASTER . ", COALESCE(recs.rank,0))";
         switch ((string)($request['SortKey'] ?? 'date')) {
-            case 'recip': $order = "m.persona $dir, award_name ASC, COALESCE(recs.rank,0) ASC";
+            case 'recip': $order = "m.persona $dir, award_name ASC, $rankSort ASC";
                 break;
-            case 'award': $order = "award_name $dir, COALESCE(recs.rank,0) $dir, m.persona ASC";
+            case 'award': $order = "award_name $dir, $rankSort $dir, m.persona ASC";
                 break;
-            case 'rank':  $order = "COALESCE(recs.rank,0) $dir, award_name ASC, m.persona ASC";
+            case 'rank':  $order = "$rankSort $dir, award_name ASC, m.persona ASC";
                 break;
             case 'supp':  $order = "support_count $dir, MIN(recs.date_recommended) DESC";
                 break;
@@ -1932,7 +1940,10 @@ class Report extends Ork3
 
         $name_where = '';
         if (!empty($request['Name'])) {
-            $safeName = str_replace(["'", '%', '_', '\\'], ["\'\'", '\\%', '\\_', '\\\\'], $request['Name']);
+            // LIKE wildcards first (so a typed % or _ matches itself), then the
+            // string escape; the old single str_replace escaped its own backslashes
+            // and turned any apostrophe into a broken query.
+            $safeName = mysql_real_escape_string(addcslashes((string)$request['Name'], '\\%_'));
             $name_where = " and u.name like '%{$safeName}%'";
         }
         $limit_clause = isset($request['Limit']) && is_numeric($request['Limit']) ? 'LIMIT ' . (int)$request['Limit'] : '';
@@ -2283,7 +2294,7 @@ class Report extends Ork3
         if (valid_id($request['UnitId'])) {
             $sql .= " and a.unit_id = '" . mysql_real_escape_string($request['UnitId']) . "'";
         }
-        if (valid_id($request['MundandeId'])) {
+        if (valid_id($request['MundaneId'])) {
             $sql .= " and a.mundane_id = '" . mysql_real_escape_string($request['MundaneId']) . "'";
         }
         if (valid_id($request['ClassId'])) {
@@ -2359,16 +2370,16 @@ class Report extends Ork3
             $sql .= " and a.kingdom_id IN (" . implode(',', array_map('intval', Ork3::$Lib->kingdom->GetStatsKingdomIds($request['KingdomId']))) . ")";
         }
         if (valid_id($request['ParkId'])) {
-            $sql .= " and a.park_id = $request[ParkId]";
+            $sql .= " and a.park_id = " . (int)$request['ParkId'];
         }
         if (valid_id($request['UnitId'])) {
-            $sql .= " and a.unit_id = $request[UnitId]";
+            $sql .= " and a.unit_id = " . (int)$request['UnitId'];
         }
-        if (valid_id($request['MundandeId'])) {
-            $sql .= " and a.mundane_id = $request[MundaneId]";
+        if (valid_id($request['MundaneId'])) {
+            $sql .= " and a.mundane_id = " . (int)$request['MundaneId'];
         }
         if (valid_id($request['ClassId'])) {
-            $sql .= " and a.class_id = $request[ClassId]";
+            $sql .= " and a.class_id = " . (int)$request['ClassId'];
         }
 
         logtrace('AttendanceForDate', array($request, $sql));
@@ -2429,22 +2440,45 @@ class Report extends Ork3
     public function GetAuthorizations($request)
     {
         logtrace("GetAuthorizations", $request);
+        if (!is_array($request)) {
+            $request = array();
+        }
+        $request += array('Type' => null, 'Id' => null, 'Officers' => null, 'Token' => null);
+
+        // A list scoped to one park, kingdom, event or unit is public (the unit
+        // page shows a unit's managers to any visitor). Anything else is the
+        // system-wide list of who holds which permission, site admins included,
+        // and is for a signed-in site admin only. A scoped Type with no real Id
+        // counts as system-wide: "park_id = 0" matches every grant that is not
+        // tied to a park, which is most of the table.
+        $scoped = in_array($request['Type'], array(AUTH_PARK, AUTH_KINGDOM, AUTH_EVENT, AUTH_UNIT), true)
+            && valid_id($request['Id']);
+        if (!$scoped) {
+            $denied = $this->_authorizeGlobalAdmin($request['Token']);
+            if ($denied !== null) {
+                return array('Status' => $denied, 'Authorizations' => array());
+            }
+            $request['Id'] = 0;
+        }
+        $scope_id = (int)$request['Id'];
+
         $restrict_clause = array();
-        switch ($request['Type']) {
+        $order_by = array();
+        switch ($scoped ? $request['Type'] : null) {
             case AUTH_PARK:
-                $restrict_clause[] = "a.park_id = '" . mysql_real_escape_string($request['Id']) . "'";
+                $restrict_clause[] = "a.park_id = " . $scope_id;
                 $order_by[] = "p.name";
                 break;
             case AUTH_KINGDOM:
-                $restrict_clause[] = "a.kingdom_id = '" . mysql_real_escape_string($request['Id']) . "'";
+                $restrict_clause[] = "a.kingdom_id = " . $scope_id;
                 $order_by[] = "k.name";
                 break;
             case AUTH_EVENT:
-                $restrict_clause[] = "a.event_id = '" . mysql_real_escape_string($request['Id']) . "'";
+                $restrict_clause[] = "a.event_id = " . $scope_id;
                 $order_by[] = "e.name";
                 break;
             case AUTH_UNIT:
-                $restrict_clause[] = "a.unit_id = '" . mysql_real_escape_string($request['Id']) . "'";
+                $restrict_clause[] = "a.unit_id = " . $scope_id;
                 $order_by[] = "u.name";
                 break;
             default:
@@ -3538,7 +3572,7 @@ class Report extends Ork3
                             (select mundane_id, sum(monthly_credits) as total_monthly_credits
                                 from
                                     (select
-                							least(sum(credits), " . mysql_real_escape_string($request['MonthlyCreditMaximum']) . ") as monthly_credits, a.mundane_id
+                							least(sum(credits), " . (float)$request['MonthlyCreditMaximum'] . ") as monthly_credits, a.mundane_id
             							from ork_attendance a
             								left join ork_mundane m on a.mundane_id = m.mundane_id
             							where
@@ -3548,7 +3582,7 @@ class Report extends Ork3
                         left join
                             (select mundane_id, sum(daily_credits) as daily_credits, sum(rop_limited_credits) as rop_limited_credits
                                 from
-                                    (select least(" . mysql_real_escape_string($request['MonthlyCreditMaximum']) . ", sum(daily_credits)) as daily_credits, least(" . mysql_real_escape_string($request['MonthlyCreditMaximum']) . ", sum(rop_credits)) rop_limited_credits, mundane_id
+                                    (select least(" . (float)$request['MonthlyCreditMaximum'] . ", sum(daily_credits)) as daily_credits, least(" . (float)$request['MonthlyCreditMaximum'] . ", sum(rop_credits)) rop_limited_credits, mundane_id
                                         from
                                             (select
                         							max(credits) as daily_credits, 1 as rop_credits, a.mundane_id, a.date, a.date_month
@@ -7821,16 +7855,26 @@ class Report extends Ork3
         $rsCompletionRate = ($rsStarts > 0) ? min(100.0, round(100.0 * $rsCompletions / $rsStarts, 1)) : null;
         $rsInProgress  = $this->_rfuScalar("SELECT COUNT(*) AS c FROM `{$p}survey_draft`");
         // Duration is stored only for fully linked responses (partial responses
-        // have it stripped by design), so this is the average over those.
-        $rsAvgMinutes = 0;
+        // have it stripped by design). It runs from opening the runner to
+        // submitting, so a tab left open for days counts as days: a plain
+        // average sat at 166 minutes while the median was just over one. The
+        // card shows the median, with the 95th percentile for the long tail.
+        $rsDurations = array();
         $this->db->Clear();
         $r = $this->db->query(
-            "SELECT AVG(duration_seconds) AS a FROM `{$p}survey_response`
+            "SELECT duration_seconds AS d FROM `{$p}survey_response`
               WHERE is_test = 0 AND duration_seconds IS NOT NULL AND duration_seconds > 0"
         );
-        if ($r !== false && $r->next() && $r->a !== null) {
-            $rsAvgMinutes = round(((float)$r->a) / 60, 1);
+        if ($r !== false) {
+            while ($r->next()) {
+                $rsDurations[] = (int)$r->d;
+            }
         }
+        $rsMedianSec = self::DurationQuantile($rsDurations, 0.5);
+        $rsP95Sec    = self::DurationQuantile($rsDurations, 0.95);
+        $rsMedianMinutes = ($rsMedianSec === null) ? '—' : round($rsMedianSec / 60, 1);
+        $rsP95Minutes    = ($rsP95Sec === null) ? '—' : round($rsP95Sec / 60, 1);
+        $rsDurationSfx   = ($rsMedianSec === null) ? null : ' min';
         $rsConsent = array('full' => 0, 'partial' => 0, 'anonymous' => 0);
         foreach ($this->_rfuBreakdown("SELECT consent AS k, COUNT(*) AS c FROM `{$p}survey_response` WHERE is_test = 0 GROUP BY consent") as $row) {
             $rsConsent[$row['k']] = $row['c'];
@@ -7888,7 +7932,8 @@ class Report extends Ork3
                 $this->_rfuKpi('Active players who have answered a survey', $rsActiveRespondents, $denom, $pct($rsActiveRespondents), 'distinct respondents who also attended in the past 2 years — the active-player share that has taken part', null, null, 'of active players'),
                 $this->_rfuKpi('Completion rate', $rsCompletionRate, null, null, 'players who finished a survey ÷ players who opened it to answer', null, null, null, '%', 1),
                 $this->_rfuKpi('Surveys in progress', $rsInProgress, null, null, 'saved drafts — a player part-way through a survey they can resume'),
-                $this->_rfuKpi('Average time to complete', $rsAvgMinutes, null, null, 'minutes, across responses that carry a duration (only fully linked responses do — it is withheld from the others to protect identity)', null, null, null, ' min', 1),
+                $this->_rfuKpi('Typical time to complete', $rsMedianMinutes, null, null, 'median minutes from opening a survey to submitting it, so half of respondents were quicker. Only fully linked responses carry a duration (it is withheld from the others to protect identity). A plain average is not shown: a few tabs left open for days dragged it to hours.', null, null, null, $rsDurationSfx, 1),
+                $this->_rfuKpi('95% finish within', $rsP95Minutes, null, null, 'the 95th percentile of the same durations — the long tail, not counting the rare response left open for days', null, null, null, $rsDurationSfx, 1),
                 $this->_rfuKpi('Responses linked to a profile', $rsConsent['full'], $rsTotal, $rsLinkedPct, 'respondents who chose the full-identity option on the data gate', null, null, 'of responses'),
             ),
             'charts' => array(
@@ -8619,6 +8664,7 @@ class Report extends Ork3
                 $featFees,
                 $featFeast,
                 $featSignin,
+                $this->_rfuAccountHelperFeature($denom, $pct, $share, $activeKingdoms, $kPct),
                 $featBanners,
                 $featCalendar,
                 $featEventType,
@@ -9297,6 +9343,89 @@ class Report extends Ork3
     }
 
     /**
+     * Account Helper (in-person QR account recovery, shipped 2026-12-16). Listed
+     * with Rose's day-of sign-in and self-registration card: it is the third QR
+     * tool an officer uses at the field, so readers find the family together.
+     */
+    private function _rfuAccountHelperFeature($denom, $pct, $share, $activeKingdoms, $kPct)
+    {
+        $p = DB_PREFIX;
+
+        // --- Account Helper (in-person QR account recovery, 2026-12-16) ----------
+        // Codes live in ork_account_recovery, which prunes itself: issuing a new
+        // code deletes the player's open one, and their spent or expired codes go a
+        // day later. Redeems are permanent in ork_danger_audit, so every "recovered"
+        // figure reads from there and only the code counts are a floor.
+        $acrIssued  = $this->_rfuScalar("SELECT COUNT(*) AS c FROM `{$p}account_recovery`");
+        $acrOpen    = $this->_rfuScalar("SELECT COUNT(*) AS c FROM `{$p}account_recovery` WHERE used_at IS NULL AND expires_at > NOW()");
+        $acrExpired = $this->_rfuScalar("SELECT COUNT(*) AS c FROM `{$p}account_recovery` WHERE used_at IS NULL AND expires_at <= NOW()");
+        $acrIssuers = $this->_rfuScalar("SELECT COUNT(DISTINCT created_by) AS c FROM `{$p}account_recovery`");
+        $acrAudit   = "`{$p}danger_audit` da WHERE da.method_call = 'AccountRecovery::Redeem'";
+        $acrRedeems = $this->_rfuScalar("SELECT COUNT(*) AS c FROM {$acrAudit}");
+        $acrPlayers = $this->_rfuScalar("SELECT COUNT(DISTINCT da.entity_id) AS c FROM {$acrAudit}");
+        $acrOfficers = $this->_rfuScalar("SELECT COUNT(DISTINCT da.by_whom_id) AS c FROM {$acrAudit} AND da.by_whom_id > 0");
+        $acrGainedEmail = $this->_rfuScalar(
+            "SELECT COUNT(*) AS c FROM {$acrAudit}
+                AND JSON_VALUE(da.parameters, '$.EmailChanged') = '1'
+                AND COALESCE(JSON_VALUE(da.prior_state, '$.Email'), '') = ''"
+        );
+        $acrNewUsername = $this->_rfuScalar(
+            "SELECT COUNT(*) AS c FROM {$acrAudit} AND JSON_VALUE(da.parameters, '$.UsernameChanged') = '1'"
+        );
+        $acrSignedIn = $this->_rfuScalar(
+            "SELECT COUNT(*) AS c FROM {$acrAudit} AND JSON_VALUE(da.parameters, '$.LoggedIn') = '1'"
+        );
+        $acrKingdoms = $this->_rfuScalar(
+            "SELECT COUNT(DISTINCT m.kingdom_id) AS c
+               FROM `{$p}danger_audit` da
+               JOIN `{$p}mundane` m ON m.mundane_id = da.entity_id
+               JOIN `{$p}kingdom` k ON k.kingdom_id = m.kingdom_id AND k.active = 'Active'
+              WHERE da.method_call = 'AccountRecovery::Redeem'"
+        );
+        $acrMonthBreak = $this->_rfuBreakdown(
+            "SELECT DATE_FORMAT(MIN(da.modified_at), '%b %Y') AS k, COUNT(*) AS c
+               FROM {$acrAudit}
+                AND da.modified_at >= DATE_SUB(CURDATE(), INTERVAL 12 MONTH)
+              GROUP BY DATE_FORMAT(da.modified_at, '%Y-%m') ORDER BY MIN(da.modified_at) ASC"
+        );
+        $featRecovery = array(
+            'key'         => 'account_helper',
+            'title'       => 'Account Helper',
+            'description' => 'In-person account recovery, added December 16, 2026. An officer who can edit a player shows a QR code from their profile; the player scans it and sets a new password, username and email on their phone, no email on file needed.',
+            'kpis' => array(
+                $this->_rfuKpi('Accounts recovered', $acrRedeems, null, null, 'codes scanned and saved, from the permanent audit log'),
+                $this->_rfuKpi('Players recovered', $acrPlayers, $denom, $pct($acrPlayers), 'distinct players who got back into the ORK this way'),
+                $this->_rfuKpi('Gained an email address', $acrGainedEmail, $acrRedeems, $share($acrGainedEmail, $acrRedeems), 'recoveries where the account had no email before, so the forgot-password email could not have reached them', null, null, 'of recoveries'),
+                $this->_rfuKpi('Picked a new username', $acrNewUsername, $acrRedeems, $share($acrNewUsername, $acrRedeems), 'recoveries where the player changed their username as well', null, null, 'of recoveries'),
+                $this->_rfuKpi('Signed in on the spot', $acrSignedIn, $acrRedeems, $share($acrSignedIn, $acrRedeems), 'recoveries that ended with the phone signed in; the rest were suspended or penalty-box players who got credentials only', null, null, 'of recoveries'),
+                $this->_rfuKpi('Officers who have recovered someone', $acrOfficers, null, null, 'distinct officers credited with a completed recovery'),
+                $this->_rfuKpi('Kingdoms where it has been used', $acrKingdoms, $activeKingdoms, $kPct($acrKingdoms), 'by the recovered player\'s current kingdom', null, null, 'of active kingdoms'),
+                $this->_rfuKpi('Codes issued', $acrIssued, null, null, 'a floor: a replaced code is deleted at once and a spent or expired one a day after that player\'s next code'),
+                $this->_rfuKpi('Codes that expired unscanned', $acrExpired, null, null, 'issued but never used within 15 minutes, as far as the table still shows; ' . number_format($acrOpen) . ' open right now'),
+                $this->_rfuKpi('Officers who have issued a code', $acrIssuers, null, null, 'distinct officers with a code still on record, including tries that were never scanned'),
+            ),
+            'charts' => array(
+                $this->_rfuChartFromBreakdown('rfu-acr-month', 'column', 'Accounts recovered by month (last 12 months)', $acrMonthBreak, 'Recoveries'),
+            ),
+            'links' => array(
+                $this->_rfuKingdomTileFromSql(
+                    'Kingdoms using Account Helper',
+                    "SELECT k.kingdom_id, k.name, COUNT(*) AS c
+                       FROM `{$p}danger_audit` da
+                       JOIN `{$p}mundane` m ON m.mundane_id = da.entity_id
+                       JOIN `{$p}kingdom` k ON k.kingdom_id = m.kingdom_id AND k.active = 'Active'
+                      WHERE da.method_call = 'AccountRecovery::Redeem'
+                      GROUP BY k.kingdom_id, k.name ORDER BY c DESC, k.name ASC",
+                    'recovery',
+                    'recoveries'
+                ),
+            ),
+        );
+
+        return $featRecovery;
+    }
+
+    /**
      * Run a single-column scalar COUNT-style query and return it as an int.
      * The query MUST alias its scalar as `c`. Matches the file's $this->db
      * query/next idiom; Clear() first to drop stale PDO bindings.
@@ -9412,6 +9541,28 @@ class Report extends Ork3
      * @param string|null $delta    Preformatted signed percent string (e.g. '+37%'); null when N/A.
      * @param string|null $deltaDir 'up' | 'down' | 'flat' — drives the colored delta pill.
      */
+    /**
+     * Quantile of a list of durations (seconds), linear interpolation between
+     * the two nearest ranks. $q = 0.5 is the median. Null for an empty list.
+     * Non-positive values are ignored, matching the query that feeds it.
+     *
+     * @param int[]|float[] $seconds
+     */
+    public static function DurationQuantile(array $seconds, float $q): ?float
+    {
+        $v = array_values(array_filter(array_map('floatval', $seconds), fn ($x) => $x > 0));
+        $n = count($v);
+        if ($n === 0) {
+            return null;
+        }
+        sort($v);
+        $q = max(0.0, min(1.0, $q));
+        $pos = $q * ($n - 1);
+        $lo = (int)floor($pos);
+        $hi = (int)ceil($pos);
+        return $v[$lo] + ($v[$hi] - $v[$lo]) * ($pos - $lo);
+    }
+
     private function _rfuKpi($label, $value, $denom, $pct, $hint, $delta = null, $deltaDir = null, $pctLabel = null, $suffix = null, $decimals = 0)
     {
         $kpi = array(

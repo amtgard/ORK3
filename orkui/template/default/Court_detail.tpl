@@ -6739,17 +6739,36 @@ window.CP_TRACK_DEF = <?= json_encode(cp_track_def(), JSON_HEX_TAG | JSON_HEX_AM
 
     window.cpOpenCompleteModal = function() {
         if (!cpCanIssueAwards) { cpAlert(CP_NOT_ISSUER_MSG, 'Complete Court'); return; }
-        var unresolved = 0, staged = 0, stagedRows = [];
+        var unresolved = 0, staged = 0, given = 0, stagedRows = [];
         courtAwards.forEach(function(a) {
             if (a.Status === 'planned' || a.Status === 'announced') unresolved++;
             else if (a.Status === 'staged') { staged++; stagedRows.push(a); }
+            else if (a.Status === 'given') given++;
         });
         var lead = gid('cp-complete-lead');
         var opts = gid('cp-complete-opts');
         var fail = gid('cp-complete-fail');
         fail.style.display = 'none'; fail.innerHTML = '';
         opts.innerHTML = '';
-        if (unresolved > 0) {
+        if (unresolved > 0 && staged === 0 && given === 0) {
+            // Nothing has been marked Given on this court. Closing now would grant
+            // nothing — an officer who read "Lock as Plan" as the bulk grant lands
+            // here (court 63, Dec 2026). Say so and point at Record Court first.
+            lead.innerHTML = '<strong>Nothing has been recorded yet.</strong> All <strong>' + unresolved + '</strong> award' +
+                (unresolved === 1 ? ' is' : 's are') + ' still planned and none ' + (unresolved === 1 ? 'is' : 'are') +
+                ' marked Given. Completing now closes this court <strong>without granting anything</strong>. ' +
+                'To grant them, go to Record Court and use “Mark all remaining Given”, then Finalize.' + CP_ONE_WAY_NOTE;
+            opts.innerHTML =
+                '<a class="cp-complete-opt cp-co-primary" href="' + uir + 'Court/record/' + courtId + '" style="text-decoration:none"><i class="fas fa-clipboard-check"></i><div>' +
+                    '<div class="cp-co-title">Record Court first</div>' +
+                    '<div class="cp-co-desc">Mark the awards Given (one by one, or all at once), then come back to finalize.</div></div></a>' +
+                '<div class="cp-complete-opt cp-co-danger" onclick="cpDoFinalize(1)"><i class="fas fa-forward"></i><div>' +
+                    '<div class="cp-co-title">Skip All and Close</div>' +
+                    '<div class="cp-co-desc">Mark all ' + unresolved + ' as skipped and complete. Nothing is granted.</div></div></div>' +
+                '<div class="cp-complete-opt cp-co-danger" onclick="cpDoFinalize(0)"><i class="fas fa-times"></i><div>' +
+                    '<div class="cp-co-title">Close Without Granting</div>' +
+                    '<div class="cp-co-desc">Complete with nothing granted. The planned awards resurface on the next court.</div></div></div>';
+        } else if (unresolved > 0) {
             lead.innerHTML = '<strong>' + unresolved + '</strong> award' + (unresolved === 1 ? ' is' : 's are') +
                 ' still unresolved (not granted or skipped)' +
                 (staged > 0 ? ', and <strong>' + staged + '</strong> grant' + (staged === 1 ? ' is' : 's are') + ' staged to finalize' : '') +

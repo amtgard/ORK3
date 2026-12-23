@@ -60,7 +60,7 @@ if (($_SERVER['HTTP_HOST'] ?? '') === 'staging.amtgard.com') {
 			// than a dangling separator.
 			echo htmlspecialchars($_titleLeaf, ENT_QUOTES);
 		} else {
-			echo htmlspecialchars((strlen($page_title)>0?"ORK 3: ":"ORK 3").ucwords($page_title), ENT_QUOTES);
+			echo htmlspecialchars((strlen($page_title)>0?"ORK 3: ":"ORK 3").(!empty($page_title_verbatim) ? $page_title : ucwords($page_title)), ENT_QUOTES);
 		}
 		?></title>
 		<link rel="icon" type="image/png" sizes="32x32" href="<?= HTTP_ASSETS ?>images/favicon-32x32.png">

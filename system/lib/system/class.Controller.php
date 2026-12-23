@@ -195,6 +195,10 @@ class Controller
             'Controller_CmsAjax',
             'Controller_ScrolleryAjax',
             'Controller_DuesAjax',
+            // Public Account Helper page: a stale session must not bounce the
+            // phone to Login (leaking the code in the return URL); on success
+            // the page replaces the session itself.
+            'Controller_Recovery',
         ]);
         // Loaded before the token check because that check needs it; the nav's
         // admin flag below reuses the same instance.
