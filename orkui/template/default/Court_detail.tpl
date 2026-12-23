@@ -460,7 +460,14 @@ html[data-theme="dark"] .cp-send-local-btn[data-tip]:hover::after { background: 
 .cp-sort-dir-label { align-self: center; font-size: 12px; font-weight: 600; color: #4a5568; }
 html[data-theme="dark"] .cp-sort-dir-label { color: #cbd5e0; }
 .cp-sort-hint { font-size: 12px; color: #718096; margin: 8px 0 0; line-height: 1.4; }
+.cp-sort-lists { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
+.cp-sort-list { display: flex; flex-direction: column; gap: 6px; min-height: 40px; }
+.cp-sort-lists > div { display: flex; flex-direction: column; border: 1px solid #e2e8f0; border-radius: 8px; padding: 8px; }
+.cp-sort-list .cp-giver-pill { justify-content: center; width: 100%; }
+.cp-sort-empty { font-size: 12px; color: #718096; text-align: center; padding: 6px 0; }
 .cp-sort-num { font-weight: 700; }
+html[data-theme="dark"] .cp-sort-lists > div { border-color: #2d3748; }
+html[data-theme="dark"] .cp-sort-empty { color: #a0aec0; }
 .cp-sort-group { display: flex; align-items: center; gap: 8px; font-size: 13px; cursor: pointer; }
 .cp-sort-group input { width: auto; margin: 0; }
 html[data-theme="dark"] .cp-sort-label { color: #cbd5e0; }
@@ -2247,7 +2254,7 @@ $_stat_html = function ($type) use ($_track_counts) {
                     <div class="cp-about-section">Building Your List</div>
                     <ul class="cp-about-list">
                         <li>Pull awards from <strong>Add from Recs</strong>, or use <strong>+ Award</strong> and <strong>+ Title</strong> for anyone. <strong>+ Note</strong> puts non-award business on the order, such as announcements or an officer changeover, and can name the people it is about.</li>
-                        <li><strong>Sort this Court</strong> sets a reading order by <strong>Persona Name</strong>, <strong>Park</strong>, <strong>Award Precedence</strong> or <strong>Grantor</strong>, one after another, and can <strong>Group by Recipient</strong>. Then drag a row by <i class="fas fa-grip-vertical cp-about-arrow"></i> or use its <i class="fas fa-arrow-up cp-about-arrow"></i><i class="fas fa-arrow-down cp-about-arrow"></i> arrows.</li>
+                        <li><strong>Sort this Court</strong> sets a reading order by <strong>Persona Name</strong>, <strong>Park</strong>, <strong>Award Precedence</strong> or <strong>Granting Officer</strong>, one after another, and can <strong>Group by Recipient</strong>. Then drag a row by <i class="fas fa-grip-vertical cp-about-arrow"></i> or use its <i class="fas fa-arrow-up cp-about-arrow"></i><i class="fas fa-arrow-down cp-about-arrow"></i> arrows.</li>
                         <li>Expand a row, or use <strong>Expand all</strong>, for the <strong>Public Comment</strong> (published on the Court Report), <strong>Internal Notes</strong>, <strong>Pass to Local</strong> and the <strong>artisans</strong> to thank. Changes save themselves a few seconds after you stop.</li>
                         <li>The <span class="cp-grantor-pill"><i class="fas fa-hand-holding-heart" aria-hidden="true"></i><span class="cp-grantor-seat"><i class="fas fa-crown" aria-hidden="true"></i> Monarch</span></span> pill is the <strong>grantor</strong>: who gives the award. Click the one under the court&rsquo;s name to choose for the whole court, or the one on an award to change just that award. A crown is a kingdom officer, a tree is a park officer.</li>
                         <li>On a court held at a park, <strong>Edit Details</strong> sets the <strong>Court Type</strong>: a Kingdom Court gives its awards from the kingdom.</li>
@@ -3906,8 +3913,9 @@ window.CP_TRACK_DEF = <?= json_encode(cp_track_def(), JSON_HEX_TAG | JSON_HEX_AM
         { key: 'precedence', label: 'Award Precedence', asc: '1 \u2192 10', desc: '10 \u2192 1',
           dirLabel: 'Ladder Rank',
           hint: 'Click in the order you want the award types. Other and custom awards count as Ladder, associate titles as Noble.' },
-        { key: 'grantor',    label: 'Grantor',          asc: '1 \u2192 10', desc: '10 \u2192 1',
-          hint: 'Click in the order you want. 1 \u2192 10 follows these numbers; 10 \u2192 1 reverses it. Awards with no officer as grantor go last.' }
+        { key: 'grantor',    label: 'Granting Officer',
+          lists: { from: 'Available Grantors', to: 'Sorted Grantors' },
+          hint: 'Awards sort by grantor from the top of Sorted Grantors to the bottom. Tap or click a name to move it across. Any left under Available follow in the order shown, and awards with no officer as grantor go last.' }
     ];
     var cpSortLevels = [], cpSortGroup = false;   // kept while the page is open
 
@@ -3922,6 +3930,36 @@ window.CP_TRACK_DEF = <?= json_encode(cp_track_def(), JSON_HEX_TAG | JSON_HEX_AM
         if (pressed !== undefined) b.setAttribute('aria-pressed', pressed ? 'true' : 'false');
         b.onclick = onClick;
         return b;
+    }
+    // A pick list: names move from the left column to the foot of the right one,
+    // and back. The right column reads top to bottom.
+    function cpSortLists(level, field, i) {
+        var row = document.createElement('div');
+        row.className = 'cp-sort-lists';
+        var rest = cpCourtSort.fullOrder(level.field, level.order).slice(level.order.length);
+        [[field.lists.from, rest, false], [field.lists.to, level.order, true]].forEach(function(col) {
+            var picked = col[2];
+            var box = document.createElement('div');
+            box.setAttribute('role', 'group');
+            box.setAttribute('aria-label', col[0]);
+            box.innerHTML = '<div class="cp-sort-label">' + esc(col[0]) + '</div>';
+            var list = document.createElement('div');
+            list.className = 'cp-sort-list';
+            col[1].forEach(function(key) {
+                var b = cpSortButton('cp-giver-pill', esc(key), function() {
+                    if (picked) level.order.splice(level.order.indexOf(key), 1);
+                    else level.order.push(key);
+                    cpRenderSort(key + '-' + i);
+                });
+                b.dataset.focus = key + '-' + i;
+                b.setAttribute('aria-label', (picked ? 'Remove ' : 'Add ') + key);
+                list.appendChild(b);
+            });
+            if (!col[1].length) list.innerHTML = '<span class="cp-sort-empty">' + (picked ? 'None yet' : 'All sorted') + '</span>';
+            box.appendChild(list);
+            row.appendChild(box);
+        });
+        return row;
     }
     // Redraw, then put focus back on the control that was just used.
     function cpRenderSort(focusKey) {
@@ -3959,28 +3997,34 @@ window.CP_TRACK_DEF = <?= json_encode(cp_track_def(), JSON_HEX_TAG | JSON_HEX_AM
                 if (!level) return;
 
                 var field = cpSortField(level.field);
-                var dirs = document.createElement('div');
-                dirs.className = 'cp-sort-pills';
-                if (field.dirLabel) {
-                    dirs.setAttribute('role', 'group');
-                    dirs.setAttribute('aria-label', field.dirLabel);
-                    dirs.innerHTML = '<span class="cp-sort-dir-label">' + esc(field.dirLabel) + '</span>';
+                if (!field.lists) {
+                    var dirs = document.createElement('div');
+                    dirs.className = 'cp-sort-pills';
+                    if (field.dirLabel) {
+                        dirs.setAttribute('role', 'group');
+                        dirs.setAttribute('aria-label', field.dirLabel);
+                        dirs.innerHTML = '<span class="cp-sort-dir-label">' + esc(field.dirLabel) + '</span>';
+                    }
+                    ['asc', 'desc'].forEach(function(dir) {
+                        var b = cpSortButton('cp-giver-pill', field[dir], function() {
+                            level.dir = dir;
+                            cpRenderSort(dir + '-' + i);
+                        }, level.dir === dir);
+                        b.dataset.focus = dir + '-' + i;
+                        dirs.appendChild(b);
+                    });
+                    box.appendChild(dirs);
                 }
-                ['asc', 'desc'].forEach(function(dir) {
-                    var b = cpSortButton('cp-giver-pill', field[dir], function() {
-                        level.dir = dir;
-                        cpRenderSort(dir + '-' + i);
-                    }, level.dir === dir);
-                    b.dataset.focus = dir + '-' + i;
-                    dirs.appendChild(b);
-                });
-                box.appendChild(dirs);
                 if (!cpCourtSort.SETS[level.field]) return;
 
                 var hint = document.createElement('p');
                 hint.className = 'cp-sort-hint';
                 hint.textContent = field.hint;
                 box.appendChild(hint);
+                if (field.lists) {
+                    box.appendChild(cpSortLists(level, field, i));
+                    return;
+                }
                 var set = document.createElement('div');
                 set.className = 'cp-sort-pills';
                 // Clicked keys first, numbered; the rest wait in their default order.
