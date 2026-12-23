@@ -25,20 +25,34 @@ class Model_Scrollery extends Model
     private ?ScrollQuery $scrollQuery = null;
 
     /**
+     * Domain objects this model calls, by class name, built on first use and
+     * kept for the life of the model. Tests place doubles here.
+     *
+     * @var array<string, object>
+     */
+    private array $domain = [];
+
+    /**
+     * The model layer is where orkui/ meets system/lib/ork3/, so the model holds
+     * its own domain objects and does not reach into the Ork3::$Lib container.
+     */
+    private function domain(string $class): object
+    {
+        return $this->domain[$class] ??= new $class();
+    }
+
+    /**
      * Scrollery's own SQL, which lives in the domain.
      *
      * This model used to be the only one of the 33 under orkui/model/ that named
-     * DB_PREFIX or reached Ork3::$Lib->player->db. The statements and their
-     * fetchers are now ScrollQuery's (system/lib/ork3/class.ScrollQuery.php) and
-     * this model keeps only the shaping.
-     *
-     * startup.php instantiates every class in system/lib/ork3/, so the container
-     * copy is the one to use; the `new` is a floor for a caller that booted the
-     * library differently, not an expected path.
+     * DB_PREFIX or reached into the player object's database handle. The
+     * statements and their fetchers are now ScrollQuery's
+     * (system/lib/ork3/class.ScrollQuery.php) and this model keeps only the
+     * shaping.
      */
     private function scroll_query(): ScrollQuery
     {
-        return $this->scrollQuery ??= (Ork3::$Lib->scrollquery ?? new ScrollQuery());
+        return $this->scrollQuery ??= new ScrollQuery();
     }
 
     /**
@@ -242,7 +256,7 @@ class Model_Scrollery extends Model
         if ($allowed === [] || $viewerId <= 0 || $isAdmin) {
             return false;
         }
-        $auth = Ork3::$Lib->authorization;
+        $auth = $this->domain(Authorization::class);
         // Asked once per park and per kingdom, not per certificate: a player's own run
         // of many scrolls mostly shares a handful of each.
         $asked = [];
@@ -376,7 +390,7 @@ class Model_Scrollery extends Model
             return $empty;
         }
 
-        $court = Ork3::$Lib->court->getCourtDetail($courtId);
+        $court = $this->domain(Court::class)->getCourtDetail($courtId);
         if (!is_array($court)) {
             return $empty;
         }
@@ -384,7 +398,7 @@ class Model_Scrollery extends Model
         // getCourtAwards() reads WHERE court_id = this court, so an id from another
         // court can never be in this list — the foreign-id rule is the query itself.
         // It is already in running order (sort_order, court_award_id).
-        $lines = Scroll::CourtRunLines(Ork3::$Lib->court->getCourtAwards($courtId, $viewerId), $courtAwardIds);
+        $lines = Scroll::CourtRunLines($this->domain(Court::class)->getCourtAwards($courtId, $viewerId), $courtAwardIds);
         if ($lines === []) {
             return $empty;
         }
@@ -446,7 +460,7 @@ class Model_Scrollery extends Model
                 if ((int) ($line['GivenByMundaneId'] ?? 0) > 0) {
                     $givenBy = (string) ($line['GivenByPersona'] ?? '');
                 } else {
-                    $defaultGiver ??= Ork3::$Lib->court->getCourtGiverOptions($courtId)['default'] ?? [];
+                    $defaultGiver ??= $this->domain(Court::class)->getCourtGiverOptions($courtId)['default'] ?? [];
                     $givenBy = (string) (is_array($defaultGiver) ? ($defaultGiver['persona'] ?? '') : '');
                 }
 
@@ -538,7 +552,7 @@ class Model_Scrollery extends Model
     {
         // awards_for_ids(), underscore and all: the name keeps it off the anonymous
         // JSON service (see the method's docblock).
-        $response = Ork3::$Lib->player->awards_for_ids($ids);
+        $response = $this->domain(Player::class)->awards_for_ids($ids);
 
         $rows = [];
         foreach (($response['Awards'] ?? []) as $row) {
@@ -562,7 +576,7 @@ class Model_Scrollery extends Model
             return [];
         }
 
-        $response  = Ork3::$Lib->player->AwardsForPlayer(['MundaneId' => $mundaneId, 'AwardsId' => 0]);
+        $response  = $this->domain(Player::class)->AwardsForPlayer(['MundaneId' => $mundaneId, 'AwardsId' => 0]);
         $printable = [];
 
         // The list names the same issuer the certificate will (placeless_issuers()).
@@ -720,7 +734,7 @@ class Model_Scrollery extends Model
     /** How many of the entries were written (RecordPrints() dedupes and never throws). */
     private function record_prints(array $entries): int
     {
-        return count(array_filter(Ork3::$Lib->scrollprintlog->RecordPrints($entries)));
+        return count(array_filter($this->domain(ScrollPrintLog::class)->RecordPrints($entries)));
     }
 
     /**
@@ -823,7 +837,7 @@ class Model_Scrollery extends Model
             return [];
         }
 
-        return Ork3::$Lib->scrollprintlog->PrintedSince($courtAwardIds, $since, $courtId);
+        return $this->domain(ScrollPrintLog::class)->PrintedSince($courtAwardIds, $since, $courtId);
     }
 
     /**
@@ -1072,7 +1086,7 @@ class Model_Scrollery extends Model
             return [];
         }
 
-        $response = Ork3::$Lib->kingdom->GetAwardList([
+        $response = $this->domain(Kingdom::class)->GetAwardList([
             'IsLadder'  => 'Both',
             'IsTitle'   => 'Both',
             'KingdomId' => $kingdomId,
@@ -1638,7 +1652,7 @@ class Model_Scrollery extends Model
      */
     private function award_row(int $awardsId): ?array
     {
-        $response = Ork3::$Lib->player->AwardsForPlayer([
+        $response = $this->domain(Player::class)->AwardsForPlayer([
             'MundaneId' => 0,
             'AwardsId'  => $awardsId,
         ]);
@@ -1758,7 +1772,7 @@ class Model_Scrollery extends Model
     {
         $key = 'scroll:' . $type . ':' . $id;
         if (!array_key_exists($key, self::$scrollHeraldryUrls)) {
-            self::$scrollHeraldryUrls[$key] = ScrollHeraldry::ForUrl((string) Ork3::$Lib->heraldry->GetHeraldryUrl(
+            self::$scrollHeraldryUrls[$key] = ScrollHeraldry::ForUrl((string) $this->domain(Heraldry::class)->GetHeraldryUrl(
                 ['Type' => $type, 'Id' => $id, 'Size' => 'master']
             )['Url']);
         }
@@ -1840,7 +1854,7 @@ class Model_Scrollery extends Model
     {
         static $cache = [];
         if (!array_key_exists($parkId, $cache)) {
-            $cache[$parkId] = Ork3::$Lib->park->GetParkDetails(['ParkId' => $parkId]);
+            $cache[$parkId] = $this->domain(Park::class)->GetParkDetails(['ParkId' => $parkId]);
         }
 
         return is_array($cache[$parkId]) ? $cache[$parkId] : [];
@@ -1859,7 +1873,7 @@ class Model_Scrollery extends Model
     {
         static $cache = [];
         if (!array_key_exists($kingdomId, $cache)) {
-            $response = Ork3::$Lib->kingdom->GetKingdomShortInfo(['KingdomId' => $kingdomId]);
+            $response = $this->domain(Kingdom::class)->GetKingdomShortInfo(['KingdomId' => $kingdomId]);
             $cache[$kingdomId] = is_array($response['KingdomInfo'] ?? null) ? $response['KingdomInfo'] : [];
         }
 
@@ -1876,7 +1890,7 @@ class Model_Scrollery extends Model
     {
         static $cache = [];
         if (!array_key_exists($mundaneId, $cache)) {
-            $cache[$mundaneId] = Ork3::$Lib->player->GetScrollRecipient($mundaneId);
+            $cache[$mundaneId] = $this->domain(Player::class)->GetScrollRecipient($mundaneId);
         }
 
         return $cache[$mundaneId];
@@ -1945,7 +1959,7 @@ class Model_Scrollery extends Model
     private function pronoun_rows(): array
     {
         if ($this->pronounRows === null) {
-            $list = Ork3::$Lib->pronoun->GetPronounList();
+            $list = $this->domain(Pronoun::class)->GetPronounList();
             $this->pronounRows = is_array($list['Pronouns'] ?? null) ? $list['Pronouns'] : [];
         }
 
