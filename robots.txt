@@ -11,6 +11,9 @@ Disallow: /orkui/index.php?*Route=Reports%2F
 Disallow: /orkui/index.php?*Route=Attendance/
 Disallow: /orkui/index.php?*Route=Attendance%2F
 Disallow: /orkui/index.php?*Route=Admin%2F
+# Built fresh on every request; the page it is built from can be crawled instead.
+Disallow: /orkui/index.php?*Route=Ballot/pdf
+Disallow: /orkui/index.php?*Route=Ballot%2Fpdf
 # The header's Login link carries the current page as ?return=, so every public
 # page has a crawlable twin that renders only the login form. Crawlers were
 # fetching ~5,900 of these a day -- second only to player profiles -- for a 52KB

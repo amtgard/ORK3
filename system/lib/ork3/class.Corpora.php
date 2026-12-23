@@ -79,6 +79,58 @@ class Corpora extends BallotStore
         return $r;
     }
 
+    /** A version as a finished PDF. The caller decides who may read it. */
+    public function pdf(array $doc, string $kingdom): string
+    {
+        require_once DIR_LIB . 'CorporaPdf.php';
+        $notes = [];
+        if ($doc['status'] === 'draft') {
+            $notes[] = 'Draft. Not in effect.';
+        } elseif ($doc['status'] === 'retired') {
+            $now     = $this->currentDocument((int) $doc['kingdom_id']);
+            $notes[] = 'An earlier version' . ($now ? '. The current one is ' . $now['label'] . '.' : '.');
+        }
+        if ($doc['effective_on']) {
+            $notes[] = 'In effect from ' . date('F j, Y', strtotime($doc['effective_on']));
+        }
+        $notes[] = 'As of ' . date('F j, Y', strtotime(self::now()));
+        $crest   = $this->crest((int) $doc['kingdom_id']);
+        try {
+            return CorporaPdf::render($doc['nodes'], ['kingdom' => $kingdom, 'label' => $doc['label'], 'notes' => $notes, 'draft' => $doc['status'] === 'draft', 'crest' => $crest]);
+        } finally {
+            if ($crest !== null) {
+                unlink($crest);
+            }
+        }
+    }
+
+    /** The kingdom's heraldry as a small JPEG on white, in a temporary file. Null if there is none that can be read. */
+    private function crest(int $kingdomId): ?string
+    {
+        foreach (['.png', '.jpg'] as $ext) {
+            $from = DIR_KINGDOM_HERALDRY . sprintf('%04d', $kingdomId) . $ext;
+            if (!function_exists('imagecreatefromstring') || !is_file($from)) {
+                continue;
+            }
+            $size = @getimagesize($from);
+            if (!$size || $size[0] * $size[1] > 16000000 || !($image = @imagecreatefromstring((string) file_get_contents($from)))) {
+                return null;
+            }
+            $k      = min(1, 700 / max($size[0], $size[1]));
+            $w      = max(1, (int) round($size[0] * $k));
+            $h      = max(1, (int) round($size[1] * $k));
+            $canvas = imagecreatetruecolor($w, $h);
+            imagefill($canvas, 0, 0, imagecolorallocate($canvas, 255, 255, 255));
+            imagecopyresampled($canvas, $image, 0, 0, 0, 0, $w, $h, $size[0], $size[1]);
+            $to = tempnam(sys_get_temp_dir(), 'corpora');
+            if ($to !== false && imagejpeg($canvas, $to, 88)) {
+                return $to;
+            }
+            return null;
+        }
+        return null;
+    }
+
     /** @return array{document_id: int, provisions: int, warnings: list<string>} */
     public function importDocument(int $uid, int $kingdomId, array $in): array
     {

@@ -6,6 +6,7 @@
  * Route=Ballot/index/{Kingdom|Park}/{id}   a group's elections and Althings
  * Route=Ballot/show/{id}                   read, declare, vote, results
  * Route=Ballot/manage/{id}                 the officers' side
+ * Route=Ballot/pdf/{kingdom}[/{document}]  a version of the corpora, to download
  * Route=Ballot/proposals/{kingdom}         corpora proposals
  * Route=Ballot/proposal/{id}               one proposal: read, write, review
  * Route=Ballot/corpora/{kingdom}[/{doc}]   the corpora, its versions, the committee
@@ -217,21 +218,64 @@ class Controller_Ballot extends Controller
         $this->data['Markdown'] = Corpora::asMarkdown($p);
     }
 
-    public function corpora($p = null)
+    /**
+     * The version a '{kingdom}[/{document}]' address names, if this person may read it.
+     *
+     * @return array{0: array, 1: bool, 2: ?array}|null group, whether they run its corpora, the version; null once told it is missing
+     */
+    private function corporaFor($p): ?array
     {
         $parts = explode('/', trim((string) $p, '/'));
         $org   = $this->org('kingdom', (int) $parts[0]);
         if ($org['name'] === '') {
             $this->missing('That kingdom');
-            return;
+            return null;
         }
         $c   = $this->Ballot->corpora();
         $run = $c->canRun($this->uid(), $org['id']);
         $doc = isset($parts[1]) ? $c->document((int) $parts[1]) : $c->currentDocument($org['id']);
         if (isset($parts[1]) && ($doc === null || (int) $doc['kingdom_id'] !== $org['id'] || ($doc['status'] === 'draft' && !$run))) {
             $this->missing('That version');
+            return null;
+        }
+        return [$org, $run, $doc];
+    }
+
+    /** The same versions, to the same people, as a file. */
+    public function pdf($p = null)
+    {
+        $this->template = 'Ballot_corpora.tpl';
+        $found          = $this->corporaFor($p);
+        if ($found === null) {
             return;
         }
+        [$org, , $doc] = $found;
+        if ($doc === null || !$doc['nodes']) {
+            $this->missing('A corpora to download');
+            return;
+        }
+        $file = $this->Ballot->corpora()->pdf($doc, $org['name']);
+        $name = trim(preg_replace('/[^A-Za-z0-9.]+/', '-', $org['name'] . ' Corpora ' . $doc['label'] . ($doc['status'] === 'draft' ? ' draft' : '')), '-.');
+        while (ob_get_level() > 0) {
+            ob_end_clean();
+        }
+        header('Content-Type: application/pdf');
+        header('Content-Disposition: attachment; filename="' . $name . '.pdf"');
+        header('Content-Length: ' . strlen($file));
+        header('Cache-Control: private, no-cache, must-revalidate');
+        header('X-Content-Type-Options: nosniff');
+        echo $file;
+        exit();
+    }
+
+    public function corpora($p = null)
+    {
+        $found = $this->corporaFor($p);
+        if ($found === null) {
+            return;
+        }
+        [$org, $run, $doc] = $found;
+        $c                 = $this->Ballot->corpora();
         $this->titled('Corpora: ' . $org['name']);
         $this->data['Org']        = $org;
         $this->data['Document']   = $doc;

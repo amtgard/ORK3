@@ -58,6 +58,8 @@ On the **Corpora** page, officers can:
 
 Either makes a draft that only officers see. It lists what differs from the current version. **Make current** publishes it. Earlier versions stay readable.
 
+**Download PDF** gives anyone the version they are reading as a finished document, with a cover, linked contents and page numbers.
+
 ### The editor
 
 The editor works out the numbers. You write.

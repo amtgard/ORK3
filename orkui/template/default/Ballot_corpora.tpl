@@ -3,7 +3,8 @@
 $_blIcon    = 'fa-book';
 $_blTitle   = 'Corpora' . (!empty($Document) ? ' ' . $Document['label'] : '');
 $_blBack    = empty($Error) ? [UIR . 'Ballot/proposals/' . $Org['id'], 'Corpora proposals'] : null;
-$_blActions = !empty($CanPropose) && !empty($Document) ? '<button class="rp-btn-ghost" data-bl-do="propose" data-kingdom_id="' . $Org['id'] . '"><i class="fas fa-pen"></i> Propose a change</button>' : '';
+$_blActions = !empty($Document['nodes']) ? '<a class="rp-btn-ghost" rel="nofollow" href="' . UIR . 'Ballot/pdf/' . $Org['id'] . '/' . (int) $Document['document_id'] . '"><i class="fas fa-file-pdf" aria-hidden="true"></i> Download PDF</a>' : '';
+$_blActions .= !empty($CanPropose) && !empty($Document) ? '<button class="rp-btn-ghost" data-bl-do="propose" data-kingdom_id="' . $Org['id'] . '"><i class="fas fa-pen"></i> Propose a change</button>' : '';
 include __DIR__ . '/_ballot_head.tpl';
 if (!empty($Error)) { return; }
 $_msg = '<p class="bl-msg" role="alert" hidden></p>';
