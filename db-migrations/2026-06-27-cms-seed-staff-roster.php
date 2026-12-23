@@ -40,7 +40,7 @@ $pages = array();
 /* ---------------- Board of Directors ---------------- */
 $pages[] = array(
     'page' => array(
-        'slug' => 'board-of-directors', 'type' => 'about', 'title' => 'Board of Directors',
+        'slug' => 'bod', 'type' => 'about', 'title' => 'Board of Directors',
         'meta_description' => 'The Amtgard International Board of Directors — the elected and appointed members who govern the organization.',
     ),
     'blocks' => array(
@@ -66,7 +66,7 @@ $pages[] = array(
 /* ---------------- Team Leads ---------------- */
 $pages[] = array(
     'page' => array(
-        'slug' => 'team-leads', 'type' => 'about', 'title' => 'Team Leads',
+        'slug' => 'teamleads', 'type' => 'about', 'title' => 'Team Leads',
         'meta_description' => 'Amtgard International team leads — the volunteers who keep the organization running day to day.',
     ),
     'blocks' => array(

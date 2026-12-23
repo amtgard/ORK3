@@ -62,7 +62,13 @@ class CmsPage extends CmsBase
      * turns those filenames into 'sitemap-xml'/'robots-txt', which these entries do
      * NOT cover. They prevent the bare-word collision only.
      */
-    private const RESERVED_PAGE_SLUGS = array('blog', 'post', 'p', 'k', 'rss', 'sitemap', 'robots');
+    private const RESERVED_PAGE_SLUGS = array(
+        'blog', 'post', 'p', 'k', 'rss', 'sitemap', 'robots',
+        // Site-wide pages live at /{slug}, so server paths are taken too.
+        'orkui', 'orkservice', 'assets', 'system', 'ics', 'agent-instructions', 'bin', 'build',
+        'db-migrations', 'docs', 'import', 'node_modules', 'ops', 'orkmobile', 'staging', 'tests',
+        'tools', 'vendor',
+    );
 
     /**
      * Per-request memo of the ancestor chain, keyed by page_id. PagePath()
@@ -878,6 +884,11 @@ class CmsPage extends CmsBase
         // via its prefix fallback. Best-effort (never fails the save).
         if ($pathMayChange && $preEditPath !== '' && $preEditRow !== null) {
             $newPath = $this->PagePath($pageId);
+            // Site-wide pages are addressed by slug alone (/join), not by path.
+            if ($newPath !== '' && (string)$preEditRow['scope_type'] === 'global') {
+                $preEditPath = (string)($preEditRow['slug'] ?? $preEditPath);
+                $newPath     = (string)($this->GetPage($pageId)['slug'] ?? $preEditPath);
+            }
             if ($newPath !== '' && $newPath !== $preEditPath) {
                 $this->RecordRedirect(
                     (string)$preEditRow['scope_type'],

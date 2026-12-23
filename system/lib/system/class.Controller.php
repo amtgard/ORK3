@@ -13,6 +13,11 @@ class Controller
      */
     public const PUBLIC_SITE_BRAND = 'Amtgard';
 
+    /** The public home page's search title and, until one is written, description. */
+    public const HOME_TITLE = 'Amtgard | Live Action Roleplaying';
+    public const HOME_DESCRIPTION = 'Interested in fast-paced medieval combat? In Amtgard, you can use safe boffer '
+        . 'replicas to take the field in everything from one on one tournaments to large wars.';
+
     /**
      * The full application brand used in og:site_name / og:title on the public
      * CMS surfaces (front door, global pages, blog, Kingdoms Directory).
@@ -483,6 +488,8 @@ class Controller
         // door is the Amtgard-level site, so "Amtgard - Home". See
         // Controller::PUBLIC_SITE_BRAND and the <title> block in default.theme.
         $this->data[ 'SiteTitleOrg' ] = self::PUBLIC_SITE_BRAND;
+        // The home page's tab/search title is amtgard.com's own, not "{Org} - Home".
+        $this->data[ 'document_title' ] = self::HOME_TITLE;
         $frontDoorBlocks = null;
         $home = null;
         $_ogImage = '';
@@ -551,16 +558,17 @@ class Controller
         // search results and link previews show for the site root; the ORK's
         // stock line is only the fallback when none has been written.
         $_homeDesc = is_array($home) ? trim((string) ($home['meta_description'] ?? '')) : '';
-        if ($_homeDesc !== '') {
-            $this->data['meta_description'] = $_homeDesc;
+        if ($_homeDesc === '') {
+            $_homeDesc = self::HOME_DESCRIPTION;
         }
+        $this->data['meta_description'] = $_homeDesc;
         // No Host header (CLI/test render) → no canonical at all rather than a
         // bare '/' that would resolve against whatever host reads the page.
         $this->data['PageMeta'] = CmsMeta::Build(array(
             'canonical'   => ($_origin !== '') ? ($_origin . '/') : '',
             'og_type'     => 'website',
-            'og_title'    => self::APP_BRAND,
-            'og_desc'     => $_homeDesc !== '' ? $_homeDesc : 'The Online Record Keeper for the Amtgard International LARP.',
+            'og_title'    => self::HOME_TITLE,
+            'og_desc'     => $_homeDesc,
             'og_image'    => $_ogImage,
             'og_sitename' => self::APP_BRAND,
         ));

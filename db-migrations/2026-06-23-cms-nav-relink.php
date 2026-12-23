@@ -47,7 +47,7 @@ $pageId = function ($slug) use ($cms) {
 };
 $aboutId   = $pageId('about');
 $joinId    = $pageId('join');
-$galleryId = $pageId('media-gallery');
+$galleryId = $pageId('photos');
 
 // ---------------------------------------------------------------------------
 // label  =>  target spec. Internal pages by id; internal features by route key
@@ -151,7 +151,7 @@ if (!empty($home) && !empty($home['page_id'])) {
 // Report.
 // ---------------------------------------------------------------------------
 echo json_encode([
-    'resolved_page_ids' => ['about' => $aboutId, 'join' => $joinId, 'media-gallery' => $galleryId],
+    'resolved_page_ids' => ['about' => $aboutId, 'join' => $joinId, 'photos' => $galleryId],
     'updated'           => $updated,
     'skipped'           => $skipped,
     'unmatched'         => $unmatched,

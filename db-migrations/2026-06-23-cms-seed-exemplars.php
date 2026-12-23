@@ -138,9 +138,9 @@ $pages[] = array(
     ),
 );
 
-/* ---------------- /media-gallery ---------------- */
+/* ---------------- /photos ---------------- */
 $pages[] = array(
-    'page' => array('slug' => 'media-gallery', 'type' => 'media', 'title' => 'Media Gallery',
+    'page' => array('slug' => 'photos', 'type' => 'media', 'title' => 'Media Gallery',
         'meta_description' => 'Photos from the field — Amtgard combat, archery, and community.'),
     'blocks' => array(
         array('type' => 'heading', 'fields' => array('text' => 'The Look of Amtgard', 'level' => 2, 'align' => 'center')),

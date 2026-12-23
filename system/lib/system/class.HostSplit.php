@@ -53,6 +53,27 @@ class HostSplit
      */
     private const NEUTRAL = ['health', 'sitemap'];
 
+    /** Google Tag Manager containers: the ORK's own, and the public website's. */
+    public const GTM_ORK = 'GTM-5HZHGSLT';
+    public const GTM_WEBSITE = 'GTM-5G9VNJBN';
+
+    /**
+     * Which Tag Manager container a page loads ('' = none). The website's is
+     * loaded only on a configured front-door host, so visits to the ORK, and to
+     * dev copies, never land in the website's Analytics. Kingdom and park sites
+     * load nothing.
+     */
+    public static function gtmContainer(string $host, bool $isOrgSite, string $appHost, string $frontHost): string
+    {
+        if ($isOrgSite) {
+            return '';
+        }
+        $app   = self::normalize($appHost);
+        $front = self::normalize($frontHost);
+        $split = $app !== '' && $front !== '' && $app !== $front;
+        return ($split && self::normalize($host) === $front) ? self::GTM_WEBSITE : self::GTM_ORK;
+    }
+
     /** Lowercase a host and drop its port and any trailing dot. */
     public static function normalize(string $host): string
     {

@@ -71,6 +71,11 @@ class Model_CmsPage extends Model
         return $this->CmsPage->UpdatePage($pageId, $data, $scopeType, $scopeId);
     }
 
+    public function lookup_redirect($scopeType, $scopeId, $fromPath)
+    {
+        return $this->CmsPage->LookupRedirect($scopeType, $scopeId, $fromPath);
+    }
+
     public function set_status($pageId, $status, $updatedBy = 0, $publishedAt = null)
     {
         return $this->CmsPage->SetStatus($pageId, $status, $updatedBy, $publishedAt);

@@ -164,7 +164,7 @@ if (class_exists('HostSplit') && HostSplit::configured() && !empty($items) && is
     <?php endif; ?>
 
     <?php if (!empty($cta['label'])): ?>
-        <a class="fd-nav-cta" href="<?= htmlspecialchars($cta['href'] ?? '#', ENT_QUOTES) ?>">
+        <a class="fd-nav-cta" data-cta="nav" href="<?= htmlspecialchars($cta['href'] ?? '#', ENT_QUOTES) ?>">
             <?= htmlspecialchars($cta['label'], ENT_QUOTES) ?>
         </a>
     <?php endif; ?>

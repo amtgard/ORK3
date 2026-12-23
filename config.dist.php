@@ -44,6 +44,14 @@ ork_enforce_canonical_host();
 // define('ORK_APP_HOST', 'ork.amtgard.com');
 // define('ORK_FRONTDOOR_HOST', 'www.amtgard.com');
 
+// Kingdom and park subdomains (class.PublicUrl.php): crystalgroves.amtgard.com.
+// Needs a wildcard DNS record and certificate, and '*.amtgard.com' in
+// ORK_CANONICAL_HOSTS. ORK_PARK_ADDRESS picks the official park form:
+// 'subdomain' (anglersrift.amtgard.com) or 'path'
+// (crystalgroves.amtgard.com/anglersrift/). Both resolve; one redirects.
+// define('ORK_SITE_BASE_DOMAIN', 'amtgard.com');
+// define('ORK_PARK_ADDRESS', 'subdomain');
+
 define('HTTP_SERVICE', 'http://' . $_SERVER['HTTP_HOST'] . '/' . ORK_DIST_NAME . '/orkservice/');
 define('HTTP_UI', 'http://' . $_SERVER['HTTP_HOST'] . '/' . ORK_DIST_NAME . '/orkui/');
 define('HTTP_UI_REMOTE', 'http://' . $_SERVER['HTTP_HOST'] . '/' . ORK_DIST_NAME . '/orkui/');

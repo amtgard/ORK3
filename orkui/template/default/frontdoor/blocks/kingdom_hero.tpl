@@ -126,7 +126,7 @@ if ($khHeading === '' && $khTagline === '' && $khCtaLabel === '' && $khDeviceUrl
             <?php endif; ?>
             <?php if ($khCtaLabel !== ''): ?>
                 <div class="kh-actions">
-                    <a class="fd-btn-gold" href="<?= htmlspecialchars(CmsSanitizer::SafeHrefOrHash($khCtaHref), ENT_QUOTES) ?>"><?= htmlspecialchars($khCtaLabel, ENT_QUOTES) ?></a>
+                    <a class="fd-btn-gold" href="<?= htmlspecialchars(CmsSanitizer::SafeHrefOrHash($khCtaHref), ENT_QUOTES) ?>" data-cta="kingdom_hero"><?= htmlspecialchars($khCtaLabel, ENT_QUOTES) ?></a>
                 </div>
             <?php endif; ?>
         </div>

@@ -20,6 +20,11 @@ class Model_CmsSite extends Model
         return $this->CmsSite->GetSiteBySlug($slug);
     }
 
+    public function address_info($slug)
+    {
+        return $this->CmsSite->AddressInfo($slug);
+    }
+
     public function get_site_for_scope($scopeType, $scopeId)
     {
         return $this->CmsSite->GetSiteForScope($scopeType, $scopeId);

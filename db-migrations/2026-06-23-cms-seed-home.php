@@ -13,8 +13,8 @@
  *      defaults and writes them into the store as the `home` system page
  *      (slug='home', type='composed', status='published', is_system=1, global).
  *      Skipped entirely if a `home` page already exists.
- *   2. Seeds a tiny published test page (slug='test-cms') with two blocks
- *      (richtext + cta_band) so Page/view/test-cms can be verified. Skipped if
+ *   2. Seeds a tiny published test page (slug='test-page') with two blocks
+ *      (richtext + cta_band) so Page/view/test-page can be verified. Skipped if
  *      it already exists.
  *
  * Run:
@@ -75,21 +75,21 @@ if (!empty($existingHome) && !empty($existingHome['page_id'])) {
 }
 
 // ---------------------------------------------------------------------------
-// 2) Tiny test page (slug='test-cms') with two real, renderable blocks.
+// 2) Tiny test page (slug='test-page') with two real, renderable blocks.
 //    Uses existing block partials only: richtext + cta_band.
 // ---------------------------------------------------------------------------
-$existingTest = $cms->GetPageBySlug('test-cms', 'global', 0, false); // any status
+$existingTest = $cms->GetPageBySlug('test-page', 'global', 0, false); // any status
 if (!empty($existingTest) && !empty($existingTest['page_id'])) {
     $testPageId = (int) $existingTest['page_id'];
     $report['test'] = [
         'created' => false,
         'page_id' => $testPageId,
-        'slug'    => 'test-cms',
+        'slug'    => 'test-page',
         'note'    => 'test page already exists; left untouched',
     ];
 } else {
     $testPageId = (int) $cms->CreatePage([
-        'slug'             => 'test-cms',
+        'slug'             => 'test-page',
         'type'             => 'composed',
         'title'            => 'CMS Test Page',
         'status'           => 'published',
@@ -142,7 +142,7 @@ if (!empty($existingTest) && !empty($existingTest['page_id'])) {
     $report['test'] = [
         'created'         => $testPageId > 0,
         'page_id'         => $testPageId,
-        'slug'            => 'test-cms',
+        'slug'            => 'test-page',
         'blocks_inserted' => $testInserted,
     ];
 }

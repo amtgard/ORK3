@@ -565,7 +565,10 @@ class Controller_Site extends Controller
         $uri = preg_replace('/([?&])_pfx=[kp](&|$)/', '$1', $uri);
         $uri = rtrim($uri, '?&');
         $pattern = '#^(/[kp]/)' . preg_quote(rawurlencode($asked), '#') . '(?=$|[/?])#i';
-        if (preg_match($pattern, $uri)) {
+        if (PublicUrl::siteLabel((string) ($_SERVER['HTTP_HOST'] ?? ''), PublicUrl::config()) === $asked) {
+            // Renamed stub, asked for on its old subdomain: same path, new host.
+            $target = rtrim($this->_siteUrl($site), '/') . rtrim($uri, '/');
+        } elseif (preg_match($pattern, $uri)) {
             $target = preg_replace($pattern, '${1}' . rawurlencode($current), $uri, 1);
         } else {
             // Raw Site/* route (no pretty path to rewrite) — send them to the
@@ -959,6 +962,16 @@ class Controller_Site extends Controller
      */
     private function _siteUrl($site, $path = '')
     {
+        $short = PublicUrl::siteUrl(
+            (string) ($site['slug'] ?? ''),
+            (string) $path,
+            PublicUrl::config(),
+            strncmp($this->_origin(), 'https', 5) === 0 ? 'https' : 'http',
+            array($this->CmsSite, 'address_info')
+        );
+        if ($short !== null) {
+            return $path === '' ? rtrim($short, '/') : $short;
+        }
         $prefix = $this->_prefixFor($site['scope_type'] ?? 'kingdom');
         $slug   = rawurlencode((string) ($site['slug'] ?? ''));
         $base   = $this->_origin() . '/' . $prefix . '/' . $slug;

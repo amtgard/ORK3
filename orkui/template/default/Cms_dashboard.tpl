@@ -508,11 +508,13 @@ include __DIR__ . '/cms/_shell_top.tpl';
 
             <div class="cms-field">
                 <label class="cms-label" for="cmsSiteSlugInput">Web address</label>
-                <input type="text" class="cms-input" id="cmsSiteSlugInput" maxlength="80"
+                <input type="text" class="cms-input" id="cmsSiteSlugInput" maxlength="<?= PublicUrl::MAX_LABEL ?>"
                        value="<?= $h($dashSiteSlug) ?>"
                        <?= $dashCanPublish ? '' : 'readonly disabled data-tip="Only ' . $h($dashSiteAdminTerm) . ' can change the site&#39;s web address."' ?>>
                 <div class="cms-muted" style="font-size:12px;margin-top:4px;">
-                    Your site lives at <code>/<?= $h($dashSitePrefix) ?>/<span id="cmsSiteSlugPreview"><?= $h($dashSiteSlug) ?></span></code>.
+<?php $dashBase = PublicUrl::config()['base']; ?>
+                    Your site lives at <code><?php if ($dashBase === ''): ?>/<?= $h($dashSitePrefix) ?>/<?php endif; ?><span id="cmsSiteSlugPreview"><?= $h($dashSiteSlug) ?></span><?= $dashBase !== '' ? '.' . $h($dashBase) : '' ?></code>.
+                    Pick something short, like <code>crystalgroves</code>.
                     <?php if (!$dashCanPublish): ?>Only <?= $h($dashSiteAdminTerm) ?> can change this.<?php endif; ?>
                 </div>
             </div>

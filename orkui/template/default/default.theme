@@ -1,18 +1,27 @@
 <!DOCTYPE html>
 <html>
 	<head>
-		<script>
-		(function(){var t=null;try{t=localStorage.getItem('ork_theme');}catch(e){}if(t==='dark'){document.documentElement.setAttribute('data-theme','dark');}else if(t==='light'){document.documentElement.setAttribute('data-theme','light');}else if(window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches){document.documentElement.setAttribute('data-theme','dark');}})();
-		</script>
-<?php if (empty($IsOrgSite)): // ORK's own Google Tag Manager — do not load on standalone org sites ?>
+<?php
+// Tag Manager goes first in <head>: the website's container on the public
+// front-door host, the ORK's everywhere else, none on kingdom and park sites.
+$_gtm = HostSplit::gtmContainer((string)($_SERVER['HTTP_HOST'] ?? ''), !empty($IsOrgSite), HostSplit::appHost(), HostSplit::frontDoorHost());
+if ($_gtm !== ''):
+?>
 		<!-- Google Tag Manager -->
 		<script>(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':
 		new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],
 		j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
 		'https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);
-		})(window,document,'script','dataLayer','GTM-5HZHGSLT');</script>
+		})(window,document,'script','dataLayer','<?= $_gtm ?>');</script>
 		<!-- End Google Tag Manager -->
 <?php endif; ?>
+<?php if ($_gtm === HostSplit::GTM_WEBSITE): // the site's own scripts call gtag(); queue those for Tag Manager ?>
+		<script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());</script>
+		<script defer src="<?= HTTP_TEMPLATE ?>default/frontdoor/js/cta-tracking.js?v=<?= @filemtime(DIR_TEMPLATE . 'default/frontdoor/js/cta-tracking.js') ?>"></script>
+<?php endif; ?>
+		<script>
+		(function(){var t=null;try{t=localStorage.getItem('ork_theme');}catch(e){}if(t==='dark'){document.documentElement.setAttribute('data-theme','dark');}else if(t==='light'){document.documentElement.setAttribute('data-theme','light');}else if(window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches){document.documentElement.setAttribute('data-theme','dark');}})();
+		</script>
 <?php
 // Non-prod indicator (title prefix + banner below the nav). PROD renders
 // nothing; the staging host gets STAGING, everything else DEV/TEST — so a
@@ -53,7 +62,9 @@ if (($_SERVER['HTTP_HOST'] ?? '') === 'staging.amtgard.com') {
 		}
 		$_titleOrg  = isset($SiteTitleOrg) ? trim((string)$SiteTitleOrg) : '';
 		$_titleLeaf = trim((string)$page_title);
-		if ($_titleOrg !== '') {
+		if (!empty($document_title)) {
+			echo htmlspecialchars((string)$document_title, ENT_QUOTES);
+		} elseif ($_titleOrg !== '') {
 			echo htmlspecialchars($_titleLeaf !== '' ? ($_titleOrg . ' - ' . $_titleLeaf) : $_titleOrg, ENT_QUOTES);
 		} elseif (!empty($IsOrgSite)) {
 			// Org site whose site_name is still empty: show the page alone rather
@@ -207,7 +218,7 @@ if (empty($IsOrgSite)):
 ?>
 		<script type="text/javascript" src="<?=HTTP_TEMPLATE;?>default/script/orkui.js"></script>
 <?php endif; ?>
-<?php if (empty($IsOrgSite)): // ORK's own gtag.js + Cloudflare Web Analytics — do not load on standalone org sites ?>
+<?php if ($_gtm === HostSplit::GTM_ORK): // ORK's own gtag.js + Cloudflare Web Analytics — never on the public website or org sites ?>
 		<!-- Google tag (gtag.js) -->
 		<script async src="https://www.googletagmanager.com/gtag/js?id=G-PVQCKENY0M"></script>
 		<script>
@@ -365,9 +376,9 @@ if (empty($IsOrgSite)):
 <?php endif; // /ORK application chrome (CSS) ?>
 </head>
 	<body class="<?= !empty($ViewerDyslexiaFonts) ? 'ork-dyslexia-font ' : '' ?><?= !empty($IsFrontDoor) ? 'fd-home' : (!empty($IsCmsPage) ? 'cms-page' : '') ?>">
-<?php if (empty($IsOrgSite)): // ORK's own Google Tag Manager — omit on standalone org sites ?>
+<?php if ($_gtm !== ''): ?>
 		<!-- Google Tag Manager (noscript) -->
-		<noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-5HZHGSLT"
+		<noscript><iframe src="https://www.googletagmanager.com/ns.html?id=<?= $_gtm ?>"
 		height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
 		<!-- End Google Tag Manager (noscript) -->
 <?php endif; ?>
@@ -1299,6 +1310,10 @@ html[data-theme="dark"] .emp-suggestion { background:#2c3e50; border-color:#4a55
   Amtgard is a registered trademark of Amtgard International, Inc., a 501(c)(3) non-profit organization.
   &nbsp;&middot;&nbsp;
   <a href="<?=UIR?>ReleaseNotes" style="color:var(--ork-text-on-ground,#5f6b7a);text-decoration:none;border-bottom:1px dotted var(--ork-text-on-ground,#5f6b7a);">ORK v<?=ORK_VERSION?></a>
+  &nbsp;&middot;&nbsp;
+  <a href="<?=UIR?>Page/view/privacy-policy" style="color:var(--ork-text-on-ground,#5f6b7a);text-decoration:none;border-bottom:1px dotted var(--ork-text-on-ground,#5f6b7a);">Privacy Policy</a>
+  &nbsp;&middot;&nbsp;
+  <a href="<?=UIR?>Page/view/terms-of-service" style="color:var(--ork-text-on-ground,#5f6b7a);text-decoration:none;border-bottom:1px dotted var(--ork-text-on-ground,#5f6b7a);">Terms of Service</a>
   &nbsp;&middot;&nbsp;
 <?php
     // Pre-render today's E.P. summary so opening the popover doesn't need

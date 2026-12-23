@@ -47,6 +47,7 @@ class Controller_Page extends Controller
         $page   = (is_array($bundle) && !empty($bundle['page'])) ? $bundle['page'] : null;
 
         if (empty($page)) {
+            $this->_redirectRetired($slug);
             http_response_code(404);
             $this->data['Message']    = 'Page not found.';
             $this->data['page_title'] = 'Page not found';
@@ -82,6 +83,41 @@ class Controller_Page extends Controller
     }
 
     /**
+     * A renamed or retired address → 301. Also flattens /parent/child onto the
+     * child's own address. Returns when there is nowhere to send the visitor.
+     */
+    private function _redirectRetired($path)
+    {
+        $path = strtolower(trim((string) $path, '/'));
+        if ($path === '') {
+            return;
+        }
+        $to   = $this->CmsPage->lookup_redirect('global', 0, $path);
+        $slug = '';
+        if (is_array($to) && !empty($to['to_page_id'])) {
+            $target = $this->CmsPage->get_page((int) $to['to_page_id']);
+            $slug   = (string) ($target['slug'] ?? '');
+        } elseif (!is_array($to) && strpos($path, '/') !== false) {
+            $slug = basename($path);
+            if (empty($this->CmsPage->get_page_with_blocks('global', 0, $slug))) {
+                return;
+            }
+        }
+        $url = (string) ($to['url'] ?? '');
+        if ($slug !== '') {
+            // Straight to the short address where there is one: a single hop.
+            $route = 'Page/view/' . rawurlencode($slug);
+            $url   = PublicUrl::urlFor($route, PublicUrl::config(), CmsMeta::Scheme(), fn () => null) ?? UIR . $route;
+        }
+        if ($url === '' || $slug === $path) {
+            return;
+        }
+        http_response_code(301);
+        header('Location: ' . $url, true, 301);
+        exit;
+    }
+
+    /**
      * Publish a per-page $PageMeta (canonical + og:*) for a global CMS page,
      * mirroring Controller_Site::_setPageMeta. Canonical is the page's public
      * Page/view URL (built from UIR); og:image comes from the page's hero_media_id
@@ -111,12 +147,17 @@ class Controller_Page extends Controller
         // NOTE: a GLOBAL CMS page falls back to the application brand, where an
         // org-site page falls back to that site's NAME (Controller_Site). Keep both
         // fallbacks at their call sites — CmsMeta must not homogenize them.
+        // default.theme takes <meta name="description"> from $meta_description,
+        // not from PageMeta; without this every page shows the stock ORK line.
+        $desc                           = trim((string) ($page['meta_description'] ?? ''));
+        $this->data['meta_description'] = $desc;
+
         $title = trim((string) ($page['title'] ?? ''));
         $this->data['PageMeta'] = CmsMeta::Build(array(
             'canonical'   => $canon,
             'og_type'     => 'article',
             'og_title'    => ($title !== '' ? $title : self::APP_BRAND),
-            'og_desc'     => trim((string) ($page['meta_description'] ?? '')),
+            'og_desc'     => $desc,
             'og_image'    => $ogImage,
             'og_sitename' => self::APP_BRAND,
         ));

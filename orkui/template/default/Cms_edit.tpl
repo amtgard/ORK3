@@ -114,7 +114,8 @@ ob_start();
     <div class="cms-field">
         <label class="cms-label" for="cmsSlug">Slug</label>
         <input type="text" class="cms-input" id="cmsSlug" value="<?= $h($pSlug) ?>" placeholder="page-slug"<?= $pIsSystem ? ' readonly' : '' ?>>
-        <div class="cms-help">URL path. Auto-filled from the title until you edit it.</div>
+        <?php $pAddress = (isset($page['scope_type']) && $page['scope_type'] !== 'global') ? '' : (PublicUrl::config()['front'] ?: ''); ?>
+        <div class="cms-help">The page's web address: <code><?= $h($pAddress) ?>/<span id="cmsSlugPreview"><?= $h($pSlug) ?></span></code>. Auto-filled from the title until you edit it.</div>
     </div>
     <div class="cms-field">
         <label class="cms-label" for="cmsType">Type</label>
@@ -299,11 +300,18 @@ include __DIR__ . '/cms/_shell_top.tpl';
     // Changing the slug of an already-published page can break inbound links
     // (the server-side reserved-slug guard + 301 redirect is the other lane). Warn
     // once, inline (never a native dialog), so the author makes the change knowingly.
+    function previewSlug() {
+        var out = document.getElementById('cmsSlugPreview');
+        if (out) { out.textContent = slugInput.value.trim(); }
+    }
+    slugInput.addEventListener('input', previewSlug);
+    titleInput.addEventListener('input', previewSlug);
+
     function maybeWarnSlugChange() {
         if (STATE.slugWarned || !STATE.published) { return; }
         if (slugInput.value.trim() === STATE.origSlug) { return; }
         STATE.slugWarned = true;
-        toast('Heads up: this page is published — changing its slug can break existing links to it until redirects catch up.', 'error');
+        toast('This page is published. Its old address will redirect to the new one when you save.', 'info');
     }
 
     // On a NEW page, switching the type re-seeds the starter blocks — but only

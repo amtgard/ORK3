@@ -1228,6 +1228,15 @@ html[data-theme="dark"] .fd-rmodal-profile { color: #e8ecf1; border-color: #3a47
 .fdb-heading-wrap .fdb-heading-2 { font-size: 34px; }
 .fdb-heading-wrap .fdb-heading-3 { font-size: 26px; }
 .fdb-heading-wrap .fdb-heading-4 { font-size: 21px; }
+/* Author-chosen size, independent of the level. After the level rules so it wins. */
+.fdb-heading-wrap .fdb-size-sm { font-size: 21px; }
+.fdb-heading-wrap .fdb-size-md { font-size: 26px; }
+.fdb-heading-wrap .fdb-size-lg { font-size: 34px; }
+.fdb-heading-wrap .fdb-size-xl { font-size: 40px; }
+/* Rich-text "Text size" spans; em so they scale with the surrounding copy. */
+.fdb-text-sm { font-size: .85em; }
+.fdb-text-lg { font-size: 1.25em; }
+.fdb-text-xl { font-size: 1.5em; }
 .fdb-heading-left   { text-align: left; }
 .fdb-heading-center { text-align: center; }
 .fdb-heading-right  { text-align: right; }
@@ -1241,6 +1250,10 @@ html[data-theme="dark"] .fdb-heading-wrap .fdb-heading {
 @media (max-width: 680px) {
     .fdb-heading-wrap .fdb-heading-1 { font-size: 30px !important; }
     .fdb-heading-wrap .fdb-heading-2 { font-size: 26px !important; }
+    .fdb-heading-wrap .fdb-size-sm { font-size: 21px !important; }
+    .fdb-heading-wrap .fdb-size-md { font-size: 24px !important; }
+    .fdb-heading-wrap .fdb-size-lg { font-size: 26px !important; }
+    .fdb-heading-wrap .fdb-size-xl { font-size: 30px !important; }
 }
 
 /* ---- park quick-facts strip (was inline style element in frontdoor/_park_strip.tpl).

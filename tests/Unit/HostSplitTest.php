@@ -166,4 +166,25 @@ final class HostSplitTest extends TestCase
         $this->assertSame('https://ork.example.org/', HostSplit::redirectUrl('https', self::APP, '', 'Login', 'Login'));
         $this->assertSame('https://ork.example.org/', HostSplit::redirectUrl('https', self::APP, 'https://evil.example/x', 'Login', 'Login'));
     }
+
+    public function testWebsiteHostLoadsTheWebsiteTagManagerContainer(): void
+    {
+        $this->assertSame('GTM-5G9VNJBN', HostSplit::gtmContainer(self::FRONT, false, self::APP, self::FRONT));
+        $this->assertSame('GTM-5G9VNJBN', HostSplit::gtmContainer(strtoupper(self::FRONT) . ':443', false, self::APP, self::FRONT));
+    }
+
+    public function testTheOrkKeepsItsOwnContainer(): void
+    {
+        $this->assertSame('GTM-5HZHGSLT', HostSplit::gtmContainer(self::APP, false, self::APP, self::FRONT));
+        $this->assertSame('GTM-5HZHGSLT', HostSplit::gtmContainer('localhost:19080', false, self::APP, self::FRONT));
+        // Not split yet (today's production): nothing changes.
+        $this->assertSame('GTM-5HZHGSLT', HostSplit::gtmContainer(self::APP, false, '', ''));
+        $this->assertSame('GTM-5HZHGSLT', HostSplit::gtmContainer(self::FRONT, false, '', self::FRONT));
+    }
+
+    public function testKingdomAndParkSitesLoadNeither(): void
+    {
+        $this->assertSame('', HostSplit::gtmContainer(self::FRONT, true, self::APP, self::FRONT));
+        $this->assertSame('', HostSplit::gtmContainer(self::APP, true, self::APP, self::FRONT));
+    }
 }

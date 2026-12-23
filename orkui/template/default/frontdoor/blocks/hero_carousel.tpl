@@ -85,7 +85,7 @@ if (empty($renderSlides)) {
                     $ctaHref  = htmlspecialchars(CmsSanitizer::SafeHrefOrHash($cta['href'] ?? ''), ENT_QUOTES, 'UTF-8');
                     $ctaClass = ($cta['style'] ?? '') === 'ghost' ? 'fd-btn-ghost' : 'fd-btn-gold';
                 ?>
-                <a class="<?= htmlspecialchars($ctaClass, ENT_QUOTES) ?>" href="<?= $ctaHref ?>"><?= $ctaLabel ?></a>
+                <a class="<?= htmlspecialchars($ctaClass, ENT_QUOTES) ?>" href="<?= $ctaHref ?>" data-cta="hero"><?= $ctaLabel ?></a>
                 <?php endforeach; ?>
             </div>
             <?php endif; ?>

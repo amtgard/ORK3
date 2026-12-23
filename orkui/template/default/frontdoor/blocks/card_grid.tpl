@@ -63,7 +63,7 @@ if (
                 $fdcTag   = $hasHref ? 'a' : 'div';
                 $fdcClass = $hasHref ? 'fd-path' : 'fd-path fd-path-disabled';
                 ?>
-                <<?= $fdcTag ?> class="<?= $fdcClass ?>"<?php if ($hasHref): ?> href="<?= htmlspecialchars($href, ENT_QUOTES) ?>"<?php endif; ?>>
+                <<?= $fdcTag ?> class="<?= $fdcClass ?>"<?php if ($hasHref): ?> href="<?= htmlspecialchars($href, ENT_QUOTES) ?>" data-cta="card" data-cta-label="<?= htmlspecialchars($title, ENT_QUOTES) ?>"<?php endif; ?>>
                     <?php if (!empty($img['src'])): ?>
                         <img src="<?= htmlspecialchars($img['display'] ?? $img['src'], ENT_QUOTES) ?>"
                              alt="<?= htmlspecialchars($img['alt'] ?? '', ENT_QUOTES) ?>">

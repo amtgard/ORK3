@@ -88,6 +88,23 @@ function ork_canonical_hosts()
 }
 
 /**
+ * Is a normalized host on the list? An entry '*.example.com' covers exactly one
+ * label below example.com (the kingdom and park subdomains).
+ *
+ * @param string $host    normalized host
+ * @param array  $allowed normalized entries
+ * @return bool
+ */
+function ork_host_matches($host, array $allowed)
+{
+    if (in_array($host, $allowed, true)) {
+        return true;
+    }
+    $dot = strpos($host, '.');
+    return $dot > 0 && in_array('*' . substr($host, $dot), $allowed, true);
+}
+
+/**
  * Is this request Host one of the deployment's canonical hosts?
  *
  * Configured   -> membership in the allowlist decides.
@@ -108,7 +125,7 @@ function ork_host_is_allowed($host)
     if ($allowed === array()) {
         return (bool) preg_match('/^[a-z0-9.\-\[\]:]+$/', $host);
     }
-    return in_array($host, $allowed, true);
+    return ork_host_matches($host, $allowed);
 }
 
 /**
@@ -132,6 +149,6 @@ function ork_enforce_canonical_host()
         return;
     }
     if (!ork_host_is_allowed($host)) {
-        $_SERVER['HTTP_HOST'] = $allowed[0];
+        $_SERVER['HTTP_HOST'] = current(array_filter($allowed, fn ($h) => $h[0] !== '*')) ?: $allowed[0];
     }
 }

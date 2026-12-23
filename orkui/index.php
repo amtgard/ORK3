@@ -45,6 +45,73 @@ if (empty($_REQUEST[ 'Route' ])) {
     $_REQUEST[ 'Route' ] = '';
 }
 
+// Short public addresses (class.PublicUrl.php): /join on the front door,
+// {stub}.{base domain}/... for a kingdom or park. nginx hands any path that is
+// not a real file to this script with REQUEST_URI intact.
+$_pub       = PublicUrl::config();
+$_host      = (string) ($_SERVER['HTTP_HOST'] ?? '');
+$_scheme    = CmsMeta::Scheme();
+$_label     = PublicUrl::siteLabel($_host, $_pub);
+$_onFront   = $_pub['front'] !== '' && HostSplit::normalize($_host) === HostSplit::normalize($_pub['front']);
+$_path      = (string) (parse_url((string) ($_SERVER['REQUEST_URI'] ?? '/'), PHP_URL_PATH) ?: '/');
+$_shortPath = strncmp($_path, '/orkui', 6) !== 0;
+require_once DIR_MODEL . 'model.CmsSite.php';
+$_stubInfo  = [new Model_CmsSite(), 'address_info'];
+
+if ($_shortPath) {
+    if ($_path === '/' && $_label === null && !$_onFront) {
+        header('Location: ' . HTTP_UI); // the ORK's own root, as before
+        exit;
+    }
+    if ($_path === '/robots.txt' && $_label === null) {
+        header('Content-Type: text/plain; charset=UTF-8');
+        $_robots = (string) file_get_contents(__DIR__ . '/../robots.txt');
+        echo $_onFront
+            ? preg_replace('/^Sitemap: .*$/m', 'Sitemap: ' . $_scheme . '://' . $_pub['front'] . '/sitemap.xml', $_robots)
+            : $_robots;
+        exit;
+    }
+    $_short = PublicUrl::routeFor($_path, $_label, $_pub, $_stubInfo);
+    if ($_short !== null) {
+        // One front-door address per page: lowercase, no trailing slash.
+        $_tidy = $_path === '/' ? '/' : strtolower(rtrim($_path, '/'));
+        if ($_label === null && $_tidy !== $_path) {
+            $_query = (string) ($_SERVER['QUERY_STRING'] ?? '');
+            header('Location: ' . $_tidy . ($_query !== '' ? '?' . $_query : ''), true, 301);
+            exit;
+        }
+        $_REQUEST['Route'] = $_short;
+
+        // A park reached by the form that is not official moves to the one that
+        // is. Only a change of HOST redirects, so this can never loop.
+        $_url = $_label !== null ? PublicUrl::urlFor($_short, $_pub, $_scheme, $_stubInfo) : null;
+        if ($_url !== null && HostSplit::normalize((string) parse_url($_url, PHP_URL_HOST)) !== HostSplit::normalize($_host)) {
+            $_query = $_GET;
+            unset($_query['Route'], $_query['_pfx']);
+            header('Location: ' . $_url . ($_query ? '?' . http_build_query($_query) : ''), true, 301);
+            exit;
+        }
+    } elseif ($_REQUEST['Route'] === '') {
+        http_response_code(404);
+        exit('Not found');
+    }
+} elseif ($_label !== null && $_REQUEST['Route'] === '') {
+    $_REQUEST['Route'] = 'Site/view/' . $_label;
+}
+
+// A public page asked for by its long address moves to the short one.
+if (($_onFront || $_label !== null) && ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'GET'
+    && (!$_shortPath || preg_match('#^/[kp]/#', $_path))
+) {
+    $_url = PublicUrl::urlFor((string) $_REQUEST['Route'], $_pub, $_scheme, $_stubInfo);
+    if ($_url !== null) {
+        $_extra = $_GET;
+        unset($_extra['Route'], $_extra['_pfx']);
+        header('Location: ' . $_url . ($_extra ? '?' . http_build_query($_extra) : ''), true, 301);
+        exit;
+    }
+}
+
 // One app, two hostnames (class.HostSplit.php): the front door on one, the ORK
 // on the other. Off unless the config defines both hosts. A GET is redirected
 // with 302. Anything else aimed at an ORK page on the front-door host (a login
@@ -53,7 +120,7 @@ if (empty($_REQUEST[ 'Route' ])) {
 // app host is left to answer where it landed.
 if (HostSplit::configured()) {
     $_split = HostSplit::decide(
-        (string) ($_SERVER['HTTP_HOST'] ?? ''),
+        $_label !== null ? HostSplit::frontDoorHost() : $_host,
         (string) $_REQUEST['Route'],
         isset($Session->user_id) && (int) $Session->user_id > 0,
         HostSplit::appHost(),
@@ -154,6 +221,13 @@ if (file_exists(DIR_CONTROLLER . 'controller.' . trim($route[ 0 ]) . '.php')) {
 $Session->times['Route Complete'] = time();
 
 $CONTENT = $C->render();
+
+if ($_shortPath) {
+    $CONTENT = PublicUrl::anchorRelativeLinks((string) $CONTENT, UIR);
+}
+if ($_onFront || $_label !== null) {
+    $CONTENT = PublicUrl::shortenLinks((string) $CONTENT, UIR, $_pub, $_scheme, $_stubInfo);
+}
 
 $Session->times['Composite'] = time();
 

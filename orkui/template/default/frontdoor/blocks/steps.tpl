@@ -106,7 +106,7 @@ $stBandStyle = $stIsDark ? ' style="background:var(--navy);color:var(--fd-primar
         $stCtaHref = fdSiteInternalHref((string) ($stCta['href'] ?? ''), isset($SiteSlug) ? (string) $SiteSlug : '');
         ?>
         <div style="text-align:center;margin-top:26px;">
-            <a class="fd-btn-gold" href="<?= htmlspecialchars(CmsSanitizer::SafeHrefOrHash($stCtaHref), ENT_QUOTES) ?>">
+            <a class="fd-btn-gold" href="<?= htmlspecialchars(CmsSanitizer::SafeHrefOrHash($stCtaHref), ENT_QUOTES) ?>" data-cta="steps">
                 <?= htmlspecialchars($stCta['label'], ENT_QUOTES) ?>
             </a>
         </div>

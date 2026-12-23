@@ -24,6 +24,11 @@ if (getenv('ORK3_APP_HOST') && getenv('ORK3_FRONTDOOR_HOST')) {
     define('ORK_APP_HOST', getenv('ORK3_APP_HOST'));
     define('ORK_FRONTDOOR_HOST', getenv('ORK3_FRONTDOOR_HOST'));
 }
+// Kingdom and park subdomains (class.PublicUrl.php). Off when unset.
+if (getenv('ORK3_SITE_BASE_DOMAIN')) {
+    define('ORK_SITE_BASE_DOMAIN', getenv('ORK3_SITE_BASE_DOMAIN'));
+    define('ORK_PARK_ADDRESS', getenv('ORK3_PARK_ADDRESS') ?: 'subdomain');
+}
 
 define('HTTP_SERVICE', $_scheme . '://' . $_SERVER['HTTP_HOST'] . '/orkservice/');
 define('HTTP_UI', $_scheme . '://' . $_SERVER['HTTP_HOST'] . '/orkui/');

@@ -60,7 +60,7 @@ if (is_string($fdbHref) && $fdbHref !== '' && CmsSanitizer::IsSafeUrl($fdbHref))
 <div class="fd-pad">
     <figure class="fdb-img-figure" style="<?= $fdbMaxWCss ?><?= $fdbFigAlign ?>">
         <?php if ($fdbHrefSafe !== ''): ?>
-            <a class="fdb-img-frame" href="<?= htmlspecialchars($fdbHrefSafe, ENT_QUOTES) ?>">
+            <a class="fdb-img-frame" href="<?= htmlspecialchars($fdbHrefSafe, ENT_QUOTES) ?>" data-cta="image" data-cta-label="<?= htmlspecialchars((string) $fdbAlt, ENT_QUOTES) ?>">
                 <img src="<?= htmlspecialchars($fdbSrc, ENT_QUOTES) ?>"
                      alt="<?= htmlspecialchars($fdbAlt, ENT_QUOTES) ?>"
                      style="<?= $fdbObjPos ?>">

@@ -127,6 +127,19 @@ class Sitemap extends Ork3
                     }
                 }
             }
+            // Name each page by its short address where one is configured.
+            $cfg    = PublicUrl::config();
+            $scheme = strncmp($bases['origin'], 'https', 5) === 0 ? 'https' : 'http';
+            $info   = array(new CmsSite(), 'AddressInfo');
+            foreach ($urls as &$u) {
+                if (strpos($u['loc'], $bases['front']) === 0) {
+                    $route = rawurldecode(substr($u['loc'], strlen($bases['front'])));
+                    $u['loc'] = PublicUrl::urlFor($route, $cfg, $scheme, $info) ?? $u['loc'];
+                } elseif (preg_match('#/[kp]/([a-z0-9-]+)$#', $u['loc'], $m)) {
+                    $u['loc'] = PublicUrl::siteUrl($m[1], '', $cfg, $scheme, $info) ?? $u['loc'];
+                }
+            }
+            unset($u);
         } catch (\Throwable $e) {
             // No CMS tables on this deployment yet: an empty, valid sitemap.
             $urls = array();

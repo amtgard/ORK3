@@ -195,9 +195,9 @@ $phPhotoSrc = trim((string) ($phPlaceholder['display'] ?? $phPlaceholder['src'] 
                 </p>
             <?php endif; ?>
             <div class="pk-actions">
-                <a class="fd-btn-gold" href="<?= htmlspecialchars(CmsSanitizer::SafeHrefOrHash($phCtaHref), ENT_QUOTES) ?>"><?= htmlspecialchars($phCtaLabel, ENT_QUOTES) ?></a>
+                <a class="fd-btn-gold" href="<?= htmlspecialchars(CmsSanitizer::SafeHrefOrHash($phCtaHref), ENT_QUOTES) ?>" data-cta="park_hero"><?= htmlspecialchars($phCtaLabel, ENT_QUOTES) ?></a>
                 <?php if ($phMapUrl !== ''): ?>
-                    <a class="fd-btn-ghost" href="<?= htmlspecialchars($phMapUrl, ENT_QUOTES) ?>" target="_blank" rel="noopener">Get directions <i class="fas fa-external-link-alt" aria-hidden="true"></i></a>
+                    <a class="fd-btn-ghost" data-cta="park_hero" href="<?= htmlspecialchars($phMapUrl, ENT_QUOTES) ?>" target="_blank" rel="noopener">Get directions <i class="fas fa-external-link-alt" aria-hidden="true"></i></a>
                 <?php endif; ?>
             </div>
         </div>

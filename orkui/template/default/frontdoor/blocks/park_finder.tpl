@@ -46,7 +46,7 @@ $pfLimit   = fdClampLimit($blockFields['limit'] ?? null, Park::NEARBY_LIMIT_DEFA
     <div class="fdb-finder-results" data-fdb-finder-results></div>
 
     <p class="fdb-finder-more">
-        <a class="fd-link" href="<?= htmlspecialchars(UIR . 'Atlas', ENT_QUOTES) ?>">Browse every park on the map &rarr;</a>
+        <a class="fd-link" data-cta="park_finder" href="<?= htmlspecialchars(UIR . 'Atlas', ENT_QUOTES) ?>">Browse every park on the map &rarr;</a>
     </p>
     <noscript>
         <p class="fdb-finder-more">This search needs JavaScript. You can still browse every park on the map above.</p>

@@ -21,6 +21,10 @@
 
 require_once __DIR__ . '/class.CmsStarterContent.php';
 
+// Site stubs double as subdomains, so the reserved list lives with the URL rules.
+// Required here so the lib stands alone (CLI tests load it without startup).
+require_once __DIR__ . '/../system/class.PublicUrl.php';
+
 class CmsSite extends CmsBase
 {
     /**
@@ -183,6 +187,32 @@ class CmsSite extends CmsBase
             $cache->cache(__CLASS__ . '.GetSiteBySlug', $slug, $row);
         }
         return $row;
+    }
+
+    /**
+     * What a web-address stub belongs to, for PublicUrl: its level and, for a
+     * park, the stub of the kingdom it sits under ('' when that has no site).
+     *
+     * @param string $slug
+     * @return array|null ['type' => 'kingdom'|'park', 'parent' => string]
+     */
+    public function AddressInfo($slug)
+    {
+        static $memo = array();
+        $slug = (string)$slug;
+        if (!array_key_exists($slug, $memo)) {
+            $site = $this->GetSiteBySlug($slug);
+            $info = null;
+            if (is_array($site)) {
+                $info = array('type' => (string)$site['scope_type'], 'parent' => '');
+                if ($info['type'] === 'park') {
+                    $kingdom = $this->GetSiteForScope('kingdom', $this->_parentKingdomIdForPark((int)$site['scope_id']));
+                    $info['parent'] = is_array($kingdom) ? (string)$kingdom['slug'] : '';
+                }
+            }
+            $memo[$slug] = $info;
+        }
+        return $memo[$slug];
     }
 
     /**
@@ -3293,13 +3323,18 @@ class CmsSite extends CmsBase
         if (strlen($slug) > 160) {
             return 'That web address is too long (160 characters max).';
         }
+        // The stub doubles as a subdomain, so a newly chosen one has to fit a
+        // DNS label. A longer one already stored may stay.
+        if (strlen($slug) > PublicUrl::MAX_LABEL && $slug !== $this->_slugForSite((int)$exceptSiteId)) {
+            return 'That web address is too long (' . PublicUrl::MAX_LABEL . ' characters max).';
+        }
         if (!preg_match('/^[a-z0-9-]+$/', $slug)) {
             return 'The web address may contain only lowercase letters, numbers, and hyphens.';
         }
         if ($slug[0] === '-' || substr($slug, -1) === '-') {
             return 'The web address cannot start or end with a hyphen.';
         }
-        if (in_array($slug, self::RESERVED_SLUGS, true)) {
+        if (in_array($slug, self::RESERVED_SLUGS, true) || in_array($slug, PublicUrl::RESERVED_LABELS, true)) {
             return 'That web address is reserved. Please choose another.';
         }
 
@@ -3445,12 +3480,13 @@ class CmsSite extends CmsBase
         if ($base === '') {
             $base = 'site';
         }
+        $base = rtrim(substr($base, 0, PublicUrl::MAX_LABEL), '-');
         if ($this->ValidateSlug($base, 0) === true) {
             return $base;
         }
-        // Fit $base . $suffix inside the 160-char column.
+        // Fit $base . $suffix inside a DNS label.
         $fit = function ($suffix) use ($base) {
-            $room = 160 - strlen($suffix);
+            $room = PublicUrl::MAX_LABEL - strlen($suffix);
             if ($room < 1) {
                 return $suffix;   // unreachable with the suffixes below; never return ''
             }

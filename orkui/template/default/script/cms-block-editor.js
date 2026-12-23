@@ -370,7 +370,7 @@ window.CmsBlockEditor = (function () {
             max_height: 640,
             autoresize_bottom_margin: 16,
             plugins: 'lists link autolink autoresize wordcount fullscreen searchreplace charmap quickbars table image emoticons',
-            toolbar: 'undo redo | blocks | bold italic underline strikethrough subscript superscript | '
+            toolbar: 'undo redo | blocks textsize | bold italic underline strikethrough subscript superscript | '
                 + 'bullist numlist | link image table blockquote hr | emoticons charmap | '
                 + 'removeformat | searchreplace fullscreen',
             toolbar_mode: 'wrap',       // wrap tools onto multiple rows (vs. hiding behind "…")
@@ -380,6 +380,14 @@ window.CmsBlockEditor = (function () {
             // WYSIWYG truth: the sanitizer drops all inline styles, so forbid them
             // in the editor too (no orphaned colour/size/alignment that won't save).
             valid_styles: { '*': '' },
+            // Size is a class, not a style, so it survives the sanitizer and lets
+            // authors keep H2–H4 for structure. Sizes mirror frontdoor/css/blocks.css.
+            formats: {
+                textsm: { inline: 'span', classes: 'fdb-text-sm' },
+                textlg: { inline: 'span', classes: 'fdb-text-lg' },
+                textxl: { inline: 'span', classes: 'fdb-text-xl' }
+            },
+            content_style: '.fdb-text-sm{font-size:.85em}.fdb-text-lg{font-size:1.25em}.fdb-text-xl{font-size:1.5em}',
             // Links: https default, title field, new-tab option (sanitizer hardens
             // target=_blank → rel=noopener on save).
             link_default_protocol: 'https',
@@ -403,11 +411,41 @@ window.CmsBlockEditor = (function () {
             skin: isDark ? 'oxide-dark' : 'oxide',
             content_css: isDark ? 'dark' : 'default',
             setup: function (ed) {
+                addTextSizeMenu(ed);
                 ed.on('change keyup input', function () {
                     ed.save();
                     ed.targetElm.dispatchEvent(new Event('input', { bubbles: false }));
                     markDirty();
                 });
+            }
+        });
+    }
+    /** "Text size" toolbar menu. One size at a time; Normal clears them all. */
+    function addTextSizeMenu(ed) {
+        var sizes = [['textsm', 'Small'], ['', 'Normal'], ['textlg', 'Large'], ['textxl', 'Extra large']];
+        function apply(name) {
+            ed.undoManager.transact(function () {
+                sizes.forEach(function (s) { if (s[0]) { ed.formatter.remove(s[0]); } });
+                if (name) { ed.formatter.apply(name); }
+            });
+            ed.dispatch('change');
+        }
+        function isActive(name) {
+            if (name) { return ed.formatter.match(name); }
+            return !sizes.some(function (s) { return s[0] && ed.formatter.match(s[0]); });
+        }
+        ed.ui.registry.addMenuButton('textsize', {
+            text: 'Text size',
+            tooltip: 'Text size (headings are for structure, not size)',
+            fetch: function (done) {
+                done(sizes.map(function (s) {
+                    return {
+                        type: 'togglemenuitem',
+                        text: s[1],
+                        active: isActive(s[0]),
+                        onAction: function () { apply(s[0]); }
+                    };
+                }));
             }
         });
     }
@@ -1930,8 +1968,11 @@ window.CmsBlockEditor = (function () {
 
         if (t === 'heading') {
             body.appendChild(fieldText(block, 'text', 'Heading text'));
-            body.appendChild(fieldNumSelect(block, 'level', 'Level',
+            body.appendChild(fieldNumSelect(block, 'level', 'Heading level (page outline, read by search engines)',
                 [{ value: 2, label: 'H2' }, { value: 3, label: 'H3' }, { value: 4, label: 'H4' }], 2));
+            body.appendChild(fieldSelect(block, 'size', 'Text size',
+                [{ value: '', label: 'Match heading level' }, { value: 'sm', label: 'Small' }, { value: 'md', label: 'Medium' },
+                    { value: 'lg', label: 'Large' }, { value: 'xl', label: 'Extra large' }], ''));
             body.appendChild(fieldSelect(block, 'align', 'Alignment',
                 [{ value: 'left', label: 'Left' }, { value: 'center', label: 'Center' }, { value: 'right', label: 'Right' }], 'left'));
             return body;

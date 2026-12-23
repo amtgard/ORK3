@@ -7,8 +7,8 @@
 #      (== date) order — later seeds depend on columns the foundation file
 #      alone lacks (deleted_at, slug_live, site, theme, view-analytics).
 #   2. Home / front-door page   (the rich landing page)
-#   3. Exemplar pages           (about, join, faq, media-gallery)
-#   4. Staff-roster pages       (board-of-directors, team-leads — drafts)
+#   3. Exemplar pages           (about, join, faq, photos)
+#   4. Staff-roster pages       (bod, teamleads — drafts)
 #   5. amtgard.com replication  (only if the .amtgard-assets staging dir exists)
 #   6. Marketing nav menu       (seeded from the canonical defaults)
 #   7. Nav relink (legacy)      (menu items + CTA/login -> live destinations)
@@ -72,10 +72,10 @@ echo "    all CMS migrations applied"
 step "2/11  Home / front-door page"
 docker exec "$APP_CONTAINER" php "$APP_MIG/2026-06-23-cms-seed-home.php"
 
-step "3/11  Exemplar pages (about, join, faq, media-gallery)"
+step "3/11  Exemplar pages (about, join, faq, photos)"
 docker exec "$APP_CONTAINER" php "$APP_MIG/2026-06-23-cms-seed-exemplars.php"
 
-step "4/11  Staff-roster pages (board-of-directors, team-leads — drafts)"
+step "4/11  Staff-roster pages (bod, teamleads — drafts)"
 docker exec "$APP_CONTAINER" php "$APP_MIG/2026-06-27-cms-seed-staff-roster.php"
 
 step "5/11  amtgard.com replication pages (15 pages, from the committed specs)"
@@ -111,5 +111,5 @@ docker exec "$APP_CONTAINER" php "$APP_MIG/2026-06-23-cms-seed-blog.php"
 
 printf '\n\033[1;32m✓ CMS demo data populated.\033[0m Visit the front door at:\n'
 printf '    http://localhost:19080/orkui/index.php?Route=\n'
-printf '  Pages:  /Page/view/about · /Page/view/join · /Page/view/faq · /Page/view/media-gallery\n'
+printf '  Pages:  /Page/view/about · /Page/view/join · /Page/view/faq · /Page/view/photos\n'
 printf '  Blog:   /Blog/index\n'

@@ -809,9 +809,9 @@ class CmsBlockRegistry
                     ),
                     array(
                         'label'    => 'Media',
-                        'href'     => $uir . 'Page/view/media-gallery',
+                        'href'     => $uir . 'Page/view/galleries',
                         'children' => array(
-                            array('label' => 'Galleries', 'href' => $uir . 'Page/view/media-gallery'),
+                            array('label' => 'Galleries', 'href' => $uir . 'Page/view/galleries'),
                             array('label' => 'Writing', 'href' => $uir . 'Blog/index'),
                         ),
                     ),

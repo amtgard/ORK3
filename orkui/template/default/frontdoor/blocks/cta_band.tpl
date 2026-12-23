@@ -80,7 +80,7 @@ if (
                 ));
                 ?>
                 <a class="<?= htmlspecialchars($btnClass, ENT_QUOTES) ?>"
-                   href="<?= htmlspecialchars($ctaHref, ENT_QUOTES) ?>">
+                   href="<?= htmlspecialchars($ctaHref, ENT_QUOTES) ?>" data-cta="cta_band">
                     <?= htmlspecialchars($cta['label'] ?? '', ENT_QUOTES) ?>
                 </a>
             <?php endforeach; ?>

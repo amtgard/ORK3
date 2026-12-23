@@ -114,9 +114,15 @@ class CmsMeta
         if ($host === '' || !self::HostIsAllowed($host)) {
             return '';
         }
+        return self::Scheme() . '://' . $host;
+    }
+
+    /** 'https' or 'http', as the visitor sees it (TLS may end at a proxy). */
+    public static function Scheme()
+    {
         $https = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
             || ((string) ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https');
-        return ($https ? 'https://' : 'http://') . $host;
+        return $https ? 'https' : 'http';
     }
 
     /**
