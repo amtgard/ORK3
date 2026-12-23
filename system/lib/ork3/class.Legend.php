@@ -1158,6 +1158,18 @@ class Legend
         ) as $r) {
             $add('court_line_grantor', 'Grantor of an award at ' . self::onDate((string) $r['name'], (string) $r['court_date']), $r['court_award_id']);
         }
+        // The planner still shows which piece lost its maker.
+        foreach (self::rows(
+            "SELECT i.item_id, c.name, c.court_date
+             FROM {$p}court_regalia_item i
+             JOIN {$p}court_award ca ON ca.court_award_id = i.court_award_id
+             JOIN {$p}court c ON c.court_id = ca.court_id
+             WHERE i.maker_id = {$mundaneId} AND i.status NOT IN (" . Court::REGALIA_COMPLETE . ', ' . Court::REGALIA_NOT_NEEDED . ") AND {$toCome}
+             ORDER BY i.item_id"
+        ) as $r) {
+            $date = (string) $r['court_date'] > '0000-00-00' ? ' (' . self::longDate((string) $r['court_date']) . ')' : '';
+            $add('court_regalia_item', 'Making regalia for ' . $r['name'] . $date, $r['item_id']);
+        }
         foreach (self::rows(
             "SELECT q.qual_manager_id, k.name
              FROM {$p}qual_manager q
@@ -1253,7 +1265,7 @@ class Legend
         }
     }
 
-    /** Clear the recorder, giver and grantor seats named in $items. The award lines themselves stay. */
+    /** Clear the recorder, giver, grantor and regalia maker roles named in $items. The award lines themselves stay. */
     private static function clearCourtRoles(array $items): void
     {
         $courts = self::idsOf($items, 'court_recorder');
@@ -1273,6 +1285,7 @@ class Legend
         if ($lines) {
             self::write('UPDATE ' . DB_PREFIX . 'court_award SET ' . $noGrantor . ', row_version = row_version + 1 WHERE court_award_id IN (' . implode(',', $lines) . ')');
         }
+        RegaliaCourt::clearMakers(self::idsOf($items, 'court_regalia_item'));
     }
 
     /**

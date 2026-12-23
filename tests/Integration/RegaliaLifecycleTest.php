@@ -79,11 +79,11 @@ final class RegaliaLifecycleTest extends TestCase
     }
 
     /** An assignment row written as it stands; $expires is days from now. */
-    private function assignment(int $playerId, int $makerId, string $piece, int $createdBy, int $expires = 100, int $courtAwardId = 0): int
+    private function assignment(int $playerId, int $makerId, string $piece, int $createdBy, int $expires = 100, int $courtAwardId = 0, int $itemId = 0): int
     {
         $this->fixture->pdo()->exec(
-            'INSERT INTO ' . DB_PREFIX . "regalia_assignment (mundane_id, maker_id, piece, court_award_id, created_by, expires_at)
-             VALUES ({$playerId}, {$makerId}, '{$piece}', {$courtAwardId}, {$createdBy}, NOW() + INTERVAL {$expires} DAY)"
+            'INSERT INTO ' . DB_PREFIX . "regalia_assignment (mundane_id, maker_id, piece, court_award_id, item_id, created_by, expires_at)
+             VALUES ({$playerId}, {$makerId}, '{$piece}', {$courtAwardId}, {$itemId}, {$createdBy}, NOW() + INTERVAL {$expires} DAY)"
         );
 
         return (int) $this->fixture->pdo()->lastInsertId();
@@ -259,12 +259,17 @@ final class RegaliaLifecycleTest extends TestCase
         $line = $this->fixture->addCourtLine($this->fixture->addCourt($this->kingdom, $this->park), $wearer);
         $this->fixture->pdo()->exec('UPDATE ' . DB_PREFIX . "court_award SET regalia_maker_id = {$from} WHERE court_award_id = {$line}");
         $version = (int) $this->fixture->value('court_award', 'row_version', "court_award_id = {$line}");
-        $id = $this->assignment($wearer, $from, 'belt', $this->officer(), 100, $line);
+        $item = $this->fixture->addItem($line, 'belt', ['maker_id' => $from, 'status' => 1, 'created_by' => $from]);
+        $id = $this->assignment($wearer, $from, 'belt', $this->officer(), 100, $line, $item);
 
         $this->assertTrue(Regalia::mergePlayers($from, $to));
 
         $this->assertSame($to, (int) $this->fixture->value('court_award', 'regalia_maker_id', "court_award_id = {$line}"));
-        $this->assertSame($version + 1, (int) $this->fixture->value('court_award', 'row_version', "court_award_id = {$line}"));
+        $this->assertSame([$to, $to], [
+            (int) $this->fixture->value('court_regalia_item', 'maker_id', "item_id = {$item}"),
+            (int) $this->fixture->value('court_regalia_item', 'created_by', "item_id = {$item}"),
+        ]);
+        $this->assertGreaterThan($version, (int) $this->fixture->value('court_award', 'row_version', "court_award_id = {$line}"));
         $this->assertSame(['belt'], Regalia::access($to, $wearer)['Pieces']);
         $this->assertOpen($id, $wearer, $to);
     }
@@ -288,6 +293,37 @@ final class RegaliaLifecycleTest extends TestCase
             $this->assertNull($this->fixture->value('court_award', 'regalia_maker_id', "court_award_id = {$line}"));
         }
         $this->assertEnded($id, 'merged', 0);
+    }
+
+    /** The survivor becomes recipient and maker: unfinished credits go, given lines keep theirs. */
+    public function testMergeClearsItemCreditsThatBecomeTheRecipientsOwnExceptOnGivenLines(): void
+    {
+        $from = $this->player('from');
+        $to = $this->player('to');
+        $other = $this->player('other');
+        $court = $this->fixture->addCourt($this->kingdom, $this->park);
+        $open = $this->fixture->addCourtLine($court, $to);
+        $given = $this->fixture->addCourtLine($court, $from, 0, 'given');
+        $bareGiven = $this->fixture->addCourtLine($court, $to, 0, 'given');
+        $this->fixture->pdo()->exec('UPDATE ' . DB_PREFIX . "court_award SET regalia_maker_id = {$from} WHERE court_award_id = {$bareGiven}");
+        $cleared = $this->fixture->addItem($open, 'belt', ['maker_id' => $from, 'status' => Court::REGALIA_ASSIGNED]);
+        $kept = $this->fixture->addItem($open, 'favor', ['maker_id' => $other, 'status' => Court::REGALIA_IN_PROGRESS]);
+        $credit = $this->fixture->addItem($given, 'sash', ['maker_id' => $to, 'status' => Court::REGALIA_COMPLETE]);
+
+        $this->assertTrue(Regalia::mergePlayers($from, $to));
+
+        $item = fn (int $id): array => array_map('intval', $this->fixture->pdo()->query(
+            'SELECT maker_id, status FROM ' . DB_PREFIX . "court_regalia_item WHERE item_id = {$id}"
+        )->fetch(PDO::FETCH_NUM));
+        $this->assertSame([0, Court::REGALIA_PENDING], $item($cleared));
+        $this->assertSame([$other, Court::REGALIA_IN_PROGRESS], $item($kept));
+        $this->assertSame([$to, Court::REGALIA_COMPLETE], $item($credit));
+        $this->assertSame([$other, 0], [
+            (int) $this->fixture->value('court_award', 'regalia_maker_id', "court_award_id = {$open}"),
+            (int) $this->fixture->value('court_award', 'regalia_status', "court_award_id = {$open}"),
+        ]);
+        $this->assertGreaterThan(0, (int) $this->fixture->value('court_award', 'row_version', "court_award_id = {$open}"));
+        $this->assertSame($to, (int) $this->fixture->value('court_award', 'regalia_maker_id', "court_award_id = {$bareGiven}"));
     }
 
     public function testMergeRefusesAPlayerWithThemselfOrNobody(): void

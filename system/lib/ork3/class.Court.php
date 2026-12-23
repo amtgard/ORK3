@@ -24,7 +24,7 @@ class Court
      * readings therefore say "not a ladder" for an award the rest of the ORK
      * treats as one.
      */
-    private const SQL_EFFECTIVE_IS_TITLE  = 'GREATEST(COALESCE(ka.is_title, 0), COALESCE(a.is_title, 0))';
+    public const SQL_EFFECTIVE_IS_TITLE  = 'GREATEST(COALESCE(ka.is_title, 0), COALESCE(a.is_title, 0))';
 
     /** The refusal CourtAjax returns when a posted citation is a hidden rec's reason. */
     public const HIDDEN_CITATION_MESSAGE = 'This citation is the text of a Monarchy Only recommendation, which is never published. Edit or clear it to continue.';
@@ -890,7 +890,7 @@ class Court
                     $this->db->Clear();
                     // DataSet, not Execute, so the changed-row count is observable
                     // (row_version always changes, so a matched row always counts).
-                    $this->db->DataSet(
+                    $revived = $this->db->DataSet(
                         'UPDATE ' . DB_PREFIX . 'court_award SET
                              status = \'planned\',
                              rank = ' . $rank . ',
@@ -913,6 +913,14 @@ class Court
                           WHERE court_award_id = ' . $court_award_id . '
                             AND status = \'cancelled\''
                     );
+                    if ($revived && $revived->Size() >= 1) {
+                        // Its pieces of regalia belong to the life it left, too.
+                        try {
+                            RegaliaCourt::forgetItems($court_award_id);
+                        } catch (Throwable $e) {
+                            error_log('Court: old regalia not cleared from line ' . $court_award_id . ' (' . get_class($e) . ')');
+                        }
+                    }
                 } elseif ($back_status !== '') {
                     // Lost the insert race: hand back the winner's line as it stands.
                     $status = $back_status;
@@ -944,12 +952,16 @@ class Court
         $is_legend   = false;
         $rec_reason  = '';
         $rec_hidden  = false;
+        $award_group = '';
+        $suggested   = ['Pieces' => [], 'Also' => []];
 
         if ($enrich) {
             // Fetch persona + award_name for response
             $this->db->Clear();
             $info = $this->db->DataSet(
                 'SELECT m.persona, m.is_legend, p.abbreviation AS park_abbrev, IFNULL(ka.name, a.name) AS award_name,
+                        ka.kingdomaward_id, ka.award_id, a.name AS catalog_award_name, a.peerage,
+                        COALESCE(ka.title_class, a.title_class, 0) AS title_class,
                         ' . self::sqlEffectiveIsLadder() . ' AS is_ladder,
                         ' . self::SQL_EFFECTIVE_IS_TITLE . ' AS is_title
                  FROM ' . DB_PREFIX . 'mundane m
@@ -966,6 +978,8 @@ class Court
                 $award_name  = $info->award_name;
                 $is_ladder   = (bool)(int)$info->is_ladder;
                 $is_title    = (bool)(int)$info->is_title;
+                $award_group = self::awardGroupFor($info);
+                $suggested   = RegaliaCatalog::defaultsFor($award_group, (int)$info->award_id);
             }
 
             if ($rec !== null) {
@@ -1010,6 +1024,11 @@ class Court
             'Status'            => $status,
             'ScrollStatus'      => $scroll_status,
             'RegaliaStatus'     => $regalia_status,
+            'AwardGroup'        => $award_group,
+            'Suggested'         => $suggested,
+            'Regalia'           => $enrich
+                ? ($this->regaliaFor([$court_award_id => $regalia_status], (int)$caller_uid)[$court_award_id] ?? null)
+                : null,
             'Artisans'          => ($enrich && $existing !== null) ? $this->getArtisans($court_award_id) : [],
             'AlreadyOnCourt'    => $existing !== null,
         ];
@@ -1041,21 +1060,44 @@ class Court
     }
 
     /**
-     * End the regalia measurement access these lines no longer justify
-     * (Regalia::syncCourtAwards: line removed, cancelled, regalia done or maker
-     * changed). Never fails the court action it follows: Regalia::access()
-     * makes the same check on every read, so a failure here cannot leave
-     * access open.
+     * Bring regalia in line after a court action: end the jobs these lines no
+     * longer justify and drop the items of a line that is gone
+     * (RegaliaCourt::syncLines). Never fails the court action it follows:
+     * Regalia::access() makes the same check on every read, so a failure here
+     * cannot leave access open.
      *
      * @param list<int> $court_award_ids
      */
     private function endRegaliaAccess(array $court_award_ids): void
     {
         try {
-            Regalia::syncCourtAwards($court_award_ids);
+            RegaliaCourt::syncLines($court_award_ids);
         } catch (Throwable $e) {
             error_log('Court: regalia access sync failed for lines ' . implode(',', array_map('intval', $court_award_ids)) . ' (' . get_class($e) . ')');
         }
+    }
+
+    /**
+     * Each line's regalia as $viewer may see it: {Status, Items}, items as in
+     * RegaliaCourt::itemsFor(). Null for every line when it cannot be read, so the
+     * rest of the planner still loads.
+     *
+     * @param array<int, int> $statuses regalia_status by court_award_id
+     * @return array<int, array{Status: int, Items: list<array<string, mixed>>}|null>
+     */
+    private function regaliaFor(array $statuses, int $viewer): array
+    {
+        try {
+            $items = RegaliaCourt::itemsFor($viewer, array_keys($statuses));
+        } catch (Throwable $e) {
+            error_log('Court: regalia unreadable (' . get_class($e) . ')');
+            return array_fill_keys(array_keys($statuses), null);
+        }
+        $regalia = [];
+        foreach ($statuses as $id => $status) {
+            $regalia[$id] = ['Status' => $status, 'Items' => $items[$id] ?? []];
+        }
+        return $regalia;
     }
 
     /** court_id owning a court_award row, or 0 if the award does not exist. */
@@ -1101,8 +1143,8 @@ class Court
      * Only an unresolved line ('planned' / 'announced') can move: a staged, given or
      * skipped line carries grant/commit state that belongs to the court it was staged
      * on. The line lands at the bottom of the target's running order and keeps its
-     * artisans, notes and scroll/regalia tracking. It is the same line, so any
-     * job on it goes on as it was, neither ended nor renewed. Returns ['ok' => true] or
+     * artisans, notes, scroll/regalia tracking and pieces of regalia. It is the same
+     * line, so any job on it goes on as it was, neither ended nor renewed. Returns ['ok' => true] or
      * ['ok' => false, 'error' => string] so the caller can surface the reason.
      */
     public function moveAward($court_award_id, $target_court_id)
@@ -1390,11 +1432,6 @@ class Court
 
         if (!$this->updateAward($court_award_id, $fields, $expectedRowVersion)) {
             return ['ok' => false, 'tracking' => null];
-        }
-
-        // A changed regalia maker ends any job the old one had on this line.
-        if (array_key_exists('RegaliaMakerId', $fields)) {
-            $this->endRegaliaAccess([(int)$court_award_id]);
         }
 
         $tracking = null;
@@ -3176,8 +3213,8 @@ class Court
      * court_award has no updated_at column, so `version` is an md5 of the row set
      * (court_award_id:status:sort_order:given_by:modified) plus court mode/status,
      * which changes on any edit, reorder, giver change, add, or remove. The court's
-     * grantor, its notes and the
-     * court's artisan rows are folded in too, so their adds and removes flip it as well.
+     * grantor, its notes, its artisan rows and its regalia jobs are folded in too, so
+     * their adds and removes flip it as well.
      */
     public function getCourtState($court_id)
     {
@@ -3253,6 +3290,13 @@ class Court
         );
         if ($as && $as->Next()) {
             $stampParts[] = 'a' . (int)$as->n . ':' . (int)$as->s . ':' . (int)$as->m;
+        }
+        // Regalia jobs: sending one or stopping it leaves row_version alone, for the
+        // same reason. Without this stamp the poll still sees everything else.
+        try {
+            $stampParts[] = 'r' . RegaliaCourt::courtStamp($court_id);
+        } catch (Throwable $e) {
+            error_log('Court: regalia stamp unreadable for court ' . $court_id . ' (' . get_class($e) . ')');
         }
         $version = md5($court_status . '|' . $mode . '|' . $grantor . '|' . implode(',', $stampParts));
 
@@ -3385,7 +3429,7 @@ class Court
      * 'Custom Title' / 'Custom Award' for the two custom entries, which the dropdowns
      * list on their own.
      */
-    private static function awardGroupFor($rs): string
+    public static function awardGroupFor($rs): string
     {
         $group = Award::OptionGroupLabelFor([
             'AwardName'      => (string)($rs->catalog_award_name ?? ''),
@@ -3517,7 +3561,10 @@ class Court
                     'TitleClass'        => (int)$rs->title_class,
                     // The award's kind, by the same rule every award dropdown groups by
                     // (Award::OptionGroupLabelFor), for the planner's By Type sort.
-                    'AwardGroup'        => self::awardGroupFor($rs),
+                    'AwardGroup'        => $group = self::awardGroupFor($rs),
+                    // The regalia this award usually comes with: {Pieces, Also}.
+                    'Suggested'         => RegaliaCatalog::defaultsFor($group, (int)$rs->base_award_id),
+                    'Regalia'           => null,
                     'Rank'              => (int)$rs->rank,
                     'RecommendationsId' => $rs->recommendations_id ? (int)$rs->recommendations_id : null,
                     'IsWalkOn'          => $rs->recommendations_id === null,
@@ -3554,6 +3601,10 @@ class Court
                     'Artisans'          => [],
                 ];
             }
+        }
+
+        foreach ($this->regaliaFor(array_map(static fn (array $aw): int => $aw['RegaliaStatus'], $awards), (int)$caller_uid) as $cid => $regalia) {
+            $awards[$cid]['Regalia'] = $regalia;
         }
 
         // Batch-load artisans
@@ -4233,15 +4284,25 @@ class Court
     /**
      * Explicit, optimistic-locked write of a line's scroll_status/regalia_status.
      * Scrollery Print (scroll 3) is printed by the system, so any assigned
-     * scroll maker is cleared with it.
+     * scroll maker is cleared with it. On a line with pieces of regalia, a
+     * regalia status is set on each piece, and $uid is who ended their jobs.
      */
-    public function setAwardTrackingStatus($courtAwardId, $type, $status, $rowVersion)
+    public function setAwardTrackingStatus($courtAwardId, $type, $status, $rowVersion, $uid = 0)
     {
         $status = (int)$status;
         if (!in_array($status, $this->allowedTrackingStatuses($type), true)) {
             return ['status' => 1, 'error' => 'Invalid type or status'];
         }
         $id = (int)$courtAwardId;
+
+        if ($type === 'regalia' && RegaliaCourt::hasItems($id)) {
+            $r = RegaliaCourt::setLineStatus((int)$uid, $id, $status, (int)$rowVersion);
+            return match ($r['Status']) {
+                0       => ['status' => 0, 'newStatus' => $r['Regalia']['Status'], 'RowVersion' => $r['RowVersion']],
+                9       => ['status' => 9, 'stale' => true],
+                default => ['status' => $r['Status'], 'error' => $r['Error']],
+            };
+        }
 
         $sets = $type . '_status = ' . $status . ', row_version = row_version + 1';
         if ($type === 'scroll' && $status === self::SCROLL_SCROLLERY) {
@@ -4253,11 +4314,6 @@ class Court
             . ' WHERE court_award_id = ' . $id . ' AND row_version = ' . (int)$rowVersion
         );
         if ($rs && $rs->Size() == 1) {
-            if ($type === 'regalia') {
-                // Complete or Not Needed ends the maker's measurement access; moving
-                // off it never restores it.
-                $this->endRegaliaAccess([$id]);
-            }
             return ['status' => 0, 'newStatus' => $status, 'RowVersion' => (int)$rowVersion + 1];
         }
 

@@ -248,7 +248,7 @@ final class RegaliaAssignmentTest extends TestCase
 
         $list = Regalia::listForPlayer($officer, $me);
         $this->assertSame(['Lantern \u{1F3EE}', 'copper'], [$list[0]['Name'], $list[0]['Note']]);
-        $this->assertSame('Lantern \u{1F3EE}', Regalia::workFor($maker)['Assigned'][0]['Name']);
+        $this->assertSame('Lantern \u{1F3EE}', Regalia::workFor($maker)['Jobs'][0]['Name']);
         $this->assertSame(1, Regalia::assign($officer, $me, $maker, 'other', str_repeat('a', 61))['Status']);
         $this->assertSame(1, Regalia::assign($officer, $me, $maker, 'other', '', str_repeat('a', 501))['Status']);
     }
@@ -258,8 +258,10 @@ final class RegaliaAssignmentTest extends TestCase
         $me = $this->player();
         $officer = $this->officer();
         $maker = $this->player('maker');
-        $first = $this->assign($officer, $me, $maker, 'sash');
-        $this->fixture->pdo()->exec('UPDATE ' . DB_PREFIX . "regalia_assignment SET item_id = 2000000000 WHERE assignment_id = {$first}");
+        $line = $this->fixture->addCourtLine($this->fixture->addCourt($this->kingdom, $this->park), $me);
+        $item = $this->fixture->addItem($line, 'sash', ['maker_id' => $maker, 'status' => Court::REGALIA_ASSIGNED]);
+        $this->assertSame(0, RegaliaCourt::send($officer, $item, $maker, 'sash')['Status']);
+        $first = (int) $this->fixture->value('regalia_assignment', 'assignment_id', "item_id = {$item}");
         $second = $this->assign($officer, $me, $maker, 'sash');
         $this->assertNotSame($first, $second);
 
@@ -276,13 +278,13 @@ final class RegaliaAssignmentTest extends TestCase
         $officer = $this->officer();
         $maker = $this->player('maker');
         $id = $this->assign($officer, $me, $maker, 'belt');
-        $this->assertCount(1, Regalia::workFor($maker)['Assigned']);
+        $this->assertCount(1, Regalia::workFor($maker)['Jobs']);
 
         $this->backdate($id);
 
         $this->assertSame('none', Regalia::access($maker, $me)['Level']);
         $this->assertSame(3, Regalia::view($maker, $me)['Status']);
-        $this->assertSame([], Regalia::workFor($maker)['Assigned']);
+        $this->assertSame([], Regalia::workFor($maker)['Jobs']);
         $list = Regalia::listForPlayer($officer, $me);
         $this->assertCount(1, $list);
         $this->assertSame($id, $list[0]['AssignmentId']);
@@ -295,7 +297,7 @@ final class RegaliaAssignmentTest extends TestCase
         $this->assertSame('1', (string) $this->row($id)['fresh']);
         $this->assertSame('assigned', Regalia::access($maker, $me)['Level']);
         $this->assertFalse(Regalia::listForPlayer($officer, $me)[0]['Expired']);
-        $this->assertCount(1, Regalia::workFor($maker)['Assigned']);
+        $this->assertCount(1, Regalia::workFor($maker)['Jobs']);
     }
 
     public function testOnlyTheMakerMarksDone(): void
@@ -318,7 +320,7 @@ final class RegaliaAssignmentTest extends TestCase
         $this->assertSame($maker, (int) $row['ended_by']);
         $this->assertSame('done', $row['end_reason']);
         $this->assertSame('none', Regalia::access($maker, $me)['Level']);
-        $this->assertSame([], Regalia::workFor($maker)['Assigned']);
+        $this->assertSame([], Regalia::workFor($maker)['Jobs']);
         $this->assertSame([], Regalia::listForPlayer($officer, $me));
     }
 
@@ -386,7 +388,7 @@ final class RegaliaAssignmentTest extends TestCase
         $access = Regalia::access($maker, $me);
         $this->assertSame('assigned', $access['Level']);
         $this->assertSame(['belt'], $access['Pieces']);
-        $this->assertCount(1, Regalia::workFor($maker)['Assigned']);
+        $this->assertCount(1, Regalia::workFor($maker)['Jobs']);
         // The old park's officer no longer has authority over the player.
         $this->assertSame([], Regalia::listForPlayer($officer, $me));
     }
@@ -403,7 +405,7 @@ final class RegaliaAssignmentTest extends TestCase
             $this->setStanding($maker, $penaltyBox, $suspended);
             $this->assertSame('none', Regalia::access($maker, $me)['Level']);
             $this->assertSame(3, Regalia::view($maker, $me)['Status']);
-            $this->assertSame(['Assigned' => [], 'PickedBy' => []], Regalia::workFor($maker));
+            $this->assertSame(['Jobs' => [], 'PickedBy' => []], Regalia::workFor($maker));
             $this->setStanding($maker, 0, 0);
             $this->assertSame('assigned', Regalia::access($maker, $me)['Level']);
         }
@@ -428,17 +430,17 @@ final class RegaliaAssignmentTest extends TestCase
         $this->fixture->setLegend($legendPicker, 2020);
 
         $work = Regalia::workFor($maker);
-        $this->assertCount(1, $work['Assigned']);
-        $this->assertSame($open, $work['Assigned'][0]['AssignmentId']);
-        $this->assertSame($recipient, $work['Assigned'][0]['MundaneId']);
-        $this->assertNotSame('', $work['Assigned'][0]['Persona']);
-        $this->assertSame('hood', $work['Assigned'][0]['Piece']);
-        $this->assertMatchesRegularExpression('/^\d{4}-\d{2}-\d{2} /', $work['Assigned'][0]['ExpiresAt']);
+        $this->assertCount(1, $work['Jobs']);
+        $this->assertSame($open, $work['Jobs'][0]['AssignmentId']);
+        $this->assertSame($recipient, $work['Jobs'][0]['MundaneId']);
+        $this->assertNotSame('', $work['Jobs'][0]['Persona']);
+        $this->assertSame('hood', $work['Jobs'][0]['Piece']);
+        $this->assertMatchesRegularExpression('/^\d{4}-\d{2}-\d{2} /', $work['Jobs'][0]['ExpiresAt']);
         $this->assertCount(1, $work['PickedBy']);
         $this->assertSame($picker, $work['PickedBy'][0]['MundaneId']);
         $this->assertNotSame('', $work['PickedBy'][0]['Persona']);
 
-        $this->assertSame(['Assigned' => [], 'PickedBy' => []], Regalia::workFor(0));
+        $this->assertSame(['Jobs' => [], 'PickedBy' => []], Regalia::workFor(0));
         $this->assertSame('none', Regalia::access($maker, $legend)['Level']);
     }
 }

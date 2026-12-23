@@ -2,13 +2,13 @@
 
 /**
  * JSON endpoints for Regalia Preferences writes: the player's profile and picked
- * makers, maker assignments, and a kingdom's regalia coordinators. Every action
+ * makers, makers' jobs, and a kingdom's regalia coordinators. Every action
  * is a POST from this site by a logged-in user.
  *
  * Envelope: {status: 0, ...} ok; {status: 1, error, field?} bad request;
  * {status: 2, field, question, typed, suggest?} a value needs a second look;
  * {status: 3, error} not authorized, or a write from another site; {status: 5,
- * error} not logged in.
+ * error} not logged in; {status: 9, error} changed by someone else.
  * Authority and every rule are in the domain (class.Regalia.php); this layer only
  * reads the request and the session. An id that is not all digits reads as 0.
  */
@@ -103,6 +103,48 @@ class Controller_RegaliaAjax extends Controller
     {
         $uid = $this->requirePost();
         $this->reply(fn (): array => $this->Regalia->mark_done($uid, $this->id($p)));
+    }
+
+    /** The maker of {assignmentId} has started: its court piece becomes In Progress. */
+    public function started($p = null)
+    {
+        $uid = $this->requirePost();
+        $this->reply(fn (): array => $this->Regalia->started($uid, $this->id($p)));
+    }
+
+    /** The maker of {assignmentId} cannot make it and hands it back. */
+    public function decline($p = null)
+    {
+        $uid = $this->requirePost();
+        $this->reply(fn (): array => $this->Regalia->decline($uid, $this->id($p)));
+    }
+
+    /** The maker of {assignmentId} asks the officer who sent it for the missing sizes. */
+    public function ask($p = null)
+    {
+        $uid = $this->requirePost();
+        $this->reply(fn (): array => $this->Regalia->ask_officer($uid, $this->id($p)));
+    }
+
+    /**
+     * Send court item {itemId} to its maker. MakerId and Piece are what the
+     * officer was looking at; status 9 when either has changed since.
+     */
+    public function send($p = null)
+    {
+        $uid = $this->requirePost();
+        $piece = is_string($_POST['Piece'] ?? null) ? $_POST['Piece'] : '';
+        $this->reply(
+            fn (): array => $this->Regalia->send($uid, $this->id($p), $this->id($_POST['MakerId'] ?? ''), $piece),
+            ['message' => 'Message', 'Regalia' => 'Regalia']
+        );
+    }
+
+    /** End every job on court item {itemId}. */
+    public function stopsharing($p = null)
+    {
+        $uid = $this->requirePost();
+        $this->reply(fn (): array => $this->Regalia->stop_sharing($uid, $this->id($p)), ['Regalia' => 'Regalia']);
     }
 
     /**

@@ -99,6 +99,21 @@ final class RegaliaFixture
         return $this->courtAwardIds[] = $this->base->addCourtLine($courtId, $recipientId, $givenById, $status);
     }
 
+    /**
+     * An item written as it stands, with the line's columns left alone.
+     *
+     * @param array<string, int|string> $overrides columns of court_regalia_item
+     */
+    public function addItem(int $caid, string $piece, array $overrides = []): int
+    {
+        $row = $overrides + ['court_award_id' => $caid, 'piece' => $piece, 'sort_order' => 1 + $this->count('court_regalia_item', "court_award_id = {$caid}")];
+        $this->pdo()->prepare(
+            'INSERT INTO ' . DB_PREFIX . 'court_regalia_item (' . implode(', ', array_keys($row)) . ') VALUES (' . implode(', ', array_fill(0, count($row), '?')) . ')'
+        )->execute(array_values($row));
+
+        return (int) $this->pdo()->lastInsertId();
+    }
+
     /** Rows in an un-prefixed table matching a trusted WHERE clause. */
     public function count(string $table, string $where): int
     {

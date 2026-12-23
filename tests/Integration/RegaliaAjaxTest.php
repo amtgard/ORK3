@@ -34,7 +34,8 @@ class RegaliaAjaxHarness extends Controller_RegaliaAjax
  */
 final class RegaliaAjaxTest extends TestCase
 {
-    private const WRITES = ['save', 'recheck', 'clearall', 'hidecard', 'addmaker', 'removemaker', 'assign', 'renew', 'remove', 'done', 'addcoordinator', 'removecoordinator'];
+    private const WRITES = ['save', 'recheck', 'clearall', 'hidecard', 'addmaker', 'removemaker', 'assign', 'renew', 'remove', 'done',
+        'started', 'decline', 'ask', 'send', 'stopsharing', 'addcoordinator', 'removecoordinator'];
 
     private RegaliaFixture $fixture;
     private int $park = 0;
@@ -430,7 +431,7 @@ final class RegaliaAjaxTest extends TestCase
         // Nor through the domain proxy the base constructor leaves on the model.
         $this->assertFalse(isset($model->Regalia));
         $this->assertFalse(property_exists($model, 'Regalia'));
-        foreach (['load', 'mergePlayers', 'endAllForLegend', 'syncCourtAwards'] as $method) {
+        foreach (['load', 'mergePlayers', 'endAllForLegend', 'syncLines', 'moveItems'] as $method) {
             try {
                 $model->$method(1);
                 $this->fail($method . ' was forwarded to the domain');

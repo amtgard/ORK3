@@ -19,8 +19,8 @@ class Controller_Regalia extends Controller
      * One player's regalia page. The template gets $Error alone when the viewer
      * may see nothing. The player themself gets Regalia_profile.tpl with their
      * $Makers; everyone else allowed in gets Regalia_sheet.tpl, with
-     * $Assignments for an officer or coordinator over the player. Never both,
-     * so never $Assignments to the player.
+     * $Assignments for an officer or coordinator over the player and $Jobs, the
+     * viewer's own open jobs for them. Never either to the player.
      */
     public function profile($id = null)
     {
@@ -52,6 +52,10 @@ class Controller_Regalia extends Controller
                 $page['Makers'] = $this->Regalia->makers($uid);
             } else {
                 $this->template = '../revised-frontend/Regalia_sheet.tpl';
+                $page['Jobs'] = $this->Regalia->jobs_for($uid, $playerId);
+                if ($page['Jobs']) {
+                    $this->markSeen($uid, $playerId);
+                }
                 if ($view['Access']['CanAssign']) {
                     $page['Assignments'] = $this->Regalia->list_for_player($uid, $playerId);
                 }
@@ -68,7 +72,17 @@ class Controller_Regalia extends Controller
         $this->data = $page + $this->data;
     }
 
-    /** The viewer's own work list: pieces they are assigned and players who picked them. */
+    /** The maker has the sheet open. Failing to note it must not cost them the sheet. */
+    private function markSeen(int $uid, int $playerId): void
+    {
+        try {
+            $this->Regalia->mark_seen($uid, $playerId);
+        } catch (Throwable $e) {
+            error_log('Regalia: sheet not marked seen (' . get_class($e) . ')');
+        }
+    }
+
+    /** The viewer's own work list: their open jobs and the players who picked them. */
     public function work($action = null)
     {
         $this->require_login('Regalia/work');

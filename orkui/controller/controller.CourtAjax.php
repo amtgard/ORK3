@@ -1183,8 +1183,8 @@ class Controller_CourtAjax extends Controller
             if (isset($existing[$key])) {
                 continue;
             }
-            // $enrich = false: this loop reads nothing but the success flag, so the
-            // per-row persona / award-name / rec-reason lookups are wasted work.
+            // $enrich = false: this loop reads only the line's id and whether it is
+            // new, so the per-row persona / award-name / rec-reason lookups are wasted work.
             $res = $this->Court->add_award(
                 $court_id,
                 (int)$court['KingdomId'],
@@ -1198,9 +1198,17 @@ class Controller_CourtAjax extends Controller
                 false,
                 $uid
             );
-            if ($res !== false) {
-                $added++;
-                $existing[$key] = true;
+            // AlreadyOnCourt: this recommendation's line was here under another rank.
+            if ($res === false || $res['AlreadyOnCourt']) {
+                continue;
+            }
+            $added++;
+            $existing[$key] = true;
+            try {
+                $this->Court->copy_regalia_items((int)$row['CourtAwardId'], (int)$res['CourtAwardId']);
+            } catch (Throwable $e) {
+                // The award is on the court; only its pieces of regalia are not.
+                error_log('CourtAjax: regalia not carried to line ' . (int)$res['CourtAwardId'] . ' (' . get_class($e) . ')');
             }
         }
 
@@ -1373,15 +1381,131 @@ class Controller_CourtAjax extends Controller
             $this->jsonOut(['status' => 1, 'error' => 'Award not found.']);
         }
 
-        $this->requireCourtAuth($court_id);
+        [$uid] = $this->requireCourtAuth($court_id);
 
         $result = $this->Court->set_award_tracking_status(
             $court_award_id,
             (string)($_POST['Type'] ?? ''),
             (int)($_POST['Status'] ?? -1),
-            (int)($_POST['RowVersion'] ?? 0)
+            (int)($_POST['RowVersion'] ?? 0),
+            $uid
         );
         $this->jsonOut($result);
+    }
+
+    // -----------------------------------------------------------------------
+    // Pieces of regalia on a line. Each is a POST from this site by an officer who
+    // may manage the item's own court. An item write replies with RowVersion,
+    // message and Regalia, the line's whole regalia state; status 9 means the row
+    // changed first and nothing was written.
+    // -----------------------------------------------------------------------
+
+    // POST: CourtAwardId, Piece, Label?, MakerId?, Notes?, RowVersion
+    public function regalia_item_add($p = null)
+    {
+        $line = $this->postedId('CourtAwardId');
+        $uid  = $this->requireRegaliaPost(fn () => $this->Court->get_court_award_court_id($line));
+        $this->replyRegalia(fn () => $this->Court->add_regalia_item(
+            $uid,
+            $line,
+            array_intersect_key($_POST, ['Piece' => 0, 'Label' => 0, 'MakerId' => 0, 'Notes' => 0]),
+            (int)($_POST['RowVersion'] ?? -1)
+        ));
+    }
+
+    // POST: ItemId, RowVersion and any of Piece, Label, MakerId, Status, Notes
+    public function regalia_item_update($p = null)
+    {
+        $item = $this->postedId('ItemId');
+        $uid  = $this->requireRegaliaPost(fn () => $this->Court->regalia_item_court_id($item));
+        $this->replyRegalia(fn () => $this->Court->update_regalia_item(
+            $uid,
+            $item,
+            array_intersect_key($_POST, ['Piece' => 0, 'Label' => 0, 'MakerId' => 0, 'Status' => 0, 'Notes' => 0]),
+            (int)($_POST['RowVersion'] ?? -1)
+        ));
+    }
+
+    // POST: ItemId, RowVersion
+    public function regalia_item_remove($p = null)
+    {
+        $item = $this->postedId('ItemId');
+        $uid  = $this->requireRegaliaPost(fn () => $this->Court->regalia_item_court_id($item));
+        $this->replyRegalia(fn () => $this->Court->remove_regalia_item($uid, $item, (int)($_POST['RowVersion'] ?? -1)));
+    }
+
+    // POST: CourtId, Action ('add_suggested' | 'rest_not_needed'). Reply: Changed
+    public function regalia_bulk($p = null)
+    {
+        $court_id = $this->postedId('CourtId');
+        $uid      = $this->requireRegaliaPost(fn () => $court_id);
+        $action   = is_string($_POST['Action'] ?? null) ? $_POST['Action'] : '';
+        $this->replyRegalia(fn () => $this->Court->bulk_regalia($uid, $court_id, $action), ['Changed' => 'Changed']);
+    }
+
+    // POST: CourtAwardId. Reply: Pieces
+    public function regalia_piece_options($p = null)
+    {
+        $line = $this->postedId('CourtAwardId');
+        $uid  = $this->requireRegaliaPost(fn () => $this->Court->get_court_award_court_id($line));
+        $this->replyRegalia(
+            fn () => ['Status' => 0, 'Pieces' => $this->Court->regalia_piece_options($uid, $line)],
+            ['Pieces' => 'Pieces']
+        );
+    }
+
+    /** A posted id; anything but digits reads as 0. */
+    private function postedId(string $key): int
+    {
+        $value = $_POST[$key] ?? '';
+        return is_string($value) && ctype_digit($value) ? (int)$value : 0;
+    }
+
+    /** The officer making a regalia request, once it may touch the court $courtId finds. */
+    private function requireRegaliaPost(callable $courtId): int
+    {
+        $this->requireLogin();
+        if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
+            $this->jsonOut(['status' => 1, 'error' => 'This request must be a POST.']);
+        }
+        if (!$this->isSameOrigin()) {
+            $this->jsonOut(['status' => 3, 'error' => 'This request came from another site.']);
+        }
+        try {
+            $court_id = (int)$courtId();
+        } catch (Throwable $e) {
+            $this->regaliaFailed($e);
+        }
+        if ($court_id <= 0) {
+            // Gone since the page was drawn: reload, as for any other change.
+            $this->jsonOut(['status' => 9, 'error' => 'This row changed. Reload and try again.']);
+        }
+        return $this->requireCourtAuth($court_id)[0];
+    }
+
+    /**
+     * Run a regalia call and send its reply.
+     *
+     * @param array<string, string> $extra reply key => domain result key, sent on success
+     */
+    private function replyRegalia(callable $call, array $extra = ['RowVersion' => 'RowVersion', 'message' => 'Message', 'Regalia' => 'Regalia']): void
+    {
+        try {
+            $r = $call();
+        } catch (Throwable $e) {
+            $this->regaliaFailed($e);
+        }
+        $this->jsonOut($r['Status'] === 0
+            ? ['status' => 0] + array_map(static fn (string $key) => $r[$key], $extra)
+            : ['status' => $r['Status'], 'error' => $r['Error']]);
+    }
+
+    /** The exception's message carries SQL, so only its class is logged. */
+    private function regaliaFailed(Throwable $e): never
+    {
+        error_log('CourtAjax: regalia request failed (' . get_class($e) . ')');
+        $this->jsonOut(['status' => 1, 'error' => 'That did not work. Please try again.']);
+        exit;
     }
 
     // -----------------------------------------------------------------------

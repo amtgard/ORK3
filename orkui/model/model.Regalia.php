@@ -1,8 +1,9 @@
 <?php
 
 /**
- * Thin pass-through to the Regalia domain class
- * (system/lib/ork3/class.Regalia.php): Regalia Preferences, the measurement
+ * Thin pass-through to the Regalia domain classes
+ * (system/lib/ork3/class.Regalia.php, and class.RegaliaCourt.php for sending a
+ * court's piece to its maker): Regalia Preferences, the measurement
  * and style profile makers draw on. The only way controllers reach it.
  *
  * No SQL and no business logic here; every method forwards unchanged. The
@@ -13,8 +14,8 @@
  * read path), and the merge, Legend and court hooks, which check no
  * permission and are called from inside the domain.
  *
- * access() and everything that asks it (view, can_open, assign, renew, remove,
- * list_for_player) may write, so never call these inside a read snapshot.
+ * access() and everything that ends stale jobs first (view, can_open, assign,
+ * renew, remove, list_for_player, work_for, jobs_for) may write, so never call these inside a read snapshot.
  */
 class Model_Regalia extends Model
 {
@@ -201,9 +202,46 @@ class Model_Regalia extends Model
         return Regalia::listForPlayer($uid, $playerId);
     }
 
-    /** @return array{Assigned: list<array<string, mixed>>, PickedBy: list<array<string, mixed>>} */
+    public function started(int $uid, int $assignmentId): array
+    {
+        return Regalia::started($uid, $assignmentId);
+    }
+
+    public function decline(int $uid, int $assignmentId): array
+    {
+        return Regalia::decline($uid, $assignmentId);
+    }
+
+    public function ask_officer(int $uid, int $assignmentId): array
+    {
+        return Regalia::askOfficer($uid, $assignmentId);
+    }
+
+    /** @return array{Jobs: list<array<string, mixed>>, PickedBy: list<array<string, mixed>>} */
     public function work_for(int $uid): array
     {
         return Regalia::workFor($uid);
+    }
+
+    /** @return list<array<string, mixed>> the viewer's own open jobs for this player */
+    public function jobs_for(int $viewer, int $playerId): array
+    {
+        return Regalia::jobsFor($viewer, $playerId);
+    }
+
+    public function mark_seen(int $uid, int $playerId): void
+    {
+        Regalia::markSeen($uid, $playerId);
+    }
+
+    /** Send a court item to its maker. */
+    public function send(int $uid, int $itemId, int $makerId, string $piece): array
+    {
+        return RegaliaCourt::send($uid, $itemId, $makerId, $piece);
+    }
+
+    public function stop_sharing(int $uid, int $itemId): array
+    {
+        return RegaliaCourt::stopSharing($uid, $itemId);
     }
 }

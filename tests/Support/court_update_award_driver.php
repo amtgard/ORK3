@@ -3,10 +3,11 @@
 declare(strict_types=1);
 
 /**
- * Runs CourtAjax::update_award against the test database and prints its JSON
+ * Runs one CourtAjax action against the test database and prints its JSON
  * reply. A child process, because CourtAjax's jsonOut() exits.
  *
- * argv[1] is JSON: {uid, post}.
+ * argv[1] is JSON: {uid, post, action?, server?}. The action is update_award
+ * unless named; server overrides $_SERVER keys of a same-site POST.
  */
 
 $in = json_decode($argv[1], true, 512, JSON_THROW_ON_ERROR);
@@ -17,6 +18,7 @@ if (!defined('UIR')) {
     define('UIR', HTTP_UI_REMOTE . 'index.php?Route=');
 }
 
+$_SERVER = ($in['server'] ?? []) + ['REQUEST_METHOD' => 'POST', 'HTTP_HOST' => 'localhost'] + $_SERVER;
 $_POST = $in['post'] ?? [];
 $_GET = [];
 $_REQUEST = $_POST;
@@ -31,5 +33,6 @@ if ((int) $in['uid'] > 0) {
 
 require_once DIR_CONTROLLER . 'controller.CourtAjax.php';
 
-$controller = new Controller_CourtAjax('update_award');
-$controller->update_award();
+$action = $in['action'] ?? 'update_award';
+$controller = new Controller_CourtAjax($action);
+$controller->$action();

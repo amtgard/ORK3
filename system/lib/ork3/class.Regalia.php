@@ -36,7 +36,7 @@ class Regalia
     private const UNITS = ['in', 'cm'];
 
     /** An assignment that still grants: not ended and not expired. */
-    private const OPEN = 'ended_at IS NULL AND expires_at > NOW()';
+    protected const OPEN = 'ended_at IS NULL AND expires_at > NOW()';
 
     /** A measurement not checked for this long asks "still right?". */
     private const STALE = 'INTERVAL 12 MONTH';
@@ -45,9 +45,8 @@ class Regalia
     private const CARD_HIDDEN = 'INTERVAL 90 DAY';
 
     /**
-     * The regalia_status values that finish a court line's regalia, as an SQL
-     * list: Complete and Not Needed (Court::trackingStatusDefinitions()
-     * 'finished'). Neither leaves anything to make, so neither gives access.
+     * The statuses that finish a court item, as an SQL list: Complete and Not
+     * Needed (Court::trackingStatusDefinitions() 'finished'). Neither leaves anything to make, so neither gives access.
      */
     private const FINISHED = Court::REGALIA_COMPLETE . ', ' . Court::REGALIA_NOT_NEEDED;
 
@@ -75,7 +74,7 @@ class Regalia
             return self::refuse(3, 'Only the player can change their regalia profile.');
         }
 
-        return self::ownerWrite($playerId, function () use ($playerId, $input): array {
+        $result = self::ownerWrite($playerId, function () use ($playerId, $input): array {
             $profile = self::profileRow($playerId);
             $silhouette = $profile['silhouette'] ?? self::DEFAULT_SILHOUETTE;
             $unit = $profile['unit'] ?? self::DEFAULT_UNIT;
@@ -179,6 +178,11 @@ class Regalia
                 'Lost' => $lost,
             ];
         });
+        if ($result['Status'] === 0 && $result['Unlocked']) {
+            self::notifySizesComplete($playerId, $result['Unlocked']);
+        }
+
+        return $result;
     }
 
     /**
@@ -353,8 +357,8 @@ class Regalia
      * - a regalia coordinator of the player's kingdom or its parent
      *   (isCoordinatorFor): 'full';
      * - a maker the player picked: 'full';
-     * - a maker with an open job for the player: 'assigned', for those pieces
-     *   only;
+     * - a maker with an open job somebody else gave them for the player:
+     *   'assigned', for those pieces only (a self job grants nothing);
      * - otherwise 'none'.
      *
      * Coordinator, picked-maker and assignment rows count only while the viewer
@@ -397,14 +401,14 @@ class Regalia
         // first keeps every other viewer (the player profile asks on each view)
         // to reads alone.
         if (!self::rows('SELECT 1 FROM ' . DB_PREFIX . "regalia_assignment
-             WHERE mundane_id = {$playerId} AND maker_id = {$viewer} AND " . self::OPEN . ' LIMIT 1')) {
+             WHERE mundane_id = {$playerId} AND maker_id = {$viewer} AND created_by <> maker_id AND " . self::OPEN . ' LIMIT 1')) {
             return $none;
         }
         // A court hook that failed must not leave access open.
         self::endStaleCourtAssignments("a.mundane_id = {$playerId} AND a.maker_id = {$viewer}");
         $open = array_column(self::rows(
             'SELECT DISTINCT piece FROM ' . DB_PREFIX . "regalia_assignment
-             WHERE mundane_id = {$playerId} AND maker_id = {$viewer} AND " . self::OPEN
+             WHERE mundane_id = {$playerId} AND maker_id = {$viewer} AND created_by <> maker_id AND " . self::OPEN
         ), 'piece');
         $pieces = array_values(array_intersect($all, $open));
         if ($pieces) {
@@ -712,13 +716,14 @@ class Regalia
         if (!isset(RegaliaCatalog::PIECES[$piece])) {
             return self::refuse(1, 'Please choose a piece.');
         }
-        $label = trim($label);
-        $note = trim(str_replace("\r\n", "\n", $note));
-        if (!mb_check_encoding($label, 'UTF-8') || !mb_check_encoding($note, 'UTF-8')
-            || mb_strlen($label, 'UTF-8') > self::MAX_LABEL_CHARS || mb_strlen($note, 'UTF-8') > self::MAX_TEXT_CHARS) {
+        $label = self::cleanText($label, self::MAX_LABEL_CHARS);
+        $note = self::cleanText($note, self::MAX_TEXT_CHARS);
+        if ($label === null || $note === null) {
             return self::refuse(1, 'The name or note is too long.');
         }
-        $why = self::makerRefusal($uid, $playerId, $makerId);
+        $why = $makerId === $uid
+            ? 'You cannot assign yourself as the maker. Ask another officer or regalia coordinator to record it.'
+            : self::makerRefusal($playerId, $makerId);
         if ($why !== null) {
             return self::refuse(1, $why);
         }
@@ -737,12 +742,20 @@ class Regalia
         return $result;
     }
 
-    /** Why $makerId cannot be assigned by $uid to make for $playerId, or null if they can. */
-    private static function makerRefusal(int $uid, int $playerId, int $makerId): ?string
+    /** A typed label or note, trimmed, or null when it is not text or too long. */
+    protected static function cleanText(mixed $value, int $max): ?string
     {
-        if ($makerId === $uid) {
-            return 'You cannot assign yourself as the maker. Ask another officer or regalia coordinator to record it.';
+        if (!is_string($value) || !mb_check_encoding($value, 'UTF-8')) {
+            return null;
         }
+        $value = trim(str_replace("\r\n", "\n", $value));
+
+        return mb_strlen($value, 'UTF-8') <= $max ? $value : null;
+    }
+
+    /** Why $makerId cannot be given a job for $playerId, or null if they can. */
+    protected static function makerRefusal(int $playerId, int $makerId): ?string
+    {
         $maker = $makerId > 0 && $makerId !== $playerId ? self::mundaneRow($makerId) : null;
         if ($maker === null || (int) $maker['is_legend'] !== 0 || !self::inGoodStanding($maker)) {
             return 'That player cannot be assigned as the maker.';
@@ -761,7 +774,7 @@ class Regalia
     private static function insertJob(int $uid, int $playerId, int $makerId, string $piece, string $label, string $note): array
     {
         $quoted = self::quote($piece);
-        $same = "mundane_id = {$playerId} AND maker_id = {$makerId} AND piece = {$quoted} AND " . self::OPEN;
+        $same = "mundane_id = {$playerId} AND maker_id = {$makerId} AND piece = {$quoted} AND created_by <> maker_id AND " . self::OPEN;
         $openId = static fn (): int => (int) (self::rows(
             'SELECT MAX(assignment_id) AS id FROM ' . DB_PREFIX . "regalia_assignment WHERE {$same} AND item_id = 0 AND court_award_id = 0"
         )[0]['id'] ?? 0);
@@ -793,17 +806,108 @@ class Regalia
         return [$id, $notify];
     }
 
-    /** Tell the maker, and only the maker, of a new job. */
-    private static function notifyAssigned(int $playerId, int $makerId, string $piece, string $label): void
+    /** Tell the maker, and only the maker, of a new job. A failure is logged: the job stands. */
+    protected static function notifyAssigned(int $playerId, int $makerId, string $piece, string $label, int $courtAwardId = 0): void
     {
-        $persona = (string) (self::mundaneRow($playerId)['persona'] ?? '');
-        Ork3::$Lib->notification->Add(
-            $makerId,
-            'regalia_assigned',
-            mb_substr("You've been asked to make regalia for {$persona}: " . RegaliaCatalog::pieceName($piece, $label)
-                . '. Please keep it a surprise.', 0, 400, 'UTF-8'),
-            (defined('UIR') ? UIR : '') . 'Regalia/work'
-        );
+        self::notify($makerId, 'regalia_assigned', static function () use ($playerId, $piece, $label, $courtAwardId): string {
+            $where = '';
+            if ($courtAwardId > 0) {
+                $line = self::rows(
+                    'SELECT IFNULL(ka.name, a.name) AS award, c.name AS court, c.court_date
+                     FROM ' . DB_PREFIX . 'court_award ca
+                     JOIN ' . DB_PREFIX . 'court c ON c.court_id = ca.court_id
+                     LEFT JOIN ' . DB_PREFIX . 'kingdomaward ka ON ka.kingdomaward_id = ca.kingdomaward_id
+                     LEFT JOIN ' . DB_PREFIX . "award a ON a.award_id = ka.award_id
+                     WHERE ca.court_award_id = {$courtAwardId}"
+                )[0] ?? [];
+                $date = self::realDate($line['court_date'] ?? null);
+                $where = implode(', ', array_filter([
+                    (string) ($line['award'] ?? ''), (string) ($line['court'] ?? ''), $date === '' ? '' : date('M j', strtotime($date)),
+                ], static fn (string $part): bool => $part !== ''));
+            }
+
+            return "You've been asked to make regalia for " . self::personaOf($playerId) . ': ' . RegaliaCatalog::pieceName($piece, $label)
+                . ($where === '' ? '' : " ({$where})") . '. Please keep it a surprise.';
+        }, 'Regalia/work');
+    }
+
+    /**
+     * Send one notice. What it follows already happened, so a failure is only
+     * logged. Never to a recipient about their own regalia.
+     *
+     * @param callable(): string $message
+     * @param string $route the page it links to
+     */
+    private static function notify(int $to, string $type, callable $message, string $route): void
+    {
+        try {
+            Ork3::$Lib->notification->Add($to, $type, mb_substr($message(), 0, 400, 'UTF-8'), (defined('UIR') ? UIR : '') . $route);
+        } catch (Throwable $e) {
+            error_log('Regalia: ' . $type . ' notice failed for player ' . $to . ' (' . get_class($e) . ')');
+        }
+    }
+
+    /**
+     * After a player's save: each open job for a piece that just became ready
+     * sends its maker one notice. The player's own reply says nothing of it.
+     *
+     * @param list<string> $pieces
+     */
+    private static function notifySizesComplete(int $playerId, array $pieces): void
+    {
+        try {
+            self::endStaleCourtAssignments("a.mundane_id = {$playerId}");
+            $jobs = self::jobRows("a.mundane_id = {$playerId} AND a.piece IN (" . implode(',', array_map(self::quote(...), $pieces)) . ')');
+        } catch (Throwable $e) {
+            error_log('Regalia: jobs unreadable after a save by player ' . $playerId . ' (' . get_class($e) . ')');
+            return;
+        }
+        foreach ($jobs as $job) {
+            $maker = (int) $job['maker_id'];
+            self::notify(
+                $maker,
+                'regalia_sizes',
+                static fn (): string => $job['persona'] . "'s sizes for the " . self::pieceInText($job) . ' you are making are complete.',
+                'Regalia/work'
+            );
+        }
+    }
+
+    /**
+     * Tell the officer who sent a job what its maker says. The link is the
+     * planner when they can manage the job's court, else the player's sheet.
+     *
+     * @param array<string, mixed> $job a jobRows() row
+     */
+    private static function notifySender(array $job, string $type, string $message): void
+    {
+        $sender = (int) $job['created_by'];
+        $route = 'Regalia/profile/' . (int) $job['mundane_id'];
+        if ((int) $job['court_id'] > 0
+            && Ork3::$Lib->court->canManage($sender, (int) $job['court_kingdom_id'], (int) $job['court_park_id'])) {
+            $route = 'Court/detail/' . (int) $job['court_id'];
+        }
+        self::notify($sender, $type, static fn (): string => self::personaOf((int) $job['maker_id']) . ' ' . $message, $route);
+    }
+
+    /**
+     * A job's piece in a sentence: "hood", or an 'other' piece as it was named.
+     *
+     * @param array<string, mixed> $job
+     */
+    private static function pieceInText(array $job): string
+    {
+        $name = RegaliaCatalog::pieceName((string) $job['piece'], (string) $job['label']);
+
+        return $job['piece'] === 'other' && (string) $job['label'] !== '' ? $name : lcfirst($name);
+    }
+
+    /** A stored date as Y-m-d, or '' for none. */
+    private static function realDate(mixed $date): string
+    {
+        $date = substr((string) $date, 0, 10);
+
+        return $date > '0000-00-00' ? $date : '';
     }
 
     /**
@@ -857,63 +961,151 @@ class Regalia
     }
 
     /**
-     * The maker says the job is finished. Only its maker may. That one job ends
-     * as 'done'; another open job for the same piece keeps its own access. A
-     * court line left with no not-ended job has its regalia tracking become
-     * Complete, unless it is already finished; row_version moves with it, so a
-     * planner still showing the old status cannot save over it.
+     * The maker has started: a court job's piece becomes In Progress.
      *
      * @return array{Status: int, Error?: string}
      */
-    public static function markDone(int $uid, int $assignmentId): array
+    public static function started(int $uid, int $assignmentId): array
     {
-        $row = $uid > 0 && $assignmentId > 0 ? self::assignmentRow($assignmentId) : null;
-        if ($row === null || (int) $row['maker_id'] !== $uid) {
-            return self::refuse(3, 'Only the assigned maker can mark this done.');
-        }
-        if ($row['ended_at'] !== null) {
-            return self::refuse(1, 'That assignment has already ended.');
-        }
-        $line = (int) $row['court_award_id'];
-
-        return self::transaction((int) $row['mundane_id'], static function () use ($uid, $assignmentId, $line): array {
-            self::write(
-                'UPDATE ' . DB_PREFIX . "regalia_assignment SET ended_at = NOW(), ended_by = {$uid}, end_reason = 'done'
-                 WHERE assignment_id = {$assignmentId} AND ended_at IS NULL"
-            );
-            if ($line > 0 && !self::rows(
-                'SELECT 1 FROM ' . DB_PREFIX . "regalia_assignment WHERE court_award_id = {$line} AND ended_at IS NULL LIMIT 1"
-            )) {
-                self::write('UPDATE ' . DB_PREFIX . 'court_award SET regalia_status = ' . Court::REGALIA_COMPLETE . ", row_version = row_version + 1
-                     WHERE court_award_id = {$line} AND regalia_status NOT IN (" . self::FINISHED . ')');
+        return self::makerAction($uid, $assignmentId, static function (array $job) use ($uid): array {
+            if ((int) $job['item_id'] === 0) {
+                return self::refuse(1, 'Only a piece for a court can be marked as started.');
             }
+            RegaliaCourt::changeJobItem($uid, $job, 'status = ' . Court::REGALIA_IN_PROGRESS);
 
             return ['Status' => 0];
         });
     }
 
     /**
-     * End this court line's open jobs when the line is gone ('court_removed'),
-     * cancelled ('court_cancelled'), its regalia tracking is Complete ('done')
-     * or Not Needed ('not_needed'), or its maker differs ('maker_changed').
-     * Never reopens anything.
+     * The maker says the job is finished. It ends as 'done', and a court job's
+     * one item becomes Complete. The line's other items, and another job for the
+     * same kind of piece, are left alone.
+     *
+     * @return array{Status: int, Error?: string}
      */
-    public static function syncCourtAward(int $courtAwardId): void
+    public static function markDone(int $uid, int $assignmentId): array
     {
-        self::syncCourtAwards([$courtAwardId]);
+        return self::makerAction($uid, $assignmentId, static function (array $job) use ($uid): array {
+            $ended = self::endAssignment($job, $uid, 'done');
+            if ($ended['Status'] === 0 && (int) $job['item_id'] > 0) {
+                RegaliaCourt::changeJobItem($uid, $job, 'status = ' . Court::REGALIA_COMPLETE);
+            }
+
+            return $ended;
+        });
     }
 
     /**
-     * syncCourtAward() for several lines in one statement.
+     * The maker cannot make it. The job ends as 'declined', a court job's item
+     * goes back to Pending with no maker, and the officer who sent it is told,
+     * if they still look after the player. Not for a self job.
      *
-     * @param list<int> $courtAwardIds
+     * @return array{Status: int, Error?: string}
      */
-    public static function syncCourtAwards(array $courtAwardIds): void
+    public static function decline(int $uid, int $assignmentId): array
     {
-        $ids = array_values(array_unique(array_filter(array_map('intval', $courtAwardIds), static fn (int $id): bool => $id > 0)));
-        if ($ids) {
-            self::endStaleCourtAssignments('a.court_award_id IN (' . implode(',', $ids) . ')');
+        $job = null;
+        $result = self::makerAction($uid, $assignmentId, static function (array $row) use ($uid, &$job): array {
+            if ((int) $row['own'] === 1) {
+                return self::refuse(1, 'You gave yourself this job. Change its maker on the court.');
+            }
+            $job = $row;
+            $ended = self::endAssignment($row, $uid, 'declined');
+            if ($ended['Status'] === 0 && (int) $row['item_id'] > 0) {
+                RegaliaCourt::changeJobItem($uid, $row, 'maker_id = 0, status = ' . Court::REGALIA_PENDING);
+            }
+
+            return $ended;
+        });
+        if ($result['Status'] === 0 && self::maySend((int) $job['created_by'], (int) $job['mundane_id'])) {
+            self::notifySender($job, 'regalia_declined', "cannot make {$job['persona']}'s " . self::pieceInText($job) . '. It needs another maker.');
         }
+
+        return $result;
+    }
+
+    /**
+     * The maker asks the officer who sent the job for the sizes it still lacks.
+     * Once per job, and not for a self job.
+     *
+     * @return array{Status: int, Error?: string}
+     */
+    public static function askOfficer(int $uid, int $assignmentId): array
+    {
+        $job = null;
+        $missing = [];
+        $result = self::makerAction($uid, $assignmentId, static function (array $row) use (&$job, &$missing): array {
+            $job = $row;
+            $player = (int) $row['mundane_id'];
+            if ((int) $row['own'] === 1) {
+                return self::refuse(1, 'You gave yourself this job, so there is no officer to ask.');
+            }
+            if ((int) $row['live'] !== 1) {
+                return self::refuse(1, 'This job is no longer shared with you.');
+            }
+            if ($row['asked_at'] !== null) {
+                return self::refuse(1, 'You have already asked about this one.');
+            }
+            $missing = self::readinessNames((string) $row['piece'], array_keys(self::sizesOnFile([$player])[$player] ?? []))['Missing'] ?? [];
+            if (!$missing) {
+                return self::refuse(1, 'No sizes are missing for this piece.');
+            }
+            if (!self::maySend((int) $row['created_by'], $player)) {
+                return self::refuse(1, "The officer who sent this no longer looks after this player. Ask your kingdom's officers.");
+            }
+            self::write('UPDATE ' . DB_PREFIX . 'regalia_assignment SET asked_at = NOW() WHERE assignment_id = ' . (int) $row['assignment_id']);
+
+            return ['Status' => 0];
+        });
+        if ($result['Status'] === 0) {
+            self::notifySender(
+                $job,
+                'regalia_ask',
+                "needs sizes to make {$job['persona']}'s " . self::pieceInText($job) . ': ' . implode(', ', $missing)
+                . ". Please do not tell {$job['persona']} what it is for."
+            );
+        }
+
+        return $result;
+    }
+
+    /** The maker opened the player's sheet: what they saw is no longer "changed". */
+    public static function markSeen(int $uid, int $playerId): void
+    {
+        self::write(
+            'UPDATE ' . DB_PREFIX . "regalia_assignment SET seen_at = NOW()
+             WHERE maker_id = {$uid} AND mundane_id = {$playerId} AND " . self::OPEN
+        );
+    }
+
+    /**
+     * Run a maker's own action on their job, holding the player's row and then
+     * the court line's. The job is read again under the locks, so one the court
+     * has just taken away is refused. Status 3 for anyone but the maker, for a
+     * maker not in good standing, and for a self job whose maker no longer has
+     * authority over the player.
+     *
+     * @param callable(array<string, mixed>): array $work given the jobRows() row
+     * @return array{Status: int, Error?: string}
+     */
+    private static function makerAction(int $uid, int $assignmentId, callable $work): array
+    {
+        $job = $uid > 0 && $assignmentId > 0 ? self::assignmentRow($assignmentId) : null;
+        if ($job === null || (int) $job['maker_id'] !== $uid || !self::inGoodStanding(self::mundaneRow($uid))
+            || ((int) $job['created_by'] === $uid && !self::maySend($uid, (int) $job['mundane_id']))) {
+            return self::refuse(3, 'Only the assigned maker can do this.');
+        }
+
+        return self::transaction((int) $job['mundane_id'], static fn (): array => self::asUtf8mb4(static function () use ($job, $assignmentId, $work): array {
+            if ((int) $job['court_award_id'] > 0) {
+                RegaliaCourt::lockLine((int) $job['court_award_id']);
+            }
+            self::endStaleCourtAssignments("a.assignment_id = {$assignmentId}");
+            $now = self::jobRows("a.assignment_id = {$assignmentId} AND a.maker_id = " . (int) $job['maker_id'] . ' AND a.mundane_id = ' . (int) $job['mundane_id'], 'a.ended_at IS NULL')[0] ?? null;
+
+            return $now === null ? self::refuse(1, 'That assignment has already ended.') : $work($now);
+        }));
     }
 
     /**
@@ -930,9 +1122,11 @@ class Regalia
         }
         self::endStaleCourtAssignments("a.mundane_id = {$playerId}");
         $rows = self::asUtf8mb4(static fn (): array => self::rows(
-            'SELECT a.assignment_id, a.maker_id, m.persona, a.piece, a.label, a.note, a.expires_at, a.expires_at <= NOW() AS expired
+            'SELECT a.assignment_id, a.maker_id, m.persona, a.piece, IFNULL(i.label, a.label) AS label, IFNULL(i.notes, a.note) AS note,
+                    a.expires_at, a.expires_at <= NOW() AS expired
              FROM ' . DB_PREFIX . 'regalia_assignment a
-             JOIN ' . DB_PREFIX . "mundane m ON m.mundane_id = a.maker_id
+             JOIN ' . DB_PREFIX . 'mundane m ON m.mundane_id = a.maker_id
+             LEFT JOIN ' . DB_PREFIX . "court_regalia_item i ON a.item_id > 0 AND i.item_id = a.item_id
              WHERE a.mundane_id = {$playerId} AND a.ended_at IS NULL AND m.is_legend = 0
              ORDER BY a.expires_at, a.assignment_id"
         ));
@@ -951,44 +1145,218 @@ class Regalia
     }
 
     /**
-     * A maker's work list: open jobs and the players who picked them, Legends
-     * left out. Empty for a penalty-boxed or suspended maker.
+     * A maker's work list: open jobs, dated courts first, and the players who
+     * picked them, Legends left out. Empty for a penalty-boxed or suspended
+     * maker.
      *
-     * @return array{Assigned: list<array{AssignmentId: int, MundaneId: int, Persona: string, Piece: string, Label: string, Name: string, Note: string, ExpiresAt: string}>, PickedBy: list<array{MundaneId: int, Persona: string}>}
+     * @return array{Jobs: list<array<string, mixed>>, PickedBy: list<array{MundaneId: int, Persona: string}>}
      */
     public static function workFor(int $uid): array
     {
-        $empty = ['Assigned' => [], 'PickedBy' => []];
-        $me = $uid > 0 ? self::mundaneRow($uid) : null;
-        if (!self::inGoodStanding($me) || (int) $me['is_legend'] !== 0) {
-            return $empty;
+        if (!self::mayMake($uid)) {
+            return ['Jobs' => [], 'PickedBy' => []];
         }
-        self::endStaleCourtAssignments("a.maker_id = {$uid}");
-        $rows = self::asUtf8mb4(static fn (): array => self::rows(
-            'SELECT a.assignment_id, a.mundane_id, m.persona, a.piece, a.label, a.note, a.expires_at
-             FROM ' . DB_PREFIX . 'regalia_assignment a
-             JOIN ' . DB_PREFIX . "mundane m ON m.mundane_id = a.mundane_id
-             WHERE a.maker_id = {$uid} AND a.ended_at IS NULL AND a.expires_at > NOW() AND m.is_legend = 0
-             ORDER BY m.persona, a.assignment_id"
-        ));
 
         return [
-            'Assigned' => array_map(static fn (array $row): array => [
-                'AssignmentId' => (int) $row['assignment_id'],
-                'MundaneId' => (int) $row['mundane_id'],
-                'Persona' => (string) $row['persona'],
-                'Piece' => (string) $row['piece'],
-                'Label' => (string) $row['label'],
-                'Name' => RegaliaCatalog::pieceName((string) $row['piece'], (string) $row['label']),
-                'Note' => (string) $row['note'],
-                'ExpiresAt' => (string) $row['expires_at'],
-            ], $rows),
+            'Jobs' => self::jobs($uid, "a.maker_id = {$uid}"),
             'PickedBy' => self::people(
                 'SELECT m.mundane_id, m.persona FROM ' . DB_PREFIX . 'regalia_maker r
                  JOIN ' . DB_PREFIX . "mundane m ON m.mundane_id = r.mundane_id
                  WHERE r.maker_id = {$uid} AND m.is_legend = 0 ORDER BY m.persona, m.mundane_id"
             ),
         ];
+    }
+
+    /**
+     * $viewer's own open jobs for this player, whatever lets them see the
+     * profile: access() says nothing of the jobs an officer, coordinator or
+     * picked maker also has. Always empty for the player.
+     *
+     * @return list<array<string, mixed>> as in workFor()
+     */
+    public static function jobsFor(int $viewer, int $playerId): array
+    {
+        return $viewer === $playerId || $playerId <= 0 || !self::mayMake($viewer)
+            ? []
+            : self::jobs($viewer, "a.maker_id = {$viewer} AND a.mundane_id = {$playerId}");
+    }
+
+    private static function mayMake(int $uid): bool
+    {
+        $me = $uid > 0 ? self::mundaneRow($uid) : null;
+
+        return self::inGoodStanding($me) && (int) $me['is_legend'] === 0;
+    }
+
+    /**
+     * $uid's open jobs in $scope (a trusted condition on alias a), ending stale
+     * ones first. A manual job has empty court fields and a null Status.
+     *
+     * @return list<array{AssignmentId: int, MundaneId: int, Persona: string, Piece: string, Name: string, Note: string, AwardName: string, CourtName: string, CourtDate: string, Status: ?int, Readiness: array{State: string, Missing: list<string>}, SizesChanged: bool, ExpiresAt: string, AskedAt: ?string, IsSelf: bool}>
+     */
+    private static function jobs(int $uid, string $scope): array
+    {
+        self::endStaleCourtAssignments($scope);
+        $rows = self::jobRows($scope);
+        $sizes = self::sizesOnFile(array_column($rows, 'mundane_id'));
+
+        return array_map(static function (array $row) use ($sizes): array {
+            $piece = (string) $row['piece'];
+            $onFile = $sizes[(int) $row['mundane_id']] ?? [];
+            $used = array_intersect_key($onFile, array_flip(RegaliaCatalog::measuresFor([$piece])));
+
+            return [
+                'AssignmentId' => (int) $row['assignment_id'],
+                'MundaneId' => (int) $row['mundane_id'],
+                'Persona' => (string) $row['persona'],
+                'Piece' => $piece,
+                'Name' => RegaliaCatalog::pieceName($piece, (string) $row['label']),
+                'Note' => (string) $row['note'],
+                'AwardName' => (string) $row['award_name'],
+                'CourtName' => (string) $row['court_name'],
+                'CourtDate' => self::realDate($row['court_date']),
+                'Status' => $row['item_status'] === null ? null : (int) $row['item_status'],
+                'Readiness' => self::readinessNames($piece, array_keys($onFile)) ?? ['State' => 'fits_anyone', 'Missing' => []],
+                'SizesChanged' => $row['seen_at'] !== null && $used && max($used) > $row['seen_at'],
+                'ExpiresAt' => (string) $row['expires_at'],
+                'AskedAt' => $row['asked_at'] === null ? null : (string) $row['asked_at'],
+                'IsSelf' => (int) $row['own'] === 1,
+            ];
+        }, $rows);
+    }
+
+    /**
+     * Jobs with their player, item, award and court. A court job's name and note
+     * are its item's as they are now. A self job counts only while its maker has
+     * authority over the player.
+     *
+     * @param string $scope a trusted condition on alias a
+     * @return list<array<string, mixed>>
+     */
+    private static function jobRows(string $scope, string $state = 'a.ended_at IS NULL AND a.expires_at > NOW()'): array
+    {
+        $rows = self::asUtf8mb4(static fn (): array => self::rows(
+            'SELECT a.assignment_id, a.mundane_id, m.persona, a.maker_id, a.created_by, a.created_by = a.maker_id AS own, a.piece, a.item_id,
+                    a.court_award_id, IFNULL(i.label, a.label) AS label, IFNULL(i.notes, a.note) AS note, i.status AS item_status,
+                    IFNULL(ka.name, aw.name) AS award_name, c.court_id, c.name AS court_name, c.court_date,
+                    c.kingdom_id AS court_kingdom_id, c.park_id AS court_park_id,
+                    a.expires_at, a.expires_at > NOW() AS live, a.ended_at, a.seen_at, a.asked_at
+             FROM ' . DB_PREFIX . 'regalia_assignment a
+             JOIN ' . DB_PREFIX . 'mundane m ON m.mundane_id = a.mundane_id
+             LEFT JOIN ' . DB_PREFIX . 'court_regalia_item i ON a.item_id > 0 AND i.item_id = a.item_id
+             LEFT JOIN ' . DB_PREFIX . 'court_award ca ON ca.court_award_id = i.court_award_id
+             LEFT JOIN ' . DB_PREFIX . 'court c ON c.court_id = ca.court_id
+             LEFT JOIN ' . DB_PREFIX . 'kingdomaward ka ON ka.kingdomaward_id = ca.kingdomaward_id
+             LEFT JOIN ' . DB_PREFIX . "award aw ON aw.award_id = ka.award_id
+             WHERE ({$scope}) AND {$state} AND m.is_legend = 0
+             ORDER BY (c.court_date IS NULL OR c.court_date = '0000-00-00'), c.court_date, a.created_at, a.assignment_id"
+        ));
+
+        return array_values(array_filter(
+            $rows,
+            static fn (array $row): bool => (int) $row['own'] !== 1 || self::maySend((int) $row['maker_id'], (int) $row['mundane_id'])
+        ));
+    }
+
+    /**
+     * Which of these players $viewer may send jobs for, as access() CanAssign
+     * decides: an officer or coordinator over them, never themself, never a
+     * Legend. One authority check per home park, for a whole court.
+     *
+     * @param array<int|string> $playerIds
+     * @return array<int, true> by player id
+     */
+    protected static function assignable(int $viewer, array $playerIds): array
+    {
+        $ids = self::ids($playerIds);
+        if ($viewer <= 0 || !$ids) {
+            return [];
+        }
+        $may = $homes = [];
+        $standing = null;
+        foreach (self::rows(
+            'SELECT mundane_id, park_id, kingdom_id FROM ' . DB_PREFIX . 'mundane
+             WHERE is_legend = 0 AND mundane_id <> ' . $viewer . ' AND mundane_id IN (' . implode(',', $ids) . ')'
+        ) as $player) {
+            $home = $player['park_id'] . ':' . $player['kingdom_id'];
+            $homes[$home] ??= self::officerOver($viewer, $player)
+                || (($standing ??= self::inGoodStanding(self::mundaneRow($viewer))) && self::coordinatorOver($viewer, $player));
+            if ($homes[$home]) {
+                $may[(int) $player['mundane_id']] = true;
+            }
+        }
+
+        return $may;
+    }
+
+    protected static function maySend(int $uid, int $playerId): bool
+    {
+        return isset(self::assignable($uid, [$playerId])[$playerId]);
+    }
+
+    /**
+     * When each measurement on file was last changed, by player and key.
+     *
+     * @param array<int|string> $playerIds
+     * @return array<int, array<string, string>>
+     */
+    protected static function sizesOnFile(array $playerIds): array
+    {
+        $ids = self::ids($playerIds);
+        if (!$ids) {
+            return [];
+        }
+        $sizes = [];
+        foreach (self::rows(
+            'SELECT mundane_id, field_key, updated_at FROM ' . DB_PREFIX . 'regalia_value
+             WHERE length_cm IS NOT NULL AND mundane_id IN (' . implode(',', $ids) . ') AND field_key IN (' . self::measureList() . ')'
+        ) as $row) {
+            $sizes[(int) $row['mundane_id']][(string) $row['field_key']] = (string) $row['updated_at'];
+        }
+
+        return $sizes;
+    }
+
+    /**
+     * Can this piece be made, and which measurements it lacks, by short name and
+     * never a value. Null for a piece the catalog does not list.
+     *
+     * @param list<string> $have measurement keys on file
+     * @return array{State: string, Missing: list<string>}|null
+     */
+    protected static function readinessNames(string $piece, array $have): ?array
+    {
+        if (!isset(RegaliaCatalog::PIECES[$piece])) {
+            return null;
+        }
+        $readiness = RegaliaCatalog::readiness($piece, $have);
+
+        return ['State' => $readiness['State'], 'Missing' => self::shortNames($readiness['Missing'])];
+    }
+
+    /**
+     * @param list<string> $measures
+     * @return list<string>
+     */
+    protected static function shortNames(array $measures): array
+    {
+        return array_map(static fn (string $key): string => RegaliaCatalog::MEASURES[$key]['short'], $measures);
+    }
+
+    protected static function personaOf(int $mundaneId): string
+    {
+        return (string) (self::mundaneRow($mundaneId)['persona'] ?? '');
+    }
+
+    /**
+     * The distinct positive ids in a list.
+     *
+     * @param array<mixed> $ids
+     * @return list<int>
+     */
+    protected static function ids(array $ids): array
+    {
+        return array_values(array_unique(array_filter(array_map('intval', $ids), static fn (int $id): bool => $id > 0)));
     }
 
     /**
@@ -1047,19 +1415,21 @@ class Regalia
         self::write("DELETE FROM {$p}regalia_maker WHERE mundane_id = {$to} AND maker_id = {$to}");
         self::write("UPDATE {$p}regalia_coordinator SET appointed_by = {$to} WHERE appointed_by = {$from}");
 
-        // The court credit moves with its assignments, or the court backstop
-        // would end them as 'maker_changed'.
+        // Regalia named in a line's own columns, with no item (from before items).
         self::write("UPDATE {$p}court_award SET regalia_maker_id = {$to}, row_version = row_version + 1 WHERE regalia_maker_id = {$from}");
-        // Nobody is their own regalia maker: a line for either player that now
-        // credits the survivor loses the credit (its assignments end below), and
-        // with no maker an Assigned line is Pending again (the court's maker rule).
+        // Nobody is still making their own regalia: a line for either player that
+        // now credits the survivor loses the credit, and an Assigned one is Pending
+        // again. A given line records who made it, so it keeps the credit.
         self::write(
             "UPDATE {$p}court_award
              SET regalia_maker_id = NULL,
                  regalia_status = IF(regalia_status = " . Court::REGALIA_ASSIGNED . ', ' . Court::REGALIA_PENDING . ", regalia_status),
                  row_version = row_version + 1
-             WHERE regalia_maker_id = {$to} AND mundane_id IN ({$from}, {$to})"
+             WHERE regalia_maker_id = {$to} AND mundane_id IN ({$from}, {$to}) AND status <> 'given'"
         );
+        // The items move with their jobs, or the backstop would end those as
+        // 'maker_changed'.
+        RegaliaCourt::moveItems($from, $to);
         foreach (['mundane_id', 'maker_id', 'created_by', 'ended_by'] as $column) {
             self::write("UPDATE {$p}regalia_assignment SET {$column} = {$to} WHERE {$column} = {$from}");
         }
@@ -1098,26 +1468,29 @@ class Regalia
     }
 
     /**
-     * The backstop for every court hook: end the not-ended court assignments in
-     * $scope (a trusted condition on alias a) whose line is gone, cancelled,
-     * complete, not needed or now names another maker. ended_by 0: the court
-     * did it.
+     * The backstop for every court hook: end the not-ended court jobs in $scope
+     * (a trusted condition on alias a) that their line and item no longer
+     * justify. The line is missing or cancelled; or the item is missing,
+     * finished, or names another maker or piece. $endedBy 0: the court did it.
      */
-    private static function endStaleCourtAssignments(string $scope): void
+    protected static function endStaleCourtAssignments(string $scope, int $endedBy = 0): void
     {
         self::write(
             'UPDATE ' . DB_PREFIX . 'regalia_assignment a
-             LEFT JOIN ' . DB_PREFIX . "court_award ca ON ca.court_award_id = a.court_award_id
+             LEFT JOIN ' . DB_PREFIX . 'court_award ca ON ca.court_award_id = a.court_award_id
+             LEFT JOIN ' . DB_PREFIX . "court_regalia_item i ON a.item_id > 0 AND i.item_id = a.item_id AND i.court_award_id = a.court_award_id
              SET a.end_reason = CASE
                      WHEN ca.court_award_id IS NULL THEN 'court_removed'
                      WHEN ca.status = 'cancelled' THEN 'court_cancelled'
-                     WHEN ca.regalia_status = " . Court::REGALIA_COMPLETE . " THEN 'done'
-                     WHEN ca.regalia_status = " . Court::REGALIA_NOT_NEEDED . " THEN 'not_needed'
-                     ELSE 'maker_changed' END,
-                 a.ended_at = NOW(), a.ended_by = 0
-             WHERE ({$scope}) AND a.court_award_id > 0 AND a.ended_at IS NULL
-               AND (ca.court_award_id IS NULL OR ca.status = 'cancelled' OR ca.regalia_status IN (" . self::FINISHED . ")
-                    OR IFNULL(ca.regalia_maker_id, 0) <> a.maker_id)"
+                     WHEN i.item_id IS NULL THEN 'item_removed'
+                     WHEN i.status = " . Court::REGALIA_COMPLETE . " THEN 'done'
+                     WHEN i.status = " . Court::REGALIA_NOT_NEEDED . " THEN 'not_needed'
+                     WHEN i.maker_id <> a.maker_id THEN 'maker_changed'
+                     ELSE 'piece_changed' END,
+                 a.ended_at = NOW(), a.ended_by = {$endedBy}
+             WHERE ({$scope}) AND (a.court_award_id > 0 OR a.item_id > 0) AND a.ended_at IS NULL
+               AND (ca.court_award_id IS NULL OR ca.status = 'cancelled' OR i.item_id IS NULL
+                    OR i.status IN (" . self::FINISHED . ') OR i.maker_id <> a.maker_id OR i.piece <> a.piece)'
         );
     }
 
@@ -1125,7 +1498,7 @@ class Regalia
     private static function assignmentRow(int $assignmentId): ?array
     {
         return self::rows(
-            'SELECT assignment_id, mundane_id, maker_id, piece, item_id, court_award_id, ended_at FROM '
+            'SELECT assignment_id, mundane_id, maker_id, created_by, piece, item_id, court_award_id, ended_at FROM '
             . DB_PREFIX . 'regalia_assignment WHERE assignment_id = ' . $assignmentId
         )[0] ?? null;
     }
@@ -1139,8 +1512,13 @@ class Regalia
     private static function managedAssignment(int $uid, int $assignmentId): ?array
     {
         $row = $uid > 0 && $assignmentId > 0 ? self::assignmentRow($assignmentId) : null;
+        if ($row === null || !self::maySend($uid, (int) $row['mundane_id'])) {
+            return null;
+        }
+        // One the court no longer justifies must not be renewed.
+        self::endStaleCourtAssignments("a.assignment_id = {$assignmentId}");
 
-        return $row !== null && self::access($uid, (int) $row['mundane_id'])['CanAssign'] ? $row : null;
+        return self::assignmentRow($assignmentId);
     }
 
     /**
@@ -1213,7 +1591,7 @@ class Regalia
     }
 
     /** @return array<string, mixed>|null the player's current home and standing */
-    private static function mundaneRow(int $mundaneId): ?array
+    protected static function mundaneRow(int $mundaneId): ?array
     {
         return self::rows(
             'SELECT mundane_id, persona, park_id, kingdom_id, is_legend, penalty_box, suspended FROM ' . DB_PREFIX . 'mundane WHERE mundane_id = ' . $mundaneId
@@ -1450,7 +1828,7 @@ class Regalia
      * @param callable(): T $work
      * @return T
      */
-    private static function asUtf8mb4(callable $work)
+    protected static function asUtf8mb4(callable $work)
     {
         global $DB;
         $prior = (string) (self::rows('SELECT @@character_set_client AS cs')[0]['cs'] ?? '');
@@ -1475,7 +1853,7 @@ class Regalia
      *
      * @param callable(): array $work
      */
-    private static function transaction(int $playerId, callable $work): array
+    protected static function transaction(int $playerId, callable $work): array
     {
         global $DB;
         $DB->BeginTrans();
@@ -1503,7 +1881,7 @@ class Regalia
      *
      * @return list<array<string, mixed>>
      */
-    private static function rows(string $sql): array
+    protected static function rows(string $sql): array
     {
         global $DB;
         $DB->Clear();
@@ -1519,7 +1897,7 @@ class Regalia
     }
 
     /** Run a write, throwing if it fails. Execute() would swallow the failure. */
-    private static function write(string $sql): void
+    protected static function write(string $sql): void
     {
         global $DB;
         $DB->Clear();
@@ -1529,13 +1907,13 @@ class Regalia
     }
 
     /** A string as a quoted SQL literal. */
-    private static function quote(string $value): string
+    protected static function quote(string $value): string
     {
         return "'" . str_replace(["'", '\\'], ["''", '\\\\'], $value) . "'";
     }
 
     /** @return array{Status: int, Error: string} */
-    private static function refuse(int $status, string $error): array
+    protected static function refuse(int $status, string $error): array
     {
         return ['Status' => $status, 'Error' => $error];
     }

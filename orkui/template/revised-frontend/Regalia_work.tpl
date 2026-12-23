@@ -3,20 +3,20 @@
  * The maker's Regalia work list: the pieces they are assigned to make (with
  * when access ends, and "Mark piece done"), then the players who picked them
  * as a maker. Data from Controller_Regalia::work:
- *   $Work     {Assigned: list<{AssignmentId, MundaneId, Persona, Piece, Name, Note, ExpiresAt}>,
+ *   $Work     {Jobs: list<Regalia::jobs()>,
  *              PickedBy: list<{MundaneId, Persona}>}
  *   $ViewerId the signed-in player, for the link to their own Regalia page
  *   $Error    set alone (with $ViewerId) when the list could not be read
  * Personas are unescaped in the data; every one is escaped here.
  */
 $h = fn ($s): string => htmlspecialchars((string) $s, ENT_QUOTES, 'UTF-8');
-$rwAssigned = is_array($Work['Assigned'] ?? null) ? $Work['Assigned'] : [];
+$rwJobs = is_array($Work['Jobs'] ?? null) ? $Work['Jobs'] : [];
 $rwPicked = is_array($Work['PickedBy'] ?? null) ? $Work['PickedBy'] : [];
 $rwMe = (int) ($ViewerId ?? 0);
 ?>
 <link rel="stylesheet" href="<?= HTTP_TEMPLATE ?>default/style/reports.css?v=<?= filemtime(__DIR__ . '/../default/style/reports.css') ?>">
 <link rel="stylesheet" href="<?= HTTP_TEMPLATE ?>revised-frontend/style/regalia.css?v=<?= filemtime(__DIR__ . '/style/regalia.css') ?>">
-<?php if ($rwAssigned): ?>
+<?php if ($rwJobs): ?>
 <link rel="stylesheet" href="https://cdn.datatables.net/1.13.8/css/jquery.dataTables.min.css">
 <link rel="stylesheet" href="<?= HTTP_TEMPLATE ?>revised-frontend/style/ork-datatables.css?v=<?= filemtime(__DIR__ . '/style/ork-datatables.css') ?>">
 <?php endif; ?>
@@ -48,7 +48,7 @@ $rwMe = (int) ($ViewerId ?? 0);
 	<?php else: ?>
 	<section class="rg-card rg-work-card" aria-labelledby="rg-work-asg-h">
 		<h2 class="rg-h" id="rg-work-asg-h"><i class="fas fa-tasks" aria-hidden="true"></i> Assigned to you</h2>
-		<?php if (!$rwAssigned): ?>
+		<?php if (!$rwJobs): ?>
 		<p class="rg-work-empty">Nothing is assigned to you right now.</p>
 		<?php else: ?>
 		<p class="rg-hint">Each assignment shows you that piece's measurements and the player's style, until access ends or you mark the piece done.</p>
@@ -56,7 +56,7 @@ $rwMe = (int) ($ViewerId ?? 0);
 			<table class="rg-table display" id="rg-work-table">
 				<thead><tr><th>Player</th><th>Piece</th><th>Access ends</th><th class="rg-col-actions">Actions</th></tr></thead>
 				<tbody>
-				<?php foreach ($rwAssigned as $rwA):
+				<?php foreach ($rwJobs as $rwA):
                     $rwPid = (int) $rwA['MundaneId'];
                     $rwG = (string) $rwA['Piece'];
                     $rwExp = strtotime((string) $rwA['ExpiresAt']);
@@ -65,11 +65,11 @@ $rwMe = (int) ($ViewerId ?? 0);
 					<tr data-assignment-id="<?= (int) $rwA['AssignmentId'] ?>">
 						<td data-label="Player"><a href="<?= $h($rwSheet) ?>"><?= $h($rwA['Persona']) ?></a></td>
 						<td data-label="Piece"><?= $h($rwA['Name']) ?><?php if ($rwA['Note'] !== ''): ?><div class="rg-hint"><?= $h($rwA['Note']) ?></div><?php endif; ?></td>
-						<td data-label="Access ends" data-order="<?= (int) $rwExp ?>"><?= $rwExp ? $h(date('M j, Y', $rwExp)) : '' ?></td>
+						<td data-label="Access ends" data-order="<?= (int) $rwExp ?>"><?= $rwExp && !$rwA['IsSelf'] ? $h(date('M j, Y', $rwExp)) : '' ?></td>
 						<td class="rg-col-actions">
 							<span class="rg-row-actions">
 								<a class="rg-btn rg-btn-small rg-btn-ghost" href="<?= $h($rwSheet) ?>"><i class="fas fa-file-alt" aria-hidden="true"></i> Open sheet</a>
-								<button type="button" class="rg-btn rg-btn-small rg-btn-ghost rg-work-done" data-tip="Your access to this piece ends">Mark piece done</button>
+								<button type="button" class="rg-btn rg-btn-small rg-btn-ghost rg-work-done"<?php if (!$rwA['IsSelf']): ?> data-tip="Your access to this piece ends"<?php endif; ?>>Mark piece done</button>
 							</span>
 						</td>
 					</tr>
@@ -103,7 +103,7 @@ $rwMe = (int) ($ViewerId ?? 0);
 
 	<div class="rg-toast" id="rg-toast" role="status" aria-live="polite" hidden></div>
 </div>
-<?php if ($rwAssigned): ?>
+<?php if ($rwJobs): ?>
 <script src="https://cdn.datatables.net/1.13.8/js/jquery.dataTables.min.js"></script>
 <?php endif; ?>
 <script src="<?= HTTP_TEMPLATE ?>revised-frontend/script/regalia.js?v=<?= filemtime(__DIR__ . '/script/regalia.js') ?>"></script>

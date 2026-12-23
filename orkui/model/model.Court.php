@@ -234,9 +234,48 @@ class Model_Court extends Model
         return $this->_court()->skipAward($court_award_id, $expectedRowVersion);
     }
 
-    public function set_award_tracking_status($courtAwardId, $type, $status, $rowVersion)
+    public function set_award_tracking_status($courtAwardId, $type, $status, $rowVersion, $uid = 0)
     {
-        return $this->_court()->setAwardTrackingStatus($courtAwardId, $type, $status, $rowVersion);
+        return $this->_court()->setAwardTrackingStatus($courtAwardId, $type, $status, $rowVersion, $uid);
+    }
+
+    // Pieces of regalia (RegaliaCourt). Each item write answers the line's whole
+    // regalia state. None checks authority over the court: the controller does.
+
+    public function add_regalia_item(int $uid, int $courtAwardId, array $item, int $rowVersion): array
+    {
+        return RegaliaCourt::addItem($uid, $courtAwardId, $item, $rowVersion);
+    }
+
+    public function update_regalia_item(int $uid, int $itemId, array $changes, int $rowVersion): array
+    {
+        return RegaliaCourt::updateItem($uid, $itemId, $changes, $rowVersion);
+    }
+
+    public function remove_regalia_item(int $uid, int $itemId, int $rowVersion): array
+    {
+        return RegaliaCourt::removeItem($uid, $itemId, $rowVersion);
+    }
+
+    public function bulk_regalia(int $uid, int $courtId, string $action): array
+    {
+        return RegaliaCourt::bulk($uid, $courtId, $action);
+    }
+
+    public function regalia_piece_options(int $viewer, int $courtAwardId): array
+    {
+        return RegaliaCourt::pieceOptions($viewer, $courtAwardId);
+    }
+
+    public function copy_regalia_items(int $fromCourtAwardId, int $toCourtAwardId): void
+    {
+        RegaliaCourt::copyItems($fromCourtAwardId, $toCourtAwardId);
+    }
+
+    /** The court an item is on, or 0. */
+    public function regalia_item_court_id(int $itemId): int
+    {
+        return RegaliaCourt::courtIdOfItem($itemId);
     }
 
     public function complete_printed_scrolls($courtId, array $lines, string $runStart = '', bool $dryRun = false)

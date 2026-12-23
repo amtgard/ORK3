@@ -464,6 +464,14 @@ final class CourtFixture
                   WHERE n.court_id IN (' . implode(',', array_map('intval', $this->courtIds)) . ')'
             );
         }
+        if ($this->courtIds) {
+            $this->pdo->exec(
+                'DELETE i FROM ' . DB_PREFIX . 'court_regalia_item i
+                   JOIN ' . DB_PREFIX . 'court_award ca ON ca.court_award_id = i.court_award_id
+                  WHERE ca.court_id IN (' . implode(',', array_map('intval', $this->courtIds)) . ')'
+            );
+        }
+        $this->deleteIn('court_regalia_item', 'court_award_id', $this->awardIds);
         $this->deleteIn('court_note', 'court_id', $this->courtIds);
         $this->deleteIn('court_award', 'court_id', $this->courtIds);
         $this->deleteIn('court_award', 'court_award_id', $this->awardIds);
