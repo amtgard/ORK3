@@ -465,7 +465,6 @@ html[data-theme="dark"] .cp-sort-dir-label { color: #cbd5e0; }
 .cp-sort-lists > div { display: flex; flex-direction: column; border: 1px solid #e2e8f0; border-radius: 8px; padding: 8px; }
 .cp-sort-list .cp-giver-pill { justify-content: center; width: 100%; }
 .cp-sort-empty { font-size: 12px; color: #718096; text-align: center; padding: 6px 0; }
-.cp-sort-num { font-weight: 700; }
 html[data-theme="dark"] .cp-sort-lists > div { border-color: #2d3748; }
 html[data-theme="dark"] .cp-sort-empty { color: #a0aec0; }
 .cp-sort-group { display: flex; align-items: center; gap: 8px; font-size: 13px; cursor: pointer; }
@@ -3910,9 +3909,9 @@ window.CP_TRACK_DEF = <?= json_encode(cp_track_def(), JSON_HEX_TAG | JSON_HEX_AM
     var CP_SORT_FIELDS = [
         { key: 'persona',    label: 'Persona Name',     asc: 'A \u2192 Z', desc: 'Z \u2192 A' },
         { key: 'park',       label: 'Park',             asc: 'A \u2192 Z', desc: 'Z \u2192 A' },
-        { key: 'precedence', label: 'Award Precedence', asc: '1 \u2192 10', desc: '10 \u2192 1',
-          dirLabel: 'Ladder Rank',
-          hint: 'Click in the order you want the award types. Other and custom awards count as Ladder, associate titles as Noble.' },
+        { key: 'precedence', label: 'Award Precedence', asc: '1 \u2192 10', desc: '10 \u2192 1', dirLabel: 'Ladder Rank',
+          lists: { from: 'Available Award Types', to: 'Sorted Award Types' },
+          hint: 'Awards sort by type from the top of Sorted Award Types to the bottom. Tap or click a type to move it across. Any left under Available follow in the order shown. Other and custom awards count as Ladder, associate titles as Noble.' },
         { key: 'grantor',    label: 'Granting Officer',
           lists: { from: 'Available Grantors', to: 'Sorted Grantors' },
           hint: 'Awards sort by grantor from the top of Sorted Grantors to the bottom. Tap or click a name to move it across. Any left under Available follow in the order shown, and awards with no officer as grantor go last.' }
@@ -3997,7 +3996,7 @@ window.CP_TRACK_DEF = <?= json_encode(cp_track_def(), JSON_HEX_TAG | JSON_HEX_AM
                 if (!level) return;
 
                 var field = cpSortField(level.field);
-                if (!field.lists) {
+                if (field.asc) {
                     var dirs = document.createElement('div');
                     dirs.className = 'cp-sort-pills';
                     if (field.dirLabel) {
@@ -4021,26 +4020,7 @@ window.CP_TRACK_DEF = <?= json_encode(cp_track_def(), JSON_HEX_TAG | JSON_HEX_AM
                 hint.className = 'cp-sort-hint';
                 hint.textContent = field.hint;
                 box.appendChild(hint);
-                if (field.lists) {
-                    box.appendChild(cpSortLists(level, field, i));
-                    return;
-                }
-                var set = document.createElement('div');
-                set.className = 'cp-sort-pills';
-                // Clicked keys first, numbered; the rest wait in their default order.
-                cpCourtSort.fullOrder(level.field, level.order).forEach(function(key) {
-                    var at = level.order.indexOf(key);
-                    var b = cpSortButton('cp-giver-pill',
-                        (at === -1 ? '' : '<span class="cp-sort-num">' + (at + 1) + '</span> ') + esc(key),
-                        function() {
-                            if (at === -1) level.order.push(key);
-                            else level.order.splice(at, 1);
-                            cpRenderSort(key + '-' + i);
-                        }, at !== -1);
-                    b.dataset.focus = key + '-' + i;
-                    set.appendChild(b);
-                });
-                box.appendChild(set);
+                box.appendChild(cpSortLists(level, field, i));
             })(i);
         }
 
