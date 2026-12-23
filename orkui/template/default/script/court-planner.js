@@ -26,6 +26,7 @@
  *   cpAcSearch(input, dropdownId, hiddenId, onPick, includeLegend)
  *   cpPositionAc(input, drop)     cpAcUnbind()
  *   cpHideAcDropdowns(except)     cpAcOpenDrop   (read-only for callers)
+ *   cpLineGrantor, cpGrantorSeatHtml, cpGrantorPillHtml, cpGrantorLabel (Grantors, below)
  */
 (function () {
     'use strict';
@@ -299,6 +300,55 @@
     document.addEventListener('scroll', cpTipHide, true);
     window.addEventListener('resize', cpTipHide);
 
+    // ---- Grantors ------------------------------------------------------------
+    // A giver is {mundane_id, persona, role: 'Kingdom Regent', scope: 'kingdom' |
+    // 'park' | 'other', title: 'Regent'}, as Court::getCourtGiverOptions() sends it.
+
+    // Who gives one award line: twin of Court::lineGrantor().
+    function cpLineGrantor(line, options) {
+        var o = options || {};
+        var own = (parseInt(line.GrantorMundaneId, 10) || 0) > 0 ? cpGrantorEntry(
+            line.GrantorMundaneId, line.GrantorPersona, line.GrantorScope, line.GrantorTitle) : null;
+        var planned  = own || o.default || null;
+        var captured = parseInt(line.GivenByMundaneId, 10) || 0;
+        if (captured <= 0) { return planned; }
+        // The capture is only a person; the seat comes from wherever they were picked.
+        var known = [planned].concat(o.officers || []).filter(function (g) {
+            return g && Number(g.mundane_id) === captured;
+        });
+        return known[0] || cpGrantorEntry(captured, line.GivenByPersona, 'other', '');
+    }
+    function cpGrantorEntry(id, persona, scope, title) {
+        var seated = (scope === 'kingdom' || scope === 'park') && !!title;
+        return {
+            mundane_id: Number(id), persona: persona || '',
+            role: seated ? (scope === 'kingdom' ? 'Kingdom ' : 'Park ') + title : 'Other',
+            scope: seated ? scope : 'other', title: seated ? title : 'Other'
+        };
+    }
+    // Crown or tree, then the office. Someone with no seat here is just "Other".
+    function cpGrantorSeatHtml(g) {
+        var icon = g.scope === 'kingdom' ? 'fa-crown' : (g.scope === 'park' ? 'fa-tree' : '');
+        return (icon ? '<i class="fas ' + icon + '" aria-hidden="true"></i> ' : '') + esc(g.title || g.role || '');
+    }
+    // The pill's contents: hand holding a heart, crown or tree, office. A player with
+    // no seat is named instead, since "Other" would say nothing.
+    function cpGrantorPillHtml(g) {
+        return '<i class="fas fa-hand-holding-heart" aria-hidden="true"></i>' +
+            (g ? '<span class="cp-grantor-seat">' + (g.scope === 'other' ? esc(g.persona) : cpGrantorSeatHtml(g)) + '</span>'
+               : '<span class="cp-grantor-seat">No grantor</span>');
+    }
+    // In words, for tooltips and screen readers: "Kay, Kingdom Monarch".
+    function cpGrantorLabel(g) {
+        if (!g) { return 'nobody yet'; }
+        return g.scope === 'other' ? g.persona : g.persona + ', ' + g.role;
+    }
+
+    window.cpLineGrantor     = cpLineGrantor;
+    window.cpGrantorEntry    = cpGrantorEntry;
+    window.cpGrantorSeatHtml = cpGrantorSeatHtml;
+    window.cpGrantorPillHtml = cpGrantorPillHtml;
+    window.cpGrantorLabel    = cpGrantorLabel;
     window.cpPositionAc      = cpPositionAc;
     window.cpAcUnbind        = cpAcUnbind;
     window.cpHideAcDropdowns = cpHideAcDropdowns;

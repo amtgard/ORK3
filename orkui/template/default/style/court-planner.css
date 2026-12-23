@@ -147,6 +147,18 @@ html[data-theme="dark"] .cp-jstip { background: #000; }
 .cp-giver-pill.active { background: #2c5282; border-color: #2c5282; color: #fff; }
 .cp-giver-pill .cp-giver-role { font-size: 10px; opacity: .75; text-transform: uppercase; letter-spacing: .03em; }
 
+/* ---- Grantor pill: hand holding a heart, crown (kingdom) or tree (park), office.
+   A <button> where the grantor can be changed, a <span> everywhere else. ---- */
+.cp-grantor-pill { -webkit-appearance: none; appearance: none; display: inline-flex; align-items: center; gap: 5px; box-sizing: border-box; max-width: 100%; min-width: 0; margin: 0; padding: 1px 8px; background: #fdf2f8; border: 1px solid #f3cfe0; border-radius: 999px; color: #97266d; font: inherit; font-size: 10.5px; font-weight: 600; line-height: 1.5; text-align: left; vertical-align: middle; }
+.cp-grantor-pill .fa-hand-holding-heart { flex-shrink: 0; }
+.cp-grantor-seat { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+button.cp-grantor-pill { cursor: pointer; transition: border-color .1s, background .1s; }
+button.cp-grantor-pill:hover { background: #fce7f3; border-color: currentColor; }
+button.cp-grantor-pill:focus-visible { outline: none; border-radius: 999px; box-shadow: 0 0 0 2px #90cdf4; }
+/* The award names its own grantor instead of following the court's. */
+.cp-grantor-pill.cp-grantor-own { background: #97266d; border-color: #97266d; color: #fff; }
+button.cp-grantor-pill.cp-grantor-own:hover { background: #702459; border-color: #702459; }
+
 /* ---- Rank pill picker (ad-hoc Add Award modal, Record view's rank popover) —
    clickable .ladder-rank pills, dimmed until selected. ---- */
 .cp-rank-pills { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 2px; }
@@ -257,6 +269,10 @@ html[data-theme="dark"] .cp-ac-group { color: #a0aec0; background: #171e28 !impo
 html[data-theme="dark"] .cp-giver-pill { background: #1f2733; border-color: #2d3748; color: #cbd5e0; }
 html[data-theme="dark"] .cp-giver-pill:hover { background: #2d3748; }
 html[data-theme="dark"] .cp-giver-pill.active { background: #2b6cb0; border-color: #2b6cb0; color: #fff; }
+html[data-theme="dark"] .cp-grantor-pill { background: rgba(213,63,140,.14); border-color: rgba(246,135,179,.35); color: #fbb6ce; }
+html[data-theme="dark"] button.cp-grantor-pill:hover { background: rgba(213,63,140,.26); border-color: #f687b3; }
+html[data-theme="dark"] .cp-grantor-pill.cp-grantor-own { background: #b83280; border-color: #b83280; color: #fff; }
+html[data-theme="dark"] button.cp-grantor-pill.cp-grantor-own:hover { background: #97266d; border-color: #b83280; }
 html[data-theme="dark"] .cp-rank-pill-selected { box-shadow: 0 0 0 2px #1f2733, 0 0 0 4px #63b3ed; }
 
 html[data-theme="dark"] .cp-error { color: #fc8181; }
@@ -352,6 +368,7 @@ html[data-theme="dark"] .cp-toast-info { background: #2b6cb0; }
     .cp-rm-cantadd { width: 28px; height: 28px; font-size: 14px; }
     .cp-rm-sort-btn, .cp-rm-view-btn { min-height: 44px; padding: 6px 14px; }
     .cp-giver-pill { min-height: 44px; padding: 6px 14px; }
+    .cp-hero-meta button.cp-grantor-pill { min-height: 44px; padding: 6px 14px; font-size: 13px; }
     .cp-expand-actions button { min-height: 44px; }
     .cp-script-density button, .cp-script-actions button { min-height: 44px; }
     /* Pass to Local: the whole label strip is the hit area — padding on the LABEL, not a
