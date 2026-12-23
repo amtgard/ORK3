@@ -219,9 +219,9 @@
 
     /**
      * Swaps a row's buttons for "Sure? [Yes] [Cancel]"; Yes runs onYes(restore).
-     * noText replaces "Cancel".
+     * noText replaces "Cancel"; plain is for a Yes that takes nothing away.
      */
-    function confirmInRow(holder, question, yesText, onYes, noText) {
+    function confirmInRow(holder, question, yesText, onYes, noText, plain) {
         if (!holder || holder.querySelector('.rg-confirm')) return;
         var saved = Array.prototype.slice.call(holder.childNodes);
         saved.forEach(function (n) { holder.removeChild(n); });
@@ -232,7 +232,7 @@
         q.textContent = question;
         var yes = document.createElement('button');
         yes.type = 'button';
-        yes.className = 'rg-btn rg-btn-small rg-btn-danger rg-confirm-yes';
+        yes.className = 'rg-btn rg-btn-small ' + (plain ? 'rg-btn-primary' : 'rg-btn-danger') + ' rg-confirm-yes';
         yes.textContent = yesText;
         var no = document.createElement('button');
         no.type = 'button';
@@ -310,7 +310,7 @@
             if (btn.classList.contains('rg-desk-send')) {
                 confirmInRow(btn.parentNode, mine ? 'Add ' + what + ' to your work list?' : 'Send ' + what + ' to ' + maker + '?', mine ? 'Add' : 'Send', function (restore) {
                     act('send/' + id, { MakerId: row.getAttribute('data-maker-id'), Piece: row.getAttribute('data-piece') }, restore);
-                }, 'Not yet');
+                }, 'Not yet', true);
             } else if (btn.classList.contains('rg-desk-stop')) {
                 confirmInRow(btn.parentNode, mine ? 'Take ' + what + ' off your work list?' : 'Stop sharing these sizes with ' + maker + '?', mine ? 'Take it off' : 'Stop sharing', function (restore) {
                     act('stopsharing/' + id, {}, restore, mine ? 'Taken off your work list.' : 'Sharing stopped.');
@@ -328,7 +328,7 @@
                     restore();
                     say(note, r, true);
                 });
-            }, 'Not yet');
+            }, 'Not yet', true);
         });
     }
 
@@ -381,7 +381,7 @@
             } else if (btn.classList.contains('rg-work-done')) {
                 confirmInRow(btn.parentNode, 'Finished?' + lose, 'Mark done', function (restore) {
                     act('done/' + id, 'Marked done. Thank you!', restore);
-                }, 'Not yet');
+                }, 'Not yet', true);
             } else if (btn.classList.contains('rg-work-decline')) {
                 confirmInRow(btn.parentNode, 'Tell the officer and hand this back?' + lose, 'Hand it back', function (restore) {
                     act('decline/' + id, 'Handed back. The officer has been told.', restore);
@@ -577,21 +577,23 @@
                 autoWidth: false,
                 order: [[2, 'asc']],
                 columnDefs: [{ targets: 'rg-col-actions', orderable: false }],
-                language: { emptyTable: 'No open assignments.' },
+                language: { emptyTable: 'No open jobs.' },
                 dom: "<'ork-dt-top'lf>rt<'ork-dt-bot'ip>"
             });
         }
         var asgMsg = document.getElementById('rg-assign-msg');
         var asgBtn = document.getElementById('rg-assign-btn');
         var asgMaker = document.getElementById('rg-assign-maker');
-        playerSearch(document.getElementById('rg-assign-search'), asgMaker, document.getElementById('rg-assign-results'), function (id) {
-            asgBtn.disabled = !id;
-        });
+        playerSearch(document.getElementById('rg-assign-search'), asgMaker, document.getElementById('rg-assign-results'), asgReady);
         var asgPiece = document.getElementById('rg-assign-piece');
         var asgLabel = document.getElementById('rg-assign-label');
-        asgPiece.addEventListener('change', function () { asgLabel.hidden = asgPiece.value !== 'other'; });
+        function asgReady() { asgBtn.disabled = !asgMaker.value || !asgPiece.value; }
+        asgPiece.addEventListener('change', function () {
+            asgLabel.hidden = asgPiece.value !== 'other';
+            asgReady();
+        });
         asgBtn.addEventListener('click', function () {
-            if (!asgMaker.value) return;
+            if (!asgMaker.value || !asgPiece.value) return;
             asgBtn.disabled = true;
             post('assign/' + encodeURIComponent(PID), {
                 MakerId: asgMaker.value,

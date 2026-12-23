@@ -443,16 +443,25 @@ html[data-theme="dark"] .cp-send-local-btn[data-tip]:hover::after { background: 
 .cp-sidebar-card-body { padding: 12px 14px; }
 .cp-sb-sort-btn { width: 100%; text-align: left; background: #edf2f7; border: 1px solid #e2e8f0; color: #4a5568; padding: 7px 10px; border-radius: 6px; font-size: 12px; cursor: pointer; font-weight: 600; margin-bottom: 6px; display: flex; align-items: center; gap: 6px; transition: background .1s; }
 .cp-sb-sort-btn:hover { background: #e2e8f0; }
+html[data-theme="dark"] .cp-sb-sort-btn { background: #1f2733; border-color: #2d3748; color: #e2e8f0; }
+html[data-theme="dark"] .cp-sb-sort-btn:hover { background: #2d3748; }
 /* The (?) on a sidebar card header: pushed to the right edge, the header's own muted ink. */
 .cp-sb-help { margin-left: auto; cursor: help; font-size: 12px; opacity: .8; }
 .cp-sb-help:hover, .cp-sb-help:focus-visible { opacity: 1; }
+.cp-rg-head .cp-expand-label { color: #5a6472; }
+.cp-about-caret { margin-left: auto; transition: transform .15s; }
+#cp-about[open] .cp-about-caret { transform: rotate(180deg); }
+@media (prefers-reduced-motion: reduce) { .cp-about-caret { transition: none; } }
 .cp-sb-sort-btn:last-child { margin-bottom: 0; }
+select.cp-move-select { width: 100%; min-height: 38px; padding: 6px 8px; border: 1px solid #cbd5e0; border-radius: 6px; background: #fff; color: #2d3748; font-size: 14px; }
+html[data-theme="dark"] select.cp-move-select { background: #1f2733; border-color: #4a5568; color: #e2e8f0; }
+@media (max-width: 600px) { select.cp-move-select { min-height: 44px; font-size: 16px; } }
 /* House breakpoint (768px). .cp-body has align-items:flex-start, so once it stacks the
    children are shrink-to-fit in the cross axis — .cp-main-content would size to the
    header button row's max-content and overflow the viewport. Force it to the column. */
 @media (max-width: 768px) {
     .cp-body { flex-direction: column; }
-    .cp-sidebar { width: 100%; }
+    .cp-body .cp-sidebar { width: 100%; }
     .cp-main-content { width: 100%; min-width: 0; }
     /* --- Section header: the nowrap button row keeps a ~707px min-content floor, so the
        four action buttons run off the right edge across the whole stacked range. Wrap. --- */
@@ -534,7 +543,7 @@ html[data-theme="dark"] .cp-script-cite-grantor { color: #a0aec0; }
 /* dark mode (on-screen preview only) */
 html[data-theme="dark"] .cp-script-modal { background: #161b22; color: #e2e8f0; }
 html[data-theme="dark"] .cp-script-chrome { border-color: #2d3748; }
-html[data-theme="dark"] .cp-script-h1 { color: #e2e8f0; }
+html[data-theme="dark"] #cp-script-title.cp-script-h1 { color: #e2e8f0; background: transparent; border: none; }
 html[data-theme="dark"] .cp-script-x { color: #a0aec0; }
 html[data-theme="dark"] .cp-script-x:hover { background: #2d3748; color: #e2e8f0; }
 html[data-theme="dark"] .cp-script-density { border-color: #2d3748; }
@@ -647,6 +656,7 @@ html[data-theme="dark"] .cp-script-cite-recip,
 html[data-theme="dark"] .cp-script-cite-award,
 html[data-theme="dark"] .cp-script-cite-text { color: #e2e8f0; }
 html[data-theme="dark"] .cp-script-cite-artisans { color: #a0aec0; }
+html[data-theme="dark"] .cp-script-cite-artisans strong { color: #e2e8f0; }
 html[data-theme="dark"] .cp-script-sheetpick-label { color: #a0aec0; }
 html[data-theme="dark"] .cp-sheet-label { color: #a0aec0; }
 html[data-theme="dark"] .cp-script-cite-inherited { color: #a0aec0; }
@@ -655,10 +665,12 @@ html[data-theme="dark"] .cp-rec-giver-own { color: #e2e8f0; }
 /* print: show only the rendered script body, force light, avoid page breaks mid-entry */
 @media print {
     html { color-scheme: light; }
-    body.cp-script-open { background: #fff !important; color-scheme: light; }
+    /* No room kept for the site's top bar: it pushed the third row of cards onto a page of its own. */
+    html:has(body.cp-script-open) { overflow: visible !important; min-height: 0 !important; height: auto !important; }
+    body.cp-script-open { background: #fff !important; color-scheme: light; padding: 0 !important; margin: 0 !important; min-height: 0 !important; height: auto !important; overflow: visible !important; }
     body.cp-script-open > *:not(#cp-script-overlay) { display: none !important; }
     body.cp-script-open #cp-script-overlay { position: static; display: block !important; background: #fff; padding: 0; overflow: visible; }
-    body.cp-script-open #cp-script-overlay .cp-script-modal { max-width: none; width: auto; margin: 0; box-shadow: none; border-radius: 0; background: #fff; color: #000; }
+    body.cp-script-open #cp-script-overlay .cp-script-modal { max-width: none; width: auto; margin: 0; overflow: visible; box-shadow: none; border-radius: 0; background: #fff; color: #000; }
     body.cp-script-open .cp-script-controls { display: none !important; }
     body.cp-script-open .cp-script-x { display: none !important; }
     /* Print scope. Default (Print this sheet) prints exactly the previewed sheet — the
@@ -1924,7 +1936,8 @@ button.cp-rp-maker-clear:hover, button.cp-rp-maker-clear:focus-visible { backgro
     button.cp-rp-maker-clear { width: 28px; height: 28px; font-size: 12px; }
 }
 
-.cp-rp-nomatch { text-align: center; padding: 36px 24px; color: #a0aec0; font-size: 14px; }
+.cp-rp-nomatch { text-align: center; padding: 36px 24px; color: #5a6472; font-size: 14px; }
+.cp-rp-nomatch .cp-rg-btn { margin: 4px 0 0 6px; }
 
 html[data-theme="dark"] .cp-rp-bars { --cp-rp-sel: #edf2f7; background: #1f2733; border-color: #2d3748; color: #cbd5e0; }
 html[data-theme="dark"] .cp-rp-bar-label,
@@ -1975,7 +1988,7 @@ html[data-theme="dark"] button.cp-rp-maker-clear:hover,
 html[data-theme="dark"] button.cp-rp-maker-clear:focus-visible { background: rgba(197,48,48,.25); border-color: rgba(252,129,129,.5); color: #feb2b2; }
 html[data-theme="dark"] .cp-rp-grid input.cp-rp-maker-input { background: #1f2733; border-color: #4299e1; box-shadow: 0 0 0 2px rgba(66,153,225,.25); color: #e2e8f0; }
 html[data-theme="dark"] .cp-rp-grid input.cp-rp-maker-input::placeholder { color: #718096; }
-html[data-theme="dark"] .cp-rp-nomatch { color: #718096; }
+html[data-theme="dark"] .cp-rp-nomatch { color: #a0aec0; }
 
 /* Below 1280px the columns no longer fit beside the sidebar: recipient over award, the
    scroll chip over its maker, and the regalia across the full width under them. */
@@ -1990,7 +2003,7 @@ html[data-theme="dark"] .cp-rp-nomatch { color: #718096; }
 }
 
 /* Phone: each line is a card — recipient and award on top, then Scroll (chip + maker)
-   and one block per piece of regalia. The filters scroll sideways; the page never does. */
+   and one block per piece of regalia. The filters wrap. */
 @media (max-width: 600px) {
     .cp-view-tabs { gap: 0; }
     button.cp-view-tab { flex: 1 1 auto; justify-content: center; min-height: 44px; padding: 6px 8px; font-size: 14px; }
@@ -2005,10 +2018,10 @@ html[data-theme="dark"] .cp-rp-nomatch { color: #718096; }
     button.cp-rp-need-btn, .cp-rp-need-ok { margin-left: 0; }
     button.cp-rp-need-btn, button.cp-rp-fchip { min-height: 36px; }
     .cp-rp-bar-dense-sm button.cp-rp-blk { gap: 0; }
-    /* The chip takes its own row above the sideways-scrolling buttons. */
+    /* The chip takes its own row above the buttons. */
     .cp-rp-filterbar { flex-direction: column; align-items: flex-start; }
     button.cp-rp-fchip { order: -1; margin: 0; max-width: 100%; white-space: normal; text-align: left; }
-    .cp-rp-filters { align-self: stretch; max-width: 100%; box-sizing: border-box; flex-wrap: nowrap; overflow-x: auto; -webkit-overflow-scrolling: touch; padding-bottom: 4px; }
+    .cp-rp-filters { align-self: stretch; max-width: 100%; box-sizing: border-box; }
     button.cp-rp-filter { flex: 0 0 auto; min-height: 40px; }
     .cp-rp-grid {
         --cp-rp-cols: 22px auto minmax(0, 1fr);
@@ -2056,7 +2069,7 @@ html[data-theme="dark"] .cp-rp-nomatch { color: #718096; }
             <div class="cp-heraldry-frame">
                 <img src="<?= htmlspecialchars($heraldryUrl) ?>"
                      alt="heraldry" crossorigin="anonymous"
-                     onload="cpApplyHeroColor(this)">
+                     id="cp-hero-img" onload="if (window.cpApplyHeroColor) cpApplyHeroColor(this)">
             </div>
         </div>
         <?php else: ?>
@@ -2241,8 +2254,8 @@ $_stat_html = function ($type) {
         </div>
         <?php endif; ?>
         <div class="cp-sidebar-card">
-            <details open>
-                <summary class="cp-sidebar-card-header" style="cursor:pointer;list-style:none;display:flex"><i class="fas fa-info-circle"></i> About This Tool</summary>
+            <details open id="cp-about">
+                <summary class="cp-sidebar-card-header" style="cursor:pointer;list-style:none;display:flex"><i class="fas fa-info-circle"></i> About This Tool <i class="fas fa-chevron-down cp-about-caret" aria-hidden="true"></i></summary>
                 <div class="cp-sidebar-card-body cp-about-body">
 
                     <div class="cp-about-section">Workflow</div>
@@ -2306,6 +2319,8 @@ $_stat_html = function ($type) {
 
                 </div>
             </details>
+            <?php /* On a phone the guide would push the awards several screens down. */ ?>
+            <script>if (window.matchMedia('(max-width: 768px)').matches) document.getElementById('cp-about').open = false;</script>
         </div>
     </div>
 
@@ -5617,7 +5632,7 @@ window.CP_RG_PIECES = <?= json_encode($RegaliaPieces ?? [], JSON_HEX_TAG | JSON_
                 '<button class="cp-modal-close" type="button" aria-label="Close" data-cp-cancel>&times;</button></div>' +
               '<div class="cp-modal-body"><p class="cp-modal-lead">This removes the award from this court and adds it to the end of the court you pick.</p>' +
                 '<label for="cp-move-target" class="cp-expand-label">Destination court</label>' +
-                '<select id="cp-move-target" style="width:100%">' + opts + '</select></div>' +
+                '<select id="cp-move-target" class="cp-move-select">' + opts + '</select></div>' +
               '<div class="cp-modal-footer">' +
                 '<button class="cp-btn-outline" type="button" data-cp-cancel>Cancel</button>' +
                 '<button class="cp-btn-primary" type="button" data-cp-ok>Move</button>' +
@@ -7831,8 +7846,7 @@ window.CP_RG_PIECES = <?= json_encode($RegaliaPieces ?? [], JSON_HEX_TAG | JSON_
 
     // The filter buttons, then — while a bar block filters the grid — its
     // removable chip ("Regalia · In Progress ×"). The chip sits outside the buttons'
-    // group: on a phone that group scrolls sideways, and the chip takes its own row
-    // above it so it is never off-screen.
+    // group: on a phone the chip takes its own row above it.
     function cpRpFiltersHtml(c) {
         var sf = cpRpStatusFilter(cpRpFilter), chip = '';
         if (sf) {
@@ -7877,6 +7891,7 @@ window.CP_RG_PIECES = <?= json_encode($RegaliaPieces ?? [], JSON_HEX_TAG | JSON_
                 '<div class="cp-rg-btns"><button type="button" class="cp-btn-sm cp-btn-primary cp-rg-btn" data-rgk="bulk-go" onclick="cpRpBulk(\'' + ask.act + '\', true)"' + (cpRpBulkBusy ? ' disabled' : '') + '>' + ask.label + '</button>' +
                 '<button type="button" class="cp-btn-sm cp-btn-outline cp-rg-btn" onclick="cpRpBulk(\'\')">Cancel</button></div></div>';
         }
+        if (!CP_RP_BULK.some(function(b) { return cpRpBulkLines(b.act); })) return '';
         return '<div class="cp-rg-btns cp-rp-bulk">' + CP_RP_BULK.map(function(b) {
             var lines = cpRpBulkLines(b.act);
             return '<button type="button" class="cp-btn-sm cp-btn-outline cp-rg-btn" data-rgk="bulk-' + b.act + '" onclick="cpRpBulk(\'' + b.act + '\')"' + (lines ? '' : ' disabled') + '>' +
@@ -8070,7 +8085,10 @@ window.CP_RG_PIECES = <?= json_encode($RegaliaPieces ?? [], JSON_HEX_TAG | JSON_
                 // are a separate list) and cpRenumberRows counts award rows the same way.
                 if (cpRpMatches(a, cpRpFilter)) rows += cpRpRowHtml(a, i + 1);
             });
-            if (!rows) rows = '<div class="cp-rp-nomatch" role="row"><div role="cell">No lines match this filter.</div></div>';
+            if (!rows) rows = '<div class="cp-rp-nomatch" role="row"><div role="cell">' +
+                (cpRpFilter === 'undecided'
+                    ? 'Regalia is settled on every line. <button type="button" class="cp-btn-sm cp-btn-outline cp-rg-btn" onclick="cpRpSetFilter(\'all\')">Show all lines</button>'
+                    : 'No lines match this filter.') + '</div></div>';
             html = cpRpBarsHtml(c) + cpRpFiltersHtml(c) +
                 '<div class="cp-rp-grid" role="table" aria-label="Resource planning">' +
                     '<div class="cp-rp-head" role="row">' +
@@ -9065,6 +9083,11 @@ window.cpApplyHeroColor = function(img) {
             if (hero) hero.style.backgroundColor = 'hsl('+(h*360).toFixed(0)+','+(s*100).toFixed(0)+'%,'+(l*100).toFixed(0)+'%)';
         } catch(e) {}
 };
+// A cached image can load before this script does.
+(function() {
+    var img = document.getElementById('cp-hero-img');
+    if (img && img.complete && img.naturalWidth) cpApplyHeroColor(img);
+})();
 
 
     // ---- Court Script ----

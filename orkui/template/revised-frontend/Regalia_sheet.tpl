@@ -147,7 +147,10 @@ $rgAnchored = [];
 		</div>
 	</div>
 
-	<div class="rg-notice" role="note"><?= $h($rgNotice) ?></div>
+	<details class="rg-notice">
+		<summary><strong>About This Tool:</strong> fit and privacy</summary>
+		<p><?= $h($rgNotice) ?></p>
+	</details>
 
 	<?php if ($rgJobs): ?>
 	<section class="rg-card" aria-labelledby="rg-tomake-h">
@@ -277,6 +280,7 @@ $rgAnchored = [];
 				</div>
 				<label class="rg-sr" for="rg-assign-piece">Piece</label>
 				<select id="rg-assign-piece" class="rg-select">
+					<option value="">Choose a piece</option>
 					<?php foreach ($PieceOptions as $rgGroup => $rgOpts): ?>
 					<optgroup label="<?= $h($rgGroup) ?>">
 						<?php foreach ($rgOpts as $rgOk => $rgOl): ?><option value="<?= $h($rgOk) ?>"><?= $h($rgOl) ?></option><?php endforeach; ?>

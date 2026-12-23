@@ -12,7 +12,7 @@
  */
 $h = fn ($s): string => htmlspecialchars((string) $s, ENT_QUOTES, 'UTF-8');
 $rdJobs = $Desk['Jobs'] ?? [];
-$rdStatus = [0 => 'Not started', 1 => 'Assigned', 4 => 'In progress'];
+$rdStatus = [0 => 'Pending', 1 => 'Assigned', 4 => 'In progress'];
 ?>
 <link rel="stylesheet" href="<?= HTTP_TEMPLATE ?>default/style/reports.css?v=<?= filemtime(__DIR__ . '/../default/style/reports.css') ?>">
 <link rel="stylesheet" href="<?= HTTP_TEMPLATE ?>revised-frontend/style/regalia.css?v=<?= filemtime(__DIR__ . '/style/regalia.css') ?>">
@@ -86,7 +86,7 @@ $rdStatus = [0 => 'Not started', 1 => 'Assigned', 4 => 'In progress'];
 							<?php if ($rdState === 'missing'): ?>Missing <?= count($rdJ['Readiness']['Missing']) ?>: <?= $h(mb_strtolower(implode(', ', $rdJ['Readiness']['Missing']), 'UTF-8')) ?>
 							<?php else: ?><?= $rdState === 'ready' ? 'Ready' : 'No sizes needed' ?><?php endif; ?>
 						</td>
-						<td data-label="Status"><?= $rdStatus[$rdJ['Status']] ?? 'Not started' ?></td>
+						<td data-label="Status"><?= $rdStatus[$rdJ['Status']] ?? 'Pending' ?></td>
 						<td data-label="Sent">
 							<?= $rdOnMine ? 'On your work list' : ['none' => 'Not sent', 'open' => 'Sent', 'self' => 'On their work list', 'expired' => 'Access ran out', 'ended' => 'Sharing stopped'][$rdSent] ?>
 							<?php if ($rdSent === 'open' && !$rdOnMine && $rdUntil !== ''): ?><div class="rg-hint">until <?= $h($rdUntil) ?></div><?php endif; ?>

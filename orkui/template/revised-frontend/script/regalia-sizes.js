@@ -1074,7 +1074,7 @@
                 makerSearch.focus();
                 R.say(makerMsg, 'Added to your list.', false);
             });
-        });
+        }, null, true);
     });
 
     function makerRow(id, name) {

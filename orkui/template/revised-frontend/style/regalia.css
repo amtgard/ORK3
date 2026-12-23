@@ -83,7 +83,7 @@ html[data-theme="dark"] .rg-btn-danger:hover:not(:disabled) { background: #9b2c2
 /* ---------- Notice and cards ---------- */
 .rg-notice {
     margin: 0 0 16px; padding: 12px 16px; border-radius: 8px;
-    background: var(--rg-tape-soft); border: 1px solid rgba(192, 86, 33, .28);
+    background: linear-gradient(var(--rg-tape-soft), var(--rg-tape-soft)), var(--rg-card); border: 1px solid rgba(192, 86, 33, .28);
     color: var(--rg-ink); font-size: 14px; line-height: 1.5;
 }
 html[data-theme="dark"] .rg-notice { border-color: rgba(246, 173, 85, .30); }
@@ -238,7 +238,7 @@ html[data-theme="dark"] #theme_container .rg-work-card td > a { color: var(--rg-
 .rg-desk-quote { margin: 0 0 10px; padding: 8px 14px; border-left: 3px solid var(--rg-accent); background: var(--rg-accent-soft); color: var(--rg-ink); max-width: 70ch; }
 @media (max-width: 699.98px) { .rg-counts { grid-template-columns: repeat(2, minmax(0, 1fr)); } .rg-desk .rg-confirm .rg-btn, .rg-desk .rp-btn-ghost { min-height: 44px; } }
 .rg-work-picked .rg-maker:last-child { border-bottom: 0; }
-html[data-theme="dark"] #theme_container .rg-work a.rp-btn-ghost { color: rgba(255,255,255,.9); }
+html[data-theme="dark"] #theme_container .rg-page a.rp-btn-ghost { color: rgba(255,255,255,.9); }
 html[data-theme="dark"] #theme_container .rg-work .rg-row-actions a.rg-btn-ghost { color: var(--rg-ink); }
 @media (max-width: 600px) {
     .rg-work .rp-header-title { font-size: 18px; }
@@ -286,6 +286,12 @@ html[data-theme="dark"] .rg-changed { background: rgba(246, 173, 85, .22); color
 @media (max-width: 600px) {
     .rg-maker-sheet .rg-btn, .rg-maker-sheet .rg-back, .rg-work .rg-btn { min-height: 44px; }
     .rg-maker-sheet .rg-back { display: inline-flex; align-items: center; }
+    /* 16px: below that, iOS zooms the page on focus. */
+    .rg-page.rg-maker-sheet .rg-add .rg-search, .rg-page.rg-maker-sheet .rg-add .rg-select, .rg-page.rg-maker-sheet .rg-add .rg-input { min-height: 44px; font-size: 16px; }
+    .rg-sheet-figs .rg-fig { flex: 0 1 calc(50% - 6px); width: auto; min-width: 0; height: auto; max-height: 300px; }
+    /* A stacked row is a card: no stripe or hover band behind it. */
+    #theme_container .rg-page table.rg-table > tbody > tr, #theme_container .rg-page table.rg-table > tbody > tr:hover,
+    #theme_container .rg-page table.rg-table > tbody > tr > td, #theme_container .rg-page table.rg-table > tbody > tr:hover > td { background: transparent !important; box-shadow: none !important; }
     .rg-work td[data-label] > a { display: inline-block; padding: 10px 0; }
     .rg-heraldry { width: 44px; height: 44px; }
     .rg-facts dt { flex-basis: 100%; }
@@ -443,10 +449,11 @@ html[data-theme="dark"] #theme_container .rg-own .rg-maker > a { color: var(--rg
 .rg-finish p { margin: 6px 0 0; max-width: 70ch; font-size: 15px; }
 
 /* About This Tool: a panel that starts closed. */
-.rg-own .rg-notice p { margin: 0; max-width: 78ch; }
-.rg-own .rg-notice p + p { margin-top: 8px; }
-.rg-own .rg-notice summary { cursor: pointer; }
-.rg-own .rg-notice[open] summary { margin-bottom: 6px; }
+.rg-page details.rg-notice { background: var(--rg-card); border-color: var(--rg-border); }
+.rg-page .rg-notice p { margin: 0; max-width: 78ch; }
+.rg-page .rg-notice p + p { margin-top: 8px; }
+.rg-page .rg-notice summary { cursor: pointer; color: var(--rg-accent); font-size: 13px; font-weight: 600; }
+.rg-page .rg-notice[open] summary { margin-bottom: 6px; }
 .rg-stale {
     display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin: 0 0 16px; padding: 12px 16px;
     border: 1px solid var(--rg-accent); border-radius: 8px; background: var(--rg-accent-soft);
@@ -531,6 +538,9 @@ html[data-theme="dark"] .rg-ed-head .rg-num { color: #1a202c; }
 .rg-frac-row { display: flex; align-items: center; gap: 6px; }
 .rg-frac-row .rg-fracs { flex: 1; min-width: 0; }
 .rg-ed-entry .rg-btn { min-height: 44px; min-width: 84px; font-size: 14px; }
+/* The unit sits by the box it belongs to, not by Save. */
+.rg-ed-boxes:has(#rg-ed-frac[hidden]) { flex: 0 1 110px; grid-template-columns: minmax(0, 1fr); }
+.rg-ed-entry .rg-btn { margin-left: auto; }
 .rg-fracs { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
 .rg-fracs button {
     min-height: 38px; padding: 0; border-radius: 6px; border: 1px solid var(--rg-border); background: transparent; color: var(--rg-ink);
@@ -622,7 +632,13 @@ html[data-theme="dark"] .rg-swatch { border-color: rgba(255, 255, 255, .6); }
     .rg-own .rg-card { padding: 14px 12px; }
     .rg-own .rg-btn { min-height: 44px; }
     .rg-own .rg-chip, .rg-own .rg-opt, .rg-own .rg-seg label, .rg-page.rg-own .rg-search { min-height: 44px; }
-    .rg-own .rg-link, .rg-own summary, .rg-own .rg-back, .rg-own .rg-maker > a { min-height: 44px; display: inline-flex; align-items: center; }
+    .rg-own .rg-link, .rg-own .rg-back, .rg-own .rg-maker > a { min-height: 44px; display: inline-flex; align-items: center; }
+    /* Still a list item, so the arrow stays. */
+    .rg-page summary { padding: 12px 0; }
+    .rg-page details.rg-notice { padding: 0 14px; }
+    .rg-page details.rg-notice[open] { padding-bottom: 12px; }
+    /* A tall link inside a sentence would spread its lines. */
+    .rg-page.rg-own .rg-nudge .rg-link { display: flex; margin-left: 0; }
     .rg-page.rg-own .rg-search { font-size: 16px; }
     .rg-page.rg-own textarea.rg-input { font-size: 16px; }
     .rg-units legend { line-height: 44px; }
@@ -692,7 +708,8 @@ html[data-theme="dark"] .rg-swatch { border-color: rgba(255, 255, 255, .6); }
     .rg-page .rp-context { background: none; border: 0; padding: 0; }
     .rg-page .rp-context-icon { display: none; }
     .rg-page .rp-header-icon, .rg-page .rp-scope-chip { color: #000 !important; background: none !important; border: 0; padding: 0; }
-    .rg-page.rp-root h1.rp-header-title, #theme_container .rg-page.rp-root h1.rp-header-title { color: #000; }
+    .rg-page.rp-root h1.rp-header-title, #theme_container .rg-page.rp-root h1.rp-header-title,
+    html[data-theme="dark"] #theme_container .rg-page.rp-root h1.rp-header-title { color: #000 !important; text-shadow: none !important; }
 
     /* The player's card: the numbered list, how to measure each, and what is on file. */
     .rg-own, html[data-theme="dark"] .rg-page.rg-own { --rg-ink: #000; --rg-soft: #333; --rg-muted: #444; --rg-card: #fff; --rg-tape: #000; --rg-body: #dcdcdc; --rg-body-detail: #999; display: block !important; }

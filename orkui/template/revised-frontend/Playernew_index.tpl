@@ -341,7 +341,9 @@ if (!in_array($_pnNameFont, $_pnFontAllowed)) $_pnNameFont = '';
 .pna-card-title{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--ork-text-muted);margin-bottom:10px;display:flex;align-items:center;gap:6px}
 .pna-pref+.pna-pref{margin-top:14px;padding-top:12px;border-top:1px solid var(--ork-border)}
 .pna-pref-title{font-size:13px;font-weight:700;color:var(--ork-text);margin-bottom:6px;display:flex;align-items:center;gap:6px}
-.pna-pref-text{font-size:12px;line-height:1.45;color:var(--ork-text-muted);margin:0 0 10px;min-height:16px}
+.pna-pref-text{font-size:12px;line-height:1.45;color:var(--ork-text-secondary);margin:0 0 10px;min-height:16px}
+.pna-pref .pn-btn{box-sizing:border-box;display:inline-flex;align-items:center;gap:6px;text-decoration:none}
+html[data-theme="dark"] #theme_container .pna-pref a.pn-btn{color:var(--ork-text-secondary)}
 @media (max-width:699.98px){.pna-pref .pn-btn{min-height:44px}}
 .pna-card-title a.pna-card-more{margin-left:auto;font-weight:600;font-size:11px;color:#4299e1;text-decoration:none;text-transform:none;letter-spacing:0}
 .pna-card-title a.pna-card-more:hover{text-decoration:underline}

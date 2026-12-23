@@ -551,3 +551,51 @@ test('12. a send goes only to the maker the officer was shown', async ({ browser
   expect(num(`SELECT COUNT(*) FROM ork_regalia_assignment WHERE item_id = ${id}`)).toBe(0);
   await o.close();
 });
+
+test('13. settling every line at once leaves a way back, and a job needs its piece chosen', async ({ browser }) => {
+  const o = await login(browser, U.officer, { width: 390 });
+  const errors: string[] = [];
+  o.page.on('pageerror', (e) => errors.push(e.message));
+  // Lines with nothing chosen again, whatever the earlier tests left.
+  db(`DELETE i FROM ork_court_regalia_item i JOIN ork_court_award ca USING (court_award_id) WHERE ca.court_id = ${ID.court} AND ca.mundane_id = ${ID.owner};
+      UPDATE ork_court_award SET regalia_status = 0, regalia_maker_id = NULL, row_version = row_version + 1 WHERE court_id = ${ID.court} AND mundane_id = ${ID.owner};`);
+  await go(o.page, `Court/detail/${ID.court}`);
+  // On a phone the guide starts closed, or the awards are several screens down.
+  await expect(o.page.locator('#cp-about')).not.toHaveAttribute('open', /.*/);
+  await o.page.locator('button.cp-view-tab', { hasText: 'Resource Planning' }).click();
+  await o.page.locator('[data-rp-filter="undecided"]').click();
+  await o.page.locator('[data-rgk="bulk-add_suggested"]').click();
+  await written(o.page, /regalia_bulk/, () => o.page.locator('[data-rgk="bulk-go"]').click());
+  const empty = o.page.locator('.cp-rp-nomatch');
+  await expect(empty).toContainText('Regalia is settled on every line.');
+  await expect(o.page.locator('.cp-rp-bulk')).toHaveCount(0);
+  await empty.locator('button', { hasText: 'Show all lines' }).click();
+  await expect(o.page.locator('.cp-rp-item').first()).toBeVisible();
+
+  // The officer's own form on the player's sheet: a maker alone is not a job.
+  await go(o.page, `Regalia/profile/${ID.owner}`);
+  const give = o.page.locator('#rg-assign-btn');
+  await o.page.locator('#rg-assign-search').pressSequentially(MAKER, { delay: 20 });
+  await o.page.locator('#rg-assign-results .kn-ac-item', { hasText: MAKER }).click();
+  await expect(give).toBeDisabled();
+  await o.page.locator('#rg-assign-piece').selectOption('hood');
+  await expect(give).toBeEnabled();
+  expect(errors).toEqual([]);
+  await o.close();
+});
+
+test('14. six court cards fit one printed page', async ({ browser }) => {
+  const o = await login(browser, U.officer);
+  await go(o.page, `Court/detail/${ID.court}`);
+  await o.page.evaluate(() => { window.print = () => {}; });
+  await o.page.locator('#cp-script-btn').click();
+  await o.page.locator('button:visible', { hasText: 'Court Cards' }).click();
+  await o.page.evaluate(() => {
+    const page = document.querySelector('.cp-card-page')!;
+    while (page.children.length < 6) page.appendChild(page.children[0].cloneNode(true));
+    document.body.classList.add('cp-print-cards');
+  });
+  const pdf = (await o.page.pdf({ preferCSSPageSize: true })).toString('latin1');
+  expect(pdf.match(/\/Type\s*\/Page\b/g)?.length).toBe(1);
+  await o.close();
+});
