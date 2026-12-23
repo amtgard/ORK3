@@ -39,6 +39,7 @@ $J = new JsonServer(array(
     'Report',
     'RulesOfPlay',
     'SearchService',
+    'SpellList',
     'Tournament',
     'Treasury',
     'Unit',

@@ -100,7 +100,7 @@ final class JsonServerExposureTest extends TestCase
     private const GATEWAY_CLASSES = array(
         'Administration', 'Attendance', 'Authorization', 'AuthorizationGate', 'Banner', 'Award', 'Calendar',
         'DataSet', 'EraPhoeniceService', 'Event', 'Game', 'Heraldry', 'IdpIntegration', 'Kingdom', 'LiveService',
-        'Map', 'Park', 'Player', 'Principality', 'Report', 'RulesOfPlay', 'SearchService', 'Tournament', 'Treasury', 'Unit',
+        'Map', 'Park', 'Player', 'Principality', 'Report', 'RulesOfPlay', 'SearchService', 'SpellList', 'Tournament', 'Treasury', 'Unit',
         'WeatherService',
     );
 

@@ -132,6 +132,7 @@
     "2026-11-22-survey-allow-edit.sql": { "class": "S", "render": "full", "notes": "Survey Update My Answers: ork_survey.allow_edit (TINYINT NOT NULL DEFAULT 0); ork_survey_response.edit_key CHAR(64) (unique uq_edit_key), edit_answers_json MEDIUMTEXT, all nullable and wiped at close; DDL only, no data; idempotent" },
     "2026-11-30-court-note-people.sql": { "class": "S", "render": "full", "notes": "ork_court_note_person: the players a court note is about (court_note_id, mundane_id, sort_order); CREATE TABLE IF NOT EXISTS, DDL only, idempotent" },
     "2026-12-05-account-recovery.sql": { "class": "S", "render": "full", "notes": "Account Helper: ork_account_recovery (recovery_id, mundane_id, token_hash CHAR(64) unique, created_by, created_at, expires_at, used_at) for in-person QR account recovery codes; CREATE TABLE IF NOT EXISTS, DDL only, idempotent" },
-    "2026-12-23-rules-of-play.sql": { "class": "S", "render": "full", "notes": "Rules of Play reference data: eleven ork_rop_* tables, no rows; CREATE TABLE IF NOT EXISTS, DDL only, idempotent. The data file is separate and must not be rendered as a migration (sanitizeMigrationSql strips text before a dot)" }
+    "2026-12-23-rules-of-play.sql": { "class": "S", "render": "full", "notes": "Rules of Play reference data: eleven ork_rop_* tables, no rows; CREATE TABLE IF NOT EXISTS, DDL only, idempotent. The data file is separate and must not be rendered as a migration (sanitizeMigrationSql strips text before a dot)" },
+    "2026-12-23b-spell-list-reports.sql": { "class": "S", "render": "full", "notes": "Anonymous spell list reports: ork_rop_list_report, ork_rop_list_report_row; CREATE TABLE IF NOT EXISTS, DDL only, idempotent" }
   }
 }
