@@ -1151,7 +1151,7 @@ class Regalia
                 RegaliaCourt::lockLine((int) $job['court_award_id']);
             }
             self::endStaleCourtAssignments("a.assignment_id = {$assignmentId}");
-            $now = self::jobRows("a.assignment_id = {$assignmentId} AND a.maker_id = " . (int) $job['maker_id'] . ' AND a.mundane_id = ' . (int) $job['mundane_id'], 'a.ended_at IS NULL')[0] ?? null;
+            $now = self::jobRows("a.assignment_id = {$assignmentId} AND a.maker_id = " . (int) $job['maker_id'] . ' AND a.mundane_id = ' . (int) $job['mundane_id'])[0] ?? null;
 
             return $now === null ? self::refuse(1, 'That assignment has already ended.') : $work($now);
         }));

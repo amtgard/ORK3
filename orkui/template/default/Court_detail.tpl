@@ -5406,25 +5406,20 @@ window.CP_RG_PIECES = <?= json_encode($RegaliaPieces ?? [], JSON_HEX_TAG | JSON_
     });
 
     // Leaving the page inside the three seconds must not lose the edit. Nothing queued
-    // gets its turn once the page is gone, so what is unsent goes out now, each write
-    // guarded by the RowVersion the ones before it will leave.
+    // gets its turn once the page is gone, so what is unsent goes out now. An award
+    // row is guarded by the RowVersion its line will have; typed regalia text carries
+    // none, since these arrive in no set order.
     window.addEventListener('pagehide', function() {
         cpPageLeaving = true;
-        var next = {};
-        function version(caid) {
-            if (next[caid] == null) next[caid] = cpGetRowVersion(caid) + (cpLineBusy[caid] ? 1 : 0);
-            return next[caid]++;
-        }
         Object.keys(cpRowEdits).forEach(function(caid) {
             var edit = cpRowEdits[caid];
-            if (cpRowPending(edit) && !edit.sending && !cpMakerPickPending(caid)) cpSendAward(caid, edit, version(caid));
+            if (cpRowPending(edit) && !edit.sending && !cpMakerPickPending(caid)) cpSendAward(caid, edit, cpGetRowVersion(caid) + (cpLineBusy[caid] ? 1 : 0));
         });
         document.querySelectorAll('.cp-rg-item [data-rg-field]').forEach(function(el) {
             if (el.tagName === 'SELECT' || el.value === el.defaultValue) return;
             var fd = new FormData();
             fd.append('ItemId', el.closest('.cp-rg-item').dataset.itemId);
             fd.append(el.dataset.rgField, el.value);
-            fd.append('RowVersion', version(el.closest('.cp-rg').dataset.caid));
             post('CourtAjax/regalia_item_update', fd, true);
         });
     });

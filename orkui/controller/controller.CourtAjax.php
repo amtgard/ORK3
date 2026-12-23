@@ -1425,7 +1425,8 @@ class Controller_CourtAjax extends Controller
             $uid,
             $item,
             array_intersect_key($_POST, ['Piece' => 0, 'Label' => 0, 'MakerId' => 0, 'Status' => 0, 'Notes' => 0]),
-            (int)($_POST['RowVersion'] ?? -1)
+            // Left out only by a closing page's flush of typed text.
+            isset($_POST['RowVersion']) ? (int)$_POST['RowVersion'] : null
         ));
     }
 

@@ -257,7 +257,7 @@ class Model_Court extends Model
         return RegaliaCourt::addItem($uid, $courtAwardId, $item, $rowVersion);
     }
 
-    public function update_regalia_item(int $uid, int $itemId, array $changes, int $rowVersion): array
+    public function update_regalia_item(int $uid, int $itemId, array $changes, ?int $rowVersion): array
     {
         return RegaliaCourt::updateItem($uid, $itemId, $changes, $rowVersion);
     }

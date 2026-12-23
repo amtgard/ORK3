@@ -375,6 +375,17 @@ final class RegaliaJobTest extends TestCase
 
     // ---- The maker ---------------------------------------------------------
 
+    public function testAnExpiredJobCanNoLongerBeActedOn(): void
+    {
+        [, $item, $job] = $this->sent();
+        $this->set('regalia_assignment', "assignment_id = {$job}", 'expires_at = NOW() - INTERVAL 1 DAY');
+
+        foreach (['started', 'markDone', 'decline'] as $action) {
+            $this->assertSame('That assignment has already ended.', Regalia::{$action}($this->maker, $job)['Error'], $action);
+        }
+        $this->assertSame([$this->maker, Court::REGALIA_ASSIGNED], $this->itemRow($item));
+    }
+
     public function testAJobSaysWhatItIsForAndTracksItsItem(): void
     {
         $this->set('court', "court_id = {$this->courtId}", "court_date = '2027-03-14'");

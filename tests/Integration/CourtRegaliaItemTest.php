@@ -446,7 +446,7 @@ final class CourtRegaliaItemTest extends TestCase
         $this->assertSame(1, RegaliaCourt::bulk($this->officer, $this->courtId, 'everything')['Status']);
     }
 
-    public function testCopyItemsCarriesWorkOnceAndNeverAJob(): void
+    public function testCarryingAPlannedLineMovesItsPiecesAndJobs(): void
     {
         $recipient = $this->player();
         $maker = $this->player('maker');
@@ -464,7 +464,10 @@ final class CourtRegaliaItemTest extends TestCase
         $copied = [['other', "Lamp \u{1F525}", $maker, 2, 'brass'], ['belt', '', 0, 0, ''], ['favor', '', 0, 4, ''], ['sash', '', $maker, 1, '']];
         $this->assertSame($copied, $this->items($to));
         $this->assertSame([0, $maker], $this->mirror($to));
+        // Moved, not doubled: one list of pieces, and the job follows its piece.
+        $this->assertSame([[], [0, null]], [$this->items($from), $this->mirror($from)]);
         $this->assertSame(1, $this->fixture->count('regalia_assignment', "maker_id = {$maker}"));
+        $this->assertSame(1, $this->fixture->count('regalia_assignment', "court_award_id = {$to} AND item_id = {$sash} AND ended_at IS NULL"));
 
         RegaliaCourt::copyItems($from, $to);
         $this->assertSame($copied, $this->items($to), 'a second copy adds nothing');
@@ -473,9 +476,36 @@ final class CourtRegaliaItemTest extends TestCase
         foreach ([['regalia_status' => 5], ['regalia_maker_id' => $maker], ['mundane_id' => $maker]] as $settled) {
             $line = $this->line($recipient);
             $this->setLine($line, $settled);
-            RegaliaCourt::copyItems($from, $line);
+            RegaliaCourt::copyItems($to, $line);
             $this->assertSame([[], 0], [$this->items($line), $this->version($line)], (string) json_encode($settled));
         }
+    }
+
+    public function testCarryingASkippedLineCopiesAndNotNeededCarriesToo(): void
+    {
+        $recipient = $this->player();
+        $skipped = $this->line($recipient, 'cancelled');
+        $this->fixture->addItem($skipped, 'belt');
+        $to = $this->line($recipient);
+        RegaliaCourt::copyItems($skipped, $to);
+        $this->assertSame([$this->items($skipped), 1], [$this->items($to), count($this->items($to))]);
+
+        $ruledOut = $this->line($recipient);
+        $this->setLine($ruledOut, ['regalia_status' => Court::REGALIA_NOT_NEEDED]);
+        $next = $this->line($recipient);
+        RegaliaCourt::copyItems($ruledOut, $next);
+        $this->assertSame([[Court::REGALIA_NOT_NEEDED, null], []], [$this->mirror($next), $this->items($next)]);
+    }
+
+    public function testClosingPageTextNeedsNoVersionAndNothingElseGoesWithoutOne(): void
+    {
+        $line = $this->line();
+        $item = $this->fixture->addItem($line, 'other', ['label' => 'Lamp']);
+        $this->assertSame(0, RegaliaCourt::updateItem($this->officer, $item, ['Notes' => 'brass'], null)['Status']);
+        $this->assertSame(0, RegaliaCourt::updateItem($this->officer, $item, ['Label' => 'Lantern'], null)['Status']);
+        $this->assertSame([['other', 'Lantern', 0, 0, 'brass']], $this->items($line));
+        $this->assertSame(0, $this->version($line));
+        $this->assertSame(9, RegaliaCourt::updateItem($this->officer, $item, ['Status' => 2], null)['Status']);
     }
 
     public function testCreditsNameTheMakersAndNothingElse(): void
@@ -485,6 +515,7 @@ final class CourtRegaliaItemTest extends TestCase
         $this->fixture->addItem($line, 'hood', ['maker_id' => $maker, 'notes' => 'secret']);
         $this->fixture->addItem($line, 'belt');
         $this->fixture->addItem($line, 'other', ['maker_id' => $maker]);
+        $this->fixture->addItem($line, 'gloves', ['maker_id' => $maker, 'status' => Court::REGALIA_NOT_NEEDED]);
         $persona = (string) $this->fixture->value('mundane', 'persona', "mundane_id = {$maker}");
 
         $this->assertSame([$line => [

@@ -172,14 +172,21 @@ class RegaliaCourt extends Regalia
      * makes it Assigned and clearing the maker from an Assigned one makes it
      * Pending, unless Status is sent too. A job the item no longer matches ends.
      *
+     * A null $rowVersion is a page sending typed text (Notes, Label) as it
+     * closes: several go at once in no set order, so they check and move no
+     * version.
+     *
      * @param array{Piece?: mixed, Label?: mixed, MakerId?: mixed, Status?: mixed, Notes?: mixed} $changes
      * @return array<string, mixed>
      */
-    public static function updateItem(int $uid, int $itemId, array $changes, int $rowVersion): array
+    public static function updateItem(int $uid, int $itemId, array $changes, ?int $rowVersion): array
     {
         $new = self::cleanItem($changes);
         if (isset($new['Error']) || !$new) {
             return self::refuse(1, $new['Error'] ?? 'Nothing to change.');
+        }
+        if ($rowVersion === null && array_diff(array_keys($new), ['notes', 'label'])) {
+            return self::changed();
         }
         $courtAwardId = self::lineOfItem($itemId);
         $cutOff = null;
@@ -600,17 +607,17 @@ class RegaliaCourt extends Regalia
     }
 
     /**
-     * Carry a line's items to the same award on a later court: piece, name,
-     * maker, note and status, never a job. Does nothing unless both lines are for
-     * the same player and the target says nothing about regalia yet. A maker who
-     * is now a Legend is left off.
+     * Carry a line's regalia to the same award on a later court. A skipped line
+     * keeps its pieces and the new line gets copies, without jobs. From any other
+     * line the pieces and their jobs move, so none is listed or sent twice. A
+     * line with no pieces passes on "Not Needed". Does nothing unless both lines
+     * are for the same player and the target says nothing about regalia yet. A
+     * maker who is now a Legend is left off.
      */
     public static function copyItems(int $fromCourtAwardId, int $toCourtAwardId): void
     {
         $recipient = self::recipientOf($fromCourtAwardId);
-        if ($recipient <= 0 || $fromCourtAwardId === $toCourtAwardId || !self::rows(
-            'SELECT 1 FROM ' . DB_PREFIX . "court_regalia_item WHERE court_award_id = {$fromCourtAwardId} LIMIT 1"
-        )) {
+        if ($recipient <= 0 || $fromCourtAwardId === $toCourtAwardId) {
             return;
         }
         $result = self::lockedLine($toCourtAwardId, static function (array $line) use ($recipient, $fromCourtAwardId, $toCourtAwardId): array {
@@ -618,15 +625,37 @@ class RegaliaCourt extends Regalia
                 || self::lineItems($toCourtAwardId)) {
                 return ['Status' => 0];
             }
+            $from = self::lockLine($fromCourtAwardId);
+            if ($from === null) {
+                return ['Status' => 0];
+            }
+            if (!self::lineItems($fromCourtAwardId)) {
+                if ((int) $from['regalia_status'] === Court::REGALIA_NOT_NEEDED) {
+                    self::write('UPDATE ' . DB_PREFIX . 'court_award SET regalia_status = ' . Court::REGALIA_NOT_NEEDED
+                        . ", row_version = row_version + 1 WHERE court_award_id = {$toCourtAwardId}");
+                }
+
+                return ['Status' => 0];
+            }
+            $legendMaker = DB_PREFIX . 'court_regalia_item i JOIN ' . DB_PREFIX . 'mundane m ON m.mundane_id = i.maker_id AND m.is_legend = 1';
+            if ($from['status'] === 'cancelled') {
+                self::write(
+                    'INSERT INTO ' . DB_PREFIX . 'court_regalia_item (court_award_id, piece, label, maker_id, status, notes, sort_order, created_by)
+                     SELECT ' . $toCourtAwardId . ', piece, label, maker_id, status, notes, sort_order, created_by
+                     FROM ' . DB_PREFIX . "court_regalia_item WHERE court_award_id = {$fromCourtAwardId} ORDER BY sort_order, item_id"
+                );
+            } else {
+                foreach (['court_regalia_item', 'regalia_assignment'] as $table) {
+                    self::write('UPDATE ' . DB_PREFIX . "{$table} SET court_award_id = {$toCourtAwardId} WHERE court_award_id = {$fromCourtAwardId}");
+                }
+                self::mirror([$fromCourtAwardId], 0);
+            }
             self::write(
-                'INSERT INTO ' . DB_PREFIX . 'court_regalia_item (court_award_id, piece, label, maker_id, status, notes, sort_order, created_by)
-                 SELECT ' . $toCourtAwardId . ', i.piece, i.label, IF(m.is_legend = 1, 0, i.maker_id),
-                        IF(m.is_legend = 1 AND i.status = ' . Court::REGALIA_ASSIGNED . ', ' . Court::REGALIA_PENDING . ', i.status),
-                        i.notes, i.sort_order, i.created_by
-                 FROM ' . DB_PREFIX . 'court_regalia_item i
-                 LEFT JOIN ' . DB_PREFIX . "mundane m ON m.mundane_id = i.maker_id
-                 WHERE i.court_award_id = {$fromCourtAwardId} ORDER BY i.sort_order, i.item_id"
+                "UPDATE {$legendMaker}
+                 SET i.maker_id = 0, i.status = IF(i.status = " . Court::REGALIA_ASSIGNED . ', ' . Court::REGALIA_PENDING . ", i.status)
+                 WHERE i.court_award_id = {$toCourtAwardId}"
             );
+            self::endStaleCourtAssignments("a.court_award_id = {$toCourtAwardId}");
             self::mirror([$toCourtAwardId], 0);
 
             return ['Status' => 0];
@@ -654,7 +683,7 @@ class RegaliaCourt extends Regalia
             'SELECT i.court_award_id, i.piece, i.label, i.maker_id, m.persona
              FROM ' . DB_PREFIX . 'court_regalia_item i
              JOIN ' . DB_PREFIX . 'mundane m ON m.mundane_id = i.maker_id
-             WHERE i.court_award_id IN (' . implode(',', $ids) . ') AND i.maker_id > 0
+             WHERE i.court_award_id IN (' . implode(',', $ids) . ') AND i.maker_id > 0 AND i.status <> ' . Court::REGALIA_NOT_NEEDED . '
              ORDER BY i.sort_order, i.item_id'
         )) as $row) {
             $credits[(int) $row['court_award_id']][] = [
@@ -803,10 +832,10 @@ class RegaliaCourt extends Regalia
      * @param int $emptyStatus the line's status if it is left with no items
      * @return array{Status: int, Error?: string, RowVersion?: int, RecipientId?: int}
      */
-    private static function writeLine(int $uid, int $courtAwardId, int $rowVersion, callable $change, int $emptyStatus = 0): array
+    private static function writeLine(int $uid, int $courtAwardId, ?int $rowVersion, callable $change, int $emptyStatus = 0): array
     {
         return self::lockedLine($courtAwardId, static function (array $line) use ($uid, $courtAwardId, $rowVersion, $change, $emptyStatus): array {
-            if ((int) $line['row_version'] !== $rowVersion) {
+            if ($rowVersion !== null && (int) $line['row_version'] !== $rowVersion) {
                 return self::changed();
             }
             self::adoptLegacy($line);
@@ -815,9 +844,14 @@ class RegaliaCourt extends Regalia
                 return $refused;
             }
             self::endStaleCourtAssignments("a.court_award_id = {$courtAwardId}", $uid);
-            self::mirror([$courtAwardId], $emptyStatus);
+            if ($rowVersion === null) {
+                // Text changes nothing the mirror holds; `modified` tells open pages.
+                self::write('UPDATE ' . DB_PREFIX . "court_award SET modified = NOW() WHERE court_award_id = {$courtAwardId}");
+            } else {
+                self::mirror([$courtAwardId], $emptyStatus);
+            }
 
-            return ['Status' => 0, 'RowVersion' => $rowVersion + 1, 'RecipientId' => (int) $line['mundane_id']];
+            return ['Status' => 0, 'RowVersion' => ($rowVersion ?? (int) $line['row_version']) + ($rowVersion === null ? 0 : 1), 'RecipientId' => (int) $line['mundane_id']];
         });
     }
 
