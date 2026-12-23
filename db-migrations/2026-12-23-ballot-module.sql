@@ -142,7 +142,7 @@ CREATE TABLE IF NOT EXISTS ork_corpora_committee (
 CREATE TABLE IF NOT EXISTS ork_corpora_proposal (
   proposal_id       INT UNSIGNED NOT NULL AUTO_INCREMENT,
   kingdom_id        INT NOT NULL,
-  document_id       INT UNSIGNED NOT NULL,          -- the version it was written against
+  document_id       INT UNSIGNED NOT NULL,          -- the version it was written against; 0 = none on file, wording quoted
   author_id         INT NOT NULL,
   title             VARCHAR(200) NOT NULL DEFAULT '',
   summary           TEXT NULL,
@@ -171,4 +171,22 @@ CREATE TABLE IF NOT EXISTS ork_corpora_review (
   created_at        DATETIME NOT NULL,
   PRIMARY KEY (review_id),
   KEY idx_proposal (proposal_id, review_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci;
+
+-- The public account of changes to the corpora (KCG IV.5.6).
+CREATE TABLE IF NOT EXISTS ork_corpora_change (
+  change_id         INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  kingdom_id        INT NOT NULL,
+  document_id       INT UNSIGNED NOT NULL,
+  kind              ENUM('version','voted','settled','fix') NOT NULL,
+  proposal_id       INT UNSIGNED NULL,
+  cite              VARCHAR(90) NULL,               -- fix: the provision corrected without a vote
+  before_text       TEXT NULL,
+  after_text        TEXT NULL,
+  note              VARCHAR(600) NULL,
+  undone            TINYINT(1) NOT NULL DEFAULT 0,
+  by_id             INT NOT NULL,
+  created_at        DATETIME NOT NULL,
+  PRIMARY KEY (change_id),
+  KEY idx_kingdom (kingdom_id, change_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci;

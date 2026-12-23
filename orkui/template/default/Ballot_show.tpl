@@ -26,6 +26,7 @@ $_votes  = array_filter($Items, function ($i) { return $i['item_type'] !== 'disc
 	<?php if ($Ballot['description_md']): ?><div class="bl-md"><?=Ballot::markdown($Ballot['description_md'])?></div><?php endif; ?>
 	<?php if ($Ballot['override_note']): ?><p class="bl-sub">Note on timing: <?=bl_h($Ballot['override_note'])?></p><?php endif; ?>
 </section>
+<?=bl_to_write($ToWrite, $MayWrite, $Org['kingdom_id'])?>
 
 <?php if ($_status === 'cancelled'): ?>
 <div class="bl-note bl-note-bad">Cancelled<?=$Cancelled !== '' ? ': ' . bl_h($Cancelled) : '.'?></div>
@@ -70,7 +71,7 @@ $_votes  = array_filter($Items, function ($i) { return $i['item_type'] !== 'disc
 		<?php if ($_it['threshold'] === 'two_thirds'): ?><span class="bl-tag">Needs two thirds</span><?php endif; ?></header>
 	<?php if (!empty($_it['office']['class'])): ?><p class="bl-sub">Voted on by the <?=bl_h($_it['office']['class'])?> guild: a credit in the class in the last 12 months, or 6th level.</p><?php endif; ?>
 	<?php if ($_it['body_md']): ?><div class="bl-md"><?=Ballot::markdown($_it['body_md'])?></div><?php endif; ?>
-	<?php if ($_it['snapshot']): ?><p class="bl-sub">Proposed by <?=bl_h($_it['snapshot']['author'])?>, against <?=bl_h($_it['snapshot']['version'])?>. <a href="<?=UIR?>Ballot/proposal/<?=$_it['proposal_id']?>">Open the proposal</a></p><?=bl_proposal_body($_it['snapshot'])?><?php endif; ?>
+	<?php if ($_it['snapshot'] && !$_it['proposal_id']): ?><?=bl_quoted_change($_it['snapshot'])?><?php elseif ($_it['snapshot']): ?><p class="bl-sub">Proposed by <?=bl_h($_it['snapshot']['author'])?><?=$_it['snapshot']['version'] !== '' ? ', against ' . bl_h($_it['snapshot']['version']) : ''?>. <a href="<?=UIR?>Ballot/proposal/<?=$_it['proposal_id']?>">Open the proposal</a></p><?=bl_proposal_body($_it['snapshot'])?><?php endif; ?>
 
 	<?php if (isset($Results[$_iid])): ?>
 		<?=bl_result($_it, $Results[$_iid])?>

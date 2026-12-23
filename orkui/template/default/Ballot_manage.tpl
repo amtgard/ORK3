@@ -52,6 +52,7 @@ $_threshold = function ($v, $office = false) { ?>
 		<button class="bl-btn bl-btn-go" data-bl-do="certify" data-ballot_id="<?=$_id?>" data-confirm="Certify these results? They become public and cannot be changed.">Certify results</button>
 	<?php endif; ?>
 </section>
+<?=bl_to_write($ToWrite, $MayWrite, $Org['kingdom_id'])?>
 
 <nav class="bl-tabs" role="tablist"><?php foreach ($_tabs as $_k => $_l): ?><button type="button" role="tab" id="tab-<?=$_k?>" aria-controls="pane-<?=$_k?>" data-bl-tab="<?=$_k?>"><?=bl_h($_l)?></button><?php endforeach; ?></nav>
 
@@ -104,7 +105,8 @@ $_threshold = function ($v, $office = false) { ?>
 				<?php endif; ?></span></div>
 				<?php if ($_setup && $_it['item_type'] !== 'discussion' || $_setup && !$_it['proposal_id']): ?>
 				<details><summary>Edit</summary><form data-bl="item"><?=$_hid?><input type="hidden" name="item_id" value="<?=$_it['item_id']?>">
-					<?php if (in_array($_it['item_type'], ['motion', 'poll', 'discussion'], true) && !$_it['proposal_id']): ?><label class="bl-field"><span>Title</span><input type="text" name="title" maxlength="200" value="<?=bl_h($_it['title'])?>" required></label><?php endif; ?>
+					<?php if (in_array($_it['item_type'], ['motion', 'poll', 'discussion', 'corpora'], true) && !$_it['proposal_id']): ?><label class="bl-field"><span>Title</span><input type="text" name="title" maxlength="200" value="<?=bl_h($_it['title'])?>" required></label><?php endif; ?>
+					<?php if ($_it['item_type'] === 'corpora' && !$_it['proposal_id']): ?><?=bl_quoted_fields($_it['snapshot'])?><?php endif; ?>
 					<label class="bl-field"><span>Details <em>optional, Markdown</em></span><textarea name="body_md" rows="4" maxlength="12000"><?=bl_h($_it['body_md'])?></textarea></label>
 					<?php if ($_it['item_type'] === 'poll'): ?><label class="bl-field"><span>Choices, one per line</span><textarea data-lines="options" rows="4"><?=bl_h(implode("\n", $_it['options']))?></textarea></label><input type="hidden" name="threshold" value="plurality">
 					<?php elseif ($_it['item_type'] !== 'discussion'): $_threshold($_it['threshold'], $_it['item_type'] === 'office'); endif; ?>
@@ -124,14 +126,14 @@ $_threshold = function ($v, $office = false) { ?>
 		<h2>Add an item</h2>
 		<label class="bl-field"><span>Kind</span><select name="item_type">
 			<option value="motion">Vote: yes or no</option>
-			<?php if ($Org['type'] === 'kingdom'): ?><option value="corpora">Corpora change: vote on a proposal</option><?php endif; ?>
+			<?php if ($Org['type'] === 'kingdom'): ?><option value="corpora">Corpora change: yes or no</option><?php endif; ?>
 			<option value="discussion">Discussion only</option><option value="poll">Choose one of several</option>
 			<option value="confidence">Vote of confidence in an appointee</option><option value="removal">Remove an officer</option></select></label>
 		<div data-bl-when="item_type=corpora">
-			<?php if ($Proposals): ?><label class="bl-field"><span>Proposal</span><select name="proposal_id"><?php foreach ($Proposals as $_p): ?><option value="<?=(int) $_p['proposal_id']?>"><?=bl_h($_p['title'])?></option><?php endforeach; ?></select></label>
-			<?php else: ?><p class="bl-empty">No proposals are ready. The corpora committee forwards them from <a href="<?=UIR?>Ballot/proposals/<?=$Org['id']?>">Corpora proposals</a>.</p><?php endif; ?>
+			<?php if ($Proposals): ?><label class="bl-field"><span>Proposal</span><select name="proposal_id"><?php foreach ($Proposals as $_p): ?><option value="<?=(int) $_p['proposal_id']?>"><?=bl_h($_p['title'])?></option><?php endforeach; ?><option value="">Write it here instead</option></select></label><?php endif; ?>
+			<div<?=$Proposals ? ' data-bl-when="proposal_id="' : ''?>><label class="bl-field"><span>Title</span><input type="text" name="title" maxlength="200" placeholder="What will be true if it passes"></label><?=bl_quoted_fields()?></div>
 		</div>
-		<?php if ($Proposals): ?><div data-bl-when="item_type=discussion"><label class="bl-field"><span>About a corpora proposal <em>optional</em></span><select name="proposal_id"><option value="">No</option><?php foreach ($Proposals as $_p): ?><option value="<?=(int) $_p['proposal_id']?>"><?=bl_h($_p['title'])?></option><?php endforeach; ?></select></label></div><?php endif; ?>
+		<?php if ($Proposals): ?><div data-bl-when="item_type=discussion"><label class="bl-field"><span>About a corpora proposal <em>optional</em></span><select name="about_id"><option value="">No</option><?php foreach ($Proposals as $_p): ?><option value="<?=(int) $_p['proposal_id']?>"><?=bl_h($_p['title'])?></option><?php endforeach; ?></select></label></div><?php endif; ?>
 		<div data-bl-when="item_type=confidence,removal"><?php $_player('subject_id', 'Player'); ?>
 			<label class="bl-field"><span>Office</span><select name="office_key"><?php foreach ($Offices as $_k => $_o): ?><option value="<?=$_k?>"><?=bl_h($_o['label'])?></option><?php endforeach; ?></select></label></div>
 		<div data-bl-when="item_type=motion,discussion,poll"><label class="bl-field"><span>Title</span><input type="text" name="title" maxlength="200" placeholder="What will be true if it passes"></label></div>
@@ -243,3 +245,4 @@ $_threshold = function ($v, $office = false) { ?>
 </div>
 </div>
 </div>
+<?=bl_scripts(['corpora-outline', 'corpora-field', 'corpora-read'])?>

@@ -9,6 +9,10 @@
  * Route=Ballot/proposals/{kingdom}         corpora proposals
  * Route=Ballot/proposal/{id}               one proposal: read, write, review
  * Route=Ballot/corpora/{kingdom}[/{doc}]   the corpora, its versions, the committee
+ * Route=Ballot/outline/{doc}               officers write a draft version
+ * Route=Ballot/tracked/{proposal}          one proposal as tracked changes
+ * Route=Ballot/pending/{kingdom}           every proposal headed for a vote, tracked together
+ * Route=Ballot/integrate/{kingdom}[/{ids}] what passed, tracked, and written in
  */
 class Controller_Ballot extends Controller
 {
@@ -91,6 +95,11 @@ class Controller_Ballot extends Controller
                 $this->data['Org']      = $this->org($row['scope_type'], $row['scope_id']);
                 $this->data['Items']    = $b->items($row);
                 $this->data['Rules']    = $b->rules($row);
+                // Changes this vote passed that are not in the corpora yet.
+                $passed                 = $row['status'] === 'certified' ? array_filter($this->data['Items'], fn ($i) => $i['item_type'] === 'corpora' && $i['outcome'] === 'passed') : [];
+                $c                      = $this->Ballot->corpora();
+                $this->data['ToWrite']  = $passed ? count(array_intersect(array_column($passed, 'proposal_id'), array_map('intval', array_column($c->awaitingIncorporation($row['scope_id']), 'proposal_id')))) : 0;
+                $this->data['MayWrite'] = $passed && $c->canIntegrate($this->uid(), $row['scope_id']);
                 return $row;
             }
         }
@@ -191,6 +200,8 @@ class Controller_Ballot extends Controller
         $this->data['CanPropose'] = $c->canPropose($this->uid(), $org['id']);
         $this->data['Document']   = $c->currentDocument($org['id']);
         $this->data['CanRun']     = $c->canRun($this->uid(), $org['id']);
+        $this->data['Awaiting']     = count($c->awaitingIncorporation($org['id']));
+        $this->data['CanIntegrate'] = $c->canIntegrate($this->uid(), $org['id']);
     }
 
     public function proposal($id = null)
@@ -228,6 +239,81 @@ class Controller_Ballot extends Controller
         $this->data['Committee']  = $c->committee($org['id']);
         $this->data['CanRun']     = $run;
         $this->data['CanPropose'] = $c->canPropose($this->uid(), $org['id']);
-        $this->data['Awaiting']   = $run ? $c->awaitingIncorporation($org['id']) : [];
+        $this->data['CanFix']     = $doc !== null && $doc['status'] === 'current' && $c->canIntegrate($this->uid(), $org['id']);
+        $this->data['Awaiting']   = $c->awaitingIncorporation($org['id']);
+        $this->data['Log']        = $c->changeLog($org['id']);
+        $this->data['Against']    = null;
+        if ($doc !== null && $doc['status'] !== 'current' && ($now = $c->currentDocument($org['id'])) !== null) {
+            [$old, $new]           = $doc['status'] === 'draft' ? [$now, $doc] : [$doc, $now];
+            $this->data['Against'] = ['old' => $old['label'], 'new' => $new['label']] + CorporaOutline::compare($old['nodes'], $new['nodes']);
+        }
+        $this->data['Problems'] = $doc !== null && $doc['status'] === 'draft' ? CorporaOutline::problems($doc['nodes']) : [];
+    }
+
+    public function outline($id = null)
+    {
+        if (!$this->require_login('Ballot/outline/' . (int) $id)) {
+            return;
+        }
+        $c   = $this->Ballot->corpora();
+        $doc = $c->document((int) $id);
+        if ($doc === null || !$c->canRun($this->uid(), (int) $doc['kingdom_id'])) {
+            $this->missing('That draft');
+            return;
+        }
+        if ($doc['status'] !== 'draft') {
+            $this->titled('Not a draft');
+            $this->data['Error'] = $doc['label'] . ' has been published. Start a new version from it on the corpora page to edit it.';
+            return;
+        }
+        $this->titled('Edit ' . $doc['label']);
+        $this->data['Org']      = $this->org('kingdom', (int) $doc['kingdom_id']);
+        $this->data['Document'] = $doc;
+        $this->data['Problems'] = CorporaOutline::problems($doc['nodes']);
+    }
+
+    public function tracked($id = null)
+    {
+        $c = $this->Ballot->corpora();
+        $t = $c->trackedProposal((int) $id, $this->uid());
+        if ($t === null) {
+            $this->missing('That proposal');
+            return;
+        }
+        $this->titled('Tracked changes: ' . $t['proposal']['title']);
+        $this->data['Org']     = $this->org('kingdom', (int) $t['proposal']['kingdom_id']);
+        $this->data['Tracked'] = $t;
+        $this->data['Mode']    = 'one';
+        $this->template        = 'Ballot_tracked.tpl';
+    }
+
+    public function pending($kingdom = null)
+    {
+        $this->trackedTogether((int) $kingdom, 'pending', null);
+    }
+
+    public function integrate($p = null)
+    {
+        $parts = explode('/', trim((string) $p, '/'));
+        $this->trackedTogether((int) $parts[0], 'passed', isset($parts[1]) ? array_values(array_filter(array_map('intval', explode('-', $parts[1])))) : null);
+    }
+
+    /** @param list<int>|null $only the proposals chosen, null for all that fit */
+    private function trackedTogether(int $kingdom, string $mode, ?array $only): void
+    {
+        $org = $this->org('kingdom', $kingdom);
+        $c   = $this->Ballot->corpora();
+        $t   = $org['name'] === '' ? null : ($mode === 'pending' ? $c->trackedPending($org['id']) : $c->tracked($org['id'], $only));
+        if ($t === null) {
+            $this->missing('A current corpora for that kingdom');
+            return;
+        }
+        $this->titled(($mode === 'pending' ? 'Headed for a vote: ' : 'Write in what passed: ') . $org['name']);
+        $this->data['Org']          = $org;
+        $this->data['Tracked']      = $t;
+        $this->data['Mode']         = $mode;
+        $this->data['CanIntegrate'] = $mode === 'passed' && $c->canIntegrate($this->uid(), $org['id']);
+        $this->data['CanRun']       = $c->canRun($this->uid(), $org['id']);
+        $this->template             = 'Ballot_tracked.tpl';
     }
 }

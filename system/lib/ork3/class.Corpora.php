@@ -73,7 +73,8 @@ class Corpora extends BallotStore
 
     private function withNodes(array $r): array
     {
-        $r['nodes'] = json_decode((string) $r['nodes_json'], true) ?: [];
+        $r['nodes']    = json_decode((string) $r['nodes_json'], true) ?: [];
+        $r['revision'] = md5((string) $r['nodes_json']);
         unset($r['nodes_json']);
         return $r;
     }
@@ -98,27 +99,154 @@ class Corpora extends BallotStore
         return ['document_id' => $id, 'provisions' => count($parsed['nodes']), 'warnings' => $parsed['warnings']];
     }
 
+    /** A new draft: a copy of $from to work on, or an empty first article. */
+    public function startDraft(int $uid, int $kingdomId, string $label, int $from = 0): int
+    {
+        $this->requireRun($uid, $kingdomId);
+        $label = self::clip($label, 80);
+        if ($label === '') {
+            throw new BallotRefusal('Name the new version, such as v5.4.');
+        }
+        $nodes = CorporaOutline::number([['kind' => 'article'], ['kind' => 'section'], ['kind' => 'item', 'depth' => 2]]);
+        $url   = null;
+        if ($from > 0) {
+            $doc = $this->document($from);
+            if ($doc === null || (int) $doc['kingdom_id'] !== $kingdomId) {
+                throw new BallotRefusal('That version was not found.');
+            }
+            $nodes = $doc['nodes'];
+            $url   = $doc['source_url'];
+        }
+        return $this->saveDocument($uid, $kingdomId, $label, $nodes, null, $url);
+    }
+
+    private static function encode(array $nodes): string
+    {
+        return json_encode($nodes, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
+    }
+
     private function saveDocument(int $uid, int $kingdomId, string $label, array $nodes, ?string $on, ?string $url): int
     {
-        $json = json_encode($nodes, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
         return $this->insert('corpora_document', [
             'kingdom_id' => $kingdomId, 'label' => $label, 'effective_on' => $on === null ? null : substr($on, 0, 10), 'source_url' => $url,
-            'status' => 'draft', 'nodes_json' => $json, 'created_by' => $uid, 'created_at' => self::now(),
+            'status' => 'draft', 'nodes_json' => self::encode($nodes), 'created_by' => $uid, 'created_at' => self::now(),
         ]);
+    }
+
+    private function requireDraft(int $uid, int $documentId): array
+    {
+        $doc = $this->document($documentId) ?? throw new BallotRefusal('That version was not found.');
+        $this->requireRun($uid, (int) $doc['kingdom_id']);
+        if ($doc['status'] !== 'draft') {
+            throw new BallotRefusal('Only a draft can be edited. Start a new draft from this version.');
+        }
+        return $doc;
+    }
+
+    /**
+     * Saves the editor's outline over a draft. Refuses (code 9) if the draft changed
+     * since $revision, unless $force. $follow also rewrites references to provisions
+     * that were renumbered.
+     *
+     * @return array{revision: string, problems: list<array<string, mixed>>, texts: array<int, string>} texts: index => rewritten words
+     */
+    public function saveOutline(int $uid, int $documentId, string $revision, array $blocks, bool $force = false, bool $follow = false): array
+    {
+        if (!$blocks || count($blocks) > 6000) {
+            throw new BallotRefusal($blocks ? 'That is too long to be one document.' : 'A document needs at least one article.');
+        }
+        foreach ($blocks as &$b) {
+            $b = is_array($b) ? $b : [];
+            foreach (['text' => 20000, 'label' => 80, 'was' => 90] as $f => $max) {
+                $b[$f] = is_scalar($b[$f] ?? '') ? self::clip((string) ($b[$f] ?? ''), $max) : '';
+            }
+        }
+        unset($b);
+        $nodes = CorporaOutline::number($blocks);
+        $texts = [];
+        if ($follow) {
+            $r     = CorporaOutline::followMoves($nodes, CorporaOutline::renumbered($nodes));
+            $nodes = $r['nodes'];
+            foreach ($r['changed'] as $i) {
+                $texts[$i] = $nodes[$i]['text'];
+            }
+            foreach ($nodes as &$n) {
+                unset($n['was']);
+            }
+            unset($n);
+        }
+        $json = self::encode($nodes);
+        if (strlen($json) > 8000000) {
+            throw new BallotRefusal('That is too long to be one document.');
+        }
+        $this->atomically(function () use ($uid, $documentId, $revision, $force, $json) {
+            $this->row('SELECT document_id FROM ' . DB_PREFIX . 'corpora_document WHERE document_id = :d FOR UPDATE', ['d' => $documentId]);
+            $doc = $this->requireDraft($uid, $documentId);
+            if (!$force && !hash_equals($doc['revision'], $revision)) {
+                throw new BallotRefusal('Someone else changed this draft since you opened it.', 9);
+            }
+            $this->patch('corpora_document', 'document_id', $documentId, ['nodes_json' => $json]);
+        });
+        return ['revision' => md5($json), 'problems' => CorporaOutline::problems($nodes), 'texts' => $texts];
+    }
+
+    public function saveDetails(int $uid, int $documentId, array $in): void
+    {
+        $this->requireDraft($uid, $documentId);
+        $label = self::clip($in['label'] ?? '', 80);
+        if ($label === '') {
+            throw new BallotRefusal('Name this version, such as v5.4.');
+        }
+        $on = self::moment($in['effective_on'] ?? '');
+        $this->patch('corpora_document', 'document_id', $documentId, ['label' => $label, 'effective_on' => $on === null ? null : substr($on, 0, 10), 'source_url' => self::url($in['source_url'] ?? '')]);
+    }
+
+    /** Pasted text as provisions for the editor to place. */
+    public function readPasted(int $uid, int $kingdomId, string $text): array
+    {
+        $this->requireRun($uid, $kingdomId);
+        if (strlen($text) > 3000000) {
+            throw new BallotRefusal('That is too much to paste at once.');
+        }
+        return CorporaOutline::fragment($text);
     }
 
     public function makeCurrent(int $uid, int $documentId): void
     {
         $doc = $this->document($documentId) ?? throw new BallotRefusal('That version was not found.');
         $this->requireRun($uid, (int) $doc['kingdom_id']);
+        $this->publish($uid, $doc);
+    }
+
+    private function publish(int $uid, array $doc): void
+    {
         if ($doc['status'] === 'current') {
             return;
         }
-        $this->atomically(function () use ($doc, $documentId) {
-            $this->run('UPDATE ' . DB_PREFIX . 'corpora_document SET status = \'retired\' WHERE kingdom_id = :k AND status = \'current\'', ['k' => $doc['kingdom_id']]);
-            $this->patch('corpora_document', 'document_id', $documentId, ['status' => 'current']);
+        if ($doc['status'] === 'draft') {
+            foreach (CorporaOutline::problems($doc['nodes']) as $p) {
+                if ($p['level'] === 'block') {
+                    throw new BallotRefusal($p['cite'] . ': ' . $p['text']);
+                }
+                if ($p['level'] === 'moved') {
+                    throw new BallotRefusal('References to renumbered provisions still need updating. Open the editor and choose Update references.');
+                }
+            }
+        }
+        $kid = (int) $doc['kingdom_id'];
+        $id  = (int) $doc['document_id'];
+        $this->atomically(function () use ($uid, $doc, $kid, $id) {
+            $nodes = array_map(fn ($n) => array_diff_key($n, ['was' => 1]), $doc['nodes']);
+            $this->run('UPDATE ' . DB_PREFIX . 'corpora_document SET status = \'retired\' WHERE kingdom_id = :k AND status = \'current\'', ['k' => $kid]);
+            $this->patch('corpora_document', 'document_id', $id, ['status' => 'current', 'nodes_json' => self::encode($nodes), 'effective_on' => $doc['effective_on'] ?? substr(self::now(), 0, 10)]);
+            $this->record($uid, $kid, $id, 'version', ['note' => $doc['label'] . ($doc['status'] === 'draft' ? ' took effect.' : ' was restored.')]);
+            if ($doc['status'] === 'draft') {
+                foreach ($this->rows('SELECT proposal_id, title FROM ' . DB_PREFIX . 'corpora_proposal WHERE incorporated_in = :d ORDER BY proposal_id', ['d' => $id]) as $p) {
+                    $this->record($uid, $kid, $id, 'voted', ['proposal_id' => (int) $p['proposal_id'], 'note' => $p['title']]);
+                }
+            }
         });
-        Ork3::$Lib->dangeraudit->audit(__METHOD__, ['by_whom_id' => $uid, 'DocumentId' => $documentId], 'Kingdom', (int) $doc['kingdom_id'], null, ['label' => $doc['label']]);
+        Ork3::$Lib->dangeraudit->audit('Corpora::makeCurrent', ['by_whom_id' => $uid, 'DocumentId' => $id], 'Kingdom', $kid, null, ['label' => $doc['label']]);
     }
 
     public function deleteDraftDocument(int $uid, int $documentId): void
@@ -138,72 +266,323 @@ class Corpora extends BallotStore
     public function awaitingIncorporation(int $kingdomId): array
     {
         return $this->rows('SELECT proposal_id, title, document_id, changes_json FROM ' . DB_PREFIX . 'corpora_proposal
-                            WHERE kingdom_id = :k AND status = \'passed\' AND incorporated_in IS NULL ORDER BY proposal_id', ['k' => $kingdomId]);
+                            WHERE kingdom_id = :k AND status = \'passed\' AND document_id > 0 AND incorporated_in IS NULL ORDER BY proposal_id', ['k' => $kingdomId]);
+    }
+
+    /** The committee keeps the corpora up to date; officers may too. */
+    public function canIntegrate(int $uid, int $kingdomId): bool
+    {
+        return $this->mayReview($uid, $kingdomId);
     }
 
     /**
-     * Writes every passed proposal into a new draft version. One whose quoted text
-     * no longer matches, or that touches a provision another already changed, is
-     * left out and named, for a person to settle.
+     * Passed proposals as tracked changes on the current version. One whose quoted
+     * text no longer matches, or that collides with another taken before it, is held
+     * back and says why. $only limits it to those proposals.
      *
-     * @return array{document_id: int, included: list<string>, skipped: list<array{title: string, why: string}>, moved: int}
+     * @param  list<int>|null $only
+     * @return array{proposals: list<array{proposal_id: int, title: string, held: string, on: bool}>, nodes: list<array<string, mixed>>,
+     *               moved: array<string, string>, notes: list<string>, references: int}|null null with no current version
      */
-    public function draftNextVersion(int $uid, int $kingdomId, string $label): array
+    public function tracked(int $kingdomId, ?array $only = null): ?array
     {
-        $this->requireRun($uid, $kingdomId);
-        $current = $this->currentDocument($kingdomId) ?? throw new BallotRefusal('There is no current version to build on.');
-        $label   = self::clip($label, 80);
-        if ($label === '') {
-            throw new BallotRefusal('Name the new version, such as v5.4.');
+        $current = $this->currentDocument($kingdomId);
+        return $current === null ? null : $this->track($current, $this->awaitingIncorporation($kingdomId), $only);
+    }
+
+    /** Forwarded proposals still to be voted on, together, so a clash shows before the vote. */
+    public function trackedPending(int $kingdomId): ?array
+    {
+        $current = $this->currentDocument($kingdomId);
+        return $current === null ? null : $this->track($current, $this->rows('SELECT proposal_id, title, changes_json FROM ' . DB_PREFIX . 'corpora_proposal
+            WHERE kingdom_id = :k AND document_id > 0 AND status IN (\'finalized\', \'scheduled\') ORDER BY proposal_id', ['k' => $kingdomId]), null);
+    }
+
+    /** One proposal the viewer may see, marked up in the version it was written against. */
+    public function trackedProposal(int $proposalId, int $uid): ?array
+    {
+        $p = $this->proposal($proposalId, $uid);
+        if ($p === null || $p['document'] === null) {
+            return null;
         }
-        $all = $ids = $included = $skipped = $touched = [];
-        foreach ($this->awaitingIncorporation($kingdomId) as $p) {
+        $t = $this->track($p['document'], [['proposal_id' => $proposalId, 'title' => $p['title'], 'changes_json' => json_encode($p['changes'])]], null);
+        return $t + ['proposal' => $p];
+    }
+
+    private function track(array $doc, array $proposals, ?array $only): array
+    {
+        $nodes   = $doc['nodes'];
+        $all     = $list = [];
+        $touched = [];      // cite => title of the proposal that changes it
+        $struck  = [];      // the same, for everything a strike takes with it
+        foreach ($proposals as $p) {
+            $id      = (int) $p['proposal_id'];
+            $on      = $only === null || in_array($id, $only, true);
             $changes = json_decode((string) $p['changes_json'], true) ?: [];
-            $why     = '';
-            foreach ($changes as $c) {
-                $i = CorporaOutline::indexOf($current['nodes'], (string) $c['cite']);
+            $why     = $changes ? '' : 'It changes nothing.';
+            $mine    = $mineStruck = [];
+            foreach ($changes as &$c) {
+                $c['by'] = $id;
+                $cite    = (string) $c['cite'];
+                $i       = CorporaOutline::indexOf($nodes, $cite);
+                $edits   = in_array($c['op'], ['amend', 'strike'], true);
                 if ($i < 0) {
-                    $why = $c['cite'] . ' is not in ' . $current['label'] . '.';
-                } elseif (CorporaOutline::cleanInput((string) ($c['original'] ?? '')) !== CorporaOutline::cleanInput($current['nodes'][$i]['text'])) {
-                    $why = $c['cite'] . ' no longer reads as it did when this was voted on.';
-                } elseif (in_array($c['op'], ['amend', 'strike'], true) && isset($touched[$c['cite']])) {
-                    $why = $c['cite'] . ' is also changed by "' . $touched[$c['cite']] . '".';
+                    $why = $cite . ' is not in ' . $doc['label'] . '.';
+                } elseif ($edits && CorporaOutline::cleanInput((string) ($c['original'] ?? '')) !== CorporaOutline::cleanInput($nodes[$i]['text'])) {
+                    $why = $cite . ' no longer reads as it did when this was voted on.';
+                } elseif (isset($struck[$cite])) {
+                    $why = $cite . ' is struck by "' . $struck[$cite] . '".';
+                } elseif ($edits && isset($touched[$cite])) {
+                    $why = $cite . ' is also changed by "' . $touched[$cite] . '".';
+                } else {
+                    if ($edits) {
+                        $mine[$cite] = $p['title'];
+                    }
+                    if ($c['op'] === 'strike') {
+                        for ($j = $i, $end = CorporaOutline::endOf($nodes, $i); $j < $end; $j++) {
+                            $under = $nodes[$j]['cite'];
+                            if (isset($touched[$under])) {
+                                $why = 'It strikes ' . $under . ', which is also changed by "' . $touched[$under] . '".';
+                            }
+                            $mineStruck[$under] = $p['title'];
+                        }
+                    }
                 }
                 if ($why !== '') {
                     break;
                 }
             }
+            unset($c);
             if ($why === '') {
-                $errors = CorporaOutline::apply($current['nodes'], array_merge($all, $changes))['errors'];
-                $why    = $errors[0] ?? '';
+                $why = CorporaOutline::apply($nodes, array_merge($all, $changes))['errors'][0] ?? '';
             }
-            if ($why !== '') {
-                $skipped[] = ['title' => $p['title'], 'why' => $why];
+            if ($on && $why === '') {
+                $all      = array_merge($all, $changes);
+                $touched += $mine;
+                $struck  += $mineStruck;
+            }
+            $list[] = ['proposal_id' => $id, 'title' => (string) $p['title'], 'held' => $why, 'on' => $on && $why === ''];
+        }
+        $r     = CorporaOutline::apply($nodes, $all, true);
+        $said  = array_column($r['nodes'], 'text');
+        $live  = CorporaOutline::followMoves($r['nodes'], $r['moved']);
+        $refs  = 0;
+        foreach ($live['changed'] as $i) {
+            $n = $live['nodes'][$i];
+            if (($n['change'] ?? '') === 'struck') {
+                $live['nodes'][$i]['text'] = $said[$i];
                 continue;
             }
-            foreach ($changes as $c) {
-                if (in_array($c['op'], ['amend', 'strike'], true)) {
-                    $touched[$c['cite']] = $p['title'];
+            $refs++;
+            if (!isset($n['change'])) {
+                $live['nodes'][$i] = ['change' => 'reference', 'before' => $said[$i]] + $n;
+            }
+        }
+        $notes = [];
+        foreach (CorporaOutline::brokenReferences($r['nodes'], $r['moved'], $r['struck']) as $n) {
+            if ($n['kind'] !== 'moves') {
+                $notes[] = $n['text'];
+            }
+        }
+        foreach ($live['nodes'] as &$n) {
+            if (isset($n['before'])) {
+                $n += CorporaOutline::difference($n['before'], $n['text']);
+            }
+        }
+        unset($n);
+        return ['document' => $doc, 'proposals' => $list, 'nodes' => $live['nodes'], 'moved' => $r['moved'], 'notes' => $notes, 'references' => $refs];
+    }
+
+    /**
+     * Writes the chosen passed proposals into a new version, renumbered and with
+     * references following, and makes it current or leaves it a draft to look over.
+     *
+     * @param  list<int> $ids
+     * @param  string    $revision of the version the reviewer was looking at
+     * @return int the new document
+     */
+    public function integrate(int $uid, int $kingdomId, array $ids, string $label, string $revision, bool $publish): int
+    {
+        if (!$this->canIntegrate($uid, $kingdomId)) {
+            throw BallotRefusal::notAllowed('Only the corpora committee and kingdom officers can do that.');
+        }
+        $label = self::clip($label, 80);
+        if ($label === '') {
+            throw new BallotRefusal('Name the new version, such as v5.4.');
+        }
+        $id = $this->atomically(function () use ($uid, $kingdomId, $ids, $label, $revision) {
+            // Holding the current version keeps a second reviewer from writing the same proposals in twice.
+            $this->row('SELECT document_id FROM ' . DB_PREFIX . 'corpora_document WHERE kingdom_id = :k AND status = \'current\' FOR UPDATE', ['k' => $kingdomId]);
+            $t = $this->tracked($kingdomId, $ids) ?? throw new BallotRefusal('There is no current version to build on.');
+            if (!hash_equals($t['document']['revision'], $revision)) {
+                throw new BallotRefusal('The corpora changed while you were looking at this. Reload and check it again.');
+            }
+            $on = [];
+            foreach ($t['proposals'] as $p) {
+                if ($p['on']) {
+                    $on[] = $p['proposal_id'];
+                } elseif (in_array($p['proposal_id'], $ids, true)) {
+                    throw new BallotRefusal('"' . $p['title'] . '" cannot be written in: ' . $p['held']);
                 }
             }
-            $all        = array_merge($all, $changes);
-            $ids[]      = (int) $p['proposal_id'];
-            $included[] = $p['title'];
-        }
-        if (!$ids) {
-            throw new BallotRefusal($skipped ? 'None of the passed proposals could be written in: ' . $skipped[0]['why'] : 'No passed proposals are waiting.');
-        }
-        $applied = CorporaOutline::apply($current['nodes'], $all);
-        $nodes   = array_map(function ($n) {
-            unset($n['change']);
-            return $n;
-        }, $applied['nodes']);
-        $id = $this->atomically(function () use ($uid, $kingdomId, $label, $nodes, $ids) {
+            if (!$on || array_diff($ids, $on)) {
+                throw new BallotRefusal('Choose passed proposals that have not been written in yet.');
+            }
+            $nodes = [];
+            foreach ($t['nodes'] as $n) {
+                if (($n['change'] ?? '') !== 'struck') {
+                    $nodes[] = array_intersect_key($n, ['cite' => 1, 'marker' => 1, 'style' => 1, 'depth' => 1, 'kind' => 1, 'text' => 1]);
+                }
+            }
             $id = $this->saveDocument($uid, $kingdomId, $label, $nodes, null, null);
-            $this->run('UPDATE ' . DB_PREFIX . 'corpora_proposal SET incorporated_in = :d WHERE proposal_id IN (' . implode(',', $ids) . ')', ['d' => $id]);
+            $this->run('UPDATE ' . DB_PREFIX . 'corpora_proposal SET incorporated_in = :d WHERE proposal_id IN (' . implode(',', $on) . ')', ['d' => $id]);
             return $id;
         });
-        return ['document_id' => $id, 'included' => $included, 'skipped' => $skipped, 'moved' => count($applied['moved'])];
+        if ($publish) {
+            $this->publish($uid, $this->document($id));
+        }
+        return $id;
+    }
+
+    /** Takes a passed proposal off the waiting list because its change is already in the text. */
+    public function settle(int $uid, int $kingdomId, int $proposalId, string $note): void
+    {
+        if (!$this->canIntegrate($uid, $kingdomId)) {
+            throw BallotRefusal::notAllowed('Only the corpora committee and kingdom officers can do that.');
+        }
+        $p = array_column($this->awaitingIncorporation($kingdomId), null, 'proposal_id')[$proposalId] ?? throw new BallotRefusal('That proposal is not waiting.');
+        $note = self::clip($note, 300);
+        if ($note === '') {
+            throw new BallotRefusal('Say how it was handled. This is public.');
+        }
+        $doc = $this->currentDocument($kingdomId) ?? throw new BallotRefusal('There is no current version.');
+        $this->atomically(function () use ($uid, $kingdomId, $proposalId, $note, $p, $doc) {
+            $this->patch('corpora_proposal', 'proposal_id', $proposalId, ['incorporated_in' => (int) $doc['document_id']]);
+            $this->record($uid, $kingdomId, (int) $doc['document_id'], 'settled', ['proposal_id' => $proposalId, 'note' => $p['title'] . ': ' . $note]);
+        });
+    }
+
+    /** Tells the committee and officers that a vote left changes to write in. */
+    public function announcePassed(int $kingdomId, int $count): void
+    {
+        $who = array_merge(array_column($this->committee($kingdomId), 'mundane_id'), array_values($this->officers('kingdom', $kingdomId)));
+        foreach (array_unique($who) as $id) {
+            if ($this->mayReview($id, $kingdomId)) {
+                $this->notify($id, 'corpora', ($count === 1 ? 'A corpora change' : $count . ' corpora changes') . ' passed. Review and write ' . ($count === 1 ? 'it' : 'them') . ' in.', 'Ballot/integrate/' . $kingdomId);
+            }
+        }
+    }
+
+    // -- the public account of changes ---------------------------------------------------
+
+    private function record(int $uid, int $kingdomId, int $documentId, string $kind, array $more = []): int
+    {
+        return $this->insert('corpora_change', ['kingdom_id' => $kingdomId, 'document_id' => $documentId, 'kind' => $kind, 'by_id' => $uid, 'created_at' => self::now()] + $more);
+    }
+
+    /** @return list<array<string, mixed>> newest first; a fix carries its 'diff' and 'table' */
+    public function changeLog(int $kingdomId, int $limit = 100): array
+    {
+        $rows  = $this->rows('SELECT c.*, d.label FROM ' . DB_PREFIX . 'corpora_change c LEFT JOIN ' . DB_PREFIX . 'corpora_document d ON d.document_id = c.document_id
+                              WHERE c.kingdom_id = :k ORDER BY c.change_id DESC LIMIT ' . $limit, ['k' => $kingdomId]);
+        $names = $this->players(array_column($rows, 'by_id'));
+        $now   = $this->currentDocument($kingdomId);
+        $texts = array_column($now['nodes'] ?? [], 'text', 'cite');
+        foreach ($rows as &$r) {
+            $r['by'] = $names[(int) $r['by_id']]['persona'] ?? 'Former player';
+            if ($r['kind'] === 'fix') {
+                $r += CorporaOutline::difference((string) $r['before_text'], (string) $r['after_text']);
+                $r['undoable'] = !$r['undone'] && (int) $r['document_id'] === (int) ($now['document_id'] ?? 0) && ($texts[$r['cite']] ?? null) === $r['after_text'];
+            }
+        }
+        return $rows;
+    }
+
+    // -- fixes without a vote ------------------------------------------------------------
+
+    /**
+     * Corrects one provision of the current version in place. Only wording that
+     * leaves the rule alone gets through; the rest is for a proposal.
+     */
+    public function fix(int $uid, int $documentId, string $cite, string $original, string $text, string $note): void
+    {
+        $doc = $this->document($documentId);
+        $kid = (int) ($doc['kingdom_id'] ?? 0);
+        if ($doc === null || !$this->mayReview($uid, $kid)) {
+            throw BallotRefusal::notAllowed('Only the corpora committee and kingdom officers can fix the text.');
+        }
+        $text = CorporaOutline::cleanInput(self::clip($text, 20000));
+        $note = self::clip($note, 300);
+        if ($text === CorporaOutline::cleanInput($original)) {
+            throw new BallotRefusal('Nothing changed.');
+        }
+        $judged = CorporaOutline::correction($original, $text);
+        if ($judged['stop'] !== '') {
+            throw new BallotRefusal($judged['stop']);
+        }
+        if ($judged['ask'] !== '' && $note === '') {
+            throw new BallotRefusal($judged['ask'], 8);
+        }
+        $this->replaceText($uid, $documentId, $cite, $original, $text, ['note' => $note === '' ? null : $note]);
+        foreach ($this->committee($kid) as $m) {
+            if ($m['mundane_id'] !== $uid) {
+                $this->notify($m['mundane_id'], 'corpora', $this->persona($uid) . ' corrected ' . $cite . ' without a vote.', 'Ballot/corpora/' . $kid);
+            }
+        }
+    }
+
+    public function undoFix(int $uid, int $changeId): void
+    {
+        $c = $this->row('SELECT * FROM ' . DB_PREFIX . 'corpora_change WHERE change_id = :c AND kind = \'fix\'', ['c' => $changeId]) ?? throw new BallotRefusal('That fix was not found.');
+        if (!$this->mayReview($uid, (int) $c['kingdom_id'])) {
+            throw BallotRefusal::notAllowed('Only the corpora committee and kingdom officers can do that.');
+        }
+        if ($c['undone']) {
+            throw new BallotRefusal('That was already undone.');
+        }
+        $this->atomically(function () use ($uid, $c, $changeId) {
+            $this->replaceText($uid, (int) $c['document_id'], (string) $c['cite'], (string) $c['after_text'], (string) $c['before_text'], ['note' => 'Undid an earlier fix.', 'undone' => 1]);
+            $this->patch('corpora_change', 'change_id', $changeId, ['undone' => 1]);
+        });
+    }
+
+    /** Changes words in the current version, and in every draft and proposal quoting them. */
+    private function replaceText(int $uid, int $documentId, string $cite, string $old, string $new, array $log): void
+    {
+        $this->atomically(function () use ($uid, $documentId, $cite, $old, $new, $log) {
+            $this->row('SELECT document_id FROM ' . DB_PREFIX . 'corpora_document WHERE document_id = :d FOR UPDATE', ['d' => $documentId]);
+            $doc = $this->document($documentId);
+            $i   = CorporaOutline::indexOf($doc['nodes'] ?? [], $cite);
+            if ($doc === null || $doc['status'] !== 'current' || $i < 0 || $doc['nodes'][$i]['text'] !== $old) {
+                throw new BallotRefusal('That text has changed since you opened the page. Reload and try again.');
+            }
+            $kid                      = (int) $doc['kingdom_id'];
+            $doc['nodes'][$i]['text'] = $new;
+            $this->patch('corpora_document', 'document_id', $documentId, ['nodes_json' => self::encode($doc['nodes'])]);
+            foreach ($this->rows('SELECT document_id, nodes_json FROM ' . DB_PREFIX . 'corpora_document WHERE kingdom_id = :k AND status = \'draft\' FOR UPDATE', ['k' => $kid]) as $d) {
+                $nodes = json_decode((string) $d['nodes_json'], true) ?: [];
+                $same  = array_keys(array_column($nodes, 'text'), $old, true);
+                if (count($same) === 1) {
+                    $nodes[$same[0]]['text'] = $new;
+                    $this->patch('corpora_document', 'document_id', (int) $d['document_id'], ['nodes_json' => self::encode($nodes)]);
+                }
+            }
+            foreach ($this->rows('SELECT proposal_id, changes_json FROM ' . DB_PREFIX . 'corpora_proposal WHERE kingdom_id = :k AND incorporated_in IS NULL', ['k' => $kid]) as $p) {
+                $changes = json_decode((string) $p['changes_json'], true) ?: [];
+                $hit     = false;
+                foreach ($changes as &$c) {
+                    if ($c['cite'] === $cite && ($c['original'] ?? '') === $old) {
+                        $c['original'] = $new;
+                        $hit           = true;
+                    }
+                }
+                unset($c);
+                if ($hit) {
+                    $this->patch('corpora_proposal', 'proposal_id', (int) $p['proposal_id'], ['changes_json' => self::encode($changes)]);
+                }
+            }
+            $this->record($uid, $kid, $documentId, 'fix', ['cite' => $cite, 'before_text' => $old, 'after_text' => $new] + $log);
+        });
     }
 
     // -- committee -------------------------------------------------------------------
@@ -248,11 +627,24 @@ class Corpora extends BallotStore
         if (!$this->canPropose($uid, $kingdomId)) {
             throw BallotRefusal::notAllowed('Only members of this kingdom can propose changes to its corpora.');
         }
-        $doc = $this->currentDocument($kingdomId) ?? throw new BallotRefusal('A kingdom officer needs to add the corpora first.');
+        // With no corpora on file (document 0) the author quotes the wording instead of finding it.
+        $doc = $this->currentDocument($kingdomId);
         $now = self::now();
         return $this->insert('corpora_proposal', [
-            'kingdom_id' => $kingdomId, 'document_id' => $doc['document_id'], 'author_id' => $uid, 'changes_json' => '[]', 'created_at' => $now, 'updated_at' => $now,
+            'kingdom_id' => $kingdomId, 'document_id' => (int) ($doc['document_id'] ?? 0), 'author_id' => $uid, 'changes_json' => '[]', 'created_at' => $now, 'updated_at' => $now,
         ]);
+    }
+
+    /**
+     * The corpora a proposal is read against: the current one while it is being worked
+     * on. Null for one that quotes its own wording, even if a corpora is added later.
+     */
+    private function documentFor(array $proposal, bool $working): ?array
+    {
+        if ((int) $proposal['document_id'] === 0) {
+            return null;
+        }
+        return ($working ? $this->currentDocument((int) $proposal['kingdom_id']) : null) ?? $this->document((int) $proposal['document_id']);
     }
 
     /**
@@ -275,7 +667,7 @@ class Corpora extends BallotStore
             return null;
         }
         $working       = in_array($status, self::WORKING, true);
-        $doc           = ($working ? $this->currentDocument($kid) : null) ?? $this->document((int) $r['document_id']);
+        $doc           = $this->documentFor($r, $working);
         $r['changes']  = json_decode((string) $r['changes_json'], true) ?: [];
         $r['author']   = $this->persona((int) $r['author_id']);
         $r['document'] = $doc;
@@ -347,7 +739,7 @@ class Corpora extends BallotStore
         }
         if (array_key_exists('changes', $in)) {
             $set['changes_json'] = json_encode($this->cleanChanges((array) $in['changes']), JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
-            $set['document_id']  = $doc['document_id'];
+            $set['document_id']  = (int) ($doc['document_id'] ?? 0);
         }
         $this->atomically(function () use ($proposalId, $set, $p) {
             $this->patch('corpora_proposal', 'proposal_id', $proposalId, $set);
@@ -377,9 +769,9 @@ class Corpora extends BallotStore
     /** Checks and wording for changes still being typed; saves nothing. */
     public function preview(int $kingdomId, array $in): array
     {
-        $doc     = $this->currentDocument($kingdomId) ?? throw new BallotRefusal('This kingdom has no corpora on file.');
+        $nodes   = empty($in['quoted']) ? $this->currentDocument($kingdomId)['nodes'] ?? [] : [];
         $changes = $this->cleanChanges((array) ($in['changes'] ?? []));
-        return ['described' => CorporaOutline::describe($doc['nodes'], $changes), 'checks' => CorporaOutline::check($doc['nodes'], $changes, $in)];
+        return ['described' => CorporaOutline::describe($nodes, $changes), 'checks' => CorporaOutline::check($nodes, $changes, $in)];
     }
 
     public function submitProposal(int $uid, int $proposalId): void
@@ -465,17 +857,18 @@ class Corpora extends BallotStore
         if ($r['status'] !== 'finalized') {
             throw new BallotRefusal('Only a proposal the committee has forwarded can go on an agenda.');
         }
-        $doc     = $this->currentDocument($kingdomId) ?? throw new BallotRefusal('This kingdom has no corpora on file.');
+        $doc     = $this->documentFor($r, true);
+        $nodes   = $doc['nodes'] ?? [];
         $changes = json_decode((string) $r['changes_json'], true) ?: [];
-        foreach (CorporaOutline::check($doc['nodes'], $changes, $r) as $c) {
+        foreach (CorporaOutline::check($nodes, $changes, $r) as $c) {
             if ($c['level'] === 'block') {
                 throw new BallotRefusal($c['text']);
             }
         }
-        $this->patch('corpora_proposal', 'proposal_id', $proposalId, ['document_id' => $doc['document_id']]);
+        $this->patch('corpora_proposal', 'proposal_id', $proposalId, ['document_id' => (int) ($doc['document_id'] ?? 0)]);
         return [
             'title' => $r['title'], 'summary' => $r['summary'], 'rationale' => $r['rationale'], 'impact' => $r['impact'], 'impact_note' => $r['impact_note'],
-            'note' => $r['note'], 'author' => $this->persona((int) $r['author_id']), 'version' => $doc['label'], 'described' => CorporaOutline::describe($doc['nodes'], $changes),
+            'note' => $r['note'], 'author' => $this->persona((int) $r['author_id']), 'version' => $doc['label'] ?? '', 'described' => CorporaOutline::describe($nodes, $changes),
         ];
     }
 
@@ -483,6 +876,14 @@ class Corpora extends BallotStore
     public function setVoteStatus(int $proposalId, string $status): void
     {
         $this->patch('corpora_proposal', 'proposal_id', $proposalId, ['status' => $status, 'updated_at' => self::now()]);
+    }
+
+    /** Words in quotation marks after $lead, or a table on its own lines. */
+    private static function quoted(string $lead, string $text): array
+    {
+        return CorporaOutline::table($text) === null
+            ? [$lead . '"' . CorporaOutline::plain($text) . '"']
+            : array_merge($lead === '' ? [''] : [$lead, ''], array_map(fn ($l) => '        ' . $l, explode("\n", $text)), ['']);
     }
 
     /** The proposal in the Althing agenda's format, to paste elsewhere. */
@@ -495,13 +896,15 @@ class Corpora extends BallotStore
         $current = $change = [];
         foreach ($p['described'] as $d) {
             if ($d['current'] !== '' && in_array($d['op'], ['amend', 'strike'], true)) {
-                $current[] = '    - ' . $d['spelled'] . ': "' . $d['current'] . '"';
+                $current = array_merge($current, self::quoted('    - ' . $d['spelled'] . ': ', $d['current']));
                 foreach ($d['children'] as $c) {
                     $current[] = str_repeat('    ', 1 + $c['depth']) . '- ' . $c['marker'] . '. ' . $c['text'];
                 }
             }
             $change[] = '    - ' . $d['instruction'];
-            if ($d['op'] === 'amend') {
+            if (CorporaOutline::table($d['text']) !== null) {
+                $change = array_merge($change, self::quoted('', $d['text']));
+            } elseif ($d['op'] === 'amend') {
                 $bold = '';
                 foreach ($d['diff'] as $run) {
                     $bold .= $run['t'] === '-' ? '' : ($run['t'] === '+' ? preg_replace('/^(\s*)(.*?)(\s*)$/su', '$1**$2**$3', $run['s']) : $run['s']);

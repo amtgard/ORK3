@@ -13,7 +13,7 @@
 		return fetch(cfg.uir + 'BallotAjax/' + action, { method: 'POST', body: body, headers: { 'X-CSRF-Token': cfg.csrf }, credentials: 'same-origin' })
 			.then(function (r) { return r.json(); })
 			.then(function (d) {
-				if (d.status !== 0) { throw new Error(d.error || 'That did not work.'); }
+				if (d.status !== 0) { throw Object.assign(new Error(d.error || 'That did not work.'), { code: d.status }); }
 				return d;
 			}, function () { throw new Error('The ORK did not answer. Check your connection and try again.'); });
 	}
@@ -59,11 +59,8 @@
 	window.BlAsk = ask;
 
 	function finish(d) {
-		if (d.skipped && d.skipped.length) {
-			return ask('Left out, for you to settle by hand:', d.skipped.map(function (s) { return s.title + ': ' + s.why; }), 'Open the draft').then(function () { go(d); });
-		}
 		if (d.warnings && d.warnings.length) {
-			return ask(d.provisions + ' provisions read. Look at these numbers:', d.warnings.slice(0, 12), 'Open the draft').then(function () { go(d); });
+			return ask(d.provisions + ' provisions read. Worth a look:', d.warnings.slice(0, 12), 'Open the draft').then(function () { go(d); });
 		}
 		go(d);
 	}
@@ -85,7 +82,7 @@
 			t.value.split('\n').forEach(function (l) { if (l.trim()) { data.append(t.dataset.lines + '[]', l.trim()); } });
 		});
 		var before = Promise.resolve(true);
-		if (f.dataset.bl === 'cast') { before = review(f); } else if (f.dataset.confirm) { before = ask(f.dataset.confirm); }
+		if (f.dataset.bl === 'cast') { before = review(f); } else if ((e.submitter && e.submitter.dataset.confirm) || f.dataset.confirm) { before = ask((e.submitter && e.submitter.dataset.confirm) || f.dataset.confirm); }
 		before.then(function (yes) {
 			if (!yes) { return; }
 			f.classList.add('is-busy');

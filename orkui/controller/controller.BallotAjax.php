@@ -244,12 +244,56 @@ class Controller_BallotAjax extends Controller
         });
     }
 
-    public function corpora_next()
+    public function corpora_start()
+    {
+        $this->act(fn ($uid, $in) => ['goto' => 'Ballot/outline/' . $this->Ballot->corpora()->startDraft($uid, (int) $in['kingdom_id'], (string) ($in['label'] ?? ''), (int) ($in['from'] ?? 0))]);
+    }
+
+    public function corpora_details()
     {
         $this->act(function ($uid, $in) {
-            $r = $this->Ballot->corpora()->draftNextVersion($uid, (int) $in['kingdom_id'], (string) ($in['label'] ?? ''));
-            return $r + ['goto' => 'Ballot/corpora/' . (int) $in['kingdom_id'] . '/' . $r['document_id']];
+            $this->Ballot->corpora()->saveDetails($uid, (int) $in['document_id'], $in);
         });
+    }
+
+    /** The editor's whole outline, 'blocks' as JSON. */
+    public function outline_save()
+    {
+        $this->act(function ($uid, $in) {
+            $blocks = json_decode((string) ($in['blocks'] ?? ''), true);
+            if (!is_array($blocks)) {
+                throw new BallotRefusal('The document did not arrive whole. Try saving again.');
+            }
+            return $this->Ballot->corpora()->saveOutline($uid, (int) $in['document_id'], (string) ($in['revision'] ?? ''), array_values($blocks), !empty($in['force']), !empty($in['follow']));
+        });
+    }
+
+    public function corpora_read()
+    {
+        $this->act(fn ($uid, $in) => $this->Ballot->corpora()->readPasted($uid, (int) $in['kingdom_id'], (string) ($in['text'] ?? '')));
+    }
+
+    public function corpora_fix()
+    {
+        $this->act(fn ($uid, $in) => $this->Ballot->corpora()->fix($uid, (int) $in['document_id'], (string) ($in['cite'] ?? ''), str_replace("\r", '', (string) ($in['original'] ?? '')), (string) ($in['text'] ?? ''), (string) ($in['note'] ?? '')));
+    }
+
+    public function corpora_unfix()
+    {
+        $this->act(fn ($uid, $in) => $this->Ballot->corpora()->undoFix($uid, (int) $in['change_id']));
+    }
+
+    public function integrate()
+    {
+        $this->act(function ($uid, $in) {
+            $id = $this->Ballot->corpora()->integrate($uid, (int) $in['kingdom_id'], array_map('intval', (array) ($in['proposal_ids'] ?? [])), (string) ($in['label'] ?? ''), (string) ($in['revision'] ?? ''), !empty($in['publish']));
+            return ['goto' => 'Ballot/corpora/' . (int) $in['kingdom_id'] . (empty($in['publish']) ? '/' . $id : '')];
+        });
+    }
+
+    public function settle()
+    {
+        $this->act(fn ($uid, $in) => $this->Ballot->corpora()->settle($uid, (int) $in['kingdom_id'], (int) $in['proposal_id'], (string) ($in['note'] ?? '')));
     }
 
     public function committee()

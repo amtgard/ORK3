@@ -79,12 +79,23 @@ final class CorporaProposalTest extends TestCase
         $b->certify($this->pm, $bid);
         $this->assertSame('passed', $this->c->proposal($id, 0)['status']);
 
-        $next  = $this->c->draftNextVersion($this->pm, 17, 'v2');
-        $nodes = $this->c->document($next['document_id'])['nodes'];
+        // Certifying tells the committee, and a draft written from it can be put back.
+        $told = (int) $this->pdo->query('SELECT COUNT(*) FROM ' . DB_PREFIX . "notification WHERE mundane_id = $m1 AND link LIKE '%Ballot/integrate/17'")->fetchColumn();
+        $this->assertSame(1, $told);
+        $t     = $this->c->tracked(17);
+        $next  = $this->c->integrate($m1, 17, [$id], 'v2', $t['document']['revision'], false);
+        $nodes = $this->c->document($next)['nodes'];
         $this->assertSame(-1, CorporaOutline::indexOf($nodes, 'I.1.2.b'));
         $this->assertSame([], $this->c->awaitingIncorporation(17));
-        $this->c->deleteDraftDocument($this->pm, $next['document_id']);
+        $this->c->deleteDraftDocument($this->pm, $next);
         $this->assertCount(1, $this->c->awaitingIncorporation(17), 'deleting the draft puts them back');
+
+        $this->refused('Only the corpora committee', fn () => $this->c->integrate($author, 17, [$id], 'v2', $t['document']['revision'], true));
+        $this->refused('corpora changed', fn () => $this->c->integrate($m1, 17, [$id], 'v2', 'stale', true));
+        $v2 = $this->c->integrate($m1, 17, [$id], 'v2', $t['document']['revision'], true);
+        $this->assertSame($v2, (int) $this->c->currentDocument(17)['document_id']);
+        $this->assertSame(['voted', 'version'], array_slice(array_column($this->c->changeLog(17), 'kind'), 0, 2));
+        $this->refused('have not been written in', fn () => $this->c->integrate($m1, 17, [$id], 'v3', $this->c->currentDocument(17)['revision'], true));
     }
 
     public function testTwoPassedProposalsForOneProvisionNeedAPerson(): void
@@ -94,9 +105,118 @@ final class CorporaProposalTest extends TestCase
             $id = $this->draft($a, 'Attend ' . $n . ' times', [$this->amend('I.1.2', 'Voting members should attend ' . $n . ' times.')]);
             $this->c->setVoteStatus($id, 'passed');
         }
-        $r = $this->c->draftNextVersion($this->pm, 17, 'v2');
-        $this->assertSame(['Attend eight times'], $r['included']);
-        $this->assertStringContainsString('also changed by', $r['skipped'][0]['why']);
+        $t             = $this->c->tracked(17);
+        [$eight, $ten] = $t['proposals'];
+        $this->assertSame([true, false], [$eight['on'], $ten['on']]);
+        $this->assertStringContainsString('also changed by', $ten['held']);
+        $rev = $t['document']['revision'];
+        $this->refused('also changed by', fn () => $this->c->integrate($this->pm, 17, [$eight['proposal_id'], $ten['proposal_id']], 'v2', $rev, true));
+
+        // Either one alone goes in, and the other then no longer matches the text.
+        $this->assertSame('', $this->c->tracked(17, [$ten['proposal_id']])['proposals'][1]['held']);
+        $this->c->integrate($this->pm, 17, [$ten['proposal_id']], 'v2', $rev, true);
+        $this->assertStringContainsString('no longer reads', $this->c->tracked(17)['proposals'][0]['held']);
+        $this->refused('This is public', fn () => $this->c->settle($this->pm, 17, $eight['proposal_id'], ' '));
+        $this->c->settle($this->pm, 17, $eight['proposal_id'], 'The later vote for ten replaced it');
+        $this->assertSame([], $this->c->awaitingIncorporation(17));
+    }
+
+    public function testATypoIsFixedInPlaceLoggedAndUndone(): void
+    {
+        $member = $this->voter('mem1');
+        $author = $this->voter('author');
+        $this->c->setCommitteeMember($this->pm, 17, $member, true);
+        $old   = $this->original('I.1.2');
+        $new   = $old . '.';
+        $draft = $this->c->startDraft($this->pm, 17, 'v2', $this->doc);
+        $pid   = $this->draft($author, 'Attend more', [$this->amend('I.1.2', 'Voting members should attend ten times.')]);
+
+        $this->refused('Only the corpora committee', fn () => $this->c->fix($author, $this->doc, 'I.1.2', $old, $new, ''));
+        $this->refused('needs a proposal', fn () => $this->c->fix($member, $this->doc, 'I.1.2', $old, str_replace('six', 'ten', $old), ''));
+        $this->refused('Say why', fn () => $this->c->fix($member, $this->doc, 'I.1.2', $old, str_replace('attend', 'come', $old), ''));
+        $this->c->fix($member, $this->doc, 'I.1.2', $old, $new, '');
+        $this->assertSame($new, $this->original('I.1.2'));
+        $this->refused('has changed since', fn () => $this->c->fix($member, $this->doc, 'I.1.2', $old, $new . '.', ''));
+
+        // Drafts and open proposals quoting it follow, so nothing goes stale.
+        $this->assertStringContainsString(json_encode($new), json_encode($this->c->document($draft)['nodes']));
+        $this->c->submitProposal($author, $pid);
+
+        $log = $this->c->changeLog(17)[0];
+        $this->assertSame(['fix', 'I.1.2', true], [$log['kind'], $log['cite'], $log['undoable']]);
+        $this->c->undoFix($member, (int) $log['change_id']);
+        $this->assertSame($old, $this->original('I.1.2'));
+        $this->refused('already undone', fn () => $this->c->undoFix($member, (int) $log['change_id']));
+    }
+
+    public function testTheEditorSavesDraftsOnlyAndNoticesAnotherEditor(): void
+    {
+        $draft  = $this->c->startDraft($this->pm, 17, 'v2');
+        $rev    = $this->c->document($draft)['revision'];
+        $blocks = [['kind' => 'article', 'text' => 'One'], ['kind' => 'section', 'text' => 'A'], ['kind' => 'item', 'depth' => 2, 'text' => '']];
+        $r      = $this->c->saveOutline($this->pm, $draft, $rev, $blocks);
+        $this->refused('Someone else changed', fn () => $this->c->saveOutline($this->pm, $draft, $rev, $blocks));
+        $this->c->saveOutline($this->pm, $draft, $rev, $blocks, true);
+        $this->refused('I.1.1: This has no text', fn () => $this->c->makeCurrent($this->pm, $draft));
+        $this->refused('Only a draft', fn () => $this->c->saveOutline($this->pm, $this->doc, $r['revision'], $blocks));
+        $this->refused('Only kingdom officers', fn () => $this->c->saveOutline($this->voter('ann'), $draft, $r['revision'], $blocks));
+
+        // Item 1 moves to 2; the reference waits, blocks publishing, then follows.
+        $blocks[2] = ['kind' => 'item', 'depth' => 2, 'text' => 'New'];
+        $blocks[]  = ['kind' => 'item', 'depth' => 2, 'text' => 'Old one', 'was' => 'I.1.1'];
+        $blocks[]  = ['kind' => 'item', 'depth' => 2, 'text' => 'See I.1.1', 'was' => 'I.1.2'];
+        $r         = $this->c->saveOutline($this->pm, $draft, '', $blocks, true);
+        $this->refused('References to renumbered', fn () => $this->c->makeCurrent($this->pm, $draft));
+        $r = $this->c->saveOutline($this->pm, $draft, $r['revision'], $blocks, false, true);
+        $this->assertSame([4 => 'See I.1.2'], $r['texts']);
+        $this->c->makeCurrent($this->pm, $draft);
+        $this->assertArrayNotHasKey('was', $this->c->currentDocument(17)['nodes'][4]);
+    }
+
+    public function testVotingOnACorporaChangeNeedsNoCorporaOnFile(): void
+    {
+        $this->pdo->exec('DELETE FROM ' . DB_PREFIX . 'corpora_document WHERE document_id = ' . $this->doc);
+        $this->assertNull($this->c->currentDocument(17));
+        $author = $this->voter('author');
+
+        // The proposal route, quoting the wording.
+        $id = $this->draft($author, 'Attend more', []);
+        $this->c->saveProposal($author, $id, ['changes' => [['op' => 'amend', 'cite' => 'Article I, Section 1', 'original' => '', 'text' => 'Attend ten times.']]]);
+        $this->refused('Paste the current wording', fn () => $this->c->submitProposal($author, $id));
+        $this->c->saveProposal($author, $id, ['changes' => [['op' => 'amend', 'cite' => 'Article I, Section 1', 'original' => 'Attend six times.', 'text' => 'Attend ten times.']]]);
+        $this->c->submitProposal($author, $id);
+        $this->c->review($this->pm, $id, 'finalized', '');
+        $this->assertStringContainsString('Attend **ten** times.', Corpora::asMarkdown($this->c->proposal($id, 0)));
+
+        // Straight onto the agenda: with wording, and as nothing but a title.
+        $b     = new Ballot();
+        $bid   = $b->create($this->pm, ['kind' => 'althing', 'scope_type' => 'kingdom', 'scope_id' => 17]);
+        $items = [
+            $b->saveItem($this->pm, $bid, ['item_type' => 'corpora', 'proposal_id' => $id]),
+            $b->saveItem($this->pm, $bid, ['item_type' => 'corpora', 'title' => 'Drop the fee', 'cite' => 'II.4', 'original' => 'A fee is due.', 'link' => 'https://example.org/p']),
+            $b->saveItem($this->pm, $bid, ['item_type' => 'corpora', 'title' => 'Adopt the new corpora']),
+        ];
+        $this->refused('title', fn () => $b->saveItem($this->pm, $bid, ['item_type' => 'corpora']));
+        $shown = array_column($b->items($b->load($bid)), null, 'item_id');
+        $this->assertSame('STRIKE II.4:', $shown[$items[1]]['snapshot']['described'][0]['instruction']);
+        $this->assertNull($shown[$items[2]]['snapshot']);
+        $b->saveItem($this->pm, $bid, ['item_id' => $items[1], 'title' => 'Lower the fee', 'cite' => 'II.4', 'original' => 'A fee is due.', 'text' => 'A small fee is due.']);
+        $this->assertSame('amend', array_column($b->items($b->load($bid)), null, 'item_id')[$items[1]]['snapshot']['quoted']['op']);
+
+        // Adding a corpora later leaves what was quoted alone.
+        $this->doc = $this->c->importDocument($this->pm, 17, ['label' => 'v1', 'text' => self::CORPORA])['document_id'];
+        $this->c->makeCurrent($this->pm, $this->doc);
+
+        $b->update($this->pm, $bid, ['emergency_basis' => 'petition', 'vote_open_at' => self::in('+1 day'), 'vote_close_at' => self::in('+2 days')]);
+        $b->post($this->pm, $bid);
+        $this->openNow($bid);
+        $b->load($bid);
+        $b->cast($author, $bid, array_fill_keys($items, 'yes'));
+        $this->closeNow($bid);
+        $b->certify($this->pm, $bid);
+        $this->assertSame(['passed', 'passed', 'passed'], array_column($b->items($b->load($bid)), 'outcome'));
+        $this->assertSame('passed', $this->c->proposal($id, 0)['status']);
+        $this->assertSame([], $this->c->awaitingIncorporation(17), 'nothing is asked to be written into a corpora it was not written against');
     }
 
     public function testAStaleQuoteStopsSubmission(): void

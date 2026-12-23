@@ -18,7 +18,8 @@
 	var msg = form.querySelector('.bl-msg');
 	var dirty = false, timer, seq = 0;
 
-	function el(tag, cls, text) { var x = document.createElement(tag); if (cls) { x.className = cls; } if (text !== undefined) { x.textContent = text; } return x; }
+	var F = window.CorporaField, O = window.Outline, el = F.el;
+	function html(tag, cls, inner) { var x = el(tag, cls); x.innerHTML = inner; return x; }
 
 	/* -- finding ------------------------------------------------------------- */
 	function snippet(text, words) {
@@ -41,7 +42,7 @@
 		hits.slice(0, 25).forEach(function (n) {
 			var li = el('li');
 			li.appendChild(el('span', 'bl-cite', n.cite));
-			li.appendChild(el('p', '', snippet(n.text, cite ? [] : words)));
+			li.appendChild(el('p', '', n.kind === 'table' ? 'Table: ' + O.table(n.text).head.join(', ') : snippet(O.plain(n.text), cite ? [] : words)));
 			var row = el('div', 'bl-head-row');
 			[['amend', 'Change it'], ['strike', 'Strike it'], ['insert_after', 'Add after it'], ['insert_under', 'Add under it']].forEach(function (o) {
 				var b = el('button', 'bl-btn bl-btn-small', o[1]);
@@ -63,23 +64,43 @@
 		draw();
 		touched();
 		var last = box.querySelector('.bl-edit:last-child');
-		(last.querySelector('textarea') || last).focus();
+		(last.querySelector('input, [contenteditable]') || last).focus();
 		last.scrollIntoView({ block: 'nearest' });
+	}
+
+	/* With no corpora on file the author quotes the wording. */
+	document.querySelectorAll('#bl-add button').forEach(function (b) { b.onclick = function () { add(b.dataset.op, { cite: '', text: '' }); }; });
+	function quoted(wrap, c) {
+		var where = el('label', 'bl-field'), at = el('input');
+		where.appendChild(el('span', '', 'Where in the corpora'));
+		at.type = 'text';
+		at.maxLength = 80;
+		at.placeholder = 'Article II, Section 6';
+		at.value = c.cite;
+		at.oninput = function () { c.cite = at.value; touched(); };
+		where.appendChild(at);
+		wrap.appendChild(where);
+		if (c.op === 'insert_after') { return; }
+		var field = el('div', 'bl-field'), host = el('div', 'bl-rich');
+		field.appendChild(el('span', '', 'Current wording'));
+		field.appendChild(host);
+		F.rich(host, { value: c.original, label: 'Current wording', input: function (v) { c.original = v; touched(); } });
+		wrap.appendChild(field);
 	}
 
 	/* -- the changes ------------------------------------------------------------- */
 	var verb = { amend: 'Change ', strike: 'Strike ', insert_after: 'Add after ', insert_under: 'Add under ' };
 	function draw() {
 		box.textContent = '';
-		if (!changes.length) { box.appendChild(el('p', 'bl-empty', 'Find the provision you want to change, or the one your new text should follow.')); }
+		if (!changes.length) { box.appendChild(el('p', 'bl-empty', P.quoted ? 'Say what should change. Add as many places as the change touches.' : 'Find the provision you want to change, or the one your new text should follow.')); }
 		changes.forEach(function (c, i) {
 			var wrap = el('div', 'bl-edit');
 			wrap.tabIndex = -1;
 			var head = el('div', 'bl-item-row');
-			head.appendChild(el('strong', '', verb[c.op] + c.cite));
+			head.appendChild(el('strong', '', P.quoted ? { amend: 'Change wording', strike: 'Strike wording', insert_after: 'Add something new' }[c.op] : verb[c.op] + c.cite));
 			var rm = el('button', 'bl-icon');
 			rm.type = 'button';
-			rm.setAttribute('aria-label', 'Remove the change to ' + c.cite);
+			rm.setAttribute('aria-label', 'Remove ' + (c.cite ? 'the change to ' + c.cite : 'this change'));
 			rm.innerHTML = '<i class="fas fa-trash" aria-hidden="true"></i>';
 			rm.onclick = function () { changes.splice(i, 1); draw(); touched(); };
 			head.appendChild(rm);
@@ -93,25 +114,53 @@
 				stale.appendChild(fix);
 				wrap.appendChild(stale);
 			}
-			if (c.op !== 'amend') {
-				wrap.appendChild(el('p', 'bl-provision bl-quote', c.original));
+			if (P.quoted) { quoted(wrap, c); } else if (c.op !== 'amend') {
+				wrap.appendChild(html('div', 'bl-provision bl-quote', F.show(c.original)));
 			}
 			if (c.op !== 'strike') {
-				var label = el('label', 'bl-field');
-				label.appendChild(el('span', '', c.op === 'amend' ? 'New wording' : 'Text to add'));
-				var t = el('textarea');
-				t.rows = 3;
-				t.value = c.text;
-				t.oninput = function () { c.text = t.value; grow(t); touched(); };
-				label.appendChild(t);
-				wrap.appendChild(label);
-				setTimeout(function () { grow(t); });
+				var said = c.op === 'amend' ? 'New wording' : 'Text to add';
+				var field = el('div', 'bl-field');
+				var host = el('div', 'bl-rich');
+				var put = function (v) { c.text = v; touched(); };
+				field.appendChild(el('span', '', said));
+				field.appendChild(host);
+				if (O.table(c.text)) { host.className = ''; F.table(host, { value: c.text, input: put }); } else {
+					F.rich(host, { value: c.text, label: said + ', ' + c.cite, input: put, many: function (v) {
+						var t = O.table(v.trim());
+						if (t || v.indexOf('\t') > 0) { c.text = t ? O.tableText(t) : O.tableText(asTable(v)); draw(); touched(); return; }
+						document.execCommand('insertHTML', false, O.inline(v.replace(/\s+/g, ' ').trim()));
+					} });
+					field.appendChild(marks(host, c, said));
+				}
+				wrap.appendChild(field);
 			}
 			wrap.appendChild(el('div', 'bl-live'));
 			box.appendChild(wrap);
 		});
 	}
-	function grow(t) { t.style.height = 'auto'; t.style.height = (t.scrollHeight + 2) + 'px'; }
+	function asTable(v) {
+		var rows = v.trim().split('\n').map(function (l) { return l.split('\t'); });
+		var wide = Math.max.apply(null, rows.map(function (x) { return x.length; }));
+		rows.forEach(function (x) { while (x.length < wide) { x.push(''); } });
+		return { head: rows[0], rows: rows.slice(1) };
+	}
+	function marks(host, c, said) {
+		var bar = el('div', 'bl-head-row bl-grid-tools');
+		[['bold', 'Bold'], ['italic', 'Italic'], ['link', 'Link']].forEach(function (x) {
+			var b = el('button', 'bl-btn bl-btn-small', x[1]);
+			b.type = 'button';
+			b.onmousedown = function (e) { e.preventDefault(); };
+			b.onclick = function () { if (document.activeElement !== host) { host.focus(); } F.format(host, x[0]); };
+			bar.appendChild(b);
+		});
+		if (c.op !== 'amend') {
+			var t = el('button', 'bl-btn bl-btn-small', 'Add a table instead');
+			t.type = 'button';
+			t.onclick = function () { c.text = O.tableText({ head: [c.text || 'Heading', ''], rows: [['', '']] }); draw(); touched(); };
+			bar.appendChild(t);
+		}
+		return bar;
+	}
 
 	function live(described) {
 		var spots = box.querySelectorAll('.bl-live');
@@ -120,9 +169,9 @@
 			if (!s) { return; }
 			s.textContent = '';
 			s.appendChild(el('p', 'bl-sub', d.instruction));
-			var p = el('p', 'bl-provision');
+			var p = el('div', 'bl-provision');
 			if (d.op === 'amend') {
-				d.diff.forEach(function (r) { p.appendChild(r.t === '=' ? document.createTextNode(r.s) : el(r.t === '-' ? 'del' : 'ins', '', r.s)); });
+				p.innerHTML = F.diff(d);
 				s.appendChild(p);
 			} else if (d.op === 'strike' && d.children.length) {
 				p.appendChild(el('del', '', d.children.length + (d.children.length === 1 ? ' item' : ' items') + ' under it'));
@@ -153,6 +202,7 @@
 		var d = new FormData(form);
 		d.append('proposal_id', form.dataset.id);
 		d.append('kingdom_id', form.dataset.kingdom);
+		if (P.quoted) { d.append('quoted', '1'); }
 		d.append('changes', JSON.stringify(changes));
 		return d;
 	}

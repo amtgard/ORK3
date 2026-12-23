@@ -26,10 +26,40 @@ if (!function_exists('bl_h')) {
 		}
 		return $out . '</ul>';
 	}
-	function bl_diff($runs) {
+	/** Where a provision sits on the page. */
+	function bl_anchor($cite) { return bl_h(str_replace([' ', '¶'], ['-', 'p'], $cite)); }
+	/** Bold, italic and links in corpora text; the rest escaped. Outline.inline() in script/corpora-outline.js is the live twin. $cites (cite => any) links citations found there. */
+	function bl_inline($text, $cites = null) {
+		$h = preg_replace(['/\[([^\]]+)\]\((https?:[^)\s]+)\)/u', '/\*\*(?=\S)(.+?)(?<=\S)\*\*(?!\*)/u', '/(?<!\*)\*(?=[^\s*])([^*]+?)(?<=\S)\*(?!\*)/u'],
+			['<a href="$2" rel="noopener nofollow">$1</a>', '<strong>$1</strong>', '<em>$1</em>'], bl_h($text));
+		if ($cites === null) { return $h; }
+		$parts = preg_split('/(<[^>]*>)/', $h, -1, PREG_SPLIT_DELIM_CAPTURE);
+		$in    = false;
+		foreach ($parts as &$p) {
+			if ($p !== '' && $p[0] === '<') { $in = strpos($p, '<a ') === 0 || ($in && $p !== '</a>'); continue; }
+			if (!$in) { $p = preg_replace_callback('/(?<![\w.])[IVXLC]+\.\d+(?:\.[0-9a-z]+)*\b/', function ($m) use ($cites) { return isset($cites[$m[0]]) ? '<a href="#' . bl_anchor($m[0]) . '">' . $m[0] . '</a>' : $m[0]; }, $p); }
+		}
+		return implode('', $parts);
+	}
+	/** Cells already in HTML. */
+	function bl_grid($head, $rows) {
+		$row = function ($cells, $tag) { return '<tr><' . $tag . '>' . implode('</' . $tag . '><' . $tag . '>', $cells) . '</' . $tag . '></tr>'; };
+		return '<div class="bl-scroll"><table class="bl-grid-table"><thead>' . $row($head, 'th') . '</thead><tbody>' . implode('', array_map(function ($r) use ($row) { return $row($r, 'td'); }, $rows)) . '</tbody></table></div>';
+	}
+	/** One provision's words, or its table. */
+	function bl_text($text, $cites = null) {
+		$t = CorporaOutline::table((string) $text);
+		if ($t === null) { return bl_inline($text, $cites); }
+		$cells = function ($r) use ($cites) { return array_map(function ($c) use ($cites) { return bl_inline($c, $cites); }, $r); };
+		return bl_grid($cells($t['head']), array_map($cells, $t['rows']));
+	}
+	function bl_diff($runs, $table = null) {
+		if ($table !== null) {
+			return bl_grid(array_map('bl_diff', $table['head']), array_map(function ($r) { return array_map('bl_diff', $r['cells']); }, $table['rows']));
+		}
 		$out = '';
 		foreach ($runs as $r) {
-			$s    = bl_h($r['s']);
+			$s    = CorporaOutline::table($r['s']) === null ? bl_h($r['s']) : bl_text($r['s']);
 			$out .= $r['t'] === '-' ? '<del>' . $s . '</del>' : ($r['t'] === '+' ? '<ins>' . $s . '</ins>' : $s);
 		}
 		return $out;
@@ -40,17 +70,49 @@ if (!function_exists('bl_h')) {
 		foreach ($described as $d) {
 			$out .= '<div class="bl-change"><div class="bl-change-head"><strong>' . bl_h($d['instruction']) . '</strong></div>';
 			if ($d['op'] === 'amend') {
-				$out .= '<p class="bl-provision">' . bl_diff($d['diff']) . '</p>';
+				$out .= '<div class="bl-provision">' . bl_diff($d['diff'], $d['table'] ?? null) . '</div>';
 			} elseif ($d['op'] === 'strike') {
-				$out .= '<p class="bl-provision"><del>' . bl_h($d['current']) . '</del></p>';
+				$out .= '<div class="bl-provision"><del>' . bl_text($d['current']) . '</del></div>';
 				foreach ($d['children'] as $c) {
-					$out .= '<p class="bl-provision" style="margin-left:' . (18 * (int) $c['depth']) . 'px"><del>' . bl_h(($c['marker'] !== '' ? $c['marker'] . '. ' : '') . $c['text']) . '</del></p>';
+					$out .= '<div class="bl-provision" style="margin-left:' . (18 * (int) $c['depth']) . 'px"><del>' . ($c['marker'] !== '' ? bl_h($c['marker']) . '. ' : '') . bl_text($c['text']) . '</del></div>';
 				}
 			} else {
-				$out .= '<p class="bl-provision"><ins>' . bl_h($d['text']) . '</ins></p>';
+				$out .= '<div class="bl-provision"><ins>' . bl_text($d['text']) . '</ins></div>';
 			}
 			$out .= '</div>';
 		}
+		return $out;
+	}
+	/** A corpora change written straight onto an agenda. */
+	function bl_quoted_change($s) {
+		$out = $s['described'] ? bl_changes($s['described']) : ($s['quoted']['cite'] !== '' ? '<p class="bl-sub">Changes ' . bl_h($s['quoted']['cite']) . '</p>' : '');
+		return $out . ($s['link'] ? '<p><a href="' . bl_h($s['link']) . '" rel="noopener nofollow">Read the full proposal</a></p>' : '');
+	}
+	/** Its fields: for a kingdom that keeps its corpora elsewhere, or a change that skipped the proposal builder. */
+	function bl_quoted_fields($s = null) {
+		$q = $s['quoted'] ?? ['cite' => '', 'original' => '', 'text' => ''];
+		return '<label class="bl-field"><span>Where in the corpora <em>optional</em></span><input type="text" name="cite" maxlength="80" value="' . bl_h($q['cite']) . '" placeholder="Article II, Section 6"></label>'
+			. '<label class="bl-field"><span>Current wording <em>optional, leave empty for something new</em></span><textarea name="original" rows="3" maxlength="20000" data-bl-outline>' . bl_h($q['original']) . '</textarea></label>'
+			. '<label class="bl-field"><span>New wording <em>optional, leave empty to strike it</em></span><textarea name="text" rows="3" maxlength="20000" data-bl-outline>' . bl_h($q['text']) . '</textarea></label>'
+			. '<label class="bl-field"><span>Link to the full proposal <em>optional</em></span><input type="url" name="link" maxlength="300" value="' . bl_h($s['link'] ?? '') . '" placeholder="https://"></label>';
+	}
+	/** 'v5.3' to 'v5.4' */
+	function bl_next_label($label) { return preg_replace_callback('/(\d+)(?!.*\d)/', function ($m) { return (string) ($m[1] + 1); }, (string) $label); }
+	/** After an Althing: the way from what passed to the corpora itself. */
+	function bl_to_write($n, $may, $kid) {
+		if (!$n) { return ''; }
+		return '<div class="bl-note bl-head-row"><span><strong>' . ($n === 1 ? 'A corpora change passed.' : $n . ' corpora changes passed.') . '</strong> ' . ($n === 1 ? 'It is' : 'They are') . ' not written in yet.</span><a class="bl-btn' . ($may ? ' bl-btn-go' : '') . '" href="' . UIR . 'Ballot/integrate/' . $kid . '">' . ($may ? 'Review and write in' : 'See the changes') . '</a></div>';
+	}
+	/** Changes between two versions, or fixes in the log. */
+	function bl_versions_diff($c) {
+		if ($c['type'] === 'changed') { return '<div class="bl-provision">' . bl_diff($c['diff'], $c['table']) . '</div>'; }
+		$tag = $c['type'] === 'added' ? 'ins' : 'del';
+		return '<div class="bl-provision"><' . $tag . '>' . bl_text($c['text']) . '</' . $tag . '></div>';
+	}
+	/** The scripts that edit corpora text, for pages that need them. */
+	function bl_scripts($names) {
+		$out = '';
+		foreach ($names as $n) { $out .= '<script src="' . HTTP_TEMPLATE . 'default/script/' . $n . '.js?v=' . filemtime(__DIR__ . '/script/' . $n . '.js') . '" defer></script>'; }
 		return $out;
 	}
 	function bl_proposal_body($p) {

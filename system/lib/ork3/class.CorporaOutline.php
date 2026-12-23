@@ -11,11 +11,16 @@
  *   marker 'II', '2', '6', 'a' — as printed ('' for prose)
  *   style  roman_upper | num | alpha | roman | '' (how the marker counts)
  *   depth  0 article, 1 section, 2+ items; prose sits one below its parent
- *   kind   article | section | item | para
- *   text   the words, exactly as published, typos included
+ *   kind   article | section | item | para | table
+ *   text   the words, exactly as published, typos included. One line, with
+ *          **bold**, *italic* and [text](https://...) as its only markup. A
+ *          table is its rows in pipes, so it is quoted and changed like any text
+ *   was    only in a draft: the cite this had before it was renumbered, while
+ *          references to the old number may still be waiting to follow it
  *
  * A change is ['op' => amend|strike|insert_after|insert_under, 'cite' => ...,
- * 'original' => the text quoted when it was drafted, 'text' => new words].
+ * 'original' => the text quoted when it was drafted, 'text' => new words], plus an
+ * optional 'by' naming its source when several proposals are applied together.
  */
 class CorporaOutline
 {
@@ -46,8 +51,14 @@ class CorporaOutline
             $nodes[] = ['cite' => $cite, 'marker' => $marker, 'style' => $style, 'depth' => $depth, 'kind' => $kind, 'text' => $text];
         };
 
-        $lines = preg_split('/\r\n|\r|\n/', $source);
+        $lines = self::tidyLines(preg_split('/\r\n|\r|\n/', $source), $warnings);
+        $rank  = 1;           // heading level the open article was typed at
+        $left  = 0;           // lines passed over because no article was open
+        $skip  = 0;           // last line of a table already read
         foreach ($lines as $at => $raw) {
+            if ($at < $skip) {
+                continue;
+            }
             $line = str_replace("\xC2\xA0", ' ', $raw);
             if (trim($line) === '') {
                 $blank = true;
@@ -63,11 +74,24 @@ class CorporaOutline
             $heading = (bool) preg_match('/^#{1,6}\s+/', $body);
             $plain   = trim(preg_replace('/^#{1,6}\s+/', '', $body));
             $bare    = trim(str_replace('**', '', $plain));
+            $level   = $heading ? strspn($body, '#') : 1;
+
+            if ($article !== null && ($rows = self::tableAt($lines, $at)) !== null) {
+                [$table, $skip] = $rows;
+                [$parent, $depth] = self::openParent($article, $section, $stack);
+                for ($n = 1; isset($used[$parent . ' Table ' . $n]);) {
+                    $n++;
+                }
+                $push('table', $parent . ' Table ' . $n, '', '', $depth, $table);
+                $blank = true;
+                continue;
+            }
 
             if (preg_match('/^Article\s+([IVXLC]+)\s*(?:[:.–—-]\s*)?(.*)$/iu', $bare, $m) && ($heading || self::looksLikeTitle($m[2]))) {
                 $article = strtoupper($m[1]);
                 $section = null;
                 $stack   = [];
+                $rank    = $level;
                 $push('article', $article, $article, 'roman_upper', 0, trim($m[2]));
                 $blank = true;
                 continue;
@@ -76,7 +100,17 @@ class CorporaOutline
                 $article = 'Appendix ' . $m[1];
                 $section = $article;
                 $stack   = [];
+                $rank    = $level;
                 $push('article', $article, '', '', 0, trim($m[2]));
+                $blank = true;
+                continue;
+            }
+            if ($heading && preg_match('/^(Introduction|Preamble|Foreword|Front matter|Definitions|Glossary|Amendments)$/i', $bare)) {
+                $article = ucfirst(strtolower($bare));
+                $section = $article;
+                $stack   = [];
+                $rank    = $level;
+                $push('article', $article, '', '', 0, '');
                 $blank = true;
                 continue;
             }
@@ -88,16 +122,20 @@ class CorporaOutline
                 continue;
             }
             if ($heading) {
-                // Front matter, contents, introduction: not part of the numbered text.
-                if (preg_match('/^#{1,2}\s/', $body)) {
+                // A heading of the article's own rank ends it: contents, a title page.
+                if ($article === null || $level <= $rank) {
                     $article = null;
                     $section = null;
                     $stack   = [];
+                    $blank   = true;
+                    continue;
                 }
+                // A smaller one is a caption inside it.
+                $plain = '**' . $bare . '**';
                 $blank = true;
-                continue;
             }
             if ($article === null) {
+                $left++;
                 continue;
             }
 
@@ -140,21 +178,208 @@ class CorporaOutline
                 $nodes[$last]['text'] = trim($nodes[$last]['text'] . ' ' . $text);
                 continue;
             }
-            $parent = $section ?? $article;
-            $depth  = $section === null || $section === $article ? 1 : 2;
-            if ($stack) {
-                $parent .= '.' . implode('.', array_map(fn ($l) => self::marker($l['value'], $l['style']), $stack));
-                $depth   = count($stack) + 2;
-            }
+            [$parent, $depth] = self::openParent($article, $section, $stack);
             $n = 1;
             while (isset($used[$parent . ' ¶' . $n])) {
                 $n++;
             }
             $push('para', $parent . ' ¶' . $n, '', '', $depth, $text);
-            $blank = false;
+            $blank = $heading;
+        }
+        if ($left > 0 && $nodes) {
+            $warnings[] = $left . ($left === 1 ? ' line' : ' lines') . ' outside any article, such as a title page or contents, ' . ($left === 1 ? 'was' : 'were') . ' left out.';
         }
 
         return ['nodes' => $nodes, 'warnings' => $warnings];
+    }
+
+    /**
+     * Pasted text that may be only part of a document: some items, a section, a table.
+     *
+     * @return array{nodes: list<array<string, mixed>>, warnings: list<string>}
+     */
+    public static function fragment(string $source): array
+    {
+        $r = self::parse($source);
+        if ($r['nodes']) {
+            return $r;
+        }
+        // Borrow the headings it would sit under, then drop them again.
+        preg_match('/^\W*([IVXLC]+)\.(\d+)\.\w/m', $source, $m);
+        $article = '# Article ' . ($m[1] ?? 'I') . ": x\n";
+        $has     = (bool) preg_match('/^\W*Section\s+\d+/mi', $source);
+        $r       = self::parse($article . ($has ? '' : '## Section ' . ($m[2] ?? '1') . ": x\n") . "\n" . $source);
+        return ['nodes' => array_slice($r['nodes'], $has ? 1 : 2), 'warnings' => $r['warnings']];
+    }
+
+    /** What unnumbered text or a table met now belongs to: its cite, and the depth just below it. */
+    private static function openParent(string $article, ?string $section, array $stack): array
+    {
+        $parent = $section ?? $article;
+        if (!$stack) {
+            return [$parent, $section === null || $section === $article ? 1 : 2];
+        }
+        return [$parent . '.' . implode('.', array_map(fn ($l) => self::marker($l['value'], $l['style']), $stack)), count($stack) + 2];
+    }
+
+    /** Takes out what a PDF or a contents page leaves behind in copied text. */
+    private static function tidyLines(array $lines, array &$warnings): array
+    {
+        $seen   = [];
+        $starts = [];
+        foreach ($lines as $i => $l) {
+            $l = $lines[$i] = preg_replace('/^\s*(>\s*)+(?=\S)/', '', $l);
+            $t = trim(str_replace("\xC2\xA0", ' ', $l));
+            if (preg_match('/^(page\s+)?\d{1,4}(\s*(of|\/)\s*\d{1,4})?$/i', $t)) {
+                $lines[$i] = null;
+                continue;
+            }
+            if (preg_match('/^(?:#{1,6}\s+)?\**Article\s+I\b(?![VXLC])\W*(.*)$/i', $t, $m) && self::looksLikeTitle($m[1])) {
+                $starts[] = $i;
+            }
+            if (strlen($t) > 8 && strlen($t) < 100 && substr_count($t, ' ') >= 2 && !preg_match('/^(\W*(Article|Section|Appendix)\b|\W{0,4}(\w{1,4}[.)]|[IVXLC]+\.\d)|\|)/i', $t)) {
+                $seen[$t][] = $i;
+            }
+        }
+        foreach ($seen as $t => $at) {
+            if (count($at) >= 6) {
+                foreach ($at as $i) {
+                    $lines[$i] = null;
+                }
+                $warnings[] = 'Left out "' . $t . '", which repeats ' . count($at) . ' times like a page header.';
+            }
+        }
+        // A contents page lists every article before the first item appears.
+        if (count($starts) > 1) {
+            $last = end($starts);
+            $body = false;
+            for ($i = $starts[0]; $i < $last; $i++) {
+                $body = $body || preg_match('/^\W*(1|a|i)[.)]\s+\S/', (string) $lines[$i]);
+            }
+            if (!$body) {
+                for ($i = $starts[0]; $i < $last; $i++) {
+                    $lines[$i] = null;
+                }
+                $warnings[] = 'The contents page was left out.';
+            }
+        }
+        return array_values(array_filter($lines, fn ($l) => $l !== null));
+    }
+
+    // -- tables ------------------------------------------------------------
+
+    /**
+     * A table starting at line $at, piped or tab-separated: its text, and the line after it.
+     *
+     * @return array{0: string, 1: int}|null
+     */
+    private static function tableAt(array $lines, int $at): ?array
+    {
+        $rows = [];
+        $tabs = 0;
+        for ($i = $at; $i < count($lines); $i++) {
+            $t = trim(str_replace("\xC2\xA0", ' ', $lines[$i]), " \r\n");
+            if ($t !== '' && $t[0] === '|') {
+                $rows[] = $t;
+                continue;
+            }
+            $n = substr_count(trim($t), "\t");
+            if ($n < 1 || ($tabs && $n !== $tabs) || ($rows && !$tabs) || preg_match('/^\W{0,2}\w{1,4}[.)]\s*\t/', trim($t))) {
+                break;
+            }
+            $tabs   = $n;
+            $rows[] = '|' . implode('|', array_map(fn ($c) => str_replace('|', '\\|', trim($c)), explode("\t", trim($t)))) . '|';
+        }
+        $table = count($rows) > 1 ? self::table(implode("\n", $rows)) : null;
+        return $table === null ? null : [self::tableText($table), $i];
+    }
+
+    /** @return array{head: list<string>, rows: list<list<string>>}|null null when the text is not a table */
+    public static function table(string $text): ?array
+    {
+        $rows = [];
+        foreach (preg_split('/\r\n|\r|\n/', trim($text)) as $line) {
+            $line = trim($line);
+            if ($line === '' || $line[0] !== '|') {
+                return null;
+            }
+            $line  = preg_replace('/^\||(?<!\\\\)\|$/', '', $line);
+            $cells = array_map(fn ($c) => trim(preg_replace('/\s+/u', ' ', str_replace('\\|', '|', $c))), preg_split('/(?<!\\\\)\|/', $line));
+            if (!array_filter($cells, fn ($c) => !preg_match('/^:?-{2,}:?$/', $c))) {
+                continue;
+            }
+            $rows[] = $cells;
+        }
+        if (!$rows) {
+            return null;
+        }
+        $wide = max(array_map('count', $rows));
+        $rows = array_map(fn ($r) => array_pad($r, $wide, ''), $rows);
+        return ['head' => $rows[0], 'rows' => array_slice($rows, 1)];
+    }
+
+    /** @param array{head: list<string>, rows: list<list<string>>} $table */
+    public static function tableText(array $table): string
+    {
+        $line = fn (array $cells) => '| ' . implode(' | ', array_map(fn ($c) => str_replace('|', '\\|', $c), $cells)) . ' |';
+        return implode("\n", array_merge([$line($table['head']), '|' . str_repeat('---|', count($table['head']))], array_map($line, $table['rows'])));
+    }
+
+    /**
+     * Two versions of a table, cell by cell. Rows are matched by their first cell.
+     *
+     * @return array{head: list<array>, rows: list<array{t: string, cells: list<array>}>}|null null when the columns differ in number
+     */
+    public static function tableDiff(string $a, string $b): ?array
+    {
+        $x = self::table($a);
+        $y = self::table($b);
+        if ($x === null || $y === null || count($x['head']) !== count($y['head'])) {
+            return null;
+        }
+        $pair = fn (array $p, array $q) => array_map(fn ($c, $d) => self::diff($c, $d), $p, $q);
+        $all  = fn (array $cells, string $t) => array_map(fn ($c) => $c === '' ? [] : [['t' => $t, 's' => $c]], $cells);
+        $old  = [];
+        foreach ($x['rows'] as $i => $row) {
+            $old[$row[0]][] = $i;
+        }
+        $out  = [];
+        $next = 0;
+        foreach ($y['rows'] as $j => $row) {
+            $i = null;
+            foreach ($old[$row[0]] ?? [] as $k) {
+                if ($k >= $next) {
+                    $i = $k;
+                    break;
+                }
+            }
+            if ($i === null && isset($x['rows'][$next]) && count($x['rows']) === count($y['rows']) && $next === $j) {
+                $i = $next;      // same place, first cell reworded
+            }
+            if ($i === null) {
+                $out[] = ['t' => '+', 'cells' => $all($row, '+')];
+                continue;
+            }
+            for (; $next < $i; $next++) {
+                $out[] = ['t' => '-', 'cells' => $all($x['rows'][$next], '-')];
+            }
+            $out[] = ['t' => $x['rows'][$i] === $row ? '=' : '~', 'cells' => $pair($x['rows'][$i], $row)];
+            $next  = $i + 1;
+        }
+        for (; $next < count($x['rows']); $next++) {
+            $out[] = ['t' => '-', 'cells' => $all($x['rows'][$next], '-')];
+        }
+        return ['head' => $pair($x['head'], $y['head']), 'rows' => $out];
+    }
+
+    // -- text --------------------------------------------------------------
+
+    /** The words alone, without bold, italic or link marks. */
+    public static function plain(string $text): string
+    {
+        $text = preg_replace('/\[([^\]]+)\]\(https?:[^)\s]+\)/u', '$1', $text);
+        $text = preg_replace('/\*\*(?=\S)(.+?)(?<=\S)\*\*(?!\*)/u', '$1', $text);
+        return preg_replace('/(?<!\*)\*(?=[^\s*])([^*]+?)(?<=\S)\*(?!\*)/u', '$1', $text);
     }
 
     /** A heading typed without a # is short and does not read as a sentence. */
@@ -168,8 +393,9 @@ class CorporaOutline
     private static function cleanText(string $text): string
     {
         $text = preg_replace('/\s*\*\([^*]*\)\*\s*$/u', '', $text);
-        $text = str_replace('**', '', $text);
-        return trim(preg_replace('/\s+/u', ' ', $text));
+        $text = trim(preg_replace('/\s+/u', ' ', $text));
+        // An odd mark is the other half of one that was around the number.
+        return substr_count($text, '**') % 2 ? trim(str_replace('**', '', $text)) : $text;
     }
 
     /**
@@ -325,18 +551,370 @@ class CorporaOutline
         return 'Article ' . $m[1] . (($m[2] ?? '') !== '' ? ', Section ' . $m[2] : '') . ($m[3] ?? '');
     }
 
+    // -- numbering and editing ---------------------------------------------
+
+    /**
+     * Provisions as an editor holds them, numbered and cited. Each gives kind,
+     * depth, style and text; an item may pin its number with 'num', an unnumbered
+     * part gives its name as 'label', and 'was' is carried through.
+     * script/corpora-outline.js number() is the live twin of this.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public static function number(array $blocks): array
+    {
+        $nodes = [];
+        $path  = [];       // depth => cite of the last numbered node there
+        $prev  = [];       // depth => its number
+        $used  = [];
+        $last  = -1;       // depth of the last numbered node
+        foreach ($blocks as $b) {
+            $kind  = in_array($b['kind'] ?? '', ['article', 'section', 'item', 'para', 'table'], true) ? $b['kind'] : 'para';
+            $loose = $kind === 'para' || $kind === 'table';
+            $depth = $kind === 'article' ? 0 : ($kind === 'section' ? 1 : max($loose ? 1 : 2, min((int) ($b['depth'] ?? 2), max($last, $loose ? 0 : 1) + 1)));
+            $under = '';
+            for ($p = $depth - 1; $p >= 0 && $under === ''; $p--) {
+                $under = $path[$p] ?? '';
+            }
+            $marker = $style = '';
+            if ($loose) {
+                for ($n = 1; isset($used[$under . ($kind === 'table' ? ' Table ' : ' ¶') . $n]);) {
+                    $n++;
+                }
+                $cite = $under . ($kind === 'table' ? ' Table ' : ' ¶') . $n;
+            } else {
+                foreach (array_keys($path + $prev) as $k) {
+                    if ($k > $depth) {
+                        unset($path[$k], $prev[$k]);
+                    }
+                }
+                $label = $kind === 'article' ? self::cleanInput((string) ($b['label'] ?? '')) : '';
+                if ($label !== '') {
+                    $cite = $label;
+                } else {
+                    $style        = $kind === 'article' ? 'roman_upper' : ($kind === 'section' ? 'num' : (in_array($b['style'] ?? '', ['num', 'alpha', 'roman'], true) ? $b['style'] : self::styleAt($depth)));
+                    $value        = isset($b['num']) && (int) $b['num'] > 0 ? min(999, (int) $b['num']) : ($prev[$depth] ?? 0) + 1;
+                    $prev[$depth] = $value;
+                    $marker       = self::marker($value, $style);
+                    $cite         = $under === '' ? $marker : $under . '.' . $marker;
+                }
+                $base = $cite;
+                for ($n = 2; isset($used[$cite]); $n++) {
+                    $cite = $base . ' (' . $n . ')';
+                }
+                $path[$depth] = $cite;
+                $last         = $depth;
+            }
+            $used[$cite] = true;
+            $node        = ['cite' => $cite, 'marker' => $marker, 'style' => $style, 'depth' => $depth, 'kind' => $kind, 'text' => self::cleanInput((string) ($b['text'] ?? ''))];
+            $was         = (string) ($b['was'] ?? '');
+            if ($was !== '' && $was !== $cite) {
+                $node['was'] = $was;
+            }
+            $nodes[] = $node;
+        }
+        return $nodes;
+    }
+
+    /** How lists are usually marked at a depth: 1. a. i. 1. a. */
+    private static function styleAt(int $depth): string
+    {
+        return ['num', 'alpha', 'roman'][max(0, $depth - 2) % 3];
+    }
+
+    /** @return array<string, string> old cite => new cite, for what is still marked as renumbered */
+    public static function renumbered(array $nodes): array
+    {
+        $out = [];
+        foreach ($nodes as $n) {
+            if (isset($n['was'])) {
+                $out[$n['was']] = $n['cite'];
+            }
+        }
+        return $out;
+    }
+
+    /**
+     * Rewrites written references so they follow provisions that moved.
+     *
+     * @param  array<string, string> $moved old => new
+     * @return array{nodes: list<array<string, mixed>>, changed: list<int>} indexes of the provisions rewritten
+     */
+    public static function followMoves(array $nodes, array $moved): array
+    {
+        $changed = [];
+        foreach ($moved ? $nodes : [] as $i => $n) {
+            $home = self::home($n);
+            $to   = array_diff_key($moved, array_flip(self::unsettled($n)));
+            $text = preg_replace_callback('/\b(Article\s+)([IVXLC]+)(,?\s*(?:Section|§)\s*)(\d+(?:\.[0-9a-z]+)*)/u', function ($m) use ($to) {
+                $new = $to[$m[2] . '.' . $m[4]] ?? '';
+                if (strpos($new, '.') === false) {
+                    return $m[0];
+                }
+                [$article, $rest] = explode('.', $new, 2);
+                return $m[1] . $article . $m[3] . $rest;
+            }, $n['text']);
+            $text = preg_replace_callback('/(?<![\w.])[IVXLC]+\.\d+(?:\.[0-9a-z]+)*\b/u', fn ($m) => $to[$m[0]] ?? $m[0], $text);
+            $text = preg_replace_callback('/\b(subsections?\s+)(\d+)\b/i', function ($m) use ($to, $home) {
+                $new = $to[$home . '.' . $m[2]] ?? '';
+                return $new === '' ? $m[0] : $m[1] . substr($new, strrpos($new, '.') + 1);
+            }, $text);
+            if ($text !== $n['text']) {
+                $nodes[$i]['text'] = $text;
+                $changed[]         = $i;
+            }
+        }
+        return ['nodes' => $nodes, 'changed' => $changed];
+    }
+
+    /**
+     * What an officer entering the document should look at, in reading order.
+     *
+     * @return list<array{index: int, cite: string, level: string, text: string}>
+     */
+    public static function problems(array $nodes): array
+    {
+        $out   = [];
+        $say   = function (int $i, string $level, string $text) use (&$out, $nodes) {
+            $out[] = ['index' => $i, 'cite' => $nodes[$i]['cite'], 'level' => $level, 'text' => $text];
+        };
+        $cites = array_flip(array_column($nodes, 'cite'));
+        $moved = self::renumbered($nodes);
+        $prev  = [];
+        foreach ($nodes as $i => $n) {
+            $d     = $n['depth'];
+            $loose = in_array($n['kind'], ['para', 'table'], true);
+            $text  = $n['text'];
+            if (!$loose) {
+                foreach (array_keys($prev) as $k) {
+                    if ($k > $d) {
+                        unset($prev[$k]);
+                    }
+                }
+                if ($n['style'] !== '') {
+                    $value = self::value(strtolower($n['marker']), $n['style'] === 'roman_upper' ? 'roman' : $n['style']);
+                    [$style, $before] = $prev[$d] ?? [$n['style'], 0];
+                    if (preg_match('/ \(\d+\)$/', $n['cite'])) {
+                        $say($i, 'warn', 'This number is already used.');
+                    } elseif ($style !== $n['style']) {
+                        $say($i, 'warn', 'This list switches from one kind of numbering to another.');
+                    } elseif ($value !== $before + 1) {
+                        $say($i, 'info', $value > $before ? 'The numbering skips ahead here.' : 'The numbering goes back here.');
+                    }
+                    $prev[$d] = [$n['style'], $value];
+                }
+            }
+            if ($text === '') {
+                if ($n['kind'] !== 'article' || $n['marker'] !== '') {
+                    $say($i, 'block', in_array($n['kind'], ['article', 'section'], true) ? 'Give this a title.' : 'This has no text.');
+                }
+                continue;
+            }
+            if (in_array($n['kind'], ['article', 'section'], true) && self::endOf($nodes, $i) === $i + 1) {
+                $say($i, 'info', 'Nothing is under this heading.');
+            }
+            $words = self::plain($text);
+            if (preg_match('/\b(\w{2,})\s+\1\b/iu', $words, $m) && !in_array(strtolower($m[1]), ['that', 'had'], true)) {
+                $say($i, 'info', 'It says "' . $m[0] . '".');
+            }
+            if ($n['kind'] !== 'table' && (preg_match('/(?<!\.)\.\.(?!\.)|,,|\s[,;.](?=\s|$)/', $words, $m))) {
+                $say($i, 'info', 'Check the punctuation near "' . trim($m[0]) . '".');
+            }
+            if (substr_count($words, '(') > substr_count($words, ')')) {
+                $say($i, 'info', 'A bracket is opened and not closed.');
+            }
+            foreach (self::references($text) as $ref) {
+                if (isset($moved[$ref])) {
+                    $say($i, 'moved', 'Refers to ' . $ref . ', which is now ' . $moved[$ref] . '.');
+                } elseif (!isset($cites[$ref])) {
+                    $say($i, 'warn', 'Refers to ' . $ref . ', which does not exist.');
+                }
+            }
+            if (preg_match_all('/\bsubsections?\s+(\d+)\b/i', $text, $m)) {
+                $home = self::home($n);
+                foreach ($m[1] as $num) {
+                    if (isset($moved[$home . '.' . $num])) {
+                        $say($i, 'moved', 'Refers to subsection ' . $num . ', which is now ' . $moved[$home . '.' . $num] . '.');
+                    }
+                }
+            }
+        }
+        return $out;
+    }
+
+    /**
+     * How one version differs from an earlier one, in reading order. Provisions
+     * that only moved or were renumbered are counted, not listed.
+     *
+     * @return array{changes: list<array<string, mixed>>, renumbered: int}
+     */
+    public static function compare(array $old, array $new): array
+    {
+        $byText = $byCite = [];
+        foreach ($old as $i => $n) {
+            $byText[$n['kind'] . "\n" . $n['text']][] = $i;
+            $byCite[$n['cite']] = $i;
+        }
+        $match = [];
+        $free  = array_fill_keys(array_keys($old), true);
+        // Same words first, preferring the same number; then the same number; then close wording.
+        foreach ([true, false] as $exact) {
+            foreach ($new as $j => $n) {
+                if (isset($match[$j])) {
+                    continue;
+                }
+                foreach ($byText[$n['kind'] . "\n" . $n['text']] ?? [] as $i) {
+                    if (isset($free[$i]) && (!$exact || $old[$i]['cite'] === $n['cite'])) {
+                        $match[$j] = $i;
+                        unset($free[$i]);
+                        break;
+                    }
+                }
+            }
+        }
+        $near = function (string $a, string $b): float {
+            similar_text(substr($a, 0, 600), substr($b, 0, 600), $pct);
+            return $pct;
+        };
+        foreach ($new as $j => $n) {
+            $i = $byCite[$n['was'] ?? $n['cite']] ?? $byCite[$n['cite']] ?? -1;
+            if (!isset($match[$j]) && $i >= 0 && isset($free[$i]) && $old[$i]['kind'] === $n['kind'] && $near($old[$i]['text'], $n['text']) >= 45) {
+                $match[$j] = $i;
+                unset($free[$i]);
+            }
+        }
+        foreach ($new as $j => $n) {
+            if (isset($match[$j]) || count($free) > 80) {
+                continue;
+            }
+            foreach (array_keys($free) as $i) {
+                if ($old[$i]['kind'] === $n['kind'] && $near($old[$i]['text'], $n['text']) >= 70) {
+                    $match[$j] = $i;
+                    unset($free[$i]);
+                    break;
+                }
+            }
+        }
+        $out  = [];
+        $away = 0;
+        $gone = array_keys($free);
+        $flush = function (int $before) use (&$gone, &$out, $old) {
+            while ($gone && $gone[0] < $before) {
+                $n     = $old[array_shift($gone)];
+                $out[] = ['type' => 'removed', 'cite' => $n['cite'], 'text' => $n['text']];
+            }
+        };
+        foreach ($new as $j => $n) {
+            if (!isset($match[$j])) {
+                $out[] = ['type' => 'added', 'cite' => $n['cite'], 'text' => $n['text']];
+                continue;
+            }
+            $o = $old[$match[$j]];
+            $flush($match[$j]);
+            $away += $o['cite'] !== $n['cite'] ? 1 : 0;
+            if ($o['text'] !== $n['text']) {
+                $out[] = ['type' => 'changed', 'cite' => $n['cite'], 'was' => $o['cite']] + self::difference($o['text'], $n['text']);
+            }
+        }
+        $flush(PHP_INT_MAX);
+        return ['changes' => $out, 'renumbered' => $away];
+    }
+
+    /**
+     * Whether an edit is one the committee may make without a vote. 'stop' says why
+     * it is not; 'ask' says why it needs a reason on the record. Both '' for a typo.
+     *
+     * @return array{stop: string, ask: string}
+     */
+    public static function correction(string $old, string $new): array
+    {
+        $a = self::table($old);
+        $b = self::table($new);
+        if (($a === null) !== ($b === null) || ($a !== null && (count($a['head']) !== count($b['head']) || count($a['rows']) !== count($b['rows'])))) {
+            return ['stop' => 'Adding or removing rows, columns or a table needs a proposal and a vote.', 'ask' => ''];
+        }
+        if ($a !== null) {
+            $ask = '';
+            foreach (array_merge([$a['head']], $a['rows']) as $r => $cells) {
+                foreach ($cells as $c => $cell) {
+                    $one = self::correction($cell, ($r === 0 ? $b['head'] : $b['rows'][$r - 1])[$c]);
+                    if ($one['stop'] !== '') {
+                        return $one;
+                    }
+                    $ask = $ask ?: $one['ask'];
+                }
+            }
+            return ['stop' => '', 'ask' => $ask];
+        }
+        $words = function (string $s): array {
+            preg_match_all("/[\\p{L}\\p{N}]+(?:['’][\\p{L}]+)*/u", mb_strtolower(self::plain($s)), $m);
+            return $m[0];
+        };
+        $x = $words($old);
+        $y = $words($new);
+        if ($y === [] && $x !== []) {
+            return ['stop' => 'Removing a provision needs a proposal and a vote.', 'ask' => ''];
+        }
+        // Words that carry the rule. The same ones must remain, the same number of times.
+        $weight = '/^(\d.*|shall|must|may|should|will|can|cannot|required?|requires|encouraged|optional|not|no|never|none|nor|without|unless|except|only|all|any|each|every|both|either|or|and|more|less|least|most|minimum|maximum|before|after|until|within'
+            . '|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|twenty|thirty|half|third|quarter|majority|unanimous|once|twice|first|second|days?|weeks?|months?|years?|terms?|reigns?'
+            . '|monarch|regent|prime|minister|champion|reeves?|guildmasters?|senator|committee|althing|kingdom|provinces?|provincial|shire|barony|duchy|principality|baronet|baron|viscount|marquis|count|duke|archduke|lord|esquire|\w+n[\x27’]t)$/u';
+        $carry  = fn (array $w) => array_count_values(array_values(preg_grep($weight, $w)));
+        $p      = $carry($x);
+        $q      = $carry($y);
+        foreach ($p + $q as $w => $_) {
+            $w = (string) $w;
+            if (($p[$w] ?? 0) === ($q[$w] ?? 0)) {
+                continue;
+            }
+            // "the the" said twice, or a misspelling of the word itself put right, is still a typo.
+            $lost = ($p[$w] ?? 0) > ($q[$w] ?? 0);
+            if ($lost && preg_match('/\b' . preg_quote($w, '/') . '\s+' . preg_quote($w, '/') . '\b/iu', self::plain($old))) {
+                continue;
+            }
+            if (!$lost && !ctype_digit($w) && strlen($w) > 3) {
+                foreach (array_diff($x, $y) as $bad) {
+                    if (!preg_match($weight, $bad) && levenshtein((string) $bad, $w) <= 2) {
+                        continue 2;
+                    }
+                }
+            }
+            return ['stop' => 'This changes "' . $w . '", which can change what the rule means. That needs a proposal and a vote.', 'ask' => ''];
+        }
+        $gone = array_values(array_diff($x, $y));
+        $came = array_values(array_diff($y, $x));
+        foreach ($gone as $g => $w) {
+            foreach ($came as $c => $v) {
+                if (levenshtein(substr($w, 0, 200), substr($v, 0, 200)) <= max(1, min(3, intdiv(max(strlen($w), strlen($v)), 3)))) {
+                    unset($gone[$g], $came[$c]);
+                    break;
+                }
+            }
+        }
+        $small = ['a', 'an', 'the', 'of', 'to', 'in', 'on', 'is', 'are', 'be', 'by', 'for', 'at', 'as', 's'];
+        if (array_diff($gone, $small) || array_diff($came, $small)) {
+            return ['stop' => '', 'ask' => 'This changes the wording, not just a typo. Say why the meaning stays the same.'];
+        }
+        return ['stop' => '', 'ask' => ''];
+    }
+
     // -- applying ----------------------------------------------------------
 
     /**
      * The document with the changes made and the numbering closed up. Every
      * change cites the ORIGINAL numbering, so order between them does not matter.
      *
+     * With $track the result is the marked-up document: struck provisions stay in
+     * place, and each changed node carries 'change', 'by', and what it 'was' and
+     * said 'before'.
+     *
      * @param  list<array<string, mixed>> $nodes
      * @param  list<array<string, mixed>> $changes
-     * @return array{nodes: list<array<string, mixed>>, moved: array<string, string>, added: list<string>, errors: list<string>}
+     * @return array{nodes: list<array<string, mixed>>, moved: array<string, string>, added: list<string>, errors: list<string>, struck: list<string>}
      */
-    public static function apply(array $nodes, array $changes): array
+    public static function apply(array $nodes, array $changes, bool $track = false): array
     {
+        $by      = [];
         $errors  = [];
         $drop    = [];
         $inserts = [];   // index => list of nodes to place before that index
@@ -346,22 +924,40 @@ class CorporaOutline
                 $errors[] = ($c['cite'] ?? 'A change') . ' is not in this version of the document.';
                 continue;
             }
-            $text = self::cleanInput((string) ($c['text'] ?? ''));
+            $text  = self::cleanInput((string) ($c['text'] ?? ''));
+            $table = self::table($text) !== null;
+            $loose = in_array($nodes[$i]['kind'], ['para', 'table'], true);
+            $from  = ['by' => $c['by'] ?? null];
             switch ($c['op'] ?? '') {
                 case 'amend':
+                    if ($table && !$loose) {
+                        $errors[] = $nodes[$i]['cite'] . ' cannot become a table. Add the table under it instead.';
+                        break;
+                    }
+                    $nodes[$i]['before'] = $nodes[$i]['text'];
                     $nodes[$i]['text']   = $text;
                     $nodes[$i]['change'] = 'amended';
+                    $nodes[$i]['by']     = $from['by'];
+                    if ($loose) {
+                        $nodes[$i]['kind'] = $table ? 'table' : 'para';
+                    }
                     break;
                 case 'strike':
                     for ($j = $i, $end = self::endOf($nodes, $i); $j < $end; $j++) {
                         $drop[$j] = true;
+                        $by[$j]   = $from['by'];
                     }
                     break;
                 case 'insert_after':
-                    $inserts[self::endOf($nodes, $i)][] = ['like' => $i, 'depth' => $nodes[$i]['depth'], 'style' => $nodes[$i]['style'], 'kind' => $nodes[$i]['kind'], 'text' => $text];
+                    if ($table && !$loose) {
+                        // Directly below the words it follows, ahead of any items there.
+                        $inserts[$i + 1][] = $from + ['under' => $i, 'depth' => $nodes[$i]['depth'] + 1, 'style' => '', 'kind' => 'table', 'text' => $text];
+                        break;
+                    }
+                    $inserts[self::endOf($nodes, $i)][] = $from + ['like' => $i, 'depth' => $nodes[$i]['depth'], 'style' => $nodes[$i]['style'], 'kind' => $table ? 'table' : ($loose ? 'para' : $nodes[$i]['kind']), 'text' => $text];
                     break;
                 case 'insert_under':
-                    $inserts[self::endOf($nodes, $i)][] = ['under' => $i] + self::childShape($nodes, $i) + ['text' => $text];
+                    $inserts[self::endOf($nodes, $i)][] = $from + ['under' => $i, 'text' => $text] + ($table ? ['depth' => $nodes[$i]['depth'] + 1, 'style' => '', 'kind' => 'table'] : self::childShape($nodes, $i));
                     break;
                 default:
                     $errors[] = 'Unknown kind of change.';
@@ -379,10 +975,10 @@ class CorporaOutline
                     $errors[] = 'Text was added under ' . $nodes[$anchor]['cite'] . ', which is also being struck.';
                     continue;
                 }
-                $out[] = ['cite' => '', 'marker' => '', 'style' => $new['style'], 'depth' => $new['depth'], 'kind' => $new['kind'], 'text' => $new['text'], 'change' => 'added', 'old' => ''];
+                $out[] = ['cite' => '', 'marker' => '', 'style' => $new['style'], 'depth' => $new['depth'], 'kind' => $new['kind'], 'text' => $new['text'], 'change' => 'added', 'by' => $new['by'], 'old' => ''];
             }
             if ($i < count($nodes)) {
-                $out[] = $nodes[$i] + ['old' => $nodes[$i]['cite'], 'struck' => isset($drop[$i])];
+                $out[] = $nodes[$i] + ['old' => $nodes[$i]['cite'], 'struck' => isset($drop[$i]), 'by' => $by[$i] ?? null];
             }
         }
 
@@ -394,6 +990,8 @@ class CorporaOutline
         $prev  = [];     // depth => number last given in it
         $path  = [];
         $final = [];
+        $gone  = [];
+        $loose = [];     // parent => how much unnumbered text and how many tables it has
         foreach ($out as $n) {
             $d = $n['depth'];
             foreach ([&$shift, &$prev, &$path] as &$levels) {
@@ -409,12 +1007,16 @@ class CorporaOutline
                 $under = $path[$p] ?? '';
             }
             if ($n['struck'] ?? false) {
-                if ($n['marker'] !== '' && $n['kind'] !== 'para') {
+                if ($n['marker'] !== '') {
                     $shift[$d] = ($shift[$d] ?? 0) - 1;
+                }
+                $gone[] = $n['old'];
+                if ($track) {
+                    $final[] = ['cite' => '', 'was' => $n['old'], 'change' => 'struck', 'text' => $n['before'] ?? $n['text']] + array_diff_key($n, ['old' => 1, 'struck' => 1]);
                 }
                 continue;
             }
-            if ($n['kind'] !== 'para' && $n['style'] !== '') {
+            if ($n['style'] !== '') {
                 if (($n['change'] ?? '') === 'added') {
                     $value     = ($prev[$d] ?? 0) + 1;
                     $shift[$d] = ($shift[$d] ?? 0) + 1;
@@ -424,13 +1026,11 @@ class CorporaOutline
                 $prev[$d]    = $value;
                 $n['marker'] = self::marker($value, $n['style']);
                 $n['cite']   = $under === '' ? $n['marker'] : $under . '.' . $n['marker'];
-            } elseif ($n['kind'] === 'para') {
-                for ($p = 1; self::indexOf($final, $under . ' ¶' . $p) >= 0;) {
-                    $p++;
-                }
-                $n['cite'] = $under . ' ¶' . $p;
+            } elseif (in_array($n['kind'], ['para', 'table'], true)) {
+                $label     = $under . ($n['kind'] === 'table' ? ' Table ' : ' ¶');
+                $n['cite'] = $label . ($loose[$label] = ($loose[$label] ?? 0) + 1);
             }
-            if ($n['kind'] !== 'para') {
+            if (!in_array($n['kind'], ['para', 'table'], true)) {
                 $path[$d] = $n['cite'];
             }
             $old      = $n['old'];
@@ -439,11 +1039,16 @@ class CorporaOutline
             } elseif ($old !== $n['cite'] && strpos($old, '(') === false) {
                 $moved[$old] = $n['cite'];
             }
+            if ($track) {
+                $n['was'] = $old;
+            } else {
+                unset($n['by'], $n['before']);
+            }
             unset($n['old'], $n['struck']);
             $final[] = $n;
         }
 
-        return ['nodes' => $final, 'moved' => $moved, 'added' => $added, 'errors' => $errors];
+        return ['nodes' => $final, 'moved' => $moved, 'added' => $added, 'errors' => $errors, 'struck' => $gone];
     }
 
     /** Depth, style and kind of a new last child of node $i. */
@@ -459,9 +1064,13 @@ class CorporaOutline
         return ['depth' => $depth + 1, 'style' => $styles[$depth] ?? 'num', 'kind' => $depth === 0 ? 'section' : 'item'];
     }
 
-    /** Typed text on one line: a provision is one paragraph. */
+    /** Typed text on one line, or a table with its rows squared up. */
     public static function cleanInput(string $text): string
     {
+        $table = strpos(ltrim($text), '|') === 0 ? self::table($text) : null;
+        if ($table !== null && count($table['head']) > 1) {
+            return self::tableText($table);
+        }
         return trim(preg_replace('/\s+/u', ' ', $text));
     }
 
@@ -475,6 +1084,9 @@ class CorporaOutline
      */
     public static function describe(array $nodes, array $changes): array
     {
+        if (!$nodes) {
+            return array_map([self::class, 'describeQuoted'], array_values($changes));
+        }
         $out = [];
         foreach ($changes as $c) {
             $cite = (string) ($c['cite'] ?? '');
@@ -483,7 +1095,7 @@ class CorporaOutline
             $text = self::cleanInput((string) ($c['text'] ?? ''));
             $row  = [
                 'op' => $c['op'] ?? '', 'cite' => $cite, 'spelled' => self::spelled($cite), 'marker' => $node['marker'] ?? '',
-                'current' => $node['text'] ?? (string) ($c['original'] ?? ''), 'text' => $text, 'children' => [], 'new_cite' => '', 'diff' => [], 'instruction' => '',
+                'current' => $node['text'] ?? (string) ($c['original'] ?? ''), 'text' => $text, 'children' => [], 'new_cite' => '', 'diff' => [], 'table' => null, 'instruction' => '',
             ];
             if ($node !== null) {
                 $alone  = self::apply($nodes, [$c]);
@@ -491,7 +1103,7 @@ class CorporaOutline
                 $sibs   = [];
                 foreach ($alone['moved'] as $old => $new) {
                     $o = self::indexOf($nodes, $old);
-                    if ($o >= 0 && $nodes[$o]['kind'] !== 'para' && $nodes[$o]['depth'] === ($c['op'] === 'insert_under' ? $node['depth'] + 1 : $node['depth']) && self::parentOf($nodes, $o) === $parent) {
+                    if ($o >= 0 && $nodes[$o]['marker'] !== '' && $nodes[$o]['depth'] === ($c['op'] === 'insert_under' ? $node['depth'] + 1 : $node['depth']) && self::parentOf($nodes, $o) === $parent) {
                         $sibs[] = $nodes[$o]['marker'];
                     }
                 }
@@ -499,7 +1111,7 @@ class CorporaOutline
                 switch ($row['op']) {
                     case 'amend':
                         $row['instruction'] = 'Strike and replace ' . $cite . ' with:';
-                        $row['diff']        = self::diff($node['text'], $text);
+                        $row                = array_merge($row, self::difference($node['text'], $text));
                         break;
                     case 'strike':
                         $row['instruction'] = 'STRIKE ' . $cite . ($range !== '' ? ' and RENUMBER the current ' . $range : '') . '.';
@@ -515,6 +1127,37 @@ class CorporaOutline
             $out[] = $row;
         }
         return $out;
+    }
+
+    /** A change described from the wording quoted in it, for a kingdom with no corpora on file. */
+    private static function describeQuoted(array $c): array
+    {
+        $cite = trim((string) ($c['cite'] ?? ''));
+        $old  = self::cleanInput((string) ($c['original'] ?? ''));
+        $text = self::cleanInput((string) ($c['text'] ?? ''));
+        $at   = $cite === '' ? '' : ' ' . $cite;
+        $row  = ['op' => $c['op'] ?? '', 'cite' => $cite, 'spelled' => self::spelled($cite), 'marker' => '', 'current' => $old, 'text' => $text, 'children' => [], 'new_cite' => '', 'diff' => [], 'table' => null];
+        if ($row['op'] === 'amend') {
+            return self::difference($old, $text) + ['instruction' => 'Strike and replace' . $at . ' with:'] + $row;
+        }
+        return $row + ['instruction' => $row['op'] === 'strike' ? 'STRIKE' . $at . ':' : 'Add' . $at . ':'];
+    }
+
+    /**
+     * Two texts compared for display: words, or cells when both are tables. Bold and
+     * italic are left out unless they are all that changed.
+     *
+     * @return array{diff: list<array{t: string, s: string}>, table: array|null}
+     */
+    public static function difference(string $a, string $b): array
+    {
+        if (self::table($a) !== null || self::table($b) !== null) {
+            $table = self::tableDiff($a, $b);
+            return ['diff' => $table === null ? [['t' => '-', 's' => $a], ['t' => '+', 's' => $b]] : [], 'table' => $table];
+        }
+        $p = self::plain($a);
+        $q = self::plain($b);
+        return ['diff' => $p === $q ? self::diff($a, $b) : self::diff($p, $q), 'table' => null];
     }
 
     /**
@@ -648,6 +1291,24 @@ class CorporaOutline
         foreach ($changes as $c) {
             $cite = (string) ($c['cite'] ?? '');
             $op   = (string) ($c['op'] ?? '');
+            if (!$nodes) {
+                $old = self::cleanInput((string) ($c['original'] ?? ''));
+                $new = self::cleanInput((string) ($c['text'] ?? ''));
+                if (trim($cite) === '') {
+                    $say('block', 'Say where in the corpora each change goes, such as Article II, Section 6.');
+                }
+                if ($old === '' && in_array($op, ['amend', 'strike'], true)) {
+                    $say('block', 'Paste the current wording of ' . ($cite ?: 'the provision') . '.');
+                } elseif ($new === '' && $op !== 'strike') {
+                    $say('block', 'Write the new wording for ' . ($cite ?: 'the change') . '.');
+                } elseif ($op === 'amend' && $old === $new) {
+                    $say('block', 'The new wording for ' . $cite . ' is the same as the current wording.');
+                } elseif ($op === 'amend' && ($modal = self::modalShift($old, $new)) !== '') {
+                    $say('warn', $cite . ' ' . $modal . ' That changes how binding the rule is, so say so in the rationale.');
+                }
+                $words .= ' ' . $new;
+                continue;
+            }
             $i    = self::indexOf($nodes, $cite);
             if ($i < 0) {
                 $say('block', $cite . ' is not in the current corpora. It may have been renumbered.');
@@ -702,12 +1363,15 @@ class CorporaOutline
             $say('info', 'Write deadlines both ways, such as "within one week (7 calendar days)".');
         }
 
-        $applied = self::apply($nodes, $changes);
+        if (!$nodes) {
+            return array_values(array_unique($out, SORT_REGULAR));
+        }
+        $applied = self::apply($nodes, $changes, true);
         foreach ($applied['errors'] as $e) {
             $say('block', $e);
         }
-        foreach (self::brokenReferences($nodes, $applied['moved'], array_keys($seen)) as $ref) {
-            $say('warn', $ref);
+        foreach (array_slice(self::brokenReferences($applied['nodes'], $applied['moved'], $applied['struck']), 0, 12) as $ref) {
+            $say($ref['kind'] === 'moves' ? 'info' : 'warn', $ref['text']);
         }
         return array_values(array_unique($out, SORT_REGULAR));
     }
@@ -765,34 +1429,66 @@ class CorporaOutline
         foreach ($m as $r) {
             $refs[] = $r[1] . (isset($r[2]) ? '.' . $r[2] : '');
         }
-        preg_match_all('/\b([IVXLC]+(?:\.[0-9a-z]+){1,5})\b/', $text, $m);
+        preg_match_all('/(?<![\w.])([IVXLC]+\.\d+(?:\.[0-9a-z]+)*)\b/', $text, $m);
         return array_values(array_unique(array_merge($refs, $m[1])));
     }
 
+    /** The cites a provision refers to, with "subsection 2" read as one of its own section's. */
+    private static function targets(string $text, string $home): array
+    {
+        preg_match_all('/\bsubsections?\s+(\d+)\b/i', $text, $m);
+        return array_merge(self::references($text), array_map(fn ($n) => $home . '.' . $n, $m[1]));
+    }
+
+    /** The section a provision was in under the numbering its references use. */
+    private static function home(array $node): string
+    {
+        return implode('.', array_slice(explode('.', ($node['was'] ?? '') ?: $node['cite']), 0, 2));
+    }
+
     /**
-     * Provisions elsewhere that cite something this change renumbers or strikes.
-     *
-     * @param array<string, string> $moved old => new
-     * @param list<string>          $touched
+     * References that wording written for a vote brings in. Its author may have meant
+     * the old number or the new one, so nothing rewrites them.
      */
-    private static function brokenReferences(array $nodes, array $moved, array $touched): array
+    private static function unsettled(array $node): array
+    {
+        if (!in_array($node['change'] ?? '', ['amended', 'added'], true)) {
+            return [];
+        }
+        $home = self::home($node);
+        return array_diff(self::targets($node['text'], $home), self::targets($node['before'] ?? '', $home));
+    }
+
+    /**
+     * References to something a change renumbers ('moves'), strikes ('struck'), or
+     * that may mean the old number or the new one ('unsure').
+     *
+     * @param  list<array<string, mixed>> $nodes tracked nodes: the document with the change made
+     * @param  array<string, string>      $moved old => new
+     * @param  list<string>               $struck
+     * @return list<array{kind: string, text: string}>
+     */
+    public static function brokenReferences(array $nodes, array $moved, array $struck): array
     {
         $out = [];
         foreach ($nodes as $n) {
-            foreach (self::references($n['text']) as $ref) {
-                if (isset($moved[$ref])) {
-                    $out[] = $n['cite'] . ' refers to ' . $ref . ', which becomes ' . $moved[$ref] . '. Add a change to keep that reference right.';
-                }
+            if (($n['change'] ?? '') === 'struck') {
+                continue;
             }
-            if (preg_match_all('/\bsubsections?\s+(\d+)\b/i', $n['text'], $m)) {
-                $home = implode('.', array_slice(explode('.', $n['cite']), 0, 2));
-                foreach ($m[1] as $num) {
-                    if (isset($moved[$home . '.' . $num])) {
-                        $out[] = $n['cite'] . ' refers to "subsection ' . $num . '", which becomes ' . $moved[$home . '.' . $num] . '. Add a change to keep that reference right.';
-                    }
+            $at     = ($n['was'] ?? '') ?: $n['cite'];
+            $home   = self::home($n);
+            $unsure = self::unsettled($n);
+            foreach (array_unique(self::targets($n['text'], $home)) as $ref) {
+                $said = $at . ' refers to ' . (in_array($ref, self::references($n['text']), true) ? $ref : '"subsection ' . substr($ref, strrpos($ref, '.') + 1) . '"');
+                if (isset($moved[$ref])) {
+                    $out[] = in_array($ref, $unsure, true)
+                        ? ['kind' => 'unsure', 'text' => $said . ' in its new wording, and ' . $ref . ' becomes ' . $moved[$ref] . '. Check that the number is the one you mean.']
+                        : ['kind' => 'moves', 'text' => $said . ', which becomes ' . $moved[$ref] . '. That reference is updated when the change is written in.'];
+                } elseif (in_array($ref, $struck, true)) {
+                    $out[] = ['kind' => 'struck', 'text' => $said . ', which is struck. That reference needs changing too.'];
                 }
             }
         }
-        return array_slice(array_values(array_unique($out)), 0, 12);
+        return array_values(array_unique($out, SORT_REGULAR));
     }
 }

@@ -62,6 +62,7 @@ trait BallotFixture
             $this->pdo->exec("DELETE FROM {$p}ballot_{$t} WHERE $where");
         }
         $this->pdo->exec("DELETE FROM {$p}ballot WHERE created_by IN ($mine)");
+        $this->pdo->exec("DELETE FROM {$p}corpora_change WHERE by_id IN ($mine)");
         $this->pdo->exec("DELETE FROM {$p}corpora_review WHERE mundane_id IN ($mine)");
         $this->pdo->exec("DELETE FROM {$p}corpora_proposal WHERE author_id IN ($mine)");
         $this->pdo->exec("DELETE FROM {$p}corpora_document WHERE created_by IN ($mine)");

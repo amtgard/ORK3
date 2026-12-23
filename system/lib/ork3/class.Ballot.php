@@ -470,9 +470,9 @@ class Ballot extends BallotStore
                 $set['threshold'] = 'majority';
             }
         }
-        $proposal = $old === null && in_array($type, ['corpora', 'discussion'], true) ? (int) ($in['proposal_id'] ?? 0) : 0;
-        if ($type === 'corpora' && $old === null && !$proposal) {
-            throw new BallotRefusal('Choose a proposal the corpora committee has forwarded.');
+        $proposal = $old !== null ? 0 : (int) (['corpora' => $in['proposal_id'] ?? 0, 'discussion' => $in['about_id'] ?? $in['proposal_id'] ?? 0][$type] ?? 0);
+        if ($type === 'corpora' && !$proposal && !($old['proposal_id'] ?? 0)) {
+            $set['snapshot_json'] = self::quotedChange($in);
         }
         if (in_array($type, ['confidence', 'removal'], true)) {
             $who = $this->player((int) ($in['subject_id'] ?? $old['subject_id'] ?? 0)) ?? throw new BallotRefusal('Choose the player this is about.');
@@ -515,6 +515,22 @@ class Ballot extends BallotStore
             }
             return $id;
         });
+    }
+
+    /**
+     * A corpora change written straight onto the agenda. The corpora need not be on
+     * file, and every part is optional: a title alone is a plain yes or no vote.
+     */
+    private static function quotedChange(array $in): ?string
+    {
+        $c = ['cite' => self::clip($in['cite'] ?? '', 80), 'original' => self::clip($in['original'] ?? '', 20000), 'text' => self::clip($in['text'] ?? '', 20000)];
+        $c['op'] = $c['original'] === '' ? 'insert_after' : ($c['text'] === '' ? 'strike' : 'amend');
+        $link    = self::url($in['link'] ?? '');
+        $words   = $c['original'] !== '' || $c['text'] !== '';
+        if (!$words && $c['cite'] === '' && $link === null) {
+            return null;
+        }
+        return json_encode(['quoted' => $c, 'link' => $link, 'described' => $words ? CorporaOutline::describe([], [$c]) : []], JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
     }
 
     public function removeItem(int $uid, int $itemId): void
@@ -1170,13 +1186,17 @@ class Ballot extends BallotStore
             throw new BallotRefusal($blocks[0]);
         }
         $results = $this->results($b, true) ?? [];
-        $this->atomically(function () use ($uid, $b, $ballotId, $results) {
+        $passed  = [];
+        $this->atomically(function () use ($uid, $b, $ballotId, $results, &$passed) {
             $lock = $this->row('SELECT status FROM ' . DB_PREFIX . 'ballot WHERE ballot_id = :b FOR UPDATE', ['b' => $ballotId]);
             if ($lock['status'] !== 'closed') {
                 throw new BallotRefusal('It has already been certified.');
             }
             foreach ($this->items($b) as $item) {
                 $r = $results[$item['item_id']] ?? null;
+                if ($item['item_type'] === 'corpora' && ($r['outcome'] ?? '') === 'passed') {
+                    $passed[] = (int) $item['proposal_id'];
+                }
                 if ($r !== null) {
                     $this->patch('ballot_item', 'item_id', $item['item_id'], ['outcome' => $r['outcome'], 'winner_choice' => $r['winner'], 'counts_json' => json_encode($r['counts'])]);
                 }
@@ -1189,6 +1209,12 @@ class Ballot extends BallotStore
             $this->log($ballotId, $uid, 'Certified');
         });
         Ork3::$Lib->dangeraudit->audit(__METHOD__, ['by_whom_id' => $uid, 'BallotId' => $ballotId], ucfirst($b['scope_type']), $b['scope_id'], null, ['Title' => $b['title']]);
+        if ($passed) {
+            $write = array_intersect($passed, array_map('intval', array_column(Ork3::$Lib->corpora->awaitingIncorporation($b['scope_id']), 'proposal_id')));
+            if ($write) {
+                Ork3::$Lib->corpora->announcePassed($b['scope_id'], count($write));
+            }
+        }
     }
 
     /** A new draft election between the leaders of an item that reached no majority. */
@@ -1265,6 +1291,7 @@ class Ballot extends BallotStore
             }
             $this->run('UPDATE ' . DB_PREFIX . 'ballot_item SET subject_id = ' . $to . ' WHERE subject_id = ' . $from);
             $this->run('UPDATE ' . DB_PREFIX . 'corpora_proposal SET author_id = ' . $to . ' WHERE author_id = ' . $from);
+            $this->run('UPDATE ' . DB_PREFIX . 'corpora_change SET by_id = ' . $to . ' WHERE by_id = ' . $from);
             $this->run('UPDATE ' . DB_PREFIX . 'corpora_review SET mundane_id = ' . $to . ' WHERE mundane_id = ' . $from);
         });
     }

@@ -47,13 +47,13 @@ final class CorporaOutlineTest extends TestCase
             array_column($r['nodes'], 'cite')
         );
         $this->assertSame('Voting members must have paid dues.', $this->text($r['nodes'], 'I.1.1'), 'wrapped lines are joined');
-        $this->assertSame(['The numbering skips ahead at I.1.2.h.'], $r['warnings']);
+        $this->assertSame(['The numbering skips ahead at I.1.2.h.', '1 line outside any article, such as a title page or contents, was left out.'], $r['warnings']);
     }
 
     public function testApplyingNothingChangesNothing(): void
     {
         $n = $this->nodes();
-        $this->assertSame(['nodes' => $n, 'moved' => [], 'added' => [], 'errors' => []], CorporaOutline::apply($n, []));
+        $this->assertSame(['nodes' => $n, 'moved' => [], 'added' => [], 'errors' => [], 'struck' => []], CorporaOutline::apply($n, []));
     }
 
     public function testStrikingAnItemTakesItsChildrenAndClosesTheGap(): void
@@ -119,5 +119,148 @@ final class CorporaOutlineTest extends TestCase
         $this->assertStringContainsString('changed twice', implode("\n", $this->says([$pm, $pm])));
         $this->assertStringContainsString('names a citation', implode("\n", $this->says([$pm], ['title' => 'Amend II.1.1'])));
         $this->assertSame([], array_filter($this->says([$pm]), fn ($s) => str_starts_with($s, 'block')));
+    }
+
+    private const TABLE = "| Office | Shire | Barony |\n|---|---|---|\n| Monarch | Lord | Baronet |\n| Regent | Esquire | Lord |";
+
+    /** What the editor sends back for provisions it was given. */
+    private static function blocks(array $nodes): array
+    {
+        $prev = [];
+        return array_map(function ($n) use (&$prev) {
+            $b = ['kind' => $n['kind'], 'depth' => $n['depth'], 'style' => $n['style'], 'text' => $n['text'], 'was' => $n['cite']];
+            if ($n['kind'] === 'article' && $n['marker'] === '') {
+                $b['label'] = $n['cite'];
+            } elseif ($n['marker'] !== '') {
+                $b['num'] = CorporaOutline::value(strtolower($n['marker']), $n['style'] === 'roman_upper' ? 'roman' : $n['style']);
+            }
+            return $b;
+        }, $nodes);
+    }
+
+    public function testNumberingWhatTheEditorSendsGivesTheSameDocument(): void
+    {
+        $n = CorporaOutline::parse("Article I: One\nSection 1: A\n1. First\na. Sub\n" . self::TABLE . "\n2. Second\n\nMore words.\n4. Skipped\nAppendix A: Terms\nA term.")['nodes'];
+        $this->assertSame(['I', 'I.1', 'I.1.1', 'I.1.1.a', 'I.1.1.a Table 1', 'I.1.2', 'I.1.2 ¶1', 'I.1.4', 'Appendix A', 'Appendix A ¶1'], array_column($n, 'cite'));
+        $this->assertSame($n, CorporaOutline::number(self::blocks($n)));
+
+        $moved = CorporaOutline::number([['kind' => 'article', 'text' => 'x'], ['kind' => 'item', 'depth' => 9, 'text' => 'y'], ['kind' => 'nonsense', 'depth' => -4, 'text' => 'z']]);
+        $this->assertSame([['I', 0], ['I.1', 2], ['I ¶1', 1]], array_map(fn ($m) => [$m['cite'], $m['depth']], $moved), 'depth is held to what the text around it allows');
+    }
+
+    public function testTablesAreReadFromTabsAndComparedByRow(): void
+    {
+        $n = CorporaOutline::parse("Article I: One\nSection 1: A\n1. First\nOffice\tShire\tBarony\nMonarch\tLord\tBaronet\nRegent\tEsquire\tLord\n2. Next")['nodes'];
+        $this->assertSame(self::TABLE, $n[3]['text']);
+        $this->assertSame('I.1.2', $n[4]['cite']);
+
+        $new = str_replace(['Esquire', '| Monarch |'], ['Squire', '| Champion | Esquire | Lord |' . "\n" . '| Monarch |'], self::TABLE);
+        $this->assertSame(['+', '=', '~'], array_column(CorporaOutline::tableDiff(self::TABLE, $new)['rows'], 't'));
+        $this->assertNull(CorporaOutline::tableDiff(self::TABLE, "| a | b |\n| c | d |"), 'different columns have no cell-by-cell comparison');
+        $this->assertSame(['head' => ['a|b', 'c'], 'rows' => [['', 'd']]], CorporaOutline::table(CorporaOutline::tableText(['head' => ['a|b', 'c'], 'rows' => [['', 'd']]])));
+    }
+
+    public function testAProposalCanAddAndStrikeATable(): void
+    {
+        $n   = CorporaOutline::parse("Article I: One\nSection 1: A\n1. First\na. Sub\n2. Second")['nodes'];
+        $add = ['op' => 'insert_after', 'cite' => 'I.1.1', 'original' => 'First', 'text' => self::TABLE];
+        $r   = CorporaOutline::apply($n, [$add]);
+        $this->assertSame(['I', 'I.1', 'I.1.1', 'I.1.1 Table 1', 'I.1.1.a', 'I.1.2'], array_column($r['nodes'], 'cite'));
+        $this->assertSame([], $r['moved']);
+        $back = CorporaOutline::apply($r['nodes'], [['op' => 'strike', 'cite' => 'I.1.1 Table 1', 'original' => self::TABLE]]);
+        $this->assertSame(array_column($n, 'cite'), array_column($back['nodes'], 'cite'));
+        $this->assertStringContainsString('cannot become a table', CorporaOutline::apply($n, [['op' => 'amend', 'cite' => 'I.1.1', 'text' => self::TABLE]])['errors'][0]);
+    }
+
+    public function testLeavesOutContentsPagesHeadersAndPageNumbers(): void
+    {
+        $page = "Kingdom of Crystal Groves Corpora\n12\n";
+        $r    = CorporaOutline::parse("Our Corpora\nArticle I: One\nArticle II: Two\n" . $page . "Article I: One\nSection 1: A\n1. First\n" . $page . "2. Second\n" . str_repeat($page, 4) . "Article II: Two\nSection 1: B\n1. Third");
+        $this->assertSame(['I', 'I.1', 'I.1.1', 'I.1.2', 'II', 'II.1', 'II.1.1'], array_column($r['nodes'], 'cite'));
+        $this->assertStringContainsString('contents page', implode(' ', $r['warnings']));
+        $this->assertStringContainsString('repeats 6 times', implode(' ', $r['warnings']));
+    }
+
+    public function testAFragmentPastesWithoutHeadings(): void
+    {
+        $f = CorporaOutline::fragment("1. First\na. Sub\n2. Second")['nodes'];
+        $this->assertSame([['item', 2, 'First'], ['item', 3, 'Sub'], ['item', 2, 'Second']], array_map(fn ($n) => [$n['kind'], $n['depth'], $n['text']], $f));
+        $this->assertSame('table', CorporaOutline::fragment(self::TABLE)['nodes'][0]['kind']);
+    }
+
+    /** @return list<array{0: string, 1: string, 2: string}> */
+    public static function edits(): array
+    {
+        return [
+            ['Members shall recieve a sticker.', 'Members shall receive a sticker.', 'typo'],
+            ['Members shall recieve a sticker', 'Members shall receive a sticker.', 'typo'],
+            ['The the rolls are kept.', 'The rolls are kept.', 'typo'],
+            ['A member shal attend.', 'A member shall attend.', 'typo'],
+            ['Members  of **the** kingdom.', 'Members of the *kingdom*.', 'typo'],
+            ['The Prime Minister keeps the rolls.', 'The Prime Minister maintains the rolls.', 'reason'],
+            ['Members may vote.', 'Members shall vote.', 'vote'],
+            ['Attend six times.', 'Attend 6 times.', 'vote'],
+            ['Attend 6 times.', 'Attend 5 times.', 'vote'],
+            ['Members may vote.', 'Members may not vote.', 'vote'],
+            ['Members or guests.', 'Members and guests.', 'vote'],
+            ['The Monarch decides.', 'The Regent decides.', 'vote'],
+            ['Members vote.', '', 'vote'],
+            [self::TABLE, str_replace('Baronet', 'Barronet', self::TABLE), 'vote'],
+            [self::TABLE, str_replace('Lord |', 'Duke |', self::TABLE), 'vote'],
+            [self::TABLE, self::TABLE . "\n| Champion | Lord | Lord |", 'vote'],
+        ];
+    }
+
+    #[PHPUnit\Framework\Attributes\DataProvider('edits')]
+    public function testOnlyWordingThatLeavesTheRuleAloneSkipsAVote(string $old, string $new, string $want): void
+    {
+        $r = CorporaOutline::correction($old, $new);
+        $this->assertSame($want, $r['stop'] !== '' ? 'vote' : ($r['ask'] !== '' ? 'reason' : 'typo'), $r['stop'] . $r['ask']);
+    }
+
+    public function testProblemsPointAtWhatNeedsALook(): void
+    {
+        $say = fn (array $n) => array_map(fn ($p) => $p['cite'] . ' ' . $p['level'] . ': ' . $p['text'], CorporaOutline::problems($n));
+        $n   = CorporaOutline::parse("Article I: One\nSection 1: A\n1. See I.1.2 and I.1.9\n2. Second\n4. The the end")['nodes'];
+        $b   = self::blocks($n);
+        $this->assertSame(['I.1.1 warn: Refers to I.1.9, which does not exist.', 'I.1.4 info: The numbering skips ahead here.', 'I.1.4 info: It says "The the".'], $say($n));
+
+        // Something new ahead of item 2 moves it, and the reference is told so.
+        array_splice($b, 3, 0, [['kind' => 'item', 'depth' => 2, 'text' => '']]);
+        unset($b[4]['num'], $b[5]['num']);
+        $n = CorporaOutline::number($b);
+        $this->assertContains('I.1.1 moved: Refers to I.1.2, which is now I.1.3.', $say($n));
+        $this->assertContains('I.1.2 block: This has no text.', $say($n));
+        $r = CorporaOutline::followMoves($n, CorporaOutline::renumbered($n));
+        $this->assertSame('See I.1.3 and I.1.9', $r['nodes'][2]['text']);
+    }
+
+    public function testCompareListsWhatWasRewordedAddedAndRemovedButNotRenumbering(): void
+    {
+        $a = CorporaOutline::parse("Article I: One\nSection 1: A\n1. Alpha comes first here\n2. Bravo is the second line\n3. Charlie\n4. Delta")['nodes'];
+        $b = CorporaOutline::parse("Article I: One\nSection 1: A\n1. A wholly different opening\n2. Alpha comes first here\n3. Bravo is the second rule\n4. Delta")['nodes'];
+        $r = CorporaOutline::compare($a, $b);
+        $this->assertSame([['added', 'I.1.1'], ['changed', 'I.1.3'], ['removed', 'I.1.3']], array_map(fn ($c) => [$c['type'], $c['cite']], $r['changes']));
+        $this->assertSame(2, $r['renumbered']);
+    }
+
+    public function testTrackingKeepsStruckTextInPlace(): void
+    {
+        $n = CorporaOutline::parse("Article I: One\nSection 1: A\n1. Alpha\na. Sub\n2. Bravo\n3. Charlie")['nodes'];
+        $r = CorporaOutline::apply($n, [
+            ['op' => 'strike', 'cite' => 'I.1.1', 'by' => 7], ['op' => 'amend', 'cite' => 'I.1.2', 'text' => 'Bravo!', 'by' => 8], ['op' => 'insert_after', 'cite' => 'I.1.3', 'text' => 'Delta', 'by' => 8],
+        ], true);
+        $got = array_map(fn ($x) => [$x['cite'], $x['was'], $x['change'] ?? '', $x['by']], array_slice($r['nodes'], 2));
+        $this->assertSame([['', 'I.1.1', 'struck', 7], ['', 'I.1.1.a', 'struck', 7], ['I.1.1', 'I.1.2', 'amended', 8], ['I.1.2', 'I.1.3', '', null], ['I.1.3', '', 'added', 8]], $got);
+        $this->assertSame('Bravo', $r['nodes'][4]['before']);
+    }
+
+    public function testNewWordingKeepsTheNumbersItsAuthorWrote(): void
+    {
+        $n    = CorporaOutline::parse("Article I: One\nSection 1: A\n1. Alpha\n2. Bravo\n3. As in I.1.2")['nodes'];
+        $r    = CorporaOutline::apply($n, [['op' => 'strike', 'cite' => 'I.1.1'], ['op' => 'insert_after', 'cite' => 'I.1.3', 'text' => 'Also I.1.2']], true);
+        $live = CorporaOutline::followMoves($r['nodes'], $r['moved'])['nodes'];
+        $this->assertSame(['As in I.1.1', 'Also I.1.2'], [$live[4]['text'], $live[5]['text']]);
+        $this->assertSame(['moves', 'unsure'], array_column(CorporaOutline::brokenReferences($r['nodes'], $r['moved'], $r['struck']), 'kind'));
     }
 }

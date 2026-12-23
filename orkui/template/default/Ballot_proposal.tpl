@@ -13,7 +13,7 @@ $_last = null;
 foreach ($_p['reviews'] as $_r) { if ($_r['verdict'] === 'returned') { $_last = $_r; } }
 ?>
 <div class="bl-body">
-<div class="bl-card bl-head-row"><?=bl_status($_p['status'])?><span class="bl-sub">By <?=bl_h($_p['author'])?>, against <?=bl_h($_p['document']['label'] ?? 'an earlier version')?></span></div>
+<div class="bl-card bl-head-row"><?=bl_status($_p['status'])?><span class="bl-sub">By <?=bl_h($_p['author'])?><?=$_p['document'] ? ', against ' . bl_h($_p['document']['label']) : ''?></span><?php if ($_p['changes'] && $_p['document']): ?><a class="bl-btn bl-btn-small" href="<?=UIR?>Ballot/tracked/<?=$_id?>">Show in the document</a><?php endif; ?></div>
 <?php if ($_p['status'] === 'returned' && $_last): ?><div class="bl-note"><strong><?=bl_h($_last['persona'])?> asked for changes:</strong> <?=nl2br(bl_h($_last['comment']))?></div><?php endif; ?>
 
 <?php if ($_may['edit']): ?>
@@ -26,7 +26,8 @@ foreach ($_p['reviews'] as $_r) { if ($_r['verdict'] === 'returned') { $_last = 
 	<section class="bl-card">
 		<h2>What changes</h2>
 		<div id="bl-changes"></div>
-		<div class="bl-find">
+		<?php if (!$_p['document']): ?><div class="bl-head-row" id="bl-add"><button type="button" class="bl-btn" data-op="amend">Change wording</button><button type="button" class="bl-btn" data-op="insert_after">Add something new</button><button type="button" class="bl-btn" data-op="strike">Strike wording</button></div><?php endif; ?>
+		<div class="bl-find"<?=$_p['document'] ? '' : ' hidden'?>>
 			<label class="bl-field"><span>Find a provision</span><input type="search" id="bl-find" placeholder="Words, or a citation such as II.2.6"></label>
 			<ul id="bl-found" class="bl-found" hidden></ul>
 		</div>
@@ -44,8 +45,8 @@ foreach ($_p['reviews'] as $_r) { if ($_r['verdict'] === 'returned') { $_last = 
 		<?php if ($_may['submit']): ?><button type="button" class="bl-btn bl-btn-go" id="bl-submit">Submit to the committee</button><?php endif; ?></div></div>
 	<?=$_msg?>
 </form>
-<script>window.BlProposal = <?=json_encode(['nodes' => array_map(function ($n) { return [$n['cite'], $n['text'], $n['depth'], $n['kind']]; }, $_p['document']['nodes']), 'changes' => $_p['changes'], 'described' => $_p['described'], 'checks' => $_p['checks']], JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE)?>;</script>
-<script src="<?=HTTP_TEMPLATE?>default/script/ballot-proposal.js?v=<?=filemtime(__DIR__.'/script/ballot-proposal.js')?>" defer></script>
+<script>window.BlProposal = <?=json_encode(['nodes' => array_map(function ($n) { return [$n['cite'], $n['text'], $n['depth'], $n['kind']]; }, $_p['document']['nodes'] ?? []), 'quoted' => !$_p['document'], 'changes' => $_p['changes'], 'described' => $_p['described'], 'checks' => $_p['checks']], JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE)?>;</script>
+<?=bl_scripts(['corpora-outline', 'corpora-field', 'ballot-proposal'])?>
 <?php else: ?>
 <article class="bl-card"><?=bl_proposal_body($_p)?><?php if ($_p['status'] === 'submitted' && $_p['checks']): ?><h3>Checks</h3><?=bl_checks($_p['checks'])?><?php endif; ?></article>
 <?php endif; ?>
