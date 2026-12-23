@@ -234,6 +234,20 @@ final class RegaliaLifecycleTest extends TestCase
         $this->assertNothingLeft($from);
     }
 
+    /** A self job shows no sizes, so it must not replace a job that does. */
+    public function testMergeKeepsAGivenJobBesideALongerSelfJob(): void
+    {
+        [$from, $to, $wearer] = [$this->player('from'), $this->player('to'), $this->player('other')];
+        $given = $this->assignment($wearer, $to, 'hood', $this->officer(), 30);
+        $self = $this->assignment($wearer, $from, 'hood', $from, 90);
+
+        $this->assertTrue(Regalia::mergePlayers($from, $to));
+
+        $this->assertOpen($given, $wearer, $to);
+        $this->assertSame(['hood'], Regalia::access($to, $wearer)['Pieces']);
+        $this->assertSame($to, (int) $this->row($self)['created_by']);
+    }
+
     public function testMergeEndsAssignmentsThatWouldMakeTheSurvivorTheirOwnMaker(): void
     {
         $from = $this->player('from');

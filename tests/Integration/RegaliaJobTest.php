@@ -74,8 +74,11 @@ final class RegaliaJobTest extends TestCase
     private function item(string $piece = 'belt', int $maker = 0, int $recipient = 0): array
     {
         $line = $this->line($recipient);
+        $maker = $maker ?: $this->maker;
+        // The line's columns match its one item, as every write leaves them.
+        $this->set('court_award', "court_award_id = {$line}", "regalia_maker_id = {$maker}, regalia_status = " . Court::REGALIA_ASSIGNED);
 
-        return [$line, $this->fixture->addItem($line, $piece, ['maker_id' => $maker ?: $this->maker, 'status' => Court::REGALIA_ASSIGNED])];
+        return [$line, $this->fixture->addItem($line, $piece, ['maker_id' => $maker, 'status' => Court::REGALIA_ASSIGNED])];
     }
 
     /** item(), sent by the officer. @return array{int, int, int} line, item, job */
@@ -541,6 +544,83 @@ final class RegaliaJobTest extends TestCase
         $this->assertSame($before, $this->job($job));
         $this->assertSame(1, $this->fixture->count('regalia_assignment', "item_id = {$item}"));
         $this->assertSame(1, Regalia::assign($second, $this->wearer, $second, 'belt')['Status']);
+    }
+
+    /** Their access would otherwise outlast the office that lets them renew. */
+    public function testAMakerWhoIsAnOfficerCannotRenewAJobSomeoneGaveThem(): void
+    {
+        $second = $this->standing($this->fixture->addParkOfficer($this->park, 'second'));
+        [, , $job] = $this->sent('hood', $second);
+        $before = $this->job($job);
+
+        $this->assertSame(1, Regalia::renew($second, $job)['Status']);
+        $this->assertSame($before, $this->job($job));
+        $this->assertSame(['Status' => 0], Regalia::renew($this->officer, $job));
+    }
+
+    public function testASelfJobNeverStandsInTheWayOfAGivenOne(): void
+    {
+        $second = $this->standing($this->fixture->addParkOfficer($this->park, 'second'));
+        foreach (['renew', 'send'] as $how) {
+            [, $item, $given] = $this->sent('hood', $second);
+            $this->set('regalia_assignment', "assignment_id = {$given}", 'expires_at = NOW() - INTERVAL 1 DAY');
+            $this->assertSame('On your work list.', RegaliaCourt::send($second, $item, $second, 'hood')['Message']);
+            $own = $this->jobOf($item);
+            $this->assertNotSame($given, $own);
+
+            $reply = $how === 'renew' ? Regalia::renew($this->officer, $given) : RegaliaCourt::send($this->officer, $item, $second, 'hood');
+
+            $this->assertSame(0, $reply['Status'], $how);
+            $this->assertSame(1, $this->fixture->count('regalia_assignment', "assignment_id = {$given} AND ended_at IS NULL AND expires_at > NOW()"), $how);
+        }
+        // A real send replaces the maker's own entry, so the piece is listed once.
+        $this->assertSame('removed', $this->job($own)['end_reason']);
+        $this->assertSame(1, $this->fixture->count('regalia_assignment', "item_id = {$item} AND ended_at IS NULL"));
+    }
+
+    public function testASuspendedMakerIsNotToldTheSizesAreComplete(): void
+    {
+        $this->sent('hood');
+        $told = count($this->notices($this->maker));
+        $this->standing($this->maker, 0, 1);
+
+        $this->assertContains('hood', $this->save($this->wearer, ['head' => '22', 'hood_drape' => '30'])['Unlocked']);
+
+        $this->assertCount($told, $this->notices($this->maker));
+    }
+
+    /** A conversion ends every job; one written just after it would reopen if the status were undone. */
+    public function testAJobWaitingOnALegendConversionIsRefused(): void
+    {
+        [, $item] = $this->item('hood');
+        $calls = [
+            "RegaliaCourt::send({$this->officer}, {$item}, {$this->maker}, 'hood')",
+            "Regalia::assign({$this->officer}, {$this->wearer}, {$this->maker}, 'belt')",
+        ];
+        foreach ($calls as $call) {
+            $this->fixture->pdo()->beginTransaction();
+            $this->set('mundane', "mundane_id = {$this->wearer}", 'is_legend = 1');
+            $child = proc_open(
+                [PHP_BINARY, '-r', "require 'tests/bootstrap.php'; fwrite(STDERR, 'ready'); echo json_encode({$call});"],
+                [1 => ['pipe', 'w'], 2 => ['pipe', 'w']],
+                $pipes,
+                dirname(__DIR__, 2)
+            );
+            $ready = '';
+            while (!str_contains($ready, 'ready') && !feof($pipes[2])) {
+                $ready .= (string) fread($pipes[2], 1024);
+            }
+            usleep(700000);
+            $waited = proc_get_status($child)['running'];
+            $this->fixture->pdo()->commit();
+            $reply = json_decode((string) strstr((string) stream_get_contents($pipes[1]), '{'), true);
+            proc_close($child);
+            $this->set('mundane', "mundane_id = {$this->wearer}", 'is_legend = 0');
+
+            $this->assertTrue($waited, $call);
+            $this->assertContains($reply['Status'] ?? null, [1, 3], $call);
+            $this->assertSame(0, $this->fixture->count('regalia_assignment', "mundane_id = {$this->wearer}"), $call);
+        }
     }
 
     // ---- Surprises ---------------------------------------------------------

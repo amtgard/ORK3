@@ -730,6 +730,10 @@ class Regalia
 
         $notify = false;
         $result = self::transaction($playerId, static function () use ($uid, $playerId, $makerId, $piece, $label, $note, &$notify): array {
+            // Again, now that a Legend conversion cannot slip in between.
+            if ((int) (self::mundaneRow($playerId)['is_legend'] ?? 1) !== 0) {
+                return self::refuse(3, 'Only an officer or regalia coordinator over this player can assign a maker.');
+            }
             [$id, $notify] = self::asUtf8mb4(static fn (): array => self::insertJob($uid, $playerId, $makerId, $piece, $label, $note));
 
             return ['Status' => 0, 'AssignmentId' => $id];
@@ -857,7 +861,11 @@ class Regalia
     {
         try {
             self::endStaleCourtAssignments("a.mundane_id = {$playerId}");
-            $jobs = self::jobRows("a.mundane_id = {$playerId} AND a.piece IN (" . implode(',', array_map(self::quote(...), $pieces)) . ')');
+            $jobs = array_filter(
+                self::jobRows("a.mundane_id = {$playerId} AND a.piece IN (" . implode(',', array_map(self::quote(...), $pieces)) . ')'),
+                // A suspended or penalty-boxed maker cannot see the job, so hears nothing of it.
+                static fn (array $job): bool => self::mayMake((int) $job['maker_id'])
+            );
         } catch (Throwable $e) {
             error_log('Regalia: jobs unreadable after a save by player ' . $playerId . ' (' . get_class($e) . ')');
             return;
@@ -912,9 +920,11 @@ class Regalia
 
     /**
      * Give a not-ended assignment, expired or not, six more months from now.
-     * Only an officer or coordinator over the recipient; the maker cannot.
+     * Only an officer or coordinator over the recipient. A maker who is one
+     * cannot renew a job somebody else gave them: it would outlast their office.
      * Status 1 when another open job has the same player, maker, piece and
-     * item, so two rows never grant the same thing.
+     * item, so two rows never grant the same thing. A self job grants nothing,
+     * so it never stands in the way of a given one.
      *
      * @return array{Status: int, Error?: string}
      */
@@ -927,11 +937,15 @@ class Regalia
         if ($row['ended_at'] !== null) {
             return self::refuse(1, 'That assignment has already ended.');
         }
+        $own = (int) $row['created_by'] === (int) $row['maker_id'];
+        if ((int) $row['maker_id'] === $uid && !$own) {
+            return self::refuse(1, 'You are the maker. Ask another officer or regalia coordinator to renew this.');
+        }
         if (self::rows(
             'SELECT 1 FROM ' . DB_PREFIX . 'regalia_assignment
              WHERE mundane_id = ' . (int) $row['mundane_id'] . ' AND maker_id = ' . (int) $row['maker_id'] . '
                AND piece = ' . self::quote((string) $row['piece']) . ' AND item_id = ' . (int) $row['item_id'] . '
-               AND court_award_id = ' . (int) $row['court_award_id'] . "
+               AND court_award_id = ' . (int) $row['court_award_id'] . ' AND created_by ' . ($own ? '=' : '<>') . " maker_id
                AND assignment_id <> {$assignmentId} AND " . self::OPEN . ' LIMIT 1'
         )) {
             return self::refuse(1, 'This maker already has an open assignment for that piece.');
@@ -1445,6 +1459,8 @@ class Regalia
               AND b.piece = a.piece AND b.item_id = a.item_id AND b.court_award_id = a.court_award_id
               AND (b.expires_at > a.expires_at OR (b.expires_at = a.expires_at AND b.assignment_id > a.assignment_id))
               AND b.ended_at IS NULL AND b.expires_at > NOW()
+              -- A self job grants nothing, so it never replaces one that does.
+              AND (b.created_by <> b.maker_id OR a.created_by = a.maker_id)
              SET {$end}
              WHERE (a.mundane_id = {$to} OR a.maker_id = {$to}) AND a.ended_at IS NULL AND a.expires_at > NOW()"
         );

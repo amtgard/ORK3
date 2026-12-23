@@ -312,7 +312,7 @@ class Legend
             self::vacateSeats($uid, $mundaneId);
             self::deleteItems($items, ...array_keys(self::DELETED_BY_ID));
             self::write('DELETE FROM ' . DB_PREFIX . 'authorization WHERE mundane_id = ' . $mundaneId);
-            self::clearCourtRoles($items);
+            self::clearCourtRoles($items, $mundaneId);
             Regalia::endAllForLegend($mundaneId, $uid);
 
             self::write('UPDATE ' . DB_PREFIX . 'mundane SET is_legend = 1, legend_year = ' . $year . ', legend_wall = ' . $wall . ', active = 0 WHERE mundane_id = ' . $mundaneId);
@@ -1266,7 +1266,7 @@ class Legend
     }
 
     /** Clear the recorder, giver, grantor and regalia maker roles named in $items. The award lines themselves stay. */
-    private static function clearCourtRoles(array $items): void
+    private static function clearCourtRoles(array $items, int $mundaneId): void
     {
         $courts = self::idsOf($items, 'court_recorder');
         if ($courts) {
@@ -1285,7 +1285,7 @@ class Legend
         if ($lines) {
             self::write('UPDATE ' . DB_PREFIX . 'court_award SET ' . $noGrantor . ', row_version = row_version + 1 WHERE court_award_id IN (' . implode(',', $lines) . ')');
         }
-        RegaliaCourt::clearMakers(self::idsOf($items, 'court_regalia_item'));
+        RegaliaCourt::clearMakers(self::idsOf($items, 'court_regalia_item'), $mundaneId);
     }
 
     /**

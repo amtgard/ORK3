@@ -350,9 +350,6 @@ class RegaliaCourt extends Regalia
         if ($recipient <= 0 || $uid === $recipient || !(self::isOfficerFor($uid, $recipient) || self::isCoordinatorFor($uid, $recipient))) {
             return self::refuse(3, 'An officer or regalia coordinator over this player can send this to the maker.');
         }
-        if (Legend::isLegend($recipient)) {
-            return self::refuse(1, 'This player is a Legend, so their sizes can no longer be shared.');
-        }
         $notify = false;
         $message = '';
         $result = self::lockedLine($courtAwardId, static function (array $line) use ($uid, $itemId, $makerId, $piece, $recipient, &$notify, &$message): array {
@@ -361,6 +358,9 @@ class RegaliaCourt extends Regalia
                 return self::refuse(9, 'This piece or its maker has changed. Look again before you send it.');
             }
             $why = match (true) {
+                // Read under the recipient's lock: a conversion ends every open job, and
+                // one slipped in after it would open again if the status were removed.
+                (int) (self::mundaneRow($recipient)['is_legend'] ?? 1) !== 0 => 'This player is a Legend, so their sizes can no longer be shared.',
                 $line['status'] === 'cancelled' => 'This award was skipped, so its regalia cannot be sent.',
                 $makerId <= 0 => 'Choose a maker first.',
                 $makerId === $recipient => 'The maker is the recipient, so there is nothing to send.',
@@ -412,6 +412,10 @@ class RegaliaCourt extends Regalia
         $self = $uid === $maker;
         if ($self && $given !== null && (int) $given['live'] === 1) {
             return [false, 'This is already on your work list.'];
+        }
+        if (!$self && $given !== null && $own !== null) {
+            // The maker listed it themselves while the given job had run out.
+            self::write('UPDATE ' . DB_PREFIX . "regalia_assignment SET ended_at = NOW(), ended_by = {$uid}, end_reason = 'removed' WHERE assignment_id = " . (int) $own['assignment_id']);
         }
         $row = $self ? $own : ($given ?? $own);
         if ($row !== null) {
@@ -534,6 +538,7 @@ class RegaliaCourt extends Regalia
             return;
         }
         $in = implode(',', $ids);
+        self::adoptColumns($ids);
         self::endStaleCourtAssignments("a.court_award_id IN ({$in})");
         self::write(
             'DELETE i FROM ' . DB_PREFIX . 'court_regalia_item i
@@ -652,15 +657,15 @@ class RegaliaCourt extends Regalia
     /**
      * Take the maker off these items for a player who became a Legend, inside
      * Legend::convert()'s transaction. An Assigned piece needs a maker again. The
-     * caller ends the jobs.
+     * caller ends the jobs. An item given to another maker meanwhile keeps them.
      *
      * @param list<int> $itemIds
      */
-    public static function clearMakers(array $itemIds): void
+    public static function clearMakers(array $itemIds, int $makerId): void
     {
         $ids = self::ids($itemIds);
         if ($ids) {
-            self::dropMakers('item_id IN (' . implode(',', $ids) . ')');
+            self::dropMakers("maker_id = {$makerId} AND item_id IN (" . implode(',', $ids) . ')');
         }
     }
 
@@ -793,9 +798,15 @@ class RegaliaCourt extends Regalia
         ];
     }
 
-    /** A line with no items whose columns name a maker or progress: that becomes an unnamed item. */
+    /**
+     * Take in what old code wrote to the columns while a deploy was under way, as
+     * the backfill does, or the mirror would erase it. A line with one item: its
+     * maker and status follow the columns, which new code keeps equal. A line with
+     * no items whose columns name a maker or progress: that becomes an unnamed item.
+     */
     private static function adoptLegacy(array $line): void
     {
+        self::adoptColumns([(int) $line['court_award_id']]);
         $status = (int) $line['regalia_status'];
         $maker = (int) $line['regalia_maker_id'];
         if (($maker > 0 || !in_array($status, [Court::REGALIA_PENDING, Court::REGALIA_NOT_NEEDED], true))
@@ -803,6 +814,30 @@ class RegaliaCourt extends Regalia
             self::write(
                 'INSERT INTO ' . DB_PREFIX . 'court_regalia_item (court_award_id, piece, maker_id, status, sort_order)
                  VALUES (' . (int) $line['court_award_id'] . ", 'other', {$maker}, {$status}, 1)"
+            );
+        }
+    }
+
+    /**
+     * The single-item half of adoptLegacy(), and step 1 of the backfill.
+     *
+     * @param list<int> $courtAwardIds
+     */
+    private static function adoptColumns(array $courtAwardIds): void
+    {
+        $items = DB_PREFIX . 'court_regalia_item';
+        $stale = self::ids(array_column(self::rows(
+            "SELECT MAX(i.item_id) AS item_id FROM {$items} i
+             JOIN " . DB_PREFIX . 'court_award ca ON ca.court_award_id = i.court_award_id
+             WHERE i.court_award_id IN (' . implode(',', self::ids($courtAwardIds)) . ')
+             GROUP BY i.court_award_id, ca.regalia_maker_id, ca.regalia_status
+             HAVING COUNT(*) = 1 AND (MAX(i.maker_id) <> IFNULL(ca.regalia_maker_id, 0) OR MAX(i.status) <> ca.regalia_status)'
+        ), 'item_id'));
+        if ($stale) {
+            self::write(
+                "UPDATE {$items} i JOIN " . DB_PREFIX . 'court_award ca ON ca.court_award_id = i.court_award_id
+                 SET i.maker_id = IFNULL(ca.regalia_maker_id, 0), i.status = ca.regalia_status
+                 WHERE i.item_id IN (' . implode(',', $stale) . ')'
             );
         }
     }
@@ -944,13 +979,21 @@ class RegaliaCourt extends Regalia
      * A locked line's items by id, in order, as they are now and not as the
      * transaction's snapshot has them.
      *
+     * Locked by primary key. FOR UPDATE on court_award_id would lock the gap where
+     * a new item goes, so two officers each adding a first piece to different
+     * lines would deadlock.
+     *
      * @return array<int, array<string, mixed>>
      */
     private static function lineItems(int $courtAwardId): array
     {
-        return array_column(self::rows(
-            'SELECT item_id, piece, label, maker_id, status, notes, sort_order FROM ' . DB_PREFIX . "court_regalia_item
-             WHERE court_award_id = {$courtAwardId} ORDER BY sort_order, item_id FOR UPDATE"
+        $ids = self::ids(array_column(self::rows(
+            'SELECT item_id FROM ' . DB_PREFIX . "court_regalia_item WHERE court_award_id = {$courtAwardId}"
+        ), 'item_id'));
+
+        return !$ids ? [] : array_column(self::rows(
+            'SELECT item_id, piece, label, maker_id, status, notes, sort_order FROM ' . DB_PREFIX . 'court_regalia_item FORCE INDEX (PRIMARY)
+             WHERE item_id IN (' . implode(',', $ids) . ') ORDER BY sort_order, item_id FOR UPDATE'
         ), null, 'item_id');
     }
 

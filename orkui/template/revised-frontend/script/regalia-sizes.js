@@ -968,7 +968,7 @@
         if (!id) return;
         if (page.querySelector('.rg-maker[data-maker-id="' + id + '"]')) { R.say(makerMsg, name + ' is already on your list.', false); return; }
         R.confirmInRow(makerHolder, 'Let ' + name + ' see all your sizes and style?', 'Let ' + name + ' see them', function (restore) {
-            send('addmaker', { MakerId: id }).then(function (r) {
+            send('addmaker/' + encodeURIComponent(PID), { MakerId: id }).then(function (r) {
                 restore();
                 if (r.status !== 0) { R.say(makerMsg, whyNot(r, 'Please try again.'), true); return; }
                 $('rg-makers').appendChild(makerRow(id, name));
@@ -1000,7 +1000,7 @@
         if (!btn) return;
         var row = btn.closest('.rg-maker');
         R.confirmInRow(btn.parentNode, 'Take them off your list?', 'Remove', function (restore) {
-            send('removemaker', { MakerId: row.getAttribute('data-maker-id') }).then(function (r) {
+            send('removemaker/' + encodeURIComponent(PID), { MakerId: row.getAttribute('data-maker-id') }).then(function (r) {
                 if (r.status !== 0) { restore(); R.say(makerMsg, whyNot(r, 'Please try again.'), true); return; }
                 row.parentNode.removeChild(row);
                 R.say(makerMsg, 'Removed from your list.', false);

@@ -59,17 +59,17 @@ class Controller_RegaliaAjax extends Controller
         $this->reply(fn (): array => $this->Regalia->hide_card($uid));
     }
 
-    /** Let MakerId read my whole profile. */
+    /** Let MakerId read my whole profile. {playerId}, when sent, must be me. */
     public function addmaker($p = null)
     {
-        $uid = $this->requirePost();
+        $uid = $this->requireOwner($p);
         $this->reply(fn (): array => $this->Regalia->add_maker($uid, $this->id($_POST['MakerId'] ?? '')));
     }
 
-    /** Take MakerId off my list. */
+    /** Take MakerId off my list. {playerId}, when sent, must be me. */
     public function removemaker($p = null)
     {
-        $uid = $this->requirePost();
+        $uid = $this->requireOwner($p);
         $this->reply(fn (): array => $this->Regalia->remove_maker($uid, $this->id($_POST['MakerId'] ?? '')));
     }
 
@@ -212,8 +212,8 @@ class Controller_RegaliaAjax extends Controller
     }
 
     /**
-     * These two act on the caller alone, so the page names its player: a tab
-     * left open while somebody else signed in must not touch their sizes.
+     * These act on the caller alone, so the page names its player: a tab left
+     * open while somebody else signed in must not touch their sizes or makers.
      */
     private function requireOwner(mixed $playerId): int
     {

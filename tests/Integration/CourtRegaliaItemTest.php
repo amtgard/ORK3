@@ -256,6 +256,55 @@ final class CourtRegaliaItemTest extends TestCase
         $this->assertSame([], $this->items($line));
     }
 
+    /** Old code edits the columns of a line already backfilled, before the new code is live. */
+    public function testAnOldEditOfAOneItemLineIsKeptByTheNextWriteOrHook(): void
+    {
+        [$before, $after] = [$this->player('before'), $this->player('after')];
+        $next = [
+            'write' => fn (int $line, int $item): bool => RegaliaCourt::updateItem($this->officer, $item, ['Notes' => 'n'], 0)['Status'] === 0,
+            'skip' => fn (int $line, int $item): bool => $this->court->skipAward($line),
+        ];
+        foreach ($next as $how => $do) {
+            $line = $this->line();
+            $item = $this->fixture->addItem($line, 'other', ['maker_id' => $before, 'status' => 1]);
+            $this->setLine($line, ['regalia_maker_id' => $after, 'regalia_status' => 4]);
+
+            $this->assertTrue($do($line, $item), $how);
+
+            $this->assertSame([4, $after], $this->mirror($line), $how);
+            $this->assertSame([$after, 4], [(int) $this->fixture->value('court_regalia_item', 'maker_id', "item_id = {$item}"), (int) $this->fixture->value('court_regalia_item', 'status', "item_id = {$item}")], $how);
+        }
+    }
+
+    /** Two officers each adding a first piece to different lines must not deadlock. */
+    public function testReadingALinesItemsDoesNotBlockAnotherLinesFirstPiece(): void
+    {
+        global $DB;
+        [$mine, $theirs] = [$this->line(), $this->line()];
+        $read = new ReflectionMethod(RegaliaCourt::class, 'lineItems');
+        $DB->BeginTrans();
+        try {
+            $this->assertSame([], $read->invoke(null, $mine));
+            $this->fixture->pdo()->exec('SET innodb_lock_wait_timeout = 1');
+            $this->assertGreaterThan(0, $this->fixture->addItem($theirs, 'belt'));
+        } finally {
+            $DB->RollbackTrans();
+        }
+    }
+
+    /** A maker changed between a Legend's list and its write keeps the credit. */
+    public function testClearingALegendsItemsLeavesAnotherMakersCredit(): void
+    {
+        [$legend, $other] = [$this->player('legend'), $this->player('other')];
+        $line = $this->line();
+        $item = $this->fixture->addItem($line, 'belt', ['maker_id' => $other, 'status' => 1]);
+
+        RegaliaCourt::clearMakers([$item], $legend);
+        $this->assertSame([['belt', '', $other, 1, '']], $this->items($line));
+        RegaliaCourt::clearMakers([$item], $other);
+        $this->assertSame([['belt', '', 0, 0, '']], $this->items($line));
+    }
+
     public function testNamingAMakerGivesNoAccessAndNoNotice(): void
     {
         $recipient = $this->player();

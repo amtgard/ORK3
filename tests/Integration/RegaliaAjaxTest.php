@@ -217,6 +217,17 @@ final class RegaliaAjaxTest extends TestCase
         $this->assertSame([], Regalia::makers($me));
     }
 
+    /** A tab left open while somebody else signed in must not share their sizes. */
+    public function test_picking_a_maker_from_another_players_page_is_refused(): void
+    {
+        [$me, $previous, $maker] = [$this->player('me'), $this->player('previous'), $this->player('maker')];
+        $this->assertSame(3, $this->call($me, 'addmaker', (string) $previous, ['MakerId' => (string) $maker])['status']);
+        $this->assertSame('none', Regalia::access($maker, $me)['Level']);
+        $this->assertSame(0, $this->call($me, 'addmaker', (string) $me, ['MakerId' => (string) $maker])['status']);
+        $this->assertSame(3, $this->call($me, 'removemaker', (string) $previous, ['MakerId' => (string) $maker])['status']);
+        $this->assertSame('full', Regalia::access($maker, $me)['Level']);
+    }
+
     public function test_assigning_renewing_removing_and_finishing(): void
     {
         $me = $this->player();
