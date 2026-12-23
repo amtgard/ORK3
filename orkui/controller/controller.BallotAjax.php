@@ -198,7 +198,7 @@ class Controller_BallotAjax extends Controller
     {
         $this->act(function ($uid, $in) {
             $p = $this->Ballot->corpora()->saveProposal($uid, (int) $in['proposal_id'], self::proposalFields($in));
-            return ['described' => $p['described'], 'checks' => $p['checks']];
+            return ['described' => $p['described'], 'checks' => $p['checks'], 'revision' => $p['revision']];
         });
     }
 
@@ -233,7 +233,7 @@ class Controller_BallotAjax extends Controller
 
     public function corpora_current()
     {
-        $this->act(fn ($uid, $in) => $this->Ballot->corpora()->makeCurrent($uid, (int) $in['document_id']));
+        $this->act(fn ($uid, $in) => $this->Ballot->corpora()->makeCurrent($uid, (int) $in['document_id'], !empty($in['replace'])));
     }
 
     public function corpora_delete()
@@ -264,7 +264,7 @@ class Controller_BallotAjax extends Controller
             if (!is_array($blocks)) {
                 throw new BallotRefusal('The document did not arrive whole. Try saving again.');
             }
-            return $this->Ballot->corpora()->saveOutline($uid, (int) $in['document_id'], (string) ($in['revision'] ?? ''), array_values($blocks), !empty($in['force']), !empty($in['follow']));
+            return $this->Ballot->corpora()->saveOutline($uid, (int) $in['document_id'], (string) ($in['revision'] ?? ''), array_values($blocks), !empty($in['force']), !empty($in['follow']), array_map('intval', (array) ($in['keep'] ?? [])));
         });
     }
 

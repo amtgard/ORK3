@@ -16,7 +16,7 @@
 	var find = document.getElementById('bl-find');
 	var saved = document.getElementById('bl-saved');
 	var msg = form.querySelector('.bl-msg');
-	var dirty = false, timer, seq = 0;
+	var dirty = false, edits = 0, revision = P.revision, timer, seq = 0;
 
 	var F = window.CorporaField, O = window.Outline, el = F.el;
 	function html(tag, cls, inner) { var x = el(tag, cls); x.innerHTML = inner; return x; }
@@ -202,12 +202,14 @@
 		var d = new FormData(form);
 		d.append('proposal_id', form.dataset.id);
 		d.append('kingdom_id', form.dataset.kingdom);
+		d.append('revision', revision);
 		if (P.quoted) { d.append('quoted', '1'); }
 		d.append('changes', JSON.stringify(changes));
 		return d;
 	}
 	function touched() {
 		dirty = true;
+		edits++;
 		saved.textContent = 'Not saved';
 		clearTimeout(timer);
 		timer = setTimeout(function () {
@@ -220,23 +222,37 @@
 	form.addEventListener('input', function (e) { if (e.target !== find && !box.contains(e.target)) { touched(); } });
 	form.addEventListener('submit', function (e) { e.preventDefault(); });
 
-	document.getElementById('bl-save').onclick = function () {
+	/* Someone else saved first: say so, and let this writer choose. */
+	function send(action, force) {
+		var d = body();
+		if (force) { d.append('force', '1'); }
+		return window.BlSend(action, d).catch(function (err) {
+			if (err.code !== 9) { throw err; }
+			return window.BlAsk('Someone else changed this proposal since you opened it. Replace their version with yours?', ['Go back keeps both for now: copy what you need, then reload to see theirs.'], 'Replace theirs').then(function (yes) {
+				if (!yes) { throw err; }
+				return send(action, true);
+			});
+		});
+	}
+	function save() {
+		var at = edits;
 		saved.textContent = 'Saving';
-		window.BlSend('proposal_save', body()).then(function (d) {
-			dirty = false;
-			saved.textContent = 'Saved';
+		return send('proposal_save').then(function (d) {
+			revision = d.revision;
+			dirty = edits !== at;
+			saved.textContent = dirty ? 'Not saved' : 'Saved';
 			window.BlSay(msg, '');
-			live(d.described);
-			checks(d.checks);
-		}).catch(function (err) { saved.textContent = 'Not saved'; window.BlSay(msg, err.message); });
-	};
+			if (!dirty) { live(d.described); checks(d.checks); }
+		}).catch(function (err) { saved.textContent = 'Not saved'; throw err; });
+	}
+	function trouble(err) { window.BlSay(msg, err.message); }
+	document.getElementById('bl-save').onclick = function () { save().catch(trouble); };
 	var submit = document.getElementById('bl-submit');
 	if (submit) {
 		submit.onclick = function () {
 			window.BlAsk('Submit this to the corpora committee? You can edit it again only if they send it back.', null, 'Submit').then(function (yes) {
 				if (!yes) { return; }
-				window.BlSend('proposal_submit', body()).then(function () { dirty = false; window.location.reload(); })
-					.catch(function (err) { window.BlSay(msg, err.message); });
+				save().then(function () { return send('proposal_submit'); }).then(function () { dirty = false; window.location.reload(); }).catch(trouble);
 			});
 		};
 	}

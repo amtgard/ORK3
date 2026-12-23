@@ -45,13 +45,13 @@ foreach ($_p['reviews'] as $_r) { if ($_r['verdict'] === 'returned') { $_last = 
 		<?php if ($_may['submit']): ?><button type="button" class="bl-btn bl-btn-go" id="bl-submit">Submit to the committee</button><?php endif; ?></div></div>
 	<?=$_msg?>
 </form>
-<script>window.BlProposal = <?=json_encode(['nodes' => array_map(function ($n) { return [$n['cite'], $n['text'], $n['depth'], $n['kind']]; }, $_p['document']['nodes'] ?? []), 'quoted' => !$_p['document'], 'changes' => $_p['changes'], 'described' => $_p['described'], 'checks' => $_p['checks']], JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE)?>;</script>
+<script>window.BlProposal = <?=json_encode(['nodes' => array_map(function ($n) { return [$n['cite'], $n['text'], $n['depth'], $n['kind']]; }, $_p['document']['nodes'] ?? []), 'quoted' => !$_p['document'], 'changes' => $_p['changes'], 'revision' => $_p['revision'], 'described' => $_p['described'], 'checks' => $_p['checks']], JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE)?>;</script>
 <?=bl_scripts(['corpora-outline', 'corpora-field', 'ballot-proposal'])?>
 <?php else: ?>
 <article class="bl-card"><?=bl_proposal_body($_p)?><?php if ($_p['status'] === 'submitted' && $_p['checks']): ?><h3>Checks</h3><?=bl_checks($_p['checks'])?><?php endif; ?></article>
 <?php endif; ?>
 
-<?php if ($_p['reviews'] || $_may['review']): ?>
+<?php if ($_p['reviews'] || $_may['return']): ?>
 <section class="bl-card"><h2>Committee</h2>
 	<?php if ($_p['status'] === 'submitted' && $_p['tally']['size']): ?><p><?=$_p['tally']['forward']?> of <?=$_p['tally']['needed']?> votes needed to forward it<?=$_p['tally']['against'] ? ', ' . $_p['tally']['against'] . ' against' : ''?>.</p>
 	<?php elseif ($_p['status'] === 'submitted'): ?><p>This kingdom has not listed its committee, so an officer can forward it.</p><?php endif; ?>
@@ -59,7 +59,9 @@ foreach ($_p['reviews'] as $_r) { if ($_r['verdict'] === 'returned') { $_last = 
 	<?php if ($_may['review']): ?><form data-bl="proposal_review"><input type="hidden" name="proposal_id" value="<?=$_id?>"><label class="bl-field"><span>Comment</span><textarea name="comment" rows="3" maxlength="4000"></textarea></label><?=$_msg?>
 		<div class="bl-head-row"><?php if ($_may['vote']): ?><button class="bl-btn" name="verdict" value="forward">Vote to forward</button><button class="bl-btn" name="verdict" value="against">Vote against</button><?php endif; ?>
 		<button class="bl-btn" name="verdict" value="comment">Comment only</button><button class="bl-btn" name="verdict" value="returned">Ask for changes</button>
-		<?php if ($_may['finalize']): ?><button class="bl-btn bl-btn-go" name="verdict" value="finalized">Forward to the Althing</button><?php endif; ?></div></form><?php endif; ?>
+		<?php if ($_may['finalize']): ?><button class="bl-btn bl-btn-go" name="verdict" value="finalized">Forward to the Althing</button><?php endif; ?></div></form>
+	<?php elseif ($_may['return']): ?><?php if ($_p['checks']): ?><?=bl_checks(array_filter($_p['checks'], function ($c) { return $c['level'] === 'block'; }))?><?php endif; ?>
+	<details><summary>Send it back to its author</summary><form data-bl="proposal_review"><input type="hidden" name="proposal_id" value="<?=$_id?>"><input type="hidden" name="verdict" value="returned"><label class="bl-field"><span>What needs changing</span><textarea name="comment" rows="3" maxlength="4000" required></textarea></label><?=$_msg?><button class="bl-btn">Send it back</button></form></details><?php endif; ?>
 </section>
 <?php endif; ?>
 

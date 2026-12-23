@@ -3,6 +3,8 @@
      form[data-bl=action]        posts its fields to BallotAjax/action
      button[data-bl-do=action]   posts its other data-* attributes
      data-confirm                asks first; data-done shows a note, no reload
+     data-bl-save=selector       saves that form first, if it was edited
+     data-bl-link=route          copies the address of a page
      data-bl-when="name=a,b"     shown (and submitted) only while that holds */
 (function () {
 	'use strict';
@@ -28,7 +30,8 @@
 	}
 	window.BlSay = say;
 
-	function ask(text, list, ok) {
+	/* Resolves true or false. With pick, the list is tickable and it resolves to the ticked indexes, or false. */
+	function ask(text, list, ok, pick) {
 		return new Promise(function (resolve) {
 			var d = document.createElement('dialog');
 			d.className = 'bl-dialog';
@@ -37,7 +40,17 @@
 			d.appendChild(p);
 			if (list) {
 				var ul = document.createElement('ul');
-				list.forEach(function (t) { var li = document.createElement('li'); li.textContent = t; ul.appendChild(li); });
+				list.forEach(function (t) { var li = document.createElement('li'); 
+					if (pick) {
+						var l = document.createElement('label'), c = document.createElement('input');
+						c.type = 'checkbox';
+						c.checked = true;
+						l.append(c, ' ' + t);
+						li.appendChild(l);
+					} else { li.textContent = t; }
+					ul.appendChild(li);
+				});
+				if (pick) { ul.className = 'is-pick'; }
 				d.appendChild(ul);
 			}
 			var row = document.createElement('div');
@@ -51,7 +64,12 @@
 				row.appendChild(x);
 			});
 			d.appendChild(row);
-			d.addEventListener('close', function () { resolve(d.returnValue === 'yes'); d.remove(); });
+			d.addEventListener('close', function () {
+				var on = [];
+				$$('.is-pick input', d).forEach(function (c, i) { if (c.checked) { on.push(i); } });
+				resolve(d.returnValue === 'yes' ? (pick ? on : true) : false);
+				d.remove();
+			});
 			document.body.appendChild(d);
 			d.showModal();
 		});
@@ -118,16 +136,39 @@
 		if (!b || b.disabled) { return; }
 		e.preventDefault();
 		var data = new FormData();
-		Object.keys(b.dataset).forEach(function (k) { if (k !== 'blDo' && k !== 'confirm') { data.append(k, b.dataset[k]); } });
+		Object.keys(b.dataset).forEach(function (k) { if (['blDo', 'confirm', 'blSave'].indexOf(k) < 0) { data.append(k, b.dataset[k]); } });
 		(b.dataset.confirm ? ask(b.dataset.confirm) : Promise.resolve(true)).then(function (yes) {
 			if (!yes) { return; }
 			b.disabled = true;
-			send(b.dataset.blDo, data).then(finish).catch(function (err) {
+			var form = b.dataset.blSave && document.querySelector(b.dataset.blSave), edited = form && form.classList.contains('is-edited');
+			(edited ? send(form.dataset.bl, new FormData(form)) : Promise.resolve()).then(function () { return send(b.dataset.blDo, data).catch(function (err) {
+				/* Its checks have changed with what was just saved: show them. */
+				if (edited) { window.location.reload(); return new Promise(function () {}); }
+				throw err;
+			}); }).then(finish).catch(function (err) {
 				b.disabled = false;
 				var home = b.closest('form, .bl-card, .bl-note, .bl-head-row');
 				var msg = home && home.querySelector('.bl-msg');
 				if (msg) { say(msg, err.message); } else { ask(err.message, null, 'OK'); }
 			});
+		});
+	});
+
+	/* -- times: also in the reader's own zone, when it is another ------------------ */
+	$$('time[datetime]').forEach(function (t) {
+		var at = new Date(t.dateTime), off = /([+-])(\d\d):(\d\d)$/.exec(t.dateTime);
+		if (isNaN(at) || !off || -at.getTimezoneOffset() === (off[1] === '-' ? -1 : 1) * (off[2] * 60 + +off[3])) { return; }
+		var s = document.createElement('small');
+		s.textContent = ' (' + at.toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' }) + ' for you)';
+		t.appendChild(s);
+	});
+
+	/* -- unsaved edits ------------------------------------------------------------- */
+	$$('form[data-bl=update]').forEach(function (f) { f.addEventListener('input', function () { f.classList.add('is-edited'); }); });
+	$$('[data-bl-link]').forEach(function (b) {
+		b.addEventListener('click', function () {
+			var url = new URL(cfg.uir + b.dataset.blLink, window.location.href).href;
+			(navigator.clipboard ? navigator.clipboard.writeText(url) : Promise.reject()).then(function () { b.textContent = 'Copied'; }, function () { window.prompt('Copy this link', url); });
 		});
 	});
 
@@ -167,8 +208,7 @@
 				if (step) { var n = tabs[(i + step + tabs.length) % tabs.length]; n.focus(); n.click(); }
 			});
 		});
-		var first = document.querySelector('.bl-next .bl-pill-closed, .bl-next .bl-pill-certified') ? 'results' : 'setup';
-		show(location.hash.slice(1) || first);
+		show(location.hash.slice(1) || tabs[0].parentElement.dataset.blFirst);
 		window.addEventListener('hashchange', function () { show(location.hash.slice(1)); });
 	}
 

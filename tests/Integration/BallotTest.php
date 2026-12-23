@@ -132,6 +132,32 @@ final class BallotTest extends TestCase
         $this->assertStringContainsString('1 candidate is waiting', $this->b->waitingOn($row));
     }
 
+    public function testWhoeverRunsItIsToldWhenItNeedsThem(): void
+    {
+        $monarch = $this->seated('Monarch');
+        [$id, $item] = $this->election();
+        $todo = fn (int $who) => array_column($this->b->forPlayer($who), 'todo', 'ballot_id')[$id] ?? null;
+        $last = fn (int $who) => (string) $this->pdo->query('SELECT message FROM ' . DB_PREFIX . "notification WHERE mundane_id = $who ORDER BY notification_id DESC LIMIT 1")->fetchColumn();
+        $this->assertNotSame('run', $todo($this->pm));
+        $ann = $this->voter('ann');
+        $this->b->declare($ann, $item, '', true);
+        $this->assertStringContainsString('ann declared for Regent', $last($this->pm));
+        $this->assertSame('run', array_column(array_filter($this->b->forPlayer($this->pm), fn ($t) => $t['todo'] === 'run'), 'todo', 'ballot_id')[$id] ?? null);
+        $this->assertNotContains('run', array_column($this->b->forPlayer($monarch), 'todo'), 'only the officer running it is asked');
+
+        $c = (int) $this->pdo->query('SELECT candidate_id FROM ' . DB_PREFIX . "ballot_candidate WHERE item_id = $item")->fetchColumn();
+        $this->b->decideCandidate($this->pm, $c, true, '');
+        $this->assertNotContains('run', array_column($this->b->forPlayer($this->pm), 'todo'));
+        $this->openNow($id);
+        $this->b->load($id);
+        $this->b->cast($ann, $id, [$item => 'yes']);
+        $this->closeNow($id);
+        $this->assertSame('run', $todo($this->pm), 'a visit after closing time is enough to close it');
+        $this->assertStringContainsString('Voting has closed', $last($this->pm));
+        $this->b->certify($this->pm, $id);
+        $this->assertNull($todo($this->pm));
+    }
+
     public function testOneCandidateGetsAVoteOfConfidence(): void
     {
         [, $item] = $this->election();
@@ -328,5 +354,102 @@ final class BallotTest extends TestCase
         $this->b->mergePlayers($a, $b);
         $this->assertSame('voted', $this->b->voterState($b, $this->b->load($id))['state']);
         $this->assertSame(1, $this->b->turnout($id)['voted']);
+    }
+
+    public function testMergingKeepsCorrectionsAndOneCandidacy(): void
+    {
+        [$id, $item] = $this->election();
+        $a = $this->voter('ann', false);
+        $b = $this->voter('annagain', false);
+        $this->b->overrideRoll($this->pm, $id, $a, 'added', 'Paid at the gate');
+        $this->pdo->exec('INSERT INTO ' . DB_PREFIX . "ballot_roll (ballot_id, mundane_id, park_id, eligible) VALUES ($id, $b, {$this->parkId}, 0)");
+        $this->b->declare($a, $item, '', true);
+        $c = $this->items($id)[0]['candidates'][0]['candidate_id'];
+        $this->b->decideCandidate($this->pm, $c, true, 'Paid at the gate');
+        $this->b->declare($b, $item, '', true);
+        $this->b->mergePlayers($a, $b);
+        $cands = $this->items($id)[0]['candidates'];
+        $this->assertSame([[$b, 'qualified']], array_map(fn ($x) => [$x['mundane_id'], $x['status']], $cands));
+        $roll = array_column($this->b->roll($this->pm, $id)['rows'], null, 'mundane_id');
+        $this->assertSame(['added', 'Paid at the gate'], [$roll[$b]['override'], $roll[$b]['note']]);
+    }
+
+    public function testTheRollIsWorkedOutAfreshWhenVotingOpens(): void
+    {
+        [$id, $item] = $this->election();
+        $this->stand($item, $this->voter('ann'));
+        $lapsed = $this->voter('lapsed');
+        $this->b->refreshRoll($this->pm, $id);
+        $this->pdo->exec('DELETE FROM ' . DB_PREFIX . "dues WHERE mundane_id = $lapsed");
+        $this->openNow($id);
+        $this->assertSame('not_eligible', $this->b->voterState($lapsed, $this->b->load($id))['state']);
+    }
+
+    public function testAVoteThatMissedItsDatesWaitsForNewOnes(): void
+    {
+        [$id, $item] = $this->election();
+        $c = $this->stand($item, $this->voter('ann'));
+        $this->openNow($id);
+        $this->closeNow($id);
+        $row = $this->b->load($id);
+        $this->assertSame('posted', $row['status']);
+        $this->assertStringContainsString('new dates', $this->b->waitingOn($row));
+        $this->b->update($this->pm, $id, ['vote_close_at' => self::in('+20 days')]);
+        $this->assertSame('open', $this->b->load($id)['status']);
+        $this->assertGreaterThan(0, $c);
+    }
+
+    public function testAnOfficeNoOneStandsForDoesNotHoldUpTheOthers(): void
+    {
+        [$id] = $this->election(['regent', 'champion']);
+        $this->openNow($id);
+        $row = $this->b->load($id);
+        $this->assertSame(['posted', 'No one is on the ballot for any office.'], [$row['status'], $this->b->waitingOn($row)]);
+        $ann = $this->voter('ann');
+        $this->b->enterCandidate($this->pm, $this->items($id)[0]['item_id'], $ann, '');
+        $this->b->decideCandidate($this->pm, $this->items($id)[0]['candidates'][0]['candidate_id'], true, '');
+        $row = $this->b->load($id);
+        $this->assertSame('open', $row['status']);
+        $this->assertSame(['Champion'], Ballot::emptyOffices($this->items($id)));
+        $this->assertSame([$this->items($id)[0]['item_id']], $this->b->voterState($ann, $row)['item_ids']);
+    }
+
+    public function testOnceCertifiedACandidateMaySeatWinnersAndAConductorMaySetUpTheRunoff(): void
+    {
+        $gmr = $this->seated('GMR');
+        [$id, $item] = $this->election();
+        $p = [$this->pm, $this->voter('bob'), $this->voter('cat')];
+        foreach ($p as $m) {
+            $this->b->declare($m, $item, '', true);
+        }
+        foreach ($this->items($id)[0]['candidates'] as $c) {
+            $this->b->decideCandidate($gmr, $c['candidate_id'], true, '');
+        }
+        $this->openNow($id);
+        $this->b->load($id);
+        foreach ($this->items($id)[0]['standing'] as $k => $c) {
+            $this->b->cast($p[$k], $id, [$item => (string) $c['candidate_id']]);
+        }
+        $this->closeNow($id);
+        $this->b->load($id);
+        $this->refused('You are on this ballot', fn () => $this->b->certify($this->pm, $id));
+        $this->b->certify($gmr, $id);
+        $this->assertTrue($this->b->standing($this->pm, $this->b->load($id))['manage']);
+        $new = $this->b->load($this->b->runoff($gmr, $item));
+        $this->assertSame([3, 'draft'], [count($this->items($new['ballot_id'])[0]['standing']), $new['status']]);
+        $this->b->post($gmr, $new['ballot_id']);
+    }
+
+    public function testAnItemAddedAfterPostingNeedsItsOwnNotice(): void
+    {
+        $id = $this->b->create($this->pm, ['kind' => 'althing', 'scope_type' => 'kingdom', 'scope_id' => 17]);
+        $this->b->saveItem($this->pm, $id, ['item_type' => 'motion', 'title' => 'Buy loaner gear']);
+        $this->b->post($this->pm, $id);
+        $this->set($id, ['posted_at' => self::in('-60 days'), 'vote_open_at' => self::in('+2 days'), 'vote_close_at' => self::in('+9 days')]);
+        $this->refused('reason for the timing', fn () => $this->b->saveItem($this->pm, $id, ['item_type' => 'motion', 'title' => 'Buy a trailer']));
+        $this->assertCount(1, $this->items($id));
+        $this->b->update($this->pm, $id, ['override_note' => 'The seller will not wait']);
+        $this->b->saveItem($this->pm, $id, ['item_type' => 'motion', 'title' => 'Buy a trailer']);
+        $this->assertCount(2, $this->items($id));
     }
 }

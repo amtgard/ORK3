@@ -251,6 +251,11 @@
 <!-- =============================================
      ZONE 3: Sidebar + Main Content
      ============================================= -->
+<?php /* Votes to cast, ballots to run and offices to declare for (empty when logged out).
+   Phones show the sidebar last, so there the card goes above the page's content. */
+$_blcRows = array_values(array_filter($BallotTodo ?? [], function ($b) use ($kingdom_id) { return $b['scope_type'] === 'kingdom' && (int) $b['scope_id'] === (int) $kingdom_id; }));
+if ($_blcRows) { $_blcWrap = 'kn-card org-vote-top'; $_blcHead = 'kn'; include __DIR__ . '/_ballot_card.tpl'; }
+?>
 <div class="kn-layout">
 
 	<!-- ========== SIDEBAR ========== -->
@@ -333,9 +338,8 @@
 			</ul>
 		</div>
 
-		<?php /* Votes to cast and offices to declare for (empty when logged out). */
-		$_blcRows = array_values(array_filter($BallotTodo ?? [], function ($b) use ($kingdom_id) { return $b['scope_type'] === 'kingdom' && (int) $b['scope_id'] === (int) $kingdom_id; }));
-		if ($_blcRows) { $_blcWrap = 'kn-card'; $_blcHead = 'kn'; include __DIR__ . '/_ballot_card.tpl'; }
+		<?php /* $_blcRows is set above the layout. */
+		if ($_blcRows) { $_blcWrap = 'kn-card org-vote-side'; $_blcHead = 'kn'; include __DIR__ . '/_ballot_card.tpl'; }
 		?>
 
 		<?php

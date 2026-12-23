@@ -228,6 +228,104 @@ final class CorporaProposalTest extends TestCase
         $this->refused('has changed since this was drafted', fn () => $this->c->submitProposal($a, $id));
     }
 
+    /** @return array{0: int, 1: int} an Althing and the item on it */
+    private function agenda(array $item, string $type = 'kingdom'): array
+    {
+        $b  = new Ballot();
+        $id = $b->create($this->pm, ['kind' => 'althing', 'scope_type' => $type, 'scope_id' => $type === 'park' ? $this->parkId : 17]);
+        return [$id, $b->saveItem($this->pm, $id, $item)];
+    }
+
+    private function forwarded(string $title, array $changes): int
+    {
+        $id = $this->draft($this->voter('author' . count($this->fx['mundane'])), $title, $changes);
+        $this->c->setVoteStatus($id, 'finalized');
+        return $id;
+    }
+
+    private function statusOf(int $proposal): string
+    {
+        return (string) $this->pdo->query('SELECT status FROM ' . DB_PREFIX . "corpora_proposal WHERE proposal_id = $proposal")->fetchColumn();
+    }
+
+    public function testAParkCannotVoteOnTheKingdomsCorpora(): void
+    {
+        $this->officer($this->pm, AUTH_PARK, $this->parkId);
+        $id = $this->forwarded('Attend more', [$this->amend('I.1.2', 'Voting members should attend ten times.')]);
+        foreach ([['item_type' => 'corpora', 'proposal_id' => $id], ['item_type' => 'discussion', 'about_id' => $id]] as $item) {
+            $this->refused('Only the kingdom', fn () => $this->agenda($item, 'park'));
+        }
+        $this->assertSame('finalized', $this->statusOf($id));
+    }
+
+    public function testAProposalIsCarriedOnceAsItReadsNow(): void
+    {
+        $b  = new Ballot();
+        $id = $this->forwarded('Attend more', [$this->amend('I.1.2', 'Voting members should attend ten times.')]);
+        [$talk, $item] = $this->agenda(['item_type' => 'discussion', 'about_id' => $id]);
+        $b->update($this->pm, $talk, ['meeting_at' => self::in('+40 days'), 'override_note' => 'x']);
+        $b->post($this->pm, $talk);
+        $new = $b->carry($this->pm, $item);
+        $this->refused('on the agenda of', fn () => $b->carry($this->pm, $item));
+
+        // Taking it off one agenda leaves it on the other.
+        $b->cancel($this->pm, $talk, 'Rained out');
+        $this->assertSame('scheduled', $this->statusOf($id));
+        $b->cancel($this->pm, $new, '');
+        $this->assertSame('finalized', $this->statusOf($id));
+
+        $this->c->setVoteStatus($id, 'passed');
+        [$talk, $item] = [$talk, $b->items($b->load($talk))[0]];
+        $this->assertSame('This proposal has passed.', $b->carryBlock($item));
+    }
+
+    public function testAnAdditionOrAStrikeIsHeldBackWhenWhatVotersSawHasMoved(): void
+    {
+        $after = $this->forwarded('Count feasts', [['op' => 'insert_after', 'cite' => 'I.1.2.a', 'original' => $this->original('I.1.2.a'), 'text' => 'A feast counts once.']]);
+        $all   = $this->forwarded('Drop attendance', [['op' => 'strike', 'cite' => 'I.1.2', 'original' => $this->original('I.1.2')]]);
+        foreach ([$after, $all] as $p) {
+            $this->agenda(['item_type' => 'corpora', 'proposal_id' => $p]);
+            $this->c->setVoteStatus($p, 'passed');
+        }
+        $this->assertSame('', $this->c->tracked(17, [$all])['proposals'][1]['held']);
+        // A typo put right under it is not a change to what they agreed to.
+        $this->c->fix($this->pm, $this->doc, 'I.1.2.b', 'Online events count.', 'On-line events count.', 'Spelling');
+        $this->assertSame('', $this->c->tracked(17, [$all])['proposals'][1]['held']);
+
+        $text = str_replace("  a. A kingdom event counts once.\n", "  a. A park day counts once.\n  b. A kingdom event counts once.\n", str_replace('  b. Online', '  c. Online', self::CORPORA));
+        $this->c->makeCurrent($this->pm, $this->c->importDocument($this->pm, 17, ['label' => 'v2', 'text' => $text])['document_id']);
+        $held = array_column($this->c->tracked(17)['proposals'], 'held', 'proposal_id');
+        $this->assertStringContainsString('a different provision', $held[$after]);
+        $this->assertStringContainsString('has changed since voters agreed', $held[$all]);
+    }
+
+    public function testAnOldDraftDoesNotSilentlyUndoANewerVersion(): void
+    {
+        $old = $this->c->startDraft($this->pm, 17, 'v2', $this->doc);
+        $new = $this->c->startDraft($this->pm, 17, 'v3', $this->doc);
+        $this->c->makeCurrent($this->pm, $new);
+        $this->assertSame('v3', $this->c->overtaken($this->c->document($old))['label']);
+        $this->refused('would undo what v3 changed', fn () => $this->c->makeCurrent($this->pm, $old));
+        $this->c->makeCurrent($this->pm, $old, true);
+        $this->assertSame($old, (int) $this->c->currentDocument(17)['document_id']);
+        $this->c->makeCurrent($this->pm, $new);
+    }
+
+    public function testAForwardedProposalCanBeSentBackAndTwoEditorsAreNoticed(): void
+    {
+        $id = $this->forwarded('Attend more', [$this->amend('I.1.2', 'Voting members should attend ten times.')]);
+        $this->c->setCommitteeMember($this->pm, 17, $m = $this->voter('mem1'), true);
+        $this->c->review($m, $id, 'returned', 'The section was renumbered');
+        $this->assertSame('returned', $this->statusOf($id));
+        $author = (int) $this->c->proposal($id, $m)['author_id'];
+        $this->c->submitProposal($author, $id);
+        $rev = $this->c->proposal($id, $m)['revision'];
+        $new = $this->c->saveProposal($m, $id, ['summary' => 'Mine', 'revision' => $rev])['revision'];
+        $this->refused('Someone else changed', fn () => $this->c->saveProposal($this->pm, $id, ['summary' => 'Theirs', 'revision' => $rev]));
+        $this->c->saveProposal($this->pm, $id, ['summary' => 'Both', 'revision' => $new]);
+        $this->assertSame('Both', $this->c->proposal($id, $m)['summary']);
+    }
+
     public function testOutsidersCannotProposeAndMembersCannotRunIt(): void
     {
         $k     = $this->kingdom('far');

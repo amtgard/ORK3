@@ -77,7 +77,7 @@ class Controller_Ballot extends Controller
         $this->data['Rules']      = BallotRules::forKingdom($org['kingdom_id']);
         $todo                     = [];
         foreach ($b->forPlayer($this->uid()) as $t) {
-            $todo[(int) $t['ballot_id']] = $t['todo'];
+            $todo[(int) $t['ballot_id']] ??= $t['todo'];
         }
         $this->data['Todo'] = $todo;
     }
@@ -184,6 +184,7 @@ class Controller_Ballot extends Controller
         $this->data['Waiting']       = $row['status'] === 'posted' ? $b->waitingOn($row) : '';
         $this->data['Proposals']     = $row['scope_type'] === 'kingdom' && $row['kind'] === 'althing' && $setup
             ? array_values(array_filter($this->Ballot->corpora()->proposals($kid, $uid), fn ($p) => $p['status'] === 'finalized')) : [];
+        $this->data['CarryBlocks']   = array_column(array_map(fn ($i) => [$i['item_id'], $i['item_type'] === 'discussion' ? $b->carryBlock($i) : ''], $this->data['Items']), 1, 0);
         $this->data['DraftAlthings'] = array_values(array_filter($b->listFor($row['scope_type'], $row['scope_id'], $uid), fn ($x) => $x['kind'] === 'althing' && $x['status'] === 'draft' && $x['ballot_id'] !== $row['ballot_id']));
     }
 
@@ -291,6 +292,7 @@ class Controller_Ballot extends Controller
             [$old, $new]           = $doc['status'] === 'draft' ? [$now, $doc] : [$doc, $now];
             $this->data['Against'] = ['old' => $old['label'], 'new' => $new['label']] + CorporaOutline::compare($old['nodes'], $new['nodes']);
         }
+        $this->data['Overtaken'] = $doc !== null ? $c->overtaken($doc) : null;
         $this->data['Problems'] = $doc !== null && $doc['status'] === 'draft' ? CorporaOutline::problems($doc['nodes']) : [];
     }
 

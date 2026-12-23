@@ -1,16 +1,17 @@
 # Elections and Althings
 
-Find it under **Quick Links > Elections & Althings** on a kingdom or park page. Anyone with something to vote on or declare for also sees a **Your Vote** card there and on their own profile.
+Find it under **Quick Links > Elections & Althings** on a kingdom or park page. Officers also have it under **Admin Tasks**. Anyone with something to vote on, declare for or run also sees a **Your Vote** card there and on their own profile.
 
 ## Hold an election
 
-1. Choose **Election**, pick the offices, and continue. Only officers can see it until you post it.
-2. Set when declarations close and when voting opens and closes. The page checks the dates against your kingdom's rules and cites them. You can go ahead anyway if you give a reason, which members see.
-3. **Post it.** Members declare from the election page. Enter in-person declarations under **Candidates**.
-4. Decide each candidate. The ORK checks what it knows (eligibility, tests) and marks what you must confirm yourself (age, term limits). Voting will not open while a candidate is undecided.
-5. Voting opens and closes by itself. One candidate becomes a vote of confidence.
-6. After it closes, enter paper counts, settle any ties, and **Certify**. Only then do results become public.
-7. When the winner takes office, press **Seat them**. For a result with no majority, press **Set up a run-off**.
+The top of the page always shows which step you are on, what to do now, and the button for it.
+
+1. Choose **Election**, pick the offices, and continue. Dates that fit your kingdom's rules are filled in. Change what you like. If your dates depart from the rules, the page cites the rule and asks for a reason, which members see.
+2. **Post it**, then **Copy link for members** and share it. Members declare from that page. Enter in-person declarations under **Candidates**.
+3. **Confirm each candidate.** You get a notification when someone declares. The ORK checks what it knows (eligibility, tests) and marks what you must check yourself (age, term limits). Voting will not open while a candidate is undecided. An office no one stands for is left out.
+4. Voting opens and closes by itself, and voters are told when it opens. One candidate becomes a yes or no vote.
+5. You are told when it closes. Enter paper counts, settle any ties, and **Certify**. Only then do results become public.
+6. When a winner takes office, press **Seat**. For a result with no majority, press **Set up a run-off**.
 
 An officer who is on the ballot cannot run it. The next officer in line does: Prime Minister, Regent, Monarch, GMR, then Champion.
 
@@ -27,6 +28,12 @@ Choose **Althing**, then add items:
 | Vote of confidence, Removal | Yes or no on a person in an office |
 
 Posting, voting and certifying work as they do for an election.
+
+## Vote
+
+Open the link, or the notification you get when voting opens, and log in. If you can vote, the page says so at the top. Choose for each office or item, press **Review and cast**, check your choices, and confirm. You cannot change a vote once it is cast. If the page says you cannot vote, it says why and who to ask.
+
+Times are the ORK's own (Central). If you are in another time zone, yours is shown beside them.
 
 ## Who can vote
 
@@ -56,7 +63,7 @@ On the **Corpora** page, officers can:
 - **Paste a whole document** from Google Docs, Word or a PDF. Articles, sections, numbered items and tables are recognized. PDF and Word files cannot be uploaded.
 - **Write a new version** in the editor, from a blank page or a copy of the current one.
 
-Either makes a draft that only officers see. It lists what differs from the current version. **Make current** publishes it. Earlier versions stay readable.
+Either makes a draft that only officers see. It lists what differs from the current version. **Make current** publishes it, and warns you if a newer version took effect after the draft was begun. Earlier versions stay readable.
 
 **Download PDF** gives anyone the version they are reading as a finished document, with a cover, linked contents and page numbers.
 
@@ -73,7 +80,7 @@ The editor works out the numbers. You write.
 | Shift+Enter | Text without a number |
 | Alt+Up, Alt+Down, or drag the number | Moves the line and everything under it |
 
-Pasted lists, headings and tables keep their structure. The panel beside the text lists gaps, empty lines and references to things that moved; **Update moved references** corrects those. It saves as you type and warns you if someone else changed the draft.
+Pasted lists, headings and tables keep their structure. The panel beside the text lists gaps, empty lines and references to things that moved; **Update moved references** corrects those, except any you untick. It saves as you type and warns you if someone else changed the draft.
 
 ### Write in what passed
 

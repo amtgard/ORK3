@@ -389,13 +389,19 @@
 		if (problems.length > 60) { box.appendChild(el('li', 'bl-empty', (problems.length - 60) + ' more')); }
 	}
 	$('ce-follow').onclick = function () {
-		window.BlAsk('Update these references?', problems.filter(function (p) { return p.level === 'moved'; }).map(function (p) { return p.cite + ': ' + p.text; }), 'Update them').then(function (yes) { if (yes) { save({ follow: 1 }); } });
+		var moved = problems.filter(function (p) { return p.level === 'moved'; }), said = {}, ids = [];
+		moved.forEach(function (p) { if (!said[p.id]) { said[p.id] = []; ids.push(p.id); } said[p.id].push(p.text); });
+		window.BlAsk('Update these references? Untick any you have already corrected by hand.', ids.map(function (id) { return moved.filter(function (p) { return p.id === id; })[0].cite + ': ' + said[id].join(' '); }), 'Update them', true).then(function (on) {
+			if (on) { save({ follow: 1, keep: ids.filter(function (id, i) { return on.indexOf(i) < 0; }).map(indexOf) }).catch(function () { /* said on the page */ }); }
+		});
 	};
 
 	/* -- saving --------------------------------------------------------------------------------------------- */
 	function note(text) { $('ce-note').textContent = text; }
+	var edits = 0;
 	function touched() {
 		dirty = true;
+		edits++;
 		if (stopped) { return; }
 		status.textContent = 'Not saved';
 		clearTimeout(timer);
@@ -407,13 +413,13 @@
 		if (stopped && !o.force) { return Promise.reject(new Error('stopped')); }
 		if (saving) { timer = setTimeout(save, 500); return Promise.reject(new Error('busy')); }
 		saving = true;
-		var sent = blocks, d = new FormData();
+		var sent = blocks, at = edits, d = new FormData();
 		status.textContent = 'Saving';
 		d.append('document_id', E.id);
 		d.append('revision', revision);
 		d.append('blocks', JSON.stringify(O.pack(sent)));
 		if (o.force) { d.append('force', '1'); }
-		if (o.follow) { d.append('follow', '1'); }
+		if (o.follow) { d.append('follow', '1'); (o.keep || []).forEach(function (i) { d.append('keep[]', i); }); }
 		return window.BlSend('outline_save', d).then(function (r) {
 			saving = false;
 			stopped = false;
@@ -426,7 +432,7 @@
 				blocks = blocks.map(function (b, i) { var f = fresh[b.id]; return f ? O.change(b, { was: f.was, text: f.text !== undefined && b.text === sent[indexIn(sent, b.id)].text ? f.text : b.text }) : b; });
 				note(Object.keys(r.texts).length + ' updated.');
 			}
-			dirty = blocks !== sent && !o.follow;
+			dirty = edits !== at;
 			status.textContent = dirty ? 'Not saved' : 'Saved';
 			if (dirty) { timer = setTimeout(save, 1500); }
 			draw();
@@ -447,7 +453,7 @@
 	}
 	function indexIn(l, id) { for (var i = 0; i < l.length; i++) { if (l[i].id === id) { return i; } } return -1; }
 	$('ce-save').onclick = function () { save().catch(function () { /* said on the page */ }); };
-	$('ce-review').onclick = function () { save().then(function () { dirty = false; window.location.href = window.BlConfig.uir + 'Ballot/corpora/' + E.kingdom + '/' + E.id; }).catch(function () { /* said on the page */ }); };
+	$('ce-review').onclick = function () { save().then(function () { if (dirty) { return; } window.location.href = window.BlConfig.uir + 'Ballot/corpora/' + E.kingdom + '/' + E.id; }).catch(function () { /* said on the page */ }); };
 	window.addEventListener('beforeunload', function (e) { if (dirty) { e.preventDefault(); } });
 
 	here = blocks[0].id;

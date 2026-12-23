@@ -10,22 +10,22 @@ $_past = array_filter($Ballots, function ($b) { return !in_array($b['status'], [
 $_line = function ($b) {
 	switch ($b['status']) {
 		case 'draft': return 'Not posted yet';
-		case 'open': return 'Voting closes ' . bl_when($b['vote_close_at']);
-		case 'closed': return $b['vote_close_at'] ? 'Voting closed ' . bl_when($b['vote_close_at']) : 'Met ' . bl_when($b['meeting_at']);
+		case 'open': return 'Voting closes ' . bl_time($b['vote_close_at']);
+		case 'closed': return $b['vote_close_at'] ? 'Voting closed ' . bl_time($b['vote_close_at']) : 'Met ' . bl_time($b['meeting_at']);
 		case 'certified': return 'Certified ' . bl_when($b['certified_at'], 'M j, Y');
 		case 'cancelled': return 'Cancelled';
 	}
-	if ($b['kind'] === 'election' && $b['declare_close_at'] > date('Y-m-d H:i:s')) { return 'Declarations close ' . bl_when($b['declare_close_at']); }
-	if ($b['vote_open_at']) { return 'Voting opens ' . bl_when($b['vote_open_at']); }
-	return 'Meets ' . bl_when($b['meeting_at']);
+	if ($b['kind'] === 'election' && $b['declare_close_at'] > date('Y-m-d H:i:s')) { return 'Declarations close ' . bl_time($b['declare_close_at']); }
+	if ($b['vote_open_at']) { return 'Voting opens ' . bl_time($b['vote_open_at']); }
+	return 'Meets ' . bl_time($b['meeting_at']);
 };
 $_list = function ($rows) use ($_line, $Todo) {
 	foreach ($rows as $b) {
 		$do = $Todo[$b['ballot_id']] ?? ''; ?>
-		<li><a class="bl-row" href="<?=UIR?>Ballot/<?=$b['status'] === 'draft' ? 'manage' : 'show'?>/<?=$b['ballot_id']?>">
+		<li><a class="bl-row" href="<?=UIR?>Ballot/<?=$b['status'] === 'draft' || $do === 'run' ? 'manage' : 'show'?>/<?=$b['ballot_id']?>">
 			<i class="fas <?=$b['kind'] === 'election' ? 'fa-crown' : 'fa-landmark'?>" aria-hidden="true"></i>
-			<span class="bl-row-main"><strong><?=bl_h($b['title'])?></strong><span class="bl-sub"><?=bl_h($_line($b))?></span></span>
-			<?php if ($do): ?><span class="bl-do"><?=$do === 'vote' ? 'Vote' : 'Declare'?></span><?php endif; ?>
+			<span class="bl-row-main"><strong><?=bl_h($b['title'])?></strong><span class="bl-sub"><?=$_line($b)?></span></span>
+			<?php if ($do): ?><span class="bl-do"><?=['vote' => 'Vote', 'declare' => 'Declare', 'run' => 'Needs you'][$do]?></span><?php endif; ?>
 			<?=bl_status($b['status'])?>
 		</a></li>
 	<?php }
@@ -38,6 +38,13 @@ $_list = function ($rows) use ($_line, $Todo) {
 			<?php if ($_live): ?><ul class="bl-list"><?php $_list($_live); ?></ul>
 			<?php else: ?><p class="bl-empty">Nothing is scheduled.<?=$CanCreate ? ' Start an election or an Althing with the form on this page.' : ''?></p><?php endif; ?>
 		</section>
+		<?php if ($CanCreate && !$_past): ?>
+		<section class="bl-card"><h2>How an election works</h2><ol class="bl-how">
+			<li><strong>Start it.</strong> Dates are filled in for you.</li><li><strong>Post it</strong> and share the link. Members declare for office on that page.</li>
+			<li><strong>Confirm each candidate.</strong> The ORK checks what it can and lists the rest.</li><li><strong>Voting opens and closes by itself.</strong> The ORK works out who can vote and tells them.</li>
+			<li><strong>Certify the results.</strong> They become public, and you can seat the winners.</li></ol>
+			<p class="bl-sub">An Althing works the same way, with an agenda in place of candidates. If you are on the ballot, another officer runs it.</p></section>
+		<?php endif; ?>
 		<?php if ($_past): ?>
 		<section class="bl-card"><h2>Past</h2><ul class="bl-list"><?php $_list($_past); ?></ul></section>
 		<?php endif; ?>
@@ -61,7 +68,7 @@ $_list = function ($rows) use ($_line, $Todo) {
 					<?php foreach ($Offices as $k => $o): ?><label><input type="checkbox" name="offices[]" value="<?=$k?>"> <?=bl_h($o['label'])?></label><?php endforeach; ?>
 				</div>
 			</div>
-			<label class="bl-field"><span>Title <em>optional</em></span><input type="text" name="title" maxlength="160"></label>
+			<label class="bl-field"><span>Title <em>optional</em></span><input type="text" name="title" maxlength="160" placeholder="We will name it for you"></label>
 			<p class="bl-msg" role="alert" hidden></p>
 			<button class="bl-btn bl-btn-go" type="submit">Continue</button>
 			<p class="bl-sub">Nothing is public until you post it.</p>

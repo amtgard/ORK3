@@ -205,6 +205,12 @@ final class CorporaOutlineTest extends TestCase
             ['Members or guests.', 'Members and guests.', 'vote'],
             ['The Monarch decides.', 'The Regent decides.', 'vote'],
             ['Members vote.', '', 'vote'],
+            ['The Monarch appoints the Regent.', 'The Regent appoints the Monarch.', 'vote'],
+            ['A herald may ask a scribe.', 'A scribe may ask a herald.', 'reason'],
+            ['Eligible members attend.', 'Ineligible members attend.', 'vote'],
+            ['An unpaid member.', 'A paid member.', 'vote'],
+            ['An ineligble member.', 'An ineligible member.', 'typo'],
+            ['A member non-resident.', 'A member resident.', 'vote'],
             [self::TABLE, str_replace('Baronet', 'Barronet', self::TABLE), 'vote'],
             [self::TABLE, str_replace('Lord |', 'Duke |', self::TABLE), 'vote'],
             [self::TABLE, self::TABLE . "\n| Champion | Lord | Lord |", 'vote'],
@@ -253,6 +259,34 @@ final class CorporaOutlineTest extends TestCase
         $got = array_map(fn ($x) => [$x['cite'], $x['was'], $x['change'] ?? '', $x['by']], array_slice($r['nodes'], 2));
         $this->assertSame([['', 'I.1.1', 'struck', 7], ['', 'I.1.1.a', 'struck', 7], ['I.1.1', 'I.1.2', 'amended', 8], ['I.1.2', 'I.1.3', '', null], ['I.1.3', '', 'added', 8]], $got);
         $this->assertSame('Bravo', $r['nodes'][4]['before']);
+    }
+
+    public function testANumberUsedTwiceStaysMarkedAfterAChange(): void
+    {
+        $it = fn (int $depth, int $num, string $text) => ['kind' => 'item', 'depth' => $depth, 'num' => $num, 'text' => $text];
+        $n  = CorporaOutline::number([['kind' => 'article', 'text' => 'One'], ['kind' => 'section', 'text' => 'A'], $it(2, 1, 'Alpha'), $it(2, 2, 'Bravo'), $it(2, 2, 'Bravo again'), $it(3, 1, 'Sub'), $it(2, 3, 'Charlie')]);
+        $this->assertContains('I.1.2 (2).a', array_column($n, 'cite'));
+        $r = CorporaOutline::apply($n, [['op' => 'strike', 'cite' => 'I.1.1']]);
+        $this->assertSame(['I', 'I.1', 'I.1.1', 'I.1.1 (2)', 'I.1.1 (2).a', 'I.1.2'], array_column($r['nodes'], 'cite'));
+    }
+
+    public function testAnAdditionNeedsAPlaceThatHasANumberAndIsStillThere(): void
+    {
+        $n = CorporaOutline::number([['kind' => 'article', 'label' => 'Preamble', 'text' => ''], ['kind' => 'article', 'text' => 'One'], ['kind' => 'section', 'text' => 'A'],
+            ['kind' => 'item', 'depth' => 2, 'text' => 'Dues are six dollars'], ['kind' => 'item', 'depth' => 2, 'text' => 'Tunics must have no holes']]);
+        $say = fn (array $c) => implode(' ', array_column(array_filter(CorporaOutline::check($n, [$c], ['title' => 'T', 'rationale' => 'R', 'impact' => 'low']), fn ($x) => $x['level'] === 'block'), 'text'));
+        $this->assertStringContainsString('cannot follow Preamble', $say(['op' => 'insert_after', 'cite' => 'Preamble', 'original' => '', 'text' => 'New']));
+        $this->assertSame('', $say(['op' => 'insert_after', 'cite' => 'I.1.1', 'original' => 'Dues are five dollars', 'text' => 'New']), 'reworded, the same rule');
+        $this->assertStringContainsString('not the provision', $say(['op' => 'insert_after', 'cite' => 'I.1.1', 'original' => 'Tunics must have no holes', 'text' => 'New']));
+        $this->assertStringContainsString('not the provision', $say(['op' => 'insert_under', 'cite' => 'I.1.1', 'original' => 'The Champion runs the armory', 'text' => 'New']));
+    }
+
+    public function testReferencesAnOfficerCorrectedAreLeftAlone(): void
+    {
+        $n = CorporaOutline::number([['kind' => 'article', 'text' => 'One'], ['kind' => 'section', 'text' => 'A'], ['kind' => 'item', 'depth' => 2, 'text' => 'New'],
+            ['kind' => 'item', 'depth' => 2, 'text' => 'Old', 'was' => 'I.1.1'], ['kind' => 'item', 'depth' => 2, 'text' => 'See I.1.2', 'was' => 'I.1.2'], ['kind' => 'item', 'depth' => 2, 'text' => 'And I.1.1', 'was' => 'I.1.3']]);
+        $r = CorporaOutline::followMoves($n, CorporaOutline::renumbered($n), [4]);
+        $this->assertSame([[5], 'See I.1.2', 'And I.1.2'], [$r['changed'], $r['nodes'][4]['text'], $r['nodes'][5]['text']]);
     }
 
     public function testNewWordingKeepsTheNumbersItsAuthorWrote(): void

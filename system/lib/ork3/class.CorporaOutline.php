@@ -638,12 +638,13 @@ class CorporaOutline
      * Rewrites written references so they follow provisions that moved.
      *
      * @param  array<string, string> $moved old => new
+     * @param  list<int>             $keep  indexes of provisions to leave alone
      * @return array{nodes: list<array<string, mixed>>, changed: list<int>} indexes of the provisions rewritten
      */
-    public static function followMoves(array $nodes, array $moved): array
+    public static function followMoves(array $nodes, array $moved, array $keep = []): array
     {
         $changed = [];
-        foreach ($moved ? $nodes : [] as $i => $n) {
+        foreach ($moved ? array_diff_key($nodes, array_flip($keep)) : [] as $i => $n) {
             $home = self::home($n);
             $to   = array_diff_key($moved, array_flip(self::unsettled($n)));
             $text = preg_replace_callback('/\b(Article\s+)([IVXLC]+)(,?\s*(?:Section|§)\s*)(\d+(?:\.[0-9a-z]+)*)/u', function ($m) use ($to) {
@@ -852,11 +853,21 @@ class CorporaOutline
         };
         $x = $words($old);
         $y = $words($new);
+        // 'ineligible' is one or two letters from 'eligible'.
+        foreach (array_diff($y, $x) as $v) {
+            foreach (array_diff($x, $y) as $w) {
+                foreach ([[$v, $w], [$w, $v]] as [$long, $short]) {
+                    if (preg_match('/^(?:un|in|im|il|ir|non|dis|ex)(\p{L}{4,})$/u', $long, $m) && strlen($m[1]) < 200 && strlen($short) < 200 && levenshtein($m[1], $short) < min(2, levenshtein($long, $short))) {
+                        return ['stop' => 'This changes "' . $w . '" to "' . $v . '", which reverses it. That needs a proposal and a vote.', 'ask' => ''];
+                    }
+                }
+            }
+        }
         if ($y === [] && $x !== []) {
             return ['stop' => 'Removing a provision needs a proposal and a vote.', 'ask' => ''];
         }
         // Words that carry the rule. The same ones must remain, the same number of times.
-        $weight = '/^(\d.*|shall|must|may|should|will|can|cannot|required?|requires|encouraged|optional|not|no|never|none|nor|without|unless|except|only|all|any|each|every|both|either|or|and|more|less|least|most|minimum|maximum|before|after|until|within'
+        $weight = '/^(\d.*|shall|must|may|should|will|can|cannot|required?|requires|encouraged|optional|not|no|non|never|none|nor|without|unless|except|only|all|any|each|every|both|either|or|and|more|less|least|most|minimum|maximum|before|after|until|within'
             . '|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|twenty|thirty|half|third|quarter|majority|unanimous|once|twice|first|second|days?|weeks?|months?|years?|terms?|reigns?'
             . '|monarch|regent|prime|minister|champion|reeves?|guildmasters?|senator|committee|althing|kingdom|provinces?|provincial|shire|barony|duchy|principality|baronet|baron|viscount|marquis|count|duke|archduke|lord|esquire|\w+n[\x27’]t)$/u';
         $carry  = fn (array $w) => array_count_values(array_values(preg_grep($weight, $w)));
@@ -880,6 +891,16 @@ class CorporaOutline
                 }
             }
             return ['stop' => 'This changes "' . $w . '", which can change what the rule means. That needs a proposal and a vote.', 'ask' => ''];
+        }
+        // The same words in another order: "the Monarch appoints the Regent" turned round.
+        $kept  = fn (array $w) => array_values(array_filter($w, fn ($s) => (array_count_values($x)[$s] ?? 0) === (array_count_values($y)[$s] ?? 0)));
+        $orderX = $kept($x);
+        $orderY = $kept($y);
+        if (array_values(preg_grep($weight, $orderX)) !== array_values(preg_grep($weight, $orderY))) {
+            return ['stop' => 'This puts words that carry the rule in a different order, which can change what it means. That needs a proposal and a vote.', 'ask' => ''];
+        }
+        if ($orderX !== $orderY) {
+            return ['stop' => '', 'ask' => 'This changes the order of the words, not just a typo. Say why the meaning stays the same.'];
         }
         $gone = array_values(array_diff($x, $y));
         $came = array_values(array_diff($y, $x));
@@ -949,6 +970,10 @@ class CorporaOutline
                     }
                     break;
                 case 'insert_after':
+                    if ($nodes[$i]['kind'] === 'article' && $nodes[$i]['style'] === '' && !$table) {
+                        $errors[] = 'A new article cannot follow ' . $nodes[$i]['cite'] . ', which has no number of its own. Add it after a numbered article.';
+                        break;
+                    }
                     if ($table && !$loose) {
                         // Directly below the words it follows, ahead of any items there.
                         $inserts[$i + 1][] = $from + ['under' => $i, 'depth' => $nodes[$i]['depth'] + 1, 'style' => '', 'kind' => 'table', 'text' => $text];
@@ -991,6 +1016,7 @@ class CorporaOutline
         $path  = [];
         $final = [];
         $gone  = [];
+        $used  = [];
         $loose = [];     // parent => how much unnumbered text and how many tables it has
         foreach ($out as $n) {
             $d = $n['depth'];
@@ -1030,8 +1056,13 @@ class CorporaOutline
                 $label     = $under . ($n['kind'] === 'table' ? ' Table ' : ' ¶');
                 $n['cite'] = $label . ($loose[$label] = ($loose[$label] ?? 0) + 1);
             }
-            if (!in_array($n['kind'], ['para', 'table'], true)) {
-                $path[$d] = $n['cite'];
+if (!in_array($n['kind'], ['para', 'table'], true)) {
+                // The published text can use a number twice; number() marks the second the same way.
+                for ($base = $n['cite'], $k = 2; isset($used[$n['cite']]); $k++) {
+                    $n['cite'] = $base . ' (' . $k . ')';
+                }
+                $used[$n['cite']] = true;
+                $path[$d]         = $n['cite'];
             }
             $old      = $n['old'];
             if (($n['change'] ?? '') === 'added') {
@@ -1324,6 +1355,8 @@ class CorporaOutline
                 if (self::cleanInput((string) ($c['original'] ?? '')) !== self::cleanInput($node['text'])) {
                     $say('block', $cite . ' has changed since this was drafted. Refresh the quote and check your wording still fits.');
                 }
+            } elseif (!self::sameAnchor($nodes, $i, (string) ($c['original'] ?? ''))) {
+                $say('block', $cite . ' is not the provision this was written to follow. The corpora may have been renumbered. Remove this change and add it again in the right place.');
             }
             if ($op === 'strike') {
                 $under = self::endOf($nodes, $i) - $i - 1;
@@ -1374,6 +1407,24 @@ class CorporaOutline
             $say($ref['kind'] === 'moves' ? 'info' : 'warn', $ref['text']);
         }
         return array_values(array_unique($out, SORT_REGULAR));
+    }
+
+    /**
+     * Whether node $i is still the provision an addition was placed by. It may have
+     * been reworded; it may not be a different one that took over its number.
+     */
+    public static function sameAnchor(array $nodes, int $i, string $original): bool
+    {
+        $was = self::cleanInput($original);
+        $now = self::cleanInput($nodes[$i]['text']);
+        if ($was === '' || $was === $now) {
+            return true;
+        }
+        if (in_array($was, array_column($nodes, 'text'), true)) {
+            return false;
+        }
+        similar_text(substr($was, 0, 600), substr($now, 0, 600), $pct);
+        return $pct >= 60;
     }
 
     /** 'moves from "should" to "shall".' or ''. */

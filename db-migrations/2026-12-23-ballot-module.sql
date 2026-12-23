@@ -123,12 +123,16 @@ CREATE TABLE IF NOT EXISTS ork_corpora_document (
   effective_on      DATE NULL,
   source_url        VARCHAR(300) NULL,
   status            ENUM('draft','current','retired') NOT NULL DEFAULT 'draft',
+  based_on          INT UNSIGNED NULL,              -- the current version when it was begun; 0 = there was none
   nodes_json        MEDIUMTEXT NOT NULL,            -- CorporaOutline nodes
   created_by        INT NOT NULL,
   created_at        DATETIME NOT NULL,
   PRIMARY KEY (document_id),
   KEY idx_kingdom (kingdom_id, status)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci;
+
+-- For a database that ran an earlier copy of this file.
+ALTER TABLE ork_corpora_document ADD COLUMN IF NOT EXISTS based_on INT UNSIGNED NULL AFTER status;
 
 CREATE TABLE IF NOT EXISTS ork_corpora_committee (
   kingdom_id        INT NOT NULL,

@@ -509,6 +509,11 @@
 <!-- =============================================
      ZONE 3: Sidebar + Tabbed Main
      ============================================= -->
+<?php /* Votes to cast, ballots to run and offices to declare for (empty when logged out).
+   Phones show the sidebar last, so there the card goes above the page's content. */
+$_blcRows = array_values(array_filter($BallotTodo ?? [], function ($b) use ($park_id, $kingdom_id) { return (int) $b['scope_id'] === (int) ($b['scope_type'] === 'park' ? $park_id : $kingdom_id); }));
+if ($_blcRows) { $_blcWrap = 'pk-card org-vote-top'; $_blcHead = 'pk'; include __DIR__ . '/_ballot_card.tpl'; }
+?>
 <div class="pk-layout">
 
 	<!-- ---- Sidebar ---- -->
@@ -607,9 +612,8 @@
 			</ul>
 		</div>
 
-		<?php /* Votes to cast and offices to declare for (empty when logged out). */
-		$_blcRows = array_values(array_filter($BallotTodo ?? [], function ($b) use ($park_id, $kingdom_id) { return (int) $b['scope_id'] === (int) ($b['scope_type'] === 'park' ? $park_id : $kingdom_id); }));
-		if ($_blcRows) { $_blcWrap = 'pk-card'; $_blcHead = 'pk'; include __DIR__ . '/_ballot_card.tpl'; }
+		<?php /* $_blcRows is set above the layout. */
+		if ($_blcRows) { $_blcWrap = 'pk-card org-vote-side'; $_blcHead = 'pk'; include __DIR__ . '/_ballot_card.tpl'; }
 		?>
 
 		<?php

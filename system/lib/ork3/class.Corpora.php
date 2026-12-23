@@ -181,6 +181,7 @@ class Corpora extends BallotStore
     {
         return $this->insert('corpora_document', [
             'kingdom_id' => $kingdomId, 'label' => $label, 'effective_on' => $on === null ? null : substr($on, 0, 10), 'source_url' => $url,
+            'based_on' => (int) ($this->row('SELECT document_id FROM ' . DB_PREFIX . 'corpora_document WHERE kingdom_id = :k AND status = \'current\'', ['k' => $kingdomId])['document_id'] ?? 0),
             'status' => 'draft', 'nodes_json' => self::encode($nodes), 'created_by' => $uid, 'created_at' => self::now(),
         ]);
     }
@@ -198,11 +199,12 @@ class Corpora extends BallotStore
     /**
      * Saves the editor's outline over a draft. Refuses (code 9) if the draft changed
      * since $revision, unless $force. $follow also rewrites references to provisions
-     * that were renumbered.
+     * that were renumbered, except in the provisions (by index) in $keep, whose
+     * references an officer says are already right.
      *
      * @return array{revision: string, problems: list<array<string, mixed>>, texts: array<int, string>} texts: index => rewritten words
      */
-    public function saveOutline(int $uid, int $documentId, string $revision, array $blocks, bool $force = false, bool $follow = false): array
+    public function saveOutline(int $uid, int $documentId, string $revision, array $blocks, bool $force = false, bool $follow = false, array $keep = []): array
     {
         if (!$blocks || count($blocks) > 6000) {
             throw new BallotRefusal($blocks ? 'That is too long to be one document.' : 'A document needs at least one article.');
@@ -217,7 +219,7 @@ class Corpora extends BallotStore
         $nodes = CorporaOutline::number($blocks);
         $texts = [];
         if ($follow) {
-            $r     = CorporaOutline::followMoves($nodes, CorporaOutline::renumbered($nodes));
+            $r     = CorporaOutline::followMoves($nodes, CorporaOutline::renumbered($nodes), $keep);
             $nodes = $r['nodes'];
             foreach ($r['changed'] as $i) {
                 $texts[$i] = $nodes[$i]['text'];
@@ -263,10 +265,21 @@ class Corpora extends BallotStore
         return CorporaOutline::fragment($text);
     }
 
-    public function makeCurrent(int $uid, int $documentId): void
+    /** The version that took effect after a draft was begun, which publishing the draft would undo. Null if none did. */
+    public function overtaken(array $doc): ?array
+    {
+        $now = $doc['status'] === 'draft' && $doc['based_on'] !== null ? $this->currentDocument((int) $doc['kingdom_id']) : null;
+        return $now !== null && (int) $now['document_id'] !== (int) $doc['based_on'] ? $now : null;
+    }
+
+    /** $replace confirms publishing a draft begun before the current version took effect. */
+    public function makeCurrent(int $uid, int $documentId, bool $replace = false): void
     {
         $doc = $this->document($documentId) ?? throw new BallotRefusal('That version was not found.');
         $this->requireRun($uid, (int) $doc['kingdom_id']);
+        if (!$replace && ($now = $this->overtaken($doc))) {
+            throw new BallotRefusal($now['label'] . ' took effect after this draft was begun, so publishing it would undo what ' . $now['label'] . ' changed. Reload the page to compare them.');
+        }
         $this->publish($uid, $doc);
     }
 
@@ -361,6 +374,12 @@ class Corpora extends BallotStore
         return $t + ['proposal' => $p];
     }
 
+    /** @return list<string> */
+    private static function textsUnder(array $nodes, int $i): array
+    {
+        return array_map([CorporaOutline::class, 'cleanInput'], array_column(array_slice($nodes, $i + 1, CorporaOutline::endOf($nodes, $i) - $i - 1), 'text'));
+    }
+
     private function track(array $doc, array $proposals, ?array $only): array
     {
         $nodes   = $doc['nodes'];
@@ -382,6 +401,10 @@ class Corpora extends BallotStore
                     $why = $cite . ' is not in ' . $doc['label'] . '.';
                 } elseif ($edits && CorporaOutline::cleanInput((string) ($c['original'] ?? '')) !== CorporaOutline::cleanInput($nodes[$i]['text'])) {
                     $why = $cite . ' no longer reads as it did when this was voted on.';
+                } elseif (!$edits && !CorporaOutline::sameAnchor($nodes, $i, (string) ($c['original'] ?? ''))) {
+                    $why = $cite . ' is a different provision from the one this was written to follow.';
+                } elseif (isset($c['under']) && $c['under'] !== self::textsUnder($nodes, $i)) {
+                    $why = 'What is under ' . $cite . ' has changed since voters agreed to strike it.';
                 } elseif (isset($struck[$cite])) {
                     $why = $cite . ' is struck by "' . $struck[$cite] . '".';
                 } elseif ($edits && isset($touched[$cite])) {
@@ -627,6 +650,10 @@ class Corpora extends BallotStore
                         $c['original'] = $new;
                         $hit           = true;
                     }
+                    foreach (array_keys($c['under'] ?? [], CorporaOutline::cleanInput($old), true) as $u) {
+                        $c['under'][$u] = CorporaOutline::cleanInput($new);
+                        $hit            = true;
+                    }
                 }
                 unset($c);
                 if ($hit) {
@@ -718,6 +745,7 @@ class Corpora extends BallotStore
         if (!in_array($status, self::PUBLIC, true) && !$author && !($reviewer && $status !== 'draft')) {
             return null;
         }
+        $r['revision'] = self::proposalRevision($r);
         $working       = in_array($status, self::WORKING, true);
         $doc           = $this->documentFor($r, $working);
         $r['changes']  = json_decode((string) $r['changes_json'], true) ?: [];
@@ -737,10 +765,17 @@ class Corpora extends BallotStore
             'submit'   => $author && in_array($status, ['draft', 'returned'], true),
             'withdraw' => $author && in_array($status, ['draft', 'returned', 'submitted', 'finalized'], true),
             'review'   => $reviewer && $status === 'submitted',
+            'return'   => $reviewer && in_array($status, ['submitted', 'finalized'], true),
             'vote'     => $onCommittee && $status === 'submitted',
             'finalize' => $reviewer && $status === 'submitted' && $clean && ($r['tally']['size'] === 0 || $r['tally']['forward'] >= $r['tally']['needed']),
         ];
         return $r;
+    }
+
+    /** Changes whenever the words do. */
+    private static function proposalRevision(array $r): string
+    {
+        return md5(json_encode(array_map(fn ($f) => (string) $r[$f], ['title', 'summary', 'rationale', 'impact', 'impact_note', 'note', 'changes_json'])));
     }
 
     private function reviews(int $proposalId): array
@@ -776,6 +811,7 @@ class Corpora extends BallotStore
         return $p;
     }
 
+    /** Refuses (code 9) if 'revision' is given and someone else has changed the proposal since, unless 'force'. */
     public function saveProposal(int $uid, int $proposalId, array $in): array
     {
         $p   = $this->requireProposal($proposalId, $uid, 'edit');
@@ -793,7 +829,15 @@ class Corpora extends BallotStore
             $set['changes_json'] = json_encode($this->cleanChanges((array) $in['changes']), JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
             $set['document_id']  = (int) ($doc['document_id'] ?? 0);
         }
-        $this->atomically(function () use ($proposalId, $set, $p) {
+        $seen = empty($in['force']) ? (string) ($in['revision'] ?? '') : '';
+        $this->atomically(function () use ($proposalId, $set, $p, $seen) {
+            $now = $this->row('SELECT * FROM ' . DB_PREFIX . 'corpora_proposal WHERE proposal_id = :p FOR UPDATE', ['p' => $proposalId]);
+            if ($now['status'] !== $p['status']) {
+                throw new BallotRefusal('This proposal has moved on since you opened it. Reload the page.');
+            }
+            if ($seen !== '' && !hash_equals(self::proposalRevision($now), $seen)) {
+                throw new BallotRefusal('Someone else changed this proposal since you opened it.', 9);
+            }
             $this->patch('corpora_proposal', 'proposal_id', $proposalId, $set);
             if ($p['status'] === 'submitted') {
                 // The committee voted on wording that has now changed.
@@ -856,8 +900,8 @@ class Corpora extends BallotStore
     /** forward | against (committee members), comment | returned | finalized. */
     public function review(int $uid, int $proposalId, string $verdict, string $comment): void
     {
-        $need = ['forward' => 'vote', 'against' => 'vote', 'comment' => 'review', 'returned' => 'review', 'finalized' => 'finalize'][$verdict] ?? throw new BallotRefusal('Choose a response.');
-        $p    = $this->requireProposal($proposalId, $uid, 'review');
+        $need = ['forward' => 'vote', 'against' => 'vote', 'comment' => 'review', 'returned' => 'return', 'finalized' => 'finalize'][$verdict] ?? throw new BallotRefusal('Choose a response.');
+        $p    = $this->requireProposal($proposalId, $uid, $need === 'return' ? 'return' : 'review');
         if (!$p['may'][$need]) {
             throw $need === 'vote'
                 ? BallotRefusal::notAllowed('Only committee members vote on forwarding a proposal.')
@@ -917,7 +961,13 @@ class Corpora extends BallotStore
                 throw new BallotRefusal($c['text']);
             }
         }
-        $this->patch('corpora_proposal', 'proposal_id', $proposalId, ['document_id' => (int) ($doc['document_id'] ?? 0)]);
+        // What voters see struck, so nothing added under it later goes too.
+        foreach ($nodes ? $changes : [] as $k => $c) {
+            if ($c['op'] === 'strike') {
+                $changes[$k]['under'] = self::textsUnder($nodes, CorporaOutline::indexOf($nodes, $c['cite']));
+            }
+        }
+        $this->patch('corpora_proposal', 'proposal_id', $proposalId, ['document_id' => (int) ($doc['document_id'] ?? 0), 'changes_json' => self::encode($changes)]);
         return [
             'title' => $r['title'], 'summary' => $r['summary'], 'rationale' => $r['rationale'], 'impact' => $r['impact'], 'impact_note' => $r['impact_note'],
             'note' => $r['note'], 'author' => $this->persona((int) $r['author_id']), 'version' => $doc['label'] ?? '', 'described' => CorporaOutline::describe($nodes, $changes),

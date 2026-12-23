@@ -12069,3 +12069,10 @@ html[data-theme="dark"] #pn-recovery-overlay .pn-recovery-qr { background: #fff;
 html[data-theme="dark"] #pn-recovery-overlay .pn-recovery-error { background: #3b1f1f; color: #feb2b2; border-color: #742a2a; }
 html[data-theme="dark"] #pn-recovery-overlay .pn-recovery-timer.pn-recovery-timer-low strong { color: #fc8181; }
 /* ===== end Account Helper officer dialog (pn-recovery-) ===== */
+
+/* The vote card: in the sidebar, or above the content where the sidebar comes last. */
+.org-vote-top { display: none; }
+@media (max-width: 768px) {
+    .org-vote-top { display: block; margin: 12px 0; }
+    .org-vote-side { display: none; }
+}

@@ -206,6 +206,29 @@ class BallotRules
         return null;
     }
 
+    /**
+     * Dates for a new ballot that satisfy the rules if it is posted within three
+     * days, so an officer who changes nothing gets a sound schedule.
+     *
+     * @return array<string, string>
+     */
+    public static function suggestDates(string $kind, bool $park, array $rules, int $now, bool $runoff = false): array
+    {
+        $day = fn (int $n, string $time, ?int $from = null) => date('Y-m-d ', strtotime('+' . $n . ' days', $from ?? $now)) . $time;
+        if ($kind === 'election') {
+            // A clear day between declarations closing and voting, to settle who qualifies.
+            $open = $runoff ? $day(2, '08:00:00') : $day(9, '08:00:00');
+            $out  = ['vote_open_at' => $open, 'vote_close_at' => $day($park ? 7 : max(7, $rules['ElectionMinDays']), '20:00:00', strtotime($open))];
+            return $runoff ? $out : ['declare_close_at' => $day(7, '23:59:00')] + $out;
+        }
+        $posted = strtotime('+3 days', $now);
+        $open   = $day($park ? 4 : max(4, $rules['AlthingNoticeDays'] + 1), '08:00:00', $posted);
+        if (!$park && $rules['AgendaByFirst'] && date('Y-m', strtotime($open)) === date('Y-m', $posted)) {
+            $open = date('Y-m-01 ', strtotime('first day of next month', $posted)) . '08:00:00';
+        }
+        return ['vote_open_at' => $open, 'vote_close_at' => $day(7, '20:00:00', strtotime($open))];
+    }
+
     // -- before it is posted -----------------------------------------------------
 
     /**
@@ -261,7 +284,7 @@ class BallotRules
             return $out;
         }
 
-        if (empty($ballot['meeting_at']) && !$votable) {
+        if (empty($ballot['meeting_at']) && !$votable && $items) {
             $say('block', 'Set when the Althing meets.');
         }
         // The Althing is "held" when it meets or when voting opens, whichever is first.

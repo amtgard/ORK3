@@ -88,6 +88,21 @@ final class BallotRulesTest extends TestCase
         $this->assertSame([], BallotRules::checkCandidate(BallotRules::forKingdom(4), $facts, '2027-01-20'));
     }
 
+    public function testSuggestedDatesNeedNoReasonEvenIfPostedThreeDaysLater(): void
+    {
+        foreach ([17, 1] as $kid) {
+            $rules = BallotRules::forKingdom($kid);
+            foreach (['election' => 'office', 'althing' => 'motion'] as $kind => $item) {
+                for ($d = 0; $d < 120; $d++) {
+                    $now  = strtotime('2026-12-01 21:00 +' . $d . ' days');
+                    $b    = BallotRules::suggestDates($kind, false, $rules, $now) + ['kind' => $kind, 'scope_type' => 'kingdom', 'title' => 'T'];
+                    $said = BallotRules::checkSchedule($b, [['item_type' => $item]], $rules, strtotime('+3 days', $now));
+                    $this->assertSame([], array_values(array_filter($said, fn ($c) => $c['level'] !== 'info')), $kind . ' on ' . date('Y-m-d', $now));
+                }
+            }
+        }
+    }
+
     public function testEveryOfficeInASetExists(): void
     {
         foreach ([[17, 'kingdom'], [17, 'park'], [4, 'kingdom']] as [$k, $t]) {

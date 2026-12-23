@@ -5,10 +5,21 @@
  */
 if (!function_exists('bl_h')) {
 	function bl_h($s) { return htmlspecialchars((string) $s, ENT_QUOTES, 'UTF-8'); }
-	/** 'Sat, Jan 9, 2027, 7:00 PM' */
-	function bl_when($at, $fmt = 'D, M j, Y, g:i A') { return $at ? date($fmt, strtotime($at)) : ''; }
+	/** 'Sat, Jan 9, 2027, 7:00 PM CST' */
+	function bl_when($at, $fmt = 'D, M j, Y, g:i A T') { return $at ? date($fmt, strtotime($at)) : ''; }
+	/** The same as HTML; ballot.js adds the reader's own time when theirs is another zone. */
+	function bl_time($at) { return $at ? '<time datetime="' . date('c', strtotime($at)) . '">' . bl_when($at) . '</time>' : ''; }
 	function bl_field_time($at) { return $at ? date('Y-m-d\TH:i', strtotime($at)) : ''; }
 	function bl_cite($c) { return (string) $c === '' ? '' : ' <span class="bl-cite">' . bl_h($c) . '</span>'; }
+	/** Where this is in its life: the steps of a ballot, with $now (a key) marked. */
+	function bl_steps($steps, $now) {
+		$at  = array_search($now, array_keys($steps), true);
+		$out = '<ol class="bl-steps">';
+		foreach (array_values($steps) as $i => $label) {
+			$out .= '<li' . ($i === $at ? ' class="is-now" aria-current="step"' : ($i < $at ? ' class="is-done"' : '')) . '><span>' . ($i < $at ? '<i class="fas fa-check" aria-label="Done:"></i>' : $i + 1) . '</span>' . bl_h($label) . '</li>';
+		}
+		return $out . '</ol>';
+	}
 	function bl_status($s) {
 		$label = ['draft' => 'Draft', 'posted' => 'Posted', 'open' => 'Voting open', 'closed' => 'Counting', 'certified' => 'Certified', 'cancelled' => 'Cancelled',
 			'submitted' => 'With the committee', 'returned' => 'Changes requested', 'finalized' => 'Ready for an Althing', 'scheduled' => 'On an agenda', 'passed' => 'Passed', 'failed' => 'Did not pass', 'withdrawn' => 'Withdrawn'][$s] ?? $s;
@@ -129,7 +140,8 @@ if (!function_exists('bl_h')) {
 		$abstain = $counts['abstain'] ?? 0;
 		unset($counts['abstain']);
 		if ($item['format'] !== 'yesno') { arsort($counts); }
-		$said = ['elected' => $r['label'] . ($item['item_type'] === 'poll' ? ' chosen' : ' elected'), 'passed' => $item['item_type'] === 'office' ? 'Confirmed' : 'Passed', 'failed' => $item['item_type'] === 'office' ? 'Not confirmed' : 'Did not pass',
+		$who  = $item['item_type'] === 'office' ? ($item['standing'][0]['persona'] ?? '') : '';
+		$said = ['elected' => $r['label'] . ($item['item_type'] === 'poll' ? ' chosen' : ' elected'), 'passed' => $item['item_type'] === 'office' ? $who . ' elected' : 'Passed', 'failed' => $item['item_type'] === 'office' ? $who . ' was not elected' : 'Did not pass',
 			'tied' => 'Tied', 'runoff' => 'No majority', 'no_votes' => 'No votes cast'][$r['outcome']];
 		$out  = '<div class="bl-result"><p class="bl-outcome bl-outcome-' . bl_h($r['outcome']) . '">' . bl_h($said) . '</p><table class="bl-count"><tbody>';
 		foreach ($counts as $key => $n) {

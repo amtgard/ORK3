@@ -73,6 +73,23 @@ html[data-theme="dark"] .bl-pill-draft, html[data-theme="dark"] .bl-pill-withdra
 .bl-reqs { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 6px 0; font-size: 13px; }
 .bl-reqs .is-yes i { color: var(--bl-good); } .bl-reqs .is-no, .bl-reqs .is-no i { color: var(--bl-bad); } .bl-reqs .is-ask i { color: var(--bl-warn); }
 
+/* -- where a ballot is, and what to do now -- */
+.bl-steps { list-style: none; display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 0 0 14px; padding: 0; color: var(--bl-muted); font-size: 13px; }
+.bl-steps li { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+.bl-steps span { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: 50%; border: 1px solid var(--ork-input-border); font-size: 12px; box-sizing: border-box; }
+.bl-steps .is-now { color: var(--ork-text); font-weight: 700; }
+.bl-steps .is-now span { background: var(--bl-accent); border-color: var(--bl-accent); color: var(--bl-accent-text); }
+.bl-steps .is-done span { border-color: var(--bl-good); color: var(--bl-good); font-size: 10px; }
+.bl-now { font-size: 15px; margin-bottom: 10px; }
+.bl-next > .bl-btn { margin-right: 6px; }
+.bl-how { margin: 0 0 10px; padding-left: 20px; } .bl-how li { padding: 3px 0; }
+.bl-decide { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 6px 14px; margin-top: 8px; }
+.bl-page .bl-decide summary { padding: 8px 0; }
+.bl-page details.bl-own > summary { display: inline-block; border: 1px solid var(--ork-input-border); border-radius: 6px; padding: 8px 14px; margin-top: 10px; }
+.bl-page details.bl-own[open] > summary { margin-bottom: 10px; }
+.bl-decide details[open] { flex-basis: 100%; order: 1; }
+.bl-dialog ul.is-pick { list-style: none; padding: 0; } .bl-dialog .is-pick label { display: block; padding: 6px 0; cursor: pointer; }
+
 /* -- controls -- */
 .bl-field { display: block; margin: 0 0 12px; position: relative; border: 0; padding: 0; min-width: 0; }
 .bl-field > span, .bl-field > legend { display: block; font-weight: 600; margin-bottom: 4px; padding: 0; color: var(--ork-text); }
@@ -97,7 +114,7 @@ html[data-theme="dark"] .bl-pill-draft, html[data-theme="dark"] .bl-pill-withdra
 .bl-seg input:checked + span { border-color: var(--bl-accent); box-shadow: inset 0 0 0 1px var(--bl-accent); font-weight: 600; }
 .bl-seg input:focus-visible + span { outline: 2px solid var(--bl-accent); outline-offset: 2px; }
 
-.bl-btn { display: inline-flex; align-items: center; justify-content: center; min-height: 38px; padding: 7px 14px; border-radius: 6px; border: 1px solid var(--ork-input-border); background: var(--ork-card-bg); color: var(--ork-text); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+.bl-btn { box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; min-height: 38px; padding: 7px 14px; border-radius: 6px; border: 1px solid var(--ork-input-border); background: var(--ork-card-bg); color: var(--ork-text); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
 .bl-btn:hover { background: var(--ork-surface-hover); }
 .bl-btn-go, .bl-btn-go:hover { background: var(--bl-accent); border-color: var(--bl-accent); color: var(--bl-accent-text); }
 .bl-btn-go:hover { filter: brightness(1.1); }
