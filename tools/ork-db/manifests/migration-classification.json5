@@ -85,6 +85,8 @@
     "2026-06-06-trim-persona-whitespace.sql": { "class": "PB", "render": "skip" },
     "2026-06-10-court-award-scroll-regalia-status.sql": { "class": "S", "render": "full", "notes": "Scroll/regalia progress flags" },
     "2026-12-02-regalia-preferences.sql": { "class": "S", "render": "full", "notes": "Regalia Preferences: ork_regalia_profile/value/maker/coordinator/assignment/court_piece; CREATE TABLE IF NOT EXISTS, no data; idempotent" },
+    "2026-12-22-court-regalia-items.sql": { "class": "S", "render": "full", "notes": "Court regalia items, job piece columns, profile reminder settings; drops the dev-only ork_regalia_court_piece; idempotent. Run after 2026-12-02" },
+    "2026-12-22b-court-regalia-items-backfill.sql": { "class": "PB", "render": "skip", "notes": "Released court regalia columns become one item per line; idempotent; run again after the code deploys" },
     "2026-06-11-add-notification-table.sql": { "class": "S", "render": "full", "notes": "In-app notification table" },
     "2026-06-11-add-recommendation-passed-to-local.sql": { "class": "S", "render": "full", "notes": "Passed-to-local routing columns" },
     "2026-07-01-mundane-design-show-feast-prefs.sql": { "class": "S", "render": "full" },

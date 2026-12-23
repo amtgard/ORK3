@@ -5,8 +5,8 @@ declare(strict_types=1);
 /**
  * Ephemeral DB fixtures for the Regalia Preferences tests. Wraps LegendFixture,
  * which creates and cleans up players, officers and courts; this remembers the
- * players and court lines it handed out and removes their rows from the six
- * ork_regalia_* tables and their notifications.
+ * players and court lines it handed out and removes their rows from the
+ * regalia tables, their court items and their notifications.
  */
 final class RegaliaFixture
 {
@@ -128,7 +128,7 @@ final class RegaliaFixture
             'regalia_maker' => "mundane_id IN ({$players}) OR maker_id IN ({$players})",
             'regalia_coordinator' => "mundane_id IN ({$players}) OR appointed_by IN ({$players})",
             'regalia_assignment' => "mundane_id IN ({$players}) OR maker_id IN ({$players}) OR court_award_id IN ({$lines})",
-            'regalia_court_piece' => "court_award_id IN ({$lines})",
+            'court_regalia_item' => "court_award_id IN ({$lines})",
             // Every fixture player is ephemeral, so all of their notices go.
             'notification' => "mundane_id IN ({$players})",
         ] as $table => $where) {
