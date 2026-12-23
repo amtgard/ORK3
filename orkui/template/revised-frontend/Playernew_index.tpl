@@ -1427,7 +1427,6 @@ html[data-theme="dark"] .pna-notif-clearall { color: #718096; }
 			$pnShowSignIn = !$isLegend || $canViewAdmin;
 			$pnShowEmailRow = $showEmail && !empty($Player['Email']);
 			$pnSizesLink = !empty($RegaliaSizesLink);
-			$pnHasMore = $canSeeAccount || $pnShowEmailRow || $pnShowSignIn || $pnSizesLink;
 			$pnFold = '<div class="pn-fold pn-fold-more"><div>';
 			$pnFoldEnd = '</div></div>';
 		?>
@@ -1457,10 +1456,12 @@ html[data-theme="dark"] .pna-notif-clearall { color: #718096; }
 			</div>
 			<?= $pnFoldEnd ?>
 			<?php endif; ?>
+			<?= $pnFold ?>
 			<div class="pn-detail-row">
 				<span class="pn-detail-label">Persona</span>
 				<span class="pn-detail-value"><?= htmlspecialchars($Player['Persona']) ?></span>
 			</div>
+			<?= $pnFoldEnd ?>
 			<?php if ($canSeeAccount): ?>
 			<?= $pnFold ?>
 			<div class="pn-detail-row">
@@ -1527,7 +1528,6 @@ html[data-theme="dark"] .pna-notif-clearall { color: #718096; }
 			</div>
 			<div style="font-size:12px;color:#718096;margin:6px 0 8px;line-height:1.4"><?= $pnRecoveryWhy !== '' ? htmlspecialchars($pnRecoveryWhy) . ' ' : '' ?>Scanning the code lets them set a new password and email in person.</div>
 			<?php endif; ?>
-			<?php if ($pnHasMore): ?>
 			<button type="button" class="pn-details-toggle" id="pn-details-toggle" aria-expanded="false" aria-controls="pn-details">
 				<span>See more</span> <i class="fas fa-chevron-down" aria-hidden="true"></i>
 			</button>
@@ -1542,7 +1542,6 @@ html[data-theme="dark"] .pna-notif-clearall { color: #718096; }
 				});
 			})();
 			</script>
-			<?php endif; ?>
 		</div>
 
 		<!-- Heraldry -->
