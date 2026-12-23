@@ -2,8 +2,8 @@
 
 /**
  * Thin pass-through to the Regalia domain classes
- * (system/lib/ork3/class.Regalia.php, and class.RegaliaCourt.php for sending a
- * court's piece to its maker): Regalia Preferences, the measurement
+ * (system/lib/ork3/class.Regalia.php, class.RegaliaCourt.php for sending a
+ * court's piece to its maker, and class.RegaliaDesk.php for the desk): Regalia Preferences, the measurement
  * and style profile makers draw on. The only way controllers reach it.
  *
  * No SQL and no business logic here; every method forwards unchanged. The
@@ -243,5 +243,36 @@ class Model_Regalia extends Model
     public function stop_sharing(int $uid, int $itemId): array
     {
         return RegaliaCourt::stopSharing($uid, $itemId);
+    }
+
+    public function desk_can_open(int $uid, string $scope, int $id): bool
+    {
+        return RegaliaDesk::canOpenDesk($uid, $scope, $id);
+    }
+
+    /** @return list<int> kingdoms whose desk $uid may open as coordinator */
+    public function desks_for(int $uid): array
+    {
+        return RegaliaDesk::desksFor($uid);
+    }
+
+    public function desk_jobs(int $uid, string $scope, int $id): array
+    {
+        return RegaliaDesk::jobs($uid, $scope, $id);
+    }
+
+    public function desk_sizes(int $uid, string $scope, int $id): array
+    {
+        return RegaliaDesk::sizes($uid, $scope, $id);
+    }
+
+    public function reminder(int $uid, string $scope, int $id, bool $send): array
+    {
+        return RegaliaDesk::reminder($uid, $scope, $id, $send);
+    }
+
+    public function can_manage_coordinators(int $uid, int $kingdomId): bool
+    {
+        return Regalia::canManageCoordinators($uid, $kingdomId);
     }
 }

@@ -314,6 +314,16 @@ class Controller_Park extends Controller
         // The Scrolls links ask Scrollery's own issuing gate (AUTH_EDIT), the one
         // Scrollery/create and /bulk enforce, not CanAdminPark's AUTH_CREATE.
         $this->load_model('Scrollery');
+        // The Regalia Desk link. A failed regalia read hides it.
+        $this->data['CanRegaliaDesk'] = false;
+        if ($uid > 0) {
+            try {
+                $this->load_model('Regalia');
+                $this->data['CanRegaliaDesk'] = $this->Regalia->desk_can_open($uid, 'park', (int)$park_id);
+            } catch (Throwable $e) {
+                error_log('Park profile: regalia desk check failed (' . get_class($e) . ')');
+            }
+        }
         $this->data['CanIssueScrolls'] = $uid > 0 && $this->Scrollery->may_issue_for($uid, 'park', (int)$park_id);
         // Park admins can merge two players who both belong to THIS park.
         // Cross-park or cross-kingdom merges still need higher rights and are

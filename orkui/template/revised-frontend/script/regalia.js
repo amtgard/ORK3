@@ -4,6 +4,8 @@
    - the read-only sheet's jobs panel and print button (Regalia_sheet.tpl);
    - the maker's work list (Regalia_work.tpl, #rg-work): Started, Done, Ask,
      hand back;
+   - the Regalia Desk (Regalia_desk.tpl, #rg-desk): Send, Stop sharing and
+     the group reminder;
    - the kingdom's Regalia Coordinators panel in the Kingdom Admin modal
      (Kingdomnew_index.tpl, #kn-rgc).
    The player's own page is regalia-sizes.js, loaded after this file.
@@ -17,7 +19,7 @@
 (function () {
     'use strict';
 
-    var page = document.getElementById('rg-page') || document.getElementById('rg-work') || document.getElementById('kn-rgc');
+    var page = document.getElementById('rg-page') || document.getElementById('rg-work') || document.getElementById('rg-desk') || document.getElementById('kn-rgc');
     if (!page) return;
 
     var UIR = page.getAttribute('data-uir') || '';
@@ -268,7 +270,66 @@
     };
 
     if (page.id === 'rg-work') { initWork(); return; }
+    if (page.id === 'rg-desk') { initDesk(); return; }
     if (page.id === 'kn-rgc') { initCoordinators(); return; }
+
+    /* ---------- The Regalia Desk ---------- */
+
+    function initDesk() {
+        var msg = document.getElementById('rg-desk-msg');
+        var table = document.getElementById('rg-desk-table');
+        if (table && window.jQuery && window.jQuery.fn && window.jQuery.fn.DataTable) {
+            var rows = table.querySelectorAll('tbody tr').length;
+            window.jQuery(table).DataTable({
+                paging: rows > 25,
+                pageLength: 25,
+                searching: rows > 10,
+                info: rows > 25,
+                lengthChange: false,
+                autoWidth: false,
+                order: [],
+                columnDefs: [{ targets: 'rg-col-actions', orderable: false }],
+                dom: "<'ork-dt-top'lf>rt<'ork-dt-bot'ip>"
+            });
+        }
+        if (table) table.addEventListener('click', function (e) {
+            var btn = e.target.closest ? e.target.closest('button') : null;
+            var row = btn ? btn.closest('tr') : null;
+            if (!row || btn.closest('.rg-confirm')) return;
+            var id = encodeURIComponent(row.getAttribute('data-item-id'));
+            var what = row.getAttribute('data-for') + '\u2019s ' + row.getAttribute('data-name');
+            var maker = row.getAttribute('data-maker');
+            function act(route, fields, restore, done) {
+                post(route, fields).then(function (r) {
+                    if (r.status === 0) { reloadWith(done || r.message); return; }
+                    restore();
+                    say(msg, r, true);
+                });
+            }
+            if (btn.classList.contains('rg-desk-send')) {
+                confirmInRow(btn.parentNode, 'Send ' + what + ' to ' + maker + '?', 'Send', function (restore) {
+                    act('send/' + id, { MakerId: row.getAttribute('data-maker-id'), Piece: row.getAttribute('data-piece') }, restore);
+                }, 'Not yet');
+            } else if (btn.classList.contains('rg-desk-stop')) {
+                confirmInRow(btn.parentNode, 'Stop sharing these sizes with ' + maker + '?', 'Stop sharing', function (restore) {
+                    act('stopsharing/' + id, {}, restore, 'Sharing stopped.');
+                });
+            }
+        });
+
+        var remind = document.getElementById('rg-desk-remind');
+        var note = document.getElementById('rg-remind-msg');
+        if (remind) remind.addEventListener('click', function () {
+            var route = 'remind/' + encodeURIComponent(remind.getAttribute('data-scope')) + '/' + encodeURIComponent(remind.getAttribute('data-id'));
+            confirmInRow(remind.parentNode, 'Send this to ' + remind.getAttribute('data-count') + ' players?', 'Send', function (restore) {
+                post(route, { Preview: 0 }).then(function (r) {
+                    if (r.status === 0) { reloadWith('Reminder sent to ' + r.recipients + ' players.'); return; }
+                    restore();
+                    say(note, r, true);
+                });
+            }, 'Not yet');
+        });
+    }
 
     /* ---------- The maker's work list ---------- */
 
@@ -382,6 +443,17 @@
         var hdr = document.getElementById('kn-rgc-hdr');
         var body = document.getElementById('kn-rgc-body');
         var chev = document.getElementById('kn-rgc-chev');
+
+        // The Regalia Desk's link opens whichever modal holds the panel.
+        if (location.hash === '#regalia-coordinators') {
+            window.addEventListener('load', function () {
+                if (opener) { opener.click(); return; }
+                if (typeof window.knOpenAdminModal !== 'function') return;
+                window.knOpenAdminModal();
+                if (hdr && body && body.hidden) hdr.click();
+                if (hdr) hdr.scrollIntoView({ block: 'center' });
+            });
+        }
         if (hdr && body) {
             hdr.addEventListener('click', function () {
                 var opening = body.hidden;

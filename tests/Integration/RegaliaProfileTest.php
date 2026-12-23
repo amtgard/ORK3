@@ -381,7 +381,7 @@ final class RegaliaProfileTest extends TestCase
         $me = $this->player();
         $this->assertSame(['State' => 'none', 'Done' => 0], Regalia::starterCard($me));
         $this->ok($me, ['head' => '22', 'hood_drape' => '30']);
-        $this->assertSame(['State' => 'started', 'Done' => 2], Regalia::starterCard($me));
+        $this->assertSame(['State' => 'started', 'Done' => 2, 'Missing' => ['sash_loop']], Regalia::starterCard($me));
         $this->ok($me, ['sash_loop' => '60']);
         $this->assertNull(Regalia::starterCard($me), 'complete and fresh');
         $this->backdateChecks($me, "'" . self::BACKDATED . "'");
@@ -443,7 +443,8 @@ final class RegaliaProfileTest extends TestCase
         $this->assertSame(0, $assigned['Status']);
 
         $this->assertSame($before, $page());
-        $this->assertSame([], $model->asked);
+        // Only ever the player's own work, for the header link: never anything about them.
+        $this->assertSame(['work_for', 'work_for'], $model->asked);
         $keys = [];
         array_walk_recursive($before, static function ($value, $key) use (&$keys): void {
             $keys[] = (string) $key;

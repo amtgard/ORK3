@@ -569,10 +569,22 @@ class Controller_Kingdom extends Controller
         $regalia = $this->regaliaPanel($uid, (int)$kingdom_id);
         $this->data['CanManageRegalia']    = $regalia['CanManage'];
         $this->data['RegaliaCoordinators'] = $regalia['Coordinators'];
+        $this->data['CanRegaliaDesk']      = $this->regaliaDeskEntry($uid, (int)$kingdom_id);
 
         $this->data['PronounList']          = $this->Pronoun->fetch_pronoun_list();
         $this->data['PronounOptionsCreate'] = $this->Pronoun->fetch_pronoun_option_list(null);
         $this->data['IcsUrl'] = self::ics_feed_url((int)$kingdom_id);
+    }
+
+    /** Show the Regalia Desk link? A failed regalia read hides it. */
+    private function regaliaDeskEntry(int $uid, int $kingdomId): bool
+    {
+        try {
+            return $uid > 0 && $this->Regalia->desk_can_open($uid, 'kingdom', $kingdomId);
+        } catch (Throwable $e) {
+            error_log('Kingdom profile: regalia desk check failed (' . get_class($e) . ')');
+            return false;
+        }
     }
 
     /**

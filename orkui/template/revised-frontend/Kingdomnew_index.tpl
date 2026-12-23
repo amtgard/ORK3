@@ -376,7 +376,7 @@
 					<span class="kn-tab-count" id="kn-tab-count-recs"<?= $_recsN > 0 ? '' : ' style="display:none"' ?>><?= $_recsN > 0 ? '(' . $_recsN . ')' : '' ?></span>
 				</li>
 				<?php endif; ?>
-				<?php if (($CanManageKingdom ?? false) || !empty($CanManageTests) || ($CanManageCourt ?? false) || !empty($CanIssueScrolls)): ?>
+				<?php if (($CanManageKingdom ?? false) || !empty($CanManageTests) || ($CanManageCourt ?? false) || !empty($CanIssueScrolls) || !empty($CanRegaliaDesk)): ?>
 				<li data-kntab="admin">
 					<i class="fas fa-cog"></i><span class="kn-tab-label"> Admin Tasks</span>
 				</li>
@@ -938,7 +938,7 @@
 			</div>
 
 		<!-- Admin Tab (now also hosts Court Planner as a collapsible subsection) -->
-		<?php if (($CanManageKingdom ?? false) || !empty($CanManageTests) || ($CanManageCourt ?? false) || !empty($CanIssueScrolls)): ?>
+		<?php if (($CanManageKingdom ?? false) || !empty($CanManageTests) || ($CanManageCourt ?? false) || !empty($CanIssueScrolls) || !empty($CanRegaliaDesk)): ?>
 		<div class="kn-tab-panel" id="kn-tab-admin" style="display:none">
 			<div class="kn-report-cols">
 				<?php if ($CanManageKingdom ?? false): ?>
@@ -974,6 +974,14 @@
 					<ul>
 						<li><a href="<?= UIR ?>Scrollery/create/kingdom/<?= $kingdom_id ?>">Print a Scroll</a></li>
 						<li><a href="<?= UIR ?>Scrollery/bulk/kingdom/<?= $kingdom_id ?>">Print Scrolls in Bulk</a></li>
+					</ul>
+				</div>
+				<?php endif; ?>
+				<?php if (!empty($CanRegaliaDesk)): ?>
+				<div class="kn-report-group">
+					<h5><i class="fas fa-ruler"></i> Regalia</h5>
+					<ul>
+						<li><a href="<?= UIR ?>Regalia/desk/kingdom/<?= $kingdom_id ?>">Regalia Desk</a></li>
 					</ul>
 				</div>
 				<?php endif; ?>

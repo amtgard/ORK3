@@ -50,6 +50,7 @@ class Controller_Regalia extends Controller
             if ($view['Access']['Level'] === 'owner') {
                 $page['Starter'] = $this->Regalia->starter();
                 $page['Makers'] = $this->Regalia->makers($uid);
+                $page += $this->headerLinks($uid);
             } else {
                 $this->template = '../revised-frontend/Regalia_sheet.tpl';
                 // Somebody else's measurements: no cache may keep them.
@@ -76,6 +77,25 @@ class Controller_Regalia extends Controller
         $this->data = $page + $this->data;
     }
 
+    /**
+     * The player's own page header: Regalia work for someone with jobs or who was
+     * picked, and a Regalia Desk link for each kingdom they coordinate. A failed
+     * read leaves the links out.
+     *
+     * @return array{HasWork: bool, Desks: list<int>}
+     */
+    private function headerLinks(int $uid): array
+    {
+        try {
+            $work = $this->Regalia->work_for($uid);
+
+            return ['HasWork' => (bool) ($work['Jobs'] || $work['PickedBy']), 'Desks' => $this->Regalia->desks_for($uid)];
+        } catch (Throwable $e) {
+            error_log('Regalia: header links unavailable (' . get_class($e) . ')');
+            return ['HasWork' => false, 'Desks' => []];
+        }
+    }
+
     /** The maker has the sheet open. Failing to note it must not cost them the sheet. */
     private function markSeen(int $uid, int $playerId): void
     {
@@ -84,6 +104,42 @@ class Controller_Regalia extends Controller
         } catch (Throwable $e) {
             error_log('Regalia: sheet not marked seen (' . get_class($e) . ')');
         }
+    }
+
+    /**
+     * The Regalia Desk of {kingdom|park}/{id}; segments after the third arrive as
+     * one argument. The template gets $Error alone when the viewer may not open it.
+     */
+    public function desk($arg = null)
+    {
+        [$scope, $id] = array_pad(explode('/', (string) $arg, 2), 2, '');
+        $scope = $scope === 'park' ? 'park' : 'kingdom';
+        $id = ctype_digit($id) ? (int) $id : 0;
+        $route = 'Regalia/desk/' . $scope . '/' . $id;
+        $this->require_login($route);
+        $uid = (int) $this->session->user_id;
+        $this->template = '../revised-frontend/Regalia_desk.tpl';
+        $this->data['no_index'] = true;
+        $this->data['page_title'] = 'Regalia Desk';
+        try {
+            $desk = $this->Regalia->desk_jobs($uid, $scope, $id);
+            if ($desk['Status'] !== 0) {
+                $this->no_authorization($route, $desk['Error'] ?? null);
+                return;
+            }
+            $page = [
+                'Scope' => $scope,
+                'ScopeId' => $id,
+                'Desk' => $desk,
+                'Sizes' => $this->Regalia->desk_sizes($uid, $scope, $id),
+                'Reminder' => $this->Regalia->reminder($uid, $scope, $id, false),
+                'CanCoordinators' => $scope === 'kingdom' && $this->Regalia->can_manage_coordinators($uid, $id),
+            ];
+        } catch (Throwable $e) {
+            $this->unavailable('desk', $e);
+            return;
+        }
+        $this->data = $page + $this->data;
     }
 
     /** The viewer's own work list: their open jobs and the players who picked them. */

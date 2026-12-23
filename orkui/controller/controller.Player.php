@@ -362,6 +362,10 @@ class Controller_Player extends Controller
         // read snapshot.
         $this->load_model('Regalia');
         $this->data['ShowRegalia'] = $this->regaliaEntry($uid, (int)$id);
+        // My Amtgard's sizes card and job line: the player's own profile only.
+        if ($uid > 0 && $uid === (int)$id) {
+            $this->data = $this->regaliaDashboard($uid) + $this->data;
+        }
 
         // My Amtgard dashboard notifications (own profile only). Load the snapshot for
         // this render (unread highlight intact), then mark read so the next visit is clean.
@@ -809,6 +813,24 @@ class Controller_Player extends Controller
             error_log('Player profile: regalia entry check failed (' . get_class($e) . ')');
             return false;
         }
+    }
+
+    /**
+     * My Amtgard's regalia card and open job count. A failed regalia read leaves
+     * them out rather than breaking the profile page.
+     *
+     * @return array{RegaliaCard: ?array, RegaliaJobCount: int, RegaliaUid: int}
+     */
+    private function regaliaDashboard(int $uid): array
+    {
+        $out = ['RegaliaCard' => null, 'RegaliaJobCount' => 0, 'RegaliaUid' => $uid];
+        try {
+            $out['RegaliaCard'] = $this->Regalia->starter_card($uid);
+            $out['RegaliaJobCount'] = count($this->Regalia->work_for($uid)['Jobs']);
+        } catch (Throwable $e) {
+            error_log('Player profile: regalia card unavailable (' . get_class($e) . ')');
+        }
+        return $out;
     }
 
     private function award_rec_can_delete(int $uid, string $role): bool

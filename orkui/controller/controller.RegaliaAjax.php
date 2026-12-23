@@ -148,6 +148,22 @@ class Controller_RegaliaAjax extends Controller
     }
 
     /**
+     * The group reminder of {kingdom or park}/{id}. Preview 1 counts and shows
+     * it, sending nothing; Preview 0 sends it.
+     */
+    public function remind($p = null)
+    {
+        $uid = $this->requirePost();
+        [$scope, $id] = array_pad(explode('/', (string) $p, 2), 2, '');
+        // Anything but an explicit 0 previews.
+        $send = ($_POST['Preview'] ?? '') === '0';
+        $this->reply(
+            fn (): array => $this->Regalia->reminder($uid, $scope, $this->id($id), $send),
+            ['recipients' => 'Recipients', 'message' => 'Message']
+        );
+    }
+
+    /**
      * Appoint MundaneId a regalia coordinator of {kingdomId}. The reply says
      * whether the row grants anything today (active, and inactive's reason), as
      * the panel shows it.

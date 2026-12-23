@@ -5,8 +5,9 @@
  *
  * One editor (#rg-editor) serves the guide, the drawing and the phone list:
  * regalia-sizes.js moves it, and holds the values, drafts and which measurement
- * is open. #rg-page[data-mode] is 'start' (no sizes yet: only the start panel),
- * 'guide' (the three starter sizes) or 'page'. The numbered list holds every
+ * is open. An owner with no measurements is first shown the introduction
+ * (#rg-intro). #rg-page[data-mode] is 'guide' (the three starter sizes) or
+ * 'page'. The numbered list holds every
  * value and is the path for screen readers; the drawings are hidden from them.
  * Jobs are never mentioned, except in the paragraph every player reads.
  *
@@ -48,6 +49,9 @@ $rgSwatches = [
     'yellow' => '#e6b422', 'green' => '#2f7d3b', 'teal' => '#12807f', 'blue' => '#2456b8', 'purple' => '#6d3a9c', 'pink' => '#e58bb0',
 ];
 $rgLimbs = ['arm_bent', 'hand', 'leg'];
+// SPEC 8.1: word for word.
+$rgNotice = 'By entering measurements into this tool, you grant officers in your park and kingdom permission to see this information. '
+    . 'If your measurements are needed for creation of any regalia, you also grant those officers permission to share this information with relevant crafters.';
 $rgHelper = ['yes' => 'You need a helper for this one.', 'eases' => 'A helper makes this one easier.', 'no' => ''];
 $rgData = [
     'unit' => $rgUnit,
@@ -67,7 +71,7 @@ $rgData = [
 	data-uir="<?= $h(UIR) ?>"
 	data-player="<?= $rgPid ?>"
 	data-kingdom="<?= (int) ($rgPlayer['KingdomId'] ?? 0) ?>"
-	data-mode="<?= $rgNew ? 'start' : 'page' ?>">
+	data-mode="page">
 
 	<header class="rg-head">
 		<div class="rg-head-text">
@@ -76,7 +80,8 @@ $rgData = [
 			<p class="rg-lede"><strong><?= $h($rgPlayer['Persona']) ?></strong> <span class="rg-noprint">Sizes and style for the people who make your regalia.</span></p>
 		</div>
 		<div class="rg-head-actions">
-			<a class="rg-btn rg-btn-ghost" href="<?= UIR ?>Regalia/work"><i class="fas fa-scissors" aria-hidden="true"></i> Regalia work</a>
+			<?php if (!empty($HasWork)): ?><a class="rg-btn rg-btn-ghost" href="<?= UIR ?>Regalia/work"><i class="fas fa-scissors" aria-hidden="true"></i> Regalia work</a><?php endif; ?>
+			<?php foreach ($Desks ?? [] as $rgDesk): ?><a class="rg-btn rg-btn-ghost" href="<?= UIR ?>Regalia/desk/kingdom/<?= (int) $rgDesk ?>"><i class="fas fa-clipboard-list" aria-hidden="true"></i> Regalia Desk</a><?php endforeach; ?>
 			<button type="button" class="rg-btn rg-btn-ghost" id="rg-print"><i class="fas fa-print" aria-hidden="true"></i> Print</button>
 		</div>
 	</header>
@@ -84,22 +89,25 @@ $rgData = [
 	<p class="rg-sr" id="rg-status" role="status" aria-live="polite"></p>
 
 	<?php if ($rgNew): ?>
-	<section class="rg-card rg-startpanel" id="rg-startpanel" aria-labelledby="rg-start-h">
-		<h2 class="rg-h" id="rg-start-h">Three sizes are enough for a circlet, a hood and a sash.</h2>
-		<ul class="rg-start-three" aria-hidden="true">
-			<?php foreach ($Starter as $rgKey): ?>
-			<li><?= rg_figure_closeup($rgKey, $rgShape, $rgChosen) ?><span><?= $h($Measures[$rgKey]['short']) ?></span></li>
-			<?php endforeach; ?>
-		</ul>
-		<p>You need a soft tape measure, or string and a ruler. A helper makes number 3 easier.</p>
-		<div data-slot="notice-start"></div>
-		<div data-slot="units-start"></div>
-		<div class="rg-start-actions">
-			<button type="button" class="rg-btn rg-btn-primary rg-btn-big" id="rg-start">Start measuring</button>
-			<button type="button" class="rg-link" id="rg-show-list">Show me the full list</button>
-			<a class="rg-link" href="#rg-who">Who can see my sizes?</a>
+	<div class="rg-intro-overlay" id="rg-intro" hidden>
+		<div class="rg-intro" role="dialog" aria-modal="true" aria-labelledby="rg-intro-h" tabindex="-1">
+			<div class="rg-intro-head">
+				<h2 class="rg-h" id="rg-intro-h">My Regalia Sizes</h2>
+				<button type="button" class="rg-intro-close" id="rg-intro-close" aria-label="Close"><i class="fas fa-times" aria-hidden="true"></i></button>
+			</div>
+			<div class="rg-intro-body">
+				<p>Record your sizes once, and whoever makes your regalia can get the fit right. You will need a soft tape measure, or string and a ruler.</p>
+				<p><strong>Three sizes are enough for a circlet, a hood and a sash.</strong></p>
+				<p class="rg-notice rg-intro-notice"><?= $h($rgNotice) ?></p>
+				<div data-slot="units-start"></div>
+				<div class="rg-start-actions">
+					<button type="button" class="rg-btn rg-btn-primary rg-btn-big" id="rg-start">Start measuring</button>
+					<button type="button" class="rg-link" id="rg-show-list">Show me the full list</button>
+					<button type="button" class="rg-link" id="rg-intro-later">Not now</button>
+				</div>
+			</div>
 		</div>
-	</section>
+	</div>
 	<?php endif; ?>
 
 	<section class="rg-card rg-finish" id="rg-finish" aria-labelledby="rg-finish-h" hidden>
@@ -142,6 +150,7 @@ $rgData = [
 	<div data-slot="notice-page">
 		<details class="rg-notice" id="rg-notice"<?= $rgNew ? ' open data-full' : '' ?>>
 			<summary>Fit and privacy note</summary>
+			<p><?= $h($rgNotice) ?></p>
 			<p>Amtgard acknowledges that regalia may fit differently on different body types, including limb differences, users of mobility devices, etc. Please enter the best approximation of measurements as necessary and specify any special handling in the notes. Please do not enter private health information into the ORK.</p>
 		</details>
 	</div>

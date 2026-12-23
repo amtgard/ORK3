@@ -328,8 +328,7 @@
         put(form, inRow && S.active ? rowOf(S.active).querySelector('[data-slot="editor-row"]') : slot('editor-stage'));
         put($('rg-drawing'), slot(phone.matches ? 'figure-row' : 'figure-stage'));
         put($('rg-shape'), slot(phone.matches ? 'shape-row' : 'shape-stage'));
-        put($('rg-units'), slot(page.getAttribute('data-mode') === 'start' ? 'units-start' : 'units-page') || slot('units-page'));
-        put($('rg-notice'), slot(page.getAttribute('data-mode') === 'start' ? 'notice-start' : 'notice-page') || slot('notice-page'));
+        put($('rg-units'), slot(introOpen() ? 'units-start' : 'units-page'));
         form.hidden = !S.active;
         $('rg-stage-empty').hidden = !!S.active;
     }
@@ -477,7 +476,7 @@
         var fields = {};
         fields['Fields[' + key + ']'] = text;
         if (confirmed) fields['Confirm[0]'] = key;
-        // Typed in this unit, whatever is saved: chosen on the start panel, or changed in another tab.
+        // Typed in this unit, whatever is saved: chosen in the introduction, or changed in another tab.
         fields.Unit = S.unit;
         S.saving = key;
         clearMsg();
@@ -636,12 +635,57 @@
 
     function closeFinish() { $('rg-finish').hidden = true; paintNudge(); }
 
-    if ($('rg-start')) {
-        $('rg-start').addEventListener('click', startGuide);
+    /* The introduction: an in-page dialog for an owner with no sizes. Closing it saves nothing. */
+
+    var intro = $('rg-intro');
+
+    function introOpen() { return !!intro && !intro.hidden; }
+
+    function openIntro() {
+        intro.hidden = false;
+        document.body.style.overflow = 'hidden';
+        place();
+        intro.querySelector('.rg-intro').focus({ preventScroll: true });
+    }
+
+    function closeIntro() {
+        if (!introOpen()) return;
+        intro.hidden = true;
+        document.body.style.overflow = '';
+        place();
+    }
+
+    function dismissIntro() {
+        closeIntro();
+        page.querySelector('.rg-back').focus({ preventScroll: true });
+    }
+
+    if (intro) {
+        $('rg-start').addEventListener('click', function () { closeIntro(); startGuide(); });
         $('rg-show-list').addEventListener('click', function () {
+            closeIntro();
             leaveGuide();
-            open(phone.matches ? null : S.next);
             scrollTo($('rg-measure'));
+            $('rg-units').querySelector('input:checked').focus({ preventScroll: true });
+        });
+        $('rg-intro-later').addEventListener('click', dismissIntro);
+        $('rg-intro-close').addEventListener('click', dismissIntro);
+        document.addEventListener('keydown', function (e) {
+            if (!introOpen()) return;
+            if (e.key === 'Escape') { dismissIntro(); return; }
+            if (e.key !== 'Tab') return;
+            // Tab stays inside the open dialog.
+            var stops = $all('button, input, a[href]', intro).filter(function (n) { return n.getClientRects().length > 0; });
+            var first = stops[0];
+            var last = stops[stops.length - 1];
+            var inside = stops.indexOf(document.activeElement) !== -1;
+            if (e.shiftKey && (!inside || document.activeElement === first)) {
+                e.preventDefault();
+                last.focus();
+            } else if (!e.shiftKey && (!inside || document.activeElement === last)) {
+                e.preventDefault();
+                first.focus();
+            }
         });
     }
     $('rg-guide-leave').addEventListener('click', function () { leaveGuide(); scrollTo($('rg-measure')); });
@@ -1057,6 +1101,7 @@
         var p = /^#piece=([a-z_]+)$/.exec(location.hash);
         var key = m ? (KEYS[Number(m[1]) - 1] || (KEYS.indexOf(m[1]) !== -1 ? m[1] : null)) : null;
         if (!key && !(p && D.pieces[p[1]])) return false;
+        closeIntro();
         leaveGuide();
         closeFinish();
         if (key) { setFilter(null); open(key, true); } else choosePiece(p[1]);
@@ -1080,5 +1125,6 @@
     });
 
     relayout();
-    followHash();
+    // A link to one measurement or piece goes straight there.
+    if (!followHash() && intro) openIntro();
 })();

@@ -246,6 +246,13 @@ html[data-theme="dark"] #theme_container .rg-work-card td > a { color: var(--rg-
 .rg-work-card .rg-h { margin-bottom: 8px; }
 .rg-work-empty { margin: 4px 0 0; color: var(--rg-muted); font-style: italic; }
 .rg-work-picked { margin-bottom: 0; }
+.rg-counts { list-style: none; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 0 0 16px; padding: 0; }
+.rg-counts li { padding: 10px 14px; border: 1px solid var(--rg-border); border-radius: 8px; background: var(--rg-card); }
+.rg-counts strong { display: block; font-size: 22px; line-height: 1.2; color: var(--rg-ink); }
+.rg-counts span { font-size: 12.5px; color: var(--rg-muted); }
+.rg-page .rg-desk-sub { margin: 14px 0 6px; font-size: 14px; }
+.rg-desk-quote { margin: 0 0 10px; padding: 8px 14px; border-left: 3px solid var(--rg-accent); background: var(--rg-accent-soft); color: var(--rg-ink); max-width: 70ch; }
+@media (max-width: 699.98px) { .rg-counts { grid-template-columns: repeat(2, minmax(0, 1fr)); } .rg-desk .rg-confirm .rg-btn, .rg-desk .rp-btn-ghost { min-height: 44px; } }
 .rg-work-picked .rg-maker:last-child { border-bottom: 0; }
 html[data-theme="dark"] #theme_container .rg-work a.rp-btn-ghost { color: rgba(255,255,255,.9); }
 html[data-theme="dark"] #theme_container .rg-work .rg-row-actions a.rg-btn-ghost { color: var(--rg-ink); }
@@ -416,8 +423,6 @@ html[data-theme="dark"] #theme_container .rg-own a.rg-link, html[data-theme="dar
 html[data-theme="dark"] #theme_container .rg-own .rg-maker > a { color: var(--rg-accent); }
 
 /* What shows in each mode. */
-.rg-own[data-mode="start"] :is(.rg-shelf, .rg-measure, .rg-style, .rg-finish, .rg-remind),
-.rg-own:not([data-mode="start"]) .rg-startpanel,
 .rg-own[data-mode="guide"] :is(.rg-index, .rg-style, .rg-who, .rg-remind),
 .rg-own:not([data-mode="guide"]) .rg-guide-head { display: none; }
 .rg-own[data-mode="guide"] { display: flex; flex-direction: column; }
@@ -427,14 +432,29 @@ html[data-theme="dark"] #theme_container .rg-own .rg-maker > a { color: var(--rg
 .rg-own[data-mode="guide"] .rg-head { margin-bottom: 8px; }
 .rg-own .is-out { display: none; }
 
-/* Start and finish. */
-.rg-startpanel { max-width: 760px; padding: 22px 24px 24px; }
-.rg-startpanel > p { margin: 0 0 14px; }
-.rg-page.rg-own .rg-startpanel .rg-h, .rg-page.rg-own .rg-finish .rg-h { font-size: 21px; }
-.rg-start-three { list-style: none; display: grid; grid-template-columns: repeat(3, minmax(0, 150px)); gap: 12px; margin: 16px 0; padding: 0; }
-.rg-start-three li { display: flex; flex-direction: column; gap: 5px; font-size: 12.5px; line-height: 1.3; color: var(--rg-soft); }
-.rg-start-three .rg-fig { height: 136px; background: var(--ork-bg-secondary, #f3f5f8); border-radius: 8px; }
-html[data-theme="dark"] .rg-start-three .rg-fig { background: #232c3b; }
+/* The introduction, and the finish panel. */
+.rg-intro-overlay {
+    position: fixed; inset: 0; z-index: 10500; display: flex; align-items: center; justify-content: center;
+    padding: 16px; background: rgba(0, 0, 0, .6);
+}
+.rg-intro-overlay[hidden] { display: none; }
+.rg-intro {
+    display: flex; flex-direction: column; width: 100%; max-width: 560px; max-height: 100%; border-radius: 10px;
+    border: 1px solid var(--rg-border); background: var(--rg-card); box-shadow: 0 20px 50px rgba(0, 0, 0, .35);
+}
+.rg-intro:focus { outline: none; }
+.rg-intro-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 14px 14px 0 22px; }
+.rg-page.rg-own .rg-intro-head .rg-h { margin: 0; font-size: 21px; }
+.rg-intro-close {
+    display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; flex: 0 0 auto;
+    border: 0; border-radius: 6px; background: none; color: var(--rg-muted); font-size: 18px; cursor: pointer;
+}
+.rg-intro-close:hover { color: var(--rg-ink); }
+.rg-intro-close:focus-visible { outline: 2px solid var(--rg-accent); outline-offset: 2px; }
+.rg-intro-body { padding: 8px 22px 22px; overflow-y: auto; }
+.rg-intro-body > p { margin: 0 0 12px; }
+.rg-intro-body > .rg-notice { margin: 0 0 14px; }
+.rg-page.rg-own .rg-finish .rg-h { font-size: 21px; }
 .rg-start-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; margin-top: 18px; }
 .rg-btn-big { min-height: 46px; padding: 11px 24px; font-size: 15px; }
 .rg-finish { background: linear-gradient(var(--rg-accent-soft), var(--rg-accent-soft)), var(--rg-card); border-color: var(--rg-accent); box-shadow: none; }
@@ -443,7 +463,8 @@ html[data-theme="dark"] .rg-start-three .rg-fig { background: #232c3b; }
 /* Notice: in full until the first size is saved, then one line. */
 .rg-own .rg-notice p { margin: 0; max-width: 78ch; }
 .rg-own .rg-notice[data-full] summary { display: none; }
-.rg-own .rg-notice:not([data-full]):not([open]) { padding: 0; background: none; border: 0; }
+.rg-own .rg-notice p + p { margin-top: 8px; }
+.rg-own details.rg-notice:not([data-full]):not([open]) { padding: 0; background: none; border: 0; }
 .rg-own .rg-notice:not([data-full])[open] summary { margin-bottom: 6px; }
 .rg-stale {
     display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin: 0 0 16px; padding: 12px 16px;
@@ -476,7 +497,6 @@ html[data-theme="dark"] .rg-start-three .rg-fig { background: #232c3b; }
 /* Units, guide and filter lines above the editor. */
 .rg-measure-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin-bottom: 12px; }
 .rg-units legend { float: left; margin-right: 10px; font-size: 13px; line-height: 34px; color: var(--rg-soft); }
-.rg-startpanel .rg-units { margin-top: 14px; }
 .rg-guide-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; margin-bottom: 10px; }
 .rg-guide-head p { margin: 0; font-weight: 700; font-size: 15px; }
 .rg-filter {
@@ -621,9 +641,9 @@ html[data-theme="dark"] .rg-swatch { border-color: rgba(255, 255, 255, .6); }
     .rg-page.rg-own .rg-search { font-size: 16px; }
     .rg-page.rg-own textarea.rg-input { font-size: 16px; }
     .rg-units legend { line-height: 44px; }
-    .rg-start-three { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-    .rg-start-three .rg-fig { height: 112px; }
-    .rg-page.rg-own .rg-startpanel .rg-h { font-size: 19px; }
+    .rg-intro-overlay { padding: 8px; }
+    .rg-intro-head { padding-left: 16px; }
+    .rg-intro-body { padding: 8px 16px 16px; }
     .rg-start-actions { flex-direction: column; align-items: stretch; gap: 4px; }
     .rg-start-actions .rg-link { justify-content: center; }
 
@@ -656,7 +676,7 @@ html[data-theme="dark"] .rg-swatch { border-color: rgba(255, 255, 255, .6); }
     .rg-fracs button { min-height: 44px; }
     .rg-ed-help { gap: 0 18px; }
     .rg-page .rg-ed-read:empty { display: none; }
-    /* The unit was just chosen on the start panel; the box comes first. */
+    /* The unit was just chosen in the introduction; the box comes first. */
     .rg-own[data-mode="guide"] .rg-measure-top { display: none; }
     .rg-result { margin: 0 0 12px; }
     .rg-stage-card .rg-result { margin: 0; }
@@ -686,7 +706,7 @@ html[data-theme="dark"] .rg-swatch { border-color: rgba(255, 255, 255, .6); }
 
     /* The player's card: the numbered list, how to measure each, and what is on file. */
     .rg-own, html[data-theme="dark"] .rg-page.rg-own { --rg-ink: #000; --rg-soft: #333; --rg-muted: #444; --rg-card: #fff; --rg-tape: #000; --rg-body: #dcdcdc; --rg-body-detail: #999; display: block !important; }
-    .rg-own :is(.rg-startpanel, .rg-finish, .rg-stale, .rg-shelf, [data-slot="notice-page"], .rg-measure-top, .rg-guide-head, .rg-filter, .rg-stage, .rg-row-slot, .rg-result, .rg-piece-choices, .rg-style, .rg-who, .rg-remind, .rg-row-tag) { display: none !important; }
+    .rg-own :is(.rg-intro-overlay, .rg-finish, .rg-stale, .rg-shelf, [data-slot="notice-page"], .rg-measure-top, .rg-guide-head, .rg-filter, .rg-stage, .rg-row-slot, .rg-result, .rg-piece-choices, .rg-style, .rg-who, .rg-remind, .rg-row-tag) { display: none !important; }
     .rg-own .rg-measure, .rg-own .rg-layout, .rg-own .rg-index { display: block !important; columns: auto; }
     .rg-own .rg-index { columns: 2; column-gap: 28px; }
     .rg-own .rg-group { display: block !important; break-inside: auto; }

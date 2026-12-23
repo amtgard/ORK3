@@ -650,7 +650,7 @@
 					<?php endif; ?>
 				</li>
 				<?php endif; ?>
-				<?php if (!empty($CanManagePark) || !empty($CanManageCourt) || !empty($CanIssueScrolls)): ?>
+				<?php if (!empty($CanManagePark) || !empty($CanManageCourt) || !empty($CanIssueScrolls) || !empty($CanRegaliaDesk)): ?>
 				<li data-pktab="admin">
 					<i class="fas fa-cog"></i><span class="pk-tab-label"> Admin Tasks</span>
 				</li>
@@ -1317,9 +1317,9 @@
 			</div>
 
 			<!-- Admin Tab (now also hosts Court Planner as a collapsible subsection) -->
-			<?php if (!empty($CanAdminPark) || !empty($CanManageCourt) || !empty($CanIssueScrolls)): ?>
+			<?php if (!empty($CanAdminPark) || !empty($CanManageCourt) || !empty($CanIssueScrolls) || !empty($CanRegaliaDesk)): ?>
 			<div class="pk-tab-panel" id="pk-tab-admin" style="display:none">
-				<?php if (!empty($CanAdminPark) || !empty($CanIssueScrolls)): ?>
+				<?php if (!empty($CanAdminPark) || !empty($CanIssueScrolls) || !empty($CanRegaliaDesk)): ?>
 				<div class="kn-report-cols">
 					<?php if (!empty($CanAdminPark)): ?>
 					<div class="kn-report-group">
@@ -1347,6 +1347,14 @@
 						<ul>
 							<li><a href="<?= UIR ?>Scrollery/create/park/<?= $park_id ?>">Print a Scroll</a></li>
 							<li><a href="<?= UIR ?>Scrollery/bulk/park/<?= $park_id ?>">Print Scrolls in Bulk</a></li>
+						</ul>
+					</div>
+					<?php endif; ?>
+					<?php if (!empty($CanRegaliaDesk)): ?>
+					<div class="kn-report-group">
+						<h5><i class="fas fa-ruler"></i> Regalia</h5>
+						<ul>
+							<li><a href="<?= UIR ?>Regalia/desk/park/<?= $park_id ?>">Regalia Desk</a></li>
 						</ul>
 					</div>
 					<?php endif; ?>

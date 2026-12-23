@@ -48,7 +48,7 @@ class Regalia
      * The statuses that finish a court item, as an SQL list: Complete and Not
      * Needed (Court::trackingStatusDefinitions() 'finished'). Neither leaves anything to make, so neither gives access.
      */
-    private const FINISHED = Court::REGALIA_COMPLETE . ', ' . Court::REGALIA_NOT_NEEDED;
+    protected const FINISHED = Court::REGALIA_COMPLETE . ', ' . Court::REGALIA_NOT_NEEDED;
 
     /**
      * Save the owner's profile. Only the keys present are touched; a field sent
@@ -233,12 +233,13 @@ class Regalia
     }
 
     /**
-     * The My Amtgard card: 'none' (no starter size), 'started' (1 or 2 of 3) or
+     * The My Amtgard card: 'none' (no starter size), 'started' (1 or 2 of 3, with
+     * the Missing ones) or
      * 'old' (all three, but a size not checked for 12 months; Last is the oldest
      * such date). Null means no card: a Legend, opted out, hidden, or complete
      * and fresh.
      *
-     * @return array{State: 'none'|'started'|'old', Done: int, Last?: string}|null
+     * @return array{State: 'none'|'started'|'old', Done: int, Missing?: list<string>, Last?: string}|null
      */
     public static function starterCard(int $uid): ?array
     {
@@ -260,7 +261,9 @@ class Regalia
         );
         $done = count(array_intersect(RegaliaCatalog::STARTER, array_column($rows, 'field_key')));
         if ($done < count(RegaliaCatalog::STARTER)) {
-            return ['State' => $done === 0 ? 'none' : 'started', 'Done' => $done];
+            return $done === 0
+                ? ['State' => 'none', 'Done' => 0]
+                : ['State' => 'started', 'Done' => $done, 'Missing' => array_values(array_diff(RegaliaCatalog::STARTER, array_column($rows, 'field_key')))];
         }
         $old = array_column(array_filter($rows, static fn (array $row): bool => (int) $row['stale'] === 1), 'checked');
 
@@ -860,7 +863,7 @@ class Regalia
      * @param callable(): string $message
      * @param string $route the page it links to
      */
-    private static function notify(int $to, string $type, callable $message, string $route): void
+    protected static function notify(int $to, string $type, callable $message, string $route): void
     {
         try {
             Ork3::$Lib->notification->Add($to, $type, mb_substr($message(), 0, 400, 'UTF-8'), (defined('UIR') ? UIR : '') . $route);
@@ -929,7 +932,7 @@ class Regalia
     }
 
     /** A stored date as Y-m-d, or '' for none. */
-    private static function realDate(mixed $date): string
+    protected static function realDate(mixed $date): string
     {
         $date = substr((string) $date, 0, 10);
 
@@ -1577,7 +1580,7 @@ class Regalia
     }
 
     /** @param array<string, mixed> $player a mundaneRow() */
-    private static function officerOver(int $uid, array $player): bool
+    protected static function officerOver(int $uid, array $player): bool
     {
         $auth = Ork3::$Lib->authorization;
         $parkId = (int) $player['park_id'];
@@ -1598,7 +1601,7 @@ class Regalia
      *
      * @param array<string, mixed> $player a mundaneRow()
      */
-    private static function coordinatorOver(int $uid, array $player): bool
+    protected static function coordinatorOver(int $uid, array $player): bool
     {
         $kingdomId = (int) $player['kingdom_id'];
         if ($kingdomId <= 0) {
@@ -1619,7 +1622,7 @@ class Regalia
     }
 
     /** @param array<string, mixed>|null $row a mundaneRow() */
-    private static function inGoodStanding(?array $row): bool
+    protected static function inGoodStanding(?array $row): bool
     {
         return $row !== null && (int) $row['penalty_box'] === 0 && (int) $row['suspended'] === 0;
     }
