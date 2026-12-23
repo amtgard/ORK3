@@ -1,24 +1,148 @@
 <?php
 
 /**
- * RegaliaCatalog: the Regalia Preferences field catalog and its length units.
- *
- * The catalog lives in code; ork_regalia_value stores one row per player per
- * field key. Adding or changing a field is a change here, with no migration.
- *
- * A field is a 'length' (stored as centimetres in length_cm), a 'text' or a
- * 'choice' (both stored in text_value; a choice stores its key). Its garments
- * list says which pieces draw on it. An empty list means style for all pieces.
- * A measurement shared by several garments is entered once under one key.
- *
- * Lengths are converted with integer maths in units of 0.00001 cm, so a value
- * reads back unchanged in the unit it was typed in.
+ * RegaliaCatalog: the measurements a player can give, the pieces of regalia
+ * they unlock, and the preferences and style saved beside them. The catalog
+ * lives in code; ork_regalia_value stores one row per player per field key, so
+ * adding or changing a field needs no migration. Piece and measurement keys are
+ * permanent once released; add measurements at the end, so printed numbers
+ * keep their meaning.
  *
  * startup.php instantiates every class in this directory. Everything here is
  * static and there is no constructor.
  */
 class RegaliaCatalog
 {
+    /**
+     * Every measurement, keyed by its permanent field key. The position in this
+     * list is its number on screen and in print (numberOf()).
+     * warn: [low, high] in inches. Outside it we ask "keep it?" and never refuse.
+     */
+    public const MEASURES = [
+        'head'           => ['label' => 'Around your head', 'short' => 'Head', 'group' => 'head', 'view' => 'head_front', 'helper' => 'no', 'warn' => [19, 26],
+            'how' => 'Wrap the tape level around your head where a headpiece would rest: across the forehead, just above the ears. Snug, not tight.'],
+        'head_over'      => ['label' => 'Ear to ear, over the top', 'short' => 'Ear to ear over the head', 'group' => 'head', 'view' => 'head_front', 'helper' => 'no', 'warn' => [10, 17],
+            'how' => 'Start where the top of one ear meets your head, go straight up over the crown, and stop at the same spot on the other ear.'],
+        'hood_drape'     => ['label' => 'Shoulder to shoulder, over your head', 'short' => 'Shoulder to shoulder over the head', 'group' => 'head', 'view' => 'head_front', 'helper' => 'eases', 'warn' => [20, 40],
+            'how' => 'Hold the end of the tape on the point of one shoulder, take it up over the top of your head, and down to the point of the other shoulder. Look straight ahead. Let it touch your head without pulling.'],
+        'neck'           => ['label' => 'Around the base of your neck', 'short' => 'Base of neck', 'group' => 'upper', 'view' => 'body_front', 'helper' => 'no', 'warn' => [10, 25],
+            'how' => 'Wrap the tape around the bottom of your neck, where a necklace would sit. Leave room for one finger.'],
+        'shoulder_width' => ['label' => 'Across your shoulders', 'short' => 'Shoulder width', 'group' => 'upper', 'view' => 'body_back', 'helper' => 'yes', 'warn' => [11, 26],
+            'how' => 'Across your back, from the bony point of one shoulder to the other. On your own, lay a shirt that fits you flat and measure between the shoulder seams.'],
+        'shoulder_round' => ['label' => 'Around your shoulders and arms', 'short' => 'Around shoulders and arms', 'group' => 'upper', 'view' => 'body_front', 'helper' => 'yes', 'warn' => [32, 80],
+            'how' => 'Stand with your arms at your sides. Wrap the tape level around your shoulders and arms together, at the widest place.'],
+        'chest'          => ['label' => 'Around your chest', 'short' => 'Chest', 'group' => 'body', 'view' => 'body_front', 'helper' => 'eases', 'warn' => [26, 80],
+            'how' => 'Wrap the tape level around the fullest part of your chest, under your arms. Wear a thin shirt and breathe normally.'],
+        'waist'          => ['label' => 'Around your waist', 'short' => 'Waist', 'group' => 'body', 'view' => 'body_front', 'helper' => 'no', 'warn' => [22, 76],
+            'how' => 'Wrap the tape level around your middle, where you bend when you lean to the side. Wear a thin shirt and do not pull in.'],
+        'hip'            => ['label' => 'Around your hips', 'short' => 'Hips', 'group' => 'body', 'view' => 'body_front', 'helper' => 'no', 'warn' => [27, 80],
+            'how' => 'Feet together. Wrap the tape level around the widest part of your hips and seat.'],
+        'belt_line'      => ['label' => 'Where your belt sits, over garb', 'short' => 'Belt line', 'group' => 'body', 'view' => 'body_front', 'helper' => 'no', 'warn' => [24, 84],
+            'how' => 'Put on the garb you usually wear and wrap the tape where you like your belt to sit. Or measure a belt that fits you, from the fold at the buckle to the hole you use.'],
+        'sash_loop'      => ['label' => 'Sash loop', 'short' => 'Sash loop', 'group' => 'body', 'view' => 'body_front', 'helper' => 'eases', 'warn' => [45, 95],
+            'how' => 'In your usual garb, start on top of one shoulder, go across your chest to the opposite hip, then up your back to where you started. Leave it as loose as you would wear it.'],
+        'shoulder_waist' => ['label' => 'Shoulder to waist', 'short' => 'Shoulder to waist', 'group' => 'down', 'view' => 'body_front', 'helper' => 'eases', 'warn' => [12, 26],
+            'how' => 'From the top of your shoulder, right beside your neck, straight down your front to your waist.'],
+        'shoulder_knee'  => ['label' => 'Shoulder to knee', 'short' => 'Shoulder to knee', 'group' => 'down', 'view' => 'body_front', 'helper' => 'yes', 'warn' => [27, 54],
+            'how' => 'Stand straight. From the top of your shoulder, right beside your neck, down your front to the middle of your kneecap. Looking down changes the number, so have someone read it.'],
+        'shoulder_floor' => ['label' => 'Shoulder to floor', 'short' => 'Shoulder to floor', 'group' => 'down', 'view' => 'body_front', 'helper' => 'yes', 'warn' => [42, 78],
+            'how' => 'Stand straight in the shoes you wear with garb. From the top of your shoulder, right beside your neck, down to the floor.'],
+        'upper_arm'      => ['label' => 'Around your upper arm', 'short' => 'Upper arm', 'group' => 'arm', 'view' => 'arm_bent', 'helper' => 'eases', 'warn' => [8, 30],
+            'how' => 'Wrap the tape around the thickest part of your upper arm, with the arm relaxed.'],
+        'sleeve'         => ['label' => 'Shoulder to wrist, arm bent', 'short' => 'Sleeve', 'group' => 'arm', 'view' => 'arm_bent', 'helper' => 'yes', 'warn' => [15, 30],
+            'how' => 'Put your hand on your hip. From the bony point of your shoulder, over your elbow, to your wrist bone.'],
+        'forearm'        => ['label' => 'Around your forearm', 'short' => 'Forearm', 'group' => 'arm', 'view' => 'arm_bent', 'helper' => 'no', 'warn' => [7, 20],
+            'how' => 'Wrap the tape around the thickest part of your forearm, a little below the elbow.'],
+        'forearm_length' => ['label' => 'Wrist to elbow crease', 'short' => 'Wrist to elbow', 'group' => 'arm', 'view' => 'arm_bent', 'helper' => 'no', 'warn' => [6, 14],
+            'how' => 'From the crease at your wrist to the crease inside your elbow, arm straight.'],
+        'wrist'          => ['label' => 'Around your wrist', 'short' => 'Wrist', 'group' => 'arm', 'view' => 'hand', 'helper' => 'no', 'warn' => [4.5, 11],
+            'how' => 'Wrap the tape around your wrist, just over the wrist bone.'],
+        'hand_round'     => ['label' => 'Around your knuckles', 'short' => 'Knuckles', 'group' => 'arm', 'view' => 'hand', 'helper' => 'no', 'warn' => [5.5, 12],
+            'how' => 'Hold your hand flat. Wrap the tape around your knuckles, leaving out the thumb. Use your bigger hand.'],
+        'hand_length'    => ['label' => 'Wrist to middle fingertip', 'short' => 'Hand length', 'group' => 'arm', 'view' => 'hand', 'helper' => 'no', 'warn' => [5, 11],
+            'how' => 'Palm up. From the crease at your wrist to the tip of your middle finger.'],
+        'below_knee'     => ['label' => 'Around your leg, below the knee', 'short' => 'Below the knee', 'group' => 'leg', 'view' => 'leg', 'helper' => 'no', 'warn' => [9, 26],
+            'how' => 'Wrap the tape around your leg just below the kneecap, where a garter would stay up.'],
+    ];
+
+    /** The three sizes that cover a circlet, a hood and a sash. */
+    public const STARTER = ['head', 'hood_drape', 'sash_loop'];
+
+    /** The order nextMeasure() asks in first; belt_line would else come after the waist. */
+    public const ASK_FIRST = ['head', 'hood_drape', 'sash_loop', 'belt_line'];
+
+    public const PIECE_GROUPS = [
+        'head' => 'Headwear', 'hoods' => 'Hoods and mantles', 'sashes' => 'Sashes and belts',
+        'tokens' => 'Favors and jewelry', 'garb' => 'Garb', 'cloaks' => 'Cloaks',
+        'arms' => 'Hands and arms', 'other' => 'Anything else',
+    ];
+
+    /**
+     * Every piece. sets: alternative sufficient sets of measurements; any one
+     * complete set means ready. The first set is the preferred one. [[]] means no measurement is needed.
+     * nice: improves the fit, never blocks. common: listed first.
+     */
+    public const PIECES = [
+        'headband'   => ['label' => 'Headband',                'group' => 'head',   'sets' => [['head']], 'choices' => ['head_sits']],
+        'circlet'    => ['label' => 'Circlet',                 'group' => 'head',   'common' => true, 'sets' => [['head']], 'choices' => ['head_sits', 'metal']],
+        'coronet'    => ['label' => 'Coronet',                 'group' => 'head',   'sets' => [['head']], 'choices' => ['head_sits', 'metal']],
+        'crown'      => ['label' => 'Crown',                   'group' => 'head',   'sets' => [['head']], 'choices' => ['head_sits', 'metal']],
+        'hat'        => ['label' => 'Hat',                     'group' => 'head',   'sets' => [['head']], 'nice' => ['head_over']],
+        'coif'       => ['label' => 'Coif or fitted cap', 'name' => 'Coif',      'group' => 'head',   'sets' => [['head', 'head_over']]],
+
+        'hood'       => ['label' => 'Hood or cowl', 'name' => 'Hood',            'group' => 'hoods',  'common' => true, 'sets' => [['head', 'hood_drape']], 'nice' => ['neck', 'shoulder_round'], 'choices' => ['hood_front', 'hood_mantle']],
+        'mantle'     => ['label' => 'Mantle or capelet', 'name' => 'Mantle',       'group' => 'hoods',  'sets' => [['neck', 'shoulder_round']], 'choices' => ['cloak_fasten']],
+
+        'sash'       => ['label' => 'Sash (over the shoulder)', 'name' => 'Sash', 'group' => 'sashes', 'common' => true, 'sets' => [['sash_loop']], 'choices' => ['sash_side', 'sash_width']],
+        'waist_sash' => ['label' => 'Waist sash',              'group' => 'sashes', 'sets' => [['belt_line'], ['waist']], 'caution' => ['waist' => 'Measured without garb. Allow extra.']],
+        'belt'       => ['label' => 'Belt',                    'group' => 'sashes', 'common' => true, 'sets' => [['belt_line'], ['waist']], 'caution' => ['waist' => 'Measured without garb. Allow extra.'], 'choices' => ['belt_sits', 'belt_width', 'belt_closure']],
+        'baldric'    => ['label' => 'Baldric',                 'group' => 'sashes', 'sets' => [['sash_loop']], 'choices' => ['sash_side']],
+        'garter'     => ['label' => 'Garter',                  'group' => 'sashes', 'sets' => [['below_knee']]],
+
+        'favor'      => ['label' => 'Favor',                   'group' => 'tokens', 'common' => true, 'sets' => [[]]],
+        'medallion'  => ['label' => 'Medallion',               'group' => 'tokens', 'common' => true, 'sets' => [[]], 'choices' => ['metal', 'chain_hangs']],
+        'chain'      => ['label' => 'Chain',                   'group' => 'tokens', 'sets' => [[]], 'nice' => ['neck', 'shoulder_round'], 'choices' => ['metal', 'chain_hangs']],
+        'brooch'     => ['label' => 'Pin or brooch', 'name' => 'Pin',           'group' => 'tokens', 'sets' => [[]], 'choices' => ['metal']],
+        'torc'       => ['label' => 'Torc',                    'group' => 'tokens', 'sets' => [['neck']], 'choices' => ['metal']],
+        'arm_ring'   => ['label' => 'Arm ring',                'group' => 'tokens', 'sets' => [['upper_arm']], 'choices' => ['metal']],
+        'bracelet'   => ['label' => 'Bracelet',                'group' => 'tokens', 'sets' => [['wrist']], 'choices' => ['metal']],
+        'spurs'      => ['label' => 'Spurs',                   'group' => 'tokens', 'sets' => [[]], 'choices' => ['metal']],
+        'pouch'      => ['label' => 'Pouch',                   'group' => 'tokens', 'sets' => [[]]],
+
+        'tabard'     => ['label' => 'Tabard (open sides)', 'name' => 'Tabard',     'group' => 'garb',   'sets' => [['chest', 'shoulder_knee', 'head'], ['shoulder_width', 'shoulder_knee', 'head']], 'choices' => ['garb_hem']],
+        'surcoat'    => ['label' => 'Surcoat (closed sides)', 'name' => 'Surcoat', 'group' => 'garb', 'sets' => [['chest', 'hip', 'shoulder_knee', 'head']], 'nice' => ['shoulder_width'], 'choices' => ['garb_hem'], 'tip' => 'Closed sides. Cut the body to the larger of chest and hips.'],
+        'tunic'      => ['label' => 'Tunic or shirt',         'name' => 'Tunic',   'group' => 'garb', 'sets' => [['chest', 'hip', 'shoulder_knee', 'head', 'sleeve', 'upper_arm']], 'nice' => ['shoulder_width', 'waist', 'shoulder_waist', 'hand_round'], 'choices' => ['garb_hem', 'sleeve_style'], 'tip' => 'Closed sides. Cut the body to the larger of chest and hips.'],
+        'robe'       => ['label' => 'Robe or gown',           'name' => 'Robe',    'group' => 'garb', 'sets' => [['chest', 'hip', 'shoulder_floor', 'head', 'sleeve', 'upper_arm']], 'nice' => ['shoulder_width', 'waist', 'shoulder_waist', 'hand_round'], 'choices' => ['sleeve_style'], 'tip' => 'Closed sides. Cut the body to the larger of chest and hips.'],
+        'stole'      => ['label' => 'Stole',                   'group' => 'garb',   'sets' => [['shoulder_knee'], ['shoulder_floor']], 'nice' => ['neck']],
+
+        'cloak'      => ['label' => 'Cloak (long)', 'name' => 'Cloak',            'group' => 'cloaks', 'common' => true, 'sets' => [['neck', 'shoulder_floor']], 'nice' => ['shoulder_round', 'hood_drape'], 'choices' => ['cloak_fasten', 'cloak_hood']],
+        'cape'       => ['label' => 'Cape (knee or shorter)', 'name' => 'Cape',  'group' => 'cloaks', 'sets' => [['neck', 'shoulder_knee']], 'nice' => ['shoulder_round'], 'choices' => ['cloak_fasten']],
+
+        'gloves'     => ['label' => 'Gloves',                  'group' => 'arms',   'sets' => [['hand_round', 'hand_length']], 'nice' => ['wrist']],
+        'bracers'    => ['label' => 'Bracers',                 'group' => 'arms',   'sets' => [['wrist', 'forearm', 'forearm_length']]],
+
+        'banner'     => ['label' => 'Banner or pennon', 'name' => 'Banner',        'group' => 'other',  'sets' => [[]]],
+        'other'      => ['label' => 'Something else',          'group' => 'other',  'sets' => [[]]],
+    ];
+
+    /** Pick-one preferences, shared across pieces like measurements are. */
+    public const CHOICES = [
+        'head_sits'    => ['label' => 'Where it sits',     'options' => ['forehead' => 'Low, across the forehead', 'high' => 'Higher, at the hairline']],
+        'metal'        => ['label' => 'Metal color',       'options' => ['gold' => 'Gold', 'silver' => 'Silver', 'other' => 'Copper or dark']],
+        'hood_front'   => ['label' => 'Hood front',        'options' => ['open' => 'Open', 'closed' => 'Closed, pulls on', 'cowl' => 'Loose cowl']],
+        'hood_mantle'  => ['label' => 'Hood shoulder length', 'options' => ['neck' => 'Neck only', 'shoulder' => 'Covers the shoulders', 'elbow' => 'To the elbow']],
+        'sash_side'    => ['label' => 'Shoulder it sits on', 'options' => ['left' => 'Your left', 'right' => 'Your right']],
+        'sash_width'   => ['label' => 'Sash width',        'options' => ['narrow' => '2 to 3 inches', 'medium' => '4 to 5 inches', 'wide' => '6 inches or more']],
+        'belt_sits'    => ['label' => 'Belt sits at',      'options' => ['waist' => 'Waist', 'hip' => 'Hips']],
+        'belt_width'   => ['label' => 'Belt width',        'options' => ['narrow' => 'About 1.5 inches', 'medium' => 'About 2 inches', 'wide' => '3 inches or more']],
+        'belt_closure' => ['label' => 'Belt closure',      'options' => ['buckle' => 'Buckle', 'ring' => 'Ring with a hanging tail']],
+        'chain_hangs'  => ['label' => 'Chain hangs to',    'options' => ['collar' => 'Collarbone', 'chest' => 'Mid-chest', 'low' => 'Below the chest']],
+        'garb_hem'     => ['label' => 'Hem falls at',      'options' => ['thigh' => 'Mid-thigh', 'knee' => 'Knee', 'calf' => 'Mid-calf']],
+        'sleeve_style' => ['label' => 'Sleeves',           'options' => ['short' => 'Short', 'long' => 'Long']],
+        'cloak_fasten' => ['label' => 'Fastening',         'options' => ['clasp' => 'Clasp', 'tie' => 'Tie', 'brooch' => 'Pin or brooch']],
+        'cloak_hood'   => ['label' => 'Hood on the cloak', 'options' => ['yes' => 'Yes', 'no' => 'No']],
+    ];
+
     /** Body shapes. The silhouette changes only the drawing, never a value. */
     public const SILHOUETTES = [
         'tapered'  => 'Tapered',
@@ -27,240 +151,204 @@ class RegaliaCatalog
         'full'     => 'Full',
     ];
 
-    public const GARMENTS = [
-        'head'    => 'Hat / crown / coronet / circlet',
-        'hood'    => 'Hood / cowl',
-        'sash'    => 'Sash',
-        'belt'    => 'Belt',
-        'surcoat' => 'Surcoat / cloak',
+    public const COLORS = [
+        'black' => 'Black', 'grey' => 'Grey', 'white' => 'White', 'brown' => 'Brown', 'red' => 'Red', 'orange' => 'Orange',
+        'yellow' => 'Yellow or gold', 'green' => 'Green', 'teal' => 'Teal', 'blue' => 'Blue', 'purple' => 'Purple', 'pink' => 'Pink',
     ];
 
-    /** One inch is 2.54 cm, so 0.001 in is this many units of 0.00001 cm. */
-    private const UNITS_PER_INCH_THOUSANDTH = 254;
+    public const MATERIALS = [
+        'wool' => 'Wool', 'leather' => 'Leather', 'fur' => 'Fur', 'silk' => 'Silk',
+        'synthetics' => 'Synthetics', 'metal' => 'Bare metal on skin',
+    ];
 
-    /** 0.01 cm in units of 0.00001 cm. */
-    private const UNITS_PER_CM_HUNDREDTH = 1000;
+    /** Style for every piece: saved as chosen, optional, never part of readiness. */
+    public const STYLE = [
+        'fav_colors'      => ['label' => 'Colors I like', 'kind' => 'multi', 'options' => self::COLORS, 'max' => 5],
+        'avoid_colors'    => ['label' => 'Colors to avoid', 'kind' => 'multi', 'options' => self::COLORS, 'max' => 5],
+        'avoid_materials' => ['label' => 'Allergies and materials to avoid', 'kind' => 'multi', 'options' => self::MATERIALS, 'max' => 6],
+        'general_notes'   => ['label' => 'Notes for makers', 'kind' => 'text', 'max' => 500],
+    ];
 
-    private const UNITS_PER_CM = 100000;
+    /** Catalog award ids whose pre-selection differs from their group's. 226 is Master. */
+    public const AWARD_EXCEPTIONS = [226 => 'Masterhoods'];
 
-    /** Decimal places accepted and shown for each unit. */
-    private const DECIMALS = ['in' => 3, 'cm' => 2];
+    /** Award::OptionGroupLabelFor() group => [pre-selected pieces, quick adds]. */
+    public const AWARD_DEFAULTS = [
+        'Paragons'         => [['sash'],    ['favor']],
+        'Masterhoods'      => [['hood'],    ['favor']],
+        'Noble Titles'     => [['circlet'], ['coronet', 'medallion']],
+        'Knighthoods'      => [['belt'],    ['chain', 'spurs']],
+        'Associate Titles' => [['belt'],    ['favor']],
+    ];
 
-    /**
-     * Every field, keyed by field key, in display order.
-     *
-     * @return array<string, array{kind:'length'|'text'|'choice', label:string, garments:list<string>, choices?:array<string,string>, howto?:string}>
-     */
-    public static function fields(): array
+    public static function numberOf(string $measure): int
     {
-        return [
-            // Measurements
-            'head_circumference' => self::length(
-                'Head circumference, where the piece sits',
-                ['head', 'hood'],
-                'Wrap the tape level around your head where the piece will rest, usually across the forehead and above the ears. Keep it snug without pulling it tight.'
-            ),
-            'head_over_top' => self::length(
-                'Ear to ear over the top',
-                ['head', 'hood'],
-                'Run the tape from the top of one ear, over the crown of your head, to the top of the other ear.'
-            ),
-            'neck' => self::length(
-                'Neck',
-                ['hood', 'surcoat'],
-                'Wrap the tape around the base of your neck. Leave room for one finger under the tape.'
-            ),
-            'head_to_shoulder' => self::length(
-                'Top of head to shoulder',
-                ['hood'],
-                'Hold the tape at the top of your head and let it fall to the top of one shoulder. Look straight ahead while a helper reads it.'
-            ),
-            'shoulder_width' => self::length(
-                'Shoulder width',
-                ['hood', 'surcoat'],
-                'Measure across your upper back from the outer edge of one shoulder to the outer edge of the other.'
-            ),
-            'sash_loop' => self::length(
-                'Full loop, shoulder to opposite hip and back',
-                ['sash'],
-                'Start on top of the shoulder that carries the sash, run the tape across your chest to the opposite hip, then up your back to where you started. Wear your usual garb.'
-            ),
-            'belt_circumference' => self::length(
-                'Around where the belt is worn, over usual garb',
-                ['belt'],
-                'Put on your usual garb and wrap the tape all the way around you where the belt will sit. Keep it as snug as you like to wear a belt.'
-            ),
-            'belt_tail' => self::length(
-                'Preferred hanging tail length',
-                ['belt'],
-                'Measure from the buckle or knot straight down to where you want the end of the belt to hang.'
-            ),
-            'chest' => self::length(
-                'Chest',
-                ['surcoat'],
-                'Wrap the tape level around the fullest part of your chest, under your arms. Breathe normally and keep the tape comfortably loose.'
-            ),
-            'waist' => self::length(
-                'Waist',
-                ['surcoat'],
-                'Wrap the tape level around your natural waist, where your body bends to the side. Do not hold your breath.'
-            ),
-            'hip' => self::length(
-                'Hip',
-                ['surcoat'],
-                'Stand with your feet together and wrap the tape level around the widest part of your hips and seat.'
-            ),
-            'hem_front' => self::length(
-                'Shoulder to desired hem, front',
-                ['surcoat'],
-                'Measure from the top of your shoulder, beside your neck, down your front to where you want the hem to end.'
-            ),
-            'hem_back' => self::length(
-                'Shoulder to desired hem, back',
-                ['surcoat'],
-                'Measure from the top of your shoulder, beside your neck, down your back to where you want the hem to end. A helper makes this much easier.'
-            ),
-
-            // Hat / crown / coronet / circlet
-            'head_type'  => self::choice('Type', ['head'], [
-                'hat'     => 'Hat',
-                'crown'   => 'Crown',
-                'coronet' => 'Coronet',
-                'circlet' => 'Circlet',
-            ]),
-            'head_notes' => self::text('Notes', ['head']),
-
-            // Hood / cowl
-            'hood_depth'  => self::choice('Depth', ['hood'], [
-                'shallow' => 'Shallow',
-                'regular' => 'Regular',
-                'deep'    => 'Deep',
-            ]),
-            'hood_mantle' => self::text('Mantle length', ['hood']),
-            'hood_notes'  => self::text('Notes', ['hood']),
-
-            // Sash
-            'sash_shoulder' => self::choice('Shoulder worn on', ['sash'], [
-                'left'  => 'Left',
-                'right' => 'Right',
-            ]),
-            'sash_width'    => self::text('Width', ['sash']),
-            'sash_ends'     => self::text('End shape', ['sash']),
-            'sash_notes'    => self::text('Notes', ['sash']),
-
-            // Belt
-            'belt_worn'    => self::choice('Worn at', ['belt'], [
-                'waist' => 'Waist',
-                'hip'   => 'Hip',
-            ]),
-            'belt_width'   => self::text('Width', ['belt']),
-            'belt_closure' => self::text('Buckle or closure', ['belt']),
-            'belt_notes'   => self::text('Notes', ['belt']),
-
-            // Surcoat / cloak
-            'surcoat_type'    => self::choice('Which', ['surcoat'], [
-                'surcoat' => 'Surcoat',
-                'cloak'   => 'Cloak',
-                'both'    => 'Both',
-            ]),
-            'surcoat_closure' => self::text('Closure', ['surcoat']),
-            'surcoat_lining'  => self::text('Lining and sides', ['surcoat']),
-            'surcoat_notes'   => self::text('Notes', ['surcoat']),
-
-            // Style for all pieces
-            'fav_colors'      => self::text('Favorite colors', []),
-            'avoid_colors'    => self::text('Colors to avoid', []),
-            'pref_materials'  => self::text('Preferred materials', []),
-            'avoid_materials' => self::text('Materials to avoid', []),
-            'overall_style'   => self::text('Overall style', []),
-            'general_notes'   => self::text('General notes', []),
-        ];
+        return (int) array_search($measure, array_keys(self::MEASURES), true) + 1;
     }
 
     /**
-     * The field keys a maker of these garments draws on: each garment's own
-     * fields plus the style for all pieces. Unknown garment keys add nothing.
+     * Is there enough to make $piece? $have lists the measurement keys on file.
      *
-     * @param list<string> $garments
-     * @return list<string>
+     * State: 'fits_anyone', 'ready' or 'missing'. Missing is
+     * the shortest way to ready: what the closest set still lacks, the earlier
+     * set winning a tie. Set is that set. Nice lists useful extras not on file,
+     * including the preferred set's when a later one is what made it ready.
+     *
+     * @param list<string> $have
+     * @return array{State: 'fits_anyone'|'ready'|'missing', Set: list<string>, Missing: list<string>, Nice: list<string>}
      */
-    public static function keysFor(array $garments): array
+    public static function readiness(string $piece, array $have): array
+    {
+        $def = self::PIECES[$piece] ?? null;
+        if ($def === null) {
+            throw new InvalidArgumentException('Unknown regalia piece.');
+        }
+        $best = null;
+        foreach ($def['sets'] as $set) {
+            $missing = array_values(array_diff($set, $have));
+            if ($best === null || count($missing) < count($best['Missing'])) {
+                $best = ['Set' => $set, 'Missing' => $missing];
+            }
+        }
+        $nice = array_merge($best['Missing'] ? [] : $def['sets'][0], $def['nice'] ?? []);
+        $state = $best['Set'] === [] ? 'fits_anyone' : ($best['Missing'] ? 'missing' : 'ready');
+
+        return ['State' => $state] + $best + ['Nice' => array_values(array_diff($nice, $have))];
+    }
+
+    /** Every measurement a maker of these pieces may use, any set or nice. */
+    public static function measuresFor(array $pieces): array
     {
         $keys = [];
-        foreach (self::fields() as $key => $field) {
-            if (!$field['garments'] || array_intersect($field['garments'], $garments)) {
-                $keys[] = $key;
+        foreach ($pieces as $piece) {
+            $def = self::PIECES[$piece] ?? ['sets' => []];
+            $keys = array_merge($keys, $def['nice'] ?? [], ...$def['sets']);
+        }
+
+        return array_values(array_intersect(array_keys(self::MEASURES), $keys));
+    }
+
+    /**
+     * The missing measurement worth taking next: ASK_FIRST in order, then
+     * the one that finishes the most pieces (common pieces count double), then the one that brings most pieces closer, then list order.
+     * Null when every piece is ready.
+     */
+    public static function nextMeasure(array $have): ?string
+    {
+        foreach (self::ASK_FIRST as $key) {
+            if (!in_array($key, $have, true)) {
+                return $key;
+            }
+        }
+        $score = [];
+        foreach (self::PIECES as $piece => $def) {
+            $missing = array_map(static fn (array $set): array => array_values(array_diff($set, $have)), $def['sets']);
+            if (in_array([], $missing, true)) {
+                continue;
+            }
+            foreach (array_unique(array_merge(...$missing)) as $key) {
+                $finishes = in_array([$key], $missing, true);
+                $score[$key] = ($score[$key] ?? 0) + ($finishes ? 100 : 1) * (isset($def['common']) ? 2 : 1);
+            }
+        }
+        $best = null;
+        foreach (array_keys(self::MEASURES) as $key) {
+            if (isset($score[$key]) && ($best === null || $score[$key] > $score[$best])) {
+                $best = $key;
             }
         }
 
-        return $keys;
+        return $best;
     }
 
     /**
-     * A typed length as centimetres with five decimals, ready for
-     * DECIMAL(10,5). Null if the unit is unknown or the input is not a plain
-     * number above zero with up to 3 integer digits and up to 3 (inches) or
-     * 2 (centimetres) decimals.
+     * Why a length deserves a second look, or null. Never a reason to refuse.
+     * 'unit' when it would be ordinary in the other unit (57 typed as inches).
      */
-    public static function toCm(string $raw, string $unit): ?string
+    public static function secondLook(string $measure, int $units, string $unit): ?string
     {
-        if (!isset(self::DECIMALS[$unit])) {
+        [$low, $high] = self::MEASURES[$measure]['warn'];
+        $fits = static fn (float $inches): bool => $inches >= $low && $inches <= $high;
+        $inches = $units / 254000;
+        if ($fits($inches)) {
             return null;
         }
-        $places = self::DECIMALS[$unit];
-        if (!preg_match('/^([0-9]{1,3})(?:\.([0-9]{1,' . $places . '}))?\z/', trim($raw), $m)) {
-            return null;
-        }
-        // The typed value as a whole number of thousandths (in) or hundredths (cm).
-        $typed = (int) ($m[1] . str_pad($m[2] ?? '', $places, '0'));
-        if ($typed === 0) {
-            return null;
-        }
-        $units = $typed * self::unitsPerStep($unit);
 
-        return sprintf('%d.%05d', intdiv($units, self::UNITS_PER_CM), $units % self::UNITS_PER_CM);
+        return $fits($unit === 'in' ? $inches / 2.54 : $inches * 2.54) ? 'unit' : 'range';
     }
 
     /**
-     * A stored centimetre value in the given unit, rounded to that unit's
-     * decimals with trailing zeros trimmed.
+     * What an award pre-selects, from the planner's AwardGroup
+     * (Award::OptionGroupLabelFor()) and the catalog award id. Never its name.
      *
-     * @throws InvalidArgumentException for an unknown unit or a malformed value
+     * @return array{Pieces: list<string>, Also: list<string>}
      */
-    public static function fromCm(string $cm, string $unit): string
+    public static function defaultsFor(string $awardGroup, int $catalogAwardId = 0): array
     {
-        if (!isset(self::DECIMALS[$unit]) || !preg_match('/^([0-9]+)(?:\.([0-9]{1,5}))?\z/', $cm, $m)) {
-            throw new InvalidArgumentException('Not a stored length and unit.');
+        $awardGroup = self::AWARD_EXCEPTIONS[$catalogAwardId] ?? $awardGroup;
+        [$pieces, $also] = self::AWARD_DEFAULTS[$awardGroup] ?? [[], []];
+
+        return ['Pieces' => $pieces, 'Also' => $also];
+    }
+
+    /**
+     * Every storable key: the measurements, the piece choices, then the style.
+     *
+     * @return array<string, array{kind: 'length'|'choice'|'multi'|'text', label: string, options?: array<string, string>, max?: int}>
+     */
+    public static function fields(): array
+    {
+        $fields = [];
+        foreach (self::MEASURES as $key => $measure) {
+            $fields[$key] = ['kind' => 'length', 'label' => $measure['label']];
         }
-        $units = (int) $m[1] * self::UNITS_PER_CM + (int) str_pad($m[2] ?? '', 5, '0');
-        $step = self::unitsPerStep($unit);
-        $typed = intdiv($units + intdiv($step, 2), $step);
+        foreach (self::CHOICES as $key => $choice) {
+            $fields[$key] = ['kind' => 'choice', 'label' => $choice['label'], 'options' => $choice['options']];
+        }
 
-        $places = self::DECIMALS[$unit];
-        $scale = 10 ** $places;
-        $fraction = rtrim(sprintf('%0' . $places . 'd', $typed % $scale), '0');
-
-        return intdiv($typed, $scale) . ($fraction === '' ? '' : '.' . $fraction);
+        return $fields + self::STYLE;
     }
 
-    /** Units of 0.00001 cm in the smallest step the unit accepts. */
-    private static function unitsPerStep(string $unit): int
+    /**
+     * The keys a maker of these pieces may read: their measurements, their
+     * choices and every style field, in catalog order. Unknown pieces add
+     * nothing.
+     *
+     * @param list<string> $pieces
+     * @return list<string>
+     */
+    public static function fieldsFor(array $pieces): array
     {
-        return $unit === 'in' ? self::UNITS_PER_INCH_THOUSANDTH : self::UNITS_PER_CM_HUNDREDTH;
+        $keys = array_merge(self::measuresFor($pieces), array_keys(self::STYLE));
+        foreach ($pieces as $piece) {
+            $keys = array_merge($keys, self::PIECES[$piece]['choices'] ?? []);
+        }
+
+        return array_values(array_intersect(array_keys(self::fields()), $keys));
     }
 
-    private static function length(string $label, array $garments, string $howto): array
+    /** The short name on chips, cards and lists. 'other' reads as its label. */
+    public static function pieceName(string $piece, string $label = ''): string
     {
-        return ['kind' => 'length', 'label' => $label, 'garments' => $garments, 'howto' => $howto];
+        if ($piece === 'other') {
+            return $label !== '' ? $label : 'Regalia';
+        }
+
+        return self::PIECES[$piece]['name'] ?? self::PIECES[$piece]['label'] ?? $piece;
     }
 
-    private static function text(string $label, array $garments): array
+    /** @return array<string, array<string, string>> group label => [key => label], for drop-downs */
+    public static function pieceOptions(): array
     {
-        return ['kind' => 'text', 'label' => $label, 'garments' => $garments];
-    }
+        $options = [];
+        foreach (self::PIECE_GROUPS as $group => $label) {
+            foreach (self::PIECES as $key => $piece) {
+                if ($piece['group'] === $group) {
+                    $options[$label][$key] = $piece['label'];
+                }
+            }
+        }
 
-    private static function choice(string $label, array $garments, array $choices): array
-    {
-        return ['kind' => 'choice', 'label' => $label, 'garments' => $garments, 'choices' => $choices];
+        return $options;
     }
 }
