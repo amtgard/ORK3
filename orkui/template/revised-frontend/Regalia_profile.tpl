@@ -17,6 +17,7 @@ $h = fn ($s): string => htmlspecialchars((string) $s, ENT_QUOTES, 'UTF-8');
 $rgV = fn (string $file): string => HTTP_TEMPLATE . 'revised-frontend/' . $file . '?v=' . filemtime(__DIR__ . '/' . $file);
 ?>
 <link rel="stylesheet" href="<?= $rgV('style/revised.css') ?>">
+<link rel="stylesheet" href="<?= HTTP_TEMPLATE ?>default/style/reports.css?v=<?= filemtime(__DIR__ . '/../default/style/reports.css') ?>">
 <link rel="stylesheet" href="<?= $rgV('style/regalia.css') ?>">
 <?php if (!empty($Error) || empty($Regalia)): ?>
 <div class="rg-page">
@@ -67,24 +68,33 @@ $rgData = [
     'maxColors' => $Fields['fav_colors']['max'],
 ];
 ?>
-<div class="rg-page rg-own" id="rg-page"
+<div class="rg-page rg-own rp-root" id="rg-page"
 	data-uir="<?= $h(UIR) ?>"
 	data-player="<?= $rgPid ?>"
 	data-kingdom="<?= (int) ($rgPlayer['KingdomId'] ?? 0) ?>"
 	data-mode="page">
 
-	<header class="rg-head">
-		<div class="rg-head-text">
-			<a class="rg-back" href="<?= UIR ?>Player/profile/<?= $rgPid ?>"><i class="fas fa-arrow-left" aria-hidden="true"></i> Back to profile</a>
-			<h1 class="rg-title">My Regalia Sizes</h1>
-			<p class="rg-lede"><strong><?= $h($rgPlayer['Persona']) ?></strong> <span class="rg-noprint">Sizes and style for the people who make your regalia.</span></p>
+	<div class="rp-header">
+		<div class="rp-header-left">
+			<div class="rp-header-icon-title">
+				<i class="fas fa-ruler rp-header-icon" aria-hidden="true"></i>
+				<h1 class="rp-header-title">My Regalia Sizes</h1>
+			</div>
+			<div class="rp-header-scope">
+				<a class="rp-scope-chip" href="<?= UIR ?>Player/profile/<?= $rgPid ?>"><i class="fas fa-user" aria-hidden="true"></i> <?= $h($rgPlayer['Persona']) ?></a>
+			</div>
 		</div>
-		<div class="rg-head-actions">
-			<?php if (!empty($HasWork)): ?><a class="rg-btn rg-btn-ghost" href="<?= UIR ?>Regalia/work"><i class="fas fa-scissors" aria-hidden="true"></i> Regalia work</a><?php endif; ?>
-			<?php foreach ($Desks ?? [] as $rgDesk): ?><a class="rg-btn rg-btn-ghost" href="<?= UIR ?>Regalia/desk/kingdom/<?= (int) $rgDesk ?>"><i class="fas fa-clipboard-list" aria-hidden="true"></i> Regalia Desk</a><?php endforeach; ?>
-			<button type="button" class="rg-btn rg-btn-ghost" id="rg-print"><i class="fas fa-print" aria-hidden="true"></i> Print</button>
+		<div class="rp-header-actions">
+			<a class="rp-btn-ghost rg-back" href="<?= UIR ?>Player/profile/<?= $rgPid ?>"><i class="fas fa-arrow-left" aria-hidden="true"></i> Back to profile</a>
+			<?php if (!empty($HasWork)): ?><a class="rp-btn-ghost" href="<?= UIR ?>Regalia/work"><i class="fas fa-scissors" aria-hidden="true"></i> Regalia work</a><?php endif; ?>
+			<?php foreach ($Desks ?? [] as $rgDesk): ?><a class="rp-btn-ghost" href="<?= UIR ?>Regalia/desk/kingdom/<?= (int) $rgDesk ?>"><i class="fas fa-clipboard-list" aria-hidden="true"></i> Regalia Desk</a><?php endforeach; ?>
+			<button type="button" class="rp-btn-ghost" id="rg-print"><i class="fas fa-print" aria-hidden="true"></i> Print</button>
 		</div>
-	</header>
+	</div>
+	<div class="rp-context rg-noprint">
+		<i class="fas fa-info-circle rp-context-icon" aria-hidden="true"></i>
+		<span>Sizes and style for the people who make your regalia.</span>
+	</div>
 
 	<p class="rg-sr" id="rg-status" role="status" aria-live="polite"></p>
 

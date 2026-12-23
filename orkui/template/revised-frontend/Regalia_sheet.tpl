@@ -15,6 +15,7 @@ $rgCssV = filemtime(__DIR__ . '/style/regalia.css');
 $rgJsV = filemtime(__DIR__ . '/script/regalia.js');
 ?>
 <link rel="stylesheet" href="<?= HTTP_TEMPLATE ?>revised-frontend/style/revised.css?v=<?= filemtime(__DIR__ . '/style/revised.css') ?>">
+<link rel="stylesheet" href="<?= HTTP_TEMPLATE ?>default/style/reports.css?v=<?= filemtime(__DIR__ . '/../default/style/reports.css') ?>">
 <link rel="stylesheet" href="<?= HTTP_TEMPLATE ?>revised-frontend/style/regalia.css?v=<?= $rgCssV ?>">
 <?php if (!empty($Error) || empty($Regalia)): ?>
 <div class="rg-page">
@@ -114,32 +115,37 @@ $rgAvoid = array_values(array_filter(['avoid_materials', 'avoid_colors'], static
 $rgFigure = rg_figure(array_keys($rgRows), $Regalia['Silhouette'], $rgChoices);
 $rgAnchored = [];
 ?>
-<div class="rg-page rg-maker-sheet" id="rg-page"
+<div class="rg-page rg-maker-sheet rp-root" id="rg-page"
 	data-uir="<?= $h(UIR) ?>"
 	data-player="<?= $rgPid ?>"
 	data-kingdom="<?= (int) ($rgPlayer['KingdomId'] ?? 0) ?>">
 
-	<header class="rg-head">
-		<?php if ($rgPlayer['Heraldry'] !== ''): ?>
-		<img class="rg-heraldry" src="<?= $h($rgPlayer['Heraldry']) ?>" alt="">
-		<?php endif; ?>
-		<div class="rg-head-text">
-			<?php if ($rgJobs || in_array($rgAccess['Via'], ['assignment', 'maker'], true)): ?>
-			<a class="rg-back" href="<?= UIR ?>Regalia/work"><i class="fas fa-arrow-left" aria-hidden="true"></i> Back to regalia work</a>
-			<?php else: ?>
-			<a class="rg-back" href="<?= UIR ?>Player/profile/<?= $rgPid ?>"><i class="fas fa-arrow-left" aria-hidden="true"></i> Back to profile</a>
-			<?php endif; ?>
-			<div class="rg-eyebrow">Regalia</div>
-			<h1 class="rg-title"><?= $h($rgPlayer['Persona']) ?></h1>
-			<p class="rg-lede rg-noprint"><?= $h($rgVia) ?> Read only.</p>
+	<?php $rgToWork = $rgJobs || in_array($rgAccess['Via'], ['assignment', 'maker'], true); ?>
+	<div class="rp-header">
+		<div class="rp-header-left">
+			<div class="rp-header-icon-title">
+				<?php if ($rgPlayer['Heraldry'] !== ''): ?>
+				<img class="rg-heraldry" src="<?= $h($rgPlayer['Heraldry']) ?>" alt="">
+				<?php else: ?>
+				<i class="fas fa-ruler rp-header-icon" aria-hidden="true"></i>
+				<?php endif; ?>
+				<h1 class="rp-header-title"><?= $h($rgPlayer['Persona']) ?></h1>
+			</div>
+		</div>
+		<div class="rp-header-actions">
+			<a class="rp-btn-ghost rg-back" href="<?= UIR ?><?= $rgToWork ? 'Regalia/work' : 'Player/profile/' . $rgPid ?>"><i class="fas fa-arrow-left" aria-hidden="true"></i> Back to <?= $rgToWork ? 'regalia work' : 'profile' ?></a>
+			<button type="button" class="rp-btn-ghost" id="rg-print"><i class="fas fa-print" aria-hidden="true"></i> Print</button>
+		</div>
+	</div>
+	<div class="rp-context">
+		<i class="fas fa-info-circle rp-context-icon" aria-hidden="true"></i>
+		<div>
+			<span class="rg-noprint">Regalia sizes. <?= $h($rgVia) ?> Read only.</span>
 			<?php if ($rgJobs): ?>
 			<p class="rg-surprise"><i class="fas fa-gift" aria-hidden="true"></i> Keep this a surprise unless the officer says otherwise.</p>
 			<?php endif; ?>
 		</div>
-		<div class="rg-head-actions">
-			<button type="button" class="rg-btn rg-btn-ghost" id="rg-print"><i class="fas fa-print" aria-hidden="true"></i> Print</button>
-		</div>
-	</header>
+	</div>
 
 	<div class="rg-notice" role="note"><?= $h($rgNotice) ?></div>
 
