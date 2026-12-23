@@ -1526,7 +1526,9 @@ html[data-theme="dark"] .pna-notif-clearall { color: #718096; }
 				<span class="pn-detail-label">Can't log in?</span>
 				<span class="pn-detail-value"><a href="#" onclick="pnOpenRecoveryModal();return false;" title="Show a QR code the player scans to set a new password and email"><i class="fas fa-qrcode" style="margin-right:4px"></i>Reset with QR code</a></span>
 			</div>
+			<?= $pnFold ?>
 			<div style="font-size:12px;color:#718096;margin:6px 0 8px;line-height:1.4"><?= $pnRecoveryWhy !== '' ? htmlspecialchars($pnRecoveryWhy) . ' ' : '' ?>Scanning the code lets them set a new password and email in person.</div>
+			<?= $pnFoldEnd ?>
 			<?php endif; ?>
 			<button type="button" class="pn-details-toggle" id="pn-details-toggle" aria-expanded="false" aria-controls="pn-details">
 				<span>See more</span> <i class="fas fa-chevron-down" aria-hidden="true"></i>
