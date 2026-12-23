@@ -275,6 +275,28 @@ class Model_Player extends Model
 
     // The profile's recs gate (Recommendations tab and award info modal), measured
     // against the recipient's kingdom and home park.
+    // Park ids (0 = no park) among $recs whose "passed to local" marker $uid may
+    // see, as a set. One officerLevel() lookup per distinct park, memoized.
+    public function passed_to_local_visible_parks($uid, $kingdom_id, array $recs)
+    {
+        $uid = (int)$uid;
+        $out = array();
+        if ($uid <= 0) {
+            return $out;
+        }
+        $vis = Ork3::$Lib->recommendationvisibility;
+        foreach ($recs as $rec) {
+            if (empty($rec['PassedToLocal'])) {
+                continue;
+            }
+            $pid = (int)($rec['ParkId'] ?? 0);
+            if (!array_key_exists($pid, $out)) {
+                $out[$pid] = $vis->canSeePassedToLocal($uid, (int)($rec['KingdomId'] ?? $kingdom_id), $pid);
+            }
+        }
+        return array_filter($out);
+    }
+
     public function profile_recs_visible($uid, $kingdom_id, $park_id)
     {
         return Ork3::$Lib->recommendationvisibility->profileRecsVisible((int)$uid, (int)$kingdom_id, (int)$park_id);

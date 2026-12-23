@@ -8,19 +8,34 @@
 // Bump WHATS_NEW_VERSION whenever you add new items — every logged-in user will see
 // the modal once on their next page load, then not again until the version changes.
 if (!defined('WHATS_NEW_VERSION')) {
-    define('WHATS_NEW_VERSION', '2026-12-03');
+    define('WHATS_NEW_VERSION', '2026-12-31');
 }
 
 // Application version — shown in the site footer. Change this if you change the above date.
 if (!defined('ORK_VERSION')) {
-    define('ORK_VERSION', '3.5.8 Dragon II');
+    define('ORK_VERSION', '3.5.9 Hydra II');
 }
 
 // An array of releases, each with a version, date, and array of items. Each item has an icon (Font Awesome class), title, and body. Make sure the latest
 // version matches the ORK_VERSION above, and that the date is in YYYY-MM-DD format and matches the WHATS_NEW_VERSION above.
 $WHATS_NEW_ITEMS = [
-    // The 3.5.8 date also lives in WHATS_NEW_VERSION above and in
-    // Report::_rfuDragonIIRelease(); keep the three in step.
+    // 3.5.9 is still being assembled and 2026-12-31 is a placeholder date. At release,
+    // set the real date here and in WHATS_NEW_VERSION above.
+    ['version' => '3.5.9 Hydra II', 'date' => '2026-12-31', 'items' => [
+        ['icon' => 'fas fa-qrcode', 'title' => 'Get Back Into Your Account, In Person', 'body' => 'Locked out with no email on file? An officer at your park can open your profile, click Can\'t log in?, and show you a QR code. Scan it with your phone to set a new password and email, and a new username if you like. The code works once and lasts 15 minutes.'],
+        ['icon' => 'fas fa-eye-slash', 'title' => 'Public and Internal Court Text', 'body' => 'The Court Planner now marks which text is public and which is internal: Public Comment boxes are tinted green and Internal Notes yellow. Officers who manage a court can read its internal note from the info button on the award, and the recipient never sees it.'],
+        ['icon' => 'fas fa-chart-column', 'title' => 'Clearer Survey Results', 'body' => 'Survey results have charts that are easier to read, including in dark mode, a more compact responses table and actions grouped together.'],
+        ['icon' => 'fas fa-print', 'title' => 'Scrolls on Plain Paper', 'body' => 'Tick Plain paper (no parchment) when printing a scroll to use your own specialty paper or save ink. Designs with art painted into the background print as before.'],
+
+        // ----- Items flagged notes_only appear on the Release Notes page but NOT in the
+        // What's New modal. Order here is the order both surfaces render in. -----
+        ['icon' => 'fas fa-lock', 'title' => 'Recommendations Are for Signed-In Players', 'notes_only' => true, 'body' => 'Recommendation lists on kingdom and park pages now ask visitors to log in, whatever the kingdom\'s visibility setting. Signed-in players see them as that setting allows.'],
+        ['icon' => 'fas fa-gavel', 'title' => 'Completing an Empty Court', 'notes_only' => true, 'body' => 'Completing a published court with nothing recorded now says so first and offers to record it, so a court is not closed with no awards granted by mistake.'],
+        ['icon' => 'fas fa-feather-alt', 'title' => 'Hall of Legends by Kingdom', 'notes_only' => true, 'body' => 'Each kingdom\'s Reports tab now links to its own Hall of Legends.'],
+        ['icon' => 'fas fa-calendar-check', 'title' => 'Attendance Fixes', 'notes_only' => true, 'body' => 'Event sign-ins are dated to the event, not to the day an officer enters them. All Time attendance reports now ask before they run, say they are working and require you to be signed in.'],
+        ['icon' => 'fas fa-plus-circle', 'title' => 'Also in Hydra II', 'notes_only' => true, 'body' => 'Principality members can be appointed to their kingdom\'s offices. Recommendation buttons you cannot use are now shown locked. Scrolls display correctly in Safari and on iOS. The Soon to Level badge now appears on the way to class level 6.'],
+    ]],
+    // The 3.5.8 date also lives in Report::_rfuDragonIIRelease(); keep the two in step.
     ['version' => '3.5.8 Dragon II', 'date' => '2026-12-03', 'items' => [
         ['icon' => 'fas fa-scroll', 'title' => 'Welcome to the Scrollery', 'body' => 'The ORK now prints award certificates. Open Scrollery: Digital Scroll Builder under Reports and Utilities on the ORK home page. Recipient, rank, date, giver and issuing park all come from the award record, and all sixteen ladder orders have their own design, from Battle to Zodiac, with archery printed under your kingdom\'s own name for it.'],
         ['icon' => 'fas fa-print', 'title' => 'Print Your Own Scrolls', 'body' => 'Click Print My Scrolls on your profile to print any award on your record the Scrollery can draw. Knighthoods, masterhoods, paragons, noble titles and offices are left to your scribes on purpose, so an award with no Print button is not a fault.'],
