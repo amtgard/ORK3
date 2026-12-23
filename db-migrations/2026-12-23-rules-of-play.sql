@@ -7,7 +7,7 @@
 -- One set of rows per rulebook edition, so a new edition can be loaded and
 -- checked before is_current is moved to it. Within an edition
 -- slug is the stable name of a row, and reloading the data keeps every id, so
--- other tables may point at ability_id, rop_class_id and class_ability_id.
+-- other tables may point at rop_ability_id, rop_class_id and class_ability_id.
 --
 -- rop_class_id is NOT the class_id of ork_class. ork_class is the list of things a
 -- player can sign in as, for all time; ork_rop_class is what one edition says
@@ -70,8 +70,9 @@ CREATE TABLE IF NOT EXISTS ork_rop_class_weapon (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS ork_rop_ability (
-  ability_id             INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  rop_ability_id             INT UNSIGNED NOT NULL AUTO_INCREMENT,
   edition_id             INT UNSIGNED NOT NULL,
+  ability_id             SMALLINT UNSIGNED NOT NULL,      -- the permanent Amtgard ID, the same in every edition
   slug                   VARCHAR(60) NOT NULL,
   name                   VARCHAR(60) NOT NULL,
   kind                   ENUM('ability','class-trait') NOT NULL,
@@ -89,7 +90,8 @@ CREATE TABLE IF NOT EXISTS ork_rop_ability (
   note                   TEXT NULL,
   printed_page           SMALLINT UNSIGNED NULL,
   source_file            VARCHAR(150) NOT NULL,
-  PRIMARY KEY (ability_id),
+  PRIMARY KEY (rop_ability_id),
+  UNIQUE KEY uq_edition_ability (edition_id, ability_id),
   UNIQUE KEY uq_edition_slug (edition_id, slug),
   KEY idx_edition_type (edition_id, type),
   KEY idx_edition_school (edition_id, school),
@@ -115,7 +117,7 @@ CREATE TABLE IF NOT EXISTS ork_rop_class_choice (
 CREATE TABLE IF NOT EXISTS ork_rop_class_ability (
   class_ability_id       INT UNSIGNED NOT NULL AUTO_INCREMENT,
   rop_class_id           INT UNSIGNED NOT NULL,
-  ability_id             INT UNSIGNED NOT NULL,
+  rop_ability_id             INT UNSIGNED NOT NULL,
   class_choice_id        INT UNSIGNED NULL,               -- NULL = always gained; else only if picked
   slug                   VARCHAR(80) NOT NULL,            -- class/level/ability, or class/ltp/ability
   source                 ENUM('class','look_the_part','purchase') NOT NULL,
@@ -136,23 +138,23 @@ CREATE TABLE IF NOT EXISTS ork_rop_class_ability (
   PRIMARY KEY (class_ability_id),
   UNIQUE KEY uq_class_slug (rop_class_id, slug),
   KEY idx_class_level (rop_class_id, level, sort_order),
-  KEY idx_ability (ability_id),
+  KEY idx_ability (rop_ability_id),
   KEY idx_choice (class_choice_id),
   CONSTRAINT fk_rop_class_ability_class FOREIGN KEY (rop_class_id) REFERENCES ork_rop_class (rop_class_id) ON DELETE CASCADE,
-  CONSTRAINT fk_rop_class_ability_ability FOREIGN KEY (ability_id) REFERENCES ork_rop_ability (ability_id) ON DELETE CASCADE,
+  CONSTRAINT fk_rop_class_ability_ability FOREIGN KEY (rop_ability_id) REFERENCES ork_rop_ability (rop_ability_id) ON DELETE CASCADE,
   CONSTRAINT fk_rop_class_ability_choice FOREIGN KEY (class_choice_id) REFERENCES ork_rop_class_choice (class_choice_id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- An Archetype, or Experienced: an ability that changes the player's other
 -- rows. The ork_rop_modifier tables are emptied and refilled on every load, so do not
--- store their ids elsewhere. Point at the ability_id instead.
+-- store their ids elsewhere. Point at the rop_ability_id instead.
 CREATE TABLE IF NOT EXISTS ork_rop_modifier (
   modifier_id            INT UNSIGNED NOT NULL AUTO_INCREMENT,
-  ability_id             INT UNSIGNED NOT NULL,
+  rop_ability_id             INT UNSIGNED NOT NULL,
   apply_order            TINYINT UNSIGNED NOT NULL,       -- lowest first
   PRIMARY KEY (modifier_id),
-  UNIQUE KEY uq_ability (ability_id),
-  CONSTRAINT fk_rop_modifier_ability FOREIGN KEY (ability_id) REFERENCES ork_rop_ability (ability_id) ON DELETE CASCADE
+  UNIQUE KEY uq_ability (rop_ability_id),
+  CONSTRAINT fk_rop_modifier_ability FOREIGN KEY (rop_ability_id) REFERENCES ork_rop_ability (rop_ability_id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS ork_rop_modifier_class (
@@ -170,15 +172,15 @@ CREATE TABLE IF NOT EXISTS ork_rop_modifier_effect (
   sort_order             SMALLINT UNSIGNED NOT NULL,      -- apply in this order
   op                     ENUM('lose','gain','look_the_part','replace','set','multiply','forbid_purchase','equipment') NOT NULL,
   rule_text              TEXT NOT NULL,                   -- the rule sentence behind this effect
-  ability_id             INT UNSIGNED NULL,               -- the ability gained, for gain, look_the_part and replace
+  rop_ability_id             INT UNSIGNED NULL,               -- the ability gained, for gain, look_the_part and replace
   option_group           VARCHAR(40) NULL,                -- effects sharing a group are alternatives
   pick_rows              TINYINT UNSIGNED NULL,           -- affects only this many of its rows, named by the player
   settings               TEXT NOT NULL,                   -- JSON object, keys per op; see the README
   PRIMARY KEY (modifier_effect_id),
   UNIQUE KEY uq_modifier_order (modifier_id, sort_order),
-  KEY idx_ability (ability_id),
+  KEY idx_ability (rop_ability_id),
   CONSTRAINT fk_rop_modifier_effect_modifier FOREIGN KEY (modifier_id) REFERENCES ork_rop_modifier (modifier_id) ON DELETE CASCADE,
-  CONSTRAINT fk_rop_modifier_effect_ability FOREIGN KEY (ability_id) REFERENCES ork_rop_ability (ability_id) ON DELETE CASCADE
+  CONSTRAINT fk_rop_modifier_effect_ability FOREIGN KEY (rop_ability_id) REFERENCES ork_rop_ability (rop_ability_id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- The class rows an effect applies to.
