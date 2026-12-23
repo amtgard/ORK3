@@ -649,11 +649,6 @@ class RegaliaCourt extends Regalia
         )[0]['court_id'] ?? 0);
     }
 
-    public static function hasItems(int $courtAwardId): bool
-    {
-        return (bool) self::rows('SELECT 1 FROM ' . DB_PREFIX . "court_regalia_item WHERE court_award_id = {$courtAwardId} LIMIT 1");
-    }
-
     /**
      * Take the maker off these items for a player who became a Legend, inside
      * Legend::convert()'s transaction. An Assigned piece needs a maker again. The

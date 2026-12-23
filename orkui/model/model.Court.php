@@ -163,6 +163,11 @@ class Model_Court extends Model
         return $this->_court()->updateAward($court_award_id, $fields, $expectedRowVersion);
     }
 
+    public function get_court_award_regalia_maker($court_award_id): int
+    {
+        return $this->_court()->getCourtAwardRegaliaMaker($court_award_id);
+    }
+
     // One award save: the fields and the maker-to-status rule.
     public function update_award_with_maker_rule($court_award_id, array $fields, $expectedRowVersion = null)
     {
@@ -260,6 +265,12 @@ class Model_Court extends Model
     public function bulk_regalia(int $uid, int $courtId, string $action): array
     {
         return RegaliaCourt::bulk($uid, $courtId, $action);
+    }
+
+    /** Every piece, for the planner's drop-downs and its "+ Hood" buttons. */
+    public function regalia_piece_list(): array
+    {
+        return RegaliaCatalog::pieceList();
     }
 
     public function regalia_piece_options(int $viewer, int $courtAwardId): array

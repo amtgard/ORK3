@@ -507,7 +507,7 @@ final class CourtRegaliaItemTest extends TestCase
         $this->assertArrayHasKey('Sent', $rows[$line]['Regalia']['Items'][0]);
         $this->assertSame(['Status' => 0, 'Items' => []], $rows[$bare]['Regalia']);
         $this->assertSame(['Pieces', 'Also'], array_keys($rows[$line]['Suggested']));
-        $this->assertArrayHasKey('RegaliaMakerId', $rows[$line]);
+        $this->assertSame([], array_intersect(['RegaliaMakerId', 'RegaliaMakerPersona'], array_keys($rows[$line])));
     }
 
     public function testThePlannerLoadsAndPollsWhenItemsCannotBeRead(): void
@@ -578,12 +578,16 @@ final class CourtRegaliaItemTest extends TestCase
     public function testRemovingALineDropsItsItemsAndMovingOneKeepsThem(): void
     {
         $maker = $this->player('maker');
-        $moved = $this->line();
-        $this->add($moved, ['Piece' => 'belt', 'MakerId' => $maker]);
+        $recipient = $this->player();
+        $moved = $this->line($recipient);
+        $sent = $this->add($moved, ['Piece' => 'belt', 'MakerId' => $maker])['Regalia']['Items'][0]['ItemId'];
+        RegaliaCourt::send($this->officer, $sent, $maker, 'belt');
+        $this->assertSame('assigned', Regalia::access($maker, $recipient)['Level']);
         $target = $this->fixture->addCourt($this->kingdom, $this->park);
         $this->assertSame(['ok' => true], $this->court->moveAward($moved, $target));
         $this->assertCount(1, $this->items($moved));
         $this->assertSame([1, $maker], $this->mirror($moved));
+        $this->assertSame('assigned', Regalia::access($maker, $recipient)['Level'], 'the open job moves with its piece');
 
         $removed = $this->line();
         $item = $this->add($removed, ['Piece' => 'belt'])['Regalia']['Items'][0]['ItemId'];
@@ -606,18 +610,8 @@ final class CourtRegaliaItemTest extends TestCase
         $this->assertSame(1, $this->version($line));
     }
 
-    public function testTheOldStatusPathStillWorks(): void
+    public function testALinesStatusFinishesItsPiecesAndEndsTheirJobs(): void
     {
-        $line = $this->line();
-        foreach ([2, 4, 1, 5, 0] as $status) {
-            $version = $this->version($line);
-            $this->assertSame(
-                ['status' => 0, 'newStatus' => $status, 'RowVersion' => $version + 1],
-                $this->court->setAwardTrackingStatus($line, 'regalia', $status, $version, $this->officer)
-            );
-            $this->assertSame([$status, null], $this->mirror($line));
-        }
-
         $recipient = $this->player();
         $maker = $this->player('maker');
         $line = $this->line($recipient);
@@ -625,27 +619,12 @@ final class CourtRegaliaItemTest extends TestCase
         $this->fixture->addItem($line, 'favor');
         RegaliaCourt::send($this->officer, $item, $maker, 'belt');
         $this->assertSame(['status' => 9, 'stale' => true], $this->court->setAwardTrackingStatus($line, 'regalia', 2, 7, $this->officer));
-        $this->assertSame(['status' => 0, 'newStatus' => 2, 'RowVersion' => 1], $this->court->setAwardTrackingStatus($line, 'regalia', 2, 0, $this->officer));
+        $set = $this->court->setAwardTrackingStatus($line, 'regalia', 2, 0, $this->officer);
+        $this->assertSame([0, 2, 1], [$set['status'], $set['newStatus'], $set['RowVersion']]);
         $this->assertSame([2, 2], array_column($this->items($line), 3));
         $job = $this->fixture->pdo()->query('SELECT end_reason, ended_by FROM ' . DB_PREFIX . "regalia_assignment WHERE item_id = {$item}")->fetch(PDO::FETCH_NUM);
         $this->assertSame(['done', $this->officer], [$job[0], (int) $job[1]]);
         $this->assertSame('none', Regalia::access($maker, $recipient)['Level']);
-    }
-
-    /** The planner's old Regalia Maker field, until the new screens replace it. */
-    public function testTheOldMakerFieldStillSaves(): void
-    {
-        $maker = $this->player('maker');
-        $line = $this->line();
-        $saved = $this->court->updateAwardWithMakerRule($line, ['RegaliaMakerId' => $maker], 0);
-        $this->assertSame([true, 1], [$saved['ok'], $saved['tracking']['RegaliaStatus']]);
-        $this->assertSame([1, $maker], $this->mirror($line));
-
-        $line = $this->line();
-        $this->fixture->addItem($line, 'belt');
-        $this->assertTrue($this->court->updateAwardWithMakerRule($line, ['RegaliaMakerId' => $maker], 0)['ok']);
-        $this->assertSame([1, $maker], $this->mirror($line));
-        $this->assertSame([['belt', '', 0, 0, '']], $this->items($line));
     }
 
     // ---- CourtAjax ---------------------------------------------------------

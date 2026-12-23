@@ -954,8 +954,15 @@ class Court
         $rec_hidden  = false;
         $award_group = '';
         $suggested   = ['Pieces' => [], 'Also' => []];
+        $row_version = 0;
 
         if ($enrich) {
+            // A line that was already here, or was revived, is not at version 0: without
+            // this the planner's first write to it would be refused as stale.
+            $this->db->Clear();
+            $rv = $this->db->DataSet('SELECT row_version FROM ' . DB_PREFIX . 'court_award WHERE court_award_id = ' . $court_award_id . ' LIMIT 1');
+            $row_version = ($rv && $rv->Next()) ? (int)$rv->row_version : 0;
+
             // Fetch persona + award_name for response
             $this->db->Clear();
             $info = $this->db->DataSet(
@@ -1012,6 +1019,7 @@ class Court
             'Rank'              => $rank,
             'RecommendationsId' => $rec_id ?: null,
             'SortOrder'         => $sort,
+            'RowVersion'        => $row_version,
             'PassToLocal'       => (bool)$pass_to_local,
             'Notes'             => $notes,
             'PublicComment'     => $public_comment,
@@ -1331,7 +1339,7 @@ class Court
      * columns unconditionally, so any caller that did not send every field
      * silently erased internal notes, pass-to-local, and both maker credits.
      * $fields may contain any of: Notes, PublicComment, PublicCommentCleared,
-     * PassToLocal, ScrollMakerId, RegaliaMakerId, Grantor (a resolveGrantor() choice;
+     * PassToLocal, ScrollMakerId, Grantor (a resolveGrantor() choice;
      * '' = follow the court's grantor. Only a line not yet granted takes one).
      */
     public function updateAward($court_award_id, array $fields, $expectedRowVersion = null)
@@ -1350,7 +1358,7 @@ class Court
         // callers are coming and a silent drop is the wrong default for them.
         $known = [
             'Notes', 'PublicComment', 'PublicCommentCleared', 'PassToLocal',
-            'ScrollMakerId', 'RegaliaMakerId', 'Grantor',
+            'ScrollMakerId', 'Grantor',
         ];
         if (array_diff(array_keys($fields), $known)) {
             return false;
@@ -1379,9 +1387,6 @@ class Court
         }
         if (array_key_exists('ScrollMakerId', $fields)) {
             $sets[] = 'scroll_maker_id = ' . ((int)$fields['ScrollMakerId'] > 0 ? (int)$fields['ScrollMakerId'] : 'NULL');
-        }
-        if (array_key_exists('RegaliaMakerId', $fields)) {
-            $sets[] = 'regalia_maker_id = ' . ((int)$fields['RegaliaMakerId'] > 0 ? (int)$fields['RegaliaMakerId'] : 'NULL');
         }
 
         if (array_key_exists('Grantor', $fields)) {
@@ -1416,100 +1421,84 @@ class Court
     }
 
     /**
-     * updateAward() plus the maker rule: a maker assigned to a Pending item makes it
-     * Assigned, a maker cleared from an Assigned item makes it Pending. Reads the
-     * makers before the write so an assign or a clear can be told from a no-op.
+     * updateAward() plus the maker rule: a maker assigned to a Pending scroll makes it
+     * Assigned, a maker cleared from an Assigned scroll makes it Pending. Reads the
+     * maker before the write so an assign or a clear can be told from a no-op.
      * Returns ['ok' => bool, 'tracking' => ?array]; tracking carries the line's new
-     * statuses and RowVersion when the rule moved one, else null. ok is false when
-     * the write itself failed (stale row_version included).
+     * ScrollStatus and RowVersion when the rule moved it, else null. ok is false when
+     * the write itself failed (stale row_version included). Pieces of regalia have the
+     * same rule in RegaliaCourt::updateItem().
      *
      * @return array{ok: bool, tracking: ?array}
      */
     public function updateAwardWithMakerRule($court_award_id, array $fields, $expectedRowVersion = null)
     {
-        $before = (array_key_exists('ScrollMakerId', $fields) || array_key_exists('RegaliaMakerId', $fields))
-            ? $this->getCourtAwardMakers($court_award_id) : null;
+        $hadMaker = array_key_exists('ScrollMakerId', $fields)
+            ? $this->courtAwardMaker((int)$court_award_id, 'scroll') > 0 : null;
 
         if (!$this->updateAward($court_award_id, $fields, $expectedRowVersion)) {
             return ['ok' => false, 'tracking' => null];
         }
-
-        $tracking = null;
-        if ($before !== null) {
-            foreach (['scroll' => 'ScrollMakerId', 'regalia' => 'RegaliaMakerId'] as $type => $key) {
-                if (!array_key_exists($key, $fields)) {
-                    continue;
-                }
-                $moved = $this->applyMakerTrackingRule(
-                    (int)$court_award_id,
-                    $type,
-                    $before[$key] > 0,
-                    (int)$fields[$key] > 0
-                );
-                if ($moved !== null) {
-                    $tracking = $moved;
-                }
-            }
-        }
-        return ['ok' => true, 'tracking' => $tracking];
+        return ['ok' => true, 'tracking' => $hadMaker === null
+            ? null
+            : $this->applyMakerTrackingRule((int)$court_award_id, $hadMaker, (int)$fields['ScrollMakerId'] > 0)];
     }
 
-    /**
-     * ['ScrollMakerId' => int, 'RegaliaMakerId' => int] for a court_award (0 = no
-     * maker), or null if it does not exist. Read before a maker write so the maker
-     * rule (applyMakerTrackingRule) can tell an assign or a clear from a no-op.
-     */
-    public function getCourtAwardMakers($courtAwardId): ?array
+    /** A line's scroll_maker_id or regalia_maker_id (the first maker named on its pieces), 0 for none. */
+    private function courtAwardMaker(int $courtAwardId, string $type): int
     {
         $this->db->Clear();
         $r = $this->db->DataSet('SELECT scroll_maker_id, regalia_maker_id FROM ' . DB_PREFIX . 'court_award
-                            WHERE court_award_id = ' . (int)$courtAwardId . ' LIMIT 1');
+                            WHERE court_award_id = ' . $courtAwardId . ' LIMIT 1');
         if (!$r || !$r->Next()) {
-            return null;
+            return 0;
         }
-        return ['ScrollMakerId' => (int)$r->scroll_maker_id, 'RegaliaMakerId' => (int)$r->regalia_maker_id];
+        return (int)($type === 'scroll' ? $r->scroll_maker_id : $r->regalia_maker_id);
+    }
+
+    /** See courtAwardMaker(); for the maker a planner page from before items still posts. */
+    public function getCourtAwardRegaliaMaker($courtAwardId): int
+    {
+        return $this->courtAwardMaker((int)$courtAwardId, 'regalia');
     }
 
     /**
-     * The maker rule: assigning a maker to a Pending item makes it Assigned;
-     * clearing the maker from an Assigned item makes it Pending. Every other
+     * The maker rule: assigning a maker to a Pending scroll makes it Assigned;
+     * clearing the maker from an Assigned scroll makes it Pending. Every other
      * status is left alone, and a maker swapped for another does nothing.
      * updateAward() stays fields-only (QW4): this is its own guarded UPDATE, which
      * moves the status only if it is still the rule's source status and the maker
-     * is still in the state the rule judged. Returns the line's ScrollStatus,
-     * RegaliaStatus and RowVersion after a move, or null when nothing moved.
+     * is still in the state the rule judged. Returns the line's ScrollStatus and
+     * RowVersion after a move, or null when nothing moved.
      */
-    public function applyMakerTrackingRule(int $courtAwardId, string $type, bool $hadMaker, bool $hasMaker): ?array
+    public function applyMakerTrackingRule(int $courtAwardId, bool $hadMaker, bool $hasMaker): ?array
     {
-        if (!valid_id($courtAwardId) || $hadMaker === $hasMaker || !in_array($type, ['scroll', 'regalia'], true)) {
+        if (!valid_id($courtAwardId) || $hadMaker === $hasMaker) {
             return null;
         }
-        $pending  = $type === 'scroll' ? self::SCROLL_PENDING : self::REGALIA_PENDING;
-        $assigned = $type === 'scroll' ? self::SCROLL_ASSIGNED : self::REGALIA_ASSIGNED;
-        [$from, $to] = $hasMaker ? [$pending, $assigned] : [$assigned, $pending];
+        [$from, $to] = $hasMaker ? [self::SCROLL_PENDING, self::SCROLL_ASSIGNED] : [self::SCROLL_ASSIGNED, self::SCROLL_PENDING];
 
         $this->db->Clear();
         $rs = $this->db->DataSet(
             'UPDATE ' . DB_PREFIX . 'court_award
-                SET ' . $type . '_status = ' . $to . ', row_version = row_version + 1
+                SET scroll_status = ' . $to . ', row_version = row_version + 1
               WHERE court_award_id = ' . $courtAwardId . '
-                AND ' . $type . '_status = ' . $from . '
-                AND ' . $type . '_maker_id ' . ($hasMaker ? 'IS NOT NULL' : 'IS NULL')
+                AND scroll_status = ' . $from . '
+                AND scroll_maker_id ' . ($hasMaker ? 'IS NOT NULL' : 'IS NULL')
         );
         if (!$rs || $rs->Size() != 1) {
             return null;
         }
 
         $this->db->Clear();
-        $r = $this->db->DataSet('SELECT scroll_status, regalia_status, row_version FROM ' . DB_PREFIX . 'court_award
+        $r = $this->db->DataSet('SELECT scroll_status, row_version FROM ' . DB_PREFIX . 'court_award
                             WHERE court_award_id = ' . $courtAwardId . ' LIMIT 1');
         if (!$r || !$r->Next()) {
             return null;
         }
         return [
-            'ScrollStatus'  => (int)$r->scroll_status,
-            'RegaliaStatus' => (int)$r->regalia_status,
-            'RowVersion'    => (int)$r->row_version,
+            'ScrollStatus' => (int)$r->scroll_status,
+            'RowVersion'   => (int)$r->row_version,
         ];
     }
 
@@ -3506,10 +3495,10 @@ class Court
                     ka.award_id AS base_award_id,
                     ca.recommendations_id, ca.sort_order, ca.pass_to_local,
                     ca.notes, ca.public_comment, ca.public_comment_cleared, ca.status, ca.scroll_status, ca.regalia_status,
-                    ca.scroll_maker_id, ca.regalia_maker_id, ca.row_version,
+                    ca.scroll_maker_id, ca.row_version,
                     ca.given_by_mundane_id, gb.persona AS given_by_persona,
                     ca.grantor_mundane_id, ca.grantor_scope, ca.grantor_role, gr.persona AS grantor_persona,
-                    sm.persona AS scroll_maker_persona, rm.persona AS regalia_maker_persona,
+                    sm.persona AS scroll_maker_persona,
                     m.persona, m.is_legend, p.abbreviation AS park_abbrev,
                     p.name AS park_name, m.pronoun_id, m.pronoun_custom, md.pronunciation_guide,
                     IFNULL(ka.name, a.name) AS award_name, a.name AS catalog_award_name, a.peerage,
@@ -3525,7 +3514,6 @@ class Court
              LEFT JOIN ' . DB_PREFIX . 'kingdomaward ka ON ka.kingdomaward_id   = ca.kingdomaward_id
              LEFT JOIN ' . DB_PREFIX . 'award a         ON a.award_id           = ka.award_id
              LEFT JOIN ' . DB_PREFIX . 'mundane sm      ON sm.mundane_id        = ca.scroll_maker_id
-             LEFT JOIN ' . DB_PREFIX . 'mundane rm      ON rm.mundane_id        = ca.regalia_maker_id
              LEFT JOIN ' . DB_PREFIX . 'mundane gb      ON gb.mundane_id        = ca.given_by_mundane_id
              LEFT JOIN ' . DB_PREFIX . 'mundane gr      ON gr.mundane_id        = ca.grantor_mundane_id
              LEFT JOIN ' . DB_PREFIX . 'recommendations rec ON rec.recommendations_id = ca.recommendations_id
@@ -3591,8 +3579,6 @@ class Court
                     'RegaliaStatus'     => (int)$rs->regalia_status,
                     'ScrollMakerId'      => $rs->scroll_maker_id ? (int)$rs->scroll_maker_id : null,
                     'ScrollMakerPersona' => $rs->scroll_maker_persona ?? '',
-                    'RegaliaMakerId'     => $rs->regalia_maker_id ? (int)$rs->regalia_maker_id : null,
-                    'RegaliaMakerPersona' => $rs->regalia_maker_persona ?? '',
                     'RecReason'         => $rs->rec_reason ?? '',
                     // The planner must never offer, pre-fill or print a hidden rec's
                     // reason as the public citation (row hint, Grant modal, herald sheet).
@@ -4284,8 +4270,9 @@ class Court
     /**
      * Explicit, optimistic-locked write of a line's scroll_status/regalia_status.
      * Scrollery Print (scroll 3) is printed by the system, so any assigned
-     * scroll maker is cleared with it. On a line with pieces of regalia, a
-     * regalia status is set on each piece, and $uid is who ended their jobs.
+     * scroll maker is cleared with it. A regalia status is RegaliaCourt::setLineStatus():
+     * it is set on each piece, and $uid is who ended their jobs. Its reply also carries
+     * Regalia, the line's whole regalia state, and it throws when regalia cannot be read.
      */
     public function setAwardTrackingStatus($courtAwardId, $type, $status, $rowVersion, $uid = 0)
     {
@@ -4295,17 +4282,17 @@ class Court
         }
         $id = (int)$courtAwardId;
 
-        if ($type === 'regalia' && RegaliaCourt::hasItems($id)) {
+        if ($type === 'regalia') {
             $r = RegaliaCourt::setLineStatus((int)$uid, $id, $status, (int)$rowVersion);
             return match ($r['Status']) {
-                0       => ['status' => 0, 'newStatus' => $r['Regalia']['Status'], 'RowVersion' => $r['RowVersion']],
+                0       => ['status' => 0, 'newStatus' => $r['Regalia']['Status'], 'RowVersion' => $r['RowVersion'], 'Regalia' => $r['Regalia']],
                 9       => ['status' => 9, 'stale' => true],
                 default => ['status' => $r['Status'], 'error' => $r['Error']],
             };
         }
 
-        $sets = $type . '_status = ' . $status . ', row_version = row_version + 1';
-        if ($type === 'scroll' && $status === self::SCROLL_SCROLLERY) {
+        $sets = 'scroll_status = ' . $status . ', row_version = row_version + 1';
+        if ($status === self::SCROLL_SCROLLERY) {
             $sets .= ', scroll_maker_id = NULL';
         }
         $this->db->Clear();

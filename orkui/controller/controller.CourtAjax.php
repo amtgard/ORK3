@@ -597,7 +597,8 @@ class Controller_CourtAjax extends Controller
     // -----------------------------------------------------------------------
     // update_award
     // POST: CourtAwardId, Notes, PublicComment, PublicCommentCleared,
-    //       PassToLocal, ScrollMakerId, RegaliaMakerId, Grantor, RowVersion (opt). Field edits only — never status (QW#4).
+    //       PassToLocal, ScrollMakerId, Grantor, RowVersion (opt). Field edits only — never status (QW#4).
+    //       Regalia is saved by the regalia_item_* actions below.
     // -----------------------------------------------------------------------
     public function update_award($p = null)
     {
@@ -635,8 +636,12 @@ class Controller_CourtAjax extends Controller
         if (array_key_exists('ScrollMakerId', $_POST)) {
             $fields['ScrollMakerId'] = (int)$_POST['ScrollMakerId'];
         }
-        if (array_key_exists('RegaliaMakerId', $_POST)) {
-            $fields['RegaliaMakerId'] = (int)$_POST['RegaliaMakerId'];
+        // Only a page from before regalia was a list of pieces still sends this, on
+        // every save. Unchanged, it is ignored. Changed, nothing is saved: status 1,
+        // because status 9 would make that page refresh and send it again for ever.
+        if (array_key_exists('RegaliaMakerId', $_POST)
+            && (int)$_POST['RegaliaMakerId'] !== $this->Court->get_court_award_regalia_maker($court_award_id)) {
+            $this->jsonOut(['status' => 1, 'error' => 'This page is out of date. Reload it to change regalia.']);
         }
         if (array_key_exists('Grantor', $_POST)) {
             $fields['Grantor'] = trim((string)$_POST['Grantor']);
@@ -661,10 +666,9 @@ class Controller_CourtAjax extends Controller
         $expectedRowVersion = (isset($_POST['RowVersion']) && $_POST['RowVersion'] !== '')
             ? (int)$_POST['RowVersion'] : null;
 
-        // The write and the maker rule (a maker assigned to a Pending item makes it
-        // Assigned; cleared from an Assigned item, Pending) are one domain call.
-        // When the rule moves a status, the answer carries both statuses and the
-        // line's new RowVersion.
+        // The write and the maker rule (a maker assigned to a Pending scroll makes it
+        // Assigned; cleared from an Assigned one, Pending) are one domain call. When
+        // the rule moves the status, the answer carries it and the line's new RowVersion.
         $result = $this->Court->update_award_with_maker_rule($court_award_id, $fields, $expectedRowVersion);
         if (!$result['ok'] && $expectedRowVersion !== null) {
             // status 9 = optimistic-lock conflict: the client's row_version was stale.
@@ -1383,13 +1387,17 @@ class Controller_CourtAjax extends Controller
 
         [$uid] = $this->requireCourtAuth($court_id);
 
-        $result = $this->Court->set_award_tracking_status(
-            $court_award_id,
-            (string)($_POST['Type'] ?? ''),
-            (int)($_POST['Status'] ?? -1),
-            (int)($_POST['RowVersion'] ?? 0),
-            $uid
-        );
+        try {
+            $result = $this->Court->set_award_tracking_status(
+                $court_award_id,
+                (string)($_POST['Type'] ?? ''),
+                (int)($_POST['Status'] ?? -1),
+                (int)($_POST['RowVersion'] ?? 0),
+                $uid
+            );
+        } catch (Throwable $e) {
+            $this->regaliaFailed($e);
+        }
         $this->jsonOut($result);
     }
 

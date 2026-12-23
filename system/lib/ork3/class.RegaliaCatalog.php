@@ -337,6 +337,27 @@ class RegaliaCatalog
         return self::PIECES[$piece]['name'] ?? self::PIECES[$piece]['label'] ?? $piece;
     }
 
+    /**
+     * Every piece in catalog order, for a page that draws its own drop-downs.
+     *
+     * @return list<array{Piece: string, Name: string, Label: string, Group: string, Common: bool}>
+     */
+    public static function pieceList(): array
+    {
+        $list = [];
+        foreach (self::PIECES as $key => $piece) {
+            $list[] = [
+                'Piece' => $key,
+                'Name' => $piece['name'] ?? $piece['label'],
+                'Label' => $piece['label'],
+                'Group' => self::PIECE_GROUPS[$piece['group']],
+                'Common' => isset($piece['common']),
+            ];
+        }
+
+        return $list;
+    }
+
     /** @return array<string, array<string, string>> group label => [key => label], for drop-downs */
     public static function pieceOptions(): array
     {

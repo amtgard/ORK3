@@ -257,6 +257,7 @@ class Controller_Court extends Controller
         $this->data['PseudoLadderSiblings'] = $this->Award->pseudo_ladder_siblings();
         $this->data['StatusFlow']   = $statusFlow;
         $this->data['TrackingStatuses'] = $this->Court->tracking_status_definitions();
+        $this->data['RegaliaPieces'] = $this->Court->regalia_piece_list();
         $this->data['CanManage']    = $canManage;
         // Scrollery's issuing rule over the court's issuing scope: a host-park officer
         // runs a Kingdom Court's planner but cannot print its kingdom-headed scrolls.

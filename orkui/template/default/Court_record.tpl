@@ -220,7 +220,7 @@ html[data-theme="dark"] .cp-rec-empty { color: #718096; border-color: #2d3748; }
    planning and is already correct) that expands to a textarea on one click, saves
    on blur via CourtAjax/update_award — a PARTIAL write (spec 0.6: CourtAwardId,
    PublicComment, RowVersion only) so this can never clobber Notes/PassToLocal/
-   ScrollMakerId/RegaliaMakerId, none of which this view even shows. Deliberately
+   ScrollMakerId, none of which this view even shows. Deliberately
    NOT locked by row mark state the way the giver/rank chips are (Task 8's fix
    round): update_award's WHERE clause has no status condition (unlike
    grant_award/skip_award/unstage_award), so editing a citation after marking a
@@ -1439,7 +1439,7 @@ unset($__i, $aw, $caid, $mark, $rowClass); ?>
 
     // Saves on blur — PARTIAL write, exactly the three keys spec 0.6 allows
     // (CourtAwardId, PublicComment, RowVersion). Omitting Notes/PassToLocal/
-    // ScrollMakerId/RegaliaMakerId is what makes this safe: update_award (unlike
+    // ScrollMakerId is what makes this safe: update_award (unlike
     // grant_award/skip_award/unstage_award) carries no status condition in its
     // WHERE clause, so this write lands regardless of whether the row is still
     // planned or already given/skipped — see the CSS comment above the .cp-rec-cite
@@ -2101,7 +2101,7 @@ unset($__i, $aw, $caid, $mark, $rowClass); ?>
             Rank: aw.Rank || 0,
             RecommendationsId: aw.RecommendationsId || null,
             SortOrder: aw.SortOrder,
-            RowVersion: 0,
+            RowVersion: aw.RowVersion || 0,
             GivenByMundaneId: 0,
             GivenByPersona: '',
             PassToLocal: !!aw.PassToLocal,
@@ -2112,8 +2112,7 @@ unset($__i, $aw, $caid, $mark, $rowClass); ?>
             RegaliaStatus: aw.RegaliaStatus || 0,
             ScrollMakerId: null,
             ScrollMakerPersona: '',
-            RegaliaMakerId: null,
-            RegaliaMakerPersona: '',
+            Regalia: aw.Regalia || { Status: 0, Items: [] },
             RecReason: aw.RecReason || '',
             RecByPersona: null,
             Artisans: aw.Artisans || []
