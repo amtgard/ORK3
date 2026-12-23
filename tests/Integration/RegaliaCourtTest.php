@@ -126,6 +126,17 @@ final class RegaliaCourtTest extends TestCase
         return (int) $this->fixture->value('court_award', 'regalia_status', 'court_award_id = ' . $courtAwardId);
     }
 
+    /**
+     * @param list<string> $garments
+     * @return list<string>
+     */
+    private function sorted(array $garments): array
+    {
+        sort($garments);
+
+        return $garments;
+    }
+
     private function rowVersion(int $courtAwardId): int
     {
         return (int) $this->fixture->value('court_award', 'row_version', 'court_award_id = ' . $courtAwardId);
@@ -461,6 +472,37 @@ final class RegaliaCourtTest extends TestCase
         $this->assertSame('court_cancelled', $this->rowsFor($planned)[0]['end_reason']);
         $this->assertSame('court_cancelled', $this->rowsFor($announced)[0]['end_reason']);
 
+        $this->assertSame('none', Regalia::access($maker, $recipient)['Level']);
+    }
+
+    public function testMovingALineToAnotherCourtKeepsItsPiecesAndAccessAsTheyWere(): void
+    {
+        $recipient = $this->player();
+        $officer = $this->officer();
+        $maker = $this->player('maker');
+        $line = $this->line($recipient);
+        $this->save($officer, $line, $maker, ['belt', 'sash']);
+        // One piece is already ended: the move must not bring it back.
+        $sash = (int) array_column($this->rowsFor($line), 'assignment_id', 'garment')['sash'];
+        $this->assertSame(0, Regalia::remove($officer, $sash)['Status']);
+        $before = $this->rowsFor($line);
+
+        $target = $this->fixture->addCourt($this->kingdom, $this->park);
+        $this->assertSame(['ok' => true], $this->court->moveAward($line, $target));
+
+        $this->assertSame($target, (int) $this->court->getCourtAwardCourtId($line));
+        $this->assertSame(['belt', 'sash'], $this->sorted(Regalia::courtState($line)['Garments']));
+        $this->assertSame($maker, Regalia::courtState($line)['MakerId']);
+        $this->assertSame(['belt'], Regalia::access($maker, $recipient)['Garments']);
+        $this->assertSame($before, $this->rowsFor($line));
+
+        // The new court shows it, an unrelated save there grants nothing new, and
+        // skipping the line there ends it.
+        $rows = array_column($this->court->getCourtAwards($target, $officer), null, 'CourtAwardId');
+        $this->assertEquals((object) ['sash' => 'ended', 'belt' => 'open'], $rows[$line]['RegaliaAccess']);
+        $this->assertSame('unchanged', $this->save($officer, $line, $maker, ['belt', 'sash'])['Access']);
+        $this->assertSame($before, $this->rowsFor($line));
+        $this->assertTrue($this->court->skipAward($line));
         $this->assertSame('none', Regalia::access($maker, $recipient)['Level']);
     }
 
