@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 use PHPUnit\Framework\TestCase;
 
+require_once DIR_UI . 'model/model.Regalia.php';
+require_once DIR_UI . 'controller/controller.Regalia.php';
+
 /**
  * The owner's Regalia Preferences profile: only the player writes it, a save is
  * all-or-nothing, and a value's "updated" date moves only when the value does.
@@ -395,5 +398,58 @@ final class RegaliaProfileTest extends TestCase
         $this->fixture->setLegend($legend, 2020);
         $this->assertNull(Regalia::starterCard($legend));
         $this->assertNull(Regalia::starterCard(0));
+    }
+
+    /**
+     * The player's page is the same with and without a secret job: the
+     * controller hands it no job, item or assignment data, and never asks.
+     */
+    public function testTheOwnersPageGetsNoJobItemOrAssignmentData(): void
+    {
+        $me = $this->player();
+        $maker = $this->player('maker');
+        $officer = $this->fixture->addParkOfficer($this->park);
+        $this->ok($me, ['head' => '22']);
+        $model = new class () extends Model_Regalia {
+            /** @var list<string> */
+            public array $asked = [];
+
+            public function list_for_player(int $uid, int $playerId): array
+            {
+                $this->asked[] = __FUNCTION__;
+
+                return parent::list_for_player($uid, $playerId);
+            }
+
+            public function work_for(int $uid): array
+            {
+                $this->asked[] = __FUNCTION__;
+
+                return parent::work_for($uid);
+            }
+        };
+        $page = function () use ($me, $model): array {
+            $controller = (new ReflectionClass(Controller_Regalia::class))->newInstanceWithoutConstructor();
+            $controller->session = (object) ['user_id' => $me];
+            $controller->data = [];
+            $controller->Regalia = $model;
+            $controller->profile((string) $me);
+
+            return $controller->data;
+        };
+
+        $before = $page();
+        $assigned = Regalia::assign($officer, $me, $maker, 'sash', '', 'Black wool');
+        $this->assertSame(0, $assigned['Status']);
+
+        $this->assertSame($before, $page());
+        $this->assertSame([], $model->asked);
+        $keys = [];
+        array_walk_recursive($before, static function ($value, $key) use (&$keys): void {
+            $keys[] = (string) $key;
+        });
+        $keys = array_merge($keys, array_keys($before), array_keys($before['Regalia']));
+        $this->assertSame([], preg_grep('/job|item|assign(?!$)|court|award/i', array_unique($keys)));
+        $this->assertFalse($before['Regalia']['Access']['CanAssign']);
     }
 }

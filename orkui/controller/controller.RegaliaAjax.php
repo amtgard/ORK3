@@ -35,17 +35,17 @@ class Controller_RegaliaAjax extends Controller
         );
     }
 
-    /** Every size of mine over a year old is still right. */
+    /** Every size of mine over a year old is still right. {playerId}, when sent, must be me. */
     public function recheck($p = null)
     {
-        $uid = $this->requirePost();
+        $uid = $this->requireOwner($p);
         $this->reply(fn (): array => $this->Regalia->recheck($uid), ['values' => 'Values']);
     }
 
-    /** Delete every size, color and note of mine. */
+    /** Delete every size, color and note of mine. {playerId}, when sent, must be me. */
     public function clearall($p = null)
     {
-        $uid = $this->requirePost();
+        $uid = $this->requireOwner($p);
         $this->reply(
             fn (): array => $this->Regalia->clear_all($uid),
             ['values' => 'Values', 'readiness' => 'Readiness', 'next' => 'Next']
@@ -165,6 +165,19 @@ class Controller_RegaliaAjax extends Controller
         }
         if (!$this->isSameOrigin()) {
             $this->jsonOut(['status' => 3, 'error' => 'This request came from another site.']);
+        }
+        return $uid;
+    }
+
+    /**
+     * These two act on the caller alone, so the page names its player: a tab
+     * left open while somebody else signed in must not touch their sizes.
+     */
+    private function requireOwner(mixed $playerId): int
+    {
+        $uid = $this->requirePost();
+        if ($playerId !== null && $this->id($playerId) !== $uid) {
+            $this->jsonOut(['status' => 3, 'error' => 'Only the player can change their regalia profile.']);
         }
         return $uid;
     }

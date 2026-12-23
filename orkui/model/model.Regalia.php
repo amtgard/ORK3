@@ -54,6 +54,12 @@ class Model_Regalia extends Model
         return RegaliaCatalog::MEASURES;
     }
 
+    /** @return list<string> the measurements the guide asks for, in order */
+    public function starter(): array
+    {
+        return RegaliaCatalog::STARTER;
+    }
+
     /** @return array<string, array<string, string>> group label => [piece => label], for drop-downs */
     public function piece_options(): array
     {

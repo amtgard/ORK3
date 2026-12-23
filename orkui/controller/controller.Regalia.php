@@ -48,6 +48,7 @@ class Controller_Regalia extends Controller
                 'MaxTextChars' => $this->Regalia->max_text_chars(),
             ];
             if ($view['Access']['Level'] === 'owner') {
+                $page['Starter'] = $this->Regalia->starter();
                 $page['Makers'] = $this->Regalia->makers($uid);
             } else {
                 $this->template = '../revised-frontend/Regalia_sheet.tpl';
@@ -56,12 +57,14 @@ class Controller_Regalia extends Controller
                 }
             }
         } catch (Throwable $e) {
-            $this->unavailable('profile', $e);
+            $this->unavailable('profile', $e, $uid === $playerId);
             return;
         }
 
         // The theme prints the title as it is.
-        $this->data['page_title'] = 'Regalia: ' . htmlspecialchars($view['Player']['Persona'], ENT_QUOTES);
+        $this->data['page_title'] = $view['Access']['Level'] === 'owner'
+            ? 'My Regalia Sizes'
+            : 'Regalia: ' . htmlspecialchars($view['Player']['Persona'], ENT_QUOTES);
         $this->data = $page + $this->data;
     }
 
@@ -85,11 +88,15 @@ class Controller_Regalia extends Controller
 
     /**
      * A read failed: the page says so plainly. The exception's message carries
-     * SQL, so only its class is logged and nothing of it is shown.
+     * SQL, so only its class is logged and nothing of it is shown. $own: it was
+     * the player's own page, which offers to try again.
      */
-    private function unavailable(string $page, Throwable $e): void
+    private function unavailable(string $page, Throwable $e, bool $own = false): void
     {
         error_log('Regalia: ' . $page . ' page unavailable (' . get_class($e) . ')');
-        $this->data['Error'] = 'Regalia could not be loaded just now. Please try again in a moment.';
+        $this->data['Error'] = $own
+            ? 'Your sizes could not be loaded. Nothing has been lost.'
+            : 'Regalia could not be loaded just now. Please try again in a moment.';
+        $this->data['Retry'] = $own;
     }
 }

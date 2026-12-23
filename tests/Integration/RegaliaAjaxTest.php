@@ -154,6 +154,56 @@ final class RegaliaAjaxTest extends TestCase
         $this->assertNull(Regalia::starterCard($me));
     }
 
+    /** The page posts its own player's id, so a tab left open under another login changes nothing. */
+    public function test_recheck_and_clearall_refuse_anyone_but_the_player(): void
+    {
+        $me = $this->player();
+        $officer = $this->fixture->addParkOfficer($this->park);
+        foreach ([$me, $officer] as $id) {
+            $this->assertSame(0, $this->call($id, 'save', (string) $id, ['Fields' => ['head' => '22']])['status']);
+        }
+        $old = 'UPDATE ' . DB_PREFIX . "regalia_value SET checked_at = NOW() - INTERVAL 2 YEAR WHERE mundane_id IN ({$me}, {$officer})";
+        $this->fixture->pdo()->exec($old);
+
+        foreach (['recheck', 'clearall'] as $action) {
+            $refused = $this->call($officer, $action, (string) $me);
+            $this->assertSame(['status', 'error'], array_keys($refused), $action);
+            $this->assertSame(3, $refused['status'], $action);
+            $this->assertSame(3, $this->call($officer, $action, 'junk')['status'], $action);
+        }
+        $this->assertSame(2, $this->fixture->count('regalia_value', "mundane_id IN ({$me}, {$officer}) AND checked_at < NOW() - INTERVAL 1 YEAR"));
+
+        $this->assertSame(['status', 'values'], array_keys($this->call($me, 'recheck', (string) $me)));
+        $this->assertSame(0, $this->call($me, 'clearall', (string) $me)['status']);
+        $this->assertSame(0, $this->fixture->count('regalia_value', "mundane_id = {$me}"));
+        $this->assertSame(1, $this->fixture->count('regalia_value', "mundane_id = {$officer}"));
+    }
+
+    /** What the page reads from each kind of save reply. */
+    public function test_save_reply_shape_for_each_status(): void
+    {
+        $me = $this->player();
+
+        $saved = $this->call($me, 'save', (string) $me, ['Fields' => ['head' => '22 1/2']]);
+        $this->assertSame(['status', 'values', 'readiness', 'next', 'unlocked', 'lost'], array_keys($saved));
+        $this->assertSame(['Value', 'Cm', 'Other', 'UpdatedAt', 'CheckedAt', 'Confirmed'], array_keys($saved['values']['head']));
+        $this->assertSame(['22 1/2', '57.15'], [$saved['values']['head']['Value'], $saved['values']['head']['Other']]);
+        $this->assertSame(['headband', 'circlet', 'coronet', 'crown', 'hat'], $saved['unlocked']);
+        $this->assertSame([], $saved['lost']);
+        $this->assertSame('hood_drape', $saved['next']);
+        $this->assertSame(array_keys(RegaliaCatalog::PIECES), array_keys($saved['readiness']));
+        $this->assertSame(['State', 'Set', 'Missing', 'Nice'], array_keys($saved['readiness']['hood']));
+
+        $removed = $this->call($me, 'save', (string) $me, ['Fields' => ['head' => '']]);
+        $this->assertSame([], (array) $removed['values']);
+        $this->assertSame(['headband', 'circlet', 'coronet', 'crown', 'hat'], $removed['lost']);
+
+        $unread = $this->call($me, 'save', (string) $me, ['Fields' => ['head' => '221/2']]);
+        $this->assertSame(['status' => 1, 'error' => 'Put a space before the fraction, like 22 1/2.', 'field' => 'head'], $unread);
+        $this->assertSame(['status', 'field', 'question', 'typed', 'suggest'], array_keys($this->call($me, 'save', (string) $me, ['Fields' => ['head' => '57']])));
+        $this->assertSame(['status', 'field', 'question', 'typed'], array_keys($this->call($me, 'save', (string) $me, ['Fields' => ['head' => '230']])));
+    }
+
     public function test_picking_and_dropping_a_maker(): void
     {
         $me = $this->player();
@@ -415,6 +465,28 @@ final class RegaliaAjaxTest extends TestCase
         $this->assertSame(RegaliaCatalog::MEASURES, $page->data['Measures']);
         $this->assertSame(RegaliaCatalog::SILHOUETTES, $page->data['Silhouettes']);
         $this->assertSame(Regalia::MAX_TEXT_CHARS, $page->data['MaxTextChars']);
+    }
+
+    /** A player whose own sizes cannot be read is told nothing was lost, and can try again. */
+    public function test_owner_is_told_nothing_was_lost_when_the_page_cannot_load(): void
+    {
+        $failing = new class () {
+            public function view(int $viewer, int $playerId): array
+            {
+                throw new RuntimeException('read failed: SELECT 1');
+            }
+        };
+        $errorLog = ini_set('error_log', '/dev/null');
+        try {
+            foreach ([5 => true, 6 => false] as $playerId => $own) {
+                $controller = $this->controller(Controller_Regalia::class, 5);
+                $controller->Regalia = $failing;
+                $controller->profile((string) $playerId);
+                $this->assertSame($own, str_contains($this->render($controller), 'Nothing has been lost.'));
+            }
+        } finally {
+            ini_set('error_log', (string) $errorLog);
+        }
     }
 
     public function test_officer_and_maker_profile_pages(): void

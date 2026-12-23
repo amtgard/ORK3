@@ -1,16 +1,14 @@
 /* ============================================================
-   Regalia pages:
-   - the player's own page (Regalia_profile.tpl, #rg-page): saving one field
-     at a time, the second look, readiness and picked makers;
-   - everyone else's read-only sheet (Regalia_sheet.tpl, #rg-page): the jobs
-     panel for officers and coordinators, and printing;
+   What the regalia pages share, as window.Regalia: posting, messages, player
+   search and in-row confirmation. It also runs
+   - the read-only sheet's jobs panel and print button (Regalia_sheet.tpl);
    - the maker's work list (Regalia_work.tpl, #rg-work): Mark piece done;
    - the kingdom's Regalia Coordinators panel in the Kingdom Admin modal
-     (Kingdomnew_index.tpl, #kn-rgc): appoint and remove coordinators.
-   Writes go to RegaliaAjax. Maker and job changes then reload, so what is
-   shown comes from the server; a size or style save updates in place from the
-   reply, and the coordinator panel updates in place, since a reload would
-   close the Admin modal.
+     (Kingdomnew_index.tpl, #kn-rgc).
+   The player's own page is regalia-sizes.js, loaded after this file.
+   Writes go to RegaliaAjax. Job changes then reload, so what is shown comes
+   from the server; the coordinator panel updates in place, since a reload
+   would close the Admin modal.
 
    Everything a user typed (names, values) reaches the DOM through
    textContent or escaped markup, never raw HTML.
@@ -97,20 +95,11 @@
     }
 
     /*
-     * Unsaved edits. The player's editing section below replaces this; for
-     * everyone else there is nothing to lose. While it is true, leaving the
-     * page asks first, and actions that reload the page refuse to run.
+     * Unsaved edits: a page that has any replaces this through
+     * Regalia.guard(fn). While it answers true, leaving the page asks first.
      */
     var pendingEdits = function () { return false; };
     var leaving = false;
-    var EDITS_FIRST = 'Save your measurement and style changes first: this reloads the page.';
-
-    /** True (and says why in msgEl) when unsaved edits would be lost. */
-    function blockedByEdits(msgEl) {
-        if (!pendingEdits()) return false;
-        say(msgEl, EDITS_FIRST, true);
-        return true;
-    }
 
     window.addEventListener('beforeunload', function (e) {
         if (leaving || !pendingEdits()) return;
@@ -227,9 +216,9 @@
 
     /**
      * Swaps a row's buttons for "Sure? [Yes] [Cancel]"; Yes runs onYes(restore).
-     * blocked(), when given, is asked again at Yes: true puts the buttons back.
+     * noText replaces "Cancel".
      */
-    function confirmInRow(holder, question, yesText, onYes, blocked) {
+    function confirmInRow(holder, question, yesText, onYes, noText) {
         if (!holder || holder.querySelector('.rg-confirm')) return;
         var saved = Array.prototype.slice.call(holder.childNodes);
         saved.forEach(function (n) { holder.removeChild(n); });
@@ -245,7 +234,7 @@
         var no = document.createElement('button');
         no.type = 'button';
         no.className = 'rg-btn rg-btn-small rg-btn-ghost rg-confirm-no';
-        no.textContent = 'Cancel';
+        no.textContent = noText || 'Cancel';
         box.appendChild(q);
         box.appendChild(yes);
         box.appendChild(no);
@@ -254,13 +243,10 @@
         no.addEventListener('click', function () {
             holder.removeChild(box);
             saved.forEach(function (n) { holder.appendChild(n); });
+            var back = holder.querySelector('button');
+            if (back) back.focus();
         });
         yes.addEventListener('click', function () {
-            if (blocked && blocked()) {
-                holder.removeChild(box);
-                saved.forEach(function (n) { holder.appendChild(n); });
-                return;
-            }
             yes.disabled = true;
             no.disabled = true;
             onYes(function restore() {
@@ -269,6 +255,16 @@
             });
         });
     }
+
+    window.Regalia = {
+        post: post,
+        toast: toast,
+        say: say,
+        playerSearch: playerSearch,
+        confirmInRow: confirmInRow,
+        reloadWith: reloadWith,
+        guard: function (fn) { pendingEdits = fn; }
+    };
 
     if (page.id === 'rg-work') { initWork(); return; }
     if (page.id === 'kn-rgc') { initCoordinators(); return; }
@@ -471,40 +467,6 @@
         refreshEmpty();
     }
 
-    /* ---------- Picked makers (the player only) ---------- */
-
-    var makerAdd = document.getElementById('rg-maker-add');
-    var makerMsg = document.getElementById('rg-maker-msg');
-    if (makerAdd) {
-        var makerId = document.getElementById('rg-maker-id');
-        playerSearch(document.getElementById('rg-maker-search'), makerId, document.getElementById('rg-maker-results'), function (id) {
-            makerAdd.disabled = !id;
-        });
-        makerAdd.addEventListener('click', function () {
-            if (!makerId.value || blockedByEdits(makerMsg)) return;
-            makerAdd.disabled = true;
-            post('addmaker', { MakerId: makerId.value }).then(function (r) {
-                if (r.status === 0) { reloadWith('Maker added.'); return; }
-                say(makerMsg, r, true);
-                makerAdd.disabled = false;
-            });
-        });
-    }
-    page.addEventListener('click', function (e) {
-        var btn = e.target.closest ? e.target.closest('.rg-maker-remove') : null;
-        if (!btn) return;
-        var row = btn.closest('.rg-maker');
-        var id = row ? row.getAttribute('data-maker-id') : '';
-        if (blockedByEdits(makerMsg)) return;
-        confirmInRow(btn.parentNode, 'Remove this maker?', 'Remove', function (restore) {
-            post('removemaker', { MakerId: id }).then(function (r) {
-                if (r.status === 0) { reloadWith('Maker removed.'); return; }
-                restore();
-                say(makerMsg, r, true);
-            });
-        }, function () { return blockedByEdits(makerMsg); });
-    });
-
     /* ---------- Assignments (officers and coordinators) ---------- */
 
     var asgTable = document.getElementById('rg-asg-table');
@@ -533,7 +495,7 @@
         var asgLabel = document.getElementById('rg-assign-label');
         asgPiece.addEventListener('change', function () { asgLabel.hidden = asgPiece.value !== 'other'; });
         asgBtn.addEventListener('click', function () {
-            if (!asgMaker.value || blockedByEdits(asgMsg)) return;
+            if (!asgMaker.value) return;
             asgBtn.disabled = true;
             post('assign/' + encodeURIComponent(PID), {
                 MakerId: asgMaker.value,
@@ -551,7 +513,6 @@
             if (!btn) return;
             var row = btn.closest('tr');
             var id = row ? row.getAttribute('data-assignment-id') : '';
-            if (blockedByEdits(asgMsg)) return;
             if (btn.classList.contains('rg-asg-renew')) {
                 btn.disabled = true;
                 post('renew/' + encodeURIComponent(id), {}).then(function (r) {
@@ -567,162 +528,7 @@
                     restore();
                     say(asgMsg, r, true);
                 });
-            }, function () { return blockedByEdits(asgMsg); });
-        });
-    }
-
-    /* ---------- The player's own sizes and style ---------- */
-
-    var rows = $all('.rg-row');
-    if (!rows.length) return;
-
-    var shorts = {};
-    try { shorts = JSON.parse(page.getAttribute('data-shorts') || '{}') || {}; } catch (e) { shorts = {}; }
-    var unit = page.getAttribute('data-unit') === 'cm' ? 'cm' : 'in';
-
-    function valueOf(row) {
-        if (row.getAttribute('data-kind') === 'multi') {
-            return $all('input[type="checkbox"]:checked', row).map(function (c) { return c.value; }).join(',');
-        }
-        var control = row.querySelector('input[type="text"], select, textarea');
-        return control ? control.value : '';
-    }
-
-    function setValue(row, value) {
-        if (row.getAttribute('data-kind') === 'multi') {
-            var on = value ? value.split(',') : [];
-            $all('input[type="checkbox"]', row).forEach(function (c) { c.checked = on.indexOf(c.value) !== -1; });
-        } else {
-            row.querySelector('input[type="text"], select, textarea').value = value;
-        }
-        row.setAttribute('data-orig', value);
-    }
-
-    pendingEdits = function () {
-        return rows.some(function (row) { return valueOf(row) !== row.getAttribute('data-orig'); });
-    };
-
-    function showValue(key, v) {
-        var shown = document.querySelector('[data-shown="' + key + '"]');
-        if (!shown) return;
-        shown.textContent = '';
-        if (!v) {
-            var none = document.createElement('span');
-            none.className = 'rg-empty';
-            none.textContent = 'Not given';
-            shown.appendChild(none);
-            return;
-        }
-        var strong = document.createElement('strong');
-        strong.textContent = v.Value + ' ' + unit;
-        var other = document.createElement('span');
-        other.className = 'rg-other-unit';
-        other.textContent = ' (' + v.Other + ' ' + (unit === 'in' ? 'cm' : 'in') + ')';
-        shown.appendChild(strong);
-        shown.appendChild(other);
-    }
-
-    function showReadiness(readiness) {
-        $all('#rg-ready li').forEach(function (li) {
-            var r = readiness[li.getAttribute('data-piece')];
-            if (!r) return;
-            li.setAttribute('data-state', r.State);
-            li.querySelector('span').textContent = r.State === 'ready' ? 'Ready'
-                : r.State === 'missing' ? 'Missing: ' + r.Missing.map(function (k) { return String(shorts[k] || k).toLowerCase(); }).join(', ')
-                : 'No sizes needed';
-        });
-    }
-
-    function pieceNames(keys) {
-        return keys.map(function (k) {
-            var li = document.querySelector('#rg-ready li[data-piece="' + k + '"]');
-            return li ? String(li.getAttribute('data-name')).toLowerCase() : k;
-        }).join(', ');
-    }
-
-    /** Takes a save's reply: other rows may have changed too (a color leaves the other list). */
-    function applySaved(saved, r) {
-        rows.forEach(function (row) {
-            var key = row.getAttribute('data-key');
-            var v = r.values[key];
-            var colors = key === 'fav_colors' || key === 'avoid_colors';
-            if (row === saved || (colors && valueOf(row) === row.getAttribute('data-orig'))) {
-                setValue(row, v ? v.Value : '');
-            }
-            if (row.getAttribute('data-kind') === 'length' && row === saved) showValue(key, v);
-        });
-        showReadiness(r.readiness);
-        var status = document.getElementById('rg-status');
-        status.textContent = r.unlocked.length ? 'Unlocked: ' + pieceNames(r.unlocked) + '.'
-            : (r.lost.length ? 'No longer ready: ' + pieceNames(r.lost) + '.' : '');
-    }
-
-    function button(text, primary, onClick) {
-        var b = document.createElement('button');
-        b.type = 'button';
-        b.className = 'rg-btn rg-btn-small ' + (primary ? 'rg-btn-primary' : 'rg-btn-ghost');
-        b.textContent = text;
-        b.addEventListener('click', onClick);
-        return b;
-    }
-
-    /** A value outside the usual range: keep it, or change it. */
-    function secondLook(row, r, msg) {
-        var input = row.querySelector('input[type="text"]');
-        msg.textContent = r.question === 'unit' ? 'Did you mean ' + r.suggest + '? '
-            : r.typed + ' is unusual for this measurement. Check the tape, or keep it if it is right. ';
-        var use = r.question === 'unit'
-            ? button('Use ' + r.suggest, true, function () { input.value = r.suggest; saveRow(row); })
-            : button('Change it', false, function () { msg.textContent = ''; input.focus(); });
-        msg.appendChild(use);
-        msg.appendChild(button('Keep ' + r.typed, r.question !== 'unit', function () { saveRow(row, true); }));
-        use.focus();
-    }
-
-    function saveRow(row, confirmed) {
-        var key = row.getAttribute('data-key');
-        var msg = row.querySelector('.rg-row-msg');
-        var submit = row.querySelector('button[type="submit"]');
-        var fields = {};
-        fields['Fields[' + key + ']'] = valueOf(row);
-        if (confirmed) fields['Confirm[0]'] = key;
-        submit.disabled = true;
-        msg.classList.remove('is-error');
-        msg.textContent = 'Saving\u2026';
-        post('save/' + encodeURIComponent(PID), fields).then(function (r) {
-            submit.disabled = false;
-            if (r.status === 0) {
-                msg.textContent = 'Saved.';
-                applySaved(row, r);
-            } else if (r.status === 2) {
-                secondLook(row, r, msg);
-            } else {
-                say(msg, r, true);
-            }
-        });
-    }
-
-    rows.forEach(function (row) {
-        row.addEventListener('submit', function (e) {
-            e.preventDefault();
-            saveRow(row);
-        });
-    });
-
-    // A new unit rewrites every shown value, so it reloads.
-    $all('input[name="rg-unit"]').forEach(function (radio) {
-        radio.addEventListener('change', function () {
-            var status = document.getElementById('rg-status');
-            var revert = function () {
-                var was = document.getElementById('rg-unit-' + unit);
-                if (was) was.checked = true;
-            };
-            if (blockedByEdits(status)) { revert(); toast(EDITS_FIRST, true); return; }
-            post('save/' + encodeURIComponent(PID), { Unit: radio.value }).then(function (r) {
-                if (r.status === 0) { reloadWith('Units changed.'); return; }
-                revert();
-                toast(errorOf(r), true);
             });
         });
-    });
+    }
 })();
