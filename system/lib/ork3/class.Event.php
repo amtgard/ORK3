@@ -502,7 +502,7 @@ class Event extends Ork3
         }
         $this->db->Clear();
         $r = $this->db->DataSet(
-            "SELECT m.mundane_id, m.persona, m.is_legend, er.status, m.waivered, m.suspended, p.park_id, p.abbreviation AS park_abbr,
+            "SELECT m.mundane_id, m.persona, m.is_legend, er.status, m.waivered, " . EventGate::BannedSql() . " AS banned, p.park_id, p.abbreviation AS park_abbr,
 			        k.kingdom_id, k.abbreviation AS kingdom_abbr, la.class_id AS last_class_id, c.name AS last_class_name
 			 FROM " . DB_PREFIX . "event_rsvp er
 			 JOIN " . DB_PREFIX . "mundane m ON m.mundane_id = er.mundane_id
@@ -525,7 +525,7 @@ class Event extends Ork3
                     'IsLegend' => (bool)(int)$r->is_legend,
                     'Status' => $r->status,
                     'Waivered' => (bool)$r->waivered,
-                    'Suspended' => (bool)(int)$r->suspended,
+                    'Banned' => (bool)(int)$r->banned,
                     'KingdomId' => $r->kingdom_id,
                     'KingdomAbbr' => $r->kingdom_abbr,
                     'ParkId' => $r->park_id,

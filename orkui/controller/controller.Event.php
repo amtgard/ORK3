@@ -26,6 +26,11 @@ class Controller_Event extends Controller
         }
         $this->data[ 'page_title' ] = $this->data['EventDetails']['Name'];
 
+        // The trail so far is the last park and kingdom the viewer visited. An event's own
+        // trail replaces all of it: a kingdom event has no park to replace that one with.
+        if (valid_id($event_id)) {
+            unset($this->data['menu']['kingdom'], $this->data['menu']['park']);
+        }
         if (valid_id($this->data['EventDetails']['KingdomId'])) {
             $this->data['menu']['kingdom'] = array( 'url' => UIR.'Kingdom/profile/'.$this->data['EventDetails']['KingdomId'], 'display' => $this->data['EventDetails']['EventInfo'][0]['KingdomName'] );
         }

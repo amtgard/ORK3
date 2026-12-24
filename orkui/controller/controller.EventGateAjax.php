@@ -17,13 +17,18 @@ class Controller_EventGateAjax extends Controller
         $this->answer('GetCard', $p, ['MundaneId' => (int)($_POST['MundaneId'] ?? 0)]);
     }
 
+    public function search($p = null)
+    {
+        $this->answer('SearchPlayers', $p, ['Query' => (string)($_POST['Query'] ?? '')]);
+    }
+
     public function checkin($p = null)
     {
         $this->answer('CheckIn', $p, [
             'MundaneId' => (int)($_POST['MundaneId'] ?? 0),
             'ClassId' => (int)($_POST['ClassId'] ?? 0),
             'Credits' => $_POST['Credits'] ?? 1,
-            'ConfirmSuspended' => !empty($_POST['ConfirmSuspended']),
+            'ConfirmBanned' => !empty($_POST['ConfirmBanned']),
         ]);
     }
 

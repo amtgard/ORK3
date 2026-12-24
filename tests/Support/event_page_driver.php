@@ -6,7 +6,7 @@ declare(strict_types=1);
  * Renders one Event page against the test database and prints the HTML, as
  * orkui/index.php does. A child process, because actions may redirect and exit.
  *
- * argv[1] is JSON: {call: 'detail'|'template', path: '{event}/{detail}[/action]', uid, token, post}.
+ * argv[1] is JSON: {call: 'detail'|'template', path: '{event}/{detail}[/action]', uid, token, post, session}.
  * uid 0 means logged out.
  */
 
@@ -32,6 +32,9 @@ if ((int) $in['uid'] > 0) {
     $Session->user_id = (int) $in['uid'];
     $Session->token = (string) $in['token'];
     $Session->user_name = 'Page Tester';
+}
+foreach ($in['session'] ?? [] as $key => $value) {
+    $Session->$key = $value;
 }
 
 require_once DIR_CONTROLLER . 'controller.Event.php';

@@ -21,6 +21,20 @@ class EventGate extends Ork3
 
     private const CHECKIN_OPENS_BEFORE = 86400;
 
+    /** Matches shown per group of a player search. */
+    private const SEARCH_LIMIT = 15;
+
+    /**
+     * SQL for whether player m is banned outright or serving a suspension; an event
+     * treats them alike. The suspended flag outlives its end date until something
+     * clears it.
+     */
+    public static function BannedSql(): string
+    {
+        return "(m.penalty_box = 1 OR (m.suspended = 1 AND (m.suspended_until IS NULL
+            OR CAST(m.suspended_until AS CHAR) LIKE '0000%' OR m.suspended_until >= '" . date('Y-m-d') . "')))";
+    }
+
     // ---- Reads for the gate -------------------------------------------------
 
     /**
@@ -98,11 +112,89 @@ class EventGate extends Ork3
         ];
     }
 
+    /**
+     * Players by name, nearest first, in the groups the event's Attendance tab uses:
+     * the host park, the kingdom, everyone else. A banned player who matches is always
+     * among them, however many others do.
+     */
+    public function SearchPlayers($request): array
+    {
+        [$gate, $error] = $this->open($request);
+        if ($error !== null) {
+            return $error;
+        }
+        $query = trim((string) ($request['Query'] ?? ''));
+        $parkId = $gate['ParkId'];
+        $kingdomId = $gate['KingdomId'];
+        // "kcg: name" and "kcg:ar name" say where to look, so there is nothing to group.
+        $byAbbreviation = preg_match('/^[a-z0-9]{2,3}:[a-z0-9*]{0,3}\s+\S/i', $query) === 1;
+        $groups = [];
+        if (!$byAbbreviation && $kingdomId > 0) {
+            if ($parkId > 0) {
+                $groups['park'] = ['Park Members', 'kingdom_own', $parkId];
+            }
+            $groups['kingdom'] = ['Kingdom Members', 'kingdom_own', 0];
+            $groups['else'] = ['Everyone Else', 'kingdom_exclude', 0];
+        } else {
+            $groups['else'] = ['Players', 'kingdom_all', 0];
+        }
+
+        $search = new SearchService();
+        $base = [
+            'Query' => $query,
+            'KingdomId' => $kingdomId,
+            'IncludeInactive' => true,
+            'IncludeSuspended' => true,
+            'Limit' => self::SEARCH_LIMIT,
+        ];
+        $found = [];
+        $seen = [];
+        $cut = false;
+        foreach ($groups as $key => [, $scope, $scopePark]) {
+            $found[$key] = [];
+            $rows = $search->ScopedPlayerSearch($base + ['Scope' => $scope, 'ScopeParkId' => $scopePark]);
+            $cut = $cut || count($rows) >= self::SEARCH_LIMIT;
+            foreach ($rows as $row) {
+                if (!isset($seen[$row['MundaneId']])) {
+                    $seen[$row['MundaneId']] = true;
+                    $found[$key][] = $row;
+                }
+            }
+        }
+        if ($cut) {
+            foreach ($search->ScopedPlayerSearch($base + ['Scope' => 'kingdom_all', 'OnlyBanned' => true]) as $row) {
+                if (isset($seen[$row['MundaneId']])) {
+                    continue;
+                }
+                $key = isset($found['park']) && $row['ParkId'] === $parkId ? 'park'
+                    : (isset($found['kingdom']) && $row['KingdomId'] === $kingdomId ? 'kingdom' : 'else');
+                $seen[$row['MundaneId']] = true;
+                $found[$key][] = $row;
+            }
+        }
+
+        $banned = $this->bannedAmong(array_keys($seen));
+        $out = [];
+        foreach ($groups as $key => [$label]) {
+            if ($found[$key]) {
+                $out[] = ['Label' => $label, 'Players' => array_map(static fn (array $row): array => [
+                    'MundaneId' => $row['MundaneId'],
+                    'Persona' => (string) $row['Persona'],
+                    'Abbr' => trim(($row['KAbbr'] ?? '') . ':' . ($row['PAbbr'] ?? ''), ':'),
+                    'Active' => $row['Active'] === 1,
+                    'Banned' => isset($banned[$row['MundaneId']]),
+                ], $found[$key])];
+            }
+        }
+
+        return ['Status' => Success(), 'Groups' => $out];
+    }
+
     // ---- Check-in -----------------------------------------------------------
 
     /**
-     * Checks a player in. A suspended player is refused unless ConfirmSuspended is
-     * sent: the gate decides, but never without having been told.
+     * Checks a player in. A banned player is refused unless ConfirmBanned is sent: the
+     * monarchy may allow it, but never without the gate having been told.
      */
     public function CheckIn($request): array
     {
@@ -128,8 +220,8 @@ class EventGate extends Ork3
         if ($person['AttendanceId'] > 0) {
             return InvalidParameter($person['Persona'] . ' is already checked in.');
         }
-        if ($person['Suspended'] && empty($request['ConfirmSuspended'])) {
-            return InvalidParameter($person['Persona'] . ' is suspended. Confirm to check them in anyway.');
+        if ($person['Banned'] && empty($request['ConfirmBanned'])) {
+            return InvalidParameter($person['Persona'] . ' is banned. Contact a member of the monarchy immediately.');
         }
 
         $r = Ork3::$Lib->attendance->AddAttendance([
@@ -512,6 +604,28 @@ class EventGate extends Ork3
         return [$gate, null];
     }
 
+    /**
+     * @param list<int> $mundaneIds
+     * @return array<int, true> those of them who are banned, by id
+     */
+    private function bannedAmong(array $mundaneIds): array
+    {
+        if (!$mundaneIds) {
+            return [];
+        }
+        $this->db->Clear();
+        $rows = $this->db->DataSet(
+            'SELECT m.mundane_id FROM ' . DB_PREFIX . 'mundane m WHERE ' . self::BannedSql()
+            . ' AND m.mundane_id IN (' . implode(',', array_map('intval', $mundaneIds)) . ')'
+        );
+        $banned = [];
+        while ($rows && $rows->Next()) {
+            $banned[(int) $rows->mundane_id] = true;
+        }
+
+        return $banned;
+    }
+
     /** Changes whenever anything GetState() returns about this occurrence does. */
     private function version(int $detailId): string
     {
@@ -548,7 +662,7 @@ class EventGate extends Ork3
                 . ' UNION SELECT used_by FROM ' . DB_PREFIX . 'selfreg_link' . $on . ' AND used_by > 0';
         $this->db->Clear();
         $rows = $this->db->DataSet(
-            'SELECT m.mundane_id, m.persona, m.active, m.waivered, m.suspended, m.suspended_until, m.is_legend, m.has_image,
+            'SELECT m.mundane_id, m.persona, m.active, m.waivered, ' . self::BannedSql() . ' AS banned, m.penalty_box, m.suspended_until, m.is_legend, m.has_image,
                     p.name AS park_name, p.abbreviation AS park_abbr, k.name AS kingdom_name, k.abbreviation AS kingdom_abbr,
                     r.status AS rsvp, a.attendance_id, a.credits, a.entered_at, a.entry_method, c.name AS class_name, bw.persona AS by_persona,
                     EXISTS (SELECT 1 FROM ' . DB_PREFIX . 'selfreg_link l WHERE l.event_calendardetail_id = ' . $detailId . ' AND l.used_by = m.mundane_id) AS is_new'
@@ -571,7 +685,7 @@ class EventGate extends Ork3
         while ($rows && $rows->Next()) {
             $id = (int) $rows->mundane_id;
             $until = (string) ($rows->suspended_until ?? '');
-            $until = ($until === '' || str_starts_with($until, '0000')) ? '' : substr($until, 0, 10);
+            $until = ($until === '' || str_starts_with($until, '0000') || (int) $rows->penalty_box === 1) ? '' : substr($until, 0, 10);
             $person = [
                 'MundaneId' => $id,
                 'Persona' => trim((string) $rows->persona) !== '' ? (string) $rows->persona : 'Player ' . $id,
@@ -582,9 +696,8 @@ class EventGate extends Ork3
                     ? HTTP_PLAYER_IMAGE . Common::resolve_image_ext(DIR_PLAYER_IMAGE, sprintf('%06d', $id)) : '',
                 'Active' => (int) $rows->active === 1,
                 'Waivered' => (int) $rows->waivered === 1,
-                // The flag outlives its end date until something clears it.
-                'Suspended' => (int) $rows->suspended === 1 && ($until === '' || $until >= date('Y-m-d')),
-                'SuspendedUntil' => $until,
+                'Banned' => (int) $rows->banned === 1,
+                'BannedUntil' => $until,
                 'IsLegend' => (int) $rows->is_legend === 1,
                 'IsNew' => (int) $rows->is_new === 1,
                 'Rsvp' => (string) ($rows->rsvp ?? ''),

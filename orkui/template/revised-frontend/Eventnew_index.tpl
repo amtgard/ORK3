@@ -1769,7 +1769,7 @@ html[data-theme="dark"] .ev-ds-action-btn:hover{background:rgba(72,187,120,.2)}
 						<tbody>
 							<?php foreach ($rsvpList as $attendee): ?>
 							<tr>
-								<td><a href="<?= UIR ?>Player/profile/<?= $attendee['MundaneId'] ?>"><?= htmlspecialchars($attendee['Persona']) ?></a><?php if (!empty($attendee['IsLegend'])): ?> <span class="legend-pill">Legend</span><?php endif; ?><?php if (!empty($attendee['Suspended'])): ?> <span class="ev-off-pill">SUSPENDED</span><?php endif; ?></td>
+								<td><a href="<?= UIR ?>Player/profile/<?= $attendee['MundaneId'] ?>"><?= htmlspecialchars($attendee['Persona']) ?></a><?php if (!empty($attendee['IsLegend'])): ?> <span class="legend-pill">Legend</span><?php endif; ?><?php if (!empty($attendee['Banned'])): ?> <span class="ev-off-pill">BANNED</span><?php endif; ?></td>
 								<td style="white-space:nowrap"><?php if (!empty($attendee['KingdomId']) && !empty($attendee['KingdomAbbr'])): ?><a href="<?= UIR ?>Kingdom/profile/<?= (int)$attendee['KingdomId'] ?>" target="_blank" rel="noopener"><?= htmlspecialchars($attendee['KingdomAbbr']) ?></a><?php else: ?><?= htmlspecialchars($attendee['KingdomAbbr'] ?? '') ?><?php endif; ?></td>
 								<td style="white-space:nowrap"><?php if (!empty($attendee['ParkId']) && !empty($attendee['ParkAbbr'])): ?><a href="<?= UIR ?>Park/profile/<?= (int)$attendee['ParkId'] ?>" target="_blank" rel="noopener"><?= htmlspecialchars($attendee['ParkAbbr']) ?></a><?php else: ?><?= htmlspecialchars($attendee['ParkAbbr'] ?? '') ?><?php endif; ?></td>
 								<td style="white-space:nowrap">
@@ -1833,7 +1833,7 @@ html[data-theme="dark"] .ev-ds-action-btn:hover{background:rgba(72,187,120,.2)}
 					<tbody>
 						<?php foreach ($paidNoRsvp as $_pid => $_paid): ?>
 						<tr>
-							<td><a href="<?= UIR ?>Player/profile/<?= (int)$_pid ?>"><?= htmlspecialchars($_paid['Persona']) ?></a><?php if ($_paid['Suspended']): ?> <span class="ev-off-pill">SUSPENDED</span><?php endif; ?></td>
+							<td><a href="<?= UIR ?>Player/profile/<?= (int)$_pid ?>"><?= htmlspecialchars($_paid['Persona']) ?></a><?php if ($_paid['Banned']): ?> <span class="ev-off-pill">BANNED</span><?php endif; ?></td>
 							<td><?= htmlspecialchars($_paid['Abbr']) ?></td>
 							<td><?= htmlspecialchars(implode(', ', $_paid['Tickets'])) ?></td>
 							<td style="text-align:right"><?= $_paid['AttendanceId'] > 0 ? 'Checked in' : '' ?></td>

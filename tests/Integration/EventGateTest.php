@@ -135,21 +135,87 @@ final class EventGateTest extends TestCase
         $this->assertSame(1, $this->fixture->countAttendanceOnDetail($other['detail_id']));
     }
 
-    public function testASuspendedPlayerNeedsConfirming(): void
+    /** Both ways the ORK bans someone. */
+    public static function bans(): array
     {
-        [$ctx, $staff] = $this->todaysEvent('susp');
-        $player = $this->fixture->createPlayer('susp-player');
-        $this->pdo->exec('UPDATE ' . DB_PREFIX . "mundane SET suspended = 1, suspended_until = '2099-01-01' WHERE mundane_id = " . $player);
+        return ['suspended' => ["suspended = 1, suspended_until = '2099-01-01'", '2099-01-01'], 'ban flag' => ['penalty_box = 1', '']];
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('bans')]
+    public function testABannedPlayerNeedsConfirming(string $ban, string $until): void
+    {
+        [$ctx, $staff] = $this->todaysEvent('ban');
+        $player = $this->fixture->createPlayer('ban-player');
+        $this->ban($player, $ban);
         $request = ['MundaneId' => $player, 'ClassId' => $this->fixture->firstClassId()];
 
-        $this->assertTrue($this->call('GetCard', $ctx, $staff, $request)['Person']['Suspended']);
-        $this->assertStringContainsString('suspended', $this->call('CheckIn', $ctx, $staff, $request)['Detail']);
+        $person = $this->call('GetCard', $ctx, $staff, $request)['Person'];
+        $this->assertTrue($person['Banned']);
+        $this->assertSame($until, $person['BannedUntil']);
+        $this->assertStringContainsString('monarchy', $this->call('CheckIn', $ctx, $staff, $request)['Detail']);
         $this->assertSame(0, $this->fixture->countAttendanceOnDetail($ctx['detail_id']));
-        $this->assertOk($this->call('CheckIn', $ctx, $staff, $request + ['ConfirmSuspended' => true]));
+        $this->assertOk($this->call('CheckIn', $ctx, $staff, $request + ['ConfirmBanned' => true]));
+    }
 
-        // A suspension that has run out is not one, though nothing has cleared it yet.
-        $this->pdo->exec('UPDATE ' . DB_PREFIX . "mundane SET suspended_until = '2020-01-01' WHERE mundane_id = " . $player);
-        $this->assertFalse($this->call('GetCard', $ctx, $staff, $request)['Person']['Suspended']);
+    public function testASuspensionThatRanOutIsNoBan(): void
+    {
+        [$ctx, $staff] = $this->todaysEvent('ranout');
+        $player = $this->fixture->createPlayer('ranout-player');
+        $this->ban($player, "suspended = 1, suspended_until = '2020-01-01'");
+        $this->assertFalse($this->call('GetCard', $ctx, $staff, ['MundaneId' => $player])['Person']['Banned']);
+        $this->ban($player, "suspended_until = '" . date('Y-m-d') . "'");
+        $this->assertTrue($this->call('GetCard', $ctx, $staff, ['MundaneId' => $player])['Person']['Banned'], 'its last day counts');
+    }
+
+    // ---- Search ----
+
+    public function testSearchGoesFromTheParkOutwards(): void
+    {
+        [$ctx, $staff] = $this->todaysEvent('search');
+        $name = 'Zq' . bin2hex(random_bytes(4));
+        $far = $this->named($name . ' A', 0, 0);
+        $kingdom = $this->named($name . ' B', $ctx['kingdom_id'], 0);
+        $park = $this->named($name . ' C', $ctx['kingdom_id'], $ctx['park_id']);
+
+        $groups = $this->search($ctx, $staff, $name);
+        $this->assertSame(['Park Members' => [$park], 'Kingdom Members' => [$kingdom], 'Everyone Else' => [$far]], $groups);
+    }
+
+    public function testSearchNeverLeavesOutABannedPlayer(): void
+    {
+        [$ctx, $staff] = $this->todaysEvent('searchban');
+        $name = 'Zq' . bin2hex(random_bytes(4));
+        for ($i = 0; $i < 16; $i++) {
+            $this->named($name . sprintf(' %02d', $i), 0, 0);
+        }
+        $banned = $this->named($name . ' zz', 0, 0);
+        $this->ban($banned, 'penalty_box = 1');
+
+        $r = $this->call('SearchPlayers', $ctx, $staff, ['Query' => $name]);
+        $this->assertOk($r);
+        $players = array_column(array_merge(...array_column($r['Groups'], 'Players')), 'Banned', 'MundaneId');
+        $this->assertCount(16, $players);
+        $this->assertSame([$banned => true], array_filter($players));
+    }
+
+    public function testOnlyTheGateMaySearchIt(): void
+    {
+        [$ctx] = $this->todaysEvent('searchauth');
+        $stranger = $this->fixture->createGrantorWithoutAuth('searchauth-stranger');
+        $this->assertNotSame(0, $this->code($this->call('SearchPlayers', $ctx, $stranger, ['Query' => 'arden'])));
+    }
+
+    // ---- Breadcrumbs ----
+
+    public function testAKingdomEventShowsNoPark(): void
+    {
+        [$ctx, $staff] = $this->todaysEvent('crumbs');
+        $path = $ctx['event_id'] . '/' . $ctx['detail_id'];
+        $visited = ['park_id' => 987654, 'park_name' => 'Last Park Visited'];
+        $this->pdo->exec('UPDATE ' . DB_PREFIX . 'event SET park_id = 0 WHERE event_id = ' . $ctx['event_id']);
+        $html = $this->render($staff, 'gate', $path, $visited);
+        $this->assertStringContainsString('GateConfig', $html);
+        $this->assertStringNotContainsString('Last Park Visited', $html);
     }
 
     public function testCheckInWaitsForTheWindowButPaymentsDoNot(): void
@@ -468,10 +534,33 @@ final class EventGateTest extends TestCase
         $this->assertSame(0, $this->code($r), json_encode($r));
     }
 
-    /** A redirect leaves no page: '' then. */
-    private function render(array $viewer, string $call, string $path): string
+    private function ban(int $mundaneId, string $set): void
     {
-        $arg = json_encode(['call' => $call, 'path' => $path, 'uid' => $viewer['mundane_id'], 'token' => $viewer['token']], JSON_THROW_ON_ERROR);
+        $this->pdo->exec('UPDATE ' . DB_PREFIX . "mundane SET {$set} WHERE mundane_id = {$mundaneId}");
+    }
+
+    private function named(string $persona, int $kingdomId, int $parkId): int
+    {
+        $id = $this->fixture->createPlayer(strtolower(str_replace(' ', '-', $persona)));
+        $this->pdo->prepare('UPDATE ' . DB_PREFIX . 'mundane SET persona = ?, kingdom_id = ?, park_id = ? WHERE mundane_id = ?')
+            ->execute([$persona, $kingdomId, $parkId, $id]);
+
+        return $id;
+    }
+
+    /** @return array<string, list<int>> player ids by group label */
+    private function search(array $ctx, array $actor, string $query): array
+    {
+        $r = $this->call('SearchPlayers', $ctx, $actor, ['Query' => $query]);
+        $this->assertOk($r);
+
+        return array_map(static fn ($players) => array_column($players, 'MundaneId'), array_column($r['Groups'], 'Players', 'Label'));
+    }
+
+    /** A redirect leaves no page: '' then. */
+    private function render(array $viewer, string $call, string $path, array $session = []): string
+    {
+        $arg = json_encode(['session' => $session, 'call' => $call, 'path' => $path, 'uid' => $viewer['mundane_id'], 'token' => $viewer['token']], JSON_THROW_ON_ERROR);
         $driver = dirname(__DIR__) . '/Support/event_page_driver.php';
         exec(PHP_BINARY . ' ' . escapeshellarg($driver) . ' ' . escapeshellarg($arg) . ' 2>/dev/null', $out, $exit);
         $this->assertSame(0, $exit, 'the page did not render');

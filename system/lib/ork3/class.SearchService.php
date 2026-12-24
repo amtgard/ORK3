@@ -813,6 +813,7 @@ class SearchService extends Ork3
      *   IncludeLegend?: bool|string,
      *   CallerUserId?: int,
      *   IncludeSuspended?: bool,
+     *   OnlyBanned?: bool,
      *   Prioritize?: bool,
      *   Limit?: int,
      *   Format?: string
@@ -906,6 +907,9 @@ class SearchService extends Ork3
         }
 
         $suspendedSql = $includeSuspended ? '' : 'AND m.suspended = 0';
+        if (!empty($request['OnlyBanned'])) {
+            $suspendedSql = 'AND (m.penalty_box = 1 OR m.suspended = 1)';
+        }
         $activeSql    = 'AND ' . self::ActiveLegendClause($includeInactive, $includeLegend);
 
         $sql = "

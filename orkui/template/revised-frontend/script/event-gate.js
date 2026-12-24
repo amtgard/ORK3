@@ -8,7 +8,7 @@
     var C = window.GateConfig;
     if (!C) return;
     var POLL_MS = 4000;
-    // Waivers, suspensions and names change without the version changing; ask for all of it now and then.
+    // Waivers, bans and names change without the version changing; ask for all of it now and then.
     var FULL_EVERY = 15;
     var METHODS = [['cash', 'Cash'], ['card', 'Card'], ['online', 'Online'], ['other', 'Other']];
 
@@ -18,6 +18,8 @@
     var lastMethod = 'cash';
     var knownNew = null;   // newcomers already announced on this device
     var link = null;       // the registration code on screen
+
+    var MONARCHY = 'Contact a member of the monarchy immediately';
 
     function $(id) { return document.getElementById(id); }
     function esc(s) {
@@ -109,7 +111,7 @@
 
     function tags(p) {
         var out = '';
-        if (p.Suspended) out += tag('bad', 'Suspended');
+        if (p.Banned) out += tag('bad', 'Banned');
         if (p.IsNew && !p.AttendanceId) out += tag('info', 'New player');
         if (!p.Waivered) out += tag('warn', 'No waiver');
         if (p.Tickets.length) out += tag('ok', 'Paid' + (p.Rsvp ? '' : ', no RSVP'));
@@ -119,8 +121,8 @@
     }
 
     function row(p, right) {
-        return '<button type="button" class="gt-row' + (card && card.id === p.MundaneId ? ' is-open' : '') + '" data-open="' + p.MundaneId + '">'
-            + '<span class="gt-who"><b>' + esc(p.Persona) + '</b><small>' + esc(p.Abbr) + '</small></span>'
+        return '<button type="button" class="gt-row' + (card && card.id === p.MundaneId ? ' is-open' : '') + (p.Banned ? ' is-banned' : '') + '" data-open="' + p.MundaneId + '">'
+            + '<span class="gt-who"><b>' + esc(p.Persona) + '</b><small>' + esc(p.Abbr) + '</small>' + (p.Banned ? '<small class="gt-monarchy"><i class="fas fa-ban"></i> ' + MONARCHY + '</small>' : '') + '</span>'
             + '<span class="gt-tags">' + right + '</span></button>';
     }
 
@@ -141,7 +143,8 @@
         var q = $('gt-q').value.trim().toLowerCase();
         $('gt-filters').hidden = q !== '';
         var list = people.filter(function (p) {
-            if (q) return (p.Persona + ' ' + p.Park + ' ' + p.Abbr).toLowerCase().indexOf(q) >= 0;
+            // The server also matches names that are not shown here.
+            if (q) return (p.Persona + ' ' + p.Park + ' ' + p.Abbr).toLowerCase().indexOf(q) >= 0 || (othersFor === q && matched(p.MundaneId));
             return filter === 'all' || (filter === 'here' ? p.AttendanceId : !p.AttendanceId);
         });
         // Someone who has just registered is standing at the gate now.
@@ -149,14 +152,17 @@
         $('gt-rows').innerHTML = list.map(function (p) { return row(p, tags(p)); }).join('')
             || (q ? '' : '<div class="gt-empty">' + (filter === 'here' ? 'Nobody has checked in yet.' : 'Nobody left to arrive. Search above to add someone who has not RSVP\'d.') + '</div>');
 
-        var extra = q.length < 2 ? [] : others.filter(function (o) { return !find(o.MundaneId); });
-        $('gt-others').innerHTML = q.length < 2 ? '' : '<div class="gt-sub">Not on this event\'s list</div>'
-            + (extra.map(function (o) {
-                return row({ MundaneId: o.MundaneId, Persona: o.Persona, Abbr: (o.KAbbr || '') + ':' + (o.PAbbr || '') },
-                    (o.Suspended ? tag('bad', 'Suspended') : '') + (o.Active === 0 ? tag('', 'Inactive') : ''));
-            }).join('') || '<div class="gt-empty">' + (othersFor === q ? 'No other players match.' : 'Searching…') + '</div>');
+        var extra = q.length < 2 ? '' : others.map(function (g) {
+            var rows = g.Players.filter(function (o) { return !find(o.MundaneId); }).map(function (o) {
+                return row(o, (o.Banned ? tag('bad', 'Banned') : '') + (o.Active ? '' : tag('', 'Inactive')));
+            }).join('');
+            return rows && '<div class="gt-sub">' + esc(g.Label) + ' <span>not on this event\'s list</span></div>' + rows;
+        }).join('');
+        $('gt-others').innerHTML = extra || (q.length < 2 ? '' : '<div class="gt-empty">' + (othersFor === q ? 'No other players match.' : 'Searching…') + '</div>');
         if (tab === 'payments') drawPayments(live);
     }
+
+    function matched(id) { return others.some(function (g) { return g.Players.some(function (o) { return o.MundaneId === id; }); }); }
 
     function search() {
         clearTimeout(searchTimer);
@@ -164,14 +170,13 @@
         draw();
         if (q.length < 2) return;
         searchTimer = setTimeout(function () {
-            fetch(C.uir + 'KingdomAjax/playersearch/0&scope=all&include_inactive=1&include_suspended=1&q=' + encodeURIComponent(q), { credentials: 'same-origin' })
-                .then(function (r) { return r.json(); })
-                .then(function (r) {
-                    if ($('gt-q').value.trim() !== q) return;
-                    others = Array.isArray(r) ? r : [];
-                    othersFor = q.toLowerCase();
-                    draw();
-                }, function () { sync('is-off', 'No connection'); });
+            send('search', { Query: q }).then(function (r) {
+                if ($('gt-q').value.trim() !== q) return;
+                if (r.status !== 0) { sync('is-off', 'No connection'); return; }
+                others = r.Groups;
+                othersFor = q.toLowerCase();
+                draw();
+            });
         }, 250);
     }
 
@@ -243,14 +248,16 @@
             return;
         }
         var unpaid = C.ticketTypes.length && !p.Tickets.length;
-        var band = p.AttendanceId ? ['here', 'Already here'] : p.IsLegend ? ['bad', 'Legend: cannot be checked in']
-            : p.Suspended ? ['bad', 'Stop: suspended'] : !p.Waivered || unpaid ? ['warn', 'Check: ' + [p.Waivered ? '' : 'waiver', unpaid ? 'payment' : ''].filter(Boolean).join(' and ')]
+        var band = p.Banned ? ['bad', p.AttendanceId ? 'Banned, and checked in' : 'Stop: banned'] : p.AttendanceId ? ['here', 'Already here'] : p.IsLegend ? ['bad', 'Legend: cannot be checked in']
+            : !p.Waivered || unpaid ? ['warn', 'Check: ' + [p.Waivered ? '' : 'waiver', unpaid ? 'payment' : ''].filter(Boolean).join(' and ')]
             : ['ok', 'Good to go'];
         var h = '<div class="gt-band ' + band[0] + '">' + esc(band[1]) + x + '</div><div class="gt-in"><div class="gt-id">'
             + (p.Image ? '<img src="' + esc(p.Image) + '" alt="">' : '')
-            + '<div><h2>' + esc(p.Persona) + '</h2><p>' + esc([p.Park, p.Kingdom].filter(Boolean).join(', ')) + '</p></div></div><ul class="gt-facts">';
+            + '<div><h2>' + esc(p.Persona) + '</h2><p>' + esc([p.Park, p.Kingdom].filter(Boolean).join(', ')) + '</p></div></div>'
+            + (p.Banned ? '<p class="gt-err gt-alert" role="alert"><i class="fas fa-ban"></i> <b>' + MONARCHY + '.</b> This player is banned'
+                + (p.BannedUntil ? ' until ' + esc(p.BannedUntil) : '') + '. Do not let them in without the monarchy\'s say.</p>' : '')
+            + '<ul class="gt-facts">';
         if (p.AttendanceId) h += fact('ok', 'door-open', 'Checked in ' + esc(p.ArrivedLabel) + ' as ' + esc(p.ClassName) + ', ' + p.Credits + (p.Credits === 1 ? ' credit' : ' credits') + (p.ArrivedBy ? ' (' + esc(p.ArrivedBy) + ')' : ''));
-        if (p.Suspended) h += fact('bad', 'ban', 'Suspended' + (p.SuspendedUntil ? ' until ' + esc(p.SuspendedUntil) : ', no end date'));
         h += p.Waivered ? fact('ok', 'check-circle', 'Waiver on file') : fact('warn', 'exclamation-triangle', 'No waiver on file. Follow your event\'s waiver policy.');
         h += p.Rsvp === 'going' ? fact('ok', 'check-circle', 'RSVP: going') : p.Rsvp ? fact('', 'star', 'RSVP: interested') : fact('', 'minus', 'No RSVP');
         if (p.IsNew) h += fact('', 'user-plus', 'Registered at this gate');
@@ -293,11 +300,11 @@
             return '<div class="gt-sec gt-act"><button type="button" class="gt-wide" data-do="undo"' + (card.busy ? ' disabled' : '') + '>Undo check-in</button></div>';
         }
         if (!C.checkinOpen) return '<div class="gt-act"></div>';
-        var label = card.busy === 'checkin' ? 'Checking in…' : card.confirm ? 'Suspended. Tap again to confirm' : 'Check in';
+        var label = card.busy === 'checkin' ? 'Checking in…' : card.confirm ? 'Banned. Tap again if the monarchy agreed' : 'Check in';
         return '<div class="gt-sec gt-act"><div class="gt-line"><label>Class<select data-field="classId"><option value="0">Choose a class</option>'
             + C.classes.map(function (k) { return '<option value="' + k.id + '"' + (k.id === Number(card.classId) ? ' selected' : '') + '>' + esc(k.name) + '</option>'; }).join('')
             + '</select></label><label>Credits<input type="number" inputmode="decimal" min="0.25" max="10" step="0.25" data-field="credits" value="' + esc(card.credits) + '"></label></div>'
-            + '<button type="button" class="gt-wide ' + (p.Suspended ? 'gt-stop' : 'gt-go') + '" data-do="checkin"' + (card.busy ? ' disabled' : '') + '>' + label + '</button></div>';
+            + '<button type="button" class="gt-wide ' + (p.Banned ? 'gt-stop' : 'gt-go') + '" data-do="checkin"' + (card.busy ? ' disabled' : '') + '>' + label + '</button></div>';
     }
 
     // Every action: one at a time, say what went wrong on the card, then ask for the new state.
@@ -326,8 +333,8 @@
     function checkIn() {
         var c = card, p = c.p;
         if (!Number(c.classId)) { c.error = 'Choose a class.'; drawCard(); return; }
-        if (p.Suspended && !c.confirm) { c.confirm = true; drawCard(); return; }
-        act('checkin', 'checkin', { MundaneId: c.id, ClassId: c.classId, Credits: c.credits, ConfirmSuspended: c.confirm ? 1 : '' }, function (r) {
+        if (p.Banned && !c.confirm) { c.confirm = true; drawCard(); return; }
+        act('checkin', 'checkin', { MundaneId: c.id, ClassId: c.classId, Credits: c.credits, ConfirmBanned: c.confirm ? 1 : '' }, function (r) {
             toast(p.Persona + ' is checked in', function () { undoCheckIn(r.AttendanceId, p.Persona); });
             if (card === c) { close(); clearSearch(); }
         });
