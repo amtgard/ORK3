@@ -7,8 +7,8 @@
  * Never queue a password or a sign-in code. Bodies are stored in plain text
  * until they are pruned; send those directly with Mail.
  *
- * This is delivery only. It knows nothing about what a player agreed to receive,
- * so check that before calling Add().
+ * EmailPreference decides what a player receives. It is asked when a message is
+ * queued and again when it goes out, and it supplies the footer.
  */
 class MailQueue
 {
@@ -19,6 +19,9 @@ class MailQueue
 
     /** Finished messages, bodies included, are deleted after this long. */
     private const KEEP_DAYS = 90;
+
+    /** News this old is not worth sending, e.g. after cron was off for a week. */
+    private const STALE_DAYS = 3;
 
     /** Stays well under the 14 a second SES gives a new production account. */
     private const PAUSE_MICROSECONDS = 200000;
@@ -36,17 +39,26 @@ class MailQueue
     /**
      * Queue one message for one player.
      *
-     * @param string      $type      short name for the kind of message
+     * @param string      $type      a type listed in EmailPreference
      * @param string|null $dedupeKey queue at most one message with this key, while it is kept (90 days after it finishes)
      *
-     * @return bool false when the player cannot receive mail or the row could not be written;
+     * @return bool false when the type is not listed, the player cannot receive mail or has turned
+     *              this type off, or the row could not be written;
      *              true when it is queued, or already was under the same key
      */
     public function Add(int $mundaneId, string $type, string $subject, string $html, string $text = '', ?string $dedupeKey = null): bool
     {
-        if (trim($subject) === '' || ($html === '' && $text === '') || $this->addressFor($mundaneId) === null) {
+        if (trim($subject) === '' || ($html === '' && $text === '') || $this->addressFor($mundaneId) === null
+            || !Ork3::$Lib->emailpreference->Allows($mundaneId, $type)) {
             return false;
         }
+        $footer = Ork3::$Lib->emailpreference->Footer($mundaneId, $type);
+        if ($footer === null) {
+            return false;
+        }
+        // An empty part stays empty: Mail then derives it, footer included, or leaves it out.
+        $html = $html === '' ? '' : $html . $footer['html'];
+        $text = $text === '' ? '' : $text . $footer['text'];
 
         $this->db->Clear();
         $this->db->mundane_id = $mundaneId;
@@ -55,10 +67,11 @@ class MailQueue
         $this->db->subject = $subject;
         $this->db->html = $html;
         $this->db->body_text = $text;
+        $this->db->unsubscribe_url = $footer['url'];
         $ok = $this->db->ExecuteChecked(
             'INSERT INTO ' . DB_PREFIX . 'mail_queue'
-            . ' (mundane_id, type, dedupe_key, subject, html, body_text, next_attempt_at, created_at)'
-            . ' VALUES (:mundane_id, :type, :dedupe_key, :subject, :html, :body_text, NOW(), NOW())'
+            . ' (mundane_id, type, dedupe_key, subject, html, body_text, unsubscribe_url, next_attempt_at, created_at)'
+            . ' VALUES (:mundane_id, :type, :dedupe_key, :subject, :html, :body_text, :unsubscribe_url, NOW(), NOW())'
             . ' ON DUPLICATE KEY UPDATE mail_id = mail_id'
         );
         $this->db->Clear();
@@ -119,7 +132,7 @@ class MailQueue
     {
         $this->db->Clear();
         $row = $this->db->DataSet(
-            'SELECT mundane_id, subject, html, body_text, attempts FROM ' . DB_PREFIX . 'mail_queue WHERE mail_id = ' . $mailId
+            'SELECT mundane_id, type, unsubscribe_url, subject, html, body_text, attempts FROM ' . DB_PREFIX . 'mail_queue WHERE mail_id = ' . $mailId
         );
         if (!$row || !$row->Next()) {
             return 'skipped';
@@ -132,6 +145,11 @@ class MailQueue
 
             return 'skipped';
         }
+        if (!Ork3::$Lib->emailpreference->Allows((int) $row->mundane_id, (string) $row->type)) {
+            $this->finish($mailId, 'skipped', 'the player has turned this email off');
+
+            return 'skipped';
+        }
 
         // Marked before it goes out. If this process dies in between, tidy() gives
         // up on the message rather than risk sending it twice. If it cannot be
@@ -140,7 +158,7 @@ class MailQueue
             return 'retry';
         }
 
-        if ($mail->send($to, (string) $row->subject, (string) $row->html, (string) $row->body_text)) {
+        if ($mail->send($to, (string) $row->subject, (string) $row->html, (string) $row->body_text, self::headers((string) $row->unsubscribe_url))) {
             $this->finish($mailId, 'sent');
 
             return 'sent';
@@ -163,6 +181,24 @@ class MailQueue
         );
 
         return 'retry';
+    }
+
+    /**
+     * Lets a mail app offer its own Unsubscribe button. One-click needs https.
+     *
+     * @return array<string, string>
+     */
+    private static function headers(string $unsubscribeUrl): array
+    {
+        if ($unsubscribeUrl === '') {
+            return [];
+        }
+        $headers = ['List-Unsubscribe' => '<' . $unsubscribeUrl . '>'];
+        if (str_starts_with($unsubscribeUrl, 'https://')) {
+            $headers['List-Unsubscribe-Post'] = 'List-Unsubscribe=One-Click';
+        }
+
+        return $headers;
     }
 
     /**
@@ -208,6 +244,10 @@ class MailQueue
         $this->db->Execute(
             'UPDATE ' . DB_PREFIX . "mail_queue SET status = 'failed', finished_at = NOW(),"
             . " last_error = 'interrupted while sending; it may have been delivered' WHERE status = 'sending'"
+        );
+        $this->db->Execute(
+            'UPDATE ' . DB_PREFIX . "mail_queue SET status = 'skipped', finished_at = NOW(), last_error = 'too old to send'"
+            . " WHERE status = 'queued' AND created_at < NOW() - INTERVAL " . self::STALE_DAYS . ' DAY'
         );
         $this->db->Execute(
             'DELETE FROM ' . DB_PREFIX . 'mail_queue WHERE finished_at < NOW() - INTERVAL ' . self::KEEP_DAYS . ' DAY'

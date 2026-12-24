@@ -75,7 +75,7 @@ final class MailQueueTest extends TestCase
     public function test_sends_once_and_uses_the_current_address(): void
     {
         $id = $this->player('old@example.test');
-        $this->assertTrue($this->queue->Add($id, 't', "It's Ünïcode", '<p>"quotes" \\ and 🐉</p>'));
+        $this->assertTrue($this->queue->Add($id, 'rec_granted', "It's Ünïcode", '<p>"quotes" \\ and 🐉</p>'));
         $this->update($id, ['email' => 'new@example.test']);
 
         $r = $this->queue->Run();
@@ -93,25 +93,25 @@ final class MailQueueTest extends TestCase
     public function test_same_key_is_queued_once(): void
     {
         $id = $this->player('a@example.test');
-        $this->assertTrue($this->queue->Add($id, 't', 'S', 'x', '', 'k:1'));
-        $this->assertTrue($this->queue->Add($id, 't', 'S', 'x', '', 'k:1'));
-        $this->assertTrue($this->queue->Add($id, 't', 'S', 'x'));
-        $this->assertTrue($this->queue->Add($id, 't', 'S', 'x'));
+        $this->assertTrue($this->queue->Add($id, 'rec_granted', 'S', 'x', '', 'k:1'));
+        $this->assertTrue($this->queue->Add($id, 'rec_granted', 'S', 'x', '', 'k:1'));
+        $this->assertTrue($this->queue->Add($id, 'rec_granted', 'S', 'x'));
+        $this->assertTrue($this->queue->Add($id, 'rec_granted', 'S', 'x'));
 
         $this->assertSame(3, $this->fixture->count('mail_queue', 'mundane_id = ' . $id));
     }
 
     public function test_players_who_get_no_mail(): void
     {
-        $this->assertFalse($this->queue->Add($this->player(''), 't', 'S', 'x'));
-        $this->assertFalse($this->queue->Add($this->player('nonsense'), 't', 'S', 'x'));
-        $this->assertFalse($this->queue->Add(0, 't', 'S', 'x'));
+        $this->assertFalse($this->queue->Add($this->player(''), 'rec_granted', 'S', 'x'));
+        $this->assertFalse($this->queue->Add($this->player('nonsense'), 'rec_granted', 'S', 'x'));
+        $this->assertFalse($this->queue->Add(0, 'rec_granted', 'S', 'x'));
 
         foreach (['suspended', 'penalty_box', 'is_legend'] as $flag) {
             $id = $this->player($flag . '@example.test');
-            $this->assertTrue($this->queue->Add($id, 't', 'S', 'x'), 'control');
+            $this->assertTrue($this->queue->Add($id, 'rec_granted', 'S', 'x'), 'control');
             $this->update($id, [$flag => 1]);
-            $this->assertFalse($this->queue->Add($id, 't', 'S', 'x'), $flag);
+            $this->assertFalse($this->queue->Add($id, 'rec_granted', 'S', 'x'), $flag);
         }
         $this->assertSame(3, $this->queue->Run()['skipped'], 'and those already queued are not sent');
         $this->assertStringNotContainsString('RCPT', $this->smtp->received());
@@ -120,7 +120,7 @@ final class MailQueueTest extends TestCase
     public function test_temporary_refusal_is_retried_then_given_up(): void
     {
         $id = $this->player('busy@example.test');
-        $this->queue->Add($id, 't', 'S', 'x');
+        $this->queue->Add($id, 'rec_granted', 'S', 'x');
 
         foreach ([300, 1800, 7200] as $wait) {
             $this->assertSame(1, $this->queue->Run()['retry']);
@@ -137,8 +137,8 @@ final class MailQueueTest extends TestCase
     {
         $bad = $this->player('reject@example.test');
         $good = $this->player('good@example.test');
-        $this->queue->Add($bad, 't', 'S', 'x');
-        $this->queue->Add($good, 't', 'S', 'x');
+        $this->queue->Add($bad, 'rec_granted', 'S', 'x');
+        $this->queue->Add($good, 'rec_granted', 'S', 'x');
 
         $r = $this->queue->Run();
 
@@ -151,8 +151,8 @@ final class MailQueueTest extends TestCase
     {
         $first = $this->player('quota@example.test');
         $second = $this->player('good@example.test');
-        $this->queue->Add($first, 't', 'S', 'x');
-        $this->queue->Add($second, 't', 'S', 'x');
+        $this->queue->Add($first, 'rec_granted', 'S', 'x');
+        $this->queue->Add($second, 'rec_granted', 'S', 'x');
 
         $this->assertStringContainsString('quota exceeded', $this->queue->Run()['error']);
         $this->smtp->use(['password' => 'wrong']);
@@ -167,8 +167,8 @@ final class MailQueueTest extends TestCase
     {
         $id = $this->player('a@example.test');
         $old = $this->player('b@example.test');
-        $this->queue->Add($id, 't', 'S', 'x');
-        $this->queue->Add($old, 't', 'S', 'x');
+        $this->queue->Add($id, 'rec_granted', 'S', 'x');
+        $this->queue->Add($old, 'rec_granted', 'S', 'x');
         $this->sql("UPDATE {q} SET status = 'sending' WHERE mundane_id = $id");
         $this->sql("UPDATE {q} SET status = 'sent', finished_at = NOW() - INTERVAL 91 DAY WHERE mundane_id = $old");
 
@@ -181,7 +181,7 @@ final class MailQueueTest extends TestCase
     public function test_two_runs_do_not_overlap(): void
     {
         $id = $this->player('a@example.test');
-        $this->queue->Add($id, 't', 'S', 'x');
+        $this->queue->Add($id, 'rec_granted', 'S', 'x');
         $pdo = $this->fixture->pdo();
         $this->assertSame(1, (int) $pdo->query("SELECT GET_LOCK('ork_mail_queue', 0)")->fetchColumn());
 

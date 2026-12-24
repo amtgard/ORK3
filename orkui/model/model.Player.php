@@ -201,6 +201,12 @@ class Model_Player extends Model
     {
         return $this->Player->ValidateSelfRegLink(['SelfRegToken' => $token]);
     }
+    /** Why a new player's email cannot be accepted, or '' when it can. */
+    public function registration_email_error(string $email, bool $declined): string
+    {
+        return Player::RegistrationEmailError($email, $declined);
+    }
+
     public function self_register($request)
     {
         return $this->Player->SelfRegister($request);

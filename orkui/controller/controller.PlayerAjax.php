@@ -145,6 +145,11 @@ class Controller_PlayerAjax extends Controller
                 echo json_encode(['status' => 1, 'error' => 'Username must be at least 4 characters.']);
                 exit;
             }
+            $emailError = $this->Player->registration_email_error($email, !empty($_POST['EmailDeclined']));
+            if ($emailError !== '') {
+                echo json_encode(['status' => 1, 'error' => $emailError]);
+                exit;
+            }
             $request = [
                 'Token'         => $this->session->token,
                 'ParkId'        => $park_id,
@@ -1042,6 +1047,29 @@ class Controller_PlayerAjax extends Controller
         $this->load_model('Player');
         $r = $this->Player->save_own_email($email);
         echo json_encode(['status' => (int)($r['Status'] ?? 1), 'error' => $r['Error'] ?? '']);
+        exit;
+    }
+
+    // The signed-in player's own email choices. Nobody can change another player's.
+    // POST All=0|1 and On[]=<type> for each optional email left on.
+    public function save_email_preferences()
+    {
+        header('Content-Type: application/json');
+        // Cross-site forms cannot set this header.
+        if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST' || ($_SERVER['HTTP_X_REQUESTED_WITH'] ?? '') !== 'XMLHttpRequest') {
+            echo json_encode(['status' => 1, 'error' => 'Bad request']);
+            exit;
+        }
+        $this->load_model('AccountRecovery');
+        $uid = $this->AccountRecovery->session_uid((string)($this->session->token ?? ''));
+        if ($uid <= 0 || $uid !== (int)($this->session->user_id ?? 0)) {
+            echo json_encode(['status' => 5, 'error' => 'Please sign in again.']);
+            exit;
+        }
+        $this->load_model('EmailPreference');
+        $on = array_map('strval', array_filter((array)($_POST['On'] ?? []), 'is_scalar'));
+        $ok = $this->EmailPreference->save($uid, !empty($_POST['All']), array_values($on));
+        echo json_encode($ok ? ['status' => 0] : ['status' => 1, 'error' => 'Your choices could not be saved. Please try again.']);
         exit;
     }
 

@@ -442,6 +442,28 @@ class Player extends Ork3
         return Success($suggestions);
     }
 
+    /**
+     * A username as shown to people who may not see the account's private details.
+     * Registration offers the email address as the username, and an address is private.
+     */
+    public static function PublicUsername($username): string
+    {
+        return str_contains((string)$username, '@') ? '' : (string)$username;
+    }
+
+    /**
+     * Why a new player's email cannot be accepted, or '' when it can. An email is
+     * expected; going without one has to be confirmed.
+     */
+    public static function RegistrationEmailError(string $email, bool $declined): string
+    {
+        if ($email === '') {
+            return $declined ? '' : 'An email address is strongly recommended for account recovery.';
+        }
+
+        return filter_var($email, FILTER_VALIDATE_EMAIL) === false ? 'Please enter a valid email address.' : '';
+    }
+
     public function CheckUsernameAvailable($username, $excludeMundaneId = 0)
     {
         $username = trim((string) $username);
@@ -1071,6 +1093,9 @@ class Player extends Ork3
             $_exposeFirst  = !$fetchprivate || ($_isLoggedIn && !$_isRestricted && (int)$design->show_mundane_first === 1);
             $_exposeLast   = !$fetchprivate || ($_isLoggedIn && !$_isRestricted && (int)$design->show_mundane_last  === 1);
             $_exposeEmail  = !$fetchprivate || ($_isLoggedIn && !$_isRestricted && (int)$design->show_email         === 1);
+            // An ORK admin's authority over a player with no park is not park-scoped, so check it apart.
+            $_seesAccount  = !$fetchprivate
+                || ($mundane_id > 0 && Ork3::$Lib->authorization->HasAuthority($mundane_id, AUTH_ADMIN, 0, AUTH_ADMIN));
             $subject = $this->pronoun->subject;
             $pronoun_custom = $this->mundane->pronoun_custom;
             $pronountext = isset($subject) ? $this->pronoun->subject . '[' . $this->pronoun->object . ']' : '';
@@ -1083,7 +1108,7 @@ class Player extends Ork3
                     'GivenName' => $_exposeFirst ? $this->mundane->given_name : "",
                     'Surname'   => $_exposeLast ? $this->mundane->surname : "",
                     'OtherName' => $fetchprivate ? "" : $this->mundane->other_name,
-                    'UserName' => $this->mundane->username,
+                    'UserName' => $_seesAccount ? $this->mundane->username : self::PublicUsername($this->mundane->username),
                     'PronounId' => $this->mundane->pronoun_id,
                     'PronounCustom' => $this->mundane->pronoun_custom,
                     'PronounText' => $pronountext,
@@ -2326,6 +2351,7 @@ class Player extends Ork3
             'Email'        => trim($request['Email'] ?? ''),
             'Persona'      => trim($request['Persona'] ?? ''),
             'UserName'     => trim($request['UserName'] ?? ''),
+            'EmailDeclined' => !empty($request['EmailDeclined']),
             'RemoteAddr'   => $_SERVER['REMOTE_ADDR'] ?? '',
         ];
         $_selfreg_fail = function ($reason) use ($_selfreg_audit) {
@@ -2343,11 +2369,9 @@ class Player extends Ork3
         if (strlen(trim($request['Persona'] ?? '')) < 1) {
             return $_selfreg_fail('Persona is required.');
         }
-        if (strlen(trim($request['Email'] ?? '')) < 1) {
-            return $_selfreg_fail('Email is required.');
-        }
-        if (!filter_var(trim($request['Email']), FILTER_VALIDATE_EMAIL)) {
-            return $_selfreg_fail('Please enter a valid email address.');
+        $emailError = self::RegistrationEmailError(trim($request['Email'] ?? ''), !empty($request['EmailDeclined']));
+        if ($emailError !== '') {
+            return $_selfreg_fail($emailError);
         }
         if (strlen(trim($request['UserName'] ?? '')) < 4) {
             return $_selfreg_fail('Username must be at least 4 characters.');
@@ -2389,10 +2413,10 @@ class Player extends Ork3
         }
 
         // A14: Duplicate email check
-        $email = trim($request['Email']);
+        $email = trim($request['Email'] ?? '');
         $DB->Clear();
         $DB->email = $email;
-        $emailCheck = $DB->DataSet("SELECT mundane_id, persona FROM " . DB_PREFIX . "mundane WHERE email = :email LIMIT 1");
+        $emailCheck = $email === '' ? false : $DB->DataSet("SELECT mundane_id, persona FROM " . DB_PREFIX . "mundane WHERE email = :email LIMIT 1");
         if ($emailCheck && $emailCheck->Next()) {
             $DB->Clear();
             $DB->Execute('ROLLBACK');
@@ -2835,6 +2859,7 @@ class Player extends Ork3
             // mundane_design: TO player keeps its own design; drop the FROM player's orphaned row.
             $sql = "DELETE FROM " . DB_PREFIX . "mundane_design WHERE mundane_id = '" . mysql_real_escape_string($fromMundane['id']) . "'";
             $this->db->query($sql);
+            Ork3::$Lib->emailpreference->Merge((int)$fromMundane['id'], (int)$toMundane['id']);
             // selfreg_link: both mundane references were left pointing at the row we
             // just deleted, so a consumed self-registration link and the officer
             // credit for issuing it both dangled after a merge.

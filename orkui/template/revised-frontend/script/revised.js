@@ -13643,7 +13643,7 @@ function setupPronounPicker(cfg) {
                 knCloseAddPlayerModal();
         });
 
-        gid('kn-addplayer-submit').addEventListener('click', function() {
+        function createPlayer(emailDeclined) {
             var feedback = gid('kn-addplayer-feedback');
             var parkId   = gid('kn-addplayer-park').value;
             var persona  = gid('kn-addplayer-persona').value.trim();
@@ -13654,6 +13654,12 @@ function setupPronounPicker(cfg) {
             if (!username)           { showFeedback(feedback, 'Username is required.', false);                       return; }
             if (username.length < 4) { showFeedback(feedback, 'Username must be at least 4 characters.', false);    return; }
 
+            var emailEl = gid('kn-addplayer-email');
+            if (!emailEl.value.trim() && !emailDeclined) {
+                orkConfirmNoEmail({ onAdd: function() { emailEl.focus(); }, onDecline: function() { createPlayer(true); } });
+                return;
+            }
+
             var btn = gid('kn-addplayer-submit');
             btn.disabled = true;
 
@@ -13661,7 +13667,8 @@ function setupPronounPicker(cfg) {
             fd.append('Persona',   persona);
             fd.append('GivenName', gid('kn-addplayer-given').value.trim());
             fd.append('Surname',   gid('kn-addplayer-surname').value.trim());
-            fd.append('Email',     gid('kn-addplayer-email').value.trim());
+            fd.append('Email',     emailEl.value.trim());
+            fd.append('EmailDeclined', emailDeclined ? '1' : '');
             fd.append('UserName',  username);
             fd.append('Password',  password);
             var restricted = document.querySelector('input[name="kn-addplayer-restricted"]:checked');
@@ -13691,7 +13698,8 @@ function setupPronounPicker(cfg) {
                     showFeedback(feedback, 'Request failed. Please try again.', false);
                 }
             });
-        });
+        }
+        gid('kn-addplayer-submit').addEventListener('click', function() { createPlayer(false); });
     });
 
 })();
@@ -13753,7 +13761,7 @@ function setupPronounPicker(cfg) {
                 pkCloseAddPlayerModal();
         });
 
-        gid('pk-addplayer-submit').addEventListener('click', function() {
+        function createPlayer(emailDeclined) {
             var feedback = gid('pk-addplayer-feedback');
             var persona  = gid('pk-addplayer-persona').value.trim();
             var username = gid('pk-addplayer-username').value.trim();
@@ -13762,6 +13770,12 @@ function setupPronounPicker(cfg) {
             if (!username)           { showFeedback(feedback, 'Username is required.', false);                       return; }
             if (username.length < 4) { showFeedback(feedback, 'Username must be at least 4 characters.', false);    return; }
 
+            var emailEl = gid('pk-addplayer-email');
+            if (!emailEl.value.trim() && !emailDeclined) {
+                orkConfirmNoEmail({ onAdd: function() { emailEl.focus(); }, onDecline: function() { createPlayer(true); } });
+                return;
+            }
+
             var btn = gid('pk-addplayer-submit');
             btn.disabled = true;
 
@@ -13769,7 +13783,8 @@ function setupPronounPicker(cfg) {
             fd.append('Persona',   persona);
             fd.append('GivenName', gid('pk-addplayer-given').value.trim());
             fd.append('Surname',   gid('pk-addplayer-surname').value.trim());
-            fd.append('Email',     gid('pk-addplayer-email').value.trim());
+            fd.append('Email',     emailEl.value.trim());
+            fd.append('EmailDeclined', emailDeclined ? '1' : '');
             fd.append('UserName',  username);
             fd.append('Password',  password);
             var restricted = document.querySelector('input[name="pk-addplayer-restricted"]:checked');
@@ -13799,7 +13814,8 @@ function setupPronounPicker(cfg) {
                     showFeedback(feedback, 'Request failed. Please try again.', false);
                 }
             });
-        });
+        }
+        gid('pk-addplayer-submit').addEventListener('click', function() { createPlayer(false); });
     });
 
 })();

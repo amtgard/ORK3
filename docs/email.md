@@ -2,12 +2,25 @@
 
 ## What sends mail
 
-| Message | Where | How |
-|---|---|---|
-| Password reset | `Authorization::ResetPassword` | directly |
-| Sign-in link code | `IdpIntegration::sendClaimMail` | directly |
+| Message | Type | Where | How |
+|---|---|---|---|
+| Password reset | `password_reset`, essential | `Authorization::ResetPassword` | directly |
+| Sign-in link code | `sign_in_code`, essential | `IdpIntegration::sendClaimMail` | directly |
+| Your recommendation was granted | `rec_granted`, optional | `Notification::notifyRecommendationGranted` | queue |
+| A recommendation you seconded was granted | `second_granted`, optional | the same | queue |
 
-Nothing uses the queue yet.
+## Essential and optional
+
+Every type is listed in `EmailPreference::TYPES`, and the queue refuses one that is not.
+
+- **Essential** mail (password resets, sign-in codes) is always sent. It ignores preferences, has no unsubscribe link, and says so at the foot of the message.
+- **Optional** mail starts on. Players can turn off each type, or all of it, in Email Preferences on their own profile or from the unsubscribe link. "All" also covers types added later. Only the player can change this.
+
+To add an optional email, add its type to `TYPES` and call `MailQueue::Add`. The switch in Email Preferences, the footer and the unsubscribe link follow from that. Never mark a type essential to get around preferences.
+
+`ork_email_optout` holds only what was turned off, so no row means on. If the table cannot be read, optional mail is not sent.
+
+The unsubscribe page (`Unsubscribe/index/<token>/<type>`) needs no sign-in, and its link can only turn email off. Opening it changes nothing, because mail scanners open links; it takes the button, or the one-click request a mail app sends.
 
 ## Sending
 
@@ -29,17 +42,22 @@ Ork3::$Lib->mailqueue->Add($mundaneId, 'rec_granted', 'Subject', '<p>HTML body</
 
 - The last argument is an optional key. A second message with the same key is ignored.
 - Escape anything a player typed with `htmlspecialchars()` before putting it in the HTML.
+- The footer and unsubscribe link are added for you.
 - **Never queue a password or a code.** Queued bodies are stored in plain text for 90 days.
+- A message that has waited 3 days is dropped, so turning cron back on does not send old news.
 - Players who are suspended, banned, In Memoriam or have no valid address are skipped, both when queuing and when sending.
 
 `bin/send-mail-queue.php` sends the queue, about 5 messages a second and up to 250 a run. A message that is turned away for now is tried 4 times over about 2.5 hours. If the mail server is unreachable, refuses our login or says we are over our limit, the run stops and nobody's attempts are used up.
 
-## Before sending anything players did not ask for
+## Before sending announcements
 
-These do not exist yet, and notification or announcement email needs them:
+Bounce and complaint handling from SES does not exist yet, and larger mailings need it, so we stop mailing dead addresses. Too many bounces can get the account paused, which would also stop password resets.
 
-- a setting where players choose what they receive, and an unsubscribe link (`Mail::send` accepts a `List-Unsubscribe` header; the queue does not carry headers yet);
-- bounce and complaint handling from SES, so we stop mailing dead addresses. Too many bounces can get the account paused, which would also stop password resets.
+## Registering
+
+Every page that creates a player presents the email address as required. Leaving it blank shows a warning, and only declining a second time goes ahead (`EmailDeclined`, checked by `Player::RegistrationEmailError`). `Player.CreatePlayer` in the public API does not check this, so older apps keep working.
+
+Self-registration copies the email into the username. Usernames were visible to anyone through the API and player search, so one containing `@` is now shown only to people who may see the account, and only ORK admins can search by it (`Player::PublicUsername`).
 
 ## Settings
 
@@ -65,9 +83,10 @@ docker exec ork3-php8-app env ENVIRONMENT=DEV php /var/www/ork.amtgard.com/bin/s
 
 ## Deploying
 
-1. Apply `db-migrations/2026-12-24-mail-queue.sql`, then restart PHP.
+1. Apply `db-migrations/2026-12-24-mail-queue.sql` and `2026-12-24-email-preferences.sql`, then restart PHP.
 2. Run `php bin/send-test-mail.php` to an address you can read.
-3. Add the cron line from the top of `bin/send-mail-queue.php` once something uses the queue.
+3. Add the cron line from the top of `bin/send-mail-queue.php`. Without it no optional email goes out.
+4. Let `POST` requests to `Route=Unsubscribe/` through Cloudflare's bot checks, or the Unsubscribe button in Gmail and other mail apps fails. The link in the message works without this.
 
 ## PHPMailer
 

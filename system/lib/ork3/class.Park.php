@@ -509,7 +509,7 @@ class Park extends Ork3
                     'EventName'       => $r->event_name,
                     'UnitName'        => $r->unit_name,
                     'Restricted'      => $r->restricted,
-                    'UserName'        => $r->username,
+                    'UserName'        => $fetchprivate ? Player::PublicUsername($r->username) : $r->username,
                     'GivenName'       => $fetchprivate ? "" : $r->given_name,
                     'Surname'         => $fetchprivate ? "" : $r->surname,
                     'Persona'         => $r->persona,
@@ -864,7 +864,7 @@ class Park extends Ork3
             while ($r->next()) {
                 $response[ 'Authorizations' ][] = [
                     'AuthorizationId' => $r->authorization_id,
-                    'UserName'        => $r->username,
+                    'UserName'        => Player::PublicUsername($r->username),
                     'MundaneId'       => $r->mundane_id,
                     'Role'            => $r->role,
                 ];

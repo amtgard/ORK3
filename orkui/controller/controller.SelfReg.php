@@ -63,14 +63,16 @@ class Controller_SelfReg extends Controller
             $userName  = trim($_POST['UserName']   ?? '');
             $password  = $_POST['Password']        ?? '';
             $confirm   = $_POST['ConfirmPassword'] ?? '';
+            $declined  = !empty($_POST['EmailDeclined']);
+            $emailError = $this->Player->registration_email_error($email, $declined);
 
             // Client-side validations repeated server-side
             if (!strlen($persona)) {
                 $this->data['error'] = 'Persona is required.';
-            } elseif (!strlen($email)) {
-                $this->data['error'] = 'Email is required.';
-            } elseif (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
-                $this->data['error'] = 'Please enter a valid email address.';
+            } elseif ($emailError !== '') {
+                $this->data['error'] = $emailError;
+                // Without JavaScript the warning is on the page, with a box to tick to go ahead.
+                $this->data['offer_decline'] = $email === '';
             } elseif (strlen($userName) < 4) {
                 $this->data['error'] = 'Username must be at least 4 characters.';
             } elseif (!strlen($password)) {
@@ -86,6 +88,7 @@ class Controller_SelfReg extends Controller
                     'GivenName'    => $givenName,
                     'Surname'      => $surname,
                     'Email'        => $email,
+                    'EmailDeclined' => $declined,
                     'UserName'     => $userName,
                     'Password'     => $password,
                 ]);

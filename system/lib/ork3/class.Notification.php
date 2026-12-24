@@ -121,6 +121,24 @@ class Notification
         );
     }
 
+    // The same news by email, for those who have not turned it off. Best effort: a
+    // mail problem never stops the remaining notices.
+    private function email(int $mundaneId, string $type, string $subject, string $message, string $link, int $recId): void
+    {
+        try {
+            Ork3::$Lib->mailqueue->Add(
+                $mundaneId,
+                $type,
+                $subject,
+                '<p>' . htmlspecialchars($message) . '</p><p><a href="' . htmlspecialchars($link) . '">View their profile</a></p>',
+                '',
+                $type . ':' . $recId . ':' . $mundaneId
+            );
+        } catch (\Throwable $e) {
+            error_log('Notification email ' . $type . ' not queued: ' . $e->getMessage());
+        }
+    }
+
     // Domain helper: notify the recommender + active seconders that a recommendation
     // was granted. MUST be called BEFORE the rec/seconds soft-delete so the seconds
     // query (deleted_at IS NULL) still returns rows. Reads + inserts only.
@@ -164,6 +182,14 @@ class Notification
                 'Your recommendation for ' . $persona . ' (' . $awardLabel . ') was granted.',
                 $link
             );
+            $this->email(
+                $recommenderId,
+                'rec_granted',
+                'Your recommendation was granted',
+                'Your recommendation for ' . $persona . ' (' . $awardLabel . ') was granted.',
+                $link,
+                $recId
+            );
         }
 
         // Seconders — live only; excludes the recommender, recipient, and granter.
@@ -183,6 +209,14 @@ class Notification
                     'second_granted',
                     $persona . ' received ' . $awardLabel . ' — a recommendation you seconded.',
                     $link
+                );
+                $this->email(
+                    $sid,
+                    'second_granted',
+                    'A recommendation you seconded was granted',
+                    $persona . ' received ' . $awardLabel . '. You seconded the recommendation.',
+                    $link,
+                    $recId
                 );
             }
         }

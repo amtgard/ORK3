@@ -447,7 +447,7 @@ html[data-theme="dark"] .cp-warning { background: #744210; border-color: #975a16
 					<input type="text" id="cp-cp-persona" placeholder="In-game name">
 				</div>
 				<div class="cp-field">
-					<label>Email</label>
+					<label>Email <span style="color:#e53e3e">*</span></label>
 					<input type="email" id="cp-cp-email" placeholder="email@example.com">
 				</div>
 			</div>
@@ -829,6 +829,7 @@ html[data-theme="dark"] .cp-warning { background: #744210; border-color: #975a16
 	</div>
 </div>
 
+<script src="<?= HTTP_TEMPLATE ?>revised-frontend/script/no-email-confirm.js?v=<?= filemtime(DIR_TEMPLATE . 'revised-frontend/script/no-email-confirm.js') ?>"></script>
 <script>
 (function() {
 	var UIR = '<?= $uir ?>';
@@ -1056,7 +1057,7 @@ html[data-theme="dark"] .cp-warning { background: #744210; border-color: #975a16
 	cpAc({ inputId:'cp-cp-park-name', hiddenId:'cp-cp-park-id', resultsId:'cp-cp-park-results',
 		fetchFn: cpSearchParks,
 		onClear: function() { document.getElementById('cp-cp-park-id').value = ''; } });
-	document.getElementById('cp-cp-submit').addEventListener('click', function() {
+	function cpCreatePlayer(emailDeclined) {
 		var parkId   = document.getElementById('cp-cp-park-id').value;
 		var persona  = document.getElementById('cp-cp-persona').value.trim();
 		var username = document.getElementById('cp-cp-username').value.trim();
@@ -1067,12 +1068,18 @@ html[data-theme="dark"] .cp-warning { background: #744210; border-color: #975a16
 		if (username.length < 4) { cpShowFeedback('cp-cp-feedback', 'Username must be at least 4 characters.', false); return; }
 		var restricted = document.querySelector('input[name="cp-cp-restricted"]:checked');
 		var waivered   = document.querySelector('input[name="cp-cp-waivered"]:checked');
-		var btn = this;
+		var emailEl = document.getElementById('cp-cp-email');
+		if (!emailEl.value.trim() && !emailDeclined) {
+			orkConfirmNoEmail({ onAdd: function() { emailEl.focus(); }, onDecline: function() { cpCreatePlayer(true); } });
+			return;
+		}
+		var btn = document.getElementById('cp-cp-submit');
 		cpPost(UIR + 'PlayerAjax/park/' + parkId + '/create', {
+			EmailDeclined: emailDeclined ? '1' : '',
 			Persona:    persona,
 			GivenName:  document.getElementById('cp-cp-given').value.trim(),
 			Surname:    document.getElementById('cp-cp-surname').value.trim(),
-			Email:      document.getElementById('cp-cp-email').value.trim(),
+			Email:      emailEl.value.trim(),
 			UserName:   username,
 			Password:   password,
 			Restricted: restricted ? restricted.value : '0',
@@ -1080,7 +1087,8 @@ html[data-theme="dark"] .cp-warning { background: #744210; border-color: #975a16
 		}, btn, 'cp-cp-feedback', function(r) {
 			window.location.href = UIR + 'Player/profile/' + r.mundaneId;
 		});
-	});
+	}
+	document.getElementById('cp-cp-submit').addEventListener('click', function() { cpCreatePlayer(false); });
 
 	/* ==================================================
 	   MOVE PLAYER

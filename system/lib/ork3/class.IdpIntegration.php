@@ -342,7 +342,7 @@ class IdpIntegration extends Ork3
             '',
             "Your Amtgard verification code is {$code}. It expires in 10 minutes. Enter it in all caps.\n\n"
             . "Open your Amtgard Sign-In profile and enter the code to link your ORK player record:\n"
-            . "{$profileUrl}\n"
+            . $profileUrl . EmailPreference::EssentialText()
         );
         $m->close();
         if (!$sent) {

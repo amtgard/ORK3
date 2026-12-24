@@ -388,6 +388,8 @@ class SearchService extends Ork3
         // gate effectively disappears.
         $_rg_open  = $is_ork_admin ? '(' : '(m.restricted = 0 AND (';
         $_rg_close = $is_ork_admin ? ')' : '))';
+        // A username may be the player's email address: only an admin can search on those.
+        $_ug = $is_ork_admin ? '' : "`username` not like '%@%' and ";
 
         $searchtokens = preg_split("/[\s,-]+/", $search ?? '');
         $opt = array("1");
@@ -413,8 +415,8 @@ class SearchService extends Ork3
                 break;
             case 'USER':
                 if (count($searchtokens) > 0) {
-                    $s = implode(' or ', array_map(function ($t) {
-                        return "`username` like '%" . mysql_real_escape_string($t) . "%'";
+                    $s = implode(' or ', array_map(function ($t) use ($_ug) {
+                        return "(" . $_ug . "`username` like '%" . mysql_real_escape_string($t) . "%')";
                     }, $searchtokens));
                 }
                 $order = "order by m.active DESC, username,surname,given_name";
@@ -426,8 +428,10 @@ class SearchService extends Ork3
                 // on underscores — so e.g. `lord_kismet_shenchu` is one token and
                 // `kis*` won't prefix-match it. OR with the LIKE clauses so
                 // substring hits succeed even when fulltext misses.
-                $s = "(match(`given_name`, `surname`, `other_name`, `username`, `persona`) against ('" . mysql_real_escape_string($zztop) . "' in boolean mode)
-				or `username` like '%" . mysql_real_escape_string($search) . "%'
+                // The index covers the username, so where that is an email the persona must match too.
+                $_mg = $is_ork_admin ? '' : " and (`username` not like '%@%' or `persona` like '%" . mysql_real_escape_string($searchtokens[0]) . "%')";
+                $s = "((match(`given_name`, `surname`, `other_name`, `username`, `persona`) against ('" . mysql_real_escape_string($zztop) . "' in boolean mode)" . $_mg . ")
+				or (" . $_ug . "`username` like '%" . mysql_real_escape_string($search) . "%')
 				or `other_name` like '%" . mysql_real_escape_string($search) . "%' or `persona` like '%" . mysql_real_escape_string($search) . "%'
 				or " . $_rg_open . "`given_name` like '%" . mysql_real_escape_string($search) . "%' or `surname` like '%" . mysql_real_escape_string($search) . "%' or concat(`given_name`,' ',`surname`) like '%" . mysql_real_escape_string($search) . "%'" . $_rg_close . ")";
                 break;
@@ -483,7 +487,7 @@ class SearchService extends Ork3
                         'GivenName' => '',//$q->restricted==1?"Restricted":$q->given_name,
                         'Surname' => '',//$q->restricted==1?"Restricted":$q->surname,
                         'Mundane' => '',//$q->mundane,
-                        'UserName' => $q->username,
+                        'UserName' => $is_ork_admin ? $q->username : Player::PublicUsername($q->username),
                         'Persona' => $q->persona,
                         'Restricted' => $q->restricted,
                         'KingdomId' => $q->kingdom_id,
@@ -761,9 +765,11 @@ class SearchService extends Ork3
         $mundaneClause = $isOrkAdmin
             ? 'OR ' . $fold('m.given_name') . " LIKE '%{$term}%' OR " . $fold('m.surname') . " LIKE '%{$term}%'"
             : 'OR (m.restricted = 0 AND (' . $fold('m.given_name') . " LIKE '%{$term}%' OR " . $fold('m.surname') . " LIKE '%{$term}%'))";
+        // A username may be the player's email address: only an admin can search on those.
+        $usernameGate = $isOrkAdmin ? '' : "m.username NOT LIKE '%@%' AND ";
         $playerWhere = "{$suspendedClause} AND {$activeClause} AND LENGTH(m.persona) > 0
 			  AND (" . $fold('m.persona') . " LIKE '%{$term}%'
-			    OR m.username LIKE '%{$term}%'
+			    OR ({$usernameGate}m.username LIKE '%{$term}%')
 			    {$mundaneClause})";
         if ($filterPid > 0) {
             $playerWhere .= " AND m.park_id = {$filterPid}";
@@ -924,7 +930,7 @@ class SearchService extends Ork3
 			  AND (m.persona LIKE '%{$term}%'
 			    OR m.given_name LIKE '%{$term}%'
 			    OR m.surname LIKE '%{$term}%'
-			    OR m.username LIKE '%{$term}%')
+			    OR (m.username NOT LIKE '%@%' AND m.username LIKE '%{$term}%'))
 			ORDER BY {$orderClause}
 			LIMIT {$limit}";
 

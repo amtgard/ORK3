@@ -2504,7 +2504,7 @@ var KnBannerConfig = {
 			</div>
 			<div class="plr-field-row">
 				<div class="plr-field plr-field-grow">
-					<label>Email</label>
+					<label>Email <span class="plr-req">*</span></label>
 					<input type="email" id="kn-addplayer-email" placeholder="email@example.com">
 					<div id="kn-addplayer-email-suggestion" class="esc-suggestion" role="alert">
 						<i class="fas fa-magic"></i>
@@ -3577,6 +3577,7 @@ function knEscapeAttr(s) {
 </div>
 <?php endif; ?>
 
+<script src="<?= HTTP_TEMPLATE ?>revised-frontend/script/no-email-confirm.js?v=<?= filemtime(DIR_TEMPLATE . 'revised-frontend/script/no-email-confirm.js') ?>"></script>
 <script src="<?= HTTP_TEMPLATE ?>revised-frontend/script/revised.js?v=<?= filemtime(__DIR__ . '/script/revised.js') ?>"></script>
 
 <script src="https://cdn.datatables.net/1.13.8/js/jquery.dataTables.min.js"></script>

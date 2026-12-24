@@ -9,6 +9,7 @@ CREATE TABLE IF NOT EXISTS ork_mail_queue (
     subject          VARCHAR(255) NOT NULL,
     html             MEDIUMTEXT   NOT NULL,
     body_text        MEDIUMTEXT   NOT NULL,            -- '' = derived from html
+    unsubscribe_url  VARCHAR(255) NOT NULL DEFAULT '', -- '' = essential mail, which has no way out
     status           ENUM('queued','sending','sent','skipped','failed') NOT NULL DEFAULT 'queued',
     attempts         TINYINT UNSIGNED NOT NULL DEFAULT 0,
     next_attempt_at  DATETIME NOT NULL,

@@ -2070,12 +2070,23 @@ html[data-theme="dark"] .pna-notif-clearall { color: #718096; }
 								</button>
 							</div><!-- /.pna-dp-card -->
 
+							<?php if (is_array($EmailPreferences ?? null)): ?>
+							<div class="pna-card">
+								<div class="pna-card-title"><i class="fas fa-envelope"></i> Email Preferences</div>
+								<div style="font-size:12px;color:#718096;margin:0 0 10px">Choose which emails the ORK sends you.</div>
+								<button type="button" class="pn-btn pn-btn-secondary pn-btn-sm" id="pn-ep-open">
+									<i class="fas fa-pencil-alt"></i> Edit Preferences
+								</button>
+							</div>
+							<?php endif; ?>
+
 						</div><!-- /.pna-feed -->
 				</div><!-- /.pna-layout -->
 			</div><!-- /#pn-tab-myamtgard -->
 			<?php endif; // isOwnProfile ?>
 
 			<?php if ($isOwnProfile): ?>
+			<?php if (is_array($EmailPreferences ?? null)) { include __DIR__ . '/_email_preferences.tpl'; } ?>
 			<!-- Feast Preferences Modal -->
 			<div class="pn-overlay" id="pn-dp-overlay">
 				<div class="pn-modal-box" style="width:500px;max-width:calc(100vw - 40px)">

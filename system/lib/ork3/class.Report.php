@@ -2537,7 +2537,7 @@ class Report extends Ork3
                                 'EventName' => $r->event_name,
                                 'UnitName' => $r->unit_name,
                                 'Restricted' => $r->restricted,
-                                'UserName' => $r->username,
+                                'UserName' => $restricted_access ? $r->username : Player::PublicUsername($r->username),
                                 'GivenName' => ($restricted_access && $r->restricted == 0) ? $r->given_name : "",
                                 'Surname' => ($restricted_access && $r->restricted == 0) ? $r->surname : "",
                                 'Persona' => $r->persona,

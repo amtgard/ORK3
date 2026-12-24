@@ -77,3 +77,12 @@ SET @mail_queue = IF(
       WHERE table_schema = DATABASE() AND table_name = 'ork_mail_queue') > 0,
     'DELETE FROM ork_mail_queue', 'DO 0');
 EXECUTE IMMEDIATE @mail_queue;
+
+-- Unsubscribe tokens work against production, and which email someone turned off
+-- is theirs. Skipped when the dump predates the tables (2026-12-24-email-preferences.sql).
+SET @email_preferences = (SELECT COUNT(*) FROM information_schema.tables
+      WHERE table_schema = DATABASE() AND table_name IN ('ork_email_unsubscribe', 'ork_email_optout')) = 2;
+SET @email_unsubscribe = IF(@email_preferences, 'DELETE FROM ork_email_unsubscribe', 'DO 0');
+EXECUTE IMMEDIATE @email_unsubscribe;
+SET @email_optout = IF(@email_preferences, 'DELETE FROM ork_email_optout', 'DO 0');
+EXECUTE IMMEDIATE @email_optout;

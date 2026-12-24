@@ -364,6 +364,12 @@ class Controller_Player extends Controller
             $this->load_model('Notification');
             $this->data['Notifications'] = $this->Notification->get_for_user($uid, 20);
             $this->Notification->mark_all_read($uid);
+            $this->load_model('EmailPreference');
+            $this->data['EmailPreferences'] = $this->EmailPreference->get($uid);
+            $this->data['EmailTypes'] = [
+                'essential' => $this->EmailPreference->listed(true),
+                'optional'  => $this->EmailPreference->listed(false),
+            ];
         }
 
         if ($uid > 0 && $uid === (int)$id && isset($this->request->cancel_rsvp_detail_id)) {
