@@ -156,16 +156,13 @@ class Authorization extends Ork3
 			// left exactly as it was and the player is told, rather than being
 			// promised a temporary password that never arrives.
 			$login = UIR . 'Login/login&username=' . rawurlencode(trim($request['UserName'])) . '&password=' . $password;
-			$m = new Mail();
-			$sent = $m->send(
-				$this->mundane->email,
-				'Reset ORK Password (Expires in 24 hours)',
-				'<h2>ORK Password Reset</h2>'
-				. '<p>We have generated a temporary password that will <b>expire in 24 hours</b>. You will need to log in immediately and reset your password.</p>'
-				. '<p>You can log in with the following link:</p>'
-				. '<p><a rel="nofollow" href="' . htmlspecialchars($login) . '">Click here to be logged in temporarily</a> OR login with this temporary password: ' . $password . '</p>'
-				. '<p>Regards,</p><p>-ORK Team</p>' . EmailPreference::EssentialHtml()
+			$message = Ork3::$Lib->playeremails->Account(
+				'password_reset',
+				(int) $this->mundane->mundane_id,
+				array('temporary_password' => $password, 'sign_in_link' => $login)
 			);
+			$m = new Mail();
+			$sent = $m->send($this->mundane->email, $message['subject'], $message['html'], $message['text']);
 			$m->close();
 			if (!$sent) {
 				error_log('ResetPassword: mail not sent, account left unchanged: ' . $m->error());
