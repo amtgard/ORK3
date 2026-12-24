@@ -6,6 +6,52 @@ to a person making a change by hand.
 
 `CLAUDE.md` only points here, so this file is the single copy to edit.
 
+## Working in this repository
+
+**Setup.** Everything runs in Docker; the [README](README.md) has the quick start and the
+local credentials. The app is `ork3-php8-app`, the database `ork3-php8-db`, and the
+PHPUnit sandbox `ork3-php8-test-db`.
+
+**Tests.** Run what your change touches before you open a pull request, and add to it:
+PHP tests go in `tests/Unit` or `tests/Integration`, JavaScript tests in `tests/js`.
+
+```bash
+composer install                                        # once
+ENVIRONMENT=TEST php vendor/bin/phpunit -c phpunit.xml.dist   # PHP; integration tests use the sandbox DB, never the dev DB
+npm run test:js                                         # JavaScript
+npx playwright test tests/e2e/<spec>.spec.ts            # browser tests, against the running dev site
+```
+
+`docs/megiddo/refactor/06-test-framework.md` explains the fixtures and the sandbox.
+
+**Database changes.** A schema change is a dated SQL file in `db-migrations/`
+(`YYYY-MM-DD-what-it-does.sql`). Migrations are applied by hand and nothing records which
+have run, so name every migration in the pull request description; on production it runs
+before the code is pulled. After any schema change, `docker restart ork3-php8-app`: the
+app caches table schemas in APCu for 24 hours and will otherwise not see new columns.
+
+**This repository is public.** Never commit keys, passwords, hostnames, server paths or
+player data. `config.dev.php` is tracked with every key blank; `config.php` and `.env`
+files are ignored and stay that way. Do not describe production in commits, pull requests
+or issues.
+
+**Conventions in what users see.**
+
+- Write "Kingdom" with a capital K in player-facing text, as the game does.
+- Use the site's styled dialogs (`orkAlert` and `orkConfirm`, defined in
+  `orkui/template/revised-frontend/script/revised.js`), never `alert()` or `confirm()`.
+- Check dark mode (`html[data-theme="dark"]`) and a phone-width viewport for any template
+  or CSS change.
+- A released feature gets a line in `orkui/whats_new_content.php`.
+
+**Designs and plans** live in `docs/superpowers/specs/` and `docs/superpowers/plans/`,
+date-prefixed. Write one before building anything larger than a bug fix.
+
+**Pull requests** go from a fork branch to `amtgard/ORK3`, based on `master` unless a
+maintainer names a release branch. The description says why the change exists, what it
+does, how it was tested, which migrations or configuration it needs, and ends with the
+`Docs:` line described below.
+
 ## Keep the in-app documentation current
 
 The ORK ships its own help library: **ORK Documentation** in the site menu, plus the small
