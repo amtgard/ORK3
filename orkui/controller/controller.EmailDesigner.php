@@ -24,8 +24,11 @@ class Controller_EmailDesigner extends Controller
         $emails = $this->EmailDesign->all();
         foreach ($emails as $type => $email) {
             $emails[$type]['about'] = $this->EmailDesign->preference($email['published'] ?? $email['draft'])['detail'];
+            $emails[$type]['mailing'] = $this->EmailDesign->is_mailing($email['draft']);
         }
         $this->data['Emails'] = $emails;
+        $this->load_model('EmailMailing');
+        $this->data['Mailings'] = $this->EmailMailing->latest();
         $this->load_model('EmailFeedback');
         $this->data['Delivery'] = $this->EmailFeedback->summary();
         $this->data['Starters'] = $this->EmailDesign->starters();
@@ -41,6 +44,24 @@ class Controller_EmailDesigner extends Controller
         }
         $this->data['Email'] = $email;
         $this->data['Options'] = $this->EmailDesign->options();
+        $this->load_model('EmailMailing');
+        $this->data['Sent'] = $this->EmailMailing->history((string) $type) !== [];
         $this->template = '../revised-frontend/EmailDesigner_edit.tpl';
+    }
+
+    /** Choose who gets a newsletter or announcement, and send it. */
+    public function send($type = null)
+    {
+        $email = $this->EmailDesign->load((string) $type);
+        if ($email === null || !$this->EmailDesign->is_mailing($email['draft'])) {
+            header('Location: ' . UIR . 'EmailDesigner');
+            exit;
+        }
+        $this->load_model('EmailMailing');
+        $this->data['Email'] = $email;
+        $this->data['Problems'] = $this->EmailDesign->problems($email['draft']);
+        $this->data['Options'] = $this->EmailMailing->options();
+        $this->data['History'] = $this->EmailMailing->history((string) $type);
+        $this->template = '../revised-frontend/EmailDesigner_send.tpl';
     }
 }

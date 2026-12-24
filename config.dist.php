@@ -114,6 +114,9 @@ define('AMAZON_SES_PORT', '');
 // The SNS topic SES reports bounces and complaints to, arn:aws:sns:... (docs/email.md).
 // Empty means dead addresses go on being mailed.
 define('AMAZON_SES_FEEDBACK_TOPIC', '');
+// Shown at the foot of newsletters and promotions, on one line. US law requires it,
+// so they cannot be sent while it is empty.
+define('AMTGARD_POSTAL_ADDRESS', '');
 define('BEHOLD_KEY', '');
 // Cloudflare analytics — read-only token + zone tag for the weekly recap's
 // ORK Data section. Leave empty in dev/dist; fill in the real values in prod

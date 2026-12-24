@@ -238,7 +238,7 @@
 		}
 		if (two.children.length) { parts.push(two); }
 		const need = moment().requires.map((set) => set.map((t) => '{{' + t + '}}').join(' or ')).join(' and ');
-		parts.push(el('p', { className: 'ed-note' }, moment().held || (moment().who + ' ' + (email.locked
+		parts.push(el('p', { className: 'ed-note' }, moment().who + (moment().mailing ? '' : ' ' + (email.locked
 			? 'It has to show ' + need + '. Nobody can turn it off, and it can\'t be stopped.'
 			: (email.essential ? 'They can\'t turn it off, so keep it to getting started: no announcements or fundraising.' : 'They can turn it off.')))));
 		if (Object.keys(moment().own).length) {
@@ -448,13 +448,12 @@
 	function drawState() {
 		const s = $('ed-state');
 		const unpublished = email.published !== null && JSON.stringify(email.published) !== saved;
-		s.textContent = email.live ? (unpublished ? 'Sending an earlier version' : 'Sending') : (email.published === null ? 'Draft' : 'Stopped');
+		s.textContent = !email.live && moment().mailing ? (cfg.sent ? 'Sent before' : 'Draft') : email.live ? (unpublished ? 'Sending an earlier version' : 'Sending') : (email.published === null ? 'Draft' : 'Stopped');
 		s.classList.toggle('ed-state-on', email.live);
 		$('ed-title').textContent = design.name || 'Untitled';
 		$('ed-save').disabled = busy || !dirty();
-		$('ed-publish').title = moment().held;
-		$('ed-publish').disabled = busy || moment().held !== '' || (email.live && !dirty() && !unpublished);
-		$('ed-publish').textContent = email.live || email.published === null ? 'Publish' : 'Start sending';
+		$('ed-publish').disabled = busy || (email.live && !dirty() && !unpublished);
+		$('ed-publish').textContent = moment().mailing ? 'Choose who gets it' : email.live || email.published === null ? 'Publish' : 'Start sending';
 	}
 
 	async function run(label, work) {
@@ -482,6 +481,12 @@
 	$('ed-save').onclick = () => run('Saving...', async () => { if (await save()) { say('Draft saved.'); } });
 
 	$('ed-publish').onclick = () => {
+		if (moment().mailing) {
+			run('Saving...', async () => {
+				if (!dirty() || await save()) { location.href = cfg.uir + 'EmailDesigner/send/' + email.type; }
+			});
+			return;
+		}
 		window.orkConfirm(moment().who + ' Email already sent does not change.', () => run('Publishing...', async () => {
 			if ((dirty() || email.revision === 0) && !(await save())) { return; }
 			const r = await post('publish', { Type: email.type, Revision: email.revision });
@@ -533,7 +538,7 @@
 					say('Stopped.');
 				}), { title: 'Stop sending?', okLabel: 'Stop sending' })));
 		}
-		if (!email.builtin && email.published === null) {
+		if (!email.builtin && email.published === null && !cfg.sent) {
 			items.push(item('Delete this draft', 'It was never sent', () => window.orkConfirm('This cannot be undone.', () => run('Deleting...', async () => {
 				const r = await post('delete', { Type: email.type });
 				if (r.status !== 0) { say(r.error, true); return; }

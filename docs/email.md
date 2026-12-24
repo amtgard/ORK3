@@ -9,6 +9,7 @@
 | Welcome, for a new player | `welcome`, essential | `PlayerEmails::Registered`, from `Model_Player` | queue |
 | We missed you, for a new player | `missed_you`, optional | `PlayerEmails::Run`, from `bin/queue-player-emails.php` | queue |
 | Custom emails from the Email Designer | `custom_...`, optional | one of those two | queue |
+| Newsletters and announcements | `newsletter`, `announcement`, optional | `EmailMailing`, from `bin/send-mail-queue.php` | queue |
 | Your recommendation was granted | `rec_granted`, optional | `Notification::notifyRecommendationGranted` | queue |
 | A recommendation you seconded was granted | `second_granted`, optional | the same | queue |
 
@@ -46,7 +47,7 @@ Ork3::$Lib->mailqueue->Add($mundaneId, 'rec_granted', 'Subject', '<p>HTML body</
 - The last argument is an optional key. A second message with the same key is ignored.
 - Escape anything a player typed with `htmlspecialchars()` before putting it in the HTML.
 - The footer and unsubscribe link are added for you.
-- **Never queue a password or a code.** Queued bodies are stored in plain text for 90 days.
+- **Never queue a password or a code.** Queued bodies are stored in plain text for 90 days (a newsletter's only until it is sent).
 - A message that has waited 3 days is dropped, so turning cron back on does not send old news.
 - Players who are suspended, banned, In Memoriam or have no valid address are skipped, both when queuing and when sending.
 
@@ -80,9 +81,30 @@ The web server needs to reach `sns.<region>.amazonaws.com` over HTTPS. If other 
 
 SES can also keep a list of its own (Suppression list, in its console). Leave it on. If a player's address works again but still bounces, remove it from there as well.
 
-## Before sending announcements
+## Newsletters and announcements
 
-Still needed: a way to choose who gets a mailing, and Amtgard's postal address in the footer, which US law (CAN-SPAM) requires in promotional email. Bounce reports have to be working first: too many bounces can get the SES account paused, which would also stop password resets. Start small, since the oldest addresses will bounce the most. Once mailings can be sent, take `held` off `newsletter` and `announcement` in `EmailMoment`.
+Write one in the Email Designer, then **Choose who gets it** (`EmailDesigner/send/<type>`, ORK admins only). The page counts as you choose, says who is left out and why, and asks before sending.
+
+**Who can be chosen:** all of Amtgard, or any mix of kingdoms and parks; every player, or current park or kingdom officers (by where they hold office); and when they last signed in at a park. "Not in the last 6 months" finds people to win back. Leaving the places empty means nobody, never everybody.
+
+**Who is always left out:** players who are suspended, banned, inactive or In Memoriam, and addresses that bounce or marked us as spam. Each address gets one copy, however many players share it, and none if any of them turned this kind off.
+
+**Turning it off:** every newsletter shares one entry in Email Preferences, and every announcement another. If each had its own, unsubscribing would not stop the next one.
+
+**Sending:** `EmailMailing::Start` saves a copy of the design and the rules. `bin/send-mail-queue.php` then queues and sends it in batches, after any other mail, at roughly 7,500 an hour. It can be stopped partway. It stops by itself when
+
+- 10 or more addresses, and over 5%, have bounced since it started,
+- 5 or more people, and over 0.2%, have marked email as spam, or
+- nothing could be sent for 3 days.
+
+**Sending wider later:** the same email can be sent again to more people, and anyone who got it in the last 90 days is skipped unless you say otherwise. That is also how to carry on after a stop.
+
+### Before the first one
+1. Set `AMTGARD_POSTAL_ADDRESS`. US law (CAN-SPAM) requires a postal address in promotional email. It goes in the footer.
+2. Set up bounce reports. Nothing can be sent without both of these.
+3. Check in the SES console that the daily sending limit covers the mailing **and** everyday mail. Once the limit is reached, password resets fail too.
+4. Send to your own park first. Check that the Unsubscribe link in the message starts with `https://`: Gmail and Yahoo require a working one-click unsubscribe from large senders, and the ORK offers it only over https. If it says `http://`, fix `HTTP_UI_REMOTE` in `config.php`.
+5. Then widen it in steps, most recent players first. The oldest addresses bounce the most.
 
 ## Registering
 
@@ -107,7 +129,7 @@ Password resets and sign-in codes can be edited but not stopped, and can't be pu
 
 A custom email goes to new players: when they register, a number of days after that, or a number of days after their last park sign-in. It is always optional: once published, players see its name in Email Preferences and can turn it off. When it is sent is fixed once published, so the reason in the footer stays true. After that it can be stopped but not deleted, so old unsubscribe links go on working.
 
-**Newsletters and announcements** can be designed, previewed and test-sent, but not published: nothing sends to a list yet. See "Before sending announcements".
+**Newsletters and announcements** are not published but sent, to players you choose: see "Newsletters and announcements".
 
 | Part | Where |
 |---|---|
@@ -117,6 +139,7 @@ A custom email goes to new players: when they register, a number of days after t
 | Filling in a design | `EmailRender`, `orkui/template/revised-frontend/email/design.tpl` |
 | The player's park, schedule, officers and events, and the sample player | `ParkEmail` |
 | Who gets what, and when | `PlayerEmails` |
+| Newsletters and announcements | `EmailMailing`, table `ork_email_mailing` |
 
 If a stored design cannot be read, one of the ORK's own goes out as it came, and a custom one is not sent.
 
@@ -157,7 +180,8 @@ Constants in `config.php`, or environment variables of the same name in dev:
 | `AMAZON_SES_FROM_EMAIL` | `ork3@amtgard.com` |
 | `AMAZON_SES_PORT` | `587` |
 | `AMAZON_SES_ENCRYPTION` | TLS is required. `none` is for Mailpit only |
-| `AMAZON_SES_FEEDBACK_TOPIC` | bounces and complaints are not received |
+| `AMAZON_SES_FEEDBACK_TOPIC` | bounces and complaints are not received, and newsletters and announcements can't be sent |
+| `AMTGARD_POSTAL_ADDRESS`, on one line | newsletters and announcements can't be sent |
 
 ## Local development
 
@@ -172,10 +196,10 @@ docker exec ork3-php8-app env ENVIRONMENT=DEV php /var/www/ork.amtgard.com/bin/s
 
 ## Deploying
 
-1. Apply `db-migrations/2026-12-24-mail-queue.sql`, `2026-12-24-email-preferences.sql`, `2026-12-24-new-player-email.sql`, `2026-12-24-email-design.sql` and `2026-12-24-email-suppression.sql`, then restart PHP.
+1. Apply `db-migrations/2026-12-24-mail-queue.sql`, `2026-12-24-email-preferences.sql`, `2026-12-24-new-player-email.sql`, `2026-12-24-email-design.sql`, `2026-12-24-email-suppression.sql` and `2026-12-24-email-mailing.sql`, then restart PHP.
 2. Run `php bin/send-test-mail.php` to an address you can read.
-3. Add the cron line from the top of `bin/send-mail-queue.php`. Without it neither the welcome nor any optional email goes out.
-4. Add the daily cron line from the top of `bin/queue-player-emails.php`. It needs `HTTP_HOST`, because the links in the email are built from it.
+3. Add the cron line from the top of `bin/send-mail-queue.php`. Without it neither the welcome nor any optional email goes out. It needs `HTTP_HOST`, because the links in newsletters are built from it.
+4. Add the daily cron line from the top of `bin/queue-player-emails.php`. It needs `HTTP_HOST` too.
 5. Make sure PHP can write to `assets/email/`, for images uploaded in the Email Designer.
 6. Let `POST` requests to `Route=Unsubscribe/` through Cloudflare's bot checks, or the Unsubscribe button in Gmail and other mail apps fails. The link in the message works without this.
 7. Set up bounce reports: see "Bounces and complaints". `Route=MailFeedback/` needs the same Cloudflare exception.

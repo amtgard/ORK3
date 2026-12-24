@@ -22,6 +22,7 @@ class Controller_EmailDesignerAjax extends Controller
             $this->reply(['status' => 5, 'error' => 'Only ORK admins can do this.']);
         }
         $this->load_model('EmailDesign');
+        $this->load_model('EmailMailing');
     }
 
     public function preview($p = null)
@@ -64,7 +65,7 @@ class Controller_EmailDesignerAjax extends Controller
     public function delete($p = null)
     {
         $ok = $this->EmailDesign->delete($this->text('Type'));
-        $this->reply($ok ? ['status' => 0] : ['status' => 1, 'error' => 'Only an email that was never published can be deleted.']);
+        $this->reply($ok ? ['status' => 0] : ['status' => 1, 'error' => 'Only an email that was never published or sent can be deleted.']);
     }
 
     public function image($p = null)
@@ -73,6 +74,31 @@ class Controller_EmailDesignerAjax extends Controller
         $ok = is_array($file) && ($file['error'] ?? null) === UPLOAD_ERR_OK && is_uploaded_file((string) $file['tmp_name']);
         $result = $this->EmailDesign->image($ok ? (string) $file['tmp_name'] : '');
         $this->reply($result['error'] === '' ? ['status' => 0, 'url' => $result['url']] : ['status' => 1, 'error' => $result['error']]);
+    }
+
+    /** How many people an audience takes in. */
+    public function audience($p = null)
+    {
+        $r = $this->EmailMailing->count($this->text('Type'), $this->json('Audience'), $this->text('Again') === '1');
+        $this->reply($r['error'] === '' ? ['status' => 0, 'count' => $r['count']] : ['status' => 1, 'error' => $r['error']]);
+    }
+
+    public function send($p = null)
+    {
+        $error = $this->EmailMailing->start($this->text('Type'), (int) $this->text('Revision'), $this->json('Audience'), $this->text('Again') === '1', $this->uid);
+        $this->reply($error === '' ? ['status' => 0] : ['status' => 1, 'error' => $error]);
+    }
+
+    public function halt($p = null)
+    {
+        $ok = $this->EmailMailing->stop((int) $this->text('Mailing'), $this->uid);
+        $this->reply($ok ? ['status' => 0] : ['status' => 1, 'error' => 'It could not be stopped. It may have just finished.']);
+    }
+
+    public function mailings($p = null)
+    {
+        $history = $this->EmailMailing->history($this->text('Type'));
+        $this->reply($history === null ? ['status' => 1, 'error' => 'Not available'] : ['status' => 0, 'history' => $history]);
     }
 
     private function changed(?int $revision): void
@@ -88,12 +114,17 @@ class Controller_EmailDesignerAjax extends Controller
 
     private function design(): array
     {
-        $design = json_decode($this->text('Design'), true);
-        if (!is_array($design)) {
+        return $this->json('Design');
+    }
+
+    private function json(string $key): array
+    {
+        $value = json_decode($this->text($key), true);
+        if (!is_array($value)) {
             $this->reply(['status' => 1, 'error' => 'Bad request']);
         }
 
-        return $design;
+        return $value;
     }
 
     private function reply(array $result): never

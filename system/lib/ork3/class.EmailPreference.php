@@ -51,6 +51,19 @@ class EmailPreference
             'detail'    => 'When someone receives an award you supported.',
             'reason'    => 'you seconded this recommendation on the ORK',
         ],
+        // One for every newsletter, and one for every announcement, or turning one off would not stop the next.
+        'newsletter' => [
+            'essential' => false,
+            'label'     => 'Newsletters',
+            'detail'    => 'News from around Amtgard.',
+            'reason'    => 'you have an account on the ORK',
+        ],
+        'announcement' => [
+            'essential' => false,
+            'label'     => 'Announcements and promotions',
+            'detail'    => 'Events, offers and other announcements from Amtgard.',
+            'reason'    => 'you have an account on the ORK',
+        ],
     ];
 
     private $db;
@@ -229,12 +242,17 @@ class EmailPreference
         return self::OptionalFooter(
             $known['reason'],
             UIR . 'Unsubscribe/index/' . $token . '/' . $type,
-            UIR . 'Player/profile/' . $mundaneId . '&email_preferences=1'
+            UIR . 'Player/profile/' . $mundaneId . '&email_preferences=1',
+            EmailMoment::ALL[$type]['mailing'] ?? false ? EmailMailing::PostalAddress() : ''
         );
     }
 
-    /** @return array{html: string, text: string, url: string} */
-    public static function OptionalFooter(string $reason, string $url, string $prefs): array
+    /**
+     * @param string $postal the sender's postal address, for a mailing
+     *
+     * @return array{html: string, text: string, url: string}
+     */
+    public static function OptionalFooter(string $reason, string $url, string $prefs, string $postal = ''): array
     {
         $reason = 'You received this because ' . $reason . '.';
 
@@ -242,8 +260,9 @@ class EmailPreference
             'html' => self::wrap(
                 htmlspecialchars($reason) . '<br><a href="' . htmlspecialchars($url) . '">Unsubscribe</a> | '
                 . '<a href="' . htmlspecialchars($prefs) . '">Email preferences</a>'
+                . ($postal === '' ? '' : '<br>' . htmlspecialchars($postal))
             ),
-            'text' => "\n\n--\n" . $reason . "\nUnsubscribe: " . $url . "\nEmail preferences: " . $prefs . "\n",
+            'text' => "\n\n--\n" . $reason . "\nUnsubscribe: " . $url . "\nEmail preferences: " . $prefs . "\n" . ($postal === '' ? '' : $postal . "\n"),
             'url'  => $url,
         ];
     }

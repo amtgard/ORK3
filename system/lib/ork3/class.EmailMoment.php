@@ -18,7 +18,7 @@ class EmailMoment
      * who      who gets it, asked for confirmation before publishing
      * custom   admins may write their own emails for it, not only edit the one that comes with the ORK
      * days     the label of its number of days, when it has one
-     * held     why it cannot be sent yet. It can still be designed and tested
+     * mailing  sent to a group an admin chooses (EmailMailing), as the type of the same name in EmailPreference::TYPES
      * account  sent to an address, not a player, so nothing about the player is known
      * tags     name => [label, sample]
      * links    name => [label, sample]
@@ -44,14 +44,16 @@ class EmailMoment
             'days'   => 'Days without a park sign-in',
         ],
         'newsletter' => [
-            'label'  => 'Newsletter',
-            'custom' => true,
-            'held'   => self::HELD,
+            'label'   => 'Newsletter',
+            'who'     => 'You choose who gets it when you send it. Players can turn off newsletters, all of them at once.',
+            'custom'  => true,
+            'mailing' => true,
         ],
         'announcement' => [
-            'label'  => 'Announcement or promotion',
-            'custom' => true,
-            'held'   => self::HELD,
+            'label'   => 'Announcement or promotion',
+            'who'     => 'You choose who gets it when you send it. Players can turn off announcements and promotions, all of them at once.',
+            'custom'  => true,
+            'mailing' => true,
         ],
         'rec_granted' => [
             'label' => 'When a player\'s recommendation is granted',
@@ -77,8 +79,6 @@ class EmailMoment
             'requires' => [['code']],
         ],
     ];
-
-    private const HELD = 'The ORK can\'t send to a list yet, so this can be designed and tested but not published.';
 
     private const AWARD = [
         'tags'  => [
@@ -115,7 +115,7 @@ class EmailMoment
      */
     public static function Complete(array $entry): array
     {
-        $entry += ['who' => '', 'custom' => false, 'days' => '', 'held' => '', 'account' => false, 'tags' => [], 'links' => [], 'lists' => [], 'requires' => []];
+        $entry += ['who' => '', 'custom' => false, 'days' => '', 'mailing' => false, 'account' => false, 'tags' => [], 'links' => [], 'lists' => [], 'requires' => []];
         if (!$entry['account']) {
             $entry['lists'] += self::LISTS;
         }

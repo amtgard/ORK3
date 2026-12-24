@@ -3,10 +3,11 @@
 
 /**
  * Sends the email waiting in ork_mail_queue (see MailQueue). Run it from cron
- * every minute; a run that overlaps the last one exits without doing anything:
+ * every minute; a run that overlaps the last one exits without doing anything.
+ * HTTP_HOST is required, because the links in newsletters are built from it:
  *
  *     # /etc/cron.d/ork-mail-queue
- *     * * * * * www-data /usr/bin/php /var/www/ORK3/bin/send-mail-queue.php >> /var/log/ork-mail-queue.log 2>&1
+ *     * * * * * www-data HTTP_HOST=ork.amtgard.com /usr/bin/php /var/www/ORK3/bin/send-mail-queue.php >> /var/log/ork-mail-queue.log 2>&1
  *
  * CLI only: bin/ sits under the web docroot.
  */
@@ -16,12 +17,15 @@ if ('cli' !== PHP_SAPI) {
     exit(1);
 }
 
-// The site config reads $_SERVER['HTTP_HOST'], which a CLI run does not have.
-if (empty($_SERVER['HTTP_HOST'])) {
-    $_SERVER['HTTP_HOST'] = (string) (getenv('HTTP_HOST') ?: 'localhost');
+$host = (string) getenv('HTTP_HOST');
+if ($host === '') {
+    fwrite(STDERR, "Set HTTP_HOST to the site's host name, e.g. HTTP_HOST=ork.amtgard.com\n");
+    exit(1);
 }
+$_SERVER['HTTP_HOST'] = $host;
 
 require_once dirname(__DIR__) . '/startup.php';
+define('UIR', HTTP_UI_REMOTE . 'index.php?Route=');
 
 $r = Ork3::$Lib->mailqueue->Run();
 

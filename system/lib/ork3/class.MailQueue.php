@@ -45,12 +45,13 @@ class MailQueue
      *
      * @param string      $type      a type listed in EmailPreference
      * @param string|null $dedupeKey queue at most one message with this key, while it is kept (90 days after it finishes)
+     * @param int|null    $mailingId the mailing it is part of (EmailMailing)
      *
      * @return bool false when the type is not listed, the player cannot receive mail or has turned
      *              this type off, their address bounces, or the row could not be written;
      *              true when it is queued, or already was under the same key
      */
-    public function Add(int $mundaneId, string $type, string $subject, string $html, string $text = '', ?string $dedupeKey = null): bool
+    public function Add(int $mundaneId, string $type, string $subject, string $html, string $text = '', ?string $dedupeKey = null, ?int $mailingId = null): bool
     {
         $to = $this->addressFor($mundaneId);
         if (trim($subject) === '' || ($html === '' && $text === '') || $to === null
@@ -71,6 +72,7 @@ class MailQueue
         $this->db->Clear();
         $this->db->mundane_id = $mundaneId;
         $this->db->type = $type;
+        $this->db->mailing_id = $mailingId;
         $this->db->dedupe_key = $dedupeKey;
         $this->db->subject = $subject;
         $this->db->html = $html;
@@ -78,8 +80,8 @@ class MailQueue
         $this->db->unsubscribe_url = $footer['url'];
         $ok = $this->db->ExecuteChecked(
             'INSERT INTO ' . DB_PREFIX . 'mail_queue'
-            . ' (mundane_id, type, dedupe_key, subject, html, body_text, unsubscribe_url, next_attempt_at, created_at)'
-            . ' VALUES (:mundane_id, :type, :dedupe_key, :subject, :html, :body_text, :unsubscribe_url, NOW(), NOW())'
+            . ' (mundane_id, type, mailing_id, dedupe_key, subject, html, body_text, unsubscribe_url, next_attempt_at, created_at)'
+            . ' VALUES (:mundane_id, :type, :mailing_id, :dedupe_key, :subject, :html, :body_text, :unsubscribe_url, NOW(), NOW())'
             . ' ON DUPLICATE KEY UPDATE mail_id = mail_id'
         );
         $this->db->Clear();
@@ -105,6 +107,11 @@ class MailQueue
         try {
             $this->tidy();
             $due = $this->dueIds($limit);
+            if (count($due) < $limit) {
+                // Mailings only take the room other mail leaves.
+                Ork3::$Lib->emailmailing->Fill($limit - count($due));
+                $due = $this->dueIds($limit);
+            }
             if ($due === []) {
                 return $result;
             }
@@ -140,12 +147,19 @@ class MailQueue
     {
         $this->db->Clear();
         $row = $this->db->DataSet(
-            'SELECT mundane_id, type, unsubscribe_url, subject, html, body_text, attempts FROM ' . DB_PREFIX . 'mail_queue WHERE mail_id = ' . $mailId
+            'SELECT mundane_id, type, mailing_id, unsubscribe_url, subject, html, body_text, attempts FROM ' . DB_PREFIX . 'mail_queue WHERE mail_id = ' . $mailId
         );
         if (!$row || !$row->Next()) {
             return 'skipped';
         }
         $attempts = (int) $row->attempts + 1;
+        if ($row->mailing_id !== null && !Ork3::$Lib->emailmailing->Running((int) $row->mailing_id)) {
+            // Stopped since. Deleted, so that the player can still be sent it later.
+            $this->db->Clear();
+            $this->db->Execute('DELETE FROM ' . DB_PREFIX . 'mail_queue WHERE mail_id = ' . $mailId);
+
+            return 'skipped';
+        }
 
         $to = $this->addressFor((int) $row->mundane_id);
         if ($to === null) {
@@ -242,7 +256,7 @@ class MailQueue
         $this->db->Clear();
         $rows = $this->db->DataSet(
             'SELECT mail_id FROM ' . DB_PREFIX . "mail_queue WHERE status = 'queued' AND next_attempt_at <= NOW()"
-            . ' ORDER BY next_attempt_at, mail_id LIMIT ' . max(1, $limit)
+            . ' ORDER BY mailing_id IS NOT NULL, next_attempt_at, mail_id LIMIT ' . max(1, $limit)
         );
         $ids = [];
         while ($rows && $rows->Next()) {
@@ -271,7 +285,12 @@ class MailQueue
 
     private function finish(int $mailId, string $status, ?string $error = null): void
     {
-        $this->set($mailId, "status = '" . $status . "', finished_at = NOW()", $error);
+        // A mailing can be tens of thousands of copies, and its design is kept with it, so they need not be.
+        $this->set(
+            $mailId,
+            "status = '" . $status . "', finished_at = NOW(), html = IF(mailing_id IS NULL, html, ''), body_text = IF(mailing_id IS NULL, body_text, '')",
+            $error
+        );
     }
 
     private function set(int $mailId, string $assignments, ?string $error = null): bool

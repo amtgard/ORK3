@@ -193,6 +193,10 @@ class EmailDesign
      */
     public static function Preference(array $design): array
     {
+        $builtin = EmailPreference::BuiltIn($design['trigger']);
+        if (EmailMoment::Get($design['trigger'])['mailing']) {
+            return ['label' => $builtin['label'], 'detail' => $builtin['detail'], 'reason' => $builtin['reason']];
+        }
         $time = $design['days'] % 7 === 0 ? $design['days'] / 7 . ' week' : $design['days'] . ' day';
         $time .= $time === '1 week' ? '' : 's';
         [$detail, $reason] = match ($design['trigger']) {
@@ -202,8 +206,6 @@ class EmailDesign
                 'Sent to new players, once ever, after ' . $time . ' without a park sign-in.',
                 'you registered on the ORK and haven\'t signed in at a park for ' . $time,
             ],
-            'newsletter'   => ['News from Amtgard.', 'you have an account on the ORK'],
-            'announcement' => ['Announcements from Amtgard.', 'you have an account on the ORK'],
             default        => [EmailMoment::Get($design['trigger'])['label'] . '.', 'you have an account on the ORK'],
         };
 
@@ -276,8 +278,8 @@ class EmailDesign
         if ($email === null || $email['revision'] !== $revision) {
             return ['revision' => null, 'problems' => []];
         }
-        $held = EmailMoment::Get($email['draft']['trigger'])['held'];
-        $problems = $held === '' ? self::Problems($email['draft']) : [['block' => -1, 'text' => $held]];
+        $problems = EmailMoment::Get($email['draft']['trigger'])['mailing']
+            ? [['block' => -1, 'text' => 'Choose who gets this instead of publishing it.']] : self::Problems($email['draft']);
         if ($problems !== []) {
             return ['revision' => null, 'problems' => $problems];
         }
@@ -313,11 +315,11 @@ class EmailDesign
         return $next;
     }
 
-    /** Delete a custom email that was never published. */
+    /** Delete a custom email that was never published or sent. */
     public function Delete(string $type): bool
     {
         $email = $this->Load($type);
-        if ($email === null || $email['builtin'] || $email['published'] !== null) {
+        if ($email === null || $email['builtin'] || $email['published'] !== null || Ork3::$Lib->emailmailing->History($type) !== []) {
             return false;
         }
         $this->db->Clear();
@@ -633,14 +635,18 @@ class EmailDesign
             $notice = EmailPreference::BuiltIn($type)['notice'] ?? EmailPreference::ESSENTIAL_NOTICE;
             $footer = ['html' => EmailPreference::EssentialHtml($notice), 'text' => EmailPreference::EssentialText($notice)];
         } else {
-            $footer = EmailPreference::OptionalFooter(EmailPreference::BuiltIn($type)['reason'] ?? self::Preference($design)['reason'], $prefs, $prefs);
+            $footer = EmailPreference::OptionalFooter(
+                EmailPreference::BuiltIn($type)['reason'] ?? self::Preference($design)['reason'],
+                $prefs,
+                $prefs,
+                $moment['mailing'] ? EmailMailing::PostalAddress() ?: '[Amtgard\'s postal address]' : ''
+            );
         }
         $tags = EmailRender::values($w);
 
         return [
             'subject'  => $message['subject'],
             'preview'  => EmailRender::line($design['preview'], $tags),
-            'held'     => $moment['held'],
             'html'     => str_replace(MailQueue::FOOTER, $footer['html'], $message['html']),
             'text'     => $message['text'] . $footer['text'],
             'tags'     => $tags,

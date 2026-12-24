@@ -22,6 +22,18 @@ class Model_EmailDesign extends Model
         return EmailDesign::Preference($design);
     }
 
+    /** Whether a design is sent to a group an admin chooses. */
+    public function is_mailing(array $design): bool
+    {
+        return EmailMoment::Get($design['trigger'])['mailing'];
+    }
+
+    /** @return list<array{block: int, text: string}> */
+    public function problems(array $design): array
+    {
+        return EmailDesign::Problems($design);
+    }
+
     /** Layouts a new email can start from: key => name. */
     public function starters(): array
     {

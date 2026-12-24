@@ -1,6 +1,7 @@
 <?php
 /* Email Designer editor (controller.EmailDesigner::edit); script/email-designer.js does the work.
-   $Email: EmailDesign::Load(). $Options: Model_EmailDesign::options(). */
+   $Email: EmailDesign::Load(). $Options: Model_EmailDesign::options().
+   $Sent: whether it has ever been sent as a mailing. */
 $edJson = static fn ($v): string => (string) json_encode($v, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_INVALID_UTF8_SUBSTITUTE);
 ?>
 <link rel="stylesheet" href="<?= HTTP_TEMPLATE ?>revised-frontend/style/revised.css?v=<?= filemtime(DIR_TEMPLATE . 'revised-frontend/style/revised.css') ?>">
@@ -65,7 +66,8 @@ $edJson = static fn ($v): string => (string) json_encode($v, JSON_HEX_TAG | JSON
 window.edConfig = {
 	uir: <?= $edJson(UIR) ?>,
 	email: <?= $edJson($Email) ?>,
-	options: <?= $edJson($Options) ?>
+	options: <?= $edJson($Options) ?>,
+	sent: <?= $edJson($Sent) ?>
 };
 </script>
 <script src="<?= HTTP_TEMPLATE ?>revised-frontend/script/revised.js?v=<?= filemtime(DIR_TEMPLATE . 'revised-frontend/script/revised.js') ?>"></script>

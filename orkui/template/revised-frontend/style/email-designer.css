@@ -78,6 +78,27 @@ html[data-theme="dark"] .ed-error { color: #fc8181 !important; }
 .ed-add-step { margin-top: 12px; }
 .ed-foot { font-size: 13px; color: var(--ork-text-on-ground); }
 
+.ed-send > .ed-card { margin-bottom: 0; }
+.ed-send .ed-preview { padding: 16px 18px; }
+.ed-send, #es-history { margin-bottom: 12px; }
+.ed-send fieldset { border: 0; padding: 0; margin: 12px 0 0; }
+.ed-send legend { padding: 0; }
+.es-pick { display: flex; align-items: center; gap: 8px; padding: 6px 0; font-size: 14px; font-weight: 400; color: var(--ork-text); cursor: pointer; }
+.ed-send .es-pick input { display: inline-block; width: auto; margin: 0; }
+.ed-send #es-menu { top: 100%; left: 0; right: 0; }
+.es-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.es-chip { display: inline-flex; align-items: center; padding: 3px 4px 3px 12px; border-radius: 16px; background: var(--ork-bg-tertiary); color: var(--ork-text); font-size: 13px; }
+.es-chip button { width: 28px; height: 28px; border: 0; border-radius: 14px; background: none; color: var(--ork-text-secondary); font-size: 17px; cursor: pointer; }
+.es-warn { text-align: left; padding: 10px 12px; border-left: 3px solid #dd6b20; background: var(--ork-alert-warning-bg, #fffbeb); color: var(--ork-text); }
+.es-total { margin: 10px 0 0; text-align: left; font-size: 15px; color: var(--ork-text); }
+.es-total strong { font-size: 32px; margin-right: 4px; }
+.es-why { margin: 10px 0 16px; font-size: 13px; color: var(--ork-text-secondary); }
+.es-why div { display: flex; gap: 8px; padding: 3px 0; }
+.es-why dt { min-width: 48px; text-align: right; font-weight: 600; color: var(--ork-text); }
+.es-why dd { margin: 0; }
+.es-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 12px 0; border-top: 1px solid var(--ork-border); }
+.es-row:first-child { margin-top: 10px; }
+
 .ed-preview { position: sticky; top: 124px; background: var(--ork-card-bg); border: 1px solid var(--ork-border); border-radius: 10px; }
 .ed-preview-bar { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; padding: 12px 14px; border-bottom: 1px solid var(--ork-border); font-size: 12px; font-weight: 600; color: var(--ork-text-secondary); }
 .ed-preview-bar label { flex: 1 1 220px; }
