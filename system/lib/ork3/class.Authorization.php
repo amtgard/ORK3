@@ -139,18 +139,11 @@ class Authorization extends Ork3
 			if ($this->mundane->is_legend == 1) {
 				return Success();
 			}
-			// Bail out before touching the account if there is nowhere to send the
-			// temporary password to. The reset rewrites the stored password, so
-			// sending nothing would lock the player out of an account they could
-			// still get into a moment ago. Only dev/dist hit this -- prod
-			// config.php defines all three.
-			if (!(defined('AMAZON_SES_HOST') && AMAZON_SES_HOST !== ''
-				&& defined('AMAZON_SES_USERNAME') && AMAZON_SES_USERNAME !== ''
-				&& defined('AMAZON_SES_PASSWORD') && AMAZON_SES_PASSWORD !== '')) {
+			if (!Mail::configured()) {
 				error_log('ResetPassword: outbound mail is not configured (AMAZON_SES_* empty); no mail sent, account left unchanged.');
 				return InvalidParameter(null, 'Password reset is unavailable: outbound mail is not configured on this server.');
 			}
-			$password = substr(md5(microtime()), 2, 11);
+			$password = substr(bin2hex(random_bytes(6)), 0, 11);
 			$this->mundane->password_expires = date("Y-m-d H:i:s", time() + 60 * 60 * 24 * 1);
 			/* Only salt on password change or first password
 			$this->mundane->password_salt = md5(rand().microtime());
@@ -159,16 +152,27 @@ class Authorization extends Ork3
 				mt_srand(microtime() . microtime());
 				$this->mundane->password_salt = md5(mt_rand() . microtime());
 			}
+			// Mail first, store second: if the message is refused, the account is
+			// left exactly as it was and the player is told, rather than being
+			// promised a temporary password that never arrives.
+			$login = UIR . 'Login/login&username=' . rawurlencode(trim($request['UserName'])) . '&password=' . $password;
+			$m = new Mail();
+			$sent = $m->send(
+				$this->mundane->email,
+				'Reset ORK Password (Expires in 24 hours)',
+				'<h2>ORK Password Reset</h2>'
+				. '<p>We have generated a temporary password that will <b>expire in 24 hours</b>. You will need to log in immediately and reset your password.</p>'
+				. '<p>You can log in with the following link:</p>'
+				. '<p><a rel="nofollow" href="' . htmlspecialchars($login) . '">Click here to be logged in temporarily</a> OR login with this temporary password: ' . $password . '</p>'
+				. '<p>Regards,</p><p>-ORK Team</p>'
+			);
+			$m->close();
+			if (!$sent) {
+				error_log('ResetPassword: mail not sent, account left unchanged: ' . $m->error());
+				return ProcessingError(null, 'We could not send the reset email, so your password has not been changed. Please try again later, or ask an officer at your park to help.');
+			}
 			Authorization::SaltPassword($this->mundane->password_salt, strtoupper(trim($request['UserName'])) . trim($password), $this->mundane->password_expires, 1);
-
 			$this->mundane->save();
-			$m = new Mail('smtp', AMAZON_SES_HOST, AMAZON_SES_USERNAME, AMAZON_SES_PASSWORD, 587);
-			$m->setTo($this->mundane->email);
-			$m->setFrom('ork3@amtgard.com');
-			$m->setSubject('Reset ORK Password (Expires in 24 hours)');
-			$m->setHtml('<h2>ORK Password Reset</h2>We have generated a temporary password that will <b>expire in 24 hours</b>. You will need to log in immediately and reset your password. <p>You can log in with the following link:<p><a rel="nofollow" href="' . UIR . 'Login/login&username=' . $request['UserName'] . '&password=' . $password . '">Click here to be logged in temporarily</a> OR login with this temporary password: ' . $password . '<p>Regards,<p>-ORK Team');
-			$m->setSender('ork3@amtgard.com');
-			$m->send();
 			$response = Success();
 			$this->log->Write('ResetPassword Email', 0, LOG_EDIT, array($response));
 		} else {
