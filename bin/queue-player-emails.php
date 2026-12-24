@@ -2,12 +2,12 @@
 <?php
 
 /**
- * Queues the "we missed you" email (see MissedYouEmail). Run it once a day, at an
- * hour people read mail; bin/send-mail-queue.php then sends what it queued.
+ * Queues email to new players who have stopped signing in (see PlayerEmails). Run
+ * it once a day, at an hour people read mail; bin/send-mail-queue.php then sends what it queued.
  * HTTP_HOST is required, because the links in the email are built from it:
  *
- *     # /etc/cron.d/ork-missed-you
- *     17 11 * * * www-data HTTP_HOST=ork.amtgard.com /usr/bin/php /var/www/ORK3/bin/queue-missed-you.php >> /var/log/ork-missed-you.log 2>&1
+ *     # /etc/cron.d/ork-player-emails
+ *     17 11 * * * www-data HTTP_HOST=ork.amtgard.com /usr/bin/php /var/www/ORK3/bin/queue-player-emails.php >> /var/log/ork-player-emails.log 2>&1
  *
  * CLI only: bin/ sits under the web docroot.
  */
@@ -27,7 +27,7 @@ $_SERVER['HTTP_HOST'] = $host;
 require_once dirname(__DIR__) . '/startup.php';
 define('UIR', HTTP_UI_REMOTE . 'index.php?Route=');
 
-$queued = Ork3::$Lib->missedyouemail->Run();
+$queued = Ork3::$Lib->playeremails->Run();
 if ($queued > 0) {
     fprintf(STDOUT, "[%s] queued %d\n", date('Y-m-d H:i:s'), $queued);
 }

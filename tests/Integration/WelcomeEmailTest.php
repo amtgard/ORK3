@@ -19,12 +19,21 @@ final class WelcomeEmailTest extends TestCase
             $this->markTestSkipped('Test database is not available.');
         }
         $this->fixture = LegendFixture::create();
-        if ($this->fixture->pdo()->query("SHOW TABLES LIKE '" . DB_PREFIX . "mail_queue'")->fetchColumn() === false) {
-            $this->markTestSkipped('Apply db-migrations/2026-12-24-mail-queue.sql to the test database.');
+        foreach (['mail_queue' => 'mail-queue', 'email_once' => 'new-player-email', 'email_design' => 'email-design'] as $table => $file) {
+            if ($this->fixture->pdo()->query("SHOW TABLES LIKE '" . DB_PREFIX . $table . "'")->fetchColumn() === false) {
+                $this->markTestSkipped('Apply db-migrations/2026-12-24-' . $file . '.sql to the test database.');
+            }
         }
         $this->park = $this->fixture->firstParkId();
         $this->parkRow = $this->fixture->pdo()->query('SELECT * FROM ' . DB_PREFIX . 'park WHERE park_id = ' . $this->park)->fetch(PDO::FETCH_ASSOC);
-        $this->fixture->pdo()->exec('DELETE FROM ' . DB_PREFIX . 'mail_queue');
+        $this->clear();
+    }
+
+    private function clear(): void
+    {
+        foreach (['mail_queue', 'new_player_email', 'email_once', 'email_design'] as $table) {
+            $this->fixture->pdo()->exec('DELETE FROM ' . DB_PREFIX . $table);
+        }
     }
 
     protected function tearDown(): void
@@ -34,7 +43,7 @@ final class WelcomeEmailTest extends TestCase
             $pdo->prepare('UPDATE ' . DB_PREFIX . 'park SET url = ?, directions = ?, map_url = ? WHERE park_id = ?')
                 ->execute([$this->parkRow['url'], $this->parkRow['directions'], $this->parkRow['map_url'], $this->park]);
             $pdo->exec('DELETE FROM ' . DB_PREFIX . "parkday WHERE description = 'welcome-test'");
-            $pdo->exec('DELETE FROM ' . DB_PREFIX . 'mail_queue');
+            $this->clear();
         }
         if (isset($this->fixture)) {
             $this->fixture->cleanup();
@@ -67,8 +76,8 @@ final class WelcomeEmailTest extends TestCase
             ->execute([$this->park]);
         $id = $this->player('welcome@example.test');
 
-        $this->assertTrue((new WelcomeEmail())->Queue($id, true));
-        $this->assertTrue((new WelcomeEmail())->Queue($id, true));
+        (new PlayerEmails())->Registered($id, true);
+        (new PlayerEmails())->Registered($id, true);
         $this->assertSame(1, $this->fixture->count('mail_queue', '1 = 1'));
 
         $mail = $this->queued();
@@ -93,14 +102,14 @@ final class WelcomeEmailTest extends TestCase
 
     public function test_a_player_an_officer_registered_is_told_how_to_get_a_password(): void
     {
-        $this->assertTrue((new WelcomeEmail())->Queue($this->player('welcome@example.test'), false));
+        (new PlayerEmails())->Registered($this->player('welcome@example.test'), false);
         $this->assertStringContainsString('Login/forgotpassword', $this->queued()['html']);
         $this->assertStringNotContainsString('already have your first credit', $this->queued()['html']);
     }
 
     public function test_no_address_means_no_email(): void
     {
-        $this->assertFalse((new WelcomeEmail())->Queue($this->player(''), true));
+        (new PlayerEmails())->Registered($this->player(''), true);
         $this->assertSame([], $this->queued());
     }
 

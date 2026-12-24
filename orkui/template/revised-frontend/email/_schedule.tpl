@@ -1,20 +1,18 @@
 <?php
-/** The park's schedule and place. Expects what _top.tpl set up. */
+/** The park's schedule and place. Included by design.tpl. */
 if (!isset($w)) {
 	return;
 }
-$map = $park['map'];
-foreach ($w['days'] as $day) {
-	$map = $map ?: $day['map'];
-}
+$map = EmailRender::map($w);
 ?>
-<tr><td class="pad" style="padding:32px 36px 24px">
 	<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
 <?php if ($park['heraldry'] !== ''): ?>
 		<td width="84" valign="top" style="padding-right:16px"><img src="<?= $h($park['heraldry']) ?>" width="68" alt="<?= $h($park['name']) ?> heraldry" style="display:block;border:0;width:68px;height:auto"></td>
 <?php endif; ?>
 		<td valign="middle">
-			<h2 style="<?= $title ?>margin-bottom:2px">Next at <?= $h($park['name']) ?></h2>
+<?php if ($b['heading'] !== ''): ?>
+			<h2 style="<?= $title ?>margin-bottom:2px"><?= $h($line($b['heading'])) ?></h2>
+<?php endif; ?>
 			<p style="margin:0;<?= $small ?>"><?= $h(implode(' | ', array_filter([$park['place'], $w['kingdom']['name']]))) ?></p>
 		</td>
 	</tr></table>
@@ -44,4 +42,3 @@ foreach ($w['days'] as $day) {
 	<p style="margin:14px 0 0;<?= $body ?>"><strong>Finding us:</strong> <?= $h($park['directions']) ?></p>
 <?php endif; ?>
 	<div style="padding-top:18px"><?= $map === '' ? '' : $button($map, 'Get directions') ?><?= $button($park['url'], 'Park page', $map === '') ?><?= $park['website'] === '' ? '' : $button($park['website'], 'Park website', false) ?></div>
-</td></tr>

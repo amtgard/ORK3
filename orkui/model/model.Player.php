@@ -193,8 +193,7 @@ class Model_Player extends Model
     {
         $r = $this->Player->CreatePlayer($request);
         if ($r['Status'] == 0) {
-            Ork3::$Lib->welcomeemail->Queue((int) $r['Detail'], false);
-            Ork3::$Lib->missedyouemail->Watch((int) $r['Detail']);
+            Ork3::$Lib->playeremails->Registered((int) $r['Detail'], false);
         }
 
         return $r;
@@ -217,8 +216,7 @@ class Model_Player extends Model
     {
         $r = $this->Player->SelfRegister($request);
         if ($r['Status'] == 0) {
-            Ork3::$Lib->welcomeemail->Queue((int) $r['Detail']['mundane_id'], true);
-            Ork3::$Lib->missedyouemail->Watch((int) $r['Detail']['mundane_id']);
+            Ork3::$Lib->playeremails->Registered((int) $r['Detail']['mundane_id'], true);
         }
 
         return $r;

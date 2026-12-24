@@ -1,8 +1,8 @@
 <?php
 
 /**
- * What the emails about a player's park share: the park, its schedule and
- * officers, and the layout. Used by WelcomeEmail and MissedYouEmail.
+ * A player's details for a designed email (EmailRender): their park, its
+ * schedule and officers, and the links they may need.
  *
  * Everything here is already public on the park page.
  */
@@ -56,16 +56,7 @@ class ParkEmail
                 'in'   => preg_match('/^(Kingdom|Principality|Empire) of /', $name) === 1 ? 'the ' . $name : $name,
                 'url'  => UIR . 'Kingdom/profile/' . (int) $row->kingdom_id,
             ],
-            'links'    => [
-                'logo'     => HTTP_ASSETS . 'images/favicon-192x192.png',
-                'profile'  => UIR . 'Player/profile/' . $mundaneId,
-                'prefs'    => UIR . 'Player/profile/' . $mundaneId . '&email_preferences=1',
-                'password' => UIR . 'Login/forgotpassword',
-                'atlas'    => UIR . 'Atlas',
-                'basics'   => 'https://www.amtgard.com/learn-the-basics',
-                'rules'    => 'https://www.amtgard.com/documents',
-                'wiki'     => 'https://wiki.amtgard.com/',
-            ],
+            'links'    => self::links($mundaneId),
         ];
         $DB->Clear();
 
@@ -89,6 +80,43 @@ class ParkEmail
         }
 
         return $data + ['park' => $park, 'days' => array_slice($days, 0, self::MAX_DAYS), 'officers' => $officers];
+    }
+
+    /**
+     * A made-up player and park, to preview a design with.
+     *
+     * @return array<string, mixed>
+     */
+    public static function Sample(): array
+    {
+        $park = [
+            'name' => 'Ravenmoor', 'url' => UIR . 'Atlas', 'place' => 'Springfield, IL', 'address' => '1200 Lakeview Dr, Springfield, IL, 62704',
+            'map' => 'https://maps.google.com/maps?q=Springfield%2C%20IL', 'website' => 'https://www.amtgard.com/', 'heraldry' => '',
+            'directions' => 'Park in the north lot and walk past the playground. We set up under the big oaks, look for the banners.',
+        ];
+        $day = ['ParkDayId' => 0, 'Recurrence' => 'weekly', 'WeekDay' => 'Saturday', 'WeekOfMonth' => 0, 'MonthDay' => 0, 'StartDate' => '', 'WeekInterval' => 0,
+            'Time' => '13:00:00', 'Purpose' => 'park-day', 'Description' => '', 'Address' => '', 'City' => '', 'Province' => '', 'PostalCode' => '',
+            'Location' => '', 'MapUrl' => '', 'Online' => 0];
+        $practice = ['WeekDay' => 'Wednesday', 'Time' => '18:00:00', 'Purpose' => 'fighter-practice', 'Description' => 'Ditching and drills',
+            'Address' => '400 Main St', 'City' => 'Springfield', 'Province' => 'IL'] + $day;
+        $from = date('Y-m-d', strtotime('+1 day'));
+        $days = [self::Day($day, $park, $from), self::Day($practice, $park, $from)];
+        usort($days, static fn (array $a, array $b): int => $a['next'][0] <=> $b['next'][0]);
+        $officers = [];
+        foreach (['Monarch' => 'Aldric Stormcrow', 'Regent' => 'Mira of the Fens', 'Prime Minister' => 'Tobin Quill'] as $role => $persona) {
+            $officers[] = ['role' => $role, 'persona' => $persona, 'does' => self::OFFICERS[$role]];
+        }
+
+        return [
+            'persona'  => 'Rowan Ashfall',
+            'username' => 'rowan@example.com',
+            'waivered' => false,
+            'kingdom'  => ['name' => 'Kingdom of the Silver Vale', 'in' => 'the Kingdom of the Silver Vale', 'url' => UIR . 'Atlas'],
+            'links'    => self::links(0),
+            'park'     => $park,
+            'days'     => $days,
+            'officers' => $officers,
+        ];
     }
 
     /** @return array<string, string>|null */
@@ -157,19 +185,6 @@ class ParkEmail
         ];
     }
 
-    /** @param array<string, mixed> $w what the template reads */
-    public static function Render(string $template, array $w): string
-    {
-        ob_start();
-        try {
-            include DIR_TEMPLATE . 'revised-frontend/email/' . $template . '.tpl';
-        } finally {
-            $html = (string) ob_get_clean();
-        }
-
-        return $html;
-    }
-
     /**
      * @param array<string, mixed> $w
      *
@@ -178,7 +193,7 @@ class ParkEmail
     public static function ScheduleText(array $w): array
     {
         $park = $w['park'];
-        $out = ['NEXT AT ' . mb_strtoupper($park['name'])];
+        $out = [];
         foreach ($w['days'] as $day) {
             $out[] = '* ' . $day['what'] . ($day['note'] === '' ? '' : ' (' . $day['note'] . ')') . ': ' . $day['when'];
             if ($day['next'] !== []) {
@@ -204,24 +219,6 @@ class ParkEmail
         return $out;
     }
 
-    /**
-     * @param array<string, mixed> $w
-     *
-     * @return list<string>
-     */
-    public static function PeopleText(array $w): array
-    {
-        if ($w['officers'] === []) {
-            return [];
-        }
-        $out = ['', 'PEOPLE TO KNOW (ask them anything)'];
-        foreach ($w['officers'] as $o) {
-            $out[] = '* ' . $o['persona'] . ', ' . $o['role'] . ': ' . $o['does'];
-        }
-
-        return $out;
-    }
-
     /** Officer-written text (Markdown, sometimes HTML) as one plain paragraph. */
     public static function plain(string $text, int $max): string
     {
@@ -235,6 +232,21 @@ class ParkEmail
         $cut = mb_substr($text, 0, $max);
 
         return rtrim(mb_substr($cut, 0, mb_strrpos($cut, ' ') ?: $max), ' ,.;:') . '...';
+    }
+
+    /** @return array<string, string> */
+    private static function links(int $mundaneId): array
+    {
+        return [
+            'logo'     => HTTP_ASSETS . 'images/favicon-192x192.png',
+            'profile'  => UIR . 'Player/profile/' . $mundaneId,
+            'prefs'    => UIR . 'Player/profile/' . $mundaneId . '&email_preferences=1',
+            'password' => UIR . 'Login/forgotpassword',
+            'atlas'    => UIR . 'Atlas',
+            'basics'   => 'https://www.amtgard.com/learn-the-basics',
+            'rules'    => 'https://www.amtgard.com/documents',
+            'wiki'     => 'https://wiki.amtgard.com/',
+        ];
     }
 
     public static function shortDate(string $date): string

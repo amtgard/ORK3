@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 use PHPUnit\Framework\TestCase;
 
-/** The "we missed you" email: who is due, and never twice. */
-final class MissedYouEmailTest extends TestCase
+/** Email from the designer to new players: who is due, and never twice. */
+final class PlayerEmailsTest extends TestCase
 {
     private LegendFixture $fixture;
-    private MissedYouEmail $email;
+    private PlayerEmails $email;
     private int $park = 0;
     private int $regular = 0;
 
@@ -18,13 +18,13 @@ final class MissedYouEmailTest extends TestCase
             $this->markTestSkipped('Test database is not available.');
         }
         $this->fixture = LegendFixture::create();
-        foreach (['mail_queue' => 'mail-queue', 'email_optout' => 'email-preferences', 'new_player_email' => 'new-player-email'] as $table => $file) {
+        foreach (['mail_queue' => 'mail-queue', 'email_optout' => 'email-preferences', 'email_once' => 'new-player-email', 'email_design' => 'email-design'] as $table => $file) {
             if ($this->fixture->pdo()->query("SHOW TABLES LIKE '" . DB_PREFIX . $table . "'")->fetchColumn() === false) {
                 $this->markTestSkipped('Apply db-migrations/2026-12-24-' . $file . '.sql to the test database.');
             }
         }
         $this->clear();
-        $this->email = new MissedYouEmail();
+        $this->email = new PlayerEmails();
         $this->park = $this->fixture->firstParkId();
         // Someone still plays here, so the park's sign-ins are being entered.
         $this->regular = $this->fixture->addPlayer($this->park, 'regular')['mundane_id'];
@@ -44,7 +44,7 @@ final class MissedYouEmailTest extends TestCase
     private function clear(): void
     {
         $this->fixture->pdo()->exec('DELETE FROM ' . DB_PREFIX . "attendance WHERE note = 'missed-test'");
-        foreach (['mail_queue', 'email_optout', 'email_unsubscribe', 'new_player_email'] as $table) {
+        foreach (['mail_queue', 'email_optout', 'email_unsubscribe', 'new_player_email', 'email_once', 'email_design'] as $table) {
             $this->fixture->pdo()->exec('DELETE FROM ' . DB_PREFIX . $table);
         }
     }
@@ -53,7 +53,7 @@ final class MissedYouEmailTest extends TestCase
     {
         $id = $this->fixture->addPlayer($this->park, 'missed')['mundane_id'];
         $this->fixture->pdo()->prepare('UPDATE ' . DB_PREFIX . 'mundane SET email = ?, active = 1 WHERE mundane_id = ?')->execute([$email, $id]);
-        $this->email->Watch($id);
+        $this->email->Registered($id, false);
         $this->fixture->pdo()->exec('UPDATE ' . DB_PREFIX . 'new_player_email SET registered_at = NOW() - INTERVAL ' . $registeredDaysAgo
             . ' DAY WHERE mundane_id = ' . $id);
 
@@ -91,7 +91,7 @@ final class MissedYouEmailTest extends TestCase
         $this->assertSame(0, $this->email->Run());
 
         $this->fixture->pdo()->exec('DELETE FROM ' . DB_PREFIX . 'mail_queue');
-        $this->email->Watch($id);
+        $this->email->Registered($id, false);
         $this->assertSame(0, $this->email->Run());
     }
 
@@ -122,7 +122,7 @@ final class MissedYouEmailTest extends TestCase
 
         $prefs->Save($id, true, ['rec_granted', 'missed_you']);
         $this->assertSame(1, $this->email->Run());
-        $mail = $this->fixture->pdo()->query('SELECT * FROM ' . DB_PREFIX . 'mail_queue')->fetch(PDO::FETCH_ASSOC);
+        $mail = $this->fixture->pdo()->query('SELECT * FROM ' . DB_PREFIX . "mail_queue WHERE type = 'missed_you'")->fetch(PDO::FETCH_ASSOC);
         $this->assertStringContainsString('/missed_you', $mail['unsubscribe_url']);
         $this->assertStringContainsString('We missed you', $mail['html']);
         $this->assertStringContainsString('Unsubscribe', $mail['html']);
@@ -139,5 +139,33 @@ final class MissedYouEmailTest extends TestCase
 
         $this->email->Merge($kept, $this->regular);
         $this->assertSame(0, $this->fixture->count('new_player_email', '1 = 1'), 'an older record stays unwatched');
+    }
+
+    public function test_a_custom_email_goes_out_once_published_and_stops_when_stopped(): void
+    {
+        $designs = new EmailDesign();
+        $type = (string) $designs->Create('Ten weeks in', '', $this->regular);
+        $design = ['days' => 70, 'subject' => 'Still here, {{persona}}?', 'blocks' => [['type' => 'text', 'text' => 'Hello from {{park}}.']]]
+            + $designs->Load($type)['draft'];
+        $this->assertSame(2, $designs->Save($type, 1, $design, $this->regular));
+        $prefs = new EmailPreference();
+        $id = $this->newPlayer(72);
+        $this->assertSame(0, $this->email->Run(), 'a draft is not sent');
+        $this->assertArrayNotHasKey($type, $prefs->Get($id)['Types']);
+
+        $this->assertSame(3, $designs->Publish($type, 2, $this->regular)['revision']);
+        $this->assertTrue($prefs->Get($id)['Types'][$type], 'on until they turn it off');
+        $this->assertSame(1, $this->email->Run());
+        $this->assertSame(0, $this->email->Run());
+        $mail = $this->fixture->pdo()->query('SELECT * FROM ' . DB_PREFIX . "mail_queue WHERE type = '" . $type . "'")->fetch(PDO::FETCH_ASSOC);
+        $this->assertStringStartsWith('Still here, ', $mail['subject']);
+        $this->assertStringContainsString('at a park for 10 weeks.', $mail['body_text']);
+        $token = explode('/', $mail['unsubscribe_url']);
+
+        $this->assertSame(4, $designs->Stop($type, 3, $this->regular));
+        $this->assertFalse($prefs->Allows($id, $type), 'copies already queued are not sent');
+        $this->assertArrayNotHasKey($type, $prefs->Get($id)['Types']);
+        $this->assertTrue($prefs->Unsubscribe($token[count($token) - 2], $type), 'a link already sent still works');
+        $this->assertSame(1, $this->fixture->count('email_optout', "type = '" . $type . "'"));
     }
 }

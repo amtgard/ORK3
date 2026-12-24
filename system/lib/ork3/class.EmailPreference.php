@@ -5,7 +5,8 @@
  *
  * Essential mail (password resets, sign-in codes, the welcome) ignores preferences and cannot
  * be unsubscribed from. Everything else is optional: it starts on, and each type
- * can be turned off on its own. MailQueue refuses a type that is not listed here.
+ * can be turned off on its own. Emails written in the Email Designer are added to
+ * TYPES from there. MailQueue refuses a type that is in neither.
  */
 class EmailPreference
 {
@@ -38,12 +39,6 @@ class EmailPreference
             'notice'    => 'This is a one-time essential message confirming your new ORK account, so there is '
                 . 'nothing to unsubscribe from. If you didn\'t register, you can ignore it.',
         ],
-        'missed_you' => [
-            'essential' => false,
-            'label'     => 'We missed you',
-            'detail'    => 'Sent to new players, once ever, after three weeks without a park sign-in.',
-            'reason'    => 'you registered on the ORK and haven\'t signed in at a park for three weeks',
-        ],
         'rec_granted' => [
             'essential' => false,
             'label'     => 'Your recommendation was granted',
@@ -68,18 +63,34 @@ class EmailPreference
 
     public static function Known(string $type): bool
     {
-        return isset(self::TYPES[$type]);
+        return self::type($type) !== null;
     }
 
     public static function Essential(string $type): bool
     {
-        return self::TYPES[$type]['essential'] ?? false;
+        return self::type($type)['essential'] ?? false;
     }
 
-    /** @return array<string, array{label: string, detail: string}> */
+    /** @return array<string, mixed>|null one entry of TYPES, or an email from the designer */
+    private static function type(string $type): ?array
+    {
+        return self::TYPES[$type] ?? Ork3::$Lib->emaildesign->Types()[$type] ?? null;
+    }
+
+    /**
+     * The kinds of email players are told about. One that is not being sent is left out.
+     *
+     * @return array<string, array{label: string, detail: string}>
+     */
     public static function Listed(bool $essential): array
     {
-        return array_filter(self::TYPES, static fn (array $t): bool => $t['essential'] === $essential);
+        $designed = Ork3::$Lib->emaildesign->Types();
+        $all = [];
+        foreach (self::TYPES as $type => $t) {
+            $all[$type] = $t + ($designed[$type] ?? []);
+        }
+
+        return array_filter($all + $designed, static fn (array $t): bool => $t['essential'] === $essential && ($t['live'] ?? true));
     }
 
     /**
@@ -88,10 +99,11 @@ class EmailPreference
      */
     public function Allows(int $mundaneId, string $type): bool
     {
-        if (!self::Known($type)) {
+        $known = self::type($type);
+        if ($known === null || !($known['live'] ?? true)) {
             return false;
         }
-        if (self::Essential($type)) {
+        if ($known['essential']) {
             return true;
         }
         $off = $this->optOuts($mundaneId);
@@ -177,7 +189,7 @@ class EmailPreference
             'MundaneId' => $mundaneId,
             'Persona'   => (string) $row->persona,
             'Type'      => $type,
-            'Label'     => $type === '' ? '' : self::TYPES[$type]['label'],
+            'Label'     => $type === '' ? '' : (string) (self::type($type)['label'] ?? ''),
             'All'       => $choices['All'],
             'On'        => $type !== '' && $choices['Types'][$type],
         ];
@@ -191,18 +203,31 @@ class EmailPreference
      */
     public function Footer(int $mundaneId, string $type): ?array
     {
-        if (self::Essential($type)) {
-            $notice = self::TYPES[$type]['notice'] ?? self::ESSENTIAL_NOTICE;
+        $known = self::type($type);
+        if ($known === null) {
+            return null;
+        }
+        if ($known['essential']) {
+            $notice = $known['notice'] ?? self::ESSENTIAL_NOTICE;
 
             return ['html' => self::EssentialHtml($notice), 'text' => self::EssentialText($notice), 'url' => ''];
         }
         $token = $this->tokenFor($mundaneId);
-        if (!self::Known($type) || $token === '' || !defined('UIR')) {
+        if ($token === '' || !defined('UIR')) {
             return null;
         }
-        $url = UIR . 'Unsubscribe/index/' . $token . '/' . $type;
-        $prefs = UIR . 'Player/profile/' . $mundaneId . '&email_preferences=1';
-        $reason = 'You received this because ' . self::TYPES[$type]['reason'] . '.';
+
+        return self::OptionalFooter(
+            $known['reason'],
+            UIR . 'Unsubscribe/index/' . $token . '/' . $type,
+            UIR . 'Player/profile/' . $mundaneId . '&email_preferences=1'
+        );
+    }
+
+    /** @return array{html: string, text: string, url: string} */
+    public static function OptionalFooter(string $reason, string $url, string $prefs): array
+    {
+        $reason = 'You received this because ' . $reason . '.';
 
         return [
             'html' => self::wrap(
@@ -212,6 +237,12 @@ class EmailPreference
             'text' => "\n\n--\n" . $reason . "\nUnsubscribe: " . $url . "\nEmail preferences: " . $prefs . "\n",
             'url'  => $url,
         ];
+    }
+
+    /** The foot of an essential message. */
+    public static function Notice(string $type): string
+    {
+        return self::TYPES[$type]['notice'] ?? self::ESSENTIAL_NOTICE;
     }
 
     public static function EssentialHtml(string $notice = self::ESSENTIAL_NOTICE): string
