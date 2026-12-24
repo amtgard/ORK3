@@ -23,7 +23,6 @@ final class EmailMailingTest extends TestCase
         if (!ork3_test_db_available()) {
             $this->markTestSkipped('Test database is not available.');
         }
-        putenv('AMTGARD_POSTAL_ADDRESS=1 Test Street, Testville');
         putenv('AMAZON_SES_FEEDBACK_TOPIC=arn:test');
         $this->fixture = LegendFixture::create();
         foreach (self::TABLES as $table) {
@@ -46,7 +45,6 @@ final class EmailMailingTest extends TestCase
 
     protected function tearDown(): void
     {
-        putenv('AMTGARD_POSTAL_ADDRESS');
         putenv('AMAZON_SES_FEEDBACK_TOPIC');
         if (isset($this->mailing)) {
             $this->clear();
@@ -180,8 +178,8 @@ final class EmailMailingTest extends TestCase
         $this->assertSame([$first, $announcementsOff, $lifted], array_values(array_filter($queued, static fn (int $id): bool => $id >= $first)));
         $row = $this->fixture->pdo()->query('SELECT * FROM ' . DB_PREFIX . 'mail_queue WHERE mundane_id = ' . $first)->fetch(PDO::FETCH_ASSOC);
         $this->assertSame('newsletter', $row['type']);
-        $this->assertStringContainsString('1 Test Street, Testville', $row['html']);
-        $this->assertStringContainsString('1 Test Street, Testville', $row['body_text']);
+        $this->assertStringContainsString('4907 W 63rd Ave, Arvada, CO 80003-6613', $row['html']);
+        $this->assertStringContainsString('4907 W 63rd Ave, Arvada, CO 80003-6613', $row['body_text']);
         $this->assertStringContainsString('/newsletter', $row['unsubscribe_url']);
     }
 
@@ -283,7 +281,7 @@ final class EmailMailingTest extends TestCase
         $lapsed = (string) Ork3::$Lib->emaildesign->Create('Come back', 'simple', 1);
         $this->assertStringContainsString('changed', $this->mailing->Start($lapsed, 1, $this->to(), false, 1));
         $this->assertNotSame([], Ork3::$Lib->emaildesign->Publish($this->type, 2, 1)['problems'], 'mailings are not published');
-        putenv('AMTGARD_POSTAL_ADDRESS');
+        putenv('AMAZON_SES_FEEDBACK_TOPIC');
         $this->assertStringContainsString('not ready', $this->start());
         $this->assertSame(0, $this->fixture->count('email_mailing', '1 = 1'));
     }

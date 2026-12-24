@@ -99,12 +99,13 @@ Write one in the Email Designer, then **Choose who gets it** (`EmailDesigner/sen
 
 **Sending wider later:** the same email can be sent again to more people, and anyone who got it in the last 90 days is skipped unless you say otherwise. That is also how to carry on after a stop.
 
+The footer carries Amtgard's registered address, which US law (CAN-SPAM) requires in promotional email. If it moves, change `EmailMailing::POSTAL_ADDRESS`.
+
 ### Before the first one
-1. Set `AMTGARD_POSTAL_ADDRESS`. US law (CAN-SPAM) requires a postal address in promotional email. It goes in the footer.
-2. Set up bounce reports. Nothing can be sent without both of these.
-3. Check in the SES console that the daily sending limit covers the mailing **and** everyday mail. Once the limit is reached, password resets fail too.
-4. Send to your own park first. Check that the Unsubscribe link in the message starts with `https://`: Gmail and Yahoo require a working one-click unsubscribe from large senders, and the ORK offers it only over https. If it says `http://`, fix `HTTP_UI_REMOTE` in `config.php`.
-5. Then widen it in steps, most recent players first. The oldest addresses bounce the most.
+1. Set up bounce reports. Nothing can be sent without them.
+2. Check in the SES console that the daily sending limit covers the mailing **and** everyday mail. Once the limit is reached, password resets fail too.
+3. Send to your own park first. Check that the Unsubscribe link in the message starts with `https://`: Gmail and Yahoo require a working one-click unsubscribe from large senders, and the ORK offers it only over https. If it says `http://`, fix `HTTP_UI_REMOTE` in `config.php`.
+4. Then widen it in steps, most recent players first. The oldest addresses bounce the most.
 
 ## Registering
 
@@ -181,7 +182,6 @@ Constants in `config.php`, or environment variables of the same name in dev:
 | `AMAZON_SES_PORT` | `587` |
 | `AMAZON_SES_ENCRYPTION` | TLS is required. `none` is for Mailpit only |
 | `AMAZON_SES_FEEDBACK_TOPIC` | bounces and complaints are not received, and newsletters and announcements can't be sent |
-| `AMTGARD_POSTAL_ADDRESS`, on one line | newsletters and announcements can't be sent |
 
 ## Local development
 

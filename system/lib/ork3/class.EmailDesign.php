@@ -639,7 +639,7 @@ class EmailDesign
                 EmailPreference::BuiltIn($type)['reason'] ?? self::Preference($design)['reason'],
                 $prefs,
                 $prefs,
-                $moment['mailing'] ? EmailMailing::PostalAddress() ?: '[Amtgard\'s postal address]' : ''
+                $moment['mailing'] ? EmailMailing::POSTAL_ADDRESS : ''
             );
         }
         $tags = EmailRender::values($w);

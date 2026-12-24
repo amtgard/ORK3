@@ -12,6 +12,9 @@
  */
 class EmailMailing
 {
+    /** Amtgard's registered address, at the foot of every mailing. US law (CAN-SPAM) requires one. */
+    public const POSTAL_ADDRESS = 'Amtgard International, Inc., 4907 W 63rd Ave, Arvada, CO 80003-6613';
+
     /** Months, as offered in the picker. 0 = any. */
     public const MONTHS = [3, 6, 12, 24, 36, 60];
 
@@ -37,14 +40,6 @@ class EmailMailing
         $this->db = $DB;
     }
 
-    /** Amtgard's postal address, which US law requires in this kind of email. '' when it is not set. */
-    public static function PostalAddress(): string
-    {
-        $name = 'AMTGARD_POSTAL_ADDRESS';
-
-        return trim((string) (defined($name) ? constant($name) : getenv($name)));
-    }
-
     /**
      * What this server still needs before it can send a mailing.
      *
@@ -52,10 +47,8 @@ class EmailMailing
      */
     public static function Missing(): array
     {
-        return array_values(array_filter([
-            self::PostalAddress() === '' ? 'Amtgard\'s postal address. US law requires one in newsletters and promotions. Set AMTGARD_POSTAL_ADDRESS.' : '',
-            EmailFeedback::Topic() === '' ? 'Bounce reports. Without them, dead addresses could get the ORK\'s email shut off. Set AMAZON_SES_FEEDBACK_TOPIC.' : '',
-        ]));
+        return EmailFeedback::Topic() !== '' ? []
+            : ['Bounce reports. Without them, dead addresses could get the ORK\'s email shut off. Set AMAZON_SES_FEEDBACK_TOPIC.'];
     }
 
     /**

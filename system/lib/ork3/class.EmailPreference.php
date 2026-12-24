@@ -243,7 +243,7 @@ class EmailPreference
             $known['reason'],
             UIR . 'Unsubscribe/index/' . $token . '/' . $type,
             UIR . 'Player/profile/' . $mundaneId . '&email_preferences=1',
-            EmailMoment::ALL[$type]['mailing'] ?? false ? EmailMailing::PostalAddress() : ''
+            EmailMoment::ALL[$type]['mailing'] ?? false ? EmailMailing::POSTAL_ADDRESS : ''
         );
     }
 
