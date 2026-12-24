@@ -21,17 +21,17 @@ $_declared = $_election && $Ballot['declare_close_at'] && $Ballot['declare_close
 $_unseated = $_status === 'certified' && $Standing['authority'] ? count(array_filter($Items, function ($i) { return !$i['seated_at'] && Ballot::seating($i); })) : 0;
 $_begun    = array_column(array_filter($Log, function ($l) { return $l['action'] === 'Run-off started'; }), 'detail');
 $_runoffs  = $_status === 'certified' ? count(array_filter($Items, function ($i) use ($_begun) { return !in_array($i['title'], $_begun, true) && $i['outcome'] === 'runoff' && $i['item_type'] === 'office'; })) : 0;
-$_steps    = $_election ? ['setup' => 'Set it up', 'declare' => 'Members declare', 'decide' => 'Confirm candidates', 'vote' => 'Voting', 'count' => 'Certify', 'done' => 'Seat winners']
-	: ($_votes || !$Items ? ['setup' => 'Set the agenda', 'notice' => 'Notice', 'vote' => 'Voting', 'count' => 'Certify', 'done' => 'Done'] : ['setup' => 'Set the agenda', 'notice' => 'Notice', 'count' => 'Close it', 'done' => 'Done']);
+$_steps    = $_election ? ['setup' => 'Set it up', 'declare' => 'Members declare', 'decide' => 'Confirm candidates', 'vote' => 'Voting', 'count' => 'Certify and publish', 'done' => 'Seat winners']
+	: ($_votes || !$Items ? ['setup' => 'Set the agenda', 'notice' => 'Members read it', 'vote' => 'Online voting', 'count' => 'Certify and publish', 'done' => 'Published'] : ['setup' => 'Set the agenda', 'notice' => 'Discussion', 'count' => 'Close it', 'done' => 'Done']);
 $_step     = ['draft' => 'setup', 'open' => 'vote', 'closed' => 'count', 'certified' => 'done'][$_status] ?? ($_election ? ($_declared ? 'decide' : 'declare') : 'notice');
-$_first    = in_array($_status, ['closed', 'certified'], true) ? 'results' : ($_pending && $_setup ? 'candidates' : ($_status === 'open' ? 'voters' : 'setup'));
+$_first    = $_votes && in_array($_status, ['closed', 'certified'], true) ? 'results' : ($_pending && $_setup ? 'candidates' : ($_status === 'open' ? 'voters' : 'setup'));
 $_hid      = '<input type="hidden" name="ballot_id" value="' . $_id . '">';
 $_msg      = '<p class="bl-msg" role="alert" hidden></p>';
 $_types    = ['corpora' => 'Corpora change', 'motion' => 'Vote', 'confidence' => 'Vote of confidence', 'removal' => 'Removal from office', 'poll' => 'Choose one', 'discussion' => 'Discussion', 'office' => 'Office'];
 $_tabs     = ['setup' => $_election ? 'Setup' : 'Agenda'];
 if ($_election) { $_tabs['candidates'] = 'Candidates' . ($_pending ? ' (' . $_pending . ')' : ''); }
 if ($_votes) { $_tabs['voters'] = 'Voters'; }
-if (in_array($_status, ['closed', 'certified'], true) || $_status === 'cancelled') { $_tabs['results'] = 'Results'; }
+if ($_votes && in_array($_status, ['closed', 'certified', 'cancelled'], true)) { $_tabs['results'] = 'Results'; }
 $_tabs['history'] = 'History';
 $_player = function ($name, $label) { ?>
 	<div class="bl-field bl-player" data-bl-player="<?=$name?>"><span id="lbl-<?=$name?>"><?=bl_h($label)?></span><input type="text" autocomplete="off" role="combobox" aria-expanded="false" aria-label="<?=bl_h($label)?>" placeholder="Search by persona"><input type="hidden" name="<?=$name?>"><ul role="listbox" hidden></ul></div>
@@ -57,13 +57,13 @@ $_threshold = function ($v, $office = false) { ?>
 	<?php elseif ($_status === 'posted' && $_votes): ?>
 		<p><strong>Nothing to do for now.</strong> Voting opens by itself <?=bl_time($Ballot['vote_open_at'])?>, and every eligible voter gets a notification.</p>
 	<?php elseif ($_status === 'posted'): ?>
-		<p><strong>Nothing to do for now.</strong> It meets <?=bl_time($Ballot['meeting_at'])?>.</p>
+		<p><strong>Nothing to do for now.</strong> Members can discuss it until <?=bl_time($Ballot['vote_close_at'] ?? $Ballot['meeting_at'])?>.</p>
 	<?php elseif ($_status === 'open'): ?>
 		<p><strong><?=$Turnout['voted']?> of <?=$Turnout['voters']?> have voted.</strong> Voting closes by itself <?=bl_time($Ballot['vote_close_at'])?>. No one can see the count until then, you included.</p>
 	<?php elseif ($_status === 'closed'): ?>
-		<p><strong><?=!$_votes ? 'The meeting time has passed. Close it when you are done.' : ($CertifyBlocks ? 'Settle these, then certify.' : 'Check the results below, then certify them.')?></strong><?=$_votes ? ' Members see results once you certify.' : ''?></p>
+		<p><strong><?=!$_votes ? 'Discussion has ended. Carry items to a vote under Agenda, then close it.' : ($CertifyBlocks ? 'Settle these, then certify and publish.' : 'Check the results below, then certify and publish them.')?></strong><?=$_votes ? ' Members cannot see them until you do.' : ''?></p>
 	<?php elseif ($_status === 'certified'): ?>
-		<p><strong><?=$_runoffs ? 'Set up the run-off below.' : ($_unseated ? 'Results are public. Seat ' . ($_unseated === 1 ? 'the winner' : 'the winners') . ' below when they take office.' : 'All done.' . ($_votes ? ' Results are public.' : ''))?></strong></p>
+		<p><strong><?=$_runoffs ? 'Set up the run-off below.' : ($_unseated ? 'Results are published. Seat ' . ($_unseated === 1 ? 'the winner' : 'the winners') . ' below when they take office.' : 'All done.' . ($_votes ? ' Results are published.' : ''))?></strong></p>
 	<?php endif; ?>
 	</div><?php endif; ?>
 	<?=bl_checks($Checks)?>
@@ -75,9 +75,9 @@ $_threshold = function ($v, $office = false) { ?>
 	<?php elseif ($_status === 'posted' && $_pending): ?><a class="bl-btn bl-btn-go" href="#candidates">Look over candidates</a>
 	<?php elseif ($_status === 'posted' && $Waiting !== '' && $_votes): ?><?php if ($_declared && $_empty): ?><a class="bl-btn bl-btn-go" href="#candidates">Enter a candidate</a><?php elseif (!$AutoRoll && !$Roll['rows']): ?><a class="bl-btn bl-btn-go" href="#voters">Add voters</a><?php endif; ?>
 	<?php elseif ($_status === 'closed' && !$CertifyBlocks): ?>
-		<button class="bl-btn bl-btn-go" data-bl-do="certify" data-ballot_id="<?=$_id?>" data-confirm="<?=$_votes ? 'Certify these results? They become public and cannot be changed.' : 'Close this Althing? Its record is kept.'?>"><?=$_votes ? 'Certify results' : 'Close it'?></button>
+		<button class="bl-btn bl-btn-go" data-bl-do="certify" data-ballot_id="<?=$_id?>" data-confirm="<?=$_votes ? 'Certify and publish these results? Everyone can see them, and they cannot be changed.' : 'Close this Althing? Its record is kept.'?>"><?=$_votes ? 'Certify and publish' : 'Close it'?></button>
 	<?php endif; ?>
-	<?php if (in_array($_status, ['posted', 'open'], true)): ?><button class="bl-btn" type="button" data-bl-link="Ballot/show/<?=$_id?>"><i class="fas fa-link" aria-hidden="true"></i>&nbsp; Copy link for members</button><?php endif; ?>
+	<?php if (in_array($_status, ['posted', 'open', 'certified'], true)): ?><button class="bl-btn" type="button" data-bl-link="Ballot/show/<?=$_id?>"><i class="fas fa-link" aria-hidden="true"></i>&nbsp; <?=$_status === 'certified' && $_votes ? 'Copy link to the results' : 'Copy link for members'?></button><?php endif; ?>
 </section>
 <?=bl_to_write($ToWrite, $MayWrite, $Org['kingdom_id'])?>
 
@@ -87,27 +87,29 @@ $_threshold = function ($v, $office = false) { ?>
 	<?php ob_start(); /* The schedule form: first for an election, after the items for an Althing. */ ?>
 	<form class="bl-card" data-bl="update" data-done="Saved." id="bl-dates"><?=$_hid?>
 		<h2>Dates and details</h2>
-		<?php if ($_status === 'draft'): ?><p class="bl-sub"><?=$_election || $_votes || !$Items ? 'These dates are a suggestion' . ($Rules['Corpora'] !== '' && $Org['type'] === 'kingdom' ? ' that fits your corpora' : '') . '. ' : ''?>Times are <?=bl_h(date('T'))?>.</p><?php elseif ($_setup): ?><p class="bl-sub">Times are <?=bl_h(date('T'))?>.</p><?php endif; ?>
+		<?php if ($_status === 'draft'): ?><p class="bl-sub"><?='These dates are a suggestion' . ($Rules['Corpora'] !== '' && $Org['type'] === 'kingdom' ? ' that fits your corpora' : '') . '. '?>Times are <?=bl_h(date('T'))?>.</p><?php elseif ($_setup): ?><p class="bl-sub">Times are <?=bl_h(date('T'))?>.</p><?php endif; ?>
 		<?php if (!$_setup): ?><fieldset disabled><?php endif; ?>
 		<label class="bl-field"><span>Title</span><input type="text" name="title" maxlength="160" value="<?=bl_h($Ballot['title'])?>" required></label>
 		<div class="bl-grid">
 			<?php if ($_election): ?>
 			<label class="bl-field"><span>Members can declare until</span><input type="datetime-local" name="declare_close_at" value="<?=bl_field_time($Ballot['declare_close_at'])?>"></label>
-			<?php else: ?>
-			<label class="bl-field"><span>Meets<?=$_votes || !$Items ? ' <em>if you gather</em>' : ''?></span><input type="datetime-local" name="meeting_at" value="<?=bl_field_time($Ballot['meeting_at'])?>"></label>
-			<label class="bl-field"><span>Where</span><input type="text" name="meeting_place" maxlength="200" value="<?=bl_h($Ballot['meeting_place'])?>"></label>
 			<?php endif; ?>
-			<?php if ($_votes || !$Items || $_setup): $_if = $Items && !$_votes ? ' <em>if there is a vote</em>' : ''; ?>
-			<label class="bl-field"><span>Voting opens<?=$_if?></span><input type="datetime-local" name="vote_open_at" value="<?=bl_field_time($Ballot['vote_open_at'])?>"></label>
-			<label class="bl-field"><span>Voting closes<?=$_if?></span><input type="datetime-local" name="vote_close_at" value="<?=bl_field_time($Ballot['vote_close_at'])?>"></label>
+			<?php /* With nothing to vote on, vote_close_at is when discussion ends. */ $_talk = $Items && !$_votes; ?>
+			<?php if (!$_talk || $_status === 'posted'): ?>
+			<label class="bl-field"><span>Voting opens<?=$_talk ? ' <em>only if you add a vote</em>' : ''?></span><input type="datetime-local" name="vote_open_at" value="<?=bl_field_time($Ballot['vote_open_at'])?>"></label>
 			<?php endif; ?>
+			<label class="bl-field"><span><?=$_talk ? 'Discussion ends' : 'Voting closes'?></span><input type="datetime-local" name="vote_close_at" value="<?=bl_field_time($Ballot['vote_close_at'])?>"></label>
 		</div>
 		<?php if ($_warns || $Ballot['override_note'] || (!$_election && $_status === 'posted' && $Rules['Cites'] && $Org['type'] === 'kingdom')): ?><label class="bl-field"><span>Reason for the timing <em>only if it departs from the corpora; members see this</em></span><input type="text" name="override_note" maxlength="500" value="<?=bl_h($Ballot['override_note'])?>"></label><?php endif; ?>
-		<?php if ($_setup): ?><details<?=$Ballot['description_md'] || $Ballot['discussion_url'] || $Ballot['emergency_basis'] || $Ballot['declare_open_at'] ? ' open' : ''?>><summary>More options</summary><?php endif; ?>
+		<?php if ($_setup): ?><details<?=$Ballot['description_md'] || $Ballot['discussion_url'] || $Ballot['emergency_basis'] || $Ballot['declare_open_at'] || $Ballot['meeting_at'] ? ' open' : ''?>><summary>More options</summary><?php endif; ?>
 		<?php if ($_election): ?>
 		<label class="bl-field"><span>Declarations open <em>leave empty to open them when you post</em></span><input type="datetime-local" name="declare_open_at" value="<?=bl_field_time($Ballot['declare_open_at'])?>"></label>
 		<?php else: ?>
 		<label class="bl-field"><span>Emergency Althing</span><select name="emergency_basis"><option value="">No, a standard Althing</option><?php foreach ($Rules['EmergencyBases'] as $_k => $_l): ?><option value="<?=$_k?>"<?=$Ballot['emergency_basis'] === $_k ? ' selected' : ''?>><?=bl_h($_l)?></option><?php endforeach; ?></select></label>
+		<div class="bl-grid">
+			<label class="bl-field"><span>Meeting <em>if you also gather in person or on a call</em></span><input type="datetime-local" name="meeting_at" value="<?=bl_field_time($Ballot['meeting_at'])?>"></label>
+			<label class="bl-field"><span>Where</span><input type="text" name="meeting_place" maxlength="200" value="<?=bl_h($Ballot['meeting_place'])?>"></label>
+		</div>
 		<?php endif; ?>
 		<label class="bl-field"><span>Discussion link <em>optional</em></span><input type="url" name="discussion_url" maxlength="300" placeholder="https://" value="<?=bl_h($Ballot['discussion_url'])?>"></label>
 		<label class="bl-field"><span>Introduction <em>optional, Markdown</em></span><textarea name="description_md" rows="4" maxlength="8000"><?=bl_h($Ballot['description_md'])?></textarea></label>

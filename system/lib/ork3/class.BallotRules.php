@@ -284,11 +284,16 @@ class BallotRules
             return $out;
         }
 
-        if (empty($ballot['meeting_at']) && !$votable && $items) {
-            $say('block', 'Set when the Althing meets.');
+        // Held online unless it also has a meeting. With nothing to vote on, vote_close_at is when discussion ends.
+        if ($items && !$votable) {
+            if (!$end && !$at('meeting_at')) {
+                $say('block', 'Set when discussion ends.');
+            } elseif (($end ?: $at('meeting_at')) <= $now) {
+                $say('block', 'Discussion would already be over.');
+            }
         }
-        // The Althing is "held" when it meets or when voting opens, whichever is first.
-        $starts = array_filter([$at('meeting_at'), $votable ? $open : 0]);
+        // It is "held" when voting opens, or when it meets if that is sooner.
+        $starts = array_filter([$at('meeting_at'), $votable ? $open : $end]);
         $held   = $starts ? min($starts) : 0;
         if ($park || $held === 0) {
             return $out;
@@ -300,7 +305,7 @@ class BallotRules
         $posted = $at('posted_at') ?: $now;
         $notice = $rules['AlthingNoticeDays'];
         if ($notice && $held - $posted < $notice * 86400) {
-            $say('warn', 'This gives ' . self::days(max(0, $held - $posted)) . ' of notice. The Althing may be held no earlier than ' . $notice . ' days after the agenda is posted: ' . date('F j', $posted + $notice * 86400) . ' if posted now.', 'notice');
+            $say('warn', 'This gives ' . self::days(max(0, $held - $posted)) . ' of notice. ' . ($votable && $held === $open ? 'Voting may open' : 'The Althing may be held') . ' no earlier than ' . $notice . ' days after the agenda is posted: ' . date('F j', $posted + $notice * 86400) . ' if posted now.', 'notice');
         }
         if ($rules['AgendaByFirst'] && $posted >= strtotime(date('Y-m-01', $held))) {
             $say('warn', 'New items go on the agenda before the 1st of the month. Items posted now belong to the ' . date('F', strtotime('first day of next month', $posted)) . ' Althing.', 'agenda');

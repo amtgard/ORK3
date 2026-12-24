@@ -120,7 +120,7 @@ class Ballot extends BallotStore
                 if ($this->waitingOn($b) === '') {
                     $this->open($ballotId);
                 }
-            } elseif ($b['meeting_at'] !== null && $b['meeting_at'] <= $now && !$this->hasVotes($ballotId)) {
+            } elseif (($b['vote_close_at'] ?? $b['meeting_at'] ?? $now . '~') <= $now && !$this->hasVotes($ballotId)) {
                 $this->run('UPDATE ' . DB_PREFIX . 'ballot SET status = \'closed\' WHERE ballot_id = :b AND status = \'posted\'', ['b' => $ballotId]);
             }
             $b = $this->raw($ballotId);
@@ -136,7 +136,7 @@ class Ballot extends BallotStore
             });
             $b = $this->raw($ballotId);
             if ($closed) {
-                $this->tellConductor($b, 'Voting has closed: ' . $b['title'] . '. Check the results and certify them.');
+                $this->tellConductor($b, 'Voting has closed: ' . $b['title'] . '. Check the results, then certify and publish them.');
             }
         }
         return $b;
@@ -346,13 +346,14 @@ class Ballot extends BallotStore
             throw new BallotRefusal('Choose at least one office.');
         }
         $title = self::clip($in['title'] ?? '', 160);
-        if ($title === '') {
-            $title = $kind === 'election' ? ($set['offices'] ? $set['label'] : 'Election') . ', ' . date('F Y') : date('F Y') . ' Althing';
+        $dates = BallotRules::suggestDates($kind, $type === 'park', BallotRules::forKingdom($kid), time());
+        if ($title === '') { // by the month it is voted on
+            $title = $kind === 'election' ? ($set['offices'] ? $set['label'] : 'Election') . ', ' . date('F Y', strtotime($dates['vote_open_at'])) : date('F Y', strtotime($dates['vote_open_at'])) . ' Althing';
         }
-        return $this->atomically(function () use ($uid, $kind, $type, $id, $kid, $title, $pick, $offices) {
+        return $this->atomically(function () use ($uid, $kind, $type, $id, $dates, $title, $pick, $offices) {
             $now = self::now();
             $bid = $this->insert('ballot', ['kind' => $kind, 'scope_type' => $type, 'scope_id' => $id, 'title' => $title, 'created_by' => $uid, 'created_at' => $now, 'updated_at' => $now]
-                + BallotRules::suggestDates($kind, $type === 'park', BallotRules::forKingdom($kid), time()));
+                + $dates);
             if ($kind === 'election') {
                 foreach ($pick as $n => $key) {
                     $this->insert('ballot_item', ['ballot_id' => $bid, 'sort_order' => $n, 'item_type' => 'office', 'title' => $offices[$key]['label'], 'office_key' => $key]);
@@ -438,7 +439,7 @@ class Ballot extends BallotStore
         $this->refuseUnfit($b);
         $now = self::now();
         $this->atomically(function () use ($b, $uid, $ballotId, $now) {
-            $unused = $this->hasVotes($ballotId) ? [] : ['vote_open_at' => null, 'vote_close_at' => null];
+            $unused = $this->hasVotes($ballotId) ? [] : ['vote_open_at' => null]; // vote_close_at is when discussion ends
             $this->patch('ballot', 'ballot_id', $ballotId, ['status' => 'posted', 'posted_at' => $now, 'updated_at' => $now] + $unused);
             $this->log($ballotId, $uid, 'Posted', trim((string) $b['override_note']) !== '' ? 'Timing note: ' . $b['override_note'] : '');
         });
@@ -655,7 +656,7 @@ class Ballot extends BallotStore
                     throw new BallotRefusal('Choose a draft Althing of the same group.');
                 }
             } else {
-                $from       = $b['meeting_at'] ? strtotime($b['meeting_at']) : time();
+                $from       = strtotime((string) ($b['vote_open_at'] ?? $b['vote_close_at'] ?? $b['meeting_at'] ?? self::now()));
                 $toBallotId = $this->start($uid, ['kind' => 'althing', 'scope_type' => $b['scope_type'], 'scope_id' => $b['scope_id'], 'title' => date('F Y', strtotime('first day of next month', $from)) . ' Althing']);
             }
             if ($this->row('SELECT item_id FROM ' . DB_PREFIX . 'ballot_item WHERE ballot_id = :b AND title = :t', ['b' => $toBallotId, 't' => $item['title']]) !== null) {

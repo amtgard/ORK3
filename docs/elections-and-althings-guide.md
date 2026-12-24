@@ -10,14 +10,22 @@ The top of the page always shows which step you are on, what to do now, and the 
 2. **Post it**, then **Copy link for members** and share it. Members declare from that page. Enter in-person declarations under **Candidates**.
 3. **Confirm each candidate.** You get a notification when someone declares. The ORK checks what it knows (eligibility, tests) and marks what you must check yourself (age, term limits). Voting will not open while a candidate is undecided. An office no one stands for is left out.
 4. Voting opens and closes by itself, and voters are told when it opens. One candidate becomes a yes or no vote.
-5. You are told when it closes. Enter paper counts, settle any ties, and **Certify**. Only then do results become public.
+5. You are told when it closes. Enter paper counts, settle any ties, and **Certify and publish**. Members see results only then.
 6. When a winner takes office, press **Seat**. For a result with no majority, press **Set up a run-off**.
 
 An officer who is on the ballot cannot run it. The next officer in line does: Prime Minister, Regent, Monarch, GMR, then Champion.
 
 ## Hold an Althing
 
-Choose **Althing**, then add items:
+An Althing is an online vote. You post the proposals, members vote during a set period, and after it closes you certify and publish what passed.
+
+1. Choose **Althing** and add the items below. Voting dates that fit your kingdom's notice rule are filled in.
+2. **Post it** and share the link, so members can read and discuss before voting opens.
+3. Voting opens and closes by itself, and voters are told when it opens.
+4. You are told when it closes. Check the results, then **Certify and publish**. Members see nothing until you do. **Copy link to the results** gives you something to share.
+
+If you also gather, add the meeting under **More options**. It is never required. An Althing with only discussion items has no vote, just a date discussion ends.
+
 
 | Item | What members do |
 |---|---|
@@ -26,8 +34,6 @@ Choose **Althing**, then add items:
 | Discussion | Nothing to vote on; carry it to the next Althing for a vote |
 | Choose one | Pick from your list |
 | Vote of confidence, Removal | Yes or no on a person in an office |
-
-Posting, voting and certifying work as they do for an election.
 
 ## Vote
 

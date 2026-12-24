@@ -16,7 +16,7 @@ CREATE TABLE IF NOT EXISTS ork_ballot (
   status            ENUM('draft','posted','open','closed','certified','cancelled') NOT NULL DEFAULT 'draft',
   declare_open_at   DATETIME NULL,             -- elections: declarations window
   declare_close_at  DATETIME NULL,
-  meeting_at        DATETIME NULL,             -- althings: when the group meets
+  meeting_at        DATETIME NULL,             -- althings: a meeting held as well as the online vote, if any
   meeting_place     VARCHAR(200) NULL,
   discussion_url    VARCHAR(300) NULL,
   vote_open_at      DATETIME NULL,

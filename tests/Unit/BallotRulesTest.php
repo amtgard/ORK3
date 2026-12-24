@@ -62,6 +62,8 @@ final class BallotRulesTest extends TestCase
     {
         $vote = [['item_type' => 'motion']];
         $this->assertContains('warn II.2.6', $this->check(['meeting_at' => '2027-01-20 19:00:00'], [['item_type' => 'discussion']]));
+        $this->assertSame(['block '], $this->check([], [['item_type' => 'discussion']]));
+        $this->assertSame([], $this->check(['vote_close_at' => '2027-02-12 19:00:00'], [['item_type' => 'discussion']]), 'discussion needs an end, not a meeting');
         $ok = $this->check(['meeting_at' => '2027-02-05 19:00:00', 'vote_open_at' => '2027-02-05 19:00:00', 'vote_close_at' => '2027-02-12 19:00:00'], $vote);
         $this->assertSame(['info II.2.7'], $ok);
         // Sixteen days' notice, but posted inside the month it would be held in.

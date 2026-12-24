@@ -318,13 +318,31 @@ final class BallotTest extends TestCase
         $this->assertSame('posted', $this->b->load($id)['status']);
     }
 
+    public function testAnAlthingIsAnOnlineVoteThenCertifiedAndPublished(): void
+    {
+        $id   = $this->b->create($this->pm, ['kind' => 'althing', 'scope_type' => 'kingdom', 'scope_id' => 17]);
+        $item = $this->b->saveItem($this->pm, $id, ['item_type' => 'motion', 'title' => 'Buy loaner gear']);
+        $this->b->post($this->pm, $id);
+        $this->assertNull($this->b->load($id)['meeting_at'], 'the suggested dates are enough to post');
+        $ann = $this->voter('ann');
+        $this->openNow($id);
+        $this->b->load($id);
+        $this->b->cast($ann, $id, [$item => 'yes']);
+        $this->closeNow($id);
+        $this->assertNull($this->b->results($this->b->load($id), false), 'members wait for the officers');
+        $this->b->certify($this->pm, $id);
+        $this->assertSame('passed', $this->b->results($this->b->load($id), false)[$item]['outcome']);
+    }
+
     public function testADiscussionItemIsCarriedToAVote(): void
     {
         $id = $this->b->create($this->pm, ['kind' => 'althing', 'scope_type' => 'kingdom', 'scope_id' => 17]);
         $item = $this->b->saveItem($this->pm, $id, ['item_type' => 'discussion', 'title' => 'Move the coronation']);
-        $this->b->update($this->pm, $id, ['meeting_at' => self::in('+60 days'), 'override_note' => 'test']);
+        $this->b->update($this->pm, $id, ['vote_close_at' => self::in('+60 days'), 'override_note' => 'test']);
         $this->b->post($this->pm, $id);
-        $this->set($id, ['meeting_at' => self::in('-1 minute')]);
+        $row = $this->b->load($id);
+        $this->assertSame(['posted', null, null], [$row['status'], $row['vote_open_at'], $row['meeting_at']], 'online: no meeting is asked for');
+        $this->set($id, ['vote_close_at' => self::in('-1 minute')]);
         $this->assertSame('closed', $this->b->load($id)['status']);
         $next = $this->b->carry($this->pm, $item);
         $this->assertSame(['motion', 'Move the coronation'], [$this->items($next)[0]['item_type'], $this->items($next)[0]['title']]);

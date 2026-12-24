@@ -11,13 +11,13 @@ $_line = function ($b) {
 	switch ($b['status']) {
 		case 'draft': return 'Not posted yet';
 		case 'open': return 'Voting closes ' . bl_time($b['vote_close_at']);
-		case 'closed': return $b['vote_close_at'] ? 'Voting closed ' . bl_time($b['vote_close_at']) : 'Met ' . bl_time($b['meeting_at']);
+		case 'closed': return ($b['vote_open_at'] ? 'Voting closed ' : 'Discussion ended ') . bl_time($b['vote_close_at'] ?? $b['meeting_at']);
 		case 'certified': return 'Certified ' . bl_when($b['certified_at'], 'M j, Y');
 		case 'cancelled': return 'Cancelled';
 	}
 	if ($b['kind'] === 'election' && $b['declare_close_at'] > date('Y-m-d H:i:s')) { return 'Declarations close ' . bl_time($b['declare_close_at']); }
 	if ($b['vote_open_at']) { return 'Voting opens ' . bl_time($b['vote_open_at']); }
-	return 'Meets ' . bl_time($b['meeting_at']);
+	return 'Open for discussion until ' . bl_time($b['vote_close_at'] ?? $b['meeting_at']);
 };
 $_list = function ($rows) use ($_line, $Todo) {
 	foreach ($rows as $b) {
@@ -42,8 +42,11 @@ $_list = function ($rows) use ($_line, $Todo) {
 		<section class="bl-card"><h2>How an election works</h2><ol class="bl-how">
 			<li><strong>Start it.</strong> Dates are filled in for you.</li><li><strong>Post it</strong> and share the link. Members declare for office on that page.</li>
 			<li><strong>Confirm each candidate.</strong> The ORK checks what it can and lists the rest.</li><li><strong>Voting opens and closes by itself.</strong> The ORK works out who can vote and tells them.</li>
-			<li><strong>Certify the results.</strong> They become public, and you can seat the winners.</li></ol>
-			<p class="bl-sub">An Althing works the same way, with an agenda in place of candidates. If you are on the ballot, another officer runs it.</p></section>
+			<li><strong>Certify and publish the results.</strong> Then seat the winners.</li></ol>
+			<p class="bl-sub">If you are on the ballot, another officer runs it.</p></section>
+		<section class="bl-card"><h2>How an Althing works</h2><ol class="bl-how">
+			<li><strong>Start it</strong> and add the proposals. Dates are filled in for you.</li><li><strong>Post it</strong> and share the link, so members can read and discuss.</li>
+			<li><strong>Members vote online.</strong> Voting opens and closes by itself.</li><li><strong>Certify and publish</strong> what passed.</li></ol></section>
 		<?php endif; ?>
 		<?php if ($_past): ?>
 		<section class="bl-card"><h2>Past</h2><ul class="bl-list"><?php $_list($_past); ?></ul></section>

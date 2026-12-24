@@ -17,8 +17,9 @@ $_votes  = array_filter($Items, function ($i) { return $i['item_type'] !== 'disc
 	<div class="bl-head-row"><?=bl_status($_status)?><?php if ($Ballot['emergency_basis']): ?><span class="bl-pill bl-pill-closed">Emergency</span><?php endif; ?></div>
 	<dl class="bl-facts">
 		<?php if ($Ballot['kind'] === 'election' && in_array($_status, ['posted', 'draft'], true)): ?><dt>Declarations</dt><dd><?=$Ballot['declare_open_at'] ? bl_time($Ballot['declare_open_at']) . ' to ' : 'Close '?><?=bl_time($Ballot['declare_close_at'])?></dd><?php endif; ?>
-		<?php if ($Ballot['meeting_at']): ?><dt>Meets</dt><dd><?=bl_time($Ballot['meeting_at'])?><?=$Ballot['meeting_place'] ? ', ' . bl_h($Ballot['meeting_place']) : ''?></dd><?php endif; ?>
-		<?php if ($_votes): ?><dt>Voting</dt><dd><?=bl_time($Ballot['vote_open_at'])?> to <?=bl_time($Ballot['vote_close_at'])?></dd><?php endif; ?>
+		<?php if ($_votes): ?><dt>Voting</dt><dd><?=bl_time($Ballot['vote_open_at'])?> to <?=bl_time($Ballot['vote_close_at'])?>, online</dd>
+		<?php elseif ($Ballot['vote_close_at']): ?><dt>Open until</dt><dd><?=bl_time($Ballot['vote_close_at'])?></dd><?php endif; ?>
+		<?php if ($Ballot['meeting_at']): ?><dt>Meeting</dt><dd><?=bl_time($Ballot['meeting_at'])?><?=$Ballot['meeting_place'] ? ', ' . bl_h($Ballot['meeting_place']) : ''?></dd><?php endif; ?>
 		<?php if ($Ballot['emergency_basis']): ?><dt>Called by</dt><dd><?=bl_h($Rules['EmergencyBases'][$Ballot['emergency_basis']] ?? '')?></dd><?php endif; ?>
 		<?php if ($Standing['conductor']): ?><dt>Run by</dt><dd><a href="<?=UIR?>Player/profile/<?=$Standing['conductor']['mundane_id']?>"><?=bl_h($Standing['conductor']['persona'])?></a>, <?=bl_h($Standing['conductor']['role'])?></dd><?php endif; ?>
 		<?php if ($Ballot['discussion_url']): ?><dt>Discussion</dt><dd><a href="<?=bl_h($Ballot['discussion_url'])?>" rel="noopener nofollow"><?=bl_h(preg_replace('~^https?://~', '', $Ballot['discussion_url']))?></a></dd><?php endif; ?>
@@ -37,8 +38,8 @@ $_votes  = array_filter($Items, function ($i) { return $i['item_type'] !== 'disc
 <?php elseif ($_canIds): $_pick = count($_canIds); ?>
 <div class="bl-note bl-note-good"><strong>You can vote.</strong> <?=$_pick === 1 ? 'Make your choice' : 'Make your ' . $_pick . ' choices'?> below, then press Review and cast. Voting closes <?=bl_time($Ballot['vote_close_at'])?>.</div>
 <?php elseif ($Voter['state'] === 'voted'): ?>
-<div class="bl-note bl-note-good"><i class="fas fa-check" aria-hidden="true"></i> <?=$Voter['method'] === 'paper' ? 'You voted on paper.' : 'Your vote is in.'?><?=$_status === 'certified' ? '' : ' Results appear here once they are certified.'?></div>
-<?php elseif ($Voter['state'] === 'guest' && in_array($_status, ['posted', 'open'], true)): ?>
+<div class="bl-note bl-note-good"><i class="fas fa-check" aria-hidden="true"></i> <?=$Voter['method'] === 'paper' ? 'You voted on paper.' : 'Your vote is in.'?><?=$_status === 'certified' ? '' : ' Results appear here once an officer certifies them.'?></div>
+<?php elseif ($Voter['state'] === 'guest' && $_votes && in_array($_status, ['posted', 'open'], true)): ?>
 <div class="bl-note bl-head-row"><span><?=$_status === 'open' ? 'Log in with your ORK account to vote.' : 'Log in to see whether you can vote' . ($Ballot['kind'] === 'election' ? ' or to declare for office' : '') . '.'?></span><a class="bl-btn bl-btn-go" href="<?=UIR?>Login/login/Ballot/show/<?=$_id?>">Log in</a></div>
 <?php elseif ($Voter['state'] === 'eligible' && $_votes): ?>
 <div class="bl-note bl-note-good"><i class="fas fa-check" aria-hidden="true"></i> You are eligible to vote as of today. Voting opens <?=bl_time($Ballot['vote_open_at'])?>, and you will get a notification.</div>
@@ -47,8 +48,8 @@ $_votes  = array_filter($Items, function ($i) { return $i['item_type'] !== 'disc
 <?php elseif ($Voter['state'] === 'not_eligible' && $_votes && $IsMember): ?>
 <div class="bl-note bl-note-bad"><strong><?=$_status === 'open' ? 'You cannot vote on this.' : 'You could not vote on this today.'?></strong> <?=bl_h(implode(' ', $Voter['missing']))?>
 	<?=$Standing['conductor'] ? 'If that is wrong, tell <a href="' . UIR . 'Player/profile/' . $Standing['conductor']['mundane_id'] . '">' . bl_h($Standing['conductor']['persona']) . '</a>, who can correct the list of voters' . ($_status === 'open' ? ' until voting closes' : '') . '.' : ''?></div>
-<?php elseif ($_status === 'closed'): ?>
-<div class="bl-note">Voting has closed. Results appear here once they are certified.</div>
+<?php elseif ($_status === 'closed' && $_votes): ?>
+<div class="bl-note">Voting has closed. Results appear here once an officer certifies them.</div>
 <?php elseif ($Voter['state'] === 'can' && !$_canIds): ?>
 <div class="bl-note">Nothing on this ballot is open to you. Class guild contests are voted on by that guild's members.</div>
 <?php endif; ?>

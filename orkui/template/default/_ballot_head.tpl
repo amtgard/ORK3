@@ -21,7 +21,7 @@ if (!function_exists('bl_h')) {
 		return $out . '</ol>';
 	}
 	function bl_status($s) {
-		$label = ['draft' => 'Draft', 'posted' => 'Posted', 'open' => 'Voting open', 'closed' => 'Counting', 'certified' => 'Certified', 'cancelled' => 'Cancelled',
+		$label = ['draft' => 'Draft', 'posted' => 'Posted', 'open' => 'Voting open', 'closed' => 'Closed', 'certified' => 'Certified', 'cancelled' => 'Cancelled',
 			'submitted' => 'With the committee', 'returned' => 'Changes requested', 'finalized' => 'Ready for an Althing', 'scheduled' => 'On an agenda', 'passed' => 'Passed', 'failed' => 'Did not pass', 'withdrawn' => 'Withdrawn'][$s] ?? $s;
 		return '<span class="bl-pill bl-pill-' . bl_h($s) . '">' . bl_h($label) . '</span>';
 	}
