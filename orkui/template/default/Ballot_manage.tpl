@@ -24,7 +24,7 @@ $_runoffs  = $_status === 'certified' ? count(array_filter($Items, function ($i)
 $_steps    = $_election ? ['setup' => 'Set it up', 'declare' => 'Members declare', 'decide' => 'Confirm candidates', 'vote' => 'Voting', 'count' => 'Certify and publish', 'done' => 'Seat winners']
 	: ($_votes || !$Items ? ['setup' => 'Set the agenda', 'notice' => 'Members read it', 'vote' => 'Online voting', 'count' => 'Certify and publish', 'done' => 'Published'] : ['setup' => 'Set the agenda', 'notice' => 'Discussion', 'count' => 'Close it', 'done' => 'Done']);
 $_step     = ['draft' => 'setup', 'open' => 'vote', 'closed' => 'count', 'certified' => 'done'][$_status] ?? ($_election ? ($_declared ? 'decide' : 'declare') : 'notice');
-$_first    = $_votes && in_array($_status, ['closed', 'certified'], true) ? 'results' : ($_pending && $_setup ? 'candidates' : ($_status === 'open' ? 'voters' : 'setup'));
+$_first    = $_votes && in_array($_status, ['closed', 'certified'], true) ? 'results' : ($_pending && $_setup ? 'candidates' : ($_status === 'open' ? ($Results !== null ? 'results' : 'voters') : 'setup'));
 $_hid      = '<input type="hidden" name="ballot_id" value="' . $_id . '">';
 $_msg      = '<p class="bl-msg" role="alert" hidden></p>';
 $_types    = ['corpora' => 'Corpora change', 'motion' => 'Vote', 'confidence' => 'Vote of confidence', 'removal' => 'Removal from office', 'poll' => 'Choose one', 'discussion' => 'Discussion', 'office' => 'Office'];
@@ -32,6 +32,8 @@ $_tabs     = ['setup' => $_election ? 'Setup' : 'Agenda'];
 if ($_election) { $_tabs['candidates'] = 'Candidates' . ($_pending ? ' (' . $_pending . ')' : ''); }
 if ($_votes) { $_tabs['voters'] = 'Voters'; }
 if ($_votes && in_array($_status, ['closed', 'certified', 'cancelled'], true)) { $_tabs['results'] = 'Results'; }
+$_live     = $_status === 'open' && $Results !== null; // the Prime Minister's running counts
+if ($_live) { $_tabs['results'] = 'Votes so far'; }
 $_tabs['history'] = 'History';
 $_player = function ($name, $label) { ?>
 	<div class="bl-field bl-player" data-bl-player="<?=$name?>"><span id="lbl-<?=$name?>"><?=bl_h($label)?></span><input type="text" autocomplete="off" role="combobox" aria-expanded="false" aria-label="<?=bl_h($label)?>" placeholder="Search by persona"><input type="hidden" name="<?=$name?>"><ul role="listbox" hidden></ul></div>
@@ -59,7 +61,7 @@ $_threshold = function ($v, $office = false) { ?>
 	<?php elseif ($_status === 'posted'): ?>
 		<p><strong>Nothing to do for now.</strong> Members can discuss it until <?=bl_time($Ballot['vote_close_at'] ?? $Ballot['meeting_at'])?>.</p>
 	<?php elseif ($_status === 'open'): ?>
-		<p><strong><?=$Turnout['voted']?> of <?=$Turnout['voters']?> have voted.</strong> Voting closes by itself <?=bl_time($Ballot['vote_close_at'])?>. No one can see the count until then, you included.</p>
+		<p><strong><?=$Turnout['voted']?> of <?=$Turnout['voters']?> have voted.</strong> Voting closes by itself <?=bl_time($Ballot['vote_close_at'])?>. <?=$_live ? 'As Prime Minister you can see the votes so far below. Members and other officers cannot.' : 'Until then only the Prime Minister can see the count, and not while they are on the ballot.'?></p>
 	<?php elseif ($_status === 'closed'): ?>
 		<p><strong><?=!$_votes ? 'Discussion has ended. Carry items to a vote under Agenda, then close it.' : ($CertifyBlocks ? 'Settle these, then certify and publish.' : 'Check the results below, then certify and publish them.')?></strong><?=$_votes ? ' Members cannot see them until you do.' : ''?></p>
 	<?php elseif ($_status === 'certified'): ?>
@@ -255,6 +257,7 @@ $_threshold = function ($v, $office = false) { ?>
 
 <?php if (isset($_tabs['results'])): ?>
 <div id="pane-results" role="tabpanel" aria-labelledby="tab-results" class="bl-pane" hidden>
+	<?php if ($_live): ?><p class="bl-sub">Online votes so far. Paper votes are added after voting closes. Reload the page to update.</p><?php endif; ?>
 	<?php if ($Results === null): ?><p class="bl-empty">Cancelled votes are not counted.</p><?php endif; ?>
 	<?php if ($_status === 'closed' && ($Turnout['paper'] > 0 || array_filter($Results ?? [], function ($r) { return array_sum($r['paper'] ?? []) > 0; }))): ?>
 	<form class="bl-card" data-bl="paper_counts"><h2>Paper counts</h2><?=$_hid?><p><?=$Turnout['paper']?> <?=$Turnout['paper'] === 1 ? 'person is' : 'people are'?> marked as voting on paper. Blank or spoiled answers can be left out.</p>
@@ -263,7 +266,7 @@ $_threshold = function ($v, $office = false) { ?>
 		<?=$_msg?><button class="bl-btn bl-btn-go">Save paper counts</button></form>
 	<?php endif; ?>
 	<?php foreach ($Items as $_it): $_r = $Results[$_it['item_id']] ?? null; if (!$_r) { continue; } $_ch = Ballot::choices($_it); $_seat = $_status === 'certified' ? Ballot::seating($_it) : null; ?>
-	<section class="bl-card"><h2><?=bl_h($_it['title'])?></h2><?=bl_result($_it, $_r)?>
+	<section class="bl-card"><h2><?=bl_h($_it['title'])?></h2><?=bl_result($_it, $_r, $_live)?>
 		<?php if ($_status === 'closed' && $PaperBlock === '' && ($_r['outcome'] === 'tied' || !empty($_r['broken']))): ?>
 		<form data-bl="tie"><input type="hidden" name="item_id" value="<?=$_it['item_id']?>"><p><?=$_r['breaker'] ? bl_h($_r['breaker']['persona']) . ' (' . bl_h($_r['breaker']['role']) . ') breaks the tie.' : 'No seated officer can break this tie.'?><?=bl_cite($Rules['Cites']['tie'] ?? '')?> They can do it from the member view, or you can record what they decided.</p>
 			<div class="bl-choices bl-choices-row"><?php foreach ($_r['leaders'] as $_k): ?><label class="bl-choice"><input type="radio" name="choice" value="<?=bl_h($_k)?>" required<?=(string) $_it['winner_choice'] === (string) $_k ? ' checked' : ''?>><span><?=bl_h($_ch[$_k])?></span></label><?php endforeach; ?></div>

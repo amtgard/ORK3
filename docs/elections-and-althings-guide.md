@@ -49,7 +49,7 @@ Mark people who vote on paper under **Voters**. They cannot then vote online, an
 
 ## Secrecy
 
-The ORK records who voted and, separately, what was voted, with nothing joining the two. No one sees counts before voting closes. In a very small vote, or one where everyone agrees, the result itself can still reveal how someone voted. A ballot cannot be changed once cast.
+The ORK records who voted and, separately, what was voted, with nothing joining the two. While voting is open, only the Prime Minister of the group that is voting sees the running totals: the kingdom's on a kingdom vote, the park's on a park vote. They lose that view while they are on the ballot. Totals never say who cast a vote, but a Prime Minister who watches both the totals and the list of who has voted could work out some votes as they come in. In a very small vote, or one where everyone agrees, the result itself can still reveal how someone voted. A ballot cannot be changed once cast.
 
 ## Vote on a corpora change
 

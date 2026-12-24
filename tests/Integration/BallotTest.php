@@ -59,7 +59,7 @@ final class BallotTest extends TestCase
         $this->b->cast($b, $id, [$item => (string) $ca]);
         $this->b->cast($c, $id, [$item => (string) $cb]);
         $this->refused('already voted', fn () => $this->b->cast($c, $id, [$item => (string) $ca]));
-        $this->assertNull($this->b->results($this->b->load($id), true), 'nobody sees counts while voting is open');
+        $this->assertNull($this->b->results($this->b->load($id), true), 'results wait for voting to close');
 
         $this->closeNow($id);
         $row = $this->b->load($id);
@@ -156,6 +156,49 @@ final class BallotTest extends TestCase
         $this->assertStringContainsString('Voting has closed', $last($this->pm));
         $this->b->certify($this->pm, $id);
         $this->assertNull($todo($this->pm));
+    }
+
+    public function testThePrimeMinisterSeesVotesInProgressAtTheirLevel(): void
+    {
+        $monarch = $this->seated('Monarch');
+        [$id, $item] = $this->election();
+        $ann = $this->voter('ann');
+        $this->stand($item, $ann);
+        $this->assertNull($this->b->progress($this->pm, $this->b->load($id)), 'nothing before voting opens');
+        $this->openNow($id);
+        $this->b->load($id);
+        $this->b->cast($ann, $id, [$item => 'yes']);
+        $row = $this->b->load($id);
+        $this->assertSame(1, $this->b->progress($this->pm, $row)[$item]['counts']['yes']);
+        $parkPm = $this->voter('parkpm');
+        $this->pdo->exec('INSERT INTO ' . DB_PREFIX . "officer (kingdom_id, park_id, mundane_id, role, authorization_id, system) VALUES (17, {$this->parkId}, $parkPm, 'Prime Minister', 0, 0)");
+        foreach (['another officer' => $monarch, 'a voter' => $ann, 'a guest' => 0, 'a park PM, on a kingdom vote' => $parkPm] as $who => $uid) {
+            $this->assertNull($this->b->progress($uid, $row), $who);
+        }
+
+        $park = $this->b->create($this->pm, ['kind' => 'althing', 'scope_type' => 'park', 'scope_id' => $this->parkId]);
+        $vote = $this->b->saveItem($this->pm, $park, ['item_type' => 'motion', 'title' => 'New loaner gear']);
+        $this->b->post($this->pm, $park);
+        $this->openNow($park);
+        $row = $this->b->load($park);
+        $this->assertSame('open', $row['status']);
+        $this->assertArrayHasKey($vote, $this->b->progress($parkPm, $row) ?? []);
+        $this->assertNull($this->b->progress($this->pm, $row), 'a kingdom PM, on a park vote');
+        $this->pdo->exec('DELETE FROM ' . DB_PREFIX . "officer WHERE mundane_id = $parkPm");
+    }
+
+    public function testAPrimeMinisterOnTheBallotDoesNotSeeItInProgress(): void
+    {
+        $monarch = $this->seated('Monarch');
+        [$id, $item] = $this->election();
+        $this->b->declare($this->pm, $item, '', true);
+        $c = (int) $this->pdo->query('SELECT candidate_id FROM ' . DB_PREFIX . "ballot_candidate WHERE item_id = $item")->fetchColumn();
+        $this->b->decideCandidate($monarch, $c, true, '');
+        $this->openNow($id);
+        $row = $this->b->load($id);
+        $this->assertSame('open', $row['status']);
+        $this->assertNull($this->b->progress($this->pm, $row));
+        $this->assertNull($this->b->progress($monarch, $row), 'running it in their place does not open the count');
     }
 
     public function testOneCandidateGetsAVoteOfConfidence(): void

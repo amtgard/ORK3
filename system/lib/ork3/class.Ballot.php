@@ -1179,9 +1179,22 @@ class Ballot extends BallotStore
      */
     public function results(array $b, bool $manager): ?array
     {
-        if ($b['status'] !== 'certified' && !($manager && $b['status'] === 'closed')) {
-            return null;
-        }
+        return $b['status'] === 'certified' || ($manager && $b['status'] === 'closed') ? $this->tally($b) : null;
+    }
+
+    /**
+     * Counts so far while voting is open, for the Prime Minister of the group that is
+     * voting: the kingdom's on a kingdom vote, the park's on a park vote. Not while
+     * they are on the ballot themselves. Null for anyone else.
+     */
+    public function progress(int $uid, array $b): ?array
+    {
+        $c = $b['status'] === 'open' && $uid > 0 ? $this->standing($uid, $b)['conductor'] : null;
+        return $c !== null && $c['role'] === 'Prime Minister' && $c['mundane_id'] === $uid ? $this->tally($b) : null;
+    }
+
+    private function tally(array $b): array
+    {
         $id    = $b['ballot_id'];
         $votes = [];
         foreach ($this->rows('SELECT c.item_id, c.choice, COUNT(*) AS n FROM ' . DB_PREFIX . 'ballot_cast c JOIN ' . DB_PREFIX . 'ballot_item i ON i.item_id = c.item_id WHERE i.ballot_id = :b GROUP BY c.item_id, c.choice', ['b' => $id]) as $r) {

@@ -133,8 +133,8 @@ if (!function_exists('bl_h')) {
 		if (trim((string) $p['note']) !== '') { $out .= '<dt>Note</dt><dd>' . nl2br(bl_h($p['note'])) . '</dd>'; }
 		return $out . '</dl>';
 	}
-	/** Counts for one item, most first. */
-	function bl_result($item, $r) {
+	/** Counts for one item, most first. $live: voting is still open, so nothing is decided. */
+	function bl_result($item, $r, $live = false) {
 		$choices = Ballot::choices($item);
 		$counts  = $r['counts'];
 		$abstain = $counts['abstain'] ?? 0;
@@ -143,13 +143,13 @@ if (!function_exists('bl_h')) {
 		$who  = $item['item_type'] === 'office' ? ($item['standing'][0]['persona'] ?? '') : '';
 		$said = ['elected' => $r['label'] . ($item['item_type'] === 'poll' ? ' chosen' : ' elected'), 'passed' => $item['item_type'] === 'office' ? $who . ' elected' : 'Passed', 'failed' => $item['item_type'] === 'office' ? $who . ' was not elected' : 'Did not pass',
 			'tied' => 'Tied', 'runoff' => 'No majority', 'no_votes' => 'No votes cast'][$r['outcome']];
-		$out  = '<div class="bl-result"><p class="bl-outcome bl-outcome-' . bl_h($r['outcome']) . '">' . bl_h($said) . '</p><table class="bl-count"><tbody>';
+		$out  = '<div class="bl-result">' . ($live ? '' : '<p class="bl-outcome bl-outcome-' . bl_h($r['outcome']) . '">' . bl_h($said) . '</p>') . '<table class="bl-count"><tbody>';
 		foreach ($counts as $key => $n) {
 			$pct  = $r['decided'] ? round(100 * $n / $r['decided']) : 0;
-			$won  = (string) $key === (string) $r['winner'];
+			$won  = !$live && (string) $key === (string) $r['winner'];
 			$out .= '<tr' . ($won ? ' class="is-won"' : '') . '><th scope="row">' . bl_h($choices[$key] ?? $key) . '</th><td class="bl-bar"><span style="width:' . $pct . '%"></span></td><td class="bl-num">' . (int) $n . '</td><td class="bl-num">' . $pct . '%</td></tr>';
 		}
-		$need = $r['needed'] ? $r['needed'] . ' of ' . $r['decided'] . ' votes needed' . ($item['threshold'] === 'two_thirds' ? ' (two thirds)' : ' (majority)') : 'Most votes wins';
+		$need = $live ? $r['decided'] . ' so far' : ($r['needed'] ? $r['needed'] . ' of ' . $r['decided'] . ' votes needed' . ($item['threshold'] === 'two_thirds' ? ' (two thirds)' : ' (majority)') : 'Most votes wins');
 		$out .= '</tbody></table><p class="bl-sub">' . $need . ($abstain ? ' &middot; ' . (int) $abstain . ' abstained' : '') . '</p>';
 		if ($item['tiebreak_by']) {
 			$out .= '<p class="bl-sub">Tie broken by ' . bl_h($item['tiebreaker']) . ($item['tiebreak_note'] ? ': ' . bl_h($item['tiebreak_note']) : '') . '</p>';

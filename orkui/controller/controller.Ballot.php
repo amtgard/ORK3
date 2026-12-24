@@ -176,7 +176,7 @@ class Controller_Ballot extends Controller
         $this->data['Roll']          = $b->roll($uid, $row['ballot_id']);
         $this->data['AutoRoll']      = $b->rollIsAutomatic($row);
         $this->data['Turnout']       = $b->turnout($row['ballot_id']);
-        $this->data['Results']       = $b->results($row, true);
+        $this->data['Results']       = $b->results($row, true) ?? $b->progress($uid, $row);
         $this->data['CertifyBlocks'] = $row['status'] === 'closed' ? $b->certifyBlocks($row) : [];
         $this->data['PaperBlock']    = $row['status'] === 'closed' ? $b->paperBlock($row['ballot_id']) : '';
         $this->data['Log']           = $b->logEntries($row['ballot_id']);
