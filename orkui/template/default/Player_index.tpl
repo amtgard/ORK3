@@ -165,7 +165,7 @@
 		<tbody>
 			<?php foreach ($UpcomingRsvps as $rsvp) : ?>
 			<tr>
-				<td><?=$rsvp['EventName'] ?></td>
+				<td><?=Event::StatusPrefix($rsvp['OccurrenceStatus'] ?? 'scheduled') . htmlspecialchars($rsvp['EventName']) ?></td>
 				<td><?=date('Y-m-d', strtotime($rsvp['EventStart'])) ?></td>
 				<td><?=date('Y-m-d', strtotime($rsvp['EventEnd'])) ?></td>
 				<?php if ($IsOwnProfile) : ?>

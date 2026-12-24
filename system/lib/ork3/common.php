@@ -366,7 +366,10 @@ function ork_event_jsonld($args)
         '@context'            => 'https://schema.org',
         '@type'               => 'Event',
         'name'                => trim((string)($args['name'] ?? '')),
-        'eventStatus'         => 'https://schema.org/EventScheduled',
+        'eventStatus'         => 'https://schema.org/' . (array(
+            'cancelled' => 'EventCancelled',
+            'postponed' => 'EventPostponed',
+        )[$args['status'] ?? ''] ?? 'EventScheduled'),
         'eventAttendanceMode' => 'https://schema.org/OfflineEventAttendanceMode',
     );
     if ($ld['name'] === '') {

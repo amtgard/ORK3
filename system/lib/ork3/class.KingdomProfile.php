@@ -248,7 +248,7 @@ class KingdomProfile extends Ork3
         $evtSql = '
             SELECT e.event_id, e.name, e.park_id, e.status, e.mundane_id AS event_creator,
                    p.name AS park_name, p.abbreviation AS park_abbr,
-                   cd.event_start, cd.event_calendardetail_id AS next_detail_id, e.has_heraldry,
+                   cd.event_start, cd.event_calendardetail_id AS next_detail_id, cd.occurrence_status, e.has_heraldry,
                    COALESCE(rsvp.rsvp_going, 0) AS rsvp_going,
                    COALESCE(rsvp.rsvp_interested, 0) AS rsvp_interested,
                    ' . $royalSelectCols . ',
@@ -296,6 +296,7 @@ class KingdomProfile extends Ork3
                 'RegentRsvp' => (int) $evtResult->regent_rsvp,
                 'MyRsvp' => (string) ($evtResult->my_rsvp ?? ''),
                 'Status' => $rowStatus,
+                'OccurrenceStatus' => (string) $evtResult->occurrence_status,
                 '_IsParkEvent' => (int) $evtResult->park_id > 0,
             ];
         }
@@ -348,7 +349,7 @@ class KingdomProfile extends Ork3
         $fallbackHeraldry = HTTP_EVENT_HERALDRY . '00000.jpg';
 
         $evtSql = 'SELECT e.event_id, e.name, e.park_id, p.name AS park_name, p.abbreviation AS park_abbr,
-                   cd.event_start, cd.event_calendardetail_id AS next_detail_id, e.has_heraldry,
+                   cd.event_start, cd.event_calendardetail_id AS next_detail_id, cd.occurrence_status, e.has_heraldry,
                    (SELECT COUNT(*) FROM ' . DB_PREFIX . 'event_rsvp WHERE event_calendardetail_id = cd.event_calendardetail_id AND status = \'going\') AS rsvp_going,
                    (SELECT COUNT(*) FROM ' . DB_PREFIX . 'event_rsvp WHERE event_calendardetail_id = cd.event_calendardetail_id AND status = \'interested\') AS rsvp_interested
             FROM ' . DB_PREFIX . 'event e
@@ -357,6 +358,7 @@ class KingdomProfile extends Ork3
                 AND cd.event_start >  DATE_ADD(NOW(), INTERVAL ' . $startMonths . ' MONTH)
                 AND cd.event_start <= DATE_ADD(NOW(), INTERVAL ' . $endMonths . ' MONTH)
             WHERE e.kingdom_id IN (' . $statsEvtKids . ')
+              AND e.status = \'published\'
             ORDER BY cd.event_start, p.name, e.name';
 
         $this->db->Clear();
@@ -384,6 +386,7 @@ class KingdomProfile extends Ork3
                 'RsvpGoing' => (int) $evtResult->rsvp_going,
                 'RsvpInterested' => (int) $evtResult->rsvp_interested,
                 'IsParkEvent' => (int) $evtResult->park_id > 0,
+                'OccurrenceStatus' => (string) $evtResult->occurrence_status,
             ];
         }
 
@@ -428,7 +431,7 @@ class KingdomProfile extends Ork3
 
         $sql = 'SELECT e.event_id, e.name, p.name AS park_name,
                    cd.event_calendardetail_id, cd.event_start, cd.event_end,
-                   cd.description, cd.url,
+                   cd.description, cd.url, cd.occurrence_status, cd.status_note,
                    cd.address, cd.city, cd.province, cd.postal_code, cd.country
             FROM ' . DB_PREFIX . 'event e
             LEFT JOIN ' . DB_PREFIX . 'park p ON p.park_id = e.park_id
@@ -436,6 +439,7 @@ class KingdomProfile extends Ork3
                 AND cd.event_start >= CURDATE()
                 AND cd.event_start <= DATE_ADD(NOW(), INTERVAL 12 MONTH)
             WHERE e.kingdom_id IN (' . $statsEvtKids . ')
+              AND e.status = \'published\'
             ORDER BY cd.event_start ASC';
 
         $this->db->Clear();
@@ -468,9 +472,15 @@ class KingdomProfile extends Ork3
             $lines[] = 'DTSTAMP:' . $dtstamp;
             $lines[] = 'DTSTART:' . $dtstart;
             $lines[] = 'DTEND:' . $dtend;
-            $lines[] = self::icsFold('SUMMARY:' . self::icsEscape($result->name));
-            if (!empty($result->description)) {
-                $lines[] = self::icsFold('DESCRIPTION:' . self::icsEscape(strip_tags($result->description)));
+            // Stated for calendars that honour STATUS, and in the title for those that do not.
+            $occurrenceStatus = (string) $result->occurrence_status;
+            $lines[] = self::icsFold('SUMMARY:' . self::icsEscape(Event::StatusPrefix($occurrenceStatus) . $result->name));
+            if ($occurrenceStatus !== 'scheduled') {
+                $lines[] = 'STATUS:' . ($occurrenceStatus === 'cancelled' ? 'CANCELLED' : 'TENTATIVE');
+            }
+            $description = trim((string) $result->status_note . "\n\n" . strip_tags((string) $result->description));
+            if ($description !== '') {
+                $lines[] = self::icsFold('DESCRIPTION:' . self::icsEscape($description));
             }
             if (!empty($location)) {
                 $lines[] = self::icsFold('LOCATION:' . self::icsEscape($location));
@@ -611,7 +621,7 @@ class KingdomProfile extends Ork3
 
         $evtSql = 'SELECT e.event_id, e.name, e.park_id, e.kingdom_id, e.status, e.mundane_id AS event_creator,
                    p.abbreviation AS park_abbr,
-                   cd.event_start, cd.event_end, cd.event_calendardetail_id AS detail_id,
+                   cd.event_start, cd.event_end, cd.event_calendardetail_id AS detail_id, cd.occurrence_status,
                    ' . $royalSelectCols . '
             FROM ' . DB_PREFIX . 'event e
             LEFT JOIN ' . DB_PREFIX . 'park p ON p.park_id = e.park_id
@@ -660,7 +670,7 @@ class KingdomProfile extends Ork3
                 }
             }
             $ev = [
-                'title' => $abbr . $evtResult->name,
+                'title' => Event::StatusPrefix((string) $evtResult->occurrence_status) . $abbr . $evtResult->name,
                 'start' => $evtResult->event_start,
                 'url' => $did ? UIR . "Event/detail/{$eid}/{$did}" : '',
                 'color' => $isPark ? '#6b46c1' : '#0891b2',
@@ -669,6 +679,7 @@ class KingdomProfile extends Ork3
                     'eventId' => $eid,
                     'detailId' => $did,
                     'isDraft' => $evStatus === 'draft',
+                    'isCancelled' => (string) $evtResult->occurrence_status === 'cancelled',
                 ],
             ];
             if (!empty($royal)) {

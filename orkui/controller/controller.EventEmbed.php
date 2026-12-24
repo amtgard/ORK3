@@ -91,6 +91,8 @@ class Controller_EventEmbed extends Controller
             'name'         => $embed['name'],
             'park_name'    => $embed['park_name'],
             'date_label'   => $dateLabel,
+            'occurrence_status' => (string) $embed['occurrence_status'],
+            'status_note'  => (string) $embed['status_note'],
             'detail_url'   => $detailUrl,
             'schedule_url' => $detailUrl . '#ev-tab-schedule',
             'grid_url'     => $detailUrl . '#ev-tab-schedule?view=grid',

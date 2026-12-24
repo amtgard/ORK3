@@ -353,7 +353,7 @@ class Attendance extends Ork3
         if (valid_id($request['AttendanceId'])) {
             $this->attendance->attendance_id = $request['AttendanceId'];
             if ($this->attendance->find()) {
-                return $this->attendance_authority_h(array('Token' => $request['Token'], 'ParkId' => $this->attendance->park_id, 'KingdomId' => $this->attendance->kingdom_id, 'EventId' => $this->attendance->event_id ));
+                return $this->attendance_authority_h(array('Token' => $request['Token'], 'ParkId' => $this->attendance->park_id, 'KingdomId' => $this->attendance->kingdom_id, 'EventId' => $this->attendance->event_id, 'AttendanceDetailId' => $this->attendance->event_calendardetail_id ));
             } else {
                 return false;
             }
@@ -375,17 +375,19 @@ class Attendance extends Ork3
             if (Ork3::$Lib->authorization->HasAuthority($mundane_id, AUTH_EVENT, $detail['CalendarEventDetails'][0]['EventId'], AUTH_EDIT)) {
                 return AUTH_EVENT;
             }
-            // Check event staff with can_attendance permission
-            $this->db->Clear();
-            $staffRow = $this->db->DataSet('SELECT 1 FROM ' . DB_PREFIX . 'event_staff WHERE event_calendardetail_id = ' . (int)$request['EventCalendarDetailId'] . ' AND mundane_id = ' . (int)$mundane_id . ' AND can_attendance = 1 LIMIT 1');
-            if ($staffRow && $staffRow->Next()) {
+            // Event staff who may take attendance on this occurrence
+            if ((new EventPlanning())->StaffMayTakeAttendance((int)$mundane_id, (int)$request['EventCalendarDetailId'])) {
                 return AUTH_EVENT;
             }
         } elseif (valid_id($request['EventId'])) {
             if (Ork3::$Lib->authorization->HasAuthority($mundane_id, AUTH_EVENT, $request['EventId'], AUTH_EDIT)) {
                 return AUTH_EVENT;
             }
-            // Check event staff with can_attendance permission (via event_id join for delete path)
+            // Check event staff with can_attendance permission (via event_id join for delete path),
+            // or staff who manage the occurrence the attendance row is on
+            if ((new EventPlanning())->StaffMayTakeAttendance((int)$mundane_id, (int)($request['AttendanceDetailId'] ?? 0))) {
+                return AUTH_EVENT;
+            }
             $this->db->Clear();
             $staffRow = $this->db->DataSet('SELECT 1 FROM ' . DB_PREFIX . 'event_staff s JOIN ' . DB_PREFIX . 'event_calendardetail cd ON cd.event_calendardetail_id = s.event_calendardetail_id WHERE cd.event_id = ' . (int)$request['EventId'] . ' AND s.mundane_id = ' . (int)$mundane_id . ' AND s.can_attendance = 1 LIMIT 1');
             if ($staffRow && $staffRow->Next()) {
@@ -400,7 +402,7 @@ class Attendance extends Ork3
                 return AUTH_KINGDOM;
             }
         } else {
-            logtrace('attendance_authority_h() - no matches');
+            logtrace('attendance_authority_h() - no matches', null);
             return false;
         }
         return false;
@@ -635,12 +637,10 @@ class Attendance extends Ork3
 
         if (valid_id($event_id)) {
             if (!Ork3::$Lib->authorization->HasAuthority($mundane_id, AUTH_EVENT, $event_id, AUTH_EDIT)) {
-                // Allow event staff with can_attendance permission
+                // Allow event staff who may take attendance on this occurrence
                 $ok = false;
                 if (valid_id($event_calendardetail_id)) {
-                    $this->db->Clear();
-                    $row = $this->db->DataSet('SELECT 1 FROM ' . DB_PREFIX . 'event_staff WHERE event_calendardetail_id = ' . $event_calendardetail_id . ' AND mundane_id = ' . $mundane_id . ' AND can_attendance = 1 LIMIT 1');
-                    if ($row && $row->Next()) {
+                    if ((new EventPlanning())->StaffMayTakeAttendance((int)$mundane_id, (int)$event_calendardetail_id)) {
                         $ok = true;
                     }
                 }
@@ -1061,9 +1061,7 @@ class Attendance extends Ork3
                 $ecdid = (int)($request['EventCalendarDetailId'] ?? 0);
                 $ok = false;
                 if (valid_id($ecdid)) {
-                    $this->db->Clear();
-                    $row = $this->db->DataSet('SELECT 1 FROM ' . DB_PREFIX . 'event_staff WHERE event_calendardetail_id = ' . $ecdid . ' AND mundane_id = ' . $mundane_id . ' AND can_attendance = 1 LIMIT 1');
-                    if ($row && $row->Next()) {
+                    if ((new EventPlanning())->StaffMayTakeAttendance((int)$mundane_id, (int)$ecdid)) {
                         $ok = true;
                     }
                 }
@@ -1134,9 +1132,7 @@ class Attendance extends Ork3
         if (valid_id($event_id) && Ork3::$Lib->authorization->HasAuthority($mundane_id, AUTH_EVENT, $event_id, AUTH_EDIT)) {
             $authorized = true;
         } elseif (valid_id($event_id) && valid_id($ecdid)) {
-            $this->db->Clear();
-            $row = $this->db->DataSet('SELECT 1 FROM ' . DB_PREFIX . 'event_staff WHERE event_calendardetail_id = ' . $ecdid . ' AND mundane_id = ' . $mundane_id . ' AND can_attendance = 1 LIMIT 1');
-            if ($row && $row->Next()) {
+            if ((new EventPlanning())->StaffMayTakeAttendance((int)$mundane_id, (int)$ecdid)) {
                 $authorized = true;
             }
         }

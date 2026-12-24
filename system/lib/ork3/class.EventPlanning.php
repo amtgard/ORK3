@@ -218,19 +218,9 @@ class EventPlanning extends Ork3
                 if (Ork3::$Lib->authorization->HasAuthority($mundaneId, AUTH_EVENT, $eventId, AUTH_CREATE)) {
                     return true;
                 }
-                if ($detailId > 0) {
-                    $this->db->Clear();
-                    $row = $this->db->DataSet(
-                        'SELECT 1 FROM ' . DB_PREFIX . 'event_staff es
-                         JOIN ' . DB_PREFIX . 'event_calendardetail cd ON cd.event_calendardetail_id = es.event_calendardetail_id
-                         WHERE es.event_calendardetail_id = ' . $detailId
-                        . ' AND cd.event_id = ' . $eventId
-                        . ' AND es.mundane_id = ' . $mundaneId
-                        . ' AND es.can_attendance = 1 LIMIT 1'
-                    );
-                    return (bool) ($row && $row->Next());
-                }
-                return false;
+                return $detailId > 0
+                    && $this->detailBelongsToEvent($detailId, $eventId)
+                    && $this->StaffMayTakeAttendance($mundaneId, $detailId);
             case 'schedule':
                 return $this->staffScheduleCaps($mundaneId, $eventId, $detailId)['can_schedule'];
             case 'feast':
@@ -258,13 +248,257 @@ class EventPlanning extends Ork3
             return NoAuthorization();
         }
 
+        $prior = $this->eventStatus($eventId);
         $this->db->Clear();
         $this->db->Execute(
             "UPDATE " . DB_PREFIX . "event SET status = '" . $status . "' WHERE event_id = " . $eventId
         );
         $this->bustEventScopeCaches($eventId);
+        (new EventHistory())->Record(
+            __CLASS__ . '::' . __FUNCTION__,
+            (int) $mundaneId,
+            $eventId,
+            0,
+            ['status' => $prior],
+            ['status' => $status]
+        );
 
         return Success($status);
+    }
+
+    private function eventStatus(int $eventId): string
+    {
+        $this->db->Clear();
+        $row = $this->db->DataSet('SELECT status FROM ' . DB_PREFIX . 'event WHERE event_id = ' . $eventId . ' LIMIT 1');
+
+        return ($row && $row->Next()) ? (string) ($row->status ?? 'published') : '';
+    }
+
+    /** @var list<string> */
+    private const OCCURRENCE_STATUSES = ['scheduled', 'cancelled', 'postponed'];
+
+    private const STATUS_NOTE_MAX = 500;
+
+    /**
+     * Cancels or postpones one occurrence, or puts it back on ('scheduled'), and tells
+     * everyone who RSVP'd. The occurrence, its RSVPs and its schedule are kept.
+     *
+     * A repeat of the same status sends nothing again; it only saves a changed note.
+     * Nobody is told about a draft (they cannot open it) or an occurrence that is over.
+     *
+     * @return array{Status: array, OccurrenceStatus?: string, Notified?: int}
+     */
+    public function SetOccurrenceStatus(array $request): array
+    {
+        $mundaneId = (int) Ork3::$Lib->authorization->IsAuthorized($request['Token'] ?? '');
+        $eventId = (int) ($request['EventId'] ?? 0);
+        $detailId = (int) ($request['EventCalendarDetailId'] ?? 0);
+        $status = $this->scheduleText($request['OccurrenceStatus'] ?? '');
+        $note = $this->scheduleText($request['Note'] ?? '');
+
+        if ($mundaneId <= 0) {
+            return ['Status' => BadToken()];
+        }
+        if (!valid_id($eventId) || !valid_id($detailId) || !in_array($status, self::OCCURRENCE_STATUSES, true)
+            || !$this->detailBelongsToEvent($detailId, $eventId)) {
+            return ['Status' => InvalidParameter('Invalid parameters.')];
+        }
+        if (mb_strlen($note) > self::STATUS_NOTE_MAX) {
+            return ['Status' => InvalidParameter('The note can be at most ' . self::STATUS_NOTE_MAX . ' characters.')];
+        }
+        if (!$this->CanManageEventDetail($mundaneId, $eventId, $detailId, 'manage')) {
+            return ['Status' => NoAuthorization()];
+        }
+        if ($status === 'scheduled') {
+            $note = '';
+        }
+        $prior = $this->fetchOccurrenceStatus($detailId);
+        if ($prior === null) {
+            return ['Status' => ProcessingError('Could not read the event.')];
+        }
+
+        // The status is in the WHERE clause, so of two people cancelling at once only
+        // one changes the row, and the notices go out once.
+        $this->db->Clear();
+        $this->db->note = $note;
+        $changed = $this->db->ExecuteChecked(
+            'UPDATE ' . DB_PREFIX . "event_calendardetail
+             SET occurrence_status = '" . $status . "', status_note = NULLIF(:note, ''),
+                 status_changed_at = '" . date('Y-m-d H:i:s') . "', status_changed_by = " . $mundaneId . '
+             WHERE event_calendardetail_id = ' . $detailId . " AND occurrence_status <> '" . $status . "'"
+        );
+        if (!$changed) {
+            return ['Status' => ProcessingError('Could not save the change.')];
+        }
+        $isNew = ($this->lastStatementRowCount() ?? 0) > 0;
+        if (!$isNew && $note !== $prior['Note']) {
+            $this->db->Clear();
+            $this->db->note = $note;
+            if (!$this->db->ExecuteChecked(
+                'UPDATE ' . DB_PREFIX . "event_calendardetail SET status_note = NULLIF(:note, '')
+                 WHERE event_calendardetail_id = " . $detailId
+            )) {
+                return ['Status' => ProcessingError('Could not save the change.')];
+            }
+        }
+        $this->bustCalendarDetailCaches($eventId, $detailId);
+        $this->bustEventScopeCaches($eventId);
+        (new EventHistory())->Record(
+            __CLASS__ . '::' . __FUNCTION__,
+            $mundaneId,
+            $eventId,
+            $detailId,
+            ['occurrence_status' => $prior['Status'], 'status_note' => $prior['Note']],
+            ['occurrence_status' => $status, 'status_note' => $note]
+        );
+
+        return [
+            'Status' => Success(),
+            'OccurrenceStatus' => $status,
+            'Notified' => $isNew ? $this->notifyOccurrenceStatus($eventId, $detailId, $status, $note, $mundaneId) : 0,
+        ];
+    }
+
+    /** @return array{Status: string, Note: string}|null null when it cannot be read */
+    private function fetchOccurrenceStatus(int $detailId): ?array
+    {
+        $this->db->Clear();
+        $row = $this->db->DataSet(
+            'SELECT occurrence_status, status_note FROM ' . DB_PREFIX . 'event_calendardetail
+             WHERE event_calendardetail_id = ' . $detailId . ' LIMIT 1'
+        );
+        if (!$row || !$row->Next()) {
+            return null;
+        }
+
+        return ['Status' => (string) $row->occurrence_status, 'Note' => (string) ($row->status_note ?? '')];
+    }
+
+    /** Tells everyone going or interested, except the person who made the change. */
+    private function notifyOccurrenceStatus(int $eventId, int $detailId, string $status, string $note, int $actorId): int
+    {
+        $this->db->Clear();
+        $ev = $this->db->DataSet(
+            'SELECT e.name, e.status, cd.event_start, cd.event_end
+             FROM ' . DB_PREFIX . 'event_calendardetail cd
+             JOIN ' . DB_PREFIX . 'event e ON e.event_id = cd.event_id
+             WHERE cd.event_calendardetail_id = ' . $detailId . ' LIMIT 1'
+        );
+        if (!$ev || !$ev->Next() || (string) ($ev->status ?? 'published') !== 'published') {
+            return 0;
+        }
+        $name = (string) $ev->name;
+        $startTs = strtotime((string) $ev->event_start);
+        $lastDay = date('Y-m-d', max((int) $startTs, (int) strtotime((string) $ev->event_end)));
+        if ($lastDay < date('Y-m-d')) {
+            return 0;
+        }
+        $when = $startTs ? date('M j, Y', $startTs) : '';
+        $message = match ($status) {
+            'cancelled' => $name . ($when !== '' ? ' on ' . $when : '') . ' has been cancelled.',
+            'postponed' => $name . ($when !== '' ? ' on ' . $when : '') . ' has been postponed.',
+            default => $name . ' is back on' . ($when !== '' ? ' for ' . $when : '') . '.',
+        };
+        if ($note !== '') {
+            $message .= ' ' . $note;
+        }
+        // ork_notification.message holds 400 characters; the page has the full note.
+        if (mb_strlen($message) > 400) {
+            $message = mb_substr($message, 0, 399) . '…';
+        }
+
+        $this->db->Clear();
+        $rsvps = $this->db->DataSet(
+            'SELECT DISTINCT mundane_id FROM ' . DB_PREFIX . 'event_rsvp
+             WHERE event_calendardetail_id = ' . $detailId . ' AND mundane_id <> ' . $actorId
+        );
+        $players = [];
+        while ($rsvps && $rsvps->Next()) {
+            $players[] = (int) $rsvps->mundane_id;
+        }
+        $link = (defined('UIR') ? UIR : '') . 'Event/detail/' . $eventId . '/' . $detailId;
+        $sent = 0;
+        foreach ($players as $playerId) {
+            try {
+                $sent += (int) Ork3::$Lib->notification->Add($playerId, 'event_' . $status, $message, $link);
+            } catch (\Throwable $e) {
+                // The change is saved; one notice that fails must not stop the others.
+                logtrace('notifyOccurrenceStatus', $e->getMessage());
+            }
+        }
+
+        return $sent;
+    }
+
+    /**
+     * What a player is running: their staff roles and the schedule items they lead, on
+     * occurrences that are not over. Items that have ended are left out. A draft is
+     * listed only for a viewer who may see it.
+     *
+     * @return array{Status: array, Duties?: list<array<string, mixed>>}
+     */
+    public function GetUpcomingDuties(int $mundaneId, int $viewerId): array
+    {
+        if (!valid_id($mundaneId)) {
+            return ['Status' => InvalidParameter('MundaneId is required.')];
+        }
+        $now = date('Y-m-d H:i:s');
+        $from = 'JOIN ' . DB_PREFIX . 'event_calendardetail cd ON cd.event_calendardetail_id = x.event_calendardetail_id
+             JOIN ' . DB_PREFIX . 'event e ON e.event_id = cd.event_id ';
+        $isCurrent = " AND DATE(CASE WHEN cd.event_end >= cd.event_start THEN cd.event_end ELSE cd.event_start END) >= '"
+            . date('Y-m-d') . "'";
+        $columns = 'e.event_id, e.name, e.status, cd.event_calendardetail_id, cd.event_start, cd.occurrence_status';
+
+        $duties = [];
+        $open = function ($row) use (&$duties): int {
+            $detailId = (int) $row->event_calendardetail_id;
+            $duties[$detailId] ??= [
+                'EventId' => (int) $row->event_id,
+                'EventCalendarDetailId' => $detailId,
+                'EventName' => (string) $row->name,
+                'EventStart' => (string) $row->event_start,
+                'OccurrenceStatus' => (string) $row->occurrence_status,
+                'IsDraft' => (string) ($row->status ?? 'published') !== 'published',
+                'Roles' => [],
+                'Items' => [],
+            ];
+
+            return $detailId;
+        };
+
+        $this->db->Clear();
+        $staff = $this->db->DataSet(
+            'SELECT ' . $columns . ', x.role_name FROM ' . DB_PREFIX . 'event_staff x ' . $from
+            . 'WHERE x.mundane_id = ' . $mundaneId . $isCurrent . ' ORDER BY cd.event_start'
+        );
+        while ($staff && $staff->Next()) {
+            $duties[$open($staff)]['Roles'][] = (string) $staff->role_name;
+        }
+
+        $this->db->Clear();
+        $items = $this->db->DataSet(
+            'SELECT ' . $columns . ', x.event_schedule_id, x.title, x.start_time, x.end_time, x.location
+             FROM ' . DB_PREFIX . 'event_schedule_lead sl
+             JOIN ' . DB_PREFIX . 'event_schedule x ON x.event_schedule_id = sl.event_schedule_id ' . $from
+            . 'WHERE sl.mundane_id = ' . $mundaneId . $isCurrent . "
+               AND GREATEST(x.end_time, x.start_time) >= '" . $now . "' ORDER BY x.start_time, x.event_schedule_id"
+        );
+        while ($items && $items->Next()) {
+            $duties[$open($items)]['Items'][] = [
+                'EventScheduleId' => (int) $items->event_schedule_id,
+                'Title' => (string) $items->title,
+                'StartTime' => (string) $items->start_time,
+                'EndTime' => (string) $items->end_time,
+                'Location' => (string) ($items->location ?? ''),
+            ];
+        }
+
+        $duties = array_filter($duties, fn (array $duty): bool => !$duty['IsDraft']
+            || $this->CanViewEvent($viewerId, $duty['EventId'], $duty['EventCalendarDetailId']));
+        usort($duties, static fn (array $a, array $b): int => [$a['EventStart'], $a['EventCalendarDetailId']]
+            <=> [$b['EventStart'], $b['EventCalendarDetailId']]);
+
+        return ['Status' => Success(), 'Duties' => $duties];
     }
 
     public function GetEventPreview($request)
@@ -356,6 +590,7 @@ class EventPlanning extends Ork3
                 'park_name' => (string) ($ev->park_name ?? ''),
                 'is_park_event' => (int) $ev->park_id > 0,
                 'is_draft' => $eventStatus === 'draft',
+                'occurrence_status' => $cd ? (string) $cd->occurrence_status : 'scheduled',
                 'has_heraldry' => (int) $ev->has_heraldry === 1,
                 'date_label' => $dateLabel,
                 'time_label' => $timeLabel,
@@ -439,20 +674,8 @@ class EventPlanning extends Ork3
             $parkId = (int) ($evtStatusRow->park_id ?? 0);
         }
 
-        if ($eventStatus !== 'published') {
-            if (!valid_id($actorId)) {
-                return BadToken();
-            }
-            $isAdmin = Ork3::$Lib->authorization->HasAuthority($actorId, AUTH_ADMIN, 0, AUTH_CREATE);
-            $canViewDraft = $isAdmin
-                || (int) $actorId === $creatorId
-                || $this->CanManageEventDetail($actorId, $eventId, $detailId, 'manage')
-                || $this->CanManageEventDetail($actorId, $eventId, $detailId, 'attendance')
-                || $this->CanManageEventDetail($actorId, $eventId, $detailId, 'schedule')
-                || $this->CanManageEventDetail($actorId, $eventId, $detailId, 'feast');
-            if (!$canViewDraft) {
-                return NoAuthorization();
-            }
+        if (!$this->CanViewEvent((int) $actorId, $eventId, $detailId)) {
+            return valid_id($actorId) ? NoAuthorization() : BadToken();
         }
 
         $mundaneId = valid_id($actorId) ? (int) $actorId : $requestMundaneId;
@@ -461,6 +684,7 @@ class EventPlanning extends Ork3
             && $this->CanManageEventDetail((int) $actorId, $eventId, $detailId, 'feast');
 
         $staffCaps = $this->fetchSelfStaffCaps($detailId, $mundaneId);
+        $occurrence = $this->fetchOccurrenceStatus($detailId) ?? ['Status' => 'scheduled', 'Note' => ''];
         $this->db->Clear();
         $cdCountRow = $this->db->DataSet(
             'SELECT COUNT(*) AS cnt FROM ' . DB_PREFIX . 'event_calendardetail WHERE event_id = ' . $eventId . ' LIMIT 1'
@@ -479,6 +703,8 @@ class EventPlanning extends Ork3
             'KingdomId' => $kingdomId,
             'ParkId' => $parkId,
             'CalendarDetailCount' => $calendarDetailCount,
+            'OccurrenceStatus' => $occurrence['Status'],
+            'StatusNote' => $occurrence['Note'],
             'StaffCaps' => $staffCaps,
             'StaffList' => $this->fetchStaffList($detailId),
             'ScheduleList' => $this->fetchScheduleList($detailId),
@@ -494,6 +720,10 @@ class EventPlanning extends Ork3
         $detailId = (int) ($request['EventCalendarDetailId'] ?? 0);
         if (!valid_id($detailId)) {
             return InvalidParameter('Invalid event occurrence id');
+        }
+        $actorId = (int) Ork3::$Lib->authorization->IsAuthorized($request['Token'] ?? '');
+        if (!$this->CanViewEvent($actorId, $this->eventIdOfDetail($detailId), $detailId)) {
+            return NoAuthorization();
         }
 
         return [
@@ -523,7 +753,17 @@ class EventPlanning extends Ork3
 
         $feesIn = is_array($request['Fees'] ?? null) ? $request['Fees'] : [];
         $linksIn = is_array($request['Links'] ?? null) ? $request['Links'] : [];
+        $history = new EventHistory();
+        $prior = $history->FeesAndLinksSnapshot($detailId);
         $sync = $this->syncCalendarDetailFeesAndLinks($detailId, $feesIn, $linksIn);
+        $history->Record(
+            __CLASS__ . '::' . __FUNCTION__,
+            (int) $mundaneId,
+            $eventId,
+            $detailId,
+            $prior,
+            $history->FeesAndLinksSnapshot($detailId)
+        );
 
         if ($sync['feesOk'] && $sync['linksOk']) {
             $this->bustCalendarDetailCaches($eventId, $detailId);
@@ -559,6 +799,8 @@ class EventPlanning extends Ork3
             return InvalidParameter('Invalid event type');
         }
 
+        $history = new EventHistory();
+        $prior = $history->OccurrenceSnapshot($detailId);
         $typeSql = ($eventType === '') ? 'NULL' : "'" . $this->sq($eventType) . "'";
         $this->db->Clear();
         $this->db->Execute(
@@ -567,6 +809,14 @@ class EventPlanning extends Ork3
         );
 
         Ork3::$Lib->ghettocache->bust('SearchService.CalendarDetail', Ork3::$Lib->ghettocache->key([$detailId]));
+        $history->Record(
+            __CLASS__ . '::' . __FUNCTION__,
+            (int) $mundaneId,
+            $eventId,
+            $detailId,
+            ['event_type' => $prior['event_type'] ?? ''],
+            ['event_type' => $eventType]
+        );
 
         return ['Status' => Success()];
     }
@@ -799,6 +1049,59 @@ class EventPlanning extends Ork3
         ];
     }
 
+    /**
+     * Whether this player (0: nobody signed in) may see the event at all. A published
+     * event is open to everyone; a draft only to its creator, those who may edit it,
+     * ORK admins, and staff with any right on the occurrence ($detailId 0: on any of
+     * the event's occurrences). False when the event cannot be read, so a failed read
+     * hides a draft rather than showing it.
+     */
+    public function CanViewEvent(int $mundaneId, int $eventId, int $detailId = 0): bool
+    {
+        if (!valid_id($eventId)) {
+            return false;
+        }
+        $this->db->Clear();
+        $row = $this->db->DataSet(
+            'SELECT status, mundane_id FROM ' . DB_PREFIX . 'event WHERE event_id = ' . $eventId . ' LIMIT 1'
+        );
+        if (!$this->resultSucceeded($row) || !$row->Next()) {
+            return false;
+        }
+        $creatorId = (int) $row->mundane_id;
+        if ((string) ($row->status ?? 'published') === 'published') {
+            return true;
+        }
+        if ($mundaneId <= 0) {
+            return false;
+        }
+        if ($mundaneId === $creatorId
+            || Ork3::$Lib->authorization->HasAuthority($mundaneId, AUTH_ADMIN, 0, AUTH_CREATE)
+            || Ork3::$Lib->authorization->HasAuthority($mundaneId, AUTH_EVENT, $eventId, AUTH_EDIT)) {
+            return true;
+        }
+        $this->db->Clear();
+        $staff = $this->db->DataSet(
+            'SELECT 1 FROM ' . DB_PREFIX . 'event_staff es
+             JOIN ' . DB_PREFIX . 'event_calendardetail cd ON cd.event_calendardetail_id = es.event_calendardetail_id
+             WHERE cd.event_id = ' . $eventId . ' AND es.mundane_id = ' . $mundaneId
+            . ($detailId > 0 ? ' AND cd.event_calendardetail_id = ' . $detailId : '') . '
+               AND (es.can_manage = 1 OR es.can_attendance = 1 OR es.can_schedule = 1 OR es.can_feast = 1) LIMIT 1'
+        );
+
+        return (bool) ($staff && $staff->Next());
+    }
+
+    private function eventIdOfDetail(int $detailId): int
+    {
+        $this->db->Clear();
+        $row = $this->db->DataSet(
+            'SELECT event_id FROM ' . DB_PREFIX . 'event_calendardetail WHERE event_calendardetail_id = ' . $detailId . ' LIMIT 1'
+        );
+
+        return ($row && $row->Next()) ? (int) $row->event_id : 0;
+    }
+
     public function IsDraftBlockedForViewer($request)
     {
         $eventStatus = (string) ($request['EventStatus'] ?? 'published');
@@ -831,7 +1134,7 @@ class EventPlanning extends Ork3
         $cdRow = $this->db->DataSet(
             'SELECT event_calendardetail_id FROM ' . DB_PREFIX . 'event_calendardetail
              WHERE event_id = ' . $eventId . ' AND event_start >= NOW()
-             ORDER BY event_start ASC LIMIT 1'
+             ORDER BY (occurrence_status = \'cancelled\') ASC, event_start ASC LIMIT 1'
         );
         if (!$cdRow || !$cdRow->Next()) {
             $this->db->Clear();
@@ -1236,14 +1539,25 @@ class EventPlanning extends Ork3
         if (Ork3::$Lib->authorization->HasAuthority($mundaneId, AUTH_EVENT, $eventId, AUTH_EDIT)) {
             return true;
         }
-        if ($detailId <= 0) {
+
+        return $this->StaffMayTakeAttendance($mundaneId, $detailId);
+    }
+
+    /**
+     * Whether an occurrence's staff rights let this player take its attendance and
+     * handle its RSVPs: can_attendance, or can_manage, which covers every other right.
+     * The one place this is decided, for Event and Attendance too.
+     */
+    public function StaffMayTakeAttendance(int $mundaneId, int $detailId): bool
+    {
+        if ($mundaneId <= 0 || $detailId <= 0) {
             return false;
         }
         $this->db->Clear();
         $row = $this->db->DataSet(
             'SELECT 1 FROM ' . DB_PREFIX . 'event_staff
-             WHERE event_calendardetail_id = ' . $detailId
-            . ' AND mundane_id = ' . $mundaneId . ' AND can_attendance = 1 LIMIT 1'
+             WHERE event_calendardetail_id = ' . $detailId . ' AND mundane_id = ' . $mundaneId . '
+               AND (can_attendance = 1 OR can_manage = 1) LIMIT 1'
         );
 
         return (bool) ($row && $row->Next());
@@ -1835,6 +2149,7 @@ class EventPlanning extends Ork3
             $feastItemsOnly = true;
         }
 
+        $prior = $this->fetchScheduleList($detailId, $scheduleId);
         $this->db->Clear();
         if ($feastItemsOnly) {
             $this->db->feast = self::FEAST_CATEGORY;
@@ -1860,8 +2175,32 @@ class EventPlanning extends Ork3
                 return NoAuthorization();
             }
         }
+        $this->recordScheduleHistory('Remove', (int) $mundaneId, $eventId, $detailId, $prior, [$scheduleId => null]);
 
         return Success();
+    }
+
+    /**
+     * Records schedule changes for the event's history: each item in $after against its
+     * row in $prior.
+     *
+     * @param list<array<string, mixed>> $prior the items as they were, in the fetchScheduleList shape
+     * @param array<int, ?array> $after schedule id => the item as saved, or null when it was removed
+     */
+    private function recordScheduleHistory(
+        string $action,
+        int $mundaneId,
+        int $eventId,
+        int $detailId,
+        array $prior,
+        array $after
+    ): void {
+        $before = array_column($prior, null, 'EventScheduleId');
+        $changes = [];
+        foreach ($after as $id => $row) {
+            $changes[] = ['id' => $id, 'before' => $before[$id] ?? null, 'after' => $row];
+        }
+        (new EventHistory())->RecordSchedule('EventSchedule::' . $action, $mundaneId, $eventId, $detailId, $changes);
     }
 
     /**
@@ -2037,6 +2376,8 @@ class EventPlanning extends Ork3
                     }
                 }
             }
+            // For the history: the items this batch names, as they are before it.
+            $prior = $this->fetchScheduleList($detailId, array_keys($lastTouch));
             foreach ($ops as $index => $op) {
                 [$error, $result, $readLater] = $this->applyScheduleOp(
                     is_array($op) ? $op : [],
@@ -2084,6 +2425,13 @@ class EventPlanning extends Ork3
         if (!$this->db->CommitTrans()) {
             return ['Status' => ProcessingError('Could not save the schedule.'), 'FailedIndex' => -1];
         }
+        $after = [];
+        foreach ($results as $result) {
+            if (empty($result['gone']) && empty($result['conflict'])) {
+                $after[$result['id']] = $result['schedule'];
+            }
+        }
+        $this->recordScheduleHistory('Batch', (int) $mundaneId, $eventId, $detailId, $prior, $after);
 
         return ['Status' => Success(), 'Results' => $results];
     }
@@ -2397,6 +2745,14 @@ class EventPlanning extends Ork3
         if (!$this->db->CommitTrans()) {
             return ['Status' => ProcessingError('Could not copy the schedule.')];
         }
+        $this->recordScheduleHistory(
+            'Copy',
+            (int) $mundaneId,
+            $eventId,
+            $detailId,
+            [],
+            array_column($this->fetchScheduleList($detailId, $newIds), null, 'EventScheduleId')
+        );
 
         return $this->copyResponse($detailId, $stored);
     }
@@ -2875,6 +3231,7 @@ class EventPlanning extends Ork3
             $op = ['op' => 'add', 'item' => $fields];
         }
 
+        $prior = $isUpdate ? $this->fetchScheduleList($detailId, $scheduleId) : [];
         $this->beginReadCommittedTrans();
         try {
             [$error, $row] = $this->applyFormScheduleOp($op, $detailId, $caps['can_feast'], $feastEditor, $postedFeast);
@@ -2889,6 +3246,15 @@ class EventPlanning extends Ork3
         if (!$this->db->CommitTrans()) {
             return ProcessingError('Could not save the schedule.');
         }
+
+        $this->recordScheduleHistory(
+            $isUpdate ? 'Update' : 'Add',
+            (int) $mundaneId,
+            $eventId,
+            $detailId,
+            $prior,
+            [(int) $row['EventScheduleId'] => $row]
+        );
 
         // The item as saved, its leads and Modified (its new version) included.
         return ['Status' => Success(), 'Schedule' => $row];
@@ -3747,15 +4113,50 @@ class EventPlanning extends Ork3
             return false;
         }
 
+        // The event as a whole (its publish status, logo and banner): staff of an
+        // occurrence that is still to end, or of the latest one when all have ended.
+        // Running last year's date gives no say over this year's.
+        $current = $this->currentOccurrenceIds($eventId);
+        if ($current === []) {
+            return false;
+        }
         $this->db->Clear();
         $row = $this->db->DataSet(
-            'SELECT 1 FROM ' . DB_PREFIX . 'event_staff es
-             JOIN ' . DB_PREFIX . 'event_calendardetail cd ON cd.event_calendardetail_id = es.event_calendardetail_id
-             WHERE cd.event_id = ' . $eventId . ' AND es.mundane_id = ' . $mundaneId
-            . ' AND es.' . $flag . ' = 1 LIMIT 1'
+            'SELECT 1 FROM ' . DB_PREFIX . 'event_staff
+             WHERE event_calendardetail_id IN (' . implode(',', $current) . ')
+               AND mundane_id = ' . $mundaneId . ' AND ' . $flag . ' = 1 LIMIT 1'
         );
 
         return (bool) ($row && $row->Next());
+    }
+
+    /**
+     * The event's occurrences whose last day is today or later, or its latest one when
+     * every occurrence has ended. Today is PHP's date (see Event::GetUpcomingRsvps).
+     *
+     * @return list<int>
+     */
+    private function currentOccurrenceIds(int $eventId): array
+    {
+        $this->db->Clear();
+        $rows = $this->db->DataSet(
+            'SELECT event_calendardetail_id AS id, '
+            . "DATE(CASE WHEN event_end >= event_start THEN event_end ELSE event_start END) >= '" . date('Y-m-d') . "' AS is_current
+             FROM " . DB_PREFIX . 'event_calendardetail
+             WHERE event_id = ' . $eventId . ' ORDER BY event_start DESC, event_calendardetail_id DESC'
+        );
+        $latest = [];
+        $current = [];
+        while ($rows && $rows->Next()) {
+            if ($latest === []) {
+                $latest[] = (int) $rows->id;
+            }
+            if ((int) $rows->is_current === 1) {
+                $current[] = (int) $rows->id;
+            }
+        }
+
+        return $current !== [] ? $current : $latest;
     }
 
     /** @return array{can_schedule: bool, can_feast: bool} */
@@ -3786,7 +4187,7 @@ class EventPlanning extends Ork3
             $this->db->Clear();
             $cdRs = $this->db->DataSet(
                 "SELECT cd.event_calendardetail_id, cd.event_start, cd.event_end, cd.description,
-                        cd.price, cd.address, cd.city, cd.province, cd.location, cd.at_park_id
+                        cd.price, cd.address, cd.city, cd.province, cd.location, cd.at_park_id, cd.occurrence_status
                  FROM " . DB_PREFIX . "event_calendardetail cd
                  WHERE cd.event_calendardetail_id = {$detailId} AND cd.event_id = {$eventId} LIMIT 1"
             );
@@ -3798,7 +4199,7 @@ class EventPlanning extends Ork3
         $this->db->Clear();
         $cdRs = $this->db->DataSet(
             "SELECT cd.event_calendardetail_id, cd.event_start, cd.event_end, cd.description,
-                    cd.price, cd.address, cd.city, cd.province, cd.location, cd.at_park_id
+                    cd.price, cd.address, cd.city, cd.province, cd.location, cd.at_park_id, cd.occurrence_status
              FROM " . DB_PREFIX . "event_calendardetail cd
              WHERE cd.event_id = {$eventId} AND cd.event_start >= DATE_SUB(NOW(), INTERVAL 7 DAY)
              ORDER BY cd.event_start LIMIT 1"

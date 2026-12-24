@@ -46,6 +46,21 @@ final class EventJsonLdTest extends TestCase
         $this->assertSame('https://ork.amtgard.com/orkui/index.php?Route=Kingdom/profile/31', $ld['organizer']['url']);
     }
 
+    public function testStatusFollowsTheOccurrence(): void
+    {
+        $status = static fn (array $extra): string => ork_event_jsonld($extra + array(
+            'name'  => 'Coronation',
+            'start' => '2026-10-23 16:00:00',
+            'venue' => 'Wolven Fang',
+            'city'  => 'Wahnapitae',
+        ))['eventStatus'];
+
+        $this->assertSame('https://schema.org/EventScheduled', $status(array()));
+        $this->assertSame('https://schema.org/EventScheduled', $status(array('status' => 'scheduled')));
+        $this->assertSame('https://schema.org/EventCancelled', $status(array('status' => 'cancelled')));
+        $this->assertSame('https://schema.org/EventPostponed', $status(array('status' => 'postponed')));
+    }
+
     public function testEmptyFieldsAreOmittedNotBlank(): void
     {
         $ld = ork_event_jsonld(array(

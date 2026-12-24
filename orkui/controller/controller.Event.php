@@ -12,6 +12,14 @@ class Controller_Event extends Controller
         $params = explode('/', $id);
         $event_id = (int) $params[0];
 
+        $_uid = isset($this->session->user_id) ? (int)$this->session->user_id : 0;
+        // A draft this viewer may not see: load none of it, so neither the page title
+        // nor the menu can name it. The actions below show the "not visible" page.
+        if (valid_id($event_id) && !$this->Event->can_view_event($_uid, $event_id)) {
+            $this->data['page_title'] = 'Event';
+            return;
+        }
+
         $this->data['EventDetails'] = $this->Event->get_event_details($event_id);
         if ($this->data['EventDetails']['Status']['Status'] != 0) {
             $this->data['Error'] = $this->data['EventDetails']['Status']['Error'];
@@ -25,7 +33,6 @@ class Controller_Event extends Controller
             $this->data['menu']['park'] = array( 'url' => UIR.'Park/profile/'.$this->data['EventDetails']['ParkId'], 'display' => $this->data['EventDetails']['EventInfo'][0]['ParkName'] );
         }
         $this->data['menu']['event'] = array( 'url' => UIR.'Event/index/'.$id, 'display' => $this->data['EventDetails']['Name'] );
-        $_uid = isset($this->session->user_id) ? (int)$this->session->user_id : 0;
         if ($_uid > 0 && valid_id($id) && $this->Authorization->has_authority($_uid, AUTH_EVENT, (int)$id, AUTH_EDIT)) {
             $this->data['menu']['admin'] = array( 'url' => UIR.'Admin/event/'.$id, 'display' => 'Admin Panel <i class="fas fa-cog"></i>', 'no-crumb' => 'no-crumb' );
             $this->data['menulist']['admin'] = array(
@@ -34,9 +41,34 @@ class Controller_Event extends Controller
         }
     }
 
+    /** The "This event isn't visible" page, with nothing of the event on it. */
+    private function show_hidden_event(int $event_id, int $detail_id = 0): void
+    {
+        $this->template = '../revised-frontend/Eventnew_index.tpl';
+        unset(
+            $this->data['menu']['kingdom'],
+            $this->data['menu']['park'],
+            $this->data['menu']['event'],
+            $this->data['og'],
+            $this->data['jsonld'],
+            $this->data['EventDetails'],
+            $this->data['EventInfo']
+        );
+        $this->data['page_title']   = 'Event';
+        $this->data['event_id']     = $event_id;
+        $this->data['detail_id']    = $detail_id;
+        $this->data['DraftBlocked'] = true;
+    }
+
     public function index($event_id = null)
     {
         $event_id = (int) $event_id;
+        $uid = isset($this->session->user_id) ? (int)$this->session->user_id : 0;
+        if (!$this->Event->can_view_event($uid, $event_id)) {
+            // detail() tells a draft from an event that does not exist.
+            header('Location: ' . UIR . 'Event/detail/' . $event_id);
+            exit;
+        }
         $this->data['EventDetails'] = $this->Event->get_event_details($event_id);
         if ($this->data['EventDetails']['Status']['Status'] != 0) {
             header('Location: ' . UIR . 'Event/list');
@@ -45,8 +77,6 @@ class Controller_Event extends Controller
         if ($this->request->exists('Admin_event')) {
             $this->data['Admin_event'] = $this->request->Admin_event->Request;
         }
-
-        $uid = isset($this->session->user_id) ? (int)$this->session->user_id : 0;
 
         if ($uid > 0 && isset($this->request->rsvp_detail_id)) {
             $detail_id = (int)$this->request->rsvp_detail_id;
@@ -86,6 +116,11 @@ class Controller_Event extends Controller
     {
         $this->template = '../revised-frontend/Eventtemplatenew_index.tpl';
         $event_id = (int)preg_replace('/[^0-9]/', '', $event_id);
+        $uid      = isset($this->session->user_id) ? (int)$this->session->user_id : 0;
+        if (!isset($this->data['EventDetails']) || !$this->Event->can_view_event($uid, $event_id)) {
+            $this->show_hidden_event($event_id);
+            return;
+        }
         $details  = $this->data['EventDetails'];
         $info     = $details['EventInfo'][0] ?? [];
 
@@ -182,6 +217,7 @@ class Controller_Event extends Controller
         $this->template = '../revised-frontend/Eventnew_index.tpl';
         $this->load_model('Attendance');
         $this->load_model('Reports');
+        $this->load_model('EventPlanning');
 
         $params    = explode('/', $p ?? '');
         $event_id  = (int)preg_replace('/[^0-9]/', '', $params[0] ?? '');
@@ -224,16 +260,39 @@ class Controller_Event extends Controller
             }
         }
 
+        // Before anything of the event is put on the page, and before any action runs.
+        $uid = isset($this->session->user_id) ? (int)$this->session->user_id : 0;
+        if (!$this->Event->can_view_event($uid, $event_id, $detail_id)) {
+            $this->show_hidden_event($event_id, $detail_id);
+            return;
+        }
+
         $this->data['EventInfo']  = $info;
         $this->data['event_id']   = $event_id;
         $this->data['detail_id']  = $detail_id;
         $this->data['page_title'] = $info['Name'] ?? $this->data['page_title'];
+
+        $occurrencePage = ($detail_id > 0)
+            ? $this->Event->get_occurrence_page_data(
+                $event_id,
+                $detail_id,
+                $uid,
+                0,
+                0,
+                false,
+                (string)($this->session->token ?? '')
+            )
+            : null;
+        $occurrenceStatus = (string)($occurrencePage['OccurrenceStatus'] ?? 'scheduled');
 
         // Link-preview card: event links are what get pasted into Discord
         // most, so the embed should carry the event's own name, date and
         // location instead of the site-generic blurb. Text-only for now —
         // og:image policy (banners/heraldry) is a pending product decision.
         $ogParts = array();
+        if ($occurrenceStatus !== 'scheduled') {
+            $ogParts[] = strtoupper($occurrenceStatus);
+        }
         if (!empty($info['NextDate']) && strtotime($info['NextDate']) !== false) {
             $ogParts[] = date('M j, Y', strtotime($info['NextDate']));
         }
@@ -289,6 +348,7 @@ class Controller_Event extends Controller
             if (is_array($ogDetail) && !empty($ogDetail['EventStart'])) {
                 $this->data['jsonld'] = ork_event_jsonld(array(
                     'name'        => (string)($info['Name'] ?? ''),
+                    'status'      => $occurrenceStatus,
                     'start'       => (string)$ogDetail['EventStart'],
                     'end'         => (string)($ogDetail['EventEnd'] ?? ''),
                     'description' => $ogBlurb,
@@ -334,19 +394,6 @@ class Controller_Event extends Controller
             ];
         }
 
-        $uid = isset($this->session->user_id) ? (int)$this->session->user_id : 0;
-
-        $occurrencePage = ($detail_id > 0)
-            ? $this->Event->get_occurrence_page_data(
-                $event_id,
-                $detail_id,
-                $uid,
-                0,
-                0,
-                false,
-                (string)($this->session->token ?? '')
-            )
-            : null;
         $staffCaps = is_array($occurrencePage['StaffCaps'] ?? null) ? $occurrencePage['StaffCaps'] : [];
         $uid_staff_can_manage     = !empty($staffCaps['CanManage']);
         $uid_staff_can_attendance = !empty($staffCaps['CanAttendance']);
@@ -410,10 +457,8 @@ class Controller_Event extends Controller
                         exit;
                     }
                     $this->request->save('Eventnew_edit', true);
-                    $newName = trim($this->request->Eventnew_edit->EventName ?? '');
-                    if ($newName) {
-                        $this->Event->update_event($this->session->token, $event_id, null, null, null, null, $newName, '', '');
-                    }
+                    // The occurrence first: when it is refused (an end before the start),
+                    // the rest of the form is not saved either.
                     $r = $this->Event->update_event_detail([
                         'Token'                 => $this->session->token,
                         'EventCalendarDetailId' => $detail_id,
@@ -434,9 +479,13 @@ class Controller_Event extends Controller
                         'MapUrlName'            => $this->request->Eventnew_edit->MapUrlName,
                         'EventType'             => $this->request->Eventnew_edit->EventType,
                     ]);
-                    $_evType = trim($this->request->Eventnew_edit->EventType ?? '');
-                    $this->Event->set_calendar_detail_event_type($event_id, $detail_id, $_evType, $this->session->token);
                     if ($this->Event->event_api_ok($r)) {
+                        $newName = trim($this->request->Eventnew_edit->EventName ?? '');
+                        if ($newName) {
+                            $this->Event->update_event($this->session->token, $event_id, null, null, null, null, $newName, '', '');
+                        }
+                        $_evType = trim($this->request->Eventnew_edit->EventType ?? '');
+                        $this->Event->set_calendar_detail_event_type($event_id, $detail_id, $_evType, $this->session->token);
                         $this->request->clear('Eventnew_edit');
                         $_feesJson = trim($_POST['Fees'] ?? '');
                         $_feesIn = ($_feesJson !== '') ? json_decode($_feesJson, true) : [];
@@ -567,7 +616,7 @@ class Controller_Event extends Controller
         $this->data['CanManageEvent'] = $uid > 0
             && ($this->Authorization->has_authority($uid, AUTH_EVENT, $event_id, AUTH_EDIT) || $uid_staff_can_manage);
         $this->data['CanManageAttendance'] = $uid > 0
-            && ($this->Authorization->has_authority($uid, AUTH_EVENT, $event_id, AUTH_CREATE) || $uid_staff_can_attendance);
+            && ($this->Authorization->has_authority($uid, AUTH_EVENT, $event_id, AUTH_CREATE) || $uid_staff_can_manage || $uid_staff_can_attendance);
         $this->data['CanManageSchedule'] = $uid > 0
             && ($this->Authorization->has_authority($uid, AUTH_EVENT, $event_id, AUTH_EDIT) || $uid_staff_can_manage || $uid_staff_can_schedule);
         $this->data['CanManageFeast'] = $uid > 0
@@ -593,7 +642,10 @@ class Controller_Event extends Controller
         $_evtStatus = (string)($occurrencePage['EventStatus'] ?? 'published');
         $_evtCreator = (int)($occurrencePage['CreatorId'] ?? 0);
         $this->data['EventStatus']        = $_evtStatus;
-        $this->data['EventCanEditStatus'] = $this->data['CanManageEvent'];
+        // The event as a whole (visibility, logo, banner), which running a past date does not give.
+        $this->data['EventCanEditStatus'] = $this->EventPlanning->can_manage_event_detail($uid, $event_id, 0, 'manage');
+        $this->data['OccurrenceStatus'] = (string)($occurrencePage['OccurrenceStatus'] ?? 'scheduled');
+        $this->data['OccurrenceStatusNote'] = (string)($occurrencePage['StatusNote'] ?? '');
         if ($this->Event->is_draft_blocked_for_viewer(
             $_evtStatus,
             $_evtCreator,

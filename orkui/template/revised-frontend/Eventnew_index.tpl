@@ -246,7 +246,12 @@
 	// Calendar-enhancements R2: status
 	$evtStatus       = $EventStatus      ?? 'published';
 	$evtIsDraft      = ($evtStatus === 'draft');
+	// The event as a whole: its visibility, logo and banner.
 	$evtCanEditStat  = !empty($EventCanEditStatus);
+	// This occurrence: scheduled | cancelled | postponed
+	$evOccStatus     = $OccurrenceStatus     ?? 'scheduled';
+	$evOccNote       = $OccurrenceStatusNote ?? '';
+	$evIsCancelled   = ($evOccStatus === 'cancelled');
 ?>
 
 <link rel="stylesheet" href="<?= HTTP_TEMPLATE ?>revised-frontend/style/revised.css?v=<?= filemtime(DIR_TEMPLATE . 'revised-frontend/style/revised.css') ?>">
@@ -742,7 +747,7 @@ html[data-theme="dark"] .ev-ds-action-btn:hover{background:rgba(72,187,120,.2)}
 	$_heroClasses = 'ev-hero';
 	if ($bannerUrl)        $_heroClasses .= ' ev-hero-has-banner';
 	if ($bannerUrl && $bannerVignette) $_heroClasses .= ' ev-hero-vignette';
-	if ($canManage)        $_heroClasses .= ' ev-hero-editable';
+	if ($evtCanEditStat)   $_heroClasses .= ' ev-hero-editable';
 	$_showLogo = !$bannerUrl || $bannerShowLogo;
 	$_bgStyle = '';
 	if ($_heroBgUrl) {
@@ -754,7 +759,7 @@ html[data-theme="dark"] .ev-ds-action-btn:hover{background:rgba(72,187,120,.2)}
 ?>
 <div class="<?= $_heroClasses ?>" id="ev-hero">
 	<div class="ev-hero-bg"<?php if ($_bgStyle): ?> style="<?= $_bgStyle ?>"<?php endif; ?>></div>
-	<?php if ($canManage): ?>
+	<?php if ($evtCanEditStat): ?>
 	<button type="button" class="ev-banner-edit-btn" onclick="evOpenBannerModal()" aria-label="<?= $bannerUrl ? 'Update Banner Image' : 'Add Banner Image' ?>">
 		<i class="fas fa-image"></i>
 		<span class="ev-banner-edit-label"> <?= $bannerUrl ? 'Update Banner Image' : 'Add Banner Image' ?></span>
@@ -770,7 +775,7 @@ html[data-theme="dark"] .ev-ds-action-btn:hover{background:rgba(72,187,120,.2)}
 				onerror="this.src='<?= HTTP_EVENT_HERALDRY ?>00000.jpg'"
 				alt="<?= $eventName ?> logo"
 				crossorigin="anonymous">
-			<?php if ($canManage): ?>
+			<?php if ($evtCanEditStat): ?>
 			<button type="button" class="ev-heraldry-edit-btn" onclick="evOpenImgModal()" aria-label="Change logo"><i class="fas fa-camera"></i></button>
 			<?php endif; ?>
 		</div>
@@ -784,10 +789,13 @@ html[data-theme="dark"] .ev-ds-action-btn:hover{background:rgba(72,187,120,.2)}
 					<i class="fas fa-calendar-alt"></i> <?= htmlspecialchars($dateBadgeText) ?>
 				</span>
 				<?php endif; ?>
-				<?php if (!$isOngoing): ?>
+				<?php if (!$isOngoing && !($isUpcoming && $evOccStatus !== 'scheduled')): ?>
 				<span class="ev-badge <?= $isUpcoming ? 'ev-badge-green' : 'ev-badge-gray' ?>">
 					<?= $isUpcoming ? '<i class="fas fa-clock"></i> Upcoming' : '<i class="fas fa-history"></i> Past' ?>
 				</span>
+				<?php endif; ?>
+				<?php if ($evOccStatus !== 'scheduled'): ?>
+				<span class="ev-badge ev-badge-off"><i class="fas fa-<?= $evIsCancelled ? 'ban' : 'hourglass-half' ?>"></i> <?= $evIsCancelled ? 'Cancelled' : 'Postponed' ?></span>
 				<?php endif; ?>
 				<span class="ev-badge ev-badge-blue">
 					<i class="fas fa-<?= $parkId > 0 ? 'tree' : 'crown' ?>"></i>
@@ -835,7 +843,16 @@ html[data-theme="dark"] .ev-ds-action-btn:hover{background:rgba(72,187,120,.2)}
 				<i class="fas fa-eye-slash"></i><span class="ev-hide-draft-label"> Hide as draft</span>
 			</button>
 			<?php endif; ?>
-			<?php if ($loggedIn && !$isPastEvent): ?>
+			<?php if ($loggedIn && !$isPastEvent && $evIsCancelled): ?>
+			<?php if ($userAttending): ?>
+			<?php // Sending the status they already have takes the RSVP back. ?>
+			<form method="post" action="<?= UIR ?>Event/detail/<?= $eventId ?>/<?= $detailId ?>/rsvp" style="margin:0;display:inline-flex">
+				<button type="submit" name="status" value="<?= $userAttending === 'interested' ? 'interested' : 'going' ?>" class="ev-btn ev-btn-outline">
+					<i class="fas fa-times-circle"></i> Remove my RSVP
+				</button>
+			</form>
+			<?php endif; ?>
+			<?php elseif ($loggedIn && !$isPastEvent): ?>
 			<form method="post" action="<?= UIR ?>Event/detail/<?= $eventId ?>/<?= $detailId ?>/rsvp" style="margin:0;display:inline-flex;gap:6px">
 				<button type="submit" name="status" value="going"
 					class="ev-btn <?= $userAttending === 'going' ? 'ev-btn-primary' : 'ev-btn-outline' ?>">
@@ -864,6 +881,26 @@ html[data-theme="dark"] .ev-ds-action-btn:hover{background:rgba(72,187,120,.2)}
 	<button type="button" class="ev-draft-publish-btn" onclick="evSetEventStatus(<?= $eventId ?>, 'published', this)">
 		<i class="fas fa-paper-plane"></i> Publish
 	</button>
+	<?php endif; ?>
+</div>
+<?php endif; ?>
+
+<?php // ---- CANCELLED / POSTPONED BANNER (visible to everyone) ---- ?>
+<?php if ($evOccStatus !== 'scheduled'): ?>
+<div class="ev-off-banner ev-off-<?= $evIsCancelled ? 'cancelled' : 'postponed' ?>" role="status">
+	<div class="ev-off-banner-text">
+		<i class="fas fa-<?= $evIsCancelled ? 'ban' : 'hourglass-half' ?>"></i>
+		<strong><?= $evIsCancelled ? 'Cancelled' : 'Postponed' ?></strong> —
+		<?= $evIsCancelled ? 'this event is not happening.' : 'this event will not happen on the date shown. A new date has not been set.' ?>
+		<?php if ($evOccNote !== ''): ?>
+		<div class="ev-off-banner-note"><?= nl2br(htmlspecialchars($evOccNote)) ?></div>
+		<?php endif; ?>
+	</div>
+	<?php if ($canManage): ?>
+	<div class="ev-off-banner-actions">
+		<button type="button" class="ev-off-btn" onclick="evOpenOccStatusModal()">Edit note</button>
+		<button type="button" class="ev-off-btn" onclick="evPutBackOn(this)">Put back on</button>
+	</div>
 	<?php endif; ?>
 </div>
 <?php endif; ?>
@@ -1890,7 +1927,15 @@ html[data-theme="dark"] .ev-ds-action-btn:hover{background:rgba(72,187,120,.2)}
 							<i class="fas fa-key"></i> Roles &amp; Permissions
 						</a>
 					</li>
+					<li>
+						<button type="button" class="ev-admin-link-btn" onclick="evOpenOccStatusModal()">
+							<i class="fas fa-ban"></i> <?= $evOccStatus === 'scheduled' ? 'Cancel or Postpone' : 'Change Cancellation' ?>
+						</button>
+					</li>
 				</ul>
+				<h4 class="ev-hist-title"><i class="fas fa-history"></i> History</h4>
+				<div id="ev-hist" class="ev-hist" aria-live="polite"></div>
+				<button type="button" id="ev-hist-more" class="ev-btn ev-btn-outline ev-hist-more" style="display:none">Show older changes</button>
 			</div><!-- /.ev-tab-panel -->
 			<?php endif; ?>
 
@@ -2080,8 +2125,11 @@ html[data-theme="dark"] .ev-ds-action-btn:hover{background:rgba(72,187,120,.2)}
 					<button type="button" class="ev-modal-btn-delete ev-modal-btn-delete-disabled" disabled>
 						<i class="fas fa-trash-alt" style="margin-right:5px"></i>Delete Occurrence
 					</button>
-					<span class="ev-del-detail-tooltip">You cannot delete an event that has associated attendance or RSVP data.</span>
+					<span class="ev-del-detail-tooltip">You cannot delete an event that has associated attendance or RSVP data. You can cancel it instead.</span>
 				</span>
+<?php endif; ?>
+<?php if ($evOccStatus === 'scheduled'): ?>
+				<button type="button" class="ev-modal-btn-cancel" onclick="evOpenOccStatusModal()">Cancel or Postpone Event</button>
 <?php endif; ?>
 			</div>
 			<div style="display:flex;gap:8px">
@@ -2093,6 +2141,44 @@ html[data-theme="dark"] .ev-ds-action-btn:hover{background:rgba(72,187,120,.2)}
 		</div>
 	</div>
 </div><!-- /.ev-edit-modal -->
+
+<div class="ev-modal-overlay" id="ev-occ-modal" role="dialog" aria-modal="true" aria-labelledby="ev-occ-title">
+	<div class="ev-modal" style="max-width:480px">
+		<div class="ev-modal-header">
+			<h3 id="ev-occ-title"><i class="fas fa-ban" style="margin-right:8px"></i>Cancel or Postpone</h3>
+			<button class="ev-modal-close" type="button" onclick="evCloseOccStatusModal()" aria-label="Close">&times;</button>
+		</div>
+		<form id="ev-occ-form" onsubmit="evSaveOccStatus(); return false;">
+			<div class="ev-modal-body">
+				<div class="ev-occ-choices">
+					<label><input type="radio" name="OccurrenceStatus" value="cancelled"<?= $evOccStatus !== 'postponed' ? ' checked' : '' ?>> <span><strong>Cancelled</strong><br>It is not happening. No one can RSVP.</span></label>
+					<label><input type="radio" name="OccurrenceStatus" value="postponed"<?= $evOccStatus === 'postponed' ? ' checked' : '' ?>> <span><strong>Postponed</strong><br>It will happen later. RSVPs stay open.</span></label>
+				</div>
+				<div class="ev-modal-row">
+					<div class="ev-modal-field">
+						<label for="ev-occ-note">Note (optional, shown to everyone)</label>
+						<textarea id="ev-occ-note" name="Note" maxlength="500" rows="3" placeholder="The site is closed because of flooding."><?= htmlspecialchars($evOccNote) ?></textarea>
+					</div>
+				</div>
+				<p class="ev-occ-hint">
+					<?php if ($isPastEvent): ?>
+					This event is over, so no one will be notified.
+					<?php elseif ($evtIsDraft): ?>
+					This event is a draft, so no one will be notified.
+					<?php elseif ($rsvpCount > 0): ?>
+					<?= (int)$rsvpCount ?> <?= (int)$rsvpCount === 1 ? 'person has' : 'people have' ?> RSVP'd. They get a notification when the status changes, but not when you only edit the note.
+					<?php else: ?>
+					No one has RSVP'd yet, so there is no one to notify.
+					<?php endif; ?>
+				</p>
+			</div>
+			<div class="ev-modal-footer">
+				<button type="button" class="ev-modal-btn-cancel" onclick="evCloseOccStatusModal()">Close</button>
+				<button type="submit" class="ev-modal-btn-save" id="ev-occ-save">Save</button>
+			</div>
+		</form>
+	</div>
+</div><!-- /#ev-occ-modal -->
 
 <?php endif; ?>
 
@@ -2948,6 +3034,9 @@ html[data-theme="dark"] #ev-attendance-table_wrapper .dataTables_paginate .pagin
 		if (tabId === 'ev-tab-rsvp') {
 			evPulseRsvpCredits();
 		}
+		if (tabId === 'ev-tab-admin' && window.evLoadHistory) {
+			evLoadHistory();
+		}
 		window.evWriteHash(tabId);
 	};
 	// Init now if the attendance tab is already visible on page load
@@ -3217,6 +3306,110 @@ function evExportDietaryCsv() {
 	a.download = evCsvSlug() + '-dietary.csv';
 	a.click();
 }
+<?php if ($canManage): ?>
+// ── Cancel / postpone, and the History list ─────────────────
+function evOpenOccStatusModal() {
+	document.getElementById('ev-occ-modal').classList.add('ev-modal-open');
+	document.body.style.overflow = 'hidden';
+}
+function evCloseOccStatusModal() {
+	document.getElementById('ev-occ-modal').classList.remove('ev-modal-open');
+	// The edit modal may still be open underneath.
+	if (!document.querySelector('.ev-modal-overlay.ev-modal-open')) document.body.style.overflow = '';
+}
+document.addEventListener('keydown', function(e) {
+	if (e.key === 'Escape') evCloseOccStatusModal();
+});
+function evPostOccStatus(status, note, btn) {
+	if (btn) btn.disabled = true;
+	$.post(EvConfig.uir + 'EventAjax/set_occurrence_status/' + EvConfig.eventId + '/' + EvConfig.detailId,
+		{ OccurrenceStatus: status, Note: note }, function(r) {
+			if (r && r.status === 0) { window.location.reload(); return; }
+			if (btn) btn.disabled = false;
+			orkAlert((r && r.error) || 'Could not save the change.', { title: 'Could Not Update Event' });
+		}, 'json').fail(function() {
+			if (btn) btn.disabled = false;
+			orkAlert('Could not reach the server. Please try again.', { title: 'Request Failed' });
+		});
+}
+function evSaveOccStatus() {
+	var form = document.getElementById('ev-occ-form');
+	evPostOccStatus(form.elements.OccurrenceStatus.value, form.elements.Note.value, document.getElementById('ev-occ-save'));
+}
+function evPutBackOn(btn) {
+	pnConfirm({
+		title: 'Put this event back on?',
+		message: 'It will show as scheduled for <?= htmlspecialchars($dateBadgeText !== '' ? $dateBadgeText : 'its date', ENT_QUOTES) ?>, and people who RSVP\'d will be told. If the date has changed, edit it first.',
+		confirmText: 'Put Back On'
+	}, function() { evPostOccStatus('scheduled', '', btn); });
+}
+(function() {
+	var box = document.getElementById('ev-hist'), more = document.getElementById('ev-hist-more');
+	var before = 0, loaded = false, loading = false;
+	if (!box) return;
+	function el(tag, cls, text) {
+		var n = document.createElement(tag);
+		if (cls) n.className = cls;
+		if (text != null) n.textContent = text;
+		return n;
+	}
+	function message(text) { box.appendChild(el('p', 'ev-hist-msg', text)); }
+	function row(entry) {
+		var item = el('div', 'ev-hist-row');
+		var head = el('div', 'ev-hist-head');
+		head.appendChild(el('strong', '', entry.Title));
+		head.appendChild(el('span', 'ev-hist-meta', (entry.By || 'Unknown') + ' · ' + entry.AtLabel));
+		item.appendChild(head);
+		if (entry.Changes.length) {
+			var list = el('ul', 'ev-hist-changes');
+			entry.Changes.forEach(function(c) {
+				var li = el('li');
+				li.appendChild(el('span', 'ev-hist-label', c.label + ': '));
+				if (c.from !== '') li.appendChild(el('del', '', c.from));
+				if (c.from !== '' && c.to !== '') li.appendChild(document.createTextNode(' → '));
+				li.appendChild(c.to !== '' ? el('ins', '', c.to) : el('span', 'ev-hist-meta', ' (removed)'));
+				list.appendChild(li);
+			});
+			item.appendChild(list);
+		}
+		box.appendChild(item);
+	}
+	function load() {
+		if (loading) return;
+		loading = true;
+		more.disabled = true;
+		$.getJSON(EvConfig.uir + 'EventAjax/history/' + EvConfig.eventId + '/' + EvConfig.detailId + '/' + before, function(r) {
+			box.querySelectorAll('.ev-hist-msg').forEach(function(n) { n.remove(); });
+			if (!r || r.status !== 0) { message((r && r.error) || 'Could not load the history.'); return; }
+			loaded = true;
+			r.entries.forEach(row);
+			before = r.next;
+			more.style.display = before > 0 ? '' : 'none';
+			if (!box.children.length) message('No changes recorded yet.');
+		}).fail(function() {
+			box.querySelectorAll('.ev-hist-msg').forEach(function(n) { n.remove(); });
+			message('Could not load the history. Open this tab again to retry.');
+		}).always(function() { loading = false; more.disabled = false; });
+	}
+	more.addEventListener('click', load);
+	window.evLoadHistory = function() { if (!loaded) load(); };
+	$(function() { if (document.querySelector('#ev-tab-admin.ev-tab-visible')) evLoadHistory(); });
+})();
+<?php endif; ?>
+
+// An end before the start is refused by the server too; asked here so the form keeps what was typed.
+(function() {
+	var form = document.getElementById('ev-edit-form');
+	if (!form) return;
+	form.addEventListener('submit', function(e) {
+		var start = form.elements.StartDate.value, end = form.elements.EndDate.value;
+		if (start && end && end < start) {
+			e.preventDefault();
+			orkAlert('The event cannot end before it starts.', { title: 'Check the Dates' });
+		}
+	});
+})();
+
 function evConfirmDeleteOccurrence(e, form) {
 	e.preventDefault();
 	pnConfirm({ title: 'Delete Occurrence?', message: 'Delete this event occurrence? This cannot be undone.', confirmText: 'Delete', danger: true }, function() {
