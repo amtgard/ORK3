@@ -2007,6 +2007,36 @@ class Controller_Admin extends Controller
         }
     }
 
+    /**
+     * Recruitment: is the front door's park finder being used and where does it
+     * come up empty, and do the people who try Amtgard once come back.
+     */
+    public function recruitment()
+    {
+        $this->template = 'Admin_recruitment.tpl';
+        $this->load_model('Admin');
+        $_uid = isset($this->session->user_id) ? (int)$this->session->user_id : 0;
+        if (!$this->Authorization->has_authority($_uid, AUTH_ADMIN, 0, AUTH_ADMIN)) {
+            header('Location: ' . UIR . 'Admin');
+            exit;
+        }
+        $this->data['page_title'] = 'Recruitment';
+        unset($this->data['menu']['kingdom'], $this->data['menu']['park']);
+
+        $isDate = function ($d) {
+            return is_string($d) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $d) === 1;
+        };
+        $days = (int) ($this->request->Days ?? 30);
+        $days = in_array($days, array(7, 30, 90, 365), true) ? $days : 30;
+
+        $this->data['Finder'] = $this->Admin->get_finder_summary($days);
+        // The domain defaults and caps the dates (everyone gets the full window to return).
+        $this->data['Return'] = $this->Admin->get_new_player_return_rate(
+            $isDate($this->request->StartDate ?? null) ? $this->request->StartDate : null,
+            $isDate($this->request->EndDate ?? null) ? $this->request->EndDate : null
+        );
+    }
+
     public function inactivekingdoms()
     {
         $this->template = 'Admin_inactivekingdoms.tpl';
@@ -2319,6 +2349,21 @@ class Controller_Admin extends Controller
             exit;
         }
         $uid = (int)($this->session->user_id ?? 0);
+
+        // Org Structure actions are open to delegated editors, who are not ORK
+        // admins, so they branch off BEFORE the admin-only gate below. Their
+        // own entry gate (org_ajax_payload: tool access, POST + CSRF for
+        // writes) and OrgManage's per-seat gate replace it; nothing else in
+        // this dispatcher is reachable without admin authority.
+        if (is_string($action) && strncmp($action, 'org_', 4) === 0) {
+            $this->load_model('OrgStructure');
+            $isPost = (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST');
+            $sent   = (string)($_SERVER['HTTP_X_CSRF_TOKEN'] ?? ($_POST['csrf_token'] ?? ''));
+            $csrfOk = $sent !== '' && hash_equals($this->_csrfToken(), $sent);
+            echo json_encode(self::org_ajax_payload($this->OrgStructure, $uid, $action, $isPost ? $_POST : $_GET, $isPost, $csrfOk));
+            exit;
+        }
+
         if (!$this->Authorization->has_authority($uid, AUTH_ADMIN, 0, AUTH_ADMIN)) {
             echo json_encode(['status' => 5, 'error' => 'Unauthorized']);
             exit;
@@ -2647,6 +2692,177 @@ class Controller_Admin extends Controller
             echo json_encode(['status' => 1, 'error' => 'Unknown action']);
         }
         exit;
+    }
+
+    /* ------------------------------------------------------------------
+     * Org Structure (bodies, seats, holders)
+     *
+     * Who gets in: the Admin constructor only requires a signed-in user;
+     * every action gates itself. orgstructure() and the org_* ajax branch
+     * admit ORK admins AND delegated editors (current holders of a
+     * can_edit_subtree seat) via OrgManage::HasToolAccess; everyone else is
+     * redirected to Admin / gets ok:false. Each write is then re-gated per
+     * seat inside OrgManage. The actor is ALWAYS the session user.
+     * ------------------------------------------------------------------ */
+
+    public function orgstructure($p = null)
+    {
+        $_uid = isset($this->session->user_id) ? (int)$this->session->user_id : 0;
+        $this->load_model('OrgStructure');
+        $data = self::org_page_data($this->OrgStructure, $_uid);
+        if ($data === null) {
+            header('Location: ' . UIR . 'Admin');
+            exit;
+        }
+        foreach ($data as $k => $v) {
+            $this->data[$k] = $v;
+        }
+        $this->data['OrgCsrf'] = $this->_csrfToken();
+        unset($this->data['menu']['kingdom'], $this->data['menu']['park']);
+        $this->template = '../revised-frontend/Admin_orgstructure.tpl';
+    }
+
+    /**
+     * Template data for the Org Structure page, or null when the actor may
+     * not open it (the action then redirects to Admin).
+     */
+    public static function org_page_data($org, int $uid): ?array
+    {
+        if ($uid <= 0 || !$org->has_tool_access($uid)) {
+            return null;
+        }
+        $scope = ['type' => 'global', 'id' => 0];
+        return [
+            'page_title'  => 'Org Structure',
+            'OrgIsAdmin'  => (bool)$org->can_admin($uid),
+            'OrgScope'    => $scope,
+            'OrgForest'   => self::org_strip_emails($org->forest($uid, $scope)),
+            'OrgBodies'   => $org->bodies($uid, $scope),
+            'OrgKingdoms' => $org->officer_kingdoms($uid),
+            'OrgToday'    => (string)$org->today(),
+        ];
+    }
+
+    /**
+     * The admin tool never shows player emails or real names. OrgManage::
+     * Forest() already omits them for every caller; this strip is defense in
+     * depth so they can never reach the page or the org_forest JSON.
+     */
+    private static function org_strip_emails(array $nodes): array
+    {
+        foreach ($nodes as $i => $n) {
+            foreach (['holders', 'history'] as $k) {
+                foreach (($n[$k] ?? []) as $j => $h) {
+                    unset($nodes[$i][$k][$j]['email'], $nodes[$i][$k][$j]['given_name'], $nodes[$i][$k][$j]['surname']);
+                }
+            }
+            if (!empty($n['children'])) {
+                $nodes[$i]['children'] = self::org_strip_emails($n['children']);
+            }
+        }
+        return $nodes;
+    }
+
+    /** Actions that change data: POST + CSRF token required. */
+    private const ORG_WRITE_ACTIONS = [
+        'org_savebody', 'org_saveseat', 'org_moveseat', 'org_deleteseat',
+        'org_assign', 'org_updateholder', 'org_vacate', 'org_sync',
+    ];
+
+    /** Seat fields org_saveseat forwards when present (OrgManage decides who may send which). */
+    private const ORG_SEAT_FIELDS = [
+        'seat_id', 'body_id', 'parent_seat_id', 'title', 'sort', 'holder_mode', 'officer_role',
+        'officer_kingdom_id', 'can_edit_subtree', 'public_office', 'contact_email',
+    ];
+
+    /**
+     * JSON payload for an Admin/ajax/org_* request. $uid is the session user
+     * (never read from $post); $post is the request body (GET query for the
+     * org_forest read). Returns {ok:bool, error?:string, ...}.
+     */
+    public static function org_ajax_payload($org, int $uid, string $action, array $post, bool $isPost, bool $csrfOk): array
+    {
+        if ($uid <= 0) {
+            return ['ok' => false, 'error' => 'You must be signed in.'];
+        }
+        if (!$org->has_tool_access($uid)) {
+            return ['ok' => false, 'error' => 'You do not have access to the org structure tool.'];
+        }
+        if (in_array($action, self::ORG_WRITE_ACTIONS, true)) {
+            if (!$isPost) {
+                return ['ok' => false, 'error' => 'This action must be requested with POST.'];
+            }
+            if (!$csrfOk) {
+                return ['ok' => false, 'error' => 'Invalid or expired request token. Reload the page and try again.'];
+            }
+        }
+
+        $int = static function ($k) use ($post) {
+            return (int)($post[$k] ?? 0);
+        };
+        $str = static function ($k) use ($post) {
+            return trim((string)($post[$k] ?? ''));
+        };
+        $pick = static function (array $keys) use ($post) {
+            $out = [];
+            foreach ($keys as $k) {
+                if (array_key_exists($k, $post) && !is_array($post[$k])) {
+                    $out[$k] = is_string($post[$k]) ? trim($post[$k]) : $post[$k];
+                }
+            }
+            return $out;
+        };
+        $scope = self::org_scope($post);
+
+        switch ($action) {
+            case 'org_forest':
+                return [
+                    'ok'     => true,
+                    'admin'  => (bool)$org->can_admin($uid),
+                    'forest' => self::org_strip_emails($org->forest($uid, $scope)),
+                    'bodies' => $org->bodies($uid, $scope),
+                ];
+
+            case 'org_savebody':
+                $d = $pick(['body_id', 'name', 'slug', 'sort']);
+                $d['scope_type'] = $scope['type'];
+                $d['scope_id']   = $scope['id'];
+                return $org->save_body($uid, $d);
+
+            case 'org_saveseat':
+                return $org->save_seat($uid, $pick(self::ORG_SEAT_FIELDS));
+
+            case 'org_moveseat':
+                return $org->move_seat($uid, $int('seat_id'), $int('parent_seat_id'));
+
+            case 'org_deleteseat':
+                return $org->delete_seat($uid, $int('seat_id'));
+
+            case 'org_assign':
+                return $org->assign_holder($uid, $int('seat_id'), $int('mundane_id'), $str('start_date'), $pick(['end_date', 'contact_mode', 'photo_url', 'bio']));
+
+            case 'org_updateholder':
+                return $org->update_holder($uid, $int('holder_id'), $pick(['start_date', 'end_date', 'contact_mode', 'photo_url', 'bio']));
+
+            case 'org_vacate':
+                return $org->vacate_holder($uid, $int('holder_id'), $str('end_date'));
+
+            case 'org_sync':
+                $r = $org->sync_kingdom_seats($uid, $scope);
+                return is_array($r) ? $r : ['ok' => false, 'error' => 'Sync failed.'];
+        }
+        return ['ok' => false, 'error' => 'Unknown action.'];
+    }
+
+    /** Scope from the request; v1 data is global, which is also the default. */
+    private static function org_scope(array $post): array
+    {
+        $type = (string)($post['scope_type'] ?? 'global');
+        $id   = (int)($post['scope_id'] ?? 0);
+        if (!in_array($type, ['kingdom', 'park'], true) || $id <= 0) {
+            return ['type' => 'global', 'id' => 0];
+        }
+        return ['type' => $type, 'id' => $id];
     }
 
     private function kingdom_route($id)

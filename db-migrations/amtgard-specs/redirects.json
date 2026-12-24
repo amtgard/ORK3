@@ -1,0 +1,4 @@
+{
+  "_help": "Old amtgard.com addresses that no longer have their own page. 'from' is the old path, 'to' is where visitors should land. Fill in from the webmasters' decisions, then run 2026-12-23b-cms-redirects.php.",
+  "redirects": []
+}

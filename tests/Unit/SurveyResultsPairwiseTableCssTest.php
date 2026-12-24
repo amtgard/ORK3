@@ -70,12 +70,11 @@ final class SurveyResultsPairwiseTableCssTest extends TestCase
     public function testPhonesDropTheWinTieLossSplitSoLabelsBreakBetweenWords(): void
     {
         $this->rule(self::HEAD);   // loads the stylesheet
-        $this->assertSame(
-            1,
-            preg_match('/@media \(max-width: 600px\)\s*\{((?:[^{}]*\{[^}]*\})+)\s*\}/', (string) self::$css, $m),
-            'no phone block for the pairwise table'
-        );
-        $block = $m[1];
+        // The stylesheet has several phone blocks; the pairwise table's is the one that styles .svr-pw-table.
+        preg_match_all('/@media \(max-width: 600px\)\s*\{((?:[^{}]*\{[^}]*\})+)\s*\}/', (string) self::$css, $all);
+        $mine = array_values(array_filter($all[1], static fn (string $b): bool => str_contains($b, 'svr-pw-table')));
+        $this->assertCount(1, $mine, 'no phone block for the pairwise table');
+        $block = $mine[0];
         // W / T / L sit at 5-7, after Rank · Option · Strength · Win %.
         foreach ([5, 6, 7] as $col) {
             foreach (['th', 'td'] as $cell) {

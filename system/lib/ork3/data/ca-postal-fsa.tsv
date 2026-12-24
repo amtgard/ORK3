@@ -1,0 +1,1654 @@
+# Canadian postal codes, first three characters (forward sortation area) to a point.
+# Used by Map::LocatePlace so a typed Canadian postal code works without an outside lookup.
+# Source: GeoNames postal code data (https://www.geonames.org), CC BY 4.0. Fetched 2026-11-28.
+# Columns, tab-separated: FSA, latitude, longitude, place, province.
+A0A	47.2195	-53.1448	Southeastern Avalon Peninsula (Ferryland)	NL
+A0B	47.3270	-53.6609	Western Avalon Peninsula (Argentia)	NL
+A0C	48.3843	-53.9081	Bonavista Peninsula (Bonavista)	NL
+A0E	47.5607	-54.7801	Burin Peninsula (Marystown)	NL
+A0G	48.8657	-54.7296	Northeast Newfoundland (Lewisporte)	NL
+A0H	48.4311	-56.1758	Central Newfoundland (Bishops Falls)	NL
+A0J	49.5067	-56.2616	Northern Newfoundland (Springdale)	NL
+A0K	52.7359	-57.9825	Northwest Newfoundland/Eastern Labrador (Mary's Harbour)	NL
+A0L	48.9445	-58.0645	Western Newfoundland (Lark Harbour)	NL
+A0M	47.8037	-58.3869	Southwestern Newfoundland (Channel-Port aux Basques)	NL
+A0N	48.0868	-57.8231	Port au Port Peninsula region (St. George's)	NL
+A0P	54.9549	-61.6024	Central Labrador (Happy Valley-Goose Bay)	NL
+A0R	53.5400	-65.1120	North/Western Labrador (Churchill Falls)	NL
+A1A	47.5986	-52.6926	St. John's North	NL
+A1B	47.5698	-52.7796	St. John's Northwest Newfoundland & Labrador Provincial Government	NL
+A1C	47.5124	-52.6729	St. John's North Central	NL
+A1E	47.5334	-52.7595	St. John's Central	NL
+A1G	47.5060	-52.7603	St. John's South	NL
+A1H	47.4830	-52.8415	St. John's Southwest	NL
+A1K	47.6666	-52.7313	Torbay	NL
+A1L	47.5291	-52.8814	Paradise	NL
+A1M	47.6207	-52.8318	Portugal Cove-St. Philips	NL
+A1N	47.5194	-52.8122	Mount Pearl	NL
+A1S	47.4212	-52.8077	Goulds	NL
+A1V	48.9682	-54.5906	Gander	NL
+A1W	47.5096	-52.9447	Manuels	NL
+A1X	47.4999	-52.9981	Conception Bay	NL
+A1Y	47.7113	-53.2953	Carbonear	NL
+A2A	48.9332	-55.6649	Grand Falls	NL
+A2B	48.9499	-55.6649	Windsor	NL
+A2H	48.9156	-57.7970	Corner Brook	NL
+A2N	48.5500	-58.5818	Stephenville	NL
+A2V	52.9517	-66.9328	Labrador City	NL
+A5A	48.1666	-53.9648	Clarenville	NL
+A8A	49.1667	-57.4316	Deer Lake	NL
+B0C	46.6482	-60.5396	North Victoria County (Dingwall)	NS
+B0E	46.1133	-61.0251	West Cape Breton Island (Baddeck)	NS
+B0H	45.3335	-61.8333	Canso region (Havre Boucher)	NS
+B0J	44.9419	-62.6471	Mainland east shore (Lunenburg)	NS
+B0K	45.6138	-62.9506	Southern Northumberland Strait (Pictou)	NS
+B0L	45.6908	-64.3641	Isthmus of Chignecto (River Hébert)	NS
+B0M	45.5354	-64.0393	Cobequid Bay north shore (Springhill)	NS
+B0N	45.0963	-63.4701	Hants County (Shubenacadie)	NS
+B0P	45.0328	-64.6566	Kings County (Kingston)	NS
+B0R	44.6003	-64.7443	West Lunenburg County (New Germany)	NS
+B0S	44.6861	-65.3002	West Annapolis County (Middleton)	NS
+B0T	44.0802	-65.1175	Queens County (Shelburne)	NS
+B0V	44.5342	-65.7783	Digby Neck (Digby)	NS
+B0W	44.0486	-65.7547	Southwest Mainland (Weymouth)	NS
+B1A	46.1970	-59.9570	Glace Bay	NS
+B1B	46.1174	-59.9144	Port Morien	NS
+B1C	45.9485	-59.9737	Louisbourg	NS
+B1E	46.1845	-60.0166	Reserve Mines	NS
+B1G	46.2168	-60.0151	Dominion	NS
+B1H	46.2501	-60.0817	New Waterford	NS
+B1J	45.9834	-60.3652	East Bay	NS
+B1K	45.9668	-60.2318	Marion Bridge	NS
+B1L	46.0627	-60.2045	Sydney Southwest	NS
+B1M	46.1270	-60.0696	Sydney East	NS
+B1N	46.1975	-60.1559	Sydney North	NS
+B1P	46.1341	-60.1749	Sydney North Central	NS
+B1R	46.1284	-60.2915	Sydney West	NS
+B1S	46.1109	-60.2092	Sydney Central	NS
+B1T	45.9668	-60.7152	Christmas Island	NS
+B1V	46.2437	-60.2313	North Sydney North	NS
+B1W	45.9328	-60.6438	Eskasoni	NS
+B1X	46.2904	-60.4700	Big Bras d'Or	NS
+B1Y	46.2538	-60.3566	Alder Point	NS
+B2A	46.1169	-60.3769	North Sydney South Central	NS
+B2C	45.9948	-60.8421	Iona	NS
+B2E	45.7501	-60.6152	Loch Lomond	NS
+B2G	45.6168	-61.9986	Antigonish	NS
+B2H	45.5834	-62.6486	New Glasgow	NS
+B2J	45.7070	-60.4665	Fourchu	NS
+B2N	45.3668	-63.2654	Truro	NS
+B2R	44.7599	-63.5525	Waverley	NS
+B2S	45.0209	-63.5344	Lantz	NS
+B2T	44.8749	-63.4689	Enfield	NS
+B2V	44.6529	-63.4777	Dartmouth Morris Lake	NS
+B2W	44.6752	-63.5077	Dartmouth East Central	NS
+B2X	44.7020	-63.5330	Dartmouth North Central	NS
+B2Y	44.6645	-63.5453	Dartmouth South Central	NS
+B2Z	44.7227	-63.4223	Dartmouth East	NS
+B3A	44.6819	-63.5768	Dartmouth Southwest	NS
+B3B	44.7091	-63.5869	Dartmouth Northwest	NS
+B3E	44.7722	-63.3361	Porters Lake	NS
+B3G	44.6169	-63.4820	Eastern Passage	NS
+B3H	44.6344	-63.5822	Halifax Lower Harbour	NS
+B3J	44.6451	-63.5762	Halifax Mid-Harbour Nova Scotia Provincial Government	NS
+B3K	44.6620	-63.6017	Halifax Upper Harbour	NS
+B3L	44.6508	-63.6146	Halifax Central	NS
+B3M	44.6784	-63.6582	Halifax Bedford Basin	NS
+B3N	44.6310	-63.6405	Halifax South Central	NS
+B3P	44.6139	-63.5946	Halifax North West Arm	NS
+B3R	44.5939	-63.6031	Halifax South	NS
+B3S	44.6533	-63.6675	Halifax West	NS
+B3T	44.5683	-63.7306	Lakeside	NS
+B3V	44.5199	-63.6064	Harrietsfield	NS
+B3Z	44.6386	-63.8687	Tantallon	NS
+B4A	44.7232	-63.6560	Bedford Southeast	NS
+B4B	44.7509	-63.7711	Bedford Northwest	NS
+B4C	44.7607	-63.6370	Lower Sackville South	NS
+B4E	44.8163	-63.7387	Lower Sackville West	NS
+B4G	44.8814	-63.6798	Lower Sackville North	NS
+B4H	45.8335	-64.1987	Amherst	NS
+B4N	45.0834	-64.4988	Kentville	NS
+B4P	45.0834	-64.3655	Wolfville	NS
+B4R	45.0668	-64.5821	Coldbrook	NS
+B4V	44.3835	-64.5155	Bridgewater	NS
+B5A	43.8335	-66.1156	Yarmouth	NS
+B6L	45.4093	-63.2114	Truro	NS
+B9A	45.6168	-61.3485	Port Hawkesbury	NS
+C0A	46.1668	-62.6487	Montague	PE
+C0B	46.6023	-63.9583	Prince County (Portage)	PE
+C1A	46.2716	-63.0165	Charlottetown Southeast Prince Edward Island Provincial Government	PE
+C1B	46.2179	-63.0795	Stratford	PE
+C1C	46.2645	-63.0842	Charlottetown North	PE
+C1E	46.3451	-63.2011	Charlottetown West	PE
+C1N	46.3959	-63.7876	Summerside	PE
+E1A	46.0967	-64.7087	Dieppe Moncton East	NB
+E1B	46.0545	-64.8160	Riverview	NB
+E1C	46.0987	-64.8036	Moncton Central	NB
+E1E	46.0771	-64.8529	Moncton West	NB
+E1G	46.1797	-64.9484	Moncton Northwest	NB
+E1H	46.1732	-64.6957	Lakeville, Shediac Bridge	NB
+E1J	45.9976	-64.8483	Coverdale	NB
+E1N	46.9501	-65.3239	Miramichi South	NB
+E1V	47.1942	-65.9381	Miramichi North	NB
+E1W	47.7941	-64.9386	Caraquet	NB
+E1X	47.5144	-64.9181	Tracadie-Sheila	NB
+E2A	47.6181	-65.6511	Bathurst	NB
+E2E	45.4137	-65.9820	Rothesay, Quispamsis	NB
+E2G	45.4534	-65.9310	Quispamsis	NB
+E2H	45.3500	-66.0101	Saint John Northeast, Renforth	NB
+E2J	45.2563	-65.9432	Saint John East	NB
+E2K	45.3053	-66.0808	Saint John North	NB
+E2L	45.2717	-66.0584	Saint John Central	NB
+E2M	45.2347	-66.1749	Saint John West	NB
+E2N	45.3176	-65.9271	Saint John Lakewood	NB
+E2P	45.2426	-65.9847	Saint John Red Head	NB
+E2R	46.0368	-66.0373	Saint John Grandview	NB
+E2S	45.3371	-65.8133	Saint John Loch Lomond	NB
+E2V	45.8351	-66.4792	Oromocto	NB
+E3A	46.0401	-66.3862	Fredericton North	NB
+E3B	45.8119	-66.6763	Fredericton South New Brunswick Provincial Government	NB
+E3C	45.9020	-66.7057	Fredericton Southwest, New Maryland	NB
+E3E	45.8834	-66.9156	Kingsclear	NB
+E3G	46.0546	-66.7344	Fredericton	NB
+E3L	45.1804	-67.2953	St. Stephen	NB
+E3N	48.0075	-66.6727	Campbellton	NB
+E3V	47.3737	-68.3251	Edmundston	NB
+E3Y	47.1683	-67.6207	Grand Falls Northeast	NB
+E3Z	46.9266	-67.7466	Grand Falls Central	NB
+E4A	46.1599	-65.8102	Bathurst	NB
+E4B	46.0848	-66.0622	Minto	NB
+E4C	45.8693	-65.9006	Youngs Cove	NB
+E4E	45.7227	-65.5066	Sussex	NB
+E4G	45.8552	-65.4795	Smiths Creek	NB
+E4H	45.9199	-64.6552	Hillsborough	NB
+E4J	46.0391	-65.0463	Salisbury	NB
+E4K	45.9016	-64.5080	Dorchester	NB
+E4L	45.9188	-64.3845	Sackville	NB
+E4M	46.0919	-64.0173	Bayfield	NB
+E4N	46.2129	-64.2784	Cap-Pelé	NB
+E4P	46.2198	-64.5411	Shediac	NB
+E4R	46.3324	-64.6187	Cocagne	NB
+E4S	46.4684	-64.7390	Bouctouche	NB
+E4T	46.3042	-64.9720	Bass River	NB
+E4V	46.3629	-64.7499	Saint-Antoine	NB
+E4W	46.6807	-64.8804	Richibucto	NB
+E4X	46.7401	-64.9698	St-Louis-de-Kent	NB
+E4Y	46.7345	-65.4270	Rogersville	NB
+E4Z	45.9394	-65.1802	Petitcodiac	NB
+E5A	45.3705	-67.1737	Moores Mills	NB
+E5B	45.0845	-67.0617	St. Andrews	NB
+E5C	45.1265	-66.8314	St. George	NB
+E5E	44.8908	-66.9318	Campobello Island	NB
+E5G	44.6976	-66.8065	Grand Manan Island	NB
+E5H	45.1168	-66.6822	Pennfield	NB
+E5J	45.1979	-66.4308	Lepreau	NB
+E5K	45.3407	-66.2528	Grand Bay-Westfield	NB
+E5L	45.6604	-66.6139	Fredericton Junction	NB
+E5M	45.7701	-66.1617	Gagetown	NB
+E5N	45.5288	-65.8535	Hampton	NB
+E5P	45.7599	-65.6704	Apohaqui	NB
+E5R	45.3510	-65.5457	St. Martins	NB
+E5S	45.4098	-66.0932	Kingston	NB
+E5T	45.6508	-65.7302	Norton	NB
+E5V	44.9862	-66.9694	Deer Island	NB
+E6A	46.4558	-66.4198	Boiestown	NB
+E6B	46.3381	-66.9058	Stanley	NB
+E6C	46.1168	-66.5989	Durham Bridge	NB
+E6E	46.1307	-67.1962	Millville	NB
+E6G	45.9967	-67.2403	Nackawic	NB
+E6H	45.8954	-67.4678	Canterbury	NB
+E6J	45.5923	-67.3070	McAdam	NB
+E6K	45.7290	-67.0064	Harvey	NB
+E6L	45.9881	-67.0338	Burtts Corner	NB
+E7A	47.3000	-68.7487	Baker Brook	NB
+E7B	47.5655	-68.3127	Saint-Jacques	NB
+E7C	47.6583	-68.0684	Saint-Basile	NB
+E7E	47.1730	-67.9247	Saint-Leonard	NB
+E7G	46.9065	-67.3900	Plaster Rock	NB
+E7H	46.7355	-67.7039	Perth-Andover	NB
+E7J	46.5807	-67.5911	Bath	NB
+E7K	46.3982	-67.7174	Centreville	NB
+E7L	46.5528	-67.3050	Florenceville	NB
+E7M	46.1580	-67.5838	Woodstock	NB
+E7N	46.0555	-67.5839	Debec	NB
+E7P	46.2999	-67.5167	Hartland	NB
+E8A	47.5133	-67.3929	Saint-Quentin	NB
+E8B	47.6446	-67.3434	Kedgwick	NB
+E8C	48.0550	-66.3847	Dalhousie	NB
+E8E	47.6790	-66.4342	Balmoral	NB
+E8G	47.8023	-66.1243	Belledune	NB
+E8J	47.7941	-65.8219	Petit-Rocher	NB
+E8K	47.6913	-65.6989	Beresford	NB
+E8L	47.4750	-65.4950	Allardville	NB
+E8M	47.5765	-65.1379	Saint-Isidore	NB
+E8N	47.8078	-65.1945	Grande-Anse	NB
+E8P	47.6672	-64.8248	Inkerman	NB
+E8R	47.6383	-65.1709	Paquetville	NB
+E8S	47.7287	-64.7247	Shippagan	NB
+E8T	47.7936	-64.6475	Lamèque	NB
+E9A	47.0188	-64.9200	Baie-Sainte-Anne	NB
+E9B	46.7398	-65.8319	Blackville	NB
+E9C	46.5570	-66.1257	Doaktown	NB
+E9E	46.8486	-65.6772	Red Bank	NB
+E9G	47.2489	-65.0741	Neguac	NB
+E9H	47.3528	-65.0538	Brantville	NB
+G0A	47.3507	-71.2020	Capitale-Nationale (Stoneham)	QC
+G0B	47.4501	-72.9913	Cap-aux-Meules	QC
+G0C	48.3429	-65.5961	Gaspésie-Sud (New Richmond)	QC
+G0E	48.9182	-65.3736	Gaspésie-Nord (Grande-Vallée)	QC
+G0G	53.0413	-68.6884	Côte-Nord/Anticosti (Schefferville)	QC
+G0H	49.3795	-67.8948	Manicouagan (Baie-Trinité)	QC
+G0J	48.5246	-67.0565	Gaspésie-Ouest (Causapscal)	QC
+G0K	48.1590	-68.1951	Bas-St-Laurent-Est (Sainte-Luce)	QC
+G0L	47.7136	-69.1658	Bas-St-Laurent-Ouest (Trois-Pistoles)	QC
+G0M	45.9718	-70.6565	Région de Beauce (Saint-Prosper-De-Dorchester)	QC
+G0N	46.0988	-71.1248	Chaudière-Sud (Disraeli)	QC
+G0P	46.0119	-71.7199	Centre-du-Québec-Est (Saint-Valère)	QC
+G0R	46.7980	-70.3288	Appalaches (La Pocatière)	QC
+G0S	46.4526	-71.4397	Chaudière-Nord (Saint-Joseph-De-Beauce)	QC
+G0T	49.0143	-69.6231	Le Fjord (Forestville)	QC
+G0V	50.1719	-70.6283	Saguenay-Lac-St-Jean (Alouette)	QC
+G0W	49.8340	-72.2623	Région de Mistassini (Chambord)	QC
+G0X	47.9168	-74.6159	Mauricie (Parent)	QC
+G0Y	45.6242	-71.0191	L'Erable (Nantes)	QC
+G0Z	46.1790	-72.1569	Centre-du-Québec-Nord (Daveluyville)	QC
+G1A	46.8588	-71.1920	Quebec Provincial Government	QC
+G1B	46.9263	-71.2258	Beauport North	QC
+G1C	46.8801	-71.1960	Beauport Central	QC
+G1E	46.8588	-71.1920	Beauport South	QC
+G1G	46.8765	-71.2839	Jean-Talon Southeast	QC
+G1H	46.8528	-71.2573	Charlesbourg South	QC
+G1J	46.8380	-71.2232	Quebec City Lower Riverbank	QC
+G1K	46.8140	-71.2194	Quebec City Mid-Riverbank	QC
+G1L	46.8304	-71.2455	Quebec City Northeast	QC
+G1M	46.8183	-71.2706	Quebec City North Central	QC
+G1N	46.8035	-71.2639	Quebec City South Central	QC
+G1P	46.8097	-71.3102	Quebec City West	QC
+G1R	46.8074	-71.2181	Quebec City East	QC
+G1S	46.7933	-71.2453	Quebec City South	QC
+G1T	46.7741	-71.2609	Quebec City Upper Riverbank	QC
+G1V	46.7823	-71.2882	Sainte-Foy Northeast	QC
+G1W	46.7589	-71.2980	Sainte-Foy Southeast	QC
+G1X	46.7749	-71.3344	Sainte-Foy West	QC
+G1Y	46.7507	-71.3562	Cap-Rouge	QC
+G2A	46.8751	-71.3920	Loretteville North	QC
+G2B	46.8505	-71.3357	Loretteville South	QC
+G2C	46.8287	-71.3340	Quebec City Northwest	QC
+G2E	46.8083	-71.3605	L'Ancienne-Lorette Northeast	QC
+G2G	46.7903	-71.4157	L'Ancienne-Lorette Southwest	QC
+G2J	46.8399	-71.2781	Quebec City Inner North	QC
+G2K	46.8545	-71.3044	Quebec City Outer North	QC
+G2L	46.8895	-71.2545	Charlesbourg North	QC
+G2M	46.9220	-71.3056	Jean-Talon Northeast	QC
+G2N	46.9137	-71.3398	Jean-Talon West	QC
+G3A	46.7406	-71.4513	St-Augustin-De-Desmaures	QC
+G3B	46.9833	-71.2906	Lac-Beauport	QC
+G3C	47.1691	-71.4332	Stoneham-et-Tewkesbury	QC
+G3E	46.8779	-71.3408	Saint-Émile	QC
+G3G	46.9242	-71.3958	Lac-Saint-Charles	QC
+G3H	46.7547	-71.6957	Pont-Rouge	QC
+G3J	46.8603	-71.4752	Val-Bélair North	QC
+G3K	46.8315	-71.4429	Val-Bélair South	QC
+G3L	47.2374	-71.8763	Saint-Raymond	QC
+G3M	46.6804	-71.7239	Donnacona	QC
+G3N	46.8524	-71.6206	Sainte-Catherine-de-la-Jacques-Cartier	QC
+G3S	46.8803	-71.5146	Shannon	QC
+G3Z	47.4411	-70.4986	Baie-Saint-Paul	QC
+G4A	47.7184	-70.2276	Clermont	QC
+G4R	50.8558	-67.0511	Sept-Îles Southeast	QC
+G4S	50.2713	-66.3751	Sept-Îles Northwest	QC
+G4T	47.3999	-61.7996	Les Îles-De-La-Madeleine	QC
+G4V	48.9711	-66.3082	Sainte-Anne-Des-Monts	QC
+G4W	48.8286	-67.5220	Matane	QC
+G4X	48.8334	-64.4819	Gaspé	QC
+G4Z	51.0872	-68.6320	Baie-Comeau Northeast	QC
+G5A	47.6575	-70.1559	La Malbaie	QC
+G5B	50.0334	-66.8655	Port-Cartier	QC
+G5C	50.3474	-69.0411	Baie-Comeau Southwest	QC
+G5H	48.5839	-68.1921	Mont-Joli	QC
+G5J	48.4638	-67.4313	Amqui	QC
+G5L	48.4160	-68.5979	Rimouski Central	QC
+G5M	48.4966	-68.4580	Rimouski Northeast	QC
+G5N	48.3668	-68.4659	Rimouski Southwest	QC
+G5R	47.8304	-69.5342	Rivière-du-Loup	QC
+G5T	47.5473	-68.6431	Degelis	QC
+G5V	46.9804	-70.5549	Montmagny	QC
+G5X	46.2179	-70.7787	Beauceville	QC
+G5Y	46.1326	-70.6375	Saint-Georges Central	QC
+G5Z	46.0642	-70.7118	Saint-Georges Southeast	QC
+G6A	46.1437	-70.6817	Saint-Georges Northwest	QC
+G6B	45.5834	-70.8823	Lac-Megantic	QC
+G6C	46.7701	-71.0906	Pintendre	QC
+G6E	46.4340	-71.0117	Sainte-Marie	QC
+G6G	46.0937	-71.3054	Thetford Mines	QC
+G6H	46.0700	-71.4393	Black Lake	QC
+G6J	46.6358	-71.3098	Saint-Etienne-De-Lauzon	QC
+G6K	46.6880	-71.3028	Saint-Redempteur	QC
+G6L	46.2186	-71.7620	Plessisville	QC
+G6P	46.0529	-71.9477	Victoriaville Central	QC
+G6R	46.0160	-71.9561	Victoriaville South	QC
+G6S	46.0264	-71.8719	Victoriaville East	QC
+G6T	46.0828	-71.9728	Victoriaville Northwest	QC
+G6V	46.8033	-71.1779	Lévis North	QC
+G6W	46.7546	-71.2200	Lévis South	QC
+G6X	46.7151	-71.2612	Charny	QC
+G6Y	46.8033	-71.1779	Lévis	QC
+G6Z	46.6901	-71.1849	Saint-Jean-Chrysostome	QC
+G7A	46.6842	-71.3827	Saint-Nicolas	QC
+G7B	48.3398	-70.8893	La Baie	QC
+G7G	48.4450	-71.1025	Chicoutimi North	QC
+G7H	48.4187	-71.0417	Chicoutimi East	QC
+G7J	48.4175	-71.1031	Chicoutimi West	QC
+G7K	48.3689	-71.1175	Chicoutimi Southwest	QC
+G7N	48.2007	-71.1426	Laterrière	QC
+G7P	48.5501	-71.3158	Saint-Ambroise	QC
+G7S	48.4294	-71.1774	Jonquière Northeast	QC
+G7T	48.3975	-71.1527	Jonquière Southeast	QC
+G7X	48.3199	-71.4149	Jonquière Central	QC
+G7Y	48.3701	-71.2358	Jonquière Southwest	QC
+G7Z	48.4381	-71.2642	Jonquière Northwest	QC
+G8A	48.4233	-71.3629	Jonquière West	QC
+G8B	48.5548	-71.6730	Alma Southeast	QC
+G8C	48.5278	-71.6364	Alma Southwest	QC
+G8E	48.6377	-71.6957	Alma North	QC
+G8G	47.8076	-71.5907	Métabetchouan-Lac-a-la-Croix	QC
+G8H	48.5168	-72.2324	Roberval	QC
+G8J	48.5834	-72.3324	Saint-Prime	QC
+G8K	48.6501	-72.4491	Saint-Félicien	QC
+G8L	48.8763	-72.2120	Dolbeau-Mistassini	QC
+G8M	48.8832	-72.4487	Albanel	QC
+G8N	48.3473	-71.6786	Hébertville	QC
+G8P	49.9168	-74.3659	Chibougamau	QC
+G8T	46.3877	-72.5357	Cap-de-la-Madeleine Central and southeast	QC
+G8V	46.4098	-72.4908	Cap-de-la-Madeleine Northeast	QC
+G8W	46.4176	-72.6372	Cap-de-la-Madeleine West	QC
+G8Y	46.3668	-72.6168	Trois-Rivières Central	QC
+G8Z	46.3458	-72.5716	Trois-Rivières Northeast	QC
+G9A	46.3695	-72.6789	Trois-Rivières East	QC
+G9B	46.3160	-72.6833	Trois-Rivières South	QC
+G9C	46.3922	-72.6725	Trois-Rivières West	QC
+G9H	46.3334	-72.4324	Becancour	QC
+G9N	46.5564	-72.7198	Shawinigan Central	QC
+G9P	46.5068	-72.7436	Shawinigan Southeast	QC
+G9R	46.6098	-72.8266	Shawinigan Northwest	QC
+G9T	46.6315	-72.7370	Grand-Mère	QC
+G9X	47.4334	-72.7824	La Tuque	QC
+H0M	45.6986	-73.5025	Akwesasne Region (Akwesasne)	QC
+H1A	45.6753	-73.5016	Pointe-Aux-Trembles	QC
+H1B	45.6320	-73.5075	Montreal East	QC
+H1C	45.6656	-73.5367	Rivière-des-Prairies Northeast	QC
+H1E	45.6342	-73.5842	Rivière-Des-Prairies Southwest	QC
+H1G	45.6109	-73.6211	Montreal North North	QC
+H1H	45.5899	-73.6389	Montreal North South	QC
+H1J	45.6097	-73.5794	Anjou West	QC
+H1K	45.6097	-73.5472	Anjou East	QC
+H1L	45.6043	-73.5178	Mercier North	QC
+H1M	45.5883	-73.5572	Mercier West	QC
+H1N	45.5779	-73.5304	Mercier Southeast	QC
+H1P	45.5966	-73.5928	Saint-Léonard North	QC
+H1R	45.5864	-73.6082	Saint-Léonard West	QC
+H1S	45.5808	-73.5825	Saint-Léonard Southeast	QC
+H1T	45.5730	-73.5701	Rosemont North	QC
+H1V	45.5585	-73.5386	Maisonneuve	QC
+H1W	45.5442	-73.5468	Hochelaga	QC
+H1X	45.5583	-73.5701	Rosemont Central	QC
+H1Y	45.5486	-73.5788	Rosemont South	QC
+H1Z	45.5694	-73.6221	Saint-Michel West	QC
+H2A	45.5618	-73.5990	Saint-Michel East	QC
+H2B	45.5741	-73.6507	Ahuntsic North	QC
+H2C	45.5606	-73.6584	Ahuntsic Central	QC
+H2E	45.5514	-73.6116	Villeray Northeast	QC
+H2G	45.5438	-73.5927	Petite-Patrie Northeast	QC
+H2H	45.5374	-73.5735	Plateau Mont-Royal North	QC
+H2J	45.5302	-73.5831	Plateau Mont-Royal North Central	QC
+H2K	45.5307	-73.5547	Centre-Sud North	QC
+H2L	45.5186	-73.5545	Centre-Sud South	QC
+H2M	45.5528	-73.6411	Ahuntsic East	QC
+H2N	45.5394	-73.6513	Ahuntsic Southeast	QC
+H2P	45.5435	-73.6339	Villeray West	QC
+H2R	45.5401	-73.6225	Villeray Southeast	QC
+H2S	45.5354	-73.6061	Petite-Patrie Southwest	QC
+H2T	45.5247	-73.5953	Plateau Mont-Royal West	QC
+H2V	45.5168	-73.6072	Outremont	QC
+H2W	45.5176	-73.5804	Plateau Mont-Royal South Central	QC
+H2X	45.5115	-73.5683	Plateau Mont-Royal Southeast	QC
+H2Y	45.5057	-73.5550	Old Montreal	QC
+H2Z	45.5052	-73.5622	Downtown Montreal Northeast	QC
+H3A	45.5040	-73.5747	Downtown Montreal North	QC
+H3B	45.5005	-73.5684	Downtown Montreal East	QC
+H3C	45.4980	-73.5472	Griffintown (Includes Île Notre-Dame & Île Sainte-Hélène)	QC
+H3E	45.4594	-73.5501	L'Île-Des-Soeurs	QC
+H3G	45.4987	-73.5793	Downtown Montreal Southeast	QC
+H3H	45.5009	-73.5877	Downtown Montreal South & West	QC
+H3J	45.4861	-73.5732	Petite-Bourgogne	QC
+H3K	45.4805	-73.5554	Pointe-Saint-Charles	QC
+H3L	45.5467	-73.6718	Ahuntsic Southwest	QC
+H3M	45.5383	-73.6932	Cartierville Northeast	QC
+H3N	45.5302	-73.6327	Parc-Extension	QC
+H3P	45.5217	-73.6393	Mount Royal North	QC
+H3R	45.5101	-73.6478	Mount Royal Central	QC
+H3S	45.5063	-73.6297	Côte-des-Neiges North	QC
+H3T	45.5018	-73.6191	Côte-des-Neiges Northeast	QC
+H3V	45.4990	-73.6089	Côte-des-Neiges East	QC
+H3W	45.4897	-73.6312	Côte-des-Neiges Southwest	QC
+H3X	45.4819	-73.6421	Hampstead	QC
+H3Y	45.4876	-73.6045	Westmount West	QC
+H3Z	45.4825	-73.5933	Westmount East	QC
+H4A	45.4717	-73.6149	Notre-Dame-de-Grâce Northeast	QC
+H4B	45.4604	-73.6303	Notre-Dame-de-Grâce Southwest	QC
+H4C	45.4737	-73.5882	Saint-Henri	QC
+H4E	45.4546	-73.5985	Ville Émard	QC
+H4G	45.4643	-73.5698	Verdun North	QC
+H4H	45.4459	-73.5815	Verdun South	QC
+H4J	45.5313	-73.7091	Cartierville Central	QC
+H4K	45.5171	-73.7363	Cartierville Southwest	QC
+H4L	45.5170	-73.6831	Saint-Laurent Inner Northeast	QC
+H4M	45.4979	-73.6886	Saint-Laurent East	QC
+H4N	45.5263	-73.6649	Saint-Laurent Outer Northeast	QC
+H4P	45.4964	-73.6647	Mount Royal South	QC
+H4R	45.5049	-73.7142	Saint-Laurent Central	QC
+H4S	45.4858	-73.7433	Saint-Laurent Southwest	QC
+H4T	45.4752	-73.6961	Saint-Laurent Southeast	QC
+H4V	45.4671	-73.6487	Côte-Saint-Luc East	QC
+H4W	45.4700	-73.6686	Côte-Saint-Luc West	QC
+H4X	45.4529	-73.6492	Montreal West	QC
+H4Y	45.8654	-72.7614	Dorval Central	QC
+H4Z	45.5061	-73.5573	Tour de la Bourse	QC
+H5A	45.4992	-73.5646	Place Bonaventure	QC
+H5B	45.5066	-73.5623	Place Desjardins	QC
+H7A	45.6739	-73.5924	Duvernay-Est	QC
+H7B	45.6757	-73.6388	Saint-Franþois	QC
+H7C	45.6168	-73.6492	Saint-Vincent-de-Paul	QC
+H7E	45.6225	-73.6949	Duvernay	QC
+H7G	45.5771	-73.6873	Pont-Viau	QC
+H7H	45.6409	-73.7542	Auteuil West	QC
+H7J	45.6625	-73.7002	Auteuil Northeast	QC
+H7K	45.6213	-73.7398	Auteuil South	QC
+H7L	45.6168	-73.7825	Sainte-Rose	QC
+H7M	45.5984	-73.7159	Vimont	QC
+H7N	45.5501	-73.6992	Laval-des-Rapides	QC
+H7P	45.5780	-73.8004	Fabreville	QC
+H7R	45.5526	-73.8507	Laval-sur-le-Lac	QC
+H7S	45.5793	-73.7367	Chomedey Northeast	QC
+H7T	45.5573	-73.7725	Chomedey Northwest	QC
+H7V	45.5478	-73.7368	Chomedey East	QC
+H7W	45.5338	-73.7652	Chomedey South	QC
+H7X	45.5334	-73.8159	Sainte-Dorothée	QC
+H7Y	45.5284	-73.8509	Îles-Laval	QC
+H8N	45.4380	-73.6215	LaSalle Northwest	QC
+H8P	45.4011	-73.6190	LaSalle Southeast	QC
+H8R	45.3994	-73.6506	Saint-Pierre	QC
+H8S	45.4402	-73.6747	Lachine East	QC
+H8T	45.4419	-73.7057	Lachine West	QC
+H8Y	45.5084	-73.8075	Roxboro	QC
+H8Z	45.5069	-73.8407	Pierrefonds	QC
+H9A	45.4948	-73.8317	Dollard-Des-Ormeaux Northwest	QC
+H9B	45.4897	-73.7958	Dollard-Des-Ormeaux East	QC
+H9C	45.5055	-73.8789	L'Île Bizard Northeast	QC
+H9E	45.4865	-73.9092	L'Île-Bizard Southwest	QC
+H9G	45.4756	-73.8367	Dollard-Des-Ormeaux Southwest	QC
+H9H	45.4683	-73.8565	Sainte-Geneviève	QC
+H9J	45.4501	-73.8659	Kirkland	QC
+H9K	45.4577	-73.9162	Senneville	QC
+H9P	45.4679	-73.7748	Dorval Outskirts	QC
+H9R	45.4487	-73.8167	Pointe-Claire	QC
+H9S	45.4414	-73.7749	L'Île-Dorval	QC
+H9W	45.4334	-73.8659	Beaconsfield	QC
+H9X	45.4062	-73.9456	Sainte-Anne-De-Bellevue	QC
+J0A	45.8382	-71.9542	Centre-du-Québec-Sud (Warwick)	QC
+J0B	45.1001	-72.0491	Estrie-Est (Stanstead)	QC
+J0C	45.8567	-72.6966	Centre-du-Québec-Ouest (Saint-Bonaventure)	QC
+J0E	45.2831	-72.5244	Estrie-Ouest (Fulford)	QC
+J0G	46.0210	-72.8239	Bois-Francs-Nord (Odanak)	QC
+J0H	45.6609	-72.7700	Bois-Francs-Sud (Saint-Nazaire-D'Acton)	QC
+J0J	45.1529	-73.1636	Montérégie-Est (Bedford)	QC
+J0K	46.7966	-73.8705	Lanaudière-Nord (Saint-Esprit)	QC
+J0L	45.1956	-73.5695	Montérégie-Nord (Saint-Antoine-Sur-Richelieu)	QC
+J0M	58.3269	-72.1637	Nunavik (Kuujjuaq)	QC
+J0N	45.5135	-74.0534	Région d'Oka (Oka)	QC
+J0P	45.3655	-74.3120	Vaudreuil-Soulanges (Coteau-du-Lac)	QC
+J0R	45.8660	-74.1785	Lanaudière-Sud (Prévost)	QC
+J0S	45.1082	-74.0451	Montérégie-Ouest (Saint-Anicet)	QC
+J0T	46.3002	-74.5855	Laurentides-Nord (Montcalm)	QC
+J0V	45.8265	-74.9318	Laurentides-Sud (Chénéville)	QC
+J0W	47.0921	-75.7967	Outaouais-Nord (Ferme-Neuve)	QC
+J0X	46.3070	-76.7653	Outaouais-Sud (Thurso)	QC
+J0Y	52.1046	-75.2807	Abitibi-Témiscamingue-Est (Radisson)	QC
+J0Z	47.8626	-78.8240	Abitibi-Témiscamingue-Ouest (Guigues)	QC
+J1A	45.1334	-71.7991	Coaticook	QC
+J1C	45.4797	-71.9492	Bromptonville	QC
+J1E	45.4231	-71.8723	Sherbrooke Northeast	QC
+J1G	45.4024	-71.8479	Sherbrooke East	QC
+J1H	45.3891	-71.8986	Sherbrooke Central	QC
+J1J	45.4131	-71.9238	Sherbrooke North	QC
+J1K	45.3822	-71.9327	Sherbrooke West	QC
+J1L	45.4113	-71.9586	Sherbrooke Northwest	QC
+J1M	45.3656	-71.8420	Sherbrooke Southeast	QC
+J1N	45.3395	-72.0128	Rock Forest	QC
+J1R	45.3966	-72.0422	Saint-Élie-d'Orford	QC
+J1S	45.5668	-71.9991	Windsor	QC
+J1T	45.7668	-71.9324	Asbestos	QC
+J1X	45.2668	-72.1491	Magog	QC
+J1Z	45.9334	-72.4324	Saint-Cyrille-De-Wendover	QC
+J2A	45.8152	-72.4027	Drummondville Southeast	QC
+J2B	45.9061	-72.5929	Drummondville South	QC
+J2C	45.8893	-72.5055	Drummondville Central	QC
+J2E	45.9099	-72.5289	Drummondville Northwest	QC
+J2G	45.4046	-72.7202	Granby Central	QC
+J2H	45.3938	-72.7005	Granby East	QC
+J2J	45.4005	-72.7825	Granby West	QC
+J2K	45.2001	-72.7491	Cowansville	QC
+J2L	45.3168	-72.6491	Bromont	QC
+J2M	45.3501	-72.5658	Shefford	QC
+J2N	45.2834	-72.9824	Farnham	QC
+J2R	45.6567	-72.9237	Saint-Hyacinthe Northwest	QC
+J2S	45.6139	-72.9912	Saint-Hyacinthe Southwest	QC
+J2T	45.5971	-72.9366	Saint-Hyacinthe East	QC
+J2W	45.3694	-73.3137	Saint-Luc	QC
+J2X	45.3090	-73.2190	Saint-Jean-sur-Richelieu East	QC
+J2Y	45.3114	-73.3556	Saint-Jean-sur-Richelieu West	QC
+J3A	45.3339	-73.2744	Saint-Jean-sur-Richelieu North	QC
+J3B	45.2832	-73.2792	Saint-Jean-sur-Richelieu Central	QC
+J3E	45.5834	-73.3325	Sainte-Julie	QC
+J3G	45.5946	-73.2283	Beloeil West	QC
+J3H	45.5527	-73.1755	Beloeil East	QC
+J3L	45.4501	-73.2825	Chambly	QC
+J3M	45.4334	-73.1659	Marieville	QC
+J3N	45.5334	-73.2825	Saint-Basile-Le-Grand	QC
+J3P	46.0365	-73.0665	Sorel Central	QC
+J3R	46.0206	-73.1439	Sorel Southwest	QC
+J3T	46.2168	-72.6158	Nicolet	QC
+J3V	45.5320	-73.3437	Saint-Bruno	QC
+J3X	45.6834	-73.4325	Varennes	QC
+J3Y	45.4906	-73.3991	Saint-Hubert Central	QC
+J3Z	45.4981	-73.4012	Saint-Hubert East	QC
+J4B	45.5910	-73.4361	Boucherville	QC
+J4G	45.5679	-73.4761	Longueuil North	QC
+J4H	45.5372	-73.5056	Longueuil West	QC
+J4J	45.5362	-73.4721	Longueuil Central	QC
+J4K	45.5183	-73.5023	Longueuil Southwest	QC
+J4L	45.5181	-73.4576	Longueuil Southeast	QC
+J4M	45.5418	-73.4382	Longueuil East	QC
+J4N	45.5523	-73.4558	Longueuil Northeast	QC
+J4P	45.5073	-73.5082	Saint-Lambert North	QC
+J4R	45.4924	-73.5009	Saint-Lambert Central	QC
+J4S	45.4810	-73.4970	Saint-Lambert South	QC
+J4T	45.4973	-73.4676	Saint-Hubert West	QC
+J4V	45.4865	-73.4622	Greenfield Park	QC
+J4W	45.4674	-73.4832	Brossard Northwest	QC
+J4X	45.4455	-73.4841	Brossard Southwest	QC
+J4Y	45.4414	-73.4561	Brossard South	QC
+J4Z	45.4424	-73.4231	Brossard Northeast	QC
+J5A	45.3668	-73.5659	Saint-Constant	QC
+J5B	45.3668	-73.5492	Delson	QC
+J5C	45.4001	-73.5825	Sainte-Catherine	QC
+J5J	45.8306	-73.9191	Saint-Sophie	QC
+J5K	45.7334	-74.1325	Saint-Colomban	QC
+J5L	45.7987	-74.0727	Saint-Jérôme West	QC
+J5M	45.8501	-73.7659	Saint-Lin-Laurentides	QC
+J5R	45.4168	-73.4992	La Prairie	QC
+J5T	45.8834	-73.2825	Lavaltrie	QC
+J5V	46.2559	-72.9415	Louiseville	QC
+J5W	45.8232	-73.4294	L'Assomption	QC
+J5X	45.8501	-73.4825	L'Épiphanie	QC
+J5Y	45.7774	-73.4252	Repentigny Northeast	QC
+J5Z	45.7643	-73.5036	Repentigny West	QC
+J6A	45.7395	-73.4588	Repentigny South	QC
+J6E	46.0168	-73.4492	Joliette	QC
+J6J	45.3691	-73.7216	Châteauguay North	QC
+J6K	45.3526	-73.7305	Châteauguay South	QC
+J6N	45.3168	-73.8659	Beauharnois	QC
+J6R	45.3168	-73.7492	Mercier	QC
+J6S	45.2702	-74.0482	Salaberry-de-Valleyfield North	QC
+J6T	45.2409	-74.1098	Salaberry-de-Valleyfield South	QC
+J6V	45.7140	-73.5357	Terrebonne East	QC
+J6W	45.7064	-73.6178	Terrebonne Central	QC
+J6X	45.7275	-73.7062	Terrebonne Northwest	QC
+J6Y	45.7000	-73.7520	Terrebonne Southwest	QC
+J6Z	45.6694	-73.7752	Sainte-Thérèse-de-Blainville Northeast	QC
+J7A	45.6383	-73.7975	Sainte-Thérèse-de-Blainville East	QC
+J7B	45.6602	-73.8157	Sainte-Thérèse-de-Blainville North	QC
+J7C	45.6890	-73.8671	Sainte-Thérèse-de-Blainville Northwest	QC
+J7E	45.6442	-73.8448	Sainte-Thérèse-de-Blainville Central	QC
+J7G	45.6095	-73.8378	Sainte-Thérèse-de-Blainville South	QC
+J7H	45.6209	-73.8728	Sainte-Thérèse-de-Blainville Southwest	QC
+J7J	45.7045	-73.9472	Mirabel Northeast	QC
+J7K	45.7700	-73.6049	Mascouche Extremities	QC
+J7L	45.7424	-73.6509	Mascouche Central	QC
+J7M	45.7888	-73.7442	La Plaine	QC
+J7N	45.6345	-74.1005	Mirabel Southwest	QC
+J7P	45.5779	-73.8809	Saint-Eustache Northeast	QC
+J7R	45.5740	-73.9400	Saint-Eustache Southwest	QC
+J7T	45.3702	-74.1249	Vaudreuil-Dorion RCM	QC
+J7V	45.4001	-74.0325	Vaudreuil-Dorion	QC
+J7W	45.3665	-73.9736	Pincourt	QC
+J7X	45.2691	-74.2339	Valleyfield	QC
+J7Y	45.8058	-74.0165	Saint-Jérôme North	QC
+J7Z	45.7788	-73.9829	Saint-Jérôme Southeast	QC
+J8A	45.9334	-74.0159	Saint-Hippolyte	QC
+J8B	45.9501	-74.1325	Sainte-Adèle	QC
+J8C	46.0501	-74.2825	Sainte-Agathe-Des-Monts	QC
+J8E	46.1949	-74.6264	Mont-Tremblant	QC
+J8G	45.6834	-74.4159	Chatham	QC
+J8H	45.6501	-74.3325	Lachute	QC
+J8L	45.5856	-75.4208	Buckingham	QC
+J8M	45.5435	-75.4274	Masson-Angers	QC
+J8N	45.6501	-75.6660	Val-des-Monts	QC
+J8P	45.4869	-75.6157	Gatineau Southeast	QC
+J8R	45.5287	-75.6088	Gatineau Northeast	QC
+J8T	45.4776	-75.7059	Gatineau Southwest	QC
+J8V	45.5711	-75.7615	Gatineau Northwest	QC
+J8X	45.4400	-75.7119	Hull Southeast	QC
+J8Y	45.4480	-75.7434	Hull Central	QC
+J8Z	45.4716	-75.7616	Hull North	QC
+J9A	45.4279	-75.7711	Hull Southwest	QC
+J9B	45.5001	-75.7827	Chelsea	QC
+J9E	46.3834	-75.9660	Maniwaki	QC
+J9H	45.3932	-75.8288	Aylmer South	QC
+J9J	45.4394	-75.8465	Aylmer North	QC
+J9L	46.5501	-75.4993	Mont-Laurier	QC
+J9P	48.1002	-77.7828	Val-d'Or	QC
+J9T	48.5669	-78.1162	Amos	QC
+J9V	47.3334	-79.4330	Ville-Marie	QC
+J9X	48.2855	-78.8234	Rouyn-Noranda South	QC
+J9Y	48.1607	-79.0714	Rouyn-Noranda North	QC
+J9Z	48.8002	-79.1996	La Sarre	QC
+K0A	45.2557	-76.2754	National Capital Region (Almonte)	ON
+K0B	45.5029	-74.7479	Prescott and Russell United Counties (Alfred)	ON
+K0C	45.1686	-74.8966	Stormont, Dundas and Glengarry United Counties (Alexandria)	ON
+K0E	44.8734	-75.4416	South Leeds and Grenville United Counties (Prescott)	ON
+K0G	45.0466	-76.4757	Rideau Lakes area (Kemptville)	ON
+K0H	44.7208	-76.8334	Frontenac County, Addington County, Loyalist Shores and Southwest Leeds (Inverar	ON
+K0J	45.6606	-77.5886	Renfrew County and Lanark Highlands Township (Deep River)	ON
+K0K	44.3261	-77.4318	Quinte Shores, East Northumberland County & Prince Edward County (Picton)	ON
+K0L	44.7767	-77.9687	Peterborough County and North Hastings County (Lakefield)	ON
+K0M	44.8645	-78.6553	Kawartha lakes and Haliburton County (Bobcaygeon)	ON
+K1A	45.4207	-75.7023	Government of Canada Ottawa and Gatineau offices	ON
+K1B	45.4284	-75.5875	Gloucester (Blackburn Hamlet / Pine View)	ON
+K1C	45.4677	-75.5399	Gloucester (West Orleans)	ON
+K1E	45.4771	-75.5046	Orleans (Queenswood)	ON
+K1G	45.3548	-75.5773	Ottawa (Riverview / Hawthorne)	ON
+K1H	45.3876	-75.6593	Ottawa (Alta Vista)	ON
+K1J	45.4519	-75.6036	Gloucester (Beacon Hill / Cyrville)	ON
+K1K	45.4448	-75.6431	Ottawa (Overbrook)	ON
+K1L	45.4400	-75.6630	Ottawa (Vanier)	ON
+K1M	45.4491	-75.6818	Ottawa (Rockcliffe Park / New Edinburgh)	ON
+K1N	45.4289	-75.6844	Ottawa (Lower Town / Sandy Hill / University of Ottawa)	ON
+K1P	45.4225	-75.7026	Ottawa (Parliament Hill)	ON
+K1R	45.4123	-75.7108	Ottawa (West Downtown area)	ON
+K1S	45.3990	-75.6871	Ottawa (The Glebe / Ottawa South / Ottawa East)	ON
+K1T	45.3295	-75.6156	Gloucester (Blossom Park / Hunt Club East / Leitrim)	ON
+K1V	45.3281	-75.6719	Ottawa (Riverside Park / Hunt Club West / Riverside South / YOW)	ON
+K1W	45.4365	-75.5158	Gloucester (South Orleans)	ON
+K1X	45.2756	-75.6283	Gloucester South	ON
+K1Y	45.4023	-75.7329	Ottawa West	ON
+K1Z	45.3867	-75.7405	Ottawa (Westboro)	ON
+K2A	45.3805	-75.7636	Ottawa (Highland Park / Carlingwood)	ON
+K2B	45.3645	-75.7934	Ottawa (Britannia / Pinecrest)	ON
+K2C	45.3679	-75.7381	Ottawa (Queensway / Copeland / Carlington / Carleton Heights)	ON
+K2E	45.3438	-75.7157	Nepean East	ON
+K2G	45.3211	-75.7391	Nepean (Davidson Heights)	ON
+K2H	45.3433	-75.8265	Nepean (Bells Corners)	ON
+K2J	45.2691	-75.7518	Nepean (Barrhaven)	ON
+K2K	45.3704	-75.9198	Kanata (Beaverbrook / South March)	ON
+K2L	45.3001	-75.9244	Kanata (Katimavik-Hazeldean / Glen Cairn)	ON
+K2M	45.2861	-75.8562	Kanata (Bridlewood)	ON
+K2P	45.4166	-75.6904	Ottawa (Centre Town)	ON
+K2R	45.2899	-75.8126	Nepean (Fallowfield Village / Cedarhill Estates / Orchard Estates)	ON
+K2S	45.2501	-75.9161	Stittsville	ON
+K2T	45.3170	-75.9367	Kanata (Marchwood)	ON
+K2V	45.2854	-75.8928	Kanata (Terry Fox / Palladium)	ON
+K2W	45.3699	-75.9887	Kanata (North March)	ON
+K4A	45.4697	-75.4715	Orleans (Fallingbrook)	ON
+K4B	45.4101	-75.3638	Cumberland Township	ON
+K4C	45.4980	-75.3916	Cumberland	ON
+K4K	45.5501	-75.2910	Rockland	ON
+K4M	45.2154	-75.6528	Manotick	ON
+K4P	45.2434	-75.5674	Greely	ON
+K4R	45.2388	-75.3527	Russell	ON
+K6A	45.6001	-74.6160	Hawkesbury	ON
+K6H	45.0565	-74.6852	Cornwall East	ON
+K6J	45.0223	-74.7569	Cornwall West	ON
+K6K	45.0610	-74.7774	Cornwall North	ON
+K6T	44.6301	-75.7448	Elizabethtown	ON
+K6V	44.6573	-75.7146	Brockville	ON
+K7A	44.9001	-76.0161	Smiths Falls	ON
+K7C	45.1334	-76.1494	Carleton Place	ON
+K7G	44.3334	-76.1661	Gananoque	ON
+K7H	44.9001	-76.2494	Perth	ON
+K7K	44.2569	-76.4717	Kingston (SW Pittsburgh Township)	ON
+K7L	44.2955	-76.4280	Kingston (Downtown)	ON
+K7M	44.2411	-76.5788	Kingston (Reddendale / Cataraqui / Collins Bay)	ON
+K7N	44.2224	-76.6500	Amherstview	ON
+K7P	44.2814	-76.6111	Kingston (Westbrook / Cataraqui Woods / Cedarwood)	ON
+K7R	44.2501	-76.9494	Napanee	ON
+K7S	45.4334	-76.3494	Arnprior	ON
+K7V	45.4668	-76.6827	Renfrew	ON
+K8A	45.7466	-77.2047	Pembroke Central and northern subdivisions	ON
+K8B	45.8080	-77.0806	Pembroke (Pleasant View / Fairview)	ON
+K8H	45.8945	-77.2801	Petawawa	ON
+K8N	44.1735	-77.3684	Belleville East	ON
+K8P	44.1665	-77.4037	Belleville West	ON
+K8R	44.1399	-77.4683	Belleville (SE Sidney Township / Avondale)	ON
+K8V	44.0992	-77.5776	Trenton	ON
+K9A	43.9598	-78.1651	Cobourg	ON
+K9H	44.3245	-78.3184	Peterborough North	ON
+K9J	44.3104	-78.2396	Peterborough South	ON
+K9K	44.3138	-78.3606	Peterborough (Fairbairn Meadows / Jackson Heights)	ON
+K9L	44.3552	-78.3199	Peterborough (Terra View Heights / Woodland Acres / Donwood)	ON
+K9V	44.3501	-78.7329	Lindsay	ON
+L0A	44.1263	-78.5193	West Northumberland County (Millbrook)	ON
+L0B	44.0773	-78.7465	East Durham Regional Municipality (Orono)	ON
+L0C	44.2094	-79.0725	West Durham Regional Municipality (Sunderland)	ON
+L0E	44.3199	-79.2778	Lake Simcoe Southeast Shore (Sutton West)	ON
+L0G	44.0586	-79.6235	Ontario Centre (Queensville)	ON
+L0H	43.9023	-79.1554	Whitby Region (Gormley)	ON
+L0J	43.8566	-79.6485	North Peel Regional Municipality (Kleinburg)	ON
+L0K	44.6233	-79.1235	Lake Simcoe North Shore (Coldwater)	ON
+L0L	44.4548	-79.7352	Lake Simcoe West Shore (Oro)	ON
+L0M	44.3269	-80.0333	Georgian Bay South Shore (Angus)	ON
+L0N	44.0317	-80.2068	Dufferin County (Shelburne)	ON
+L0P	43.4906	-79.9998	Halton Regional Municipality (Campbellville)	ON
+L0R	43.1607	-79.7463	East Haldimand County (Waterdown)	ON
+L0S	42.9071	-79.0832	Niagara Regional Municipality (Fonthill)	ON
+L1A	44.0168	-78.3995	Port Hope	ON
+L1B	43.9235	-78.5457	Bowmanville East	ON
+L1C	43.9714	-78.7095	Bowmanville West	ON
+L1E	43.8969	-78.7683	Courtice	ON
+L1G	43.9233	-78.8684	Oshawa Central	ON
+L1H	43.9721	-78.8837	Oshawa Southeast	ON
+L1J	43.8852	-78.8771	Oshawa Southwest	ON
+L1K	43.9251	-78.8287	Oshawa East	ON
+L1L	43.9581	-78.8972	Oshawa North	ON
+L1M	43.9566	-78.9779	Whitby North	ON
+L1N	43.8721	-78.9273	Whitby Southeast	ON
+L1P	43.8866	-78.9750	Whitby Southwest	ON
+L1R	43.9215	-78.9412	Whitby Central	ON
+L1S	43.8404	-79.0251	Ajax Southwest	ON
+L1T	43.8843	-79.0534	Ajax Northwest	ON
+L1V	43.8605	-79.1618	Pickering Southwest	ON
+L1W	43.8197	-79.0803	Pickering South	ON
+L1X	43.8558	-79.0972	Pickering Central	ON
+L1Y	43.9555	-79.1194	Pickering North	ON
+L1Z	43.8773	-79.0055	Ajax East	ON
+L2A	42.9001	-78.9329	Fort Erie	ON
+L2E	43.0537	-79.1018	Niagara Falls Central	ON
+L2G	43.0696	-79.0818	Niagara Falls Southeast	ON
+L2H	43.1009	-79.1379	Niagara Falls West	ON
+L2J	43.1296	-79.1034	Niagara Falls North	ON
+L2M	43.1960	-79.2161	St. Catharines Northeast	ON
+L2N	43.1923	-79.2559	St. Catharines Northwest	ON
+L2P	43.1527	-79.2091	St. Catharines East	ON
+L2R	43.1419	-79.2966	St. Catharines Central	ON
+L2S	43.1447	-79.2634	St. Catharines Southwest	ON
+L2T	43.1313	-79.2317	St. Catharines South	ON
+L2V	43.1142	-79.2035	St. Catharines Southeast	ON
+L2W	43.1688	-79.2794	St. Catharines West	ON
+L3B	42.9878	-79.2219	Welland East	ON
+L3C	42.9998	-79.2656	Welland West	ON
+L3K	42.9001	-79.2329	Port Colborne	ON
+L3M	43.2001	-79.5663	Grimsby	ON
+L3P	43.8769	-79.2686	Markham Central	ON
+L3R	43.8479	-79.3288	Markham Outer Southwest	ON
+L3S	43.8486	-79.2617	Markham Southeast	ON
+L3T	43.8227	-79.3946	Thornhill East	ON
+L3V	44.6087	-79.4207	Orillia	ON
+L3X	44.0433	-79.4912	Newmarket Southwest	ON
+L3Y	44.0565	-79.4555	Newmarket Northeast	ON
+L3Z	44.1168	-79.5663	Bradford	ON
+L4A	43.9668	-79.2496	Stouffville	ON
+L4B	43.8582	-79.3985	Richmond Hill Southeast	ON
+L4C	43.8669	-79.4414	Richmond Hill Southwest	ON
+L4E	43.9394	-79.4349	Richmond Hill North	ON
+L4G	44.0001	-79.4663	Aurora	ON
+L4H	43.8432	-79.5644	Woodbridge North	ON
+L4J	43.8156	-79.4534	Thornhill West	ON
+L4K	43.8001	-79.4829	Concord	ON
+L4L	43.8064	-79.5995	Woodbridge South	ON
+L4M	44.4001	-79.6663	Barrie North	ON
+L4N	44.3572	-79.6929	Barrie South	ON
+L4P	44.2501	-79.4663	Keswick	ON
+L4R	44.7501	-79.8830	Midland	ON
+L4S	43.8985	-79.4143	Richmond Hill Central	ON
+L4T	43.7139	-79.6434	Mississauga (Malton)	ON
+L4V	43.6935	-79.6069	Mississauga (Wildwood)	ON
+L4W	43.6413	-79.6296	Mississauga (Matheson / East Rathwood)	ON
+L4X	43.6178	-79.5786	Mississauga (East Applewood / East Dixie / NE Lakeview)	ON
+L4Y	43.6028	-79.5929	Mississauga (West Applewood / West Dixie / NW Lakeview)	ON
+L4Z	43.6192	-79.6538	Mississauga (West Rathwood / East Hurontario / SE Gateway)	ON
+L5A	43.5883	-79.6091	Mississauga (Mississauga Valleys / East Cooksville)	ON
+L5B	43.5771	-79.6306	Mississauga (West Cooksville / Fairview / City Centre / East Creditview)	ON
+L5C	43.5624	-79.6504	Mississauga (West Creditview / Mavis / Erindale)	ON
+L5E	43.5836	-79.5610	Mississauga (Central Lakeview)	ON
+L5G	43.5647	-79.5852	Mississauga (SW Lakeview / Mineola / East Port Credit)	ON
+L5H	43.5419	-79.6164	Mississauga (West Port Credit / Lorne Park / East Sheridan)	ON
+L5J	43.5102	-79.6296	Mississauga (Clarkson / Southdown)	ON
+L5K	43.5272	-79.6617	Mississauga (West Sheridan)	ON
+L5L	43.5373	-79.6903	Mississauga (Erin Mills / Western Business Park)	ON
+L5M	43.5637	-79.7202	Mississauga (Churchill Meadows / Central Erin Mills / South Streetsville)	ON
+L5N	43.5924	-79.7611	Mississauga (Lisgar / Meadowvale)	ON
+L5P	43.6904	-79.6238	Mississauga (YYZ)	ON
+L5R	43.6060	-79.6708	Mississauga (West Hurontario / SW Gateway)	ON
+L5S	43.6801	-79.6783	Mississauga (Cardiff / NE Gateway)	ON
+L5T	43.6683	-79.6182	Mississauga (Courtney Park / East Gateway)	ON
+L5V	43.5972	-79.6931	Mississauga (East Credit)	ON
+L5W	43.6313	-79.7148	Mississauga (Meadowvale Village / West Gateway)	ON
+L6A	43.8501	-79.5163	Maple	ON
+L6B	43.9007	-79.2175	Markham East	ON
+L6C	43.9045	-79.3392	Markham Northwest	ON
+L6E	43.9002	-79.2676	Markham Northeast	ON
+L6G	43.8485	-79.3346	Markham Inner Southwest	ON
+L6H	43.4881	-79.7098	Oakville North	ON
+L6J	43.4757	-79.6591	Oakville Northeast	ON
+L6K	43.4396	-79.6878	Oakville East	ON
+L6L	43.4032	-79.7186	Oakville South	ON
+L6M	43.4464	-79.7593	Oakville West	ON
+L6P	43.7942	-79.7021	Brampton North	ON
+L6R	43.7592	-79.7605	Brampton Northwest	ON
+L6S	43.7379	-79.7260	Brampton North Central	ON
+L6T	43.7196	-79.6854	Brampton East	ON
+L6V	43.7059	-79.7626	Brampton Central	ON
+L6W	43.6800	-79.7273	Brampton Southeast	ON
+L6X	43.6665	-79.8054	Brampton Southwest	ON
+L6Y	43.6249	-79.7876	Brampton South	ON
+L6Z	43.7328	-79.7953	Brampton West Central	ON
+L7A	43.6909	-79.8377	Brampton West	ON
+L7B	43.9286	-79.5269	King City	ON
+L7C	43.8753	-79.8558	Caledon	ON
+L7E	43.8795	-79.7379	Bolton	ON
+L7G	43.6501	-79.9163	Georgetown	ON
+L7J	43.6297	-80.0415	Acton	ON
+L7K	43.8602	-79.9960	Caledon Village	ON
+L7L	43.3799	-79.7668	Burlington Northeast	ON
+L7M	43.4342	-79.8701	Burlington North	ON
+L7N	43.3512	-79.7840	Burlington East	ON
+L7P	43.3806	-79.8860	Burlington West	ON
+L7R	43.3750	-79.8434	Burlington Southeast	ON
+L7S	43.3230	-79.8092	Burlington South	ON
+L7T	43.3081	-79.8507	Burlington Southwest	ON
+L8B	43.3334	-79.8829	Waterdown	ON
+L8E	43.2245	-79.6988	Hamilton (Confederation Park / Nashdale / East Kentley / Riverdale / Lakely / Gr	ON
+L8G	43.2164	-79.7423	Hamilton (Greenford / North Gershome / West Stoney Creek)	ON
+L8H	43.2596	-79.7925	Hamilton (West Kentley / McQuesten / Parkview / Hamilton Beach / East Industrial	ON
+L8J	43.1836	-79.7210	Hamilton (East Albion Falls / South Stoney Creek)	ON
+L8K	43.2211	-79.7994	Hamilton (East Delta / Bartonville / Glenview / Rosedale / Lower King's Forest /	ON
+L8L	43.2783	-79.8344	Hamilton (West Industrial Sector / West Crown Point / North Stipley / North Gibs	ON
+L8M	43.2441	-79.8359	Hamilton (West Delta / Blakeley / South Stipley / South Gibson / St. Clair)	ON
+L8N	43.4017	-80.0170	Hamilton (Stinson / Corktown)	ON
+L8P	43.2514	-79.8925	Hamilton (Durand / Kirkendall / Chedoke Park)	ON
+L8R	43.2726	-79.8792	Hamilton (Central / Strathcona / South Dundurn)	ON
+L8S	43.2606	-79.9161	Hamilton (Westdale / Cootes Paradise / Ainslie Wood)	ON
+L8T	43.2199	-79.8286	Hamilton (Sherwood / Huntington / Upper King's Forest / Lisgar / Berrisfield / H	ON
+L8V	43.2266	-79.8499	Hamilton (Raleigh / Macassa / Lawfield / Thorner / Burkholme / Eastmount)	ON
+L8W	43.1958	-79.8458	Hamilton (West Albion Falls / Hannon / Rymal / Trenholme / Quinndale / Templemea	ON
+L9A	43.2271	-79.8710	Hamilton (Crerar / Bruleville / Hill Park / Inch Park / Centremount / Balfour / 	ON
+L9B	43.2055	-79.9004	Hamilton (Barnstown / West Chappel / Allison / Ryckmans / Mewburn / Sheldon / Fa	ON
+L9C	43.2313	-79.9049	Hamilton (Southam / Bonnington / Yeoville / Kernighan / Gourley / Rolston / Buch	ON
+L9E	43.5168	-79.8829	Milton	ON
+L9G	43.1836	-79.9902	Ancaster West	ON
+L9H	43.2638	-79.9524	Dundas	ON
+L9J	44.3186	-79.6761	Barrie	ON
+L9K	43.2250	-79.9427	Ancaster East	ON
+L9L	44.1068	-78.9444	Port Perry	ON
+L9M	44.7834	-79.9164	Penetanguishene	ON
+L9N	44.1149	-79.5014	Holland Landing	ON
+L9P	44.1001	-79.1163	Uxbridge	ON
+L9R	44.1501	-79.8663	Alliston	ON
+L9S	44.3001	-79.6496	Innisfil	ON
+L9T	43.5148	-79.8840	Milton	ON
+L9V	43.9597	-80.1079	Orangeville North	ON
+L9W	43.9702	-80.0160	Orangeville South	ON
+L9X	44.4334	-79.8330	Minesing	ON
+L9Y	44.4834	-80.2164	Collingwood	ON
+L9Z	44.5168	-80.0164	Wasaga Beach	ON
+M1B	43.8113	-79.1930	Scarborough (Malvern / Rouge River)	ON
+M1C	43.7878	-79.1564	Scarborough (Rouge Hill / Port Union / Highland Creek)	ON
+M1E	43.7678	-79.1866	Scarborough (Guildwood / Morningside / Ellesmere)	ON
+M1G	43.7712	-79.2144	Scarborough (Woburn)	ON
+M1H	43.7686	-79.2389	Scarborough (Cedarbrae)	ON
+M1J	43.7464	-79.2323	Scarborough (Eglinton)	ON
+M1K	43.7298	-79.2639	Scarborough (Kennedy Park / Ionview / East Birchmount Park)	ON
+M1L	43.7122	-79.2843	Scarborough (The Golden Mile / Clairlea / Oakridge / Birchmount Park East)	ON
+M1M	43.7247	-79.2312	Scarborough (Cliffside / Cliffcrest / Scarborough Village West)	ON
+M1N	43.6952	-79.2646	Scarborough (Birch Cliff / Cliffside West)	ON
+M1P	43.7612	-79.2707	Scarborough (Dorset Park / Wexford Heights / Scarborough Town Centre)	ON
+M1R	43.7507	-79.3003	Scarborough (Wexford / Maryvale)	ON
+M1S	43.7946	-79.2644	Scarborough (Agincourt)	ON
+M1T	43.7812	-79.3036	Scarborough (Clarks Corners / Tam O'Shanter / Sullivan)	ON
+M1V	43.8177	-79.2819	Scarborough (Milliken / Agincourt North / Steeles East / L'Amoreaux East)	ON
+M1W	43.8016	-79.3216	Scarborough (Steeles West / L'Amoreaux West)	ON
+M1X	43.8340	-79.2069	Scarborough (Upper Rouge)	ON
+M2H	43.8015	-79.3577	North York (Hillcrest Village)	ON
+M2J	43.7801	-79.3479	North York (Fairview / Henry Farm / Oriole)	ON
+M2K	43.7797	-79.3813	North York (Bayview Village)	ON
+M2L	43.7547	-79.3764	North York (York Mills / Silver Hills)	ON
+M2M	43.7915	-79.4103	Willowdale East (Newtonbrook)	ON
+M2N	43.7673	-79.4111	Willowdale South	ON
+M2P	43.7500	-79.3978	North York (York Mills West)	ON
+M2R	43.7786	-79.4450	Willowdale West	ON
+M3A	43.7545	-79.3300	North York (York Heights / Victoria Village / Parkway East)	ON
+M3B	43.7450	-79.3590	Don Mills North	ON
+M3C	43.7334	-79.3329	Don Mills South (Flemingdon Park)	ON
+M3H	43.7535	-79.4472	North York (Armour Heights / Wilson Heights / Downsview North)	ON
+M3J	43.7694	-79.4921	North York (Northwood Park / York University)	ON
+M3K	43.7390	-79.4692	Downsview East (CFB Toronto)	ON
+M3L	43.7334	-79.5116	Downsview West	ON
+M3M	43.7319	-79.4928	Downsview Central	ON
+M3N	43.7568	-79.5210	North York (Jane and Finch)	ON
+M4A	43.7276	-79.3148	North York (Sweeney Park / Wigmore Park)	ON
+M4B	43.7063	-79.3094	East York (Parkview Hill / Woodbine Gardens)	ON
+M4C	43.6913	-79.3116	East York (Woodbine Heights)	ON
+M4E	43.6784	-79.2941	East Toronto (The Beaches)	ON
+M4G	43.7124	-79.3644	East York (Leaside)	ON
+M4H	43.7059	-79.3464	East York (Thorncliffe Park)	ON
+M4J	43.6872	-79.3368	East Toronto (The Danforth East)	ON
+M4K	43.6803	-79.3538	East Toronto (The Danforth West / Riverdale)	ON
+M4L	43.6693	-79.3155	East Toronto (India Bazaar / The Beaches West)	ON
+M4M	43.6561	-79.3406	East Toronto (Studio District)	ON
+M4N	43.7301	-79.3935	Central Toronto (Lawrence Park East)	ON
+M4P	43.7135	-79.3887	Central Toronto (Davisville North)	ON
+M4R	43.7143	-79.4065	Central Toronto (North Toronto West)	ON
+M4S	43.7020	-79.3853	Central Toronto (Davisville)	ON
+M4T	43.6899	-79.3853	Central Toronto (Moore Park / Summerhill East)	ON
+M4V	43.6861	-79.4025	Central Toronto (Summerhill West / Rathnelly / South Hill / Forest Hill SE / Dee	ON
+M4W	43.6827	-79.3730	Downtown Toronto (Rosedale)	ON
+M4X	43.6684	-79.3689	Downtown Toronto (St. James Town / Cabbagetown)	ON
+M4Y	43.6656	-79.3830	Downtown Toronto (Church and Wellesley)	ON
+M5A	43.6555	-79.3626	Toronto	ON
+M5B	43.6572	-79.3783	Downtown Toronto (Ryerson)	ON
+M5C	43.6513	-79.3756	Downtown Toronto (St. James Park)	ON
+M5E	43.6456	-79.3754	Downtown Toronto (Berczy Park)	ON
+M5G	43.6564	-79.3860	Downtown Toronto (Central Bay Street)	ON
+M5H	43.6496	-79.3833	Downtown Toronto (Richmond / Adelaide / King)	ON
+M5J	43.6230	-79.3936	Downtown Toronto (Harbourfront East / Union Station / Toronto Island)	ON
+M5K	43.6469	-79.3823	Downtown Toronto (Toronto Dominion Centre / Design Exchange)	ON
+M5L	43.6492	-79.3823	Downtown Toronto (Commerce Court / Victoria Hotel)	ON
+M5M	43.7335	-79.4177	North York (Bedford Park / Lawrence Park West / Lawrence Manor East)	ON
+M5N	43.7113	-79.4195	Central Toronto (Roselawn)	ON
+M5P	43.6966	-79.4120	Central Toronto (Forest Hill North & West)	ON
+M5R	43.6736	-79.4035	Central Toronto (The Annex / North Midtown / Yorkville)	ON
+M5S	43.6629	-79.3987	Downtown Toronto (University of Toronto / Harbord)	ON
+M5T	43.6541	-79.3978	Downtown Toronto (Kensington Market / Chinatown / Grange Park)	ON
+M5V	43.6404	-79.3995	Downtown Toronto (CN Tower / King and Spadina / Railway Lands / Harbourfront Wes	ON
+M5W	43.6437	-79.3787	Downtown Toronto Stn A PO Boxes 25 The Esplanade (Enclave of M5E)	ON
+M5X	43.6492	-79.3823	Downtown Toronto (Underground city)	ON
+M6A	43.7223	-79.4504	North York (Lawrence Manor / Lawrence Heights)	ON
+M6B	43.7081	-79.4479	North York (Glencairn)	ON
+M6C	43.6915	-79.4307	York (Cedarvale)	ON
+M6E	43.6889	-79.4507	York (Fairbank / Oakwood)	ON
+M6G	43.6683	-79.4205	Downtown Toronto (Christie)	ON
+M6H	43.6655	-79.4378	West Toronto (Dufferin / Dovercourt Village)	ON
+M6J	43.6480	-79.4177	West Toronto (Rua Aþores / Trinity)	ON
+M6K	43.6383	-79.4301	West Toronto (Brockton / Parkdale Village / Exhibition Place)	ON
+M6L	43.7137	-79.4869	North York (North Park / Maple Leaf Park / Upwood Park)	ON
+M6M	43.6934	-79.4857	York (Del Ray / Keelsdale / Mount Dennis / Silverthorne)	ON
+M6N	43.6748	-79.4839	York (Runnymede / The Junction North)	ON
+M6P	43.6605	-79.4633	West Toronto (High Park / The Junction South)	ON
+M6R	43.6469	-79.4521	West Toronto (Parkdale / Roncesvalles Village)	ON
+M6S	43.6512	-79.4828	West Toronto (Bloor West Village / Swansea)	ON
+M7A	43.6641	-79.3889	Queen's Park Ontario Provincial Government	ON
+M7Y	43.7804	-79.2505	East Toronto Business Reply Mail Processing Centre 969 Eastern (Enclave of M4L)	ON
+M8V	43.6075	-79.5013	Etobicoke (New Toronto / Mimico South / Humber Bay Shores)	ON
+M8W	43.6021	-79.5402	Etobicoke (Alderwood / Long Branch)	ON
+M8X	43.6518	-79.5076	Etobicoke (The Kingsway / Montgomery Road / Old Mill North)	ON
+M8Y	43.6325	-79.4939	Etobicoke (Old Mill South / King's Mill Park / Sunnylea / Humber Bay / Mimico NE	ON
+M8Z	43.6256	-79.5231	Etobicoke (Mimico NW / The Queensway West / South of Bloor / Kingsway Park South	ON
+M9A	43.6662	-79.5282	Etobicoke (Islington Avenue)	ON
+M9B	43.6505	-79.5517	Etobicoke (West Deane Park / Princess Gardens / Martin Grove / Islington / Clove	ON
+M9C	43.6437	-79.5767	Etobicoke (Eringate / Bloordale Gardens / Old Burnhamthorpe / Markland Woods)	ON
+M9L	43.7598	-79.5565	North York (Humber Summit)	ON
+M9M	43.7366	-79.5401	North York (Humberlea / Emery)	ON
+M9N	43.7068	-79.5170	Weston	ON
+M9P	43.6949	-79.5323	Etobicoke (Westmount)	ON
+M9R	43.6898	-79.5582	Etobicoke (Kingsview Village / St. Phillips / Martin Grove Gardens / Richview Ga	ON
+M9V	43.7432	-79.5876	Etobicoke (South Steeles / Silverstone / Humbergate / Jamestown / Mount Olive / 	ON
+M9W	43.7144	-79.5909	Etobicoke Northwest (Clairville / Humberwood / Woodbine Downs / West Humber / Ki	ON
+N0A	42.9403	-79.9450	West Haldimand (Port Dover)	ON
+N0B	43.5569	-80.4414	Wellington (Elora)	ON
+N0C	44.2561	-80.5029	Georgian Bay Southwest Shore (Dundalk)	ON
+N0E	42.6618	-80.5572	Brant and Norfolk (Waterford)	ON
+N0G	44.0024	-81.0676	Huron (Wingham)	ON
+N0H	44.6941	-81.0962	Bruce Peninsula (Wiarton)	ON
+N0J	42.9775	-80.7057	Oxford (Norwich)	ON
+N0K	43.5067	-81.1582	Perth (Mitchell)	ON
+N0L	42.7557	-81.4533	Elgin (Dorchester)	ON
+N0M	43.2788	-81.5442	Middlesex (Clinton)	ON
+N0N	42.9062	-82.1100	Lambton (Forest)	ON
+N0P	42.4045	-81.9107	Kent (Blenheim)	ON
+N0R	42.1783	-82.7715	Essex (Belle River)	ON
+N1A	42.9001	-79.6163	Dunnville	ON
+N1C	43.4921	-80.2267	Guelph South	ON
+N1E	43.5677	-80.2418	Guelph North	ON
+N1G	43.5184	-80.2257	Guelph Central	ON
+N1H	43.5588	-80.3004	Guelph Northwest	ON
+N1K	43.5260	-80.3051	Guelph West	ON
+N1L	43.5160	-80.1900	Guelph East	ON
+N1M	43.7001	-80.3664	Fergus	ON
+N1P	43.3398	-80.2955	Cambridge South	ON
+N1R	43.3666	-80.2239	Cambridge Central	ON
+N1S	43.3592	-80.3347	Cambridge Southwest	ON
+N1T	43.3849	-80.2833	Cambridge East	ON
+N2A	43.4413	-80.4246	Kitchener East	ON
+N2B	43.4646	-80.4467	Kitchener Northeast	ON
+N2C	43.4182	-80.4451	Kitchener South Central	ON
+N2E	43.4106	-80.5011	Kitchener Southwest	ON
+N2G	43.4443	-80.4891	Kitchener Central	ON
+N2H	43.4581	-80.4818	Kitchener North Central	ON
+N2J	43.5040	-80.5366	Waterloo Southeast	ON
+N2K	43.4961	-80.4936	Kitchener North	ON
+N2L	43.4715	-80.5454	Waterloo South	ON
+N2M	43.4363	-80.5093	Kitchener Northwest	ON
+N2N	43.4260	-80.5438	Kitchener West	ON
+N2P	43.3878	-80.4296	Kitchener Southeast	ON
+N2R	43.3849	-80.4870	Kitchener South	ON
+N2T	43.4530	-80.5692	Waterloo Southwest	ON
+N2V	43.4764	-80.5842	Waterloo Northwest	ON
+N2Z	44.1664	-81.6010	Kincardine	ON
+N3A	43.4001	-80.6497	Baden	ON
+N3B	43.6001	-80.5497	Elmira	ON
+N3C	43.4389	-80.2649	Cambridge Northeast	ON
+N3E	43.4193	-80.3505	Cambridge Northwest	ON
+N3H	43.4267	-80.3699	Cambridge West	ON
+N3L	43.2000	-80.3833	Paris	ON
+N3P	43.1818	-80.2367	Brantford Northeast	ON
+N3R	43.1692	-80.2684	Brantford Central	ON
+N3S	43.1394	-80.2357	Brantford Southeast	ON
+N3T	43.1310	-80.3254	Brantford Southwest	ON
+N3V	43.1734	-80.2980	Brantford Northwest	ON
+N3W	43.0668	-79.9329	Caledonia	ON
+N3Y	42.8334	-80.2997	Simcoe	ON
+N4B	42.8501	-80.4997	Delhi	ON
+N4G	42.8599	-80.7262	Tillsonburg	ON
+N4K	44.5672	-80.9435	Owen Sound	ON
+N4L	44.6001	-80.5830	Meaford	ON
+N4N	44.1501	-81.0330	Hanover	ON
+N4S	43.1432	-80.7338	Woodstock Central	ON
+N4T	43.1485	-80.7319	Woodstock North	ON
+N4V	43.1150	-80.7430	Woodstock South	ON
+N4W	43.7334	-80.9497	Listowel	ON
+N4X	43.2655	-81.1687	St. Mary's	ON
+N4Z	43.3634	-81.0069	Stratford South	ON
+N5A	43.3668	-80.9497	Stratford North	ON
+N5C	43.0334	-80.8830	Ingersoll	ON
+N5H	42.7668	-80.9830	Aylmer	ON
+N5L	42.6668	-81.2164	Port Stanley	ON
+N5P	42.7779	-81.1769	St. Thomas North	ON
+N5R	42.7597	-81.1762	St. Thomas South	ON
+N5V	43.0233	-81.1643	London (YXU / North and East Argyle / East Huron Heights)	ON
+N5W	42.9856	-81.1821	London East (SW Argyle / Hamilton Road)	ON
+N5X	43.0443	-81.2391	London (Fanshawe / Stoneybrook / Stoney Creek / Uplands / East Masonville)	ON
+N5Y	43.0123	-81.2307	London (West Huron Heights / Carling)	ON
+N5Z	42.9660	-81.2053	London (Glen Cairn)	ON
+N6A	42.9976	-81.2563	London North (UWO)	ON
+N6B	42.9835	-81.2386	London Central	ON
+N6C	42.9582	-81.2380	London South (East Highland / North White Oaks / North Westminster)	ON
+N6E	42.9185	-81.2244	London (South White Oaks / Central Westminster / East Longwoods / West Brockley)	ON
+N6G	43.0147	-81.3049	London (Sunningdale / West Masonville / Medway / NE Hyde Park / East Fox Hollow)	ON
+N6H	42.9915	-81.3402	London West (Central Hyde Park / Oakridge)	ON
+N6J	42.9546	-81.2735	London (Southcrest / East Westmount / West Highland)	ON
+N6K	42.9536	-81.3418	London (Riverbend / Woodhull / North Sharon Creek / Byron / West Westmount)	ON
+N6L	42.8719	-81.2472	London (East Tempo)	ON
+N6M	42.9632	-81.1392	London (Jackson / Old Victoria / Bradley / North Highbury)	ON
+N6N	42.8997	-81.1592	London (South Highbury / Glanworth / East Brockley / SE Westminster)	ON
+N6P	42.8909	-81.3236	London (Talbot / Lambeth / West Tempo / South Sharon Creek)	ON
+N7A	43.7501	-81.7165	Goderich	ON
+N7G	42.9551	-81.6223	Strathroy	ON
+N7L	42.4209	-82.1993	Chatham Northwest	ON
+N7M	42.4238	-82.1183	Chatham Southeast	ON
+N7S	42.9888	-82.3592	Sarnia Central	ON
+N7T	42.9578	-82.2777	Sarnia Southwest	ON
+N7V	42.9998	-82.3926	Sarnia Northwest	ON
+N7W	42.9644	-82.3259	Sarnia Southeast	ON
+N7X	43.0214	-82.3212	Sarnia Northeast	ON
+N8A	42.5930	-82.3885	Wallaceburg	ON
+N8H	42.0549	-82.6062	Leamington	ON
+N8M	42.1751	-82.8248	Essex	ON
+N8N	42.2946	-82.8667	Tecumseh Outskirts	ON
+N8P	42.3276	-82.9104	Windsor (East Riverside)	ON
+N8R	42.3067	-82.9150	Windsor (East Forest Glade)	ON
+N8S	42.3283	-82.9472	Windsor (Riverside)	ON
+N8T	42.3037	-82.9459	Windsor (West Forest Glade / East Fontainbleu)	ON
+N8V	42.2773	-82.9447	Tecumseh (YQG)	ON
+N8W	42.2836	-82.9771	Windsor (South Walkerville / West Fontainbleu / Walker Farm / Devonshire)	ON
+N8X	42.2926	-83.0186	Windsor South Central (West Walkerville / Remington Park)	ON
+N8Y	42.3176	-82.9929	Windsor East (East Walkerville)	ON
+N9A	42.2007	-83.0276	Windsor (City Centre / NW Walkerville)	ON
+N9B	42.2949	-83.0520	Windsor (University / South Cameron)	ON
+N9C	42.2767	-83.0793	Windsor (Sandwich / Ojibway / West Malden)	ON
+N9E	42.2652	-83.0314	Windsor South (East Malden)	ON
+N9G	42.2481	-82.9952	Windsor (Roseland)	ON
+N9H	42.2318	-83.0281	La Salle East	ON
+N9J	42.2187	-83.0801	La Salle West	ON
+N9K	42.2978	-82.8701	Tecumseh Central	ON
+N9V	42.1168	-83.0498	Amherstburg	ON
+N9Y	42.0502	-82.7598	Kingsville	ON
+P0A	45.5881	-79.3546	Nipissing Central (Burk's Falls)	ON
+P0B	45.1863	-79.4115	Nipissing South (Utterson)	ON
+P0C	45.1275	-79.7860	Parry Sound Mid-Shore (Bala)	ON
+P0E	44.8608	-79.5069	Parry Sound South Shore (Kilworthy)	ON
+P0G	45.6718	-80.3688	Parry Sound North Shore (Nobel)	ON
+P0H	46.3109	-79.3617	Nipissing North (Callander)	ON
+P0J	47.5776	-80.2036	Timiskaming South (Temiskaming Shores)	ON
+P0K	48.5234	-80.3081	Timiskaming North (Iroquois Falls A)	ON
+P0L	51.9700	-83.5369	Cochrane Region (Hearst)	ON
+P0M	47.6526	-82.4753	Algoma, Sudbury District and Greater Sudbury (Chelmsford)	ON
+P0N	48.6027	-81.0115	Timmins Region (South Porcupine)	ON
+P0P	45.7565	-82.2151	Manitoulin (Little Current)	ON
+P0R	46.5984	-83.0385	Algoma Southwest (Blind River)	ON
+P0S	48.0480	-84.6727	Lake Superior East Shore (Wawa)	ON
+P0T	49.2924	-88.7560	Lake Superior North Shore (Marathon)	ON
+P0V	52.9648	-90.1505	Northwestern Ontario (Red Lake)	ON
+P0W	48.8750	-93.7522	Rainy River Region (Emo)	ON
+P0X	50.9293	-93.3095	Kenora Region (Keewatin)	ON
+P0Y	49.7603	-95.1003	Lake of the Woods East Shore (Ingolf)	ON
+P1A	46.2801	-79.4502	North Bay South	ON
+P1B	46.3364	-79.5830	North Bay Central	ON
+P1C	46.3397	-79.4223	North Bay North	ON
+P1H	45.3334	-79.2163	Huntsville	ON
+P1L	45.0334	-79.3163	Bracebridge	ON
+P1P	44.9168	-79.3663	Gravenhurst	ON
+P2A	45.3501	-80.0330	Parry Sound	ON
+P2B	46.3668	-79.9164	Sturgeon Falls	ON
+P2N	48.1446	-80.0377	Kirkland Lake	ON
+P3A	46.5187	-80.9340	Greater Sudbury (New Sudbury)	ON
+P3B	46.4847	-80.9304	Greater Sudbury (Downtown / Minnow Lake)	ON
+P3C	46.5133	-81.0225	Greater Sudbury (Gatchell / West End / Little Britain)	ON
+P3E	46.2676	-80.9063	Greater Sudbury (Robinson / Lockerby)	ON
+P3G	46.4031	-80.9745	Greater Sudbury (Lo-Ellen / McFarlane Lake)	ON
+P3L	46.5942	-80.8500	Greater Sudbury (Garson)	ON
+P3N	46.5845	-81.0029	Greater Sudbury (Val Caron)	ON
+P3P	46.7259	-81.0166	Greater Sudbury (Hanmer)	ON
+P3Y	46.4431	-81.1270	Greater Sudbury (Lively)	ON
+P4N	48.4669	-81.3331	Timmins Southeast	ON
+P4P	48.4985	-81.3448	Timmins North	ON
+P4R	48.4702	-81.3997	Timmins West	ON
+P5A	46.3834	-82.6332	Elliot Lake	ON
+P5E	46.2584	-81.7665	Espanola	ON
+P5N	49.4169	-82.4331	Kapuskasing	ON
+P6A	46.5168	-84.3333	Sault Ste. Marie East	ON
+P6B	46.5307	-84.3046	Sault Ste. Marie Central	ON
+P6C	46.5353	-84.3732	Sault Ste. Marie North	ON
+P7A	48.4601	-89.2035	Thunder Bay Northeast	ON
+P7B	48.9475	-89.4063	Thunder Bay North Central	ON
+P7C	48.3520	-89.4649	Thunder Bay Central	ON
+P7E	48.3684	-89.2840	Thunder Bay South Central	ON
+P7G	48.4001	-89.3168	Thunder Bay North	ON
+P7J	48.2834	-89.3668	Thunder Bay South	ON
+P7K	48.3728	-89.3484	Thunder Bay West	ON
+P7L	48.1668	-89.4168	Neebing	ON
+P8N	49.7833	-92.7503	Dryden	ON
+P8T	50.0668	-91.9836	Sioux Lookout	ON
+P9A	48.6393	-93.4469	Fort Frances	ON
+P9N	49.7573	-94.3427	Kenora	ON
+R0A	49.2911	-96.2985	Southeastern Manitoba (Lorette)	MB
+R0B	56.2701	-96.9118	Northern Manitoba (Norway House)	MB
+R0C	51.4132	-97.8525	North Interlake (Stonewall)	MB
+R0E	50.4751	-95.9610	Eastern Manitoba (Beausejour)	MB
+R0G	49.4394	-98.0869	South Central Manitoba (Altona)	MB
+R0H	50.3458	-98.5152	South Interlake (MacGregor)	MB
+R0J	50.5842	-100.1345	Riding Mountain (Neepawa)	MB
+R0K	49.5550	-99.7154	Brandon Region (Killarney)	MB
+R0L	52.0092	-100.2901	Western Manitoba (Swan River)	MB
+R0M	49.7110	-100.9263	Southwestern Manitoba (Virden)	MB
+R1A	50.1436	-96.8845	Selkirk	MB
+R1B	50.0840	-96.9353	Lockport	MB
+R1C	50.0550	-96.9781	Narol	MB
+R1N	49.9728	-98.2926	Portage la Prairie	MB
+R2C	49.9247	-96.9563	Winnipeg (Transcona)	MB
+R2E	49.9791	-97.0128	East St. Paul	MB
+R2G	49.9413	-97.0571	Winnipeg (River East North)	MB
+R2H	49.8846	-97.1186	Winnipeg (St. Boniface NW)	MB
+R2J	49.8665	-97.0633	Winnipeg (St. Boniface NE)	MB
+R2K	49.9203	-97.0830	Winnipeg (River East Central)	MB
+R2L	49.9075	-97.0996	Winnipeg (River East South)	MB
+R2M	49.8396	-97.1147	Winnipeg (St. Vital North)	MB
+R2N	49.7838	-97.0973	Winnipeg (St. Vital SW)	MB
+R2P	49.9696	-97.1554	Winnipeg (Seven Oaks West)	MB
+R2R	49.9377	-97.2162	Winnipeg (Inkster West)	MB
+R2V	49.9548	-97.1112	Winnipeg (Seven Oaks East)	MB
+R2W	49.9195	-97.1354	Winnipeg (Point Douglas East)	MB
+R2X	49.9322	-97.1733	Winnipeg (Point Douglas West / Inkster East)	MB
+R2Y	49.9073	-97.2945	Winnipeg (St. James-Assiniboia NW)	MB
+R3A	49.9038	-97.1489	Winnipeg (Centennial)	MB
+R3B	49.8980	-97.1401	Winnipeg (Chinatown / Civic Centre / Exchange District)	MB
+R3C	50.0110	-97.2184	Winnipeg (Broadway / The Forks / Portage and Main) Manitoba Provincial Governmen	MB
+R3E	49.9081	-97.1779	Winnipeg (Sargent Park / Daniel McIntyre / Inkster SE)	MB
+R3G	49.8876	-97.1807	Winnipeg (Minto / St. Mathews / Wolseley)	MB
+R3H	49.9033	-97.2074	Winnipeg (St. James-Assiniboia NE / YWG)	MB
+R3J	49.8966	-97.2404	Winnipeg (St. James-Assiniboia SE)	MB
+R3K	49.8734	-97.3070	Winnipeg (St. James-Assiniboia SW)	MB
+R3L	49.8670	-97.1356	Winnipeg (River Heights East)	MB
+R3M	49.8625	-97.1665	Winnipeg (River Heights Central)	MB
+R3N	49.8629	-97.1959	Winnipeg (River Heights West)	MB
+R3P	49.8425	-97.2182	Winnipeg (Fort Garry NW / Tuxedo)	MB
+R3R	49.8546	-97.2874	Winnipeg (Assiniboine South / Betsworth)	MB
+R3S	49.8255	-97.2934	Winnipeg (Wilkes South)	MB
+R3T	49.8143	-97.1531	Winnipeg (Fort Garry NE / University of Manitoba)	MB
+R3V	49.7462	-97.1745	Winnipeg (Fort Garry South)	MB
+R3W	49.9141	-97.0401	Winnipeg (Grassie / Pequis)	MB
+R3X	49.8209	-97.0322	Winnipeg (St. Boniface South / St. Vital SE)	MB
+R3Y	49.7885	-97.2147	Winnipeg (Fort Garry West)	MB
+R4A	50.0211	-97.1147	West St. Paul	MB
+R4G	49.7736	-97.3221	Oak Bluff	MB
+R4H	49.8761	-97.3812	Headingley East	MB
+R4J	49.8467	-97.4319	Headingley West	MB
+R4K	49.8908	-97.6004	Cartier	MB
+R4L	49.9372	-97.5545	St. Francois Xavier	MB
+R5A	49.7120	-97.0836	St. Adolphe	MB
+R5G	49.5258	-96.6845	Steinbach	MB
+R5H	49.6697	-96.6500	Ste. Anne	MB
+R5K	49.7392	-96.8723	Lorette	MB
+R6M	49.1919	-98.1014	Morden	MB
+R6W	49.1817	-97.9410	Winkler	MB
+R7A	49.8174	-99.9565	Brandon Southeast	MB
+R7B	49.8420	-99.9831	Brandon Southwest	MB
+R7C	49.8817	-99.9650	Brandon North	MB
+R7N	51.1494	-100.0502	Dauphin	MB
+R8A	54.7682	-101.8650	Flin Flon	MB
+R8N	55.7435	-97.8558	Thompson	MB
+R9A	53.7040	-101.2933	The Pas	MB
+S0A	51.4818	-102.9065	Yorkton Region (Melville)	SK
+S0C	49.3961	-103.2567	Southeastern Saskatchewan (Carlyle)	SK
+S0E	53.1363	-103.0999	Eastern Saskatchewan (Melfort)	SK
+S0G	50.5767	-104.1000	South Central Saskatchewan (Fort Qu'Appelle)	SK
+S0H	49.9841	-106.2490	Southern Saskatchewan (Assiniboia)	SK
+S0J	57.1992	-105.8242	Northern Saskatchewan (La Ronge)	SK
+S0K	52.3003	-107.9907	Central Saskatchewan (Humboldt)	SK
+S0L	51.4827	-108.4898	Western Saskatchewan (Kindersley)	SK
+S0M	54.9235	-108.9572	Northwestern Saskatchewan (Battleford)	SK
+S0N	49.9116	-108.7236	Southwestern Saskatchewan (Maple Creek)	SK
+S0P	55.0162	-102.7415	Northeastern Saskatchewan (Creighton)	SK
+S2V	50.7834	-104.9511	Buena Vista	SK
+S3N	51.2167	-102.4677	Yorkton	SK
+S4A	49.1334	-102.9842	Estevan	SK
+S4H	49.6668	-103.8511	Weyburn	SK
+S4K	50.4501	-104.6178	Rm Of Sherwood	SK
+S4L	50.4132	-104.2733	Regina East	SK
+S4M	50.4501	-104.6178	Regina	SK
+S4N	50.4671	-104.5410	Regina Northeast and East Central	SK
+S4P	50.4190	-104.6774	Regina Central	SK
+S4R	50.4855	-104.6163	Regina North Central	SK
+S4S	50.4153	-104.6103	Regina South Saskatchewan Provincial Government	SK
+S4T	50.4507	-104.6650	Regina West	SK
+S4V	50.4251	-104.5389	Regina Southeast	SK
+S4W	50.4078	-104.6536	Regina Southwest	SK
+S4X	50.5061	-104.6752	Regina Northwest	SK
+S4Y	50.4768	-104.6986	Regina Outer Northwest	SK
+S4Z	50.4497	-104.5323	Regina Northeast	SK
+S6H	50.3895	-105.5578	Moose Jaw Southeast	SK
+S6J	50.4185	-105.5393	Moose Jaw Northeast	SK
+S6K	50.4540	-105.6418	Moose Jaw West	SK
+S6V	54.4930	-104.3049	Prince Albert Central	SK
+S6W	53.1785	-105.7741	Prince Albert Southwest	SK
+S6X	53.1936	-105.7025	Prince Albert East	SK
+S7H	52.1168	-106.6345	Saskatoon East Central	SK
+S7J	52.0961	-106.6252	Saskatoon South Central	SK
+S7K	52.0111	-106.7955	Saskatoon North Central	SK
+S7L	52.1564	-106.6873	Saskatoon West	SK
+S7M	52.1133	-106.7235	Saskatoon Southwest	SK
+S7N	52.1404	-106.6080	Saskatoon Northeast Central	SK
+S7P	52.2751	-106.5005	Saskatoon North	SK
+S7R	52.1588	-106.7163	Saskatoon Northwest	SK
+S7S	52.1609	-106.5864	Saskatoon Northeast	SK
+S7T	52.0403	-106.6595	Saskatoon South	SK
+S7V	52.0976	-106.5553	Saskatoon Southeast	SK
+S7W	52.1570	-106.5614	Saskatoon	SK
+S9A	52.7834	-108.2847	North Battleford	SK
+S9H	50.2834	-107.8013	Swift Current	SK
+S9V	53.2835	-110.0016	Lloydminster	SK
+S9X	54.1335	-108.4347	Meadow Lake	SK
+T0A	54.7660	-111.7174	Eastern Alberta (St. Paul)	AB
+T0B	53.0727	-111.5816	Wainwright Region (Tofield)	AB
+T0C	52.1431	-111.6941	Central Alberta (Stettler)	AB
+T0E	53.6758	-115.0948	Western Alberta (Jasper)	AB
+T0G	55.6993	-114.4529	North Central Alberta (Slave Lake)	AB
+T0H	57.5403	-116.9153	Northwestern Alberta (High Level)	AB
+T0J	50.9944	-111.4632	Southeastern Alberta (Drumheller)	AB
+T0K	49.4721	-112.2408	International Border Region (Cardston)	AB
+T0L	50.6314	-114.4089	Kananaskis Country (Claresholm)	AB
+T0M	51.9552	-114.8691	Central Foothills (Sundre)	AB
+T0P	58.2626	-110.7467	Northeastern Alberta (Fort Chipewyan)	AB
+T0V	59.9049	-111.6717	Remote Northeast (Fitzgerald)	AB
+T1A	50.0816	-110.5788	Medicine Hat Central	AB
+T1B	49.8350	-110.5203	Medicine Hat South	AB
+T1C	50.0774	-110.6911	Medicine Hat North	AB
+T1G	49.7870	-112.1460	Taber	AB
+T1H	49.7000	-112.8186	Lethbridge North	AB
+T1J	49.6581	-112.7484	Lethbridge West and Central	AB
+T1K	49.6511	-112.8351	Lethbridge Southeast	AB
+T1L	51.1762	-115.5698	Banff	AB
+T1M	49.7167	-112.6185	Coaldale	AB
+T1P	51.0501	-113.3852	Strathmore	AB
+T1R	50.5834	-111.8851	Brooks	AB
+T1S	50.7362	-113.9695	Okotoks	AB
+T1V	50.5834	-113.8687	High River	AB
+T1W	51.0876	-115.3461	Canmore	AB
+T1X	51.0334	-113.8187	Chestermere	AB
+T1Y	51.0823	-113.9578	Calgary (Rundle / Whitehorn / Monterey Park)	AB
+T1Z	51.1834	-113.9353	Rocky View	AB
+T2A	51.0494	-113.9564	Calgary (Penbrooke Meadows / Marlborough)	AB
+T2B	51.0209	-113.9810	Calgary (Forest Lawn / Dover / Erin Woods)	AB
+T2C	50.9870	-113.9634	Calgary (Lynnwood Ridge / Ogden / Foothills Industrial / Great Plains)	AB
+T2E	51.0876	-114.0214	Calgary (Bridgeland / Greenview / Zoo / YYC)	AB
+T2G	51.0272	-114.0349	Calgary (Inglewood / Burnsland / Chinatown / East Victoria Park / Saddledome)	AB
+T2H	50.9894	-114.0520	Calgary (Highfield / Burns Industrial)	AB
+T2J	50.8476	-114.1958	Calgary (Queensland Downs / Lake Bonavista / Willow Park / Acadia)	AB
+T2K	51.1111	-114.0477	Calgary (Thornecliffe / Tuxedo)	AB
+T2L	51.1047	-114.1148	Calgary (Brentwood / Collingwood / Nose Hill)	AB
+T2M	51.1330	-113.8560	Calgary (Mount Pleasant / Capitol Hill / Banff Trail)	AB
+T2N	51.0621	-114.1159	Calgary (Kensington / Westmont / Parkdale / University)	AB
+T2P	51.0708	-113.6931	Calgary (City Centre / Calgary Tower)	AB
+T2R	51.0412	-114.0762	Calgary (Connaught / West Victoria Park)	AB
+T2S	51.0233	-114.0710	Calgary (Elbow Park / Britannia / Parkhill / Mission)	AB
+T2T	51.0242	-114.1004	Calgary South (Altadore / Bankview / Richmond)	AB
+T2V	50.9819	-114.1004	Calgary (Oak Ridge / Haysboro / Kingsland / Windsor Park)	AB
+T2W	50.9514	-114.3591	Calgary (Braeside / Woodbine)	AB
+T2X	50.8837	-114.0326	Calgary (Midnapore / Sundance)	AB
+T2Y	50.9093	-114.1028	Calgary (Millrise / Somerset / Bridlewood / Evergreen)	AB
+T2Z	50.9278	-113.9682	Calgary (Douglas Glen / McKenzie Lake / Copperfield / East Shepard)	AB
+T3A	51.1264	-114.1419	Calgary (Dalhousie / Edgemont / Hamptons / Hidden Valley)	AB
+T3B	51.0915	-114.2073	Calgary (Montgomery / Bowness / Silver Springs / Greenwood)	AB
+T3C	51.0497	-114.1394	Calgary (Rosscarrock / Wildwood / Shaganappi / Sunalta)	AB
+T3E	50.9899	-114.1574	Calgary (Lakeview / Glendale / Killarney / Glamorgan)	AB
+T3G	51.1387	-114.2015	Calgary (Hawkwood / Arbour Lake / Royal Oak / Rocky Ridge)	AB
+T3H	51.0419	-114.2000	Calgary (Discovery Ridge / Signal Hill / Aspen Woods / Patterson / Cougar Ridge)	AB
+T3J	51.1188	-113.9471	Calgary (Martindale / Taradale / Falconridge / Saddle Ridge)	AB
+T3K	51.1563	-114.0572	Calgary (Sandstone / Harvest Hills / Coventry Hills / Panorama Hills / Beddingto	AB
+T3L	51.1467	-114.3133	Calgary (Tuscany / Scenic Acres)	AB
+T3M	50.8796	-113.9555	Calgary (Cranston)	AB
+T3N	51.1626	-113.9537	Calgary Northeast	AB
+T3P	51.2074	-114.1348	Calgary (Symons Valley)	AB
+T3R	51.2021	-114.2453	Calgary Northwest	AB
+T3S	50.9153	-113.8932	Calgary	AB
+T3Z	51.0691	-114.4727	Redwood Meadows	AB
+T4A	51.2799	-113.9880	Airdrie East	AB
+T4B	51.3082	-114.0398	Airdrie West	AB
+T4C	51.1834	-114.4687	Cochrane	AB
+T4E	52.2765	-113.7063	Red Deer County	AB
+T4G	52.0269	-113.9507	Innisfail	AB
+T4H	51.7834	-114.1020	Olds	AB
+T4J	52.6768	-113.5815	Ponoka	AB
+T4L	52.4668	-113.7353	Lacombe	AB
+T4M	52.3834	-113.7853	Blackfalds	AB
+T4N	52.2316	-113.8358	Red Deer Central	AB
+T4P	52.2954	-113.8073	Red Deer North	AB
+T4R	52.2424	-113.7784	Red Deer South	AB
+T4S	52.3168	-114.0853	Sylvan Lake	AB
+T4T	52.3668	-114.9188	Rocky Mountain House	AB
+T4V	53.0168	-112.8353	Camrose	AB
+T4X	53.3501	-113.4187	Beaumont	AB
+T5A	53.5931	-113.4077	Edmonton (West Clareview / East Londonderry)	AB
+T5B	53.7353	-113.3369	Edmonton (East North Central / West Beverly)	AB
+T5C	53.5996	-113.4549	Edmonton (Central Londonderry)	AB
+T5E	53.7454	-113.4465	Edmonton (West Londonderry / East Calder)	AB
+T5G	53.5705	-113.5051	Edmonton (North Central / Queen Mary Park / YXD)	AB
+T5H	53.5514	-113.4916	Edmonton (North and East Downtown Fringe)	AB
+T5J	53.5428	-113.4974	Edmonton (North Downtown)	AB
+T5K	53.5366	-113.5103	Edmonton (South Downtown / South Downtown Fringe)	AB
+T5L	53.5850	-113.5526	Edmonton (North Westmount / West Calder / East Mistatim)	AB
+T5M	53.5630	-113.5662	Edmonton (South Westmount / Groat Estate / East Northwest Industrial)	AB
+T5N	53.5436	-113.5574	Edmonton (Glenora / SW Downtown Fringe)	AB
+T5P	53.5463	-113.5957	Edmonton (North Jasper Place)	AB
+T5R	53.5181	-113.5797	Edmonton (Central Jasper Place / Buena Vista)	AB
+T5S	53.5634	-113.6697	Edmonton (West Northwest Industrial / Winterburn)	AB
+T5T	53.5185	-113.6579	Edmonton West (West Jasper Place / West Edmonton Mall)	AB
+T5V	53.5848	-113.6224	Edmonton (Central Mistatim)	AB
+T5W	53.5645	-113.4022	Edmonton (Central Beverly)	AB
+T5X	53.6313	-113.5245	Edmonton (East Castledowns)	AB
+T5Y	53.6585	-113.3614	Edmonton (Landbank / Oliver / East Lake District)	AB
+T5Z	53.6365	-113.4673	Edmonton (West Lake District)	AB
+T6A	53.5482	-113.4318	Edmonton (North Capilano)	AB
+T6B	53.5128	-113.4194	Edmonton (SE Capilano / West Southeast Industrial / East Bonnie Doon)	AB
+T6C	53.5220	-113.4590	Edmonton (Central Bonnie Doon)	AB
+T6E	53.4914	-113.4802	Edmonton (South Bonnie Doon / East University)	AB
+T6G	53.5210	-113.5324	Edmonton (West University / Strathcona Place)	AB
+T6H	53.3753	-113.4585	Edmonton (Southgate / North Riverbend)	AB
+T6J	53.4564	-113.5210	Edmonton (Kaskitayo)	AB
+T6K	53.4609	-113.4519	Edmonton (West Mill Woods)	AB
+T6L	53.4593	-113.4145	Edmonton (East Mill Woods)	AB
+T6M	53.4593	-113.6546	Edmonton Southwest	AB
+T6N	53.4650	-113.4776	Edmonton (South Industrial)	AB
+T6P	53.5078	-113.3723	Edmonton (East Southeast Industrial / South Clover Bar)	AB
+T6R	53.4567	-113.5801	Edmonton (Riverbend)	AB
+T6S	53.5806	-113.3374	Edmonton (North Clover Bar)	AB
+T6T	53.4617	-113.3710	Edmonton (Meadows)	AB
+T6V	53.6112	-113.5746	Edmonton (West Castledowns)	AB
+T6W	53.4179	-113.5785	Edmonton (Heritage Valley)	AB
+T6X	53.4154	-113.4178	Edmonton (Ellerslie)	AB
+T7A	53.2168	-114.9854	Drayton Valley	AB
+T7E	53.5834	-116.4356	Edson	AB
+T7N	54.1334	-114.4021	Barrhead	AB
+T7P	54.1502	-113.8688	Westlock	AB
+T7S	54.1501	-115.6855	Whitecourt	AB
+T7V	53.4001	-117.5857	Hinton	AB
+T7X	53.5334	-113.9187	Spruce Grove North	AB
+T7Y	53.4184	-113.8097	Spruce Grove South	AB
+T7Z	53.5334	-114.0021	Stony Plain	AB
+T8A	53.5280	-113.2512	Sherwood Park West	AB
+T8B	53.4397	-113.2952	Sherwood Park Outer Southwest	AB
+T8C	53.4391	-113.1903	Sherwood Park Inner Southwest	AB
+T8E	53.5225	-113.1022	Sherwood Park Central	AB
+T8G	53.5052	-112.9529	Sherwood Park East	AB
+T8H	53.5560	-113.2952	Sherwood Park Northwest	AB
+T8L	53.7168	-113.2187	Fort Saskatchewan	AB
+T8N	53.6334	-113.6353	St. Albert	AB
+T8R	53.8001	-113.6520	Morinville	AB
+T8S	56.2501	-117.2860	Peace River	AB
+T8T	53.6867	-113.7102	St. Albert	AB
+T8V	55.1808	-118.9103	Grande Prairie Central	AB
+T8W	55.1303	-118.7946	Grande Prairie South	AB
+T8X	55.1834	-118.7457	Grande Prairie East	AB
+T9A	52.9668	-113.3687	Wetaskiwin	AB
+T9C	53.5001	-112.0518	Vegreville	AB
+T9E	53.2668	-113.5520	Leduc	AB
+T9G	53.3668	-113.7353	Devon	AB
+T9H	56.6640	-111.1357	Fort McMurray Outer Central	AB
+T9J	56.7070	-111.3771	Fort McMurray Inner Central	AB
+T9K	56.7538	-111.4350	Fort McMurray Northwest	AB
+T9M	54.4502	-110.2017	Cold Lake	AB
+T9N	54.2668	-110.7351	Bonnyville	AB
+T9S	54.7169	-113.2854	Athabasca	AB
+T9V	53.2717	-110.0853	Lloydminster	AB
+T9W	52.8390	-110.8572	Wainwright	AB
+T9X	53.3669	-110.8517	Vermilion	AB
+V0A	51.2994	-116.9390	Upper Columbia Region (Golden)	BC
+V0B	49.6775	-115.5636	East Kootenays (Fernie)	BC
+V0C	58.3874	-125.7167	Northern British Columbia (Fort Nelson)	BC
+V0E	51.5050	-119.2034	Central Okanagan and High Country (Revelstoke)	BC
+V0G	50.0530	-117.4291	West Kootenays (Rossland)	BC
+V0H	49.4089	-119.0054	South Okanagan (Summerland)	BC
+V0J	55.9964	-126.8574	Omineca and Yellowhead (Smithers)	BC
+V0K	51.4367	-121.6384	Cariboo and West Okanagan (100 Mile House)	BC
+V0L	52.0993	-123.6526	Chilcotin (Alexis Creek)	BC
+V0M	49.6346	-122.0380	Harrison Lake Region (Agassiz)	BC
+V0N	51.2944	-126.0745	North Island, Sunshine Coast, and Southern Gulf Islands (Whistler)	BC
+V0P	49.8866	-126.2673	North Central Island and Bute Inlet Region (Gold River)	BC
+V0R	49.0270	-124.8461	Central Island (Chemainus)	BC
+V0S	48.5432	-123.6720	Juan de Fuca Shore (Sooke)	BC
+V0T	52.2338	-126.2134	Inside Passage and the Queen Charlottes (Queen Charlotte City)	BC
+V0V	53.9725	-129.8986	Lower Skeena (Port Edward)	BC
+V0W	59.6378	-133.5433	Atlin Region (Atlin)	BC
+V0X	49.3688	-120.6569	Similkameen (Hope)	BC
+V1A	49.6832	-115.9855	Kimberley	BC
+V1B	50.0840	-118.9380	Vernon East	BC
+V1C	49.4999	-115.7688	Cranbrook	BC
+V1E	50.6998	-119.2691	Salmon Arm	BC
+V1G	55.7666	-120.2362	Dawson Creek	BC
+V1H	50.2868	-119.4975	Vernon West	BC
+V1J	56.2499	-120.8529	Fort St. John	BC
+V1K	50.1122	-120.7942	Merritt	BC
+V1L	49.4999	-117.2855	Nelson	BC
+V1M	49.1661	-122.5792	Langley Township North	BC
+V1N	49.2998	-117.6689	Castlegar	BC
+V1P	49.8959	-119.1724	Kelowna East	BC
+V1R	49.0998	-117.7022	Trail	BC
+V1S	50.5583	-120.5477	Kamloops Southwest	BC
+V1T	50.2604	-119.2774	Vernon Central	BC
+V1V	49.9497	-119.4339	Kelowna North	BC
+V1W	49.8120	-119.5076	Kelowna Southwest	BC
+V1X	50.0528	-119.2858	Kelowna East Central	BC
+V1Y	49.8928	-119.4852	Kelowna Central	BC
+V1Z	49.8625	-119.5833	Kelowna West	BC
+V2A	49.4806	-119.5858	Penticton	BC
+V2B	50.8869	-120.7357	Kamloops Northwest	BC
+V2C	50.5437	-120.0937	Kamloops Central and Southeast	BC
+V2E	50.6736	-120.4212	Kamloops South and West	BC
+V2G	52.1415	-122.1445	Williams Lake	BC
+V2H	50.7262	-120.1659	Kamloops North	BC
+V2J	52.9784	-122.4931	Quesnel	BC
+V2K	54.0508	-122.9221	Prince George North	BC
+V2L	53.9078	-122.7473	Prince George East Central	BC
+V2M	53.9127	-122.8708	Prince George West Central	BC
+V2N	53.6408	-122.9540	Prince George South	BC
+V2P	49.1838	-121.9046	Chilliwack Central	BC
+V2R	49.0760	-121.9883	Chilliwack West	BC
+V2S	49.0423	-122.2835	Abbotsford Southeast	BC
+V2T	49.0384	-122.3485	Abbotsford Southwest	BC
+V2V	49.6463	-122.5047	Mission East	BC
+V2W	49.2068	-122.4851	Maple Ridge East	BC
+V2X	49.2196	-122.6164	Maple Ridge West	BC
+V2Y	49.1285	-122.6236	Langley Township Northwest	BC
+V2Z	49.0483	-122.5997	Langley Township Southwest	BC
+V3A	49.0997	-122.6526	Langley City	BC
+V3B	49.2740	-122.7649	Port Coquitlam Central	BC
+V3C	49.2436	-122.7865	Port Coquitlam South	BC
+V3E	49.3167	-122.7384	Port Coquitlam North	BC
+V3G	49.0754	-122.1780	Abbotsford East	BC
+V3H	49.3231	-122.8626	Port Moody	BC
+V3J	49.2650	-122.8716	Coquitlam North	BC
+V3K	49.2366	-122.8521	Coquitlam South	BC
+V3L	49.2201	-122.8998	New Westminster Northeast	BC
+V3M	49.1886	-122.9384	New Westminster Southwest (Includes Annacis Island)	BC
+V3N	49.2275	-122.9301	Burnaby (East Big Bend / Stride Avenue / Edmonds / Cariboo-Armstrong)	BC
+V3R	49.1948	-122.8131	Surrey North	BC
+V3S	49.0791	-122.7553	Surrey East	BC
+V3T	49.1894	-122.8454	Surrey Inner Northwest	BC
+V3V	49.1889	-122.8730	Surrey Outer Northwest	BC
+V3W	49.1410	-122.8569	Surrey Upper West	BC
+V3X	49.1067	-122.8576	Surrey Lower West	BC
+V3Y	49.2212	-122.6896	Pitt Meadows	BC
+V3Z	49.1064	-122.8251	Surrey	BC
+V4A	49.0374	-122.8299	Surrey Southwest	BC
+V4B	49.0259	-122.8058	White Rock	BC
+V4C	49.1551	-122.9124	Delta Northeast	BC
+V4E	49.1197	-122.9056	Delta East	BC
+V4G	49.1464	-123.0137	Delta East Central	BC
+V4K	49.0986	-123.0318	Delta Central	BC
+V4L	49.0418	-123.0591	Delta Southeast	BC
+V4M	49.0331	-123.0877	Delta Southwest	BC
+V4N	49.1707	-122.7326	Surrey Northeast	BC
+V4P	49.0561	-122.8302	Surrey South	BC
+V4R	49.2903	-122.5169	Maple Ridge Northwest	BC
+V4S	49.2528	-122.3574	Mission West	BC
+V4T	49.8660	-119.7387	Westbank	BC
+V4V	50.0221	-119.4054	Winfield	BC
+V4W	49.0713	-122.4977	Langley Township East	BC
+V4X	49.0861	-122.4026	Abbotsford West	BC
+V4Z	49.0787	-121.6098	Chilliwack East	BC
+V5A	49.2640	-122.9369	Burnaby (Government Road / Lake City / SFU / Burnaby Mountain)	BC
+V5B	49.2769	-122.9761	Burnaby (Parkcrest-Aubrey / Ardingley-Sprott)	BC
+V5C	49.2740	-123.0074	Burnaby (Burnaby Heights / Willingdon Heights / West Central Valley)	BC
+V5E	49.2272	-122.9574	Burnaby (Lakeview-Mayfield / Richmond Park / Kingsway-Beresford)	BC
+V5G	49.2478	-122.9938	Burnaby (Cascade-Schou / Douglas-Gilpin)	BC
+V5H	49.2302	-122.9952	Burnaby (Maywood / Marlborough / Oakalla / Windsor)	BC
+V5J	49.2038	-122.9921	Burnaby (Suncrest / Sussex-Nelson / Clinton-Glenwood / West Big Bend)	BC
+V5K	49.2807	-123.0397	Vancouver (North Hastings-Sunrise)	BC
+V5L	49.2795	-123.0667	Vancouver (North Grandview-Woodlands)	BC
+V5M	49.2600	-123.0398	Vancouver (South Hastings-Sunrise / North Renfrew-Collingwood)	BC
+V5N	49.2551	-123.0667	Vancouver (South Grandview-Woodlands / NE Kensington)	BC
+V5P	49.2220	-123.0683	Vancouver (SE Kensington / Victoria-Fraserview)	BC
+V5R	49.2397	-123.0407	Vancouver (South Renfrew-Collingwood)	BC
+V5S	49.2175	-123.0380	Vancouver (Killarney)	BC
+V5T	49.2620	-123.0923	Vancouver (East Mount Pleasant)	BC
+V5V	49.2480	-123.0913	Vancouver (West Kensington / NE Riley Park-Little Mountain)	BC
+V5W	49.2327	-123.0917	Vancouver (SE Riley Park-Little Mountain / SW Kensington / NE Oakridge / North S	BC
+V5X	49.2156	-123.0979	Vancouver (SE Oakridge / East Marpole / South Sunset)	BC
+V5Y	49.2492	-123.1104	Vancouver (West Mount Pleasant / West Riley Park-Little Mountain)	BC
+V5Z	49.2475	-123.1210	Vancouver (East Fairview / South Cambie)	BC
+V6A	49.2779	-123.0908	Vancouver (Strathcona / Chinatown / Downtown Eastside)	BC
+V6B	49.2788	-123.1139	Vancouver (NE Downtown / Harbour Centre / Gastown / Yaletown)	BC
+V6C	49.2866	-123.1158	Vancouver (Waterfront / Coal Harbour / Canada Place)	BC
+V6E	49.2833	-123.1298	Vancouver (South West End)	BC
+V6G	49.2990	-123.1408	Vancouver (North West End / Stanley Park)	BC
+V6H	49.2559	-123.1322	Vancouver (West Fairview / Granville Island / NE Shaughnessy)	BC
+V6J	49.2603	-123.1460	Vancouver (NW Shaughnessy / East Kitsilano / Quilchena)	BC
+V6K	49.2646	-123.1648	Vancouver (Central Kitsilano)	BC
+V6L	49.2497	-123.1660	Vancouver (NW Arbutus Ridge)	BC
+V6M	49.2344	-123.1451	Vancouver (South Shaughnessy / NW Oakridge / NE Kerrisdale / SE Arbutus Ridge)	BC
+V6N	49.2302	-123.1890	Vancouver (Dunbar-Southlands / Musqueam)	BC
+V6P	49.2151	-123.1396	Vancouver (SE Kerrisdale / SW Oakridge / West Marpole)	BC
+V6R	49.2666	-123.1976	Vancouver (West Kitsilano / Jericho)	BC
+V6S	49.2491	-123.2088	Vancouver (Chaldecutt / South University Endowment Lands)	BC
+V6T	49.4635	-122.8220	Vancouver (UBC)	BC
+V6V	49.1853	-123.0386	Richmond Northeast	BC
+V6W	49.1534	-123.0480	Richmond Southeast	BC
+V6X	49.1836	-123.1168	Richmond North	BC
+V6Y	49.1700	-123.1368	Richmond Central	BC
+V6Z	49.2767	-123.1300	Vancouver (SW Downtown)	BC
+V7A	49.1205	-123.1171	Richmond South	BC
+V7B	49.1988	-123.1799	Richmond (Sea Island / YVR)	BC
+V7C	49.1626	-123.1721	Richmond West	BC
+V7E	49.1323	-123.1705	Richmond Southwest	BC
+V7G	49.3678	-122.9278	North Vancouver Outer East	BC
+V7H	49.3551	-122.9802	North Vancouver Inner East	BC
+V7J	49.3622	-123.0178	North Vancouver East Central	BC
+V7K	49.3597	-123.0377	North Vancouver North Central	BC
+V7L	49.3160	-123.0576	North Vancouver South Central	BC
+V7M	49.3222	-123.0834	North Vancouver Southwest Central	BC
+V7N	49.3500	-123.0679	North Vancouver Northwest Central	BC
+V7P	49.3220	-123.1149	North Vancouver Southwest	BC
+V7R	49.3775	-123.0862	North Vancouver Northwest	BC
+V7S	49.3745	-123.1864	West Vancouver North	BC
+V7T	49.3322	-123.1417	West Vancouver Southeast	BC
+V7V	49.3397	-123.1912	West Vancouver South	BC
+V7W	49.3615	-123.2627	West Vancouver West	BC
+V7X	49.2935	-123.1162	Vancouver (Bentall Centre)	BC
+V7Y	49.2819	-123.1190	Vancouver (Pacific Centre)	BC
+V8A	50.0163	-124.3226	Powell River	BC
+V8B	49.7002	-123.1560	Squamish	BC
+V8C	54.0524	-128.6534	Kitimat	BC
+V8E	50.1182	-122.9540	Whistler	BC
+V8G	54.5163	-128.6035	Terrace	BC
+V8J	54.3161	-130.3201	Prince Rupert	BC
+V8K	48.8138	-123.4973	Saltspring Island	BC
+V8L	48.6496	-123.4026	Sidney	BC
+V8M	48.5663	-123.4193	Central Saanich	BC
+V8N	48.4765	-123.3145	Saanich East	BC
+V8P	48.4583	-123.3325	Saanich Southeast	BC
+V8R	48.4496	-123.3026	Oak Bay North	BC
+V8S	48.4200	-123.3047	Oak Bay South	BC
+V8T	48.4392	-123.3566	Victoria North	BC
+V8V	48.4167	-123.3650	Victoria South	BC
+V8W	48.4267	-123.3655	Victoria Central British Columbia Provincial Government	BC
+V8X	48.4777	-123.3658	Saanich South	BC
+V8Y	48.5247	-123.3745	Saanich North	BC
+V8Z	48.4993	-123.4003	Saanich Central	BC
+V9A	48.4496	-123.4193	Esquimalt	BC
+V9B	48.4793	-123.5271	Highlands	BC
+V9C	48.3829	-123.5359	Metchosin	BC
+V9E	48.5219	-123.4530	Saanich West	BC
+V9G	48.9829	-123.8194	Ladysmith	BC
+V9H	49.9088	-125.5862	Campbell River Outskirts	BC
+V9J	49.7242	-125.2604	Courtenay Northern Outskirts	BC
+V9K	49.3468	-124.4361	Qualicum Beach	BC
+V9L	48.7829	-123.7027	Duncan	BC
+V9M	49.6829	-124.9361	Comox	BC
+V9N	49.6585	-124.9835	Courtenay Central	BC
+V9P	49.3163	-124.3194	Parksville	BC
+V9R	49.1609	-123.9825	Nanaimo South	BC
+V9S	49.1886	-123.9630	Nanaimo Central	BC
+V9T	49.2146	-124.0200	Nanaimo North	BC
+V9V	49.2391	-124.0227	Nanaimo Northwest	BC
+V9W	50.0769	-125.5909	Campbell River Central	BC
+V9X	49.0419	-123.9790	Cedar	BC
+V9Y	49.2413	-124.8028	Port Alberni	BC
+V9Z	48.3746	-123.7276	Sooke	BC
+X0A	79.6218	-76.7765	Outer Nunavut (Iqaluit)	NU
+X0B	70.9072	-106.9604	Central Nunavut (Cambridge Bay)	NU
+X0C	64.1647	-94.7724	Inner Nunavut (Rankin Inlet)	NU
+X0E	66.8714	-120.2250	Central Northwest Territories (Inuvik)	NT
+X0G	60.2563	-123.3826	Southwestern Northwest Territories (Fort Liard)	NT
+X1A	62.4560	-114.3525	Yellowknife	NT
+Y0A	61.5793	-131.1481	Southeastern Yukon (Watson Lake)	YT
+Y0B	64.6450	-137.5360	Central Yukon (Dawson City)	YT
+Y1A	60.7161	-135.0537	Whitehorse	YT

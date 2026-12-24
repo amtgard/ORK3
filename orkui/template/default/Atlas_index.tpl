@@ -37,6 +37,11 @@ foreach ((array)($Parks['Parks'] ?? []) as $details) {
 			: '',
 		'dir'      => $dirText,
 		'desc'     => $descText,
+		// Its own website when it has one, otherwise its ORK profile.
+		'site'     => isset($ParkSites[(int)$details['ParkId']]),
+		'href'     => UIR . (isset($ParkSites[(int)$details['ParkId']])
+			? 'Site/view/' . rawurlencode($ParkSites[(int)$details['ParkId']])
+			: 'Park/profile/' . (int)$details['ParkId']),
 	];
 	$atKingdomIds[(int)$details['KingdomId']] = true;
 }
@@ -61,13 +66,18 @@ $atKingdomCount = count($atKingdomIds);
 	font-size:18px; flex-shrink:0;
 }
 .at-header-title {
-	font-size:22px; font-weight:700; color:#2d3748; margin:0;
+	font-size:22px; font-weight:700; color:var(--ork-text); margin:0;
 	background:transparent; border:none; padding:0; border-radius:0;
 	text-shadow:none;
 }
-html[data-theme="dark"] .at-header-title,
-html:not([data-theme="light"]):not([data-theme="dark"]) .at-header-title {
-	background:transparent; border:none; color:#e2e8f0; text-shadow:none;
+.at-header .at-finder-link {
+	margin-left:auto; flex-shrink:0; padding:10px 16px; border-radius:6px;
+	background:#2b6cb0; color:#fff; font-size:14px; font-weight:600; text-decoration:none;
+}
+.at-header .at-finder-link:hover { background:#2c5282; color:#fff; }
+@media (max-width:600px) {
+	.at-header { flex-wrap:wrap; }
+	.at-header .at-finder-link { margin-left:0; width:100%; text-align:center; box-sizing:border-box; }
 }
 .at-header-sub { font-size:13px; color:var(--ork-text-on-ground); margin-top:1px; }
 
@@ -263,6 +273,9 @@ html:not([data-theme="light"]):not([data-theme="dark"]) .at-header-title {
 			<h1 class="at-header-title">Amtgard Map</h1>
 			<div class="at-header-sub">All active park locations across the Amtgard world</div>
 		</div>
+		<?php if (!empty($FinderHref)): ?>
+		<a class="at-finder-link" href="<?= htmlspecialchars($FinderHref, ENT_QUOTES) ?>">Find a park near you</a>
+		<?php endif; ?>
 	</div>
 
 	<!-- Stats -->
@@ -378,8 +391,8 @@ function atRenderSidebar(loc) {
 			+ '<div class="at-park-section-text">' + loc.desc + '</div>'
 			+ '</div>';
 	}
-	bodyHtml += '<a href="?Route=Park/profile/' + loc.id + '" class="at-park-profile-btn">'
-		+ '<i class="fas fa-external-link-alt"></i>View Park Profile</a>';
+	bodyHtml += '<a href="' + loc.href + '" class="at-park-profile-btn">'
+		+ '<i class="fas fa-external-link-alt"></i>' + (loc.site ? 'Visit the park’s website' : 'View park profile') + '</a>';
 
 	var heroEl = document.getElementById('at-park-hero');
 	heroEl.innerHTML = heroHtml;
@@ -441,7 +454,7 @@ window.atInitMap = async function() {
 
 		google.maps.event.addListener(marker, 'click', function() {
 			// Tooltip: name + city/state only
-			var tipHtml = '<b><a href="?Route=Park/profile/' + loc.id + '" style="color:#2b6cb0">' + loc.name + '</a></b>'
+			var tipHtml = '<b><a href="' + loc.href + '" style="color:#2b6cb0">' + loc.name + '</a></b>'
 				+ (locLine ? '<div style="font-size:12px;color:#718096;margin-top:3px">'
 					+ '<i class="fas fa-map-marker-alt" style="font-size:10px;margin-right:3px"></i>' + locLine + '</div>' : '');
 			infowindow.setContent(tipHtml);
