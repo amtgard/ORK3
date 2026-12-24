@@ -45,7 +45,13 @@ class CmsPage extends CmsBase
     public const URL_FIELDS = array('href', 'more_href', 'url', 'link', 'cta_href', 'button_href', 'src', 'thumb', 'poster', 'display');
 
     /** Max revision snapshots retained per owner (older ones pruned on write). */
-    private const MAX_REVISIONS = 25;
+    private const MAX_REVISIONS = 40;
+
+    /** Published versions kept even when newer saves have filled the history. */
+    private const MAX_PUBLISHED_REVISIONS = 10;
+
+    /** Autosaves by one person inside this window share one history entry. */
+    private const AUTOSAVE_WINDOW = 1800;
 
     /**
      * Page slugs that would be shadowed by the pretty-URL router. nginx
@@ -552,6 +558,7 @@ class CmsPage extends CmsBase
             'published_at'     => isset($data['published_at']) ? $data['published_at'] : null,
             'hero_media_id'    => isset($data['hero_media_id']) ? $data['hero_media_id'] : null,
             'meta_description' => isset($data['meta_description']) ? $data['meta_description'] : null,
+            'noindex'          => empty($data['noindex']) ? 0 : 1,
             'is_system'        => isset($data['is_system']) ? (int)$data['is_system'] : 0,
             'scope_type'       => $this->_normalizeScopeType(isset($data['scope_type']) ? $data['scope_type'] : 'global'),
             'scope_id'         => isset($data['scope_id']) ? (int)$data['scope_id'] : 0,
@@ -777,6 +784,10 @@ class CmsPage extends CmsBase
             $set[] = 'meta_description = :meta_description';
             $DB->meta_description = ($data['meta_description'] === null) ? null : (string)$data['meta_description'];
         }
+        if (array_key_exists('noindex', $data)) {
+            $set[] = 'noindex = :noindex';
+            $DB->noindex = empty($data['noindex']) ? 0 : 1;
+        }
         if (array_key_exists('hero_media_id', $data)) {
             $set[] = 'hero_media_id = :hero_media_id';
             $DB->hero_media_id = ($data['hero_media_id'] === null || $data['hero_media_id'] === '')
@@ -882,7 +893,11 @@ class CmsPage extends CmsBase
         // redirect on the moved page covers its whole descendant subtree — the
         // descendants share the old path as a prefix, which LookupRedirect resolves
         // via its prefix fallback. Best-effort (never fails the save).
-        if ($pathMayChange && $preEditPath !== '' && $preEditRow !== null) {
+        // A page that has never been public has no links to keep working, and its
+        // address follows the title while the author is still typing it.
+        $wasPublic = $preEditRow !== null
+            && ((string)$preEditRow['status'] !== 'draft' || !empty($preEditRow['published_at']));
+        if ($pathMayChange && $preEditPath !== '' && $wasPublic) {
             $newPath = $this->PagePath($pageId);
             // Site-wide pages are addressed by slug alone (/join), not by path.
             if ($newPath !== '' && (string)$preEditRow['scope_type'] === 'global') {
@@ -1593,9 +1608,10 @@ class CmsPage extends CmsBase
      *                            updated_by + attributed to the revision; 0 = unknown,
      *                            leaves updated_by untouched). Optional so existing
      *                            callers are unaffected.
+     * @param string $kind        what made this version: 'auto' | 'save' | 'publish' | 'restore'
      * @return int number of blocks stored (-1 on partial-write rollback)
      */
-    public function ReplaceBlocks($ownerType, $ownerId, $blocksArray, $actorId = 0)
+    public function ReplaceBlocks($ownerType, $ownerId, $blocksArray, $actorId = 0, $kind = 'save')
     {
         global $DB;
 
@@ -1645,7 +1661,7 @@ class CmsPage extends CmsBase
 
         // Snapshot the state we just wrote (inside the txn so a rollback
         // would discard it too), then prune to the retention cap.
-        $this->_snapshotRevision($ownerType, $ownerId, $normalized);
+        $this->_snapshotRevision($ownerType, $ownerId, $normalized, $kind);
 
         $DB->Clear();
         $DB->Execute('COMMIT');
@@ -2131,9 +2147,10 @@ class CmsPage extends CmsBase
      * @param string $ownerType 'page' | 'post'
      * @param int    $ownerId
      * @param array  $normalized normalized block list (from ReplaceBlocks)
+     * @param string $kind       see ReplaceBlocks
      * @return void
      */
-    private function _snapshotRevision($ownerType, $ownerId, $normalized)
+    private function _snapshotRevision($ownerType, $ownerId, $normalized, $kind = 'save')
     {
         global $DB;
 
@@ -2159,17 +2176,23 @@ class CmsPage extends CmsBase
             $meta = $this->_ownerMeta($ownerType, $ownerId);
             $authorId = ($meta !== null && !empty($meta['updated_by'])) ? (int)$meta['updated_by'] : null;
 
+            $kind = in_array($kind, array('auto', 'save', 'publish', 'restore'), true) ? $kind : 'save';
+            if ($kind === 'auto') {
+                $this->_dropLastAutosave($ownerType, (int)$ownerId, $authorId);
+            }
+
             $DB->Clear();
             $DB->owner_type  = $ownerType;
             $DB->owner_id    = (int)$ownerId;
+            $DB->kind        = $kind;
             $DB->blocks_json = json_encode($snapshot, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
             $DB->meta_json   = json_encode($meta !== null ? $meta : array(), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
             $DB->author_id   = $authorId;
             $DB->created_at  = date('Y-m-d H:i:s');
             $DB->Execute(
                 'INSERT INTO ' . DB_PREFIX . 'cms_revision'
-                . ' (owner_type, owner_id, blocks_json, meta_json, author_id, created_at)'
-                . ' VALUES (:owner_type, :owner_id, :blocks_json, :meta_json, :author_id, :created_at)'
+                . ' (owner_type, owner_id, blocks_json, meta_json, author_id, kind, created_at)'
+                . ' VALUES (:owner_type, :owner_id, :blocks_json, :meta_json, :author_id, :kind, :created_at)'
             );
 
             // Prune older-than-cap revisions for this owner. Delete every row
@@ -2194,11 +2217,91 @@ class CmsPage extends CmsBase
                 . "     WHERE owner_type = '" . $ownerLit . "' AND owner_id = " . $ownerIdInt
                 . '     ORDER BY revision_id DESC LIMIT ' . $keep
                 . '   ) keep_set'
+                . ' ) AND revision_id NOT IN ('
+                . '   SELECT revision_id FROM ('
+                . '     SELECT revision_id FROM ' . DB_PREFIX . 'cms_revision'
+                . "     WHERE owner_type = '" . $ownerLit . "' AND owner_id = " . $ownerIdInt . " AND kind = 'publish'"
+                . '     ORDER BY revision_id DESC LIMIT ' . (int)self::MAX_PUBLISHED_REVISIONS
+                . '   ) keep_published'
                 . ' )'
             );
         } catch (\Throwable $e) {
             // Best-effort history — a snapshot failure never fails the save.
         }
+    }
+
+    /**
+     * Remove the newest history entry when it is this author's own recent
+     * autosave, so the one about to be written takes its place.
+     */
+    private function _dropLastAutosave($ownerType, $ownerId, $authorId)
+    {
+        global $DB;
+
+        $DB->Clear();
+        $DB->owner_type = $ownerType;
+        $DB->owner_id   = (int)$ownerId;
+        $last = $this->_firstRow($DB->DataSet(
+            'SELECT revision_id, author_id, kind, created_at FROM ' . DB_PREFIX . 'cms_revision'
+            . ' WHERE owner_type = :owner_type AND owner_id = :owner_id ORDER BY revision_id DESC LIMIT 1'
+        ));
+        if ($last === null || ($last['kind'] ?? '') !== 'auto' || (int)$last['author_id'] !== (int)$authorId
+            || strtotime((string)$last['created_at']) < time() - self::AUTOSAVE_WINDOW
+        ) {
+            return;
+        }
+        $DB->Clear();
+        $DB->revision_id = (int)$last['revision_id'];
+        $DB->Execute('DELETE FROM ' . DB_PREFIX . 'cms_revision WHERE revision_id = :revision_id');
+    }
+
+    /**
+     * Label the newest history entry as the published version. A page seeded
+     * without history gets its first entry here.
+     */
+    public function MarkPublishedVersion($ownerType, $ownerId)
+    {
+        global $DB;
+
+        $ownerType = $this->_normalizeOwnerType($ownerType);
+        $latest    = $this->ListRevisions($ownerType, (int)$ownerId, 1);
+        if (empty($latest)) {
+            $this->_snapshotRevision(
+                $ownerType,
+                (int)$ownerId,
+                $this->_normalizeBlocks($this->GetBlocksForEditor($ownerType, (int)$ownerId)),
+                'publish'
+            );
+            return;
+        }
+        $DB->Clear();
+        $DB->revision_id = (int)$latest[0]['revision_id'];
+        $DB->Execute(
+            'UPDATE ' . DB_PREFIX . "cms_revision SET kind = 'publish' WHERE revision_id = :revision_id"
+        );
+    }
+
+    /**
+     * The first free web address for a title: "event-photos", then
+     * "event-photos-2", and so on.
+     *
+     * @param string $ownerType 'page' | 'post'
+     */
+    public function FreeSlug($ownerType, $slug, $scopeType, $scopeId, $excludeId = 0)
+    {
+        $owner = $this->_ownerTable($ownerType);
+        $base  = $this->_normalizeSlug($slug);
+        $isPage = $this->_normalizeOwnerType($ownerType) === 'page';
+        for ($n = 1; $n < 100; $n++) {
+            $try = $n === 1 ? $base : $base . '-' . $n;
+            if ($isPage && $this->IsReservedPageSlug($try)) {
+                continue;
+            }
+            if ($this->_liveSlugOwner($owner['table'], $owner['pk'], $try, $this->_normalizeScopeType($scopeType), (int)$scopeId, (int)$excludeId) === 0) {
+                return $try;
+            }
+        }
+        return $base . '-' . time();
     }
 
     /**
@@ -2216,8 +2319,9 @@ class CmsPage extends CmsBase
 
         $DB->Clear();
         $DB->owner_pk = $ownerId;
+        $extra = $table === 'cms_post' ? ', excerpt' : ', type, meta_description, noindex';
         $row = $this->_firstRow($DB->DataSet(
-            'SELECT title, slug, status, published_at, hero_media_id, updated_by'
+            'SELECT title, slug, status, published_at, hero_media_id, updated_by' . $extra
             . ' FROM ' . DB_PREFIX . $table
             . ' WHERE ' . $pk . ' = :owner_pk LIMIT 1'
         ));
@@ -2231,7 +2335,7 @@ class CmsPage extends CmsBase
      * @param string $ownerType 'page' | 'post'
      * @param int    $ownerId
      * @param int    $limit
-     * @return array list of ['revision_id','author_id','created_at','meta']
+     * @return array list of ['revision_id','author_id','author','kind','created_at','meta']
      */
     public function ListRevisions($ownerType, $ownerId, $limit = 25)
     {
@@ -2249,10 +2353,11 @@ class CmsPage extends CmsBase
         $DB->owner_id = $ownerId;
         $out = array();
         foreach ($this->_eachRow($DB->DataSet(
-            'SELECT revision_id, author_id, created_at, meta_json'
-            . ' FROM ' . DB_PREFIX . 'cms_revision'
-            . ' WHERE owner_type = :owner_type AND owner_id = :owner_id'
-            . ' ORDER BY revision_id DESC LIMIT ' . $limit
+            'SELECT r.revision_id, r.author_id, r.kind, r.created_at, r.meta_json, m.persona AS author'
+            . ' FROM ' . DB_PREFIX . 'cms_revision r'
+            . ' LEFT JOIN ' . DB_PREFIX . 'mundane m ON m.mundane_id = r.author_id'
+            . ' WHERE r.owner_type = :owner_type AND r.owner_id = :owner_id'
+            . ' ORDER BY r.revision_id DESC LIMIT ' . $limit
         )) as $row) {
             $meta = array();
             if (!empty($row['meta_json'])) {
@@ -2264,6 +2369,8 @@ class CmsPage extends CmsBase
             $out[] = array(
                 'revision_id' => (int)$row['revision_id'],
                 'author_id'   => ($row['author_id'] === null) ? null : (int)$row['author_id'],
+                'author'      => (string)($row['author'] ?? ''),
+                'kind'        => (string)($row['kind'] ?? 'save'),
                 'created_at'  => $row['created_at'],
                 'meta'        => $meta,
             );
@@ -2272,88 +2379,80 @@ class CmsPage extends CmsBase
     }
 
     /**
-     * Restore an owner's blocks from a revision. Validates the revision belongs
-     * to the owner, then re-applies its block set via ReplaceBlocks (which in
-     * turn snapshots the restored state, so history is never lost). The
-     * snapshotted META (title/slug/status/published_at, plus hero when captured)
-     * is also re-applied — through UpdatePage/UpdatePost so slug-uniqueness and
-     * the redirect trail are honored (best-effort: a slug now taken by a live row
-     * leaves the meta as-is rather than failing the block restore).
+     * One stored version, or null when it is missing, damaged, or belongs to
+     * another page.
      *
-     * @param int    $revisionId
-     * @param string $ownerType 'page' | 'post'
-     * @param int    $ownerId
-     * @param int    $actorId   acting user id (stamps updated_by + attributes the
-     *                          audit row; 0 = unknown). Optional so existing
-     *                          callers are unaffected.
+     * @return array|null ['blocks','meta','created_at']
+     */
+    public function GetRevision($revisionId, $ownerType, $ownerId)
+    {
+        global $DB;
+
+        $DB->Clear();
+        $DB->revision_id = (int)$revisionId;
+        $DB->owner_type  = $this->_normalizeOwnerType($ownerType);
+        $DB->owner_id    = (int)$ownerId;
+        $row = $this->_firstRow($DB->DataSet(
+            'SELECT blocks_json, meta_json, created_at FROM ' . DB_PREFIX . 'cms_revision'
+            . ' WHERE revision_id = :revision_id AND owner_type = :owner_type AND owner_id = :owner_id LIMIT 1'
+        ));
+        $blocks = $row === null ? null : json_decode((string)$row['blocks_json'], true);
+        if (!is_array($blocks)) {
+            return null;   // never restore damaged history as an empty page
+        }
+        $meta = json_decode((string)$row['meta_json'], true);
+        return array(
+            'blocks'     => $blocks,
+            'meta'       => is_array($meta) ? $meta : array(),
+            'created_at' => (string)$row['created_at'],
+        );
+    }
+
+    /**
+     * Bring an earlier version back, content and settings. On a page that is
+     * already public it comes back as the private working copy, so nothing
+     * changes for visitors until it is published. Whether the page is public
+     * never changes here.
+     *
      * @return bool
      */
     public function RestoreRevision($revisionId, $ownerType, $ownerId, $actorId = 0)
     {
-        global $DB;
-
-        $revisionId = (int)$revisionId;
         $ownerType = $this->_normalizeOwnerType($ownerType);
-        $ownerId = (int)$ownerId;
-        $actorId = (int)$actorId;
-        if ($revisionId <= 0 || $ownerId <= 0) {
+        $ownerId   = (int)$ownerId;
+        $rev       = $this->GetRevision($revisionId, $ownerType, $ownerId);
+        $current   = $this->_ownerMeta($ownerType, $ownerId);
+        if ($rev === null || $current === null) {
             return false;
         }
+        $meta = $rev['meta'];
+        unset($meta['status'], $meta['published_at'], $meta['updated_by']);
 
-        $DB->Clear();
-        $DB->revision_id = $revisionId;
-        $DB->owner_type = $ownerType;
-        $DB->owner_id = $ownerId;
-        $row = $this->_firstRow($DB->DataSet(
-            'SELECT blocks_json, meta_json FROM ' . DB_PREFIX . 'cms_revision'
-            . ' WHERE revision_id = :revision_id AND owner_type = :owner_type AND owner_id = :owner_id LIMIT 1'
-        ));
-        if ($row === null) {
-            return false;   // not found, or belongs to a different owner
+        $drafts = new CmsDraft();
+        if ((string)$current['status'] !== 'draft') {
+            unset($current['status'], $current['published_at'], $current['updated_by']);
+            return $drafts->Save($ownerType, $ownerId, array_merge($current, $meta), $rev['blocks'], (int)$actorId);
         }
 
-        // A corrupt/unparseable blocks_json is a HARD failure — restoring to
-        // an empty block set would silently wipe the owner's content. Bail out and
-        // leave the current content intact.
-        $blocks = json_decode(isset($row['blocks_json']) ? (string)$row['blocks_json'] : '', true);
-        if (!is_array($blocks)) {
+        if ($this->ReplaceBlocks($ownerType, $ownerId, $rev['blocks'], (int)$actorId, 'restore') < 0) {
             return false;
         }
-
-        $ok = ($this->ReplaceBlocks($ownerType, $ownerId, $blocks, $actorId) >= 0);
-        if (!$ok) {
-            return false;
-        }
-
-        // Re-apply the snapshotted meta. Only keys the snapshot actually
-        // captured are applied; the Update* path guards slug uniqueness + records
-        // the redirect trail. Best-effort — a meta clash never undoes the block
-        // restore we already committed.
-        $meta = array();
-        if (!empty($row['meta_json'])) {
-            $decodedMeta = json_decode((string)$row['meta_json'], true);
-            if (is_array($decodedMeta)) {
-                $meta = $decodedMeta;
+        $drafts->Discard($ownerType, $ownerId);
+        if ($meta) {
+            if ((int)$actorId > 0) {
+                $meta['updated_by'] = (int)$actorId;
+            }
+            // The old address may have been taken since. Keep the current one then.
+            $update = function ($data) use ($ownerType, $ownerId) {
+                return $ownerType === 'post'
+                    ? $this->_posts()->UpdatePost($ownerId, $data)
+                    : $this->UpdatePage($ownerId, $data);
+            };
+            if (!$update($meta)) {
+                unset($meta['slug']);
+                $update($meta);
             }
         }
-        $metaApply = array();
-        foreach (array('title', 'slug', 'status', 'published_at', 'hero_media_id') as $k) {
-            if (array_key_exists($k, $meta)) {
-                $metaApply[$k] = $meta[$k];
-            }
-        }
-        if (!empty($metaApply) && $actorId > 0) {
-            // Attribute the meta half of the restore to the actor too.
-            $metaApply['updated_by'] = $actorId;
-        }
-        if (!empty($metaApply)) {
-            if ($ownerType === 'post') {
-                $this->_posts()->UpdatePost($ownerId, $metaApply);
-            } else {
-                $this->UpdatePage($ownerId, $metaApply);
-            }
-        }
-
         return true;
     }
 
@@ -2570,6 +2669,14 @@ class CmsPage extends CmsBase
                     . " WHERE owner_type = 'page' AND owner_id IN (" . $idList . ')'
                 );
                 $out['revisions'] = $this->_affectedRows();
+            }
+
+            if ($this->_tableExists(DB_PREFIX . 'cms_draft')) {
+                $DB->Clear();
+                $DB->Execute(
+                    'DELETE FROM ' . DB_PREFIX . 'cms_draft'
+                    . " WHERE owner_type = 'page' AND owner_id IN (" . $idList . ')'
+                );
             }
 
             // The pages themselves — re-assert the trashed+cutoff predicate so a

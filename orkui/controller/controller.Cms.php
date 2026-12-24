@@ -760,10 +760,18 @@ class Controller_Cms extends Controller
             // via GetBlocksForEditor so the editor can toggle them; the public
             // CmsPage::GetBlocks()/renderer path stays enabled-only.
             $blocks = $this->CmsPage->get_blocks_for_editor('page', (int)$page['page_id']);
+            $this->_openWorkingCopy('page', $page, $blocks);
             $this->data['page_title'] = 'Edit: ' . $page['title'];
         }
 
         $this->data['Page']         = $page;
+        $this->data['HeroRef']      = $this->_heroRef($page, $scope);
+        $this->data['InMenu']       = false;
+        foreach ($isNew ? array() : $this->CmsNav->list_items('marketing', (string)$scope['type'], (int)$scope['id']) as $item) {
+            if ((string)$item['link_type'] === 'page' && (int)$item['page_id'] === (int)$page['page_id']) {
+                $this->data['InMenu'] = true;
+            }
+        }
         $catalog = $this->_blockCatalog();
         $this->data['Blocks']       = $blocks;
         $this->data['IsNew']        = $isNew;
@@ -802,6 +810,32 @@ class Controller_Cms extends Controller
             return $this->_bareRouteRedirect('Cms/posts');
         }
         return $this->_renderPreview($id, 'post');
+    }
+
+    /**
+     * Swap in the private working copy, when there is one, and hand the templates
+     * its save token.
+     *
+     * @param string $ownerType 'page' | 'post'
+     * @param array  $row       the stored row (changed in place)
+     * @param array  $blocks    the stored blocks (changed in place)
+     */
+    private function _openWorkingCopy($ownerType, array &$row, array &$blocks)
+    {
+        $this->load_model('CmsDraft');
+        $id    = (int)$row[$ownerType . '_id'];
+        $draft = $this->CmsDraft->get($ownerType, $id);
+        if (is_array($draft)) {
+            $blocks = $draft['blocks'];
+            if (isset($draft['meta']['tags'])) {
+                $draft['meta']['tags'] = array_map(static function ($name) {
+                    return array('name' => $name, 'slug' => '');
+                }, $draft['meta']['tags']);
+            }
+            $row = array_merge($row, $draft['meta']);
+        }
+        $this->data['HasDraft']     = is_array($draft);
+        $this->data['VersionToken'] = (string)$this->CmsDraft->token($ownerType, $id);
     }
 
     /**
@@ -878,14 +912,28 @@ class Controller_Cms extends Controller
             return;
         }
 
-        // Preview renders the CURRENT (draft) enabled blocks via the shared renderer.
-        $this->data['FrontDoor']   = $isPost
-            ? $this->CmsPost->get_post_blocks((int)$row['post_id'])
-            : $this->CmsPage->get_page_blocks((int)$row['page_id']);
+        // What the author last saved: the working copy when there is one, or an
+        // earlier version when one is asked for (?revision=).
+        $rowId  = (int)$row[$kind . '_id'];
+        $blocks = $isPost
+            ? $this->CmsPost->get_post_blocks($rowId)
+            : $this->CmsPage->get_page_blocks($rowId);
+        $revision = (int)($_GET['revision'] ?? 0);
+        if ($revision > 0) {
+            $old = $this->CmsPage->GetRevision($revision, $kind, $rowId);
+            if (is_array($old)) {
+                $blocks = $old['blocks'];
+                $row    = array_merge($row, array_intersect_key($old['meta'], array('title' => 1, 'excerpt' => 1)));
+                $this->data['PreviewRevisionDate'] = (string)$old['created_at'];
+            }
+        } else {
+            $this->_openWorkingCopy($kind, $row, $blocks);
+        }
+        $this->data['FrontDoor']   = $blocks;
         $this->data['PreviewPage'] = $row;
         // 'postrow' (not 'post') is a literal contract: Cms_preview.tpl:14 keys on it.
         $this->data['PreviewKind'] = $isPost ? 'postrow' : 'page';
-        $this->data['CanPublish']  = $this->CmsAuth->cms_can($uid, 'page.publish', $scope);
+        $this->data['CanPublish']  = $revision <= 0 && $this->CmsAuth->cms_can($uid, 'page.publish', $scope);
         $this->data['page_title']  = 'Preview: ' . $row['title'];
         // The kingdom_*/park_* live blocks derive their org from the render-time
         // site scope (Controller_Site::_bootShell publishes these). The preview
@@ -1180,6 +1228,7 @@ class Controller_Cms extends Controller
             // The editor needs ALL body blocks (incl. disabled) so they can be
             // toggled; get_post_blocks() is the enabled-only public path.
             $blocks  = $this->CmsPage->get_blocks_for_editor('post', (int)$post['post_id']);
+            $this->_openWorkingCopy('post', $post, $blocks);
             $heroRef = $this->_heroRef($post, $scope);
             $this->data['page_title'] = 'Edit: ' . $post['title'];
         }

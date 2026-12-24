@@ -181,6 +181,10 @@ class CmsNav extends CmsBase
                 }
                 $node = $resolved[$childId];
                 $node['children'] = ($depth < 2) ? $attach($childId, $depth + 1) : array();
+                // A page or post that is not public yet would be a dead link.
+                if ($node['href'] === '#' && !$node['children'] && in_array($node['link_type'], array('page', 'post'), true)) {
+                    continue;
+                }
                 $out[] = $node;
             }
             return $out;

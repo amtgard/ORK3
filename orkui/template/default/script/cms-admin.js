@@ -417,9 +417,7 @@
      * ================================================================== */
 
     /* Debounced autosave. schedule() restarts the timer, cancel() stops it.
-     * `enabled` is consulted at schedule time so a host can veto — the page
-     * editor never autosaves an already-published page, because a save there
-     * goes live instantly and must be deliberate. */
+     * `enabled` is consulted at schedule time so a host can veto. */
     function autosave(opts) {
         opts = opts || {};
         var delay = opts.delay || 3000;
@@ -450,11 +448,12 @@
      * opts:
      *   url()         -> the (cache-busted) preview URL to load  (SAVED state)
      *   live()        -> Promise<html> for the editor's CURRENT, UNSAVED state
-     *                    When present it REPLACES url(): the pane renders
-     *                    what the author is typing rather than the last save.
+     *                    The pane renders what the author is typing rather
+     *                    than the last save.
      *   liveDelay     -> debounce, ms, for schedule() (default 600)
      *   ready()       -> true once previewing is possible at all
      *   notReadyMsg   -> toast text when the author opens it before that
+     *   onBlock(i)    -> the reader clicked the section drawn by block i (live mode)
      *   openPrefKey   -> localStorage key remembering "pane open?" per browser
      */
     function previewPane(opts) {
@@ -502,10 +501,13 @@
          * The listener is deliberately paranoid: it is the one thing inside the
          * admin page that the sandboxed document can talk to, so it accepts a
          * message only from THIS frame, only in the expected shape, and does
-         * nothing with it but remember a number of pixels. */
+         * nothing with it but remember a number of pixels or open the block with
+         * that position in the list. */
         var frameY = 0;
         function onFrameScrollMessage(e) {
             if (!iframe || !e || e.source !== iframe.contentWindow) { return; }
+            var i = e.data && e.data.cmsPreviewBlock;
+            if (typeof i === 'number' && i >= 0 && i % 1 === 0 && opts.onBlock) { opts.onBlock(i); return; }
             var y = e.data && e.data.cmsPreviewScrollY;
             if (typeof y !== 'number' || !isFinite(y)) { return; }
             frameY = y > 0 ? (y | 0) : 0;
@@ -522,7 +524,17 @@
                 + 'window.addEventListener("scroll",function(){if(p){return;}p=1;'
                 + 'requestAnimationFrame(function(){p=0;'
                 + 'try{parent.postMessage({cmsPreviewScrollY:window.scrollY||0},"*");}catch(e){}});'
-                + '},{passive:true});})();<\/script>';
+                + '},{passive:true});'
+                // A click opens the block that drew the section instead of
+                // following a link: walk the block markers up to the click.
+                + 'document.addEventListener("click",function(e){'
+                + 'var w=document.createTreeWalker(document.body,128),n,i=-1,m;'
+                + 'while((n=w.nextNode())){'
+                + 'if(!(e.target.compareDocumentPosition(n)&2)){break;}'
+                + 'm=/^cms-block:(\\d+)$/.exec(n.data);if(m){i=+m[1];}}'
+                + 'if(e.target.closest("a")){e.preventDefault();}'
+                + 'if(i>=0){parent.postMessage({cmsPreviewBlock:i},"*");}'
+                + '},true);})();<\/script>';
         }
 
         function loadLive() {
@@ -599,11 +611,25 @@
         if (toggle) {
             toggle.addEventListener('click', function () {
                 if (toggle.disabled) { return; }
-                if (isOpen()) { close(); } else { open(); }
+                if (isOpen()) { close(); return; }
+                open();
+                // Stacked under the form on a narrow screen: go to it.
+                if (pane && window.matchMedia('(max-width: 1100px)').matches) { pane.scrollIntoView({ block: 'start' }); }
             });
         }
         if (closeBtn) { closeBtn.addEventListener('click', close); }
         if (refreshBtn) { refreshBtn.addEventListener('click', function () { load(); }); }
+
+        /* "Computer" shows the page as wide as a computer shows it, scaled down
+         * to fit, so its phone layout never appears by accident. */
+        function fit() {
+            if (!wrap || !iframe) { return; }
+            var scale = wrap.getAttribute('data-device') === 'desktop' ? Math.min(1, wrap.clientWidth / 1280) : 1;
+            iframe.style.width = scale < 1 ? '1280px' : '';
+            iframe.style.height = scale < 1 ? (wrap.clientHeight / scale) + 'px' : '';
+            iframe.style.transform = scale < 1 ? 'scale(' + scale + ')' : '';
+        }
+        if (wrap && window.ResizeObserver) { new ResizeObserver(fit).observe(wrap); }
 
         // Desktop / Mobile device-width toggle.
         Array.prototype.forEach.call(document.querySelectorAll('.cms-devbtn'), function (btn) {
@@ -612,7 +638,7 @@
                 Array.prototype.forEach.call(document.querySelectorAll('.cms-devbtn'), function (b) {
                     b.classList.toggle('cms-devbtn-active', b === btn);
                 });
-                if (wrap) { wrap.setAttribute('data-device', dev); }
+                if (wrap) { wrap.setAttribute('data-device', dev); fit(); }
             });
         });
 

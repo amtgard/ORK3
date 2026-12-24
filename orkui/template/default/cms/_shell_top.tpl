@@ -20,9 +20,6 @@
  *                       The last crumb (or any without href) renders as plain text.
  *   $cmsActions string  optional raw HTML, right-aligned in the masthead
  *                       (e.g. the page's primary "New Page" button).
- *   $cmsRailExtra string optional raw HTML rendered in the rail beneath the nav
- *                       (e.g. the editor's Page-settings panel; widens the rail).
- *                       Intentionally RAW HTML.
  *   $Caps       array   capability flags; rail hides nav/media items without them.
  *   UIR                 (constant) controller route base.
  *
@@ -39,9 +36,6 @@ $cmsTitle   = isset($cmsTitle) && $cmsTitle !== '' ? (string)$cmsTitle : 'OGRE';
 $cmsSub     = isset($cmsSub) ? (string)$cmsSub : '';
 $cmsCrumbs  = isset($cmsCrumbs) && is_array($cmsCrumbs) ? $cmsCrumbs : array();
 $cmsActions = isset($cmsActions) ? (string)$cmsActions : '';
-// Optional raw HTML rendered in the rail beneath the nav (e.g. the editor's
-// Page-settings panel). Like $cmsActions, this is intentionally RAW HTML.
-$cmsRailExtra = isset($cmsRailExtra) ? (string)$cmsRailExtra : '';
 $shCaps     = isset($Caps) && is_array($Caps) ? $Caps : array();
 
 // --- Scope context (CMS Multi-Site Phase 3) --------------------------------
@@ -103,7 +97,7 @@ window.CMS_UIR = <?= json_encode(UIR, JSON_HEX_TAG) ?>;
 <script src="<?= HTTP_TEMPLATE ?>default/script/cms-admin.js?v=<?= filemtime(__DIR__ . '/../script/cms-admin.js') ?>"></script>
 <div class="cms-shell">
 
-    <aside class="cms-rail<?= $cmsRailExtra !== '' ? ' cms-rail-wide' : '' ?>" aria-label="Content management navigation">
+    <aside class="cms-rail" aria-label="Content management navigation">
         <div class="cms-rail-brand" data-tip="OGRE — Online Gallery and Resource Engine">
             <i class="fas fa-folder-open cms-rail-mark" aria-hidden="true"></i>
             <span class="cms-rail-word">OGRE</span>
@@ -133,10 +127,6 @@ window.CMS_UIR = <?= json_encode(UIR, JSON_HEX_TAG) ?>;
                 <span class="cms-rail-label">View live site</span>
             </a>
         </nav>
-
-        <?php if ($cmsRailExtra !== ''): ?>
-            <div class="cms-rail-extra"><?= $cmsRailExtra ?></div>
-        <?php endif; ?>
     </aside>
 
     <main class="cms-main">

@@ -13,6 +13,8 @@
  *   $PreviewKind string  'postrow' for a blog post; anything else = a page
  *   $PreviewLive bool    true when rendering the editor's UNSAVED blocks
  *   $CanPublish  bool    whether the viewer may publish this row
+ *   $HasDraft    bool    the row is public and has changes waiting
+ *   $PreviewRevisionDate string set when an earlier version is shown
  *   $Message     string  set when the row was not found
  *   $CmsCsrf     string  CSRF token for the inline Publish POST
  *   $CmsScopeQuery string '&scope=k:5' (or '') appended to the publish endpoint
@@ -26,7 +28,9 @@ $fdAssetBase = HTTP_TEMPLATE . 'default/frontdoor/';
 $fdBlocks    = isset($FrontDoor) && is_array($FrontDoor) ? $FrontDoor : array();
 $pvTitle     = (!empty($PreviewPage) && isset($PreviewPage['title'])) ? (string)$PreviewPage['title'] : '';
 $pvStatus    = (!empty($PreviewPage) && isset($PreviewPage['status'])) ? (string)$PreviewPage['status'] : 'draft';
-$pvCanPublish = !empty($CanPublish) && $pvStatus !== 'published';
+$pvPending   = !empty($HasDraft);
+$pvRevision  = isset($PreviewRevisionDate) ? (string)$PreviewRevisionDate : '';
+$pvCanPublish = !empty($CanPublish) && ($pvStatus !== 'published' || $pvPending);
 $pvKind       = (isset($PreviewKind) && $PreviewKind === 'postrow') ? 'post' : 'page';
 $pvId         = ($pvKind === 'post') ? (int)($PreviewPage['post_id'] ?? 0) : (int)($PreviewPage['page_id'] ?? 0);
 $pvScopeQuery = isset($CmsScopeQuery) ? (string)$CmsScopeQuery : '';
@@ -45,13 +49,23 @@ $pvIdField    = ($pvKind === 'post') ? 'post_id' : 'page_id';
 ?>
 
 <div class="cms-preview-banner">
-    <span class="cms-preview-badge"><?= $pvLive ? 'Unsaved' : ($pvStatus === 'published' ? 'Published' : 'Unpublished') ?> · <?= $pvLive ? 'Live preview' : 'Preview' ?></span>
+    <span class="cms-preview-badge"><?php
+        if ($pvLive) {
+            echo 'Unsaved · Live preview';
+        } elseif ($pvRevision !== '') {
+            echo 'Earlier version · ' . $h(date('M j, Y g:i A', strtotime($pvRevision)));
+        } elseif ($pvPending) {
+            echo 'Changes not live yet · Preview';
+        } else {
+            echo ($pvStatus === 'published' ? 'Published' : 'Unpublished') . ' · Preview';
+        }
+    ?></span>
     <?php if ($pvTitle !== '') : ?><span class="cms-preview-title"><?= $h($pvTitle) ?></span><?php endif; ?>
     <?php if ($pvCanPublish && $pvId > 0) : ?>
         <button type="button" class="cms-preview-publish" id="cmsPreviewPublish"
             data-endpoint="<?= $h($pvPublishUrl) ?>"
             data-field="<?= $h($pvIdField) ?>"
-            data-id="<?= $pvId ?>"><i class="fas fa-globe"></i> Publish</button>
+            data-id="<?= $pvId ?>"><i class="fas fa-globe"></i> <?= $pvPending && $pvStatus === 'published' ? 'Update live ' . $pvKind : 'Publish' ?></button>
     <?php endif; ?>
 </div>
 

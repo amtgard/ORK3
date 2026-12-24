@@ -86,9 +86,9 @@ class Model_CmsPage extends Model
         return $this->CmsPage->DeletePage($pageId, $scopeType, $scopeId, $actorId);
     }
 
-    public function replace_blocks($ownerType, $ownerId, $blocksArray, $actorId = 0)
+    public function replace_blocks($ownerType, $ownerId, $blocksArray, $actorId = 0, $kind = 'save')
     {
-        return $this->CmsPage->ReplaceBlocks($ownerType, $ownerId, $blocksArray, $actorId);
+        return $this->CmsPage->ReplaceBlocks($ownerType, $ownerId, $blocksArray, $actorId, $kind);
     }
 
     public function list_pages($filters = array())

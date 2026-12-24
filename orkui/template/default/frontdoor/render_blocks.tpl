@@ -37,13 +37,22 @@ if ($fdRenderDepth === 1 && $fdBlocks && class_exists('APIModel')) {
         error_log('front-door photo refresh failed: ' . $e->getMessage());
     }
 }
-foreach ($fdBlocks as $block) {
+foreach ($fdBlocks as $fdBlockIndex => $block) {
     if (empty($block['enabled'])) {
         continue;
     }
     $type = preg_replace('/[^a-z_]/', '', (string) $block['type']);
     $partial = $fdBlockDir . $type . '.tpl';
+    // The live preview opens a block in the editor when its section is clicked;
+    // this comment is how the preview knows which block a click landed in.
+    if (! empty($PreviewLive) && $fdRenderDepth === 1) {
+        echo '<!--cms-block:' . (int) $fdBlockIndex . '-->';
+    }
     if (! file_exists($partial)) {
+        if ($fdIsPreview) {
+            echo '<div class="fd-block-error"><strong>This kind of block is no longer supported.</strong>'
+                . ' Visitors do not see it. Its content is kept until you delete the block.</div>';
+        }
         continue;
     }
     $blockFields = isset($block['fields']) && is_array($block['fields']) ? $block['fields'] : [];

@@ -80,6 +80,7 @@ class Controller_CmsAjax extends Controller
         $this->load_model('CmsPost');
         $this->load_model('CmsNav');
         $this->load_model('CmsTheme');
+        $this->load_model('CmsDraft');
     }
 
     /* ------------------------------------------------------------------ *
@@ -105,7 +106,7 @@ class Controller_CmsAjax extends Controller
             $this->_require($uid, 'page.create', $scope);
         } else {
             $existing = $this->_requireOwnerEditable($uid, 'page', $pageId, $scope);
-            $this->_guardConcurrency($existing, 'page', $pageId);
+            $this->_guardConcurrency('page', $pageId);
         }
 
         // ---- Page meta ----
@@ -117,18 +118,10 @@ class Controller_CmsAjax extends Controller
         if ($title === '') {
             $this->_fail('A page title is required.');
         }
-        if ($slug === '') {
-            $this->_fail('A page slug is required.');
-        }
-        // Reject a router-shadowed slug (blog/post/p/k/rss/sitemap/robots) up front with a
-        // specific message — such a page would be unreachable behind the pretty
-        // URLs. (CmsPage::CreatePage/UpdatePage also enforce this authoritatively.)
-        if ($this->CmsPage->IsReservedPageSlug($slug)) {
-            $this->_fail('The slug "' . $slug . '" is reserved by the site router. Please choose another.', self::ERR_RESERVED);
-        }
+        $slug = $this->_resolveSlug('page', $slug, $scope, $pageId);
 
         // ---- Blocks (posted as a JSON array string) ----
-        $blocks = $this->_parseBlocks($_POST['blocks'] ?? null);
+        $blocks = $this->_parseBlocks($_POST['blocks'] ?? null, 'page', $pageId);
 
         $meta = array(
             'title'            => $title,
@@ -137,10 +130,17 @@ class Controller_CmsAjax extends Controller
             'meta_description' => ($metaDesc === '' ? null : $metaDesc),
             'updated_by'       => $uid,
         );
+        if (isset($_POST['noindex'])) {
+            $meta['noindex'] = empty($_POST['noindex']) ? 0 : 1;
+        }
 
         $hero = $this->_resolveHeroMediaId($scope);
         if ($hero !== false) {
             $meta['hero_media_id'] = $hero;
+        }
+
+        if (!$isNew && (string)$existing['status'] !== 'draft') {
+            $this->_saveWorkingCopy('page', $pageId, $existing, $meta, $blocks, $uid);
         }
 
         if ($isNew) {
@@ -150,15 +150,15 @@ class Controller_CmsAjax extends Controller
             $meta['scope_id']   = (int)$scope['id'];
             $pageId = (int)$this->CmsPage->create_page($meta);
             if ($pageId <= 0) {
-                $this->_fail('Could not create the page (the slug may already be in use).');
+                $this->_fail('Could not create the page. Please try again.');
             }
         } else {
             if (!$this->CmsPage->update_page($pageId, $meta)) {
-                $this->_fail('Could not save the page (the slug may already be in use).');
+                $this->_fail('Could not save the page. Please try again.');
             }
         }
 
-        $count = (int)$this->CmsPage->replace_blocks('page', $pageId, $blocks, $uid);
+        $count = (int)$this->CmsPage->replace_blocks('page', $pageId, $blocks, $uid, $this->_saveKind());
         // ReplaceBlocks returns -1 when the post-write verification fails (the
         // blocks did NOT persist as intended). Fail loudly instead of reporting a
         // successful save the content didn't actually land in.
@@ -166,15 +166,16 @@ class Controller_CmsAjax extends Controller
             $this->_fail('Could not save the page content. Please reload and try again.');
         }
 
+        $this->CmsDraft->discard('page', $pageId);
+
         $this->_ok(array(
             'page_id'     => $pageId,
+            'status'      => 'draft',
             'slug'        => $slug,
             'block_count' => $count,
             'is_new'      => $isNew,
-            // The version token is now the latest block revision_id (a
-            // monotonic int), which the client resends as base_version — immune to
-            // the second-granular updated_at collision the timestamp token had.
-            'version'     => $this->_latestRevisionId('page', $pageId),
+            // What the client sends back as base_version (see _guardConcurrency).
+            'version'     => $this->CmsDraft->token('page', $pageId),
             'saved_at'    => date('c'),
         ));
     }
@@ -250,7 +251,9 @@ class Controller_CmsAjax extends Controller
         }
 
         // Steps 4 + 5 — the save path's own validation, in the save path's order.
-        $blocks = $this->CmsPage->sanitize_blocks_for_render($this->_parseBlocks($_POST['blocks'] ?? null));
+        $blocks = $this->CmsPage->sanitize_blocks_for_render(
+            $this->_parseBlocks($_POST['blocks'] ?? null, $isPost ? 'post' : 'page', $ownerId)
+        );
 
         // The banner row. For an unsaved page there is no row to show, so a
         // minimal stand-in carries the title the author has typed. status is
@@ -393,7 +396,7 @@ class Controller_CmsAjax extends Controller
             $this->_require($uid, 'page.create', $scope);
         } else {
             $existing = $this->_requireOwnerEditable($uid, 'post', $postId, $scope);
-            $this->_guardConcurrency($existing, 'post', $postId);
+            $this->_guardConcurrency('post', $postId);
         }
 
         // ---- Post meta ----
@@ -404,12 +407,16 @@ class Controller_CmsAjax extends Controller
         if ($title === '') {
             $this->_fail('A post title is required.');
         }
-        if ($slug === '') {
-            $this->_fail('A post slug is required.');
-        }
+        $slug = $this->_resolveSlug('post', $slug, $scope, $postId);
 
         // ---- Body blocks (posted as a JSON array string; HTML fields sanitized) ----
-        $blocks = $this->_parseBlocks($_POST['blocks'] ?? null);
+        $blocks = $this->_parseBlocks($_POST['blocks'] ?? null, 'post', $postId);
+
+        // Tags arrive as a comma-separated string.
+        $tagNames = array_values(array_filter(
+            array_map('trim', explode(',', (string)($_POST['tags'] ?? ''))),
+            'strlen'
+        ));
 
         $meta = array(
             'title'      => $title,
@@ -423,6 +430,11 @@ class Controller_CmsAjax extends Controller
             $meta['hero_media_id'] = $hero;
         }
 
+        if (!$isNew && (string)$existing['status'] !== 'draft') {
+            $meta['tags'] = $tagNames;
+            $this->_saveWorkingCopy('post', $postId, $existing, $meta, $blocks, $uid);
+        }
+
         if ($isNew) {
             $meta['author_id']  = $uid;
             $meta['created_by'] = $uid;
@@ -431,24 +443,15 @@ class Controller_CmsAjax extends Controller
             $meta['scope_id']   = (int)$scope['id'];
             $postId = (int)$this->CmsPost->create_post($meta);
             if ($postId <= 0) {
-                $this->_fail('Could not create the post (the slug may already be in use).');
+                $this->_fail('Could not create the post. Please try again.');
             }
         } else {
             // Authorization + IDOR + concurrency were enforced above.
             if (!$this->CmsPost->update_post($postId, $meta)) {
-                $this->_fail('Could not save the post (the slug may already be in use).');
+                $this->_fail('Could not save the post. Please try again.');
             }
         }
 
-        // Tags arrive as a comma-separated string.
-        $tagsRaw = (string)($_POST['tags'] ?? '');
-        $tagNames = array();
-        foreach (explode(',', $tagsRaw) as $name) {
-            $name = trim($name);
-            if ($name !== '') {
-                $tagNames[] = $name;
-            }
-        }
         // set_tags replaces the tag set atomically in the lib (transaction +
         // post-write verification). A false return means the set was NOT fully
         // applied — fail loudly instead of reporting a partially-applied save.
@@ -457,7 +460,7 @@ class Controller_CmsAjax extends Controller
         }
 
         // Body blocks live in the shared polymorphic store under owner_type='post'.
-        $count = (int)$this->CmsPage->replace_blocks('post', $postId, $blocks, $uid);
+        $count = (int)$this->CmsPage->replace_blocks('post', $postId, $blocks, $uid, $this->_saveKind());
         // -1 means the post-write verification failed — the body blocks did not
         // persist. Fail loudly rather than reporting a save that didn't land.
         if ($count < 0) {
@@ -466,15 +469,16 @@ class Controller_CmsAjax extends Controller
 
         // Echo back the resolved tag set (slugified/deduped) for the editor.
         $tags = $this->CmsPost->get_tags($postId);
+        $this->CmsDraft->discard('post', $postId);
 
         $this->_ok(array(
             'post_id'     => $postId,
+            'status'      => 'draft',
             'slug'        => $slug,
             'block_count' => $count,
             'is_new'      => $isNew,
             'tags'        => $tags,
-            // Latest block revision_id (see savepage) as the concurrency token.
-            'version'     => $this->_latestRevisionId('post', $postId),
+            'version'     => $this->CmsDraft->token('post', $postId),
             'saved_at'    => date('c'),
         ));
     }
@@ -518,11 +522,7 @@ class Controller_CmsAjax extends Controller
      * REVISIONS — capped block-set history + restore. Shared by pages
      * and posts (the block store is polymorphic).
      *
-     * There is NO revision-browser UI wired to these two endpoints today: they
-     * are the API half of the history store, reachable by any authorized client.
-     * The store itself is very much live — every save writes a revision, and
-     * _latestRevisionId reads the newest one as the optimistic-concurrency token
-     * the editor round-trips — so these are an unfinished surface, not dead code.
+     * The editor's Version history panel is built on these.
      * ================================================================== */
 
     /**
@@ -538,11 +538,13 @@ class Controller_CmsAjax extends Controller
         $ownerId   = (int)($_GET['owner_id'] ?? $_POST['owner_id'] ?? 0);
         $this->_requireOwnerEditable($uid, $ownerType, $ownerId, $scope);
 
-        $list = $this->CmsPage->ListRevisions($ownerType, $ownerId);
-        if (!is_array($list)) {
-            $list = array();
+        $list = $this->CmsPage->ListRevisions($ownerType, $ownerId, 60);
+        foreach ($list as &$rev) {
+            // With its time zone, so the browser can show the reader's own time.
+            $rev['created_at'] = date('c', strtotime((string)$rev['created_at']));
         }
-        $this->_ok(array('revisions' => $list, 'count' => count($list)));
+        unset($rev);
+        $this->_ok(array('revisions' => $list));
     }
 
     /**
@@ -562,11 +564,27 @@ class Controller_CmsAjax extends Controller
         if ($revisionId <= 0) {
             $this->_fail('A revision id is required.', self::ERR_NOT_FOUND);
         }
-        $ok = (bool)$this->CmsPage->RestoreRevision($revisionId, $ownerType, $ownerId);
+        $ok = (bool)$this->CmsPage->RestoreRevision($revisionId, $ownerType, $ownerId, $uid);
         if (!$ok) {
-            $this->_fail('Could not restore that revision.');
+            $this->_fail('Could not bring that version back.');
         }
         $this->_ok(array('owner_type' => $ownerType, 'owner_id' => $ownerId, 'restored' => $revisionId));
+    }
+
+    /**
+     * Throw away the working copy of a public page or post. The public version
+     * is untouched. POST: owner_type, owner_id. Gated like editing.
+     */
+    public function discarddraft($action = null)
+    {
+        $uid = $this->_begin();
+        $scope = $this->_scope($uid);
+
+        $ownerType = $this->_ownerType($_POST['owner_type'] ?? 'page');
+        $ownerId   = (int)($_POST['owner_id'] ?? 0);
+        $this->_requireOwnerEditable($uid, $ownerType, $ownerId, $scope);
+        $this->CmsDraft->discard($ownerType, $ownerId);
+        $this->_ok();
     }
 
     /* ================================================================== *
@@ -1044,6 +1062,52 @@ class Controller_CmsAjax extends Controller
             'is_new'   => $isNew,
             'saved_at' => date('c'),
         ));
+    }
+
+    /**
+     * The "Show in the menu" switch in a page's settings. POST: page_id, show.
+     * Adds the page at the end of the top level, or takes it out again.
+     */
+    public function pagemenu($action = null)
+    {
+        $uid = $this->_begin();
+        $scope = $this->_scope($uid);
+        $this->_require($uid, 'nav.manage', $scope);
+        $page = $this->_loadOwnedEntity('page', $_POST['page_id'] ?? 0, $scope);
+        $type = (string)$scope['type'];
+        $id   = (int)$scope['id'];
+
+        $rows  = $this->CmsNav->list_items('marketing', $type, $id);
+        $mine  = array_filter($rows, static function ($r) use ($page) {
+            return (string)$r['link_type'] === 'page' && (int)$r['page_id'] === (int)$page['page_id'];
+        });
+        if (!empty($_POST['show'])) {
+            if (!$mine) {
+                $last = array_reduce($rows, static function ($max, $r) {
+                    return max($max, (int)($r['ordering'] ?? 0));
+                }, 0);
+                $made = (int)$this->CmsNav->create_item(array(
+                    'menu' => 'marketing', 'label' => (string)$page['title'], 'link_type' => 'page',
+                    'page_id' => (int)$page['page_id'], 'parent_id' => null, 'ordering' => $last + 10,
+                    'enabled' => 1, 'scope_type' => $type, 'scope_id' => $id,
+                ));
+                if ($made <= 0) {
+                    $this->_fail('Could not add this page to the menu.');
+                }
+            }
+            $this->_ok(array('shown' => true));
+        }
+        foreach ($mine as $row) {
+            foreach ($rows as $r) {
+                if ((int)($r['parent_id'] ?? 0) === (int)$row['nav_id']) {
+                    $this->_fail('Other menu items sit under this page. Move them first, on the Menu screen.');
+                }
+            }
+        }
+        foreach ($mine as $row) {
+            $this->CmsNav->delete_item((int)$row['nav_id'], $type, $id);
+        }
+        $this->_ok(array('shown' => false));
     }
 
     /* ------------------------------------------------------------------ *
@@ -2361,8 +2425,12 @@ class Controller_CmsAjax extends Controller
      * and the nested-columns rejection — which the lib deliberately does not own,
      * because seeding and imports may legitimately carry types the editor cannot
      * add by hand.
+     *
+     * A block whose type OGRE no longer knows is kept when it is already on the
+     * page: exactly as stored, never as posted. Dropping it would delete someone's
+     * content because they saved an unrelated change.
      */
-    private function _parseBlocks($raw)
+    private function _parseBlocks($raw, $ownerType = 'page', $ownerId = 0)
     {
         if ($raw === null || $raw === '') {
             return array();
@@ -2377,15 +2445,25 @@ class Controller_CmsAjax extends Controller
         $allowedTypes = Controller_Cms::CanonicalBlockTypes();
 
         $out = array();
+        $stored = null;   // the page's own blocks, read only when needed
         foreach ($decoded as $block) {
             if (!is_array($block) || empty($block['type'])) {
                 continue;
             }
-            // Drop blocks whose type is not in the canonical catalog (forged/unknown).
-            if (!in_array((string)$block['type'], $allowedTypes, true)) {
-                continue;
-            }
             $fields = (isset($block['fields']) && is_array($block['fields'])) ? $block['fields'] : array();
+            if (!in_array((string)$block['type'], $allowedTypes, true)) {
+                if ($stored === null) {
+                    $stored = array();
+                    foreach ((int)$ownerId > 0 ? $this->CmsPage->get_blocks_for_editor($ownerType, (int)$ownerId) : array() as $have) {
+                        $stored[(int)$have['id']] = $have;
+                    }
+                }
+                $have = $stored[(int)($block['id'] ?? 0)] ?? null;
+                if ($have === null || (string)$have['type'] !== (string)$block['type']) {
+                    continue;   // forged or unknown
+                }
+                $fields = $have['fields'];
+            }
             // Defense-in-depth — a `columns` block must never contain another
             // `columns` child (the render side already caps recursion depth). Strip
             // any nested columns at save so the invalid structure never persists.
@@ -2502,82 +2580,78 @@ class Controller_CmsAjax extends Controller
     }
 
     /**
-     * Optimistic-concurrency guard. The client sends the version token it
-     * loaded (base_version = the owner row's updated_at at load time). If the
-     * stored row is NEWER, someone else saved in the meantime → reject with a
-     * conflict (status 12) instead of a silent last-write-wins. A missing token
-     * (legacy client) skips the check.
-     *
-     * Editor contract (seam): read `version` from every load AND every save
-     * response, and resend it as POST `base_version` on the next save.
-     *
-     * The durable token is the owner's LATEST block revision_id — a
-     * monotonic integer bumped by every ReplaceBlocks — which the save responses
-     * echo and the client resends. A revision-id token is compared exactly and
-     * rejects on ANY change (no more second-granular strtotime() collision, and
-     * no schema change: the revision table already exists). A DATETIME token
-     * (only the very first save after a fresh page load, before a save response
-     * has handed the client a revision id — the initial token is emitted by the
-     * editor template) falls back to the legacy timestamp compare.
-     *
-     * @param array  $existing  the loaded owner row (carries updated_at)
-     * @param string $ownerType 'page' | 'post'
-     * @param int    $ownerId
-     * @return void
+     * Refuse a save made from an old copy. The editor sends back the token it was
+     * given (CmsDraft::Token, in the page and in every save response) as
+     * base_version. The refusal carries the current token, so an author who
+     * chooses to overwrite can.
      */
-    private function _guardConcurrency($existing, $ownerType = 'page', $ownerId = 0)
+    private function _guardConcurrency($ownerType, $ownerId)
     {
-        $baseVersion = trim((string)($_POST['base_version'] ?? ''));
-        if ($baseVersion === '') {
-            return;   // no token supplied — preserve legacy behavior
-        }
-
-        // Revision-id token (all saves after the first): exact compare, reject on
-        // any mismatch. A base of 0 means "loaded with no revisions yet".
-        if (ctype_digit($baseVersion)) {
-            $current = $this->_latestRevisionId($ownerType, (int)$ownerId);
-            if ((int)$baseVersion !== $current) {
-                $this->_fail(
-                    'This content was changed by someone else after you loaded it. '
-                    . 'Reload to get the latest version before saving.',
-                    self::ERR_CONFLICT
-                );
-            }
+        $base = trim((string)($_POST['base_version'] ?? ''));
+        if ($base === '') {
             return;
         }
-
-        // Legacy datetime token fallback (first save after a fresh load).
-        $stored = (is_array($existing) && isset($existing['updated_at'])) ? (string)$existing['updated_at'] : '';
-        if ($stored === '') {
-            return;
-        }
-        $storedTs = strtotime($stored);
-        $baseTs   = strtotime($baseVersion);
-        if ($storedTs !== false && $baseTs !== false && $storedTs > $baseTs) {
+        $current = (string)$this->CmsDraft->token($ownerType, (int)$ownerId);
+        if ($base !== $current) {
             $this->_fail(
-                'This content was changed by someone else after you loaded it. '
-                . 'Reload to get the latest version before saving.',
-                self::ERR_CONFLICT
+                'This was changed by someone else after you opened it.',
+                self::ERR_CONFLICT,
+                array('version' => $current)
             );
         }
     }
 
-    /**
-     * The owner's latest block revision_id (0 when none) — the concurrency
-     * token. ListRevisions is newest-first, so the first row is the latest.
-     *
-     * @param string $ownerType 'page' | 'post'
-     * @param int    $ownerId
-     * @return int
-     */
-    private function _latestRevisionId($ownerType, $ownerId)
+    /** 'auto' for an autosave, 'save' for a press of the button. */
+    private function _saveKind()
     {
-        $ownerType = $this->_ownerType($ownerType);
-        $list = $this->CmsPage->ListRevisions($ownerType, (int)$ownerId, 1);
-        if (is_array($list) && isset($list[0]['revision_id'])) {
-            return (int)$list[0]['revision_id'];
+        return empty($_POST['autosave']) ? 'save' : 'auto';
+    }
+
+    /**
+     * Settle the web address a page or post is saved under, or refuse with the
+     * field named so the editor can mark it. An address that still follows the
+     * title (slug_auto) moves to the next free one instead of being refused.
+     */
+    private function _resolveSlug($ownerType, $slug, $scope, $excludeId)
+    {
+        if ($slug === '') {
+            $this->_fail('Give this ' . $ownerType . ' a web address.', self::ERR_VALIDATION, array('field' => 'slug'));
         }
-        return 0;
+        $free = (string)$this->CmsPage->FreeSlug($ownerType, $slug, (string)$scope['type'], (int)$scope['id'], (int)$excludeId);
+        if ($free === $slug || !empty($_POST['slug_auto'])) {
+            return $free;
+        }
+        $reserved = $ownerType === 'page' && $this->CmsPage->IsReservedPageSlug($slug);
+        $this->_fail(
+            $reserved
+                ? 'The address "' . $slug . '" is used by the site itself. Try "' . $free . '".'
+                : 'Another ' . $ownerType . ' already uses the address "' . $slug . '". Try "' . $free . '".',
+            $reserved ? self::ERR_RESERVED : self::ERR_VALIDATION,
+            array('field' => 'slug', 'suggest' => $free)
+        );
+    }
+
+    /**
+     * Save changes to something that is already public. They stay private until
+     * someone who may publish applies them (see _publishEntity).
+     *
+     * @return void (emits JSON + exit)
+     */
+    private function _saveWorkingCopy($ownerType, $ownerId, $existing, $meta, $blocks, $uid)
+    {
+        $keep = array_intersect_key($existing, array('hero_media_id' => 1, 'noindex' => 1));
+        if (!$this->CmsDraft->save($ownerType, $ownerId, array_merge($keep, $meta), $blocks, $uid)) {
+            $this->_fail('Could not save your changes. Please try again.');
+        }
+        $this->_ok(array(
+            $ownerType . '_id' => $ownerId,
+            'status'           => (string)$existing['status'],
+            'has_draft'        => true,
+            'slug'             => $meta['slug'],
+            'is_new'           => false,
+            'version'          => $this->CmsDraft->token($ownerType, $ownerId),
+            'saved_at'         => date('c'),
+        ));
     }
 
     /**
@@ -2646,9 +2720,16 @@ class Controller_CmsAjax extends Controller
         $id = (int)($_POST[$kind . '_id'] ?? 0);
         $this->_loadOwnedEntity($kind, $id, $scope);
 
+        // Changes waiting in the working copy go live together with the page.
+        $refused = (string)$this->CmsDraft->apply($kind, $id, $uid);
+        if ($refused !== '') {
+            $this->_fail($refused);
+        }
+
         // A future published_at schedules instead of publishing now; the read
         // path promotes it to 'published' once that time passes.
         $status = $this->_applyPublish($kind, $id, $uid, $_POST['published_at'] ?? '');
+        $this->CmsPage->MarkPublishedVersion($kind, $id);
         // Re-read: set_status stamps published_at, and the client renders it.
         // The STORED status is echoed rather than the one we asked for — a write
         // refused by a concurrent trash must not be reported as a status change
@@ -2662,6 +2743,8 @@ class Controller_CmsAjax extends Controller
             $kind . '_id'  => $id,
             'status'       => $status,
             'published_at' => isset($row['published_at']) ? $row['published_at'] : null,
+            'slug'         => (string)($row['slug'] ?? ''),
+            'version'      => $this->CmsDraft->token($kind, $id),
         ));
     }
 
@@ -2682,6 +2765,9 @@ class Controller_CmsAjax extends Controller
         $this->_loadOwnedEntity($kind, $id, $scope);
 
         $model->set_status($id, 'draft', $uid);
+        // Nothing is public now, so there is one version again. A refusal leaves
+        // the working copy in place and the editor keeps showing it.
+        $this->CmsDraft->apply($kind, $id, $uid);
 
         // Echo the STORED status (see _publishEntity): a write refused by a
         // concurrent trash must not be reported to the editor as a draft.
@@ -2692,6 +2778,7 @@ class Controller_CmsAjax extends Controller
         $this->_ok(array(
             $kind . '_id' => $id,
             'status'      => $status,
+            'version'     => $this->CmsDraft->token($kind, $id),
         ));
     }
 

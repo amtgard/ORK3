@@ -1848,6 +1848,14 @@ window.CmsBlockEditor = (function () {
         var body = el('div', null);
         var t = block.type;
 
+        // A type this version of OGRE does not know. The server keeps the stored
+        // fields on every save, so nothing here can lose them.
+        if (!catalogEntry(t) && t !== 'richtext') {
+            body.appendChild(el('div', 'cms-note', '<i class="fas fa-info-circle" aria-hidden="true"></i> <span>This kind of block is no longer '
+                + 'supported, so visitors do not see it. Its content is kept until you delete the block.</span>'));
+            return body;
+        }
+
         if (t === 'rich_text' || t === 'richtext') {
             body.appendChild(fieldText(block, 'kicker', 'Kicker', { placeholder: 'Small label above heading' }));
             body.appendChild(fieldText(block, 'heading', 'Heading'));
@@ -2587,14 +2595,18 @@ window.CmsBlockEditor = (function () {
         var down = iconBtn('fa-arrow-down', 'Move down', false);
         card._upBtn = up;
         card._downBtn = down;
-        up.addEventListener('click', function () {
+        // Moving a node drops its focus. Put it back on the arrow that was used,
+        // or on the other one once the block has reached the end of the list.
+        var step = function (by, used, other) {
             var i = model.indexOf(block);
-            if (i > 0) { moveBlock(i, i - 1); }
-        });
-        down.addEventListener('click', function () {
-            var i = model.indexOf(block);
-            if (i > -1 && i < model.length - 1) { moveBlock(i, i + 1); }
-        });
+            if (i < 0 || i + by < 0 || i + by >= model.length) { return; }
+            moveBlock(i, i + by);
+            (used.disabled ? other : used).focus({ preventScroll: true });
+            card.scrollIntoView({ block: 'nearest' });
+            announce(labelFor(block.type) + ' is now block ' + (i + by + 1) + ' of ' + model.length + '.');
+        };
+        up.addEventListener('click', function () { step(-1, up, down); });
+        down.addEventListener('click', function () { step(1, down, up); });
 
         var dup = iconBtn('fa-clone', 'Duplicate block', false);
         dup.addEventListener('click', function () { duplicateBlock(block); });
@@ -2674,6 +2686,40 @@ window.CmsBlockEditor = (function () {
 
         wireDrag(card, handle, block);
         return card;
+    }
+
+    /* Say something to screen readers without showing it. */
+    var announceEl = null;
+    function announce(text) {
+        if (!announceEl) {
+            announceEl = el('div', 'cms-sr-only');
+            announceEl.setAttribute('role', 'status');
+            document.body.appendChild(announceEl);
+        }
+        announceEl.textContent = text;
+    }
+
+    /* Tie every label to its field, so a screen reader names the field and a click
+     * on the words lands in it. Watches the list, which covers the forms and
+     * repeater rows that are built later. */
+    var labelSeq = 0;
+    function linkLabels(root) {
+        root.querySelectorAll('.cms-field').forEach(function (field) {
+            var lab = field.querySelector('.cms-label');
+            var input = field.querySelector('input:not([type=hidden]):not([type=file]), select, textarea');
+            if (!lab || !input || lab.contains(input) || lab.dataset.linked || lab.closest('.cms-field') !== field) { return; }
+            lab.dataset.linked = '1';
+            if (!input.id) { input.id = 'cmsField' + (++labelSeq); }
+            if (lab.tagName === 'LABEL') {
+                lab.htmlFor = input.id;
+            } else if (!input.hasAttribute('aria-label')) {
+                input.setAttribute('aria-label', lab.textContent);
+            }
+        });
+    }
+    function watchLabels() {
+        linkLabels(listEl);
+        new MutationObserver(function () { linkLabels(listEl); }).observe(listEl, { childList: true, subtree: true });
     }
 
     /* ---- expand / collapse one card ----
@@ -2934,7 +2980,8 @@ window.CmsBlockEditor = (function () {
         model.splice(at, 0, nb);
         closeModal(addModal);
         // Surgical insert of just this card (keeps every other TinyMCE editor alive).
-        insertRowAt(nb, at, true);
+        var first = insertRowAt(nb, at, true).querySelector('.cms-block-body input, .cms-block-body select, .cms-block-body textarea');
+        if (first) { first.focus({ preventScroll: true }); }
         markDirty();
     }
 
@@ -3846,6 +3893,7 @@ window.CmsBlockEditor = (function () {
         wireAddBlock();
         wireMediaPicker();
         renderList();
+        watchLabels();
         observeTheme();   // reskin open editors when the app theme flips
     }
 
@@ -3885,6 +3933,15 @@ window.CmsBlockEditor = (function () {
             return model.every(function (b) { return !blockHasContent(b); });
         },
         isEmpty: function () { return model.length === 0; },
+        // Open block i and take the author to it (a click in the preview).
+        openBlock: function (i) {
+            var row = model[i] ? rowForBlock(model[i]) : null;
+            var card = row ? row.querySelector('.cms-block-card') : null;
+            if (!card) { return; }
+            setExpanded(card, true);
+            card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            card._collapseBtn.focus({ preventScroll: true });
+        },
         hasJsonError: function () {
             return model.some(function (b) { return b._jsonError; });
         },
