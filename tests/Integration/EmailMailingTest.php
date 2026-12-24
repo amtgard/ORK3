@@ -9,7 +9,7 @@ require_once dirname(__DIR__) . '/Support/FakeSmtp.php';
 /** Newsletters and announcements: who is chosen, and that each address gets one copy. */
 final class EmailMailingTest extends TestCase
 {
-    private const TABLES = ['email_mailing', 'mail_queue', 'email_optout', 'email_unsubscribe', 'email_suppression', 'email_design'];
+    private const TABLES = ['email_mailing', 'mail_queue', 'email_optout', 'email_unsubscribe', 'email_suppression', 'email_design', 'email_switch'];
 
     private LegendFixture $fixture;
     private EmailMailing $mailing;
@@ -170,7 +170,7 @@ final class EmailMailingTest extends TestCase
 
         $after = $this->mailing->Count($this->type, $this->to(), false);
         $more = array_map(static fn (int $a, int $b): int => $a - $b, $after, $before);
-        $this->assertSame(['players' => 10, 'to' => 3, 'none' => 2, 'off' => 3, 'held' => 1, 'had' => 0, 'shared' => 1], array_combine(array_keys($after), $more));
+        $this->assertSame(['players' => 10, 'to' => 3, 'none' => 2, 'kingdom' => 0, 'off' => 3, 'held' => 1, 'had' => 0, 'shared' => 1], array_combine(array_keys($after), $more));
 
         $this->assertSame('', $this->start());
         $queued = $this->fill();
@@ -242,6 +242,27 @@ final class EmailMailingTest extends TestCase
         $this->assertFalse($this->mailing->Stop($id, 1));
         $this->assertSame([], $this->fill());
         $this->assertSame($total, $this->reaches(['parks' => [$this->park]]), 'nobody counts as having had it');
+    }
+
+    public function test_turning_the_kind_off_stops_it(): void
+    {
+        $this->player('o1@example.test');
+        $this->player('o2@example.test');
+        $this->start();
+        $this->fill(1);
+        Ork3::$Lib->emailswitch->Set(0, 'newsletter', false, 1);
+        $smtp = new FakeSmtp();
+        try {
+            $this->assertSame(0, (new MailQueue())->Run()['sent']);
+        } finally {
+            $smtp->stop();
+        }
+        $this->assertSame([], $this->queued());
+        $last = $this->mailing->Recent()[0];
+        $this->assertSame(['stopped', 'This kind of email was turned off.'], [$last['status'], $last['note']]);
+        $this->assertStringContainsString('turned off', $this->start());
+        Ork3::$Lib->emailswitch->Set(0, 'newsletter', true, 1);
+        $this->assertSame('', $this->start(), 'the rest can still be sent');
     }
 
     public function test_it_stops_itself(): void

@@ -208,10 +208,10 @@ function _cp_trend($cur, $prev, $fmt = 'number') {
 					<div class="cp-action-label">Bonus Credits</div>
 					<div class="cp-action-desc">Amtgard-wide credits for kingdoms to adopt</div>
 				</button>
-				<a class="cp-action-card" href="<?= UIR ?>EmailDesigner" style="text-decoration:none">
+				<a class="cp-action-card" href="<?= UIR ?>EmailConsole" style="text-decoration:none">
 					<div class="cp-action-icon cp-action-icon-blue"><i class="fas fa-envelope-open-text"></i></div>
-					<div class="cp-action-label">Email Designer</div>
-					<div class="cp-action-desc">Write the emails new players get</div>
+					<div class="cp-action-label">Email Console</div>
+					<div class="cp-action-desc">Check, write and turn on or off the emails the ORK sends</div>
 				</a>
 				</div>
 		</div>

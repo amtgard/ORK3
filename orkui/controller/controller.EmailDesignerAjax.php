@@ -1,6 +1,6 @@
 <?php
 
-/** The Email Designer's buttons and live preview. ORK admins only. */
+/** The buttons of the Email Designer and the Email Console, and the live preview. ORK admins only. */
 class Controller_EmailDesignerAjax extends Controller
 {
     private int $uid = 0;
@@ -23,6 +23,7 @@ class Controller_EmailDesignerAjax extends Controller
         }
         $this->load_model('EmailDesign');
         $this->load_model('EmailMailing');
+        $this->load_model('EmailConsole');
     }
 
     public function preview($p = null)
@@ -54,12 +55,25 @@ class Controller_EmailDesignerAjax extends Controller
         if ($result['problems'] !== []) {
             $this->reply(['status' => 1, 'error' => 'Fix what is marked before publishing.', 'problems' => $result['problems']]);
         }
-        $this->changed($result['revision']);
+        if ($result['revision'] !== null) {
+            // Everything can be off in the Email Console.
+            $this->reply(['status' => 0, 'revision' => $result['revision'], 'live' => $this->EmailDesign->load($this->text('Type'))['live']]);
+        }
+        $this->changed(null);
     }
 
-    public function stop($p = null)
+    /** Turn an email on or off for the whole ORK. */
+    public function turn($p = null)
     {
-        $this->changed($this->EmailDesign->stop($this->text('Type'), (int) $this->text('Revision'), $this->uid));
+        $ok = $this->EmailConsole->turn($this->text('Type'), $this->text('On') === '1', $this->uid);
+        $this->reply($ok ? ['status' => 0] : ['status' => 1, 'error' => 'That could not be saved. Try again.']);
+    }
+
+    /** What one player was sent, or why not. */
+    public function player($p = null)
+    {
+        $player = $this->EmailConsole->player((int) $this->text('Player'));
+        $this->reply($player === null ? ['status' => 1, 'error' => 'That player could not be read.'] : ['status' => 0, 'player' => $player]);
     }
 
     public function delete($p = null)

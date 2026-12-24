@@ -61,6 +61,7 @@ class PlayerEmails
                 }
             }
         }
+        Ork3::$Lib->emailstatus->Note('daily');
 
         return $queued;
     }

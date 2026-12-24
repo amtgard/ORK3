@@ -48,7 +48,7 @@ class EmailMailing
     public static function Missing(): array
     {
         return EmailFeedback::Topic() !== '' ? []
-            : ['Bounce reports. Without them, dead addresses could get the ORK\'s email shut off. Set AMAZON_SES_FEEDBACK_TOPIC.'];
+            : ['Bounce reports. Without them, dead addresses could get the ORK\'s email shut off. Set AMAZON_SES_FEEDBACK_TOPIC in config.php: see docs/email.md.'];
     }
 
     /**
@@ -144,7 +144,7 @@ class EmailMailing
      * @param array<string, mixed> $audience Clean()
      * @param bool                 $again    also those who already received this design
      *
-     * @return array{players: int, to: int, none: int, off: int, held: int, had: int, shared: int}|null
+     * @return array{players: int, to: int, none: int, kingdom: int, off: int, held: int, had: int, shared: int}|null
      *         players who match and addresses it goes to; null when it cannot be counted
      */
     public function Count(string $type, array $audience, bool $again): ?array
@@ -180,6 +180,9 @@ class EmailMailing
         }
         if (EmailDesign::Problems($email['draft']) !== []) {
             return 'The email still has something to fix. Open it in the editor.';
+        }
+        if (!Ork3::$Lib->emailswitch->On($kind)) {
+            return 'This kind of email is turned off in the Email Console.';
         }
         $audience = self::Clean($input);
         $problem = self::Problem($audience);
@@ -244,9 +247,31 @@ class EmailMailing
             return [];
         }
         $rows = $this->rows("type = '" . $type . "'");
-        if ($rows === null) {
-            return null;
-        }
+
+        return $rows === null ? null : $this->told($rows);
+    }
+
+    /**
+     * The latest mailings of every design.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function Recent(int $limit = 20): array
+    {
+        $from = '(SELECT MIN(mailing_id) FROM (SELECT mailing_id FROM ' . DB_PREFIX . 'email_mailing ORDER BY mailing_id DESC LIMIT ' . $limit . ') l)';
+
+        return $this->told($this->rows('mailing_id >= ' . $from) ?? []);
+    }
+
+    /**
+     * Rows with up-to-date totals, and their audience in words.
+     *
+     * @param list<array<string, mixed>> $rows
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function told(array $rows): array
+    {
         foreach ($rows as &$m) {
             $m = (($m['status'] === 'sending' ? $this->totals($m['id']) : null) ?? []) + $m;
             $m['to'] = $this->Describe(self::Clean($m['audience']));
@@ -284,7 +309,11 @@ class EmailMailing
                 continue;
             }
             $this->write($id, 'sent = ' . $now['sent'] . ', skipped = ' . $now['skipped'] . ', failed = ' . $now['failed']);
-            $why = $m['all_queued'] ? '' : $this->brake($id, $now['sent']);
+            $why = match (true) {
+                Ork3::$Lib->emailswitch->TurnedOff($m['kind']) => 'This kind of email was turned off.',
+                $m['all_queued'] => '',
+                default => $this->brake($id, $now['sent']),
+            };
             if ($why !== '') {
                 error_log('Mailing ' . $id . ' stopped: ' . $why);
                 $this->finish($id, 'stopped', $why);
@@ -424,6 +453,7 @@ class EmailMailing
 
         return 'SELECT m.mundane_id, ' . $address . ' AS address, CASE'
             . " WHEN TRIM(m.email) NOT REGEXP '^[^@ ]+@[^@ ]+[.][^@ ]+$' THEN 'none'"
+            . ' WHEN ' . EmailSwitch::KingdomOffSql('m.kingdom_id', $kind) . " THEN 'kingdom'"
             . ' WHEN EXISTS (SELECT 1 FROM ' . DB_PREFIX . 'mundane s JOIN ' . DB_PREFIX . 'email_optout x ON x.mundane_id = s.mundane_id'
             . " WHERE s.email = m.email AND x.type IN ('" . EmailPreference::ALL . "', '" . $kind . "')) THEN 'off'"
             . ' WHEN EXISTS (SELECT 1 FROM ' . DB_PREFIX . 'email_suppression b WHERE b.address_hash = SHA2(' . $address . ", 256) AND b.lifted_at IS NULL) THEN 'held'"
@@ -432,11 +462,11 @@ class EmailMailing
             . ' FROM ' . DB_PREFIX . 'mundane m WHERE m.active = 1 AND m.suspended = 0 AND m.penalty_box = 0 AND m.is_legend = 0' . $where;
     }
 
-    /** @return array{players: int, to: int, none: int, off: int, held: int, had: int, shared: int}|null */
+    /** @return array{players: int, to: int, none: int, kingdom: int, off: int, held: int, had: int, shared: int}|null */
     private function tally(string $people, int $after = 0): ?array
     {
         $sums = '';
-        foreach (['none', 'off', 'held', 'had'] as $why) {
+        foreach (['none', 'kingdom', 'off', 'held', 'had'] as $why) {
             $sums .= ", COALESCE(SUM(why = '" . $why . "'), 0) AS n_" . $why;
         }
         $this->db->Clear();
@@ -452,6 +482,7 @@ class EmailMailing
             'players' => (int) $row->players,
             'to'      => (int) $row->n_to,
             'none'    => (int) $row->n_none,
+            'kingdom' => (int) $row->n_kingdom,
             'off'     => (int) $row->n_off,
             'held'    => (int) $row->n_held,
             'had'     => (int) $row->n_had,
@@ -506,7 +537,8 @@ class EmailMailing
         $this->db->Clear();
         $rows = $this->db->DataSet(
             // The count is there so that no rows can be told from a query that failed.
-            'SELECT c.n, m.mailing_id, m.type, m.audience, m.expected, m.status, m.note, m.all_queued, m.sent, m.skipped, m.failed, m.started_at, u.persona'
+            'SELECT c.n, m.mailing_id, m.type, JSON_VALUE(m.design, \'$.trigger\') AS kind, JSON_VALUE(m.design, \'$.name\') AS name,'
+            . ' m.audience, m.expected, m.status, m.note, m.all_queued, m.sent, m.skipped, m.failed, m.started_at, u.persona'
             . ' FROM (SELECT COUNT(*) AS n FROM ' . DB_PREFIX . 'email_mailing) c LEFT JOIN ' . DB_PREFIX . 'email_mailing m ON ' . $where
             . ' LEFT JOIN ' . DB_PREFIX . 'mundane u ON u.mundane_id = m.started_by ORDER BY m.mailing_id DESC'
         );
@@ -519,6 +551,8 @@ class EmailMailing
             $out[] = [
                 'id'         => (int) $rows->mailing_id,
                 'type'       => (string) $rows->type,
+                'kind'       => (string) $rows->kind,
+                'name'       => (string) $rows->name,
                 'audience'   => (array) json_decode((string) $rows->audience, true),
                 'expected'   => (int) $rows->expected,
                 'status'     => (string) $rows->status,

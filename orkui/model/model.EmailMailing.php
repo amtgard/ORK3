@@ -42,6 +42,12 @@ class Model_EmailMailing extends Model
         return Ork3::$Lib->emailmailing->History($type);
     }
 
+    /** The latest mailings of every design. */
+    public function recent(): array
+    {
+        return Ork3::$Lib->emailmailing->Recent();
+    }
+
     public function latest(): array
     {
         return Ork3::$Lib->emailmailing->Latest();

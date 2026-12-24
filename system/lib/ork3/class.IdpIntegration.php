@@ -52,6 +52,10 @@ class IdpIntegration extends Ork3
             return NoAuthorization();
         }
 
+        if (!Ork3::$Lib->emailswitch->On('sign_in_code')) {
+            return ProcessingError(null, 'Verification codes are turned off on the ORK right now.');
+        }
+
         return $this->mailClaimCodeForMundane($mundaneId, $idpUserId);
     }
 
@@ -339,6 +343,7 @@ class IdpIntegration extends Ork3
         $m = new Mail();
         $sent = $m->send($email, $message['subject'], $message['html'], $message['text']);
         $m->close();
+        Ork3::$Lib->emailstatus->Note('sign_in_code', $sent ? '' : $m->error());
         if (!$sent) {
             error_log('IdpIntegration sendClaimMail: not sent to mailbox hash '
                 . hash('sha256', strtolower($email)) . ': ' . $m->error());

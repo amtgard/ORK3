@@ -19,7 +19,7 @@ final class WelcomeEmailTest extends TestCase
             $this->markTestSkipped('Test database is not available.');
         }
         $this->fixture = LegendFixture::create();
-        foreach (['mail_queue' => 'mail-queue', 'email_once' => 'new-player-email', 'email_design' => 'email-design'] as $table => $file) {
+        foreach (['mail_queue' => 'mail-queue', 'email_once' => 'new-player-email', 'email_design' => 'email-design', 'email_switch' => 'email-console'] as $table => $file) {
             if ($this->fixture->pdo()->query("SHOW TABLES LIKE '" . DB_PREFIX . $table . "'")->fetchColumn() === false) {
                 $this->markTestSkipped('Apply db-migrations/2026-12-24-' . $file . '.sql to the test database.');
             }
@@ -31,7 +31,7 @@ final class WelcomeEmailTest extends TestCase
 
     private function clear(): void
     {
-        foreach (['mail_queue', 'new_player_email', 'email_once', 'email_design'] as $table) {
+        foreach (['mail_queue', 'new_player_email', 'email_once', 'email_design', 'email_switch'] as $table) {
             $this->fixture->pdo()->exec('DELETE FROM ' . DB_PREFIX . $table);
         }
     }

@@ -29,8 +29,6 @@ class Controller_EmailDesigner extends Controller
         $this->data['Emails'] = $emails;
         $this->load_model('EmailMailing');
         $this->data['Mailings'] = $this->EmailMailing->latest();
-        $this->load_model('EmailFeedback');
-        $this->data['Delivery'] = $this->EmailFeedback->summary();
         $this->data['Starters'] = $this->EmailDesign->starters();
         $this->template = '../revised-frontend/EmailDesigner_index.tpl';
     }

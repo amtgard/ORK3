@@ -238,8 +238,8 @@
 		}
 		if (two.children.length) { parts.push(two); }
 		const need = moment().requires.map((set) => set.map((t) => '{{' + t + '}}').join(' or ')).join(' and ');
-		parts.push(el('p', { className: 'ed-note' }, moment().who + (moment().mailing ? '' : ' ' + (email.locked
-			? 'It has to show ' + need + '. Nobody can turn it off, and it can\'t be stopped.'
+		parts.push(el('p', { className: 'ed-note' }, moment().who + (moment().mailing ? '' : ' ' + (need
+			? 'It has to show ' + need + '. Players can\'t turn it off.'
 			: (email.essential ? 'They can\'t turn it off, so keep it to getting started: no announcements or fundraising.' : 'They can turn it off.')))));
 		if (Object.keys(moment().own).length) {
 			parts.push(el('p', { className: 'ed-note' }, 'In previews and tests these are made up: ' + Object.values(moment().own).join(', ') + '.'));
@@ -500,10 +500,10 @@
 				return;
 			}
 			email.revision = r.revision;
-			email.live = true;
+			email.live = r.live;
 			email.published = JSON.parse(saved);
 			drawSettings();
-			say('Published.');
+			say(email.live ? 'Published.' : 'Published, but all email is turned off in the Email Console.', !email.live);
 		}), { title: 'Publish this email?', okLabel: 'Publish', danger: false });
 	};
 
@@ -527,13 +527,12 @@
 		if (email.original !== null) {
 			items.push(item('Restore the original', 'The one that came with the ORK', () => load(email.original, 'This is the original. Publish to send it again.')));
 		}
-		if (email.live && !email.locked) {
+		if (email.live) {
 			items.push(item('Stop sending', 'You can start again later', () => window.orkConfirm(
-				email.essential ? 'New players will get no welcome email until you start it again.' : 'Nobody will get this email until you start it again.',
+				'Nobody will get this email until you start it again.' + (moment().requires.length ? ' People who need it will have to ask an officer for help.' : ''),
 				() => run('Stopping...', async () => {
-					const r = await post('stop', { Type: email.type, Revision: email.revision });
+					const r = await post('turn', { Type: email.type, On: 0 });
 					if (r.status !== 0) { say(r.error, true); return; }
-					email.revision = r.revision;
 					email.live = false;
 					say('Stopped.');
 				}), { title: 'Stop sending?', okLabel: 'Stop sending' })));

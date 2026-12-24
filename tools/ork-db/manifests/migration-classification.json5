@@ -137,6 +137,7 @@
     "2026-12-24-new-player-email.sql": { "class": "S", "render": "full", "notes": "ork_new_player_email: players who registered on the site and may be sent email about lapsing; ork_email_once: once-ever email each player has had; CREATE TABLE IF NOT EXISTS, DDL only, idempotent" },
     "2026-12-24-email-design.sql": { "class": "S", "render": "full", "notes": "ork_email_design: emails edited in the admin Email Designer, draft and published; CREATE TABLE IF NOT EXISTS, DDL only, idempotent" },
     "2026-12-24-email-suppression.sql": { "class": "S", "render": "full", "notes": "ork_email_suppression: hashed addresses SES reported as bouncing or complaining; CREATE TABLE IF NOT EXISTS, DDL only, idempotent" },
-    "2026-12-24-email-mailing.sql": { "class": "S", "render": "full", "notes": "ork_email_mailing plus ork_mail_queue.mailing_id; CREATE TABLE / ADD COLUMN / ADD INDEX IF NOT EXISTS, DDL only, idempotent" }
+    "2026-12-24-email-mailing.sql": { "class": "S", "render": "full", "notes": "ork_email_mailing plus ork_mail_queue.mailing_id; CREATE TABLE / ADD COLUMN / ADD INDEX IF NOT EXISTS, DDL only, idempotent" },
+    "2026-12-24-email-console.sql": { "class": "S", "render": "full", "notes": "ork_email_switch and ork_email_job; CREATE TABLE IF NOT EXISTS, DDL only, idempotent" }
   }
 }

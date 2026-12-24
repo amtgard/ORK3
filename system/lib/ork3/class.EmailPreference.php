@@ -90,47 +90,69 @@ class EmailPreference
         return self::TYPES[$type] ?? null;
     }
 
-    /** @return array<string, mixed>|null one entry of TYPES, or an email from the designer, plus 'live' */
+    /** @return array<string, mixed>|null one entry of TYPES, or an email from the designer */
     private static function type(string $type): ?array
     {
-        $own = self::BuiltIn($type);
-        $designed = Ork3::$Lib->emaildesign->Types()[$type] ?? null;
-
-        return $own === null ? $designed : $own + ($designed ?? []);
+        return self::BuiltIn($type) ?? Ork3::$Lib->emaildesign->Types()[$type] ?? null;
     }
 
     /**
-     * The kinds of email players are told about. One that is not being sent is left out.
+     * Every kind of email there is, turned on or not.
+     *
+     * @return array<string, array<string, mixed>>
+     */
+    public static function Every(): array
+    {
+        return self::TYPES + Ork3::$Lib->emaildesign->Types();
+    }
+
+    /**
+     * The kinds of email players are told about. One that is turned off is left out.
      *
      * @return array<string, array{label: string, detail: string}>
      */
     public static function Listed(bool $essential): array
     {
-        $designed = Ork3::$Lib->emaildesign->Types();
-        $all = [];
-        foreach (self::TYPES as $type => $t) {
-            $all[$type] = $t + ($designed[$type] ?? []);
-        }
+        return array_filter(
+            self::Every(),
+            static fn (array $t, string $type): bool => $t['essential'] === $essential && Ork3::$Lib->emailswitch->On($type),
+            ARRAY_FILTER_USE_BOTH
+        );
+    }
 
-        return array_filter($all + $designed, static fn (array $t): bool => $t['essential'] === $essential && ($t['live'] ?? true));
+    /** Whether a player may be sent this type. */
+    public function Allows(int $mundaneId, string $type): bool
+    {
+        return $this->WhyNot($mundaneId, $type) === '';
     }
 
     /**
-     * Whether a player may be sent this type. When their choices cannot be read
-     * the answer for optional mail is no.
+     * Why a player may not be sent this type, or ''. When their choices cannot be
+     * read, optional mail is not sent.
      */
-    public function Allows(int $mundaneId, string $type): bool
+    public function WhyNot(int $mundaneId, string $type): string
     {
         $known = self::type($type);
-        if ($known === null || !($known['live'] ?? true)) {
-            return false;
+        if ($known === null) {
+            return 'there is no such email';
+        }
+        $this->db->Clear();
+        $row = $this->db->DataSet('SELECT kingdom_id FROM ' . DB_PREFIX . 'mundane WHERE mundane_id = ' . $mundaneId);
+        $kingdomId = $row && $row->Next() ? (int) $row->kingdom_id : 0;
+        $this->db->Clear();
+        if (!Ork3::$Lib->emailswitch->On($type, $kingdomId)) {
+            return Ork3::$Lib->emailswitch->On($type) ? 'their kingdom has turned this email off' : 'this email is turned off';
         }
         if ($known['essential']) {
-            return true;
+            return '';
         }
         $off = $this->optOuts($mundaneId);
 
-        return $off !== null && !in_array($type, $off, true) && !in_array(self::ALL, $off, true);
+        return match (true) {
+            $off === null => 'the player\'s choices could not be read',
+            in_array($type, $off, true) || in_array(self::ALL, $off, true) => 'the player has turned this email off',
+            default => '',
+        };
     }
 
     /**

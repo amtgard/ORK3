@@ -53,9 +53,6 @@ class EmailDesign
         'signoff'  => ['back' => self::BACK, 'align' => self::ALIGN],
     ];
 
-    /** Emails people can't get into their account without. They can be edited but not stopped. */
-    private const LOCKED = ['password_reset', 'sign_in_code'];
-
     private const MAX_WHEN = 5;
     public const MAX_ROWS = 20;
 
@@ -91,7 +88,6 @@ class EmailDesign
         $stored = [];
         while ($rows && $rows->Next()) {
             $stored[(string) $rows->type] = [
-                'live'         => (int) $rows->live === 1,
                 'draft'        => (string) $rows->draft,
                 'published'    => (string) $rows->published,
                 'revision'     => (int) $rows->revision,
@@ -110,8 +106,7 @@ class EmailDesign
                 'type'      => $type,
                 'builtin'   => true,
                 'essential' => EmailPreference::BuiltIn($type)['essential'] ?? false,
-                'locked'    => in_array($type, self::LOCKED, true),
-                'live'      => $row['live'] ?? true,
+                'live'      => Ork3::$Lib->emailswitch->On($type),
                 'draft'     => self::decode($row['draft'] ?? '') ?? $published,
                 'published' => $published,
                 'original'  => $design,
@@ -129,8 +124,7 @@ class EmailDesign
                 'type'      => $type,
                 'builtin'   => false,
                 'essential' => false,
-                'locked'    => false,
-                'live'      => $row['live'] && $published !== null,
+                'live'      => $published !== null && Ork3::$Lib->emailswitch->On($type),
                 'draft'     => $draft,
                 'published' => $published,
                 'original'  => null,
@@ -166,7 +160,7 @@ class EmailDesign
 
     /**
      * Email Preferences entries for every email ever published here, in the form of
-     * EmailPreference::TYPES plus 'live'. One that is turned off is kept, so the
+     * EmailPreference::TYPES. One that is turned off is kept, so the
      * unsubscribe links in messages already sent go on working.
      *
      * @return array<string, array<string, mixed>>
@@ -176,7 +170,7 @@ class EmailDesign
         $out = [];
         foreach ($this->All() as $type => $email) {
             if ($email['published'] !== null) {
-                $out[$type] = ['essential' => $email['essential'], 'live' => $email['live']] + self::Preference($email['published']);
+                $out[$type] = ['essential' => $email['essential']] + self::Preference($email['published']);
             }
         }
 
@@ -234,7 +228,7 @@ class EmailDesign
         }
         $type = 'custom_' . bin2hex(random_bytes(6));
 
-        return $this->insert($type, false, $design, $uid) ? $type : null;
+        return $this->insert($type, $design, $uid) ? $type : null;
     }
 
     /**
@@ -261,7 +255,7 @@ class EmailDesign
             $design['trigger'] = ($email['published'] ?? $email['draft'])['trigger'];
         }
         if ($revision === 0) {
-            return $this->insert($type, $email['live'], $design, $uid) ? 1 : null;
+            return $this->insert($type, $design, $uid) ? 1 : null;
         }
 
         return $this->change($type, $revision, 'draft = :draft', ['draft' => json_encode($design)], $uid);
@@ -283,36 +277,18 @@ class EmailDesign
         if ($problems !== []) {
             return ['revision' => null, 'problems' => $problems];
         }
-        if ($revision === 0 && !$this->insert($type, true, $email['draft'], $uid)) {
+        if ($revision === 0 && !$this->insert($type, $email['draft'], $uid)) {
             return ['revision' => null, 'problems' => []];
         }
         // An unedited built-in stays NULL, so it follows later releases.
         $published = $email['draft'] == (self::defaults()[$type] ?? null) ? null : json_encode($email['draft']);
-        $next = $this->change($type, max(1, $revision), 'live = 1, published = :published, published_at = NOW()', ['published' => $published], $uid);
+        $next = $this->change($type, max(1, $revision), 'published = :published, published_at = NOW()', ['published' => $published], $uid);
         if ($next !== null) {
+            Ork3::$Lib->emailswitch->Set(0, $type, true, $uid);
             $this->audit(__FUNCTION__, $type, $email['live'] ? $email['published'] : null, $email['draft'], $uid);
         }
 
         return ['revision' => $next, 'problems' => []];
-    }
-
-    /** Stop sending an email. Copies already queued are not sent if it is optional. */
-    public function Stop(string $type, int $revision, int $uid): ?int
-    {
-        $email = $this->Load($type);
-        if ($email === null || $email['revision'] !== $revision || !$email['live'] || $email['locked']) {
-            return null;
-        }
-        if ($revision === 0) {
-            $next = $this->insert($type, false, $email['draft'], $uid) ? 1 : null;
-        } else {
-            $next = $this->change($type, $revision, 'live = 0', [], $uid);
-        }
-        if ($next !== null) {
-            $this->audit(__FUNCTION__, $type, $email['published'], null, $uid);
-        }
-
-        return $next;
     }
 
     /** Delete a custom email that was never published or sent. */
@@ -807,17 +783,16 @@ class EmailDesign
         ];
     }
 
-    private function insert(string $type, bool $live, array $design, int $uid): bool
+    private function insert(string $type, array $design, int $uid): bool
     {
         $draft = (string) json_encode($design);
         $this->db->Clear();
         $this->db->type = $type;
-        $this->db->live = (int) $live;
         $this->db->draft = $draft;
         $this->db->updated_by = $uid;
         $ok = $this->db->ExecuteChecked(
-            'INSERT IGNORE INTO ' . DB_PREFIX . 'email_design (type, live, draft, updated_by, updated_at)'
-            . ' VALUES (:type, :live, :draft, :updated_by, NOW())'
+            'INSERT IGNORE INTO ' . DB_PREFIX . 'email_design (type, draft, updated_by, updated_at)'
+            . ' VALUES (:type, :draft, :updated_by, NOW())'
         );
 
         return $ok && $this->at($type, 1, $uid);

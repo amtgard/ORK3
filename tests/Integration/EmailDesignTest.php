@@ -29,6 +29,7 @@ final class EmailDesignTest extends TestCase
     {
         if (isset($this->designs)) {
             $this->fixture->pdo()->exec('DELETE FROM ' . DB_PREFIX . 'email_design');
+            $this->fixture->pdo()->exec('DELETE FROM ' . DB_PREFIX . 'email_switch');
             $this->fixture->pdo()->exec('DELETE FROM ' . DB_PREFIX . "danger_audit WHERE entity = 'EmailDesign'");
         }
         if (isset($this->fixture)) {
@@ -155,8 +156,8 @@ final class EmailDesignTest extends TestCase
 
     public function test_a_design_that_cannot_be_read_falls_back_to_the_original(): void
     {
-        $this->fixture->pdo()->exec('INSERT INTO ' . DB_PREFIX . "email_design (type, live, draft, published, updated_by, updated_at)"
-            . " VALUES ('welcome', 1, '{', '{', 1, NOW()), ('custom_aaaaaaaaaaaa', 1, '{', '{', 1, NOW())");
+        $this->fixture->pdo()->exec('INSERT INTO ' . DB_PREFIX . "email_design (type, draft, published, updated_by, updated_at)"
+            . " VALUES ('welcome', '{', '{', 1, NOW()), ('custom_aaaaaaaaaaaa', '{', '{', 1, NOW())");
         $this->assertSame($this->designs->Load('welcome')['original'], $this->designs->Live('registered')['welcome']);
         $this->assertNull($this->designs->Load('custom_aaaaaaaaaaaa'));
     }
@@ -181,7 +182,7 @@ final class EmailDesignTest extends TestCase
     public function test_a_stopped_welcome_is_neither_sent_nor_listed(): void
     {
         $this->assertArrayHasKey('welcome', EmailPreference::Listed(true));
-        $this->assertSame(1, $this->designs->Stop('welcome', 0, self::ADMIN));
+        $this->assertTrue(Ork3::$Lib->emailswitch->Set(0, 'welcome', false, self::ADMIN));
         $this->assertSame([], $this->designs->Live('registered'));
         $this->assertArrayNotHasKey('welcome', EmailPreference::Listed(true));
         $this->assertArrayHasKey('password_reset', EmailPreference::Listed(true));
@@ -261,9 +262,8 @@ final class EmailDesignTest extends TestCase
         }
     }
 
-    public function test_password_resets_cannot_be_stopped_or_lose_the_password(): void
+    public function test_password_resets_cannot_lose_the_password(): void
     {
-        $this->assertNull($this->designs->Stop('password_reset', 0, self::ADMIN));
         $design = $this->designs->Load('password_reset')['draft'];
         $design['blocks'] = [['type' => 'text', 'text' => 'Hello']];
         $this->designs->Save('password_reset', 0, $design, self::ADMIN);

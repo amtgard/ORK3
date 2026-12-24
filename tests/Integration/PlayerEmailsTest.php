@@ -18,7 +18,7 @@ final class PlayerEmailsTest extends TestCase
             $this->markTestSkipped('Test database is not available.');
         }
         $this->fixture = LegendFixture::create();
-        foreach (['mail_queue' => 'mail-queue', 'email_optout' => 'email-preferences', 'email_once' => 'new-player-email', 'email_design' => 'email-design'] as $table => $file) {
+        foreach (['mail_queue' => 'mail-queue', 'email_optout' => 'email-preferences', 'email_once' => 'new-player-email', 'email_design' => 'email-design', 'email_switch' => 'email-console'] as $table => $file) {
             if ($this->fixture->pdo()->query("SHOW TABLES LIKE '" . DB_PREFIX . $table . "'")->fetchColumn() === false) {
                 $this->markTestSkipped('Apply db-migrations/2026-12-24-' . $file . '.sql to the test database.');
             }
@@ -44,7 +44,7 @@ final class PlayerEmailsTest extends TestCase
     private function clear(): void
     {
         $this->fixture->pdo()->exec('DELETE FROM ' . DB_PREFIX . "attendance WHERE note = 'missed-test'");
-        foreach (['mail_queue', 'email_optout', 'email_unsubscribe', 'new_player_email', 'email_once', 'email_design'] as $table) {
+        foreach (['mail_queue', 'email_optout', 'email_unsubscribe', 'new_player_email', 'email_once', 'email_design', 'email_switch'] as $table) {
             $this->fixture->pdo()->exec('DELETE FROM ' . DB_PREFIX . $table);
         }
     }
@@ -162,7 +162,7 @@ final class PlayerEmailsTest extends TestCase
         $this->assertStringContainsString('at a park for 10 weeks.', $mail['body_text']);
         $token = explode('/', $mail['unsubscribe_url']);
 
-        $this->assertSame(4, $designs->Stop($type, 3, $this->regular));
+        $this->assertTrue(Ork3::$Lib->emailswitch->Set(0, $type, false, $this->regular));
         $this->assertFalse($prefs->Allows($id, $type), 'copies already queued are not sent');
         $this->assertArrayNotHasKey($type, $prefs->Get($id)['Types']);
         $this->assertTrue($prefs->Unsubscribe($token[count($token) - 2], $type), 'a link already sent still works');

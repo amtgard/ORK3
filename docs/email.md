@@ -13,11 +13,31 @@
 | Your recommendation was granted | `rec_granted`, optional | `Notification::notifyRecommendationGranted` | queue |
 | A recommendation you seconded was granted | `second_granted`, optional | the same | queue |
 
+## The Email Console
+
+ORK admins manage all of it at **Admin > Email Console** (`EmailConsole`):
+
+- **Email Status:** whether the mail server is set up, when the two cron jobs last ran, what is waiting, how the last password reset and verification code went, and whether bounce reports arrive.
+- **Emails:** a switch for each one, and one for all of them except password resets and verification codes.
+- **Look up a player:** what they were sent in the last 90 days, and why they would not get something.
+- **Newsletters and announcements** of every design, **delivery** numbers, and what **could not be sent**.
+
+### Switches
+
+`EmailSwitch` keeps them in `ork_email_switch`; no row means on. The queue asks again just before sending, so copies already waiting are dropped, and a newsletter going out stops partway. Changes are in the audit log. Publishing an email in the designer turns it on.
+
+- With password resets off, the forgot-password page says to ask an officer, whoever asks. With verification codes off, `BeginClaimOrkMail` answers with an error.
+- If the switches cannot be read, only essential mail is sent.
+
+**Kingdoms:** the switches already work per kingdom, for that kingdom's own players, but there is no page for it yet. Such a page needs only `EmailSwitch::Off($kingdomId)` and `Set($kingdomId, $type, $on, $uid)`, and its own check that the person may do it. A kingdom can turn off each email or all of them, except password resets and verification codes. It cannot turn on what the ORK has turned off. As it stands, a kingdom starts with everything on.
+
+`EmailStatus` works out what the console shows. The jobs and the direct senders call `EmailStatus::Note`, which keeps the last success and failure of each in `ork_email_job`.
+
 ## Essential and optional
 
 Every type is listed in `EmailPreference::TYPES` or comes from the Email Designer, and the queue refuses one that is in neither.
 
-- **Essential** mail (password resets, sign-in codes, the welcome) is always sent. It ignores preferences, has no unsubscribe link, and says so at the foot of the message.
+- **Essential** mail (password resets, sign-in codes, the welcome) ignores preferences, has no unsubscribe link, and says so at the foot of the message.
 - **Optional** mail starts on. Players can turn off each type, or all of it, in Email Preferences on their own profile or from the unsubscribe link. "All" also covers types added later. Only the player can change this.
 
 To add an email, see "Adding a kind of email". Never mark a type essential to get around preferences.
@@ -66,7 +86,7 @@ Amazon SES tells us when an address does not exist or someone marks a message as
 - It is about the address, not the player: people who share one share the result, and changing the address starts clean. `ork_email_suppression` keeps a hash of it.
 - Resets and codes are still tried because someone asked for them, and they are the way back in if the report was wrong.
 - A player whose address bounces gets a notice on their profile. In Email Preferences they can ask us to try again; another bounce stops it again. Officers who can reset the account see that the address bounces.
-- **Admin > Email Designer** shows the last 30 days, and says when reports are not set up.
+- The Email Console shows the last 30 days, and says when reports are not set up or have never arrived.
 - If the table cannot be read, optional mail is not sent.
 
 ### Setting it up
@@ -75,7 +95,7 @@ In the AWS region the ORK sends from:
 1. Create a standard SNS topic, and put its ARN in `AMAZON_SES_FEEDBACK_TOPIC` in `config.php`. Do this before step 2.
 2. Add a subscription to the topic: HTTPS, `https://<ork address>/orkui/index.php?Route=MailFeedback/ses`, with raw message delivery **off** (raw messages are not signed). The ORK confirms it by itself; the console should say "Confirmed" within a minute. If not, look for "Email feedback" in the PHP log, and check that Cloudflare lets the `POST` through.
 3. In SES, open the identity the ORK sends from, and under Notifications set the topic for both bounces and complaints. If one is already set there, something else uses it: add the subscription to that topic instead, and use its ARN in step 1.
-4. Test: `php bin/send-test-mail.php bounce@simulator.amazonses.com`, and the same with `complaint@`. These addresses are Amazon's and do not count against us. Both should show in the Email Designer within a minute or two.
+4. Test: `php bin/send-test-mail.php bounce@simulator.amazonses.com`, and the same with `complaint@`. These addresses are Amazon's and do not count against us. Both should show in the Email Console within a minute or two.
 
 The web server needs to reach `sns.<region>.amazonaws.com` over HTTPS. If other sites send from the same SES identity, such as Amtgard Sign-In, their bounces and complaints count here too.
 
@@ -115,7 +135,7 @@ Self-registration copies the email into the username. Usernames were visible to 
 
 ## The Email Designer
 
-ORK admins write the ORK's emails at **Admin > Email Designer** (`EmailDesigner`): every one in the table at the top, and their own. A design is a subject, a preview line, colors and a list of blocks. New ones start from a layout (simple, newsletter, announcement) or a copy.
+ORK admins write the ORK's emails in the Email Designer (`EmailDesigner`, linked from the Email Console): every one in the table at the top, and their own. A design is a subject, a preview line, colors and a list of blocks. New ones start from a layout (simple, newsletter, announcement) or a copy.
 
 - **Blocks:** banner, text, big text, button (one or two), image, columns, numbered steps, list from the ORK, park schedule, park officers, divider, closing line. Any block can start a new section with its own background.
 - **Tags** such as `{{persona}}` are filled in for each player. The Add tag menu lists what the email can use. When the ORK has nothing for a tag it uses a stand-in ("your Monarch"), or your own: `{{monarch|the Monarch}}`.
@@ -123,12 +143,12 @@ ORK admins write the ORK's emails at **Admin > Email Designer** (`EmailDesigner`
 - **Show this** limits a block, step or column to some players: by how they registered, their waiver, or any tag having a value, being empty, or being (or not being) something. All of a block's conditions must hold.
 - **Text** takes `**bold**`, `*italic*`, `[a link](https://...)`, `## ` headings, and `- ` or `1. ` lists. HTML is shown as typed, never run, because there is nothing in the ORK that could make it safe.
 - **Images** are uploaded (shrunk to 1200 pixels wide and stored in `assets/email/`) or linked from an `https://` address. Uploads are kept, since sent emails go on showing them.
-- **Drafts** are not sent. Publishing replaces what is sent from then on, and is refused while there is an unknown tag, a bad link or an empty block. Publishing and stopping are in the audit log, with both versions.
+- **Drafts** are not sent. Publishing replaces what is sent from then on, and is refused while there is an unknown tag, a bad link or an empty block. Publishing is in the audit log, with both versions.
 - **The footer** is added by the ORK and cannot be edited.
 
-Password resets and sign-in codes can be edited but not stopped, and can't be published without the password or code. If a design fails anyway, `PlayerEmails::Account` sends the original, and failing that the bare details.
+Password resets and sign-in codes can't be published without the password or code. If a design fails anyway, `PlayerEmails::Account` sends the original, and failing that the bare details.
 
-A custom email goes to new players: when they register, a number of days after that, or a number of days after their last park sign-in. It is always optional: once published, players see its name in Email Preferences and can turn it off. When it is sent is fixed once published, so the reason in the footer stays true. After that it can be stopped but not deleted, so old unsubscribe links go on working.
+A custom email goes to new players: when they register, a number of days after that, or a number of days after their last park sign-in. It is always optional: once published, players see its name in Email Preferences and can turn it off. When it is sent is fixed once published, so the reason in the footer stays true. After that it can be turned off but not deleted, so old unsubscribe links go on working.
 
 **Newsletters and announcements** are not published but sent, to players you choose: see "Newsletters and announcements".
 
@@ -196,13 +216,14 @@ docker exec ork3-php8-app env ENVIRONMENT=DEV php /var/www/ork.amtgard.com/bin/s
 
 ## Deploying
 
-1. Apply `db-migrations/2026-12-24-mail-queue.sql`, `2026-12-24-email-preferences.sql`, `2026-12-24-new-player-email.sql`, `2026-12-24-email-design.sql`, `2026-12-24-email-suppression.sql` and `2026-12-24-email-mailing.sql`, then restart PHP.
+1. Apply `db-migrations/2026-12-24-mail-queue.sql`, `2026-12-24-email-preferences.sql`, `2026-12-24-new-player-email.sql`, `2026-12-24-email-design.sql`, `2026-12-24-email-suppression.sql`, `2026-12-24-email-mailing.sql` and `2026-12-24-email-console.sql`, then restart PHP.
 2. Run `php bin/send-test-mail.php` to an address you can read.
 3. Add the cron line from the top of `bin/send-mail-queue.php`. Without it neither the welcome nor any optional email goes out. It needs `HTTP_HOST`, because the links in newsletters are built from it.
 4. Add the daily cron line from the top of `bin/queue-player-emails.php`. It needs `HTTP_HOST` too.
 5. Make sure PHP can write to `assets/email/`, for images uploaded in the Email Designer.
 6. Let `POST` requests to `Route=Unsubscribe/` through Cloudflare's bot checks, or the Unsubscribe button in Gmail and other mail apps fails. The link in the message works without this.
 7. Set up bounce reports: see "Bounces and complaints". `Route=MailFeedback/` needs the same Cloudflare exception.
+8. Open **Admin > Email Console** and check that nothing needs attention.
 
 ## PHPMailer
 

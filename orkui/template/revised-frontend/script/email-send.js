@@ -6,6 +6,7 @@
 	const $ = (id) => document.getElementById(id);
 	const num = (n) => n.toLocaleString();
 	const WHY = {
+		kingdom: 'are in a kingdom that turned this kind of email off',
 		off: 'turned this kind of email off',
 		held: 'have an address that bounces or marked us as spam',
 		had: 'already got this email',

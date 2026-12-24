@@ -91,11 +91,6 @@ class Model_EmailDesign extends Model
         return Ork3::$Lib->emaildesign->Publish($type, $revision, $uid);
     }
 
-    public function stop(string $type, int $revision, int $uid): ?int
-    {
-        return Ork3::$Lib->emaildesign->Stop($type, $revision, $uid);
-    }
-
     public function delete(string $type): bool
     {
         return Ork3::$Lib->emaildesign->Delete($type);

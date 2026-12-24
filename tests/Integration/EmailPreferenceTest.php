@@ -24,7 +24,7 @@ final class EmailPreferenceTest extends TestCase
             $this->markTestSkipped('Test database is not available.');
         }
         $this->fixture = LegendFixture::create();
-        foreach (['mail_queue' => 'mail-queue', 'email_optout' => 'email-preferences'] as $table => $file) {
+        foreach (['mail_queue' => 'mail-queue', 'email_optout' => 'email-preferences', 'email_switch' => 'email-console'] as $table => $file) {
             if ($this->fixture->pdo()->query("SHOW TABLES LIKE '" . DB_PREFIX . $table . "'")->fetchColumn() === false) {
                 $this->markTestSkipped('Apply db-migrations/2026-12-24-' . $file . '.sql to the test database.');
             }
@@ -50,7 +50,7 @@ final class EmailPreferenceTest extends TestCase
 
     private function clear(): void
     {
-        foreach (['mail_queue', 'email_optout', 'email_unsubscribe'] as $table) {
+        foreach (['mail_queue', 'email_optout', 'email_unsubscribe', 'email_switch'] as $table) {
             $this->fixture->pdo()->exec('DELETE FROM ' . DB_PREFIX . $table);
         }
     }

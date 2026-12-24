@@ -134,6 +134,7 @@ class MailQueue
             }
         } finally {
             $mail->close();
+            Ork3::$Lib->emailstatus->Note('queue', $result['error']);
             $this->scalar("SELECT RELEASE_LOCK('" . self::LOCK . "')");
         }
 
@@ -153,7 +154,8 @@ class MailQueue
             return 'skipped';
         }
         $attempts = (int) $row->attempts + 1;
-        if ($row->mailing_id !== null && !Ork3::$Lib->emailmailing->Running((int) $row->mailing_id)) {
+        if ($row->mailing_id !== null
+            && (!Ork3::$Lib->emailmailing->Running((int) $row->mailing_id) || Ork3::$Lib->emailswitch->TurnedOff((string) $row->type))) {
             // Stopped since. Deleted, so that the player can still be sent it later.
             $this->db->Clear();
             $this->db->Execute('DELETE FROM ' . DB_PREFIX . 'mail_queue WHERE mail_id = ' . $mailId);
@@ -167,8 +169,9 @@ class MailQueue
 
             return 'skipped';
         }
-        if (!Ork3::$Lib->emailpreference->Allows((int) $row->mundane_id, (string) $row->type)) {
-            $this->finish($mailId, 'skipped', 'the player has turned this email off');
+        $whyNot = Ork3::$Lib->emailpreference->WhyNot((int) $row->mundane_id, (string) $row->type);
+        if ($whyNot !== '') {
+            $this->finish($mailId, 'skipped', $whyNot);
 
             return 'skipped';
         }
