@@ -1600,7 +1600,7 @@ class Controller_Admin extends Controller
                     $playerimage = $this->encode_image_file(DIR_ASSETS.'tmp/'.basename($_FILES['PlayerImage']['tmp_name']));
                     unlink(DIR_ASSETS.'tmp/'.basename($_FILES['PlayerImage']['tmp_name']));
                 }
-                $r = $this->Player->CreatePlayer(array(
+                $r = $this->Player->create_player(array(
                         'Token' => $this->session->token,
                         'ParkId' => $this->request->Admin_createplayer->ParkId,
                         'GivenName' => $this->request->Admin_createplayer->GivenName,

@@ -26,6 +26,9 @@ class MailQueue
     /** Stays well under the 14 a second SES gives a new production account. */
     private const PAUSE_MICROSECONDS = 200000;
 
+    /** Put this in a full HTML page where the footer belongs; without it the footer goes at the end. */
+    public const FOOTER = '<!--ork-email-footer-->';
+
     private const LOCK = 'ork_mail_queue';
 
     private $db;
@@ -57,7 +60,9 @@ class MailQueue
             return false;
         }
         // An empty part stays empty: Mail then derives it, footer included, or leaves it out.
-        $html = $html === '' ? '' : $html . $footer['html'];
+        if ($html !== '') {
+            $html = str_contains($html, self::FOOTER) ? str_replace(self::FOOTER, $footer['html'], $html) : $html . $footer['html'];
+        }
         $text = $text === '' ? '' : $text . $footer['text'];
 
         $this->db->Clear();

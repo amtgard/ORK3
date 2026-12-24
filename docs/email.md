@@ -6,6 +6,7 @@
 |---|---|---|---|
 | Password reset | `password_reset`, essential | `Authorization::ResetPassword` | directly |
 | Sign-in link code | `sign_in_code`, essential | `IdpIntegration::sendClaimMail` | directly |
+| Welcome, for a new player | `welcome`, essential | `WelcomeEmail::Queue`, from `Model_Player` | queue |
 | Your recommendation was granted | `rec_granted`, optional | `Notification::notifyRecommendationGranted` | queue |
 | A recommendation you seconded was granted | `second_granted`, optional | the same | queue |
 
@@ -13,7 +14,7 @@
 
 Every type is listed in `EmailPreference::TYPES`, and the queue refuses one that is not.
 
-- **Essential** mail (password resets, sign-in codes) is always sent. It ignores preferences, has no unsubscribe link, and says so at the foot of the message.
+- **Essential** mail (password resets, sign-in codes, the welcome) is always sent. It ignores preferences, has no unsubscribe link, and says so at the foot of the message.
 - **Optional** mail starts on. Players can turn off each type, or all of it, in Email Preferences on their own profile or from the unsubscribe link. "All" also covers types added later. Only the player can change this.
 
 To add an optional email, add its type to `TYPES` and call `MailQueue::Add`. The switch in Email Preferences, the footer and the unsubscribe link follow from that. Never mark a type essential to get around preferences.
@@ -59,6 +60,14 @@ Every page that creates a player presents the email address as required. Leaving
 
 Self-registration copies the email into the username. Usernames were visible to anyone through the API and player search, so one containing `@` is now shown only to people who may see the account, and only ORK admins can search by it (`Player::PublicUsername`).
 
+## The welcome email
+
+Sent once to a new player with an email address, whether they registered themselves or an officer added them on the site. Players created through the public API or an import do not get it. It counts as essential because it confirms the account and is only ever sent once.
+
+The park's schedule, address, directions, website, heraldry and officers are read when the player registers, and anything the park has not filled in is left out. The wording is in `orkui/template/revised-frontend/email/welcome.tpl` and `WelcomeEmail` (`Steps`, `Rules`, and `text` for the plain-text version). The rules come from amtgard.com's Learn the Basics, so check them when a new rulebook comes out.
+
+A full HTML page like this one puts `MailQueue::FOOTER` where the footer goes.
+
 ## Settings
 
 Constants in `config.php`, or environment variables of the same name in dev:
@@ -85,7 +94,7 @@ docker exec ork3-php8-app env ENVIRONMENT=DEV php /var/www/ork.amtgard.com/bin/s
 
 1. Apply `db-migrations/2026-12-24-mail-queue.sql` and `2026-12-24-email-preferences.sql`, then restart PHP.
 2. Run `php bin/send-test-mail.php` to an address you can read.
-3. Add the cron line from the top of `bin/send-mail-queue.php`. Without it no optional email goes out.
+3. Add the cron line from the top of `bin/send-mail-queue.php`. Without it neither the welcome nor any optional email goes out.
 4. Let `POST` requests to `Route=Unsubscribe/` through Cloudflare's bot checks, or the Unsubscribe button in Gmail and other mail apps fails. The link in the message works without this.
 
 ## PHPMailer

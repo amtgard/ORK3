@@ -3,7 +3,7 @@
 /**
  * What email exists, and which of it a player still wants.
  *
- * Essential mail (password resets, sign-in codes) ignores preferences and cannot
+ * Essential mail (password resets, sign-in codes, the welcome) ignores preferences and cannot
  * be unsubscribed from. Everything else is optional: it starts on, and each type
  * can be turned off on its own. MailQueue refuses a type that is not listed here.
  */
@@ -18,6 +18,7 @@ class EmailPreference
     /**
      * label and detail are shown in Email Preferences and on the unsubscribe page;
      * reason completes "You received this because ..." at the foot of the message.
+     * notice replaces ESSENTIAL_NOTICE there.
      */
     private const TYPES = [
         'password_reset' => [
@@ -29,6 +30,13 @@ class EmailPreference
             'essential' => true,
             'label'     => 'Verification codes',
             'detail'    => 'Sent when you link your ORK record to Amtgard Sign-In.',
+        ],
+        'welcome' => [
+            'essential' => true,
+            'label'     => 'Welcome email',
+            'detail'    => 'Sent once, when your account is created.',
+            'notice'    => 'This is a one-time essential message confirming your new ORK account, so there is '
+                . 'nothing to unsubscribe from. If you didn\'t register, you can ignore it.',
         ],
         'rec_granted' => [
             'essential' => false,
@@ -178,7 +186,9 @@ class EmailPreference
     public function Footer(int $mundaneId, string $type): ?array
     {
         if (self::Essential($type)) {
-            return ['html' => self::EssentialHtml(), 'text' => self::EssentialText(), 'url' => ''];
+            $notice = self::TYPES[$type]['notice'] ?? self::ESSENTIAL_NOTICE;
+
+            return ['html' => self::EssentialHtml($notice), 'text' => self::EssentialText($notice), 'url' => ''];
         }
         $token = $this->tokenFor($mundaneId);
         if (!self::Known($type) || $token === '' || !defined('UIR')) {
@@ -198,14 +208,14 @@ class EmailPreference
         ];
     }
 
-    public static function EssentialHtml(): string
+    public static function EssentialHtml(string $notice = self::ESSENTIAL_NOTICE): string
     {
-        return self::wrap(htmlspecialchars(self::ESSENTIAL_NOTICE));
+        return self::wrap(htmlspecialchars($notice));
     }
 
-    public static function EssentialText(): string
+    public static function EssentialText(string $notice = self::ESSENTIAL_NOTICE): string
     {
-        return "\n\n--\n" . self::ESSENTIAL_NOTICE . "\n";
+        return "\n\n--\n" . $notice . "\n";
     }
 
     /**
@@ -227,7 +237,7 @@ class EmailPreference
     private static function wrap(string $html): string
     {
         return '<hr style="border:0;border-top:1px solid #ddd;margin:24px 0 12px">'
-            . '<p style="font-size:12px;color:#666">' . $html . '</p>';
+            . '<p style="font-family:Helvetica,Arial,sans-serif;font-size:12px;line-height:18px;color:#666">' . $html . '</p>';
     }
 
     /** @return list<string>|null null when they cannot be read */
