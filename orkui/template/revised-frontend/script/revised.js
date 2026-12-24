@@ -1148,19 +1148,27 @@ function pnInitDataTable(selector, opts) {
     });
 }
 
-// data-tip inside a DataTables scrollX body: the scroll body clips the CSS ::after tip
-// (suppressed in revised.css), so show it in one position:fixed node on <body>, placed
-// above the trigger (below if there's no room) and clamped to the viewport. Global on
-// purpose — every scrollX DataTable has the same clip — and guarded against a double load.
-(function ornScrollTip() {
+// Global data-tip tooltip. CSS ::after tips are clipped by any overflow:hidden/auto ancestor
+// (modals, cards, DataTables bodies) and can run off the screen, so while this script is
+// loaded (html.orn-tip-js) the ::after tip is suppressed in revised.css and the text is shown
+// in ONE node on <body> instead: in the browser's top layer (Popover API) so it sits above
+// every modal and overlay, opened above the trigger (below if there's no room), wrapped to
+// the width available, and clamped inside the viewport. Guarded against a double load.
+(function ornTip() {
     if (window.ornScrollTipBound) return;
     window.ornScrollTipBound = true;
-    var node = null, current = null, GAP = 6, PAD = 8;
+    document.documentElement.classList.add('orn-tip-js');
+    var node = null, current = null, GAP = 8, PAD = 8, HAS_POPOVER = typeof HTMLElement !== 'undefined' && 'showPopover' in HTMLElement.prototype;
     function trigger(el) {
-        return el && el.closest ? el.closest('.dataTables_scrollBody [data-tip]') : null;
+        if (!el || !el.closest) return null;
+        var t = el.closest('[data-tip]');
+        return (t && !t.classList.contains('pn-acct-help-tip')) ? t : null;
     }
     function hide() {
-        if (node) node.classList.remove('is-visible');
+        if (node) {
+            node.classList.remove('is-visible');
+            if (HAS_POPOVER && node.matches(':popover-open')) { try { node.hidePopover(); } catch (e) {} }
+        }
         current = null;
     }
     function show(el) {
@@ -1170,14 +1178,22 @@ function pnInitDataTable(selector, opts) {
             node = document.createElement('div');
             node.className = 'orn-fixed-tip';
             node.setAttribute('role', 'tooltip');
+            if (HAS_POPOVER) node.setAttribute('popover', 'manual');
             document.body.appendChild(node);
         }
+        // Re-open each time so the tip lands above whatever modal opened last.
+        if (HAS_POPOVER) {
+            if (node.matches(':popover-open')) { try { node.hidePopover(); } catch (e) {} }
+            try { node.showPopover(); } catch (e) {}
+        }
+        var vw = document.documentElement.clientWidth, vh = document.documentElement.clientHeight;
+        node.style.maxWidth = Math.min(240, vw - PAD * 2) + 'px';
         node.textContent = text;
         var r = el.getBoundingClientRect(), t = node.getBoundingClientRect();
         var top = r.top - t.height - GAP;
         if (top < PAD) top = r.bottom + GAP;
-        var maxLeft = document.documentElement.clientWidth - t.width - PAD;
-        var left = Math.max(PAD, Math.min(r.left + r.width / 2 - t.width / 2, maxLeft));
+        if (top + t.height > vh - PAD) top = Math.max(PAD, vh - t.height - PAD);
+        var left = Math.max(PAD, Math.min(r.left + r.width / 2 - t.width / 2, vw - t.width - PAD));
         node.style.top = top + 'px';
         node.style.left = left + 'px';
         node.classList.add('is-visible');
@@ -1191,8 +1207,17 @@ function pnInitDataTable(selector, opts) {
     document.addEventListener('mouseover', onEnter);
     document.addEventListener('focusin', onEnter);
     document.addEventListener('focusout', hide);
-    document.addEventListener('click', hide, true);
+    // A tap fires mouseover (which shows the tip) and then click. Hiding on that click
+    // would close the tip the same instant it opened, so on touch screens a tap on the
+    // trigger itself leaves it up; a tap anywhere else closes it.
+    var TOUCH = window.matchMedia ? window.matchMedia('(hover: none)') : null;
+    document.addEventListener('click', function(e) {
+        if (TOUCH && TOUCH.matches && current && trigger(e.target) === current) return;
+        hide();
+    }, true);
+    document.addEventListener('keydown', function(e) { if (e.key === 'Escape') hide(); });
     window.addEventListener('scroll', hide, true);
+    window.addEventListener('resize', hide);
 })();
 
 function pnActivateTab(tab) {
@@ -17879,12 +17904,29 @@ window.recsExportPrint = function(dt, title) {
             var pop = infoBtn.parentElement.querySelector('.kn-rec-filter-popover');
             var isOpen = pop.classList.contains('kn-pop-open');
             document.querySelectorAll('.kn-rec-filter-popover.kn-pop-open').forEach(function(p) { p.classList.remove('kn-pop-open'); });
-            if (!isOpen) pop.classList.add('kn-pop-open');
+            if (!isOpen) {
+                pop.classList.add('kn-pop-open');
+                // position:fixed so no overflow:hidden ancestor (cards, tab panels) can clip it;
+                // clamped to the viewport so it never runs off the right edge on narrow screens.
+                var vw = document.documentElement.clientWidth, w = Math.min(300, vw - 24);
+                var r = infoBtn.getBoundingClientRect();
+                pop.style.position = 'fixed';
+                pop.style.boxSizing = 'border-box';
+                pop.style.width = w + 'px';
+                pop.style.top = (r.bottom + 6) + 'px';
+                pop.style.left = Math.max(12, Math.min(r.left, vw - w - 12)) + 'px';
+            }
             return;
         }
         if (!e.target.closest('.kn-rec-filter-info')) {
             document.querySelectorAll('.kn-rec-filter-popover.kn-pop-open').forEach(function(p) { p.classList.remove('kn-pop-open'); });
         }
+    });
+    // Fixed-position popover would drift from its button on scroll/resize: close it.
+    ['scroll', 'resize'].forEach(function(ev) {
+        window.addEventListener(ev, function() {
+            document.querySelectorAll('.kn-rec-filter-popover.kn-pop-open').forEach(function(p) { p.classList.remove('kn-pop-open'); });
+        }, true);
     });
 })();
 

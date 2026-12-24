@@ -1172,6 +1172,7 @@ html[data-theme="dark"] .ev-ds-action-btn:hover{background:rgba(72,187,120,.2)}
 				<button type="button" class="ev-sched-copy-btn" onclick="evCopyScheduleLink(this)" data-tip="Copy a link that opens the schedule in this exact view">
 					<i class="fas fa-link"></i> Copy link
 				</button>
+				<button type="button" class="orkdoc-help-btn" data-tip="Learn more about The Event Schedule Board in the ORK help library." aria-label="Learn more about The Event Schedule Board in the ORK help library." onclick="if(window.orkDocOpen)orkDocOpen('event-schedule-board')"><i class="fa-brands fa-readme" aria-hidden="true"></i></button>
 				<div class="evb-share">
 					<button type="button" class="ev-sched-copy-btn evb-share-btn" aria-expanded="false" aria-controls="evb-share-menu" data-tip="A picture of the board to post">
 						<i class="fas fa-image"></i> Share as image
@@ -1571,7 +1572,7 @@ html[data-theme="dark"] .ev-ds-action-btn:hover{background:rgba(72,187,120,.2)}
 				<div class="ev-checkin-locked"><i class="fas fa-clock"></i> Sign-ins for this event can be processed starting on <?= htmlspecialchars($checkinOpenLabel) ?>.</div>
 				<?php else: ?>
 				<div class="ev-att-form">
-					<h4><i class="fas fa-plus-circle" style="margin-right:6px;color:#276749"></i>Add Attendance</h4>
+					<h4><i class="fas fa-plus-circle" style="margin-right:6px;color:#276749"></i>Add Attendance <button type="button" class="orkdoc-help-btn" data-tip="Learn more about RSVP &amp; Event Attendance in the ORK help library." aria-label="Learn more about RSVP &amp; Event Attendance in the ORK help library." onclick="if(window.orkDocOpen)orkDocOpen('rsvp-attendance')"><i class="fa-brands fa-readme" aria-hidden="true"></i></button></h4>
 					<form method="post" id="ev-attendance-form" action="<?= UIR ?>EventAjax/add_attendance/<?= $eventId ?>/<?= $detailId ?>" onsubmit="evHandleAttendanceSubmit(this); return false;">
 						<div class="ev-form-row">
 							<div class="ev-form-field ev-pn-field">
@@ -1903,7 +1904,7 @@ html[data-theme="dark"] .ev-ds-action-btn:hover{background:rgba(72,187,120,.2)}
 <div class="ev-modal-overlay" id="ev-edit-modal">
 	<div class="ev-modal">
 		<div class="ev-modal-header">
-			<h3><i class="fas fa-pencil-alt" style="margin-right:8px"></i>Edit Event Details</h3>
+			<h3><i class="fas fa-pencil-alt" style="margin-right:8px"></i>Edit Event Details <button type="button" class="orkdoc-help-btn" data-tip="Learn more about Creating Events in the ORK help library." aria-label="Learn more about Creating Events in the ORK help library." onclick="if(window.orkDocOpen)orkDocOpen('creating-events')"><i class="fa-brands fa-readme" aria-hidden="true"></i></button></h3>
 			<button class="ev-modal-close" type="button" onclick="evCloseEditModal()">&times;</button>
 		</div>
 		<form method="post" id="ev-edit-form" action="<?= UIR ?>Event/detail/<?= $eventId ?>/<?= $detailId ?>/edit">
@@ -2268,7 +2269,7 @@ var _evRsvpCr = document.getElementById('ev-rsvp-credits'); if (_evRsvpCr && _ev
 <div id="ev-signin-link-overlay" onclick="if(event.target===this)evCloseSigninLinkModal()">
 	<div class="ev-signin-link-modal">
 		<div class="ev-signin-link-modal-header">
-			<span><i class="fas fa-qrcode" style="margin-right:8px;color:#2b6cb0"></i>Event Sign-In Link</span>
+			<span><i class="fas fa-qrcode" style="margin-right:8px;color:#2b6cb0"></i>Event Sign-In Link <button type="button" class="orkdoc-help-btn" data-tip="Learn more about Event Sign-In Links &amp; QR Codes in the ORK help library." aria-label="Learn more about Event Sign-In Links &amp; QR Codes in the ORK help library." onclick="if(window.orkDocOpen)orkDocOpen('event-signin-links')"><i class="fa-brands fa-readme" aria-hidden="true"></i></button></span>
 			<button type="button" onclick="evCloseSigninLinkModal()" class="ev-signin-link-close">&times;</button>
 		</div>
 		<div class="ev-signin-link-modal-body">
@@ -2409,7 +2410,7 @@ var EvConfig = {
 <div class="ev-modal-overlay" id="ev-staff-modal">
 	<div class="ev-modal">
 		<div class="ev-modal-header">
-			<h3><i class="fas fa-id-badge" style="margin-right:8px"></i>Add Staff Member</h3>
+			<h3><i class="fas fa-id-badge" style="margin-right:8px"></i>Add Staff Member <button type="button" class="orkdoc-help-btn" data-tip="Learn more about Event Planning: Schedule Staff &amp; Feast in the ORK help library." aria-label="Learn more about Event Planning: Schedule Staff &amp; Feast in the ORK help library." onclick="if(window.orkDocOpen)orkDocOpen('event-planning')"><i class="fa-brands fa-readme" aria-hidden="true"></i></button></h3>
 			<button class="ev-modal-close" type="button" onclick="evCloseStaffModal()">&times;</button>
 		</div>
 		<div class="ev-modal-body">
@@ -2713,7 +2714,7 @@ html[data-theme="dark"] #ev-attendance-table_wrapper .dataTables_paginate .pagin
 <div class="ev-modal-overlay" id="ev-schedule-modal">
 	<div class="ev-modal">
 		<div class="ev-modal-header">
-			<h3><i class="fas fa-clock" style="margin-right:8px"></i><span id="ev-sched-modal-title">Add Schedule Item</span></h3>
+			<h3><i class="fas fa-clock" style="margin-right:8px"></i><span id="ev-sched-modal-title">Add Schedule Item</span> <button type="button" class="orkdoc-help-btn" data-tip="Learn more about Event Planning: Schedule Staff &amp; Feast in the ORK help library." aria-label="Learn more about Event Planning: Schedule Staff &amp; Feast in the ORK help library." onclick="if(window.orkDocOpen)orkDocOpen('event-planning')"><i class="fa-brands fa-readme" aria-hidden="true"></i></button></h3>
 			<button class="ev-modal-close" type="button" onclick="evCloseScheduleModal()">&times;</button>
 		</div>
 		<div class="ev-modal-body">

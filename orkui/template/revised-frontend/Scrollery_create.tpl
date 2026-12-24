@@ -411,7 +411,7 @@ html[data-theme="dark"] .sc-key-fwd   { background: linear-gradient(135deg, #345
         <div class="rp-header-left">
             <div class="rp-header-icon-title">
                 <i class="fa-solid fa-scroll rp-header-icon"></i>
-                <h1 class="rp-header-title">Print a Scroll</h1>
+                <h1 class="rp-header-title">Print a Scroll</h1><button type="button" class="orkdoc-help-btn" data-tip="Learn more about Printing Scrolls as an Officer in the ORK help library." aria-label="Learn more about Printing Scrolls as an Officer in the ORK help library." onclick="if(window.orkDocOpen)orkDocOpen('officer-scroll-printing')"><i class="fa-brands fa-readme" aria-hidden="true"></i></button>
             </div>
             <?php /* The chip becomes a SWITCHER for an officer who holds more than one
                      scope — otherwise the only way from a park's composer to their

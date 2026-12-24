@@ -1,0 +1,33 @@
+# In-app documentation link check.
+#
+# The help library (orkui/template/default/script/orkdoc-data.js) is pointed into from
+# all over the templates: help buttons call orkDocOpen('<article id>'), and articles link
+# to each other. A wrong id fails quietly in the browser. This runs the one test that
+# catches it: tests/js/orkdoc-links.test.js.
+#
+# Deliberately narrow, like scroll-guards.yml: one Node test, no database, no install.
+# It does not judge whether an article is accurate or whether a change needed one;
+# AGENTS.md asks whoever makes a change to keep the articles current.
+
+name: Docs links
+
+on:
+  pull_request:
+    paths:
+      - 'orkui/**'
+      - 'tests/js/orkdoc-links.test.js'
+      - '.github/workflows/docs-links.yml'
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+jobs:
+  docs-links:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Help buttons, links and tasks point at real articles
+        run: node --test tests/js/orkdoc-links.test.js

@@ -119,7 +119,7 @@ html[data-theme="dark"] .sc-order.sc-unnamed { color: var(--rp-text-muted); }
         <div class="rp-header-left">
             <div class="rp-header-icon-title">
                 <i class="fa-solid fa-scroll rp-header-icon"></i>
-                <h1 class="rp-header-title">Print My Scrolls</h1>
+                <h1 class="rp-header-title">Print My Scrolls</h1><button type="button" class="orkdoc-help-btn" data-tip="Learn more about Print My Scrolls in the ORK help library." aria-label="Learn more about Print My Scrolls in the ORK help library." onclick="if(window.orkDocOpen)orkDocOpen('print-my-scrolls')"><i class="fa-brands fa-readme" aria-hidden="true"></i></button>
             </div>
             <div class="rp-header-scope">
                 <span class="rp-scope-chip">

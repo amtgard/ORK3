@@ -128,7 +128,7 @@ html[data-theme="dark"] .sc-event-more > summary:focus-visible { color: #90cdf4;
         <div class="rp-header-left">
             <div class="rp-header-icon-title">
                 <i class="fa-solid fa-layer-group rp-header-icon"></i>
-                <h1 class="rp-header-title">Print Scrolls in Bulk</h1>
+                <h1 class="rp-header-title">Print Scrolls in Bulk</h1><button type="button" class="orkdoc-help-btn" data-tip="Learn more about Printing Scrolls as an Officer in the ORK help library." aria-label="Learn more about Printing Scrolls as an Officer in the ORK help library." onclick="if(window.orkDocOpen)orkDocOpen('officer-scroll-printing')"><i class="fa-brands fa-readme" aria-hidden="true"></i></button>
             </div>
             <?php /* Scope switcher — see the note on the same block in Scrollery_create.tpl.
                      Every target has already been through the controller's may_issue_for(). */ ?>
