@@ -13,9 +13,12 @@
 /* ---- people blocks: shared ink + heading unit ----
    --fd-gold-ink is the gold for TEXT on light surfaces: the raw accent is
    1.6-1.9:1 on white, so light mode darkens it (theme-aware via color-mix,
-   #8a6a12 for the default accent, ~5:1). Dark mode reads the accent as-is. */
+   #8a6a12 for the default accent, ~5:1). Dark mode reads the accent as-is.
+   The literal first is the fallback for a browser without color-mix(). */
 .fd-page,
-.fd-rmodal{--fd-gold-ink:#8a6a12;--fd-gold-ink:color-mix(in srgb,var(--gold) 58%,#000);}
+.fd-rmodal{--fd-gold-ink:#8a6a12;
+    /* stylelint-disable-next-line declaration-block-no-duplicate-custom-properties */
+    --fd-gold-ink:color-mix(in srgb,var(--gold) 58%,#000);}
 html[data-theme="dark"] .fd-page,
 html[data-theme="dark"] .fd-rmodal{--fd-gold-ink:var(--gold);}
 /* _shared/block_head.tpl: the author's kicker, the title and the sub-line as
@@ -26,7 +29,6 @@ html[data-theme="dark"] .fd-rmodal{--fd-gold-ink:var(--gold);}
 .fd-roster-head .fd-roster-sub{margin:8px auto 0;max-width:640px;}
 .fd-roster-sub-mail{color:inherit;text-decoration:underline;text-underline-offset:2px;overflow-wrap:anywhere;}
 .fd-roster-sub-mail:hover{color:var(--fd-gold-ink);}
-.fd-roster-sub-mail:focus-visible{outline:2px solid var(--gold);outline-offset:2px;border-radius:3px;}
 
 /* ---- staff_roster / org_roster cards (_shared/roster_card.tpl) ----
    Flex-wrap, centred, so every group (and its last, short row) centres the same
@@ -52,17 +54,16 @@ a.fd-roster-card:hover,
 .fd-roster-photo-empty{display:flex;align-items:center;justify-content:center;background:var(--navy);color:var(--gold);font-weight:700;font-size:32px;line-height:1;font-family:var(--fd-font-body);}
 .fd-roster-text{display:flex;flex-direction:column;align-items:center;flex:1 1 auto;width:100%;min-width:0;}
 /* Roster subheading (intro line under the section title). */
-.fd-roster-sub{color:#5f6677;margin:6px 0 0;font-size:15px;text-align:center;}
+.fd-roster-sub{color:#5f6677;margin:6px 0 0;font-size:16px;text-align:center;}
 html[data-theme="dark"] .fd-roster-sub{color:#9aa3b8;}
 /* The name is set in the front door's heading face (Archivo, like the page
    title); it is stated here rather than through the misleadingly named
    .fd-serif helper. */
-.fd-roster-name{font-family:var(--fd-font-heading);font-size:19px;font-weight:600;line-height:1.25;color:var(--fd-text);}
-.fd-page .fd-roster-open{appearance:none;-webkit-appearance:none;background:none;border:0;border-radius:0;box-shadow:none;padding:0;margin:0;min-height:0;width:auto;font-family:var(--fd-font-heading);font-size:19px;font-weight:600;line-height:1.25;letter-spacing:normal;text-transform:none;color:var(--fd-text);text-align:inherit;cursor:pointer;}
+.fd-roster-name{font-family:var(--fd-font-heading);font-size:20px;font-weight:600;line-height:1.25;color:var(--fd-text);}
+.fd-page .fd-roster-open{appearance:none;-webkit-appearance:none;background:none;border:0;border-radius:0;box-shadow:none;padding:0;margin:0;min-height:0;width:auto;font-family:var(--fd-font-heading);font-size:20px;font-weight:600;line-height:1.25;letter-spacing:normal;text-transform:none;color:var(--fd-text);text-align:inherit;cursor:pointer;}
 .fd-roster-open::after{content:"";position:absolute;inset:0;border-radius:inherit;}
 .fd-roster-open:focus{outline:none;}
-.fd-roster-open:focus-visible::after{outline:2px solid var(--gold);outline-offset:3px;border-radius:12px;}
-.fd-roster-secondary{font-size:13px;color:#5f6677;margin-top:2px;}
+.fd-roster-secondary{font-size:14px;color:#5f6677;margin-top:2px;}
 .fd-roster-role{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--fd-gold-ink);margin-top:6px;font-weight:700;}
 .fd-roster-bio{font-size:14px;color:#4a5168;margin-top:10px;line-height:1.5;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:6;overflow:hidden;}
 .fd-roster-more{display:inline-flex;align-items:center;gap:6px;margin-top:auto;padding-top:12px;font-size:12px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--fd-gold-ink);}
@@ -85,7 +86,7 @@ html[data-theme="dark"] .fd-roster-photo-empty{background:var(--navy);color:var(
     .fd-roster-card.is-interactive{padding-right:40px;}
     .fd-roster-card.is-interactive:hover{transform:none;}
     .fd-roster-photo{width:48px;height:48px;margin:0;}
-    .fd-roster-photo-empty{font-size:17px;}
+    .fd-roster-photo-empty{font-size:16px;}
     .fd-roster-text{align-items:flex-start;}
     .fd-roster-name,
     .fd-page .fd-roster-open{font-size:16px;}
@@ -104,28 +105,26 @@ html[data-theme="dark"] .fd-roster-photo-empty{background:var(--navy);color:var(
    is an entity-encoded address printed only when show_contact is on. */
 .fd-orgr-body + .fd-orgr-body{margin-top:38px;}
 .fd-orgr-body-title{display:flex;align-items:center;gap:14px;max-width:1100px;margin:0 auto 16px;font-family:var(--fd-font-heading);font-size:20px;font-weight:700;color:var(--fd-text);scroll-margin-top:90px;}
-.fd-orgr{--orgr-rule:#d9dde7;}
+.fd-orgr{--fd-orgr-rule:#d9dde7;}
 .fd-orgr-body-title::before,
-.fd-orgr-body-title::after{content:"";flex:1;border-top:1px solid var(--orgr-rule);}
+.fd-orgr-body-title::after{content:"";flex:1;border-top:1px solid var(--fd-orgr-rule);}
 .fd-orgr-jump{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;max-width:900px;margin:0 auto 30px;}
-.fd-orgr-jump a{display:inline-flex;align-items:center;min-height:36px;padding:6px 14px;border:1px solid var(--fd-border);border-radius:999px;background:var(--fd-bg);font-size:13.5px;font-weight:600;line-height:1.3;color:var(--fd-text);text-decoration:none;transition:border-color .15s ease,color .15s ease;}
+.fd-orgr-jump a{display:inline-flex;align-items:center;min-height:36px;padding:6px 14px;border:1px solid var(--fd-border);border-radius:999px;background:var(--fd-bg);font-size:14px;font-weight:600;line-height:1.3;color:var(--fd-text);text-decoration:none;transition:border-color .15s ease,color .15s ease;}
 .fd-orgr-jump a:hover{border-color:var(--gold);color:var(--fd-gold-ink);}
-.fd-orgr-jump a:focus-visible{outline:2px solid var(--gold);outline-offset:2px;}
 .fd-orgr-open{max-width:900px;margin:16px auto 0;font-size:14px;line-height:1.65;text-align:center;color:var(--fd-text-muted);}
 .fd-orgr-open-label{font-weight:700;color:var(--fd-text);}
 .fd-orgr-open a{color:inherit;text-decoration:underline;text-underline-offset:2px;}
 .fd-orgr-open a:hover{color:var(--fd-gold-ink);}
-.fd-orgr-open a:focus-visible{outline:2px solid var(--gold);outline-offset:2px;border-radius:3px;}
 .fd-orgr-open .fa-envelope{font-size:.85em;}
-.fd-orgr-contact{display:inline-flex;align-items:center;gap:6px;margin-top:10px;font-size:13px;color:#33508f;overflow-wrap:anywhere;}
+.fd-orgr-contact{display:inline-flex;align-items:center;gap:6px;margin-top:10px;font-size:14px;color:#33508f;overflow-wrap:anywhere;}
 a.fd-orgr-contact{text-decoration:underline;text-underline-offset:2px;}
-a.fd-orgr-contact:focus-visible{outline:2px solid var(--gold);outline-offset:2px;border-radius:3px;}
 html[data-theme="dark"] .fd-orgr-body-title{color:#eef1f8;}
-html[data-theme="dark"] .fd-orgr{--orgr-rule:#4a5778;}
+html[data-theme="dark"] .fd-orgr{--fd-orgr-rule:#4a5778;}
 html[data-theme="dark"] .fd-orgr-jump a{background:#1c2333;border-color:#3a4766;color:#eef1f8;}
 html[data-theme="dark"] .fd-orgr-jump a:hover{border-color:var(--gold);color:var(--gold);}
 html[data-theme="dark"] .fd-orgr-open-label{color:#eef1f8;}
 html[data-theme="dark"] .fd-orgr-contact{color:#a9bdf5;}
+
 @media (max-width: 520px) {
     .fd-orgr-jump{justify-content:flex-start;margin-bottom:24px;}
     .fd-orgr-jump a{min-height:44px;}
@@ -137,12 +136,12 @@ html[data-theme="dark"] .fd-orgr-contact{color:#a9bdf5;}
    a top-down outline: every child carries a vertical rail (::before) and an
    elbow into its node (::after). Below 640px the panels stack and the boxes and
    connectors drop away, leaving a plain indented list, and long sibling runs
-   fold behind a <details>. --orgc-line is the connector colour.
+   fold behind a <details>. --fd-orgc-line is the connector colour.
    Node states: FILLED = full border + a small gold marker before the title
    (no side stripe); its name is a <button> opening the shared contact card,
    stretched over the node when it is the only one. GROUP = a vacant seat that
    heads others (solid, no marker). VACANT / "Open seats" = dashed and muted. */
-.fd-orgc{--orgc-line:#c9cfdb;--orgc-vacant:#5f6779;}
+.fd-orgc{--fd-orgc-line:#c9cfdb;--fd-orgc-vacant:#5f6779;}
 .fd-orgc-forest{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:24px;max-width:1200px;margin:0 auto;align-items:start;}
 .fd-orgc-tree{background:var(--fd-surface);border:1px solid var(--fd-border);border-radius:14px;padding:20px 18px 22px;overflow-x:auto;}
 .fd-orgc-root,
@@ -150,40 +149,36 @@ html[data-theme="dark"] .fd-orgr-contact{color:#a9bdf5;}
 .fd-orgc-children{padding-left:28px;}
 .fd-orgc-item{position:relative;}
 .fd-orgc-children > .fd-orgc-item{padding-top:10px;}
-.fd-orgc-children > .fd-orgc-item::before{content:"";position:absolute;left:-16px;top:0;bottom:0;border-left:2px solid var(--orgc-line);}
+.fd-orgc-children > .fd-orgc-item::before{content:"";position:absolute;left:-16px;top:0;bottom:0;border-left:2px solid var(--fd-orgc-line);}
 .fd-orgc-children > .fd-orgc-item:last-child::before,
 .fd-orgc-children > .fd-orgc-item:has(+ .fd-orgc-foldctl)::before{bottom:auto;height:31px;}
-.fd-orgc-children > .fd-orgc-item::after{content:"";position:absolute;left:-16px;top:30px;width:16px;border-top:2px solid var(--orgc-line);}
+.fd-orgc-children > .fd-orgc-item::after{content:"";position:absolute;left:-16px;top:30px;width:16px;border-top:2px solid var(--fd-orgc-line);}
 .fd-orgc-node{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:2px;background:var(--fd-bg);border:1px solid var(--fd-border);border-radius:10px;padding:9px 13px;transition:border-color .15s ease,box-shadow .15s ease;}
 .fd-orgc-root > .fd-orgc-item > .fd-orgc-node{background:var(--navy);border-color:var(--navy);color:#fff;}
 .fd-orgc-node.is-filled > .fd-orgc-title::before{content:"";display:inline-block;width:7px;height:7px;margin-right:8px;border-radius:50%;background:var(--gold);vertical-align:middle;transform:translateY(-1px);}
-.fd-orgc-body{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--fd-gold-ink);}
+.fd-orgc-body{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--fd-gold-ink);}
 .fd-orgc-root > .fd-orgc-item > .fd-orgc-node .fd-orgc-body{color:var(--gold);}
-.fd-orgc-title{font-size:15px;font-weight:700;line-height:1.3;color:var(--fd-text);}
-.fd-orgc-root > .fd-orgc-item > .fd-orgc-node .fd-orgc-title{color:#fff;font-size:17px;}
+.fd-orgc-title{font-size:16px;font-weight:700;line-height:1.3;color:var(--fd-text);}
+.fd-orgc-root > .fd-orgc-item > .fd-orgc-node .fd-orgc-title{color:#fff;font-size:16px;}
 .fd-orgc-holders{font-size:14px;line-height:1.45;color:var(--fd-text-muted);}
 .fd-orgc-root > .fd-orgc-item > .fd-orgc-node .fd-orgc-holders{color:#d6dbe7;}
-.fd-orgc-more{font-size:12.5px;font-weight:600;white-space:nowrap;color:var(--fd-text-muted);}
+.fd-orgc-more{font-size:12px;font-weight:600;white-space:nowrap;color:var(--fd-text-muted);}
 .fd-page .fd-orgc-open{appearance:none;-webkit-appearance:none;background:none;border:0;border-radius:0;box-shadow:none;padding:0;margin:0;min-height:0;width:auto;font:inherit;letter-spacing:normal;text-transform:none;color:inherit;text-align:left;cursor:pointer;text-decoration:underline;text-decoration-color:transparent;text-underline-offset:3px;transition:text-decoration-color .15s ease;}
 .fd-orgc-open:hover{text-decoration-color:currentColor;}
 .fd-orgc-open:focus{outline:none;}
-.fd-orgc-open:focus-visible{outline:2px solid var(--gold);outline-offset:2px;border-radius:3px;}
 .fd-orgc-node.is-single .fd-orgc-open::after{content:"";position:absolute;inset:0;border-radius:10px;}
-.fd-orgc-node.is-single .fd-orgc-open:focus-visible{outline:none;}
-.fd-orgc-node.is-single .fd-orgc-open:focus-visible::after{outline:2px solid var(--gold);outline-offset:2px;}
 .fd-orgc-node.is-single:hover{border-color:var(--gold);box-shadow:0 4px 14px rgba(20,30,60,.10);}
-.fd-orgc-contact{position:relative;z-index:1;display:inline-flex;align-items:center;gap:6px;margin-top:3px;font-size:12.5px;line-height:1.4;color:#33508f;text-decoration:underline;text-underline-offset:2px;overflow-wrap:anywhere;}
-.fd-orgc-contact:focus-visible{outline:2px solid var(--gold);outline-offset:2px;border-radius:3px;}
+.fd-orgc-contact{position:relative;z-index:1;display:inline-flex;align-items:center;gap:6px;margin-top:3px;font-size:12px;line-height:1.4;color:#33508f;text-decoration:underline;text-underline-offset:2px;overflow-wrap:anywhere;}
 .fd-orgc-root > .fd-orgc-item > .fd-orgc-node .fd-orgc-contact{color:#c9d6f8;}
-.fd-orgc-node.is-vacant{background:transparent;border-style:dashed;border-color:var(--orgc-line);}
+.fd-orgc-node.is-vacant{background:transparent;border-style:dashed;border-color:var(--fd-orgc-line);}
 .fd-orgc-node.is-vacant .fd-orgc-title{font-weight:600;}
-.fd-orgc-root > .fd-orgc-item > .fd-orgc-node.is-vacant{background:transparent;border-color:var(--orgc-line);}
+.fd-orgc-root > .fd-orgc-item > .fd-orgc-node.is-vacant{background:transparent;border-color:var(--fd-orgc-line);}
 .fd-orgc-root > .fd-orgc-item > .fd-orgc-node.is-vacant .fd-orgc-title{color:var(--fd-text);}
 .fd-orgc-root > .fd-orgc-item > .fd-orgc-node.is-vacant .fd-orgc-body{color:var(--fd-gold-ink);}
 .fd-orgc-vacant,
-.fd-orgc-root > .fd-orgc-item > .fd-orgc-node.is-vacant .fd-orgc-vacant{font-style:italic;font-size:13.5px;color:var(--orgc-vacant);}
+.fd-orgc-root > .fd-orgc-item > .fd-orgc-node.is-vacant .fd-orgc-vacant{font-style:italic;font-size:14px;color:var(--fd-orgc-vacant);}
 .fd-orgc-foldctl{display:none;}
-html[data-theme="dark"] .fd-orgc{--orgc-line:#3a4766;--orgc-vacant:#a3abbf;}
+html[data-theme="dark"] .fd-orgc{--fd-orgc-line:#3a4766;--fd-orgc-vacant:#a3abbf;}
 html[data-theme="dark"] .fd-orgc-tree{background:#151d2e;border-color:#2c3650;}
 html[data-theme="dark"] .fd-orgc-node{background:#1c2333;border-color:#2c3650;}
 html[data-theme="dark"] .fd-orgc-node.is-vacant{background:transparent;border-color:#3a4766;}
@@ -196,13 +191,14 @@ html[data-theme="dark"] .fd-orgc-contact{color:#a9bdf5;}
 html[data-theme="dark"] .fd-orgc-root > .fd-orgc-item > .fd-orgc-node{background:#0b1120;border-color:#3a4766;}
 /* A vacant ROOT leaf stays muted in dark mode too: (0,5,1) beats the dark root
    rule above (0,4,1), which otherwise repaints it as a solid panel. */
-html[data-theme="dark"] .fd-orgc-root > .fd-orgc-item > .fd-orgc-node.is-vacant{background:transparent;border-color:var(--orgc-line);}
+html[data-theme="dark"] .fd-orgc-root > .fd-orgc-item > .fd-orgc-node.is-vacant{background:transparent;border-color:var(--fd-orgc-line);}
 html[data-theme="dark"] .fd-orgc-root > .fd-orgc-item > .fd-orgc-node.is-vacant .fd-orgc-body{color:#e2b54a;}
 html[data-theme="dark"] .fd-orgc-root > .fd-orgc-item > .fd-orgc-node.is-vacant .fd-orgc-title{color:#eef1f8;}
+
 @media (max-width: 640px) {
     .fd-orgc-forest{grid-template-columns:1fr;gap:16px;}
     .fd-orgc-tree{padding:14px 14px 16px;}
-    .fd-orgc-children{padding-left:14px;margin-left:4px;border-left:2px solid var(--orgc-line);}
+    .fd-orgc-children{padding-left:14px;margin-left:4px;border-left:2px solid var(--fd-orgc-line);}
     .fd-orgc-children > .fd-orgc-item{padding-top:8px;}
     .fd-orgc-children > .fd-orgc-item::before,
     .fd-orgc-children > .fd-orgc-item::after{content:none;}
@@ -227,7 +223,6 @@ html[data-theme="dark"] .fd-orgc-root > .fd-orgc-item > .fd-orgc-node.is-vacant 
     .fd-orgc-children:has(> .fd-orgc-foldctl > .fd-orgc-fold:not([open])) > .is-folded{display:none;}
     .fd-orgc-fold > summary{display:inline-flex;align-items:center;min-height:44px;padding:0 4px;font-size:14px;font-weight:600;color:var(--fd-text);cursor:pointer;list-style:none;text-decoration:underline;text-underline-offset:3px;}
     .fd-orgc-fold > summary::-webkit-details-marker{display:none;}
-    .fd-orgc-fold > summary:focus-visible{outline:2px solid var(--gold);outline-offset:2px;border-radius:3px;}
     .fd-orgc-fold[open] .fd-orgc-fold-show,
     .fd-orgc-fold:not([open]) .fd-orgc-fold-hide{display:none;}
     html[data-theme="dark"] .fd-orgc-fold > summary{color:#eef1f8;}
@@ -260,7 +255,7 @@ html[data-theme="dark"] .fd-orgc-root > .fd-orgc-item > .fd-orgc-node.is-vacant 
 .ke-title,
 .bf-title,
 .kpm-title,
-.kp-title { margin: 0; font-size: 24px; }
+.kp-title { margin: 0; font-size: 26px; }
 .ko-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
 .ko-card {
     background: var(--fd-bg); border: 1px solid var(--pk-line); border-radius: 10px;
@@ -272,13 +267,13 @@ html[data-theme="dark"] .fd-orgc-root > .fd-orgc-item > .fd-orgc-node.is-vacant 
     display: flex; align-items: center; justify-content: center;
 }
 .ko-avatar img { width: 100%; height: 100%; object-fit: cover; }
-.ko-avatar i { font-size: 28px; color: #b8bfce; }
+.ko-avatar i { font-size: 26px; color: #b8bfce; }
 /* NOT grouped with .bf-card-date, which is byte-identical today. Same shape, and
    the event-card dates below are the same shape again at a different gold
    (#7a5c00). Keeping the three apart stops a later "cleanup" from unifying
    colours across unrelated components. */
 .ko-role { font-size: 12px; color: #8a6608; font-weight: 700; text-transform: uppercase; letter-spacing: .03em; }
-.ko-name { font-weight: 700; font-size: 15px; margin-top: 4px; color: var(--fd-text); }
+.ko-name { font-weight: 700; font-size: 16px; margin-top: 4px; color: var(--fd-text); }
 /* Shared "nothing to show" note for the officers, park-meeting, park-events,
    kingdom-events and blog-feed blocks — five copies of one empty state, grouped
    rather than renamed so no block template changes. Sits at the position the
@@ -336,18 +331,18 @@ html[data-theme="dark"] .ko-avatar i { color: #7d8aa5; }
     background: var(--fd-bg); border: 1px solid var(--pk-line); border-left: 4px solid var(--gold, #d4af37);
     border-radius: 10px; padding: 16px 18px;
 }
-.pm-when { font-weight: 700; font-size: 15px; color: var(--fd-text); display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.pm-when { font-weight: 700; font-size: 16px; color: var(--fd-text); display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
 .pm-when i { color: var(--gold, #d4af37); }
-.pm-time { font-weight: 600; font-size: 13px; color: var(--fd-text-muted); }
+.pm-time { font-weight: 600; font-size: 14px; color: var(--fd-text-muted); }
 .pm-online {
-    font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em;
+    font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em;
     background: #e8f0fe; color: var(--pk-link); border-radius: 999px; padding: 2px 8px;
 }
-.pm-purpose { font-size: 13px; color: var(--fd-text-muted); margin-top: 4px; }
+.pm-purpose { font-size: 14px; color: var(--fd-text-muted); margin-top: 4px; }
 .pm-place { font-weight: 600; font-size: 14px; color: var(--fd-text); margin-top: 8px; }
-.pm-addr { font-size: 13px; color: var(--fd-text-muted); margin-top: 2px; }
-.pm-note { font-size: 13px; color: var(--fd-text-muted); margin-top: 8px; line-height: 1.5; }
-.pm-map { display: inline-block; margin-top: 10px; font-size: 13px; font-weight: 600; color: var(--pk-link); text-decoration: none; }
+.pm-addr { font-size: 14px; color: var(--fd-text-muted); margin-top: 2px; }
+.pm-note { font-size: 14px; color: var(--fd-text-muted); margin-top: 8px; line-height: 1.5; }
+.pm-map { display: inline-block; margin-top: 10px; font-size: 14px; font-weight: 600; color: var(--pk-link); text-decoration: none; }
 /* One underline-on-hover for every link in the feed family. Each :hover selector
    outranks its own base rule's text-decoration:none, so position is not
    load-bearing here. */
@@ -357,11 +352,11 @@ html[data-theme="dark"] .ko-avatar i { color: #7d8aa5; }
 .bf-more:hover,
 .kp-more:hover,
 .fdb-finder-name a:hover { text-decoration: underline; }
-.pm-map i { font-size: 11px; }
+.pm-map i { font-size: 12px; }
 .pm-directions { margin-top: 18px; padding: 14px 16px; background: #f6f8fc; border-radius: 10px; }
 .pm-directions-h { font-weight: 700; font-size: 14px; color: var(--fd-text); margin-bottom: 6px; }
 .pm-directions-h i { color: var(--gold, #d4af37); }
-.pm-directions-b { font-size: 13px; color: var(--fd-text-muted); line-height: 1.6; }
+.pm-directions-b { font-size: 14px; color: var(--fd-text-muted); line-height: 1.6; }
 
 /* The one-column phone collapse is grouped in the feed-shell section below, at
    the .pe-grid position — it has to sit AFTER every member's base rule, and
@@ -452,7 +447,7 @@ html[data-theme="dark"] .pm-directions { background: #1b2233; }
    them would invite a later "cleanup" that unifies the colours. */
 .pe-card-date { font-size: 12px; color: #7a5c00; font-weight: 700; text-transform: uppercase; letter-spacing: .03em; }
 .pe-card-name,
-.ke-card-name { font-weight: 700; font-size: 15px; margin: 4px 0; color: var(--fd-text); }
+.ke-card-name { font-weight: 700; font-size: 16px; margin: 4px 0; color: var(--fd-text); }
 /* .fd-ev-rsvp in frontdoor.css carries this same body. Not grouped: it is
    front-door chrome, not block CSS, and Task 2.1 put the two in separate files. */
 .pe-card-rsvp,
@@ -518,8 +513,8 @@ html[data-theme="dark"] .bf-card:hover { box-shadow: 0 6px 18px rgba(0,0,0,.45);
    event-card dates). Keeping them apart stops a later "cleanup" from unifying
    colours across unrelated components. */
 .bf-card-date { font-size: 12px; color: #8a6608; font-weight: 700; text-transform: uppercase; letter-spacing: .03em; }
-.bf-card-title { font-weight: 700; font-size: 15px; margin: 5px 0 6px; line-height: 1.3; color: var(--fd-text); }
-.bf-card-excerpt { font-size: 13px; color: var(--fd-text); line-height: 1.45; margin: 0; }
+.bf-card-title { font-weight: 700; font-size: 16px; margin: 5px 0 6px; line-height: 1.3; color: var(--fd-text); }
+.bf-card-excerpt { font-size: 14px; color: var(--fd-text); line-height: 1.45; margin: 0; }
 
 /* Phone collapse and the shared dark rules are grouped with the family above. */
 html[data-theme="dark"] .bf-card-date { color: #c9940c; }
@@ -564,7 +559,7 @@ html[data-theme="dark"] .bf-card-date { color: #c9940c; }
 .fdb-gallery-cap {
     margin-top: 12px;
     text-align: center;
-    font-size: 13px;
+    font-size: 14px;
     color: #667;
 }
 /* Lightbox overlay */
@@ -617,7 +612,7 @@ html[data-theme="dark"] .bf-card-date { color: #c9940c; }
     background: none;
     border: 0;
     color: #fff;
-    font-size: 34px;
+    font-size: 32px;
     line-height: 1;
     cursor: pointer;
     opacity: .8;
@@ -630,7 +625,7 @@ html[data-theme="dark"] .bf-card-date { color: #c9940c; }
     right: 0;
     text-align: center;
     color: #cdd5e6;
-    font-size: 13px;
+    font-size: 14px;
 }
 html[data-theme="dark"] .fdb-gallery-thumb { background: #1b2236; }
 html[data-theme="dark"] .fdb-gallery-cap { color: #9aa6c0; }
@@ -675,12 +670,12 @@ html[data-theme="dark"] .fdb-gallery-cap { color: #9aa6c0; }
 .fdb-file-body { flex: 1 1 auto; min-width: 0; }
 .fdb-file-title {
     font-weight: 700;
-    font-size: 15px;
+    font-size: 16px;
     color: var(--fd-text);
     word-break: break-word;
 }
 .fdb-file-desc {
-    font-size: 13px;
+    font-size: 14px;
     line-height: 1.5;
     color: #667;
     margin-top: 2px;
@@ -696,7 +691,7 @@ html[data-theme="dark"] .fdb-gallery-cap { color: #9aa6c0; }
 }
 .fdb-file-dl {
     flex: 0 0 auto;
-    font-size: 18px;
+    font-size: 20px;
     color: #5a648a;
 }
 .fdb-file-card:hover .fdb-file-dl { color: #1d4ed8; }
@@ -753,7 +748,7 @@ html[data-theme="dark"] .fdb-file-card:hover .fdb-file-dl { color: #7ea2ff; }
 .kh-hero-inner { position: relative; max-width: 1120px; margin-inline: auto; display: grid;
     grid-template-columns: minmax(0,1fr) auto; align-items: center; gap: clamp(24px, 5vw, 64px); }
 .pk-eyebrow,
-.kh-eyebrow { font-family: var(--fd-font-body); font-weight: 700; font-size: .6875rem;
+.kh-eyebrow { font-family: var(--fd-font-body); font-weight: 700; font-size: 12px;
     letter-spacing: .16em; text-transform: uppercase; color: var(--fd-accent-on-primary, var(--fd-primary-contrast));
     margin: 0 0 10px; }
 /* Reset the orkui global h1-h6 grey pill box. */
@@ -841,7 +836,7 @@ html[data-theme="dark"] .fdb-file-card:hover .fdb-file-dl { color: #7ea2ff; }
 }
 .fdb-accordion-answer {
     padding: 0 18px 16px;
-    font-size: 15px;
+    font-size: 16px;
     line-height: 1.6;
     color: #444c5e;
     /* Preserve newlines authored in the textarea (answer is escaped, not HTML). */
@@ -868,14 +863,14 @@ html[data-theme="dark"] .fdb-accordion-answer {
 .fdb-table {
     width: 100%;
     border-collapse: collapse;
-    font-size: 15px;
+    font-size: 16px;
     color: var(--ink, #1a2236);
     background: transparent;
 }
 .fdb-table caption {
     caption-side: top;
     text-align: left;
-    font-size: 13px;
+    font-size: 14px;
     color: #667;
     padding-bottom: 8px;
     font-style: italic;
@@ -919,11 +914,11 @@ html[data-theme="dark"] .fdb-table tbody tr:nth-child(even) td {
 .kpm-map { width: 100%; height: 62vh; min-height: 380px; border-radius: 12px; overflow: hidden; border: 1px solid #e4e8f0; }
 .kpm-loading { display: flex; align-items: center; gap: 10px; justify-content: center; height: 62vh; min-height: 380px; color: #718096; border: 1px dashed #cbd5e0; border-radius: 12px; }
 .kpm-unavailable { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; text-align: center; height: 62vh; min-height: 380px; color: #5b6675; border: 1px dashed #cbd5e0; border-radius: 12px; padding: 24px; }
-.kpm-unavailable-icon { font-size: 30px; color: #c3ccdb; }
+.kpm-unavailable-icon { font-size: 32px; color: #c3ccdb; }
 html[data-theme="dark"] .kpm-unavailable { border-color: #2c3650; }
 .kpm-sidebar { border: 1px solid #e4e8f0; border-radius: 12px; overflow: hidden; display: flex; flex-direction: column; min-height: 380px; background: #fff; }
 .kpm-empty { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; text-align: center; color: #5b6675; padding: 28px; flex: 1; }
-.kpm-empty-icon { font-size: 30px; color: #c3ccdb; }
+.kpm-empty-icon { font-size: 32px; color: #c3ccdb; }
 .kpm-park { display: none; flex-direction: column; flex: 1; }
 .kpm-hero { padding: 20px 18px; color: #fff; }
 .kpm-crest { width: 62px; height: 62px; border-radius: 10px; background: rgba(255,255,255,.9); display: flex; align-items: center; justify-content: center; overflow: hidden; margin-bottom: 10px; }
@@ -936,7 +931,7 @@ html[data-theme="dark"] .kpm-unavailable { border-color: #2c3650; }
 .kp-crest img { width: 100%; height: 100%; object-fit: contain; }
 .kpm-crest-ph { font-size: 26px; }
 .kpm-hero-name { font-size: 20px; font-weight: 700; line-height: 1.15; }
-.kpm-hero-loc { font-size: 13px; margin-top: 4px; display: flex; align-items: center; gap: 5px; }
+.kpm-hero-loc { font-size: 14px; margin-top: 4px; display: flex; align-items: center; gap: 5px; }
 .kpm-body { padding: 16px 18px; overflow-y: auto; }
 .kpm-section-label { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: #7a8699; margin-bottom: 4px; }
 .kpm-section-text { font-size: 14px; line-height: 1.5; color: #37414f; margin-bottom: 14px; }
@@ -947,11 +942,10 @@ html[data-theme="dark"] .kpm-unavailable { border-color: #2c3650; }
 .kpm-list { list-style: none; margin: 12px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 6px; }
 .kpm-list-item { display: flex; align-items: center; gap: 9px; width: 100%; text-align: left; background: #f7f9fc; border: 1px solid #e4e8f0; border-radius: 8px; padding: 8px 11px; cursor: pointer; font: inherit; color: #24303f; transition: background .12s, border-color .12s; }
 .kpm-list-item:hover { background: #eef2f8; }
-.kpm-list-item:focus-visible { outline: 2px solid #1b3a6b; outline-offset: 2px; }
 .kpm-list-dot { width: 12px; height: 12px; border-radius: 50%; flex-shrink: 0; box-shadow: 0 0 0 2px rgba(255,255,255,.7); }
 .kpm-list-text { display: flex; flex-direction: column; min-width: 0; }
-.kpm-list-name { font-weight: 600; font-size: 13.5px; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.kpm-list-loc { font-size: 11.5px; color: #7a8699; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.kpm-list-name { font-weight: 600; font-size: 14px; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.kpm-list-loc { font-size: 12px; color: #7a8699; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 html[data-theme="dark"] .kpm-list-item { background: #222b40; border-color: #2c3650; color: #cad3e2; }
 html[data-theme="dark"] .kpm-list-item:hover { background: #29334c; }
 html[data-theme="dark"] .kpm-list-loc { color: #8794a8; }
@@ -985,7 +979,7 @@ html[data-theme="dark"] .kpm-section-text { color: #cad3e2; }
 }
 .fdb-img-caption {
     margin-top: 9px;
-    font-size: 13px;
+    font-size: 14px;
     line-height: 1.5;
     color: #667;
     text-align: center;
@@ -1024,8 +1018,8 @@ html[data-theme="dark"] .fdb-img-caption {
 .kp-crest i { color: #b8860b; font-size: 20px; }
 .kp-card-main { min-width: 0; flex: 1 1 auto; }
 .kp-card-name { font-weight: 700; font-size: 16px; margin: 0 0 3px; color: var(--fd-text); }
-.kp-badge { display: inline-block; font-size: 11px; font-weight: 600; letter-spacing: .02em; color: #7a5b12; background: #fbf3dc; border: 1px solid #eeddb0; border-radius: 999px; padding: 1px 9px; margin: 0 0 5px; }
-.kp-card-loc { font-size: 13px; color: #50596e; line-height: 1.4; }
+.kp-badge { display: inline-block; font-size: 12px; font-weight: 600; letter-spacing: .02em; color: #7a5b12; background: #fbf3dc; border: 1px solid #eeddb0; border-radius: 999px; padding: 1px 9px; margin: 0 0 5px; }
+.kp-card-loc { font-size: 14px; color: #50596e; line-height: 1.4; }
 .kp-card-loc i { color: #b8860b; margin-right: 5px; }
 .kp-empty { color: #89a; font-style: italic; text-align: center; padding: 18px; }
 
@@ -1043,8 +1037,8 @@ html[data-theme="dark"] .kp-card:hover { box-shadow: 0 8px 22px rgba(0,0,0,.5); 
     margin: 0;
     padding: 6px 0 6px 26px;
     border-left: 4px solid var(--gold, #f0b429);
-    font-family: Georgia, "Times New Roman", serif;
-    font-size: 24px;
+    font-family: var(--fd-font-heading);
+    font-size: 26px;
     line-height: 1.45;
     font-style: italic;
     color: var(--ink, #1a2236);
@@ -1091,7 +1085,7 @@ html[data-theme="dark"] .fdb-quote-cite { color: #9aa7c4; }
 .fdb-video-cap {
     margin-top: 10px;
     text-align: center;
-    font-size: 13px;
+    font-size: 14px;
     color: #667;
 }
 html[data-theme="dark"] .fdb-video-cap { color: #9aa6c0; }
@@ -1134,15 +1128,15 @@ html[data-theme="dark"] .fdb-divider-dots {
 @keyframes fdRModalIn { from { opacity: 0; transform: translateY(10px) scale(.985); } to { opacity: 1; transform: none; } }
 .fd-rmodal-close { position: absolute; top: 12px; right: 14px; width: 36px; height: 36px; display: flex; align-items: center; justify-content: center; background: none; border: none; font-size: 26px; line-height: 1; color: var(--fd-text-muted, #5b6472); cursor: pointer; border-radius: 9px; transition: background .15s, color .15s; }
 .fd-rmodal-close:hover { color: var(--fd-text, #1a2236); background: rgba(127,127,127,.14); }
-.fd-rmodal-avatar { width: 110px; height: 110px; border-radius: 50%; margin: 4px auto 18px; display: flex; align-items: center; justify-content: center; overflow: hidden; background: var(--navy, #0b1120); color: var(--gold, #f0b429); font-weight: 700; font-size: 40px; line-height: 1; font-family: var(--fd-font-body, sans-serif); }
+.fd-rmodal-avatar { width: 110px; height: 110px; border-radius: 50%; margin: 4px auto 18px; display: flex; align-items: center; justify-content: center; overflow: hidden; background: var(--navy, #0b1120); color: var(--gold, #f0b429); font-weight: 700; font-size: 42px; line-height: 1; font-family: var(--fd-font-body, sans-serif); }
 .fd-rmodal-avatar img, .fdb-cmodal-strip button img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.fd-rmodal-name { font-size: 27px; margin: 0 0 4px; line-height: 1.15; }
+.fd-rmodal-name { font-size: 26px; margin: 0 0 4px; line-height: 1.15; }
 .fd-rmodal-secondary { color: var(--fd-text-muted, #5b6472); font-size: 14px; margin: 0 0 8px; }
 /* (0,2,0): orkui.css paints bare h3s a mid grey (#666, 5.4:1) that read as muted. */
 .fd-rmodal .fd-rmodal-name { font-family: var(--fd-font-heading); color: var(--fd-text, #1a2236); }
 html[data-theme="dark"] .fd-rmodal .fd-rmodal-name { color: #eef1f8; }
-.fd-rmodal-role { text-transform: uppercase; letter-spacing: .09em; font-size: 12.5px; font-weight: 700; color: var(--fd-gold-ink, #8a6a12); margin: 0 0 20px; }
-.fd-rmodal-bio { text-align: left; font-size: 15.5px; line-height: 1.7; color: var(--fd-text, #1a2236); white-space: pre-line; border-top: 1px solid var(--fd-border, #e2e6ec); padding-top: 18px; }
+.fd-rmodal-role { text-transform: uppercase; letter-spacing: .09em; font-size: 12px; font-weight: 700; color: var(--fd-gold-ink, #8a6a12); margin: 0 0 20px; }
+.fd-rmodal-bio { text-align: left; font-size: 16px; line-height: 1.7; color: var(--fd-text, #1a2236); white-space: pre-line; border-top: 1px solid var(--fd-border, #e2e6ec); padding-top: 18px; }
 /* Actions: the contact mailto is the PRIMARY action (filled), the profile link
    the secondary (outlined) beneath it. Both toggle via [hidden], and both set
    their own display, so the [hidden] rule is restated. */
@@ -1154,12 +1148,11 @@ html[data-theme="dark"] .fd-rmodal .fd-rmodal-name { color: #eef1f8; }
 .fd-rmodal-contact:hover { filter: brightness(1.25); color: #fff; }
 .fd-rmodal-profile { background: transparent; color: var(--fd-text, #1a2236); border: 1px solid var(--fd-border, #e2e6ec); }
 .fd-rmodal-profile:hover { border-color: var(--gold, #f0b429); color: var(--fd-text, #1a2236); }
-.fd-rmodal-contact:focus-visible, .fd-rmodal-profile:focus-visible { outline: 2px solid var(--gold, #f0b429); outline-offset: 3px; }
 html[data-theme="dark"] .fd-rmodal-contact { background: var(--gold, #f0b429); border-color: var(--gold, #f0b429); color: #0b1120; }
 html[data-theme="dark"] .fd-rmodal-contact:hover { filter: brightness(1.08); color: #0b1120; }
 html[data-theme="dark"] .fd-rmodal-profile { color: #e8ecf1; border-color: #3a4766; }
 
-@media (max-width: 520px) { .fd-rmodal-card { padding: 28px 20px 24px; } .fd-rmodal-name { font-size: 23px; } }
+@media (max-width: 520px) { .fd-rmodal-card { padding: 28px 20px 24px; } .fd-rmodal-name { font-size: 26px; } }
 
 /* ---- heading block (was inline style element in frontdoor/blocks/heading.tpl) ---- */
 /* Reset the global orkui.css h1-h6 gray-box styling for this block's heading. */
@@ -1220,18 +1213,18 @@ html[data-theme="dark"] .fd-rmodal-profile { color: #e8ecf1; border-color: #3a47
     text-shadow: none;
     margin: 0;
     color: var(--ink, #1a2236);
-    font-family: Georgia, "Times New Roman", serif;
+    font-family: var(--fd-font-heading);
     line-height: 1.25;
 }
-.fdb-heading-wrap .fdb-heading-1 { font-size: 40px; }
-.fdb-heading-wrap .fdb-heading-2 { font-size: 34px; }
+.fdb-heading-wrap .fdb-heading-1 { font-size: 42px; }
+.fdb-heading-wrap .fdb-heading-2 { font-size: 32px; }
 .fdb-heading-wrap .fdb-heading-3 { font-size: 26px; }
-.fdb-heading-wrap .fdb-heading-4 { font-size: 21px; }
+.fdb-heading-wrap .fdb-heading-4 { font-size: 20px; }
 /* Author-chosen size, independent of the level. After the level rules so it wins. */
-.fdb-heading-wrap .fdb-size-sm { font-size: 21px; }
+.fdb-heading-wrap .fdb-size-sm { font-size: 20px; }
 .fdb-heading-wrap .fdb-size-md { font-size: 26px; }
-.fdb-heading-wrap .fdb-size-lg { font-size: 34px; }
-.fdb-heading-wrap .fdb-size-xl { font-size: 40px; }
+.fdb-heading-wrap .fdb-size-lg { font-size: 32px; }
+.fdb-heading-wrap .fdb-size-xl { font-size: 42px; }
 /* Rich-text "Text size" spans; em so they scale with the surrounding copy. */
 .fdb-text-sm { font-size: .85em; }
 .fdb-text-lg { font-size: 1.25em; }
@@ -1247,12 +1240,12 @@ html[data-theme="dark"] .fdb-heading-wrap .fdb-heading {
    above so the pair stays adjacent and in order. The !important is kept
    as-is: removing it is a behaviour change and belongs in its own pass. */
 @media (max-width: 680px) {
-    .fdb-heading-wrap .fdb-heading-1 { font-size: 30px !important; }
+    .fdb-heading-wrap .fdb-heading-1 { font-size: 32px !important; }
     .fdb-heading-wrap .fdb-heading-2 { font-size: 26px !important; }
-    .fdb-heading-wrap .fdb-size-sm { font-size: 21px !important; }
-    .fdb-heading-wrap .fdb-size-md { font-size: 24px !important; }
+    .fdb-heading-wrap .fdb-size-sm { font-size: 20px !important; }
+    .fdb-heading-wrap .fdb-size-md { font-size: 26px !important; }
     .fdb-heading-wrap .fdb-size-lg { font-size: 26px !important; }
-    .fdb-heading-wrap .fdb-size-xl { font-size: 30px !important; }
+    .fdb-heading-wrap .fdb-size-xl { font-size: 32px !important; }
 }
 
 /* ---- park quick-facts strip (was inline style element in frontdoor/_park_strip.tpl).
@@ -1264,7 +1257,7 @@ html[data-theme="dark"] .fdb-heading-wrap .fdb-heading {
     /* --fd-font-scale is a LENGTH (`calc(1rem * ratio)`), so the multiplier here
        must be unitless and the fallback must carry the unit. `* .9375rem` is
        rem x rem: invalid, and the whole font-size declaration is dropped. */
-    font-size: calc(var(--fd-font-scale, 1rem) * .9375); }
+    font-size: var(--fd-font-scale, 1rem); }
 .pk-strip i { margin-right: 6px; opacity: .8; }
 
 @media (max-width: 520px) { .pk-strip { font-size: calc(var(--fd-font-scale, 1rem) * .875); } }
@@ -1306,15 +1299,8 @@ html[data-theme="dark"] .fdb-rawhtml-empty code { background: rgba(255,255,255,.
 @media (max-width: 480px) { .fdb-steps-grid { grid-template-columns: 1fr !important; } }
 
 /* ---- CMS draft-preview banner (was inline style element in Cms_preview.tpl) ----
-   Cms_preview is an in-shell CMS surface: it includes _assets_public.tpl
-   (frontdoor.css, blocks.css, blog.css) and _assets_inshell.tpl
-   (orkshell-interop.css), and nothing else. It does NOT link orgsite.css — that
-   file is added by Site_shell.tpl alone — so the org-site chrome sheet is not an
-   option here. orkshell-interop.css is reserved for rules that exist only to
-   out-specify an ORK selector, and this banner names none, so of the sheets
-   Cms_preview actually serves, blocks.css is the one that fits: it is the
-   render_blocks.tpl companion, and the preview page's whole job is to render
-   those blocks with this banner pinned above them.
+   It sits here because this is the render_blocks.tpl companion, and the preview
+   page's whole job is to render those blocks with this banner above them.
 
    Deliberately NOT scoped under .fd-page: the banner is a sibling of the
    .fd-page wrapper, not a descendant. */
@@ -1344,7 +1330,7 @@ html[data-theme="dark"] .cms-preview-banner {
     padding: 2px 10px;
     text-transform: uppercase;
     letter-spacing: .06em;
-    font-size: 11px;
+    font-size: 12px;
 }
 
 .cms-preview-banner .cms-preview-title {
@@ -1367,7 +1353,7 @@ html[data-theme="dark"] .cms-preview-banner {
     color: #fff;
     border: none;
     border-radius: 6px;
-    font-size: 13px;
+    font-size: 14px;
     font-weight: 600;
     cursor: pointer;
     box-shadow: 0 1px 3px rgba(0, 0, 0, .25);
@@ -1436,7 +1422,7 @@ html[data-theme="dark"] .cms-preview-banner .cms-preview-publish:hover {
 .fdb-catalog-head .fd-kicker { margin-bottom: 8px; }
 /* text-align restated: orkui.css justifies every bare <p>, which beats the
    inherited centring from .fdb-catalog-head. */
-.fdb-catalog-sub { margin: 6px auto 0; max-width: 640px; font-size: 15px; text-align: center; }
+.fdb-catalog-sub { margin: 6px auto 0; max-width: 640px; font-size: 16px; text-align: center; }
 
 .fdb-catalog-grid {
     list-style: none;
@@ -1522,8 +1508,7 @@ html[data-theme="dark"] .cms-preview-banner .cms-preview-publish:hover {
     overflow-wrap: anywhere;
 }
 .fdb-catalog-open:hover { text-decoration: underline; text-underline-offset: 3px; }
-.fdb-catalog-open:focus-visible { outline: 2px solid var(--fd-accent); outline-offset: 3px; border-radius: 3px; }
-.fdb-catalog-subtitle { font-size: 13px; color: var(--fd-text-muted); overflow-wrap: anywhere; }
+.fdb-catalog-subtitle { font-size: 14px; color: var(--fd-text-muted); overflow-wrap: anywhere; }
 .fdb-catalog-foot {
     display: flex;
     flex-wrap: wrap;
@@ -1533,7 +1518,7 @@ html[data-theme="dark"] .cms-preview-banner .cms-preview-publish:hover {
     margin-top: auto;
     padding-top: 12px;
 }
-.fdb-catalog-price { font-size: 18px; font-weight: 800; letter-spacing: -.01em; }
+.fdb-catalog-price { font-size: 20px; font-weight: 800; letter-spacing: -.01em; }
 
 /* The Buy button. Primary + primary-contrast are a pair the theme editor keeps
    legible together, so an org's colours can't produce an unreadable button. */
@@ -1547,7 +1532,7 @@ html[data-theme="dark"] .cms-preview-banner .cms-preview-publish:hover {
     border-radius: 999px;
     background: var(--fd-primary);
     color: var(--fd-primary-contrast);
-    font-size: 13px;
+    font-size: 14px;
     font-weight: 700;
     line-height: 1.2;
     text-decoration: none;
@@ -1555,8 +1540,7 @@ html[data-theme="dark"] .cms-preview-banner .cms-preview-publish:hover {
 }
 .fdb-catalog-cta:hover { filter: brightness(1.15); color: var(--fd-primary-contrast); text-decoration: none; }
 .fdb-catalog-cta:active { transform: translateY(1px); }
-.fdb-catalog-cta:focus-visible { outline: 2px solid var(--fd-accent); outline-offset: 3px; }
-.fdb-catalog-cta i { font-size: 11px; opacity: .85; }
+.fdb-catalog-cta i { font-size: 12px; opacity: .85; }
 .fdb-catalog-cta.is-disabled {
     background: transparent;
     color: var(--fd-text-muted);
@@ -1580,7 +1564,7 @@ html[data-theme="dark"] .cms-preview-banner .cms-preview-publish:hover {
     border-radius: 999px;
     background: var(--fd-primary);
     color: var(--fd-primary-contrast);
-    font-size: 11px;
+    font-size: 12px;
     font-weight: 800;
     letter-spacing: .07em;
     line-height: 1.2;
@@ -1596,8 +1580,8 @@ html[data-theme="dark"] .cms-preview-banner .cms-preview-publish:hover {
 .fdb-catalog-badge[data-badge="going_soon"] { background: #b44a06; color: #fff; }
 .fdb-catalog-badge[data-badge="best_seller"] { background: #f0b429; color: #1a1205; }
 .fdb-catalog-badge[data-badge="sold_out"] { background: #4b5566; color: #fff; }
-.fdb-catalog-badge[data-badge="new"]::before { content: "\2726"; font-size: 10px; }
-.fdb-catalog-badge[data-badge="best_seller"]::before { content: "\2605"; font-size: 10px; }
+.fdb-catalog-badge[data-badge="new"]::before { content: "\2726"; font-size: 12px; }
+.fdb-catalog-badge[data-badge="best_seller"]::before { content: "\2605"; font-size: 12px; }
 /* Limited / Going Soon carry a live dot — the two badges that mean "act now". */
 .fdb-catalog-badge[data-badge="limited"]::before,
 .fdb-catalog-badge[data-badge="going_soon"]::before {
@@ -1745,18 +1729,18 @@ html[data-theme="dark"] .cms-preview-banner .cms-preview-publish:hover {
 }
 .fdb-cmodal-subtitle,
 .fdb-finder-or { color: var(--fd-text-muted); font-size: 14px; }
-.fdb-cmodal-price { font-size: 24px; font-weight: 800; }
+.fdb-cmodal-price { font-size: 26px; font-weight: 800; }
 .fdb-cmodal-desc {
     width: 100%;
     padding-top: 12px;
     border-top: 1px solid var(--fd-border);
-    font-size: 15px;
+    font-size: 16px;
     line-height: 1.65;
     white-space: pre-line;
     overflow-wrap: anywhere;
 }
 .fdb-cmodal-cta,
-.fdb-cmodal-soldout { margin: 6px 0 0; min-height: 46px; padding: 11px 22px; font-size: 15px; }
+.fdb-cmodal-soldout { margin: 6px 0 0; min-height: 46px; padding: 11px 22px; font-size: 16px; }
 .fdb-cmodal-nav {
     display: flex;
     align-items: center;
@@ -1777,15 +1761,10 @@ html[data-theme="dark"] .cms-preview-banner .cms-preview-publish:hover {
     background: none;
     color: var(--fd-text);
     font: inherit;
-    font-size: 13px;
+    font-size: 14px;
     cursor: pointer;
 }
 .fdb-cmodal-step:hover { background: var(--fd-surface); }
-.fdb-cmodal-close:focus-visible,
-.fdb-cmodal-strip button:focus-visible,
-.fdb-cmodal-step:focus-visible,
-.fdb-finder-btn:focus-visible,
-.fdb-finder-input:focus-visible { outline: 2px solid var(--fd-accent); outline-offset: 2px; }
 .fdb-cmodal-count { font-size: 12px; color: var(--fd-text-muted); }
 
 @media (max-width: 720px) {
@@ -1794,7 +1773,7 @@ html[data-theme="dark"] .cms-preview-banner .cms-preview-publish:hover {
     .fdb-cmodal-media { padding: 12px; }
     .fdb-cmodal-stage { aspect-ratio: 4 / 3; }
     .fdb-cmodal-info { padding: 18px 18px 16px; }
-    .fdb-cmodal-card .fdb-cmodal-title { font-size: 22px; }
+    .fdb-cmodal-card .fdb-cmodal-title { font-size: 20px; }
     .fdb-cmodal-cta,
     .fdb-cmodal-soldout { align-self: stretch; justify-content: center; }
 }
@@ -1859,7 +1838,7 @@ html[data-theme="dark"] .cms-preview-banner .cms-preview-publish:hover {
     min-height: 1.5em;
     margin: 14px 0 0;
     color: var(--fd-text-muted);
-    font-size: 15px;
+    font-size: 16px;
 }
 
 .fdb-finder-status.is-error { color: var(--fd-text); font-weight: 700; }
@@ -1898,7 +1877,7 @@ html[data-theme="dark"] .cms-preview-banner .cms-preview-publish:hover {
 .fdb-finder-name {
     margin: 0;
     font-family: var(--fd-font-heading);
-    font-size: 19px;
+    font-size: 20px;
     line-height: 1.25;
     color: var(--fd-text);
 }
@@ -1911,12 +1890,12 @@ html[data-theme="dark"] .cms-preview-banner .cms-preview-publish:hover {
 .fdb-finder-sub,
 .fdb-finder-wx {
     color: var(--fd-text-muted);
-    font-size: 13.5px;
+    font-size: 14px;
     line-height: 1.45;
 }
 
 .fdb-finder-when {
-    font-size: 15px;
+    font-size: 16px;
     font-weight: 600;
     line-height: 1.4;
 }
@@ -1937,7 +1916,7 @@ html[data-theme="dark"] .cms-preview-banner .cms-preview-publish:hover {
 
 .fdb-finder-more {
     margin: 18px 0 0;
-    font-size: 15px;
+    font-size: 16px;
 }
 
 @media (max-width: 600px) {

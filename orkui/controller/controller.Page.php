@@ -35,6 +35,7 @@ class Controller_Page extends Controller
         // Distinct from the front-door home: still a CMS-styled public page, so the
         // brand serif (MedievalSharp) must load (default.theme gates on this flag).
         $this->data['IsCmsPage'] = true;
+        $this->_usePublicShell();
         // Global-scope CMS pages are the Amtgard-level site, so the tab reads
         // "Amtgard - About" / "Amtgard - Mission" rather than the in-app "ORK 3:".
         $this->data['SiteTitleOrg'] = self::PUBLIC_SITE_BRAND;

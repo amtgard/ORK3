@@ -44,10 +44,11 @@ $blogPageHref = function ($p) use ($blogTag) {
 <?php // Blog markup (.blog-*) renders here, so opt into the blog CSS layer. ?>
 <?php $fdWantBlog = true; ?>
 <?php include $fdDir . '_assets_public.tpl'; ?>
-<?php include $fdDir . '_assets_inshell.tpl'; ?>
+<?php include $fdDir . '_assets_site.tpl'; ?>
 
-<div class="fd-page">
+<div class="fd-page fd-org">
 <?php include $fdDir . 'site_header.tpl'; ?>
+<main id="fd-main" class="fd-main" tabindex="-1">
 <div class="blog-wrap">
     <div class="blog-head">
         <h1 class="blog-title fd-serif">Amtgard News</h1>
@@ -115,5 +116,7 @@ $blogPageHref = function ($p) use ($blogTag) {
         <?php endif; ?>
     <?php endif; ?>
 </div>
+</main>
+<?php include $fdDir . 'site_footer.tpl'; ?>
 </div>
 <script src="<?= $fdAssetBase ?>js/frontdoor.js?v=<?= @filemtime($fdDir . 'js/frontdoor.js') ?>"></script>

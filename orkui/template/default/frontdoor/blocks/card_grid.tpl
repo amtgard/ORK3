@@ -41,7 +41,7 @@ if (
         <?php endif; ?>
 
         <?php if (!empty($subheading)): ?>
-            <p class="fd-body-text" style="margin:6px 0 0;font-size:15px;">
+            <p class="fd-body-text" style="margin:6px 0 0;font-size:16px;">
                 <?= htmlspecialchars($subheading, ENT_QUOTES) ?>
             </p>
         <?php endif; ?>
@@ -69,7 +69,7 @@ if (
                     <?php endif; ?>
                     <div class="fd-path-scrim"></div>
                     <div class="fd-path-label">
-                        <div class="fd-serif" style="font-size:22px;">
+                        <div class="fd-serif" style="font-size:20px;">
                             <?php if (!empty($icon)): ?><i class="fas <?= htmlspecialchars($icon, ENT_QUOTES) ?>" style="margin-right:7px;color:var(--gold);"></i><?php endif; ?>
                             <?= htmlspecialchars($title, ENT_QUOTES) ?>
                             <?php if (!$hasHref): ?><span class="fd-path-badge">Coming soon</span><?php endif; ?>

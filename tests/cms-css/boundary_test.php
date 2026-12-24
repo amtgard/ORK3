@@ -9,7 +9,12 @@
 // separation actually protects is observable at runtime and cannot be spelled
 // around:
 //
-//     A standalone public org site must serve ZERO bytes of ORK CRM CSS.
+//     A public page must serve ZERO bytes of ORK CRM CSS.
+//
+// Since December 2026 that means EVERY public page. Amtgard's own home page, CMS
+// pages and news ('shell' tier below, for their history) wear the same clean
+// shell as kingdom and park sites; the one difference left is analytics, which
+// only they serve.
 //
 // So this test does not read source. It fetches the real surfaces off a running
 // app and asserts on the HTML that is actually served:
@@ -18,9 +23,8 @@
 //      from what actually exists in orkui/template/default/style/, plus
 //      cms-admin.css and orkshell-interop.css) and by SHAPE (nothing served out
 //      of a style/ directory, however the href is spelled);
-//   2. the IN-SHELL surfaces (front door, Blog/index) still link orkui.css +
-//      tokens.css + orkshell-interop.css — so "fixing" (1) by breaking the shell
-//      fails here instead of shipping;
+//   2. the ORK itself (Directory) still links orkui.css, tokens.css and orkui.js
+//      — so "fixing" (1) by breaking the shell fails here instead of shipping;
 //   3. stylesheet ORDER holds on every surface (frontdoor → blocks → blog →
 //      orgsite / orkshell-interop). Order is load-bearing: blocks.css and
 //      blog.css were split off the END of frontdoor.css and several of their
@@ -616,7 +620,7 @@ function class_tokens($html)
 // hand-written entries stay because they are NOT under style/: cms-admin.css is
 // the OGRE admin's, orkshell-interop.css is the CMS's ORK-shell layer, and
 // neither belongs on a standalone org site either.
-$CRM_CSS = array('cms-admin.css', 'orkshell-interop.css');
+$CRM_CSS = array('cms-admin.css');
 $styleDir = __DIR__ . '/../../orkui/template/default/style';
 $derived  = array();
 $rii = @new RecursiveIteratorIterator(new RecursiveDirectoryIterator($styleDir, FilesystemIterator::SKIP_DOTS));
@@ -635,12 +639,12 @@ if (!$derived) {
 
 // The in-shell tier must keep these three. Asserting it is what stops someone
 // from satisfying the org-site rule by unlinking the CRM stylesheets globally.
-$SHELL_REQUIRED = array('orkui.css', 'tokens.css', 'orkshell-interop.css');
+$SHELL_REQUIRED = array('orkui.css', 'tokens.css');
 
 // Cascade order, low to high. Only the names PRESENT on a surface are compared,
 // so "orgsite.css or orkshell-interop.css last" falls out of one list — the two
 // never co-occur.
-$CASCADE = array('frontdoor.css', 'blocks.css', 'blog.css', 'orgsite.css', 'orkshell-interop.css');
+$CASCADE = array('frontdoor.css', 'blocks.css', 'blog.css', 'orgsite.css');
 
 // ORK application-shell selectors, the same three C1 forbids on the public tier.
 $ORK_SELECTORS = array('#theme_container', '#newmenu', '.ork-');
@@ -920,7 +924,7 @@ echo "Base: $BASE — " . count($orgPages) . " org surface(s), " . count($shellP
 // ---------------------------------------------------------------------------
 // 1. A standalone public org site serves ZERO bytes of ORK CRM CSS.
 // ---------------------------------------------------------------------------
-foreach ($orgPages as $p) {
+foreach ($pages as $p) {
     surface($p['label']);
     $sheets = stylesheets($p['body']);
     foreach ($CRM_CSS as $crm) {
@@ -954,13 +958,17 @@ foreach ($orgPages as $p) {
 //    Without this, deleting the links from default.theme would turn the whole
 //    suite green while breaking every page inside the ORK shell.
 // ---------------------------------------------------------------------------
-foreach ($shellPages as $p) {
-    surface($p['label']);
-    $sheets = stylesheets($p['body']);
+// The ORK itself must still get its own stylesheets and script, or the checks
+// above could be passing because the app is broken.
+$orkPage = http_get($UI . 'Directory');
+if (is_array($orkPage) && $orkPage[0] === 200) {
+    surface('front door /');
+    $sheets = stylesheets($orkPage[1]);
     foreach ($SHELL_REQUIRED as $need) {
-        check("in-shell surface links $need — {$p['label']}", in_array($need, $sheets, true));
+        check("the ORK itself links $need — Directory", in_array($need, $sheets, true));
     }
-    check("in-shell surface does NOT link cms-base.css — {$p['label']}", !in_array('cms-base.css', $sheets, true));
+    check('the ORK itself links orkui.js — Directory', strpos($orkPage[1], $ORK_APP_JS) !== false);
+    check('the ORK itself does NOT link cms-base.css — Directory', !in_array('cms-base.css', $sheets, true));
 }
 
 // ---------------------------------------------------------------------------
@@ -1030,7 +1038,7 @@ foreach ($pages as $p) {
 //    The theme-token block IS inline and legitimate; what it may never contain
 //    is a rule naming the ORK application shell.
 // ---------------------------------------------------------------------------
-foreach ($orgPages as $p) {
+foreach ($pages as $p) {
     surface($p['label']);
     $bad = array();
     foreach (inline_styles($p['body']) as $css) {
@@ -1101,11 +1109,7 @@ foreach ($pages as $p) {
     // #theme_container, so it may exist ONLY in orkshell-interop.css, which a
     // standalone org site never loads. Checked in both directions.
     $armour = '#html\[data-theme="dark"\]\s+\#theme_container\s+\.fd-body-text\s+a\b#is';
-    if ($p['tier'] === 'shell') {
-        check("dark-mode #theme_container armour is served — {$p['label']}", (bool) preg_match($armour, $css));
-    } else {
-        check("org site is served no #theme_container armour — {$p['label']}", !preg_match($armour, $css));
-    }
+    check("no #theme_container armour is served — {$p['label']}", !preg_match($armour, $css));
 }
 
 // ---------------------------------------------------------------------------
@@ -1138,17 +1142,13 @@ foreach ($shellPages as $p) {
 //    is what stops it from being won by deleting the <script> outright, which
 //    would take jQuery away from the entire CRM.
 // ---------------------------------------------------------------------------
-foreach ($orgPages as $p) {
+foreach ($pages as $p) {
     surface($p['label']);
     check("org site links no orkui.js — {$p['label']}", strpos($p['body'], $ORK_APP_JS) === false);
     // "Serves no CRM JS" must not be achievable by serving no JS at all: the
     // org tier's own behaviour layer (carousel, mobile nav, roster modal) has
     // to still be there.
     check("org site still links frontdoor.js — {$p['label']}", strpos($p['body'], 'frontdoor/js/frontdoor.js') !== false);
-}
-foreach ($shellPages as $p) {
-    surface($p['label']);
-    check("in-shell surface still links orkui.js — {$p['label']}", strpos($p['body'], $ORK_APP_JS) !== false);
 }
 
 // ---------------------------------------------------------------------------
@@ -1195,7 +1195,7 @@ foreach ($CRM_CSS as $sheet) {
     $JS_INJECTION['#' . preg_quote($sheet, '#') . '#i'] = "names $sheet";
 }
 
-foreach ($orgPages as $p) {
+foreach ($pages as $p) {
     surface($p['label']);
     $bodies = array();
     foreach (script_urls($p['body'], $BASE) as $u) {
@@ -1229,61 +1229,6 @@ foreach ($orgPages as $p) {
             count($hits) === 0
         );
     }
-}
-
-// ---------------------------------------------------------------------------
-// 9b. A surface that hides the ORK navbar must not still reserve room for it.
-//
-//     orkui.css sets `body { padding-top: 48px }` to clear the fixed #newmenu bar.
-//     Every CMS surface in the shell tier hides #newmenu and ships its own
-//     marketing nav, so that clearance — plus the UA's 8px body margin — is 56px of
-//     dead space at the top of the page. orkshell-interop.css cancels it with
-//     `body.fd-home, body.cms-page { padding-top: 0; margin-top: 0 }`.
-//
-//     This is asserted because it has already been lost once, silently: commit
-//     d370795f removed the rule as collateral while deleting an unrelated block
-//     from the same file, and it stayed missing for 40 commits and several review
-//     rounds because nothing checked for it. The front door carried 72px of dead
-//     space that whole time. A rule whose absence is invisible to every gate is a
-//     rule that needs a test.
-// ---------------------------------------------------------------------------
-$interopCss = null;
-foreach ($shellPages as $p) {
-    surface($p['label']);
-
-    // The surface must actually be one that hides the navbar, or the rule is moot.
-    $hidesNavbar = (bool) preg_match('/<body[^>]*class="[^"]*\b(fd-home|cms-page)\b/i', $p['body']);
-    check("shell surface carries fd-home or cms-page — {$p['label']}", $hidesNavbar);
-    if (!$hidesNavbar) {
-        continue;
-    }
-
-    if ($interopCss === null) {
-        $href = null;
-        foreach (stylesheet_hrefs($p['body']) as $u) {
-            if (strpos($u, 'orkshell-interop.css') !== false) {
-                $href = $u;
-                break;
-            }
-        }
-        // http_get() returns array($code, $body), not a string.
-        $resp       = ($href !== null) ? http_get($href) : null;
-        $interopCss = (is_array($resp) && (int) $resp[0] === 200) ? (string) $resp[1] : '';
-        check('orkshell-interop.css was fetchable for the navbar-clearance check', $interopCss !== '');
-    }
-
-    // Comment-stripped, so the explanatory prose above the rule cannot satisfy it.
-    $bare = preg_replace('#/\*.*?\*/#s', '', (string) $interopCss);
-    check(
-        "orkshell-interop.css cancels the navbar clearance for both body classes — {$p['label']}",
-        (bool) preg_match('/body\.fd-home\s*,\s*body\.cms-page\s*\{[^}]*padding-top:\s*0/i', $bare)
-            || ((bool) preg_match('/body\.fd-home[^{]*\{[^}]*padding-top:\s*0/i', $bare)
-                && (bool) preg_match('/body\.cms-page[^{]*\{[^}]*padding-top:\s*0/i', $bare))
-    );
-    check(
-        "…and the 8px UA body margin with it — {$p['label']}",
-        (bool) preg_match('/body\.(fd-home|cms-page)[^{]*\{[^}]*margin-top:\s*0/i', $bare)
-    );
 }
 
 // ---------------------------------------------------------------------------

@@ -43,10 +43,10 @@ if (empty($images)) {
         <<?= $mosaicTileTag ?> class="fd-mosaic-cta"<?php if ($mosaicHasCta): ?> href="<?= htmlspecialchars($mosaicCtaHref, ENT_QUOTES, 'UTF-8') ?>"<?php endif; ?>
             style="background:var(--navy);color:var(--fd-primary-contrast);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:14px;text-decoration:none">
             <?php if ($caption !== ''): ?>
-            <div class="fd-serif" style="font-size:22px;color:var(--gold)"><?= $caption ?></div>
+            <div class="fd-serif" style="font-size:20px;color:var(--gold)"><?= $caption ?></div>
             <?php endif; ?>
             <?php if ($mosaicHasCta): ?>
-            <div style="font-size:11px;opacity:.7;margin-top:4px"><?= htmlspecialchars($mosaicCtaLabel, ENT_QUOTES, 'UTF-8') ?> &rarr;</div>
+            <div style="font-size:12px;opacity:.7;margin-top:4px"><?= htmlspecialchars($mosaicCtaLabel, ENT_QUOTES, 'UTF-8') ?> &rarr;</div>
             <?php endif; ?>
         </<?= $mosaicTileTag ?>>
     <?php endif; ?>

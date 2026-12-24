@@ -55,13 +55,13 @@ if (
     <?php endif; ?>
 
     <?php if (!empty($rtHeading)): ?>
-        <h2 class="fd-sec-title" style="font-size:34px;margin-bottom:14px;">
+        <h2 class="fd-sec-title" style="font-size:32px;margin-bottom:14px;">
             <?= htmlspecialchars($rtHeading, ENT_QUOTES) ?>
         </h2>
     <?php endif; ?>
 
     <?php if (!empty($rtBody)): ?>
-        <div class="fd-body-text" style="max-width:680px;<?= $rtMarginAuto ?>font-size:18px;line-height:1.6;">
+        <div class="fd-body-text" style="max-width:680px;<?= $rtMarginAuto ?>font-size:20px;line-height:1.6;">
             <?php /* rich-text passthrough */ ?>
             <?= $rtBody ?>
         </div>

@@ -63,7 +63,7 @@ $efHasRows = count($efRows) > 0;
                                 <?= htmlspecialchars($efLabels['date'], ENT_QUOTES) ?>
                             </div>
                         <?php endif; ?>
-                        <div style="font-weight:700;font-size:15px;margin:4px 0;">
+                        <div style="font-weight:700;font-size:16px;margin:4px 0;">
                             <?= $efName ?>
                         </div>
                         <div class="fd-ev-sub">

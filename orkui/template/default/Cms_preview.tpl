@@ -38,13 +38,7 @@ $pvPublishUrl = UIR . ($pvKind === 'post' ? 'CmsAjax/publishpost' : 'CmsAjax/pub
 $pvIdField    = ($pvKind === 'post') ? 'post_id' : 'page_id';
 ?>
 <?php include $fdDir . '_assets_public.tpl'; ?>
-<?php if (!$pvLive) : // The live preview renders as a STANDALONE public document
-    // ($IsOrgSite), so it loads no orkui.css and the ORK-shell interop layer has
-    // nothing to interop with. The saved preview still renders inside the
-    // application shell and still needs it.
-    ?>
-<?php include $fdDir . '_assets_inshell.tpl'; ?>
-<?php endif; ?>
+<?php include $fdDir . '_assets_site.tpl'; ?>
 <?php
 // .cms-preview-* styling lives in frontdoor/css/blocks.css, which the
 // _assets_public.tpl include above links.
@@ -62,12 +56,26 @@ $pvIdField    = ($pvKind === 'post') ? 'post_id' : 'page_id';
 </div>
 
 <?php if (!empty($Message) && empty($fdBlocks)) : ?>
-<div class="fd-page">
+<div class="fd-page fd-org">
     <p style="padding:2rem;text-align:center;"><?= $h($Message) ?></p>
 </div>
 <?php else : ?>
-<div class="fd-page">
+<?php
+// The title is printed exactly as the published page prints it: once, unless a
+// block already supplies the heading. A home page never shows "Home".
+require_once $fdDir . '_helpers.tpl';
+$pvIsHome = $pvKind === 'page' && (string) ($PreviewPage['slug'] ?? '') === 'home';
+$pvShowH1 = $pvTitle !== '' && !$pvIsHome
+    && !fdBlocksHaveH1($fdBlocks, (string) ($SiteNavScopeType ?? ''), (int) ($SiteNavScopeId ?? 0));
+?>
+<div class="fd-page fd-org">
+<main id="fd-main" class="fd-main" tabindex="-1">
+<?php if ($pvShowH1) : ?>
+<?php $fdBlocks = $pvKind === 'page' ? fdDropRepeatedTitle($fdBlocks, $pvTitle) : $fdBlocks; ?>
+<div class="org-page-title-wrap"><h1 class="org-page-title"><?= $h($pvTitle) ?></h1></div>
+<?php endif; ?>
 <?php include $fdDir . 'render_blocks.tpl'; ?>
+</main>
 </div>
 <script src="<?= $fdAssetBase ?>js/frontdoor.js?v=<?= @filemtime($fdDir . 'js/frontdoor.js') ?>"></script>
 <?php endif; ?>

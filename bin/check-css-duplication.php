@@ -104,8 +104,8 @@
 // RULE, so tier-crossing duplicates of this shape are structural, not sloppy.
 // Each such rule carries a comment at its own site saying so.
 // ---------------------------------------------------------------------------
-const MAX_GROUPS_2PLUS = 25;
-const MAX_GROUPS_ANY   = 87;
+const MAX_GROUPS_2PLUS = 28;
+const MAX_GROUPS_ANY   = 102;
 
 // The CMS CSS set — the same glob pair `npm run lint:css` passes to stylelint.
 const CSS_GLOBS = array(

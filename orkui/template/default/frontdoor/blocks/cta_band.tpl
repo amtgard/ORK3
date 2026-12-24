@@ -89,7 +89,7 @@ if (
     <?php endif; ?>
 
     <?php if (!empty($links)): ?>
-        <div style="margin-top:18px;font-size:13px;opacity:.75;">
+        <div style="margin-top:18px;font-size:14px;opacity:.75;">
             <?= htmlspecialchars($links, ENT_QUOTES) ?>
         </div>
     <?php endif; ?>

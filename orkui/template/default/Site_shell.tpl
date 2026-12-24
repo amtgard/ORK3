@@ -29,66 +29,9 @@ $siteCrumbs      = (isset($SiteBreadcrumbs) && is_array($SiteBreadcrumbs)) ? $Si
 $siteHomeWarning = (isset($SiteHomeWarning) && $SiteHomeWarning !== '') ? (string) $SiteHomeWarning : '';
 $sitePageTitle   = isset($page_title) ? (string) $page_title : '';
 
-// $fdHasBlockH1: does a content block already supply the page's one and only
-// <h1>? Three block types can. Two of them — park_hero and kingdom_hero — are
-// ORG HEROES: each renders the org's own name as the page's <h1> whenever it is
-// in its own scope (park_hero.tpl:186, kingdom_hero.tpl:122), and each returns
-// before emitting anything outside it (fdScopedOrgId()). Leaving them out of
-// this test is what put a meaningless 2rem "<h1>Home</h1>" above the crest on
-// every seeded park and kingdom home page, with a second <h1> underneath it —
-// precisely the failure the comment below warns about. The third is the
-// hero_carousel, whose test is genuinely conditional; the editor's Level control
-// (fieldNumSelect(block, 'level', …) in script/cms-block-editor.js) offers
-// H2/H3/H4 only, so no authored heading block is ever level 1. If H1 is ever
-// added to that Level control, a level-1 test MUST be added here with it or such
-// a page renders two <h1>s. When this stays false the fallback page-title <h1>
-// below runs, so the outline always has exactly one top heading (WCAG 1.3.1).
-//
-// The test mirrors what hero_carousel.tpl ACTUALLY renders, not merely that a
-// slides array exists: that partial drops slides with no image/headline/subcopy/
-// kicker, and gives the <h1> to the FIRST surviving slide only when its headline
-// is non-empty (later slides get <h2>). An image-only first slide — the shape the
-// editor seeds — therefore renders an <img> and no heading at all, so anything
-// looser than "first renderable slide has a headline" would suppress the fallback
-// on a page that ships ZERO h1s. Headline test is `!== ''` with no trim, matching
-// hero_carousel.tpl. The slide filter is fdHeroRenderableSlides() in
-// frontdoor/_helpers.tpl, which hero_carousel.tpl calls too, so the two cannot
-// drift. (org_header.tpl below also require_once's the helpers, but this loop
-// runs before that include.)
 require_once $fdDir . '_helpers.tpl';
-$fdHasBlockH1 = false;
-// An org hero emits its <h1> whenever it is rendering in its own scope, which
-// is the same test the partial itself returns on. Kept as one list in one place
-// so a new org hero is added here with it. (kingdom_hero also self-suppresses
-// when the kingdom resolves to nothing at all — no name, no tagline, no CTA, no
-// device — which for a site that exists because that kingdom exists means a
-// deleted org row, not an authoring state; the cost there is an outline with no
-// <h1>, never two.)
-$fdOrgHeroScopes = array('park_hero' => 'park', 'kingdom_hero' => 'kingdom');
-$fdScopeType     = isset($SiteNavScopeType) ? (string) $SiteNavScopeType : '';
-$fdScopeId       = isset($SiteNavScopeId) ? (int) $SiteNavScopeId : 0;
-foreach ($fdBlocks as $fdBlock) {
-    if (empty($fdBlock['enabled'])) {
-        continue;
-    }
-    $fdBlockType = isset($fdBlock['type']) ? (string) $fdBlock['type'] : '';
-    if (isset($fdOrgHeroScopes[$fdBlockType])) {
-        if ($fdScopeType === $fdOrgHeroScopes[$fdBlockType] && $fdScopeId > 0) {
-            $fdHasBlockH1 = true;
-            break;
-        }
-        continue;
-    }
-    if ($fdBlockType !== 'hero_carousel') {
-        continue;
-    }
-    $fdSlides = (isset($fdBlock['fields']['slides']) && is_array($fdBlock['fields']['slides'])) ? $fdBlock['fields']['slides'] : [];
-    $fdRenderable = fdHeroRenderableSlides($fdSlides);
-    if (!empty($fdRenderable) && (string) ($fdRenderable[0]['headline'] ?? '') !== '') {
-        $fdHasBlockH1 = true;
-        break;
-    }
-}
+// Does a block already print the page's one <h1>? (fdBlocksHaveH1, _helpers.tpl)
+$fdHasBlockH1 = fdBlocksHaveH1($fdBlocks, $SiteNavScopeType ?? '', $SiteNavScopeId ?? 0);
 
 // A standalone org site never opts into the blog CSS layer ($fdWantBlog), in ANY
 // mode — not even 'blog'/'post'. The 'post' branch below renders .org-post* and
@@ -102,7 +45,7 @@ foreach ($fdBlocks as $fdBlock) {
 // tests/cms-css/boundary_test.php asserts this against the running app.
 ?>
 <?php include $fdDir . '_assets_public.tpl'; ?>
-<link rel="stylesheet" href="<?= $fdAssetBase ?>css/orgsite.css?v=<?= @filemtime($fdDir . 'css/orgsite.css') ?>">
+<?php include $fdDir . '_assets_site.tpl'; ?>
 <div class="fd-page fd-org">
 <?php if (!empty($SitePreview)) : ?>
 <?php // .org-preview-banner styling lives in frontdoor/css/orgsite.css. ?>
@@ -112,6 +55,7 @@ foreach ($fdBlocks as $fdBlock) {
 </div>
 <?php endif; ?>
 <?php include $fdDir . 'org_header.tpl'; ?>
+<main id="fd-main" class="fd-main" tabindex="-1">
 <?php // A 404 stub pays two uncached Park queries for chrome nobody asked for. ?>
 <?php if ($siteMode !== 'notfound') {
     include $fdDir . '_park_strip.tpl';
@@ -210,7 +154,14 @@ foreach ($fdBlocks as $fdBlock) {
     // site name (home) to the page's <h1>. Purely an outline fix; visual weight is
     // class-driven, and .org-page-title in frontdoor/css/orgsite.css resets the
     // orkui global heading gray-box.
-    $fdTitleH1 = $sitePageTitle !== '' ? $sitePageTitle : (isset($SiteName) ? (string) $SiteName : '');
+    $fdSiteName = isset($SiteName) ? (string) $SiteName : '';
+    $fdTitleH1  = $sitePageTitle !== '' ? $sitePageTitle : $fdSiteName;
+    if ($siteMode === 'home' && $fdSiteName !== '') {
+        $fdTitleH1 = $fdSiteName;       // "Home" tells nobody where they are
+    }
+    if (!$fdHasBlockH1) {
+        $fdBlocks = fdDropRepeatedTitle($fdBlocks, $fdTitleH1);
+    }
     ?>
     <?php if (!$fdHasBlockH1 && trim($fdTitleH1) !== '') : ?>
     <?php // .org-page-title-wrap / .org-page-title styling lives in frontdoor/css/orgsite.css. ?>
@@ -220,6 +171,7 @@ foreach ($fdBlocks as $fdBlock) {
     <?php endif; ?>
     <?php include $fdDir . 'render_blocks.tpl'; ?>
 <?php endif; ?>
+</main>
 <?php include $fdDir . 'org_footer.tpl'; ?>
 </div>
 <script src="<?= $fdAssetBase ?>js/frontdoor.js?v=<?= @filemtime($fdDir . 'js/frontdoor.js') ?>"></script>

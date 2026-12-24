@@ -484,6 +484,7 @@ class Controller
         // otherwise fall back to the hardcoded Model_FrontDoor defaults so the front
         // door always renders even before the home page is seeded.
         $this->data[ 'IsFrontDoor' ] = true;
+        $this->_usePublicShell();
         // Browser-tab identity: public site pages read "{Org} - {Page}". The front
         // door is the Amtgard-level site, so "Amtgard - Home". See
         // Controller::PUBLIC_SITE_BRAND and the <title> block in default.theme.
@@ -574,6 +575,18 @@ class Controller
         ));
     }
 
+    /**
+     * Put an Amtgard-level public page (home, CMS page, news) in the clean
+     * full-width shell the kingdom and park sites use: no ORK menu, stylesheet or
+     * script. $IsPublicSite keeps the website's own Tag Manager container, which
+     * kingdom and park sites do not load.
+     */
+    protected function _usePublicShell()
+    {
+        $this->data['IsOrgSite']    = true;
+        $this->data['IsPublicSite'] = true;
+    }
+
     /** Resolve the active front-door theme into $data['fdThemeCss'] (global scope, v1). */
     protected function _attachFrontDoorTheme()
     {
@@ -581,6 +594,10 @@ class Controller
         $css = (string) $this->CmsTheme->get_active_css('global', 0);
         if ($css !== '') {
             $this->data['fdThemeCss'] = $css;
+        }
+        $rootCss = (string) $this->CmsTheme->get_active_root_css('global', 0);
+        if ($rootCss !== '') {
+            $this->data['fdThemeCssRoot'] = $rootCss;
         }
         // Only the families the global front door actually uses.
         $fontQuery = (string) $this->CmsTheme->get_active_font_query('global', 0);

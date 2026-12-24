@@ -857,11 +857,10 @@ class Controller_Cms extends Controller
 
         $this->template = 'Cms_preview.tpl';
         $this->data['IsFrontDoor'] = false;
-        // Same flag Controller_Page/Controller_Blog set: default.theme turns it into
-        // <body class="cms-page">, which hides #newmenu and zeroes the shell's
-        // padding-top/margin. Without it the preview was the only in-shell CMS
-        // surface carrying the app navbar plus ~56px of dead space.
+        // The clean public shell, so a preview looks like the page it previews.
+        // Not $IsPublicSite: a preview must not be counted by Tag Manager.
         $this->data['IsCmsPage']   = true;
+        $this->data['IsOrgSite']   = true;
         $this->data['no_index']    = true;
         // Cms_preview.tpl emits window.CMS_CSRF from $CmsCsrf so the preview's
         // inline editor actions carry the token. The constructor already set it
@@ -906,6 +905,10 @@ class Controller_Cms extends Controller
         $themeCss = (string)$this->CmsTheme->get_active_css((string)$scope['type'], (int)$scope['id']);
         if ($themeCss !== '') {
             $this->data['fdThemeCss'] = $themeCss;
+        }
+        $rootCss = (string)$this->CmsTheme->get_active_root_css((string)$scope['type'], (int)$scope['id']);
+        if ($rootCss !== '') {
+            $this->data['fdThemeCssRoot'] = $rootCss;
         }
         // Only the families this scope actually uses (CmsTheme::GetActiveFontQuery).
         $fontQuery = (string)$this->CmsTheme->get_active_font_query((string)$scope['type'], (int)$scope['id']);

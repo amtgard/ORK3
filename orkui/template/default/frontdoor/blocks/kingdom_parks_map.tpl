@@ -155,7 +155,7 @@ $kpmKey = (defined('GOOGLE_MAPS_API_KEY') && GOOGLE_MAPS_API_KEY !== '')
             : '<div class="kpm-crest"><span class="kpm-crest-ph" style="color:' + hex + '"><i class="fas fa-shield-alt"></i></span></div>';
         var hero = crest
             + '<div class="kpm-hero-name" style="color:' + txt + '">' + loc.name + '</div>'
-            + (locLine ? '<div class="kpm-hero-loc" style="color:' + muted + '"><i class="fas fa-map-marker-alt" style="font-size:10px"></i>' + locLine + '</div>' : '');
+            + (locLine ? '<div class="kpm-hero-loc" style="color:' + muted + '"><i class="fas fa-map-marker-alt" style="font-size:12px"></i>' + locLine + '</div>' : '');
         var body = '';
         if (loc.dir) { body += '<div class="kpm-section-label">Directions</div><div class="kpm-section-text">' + loc.dir + '</div>'; }
         if (loc.desc) { body += '<div class="kpm-section-label">About</div><div class="kpm-section-text">' + loc.desc + '</div>'; }

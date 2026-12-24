@@ -71,13 +71,13 @@ $stBandStyle = $stIsDark ? ' style="background:var(--navy);color:var(--fd-primar
                 ?>
                 <div style="text-align:center;">
                     <?php if ($stN > 0): ?>
-                        <div style="width:54px;height:54px;border-radius:50%;background:var(--gold);color:#1a1205;font-weight:800;font-size:22px;display:flex;align-items:center;justify-content:center;margin:0 auto 12px;">
+                        <div style="width:54px;height:54px;border-radius:50%;background:var(--gold);color:#1a1205;font-weight:800;font-size:20px;display:flex;align-items:center;justify-content:center;margin:0 auto 12px;">
                             <?= $stN ?>
                         </div>
                     <?php endif; ?>
 
                     <?php if (!empty($stTitle)): ?>
-                        <div style="font-weight:700;font-size:17px;margin-bottom:6px;">
+                        <div style="font-weight:700;font-size:16px;margin-bottom:6px;">
                             <?= htmlspecialchars($stTitle, ENT_QUOTES) ?>
                         </div>
                     <?php endif; ?>

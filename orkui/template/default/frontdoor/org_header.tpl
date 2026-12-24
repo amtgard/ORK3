@@ -16,7 +16,7 @@
  * $SiteHomeUrl, $SiteSlug, $SiteNavScopeType, $SiteNavScopeId, UIR.
  */
 $uir          = defined('UIR') ? UIR : 'index.php?Route=';
-$siteName     = isset($SiteName) ? (string) $SiteName : '';
+$siteName     = trim((string) ($SiteName ?? '')) ?: 'Amtgard';
 $siteLogoUrl  = isset($SiteLogoUrl) ? (string) $SiteLogoUrl : '';
 $homeUrl      = isset($SiteHomeUrl) && $SiteHomeUrl !== '' ? (string) $SiteHomeUrl : $uir;
 $siteSlug     = isset($SiteSlug) ? (string) $SiteSlug : '';
@@ -76,12 +76,14 @@ if ($navScopeId > 0 && class_exists('APIModel')) {
 ?>
 <nav class="fd-nav fd-nav-org">
     <a class="fd-org-brand" href="<?= htmlspecialchars($homeUrl, ENT_QUOTES) ?>">
+        <?php // Logo, else the group's own crest, else its first letter. The name is
+              // always beside it, so the picture itself needs no description. ?>
         <?php if ($siteLogoUrl !== '') : ?>
-            <img class="fd-logo fd-org-logo" src="<?= htmlspecialchars($siteLogoUrl, ENT_QUOTES) ?>" alt="<?= htmlspecialchars($siteName !== '' ? $siteName : 'Site logo', ENT_QUOTES) ?>">
+            <img class="fd-logo fd-org-logo" src="<?= htmlspecialchars($siteLogoUrl, ENT_QUOTES) ?>" alt="" onerror="this.style.display='none'">
+        <?php else : ?>
+            <span class="fd-org-mark" aria-hidden="true"><?= htmlspecialchars(mb_strtoupper(mb_substr($siteName, 0, 1)), ENT_QUOTES) ?></span>
         <?php endif; ?>
-        <?php if ($siteName !== '') : ?>
-            <span class="fd-org-name"><?= htmlspecialchars($siteName, ENT_QUOTES) ?></span>
-        <?php endif; ?>
+        <span class="fd-org-name"><?= htmlspecialchars($siteName, ENT_QUOTES) ?></span>
     </a>
 
     <div class="fd-navlinks">
@@ -89,7 +91,7 @@ if ($navScopeId > 0 && class_exists('APIModel')) {
             <div class="fd-navitem">
                 <?php if (!empty($item['children'])) : ?>
                     <a href="<?= htmlspecialchars($safeHref($item['href']), ENT_QUOTES) ?>"<?= !empty($item['target']) ? ' target="' . htmlspecialchars($item['target'], ENT_QUOTES) . '" rel="noopener"' : '' ?> aria-haspopup="true" aria-expanded="false">
-                        <?= htmlspecialchars($item['label'], ENT_QUOTES) ?> <span aria-hidden="true">&#9660;</span>
+                        <?= htmlspecialchars($item['label'], ENT_QUOTES) ?>&nbsp;<span aria-hidden="true">&#9660;</span>
                     </a>
                     <div class="fd-dropdown">
                         <?php foreach ($item['children'] as $child) : ?>

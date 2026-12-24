@@ -2683,6 +2683,17 @@ class CmsSite extends CmsBase
         return '';
     }
 
+    /** Public URL of an org's own crest file, or '' when it has none. */
+    public function OrgCrestUrl($scopeType, $scopeId)
+    {
+        $path = $this->_heraldryPath($scopeType, $scopeId);
+        if ($path === '') {
+            return '';
+        }
+        $table = ($scopeType === 'park') ? 'park' : 'kingdom';
+        return rtrim(HTTP_HERALDRY, '/') . '/' . $table . '/' . basename($path) . '?v=' . (int) @filemtime($path);
+    }
+
     /** Parent kingdom of a park, or 0. */
     private function _parentKingdomIdForPark($parkId)
     {

@@ -473,3 +473,81 @@ if (!function_exists('fdEmptyBlockNotice')) {
         echo '<div class="fd-pad fd-empty">' . $message . '</div>';
     }
 }
+
+/**
+ * Do these blocks already print the page's one <h1>? If not, the shell prints the
+ * page title as the heading.
+ *
+ * Mirrors what the partials really render. park_hero and kingdom_hero print the
+ * org's name as <h1> in their own scope and nothing outside it. hero_carousel
+ * gives the <h1> to its first renderable slide, and only when that slide has a
+ * headline. A heading block can be stored as level 1. A new block type that prints
+ * an <h1> must be added here, or its page gets two.
+ */
+if (! function_exists('fdBlocksHaveH1')) {
+    function fdBlocksHaveH1($blocks, $scopeType = '', $scopeId = 0)
+    {
+        $orgHeroes = ['park_hero' => 'park', 'kingdom_hero' => 'kingdom'];
+        foreach ((array) $blocks as $block) {
+            if (! is_array($block) || empty($block['enabled'])) {
+                continue;
+            }
+            $type   = (string) ($block['type'] ?? '');
+            $fields = is_array($block['fields'] ?? null) ? $block['fields'] : [];
+            if (isset($orgHeroes[$type])) {
+                if ($scopeType === $orgHeroes[$type] && (int) $scopeId > 0) {
+                    return true;
+                }
+            } elseif ($type === 'hero_carousel') {
+                $slides = fdHeroRenderableSlides(is_array($fields['slides'] ?? null) ? $fields['slides'] : []);
+                if (! empty($slides) && (string) ($slides[0]['headline'] ?? '') !== '') {
+                    return true;
+                }
+            } elseif ($type === 'heading') {
+                if ((int) ($fields['level'] ?? 2) === 1 && trim((string) ($fields['text'] ?? '')) !== '') {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+}
+
+/**
+ * The page title is printed as the page's heading, so a first block that opens
+ * with the same words would say it twice. Drop that one repeat: a heading block
+ * goes, and any other first block loses only its own title. Starter pages were
+ * written before the shell printed the title, so this covers stored pages too.
+ */
+if (! function_exists('fdDropRepeatedTitle')) {
+    function fdDropRepeatedTitle($blocks, $title)
+    {
+        $norm = function ($text) {
+            $text = html_entity_decode(strip_tags((string) $text), ENT_QUOTES, 'UTF-8');
+            return mb_strtolower(trim(preg_replace('/[\s\p{P}]+/u', ' ', $text)));
+        };
+        $want = $norm($title);
+        if ($want === '' || ! is_array($blocks)) {
+            return $blocks;
+        }
+        foreach ($blocks as $i => $block) {
+            if (! is_array($block) || empty($block['enabled'])) {
+                continue;
+            }
+            $fields = is_array($block['fields'] ?? null) ? $block['fields'] : [];
+            if (($block['type'] ?? '') === 'heading') {
+                if ($norm($fields['text'] ?? '') === $want) {
+                    unset($blocks[$i]);
+                }
+                break;
+            }
+            foreach (['heading', 'title'] as $key) {
+                if (is_string($fields[$key] ?? null) && $norm($fields[$key]) === $want) {
+                    $blocks[$i]['fields'][$key] = '';
+                }
+            }
+            break;
+        }
+        return array_values($blocks);
+    }
+}

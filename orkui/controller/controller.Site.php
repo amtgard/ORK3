@@ -894,6 +894,11 @@ class Controller_Site extends Controller
         $this->data['SiteTitleOrg']     = $siteName !== ''
             ? $siteName
             : (string) $this->CmsSite->org_display_name($scopeType, $scopeId);
+        // The header always shows a name and a device, whatever the site is missing.
+        $this->data['SiteName'] = $this->data['SiteTitleOrg'];
+        if ($this->data['SiteLogoUrl'] === '') {
+            $this->data['SiteLogoUrl'] = $this->_crestUrl($site);
+        }
         // Default leaf for the site root; Site::view() overrides it with the real
         // page title as soon as a page resolves (the seeded home page is 'Home').
         $this->data['page_title']       = 'Home';
@@ -1315,6 +1320,12 @@ class Controller_Site extends Controller
         $this->load_model('CmsMedia');
         $media = $this->CmsMedia->get_media($mediaId);
         return (is_array($media) && !empty($media['url'])) ? (string) $media['url'] : '';
+    }
+
+    /** The group's own crest, for a site with no logo. '' when it has none. */
+    private function _crestUrl($site)
+    {
+        return (string) $this->CmsSite->org_crest_url((string) $site['scope_type'], (int) $site['scope_id']);
     }
 
     /**

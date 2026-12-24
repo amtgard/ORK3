@@ -43,6 +43,7 @@ class Controller_Blog extends Controller
         // The public blog is a CMS-styled surface (not the front-door home),
         // so the brand serif must load — default.theme gates it on this flag.
         $this->data['IsCmsPage'] = true;
+        $this->_usePublicShell();
         // The global blog belongs to the Amtgard-level site: "Amtgard - News".
         $this->data['SiteTitleOrg'] = self::PUBLIC_SITE_BRAND;
     }

@@ -11,11 +11,11 @@
 .blog-head { display: flex; justify-content: space-between; align-items: flex-end;
     gap: 16px; flex-wrap: wrap; margin-bottom: 26px; }
 .blog-title {
-    margin: 0; font-size: 30px; line-height: 1.1;
+    margin: 0; font-size: 32px; line-height: 1.1;
 }
 .blog-rss {
     display: inline-flex; align-items: center; gap: 6px;
-    color: #8a6608; font-weight: 700; font-size: 13px; text-decoration: none;
+    color: #8a6608; font-weight: 700; font-size: 14px; text-decoration: none;
 }
 /* One underline-on-hover for the three text links on both blog surfaces. Each
    :hover outranks its own base rule's text-decoration:none, so hoisting the
@@ -23,7 +23,7 @@
 .blog-rss:hover,
 .blog-tagnote a:hover,
 .blogp-back:hover { text-decoration: underline; }
-.blog-tagnote { font-size: 13px; color: #667; margin: -14px 0 22px; }
+.blog-tagnote { font-size: 14px; color: #667; margin: -14px 0 22px; }
 .blog-tagnote a { color: var(--pk-link); text-decoration: none; }
 
 .blog-grid {
@@ -38,7 +38,7 @@
 .blog-card-accent { height: 6px; background: var(--gold, #d4af37); }
 .blog-card-body { padding: 16px 18px 18px; display: flex; flex-direction: column; gap: 8px; flex: 1; }
 .blog-card-meta { font-size: 12px; color: #8a93a6; font-weight: 600; text-transform: uppercase; letter-spacing: .03em; }
-.blog-card-title { font-size: 18px; font-weight: 700; line-height: 1.25; margin: 0; color: var(--fd-text); }
+.blog-card-title { font-size: 20px; font-weight: 700; line-height: 1.25; margin: 0; color: var(--fd-text); }
 .blog-card-excerpt { font-size: 14px; color: var(--fd-text); line-height: 1.5; margin: 0; }
 .blog-card-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: auto; padding-top: 6px; }
 /* Tag pill — shared by the blog index (.blog-tag) and single-post (.blogp-tag)
@@ -48,7 +48,7 @@
     background: #eef1f7; border: 1px solid #dde2ec; border-radius: 999px;
     text-decoration: none;
 }
-.blog-tag { font-size: 11px; padding: 2px 9px; }
+.blog-tag { font-size: 12px; padding: 2px 9px; }
 .blog-tag:hover, .blogp-tag:hover { background: #e3e8f3; }
 
 .blog-pager { display: flex; justify-content: center; align-items: center; gap: 14px; margin-top: 36px; }
@@ -59,7 +59,7 @@
 }
 .blog-pager-btn:hover { background: #f3f5fa; }
 .blog-pager-btn.is-disabled { opacity: .4; pointer-events: none; }
-.blog-pager-info { font-size: 13px; color: #667; }
+.blog-pager-info { font-size: 14px; color: #667; }
 
 @media (max-width: 860px) { .blog-grid { grid-template-columns: repeat(2, 1fr); } }
 
@@ -105,7 +105,7 @@ html[data-theme="dark"] .blog-pager-btn:hover { background: #232c42; }
 }
 /* .blogp-back:hover is grouped with the index link hovers at the top. */
 .blogp-title {
-    margin: 0 0 10px; font-size: 34px; line-height: 1.15; color: #16203a;
+    margin: 0 0 10px; font-size: 32px; line-height: 1.15; color: #16203a;
 }
 .blogp-meta { font-size: 14px; color: #6b7488; margin-bottom: 14px; }
 .blogp-tags { display: flex; flex-wrap: wrap; gap: 7px; margin-bottom: 8px; }

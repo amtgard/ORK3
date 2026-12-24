@@ -73,7 +73,7 @@ if (empty($renderSlides)) {
             <<?= $hlTag ?> class="fd-serif fd-hero-headline" style="font-size:58px;line-height:1.0;text-shadow:0 3px 18px rgba(0,0,0,.6);margin-bottom:16px"><?= $headline ?></<?= $hlTag ?>>
             <?php endif; ?>
             <?php if ($subcopy !== ''): ?>
-            <p style="margin:0 0 26px;font-size:18px;color:rgba(255,255,255,.88);max-width:470px"><?= $subcopy ?></p>
+            <p style="margin:0 0 26px;font-size:20px;color:rgba(255,255,255,.88);max-width:470px"><?= $subcopy ?></p>
             <?php endif; ?>
             <?php if (!empty($ctas)): ?>
             <div style="display:flex;flex-wrap:wrap;gap:10px">

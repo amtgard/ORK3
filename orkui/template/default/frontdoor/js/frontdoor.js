@@ -142,6 +142,29 @@
     restart();
   });
 
+  // ---- Photos that did not load ---------------------------------------------
+  // Swap the browser's broken-image icon for a plain panel (.fd-nophoto).
+  function noPhoto(img) {
+    if (!img.parentNode || img.hasAttribute('onerror') || /\.svg(\?|$)/i.test(img.currentSrc || img.src)) { return; }
+    // A crest that is missing becomes the group's initials.
+    var seal = img.closest ? img.closest('.pk-seal,.kh-seal') : null;
+    if (seal) {
+      seal.className = seal.className.replace(/is-(cut|matted)/, 'is-monogram');
+      seal.textContent = img.alt.replace(/^Arms of (the )?/i, '').split(/\s+/).slice(0, 3)
+        .map(function (w) { return w.charAt(0).toUpperCase(); }).join('');
+      return;
+    }
+    var panel = document.createElement('span');
+    panel.className = (img.className + ' fd-nophoto').trim();
+    panel.style.cssText = img.style.cssText;
+    if (img.alt) { panel.setAttribute('role', 'img'); panel.setAttribute('aria-label', img.alt); }
+    img.parentNode.replaceChild(panel, img);
+  }
+  document.querySelectorAll('.fd-main img').forEach(function (img) {
+    if (img.complete && img.src && img.naturalWidth === 0) { noPhoto(img); return; }
+    img.addEventListener('error', function () { noPhoto(img); });
+  });
+
   // ---- Mobile nav toggle ---------------------------------------------------
   var nav = document.querySelector('.fd-nav');
   var toggle = document.querySelector('.fd-nav-toggle');

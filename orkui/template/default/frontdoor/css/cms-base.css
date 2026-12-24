@@ -14,8 +14,7 @@
  * name #theme_container — that is what the container-neutralizing rule below is
  * for — and rejects #newmenu and .ork-* here exactly as it does everywhere else
  * on the public CMS side. Keep the #theme_container footprint to that one rule
- * anyway; anything more is an ORK-shell override and belongs in
- * orkshell-interop.css, which org sites never load.
+ * anyway.
  *
  * Every rule here is deliberate; see the plan's Task 1.1 table for the
  * orkui.css rule each one replaces (or intentionally omits).

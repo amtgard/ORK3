@@ -119,11 +119,15 @@ if (class_exists('HostSplit') && HostSplit::configured() && !empty($items) && is
 }
 ?>
 <nav class="fd-nav">
-    <?php if (!empty($logo['src'])): ?>
-        <img class="fd-logo"
-             src="<?= htmlspecialchars($logo['display'] ?? $logo['src'], ENT_QUOTES) ?>"
-             alt="<?= htmlspecialchars($logo['alt'] ?? '', ENT_QUOTES) ?>">
-    <?php endif; ?>
+    <?php // The logo is the way home, and a missing file still says "Amtgard". ?>
+    <?php $fdLogoAlt = trim((string) ($logo['alt'] ?? '')) ?: 'Amtgard'; ?>
+    <a class="fd-logo-link" href="<?= htmlspecialchars(class_exists('HostSplit') ? HostSplit::navHref(UIR, (string) ($_SERVER['HTTP_HOST'] ?? ''), HostSplit::appHost(), HostSplit::frontDoorHost()) : UIR, ENT_QUOTES) ?>">
+        <?php if (!empty($logo['src'])): ?>
+            <img class="fd-logo" src="<?= htmlspecialchars($logo['display'] ?? $logo['src'], ENT_QUOTES) ?>" alt="<?= htmlspecialchars($fdLogoAlt, ENT_QUOTES) ?>">
+        <?php else: ?>
+            <span class="fd-logo-text"><?= htmlspecialchars($fdLogoAlt, ENT_QUOTES) ?></span>
+        <?php endif; ?>
+    </a>
 
     <div class="fd-navlinks">
         <?php foreach ($items as $item): ?>
@@ -131,7 +135,7 @@ if (class_exists('HostSplit') && HostSplit::configured() && !empty($items) && is
             <div class="fd-navitem">
                 <?php if (!empty($item['children'])): ?>
                     <a<?= $fdActiveCls ?> href="<?= htmlspecialchars(CmsSanitizer::SafeHrefOrHash($item['href'] ?? ''), ENT_QUOTES) ?>"<?= !empty($item['target']) ? ' target="' . htmlspecialchars($item['target'], ENT_QUOTES) . '" rel="noopener"' : '' ?> aria-haspopup="true" aria-expanded="false">
-                        <?= htmlspecialchars($item['label'] ?? '', ENT_QUOTES) ?> <span aria-hidden="true">&#9660;</span>
+                        <?= htmlspecialchars($item['label'] ?? '', ENT_QUOTES) ?>&nbsp;<span aria-hidden="true">&#9660;</span>
                     </a>
                     <div class="fd-dropdown">
                         <?php foreach ($item['children'] as $child): ?>

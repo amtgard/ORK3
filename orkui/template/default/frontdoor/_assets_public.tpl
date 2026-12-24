@@ -8,8 +8,7 @@
  * it. Do not reorder — blog.css must stay last.
  *
  * Safe on EVERY public CMS surface, standalone org sites included — nothing
- * here names an ORK selector. The ORK-shell interop layer is a separate
- * partial (_assets_inshell.tpl) that org sites deliberately do not include.
+ * here names an ORK selector. _assets_site.tpl adds the page chrome after it.
  *
  * Expects $fdDir (filesystem) and $fdAssetBase (URL) already in scope.
  *

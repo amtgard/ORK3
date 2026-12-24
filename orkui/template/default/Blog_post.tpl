@@ -26,13 +26,15 @@ $heroRef   = (isset($hero) && is_array($hero)) ? $hero : null;
 <?php // Post markup (.blogp-*) renders here, so opt into the blog CSS layer. ?>
 <?php $fdWantBlog = true; ?>
 <?php include $fdDir . '_assets_public.tpl'; ?>
-<?php include $fdDir . '_assets_inshell.tpl'; ?>
+<?php include $fdDir . '_assets_site.tpl'; ?>
 
-<div class="fd-page">
+<div class="fd-page fd-org">
 <?php include $fdDir . 'site_header.tpl'; ?>
+<main id="fd-main" class="fd-main" tabindex="-1">
 <?php if (!$postFound): ?>
     <div class="blogp-wrap">
         <a class="blogp-back" href="<?= UIR ?>Blog/index"><i class="fas fa-arrow-left"></i> Back to all posts</a>
+        <h1 class="blogp-title fd-serif">Post not found</h1>
         <p class="blogp-empty"><?= htmlspecialchars((string) ($Message ?? 'Post not found.'), ENT_QUOTES) ?></p>
     </div>
 <?php else: ?>
@@ -48,7 +50,8 @@ $heroRef   = (isset($hero) && is_array($hero)) ? $hero : null;
     <div class="blogp-wrap">
         <a class="blogp-back" href="<?= UIR ?>Blog/index"><i class="fas fa-arrow-left"></i> Back to all posts</a>
 
-        <h1 class="blogp-title fd-serif"><?= $title ?></h1>
+        <?php $fdTitleTag = fdBlocksHaveH1($fdBlocks) ? 'h2' : 'h1'; ?>
+        <<?= $fdTitleTag ?> class="blogp-title fd-serif"><?= $title ?></<?= $fdTitleTag ?>>
 
         <div class="blogp-meta">
             <?php if ($dateLabel !== ''): ?><?= htmlspecialchars($dateLabel, ENT_QUOTES) ?><?php endif; ?>
@@ -82,5 +85,7 @@ $heroRef   = (isset($hero) && is_array($hero)) ? $hero : null;
         <a class="blogp-back" href="<?= UIR ?>Blog/index"><i class="fas fa-arrow-left"></i> Back to all posts</a>
     </div>
 <?php endif; ?>
+</main>
+<?php include $fdDir . 'site_footer.tpl'; ?>
 </div>
 <script src="<?= $fdAssetBase ?>js/frontdoor.js?v=<?= @filemtime($fdDir . 'js/frontdoor.js') ?>"></script>

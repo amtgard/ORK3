@@ -119,10 +119,13 @@ check('HTML_FIELDS includes html', in_array('html', $HTML_FIELDS, true));
 function fdHasNeutralizer($expr)
 {
     return (bool) preg_match(
-        '/\b(htmlspecialchars|htmlentities|urlencode|rawurlencode|json_encode|number_format|intval|floatval|in_array|count|mb_strtoupper|nl2br|preg_replace|preg_match|is_array|is_string|is_numeric|is_int|is_bool|empty|isset|strlen|ctype_\w+)\s*\(/',
+        '/\b(fdImg|htmlspecialchars|htmlentities|urlencode|rawurlencode|json_encode|number_format|intval|floatval|in_array|count|mb_strtoupper|nl2br|preg_replace|preg_match|is_array|is_string|is_numeric|is_int|is_bool|empty|isset|strlen|ctype_\w+)\s*\(/',
         $expr
     ) || preg_match('/\(\s*(int|float|bool|integer)\s*\)/', $expr);
 }
+
+// fdImg() builds the whole <img> tag and escapes every attribute itself
+// (frontdoor/_helpers.tpl), so it counts as an escaper.
 
 // Does an expression compute/derive a value (a ternary or a comparison/boolean)
 // rather than pass a raw value straight through? Such results are developer-chosen

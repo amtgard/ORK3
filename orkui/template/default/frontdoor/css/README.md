@@ -1,5 +1,15 @@
 # CMS CSS
 
+> **December 2026: there is no in-shell public tier any more.** The home page, CMS
+> pages, news and the saved preview use the same clean shell as kingdom and park
+> sites (`Controller::_usePublicShell()` sets `$IsOrgSite` and `$IsPublicSite`).
+> They load `cms-base.css`, the public set and `orgsite.css`
+> (`_assets_site.tpl`), and no `orkui.css` or `orkui.js`. `_assets_inshell.tpl`
+> and `orkshell-interop.css` are gone with the problem they solved; do not bring
+> them back. Passages below that describe an in-shell front door or blog are
+> history, and explain why the gates are shaped as they are. `$IsPublicSite` has
+> one job: those pages keep the website's Tag Manager container.
+
 The CMS ("OGRE" — Online Gallery and Resource Engine) is a separate product
 hosted inside the ORK. Its CSS is kept physically separate from the CRM's so the
 two can evolve independently, and `bin/check-css-boundaries.sh` keeps it that
@@ -31,7 +41,6 @@ rounded KB. Runtime figures were taken against local docker on `:19080` on
 | `frontdoor/css/blocks.css` | Content-block CSS for `frontdoor/blocks/*.tpl`. |
 | `frontdoor/css/blog.css` | Blog index + single post. |
 | `frontdoor/css/orgsite.css` | Per-org standalone site chrome. |
-| `frontdoor/css/orkshell-interop.css` | **The only** public-side file that may name an ORK selector. |
 | `cms/css/cms-admin.css` | OGRE admin. Renders inside the ORK shell, so it may *read* `--ork-*` (it does **334** times — `grep -o 'var(--ork-' orkui/template/default/cms/css/cms-admin.css \| wc -l`) but never define one. |
 
 ## Load order (it is load-bearing)
@@ -96,7 +105,7 @@ pair) directly, on the `$IsOrgSite` branch. `cms-admin.css` is linked by
 | Tier | Flag | In ORK shell? | Stylesheets |
 |---|---|---|---|
 | Standalone org site `/k/{slug}` | `$IsOrgSite` | no | `cms-base.css` + public set + `orgsite.css`. **No** `orkui.css`, `tokens.css`, `cms-admin.css` or `orkshell-interop.css`. |
-| Front door `/`, CMS page, blog, CMS preview | `$IsFrontDoor` / `$IsCmsPage` | yes | `tokens.css` + `orkui.css` + public set + `orkshell-interop.css`. |
+| Front door `/`, CMS page, blog, CMS preview | `$IsOrgSite` + `$IsPublicSite` (preview: `$IsOrgSite` only) | no | Same as a standalone org site; the blog adds `blog.css`. |
 | OGRE admin `Cms/*` | — | yes | `tokens.css` + `orkui.css` + `cms-admin.css`. |
 
 "Public set" = `frontdoor.css` + `blocks.css`, plus `blog.css` on the two

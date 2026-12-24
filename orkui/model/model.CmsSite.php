@@ -35,6 +35,11 @@ class Model_CmsSite extends Model
         return $this->CmsSite->OrgUnitNoun($scopeType, $scopeId);
     }
 
+    public function org_crest_url($scopeType, $scopeId)
+    {
+        return $this->CmsSite->OrgCrestUrl($scopeType, $scopeId);
+    }
+
     public function org_display_name($scopeType, $scopeId)
     {
         return $this->CmsSite->OrgDisplayName($scopeType, $scopeId);

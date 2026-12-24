@@ -155,7 +155,7 @@ if (empty($shown)) {
                          alt="<?= $kingdomName ?> heraldry"
                          style="max-height:48px;max-width:100%;object-fit:contain;">
                 </div>
-                <div style="font-size:11px;font-weight:600;margin-top:6px;">
+                <div style="font-size:12px;font-weight:600;margin-top:6px;">
                     <?= $kingdomName ?>
                 </div>
                 <?php if ($parkCount > 0): ?>
@@ -173,7 +173,7 @@ if (empty($shown)) {
                style="padding:12px;text-align:center;display:flex;flex-direction:column;align-items:center;
                       justify-content:center;background:var(--navy);color:var(--fd-primary-contrast);text-decoration:none;
                       border-color:var(--navy);">
-                <div style="font-size:13px;font-weight:700;">+<?= $moreCount ?> more &rarr;</div>
+                <div style="font-size:14px;font-weight:700;">+<?= $moreCount ?> more &rarr;</div>
             </a>
         <?php endif; ?>
     </div>
