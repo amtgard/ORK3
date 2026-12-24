@@ -73,7 +73,7 @@ final class WelcomeEmailTest extends TestCase
 
         $mail = $this->queued();
         $this->assertSame('welcome', $mail['type']);
-        $today = WelcomeEmail::shortDate(date('Y-m-d'));
+        $today = ParkEmail::shortDate(date('Y-m-d'));
         foreach (['html', 'body_text'] as $part) {
             $this->assertStringNotContainsString($today, $mail[$part], 'they are probably at that one');
             $this->assertStringContainsString('Every ' . date('l') . ' at 1:00 PM', $mail[$part]);
@@ -106,20 +106,53 @@ final class WelcomeEmailTest extends TestCase
 
     public function test_park_days_read_naturally(): void
     {
-        $day = ['Recurrence' => 'weekly', 'WeekDay' => 'Sunday', 'WeekOfMonth' => 3, 'MonthDay' => 22, 'StartDate' => '2026-01-04',
+        $day = ['ParkDayId' => 7, 'Recurrence' => 'weekly', 'WeekDay' => 'Sunday', 'WeekOfMonth' => 3, 'MonthDay' => 22, 'StartDate' => '2026-01-04',
             'WeekInterval' => 2, 'Time' => '18:30:00', 'Purpose' => 'fighter-practice', 'Description' => '', 'Address' => '',
             'City' => '', 'Province' => '', 'PostalCode' => '', 'Location' => '', 'MapUrl' => '', 'Online' => 0];
-        $park = ['address' => '9 Oak Ave', 'map' => 'https://park.test/map'];
-        $when = static fn (string $r): string => WelcomeEmail::Day(['Recurrence' => $r] + $day, $park, '2026-01-01')['when'];
+        $park = ['name' => 'Oakhold', 'url' => 'https://ork.test/park', 'address' => '9 Oak Ave', 'map' => 'https://park.test/map'];
+        $when = static fn (string $r): string => ParkEmail::Day(['Recurrence' => $r] + $day, $park, '2026-01-01')['when'];
 
         $this->assertSame('Every Sunday at 6:30 PM', $when('weekly'));
         $this->assertSame('Every 3rd Sunday at 6:30 PM', $when('week-of-month'));
         $this->assertSame('Every other Sunday at 6:30 PM', $when('every-x-weeks'));
         $this->assertSame('Monthly on the 22nd at 6:30 PM', $when('monthly'));
 
-        $inPerson = WelcomeEmail::Day($day, $park, '2026-01-01');
+        $inPerson = ParkEmail::Day($day, $park, '2026-01-01');
         $this->assertSame(['2026-01-04', '2026-01-11'], $inPerson['next']);
         $this->assertSame(['9 Oak Ave', 'https://park.test/map'], [$inPerson['where'], $inPerson['map']]);
-        $this->assertSame('', WelcomeEmail::Day(['Online' => 1] + $day, $park)['map']);
+        $this->assertSame('', ParkEmail::Day(['Online' => 1] + $day, $park)['map']);
+    }
+
+    public function test_add_to_calendar_repeats_the_way_the_park_day_does(): void
+    {
+        $day = ['ParkDayId' => 7, 'Recurrence' => 'weekly', 'WeekDay' => 'Sunday', 'WeekOfMonth' => 3, 'MonthDay' => 22,
+            'StartDate' => '2026-01-04', 'WeekInterval' => 2, 'Time' => '22:30:00'];
+        $query = static function (array $day): array {
+            $links = ParkDayCalendar::Links($day, 'Oakhold Park Day', '9 Oak Ave', 'https://ork.test/park', '2026-01-05');
+            parse_str((string) parse_url($links['google'], PHP_URL_QUERY), $q);
+
+            return [$q['dates'], $q['recur']];
+        };
+
+        $this->assertSame(['20260111T223000/20260112T013000', 'RRULE:FREQ=WEEKLY;BYDAY=SU'], $query($day));
+        $this->assertSame(['20260118T223000/20260119T013000', 'RRULE:FREQ=MONTHLY;BYDAY=3SU'], $query(['Recurrence' => 'week-of-month'] + $day));
+        $this->assertSame(['20260118T223000/20260119T013000', 'RRULE:FREQ=WEEKLY;INTERVAL=2;BYDAY=SU'], $query(['Recurrence' => 'every-x-weeks'] + $day));
+        $this->assertSame(['20260122T223000/20260123T013000', 'RRULE:FREQ=MONTHLY;BYMONTHDAY=22'], $query(['Recurrence' => 'monthly'] + $day));
+        $this->assertNull(ParkDayCalendar::Links(['WeekDay' => 'None'] + $day, 'x', '', ''), 'nothing coming up, nothing to add');
+    }
+
+    public function test_the_calendar_file_matches_the_park_day(): void
+    {
+        $pdo = $this->fixture->pdo();
+        $pdo->prepare('INSERT INTO ' . DB_PREFIX . 'parkday (park_id, recurrence, week_of_month, week_day, month_day, time, purpose, description,'
+            . ' address, city, province, postal_code, google_geocode, location, map_url, location_url)'
+            . " VALUES (?, 'weekly', 0, 'Saturday', 0, '13:00:00', 'park-day', 'welcome-test', '1 Elm St; rear', 'Springfield', 'IL', '', '', '', '', '')")
+            ->execute([$this->park]);
+        $ics = (string) (new ParkDayCalendar())->Ics((int) $pdo->lastInsertId(), '2026-01-01');
+
+        $this->assertStringContainsString("DTSTART:20260103T130000\r\nDTEND:20260103T160000\r\nRRULE:FREQ=WEEKLY;BYDAY=SA\r\n", $ics);
+        $this->assertStringContainsString('LOCATION:1 Elm St\; rear\, Springfield\, IL', $ics);
+        $this->assertStringEndsWith("END:VEVENT\r\nEND:VCALENDAR\r\n", $ics);
+        $this->assertNull((new ParkDayCalendar())->Ics(999999999));
     }
 }

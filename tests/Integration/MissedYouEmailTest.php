@@ -1,0 +1,143 @@
+<?php
+
+declare(strict_types=1);
+
+use PHPUnit\Framework\TestCase;
+
+/** The "we missed you" email: who is due, and never twice. */
+final class MissedYouEmailTest extends TestCase
+{
+    private LegendFixture $fixture;
+    private MissedYouEmail $email;
+    private int $park = 0;
+    private int $regular = 0;
+
+    protected function setUp(): void
+    {
+        if (!ork3_test_db_available()) {
+            $this->markTestSkipped('Test database is not available.');
+        }
+        $this->fixture = LegendFixture::create();
+        foreach (['mail_queue' => 'mail-queue', 'email_optout' => 'email-preferences', 'new_player_email' => 'new-player-email'] as $table => $file) {
+            if ($this->fixture->pdo()->query("SHOW TABLES LIKE '" . DB_PREFIX . $table . "'")->fetchColumn() === false) {
+                $this->markTestSkipped('Apply db-migrations/2026-12-24-' . $file . '.sql to the test database.');
+            }
+        }
+        $this->clear();
+        $this->email = new MissedYouEmail();
+        $this->park = $this->fixture->firstParkId();
+        // Someone still plays here, so the park's sign-ins are being entered.
+        $this->regular = $this->fixture->addPlayer($this->park, 'regular')['mundane_id'];
+        $this->signIn($this->regular, 2);
+    }
+
+    protected function tearDown(): void
+    {
+        if (isset($this->email)) {
+            $this->clear();
+        }
+        if (isset($this->fixture)) {
+            $this->fixture->cleanup();
+        }
+    }
+
+    private function clear(): void
+    {
+        $this->fixture->pdo()->exec('DELETE FROM ' . DB_PREFIX . "attendance WHERE note = 'missed-test'");
+        foreach (['mail_queue', 'email_optout', 'email_unsubscribe', 'new_player_email'] as $table) {
+            $this->fixture->pdo()->exec('DELETE FROM ' . DB_PREFIX . $table);
+        }
+    }
+
+    private function newPlayer(int $registeredDaysAgo, string $email = 'new@example.test'): int
+    {
+        $id = $this->fixture->addPlayer($this->park, 'missed')['mundane_id'];
+        $this->fixture->pdo()->prepare('UPDATE ' . DB_PREFIX . 'mundane SET email = ?, active = 1 WHERE mundane_id = ?')->execute([$email, $id]);
+        $this->email->Watch($id);
+        $this->fixture->pdo()->exec('UPDATE ' . DB_PREFIX . 'new_player_email SET registered_at = NOW() - INTERVAL ' . $registeredDaysAgo
+            . ' DAY WHERE mundane_id = ' . $id);
+
+        return $id;
+    }
+
+    private function signIn(int $player, int $daysAgo): void
+    {
+        $this->fixture->pdo()->exec('INSERT INTO ' . DB_PREFIX . 'attendance (mundane_id, class_id, date, park_id, kingdom_id, event_id,'
+            . ' event_calendardetail_id, credits, persona, flavor, note) VALUES (' . $player . ', 6, CURDATE() - INTERVAL ' . $daysAgo . ' DAY, '
+            . $this->park . ", 0, 0, 0, 1, '', '', 'missed-test')");
+    }
+
+    public function test_sent_from_three_weeks_after_the_last_sign_in(): void
+    {
+        $this->newPlayer(20);
+        $this->newPlayer(28);
+        $back = $this->newPlayer(60);
+        $this->signIn($back, 5);
+        $this->assertSame(0, $this->email->Run(), 'too soon, too late, and still playing');
+
+        $neverSignedIn = $this->newPlayer(21);
+        $lapsed = $this->newPlayer(60);
+        $this->signIn($lapsed, 40);
+        $this->signIn($lapsed, 22);
+        $this->assertSame(2, $this->email->Run());
+        $this->assertSame(2, $this->fixture->count('mail_queue', "type = 'missed_you' AND mundane_id IN (" . $neverSignedIn . ', ' . $lapsed . ')'));
+    }
+
+    public function test_once_ever_even_after_the_queue_has_forgotten_it(): void
+    {
+        $id = $this->newPlayer(200);
+        $this->signIn($id, 22);
+        $this->assertSame(1, $this->email->Run());
+        $this->assertSame(0, $this->email->Run());
+
+        $this->fixture->pdo()->exec('DELETE FROM ' . DB_PREFIX . 'mail_queue');
+        $this->email->Watch($id);
+        $this->assertSame(0, $this->email->Run());
+    }
+
+    public function test_long_time_players_are_never_sent_it(): void
+    {
+        $veteran = $this->fixture->addPlayer($this->park, 'veteran')['mundane_id'];
+        $this->fixture->pdo()->exec('UPDATE ' . DB_PREFIX . "mundane SET email = 'vet@example.test', active = 1 WHERE mundane_id = " . $veteran);
+        $this->signIn($veteran, 22);
+        $this->assertSame(0, $this->email->Run());
+    }
+
+    public function test_not_sent_while_the_park_has_no_sign_ins(): void
+    {
+        $this->newPlayer(22);
+        $this->fixture->pdo()->exec('DELETE FROM ' . DB_PREFIX . "attendance WHERE note = 'missed-test'");
+        if ($this->fixture->count('attendance', 'park_id = ' . $this->park . ' AND date > CURDATE() - INTERVAL 21 DAY') > 0) {
+            $this->markTestSkipped('The sandbox park has recent sign-ins.');
+        }
+        $this->assertSame(0, $this->email->Run());
+    }
+
+    public function test_turned_off_means_not_sent_and_not_used_up(): void
+    {
+        $id = $this->newPlayer(22);
+        $prefs = new EmailPreference();
+        $prefs->Save($id, true, ['rec_granted']);
+        $this->assertSame(0, $this->email->Run());
+
+        $prefs->Save($id, true, ['rec_granted', 'missed_you']);
+        $this->assertSame(1, $this->email->Run());
+        $mail = $this->fixture->pdo()->query('SELECT * FROM ' . DB_PREFIX . 'mail_queue')->fetch(PDO::FETCH_ASSOC);
+        $this->assertStringContainsString('/missed_you', $mail['unsubscribe_url']);
+        $this->assertStringContainsString('We missed you', $mail['html']);
+        $this->assertStringContainsString('Unsubscribe', $mail['html']);
+        $this->assertStringEndsWith('</html>', trim($mail['html']));
+    }
+
+    public function test_a_merge_does_not_earn_a_second_one(): void
+    {
+        $sent = $this->newPlayer(22);
+        $this->assertSame(1, $this->email->Run());
+        $kept = $this->newPlayer(22);
+        $this->email->Merge($sent, $kept);
+        $this->assertSame(0, $this->email->Run());
+
+        $this->email->Merge($kept, $this->regular);
+        $this->assertSame(0, $this->fixture->count('new_player_email', '1 = 1'), 'an older record stays unwatched');
+    }
+}

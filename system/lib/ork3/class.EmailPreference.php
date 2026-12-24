@@ -38,17 +38,23 @@ class EmailPreference
             'notice'    => 'This is a one-time essential message confirming your new ORK account, so there is '
                 . 'nothing to unsubscribe from. If you didn\'t register, you can ignore it.',
         ],
+        'missed_you' => [
+            'essential' => false,
+            'label'     => 'We missed you',
+            'detail'    => 'Sent to new players, once ever, after three weeks without a park sign-in.',
+            'reason'    => 'you registered on the ORK and haven\'t signed in at a park for three weeks',
+        ],
         'rec_granted' => [
             'essential' => false,
             'label'     => 'Your recommendation was granted',
             'detail'    => 'When someone receives an award you recommended them for.',
-            'reason'    => 'you recommended this award',
+            'reason'    => 'you recommended this award on the ORK',
         ],
         'second_granted' => [
             'essential' => false,
             'label'     => 'A recommendation you seconded was granted',
             'detail'    => 'When someone receives an award you supported.',
-            'reason'    => 'you seconded this recommendation',
+            'reason'    => 'you seconded this recommendation on the ORK',
         ],
     ];
 
@@ -196,7 +202,7 @@ class EmailPreference
         }
         $url = UIR . 'Unsubscribe/index/' . $token . '/' . $type;
         $prefs = UIR . 'Player/profile/' . $mundaneId . '&email_preferences=1';
-        $reason = 'You received this because ' . self::TYPES[$type]['reason'] . ' on the ORK.';
+        $reason = 'You received this because ' . self::TYPES[$type]['reason'] . '.';
 
         return [
             'html' => self::wrap(

@@ -133,6 +133,7 @@
     "2026-11-30-court-note-people.sql": { "class": "S", "render": "full", "notes": "ork_court_note_person: the players a court note is about (court_note_id, mundane_id, sort_order); CREATE TABLE IF NOT EXISTS, DDL only, idempotent" },
     "2026-12-05-account-recovery.sql": { "class": "S", "render": "full", "notes": "Account Helper: ork_account_recovery (recovery_id, mundane_id, token_hash CHAR(64) unique, created_by, created_at, expires_at, used_at) for in-person QR account recovery codes; CREATE TABLE IF NOT EXISTS, DDL only, idempotent" },
     "2026-12-24-mail-queue.sql": { "class": "S", "render": "full", "notes": "ork_mail_queue: outbound email waiting to be sent by bin/send-mail-queue.php; CREATE TABLE IF NOT EXISTS, DDL only, idempotent" },
-    "2026-12-24-email-preferences.sql": { "class": "S", "render": "full", "notes": "ork_email_optout: optional email a player turned off (type, or * for all); ork_email_unsubscribe: tokens for unsubscribe links; CREATE TABLE IF NOT EXISTS, DDL only, idempotent" }
+    "2026-12-24-email-preferences.sql": { "class": "S", "render": "full", "notes": "ork_email_optout: optional email a player turned off (type, or * for all); ork_email_unsubscribe: tokens for unsubscribe links; CREATE TABLE IF NOT EXISTS, DDL only, idempotent" },
+    "2026-12-24-new-player-email.sql": { "class": "S", "render": "full", "notes": "ork_new_player_email: players who registered on the site, and when each was sent the one-time missed-you email; CREATE TABLE IF NOT EXISTS, DDL only, idempotent" }
   }
 }

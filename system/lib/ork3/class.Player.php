@@ -2860,6 +2860,7 @@ class Player extends Ork3
             $sql = "DELETE FROM " . DB_PREFIX . "mundane_design WHERE mundane_id = '" . mysql_real_escape_string($fromMundane['id']) . "'";
             $this->db->query($sql);
             Ork3::$Lib->emailpreference->Merge((int)$fromMundane['id'], (int)$toMundane['id']);
+            Ork3::$Lib->missedyouemail->Merge((int)$fromMundane['id'], (int)$toMundane['id']);
             // selfreg_link: both mundane references were left pointing at the row we
             // just deleted, so a consumed self-registration link and the officer
             // credit for issuing it both dangled after a merge.

@@ -7,6 +7,7 @@
 | Password reset | `password_reset`, essential | `Authorization::ResetPassword` | directly |
 | Sign-in link code | `sign_in_code`, essential | `IdpIntegration::sendClaimMail` | directly |
 | Welcome, for a new player | `welcome`, essential | `WelcomeEmail::Queue`, from `Model_Player` | queue |
+| We missed you, for a new player | `missed_you`, optional | `MissedYouEmail::Run`, from `bin/queue-missed-you.php` | queue |
 | Your recommendation was granted | `rec_granted`, optional | `Notification::notifyRecommendationGranted` | queue |
 | A recommendation you seconded was granted | `second_granted`, optional | the same | queue |
 
@@ -66,9 +67,21 @@ Sent once to a new player with an email address, whether they registered themsel
 
 Most new players register at the park on their first visit, so it is written to bring them back, not to recruit them. Dates start from the day after they register.
 
-The park's schedule, address, directions, website, heraldry and officers are read when the player registers, and anything the park has not filled in is left out. The wording is in `orkui/template/revised-frontend/email/welcome.tpl` and `WelcomeEmail` (`Steps`, `Rules`, and `text` for the plain-text version). The rules come from amtgard.com's Learn the Basics, so check them when a new rulebook comes out.
+The park's schedule, address, directions, website, heraldry and officers are read when the player registers, and anything the park has not filled in is left out. The wording is in `orkui/template/revised-frontend/email/welcome.tpl` and `WelcomeEmail` (`Steps`, `Rules`, and `text` for the plain-text version). The parts it shares with the next email are in `ParkEmail` and the `_*.tpl` files beside it. The rules come from amtgard.com's Learn the Basics, so check them when a new rulebook comes out.
 
-A full HTML page like this one puts `MailQueue::FOOTER` where the footer goes.
+## The "we missed you" email
+
+Sent when a new player's last park sign-in (or registration, if they never signed in) was three weeks ago. Each player gets it once ever, recorded in `ork_new_player_email`, which is never cleared.
+
+- Only players who registered on the site since this was released are watched. Long-time players are never sent it, so the first run is not a mass mailing to old addresses.
+- It is skipped while nobody has signed in at the player's park for three weeks: the park is on a break, or its sign-ins have not been entered.
+- It is not sent more than 27 days after the last sign-in, so a cron outage does not cause a late batch. A player who is missed this way, or has it turned off, can still get it the next time they lapse.
+
+## Add to calendar
+
+Each park day in both emails links to Google Calendar and to `ParkDay/ics/<parkday id>`, a calendar file for Apple Calendar and Outlook (`ParkDayCalendar`). The event repeats the way the park day does. It is a copy, not a subscription, so it does not follow later schedule changes; its notes say so and link to the park page. The ORK has no end times, so three hours is assumed.
+
+A full HTML page like these puts `MailQueue::FOOTER` where the footer goes.
 
 ## Settings
 
@@ -94,10 +107,11 @@ docker exec ork3-php8-app env ENVIRONMENT=DEV php /var/www/ork.amtgard.com/bin/s
 
 ## Deploying
 
-1. Apply `db-migrations/2026-12-24-mail-queue.sql` and `2026-12-24-email-preferences.sql`, then restart PHP.
+1. Apply `db-migrations/2026-12-24-mail-queue.sql`, `2026-12-24-email-preferences.sql` and `2026-12-24-new-player-email.sql`, then restart PHP.
 2. Run `php bin/send-test-mail.php` to an address you can read.
 3. Add the cron line from the top of `bin/send-mail-queue.php`. Without it neither the welcome nor any optional email goes out.
-4. Let `POST` requests to `Route=Unsubscribe/` through Cloudflare's bot checks, or the Unsubscribe button in Gmail and other mail apps fails. The link in the message works without this.
+4. Add the daily cron line from the top of `bin/queue-missed-you.php`. It needs `HTTP_HOST`, because the links in the email are built from it.
+5. Let `POST` requests to `Route=Unsubscribe/` through Cloudflare's bot checks, or the Unsubscribe button in Gmail and other mail apps fails. The link in the message works without this.
 
 ## PHPMailer
 

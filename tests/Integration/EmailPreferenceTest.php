@@ -79,7 +79,7 @@ final class EmailPreferenceTest extends TestCase
 
     public function test_every_optional_type_starts_on_and_goes_off_on_its_own(): void
     {
-        $this->assertSame(['All' => true, 'Types' => ['rec_granted' => true, 'second_granted' => true]], $this->prefs->Get($this->player));
+        $this->assertSame(['All' => true, 'Types' => ['missed_you' => true, 'rec_granted' => true, 'second_granted' => true]], $this->prefs->Get($this->player));
 
         $this->assertTrue($this->prefs->Save($this->player, true, ['second_granted']));
 
@@ -93,7 +93,7 @@ final class EmailPreferenceTest extends TestCase
         $this->assertFalse($this->add('second_granted'));
 
         $this->prefs->Save($this->player, true, ['second_granted']);
-        $this->assertSame(['All' => true, 'Types' => ['rec_granted' => false, 'second_granted' => true]], $this->prefs->Get($this->player));
+        $this->assertSame(['All' => true, 'Types' => ['missed_you' => false, 'rec_granted' => false, 'second_granted' => true]], $this->prefs->Get($this->player));
     }
 
     public function test_essential_mail_ignores_preferences_and_unknown_types_are_refused(): void
