@@ -1,417 +1,248 @@
 <?php
 
+/**
+ * Outbound email. Every message the ORK sends goes through this class, which
+ * wraps PHPMailer (system/lib/vendor/PHPMailer) over SMTP.
+ *
+ * Production's config.php requires this file by path, so it has to stay here,
+ * and every setting it reads may be missing from that config: see config().
+ *
+ * One message goes to one person. There is deliberately no way to pass several
+ * recipients, so nobody's address is ever shown to anyone else.
+ *
+ * Send directly only when the person is waiting for the message (a password
+ * reset, a sign-in code). Everything else belongs in MailQueue.
+ */
+
+require_once __DIR__ . '/vendor/PHPMailer/Exception.php';
+require_once __DIR__ . '/vendor/PHPMailer/SMTP.php';
+require_once __DIR__ . '/vendor/PHPMailer/PHPMailer.php';
+
+use PHPMailer\PHPMailer\Exception as MailerException;
+use PHPMailer\PHPMailer\PHPMailer;
+
 final class Mail
 {
-    protected $to;
-    protected $from;
-    protected $sender;
-    protected $subject;
-    protected $text;
-    protected $html;
-    protected $attachments = array();
-    protected $protocol = 'mail';
-    protected $hostname;
-    protected $username;
-    protected $password;
-    protected $port = 25;
-    protected $timeout = 5;
+    /** No usable connection, or the provider is refusing everything for now. Trying other messages is pointless. */
+    public const FAIL_SERVICE = 'service';
+    /** This message was turned away for now; the same message may be accepted later. */
+    public const FAIL_TEMPORARY = 'temporary';
+    /** This message will never be accepted as it stands. */
+    public const FAIL_PERMANENT = 'permanent';
 
-    public function __construct($protocol = 'mail', $hostname = '', $username = '', $password = '', $port = '25', $timeout = '5')
+    private const DEFAULT_FROM = 'ork3@amtgard.com';
+    private const FROM_NAME = 'Amtgard ORK';
+    private const TIMEOUT_SECONDS = 10;
+
+    /** @var array<string, string>|null settings used instead of the site config (tests) */
+    private static ?array $override = null;
+
+    private ?PHPMailer $mailer = null;
+    private string $error = '';
+    private string $failure = '';
+
+    /**
+     * Whether this server has the settings it needs to send mail.
+     */
+    public static function configured(): bool
     {
-        $this->protocol = $protocol;
-        $this->hostname = $hostname;
-        $this->username = $username;
-        $this->password = $password;
-        $this->port = $port;
-        $this->timeout = $timeout;
+        $c = self::config();
+
+        return $c['host'] !== '' && $c['username'] !== '' && $c['password'] !== '';
     }
 
-    public function setTo($to)
+    /**
+     * Use these settings instead of the site config; null goes back to it.
+     *
+     * @param array<string, string>|null $config
+     */
+    public static function useConfig(?array $config): void
     {
-        $this->to = $to;
+        self::$override = $config;
     }
 
-    public function setFrom($from)
+    /**
+     * Send one message to one person.
+     *
+     * @param string                $html    '' sends plain text only
+     * @param string                $text    '' derives the plain-text part from $html
+     * @param array<string, string> $headers extra headers, e.g. List-Unsubscribe
+     *
+     * @return bool true once the mail server has accepted it; on false see error() and failure()
+     */
+    public function send(string $to, string $subject, string $html, string $text = '', array $headers = []): bool
     {
-        $this->from = $from;
-    }
-
-    public function addheader($header, $value)
-    {
-        $this->headers[$header] = $value;
-    }
-
-    public function setSender($sender)
-    {
-        $this->sender = $sender;
-    }
-
-    public function setSubject($subject)
-    {
-        $this->subject = $subject;
-    }
-
-    public function setText($text)
-    {
-        $this->text = $text;
-    }
-
-    public function setHtml($html)
-    {
-        $this->html = $html;
-    }
-
-    public function addAttachment($attachment)
-    {
-        if (!is_array($attachment)) {
-            $this->attachments[] = $attachment;
-        } else {
-            $this->attachments = array_merge($this->attachments, $attachment);
-        }
-    }
-
-    public function send()
-    {
-        if (!$this->to) {
-            exit('Error: E-Mail to required!');
+        if (!$this->connect()) {
+            return false;
         }
 
-        if (!$this->from) {
-            exit('Error: E-Mail from required!');
-        }
-
-        if (!$this->sender) {
-            exit('Error: E-Mail sender required!');
-        }
-
-        if (!$this->subject) {
-            exit('Error: E-Mail subject required!');
-        }
-
-        if ((!$this->text) && (!$this->html)) {
-            exit('Error: E-Mail message required!');
-        }
-
-        if (is_array($this->to)) {
-            $to = implode(',', $this->to);
-        } else {
-            $to = $this->to;
-        }
-
-        $boundary = 'Boundary' . md5(time());
-
-        if (strtoupper(substr(PHP_OS, 0, 3) == 'WIN')) {
-            $eol = "\r\n";
-        } elseif (strtoupper(substr(PHP_OS, 0, 3) == 'MAC')) {
-            $eol = "\r";
-        } else {
-            $eol = "\n";
-        }
-        // Seems required
-        $eol = "\r\n";
-
-        $header = '';
-
-        if ($this->protocol != 'mail') {
-            $header .= 'To: ' . $to . $eol;
-            $header .= 'Subject: ' . $this->subject . $eol;
-        }
-
-        $header .= 'From: ' . $this->sender . '<' . $this->from . '>' . $eol;
-        $header .= 'Reply-To: ' . $this->sender . '<' . $this->from . '>' . $eol;
-        $header .= 'Return-Path: ' . $this->from . $eol;
-        //$header .= 'X-Mailer: PHP/' . phpversion() . $eol;
-        if (!$this->html) {
-            $header .= 'MIME-Version: 1.0' . $eol;
-            $header .= 'Content-Type: text/plain; charset="utf-8"' . $eol;
-            $header .= 'Content-Transfer-Encoding: 8bit' . $eol;
-            $message = $this->text;
-        } else {
-            $header .= 'MIME-Version: 1.0' . $eol;
-            $header .= 'Content-Type: multipart/mixed; boundary="' . $boundary . '"' . $eol;
-            $message  = '--' . $boundary . $eol;
-            //$message  = '--' . $boundary . $eol;
-            //$message .= 'Content-Type: multipart/alternative; boundary="' . $boundary . '_alt"' . $eol . $eol;
-            //$message .= '--' . $boundary . '_alt' . $eol;
-            //$message .= 'Content-Type: text/plain; charset="utf-8"' . $eol;
-            //$message .= 'Content-Transfer-Encoding: 8bit' . $eol;
-
-            if ($this->text) {
-                $message .= $this->text . $eol;
-            } else {
-                //$message .= 'This is a HTML email and your email client software does not support HTML email!' . $eol;
+        $m = $this->mailer;
+        try {
+            $m->clearAllRecipients();
+            $m->clearCustomHeaders();
+            $m->addAddress(trim($to));
+            $m->Subject = $subject;
+            foreach ($headers as $name => $value) {
+                $m->addCustomHeader($name, $value);
             }
-
-            //$message .= '--' . $boundary . '_alt' . $eol;
-            //$message .= '--' . $boundary . $eol;
-            $message .= 'Content-Type: text/html; charset="utf-8"' . $eol . $eol;
-            //$message .= 'Content-Transfer-Encoding: 8bit' . $eol . $eol;
-            $message .= "<html><body>" . $this->html . "</body></html>" . $eol . $eol . '--' . $eol . $eol;
-            //$message .= '--' . $boundary . '--' . $eol;
-            //$message .= '--' . $boundary . '_alt--' . $eol;
-        }
-
-        foreach ($this->attachments as $attachment) {
-            $filename = basename($attachment);
-            $handle = fopen($attachment, 'r');
-            $content = fread($handle, filesize($attachment));
-
-            fclose($handle);
-
-            $message .= '--' . $boundary . $eol;
-            $message .= 'Content-Type: application/octetstream' . $eol;
-            $message .= 'Content-Transfer-Encoding: base64' . $eol;
-            $message .= 'Content-Disposition: attachment; filename="' . $filename . '"' . $eol;
-            $message .= 'Content-ID: <' . $filename . '>' . $eol . $eol;
-            $message .= chunk_split(base64_encode($content));
-        }
-
-        if ($this->html) {
-            $message .= '--' . $boundary . '--' . $eol;
-        }
-
-        if ($this->protocol == 'mail') {
-            ini_set('sendmail_from', $this->from);
-
-            mail($to, $this->subject, $message, $header);
-        } elseif ($this->protocol == 'smtp') {
-            $handle = fsockopen($this->hostname, $this->port, $errno, $errstr, $this->timeout);
-
-            if (!$handle) {
-                echo_error('Error: ' . $errstr . ' (' . $errno . ')');
+            if ($html === '') {
+                $m->isHTML(false);
+                $m->Body = $text;
+                $m->AltBody = '';
             } else {
-                if (substr(PHP_OS, 0, 3) != 'WIN') {
-                    socket_set_timeout($handle, $this->timeout, 0);
-                }
-
-                while ($line = fgets($handle, 515)) {
-                    if (substr($line, 3, 1) == ' ') {
-                        break;
-                    }
-                }
-
-                if (substr($this->hostname, 0, 3) == 'tls') {
-                    fputs($handle, 'STARTTLS' . $eol);
-
-                    while ($line = fgets($handle, 515)) {
-                        $reply .= $line;
-
-                        if (substr($line, 3, 1) == ' ') {
-                            break;
-                        }
-                    }
-
-                    if (substr($reply, 0, 3) != 220) {
-                        echo_error('Error: STARTTLS not accepted from server! ' . $reply . ' ' . __LINE__);
-                    }
-                }
-
-                if (!empty($this->username)  && !empty($this->password)) {
-                    fputs($handle, 'EHLO ' . getenv('SERVER_NAME') . $eol);
-
-                    $reply = '';
-
-                    while ($line = fgets($handle, 515)) {
-                        $reply .= $line;
-
-                        if (substr($line, 3, 1) == ' ') {
-                            break;
-                        }
-                    }
-
-                    if (substr($reply, 0, 3) != 250) {
-                        echo_error('Error: EHLO not accepted from server! ' . $reply . ' ' . __LINE__);
-                    }
-                    $reply = '';
-                    fputs($handle, 'STARTTLS' . $eol);
-
-                    while ($line = fgets($handle, 515)) {
-                        $reply .= $line;
-
-                        if (substr($line, 3, 1) == ' ') {
-                            break;
-                        }
-                    }
-
-                    if (substr($reply, 0, 3) != 220) {
-                        echo_error('Error: STARTTLS not accepted from server! ' . $reply . ' ' . __LINE__);
-                    }
-
-                    $crypto_ok = stream_socket_enable_crypto($handle, true, STREAM_CRYPTO_METHOD_SSLv23_CLIENT);
-
-                    fputs($handle, 'AUTH LOGIN' . $eol);
-
-                    $reply = '';
-
-                    while ($line = fgets($handle, 515)) {
-                        $reply .= $line;
-
-                        if (substr($line, 3, 1) == ' ') {
-                            break;
-                        }
-                    }
-
-                    if (substr($reply, 0, 3) != 334) {
-                        echo_error('Error: AUTH LOGIN not accepted from server! ' . $reply . ' ' . __LINE__);
-                    }
-
-                    fputs($handle, base64_encode($this->username) . $eol);
-
-                    $reply = '';
-
-                    while ($line = fgets($handle, 515)) {
-                        $reply .= $line;
-
-                        if (substr($line, 3, 1) == ' ') {
-                            break;
-                        }
-                    }
-
-                    if (substr($reply, 0, 3) != 334) {
-                        echo_error('Error: Username not accepted from server! ' . $reply . ' ' . __LINE__);
-                    }
-
-                    fputs($handle, base64_encode($this->password) . $eol);
-
-                    $reply = '';
-
-                    while ($line = fgets($handle, 515)) {
-                        $reply .= $line;
-
-                        if (substr($line, 3, 1) == ' ') {
-                            break;
-                        }
-                    }
-
-                    if (substr($reply, 0, 3) != 235) {
-                        echo_error('Error: Password not accepted from server! ' . $reply . ' ' . __LINE__);
-                    }
-                } else {
-                    fputs($handle, 'HELO ' . getenv('SERVER_NAME') . $eol);
-
-                    $reply = '';
-
-                    while ($line = fgets($handle, 515)) {
-                        $reply .= $line;
-
-                        if (substr($line, 3, 1) == ' ') {
-                            break;
-                        }
-                    }
-
-                    if (substr($reply, 0, 3) != 250) {
-                        echo_error('Error: HELO not accepted from server! ' . $reply . ' ' . __LINE__);
-                    }
-                }
-
-                fputs($handle, 'MAIL FROM: <' . $this->from . '>' . $eol);
-
-                $reply = '';
-
-                while ($line = fgets($handle, 515)) {
-                    $reply .= $line;
-
-                    if (substr($line, 3, 1) == ' ') {
-                        break;
-                    }
-                }
-
-                if (substr($reply, 0, 3) != 250) {
-                    echo_error('Error: MAIL FROM not accepted from server! ' . $reply . ' ' . __LINE__);
-                }
-
-                if (!is_array($this->to)) {
-                    fputs($handle, 'RCPT TO: <' . $this->to . '>' . $eol);
-
-                    $reply = '';
-
-                    while ($line = fgets($handle, 515)) {
-                        $reply .= $line;
-
-                        if (substr($line, 3, 1) == ' ') {
-                            break;
-                        }
-                    }
-
-                    if ((substr($reply, 0, 3) != 250) && (substr($reply, 0, 3) != 251)) {
-                        echo_error('Error: RCPT TO not accepted from server! ' . $reply . ' ' . __LINE__);
-                    }
-                } else {
-                    foreach ($this->to as $recipient) {
-                        fputs($handle, 'RCPT TO: <' . $recipient . '>' . $eol);
-
-                        $reply = '';
-
-                        while ($line = fgets($handle, 515)) {
-                            $reply .= $line;
-
-                            if (substr($line, 3, 1) == ' ') {
-                                break;
-                            }
-                        }
-
-                        if ((substr($reply, 0, 3) != 250) && (substr($reply, 0, 3) != 251)) {
-                            echo_error('Error: RCPT TO not accepted from server! ' . $reply . ' ' . __LINE__);
-                        }
-                    }
-                }
-
-                fputs($handle, 'DATA' . $eol);
-
-                $reply = '';
-
-                while ($line = fgets($handle, 515)) {
-                    $reply .= $line;
-
-                    if (substr($line, 3, 1) == ' ') {
-                        break;
-                    }
-                }
-
-                if (substr($reply, 0, 3) != 354) {
-                    echo_error('Error: DATA not accepted from server! ' . $reply . ' ' . __LINE__);
-                }
-
-                fputs($handle, $header . $eol . $message . $eol);
-                fputs($handle, '.' . $eol);
-
-                $reply = '';
-
-                while ($line = fgets($handle, 515)) {
-                    $reply .= $line;
-
-                    if (substr($line, 3, 1) == ' ') {
-                        break;
-                    }
-                }
-
-                if (substr($reply, 0, 3) != 250) {
-                    echo_error('Error: DATA not accepted from server! ' . $reply . ' ' . __LINE__);
-                }
-
-                fputs($handle, 'QUIT' . $eol);
-
-                $reply = '';
-
-                while ($line = fgets($handle, 515)) {
-                    $reply .= $line;
-
-                    if (substr($line, 3, 1) == ' ') {
-                        break;
-                    }
-                }
-
-                if (substr($reply, 0, 3) != 221) {
-                    echo_error('Error: QUIT not accepted from server! ' . $reply . ' ' . __LINE__);
-                }
-
-                fclose($handle);
+                $m->isHTML(true);
+                $m->Body = '<!DOCTYPE html><html><body>' . $html . '</body></html>';
+                $m->AltBody = $text !== '' ? $text : self::plainText($html);
             }
+            $m->send();
+        } catch (MailerException $e) {
+            // The address is in PHPMailer's message, and this text is logged.
+            $this->fail(str_ireplace(trim($to), '[recipient]', $e->getMessage()), $this->classify());
+            $this->close();
+
+            return false;
+        }
+
+        return true;
+    }
+
+    /**
+     * Open the connection, or keep the open one. send() does this itself; call
+     * it first only to find out whether the server is reachable at all.
+     */
+    public function connect(): bool
+    {
+        $this->error = '';
+        $this->failure = '';
+        if (!self::configured()) {
+            $this->fail('outbound mail is not configured (AMAZON_SES_HOST, _USERNAME and _PASSWORD are required)', self::FAIL_SERVICE);
+
+            return false;
+        }
+        $this->mailer ??= self::newMailer();
+        try {
+            if ($this->mailer->smtpConnect()) {
+                return true;
+            }
+            $reason = $this->mailer->ErrorInfo ?: 'could not connect to the mail server';
+        } catch (MailerException $e) {
+            $reason = $e->getMessage();
+        }
+        $this->fail($reason, self::FAIL_SERVICE);
+        $this->close();
+
+        return false;
+    }
+
+    public function close(): void
+    {
+        if ($this->mailer !== null) {
+            $this->mailer->smtpClose();
+            $this->mailer = null;
         }
     }
-}
 
-function echo_error($str)
-{
-    echo $str . "<br>\n\n";
+    /** Why the last call failed, for the log. Never contains the recipient's address. */
+    public function error(): string
+    {
+        return $this->error;
+    }
+
+    /** One of the FAIL_* values after a failed call, '' after a good one. */
+    public function failure(): string
+    {
+        return $this->failure;
+    }
+
+    /**
+     * @return array{host: string, username: string, password: string, port: string, from: string, encryption: string}
+     */
+    private static function config(): array
+    {
+        $c = self::$override ?? [
+            'host'       => self::setting('AMAZON_SES_HOST'),
+            'username'   => self::setting('AMAZON_SES_USERNAME'),
+            'password'   => self::setting('AMAZON_SES_PASSWORD'),
+            'port'       => self::setting('AMAZON_SES_PORT'),
+            'from'       => self::setting('AMAZON_SES_FROM_EMAIL'),
+            'encryption' => self::setting('AMAZON_SES_ENCRYPTION'),
+        ];
+
+        return [
+            'host'       => $c['host'] ?? '',
+            'username'   => $c['username'] ?? '',
+            'password'   => $c['password'] ?? '',
+            'port'       => ($c['port'] ?? '') ?: '587',
+            'from'       => ($c['from'] ?? '') ?: self::DEFAULT_FROM,
+            'encryption' => ($c['encryption'] ?? '') ?: 'tls',
+        ];
+    }
+
+    /** The config constant, else the environment variable of the same name, else ''. */
+    private static function setting(string $name): string
+    {
+        return trim((string) (defined($name) ? constant($name) : getenv($name)));
+    }
+
+    private static function newMailer(): PHPMailer
+    {
+        $c = self::config();
+        $m = new PHPMailer(true);
+        $m->isSMTP();
+        $m->Host = $c['host'];
+        $m->Port = (int) $c['port'];
+        $m->SMTPAuth = true;
+        $m->Username = $c['username'];
+        $m->Password = $c['password'];
+        // Anything but an explicit 'none' insists on TLS: with SMTPSecure set,
+        // PHPMailer gives up before logging in when TLS cannot be started.
+        if (strtolower($c['encryption']) === 'none') {
+            $m->SMTPSecure = '';
+            $m->SMTPAutoTLS = false;
+        } else {
+            $m->SMTPSecure = PHPMailer::ENCRYPTION_STARTTLS;
+        }
+        $m->SMTPKeepAlive = true;
+        $m->Timeout = self::TIMEOUT_SECONDS;
+        $m->CharSet = PHPMailer::CHARSET_UTF8;
+        $m->Hostname = substr((string) strrchr($c['from'], '@'), 1);
+        $m->XMailer = ' ';
+        $m->setFrom($c['from'], self::FROM_NAME);
+
+        return $m;
+    }
+
+    /** The plain-text version of an HTML body: one line per block, links kept as "text: address". */
+    private static function plainText(string $html): string
+    {
+        $text = preg_replace('~<a\b[^>]*\bhref="([^"]*)"[^>]*>(.*?)</a>~is', '$2: $1 ', $html);
+        $text = preg_replace('~<br\s*/?>|</(p|div|li|tr|h[1-6])>~i', "$0\n", (string) $text);
+
+        return trim(html_entity_decode(strip_tags((string) $text), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+    }
+
+    private function classify(): string
+    {
+        $code = (int) ($this->mailer->getSMTPInstance()->getError()['smtp_code'] ?? 0);
+        // SES answers 454 when the account is over its sending rate or daily quota.
+        if ($code === 454) {
+            return self::FAIL_SERVICE;
+        }
+        if ($code >= 400 && $code < 500) {
+            return self::FAIL_TEMPORARY;
+        }
+        if ($code >= 500) {
+            return self::FAIL_PERMANENT;
+        }
+
+        // No reply code: a dropped connection if we lost it, otherwise PHPMailer
+        // refused the message itself (bad address, empty body).
+        return $this->mailer->getSMTPInstance()->connected() ? self::FAIL_PERMANENT : self::FAIL_TEMPORARY;
+    }
+
+    private function fail(string $error, string $failure): void
+    {
+        $this->error = trim((string) preg_replace('/\s+/', ' ', strip_tags($error)));
+        $this->failure = $failure;
+    }
 }

@@ -15,6 +15,18 @@ services:
     container_name: ork3-php8-app
     networks:
       - ork3-php8-net
+  # Catches all mail the app sends: read it at http://localhost:19025
+  ork3mail:
+    image: axllent/mailpit:latest
+    environment:
+      # Any login works; it is only reachable from this machine.
+      MP_SMTP_AUTH_ACCEPT_ANY: 1
+      MP_SMTP_AUTH_ALLOW_INSECURE: 1
+    ports:
+      - '127.0.0.1:19025:8025'
+    container_name: ork3-php8-mail
+    networks:
+      - ork3-php8-net
   ork3db:
     image: mariadb:latest
     command: --sql-mode=''

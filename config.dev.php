@@ -131,7 +131,6 @@ define('DUMPTRACE', false);
 
 define('GOOGLE_MAPS_API_KEY', '');
 define('GOOGLE_MAPS_ACCESS_API_KEY', '');
-define('SENDGRID_API_KEY', '');
 define('BEHOLD_KEY', '');
 // Cloudflare analytics — keep empty in committed config.dev.php. For local
 // testing pass via docker (-e CF_API_TOKEN=… -e CF_ZONE_ID=…) — the recap
@@ -142,7 +141,8 @@ define('CF_ZONE_ID', '');
 // Amazon SES SMTP — same env var names as Amtgard IDP (.env / ORK .dev.env).
 // heartbeat.sh passes these into php-fpm when set on the container.
 //
-// This is the outbound mail path for password reset (Authorization::ResetPassword).
+// This is the path for all outbound mail (system/lib/mail.php, docs/email.md).
+// .dev.env.example points it at Mailpit, which catches mail instead of sending it.
 // Leave empty here; the real values live in prod config.php. With these empty a
 // reset request fails cleanly and is logged instead of sending mail.
 //
@@ -157,6 +157,8 @@ $amazonSesPort = getenv('AMAZON_SES_PORT');
 define('AMAZON_SES_PORT', ($amazonSesPort !== false && trim((string) $amazonSesPort) !== '')
     ? (int) $amazonSesPort
     : 587);
+// 'none' only for Mailpit; anything else requires TLS.
+define('AMAZON_SES_ENCRYPTION', getenv('AMAZON_SES_ENCRYPTION') ?: '');
 
 // CARTO basemap tile key (Live Attendance + Weather maps). Never committed:
 // set CARTO_API_KEY in the environment (staging: .stage.env) for real tiles.

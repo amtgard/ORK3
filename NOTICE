@@ -214,3 +214,9 @@ orkui/template/revised-frontend/style/fonts/Creepster-Regular.woff2
   Source: https://github.com/google/fonts/tree/main/ofl/creepster
     (Creepster-Regular.ttf)
   Modifications: converted from TTF to WOFF2 with fontTools; not subset.
+
+system/lib/vendor/PHPMailer/**
+  PHPMailer 7.5.0 by Marcus Bointon, Jim Jagielski, Andy Prevost and Brent R. Matzelle.
+  Source: https://github.com/PHPMailer/PHPMailer
+  License: GNU Lesser General Public License 2.1 (LICENSE in that folder).
+  Modifications: none. Only PHPMailer.php, SMTP.php and Exception.php are included.

@@ -102,14 +102,15 @@ define('DUMPTRACE', false);
 
 define('GOOGLE_MAPS_API_KEY', '');
 define('GOOGLE_MAPS_ACCESS_API_KEY', '');
-define('SENDGRID_API_KEY', '');
-// Amazon SES SMTP credentials -- the outbound mail path for password reset
-// (Authorization::ResetPassword). Leave empty here; the real values live in
-// prod config.php. With these empty, a reset request fails cleanly and is
-// logged instead of sending mail.
+// Amazon SES SMTP credentials -- the path for all outbound mail (system/lib/mail.php,
+// docs/email.md). Leave empty here; the real values live in prod config.php. With
+// these empty, a password reset fails cleanly and is logged instead of sending mail.
 define('AMAZON_SES_HOST', '');
 define('AMAZON_SES_USERNAME', '');
 define('AMAZON_SES_PASSWORD', '');
+// Optional. Empty means ork3@amtgard.com, port 587.
+define('AMAZON_SES_FROM_EMAIL', '');
+define('AMAZON_SES_PORT', '');
 define('BEHOLD_KEY', '');
 // Cloudflare analytics — read-only token + zone tag for the weekly recap's
 // ORK Data section. Leave empty in dev/dist; fill in the real values in prod

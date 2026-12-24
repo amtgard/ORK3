@@ -113,7 +113,6 @@ define('DUMPTRACE', false);
 
 define('GOOGLE_MAPS_API_KEY', '');
 define('GOOGLE_MAPS_ACCESS_API_KEY', '');
-define('SENDGRID_API_KEY', '');
 define('BEHOLD_KEY', '');
 define('CF_API_TOKEN', '');
 define('CF_ZONE_ID', '');

@@ -68,3 +68,12 @@ DELETE FROM ork_idp_auth;
 -- working credentials, so they stay and the dump looks more like a real DB.
 DELETE FROM ork_attendance_link;
 DELETE FROM ork_selfreg_link;
+
+-- Email waiting to be sent, or recently sent: whole messages written to named
+-- people. A developer's copy must never deliver them either.
+-- Skipped when the dump predates the table (2026-12-24-mail-queue.sql).
+SET @mail_queue = IF(
+    (SELECT COUNT(*) FROM information_schema.tables
+      WHERE table_schema = DATABASE() AND table_name = 'ork_mail_queue') > 0,
+    'DELETE FROM ork_mail_queue', 'DO 0');
+EXECUTE IMMEDIATE @mail_queue;

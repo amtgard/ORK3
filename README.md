@@ -40,9 +40,10 @@ git clone https://github.com/amtgard/ORK3.git
 cd ORK3
 ```
 
-**2. Build and start the containers.** There are two: one for PHP, one for MariaDB.
+**2. Build and start the containers.** PHP, MariaDB (the site's and one for tests), and a mail catcher.
 
 ```
+cp .dev.env.example .dev.env
 docker-compose -f docker-compose.php8.yml up -d
 ```
 
@@ -134,8 +135,7 @@ Do this after importing a database as well as after a migration.
 |---|---|
 | `GOOGLE_MAPS_API_KEY`, `GOOGLE_MAPS_ACCESS_API_KEY` | Geocoding a park's address into coordinates. Parks that already have coordinates still map fine. |
 | `CARTO_API_KEY` | Basemap tiles on the Weather and Live Attendance maps. The map frame draws; the tiles stay blank. |
-| `AMAZON_SES_HOST`, `AMAZON_SES_USERNAME`, `AMAZON_SES_PASSWORD` | Password reset. It refuses with "outbound mail is not configured" rather than resetting a password nobody can receive. |
-| `SENDGRID_API_KEY` | Sending the weekly recap. |
+| `AMAZON_SES_HOST`, `AMAZON_SES_USERNAME`, `AMAZON_SES_PASSWORD` | All email, including password reset, which refuses with "outbound mail is not configured". `.dev.env.example` points these at a local mail catcher: see [docs/email.md](docs/email.md). |
 | `BEHOLD_KEY` | The social media feed. |
 | `CF_API_TOKEN`, `CF_ZONE_ID` | The Cloudflare figures in the weekly recap and on Platform Trends. Those sections are simply omitted. |
 | `GA4_SA_KEY_PATH` | Human-visitor counts in the recap. Also omitted. |
