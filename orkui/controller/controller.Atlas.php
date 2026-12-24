@@ -11,7 +11,11 @@ class Controller_Atlas extends Controller
     public function index($action = null)
     {
         $this->data[ 'page_title' ] = "Amtgard Atlas";
-        $this->data['Parks'] = $this->Map->GetParkLocations(array('KingdomId' => $kingdom_id));
+        $this->data['Parks'] = $this->Map->GetParkLocations(array('KingdomId' => null));
+        // A visitor on the map is usually looking for one park near them.
+        $this->load_model('CmsPage');
+        $finder = $this->CmsPage->finder_page_route();
+        $this->data['FinderHref'] = $finder !== '' ? UIR . $finder : '';
         // Search snippet + link card (default.theme reuses og description for
         // <meta name=description>); without it the Atlas shared the generic
         // site-wide line.

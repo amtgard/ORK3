@@ -74,6 +74,12 @@ class Model_CmsMedia extends Model
         return $this->CmsMedia->FilterOwnedIds($ids, $scopeType, $scopeId, $uploadedBy);
     }
 
+    /** Blocks with every photo reference refreshed from the media library. */
+    public function hydrate_blocks($blocks)
+    {
+        return $this->CmsMedia->HydrateBlocks($blocks);
+    }
+
     public function get_media($mediaId)
     {
         return $this->CmsMedia->GetMedia($mediaId);

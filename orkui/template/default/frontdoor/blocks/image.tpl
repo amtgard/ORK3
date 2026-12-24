@@ -18,7 +18,6 @@ $fdbImg     = $blockFields['image'] ?? [];
 // to the full-res original only when no rendition exists.
 $fdbSrc     = is_array($fdbImg) ? ($fdbImg['display'] ?? $fdbImg['src'] ?? '') : '';
 $fdbAlt     = is_array($fdbImg) ? ($fdbImg['alt'] ?? '') : '';
-$fdbFocal   = is_array($fdbImg) ? ($fdbImg['focal'] ?? '') : '';
 $fdbCaption = $blockFields['caption'] ?? '';
 $fdbHref    = $blockFields['href'] ?? '';
 $fdbAlign   = $blockFields['align'] ?? 'center';
@@ -40,15 +39,7 @@ if (is_numeric($fdbMaxW) && (int) $fdbMaxW > 0) {
     $fdbMaxWCss = 'max-width:' . (int) $fdbMaxW . 'px;';
 }
 
-// Respect focal point via object-position when provided.
-$fdbObjPos = '';
-if (is_string($fdbFocal) && $fdbFocal !== '') {
-    // focal is "x% y%" style — keep only safe chars before emitting.
-    $fdbFocalSafe = preg_replace('/[^0-9%.\s a-z-]/i', '', $fdbFocal);
-    if ($fdbFocalSafe !== '') {
-        $fdbObjPos = 'object-position:' . $fdbFocalSafe . ';';
-    }
-}
+$fdbSizes = $fdbMaxWCss !== '' ? '(max-width: ' . (int) $fdbMaxW . 'px) 100vw, ' . (int) $fdbMaxW . 'px' : '100vw';
 
 // Link safety: defer to the authoritative URL checker (rejects javascript:,
 // data:, vbscript:, protocol-relative //host, etc.).
@@ -61,15 +52,11 @@ if (is_string($fdbHref) && $fdbHref !== '' && CmsSanitizer::IsSafeUrl($fdbHref))
     <figure class="fdb-img-figure" style="<?= $fdbMaxWCss ?><?= $fdbFigAlign ?>">
         <?php if ($fdbHrefSafe !== ''): ?>
             <a class="fdb-img-frame" href="<?= htmlspecialchars($fdbHrefSafe, ENT_QUOTES) ?>" data-cta="image" data-cta-label="<?= htmlspecialchars((string) $fdbAlt, ENT_QUOTES) ?>">
-                <img src="<?= htmlspecialchars($fdbSrc, ENT_QUOTES) ?>"
-                     alt="<?= htmlspecialchars($fdbAlt, ENT_QUOTES) ?>"
-                     style="<?= $fdbObjPos ?>">
+                <?= fdImg($fdbImg, ['sizes' => $fdbSizes]) ?>
             </a>
         <?php else: ?>
             <span class="fdb-img-frame">
-                <img src="<?= htmlspecialchars($fdbSrc, ENT_QUOTES) ?>"
-                     alt="<?= htmlspecialchars($fdbAlt, ENT_QUOTES) ?>"
-                     style="<?= $fdbObjPos ?>">
+                <?= fdImg($fdbImg, ['sizes' => $fdbSizes]) ?>
             </span>
         <?php endif; ?>
 

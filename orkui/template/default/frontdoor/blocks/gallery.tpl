@@ -34,7 +34,7 @@ foreach ($fdbImages as $fdbImg) {
         continue;
     }
     $fdbItems[] = [
-        'full'  => $fdbFull !== '' ? $fdbFull : $fdbThumb,
+        'full'  => $fdbImg['display'] ?? ($fdbFull !== '' ? $fdbFull : $fdbThumb),
         'thumb' => $fdbThumb !== '' ? $fdbThumb : $fdbFull,
         'alt'   => $fdbImg['alt'] ?? '',
     ];

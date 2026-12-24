@@ -14,10 +14,6 @@ $mosaicHasCta   = ($mosaicCtaLabel !== '' && $mosaicCtaHref !== '' && $mosaicCta
 
 // Mosaic layout: first image spans 2 rows, then up to 3 more, then caption tile.
 // Grid: 3 cols (2fr 1fr 1fr), 2 rows (190px 190px) with 4px gap.
-// Prefer the mid-size "display" rendition; fall back to the original src.
-$mosaicSrc = static function ($img) {
-    return is_array($img) ? (string)($img['display'] ?? $img['src'] ?? '') : '';
-};
 $img0 = $images[0] ?? null;
 $img1 = $images[1] ?? null;
 $img2 = $images[2] ?? null;
@@ -34,37 +30,10 @@ if (empty($images)) {
 ?>
 <div class="fd-mosaic" style="display:grid;grid-template-columns:2fr 1fr 1fr;grid-template-rows:190px 190px;gap:4px">
 
-    <?php if ($img0): ?>
-    <img
-        src="<?= htmlspecialchars($mosaicSrc($img0), ENT_QUOTES, 'UTF-8') ?>"
-        alt="<?= htmlspecialchars($img0['alt'] ?? '', ENT_QUOTES, 'UTF-8') ?>"
-        style="grid-row:span 2;width:100%;height:100%;object-fit:cover"
-    >
-    <?php endif; ?>
-
-    <?php if ($img1): ?>
-    <img
-        src="<?= htmlspecialchars($mosaicSrc($img1), ENT_QUOTES, 'UTF-8') ?>"
-        alt="<?= htmlspecialchars($img1['alt'] ?? '', ENT_QUOTES, 'UTF-8') ?>"
-        style="width:100%;height:100%;object-fit:cover"
-    >
-    <?php endif; ?>
-
-    <?php if ($img2): ?>
-    <img
-        src="<?= htmlspecialchars($mosaicSrc($img2), ENT_QUOTES, 'UTF-8') ?>"
-        alt="<?= htmlspecialchars($img2['alt'] ?? '', ENT_QUOTES, 'UTF-8') ?>"
-        style="width:100%;height:100%;object-fit:cover"
-    >
-    <?php endif; ?>
-
-    <?php if ($img3): ?>
-    <img
-        src="<?= htmlspecialchars($mosaicSrc($img3), ENT_QUOTES, 'UTF-8') ?>"
-        alt="<?= htmlspecialchars($img3['alt'] ?? '', ENT_QUOTES, 'UTF-8') ?>"
-        style="width:100%;height:100%;object-fit:cover"
-    >
-    <?php endif; ?>
+    <?= fdImg($img0, ['style' => 'grid-row:span 2;width:100%;height:100%;object-fit:cover', 'sizes' => '(max-width: 680px) 100vw, 50vw']) ?>
+    <?php foreach ([$img1, $img2, $img3] as $mosaicImg): ?>
+    <?= fdImg($mosaicImg, ['style' => 'width:100%;height:100%;object-fit:cover', 'sizes' => '(max-width: 680px) 50vw, 25vw']) ?>
+    <?php endforeach; ?>
 
     <?php // Caption / CTA tile — omitted entirely when there's neither a caption
           // nor a configured link. A real <a> is emitted only when the author

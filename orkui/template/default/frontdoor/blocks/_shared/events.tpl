@@ -4,7 +4,7 @@
  * upcoming-events blocks, kingdom_events.tpl and park_events.tpl.
  *
  * Those two were identical apart from four values (scope kind, CSS namespace,
- * which positional slot of SearchService::Event() receives the org id, and the
+ * which slot of SearchService::Event() receives the org id, and the
  * variable prefix). Everything else — the scope gate, the field parsing incl.
  * the '#'-means-unset rewrite, the fetch + slice and the entire card grid —
  * lived twice. It now lives here once; the two block files are thin adapters.
@@ -45,23 +45,7 @@ if ($fdEvtMoreHref === '#') {
     $fdEvtMoreHref = '';
 }
 
-$fdEvtRows = [];
-if (class_exists('APIModel')) {
-    try {
-        $fdEvtModel = new APIModel('SearchService');
-        // Org-owned upcoming events, date-ordered (date_order=true). The org id
-        // fills the kingdom slot (2nd positional) or the park slot (3rd),
-        // matching the kingdom-owned upcoming pattern on the kingdom profile.
-        $fdEvtResult = ($fdEvtScopeKind === 'kingdom')
-            ? $fdEvtModel->Event(null, $fdEvtOrgId, 0, null, null, $fdEvtLimit, null, true)
-            : $fdEvtModel->Event(null, null, (int) $fdEvtOrgId, null, null, $fdEvtLimit, null, true);
-        if (is_array($fdEvtResult)) {
-            $fdEvtRows = array_values($fdEvtResult);
-        }
-    } catch (\Throwable $e) {
-        $fdEvtRows = [];
-    }
-}
+$fdEvtRows = fdUpcomingEvents($fdEvtScopeKind, $fdEvtOrgId, $fdEvtLimit);
 $fdEvtRows = array_slice($fdEvtRows, 0, $fdEvtLimit);
 ?>
 <div class="fd-pad fd-section-light <?= $fdEvtCssNs ?>-block">
@@ -98,17 +82,23 @@ $fdEvtRows = array_slice($fdEvtRows, 0, $fdEvtLimit);
                     ? htmlspecialchars(stripslashes((string) ($fdEvtRow['ParkName'] ?? '')), ENT_QUOTES)
                     : '';
                 $fdEvtRsvp     = (int) ($fdEvtRow['RsvpGoing'] ?? 0);
-                $fdEvtDateOut  = fdFormatDate($fdEvtRow['NextDate'] ?? '', 'D · M j');
+                $fdEvtLabels   = fdEventLabels($fdEvtRow);
                 ?>
                 <a class="<?= $fdEvtCssNs ?>-card" href="<?= UIR ?>Event/detail/<?= $fdEvtEventId ?>/<?= $fdEvtDetailId ?>">
                     <div class="<?= $fdEvtCssNs ?>-card-accent"></div>
                     <div class="<?= $fdEvtCssNs ?>-card-body">
-                        <?php if ($fdEvtDateOut !== ''): ?>
-                            <div class="<?= $fdEvtCssNs ?>-card-date"><?= htmlspecialchars($fdEvtDateOut, ENT_QUOTES) ?></div>
+                        <?php if ($fdEvtLabels['now']): ?>
+                            <div class="fd-ev-now">Happening now</div>
+                        <?php endif; ?>
+                        <?php if ($fdEvtLabels['date'] !== ''): ?>
+                            <div class="<?= $fdEvtCssNs ?>-card-date"><?= htmlspecialchars($fdEvtLabels['date'], ENT_QUOTES) ?></div>
                         <?php endif; ?>
                         <div class="<?= $fdEvtCssNs ?>-card-name"><?= $fdEvtName ?></div>
                         <?php if ($fdEvtShowParkName && $fdEvtParkName !== ''): ?>
                             <div class="<?= $fdEvtCssNs ?>-card-sub"><?= $fdEvtParkName ?></div>
+                        <?php endif; ?>
+                        <?php if ($fdEvtLabels['place'] !== ''): ?>
+                            <div class="<?= $fdEvtCssNs ?>-card-sub"><?= htmlspecialchars($fdEvtLabels['place'], ENT_QUOTES) ?></div>
                         <?php endif; ?>
                         <?php if ($fdEvtRsvp > 0): ?>
                             <div class="<?= $fdEvtCssNs ?>-card-rsvp"><?= $fdEvtRsvp ?> going</div>

@@ -268,6 +268,99 @@ class SearchService extends Ork3
         return Ork3::$Lib->ghettocache->cache(__CLASS__ . '.' . __FUNCTION__, $key, $r);
     }
 
+    /**
+     * Published events that have not ended, soonest first: what a public
+     * "Upcoming events" list means. Event() above keeps an event listed for a
+     * week after it starts, which suits the ORK's own search but shows visitors
+     * things they have already missed.
+     *
+     * Each event appears once, on its soonest unfinished date. An end date that
+     * is missing, before the start, or at midnight (a date with no time) counts
+     * through the end of its day.
+     *
+     * Rows carry the Event() keys the public cards use, plus EndDate, City,
+     * Province, Country (the event's own, else its host park's) and HappeningNow.
+     *
+     * @param int $kingdom_id only events this kingdom owns (0 = any)
+     * @param int $park_id    only events this park owns (0 = any)
+     * @param int $limit      1-50
+     */
+    public function UpcomingEvents($kingdom_id = 0, $park_id = 0, $limit = 15)
+    {
+        $kingdom_id = (int) $kingdom_id;
+        $park_id    = (int) $park_id;
+        $limit      = max(1, min(50, (int) $limit));
+        $key = Ork3::$Lib->ghettocache->key([$kingdom_id, $park_id, $limit]);
+        if (($cache = Ork3::$Lib->ghettocache->get(__CLASS__ . '.' . __FUNCTION__, $key, 300)) !== false) {
+            return $cache;
+        }
+
+        $ends = static function ($a) {
+            return "case when $a.event_end is null or $a.event_end < $a.event_start
+                         then date_add(date($a.event_start), interval 86399 second)
+                         when time($a.event_end) = '00:00:00'
+                         then date_add($a.event_end, interval 86399 second)
+                         else $a.event_end end";
+        };
+        $where = '';
+        if ($kingdom_id > 0) {
+            $where .= " and e.kingdom_id = $kingdom_id ";
+        }
+        if ($park_id > 0) {
+            $where .= " and e.park_id = $park_id ";
+        }
+        $sql = "select e.event_id, e.name, e.park_id, p.name as park_name, e.has_heraldry,
+                       if(e.kingdom_id > 0, e.kingdom_id, p.kingdom_id) as resolved_kingdom_id,
+                       if(e.kingdom_id > 0, k.name, pk.name) as kingdom_name,
+                       cd.event_calendardetail_id, cd.event_start, " . $ends('cd') . " as effective_end,
+                       coalesce(nullif(cd.city, ''), nullif(ap.city, ''), p.city, '') as place_city,
+                       case when coalesce(cd.city, '') <> '' then cd.province
+                            when coalesce(ap.city, '') <> '' then ap.province
+                            else coalesce(p.province, '') end as place_province,
+                       cd.country,
+                       (select count(*) from " . DB_PREFIX . "event_rsvp r
+                         where r.event_calendardetail_id = cd.event_calendardetail_id and r.status = 'going') as rsvp_going
+                  from " . DB_PREFIX . "event e
+                  join " . DB_PREFIX . "event_calendardetail cd on cd.event_calendardetail_id = (
+                            select ecd.event_calendardetail_id from " . DB_PREFIX . "event_calendardetail ecd
+                             where ecd.event_id = e.event_id and ecd.event_start > '1000-01-01'
+                               and " . $ends('ecd') . " >= now()
+                             order by ecd.event_start asc limit 1)
+                  left join " . DB_PREFIX . "kingdom k on k.kingdom_id = e.kingdom_id
+                  left join " . DB_PREFIX . "park p on p.park_id = e.park_id
+                  left join " . DB_PREFIX . "kingdom pk on pk.kingdom_id = p.kingdom_id
+                  left join " . DB_PREFIX . "park ap on ap.park_id = cd.at_park_id
+                 where e.kingdom_id != 15 and (p.kingdom_id is null or p.kingdom_id != 15)
+                   and (e.status is null or e.status = 'published') $where
+                 order by cd.event_start, e.name
+                 limit $limit";
+        $this->db->Clear();
+        $d = $this->db->query($sql);
+        $r = [];
+        if ($d !== false && $d->Size() > 0) {
+            while ($d->next()) {
+                $r[] = [
+                    'EventId'      => (int) $d->event_id,
+                    'Name'         => $d->name,
+                    'KingdomId'    => (int) $d->resolved_kingdom_id,
+                    'KingdomName'  => $d->kingdom_name,
+                    'ParkId'       => (int) $d->park_id,
+                    'ParkName'     => $d->park_name,
+                    'NextDate'     => $d->event_start,
+                    'EndDate'      => $d->effective_end,
+                    'NextDetailId' => (int) $d->event_calendardetail_id,
+                    'City'         => (string) $d->place_city,
+                    'Province'     => (string) $d->place_province,
+                    'Country'      => (string) $d->country,
+                    'HasHeraldry'  => (int) $d->has_heraldry,
+                    'HappeningNow' => strtotime((string) $d->event_start) <= time(),
+                    'RsvpGoing'    => (int) $d->rsvp_going,
+                ];
+            }
+        }
+        return Ork3::$Lib->ghettocache->cache(__CLASS__ . '.' . __FUNCTION__, $key, $r);
+    }
+
     public function Kingdom($name, $limit = null)
     {
 

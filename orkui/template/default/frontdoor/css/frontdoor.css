@@ -100,6 +100,9 @@
     padding: 0;
     border-radius: 0;
     text-shadow: none;
+    /* A heading takes the colour of the section it sits in. Without this the
+       ORK stylesheet's dark grey won, on dark photos and coloured bands alike. */
+    color: inherit;
 }
 
 /* ---- Typography helpers ------------------------------------ */
@@ -379,6 +382,23 @@ html[data-theme="dark"] .fd-block-error {
     margin-top: 6px;
     font-weight: 600;
 }
+/* "Happening now": green-on-pale chip, 5:1 in both themes. */
+.fd-ev-now {
+    display: inline-block;
+    margin-bottom: 6px;
+    padding: 3px 8px;
+    border-radius: 4px;
+    background: #dff3e4;
+    color: #17653a;
+    font-size: 12px;
+    font-weight: 700;
+}
+
+html[data-theme="dark"] .fd-ev-now {
+    background: #173d28;
+    color: #a4e3bb;
+}
+
 html[data-theme="dark"] .fd-ev-sub { color: #b6c0d4; }
 html[data-theme="dark"] .fd-ev-rsvp { color: #7ba7f2; }
 
@@ -990,32 +1010,49 @@ html[data-theme="dark"] .fd-btn-ghost {
 
 /* ---- 680px: carousel height, hero text, nav hamburger ----- */
 @media (max-width: 680px) {
+    /* On a phone the banner is as tall as its words need and the figures sit
+       below it. Every slide shares one grid cell, so the tallest sets the height
+       and nothing jumps between slides. */
     .fd-carousel {
-        height: 360px;
+        display: grid;
+        height: auto;
+    }
+
+    .fd-slide {
+        position: relative;
+        grid-area: 1 / 1;
+        min-height: 360px;
     }
 
     .fd-slide-body {
-        padding: 0 24px;
+        padding: 40px 24px 76px;
     }
 
     .fd-hero-headline {
         font-size: 34px !important;
     }
 
-    /* Raised above the 2-row (2×2) stat ticker so the dots + play/pause toggle
-       don't collide with it on phones (ticker wraps to ~double height here). */
+    /* In the banner's own cell, under the buttons. */
     .fd-dots {
-        left: 24px;
-        bottom: 150px;
+        position: relative;
+        grid-area: 1 / 1;
+        place-self: end start;
+        inset: auto;
+        margin: 0 0 34px 24px;
     }
 
     .fd-carousel-toggle {
-        right: 24px;
-        bottom: 148px;
+        position: relative;
+        grid-area: 1 / 1;
+        place-self: end;
+        inset: auto;
+        margin: 0 24px 20px 0;
     }
 
-    /* Stat ticker: 2×2 grid */
+    /* Stat ticker: 2×2 grid, below the banner */
     .fd-stat-ticker {
+        position: static;
+        grid-area: 2 / 1;
         flex-wrap: wrap;
     }
 

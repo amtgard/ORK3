@@ -956,6 +956,23 @@ class Park extends Ork3
     }
 
     /**
+     * The link to an online meeting, or ''. Officers put it in whichever field
+     * was to hand: the location link, the map link, or the description text.
+     */
+    public static function MeetingJoinUrl(array $d)
+    {
+        foreach ([ 'LocationUrl', 'MapUrl', 'Description' ] as $field) {
+            $text = html_entity_decode(strip_tags((string) ($d[ $field ] ?? '')), ENT_QUOTES);
+            if (preg_match('#https?://[^\s<>"\']+#i', $text, $m)
+                && !preg_match('#^https?://(www\.)?(google\.[a-z.]+/maps|maps\.)#i', $m[ 0 ])
+            ) {
+                return rtrim($m[ 0 ], '.,;)');
+            }
+        }
+        return '';
+    }
+
+    /**
      * A park's own website field as a link that is safe to publish, or ''.
      *
      * The field is free text typed by officers: most hold a full address, some
@@ -1409,15 +1426,24 @@ class Park extends Ork3
 
         $days = $this->GetParkDays([ 'ParkId' => $park_id ]);
         $days = (is_array($days) && is_array($days[ 'ParkDays' ] ?? null)) ? $days[ 'ParkDays' ] : [ ];
+        $days = array_values(array_filter($days, 'is_array'));
+        // In person first (usort is stable, so the ORK's own order holds within
+        // each half): a newcomer is looking for somewhere to turn up, and with a
+        // limit an online call must never push out the field meeting.
+        usort($days, static function ($a, $b) {
+            return (int) !empty($a[ 'Online' ]) <=> (int) !empty($b[ 'Online' ]);
+        });
         if ($limit > 0) {
             $days = array_slice($days, 0, $limit);
         }
 
         foreach ($days as $day) {
-            if (!is_array($day)) {
-                continue;
-            }
-            $place = self::MeetingPlace($day, $park);
+            // An online meeting has no place to go to: no venue, no address (it
+            // would otherwise inherit the park's) and no directions.
+            $online = !empty($day[ 'Online' ]);
+            $place  = $online
+                ? [ 'VenueName' => '', 'AddressLine' => '', 'MapUrl' => '' ]
+                : self::MeetingPlace($day, $park);
             $response[ 'Meetings' ][] = [
                 'WhenLabel'   => self::MeetingWhenLabel($day),
                 'TimeLabel'   => self::MeetingTimeLabel($day[ 'Time' ] ?? ''),
@@ -1426,7 +1452,8 @@ class Park extends Ork3
                 'MapUrl'      => $place[ 'MapUrl' ],
                 'Purpose'     => trim((string) ($day[ 'Purpose' ] ?? '')),
                 'Description' => trim((string) ($day[ 'Description' ] ?? '')),
-                'Online'      => !empty($day[ 'Online' ]),
+                'Online'      => $online,
+                'JoinUrl'     => $online ? self::MeetingJoinUrl($day) : '',
             ];
         }
 

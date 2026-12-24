@@ -61,13 +61,18 @@ $atKingdomCount = count($atKingdomIds);
 	font-size:18px; flex-shrink:0;
 }
 .at-header-title {
-	font-size:22px; font-weight:700; color:#2d3748; margin:0;
+	font-size:22px; font-weight:700; color:var(--ork-text); margin:0;
 	background:transparent; border:none; padding:0; border-radius:0;
 	text-shadow:none;
 }
-html[data-theme="dark"] .at-header-title,
-html:not([data-theme="light"]):not([data-theme="dark"]) .at-header-title {
-	background:transparent; border:none; color:#e2e8f0; text-shadow:none;
+.at-header .at-finder-link {
+	margin-left:auto; flex-shrink:0; padding:10px 16px; border-radius:6px;
+	background:#2b6cb0; color:#fff; font-size:14px; font-weight:600; text-decoration:none;
+}
+.at-header .at-finder-link:hover { background:#2c5282; color:#fff; }
+@media (max-width:600px) {
+	.at-header { flex-wrap:wrap; }
+	.at-header .at-finder-link { margin-left:0; width:100%; text-align:center; box-sizing:border-box; }
 }
 .at-header-sub { font-size:13px; color:var(--ork-text-on-ground); margin-top:1px; }
 
@@ -263,6 +268,9 @@ html:not([data-theme="light"]):not([data-theme="dark"]) .at-header-title {
 			<h1 class="at-header-title">Amtgard Map</h1>
 			<div class="at-header-sub">All active park locations across the Amtgard world</div>
 		</div>
+		<?php if (!empty($FinderHref)): ?>
+		<a class="at-finder-link" href="<?= htmlspecialchars($FinderHref, ENT_QUOTES) ?>">Find a park near you</a>
+		<?php endif; ?>
 	</div>
 
 	<!-- Stats -->

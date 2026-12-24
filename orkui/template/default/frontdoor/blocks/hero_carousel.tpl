@@ -1,6 +1,6 @@
 <?php
 // hero_carousel.tpl — Plain PHP partial (extract()+include). No Smarty.
-// Receives: $blockFields, $ActiveKingdomSummary, $EventSummary, UIR (constant)
+// Receives: $blockFields, $ActiveKingdomSummary, UIR (constant)
 
 // --- Stat ticker computation ---
 $list = (isset($ActiveKingdomSummary['ActiveKingdomsSummaryList']) && is_array($ActiveKingdomSummary['ActiveKingdomsSummaryList']))
@@ -22,10 +22,10 @@ foreach ($list as $r) {
     $att   += (int)$r['Attendance'];
 }
 $weekly      = $att > 0 ? round($att / $wkCount) : 0;
-// $EventSummary is a LIMIT-15 upcoming-events list (Controller::index), not a
-// count, so at the cap show "15+" rather than presenting the fetch cap as a total.
+// A capped list, not a count, so at the cap show "15+" rather than presenting
+// the fetch cap as a total. Only the home page shows the ticker, so only it asks.
 $eventsCap   = 15;
-$eventsCount = is_array($EventSummary ?? null) ? count($EventSummary) : 0;
+$eventsCount = isset($ActiveKingdomSummary) ? count(fdUpcomingEvents('', 0, $eventsCap)) : 0;
 $eventsMore  = $eventsCount >= $eventsCap;
 
 // --- Field helpers ---
@@ -58,15 +58,12 @@ if (empty($renderSlides)) {
         // The first slide's headline is the page H1; later slides (alternate
         // views of the same hero) use H2 so the page keeps a single H1.
         $hlTag     = $isFirst ? 'h1' : 'h2';
-        // Prefer the mid-size "display" rendition for the hero background.
-        $imgSrc    = htmlspecialchars($slide['image']['display'] ?? $slide['image']['src'] ?? '', ENT_QUOTES, 'UTF-8');
-        $imgAlt    = htmlspecialchars($slide['image']['alt'] ?? '', ENT_QUOTES, 'UTF-8');
         $kicker    = htmlspecialchars($slide['kicker']   ?? '', ENT_QUOTES, 'UTF-8');
         $headline  = htmlspecialchars($slide['headline'] ?? '', ENT_QUOTES, 'UTF-8');
         $subcopy   = htmlspecialchars($slide['subcopy']  ?? '', ENT_QUOTES, 'UTF-8');
     ?>
     <div class="fd-slide<?= $isFirst ? ' is-active' : '' ?>">
-        <img class="fd-slide-img" src="<?= $imgSrc ?>" alt="<?= $imgAlt ?>">
+        <?= fdImg($slide['image'] ?? null, ['class' => 'fd-slide-img', 'eager' => $isFirst]) ?>
         <div class="fd-slide-scrim"></div>
         <div class="fd-slide-body">
             <?php if ($kicker !== ''): ?>

@@ -27,25 +27,8 @@ $navScopeId   = isset($SiteNavScopeId) ? (int) $SiteNavScopeId : 0;
 require_once DIR_TEMPLATE . 'default/frontdoor/_helpers.tpl';
 
 // Re-point globally-resolved CmsNav hrefs onto this site's scoped routes.
-// The Page/view -> Site/page rewrite is the shared helper's job; the Blog
-// rewrites below are nav-only and stay inline.
-$orgHref = function ($href) use ($uir, $siteSlug) {
-    $href = (string) $href;
-    if ($siteSlug === '') {
-        return $href;
-    }
-    $rewritten = fdSiteInternalHref($href, $siteSlug);
-    if ($rewritten !== $href) {
-        return $rewritten;
-    }
-    $postPrefix = $uir . 'Blog/post/';
-    if (strpos($href, $postPrefix) === 0) {
-        return $uir . 'Site/post/' . rawurlencode($siteSlug) . '/' . substr($href, strlen($postPrefix));
-    }
-    if ($href === $uir . 'Blog' || $href === $uir . 'Blog/index') {
-        return $uir . 'Site/blog/' . rawurlencode($siteSlug);
-    }
-    return $href;
+$orgHref = function ($href) use ($siteSlug) {
+    return fdSiteInternalHref((string) $href, $siteSlug);
 };
 
 // A resolved href is only emitted if it passes the shared URL-safety gate.

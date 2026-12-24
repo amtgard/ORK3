@@ -69,6 +69,119 @@ if (!function_exists('fdClampLimit')) {
     }
 }
 
+if (!function_exists('fdUpcomingEvents')) {
+    /**
+     * Events still to come, or under way right now, soonest first. One source
+     * for the front-door feed, the hero's event count and the kingdom / park
+     * event blocks, so a finished event leaves all of them together.
+     * SearchService caches the answer (300s).
+     *
+     * @param string $scopeKind '' for every event, or 'kingdom' | 'park'
+     * @param int    $orgId     the kingdom or park id when scoped
+     * @param int    $limit     how many rows
+     * @return array rows as SearchService::UpcomingEvents() documents them
+     */
+    function fdUpcomingEvents($scopeKind, $orgId, $limit)
+    {
+        if (!class_exists('APIModel')) {
+            return [];
+        }
+        try {
+            $model = new APIModel('SearchService');
+            $rows  = $model->UpcomingEvents(
+                $scopeKind === 'kingdom' ? (int) $orgId : 0,
+                $scopeKind === 'park' ? (int) $orgId : 0,
+                (int) $limit
+            );
+            return is_array($rows) ? array_values($rows) : [];
+        } catch (\Throwable $e) {
+            return [];
+        }
+    }
+}
+
+if (!function_exists('fdEventLabels')) {
+    /**
+     * The words an event card shows: when it is, whether it is on now, and the
+     * town it is in. Raw strings; the caller escapes them.
+     *
+     * @param array $row a fdUpcomingEvents() row
+     * @return array{date: string, now: bool, place: string}
+     */
+    function fdEventLabels(array $row)
+    {
+        $start = strtotime((string) ($row['NextDate'] ?? ''));
+        $end   = strtotime((string) ($row['EndDate'] ?? ''));
+        $now   = !empty($row['HappeningNow']);
+        $date  = '';
+        if ($start) {
+            $date = date('D, M j, Y', $start);
+            if ($end && date('Y-m-d', $end) !== date('Y-m-d', $start)) {
+                $date = date(date('Y', $end) === date('Y', $start) ? 'D, M j' : 'D, M j, Y', $start)
+                    . ' – ' . date('D, M j, Y', $end);
+            }
+        }
+        $place = implode(', ', array_filter([
+            trim((string) ($row['City'] ?? '')),
+            trim((string) ($row['Province'] ?? '')),
+        ], 'strlen'));
+        return ['date' => $date, 'now' => $now, 'place' => $place];
+    }
+}
+
+if (!function_exists('fdImg')) {
+    /**
+     * One <img> for an authored photo: a phone-sized file where there is one,
+     * lazy loading unless told otherwise, the focal point, and the description.
+     *
+     * @param mixed $img a media ref {src, display?, phone?, width?, height?, alt, focal?}
+     * @param array $opt class, style (raw attribute values), sizes (default
+     *                   '100vw'), eager (true for the photo visible on arrival)
+     * @return string the tag, or '' when there is no photo
+     */
+    function fdImg($img, array $opt = [])
+    {
+        if (!is_array($img)) {
+            return '';
+        }
+        $src = (string) ($img['display'] ?? $img['src'] ?? '');
+        if ($src === '') {
+            return '';
+        }
+        $phone = (string) ($img['phone'] ?? '');
+        $width = min(1800, (int) ($img['width'] ?? 0));
+        // The photos that ship with the site have their phone copy beside them.
+        if ($phone === '' && preg_match('#/img/frontdoor/(hero-\d+)\.jpg$#', $src, $m)
+            && is_file(DIR_TEMPLATE . 'default/img/frontdoor/' . $m[1] . '-phone.webp')
+        ) {
+            $phone = substr($src, 0, -4) . '-phone.webp';
+            $width = 1600;
+        }
+        $e = static function ($v) {
+            return htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8');
+        };
+        $style = (string) ($opt['style'] ?? '');
+        $focal = (string) ($img['focal'] ?? '');
+        if (preg_match('/^\d{1,3}(\.\d+)?% \d{1,3}(\.\d+)?%$/', $focal) && $focal !== '50% 50%') {
+            $style = rtrim($style, ';') . ($style === '' ? '' : ';') . 'object-position:' . $focal;
+        }
+        $out = '<img src="' . $e($src) . '"';
+        if ($phone !== '' && $width > 800) {
+            $out .= ' srcset="' . $e($phone) . ' 800w, ' . $e($src) . ' ' . $width . 'w"'
+                . ' sizes="' . $e($opt['sizes'] ?? '100vw') . '"';
+        }
+        $out .= ' alt="' . $e($img['alt'] ?? '') . '"';
+        if (!empty($opt['class'])) {
+            $out .= ' class="' . $e($opt['class']) . '"';
+        }
+        if ($style !== '') {
+            $out .= ' style="' . $e($style) . '"';
+        }
+        $out .= empty($opt['eager']) ? ' loading="lazy" decoding="async"' : ' fetchpriority="high"';
+        return $out . '>';
+    }
+}
+
 if (!function_exists('fdScopedOrgId')) {
     /**
      * Resolve the org id an org-scoped partial should source from, or 0.
@@ -159,49 +272,102 @@ if (!function_exists('fdSoonestParkDay')) {
 
 if (!function_exists('fdSiteInternalHref')) {
     /**
-     * Re-point a 'Page/view/{slug}' href onto THIS site's own
-     * 'Site/page/{siteSlug}/{slug}' route, at RENDER time.
+     * Re-point an internal page or news link onto THIS site's own route, at
+     * RENDER time: 'Page/view/{slug}' to 'Site/page/{siteSlug}/{slug}',
+     * 'Blog/post/{slug}' to 'Site/post/{siteSlug}/{slug}', 'Blog' to
+     * 'Site/blog/{siteSlug}'.
      *
-     * Mirrors org_header.tpl's $orgHref rewrite, which does exactly this for
-     * CmsNav-sourced nav links. Why the rewrite happens at render time rather
-     * than at seed time: CmsSite::UpdateSite() allows editing 'slug', and
-     * nothing re-visits already-seeded block content, so an href baked into the
-     * 'Site/page/{slug}/...' form at SEED time is stranded by a rename. Seeds
-     * therefore store the stable 'Page/view/{slug}' form (CmsSite::
-     * _sitePageHref()) and this resolves it against whatever $SiteSlug is
-     * current for THIS request, so a rename fixes every link at once — the same
-     * guarantee nav has. Consumer: steps.tpl's CTA (the park starter's
-     * "Your First Day" → New Players link).
+     * Why at render time and not at seed time: officers can rename a site's
+     * address, and nothing re-visits stored block content, so a baked-in scoped
+     * href would be stranded. Seeds store the stable 'Page/view/{slug}' form
+     * (CmsSite::_sitePageHref()) and this resolves it against the current slug.
      *
-     * Only ever rewrites the exact prefix this codebase itself seeds/emits —
-     * the block editor's href fields are always free text (no internal-page
-     * picker exists), so an officer's own authored href can't realistically
-     * collide with this prefix. Anything that doesn't match passes through
-     * unchanged, including every existing kingdom-site authored link.
+     * The stored link may be written several ways and all of them must work:
+     * with no host ('/orkui/index.php?Route=…', how content is stored so it can
+     * move between servers), relative, or with the scheme and host of either of
+     * our two hostnames (class.HostSplit.php). Comparing against UIR alone
+     * missed every form but the one for the current host, which left the starter
+     * pages' buttons pointing at the site-wide page route and a 404.
+     *
+     * render_blocks.tpl runs this over every link in every block, so a block
+     * partial never has to call it.
      *
      * @param string $href     the stored/authored href
-     * @param string $siteSlug the CURRENT site slug for this render (the
-     *                         $SiteSlug already in scope wherever a block
-     *                         partial renders inside the org site shell); ''
-     *                         when unresolved (e.g. a CMS preview outside the
-     *                         site shell), in which case $href passes through
-     *                         unchanged — the stable 'Page/view/{slug}' form is
-     *                         itself a working link, so that degrades cleanly.
-     * @return string
+     * @param string $siteSlug the current site's slug; '' outside a kingdom or
+     *                         park site, where the href is returned unchanged
+     * @return string the site-scoped href, or $href unchanged
      */
     function fdSiteInternalHref($href, $siteSlug)
     {
         $href     = (string) $href;
         $siteSlug = (string) $siteSlug;
-        if ($siteSlug === '') {
+        if ($siteSlug === '' || !preg_match(
+            '~^(?:https?://([^/?#]+))?/?(?:orkui/)?(?:index\.php)?\?Route=(Page/view/|Blog/post/|Blog(?:/index)?(?=$|[&\#]))(.*)$~i',
+            $href,
+            $m
+        )) {
             return $href;
         }
-        $uir        = defined('UIR') ? UIR : 'index.php?Route=';
-        $pagePrefix = $uir . 'Page/view/';
-        if (strpos($href, $pagePrefix) === 0) {
-            return $uir . 'Site/page/' . rawurlencode($siteSlug) . '/' . substr($href, strlen($pagePrefix));
+        $uir = defined('UIR') ? UIR : 'index.php?Route=';
+        if ($m[1] !== '') {
+            $own = [parse_url($uir, PHP_URL_HOST), $_SERVER['HTTP_HOST'] ?? ''];
+            if (class_exists('HostSplit')) {
+                $own[] = HostSplit::appHost();
+                $own[] = HostSplit::frontDoorHost();
+            }
+            $bare = static function ($h) {
+                return strtolower((string) preg_replace('/:\d+$/', '', trim((string) $h)));
+            };
+            if (!in_array($bare($m[1]), array_filter(array_map($bare, $own), 'strlen'), true)) {
+                return $href;
+            }
         }
-        return $href;
+        $slug = rawurlencode($siteSlug);
+        if (strcasecmp($m[2], 'Page/view/') === 0) {
+            return $uir . 'Site/page/' . $slug . '/' . $m[3];
+        }
+        if (strcasecmp($m[2], 'Blog/post/') === 0) {
+            return $uir . 'Site/post/' . $slug . '/' . $m[3];
+        }
+        return $uir . 'Site/blog/' . $slug . $m[3];
+    }
+}
+
+if (!function_exists('fdSiteLocalizeFields')) {
+    /**
+     * fdSiteInternalHref() over every link in a block's fields: whole-string
+     * hrefs at any depth (buttons, cards, menus) and href="…" inside rich text.
+     *
+     * @param mixed  $value    a block's fields, or any value inside them
+     * @param string $siteSlug the current site's slug ('' = return unchanged)
+     * @return mixed the same shape
+     */
+    function fdSiteLocalizeFields($value, $siteSlug)
+    {
+        if ((string) $siteSlug === '') {
+            return $value;
+        }
+        if (is_array($value)) {
+            foreach ($value as $k => $v) {
+                $value[$k] = fdSiteLocalizeFields($v, $siteSlug);
+            }
+            return $value;
+        }
+        if (!is_string($value) || stripos($value, '?Route=') === false) {
+            return $value;
+        }
+        if (strpos($value, '<') === false) {
+            return fdSiteInternalHref($value, $siteSlug);
+        }
+        return (string) preg_replace_callback(
+            '~(\shref=)(["\'])(.*?)\2~i',
+            static function ($m) use ($siteSlug) {
+                $raw = html_entity_decode($m[3], ENT_QUOTES);
+                $new = fdSiteInternalHref($raw, $siteSlug);
+                return $new === $raw ? $m[0] : $m[1] . $m[2] . htmlspecialchars($new, ENT_QUOTES) . $m[2];
+            },
+            $value
+        );
     }
 }
 

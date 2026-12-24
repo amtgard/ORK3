@@ -127,9 +127,12 @@ $pmDirections = $pmShowDir ? trim((string) ($pmData['Directions'] ?? '')) : '';
                 }
                 $pmWhen    = (string) ($pmDay['WhenLabel'] ?? '');
                 $pmTime    = (string) ($pmDay['TimeLabel'] ?? '');
+                // The ORK stores a code; 'other' says nothing a visitor can use.
                 $pmPurpose = (string) ($pmDay['Purpose'] ?? '');
+                $pmPurpose = $pmPurpose === 'other' ? '' : ucfirst(str_replace('-', ' ', $pmPurpose));
                 $pmNote    = (string) ($pmDay['Description'] ?? '');
                 $pmOnline  = !empty($pmDay['Online']);
+                $pmJoin    = $pmOnline ? (string) ($pmDay['JoinUrl'] ?? '') : '';
                 ?>
                 <div class="pm-card">
                     <div class="pm-when">
@@ -161,6 +164,10 @@ $pmDirections = $pmShowDir ? trim((string) ($pmData['Directions'] ?? '')) : '';
                     <?php if ($pmShowMap && ($pmDay['MapUrl'] ?? '') !== ''): ?>
                         <a class="pm-map" href="<?= htmlspecialchars($pmDay['MapUrl'], ENT_QUOTES) ?>"
                            target="_blank" rel="noopener noreferrer">Get directions <i class="fas fa-external-link-alt"></i></a>
+                    <?php endif; ?>
+                    <?php if ($pmJoin !== ''): ?>
+                        <a class="pm-map" href="<?= htmlspecialchars($pmJoin, ENT_QUOTES) ?>"
+                           target="_blank" rel="noopener noreferrer">Join online <i class="fas fa-external-link-alt"></i></a>
                     <?php endif; ?>
                 </div>
             <?php endforeach; ?>

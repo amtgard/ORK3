@@ -37,6 +37,7 @@ if (
     <?php if (!empty($logo['src'])): ?>
         <img src="<?= htmlspecialchars($logo['display'] ?? $logo['src'], ENT_QUOTES) ?>"
              alt="<?= htmlspecialchars($logo['alt'] ?? '', ENT_QUOTES) ?>"
+             loading="lazy"
              style="height:54px;margin-bottom:18px;opacity:.95;">
     <?php endif; ?>
 

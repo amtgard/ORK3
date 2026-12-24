@@ -232,7 +232,6 @@ html[data-theme="dark"] .fd-orgc-root > .fd-orgc-item > .fd-orgc-node.is-vacant 
     .fd-orgc-fold:not([open]) .fd-orgc-fold-hide{display:none;}
     html[data-theme="dark"] .fd-orgc-fold > summary{color:#eef1f8;}
 }
-}
 
 /* ---- kingdom_officers block (was per-render inline style element) ----
    Moved here so it is downloaded once, cacheable, and not duplicated when the

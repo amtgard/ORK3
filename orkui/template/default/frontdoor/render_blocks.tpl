@@ -27,6 +27,16 @@ require_once DIR_TEMPLATE . 'default/frontdoor/_helpers.tpl';
 // site, or the CMS draft preview) get a visible placeholder when a block throws,
 // so authors can see something is wrong. Public visitors keep the silent swallow.
 $fdIsPreview = ! empty($SitePreview) || ! empty($PreviewPage);
+// Photos come from the media library as it is now, not as it was when the page
+// was saved: a corrected description reaches every page at once. Top level only;
+// nested columns arrive here already refreshed.
+if ($fdRenderDepth === 1 && $fdBlocks && class_exists('APIModel')) {
+    try {
+        $fdBlocks = (new APIModel('CmsMedia'))->HydrateBlocks($fdBlocks);
+    } catch (\Throwable $e) {
+        error_log('front-door photo refresh failed: ' . $e->getMessage());
+    }
+}
 foreach ($fdBlocks as $block) {
     if (empty($block['enabled'])) {
         continue;
@@ -37,6 +47,9 @@ foreach ($fdBlocks as $block) {
         continue;
     }
     $blockFields = isset($block['fields']) && is_array($block['fields']) ? $block['fields'] : [];
+    // On a kingdom or park site, links to "a page" or "the news" mean this
+    // site's own. Done here once so no block type can forget it.
+    $blockFields = fdSiteLocalizeFields($blockFields, $SiteSlug ?? '');
     $blockMeta   = $block;
     // Contain a broken block: a fatal in one partial must not blank the whole
     // page — skip it and render the rest.

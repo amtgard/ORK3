@@ -1,8 +1,9 @@
 <?php
 /**
  * Partial: events_feed.tpl
- * Receives: $blockFields (kicker, heading, limit, more_href), $EventSummary (array of rows), UIR
- * Row keys: EventId, Name, KingdomId, KingdomName, ParkId, ParkName, NextDate (Y-m-d H:i:s), NextDetailId, RsvpGoing
+ * Receives: $blockFields (kicker, heading, limit, more_href), UIR
+ * Fetches its own rows (fdUpcomingEvents), so it works on any page, not only
+ * the home page.
  */
 $efKicker   = $blockFields['kicker']    ?? '';
 $efHeading  = $blockFields['heading']   ?? '';
@@ -12,12 +13,8 @@ $efHeading  = $blockFields['heading']   ?? '';
 $efLimit    = fdClampLimit($blockFields['limit'] ?? null, 3);
 $efMoreHref = $blockFields['more_href'] ?? '';
 
-// The block is addable on any page, but $EventSummary is only injected by the
-// front-door index render path — guard the read so other scopes render cleanly.
-$efEvents = (isset($EventSummary) && is_array($EventSummary)) ? $EventSummary : [];
-
-$efHasRows = count($efEvents) > 0;
-$efRows    = $efHasRows ? array_slice($efEvents, 0, $efLimit) : [];
+$efRows    = array_slice(fdUpcomingEvents('', 0, max(15, $efLimit)), 0, $efLimit);
+$efHasRows = count($efRows) > 0;
 ?>
 <div class="fd-pad fd-section-light">
     <div style="display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:18px;">
@@ -52,15 +49,18 @@ $efRows    = $efHasRows ? array_slice($efEvents, 0, $efLimit) : [];
                 $efRsvpGoing  = (int)($efRow['RsvpGoing'] ?? $efRow['RsvpCount'] ?? 0);
                 $efName       = htmlspecialchars(stripslashes($efRow['Name'] ?? ''), ENT_QUOTES);
                 $efKingdomName = htmlspecialchars(stripslashes($efRow['KingdomName'] ?? ''), ENT_QUOTES);
-                $efDateLabel  = fdFormatDate($efRow['NextDate'] ?? '', 'D · M j');
+                $efLabels     = fdEventLabels($efRow);
                 ?>
                 <a class="fd-card" href="<?= UIR ?>Event/detail/<?= $efEventId ?>/<?= $efDetailId ?>"
                    style="text-decoration:none;color:inherit;display:block;">
                     <div style="height:8px;background:var(--gold);"></div>
                     <div style="padding:16px;">
-                        <?php if (!empty($efDateLabel)): ?>
+                        <?php if ($efLabels['now']): ?>
+                            <div class="fd-ev-now">Happening now</div>
+                        <?php endif; ?>
+                        <?php if ($efLabels['date'] !== ''): ?>
                             <div class="fd-ev-date">
-                                <?= htmlspecialchars($efDateLabel, ENT_QUOTES) ?>
+                                <?= htmlspecialchars($efLabels['date'], ENT_QUOTES) ?>
                             </div>
                         <?php endif; ?>
                         <div style="font-weight:700;font-size:15px;margin:4px 0;">
@@ -69,6 +69,9 @@ $efRows    = $efHasRows ? array_slice($efEvents, 0, $efLimit) : [];
                         <div class="fd-ev-sub">
                             <?= $efKingdomName ?>
                         </div>
+                        <?php if ($efLabels['place'] !== ''): ?>
+                            <div class="fd-ev-sub"><?= htmlspecialchars($efLabels['place'], ENT_QUOTES) ?></div>
+                        <?php endif; ?>
                         <?php if ($efRsvpGoing > 0): ?>
                             <div class="fd-ev-rsvp">
                                 <?= $efRsvpGoing ?> going

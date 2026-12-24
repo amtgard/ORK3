@@ -91,6 +91,9 @@ class CmsMedia extends CmsBase
      */
     private static $DISPLAY_MAX_W = 1800;
 
+    /** Width of the phone rendition (a full-width photo on a 2x phone screen). */
+    private static $PHONE_MAX_W = 800;
+
     /** Relative storage root under assets/ (no leading/trailing context). */
     private static $REL_ROOT = 'cms-media';
 
@@ -314,6 +317,7 @@ class CmsMedia extends CmsBase
                 // so the ref we build below still sees the file we just wrote.
                 $this->_forgetDisplayDir($relDisplay);
             }
+            $this->_writePhone($src, $width, $height, $relPath);
         }
 
         imagedestroy($src);
@@ -347,6 +351,7 @@ class CmsMedia extends CmsBase
                 @unlink($diskDisplay);
                 $this->_forgetDisplayDir($relDisplay);
             }
+            $this->_safeUnlink($this->_phoneRelForPath($relPath));
             $this->LastError = 'db_failed';
             return null;
         }
@@ -401,6 +406,149 @@ class CmsMedia extends CmsBase
         }
 
         return $ref;
+    }
+
+    /**
+     * Bring every photo reference in a list of blocks up to date from the media
+     * library, so a corrected description, focal point or replaced file shows on
+     * every page that uses the photo without re-saving the page.
+     *
+     * A block stores a COPY of the media row it was picked from. This overlays
+     * the live row on that copy: src, thumb, display, phone, width, height and
+     * focal always; alt unless the page set its own ('alt_here') or marked the
+     * photo as decoration only ('decorative'). References with no media_id (the
+     * photos that ship with the site) and rows no longer in the library are left
+     * as they were stored.
+     *
+     * @param array $blocks render-shape blocks, each with a 'fields' array
+     * @return array the same blocks
+     */
+    public function HydrateBlocks($blocks)
+    {
+        if (!is_array($blocks)) {
+            return array();
+        }
+        $ids = array();
+        array_walk_recursive($blocks, static function ($v, $k) use (&$ids) {
+            if ($k === 'media_id' && (int)$v > 0) {
+                $ids[(int)$v] = true;
+            }
+        });
+        $rows = $this->_liveRefs(array_keys($ids));
+        return $this->_hydrateNode($blocks, $rows);
+    }
+
+    /** Overlay live refs on one value of HydrateBlocks' tree. */
+    private function _hydrateNode($node, array $rows)
+    {
+        if (!is_array($node)) {
+            return $node;
+        }
+        $isPhoto = isset($node['media_id']) && (isset($node['src']) || isset($node['thumb']));
+        if ($isPhoto) {
+            $live = $rows[(int)$node['media_id']] ?? null;
+            if ($live !== null) {
+                $node = array_merge($node, $live);
+            }
+            if (!empty($node['decorative'])) {
+                $node['alt'] = '';
+            } elseif (trim((string)($node['alt_here'] ?? '')) !== '') {
+                $node['alt'] = (string)$node['alt_here'];
+            }
+            return $node;
+        }
+        foreach ($node as $k => $v) {
+            $node[$k] = $this->_hydrateNode($v, $rows);
+        }
+        return $node;
+    }
+
+    /**
+     * Render-ready refs for a set of media ids, keyed by id, in one query.
+     *
+     * @param array $ids positive media ids
+     * @return array media_id => ref (see ToMediaRef) + width, height, phone?
+     */
+    private function _liveRefs(array $ids)
+    {
+        global $DB;
+        $out = array();
+        $ids = array_filter(array_map('intval', $ids));
+        if (empty($ids)) {
+            return $out;
+        }
+        $DB->Clear();
+        $rs = $DB->DataSet(
+            'SELECT media_id, path, thumb_path, alt, focal, width, height FROM ' . DB_PREFIX . 'cms_media'
+            . ' WHERE media_id IN (' . implode(',', $ids) . ') AND deleted_at IS NULL'
+        );
+        foreach ($this->_eachRow($rs) as $row) {
+            $ref = $this->ToMediaRef($row);
+            $ref['width']  = (int)($row['width'] ?? 0);
+            $ref['height'] = (int)($row['height'] ?? 0);
+            $phone = $this->_phoneRelForPath((string)$row['path']);
+            if ($phone !== '' && is_file(rtrim(DIR_ASSETS, '/') . '/' . $phone)) {
+                $ref['phone'] = $this->_url($phone);
+            }
+            $out[(int)$row['media_id']] = $ref;
+        }
+        return $out;
+    }
+
+    /**
+     * Write the phone rendition of an already-decoded photo. Skipped when the
+     * photo is no wider than the rendition would be. Never fatal: a page falls
+     * back to the larger file.
+     */
+    private function _writePhone($src, $width, $height, $relPath)
+    {
+        $rel = $this->_phoneRelForPath($relPath);
+        if ($rel === '' || (int)$width <= self::$PHONE_MAX_W || !function_exists('imagewebp')) {
+            return false;
+        }
+        $img = $this->_makeScaled($src, $width, $height, self::$PHONE_MAX_W);
+        if ($img === false) {
+            return false;
+        }
+        $ok = $this->_writeImage($img, rtrim(DIR_ASSETS, '/') . '/' . $rel, 'webp');
+        imagedestroy($img);
+        return $ok;
+    }
+
+    /**
+     * Make the phone rendition for photos uploaded before it existed
+     * (bin/cms-phone-photos.php). Works through ids above $afterId, so a caller
+     * can loop until 'last' stops moving. Safe to run again.
+     *
+     * @return array{last:int, seen:int, made:int}
+     */
+    public function BackfillPhoneRenditions($afterId = 0, $limit = 50)
+    {
+        global $DB;
+        $out = array('last' => (int)$afterId, 'seen' => 0, 'made' => 0);
+        $DB->Clear();
+        $rs = $DB->DataSet(
+            'SELECT media_id, path, width, height FROM ' . DB_PREFIX . 'cms_media WHERE media_id > ' . (int)$afterId
+            . ' AND width > ' . (int)self::$PHONE_MAX_W . ' ORDER BY media_id LIMIT ' . max(1, (int)$limit)
+        );
+        foreach ($this->_eachRow($rs) as $row) {
+            $out['last'] = (int)$row['media_id'];
+            $out['seen']++;
+            $root = rtrim(DIR_ASSETS, '/') . '/';
+            if (is_file($root . $this->_phoneRelForPath((string)$row['path']))) {
+                continue;
+            }
+            $bytes = @file_get_contents($root . $row['path']);
+            $src   = $bytes !== false ? @imagecreatefromstring($bytes) : false;
+            if ($src === false) {
+                continue;
+            }
+            if ($this->_writePhone($src, imagesx($src), imagesy($src), (string)$row['path'])) {
+                $out['made']++;
+            }
+            imagedestroy($src);
+        }
+        return $out;
     }
 
     /**
@@ -1546,6 +1694,7 @@ class CmsMedia extends CmsBase
             // no longer describes the disk.
             $this->_forgetDisplayDir($relDisplay);
         }
+        $this->_safeUnlink($this->_phoneRelForPath((string)($row['path'] ?? '')));
 
         $this->_cmsAudit((int)$actorId, 'purge', 'media', $mediaId, (string)$row['scope_type'], (int)$row['scope_id']);
         return true;
@@ -2083,6 +2232,13 @@ class CmsMedia extends CmsBase
     {
         $base = $this->_pathBase($relPath);
         return ($base === '') ? '' : $base . '_display.webp';
+    }
+
+    /** Relative path of the phone rendition for a stored original, or ''. */
+    private function _phoneRelForPath($relPath)
+    {
+        $base = $this->_pathBase($relPath);
+        return ($base === '') ? '' : $base . '_phone.webp';
     }
 
     /**
